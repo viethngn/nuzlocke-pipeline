@@ -1,0 +1,27 @@
+# ROMs and patches — never commit
+*.gba
+*.gb
+*.gbc
+*.ips
+*.ups
+*.bps
+
+# Emulator saves and states
+*.sav
+*.ss[0-9]
+*.state
+**/runs/*/saves/
+**/runs/*/shots/
+
+# Local config / secrets
+.wikirc.json
+.env
+
+# Python / Node
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+
+# OS
+.DS_Store
