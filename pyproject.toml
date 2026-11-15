@@ -1,0 +1,25 @@
+[project]
+name = "nuzlocke-pipeline"
+version = "0.1.0"
+description = "Python + Lua pipeline for Claude playing Pokemon GBA ROM hacks in mGBA"
+requires-python = ">=3.12"
+dependencies = ["mcp", "pyyaml"]
+
+[project.scripts]
+nuz = "pipeline.cli:main"
+
+[dependency-groups]
+dev = ["pytest"]
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "pipeline"
+module-root = ""
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["live: needs a real mGBA/ROM; excluded by default"]
+addopts = "-m 'not live'"
