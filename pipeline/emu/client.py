@@ -54,15 +54,26 @@ class EmuClient:
             try:
                 self._sock = socket.create_connection((self.host, self.port), timeout=self.timeout)
             except socket.timeout as e:
-                raise BridgeTimeout(self._timeout_msg()) from e
+                raise BridgeTimeout(self._timeout_msg(self.timeout)) from e
             self._buf = b""
         return self._sock
 
-    def _timeout_msg(self) -> str:
+    @staticmethod
+    def _timeout_msg(seconds: float) -> str:
         return (
-            f"no response from bridge at {self.host}:{self.port}; "
-            "is mGBA paused or the bridge not loaded?"
+            f"bridge did not answer within {seconds:g}s "
+            "(is mGBA paused or the bridge not loaded?)"
         )
+
+    @staticmethod
+    def _cmd_frames(cmd: str, args: dict) -> int:
+        if cmd == "press":
+            return sum(s.get("hold", 1) + s.get("release", 1) for s in args.get("seq", []))
+        if cmd == "advance":
+            return max(int(args.get("frames", 0)), 0)
+        if cmd == "run_until":
+            return max(int(args.get("max_frames", 0)), 0)
+        return 0
 
     def _readline(self, sock: socket.socket) -> bytes:
         while b"\n" not in self._buf:
@@ -78,7 +89,8 @@ class EmuClient:
         sock = self._connect()
         self._next_id += 1
         rid = self._next_id
-        sock.settimeout(self.timeout + frames / 60 * 2)
+        effective = self.timeout + frames / 60 * 2
+        sock.settimeout(effective)
         try:
             sock.sendall((json.dumps({"id": rid, **payload}) + "\n").encode())
             while True:
@@ -91,7 +103,7 @@ class EmuClient:
         except socket.timeout as e:
             # Connection is now out of sync with the bridge; start fresh next call.
             self.close()
-            raise BridgeTimeout(self._timeout_msg()) from e
+            raise BridgeTimeout(self._timeout_msg(effective)) from e
         except OSError:
             self.close()
             raise
@@ -146,4 +158,5 @@ class EmuClient:
         self._call("load_state", {"path": str(path)})
 
     def batch(self, cmds: list[tuple[str, dict]]) -> list:
-        return self._request({"batch": [{"cmd": c, "args": a} for c, a in cmds]})["result"]
+        frames = sum(self._cmd_frames(c, a) for c, a in cmds)
+        return self._request({"batch": [{"cmd": c, "args": a} for c, a in cmds]}, frames)["result"]

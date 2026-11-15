@@ -99,7 +99,18 @@ def test_timeout_message(make):
     fb, c = make(lambda r: None, timeout=0.2)
     with pytest.raises(BridgeTimeout) as e:
         c.ping()
-    assert "is mGBA paused or the bridge not loaded?" in str(e.value)
+    assert str(e.value) == (
+        "bridge did not answer within 0.2s (is mGBA paused or the bridge not loaded?)"
+    )
+
+
+def test_batch_deferred_timeout_extended(make):
+    def h(r):
+        time.sleep(0.5)
+        return ok(r, [{"frame": 600}])
+
+    fb, c = make(h, timeout=0.2)
+    assert c.batch([("advance", {"frames": 600})]) == [{"frame": 600}]
 
 
 def test_ids_match_responses(make):
