@@ -24,7 +24,10 @@ do
 end
 local json = require("json")
 
-local HOST, PORT = "127.0.0.1", 8888
+local HOST = "127.0.0.1"
+-- Port is configurable via NUZ_BRIDGE_PORT; mGBA's Lua may not expose `os`.
+local env_port = (os and os.getenv) and tonumber(os.getenv("NUZ_BRIDGE_PORT")) or nil
+local PORT = env_port and math.tointeger(env_port) or 8888
 
 local KEY_BIT = {
     A = 0, B = 1, Select = 2, Start = 3,
