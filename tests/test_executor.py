@@ -269,3 +269,45 @@ def test_goal_result_shape():
     r = goal_result("done", {"type": "walk_to"}, "reached", 4, s, hint="h")
     assert r["state_summary"] == s.summary() and r["steps"] == 4 and r["hint"] == "h"
     assert "hint" not in goal_result("done", {}, "r", 0, s)
+
+
+def _delayed_warp_sim(delay_reads, goal_warp=True):
+    warps = [Warp(2, 0, 0, 0, 1, 5)]
+    sim = Sim(make_world(warps=warps))
+    state = {"reads": None}
+
+    def hook(sim, key):
+        sim.step(key)
+        if (sim.s.x, sim.s.y) == (2, 0):
+            state["reads"] = 0
+        return True
+
+    base_read = sim.read
+
+    def read(c, p):
+        if state["reads"] is not None:
+            state["reads"] += 1
+            if state["reads"] == delay_reads:
+                sim.s.map_group, sim.s.map_num, sim.s.x, sim.s.y = 1, 5, 8, 3
+        return base_read(c, p)
+
+    sim.hook = hook
+    sim.read = read
+    return sim
+
+
+def test_warp_tile_waits_for_delayed_map_change():
+    sim = _delayed_warp_sim(6)
+    ex = Executor(sim, None, None, reader=sim.read)
+    ex.world_cache = FakeCache(sim.world)
+    r = ex.walk_to(2, 0)
+    assert r["status"] == "done" and "1.5" in r["hint"]
+    assert r["state_summary"]["map"] == [1, 5]
+
+
+def test_non_goal_warp_tile_interrupts():
+    sim = _delayed_warp_sim(4)
+    ex = Executor(sim, None, None, reader=sim.read)
+    ex.world_cache = FakeCache(sim.world)
+    r = ex.walk_to(5, 0)
+    assert r["status"] == "interrupted" and r["reason"] == "map_changed"
