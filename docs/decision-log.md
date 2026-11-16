@@ -1047,3 +1047,28 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** picking the field by statistics (wrong: it chose bodyColor / unrelated fields).
 - **Cost if wrong / revisit when:** icon colours look wrong on a species (compare an mGBA party screenshot); then re-derive from the code.
 - **Refs:** `pipeline/rom/sprites/pokemon.py`, `tests/test_sprites_pokemon.py`
+
+### D-099 · 2026-11-17 · rom:seaglass-3.0-b9f4d332 · `nuz sprites` export: layout, manifest, TM/HM icons left undecoded
+- **By:** claude
+- **Scope:** rom:seaglass-3.0-b9f4d332, milestone M4
+- **Decision:**
+  - `nuz sprites <rom-id>` (`export_sprites`) wipes and rewrites `extracted/sprites/{pokemon,icons,trainers,items,sheets}` and `sprites.json`, then saves `profile.json` with the offsets the finders found (species sprite fields, icon palettes, trainer pic table at 0x083CCBC4, item icon offsets) and their evidence. Two runs in a row leave `git status` unchanged (PNG writer and manifest are deterministic: sorted keys, zlib level 9).
+  - Manifest keys: `pokemon`, `trainers`, `items`, `undecoded`, `counts`; all paths relative to the sprites folder. The exporters' `_undecoded` keys are moved out of the maps into the top-level `undecoded` list, each entry tagged with `kind`.
+  - Seaglass result: 502 Pokemon (all with front and icon), 93 trainer pics, 719 item icons, 5101 files, 21 MB; one undecoded entry: the 108 TM/HM items (ids 582-689), whose icon pointers are zero in the item struct (shared disc icon tinted by move type in code). Not synthesised.
+  - Sheets: 24 columns of 64x64 first front frames, 32 columns of 32x32 first icon frames, 12 columns of trainer pics, 32 columns of item icons; transparent background.
+- **Why:** reproducible exports that diff cleanly; a single manifest for the comic writer and the wiki.
+- **Alternatives:** faking TM icons from a generic disc (would be invented art); leaving `_undecoded` inside the maps (consumers would have to skip it).
+- **Cost if wrong / revisit when:** if the TM disc palette per move type is wanted, find the code that tints it.
+- **Refs:** `pipeline/rom/sprites/__init__.py`, `tests/test_sprites_export.py`
+
+### D-100 · 2026-11-17 · rom:seaglass-3.0-b9f4d332 · Live check: exported party icons match the mGBA screen pixel for pixel
+- **By:** claude
+- **Scope:** rom:seaglass-3.0-b9f4d332, milestone M4
+- **Decision:**
+  - mGBA bridge up, overworld, party Hotwings (Torchic, icon palette 0) and Poochyena (icon palette 2). Opened START -> POKéMON, took two screenshots (240x160), pressed B twice and left the game in the overworld at the same position.
+  - Pixel compare of every opaque pixel of the exported icon frames against the screenshot, searching offsets over the slot region: Torchic icon-0 100.0% exact (105 px) when its frame was showing, icon-1 100.0% (98 px) in the other shot; Poochyena icon-0 100.0% and icon-1 100.0% (139 px each) likewise. The frame not on screen scored 54-88% (the icon bobs vertically, so the best offset differs by a row). Colour tolerance 0: palettes and the icon palette index (+0x86) are right for two different palettes.
+  - Not done: battle front/back sprite comparison (no battle available; not forced).
+- **Why:** confirms D-098's icon pointer, tile layout and palette index against what the game renders.
+- **Alternatives:** none.
+- **Cost if wrong / revisit when:** front/back sprites and trainer pics are checked only by decode sanity; compare in a battle when one is available.
+- **Refs:** `roms/seaglass-3.0-b9f4d332/extracted/sprites/icons/torchic/`

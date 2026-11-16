@@ -106,6 +106,22 @@ uv run nuz extract <rom-id> [--only maps|trainers|encounters|scripts|learnsets|s
 
 "Needs confirmation" at the top of the report lists what you must confirm. For area order, edit `profile.json` -> `area_order` and set `confirmed: true`. Species and item counts show both table size and named entries: Seaglass has 1489 species ids but only 502 named ones (blank names are unused ids).
 
+## Sprites
+
+```
+uv run nuz sprites <rom-id>       # needs `nuz tables` first; offline, ~6 s, deterministic
+```
+
+Writes PNGs and a manifest to `roms/<rom-id>/extracted/sprites/` (tracked in git, D-092) and saves the found sprite offsets and evidence into `profile.json` (`rom_tables.species.fields`, `icon_palettes`, `trainer_pics`, `item_icons`).
+
+- `pokemon/<slug>/`: `front-0/1.png` (two 64x64 frames), `back.png`, `shiny-front-*`, `shiny-back`, and `female-*` variants where the species has them
+- `icons/<slug>/`: party icons, `icon-0/1.png` (32x32, two animation frames)
+- `trainers/<pic id>.png`: 64x64 trainer pictures; `items/<slug>.png`: 24x24 bag icons
+- `sheets/`: contact sheets `pokemon-front.png`, `icons.png`, `trainers.png`, `items.png`
+- `sprites.json`: `pokemon` (by species id), `trainers` (by pic id, with the trainer ids that use it), `items` (by item id), `undecoded`, `counts`. File paths are relative to the sprites folder.
+
+Seaglass: 502 Pokemon, 93 trainer pictures and 719 item icons exported. Not decoded: the 108 TM/HM items (ids 582-689). Their icon pointers are zero in the item struct; the game draws one shared disc icon tinted by move type in code, so there is no per-item image. They are listed under `undecoded` with that reason.
+
 ## Wiki
 
 ```
