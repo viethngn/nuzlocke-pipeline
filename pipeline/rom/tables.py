@@ -296,7 +296,8 @@ class RomTables:
             b = r.bytes_at(a, 6)
             base = dict(zip(("hp", "atk", "def", "spe", "spa", "spd"), b))
             return Species(
-                id_, self._text(a + SPECIES_NAME_OFF, SPECIES_NAME_LEN), base,
+                id_, self._text(a + SPECIES_NAME_OFF, SPECIES_NAME_LEN)
+                if any(r.bytes_at(a + SPECIES_NAME_OFF, SPECIES_NAME_LEN)) else "", base,
                 (r.u8(a + 6), r.u8(a + 7)),
                 (r.u16(a + 0x18), r.u16(a + 0x1A), r.u16(a + 0x1C)),
                 r.u8(a + 8), r.u8(a + 0x12))
@@ -433,6 +434,9 @@ class RomTables:
 
 # -- discovery (used by `nuz tables`) -----------------------------------------------------
 
+MAX_BLANK_RUN = 512
+
+
 def _valid_name(b: bytes) -> bool:
     end = b.find(0xFF)
     return end > 0 and REPLACEMENT not in decode_text(b[:end + 1])
@@ -490,13 +494,33 @@ def discover_tables(rom: RomImage) -> dict:
             n += 1
         return n
 
+    def count_species(first_entry: int, stride: int) -> int:
+        """Entries after id 0 up to the last valid name. All-zero names are gaps (expansion
+        leaves unused ids blank), not the end; the table ends at the first garbage name or after
+        MAX_BLANK_RUN blanks in a row (longest real gap on Seaglass is 288; 512 leaves margin)."""
+        n = last = blanks = 0
+        while True:
+            o = first_entry - ROM_BASE + n * stride + SPECIES_NAME_OFF
+            if o + SPECIES_NAME_LEN > len(data):
+                break
+            name = data[o:o + SPECIES_NAME_LEN]
+            if _valid_name(name):
+                last, blanks = n + 1, 0
+            elif not any(name):
+                blanks += 1
+                if blanks > MAX_BLANK_RUN:
+                    break
+            else:
+                break
+            n += 1
+        return last
+
     r = find_name_table(rom, "BULBASAUR", "IVYSAUR", SPECIES_NAME_LEN)
     if r:
         first_name, stride = r
         e0 = first_name - SPECIES_NAME_OFF - stride
         out["species"] = {"addr": f"0x{e0:08X}", "stride": stride,
-                          "count": count_inline(e0 + stride, stride, SPECIES_NAME_OFF,
-                                                SPECIES_NAME_LEN, 4096) + 1,
+                          "count": count_species(e0 + stride, stride) + 1,
                           "evidence": [f"BULBASAUR@{first_name:#010x} IVYSAUR@+{stride:#x}; "
                                        f"entry = name - {SPECIES_NAME_OFF:#x}; id 0 = entry - stride"]}
     r = find_pointer_table(rom, "POUND", "KARATE CHOP", "DOUBLE SLAP")
