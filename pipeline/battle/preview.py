@@ -15,7 +15,7 @@ from functools import lru_cache
 from pathlib import Path
 from types import SimpleNamespace
 
-from pipeline.battle.mechanics import (MOVE_EFFECT_NAMES, act_chance, effective_speed, hit_chance,
+from pipeline.battle.mechanics import (MOVE_EFFECT_NAMES, act_chance, crit_chance, effective_speed, hit_chance,
                                        norm_move, rules_for, secondary_summary, status_move_check,
                                        turn_order)
 from pipeline.battle.state import NATURES
@@ -74,6 +74,46 @@ def calc_stats(base: dict, level: int, ivs: dict, evs: dict, nature: str) -> dic
         else:
             out[k] = int((core + 5) * nature_mult(nature, k))
     return out
+
+
+def _stat_diffs(mon, spec_ivs, evs, tables, nature) -> dict:
+    base = tables.species(mon.species_id).base
+    calc = calc_stats(base, mon.level, spec_ivs, evs, nature)
+    ram = {**mon.stats, "hp": mon.max_hp}
+    return {k: (calc[k], ram[k]) for k in STAT_KEYS if k in ram and calc[k] != ram[k]}
+
+
+def infer_evs(mon, tables) -> tuple[dict | None, str | None]:
+    """Foe EVs are not in RAM. With EVs 0 the calc stats may differ from the RAM stats; solve each
+    stat's smallest EV (steps of 4, 0-252) that reproduces it. Returns (evs or None, note)."""
+    ivs = mon.ivs or {k: 31 for k in STAT_KEYS}
+    zero = {k: 0 for k in STAT_KEYS}
+    diff = _stat_diffs(mon, ivs, zero, tables, mon.nature)
+    if not diff:
+        return None, None
+    base = tables.species(mon.species_id).base
+    ram = {**mon.stats, "hp": mon.max_hp}
+    solved, bad = dict(zero), []
+    for k in diff:
+        for ev in range(0, 253, 4):
+            if calc_stats(base, mon.level, ivs, {**zero, k: ev}, mon.nature)[k] == ram[k]:
+                solved[k] = ev
+                break
+        else:
+            bad.append(k)
+    txt = ", ".join(f"{k} {c} vs {r}" for k, (c, r) in diff.items())
+    if bad:
+        return None, (f"foe stats differ from RAM (EVs?): {txt}; no EV solves {', '.join(bad)}, "
+                      "EVs left 0")
+    inferred = ", ".join(f"{k} {solved[k]}" for k in diff)
+    return solved, f"foe stats differ from RAM at EV 0 ({txt}); inferred EVs: {inferred}"
+
+
+def stats_note(side: str, mon, spec: dict, tables) -> str | None:
+    diff = _stat_diffs(mon, spec["ivs"], spec["evs"], tables, spec["nature"])
+    if not diff:
+        return None
+    return f"{side} stats differ from RAM (EVs?): " + ", ".join(f"{k} {c} vs {r}" for k, (c, r) in diff.items())
 
 
 # -- bridge: mon / move -> calc request ----------------------------------------------------------
@@ -211,8 +251,10 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     me, foe = state.player, state.foe
     fld = mechanics_field(state.field)
     chart = tables.type_chart()
+    foe_evs, foe_note = infer_evs(foe, tables)
     specs = {"you": to_calc_pokemon(me, tables, ivs=player_ivs, evs=player_evs),
-             "foe": to_calc_pokemon(foe, tables)}
+             "foe": to_calc_pokemon(foe, tables, evs=foe_evs)}
+    notes = [n for n in (foe_note, stats_note("you", me, specs["you"], tables)) if n]
     mons = {"you": me, "foe": foe}
     other = {"you": "foe", "foe": "you"}
 
@@ -228,6 +270,9 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                 try:
                     res = calc.calc(specs[side], specs[other[side]], cm, calc_field(state.field, side))
                     row.update(minPct=res["minPct"], maxPct=res["maxPct"], ko=_ko_text(res.get("koChance")))
+                    crit = calc.calc(specs[side], specs[other[side]], {**cm, "isCrit": True},
+                                     calc_field(state.field, side))
+                    row["critMaxPct"] = crit["maxPct"]
                 except CalcError as e:
                     row["error"] = str(e)
                 if "fallback" in cm or "fallback" in specs[side] or "fallback" in specs[other[side]]:
@@ -263,6 +308,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             mv = row.pop("_mv")
             row["hit"] = round(hit_chance(user, target, mv, fld, rules,
                                           moves_second=(None if moves_first is None else not moves_first)), 3)
+            if "critMaxPct" in row:
+                row["crit_chance"] = round(crit_chance(user, target, mv, rules), 3)
             if "minPct" in row:
                 act = act_chance(user, rules, mv)
                 row["expected_pct"] = round(
@@ -286,6 +333,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         "field": _field_summary(state.field),
         "field_known": field_source(state.field) != "none",
     }
+    if notes:
+        out["stats_note"] = "; ".join(notes)
     return out
 
 
@@ -299,8 +348,13 @@ _SETUP_NAMES = {"EFFECT_BELLY_DRUM", "EFFECT_BULK_UP", "EFFECT_CALM_MIND", "EFFE
                 "EFFECT_GEOMANCY", "EFFECT_NO_RETREAT", "EFFECT_ATTACK_SPATK_UP",
                 "EFFECT_ATTACK_ACCURACY_UP", "EFFECT_CURSE", "EFFECT_SPECIAL_ATTACK_UP_3",
                 "EFFECT_DEFENSE_UP_3"}
-_EVO_METHODS = {1: "friendship", 2: "friendship (day)", 3: "friendship (night)", 4: "level",
-                5: "trade", 6: "trade with item", 7: "item"}
+EVO_METHODS_JSON = Path(__file__).resolve().parent.parent / "rom" / "data" / "expansion_1_9_3_evolution_methods.json"
+
+
+@lru_cache(maxsize=1)
+def evo_method_names() -> dict[int, str]:
+    """{method id: 'EVO_LEVEL', ...} from the vendored expansion 1.9.3 #defines."""
+    return {v: k for k, v in json.loads(EVO_METHODS_JSON.read_text())["methods"].items()}
 _RANK = {"immune": 0, "resisted": 1, "neutral": 2, "super_effective": 3}
 
 
@@ -371,13 +425,18 @@ def _is_setup(m) -> bool:
 
 
 def _evo_text(e: dict, tables) -> dict:
-    method = _EVO_METHODS.get(e["method"], f"method {e['method']}")
-    out = {"to": tables.species(e["target"]).name, "method": method, "param": e["param"]}
-    if e["method"] == 4:
+    const = evo_method_names().get(e["method"], f"EVO_{e['method']}")
+    out = {"to": tables.species(e["target"]).name, "method": const, "param": e["param"]}
+    if const.startswith("EVO_LEVEL") or const == "EVO_LEVEL":
         out["level"] = e["param"]
-    if e["method"] in (6, 7):
+    elif "ITEM" in const or const == "EVO_TRADE_ITEM":
         try:
             out["item"] = tables.item(e["param"]).name
+        except Exception:
+            pass
+    elif const in ("EVO_MOVE", "EVO_MOVE_TWO_SEGMENT", "EVO_MOVE_THREE_SEGMENT"):
+        try:
+            out["move"] = tables.move(e["param"]).name
         except Exception:
             pass
     return out
@@ -414,8 +473,9 @@ def move_learn_packet(mon, new_move_id: int, tables, rules: dict | None = None, 
             opt["forgets"] = cur_moves[int(label.split()[-1])].name
         options.append(opt)
 
-    upcoming = [{"level": lv, "move": tables.move(mid).name}
-                for lv, mid in tables.learnset(v.species_id) if lv > v.level][:8]
+    ls = tables.learnset(v.species_id)
+    upcoming = [{"level": lv, "move": tables.move(mid).name} for lv, mid in ls if lv > v.level][:8]
+    on_evo = [tables.move(mid).name for lv, mid in ls if lv == 0]
     evos = [_evo_text(e, tables) for e in tables.evolutions(v.species_id)]
     if level_cap is not None:
         for e in evos:
@@ -427,7 +487,8 @@ def move_learn_packet(mon, new_move_id: int, tables, rules: dict | None = None, 
         "new": _move_summary(new, v),
         "current": [_move_summary(m, v, pp) for m, pp in cur],
         "options": options,
-        "upcoming": {"moves": upcoming, "evolutions": evos, "level_cap": level_cap},
+        "upcoming": {"moves": upcoming, "evolutions": evos, "level_cap": level_cap,
+                     **({"on_evolution": on_evo} if on_evo else {})},
         "notes": notes if notes is not None else ["relearner: unknown"],
     }
 
@@ -448,7 +509,8 @@ def evolution_packet(mon, from_species: int, to_species: int, tables) -> dict:
         if lv > v.level and (mid not in post_level or post_level[mid] > lv):
             delayed.append({"move": tables.move(mid).name, "pre_evo_level": lv,
                             "evolved_level": post_level.get(mid, "never")})
-    on_evo = [tables.move(mid).name for lv, mid in post if (lv == 0 or lv == v.level) and mid not in now]
+    on_evo = [tables.move(mid).name for lv, mid in post if lv == 0 and mid not in now]
+    at_level = [tables.move(mid).name for lv, mid in post if lv == v.level and mid not in now]
     return {
         "mon": {"level": v.level},
         "from": a.name, "to": b.name,
@@ -464,7 +526,8 @@ def evolution_packet(mon, from_species: int, to_species: int, tables) -> dict:
             "pre_evo_learns_later": [{"level": lv, "move": tables.move(mid).name}
                                      for lv, mid in pre if lv > v.level][:8],
             "pre_evo_moves_delayed_or_lost": delayed,
-            "gained_on_evolving": on_evo,
+            "on_evolution": on_evo,
+            "evolved_learns_at_current_level": at_level,
             "evolved_learns_next": [{"level": lv, "move": tables.move(mid).name}
                                     for lv, mid in post if lv > v.level][:6],
         },

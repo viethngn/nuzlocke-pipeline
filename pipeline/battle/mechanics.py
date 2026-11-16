@@ -111,6 +111,7 @@ def norm_move(m) -> dict:
     return {"name": g("name", "") or "", "type": t or "", "category": (c or "status").lower(),
             "power": g("power", 0) or 0, "accuracy": g("accuracy", 0) or 0,
             "priority": g("priority", 0) or 0, "effect": g("effect_name", "") or g("effect", "") or "",
+            "crit_stage": g("crit_stage", 0) or 0,
             "flags": set(g("flags") or ()), "secondary": list(g("secondary") or [])}
 
 
@@ -269,6 +270,25 @@ def hit_chance(attacker, defender, move, field: dict, rules: dict,
     if d_ab == "tangledfeet" and (defender.volatile or {}).get("confusion_turns", 0) > 0:
         p *= 0.5
     return min(1.0, p)
+
+
+# -- critical hits ------------------------------------------------------------------------------
+
+def crit_chance(user, target, move, rules: dict) -> float:
+    """Probability of a critical hit: move crit stage + Focus Energy (+2) + Super Luck / Scope Lens /
+    Razor Claw (+1 each); Battle Armor / Shell Armor on the target -> 0 (Mold Breaker ignores)."""
+    mv = norm_move(move)
+    if _ab(target) in ("battlearmor", "shellarmor") and _ab(user) not in _MOLD:
+        return 0.0
+    stage = mv["crit_stage"]
+    if (user.volatile or {}).get("focus_energy"):
+        stage += 2
+    if _ab(user) == "superluck":
+        stage += 1
+    if _item(user) in ("scopelens", "razorclaw"):
+        stage += 1
+    chances = rules["crit_stage_chances"]
+    return chances[min(stage, len(chances) - 1)]
 
 
 # -- chance to act -------------------------------------------------------------------------------

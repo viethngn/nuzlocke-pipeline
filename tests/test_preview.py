@@ -3,7 +3,7 @@ from types import SimpleNamespace as NS
 import pytest
 
 from pipeline.battle.mechanics import rules_for
-from pipeline.battle.preview import (battle_preview, calc_stats, evolution_packet, move_learn_packet,
+from pipeline.battle.preview import (battle_preview, evo_method_names, calc_stats, evolution_packet, move_learn_packet,
                                      to_calc_move, to_calc_pokemon, type_chart_patch)
 from pipeline.battle.state import BattleMon, BattleState
 from pipeline.calc.service import CalcService
@@ -107,6 +107,8 @@ class FakeCalc:
             p *= {"Water": 1.5, "Fire": 0.5}.get(m["overrides"]["type"], 1)
         if m["overrides"]["category"] == "Physical" and (f.get("defenderSide") or {}).get("reflect"):
             p /= 2
+        if m.get("isCrit"):
+            p *= 1.5
         return {"minPct": p * 0.85, "maxPct": p, "koChance": {"text": "3HKO"}}
 
 
@@ -298,7 +300,9 @@ def test_evolution_packet_moves_before_after():
     # Torchic learns Water Gun @10 and Quick Attack... evolved never learns Water Gun
     lost = {m["move"]: m["evolved_level"] for m in pk["moves"]["pre_evo_moves_delayed_or_lost"]}
     assert lost == {"Water Gun": "never"}
-    assert pk["moves"]["gained_on_evolving"] == ["Quick Attack"]
+    assert pk["moves"]["on_evolution"] == ["Quick Attack"]
+    assert "gained_on_evolving" not in pk["moves"]
+    assert all(m["level"] > 0 for m in pk["moves"]["evolved_learns_next"])
     assert pk["moves"]["now"] == ["Tackle", "Ember"]
 
 
@@ -316,3 +320,59 @@ def test_rain_with_real_calc():
     finally:
         svc.close()
     assert wet["mine"][0]["maxPct"] > dry["mine"][0]["maxPct"] * 1.3
+
+
+def test_crit_worst_case_row():
+    p = battle_preview(state(bmon(1, moves=(2, 4)), bmon(3, moves=(1,), ability="")), T, FakeCalc())
+    r = p["mine"][0]
+    assert r["critMaxPct"] == pytest.approx(r["maxPct"] * 1.5) and r["crit_chance"] == pytest.approx(1 / 24, abs=1e-3)
+    assert "critMaxPct" not in p["mine"][1]
+    assert p["theirs"][0]["critMaxPct"] > p["theirs"][0]["maxPct"]
+
+
+def test_crit_chance_modifiers_and_armor():
+    calc = FakeCalc()
+    me = bmon(1, moves=(1,), item="Scope Lens", focus_energy=True)
+    p = battle_preview(state(me, bmon(3, moves=(1,), ability="")), T, calc)
+    assert p["mine"][0]["crit_chance"] == 1.0            # stage 3 at Gen 9
+    p = battle_preview(state(me, bmon(3, moves=(1,), ability="Battle Armor")), T, calc)
+    assert p["mine"][0]["crit_chance"] == 0.0
+    assert any(c[2].get("isCrit") for c in calc.calls)
+
+
+def test_foe_stats_note_and_ev_inference():
+    foe = bmon(2, moves=(1,), level=20)
+    base = SPECIES[2].base
+    ivs = foe.ivs
+    foe.max_hp = calc_stats(base, 20, ivs, {}, "Hardy")["hp"]
+    zero = {k: 0 for k in ivs}
+    ram = calc_stats(base, 20, ivs, {**zero, "atk": 252}, "Hardy")
+    foe.stats = {k: calc_stats(base, 20, ivs, zero, "Hardy")[k] for k in ("atk", "def", "spe", "spa", "spd")}
+    foe.stats["atk"] = ram["atk"]
+    calc = FakeCalc()
+    me = bmon(1, moves=(1,))
+    p = battle_preview(state(me, foe), T, calc)
+    assert "foe stats differ" in p["stats_note"] and "atk" in p["stats_note"]
+    foe_spec = next(c[0] for c in calc.calls if c[0]["species"] == "Combusken")
+    assert calc_stats(base, 20, ivs, foe_spec["evs"], "Hardy")["atk"] == ram["atk"]
+    assert 0 < foe_spec["evs"]["atk"] <= 252
+    # unsolvable stat: EVs stay 0, note says so
+    foe.stats["spe"] += 50
+    calc = FakeCalc()
+    p = battle_preview(state(me, foe), T, calc)
+    assert "no EV solves spe" in p["stats_note"]
+    assert next(c[0] for c in calc.calls if c[0]["species"] == "Combusken")["evs"]["atk"] == 0
+
+
+def test_on_evolution_labelled_not_level_zero():
+    mon = bmon(2, moves=(1,), level=5)
+    pk = move_learn_packet(mon, 6, T, R9)
+    assert pk["upcoming"]["on_evolution"] == ["Quick Attack"]
+    assert all(m["level"] > 0 for m in pk["upcoming"]["moves"])
+
+
+def test_evolution_method_names():
+    names = evo_method_names()
+    assert names[4] == "EVO_LEVEL" and names[11] == "EVO_LEVEL_SILCOON" and names[12] == "EVO_LEVEL_CASCOON"
+    pk = move_learn_packet(bmon(1, moves=(1,), level=8), 6, T, R9)
+    assert pk["upcoming"]["evolutions"][0]["method"] == "EVO_LEVEL"

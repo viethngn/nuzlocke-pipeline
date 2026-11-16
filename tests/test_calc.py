@@ -97,3 +97,9 @@ def test_type_chart_patch():
         assert r["max"] > 0
     finally:
         s.close()
+
+
+def test_is_crit_raises_damage(svc):
+    base = svc.calc(GARCHOMP, HEATRAN, {"name": "Earthquake"})["max"]
+    crit = svc.calc(GARCHOMP, HEATRAN, {"name": "Earthquake", "isCrit": True})["max"]
+    assert 1.4 <= crit / base <= 1.6
