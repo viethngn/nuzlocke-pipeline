@@ -1,0 +1,318 @@
+from types import SimpleNamespace as NS
+
+import pytest
+
+from pipeline.battle.mechanics import rules_for
+from pipeline.battle.preview import (battle_preview, calc_stats, evolution_packet, move_learn_packet,
+                                     to_calc_move, to_calc_pokemon, type_chart_patch)
+from pipeline.battle.state import BattleMon, BattleState
+from pipeline.calc.service import CalcService
+from pipeline.rom.tables import GEN9_TYPE_CHART, Move, Species, TYPE_NAMES
+
+R9 = rules_for({"gen": 9})
+NORMAL, FIRE, WATER, GRASS, ELEC, GROUND, FLYING, GHOST = 1, 11, 12, 13, 14, 5, 3, 8
+PHYS, SPEC, STAT = 0, 1, 2
+
+
+def _chart():
+    return {TYPE_NAMES[a]: {TYPE_NAMES[d]: GEN9_TYPE_CHART[a][d] / 0x1000 for d in TYPE_NAMES}
+            for a in TYPE_NAMES}
+
+
+MOVES = {
+    1: Move(1, "Tackle", NORMAL, PHYS, 40, 100, 35, effect_name="EFFECT_HIT"),
+    2: Move(2, "Ember", FIRE, SPEC, 40, 100, 25, effect_name="EFFECT_HIT",
+            secondary=[{"effect": 3, "chance": 10, "self": False}]),
+    3: Move(3, "Water Gun", WATER, SPEC, 40, 100, 25, effect_name="EFFECT_HIT"),
+    4: Move(4, "Thunder Wave", ELEC, STAT, 0, 90, 20, effect_name="EFFECT_PARALYZE"),
+    5: Move(5, "Quick Attack", NORMAL, PHYS, 40, 100, 30, effect_name="EFFECT_HIT", priority=1),
+    6: Move(6, "Flamethrower", FIRE, SPEC, 90, 100, 15, effect_name="EFFECT_HIT"),
+    7: Move(7, "Swords Dance", NORMAL, STAT, 0, 0, 20, effect_name="EFFECT_ATTACK_UP_2"),
+    8: Move(8, "Earthquake", GROUND, PHYS, 100, 100, 10, effect_name="EFFECT_HIT"),
+    9: Move(9, "Scratch", NORMAL, PHYS, 40, 100, 35, effect_name="EFFECT_HIT"),
+    10: Move(10, "Surf", WATER, SPEC, 90, 100, 15, effect_name="EFFECT_HIT"),
+    11: Move(11, "Fakemove", NORMAL, PHYS, 50, 100, 10),
+    12: Move(12, "Wing Attack", FLYING, PHYS, 60, 100, 35, effect_name="EFFECT_HIT"),
+}
+SPECIES = {
+    1: Species(1, "Torchic", {"hp": 45, "atk": 60, "def": 40, "spe": 45, "spa": 70, "spd": 50},
+               (FIRE, FIRE), (1, 0, 2), 45),
+    2: Species(2, "Combusken", {"hp": 60, "atk": 85, "def": 60, "spe": 55, "spa": 85, "spd": 60},
+               (FIRE, 2), (1, 0, 2), 45),
+    3: Species(3, "Fakemon", {"hp": 50, "atk": 50, "def": 50, "spe": 50, "spa": 50, "spd": 50},
+               (NORMAL, NORMAL), (0, 0, 0), 45),
+    4: Species(4, "Nidoran♀", {"hp": 55, "atk": 47, "def": 52, "spe": 41, "spa": 40, "spd": 40},
+               (4, 4), (0, 0, 0), 45),
+}
+ABIL = {1: "Blaze", 2: "Speed Boost", 0: ""}
+
+
+class FakeTables:
+    profile = None
+
+    def species(self, i): return SPECIES[i]
+    def move(self, i): return MOVES[i]
+    def ability(self, i): return NS(name=ABIL[i])
+    def item(self, i): return NS(name="Charcoal")
+    def type_chart(self): return _chart()
+    def type_chart_diff_vs_gen9(self): return []
+
+    def learnset(self, sid):
+        return {1: [(1, 9), (6, 2), (10, 3), (16, 6)], 2: [(0, 5), (1, 9), (6, 2), (14, 6), (20, 8)]}.get(sid, [])
+
+    def evolutions(self, sid):
+        return {1: [{"method": 4, "param": 16, "target": 2}]}.get(sid, [])
+
+
+T = FakeTables()
+
+
+def bmon(species_id=1, moves=(1,), types=None, spe=50, hp=40, status=None, boosts=None,
+         ability="Blaze", item=None, level=20, **kw):
+    sp = SPECIES[species_id]
+    mv = [{"id": i, "name": MOVES[i].name, "pp": 10, "type": TYPE_NAMES[MOVES[i].type],
+           "category": {0: "Physical", 1: "Special", 2: "Status"}[MOVES[i].category],
+           "power": MOVES[i].power, "accuracy": MOVES[i].accuracy} for i in moves]
+    return BattleMon(
+        species_id=species_id, name=sp.name, level=level, hp=hp, max_hp=40,
+        status={"name": status, "sleep_turns": 0, "toxic_counter": 0},
+        types=types if types is not None else [TYPE_NAMES[t] for t in dict.fromkeys(sp.types)],
+        ability=ability, stats={"atk": 40, "def": 40, "spe": spe, "spa": 40, "spd": 40},
+        boosts={"atk": 0, "def": 0, "spe": 0, "spa": 0, "spd": 0, "acc": 0, "eva": 0, **(boosts or {})},
+        moves=mv, item=item, nature="Hardy", ivs={k: 31 for k in ("hp", "atk", "def", "spe", "spa", "spd")},
+        volatile=kw)
+
+
+def fld(**kw):
+    f = {"weather": None, "side": {"you": {}, "foe": {}}, "terrain": None, "trick_room": None,
+         "source": "text", "known": True}
+    f.update(kw)
+    return f
+
+
+def state(player, foe, field=None):
+    return BattleState("action_menu", True, player, foe, 0, 0, "", field or fld())
+
+
+class FakeCalc:
+    """Damage = power*2 % (halved by a defender-side reflect for physical, rain x1.5 water /
+    x0.5 fire); records requests."""
+    def __init__(self): self.calls = []
+
+    def calc(self, a, d, m, field=None):
+        self.calls.append((a, d, m, field))
+        p = m["overrides"].get("basePower", 0) * 2.0
+        f = field or {}
+        if f.get("weather") == "rain":
+            p *= {"Water": 1.5, "Fire": 0.5}.get(m["overrides"]["type"], 1)
+        if m["overrides"]["category"] == "Physical" and (f.get("defenderSide") or {}).get("reflect"):
+            p /= 2
+        return {"minPct": p * 0.85, "maxPct": p, "koChance": {"text": "3HKO"}}
+
+
+# -- bridge ----------------------------------------------------------------------------------
+
+def test_unknown_species_uses_override_fallback():
+    spec = to_calc_pokemon(bmon(3), T)
+    assert spec["species"] == "Mew" and spec["fallback"] is True
+    assert spec["overrides"]["baseStats"] == SPECIES[3].base
+    assert "fallback" not in to_calc_pokemon(bmon(1), T)
+    mv = to_calc_move({"name": "Fakemove", "type": "Normal", "category": "Physical", "power": 50})
+    assert mv["name"] == "Tackle" and mv["fallback"] and mv["overrides"]["basePower"] == 50
+    known = to_calc_move({"name": "Flamethrower", "type": "Fire", "category": "Special", "power": 90})
+    assert known["name"] == "Flamethrower" and "fallback" not in known
+    assert to_calc_pokemon(bmon(4), T)["species"] == "Nidoran-F"
+
+
+def test_overrides_take_rom_types():
+    m = bmon(1, types=["Water", "Flying"])      # species table says Fire
+    assert to_calc_pokemon(m, T)["overrides"]["types"] == ["Water", "Flying"]
+    assert to_calc_pokemon(bmon(1, types=[]), T)["overrides"]["types"][0] == "Fire"
+
+
+def test_status_move_no_calc():
+    calc = FakeCalc()
+    p = battle_preview(state(bmon(1, moves=(4, 1)), bmon(2, moves=(1,), types=["Ground"])), T, calc)
+    row = p["mine"][0]
+    assert row["status"] is True and "minPct" not in row
+    assert all(c[2]["name"] != "Thunder Wave" for c in calc.calls)
+
+
+def test_speed_order_with_boosts():
+    a, b = bmon(1, spe=50), bmon(2, spe=60)
+    assert battle_preview(state(a, b), T, FakeCalc())["speed"] == "foe first"
+    a = bmon(1, spe=50, boosts={"spe": 1})
+    p = battle_preview(state(a, b), T, FakeCalc())
+    assert p["speed"] == "you first" and p["order"]["first"] == "you"
+    assert battle_preview(state(bmon(1, spe=60), b), T, FakeCalc())["speed"] == "tie"
+
+
+def test_player_stats_reproduced():
+    base = SPECIES[1].base
+    ivs = {"hp": 10, "atk": 11, "def": 12, "spe": 13, "spa": 14, "spd": 15}
+    evs = {"hp": 4, "atk": 0, "def": 0, "spe": 8, "spa": 12, "spd": 0}
+    s = calc_stats(base, 5, ivs, evs, "Modest")     # +spa -atk
+    assert s == {"hp": 20, "atk": 9, "def": 9, "spe": 10, "spa": 13, "spd": 10}
+
+
+# -- amendments ------------------------------------------------------------------------------
+
+def test_burn_passed_to_calc():
+    calc = FakeCalc()
+    battle_preview(state(bmon(1, moves=(1,), status="brn"), bmon(2)), T, calc)
+    a, d, m, f = calc.calls[0]
+    assert a["status"] == "brn" and a["ability"] == "Blaze" and a["boosts"]["atk"] == 0
+    assert "status" not in d
+
+
+def test_preview_rows_have_hit_and_effects():
+    p = battle_preview(state(bmon(1, moves=(2,)), bmon(3, moves=(1,), ability="")), T, FakeCalc())
+    r = p["mine"][0]
+    assert r["hit"] == 1.0 and r["effects"] == ["10% burn"] and r["ko"] == "3HKO"
+    assert r["expected_pct"] == round((r["minPct"] + r["maxPct"]) / 2, 1)
+    assert p["hp"] == {"you": "40/40", "foe": "40/40"}
+
+
+def test_status_move_row_reports_why():
+    foe = bmon(2, moves=(1,), types=["Ground"])
+    row = battle_preview(state(bmon(1, moves=(4,)), foe), T, FakeCalc())["mine"][0]
+    assert row["works"] is False and row["why"]
+
+
+def test_order_and_act_in_preview():
+    me = bmon(1, moves=(5, 6), spe=10, status="par")
+    foe = bmon(2, moves=(1,), spe=200, confusion_turns=2)
+    p = battle_preview(state(me, foe), T, FakeCalc())
+    assert p["assumed_moves"]["you"] == "Flamethrower"        # highest expected damage
+    assert p["order"]["first"] == "foe"
+    assert p["act"]["you"]["p"] == pytest.approx(0.75) and p["act"]["foe"]["p"] < 1
+    assert p["status"]["you"] == "PAR" and p["status"]["foe"] == "confused (1–4 turns)"
+    me = bmon(1, moves=(5,), spe=10)
+    p = battle_preview(state(me, foe), T, FakeCalc())
+    assert p["order"]["first"] == "you" and "priority" in p["order"]["why"]
+
+
+# -- field -----------------------------------------------------------------------------------
+
+def test_rain_boosts_water_halves_fire():
+    calc = FakeCalc()
+    s = state(bmon(1, moves=(3, 2)), bmon(2, moves=(1,)), fld(weather="rain"))
+    p = battle_preview(s, T, calc)
+    dry = battle_preview(state(bmon(1, moves=(3, 2)), bmon(2, moves=(1,))), T, FakeCalc())
+    assert calc.calls[0][3]["weather"] == "rain"
+    assert p["mine"][0]["maxPct"] == pytest.approx(dry["mine"][0]["maxPct"] * 1.5)
+    assert p["mine"][1]["maxPct"] == pytest.approx(dry["mine"][1]["maxPct"] * 0.5)
+
+
+def test_reflect_on_defender_side_only():
+    calc = FakeCalc()
+    f = fld(side={"you": {}, "foe": {"reflect": True}})
+    battle_preview(state(bmon(1, moves=(1,)), bmon(2, moves=(1,)), f), T, calc)
+    mine = next(c for c in calc.calls if c[0]["species"] == "Torchic")
+    theirs = next(c for c in calc.calls if c[0]["species"] == "Combusken")
+    assert mine[3]["defenderSide"]["reflect"] and not mine[3]["attackerSide"].get("reflect")
+    assert theirs[3]["attackerSide"]["reflect"] and not theirs[3]["defenderSide"].get("reflect")
+
+
+def test_field_passed_to_mechanics():
+    me = bmon(1, moves=(1,), spe=50, ability="Swift Swim")
+    foe = bmon(2, moves=(1,), spe=80)
+    assert battle_preview(state(me, foe), T, FakeCalc())["order"]["first"] == "foe"
+    assert battle_preview(state(me, foe, fld(weather="rain")), T, FakeCalc())["order"]["first"] == "you"
+
+
+def test_field_unknown_flagged():
+    p = battle_preview(state(bmon(1), bmon(2), fld(source="none", known=False)), T, FakeCalc())
+    assert p["field_known"] is False and p["field"]["note"] == "field unknown"
+    p = battle_preview(state(bmon(1), bmon(2), fld(weather="sun", source="text",
+                       side={"you": {"reflect": True}, "foe": {}})), T, FakeCalc())
+    assert p["field_known"] is True and p["field"]["weather"] == "sun"
+    assert p["field"]["screens"] == {"you": ["reflect"], "foe": []}
+
+
+def test_type_chart_patch_empty_for_gen9():
+    assert type_chart_patch(T) == {}
+    t = NS(type_chart_diff_vs_gen9=lambda: [{"attacker": "Fire", "defender": "Water", "rom": 1.0}])
+    assert type_chart_patch(t) == {"Fire": {"Water": 1.0}}
+
+
+# -- packets ---------------------------------------------------------------------------------
+
+def _opt(pk, label): return next(o for o in pk["options"] if o["option"] == label)
+
+
+def test_move_learn_packet_coverage_delta():
+    mon = bmon(1, moves=(1, 2, 7, 4))        # Tackle, Ember, Swords Dance, Thunder Wave
+    pk = move_learn_packet(mon, 8, T, R9)    # Earthquake
+    assert [o["option"] for o in pk["options"]] == [f"forget slot {i}" for i in range(4)] + ["skip"]
+    skip = _opt(pk, "skip")
+    assert skip["gains"] == [] and skip["loses"] == []
+    f0 = _opt(pk, "forget slot 0")           # lose Tackle, gain Earthquake
+    assert "Rock" in f0["coverage"]["super_effective"] and "Flying" in f0["coverage"]["neutral"]
+    assert any(g.startswith("Rock:") for g in f0["gains"])
+    assert any(g.startswith("Fire") or g.startswith("Steel") for g in f0["gains"])
+    f1 = _opt(pk, "forget slot 1")           # lose Ember: Grass/Bug/Ice/Steel lose super-effective
+    assert any(x.startswith("Grass:") for x in f1["loses"])
+    assert f1["keeps"] == {"status": True, "setup": True, "priority": False}
+    assert not _opt(pk, "forget slot 2")["keeps"]["setup"]
+
+
+def test_move_learn_packet_stab_and_stat_fit():
+    mon = bmon(1, moves=(1, 2))
+    pk = move_learn_packet(mon, 6, T, R9)    # Flamethrower, Fire/Special
+    assert pk["new"]["stab"] is True and pk["new"]["uses_stat"] == "spa"
+    cur = {m["name"]: m for m in pk["current"]}
+    assert cur["Tackle"]["stab"] is False and cur["Tackle"]["uses_stat"] == "atk"
+    assert cur["Ember"]["stab"] and cur["Ember"]["secondary"] == ["10% burn"]
+    assert pk["mon"]["atk"] == 40 and pk["mon"]["spa"] == 40
+    assert pk["new"]["pp"] == "15/15"
+    only_normal = move_learn_packet(bmon(1, moves=(1,)), 7, T, R9)
+    assert "Ghost" in _opt(only_normal, "skip")["coverage"]["immune"]
+    assert _opt(pk, "forget slot 1")["redundant_with"] == []
+    assert _opt(pk, "skip")["redundant_with"] == []
+    assert {"move": "Ember", "with": "Flamethrower"} in _opt(pk, "forget slot 0")["redundant_with"]
+
+
+def test_move_learn_packet_upcoming():
+    pk = move_learn_packet(bmon(1, moves=(1,), level=8), 6, T, R9, level_cap=15)
+    assert pk["upcoming"]["moves"] == [{"level": 10, "move": "Water Gun"},
+                                       {"level": 16, "move": "Flamethrower"}]
+    ev = pk["upcoming"]["evolutions"][0]
+    assert ev["to"] == "Combusken" and ev["level"] == 16 and ev["within_level_cap"] is False
+    assert pk["notes"] == ["relearner: unknown"]
+
+
+def test_move_learn_packet_party_mon():
+    mon = NS(species=1, level=5, moves=[1, 2, 0, 0], pp=[35, 25, 0, 0],
+             stats={"atk": 9, "def": 8, "spe": 9, "spa": 11, "spd": 9})
+    pk = move_learn_packet(mon, 3, T, R9)
+    assert [m["name"] for m in pk["current"]] == ["Tackle", "Ember"] and pk["mon"]["spa"] == 11
+    assert len(pk["options"]) == 3
+
+
+def test_evolution_packet_moves_before_after():
+    mon = bmon(1, moves=(1, 2), level=8)
+    pk = evolution_packet(mon, 1, 2, T)
+    assert pk["from"] == "Torchic" and pk["to"] == "Combusken"
+    assert pk["base_stats"]["delta"]["atk"] == 25 and pk["types"]["after"] == ["Fire", "Fighting"]
+    # Torchic learns Water Gun @10 and Quick Attack... evolved never learns Water Gun
+    lost = {m["move"]: m["evolved_level"] for m in pk["moves"]["pre_evo_moves_delayed_or_lost"]}
+    assert lost == {"Water Gun": "never"}
+    assert pk["moves"]["gained_on_evolving"] == ["Quick Attack"]
+    assert pk["moves"]["now"] == ["Tackle", "Ember"]
+
+
+# -- real calc (optional) ----------------------------------------------------------------------
+
+def test_rain_with_real_calc():
+    import shutil
+    from pipeline.calc.service import CALC_DIR
+    if shutil.which("node") is None or not (CALC_DIR / "node_modules").is_dir():
+        pytest.skip("node/calc not installed")
+    svc = CalcService()
+    try:
+        dry = battle_preview(state(bmon(1, moves=(3,)), bmon(2, moves=(1,))), T, svc)
+        wet = battle_preview(state(bmon(1, moves=(3,)), bmon(2, moves=(1,)), fld(weather="rain")), T, svc)
+    finally:
+        svc.close()
+    assert wet["mine"][0]["maxPct"] > dry["mine"][0]["maxPct"] * 1.3
