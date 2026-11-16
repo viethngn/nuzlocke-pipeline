@@ -13,6 +13,7 @@
 - PASS rival starter variants tagged: 30 rival trainers tagged
 - PASS Route 101 land has Zigzagoon and Wurmple: Hoothoot, Poochyena, Sentret, Wurmple, Zigzagoon
 - PASS Route 101 land chances sum to 100: 100
+- PASS map scan covered every map: 0 maps failed
 
 ## Tables
 
@@ -40,6 +41,20 @@
 - count: 66
 - evidence: ELITE FOUR@0x084c3a28 (class of SIDNEY = 31) LEADER@0x084c3a38 (class of ROXANNE = 32); stride 0x10 = distance / class-id distance; inline strings, 0xFF terminated
 
+### std_scripts
+- addr: 0x0826E614
+- count: 11
+- evidence: 11 script pointers at 0x0826e614; entries 2-5 decode to the std msgbox NPC/Sign/Default/YesNo scripts
+
+### createmon_native
+- addr: 0x081F2175
+- count: 49
+- evidence: callnative 0x081f2175 followed by inline side=0 slot=6 in 49 places (next most common: 12)
+
+### object_item_native
+- addr: 0x0814E205
+- evidence: script at 0x0832e451: callnative 0x0814e205 then setorcopyvar 0x8000<-VAR_RESULT, 0x8001<-0x8009, callstd STD_FIND_ITEM; the native loads u16 @0xE and u8 @0xA of the object template (item, quantity nibble)
+
 ### maps
 - count: 528
 - evidence: map headers read through gMapGroups; mapsec name from gRegionMapEntries
@@ -54,6 +69,29 @@
 ### wild variants 24.106
 - note: map 24.106 (Altering Cave) has 9 encounter headers; all kept under 'variants', index 0 = default
 
+### scripts
+- events: 1406
+- events badge: 8
+- events gift_item: 209
+- events gift_mon: 71
+- events hidden_item: 111
+- events item_ball: 191
+- events shop: 141
+- events static_mon: 14
+- events trainer_battle: 661
+- evidence: objects, coord/bg events and map-script tables walked with the event-script decoder
+
 ## Undecoded
 
-- nothing
+- script opcode @ 0x082a2e21: opcode 0xfe: 1 places; first on map 9.3
+- script native @ 0x0830e459: callnative 0x0810f20d: 25 places; first on map 1.0 (inline data, if any, is not decoded)
+- script native @ 0x082dab17: callnative 0x0810f3b9: 9 places; first on map 26.5 (inline data, if any, is not decoded)
+- script native @ 0x0832de0a: callnative 0x0811591d: 1 places; first on map 0.9 (inline data, if any, is not decoded)
+- script native @ 0x0832dcb4: callnative 0x081159e1: 2 places; first on map 0.9 (inline data, if any, is not decoded)
+- script native @ 0x0828c60d: callnative 0x0811e13d: 1 places; first on map 0.32 (inline data, if any, is not decoded)
+- script native @ 0x082bf53e: callnative 0x0818b665: 1 places; first on map 10.3 (inline data, if any, is not decoded)
+- script native @ 0x082bf583: callnative 0x0818b69d: 1 places; first on map 10.3 (inline data, if any, is not decoded)
+- script native @ 0x082bf5c8: callnative 0x0818b6d5: 1 places; first on map 10.3 (inline data, if any, is not decoded)
+- script native @ 0x082bf60d: callnative 0x0818b70d: 1 places; first on map 10.3 (inline data, if any, is not decoded)
+- script native @ 0x082b55e8: callnative 0x081ef30d: 1 places; first on map 13.4 (inline data, if any, is not decoded)
+- script value @ 0x00000000: item given through a variable: 12

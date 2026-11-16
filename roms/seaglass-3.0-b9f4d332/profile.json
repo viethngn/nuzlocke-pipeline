@@ -145,6 +145,26 @@
       "evidence": [
         "137 entries of 24 bytes {u8 group, u8 num, u16 0, info* x5} from 0x08a4e8b8, each naming a valid map, ending at a group-0xFF terminator; anchor: Route 101 land pointer is a valid 12-slot info; pointer order land, water, rock_smash, hidden, fishing proven by slot counts (5 water, 5 rock smash, 3 hidden, 10 fishing)"
       ]
+    },
+    "std_scripts": {
+      "addr": "0x0826E614",
+      "count": 11,
+      "evidence": [
+        "11 script pointers at 0x0826e614; entries 2-5 decode to the std msgbox NPC/Sign/Default/YesNo scripts"
+      ]
+    },
+    "createmon_native": {
+      "addr": "0x081F2175",
+      "count": 49,
+      "evidence": [
+        "callnative 0x081f2175 followed by inline side=0 slot=6 in 49 places (next most common: 12)"
+      ]
+    },
+    "object_item_native": {
+      "addr": "0x0814E205",
+      "evidence": [
+        "script at 0x0832e451: callnative 0x0814e205 then setorcopyvar 0x8000<-VAR_RESULT, 0x8001<-0x8009, callstd STD_FIND_ITEM; the native loads u16 @0xE and u8 @0xA of the object template (item, quantity nibble)"
+      ]
     }
   },
   "layouts": {
