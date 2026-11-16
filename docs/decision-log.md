@@ -586,3 +586,16 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   - The ROM type-chart patch path exists but is empty for Seaglass, whose chart is Gen 9.
   - Dragon Cheer doesn't count toward crit stage (doubles only), parked.
 - **Refs:** 01033bf, 48e4926, 37aa9c6, a0b0625
+
+### D-063 · 2026-11-16 · The pipeline tracks the full battle-condition set itself, for every ROM
+- **By:** user (track what SoulGold's Battle Status Info shows, in the pipeline, because most ROMs lack that screen); claude (design)
+- **Scope:** general, milestone M3 (new plan Task 8; MCP tools and the exit check are now Task 9)
+- **Decision:**
+  - The pipeline keeps its own battle-condition model: hazards with layers; side effects, field effects and weather/terrain with turns left; about 40 per-battler volatiles with counts where they exist; the turn number; last moves; and a choice lock. The target list is SoulGold v1.2.1's Battle Status Info screen, read from that ROM's label strings, plus the Smogon battle-conditions article and the user's snapshot list.
+  - The model is built from what every Gen 3-engine ROM has: (1) the already-read `status1`/`status2` bits, decoded fully; (2) discovered expansion arrays (`gStatuses3`/`gStatuses4`, `gDisableStructs`, side and field statuses and timers, `gBattleWeather`, the turn counter) once found; (3) battle text with confirmed phrases. Each item records its source.
+  - It never relies on a hack's own info screen. Seaglass has only expansion's debug-menu strings, and most ROMs have neither.
+  - The conditions feed legal moves (Taunt, Encore, Disable, Torment, Imprison, Heal Block, Throat Chop, Gravity, choice lock), immunities and accuracy, the calc field, an end-of-turn HP line, countdown warnings (Perish, Yawn), and hazard damage on switch-in.
+  - The RAM homes are discovered opportunistically: the tracker queues before-and-after snapshots when it sees a condition start, and `--only conditions` resolves them later.
+- **Why:** end-of-turn chip, hazards, move locks and countdowns are where Nuzlocke deaths come from, and a text-only player would track them too.
+- **Cost if wrong / revisit when:** a condition announced by unfamiliar wording goes untracked until its phrase is added. Each unknown battle line is logged, so missing phrases show up. For non-expansion bases (vanilla, CFRU), the RAM tier uses that base's priors.
+- **Refs:** plan Task 8, `.superpowers/sdd/2026-11-16-m3-battle-calc/battle-conditions-research.md` (workspace, git-ignored; the source list is above)
