@@ -218,6 +218,12 @@
       "evidence": [
         "8 consecutive (u32 flag, level) pairs starting at the badge flags the badge events set (2151..2158)"
       ]
+    },
+    "static_mon_special": {
+      "addr": "0x000001E1",
+      "evidence": [
+        "special 0x1e1 follows `setvar 0x8004 species; setvar 0x8005 level; setvar 0x8006 item` in 15 places with 15 distinct species"
+      ]
     }
   },
   "layouts": {

@@ -95,6 +95,10 @@
 - evidence: the native bounds the item id at 828 (`item >= bound -> 1`)
 - evidence: script at 0x0832e451: callnative 0x0814e205 then setorcopyvar 0x8000<-VAR_RESULT, 0x8001<-0x8009, callstd STD_FIND_ITEM; the native loads u16 @0xE and u8 @0xA of the object template (item, quantity nibble)
 
+### static_mon_special
+- addr: 0x000001E1
+- evidence: special 0x1e1 follows `setvar 0x8004 species; setvar 0x8005 level; setvar 0x8006 item` in 15 places with 15 distinct species
+
 ### species
 - table size: 1489
 - named: 502
@@ -118,16 +122,22 @@
 - note: map 24.106 (Altering Cave) has 9 encounter headers; all kept under 'variants', index 0 = default
 
 ### scripts
-- events: 1406
+- events: 1466
 - events badge: 8
-- events gift_item: 209
-- events gift_mon: 71
+- events gift_item: 283
+- events gift_mon: 42
 - events hidden_item: 111
 - events item_ball: 191
 - events shop: 141
-- events static_mon: 14
+- events static_mon: 29
 - events trainer_battle: 661
 - evidence: objects, coord/bg events and map-script tables walked with the event-script decoder
+
+### scripts forbidden
+- events tagged cheat_code: 42
+- by type: {'gift_mon': 34, 'gift_item': 8}
+- maps: ['1.1', '1.3']
+- evidence: scripts that open a text-entry screen (special; waitstate; special) and branch on the result in >= 8 compare/goto pairs
 
 ### learnsets
 - species: 502
@@ -158,8 +168,17 @@
 - script native @ 0x082bf5c8: callnative 0x0818b6d5: 1 places; first on map 10.3 (inline data, if any, is not decoded)
 - script native @ 0x082bf60d: callnative 0x0818b70d: 1 places; first on map 10.3 (inline data, if any, is not decoded)
 - script native @ 0x082b55e8: callnative 0x081ef30d: 1 places; first on map 13.4 (inline data, if any, is not decoded)
-- script value @ 0x00000000: item/quantity given through unresolved var 0x4045: 1
-- script value @ 0x00000000: item/quantity given through unresolved var 0x8005: 1
-- script value @ 0x00000000: item/quantity given through unresolved var 0x8008: 2
-- script value @ 0x00000000: item/quantity given through unresolved var 0x8009: 1
-- script value @ 0x00000000: item/quantity given through unresolved var 0x800d: 7
+- script value @ 0x082765c3: map 0.3: createmon species/level from unresolved var 0x800d: more than 40 possible values
+- script value @ 0x082808cb: map 0.11: item/quantity from unresolved var 0x800d: no setter within reach (set on another path)
+- script value @ 0x082809c5: map 0.11: item/quantity from unresolved var 0x800d: no setter within reach (set on another path)
+- script value @ 0x08283623: map 0.15: item/quantity from unresolved var 0x800d: no setter within reach (set on another path)
+- script value @ 0x082833e4: map 0.15: item/quantity from unresolved var 0x800d: no setter within reach (set on another path)
+- script value @ 0x08283296: map 0.15: item/quantity from unresolved var 0x800d: no setter within reach (set on another path)
+- script value @ 0x082aa440: map 10.3: item/quantity from unresolved var 0x800d: no setter within reach (set on another path)
+- script value @ 0x083455c5: map 13.6: item/quantity from unresolved var 0x8004: set by specialvar 0x177
+- script value @ 0x082b9b14: map 13.16: item/quantity from unresolved var 0x8005: no setter within reach (set on another path)
+- script value @ 0x082b9bb8: map 13.16: item/quantity from unresolved var 0x4045: no setter within reach (set on another path)
+- script value @ 0x082bf482: map 14.11: item/quantity from unresolved var 0x800d: no setter within reach (set on another path)
+- script value @ 0x0830b305: map 30.0: item/quantity from unresolved var 0x8008: subroutine entered by call
+- script value @ 0x00000000: map 1.1: 17 gifts in the cheat-code dispatcher have a species/item chosen by a compare chain on the typed code (forbidden in challenge runs, not decoded)
+- script value @ 0x00000000: map 1.3: 17 gifts in the cheat-code dispatcher have a species/item chosen by a compare chain on the typed code (forbidden in challenge runs, not decoded)
