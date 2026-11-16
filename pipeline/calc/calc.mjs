@@ -35,7 +35,9 @@ function buildMove(spec) {
   const o = spec.overrides || {};
   const ov = {};
   for (const k of ['basePower', 'type', 'category']) if (o[k] !== undefined) ov[k] = o[k];
-  return new Move(gen, spec.name, Object.keys(ov).length ? { overrides: ov } : {});
+  const opts = Object.keys(ov).length ? { overrides: ov } : {};
+  if (spec.isCrit) opts.isCrit = true;
+  return new Move(gen, spec.name, opts);
 }
 
 // Battle-state field names -> @smogon/calc names.
