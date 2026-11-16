@@ -56,6 +56,8 @@ def _step_maps(ctx: ExtractCtx) -> None:
 
 
 STEPS: dict[str, Step] = {"maps": Step(_step_maps, deps=[])}
+from pipeline.rom.extract.encounters import step_encounters  # noqa: E402
+STEPS["encounters"] = Step(step_encounters, deps=["maps"])
 
 # Finders for tables the steps need: profile key -> (finder, required)
 def _finders() -> dict[str, Callable]:
