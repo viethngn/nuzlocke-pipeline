@@ -269,8 +269,11 @@ def step_party(c: EmuClient, ask: Ask, layout: str, out: Found) -> int | None:
 def pick_gmain(over: Snapshot, battle: Snapshot, prior: int) -> tuple[int, int, int] | None:
     """Return (gMain addr, overworld callback2, battle callback2) or None.
 
-    gMain: callback1 @0, callback2 @4, vblankCallback @8 -- ROM pointers; callback2 differs
-    between overworld and battle. Closest to the vanilla prior wins.
+    struct Main (pokeemerald/expansion): callback1 @0, callback2 @4, savedCallback @8,
+    vblankCallback @0xC, ..., vblankCounter2 @0x24. Requires callback2 and vblankCallback to
+    be ROM pointers, callback2 to differ between the snapshots, and vblankCounter2 to have
+    advanced (the battle snapshot is taken later). This rejects look-alike structs such as a
+    window at gMain+4, whose "callback2" is really savedCallback. Closest to the prior wins.
     """
     iw_o, iw_b = over[IWRAM[0]], battle[IWRAM[0]]
 
@@ -278,14 +281,18 @@ def pick_gmain(over: Snapshot, battle: Snapshot, prior: int) -> tuple[int, int, 
         return ROM_RANGE[0] <= v < ROM_RANGE[1]
 
     best: tuple[int, int, int] | None = None
-    for off in range(0, len(iw_o) - 12, 4):
-        c1o, c2o, vbo = struct.unpack_from("<III", iw_o, off)
-        c1b, c2b, vbb = struct.unpack_from("<III", iw_b, off)
+    for off in range(0, len(iw_o) - 0x28, 4):
+        c1o, c2o, _, vbo = struct.unpack_from("<4I", iw_o, off)
+        c1b, c2b, _, vbb = struct.unpack_from("<4I", iw_b, off)
         if not (is_rom(c2o) and is_rom(c2b) and c2o != c2b):
             continue
         if not (is_rom(vbo) and is_rom(vbb)):
             continue
         if not ((c1o == 0 or is_rom(c1o)) and (c1b == 0 or is_rom(c1b))):
+            continue
+        n_o = struct.unpack_from("<I", iw_o, off + 0x24)[0]
+        n_b = struct.unpack_from("<I", iw_b, off + 0x24)[0]
+        if not 0 < n_b - n_o < 60 * 60 * 30:   # advanced, by under 30 minutes of frames
             continue
         addr = IWRAM[0] + off
         if best is None or abs(addr - prior) < abs(best[0] - prior):
@@ -302,7 +309,7 @@ def step_battle(c: EmuClient, ask: Ask, layout: str, player_party: int | None, o
         addr, cb_over, cb_bat = g
         out.add(
             "gMain", addr, 1084,
-            f"callback1/2 + vblankCallback are ROM pointers at 0x{addr:08X}; callback2 "
+            f"callback1/2 + vblankCallback(+0xC) are ROM pointers and vblankCounter2(+0x24) advances at 0x{addr:08X}; callback2 "
             f"0x{cb_over:08X} (overworld) -> 0x{cb_bat:08X} (battle)",
         )
         out.mode_signatures["overworld"] = cb_over
