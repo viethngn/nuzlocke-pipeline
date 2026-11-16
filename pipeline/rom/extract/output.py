@@ -21,7 +21,7 @@ def _atomic_write(path: Path, text: str) -> None:
 
 def write_json(rom_id: str, name: str, data) -> Path:
     path = extracted_dir(rom_id) / f"{name}.json"
-    _atomic_write(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+    _atomic_write(path, json.dumps(data, indent=1, ensure_ascii=False) + "\n")
     return path
 
 
