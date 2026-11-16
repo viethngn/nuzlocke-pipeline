@@ -100,7 +100,7 @@ uv run nuz extract <rom-id> [--only maps|trainers|encounters|scripts|learnsets|s
 - `encounters.json`: wild encounter slots per map and method
 - `script_events.json`: decoded map scripts and the events they trigger
 - `learnsets.json`: level-up, TM/HM and tutor moves per species
-- `areas.json`: areas (one per location name) in an estimated story order you confirm, with their maps, encounters, gifts and items
+- `areas.json`: areas (one per location name) in an estimated story order you confirm (by the first badge segment each is reached in), with their maps, gifts and items, and encounters per method with what each needs (`requires`) and the segment it opens in (`available_from_segment`)
 - `bosses.json`: gym leaders, rivals and other bosses, with level caps
 - `extraction_report.md`: checks, table sizes, undecoded items
 

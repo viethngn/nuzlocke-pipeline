@@ -907,3 +907,16 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** This is how human Nuzlocke players plan encounters. The user said so when reviewing the area order.
 - **Cost if wrong / revisit when:** if the run's rules say each method is a separate encounter (spec default: fishing and surf are not separate), the odds shown per method stay the same, but the agent may take more than one encounter per area.
 - **Refs:** spec §5.7; D-085
+
+### D-087 · 2026-11-17 · Areas implementation of D-085: data shape and conventions
+- **By:** claude
+- **Scope:** general, milestone M4 (`areas.json`)
+- **Decision:**
+  - Segments are 0-based (bosses.json `index`). Segment k runs until badge k+1 is earned, so badge n is usable from segment n (the segment that starts after badge n). This is D-085's "segment n+1" counted 1-based.
+  - `encounters[method]` and `by_map[map][method]` are now `{slots, requires, available_from_segment}` instead of a bare slot list. `requires` lists `{item, item_name[, move]}` and `{badge}`. A method's segment is the max of the area's `first_segment`, the item's segment and the badge's segment.
+  - An item's segment is the earliest `first_segment` of an area whose maps give it (gift_item, item_ball, shop; forbidden events ignored). HMs are located by the move name the scripts decoded (`tm_move_name`), rods by item name. When none gives the item, `available_from_segment` is null and the report notes it.
+  - `first_segment_basis` is `trainers`, `land` (land/cave slots) or `none` (last segment, sorted after the others in that segment). Replaces `order_level` / `order_method` from D-080.
+  - The HM to badge table is a module constant (Gen 3 prior), and the report says it's unverified.
+- **Why:** D-086: the playing agent chooses methods, so the data must say what each needs and from when, without choosing.
+- **Cost if wrong / revisit when:** a hack that gives a rod or HM in a shop only by id would read as unlocated; the report note shows it.
+- **Refs:** `pipeline/rom/extract/story.py`, `tests/test_extract_story.py`; D-080, D-085, D-086
