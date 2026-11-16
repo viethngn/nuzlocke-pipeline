@@ -137,7 +137,7 @@
   - `goal_result(status, goal, reason, steps, state, hint=None) -> dict` (spec 5.5 shape).
   - `class Executor(client, profile, rom)` with `walk_to(x: int, y: int, *, avoid_grass=True, max_steps=200) -> dict`.
   - **Loop:** read state, refuse unless `mode == "overworld"` (`failed/not_in_overworld`), plan (`failed/unreachable` if `None`, before any press), then press one direction (`hold=16, release=2`) and read state:
-    - Moved to the expected tile: continue.
+    - Moved to the expected tile: continue. **Seaglass has auto-run (R toggles it), so one press can move more than one tile.** Any new position that lies further along the planned path counts as progress (skip those steps). A position off the path triggers a re-plan from where the player is, and is not a failure.
     - Same tile but facing changed: retry that step once (a turn ate the press).
     - Still the same tile: add the edge to `blocked_edges` and re-plan. After 3 re-plans without progress, return `failed/stuck`.
     - Map changed: if the goal was a warp or exit tile, return `done` with `hint` naming the new map. Otherwise return `interrupted/map_changed`.
@@ -146,7 +146,7 @@
     - Any party HP dropped to 0: return `interrupted/fainted`.
     - Steps over `max_steps`: return `interrupted/step_budget`.
   - **Arrow warps:** standing on the goal tile with `arrow_warp_dir` set and no map change → press that direction once more. Door goal tiles are entered by the final step. After a map change, advance up to 120 frames until the mode is overworld again before returning.
-- [ ] **Step 1:** Write failing tests with a scripted fake world plus fake client: `test_straight_walk_done`, `test_replans_when_npc_blocks`, `test_battle_interrupt_stops_pressing` (no press after the battle is read), `test_unreachable_presses_nothing`, `test_walk_onto_warp_reports_new_map`, `test_refuses_outside_overworld`, `test_turn_retry_counts_once`, `test_stuck_after_three_replans`.
+- [ ] **Step 1:** Write failing tests with a scripted fake world plus fake client: `test_straight_walk_done`, `test_replans_when_npc_blocks`, `test_battle_interrupt_stops_pressing` (no press after the battle is read), `test_unreachable_presses_nothing`, `test_walk_onto_warp_reports_new_map`, `test_refuses_outside_overworld`, `test_turn_retry_counts_once`, `test_stuck_after_three_replans`, `test_autorun_two_tiles_counts_as_progress`, `test_overshoot_off_path_replans`.
 - [ ] **Step 2:** Run. Expected: FAIL.
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** Run offline. Expected: PASS. **Live (controller):** from the bedroom, walk to the stairs warp, then to the front door, using `walk_to` only.
@@ -194,7 +194,11 @@
 ## Exit check vs. spec
 Spec section 8's M2 exit is "truck to Birch's lab to Route 101 tall grass." The test save is already past the truck (the player has Torchic and is in the bedroom), so the check starts in the bedroom and covers the same skills: stairs warp, door warps, a map connection and reaching grass, with zero screenshots.
 
+## ROM documentation
+`roms/seaglass-3.0-b9f4d332/docs/` holds the developer's documentation PDF and the 3.0 patch notes. The survey is in `hack_features.yaml`, sources D1/D2. Facts that affect M2: auto-run on R (Task 6), the Shiny Charm in the bedroom PC (Task 7's PC probe opens that PC and must not withdraw anything), and the overworld follower.
+
 ## Notes carried from M1 (not in M2 scope)
+- Shiny threshold for Seaglass is 16 (1/4096, expansion `SHINY_ODDS`), not the decoder default 8. Wire it from the profile when the shiny clause is enforced (M5).
 - `gBattleTypeFlags` is discovered in M3 at the first trainer battle.
 - Map names (region map section table) come with the M4 extractor; M2 reports map ids.
 - `find_encounter` and `travel_to` across maps belong to M5. M2 crosses maps with `walk_to` onto warps and edges.

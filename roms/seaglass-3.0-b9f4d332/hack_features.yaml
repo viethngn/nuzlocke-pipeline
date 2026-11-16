@@ -1,5 +1,6 @@
 # Seaglass 3.0 feature survey. Sources: S1 = https://pokemonemeraldseaglass.com (official site),
 # S2 = https://poke-hack-hub.vercel.app/hacks/emerald-seaglass (hack listing),
+# D1 = docs/Pokemon Emerald Seaglass Documentation v3.0.pdf (official, by the developer), D2 = docs/PatchNotes_EmeraldSeaglass3.0.txt,
 # S3 = Seaglass 3.0 challenge guide (Google Doc, docs.google.com/document/d/1sqlBgI44MwvRo13Osqk5DmJ7oosxmg05CSC0ALs1ZAI).
 # "confirmed" flips to true only after the user (or an in-game check) confirms the value.
 mechanics_gen:
@@ -17,23 +18,23 @@ fairy:
 level_caps:
   value:
     present: true
-    kind: soft     # EXP gain reduced past the cap; Rare Candies/EXP items blocked
-    scope: next major battle (gym leader)
+    kind: soft     # reach the next gym leader's max level, then EXP is halved for a few levels, then cut further
+    scope: next gym leader's highest level
     toggle: true
-    where: options book on the player's desk (Littleroot bedroom)
-  source: S1, S2, S3; in-game desk book checked 2026-11-16 (Level caps ON)
+    where: options book on the player's desk (Littleroot bedroom); Hard Mode is a separate toggle there
+  source: D1 p2 "reach the gym leader's max, then halves exp gain for the next few levels, then cuts it more"; D1 p4; desk book checked 2026-11-16 (Level caps ON)
   confirmed: true
 exp_share:
-  value: party-wide, always on
-  source: S1 "EXP sharing", S2 "Party-wide EXP Share"
+  value: party-wide EXP Share, given by Scott in Petalburg right after Wally's catching tutorial (not active before that)
+  source: D1 p2
   confirmed: false
 tms_reusable:
   value: true
   source: S2 "Reusable TMs"
   confirmed: false
 hm_system:
-  value: field moves usable by any eligible Pokémon once HM + badge are obtained; no move slot needed
-  source: S1
+  value: if the HM is in the bag and the right badge is owned, any Pokémon that can learn the move uses it in the field; no move slot needed
+  source: D1 p3, S1
   confirmed: false
 difficulty_modes:
   value: {hard_mode: false}   # desk book toggle; run-001 plays with Hard Mode OFF
@@ -52,16 +53,16 @@ randomizer:
   source: not in S1/S2 and not in the desk book (checked 2026-11-16)
   confirmed: true
 cheats_and_codes:
-  value: GameCube in the player's room takes Mystery-Gift-style codes (Rare Candies, Master Balls, Wishing Stars, starters, monotype teams)
-  source: S1 Cheat Codes page
+  value: GameCube in the player's room takes codes (9RARECANDY, MASTERBALL, starter/monotype gift codes, WISHINGSTR, GIMMENUGS!, JUSTSHOWME DexNav reveal) - all forbidden in challenge runs
+  source: D1 p23-25, S1
   confirmed: false
 extra_info_screens:
-  value: [type effectiveness in battle UI, IV/EV viewer/editor (editor unlocked via Battle Frontier), DexNav]
-  source: S1 (EV/IV editor, DexNav), S2 (type effectiveness)
+  value: [type effectiveness and Pokémon types in battle, L in battle shows move details, A on the Summary screen shows IVs/EVs (all Pokémon have >= 2 perfect IVs), upgraded Pokédex with evolution methods and movesets, DexNav]
+  source: D1 p1, p3-4
   confirmed: false
 minigames:
-  value: [Pokémon Pinball (Game Corner), Wishing Well (Rustboro, Wishing Stars), Scuba Safari (Pacifidlog), Battle Frontier]
-  source: S1, S2
+  value: [Scuba Safari (Pacifidlog; 200 steps or 5 encounters; rewards incl. HM Waterfall), Pinball (Mauville and Mossdeep Game Corners; Pinball Points for balls, items, Alolan forms), Contests moved to Verdanturf, Rustboro Wishing Well (Wishing Star -> random Pokémon), Battle Frontier]
+  source: D1 p3, S1
   confirmed: false
 docs:
   value:
@@ -73,3 +74,12 @@ docs:
 # Also noted: following Pokémon (visual only, S1) — navigator must not treat the follower as an NPC;
 # optional Z-Moves via Devon Corp events (S2); Pokémon Box Link (S1).
 # Desk book (2026-11-16): Level caps ON, Battle background ON, Hard mode OFF, K.O. animation ON.
+# More from D1/D2 (2026-11-16):
+# - shiny odds 1/4096 (expansion SHINY_ODDS 16 -> decode with shiny_threshold 16, not vanilla 8); a Shiny Charm sits in the
+#   player's PC from the start (5 extra rerolls), a second one in Fortree (shrine quest). Shiny clause applies (rules.yaml).
+# - R toggles auto-run: one held direction can move more than one tile; the executor must check position, not assume 1 tile.
+# - Many Pokémon have new types, stats and USUM-based movesets; calc and wiki must use ROM data, never vanilla tables.
+# - Gift/other Pokémon: Applin in Littleroot, Tinkatink egg (Aqua grunt, Route 115), Spiky-Eared Pichu (Elm, Fallarbor, 50 species);
+#   all Gen 1-3 legendaries reachable (several via the Mossdeep eye-patch Sailor's quests). Gifts count as the area's encounter.
+# - D1 pages 4-19: full species table (types and locations) - cross-check for the M4 wiki.
+# - Following Pokémon: overworld follower (visual); Pokémon Box Link (PC anywhere) from Slateport after Wattson.
