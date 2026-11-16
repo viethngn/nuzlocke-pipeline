@@ -573,3 +573,16 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** rain or sun changes Fire and Water damage by ×1.5 or ×0.5, and screens halve damage. A preview without them is wrong exactly in gym and weather-team fights. The player reads the same text, so tracking it is fair.
 - **Cost if wrong / revisit when:** a missed or reworded line leaves the field stale. Each new phrase is logged. Discover the field RAM in the first weather battle (`--only field`), and the RAM then wins.
 - **Refs:** plan Tasks 6, 7
+
+### D-062 · 2026-11-16 · Preview and decision packets (Task 6)
+- **By:** claude (implementer choices, controller review)
+- **Scope:** milestone M3, rom:seaglass-3.0-b9f4d332
+- **Decision:**
+  - **Each damage row in `battle_preview`:** min/max %, KO chance, hit %, `expected_pct` (mid % × hit × act chance), `critMaxPct` and `crit_chance`. The crit columns are the worst case the agent-decisions spec requires.
+  - **Top level:** turn order with the assumed moves, chance to act, status, and the field (weather, terrain, screens) with its source.
+  - **Foe EVs:** inferred per stat when the RAM stats don't reproduce at EV 0 (trainer mons); `stats_note` says so.
+  - **Learnsets and evolutions (Seaglass):** the SpeciesInfo `levelUpLearnset` pointer is @0x8C and `evolutions` @0x98, with stride 0xD0, verified on Torchic (Ember 6, evolves 16), Combusken (36) and Wurmple (Silcoon/Cascoon). Level 0 in a learnset means the move is learned on evolution (e.g. Combusken's Double Kick), and it's shown as `on_evolution`. EVO_* names are vendored from expansion 1.9.3.
+  - **Seaglass learnset changes seen:** Torchic gets Flame Burst at 28 and Flamethrower at 46, and Combusken gets Spirit Break at 27.
+  - The ROM type-chart patch path exists but is empty for Seaglass, whose chart is Gen 9.
+  - Dragon Cheer doesn't count toward crit stage (doubles only), parked.
+- **Refs:** 01033bf, 48e4926, 37aa9c6, a0b0625
