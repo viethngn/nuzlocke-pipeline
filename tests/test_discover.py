@@ -1,0 +1,99 @@
+import struct
+
+from pipeline.rom.discover import (
+    Found, diff_candidates, find_party, find_pointers_to, merge_profile,
+    pick_gmain, render_report, step_saveblock1, step_saveblock1,
+)
+from pipeline.rom.profile import Profile, Symbol
+from tests.helpers.mon_builder import build_party_mon
+
+EW = 0x02000000
+IW = 0x03000000
+
+
+def _buf(size=0x1000):
+    return bytearray(size)
+
+
+def test_diff_candidates_step_right():
+    a, b = _buf(), _buf()
+    struct.pack_into("<H", a, 0x100, 10)
+    struct.pack_into("<H", b, 0x100, 11)
+    struct.pack_into("<H", a, 0x200, 5)    # changes by 2
+    struct.pack_into("<H", b, 0x200, 7)
+    struct.pack_into("<H", a, 0x300, 20)   # changes by -1
+    struct.pack_into("<H", b, 0x300, 19)
+    assert diff_candidates({EW: bytes(a)}, {EW: bytes(b)}, 2, +1) == {EW + 0x100}
+    assert diff_candidates({EW: bytes(a)}, {EW: bytes(b)}, 2, -1) == {EW + 0x300}
+
+
+def test_find_party_with_count_byte():
+    d = _buf(0x400)
+    d[0x100 - 3] = 2
+    d[0x100:0x164] = build_party_mon(layout="expansion", species=300)
+    d[0x164:0x1C8] = build_party_mon(layout="expansion", species=301, personality=0x2222)
+    assert find_party({EW: bytes(d)}, "expansion") == [EW + 0x100]
+
+
+def test_find_party_ignores_lone_valid_struct():
+    d = _buf(0x400)
+    d[0x100 - 3] = 2   # claims two mons, only one is real
+    d[0x100:0x164] = build_party_mon(layout="expansion", species=300)
+    assert find_party({EW: bytes(d)}, "expansion") == []
+    d[0x100 - 3] = 0   # no count byte at all
+    assert find_party({EW: bytes(d)}, "expansion") == []
+
+
+def test_find_pointers_to():
+    d = _buf(0x100)
+    struct.pack_into("<I", d, 0x10, 0x02005000)
+    struct.pack_into("<I", d, 0x20, 0x02005002)
+    struct.pack_into("<I", d, 0x30, 0x02006000)
+    assert find_pointers_to({IW: bytes(d)}, (0x02005000, 0x02005003)) == [IW + 0x10, IW + 0x20]
+
+
+class FakeClient:
+    def __init__(self, mem: dict[int, bytes]):
+        self.mem = mem
+
+    def read_many(self, ranges):
+        out = []
+        for a, n in ranges:
+            for base, data in self.mem.items():
+                if base <= a < base + len(data):
+                    out.append(data[a - base : a - base + n])
+                    break
+        return out
+
+
+def test_saveblock1_pointer_and_pos_offset():
+    iw = bytearray(0x8000)
+    struct.pack_into("<I", iw, 0x5D8C - 0x0, 0x02005000)
+    struct.pack_into("<I", iw, 0x100, 0x02009000)   # decoy pointer to another candidate
+    out = Found()
+    base = step_saveblock1(FakeClient({IW: bytes(iw)}), [0x02005000], [0x02005002], out)
+    assert base == 0x02005000
+    assert out.symbols["gSaveBlock1Ptr"].addr == IW + 0x5D8C
+    assert out.symbols["sb1.pos"].addr == 0 and out.symbols["gSaveBlock1Ptr"].evidence
+
+
+def test_pick_gmain_prefers_vanilla_prior():
+    over, bat = bytearray(0x8000), bytearray(0x8000)
+    for buf, cb2 in ((over, 0x08001001), (bat, 0x08002001)):
+        struct.pack_into("<III", buf, 0x22C0, 0, cb2, 0x08003001)
+    struct.pack_into("<III", over, 0x1000, 0x08000001, 0x08000011, 0x08000021)
+    struct.pack_into("<III", bat, 0x1000, 0x08000001, 0x08000099, 0x08000021)
+    g = pick_gmain({IW: bytes(over)}, {IW: bytes(bat)}, 0x030022C0)
+    assert g == (0x030022C0, 0x08001001, 0x08002001)
+
+
+def test_merge_keeps_unfound_and_features():
+    old = Profile("r", "s", "b", "expansion",
+                  symbols={"gMain": Symbol(1, 4, ["x"]), "gEnemyParty": Symbol(2, 4, ["x"])},
+                  hack_features={"f": 1})
+    new = Profile("r", "s", "b", "expansion", symbols={"gMain": Symbol(9, 4, ["y"])})
+    m = merge_profile(old, new)
+    assert m.symbols["gMain"].addr == 9 and m.symbols["gEnemyParty"].addr == 2
+    assert m.hack_features == {"f": 1}
+    rep = render_report(m)
+    assert "gObjectEvents | pending (M2)" in rep
