@@ -1,0 +1,271 @@
+import copy
+
+from pipeline.exec.executor import Executor
+from pipeline.exec.result import goal_result
+from pipeline.state.pokemon import Mon
+from pipeline.state.reader import GameState, Obj
+from pipeline.world import behaviors as B
+from pipeline.world.mapdata import MapData, Warp
+from pipeline.world.world import World
+
+W, H = 8, 6
+GW = W + 15
+DELTA = {"Up": (0, -1), "Down": (0, 1), "Left": (-1, 0), "Right": (1, 0)}
+
+
+def make_world(behaviours=None, warps=(), cells=None):
+    grid = [0] * (GW * (H + 14))
+    behs = {0: 0}
+    for (x, y), v in (behaviours or {}).items():
+        grid[(y + 7) * GW + x + 7] = behs.setdefault(v, len(behs))
+    for (x, y), (coll, elev) in (cells or {}).items():
+        i = (y + 7) * GW + x + 7
+        grid[i] = (grid[i] & 0x3FF) | (coll << 10) | (elev << 12)
+    table = bytearray(1024)
+    for v, mt in behs.items():
+        table[mt * 2] = v
+    md = MapData(0, W, H, bytes(table), bytes(1024), warps=list(warps))
+    return World(0, 0, W, H, grid, md, set())
+
+
+def mon(hp):
+    return Mon(0, 0, "A", 1, 0, 0, [], [], {}, {}, 0, False, 5, hp, 20, {}, 0, False, 0)
+
+
+class FakeCache:
+    def __init__(self, world):
+        self.world = world
+
+    def get(self, c, p, rom, state):
+        return self.world
+
+
+class Sim:
+    """Scripted game: one tile per press unless a rule says otherwise."""
+
+    def __init__(self, world, pos=(0, 0), facing="down", walls=(), party=(10,)):
+        self.world = world
+        self.s = GameState(frame=0, mode="overworld", map_group=0, map_num=0, x=pos[0], y=pos[1],
+                           party=[mon(h) for h in party], facing=facing, objects=[])
+        self.walls = set(walls)
+        self.presses: list[str] = []
+        self.advances = 0
+        self.hook = None  # hook(sim, key) -> True if it handled the press
+        self.after_advance = None
+
+    # client API
+    def press(self, seq):
+        key = seq[0].keys[0]
+        assert seq[0].hold == 16 and seq[0].release == 2
+        self.presses.append(key)
+        if self.hook and self.hook(self, key):
+            return
+        self.step(key)
+
+    def advance(self, n):
+        self.advances += n
+        if self.after_advance:
+            self.after_advance(self)
+
+    def step(self, key, tiles=1):
+        d = DELTA[key]
+        self.s.facing = key.lower()
+        for _ in range(tiles):
+            nx, ny = self.s.x + d[0], self.s.y + d[1]
+            if (nx, ny) in self.walls or not self.world.on_map(nx, ny):
+                break
+            self.s.x, self.s.y = nx, ny
+
+    def read(self, c, p):
+        return copy.deepcopy(self.s)
+
+
+def make(sim, **kw):
+    ex = Executor(sim, None, None, reader=sim.read)
+    ex.world_cache = FakeCache(sim.world)
+    return ex
+
+
+def test_straight_walk_done():
+    sim = Sim(make_world())
+    r = make(sim).walk_to(3, 0)
+    assert r["status"] == "done" and r["steps"] == 3
+    assert sim.presses == ["Right"] * 3
+    assert r["state_summary"]["pos"] == [3, 0]
+    assert r["goal"] == {"type": "walk_to", "x": 3, "y": 0}
+
+
+def test_replans_when_npc_blocks():
+    sim = Sim(make_world(), walls={(2, 0)})  # invisible blocker the planner doesn't know
+    r = make(sim).walk_to(4, 0)
+    assert r["status"] == "done"
+    assert (sim.s.x, sim.s.y) == (4, 0)
+
+
+def test_battle_interrupt_stops_pressing():
+    sim = Sim(make_world())
+
+    def hook(sim, key):
+        sim.step(key)
+        if sim.s.x == 2:
+            sim.s.mode = "battle"
+        return True
+
+    sim.hook = hook
+    r = make(sim).walk_to(5, 0)
+    assert r["status"] == "interrupted" and r["reason"] == "battle"
+    assert len(sim.presses) == 2 and r["steps"] == 2
+
+
+def test_unreachable_presses_nothing():
+    cells = {(1, y): (1, 0) for y in range(H)}
+    sim = Sim(make_world(cells=cells))
+    r = make(sim).walk_to(3, 0)
+    assert r["status"] == "failed" and r["reason"] == "unreachable"
+    assert sim.presses == [] and r["steps"] == 0
+
+
+def test_walk_onto_warp_reports_new_map():
+    world = make_world(warps=[Warp(2, 0, 0, 0, 1, 5)])
+    sim = Sim(world)
+
+    def hook(sim, key):
+        sim.step(key)
+        if (sim.s.x, sim.s.y) == (2, 0):
+            sim.s.map_group, sim.s.map_num, sim.s.x, sim.s.y = 1, 5, 4, 4
+            sim.s.mode = "unknown"
+            sim.after_advance = lambda s: setattr(s.s, "mode", "overworld")
+        return True
+
+    sim.hook = hook
+    r = make(sim).walk_to(2, 0)
+    assert r["status"] == "done" and "1.5" in r["hint"]
+    assert r["state_summary"]["map"] == [1, 5]
+    assert sim.advances >= 10
+
+
+def test_unexpected_map_change_is_interrupted():
+    sim = Sim(make_world())
+
+    def hook(sim, key):
+        sim.step(key)
+        if sim.s.x == 1:
+            sim.s.map_num = 9
+        return True
+
+    sim.hook = hook
+    r = make(sim).walk_to(4, 0)
+    assert r["status"] == "interrupted" and r["reason"] == "map_changed"
+
+
+def test_refuses_outside_overworld():
+    sim = Sim(make_world())
+    sim.s.mode = "unknown"
+    r = make(sim).walk_to(3, 0)
+    assert r["status"] == "failed" and r["reason"] == "not_in_overworld"
+    assert sim.presses == []
+
+
+def test_script_lock_after_wait():
+    sim = Sim(make_world())
+
+    def hook(sim, key):
+        sim.step(key)
+        sim.s.mode = "unknown"
+        return True
+
+    sim.hook = hook
+    r = make(sim).walk_to(3, 0)
+    assert r["status"] == "interrupted" and r["reason"] == "script_lock"
+    assert sim.advances == 60
+
+
+def test_turn_retry_counts_once():
+    sim = Sim(make_world(), facing="down")
+    seen = []
+
+    def hook(sim, key):
+        if not seen:  # first press only turns
+            seen.append(1)
+            sim.s.facing = key.lower()
+            return True
+        return False
+
+    sim.hook = hook
+    r = make(sim).walk_to(2, 0)
+    assert r["status"] == "done" and r["steps"] == 3  # 1 wasted turn + 2 moves
+    assert sim.presses == ["Right"] * 3
+
+
+def test_stuck_after_three_replans():
+    sim = Sim(make_world(), pos=(3, 3))
+    sim.hook = lambda sim, key: True  # never moves, never turns
+    r = make(sim).walk_to(4, 4)
+    assert r["status"] == "failed" and r["reason"] == "stuck"
+    assert r["steps"] == 3
+
+
+def test_autorun_two_tiles_counts_as_progress():
+    sim = Sim(make_world())
+    sim.hook = lambda sim, key: (sim.step(key, 2), True)[1]
+    r = make(sim).walk_to(4, 0)
+    assert r["status"] == "done" and r["steps"] == 2
+
+
+def test_overshoot_off_path_replans():
+    sim = Sim(make_world(), pos=(0, 2))
+    sent = []
+
+    def hook(sim, key):
+        if not sent:  # first press slides one tile sideways off the path
+            sent.append(1)
+            sim.s.facing = "right"
+            sim.s.x, sim.s.y = 0, 3
+            return True
+        return False
+
+    sim.hook = hook
+    r = make(sim).walk_to(3, 2)
+    assert r["status"] == "done" and (sim.s.x, sim.s.y) == (3, 2)
+
+
+def test_fainted_interrupts():
+    sim = Sim(make_world(), party=(5, 8))
+
+    def hook(sim, key):
+        sim.step(key)
+        sim.s.party[0].hp = 0
+        return True
+
+    sim.hook = hook
+    r = make(sim).walk_to(4, 0)
+    assert r["status"] == "interrupted" and r["reason"] == "fainted" and r["steps"] == 1
+
+
+def test_step_budget():
+    sim = Sim(make_world())
+    r = make(sim).walk_to(7, 0, max_steps=3)
+    assert r["status"] == "interrupted" and r["reason"] == "step_budget" and r["steps"] == 3
+
+
+def test_arrow_warp_presses_direction():
+    world = make_world({(2, 0): B.MB_NORTH_ARROW_WARP}, cells={(2, 0): (0, 0)})
+    sim = Sim(world, pos=(2, 2))
+
+    def hook(sim, key):
+        sim.step(key)
+        if (sim.s.x, sim.s.y) == (2, 0) and len(sim.presses) == 3:
+            sim.s.map_num = 7
+        return True
+
+    sim.hook = hook
+    r = make(sim).walk_to(2, 0)
+    assert sim.presses == ["Up", "Up", "Up"]
+    assert r["status"] == "done" and "0.7" in r["hint"]
+
+
+def test_goal_result_shape():
+    s = GameState(frame=1, mode="overworld", map_group=0, map_num=0, x=1, y=2)
+    r = goal_result("done", {"type": "walk_to"}, "reached", 4, s, hint="h")
+    assert r["state_summary"] == s.summary() and r["steps"] == 4 and r["hint"] == "h"
+    assert "hint" not in goal_result("done", {}, "r", 0, s)
