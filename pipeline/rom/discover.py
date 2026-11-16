@@ -24,6 +24,8 @@ from pipeline.rom.profile import (
 )
 from pipeline.rom.charmap import decode_text
 from pipeline.state.pokemon import PARTY_MON_SIZE, Mon, decode_party_mon
+from pipeline.world.mapdata import MAP_HEADER_SIZE
+from pipeline.world.rom_image import RomError, RomImage
 
 EWRAM = (0x02000000, 0x40000)
 IWRAM = (0x03000000, 0x8000)
@@ -127,6 +129,7 @@ def find_pointers_to(snap: Snapshot, target_range: tuple[int, int]) -> list[int]
 class Found:
     symbols: dict[str, Symbol] = field(default_factory=dict)
     mode_signatures: dict[str, int] = field(default_factory=dict)
+    pending: dict[str, str] = field(default_factory=dict)   # symbol -> why it was not written
 
     def add(self, name: str, addr: int, size: int, *evidence: str) -> None:
         self.symbols[name] = Symbol(addr, size, list(evidence))
@@ -356,6 +359,196 @@ def step_saveblock2(c: EmuClient, ask: Ask, out: Found) -> int | None:
     return ptr
 
 
+# -- map grid, map header, object events ----------------------------------------
+MAP_OFFSET = 7
+OBJ_SLOTS = 16
+OBJ_SIZE = 0x24
+GAMEPLAY_OBJ_FLAGS_ACTIVE = 1 << 0
+GAMEPLAY_OBJ_FLAGS_PLAYER = 1 << 16
+FOLLOWER_LOCAL_ID = 0xFE
+# Not in the BPEE_vanilla reference file; prior only (vanilla Emerald gPlayerAvatar).
+VANILLA_PLAYER_AVATAR = 0x02037590
+MAP_SYMBOLS = ("gBackupMapLayout", "gMapHeader")
+OBJECT_SYMBOLS = ("gObjectEvents", "gPlayerAvatar")
+
+
+def find_backup_layout(iwram: bytes, ewram_range: tuple[int, int] = EWRAM) -> list[int]:
+    """Aligned IWRAM ``struct BackupMapLayout {s32 width; s32 height; u16 *map;}`` candidates."""
+    lo, hi = ewram_range[0], ewram_range[0] + ewram_range[1]
+    base = IWRAM[0]
+    out: list[int] = []
+    for off in range(0, len(iwram) - 12 + 1, 4):
+        w, h, ptr = struct.unpack_from("<iiI", iwram, off)
+        if 16 <= w <= 300 and 15 <= h <= 300 and lo <= ptr < hi:
+            out.append(base + off)
+    return out
+
+
+def find_map_header(ewram: bytes, rom: RomImage, w: int, h: int) -> list[int]:
+    """Aligned EWRAM addresses holding a MapHeader whose layout is (w - 15) x (h - 14)."""
+    base = EWRAM[0]
+    out: list[int] = []
+    for off in range(0, len(ewram) - MAP_HEADER_SIZE + 1, 4):
+        layout_ptr, events_ptr = struct.unpack_from("<II", ewram, off)
+        if not (ROM_RANGE[0] <= layout_ptr < ROM_RANGE[1] and ROM_RANGE[0] <= events_ptr < ROM_RANGE[1]):
+            continue
+        try:
+            if rom.s32(layout_ptr) == w - 15 and rom.s32(layout_ptr + 4) == h - 14:
+                out.append(base + off)
+        except RomError:
+            continue
+    return out
+
+
+def find_player_object(ewram: bytes, px: int, py: int) -> list[int]:
+    """Addresses of an active, isPlayer ObjectEvent whose currentCoords == (px+7, py+7)."""
+    base = EWRAM[0]
+    want = (px + MAP_OFFSET, py + MAP_OFFSET)
+    need = GAMEPLAY_OBJ_FLAGS_ACTIVE | GAMEPLAY_OBJ_FLAGS_PLAYER
+    out: list[int] = []
+    for off in range(0, len(ewram) - OBJ_SIZE + 1, 4):
+        flags = struct.unpack_from("<I", ewram, off)[0]
+        if flags & need != need:
+            continue
+        if struct.unpack_from("<hh", ewram, off + 0x10) == want:
+            out.append(base + off)
+    return out
+
+
+def find_object_events(ewram: bytes, player_obj: int) -> tuple[int, int] | None:
+    """Locate (gObjectEvents, gPlayerAvatar) given the player's ObjectEvent address.
+
+    PlayerAvatar has spriteId @+4 and objectEventId @+5; the player's slot index i is
+    unknown, so every 4-aligned V with byte[V+4] == spriteId and byte[V+5] == i < 16 gives
+    A = P - i*0x24. V inside the candidate array itself is rejected. Must be unique.
+    """
+    base = EWRAM[0]
+    poff = player_obj - base
+    if not 0 <= poff <= len(ewram) - OBJ_SIZE:
+        return None
+    sprite = ewram[poff + 0x23]
+    pairs: set[tuple[int, int]] = set()
+    for voff in range(0, len(ewram) - 8 + 1, 4):
+        if ewram[voff + 4] != sprite:
+            continue
+        i = ewram[voff + 5]
+        if i >= OBJ_SLOTS:
+            continue
+        a = player_obj - i * OBJ_SIZE
+        if a < base:
+            continue
+        v = base + voff
+        if a <= v < a + OBJ_SLOTS * OBJ_SIZE:
+            continue
+        pairs.add((a, v))
+    return next(iter(pairs)) if len(pairs) == 1 else None
+
+
+def _player_pos_from_symbols(c: EmuClient, out: Found) -> tuple[int, int]:
+    ptr = struct.unpack("<I", c.read(out.symbols["gSaveBlock1Ptr"].addr, 4))[0]
+    x, y = struct.unpack("<hh", c.read(ptr + out.symbols["sb1.pos"].addr, 4))
+    return x, y
+
+
+@dataclass
+class _Dims:
+    width: int
+    height: int
+
+
+def _header_dims(rom: RomImage, ewram: bytes, hdr: int) -> _Dims:
+    layout_ptr = struct.unpack_from("<I", ewram, hdr - EWRAM[0])[0]
+    return _Dims(rom.s32(layout_ptr), rom.s32(layout_ptr + 4))
+
+
+def step_map(c: EmuClient, rom: RomImage, out: Found, ask: Ask | None = None) -> bool:
+    """Find gBackupMapLayout + gMapHeader deterministically; deterministic, no prompts.
+
+    With ``ask`` (full run) the result is re-checked across one warp; otherwise skipped.
+    """
+    snap = snapshot(c)
+    iw, ew = snap[IWRAM[0]], snap[EWRAM[0]]
+    triples = find_backup_layout(iw, EWRAM)
+    matched: list[tuple[int, list[int]]] = []
+    for t in triples:
+        w, h = struct.unpack_from("<ii", iw, t - IWRAM[0])
+        heads = find_map_header(ew, rom, w, h)
+        if heads:
+            matched.append((t, heads))
+    if len(matched) != 1 or len(matched[0][1]) != 1:
+        desc = (f"backup-layout candidates {[hex(t) for t in triples]}; "
+                f"with header match {[(hex(t), [hex(a) for a in hs]) for t, hs in matched]}")
+        for name in MAP_SYMBOLS:
+            out.pending[name] = desc
+        return False
+    t, (hdr,) = matched[0]
+    w, h = struct.unpack_from("<ii", iw, t - IWRAM[0])
+    md = _header_dims(rom, ew, hdr)
+    if ask is not None:
+        ask("Walk through a door/warp and wait for the new map to load, then press Enter")
+        c.advance(SETTLE_FRAMES)
+        s2 = snapshot(c)
+        w2, h2, _ = struct.unpack_from("<iiI", s2[IWRAM[0]], t - IWRAM[0])
+        md2 = _header_dims(rom, s2[EWRAM[0]], hdr)
+        if (w2, h2) != (md2.width + 15, md2.height + 14):
+            for name in MAP_SYMBOLS:
+                out.pending[name] = (f"warp re-check failed: grid {w2}x{h2} vs header "
+                                     f"{md2.width}x{md2.height}")
+            return False
+        warp = f"re-checked across a warp: new grid {w2}x{h2} matches the new header"
+    else:
+        warp = "warp re-check skipped (--only path)"
+    prior_b, prior_h = _vanilla("gBackupMapLayout"), _vanilla("gMapHeader")
+    out.add("gBackupMapLayout", t, 12,
+            f"IWRAM (w={w}, h={h}, ptr in EWRAM) = layout {md.width}x{md.height} + MAP_OFFSET margins "
+            f"(+15, +14); 1 matching candidate of {len(triples)} triples",
+            f"vanilla 0x{prior_b:08X}" if prior_b else "no vanilla prior")
+    out.add("gMapHeader", hdr, MAP_HEADER_SIZE,
+            f"u32 @0 is a ROM layout pointer with {md.width}x{md.height} (grid {w}x{h}), u32 @4 is a "
+            f"ROM pointer; 1 candidate; {warp}",
+            f"vanilla 0x{prior_h:08X}" if prior_h else "no vanilla prior")
+    return True
+
+
+def step_objects(c: EmuClient, out: Found, pos: tuple[int, int] | None = None) -> bool:
+    """Find gObjectEvents + gPlayerAvatar from the player's position. No prompts."""
+    px, py = pos if pos is not None else _player_pos_from_symbols(c, out)
+    ew = snapshot(c, (EWRAM,))[EWRAM[0]]
+    players = find_player_object(ew, px, py)
+    if len(players) != 1:
+        for name in OBJECT_SYMBOLS:
+            out.pending[name] = (f"player-object candidates for ({px},{py}) "
+                                 f"{[hex(a) for a in players]}")
+        return False
+    p = players[0]
+    res = find_object_events(ew, p)
+    if res is None:
+        for name in OBJECT_SYMBOLS:
+            out.pending[name] = (f"player object at 0x{p:08X} found but gPlayerAvatar match "
+                                 "is missing or not unique")
+        return False
+    a, v = res
+    slot = (p - a) // OBJ_SIZE
+    followers = []
+    for i in range(OBJ_SLOTS):
+        off = a - EWRAM[0] + i * OBJ_SIZE
+        if off + OBJ_SIZE > len(ew):
+            break
+        flags = struct.unpack_from("<I", ew, off)[0]
+        if flags & 1 and ew[off + 8] == FOLLOWER_LOCAL_ID:
+            followers.append(i)
+    foll = f"follower slot (localId 0xFE) at {followers}" if followers else "no follower slot seen"
+    prior_o = _vanilla("gObjectEvents")
+    out.add("gObjectEvents", a, OBJ_SLOTS * OBJ_SIZE,
+            f"player ObjectEvent (active+isPlayer, currentCoords ({px + MAP_OFFSET},{py + MAP_OFFSET})) "
+            f"at 0x{p:08X} is slot {slot}; 1 candidate; {foll}",
+            f"vanilla 0x{prior_o:08X}" if prior_o else "no vanilla prior")
+    out.add("gPlayerAvatar", v, OBJ_SIZE,
+            f"spriteId @+4 == player spriteId and objectEventId @+5 == {slot}; unique match",
+            f"vanilla prior 0x{VANILLA_PLAYER_AVATAR:08X}")
+    return True
+
+
 # -- orchestration -------------------------------------------------------------
 PENDING_M2 = ["gObjectEvents", "gMapHeader", "gBackupMapLayout"]
 PENDING_NOTES = {
@@ -364,18 +557,50 @@ PENDING_NOTES = {
 }
 
 
-def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None) -> Found:
+M1_STEPS = ("position", "saveblock", "location", "saveblock2", "party", "battle")
+ALL_STEPS = M1_STEPS + ("map", "objects")
+
+
+def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
+                  rom_path: Path | None = None, only: set[str] | None = None,
+                  pos: tuple[int, int] | None = None) -> Found:
+    """Run the discovery steps; ``only`` restricts to those names (default: all).
+
+    map/objects need ``rom_path``. In a full run they follow the M1 steps and use the
+    position recorded in ``out`` unless ``pos`` is given; with ``only`` the warp check is
+    skipped so they never prompt.
+    """
     out = out or Found()
-    xs, ys = step_position(c, ask)
-    if xs and ys and step_saveblock1(c, xs, ys, out) is not None:
+    want = set(ALL_STEPS) if only is None else set(only)
+    xs: list[int] = []
+    ys: list[int] = []
+    if "position" in want:
+        xs, ys = step_position(c, ask)
+    if "saveblock" in want and xs and ys:
+        step_saveblock1(c, xs, ys, out)
+    have_sb1 = "gSaveBlock1Ptr" in out.symbols
+    if "location" in want and have_sb1:
         step_location(c, ask, out)
+    if "saveblock2" in want and have_sb1:
         step_saveblock2(c, ask, out)
-    party = step_party(c, ask, layout, out)
-    step_battle(c, ask, layout, party, out)
+    party = None
+    if "party" in want:
+        party = step_party(c, ask, layout, out)
+    elif "gPlayerParty" in out.symbols:
+        party = out.symbols["gPlayerParty"].addr
+    if "battle" in want:
+        step_battle(c, ask, layout, party, out)
+    if ("map" in want or "objects" in want) and rom_path is not None:
+        rom = RomImage(rom_path)
+        full = only is None
+        if "map" in want:
+            step_map(c, rom, out, ask if full else None)
+        if "objects" in want and (pos is not None or (have_sb1 and "sb1.pos" in out.symbols)):
+            step_objects(c, out, pos)
     return out
 
 
-def merge_profile(existing: Profile | None, new: Profile) -> Profile:
+def merge_profile(existing: Profile | None, new: Profile, keep_verified: bool = False) -> Profile:
     if existing is None:
         return new
     symbols = dict(existing.symbols)
@@ -385,7 +610,8 @@ def merge_profile(existing: Profile | None, new: Profile) -> Profile:
     return Profile(
         rom_id=new.rom_id, sha1=new.sha1, base=new.base, layout=new.layout,
         symbols=symbols, mode_signatures=sigs, fingerprint=new.fingerprint,
-        hack_features=existing.hack_features, verified=False,
+        hack_features=existing.hack_features,
+        verified=existing.verified if keep_verified else False,
     )
 
 
@@ -419,25 +645,38 @@ def render_report(p: Profile) -> str:
 
 
 def discover(rom_id: str, layout: str = "expansion", ask: Ask = input,
-             client: EmuClient | None = None, rom_path: Path | None = None) -> Profile:
+             client: EmuClient | None = None, rom_path: Path | None = None,
+             only: set[str] | None = None, out: Found | None = None) -> Profile:
     from pipeline.launch.launch import find_rom
     from pipeline.rom.profile import ProfileError, load_profile
+    from pipeline.state.reader import read_state
 
     rom_path = rom_path or find_rom(rom_id)
     info = identify(rom_path)
     c = client or EmuClient()
     c.ping()
-    found = run_discovery(c, ask, layout)
+    try:
+        existing = load_profile(rom_id)
+    except ProfileError:
+        existing = None
+    out = out if out is not None else Found()
+    pos = None
+    if only is not None:
+        if existing is None:
+            raise ProfileError(f"--only needs an existing profile for {rom_id}")
+        out.symbols = dict(existing.symbols)
+        out.mode_signatures = dict(existing.mode_signatures)
+        if "objects" in only and "position" not in only:
+            st = read_state(c, existing)
+            pos = (st.x, st.y)
+    found = run_discovery(c, ask, layout, out, rom_path=rom_path, only=only, pos=pos)
     new = Profile(
         rom_id=rom_id, sha1=info.sha1, base="pokeemerald-expansion", layout=layout,
         symbols=found.symbols, mode_signatures=found.mode_signatures,
         fingerprint=make_fingerprint(rom_path), verified=False,
     )
-    try:
-        existing = load_profile(rom_id)
-    except ProfileError:
-        existing = None
-    merged = merge_profile(existing, new)
+    keep = only is not None and only <= {"map", "objects"}
+    merged = merge_profile(existing, new, keep_verified=keep)
     save_profile(merged)
     (rom_dir(rom_id) / "profile_report.md").write_text(render_report(merged))
     return merged

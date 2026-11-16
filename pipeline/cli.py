@@ -19,10 +19,22 @@ def cmd_identify(args: argparse.Namespace) -> int:
 
 
 def cmd_discover(args: argparse.Namespace) -> int:
-    from pipeline.rom.discover import PENDING_M2, discover
+    from pipeline.rom.discover import ALL_STEPS, PENDING_M2, Found, discover
 
-    prof = discover(args.rom_id, layout=args.layout, ask=lambda q: input(q + " > "))
-    print(f"wrote profile with {len(prof.symbols)} symbols; deferred: {', '.join(PENDING_M2)}")
+    only = None
+    if args.only:
+        only = {n.strip() for n in args.only.split(",") if n.strip()}
+        bad = only - set(ALL_STEPS)
+        if bad:
+            print(f"unknown step(s) {sorted(bad)}; choose from {', '.join(ALL_STEPS)}", file=sys.stderr)
+            return 2
+    found = Found()
+    prof = discover(args.rom_id, layout=args.layout, ask=lambda q: input(q + " > "),
+                    only=only, out=found)
+    left = [n for n in PENDING_M2 + ["gPlayerAvatar"] if n not in prof.symbols]
+    print(f"wrote profile with {len(prof.symbols)} symbols; deferred: {', '.join(left) or 'none'}")
+    for name, why in found.pending.items():
+        print(f"pending {name}: {why}")
     return 0
 
 
@@ -51,6 +63,9 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("discover", help="guided live RAM discovery; writes the ROM profile")
     p.add_argument("rom_id")
     p.add_argument("--layout", default="expansion", choices=["vanilla", "expansion"])
+    p.add_argument("--only", default=None,
+                   help="comma list of steps: position,saveblock,location,saveblock2,party,"
+                        "battle,map,objects (default: all)")
     p.set_defaults(func=cmd_discover)
 
     p = sub.add_parser("onboard", help="create roms/<id>/ for a ROM and write its profile skeleton")

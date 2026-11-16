@@ -213,3 +213,118 @@ def test_step_saveblock2_verifies_name_and_tid():
 def test_report_marks_battle_flags_pending():
     rep = render_report(Profile("r", "s", "b", "expansion"))
     assert "gBattleTypeFlags | pending" in rep and "trainer battle" in rep
+
+
+# -- map grid / header / object events ------------------------------------------
+from pipeline.rom.discover import (  # noqa: E402
+    find_backup_layout, find_map_header, find_object_events, find_player_object,
+    step_map, step_objects,
+)
+from pipeline.world.rom_image import RomImage  # noqa: E402
+
+ROM = 0x08000000
+
+
+def _rom_with_layout(w, h, at=0x100):
+    data = bytearray(0x1000)
+    struct.pack_into("<ii", data, at, w, h)
+    return RomImage.from_bytes(bytes(data)), ROM + at
+
+
+def test_find_backup_layout():
+    iw = bytearray(0x200)
+    struct.pack_into("<iiI", iw, 0x40, 40, 30, EW + 0x5000)
+    struct.pack_into("<iiI", iw, 0x80, 10, 30, EW + 0x5000)      # too narrow
+    struct.pack_into("<iiI", iw, 0xC0, 40, 30, 0x08000000)       # ptr not in EWRAM
+    assert find_backup_layout(bytes(iw), (EW, 0x40000)) == [IW + 0x40]
+
+
+def test_find_map_header_matches_dims():
+    rom, lay = _rom_with_layout(25, 16)
+    ew = bytearray(0x400)
+    struct.pack_into("<II", ew, 0x100, lay, ROM + 0x800)
+    struct.pack_into("<II", ew, 0x200, lay, 0)                   # events ptr not ROM
+    assert find_map_header(bytes(ew), rom, 25 + 15, 16 + 14) == [EW + 0x100]
+    assert find_map_header(bytes(ew), rom, 30, 30) == []
+
+
+def _obj(buf, addr_off, x, y, player=True, sprite=0, local=0):
+    flags = 1 | ((1 << 16) if player else 0)
+    struct.pack_into("<I", buf, addr_off, flags)
+    buf[addr_off + 8] = local
+    struct.pack_into("<hh", buf, addr_off + 0x10, x + 7, y + 7)
+    buf[addr_off + 0x23] = sprite
+
+
+def test_find_player_object():
+    ew = bytearray(0x1000)
+    _obj(ew, 0x100, 12, 9)
+    _obj(ew, 0x200, 12, 9, player=False)     # same coords, not the player
+    _obj(ew, 0x300, 13, 9)                   # player flags, wrong coords
+    assert find_player_object(bytes(ew), 12, 9) == [EW + 0x100]
+
+
+def test_find_object_events_player_slot_3():
+    ew = bytearray(0x2000)
+    a = 0x400
+    _obj(ew, a + 3 * 0x24, 12, 9, sprite=5)
+    ew[0x1000 + 4], ew[0x1000 + 5] = 5, 3
+    assert find_object_events(bytes(ew), EW + a + 3 * 0x24) == (EW + a, EW + 0x1000)
+
+
+def test_find_object_events_ambiguous_none():
+    ew = bytearray(0x2000)
+    _obj(ew, 0x400 + 3 * 0x24, 12, 9, sprite=5)
+    ew[0x1000 + 4], ew[0x1000 + 5] = 5, 3
+    ew[0x1400 + 4], ew[0x1400 + 5] = 5, 3
+    assert find_object_events(bytes(ew), EW + 0x400 + 3 * 0x24) is None
+
+
+class MemClient(FakeClient):
+    def read(self, a, n):
+        return self.read_many([(a, n)])[0]
+
+
+def _world():
+    rom, lay = _rom_with_layout(25, 16)
+    iw, ew = bytearray(0x8000), bytearray(0x40000)
+    struct.pack_into("<iiI", iw, 0x5DC0 - 0x0, 40, 30, EW + 0x20000)
+    struct.pack_into("<II", ew, 0x37318 - 0, lay, ROM + 0x800)
+    a = 0x37350
+    _obj(ew, a + 2 * 0x24, 12, 9, sprite=7)
+    _obj(ew, a + 3 * 0x24, 12, 10, player=False, local=0xFE)
+    ew[0x37590 + 4], ew[0x37590 + 5] = 7, 2
+    return rom, MemClient({EW: bytes(ew), IW: bytes(iw)})
+
+
+def test_step_map_and_objects_write_symbols_with_evidence():
+    rom, c = _world()
+    out = Found()
+    assert step_map(c, rom, out)
+    assert out.symbols["gBackupMapLayout"].addr == IW + 0x5DC0
+    assert out.symbols["gMapHeader"].addr == EW + 0x37318
+    assert all(out.symbols[n].evidence for n in ("gBackupMapLayout", "gMapHeader"))
+    assert "skipped" in out.symbols["gMapHeader"].evidence[0]
+    assert step_objects(c, out, (12, 9))
+    assert out.symbols["gObjectEvents"].addr == EW + 0x37350
+    assert out.symbols["gObjectEvents"].size == 0x240
+    assert out.symbols["gPlayerAvatar"].addr == EW + 0x37590
+    assert "[3]" in out.symbols["gObjectEvents"].evidence[0]   # follower slot noted
+
+
+def test_step_map_ambiguous_writes_nothing():
+    rom, c = _world()
+    ew = bytearray(c.mem[EW])
+    struct.pack_into("<II", ew, 0x100, ROM + 0x100, ROM + 0x800)   # second header match
+    c.mem[EW] = bytes(ew)
+    out = Found()
+    assert not step_map(c, rom, out)
+    assert not out.symbols and set(out.pending) == {"gBackupMapLayout", "gMapHeader"}
+
+
+def test_merge_profile_keep_verified():
+    base = dict(rom_id="r", sha1="s", base="b", layout="expansion", fingerprint={})
+    old = Profile(symbols={"a": Symbol(1, 1, ["e"])}, verified=True, **base)
+    new = Profile(symbols={"b": Symbol(2, 1, ["e"])}, verified=False, **base)
+    assert merge_profile(old, new, keep_verified=True).verified is True
+    assert merge_profile(old, new).verified is False
