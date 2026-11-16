@@ -27,7 +27,7 @@ def test_teachable_split_tm_tutor():
     # items: stride 0x54; item 0 key item, items 1 and 2 are TMs teaching moves 5 and 9
     for i, (pocket, mv) in enumerate([(5, 0), (3, 5), (3, 9)]):
         struct.pack_into("<B", buf, 0x100 + i * 0x54 + 45, pocket)
-        struct.pack_into("<H", buf, 0x100 + i * 0x54 + 68, mv)
+        struct.pack_into("<H", buf, 0x100 + i * 0x54 - 16, mv)
     # species: stride 0x20, ids 0..2 (2 = unused id, blank name); teachable pointer at +0x10
     struct.pack_into("<I", buf, 0x200 + 0x20 + 0x10, a(0x400))
     struct.pack_into("<3H", buf, 0x400, 5, 7, 0xFFFF)
@@ -62,3 +62,30 @@ def test_seaglass_learnsets():
     assert tor["level_up"][0][0] == 1 and "Scratch" in names and "Growl" in names
     assert tor["tm"] and len(tor["teachable"]) == len(tor["tm"]) + len(tor["tutor"])
     assert len(out) > 400
+
+
+def test_tm_move_read_from_own_struct():
+    from pipeline.rom.extract.items import tm_moves
+    buf = bytearray(0x400)
+    # name-anchored entries: item 0 is a TM (move 7), item 1 is a TM (move 9); the NEXT item's
+    # secondaryId (name+0x44 of the previous) must not be used
+    for i, mv in enumerate([7, 9]):
+        struct.pack_into("<B", buf, 0x100 + i * 0x54 + 45, 3)
+        struct.pack_into("<H", buf, 0x100 + i * 0x54 - 16, mv)
+    prof = Profile("t", "s", "pokeemerald", "expansion",
+                   rom_tables={"items": {"addr": a(0x100), "stride": 0x54, "count": 2}})
+    assert tm_moves(RomImage.from_bytes(bytes(buf)), SimpleNamespace(profile=prof)) == {0: 7, 1: 9}
+
+
+@needs_rom
+def test_seaglass_hm_moves():
+    from pipeline.rom.extract.items import tm_moves
+    from pipeline.rom.profile import load_profile
+    from pipeline.rom.tables import RomTables
+    prof = load_profile(SEAGLASS)
+    rom = RomImage(ROM_FILE)
+    t = RomTables(rom, prof)
+    tm = tm_moves(rom, t)
+    mv = lambda item: t.move(tm[t.item_id(item)]).name
+    assert [mv(f"HM0{i}") for i in (1, 3, 7)] == ["Cut", "Surf", "Waterfall"]
+    assert mv("TM01") == "Focus Punch"

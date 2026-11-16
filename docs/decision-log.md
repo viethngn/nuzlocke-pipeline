@@ -869,3 +869,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Decision:** `Report.note()` adds a "## Notes" section between Checks and Tables. Unplaced bosses move there (rematch copies grouped per name+class with ids and levels, other unplaced bosses one line each), as do "wild variants" entries. The area-order confirmation text now names `order_level` (lowest slot level of the first of land, rock smash, water, super rod).
 - **Why:** About 35 always-PASS lines buried the real checks, and the old order text was out of date.
 - **Refs:** `pipeline/rom/extract/output.py`, `story.py`, `encounters.py`
+
+### D-084 · 2026-11-17 · Item move is read from the item's own struct (name-0x10), not name+0x44
+- **By:** claude (controller-checked bug fix)
+- **Scope:** general (pokeemerald-expansion ItemInfo), rom:seaglass-3.0-b9f4d332
+- **Decision:** `profile.json` `items` is anchored on the NAME field, and the ItemInfo struct starts 0x14 before it (price u32 @-0x14, secondaryId u16 @-0x10). The TM/HM move is now read at name-0x10. The pocket byte (name+45) is after the 44-byte name, so it is inside the item's own struct and stays. Supersedes the item-move offset (+68) in D-081.
+- **Why:** name+0x44 holds the NEXT item's secondaryId: Poké Ball read 600 (Great Ball's price word), Ultra Ball 0 (Master Ball's), Master Ball 20 (Premier Ball's). Every TM/HM was off by one: Hm07 (Pacifidlog Scuba Safari) decoded as Dive though the Seaglass doc says Waterfall. Now Hm01 Cut, Hm02 Fly, Hm03 Surf, Hm04 Strength, Hm05 Flash, Hm06 Rock Smash, Hm07 Waterfall, Hm08 Dive; Tm01 Focus Punch.
+- **Cost if wrong / revisit when:** another ItemInfo field read from a name-anchored entry must use the same -0x14 shift. Any new reader of item fields before the name must go through `ITEM_NAME_ANCHOR_TO_STRUCT`.
+- **Refs:** `pipeline/rom/extract/items.py`, `tests/test_extract_learnsets.py`; regenerated `extracted/script_events.json`, `learnsets.json`

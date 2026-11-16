@@ -118,7 +118,7 @@
 
 ### learnsets
 - species: 502
-- tm_hm_moves: 67
+- tm_hm_moves: 68
 - note: teachableLearnset is one list (TM/HM + tutor); tm = teachable in the TM/HM item moves, tutor = the rest
 
 ### level_caps
