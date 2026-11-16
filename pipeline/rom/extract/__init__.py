@@ -64,13 +64,18 @@ STEPS: dict[str, Step] = {"maps": Step(_step_maps, deps=[])}
 STEPS["trainers"] = Step(_step_trainers, deps=["maps"])
 from pipeline.rom.extract.encounters import step_encounters  # noqa: E402
 STEPS["encounters"] = Step(step_encounters, deps=["maps"])
+from pipeline.rom.extract.scan import step_scripts  # noqa: E402
+STEPS["scripts"] = Step(step_scripts, deps=["maps", "trainers"])
 
 # Finders for tables the steps need: profile key -> (finder, required)
 def _finders() -> dict[str, Callable]:
     from pipeline.rom.extract.maps import find_map_groups, find_region_map_names
     from pipeline.rom.extract.trainers import find_trainer_class_names, find_trainers
+    from pipeline.rom.extract.scan import find_createmon_native, find_object_item_native, find_std
     return {"map_groups": find_map_groups, "region_map_names": find_region_map_names,
-            "trainers": find_trainers, "trainer_class_names": find_trainer_class_names}
+            "trainers": find_trainers, "trainer_class_names": find_trainer_class_names,
+            "std_scripts": find_std, "createmon_native": find_createmon_native,
+            "object_item_native": find_object_item_native}
 
 
 def plan(only: list[str] | None) -> list[str]:
@@ -114,7 +119,8 @@ def run_extract(rom_id: str, only: list[str] | None) -> int:
             profile.rom_tables[name] = found
     save_profile(profile)
     for name, t in profile.rom_tables.items():
-        if name in ("map_groups", "region_map_names", "trainers", "trainer_class_names"):
+        if name in ("map_groups", "region_map_names", "trainers", "trainer_class_names",
+                    "std_scripts", "createmon_native", "object_item_native"):
             report.table(name, {k: v for k, v in t.items() if k != "groups"}
                          | ({"groups": len(t["groups"]),
                              "maps": sum(t["groups"])} if "groups" in t else {}))
