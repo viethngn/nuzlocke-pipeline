@@ -1,0 +1,65 @@
+mechanics_gen:
+  value: null
+  source: null
+  confirmed: false
+phys_spec_split:
+  value: null
+  source: null
+  confirmed: false
+fairy:
+  value: null
+  source: null
+  confirmed: false
+level_caps:
+  value:
+    present: null
+    kind: null     # soft | hard
+    scope: null
+    toggle: null
+    where: null
+  source: null
+  confirmed: false
+exp_share:
+  value: null
+  source: null
+  confirmed: false
+tms_reusable:
+  value: null
+  source: null
+  confirmed: false
+hm_system:
+  value: null
+  source: null
+  confirmed: false
+difficulty_modes:
+  value: null
+  source: null
+  confirmed: false
+battle_style_option:
+  value: null
+  source: null
+  confirmed: false
+builtin_nuzlocke:
+  value: null
+  source: null
+  confirmed: false
+randomizer:
+  value: null
+  source: null
+  confirmed: false
+cheats_and_codes:
+  value: null
+  source: null
+  confirmed: false
+extra_info_screens:
+  value: null
+  source: null
+  confirmed: false
+minigames:
+  value: null
+  source: null
+  confirmed: false
+docs:
+  value: []      # list of URLs
+  source: null
+  confirmed: false

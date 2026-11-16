@@ -26,6 +26,20 @@ def cmd_discover(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_onboard(args: argparse.Namespace) -> int:
+    from pipeline.rom.onboard import onboard
+
+    print(onboard(Path(args.rom), layout=args.layout))
+    return 0
+
+
+def cmd_new_run(args: argparse.Namespace) -> int:
+    from pipeline.rom.onboard import new_run
+
+    print(new_run(args.rom_id, args.run_id))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="nuz")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -38,6 +52,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("rom_id")
     p.add_argument("--layout", default="expansion", choices=["vanilla", "expansion"])
     p.set_defaults(func=cmd_discover)
+
+    p = sub.add_parser("onboard", help="create roms/<id>/ for a ROM and write its profile skeleton")
+    p.add_argument("rom")
+    p.add_argument("--layout", default=None, choices=["vanilla", "expansion"])
+    p.set_defaults(func=cmd_onboard)
+
+    p = sub.add_parser("new-run", help="scaffold a run folder with default rules")
+    p.add_argument("rom_id")
+    p.add_argument("run_id")
+    p.set_defaults(func=cmd_new_run)
 
     return parser
 
