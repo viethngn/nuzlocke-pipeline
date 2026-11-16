@@ -17,6 +17,13 @@ class BridgeTimeout(Exception):
     """No response from the bridge in time."""
 
 
+class _ClosedBeforeResponse(BridgeError):
+    """Peer closed the socket before sending a response line."""
+
+
+SYNC_CMDS = frozenset({"ping", "read_ranges", "screenshot", "save_state"})
+
+
 @dataclass(frozen=True)
 class KeyPress:
     keys: tuple[str, ...]
@@ -80,12 +87,26 @@ class EmuClient:
             chunk = sock.recv(65536)
             if not chunk:
                 self.close()
-                raise BridgeError("bridge closed the connection")
+                raise _ClosedBeforeResponse("bridge closed the connection")
             self._buf += chunk
         line, self._buf = self._buf.split(b"\n", 1)
         return line
 
     def _request(self, payload: dict, frames: int = 0) -> dict:
+        if not self._is_sync(payload):
+            return self._request_once(payload, frames)
+        try:
+            return self._request_once(payload, frames)
+        except (ConnectionResetError, BrokenPipeError, _ClosedBeforeResponse):
+            self.close()  # one fresh connection, one resend (sync-only requests are idempotent)
+            return self._request_once(payload, frames)
+
+    @staticmethod
+    def _is_sync(payload: dict) -> bool:
+        cmds = [c["cmd"] for c in payload["batch"]] if "batch" in payload else [payload["cmd"]]
+        return all(c in SYNC_CMDS for c in cmds)
+
+    def _request_once(self, payload: dict, frames: int = 0) -> dict:
         sock = self._connect()
         self._next_id += 1
         rid = self._next_id
