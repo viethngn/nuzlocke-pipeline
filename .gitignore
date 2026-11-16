@@ -31,3 +31,7 @@ node_modules/
 
 # CodeGraph index
 .codegraph/
+
+# More emulator saves and states (legal: never track, D-090)
+*.srm
+*.nds
