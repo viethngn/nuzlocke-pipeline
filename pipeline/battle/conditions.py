@@ -136,8 +136,10 @@ def _opp(side: str) -> str:
 
 
 class ConditionsTracker:
-    def __init__(self, field_tracker: FieldTracker | None = None) -> None:
+    def __init__(self, field_tracker: FieldTracker | None = None, ram_confirmed: bool = True) -> None:
         self.field = field_tracker if field_tracker is not None else FieldTracker()
+        # False while the profile's status2 offset is only inferred: RAM may add, never delete text.
+        self.ram_confirmed = ram_confirmed
         self.names: dict[str, str | None] = {"you": None, "foe": None}
         self.max_hp: dict[str, int | None] = {"you": None, "foe": None}
         self.reset()
@@ -151,6 +153,8 @@ class ConditionsTracker:
         self.first_move: dict[str, str | None] = {s: None for s in SIDES}
         self.names = {"you": None, "foe": None}
         self.max_hp = {"you": None, "foe": None}
+        self._disagree: dict[tuple, str] = {}
+        self._confirmed_seen: set = set()
         self.start_events: list[dict] = []     # start lines whose RAM home is unknown (discovery hook)
         self.unmatched: list[str] = []
         self.field.reset()
@@ -249,7 +253,7 @@ class ConditionsTracker:
 
     def _set_vol(self, side: str, name: str, e: Entry, changes: list[str]) -> bool:
         cur = self.vol[side].get(name)
-        if cur is not None and cur.source == "ram":
+        if cur is not None and cur.source.startswith("ram"):
             return False
         if cur is not None and e.turns is not None and cur.turns is not None:
             return False       # a repeated "is still active" line keeps the running count
@@ -333,7 +337,11 @@ class ConditionsTracker:
 
     # -- RAM tier ------------------------------------------------------------------------
     def apply_ram(self, side: str, volatile: dict) -> None:
-        """Merge decoded status2 for one battler; RAM beats text for everything it covers."""
+        """Merge decoded status2 for one battler. With a confirmed status2 offset RAM beats text for
+        everything it covers (an owned item the RAM no longer shows is dropped). Unconfirmed: RAM only adds
+        or updates (source "ram (unconfirmed)"), text entries are never deleted, and a disagreement is
+        noted; a text-started item that the RAM also shows queues a `confirm_status2` event."""
+        src = "ram" if self.ram_confirmed else "ram (unconfirmed)"
         have: set[str] = set()
         for key, (name, counter) in RAM_MAP.items():
             v = volatile.get(key)
@@ -343,12 +351,23 @@ class ConditionsTracker:
             e = self.vol[side].get(name)
             if e is None:
                 e = self.vol[side][name] = Entry()
-            e.source, e.autodec = "ram", False
+            elif e.source == "text" and not self.ram_confirmed and (side, name) not in self._confirmed_seen:
+                self._confirmed_seen.add((side, name))
+                self.start_events.append({"name": name, "side": side, "kind": "confirm_status2"})
+            e.source, e.autodec = src, False
             if counter:
                 e.turns, e.approx, e.lasts = int(v), False, None
+            self._disagree.pop((side, name), None)
         for name in list(self.vol[side]):
             if name in RAM_OWNED and name not in have:
-                del self.vol[side][name]
+                e = self.vol[side][name]
+                if self.ram_confirmed or e.source.startswith("ram"):
+                    del self.vol[side][name]
+                else:
+                    self._disagree[(side, name)] = (
+                        f"status2 unconfirmed: RAM shows no {name.replace('_', ' ')} for {side}, text does")
+        for k in [k for k in self._disagree if k[0] == side and k[1] not in self.vol[side]]:
+            del self._disagree[k]
 
     def observe_state(self, st) -> None:
         """Names, max HP and the RAM tier from a freshly read `BattleState`."""
@@ -364,6 +383,7 @@ class ConditionsTracker:
         c = Conditions(turn=self.turn, weather=fe["weather"], terrain=fe["terrain"],
                        trick_room=fe["trick_room"])
         c.last_move, c.first_move = dict(self.last_move), dict(self.first_move)
+        c.notes = sorted(self._disagree.values())
         for s in SIDES:
             c.vol[s] = {n: Entry(**vars(e)) for n, e in self.vol[s].items()}
             c.side[s] = {n: Entry(**vars(e)) for n, e in self.side[s].items()}
@@ -400,3 +420,9 @@ def conditions_from_state(state) -> Conditions:
     t.apply_ram("you", state.player.volatile or {})
     t.apply_ram("foe", state.foe.volatile or {})
     return t.export()
+
+
+def status2_confirmed(profile) -> bool:
+    """False while the profile only infers the status2 offset ("inferred (zero at discovery)")."""
+    sym = getattr(profile, "symbols", {}).get("gBattleMons")
+    return not any(str(e).startswith("inferred") and "status2" in str(e) for e in (sym.evidence if sym else []))
