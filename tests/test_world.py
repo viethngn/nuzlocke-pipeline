@@ -66,3 +66,20 @@ def test_world_cache_hit_one_roundtrip():
     c.trips = 0
     world2 = cache.get(c, p, rom, st)
     assert c.trips == 1 and world2.grid[0] == 0xFFFF and world2.map is world.map
+
+
+
+def test_nearest_tiles_orders_by_distance_and_skips_blocked():
+    from pipeline.world.world import nearest_tiles
+    w, h = 6, 6
+    gw = w + 15
+    grid = [0] * (gw * (h + 14))
+
+    def put(x, y, metatile, collision=0):
+        grid[(y + 7) * gw + (x + 7)] = (collision << 10) | metatile
+
+    attrs = bytearray(1024)
+    attrs[2 * 2] = 0x02  # metatile 2 -> MB_TALL_GRASS
+    put(2, 0, 2); put(5, 5, 2); put(1, 1, 2); put(0, 1, 2, collision=1)
+    world = World(0, 0, w, h, grid, MapData(0, w, h, bytes(attrs), bytes(1024)))
+    assert nearest_tiles(world, (0, 0), lambda mb: mb == 0x02, limit=2) == [[1, 1], [2, 0]]

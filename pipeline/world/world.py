@@ -55,6 +55,15 @@ def exits(world: World) -> dict:
     }
 
 
+def nearest_tiles(world: World, start: tuple[int, int], pred, limit: int = 8) -> list[list[int]]:
+    """On-map tiles whose behaviour satisfies `pred`, nearest first (Manhattan), as [x, y]."""
+    sx, sy = start
+    hits = [(abs(x - sx) + abs(y - sy), y, x)
+            for y in range(world.height) for x in range(world.width)
+            if world.tile(x, y)[1] == 0 and pred(world.behavior(x, y))]
+    return [[x, y] for _, y, x in sorted(hits)[:limit]]
+
+
 class WorldCache:
     """Caches decoded MapData per (group, num, layout_ptr); the grid is always re-read.
 
