@@ -1,0 +1,128 @@
+{
+  "cases": [
+    {
+      "name": "garchomp-eq-heatran",
+      "attacker": {
+        "species": "Garchomp",
+        "level": 100,
+        "ability": "Rough Skin",
+        "nature": "Jolly",
+        "evs": {
+          "atk": 252
+        },
+        "ivs": {
+          "hp": 31,
+          "atk": 31,
+          "def": 31,
+          "spa": 31,
+          "spd": 31,
+          "spe": 31
+        }
+      },
+      "defender": {
+        "species": "Heatran",
+        "level": 100,
+        "ability": "Flash Fire",
+        "nature": "Hardy",
+        "evs": {
+          "hp": 252
+        },
+        "ivs": {
+          "hp": 31,
+          "atk": 31,
+          "def": 31,
+          "spa": 31,
+          "spd": 31,
+          "spe": 31
+        }
+      },
+      "move": {
+        "name": "Earthquake"
+      },
+      "minPct": 161.6,
+      "maxPct": 190.6,
+      "min": 624,
+      "max": 736
+    },
+    {
+      "name": "torchic-ember-zigzagoon",
+      "attacker": {
+        "species": "Torchic",
+        "level": 5,
+        "ability": "Blaze",
+        "nature": "Hardy",
+        "evs": {},
+        "ivs": {
+          "hp": 31,
+          "atk": 31,
+          "def": 31,
+          "spa": 31,
+          "spd": 31,
+          "spe": 31
+        }
+      },
+      "defender": {
+        "species": "Zigzagoon",
+        "level": 5,
+        "ability": "Pickup",
+        "nature": "Hardy",
+        "evs": {},
+        "ivs": {
+          "hp": 31,
+          "atk": 31,
+          "def": 31,
+          "spa": 31,
+          "spd": 31,
+          "spe": 31
+        }
+      },
+      "move": {
+        "name": "Ember"
+      },
+      "minPct": 35.0,
+      "maxPct": 45.0,
+      "min": 7,
+      "max": 9
+    },
+    {
+      "name": "marshtomp-watergun-geodude",
+      "attacker": {
+        "species": "Marshtomp",
+        "level": 15,
+        "ability": "Torrent",
+        "nature": "Hardy",
+        "evs": {},
+        "ivs": {
+          "hp": 31,
+          "atk": 31,
+          "def": 31,
+          "spa": 31,
+          "spd": 31,
+          "spe": 31
+        }
+      },
+      "defender": {
+        "species": "Geodude",
+        "level": 15,
+        "ability": "Sturdy",
+        "nature": "Hardy",
+        "evs": {},
+        "ivs": {
+          "hp": 31,
+          "atk": 31,
+          "def": 31,
+          "spa": 31,
+          "spd": 31,
+          "spe": 31
+        }
+      },
+      "move": {
+        "name": "Water Gun"
+      },
+      "minPct": 126.8,
+      "maxPct": 156.0,
+      "min": 52,
+      "max": 64
+    }
+  ]
+}

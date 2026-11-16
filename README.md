@@ -19,6 +19,12 @@ answers: `bridge up: <title> <code> frame=<n>`. It refuses to start if the bridg
 `stop.sh` saves a state to `roms/<rom-id>/runs/<run-id>/saves/` (if a run is active and the
 bridge answers), then closes mGBA.
 
+## Damage calculator setup
+
+The local damage calc (`pipeline/calc`, Node + `@smogon/calc`) needs `npm ci --prefix pipeline/calc`
+once. `start.sh` runs it automatically if `pipeline/calc/node_modules` is missing (and npm is on
+PATH); tests skip the calc suite if `node` or `node_modules` is absent.
+
 ## Adding a ROM
 
 ```
@@ -48,6 +54,37 @@ Goal tools (each returns `{status, reason, ...}`):
 - `choose(option)` picks a 0-based option in the open prompt menu.
 
 `get_state(detail=True)` adds `objects`, `text` and, in overworld/dialogue, map `exits`.
+In a battle `get_state` also returns a `battle` block (`phase`, both actives' HP and status,
+`prompt_kind` at a yes/no prompt).
+
+Battle tools (need the damage calc above and the battle discovery steps below):
+- `battle_preview()` is read-only. For each side's known moves it gives the damage range (% of
+  the target's max HP), KO text, crit worst case, hit chance and expected %. It also gives turn
+  order, chance to act, stat stages (`boosts`), tracked conditions, field, end-of-turn HP and
+  warnings.
+- `battle_turn(action)` takes exactly one of `{"move": 0-3}`, `{"switch": 1-5}`, `{"run": true}`,
+  `{"advance": true}` (press through intro text to the action menu) or
+  `{"evolution": "allow"|"cancel"}`. It presses through the resulting text and stops at the
+  next decision: the next turn's preview, a prompt, an evolution, the party menu, an unknown
+  screen (nothing pressed) or the battle's end. A battle only counts as over once the overworld
+  has been stable for 30 frames.
+- `catch(ball)` throws a ball by its in-game name ("Poké Ball") in a wild battle.
+- `learn_move(forget, reason)` answers "Delete a move to make room for X?"; `forget=None` keeps
+  the current moves. The packet from the previous result shows the trade-offs, and `reason`
+  goes into the event log.
+- `answer_prompt(answer, reason)` answers yes/no prompts that have no tool of their own: use
+  next Pokémon, nickname, shift.
+
+Battle discovery runs with `--only`, live, with the battle on screen:
+
+```
+uv run nuz tables <rom-id>                                  # species/move/item tables + type chart
+uv run nuz discover <rom-id> --only battle_ram              # wild battle at the FIGHT menu
+uv run nuz discover <rom-id> --only bag                     # wild battle, with Poké Balls in the bag
+uv run nuz discover <rom-id> --only trainer                 # a wild battle, then a trainer battle
+uv run nuz discover <rom-id> --only learn_move              # at the first "Delete a move?" prompt
+uv run nuz discover <rom-id> --only conditions              # after battles queued condition snapshots
+```
 
 ## Tests
 

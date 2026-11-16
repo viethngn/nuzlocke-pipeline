@@ -1,0 +1,221 @@
+"""Discovery core: snapshots, pure finders, Found, profile merge and report.
+
+Pure helpers work on ``dict[int, bytes]`` snapshots keyed by region base address. The
+guided steps (m1, map, dialogue, battle) each take an ``EmuClient`` and an ``ask``
+callable (prompt -> str) so they can be driven by fakes in tests.
+"""
+
+from __future__ import annotations
+
+import struct
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+from pipeline.emu.client import EmuClient, KeyPress
+from pipeline.rom.profile import Profile, Symbol, load_reference
+from pipeline.rom.charmap import decode_text, encode_text
+from pipeline.state.pokemon import PARTY_MON_SIZE, Mon, decode_party_mon
+
+EWRAM = (0x02000000, 0x40000)
+IWRAM = (0x03000000, 0x8000)
+EWRAM_IWRAM = (EWRAM, IWRAM)
+ROM_RANGE = (0x08000000, 0x0A000000)
+CHUNK = 0x1000
+
+Snapshot = dict[int, bytes]
+Ask = Callable[[str], str]
+
+
+# -- pure helpers -------------------------------------------------------------
+def snapshot(c: EmuClient, regions=EWRAM_IWRAM) -> Snapshot:
+    ranges: list[tuple[int, int]] = []
+    for base, size in regions:
+        for off in range(0, size, CHUNK):
+            ranges.append((base + off, min(CHUNK, size - off)))
+    blobs = c.read_many(ranges)
+    out: Snapshot = {}
+    it = iter(blobs)
+    for base, size in regions:
+        parts = [next(it) for _ in range(0, size, CHUNK)]
+        out[base] = b"".join(parts)
+    return out
+
+
+def _fmt(size: int, signed: bool) -> str:
+    return {1: "b", 2: "h", 4: "i"}[size] if signed else {1: "B", 2: "H", 4: "I"}[size]
+
+
+def diff_candidates(before: Snapshot, after: Snapshot, size: int, delta: int) -> set[int]:
+    """Aligned addresses whose signed value changed by exactly ``delta``."""
+    out: set[int] = set()
+    for base, b in before.items():
+        a = after.get(base)
+        if a is None:
+            continue
+        n = min(len(a), len(b)) // size
+        bw = struct.unpack_from(f"<{n}{_fmt(size, True)}", b)
+        aw = struct.unpack_from(f"<{n}{_fmt(size, True)}", a)
+        for i in range(n):
+            if aw[i] - bw[i] == delta:
+                out.add(base + i * size)
+    return out
+
+
+def _read(snap: Snapshot, addr: int, n: int) -> bytes | None:
+    for base, data in snap.items():
+        if base <= addr and addr + n <= base + len(data):
+            return data[addr - base : addr - base + n]
+    return None
+
+
+def _valid_mon(raw: bytes, layout: str) -> bool:
+    mon = decode_party_mon(raw, layout)
+    return isinstance(mon, Mon) and mon.species != 0
+
+
+def find_party(snap: Snapshot, layout: str, *, require_count: bool = True) -> list[int]:
+    """Addresses of a party array.
+
+    With ``require_count`` the byte at ``addr - 3`` is the party count (1..6) and every
+    struct in [0, count) must decode. Without it (enemy party), the first struct must
+    decode. Scans at 4-byte alignment.
+    """
+    found: list[int] = []
+    for base, data in snap.items():
+        for off in range(0, len(data) - PARTY_MON_SIZE + 1, 4):
+            if require_count:
+                if off < 3:
+                    continue
+                count = data[off - 3]
+                if not 1 <= count <= 6:
+                    continue
+            else:
+                count = 1
+            if off + count * PARTY_MON_SIZE > len(data):
+                continue
+            if all(
+                _valid_mon(data[off + i * PARTY_MON_SIZE : off + (i + 1) * PARTY_MON_SIZE], layout)
+                for i in range(count)
+            ):
+                found.append(base + off)
+    return sorted(found)
+
+
+def find_pointers_to(snap: Snapshot, target_range: tuple[int, int]) -> list[int]:
+    """Aligned u32 locations holding a value in [lo, hi)."""
+    lo, hi = target_range
+    out: list[int] = []
+    for base, data in snap.items():
+        n = len(data) // 4
+        for i, v in enumerate(struct.unpack_from(f"<{n}I", data)):
+            if lo <= v < hi:
+                out.append(base + i * 4)
+    return sorted(out)
+
+
+# -- discovery state ----------------------------------------------------------
+@dataclass
+class Found:
+    symbols: dict[str, Symbol] = field(default_factory=dict)
+    mode_signatures: dict[str, int] = field(default_factory=dict)
+    pending: dict[str, str] = field(default_factory=dict)   # symbol -> why it was not written
+    layouts: dict = field(default_factory=dict)             # struct name -> {field: offset}
+    battle_signatures: dict[str, int] = field(default_factory=dict)
+
+    def add(self, name: str, addr: int, size: int, *evidence: str) -> None:
+        self.symbols[name] = Symbol(addr, size, list(evidence))
+
+
+def _u32(snap: Snapshot, addr: int) -> int | None:
+    raw = _read(snap, addr, 4)
+    return None if raw is None else struct.unpack("<I", raw)[0]
+
+
+def _vanilla(name: str) -> int | None:
+    sym = load_reference("BPEE_vanilla").symbols.get(name)
+    return sym.addr if sym else None
+
+
+# -- movement ------------------------------------------------------------------
+IDLE_FRAMES = 30
+SETTLE_FRAMES = 20
+
+
+def step_dir(c: EmuClient, direction: str) -> None:
+    c.advance(IDLE_FRAMES)
+    c.press([KeyPress(keys=(direction,), hold=16, release=6)])
+    c.advance(SETTLE_FRAMES)
+
+
+
+# -- orchestration -------------------------------------------------------------
+M1_STEPS = ("position", "saveblock", "location", "saveblock2", "party", "battle")
+ALL_STEPS = M1_STEPS + ("map", "objects", "dialogue")
+# Run only through ``--only``; never part of a default full run.
+EXTRA_STEPS = ("battle_ram", "bag", "trainer", "learn_move", "conditions")
+PENDING_M2 = ["gObjectEvents", "gMapHeader", "gBackupMapLayout"]
+PENDING_NOTES = {
+    "gBattleTypeFlags": "pending \u2014 discover during first trainer battle "
+    "(expect BATTLE_TYPE_TRAINER 0x8 set)",
+}
+
+
+def merge_profile(existing: Profile | None, new: Profile, keep_verified: bool = False) -> Profile:
+    """Existing profile plus what this run found. New-side values win for keys on both sides;
+    every field discovery does not produce (rom_tables, hack_features, mechanics...) is kept."""
+    if existing is None:
+        return new
+
+    def both(a: dict, b: dict) -> dict:
+        return {**a, **b}
+
+    return Profile(
+        rom_id=new.rom_id, sha1=new.sha1, base=new.base, layout=new.layout,
+        symbols=both(existing.symbols, new.symbols),
+        mode_signatures=both(existing.mode_signatures, new.mode_signatures),
+        fingerprint=new.fingerprint,
+        hack_features=both(existing.hack_features, new.hack_features),
+        rom_tables=both(existing.rom_tables, new.rom_tables),
+        layouts=both(existing.layouts, new.layouts),
+        battle_signatures=both(existing.battle_signatures, new.battle_signatures),
+        mechanics=both(existing.mechanics, new.mechanics),
+        verified=existing.verified if keep_verified else False,
+    )
+
+
+def render_report(p: Profile) -> str:
+    ref = load_reference("BPEE_vanilla")
+    lines = [
+        f"# Profile report: {p.rom_id}",
+        "",
+        f"base `{p.base}`, layout `{p.layout}`, verified: {p.verified}",
+        "",
+        "| symbol | address | vanilla | diff | evidence |",
+        "|---|---|---|---|---|",
+    ]
+    for name, rs in ref.symbols.items():
+        s = p.symbols.get(name)
+        if s is None:
+            note = PENDING_NOTES.get(name) or ("pending (M2)" if name in PENDING_M2 else "pending")
+            lines.append(f"| {name} | {note} | 0x{rs.addr:08X} | | |")
+            continue
+        ev = "; ".join(s.evidence).replace("|", "/")
+        lines.append(
+            f"| {name} | 0x{s.addr:08X} | 0x{rs.addr:08X} | {s.addr - rs.addr:+#x} | {ev} |"
+        )
+    for name, s in p.symbols.items():
+        if name not in ref.symbols:
+            lines.append(f"| {name} | 0x{s.addr:08X} | | | {'; '.join(s.evidence)} |")
+    if p.mode_signatures:
+        lines += ["", "## Mode signatures (callback2)", ""]
+        lines += [f"- {k}: 0x{v:08X}" for k, v in p.mode_signatures.items()]
+    if p.battle_signatures:
+        lines += ["", "## Battle signatures (gBattlerControllerFuncs[0])", ""]
+        lines += [f"- {k}: 0x{v:08X}" for k, v in p.battle_signatures.items()]
+    for name, offs in p.layouts.items():
+        if isinstance(offs, dict) and not name.endswith(".evidence"):
+            ev = p.layouts.get(f"{name}.evidence", {})
+            lines += ["", f"## Layout {name}", ""]
+            lines += [f"- {k}: +0x{v:X}" + (f" ({ev[k]})" if k in ev else "")
+                      for k, v in sorted(offs.items(), key=lambda kv: kv[1])]
+    return "\n".join(lines) + "\n"

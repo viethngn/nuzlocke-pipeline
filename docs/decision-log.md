@@ -423,3 +423,301 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   - The struct layout comes from expansion 1.9.3, with offsets computed by C alignment rules, because the header comments are wrong.
   - Every table is verified against known values: Pound is Normal/Physical, 40 power, 35 PP; Bulbasaur is Grass/Poison.
 - **Why:** Seaglass ships no symbol file. Name strings survive hacks better than code patterns do.
+
+## M3 battle + calc (2026-11-16)
+
+### D-051 · 2026-11-16 · User approves the M3 plan and D-047, D-048, D-050
+- **By:** user
+- **Scope:** milestone M3
+- **Decision:** the M3 plan (`docs/superpowers/plans/2026-11-16-m3-battle-calc.md`) is approved as amended by D-052. D-047, D-048 and D-050 are approved.
+  - D-047 stays as written: the preview shows the foe's moves. The user's reason: knowing the opponent is part of Nuzlocke skill ("understanding the game"), so it isn't cheating.
+  - Process: the main session supervises and does every review itself (no reviewer subagents); implementers are Sonnet subagents; the main session runs all live steps with the user.
+- **Why:** user review on 2026-11-16, after a session handover.
+- **Refs:** D-047, D-048, D-050
+
+### D-052 · 2026-11-16 · STAB is checked, and uses the Pokémon's in-battle types
+- **By:** user raised STAB; claude chose the fix (user approved D-048 earlier, this refines it)
+- **Scope:** milestone M3
+- **Decision:**
+  - @smogon/calc applies STAB (1.5×, 2× with Adaptability) itself from the attacker's types and the move's type. Gen 3-era hacks have no Tera, so no Tera type is ever passed.
+  - The types sent to the calc are the current battle types from `gBattleMons`, not the species table's, so Seaglass retypes and in-battle type changes get the right STAB and matchups. The species-table types are only a fallback.
+  - New tests: Task 1 `test_stab_applied` (about 1.5× when only the attacker's type changes); Task 5 `test_overrides_take_rom_types` now asserts the battle types are used. Added as Review Focus item 6.
+- **Why:** D-048 overrode types from the species table, which is right for Seaglass retypes, but would miss in-battle changes. And nothing tested STAB.
+- **Cost if wrong / revisit when:** if the `types` field in `gBattleMons` is found at the wrong offset, STAB breaks quietly. Task 3 confirms the offset live: Torchic must read FIRE.
+- **Refs:** plan Task 1, Task 5, Review Focus 6
+
+### D-053 · 2026-11-16 · Calc service details (Task 1)
+- **By:** claude (implementer findings, controller review)
+- **Scope:** milestone M3
+- **Decision:**
+  - @smogon/calc deep-merges `overrides` arrays by index and clones inputs through the same merge, so a one-type override on a two-type species kept the second type (the STAB test caught it). `calc.mjs` sets `types` directly and re-pins them on every clone.
+  - Percentages are floored to one decimal, as Showdown does (`floor(dmg*1000/hp)/10`).
+  - Parity: all 3 fixture cases (Garchomp EQ → Heatran, Torchic Ember → Zigzagoon L5, Marshtomp Water Gun → Geodude L15) match calc.pokemonshowdown.com exactly on raw damage and %. The site's numbers were taken from the page's own `calc` engine rather than by typing the sets into the form.
+  - `start.sh` is a one-line exec, so the `npm ci` bootstrap lives in `launch.py` (`ensure_calc_deps`). It only warns if npm fails.
+- **Cost if wrong / revisit when:** if a later @smogon/calc changes how `clone` works, type pinning breaks. The STAB test guards it.
+- **Refs:** cb4c3a8, c3b2ee7, `tests/fixtures/calc_parity.json`
+
+### D-054 · 2026-11-16 · The battle preview covers turn order, accuracy, status and status moves; the type chart comes from the ROM
+- **By:** user (asked for it, and approved the design); claude (design and research)
+- **Scope:** milestone M3, general
+- **Decision:**
+  - New plan Task 5, `pipeline/battle/mechanics.py`, with pure rules: who moves first (priority, then speed with stat stages, paralysis, items, abilities, Tailwind and Trick Room); hit chance (accuracy and evasion stages, accuracy abilities and items, never-miss cases); chance to act (sleep turns, freeze, paralysis, confusion, infatuation, recharge); whether a status move works and why not (type, ability, Substitute, Safeguard and terrain immunities, already statused, gender rule for Attract, stat at ±6); and secondary-effect chances (Serene Grace, Shield Dust, Sheer Force).
+  - The gen-dependent numbers live in one table, selected per ROM by `profile.mechanics.gen` plus overrides. Seaglass is Gen 9: expansion 1.9.3 sets every `B_*` config to `GEN_LATEST` = Gen 9, frostbite is off, and the Seaglass docs and patch notes mention no mechanics overrides.
+  - Task 2 also reads priority, effect, target, hit count, crit stage, flags and secondary effects for moves, gender ratio for species, and the type chart (`gTypeEffectivenessTable`, u16 [21][21]). These are the same fields the M4 Moves and Type chart wiki pages need, so they're extracted once (spec 5.3, 5.9). The ROM chart is diffed against Gen 9, and if they differ it's fed to the calc and to the immunity checks.
+  - The MoveInfo bitfield offsets past 0xE are computed with C rules (a u32 field never straddles a word; the header's "end of word" comments are wrong) and verified with anchors: Quick Attack +1, Ember 10% burn, Sleep Powder powder, Growl sound.
+  - Tasks 3 and 4 also decode `status1`, `status2`, item, personality (nature and gender), IVs and the 3 types. Weather, screens and field RAM are parked until a `field` discovery step, and the preview says when they're unknown.
+  - Tasks 5–7 are renumbered 6–8.
+- **Why:** In a Nuzlocke, these decide fights more often than raw damage does (a full paralysis, a 70%-accuracy move, a Thunder Wave into a Ground type). The rules are shared across games, but the numbers change by gen (paralysis speed ×0.25 → ×0.5 in Gen 7, confusion self-hit 50% → 33%, sleep 2–5 → 1–3 turns).
+- **Alternatives:** leave it to the LLM's general knowledge (gets gen-specific numbers wrong, and costs tokens every turn).
+- **Cost if wrong / revisit when:** if Seaglass changed a `B_*` config, a number drifts. Revisit when a live observation disagrees, for example sleep lasting more than 3 turns or paralysis speed not halving. Record it as a `mechanics.overrides` entry with evidence.
+- **Sources:** pokeemerald-expansion `expansion/1.9.3`: `include/config/battle.h`, `include/config/general.h` (GEN_LATEST = GEN_9), `include/constants/battle.h`, `include/pokemon.h`, `src/data/types_info.h`.
+- **Refs:** plan Tasks 2–6, Review Focus 7–8
+
+### D-055 · 2026-11-16 · Seaglass ROM tables found; Seaglass's structs are not exactly expansion 1.9.3
+- **By:** claude (implementer findings, controller verified)
+- **Scope:** rom:seaglass-3.0-b9f4d332, general
+- **Decision:**
+  - Tables (entry 0 / stride / count): species 0x088F0780 / 0xD0 / 387, moves 0x086D29E0 / 0x38 / 867, abilities 0x086E15B0 / 0x1C / 312, items 0x0867E77C / 0x54 / 717, type chart 0x084C2E0C. Recorded in `profile.json → rom_tables`.
+  - Names are stored in Title Case ("Bulbasaur"), so the finders try upper case and then Title Case.
+  - **The struct layouts differ from the 1.9.3 headers. Anchors are authoritative:**
+    - MoveInfo has an extra u32 @0x10 (argument-like).
+    - The priority/flags word is @0x14, with an extra bit at 26 that shifts biting through powder by +1.
+    - The second flag word is @0x18 (dance 0 … ignoresSubstitute 13).
+    - `additionalEffects` is @0x24.
+    - ItemInfo names are 44 bytes.
+    - The type chart is u32 [21][21] (uq4_12_t is 4 bytes).
+    - Verified against 17 moves: Quick Attack +1, Extreme Speed +2, Protect +4, Ember 10% burn, Fire Fang 10% burn + 10% flinch, Sleep Powder powder, Growl sound, and others.
+  - Seaglass type chart = Gen 9, with no differences. A second, older-style chart (Ghost/Dark → Steel 0.5) sits at 0x084BA090, but nothing in the ROM points to it, while 3 code pointers reference 0x084C2E0C. So the engine uses the Gen 9 one.
+  - **Seaglass hack change:** every starter has a 50/50 gender ratio (127), e.g. Bulbasaur, Charmander, Squirtle, Pikachu. Other species keep vanilla values (Chansey 254, Magnemite 255, Tauros 0, Clefairy 191).
+  - The EFFECT_* names come from the 1.9.3 enum (`pipeline/rom/data/expansion_1_9_3_move_effects.json`). They're confirmed for SLEEP, PARALYZE, ATTACK_DOWN, PROTECT and HIT.
+- **Why:** The anchors decide, and the headers are only priors (D-050). The extra MoveInfo field suggests Seaglass's expansion is a later version than 1.9.3.
+- **Cost if wrong / revisit when:** if Seaglass is on a later expansion, the EFFECT_* ids for later-added effects and the BattlePokemon layout may shift too. Task 3 must confirm every BattlePokemon offset live, not from the 1.9.3 header. If a status-move effect name looks wrong for a move, re-derive the enum.
+- **Refs:** a5a2f1e, `pipeline/rom/tables.py`, task-2 report
+
+### D-056 · 2026-11-16 · Seaglass battle RAM discovered (Task 3)
+- **By:** claude (live discovery; one rule from the user)
+- **Scope:** rom:seaglass-3.0-b9f4d332, milestone M3
+- **Decision:**
+  - `gBattleMons` 0x02000360, stride 0x60. Each field was found by value, and the result equals the 1.9.3 BattlePokemon with C alignment: moves 0xC, IVs 0x14, stat stages 0x18, ability 0x20, types[3] 0x22, pp 0x25, hp 0x2A, level 0x2C, maxHP 0x2E, item 0x30, nickname 0x32, personality 0x4C, status1 0x50, status2 0x54, otId 0x58. Item, status1 and status2 are `inferred` (they were zero at discovery) until a non-zero value is seen.
+  - `gActionSelectionCursor` 0x02000834, `gMoveSelectionCursor` 0x02000838 (u8). `gDisplayedStringBattle` 0x020000CC.
+  - `gBattlerControllerFuncs` 0x03002244. `battle_signatures`: action_menu 0x0805CD35, move_menu 0x0805D5CD.
+  - Rules learned while finding the controller: a battle controller pointer is a Thumb function pointer, so it's odd, which ruled out 2 data-pointer look-alikes. Entry 0 must also return to the action-menu value after B.
+  - **Seaglass:** "Wild X appeared!" waits for A before the FIGHT menu shows, so the text anchor is "What will" (the action prompt). "Got away safely!" also waits for A.
+  - **User rule (ledger R9):** every path that ends a battle (discovery RUN, `battle_turn`, `catch`) advances the end text until `gMain.callback2` equals the overworld signature for 30 consecutive frames. During the fade, the reader briefly reports mode "dialogue" with stale text, so the first non-battle reading isn't enough.
+  - The discovery move-cursor check uses Right/Left (+1) when the lead knows fewer than 3 moves, so it never steps onto an empty slot.
+  - Discovery now merges `rom_tables`, `layouts`, `battle_signatures` and `mechanics` (they were dropped before).
+- **Why:** 3 live runs on Route 101: Wurmple Lv2, Sentret Lv3 and Zigzagoon Lv2, each ended by RUN, with no move selected.
+- **Cost if wrong / revisit when:** if `gBattleMons` turns out to be a copy, HP won't update after damage. Task 4's live check confirms it.
+- **Refs:** 850701b, df795a4, 2179f73, f63d6d2
+
+### D-057 · 2026-11-16 · Battle reader checked live; Seaglass battle text flow
+- **By:** claude (live checks; a controller fix)
+- **Scope:** rom:seaglass-3.0-b9f4d332, milestone M3
+- **Decision:**
+  - `read_battle` was checked live against a wild Hoothoot Lv3. Names, HP, PP, stats, IVs, nature, gender, abilities, moves and stat stages are all correct: Growl showed as atk −1. `gBattleMons` is live data, not a copy: PP went 32→31 and HP 17→10→4→0 as the turns played.
+  - In battle, `prompt` comes from the controller (`battle_signatures.yes_no`, to be learned at the first real prompt) or from the prompt-text patterns (delete a move, stop learning, use next Pokémon, nickname). The overworld sMenu rule gave false prompts during battle text because sMenu is stale in battle.
+  - `read_battle(..., was_in_battle=True)` returns `ended` on the overworld callback. A plain read outside battle returns None.
+  - **Seaglass text flow:** almost every battle message waits for A ("Wild X appeared!", "Got away safely!", "fainted!", EXP, "grew to LV."). The level-up stats box takes 2 more A presses. "learned X!" is followed by the overworld. A learned move with a free slot asks nothing.
+  - **Seaglass ability changes seen:** Hoothoot Analytic/Keen Eye/Tinted Lens; Torchic Blaze/Defiant/Speed Boost; Sentret Run Away/Keen Eye/Fur Coat.
+  - **Lesson:** a polling loop of mine pressed A 3 times after the battle had ended (it was harmless here, since the player faced empty grass). Every A-advancing loop must stop as soon as the phase is `ended`, then wait for a stable overworld (R9). Task 7 tests this.
+- **Refs:** e67ff99, f4da2b0
+
+### D-058 · 2026-11-16 · Post-battle handling is a screen-driven loop; evolution is Claude's decision
+- **By:** user (raised the cases: several level-ups, several moves, evolution, other endings); claude (design)
+- **Scope:** milestone M3 (plan Task 7), general
+- **Decision:**
+  - After a battle, `battle_turn` reacts to what is on screen in a loop, never with a fixed number of A presses:
+    - EXP for one or more Pokémon, several level-ups and their stats boxes, moves learned into free slots: press A.
+    - A learn-move prompt with 4 moves known, "use next Pokémon?" and a nickname prompt: stop with `interrupted/choice_prompt` and a `prompt_kind`.
+    - The trainer-battle party menu: `interrupted/choose_switch`.
+    - A trainer win followed by overworld dialogue: `done/battle_won` with "dialogue open".
+    - Whiteout: `done/battle_lost`.
+  - **Evolution** stops with `interrupted/evolution` (from → to), and Claude chooses `allow` or `cancel` in the next call. Cancelling is a Nuzlocke strategy choice (for example, to learn moves earlier), so it isn't the code's to make. B is never pressed after the first KO of a turn, except as that explicit cancel.
+  - **Unknown screens:** if `gMain.callback2` is not a known signature, nothing is pressed and the result is `interrupted/unknown_screen`. Each new screen (evolution, Pokédex page, naming, party menu) is recorded in `mode_signatures` the first time it's seen.
+- **Why:** pressing A or B through unknown screens can cancel an evolution, skip a nickname, or answer a learn-move prompt. These are rare but permanent mistakes in a Nuzlocke.
+- **Cost if wrong / revisit when:** a screen that has no known signature stops the run until it's recorded. That's intentional: the first time costs a stop, never a wrong press.
+- **Refs:** plan Task 7
+
+### D-059 · 2026-11-16 · Learning a move over 4 is Claude's reasoned choice, from a decision packet
+- **By:** user (Claude must decide which move to replace, or skip, and reason about it); claude (design)
+- **Scope:** milestone M3 (plan Tasks 6–8), general
+- **Decision:**
+  - At a learn-move prompt, the executor stops and attaches `move_learn_packet`. Each of the 5 options (forget slot 0–3, or skip) gets: the new and current moves' data, STAB and physical/special fit against the mon's Attack and Sp. Atk, the type coverage of the resulting set by the ROM type chart (gains and losses), redundancy, whether a status, setup or priority move is kept, and upcoming level-up moves and evolution.
+  - The code never recommends. Claude reasons over the packet and calls `learn_move(forget, reason)`, and the reason goes to the event log. That follows spec agent-decisions §2, which says Claude picks from a code-built packet.
+  - `learn_move` drives the yes/no box and the forget-move screen by RAM cursors. The screen's callback2 and cursor are discovered live at the first real prompt (`--only learn_move`).
+  - Level-up learnsets and evolutions are read in M3, found by anchor because Seaglass's SpeciesInfo is 0xD0 bytes. That's the part of M4 extraction the packet needs. TM, tutor and egg learnsets stay in M4.
+  - The evolution stop (D-058) gets `evolution_packet`: stats, types and moves before and after.
+- **Why:** In a Nuzlocke, a moveset is hard to undo (a relearner may not exist, and TMs are single-use in Gen 3-style hacks). Losing coverage or the only status move can cost a run.
+- **Cost if wrong / revisit when:** if the packet lacks relearner or TM availability, Claude may undervalue a move it can't get back. Revisit when the M4 wiki adds TM and tutor locations.
+- **Refs:** plan Tasks 6, 7, 8
+
+### D-060 · 2026-11-16 · Battle mechanics module (Task 5)
+- **By:** claude (implementer choices, controller review)
+- **Scope:** milestone M3
+- **Decision:**
+  - `pipeline/battle/mechanics.py`: one table of gen numbers (Gen 3, 6 and 9 checked: paralysis speed 0.25/0.25/0.5, confusion self-hit 0.5/0.5/0.33, sleep 2–5/1–3/1–3, crit 2×/1.5×/1.5×). Seaglass's profile has `mechanics.gen = 9`.
+  - Sleep follows expansion's turn-start logic: the counter decrements before the move and the Pokémon acts on the turn it wakes. So it acts when `sleep_turns` ≤ 1, or ≤ 2 with Early Bird. This was checked against the expansion code and supersedes the plan's "p = 0 while turns > 0".
+  - The type-chart immunity check for status moves applies only to Electric paralysis moves (Thunder Wave on Ground). Applying it to every status move would wrongly stop Glare on Ghost (Gen 4+). Status immunities by type (Electric, Fire, Poison/Steel, Ice, and Grass to powder) are separate checks.
+  - Moves are accepted as the `Move` dataclass or a dict. Task 6 must enrich BattleMon move dicts with priority, effect, flags and secondaries from `RomTables`, and add a `thaws_user` flag to `Move` (until then, a short list of thawing move names is the fallback).
+  - The field side keys are `tailwind`, `mist`, `safeguard`, `reflect`, `light_screen` and `aurora_veil`, for the future `field` discovery step.
+- **Cost if wrong / revisit when:** speed ties use unrounded floats, which can differ from the game's integer maths by one point near a tie. The preview flags ties within 1 point as "tie".
+- **Refs:** 64085f6
+
+### D-061 · 2026-11-16 · Weather, terrain and screens reach the calc, tracked from battle text until RAM is found
+- **By:** user (asked whether weather and terrain are in the calc); claude (design)
+- **Scope:** milestone M3 (plan Tasks 6, 7)
+- **Decision:**
+  - The preview passes the battle field (weather, terrain, Reflect, Light Screen, Aurora Veil and Tailwind per side, Trick Room) to @smogon/calc's `Field` and to the mechanics rules on every calc. That replaces D-054's "only when known".
+  - The field RAM (`gBattleWeather`, `gFieldStatuses`, `gSideStatuses`) stays parked. Until it's discovered, a `FieldTracker` in the executor reads the battle text that announces every start and end, with turn counters. That covers weather already up at battle start ("Rain continues to fall."). The source is marked `text`, and RAM replaces it once discovered.
+  - The phrases are confirmed against the ROM's battle string table.
+- **Why:** rain or sun changes Fire and Water damage by ×1.5 or ×0.5, and screens halve damage. A preview without them is wrong exactly in gym and weather-team fights. The player reads the same text, so tracking it is fair.
+- **Cost if wrong / revisit when:** a missed or reworded line leaves the field stale. Each new phrase is logged. Discover the field RAM in the first weather battle (`--only field`), and the RAM then wins.
+- **Refs:** plan Tasks 6, 7
+
+### D-062 · 2026-11-16 · Preview and decision packets (Task 6)
+- **By:** claude (implementer choices, controller review)
+- **Scope:** milestone M3, rom:seaglass-3.0-b9f4d332
+- **Decision:**
+  - **Each damage row in `battle_preview`:** min/max %, KO chance, hit %, `expected_pct` (mid % × hit × act chance), `critMaxPct` and `crit_chance`. The crit columns are the worst case the agent-decisions spec requires.
+  - **Top level:** turn order with the assumed moves, chance to act, status, and the field (weather, terrain, screens) with its source.
+  - **Foe EVs:** inferred per stat when the RAM stats don't reproduce at EV 0 (trainer mons); `stats_note` says so.
+  - **Learnsets and evolutions (Seaglass):** the SpeciesInfo `levelUpLearnset` pointer is @0x8C and `evolutions` @0x98, with stride 0xD0, verified on Torchic (Ember 6, evolves 16), Combusken (36) and Wurmple (Silcoon/Cascoon). Level 0 in a learnset means the move is learned on evolution (e.g. Combusken's Double Kick), and it's shown as `on_evolution`. EVO_* names are vendored from expansion 1.9.3.
+  - **Seaglass learnset changes seen:** Torchic gets Flame Burst at 28 and Flamethrower at 46, and Combusken gets Spirit Break at 27.
+  - The ROM type-chart patch path exists but is empty for Seaglass, whose chart is Gen 9.
+  - Dragon Cheer doesn't count toward crit stage (doubles only), parked.
+- **Refs:** 01033bf, 48e4926, 37aa9c6, a0b0625
+
+### D-063 · 2026-11-16 · The pipeline tracks the full battle-condition set itself, for every ROM
+- **By:** user (track what SoulGold's Battle Status Info shows, in the pipeline, because most ROMs lack that screen); claude (design)
+- **Scope:** general, milestone M3 (new plan Task 8; MCP tools and the exit check are now Task 9)
+- **Decision:**
+  - The pipeline keeps its own battle-condition model: hazards with layers; side effects, field effects and weather/terrain with turns left; about 40 per-battler volatiles with counts where they exist; the turn number; last moves; and a choice lock. The target list is SoulGold v1.2.1's Battle Status Info screen, read from that ROM's label strings, plus the Smogon battle-conditions article and the user's snapshot list.
+  - The model is built from what every Gen 3-engine ROM has: (1) the already-read `status1`/`status2` bits, decoded fully; (2) discovered expansion arrays (`gStatuses3`/`gStatuses4`, `gDisableStructs`, side and field statuses and timers, `gBattleWeather`, the turn counter) once found; (3) battle text with confirmed phrases. Each item records its source.
+  - It never relies on a hack's own info screen. Seaglass has only expansion's debug-menu strings, and most ROMs have neither.
+  - The conditions feed legal moves (Taunt, Encore, Disable, Torment, Imprison, Heal Block, Throat Chop, Gravity, choice lock), immunities and accuracy, the calc field, an end-of-turn HP line, countdown warnings (Perish, Yawn), and hazard damage on switch-in.
+  - The RAM homes are discovered opportunistically: the tracker queues before-and-after snapshots when it sees a condition start, and `--only conditions` resolves them later.
+- **Why:** end-of-turn chip, hazards, move locks and countdowns are where Nuzlocke deaths come from, and a text-only player would track them too.
+- **Cost if wrong / revisit when:** a condition announced by unfamiliar wording goes untracked until its phrase is added. Each unknown battle line is logged, so missing phrases show up. For non-expansion bases (vanilla, CFRU), the RAM tier uses that base's priors.
+- **Refs:** plan Task 8, `.superpowers/sdd/2026-11-16-m3-battle-calc/battle-conditions-research.md` (workspace, git-ignored; the source list is above)
+
+### D-064 · 2026-11-16 · Battle executor checked live (Task 7)
+- **By:** claude (live checks, two fix rounds)
+- **Scope:** milestone M3, rom:seaglass-3.0-b9f4d332
+- **Decision:**
+  - `battle_turn` won wild battles live, played only through `battle_turn` (Sentret Lv3, Zigzagoon and Sentret, all with Ember). Damage matched the preview: Ember did 9 against a predicted 7–10.
+  - **New `{"advance": true}` action (ledger R10).** Battle intros wait for A in Seaglass, so `advance` presses A through battle text up to the next decision point. A move, run or switch requested during text is refused with a hint, and nothing is pressed.
+  - **Transient callbacks.** After the last battle text, `gMain.callback2` passes through a transition callback (0x8179b31 on Seaglass) before the overworld. An unknown callback now counts as `unknown_screen` only after it stays unchanged for 120 frames, with no presses in the meantime. Every value seen is returned in `transient_callback2`.
+  - Text read while callback2 isn't the battle signature is kept out of the battle log, which drops stale overworld text.
+  - **Not live yet:** `switch` (needs the party-menu discovery), `catch` (needs the `bag` discovery to record `mode_signatures.bag` and the balls pocket, after the rival), `learn_move` and its discovery (at the first real 4-move prompt; discovery stops on the forget screen without pressing), and the A = Yes / B = No yes/no assumption. No tool answers the use_next, nickname or shift prompts yet; Task 9 adds a generic `answer_prompt(yes|no)`. Results carry `new_events`, which nothing persists yet (event log: M5).
+  - **Seaglass text** is Gen 3 style. About a dozen modern field phrases aren't in the ROM; they're kept as fallbacks, and the ROM's own wording was added.
+- **Refs:** 502db36, a416732, 72323c7, f3a3e29, 3c66810
+
+### D-065 · 2026-11-16 · Battle conditions tracker (Task 8)
+- **By:** claude (implementer choices, controller review with CodeGraph)
+- **Scope:** milestone M3, rom:seaglass-3.0-b9f4d332
+- **Decision:**
+  - `pipeline/battle/conditions.py` is a `ConditionsTracker` that wraps Task 7's FieldTracker. It covers hazards with layers, side and field effects with turns, about 40 volatiles, the turn number, last and first move, and the choice lock. `condition_rules.py` turns them into legal-move blocks, ground and immunity changes, accuracy, an end-of-turn HP line, countdown warnings and switch-in hazard damage. `preview_conditions.py` passes Gravity, Magic Room, Wonder Room and the hazards to @smogon/calc and notes anything it can't model (Ion Deluge, the Sports, the Pledges, G-Max).
+  - All 121 condition phrases were found in Seaglass's battle strings. Steelsurge, the Pledges and G-Max are tracked too, because their phrases exist.
+  - `status2` is fully decoded (22 fields). **The RAM tier is gated on confirmation:** the Seaglass `status2` offset is still inferred, so RAM may add conditions but never delete text-tracked ones, and any disagreement is noted. When text starts a condition that the RAM bit also shows, a `confirm_status2` event is queued. Once one is seen live, the controller marks the offset confirmed in the profile.
+  - The discovery queue and the `--only conditions` resolver handle the clear cases. The bit priors for `gStatuses3` and the rest come from the expansion headers as recalled; a wrong prior only leaves the item pending.
+  - Still unconfirmed live: how the ROM renders its name and side placeholders ("Foe X", "your team"). That gets checked in the exit check.
+- **Refs:** ca693fd, 35d7d91
+
+### D-066 · 2026-11-16 · MCP battle tools (Task 9, code)
+- **By:** claude (implementer choices, controller review)
+- **Scope:** milestone M3
+- **Decision:**
+  - New MCP tools: `battle_preview`, `battle_turn` (move, switch, run, advance, evolution), `catch`, `learn_move(forget, reason)`, and `answer_prompt(yes|no, reason)` for the use-next, nickname and shift prompts. `answer_prompt` refuses learn-move and stop-learning prompts and points to `learn_move` instead. One BattleActor, CalcService and RomTables per server context; the calc closes on exit.
+  - `get_state` in battle adds a compact `battle` block. `walk_to`, `interact`, `advance_dialog` and `choose` add "battle started: call battle_turn({'advance': true})" when a battle stops them, and press nothing more.
+  - `--only bag` records `mode_signatures.bag` and `layouts.Bag.balls_pocket`. The pocket index can't be found from RAM alone, so the step asks a third question ("is the Poké Balls pocket showing?").
+  - README isn't updated yet. Do it with the exit-check commit.
+- **Refs:** fdf7d4e
+
+### D-067 · 2026-11-16 · M3 exit check: rival won with preview + battle_turn only
+- **By:** claude (controller, live)
+- **Scope:** milestone M3, rom:seaglass-3.0-b9f4d332
+- **Decision:** The battle part of the M3 exit check passes. Four findings were fixed in 5072c36 (D-068).
+- **Why (evidence, live on run-001):**
+  - **Route.** Route 101 → Oldale (healed) → Route 103 with `walk_to` across connections. On the way there were two wild battles, with Zigzagoon Lv3 and Hoppip Lv4, and then the rival, MAY with Mudkip Lv5. All three were won with `battle_turn`, every move chosen from the preview.
+  - **Rolls.** Every damage roll fell inside the preview's range:
+    - Ember on Zigzagoon: 10/16, preview 9–12.
+    - Tackle: 3, preview 3–4.
+    - Ember on Hoppip: 14, preview 14–18.
+    - Absorb: 1.
+    - Scratch on Mudkip: 5, 5 and 6, preview 5–6.
+    - Mudkip's Tackle: 4 each, preview 4–5.
+  - **Blaze** at exactly 1/3 HP lifted Ember's preview from 15–20% to 25–30%.
+  - **Showdown parity.** The calc.pokemonshowdown.com page's own `calc` engine (gen 9, IVs, EVs and nature from RAM) matched exactly on rival turn 1:
+    - Scratch 5–6, guaranteed 4HKO.
+    - Ember 3–4, possible 5HKO.
+    - Tackle 4–5, 0.1% to 4HKO.
+  - **Growl** stages fed the calc: Scratch went from 31–44% to 25–31% after the foe's Growl.
+  - **Battle ends.** Each one waited for the stable overworld. The rival's post-battle dialogue stopped as dialogue and was not pressed through. Transient callback2 0x08179B31 was seen again after the battle, and 0x081E294D on leaving the bag after USE.
+  - **Text rendering.** The ROM writes the foe side as "Foe Mudkip" and the wild one as "Wild X". The trainer intro decodes as "�� TRAINER MAY": two undecoded bytes come before the trainer class. This is cosmetic and only shows in hints.
+- **Findings (fixed in D-068):**
+  - F1: stat stages were not shown anywhere.
+  - F2: the doc said % of current HP, but the numbers are % of max HP.
+  - F3: the trainer-flags rule was wrong.
+  - F4: the bag pocket and cursor rule was too loose.
+- **Not covered:**
+  - A = Yes / B = No at a battle prompt and `answer_prompt`: no prompt has appeared yet.
+  - `learn_move` live: no 4-move prompt yet.
+  - A `confirm_status2` event: none seen.
+  - `walk_to(avoid_grass=True)` crossed grass twice. The grass cost (3 per tile) is soft by design (M2), so this is not a bug.
+- **Cost if wrong / revisit when:** if a later battle rolls outside the preview, re-run the parity case for it.
+- **Refs:** 5072c36, `.superpowers/sdd/2026-11-16-m3-battle-calc/progress.md`
+
+### D-068 · 2026-11-16 · Trainer-flag and bag discovery rules fixed; Seaglass values recorded
+- **By:** claude (controller ruling, implementer fix, controller review)
+- **Scope:** milestone M3, general, rom:seaglass-3.0-b9f4d332
+- **Decision:**
+  - **`gBattleTypeFlags`.** A candidate is a u32 with bit 3 set in the trainer battle and the same value minus bit 3 in a wild battle. Two snapshots, wild then trainer; the overworld snapshot is dropped. On a tie, take the single candidate below `gBattleMons` within 0x1000 bytes.
+  - **Bag position.** The pocket byte must survive both Right/Left and Left/Right cycles. Cursor = pocket + 3 + 2 × pocket value: vanilla `struct BagPosition`, `cursorPosition[pocket]`. The pocket is read as a u8.
+  - **Preview.** Gets a `boosts` key with the non-zero stages. The doc says % of max HP.
+- **Why:**
+  - **Flags.** Live, the flags read 0x4 in a wild battle; bit 2 is set in every local battle. They read 0xC in the trainer battle, and the value persists into the overworld after a battle. The old rule (0 in the overworld and in the wild) gave 109 candidates. The new rule gives 3: 0x020002C0, 0x0201ACD0 and 0x03007C78. 0x020002C0 sits below gBattleMons (0x02000360), and live it reads 0x4 in a later wild battle.
+  - **Bag.** The bag graphics buffers (0x0202E000–0x02031FFF) cycle with the keys too. That gave 2 pocket and 53 cursor candidates; the structural pair leaves one.
+- **Seaglass values (all recorded live by `nuz discover --only trainer|bag`):**
+
+  | Symbol / value | Seaglass |
+  |---|---|
+  | `gBattleTypeFlags` | 0x020002C0 |
+  | `gBagPosition` | 0x0200B0EC |
+  | pocket byte | +5 = 0x0200B0F1 |
+  | cursor | 0x0200B0F6 |
+  | Poké Balls pocket | index 1 |
+  | `sb1.bagPokeBalls` | SaveBlock1+0x740 |
+  | `sb2.encryptionKey` | SaveBlock2+0xAC (vanilla offset) |
+  | bag callback2 | 0x0814E8D9 |
+
+  The trainer step ran on saved snapshots of the rival battle, through the real step code. The live run had been taken before the rule fix, in the wrong order.
+- **Cost if wrong / revisit when:** a hack with a different `BagPosition` layout leaves the bag pending; the counts are in the evidence. A hack whose wild flags differ in more than bit 3 leaves the flags pending.
+- **Refs:** 5072c36
+
+### D-069 · 2026-11-16 · catch waits and verifies its bag presses; battle outcome spans calls
+- **By:** claude (controller ruling from live runs, implementer fixes, controller review and guard)
+- **Scope:** milestone M3, general, rom:seaglass-3.0-b9f4d332
+- **Decision:**
+  - **`catch` waits for the bag to settle.** After the bag opens it waits 30 frames before any press. After selecting the ball it polls for the item menu ("<ball> is selected.", still the bag callback2) before pressing USE. Each select or USE A is retried up to 3 times, but only when RAM shows the screen unchanged: the bag callback2, and the pocket and cursor still on the ball. Retries are named in the hint. Any other screen is a `menu_desync` with nothing more pressed. If a late-opening menu takes a retry as USE, the call stops on "left the bag" without pressing into the battle text.
+  - **The outcome spans calls.** `BattleActor` keeps the battle's text across calls, and `_outcome` reads all of it, so catch → nickname prompt → `answer_prompt` reports "caught". The lines are cleared where the conditions reset (`_ended`).
+- **Why (live, Seaglass):**
+  - **Dropped presses.** The old 24-frame wait dropped the USE press on the first try and the select press on the second, leaving the bag on screen and returning `unknown_screen` or `menu_desync`. A later A on the same screen worked.
+  - **Fixed path, live.** Bag callback2 → 0x081E294D (transient) → battle. Ball 1 broke free (a normal turn). Then Scratch took Poochyena from 14 to 4 HP (preview 10–12).
+  - **Ball 2:** "Gotcha!". The Pokédex registration is only a text line on this ROM, with no page. Then came the nickname prompt.
+  - **`answer_prompt("no")`:** one B press, battle over, Poochyena in the party with no nickname. This confirms B = No at a battle yes/no prompt. Transient callback2 0x081797FD came after.
+  - The event said "won", because the old `_outcome` read only that call's lines; fixed above.
+  - This is a test save, so it is not a Nuzlocke encounter, and the M5 rules check is still pending.
+- **Cost if wrong / revisit when:**
+  - A hack whose item menu text differs from "is selected" makes `catch` desync safely; it needs a ROM phrase then.
+  - If a battle ends outside `_ended` (manual play), its lines carry into the next battle's outcome. Revisit if that shows up.
+  - The running MCP server still has the old code and profile, so the catch path was run through the same Executor in a script. Re-check through MCP after a server reconnect.
+- **Refs:** e6a8697, 4666590, b5be6de, 64e55c2
+
+### D-070 · 2026-11-16 · Nuzlocke runs always nickname, uniquely, by a configured theme
+- **By:** user
+- **Scope:** general
+- **Decision:** In a Nuzlocke run every Pokémon caught or received is nicknamed, and each nickname is unique within the run. If a naming theme was given at the start of the run (a plain-text string or paragraph), names follow it; otherwise Claude chooses the names. The theme lives in the run configuration: `rules.yaml` → `nicknames: {required, unique, theme}`, added to the run template.
+- **Why:** The user's instruction after the M3 test catch, where Poochyena was left unnamed through `answer_prompt("no")`. That was allowed once, for testing only.
+- **Not done yet:** answering Yes at the nickname prompt and typing the name needs a naming-screen discovery (`mode_signatures.naming`, the keyboard layout and cursor) and a `nickname` tool or `answer_prompt` extension. Until then, `answer_prompt("no")` on a nickname prompt goes against this rule in a real run. M5's rule checks should refuse it there.
+- **Cost if wrong / revisit when:** if the game's name length limit (10 characters in Gen 3) clips a themed name, the agent has to shorten it before typing.
+- **Refs:** pipeline/rom/templates/rules.yaml

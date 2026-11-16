@@ -35,3 +35,33 @@ def test_start_rejects_unknown_rom_dir(monkeypatch):
     with pytest.raises(SystemExit) as e:
         launch.start("no-such-rom-00000000", None, False)
     assert "no-such-rom-00000000" in str(e.value)
+
+
+def test_ensure_calc_deps_skips_when_installed(monkeypatch, tmp_path):
+    (tmp_path / "node_modules").mkdir()
+    monkeypatch.setattr(launch, "CALC_DIR", tmp_path)
+    calls = []
+    monkeypatch.setattr(launch.subprocess, "run", lambda *a, **k: calls.append(a))
+    launch.ensure_calc_deps()
+    assert calls == []
+
+
+def test_ensure_calc_deps_runs_npm_ci_when_missing(monkeypatch, tmp_path):
+    monkeypatch.setattr(launch, "CALC_DIR", tmp_path)
+    monkeypatch.setattr(launch.shutil, "which", lambda name: "/usr/bin/npm")
+    calls = []
+
+    class R:
+        returncode = 0
+
+    monkeypatch.setattr(launch.subprocess, "run", lambda cmd, **k: calls.append(cmd) or R())
+    launch.ensure_calc_deps()
+    assert calls == [["/usr/bin/npm", "ci", "--prefix", str(tmp_path)]]
+
+
+def test_ensure_calc_deps_warns_without_npm(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(launch, "CALC_DIR", tmp_path)
+    monkeypatch.setattr(launch.shutil, "which", lambda name: None)
+    monkeypatch.setattr(launch.subprocess, "run", lambda *a, **k: pytest.fail("should not run"))
+    launch.ensure_calc_deps()
+    assert "npm not found" in capsys.readouterr().out

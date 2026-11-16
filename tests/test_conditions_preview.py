@@ -1,0 +1,66 @@
+"""Preview with conditions where the real calc raises on a 0-damage (immune) result."""
+from pipeline.battle.conditions import ConditionsTracker
+from pipeline.battle.preview import battle_preview
+from pipeline.calc.service import CalcError
+from tests.test_preview import FakeCalc, T, bmon, state
+
+
+class StrictCalc(FakeCalc):
+    """Like CalcService: Ground vs a Flying type raises instead of returning 0."""
+    def calc(self, a, d, m, field=None):
+        if m["overrides"]["type"] == "Ground" and "Flying" in d["overrides"]["types"] and not (field or {}).get("gravity"):
+            raise CalcError("damage[damage.length - 1] === 0.")
+        return super().calc(a, d, m, field)
+
+
+def tracker(lines, you="Torchic", foe="Combusken"):
+    t = ConditionsTracker()
+    t.set_names(you=you, foe=foe)
+    for ln in lines:
+        t.feed(ln)
+    return t
+
+
+def test_ground_move_into_flying_after_smack_down_when_the_calc_raises():
+    s = state(bmon(1, moves=(8,)), bmon(2, moves=(1,), types=["Flying"]))
+    plain = battle_preview(s, T, StrictCalc())
+    assert "error" in plain["mine"][0] and "grounded" not in plain["mine"][0]
+    s.conditions = tracker(["Foe COMBUSKEN fell\nstraight down!"]).export()
+    row = battle_preview(s, T, StrictCalc())["mine"][0]
+    assert "error" not in row and row["maxPct"] > 0 and "Smack Down" in row["grounded"]
+
+
+def test_magnet_rise_row_replaces_the_error_with_an_immunity():
+    s = state(bmon(1, moves=(8,)), bmon(2, moves=(1,)))
+    s.conditions = tracker(["Foe COMBUSKEN levitated on\nelectromagnetism!"]).export()
+    row = battle_preview(s, T, StrictCalc())["mine"][0]
+    assert row["maxPct"] == 0 and "Magnet Rise" in row["immune"] and "error" not in row
+
+
+def test_minimize_doubles_stomp_damage_and_never_misses():
+    from pipeline.rom.tables import Move
+    from tests import test_preview as tp
+    tp.MOVES[99] = Move(99, "Stomp", 1, 0, 65, 100, 20, effect_name="EFFECT_HIT")
+    try:
+        s = state(bmon(1, moves=(99,)), bmon(2, moves=(1,)))
+        base = battle_preview(s, T, FakeCalc())["mine"][0]
+        s.conditions = tracker(["Foe COMBUSKEN used Minimize!"]).export()
+        row = battle_preview(s, T, FakeCalc())["mine"][0]
+        assert row["maxPct"] == base["maxPct"] * 2 and row["hit"] == 1.0 and "Minimize" in row["minimize"]
+    finally:
+        tp.MOVES.pop(99)
+
+
+def test_switch_in_options_and_notes():
+    from types import SimpleNamespace as NS
+    s = state(bmon(1, moves=(1,)), bmon(2, moves=(1,)))
+    t = tracker(["Pointed stones float in the air\naround your team!",
+                 "A deluge of ions showers\nthe battlefield!"])
+    s.conditions = t.export()
+    bench = [(1, NS(species=1, nickname="BENCHED", hp=40, max_hp=40, held_item=0, ability_slot=0))]
+    p = battle_preview(s, T, FakeCalc(), bench=bench)
+    so = p["switch_in"][0]
+    assert so["slot"] == 1 and so["entry_damage"] == 10 and so["entry_pct"] == 25.0      # Fire: Rock is 2x of 1/8
+    assert any("Ion Deluge" in n for n in p["notes"])
+    no_hazard = battle_preview(state(bmon(1), bmon(2)), T, FakeCalc(), bench=bench)
+    assert "switch_in" not in no_hazard
