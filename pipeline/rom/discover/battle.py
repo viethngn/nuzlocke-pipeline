@@ -266,7 +266,8 @@ def find_controller_signature(action: list[Snapshot], move: list[Snapshot],
         m = [_u32s(s[base]) for s in move]
         for i in range(len(a[0]) - 1):
             x, y = a[0][i], m[0][i]
-            if x == y or not (_is_rom(x) and _is_rom(y)):
+            # controller funcs are THUMB function pointers: ROM and odd (even ones are data)
+            if x == y or not (_is_rom(x) and _is_rom(y) and x & 1 and y & 1):
                 continue
             if all(w[i] == x for w in a) and all(w[i] == y for w in m) \
                     and all(_is_rom(w[i + 1]) for w in a + m):
@@ -283,7 +284,7 @@ def _run_value(run: list[Snapshot], addr: int) -> int | None:
     vals = {struct.unpack("<I", _read(s, addr, 4))[0] for s in run}
     if len(vals) == 1:
         (z,) = vals
-        if _is_rom(z):
+        if _is_rom(z) and z & 1:
             return z
     return None
 
@@ -533,7 +534,10 @@ def _finish_battle(c: EmuClient, out: Found, xy: tuple[int, int] | None,
         mode = struct.unpack("<I", c.read(cb2, 4))[0]
         menu = xy is not None and ctrl is not None and \
             struct.unpack("<I", c.read(ctrl, 4))[0] in xy
-        if mode == bat and xy is not None and not menu:
+        # Controller resolved: A only with neither menu up. Unresolved: A anyway. After RUN in a
+        # wild battle only the run text can show, or (failed escape) the action menu with the
+        # cursor on RUN, where A just tries RUN again; both are safe.
+        if mode == bat and (xy is None or not menu):
             c.press([KeyPress(keys=("A",), hold=4, release=20)])   # dismisses the battle text
     return (f"after RUN the overworld (callback2 0x{over:08X}) was not stable after "
             f"{FINISH_PRESSES} A presses; left as is")
