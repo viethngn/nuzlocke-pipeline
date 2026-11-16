@@ -423,3 +423,35 @@ def test_advance_stops_at_prompt():
     assert f.keys() == ["A", "A"] and "B" not in f.keys()
     f, a = mk(simple_turn(), start="move")
     assert a.battle_turn({"advance": True})["reason"] == "not_my_turn" and f.presses == []
+
+
+# -- transient callbacks ------------------------------------------------------------------------
+def transient_nodes(vartext="", auto=True):
+    n = win_nodes("trans")
+    n["trans"] = {"cb2": "mystery", "vartext": vartext}
+    if auto:
+        n["trans"]["auto"] = (30, "over")
+    n["over"] = OVER
+    return n
+
+
+def test_transient_callback_waits_then_ended():
+    f, a = mk(transient_nodes())
+    r = a.battle_turn({"move": 0})
+    assert r["status"] == "done" and r["reason"] == "battle_won", r
+    assert r["transient_callback2"] == [CB2["mystery"]]
+    assert all(node != "trans" for node, _ in f.presses) and f.presses[-1][0] != "over"
+
+
+def test_persistent_unknown_callback_stops():
+    f, a = mk(transient_nodes(auto=False))
+    r = a.battle_turn({"move": 0})
+    assert r["status"] == "interrupted" and r["reason"] == "unknown_screen"
+    assert r["observed_callback2"] == CB2["mystery"] and r["transient_callback2"] == [CB2["mystery"]]
+    assert all(node != "trans" for node, _ in f.presses)
+
+
+def test_no_overworld_text_in_battle_log():
+    f, a = mk(transient_nodes("What would you like to do?"))
+    r = a.battle_turn({"move": 0})
+    assert "What would you like" not in r.get("hint", "") and "grew to LV. 7" in r["hint"]
