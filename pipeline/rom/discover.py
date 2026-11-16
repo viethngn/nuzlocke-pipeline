@@ -22,6 +22,7 @@ from pipeline.rom.profile import (
     make_fingerprint,
     save_profile,
 )
+from pipeline.rom.charmap import decode_text
 from pipeline.state.pokemon import PARTY_MON_SIZE, Mon, decode_party_mon
 
 EWRAM = (0x02000000, 0x40000)
@@ -313,35 +314,42 @@ def step_battle(c: EmuClient, ask: Ask, layout: str, player_party: int | None, o
         out.add("gEnemyParty", addr, 6 * PARTY_MON_SIZE,
                 f"valid struct during battle (species {mon.species}, level {mon.level}), "
                 f"outside gPlayerParty; candidates {[hex(a) for a in cands]}")
-    # battle type flags: needs a second battle
-    ask("Finish or run from the battle, then start ANOTHER wild battle; wait for the "
-        "FIGHT/BAG menu, then press Enter")
-    bat2 = snapshot(c, (EWRAM,))
-    cb2 = struct.unpack("<I", c.read(out.symbols["gMain"].addr + 4, 4))[0] if g else None
-    if cb2 is not None and cb2 != out.mode_signatures["battle"]:
-        ask("Warning: callback2 differs in the second battle; press Enter to continue anyway")
-    flags = _flag_candidates(over, bat1, bat2)
-    if flags:
-        prior = _vanilla("gBattleTypeFlags") or EWRAM[0]
-        addr = min(flags, key=lambda a: abs(a - prior))
-        val = _u32(bat1, addr)
-        out.add("gBattleTypeFlags", addr, 4,
-                f"u32 is 0 in overworld, 0x{val:X} in both battles; {len(flags)} candidate(s), "
-                f"chose nearest vanilla 0x{prior:08X}")
     ask("Finish or run from the battle so the game returns to the overworld, then press Enter")
 
 
-def _flag_candidates(over: Snapshot, bat1: Snapshot, bat2: Snapshot) -> list[int]:
-    o, b1, b2 = over[EWRAM[0]], bat1[EWRAM[0]], bat2[EWRAM[0]]
-    n = len(o) // 4
-    ow = struct.unpack_from(f"<{n}I", o)
-    w1 = struct.unpack_from(f"<{n}I", b1)
-    w2 = struct.unpack_from(f"<{n}I", b2)
-    return [EWRAM[0] + i * 4 for i in range(n) if ow[i] == 0 and w1[i] != 0 and w1[i] == w2[i]]
+def step_saveblock2(c: EmuClient, ask: Ask, out: Found) -> int | None:
+    """gSaveBlock2Ptr = gSaveBlock1Ptr + 4 (vanilla); verified against the player name/TID."""
+    ref = load_reference("BPEE_vanilla").symbols
+    sb1_ptr = out.symbols["gSaveBlock1Ptr"].addr
+    sb2_ptr_addr = sb1_ptr + 4
+    ptr = struct.unpack("<I", c.read(sb2_ptr_addr, 4))[0]
+    if not EWRAM[0] <= ptr < EWRAM[0] + EWRAM[1]:
+        return None
+    name = ask("What is your character's name?").strip()
+    name_off = ref["sb2.playerName"].addr
+    got = decode_text(c.read(ptr + name_off, 8))
+    if got != name:
+        return None
+    tid = ask("Trainer ID from the trainer card (blank to skip)").strip()
+    tid_off = ref["sb2.playerTrainerId"].addr
+    out.add("gSaveBlock2Ptr", sb2_ptr_addr, 4,
+            f"gSaveBlock1Ptr+4 holds EWRAM pointer 0x{ptr:08X}")
+    out.add("sb2.playerName", name_off, 8,
+            f"text at SaveBlock2+0x{name_off:X} decodes to {got!r}, matches typed name")
+    if tid:
+        val = struct.unpack("<H", c.read(ptr + tid_off, 2))[0]
+        if val == int(tid):
+            out.add("sb2.playerTrainerId", tid_off, 4,
+                    f"u16 at SaveBlock2+0x{tid_off:X} = {val}, matches trainer card")
+    return ptr
 
 
 # -- orchestration -------------------------------------------------------------
 PENDING_M2 = ["gObjectEvents", "gMapHeader", "gBackupMapLayout"]
+PENDING_NOTES = {
+    "gBattleTypeFlags": "pending \u2014 discover during first trainer battle "
+    "(expect BATTLE_TYPE_TRAINER 0x8 set)",
+}
 
 
 def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None) -> Found:
@@ -349,6 +357,7 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None)
     xs, ys = step_position(c, ask)
     if xs and ys and step_saveblock1(c, xs, ys, out) is not None:
         step_location(c, ask, out)
+        step_saveblock2(c, ask, out)
     party = step_party(c, ask, layout, out)
     step_battle(c, ask, layout, party, out)
     return out
@@ -381,7 +390,7 @@ def render_report(p: Profile) -> str:
     for name, rs in ref.symbols.items():
         s = p.symbols.get(name)
         if s is None:
-            note = "pending (M2)" if name in PENDING_M2 else "pending"
+            note = PENDING_NOTES.get(name) or ("pending (M2)" if name in PENDING_M2 else "pending")
             lines.append(f"| {name} | {note} | 0x{rs.addr:08X} | | |")
             continue
         ev = "; ".join(s.evidence).replace("|", "/")

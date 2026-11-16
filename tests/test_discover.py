@@ -97,3 +97,80 @@ def test_merge_keeps_unfound_and_features():
     assert m.hack_features == {"f": 1}
     rep = render_report(m)
     assert "gObjectEvents | pending (M2)" in rep
+
+
+class MemClient:
+    def __init__(self, mem: dict[int, bytes]):
+        self.mem = mem
+
+    def read(self, addr, n):
+        for base, data in self.mem.items():
+            if base <= addr and addr + n <= base + len(data):
+                return data[addr - base : addr - base + n]
+        raise AssertionError(hex(addr))
+
+
+def _answers(*a):
+    it = iter(a)
+    return lambda prompt: next(it)
+
+
+def test_step_location_finds_vanilla_offset():
+    from pipeline.rom.discover import step_location
+    sb1 = 0x02005000
+    before, after = bytearray(0x100), bytearray(0x100)
+    before[4:6], after[4:6] = bytes([0, 5]), bytes([1, 9])
+    before[0:2], after[0:2] = bytes([3, 0]), bytes([8, 0])   # pos also changes; ignored (<4)
+    ptr = bytearray(4)
+    struct.pack_into("<I", ptr, 0, sb1)
+
+    class C(MemClient):
+        n = 0
+
+        def read(self, addr, n):
+            if addr == sb1:
+                C.n += 1
+                return bytes(before if C.n == 1 else after)[:n]
+            return super().read(addr, n)
+
+        def advance(self, f):
+            return 0
+
+    out = Found()
+    out.add("gSaveBlock1Ptr", IW + 0x10, 4, "x")
+    c = C({IW: bytes(0x10) + bytes(ptr)})
+    assert step_location(c, _answers("", ""), out) == 4
+    assert out.symbols["sb1.location"].evidence
+
+
+def _sb2_setup(name_bytes, tid):
+    sb2 = 0x02006000
+    iw = bytearray(0x40)
+    struct.pack_into("<I", iw, 0x14, sb2)          # gSaveBlock1Ptr at IW+0x10, sb2 ptr at +0x14
+    ew = bytearray(0x100)
+    ew[0:8] = name_bytes
+    struct.pack_into("<H", ew, 0xA, tid)
+    out = Found()
+    out.add("gSaveBlock1Ptr", IW + 0x10, 4, "x")
+    return MemClient({IW: bytes(iw), sb2: bytes(ew)}), out
+
+
+def test_step_saveblock2_verifies_name_and_tid():
+    from pipeline.rom.charmap import encode_text
+    from pipeline.rom.discover import step_saveblock2
+    name = encode_text("ASH").ljust(8, b"\xff")[:8]
+    c, out = _sb2_setup(name, 12345)
+    assert step_saveblock2(c, _answers("ASH", "12345"), out) == 0x02006000
+    assert out.symbols["gSaveBlock2Ptr"].addr == IW + 0x14
+    assert out.symbols["sb2.playerTrainerId"].addr == 0xA
+    c, out = _sb2_setup(name, 12345)
+    step_saveblock2(c, _answers("ASH", ""), out)
+    assert "sb2.playerTrainerId" not in out.symbols and "sb2.playerName" in out.symbols
+    c, out = _sb2_setup(name, 12345)
+    assert step_saveblock2(c, _answers("BOB", ""), out) is None
+    assert "gSaveBlock2Ptr" not in out.symbols
+
+
+def test_report_marks_battle_flags_pending():
+    rep = render_report(Profile("r", "s", "b", "expansion"))
+    assert "gBattleTypeFlags | pending" in rep and "trainer battle" in rep
