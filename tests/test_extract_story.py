@@ -134,3 +134,26 @@ def test_seaglass_story():
     table = S.find_level_cap_table(rom, flags)
     assert table is None or len(table["entries"]) >= 8
     load_profile(SEAGLASS)
+
+
+def test_order_ignores_fishing_and_hidden():
+    maps = [mp(0, 1, 5, "A"), mp(0, 2, 6, "B"), mp(0, 3, 7, "C")]
+    enc = {"0.1": {"methods": {"land": slots(10, 12), "old_rod": slots(2, 2)}},
+           "0.2": {"methods": {"land": slots(5, 6)}},
+           "0.3": {"methods": {"old_rod": slots(2, 2), "water": slots(8, 9), "super_rod": slots(3, 3)}}}
+    out = S.build_areas(maps, enc, [])
+    by = {a["id"]: a for a in out["areas"]}
+    assert [a["id"] for a in out["areas"]] == ["b", "c", "a"]
+    assert by["a"]["min_wild_level"] == 2 and by["a"]["order_level"] == 10 and by["a"]["order_method"] == "land"
+    assert by["c"]["order_method"] == "water" and by["c"]["order_level"] == 8
+
+
+def test_unplaced_bosses():
+    trainers, events = world()
+    trainers += [tr(11, "Pkmn Trainer", "May", [5], []), tr(12, "Leader", "Roxanne", [10], [])]
+    rep = Report()
+    out = S.build_bosses(trainers, events, rep)
+    by = {b["trainer"]: b for b in out["bosses"]}
+    assert by[11]["placed"] is False and "rematch" not in by[11] and by[11]["segment"] is None
+    assert by[8]["rematch"] and "rematch" not in by[12]   # only a higher-level copy is a rematch
+    assert sum(n.startswith("unplaced boss") for n, _, _ in rep.checks) == 3

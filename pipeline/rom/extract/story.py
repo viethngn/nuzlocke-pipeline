@@ -18,6 +18,7 @@ TEAM_BOSS_NAMES = {"Archie", "Maxie", "Matt", "Shelly", "Tabitha", "Courtney"}
 RIVAL_NAMES = {"May", "Brendan"}
 TEAM_LEADER_CLASSES = {"Aqua Leader", "Magma Leader"}
 TEAM_ADMIN_CLASSES = {"Aqua Admin", "Magma Admin"}
+ORDER_METHODS = ("land", "rock_smash", "water", "super_rod")  # old_rod/good_rod/hidden never set the order
 ITEM_EVENTS = ("item_ball", "hidden_item", "gift_item")
 
 
@@ -61,6 +62,7 @@ def build_areas(maps, encounters: dict, events: list[dict], confirmed_order: lis
         merged: dict[str, dict] = {}
         by_map: dict[str, dict] = {}
         levels: list[int] = []
+        method_min: dict[str, int] = {}
         for k in keys:
             entry = encounters.get(k)
             if not entry:
@@ -71,6 +73,7 @@ def build_areas(maps, encounters: dict, events: list[dict], confirmed_order: lis
                     bucket = merged.setdefault(method, {})
                     for s in info["slots"]:
                         levels += [s["min"], s["max"]]
+                        method_min[method] = min(method_min.get(method, 100), s["min"])
                         cur = bucket.get(s["species"])
                         if cur is None:
                             bucket[s["species"]] = {"species": s["species"], "species_name": s["species_name"],
@@ -82,6 +85,7 @@ def build_areas(maps, encounters: dict, events: list[dict], confirmed_order: lis
         gifts = [e for e in evs if e["type"] == "gift_mon"]
         statics = [e for e in evs if e["type"] == "static_mon"]
         items = [e for e in evs if e["type"] in ITEM_EVENTS]
+        order_method = next((m for m in ORDER_METHODS if m in method_min), None)
         areas.append({
             "id": ids[sec], "name": ms[0].mapsec_name, "mapsec": sec, "order": 0, "maps": keys,
             "has_encounters": bool(merged), "has_gifts": bool(gifts or statics),
@@ -89,8 +93,10 @@ def build_areas(maps, encounters: dict, events: list[dict], confirmed_order: lis
             "by_map": by_map,
             "gifts": gifts, "statics": statics, "items": items,
             "min_wild_level": min(levels) if levels else None,
+            "order_level": method_min[order_method] if order_method else None,
+            "order_method": order_method,
         })
-    areas.sort(key=lambda a: (a["min_wild_level"] is None, a["min_wild_level"] or 0, a["mapsec"]))
+    areas.sort(key=lambda a: (a["order_level"] is None, a["order_level"] or 0, a["mapsec"]))
     confirmed = bool(confirmed_order)
     if confirmed:
         pos = {i: n for n, i in enumerate(confirmed_order)}
@@ -122,6 +128,9 @@ def _kind(t: dict) -> str | None:
 
 
 def build_bosses(trainers: list[dict], events: list[dict], report=None) -> dict:
+    """Segment k's cap is leader k's highest level: before badge k, the next gym leader is leader k
+    (the design's "highest level on the next gym leader's team"); after badge 8, the next E4 member
+    / Champion."""
     cands = [(t, _kind(t)) for t in trainers]
     cands = [(t, k) for t, k in cands if k and t["party"]]
     placed = {(t["name"], t["class_name"]) for t, _ in cands if t["maps"]}
@@ -185,11 +194,15 @@ def build_bosses(trainers: list[dict], events: list[dict], report=None) -> dict:
             continue
         t = tr[b["trainer"]]
         if not t["maps"]:
-            if (t["name"], t["class_name"]) in placed:
+            b["placed"] = False
+            same = [x for x, _ in cands if x["maps"] and (x["name"], x["class_name"]) ==
+                    (t["name"], t["class_name"])]
+            if same and _max_level(t) > max(_max_level(x) for x in same):
                 b["rematch"] = True
-            elif report:
-                report.needs_confirmation(f"boss {t['name']} ({t['class_name']}, trainer {t['id']}) has no "
-                                          "map and no placed fight with the same name; not assigned a segment")
+            if report:
+                report.check(f"unplaced boss {b['id']}", True,
+                             f"trainer {t['id']}, {t['name']}, {t['class_name']}, max level "
+                             f"{_max_level(t)}, no map" + (" (rematch)" if b.get("rematch") else ""))
             continue
         if b["kind"] in ("rival", "team_leader", "team_admin") and segments:
             lvl = _max_level(t)
