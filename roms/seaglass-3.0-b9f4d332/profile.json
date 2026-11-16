@@ -63,6 +63,56 @@
       "evidence": [
         "21x21 u32 block matching the Gen 9 chart in >=18 rows; Normal->Ghost 0, Fighting->Normal 0x2000"
       ]
+    },
+    "map_groups": {
+      "addr": "0x08B45148",
+      "groups": [
+        66,
+        5,
+        5,
+        6,
+        7,
+        8,
+        10,
+        7,
+        7,
+        14,
+        8,
+        17,
+        10,
+        23,
+        13,
+        15,
+        15,
+        2,
+        2,
+        2,
+        3,
+        1,
+        1,
+        1,
+        108,
+        61,
+        89,
+        2,
+        1,
+        13,
+        1,
+        1,
+        3,
+        1
+      ],
+      "evidence": [
+        "34 consecutive pointers at 0x08b45148, each to an array of map-header pointers; 528 headers all with a layout pointer (width/height 1..1024) and an events pointer in ROM or 0"
+      ]
+    },
+    "region_map_names": {
+      "addr": "0x08954EDC",
+      "stride": 8,
+      "count": 213,
+      "evidence": [
+        "entry 'LITTLEROOT TOWN' at 0x08954edc followed by 'OLDALE TOWN'; table = 213 valid {x,y,w,h,name*} entries from 0x08954edc; Littleroot is index 0"
+      ]
     }
   },
   "layouts": {
