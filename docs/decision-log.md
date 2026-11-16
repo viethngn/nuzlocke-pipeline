@@ -622,3 +622,13 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   - The discovery queue and the `--only conditions` resolver handle the clear cases. The bit priors for `gStatuses3` and the rest come from the expansion headers as recalled; a wrong prior only leaves the item pending.
   - Still unconfirmed live: how the ROM renders its name and side placeholders ("Foe X", "your team"). That gets checked in the exit check.
 - **Refs:** ca693fd, 35d7d91
+
+### D-066 · 2026-11-16 · MCP battle tools (Task 9, code)
+- **By:** claude (implementer choices, controller review)
+- **Scope:** milestone M3
+- **Decision:**
+  - New MCP tools: `battle_preview`, `battle_turn` (move, switch, run, advance, evolution), `catch`, `learn_move(forget, reason)`, and `answer_prompt(yes|no, reason)` for the use-next, nickname and shift prompts. `answer_prompt` refuses learn-move and stop-learning prompts and points to `learn_move` instead. One BattleActor, CalcService and RomTables per server context; the calc closes on exit.
+  - `get_state` in battle adds a compact `battle` block. `walk_to`, `interact`, `advance_dialog` and `choose` add "battle started: call battle_turn({'advance': true})" when a battle stops them, and press nothing more.
+  - `--only bag` records `mode_signatures.bag` and `layouts.Bag.balls_pocket`. The pocket index can't be found from RAM alone, so the step asks a third question ("is the Poké Balls pocket showing?").
+  - README isn't updated yet. Do it with the exit-check commit.
+- **Refs:** fdf7d4e
