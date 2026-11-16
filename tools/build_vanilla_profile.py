@@ -5,7 +5,9 @@ Run: uv run python tools/build_vanilla_profile.py
 
 from __future__ import annotations
 
+import os
 import sys
+import tempfile
 import urllib.request
 from pathlib import Path
 
@@ -23,10 +25,6 @@ from pipeline.rom.profile import (  # noqa: E402
 
 ROM_ID = "emerald-us-f3ae0881"
 SYM_URL = "https://raw.githubusercontent.com/pret/pokeemerald/symbols/pokeemerald.sym"
-SCRATCH = Path(
-    "/private/tmp/claude-501/-Users-viethnguyen-Documents-nuzlocke-pipeline/"
-    "4fc91778-25fe-420b-827c-a3ee58bc6ffc/scratchpad"
-)
 EVIDENCE = ["pret/pokeemerald symbols branch"]
 WANTED = [
     "gPlayerParty", "gPlayerPartyCount", "gEnemyParty", "gSaveBlock1Ptr",
@@ -43,8 +41,15 @@ SAVEBLOCK = {
 
 
 def main() -> None:
-    SCRATCH.mkdir(parents=True, exist_ok=True)
-    sym_path = SCRATCH / "pokeemerald.sym"
+    cache = os.environ.get("NUZ_CACHE")
+    tmp = None
+    if cache:
+        Path(cache).mkdir(parents=True, exist_ok=True)
+        workdir = Path(cache)
+    else:
+        tmp = tempfile.TemporaryDirectory()
+        workdir = Path(tmp.name)
+    sym_path = workdir / "pokeemerald.sym"
     if not sym_path.exists():
         urllib.request.urlretrieve(SYM_URL, sym_path)
     found: dict[str, tuple[int, int]] = {}
@@ -52,6 +57,8 @@ def main() -> None:
         parts = line.split()
         if len(parts) == 4 and parts[3] in WANTED:
             found[parts[3]] = (int(parts[0], 16), int(parts[2], 16))
+    if tmp:
+        tmp.cleanup()
     missing = [w for w in WANTED if w not in found]
     if missing:
         raise SystemExit(f"missing symbols: {missing}")
