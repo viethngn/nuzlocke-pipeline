@@ -13,9 +13,10 @@ from pipeline.rom.tables import CATEGORIES, TYPE_NAMES, RomTables
 
 Phase = Literal["action_menu", "move_menu", "busy", "prompt", "ended"]
 
-MENU_BYTES = 12          # struct Menu: windowId @5
-WINDOW_BYTES = 12        # struct Window: bg @0 (0xFF = free)
-WINDOW_COUNT = 32
+# Battle prompt texts (vanilla/expansion battle strings). Fallback until the yes/no
+# controller signature is learned; matched case-insensitively on text with newlines as spaces.
+PROMPT_PATTERNS = ("delete a move", "make room for", "stop learning", "use next pok",
+                   "change pok", "give a nickname", "nickname to the")
 TEXT_BYTES = 0x100
 BATTLE_TYPE_TRAINER = 1 << 3
 
@@ -170,17 +171,12 @@ def read_battle(c: EmuClient, p: Profile, tables: RomTables,
     act = require(p, "gActionSelectionCursor")
     mov = require(p, "gMoveSelectionCursor")
     text_sym = require(p, "gDisplayedStringBattle")
-    menu_sym = p.symbols.get("sMenu")
-    win_sym = p.symbols.get("gWindows")
     flags_sym = p.symbols.get("gBattleTypeFlags")
     lay = p.layouts["BattlePokemon"]
     stride = int(p.layouts["BattlePokemon.stride"])
 
     ranges = [(gmain.addr, 8), (bm.addr, 2 * stride), (ctrl.addr, 4), (act.addr, 1),
               (mov.addr, 1), (text_sym.addr, TEXT_BYTES)]
-    has_win = bool(menu_sym and win_sym and menu_sym.evidence and win_sym.evidence)
-    if has_win:
-        ranges.append((menu_sym.addr, MENU_BYTES))
     if flags_sym and flags_sym.evidence:
         ranges.append((flags_sym.addr, 4))
     res = c.read_many(ranges)
@@ -195,8 +191,6 @@ def read_battle(c: EmuClient, p: Profile, tables: RomTables,
         return None
 
     idx = 6
-    menu_raw = res[idx] if has_win else b""
-    idx += 1 if has_win else 0
     is_trainer = None
     if flags_sym and flags_sym.evidence:
         is_trainer = bool(struct.unpack("<I", res[idx])[0] & BATTLE_TYPE_TRAINER)
@@ -211,11 +205,12 @@ def read_battle(c: EmuClient, p: Profile, tables: RomTables,
     elif ctrl0 == sigs.get("move_menu"):
         phase = "move_menu"
     else:
-        phase = "busy"
-        if has_win and menu_raw[5] < WINDOW_COUNT:
-            win = c.read_many([(win_sym.addr + menu_raw[5] * WINDOW_BYTES, WINDOW_BYTES)])[0]
-            if win[0] != 0xFF:
-                phase = "prompt"
+        text_l = " ".join(decode_text(res[5]).split("\n")).lower()
+        yes_no = sigs.get("yes_no")
+        if (yes_no is not None and ctrl0 == yes_no) or any(t in text_l for t in PROMPT_PATTERNS):
+            phase = "prompt"
+        else:
+            phase = "busy"
     return BattleState(phase=phase, is_trainer=is_trainer, player=player, foe=foe,
                        action_cursor=res[3][0], move_cursor=res[4][0],
                        text=decode_text(res[5]))
