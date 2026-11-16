@@ -358,3 +358,24 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Decision:** Find things to interact with from ROM and RAM data (`bgEvents`, object events, tile behaviours, text checks), not by eyeballing a screenshot. Discovery steps confirm the target by its text (for example "booted up the PC") and stop if the text doesn't match.
 - **Why:** I mistook the TV for the PC from a screenshot. The text check would have caught that, and it fits D-001's no-vision principle.
 - **Cost if wrong / revisit when:** M4 should expose a map's bg events (signs, PCs, TVs) so `interact` targets can be named.
+
+### D-044 · 2026-11-16 · `get_state(detail=True)` lists the nearest tall grass
+- **By:** claude
+- **Scope:** general
+- **Decision:** Detail state adds `tall_grass`: up to 8 walkable tall-grass tiles on the current map, nearest first (ties by row, then column).
+- **Why:** The exit check needs "stand on Route 101 grass", and nothing else gave Claude grass positions without a screenshot. `find_encounter` (M5) will build on this.
+- **Refs:** commits 9050e77, 12e15ed
+
+### D-045 · 2026-11-16 · M2 exit check passed
+- **By:** claude
+- **Scope:** milestone M2, rom:seaglass-3.0-b9f4d332
+- **Decision:** M2 is done. A fresh MCP server process was driven with only `get_state` and `walk_to`, zero screenshots:
+  - bedroom stairs (1.1 → 1.0): 5 steps
+  - front door (→ Littleroot 0.9): 6 steps
+  - Birch's lab warp at (7,16) (→ 1.4): 17 steps
+  - lab exit mat (→ 0.9): 1 step
+  - north connection `walk_to(10,-1)` (→ Route 101 0.16 at (11,19)): 21 steps
+  - tall grass (11,12): 15 steps
+
+  Every goal returned `done` with the new map in `hint`. Interact and choose were verified at the PC (D-042).
+- **Also learned (Seaglass):** Littleroot has tall grass (the Applin location). Littleroot's warps are the player's house (5,8) → 1.0, the rival's house (14,8) → 1.2 and the lab (7,16) → 1.4.
