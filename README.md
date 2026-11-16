@@ -19,6 +19,12 @@ answers: `bridge up: <title> <code> frame=<n>`. It refuses to start if the bridg
 `stop.sh` saves a state to `roms/<rom-id>/runs/<run-id>/saves/` (if a run is active and the
 bridge answers), then closes mGBA.
 
+## Damage calculator setup
+
+The local damage calc (`pipeline/calc`, Node + `@smogon/calc`) needs `npm ci --prefix pipeline/calc`
+once. `start.sh` runs it automatically if `pipeline/calc/node_modules` is missing (and npm is on
+PATH); tests skip the calc suite if `node` or `node_modules` is absent.
+
 ## Adding a ROM
 
 ```
