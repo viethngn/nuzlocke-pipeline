@@ -599,3 +599,15 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** end-of-turn chip, hazards, move locks and countdowns are where Nuzlocke deaths come from, and a text-only player would track them too.
 - **Cost if wrong / revisit when:** a condition announced by unfamiliar wording goes untracked until its phrase is added. Each unknown battle line is logged, so missing phrases show up. For non-expansion bases (vanilla, CFRU), the RAM tier uses that base's priors.
 - **Refs:** plan Task 8, `.superpowers/sdd/2026-11-16-m3-battle-calc/battle-conditions-research.md` (workspace, git-ignored; the source list is above)
+
+### D-064 · 2026-11-16 · Battle executor checked live (Task 7)
+- **By:** claude (live checks, two fix rounds)
+- **Scope:** milestone M3, rom:seaglass-3.0-b9f4d332
+- **Decision:**
+  - `battle_turn` won wild battles live, played only through `battle_turn` (Sentret Lv3, Zigzagoon and Sentret, all with Ember). Damage matched the preview: Ember did 9 against a predicted 7–10.
+  - **New `{"advance": true}` action (ledger R10).** Battle intros wait for A in Seaglass, so `advance` presses A through battle text up to the next decision point. A move, run or switch requested during text is refused with a hint, and nothing is pressed.
+  - **Transient callbacks.** After the last battle text, `gMain.callback2` passes through a transition callback (0x8179b31 on Seaglass) before the overworld. An unknown callback now counts as `unknown_screen` only after it stays unchanged for 120 frames, with no presses in the meantime. Every value seen is returned in `transient_callback2`.
+  - Text read while callback2 isn't the battle signature is kept out of the battle log, which drops stale overworld text.
+  - **Not live yet:** `switch` (needs the party-menu discovery), `catch` (needs the `bag` discovery to record `mode_signatures.bag` and the balls pocket, after the rival), `learn_move` and its discovery (at the first real 4-move prompt; discovery stops on the forget screen without pressing), and the A = Yes / B = No yes/no assumption. No tool answers the use_next, nickname or shift prompts yet; Task 9 adds a generic `answer_prompt(yes|no)`. Results carry `new_events`, which nothing persists yet (event log: M5).
+  - **Seaglass text** is Gen 3 style. About a dozen modern field phrases aren't in the ROM; they're kept as fallbacks, and the ROM's own wording was added.
+- **Refs:** 502db36, a416732, 72323c7, f3a3e29, 3c66810
