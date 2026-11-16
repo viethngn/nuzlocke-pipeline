@@ -32,8 +32,12 @@ def test_known_calc(svc, case):
     if case["minPct"] is None or case["maxPct"] is None:
         pytest.skip("parity values not filled yet")
     r = svc.calc(case["attacker"], case["defender"], case["move"])
-    assert r["minPct"] == pytest.approx(case["minPct"], abs=0.1)
-    assert r["maxPct"] == pytest.approx(case["maxPct"], abs=0.1)
+    assert r["minPct"] == pytest.approx(case["minPct"], abs=0.05)
+    assert r["maxPct"] == pytest.approx(case["maxPct"], abs=0.05)
+    if "min" in case:
+        assert r["min"] == case["min"]
+    if "max" in case:
+        assert r["max"] == case["max"]
 
 
 def test_basic_shape(svc):
