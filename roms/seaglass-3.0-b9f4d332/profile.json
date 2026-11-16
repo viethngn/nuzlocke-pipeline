@@ -1,0 +1,14 @@
+{
+  "rom_id": "seaglass-3.0-b9f4d332",
+  "sha1": "b9f4d332d30fc88c379f9e037f9eae3b2755ead4",
+  "base": "pokeemerald-expansion",
+  "layout": "expansion",
+  "verified": false,
+  "fingerprint": {
+    "offset": 1048576,
+    "hex": "d4560003630c000048550002a85500021430000034195308283000008c31000030b10002f0b5de46574645464e465e4be0b59b461d682423ec5c5c4bef185c4b"
+  },
+  "mode_signatures": {},
+  "hack_features": {},
+  "symbols": {}
+}
