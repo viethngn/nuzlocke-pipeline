@@ -24,6 +24,11 @@
   - `POKEMON_NAME_LENGTH = 12`.
   - `BATTLE_TYPE_DOUBLE = 1<<0`, `BATTLE_TYPE_TRAINER = 1<<3`.
 - `MoveInfo` (1.9.3) starts with `const u8 *name` @0, `const u8 *description` @4, `u16 effect` @8, then the u16 bitfield @0xA (`type:5, category:2, power:9`), the u16 @0xC (`accuracy:7, target:9`), and `u8 pp` @0xE. The stride is discovered.
+- **MoveInfo beyond 0xE (D-054), computed with C bitfield rules, which don't let a u32 field straddle a word. The header's "end of word" comments are wrong.** Expected: `pp` @0xE, `zMove` u8 @0xF. u32 @0x10: `priority` s4 bits 0–3, `recoil` 4–10, `strikeCount` 11–14, `criticalHitStage` 15–16, `alwaysCriticalHit` 17, `numAdditionalEffects` 18–19, then the flags `makesContact` 20, `ignoresProtect` 21, `magicCoatAffected` 22, `snatchAffected` 23, `ignoresKingsRock` 24, `punchingMove` 25, `bitingMove` 26, `pulseMove` 27, `soundMove` 28, `ballisticMove` 29, `powderMove` 30, `danceMove` 31. u32 @0x14: `windMove` 0, `slicingMove` 1, `healingMove` 2, … `ignoresSubstitute` 12 … the ban flags. `padding:5` spills into u32 @0x18. `argument` u32 @0x1C, `additionalEffects` pointer @0x20. `struct AdditionalEffect` is 4 bytes: u16 `moveEffect`, u8 bits (`self` 0, `onlyIfTargetRaisedStats` 1, `onChargeTurnOnly` 2), u8 `chance` (0 = certain/primary). **Verify against anchors before trusting** (Task 2 lists them), and if the anchors disagree, derive the offsets from the anchors and record that.
+- `MOVE_EFFECT_*` (secondary effects): SLEEP 1, POISON 2, BURN 3, PARALYSIS 5, TOXIC 6, FREEZE 7 (frostbite off in Seaglass), CONFUSION 8, FLINCH 9. Move `effect` ids (`EFFECT_*`) are the enum order of `include/constants/battle_move_effects.h` at tag `expansion/1.9.3`. Vendor them as JSON generated from that pinned file.
+- Battle status bits (`include/constants/battle.h`): `status1` sleep turns bits 0–2, POISON 1<<3, BURN 1<<4, FREEZE 1<<5, PARALYSIS 1<<6, TOXIC 1<<7, toxic counter bits 8–11, FROSTBITE 1<<12. `status2` confusion turns bits 0–2, FLINCHED 1<<3, INFATUATION bits 16–19, RECHARGE 1<<22, SUBSTITUTE 1<<24, FOCUS_ENERGY 1<<31 (DRAGON_CHEER 1<<30).
+- `gTypeEffectivenessTable`: `uq4_12_t` (u16) [21][21], indexed [attacker][defender] with the type ids above. 0x1000 = ×1, 0x2000 = ×2, 0x0800 = ×0.5, 0 = immune.
+- **Mechanics generation:** expansion 1.9.3 sets every `B_*` battle config to `GEN_LATEST` = Gen 9, and Seaglass documents no overrides. So the profile gets `mechanics: {"gen": 9, "overrides": {}, "evidence": [...]}`. The gen numbers live in one table in `pipeline/battle/mechanics.py`.
 - `SpeciesInfo` (1.9.3) has base stats as u8 @0..5 (HP, Atk, Def, Spe, SpA, SpD), `types[2]` @6, `catchRate` @8, `abilities[3]` u16 @0x18, `categoryName[13]` @0x1F and `speciesName[13]` @0x2C. The stride is discovered and depends on build flags.
 - Calc: Node runs `pipeline/calc/calc.mjs`, JSON lines over stdio, with `@smogon/calc` pinned to exactly `0.12.0` and `package-lock.json` committed (`node_modules/` git-ignored). Generation 9 mechanics.
 - The LLM is never in the menu loop. Battle goals return the spec 5.5 shape `{status, goal, reason, steps, state_summary, new_events: [], hint}`.
@@ -33,12 +38,14 @@
 
 ## Review Focus
 
-1. **A species, move or ability name unknown to @smogon/calc** (a Seaglass custom, a form like Spiky-Eared Pichu). The calc still returns numbers through a fallback species or move with full overrides, and the preview says the fallback was used. Test: Task 5 `test_unknown_species_uses_override_fallback`.
-2. **A move with 0 PP chosen, or a "run" in a trainer battle.** `battle_turn` refuses with `failed/illegal_action` and presses nothing. Test: Task 6 `test_zero_pp_refused_no_press`.
-3. **A level-up "learn a new move?" prompt after the battle.** `battle_turn` stops at the prompt (`interrupted/choice_prompt`, text included) and never answers it. Test: Task 6 `test_learn_move_prompt_interrupts`.
-4. **The battle ends while waiting (KO, run, catch).** The result is `done/battle_won`, `battle_lost`, `ran` or `caught`, with the EXP and level text collected, and mode back to the overworld. Test: Task 6 `test_battle_end_reports_outcome`.
-6. **STAB follows the Pokémon's actual types** (D-052): a Fire move from Torchic gets 1.5×, and the same move from a non-Fire Pokémon doesn't. Types come from `gBattleMons`, so Seaglass's retyped species get STAB on their new types. Tests: Task 1 `test_stab_applied`, Task 5 `test_overrides_take_rom_types`.
-5. **Seaglass changed a Pokémon's types or stats** (Blastoise is Water/Steel, Butterfree is Bug/Psychic). The calc uses ROM data, not Showdown's. Test: Task 2 `test_seaglass_type_changes` (skip if the ROM is missing) and Task 5 `test_overrides_take_rom_types`.
+1. **A species, move or ability name unknown to @smogon/calc** (a Seaglass custom, a form like Spiky-Eared Pichu). The calc still returns numbers through a fallback species or move with full overrides, and the preview says the fallback was used. Test: Task 6 `test_unknown_species_uses_override_fallback`.
+2. **A move with 0 PP chosen, or a "run" in a trainer battle.** `battle_turn` refuses with `failed/illegal_action` and presses nothing. Test: Task 7 `test_zero_pp_refused_no_press`.
+3. **A level-up "learn a new move?" prompt after the battle.** `battle_turn` stops at the prompt (`interrupted/choice_prompt`, text included) and never answers it. Test: Task 7 `test_learn_move_prompt_interrupts`.
+4. **The battle ends while waiting (KO, run, catch).** The result is `done/battle_won`, `battle_lost`, `ran` or `caught`, with the EXP and level text collected, and mode back to the overworld. Test: Task 7 `test_battle_end_reports_outcome`.
+5. **Seaglass changed a Pokémon's types or stats** (Blastoise is Water/Steel, Butterfree is Bug/Psychic). The calc uses ROM data, not Showdown's. Test: Task 2 `test_seaglass_type_changes` (skip if the ROM is missing) and Task 6 `test_overrides_take_rom_types`.
+6. **STAB follows the Pokémon's actual types** (D-052): a Fire move from Torchic gets 1.5×, and the same move from a non-Fire Pokémon doesn't. Types come from `gBattleMons`, so Seaglass's retyped species get STAB on their new types. Tests: Task 1 `test_stab_applied`, Task 6 `test_overrides_take_rom_types`.
+7. **Turn order, accuracy and status are in the preview** (D-054): who moves first (priority, then speed with paralysis, stages, items, abilities, Tailwind, Trick Room), hit %, chance to act (sleep, freeze, paralysis, confusion, infatuation, flinch, recharge), and whether a status move works and why not. Gen-dependent numbers come from the ROM's mechanics setting (Seaglass: Gen 9). Tests: Task 5.
+8. **The type chart comes from the ROM** (D-054): Task 2 extracts it and diffs it against Gen 9. Any difference reaches the calc and the immunity checks. Test: Task 2 `test_seaglass_type_chart`.
 
 ---
 
@@ -80,6 +87,12 @@
   - abilities: 1 "STENCH", 2 "DRIZZLE" (`AbilityInfo.name` inline @0; find it, then verify the stride on 3 "SPEED BOOST").
   - items: find the name of "POKé BALL" and the one after it. The item id order isn't pinned, so record the id of each anchor.
   - Each table is verified: Pound has type 1, category 0, power 40, pp 35. Bulbasaur has types (13, 4). Stench and Drizzle names decode.
+- **Amendment (D-054): more move and species fields, plus the type chart.** These are the same fields the M4 Moves and Type chart wiki pages need, so they're extracted once.
+  - `Move` also has `effect` (id and name), `priority`, `target`, `strike_count`, `crit_stage`, `flags` (a set of names: contact, sound, powder, punching, biting, pulse, ballistic, dance, wind, slicing, healing, ignores_protect, ignores_substitute, magic_coat), and `secondary: list[{effect, chance, self}]`, read through the `additionalEffects` pointer.
+  - `Species` also has `gender_ratio` (u8 @0x12: 0 = always male, 254 = always female, 255 = genderless).
+  - `find_type_chart(rom)`: search for the 21×21 u16 block whose rows match the Gen 9 chart in at least 18 of 21 rows (allowing hack edits), and verify Normal→Ghost = 0 and Fighting→Normal = 0x2000. `RomTables.type_chart()` returns a nested dict of multipliers, and `type_chart_diff_vs_gen9()` lists the cells that differ. Record it in `rom_tables.type_chart`.
+  - Anchors that check the bitfield layout: Quick Attack priority +1 with contact; Ember has 1 secondary {BURN, 10%}; Sleep Powder has the powder flag; Growl has the sound flag; Tackle has the contact flag; Thunder Wave's effect is EFFECT_PARALYZE; Bulbasaur's gender ratio is 31 (12.5% female).
+  - Extra tests: `test_move_flags_and_priority` (synthetic), `test_additional_effects_decode` (synthetic), `test_find_type_chart` (synthetic), `test_seaglass_move_extras` (the anchors above, skip if no ROM) and `test_seaglass_type_chart` (found; the diff vs Gen 9 is written to the report and logged by the controller).
 - [ ] **Step 1:** Write failing tests:
   - synthetic ROM images: `test_find_name_table_stride`, `test_find_pointer_table`, `test_move_bitfields_decode` (type/category/power from the u16 at +0xA)
   - Seaglass (skip if the ROM is missing): `test_seaglass_tables_anchor` (Pound and Bulbasaur as above, and Torchic is id 255 with a Fire type) and `test_seaglass_type_changes` (Blastoise is Water/Steel and Butterfree is Bug/Psychic, per the official doc pp. 4–5)
@@ -96,7 +109,7 @@
 
 **Interfaces:**
 - New symbols (discovery step `battle`, run in a wild battle; it prompts only "Walk into tall grass until a wild battle starts and the FIGHT menu shows, then press Enter"):
-  - `gBattleMons`: EWRAM array of `BattlePokemon`. Find it as the address where u16 `species` equals the player's lead species, `level` equals its level, `hp` equals its current HP, and the nickname bytes match. The stride is the distance to entry 1, whose species equals `gEnemyParty[0]` species. Record the confirmed field offsets (`species`, `stats`, `moves`, `statStages`, `ability`, `types`, `pp`, `hp`, `level`, `maxHP`, `status1`) in the symbol's evidence and in a profile `layouts.BattlePokemon` dict.
+  - `gBattleMons`: EWRAM array of `BattlePokemon`. Find it as the address where u16 `species` equals the player's lead species, `level` equals its level, `hp` equals its current HP, and the nickname bytes match. The stride is the distance to entry 1, whose species equals `gEnemyParty[0]` species. Record the confirmed field offsets (`species`, `stats`, `moves`, `statStages`, `ability`, `types`, `pp`, `hp`, `level`, `maxHP`, `status1`) in the symbol's evidence and in a profile `layouts.BattlePokemon` dict. **Also (D-054, ledger R2):** `personality`, the IV bitfield, `item`, `status1`, `status2` and `types` (3 bytes; the third type is normally TYPE_MYSTERY/NONE). The header comments put these at 0x14 IVs, 0x20 ability, 0x22 types[3], 0x25 pp, 0x29 hp… but `hp` is u16 and gets aligned. Compute all of them with C alignment, then confirm live: Torchic types read FIRE; status1 = 0 at full health.
   - `gDisplayedStringBattle`: EWRAM buffer containing `encode_text("appeared")` (from "Wild X appeared!") in the first battle snapshot.
   - `gActionSelectionCursor` (u8: Right increments it by 1 from 0 in the action menu, Left restores it) and `gMoveSelectionCursor` (u8: after A on FIGHT, Down increments it by 2 in the move menu, Up restores it).
   - `gBattlerControllerFuncs`: array of u32 ROM pointers. Entry 0 holds value X in the action menu and Y≠X in the move menu, and is constant across 30 frames of each. Profile `battle_signatures = {"action_menu": X, "move_menu": Y}`.
@@ -119,6 +132,7 @@
 
 **Interfaces:**
 - `@dataclass BattleMon(species_id, name, level, hp, max_hp, status, types: list[str], ability: str, stats: dict, boosts: dict, moves: list[dict])`. Each move is `{id, name, pp, type, category, power, accuracy}`, with move data from `RomTables`. `boosts` maps the stat stages (stored 6 = neutral) to −6..+6 with keys `atk def spa spd spe acc eva`.
+- **Amendment (D-054):** `BattleMon` also has `status` decoded to `{"name": "slp|psn|tox|brn|frz|par|frb"|None, "sleep_turns": int, "toxic_counter": int}`, `volatile = {"confusion_turns", "infatuated": bool, "flinched", "recharge", "substitute", "focus_energy"}` from `status2`, `item` (a name from `RomTables`), `gender` ("M"/"F"/None, from the personality's low byte against the species `gender_ratio`), `nature` (personality % 25), and `ivs`. `BattleState` gets `field = {"weather": None, "side": {"you": {}, "foe": {}}, "terrain": None, "trick_room": None, "known": False}`. Weather, side and field RAM are found later by a `field` discovery step (parked), and until then `known` is False and the preview says so.
 - `@dataclass BattleState(phase: Literal["action_menu","move_menu","busy","prompt","ended"], is_trainer: bool | None, player: BattleMon, foe: BattleMon, action_cursor: int, move_cursor: int, text: str)`:
   - phase from `gBattlerControllerFuncs[0]` versus `battle_signatures`
   - `ended` when `gMain.callback2` is the overworld signature
@@ -128,7 +142,75 @@
 - [ ] **Step 2:** Run, implement, run. Expected: PASS. **Live (controller):** in a wild battle, `read_battle` names both Pokémon correctly and the HP matches the screen.
 - [ ] **Step 3:** Commit `feat: battle state reader`.
 
-### Task 5: Calc bridge and `battle_preview`
+### Task 5: Battle mechanics rules (turn order, accuracy, chance to act, status-move checks)
+
+**Files:**
+- Create: `pipeline/battle/mechanics.py`, `tests/test_mechanics.py`
+- Modify: `pipeline/rom/profile.py` (a `mechanics` field, round-tripped; Seaglass gets `{"gen": 9, "overrides": {}, "evidence": ["expansion 1.9.3 GEN_LATEST=GEN_9; Seaglass docs list no B_* overrides"]}`)
+
+**Interfaces (pure functions, no RAM, no calc):**
+- `GEN_RULES: dict[int, dict]`: one table of gen-dependent numbers, which `rules_for(profile)` reads (gen plus overrides). Keys and values:
+  - `para_speed`: 0.25 for Gen ≤ 6, 0.5 for Gen 7+
+  - `full_para`: 0.25
+  - `confusion_self_hit`: 0.5 for Gen ≤ 6, 1/3 for Gen 7+
+  - `sleep_turns`: (2, 5) for Gen 3–4, (1, 3) for Gen 5+
+  - `freeze_thaw`: 0.2
+  - `infatuation`: 0.5
+  - `crit_stage_chances`: Gen 3–5 [1/16, 1/8, 1/4, 1/3, 1/2]; Gen 6 [1/16, 1/8, 1/2, 1, 1]; Gen 7+ [1/24, 1/8, 1/2, 1, 1]
+  - `crit_mult`: 2.0 for Gen ≤ 5, 1.5 for Gen 6+
+  - `paralyze_electric_immune`: Gen 6+
+  - `powder_grass_immune`: Gen 6+
+  - `prankster_dark_immune`: Gen 7+
+  - `toxic_poison_user_never_misses`: Gen 6+
+  - `burn_halves_facade`: False for Gen 6+
+- `stage_mult(stage)` = (2+s)/2 or 2/(2−s). `acc_stage_mult(stage)` = (3+s)/3 or 3/(3−s), with s clamped to ±6.
+- `effective_speed(mon, side, field, rules) -> float`:
+  - stat stages
+  - paralysis × `para_speed`, unless the ability is Quick Feet (then ×1.5 with any status)
+  - items: Choice Scarf ×1.5, Iron Ball ×0.5, Macho Brace / Power items ×0.5, Quick Powder ×2 for Ditto
+  - abilities: Swift Swim (rain), Chlorophyll (sun), Sand Rush (sand), Slush Rush (hail/snow) and Surge Surfer (electric terrain) ×2; Unburden ×2 once the item is gone (flag only); Slow Start ×0.5
+  - Tailwind ×2
+- `turn_order(me, my_move, foe, foe_move, field, rules) -> {"first": "you"|"foe"|"tie", "why": str, "uncertain": [str]}`:
+  - priority first, with +1 for Prankster on a status move, Gale Wings (Flying move at full HP, Gen 7+) and +3 for Triage on a healing move
+  - then speed, reversed under Trick Room
+  - Quick Claw, Quick Draw, Custap Berry, Stall, Lagging Tail and Full Incense are listed under `uncertain`
+  - an unknown foe move gives "foe: unknown move"
+- `hit_chance(attacker, defender, move, field, rules) -> float (0..1)`:
+  - Accuracy 0 in the ROM data means it never misses. No Guard on either side, a Poison-type user of Toxic (Gen 6+), Blizzard in hail or snow, and Thunder or Hurricane in rain also never miss.
+  - Thunder and Hurricane drop to 50% in sun.
+  - Otherwise the stage is attacker acc − defender eva, clamped. The defender's evasion is ignored when the attacker has Keen Eye, Mind's Eye or Illuminate (Gen 9), or Unaware, or the defender is behind Foresight.
+  - Then: Compound Eyes ×1.3, Victory Star ×1.1, Hustle ×0.8 on physical moves, Wide Lens ×1.1, Zoom Lens ×1.2 when moving second, BrightPowder or Lax Incense on the defender ×0.9, Sand Veil (sand) or Snow Cloak (hail/snow) ×0.8, Tangled Feet when confused ×0.5, Wonder Skin capping status moves at 50%.
+  - The result is capped at 1.0.
+- `act_chance(mon, rules) -> {"p": float, "reasons": [str]}`: the probability the Pokémon uses its chosen move this turn.
+  - Sleep: p = 0 while `sleep_turns` > 0, with Early Bird counting down twice as fast. Sleep Talk and Snore are exceptions.
+  - Freeze: p = `freeze_thaw`, or 1 for a thawing move (`thawsUser`).
+  - Paralysis: × (1 − `full_para`).
+  - Confusion: × (1 − `confusion_self_hit`) while turns > 0.
+  - Infatuation: × (1 − `infatuation`). Oblivious makes it impossible.
+  - Flinch (only when moving second, so it's reported as "can flinch: X%" on the attacker's move instead), recharge (p = 0) and Truant (alternate turns, flag) also count.
+  - Each reason is a readable string, such as "PAR: 25% can't move".
+- `status_move_check(user, target, move, field, rules) -> {"works": bool, "why": str}`, for moves whose category is STATUS or that only apply an effect. It checks, in order:
+  - Substitute (non-sound moves), Magic Bounce or Magic Coat (reflected), and Good as Gold
+  - powder moves against Grass (Gen 6+), Overcoat or Safety Goggles
+  - Prankster against Dark (Gen 7+)
+  - Soundproof against sound moves
+  - type immunity through the move's own type (Thunder Wave on Ground) via the ROM type chart
+  - the target already has a primary status (sleep/poison/burn/paralysis/freeze moves)
+  - status immunities. By type: Electric for paralysis (Gen 6+), Fire for burn, Poison or Steel for poison (Corrosion bypasses), Ice for freeze. By ability: Limber, Insomnia, Vital Spirit, Sweet Veil, Immunity, Pastel Veil, Water Veil, Water Bubble, Magma Armor, Comatose, Purifying Salt, Leaf Guard in sun, Shields Down. Also Safeguard (from field, if known), Misty Terrain for a grounded target, and Electric Terrain against sleep.
+  - confusion: already confused, Own Tempo
+  - infatuation (EFFECT_ATTRACT): needs opposite genders (neither genderless) and not already infatuated; Oblivious and Aroma Veil block it
+  - stat-lowering effects: the stat is already at −6, Mist, Clear Body, White Smoke, Full Metal Body; Hyper Cutter (Atk), Keen Eye or Illuminate (accuracy), Big Pecks (Def); Mirror Armor reflects; Contrary and Simple are noted
+  - stat-raising effects: the stat is already at +6
+  - Where the outcome depends on something unknown (field not discovered), `works` is True and `why` starts with "probably". Synchronize is noted as a warning.
+- `secondary_summary(user, target, move, rules) -> list[str]`, e.g. ["10% burn"]:
+  - Serene Grace doubles the chance; Sheer Force removes it (and boosts power, which the calc already handles); Shield Dust and Covert Cloak block it
+  - the target's status immunities above remove a status secondary
+  - a flinch secondary only matters if the user moves first
+- [ ] **Step 1:** Write failing tests, at least one per bullet: `test_para_speed_gen9_vs_gen6`, `test_quick_feet_ignores_para`, `test_priority_beats_speed`, `test_prankster_vs_dark`, `test_trick_room_reverses`, `test_hit_chance_stages` (acc +1 vs eva +1 = base; −1 acc = ×0.75), `test_never_miss_moves`, `test_compound_eyes_and_hustle`, `test_act_chance_sleep_para_confusion_infatuation` (combined product), `test_thunder_wave_vs_ground_and_electric`, `test_powder_vs_grass_and_overcoat`, `test_already_statused_fails`, `test_attract_gender_rules`, `test_stat_drop_at_minus_six_and_clear_body`, `test_substitute_blocks_non_sound`, `test_secondary_serene_grace_shield_dust`, `test_unknown_field_says_probably`, `test_rules_for_profile_overrides`.
+- [ ] **Step 2:** Run, implement, run. Expected: PASS.
+- [ ] **Step 3:** Commit `feat: battle mechanics rules`.
+
+### Task 6: Calc bridge and `battle_preview`
 
 **Files:**
 - Create: `pipeline/battle/preview.py`, `tests/test_preview.py`
@@ -146,11 +228,17 @@
   - `"speed": "you first" | "foe first" | "tie"`, from the stats and boosts
   - `"hp": {"you": "x/y", "foe": "x/y"}`
   - Status moves are listed with `"status": true` and no damage.
+  - **Amendment (D-054):**
+    - Every calc request carries the attacker's and defender's status (so burn halves physical damage, with the Guts and Facade rules the calc already knows), ability, item, and boosts. It carries the field (weather, screens) when `field.known` is true.
+    - Each move row adds `hit` (from `hit_chance`), `effects` (from `secondary_summary`) and, for status moves, `works`/`why` (from `status_move_check`). It also adds `expected_pct` = mid damage % × hit × the user's `act_chance`.
+    - Top level: `"order"` (from `turn_order`, using the move with the highest expected damage as each side's assumed choice, plus `uncertain`), `"act": {"you": {p, reasons}, "foe": {p, reasons}}`, `"status": {"you": "...", "foe": "..."}` (readable, e.g. "PAR", "SLP 2 turns", "confused (1–4 turns)", "infatuated"), and `"field_known": bool`.
+    - If the ROM type chart differs from Gen 9, the calc gets the ROM chart (calc.mjs accepts a `typeChart` patch on startup), and `hit`/`works` use the same chart.
+  - Extra tests: `test_burn_passed_to_calc`, `test_preview_rows_have_hit_and_effects`, `test_status_move_row_reports_why`, `test_order_and_act_in_preview`.
 - [ ] **Step 1:** Write failing tests with a fake calc: `test_unknown_species_uses_override_fallback`, `test_overrides_take_rom_types` (asserts the battle types from `BattleMon.types` are what reach the calc, even when they differ from the species table), `test_status_move_no_calc`, `test_speed_order_with_boosts`, `test_player_stats_reproduced` (computed level-5 stats equal the RAM stats, given base, IV, EV and nature).
 - [ ] **Step 2:** Run, implement, run. Expected: PASS.
 - [ ] **Step 3:** Commit `feat: calc bridge and battle_preview`.
 
-### Task 6: Battle executor (`battle_turn`, `catch`)
+### Task 7: Battle executor (`battle_turn`, `catch`)
 
 **Files:**
 - Create: `pipeline/battle/actor.py`, `tests/test_actor.py`
@@ -169,7 +257,7 @@
 - [ ] **Step 2:** Run, implement, run. Expected: PASS. **Live (controller):** a wild battle on Route 101, played to a win with `battle_turn({"move": 0})` turns only.
 - [ ] **Step 3:** Commit `feat: battle_turn and catch`.
 
-### Task 7: MCP battle tools and the M3 exit check
+### Task 8: MCP battle tools and the M3 exit check
 
 **Files:**
 - Modify: `pipeline/mcp_server.py`, `README.md`
