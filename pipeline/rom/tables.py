@@ -47,7 +47,8 @@ W1_FLAGS = {
     "contact": 20, "ignores_protect": 21, "magic_coat": 22, "punching": 25,
     "biting": 27, "pulse": 28, "sound": 29, "ballistic": 30, "powder": 31,
 }
-W2_FLAGS = {"dance": 0, "wind": 1, "slicing": 2, "healing": 3, "ignores_substitute": 13}
+W2_FLAGS = {"dance": 0, "wind": 1, "slicing": 2, "healing": 3, "thaws_user": 12,
+            "ignores_substitute": 13}
 
 # gTypeEffectivenessTable at Gen 9 settings (B_UPDATED_TYPE_MATCHUPS >= GEN_6), indexed
 # [attacker][defender] over type ids 0..20 (None, Normal, Fighting, Flying, Poison, Ground,
@@ -329,6 +330,47 @@ class RomTables:
                 w1 >> 11 & 0xF, w1 >> 15 & 3, flags, secondary)
         return self._cached(("moves", id_), make)
 
+    def _species_field(self, name: str) -> int:
+        t = self.profile.rom_tables.get("species") or {}
+        off = (t.get("fields") or {}).get(name)
+        if off is None:
+            raise TablesError(f"no species field {name} in profile {self.profile.rom_id}; "
+                              "run `nuz tables`")
+        return int(off)
+
+    def _ptr(self, id_: int, field_name: str) -> int | None:
+        a, _ = self._check("species", id_)
+        p = self.rom.u32(a + self._species_field(field_name))
+        return p if ROM_BASE <= p < ROM_BASE + len(self.rom) else None
+
+    def learnset(self, species_id: int) -> list[tuple[int, int]]:
+        """Level-up moves as [(level, move_id)] in ROM order (level 0 = learned on evolving)."""
+        def make():
+            p = self._ptr(species_id, "levelUpLearnset")
+            out: list[tuple[int, int]] = []
+            while p is not None and len(out) < 128:
+                move, level = struct.unpack("<HH", self.rom.bytes_at(p, 4))
+                if move == 0xFFFF:
+                    break
+                out.append((level, move))
+                p += 4
+            return out
+        return list(self._cached(("learnset", species_id), make))
+
+    def evolutions(self, species_id: int) -> list[dict]:
+        """[{method, param, target}]; 8-byte entries ended by method 0xFFFF."""
+        def make():
+            p = self._ptr(species_id, "evolutions")
+            out: list[dict] = []
+            while p is not None and len(out) < 16:
+                method, param, target = struct.unpack("<HHH", self.rom.bytes_at(p, 6))
+                if method == 0xFFFF:
+                    break
+                out.append({"method": method, "param": param, "target": target})
+                p += 8
+            return out
+        return [dict(e) for e in self._cached(("evolutions", species_id), make)]
+
     def ability(self, id_: int) -> Ability:
         def make():
             a, _ = self._check("abilities", id_)
@@ -381,6 +423,44 @@ class RomTables:
 def _valid_name(b: bytes) -> bool:
     end = b.find(0xFF)
     return end > 0 and REPLACEMENT not in decode_text(b[:end + 1])
+
+
+def _find_species_fields(rom: RomImage, found: dict) -> dict | None:
+    """Offsets of SpeciesInfo.levelUpLearnset and .evolutions, found on the Torchic entry:
+    the learnset pointer decodes to Scratch,Growl at level 1 and Ember at 6; the evolutions
+    pointer to a level evolution at 16 into the next species (Combusken). Confirmed on Bulbasaur
+    (Vine Whip in its learnset, a level evolution into species 2)."""
+    prof = Profile("tmp", "", "pokeemerald", "expansion", rom_tables=found)
+    t = RomTables(rom, prof)
+    count = int(found["species"].get("count", 0))
+    names = {}
+    try:
+        names = {t.species(i).name.lower(): i for i in range(1, count)}
+        tor = names["torchic"]
+        mv = {t.move(i).name: i for i in range(1, int(found["moves"]["count"]))}
+    except (KeyError, TablesError):
+        return None
+    addr, stride, _ = t._t("species")
+    ent = addr + tor * stride
+
+    def ptrs():
+        for off in range(0, stride - 3, 4):
+            v = rom.u32(ent + off)
+            if ROM_BASE <= v < ROM_BASE + len(rom) - 16:
+                yield off, v
+
+    learn = evo = None
+    for off, v in ptrs():
+        pairs = struct.unpack("<6H", rom.bytes_at(v, 12))
+        if pairs[:4] == (mv["Scratch"], 1, mv["Growl"], 1) and pairs[4:] == (mv["Ember"], 6):
+            learn = off
+        e = struct.unpack("<4H", rom.bytes_at(v, 8))
+        if e[0] == 4 and e[1] == 16 and e[2] == tor + 1 and e[3] == 0 \
+                and rom.u16(v + 8) == 0xFFFF:
+            evo = off
+    if learn is None or evo is None:
+        return None
+    return {"levelUpLearnset": learn, "evolutions": evo}
 
 
 def discover_tables(rom: RomImage) -> dict:
@@ -441,6 +521,14 @@ def discover_tables(rom: RomImage) -> dict:
                             "anchors": {"POKé BALL": 1, "GREAT BALL": 2},
                             "evidence": [f"POKé BALL@{first_name:#010x} GREAT BALL@+{stride:#x}; "
                                          f"id 0 is '????????' at {zero:#010x}"]}
+    if "species" in out and "moves" in out:
+        fields = _find_species_fields(rom, out)
+        if fields:
+            out["species"]["fields"] = fields
+            out["species"]["evidence"].append(
+                f"levelUpLearnset @{fields['levelUpLearnset']:#x}, evolutions @{fields['evolutions']:#x}: "
+                "Torchic pointers decode to Scratch,Growl@1 + Ember@6 and a level-16 evolution into "
+                "the next species; Bulbasaur has Vine Whip")
     chart = find_type_chart(rom)
     if chart is not None:
         out["type_chart"] = {"addr": f"0x{chart:08X}", "stride": 84, "count": 21,

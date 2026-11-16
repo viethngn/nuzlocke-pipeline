@@ -71,3 +71,29 @@ def test_restarts_after_death(svc):
     svc._proc.kill()
     svc._proc.wait()
     assert svc.calc(GARCHOMP, HEATRAN, {"name": "Earthquake"})["max"] > 0
+
+
+SUICUNE = {"species": "Suicune", "level": 50, "ability": "Pressure", "nature": "Modest"}
+def test_field_weather_and_screens_reach_calc(svc):
+    water, fire = {"name": "Surf"}, {"name": "Flamethrower"}
+    base = svc.calc(SUICUNE, HEATRAN, water)["max"]
+    rain = svc.calc(SUICUNE, HEATRAN, water, {"weather": "rain"})["max"]
+    assert 1.45 <= rain / base <= 1.55
+    fbase = svc.calc(HEATRAN, SUICUNE, fire)["max"]
+    frain = svc.calc(HEATRAN, SUICUNE, fire, {"weather": "rain"})["max"]
+    assert 0.45 <= frain / fbase <= 0.55
+    # Reflect on the defender's side halves physical damage; on the attacker's side it does nothing
+    eq = {"name": "Earthquake"}
+    plain = svc.calc(GARCHOMP, HEATRAN, eq)["max"]
+    assert svc.calc(GARCHOMP, HEATRAN, eq, {"defenderSide": {"reflect": True}})["max"] < plain * 0.6
+    assert svc.calc(GARCHOMP, HEATRAN, eq, {"attackerSide": {"reflect": True}})["max"] == plain
+
+
+def test_type_chart_patch():
+    s = CalcService(type_chart={"Normal": {"Ghost": 1}})
+    try:
+        r = s.calc({"species": "Snorlax", "level": 50}, {"species": "Gengar", "level": 50},
+                   {"name": "Tackle"})
+        assert r["max"] > 0
+    finally:
+        s.close()

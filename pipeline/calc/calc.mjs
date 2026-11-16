@@ -38,6 +38,41 @@ function buildMove(spec) {
   return new Move(gen, spec.name, Object.keys(ov).length ? { overrides: ov } : {});
 }
 
+// Battle-state field names -> @smogon/calc names.
+const WEATHER = {
+  rain: 'Rain', sun: 'Sun', sand: 'Sand', snow: 'Snow', hail: 'Hail',
+  heavy_rain: 'Heavy Rain', harsh_sun: 'Harsh Sunshine', strong_winds: 'Strong Winds',
+};
+const TERRAIN = { electric: 'Electric', grassy: 'Grassy', misty: 'Misty', psychic: 'Psychic' };
+
+function buildSide(s) {
+  s = s || {};
+  return {
+    isReflect: !!s.reflect, isLightScreen: !!s.light_screen,
+    isAuroraVeil: !!s.aurora_veil, isTailwind: !!s.tailwind,
+  };
+}
+
+// req.field: {weather, terrain, attackerSide: {reflect, ...}, defenderSide: {...}} (names as above).
+function buildField(f) {
+  f = f || {};
+  const o = {};
+  if (f.weather && WEATHER[f.weather]) o.weather = WEATHER[f.weather];
+  if (f.terrain && TERRAIN[f.terrain]) o.terrain = TERRAIN[f.terrain];
+  o.attackerSide = buildSide(f.attackerSide);
+  o.defenderSide = buildSide(f.defenderSide);
+  return new Field(o);
+}
+
+// {"init": {"typeChart": {Attacker: {Defender: mult}}}} patches cells of the Gen 9 chart (ROM differences).
+function applyInit(init) {
+  for (const [atk, row] of Object.entries(init.typeChart || {})) {
+    const t = gen.types.get(atk.toLowerCase());
+    if (!t) throw new Error(`unknown type ${atk}`);
+    for (const [def, mult] of Object.entries(row)) t.effectiveness[def] = mult;
+  }
+}
+
 function handle(line) {
   let req;
   try {
@@ -46,11 +81,19 @@ function handle(line) {
     return { id: null, ok: false, error: `bad json: ${e.message}` };
   }
   const id = req && req.id !== undefined ? req.id : null;
+  if (req && req.init) {
+    try {
+      applyInit(req.init);
+      return { id, ok: true, init: true };
+    } catch (e) {
+      return { id, ok: false, error: String((e && e.message) || e) };
+    }
+  }
   try {
     const attacker = buildPokemon(req.attacker);
     const defender = buildPokemon(req.defender);
     const move = buildMove(req.move);
-    const field = new Field(req.field || {});
+    const field = buildField(req.field);
     const result = calculate(gen, attacker, defender, move, field);
     let dmg = result.damage;
     if (typeof dmg === 'number') dmg = [dmg];
