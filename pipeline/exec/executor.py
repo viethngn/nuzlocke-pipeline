@@ -45,12 +45,39 @@ def _path_positions(world: World, start: tuple[int, int], path: list[str]) -> li
 
 
 class Executor(DialogueMixin):
-    def __init__(self, client: EmuClient, profile: Profile, rom: RomImage, reader=None):
+    def __init__(self, client: EmuClient, profile: Profile, rom: RomImage, reader=None, battle=None):
         self.client = client
         self.profile = profile
         self.rom = rom
         self.world_cache = WorldCache()
         self._read = reader or read_state
+        self._battle = battle
+
+    # -- battle goals (pipeline.battle.actor) ---------------------------------------------------
+    @property
+    def battle(self):
+        """The BattleActor, built on first use (ROM tables, and the calc service when it starts)."""
+        if self._battle is None:
+            from pipeline.battle.actor import BattleActor
+            from pipeline.battle.preview import type_chart_patch
+            from pipeline.calc.service import CalcService
+            from pipeline.rom.tables import RomTables
+            tables = RomTables(self.rom, self.profile)
+            try:
+                calc = CalcService(type_chart=type_chart_patch(tables))
+            except Exception:  # noqa: BLE001 - previews degrade to a plain summary without the calc
+                calc = None
+            self._battle = BattleActor(self.client, self.profile, tables, calc, reader=self._read)
+        return self._battle
+
+    def battle_turn(self, action: dict) -> dict:
+        return self.battle.battle_turn(action)
+
+    def learn_move(self, forget: int | None, reason: str) -> dict:
+        return self.battle.learn_move(forget, reason)
+
+    def catch(self, ball: str) -> dict:
+        return self.battle.catch(ball)
 
     def _state(self) -> GameState:
         return self._read(self.client, self.profile)

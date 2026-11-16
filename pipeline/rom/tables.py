@@ -267,6 +267,7 @@ class RomTables:
         self._cache: dict[tuple, object] = {}
         self._effects: dict[int, str] | None = None
         self._item_ids: dict[str, int] | None = None
+        self._move_ids: dict[str, int] | None = None
 
     def _t(self, name: str) -> tuple[int, int, int]:
         t = self.profile.rom_tables.get(name)
@@ -391,6 +392,18 @@ class RomTables:
                 ids.setdefault(self.item(i).name.lower(), i)
             self._item_ids = ids
         return self._item_ids.get(name.lower())
+
+    def move_id(self, name: str) -> int | None:
+        """Move id by display name (case-insensitive); reads only the name pointers."""
+        if self._move_ids is None:
+            a0, stride, count = self._t("moves")
+            ids: dict[str, int] = {}
+            for i in range(1, count):
+                ptr = self.rom.u32(a0 + i * stride)
+                if ROM_BASE <= ptr < ROM_BASE + len(self.rom) - 24:
+                    ids.setdefault(_display(decode_text(self.rom.bytes_at(ptr, 24))).lower(), i)
+            self._move_ids = ids
+        return self._move_ids.get(name.lower())
 
     def type_chart(self) -> dict[str, dict[str, float]]:
         """{attacker: {defender: multiplier}} over the named types (TYPE_NAMES)."""

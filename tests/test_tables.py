@@ -96,6 +96,16 @@ def _tables_for_moves(buf):
                      _profile(moves={"addr": f"0x{ROM_BASE + 0x400:08X}", "stride": 0x38, "count": 4}))
 
 
+def test_move_id_by_name():
+    buf = _img()
+    _name(buf, 0x100, "POUND")
+    _name(buf, 0x120, "SURF")
+    buf[0x400 + 0x38:0x400 + 0x70] = _move_entry(ROM_BASE + 0x100)
+    buf[0x400 + 0x70:0x400 + 0xA8] = _move_entry(ROM_BASE + 0x120)
+    t = _tables_for_moves(buf)
+    assert t.move_id("Pound") == 1 and t.move_id("surf") == 2 and t.move_id("Nope") is None
+
+
 def test_move_bitfields_decode():
     buf = _img()
     _name(buf, 0x100, "POUND")
