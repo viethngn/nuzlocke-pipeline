@@ -550,3 +550,15 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** In a Nuzlocke, a moveset is hard to undo (a relearner may not exist, and TMs are single-use in Gen 3-style hacks). Losing coverage or the only status move can cost a run.
 - **Cost if wrong / revisit when:** if the packet lacks relearner or TM availability, Claude may undervalue a move it can't get back. Revisit when the M4 wiki adds TM and tutor locations.
 - **Refs:** plan Tasks 6, 7, 8
+
+### D-060 · 2026-11-16 · Battle mechanics module (Task 5)
+- **By:** claude (implementer choices, controller review)
+- **Scope:** milestone M3
+- **Decision:**
+  - `pipeline/battle/mechanics.py`: one table of gen numbers (Gen 3, 6 and 9 checked: paralysis speed 0.25/0.25/0.5, confusion self-hit 0.5/0.5/0.33, sleep 2–5/1–3/1–3, crit 2×/1.5×/1.5×). Seaglass's profile has `mechanics.gen = 9`.
+  - Sleep follows expansion's turn-start logic: the counter decrements before the move and the Pokémon acts on the turn it wakes. So it acts when `sleep_turns` ≤ 1, or ≤ 2 with Early Bird. This was checked against the expansion code and supersedes the plan's "p = 0 while turns > 0".
+  - The type-chart immunity check for status moves applies only to Electric paralysis moves (Thunder Wave on Ground). Applying it to every status move would wrongly stop Glare on Ghost (Gen 4+). Status immunities by type (Electric, Fire, Poison/Steel, Ice, and Grass to powder) are separate checks.
+  - Moves are accepted as the `Move` dataclass or a dict. Task 6 must enrich BattleMon move dicts with priority, effect, flags and secondaries from `RomTables`, and add a `thaws_user` flag to `Move` (until then, a short list of thawing move names is the fallback).
+  - The field side keys are `tailwind`, `mist`, `safeguard`, `reflect`, `light_screen` and `aurora_veil`, for the future `field` discovery step.
+- **Cost if wrong / revisit when:** speed ties use unrounded floats, which can differ from the game's integer maths by one point near a tie. The preview flags ties within 1 point as "tie".
+- **Refs:** 64085f6
