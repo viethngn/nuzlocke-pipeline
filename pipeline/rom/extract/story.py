@@ -261,7 +261,7 @@ def check_caps(segments: list[dict], table: dict) -> list[str]:
 def step_story(ctx) -> None:
     from pipeline.rom.profile import save_profile
 
-    ev = ctx.data["script_events"]
+    ev = [e for e in ctx.data["script_events"] if not e.get("forbidden")]   # cheat-code gifts are not areas' gifts
     prof = ctx.profile
     prev = prof.area_order or {}
     confirmed = bool(prev.get("confirmed"))

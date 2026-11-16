@@ -77,10 +77,12 @@ def setvar2(item, qty):   # setorcopyvar 0x8000, item; setorcopyvar 0x8001, qty
     return b"\x1a\x00\x80" + struct.pack("<H", item) + b"\x1a\x01\x80" + struct.pack("<H", qty)
 
 
-def ctx_for(b, maps, trainers=(), createmon=None):
+def ctx_for(b, maps, trainers=(), createmon=None, static_special=None):
     rt = {"std_scripts": {"addr": a(STD)}, "items": {"addr": a(ITEMS), "stride": ISTRIDE, "count": 12}}
     if createmon:
         rt["createmon_native"] = {"addr": createmon}
+    if static_special:
+        rt["static_mon_special"] = {"addr": static_special}
     return SimpleNamespace(
         rom_id="x", rom=b.rom(), profile=SimpleNamespace(rom_tables=rt), tables=FakeTables(),
         report=Report(),
@@ -237,7 +239,97 @@ def test_scan_unresolved_var_reported_with_id():
     b.events(objs=[obj(1, 2, 2, 0x300)])
     sc = S.Scanner(ctx_for(b, [mi(events=EV)], createmon=CREATEMON))
     sc.scan_map(sc.ctx.data["maps"][0])
-    assert sc.events == [] and list(sc.unresolved) == ["createmon species/level through unresolved var 0x800d"]
+    assert sc.events == []
+    assert [(m, r.split(":")[0]) for m, _a, r in sc.unresolved] == \
+        [("0.0", "createmon species/level from unresolved var 0x800d")]
+
+
+def sv(var, val):
+    return b"\x16" + struct.pack("<HH", var, val)
+
+
+def static_script(species, level, item=0, special=0x1E1):
+    return sv(0x8004, species) + sv(0x8005, level) + sv(0x8006, item) + b"\x25" + struct.pack("<H", special)
+
+
+def test_find_static_mon_special_by_shape():
+    b = B()
+    off = 0x300
+    for sp in (144, 145, 146, 150, 151, 243):                   # 6 distinct species, levels 1..100
+        b.put(off, static_script(sp, 50))
+        off += 0x20
+    for i in range(6):                                          # another special: always species 2
+        b.put(off, static_script(2, 1, 0, 0x0EA))
+        off += 0x20
+    t = S.find_static_mon_special(b.rom())
+    assert t["addr"] == 0x1E1
+    b2 = B()
+    for i in range(6):
+        b2.put(0x300 + 0x20 * i, static_script(2, 1, 0, 0x0EA))
+    assert S.find_static_mon_special(b2.rom()) is None
+
+
+def test_scan_static_mon_via_special_with_item():
+    b = B()
+    b.put(0x300, static_script(150, 70, 4) + b"\x02")
+    b.events(objs=[obj(1, 2, 2, 0x300)])
+    ev = of(ctx_for(b, [mi(events=EV)], static_special=0x1E1), "static_mon")
+    assert [(e["species"], e["species_name"], e["level"], e["item"]) for e in ev] == [(150, "Mon150", 70, 4)]
+    assert "choice" not in ev[0]
+
+
+def test_scan_random_gift_item_emits_each_choice():
+    b = B()
+    # random 3; addvar VAR_RESULT, 5; giveitem VAR_RESULT -> items 5, 6, 7
+    rnd = [op for op, v in S.load_cmds().items() if v["name"] == "random"][0]
+    add = [op for op, v in S.load_cmds().items() if v["name"] == "addvar"][0]
+    b.put(0x300, bytes([rnd]) + struct.pack("<H", 3) + bytes([add]) + struct.pack("<HH", 0x800D, 5)
+          + setvar2(0x800D, 1) + b"\x09\x00\x02")
+    b.events(objs=[obj(1, 4, 4, 0x300)])
+    ev = of(ctx_for(b, [mi(events=EV)]), "gift_item")
+    assert sorted(e["item"] for e in ev) == [5, 6, 7] and all(e["choice"] for e in ev)
+
+
+def test_scan_var_set_on_several_paths_is_unresolved():
+    b = B()
+    # compare VAR_RESULT,1; goto_if ne -> L (skipping the setter); setorcopyvar VAR_RESULT, 9; L: giveitem VAR_RESULT
+    cmp_op = [op for op, v in S.load_cmds().items() if v["name"] == "compare_var_to_value"][0]
+    gif = [op for op, v in S.load_cmds().items() if v["name"] == "goto_if"][0]
+    setv = b"\x1a" + struct.pack("<HH", 0x800D, 9)
+    pre = bytes([cmp_op]) + struct.pack("<HH", 0x800D, 1) + bytes([gif, 5]) + struct.pack("<I", a(0x300 + 5 + 6 + len(setv)))
+    b.put(0x300, pre + setv + setvar2(0x800D, 1) + b"\x09\x00\x02")
+    b.events(objs=[obj(1, 4, 4, 0x300)])
+    sc = S.Scanner(ctx_for(b, [mi(events=EV)]))
+    sc.scan_map(sc.ctx.data["maps"][0])
+    assert sc.events == [] and "0x800d" in sc.unresolved[0][2]
+
+
+def _dispatcher_script(base):
+    """special; waitstate; special; then >= 8 compare VAR_RESULT / goto_if pairs, each giving an item."""
+    cmp_op = [op for op, v in S.load_cmds().items() if v["name"] == "compare_var_to_value"][0]
+    gif = [op for op, v in S.load_cmds().items() if v["name"] == "goto_if"][0]
+    ws = [op for op, v in S.load_cmds().items() if v["name"] == "waitstate"][0]
+    body = b"\x25" + struct.pack("<H", 0x228) + bytes([ws]) + b"\x25" + struct.pack("<H", 0x229)
+    branches = []
+    off = base + len(body) + 8 * 11 + 1
+    for k in range(8):
+        body += bytes([cmp_op]) + struct.pack("<HH", 0x800D, k) + bytes([gif, 1]) + struct.pack("<I", a(off))
+        branches.append(setvar2(k + 1, 1) + b"\x09\x00\x02")
+        off += len(branches[-1])
+    return body + b"\x02" + b"".join(branches)
+
+
+def test_code_entry_dispatcher_gifts_are_tagged_forbidden():
+    b = B()
+    script = _dispatcher_script(0x300)
+    b.put(0x300, script)
+    b.put(0x900, setvar2(3, 1) + b"\x09\x00\x02")                   # a plain gift elsewhere
+    b.events(objs=[obj(1, 4, 4, 0x300), obj(2, 5, 5, 0x900)])
+    ev = of(ctx_for(b, [mi(events=EV)]), "gift_item")
+    tagged = [e for e in ev if e.get("forbidden")]
+    assert len(tagged) == 8 and {e["forbidden"] for e in tagged} == {"cheat_code"}
+    plain = [e for e in ev if not e.get("forbidden")]
+    assert [e["object_id"] for e in plain] == [2]
 
 
 def test_trainer_maps_many_and_none():
@@ -267,7 +359,7 @@ def test_seaglass_scan():
 
     profile = load_profile(SEAGLASS)
     rt = profile.rom_tables
-    if not {"std_scripts", "createmon_native", "object_item_native"} <= set(rt):
+    if not {"std_scripts", "createmon_native", "object_item_native", "static_mon_special"} <= set(rt):
         pytest.skip("run `nuz extract` to register the script anchors")
     rom = RomImage(ROM_FILE)
     ctx = ExtractCtx(SEAGLASS, rom, profile, RomTables(rom, profile), Report())
@@ -288,3 +380,13 @@ def test_seaglass_scan():
     shops = [e for e in ev if e["type"] == "shop"]
     assert shops and all(e["items"] for e in shops)
     assert any("tm_move" in e for e in ev)
+    statics = {e["species_name"] for e in ev if e["type"] == "static_mon"}
+    for legend in ("Articuno", "Zapdos", "Moltres", "Mewtwo", "Mew", "Raikou", "Entei", "Suicune",
+                   "Lugia", "Ho-Oh", "Celebi", "Latias", "Latios", "Jirachi", "Deoxys",
+                   "Regirock", "Rayquaza", "Kyogre", "Groudon"):
+        assert legend in statics, legend
+    forb = [e for e in ev if e.get("forbidden")]
+    assert forb and {e["forbidden"] for e in forb} == {"cheat_code"}
+    assert {e["map_name"] for e in forb} == {"Littleroot Town"}
+    free = {e["species_name"] for e in ev if e["type"] == "gift_mon" and not e.get("forbidden")}
+    assert {"Castform", "Pichu", "Beldum", "Anorith", "Lileep"} <= free

@@ -38,8 +38,12 @@ MS_MAX = 16
 TABLE_MAX = 64
 STD_OBTAIN_ITEM, STD_FIND_ITEM = 0, 1
 VAR_ITEM, VAR_AMOUNT = 0x8000, 0x8001
-LOOKBACK = 48                                    # bytes before a createmon to look for var setters
+LOOKBACK_CMDS = 12                               # commands before a use searched for var setters
+MAX_CHOICES = 40                                 # `random n` ranges up to this are expanded
+VAR_RESULT = 0x800D
+VAR_MON_SPECIES, VAR_MON_LEVEL, VAR_MON_ITEM = 0x8004, 0x8005, 0x8006
 SUSPECT_LOOKAHEAD = 4                          # commands after a native that must decode
+CODE_DISPATCH_MIN_BRANCHES = 8                   # compare-on-result branches of a code-entry dispatcher
 FLAG_LOOKAHEAD = 12                              # commands after a giveitem searched for setflag
 MART_MAX = 128
 CREATEMON_RE = re.compile(rb"\x23(....)\x00\x06", re.S)
@@ -89,6 +93,34 @@ def find_object_item_native(rom: RomImage) -> dict | None:
     return None
 
 
+STATIC_MON_RE = re.compile(rb"\x16\x04\x80(..)\x16\x05\x80(..)\x16\x06\x80(..)\x25(..)", re.S)
+
+
+def find_static_mon_special(rom: RomImage) -> dict | None:
+    """The `special` that sets up a scripted wild battle from VAR_0x8004 species, 0x8005 level,
+    0x8006 item. Found by shape: `setvar 0x8004,A; setvar 0x8005,B; setvar 0x8006,C; special S`
+    where, for one S, there are >= 5 uses with >= 5 distinct species, almost all with a level of
+    1..100 (other specials that take those vars use one or two species or small counters).
+    `addr` holds the special id."""
+    data = rom.bytes_at(ROM_BASE, len(rom))
+    uses: dict[int, list[tuple[int, int]]] = {}
+    for m in STATIC_MON_RE.finditer(data):
+        sp, lv, _it, spec = (struct.unpack("<H", g)[0] for g in m.groups())
+        uses.setdefault(spec, []).append((sp, lv))
+    best = None
+    for spec, us in uses.items():
+        ok = [u for u in us if 0 < u[0] < 2048 and 1 <= u[1] <= 100]
+        if len(us) >= 5 and len(ok) >= 0.9 * len(us) and len({u[0] for u in ok}) >= 5:
+            if best is None or len(us) > len(uses[best]):
+                best = spec
+    if best is None:
+        return None
+    n = len(uses[best])
+    return {"addr": best, "evidence": [
+        f"special {best:#x} follows `setvar 0x8004 species; setvar 0x8005 level; setvar 0x8006 item` "
+        f"in {n} places with {len({u[0] for u in uses[best]})} distinct species"]}
+
+
 def find_std(rom: RomImage) -> dict | None:
     t = find_std_scripts(rom)
     return None if t is None else dict(t, addr=int(t["addr"], 0))
@@ -117,16 +149,25 @@ class Scanner:
         on = rt.get("object_item_native")
         self.obj_item_native = _addr(on["addr"]) if on else None
         self.item_bound = on.get("item_bound") if on else None
+        ss = rt.get("static_mon_special")
+        self.static_special = _addr(ss["addr"]) if ss else None
         self.trainers = {t["id"]: t for t in ctx.data.get("trainers", [])}
         self.tm = tm_moves(ctx.rom, ctx.tables) if "items" in rt else {}
         self.events: list[dict] = []
         self.trainer_maps: dict[int, list[str]] = {}
         self.unknown_ops: dict[int, list] = {}      # op -> [addrs set, example (map, addr)]
         self.native_calls: dict[int, list] = {}
+        self._call_targets: set[int] = set()
+        self._jumpers: dict[int, list[Cmd]] = {}
+        self._budget = 0
+        self._in_dispatcher = False
+        self.forbidden_unresolved: Counter = Counter()
+        self._why = ""
         self.suspect: dict[int, list] = {}          # native -> [places set, example (map, addr)]
         self.bad_ptrs: list[tuple[str, int, str]] = []
         self.errors: list[tuple[str, str]] = []
-        self.unresolved: Counter = Counter()
+        self.unresolved: list[tuple[str, int, str]] = []
+        self.counts: Counter = Counter()
         self.seen_keys: set = set()
 
     # -- naming -------------------------------------------------------------------------
@@ -222,26 +263,95 @@ class Scanner:
             pc += c.length
         return None
 
-    def _var_value(self, by_addr: dict[int, Cmd], cmd: Cmd, var: int, arg_idx: int = 1) -> int | None:
-        """Value last put into `var` in the LOOKBACK bytes before `cmd` (setvar/setorcopyvar)."""
-        for off in range(1, LOOKBACK):
-            c = by_addr.get(cmd.addr - off)
-            if c is not None and c.name in ("setvar", "setorcopyvar") and c.args[0] == var \
-                    and c.addr + c.length <= cmd.addr:
-                return c.args[1]
-        return None
+    def _prev(self, by_addr: dict[int, Cmd]) -> dict[int, Cmd]:
+        return {c.addr + c.length: c for c in by_addr.values()}
 
-    def _mon_arg(self, by_addr, cmd, v: int):
-        if v >= 0x4000:
-            r = self._var_value(by_addr, cmd, v)
-            return r if r is not None and r < 0x4000 else None
-        return v
+    def _resolve(self, prev: dict[int, Cmd], at: int, v: int) -> list[int] | None:
+        """Values `v` can hold just before the command at `at`, as a sorted list: a literal; or,
+        for a variable, what the decoded commands leading to `at` put there (setvar / setorcopyvar
+        / copyvar, `addvar` offsets, `random n` on VAR_RESULT = n outcomes), following fall-through
+        and every goto/goto_if into a join point, at most LOOKBACK_CMDS commands back. None (and
+        `self._why`) when a path cannot be told: a specialvar/call result, a subroutine entry,
+        too many outcomes, or no setter within reach. Decoded commands only, never the ROM bytes."""
+        if v < 0x4000:
+            return [v]
+        self._budget = 400
+        r = self._before(prev, at, v, LOOKBACK_CMDS, {})
+        return None if r is None else sorted(r)
+
+    def _before(self, prev, at: int, v: int, depth: int, memo: dict) -> set[int] | None:
+        key = (at, v)
+        if key in memo:
+            return memo[key]
+        self._budget -= 1
+        if depth <= 0 or self._budget <= 0:
+            self._why = "no setter within reach (set on another path)"
+            return None
+        out: set[int] = set()
+        if at in self._call_targets:
+            self._why = "subroutine entered by call"
+            return None
+        preds: list[tuple[Cmd, bool]] = []          # (command, falls into `at`)
+        p = prev.get(at)
+        if p is not None and p.name not in ("goto", "end", "return", "gotostd", "endram", "returnram"):
+            preds.append((p, True))
+        preds += [(j, False) for j in self._jumpers.get(at, [])]
+        if not preds:
+            self._why = "no setter within reach (set on another path)"
+            return None
+        for p, falls in preds:
+            r = self._effect(prev, p, v, depth, memo) if falls else \
+                self._before(prev, p.addr, v, depth - 1, memo)
+            if r is None:
+                memo[key] = None
+                return None
+            out |= r
+            if len(out) > MAX_CHOICES:
+                self._why = f"more than {MAX_CHOICES} possible values"
+                memo[key] = None
+                return None
+        memo[key] = out
+        return out
+
+    def _effect(self, prev, p: Cmd, v: int, depth: int, memo: dict) -> set[int] | None:
+        """Values of `v` after command `p` (which falls through)."""
+        n = p.name
+        if n in ("setvar", "setorcopyvar", "copyvar") and p.args[0] == v:
+            src = p.args[1]
+            if n == "setvar" or (n == "setorcopyvar" and src < 0x4000):
+                return {src}
+            if src == v:
+                return self._before(prev, p.addr, v, depth - 1, memo)
+            return self._before(prev, p.addr, src, depth - 1, memo)
+        if n == "addvar" and p.args[0] == v:
+            r = self._before(prev, p.addr, v, depth - 1, memo)
+            return None if r is None else {x + p.args[1] for x in r}
+        if n == "random" and v == VAR_RESULT:
+            if 0 < p.args[0] <= MAX_CHOICES:
+                return set(range(p.args[0]))
+            self._why = f"random {p.args[0]} has too many outcomes"
+            return None
+        if n == "specialvar" and p.args[0] == v:
+            self._why = f"set by specialvar {p.args[1]:#x}"
+            return None
+        if v == VAR_RESULT and n in ("callstd", "call", "callnative", "special", "specialvar"):
+            self._why = f"VAR_RESULT may be overwritten by {n}"
+            return None
+        return self._before(prev, p.addr, v, depth - 1, memo)
 
     def _scan_script(self, m, origin: dict, entry: int) -> None:
         res = self._walk(m, entry)
         by_addr = {c.addr: c for c in res.cmds}
         mapid = f"{m.group}.{m.num}"
         blocked = self._blocked(mapid, res, by_addr)
+        prev = self._prev(by_addr)
+        self._call_targets = {c.args[-1] for c in res.cmds if c.name in ("call", "call_if")}
+        self._jumpers = {}
+        for c in res.cmds:
+            if c.name in ("goto", "goto_if"):
+                self._jumpers.setdefault(c.args[-1], []).append(c)
+        self._in_dispatcher = self._is_code_dispatcher(res)
+        forb = {"forbidden": "cheat_code"} if self._in_dispatcher else {}
         for c in res.cmds:
             n = c.name
             if c.addr in blocked:
@@ -251,7 +361,7 @@ class Scanner:
                 for tid in ids:
                     t = self.trainers.get(tid)
                     if t is None:
-                        self.unresolved["trainerbattle id not in trainer table"] += 1
+                        self._unres(mapid, c.addr, f"trainerbattle id {tid} not in the trainer table")
                         continue
                     lst = self.trainer_maps.setdefault(tid, [])
                     if mapid not in lst:
@@ -274,32 +384,38 @@ class Scanner:
                     self._emit(m, origin, "item_ball", (c.addr,), flag=origin.get("flag"),
                                **self._item(item, qty or 1))
                     continue
-                if item >= 0x4000 or qty >= 0x4000:
-                    item = self._var_value(by_addr, s0, item) if item >= 0x4000 else item
-                    qty = self._var_value(by_addr, s0, qty) if qty >= 0x4000 else qty
-                    if item is None or qty is None:
-                        bad = s0.args[1] if item is None else s1.args[1]
-                        self.unresolved[f"item/quantity given through unresolved var {bad:#06x}"] += 1
-                        continue
-                if c.args[0] == STD_FIND_ITEM and origin["source"] == "object":
-                    self._emit(m, origin, "item_ball", (c.addr,), flag=origin.get("flag"),
-                               **self._item(item, qty))
-                else:
-                    f = {"flag": self._after_flag(by_addr, c)}
-                    if f["flag"] is None:
-                        f = {}
-                    self._emit(m, origin, "gift_item", (c.addr,), **self._item(item, qty), **f)
+                items = self._resolve(prev, s0.addr, item)
+                qtys = self._resolve(prev, s1.addr, qty)
+                if items is None or qtys is None or len(items) * len(qtys) > MAX_CHOICES:
+                    bad = item if items is None else qty
+                    self._unres(mapid, c.addr, f"item/quantity from unresolved var {bad:#06x}: {self._why}")
+                    continue
+                choice = {"choice": True} if len(items) * len(qtys) > 1 else {}
+                for item in items:
+                    for qty in qtys:
+                        if c.args[0] == STD_FIND_ITEM and origin["source"] == "object":
+                            self._emit(m, origin, "item_ball", (c.addr, item, qty),
+                                       flag=origin.get("flag"), **self._item(item, qty), **choice)
+                        else:
+                            f = {}
+                            fl = self._after_flag(by_addr, c)
+                            if fl is not None:
+                                f["flag"] = fl
+                            self._emit(m, origin, "gift_item", (c.addr, item, qty),
+                                       **self._item(item, qty), **choice, **f, **forb)
             elif n == "pokemart":
                 items = self._mart(m, c.args[0])
                 if items is not None:
                     self._emit(m, origin, "shop", (c.addr,), items=[self._item(i) for i in items])
             elif n == "callnative" and c.args[0] == self.createmon:
-                self._createmon(m, origin, by_addr, c)
+                self._createmon(m, origin, prev, c, mapid, forb)
             elif n == "setwildbattle":
                 sp, lv, it = c.args[0], c.args[1], c.args[2]
                 f = {"item": it, "item_name": self._name("item", it)} if it else {}
                 self._emit(m, origin, "static_mon", (c.addr,), species=sp,
                            species_name=self._name("species", sp), level=lv, **f)
+            elif n == "special" and self.static_special is not None and c.args[0] == self.static_special:
+                self._special_mon(m, origin, prev, c, mapid)
             elif n == "setflag" and c.args[0] in BADGE_FLAGS:
                 self._emit(m, origin, "badge", (c.args[0],), badge=BADGE_FLAGS[c.args[0]],
                            flag=c.args[0])
@@ -320,23 +436,61 @@ class Scanner:
         self._bad(m, "pokemart list without terminator", ptr)
         return None
 
-    def _createmon(self, m, origin, by_addr, c: Cmd) -> None:
+    def _unres(self, mapid: str, addr: int, reason: str) -> None:
+        if self._in_dispatcher:      # forbidden machinery: one aggregated line per map
+            self.forbidden_unresolved[mapid] += 1
+            return
+        self.unresolved.append((mapid, addr, reason))
+
+    def _createmon(self, m, origin, prev, c: Cmd, mapid: str, forb: dict) -> None:
         d = c.addr + 5
-        side, slot = self.rom.u8(d), self.rom.u8(d + 1)
-        sp = self._mon_arg(by_addr, c, self.rom.u16(d + 2))
-        lv = self._mon_arg(by_addr, c, self.rom.u16(d + 4))
-        flags = self.rom.u32(d + 6)
-        if sp is None or lv is None:
-            bad = self.rom.u16(d + 2) if sp is None else self.rom.u16(d + 4)
-            self.unresolved[f"createmon species/level through unresolved var {bad:#06x}"] += 1
+        side = self.rom.u8(d)
+        raw_sp, raw_lv, flags = self.rom.u16(d + 2), self.rom.u16(d + 4), self.rom.u32(d + 6)
+        sps, lvs = self._resolve(prev, c.addr, raw_sp), self._resolve(prev, c.addr, raw_lv)
+        if sps is None or lvs is None or len(sps) * len(lvs) > MAX_CHOICES:
+            bad = raw_sp if sps is None else raw_lv
+            self._unres(mapid, c.addr, f"createmon species/level from unresolved var {bad:#06x}: {self._why}")
             return
         f = {}
         if flags & 1:
             item = self.rom.u16(d + 10)
             f = {"item": item, "item_name": self._name("item", item)}
         kind = "gift_mon" if side == 0 else "static_mon"
-        self._emit(m, origin, kind, (c.addr,), species=sp, species_name=self._name("species", sp),
-                   level=lv, **f)
+        choice = {"choice": True} if len(sps) * len(lvs) > 1 else {}
+        for sp in sps:
+            for lv in lvs:
+                self._emit(m, origin, kind, (c.addr, sp, lv), species=sp,
+                           species_name=self._name("species", sp), level=lv, **f, **choice,
+                           **(forb if kind == "gift_mon" else {}))
+
+    def _special_mon(self, m, origin, prev, c: Cmd, mapid: str) -> None:
+        """`setvar 0x8004 species; setvar 0x8005 level; setvar 0x8006 item; special <static>`:
+        the legendary / event encounters (the special sets up the wild mon, a later special starts
+        the battle)."""
+        vals = [self._resolve(prev, c.addr, v) for v in (VAR_MON_SPECIES, VAR_MON_LEVEL, VAR_MON_ITEM)]
+        # the three setvars sit right before the special; resolving each through the others is fine
+        if any(v is None for v in vals) or len(vals[0]) * len(vals[1]) > MAX_CHOICES:
+            self._unres(mapid, c.addr, f"static-mon special: species/level/item unresolved: {self._why}")
+            return
+        sps, lvs, its = vals
+        choice = {"choice": True} if len(sps) * len(lvs) * len(its) > 1 else {}
+        for sp in sps:
+            for lv in lvs:
+                for it in its:
+                    f = {"item": it, "item_name": self._name("item", it)} if it else {}
+                    self._emit(m, origin, "static_mon", (c.addr, sp, lv, it), species=sp,
+                               species_name=self._name("species", sp), level=lv, **f, **choice)
+
+    def _is_code_dispatcher(self, res) -> bool:
+        """A script that opens a text-entry screen and dispatches on what was typed: a
+        `special; waitstate; special` sequence (open the screen, then check the entry) followed by
+        a long compare/branch chain on VAR_RESULT. Gifts reached from such a script come from the
+        code-entry machinery (GameCube codes), which challenge runs forbid."""
+        cs = sorted(res.cmds, key=lambda c: c.addr)
+        has_entry = any(a.name == "special" and b.name == "waitstate" and d.name == "special"
+                        for a, b, d in zip(cs, cs[1:], cs[2:]))
+        n_cmp = sum(1 for c in cs if c.name == "compare_var_to_value" and c.args[0] == VAR_RESULT)
+        return has_entry and n_cmp >= CODE_DISPATCH_MIN_BRANCHES
 
     # -- map ----------------------------------------------------------------------------
     def _origin(self, n: int, source: str, script: int, **kw) -> dict:
@@ -398,7 +552,7 @@ class Scanner:
                     self._emit(m, org, "hidden_item", (i,), hidden_item_id=hid,
                                flag=FLAG_HIDDEN_ITEMS_START + hid, **self._item(item))
                 elif kind != BG_SECRET_BASE:
-                    self.unresolved[f"bg event kind {kind}"] += 1
+                    self._unres(f"{m.group}.{m.num}", a, f"bg event kind {kind}")
 
     def _scan_map_scripts(self, m) -> None:
         r = self.rom
@@ -467,8 +621,20 @@ def step_scripts(ctx) -> None:
                        "(following bytes do not decode)" if nat in sc.suspect else ""))
     for mapid, ptr, what in sc.bad_ptrs:
         r.undecoded("map pointer", ptr, f"map {mapid}: {what} outside the ROM")
-    for what, n in sorted(sc.unresolved.items()):
-        r.undecoded("script value", 0, f"{what}: {n}")
+    for mapid, addr, why in sc.unresolved:
+        r.undecoded("script value", addr, f"map {mapid}: {why}")
+    for mapid, n in sorted(sc.forbidden_unresolved.items()):
+        r.undecoded("script value", 0, f"map {mapid}: {n} gifts in the cheat-code dispatcher have a "
+                                       "species/item chosen by a compare chain on the typed code "
+                                       "(forbidden in challenge runs, not decoded)")
+    tagged = [e for e in events if e.get("forbidden")]
+    if tagged:
+        r.table("scripts forbidden", {"events tagged cheat_code": len(tagged),
+                                      "by type": dict(Counter(e["type"] for e in tagged)),
+                                      "maps": sorted({e["map"] for e in tagged}),
+                                      "evidence": ["scripts that open a text-entry screen "
+                                                   "(special; waitstate; special) and branch on the "
+                                                   "result in >= 8 compare/goto pairs"]})
     for mapid, err in sc.errors:
         r.check(f"scan map {mapid}", False, err)
     r.check("map scan covered every map", not sc.errors, f"{len(sc.errors)} maps failed")
