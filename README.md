@@ -41,6 +41,14 @@ the ROM profile). Tools: `get_state(detail=False)` (mode, map, position, party, 
 `press_buttons(seq)` (raw keys, returns the new state). It refuses to run if the loaded ROM's
 fingerprint doesn't match the profile.
 
+Goal tools (each returns `{status, reason, ...}`):
+- `walk_to(x, y, avoid_grass=True)` walks to a tile, re-planning; warp tiles and off-map edge tiles change maps.
+- `interact(direction=None)` faces a direction, presses A and advances the dialogue.
+- `advance_dialog()` presses through open dialogue until it closes or a prompt opens.
+- `choose(option)` picks a 0-based option in the open prompt menu.
+
+`get_state(detail=True)` adds `objects`, `text` and, in overworld/dialogue, map `exits`.
+
 ## Tests
 
 `uv run pytest` runs the offline suite. `uv run pytest -m live` needs mGBA running with the
