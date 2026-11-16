@@ -294,7 +294,46 @@
 - [ ] **Step 2:** Run, implement, run. Expected: PASS. **Live (controller):** a wild battle on Route 101, played to a win with `battle_turn({"move": 0})` turns only.
 - [ ] **Step 3:** Commit `feat: battle_turn and catch`.
 
-### Task 8: MCP battle tools and the M3 exit check
+### Task 8: Battle conditions tracker (every ROM, no reliance on a hack's info screen)
+
+**Why (D-063):** in a Nuzlocke, the pipeline needs the full battle state that a good hack shows on an info screen (SoulGold v1.2.1's Battle Status Info is the reference list), and most ROMs don't have one. So the pipeline builds it from memory and battle text for every ROM. Research notes: `.superpowers/sdd/2026-11-16-m3-battle-calc/battle-conditions-research.md`.
+
+**Files:**
+- Create: `pipeline/battle/conditions.py` (the tracker and the `Conditions` model), `tests/test_conditions.py`
+- Modify: `pipeline/battle/state.py` (full `status2` decode; `BattleState.conditions`), `pipeline/battle/field.py` (Task 7's FieldTracker becomes part of the conditions tracker, or feeds it), `pipeline/battle/mechanics.py` and `pipeline/battle/preview.py` (they consume the conditions), `pipeline/battle/actor.py` (it feeds every battle line to the tracker and counts turns)
+
+**Interfaces:**
+- **The tracked set is the target list in the research notes, for each side or battler:**
+  - **Hazards:** Spikes (layers 1–3), Toxic Spikes (1–2), Stealth Rock, Sticky Web, Steelsurge.
+  - **Side effects with turns left:** Reflect, Light Screen, Aurora Veil, Tailwind, Safeguard, Mist, Lucky Chant, and the Pledge effects (Rainbow, Sea of Fire, Swamp).
+  - **Field with turns left:** weather, terrain, Trick Room, Gravity, Wonder Room, Magic Room, Ion Deluge, Fairy Lock, Water Sport, Mud Sport.
+  - **Volatiles per battler:**
+    - with turns or counts: Confusion, Taunt, Encore (and the move), Disable (and the move), Perish count, Drowsy (Yawn), Uproar, Bound (and turns), Heal Block, Embargo, Magnet Rise, Telekinesis, Charge, Throat Chop, Laser Focus, Syrup Bomb
+    - without counts: Infatuation, Leech Seed, Torment, Curse, Nightmare, Can't escape, Substitute (and its HP when known), Ingrain, Aqua Ring, Salt Cure, Octolock, Gastro Acid, Smack Down, Focus Energy, Dragon Cheer, Tar Shot, Power Trick, No Retreat, Imprison, Bide, Recharging, Transformed, Destiny Bond, Minimize, Defense Curl, Foresight/Miracle Eye
+  - **Also:** the turn number, each side's last move used (for choice lock and Encore), and a choice lock (Choice item plus the first move used since switching in).
+- **Sources, in order of trust:**
+  1. **RAM that's already decoded:** `status1` and **all** `status2` bits (D-054 constants: confusion turns, flinch, uproar turns, torment, bide, lock-confuse, multiple turns, wrapped, powder, infatuation, defense curl, transformed, recharge, rage, substitute, destiny bond, escape prevention, nightmare, cursed, foresight, dragon cheer, focus energy). This is free, because `gBattleMons` is already read.
+  2. **Discovered RAM, when the profile has it:** `gStatuses3`, `gStatuses4`, `gDisableStructs`, `gSideStatuses`/`gSideTimers`, `gFieldStatuses`/`gFieldTimers`, `gBattleWeather`, and the turn counter. These are found later (point 3 below). Until then, this tier is skipped.
+  3. **Battle text:** every start, end and count line for the set above ("…was seeded!", "…fell for the taunt!", "…received an encore!", "…'s X was disabled!", "Pointed stones float…", "Spikes were scattered…", "…perish count fell to 2.", "…grew drowsy!", "…was squeezed by…", "…can no longer escape!", "…is being sapped by Leech Seed!", the "wore off" and "is no longer…" lines, "…can't use X after the taunt!", and so on). Every phrase is confirmed against the ROM's battle string table, and unconfirmed ones are kept as fallbacks. Turn counts are kept by the tracker from the known durations, flagged "≈" when an item or ability could change them.
+  - Each tracked item carries `source: "ram"|"text"`. A switch-out clears the battler's volatiles (except Baton Pass, which the text shows), and a new battle resets everything.
+- **What the conditions change:**
+  - **Legal moves** (mechanics and preview): Taunt blocks status moves, Encore allows only its move, Disable bans its move, Torment bans repeating the last move, Imprison blocks shared moves, Heal Block blocks healing moves, Throat Chop blocks sound moves, Gravity blocks flying moves, and a choice lock allows only its move. Blocked rows say why.
+  - **Immunities and accuracy:** Magnet Rise and Telekinesis give Ground immunity; Smack Down, Gravity and Ingrain take it away. Gravity multiplies accuracy by 5/3, Telekinesis makes moves always hit, Foresight and Miracle Eye drop the immunities, and Minimize affects moves that double damage against it.
+  - **Calc field:** Gravity, Wonder Room, Magic Room, Ion Deluge and the sports go to @smogon/calc where its `Field` supports them; anything else is noted in `notes`.
+  - **End-of-turn line for each side:** the predicted HP change from weather chip, burn, poison or bad poison (with its counter), Leech Seed (the drain and the heal), Curse, Nightmare, Bound, Salt Cure, Aqua Ring, Ingrain, Leftovers or Black Sludge, and Grassy Terrain. It shows "HP after this turn" and countdown warnings (Perish 1 → faints at the end of the turn; Drowsy → falls asleep at the end of the turn; Encore or Taunt ending).
+  - **Switch options:** hazard damage on entry (Stealth Rock through the ROM type chart; Spikes by layers for grounded Pokémon; Toxic Spikes poisons, and a grounded Poison type absorbs them; Sticky Web lowers Speed).
+- **Discovery hook (opportunistic, live):** when the tracker sees a start line whose RAM home isn't known yet, it records a snapshot pair (before and after that text) in the run's `discovery_queue.jsonl`. `nuz discover <rom> --only conditions` later diffs the queued pairs against expansion priors (declaration order next to `gBattleMons`), and records `gStatuses3`, `gDisableStructs`, `gSideStatuses`, `gSideTimers`, `gFieldStatuses`, `gFieldTimers` and `gBattleWeather` when one candidate fits the bit or timer the text implies. RAM then takes over from text for that item.
+- [ ] **Step 1:** Write failing tests:
+  - `test_status2_full_decode`
+  - `test_text_hazards_layers`, `test_text_volatiles_start_end_counts`, `test_switch_clears_volatiles`, `test_turn_counter`
+  - `test_taunt_encore_disable_torment_legal_moves`, `test_choice_lock`, `test_magnet_rise_smack_down_gravity_ground`
+  - `test_end_of_turn_line` (Leech Seed plus toxic counter plus sand), `test_perish_and_yawn_warnings`
+  - `test_switch_in_hazard_damage` (Stealth Rock ×4 weakness = 50%)
+  - `test_ram_beats_text`, `test_discovery_queue_written`
+- [ ] **Step 2:** Run, implement, run. Expected: PASS. **Live (controller):** in the M3 exit check, the rival's Growl (stages) and any condition seen show up in `battle_preview`'s conditions block.
+- [ ] **Step 3:** Commit `feat: battle conditions tracker`.
+
+### Task 9: MCP battle tools and the M3 exit check
 
 **Files:**
 - Modify: `pipeline/mcp_server.py`, `README.md`
