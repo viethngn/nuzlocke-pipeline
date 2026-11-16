@@ -35,6 +35,7 @@ class Profile:
     battle_signatures: dict = field(default_factory=dict)
     mechanics: dict = field(default_factory=dict)
     verified: bool = False
+    area_order: dict = field(default_factory=dict)
 
 
 def make_fingerprint(rom_path: Path, offset: int = 0x100000) -> dict:
@@ -45,7 +46,7 @@ def make_fingerprint(rom_path: Path, offset: int = 0x100000) -> dict:
 
 
 def to_dict(p: Profile) -> dict:
-    return {
+    d = {
         "rom_id": p.rom_id,
         "sha1": p.sha1,
         "base": p.base,
@@ -63,6 +64,9 @@ def to_dict(p: Profile) -> dict:
             for n, s in p.symbols.items()
         },
     }
+    if p.area_order:
+        d["area_order"] = p.area_order
+    return d
 
 
 def from_dict(d: dict) -> Profile:
@@ -87,6 +91,7 @@ def from_dict(d: dict) -> Profile:
         battle_signatures=dict(d.get("battle_signatures", {})),
         mechanics=dict(d.get("mechanics", {})),
         verified=bool(d.get("verified", False)),
+        area_order=dict(d.get("area_order", {})),
     )
 
 
