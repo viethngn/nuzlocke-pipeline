@@ -1,6 +1,6 @@
 # Profile report: seaglass-3.0-b9f4d332
 
-base `pokeemerald-expansion`, layout `expansion`, verified: False
+base `pokeemerald-expansion`, layout `expansion`, verified: True
 
 | symbol | address | vanilla | diff | evidence |
 |---|---|---|---|---|
