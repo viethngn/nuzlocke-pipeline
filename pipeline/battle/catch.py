@@ -131,6 +131,11 @@ class CatchMixin:
             retries.append("select A repeated (dropped)")
         self._wait(call, ITEM_MENU_SETTLE)
         for attempt in range(USE_TRIES):
+            s = self._screen()
+            if s.cb2 != bag_cb2:
+                break                   # a late-opening menu took the last select A as USE: no blind A
+            if not in_menu(s):
+                return self._catch_desync(call, st, "unknown bag screen before USE" + self._retry_note(retries))
             self._tap(call, "A")                                      # USE (first entry of the item menu)
             waited = 0
             while True:

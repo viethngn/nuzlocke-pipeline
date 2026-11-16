@@ -320,3 +320,21 @@ def test_catch_changed_cursor_between_tries_does_not_retry():
     r = a.catch("Great Ball")
     assert r["reason"] == "menu_desync" and "cursor changed" in r["hint"], r
     assert f.keys().count("A") == 2
+
+
+def test_catch_late_menu_takes_the_retry_as_use_without_a_blind_a():
+    """The item menu opened between the last poll and the select retry, so the retry A was USE and
+    the bag closed: stop as a desync and press nothing on the battle text."""
+    f, a = mkc()
+    cnt = {"n": 0}
+
+    def on_a(fk):
+        cnt["n"] += 1
+        if fk.vals["pocket"] != 2:
+            return None
+        return None if cnt["n"] == 1 else "throw"   # 1st select dropped; the retry lands on USE
+    f.nodes["bag"]["on"]["A"] = on_a
+    r = a.catch("Great Ball")
+    assert r["reason"] == "menu_desync" and "left the bag" in r["hint"], r
+    assert f.presses.count(("bag", "A")) == 2 and ("bagsub", "A") not in f.presses
+    assert f.keys().count("A") == 1 + 2 and f.cur == "throw"   # BAG + 2 selects; nothing on the text
