@@ -509,3 +509,15 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** 3 live runs on Route 101: Wurmple Lv2, Sentret Lv3 and Zigzagoon Lv2, each ended by RUN, with no move selected.
 - **Cost if wrong / revisit when:** if `gBattleMons` turns out to be a copy, HP won't update after damage. Task 4's live check confirms it.
 - **Refs:** 850701b, df795a4, 2179f73, f63d6d2
+
+### D-057 · 2026-11-16 · Battle reader checked live; Seaglass battle text flow
+- **By:** claude (live checks; a controller fix)
+- **Scope:** rom:seaglass-3.0-b9f4d332, milestone M3
+- **Decision:**
+  - `read_battle` was checked live against a wild Hoothoot Lv3. Names, HP, PP, stats, IVs, nature, gender, abilities, moves and stat stages are all correct: Growl showed as atk −1. `gBattleMons` is live data, not a copy: PP went 32→31 and HP 17→10→4→0 as the turns played.
+  - In battle, `prompt` comes from the controller (`battle_signatures.yes_no`, to be learned at the first real prompt) or from the prompt-text patterns (delete a move, stop learning, use next Pokémon, nickname). The overworld sMenu rule gave false prompts during battle text because sMenu is stale in battle.
+  - `read_battle(..., was_in_battle=True)` returns `ended` on the overworld callback. A plain read outside battle returns None.
+  - **Seaglass text flow:** almost every battle message waits for A ("Wild X appeared!", "Got away safely!", "fainted!", EXP, "grew to LV."). The level-up stats box takes 2 more A presses. "learned X!" is followed by the overworld. A learned move with a free slot asks nothing.
+  - **Seaglass ability changes seen:** Hoothoot Analytic/Keen Eye/Tinted Lens; Torchic Blaze/Defiant/Speed Boost; Sentret Run Away/Keen Eye/Fur Coat.
+  - **Lesson:** a polling loop of mine pressed A 3 times after the battle had ended (it was harmless here, since the player faced empty grass). Every A-advancing loop must stop as soon as the phase is `ended`, then wait for a stable overworld (R9). Task 7 tests this.
+- **Refs:** e67ff99, f4da2b0
