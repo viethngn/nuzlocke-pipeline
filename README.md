@@ -95,12 +95,12 @@ uv run nuz extract <rom-id> [--only maps|trainers|encounters|scripts|learnsets|s
 
 `--only` also runs the steps the chosen step depends on. Extraction is offline (it reads the ROM, no emulator) and never prompts. Output goes to `roms/<rom-id>/extracted/`:
 
-- `maps.json`: every map with its layout, connections and map section
+- `maps.json`: every map (group, number) with its map section and location name
 - `trainers.json`: trainer parties, classes and AI flags
 - `encounters.json`: wild encounter slots per map and method
 - `script_events.json`: decoded map scripts and the events they trigger
 - `learnsets.json`: level-up, TM/HM and tutor moves per species
-- `areas.json`: areas in play order, with the maps in each
+- `areas.json`: areas (one per location name) in an estimated story order you confirm, with their maps, encounters, gifts and items
 - `bosses.json`: gym leaders, rivals and other bosses, with level caps
 - `extraction_report.md`: checks, table sizes, undecoded items
 
