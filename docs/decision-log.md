@@ -258,3 +258,15 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Scope:** general
 - **Decision:** If the SaveBlock1 pointer isn't inside EWRAM (title screen, mid-load), `read_state` returns `mode="unknown"`, an empty party and zeroed position and frame, and skips the second round trip.
 - **Refs:** commit e0b6ff9
+
+### D-034 · 2026-11-16 · Tile rules ported from expansion 1.9.3
+- **By:** claude (Task 2 implementer, reviewed)
+- **Scope:** general
+- **Decision:**
+  - Moving in direction D from tile A to tile B is blocked if A blocks leaving in D, or B blocks entering from the opposite of D (`IsMetatileDirectionallyImpassable`).
+  - "Water" is exactly the set of behaviours with `TILE_FLAG_SURFABLE`, which includes currents, water doors and waterfalls.
+  - Arrow warps include the Abandoned Ship stairs (north) and the Shoal Cave entrance (south).
+  - Both metatile-attribute tables are read as 512 u16 values each.
+- **Why:** These are ported from the game source rather than guessed. Checked on vanilla Littleroot: 20×20, 3 warps, north connection to Route 101 (0,16).
+- **Cost if wrong / revisit when:** later expansion versions may store metatile attributes as u32. Check per hack (Seaglass is confirmed live in Task 3).
+- **Refs:** commit 5a354e1
