@@ -10,7 +10,8 @@
   },
   "mode_signatures": {
     "overworld": 135763857,
-    "battle": 134743369
+    "battle": 134743369,
+    "bag": 135588057
   },
   "hack_features": {},
   "rom_tables": {
@@ -113,7 +114,10 @@
       "status1": "inferred (zero at discovery): right after personality (header order)",
       "status2": "inferred (zero at discovery): right after status1 (header order)"
     },
-    "BattlePokemon.stride": 96
+    "BattlePokemon.stride": 96,
+    "Bag": {
+      "balls_pocket": 1
+    }
   },
   "battle_signatures": {
     "action_menu": 134597941,
@@ -290,6 +294,48 @@
       "size": 16,
       "evidence": [
         "u32 [0] is ROM pointer 0x0805CD35 in the action menu (also after B from the move menu) and 0x0805D5CD in the move menu, constant across 4 / 3 snapshots over 30 frames; [1] is a ROM pointer throughout; constant 0x080666D1 during the RUN text; 1 candidate(s) after narrowing"
+      ]
+    },
+    "sb1.bagPokeBalls": {
+      "addr": "0x00000740",
+      "size": 4,
+      "evidence": [
+        "u16 item id 1 (POK\u00e9 BALL) at SaveBlock1+0x740; quantity XOR key16 0xC110 == 5 (the in-game count); 2 candidate(s)"
+      ]
+    },
+    "sb2.encryptionKey": {
+      "addr": "0x000000AC",
+      "size": 4,
+      "evidence": [
+        "u32 at SaveBlock2+0xAC has low 16 bits 0xC110, the key that makes the ball quantity read 5; vanilla offset"
+      ]
+    },
+    "gBattleTypeFlags": {
+      "addr": "0x020002C0",
+      "size": 4,
+      "evidence": [
+        "u32 0x4 in a wild battle, 0xC (bit 3, BATTLE_TYPE_TRAINER, set) in a trainer battle; 3 candidate(s), nearest below gBattleMons chosen over 0x0201ACD0, 0x03007C78"
+      ]
+    },
+    "gBagPosition.pocket": {
+      "addr": "0x0200B0F1",
+      "size": 1,
+      "evidence": [
+        "battle bag: byte +/-1 on Right/Left and restored; structural: cursorPosition[pocket] == pocket+3+2*pocket (pocket 1); 2 pocket and 53 cursor candidate(s)"
+      ]
+    },
+    "gBagPosition.cursor": {
+      "addr": "0x0200B0F6",
+      "size": 2,
+      "evidence": [
+        "battle bag: byte +/-1 on Down/Up and restored; structural: cursorPosition[pocket] == pocket+3+2*pocket; 2 pocket and 53 cursor candidate(s)"
+      ]
+    },
+    "gBagPosition": {
+      "addr": "0x0200B0EC",
+      "size": 28,
+      "evidence": [
+        "structural: struct BagPosition base = pocket byte 0x0200B0F1 - 5; 2 pocket and 53 cursor candidate(s)"
       ]
     }
   }

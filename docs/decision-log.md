@@ -632,3 +632,64 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   - `--only bag` records `mode_signatures.bag` and `layouts.Bag.balls_pocket`. The pocket index can't be found from RAM alone, so the step asks a third question ("is the Poké Balls pocket showing?").
   - README isn't updated yet. Do it with the exit-check commit.
 - **Refs:** fdf7d4e
+
+### D-067 · 2026-11-16 · M3 exit check: rival won with preview + battle_turn only
+- **By:** claude (controller, live)
+- **Scope:** milestone M3, rom:seaglass-3.0-b9f4d332
+- **Decision:** The battle part of the M3 exit check passes. Four findings were fixed in 5072c36 (D-068).
+- **Why (evidence, live on run-001):**
+  - **Route.** Route 101 → Oldale (healed) → Route 103 with `walk_to` across connections. On the way there were two wild battles, with Zigzagoon Lv3 and Hoppip Lv4, and then the rival, MAY with Mudkip Lv5. All three were won with `battle_turn`, every move chosen from the preview.
+  - **Rolls.** Every damage roll fell inside the preview's range:
+    - Ember on Zigzagoon: 10/16, preview 9–12.
+    - Tackle: 3, preview 3–4.
+    - Ember on Hoppip: 14, preview 14–18.
+    - Absorb: 1.
+    - Scratch on Mudkip: 5, 5 and 6, preview 5–6.
+    - Mudkip's Tackle: 4 each, preview 4–5.
+  - **Blaze** at exactly 1/3 HP lifted Ember's preview from 15–20% to 25–30%.
+  - **Showdown parity.** The calc.pokemonshowdown.com page's own `calc` engine (gen 9, IVs, EVs and nature from RAM) matched exactly on rival turn 1:
+    - Scratch 5–6, guaranteed 4HKO.
+    - Ember 3–4, possible 5HKO.
+    - Tackle 4–5, 0.1% to 4HKO.
+  - **Growl** stages fed the calc: Scratch went from 31–44% to 25–31% after the foe's Growl.
+  - **Battle ends.** Each one waited for the stable overworld. The rival's post-battle dialogue stopped as dialogue and was not pressed through. Transient callback2 0x08179B31 was seen again after the battle, and 0x081E294D on leaving the bag after USE.
+  - **Text rendering.** The ROM writes the foe side as "Foe Mudkip" and the wild one as "Wild X". The trainer intro decodes as "�� TRAINER MAY": two undecoded bytes come before the trainer class. This is cosmetic and only shows in hints.
+- **Findings (fixed in D-068):**
+  - F1: stat stages were not shown anywhere.
+  - F2: the doc said % of current HP, but the numbers are % of max HP.
+  - F3: the trainer-flags rule was wrong.
+  - F4: the bag pocket and cursor rule was too loose.
+- **Not covered:**
+  - A = Yes / B = No at a battle prompt and `answer_prompt`: no prompt has appeared yet.
+  - `learn_move` live: no 4-move prompt yet.
+  - A `confirm_status2` event: none seen.
+  - `walk_to(avoid_grass=True)` crossed grass twice. The grass cost (3 per tile) is soft by design (M2), so this is not a bug.
+- **Cost if wrong / revisit when:** if a later battle rolls outside the preview, re-run the parity case for it.
+- **Refs:** 5072c36, `.superpowers/sdd/2026-11-16-m3-battle-calc/progress.md`
+
+### D-068 · 2026-11-16 · Trainer-flag and bag discovery rules fixed; Seaglass values recorded
+- **By:** claude (controller ruling, implementer fix, controller review)
+- **Scope:** milestone M3, general, rom:seaglass-3.0-b9f4d332
+- **Decision:**
+  - **`gBattleTypeFlags`.** A candidate is a u32 with bit 3 set in the trainer battle and the same value minus bit 3 in a wild battle. Two snapshots, wild then trainer; the overworld snapshot is dropped. On a tie, take the single candidate below `gBattleMons` within 0x1000 bytes.
+  - **Bag position.** The pocket byte must survive both Right/Left and Left/Right cycles. Cursor = pocket + 3 + 2 × pocket value: vanilla `struct BagPosition`, `cursorPosition[pocket]`. The pocket is read as a u8.
+  - **Preview.** Gets a `boosts` key with the non-zero stages. The doc says % of max HP.
+- **Why:**
+  - **Flags.** Live, the flags read 0x4 in a wild battle; bit 2 is set in every local battle. They read 0xC in the trainer battle, and the value persists into the overworld after a battle. The old rule (0 in the overworld and in the wild) gave 109 candidates. The new rule gives 3: 0x020002C0, 0x0201ACD0 and 0x03007C78. 0x020002C0 sits below gBattleMons (0x02000360), and live it reads 0x4 in a later wild battle.
+  - **Bag.** The bag graphics buffers (0x0202E000–0x02031FFF) cycle with the keys too. That gave 2 pocket and 53 cursor candidates; the structural pair leaves one.
+- **Seaglass values (all recorded live by `nuz discover --only trainer|bag`):**
+
+  | Symbol / value | Seaglass |
+  |---|---|
+  | `gBattleTypeFlags` | 0x020002C0 |
+  | `gBagPosition` | 0x0200B0EC |
+  | pocket byte | +5 = 0x0200B0F1 |
+  | cursor | 0x0200B0F6 |
+  | Poké Balls pocket | index 1 |
+  | `sb1.bagPokeBalls` | SaveBlock1+0x740 |
+  | `sb2.encryptionKey` | SaveBlock2+0xAC (vanilla offset) |
+  | bag callback2 | 0x0814E8D9 |
+
+  The trainer step ran on saved snapshots of the rival battle, through the real step code. The live run had been taken before the rule fix, in the wrong order.
+- **Cost if wrong / revisit when:** a hack with a different `BagPosition` layout leaves the bag pending; the counts are in the evidence. A hack whose wild flags differ in more than bit 3 leaves the flags pending.
+- **Refs:** 5072c36
