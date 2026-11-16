@@ -15,9 +15,12 @@ from functools import lru_cache
 from pathlib import Path
 from types import SimpleNamespace
 
+from pipeline.battle.condition_rules import choice_lock, end_of_turn, field_overlay, move_block, overlay, warnings
+from pipeline.battle.conditions import SIDES, conditions_from_state
 from pipeline.battle.mechanics import (MOVE_EFFECT_NAMES, act_chance, crit_chance, effective_speed, hit_chance,
-                                       norm_move, rules_for, secondary_summary, status_move_check,
-                                       turn_order)
+                                       norm_move, rules_for, secondary_summary, status_move_check, turn_order)
+from pipeline.battle.preview_conditions import (bench_options, calc_field, condition_notes, ko_text,  # noqa: F401
+                                                row_adjust)
 from pipeline.battle.state import NATURES
 from pipeline.calc.service import CalcError
 from pipeline.rom.tables import CATEGORIES, GEN9_TYPE_CHART, TYPE_NAMES
@@ -184,15 +187,6 @@ def mechanics_field(f: dict | None) -> dict:
     return d
 
 
-def calc_field(f: dict | None, attacker_side: str) -> dict:
-    f = f or {}
-    side = f.get("side") or {}
-    other = "foe" if attacker_side == "you" else "you"
-    return {"weather": f.get("weather"), "terrain": f.get("terrain"),
-            "attackerSide": dict(side.get(attacker_side) or {}),
-            "defenderSide": dict(side.get(other) or {})}
-
-
 def _field_summary(f: dict | None) -> dict:
     f = f or {}
     side = f.get("side") or {}
@@ -244,12 +238,14 @@ def _ko_text(ko) -> str | None:
 
 
 def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs: dict | None = None,
-                   player_ivs: dict | None = None) -> dict:
+                   player_ivs: dict | None = None, bench: list | None = None) -> dict:
     """Numbers for both sides' known moves. `player_evs` come from the party Mon (matched by
-    personality); foe EVs are 0 and its IVs/nature come from RAM."""
+    personality); foe EVs are 0 and its IVs/nature come from RAM. `bench` = [(slot, Mon)] of the party's
+    other Pokemon, for switch-in hazard damage."""
     rules = rules or rules_for(getattr(tables, "profile", None))
-    me, foe = state.player, state.foe
-    fld = mechanics_field(state.field)
+    cond = getattr(state, "conditions", None) or conditions_from_state(state)
+    me, foe = overlay(state.player, cond, "you"), overlay(state.foe, cond, "foe")
+    fld = field_overlay(mechanics_field(state.field), cond)
     chart = tables.type_chart()
     foe_evs, foe_note = infer_evs(foe, tables)
     specs = {"you": to_calc_pokemon(me, tables, ivs=player_ivs, evs=player_evs),
@@ -260,21 +256,27 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
 
     rows: dict[str, list[dict]] = {"you": [], "foe": []}
     for side in ("you", "foe"):
+        cfield = calc_field(state.field, side, cond, mons)
         for raw in mons[side].moves:
             mv = _enrich(raw, tables)
             row = {"move": raw["name"], "pp": raw["pp"], "_mv": mv}
+            why = move_block(side, mons[side], mv, cond, mons[other[side]], fld)
+            if why:
+                row["blocked"] = why
             if norm_move(mv)["category"] == "status":
                 row["status"] = True
             else:
                 cm = to_calc_move(raw)
                 try:
-                    res = calc.calc(specs[side], specs[other[side]], cm, calc_field(state.field, side))
-                    row.update(minPct=res["minPct"], maxPct=res["maxPct"], ko=_ko_text(res.get("koChance")))
-                    crit = calc.calc(specs[side], specs[other[side]], {**cm, "isCrit": True},
-                                     calc_field(state.field, side))
+                    res = calc.calc(specs[side], specs[other[side]], cm, cfield)
+                    row.update(minPct=res["minPct"], maxPct=res["maxPct"], ko=ko_text(res.get("koChance")))
+                    crit = calc.calc(specs[side], specs[other[side]], {**cm, "isCrit": True}, cfield)
                     row["critMaxPct"] = crit["maxPct"]
+                    row_adjust(row, side, mons[other[side]], mv, cm, specs, other[side], calc, cfield, fld)
                 except CalcError as e:
                     row["error"] = str(e)
+                    row_adjust(row, side, mons[other[side]], mv, cm, specs, other[side], calc, cfield, fld,
+                               errored=True)
                 if "fallback" in cm or "fallback" in specs[side] or "fallback" in specs[other[side]]:
                     row["fallback"] = True
             hit = hit_chance(mons[side], mons[other[side]], mv, fld, rules)
@@ -285,7 +287,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             rows[side].append(row)
 
     def assumed(side: str):
-        rs = rows[side]
+        rs = [r for r in rows[side] if "blocked" not in r] or rows[side]
         dmg = [r for r in rs if "expected_pct" in r]
         if dmg:
             return max(dmg, key=lambda r: r["expected_pct"])
@@ -322,6 +324,10 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             if eff:
                 row["effects"] = eff
 
+    eot = {s: end_of_turn(s, mons[s], mons[other[s]], cond, fld, rules) for s in SIDES}
+    labels = {"you": f"your {getattr(state.player, 'nickname', '') or state.player.name}",
+              "foe": f"the foe's {getattr(state.foe, 'nickname', '') or state.foe.name}"}
+    lock = {s: choice_lock(mons[s], cond, s) for s in SIDES}
     out = {
         "mine": rows["you"], "theirs": rows["foe"], "speed": speed,
         "hp": {"you": f"{me.hp}/{me.max_hp}", "foe": f"{foe.hp}/{foe.max_hp}"},
@@ -332,7 +338,17 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         "status": {"you": status_text(me), "foe": status_text(foe)},
         "field": _field_summary(state.field),
         "field_known": field_source(state.field) != "none",
+        "conditions": cond.compact({s: m for s, m in lock.items() if m}),
+        "end_of_turn": {"note": "HP after end-of-turn effects only, before this turn's attacks",
+                        **{s: {"lines": eot[s]["lines"], "hp_after": eot[s]["hp_after"],
+                               "max_hp": mons[s].max_hp} for s in SIDES}},
+        "warnings": warnings(cond, labels, eot),
     }
+    cnotes = condition_notes(cond)
+    if cnotes:
+        out["notes"] = cnotes
+    if bench and cond.hazards("you"):
+        out["switch_in"] = bench_options(bench, tables, cond.hazards("you"), chart, fld)
     if notes:
         out["stats_note"] = "; ".join(notes)
     return out

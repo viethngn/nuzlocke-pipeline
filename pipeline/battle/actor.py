@@ -18,6 +18,8 @@ import re
 from dataclasses import dataclass, field
 
 from pipeline.battle.catch import CatchMixin
+from pipeline.battle.condition_discovery import WINDOW_AFTER, WINDOW_BEFORE, DiscoveryQueue
+from pipeline.battle.conditions import ConditionsTracker
 from pipeline.battle.field import FieldTracker
 from pipeline.battle.learn import LearnMixin
 from pipeline.battle.preview import battle_preview, evolution_packet, move_learn_packet
@@ -79,13 +81,18 @@ class Call:
 
 
 class BattleActor(LearnMixin, CatchMixin):
-    def __init__(self, client, profile, tables, calc=None, reader=None):
+    def __init__(self, client, profile, tables, calc=None, reader=None, run_dir=None):
         self.client, self.profile, self.tables, self.calc = client, profile, tables, calc
         if reader is None:
             from pipeline.state.reader import read_state
             reader = read_state
         self._reader = reader
         self.field = FieldTracker()
+        self.conditions = ConditionsTracker(self.field)       # feeds `field`; one source for both
+        self.discovery = DiscoveryQueue(run_dir)              # snapshot pairs for `--only conditions`
+        self._snap_before: bytes | None = None
+        self._snap_ok = "gStatuses3" not in profile.symbols and "gBattleMons" in profile.symbols
+        self.discovery_error: str | None = None
         self._evo: dict | None = None
         self._pending_learn: dict | None = None
         self._learn_ctx: dict | None = None
@@ -125,7 +132,9 @@ class BattleActor(LearnMixin, CatchMixin):
     def _battle_state(self):
         st = read_battle(self.client, self.profile, self.tables, was_in_battle=True)
         if st is not None:
+            self.conditions.observe_state(st)
             st.field = self.field.export()
+            st.conditions = self.conditions.export()
         return st
 
     # -- results ------------------------------------------------------------------------------
@@ -156,12 +165,14 @@ class BattleActor(LearnMixin, CatchMixin):
             out.update(player=self._mon_summary(st.player), foe=self._mon_summary(st.foe),
                        field={k: st.field.get(k) for k in ("weather", "terrain", "trick_room", "side", "source",
                                                            "counters")})
+            if st.conditions is not None:
+                out["conditions"] = st.conditions.compact()
         return out
 
     def _turn_summary(self, st, scr: Screen) -> dict:
         if st is not None and self.calc is not None:
             try:
-                out = dict(battle_preview(st, self.tables, self.calc))
+                out = dict(battle_preview(st, self.tables, self.calc, bench=self._bench()))
                 out["phase"] = scr.phase
                 return out
             except Exception as e:  # noqa: BLE001 - a calc failure must not hide the decision point
@@ -169,6 +180,24 @@ class BattleActor(LearnMixin, CatchMixin):
                 out["preview_error"] = f"{type(e).__name__}: {e}"
                 return out
         return self._basic(st, scr)
+
+    def _bench(self) -> list:
+        """[(slot, Mon)] of the living party members behind the active one (hazard damage on switch-in)."""
+        try:
+            return [(i, m) for i, m in enumerate(self._party()) if i > 0 and m is not None and m.hp > 0]
+        except Exception:  # noqa: BLE001 - the preview works without the bench
+            return []
+
+    def _window(self) -> bytes | None:
+        """EWRAM around gBattleMons, for the discovery queue (None once a read has failed)."""
+        if not self._snap_ok:
+            return None
+        try:
+            bm = require(self.profile, "gBattleMons")
+            return self.client.read(bm.addr - WINDOW_BEFORE, WINDOW_BEFORE + WINDOW_AFTER)
+        except Exception as e:  # noqa: BLE001 - discovery is opportunistic, never a reason to fail a turn
+            self._snap_ok, self.discovery_error = False, f"{type(e).__name__}: {e}"
+            return None
 
     # -- cursor moves -------------------------------------------------------------------------
     def _read_cursor(self, which: str) -> int:
@@ -343,7 +372,7 @@ class BattleActor(LearnMixin, CatchMixin):
 
     def _turn_done(self, call: Call, scr: Screen) -> dict:
         if call.count_turn:
-            self.field.end_turn()
+            self.conditions.end_turn()
         st = self._battle_state()
         return self._res(call, "done", "turn", self._turn_summary(st, scr), self._log(call))
 
@@ -351,9 +380,10 @@ class BattleActor(LearnMixin, CatchMixin):
         raw = " ".join(text.split())
         if not raw or (call.lines and call.lines[-1] == raw):
             return
-        self.field.feed(raw)
         if raw.lower().startswith("what will"):      # the menu prompt is not battle news
             return
+        self.conditions.feed(raw)
+        self._queue_discovery(raw)
         call.lines.append(raw)
         t = raw.lower()
         if "fainted" in t:
@@ -367,6 +397,21 @@ class BattleActor(LearnMixin, CatchMixin):
             call.events.append({"type": "move_learned", "mon": m.group(1).strip(), "learned": m.group(2).strip(),
                                 "forgot": ctx["forgot"] if ctx else None,
                                 "reason": ctx["reason"] if ctx else "free slot"})
+
+    def _queue_discovery(self, raw: str) -> None:
+        """Pair the snapshot before this text with the one now when the text announced a condition whose RAM
+        home is unknown."""
+        events = list(self.conditions.start_events)
+        self.conditions.start_events.clear()
+        if not self._snap_ok:
+            return
+        now = self._window()
+        if events and now is not None and self._snap_before is not None:
+            base = require(self.profile, "gBattleMons").addr - WINDOW_BEFORE
+            for e in events:
+                if self.discovery.wants(e["name"]):
+                    self.discovery.add(e, raw, base, self._snap_before, now)
+        self._snap_before = now
 
     # -- stops --------------------------------------------------------------------------------
     def _prompt_stop(self, call: Call, scr: Screen) -> dict:
@@ -513,6 +558,7 @@ class BattleActor(LearnMixin, CatchMixin):
         if getattr(gs, "mode", None) == "dialogue":
             hint = "dialogue open: advance_dialog to continue" + (f"\n{gs.text}" if gs.text else "") \
                    + (f"\n{hint}" if hint else "")
-        self.field.reset()
+        self.conditions.reset()
+        self._snap_before = None
         self._evo = self._pending_learn = self._learn_ctx = None
         return self._res(call, "done", reason, gs.summary(), hint)
