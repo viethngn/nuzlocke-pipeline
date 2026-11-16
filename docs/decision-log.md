@@ -521,3 +521,19 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   - **Seaglass ability changes seen:** Hoothoot Analytic/Keen Eye/Tinted Lens; Torchic Blaze/Defiant/Speed Boost; Sentret Run Away/Keen Eye/Fur Coat.
   - **Lesson:** a polling loop of mine pressed A 3 times after the battle had ended (it was harmless here, since the player faced empty grass). Every A-advancing loop must stop as soon as the phase is `ended`, then wait for a stable overworld (R9). Task 7 tests this.
 - **Refs:** e67ff99, f4da2b0
+
+### D-058 · 2026-11-16 · Post-battle handling is a screen-driven loop; evolution is Claude's decision
+- **By:** user (raised the cases: several level-ups, several moves, evolution, other endings); claude (design)
+- **Scope:** milestone M3 (plan Task 7), general
+- **Decision:**
+  - After a battle, `battle_turn` reacts to what is on screen in a loop, never with a fixed number of A presses:
+    - EXP for one or more Pokémon, several level-ups and their stats boxes, moves learned into free slots: press A.
+    - A learn-move prompt with 4 moves known, "use next Pokémon?" and a nickname prompt: stop with `interrupted/choice_prompt` and a `prompt_kind`.
+    - The trainer-battle party menu: `interrupted/choose_switch`.
+    - A trainer win followed by overworld dialogue: `done/battle_won` with "dialogue open".
+    - Whiteout: `done/battle_lost`.
+  - **Evolution** stops with `interrupted/evolution` (from → to), and Claude chooses `allow` or `cancel` in the next call. Cancelling is a Nuzlocke strategy choice (for example, to learn moves earlier), so it isn't the code's to make. B is never pressed after the first KO of a turn, except as that explicit cancel.
+  - **Unknown screens:** if `gMain.callback2` is not a known signature, nothing is pressed and the result is `interrupted/unknown_screen`. Each new screen (evolution, Pokédex page, naming, party menu) is recorded in `mode_signatures` the first time it's seen.
+- **Why:** pressing A or B through unknown screens can cancel an evolution, skip a nickname, or answer a learn-move prompt. These are rare but permanent mistakes in a Nuzlocke.
+- **Cost if wrong / revisit when:** a screen that has no known signature stops the run until it's recorded. That's intentional: the first time costs a stop, never a wrong press.
+- **Refs:** plan Task 7
