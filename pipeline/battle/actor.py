@@ -328,8 +328,10 @@ class BattleActor(LearnMixin, CatchMixin):
         raw = " ".join(text.split())
         if not raw or (call.lines and call.lines[-1] == raw):
             return
-        call.lines.append(raw)
         self.field.feed(raw)
+        if raw.lower().startswith("what will"):      # the menu prompt is not battle news
+            return
+        call.lines.append(raw)
         t = raw.lower()
         if "fainted" in t:
             call.ko = True

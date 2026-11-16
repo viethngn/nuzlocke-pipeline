@@ -26,4 +26,5 @@ from pipeline.rom.discover.dialogue import (  # noqa: F401
     _fmt_cands, _pick, _player_name, _record, find_lock_byte, find_menu_cursor,
     find_text_buffer, find_windows, menu_struct_ok, step_dialogue,
 )
+from pipeline.rom.discover.learn_move import step_learn_move  # noqa: F401
 from pipeline.rom.discover.runner import discover, run_discovery  # noqa: F401
