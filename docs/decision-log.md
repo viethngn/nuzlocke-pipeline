@@ -290,3 +290,14 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Scope:** rom:seaglass-3.0-b9f4d332
 - **Decision:** gMapHeader 0x0200B04C, gBackupMapLayout 0x03002464 and gObjectEvents 0x0200564C, one candidate each. The ROM map decoder works on Seaglass: the bedroom is 9×8, and its stairs warp at (7,1) leads to map (1,0). The follower uses localId 0xFE.
 - **Refs:** `roms/seaglass-3.0-b9f4d332/profile_report.md`
+
+### D-038 · 2026-11-16 · World reader: grid re-read every time, map data cached, exits only in the overworld
+- **By:** claude (Task 4 implementer, reviewed)
+- **Scope:** general
+- **Decision:**
+  - The decoded ROM map data is cached per (group, num, layout pointer).
+  - The live grid is re-read on every call, because doors and boulders change it.
+  - `get_state(detail=True)` adds `exits` only in overworld mode; in battle or on the title screen the header and grid are garbage.
+  - Profiles without `gObjectEvents` still load, with elevation 0, facing down and no objects.
+- **Cost if wrong / revisit when:** a read in the middle of a warp can pair the old header with the new grid. The executor re-reads after a map change (Task 6), and this is parked otherwise.
+- **Refs:** commit 3dda44a; verified live: bedroom 9×8, follower detected, facing updates
