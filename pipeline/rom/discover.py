@@ -210,24 +210,29 @@ def step_saveblock1(c: EmuClient, xs: list[int], ys: list[int], out: Found) -> i
 
 def step_location(c: EmuClient, ask: Ask, out: Found) -> int | None:
     ptr = out.symbols["gSaveBlock1Ptr"].addr
-    base = struct.unpack("<I", c.read(ptr, 4))[0]
-    ask("Walk through a door now (any warp), then press Enter")
+    ask("Stand in front of a door (don't enter yet), then press Enter")
     c.advance(IDLE_FRAMES)
-    before = c.read(base, 0x100)
-    ask("Wait for the new map to finish loading, then press Enter")
-    after = c.read(base, 0x100)
-    cands = [
-        o for o in range(4, 0xFE)
-        if before[o] != after[o] and before[o + 1] != after[o + 1]
-    ]
+    base0 = struct.unpack("<I", c.read(ptr, 4))[0]
+    before = c.read(base0, 0x100)
+    ask("Walk through the door now and wait for the new map to finish loading, then press Enter")
+    c.advance(SETTLE_FRAMES)
+    base1 = struct.unpack("<I", c.read(ptr, 4))[0]
+    after = c.read(base1, 0x100)
+    # either map group or map number may change (warps inside one group change only the number)
+    cands = [o for o in range(4, 0xFE) if before[o] != after[o] or before[o + 1] != after[o + 1]]
     if not cands:
         return None
     vanilla = _vanilla("sb1.location")
     off = vanilla if vanilla in cands else cands[0]
+    reloc = (
+        f"SaveBlock1 relocated 0x{base0:08X} -> 0x{base1:08X} across the warp"
+        if base0 != base1 else f"SaveBlock1 did not move (0x{base0:08X})"
+    )
     out.add(
         "sb1.location", off, 8,
-        f"map group/num bytes at SaveBlock1+0x{off:X} both changed across warp "
+        f"map group/num at SaveBlock1+0x{off:X} changed across warp "
         f"({before[off]},{before[off + 1]} -> {after[off]},{after[off + 1]})",
+        reloc,
         f"all candidate offsets {[hex(o) for o in cands]}",
     )
     return off

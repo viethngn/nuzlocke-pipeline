@@ -115,32 +115,56 @@ def _answers(*a):
     return lambda prompt: next(it)
 
 
-def test_step_location_finds_vanilla_offset():
+def _location_run(before_loc, after_loc, relocate):
     from pipeline.rom.discover import step_location
-    sb1 = 0x02005000
-    before, after = bytearray(0x100), bytearray(0x100)
-    before[4:6], after[4:6] = bytes([0, 5]), bytes([1, 9])
-    before[0:2], after[0:2] = bytes([3, 0]), bytes([8, 0])   # pos also changes; ignored (<4)
-    ptr = bytearray(4)
-    struct.pack_into("<I", ptr, 0, sb1)
+    old, new = 0x02005000, 0x02007000 if relocate else 0x02005000
+    ptr_addr = IW + 0x10
 
-    class C(MemClient):
-        n = 0
-
-        def read(self, addr, n):
-            if addr == sb1:
-                C.n += 1
-                return bytes(before if C.n == 1 else after)[:n]
-            return super().read(addr, n)
+    class C:
+        def __init__(self):
+            self.warped = False
+            self.mem = {old: bytearray(0x100), new: bytearray(0x100)}
 
         def advance(self, f):
             return 0
 
+        def read(self, addr, n):
+            if addr == ptr_addr:
+                return struct.pack("<I", new if self.warped else old)
+            return bytes(self.mem[addr][:n])
+
+    c = C()
+    c.mem[old][4:6] = bytes(before_loc)
+    if relocate:
+        c.mem[new][4:6] = bytes(after_loc)
+    else:
+        c.mem[old][4:6] = bytes(before_loc)
+    prompts = []
+
+    def ask(q):
+        prompts.append(q)
+        if len(prompts) == 2:
+            c.warped = True
+            if not relocate:
+                c.mem[old][4:6] = bytes(after_loc)
+        return ""
+
     out = Found()
-    out.add("gSaveBlock1Ptr", IW + 0x10, 4, "x")
-    c = C({IW: bytes(0x10) + bytes(ptr)})
-    assert step_location(c, _answers("", ""), out) == 4
-    assert out.symbols["sb1.location"].evidence
+    out.add("gSaveBlock1Ptr", ptr_addr, 4, "x")
+    return step_location(c, ask, out), out, prompts
+
+
+def test_step_location_relocated_base():
+    off, out, prompts = _location_run((0, 5), (1, 9), relocate=True)
+    assert off == 4
+    assert "relocated 0x02005000 -> 0x02007000" in out.symbols["sb1.location"].evidence[1]
+    assert "door" in prompts[0] and len(prompts) == 2
+
+
+def test_step_location_same_group_only_num_changes():
+    off, out, _ = _location_run((0, 5), (0, 9), relocate=False)
+    assert off == 4
+    assert "did not move" in out.symbols["sb1.location"].evidence[1]
 
 
 def _sb2_setup(name_bytes, tid):
