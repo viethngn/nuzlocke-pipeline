@@ -947,3 +947,14 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** Redistributing a ROM is a copyright violation.
 - **Cost if wrong / revisit when:** a new emulator save format needs adding to the `.gitignore` and the test pattern.
 - **Refs:** `.gitignore`, `tests/test_no_rom_tracked.py`
+
+### D-091 · 2026-11-17 · The hack's docs are tracked; sprites stay local
+- **By:** user
+- **Scope:** general, milestones M4 parts 2–3
+- **Decision:**
+  - The hack's official documents (`roms/<id>/docs/`) and their wiki `raw/` conversions stay tracked.
+  - Sprites and other art exported from the ROM (part 3) are git-ignored and rebuilt by a command, never committed.
+  - Extracted facts (levels, moves, locations, tables) stay tracked.
+- **Why:** Sprites are copies of the ROM's art (D-090's reasoning). The user chose to keep the docs tracked.
+- **Cost if wrong / revisit when:** if a doc's licence forbids redistribution, untrack it and keep it local.
+- **Refs:** D-090; docs/superpowers/specs/2026-11-17-m4-part2-wiki-design.md
