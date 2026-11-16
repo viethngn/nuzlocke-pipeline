@@ -34,6 +34,7 @@ MAX_FRAMES = 3000
 MENU_LEAVE_POLLS = 6        # after a committing A, how long the old menu may still show
 IDLE_STEP = 10
 EVOLVE_B_TRIES = 3
+UNKNOWN_FRAMES = 120        # an unknown callback2 must persist this long before it is a stop
 
 # Grid cursor moves on the 2x2 menus: slot = 2 * row + col.
 GRID_KEYS = (("Right", lambda s: s + 1, lambda s: s % 2 == 0), ("Left", lambda s: s - 1, lambda s: s % 2 == 1),
@@ -71,6 +72,9 @@ class Call:
     evo_mode: str | None = None    # "allow": A only on the identified evolution screen
     stale: set = field(default_factory=set)   # prompt texts already answered (the buffer keeps them a while)
     ko: bool = False
+    unknown_cb: int | None = None  # current unknown callback2 and the frames it has been seen for
+    unknown_frames: int = 0
+    transient: list = field(default_factory=list)   # every distinct unknown callback2 seen
     count_turn: bool = True       # advance (intro text) reaching the first menu is not a turn
 
 
@@ -130,6 +134,8 @@ class BattleActor(LearnMixin, CatchMixin):
                "state_summary": summary, "new_events": list(call.events)}
         if hint:
             out["hint"] = hint
+        if call.transient:
+            out["transient_callback2"] = list(call.transient)
         out.update(extra)
         return out
 
@@ -429,7 +435,6 @@ class BattleActor(LearnMixin, CatchMixin):
 
     def _on_other(self, call: Call, scr: Screen) -> dict | None:
         """callback2 is neither the battle nor the overworld."""
-        self._observe(call, scr.vartext)
         allow = call.evo_mode == "allow"
         if scr.mode == "evolution" or "is evolving" in flat(scr.all_text):
             if allow and self._evo is not None:
@@ -445,6 +450,17 @@ class BattleActor(LearnMixin, CatchMixin):
         if scr.mode == "party_menu":
             return self._res(call, "interrupted", "choose_switch", self._basic(None, scr), self._log(call),
                              observed_callback2=scr.cb2)
+        if scr.mode is None:
+            # Battle end / return-to-field pass through transition callbacks for a few frames: press
+            # nothing, and only call it unknown if it stays the same for UNKNOWN_FRAMES.
+            if scr.cb2 not in call.transient:
+                call.transient.append(scr.cb2)
+            if call.unknown_cb != scr.cb2:
+                call.unknown_cb, call.unknown_frames = scr.cb2, 0
+            if call.unknown_frames < UNKNOWN_FRAMES:
+                self._wait(call, IDLE_STEP)
+                call.unknown_frames += IDLE_STEP
+                return None
         return self._res(call, "interrupted", "unknown_screen", self._basic(None, scr), self._log(call),
                          observed_callback2=scr.cb2, screen=scr.mode, text=scr.all_text.strip())
 
