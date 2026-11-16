@@ -448,3 +448,43 @@ def test_discovery_resolver_clear_cases():
     assert "gStatuses3" not in r and "candidates" in r["pending"]["gStatuses3"]
     # the wrong bit flipped: nothing
     assert "gStatuses3" not in resolve_pairs([mk("foe", 3, 0x10)])
+
+
+# -- unconfirmed status2 offset ------------------------------------------------------------------
+def test_unconfirmed_ram_never_deletes_text():
+    t = ConditionsTracker(ram_confirmed=False)
+    t.set_names(you="Hotwings", foe="Rattata")
+    feed(t, "Foe RATTATA\nmade a SUBSTITUTE!", "Foe RATTATA became\nconfused!")
+    t.apply_ram("foe", decode_volatile(0))
+    c = t.export()
+    assert c.has("foe", "substitute") and c.has("foe", "confusion")
+    assert any("status2 unconfirmed: RAM shows no confusion" in n for n in c.notes)
+    assert "notes" in c.compact()
+    t.apply_ram("foe", decode_volatile(1 << 31))                           # RAM may add
+    e = t.export().get("foe", "focus_energy")
+    assert e.source == "ram (unconfirmed)"
+    t.apply_ram("foe", decode_volatile(0))                                 # ... and drop what it added itself
+    assert not t.export().has("foe", "focus_energy")
+
+
+def test_confirmed_ram_deletes():
+    t = ConditionsTracker(ram_confirmed=True)
+    t.set_names(you="Hotwings", foe="Rattata")
+    feed(t, "Foe RATTATA\nmade a SUBSTITUTE!")
+    t.apply_ram("foe", decode_volatile(0))
+    assert not t.export().has("foe", "substitute") and t.export().notes == []
+
+
+def test_confirm_status2_event():
+    from pipeline.battle.conditions import status2_confirmed
+    t = ConditionsTracker(ram_confirmed=False)
+    t.set_names(you="Hotwings", foe="Rattata")
+    feed(t, "Foe RATTATA\nmade a SUBSTITUTE!")
+    t.start_events.clear()
+    t.apply_ram("foe", decode_volatile(1 << 24))
+    t.apply_ram("foe", decode_volatile(1 << 24))
+    ev = [e for e in t.start_events if e["kind"] == "confirm_status2"]
+    assert ev == [{"name": "substitute", "side": "foe", "kind": "confirm_status2"}]
+    inferred = NS(symbols={"gBattleMons": NS(evidence=["inferred (zero at discovery): item, status1, status2"])})
+    assert not status2_confirmed(inferred)
+    assert status2_confirmed(NS(symbols={"gBattleMons": NS(evidence=["found by value"])}))

@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 
 from pipeline.battle.catch import CatchMixin
 from pipeline.battle.condition_discovery import WINDOW_AFTER, WINDOW_BEFORE, DiscoveryQueue
-from pipeline.battle.conditions import ConditionsTracker
+from pipeline.battle.conditions import ConditionsTracker, status2_confirmed
 from pipeline.battle.field import FieldTracker
 from pipeline.battle.learn import LearnMixin
 from pipeline.battle.preview import battle_preview, evolution_packet, move_learn_packet
@@ -88,11 +88,12 @@ class BattleActor(LearnMixin, CatchMixin):
             reader = read_state
         self._reader = reader
         self.field = FieldTracker()
-        self.conditions = ConditionsTracker(self.field)       # feeds `field`; one source for both
+        self.conditions = ConditionsTracker(self.field, ram_confirmed=status2_confirmed(profile))
         self.discovery = DiscoveryQueue(run_dir)              # snapshot pairs for `--only conditions`
         self._snap_before: bytes | None = None
         self._snap_ok = "gStatuses3" not in profile.symbols and "gBattleMons" in profile.symbols
         self.discovery_error: str | None = None
+        self.status2_confirmations: list[dict] = []   # text and RAM agreed at the inferred status2 offset
         self._evo: dict | None = None
         self._pending_learn: dict | None = None
         self._learn_ctx: dict | None = None
@@ -401,7 +402,8 @@ class BattleActor(LearnMixin, CatchMixin):
     def _queue_discovery(self, raw: str) -> None:
         """Pair the snapshot before this text with the one now when the text announced a condition whose RAM
         home is unknown."""
-        events = list(self.conditions.start_events)
+        events = [e for e in self.conditions.start_events if e["kind"] != "confirm_status2"]
+        self.status2_confirmations += [e for e in self.conditions.start_events if e["kind"] == "confirm_status2"]
         self.conditions.start_events.clear()
         if not self._snap_ok:
             return
