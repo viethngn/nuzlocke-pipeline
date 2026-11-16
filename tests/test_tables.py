@@ -322,3 +322,36 @@ def test_learnset_and_evolution_anchors(sea):
     for n in ("Ember", "Tackle"):
         mv = next(t.move(i) for i in range(1, 867) if t.move(i).name == n)
         assert "thaws_user" not in mv.flags, n
+
+
+# -- descriptions (M4 part 2) -------------------------------------------------------------
+
+def test_move_description_decoded_and_null():
+    buf = _img()
+    _name(buf, 0x100, "POUND")
+    _name(buf, 0x140, "Hits hard.")
+    e = bytearray(_move_entry(ROM_BASE + 0x100))
+    struct.pack_into("<I", e, 4, ROM_BASE + 0x140)
+    buf[0x438:0x470] = e
+    buf[0x470:0x4A8] = _move_entry(ROM_BASE + 0x100)          # null description pointer
+    t = _tables_for_moves(buf)
+    assert t.move(1).description == "Hits hard." and t.move(2).description == ""
+
+
+def test_item_description_decoded_and_null():
+    buf = _img()
+    _name(buf, 0x1800 + 0x54, "POKé BALL")
+    _name(buf, 0x300, "Catches Pokémon.")
+    struct.pack_into("<I", buf, 0x1800 + 0x54 - 8, ROM_BASE + 0x300)
+    _name(buf, 0x1800 + 0xA8, "GREAT BALL")                    # description pointer left null
+    t = RomTables(RomImage.from_bytes(bytes(buf)), _profile(
+        items={"addr": f"0x{ROM_BASE + 0x1800:08X}", "stride": 0x54, "count": 3}))
+    assert t.item(1).description == "Catches Pokémon." and t.item(2).description == ""
+
+
+@needs_rom
+def test_seaglass_descriptions(sea):
+    _, t = sea
+    pound = t.move(1).description
+    assert pound and "�" not in pound
+    assert "hp" in t.item(t.item_id("Potion")).description.lower()

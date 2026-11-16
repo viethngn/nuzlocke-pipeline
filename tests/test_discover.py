@@ -353,3 +353,10 @@ def test_merge_profile_keep_verified():
     new = Profile(symbols={"b": Symbol(2, 1, ["e"])}, verified=False, **base)
     assert merge_profile(old, new, keep_verified=True).verified is True
     assert merge_profile(old, new).verified is False
+
+
+def test_merge_profile_keeps_area_order():
+    base = dict(rom_id="r", sha1="s", base="b", layout="expansion", fingerprint={})
+    old = Profile(area_order={"order": ["route-101"], "confirmed": False}, **base)
+    new = Profile(**base)
+    assert merge_profile(old, new).area_order == {"order": ["route-101"], "confirmed": False}

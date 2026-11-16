@@ -180,6 +180,7 @@ def merge_profile(existing: Profile | None, new: Profile, keep_verified: bool = 
         battle_signatures=both(existing.battle_signatures, new.battle_signatures),
         mechanics=both(existing.mechanics, new.mechanics),
         verified=existing.verified if keep_verified else False,
+        area_order=existing.area_order,
     )
 
 

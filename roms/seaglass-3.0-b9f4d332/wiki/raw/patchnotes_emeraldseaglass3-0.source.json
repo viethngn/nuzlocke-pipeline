@@ -1,0 +1,11 @@
+{
+  "content_sha256": "25c8ee40663ea5a4d08fddd56531d92fe35ae0ca52668f5452c1f3f79a7476e3",
+  "filename": "PatchNotes_EmeraldSeaglass3.0.txt",
+  "image_hints": [],
+  "kind": "copy",
+  "original_filename": "PatchNotes_EmeraldSeaglass3.0.txt",
+  "original_path": "/Users/viethnguyen/Documents/pet_projects/nuzlocke-pipeline/roms/seaglass-3.0-b9f4d332/docs/PatchNotes_EmeraldSeaglass3.0.txt",
+  "path": "raw/patchnotes_emeraldseaglass3-0.txt",
+  "source_sha256": "8e55a92ee0b25baef8284aa9537df8d852b73fc938d14afbfa4d713c7fb99694",
+  "type": "local"
+}

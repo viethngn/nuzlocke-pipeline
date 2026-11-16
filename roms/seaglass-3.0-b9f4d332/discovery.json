@@ -1,0 +1,16 @@
+{
+ "rom_id": "seaglass-3.0-b9f4d332",
+ "started": "2026-11-16T20:05:28+00:00",
+ "updated": "2026-11-16T20:05:28+00:00",
+ "steps": [
+  {
+   "name": "objects",
+   "status": "done",
+   "found": [],
+   "evidence": [],
+   "started": "2026-11-16T20:05:28+00:00",
+   "ended": "2026-11-16T20:05:28+00:00"
+  }
+ ],
+ "question": null
+}
