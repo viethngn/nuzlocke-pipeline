@@ -245,3 +245,16 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Decision:** M2 detects only overworld, dialogue (script lock), battle and unknown. The spec's `menu` and `transition` modes come later.
 - **Why:** Walking and dialogue only need these four. Fades and menus read as `unknown`, and goal tools refuse to run there.
 - **Cost if wrong / revisit when:** if a start-menu flow or the bag (M3/M5) needs its own mode.
+
+### D-032 · 2026-11-16 · Reconnect once, and only for idempotent bridge commands
+- **By:** claude (Task 1 implementer, reviewed)
+- **Scope:** general
+- **Decision:** `EmuClient` resends once on a fresh connection after a reset, a broken pipe or the connection closing before any reply. This applies only when every command in the request is `ping`, `read_ranges`, `screenshot` or `save_state`. `press`, `advance`, `run_until`, `write_range` and `load_state` never retry.
+- **Why:** Repeating a key press or a state load would change the game. Reads are safe to repeat. This fixes the first-call reset parked in D-022.
+- **Refs:** commit e0b6ff9
+
+### D-033 · 2026-11-16 · A garbage SaveBlock1 pointer reads as mode unknown
+- **By:** claude
+- **Scope:** general
+- **Decision:** If the SaveBlock1 pointer isn't inside EWRAM (title screen, mid-load), `read_state` returns `mode="unknown"`, an empty party and zeroed position and frame, and skips the second round trip.
+- **Refs:** commit e0b6ff9
