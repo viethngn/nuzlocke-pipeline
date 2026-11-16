@@ -11,9 +11,9 @@ base `pokeemerald-expansion`, layout `expansion`, verified: True
 | gSaveBlock2Ptr | 0x030051BC | 0x03005D90 | -0xbd4 | gSaveBlock1Ptr+4 holds EWRAM pointer 0x0200B9C8 |
 | gMain | 0x030014B4 | 0x030022C0 | -0xe0c | live 2026-11-16: vblankCounter2 (+0x24) advanced 63 over 60 frames; callback2 (+4) 0x08179791 in overworld, 0x08080549 in wild battle (Wurmple Lv2, Route 101); discovery first picked 0x030014B8 (savedCallback misread as callback2), corrected |
 | gBattleTypeFlags | pending — discover during first trainer battle (expect BATTLE_TYPE_TRAINER 0x8 set) | 0x02022FEC | | |
-| gObjectEvents | pending (M2) | 0x02037350 | | |
-| gMapHeader | pending (M2) | 0x02037318 | | |
-| gBackupMapLayout | pending (M2) | 0x03005DC0 | | |
+| gObjectEvents | 0x0200564C | 0x02037350 | -0x31d04 | player ObjectEvent (active+isPlayer, currentCoords (8,10)) at 0x0200564C is slot 0; all 16 slots well-formed (active or cleared), unique array; 2 active; follower slot (localId 0xFE) at [1]; vanilla 0x02037350 |
+| gMapHeader | 0x0200B04C | 0x02037318 | -0x2c2cc | u32 @0 is a ROM layout pointer with 9x8 (grid 24x22), u32 @4 is a ROM pointer; 1 candidate; warp re-check skipped (--only path); vanilla 0x02037318 |
+| gBackupMapLayout | 0x03002464 | 0x03005DC0 | -0x395c | IWRAM (w=24, h=22, ptr in EWRAM) = layout 9x8 + MAP_OFFSET margins (+15, +14); 1 matching candidate of 1 triples; vanilla 0x03005DC0 |
 | sb1.pos | 0x00000000 | 0x00000000 | +0x0 | x u16 at 0x0200C9A0 +1 on Right, -1 on Left; y at x+2 on Down/Up |
 | sb1.location | 0x00000004 | 0x00000004 | +0x0 | map group/num at SaveBlock1+0x4 changed across warp (0,9 -> 1,0); SaveBlock1 relocated 0x0200C9A0 -> 0x0200C978 across the warp; all candidate offsets ['0x4', '0x5', '0x6', '0x27', '0x28', '0x2d', '0x2e', '0x31', '0x32'] |
 | sb2.playerName | 0x00000000 | 0x00000000 | +0x0 | text at SaveBlock2+0x0 decodes to 'Berlioz', matches typed name |

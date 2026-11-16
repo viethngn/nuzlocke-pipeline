@@ -270,3 +270,23 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** These are ported from the game source rather than guessed. Checked on vanilla Littleroot: 20×20, 3 warps, north connection to Route 101 (0,16).
 - **Cost if wrong / revisit when:** later expansion versions may store metatile attributes as u32. Check per hack (Seaglass is confirmed live in Task 3).
 - **Refs:** commit 5a354e1
+
+### D-035 · 2026-11-16 · Find gObjectEvents by slot shape (supersedes D-029)
+- **By:** claude
+- **Scope:** general
+- **Decision:** Find the player's object (flags bit 0 `active` and bit 16 `isPlayer`, little-endian u32, at the player's coordinates + 7). Then accept the array start `A = P − i·0x24` only if all 16 slots are well formed: either active with plausible coordinates, or cleared (flags 0 and localId, mapNum, mapGroup all 0xFF, as `ClearObjectEvent` leaves them). `gPlayerAvatar` is not discovered in M2.
+- **Why:** Live on Seaglass, the player's `spriteId` is 0, so the avatar pattern matched 54,222 zero words. The slot-shape rule gives exactly one answer.
+- **Cost if wrong / revisit when:** a hack that clears object slots differently would need its own "cleared" pattern.
+- **Refs:** commits 4d6dba7, c837bd6, aa8555a
+
+### D-036 · 2026-11-16 · Off-map cells are walkable only toward a map connection
+- **By:** claude
+- **Scope:** general (navigator, M2 Task 5)
+- **Decision:** Treat backup-grid cells outside `[0,width) × [0,height)` as passable only on a side that has a map connection.
+- **Why:** Live, the 7-tile margin around the Seaglass bedroom has collision 0 even though nothing is there.
+
+### D-037 · 2026-11-16 · Seaglass map and object addresses
+- **By:** claude (live discovery)
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** gMapHeader 0x0200B04C, gBackupMapLayout 0x03002464 and gObjectEvents 0x0200564C, one candidate each. The ROM map decoder works on Seaglass: the bedroom is 9×8, and its stairs warp at (7,1) leads to map (1,0). The follower uses localId 0xFE.
+- **Refs:** `roms/seaglass-3.0-b9f4d332/profile_report.md`
