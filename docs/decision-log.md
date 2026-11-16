@@ -1033,3 +1033,17 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** restoring only, and leaving the bug for a later run to hit.
 - **Cost if wrong / revisit when:** any new `Profile` field needs adding to `merge_profile`; a test that compares the field lists would catch that.
 - **Refs:** `pipeline/rom/discover/core.py`, `tests/test_discover.py`, `roms/seaglass-3.0-b9f4d332/discovery.json`
+
+### D-098 · 2026-11-17 · rom:seaglass-3.0-b9f4d332 · Pokemon sprite fields in SpeciesInfo; the icon palette index is NOT at 0x50
+- **By:** claude
+- **Scope:** rom:seaglass-3.0-b9f4d332, milestone M4
+- **Decision:**
+  - `SpeciesInfo` (stride 0xD0) sprite pointers, found on Torchic by `find_sprite_fields`: frontPic +0x58, frontPicFemale +0x5c, backPic +0x60, backPicFemale +0x64, palette +0x68, paletteFemale +0x6c, shinyPalette +0x70, shinyPaletteFemale +0x74 (all LZ77), iconSprite +0x78, iconSpriteFemale +0x7c (uncompressed 4bpp, 32x64 = two 32x32 frames). Front pics hold 2 stacked 64x64 frames (4096 bytes), back pics one (2048), palettes 32 bytes.
+  - `iconPalIndex` is the low 3 bits of the byte at +0x86. Anchored by code: six Thumb functions index the icon palette table with `ldrb [&gSpeciesInfo[0]+0x84 +2]` then `lsls 29`; the literal pool holds `0x088F0804` (table + 0x84) next to the palette table address. Values are 0..5 on all 502 named species.
+  - The icon palette table is `SpritePalette {ptr, tag}` x6 at 0x0893F0B8 (tags 0xDAC0..0xDAC5), each ptr a raw 32-byte palette (0x0847C6FC, 71C, 73C, 75C, 77C, 79C).
+  - Rejected: +0x50 (byte 0 is `bodyColor`, 0..9 plus a no-flip bit: it fitted the Bulbasaur/Charmander/Squirtle family test but has values up to 9, which cannot index 6 palettes). A pure evolution-agreement search over bit fields also did not find the icon index; only the code anchor did.
+  - Female icon uses the normal icon palette index (no separate female index found).
+- **Why:** pointers confirmed by decompression (whole 64x64 frames, 32-byte palettes, shiny differs); the index confirmed by the code that uses it.
+- **Alternatives:** picking the field by statistics (wrong: it chose bodyColor / unrelated fields).
+- **Cost if wrong / revisit when:** icon colours look wrong on a species (compare an mGBA party screenshot); then re-derive from the code.
+- **Refs:** `pipeline/rom/sprites/pokemon.py`, `tests/test_sprites_pokemon.py`
