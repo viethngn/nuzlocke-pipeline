@@ -920,3 +920,14 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** D-086: the playing agent chooses methods, so the data must say what each needs and from when, without choosing.
 - **Cost if wrong / revisit when:** a hack that gives a rod or HM in a shop only by id would read as unlocated; the report note shows it.
 - **Refs:** `pipeline/rom/extract/story.py`, `tests/test_extract_story.py`; D-080, D-085, D-086
+
+### D-088 · 2026-11-17 · first_segment basis: no gym/boss maps, highest land level, gym fallback (supersedes the basis in D-085/D-087)
+- **By:** user's controller review, claude (details)
+- **Scope:** general, milestone M4 (`areas.json`)
+- **Decision:**
+  - The trainer basis ignores maps that have a `badge` event or a boss trainer (gym interiors, boss rooms). Their trainers still belong to the area.
+  - The land basis uses the highest land/cave slot max level, the band the area is tuned to, not the lowest.
+  - New basis `gym`: when an area has no other trainers and no land/cave slots, its gym/boss-room trainers set `first_segment`. Without it, an area such as Petalburg City (only Norman's gym, and Surf is given there) fell to the last segment and pushed every Surf-dependent method to segment 12.
+- **Why:** gym trainers put Petalburg and Rustboro too late, and the lowest land level put late areas (Pacifidlog, Fiery Path) in segment 0.
+- **Cost if wrong / revisit when:** Petalburg City is still segment 4 (basis `gym`, Norman). If the story order puts it earlier, confirm the order in profile.json.
+- **Refs:** `pipeline/rom/extract/story.py`, `tests/test_extract_story.py`; D-085, D-087

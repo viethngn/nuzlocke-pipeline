@@ -2,7 +2,7 @@
 
 ## Needs confirmation
 
-- area order is a heuristic (first segment reached: highest trainer level on the area's maps, else lowest land/cave level; then that level, then map-section id); confirm or reorder profile.json -> area_order
+- area order is a heuristic (first segment reached: highest trainer level on the area's maps (not gym/boss maps), else highest land/cave level; then that level, then map-section id); confirm or reorder profile.json -> area_order
 
 ## Checks
 

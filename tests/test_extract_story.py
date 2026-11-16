@@ -49,7 +49,7 @@ def test_area_order_by_min_level_and_confirmed_kept():
     enc = {"0.1": {"methods": {"land": slots(10, 12)}}, "0.2": {"methods": {"land": slots(3, 4)}},
            "0.3": {"methods": {"land": slots(10, 11)}}}
     out = S.build_areas(maps, enc, [], segments=SEGS)
-    assert [a["id"] for a in out["areas"]] == ["b", "a", "c", "d"]  # level, tie by mapsec, no-wild last
+    assert [a["id"] for a in out["areas"]] == ["b", "c", "a", "d"]  # highest land max (4, 11, 12), no-wild last
     assert not out["order_confirmed"]
     kept = S.build_areas(maps, enc, [], segments=SEGS, confirmed_order=["d", "c", "b", "a"])
     assert [a["id"] for a in kept["areas"]] == ["d", "c", "b", "a"] and kept["order_confirmed"]
@@ -157,7 +157,7 @@ def test_order_ignores_rods_and_water():
     assert [a["id"] for a in out["areas"]] == ["b", "a", "c"]   # c has no trainers or land: last
     assert by["a"]["min_wild_level"] == 2
     assert by["a"]["first_segment"] == 0 and by["a"]["first_segment_basis"] == "land"
-    assert by["a"]["first_segment_level"] == 10
+    assert by["a"]["first_segment_level"] == 12   # the highest land max, not the lowest min
     assert by["c"]["first_segment_basis"] == "none" and by["c"]["first_segment"] == len(SEGS) - 1
 
 
@@ -197,6 +197,26 @@ def test_sea_town_orders_by_trainers_not_water():
     assert [a["id"] for a in out["areas"]] == ["early", "sea"]
     sea = out["areas"][1]
     assert sea["first_segment"] == 2 and sea["first_segment_basis"] == "trainers" and sea["first_segment_level"] == 20
+
+
+def test_gym_and_boss_maps_do_not_set_first_segment():
+    maps = [mp(0, 1, 5, "Town"), mp(0, 2, 5, "Town"), mp(0, 3, 5, "Town"), mp(0, 4, 6, "Other")]
+    enc = {"0.1": {"methods": {"land": slots(3, 4)}}}
+    trainers = [tr(1, "Youngster", "Y", [6], ["0.1"]), tr(2, "Gym Trainer", "G", [30], ["0.2"]),
+                tr(3, "Rival", "R", [40], ["0.3"])]
+    ev = [{"type": "badge", "map": "0.2", "badge": 1}]
+    out = S.build_areas(maps, enc, ev, segments=SEGS, trainers=trainers, boss_maps={"0.3"})
+    t = {a["id"]: a for a in out["areas"]}["town"]
+    assert t["first_segment"] == 0 and t["first_segment_level"] == 6 and t["first_segment_basis"] == "trainers"
+
+
+def test_gym_only_area_falls_back_to_gym_trainers():
+    maps = [mp(0, 1, 5, "Gymtown")]
+    trainers = [tr(1, "Leader", "L", [30], ["0.1"])]
+    ev = [{"type": "badge", "map": "0.1", "badge": 1}]
+    out = S.build_areas(maps, {}, ev, segments=SEGS, trainers=trainers)
+    a = out["areas"][0]
+    assert (a["first_segment"], a["first_segment_basis"], a["first_segment_level"]) == (4, "gym", 30)
 
 
 def test_rods_by_item_name_and_unlocatable_null_with_note():
