@@ -1,0 +1,483 @@
+"""Battle executor: presses the buttons for one battle decision, stops at the next one.
+
+The LLM is never in the button loop. `battle_turn` moves the menu cursors by RAM value, answers
+nothing it cannot identify, and after the decision presses A only through screens it recognises. In
+a Nuzlocke a wrong press (answering a learn-move prompt, cancelling an evolution with B, skipping a
+nickname) is permanent, so every loop iteration re-reads the screen first and presses nothing on one it
+cannot identify (D-058). `learn_move` lives in `learn.py`, `catch` in `catch.py`; they share this loop.
+
+Rules this module keeps:
+  * B is never pressed except as the explicit evolution `cancel` (and the No of a learn prompt).
+  * `ended` needs a stable overworld (30 frames, R9) and nothing is pressed after it (D-057).
+  * Unknown callback2 -> `interrupted/unknown_screen` with `observed_callback2`, no press.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+from pipeline.battle.catch import CatchMixin
+from pipeline.battle.field import FieldTracker
+from pipeline.battle.learn import LearnMixin
+from pipeline.battle.preview import battle_preview, evolution_packet, move_learn_packet
+from pipeline.battle.screen import STABLE_FRAMES, Screen, flat, prompt_kind, read_screen, stable_overworld
+from pipeline.battle.state import read_battle
+from pipeline.emu.client import KeyPress
+from pipeline.rom.profile import require
+from pipeline.state.pokemon import PARTY_MON_SIZE, Mon, decode_party_mon
+
+A_HOLD, A_RELEASE = 4, 20
+CURSOR_HOLD, CURSOR_RELEASE = 4, 8
+CURSOR_WAIT = 24            # frames to let a cursor redraw before it is re-read
+MAX_FRAMES = 3000
+MENU_LEAVE_POLLS = 6        # after a committing A, how long the old menu may still show
+IDLE_STEP = 10
+EVOLVE_B_TRIES = 3
+
+# Grid cursor moves on the 2x2 menus: slot = 2 * row + col.
+GRID_KEYS = (("Right", lambda s: s + 1, lambda s: s % 2 == 0), ("Left", lambda s: s - 1, lambda s: s % 2 == 1),
+             ("Down", lambda s: s + 2, lambda s: s < 2), ("Up", lambda s: s - 2, lambda s: s >= 2))
+LOST_PATTERNS = ("is out of usable", "blacked out", "whited out", "panicked and lost")
+
+
+def grid_path(cur: int, target: int, valid: set[int]) -> list[str] | None:
+    """Shortest key list moving a 2x2 cursor from `cur` to `target` over existing slots."""
+    if cur == target:
+        return []
+    seen, queue = {cur: []}, [cur]
+    for s in queue:
+        for key, step, ok in GRID_KEYS:
+            n = step(s)
+            if ok(s) and n in valid and n not in seen:
+                seen[n] = seen[s] + [key]
+                if n == target:
+                    return seen[n]
+                queue.append(n)
+    return None
+
+
+@dataclass
+class Call:
+    goal: dict
+    steps: int = 0
+    frames: int = 0
+    lines: list = field(default_factory=list)
+    events: list = field(default_factory=list)
+    keys: list = field(default_factory=list)
+    expect_leave: bool = False     # a committing A was pressed: the old menu is still showing for a moment
+    seen_busy: bool = False
+    leave_polls: int = 0
+    evo_mode: str | None = None    # "allow": A only on the identified evolution screen
+    stale: set = field(default_factory=set)   # prompt texts already answered (the buffer keeps them a while)
+    ko: bool = False
+
+
+class BattleActor(LearnMixin, CatchMixin):
+    def __init__(self, client, profile, tables, calc=None, reader=None):
+        self.client, self.profile, self.tables, self.calc = client, profile, tables, calc
+        if reader is None:
+            from pipeline.state.reader import read_state
+            reader = read_state
+        self._reader = reader
+        self.field = FieldTracker()
+        self._evo: dict | None = None
+        self._pending_learn: dict | None = None
+        self._learn_ctx: dict | None = None
+
+    # -- primitives ---------------------------------------------------------------------------
+    def _begin(self, goal: dict) -> Call:
+        return Call(goal=goal)
+
+    def _tap(self, call: Call, key: str, hold: int = A_HOLD, release: int = A_RELEASE) -> None:
+        self.client.press([KeyPress(keys=(key,), hold=hold, release=release)])
+        call.steps += 1
+        call.frames += hold + release
+        call.keys.append(key)
+
+    def _wait(self, call: Call, frames: int) -> None:
+        self.client.advance(frames)
+        call.frames += frames
+
+    def _screen(self) -> Screen:
+        return read_screen(self.client, self.profile)
+
+    def _party(self) -> list[Mon | None]:
+        cnt, party = require(self.profile, "gPlayerPartyCount"), require(self.profile, "gPlayerParty")
+        n, raw = self.client.read_many([(cnt.addr, 1), (party.addr, 6 * PARTY_MON_SIZE)])
+        out = []
+        for i in range(min(n[0], 6)):
+            m = decode_party_mon(raw[i * PARTY_MON_SIZE:(i + 1) * PARTY_MON_SIZE], self.profile.layout)
+            out.append(m if isinstance(m, Mon) else None)
+        return out
+
+    def _mon_named(self, name: str | None) -> Mon | None:
+        if not name:
+            return None
+        want = name.strip().casefold()
+        return next((m for m in self._party() if m and m.nickname.strip().casefold() == want), None)
+
+    def _battle_state(self):
+        st = read_battle(self.client, self.profile, self.tables, was_in_battle=True)
+        if st is not None:
+            st.field = self.field.export()
+        return st
+
+    # -- results ------------------------------------------------------------------------------
+    def _res(self, call: Call, status: str, reason: str, summary: dict, hint: str | None = None, **extra) -> dict:
+        out = {"status": status, "goal": call.goal, "reason": reason, "steps": call.steps,
+               "state_summary": summary, "new_events": list(call.events)}
+        if hint:
+            out["hint"] = hint
+        out.update(extra)
+        return out
+
+    def _log(self, call: Call, prefix: str = "") -> str | None:
+        body = "\n".join(call.lines)
+        text = (prefix + ("\n" if prefix and body else "") + body).strip()
+        return text or None
+
+    @staticmethod
+    def _mon_summary(m) -> dict:
+        return {"name": m.name, "nick": m.nickname, "level": m.level, "hp": m.hp, "max_hp": m.max_hp,
+                "status": m.status.get("name"),
+                "moves": [{"slot": i, "name": mv["name"], "pp": mv["pp"]} for i, mv in enumerate(m.moves)]}
+
+    def _basic(self, st, scr: Screen) -> dict:
+        out = {"mode": scr.mode, "phase": scr.phase, "text": scr.text.strip()}
+        if st is not None:
+            out.update(player=self._mon_summary(st.player), foe=self._mon_summary(st.foe),
+                       field={k: st.field.get(k) for k in ("weather", "terrain", "trick_room", "side", "source",
+                                                           "counters")})
+        return out
+
+    def _turn_summary(self, st, scr: Screen) -> dict:
+        if st is not None and self.calc is not None:
+            try:
+                out = dict(battle_preview(st, self.tables, self.calc))
+                out["phase"] = scr.phase
+                return out
+            except Exception as e:  # noqa: BLE001 - a calc failure must not hide the decision point
+                out = self._basic(st, scr)
+                out["preview_error"] = f"{type(e).__name__}: {e}"
+                return out
+        return self._basic(st, scr)
+
+    # -- cursor moves -------------------------------------------------------------------------
+    def _read_cursor(self, which: str) -> int:
+        s = self._screen()
+        return s.action_cursor if which == "action" else s.move_cursor
+
+    def _grid_to(self, call: Call, which: str, target: int, valid: set[int]) -> str | None:
+        """Move a 2x2 cursor to `target`, re-reading after every press. None = ok, else a reason."""
+        cur = self._read_cursor(which)
+        path = grid_path(cur, target, valid)
+        if path is None:
+            return "menu_desync"
+        for key in path:
+            self._tap(call, key, CURSOR_HOLD, CURSOR_RELEASE)
+            expect = next(step(cur) for k, step, _ in GRID_KEYS if k == key)
+            self._wait(call, CURSOR_WAIT)
+            cur = self._read_cursor(which)
+            if cur != expect:
+                return "menu_desync"
+        return None if cur == target else "menu_desync"
+
+    def _await(self, call: Call, pred, max_frames: int = 120) -> Screen | None:
+        waited = 0
+        while True:
+            s = self._screen()
+            if pred(s):
+                return s
+            if waited >= max_frames:
+                return None
+            self._wait(call, IDLE_STEP)
+            waited += IDLE_STEP
+
+    # -- the decision -------------------------------------------------------------------------
+    def battle_turn(self, action: dict) -> dict:
+        call = self._begin({"type": "battle_turn", **action})
+        if "evolution" in action:
+            return self._evolution_decision(call, action)
+        scr = self._screen()
+        if scr.mode != "battle" or scr.phase != "action_menu":
+            return self._res(call, "failed", "not_my_turn", self._basic(None, scr),
+                             f"battle_turn needs the action menu (screen: {scr.mode}/{scr.phase})")
+        st = self._battle_state()
+        bad = self._check_action(action, st, scr)
+        if bad:
+            return self._res(call, "failed", bad[0], self._basic(st, scr), bad[1])
+        if "switch" in action:
+            return self._res(call, "failed", "not_discovered", self._basic(st, scr),
+                             "switching needs the party menu discovered (callback2 and cursor); "
+                             "nothing was pressed")
+        self._observe(call, scr.text)
+        if "move" in action:
+            err = self._press_move(call, action["move"], st)
+        else:
+            err = self._grid_to(call, "action", 3, {0, 1, 2, 3})
+            if err is None:
+                self._tap(call, "A")
+                call.expect_leave = True
+        if err:
+            return self._res(call, "failed", err[0] if isinstance(err, tuple) else err,
+                             self._basic(st, self._screen()), err[1] if isinstance(err, tuple) else
+                             "cursor did not match after a press; nothing further was pressed")
+        return self._drive(call)
+
+    def _check_action(self, action: dict, st, scr: Screen):
+        keys = [k for k in ("move", "switch", "run") if k in action]
+        if len(keys) != 1 or len(action) != 1:
+            return "bad_action", "action must be exactly one of {'move': 0-3}, {'switch': 1-5}, {'run': true}, " \
+                                 "{'evolution': 'allow'|'cancel'}"
+        if st is None:
+            return "not_my_turn", "no battle state readable"
+        if "move" in action:
+            slot = action["move"]
+            if not isinstance(slot, int) or isinstance(slot, bool) or not 0 <= slot <= 3:
+                return "illegal_action", f"move slot {slot!r} is not 0-3"
+            if slot >= len(st.player.moves):
+                return "illegal_action", f"move slot {slot} is empty"
+            if st.player.moves[slot]["pp"] <= 0:
+                return "illegal_action", f"{st.player.moves[slot]['name']} has 0 PP"
+        elif "switch" in action:
+            slot = action["switch"]
+            if not isinstance(slot, int) or isinstance(slot, bool) or not 1 <= slot <= 5:
+                return "illegal_action", f"party slot {slot!r} is not 1-5 (slot 0 is the active Pokémon)"
+            party = self._party()
+            if slot >= len(party) or party[slot] is None:
+                return "illegal_action", f"party slot {slot} is empty"
+            if party[slot].hp <= 0:
+                return "illegal_action", f"{party[slot].nickname} has fainted"
+        else:
+            if not action["run"]:
+                return "bad_action", "'run' must be true"
+            if scr.is_trainer:
+                return "illegal_action", "no running from a trainer battle"
+        return None
+
+    def _press_move(self, call: Call, slot: int, st):
+        err = self._grid_to(call, "action", 0, {0, 1, 2, 3})
+        if err:
+            return err
+        self._tap(call, "A")
+        s = self._await(call, lambda s: s.mode == "battle" and s.phase == "move_menu")
+        if s is None:
+            return "menu_desync", "the move menu did not open after A on FIGHT; nothing further was pressed"
+        err = self._grid_to(call, "move", slot, set(range(len(st.player.moves))))
+        if err:
+            return err
+        self._tap(call, "A")
+        call.expect_leave = True
+        return None
+
+    # -- the loop -----------------------------------------------------------------------------
+    def _drive(self, call: Call) -> dict:
+        """Press A through recognised battle text until the next decision. Never presses on an
+        unknown screen, never presses after the overworld is stable."""
+        while True:
+            if call.frames >= MAX_FRAMES:
+                return self._res(call, "failed", "timeout", {"frames": call.frames}, self._log(call))
+            scr = self._screen()
+            if scr.mode == "overworld":
+                call.frames += STABLE_FRAMES
+                if stable_overworld(self.client, require(self.profile, "gMain").addr + 4, scr.cb2):
+                    return self._ended(call)
+                self._wait(call, 5)
+                continue
+            r = self._on_battle(call, scr) if scr.mode == "battle" else self._on_other(call, scr)
+            if r is not None:
+                return r
+
+    def _on_battle(self, call: Call, scr: Screen) -> dict | None:
+        self._observe(call, scr.text)
+        if "is evolving" in flat(scr.text) and call.evo_mode != "allow":
+            return self._evolution_stop(call, scr)
+        ph = scr.phase
+        if ph in ("action_menu", "move_menu"):
+            if call.expect_leave and not call.seen_busy:
+                call.leave_polls += 1
+                if call.leave_polls > MENU_LEAVE_POLLS:
+                    return self._res(call, "failed", "menu_desync", self._basic(None, scr),
+                                     "the menu did not change after the committing A; nothing further was pressed")
+                self._wait(call, 20)
+                return None
+            if ph == "move_menu":
+                return self._res(call, "failed", "menu_desync", self._basic(None, scr),
+                                 "back at the move menu: the game refused the move")
+            return self._turn_done(call, scr)
+        raw = " ".join(scr.text.split())
+        if ph == "prompt":
+            if raw in call.stale:
+                self._wait(call, IDLE_STEP)         # the buffer still holds the question just answered
+                return None
+            return self._prompt_stop(call, scr)
+        call.seen_busy = True
+        if not raw:
+            self._wait(call, IDLE_STEP)
+            return None
+        self._tap(call, "A")
+        return None
+
+    def _turn_done(self, call: Call, scr: Screen) -> dict:
+        self.field.end_turn()
+        st = self._battle_state()
+        return self._res(call, "done", "turn", self._turn_summary(st, scr), self._log(call))
+
+    def _observe(self, call: Call, text: str) -> None:
+        raw = " ".join(text.split())
+        if not raw or (call.lines and call.lines[-1] == raw):
+            return
+        call.lines.append(raw)
+        self.field.feed(raw)
+        t = raw.lower()
+        if "fainted" in t:
+            call.ko = True
+        m = re.match(r"(.+?) grew to lv\. ?(\d+)", raw, re.I)
+        if m:
+            call.events.append({"type": "level_up", "mon": m.group(1), "level": int(m.group(2))})
+        m = re.search(r"([^.!?…]+?) learned (.+?)!", raw)
+        if m and "trying to learn" not in t and "did not learn" not in t:
+            ctx, self._learn_ctx = self._learn_ctx, None
+            call.events.append({"type": "move_learned", "mon": m.group(1).strip(), "learned": m.group(2).strip(),
+                                "forgot": ctx["forgot"] if ctx else None,
+                                "reason": ctx["reason"] if ctx else "free slot"})
+
+    # -- stops --------------------------------------------------------------------------------
+    def _prompt_stop(self, call: Call, scr: Screen) -> dict:
+        kind = prompt_kind(scr.text)
+        extra: dict = {"prompt_kind": kind, "text": scr.text.strip()}
+        if kind == "learn_move":
+            extra.update(self._learn_prompt(call, scr))
+        return self._res(call, "interrupted", "choice_prompt", self._basic(self._battle_state(), scr),
+                         self._log(call), **extra)
+
+    def _learn_prompt(self, call: Call, scr: Screen) -> dict:
+        raw = " ".join(scr.text.split())
+        mm = re.search(r"make room for (.+?)\?", raw, re.I)
+        move_name = mm.group(1).strip() if mm else None
+        mon_name = None
+        for line in reversed(call.lines):
+            m = re.search(r"([^.!?…]+?) is trying to learn", line) or re.match(r"(.+?) grew to lv", line, re.I)
+            if m:
+                mon_name = m.group(1).strip()
+                break
+        out: dict = {"packet": None, "move": move_name}
+        try:
+            mon = self._mon_named(mon_name)
+            if mon is None and mon_name is None:      # outside battle there is no log: a single 4-move mon
+                full = [m for m in self._party() if m and len([x for x in m.moves if x]) == 4]
+                mon = full[0] if len(full) == 1 else None
+            mid = self.tables.move_id(move_name) if move_name else None
+            self._pending_learn = {"mon": mon.nickname if mon else mon_name, "move": move_name,
+                                   "moves": [self.tables.move(i).name for i in (mon.moves if mon else []) if i]}
+            if mon is None or mid is None:
+                out["packet_note"] = (f"no packet: mon {mon_name!r} / move {move_name!r} not resolved "
+                                      f"(mon found: {mon is not None}, move id: {mid})")
+            else:
+                out["packet"] = move_learn_packet(mon, mid, self.tables)
+        except Exception as e:  # noqa: BLE001 - the prompt must still be reported, nothing was pressed
+            out["packet_note"] = f"packet failed: {type(e).__name__}: {e}"
+        return out
+
+    def _evolution_stop(self, call: Call, scr: Screen) -> dict:
+        text = " ".join(scr.all_text.split())
+        m = re.search(r"(?:what\?\s*)?(.+?) is evolving", text, re.I)
+        nick = m.group(1).strip() if m else None
+        extra: dict = {"observed_callback2": scr.cb2, "text": scr.all_text.strip(), "packet": None}
+        info = {"cb2": scr.cb2, "from": None, "to": None}
+        try:
+            mon = self._mon_named(nick)
+            if mon is None:
+                extra["packet_note"] = f"no party Pokémon named {nick!r}"
+            else:
+                targets = sorted({e["target"] for e in self.tables.evolutions(mon.species)})
+                extra["from"] = info["from"] = self.tables.species(mon.species).name
+                extra["mon"] = mon.nickname
+                if len(targets) == 1:
+                    extra["to"] = info["to"] = self.tables.species(targets[0]).name
+                    extra["packet"] = evolution_packet(mon, mon.species, targets[0], self.tables)
+                elif targets:
+                    extra["candidates"] = [self.tables.species(t).name for t in targets]
+                    extra["packet"] = {"options": [evolution_packet(mon, mon.species, t, self.tables)
+                                                   for t in targets]}
+                else:
+                    extra["packet_note"] = "no evolution entry for this species"
+        except Exception as e:  # noqa: BLE001
+            extra["packet_note"] = f"packet failed: {type(e).__name__}: {e}"
+        self._evo = info
+        return self._res(call, "interrupted", "evolution", self._basic(None, scr), self._log(call), **extra)
+
+    def _on_other(self, call: Call, scr: Screen) -> dict | None:
+        """callback2 is neither the battle nor the overworld."""
+        self._observe(call, scr.vartext)
+        allow = call.evo_mode == "allow"
+        if scr.mode == "evolution" or "is evolving" in flat(scr.all_text):
+            if allow and self._evo is not None:
+                self._tap(call, "A")
+                return None
+            return self._evolution_stop(call, scr)
+        if allow and self._evo is not None and scr.cb2 == self._evo["cb2"]:
+            self._tap(call, "A")           # the same scene (animation, "evolved into", "stopped evolving")
+            return None
+        if scr.mode == "pokedex":
+            self._tap(call, "A")           # the registration page: A only
+            return None
+        if scr.mode == "party_menu":
+            return self._res(call, "interrupted", "choose_switch", self._basic(None, scr), self._log(call),
+                             observed_callback2=scr.cb2)
+        return self._res(call, "interrupted", "unknown_screen", self._basic(None, scr), self._log(call),
+                         observed_callback2=scr.cb2, screen=scr.mode, text=scr.all_text.strip())
+
+    # -- evolution decision -------------------------------------------------------------------
+    def _evolution_decision(self, call: Call, action: dict) -> dict:
+        choice = action["evolution"]
+        scr = self._screen()
+        on_scene = self._evo is not None and scr.mode != "battle" and scr.mode != "overworld" \
+            and scr.cb2 == self._evo["cb2"]
+        if choice not in ("allow", "cancel") or len(action) != 1:
+            return self._res(call, "failed", "bad_action", self._basic(None, scr),
+                             "evolution must be 'allow' or 'cancel'")
+        if not on_scene:
+            return self._res(call, "failed", "not_my_turn", self._basic(None, scr),
+                             "no evolution scene is waiting for a decision")
+        info = self._evo
+        call.events.append({"type": "evolution", "decision": choice, "from": info["from"], "to": info["to"]})
+        call.evo_mode = "allow"
+        if choice == "cancel":
+            for _ in range(EVOLVE_B_TRIES):
+                self._tap(call, "B")
+                self._wait(call, 30)
+                if "stopped evolving" in flat(self._screen().all_text):
+                    break
+        return self._drive(call)
+
+    # -- end of battle ------------------------------------------------------------------------
+    def _outcome(self, call: Call) -> str:
+        t = flat(" ".join(call.lines))
+        if "was caught" in t:
+            return "caught"
+        if any(p in t for p in LOST_PATTERNS):
+            return "lost"
+        party = [m for m in self._party() if m]
+        if party and all(m.hp <= 0 for m in party):
+            return "lost"
+        if "got away safely" in t:
+            return "ran"
+        if "fled!" in t and "wild" in t:
+            return "foe_fled"
+        return "won"
+
+    def _ended(self, call: Call) -> dict:
+        outcome = self._outcome(call)
+        reason = {"won": "battle_won", "lost": "battle_lost", "ran": "ran", "caught": "caught",
+                  "foe_fled": "foe_fled"}[outcome]
+        call.events.append({"type": "battle_end", "outcome": outcome, "reason": reason})
+        gs = self._reader(self.client, self.profile)
+        hint = self._log(call)
+        if getattr(gs, "mode", None) == "dialogue":
+            hint = "dialogue open: advance_dialog to continue" + (f"\n{gs.text}" if gs.text else "") \
+                   + (f"\n{hint}" if hint else "")
+        self.field.reset()
+        self._evo = self._pending_learn = self._learn_ctx = None
+        return self._res(call, "done", reason, gs.summary(), hint)

@@ -11,6 +11,7 @@ from __future__ import annotations
 import struct
 from dataclasses import dataclass, field
 
+from pipeline.battle.screen import stable_overworld
 from pipeline.emu.client import EmuClient, KeyPress
 from pipeline.rom.charmap import encode_text
 from pipeline.rom.discover.core import (
@@ -503,17 +504,8 @@ def step_battle_ram(c: EmuClient, ask: Ask, layout: str, tables, out: Found) -> 
     return ok
 
 
-STABLE_FRAMES = 30
 FINISH_PRESSES = 5
-
-
-def _stable_overworld(c: EmuClient, cb2: int, sig: int) -> bool:
-    """gMain.callback2 == the overworld signature for STABLE_FRAMES consecutive frames."""
-    for _ in range(STABLE_FRAMES // 5):
-        if struct.unpack("<I", c.read(cb2, 4))[0] != sig:
-            return False
-        c.advance(5)
-    return struct.unpack("<I", c.read(cb2, 4))[0] == sig
+_stable_overworld = stable_overworld   # shared with the battle actor (pipeline.battle.screen)
 
 
 def _finish_battle(c: EmuClient, out: Found, xy: tuple[int, int] | None,
