@@ -1,0 +1,134 @@
+// Line-delimited JSON damage calc service. One request per stdin line, one response per stdout line.
+import readline from 'node:readline';
+import { calculate, Generations, Pokemon, Move, Field } from '@smogon/calc';
+
+const gen = Generations.get(9);
+
+// calc deep-merges overrides (arrays by index), so a 1-type override on a 2-type species would keep
+// the 2nd type, and calculate() clones its inputs through that merge. Pin the types after every clone.
+function pinTypes(mon, types) {
+  mon.types = types;
+  mon.species.types = types;
+  const origClone = Pokemon.prototype.clone;
+  mon.clone = function () {
+    const c = origClone.call(this);
+    pinTypes(c, types);
+    return c;
+  };
+}
+
+function buildPokemon(spec) {
+  const o = spec.overrides || {};
+  const opts = { level: spec.level };
+  for (const k of ['ability', 'item', 'nature', 'ivs', 'evs', 'boosts', 'status', 'curHP']) {
+    if (spec[k] !== undefined && spec[k] !== null) opts[k] = spec[k];
+  }
+  const ov = {};
+  if (o.baseStats) ov.baseStats = o.baseStats;
+  if (Object.keys(ov).length) opts.overrides = ov;
+  const mon = new Pokemon(gen, spec.species, opts);
+  if (Array.isArray(o.types) && o.types.length) pinTypes(mon, o.types.slice(0, 2));
+  return mon;
+}
+
+function buildMove(spec) {
+  const o = spec.overrides || {};
+  const ov = {};
+  for (const k of ['basePower', 'type', 'category']) if (o[k] !== undefined) ov[k] = o[k];
+  const opts = Object.keys(ov).length ? { overrides: ov } : {};
+  if (spec.isCrit) opts.isCrit = true;
+  return new Move(gen, spec.name, opts);
+}
+
+// Battle-state field names -> @smogon/calc names.
+const WEATHER = {
+  rain: 'Rain', sun: 'Sun', sand: 'Sand', snow: 'Snow', hail: 'Hail',
+  heavy_rain: 'Heavy Rain', harsh_sun: 'Harsh Sunshine', strong_winds: 'Strong Winds',
+};
+const TERRAIN = { electric: 'Electric', grassy: 'Grassy', misty: 'Misty', psychic: 'Psychic' };
+
+function buildSide(s) {
+  s = s || {};
+  return {
+    isReflect: !!s.reflect, isLightScreen: !!s.light_screen,
+    isAuroraVeil: !!s.aurora_veil, isTailwind: !!s.tailwind,
+    // conditions tracker (Task 8): hazards and per-battler flags the calc knows
+    spikes: Number(s.spikes) || 0, isSR: !!s.stealth_rock, steelsurge: !!s.steelsurge,
+    isSeeded: !!s.seeded, isSaltCured: !!s.salt_cure, isNightmared: !!s.nightmare,
+    isForesight: !!s.foresight, isCharge: !!s.charge, isPowerTrick: !!s.power_trick,
+  };
+}
+
+// req.field: {weather, terrain, attackerSide: {reflect, ...}, defenderSide: {...}} (names as above).
+function buildField(f) {
+  f = f || {};
+  const o = {};
+  if (f.weather && WEATHER[f.weather]) o.weather = WEATHER[f.weather];
+  if (f.terrain && TERRAIN[f.terrain]) o.terrain = TERRAIN[f.terrain];
+  if (f.gravity) o.isGravity = true;
+  if (f.magicRoom) o.isMagicRoom = true;
+  if (f.wonderRoom) o.isWonderRoom = true;
+  o.attackerSide = buildSide(f.attackerSide);
+  o.defenderSide = buildSide(f.defenderSide);
+  return new Field(o);
+}
+
+// {"init": {"typeChart": {Attacker: {Defender: mult}}}} patches cells of the Gen 9 chart (ROM differences).
+function applyInit(init) {
+  for (const [atk, row] of Object.entries(init.typeChart || {})) {
+    const t = gen.types.get(atk.toLowerCase());
+    if (!t) throw new Error(`unknown type ${atk}`);
+    for (const [def, mult] of Object.entries(row)) t.effectiveness[def] = mult;
+  }
+}
+
+function handle(line) {
+  let req;
+  try {
+    req = JSON.parse(line);
+  } catch (e) {
+    return { id: null, ok: false, error: `bad json: ${e.message}` };
+  }
+  const id = req && req.id !== undefined ? req.id : null;
+  if (req && req.init) {
+    try {
+      applyInit(req.init);
+      return { id, ok: true, init: true };
+    } catch (e) {
+      return { id, ok: false, error: String((e && e.message) || e) };
+    }
+  }
+  try {
+    const attacker = buildPokemon(req.attacker);
+    const defender = buildPokemon(req.defender);
+    const move = buildMove(req.move);
+    const field = buildField(req.field);
+    const result = calculate(gen, attacker, defender, move, field);
+    let dmg = result.damage;
+    if (typeof dmg === 'number') dmg = [dmg];
+    if (Array.isArray(dmg) && Array.isArray(dmg[0])) dmg = dmg[0];
+    const damage = Array.from(dmg);
+    const min = Math.min(...damage);
+    const max = Math.max(...damage);
+    const hp = defender.maxHP();
+    let koChance = null;
+    try {
+      koChance = result.kochance();
+    } catch (_) {}
+    return {
+      id, ok: true, damage, min, max,
+      minPct: Math.floor((min * 1000) / hp) / 10,
+      maxPct: Math.floor((max * 1000) / hp) / 10,
+      desc: result.desc(),
+      koChance,
+    };
+  } catch (e) {
+    return { id, ok: false, error: String((e && e.message) || e) };
+  }
+}
+
+const rl = readline.createInterface({ input: process.stdin });
+rl.on('line', (line) => {
+  if (!line.trim()) return;
+  process.stdout.write(JSON.stringify(handle(line)) + '\n');
+});

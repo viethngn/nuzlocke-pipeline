@@ -6,6 +6,7 @@ import argparse
 import json
 import os
 import socket
+import shutil
 import subprocess
 import sys
 import time
@@ -19,6 +20,7 @@ BRIDGE_LUA = REPO / "pipeline" / "bridge" / "bridge.lua"
 MGBA_DEFAULT = "/Applications/mGBA.app/Contents/MacOS/mGBA"
 SESSION = REPO / ".nuz" / "session.json"
 LOG = REPO / ".nuz" / "mgba.log"
+CALC_DIR = REPO / "pipeline" / "calc"
 
 
 def bridge_port() -> int:
@@ -67,11 +69,26 @@ def wait_for_bridge(timeout: float = 20.0) -> dict:
     raise SystemExit(f"bridge did not answer within {timeout:.0f}s (last error: {last})")
 
 
+def ensure_calc_deps() -> None:
+    """Install the Node calc service's dependencies once (npm ci) if node_modules is missing."""
+    if (CALC_DIR / "node_modules").is_dir():
+        return
+    npm = shutil.which("npm")
+    if npm is None:
+        print("warning: npm not found; skipping calc setup (run `npm ci --prefix pipeline/calc` later)")
+        return
+    print("installing calc dependencies (npm ci --prefix pipeline/calc)...")
+    r = subprocess.run([npm, "ci", "--prefix", str(CALC_DIR)], check=False)
+    if r.returncode != 0:
+        print("warning: npm ci failed; the damage calculator will be unavailable")
+
+
 def start(rom_id: str, run_id: str | None, recover: bool) -> None:
     port = bridge_port()
     if port_in_use(port):
         raise SystemExit(f"port {port} in use: another mGBA/bridge is running (run ./stop.sh)")
     rom = find_rom(rom_id)
+    ensure_calc_deps()
     if recover:
         print("recovery load not implemented until M5")
 

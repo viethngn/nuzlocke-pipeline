@@ -1,0 +1,278 @@
+"""A scripted fake battle for the battle actor tests.
+
+`FakeBattle` is a state machine over named screens ("nodes"). Each node says what the RAM shows
+(gMain.callback2, the battle controller function, the text buffers, cursor values) and what each key
+does. It serves `read_many`/`read`, `press`, `advance` like EmuClient, records every key pressed, and
+counts any key that a node does not handle in `unexpected` (tests assert it stays empty).
+
+Node fields (all optional except `on`-less nodes just ignore keys into `unexpected`):
+  cb2     "battle" | "over" | "evo" | "dex" | "party" | "forget" | "bag" | "mystery"   (default battle)
+  ctrl    "busy" | "act" | "move" | "yesno"                                             (default busy)
+  text    battle text buffer; vartext = gStringVar4
+  on      {key: node name | callable(fake) -> node name | None}
+  auto    (frames, node): move on after that many frames at the node
+  cursor  {"name": "act"|"move"|"forget"|"pocket"|"bagcur", "kind": "grid"|"list"|"hlist",
+           "valid": [...], "min": 0, "max": 4}  - directional keys move the named value
+  set     {name: value} applied on entry
+  gmode / gtext  what the (injected) overworld reader reports once the overworld is stable
+"""
+
+from __future__ import annotations
+
+import struct
+from types import SimpleNamespace as NS
+
+from pipeline.rom.charmap import encode_text
+from pipeline.rom.profile import Profile, Symbol
+from tests.helpers.mon_builder import build_party_mon
+
+OVER, BATTLE = 0x08001001, 0x08002001
+CB2 = {"over": OVER, "battle": BATTLE, "evo": 0x08004001, "dex": 0x08005001, "party": 0x08006001,
+       "forget": 0x08007001, "bag": 0x08008001, "mystery": 0x0800F001}
+MODE_NAME = {"over": "overworld", "battle": "battle", "evo": "evolution", "dex": "pokedex",
+             "party": "party_menu", "forget": "move_forget", "bag": "bag"}
+ACT, MOVE, YESNO, BUSY = 0x0805CD35, 0x0805D5CD, 0x0805E001, 0x0805B001
+CTRL_VAL = {"act": ACT, "move": MOVE, "yesno": YESNO, "busy": BUSY}
+LAY = {"species": 0, "attack": 2, "defense": 4, "speed": 6, "spAttack": 8, "spDefense": 10,
+       "moves": 12, "ivs": 20, "statStages": 24, "ability": 32, "types": 34, "pp": 37,
+       "hp": 42, "level": 44, "maxHP": 46, "item": 48, "nickname": 50, "personality": 76,
+       "status1": 80, "status2": 84, "otId": 88, "stats": 2}
+STRIDE = 0x60
+BM, GMAIN, CTRL, ACURS, MCURS, TEXT = 0x02000360, 0x03001000, 0x03002244, 0x02000834, 0x02000838, 0x020000CC
+VAR4, FLAGS, PARTY, COUNT, FORGET = 0x02021000, 0x02023364, 0x02024284, 0x02024029, 0x02037000
+BAGPOS, SB1PTR, SB2PTR, SB1, SB2 = 0x02038000, 0x03005D8C, 0x03005D90, 0x02025000, 0x02024F00
+BAG_OFF, KEY_OFF = 0x40, 0xAC
+
+
+def sym(a, n=4):
+    return Symbol(addr=a, size=n, evidence=["t"])
+
+
+def make_profile(known=("over", "battle"), *, yes_no=False, forget_cursor=False, bag=False,
+                 trainer_flags=True, **kw) -> Profile:
+    s = {"gBattleMons": sym(BM, 384), "gMain": sym(GMAIN, 1084), "gBattlerControllerFuncs": sym(CTRL, 16),
+         "gActionSelectionCursor": sym(ACURS, 1), "gMoveSelectionCursor": sym(MCURS, 1),
+         "gDisplayedStringBattle": sym(TEXT, 400), "gStringVar4": sym(VAR4, 400),
+         "gPlayerParty": sym(PARTY, 600), "gPlayerPartyCount": sym(COUNT, 1)}
+    if trainer_flags:
+        s["gBattleTypeFlags"] = sym(FLAGS, 4)
+    if forget_cursor:
+        s["gMoveForgetCursor"] = sym(FORGET, 1)
+    layouts = {"BattlePokemon": dict(LAY), "BattlePokemon.stride": STRIDE}
+    if bag:
+        s.update({"gBagPosition.pocket": sym(BAGPOS, 1), "gBagPosition.cursor": sym(BAGPOS + 2, 2),
+                  "gSaveBlock1Ptr": sym(SB1PTR), "gSaveBlock2Ptr": sym(SB2PTR),
+                  "sb1.bagPokeBalls": sym(BAG_OFF), "sb2.encryptionKey": sym(KEY_OFF)})
+        layouts["Bag"] = {"balls_pocket": 2, "balls_slots": 8}
+    sigs = {"act": ACT, "move": MOVE}
+    battle_sigs = {"action_menu": ACT, "move_menu": MOVE}
+    if yes_no:
+        battle_sigs["yes_no"] = YESNO
+    return Profile(rom_id="t", sha1="", base="x", layout="expansion", symbols=s,
+                   mode_signatures={MODE_NAME[k]: CB2[k] for k in known},
+                   layouts=layouts, battle_signatures=battle_sigs, **kw)
+
+
+def bmon(species=255, level=5, hp=18, max_hp=20, moves=(10, 45, 0, 0), pp=(32, 40, 0, 0), name="Hotwings",
+         types=(11, 11, 10), personality=0x12345603):
+    b = bytearray(STRIDE)
+    struct.pack_into("<H", b, 0, species)
+    for k, v in zip(("attack", "defense", "speed", "spAttack", "spDefense"), (11, 9, 12, 13, 10)):
+        struct.pack_into("<H", b, LAY[k], v)
+    for i, m in enumerate(moves):
+        struct.pack_into("<H", b, LAY["moves"] + 2 * i, m)
+    b[LAY["statStages"]:LAY["statStages"] + 8] = bytes((6,) * 8)
+    struct.pack_into("<H", b, LAY["ability"], 66)
+    b[LAY["types"]:LAY["types"] + 3] = bytes(types)
+    b[LAY["pp"]:LAY["pp"] + 4] = bytes(pp)
+    struct.pack_into("<H", b, LAY["hp"], hp)
+    b[LAY["level"]] = level
+    struct.pack_into("<H", b, LAY["maxHP"], max_hp)
+    b[LAY["nickname"]:LAY["nickname"] + 12] = encode_text(name).split(b"\xff")[0].ljust(12, b"\xff")
+    struct.pack_into("<I", b, LAY["personality"], personality)
+    return bytes(b)
+
+
+class FakeTables:
+    """Just enough RomTables for read_battle and the actor."""
+    move_names = {}
+
+    def species(self, i): return NS(name=f"Sp{i}", gender_ratio=255)
+    def move(self, i): return NS(name=self.move_names.get(i, f"Mv{i}"), type=11, category=1, power=40, accuracy=100)
+    def ability(self, i): return NS(name=f"Ab{i}")
+    def item(self, i): return NS(name={4: "Poké Ball", 3: "Great Ball"}.get(i, f"It{i}"))
+    def item_id(self, name): return {"poké ball": 4, "great ball": 3}.get(name.lower())
+
+    def move_id(self, name):
+        return next((i for i, n in self.move_names.items() if n.lower() == name.lower()), None)
+
+    def evolutions(self, sid): return []
+
+
+def pad(text: str, n: int = 400) -> bytes:
+    return encode_text(text).ljust(n, b"\xff")
+
+
+class FakeBattle:
+    def __init__(self, nodes: dict, start: str, *, party=None, player=None, foe=None, trainer=False,
+                 vals=None, bag=None):
+        self.nodes, self.cur = nodes, start
+        self.player = player if player is not None else bmon(255)
+        self.foe = foe if foe is not None else bmon(263, name="Wurmple")
+        self.party = party if party is not None else [dict(nickname="HOTWINGS", species=255, moves=(10, 45, 0, 0),
+                                                           pp=(32, 40, 0, 0), hp=18, max_hp=20, level=5,
+                                                           personality=0x11111111)]
+        self.trainer = trainer
+        self.vals = {"act": 0, "move": 0, "forget": 0, "pocket": 0, "bagcur": 0, **(vals or {})}
+        self.bag = bag
+        self.frame = 0
+        self.timer = 0
+        self.presses: list[tuple[str, str]] = []
+        self.unexpected: list[tuple[str, str]] = []
+        self.visited: list[str] = [start]
+        self.reads = 0
+        self._apply_set()
+
+    # -- state machine
+    @property
+    def node(self) -> dict:
+        return self.nodes[self.cur]
+
+    def _apply_set(self):
+        for k, v in self.node.get("set", {}).items():
+            self.vals[k] = v
+
+    def _enter(self, name: str):
+        self.cur, self.timer = name, 0
+        self.visited.append(name)
+        self._apply_set()
+
+    def _move_cursor(self, key: str, cur: dict) -> bool:
+        name, kind = cur["name"], cur.get("kind", "list")
+        v = self.vals[name]
+        if kind == "grid":
+            valid = set(cur.get("valid", range(4)))
+            row, col = divmod(v, 2)
+            nv = v
+            if key == "Right" and col == 0 and v + 1 in valid:
+                nv = v + 1
+            elif key == "Left" and col == 1:
+                nv = v - 1
+            elif key == "Down" and row == 0 and v + 2 in valid:
+                nv = v + 2
+            elif key == "Up" and row == 1:
+                nv = v - 2
+            elif key not in ("Up", "Down", "Left", "Right"):
+                return False
+            self.vals[name] = nv
+            return True
+        pos, neg = ("Right", "Left") if kind == "hlist" else ("Down", "Up")
+        if key == pos:
+            self.vals[name] = min(v + 1, cur.get("max", 4))
+            return True
+        if key == neg:
+            self.vals[name] = max(v - 1, cur.get("min", 0))
+            return True
+        return False
+
+    def _key(self, key: str):
+        node = self.node
+        self.presses.append((self.cur, key))
+        cur = node.get("cursor")
+        for c in ([cur] if isinstance(cur, dict) else cur or []):
+            if self._move_cursor(key, c):
+                return
+        tgt = node.get("on", {}).get(key, "__none__")
+        if tgt == "__none__":
+            self.unexpected.append((self.cur, key))
+            return
+        if callable(tgt):
+            tgt = tgt(self)
+        if tgt:
+            self._enter(tgt)
+
+    def _time(self, n: int):
+        self.frame += n
+        self.timer += n
+        while True:
+            a = self.node.get("auto")
+            if a and self.timer >= a[0]:
+                self._enter(a[1])
+            else:
+                break
+
+    # -- EmuClient surface
+    def press(self, seq):
+        for s in seq:
+            for k in s.keys:
+                self._key(k)
+            self._time(s.hold + s.release)
+        return self.frame
+
+    def advance(self, n):
+        self._time(n)
+        return self.frame
+
+    def read(self, addr, n):
+        return self.read_many([(addr, n)])[0]
+
+    def _mem(self) -> dict[int, bytes]:
+        n = self.node
+        cb2 = CB2[n.get("cb2", "battle")]
+        mem = {
+            GMAIN: struct.pack("<II", 0, cb2) + bytes(1076),
+            BM: self.player + self.foe + bytes(2 * STRIDE),
+            CTRL: struct.pack("<I", CTRL_VAL[n.get("ctrl", "busy")]) + bytes(12),
+            ACURS: bytes([self.vals["act"]]), MCURS: bytes([self.vals["move"]]),
+            TEXT: pad(n.get("text", "")), VAR4: pad(n.get("vartext", "")),
+            FLAGS: struct.pack("<I", 8 if self.trainer else 0),
+            COUNT: bytes([len(self.party)]),
+            PARTY: b"".join(build_party_mon(layout="expansion", **p) for p in self.party).ljust(600, b"\0"),
+            FORGET: bytes([self.vals["forget"]]),
+            BAGPOS: struct.pack("<HH", self.vals["pocket"], self.vals["bagcur"]),
+            SB1PTR: struct.pack("<I", SB1), SB2PTR: struct.pack("<I", SB2),
+        }
+        sb1, sb2 = bytearray(0x4000), bytearray(0x1000)
+        struct.pack_into("<I", sb2, KEY_OFF, 0x1234ABCD)
+        for i, (item, qty) in enumerate(self.bag or []):
+            struct.pack_into("<HH", sb1, BAG_OFF + 4 * i, item, qty ^ 0xABCD)
+        mem[SB1], mem[SB2] = bytes(sb1), bytes(sb2)
+        return mem
+
+    def read_many(self, ranges):
+        self.reads += 1
+        mem = self._mem()
+        out = []
+        for a, n in ranges:
+            for base, d in mem.items():
+                if base <= a and a + n <= base + len(d):
+                    out.append(d[a - base:a - base + n])
+                    break
+            else:
+                raise AssertionError(f"unmapped {a:#x}+{n}")
+        return out
+
+    # -- helpers for tests
+    def keys(self) -> list[str]:
+        return [k for _, k in self.presses]
+
+    def reader(self, c=None, p=None):
+        n = self.node
+        mode = n.get("gmode", "overworld")
+        return NS(mode=mode, text=n.get("gtext", ""),
+                  summary=lambda: {"mode": mode, "text": n.get("gtext", ""), "map": [0, 0]})
+
+
+# -- node builders ------------------------------------------------------------------------------
+def act(on_a, *, text="What will\nHOTWINGS do?", cursor_valid=(0, 1, 2, 3), **kw):
+    return {"ctrl": "act", "text": text, "cursor": {"name": "act", "kind": "grid", "valid": list(cursor_valid)},
+            "on": {"A": on_a, **kw.pop("on", {})}, **kw}
+
+
+def move_menu(on_a, nmoves=2, **kw):
+    return {"ctrl": "move", "text": "", "cursor": {"name": "move", "kind": "grid", "valid": list(range(nmoves))},
+            "on": {"A": on_a, "B": "act", **kw.pop("on", {})}, **kw}
+
+
+def text(msg, nxt, **kw):
+    return {"text": msg, "on": {"A": nxt}, **kw}

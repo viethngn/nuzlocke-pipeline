@@ -1,0 +1,356 @@
+"""learn_move and catch on the scripted fake battle."""
+import pipeline.battle.actor as actor_mod
+from pipeline.battle.actor import BattleActor
+from tests.helpers.fake_battle import CB2, FakeBattle, FakeTables, act, bmon, make_profile, move_menu, text
+from tests.test_actor import FADE, NAMES, OVER, PARTY4, FOUR, full_moveset_nodes, mk, simple_turn, tables
+
+KNOWN = ("over", "battle", "forget")
+
+
+def prompt_nodes():
+    n = full_moveset_nodes()
+    n["prompt"] = {"ctrl": "yesno", "text": "Delete a move to make\nroom for Ember?",
+                   "on": {"A": "forget", "B": "stop"}}
+    n["stop"] = {"ctrl": "yesno", "text": "Stop learning\nEmber?", "on": {"A": "didnt", "B": "prompt"}}
+    n["didnt"] = text("HOTWINGS did not learn\nEmber.", "fade")
+    n["forget"] = {"cb2": "forget", "cursor": {"name": "forget", "kind": "list", "max": 4},
+                   "on": {"A": "poof", "B": "prompt"}}
+    n["poof"] = text("1, 2, and… … … Poof!", "forgot")
+    n["forgot"] = text("HOTWINGS forgot\nVine Whip.", "learned")
+    n["learned"] = text("And… HOTWINGS learned\nEmber!", "fade")
+    return n
+
+
+def at_prompt(**kw):
+    kw.setdefault("known", KNOWN)
+    kw.setdefault("yes_no", True)
+    kw.setdefault("forget_cursor", True)
+    f, a = mk(prompt_nodes(), party=PARTY4, player=bmon(255, moves=FOUR, pp=(10, 10, 10, 10)), **kw)
+    r = a.battle_turn({"move": 0})
+    assert r["reason"] == "choice_prompt" and r["prompt_kind"] == "learn_move", r
+    return f, a, len(f.presses)
+
+
+def test_learn_move_forget_slot_navigates():
+    f, a, n0 = at_prompt()
+    r = a.learn_move(3, "keep the coverage")
+    assert r["status"] == "done" and r["reason"] == "battle_won", r
+    keys = [k for _, k in f.presses[n0:]]
+    assert keys[:5] == ["A", "Down", "Down", "Down", "A"]
+    assert f.presses[n0 + 4][0] == "forget" and f.vals["forget"] == 3
+    assert set(keys[5:]) == {"A"} and "B" not in keys and f.unexpected == []
+    ml = [e for e in r["new_events"] if e["type"] == "move_learned"]
+    assert len(ml) == 1 and ml[0]["learned"] == "Ember" and ml[0]["forgot"] == "Vine Whip"
+    assert ml[0]["reason"] == "keep the coverage"
+    assert r["goal"] == {"type": "learn_move", "forget": 3, "reason": "keep the coverage"}
+
+
+def test_learn_move_forget_moves_cursor_up_from_where_it_is():
+    f, a, n0 = at_prompt()
+    f.vals["forget"] = 3
+    r = a.learn_move(1, "x")
+    assert r["status"] == "done"
+    assert [k for _, k in f.presses[n0:]][:4] == ["A", "Up", "Up", "A"]
+
+
+def test_learn_move_skip_says_no_then_yes():
+    f, a, n0 = at_prompt()
+    r = a.learn_move(None, "Ember is worse than what I have")
+    assert r["status"] == "done" and r["reason"] == "battle_won", r
+    keys = [k for _, k in f.presses[n0:]]
+    assert keys[:2] == ["B", "A"] and f.presses[n0][0] == "prompt" and f.presses[n0 + 1][0] == "stop"
+    assert "forget" not in f.visited[-6:] and f.unexpected == []
+    ev = [e for e in r["new_events"] if e["type"] == "move_skipped"]
+    assert ev == [{"type": "move_skipped", "move": "Ember", "reason": "Ember is worse than what I have"}]
+
+
+def test_learn_move_not_discovered():
+    for kw in ({"yes_no": False, "forget_cursor": True, "known": KNOWN},
+               {"yes_no": True, "forget_cursor": False, "known": KNOWN},
+               {"yes_no": True, "forget_cursor": True, "known": ("over", "battle")}):
+        f, a, n0 = at_prompt(**kw)
+        r = a.learn_move(1, "x")
+        assert r["status"] == "failed" and r["reason"] == "not_discovered", kw
+        assert len(f.presses) == n0 and "nuz discover" in r["hint"]
+
+
+def test_learn_move_needs_the_open_prompt():
+    f, a = mk(simple_turn(), known=KNOWN, yes_no=True, forget_cursor=True)
+    r = a.learn_move(0, "x")
+    assert r["status"] == "failed" and r["reason"] == "not_my_turn" and f.presses == []
+    f, a, n0 = at_prompt()
+    for bad in (4, -1, "1", True):
+        r = a.learn_move(bad, "x")
+        assert r["reason"] == "bad_action" and len(f.presses) == n0
+
+
+def test_learn_move_forget_cursor_desync_presses_no_a():
+    f, a, n0 = at_prompt()
+    f.nodes["forget"]["cursor"] = {"name": "forget", "kind": "list", "max": 0}   # the byte never moves
+    r = a.learn_move(2, "x")
+    assert r["status"] == "failed" and r["reason"] == "menu_desync"
+    assert [k for _, k in f.presses[n0:]] == ["A", "Down"] and f.cur == "forget"
+
+
+def test_learn_move_bad_cursor_symbol_presses_no_a_on_the_forget_screen():
+    f, a, n0 = at_prompt()
+    f.vals["forget"] = 77
+    r = a.learn_move(2, "x")
+    assert r["reason"] == "menu_desync" and [k for _, k in f.presses[n0:]] == ["A"]
+
+
+def test_learn_move_forget_screen_never_opens():
+    f, a, n0 = at_prompt()
+    f.nodes["prompt"]["on"]["A"] = None
+    r = a.learn_move(2, "x")
+    assert r["reason"] == "menu_desync" and [k for _, k in f.presses[n0:]] == ["A"]
+
+
+def test_learn_move_hm_refused_leaves_the_screen_open():
+    f, a, n0 = at_prompt()
+    f.nodes["forget"]["on"]["A"] = None          # the summary screen ignores A on an HM
+    r = a.learn_move(0, "x")
+    assert r["status"] == "failed" and r["reason"] == "forget_refused" and f.cur == "forget"
+
+
+def test_learn_move_continues_into_a_second_prompt():
+    n = prompt_nodes()
+    n["learned"] = text("And… HOTWINGS learned\nEmber!", "lv2")
+    n["lv2"] = text("HOTWINGS is trying to\nlearn Surf.", "prompt2")
+    n["prompt2"] = {"ctrl": "yesno", "text": "Delete a move to make\nroom for Surf?", "on": {}}
+    f, a = mk(n, party=PARTY4, player=bmon(255, moves=FOUR, pp=(10, 10, 10, 10)), known=KNOWN, yes_no=True,
+              forget_cursor=True)
+    a.battle_turn({"move": 0})
+    r = a.learn_move(0, "x")
+    assert r["status"] == "interrupted" and r["prompt_kind"] == "learn_move" and r["move"] == "Surf"
+    assert any(e["type"] == "move_learned" for e in r["new_events"])
+
+
+def test_stale_prompt_text_after_answering_is_not_reported_again():
+    f, a, n0 = at_prompt()
+    # the forget screen closes back to the battle with the old question still in the text buffer for a while
+    f.nodes["forget"]["on"]["A"] = "stale"
+    f.nodes["stale"] = {"ctrl": "yesno", "text": "Delete a move to make\nroom for Ember?", "auto": (50, "poof")}
+    r = a.learn_move(0, "x")
+    assert r["status"] == "done", r
+
+
+# -- catch --------------------------------------------------------------------------------------
+def catch_nodes(after_gotcha):
+    both = [{"name": "pocket", "kind": "hlist", "max": 4}, {"name": "bagcur", "kind": "list", "max": 5}]
+    return {"act": act(lambda f: "bag" if f.vals["act"] == 1 else None),
+            "bag": {"cb2": "bag", "cursor": both,
+                    "on": {"A": lambda f: "bagsub" if f.vals["pocket"] == 2 else None}},
+            "bagsub": {"cb2": "bag", "vartext": "Poké Ball\nis selected.", "on": {"A": "throw", "B": "bag"}},
+            "throw": text("You used\nGREAT BALL!", "shake"),
+            "shake": text("Shake…", "gotcha"),
+            "gotcha": text("Gotcha!\nWurmple was caught!", after_gotcha),
+            "dex": {"cb2": "dex", "on": {"A": "nick"}},
+            "nick": {"ctrl": "yesno", "text": "Give a nickname to the\ncaptured Wurmple?", "on": {"A": "fade", "B": "fade"}},
+            "fade": FADE, "over": OVER, "free": text("The ball broke free!", "act2"),
+            "act2": act(None, on={"A": None})}
+
+
+BAG = [(4, 5), (3, 2), (0, 0)]          # POKé BALL x5 (slot 0), GREAT BALL x2 (slot 1)
+
+
+def mkc(after_gotcha="dex", known=("over", "battle", "bag", "dex"), bag=True, **kw):
+    f = FakeBattle(catch_nodes(after_gotcha), "act", bag=BAG, vals={"act": 0}, **kw)
+    return f, BattleActor(f, make_profile(known, yes_no=True, bag=bag), tables(), reader=f.reader)
+
+
+def test_catch_nickname_prompt_after_dex_page():
+    f, a = mkc()
+    r = a.catch("Great Ball")
+    assert r["status"] == "interrupted" and r["reason"] == "choice_prompt" and r["prompt_kind"] == "nickname", r
+    keys = f.keys()
+    assert keys[:2] == ["Right", "A"]                                     # BAG
+    assert keys[2:4] == ["Right", "Right"] and keys[4:5] == ["Down"]      # pocket 0->2, item 0->1
+    assert keys[5:7] == ["A", "A"]                                        # select, USE
+    assert f.vals["pocket"] == 2 and f.vals["bagcur"] == 1
+    assert "dex" in f.visited and f.presses[-1][0] == "dex" and f.cur == "nick"   # A only on the dex page
+    assert "B" not in keys and f.unexpected == []
+    assert "rules check pending (M5)" in r["hint"]
+
+
+def test_catch_unknown_dex_page_stops_without_press():
+    f, a = mkc(known=("over", "battle", "bag"))
+    r = a.catch("Great Ball")
+    assert r["reason"] == "unknown_screen" and r["observed_callback2"] == CB2["dex"] and f.cur == "dex"
+
+
+def test_catch_done_when_no_nickname_page():
+    f, a = mkc(after_gotcha="fade")
+    r = a.catch("Poké Ball")
+    assert r["status"] == "done" and r["reason"] == "caught", r
+    assert f.vals["bagcur"] == 0 and f.keys()[0:2] == ["Right", "A"]
+    assert [e["outcome"] for e in r["new_events"] if e["type"] == "battle_end"] == ["caught"]
+
+
+def test_catch_broke_free_is_a_normal_turn():
+    f, a = mkc(after_gotcha="free")
+    f.nodes["gotcha"] = text("Oh no!\nThe POKéMON broke free!", "free")
+    r = a.catch("Great Ball")
+    assert r["status"] == "done" and r["reason"] == "turn", r
+
+
+def test_catch_refused_without_ball():
+    f, a = mkc()
+    f.bag = [(3, 2)]
+    r = a.catch("Poké Ball")
+    assert r["status"] == "failed" and r["reason"] == "no_ball" and f.presses == []
+    f.bag = [(4, 0)]
+    assert a.catch("Poké Ball")["reason"] == "no_ball" and f.presses == []
+
+
+def test_catch_refused_in_trainer_battle_and_without_discovery():
+    f, a = mkc(trainer=True)
+    r = a.catch("Poké Ball")
+    assert r["reason"] == "illegal_action" and f.presses == []
+    f, a = mkc(bag=False)
+    r = a.catch("Poké Ball")
+    assert r["status"] == "failed" and r["reason"] == "not_discovered" and f.presses == []
+
+
+def test_catch_bag_cursor_desync_stops():
+    f, a = mkc()
+    f.nodes["bag"]["cursor"] = [{"name": "pocket", "kind": "hlist", "max": 0}]
+    r = a.catch("Great Ball")
+    assert r["reason"] == "menu_desync" and f.keys()[2:] == ["Right"]
+
+
+def test_catch_reads_the_bag_pocket_as_one_byte():
+    f, a = mkc()
+    reads = []
+    orig = f.read
+    f.read = lambda addr, n: (reads.append((addr, n)), orig(addr, n))[1]
+    assert a._bag_value("gBagPosition.pocket") == 0
+    assert reads[-1][1] == 1
+    a._bag_value("gBagPosition.cursor")
+    assert reads[-1][1] == 2
+
+
+def _late_menu(f, frames, use_target="throw"):
+    """The item menu opens only `frames` after the ball is selected; A before that is ignored (unexpected)."""
+    f.nodes["bag"]["on"]["A"] = lambda f: "bagpre" if f.vals["pocket"] == 2 else None
+    f.nodes["bagpre"] = {"cb2": "bag", "auto": (frames, "bagsub"), "on": {}}
+    f.nodes["bagsub"]["on"]["A"] = use_target
+
+
+def test_catch_waits_for_the_item_menu_before_use():
+    f, a = mkc()
+    _late_menu(f, 60)
+    r = a.catch("Great Ball")
+    assert r["reason"] == "choice_prompt", r
+    assert f.unexpected == []                                            # no A while the menu was still closed
+    assert ("bagsub", "A") in f.presses and ("bagpre", "A") not in f.presses   # USE only on the item menu
+    assert f.visited.index("bagsub") < f.visited.index("throw")
+
+
+def test_catch_item_menu_never_opens_presses_nothing_more():
+    f, a = mkc()
+    _late_menu(f, 10_000)
+    r = a.catch("Great Ball")
+    assert r["reason"] == "menu_desync" and "item menu did not open" in r["hint"], r
+    assert f.keys().count("A") == 4   # BAG A + 3 selects
+
+
+def test_catch_dropped_use_is_a_desync_without_more_presses():
+    f, a = mkc()
+    _late_menu(f, 0, use_target=None)
+    r = a.catch("Great Ball")
+    assert r["status"] == "failed" and r["reason"] == "menu_desync", r
+    assert "USE did not register" in r["hint"]
+    assert f.keys().count("A") == 1 + 1 + 3 and f.cur == "bagsub" and f.unexpected == []
+
+
+def test_catch_normal_path_reaches_the_throw_text():
+    f, a = mkc(after_gotcha="fade")
+    r = a.catch("Great Ball")
+    assert r["status"] == "done" and r["reason"] == "caught", r
+    assert "throw" in f.visited and f.unexpected == []
+
+
+def _drop_first(f, node, n):
+    """The node ignores its first n A presses (a dropped input), then behaves as before."""
+    orig = f.nodes[node]["on"]["A"]
+    cnt = {"n": 0}
+
+    def on_a(fk):
+        cnt["n"] += 1
+        if cnt["n"] <= n:
+            return None
+        return orig(fk) if callable(orig) else orig
+    f.nodes[node]["on"]["A"] = on_a
+
+
+def test_catch_select_dropped_once_retries_once():
+    f, a = mkc()
+    _drop_first(f, "bag", 1)
+    r = a.catch("Great Ball")
+    assert r["reason"] == "choice_prompt", r
+    assert f.presses.count(("bag", "A")) == 2 and "throw" in f.visited
+    assert "select A repeated" in r["hint"] and f.unexpected == []
+
+
+def test_catch_use_dropped_once_retries_once():
+    f, a = mkc()
+    _drop_first(f, "bagsub", 1)
+    r = a.catch("Great Ball")
+    assert r["reason"] == "choice_prompt", r
+    assert f.presses.count(("bagsub", "A")) == 2 and "USE A repeated" in r["hint"]
+
+
+def test_catch_select_dropped_three_times_desyncs():
+    f, a = mkc()
+    _drop_first(f, "bag", 99)
+    r = a.catch("Great Ball")
+    assert r["reason"] == "menu_desync" and "item menu did not open" in r["hint"], r
+    assert f.keys().count("A") == 1 + 3
+
+
+def test_catch_changed_cursor_between_tries_does_not_retry():
+    f, a = mkc()
+    orig = f.nodes["bag"]["on"]["A"]
+
+    def on_a(fk):
+        fk.vals["bagcur"] = 0                       # the cursor moved under us; select not accepted
+        return None
+    f.nodes["bag"]["on"]["A"] = on_a
+    r = a.catch("Great Ball")
+    assert r["reason"] == "menu_desync" and "cursor changed" in r["hint"], r
+    assert f.keys().count("A") == 2
+
+
+def test_catch_late_menu_takes_the_retry_as_use_without_a_blind_a():
+    """The item menu opened between the last poll and the select retry, so the retry A was USE and
+    the bag closed: stop as a desync and press nothing on the battle text."""
+    f, a = mkc()
+    cnt = {"n": 0}
+
+    def on_a(fk):
+        cnt["n"] += 1
+        if fk.vals["pocket"] != 2:
+            return None
+        return None if cnt["n"] == 1 else "throw"   # 1st select dropped; the retry lands on USE
+    f.nodes["bag"]["on"]["A"] = on_a
+    r = a.catch("Great Ball")
+    assert r["reason"] == "menu_desync" and "left the bag" in r["hint"], r
+    assert f.presses.count(("bag", "A")) == 2 and ("bagsub", "A") not in f.presses
+    assert f.keys().count("A") == 1 + 2 and f.cur == "throw"   # BAG + 2 selects; nothing on the text
+
+
+def test_nickname_answer_ends_the_battle_as_caught():
+    f, a = mkc()
+    assert a.catch("Great Ball")["prompt_kind"] == "nickname"
+    r = a.answer_prompt("no")
+    ev = [e for e in r["new_events"] if e["type"] == "battle_end"]
+    assert r["reason"] == "caught" and [e["outcome"] for e in ev] == ["caught"], r
+
+
+def test_a_new_battle_does_not_inherit_caught():
+    f, a = mkc(after_gotcha="fade")
+    assert a.catch("Great Ball")["reason"] == "caught"
+    assert a._battle_lines == []
+    a._observe(a._begin({}), "Wild Wurmple appeared!")
+    assert a._outcome(a._begin({})) == "won"

@@ -1,0 +1,147 @@
+"""Discovery hook for the conditions tracker's RAM homes (D-063/D-065).
+
+While battling, the actor snapshots a window of EWRAM around `gBattleMons` at every battle text it
+observes. When the tracker reports a start line whose RAM home is unknown ("was seeded!", "Spikes were
+scattered..."), the snapshot before and the one after that text are queued as one pair: in memory, and
+in `runs/<run-id>/discovery_queue.jsonl` when the actor knows a run directory.
+
+`nuz discover <rom> --only conditions` (`step_conditions`) later runs `resolve_pairs` over the queued pairs
+and records a symbol when exactly one candidate fits: an aligned word in which the one bit the text
+implies flipped on and nothing else in that word changed. Per-battler arrays (`gStatuses3`) are
+checked at base + 4 * battler (you = 0, foe = 1), so the candidate array is the same for every pair.
+Timers and counters (`gDisableStructs`, `gSideTimers`, `gFieldTimers`, `gBattleWeather`) need value
+pairs that a text line does not pin down; they stay pending.
+
+The bit values are priors from the expansion headers (1.9.x, quoted from memory, not verified against
+this ROM): a wrong prior gives no unique candidate and the item stays pending, never a wrong symbol.
+"""
+
+from __future__ import annotations
+
+import json
+import struct
+from pathlib import Path
+
+QUEUE_NAME = "discovery_queue.jsonl"
+PER_ITEM_CAP = 3
+WINDOW_BEFORE, WINDOW_AFTER = 0x200, 0x1800     # bytes around gBattleMons that the actor snapshots
+
+# STATUS3_* bits of gStatuses3[battler] (u32 per battler).
+STATUS3_PRIORS = {
+    "leech_seed": 1 << 2, "minimize": 1 << 8, "charge": 1 << 9, "ingrain": 1 << 10, "imprison": 1 << 13,
+    "gastro_acid": 1 << 16, "embargo": 1 << 17, "smack_down": 1 << 23, "telekinesis": 1 << 25,
+    "miracle_eye": 1 << 27, "magnet_rise": 1 << 28, "heal_block": 1 << 29, "aqua_ring": 1 << 30,
+    "laser_focus": 1 << 31,
+}
+# SIDE_STATUS_* bits of gSideStatuses[side] (u16 or u32 per side) for the hazards the text announces.
+SIDE_PRIORS = {"spikes": 1 << 2}
+# STATUS_FIELD_* bits of gFieldStatuses (one u32).
+FIELD_PRIORS = {"magic_room": 1 << 0, "wonder_room": 1 << 2, "mud_sport": 1 << 3, "water_sport": 1 << 4,
+                "gravity": 1 << 5, "ion_deluge": 1 << 6, "fairy_lock": 1 << 7}
+PENDING_TIMERS = ("gDisableStructs", "gSideTimers", "gFieldTimers", "gBattleWeather")
+
+
+class DiscoveryQueue:
+    """Snapshot pairs waiting for `nuz discover --only conditions`."""
+
+    def __init__(self, run_dir: Path | str | None = None, cap: int = PER_ITEM_CAP) -> None:
+        self.run_dir = Path(run_dir) if run_dir else None
+        self.cap = cap
+        self.pairs: list[dict] = []
+
+    def add(self, event: dict, text: str, base: int, before: bytes, after: bytes) -> bool:
+        item = event["name"]
+        if sum(1 for p in self.pairs if p["item"] == item) >= self.cap:
+            return False
+        rec = {"item": item, "side": event.get("side"), "kind": event.get("kind"), "text": text,
+               "base": base, "before": before.hex(), "after": after.hex()}
+        self.pairs.append(rec)
+        if self.run_dir is not None:
+            self.run_dir.mkdir(parents=True, exist_ok=True)
+            with open(self.run_dir / QUEUE_NAME, "a") as f:
+                f.write(json.dumps(rec) + "\n")
+        return True
+
+    def wants(self, item: str) -> bool:
+        return sum(1 for p in self.pairs if p["item"] == item) < self.cap
+
+    @staticmethod
+    def load(path: Path | str) -> list[dict]:
+        """Pairs from a run dir (or a queue file)."""
+        p = Path(path)
+        p = p / QUEUE_NAME if p.is_dir() else p
+        if not p.exists():
+            return []
+        return [json.loads(ln) for ln in p.read_text().splitlines() if ln.strip()]
+
+
+def _flips(pair: dict, mask: int, size: int) -> list[int]:
+    """Absolute addresses of aligned `size`-byte words where exactly `mask` flipped on."""
+    before, after = bytes.fromhex(pair["before"]), bytes.fromhex(pair["after"])
+    n = min(len(before), len(after)) // size
+    fmt = {2: "H", 4: "I"}[size]
+    b = struct.unpack_from(f"<{n}{fmt}", before)
+    a = struct.unpack_from(f"<{n}{fmt}", after)
+    m = mask & ((1 << (8 * size)) - 1)
+    return [pair["base"] + i * size for i in range(n) if a[i] ^ b[i] == m and a[i] & m]
+
+
+def _array_candidates(pairs: list[dict], priors: dict, sizes: tuple, per: str) -> tuple[set, str | None]:
+    """Candidate (base address, element size) shared by every pair. per: "battler" | "side" | "single"."""
+    common: set | None = None
+    for p in pairs:
+        idx = {"you": 0, "foe": 1}.get(p.get("side"), 0) if per != "single" else 0
+        found: set = set()
+        for size in sizes:
+            for addr in _flips(p, priors[p["item"]], size):
+                found.add((addr - idx * size, size))
+        common = found if common is None else common & found
+    return common or set(), None
+
+
+def resolve_pairs(pairs: list[dict]) -> dict:
+    """Symbols that the queued pairs pin down: {"gStatuses3": {"addr", "size", "evidence"}, ...,
+    "pending": {symbol: why}}. Ambiguous or unsupported items stay in `pending`."""
+    out: dict = {"pending": {}}
+    groups = (("gStatuses3", STATUS3_PRIORS, (4,), "battler", 16),
+              ("gSideStatuses", SIDE_PRIORS, (2, 4), "side", None),
+              ("gFieldStatuses", FIELD_PRIORS, (4,), "single", 4))
+    for sym, priors, sizes, per, total in groups:
+        mine = [p for p in pairs if p["item"] in priors]
+        if not mine:
+            out["pending"][sym] = "no queued pair for it yet (play a battle that shows its start text)"
+            continue
+        cands, _ = _array_candidates(mine, priors, sizes, per)
+        if len(cands) == 1:
+            addr, size = next(iter(cands))
+            out[sym] = {"addr": addr, "size": total or 2 * size,
+                        "evidence": [f"{len(mine)} queued pair(s): exactly bit(s) "
+                                     f"{sorted({p['item'] for p in mine})} flipped on at the implied index"]}
+        else:
+            out["pending"][sym] = (f"{len(cands)} candidates from {len(mine)} pair(s)"
+                                   + (f": {', '.join(f'0x{a:08X}/{s}' for a, s in sorted(cands)[:4])}" if cands else ""))
+    for sym in PENDING_TIMERS:
+        out["pending"][sym] = "timers/counters: a text line does not pin their value; needs value pairs"
+    return out
+
+
+def step_conditions(c, ask, out, files: list[Path] | None = None) -> bool:
+    """`nuz discover <rom> --only conditions`: resolve the queued pairs into symbols (clear cases only)."""
+    pairs: list[dict] = []
+    for f in files or []:
+        pairs += DiscoveryQueue.load(f)
+    if not pairs:
+        out.pending["conditions"] = "no discovery_queue.jsonl pairs yet (play battles first; the actor queues them)"
+        return False
+    res = resolve_pairs(pairs)
+    ok = False
+    for sym, info in res.items():
+        if sym == "pending":
+            continue
+        out.add(sym, info["addr"], info["size"], *info["evidence"])
+        out.pending.pop(f"conditions.{sym}", None)
+        ok = True
+    for sym, why in res["pending"].items():
+        if sym not in out.symbols:
+            out.pending[f"conditions.{sym}"] = why
+    return ok

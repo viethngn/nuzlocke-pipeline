@@ -1,6 +1,6 @@
 # Profile report: seaglass-3.0-b9f4d332
 
-base `pokeemerald-expansion`, layout `expansion`, verified: True
+base `pokeemerald-expansion`, layout `expansion`, verified: False
 
 | symbol | address | vanilla | diff | evidence |
 |---|---|---|---|---|
@@ -10,7 +10,7 @@ base `pokeemerald-expansion`, layout `expansion`, verified: True
 | gSaveBlock1Ptr | 0x030051B8 | 0x03005D8C | -0xbd4 | IWRAM pointer to 0x0200C9A0, = player x addr 0x0200C9A0 - 0; x candidates ['0x200565c', '0x2005660', '0x200c9a0', '0x3001186', '0x3005728'], y candidates ['0x200565e', '0x2005662', '0x200c9a2', '0x2039886', '0x3001146', '0x300572a']; vanilla 0x03005D8C |
 | gSaveBlock2Ptr | 0x030051BC | 0x03005D90 | -0xbd4 | gSaveBlock1Ptr+4 holds EWRAM pointer 0x0200B9C8 |
 | gMain | 0x030014B4 | 0x030022C0 | -0xe0c | live 2026-11-16: vblankCounter2 (+0x24) advanced 63 over 60 frames; callback2 (+4) 0x08179791 in overworld, 0x08080549 in wild battle (Wurmple Lv2, Route 101); discovery first picked 0x030014B8 (savedCallback misread as callback2), corrected |
-| gBattleTypeFlags | pending — discover during first trainer battle (expect BATTLE_TYPE_TRAINER 0x8 set) | 0x02022FEC | | |
+| gBattleTypeFlags | 0x020002C0 | 0x02022FEC | -0x22d2c | u32 0x4 in a wild battle, 0xC (bit 3, BATTLE_TYPE_TRAINER, set) in a trainer battle; 3 candidate(s), nearest below gBattleMons chosen over 0x0201ACD0, 0x03007C78 |
 | gObjectEvents | 0x0200564C | 0x02037350 | -0x31d04 | player ObjectEvent (active+isPlayer, currentCoords (8,10)) at 0x0200564C is slot 0; all 16 slots well-formed (active or cleared), unique array; 2 active; follower slot (localId 0xFE) at [1]; vanilla 0x02037350 |
 | gMapHeader | 0x0200B04C | 0x02037318 | -0x2c2cc | u32 @0 is a ROM layout pointer with 9x8 (grid 24x22), u32 @4 is a ROM pointer; 1 candidate; warp re-check skipped (--only path); vanilla 0x02037318 |
 | gBackupMapLayout | 0x03002464 | 0x03005DC0 | -0x395c | IWRAM (w=24, h=22, ptr in EWRAM) = layout 9x8 + MAP_OFFSET margins (+15, +14); 1 matching candidate of 1 triples; vanilla 0x03005DC0 |
@@ -22,8 +22,53 @@ base `pokeemerald-expansion`, layout `expansion`, verified: True
 | sMenu | 0x02018AD4 | | | live PC menu: cursorPos byte at +2 (0x02018AD6) goes x -> x+1 on Down -> x on Up; 1 candidate; vanilla prior 0x0203CD90 |
 | gWindows | 0x0203B9C0 | | | live PC menu: entry 1 (= sMenu.windowId) bg != 0xFF while open, 0xFF after close; all 32 bg values plausible; 1 candidate; vanilla prior 0x02020004 |
 | sLockFieldControls | 0x03005644 | | | live: 0 when free and while walking, 1 during the PC message+menu and the TV message, 0 after close (2 independent scripts); 4 candidates behaved identically: 0x02005671 (inside gObjectEvents: follower frozen flag, excluded), 0x0201F3D0, 0x0201F510 (EWRAM alternates), 0x03005644 (IWRAM, chosen: vanilla keeps it in IWRAM) |
+| gDisplayedStringBattle | 0x020000CC | | | EWRAM buffer holds the encoded battle text (1 candidate(s): 0x020000CC); 'What will' prompt starts here |
+| gBattleMons | 0x02000360 | | | u16 species 255 + level/hp/maxHP/stats/moves/pp/nickname/personality matched the lead mon at +0x0..; entry 1 at +0x60 holds gEnemyParty[0] (species 263, level 2); layout discovered by value, not from the 1.9.3 header: species@0x0, attack@0x2, stats@0x2, defense@0x4, speed@0x6, spAttack@0x8, spDefense@0xA, moves@0xC, ivs@0x14, statStages@0x18, ability@0x20, types@0x22, pp@0x25, hp@0x2A, level@0x2C, maxHP@0x2E, item@0x30, nickname@0x32, personality@0x4C, status1@0x50, status2@0x54, otId@0x58; inferred (zero at discovery): item, status1, status2 |
+| gActionSelectionCursor | 0x02000834 | | | u8 0 at the FIGHT menu, +1 after Right, back to 0 after Left (2 cycles); 1 candidate(s): 0x02000834 |
+| gMoveSelectionCursor | 0x02000838 | | | u8 0 in the move menu, +1 after Right, back to 0 after Left (2 cycles); lead has 2 move(s) (fewer than 3, so Right/Left used instead of Down/Up); 1 candidate(s): 0x02000838 |
+| gBattlerControllerFuncs | 0x03002244 | | | u32 [0] is ROM pointer 0x0805CD35 in the action menu (also after B from the move menu) and 0x0805D5CD in the move menu, constant across 4 / 3 snapshots over 30 frames; [1] is a ROM pointer throughout; constant 0x080666D1 during the RUN text; 1 candidate(s) after narrowing |
+| sb1.bagPokeBalls | 0x00000740 | | | u16 item id 1 (POKé BALL) at SaveBlock1+0x740; quantity XOR key16 0xC110 == 5 (the in-game count); 2 candidate(s) |
+| sb2.encryptionKey | 0x000000AC | | | u32 at SaveBlock2+0xAC has low 16 bits 0xC110, the key that makes the ball quantity read 5; vanilla offset |
+| gBagPosition.pocket | 0x0200B0F1 | | | battle bag: byte +/-1 on Right/Left and restored; structural: cursorPosition[pocket] == pocket+3+2*pocket (pocket 1); 2 pocket and 53 cursor candidate(s) |
+| gBagPosition.cursor | 0x0200B0F6 | | | battle bag: byte +/-1 on Down/Up and restored; structural: cursorPosition[pocket] == pocket+3+2*pocket; 2 pocket and 53 cursor candidate(s) |
+| gBagPosition | 0x0200B0EC | | | structural: struct BagPosition base = pocket byte 0x0200B0F1 - 5; 2 pocket and 53 cursor candidate(s) |
 
 ## Mode signatures (callback2)
 
 - overworld: 0x08179791
 - battle: 0x08080549
+- bag: 0x0814E8D9
+
+## Battle signatures (gBattlerControllerFuncs[0])
+
+- action_menu: 0x0805CD35
+- move_menu: 0x0805D5CD
+
+## Layout BattlePokemon
+
+- species: +0x0 (found by value: u16 255 (anchor))
+- attack: +0x2 (found by value: u16 11 (5 consecutive stats))
+- stats: +0x2 (found by value: atk, def, spe, spa, spd are consecutive u16)
+- defense: +0x4 (found by value: u16 9 (5 consecutive stats))
+- speed: +0x6 (found by value: u16 12 (5 consecutive stats))
+- spAttack: +0x8 (found by value: u16 12 (5 consecutive stats))
+- spDefense: +0xA (found by value: u16 10 (5 consecutive stats))
+- moves: +0xC (found by value: 4 x u16 moves [10, 45, 0, 0])
+- ivs: +0x14 (found by value: u32 low 30 bits == packed IVs 0x04EFFD0D)
+- statStages: +0x18 (found by value: 8 x u8 == 6 (neutral stages))
+- ability: +0x20 (found by value: u16 66 is one of the species' abilities [3, 66, 128] (1 candidate(s), nearest types))
+- types: +0x22 (found by value: u8 11,11 then third byte 0x0A (1 candidate(s)))
+- pp: +0x25 (found by value: 4 x u8 pp [32, 40, 0, 0])
+- hp: +0x2A (found by value: u16 hp 18)
+- level: +0x2C (found by value: u8 level 5 (3 candidate(s), nearest to hp))
+- maxHP: +0x2E (found by value: u16 maxHP 20)
+- item: +0x30 (inferred (zero at discovery): right after maxHP (header order))
+- nickname: +0x32 (found by value: nickname bytes 'Hotwings')
+- personality: +0x4C (found by value: u32 personality 0xD66E69AC)
+- status1: +0x50 (inferred (zero at discovery): right after personality (header order))
+- status2: +0x54 (inferred (zero at discovery): right after status1 (header order))
+- otId: +0x58 (found by value: u32 otId 0xBA1A378A)
+
+## Layout Bag
+
+- balls_pocket: +0x1

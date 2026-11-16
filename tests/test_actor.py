@@ -1,0 +1,457 @@
+"""Battle actor: battle_turn and the post-battle loop, against a scripted fake battle."""
+from types import SimpleNamespace as NS
+
+import pytest
+
+import pipeline.battle.actor as actor_mod
+from pipeline.battle.actor import BattleActor
+from tests.helpers.fake_battle import (CB2, FakeBattle, FakeTables, act, bmon, make_profile, move_menu,
+                                       text)
+
+FOUR = (33, 45, 10, 22)
+NAMES = {33: "Tackle", 45: "Growl", 10: "Scratch", 22: "Vine Whip", 52: "Ember", 99: "Surf"}
+PARTY4 = [dict(nickname="HOTWINGS", species=255, moves=FOUR, pp=(35, 40, 35, 25), hp=18, max_hp=20,
+               level=5, personality=0x11111111),
+          dict(nickname="SIDEKICK", species=256, moves=(33, 0, 0, 0), pp=(35, 0, 0, 0), hp=0, max_hp=20,
+               level=5, personality=0x22222222),
+          dict(nickname="BENCHED", species=257, moves=(33, 0, 0, 0), pp=(35, 0, 0, 0), hp=15, max_hp=20,
+               level=5, personality=0x33333333)]
+
+
+def tables():
+    t = FakeTables()
+    t.move_names = dict(NAMES)
+    return t
+
+
+def mk(nodes, start="act", known=("over", "battle"), **kw):
+    pk = {k: kw.pop(k) for k in ("yes_no", "forget_cursor", "bag", "trainer_flags") if k in kw}
+    f = FakeBattle(nodes, start, **kw)
+    return f, BattleActor(f, make_profile(known, **pk), tables(), reader=f.reader)
+
+
+OVER = {"cb2": "over"}
+FADE = {"text": "", "auto": (40, "over")}
+
+
+def simple_turn(extra=None):
+    """act -> FIGHT -> move menu -> two text pages -> next action menu."""
+    n = {"act": act(lambda f: {0: "move", 3: "run"}.get(f.vals["act"])),
+         "move": move_menu(lambda f: "t1", nmoves=2),
+         "t1": text("HOTWINGS used Ember!", "t2"),
+         "t2": text("Wild Wurmple lost\n20% of HP!", "act2"),
+         "act2": act(None, on={"A": None}),
+         "run": text("Got away safely!", "fade"), "fade": FADE, "over": OVER}
+    n.update(extra or {})
+    return n
+
+
+# -- battle_turn: menus ---------------------------------------------------------------------
+def test_move_navigates_by_cursor():
+    f, a = mk(simple_turn(), player=bmon(255, moves=FOUR, pp=(10, 10, 10, 10)), vals={"act": 3})
+    nodes = f.nodes
+    nodes["move"] = move_menu(lambda f: "t1", nmoves=4)
+    r = a.battle_turn({"move": 3})
+    assert r["status"] == "done" and r["reason"] == "turn", r
+    keys = f.keys()
+    assert keys[0:2] in (["Up", "Left"], ["Left", "Up"])      # RUN(3) -> FIGHT(0)
+    assert keys[2] == "A"                                     # FIGHT
+    assert keys[3:5] in (["Right", "Down"], ["Down", "Right"])  # slot 0 -> slot 3
+    assert keys[5:] == ["A", "A", "A"]                        # the move, then the two text pages
+    assert f.unexpected == []
+    assert r["steps"] == len(keys) and "new_events" in r and r["goal"]["type"] == "battle_turn"
+    assert "used Ember" in r["hint"]
+
+
+def test_move_navigation_avoids_empty_slots():
+    # three moves: slot 3 does not exist, so 2 -> 1 must go via slot 0
+    f, a = mk(simple_turn(), player=bmon(255, moves=(33, 45, 10, 0), pp=(10, 10, 10, 0)), vals={"move": 2})
+    f.nodes["move"] = move_menu(lambda f: "t1", nmoves=3)
+    r = a.battle_turn({"move": 1})
+    assert r["reason"] == "turn" and f.unexpected == []
+    assert f.keys()[:4] == ["A", "Up", "Right", "A"]
+
+
+def test_zero_pp_refused_no_press():
+    f, a = mk(simple_turn(), player=bmon(255, moves=(10, 45, 0, 0), pp=(0, 40, 0, 0)))
+    r = a.battle_turn({"move": 0})
+    assert r["status"] == "failed" and r["reason"] == "illegal_action"
+    assert f.presses == [] and r["steps"] == 0
+    assert "PP" in r["hint"]
+
+
+def test_illegal_actions_refused_before_any_press():
+    for action in ({"move": 2}, {"move": 4}, {"switch": 1}, {"switch": 0}, {"switch": 3}, {"switch": 9}, {"bogus": 1}):
+        f, a = mk(simple_turn(), party=PARTY4)      # slot 1 is fainted, 0 is the active mon, 3 and 9 are empty
+        r = a.battle_turn(action)
+        assert r["status"] == "failed" and r["reason"] in ("illegal_action", "bad_action"), (action, r)
+        assert f.presses == [], action
+
+
+def test_switch_to_a_healthy_bench_mon_needs_party_menu_discovery():
+    f, a = mk(simple_turn(), party=PARTY4)
+    r = a.battle_turn({"switch": 2})
+    assert r["status"] == "failed" and r["reason"] == "not_discovered" and f.presses == []
+
+
+def test_run_refused_in_trainer_battle():
+    f, a = mk(simple_turn(), trainer=True)
+    r = a.battle_turn({"run": True})
+    assert r["status"] == "failed" and r["reason"] == "illegal_action" and f.presses == []
+
+
+def test_run_allowed_while_trainer_flag_unknown():
+    f, a = mk(simple_turn(), trainer_flags=False, vals={"act": 3})
+    r = a.battle_turn({"run": True})
+    assert r["status"] == "done" and r["reason"] == "ran", r
+    assert f.keys() == ["A", "A"]
+
+
+def test_not_my_turn_when_not_at_action_menu():
+    f, a = mk(simple_turn(), start="t1")
+    r = a.battle_turn({"move": 0})
+    assert r["status"] == "failed" and r["reason"] == "not_my_turn" and f.presses == []
+
+
+def test_menu_desync_detected():
+    n = simple_turn()
+    n["act"] = act(lambda f: "move", cursor_valid=(0,))      # the game ignores Right/Down
+    f, a = mk(n, vals={"act": 0})
+    r = a.battle_turn({"run": True})
+    assert r["status"] == "failed" and r["reason"] == "menu_desync"
+    assert "A" not in f.keys() and len(f.keys()) == 1
+
+
+def test_move_menu_never_opened_stops_without_a_second_press():
+    n = simple_turn()
+    n["act"] = act(lambda f: None)                            # A does nothing
+    f, a = mk(n)
+    r = a.battle_turn({"move": 0})
+    assert r["status"] == "failed" and r["reason"] == "menu_desync"
+    assert f.keys() == ["A"]
+
+
+def test_timeout_after_3000_frames():
+    n = simple_turn()
+    n["t1"] = text("Endless text", "t1")
+    f, a = mk(n)
+    r = a.battle_turn({"move": 0})
+    assert r["status"] == "failed" and r["reason"] == "timeout"
+    assert f.frame >= 3000 and f.frame < 3200 and "B" not in f.keys()
+
+
+def test_action_still_at_menu_after_a_waits_then_fails_instead_of_claiming_a_turn():
+    n = simple_turn()
+    n["move"] = move_menu(lambda f: "act")                    # A returns to the action menu, nothing happened
+    f, a = mk(n)
+    r = a.battle_turn({"move": 0})
+    assert r["status"] == "failed" and r["reason"] == "menu_desync"
+
+
+# -- post-battle loop ------------------------------------------------------------------------
+def win_nodes(after_exp):
+    n = simple_turn()
+    n["t2"] = text("Wild Wurmple fainted!", "exp1")
+    n["exp1"] = text("HOTWINGS gained 30 EXP. Points!", "exp2")
+    n["exp2"] = text("SIDEKICK gained 15 EXP. Points!", "lv1")
+    n["lv1"] = text("HOTWINGS grew to\nLV. 6!", "stats1")
+    n["stats1"] = text("HP +2\nATK +1", "stats2")
+    n["stats2"] = text("HP 22\nATK 12", "learn1")
+    n["learn1"] = text("HOTWINGS learned\nEmber!", "lv2")
+    n["lv2"] = text("HOTWINGS grew to\nLV. 7!", "stats3")
+    n["stats3"] = text("HP +2", "stats4")
+    n["stats4"] = text("HP 24", "learn2")
+    n["learn2"] = text("HOTWINGS learned\nSurf!", after_exp)
+    return n
+
+
+def test_post_battle_multi_level_and_moves():
+    n = win_nodes("fade")
+    n["fade"], n["over"] = FADE, OVER
+    f, a = mk(n)
+    r = a.battle_turn({"move": 0})
+    assert r["status"] == "done" and r["reason"] == "battle_won", r
+    assert set(f.keys()) == {"A"} and f.unexpected == []
+    assert f.cur == "over" and f.presses[-1][0] != "over"
+    types = [e["type"] for e in r["new_events"]]
+    assert types.count("level_up") == 2 and types.count("move_learned") == 2 and types[-1] == "battle_end"
+    assert {"type": "level_up", "mon": "HOTWINGS", "level": 7} in r["new_events"]
+    ml = [e for e in r["new_events"] if e["type"] == "move_learned"]
+    assert ml[0]["learned"] == "Ember" and ml[0]["forgot"] is None and ml[0]["reason"] == "free slot"
+    assert "grew to LV. 7!" in r["hint"]
+
+
+def test_no_b_after_ko():
+    n = win_nodes("fade")
+    n["fade"], n["over"] = FADE, OVER
+    f, a = mk(n)
+    a.battle_turn({"move": 0})
+    assert "B" not in f.keys()
+
+
+def full_moveset_nodes(prompt_ctrl="yesno"):
+    n = win_nodes("fade")
+    n["learn1"] = text("HOTWINGS is trying to\nlearn Ember.", "cant")
+    n["cant"] = text("But, HOTWINGS can't learn\nmore than four moves.", "prompt")
+    n["prompt"] = {"ctrl": prompt_ctrl, "text": "Delete a move to make\nroom for Ember?", "on": {}}
+    n["fade"], n["over"] = FADE, OVER
+    return n
+
+
+@pytest.mark.parametrize("yes_no", [True, False])
+def test_learn_move_full_moveset_interrupts(yes_no, monkeypatch):
+    seen = []
+    monkeypatch.setattr(actor_mod, "move_learn_packet",
+                        lambda mon, mid, tb, rules=None, **kw: seen.append((mon.nickname, mid)) or {"packet": "L"})
+    f, a = mk(full_moveset_nodes("yesno" if yes_no else "busy"), party=PARTY4, yes_no=yes_no,
+              player=bmon(255, moves=FOUR, pp=(10, 10, 10, 10)))
+    r = a.battle_turn({"move": 0})
+    assert r["status"] == "interrupted" and r["reason"] == "choice_prompt" and r["prompt_kind"] == "learn_move"
+    assert r["packet"] == {"packet": "L"} and seen == [("HOTWINGS", 52)]    # test_learn_move_packet_in_interrupt
+    assert f.cur == "prompt" and f.keys()[-1] == "A" and f.presses[-1][0] == "cant"   # nothing pressed at the prompt
+    assert "Delete a move" in r["text"]
+
+
+def test_learn_move_prompt_without_party_mon_has_no_packet():
+    f, a = mk(full_moveset_nodes(), party=[dict(PARTY4[0], nickname="SOMEONE")], yes_no=True)
+    r = a.battle_turn({"move": 0})
+    assert r["reason"] == "choice_prompt" and r["prompt_kind"] == "learn_move" and r["packet"] is None
+    assert "packet_note" in r
+
+
+def test_evolution_interrupts_then_allow(monkeypatch):
+    calls = []
+    monkeypatch.setattr(actor_mod, "evolution_packet",
+                        lambda mon, a_, b_, tb: calls.append((mon.nickname, a_, b_)) or {"packet": "E"})
+    n = win_nodes("evo")
+    n["evo"] = {"cb2": "evo", "vartext": "What?\nHOTWINGS is evolving!", "on": {"A": "evo2", "B": "evo_x"}}
+    n["evo2"] = {"cb2": "evo", "vartext": "Congratulations! Your HOTWINGS\nevolved into Sp256!", "on": {"A": "fade"}}
+    n["evo_x"] = {"cb2": "evo", "vartext": "Huh? HOTWINGS\nstopped evolving!", "on": {"A": "fade"}}
+    n["fade"], n["over"] = FADE, OVER
+    t = tables()
+    t.evolutions = lambda sid: [{"method": 4, "param": 16, "target": 256}] if sid == 255 else []
+    f = FakeBattle(n, "act")
+    a = BattleActor(f, make_profile(("over", "battle")), t, reader=f.reader)
+    r = a.battle_turn({"move": 0})
+    assert r["status"] == "interrupted" and r["reason"] == "evolution"
+    assert r["observed_callback2"] == CB2["evo"] and r["packet"] == {"packet": "E"}
+    assert r["from"] == "Sp255" and r["to"] == "Sp256" and calls == [("HOTWINGS", 255, 256)]
+    before = len(f.presses)
+    r2 = a.battle_turn({"evolution": "allow"})
+    assert r2["status"] == "done" and r2["reason"] == "battle_won", r2
+    assert [k for _, k in f.presses[before:]] == ["A", "A"] and "B" not in f.keys()
+    ev = [e for e in r2["new_events"] if e["type"] == "evolution"]
+    assert ev and ev[0]["decision"] == "allow" and ev[0]["from"] == "Sp255"
+
+
+def test_evolution_cancel_presses_b_once():
+    n = win_nodes("evo")
+    n["evo"] = {"cb2": "evo", "vartext": "What?\nHOTWINGS is evolving!", "on": {"A": "evo2", "B": "evo_x"}}
+    n["evo2"] = {"cb2": "evo", "vartext": "Congratulations!", "on": {"A": "fade"}}
+    n["evo_x"] = {"cb2": "evo", "vartext": "Huh? HOTWINGS\nstopped evolving!", "on": {"A": "fade"}}
+    n["fade"], n["over"] = FADE, OVER
+    f, a = mk(n)
+    a.battle_turn({"move": 0})
+    before = len(f.presses)
+    r = a.battle_turn({"evolution": "cancel"})
+    assert r["status"] == "done", r
+    assert [k for _, k in f.presses[before:]] == ["B", "A"]
+    assert [e["decision"] for e in r["new_events"] if e["type"] == "evolution"] == ["cancel"]
+
+
+def test_evolution_decision_without_evolution_screen_is_refused():
+    f, a = mk(simple_turn())
+    r = a.battle_turn({"evolution": "allow"})
+    assert r["status"] == "failed" and r["reason"] == "not_my_turn" and f.presses == []
+
+
+def test_evolution_recognised_by_known_signature():
+    n = win_nodes("evo")
+    n["evo"] = {"cb2": "evo", "vartext": "", "on": {"A": "fade"}}
+    n["fade"], n["over"] = FADE, OVER
+    f, a = mk(n, known=("over", "battle", "evo"))
+    r = a.battle_turn({"move": 0})
+    assert r["reason"] == "evolution" and f.presses[-1][1] == "A" and f.cur == "evo"
+
+
+def test_unknown_callback_stops_without_press():
+    n = win_nodes("odd")
+    n["odd"] = {"cb2": "mystery", "text": "stale", "vartext": "Some page", "on": {"A": "fade"}}
+    n["fade"], n["over"] = FADE, OVER
+    f, a = mk(n)
+    r = a.battle_turn({"move": 0})
+    assert r["status"] == "interrupted" and r["reason"] == "unknown_screen"
+    assert r["observed_callback2"] == CB2["mystery"] and "Some page" in r["text"]
+    assert f.cur == "odd" and f.presses[-1][0] != "odd"
+
+
+def test_known_signature_party_menu_is_choose_switch():
+    n = win_nodes("pm")
+    n["pm"] = {"cb2": "party", "on": {}}
+    f, a = mk(n, known=("over", "battle", "party"))
+    r = a.battle_turn({"move": 0})
+    assert r["status"] == "interrupted" and r["reason"] == "choose_switch"
+
+
+def test_pokedex_page_gets_only_a_when_known():
+    n = win_nodes("dex")
+    n["dex"] = {"cb2": "dex", "on": {"A": "fade"}}
+    n["fade"], n["over"] = FADE, OVER
+    f, a = mk(n, known=("over", "battle", "dex"))
+    r = a.battle_turn({"move": 0})
+    assert r["status"] == "done" and set(f.keys()) == {"A"}
+    f2, a2 = mk(dict(n), known=("over", "battle"))
+    r2 = a2.battle_turn({"move": 0})
+    assert r2["reason"] == "unknown_screen" and r2["observed_callback2"] == CB2["dex"]
+
+
+def test_trainer_win_dialogue_hint():
+    n = win_nodes("fade")
+    n["fade"] = {"text": "", "auto": (40, "over")}
+    n["over"] = {"cb2": "over", "gmode": "dialogue", "gtext": "RIVAL: Well played."}
+    f, a = mk(n, trainer=True)
+    r = a.battle_turn({"move": 0})
+    assert r["status"] == "done" and r["reason"] == "battle_won"
+    assert "dialogue open" in r["hint"] and "RIVAL: Well played." in r["hint"]
+    assert "B" not in f.keys() and f.presses[-1][0] != "over"
+
+
+def test_use_next_pokemon_prompt():
+    n = simple_turn()
+    n["t2"] = text("HOTWINGS fainted!", "next")
+    n["next"] = {"ctrl": "yesno", "text": "Use next POKéMON?", "on": {}}
+    f, a = mk(n, yes_no=True)
+    r = a.battle_turn({"move": 0})
+    assert r["status"] == "interrupted" and r["reason"] == "choice_prompt" and r["prompt_kind"] == "use_next"
+    assert "B" not in f.keys() and f.cur == "next"
+    n["next"]["ctrl"] = "busy"                                  # still recognised from the text alone
+    f, a = mk(n)
+    assert a.battle_turn({"move": 0})["prompt_kind"] == "use_next"
+
+
+def test_battle_end_reports_outcome():
+    f, a = mk(simple_turn(), vals={"act": 3})
+    r = a.battle_turn({"run": True})
+    assert (r["status"], r["reason"]) == ("done", "ran")
+    n = win_nodes("fade")
+    n["fade"], n["over"] = FADE, OVER
+    f, a = mk(n)
+    assert a.battle_turn({"move": 0})["reason"] == "battle_won"
+    n = simple_turn()
+    n["t2"] = text("HOTWINGS fainted!", "lose")
+    n["lose"] = text("TRAINER is out of usable\nPOKéMON!", "fade")
+    n["fade"], n["over"] = FADE, OVER
+    f, a = mk(n)
+    r = a.battle_turn({"move": 0})
+    assert (r["status"], r["reason"]) == ("done", "battle_lost")
+    n["lose"] = text("HOTWINGS fainted!", "fade")                # lost detected from an all-fainted party too
+    f, a = mk(n, party=[dict(PARTY4[1])])
+    assert a.battle_turn({"move": 0})["reason"] == "battle_lost"
+    ends = [e for e in r["new_events"] if e["type"] == "battle_end"]
+    assert ends and ends[0]["outcome"] == "lost"
+
+
+def test_ended_requires_stable_overworld_and_no_press_after():
+    n = win_nodes("flick")
+    n["flick"] = {"cb2": "over", "auto": (10, "back")}                # overworld for only 10 frames
+    n["back"] = {"text": "More text", "on": {"A": "fade"}}
+    n["fade"], n["over"] = FADE, OVER
+    f, a = mk(n)
+    r = a.battle_turn({"move": 0})
+    assert r["reason"] == "battle_won"
+    assert "back" in f.visited and f.presses[-1][0] == "back"          # kept going after the flicker
+    assert all(node != "over" for node, _ in f.presses)                # nothing pressed in the overworld
+    n2 = simple_turn()
+    n2["t2"] = text("done", "ow")
+    n2["ow"] = {"cb2": "over", "on": {}}
+    f, a = mk(n2)
+    a.battle_turn({"move": 0})
+    assert f.unexpected == []                                          # test_no_press_after_ended
+    assert f.presses[-1][0] != "ow"
+
+
+def test_field_tracker_feeds_the_preview_state():
+    n = simple_turn()
+    n["t1"] = text("A sandstorm kicked up!", "t2")
+    f, a = mk(n)
+    r = a.battle_turn({"move": 0})
+    assert a.field.export()["weather"] == "sand"
+    assert r["state_summary"]["field"]["weather"] == "sand"
+
+
+def test_state_summary_uses_preview_when_calc_available(monkeypatch):
+    monkeypatch.setattr(actor_mod, "battle_preview",
+                        lambda st, tb, calc, **kw: {"preview": True, "weather": st.field["weather"]})
+    f = FakeBattle(simple_turn(), "act")
+    a = BattleActor(f, make_profile(), tables(), calc=NS(), reader=f.reader)
+    r = a.battle_turn({"move": 0})
+    assert r["state_summary"] == {"preview": True, "weather": None, "phase": "action_menu"}
+
+
+# -- advance (battle intro) ---------------------------------------------------------------------
+def intro_nodes():
+    n = simple_turn()
+    n["intro"] = text("Wild Wurmple appeared!", "intro2")
+    n["intro2"] = text("Go! HOTWINGS!", "act")
+    return n
+
+
+def test_advance_through_intro_to_action_menu():
+    f, a = mk(intro_nodes(), start="intro")
+    r = a.battle_turn({"move": 0})
+    assert r["status"] == "failed" and r["reason"] == "not_my_turn" and f.presses == []
+    assert "battle_turn({'advance': true}) first" in r["hint"]
+    r = a.battle_turn({"advance": True})
+    assert r["status"] == "done" and r["reason"] == "turn", r
+    assert f.keys() == ["A", "A"] and f.cur == "act" and "appeared" in r["hint"]
+    assert a.field.export()["counters"]["weather"] is None and f.unexpected == []
+
+
+def test_advance_at_action_menu_no_press():
+    f, a = mk(simple_turn())
+    r = a.battle_turn({"advance": True})
+    assert r["status"] == "done" and r["reason"] == "turn" and f.presses == []
+
+
+def test_advance_stops_at_prompt():
+    n = intro_nodes()
+    n["intro2"] = text("HOTWINGS fainted!", "next")
+    n["next"] = {"ctrl": "yesno", "text": "Use next POKéMON?", "on": {}}
+    f, a = mk(n, start="intro", yes_no=True)
+    r = a.battle_turn({"advance": True})
+    assert r["status"] == "interrupted" and r["prompt_kind"] == "use_next"
+    assert f.keys() == ["A", "A"] and "B" not in f.keys()
+    f, a = mk(simple_turn(), start="move")
+    assert a.battle_turn({"advance": True})["reason"] == "not_my_turn" and f.presses == []
+
+
+# -- transient callbacks ------------------------------------------------------------------------
+def transient_nodes(vartext="", auto=True):
+    n = win_nodes("trans")
+    n["trans"] = {"cb2": "mystery", "vartext": vartext}
+    if auto:
+        n["trans"]["auto"] = (30, "over")
+    n["over"] = OVER
+    return n
+
+
+def test_transient_callback_waits_then_ended():
+    f, a = mk(transient_nodes())
+    r = a.battle_turn({"move": 0})
+    assert r["status"] == "done" and r["reason"] == "battle_won", r
+    assert r["transient_callback2"] == [CB2["mystery"]]
+    assert all(node != "trans" for node, _ in f.presses) and f.presses[-1][0] != "over"
+
+
+def test_persistent_unknown_callback_stops():
+    f, a = mk(transient_nodes(auto=False))
+    r = a.battle_turn({"move": 0})
+    assert r["status"] == "interrupted" and r["reason"] == "unknown_screen"
+    assert r["observed_callback2"] == CB2["mystery"] and r["transient_callback2"] == [CB2["mystery"]]
+    assert all(node != "trans" for node, _ in f.presses)
+
+
+def test_no_overworld_text_in_battle_log():
+    f, a = mk(transient_nodes("What would you like to do?"))
+    r = a.battle_turn({"move": 0})
+    assert "What would you like" not in r.get("hint", "") and "grew to LV. 7" in r["hint"]

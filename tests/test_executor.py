@@ -311,3 +311,15 @@ def test_non_goal_warp_tile_interrupts():
     ex.world_cache = FakeCache(sim.world)
     r = ex.walk_to(5, 0)
     assert r["status"] == "interrupted" and r["reason"] == "map_changed"
+
+
+def test_battle_goals_delegate_to_the_battle_actor():
+    class FakeActor:
+        def battle_turn(self, a): return {"turn": a}
+        def learn_move(self, f, r): return {"learn": (f, r)}
+        def catch(self, b): return {"catch": b}
+
+    ex = Executor(object(), object(), object(), battle=FakeActor())
+    assert ex.battle_turn({"move": 1}) == {"turn": {"move": 1}}
+    assert ex.learn_move(None, "skip") == {"learn": (None, "skip")}
+    assert ex.catch("Poké Ball") == {"catch": "Poké Ball"}
