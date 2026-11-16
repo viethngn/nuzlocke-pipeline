@@ -56,7 +56,7 @@ def exits(world: World) -> dict:
 
 
 def nearest_tiles(world: World, start: tuple[int, int], pred, limit: int = 8) -> list[list[int]]:
-    """On-map tiles whose behaviour satisfies `pred`, nearest first (Manhattan), as [x, y]."""
+    """On-map tiles whose behaviour satisfies `pred`, nearest first (Manhattan; ties by row, then column), as [x, y]."""
     sx, sy = start
     hits = [(abs(x - sx) + abs(y - sy), y, x)
             for y in range(world.height) for x in range(world.width)

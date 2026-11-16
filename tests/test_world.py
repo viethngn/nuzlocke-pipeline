@@ -82,4 +82,4 @@ def test_nearest_tiles_orders_by_distance_and_skips_blocked():
     attrs[2 * 2] = 0x02  # metatile 2 -> MB_TALL_GRASS
     put(2, 0, 2); put(5, 5, 2); put(1, 1, 2); put(0, 1, 2, collision=1)
     world = World(0, 0, w, h, grid, MapData(0, w, h, bytes(attrs), bytes(1024)))
-    assert nearest_tiles(world, (0, 0), lambda mb: mb == 0x02, limit=2) == [[1, 1], [2, 0]]
+    assert nearest_tiles(world, (0, 0), lambda mb: mb == 0x02, limit=2) == [[2, 0], [1, 1]]  # tie at distance 2: row first
