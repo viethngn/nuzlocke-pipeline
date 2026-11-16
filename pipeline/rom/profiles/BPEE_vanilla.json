@@ -1,0 +1,113 @@
+{
+  "rom_id": "emerald-us-f3ae0881",
+  "sha1": "f3ae088181bf583e55daf962a92bb46f4f1d07b7",
+  "base": "pokeemerald",
+  "layout": "vanilla",
+  "verified": true,
+  "fingerprint": {
+    "offset": 1048576,
+    "hex": "0121a8f70bfba88320780021a8f706fbe8832078a6f70cfd0006000e01225242111c012800d1012169821223e85e80013821091a6983e88a401aa98a40182883"
+  },
+  "mode_signatures": {},
+  "hack_features": {},
+  "symbols": {
+    "gPlayerParty": {
+      "addr": "0x020244EC",
+      "size": 600,
+      "evidence": [
+        "pret/pokeemerald symbols branch"
+      ]
+    },
+    "gPlayerPartyCount": {
+      "addr": "0x020244E9",
+      "size": 1,
+      "evidence": [
+        "pret/pokeemerald symbols branch"
+      ]
+    },
+    "gEnemyParty": {
+      "addr": "0x02024744",
+      "size": 600,
+      "evidence": [
+        "pret/pokeemerald symbols branch"
+      ]
+    },
+    "gSaveBlock1Ptr": {
+      "addr": "0x03005D8C",
+      "size": 4,
+      "evidence": [
+        "pret/pokeemerald symbols branch"
+      ]
+    },
+    "gSaveBlock2Ptr": {
+      "addr": "0x03005D90",
+      "size": 4,
+      "evidence": [
+        "pret/pokeemerald symbols branch"
+      ]
+    },
+    "gMain": {
+      "addr": "0x030022C0",
+      "size": 1084,
+      "evidence": [
+        "pret/pokeemerald symbols branch"
+      ]
+    },
+    "gBattleTypeFlags": {
+      "addr": "0x02022FEC",
+      "size": 4,
+      "evidence": [
+        "pret/pokeemerald symbols branch"
+      ]
+    },
+    "gObjectEvents": {
+      "addr": "0x02037350",
+      "size": 576,
+      "evidence": [
+        "pret/pokeemerald symbols branch"
+      ]
+    },
+    "gMapHeader": {
+      "addr": "0x02037318",
+      "size": 28,
+      "evidence": [
+        "pret/pokeemerald symbols branch"
+      ]
+    },
+    "gBackupMapLayout": {
+      "addr": "0x03005DC0",
+      "size": 12,
+      "evidence": [
+        "pret/pokeemerald symbols branch"
+      ]
+    },
+    "sb1.pos": {
+      "addr": "0x00000000",
+      "size": 4,
+      "evidence": [
+        "pret/pokeemerald include/global.h"
+      ]
+    },
+    "sb1.location": {
+      "addr": "0x00000004",
+      "size": 8,
+      "evidence": [
+        "pret/pokeemerald include/global.h"
+      ]
+    },
+    "sb2.playerName": {
+      "addr": "0x00000000",
+      "size": 8,
+      "evidence": [
+        "pret/pokeemerald include/global.h"
+      ]
+    },
+    "sb2.playerTrainerId": {
+      "addr": "0x0000000A",
+      "size": 4,
+      "evidence": [
+        "pret/pokeemerald include/global.h"
+      ]
+    }
+  }
+}
