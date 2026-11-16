@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "nuz": {
+      "type": "stdio",
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory",
+        ".",
+        "python",
+        "-m",
+        "pipeline.mcp_server"
+      ],
+      "env": {
+        "NUZ_ROM_ID": "seaglass-3.0-b9f4d332"
+      }
+    }
+  }
+}
