@@ -88,6 +88,25 @@ def test_wild_header_pointer_outside_rom_ends_table():
     assert any(k == "wild_header" for k, _, _ in ctx.report.undecoded_items)
 
 
+def test_duplicate_headers_become_variants_and_hidden_note():
+    rom = build(garbage_after=False)
+    buf = bytearray(rom.bytes_at(ROM_BASE, len(rom)))
+    # entries: 0.16, 0.17, 0.16 (variant), terminator; hidden table on the variant
+    _slots(buf, 0x600, [1, 2, 3])
+    struct.pack_into("<BxxxI", buf, 0x640, 0, a(0x600))
+    struct.pack_into("<BBH5I", buf, HDR + 2 * STRIDE, 0, 16, 0, a(0x440), 0, 0, a(0x640), 0)
+    struct.pack_into("<BBH5I", buf, HDR + 3 * STRIDE, 0xFF, 0xFF, 0, 0, 0, 0, 0, 0)
+    rom = RomImage.from_bytes(bytes(buf))
+    ctx = ctx_for(rom, {"addr": a(HDR), "stride": STRIDE, "count": 3})
+    out = enc.decode_encounters(ctx)
+    v = out["0.16"]["variants"]
+    assert [x["index"] for x in v] == [0, 1]
+    assert v[0]["methods"] is out["0.16"]["methods"] and "hidden" not in v[0]["methods"]
+    h = v[1]["methods"]["hidden"]
+    assert h["note"] == enc.HIDDEN_NOTE and all(s["chance"] is None for s in h["slots"])
+    assert "variants" not in out["0.17"] and not ctx.report.undecoded_items
+
+
 def test_find_wild_headers_none():
     assert enc.find_wild_headers(RomImage.from_bytes(bytes(0x1000)), _maps()) is None
 

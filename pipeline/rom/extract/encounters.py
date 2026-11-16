@@ -23,6 +23,7 @@ OLD_ROD = (0, 2, [70, 30])
 GOOD_ROD = (2, 5, [60, 20, 20])
 SUPER_ROD = (5, 10, [40, 40, 15, 4, 1])
 TERMINATOR = 0xFF
+HIDDEN_NOTE = "hidden (DexNav) encounters; slot odds not in the table"
 MAX_SPECIES_FIELD = 2048
 
 
@@ -164,10 +165,6 @@ def decode_encounters(ctx) -> dict:
             break
         key = f"{g}.{n}"
         m = maps.get((g, n))
-        if key in out:
-            ctx.report.undecoded("wild_header", addr, f"duplicate header for map {key}; later one ignored")
-            addr += stride
-            continue
         methods: dict = {}
         for field, p in zip(fields, ptrs):
             if not p:
@@ -178,8 +175,15 @@ def decode_encounters(ctx) -> dict:
                     methods[rod] = {"rate": rate, "slots": part}
             else:
                 methods[field] = {"rate": rate, "slots": slots}
-        out[key] = {"map_name": m.mapsec_name if m else "", "mapsec": m.mapsec if m else None,
-                    "methods": methods}
+                if field == "hidden":
+                    methods[field]["note"] = HIDDEN_NOTE
+        if key in out:      # several headers for one map (chosen by a story var): variants
+            out[key].setdefault("variants", [{"index": 0, "methods": out[key]["methods"]}]).append(
+                {"index": len(out[key]["variants"]) if "variants" in out[key] else 1,
+                 "methods": methods})
+        else:
+            out[key] = {"map_name": m.mapsec_name if m else "",
+                        "mapsec": m.mapsec if m else None, "methods": methods}
         addr += stride
     return out
 
@@ -203,6 +207,11 @@ def step_encounters(ctx) -> None:
     write_json(ctx.rom_id, "encounters", data)
     ctx.report.table("wild_headers", {k: v for k, v in t.items() if k != "fields"}
                      | {"decoded": len(data)})
+    for key, v in data.items():
+        if "variants" in v:
+            ctx.report.table(f"wild variants {key}", {
+                "note": f"map {key} ({v['map_name']}) has {len(v['variants'])} encounter headers; "
+                        "all kept under 'variants', index 0 = default"})
     r101 = next((v for v in data.values() if v["map_name"] == "Route 101"), None)
     land = [s["species_name"] for s in (r101 or {}).get("methods", {}).get("land", {}).get("slots", [])]
     ctx.report.check("Route 101 land has Zigzagoon and Wurmple",
