@@ -8,6 +8,7 @@ from pipeline.emu.client import EmuClient
 from pipeline.rom.discover.battle import step_bag, step_battle_ram, step_trainer
 from pipeline.rom.discover.core import ALL_STEPS, Ask, Found, merge_profile, render_report
 from pipeline.rom.discover.dialogue import step_dialogue
+from pipeline.rom.discover.learn_move import step_learn_move
 from pipeline.rom.discover.m1 import (
     step_battle, step_location, step_party, step_position, step_saveblock1, step_saveblock2,
 )
@@ -64,6 +65,8 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
         step_bag(c, ask, tables, out)
     if "trainer" in want:
         step_trainer(c, ask, out)
+    if "learn_move" in want and only is not None:
+        step_learn_move(c, ask, out)
     return out
 
 
