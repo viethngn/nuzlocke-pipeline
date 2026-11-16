@@ -366,10 +366,8 @@ OBJ_SIZE = 0x24
 GAMEPLAY_OBJ_FLAGS_ACTIVE = 1 << 0
 GAMEPLAY_OBJ_FLAGS_PLAYER = 1 << 16
 FOLLOWER_LOCAL_ID = 0xFE
-# Not in the BPEE_vanilla reference file; prior only (vanilla Emerald gPlayerAvatar).
-VANILLA_PLAYER_AVATAR = 0x02037590
 MAP_SYMBOLS = ("gBackupMapLayout", "gMapHeader")
-OBJECT_SYMBOLS = ("gObjectEvents", "gPlayerAvatar")
+OBJECT_SYMBOLS = ("gObjectEvents",)
 
 
 def find_backup_layout(iwram: bytes, ewram_range: tuple[int, int] = EWRAM) -> list[int]:
@@ -415,33 +413,33 @@ def find_player_object(ewram: bytes, px: int, py: int) -> list[int]:
     return out
 
 
-def find_object_events(ewram: bytes, player_obj: int) -> tuple[int, int] | None:
-    """Locate (gObjectEvents, gPlayerAvatar) given the player's ObjectEvent address.
+def _slot_ok(ewram: bytes, off: int) -> str | None:
+    """'active' / 'cleared' if the 0x24-byte slot at ``off`` is well-formed, else None."""
+    flags = struct.unpack_from("<I", ewram, off)[0]
+    if flags:   # live data: player flags c1800100 / follower 03000000 have bit 0 clear
+        x, y = struct.unpack_from("<hh", ewram, off + 0x10)
+        return "active" if 0 <= x < 0x200 and 0 <= y < 0x200 else None
+    if flags == 0 and ewram[off + 8: off + 11] == b"\xff\xff\xff":
+        return "cleared"   # ClearObjectEvent: localId 0xFF, mapNum/mapGroup MAP_UNDEFINED
+    return None
 
-    PlayerAvatar has spriteId @+4 and objectEventId @+5; the player's slot index i is
-    unknown, so every 4-aligned V with byte[V+4] == spriteId and byte[V+5] == i < 16 gives
-    A = P - i*0x24. V inside the candidate array itself is rejected. Must be unique.
+
+def find_object_events(ewram: bytes, player_obj: int) -> int | None:
+    """Locate gObjectEvents given the player's ObjectEvent address.
+
+    The player's slot index i is unknown: A = P - i*0x24 is accepted iff all 16 slots are
+    well-formed (active with plausible coords, or cleared). Returns the unique A, else None.
     """
     base = EWRAM[0]
-    poff = player_obj - base
-    if not 0 <= poff <= len(ewram) - OBJ_SIZE:
-        return None
-    sprite = ewram[poff + 0x23]
-    pairs: set[tuple[int, int]] = set()
-    for voff in range(0, len(ewram) - 8 + 1, 4):
-        if ewram[voff + 4] != sprite:
-            continue
-        i = ewram[voff + 5]
-        if i >= OBJ_SLOTS:
-            continue
+    found: list[int] = []
+    for i in range(OBJ_SLOTS):
         a = player_obj - i * OBJ_SIZE
-        if a < base:
+        aoff = a - base
+        if aoff < 0 or aoff + OBJ_SLOTS * OBJ_SIZE > len(ewram):
             continue
-        v = base + voff
-        if a <= v < a + OBJ_SLOTS * OBJ_SIZE:
-            continue
-        pairs.add((a, v))
-    return next(iter(pairs)) if len(pairs) == 1 else None
+        if all(_slot_ok(ewram, aoff + k * OBJ_SIZE) for k in range(OBJ_SLOTS)):
+            found.append(a)
+    return found[0] if len(found) == 1 else None
 
 
 def _player_pos_from_symbols(c: EmuClient, out: Found) -> tuple[int, int]:
@@ -511,7 +509,7 @@ def step_map(c: EmuClient, rom: RomImage, out: Found, ask: Ask | None = None) ->
 
 
 def step_objects(c: EmuClient, out: Found, pos: tuple[int, int] | None = None) -> bool:
-    """Find gObjectEvents + gPlayerAvatar from the player's position. No prompts."""
+    """Find gObjectEvents from the player's position. No prompts."""
     px, py = pos if pos is not None else _player_pos_from_symbols(c, out)
     ew = snapshot(c, (EWRAM,))[EWRAM[0]]
     players = find_player_object(ew, px, py)
@@ -521,31 +519,28 @@ def step_objects(c: EmuClient, out: Found, pos: tuple[int, int] | None = None) -
                                  f"{[hex(a) for a in players]}")
         return False
     p = players[0]
-    res = find_object_events(ew, p)
-    if res is None:
+    a = find_object_events(ew, p)
+    if a is None:
         for name in OBJECT_SYMBOLS:
-            out.pending[name] = (f"player object at 0x{p:08X} found but gPlayerAvatar match "
-                                 "is missing or not unique")
+            out.pending[name] = (f"player object at 0x{p:08X} found but no unique 16-slot "
+                                 "array shape around it")
         return False
-    a, v = res
     slot = (p - a) // OBJ_SIZE
-    followers = []
+    followers, active = [], 0
     for i in range(OBJ_SLOTS):
         off = a - EWRAM[0] + i * OBJ_SIZE
-        if off + OBJ_SIZE > len(ew):
-            break
         flags = struct.unpack_from("<I", ew, off)[0]
-        if flags & 1 and ew[off + 8] == FOLLOWER_LOCAL_ID:
-            followers.append(i)
+        if flags:
+            active += 1
+            if ew[off + 8] == FOLLOWER_LOCAL_ID:
+                followers.append(i)
     foll = f"follower slot (localId 0xFE) at {followers}" if followers else "no follower slot seen"
     prior_o = _vanilla("gObjectEvents")
     out.add("gObjectEvents", a, OBJ_SLOTS * OBJ_SIZE,
             f"player ObjectEvent (active+isPlayer, currentCoords ({px + MAP_OFFSET},{py + MAP_OFFSET})) "
-            f"at 0x{p:08X} is slot {slot}; 1 candidate; {foll}",
+            f"at 0x{p:08X} is slot {slot}; all 16 slots well-formed (active or cleared), unique "
+            f"array; {active} active; {foll}",
             f"vanilla 0x{prior_o:08X}" if prior_o else "no vanilla prior")
-    out.add("gPlayerAvatar", v, OBJ_SIZE,
-            f"spriteId @+4 == player spriteId and objectEventId @+5 == {slot}; unique match",
-            f"vanilla prior 0x{VANILLA_PLAYER_AVATAR:08X}")
     return True
 
 
