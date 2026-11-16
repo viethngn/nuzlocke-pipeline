@@ -493,3 +493,19 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** The anchors decide, and the headers are only priors (D-050). The extra MoveInfo field suggests Seaglass's expansion is a later version than 1.9.3.
 - **Cost if wrong / revisit when:** if Seaglass is on a later expansion, the EFFECT_* ids for later-added effects and the BattlePokemon layout may shift too. Task 3 must confirm every BattlePokemon offset live, not from the 1.9.3 header. If a status-move effect name looks wrong for a move, re-derive the enum.
 - **Refs:** a5a2f1e, `pipeline/rom/tables.py`, task-2 report
+
+### D-056 · 2026-11-16 · Seaglass battle RAM discovered (Task 3)
+- **By:** claude (live discovery; one rule from the user)
+- **Scope:** rom:seaglass-3.0-b9f4d332, milestone M3
+- **Decision:**
+  - `gBattleMons` 0x02000360, stride 0x60. Each field was found by value, and the result equals the 1.9.3 BattlePokemon with C alignment: moves 0xC, IVs 0x14, stat stages 0x18, ability 0x20, types[3] 0x22, pp 0x25, hp 0x2A, level 0x2C, maxHP 0x2E, item 0x30, nickname 0x32, personality 0x4C, status1 0x50, status2 0x54, otId 0x58. Item, status1 and status2 are `inferred` (they were zero at discovery) until a non-zero value is seen.
+  - `gActionSelectionCursor` 0x02000834, `gMoveSelectionCursor` 0x02000838 (u8). `gDisplayedStringBattle` 0x020000CC.
+  - `gBattlerControllerFuncs` 0x03002244. `battle_signatures`: action_menu 0x0805CD35, move_menu 0x0805D5CD.
+  - Rules learned while finding the controller: a battle controller pointer is a Thumb function pointer, so it's odd, which ruled out 2 data-pointer look-alikes. Entry 0 must also return to the action-menu value after B.
+  - **Seaglass:** "Wild X appeared!" waits for A before the FIGHT menu shows, so the text anchor is "What will" (the action prompt). "Got away safely!" also waits for A.
+  - **User rule (ledger R9):** every path that ends a battle (discovery RUN, `battle_turn`, `catch`) advances the end text until `gMain.callback2` equals the overworld signature for 30 consecutive frames. During the fade, the reader briefly reports mode "dialogue" with stale text, so the first non-battle reading isn't enough.
+  - The discovery move-cursor check uses Right/Left (+1) when the lead knows fewer than 3 moves, so it never steps onto an empty slot.
+  - Discovery now merges `rom_tables`, `layouts`, `battle_signatures` and `mechanics` (they were dropped before).
+- **Why:** 3 live runs on Route 101: Wurmple Lv2, Sentret Lv3 and Zigzagoon Lv2, each ended by RUN, with no move selected.
+- **Cost if wrong / revisit when:** if `gBattleMons` turns out to be a copy, HP won't update after damage. Task 4's live check confirms it.
+- **Refs:** 850701b, df795a4, 2179f73, f63d6d2
