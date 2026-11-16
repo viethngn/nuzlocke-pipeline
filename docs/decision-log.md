@@ -693,3 +693,22 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   The trainer step ran on saved snapshots of the rival battle, through the real step code. The live run had been taken before the rule fix, in the wrong order.
 - **Cost if wrong / revisit when:** a hack with a different `BagPosition` layout leaves the bag pending; the counts are in the evidence. A hack whose wild flags differ in more than bit 3 leaves the flags pending.
 - **Refs:** 5072c36
+
+### D-069 · 2026-11-16 · catch waits and verifies its bag presses; battle outcome spans calls
+- **By:** claude (controller ruling from live runs, implementer fixes, controller review and guard)
+- **Scope:** milestone M3, general, rom:seaglass-3.0-b9f4d332
+- **Decision:**
+  - **`catch` waits for the bag to settle.** After the bag opens it waits 30 frames before any press. After selecting the ball it polls for the item menu ("<ball> is selected.", still the bag callback2) before pressing USE. Each select or USE A is retried up to 3 times, but only when RAM shows the screen unchanged: the bag callback2, and the pocket and cursor still on the ball. Retries are named in the hint. Any other screen is a `menu_desync` with nothing more pressed. If a late-opening menu takes a retry as USE, the call stops on "left the bag" without pressing into the battle text.
+  - **The outcome spans calls.** `BattleActor` keeps the battle's text across calls, and `_outcome` reads all of it, so catch → nickname prompt → `answer_prompt` reports "caught". The lines are cleared where the conditions reset (`_ended`).
+- **Why (live, Seaglass):**
+  - **Dropped presses.** The old 24-frame wait dropped the USE press on the first try and the select press on the second, leaving the bag on screen and returning `unknown_screen` or `menu_desync`. A later A on the same screen worked.
+  - **Fixed path, live.** Bag callback2 → 0x081E294D (transient) → battle. Ball 1 broke free (a normal turn). Then Scratch took Poochyena from 14 to 4 HP (preview 10–12).
+  - **Ball 2:** "Gotcha!". The Pokédex registration is only a text line on this ROM, with no page. Then came the nickname prompt.
+  - **`answer_prompt("no")`:** one B press, battle over, Poochyena in the party with no nickname. This confirms B = No at a battle yes/no prompt. Transient callback2 0x081797FD came after.
+  - The event said "won", because the old `_outcome` read only that call's lines; fixed above.
+  - This is a test save, so it is not a Nuzlocke encounter, and the M5 rules check is still pending.
+- **Cost if wrong / revisit when:**
+  - A hack whose item menu text differs from "is selected" makes `catch` desync safely; it needs a ROM phrase then.
+  - If a battle ends outside `_ended` (manual play), its lines carry into the next battle's outcome. Revisit if that shows up.
+  - The running MCP server still has the old code and profile, so the catch path was run through the same Executor in a script. Re-check through MCP after a server reconnect.
+- **Refs:** e6a8697, 4666590, b5be6de, 64e55c2
