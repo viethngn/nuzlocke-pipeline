@@ -139,3 +139,34 @@ def contact_sheet(images: list[tuple[list[list[int]], list[tuple[int, int, int]]
                 if idx != transparent:
                     sheet[oy + y][ox + x] = (*pal[idx], 255)
     return sheet
+
+
+def read_png_indexed(path) -> tuple[list[list[int]], list[tuple[int, int, int]]]:
+    """Read a 4-bit indexed PNG written by `write_png` -> (pixel rows, palette)."""
+    data = Path(path).read_bytes()
+    if data[:8] != _SIG:
+        raise ValueError("not a PNG")
+    pos, idat, plte, w, h = 8, b"", b"", 0, 0
+    while pos < len(data):
+        n, tag = struct.unpack(">I4s", data[pos:pos + 8])
+        body = data[pos + 8:pos + 8 + n]
+        if tag == b"IHDR":
+            w, h = struct.unpack(">II", body[:8])
+            if body[8:10] != bytes([4, 3]):
+                raise ValueError("only 4-bit indexed PNGs are supported")
+        elif tag == b"PLTE":
+            plte = body
+        elif tag == b"IDAT":
+            idat += body
+        pos += 12 + n
+    raw = zlib.decompress(idat)
+    stride = 1 + (w + 1) // 2
+    rows = []
+    for y in range(h):
+        line = raw[y * stride + 1:(y + 1) * stride]
+        row = []
+        for b in line:
+            row.extend((b >> 4, b & 15))
+        rows.append(row[:w])
+    pal = [tuple(plte[i:i + 3]) for i in range(0, len(plte), 3)]
+    return rows, pal
