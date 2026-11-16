@@ -18,6 +18,10 @@ base `pokeemerald-expansion`, layout `expansion`, verified: True
 | sb1.location | 0x00000004 | 0x00000004 | +0x0 | map group/num at SaveBlock1+0x4 changed across warp (0,9 -> 1,0); SaveBlock1 relocated 0x0200C9A0 -> 0x0200C978 across the warp; all candidate offsets ['0x4', '0x5', '0x6', '0x27', '0x28', '0x2d', '0x2e', '0x31', '0x32'] |
 | sb2.playerName | 0x00000000 | 0x00000000 | +0x0 | text at SaveBlock2+0x0 decodes to 'Berlioz', matches typed name |
 | sb2.playerTrainerId | 0x0000000A | 0x0000000A | +0x0 | u16 at SaveBlock2+0xA = 14218, matches trainer card |
+| gStringVar4 | 0x0203B124 | | | live 2026-11-16 PC probe: encoded player name followed by "booted up the PC" within 40 bytes; 1 candidate; TV probe decodes "MOM might like this program..."; vanilla prior 0x02021FC4 |
+| sMenu | 0x02018AD4 | | | live PC menu: cursorPos byte at +2 (0x02018AD6) goes x -> x+1 on Down -> x on Up; 1 candidate; vanilla prior 0x0203CD90 |
+| gWindows | 0x0203B9C0 | | | live PC menu: entry 1 (= sMenu.windowId) bg != 0xFF while open, 0xFF after close; all 32 bg values plausible; 1 candidate; vanilla prior 0x02020004 |
+| sLockFieldControls | 0x03005644 | | | live: 0 when free and while walking, 1 during the PC message+menu and the TV message, 0 after close (2 independent scripts); 4 candidates behaved identically: 0x02005671 (inside gObjectEvents: follower frozen flag, excluded), 0x0201F3D0, 0x0201F510 (EWRAM alternates), 0x03005644 (IWRAM, chosen: vanilla keeps it in IWRAM) |
 
 ## Mode signatures (callback2)
 
