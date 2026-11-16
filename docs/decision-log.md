@@ -985,3 +985,51 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** generated pages per entry (the approved part 2 design before this); six large pages.
 - **Cost if wrong / revisit when:** if the user wants to browse reference data outside the UI before M7, add a single generated overview page or a `nuz lookup` CLI over the same functions as the tools.
 - **Refs:** spec §5.9, §8 (M4, M5 rows), §9; docs/superpowers/specs/2026-11-17-m4-part2-wiki-design.md §0; D-086
+
+### D-094 · 2026-11-17 · M4 part 2 implementation choices (tables --json, nuz wiki, discovery.json)
+- **By:** claude (implementation rulings from the three task reports; user approved the part 2 scope in D-093)
+- **Scope:** milestone M4
+- **Decision:**
+  - `tables --json`: item description offset is name - 0x08. Descriptions keep the ROM's hard line breaks as `\n`, stripped at the ends, read up to 400 bytes. Only named ids are listed (id 0 and blank names skipped): 866 moves, 827 items, 311 abilities, 502 species. `pocket` is a label string (Items, Poké Balls, TM/HM, Berries, Key Items), move `type`/`category` and species `types` are names, `tm_move` is a move name or null, species `abilities` are raw ids. Item names are the ROM's ("Tm01"). New `description` fields default to "" so old constructors still work. `tables_json` imports the item extractor lazily to avoid a circular import.
+  - `nuz wiki`: wiki root is `roms/<id>/wiki/`, pages at `wiki/wiki/*.md`. `.wikirc.json` keys: `wiki_root ".", raw_dir "raw", wiki_dir "wiki", auto_commit true, auto_push false`; the plugin's config fills the rest, so no credentials are needed for local files. The title comes from the rom id minus the hash. The wiki's CLAUDE.md is the plugin's text plus a "ROM rules" section. `conflicts.md` is new and `index.md` has the categories Sources, Areas, Bosses, Puzzles, Mechanics, Lessons. `ensure_layout` also writes `.wikirc.example.json`.
+  - `discovery.json`: steps whose precondition fails are recorded `skipped` instead of silently dropped. `found` is the symbols added or changed in that step, with evidence prefixed `<symbol>: `. Writes go through a temp file and `os.replace`. All wanted steps are listed `pending` up front, and `failed` clears the open question. It is written on every discover run, `--only` runs included, and overwritten each time. Times are UTC ISO seconds.
+- **Why:** These were the open points the three implementers had to settle; recording them keeps the format stable for M5 and M7.
+- **Alternatives:** none were weighed beyond the brief.
+- **Cost if wrong / revisit when:** changing the JSON labels breaks the M5 tools and UI; `discovery.json` consumers (M7) should treat unknown statuses as pending.
+- **Refs:** commits 444918d, 0c81cb5, 43d853f; `.superpowers/sdd/2026-11-17-m4-part2-wiki/task-{1,2,3}-report.md`
+
+### D-095 · 2026-11-17 · rom:seaglass-3.0-b9f4d332 · First docs ingest works from the repo subfolder; the plugin's git ignores are added to the repo
+- **By:** claude
+- **Scope:** rom:seaglass-3.0-b9f4d332, general (any ROM wiki)
+- **Decision:**
+  - `ingest.py` runs fine with `--wiki-root roms/<id>/wiki` inside the pipeline repo. Its source path must be absolute: a relative path was rejected ("could not interpret ... as an existing file path"). `--no-commit` then `--commit-only --slug <slug> --message ...` made one commit that staged only `raw` and `wiki` under the wiki root, so no plain git commit was needed. It does not add the attribution line, so the message passed through `--message` includes it.
+  - The plugin expects a wiki-level `.gitignore` for `.wiki-state/` and image bytes, which this wiki lacks. The first commit tracked a 1 MB `raw/images/.../0.png`. Fixed by amending (unpushed) and adding `**/wiki/.wiki-state/` and `**/wiki/raw/images/**/*.{png,jpg,jpeg}` to the repo `.gitignore`.
+  - The ingest copies the PDF into `wiki/raw/` (1 MB, a duplicate of `docs/`). Kept, because the plugin's diff gate hashes that copy.
+  - The PDF text extraction drops all spaces in prose and in much of the encounter table. Pages therefore cite docs sections and page numbers, not the table. The cover image was skipped (no vision endpoint); its manifest is committed.
+  - Fifteen pages were written (two source summaries and 13 topic pages). The docs' encounter table, item lists and credits were deliberately not copied. Cheat codes are listed by name only and marked forbidden for challenge runs.
+- **Why:** The wiki's own rule is that ROM facts live in `extracted/`; the docs are worth ingesting for the parts the ROM cannot say (quests, minigame rules, unlock conditions, cheat codes).
+- **Alternatives:** plain git commits (not needed); keeping the image bytes (large, re-downloadable).
+- **Cost if wrong / revisit when:** if a vision endpoint is added, re-run ingest with `--force` to describe the image; a second ROM's wiki gets the same ignores from the repo `.gitignore`.
+- **Refs:** commit a81b0c8; `roms/seaglass-3.0-b9f4d332/wiki/wiki/log.md`
+
+### D-096 · 2026-11-17 · rom:seaglass-3.0-b9f4d332 · Docs vs extracted data: four differences, none ruled
+- **By:** claude
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** `wiki/wiki/conflicts.md` records: (1) the docs give the Eon Ticket only from the Mossdeep Sailor after the Mossdeep Gym, but `script_events.json` also has an Eon Ticket gift (script 0x08315057, flag 2227) in 17 town maps; (2) Wishing Star gifts in Verdanturf (3) and a ground item in Slateport are not in the docs; (3) the Tinkatink egg gift on Route 115 is not in the extracted gifts (possibly a script type the extractor does not read); (4) Beldum is also wild on Route 130. Consistent with the docs: Exp. Share (Petalburg), HM07 Waterfall (Pacifidlog map script; the high-score condition is not visible), Shiny Charm (Fortree), Box Link (Slateport), Castform, Spiky-Eared Pichu, the static legendaries and their places. Extracted data wins until ruled.
+- **Why:** The brief asks for cross-checks and the wiki rule is to log, not silently resolve.
+- **Alternatives:** none.
+- **Cost if wrong / revisit when:** if the Eon Ticket NPCs are a real ticket source, the Latias/Latios quest timing in `legendary-quests` is wrong; check live at a Pokémon Center before the Mossdeep Gym.
+- **Refs:** `roms/seaglass-3.0-b9f4d332/wiki/wiki/conflicts.md`, `extracted/script_events.json`
+
+### D-097 · 2026-11-17 · rom:seaglass-3.0-b9f4d332 · Lint clean; `discover --only objects` live run found and fixed a profile data loss
+- **By:** claude
+- **Scope:** rom:seaglass-3.0-b9f4d332, milestone M4
+- **Decision:**
+  - The plugin's `lint.py` reported nothing on 18 pages (no orphans, broken links, format violations, empty pages, missing sources or empty raw files). The semantic pass found no contradictions between pages; one internal doc inconsistency (Latias/Latios roaming after the Elite Four vs Southern Island) is stated on the `legendary-quests` page.
+  - Live (mGBA bridge up, player in the overworld): `uv run nuz discover seaglass-3.0-b9f4d332 --only objects` finished at once and wrote `discovery.json` with the step `objects`, status `done`, `found: []`, `evidence: []`, UTC start and end times, `question: null`. The step only noted `pending gObjectEvents: player-object candidates for (10,15) ['0x200564c', '0x200d4dc']`, so `found` is empty by design (nothing newly added).
+  - That run rewrote `profile.json` without its `area_order` block (104 lines, the confirmed-or-not area order used by extraction). Cause: `merge_profile` did not carry `area_order` over from the existing profile. Backup restored, the one-line fix `area_order=existing.area_order` and a test added, and the live run repeated: `profile.json` unchanged.
+  - `discovery.json` is committed.
+- **Why:** `merge_profile` was written before `area_order` existed on `Profile` and its docstring says all fields discovery does not produce are kept.
+- **Alternatives:** restoring only, and leaving the bug for a later run to hit.
+- **Cost if wrong / revisit when:** any new `Profile` field needs adding to `merge_profile`; a test that compares the field lists would catch that.
+- **Refs:** `pipeline/rom/discover/core.py`, `tests/test_discover.py`, `roms/seaglass-3.0-b9f4d332/discovery.json`

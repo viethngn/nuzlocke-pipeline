@@ -106,6 +106,34 @@ uv run nuz extract <rom-id> [--only maps|trainers|encounters|scripts|learnsets|s
 
 "Needs confirmation" at the top of the report lists what you must confirm. For area order, edit `profile.json` -> `area_order` and set `confirmed: true`. Species and item counts show both table size and named entries: Seaglass has 1489 species ids but only 502 named ones (blank names are unused ids).
 
+## Wiki
+
+```
+uv run nuz wiki <rom-id>          # creates roms/<rom-id>/wiki/ (layout, CLAUDE.md, index, log, conflicts); safe to rerun
+```
+
+Each ROM has an llm-wiki (the `llm-wiki` plugin, Karpathy's LLM Wiki pattern) at `roms/<rom-id>/wiki/`: sources in `raw/`, pages in `wiki/wiki/`, and the rules for writing them in `wiki/CLAUDE.md`.
+
+What belongs in the wiki: the hack's docs, puzzle answers, tips, boss and area strategies, and lessons from runs. What does not: ROM facts (species, moves, stats, trainer teams, encounters, items). Those stay in `roms/<rom-id>/extracted/` and are read through the M5 lookup tools. Where a doc disagrees with the extracted data, the row goes in `wiki/wiki/conflicts.md`. Pages may hold spoilers, so the stream overlay never shows them.
+
+Ingest and lint use the plugin's scripts with its venv (`~/.llm-wiki-venv`) and need `roms/<rom-id>/wiki/.wikirc.json` (git-ignored; copy `.wikirc.example.json`). Use absolute paths for the source file:
+
+```
+PLUGIN=<path to>/llm-wiki
+WIKI=$PWD/roms/<rom-id>/wiki
+~/.llm-wiki-venv/bin/python3 $PLUGIN/skills/ingest/scripts/ingest.py --wiki-root $WIKI --source "$PWD/roms/<rom-id>/docs/<file>" --no-commit
+# write or update pages, index.md and log.md, then:
+~/.llm-wiki-venv/bin/python3 $PLUGIN/skills/ingest/scripts/ingest.py --wiki-root $WIKI --commit-only --slug <slug>
+~/.llm-wiki-venv/bin/python3 $PLUGIN/skills/lint/scripts/lint.py --wiki-root $WIKI    # JSON report
+```
+
+The wiki has no repo of its own, so the plugin's commits land in this repo: ingest on a branch, never on `main`. `auto_push` stays false. Images in a source are skipped unless a vision endpoint is set in `.wikirc.json`.
+
+Other files the tools write:
+
+- `uv run nuz tables <rom-id> --json` prints the species, move, item and ability tables, with move and item descriptions, as JSON.
+- `roms/<rom-id>/discovery.json` is written by `nuz discover`, one entry per step with `status` (pending, running, done, skipped, failed), `found` symbols, `evidence`, times and any open `question`. It is overwritten on each run and is tracked.
+
 ## Tests
 
 `uv run pytest` runs the offline suite. `uv run pytest -m live` needs mGBA running with the
