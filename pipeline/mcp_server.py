@@ -12,16 +12,18 @@ except ImportError:  # mcp 2.x renamed FastMCP to MCPServer
 
 from pipeline.emu.client import BridgeError, BridgeTimeout, EmuClient, KeyPress
 from pipeline.rom.profile import ProfileError, load_profile
-from pipeline.paths import rom_dir
+from pipeline.exec.executor import Executor
+from pipeline.launch.launch import find_rom
 from pipeline.state.reader import check_rom, read_state
 from pipeline.world.rom_image import RomImage
-from pipeline.world.world import WorldCache, exits
+from pipeline.world.world import exits
 
 mcp = FastMCP("nuz")
 _ctx: dict = {}
 
 
 def _get_ctx():
+    """Return (client, profile, executor); builds them once, after check_rom."""
     if "client" not in _ctx:
         rom_id = os.environ.get("NUZ_ROM_ID")
         if not rom_id:
@@ -29,19 +31,13 @@ def _get_ctx():
         profile = load_profile(rom_id)
         client = EmuClient()
         check_rom(client, profile)
+        try:
+            rom = RomImage(find_rom(rom_id))
+        except SystemExit as e:  # find_rom exits on a missing/ambiguous ROM
+            raise ProfileError(str(e)) from e
         _ctx["profile"], _ctx["client"] = profile, client
-    return _ctx["client"], _ctx["profile"]
-
-
-def _get_rom():
-    if "rom" not in _ctx:
-        rom_id = os.environ.get("NUZ_ROM_ID", "")
-        files = sorted(p for p in (rom_dir(rom_id) / "rom").glob("*.gba"))
-        if not files:
-            raise ProfileError(f"no .gba found under roms/{rom_id}/rom")
-        _ctx["rom"] = RomImage(files[0])
-        _ctx["world_cache"] = WorldCache()
-    return _ctx["rom"], _ctx["world_cache"]
+        _ctx["executor"] = Executor(client, profile, rom)
+    return _ctx["client"], _ctx["profile"], _ctx["executor"]
 
 
 def _guard(fn):
@@ -56,14 +52,13 @@ def get_state(detail: bool = False) -> dict:
     """Current game state: mode, map, position, party. detail=True returns everything."""
 
     def run():
-        c, p = _get_ctx()
+        c, p, ex = _get_ctx()
         st = read_state(c, p)
         if not detail:
             return st.summary()
         out = dataclasses.asdict(st)
-        if st.mode == "overworld":
-            rom, cache = _get_rom()
-            out["exits"] = exits(cache.get(c, p, rom, st))
+        if st.mode in ("overworld", "dialogue"):
+            out["exits"] = exits(ex.world_cache.get(c, p, ex.rom, st))
         return out
 
     return _guard(run)
@@ -74,7 +69,7 @@ def press_buttons(seq: list[dict]) -> dict:
     """Raw escape hatch: [{"keys": ["A"], "hold": 6, "release": 6}, ...]. Returns frame and state."""
 
     def run():
-        c, p = _get_ctx()
+        c, p, _ = _get_ctx()
         steps = [
             KeyPress(tuple(s["keys"]), int(s.get("hold", 6)), int(s.get("release", 6)))
             for s in seq
@@ -83,6 +78,30 @@ def press_buttons(seq: list[dict]) -> dict:
         return {"frame": frame, "state": read_state(c, p).summary()}
 
     return _guard(run)
+
+
+@mcp.tool()
+def walk_to(x: int, y: int, avoid_grass: bool = True) -> dict:
+    """Walk to map tile (x, y), re-planning around obstacles and stopping early on a battle, dialogue or map change. A warp/door tile, or an off-map tile next to a connection (e.g. y = -1 for north), can be the target to change maps. Returns {status, reason, ...} with status done/failed/interrupted."""
+    return _guard(lambda: _get_ctx()[2].walk_to(x, y, avoid_grass=avoid_grass))
+
+
+@mcp.tool()
+def interact(direction: str | None = None) -> dict:
+    """Face direction (Up/Down/Left/Right; default the current facing) and press A on whatever is there, then advance any dialogue until it ends or a prompt opens. Returns {status, reason, ...} with the text seen."""
+    return _guard(lambda: _get_ctx()[2].interact(direction))
+
+
+@mcp.tool()
+def advance_dialog() -> dict:
+    """Press A through the open dialogue until it closes or a choice prompt opens. Returns {status, reason, ...} with the text seen."""
+    return _guard(lambda: _get_ctx()[2].advance_dialog())
+
+
+@mcp.tool()
+def choose(option: int) -> dict:
+    """Pick an option in the open prompt menu; option is the 0-based menu index (0 = top entry). Returns {status, reason, ...} after the selection resolves."""
+    return _guard(lambda: _get_ctx()[2].choose(option))
 
 
 if __name__ == "__main__":
