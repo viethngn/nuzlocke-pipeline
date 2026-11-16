@@ -66,7 +66,7 @@ def cmd_tables(args: argparse.Namespace) -> int:
     rom = RomImage(roms[0])
     found = discover_tables(rom)
     missing = [n for n in ("species", "moves", "abilities", "items", "type_chart") if n not in found]
-    prof.rom_tables = found
+    prof.rom_tables = {**prof.rom_tables, **found}
     save_profile(prof)
     for name, t in found.items():
         print(f"{name}: addr {t['addr']} stride {t['stride']} count {t['count']}")
@@ -79,6 +79,12 @@ def cmd_tables(args: argparse.Namespace) -> int:
         print(f"NOT FOUND: {', '.join(missing)}", file=sys.stderr)
         return 1
     return 0
+
+
+def cmd_extract(args: argparse.Namespace) -> int:
+    from pipeline.rom.extract import run_extract
+
+    return run_extract(args.rom_id, args.only)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -106,6 +112,12 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("tables", help="find species/move/ability/item tables and the type chart by name")
     p.add_argument("rom_id")
     p.set_defaults(func=cmd_tables)
+
+    p = sub.add_parser("extract", help="decode maps, trainers, encounters, scripts, learnsets, story "
+                                       "from the ROM into roms/<id>/extracted/")
+    p.add_argument("rom_id")
+    p.add_argument("--only", nargs="+", default=None, metavar="NAME")
+    p.set_defaults(func=cmd_extract)
 
     p = sub.add_parser("new-run", help="scaffold a run folder with default rules")
     p.add_argument("rom_id")
