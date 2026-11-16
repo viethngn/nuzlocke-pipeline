@@ -8,7 +8,86 @@
     "offset": 1048576,
     "hex": "d4560003630c000048550002a85500021430000034195308283000008c31000030b10002f0b5de46574645464e465e4be0b59b461d682423ec5c5c4bef185c4b"
   },
-  "mode_signatures": {},
+  "mode_signatures": {
+    "overworld": 135763857,
+    "battle": 134743369
+  },
   "hack_features": {},
-  "symbols": {}
+  "symbols": {
+    "gSaveBlock1Ptr": {
+      "addr": "0x030051B8",
+      "size": 4,
+      "evidence": [
+        "IWRAM pointer to 0x0200C9A0, = player x addr 0x0200C9A0 - 0",
+        "x candidates ['0x200565c', '0x2005660', '0x200c9a0', '0x3001186', '0x3005728'], y candidates ['0x200565e', '0x2005662', '0x200c9a2', '0x2039886', '0x3001146', '0x300572a']",
+        "vanilla 0x03005D8C"
+      ]
+    },
+    "sb1.pos": {
+      "addr": "0x00000000",
+      "size": 4,
+      "evidence": [
+        "x u16 at 0x0200C9A0 +1 on Right, -1 on Left; y at x+2 on Down/Up"
+      ]
+    },
+    "sb1.location": {
+      "addr": "0x00000004",
+      "size": 8,
+      "evidence": [
+        "map group/num at SaveBlock1+0x4 changed across warp (0,9 -> 1,0)",
+        "SaveBlock1 relocated 0x0200C9A0 -> 0x0200C978 across the warp",
+        "all candidate offsets ['0x4', '0x5', '0x6', '0x27', '0x28', '0x2d', '0x2e', '0x31', '0x32']"
+      ]
+    },
+    "gSaveBlock2Ptr": {
+      "addr": "0x030051BC",
+      "size": 4,
+      "evidence": [
+        "gSaveBlock1Ptr+4 holds EWRAM pointer 0x0200B9C8"
+      ]
+    },
+    "sb2.playerName": {
+      "addr": "0x00000000",
+      "size": 8,
+      "evidence": [
+        "text at SaveBlock2+0x0 decodes to 'Berlioz', matches typed name"
+      ]
+    },
+    "sb2.playerTrainerId": {
+      "addr": "0x0000000A",
+      "size": 4,
+      "evidence": [
+        "u16 at SaveBlock2+0xA = 14218, matches trainer card"
+      ]
+    },
+    "gPlayerParty": {
+      "addr": "0x02019C20",
+      "size": 600,
+      "evidence": [
+        "1 consecutive structs pass checksum; slot 1 species 255 confirmed",
+        "1 candidate(s) ['0x2019c20']; confirmed by user"
+      ]
+    },
+    "gPlayerPartyCount": {
+      "addr": "0x02019C1D",
+      "size": 1,
+      "evidence": [
+        "byte at party-3 equals 1, matches the party screen"
+      ]
+    },
+    "gMain": {
+      "addr": "0x030014B4",
+      "size": 1084,
+      "evidence": [
+        "live 2026-11-16: vblankCounter2 (+0x24) advanced 63 over 60 frames; callback2 (+4) 0x08179791 in overworld, 0x08080549 in wild battle (Wurmple Lv2, Route 101); discovery first picked 0x030014B8 (savedCallback misread as callback2), corrected"
+      ]
+    },
+    "gEnemyParty": {
+      "addr": "0x02019E78",
+      "size": 600,
+      "evidence": [
+        "valid struct during battle (species 265, level 2), outside gPlayerParty; candidates ['0x200cbf0', '0x2019e78', '0x201acd8', '0x201af30', '0x201c2d4', '0x201c550', '0x201ca54', '0x201ccd0']"
+      ]
+    }
+  }
 }

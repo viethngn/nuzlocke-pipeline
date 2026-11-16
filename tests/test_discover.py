@@ -77,14 +77,29 @@ def test_saveblock1_pointer_and_pos_offset():
     assert out.symbols["sb1.pos"].addr == 0 and out.symbols["gSaveBlock1Ptr"].evidence
 
 
+def _main(buf, off, cb1, cb2, saved, vblank, counter):
+    struct.pack_into("<4I", buf, off, cb1, cb2, saved, vblank)
+    struct.pack_into("<I", buf, off + 0x24, counter)
+
+
 def test_pick_gmain_prefers_vanilla_prior():
     over, bat = bytearray(0x8000), bytearray(0x8000)
-    for buf, cb2 in ((over, 0x08001001), (bat, 0x08002001)):
-        struct.pack_into("<III", buf, 0x22C0, 0, cb2, 0x08003001)
-    struct.pack_into("<III", over, 0x1000, 0x08000001, 0x08000011, 0x08000021)
-    struct.pack_into("<III", bat, 0x1000, 0x08000001, 0x08000099, 0x08000021)
+    _main(over, 0x22C0, 0, 0x08001001, 0, 0x08003001, 100)
+    _main(bat, 0x22C0, 0, 0x08002001, 0, 0x08003001, 400)
+    _main(over, 0x1000, 0x08000001, 0x08000011, 0, 0x08000021, 100)
+    _main(bat, 0x1000, 0x08000001, 0x08000099, 0, 0x08000021, 400)
     g = pick_gmain({IW: bytes(over)}, {IW: bytes(bat)}, 0x030022C0)
     assert g == (0x030022C0, 0x08001001, 0x08002001)
+
+
+def test_pick_gmain_rejects_shifted_lookalike():
+    # Real gMain at 0x14B4; reading it 4 bytes late (0x14B8) sees callback2/savedCallback/
+    # vblank as "callback1/2/vblank" -- the counter check must reject it (seen live on Seaglass).
+    over, bat = bytearray(0x8000), bytearray(0x8000)
+    _main(over, 0x14B4, 0x08179791, 0x08179791, 0x080AAB05, 0x08179F61, 1000)
+    _main(bat, 0x14B4, 0x08081D7D, 0x08080549, 0x080AAB05, 0x08080C81, 1600)
+    g = pick_gmain({IW: bytes(over)}, {IW: bytes(bat)}, 0x030022C0)
+    assert g == (0x030014B4, 0x08179791, 0x08080549)
 
 
 def test_merge_keeps_unfound_and_features():
