@@ -156,4 +156,9 @@ def test_unplaced_bosses():
     by = {b["trainer"]: b for b in out["bosses"]}
     assert by[11]["placed"] is False and "rematch" not in by[11] and by[11]["segment"] is None
     assert by[8]["rematch"] and "rematch" not in by[12]   # only a higher-level copy is a rematch
-    assert sum(n.startswith("unplaced boss") for n, _, _ in rep.checks) == 3
+    assert not any(n.startswith("unplaced") for n, _, _ in rep.checks)
+    assert len(rep.notes) == 3 and all(n.startswith("unplaced") for n in rep.notes)
+    assert any(n.startswith("unplaced (rematch): ") and " L" in n for n in rep.notes)
+    md = rep.render()
+    assert md.index("## Checks") < md.index("## Notes") < md.index("## Tables")
+    assert "- unplaced" in md

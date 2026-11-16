@@ -2,7 +2,7 @@
 
 ## Needs confirmation
 
-- area order is a heuristic (lowest wild level, then map-section id); confirm or reorder profile.json -> area_order
+- area order is a heuristic (lowest slot level of the first of land, rock smash, water, super rod; then map-section id); confirm or reorder profile.json -> area_order
 
 ## Checks
 
@@ -16,42 +16,22 @@
 - PASS map scan covered every map: 0 maps failed
 - PASS Torchic level-up has Scratch and Growl
 - PASS Torchic has TM/HM moves
-- PASS unplaced boss tabitha-514: trainer 514, Tabitha, Magma Admin, max level 40, no map (rematch)
-- PASS unplaced boss roxanne-770: trainer 770, Roxanne, Leader, max level 37, no map (rematch)
-- PASS unplaced boss roxanne-771: trainer 771, Roxanne, Leader, max level 42, no map (rematch)
-- PASS unplaced boss roxanne-772: trainer 772, Roxanne, Leader, max level 47, no map (rematch)
-- PASS unplaced boss roxanne-773: trainer 773, Roxanne, Leader, max level 52, no map (rematch)
-- PASS unplaced boss brawly-774: trainer 774, Brawly, Leader, max level 37, no map (rematch)
-- PASS unplaced boss brawly-775: trainer 775, Brawly, Leader, max level 42, no map (rematch)
-- PASS unplaced boss brawly-776: trainer 776, Brawly, Leader, max level 48, no map (rematch)
-- PASS unplaced boss brawly-777: trainer 777, Brawly, Leader, max level 52, no map (rematch)
-- PASS unplaced boss wattson-778: trainer 778, Wattson, Leader, max level 40, no map (rematch)
-- PASS unplaced boss wattson-779: trainer 779, Wattson, Leader, max level 45, no map (rematch)
-- PASS unplaced boss wattson-780: trainer 780, Wattson, Leader, max level 50, no map (rematch)
-- PASS unplaced boss wattson-781: trainer 781, Wattson, Leader, max level 55, no map (rematch)
-- PASS unplaced boss flannery-782: trainer 782, Flannery, Leader, max level 40, no map (rematch)
-- PASS unplaced boss flannery-783: trainer 783, Flannery, Leader, max level 45, no map (rematch)
-- PASS unplaced boss flannery-784: trainer 784, Flannery, Leader, max level 50, no map (rematch)
-- PASS unplaced boss flannery-785: trainer 785, Flannery, Leader, max level 55, no map (rematch)
-- PASS unplaced boss norman-786: trainer 786, Norman, Leader, max level 45, no map (rematch)
-- PASS unplaced boss norman-787: trainer 787, Norman, Leader, max level 50, no map (rematch)
-- PASS unplaced boss norman-788: trainer 788, Norman, Leader, max level 55, no map (rematch)
-- PASS unplaced boss norman-789: trainer 789, Norman, Leader, max level 60, no map (rematch)
-- PASS unplaced boss winona-790: trainer 790, Winona, Leader, max level 45, no map (rematch)
-- PASS unplaced boss winona-791: trainer 791, Winona, Leader, max level 50, no map (rematch)
-- PASS unplaced boss winona-792: trainer 792, Winona, Leader, max level 55, no map (rematch)
-- PASS unplaced boss winona-793: trainer 793, Winona, Leader, max level 60, no map (rematch)
-- PASS unplaced boss tate-liza-794: trainer 794, Tate&Liza, Leader, max level 50, no map (rematch)
-- PASS unplaced boss tate-liza-795: trainer 795, Tate&Liza, Leader, max level 55, no map (rematch)
-- PASS unplaced boss tate-liza-796: trainer 796, Tate&Liza, Leader, max level 60, no map (rematch)
-- PASS unplaced boss tate-liza-797: trainer 797, Tate&Liza, Leader, max level 65, no map (rematch)
-- PASS unplaced boss juan-798: trainer 798, Juan, Leader, max level 51, no map (rematch)
-- PASS unplaced boss juan-799: trainer 799, Juan, Leader, max level 56, no map (rematch)
-- PASS unplaced boss juan-800: trainer 800, Juan, Leader, max level 61, no map (rematch)
-- PASS unplaced boss juan-801: trainer 801, Juan, Leader, max level 66, no map (rematch)
-- PASS unplaced boss brendan-853: trainer 853, Brendan, Pkmn Trainer, max level 5, no map
-- PASS unplaced boss may-854: trainer 854, May, Pkmn Trainer, max level 5, no map
 - PASS caps vs ROM: all badge caps equal the ROM table
+
+## Notes
+
+- wild variants 24.106: map 24.106 (Altering Cave) has 9 encounter headers; all kept under 'variants', index 0 = default
+- unplaced: Brendan (Pkmn Trainer) 853 L5, no map
+- unplaced: May (Pkmn Trainer) 854 L5, no map
+- unplaced (rematch): Tabitha (Magma Admin) 514 L40
+- unplaced (rematch): Roxanne (Leader) 770 L37, 771 L42, 772 L47, 773 L52
+- unplaced (rematch): Brawly (Leader) 774 L37, 775 L42, 776 L48, 777 L52
+- unplaced (rematch): Wattson (Leader) 778 L40, 779 L45, 780 L50, 781 L55
+- unplaced (rematch): Flannery (Leader) 782 L40, 783 L45, 784 L50, 785 L55
+- unplaced (rematch): Norman (Leader) 786 L45, 787 L50, 788 L55, 789 L60
+- unplaced (rematch): Winona (Leader) 790 L45, 791 L50, 792 L55, 793 L60
+- unplaced (rematch): Tate&Liza (Leader) 794 L50, 795 L55, 796 L60, 797 L65
+- unplaced (rematch): Juan (Leader) 798 L51, 799 L56, 800 L61, 801 L66
 
 ## Tables
 
@@ -117,9 +97,6 @@
 - count: 137
 - evidence: 137 entries of 24 bytes {u8 group, u8 num, u16 0, info* x5} from 0x08a4e8b8, each naming a valid map, ending at a group-0xFF terminator; anchor: Route 101 land pointer is a valid 12-slot info; pointer order land, water, rock_smash, hidden, fishing proven by slot counts (5 water, 5 rock smash, 3 hidden, 10 fishing)
 - decoded: 129
-
-### wild variants 24.106
-- note: map 24.106 (Altering Cave) has 9 encounter headers; all kept under 'variants', index 0 = default
 
 ### scripts
 - events: 1466

@@ -31,6 +31,7 @@ class Report:
         self.confirmations: list[str] = []
         self.undecoded_items: list[tuple[str, int, str]] = []
         self.checks: list[tuple[str, bool, str]] = []
+        self.notes: list[str] = []
 
     def table(self, name: str, info: dict) -> None:
         self.tables[name] = info
@@ -44,12 +45,17 @@ class Report:
     def check(self, name: str, ok: bool, detail: str = "") -> None:
         self.checks.append((name, bool(ok), detail))
 
+    def note(self, text: str) -> None:
+        self.notes.append(text)
+
     def render(self) -> str:
         out = ["# Extraction report", "", "## Needs confirmation", ""]
         out += [f"- {c}" for c in self.confirmations] or ["- nothing"]
         out += ["", "## Checks", ""]
         out += [f"- {'PASS' if ok else 'FAIL'} {n}" + (f": {d}" if d else "")
                 for n, ok, d in self.checks] or ["- none"]
+        out += ["", "## Notes", ""]
+        out += [f"- {n}" for n in self.notes] or ["- none"]
         out += ["", "## Tables", ""]
         for name, info in self.tables.items():
             out.append(f"### {name}")

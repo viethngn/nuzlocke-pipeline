@@ -125,3 +125,12 @@ def test_cli_tables_prints_named(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr("pipeline.world.rom_image.RomImage", lambda p: None)
     cli.cmd_tables(argparse.Namespace(rom_id="t"))
     assert "count 1489 (502 named)" in capsys.readouterr().out
+
+
+def test_report_note_section():
+    from pipeline.rom.extract.output import Report
+    r = Report()
+    assert "## Notes\n\n- none" in r.render()
+    r.note("hello")
+    md = r.render()
+    assert "## Notes\n\n- hello" in md and md.index("## Checks") < md.index("## Notes") < md.index("## Tables")
