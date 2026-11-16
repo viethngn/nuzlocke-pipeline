@@ -37,6 +37,7 @@
 2. **A move with 0 PP chosen, or a "run" in a trainer battle.** `battle_turn` refuses with `failed/illegal_action` and presses nothing. Test: Task 6 `test_zero_pp_refused_no_press`.
 3. **A level-up "learn a new move?" prompt after the battle.** `battle_turn` stops at the prompt (`interrupted/choice_prompt`, text included) and never answers it. Test: Task 6 `test_learn_move_prompt_interrupts`.
 4. **The battle ends while waiting (KO, run, catch).** The result is `done/battle_won`, `battle_lost`, `ran` or `caught`, with the EXP and level text collected, and mode back to the overworld. Test: Task 6 `test_battle_end_reports_outcome`.
+6. **STAB follows the Pokémon's actual types** (D-052): a Fire move from Torchic gets 1.5×, and the same move from a non-Fire Pokémon doesn't. Types come from `gBattleMons`, so Seaglass's retyped species get STAB on their new types. Tests: Task 1 `test_stab_applied`, Task 5 `test_overrides_take_rom_types`.
 5. **Seaglass changed a Pokémon's types or stats** (Blastoise is Water/Steel, Butterfree is Bug/Psychic). The calc uses ROM data, not Showdown's. Test: Task 2 `test_seaglass_type_changes` (skip if the ROM is missing) and Task 5 `test_overrides_take_rom_types`.
 
 ---
@@ -53,6 +54,7 @@
 - [ ] **Step 1:** Write failing tests:
   - `test_known_calc`: Gen 9, level 100 Garchomp (Jolly, 252 Atk) Earthquake into level 100 Heatran (252 HP, 0 Def). Assert `minPct`/`maxPct` equal the values the controller fetched from calc.pokemonshowdown.com, stored in `tests/fixtures/calc_parity.json`. Write the test now against that file; the controller fills in the numbers.
   - `test_overrides_change_damage` (a basePower override changes the result).
+  - `test_stab_applied` (D-052): the same attacker, defender and move, with only the attacker's `overrides.types` changed to include or exclude the move's type, gives a max damage ratio of about 1.5 (within roll rounding). No Tera type is ever set.
   - `test_bad_species_error` (`CalcError`, and the service still works afterwards).
   - Skip all three if `node` isn't on PATH.
 - [ ] **Step 2:** Run. Expected: FAIL.
@@ -134,7 +136,7 @@
 **Interfaces:**
 - `to_calc_pokemon(mon: BattleMon, tables, *, ivs=None, evs=None, nature=None) -> dict`:
   - species name maps to the calc name (title-case; "Nidoran♀" → "Nidoran-F"; a small alias table for forms)
-  - `overrides` always carry the ROM types and the ROM base stats
+  - `overrides` always carry the ROM base stats, and the **current battle types read from `gBattleMons`** (`BattleMon.types`), not the species-table types, so STAB and type matchups follow in-battle type changes (D-052). The species-table types are only a fallback when the battle types can't be read.
   - the player's IVs, EVs and nature come from the decoded party Mon
   - the foe's IVs come from `gBattleMons` (EVs 0, nature from its personality); real stats are reproduced, so the result is checked against the RAM stats
   - species unknown to calc: use `"Mew"` with full overrides and add `fallback: true`
@@ -144,7 +146,7 @@
   - `"speed": "you first" | "foe first" | "tie"`, from the stats and boosts
   - `"hp": {"you": "x/y", "foe": "x/y"}`
   - Status moves are listed with `"status": true` and no damage.
-- [ ] **Step 1:** Write failing tests with a fake calc: `test_unknown_species_uses_override_fallback`, `test_overrides_take_rom_types`, `test_status_move_no_calc`, `test_speed_order_with_boosts`, `test_player_stats_reproduced` (computed level-5 stats equal the RAM stats, given base, IV, EV and nature).
+- [ ] **Step 1:** Write failing tests with a fake calc: `test_unknown_species_uses_override_fallback`, `test_overrides_take_rom_types` (asserts the battle types from `BattleMon.types` are what reach the calc, even when they differ from the species table), `test_status_move_no_calc`, `test_speed_order_with_boosts`, `test_player_stats_reproduced` (computed level-5 stats equal the RAM stats, given base, IV, EV and nature).
 - [ ] **Step 2:** Run, implement, run. Expected: PASS.
 - [ ] **Step 3:** Commit `feat: calc bridge and battle_preview`.
 

@@ -423,3 +423,25 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   - The struct layout comes from expansion 1.9.3, with offsets computed by C alignment rules, because the header comments are wrong.
   - Every table is verified against known values: Pound is Normal/Physical, 40 power, 35 PP; Bulbasaur is Grass/Poison.
 - **Why:** Seaglass ships no symbol file. Name strings survive hacks better than code patterns do.
+
+## M3 battle + calc (2026-11-16)
+
+### D-051 · 2026-11-16 · User approves the M3 plan and D-047, D-048, D-050
+- **By:** user
+- **Scope:** milestone M3
+- **Decision:** the M3 plan (`docs/superpowers/plans/2026-11-16-m3-battle-calc.md`) is approved as amended by D-052. D-047, D-048 and D-050 are approved.
+  - D-047 stays as written: the preview shows the foe's moves. The user's reason: knowing the opponent is part of Nuzlocke skill ("understanding the game"), so it isn't cheating.
+  - Process: the main session supervises and does every review itself (no reviewer subagents); implementers are Sonnet subagents; the main session runs all live steps with the user.
+- **Why:** user review on 2026-11-16, after a session handover.
+- **Refs:** D-047, D-048, D-050
+
+### D-052 · 2026-11-16 · STAB is checked, and uses the Pokémon's in-battle types
+- **By:** user raised STAB; claude chose the fix (user approved D-048 earlier, this refines it)
+- **Scope:** milestone M3
+- **Decision:**
+  - @smogon/calc applies STAB (1.5×, 2× with Adaptability) itself from the attacker's types and the move's type. Gen 3-era hacks have no Tera, so no Tera type is ever passed.
+  - The types sent to the calc are the current battle types from `gBattleMons`, not the species table's, so Seaglass retypes and in-battle type changes get the right STAB and matchups. The species-table types are only a fallback.
+  - New tests: Task 1 `test_stab_applied` (about 1.5× when only the attacker's type changes); Task 5 `test_overrides_take_rom_types` now asserts the battle types are used. Added as Review Focus item 6.
+- **Why:** D-048 overrode types from the species table, which is right for Seaglass retypes, but would miss in-battle changes. And nothing tested STAB.
+- **Cost if wrong / revisit when:** if the `types` field in `gBattleMons` is found at the wrong offset, STAB breaks quietly. Task 3 confirms the offset live: Torchic must read FIRE.
+- **Refs:** plan Task 1, Task 5, Review Focus 6
