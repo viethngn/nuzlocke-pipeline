@@ -939,3 +939,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** Levels under the first cap (15) can't tell the segments apart. On Seaglass, Pacifidlog (needs Surf) and Dewford (needs Mr. Briney after badge 1) land in segment 0, and the Super Rod lands in segment 5. The world graph has to be built for `travel_to` anyway.
 - **Cost if wrong / revisit when:** until M5, the agent would read early availability for some areas. Nothing consumes `areas.json` before M5.
 - **Refs:** D-074, D-085, D-088; spec §5.5 (`travel_to`)
+
+### D-090 · 2026-11-17 · ROMs and saves are never tracked, enforced by a test
+- **By:** user
+- **Scope:** general
+- **Decision:** ROM files, patches, battery saves and save states are never committed, in any branch or worktree, because tracking them would break the law. `.gitignore` covers them (`*.srm` and `*.nds` added now). `tests/test_no_rom_tracked.py` fails if `git ls-files` lists one. Checked on 2026-11-17: no such file in any commit in history.
+- **Why:** Redistributing a ROM is a copyright violation.
+- **Cost if wrong / revisit when:** a new emulator save format needs adding to the `.gitignore` and the test pattern.
+- **Refs:** `.gitignore`, `tests/test_no_rom_tracked.py`
