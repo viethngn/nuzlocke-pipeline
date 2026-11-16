@@ -281,10 +281,10 @@ def test_find_object_events_slot_shape():
 def test_find_object_events_rejects_zero_prefix():
     ew = bytearray(0x2000)
     p = 0x400
-    struct.pack_into("<I", ew, p, 0xC1800100)              # live-like player flags
+    ew[p:p + 4] = b"\xc1\x80\x01\x00"                      # live player flags bytes (LE 0x000180C1)
     ew[p + 8] = 0xFF
     struct.pack_into("<hh", ew, p + 0x10, 19, 16)
-    struct.pack_into("<I", ew, p + 0x24, 0x03000000)       # follower
+    ew[p + 0x24:p + 0x28] = b"\x03\x00\x00\x00"           # live follower flags bytes
     ew[p + 0x24 + 8] = 0xFE
     struct.pack_into("<hh", ew, p + 0x24 + 0x10, 19, 16)
     for k in range(2, 16):

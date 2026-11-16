@@ -416,7 +416,7 @@ def find_player_object(ewram: bytes, px: int, py: int) -> list[int]:
 def _slot_ok(ewram: bytes, off: int) -> str | None:
     """'active' / 'cleared' if the 0x24-byte slot at ``off`` is well-formed, else None."""
     flags = struct.unpack_from("<I", ewram, off)[0]
-    if flags:   # live data: player flags c1800100 / follower 03000000 have bit 0 clear
+    if flags & 1:   # active bit; flags is a little-endian u32 (live player bytes c1 80 01 00)
         x, y = struct.unpack_from("<hh", ewram, off + 0x10)
         return "active" if 0 <= x < 0x200 and 0 <= y < 0x200 else None
     if flags == 0 and ewram[off + 8: off + 11] == b"\xff\xff\xff":
@@ -530,7 +530,7 @@ def step_objects(c: EmuClient, out: Found, pos: tuple[int, int] | None = None) -
     for i in range(OBJ_SLOTS):
         off = a - EWRAM[0] + i * OBJ_SIZE
         flags = struct.unpack_from("<I", ew, off)[0]
-        if flags:
+        if flags & 1:
             active += 1
             if ew[off + 8] == FOLLOWER_LOCAL_ID:
                 followers.append(i)
