@@ -877,3 +877,33 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** name+0x44 holds the NEXT item's secondaryId: Poké Ball read 600 (Great Ball's price word), Ultra Ball 0 (Master Ball's), Master Ball 20 (Premier Ball's). Every TM/HM was off by one: Hm07 (Pacifidlog Scuba Safari) decoded as Dive though the Seaglass doc says Waterfall. Now Hm01 Cut, Hm02 Fly, Hm03 Surf, Hm04 Strength, Hm05 Flash, Hm06 Rock Smash, Hm07 Waterfall, Hm08 Dive; Tm01 Focus Punch.
 - **Cost if wrong / revisit when:** another ItemInfo field read from a name-anchored entry must use the same -0x14 shift. Any new reader of item fields before the name must go through `ITEM_NAME_ANCHOR_TO_STRUCT`.
 - **Refs:** `pipeline/rom/extract/items.py`, `tests/test_extract_learnsets.py`; regenerated `extracted/script_events.json`, `learnsets.json`
+
+### D-085 · 2026-11-17 · Areas say when each encounter method opens; order by first reach (supersedes the order rule in D-080)
+- **By:** user (approved 2026-11-17), claude (details)
+- **Scope:** general, milestone M4 (`areas.json`)
+- **Decision:**
+  - Each area records `first_segment`: the badge segment in which it is first reached. It is estimated from the highest trainer level on the area's maps and, when there are no trainers, from the lowest walking (land/cave) level: the first segment whose cap is at least that level.
+  - Areas are ordered by `first_segment`, then by that level, then by map-section id. Water and rod slots never affect the order. The order stays `confirmed: false` until the user confirms it.
+  - Each method in an area gets `requires` and `available_from_segment`:
+    - land/cave: nothing, from `first_segment`
+    - water: HM Surf plus its badge
+    - rock_smash: HM Rock Smash plus its badge
+    - old/good/super rod: that rod
+    - hidden: nothing extra
+  - The segment in which an item becomes available is the `first_segment` of the area where the scripts give it. Badge n makes a field move usable from segment n+1.
+  - The HM → badge rule is the Gen 3 one, recorded as a prior in code and marked unverified in the report: Cut 1, Flash 2, Rock Smash 3, Strength 4, Surf 5, Fly 6, Dive 7, Waterfall 8. Seaglass: HMs are usable from the bag with the badge (D1).
+- **Why:** The user pointed out that water encounters need Surf or a rod. Sorting by the lowest slot level put sea towns too early (D-080).
+- **Cost if wrong / revisit when:** if Seaglass changed which badge enables which HM, the availability segments shift. Check it in game when Surf is first used (badge 5 + HM03).
+- **Refs:** `pipeline/rom/extract/story.py`
+
+### D-086 · 2026-11-17 · M5 requirement: the agent chooses the encounter method and when to take it
+- **By:** user
+- **Scope:** milestone M5 (rules engine, agent decisions)
+- **Decision:**
+  - The extraction never picks the method for an area's one encounter. The playing agent chooses land or water, and which rod, based on what the team needs.
+  - It may delay an area's encounter (repel, avoid grass) until a better method opens, e.g. Surf.
+  - It uses the dupes clause deliberately: species lines already caught are rerolled, which raises the odds of the needed species.
+  - M5's rules engine must give the agent, per area and per method that is open now or later: the odds of each species line still new to the run after the dupes clause, and when that method opens (from `areas.json`).
+- **Why:** This is how human Nuzlocke players plan encounters. The user said so when reviewing the area order.
+- **Cost if wrong / revisit when:** if the run's rules say each method is a separate encounter (spec default: fishing and surf are not separate), the odds shown per method stay the same, but the agent may take more than one encounter per area.
+- **Refs:** spec §5.7; D-085
