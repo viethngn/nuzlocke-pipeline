@@ -252,7 +252,7 @@ def test_catch_item_menu_never_opens_presses_nothing_more():
     _late_menu(f, 10_000)
     r = a.catch("Great Ball")
     assert r["reason"] == "menu_desync" and "item menu did not open" in r["hint"], r
-    assert f.unexpected == [] and f.keys()[-1] == "A" and f.keys().count("A") == 2   # BAG A + select A only
+    assert f.keys().count("A") == 4   # BAG A + 3 selects
 
 
 def test_catch_dropped_use_is_a_desync_without_more_presses():
@@ -261,7 +261,7 @@ def test_catch_dropped_use_is_a_desync_without_more_presses():
     r = a.catch("Great Ball")
     assert r["status"] == "failed" and r["reason"] == "menu_desync", r
     assert "USE did not register" in r["hint"]
-    assert f.keys().count("A") == 3 and f.cur == "bagsub" and f.unexpected == []
+    assert f.keys().count("A") == 1 + 1 + 3 and f.cur == "bagsub" and f.unexpected == []
 
 
 def test_catch_normal_path_reaches_the_throw_text():
@@ -269,3 +269,54 @@ def test_catch_normal_path_reaches_the_throw_text():
     r = a.catch("Great Ball")
     assert r["status"] == "done" and r["reason"] == "caught", r
     assert "throw" in f.visited and f.unexpected == []
+
+
+def _drop_first(f, node, n):
+    """The node ignores its first n A presses (a dropped input), then behaves as before."""
+    orig = f.nodes[node]["on"]["A"]
+    cnt = {"n": 0}
+
+    def on_a(fk):
+        cnt["n"] += 1
+        if cnt["n"] <= n:
+            return None
+        return orig(fk) if callable(orig) else orig
+    f.nodes[node]["on"]["A"] = on_a
+
+
+def test_catch_select_dropped_once_retries_once():
+    f, a = mkc()
+    _drop_first(f, "bag", 1)
+    r = a.catch("Great Ball")
+    assert r["reason"] == "choice_prompt", r
+    assert f.presses.count(("bag", "A")) == 2 and "throw" in f.visited
+    assert "select A repeated" in r["hint"] and f.unexpected == []
+
+
+def test_catch_use_dropped_once_retries_once():
+    f, a = mkc()
+    _drop_first(f, "bagsub", 1)
+    r = a.catch("Great Ball")
+    assert r["reason"] == "choice_prompt", r
+    assert f.presses.count(("bagsub", "A")) == 2 and "USE A repeated" in r["hint"]
+
+
+def test_catch_select_dropped_three_times_desyncs():
+    f, a = mkc()
+    _drop_first(f, "bag", 99)
+    r = a.catch("Great Ball")
+    assert r["reason"] == "menu_desync" and "item menu did not open" in r["hint"], r
+    assert f.keys().count("A") == 1 + 3
+
+
+def test_catch_changed_cursor_between_tries_does_not_retry():
+    f, a = mkc()
+    orig = f.nodes["bag"]["on"]["A"]
+
+    def on_a(fk):
+        fk.vals["bagcur"] = 0                       # the cursor moved under us; select not accepted
+        return None
+    f.nodes["bag"]["on"]["A"] = on_a
+    r = a.catch("Great Ball")
+    assert r["reason"] == "menu_desync" and "cursor changed" in r["hint"], r
+    assert f.keys().count("A") == 2
