@@ -189,6 +189,7 @@ def build_bosses(trainers: list[dict], events: list[dict], report=None) -> dict:
             break
 
     caps = [s["cap"] for s in segments]
+    unplaced: list[tuple[dict, dict]] = []
     for b in bosses:
         if b["segment"] is not None:
             continue
@@ -199,15 +200,22 @@ def build_bosses(trainers: list[dict], events: list[dict], report=None) -> dict:
                     (t["name"], t["class_name"])]
             if same and _max_level(t) > max(_max_level(x) for x in same):
                 b["rematch"] = True
-            if report:
-                report.check(f"unplaced boss {b['id']}", True,
-                             f"trainer {t['id']}, {t['name']}, {t['class_name']}, max level "
-                             f"{_max_level(t)}, no map" + (" (rematch)" if b.get("rematch") else ""))
+            unplaced.append((b, t))
             continue
         if b["kind"] in ("rival", "team_leader", "team_admin") and segments:
             lvl = _max_level(t)
             seg = next((s for s in segments if s["cap"] >= lvl), segments[-1])
             b["segment"], b["cap"] = seg["id"], seg["cap"]
+    if report:
+        groups: dict[tuple, list[dict]] = {}
+        for b, t in unplaced:
+            if b.get("rematch"):
+                groups.setdefault((t["name"], t["class_name"]), []).append(t)
+            else:
+                report.note(f"unplaced: {t['name']} ({t['class_name']}) {t['id']} L{_max_level(t)}, no map")
+        for (name, cls), ts in groups.items():
+            report.note(f"unplaced (rematch): {name} ({cls}) "
+                        + ", ".join(f"{t['id']} L{_max_level(t)}" for t in sorted(ts, key=lambda t: t["id"])))
     if report and any(a >= b for a, b in zip(caps, caps[1:])):
         report.needs_confirmation("segment caps do not strictly increase: " + ", ".join(map(str, caps)))
     return {"segments": segments, "bosses": bosses, "gym_order_complete": complete}
@@ -271,7 +279,7 @@ def step_story(ctx) -> None:
     if not confirmed:
         prof.area_order = {"order": [a["id"] for a in areas["areas"]], "confirmed": False}
         ctx.report.needs_confirmation(
-            "area order is a heuristic (lowest wild level, then map-section id); confirm or reorder "
+            "area order is a heuristic (lowest slot level of the first of land, rock smash, water, super rod; then map-section id); confirm or reorder "
             "profile.json -> area_order")
     out = build_bosses(ctx.data["trainers"], ev, ctx.report)
     flags = [e["flag"] for e in sorted((e for e in ev if e["type"] == "badge"), key=lambda e: e["badge"])]

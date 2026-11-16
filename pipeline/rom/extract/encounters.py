@@ -209,9 +209,8 @@ def step_encounters(ctx) -> None:
                      | {"decoded": len(data)})
     for key, v in data.items():
         if "variants" in v:
-            ctx.report.table(f"wild variants {key}", {
-                "note": f"map {key} ({v['map_name']}) has {len(v['variants'])} encounter headers; "
-                        "all kept under 'variants', index 0 = default"})
+            ctx.report.note(f"wild variants {key}: map {key} ({v['map_name']}) has {len(v['variants'])} "
+                            "encounter headers; all kept under 'variants', index 0 = default")
     r101 = next((v for v in data.values() if v["map_name"] == "Route 101"), None)
     land = [s["species_name"] for s in (r101 or {}).get("methods", {}).get("land", {}).get("slots", [])]
     ctx.report.check("Route 101 land has Zigzagoon and Wurmple",

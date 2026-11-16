@@ -862,3 +862,10 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   - **Rival:** the M3 rival, May with Mudkip Lv5, is trainer 535 with variant Torchic/male.
 - **Why:** These are the design's §6 done bar.
 - **Refs:** `extraction_report.md`; scratch script `doccheck.py` (not committed)
+
+### D-083 · 2026-11-17 · Extraction report gets a Notes section
+- **By:** claude (final-review fix)
+- **Scope:** milestone M4
+- **Decision:** `Report.note()` adds a "## Notes" section between Checks and Tables. Unplaced bosses move there (rematch copies grouped per name+class with ids and levels, other unplaced bosses one line each), as do "wild variants" entries. The area-order confirmation text now names `order_level` (lowest slot level of the first of land, rock smash, water, super rod).
+- **Why:** About 35 always-PASS lines buried the real checks, and the old order text was out of date.
+- **Refs:** `pipeline/rom/extract/output.py`, `story.py`, `encounters.py`
