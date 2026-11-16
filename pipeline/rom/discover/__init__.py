@@ -2,10 +2,15 @@
 keep working after the split into core / m1 / map / dialogue / runner."""
 
 from pipeline.rom.discover.core import (  # noqa: F401
-    ALL_STEPS, CHUNK, EWRAM, EWRAM_IWRAM, IDLE_FRAMES, IWRAM, M1_STEPS, PENDING_M2,
+    ALL_STEPS, CHUNK, EXTRA_STEPS, EWRAM, EWRAM_IWRAM, IDLE_FRAMES, IWRAM, M1_STEPS, PENDING_M2,
     PENDING_NOTES, ROM_RANGE, SETTLE_FRAMES, Ask, Found, Snapshot, _read, _u32, _vanilla,
     diff_candidates, find_party, find_pointers_to, merge_profile, render_report, snapshot,
     step_dir, _valid_mon, _fmt,
+)
+from pipeline.rom.discover.battle import (  # noqa: F401
+    BattleMonMatch, find_ball_slots, find_battle_mons, find_battle_text,
+    find_battle_type_flags, find_controller_signature, find_cursor_byte, step_bag,
+    step_battle_ram, step_trainer,
 )
 from pipeline.rom.discover.m1 import (  # noqa: F401
     _axis_pass, pick_gmain, step_battle, step_location, step_party, step_position,
