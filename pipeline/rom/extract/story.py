@@ -55,12 +55,14 @@ def _first_segment(level: int | None, segments: list[dict]) -> int:
 
 def build_areas(maps, encounters: dict, events: list[dict], confirmed_order: list[str] | None = None,
                 trainers: list[dict] | None = None, segments: list[dict] | None = None,
-                report=None) -> dict:
+                report=None, boss_maps: set[str] | None = None) -> dict:
     """Group maps by map section. Returns {"order_confirmed", "areas"}.
 
     Each area gets `first_segment` (D-085): the first segment whose cap reaches the highest trainer
-    level on the area's maps, else the lowest walking (land/cave) slot level, else the last segment
-    (`first_segment_basis` "trainers"|"land"|"none"). Areas sort by first_segment, then that level,
+    level on the area's maps (not counting gym interiors and boss rooms: maps with a badge event or a
+    boss trainer, `boss_maps`), else the highest walking (land/cave) slot level (the band the area is
+    tuned to), else the last segment
+    (`first_segment_basis` "trainers"|"land"|"gym"|"none"; "gym" = only gym/boss-room trainers exist). Areas sort by first_segment, then that level,
     then map-section id (or by the confirmed order). Each method gets `requires` and
     `available_from_segment` (null when a required item can't be located in the scripts)."""
     segments = segments or []
@@ -72,10 +74,15 @@ def build_areas(maps, encounters: dict, events: list[dict], confirmed_order: lis
     ev_by_map: dict[str, list[dict]] = {}
     for e in events:
         ev_by_map.setdefault(e["map"], []).append(e)
+    skip = set(boss_maps or ()) | {e["map"] for e in events if e["type"] == "badge"}
     tr_level: dict[str, int] = {}
+    skip_level: dict[str, int] = {}   # trainers on gym/boss maps: used only when nothing else places the area
     for t in trainers:
         if t.get("party"):
             for k in t.get("maps") or []:
+                if k in skip:
+                    skip_level[k] = max(skip_level.get(k, 0), _max_level(t))
+                    continue   # gym interiors / boss rooms still belong to the area but don't set first_segment
                 tr_level[k] = max(tr_level.get(k, 0), _max_level(t))
 
     ids: dict[int, str] = {}
@@ -95,6 +102,7 @@ def build_areas(maps, encounters: dict, events: list[dict], confirmed_order: lis
         by_map: dict[str, dict] = {}
         levels: list[int] = []
         method_min: dict[str, int] = {}
+        method_max: dict[str, int] = {}
         for k in keys:
             entry = encounters.get(k)
             if not entry:
@@ -106,6 +114,7 @@ def build_areas(maps, encounters: dict, events: list[dict], confirmed_order: lis
                     for s in info["slots"]:
                         levels += [s["min"], s["max"]]
                         method_min[method] = min(method_min.get(method, 100), s["min"])
+                        method_max[method] = max(method_max.get(method, 0), s["max"])
                         cur = bucket.get(s["species"])
                         if cur is None:
                             bucket[s["species"]] = {"species": s["species"], "species_name": s["species_name"],
@@ -118,11 +127,13 @@ def build_areas(maps, encounters: dict, events: list[dict], confirmed_order: lis
         statics = [e for e in evs if e["type"] == "static_mon"]
         items = [e for e in evs if e["type"] in ITEM_EVENTS]
         t_lv = max((tr_level[k] for k in keys if k in tr_level), default=None)
-        walk = [method_min[m] for m in WALK_METHODS if m in method_min]
+        walk = [method_max[m] for m in WALK_METHODS if m in method_max]
         if t_lv is not None:
             basis, lvl = "trainers", t_lv
         elif walk:
-            basis, lvl = "land", min(walk)
+            basis, lvl = "land", max(walk)
+        elif any(k in skip_level for k in keys):
+            basis, lvl = "gym", max(skip_level[k] for k in keys if k in skip_level)
         else:
             basis, lvl = "none", None
         areas.append({
@@ -384,12 +395,13 @@ def step_story(ctx) -> None:
     out = build_bosses(ctx.data["trainers"], ev, ctx.report)
     areas = build_areas(ctx.data["maps"], ctx.data["encounters"], ev,
                         prev.get("order") if confirmed else None,
-                        trainers=ctx.data["trainers"], segments=out["segments"], report=ctx.report)
+                        trainers=ctx.data["trainers"], segments=out["segments"], report=ctx.report,
+                        boss_maps={k for b in out["bosses"] for k in b["maps"]})
     write_json(ctx.rom_id, "areas", areas)
     if not confirmed:
         prof.area_order = {"order": [a["id"] for a in areas["areas"]], "confirmed": False}
         ctx.report.needs_confirmation(
-            "area order is a heuristic (first segment reached: highest trainer level on the area's maps, else lowest "
+            "area order is a heuristic (first segment reached: highest trainer level on the area's maps (not gym/boss maps), else highest "
             "land/cave level; then that level, then map-section id); confirm or reorder profile.json -> area_order")
     flags = [e["flag"] for e in sorted((e for e in ev if e["type"] == "badge"), key=lambda e: e["badge"])]
     table = find_level_cap_table(ctx.rom, flags)
