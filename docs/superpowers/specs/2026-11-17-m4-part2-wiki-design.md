@@ -1,6 +1,6 @@
 # M4 part 2: per-ROM wiki, `tables --json`, `discovery.json` — design
 
-Status: draft for user approval (builder check done 2026-11-17). Parent: `2026-11-14-nuzlocke-pipeline-design.md` §5.9 (wiki), §5.12 (UI contracts);
+Status: approved by the user 2026-11-17 (builder check done; D-092). Parent: `2026-11-14-nuzlocke-pipeline-design.md` §5.9 (wiki), §5.12 (UI contracts);
 part 1: `2026-11-16-m4-part1-rom-data-design.md`. Decisions so far: D-021, D-072, D-074, D-085–D-090.
 
 ## 1. Intent
