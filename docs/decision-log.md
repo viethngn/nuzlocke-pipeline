@@ -712,3 +712,12 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   - If a battle ends outside `_ended` (manual play), its lines carry into the next battle's outcome. Revisit if that shows up.
   - The running MCP server still has the old code and profile, so the catch path was run through the same Executor in a script. Re-check through MCP after a server reconnect.
 - **Refs:** e6a8697, 4666590, b5be6de, 64e55c2
+
+### D-070 · 2026-11-16 · Nuzlocke runs always nickname, uniquely, by a configured theme
+- **By:** user
+- **Scope:** general
+- **Decision:** In a Nuzlocke run every Pokémon caught or received is nicknamed, and each nickname is unique within the run. If a naming theme was given at the start of the run (a plain-text string or paragraph), names follow it; otherwise Claude chooses the names. The theme lives in the run configuration: `rules.yaml` → `nicknames: {required, unique, theme}`, added to the run template.
+- **Why:** The user's instruction after the M3 test catch, where Poochyena was left unnamed through `answer_prompt("no")`. That was allowed once, for testing only.
+- **Not done yet:** answering Yes at the nickname prompt and typing the name needs a naming-screen discovery (`mode_signatures.naming`, the keyboard layout and cursor) and a `nickname` tool or `answer_prompt` extension. Until then, `answer_prompt("no")` on a nickname prompt goes against this rule in a real run. M5's rule checks should refuse it there.
+- **Cost if wrong / revisit when:** if the game's name length limit (10 characters in Gen 3) clips a themed name, the agent has to shorten it before typing.
+- **Refs:** pipeline/rom/templates/rules.yaml
