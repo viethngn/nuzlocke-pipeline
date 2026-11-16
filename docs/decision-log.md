@@ -472,3 +472,24 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** if Seaglass changed a `B_*` config, a number drifts. Revisit when a live observation disagrees, for example sleep lasting more than 3 turns or paralysis speed not halving. Record it as a `mechanics.overrides` entry with evidence.
 - **Sources:** pokeemerald-expansion `expansion/1.9.3`: `include/config/battle.h`, `include/config/general.h` (GEN_LATEST = GEN_9), `include/constants/battle.h`, `include/pokemon.h`, `src/data/types_info.h`.
 - **Refs:** plan Tasks 2–6, Review Focus 7–8
+
+### D-055 · 2026-11-16 · Seaglass ROM tables found; Seaglass's structs are not exactly expansion 1.9.3
+- **By:** claude (implementer findings, controller verified)
+- **Scope:** rom:seaglass-3.0-b9f4d332, general
+- **Decision:**
+  - Tables (entry 0 / stride / count): species 0x088F0780 / 0xD0 / 387, moves 0x086D29E0 / 0x38 / 867, abilities 0x086E15B0 / 0x1C / 312, items 0x0867E77C / 0x54 / 717, type chart 0x084C2E0C. Recorded in `profile.json → rom_tables`.
+  - Names are stored in Title Case ("Bulbasaur"), so the finders try upper case and then Title Case.
+  - **The struct layouts differ from the 1.9.3 headers. Anchors are authoritative:**
+    - MoveInfo has an extra u32 @0x10 (argument-like).
+    - The priority/flags word is @0x14, with an extra bit at 26 that shifts biting through powder by +1.
+    - The second flag word is @0x18 (dance 0 … ignoresSubstitute 13).
+    - `additionalEffects` is @0x24.
+    - ItemInfo names are 44 bytes.
+    - The type chart is u32 [21][21] (uq4_12_t is 4 bytes).
+    - Verified against 17 moves: Quick Attack +1, Extreme Speed +2, Protect +4, Ember 10% burn, Fire Fang 10% burn + 10% flinch, Sleep Powder powder, Growl sound, and others.
+  - Seaglass type chart = Gen 9, with no differences. A second, older-style chart (Ghost/Dark → Steel 0.5) sits at 0x084BA090, but nothing in the ROM points to it, while 3 code pointers reference 0x084C2E0C. So the engine uses the Gen 9 one.
+  - **Seaglass hack change:** every starter has a 50/50 gender ratio (127), e.g. Bulbasaur, Charmander, Squirtle, Pikachu. Other species keep vanilla values (Chansey 254, Magnemite 255, Tauros 0, Clefairy 191).
+  - The EFFECT_* names come from the 1.9.3 enum (`pipeline/rom/data/expansion_1_9_3_move_effects.json`). They're confirmed for SLEEP, PARALYZE, ATTACK_DOWN, PROTECT and HIT.
+- **Why:** The anchors decide, and the headers are only priors (D-050). The extra MoveInfo field suggests Seaglass's expansion is a later version than 1.9.3.
+- **Cost if wrong / revisit when:** if Seaglass is on a later expansion, the EFFECT_* ids for later-added effects and the BattlePokemon layout may shift too. Task 3 must confirm every BattlePokemon offset live, not from the 1.9.3 header. If a status-move effect name looks wrong for a move, re-derive the enum.
+- **Refs:** a5a2f1e, `pipeline/rom/tables.py`, task-2 report

@@ -13,6 +13,52 @@
     "battle": 134743369
   },
   "hack_features": {},
+  "rom_tables": {
+    "species": {
+      "addr": "0x088F0780",
+      "stride": 208,
+      "count": 387,
+      "evidence": [
+        "BULBASAUR@0x088f087c IVYSAUR@+0xd0; entry = name - 0x2c; id 0 = entry - stride"
+      ]
+    },
+    "moves": {
+      "addr": "0x086D29E0",
+      "stride": 56,
+      "count": 867,
+      "evidence": [
+        "name pointers to POUND/KARATE CHOP/DOUBLE SLAP at 0x086d2a18 stride 0x38; id 0 = entry - stride"
+      ]
+    },
+    "abilities": {
+      "addr": "0x086E15B0",
+      "stride": 28,
+      "count": 312,
+      "evidence": [
+        "STENCH@0x086e15cc DRIZZLE@+0x1c"
+      ]
+    },
+    "items": {
+      "addr": "0x0867E77C",
+      "stride": 84,
+      "count": 717,
+      "anchors": {
+        "POK\u00e9 BALL": 1,
+        "GREAT BALL": 2
+      },
+      "evidence": [
+        "POK\u00e9 BALL@0x0867e7d0 GREAT BALL@+0x54; id 0 is '????????' at 0x0867e77c"
+      ]
+    },
+    "type_chart": {
+      "addr": "0x084C2E0C",
+      "stride": 84,
+      "count": 21,
+      "evidence": [
+        "21x21 u32 block matching the Gen 9 chart in >=18 rows; Normal->Ghost 0, Fighting->Normal 0x2000"
+      ]
+    }
+  },
   "symbols": {
     "gSaveBlock1Ptr": {
       "addr": "0x030051B8",
