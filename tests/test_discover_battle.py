@@ -626,3 +626,34 @@ def test_step_trainer():
     assert step_trainer(c, ask, out), out.pending
     assert out.symbols["gBattleTypeFlags"].addr == EW + 0x40
     assert "bit 3" in " ".join(out.symbols["gBattleTypeFlags"].evidence)
+
+
+def test_controller_signature_requires_odd_thumb_pointers_live_values():
+    def snap(v1, v2, v3):
+        iw = bytearray(0x8000)
+        for off, v in ((0x2244, v1), (0x67E0, v2), (0x6830, v3)):
+            struct.pack_into("<II", iw, off, v, 0x08B40000)
+        return {IW: bytes(iw)}
+
+    act = [snap(0x0805CD35, 0x08B481E4, 0x08B47B84)] * 3
+    mv = [snap(0x0805D5CD, 0x08B47B84, 0x08B47BA8)] * 3
+    run = [snap(0x080666D1, 0x08B47B84, 0x08B47B84)] * 3
+    got = find_controller_signature(act, mv, run)
+    assert got == [(IW + 0x2244, 0x0805CD35, 0x0805D5CD)]
+    assert _run_value(run, IW + 0x2244) == 0x080666D1
+    assert _run_value(run, IW + 0x67E0) is None          # even Z
+
+
+def test_finish_run_presses_a_even_when_the_controller_is_unresolved():
+    c = BattleSim()
+    orig = c._sync
+
+    def twin():                                  # ambiguous controller -> unresolved
+        orig()
+        c.iw[0x200:0x208] = c.iw[CTRL - IW:CTRL - IW + 8]
+    c._sync = twin
+    twin()
+    out = _out()
+    step_battle_ram(c, lambda q: "", "expansion", Tables(), out)
+    assert "gBattlerControllerFuncs" in out.pending
+    assert "run" not in out.pending and c.after_run_a == 2
