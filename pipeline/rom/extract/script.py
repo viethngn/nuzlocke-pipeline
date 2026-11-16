@@ -1,0 +1,374 @@
+"""Event-script (Gen 3 bytecode) decoder and walker, pokeemerald-expansion 1.9.3 opcodes.
+
+The opcode table (`data/expansion_1_9_3_script_cmds.json`) is generated from
+`asm/macros/event.inc` at the pinned tag by `generate_cmds` (run this module with the
+path of a downloaded event.inc to regenerate). The decoder never guesses: an opcode
+that is not in the table stops that path and is reported as `(addr, op)`.
+
+Byte-level notes (see D-notes in the Task 4 report):
+  * `giveitem`/`finditem`/`msgbox` are macros over `setorcopyvar`/`loadword` + `callstd`.
+  * `givemon`/`createmon` are `callnative ScrCmd_createmon` followed by inline data that
+    is NOT part of the callnative command; `walk(native_extra=...)` skips it.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+import weakref
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable
+
+from pipeline.world.rom_image import ROM_BASE, RomError, RomImage
+
+CMDS_JSON = Path(__file__).resolve().parents[1] / "data" / "expansion_1_9_3_script_cmds.json"
+SOURCE_URL = ("https://raw.githubusercontent.com/rh-hideout/pokeemerald-expansion/"
+              "expansion/1.9.3/asm/macros/event.inc")
+GENERATOR = ("curl -sfL " + SOURCE_URL + " -o event.inc && "
+             "python -m pipeline.rom.extract.script event.inc > "
+             "pipeline/rom/data/expansion_1_9_3_script_cmds.json")
+
+WIDTH_TYPE = {1: "byte", 2: "half", 4: "word"}
+PTR_PARAMS = {"destination", "text", "movements", "products", "func", "ptr", "ptr1", "ptr2",
+              "source", "name", "pointer", "argv"}
+VAR_PARAMS = {"var", "var1", "var2", "output", "destination", "source"}
+
+# Macros whose bodies branch on .ifb / .if and so cannot be sized mechanically.
+# (opcode, name, args). Verified by hand against event.inc 1.9.3.
+OVERRIDES: dict[int, tuple[str, object]] = {
+    0x4F: ("applymovement", ["half", "ptr"]),
+    0x50: ("applymovement_map", ["half", "ptr", "byte", "byte"]),
+    0x51: ("waitmovement", ["half"]),
+    0x52: ("waitmovement_map", ["half", "byte", "byte"]),
+    0x53: ("removeobject", ["half"]),
+    0x54: ("removeobject_map", ["half", "byte", "byte"]),
+    0x55: ("addobject", ["half"]),
+    0x56: ("addobject_map", ["half", "byte", "byte"]),
+    0x5C: ("trainerbattle", "special"),
+    0xE3: ("dynmultichoice", "special"),
+}
+
+# trainerbattle: type -> (number of 4-byte pointers, indexes of those that are scripts).
+# From the `trainerbattle` macro in event.inc (the pointer comments say text / event script).
+TRAINER_BATTLE_PTRS: dict[int, tuple[int, tuple[int, ...]]] = {
+    0: (2, ()),            # SINGLE: intro, defeat
+    1: (3, (2,)),          # CONTINUE_SCRIPT_NO_MUSIC: intro, defeat, script
+    2: (3, (2,)),          # CONTINUE_SCRIPT
+    3: (1, ()),            # SINGLE_NO_INTRO_TEXT: defeat
+    4: (3, ()),            # DOUBLE: intro, defeat, not_enough
+    5: (2, ()),            # REMATCH
+    6: (4, (3,)),          # CONTINUE_SCRIPT_DOUBLE
+    7: (3, ()),            # REMATCH_DOUBLE
+    8: (4, (3,)),          # CONTINUE_SCRIPT_DOUBLE_NO_MUSIC
+    9: (2, ()),            # PYRAMID
+    10: (2, ()),           # SET_TRAINER_A
+    11: (2, ()),           # SET_TRAINER_B
+    12: (2, ()),           # HILL
+}
+TB_TWO_TRAINERS = 13       # type byte, trainer_a u16, lose_a ptr, trainer_b u16, lose_b ptr (no local_id)
+
+FLOW_STOP = {"end", "return", "endram", "returnram"}
+
+
+@dataclass
+class Cmd:
+    addr: int
+    op: int
+    name: str
+    args: list[int]
+    length: int
+
+
+@dataclass
+class WalkResult:
+    cmds: list[Cmd] = field(default_factory=list)
+    unknown: list[tuple[int, int]] = field(default_factory=list)
+    natives: list[Cmd] = field(default_factory=list)
+
+
+# -- table generation ------------------------------------------------------------------
+
+def _parse_macros(text: str) -> dict[str, tuple[list[str], list[str]]]:
+    macros: dict[str, tuple[list[str], list[str]]] = {}
+    cur = None
+    for line in text.split("\n"):
+        s = line.split("@")[0].strip()
+        m = re.match(r"\.macro\s+(\w+)\s*(.*)", s)
+        if m:
+            cur = m.group(1)
+            params = [p.split(":")[0].split("=")[0].strip()
+                      for p in re.split(r"[,\s]+", m.group(2)) if p.strip()]
+            macros[cur] = (params, [])
+            continue
+        if s == ".endm":
+            cur = None
+        elif cur and s:
+            macros[cur][1].append(s)
+    return macros
+
+
+def _arg_type(width: int, param: str | None) -> str:
+    if width == 4:
+        return "ptr" if param in PTR_PARAMS else "word"
+    if width == 2 and param in VAR_PARAMS:
+        return "var"
+    return WIDTH_TYPE[width]
+
+
+def generate_cmds(event_inc: str) -> dict:
+    """Build the opcode table from the text of event.inc. Returns the JSON-ready dict."""
+    macros = _parse_macros(event_inc)
+    cmds: dict[int, tuple[str, object]] = {}
+    for name, (_params, body) in macros.items():
+        if not body or not re.fullmatch(r"\.byte 0x[0-9a-fA-F]+", body[0]):
+            continue
+        op = int(body[0].split()[1], 16)
+        if op in OVERRIDES:
+            continue
+        args: list[str] = []
+        ok = True
+        for line in body[1:]:
+            m = re.fullmatch(r"\.(byte|2byte|4byte)\s+(.*)", line)
+            if m:
+                width = {"byte": 1, "2byte": 2, "4byte": 4}[m.group(1)]
+                p = re.fullmatch(r"\\(\w+)", m.group(2).strip())
+                args.append(_arg_type(width, p.group(1) if p else None))
+            elif re.fullmatch(r"map \\\w+", line):
+                args += ["byte", "byte"]
+            elif re.fullmatch(r"formatwarp .*", line):
+                args += ["byte", "byte", "byte", "half", "half"]   # map(2) warpId x y
+            elif re.fullmatch(r"stringvar .*", line):
+                args.append("byte")
+            else:
+                ok = False
+        if not ok:
+            raise ValueError(f"cannot size macro {name!r}: {body}")
+        if op in cmds:
+            raise ValueError(f"duplicate opcode {op:#04x}: {cmds[op][0]} / {name}")
+        cmds[op] = (name, args)
+    for op, (name, args) in OVERRIDES.items():
+        cmds[op] = (name, args)
+    return {
+        "source": SOURCE_URL + "  (tag expansion/1.9.3; generated with: " + GENERATOR + ")",
+        "cmds": {f"0x{op:02x}": {"name": n, "args": a} for op, (n, a) in sorted(cmds.items())},
+    }
+
+
+def load_cmds(path: Path = CMDS_JSON) -> dict[int, dict]:
+    data = json.loads(Path(path).read_text())
+    return {int(k, 16): v for k, v in data["cmds"].items()}
+
+
+# -- decoding --------------------------------------------------------------------------
+
+_WIDTH = {"byte": 1, "half": 2, "var": 2, "word": 4, "ptr": 4}
+
+
+def _read(rom: RomImage, addr: int, width: int) -> int:
+    return {1: rom.u8, 2: rom.u16, 4: rom.u32}[width](addr)
+
+
+def script_ptrs(cmd: Cmd) -> list[int]:
+    """Pointers in `cmd` that point at event scripts (only trainerbattle carries any)."""
+    if cmd.name != "trainerbattle":
+        return []
+    t = cmd.args[0]
+    if t in TRAINER_BATTLE_PTRS:
+        _n, script_idx = TRAINER_BATTLE_PTRS[t]
+        return [cmd.args[3 + i] for i in script_idx]
+    return []
+
+
+def decode_at(rom: RomImage, addr: int, cmds: dict[int, dict]) -> Cmd | None:
+    """Decode one command. None means unknown opcode (or one that runs off the ROM)."""
+    try:
+        op = rom.u8(addr)
+        spec = cmds.get(op)
+        if spec is None:
+            return None
+        name, argspec = spec["name"], spec["args"]
+        if argspec == "special":
+            return _decode_special(rom, addr, op, name)
+        args: list[int] = []
+        pos = addr + 1
+        for t in argspec:
+            w = _WIDTH[t]
+            args.append(_read(rom, pos, w))
+            pos += w
+        return Cmd(addr, op, name, args, pos - addr)
+    except RomError:
+        return None
+
+
+def _decode_special(rom: RomImage, addr: int, op: int, name: str) -> Cmd | None:
+    if name == "trainerbattle":
+        t = rom.u8(addr + 1)
+        if t == TB_TWO_TRAINERS:
+            args = [t, rom.u16(addr + 2), rom.u32(addr + 4), rom.u16(addr + 8), rom.u32(addr + 10)]
+            return Cmd(addr, op, name, args, 14)
+        if t not in TRAINER_BATTLE_PTRS:
+            return None
+        n = TRAINER_BATTLE_PTRS[t][0]
+        args = [t, rom.u16(addr + 2), rom.u16(addr + 4)]
+        args += [rom.u32(addr + 6 + 4 * i) for i in range(n)]
+        return Cmd(addr, op, name, args, 6 + 4 * n)
+    if name == "dynmultichoice":
+        # op left:2 top:2 ignoreB:1 maxBeforeScroll:1 shouldSort:1 initial:2 callbacks:1 count:1 ptr*count
+        a = addr + 1
+        args = [rom.u16(a), rom.u16(a + 2), rom.u8(a + 4), rom.u8(a + 5), rom.u8(a + 6),
+                rom.u16(a + 7), rom.u8(a + 9)]
+        count = rom.u8(a + 10)
+        args.append(count)
+        args += [rom.u32(a + 11 + 4 * i) for i in range(count)]
+        return Cmd(addr, op, name, args, 12 + 4 * count)
+    return None
+
+
+def createmon_extra_len(rom: RomImage, addr: int) -> int:
+    """Length of the inline data that follows `callnative ScrCmd_createmon` (givemon/createmon).
+
+    Layout: side:1 slot:1 species:2 level:2 flags:4, then one u16 per set bit (24 bits) of flags.
+    `addr` is the first byte after the 5-byte callnative command.
+    """
+    flags = rom.u32(addr + 6)
+    return 10 + 2 * bin(flags & 0xFFFFFF).count("1")
+
+
+# -- walking ---------------------------------------------------------------------------
+
+_caches: "weakref.WeakKeyDictionary[RomImage, dict]" = weakref.WeakKeyDictionary()
+
+
+def _valid_ptr(rom: RomImage, p: int) -> bool:
+    return ROM_BASE <= p < ROM_BASE + len(rom)
+
+
+def walk(rom: RomImage, entry: int, cmds: dict[int, dict], std_table: int | None = None,
+         native_extra: dict[int, Callable[[RomImage, int], int]] | None = None) -> WalkResult:
+    """Walk every path reachable from `entry`.
+
+    Follows goto/call/goto_if/call_if (both branches), gotostd/callstd (and `_if` forms)
+    through the std-script table at `std_table`, and every script pointer a trainerbattle
+    carries. Stops a path at end/return/unknown opcode. `special`/`callnative` are stepped
+    over and also returned in `natives`. The v* (relative-address) commands are stepped
+    over, not followed. `native_extra` maps a native function pointer to a function
+    `(rom, addr_after_callnative) -> extra_byte_count` for natives followed by inline data
+    (ScrCmd_createmon); that data is included in the callnative's `length`.
+    Results are cached per ROM by entry (and std_table / table identities).
+    """
+    cache = _caches.setdefault(rom, {})
+    key = (entry, std_table, id(cmds), id(native_extra))
+    if key in cache:
+        return cache[key]
+
+    res = WalkResult()
+    visited: set[int] = set()
+    stack = [entry]
+
+    def push(p: int) -> None:
+        if _valid_ptr(rom, p) and p not in visited:
+            stack.append(p)
+
+    def push_std(idx: int) -> None:
+        if std_table is None:
+            return
+        try:
+            push(rom.u32(std_table + 4 * idx))
+        except RomError:
+            pass
+
+    while stack:
+        pc = stack.pop()
+        while _valid_ptr(rom, pc) and pc not in visited:
+            visited.add(pc)
+            cmd = decode_at(rom, pc, cmds)
+            if cmd is None:
+                try:
+                    res.unknown.append((pc, rom.u8(pc)))
+                except RomError:
+                    pass
+                break
+            if cmd.name == "callnative" and native_extra:
+                fn = native_extra.get(cmd.args[0])
+                if fn is not None:
+                    try:
+                        cmd.length += fn(rom, pc + cmd.length)
+                    except RomError:
+                        res.unknown.append((pc, cmd.op))
+                        break
+            res.cmds.append(cmd)
+            n = cmd.name
+            if n in ("special", "specialvar", "callnative", "gotonative"):
+                res.natives.append(cmd)
+            if n in FLOW_STOP:
+                break
+            if n == "goto":
+                push(cmd.args[0])
+                break
+            if n in ("call", "call_if", "goto_if"):
+                push(cmd.args[-1])   # branch target; execution also falls through
+            elif n == "gotostd":
+                push_std(cmd.args[0])
+                break
+            elif n == "callstd":
+                push_std(cmd.args[0])
+            elif n in ("gotostd_if", "callstd_if"):
+                push_std(cmd.args[1])
+            elif n == "trainerbattle":
+                for p in script_ptrs(cmd):
+                    push(p)
+            pc += cmd.length
+    cache[key] = res
+    return res
+
+
+# -- std-script table anchor -----------------------------------------------------------
+
+# gStdScripts (event_scripts.s, 11 entries): entries 2..5 are the std msgbox scripts, whose
+# bodies are the same on every pokeemerald-based build. Matched by decoded command names.
+_STD_SIGNATURE = {
+    2: ["lock", "faceplayer", "message", "waitmessage", "waitbuttonpress", "release", "return"],
+    3: ["lockall", "message", "waitmessage", "waitbuttonpress", "releaseall", "return"],
+    4: ["message", "waitmessage", "waitbuttonpress", "return"],
+    5: ["message", "waitmessage", "yesnobox", "return"],
+}
+_STD_COUNT = 11
+
+
+def find_std_scripts(rom: RomImage, cmds: dict[int, dict] | None = None) -> dict | None:
+    """Locate gStdScripts by the shape of its msgbox entries (indexes 2-5).
+
+    Returns a rom_tables-style entry `{"addr", "count", "evidence"}` or None. Not registered
+    anywhere here; the caller stores it.
+    """
+    import struct
+
+    cmds = cmds or load_cmds()
+    n = len(rom) // 4
+    words = struct.unpack(f"<{n}I", rom.bytes_at(ROM_BASE, n * 4))
+    lim = ROM_BASE + len(rom)
+
+    def names(p: int) -> list[str]:
+        return [c.name for c in walk(rom, p, cmds).cmds]
+
+    lock = next(op for op, v in cmds.items() if v["name"] == "lock")
+    for i in range(n - _STD_COUNT):
+        w = words[i + 2]
+        if not (ROM_BASE <= w < lim) or rom.u8(w) != lock:
+            continue
+        if not all(ROM_BASE <= words[i + k] < lim for k in range(_STD_COUNT)):
+            continue
+        if all(names(words[i + k]) == sig for k, sig in _STD_SIGNATURE.items()):
+            addr = ROM_BASE + 4 * i
+            return {"addr": f"0x{addr:08X}", "count": _STD_COUNT,
+                    "evidence": [f"{_STD_COUNT} script pointers at {addr:#010x}; entries 2-5 decode "
+                                 f"to the std msgbox NPC/Sign/Default/YesNo scripts"]}
+    return None
+
+
+if __name__ == "__main__":
+    out = generate_cmds(Path(sys.argv[1]).read_text())
+    body = ",\n".join(f"  {json.dumps(k)}: {json.dumps(v)}" for k, v in out["cmds"].items())
+    print('{\n "source": ' + json.dumps(out["source"]) + ',\n "cmds": {\n' + body + "\n }\n}")
