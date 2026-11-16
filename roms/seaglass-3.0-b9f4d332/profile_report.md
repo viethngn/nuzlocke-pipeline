@@ -10,7 +10,7 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 | gSaveBlock1Ptr | 0x030051B8 | 0x03005D8C | -0xbd4 | IWRAM pointer to 0x0200C9A0, = player x addr 0x0200C9A0 - 0; x candidates ['0x200565c', '0x2005660', '0x200c9a0', '0x3001186', '0x3005728'], y candidates ['0x200565e', '0x2005662', '0x200c9a2', '0x2039886', '0x3001146', '0x300572a']; vanilla 0x03005D8C |
 | gSaveBlock2Ptr | 0x030051BC | 0x03005D90 | -0xbd4 | gSaveBlock1Ptr+4 holds EWRAM pointer 0x0200B9C8 |
 | gMain | 0x030014B4 | 0x030022C0 | -0xe0c | live 2026-11-16: vblankCounter2 (+0x24) advanced 63 over 60 frames; callback2 (+4) 0x08179791 in overworld, 0x08080549 in wild battle (Wurmple Lv2, Route 101); discovery first picked 0x030014B8 (savedCallback misread as callback2), corrected |
-| gBattleTypeFlags | pending — discover during first trainer battle (expect BATTLE_TYPE_TRAINER 0x8 set) | 0x02022FEC | | |
+| gBattleTypeFlags | 0x020002C0 | 0x02022FEC | -0x22d2c | u32 0x4 in a wild battle, 0xC (bit 3, BATTLE_TYPE_TRAINER, set) in a trainer battle; 3 candidate(s), nearest below gBattleMons chosen over 0x0201ACD0, 0x03007C78 |
 | gObjectEvents | 0x0200564C | 0x02037350 | -0x31d04 | player ObjectEvent (active+isPlayer, currentCoords (8,10)) at 0x0200564C is slot 0; all 16 slots well-formed (active or cleared), unique array; 2 active; follower slot (localId 0xFE) at [1]; vanilla 0x02037350 |
 | gMapHeader | 0x0200B04C | 0x02037318 | -0x2c2cc | u32 @0 is a ROM layout pointer with 9x8 (grid 24x22), u32 @4 is a ROM pointer; 1 candidate; warp re-check skipped (--only path); vanilla 0x02037318 |
 | gBackupMapLayout | 0x03002464 | 0x03005DC0 | -0x395c | IWRAM (w=24, h=22, ptr in EWRAM) = layout 9x8 + MAP_OFFSET margins (+15, +14); 1 matching candidate of 1 triples; vanilla 0x03005DC0 |
@@ -27,11 +27,17 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 | gActionSelectionCursor | 0x02000834 | | | u8 0 at the FIGHT menu, +1 after Right, back to 0 after Left (2 cycles); 1 candidate(s): 0x02000834 |
 | gMoveSelectionCursor | 0x02000838 | | | u8 0 in the move menu, +1 after Right, back to 0 after Left (2 cycles); lead has 2 move(s) (fewer than 3, so Right/Left used instead of Down/Up); 1 candidate(s): 0x02000838 |
 | gBattlerControllerFuncs | 0x03002244 | | | u32 [0] is ROM pointer 0x0805CD35 in the action menu (also after B from the move menu) and 0x0805D5CD in the move menu, constant across 4 / 3 snapshots over 30 frames; [1] is a ROM pointer throughout; constant 0x080666D1 during the RUN text; 1 candidate(s) after narrowing |
+| sb1.bagPokeBalls | 0x00000740 | | | u16 item id 1 (POKé BALL) at SaveBlock1+0x740; quantity XOR key16 0xC110 == 5 (the in-game count); 2 candidate(s) |
+| sb2.encryptionKey | 0x000000AC | | | u32 at SaveBlock2+0xAC has low 16 bits 0xC110, the key that makes the ball quantity read 5; vanilla offset |
+| gBagPosition.pocket | 0x0200B0F1 | | | battle bag: byte +/-1 on Right/Left and restored; structural: cursorPosition[pocket] == pocket+3+2*pocket (pocket 1); 2 pocket and 53 cursor candidate(s) |
+| gBagPosition.cursor | 0x0200B0F6 | | | battle bag: byte +/-1 on Down/Up and restored; structural: cursorPosition[pocket] == pocket+3+2*pocket; 2 pocket and 53 cursor candidate(s) |
+| gBagPosition | 0x0200B0EC | | | structural: struct BagPosition base = pocket byte 0x0200B0F1 - 5; 2 pocket and 53 cursor candidate(s) |
 
 ## Mode signatures (callback2)
 
 - overworld: 0x08179791
 - battle: 0x08080549
+- bag: 0x0814E8D9
 
 ## Battle signatures (gBattlerControllerFuncs[0])
 
@@ -62,3 +68,7 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 - status1: +0x50 (inferred (zero at discovery): right after personality (header order))
 - status2: +0x54 (inferred (zero at discovery): right after status1 (header order))
 - otId: +0x58 (found by value: u32 otId 0xBA1A378A)
+
+## Layout Bag
+
+- balls_pocket: +0x1
