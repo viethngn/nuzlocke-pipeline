@@ -1,0 +1,402 @@
+"""Battle conditions tracker (D-063/D-065): the state a good hack shows on an info screen, built for every ROM.
+
+Sources, in order of trust, each item carries `source`:
+  "ram"   `gBattleMons[].status2` (all bits, decoded by `decode_volatile`), applied by `apply_ram`.
+          RAM beats text: a RAM-owned item the RAM no longer shows is dropped.
+  "text"  every start / end / count line of the battle text (`condition_phrases`), with the Gen 9
+          durations. Counts the tracker keeps itself are flagged approximate where an item or ability
+          can change them. Discovered RAM homes (gStatuses3 ...) plug in later through the discovery
+          queue (`condition_discovery`).
+The tracker wraps Task 7's FieldTracker (weather, terrain, screens, Trick Room); `feed` forwards every line
+to it, `end_turn` advances both, and `export()` merges everything into one `Conditions`.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from dataclasses import field as dfield
+
+from pipeline.battle import condition_phrases as cph
+from pipeline.battle.field import FieldTracker, line_side, normalize
+
+SIDES = ("you", "foe")
+COUNTED = {"spikes", "toxic_spikes", "perish"}
+FOE_PREFIXES = ("foe ", "wild ", "the foe", "the opposing ", "opposing ", "enemy ")
+YOU_PREFIXES = ("ally ", "your ")
+MAX_LAYERS = {"spikes": 3, "toxic_spikes": 2}
+
+# status2-backed names: the RAM is authoritative for these (see `apply_ram`).
+RAM_OWNED = {"confusion", "infatuation", "torment", "uproar", "bide", "bound", "powder", "defense_curl",
+             "transformed", "recharging", "rage", "substitute", "destiny_bond", "cant_escape", "nightmare",
+             "curse", "foresight", "dragon_cheer", "focus_energy", "thrashing"}
+# decode_volatile key -> (tracker name, counter key or None)
+RAM_MAP = {"confusion_turns": ("confusion", True), "infatuated": ("infatuation", False),
+           "torment": ("torment", False), "uproar_turns": ("uproar", True), "bide_turns": ("bide", True),
+           "lock_confuse_turns": ("thrashing", True), "wrapped": ("bound", False),
+           "powder": ("powder", False), "defense_curl": ("defense_curl", False),
+           "transformed": ("transformed", False), "recharge": ("recharging", False),
+           "rage": ("rage", False), "substitute": ("substitute", False),
+           "destiny_bond": ("destiny_bond", False), "cant_escape": ("cant_escape", False),
+           "nightmare": ("nightmare", False), "cursed": ("curse", False),
+           "foresight": ("foresight", False), "dragon_cheer": ("dragon_cheer", False),
+           "focus_energy": ("focus_energy", False)}
+# Start phrases whose RAM home (gStatuses3, gDisableStructs, gSideStatuses, gFieldStatuses ...) is not read
+# yet; each is a discovery candidate (condition_discovery).
+DISCOVERABLE_VOL = {"leech_seed", "taunt", "encore", "disable", "drowsy", "perish", "heal_block", "embargo",
+                    "magnet_rise", "telekinesis", "charge", "laser_focus", "ingrain", "aqua_ring",
+                    "gastro_acid", "smack_down", "imprison", "salt_cure", "syrup_bomb", "octolock",
+                    "throat_chop", "power_trick", "tar_shot", "no_retreat", "miracle_eye", "minimize"}
+
+MOVE_RE = re.compile(r"^(.*?) used (.+?)!")
+DISABLE_RE = re.compile(r"'s (.+?) was disabled!")
+PERISH_RE = re.compile(r"perish count fell to (\d)")
+
+
+@dataclass
+class Entry:
+    count: int = 1                 # layers (Spikes), perish count
+    turns: int | None = None       # turns left, decremented by `end_turn` unless `autodec` is off
+    lasts: str | None = None       # display when the length is not fixed ("4-5")
+    approx: bool = False           # an item/ability could change the duration
+    source: str = "text"
+    move: str | None = None        # Encore / Disable target move
+    hp: int | None = None          # Substitute HP at creation (damage taken is not shown by the text)
+    autodec: bool = True
+
+    def compact(self, name: str):
+        extra = {}
+        if self.move:
+            extra["move"] = self.move
+        if self.hp is not None:
+            extra["hp_at_start"] = self.hp
+        left = None
+        if self.turns is not None:
+            left = f"≈{self.turns}" if self.approx else self.turns
+        elif self.lasts:
+            left = f"≈{self.lasts}"
+        if extra:
+            return {**({"turns": left} if left is not None else {}), **extra}
+        if name in COUNTED:
+            return self.count
+        return left if left is not None else True
+
+
+@dataclass
+class Conditions:
+    """What the battle looks like beyond the HP bars. Built by `ConditionsTracker.export`."""
+    turn: int = 1
+    vol: dict = dfield(default_factory=lambda: {s: {} for s in SIDES})
+    side: dict = dfield(default_factory=lambda: {s: {} for s in SIDES})
+    field: dict = dfield(default_factory=dict)
+    last_move: dict = dfield(default_factory=lambda: {s: None for s in SIDES})
+    first_move: dict = dfield(default_factory=lambda: {s: None for s in SIDES})
+    weather: str | None = None
+    terrain: str | None = None
+    trick_room: bool | None = None
+    notes: list = dfield(default_factory=list)
+
+    def has(self, side: str, name: str) -> bool:
+        return name in self.vol[side]
+
+    def get(self, side: str, name: str) -> Entry | None:
+        return self.vol[side].get(name)
+
+    def hazards(self, side: str) -> dict:
+        return {n: e.count for n, e in self.side[side].items() if n in HAZARD_NAMES}
+
+    def compact(self, choice_lock: dict | None = None) -> dict:
+        """Only the active conditions, e.g. {"you": {"volatiles": {"taunt": 2}, "side": {"spikes": 2}}, ...}."""
+        out: dict = {}
+        for s in SIDES:
+            d = {}
+            if self.vol[s]:
+                d["volatiles"] = {n: e.compact(n) for n, e in sorted(self.vol[s].items())}
+            if self.side[s]:
+                d["side"] = {n: e.compact(n) for n, e in sorted(self.side[s].items())}
+            out[s] = d
+        if self.field:
+            out["field"] = {n: e.compact(n) for n, e in sorted(self.field.items())}
+        out["turn"] = self.turn
+        lm = {s: m for s, m in self.last_move.items() if m}
+        if lm:
+            out["last_move"] = lm
+        if choice_lock:
+            out["choice_lock"] = dict(choice_lock)
+        if self.notes:
+            out["notes"] = list(self.notes)
+        return out
+
+
+HAZARD_NAMES = {"spikes", "toxic_spikes", "stealth_rock", "sticky_web", "steelsurge"}
+
+
+def _opp(side: str) -> str:
+    return "foe" if side == "you" else "you"
+
+
+class ConditionsTracker:
+    def __init__(self, field_tracker: FieldTracker | None = None) -> None:
+        self.field = field_tracker if field_tracker is not None else FieldTracker()
+        self.names: dict[str, str | None] = {"you": None, "foe": None}
+        self.max_hp: dict[str, int | None] = {"you": None, "foe": None}
+        self.reset()
+
+    def reset(self) -> None:
+        self.turn = 1
+        self.vol: dict[str, dict[str, Entry]] = {s: {} for s in SIDES}
+        self.side: dict[str, dict[str, Entry]] = {s: {} for s in SIDES}
+        self.fld: dict[str, Entry] = {}
+        self.last_move: dict[str, str | None] = {s: None for s in SIDES}
+        self.first_move: dict[str, str | None] = {s: None for s in SIDES}
+        self.names = {"you": None, "foe": None}
+        self.max_hp = {"you": None, "foe": None}
+        self.start_events: list[dict] = []     # start lines whose RAM home is unknown (discovery hook)
+        self.unmatched: list[str] = []
+        self.field.reset()
+
+    # -- identity ------------------------------------------------------------------------
+    def set_names(self, you: str | None = None, foe: str | None = None) -> None:
+        if you:
+            self.names["you"] = normalize(you)
+        if foe:
+            self.names["foe"] = normalize(foe)
+
+    def _first_side(self, t: str) -> str | None:
+        """Side of the battler named at the start of a rendered line (None = not a known battler)."""
+        if t.startswith(FOE_PREFIXES):
+            return "foe"
+        if t.startswith(YOU_PREFIXES):
+            return "you"
+        for s in SIDES:
+            n = self.names[s]
+            if n and t.startswith(n):
+                return s
+        if any(self.names.values()):
+            return None
+        return "you"       # Gen 3 text prefixes only the opponent
+
+    # -- feeding -------------------------------------------------------------------------
+    def feed(self, text: str) -> list[str]:
+        """Apply one battle text line; returns the changes made (for logs and tests)."""
+        t = normalize(text)
+        changes: list[str] = []
+        if not t:
+            return changes
+        changes += self.field.feed(text)
+        self._feed_moves(t, changes)
+        self._feed_switches(t, changes)
+        first = self._first_side(t)
+        for p in cph.ALL:
+            if p.match not in t or not all(a in t for a in p.also) or any(n in t for n in p.not_):
+                continue
+            ch = self._apply(p, t, first)
+            if ch:
+                changes.append(ch)
+        m = DISABLE_RE.search(t)
+        if m and first and "was disabled!" in t:
+            if self._set_vol(first, "disable", Entry(turns=4, move=m.group(1).strip()), changes):
+                pass
+        m = PERISH_RE.search(t)
+        if m and first:
+            e = self.vol[first].setdefault("perish", Entry(source="text", autodec=False))
+            e.count = int(m.group(1))
+            e.source = "text"
+            changes.append(f"{first} perish {e.count}")
+        if "perish in three turns" in t or "faint in three turns" in t:
+            for s in SIDES:
+                self.vol[s]["perish"] = Entry(count=3, source="text", autodec=False)
+            changes.append("both perish 3")
+        if first and "fainted!" in t:
+            self._switch(first)
+            changes.append(f"{first} fainted")
+        return changes
+
+    def _feed_moves(self, t: str, changes: list[str]) -> None:
+        m = MOVE_RE.match(t)
+        if not m or " to get pumped" in t or "instructed" in t:
+            return
+        who = self._first_side(m.group(1) + " ")
+        move = m.group(2).strip()
+        if who is None or not move:
+            return
+        self.last_move[who] = move
+        if self.first_move[who] is None:
+            self.first_move[who] = move
+        mv = move.casefold()
+        if mv != "destiny bond":
+            self.vol[who].pop("destiny_bond", None)
+        if mv in ("minimize", "defense curl", "dragon cheer"):
+            self._set_vol(who, mv.replace(" ", "_"), Entry(), changes)
+
+    def _feed_switches(self, t: str, changes: list[str]) -> None:
+        sides = []
+        if "sent out" in t or "withdrew" in t:
+            sides.append("foe")
+        if t.startswith(("go! ", "do it! ", "go for it,", "get 'em,")) or "come back!" in t:
+            sides.append("you")
+        for side in sides:
+            self._switch(side)
+            changes.append(f"{side} switch")
+
+    def _switch(self, side: str) -> None:
+        keep = {}
+        if (self.last_move[side] or "").casefold() == "baton pass":
+            keep = {n: e for n, e in self.vol[side].items() if n in cph.BATON_PASSABLE}
+        self.vol[side] = keep
+        self.last_move[side] = None
+        self.first_move[side] = None
+
+    def _set_vol(self, side: str, name: str, e: Entry, changes: list[str]) -> bool:
+        cur = self.vol[side].get(name)
+        if cur is not None and cur.source == "ram":
+            return False
+        if cur is not None and e.turns is not None and cur.turns is not None:
+            return False       # a repeated "is still active" line keeps the running count
+        self.vol[side][name] = e
+        changes.append(f"{side} {name}")
+        if name in DISCOVERABLE_VOL and cur is None:
+            self.start_events.append({"name": name, "side": side, "kind": "vol"})
+        return True
+
+    def _apply(self, p: cph.CP, t: str, first: str | None) -> str | None:
+        k, name = p.kind, p.name
+        if p.who == "line":
+            who = line_side(t)
+        elif p.who == "other":
+            who = _opp(first) if first else None
+        else:
+            who = first
+        if k == "vol_start":
+            if who is None:
+                return None
+            if name == "focus_energy" and (self.last_move[who] or "").casefold() == "dragon cheer":
+                name = "dragon_cheer"
+            if name == "foresight" and (self.last_move[_opp(who)] or "").casefold() == "miracle eye":
+                name = "miracle_eye"
+            e = Entry(turns=p.turns, lasts=p.lasts, approx=p.approx)
+            if name == "encore":
+                e.move = self.last_move[who]
+            if name == "substitute" and self.max_hp[who]:
+                e.hp = max(1, self.max_hp[who] // 4)
+            return f"{who} {name}" if self._set_vol(who, name, e, []) else None
+        if k == "vol_end":
+            if who is None:
+                return None
+            return f"{who} {name} ended" if self.vol[who].pop(name, None) is not None else None
+        if k == "side_start":
+            if who is None:
+                return None
+            cur = self.side[who].get(name)
+            if name in MAX_LAYERS:
+                n = min(MAX_LAYERS[name], (cur.count if cur else 0) + 1)
+                self.side[who][name] = Entry(count=n, source="text")
+            elif cur is None:
+                self.side[who][name] = Entry(turns=p.turns, source="text")
+            else:
+                return None
+            if cur is None:
+                self.start_events.append({"name": name, "side": who, "kind": "side"})
+            return f"{who} {name} {self.side[who][name].count}"
+        if k == "side_end":
+            if who is None:
+                return None
+            return f"{who} {name} ended" if self.side[who].pop(name, None) else None
+        if k == "clear_hazard":
+            if first is None:
+                return None
+            for s in (first, _opp(first)):
+                if name in self.side[s]:
+                    del self.side[s][name]
+                    return f"{s} {name} cleared"
+            return None
+        if k == "field_start":
+            if name in self.fld:
+                return None
+            self.fld[name] = Entry(turns=p.turns, source="text")
+            self.start_events.append({"name": name, "side": None, "kind": "field"})
+            return f"field {name}"
+        if k == "field_end":
+            return f"field {name} ended" if self.fld.pop(name, None) else None
+        return None
+
+    # -- the turn clock ------------------------------------------------------------------
+    def end_turn(self) -> None:
+        """One full turn passed (the action menu came back): count it down."""
+        self.turn += 1
+        self.field.end_turn()
+        for group in (*self.vol.values(), *self.side.values(), self.fld):
+            for name in [n for n, e in group.items() if e.turns is not None and e.autodec]:
+                group[name].turns -= 1
+                if group[name].turns <= 0:
+                    del group[name]
+
+    # -- RAM tier ------------------------------------------------------------------------
+    def apply_ram(self, side: str, volatile: dict) -> None:
+        """Merge decoded status2 for one battler; RAM beats text for everything it covers."""
+        have: set[str] = set()
+        for key, (name, counter) in RAM_MAP.items():
+            v = volatile.get(key)
+            if not v:
+                continue
+            have.add(name)
+            e = self.vol[side].get(name)
+            if e is None:
+                e = self.vol[side][name] = Entry()
+            e.source, e.autodec = "ram", False
+            if counter:
+                e.turns, e.approx, e.lasts = int(v), False, None
+        for name in list(self.vol[side]):
+            if name in RAM_OWNED and name not in have:
+                del self.vol[side][name]
+
+    def observe_state(self, st) -> None:
+        """Names, max HP and the RAM tier from a freshly read `BattleState`."""
+        self.set_names(you=getattr(st.player, "nickname", None) or st.player.name,
+                       foe=getattr(st.foe, "nickname", None) or st.foe.name)
+        self.max_hp = {"you": st.player.max_hp, "foe": st.foe.max_hp}
+        self.apply_ram("you", st.player.volatile or {})
+        self.apply_ram("foe", st.foe.volatile or {})
+
+    # -- export --------------------------------------------------------------------------
+    def export(self) -> Conditions:
+        fe = self.field.export()
+        c = Conditions(turn=self.turn, weather=fe["weather"], terrain=fe["terrain"],
+                       trick_room=fe["trick_room"])
+        c.last_move, c.first_move = dict(self.last_move), dict(self.first_move)
+        for s in SIDES:
+            c.vol[s] = {n: Entry(**vars(e)) for n, e in self.vol[s].items()}
+            c.side[s] = {n: Entry(**vars(e)) for n, e in self.side[s].items()}
+            for n in fe["side"][s]:
+                cnt = fe["counters"]["side"][s].get(n) or {}
+                c.side[s][n] = _field_entry(cnt)
+        c.field = {n: Entry(**vars(e)) for n, e in self.fld.items()}
+        for key, ct in (("trick_room", fe["counters"]["trick_room"]),):
+            if fe[key]:
+                c.field[key] = _field_entry(ct or {})
+        for key in ("weather", "terrain"):
+            if fe[key] and fe["counters"][key]:
+                c.field[f"{key}_turns"] = _field_entry(fe["counters"][key])
+        return c
+
+
+def _field_entry(counter: dict) -> Entry:
+    """FieldTracker counter {"elapsed", "lasts"} -> Entry (exact turns left, or a range)."""
+    lasts, el = counter.get("lasts"), counter.get("elapsed")
+    if lasts in (None, "unknown") or el is None:
+        return Entry(approx=True, lasts=None if lasts in (None, "unknown") else lasts)
+    if lasts == "permanent":
+        return Entry()
+    nums = [int(x) for x in re.findall(r"\d+", lasts)]
+    left = [max(n - el, 0) for n in nums]
+    if len(left) == 1:
+        return Entry(turns=max(left[0], 1), approx=False, autodec=False)
+    return Entry(lasts="-".join(str(max(x, 1)) for x in left), approx=True, autodec=False)
+
+
+def conditions_from_state(state) -> Conditions:
+    """The tracker-less fallback: only what `status2` shows (source "ram")."""
+    t = ConditionsTracker()
+    t.apply_ram("you", state.player.volatile or {})
+    t.apply_ram("foe", state.foe.volatile or {})
+    return t.export()

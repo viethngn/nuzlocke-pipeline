@@ -52,6 +52,10 @@ function buildSide(s) {
   return {
     isReflect: !!s.reflect, isLightScreen: !!s.light_screen,
     isAuroraVeil: !!s.aurora_veil, isTailwind: !!s.tailwind,
+    // conditions tracker (Task 8): hazards and per-battler flags the calc knows
+    spikes: Number(s.spikes) || 0, isSR: !!s.stealth_rock, steelsurge: !!s.steelsurge,
+    isSeeded: !!s.seeded, isSaltCured: !!s.salt_cure, isNightmared: !!s.nightmare,
+    isForesight: !!s.foresight, isCharge: !!s.charge, isPowerTrick: !!s.power_trick,
   };
 }
 
@@ -61,6 +65,9 @@ function buildField(f) {
   const o = {};
   if (f.weather && WEATHER[f.weather]) o.weather = WEATHER[f.weather];
   if (f.terrain && TERRAIN[f.terrain]) o.terrain = TERRAIN[f.terrain];
+  if (f.gravity) o.isGravity = true;
+  if (f.magicRoom) o.isMagicRoom = true;
+  if (f.wonderRoom) o.isWonderRoom = true;
   o.attackerSide = buildSide(f.attackerSide);
   o.defenderSide = buildSide(f.defenderSide);
   return new Field(o);

@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from pipeline.emu.client import EmuClient
+from pipeline.battle.condition_discovery import step_conditions
 from pipeline.rom.discover.battle import step_bag, step_battle_ram, step_trainer
 from pipeline.rom.discover.core import ALL_STEPS, Ask, Found, merge_profile, render_report
 from pipeline.rom.discover.dialogue import step_dialogue
@@ -20,7 +21,8 @@ from pipeline.world.rom_image import RomImage
 
 def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
                   rom_path: Path | None = None, only: set[str] | None = None,
-                  pos: tuple[int, int] | None = None, tables=None) -> Found:
+                  pos: tuple[int, int] | None = None, tables=None,
+                  queue_files: list[Path] | None = None) -> Found:
     """Run the discovery steps; ``only`` restricts to those names (default: all).
 
     map/objects need ``rom_path``. In a full run they follow the M1 steps and use the
@@ -67,6 +69,8 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
         step_trainer(c, ask, out)
     if "learn_move" in want and only is not None:
         step_learn_move(c, ask, out)
+    if "conditions" in want and only is not None:
+        step_conditions(c, ask, out, queue_files)
     return out
 
 
@@ -101,8 +105,9 @@ def discover(rom_id: str, layout: str = "expansion", ask: Ask = input,
     if only and only & {"battle_ram", "bag"}:
         from pipeline.rom.tables import RomTables
         tables = RomTables(RomImage(rom_path), existing)
+    queue_files = sorted(rom_dir(rom_id).glob("runs/*/discovery_queue.jsonl"))
     found = run_discovery(c, ask, layout, out, rom_path=rom_path, only=only, pos=pos,
-                          tables=tables)
+                          tables=tables, queue_files=queue_files)
     new = Profile(
         rom_id=rom_id, sha1=info.sha1, base="pokeemerald-expansion", layout=layout,
         symbols=found.symbols, mode_signatures=found.mode_signatures,

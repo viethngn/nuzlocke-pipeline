@@ -132,8 +132,14 @@ def _item(mon) -> str:
     return _n(getattr(mon, "item", None) or "")
 
 
-def _grounded(mon) -> bool:
-    return not ("Flying" in mon.types or _ab(mon) == "levitate" or _item(mon) == "airballoon")
+def _grounded(mon, field: dict | None = None) -> bool:
+    """On the ground: Gravity, Smack Down, Ingrain and an Iron Ball ground it; Flying, Levitate, an Air
+    Balloon, Magnet Rise and Telekinesis lift it."""
+    vol = mon.volatile or {}
+    if (field or {}).get("gravity") or vol.get("smack_down") or vol.get("ingrain") or _item(mon) == "ironball":
+        return True
+    return not ("Flying" in mon.types or _ab(mon) == "levitate" or _item(mon) == "airballoon"
+                or vol.get("magnet_rise") or vol.get("telekinesis"))
 
 
 def _boost(mon, key) -> int:
@@ -224,6 +230,11 @@ def turn_order(me, my_move, foe, foe_move, field: dict, rules: dict) -> dict:
             "why": f"same priority; speed {sy:g} vs {sf:g}{note}", "uncertain": unc}
 
 
+# Moves that always hit a Minimized target and deal double damage to it (condition: minimize).
+MINIMIZE_MOVES = {"stomp", "steamroller", "bodyslam", "dragonrush", "heavyslam", "heatcrash",
+                  "flyingpress", "maliciousmoonsault", "supercellslam", "phantomforce", "shadowforce"}
+
+
 # -- accuracy -----------------------------------------------------------------------------------
 
 def hit_chance(attacker, defender, move, field: dict, rules: dict,
@@ -235,6 +246,11 @@ def hit_chance(attacker, defender, move, field: dict, rules: dict,
     name = _n(mv["name"])
     acc = mv["accuracy"]
     if acc == 0 or a_ab == "noguard" or d_ab == "noguard":
+        return 1.0
+    dvol = defender.volatile or {}
+    if dvol.get("telekinesis") and "OHKO" not in mv["effect"].upper():
+        return 1.0                      # Telekinesis: every move but OHKO moves always hits
+    if dvol.get("minimize") and name in MINIMIZE_MOVES:
         return 1.0
     if name == "toxic" and "Poison" in attacker.types and rules["toxic_poison_user_never_misses"]:
         return 1.0
@@ -248,10 +264,12 @@ def hit_chance(attacker, defender, move, field: dict, rules: dict,
     if d_ab == "wonderskin" and mv["category"] == "status":
         acc = min(acc, 50)
     ignore_eva = (a_ab in ("keeneye", "mindseye") or (a_ab == "illuminate" and rules["illuminate_ignores_eva"])
-                  or a_ab == "unaware" or bool((defender.volatile or {}).get("foresight")))
+                  or a_ab == "unaware" or bool(dvol.get("foresight") or dvol.get("miracle_eye")))
     acc_stage = 0 if d_ab == "unaware" else _boost(attacker, "acc")
     eva_stage = 0 if ignore_eva else _boost(defender, "eva")
     p = acc / 100 * acc_stage_mult(max(-6, min(6, acc_stage - eva_stage)))
+    if (field or {}).get("gravity"):
+        p *= 5 / 3
     if a_ab == "compoundeyes":
         p *= 1.3
     if a_ab == "victorystar":
@@ -379,9 +397,9 @@ def _status_block(user, target, kind: str, rules: dict, field: dict | None,
         if (field.get("side") or {}).get(target_side, {}).get("safeguard"):
             return "Safeguard protects it", False
         terrain = _n(field.get("terrain") or "")
-        if "misty" in terrain and _grounded(target):
+        if "misty" in terrain and _grounded(target, field):
             return "Misty Terrain protects a grounded target", False
-        if kind == "slp" and "electric" in terrain and _grounded(target):
+        if kind == "slp" and "electric" in terrain and _grounded(target, field):
             return "Electric Terrain keeps a grounded target awake", False
     return None, bool(field is not None and not known)
 
@@ -456,7 +474,7 @@ def status_move_check(user, target, move, field: dict, rules: dict,
             return no("Own Tempo prevents confusion")
         if (f.get("side") or {}).get(target_side, {}).get("safeguard"):
             return no("Safeguard protects it")
-        if "misty" in _n(f.get("terrain") or "") and _grounded(target):
+        if "misty" in _n(f.get("terrain") or "") and _grounded(target, field):
             return no("Misty Terrain protects a grounded target")
         unknown = not known
     elif kind == "attract":

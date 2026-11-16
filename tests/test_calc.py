@@ -47,6 +47,22 @@ def test_basic_shape(svc):
     assert 0 < r["minPct"] <= r["maxPct"]
 
 
+def test_conditions_field_options(svc):
+    """Task 8: Gravity grounds a Flying target (Earthquake lands), Charge doubles Electric, Magic Room is accepted."""
+    flier = {"species": "Corviknight", "level": 100, "ability": "Pressure", "nature": "Hardy"}
+    eq = {"name": "Earthquake"}
+    with pytest.raises(CalcError):          # the calc refuses a 0-damage result (immune)
+        svc.calc(GARCHOMP, flier, eq)
+    assert svc.calc(GARCHOMP, flier, eq, {"gravity": True})["max"] > 0
+    zap = {"species": "Raichu", "level": 100, "ability": "Static", "nature": "Hardy"}
+    bolt = {"name": "Thunderbolt"}
+    base = svc.calc(zap, HEATRAN, bolt)["max"]
+    charged = svc.calc(zap, HEATRAN, bolt, {"attackerSide": {"charge": True}})["max"]
+    assert 1.9 <= charged / base <= 2.1
+    assert svc.calc(zap, HEATRAN, bolt, {"magicRoom": True, "wonderRoom": True,
+                                         "defenderSide": {"spikes": 2, "stealth_rock": True}})["max"] > 0
+
+
 def test_overrides_change_damage(svc):
     base = svc.calc(GARCHOMP, HEATRAN, {"name": "Earthquake"})
     boosted = svc.calc(GARCHOMP, HEATRAN, {"name": "Earthquake", "overrides": {"basePower": 200}})

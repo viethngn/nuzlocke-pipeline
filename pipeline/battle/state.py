@@ -68,6 +68,7 @@ class BattleState:
     move_cursor: int
     text: str
     field: dict = field(default_factory=_field)
+    conditions: object | None = None     # pipeline.battle.conditions.Conditions, set by the actor
 
 
 def decode_status(status1: int) -> dict:
@@ -92,15 +93,26 @@ def decode_status(status1: int) -> dict:
             "toxic_counter": (status1 >> 8) & 0xF if name == "tox" else 0}
 
 
+# status2 layout (expansion include/constants/battle.h; D-054). (name, shift, width): multi-bit
+# fields are counters (confusion/uproar/bide/lock-confuse turns) or the 4-bit infatuation mask.
+STATUS2_FIELDS = (
+    ("confusion_turns", 0, 3), ("flinched", 3, 1), ("uproar_turns", 4, 3), ("torment", 7, 1),
+    ("bide_turns", 8, 2), ("lock_confuse_turns", 10, 2), ("multiple_turns", 12, 1), ("wrapped", 13, 1),
+    ("powder", 14, 1), ("infatuated", 16, 4), ("defense_curl", 20, 1), ("transformed", 21, 1),
+    ("recharge", 22, 1), ("rage", 23, 1), ("substitute", 24, 1), ("destiny_bond", 25, 1),
+    ("cant_escape", 26, 1), ("nightmare", 27, 1), ("cursed", 28, 1), ("foresight", 29, 1),
+    ("dragon_cheer", 30, 1), ("focus_energy", 31, 1),
+)
+STATUS2_COUNTERS = {"confusion_turns", "uproar_turns", "bide_turns", "lock_confuse_turns"}
+
+
 def decode_volatile(status2: int) -> dict:
-    return {
-        "confusion_turns": status2 & 7,
-        "infatuated": bool((status2 >> 16) & 0xF),
-        "flinched": bool(status2 & (1 << 3)),
-        "recharge": bool(status2 & (1 << 22)),
-        "substitute": bool(status2 & (1 << 24)),
-        "focus_energy": bool(status2 & (1 << 31)),
-    }
+    """Every status2 bit: counters stay ints, flags become bools (`infatuated` = any of the 4 bits)."""
+    out: dict = {}
+    for name, shift, width in STATUS2_FIELDS:
+        v = (status2 >> shift) & ((1 << width) - 1)
+        out[name] = v if name in STATUS2_COUNTERS else bool(v)
+    return out
 
 
 def _gender(personality: int, ratio: int) -> str | None:
