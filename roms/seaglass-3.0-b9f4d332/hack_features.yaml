@@ -20,9 +20,9 @@ level_caps:
     kind: soft     # EXP gain reduced past the cap; Rare Candies/EXP items blocked
     scope: next major battle (gym leader)
     toggle: true
-    where: options book on the player's desk (in-game check pending)
-  source: S1 "soft caps", S2 "soft level caps", S3 "limit the amount of exp you gain rather than stopping you from levelling up"
-  confirmed: false
+    where: options book on the player's desk (Littleroot bedroom)
+  source: S1, S2, S3; in-game desk book checked 2026-11-16 (Level caps ON)
+  confirmed: true
 exp_share:
   value: party-wide, always on
   source: S1 "EXP sharing", S2 "Party-wide EXP Share"
@@ -36,21 +36,21 @@ hm_system:
   source: S1
   confirmed: false
 difficulty_modes:
-  value: [default, challenge/hard]
-  source: S1 "configurable settings accessible through the book in the player's room"; S2 "Challenge Mode"
-  confirmed: false
+  value: {hard_mode: false}   # desk book toggle; run-001 plays with Hard Mode OFF
+  source: S1, S2; in-game desk book checked 2026-11-16
+  confirmed: true
 battle_style_option:
-  value: null      # in-game check pending; pipeline sets Set
+  value: null      # not in the desk book; check the START > OPTION menu (Shift/Set); pipeline sets Set
   source: null
   confirmed: false
 builtin_nuzlocke:
-  value: null      # not mentioned in S1/S2; check desk book
-  source: null
-  confirmed: false
+  value: false
+  source: desk book options are only level caps, battle background, hard mode, K.O. animation (checked 2026-11-16)
+  confirmed: true
 randomizer:
   value: false
-  source: not mentioned in S1/S2 (check desk book)
-  confirmed: false
+  source: not in S1/S2 and not in the desk book (checked 2026-11-16)
+  confirmed: true
 cheats_and_codes:
   value: GameCube in the player's room takes Mystery-Gift-style codes (Rare Candies, Master Balls, Wishing Stars, starters, monotype teams)
   source: S1 Cheat Codes page
@@ -72,3 +72,4 @@ docs:
   confirmed: false
 # Also noted: following Pokémon (visual only, S1) — navigator must not treat the follower as an NPC;
 # optional Z-Moves via Devon Corp events (S2); Pokémon Box Link (S1).
+# Desk book (2026-11-16): Level caps ON, Battle background ON, Hard mode OFF, K.O. animation ON.
