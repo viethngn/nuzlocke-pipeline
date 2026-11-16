@@ -114,7 +114,13 @@
     "action_menu": 134597941,
     "move_menu": 134600141
   },
-  "mechanics": {},
+  "mechanics": {
+    "gen": 9,
+    "overrides": {},
+    "evidence": [
+      "expansion 1.9.3 GEN_LATEST=GEN_9; Seaglass docs list no B_* overrides"
+    ]
+  },
   "symbols": {
     "gSaveBlock1Ptr": {
       "addr": "0x030051B8",
