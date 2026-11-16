@@ -15,9 +15,12 @@ class CalcError(Exception):
 
 
 class CalcService:
-    def __init__(self) -> None:
+    def __init__(self, type_chart: dict | None = None) -> None:
+        """`type_chart`: {Attacker: {Defender: mult}} cells to patch over the Gen 9 chart when the
+        ROM's chart differs; sent to every (re)started process."""
         self._proc: subprocess.Popen | None = None
         self._next_id = 0
+        self._type_chart = type_chart or None
 
     def _ensure(self) -> subprocess.Popen:
         if self._proc is None or self._proc.poll() is not None:
@@ -29,6 +32,10 @@ class CalcService:
                 text=True,
                 bufsize=1,
             )
+            if self._type_chart:
+                resp = self._roundtrip({"id": 0, "init": {"typeChart": self._type_chart}})
+                if not resp.get("ok"):
+                    raise CalcError(resp.get("error", "type chart patch failed"))
         return self._proc
 
     def _roundtrip(self, req: dict) -> dict:
@@ -43,9 +50,12 @@ class CalcService:
             raise ConnectionError("calc process died")
         return json.loads(line)
 
-    def calc(self, attacker: dict, defender: dict, move: dict) -> dict:
+    def calc(self, attacker: dict, defender: dict, move: dict, field: dict | None = None) -> dict:
+        """`field`: {weather, terrain, attackerSide: {reflect, light_screen, aurora_veil, tailwind},
+        defenderSide: {...}} using battle-state names (see calc.mjs)."""
         self._next_id += 1
-        req = {"id": self._next_id, "attacker": attacker, "defender": defender, "move": move, "field": {}}
+        req = {"id": self._next_id, "attacker": attacker, "defender": defender, "move": move,
+               "field": field or {}}
         try:
             resp = self._roundtrip(req)
         except ConnectionError:

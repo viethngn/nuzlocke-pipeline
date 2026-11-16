@@ -115,12 +115,12 @@ def test_move_flags_and_priority():
     buf = _img()
     _name(buf, 0x100, "QUICK ATTACK")
     w1 = 1 | (2 << 11) | (1 << 15) | (1 << 20) | (1 << 22) | (1 << 25) | (1 << 29) | (1 << 31)
-    w2 = (1 << 0) | (1 << 2) | (1 << 13)
+    w2 = (1 << 0) | (1 << 2) | (1 << 12) | (1 << 13)
     buf[0x438:0x470] = _move_entry(ROM_BASE + 0x100, w1=w1, w2=w2)
     m = _tables_for_moves(buf).move(1)
     assert m.priority == 1 and m.strike_count == 2 and m.crit_stage == 1
     assert m.flags == {"contact", "magic_coat", "punching", "sound", "powder",
-                       "dance", "slicing", "ignores_substitute"}
+                       "dance", "slicing", "thaws_user", "ignores_substitute"}
     buf[0x438:0x470] = _move_entry(ROM_BASE + 0x100, w1=0xF)      # s4 -1
     assert _tables_for_moves(buf).move(1).priority == -1
 
@@ -157,6 +157,43 @@ def test_species_ability_item_decode():
     assert s.abilities == (65, 0, 34)
     assert t.ability(1).name == "Stench"
     assert t.item(1).name == "Poké Ball" and t.item_id("poké ball") == 1 and t.item_id("nope") is None
+
+
+def _learn_rom():
+    """Species id 1 at 0x400 (stride 0xD0) with learnset @+0x8C and evolutions @+0x98."""
+    buf = _img()
+    e = 0x400 + 0xD0
+    struct.pack_into("<I", buf, e + 0x8C, ROM_BASE + 0x1000)
+    struct.pack_into("<I", buf, e + 0x98, ROM_BASE + 0x1100)
+    for i, (m, lv) in enumerate([(10, 1), (45, 1), (52, 6)]):
+        struct.pack_into("<HH", buf, 0x1000 + 4 * i, m, lv)
+    struct.pack_into("<HH", buf, 0x100C, 0xFFFF, 0)
+    struct.pack_into("<HHHH", buf, 0x1100, 4, 16, 2, 0)
+    struct.pack_into("<HHHH", buf, 0x1108, 7, 20, 3, 0)
+    struct.pack_into("<HHHH", buf, 0x1110, 0xFFFF, 0, 0, 0)
+    # species 2 has no evolutions: terminator first
+    e2 = 0x400 + 2 * 0xD0
+    struct.pack_into("<I", buf, e2 + 0x8C, ROM_BASE + 0x1000)
+    struct.pack_into("<I", buf, e2 + 0x98, ROM_BASE + 0x1110)
+    return RomTables(RomImage.from_bytes(bytes(buf)), _profile(
+        species={"addr": f"0x{ROM_BASE + 0x400:08X}", "stride": 0xD0, "count": 3,
+                 "fields": {"levelUpLearnset": 0x8C, "evolutions": 0x98}}))
+
+
+def test_learnset_and_evolutions_decode():
+    t = _learn_rom()
+    assert t.learnset(1) == [(1, 10), (1, 45), (6, 52)]
+    assert t.evolutions(1) == [{"method": 4, "param": 16, "target": 2},
+                               {"method": 7, "param": 20, "target": 3}]
+    assert t.evolutions(2) == []
+
+
+def test_learnset_needs_recorded_offsets():
+    buf = _img()
+    t = RomTables(RomImage.from_bytes(bytes(buf)), _profile(
+        species={"addr": f"0x{ROM_BASE + 0x400:08X}", "stride": 0xD0, "count": 3}))
+    with pytest.raises(Exception, match="nuz tables"):
+        t.learnset(1)
 
 
 def _chart_bytes(chart):
@@ -252,3 +289,26 @@ def test_seaglass_type_chart(sea):
     chart = t.type_chart()
     assert chart["Normal"]["Ghost"] == 0 and chart["Fighting"]["Normal"] == 2.0
     print("type chart diff vs Gen 9:", t.type_chart_diff_vs_gen9())
+
+
+@needs_rom
+def test_learnset_and_evolution_anchors(sea):
+    from pipeline.rom.tables import discover_tables
+    rom, _ = sea
+    found = discover_tables(rom)
+    assert found["species"]["fields"] == {"levelUpLearnset": 0x8C, "evolutions": 0x98}
+    t = RomTables(rom, _profile(**found))
+    name = lambda i: t.move(i).name
+    tor = [(lv, name(m)) for lv, m in t.learnset(255)]
+    assert tor[:2] == [(1, "Scratch"), (1, "Growl")] and (6, "Ember") in tor
+    assert t.evolutions(255) == [{"method": 4, "param": 16, "target": 256}]
+    assert (9, "Vine Whip") in [(lv, name(m)) for lv, m in t.learnset(1)]
+    assert t.evolutions(256)[0]["target"] == 257 and t.evolutions(256)[0]["param"] == 36
+    assert t.evolutions(257) == []
+    for n in ("Flame Wheel", "Sacred Fire", "Scald", "Flare Blitz", "Fusion Flare",
+              "Steam Eruption", "Burn Up", "Pyro Ball", "Scorching Sands", "Matcha Gotcha"):
+        mv = next(t.move(i) for i in range(1, 867) if t.move(i).name == n)
+        assert "thaws_user" in mv.flags, n
+    for n in ("Ember", "Tackle"):
+        mv = next(t.move(i) for i in range(1, 867) if t.move(i).name == n)
+        assert "thaws_user" not in mv.flags, n
