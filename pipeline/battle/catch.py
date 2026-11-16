@@ -48,7 +48,10 @@ class CatchMixin:
         return out
 
     def _bag_value(self, name: str) -> int:
-        return struct.unpack("<H", self.client.read(self.profile.symbols[name].addr, 2))[0]
+        addr = self.profile.symbols[name].addr
+        if name == "gBagPosition.pocket":            # u8; the next byte is pocketSwitchArrowPos
+            return self.client.read(addr, 1)[0]
+        return struct.unpack("<H", self.client.read(addr, 2))[0]
 
     def _bag_to(self, call, name: str, target: int, fwd: str, back: str) -> bool:
         cur = self._bag_value(name)

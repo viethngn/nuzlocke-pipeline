@@ -594,17 +594,29 @@ def step_bag(c: EmuClient, ask: Ask, tables, out: Found) -> bool:
         ok = False
     shown = ask("Is the bag showing the POKé BALLS pocket right now? (type y; if not, press Left/Right "
                 "until it is, then type y)").strip().lower()
-    pocket = _cycle(c, "Right", "Left", 1, None) or _cycle(c, "Left", "Right", -1, None)
+    plus, minus = _cycle(c, "Right", "Left", 1, None), _cycle(c, "Left", "Right", -1, None)
+    pocket = sorted(set(plus) & set(minus)) if plus and minus else (plus or minus)
     cursor = [a for a in (_cycle(c, "Down", "Up", 1, None) or _cycle(c, "Up", "Down", -1, None))
               if a not in pocket]
-    for name, got, what in (("gBagPosition.pocket", pocket, "pocket byte +/-1 on Right/Left"),
-                            ("gBagPosition.cursor", cursor, "cursor byte +/-1 on Down/Up")):
-        if len(got) == 1:
+    pairs = [(pk, cu) for pk in pocket for cu in cursor if cu == pk + 3 + 2 * _byte(c, pk)]
+    counts = f"{len(pocket)} pocket and {len(cursor)} cursor candidate(s)"
+    if len(pairs) == 1:
+        pk, cu = pairs[0]
+        for name in ("gBagPosition.pocket", "gBagPosition.cursor", "gBagPosition"):
             out.pending.pop(name, None)
-            out.add(name, got[0], 2, f"battle bag: {what} and restored, 2 cycles; " + _cands(got))
-        else:
-            out.pending[name] = what + "; " + _cands(got)
-            ok = False
+        out.add("gBagPosition.pocket", pk, 1,
+                f"battle bag: byte +/-1 on Right/Left and restored; structural: cursorPosition[pocket] "
+                f"== pocket+3+2*pocket (pocket {_byte(c, pk)}); {counts}")
+        out.add("gBagPosition.cursor", cu, 2,
+                f"battle bag: byte +/-1 on Down/Up and restored; structural: cursorPosition[pocket] "
+                f"== pocket+3+2*pocket; {counts}")
+        out.add("gBagPosition", pk - 5, 0x1C,
+                f"structural: struct BagPosition base = pocket byte 0x{pk:08X} - 5; {counts}")
+    else:
+        for name, got in (("gBagPosition.pocket", pocket), ("gBagPosition.cursor", cursor)):
+            out.pending[name] = (f"pocket/cursor bytes cycling on the bag keys with cursor == pocket+3+2*pocket"
+                                 f" (struct BagPosition); {len(pairs)} pair(s); {counts}; " + _cands(got))
+        ok = False
     psym = out.symbols.get("gBagPosition.pocket")
     if shown.startswith("y") and psym is not None:
         out.layouts.setdefault("Bag", {})["balls_pocket"] = _byte(c, psym.addr)
@@ -634,35 +646,45 @@ def step_bag(c: EmuClient, ask: Ask, tables, out: Found) -> bool:
 
 
 # -- trainer ---------------------------------------------------------------------------
-def find_battle_type_flags(over: Snapshot, wild: Snapshot, trainer: Snapshot) -> list[int]:
-    """Aligned u32 that is 0 in the overworld, 0 in a wild battle and has bit 3 (TRAINER) set,
-    with no bit above 0xFFFFFF, in a trainer battle."""
+def find_battle_type_flags(wild: Snapshot, trainer: Snapshot) -> list[int]:
+    """Aligned u32 whose trainer-battle value has bit 3 (TRAINER) set, no bit above 0xFFFFFF, and
+    whose wild-battle value is the same with bit 3 clear (bit 2 is set in every local battle, and
+    the value persists after a battle, so neither is 0 in the wild)."""
     out: list[int] = []
     for base, t in trainer.items():
-        o, w = _u32s(over[base]), _u32s(wild[base])
+        w = _u32s(wild[base])
         for i, v in enumerate(_u32s(t)):
-            if v & 8 and v <= 0xFFFFFF and o[i] == 0 and w[i] == 0:
+            if v & 8 and v <= 0xFFFFFF and w[i] == v & ~8:
                 out.append(base + 4 * i)
     return out
 
 
 def step_trainer(c: EmuClient, ask: Ask, out: Found) -> bool:
-    ask("Stand in the overworld, then press Enter")
-    c.advance(IDLE_FRAMES)
-    over = snapshot(c)
     ask("Start a wild battle and wait until the FIGHT menu shows, then press Enter")
+    c.advance(IDLE_FRAMES)
     wild = snapshot(c)
-    ask("Finish the wild battle, then start a trainer battle and wait until the FIGHT menu "
-        "shows, then press Enter")
+    ask("Finish the wild battle, start a trainer battle, wait until the FIGHT menu shows, then "
+        "press Enter")
     trainer = snapshot(c)
-    cands = find_battle_type_flags(over, wild, trainer)
-    if len(cands) != 1:
-        out.pending["gBattleTypeFlags"] = ("u32 0 in the overworld and a wild battle, bit 3 set "
-                                           "in the trainer battle; " + _cands(cands))
+    cands = find_battle_type_flags(wild, trainer)
+    pick = cands
+    bm = out.symbols.get("gBattleMons")
+    if len(cands) > 1 and bm is not None:
+        near = [a for a in cands if EWRAM[0] <= a < bm.addr and bm.addr - a <= 0x1000]
+        if len(near) == 1:
+            pick = near
+    if len(pick) != 1:
+        out.pending["gBattleTypeFlags"] = ("u32 with bit 3 set in the trainer battle and the same "
+                                           "value minus bit 3 in the wild battle; " + _cands(cands))
         return False
     out.pending.pop("gBattleTypeFlags", None)
-    v = struct.unpack("<I", _read(trainer, cands[0], 4))[0]
-    out.add("gBattleTypeFlags", cands[0], 4,
-            f"u32 0 in the overworld, 0 in a wild battle, 0x{v:X} (bit 3, BATTLE_TYPE_TRAINER, "
-            "set) in a trainer battle; 1 candidate")
+    addr = pick[0]
+    v = struct.unpack("<I", _read(trainer, addr, 4))[0]
+    w = struct.unpack("<I", _read(wild, addr, 4))[0]
+    others = [a for a in cands if a != addr]
+    note = (f"; {len(cands)} candidate(s), nearest below gBattleMons chosen over "
+            + ", ".join(f"0x{a:08X}" for a in others)) if others else "; 1 candidate"
+    out.add("gBattleTypeFlags", addr, 4,
+            f"u32 0x{w:X} in a wild battle, 0x{v:X} (bit 3, BATTLE_TYPE_TRAINER, set) in a "
+            "trainer battle" + note)
     return True

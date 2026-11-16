@@ -376,3 +376,11 @@ def test_evolution_method_names():
     assert names[4] == "EVO_LEVEL" and names[11] == "EVO_LEVEL_SILCOON" and names[12] == "EVO_LEVEL_CASCOON"
     pk = move_learn_packet(bmon(1, moves=(1,), level=8), 6, T, R9)
     assert pk["upcoming"]["evolutions"][0]["method"] == "EVO_LEVEL"
+
+
+def test_preview_shows_nonzero_boosts_only():
+    p = battle_preview(state(bmon(1), bmon(2, boosts={"atk": -1})), T, FakeCalc())
+    assert p["boosts"] == {"foe": {"atk": -1}}
+    p = battle_preview(state(bmon(1, boosts={"spe": 2, "eva": -1}), bmon(2)), T, FakeCalc())
+    assert p["boosts"] == {"you": {"spe": 2, "eva": -1}}
+    assert battle_preview(state(bmon(1), bmon(2)), T, FakeCalc())["boosts"] == {}

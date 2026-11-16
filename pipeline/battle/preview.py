@@ -338,6 +338,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         "status": {"you": status_text(me), "foe": status_text(foe)},
         "field": _field_summary(state.field),
         "field_known": field_source(state.field) != "none",
+        "boosts": {s: {k: v for k, v in (mons[s].boosts or {}).items() if v} for s in ("you", "foe")
+                   if any((mons[s].boosts or {}).values())},
         "conditions": cond.compact({s: m for s, m in lock.items() if m}),
         "end_of_turn": {"note": "HP after end-of-turn effects only, before this turn's attacks",
                         **{s: {"lines": eot[s]["lines"], "hp_after": eot[s]["hp_after"],
