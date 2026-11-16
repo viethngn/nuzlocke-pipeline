@@ -11,7 +11,7 @@ from pipeline.rom.charmap import decode_text
 from pipeline.rom.profile import Profile, ProfileError, require
 from pipeline.state.pokemon import PARTY_MON_SIZE, Mon, decode_party_mon
 
-Mode = Literal["overworld", "battle", "unknown"]
+Mode = Literal["overworld", "battle", "dialogue", "unknown"]
 ROM_BASE = 0x08000000
 EWRAM_START, EWRAM_END = 0x02000000, 0x02040000
 PARTY_BYTES = 6 * PARTY_MON_SIZE
@@ -20,6 +20,10 @@ OBJ_SIZE, OBJ_COUNT = 0x24, 16
 OBJ_BYTES = OBJ_SIZE * OBJ_COUNT
 FACING_NAMES = {1: "down", 2: "up", 3: "left", 4: "right"}
 FOLLOWER_LOCAL_ID = 0xFE
+MENU_BYTES = 12          # struct Menu: cursorPos @2, windowId @5
+WINDOW_BYTES = 12        # struct Window: bg @0 (0xFF = free)
+WINDOW_COUNT = 32
+TEXT_BYTES = 0x100
 
 
 @dataclass
@@ -68,9 +72,12 @@ class GameState:
     elevation: int = 0
     facing: str = "down"
     objects: list = field(default_factory=list)
+    text: str = ""
+    prompt_open: bool = False
+    cursor: int = 0
 
     def summary(self) -> dict:
-        return {
+        out = {
             "frame": self.frame,
             "mode": self.mode,
             "map": [self.map_group, self.map_num],
@@ -83,6 +90,12 @@ class GameState:
             if self.enemy_party is None
             else [_mon_summary(m) for m in self.enemy_party],
         }
+        if self.mode == "dialogue":
+            out["text"] = self.text
+            out["prompt_open"] = self.prompt_open
+            if self.prompt_open:
+                out["cursor"] = self.cursor
+        return out
 
 
 def _mon_summary(m) -> dict:
@@ -125,6 +138,11 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     name_sym = _optional(p, "sb2.playerName") if sb2_ptr else None
     enemy = _optional(p, "gEnemyParty")
     objs_sym = _optional(p, "gObjectEvents")
+    lock_sym = _optional(p, "sLockFieldControls")
+    menu_sym = _optional(p, "sMenu")
+    text_sym = _optional(p, "gStringVar4")
+    win_sym = _optional(p, "gWindows")
+    dialogue_syms = bool(lock_sym and menu_sym and text_sym and win_sym)
 
     # Round trip 1: all fixed addresses.
     ranges = [
@@ -138,6 +156,9 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
         ranges.append((enemy.addr, PARTY_BYTES))
     if objs_sym:
         ranges.append((objs_sym.addr, OBJ_BYTES))
+    if dialogue_syms:
+        ranges.append((lock_sym.addr, 1))
+        ranges.append((menu_sym.addr, MENU_BYTES))
     res = c.read_many(ranges)
     sb1_base = struct.unpack("<I", res[0])[0]
     sb2_base = struct.unpack("<I", res[1])[0] if sb2_ptr else 0
@@ -145,13 +166,21 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     party_raw = res[3]
     callback2 = struct.unpack_from("<I", res[4], 4)[0]
     enemy_raw = res[5] if enemy else None
-    obj_raw = res[-1] if objs_sym else None
+    idx = 6 if enemy else 5
+    obj_raw = res[idx] if objs_sym else None
+    if objs_sym:
+        idx += 1
+    lock = res[idx][0] if dialogue_syms else 0
+    menu_raw = res[idx + 1] if dialogue_syms else b""
 
     mode: Mode = "unknown"
     for name in ("overworld", "battle"):
         if p.mode_signatures.get(name) == callback2:
             mode = name  # type: ignore[assignment]
             break
+    overworld_cb = p.mode_signatures.get("overworld") == callback2
+    if mode != "battle" and dialogue_syms and lock == 1 and overworld_cb:
+        mode = "dialogue"
     if count > 6:
         count = 0
         mode = "unknown"
@@ -164,12 +193,25 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     ranges2 = [(sb1_base + pos.addr, 4), (sb1_base + loc.addr, 2)]
     if name_sym:
         ranges2.append((sb2_base + name_sym.addr, 8))
+    cursor, window_id, win_idx = 0, 0, -1
+    if mode == "dialogue" or (dialogue_syms and lock == 1):
+        cursor, window_id = menu_raw[2], menu_raw[5]
+        if window_id < WINDOW_COUNT:
+            win_idx = len(ranges2)
+            ranges2.append((win_sym.addr + window_id * WINDOW_BYTES, WINDOW_BYTES))
+    text_idx = -1
+    if mode == "dialogue":
+        text_idx = len(ranges2)
+        ranges2.append((text_sym.addr, TEXT_BYTES))
     results = c.batch([("ping", {}), ("read_ranges", {"ranges": [[a, n] for a, n in ranges2]})])
     frame = int(results[0]["frame"])
     res2 = [bytes.fromhex(h) for h in results[1]]
     x, y = struct.unpack("<HH", res2[0])
     map_group, map_num = res2[1][0], res2[1][1]
     player = decode_text(res2[2]) if name_sym else ""
+
+    prompt_open = bool(win_idx >= 0 and res2[win_idx][0] != 0xFF)
+    text = decode_text(res2[text_idx]) if text_idx >= 0 else ""
 
     mons = _decode_slots(party_raw, count, p.layout, stop_at_empty=False)
     enemy_mons = None
@@ -182,6 +224,7 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
         elevation=elevation, facing=facing, objects=objects,
         frame=frame, mode=mode, map_group=map_group, map_num=map_num, x=x, y=y,
         party=mons, enemy_party=enemy_mons, player_name=player,
+        text=text, prompt_open=prompt_open, cursor=cursor,
     )
 
 
