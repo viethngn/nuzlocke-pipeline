@@ -1747,8 +1747,8 @@
      "item": 590,
      "item_name": "Tm09",
      "quantity": 1,
-     "tm_move": 237,
-     "tm_move_name": "Hidden Power",
+     "tm_move": 331,
+     "tm_move_name": "Bullet Seed",
      "flag": 262
     },
     {
@@ -2378,8 +2378,8 @@
      "item": 684,
      "item_name": "Hm03",
      "quantity": 1,
-     "tm_move": 70,
-     "tm_move_name": "Strength",
+     "tm_move": 57,
+     "tm_move_name": "Surf",
      "flag": 122
     },
     {
@@ -2394,8 +2394,8 @@
      "item": 623,
      "item_name": "Tm42",
      "quantity": 1,
-     "tm_move": 290,
-     "tm_move_name": "Secret Power",
+     "tm_move": 263,
+     "tm_move_name": "Facade",
      "flag": 169
     },
     {
@@ -2850,8 +2850,8 @@
      "item": 622,
      "item_name": "Tm41",
      "quantity": 1,
-     "tm_move": 263,
-     "tm_move_name": "Facade",
+     "tm_move": 259,
+     "tm_move_name": "Torment",
      "flag": 265
     },
     {
@@ -2945,8 +2945,8 @@
      "item": 627,
      "item_name": "Tm46",
      "quantity": 1,
-     "tm_move": 211,
-     "tm_move_name": "Steel Wing",
+     "tm_move": 168,
+     "tm_move_name": "Thief",
      "flag": 269
     },
     {
@@ -3288,8 +3288,8 @@
      "item": 620,
      "item_name": "Tm39",
      "quantity": 1,
-     "tm_move": 332,
-     "tm_move_name": "Aerial Ace",
+     "tm_move": 317,
+     "tm_move_name": "Rock Tomb",
      "flag": 165
     },
     {
@@ -3332,8 +3332,8 @@
      "item": 682,
      "item_name": "Hm01",
      "quantity": 1,
-     "tm_move": 19,
-     "tm_move_name": "Fly",
+     "tm_move": 15,
+     "tm_move_name": "Cut",
      "flag": 137
     },
     {
@@ -3788,8 +3788,8 @@
      "item": 626,
      "item_name": "Tm45",
      "quantity": 1,
-     "tm_move": 168,
-     "tm_move_name": "Thief",
+     "tm_move": 213,
+     "tm_move_name": "Attract",
      "flag": 235
     },
     {
@@ -3831,8 +3831,8 @@
      "item": 625,
      "item_name": "Tm44",
      "quantity": 1,
-     "tm_move": 213,
-     "tm_move_name": "Attract",
+     "tm_move": 156,
+     "tm_move_name": "Rest",
      "flag": 234
     }
    ],
@@ -4233,8 +4233,8 @@
      "item": 594,
      "item_name": "Tm13",
      "quantity": 1,
-     "tm_move": 59,
-     "tm_move_name": "Blizzard",
+     "tm_move": 58,
+     "tm_move_name": "Ice Beam",
      "flag": 172
     },
     {
@@ -4249,8 +4249,8 @@
      "item": 594,
      "item_name": "Tm13",
      "quantity": 1,
-     "tm_move": 59,
-     "tm_move_name": "Blizzard",
+     "tm_move": 58,
+     "tm_move_name": "Ice Beam",
      "flag": 172
     },
     {
@@ -4279,8 +4279,8 @@
      "item": 612,
      "item_name": "Tm31",
      "quantity": 1,
-     "tm_move": 104,
-     "tm_move_name": "Double Team",
+     "tm_move": 280,
+     "tm_move_name": "Brick Break",
      "flag": 121
     },
     {
@@ -8746,8 +8746,8 @@
      "item": 685,
      "item_name": "Hm04",
      "quantity": 1,
-     "tm_move": 148,
-     "tm_move_name": "Flash",
+     "tm_move": 70,
+     "tm_move_name": "Strength",
      "flag": 106
     }
    ],
@@ -9139,8 +9139,8 @@
      "item": 594,
      "item_name": "Tm13",
      "quantity": 1,
-     "tm_move": 59,
-     "tm_move_name": "Blizzard"
+     "tm_move": 58,
+     "tm_move_name": "Ice Beam"
     },
     {
      "type": "item_ball",
@@ -9211,8 +9211,8 @@
      "item": 599,
      "item_name": "Tm18",
      "quantity": 1,
-     "tm_move": 202,
-     "tm_move_name": "Giga Drain"
+     "tm_move": 240,
+     "tm_move_name": "Rain Dance"
     },
     {
      "type": "item_ball",
@@ -9441,8 +9441,8 @@
      "item": 592,
      "item_name": "Tm11",
      "quantity": 1,
-     "tm_move": 269,
-     "tm_move_name": "Taunt"
+     "tm_move": 241,
+     "tm_move_name": "Sunny Day"
     }
    ],
    "min_wild_level": 5,
@@ -10303,8 +10303,8 @@
      "item": 686,
      "item_name": "Hm05",
      "quantity": 1,
-     "tm_move": 249,
-     "tm_move_name": "Rock Smash",
+     "tm_move": 148,
+     "tm_move_name": "Flash",
      "flag": 109
     },
     {
@@ -10428,8 +10428,8 @@
      "item": 628,
      "item_name": "Tm47",
      "quantity": 1,
-     "tm_move": 285,
-     "tm_move_name": "Skill Swap"
+     "tm_move": 211,
+     "tm_move_name": "Steel Wing"
     }
    ],
    "min_wild_level": 5,
@@ -11226,8 +11226,8 @@
      "item": 589,
      "item_name": "Tm08",
      "quantity": 1,
-     "tm_move": 331,
-     "tm_move_name": "Bullet Seed",
+     "tm_move": 339,
+     "tm_move_name": "Bulk Up",
      "flag": 166
     },
     {
@@ -11242,8 +11242,8 @@
      "item": 589,
      "item_name": "Tm08",
      "quantity": 1,
-     "tm_move": 331,
-     "tm_move_name": "Bullet Seed",
+     "tm_move": 339,
+     "tm_move_name": "Bulk Up",
      "flag": 166
     },
     {
@@ -11258,8 +11258,8 @@
      "item": 617,
      "item_name": "Tm36",
      "quantity": 1,
-     "tm_move": 201,
-     "tm_move_name": "Sandstorm",
+     "tm_move": 188,
+     "tm_move_name": "Sludge Bomb",
      "flag": 230
     },
     {
@@ -12179,8 +12179,8 @@
      "item": 688,
      "item_name": "Hm07",
      "quantity": 1,
-     "tm_move": 291,
-     "tm_move_name": "Dive"
+     "tm_move": 127,
+     "tm_move_name": "Waterfall"
     },
     {
      "type": "gift_item",
@@ -12359,8 +12359,8 @@
      "item": 620,
      "item_name": "Tm39",
      "quantity": 1,
-     "tm_move": 332,
-     "tm_move_name": "Aerial Ace"
+     "tm_move": 317,
+     "tm_move_name": "Rock Tomb"
     },
     {
      "type": "item_ball",
@@ -12389,8 +12389,8 @@
      "item": 600,
      "item_name": "Tm19",
      "quantity": 1,
-     "tm_move": 219,
-     "tm_move_name": "Safeguard"
+     "tm_move": 202,
+     "tm_move_name": "Giga Drain"
     },
     {
      "type": "item_ball",
@@ -12446,8 +12446,8 @@
      "item": 602,
      "item_name": "Tm21",
      "quantity": 1,
-     "tm_move": 76,
-     "tm_move_name": "Solar Beam",
+     "tm_move": 218,
+     "tm_move_name": "Frustration",
      "flag": 299
     },
     {
@@ -12462,8 +12462,8 @@
      "item": 608,
      "item_name": "Tm27",
      "quantity": 1,
-     "tm_move": 91,
-     "tm_move_name": "Dig",
+     "tm_move": 216,
+     "tm_move_name": "Return",
      "flag": 299
     }
    ],
@@ -12712,8 +12712,8 @@
      "item": 621,
      "item_name": "Tm40",
      "quantity": 1,
-     "tm_move": 259,
-     "tm_move_name": "Torment",
+     "tm_move": 332,
+     "tm_move_name": "Aerial Ace",
      "flag": 170
     },
     {
@@ -12728,8 +12728,8 @@
      "item": 621,
      "item_name": "Tm40",
      "quantity": 1,
-     "tm_move": 259,
-     "tm_move_name": "Torment",
+     "tm_move": 332,
+     "tm_move_name": "Aerial Ace",
      "flag": 170
     },
     {
@@ -12758,8 +12758,8 @@
      "item": 591,
      "item_name": "Tm10",
      "quantity": 1,
-     "tm_move": 241,
-     "tm_move_name": "Sunny Day",
+     "tm_move": 237,
+     "tm_move_name": "Hidden Power",
      "flag": 264
     },
     {
@@ -14190,8 +14190,8 @@
      "item": 603,
      "item_name": "Tm22",
      "quantity": 1,
-     "tm_move": 231,
-     "tm_move_name": "Iron Tail"
+     "tm_move": 76,
+     "tm_move_name": "Solar Beam"
     },
     {
      "type": "item_ball",
@@ -14842,8 +14842,8 @@
      "item": 593,
      "item_name": "Tm12",
      "quantity": 1,
-     "tm_move": 58,
-     "tm_move_name": "Ice Beam"
+     "tm_move": 269,
+     "tm_move_name": "Taunt"
     },
     {
      "type": "gift_item",
@@ -14935,8 +14935,8 @@
      "item": 593,
      "item_name": "Tm12",
      "quantity": 1,
-     "tm_move": 58,
-     "tm_move_name": "Ice Beam"
+     "tm_move": 269,
+     "tm_move_name": "Taunt"
     },
     {
      "type": "gift_item",
@@ -16050,8 +16050,8 @@
      "flag": 530,
      "item": 613,
      "item_name": "Tm32",
-     "tm_move": 115,
-     "tm_move_name": "Reflect"
+     "tm_move": 104,
+     "tm_move_name": "Double Team"
     },
     {
      "type": "hidden_item",
@@ -16258,8 +16258,8 @@
      "item": 587,
      "item_name": "Tm06",
      "quantity": 1,
-     "tm_move": 258,
-     "tm_move_name": "Hail"
+     "tm_move": 92,
+     "tm_move_name": "Toxic"
     },
     {
      "type": "item_ball",
@@ -16747,8 +16747,8 @@
      "item": 586,
      "item_name": "Tm05",
      "quantity": 1,
-     "tm_move": 92,
-     "tm_move_name": "Toxic",
+     "tm_move": 46,
+     "tm_move_name": "Roar",
      "flag": 231
     },
     {
@@ -16892,8 +16892,8 @@
      "item": 609,
      "item_name": "Tm28",
      "quantity": 1,
-     "tm_move": 94,
-     "tm_move_name": "Psychic",
+     "tm_move": 91,
+     "tm_move_name": "Dig",
      "flag": 261
     },
     {
@@ -17983,8 +17983,8 @@
      "item": 604,
      "item_name": "Tm23",
      "quantity": 1,
-     "tm_move": 85,
-     "tm_move_name": "Thunderbolt"
+     "tm_move": 231,
+     "tm_move_name": "Iron Tail"
     },
     {
      "type": "item_ball",
@@ -18041,8 +18041,8 @@
      "item": 583,
      "item_name": "Tm02",
      "quantity": 1,
-     "tm_move": 352,
-     "tm_move_name": "Water Pulse"
+     "tm_move": 337,
+     "tm_move_name": "Dragon Claw"
     }
    ],
    "min_wild_level": 5,
@@ -18461,8 +18461,8 @@
      "item": 582,
      "item_name": "Tm01",
      "quantity": 1,
-     "tm_move": 337,
-     "tm_move_name": "Dragon Claw"
+     "tm_move": 264,
+     "tm_move_name": "Focus Punch"
     },
     {
      "type": "item_ball",
@@ -19130,8 +19130,8 @@
      "item": 618,
      "item_name": "Tm37",
      "quantity": 1,
-     "tm_move": 126,
-     "tm_move_name": "Fire Blast"
+     "tm_move": 201,
+     "tm_move_name": "Sandstorm"
     },
     {
      "type": "item_ball",
@@ -19173,8 +19173,8 @@
      "item": 624,
      "item_name": "Tm43",
      "quantity": 1,
-     "tm_move": 156,
-     "tm_move_name": "Rest",
+     "tm_move": 290,
+     "tm_move_name": "Secret Power",
      "flag": 96
     },
     {
@@ -21365,8 +21365,8 @@
      "item": 611,
      "item_name": "Tm30",
      "quantity": 1,
-     "tm_move": 280,
-     "tm_move_name": "Brick Break"
+     "tm_move": 247,
+     "tm_move_name": "Shadow Ball"
     },
     {
      "type": "item_ball",
@@ -21395,8 +21395,8 @@
      "item": 629,
      "item_name": "Tm48",
      "quantity": 1,
-     "tm_move": 289,
-     "tm_move_name": "Snatch"
+     "tm_move": 285,
+     "tm_move_name": "Skill Swap"
     },
     {
      "type": "hidden_item",
@@ -21965,8 +21965,8 @@
      "item": 585,
      "item_name": "Tm04",
      "quantity": 1,
-     "tm_move": 46,
-     "tm_move_name": "Roar",
+     "tm_move": 347,
+     "tm_move_name": "Calm Mind",
      "flag": 171
     },
     {
@@ -21981,8 +21981,8 @@
      "item": 585,
      "item_name": "Tm04",
      "quantity": 1,
-     "tm_move": 46,
-     "tm_move_name": "Roar",
+     "tm_move": 347,
+     "tm_move_name": "Calm Mind",
      "flag": 171
     },
     {
@@ -22022,6 +22022,8 @@
      "item": 689,
      "item_name": "Hm08",
      "quantity": 1,
+     "tm_move": 291,
+     "tm_move_name": "Dive",
      "flag": 123
     },
     {
@@ -23107,8 +23109,8 @@
      "item": 683,
      "item_name": "Hm02",
      "quantity": 1,
-     "tm_move": 57,
-     "tm_move_name": "Surf",
+     "tm_move": 19,
+     "tm_move_name": "Fly",
      "flag": 110
     },
     {
@@ -24733,8 +24735,8 @@
      "item": 600,
      "item_name": "Tm19",
      "quantity": 1,
-     "tm_move": 219,
-     "tm_move_name": "Safeguard",
+     "tm_move": 202,
+     "tm_move_name": "Giga Drain",
      "flag": 232
     },
     {
@@ -26403,8 +26405,8 @@
      "item": 588,
      "item_name": "Tm07",
      "quantity": 1,
-     "tm_move": 339,
-     "tm_move_name": "Bulk Up"
+     "tm_move": 258,
+     "tm_move_name": "Hail"
     },
     {
      "type": "item_ball",
@@ -28496,8 +28498,8 @@
      "item": 607,
      "item_name": "Tm26",
      "quantity": 1,
-     "tm_move": 216,
-     "tm_move_name": "Return"
+     "tm_move": 89,
+     "tm_move_name": "Earthquake"
     }
    ],
    "min_wild_level": 5,
@@ -31122,8 +31124,8 @@
      "item": 610,
      "item_name": "Tm29",
      "quantity": 1,
-     "tm_move": 247,
-     "tm_move_name": "Shadow Ball"
+     "tm_move": 94,
+     "tm_move_name": "Psychic"
     },
     {
      "type": "item_ball",
@@ -31607,8 +31609,8 @@
      "item": 631,
      "item_name": "Tm50",
      "quantity": 1,
-     "tm_move": 305,
-     "tm_move_name": "Poison Fang",
+     "tm_move": 315,
+     "tm_move_name": "Overheat",
      "flag": 168
     },
     {
@@ -31623,8 +31625,8 @@
      "item": 631,
      "item_name": "Tm50",
      "quantity": 1,
-     "tm_move": 305,
-     "tm_move_name": "Poison Fang",
+     "tm_move": 315,
+     "tm_move_name": "Overheat",
      "flag": 168
     },
     {
@@ -31722,8 +31724,8 @@
      "item": 608,
      "item_name": "Tm27",
      "quantity": 1,
-     "tm_move": 91,
-     "tm_move_name": "Dig",
+     "tm_move": 216,
+     "tm_move_name": "Return",
      "flag": 229
     }
    ],
@@ -31934,8 +31936,8 @@
      "item": 605,
      "item_name": "Tm24",
      "quantity": 1,
-     "tm_move": 87,
-     "tm_move_name": "Thunder",
+     "tm_move": 85,
+     "tm_move_name": "Thunderbolt",
      "flag": 209
     },
     {
@@ -31964,8 +31966,8 @@
      "item": 615,
      "item_name": "Tm34",
      "quantity": 1,
-     "tm_move": 53,
-     "tm_move_name": "Flamethrower",
+     "tm_move": 351,
+     "tm_move_name": "Shock Wave",
      "flag": 167
     },
     {
@@ -31980,8 +31982,8 @@
      "item": 615,
      "item_name": "Tm34",
      "quantity": 1,
-     "tm_move": 53,
-     "tm_move_name": "Flamethrower",
+     "tm_move": 351,
+     "tm_move_name": "Shock Wave",
      "flag": 167
     },
     {
@@ -32048,8 +32050,8 @@
      "item": 687,
      "item_name": "Hm06",
      "quantity": 1,
-     "tm_move": 127,
-     "tm_move_name": "Waterfall",
+     "tm_move": 249,
+     "tm_move_name": "Rock Smash",
      "flag": 107
     },
     {
@@ -32840,8 +32842,8 @@
      "item": 630,
      "item_name": "Tm49",
      "quantity": 1,
-     "tm_move": 315,
-     "tm_move_name": "Overheat",
+     "tm_move": 289,
+     "tm_move_name": "Snatch",
      "flag": 260
     }
    ],

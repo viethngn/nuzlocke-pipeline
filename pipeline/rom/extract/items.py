@@ -1,17 +1,21 @@
 """TM/HM items: which item ids are TMs/HMs and the move each teaches.
 
-Seaglass `ItemInfo` (84-byte entries at `rom_tables["items"]`), confirmed on decoded values:
-  +45 u8  pocket (3 = TM/HM; 1 items, 2 balls, 4 berries, 5 key items)
-  +68 u16 secondaryId, which for TM/HM items is the move id (Tm01 = item 582 -> Dragon Claw;
-          the header's ITEM_TM01 is 582 and ITEM_HM01 is 682, matching). Unassigned TM slots
-          (Tm60.. in Seaglass) carry 0 and are not in `tm_moves`.
+Seaglass `ItemInfo` is an 84-byte struct, but `rom_tables["items"]` is anchored on the NAME field,
+so `entry` below is the item's name address. The struct starts 0x14 before the name:
+  -0x14 u32 price, -0x10 u16 secondaryId, ... name[44] @0 (the anchor), +45 u8 pocket ...
+  secondaryId, for TM/HM items, is the move id (Tm01 = item 582; ITEM_HM01 is 682).
+  pocket @ name+45 (3 = TM/HM; 1 items, 2 balls, 4 berries, 5 key items), after the 44-byte name,
+  so it lies inside the item's own struct. Unassigned TM slots carry 0 and are not in `tm_moves`.
+Reading the move at name+0x44 (the old offset) lands in the NEXT item's struct (its secondaryId is
+at name+0x54-0x10 = +0x44) and shifts every TM/HM by one item (D-084).
 """
 from __future__ import annotations
 
 from pipeline.rom.tables import _addr
 
 ITEM_POCKET_OFF = 45
-ITEM_MOVE_OFF = 68
+ITEM_NAME_ANCHOR_TO_STRUCT = 0x14   # the ItemInfo struct starts this far before the name
+ITEM_MOVE_OFF = 4 - ITEM_NAME_ANCHOR_TO_STRUCT   # secondaryId u16 @ struct+4 = name-0x10
 POCKET_TM_HM = 3
 
 

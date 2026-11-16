@@ -125,7 +125,7 @@ def test_scan_tm_item_gets_move():
     b = B()
     for i in range(12):
         b.buf[ITEMS + i * ISTRIDE + 45] = 3 if i == 9 else 1
-    struct.pack_into("<H", b.buf, ITEMS + 9 * ISTRIDE + 68, 337)
+    struct.pack_into("<H", b.buf, ITEMS + 9 * ISTRIDE - 16, 337)
     b.put(0x300, setvar2(9, 1) + b"\x09\x00\x02")
     b.events(objs=[obj(1, 4, 4, 0x300)])
     ctx = ctx_for(b, [mi(events=EV)])
