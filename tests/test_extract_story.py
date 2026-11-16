@@ -1,0 +1,159 @@
+import json
+import struct
+
+import pytest
+
+from pipeline.paths import rom_dir
+from pipeline.rom.extract import story as S
+from pipeline.rom.extract.maps import MapInfo
+from pipeline.rom.extract.output import Report
+from pipeline.world.rom_image import RomImage
+
+SEAGLASS = "seaglass-3.0-b9f4d332"
+ROM_FILE = rom_dir(SEAGLASS) / "rom" / "Pokemon Seaglass V3.0.gba"
+needs_rom = pytest.mark.skipif(not ROM_FILE.exists(), reason="Seaglass ROM not present")
+
+
+def mp(g, n, sec, name):
+    return MapInfo(g, n, 0, sec, name, 0, 0)
+
+
+def slots(lo, hi, species=1):
+    return {"rate": 20, "slots": [{"species": species, "species_name": f"M{species}", "min": lo,
+                                   "max": hi, "chance": 100}]}
+
+
+def test_area_groups_maps_by_mapsec():
+    maps = [mp(0, 16, 16, "Route 104"), mp(0, 17, 16, "Route 104"), mp(0, 18, 20, "Cave"),
+            mp(0, 19, 30, "Town")]
+    enc = {"0.16": {"methods": {"land": slots(3, 4)}},
+           "0.17": {"methods": {"land": slots(2, 5), "water": slots(10, 20, 7)}}}
+    ev = [{"type": "item_ball", "map": "0.17", "item": 1}, {"type": "gift_mon", "map": "0.19"},
+          {"type": "static_mon", "map": "0.18"}]
+    out = S.build_areas(maps, enc, ev)
+    by = {a["id"]: a for a in out["areas"]}
+    r = by["route-104"]
+    assert r["maps"] == ["0.16", "0.17"] and set(r["by_map"]) == {"0.16", "0.17"}
+    assert r["encounters"]["land"] == [{"species": 1, "species_name": "M1", "min": 2, "max": 5}]
+    assert r["min_wild_level"] == 2 and len(r["items"]) == 1
+    assert by["town"]["gifts"] and by["town"]["has_gifts"] and not by["town"]["has_encounters"]
+    assert by["cave"]["statics"] and by["cave"]["min_wild_level"] is None
+
+
+def test_area_order_by_min_level_and_confirmed_kept():
+    maps = [mp(0, 1, 5, "A"), mp(0, 2, 6, "B"), mp(0, 3, 7, "C"), mp(0, 4, 8, "D")]
+    enc = {"0.1": {"methods": {"land": slots(10, 12)}}, "0.2": {"methods": {"land": slots(3, 4)}},
+           "0.3": {"methods": {"land": slots(10, 11)}}}
+    out = S.build_areas(maps, enc, [])
+    assert [a["id"] for a in out["areas"]] == ["b", "a", "c", "d"]  # level, tie by mapsec, no-wild last
+    assert not out["order_confirmed"]
+    kept = S.build_areas(maps, enc, [], confirmed_order=["d", "c", "b", "a"])
+    assert [a["id"] for a in kept["areas"]] == ["d", "c", "b", "a"] and kept["order_confirmed"]
+    assert [a["order"] for a in kept["areas"]] == [0, 1, 2, 3]
+
+
+def tr(i, cls, name, lv, maps, **kw):
+    return {"id": i, "class_name": cls, "name": name, "maps": maps,
+            "party": [{"species": 1, "species_name": "X", "level": l} for l in lv], **kw}
+
+
+def world():
+    trainers = [
+        tr(1, "Leader", "Roxanne", [12, 15], ["11.3"]),
+        tr(2, "Leader", "Brawly", [19], ["3.3"]),
+        tr(3, "Elite Four", "Sidney", [49], ["16.0"]),
+        tr(4, "Champion", "Wallace", [58], ["16.4"]),
+        tr(5, "Pkmn Trainer", "May", [5], ["0.18"], variant={"starter": "Torchic"}),
+        tr(6, "Pkmn Trainer", "May", [17], ["0.25"], variant={"starter": "Torchic"}),
+        tr(7, "Aqua Admin", "Matt", [30], ["24.25"]),
+        tr(8, "Leader", "Roxanne", [37], []),
+        tr(9, "Pkmn Trainer", "Wally", [16], ["0.2"]),
+        tr(10, "Team Aqua", "Grunt", [10], ["0.1"]),
+    ]
+    events = [{"type": "badge", "map": "3.3", "badge": 2, "flag": 2152},
+              {"type": "badge", "map": "11.3", "badge": 1, "flag": 2151}]
+    return trainers, events
+
+
+def test_segments_from_badges():
+    trainers, events = world()
+    rep = Report()
+    out = S.build_bosses(trainers, events, rep)
+    assert [(s["id"], s["cap"]) for s in out["segments"]] == [
+        ("badge-1", 15), ("badge-2", 19), ("elite-four-1", 49), ("champion", 58)]
+    assert out["segments"][0]["boss"] == "roxanne-1"
+    ids = {b["name"] for b in out["bosses"]}
+    assert "Wally" not in ids and "Grunt" not in ids
+    reroll = next(b for b in out["bosses"] if b["trainer"] == 8)
+    assert reroll["rematch"] and reroll["segment"] is None
+    assert any("incomplete" in c for c in rep.confirmations)  # only 2 badges decoded
+
+
+def test_rival_takes_segment_cap():
+    trainers, events = world()
+    out = S.build_bosses(trainers, events)
+    by = {b["trainer"]: b for b in out["bosses"]}
+    assert (by[5]["segment"], by[5]["cap"]) == ("badge-1", 15) and by[5]["variant"]
+    assert (by[6]["segment"], by[6]["cap"]) == ("badge-2", 19)
+    assert (by[7]["segment"], by[7]["cap"]) == ("elite-four-1", 49) and by[7]["kind"] == "team_admin"
+
+
+def _rom_with(table: bytes):
+    return RomImage.from_bytes(b"\xAA" * 64 + table + b"\xAA" * 64)
+
+
+def test_cap_table_mismatch_reported():
+    flags = [2151, 2152, 2153]
+    levels = [15, 20, 24]
+    table = b"".join(struct.pack("<II", f, l) for f, l in zip(flags, levels))
+    found = S.find_level_cap_table(_rom_with(table), flags)
+    assert found and found["width"] == 4 and [e["level"] for e in found["entries"]] == levels
+    segs = [{"id": f"badge-{i + 1}", "kind": "badge", "flag": f, "cap": c}
+            for i, (f, c) in enumerate(zip(flags, [15, 19, 24]))]
+    assert S.check_caps(segs, found) == ["badge-2: computed 19, ROM 20"]
+    assert S.find_level_cap_table(_rom_with(b"\x00" * 24), flags) is None
+
+
+@needs_rom
+def test_seaglass_story():
+    ex = rom_dir(SEAGLASS) / "extracted"
+    from pipeline.rom.profile import load_profile
+    from pipeline.rom.tables import RomTables  # noqa: F401
+
+    trainers = json.loads((ex / "trainers.json").read_text())
+    events = json.loads((ex / "script_events.json").read_text())
+    out = S.build_bosses(trainers, events, Report())
+    seg = out["segments"]
+    assert [s["kind"] for s in seg] == ["badge"] * 8 + ["elite_four"] * 4 + ["champion"]
+    caps = [s["cap"] for s in seg]
+    assert all(a < b for a, b in zip(caps, caps[1:]))
+    assert seg[0]["boss"].startswith("roxanne")
+    assert all(b["team"] for b in out["bosses"])
+    rom = RomImage(ROM_FILE)
+    flags = [e["flag"] for e in sorted((e for e in events if e["type"] == "badge"), key=lambda e: e["badge"])]
+    table = S.find_level_cap_table(rom, flags)
+    assert table is None or len(table["entries"]) >= 8
+    load_profile(SEAGLASS)
+
+
+def test_order_ignores_fishing_and_hidden():
+    maps = [mp(0, 1, 5, "A"), mp(0, 2, 6, "B"), mp(0, 3, 7, "C")]
+    enc = {"0.1": {"methods": {"land": slots(10, 12), "old_rod": slots(2, 2)}},
+           "0.2": {"methods": {"land": slots(5, 6)}},
+           "0.3": {"methods": {"old_rod": slots(2, 2), "water": slots(8, 9), "super_rod": slots(3, 3)}}}
+    out = S.build_areas(maps, enc, [])
+    by = {a["id"]: a for a in out["areas"]}
+    assert [a["id"] for a in out["areas"]] == ["b", "c", "a"]
+    assert by["a"]["min_wild_level"] == 2 and by["a"]["order_level"] == 10 and by["a"]["order_method"] == "land"
+    assert by["c"]["order_method"] == "water" and by["c"]["order_level"] == 8
+
+
+def test_unplaced_bosses():
+    trainers, events = world()
+    trainers += [tr(11, "Pkmn Trainer", "May", [5], []), tr(12, "Leader", "Roxanne", [10], [])]
+    rep = Report()
+    out = S.build_bosses(trainers, events, rep)
+    by = {b["trainer"]: b for b in out["bosses"]}
+    assert by[11]["placed"] is False and "rematch" not in by[11] and by[11]["segment"] is None
+    assert by[8]["rematch"] and "rematch" not in by[12]   # only a higher-level copy is a rematch
+    assert sum(n.startswith("unplaced boss") for n, _, _ in rep.checks) == 3

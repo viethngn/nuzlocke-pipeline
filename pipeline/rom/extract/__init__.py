@@ -66,6 +66,8 @@ from pipeline.rom.extract.encounters import step_encounters  # noqa: E402
 STEPS["encounters"] = Step(step_encounters, deps=["maps"])
 from pipeline.rom.extract.scan import step_scripts  # noqa: E402
 STEPS["scripts"] = Step(step_scripts, deps=["maps", "trainers"])
+from pipeline.rom.extract.story import step_story  # noqa: E402
+STEPS["story"] = Step(step_story, deps=["maps", "trainers", "encounters", "scripts"])
 
 from pipeline.rom.extract.learnsets import step_learnsets  # noqa: E402
 STEPS["learnsets"] = Step(step_learnsets, deps=[])
