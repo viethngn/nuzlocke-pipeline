@@ -755,3 +755,12 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** These are cheap while the event log and extractor are being written, and expensive to retrofit. Each one also serves the comic writer or the agent.
 - **Cost if wrong / revisit when:** if M5 finds `state.json` rewrites slow the tool loop, write it only on changes.
 - **Refs:** spec §5.12; D-071
+
+### D-073 · 2026-11-16 · Naming-screen support goes into M5, not now and not M7
+- **By:** claude, approved by the user
+- **Scope:** general, milestone M5
+- **Decision:** The `nickname(name)` tool (drive the naming screen, check the name is unique, follow `rules.yaml` `nicknames.theme`) is built in M5 next to the rules engine and `run.json`, not as a side branch before M4 and not in the UI build (M7). Starting point for M5's design: type the name on the in-game keyboard like a player, checking each letter in RAM after every press, rather than writing the nickname into memory. Uniqueness is checked against the party and PC nicknames read from RAM.
+- **Why:** It's a game-driving tool, not UI; the UI only shows names already in the game. M5's exit check (badge 1 under Nuzlocke rules) needs every catch nicknamed (D-070), and M5 brings the run context (`run.json` `nickname_theme`).
+- **Alternatives:** build it now before M4; leave it to M7 (runs before then would break D-070); answer No and write the nickname straight into the party data (simpler, but edits memory instead of playing).
+- **Cost if wrong / revisit when:** until M5, test catches may decline the nickname (as in D-070's test exception). Revisit the keyboard approach if naming-screen discovery proves unreliable on a ROM.
+- **Refs:** spec milestone table (M5); D-070; D-072
