@@ -16,7 +16,8 @@ from pipeline.exec.executor import Executor
 from pipeline.launch.launch import find_rom
 from pipeline.state.reader import check_rom, read_state
 from pipeline.world.rom_image import RomImage
-from pipeline.world.world import exits
+from pipeline.world.behaviors import is_tall_grass
+from pipeline.world.world import nearest_tiles, exits
 
 mcp = FastMCP("nuz")
 _ctx: dict = {}
@@ -49,7 +50,8 @@ def _guard(fn):
 
 @mcp.tool()
 def get_state(detail: bool = False) -> dict:
-    """Current game state: mode, map, position, party. detail=True returns everything."""
+    """Current game state: mode, map, position, party. detail=True adds objects, on-screen text,
+    the map's exits (warps and connections) and the nearest walkable tall-grass tiles."""
 
     def run():
         c, p, ex = _get_ctx()
@@ -58,7 +60,9 @@ def get_state(detail: bool = False) -> dict:
             return st.summary()
         out = dataclasses.asdict(st)
         if st.mode in ("overworld", "dialogue"):
-            out["exits"] = exits(ex.world_cache.get(c, p, ex.rom, st))
+            world = ex.world_cache.get(c, p, ex.rom, st)
+            out["exits"] = exits(world)
+            out["tall_grass"] = nearest_tiles(world, (st.x, st.y), is_tall_grass)
         return out
 
     return _guard(run)
