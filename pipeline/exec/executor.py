@@ -89,6 +89,18 @@ class Executor:
             last_map = cur
             s = self._state()
 
+    def _poll_map_change(self, prev_map: tuple[int, int]) -> GameState:
+        """Advance in chunks until the map id changes (or battle), up to 180 frames; then settle."""
+        s = self._state()
+        waited = 0
+        while (s.map_group, s.map_num) == prev_map and s.mode != "battle" and waited < MAP_SETTLE_FRAMES:
+            self.client.advance(CHUNK)
+            waited += CHUNK
+            s = self._state()
+        if (s.map_group, s.map_num) != prev_map and s.mode != "battle":
+            s = self._await(prev_map)
+        return s
+
     def walk_to(self, x: int, y: int, *, avoid_grass: bool = True, max_steps: int = 200) -> dict:
         goal = (x, y)
         goal_d = {"type": "walk_to", "x": x, "y": y}
@@ -106,23 +118,41 @@ class Executor:
             or (world.in_bounds(x, y) and (B.is_door(world.behavior(x, y))
                                            or B.arrow_warp_dir(world.behavior(x, y)) is not None))
             or not world.on_map(x, y))
+        warp_tiles = {(w.x, w.y) for w in world.map.warps}
+        goal_is_warp = goal in warp_tiles
         blocked: set = set()
         replans = 0
         retried: set = set()
 
         def after_press(prev: GameState, at_goal_press: bool, remaining: int):
             """Classify the state after a press. Returns a result dict, or None to continue."""
-            nonlocal s
-            s = self._await((prev.map_group, prev.map_num))
+            nonlocal s, steps
+            pm = (prev.map_group, prev.map_num)
+            s = self._await(pm)
             if _fainted(prev, s):
                 return res("interrupted", "fainted", s)
+            if (s.map_group, s.map_num) == pm and s.mode == "overworld" and (s.x, s.y) in warp_tiles:
+                # The map id only changes after the fade: wait for a warp to fire.
+                s = self._poll_map_change(pm)
+                arrow = B.arrow_warp_dir(world.behavior(s.x, s.y)) if (
+                    (s.map_group, s.map_num) == pm and s.mode == "overworld"
+                    and world.in_bounds(s.x, s.y)) else None
+                if arrow is not None:
+                    self._press(ARROW_TO_KEY[arrow])
+                    steps += 1
+                    s = self._poll_map_change(pm)
+                if ((s.map_group, s.map_num) == pm and s.mode == "overworld"
+                        and (s.x, s.y) == goal and goal_is_warp):
+                    return res("done", "reached", s, "warp did not trigger")
+                if _fainted(prev, s):
+                    return res("interrupted", "fainted", s)
             if s.mode == "battle":
                 return res("interrupted", "battle", s)
             if (s.map_group, s.map_num) != (prev.map_group, prev.map_num):
                 if s.mode != "overworld":
                     return res("interrupted", "script_lock", s)
                 hint = f"entered map {s.map_group}.{s.map_num} at ({s.x},{s.y})"
-                if goal_special and (at_goal_press or remaining <= 2):
+                if goal_is_warp or (goal_special and (at_goal_press or remaining <= 2)):
                     return res("done", "reached", s, hint)
                 return res("interrupted", "map_changed", s, hint)
             if s.mode != "overworld":
