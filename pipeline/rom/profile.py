@@ -30,6 +30,7 @@ class Profile:
     mode_signatures: dict[str, int] = field(default_factory=dict)
     fingerprint: dict = field(default_factory=dict)
     hack_features: dict = field(default_factory=dict)
+    rom_tables: dict = field(default_factory=dict)
     verified: bool = False
 
 
@@ -50,6 +51,7 @@ def to_dict(p: Profile) -> dict:
         "fingerprint": p.fingerprint,
         "mode_signatures": p.mode_signatures,
         "hack_features": p.hack_features,
+        "rom_tables": p.rom_tables,
         "symbols": {
             n: {"addr": f"0x{s.addr:08X}", "size": s.size, "evidence": list(s.evidence)}
             for n, s in p.symbols.items()
@@ -74,6 +76,7 @@ def from_dict(d: dict) -> Profile:
         mode_signatures=dict(d.get("mode_signatures", {})),
         fingerprint=dict(d.get("fingerprint", {})),
         hack_features=dict(d.get("hack_features", {})),
+        rom_tables=dict(d.get("rom_tables", {})),
         verified=bool(d.get("verified", False)),
     )
 

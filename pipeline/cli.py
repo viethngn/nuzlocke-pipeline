@@ -4,6 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from pipeline.paths import rom_dir
 from pipeline.rom.identify import identify, known_rom_id
 
 
@@ -52,6 +53,34 @@ def cmd_new_run(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_tables(args: argparse.Namespace) -> int:
+    from pipeline.rom.profile import load_profile, save_profile
+    from pipeline.rom.tables import RomTables, discover_tables
+    from pipeline.world.rom_image import RomImage
+
+    prof = load_profile(args.rom_id)
+    roms = sorted((rom_dir(args.rom_id) / "rom").glob("*.gba"))
+    if not roms:
+        print(f"no .gba in {rom_dir(args.rom_id) / 'rom'}", file=sys.stderr)
+        return 2
+    rom = RomImage(roms[0])
+    found = discover_tables(rom)
+    missing = [n for n in ("species", "moves", "abilities", "items", "type_chart") if n not in found]
+    prof.rom_tables = found
+    save_profile(prof)
+    for name, t in found.items():
+        print(f"{name}: addr {t['addr']} stride {t['stride']} count {t['count']}")
+    if "type_chart" in found:
+        diff = RomTables(rom, prof).type_chart_diff_vs_gen9()
+        print(f"type chart differs from Gen 9 in {len(diff)} cell(s)")
+        for c in diff:
+            print(f"  {c['attacker']} -> {c['defender']}: {c['rom']} (gen9 {c['gen9']})")
+    if missing:
+        print(f"NOT FOUND: {', '.join(missing)}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="nuz")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -72,6 +101,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("rom")
     p.add_argument("--layout", default=None, choices=["vanilla", "expansion"])
     p.set_defaults(func=cmd_onboard)
+
+    p = sub.add_parser("tables", help="find species/move/ability/item tables and the type chart by name")
+    p.add_argument("rom_id")
+    p.set_defaults(func=cmd_tables)
 
     p = sub.add_parser("new-run", help="scaffold a run folder with default rules")
     p.add_argument("rom_id")
