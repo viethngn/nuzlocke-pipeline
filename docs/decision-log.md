@@ -379,3 +379,14 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 
   Every goal returned `done` with the new map in `hint`. Interact and choose were verified at the PC (D-042).
 - **Also learned (Seaglass):** Littleroot has tall grass (the Applin location). Littleroot's warps are the player's house (5,8) → 1.0, the rival's house (14,8) → 1.2 and the lab (7,16) → 1.4.
+
+### D-046 · 2026-11-16 · Parked after M2
+- **By:** claude
+- **Scope:** milestone M3+
+- **Decision:** Carried forward:
+  - Split `pipeline/rom/discover.py` (864 lines) by step group before M3 adds battle discovery.
+  - A read in the middle of a warp can pair the old header with the new grid (D-038).
+  - Diagonal ledges are not modelled (D-039).
+  - An NPC that moves away stays avoided for the rest of one `walk_to` (D-040).
+  - The secondary metatile-attribute read could pass the ROM end (D-034, unlikely).
+  - `gBattleTypeFlags` is still for M3 (D-019).
