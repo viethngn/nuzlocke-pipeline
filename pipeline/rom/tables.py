@@ -538,6 +538,15 @@ def discover_tables(rom: RomImage) -> dict:
             n += 1
         return last
 
+    def count_named(first_entry: int, stride: int, name_off: int, name_len: int, count: int) -> int:
+        """Entries 1..count-1 with a valid name (id 0 is a placeholder; blanks are unused ids)."""
+        n = 0
+        for i in range(1, count):
+            o = first_entry - ROM_BASE + i * stride + name_off
+            if o + name_len <= len(data) and _valid_name(data[o:o + name_len]):
+                n += 1
+        return n
+
     def count_species(first_entry: int, stride: int) -> int:
         return count_gapped(first_entry, stride, SPECIES_NAME_OFF, SPECIES_NAME_LEN)
 
@@ -545,10 +554,14 @@ def discover_tables(rom: RomImage) -> dict:
     if r:
         first_name, stride = r
         e0 = first_name - SPECIES_NAME_OFF - stride
+        n_sp = count_species(e0 + stride, stride) + 1
+        named = count_named(e0, stride, SPECIES_NAME_OFF, SPECIES_NAME_LEN, n_sp)
         out["species"] = {"addr": f"0x{e0:08X}", "stride": stride,
-                          "count": count_species(e0 + stride, stride) + 1,
+                          "count": n_sp, "named": named,
                           "evidence": [f"BULBASAUR@{first_name:#010x} IVYSAUR@+{stride:#x}; "
-                                       f"entry = name - {SPECIES_NAME_OFF:#x}; id 0 = entry - stride"]}
+                                       f"entry = name - {SPECIES_NAME_OFF:#x}; id 0 = entry - stride",
+                                       f"table size {n_sp} (highest id + 1), {named} named species; "
+                                       "blank names are unused ids"]}
     r = find_pointer_table(rom, "POUND", "KARATE CHOP", "DOUBLE SLAP")
     if r:
         slot, stride = r
@@ -579,12 +592,16 @@ def discover_tables(rom: RomImage) -> dict:
         zero = first_name - stride
         z = rom.bytes_at(zero, ITEM_NAME_LEN)
         if decode_text(z) == "????????":
+            n_it = count_gapped(first_name, stride, 0, ITEM_NAME_LEN) + 1
+            named_it = count_named(zero, stride, 0, ITEM_NAME_LEN, n_it)
             out["items"] = {"addr": f"0x{zero:08X}", "stride": stride,
-                            "count": count_gapped(first_name, stride, 0, ITEM_NAME_LEN) + 1,
+                            "count": n_it, "named": named_it,
                             "anchors": {"POKé BALL": 1, "GREAT BALL": 2},
                             "evidence": [f"POKé BALL@{first_name:#010x} GREAT BALL@+{stride:#x}; "
                                          f"id 0 is '????????' at {zero:#010x}; count = last valid name "
-                                         "(blank names are gaps, PK/MN glyphs are text)"]}
+                                         "(blank names are gaps, PK/MN glyphs are text)",
+                                         f"table size {n_it} (highest id + 1), {named_it} named items; "
+                                         "blank names are unused ids"]}
     if "species" in out and "moves" in out:
         fields = _find_species_fields(rom, out)
         if fields:

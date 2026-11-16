@@ -92,3 +92,36 @@ def test_seaglass_items_count_covers_whole_table():
     tables = RomTables(RomImage(ROM_FILE), prof)
     assert tables.item(717).name.startswith("PKMN")
     assert tables.item(827).name
+
+
+def test_named_count_excludes_blanks():
+    sp = discover_tables(_species_rom(5, "name"))["species"]
+    assert (sp["count"], sp["named"]) == (9, 3)       # BULBASAUR, IVYSAUR, BUDEW; blanks unnamed
+    assert "3 named species" in sp["evidence"][-1] and "table size 9" in sp["evidence"][-1]
+    it = discover_tables(_items_rom(4, "name"))["items"]
+    assert (it["count"], it["named"]) == (8, 3)       # id 0 placeholder not counted
+
+
+def test_report_shows_named():
+    from pipeline.rom.extract.output import Report
+    r = Report()
+    r.table("species", {"table size": 1489, "named": 502})
+    assert "- table size: 1489" in r.render() and "- named: 502" in r.render()
+
+
+def test_cli_tables_prints_named(tmp_path, monkeypatch, capsys):
+    import argparse
+    import pipeline.cli as cli
+    import pipeline.rom.profile as pr
+    import pipeline.rom.tables as tb
+    prof = Profile("t", "sha", "pokeemerald", "expansion")
+    monkeypatch.setattr(cli, "rom_dir", lambda i: tmp_path)
+    (tmp_path / "rom").mkdir()
+    (tmp_path / "rom" / "x.gba").write_bytes(b"\0")
+    monkeypatch.setattr(pr, "load_profile", lambda i: prof)
+    monkeypatch.setattr(pr, "save_profile", lambda p: None)
+    monkeypatch.setattr(tb, "discover_tables", lambda rom: {
+        "species": {"addr": "0x08000000", "stride": 208, "count": 1489, "named": 502}})
+    monkeypatch.setattr("pipeline.world.rom_image.RomImage", lambda p: None)
+    cli.cmd_tables(argparse.Namespace(rom_id="t"))
+    assert "count 1489 (502 named)" in capsys.readouterr().out

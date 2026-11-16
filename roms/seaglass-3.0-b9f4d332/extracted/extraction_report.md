@@ -95,6 +95,14 @@
 - evidence: the native bounds the item id at 828 (`item >= bound -> 1`)
 - evidence: script at 0x0832e451: callnative 0x0814e205 then setorcopyvar 0x8000<-VAR_RESULT, 0x8001<-0x8009, callstd STD_FIND_ITEM; the native loads u16 @0xE and u8 @0xA of the object template (item, quantity nibble)
 
+### species
+- table size: 1489
+- named: 502
+
+### items
+- table size: 828
+- named: 827
+
 ### maps
 - count: 528
 - evidence: map headers read through gMapGroups; mapsec name from gRegionMapEntries
