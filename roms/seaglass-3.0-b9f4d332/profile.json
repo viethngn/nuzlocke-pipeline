@@ -88,6 +88,30 @@
       "evidence": [
         "valid struct during battle (species 265, level 2), outside gPlayerParty; candidates ['0x200cbf0', '0x2019e78', '0x201acd8', '0x201af30', '0x201c2d4', '0x201c550', '0x201ca54', '0x201ccd0']"
       ]
+    },
+    "gBackupMapLayout": {
+      "addr": "0x03002464",
+      "size": 12,
+      "evidence": [
+        "IWRAM (w=24, h=22, ptr in EWRAM) = layout 9x8 + MAP_OFFSET margins (+15, +14); 1 matching candidate of 1 triples",
+        "vanilla 0x03005DC0"
+      ]
+    },
+    "gMapHeader": {
+      "addr": "0x0200B04C",
+      "size": 28,
+      "evidence": [
+        "u32 @0 is a ROM layout pointer with 9x8 (grid 24x22), u32 @4 is a ROM pointer; 1 candidate; warp re-check skipped (--only path)",
+        "vanilla 0x02037318"
+      ]
+    },
+    "gObjectEvents": {
+      "addr": "0x0200564C",
+      "size": 576,
+      "evidence": [
+        "player ObjectEvent (active+isPlayer, currentCoords (8,10)) at 0x0200564C is slot 0; all 16 slots well-formed (active or cleared), unique array; 2 active; follower slot (localId 0xFE) at [1]",
+        "vanilla 0x02037350"
+      ]
     }
   }
 }
