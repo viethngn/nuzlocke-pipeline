@@ -119,6 +119,8 @@ class Found:
     symbols: dict[str, Symbol] = field(default_factory=dict)
     mode_signatures: dict[str, int] = field(default_factory=dict)
     pending: dict[str, str] = field(default_factory=dict)   # symbol -> why it was not written
+    layouts: dict = field(default_factory=dict)             # struct name -> {field: offset}
+    battle_signatures: dict[str, int] = field(default_factory=dict)
 
     def add(self, name: str, addr: int, size: int, *evidence: str) -> None:
         self.symbols[name] = Symbol(addr, size, list(evidence))
@@ -149,6 +151,8 @@ def step_dir(c: EmuClient, direction: str) -> None:
 # -- orchestration -------------------------------------------------------------
 M1_STEPS = ("position", "saveblock", "location", "saveblock2", "party", "battle")
 ALL_STEPS = M1_STEPS + ("map", "objects", "dialogue")
+# Run only through ``--only``; never part of a default full run.
+EXTRA_STEPS = ("battle_ram", "bag", "trainer")
 PENDING_M2 = ["gObjectEvents", "gMapHeader", "gBackupMapLayout"]
 PENDING_NOTES = {
     "gBattleTypeFlags": "pending \u2014 discover during first trainer battle "
@@ -157,16 +161,24 @@ PENDING_NOTES = {
 
 
 def merge_profile(existing: Profile | None, new: Profile, keep_verified: bool = False) -> Profile:
+    """Existing profile plus what this run found. New-side values win for keys on both sides;
+    every field discovery does not produce (rom_tables, hack_features, mechanics...) is kept."""
     if existing is None:
         return new
-    symbols = dict(existing.symbols)
-    symbols.update(new.symbols)
-    sigs = dict(existing.mode_signatures)
-    sigs.update(new.mode_signatures)
+
+    def both(a: dict, b: dict) -> dict:
+        return {**a, **b}
+
     return Profile(
         rom_id=new.rom_id, sha1=new.sha1, base=new.base, layout=new.layout,
-        symbols=symbols, mode_signatures=sigs, fingerprint=new.fingerprint,
-        hack_features=existing.hack_features,
+        symbols=both(existing.symbols, new.symbols),
+        mode_signatures=both(existing.mode_signatures, new.mode_signatures),
+        fingerprint=new.fingerprint,
+        hack_features=both(existing.hack_features, new.hack_features),
+        rom_tables=both(existing.rom_tables, new.rom_tables),
+        layouts=both(existing.layouts, new.layouts),
+        battle_signatures=both(existing.battle_signatures, new.battle_signatures),
+        mechanics=both(existing.mechanics, new.mechanics),
         verified=existing.verified if keep_verified else False,
     )
 
@@ -197,4 +209,13 @@ def render_report(p: Profile) -> str:
     if p.mode_signatures:
         lines += ["", "## Mode signatures (callback2)", ""]
         lines += [f"- {k}: 0x{v:08X}" for k, v in p.mode_signatures.items()]
+    if p.battle_signatures:
+        lines += ["", "## Battle signatures (gBattlerControllerFuncs[0])", ""]
+        lines += [f"- {k}: 0x{v:08X}" for k, v in p.battle_signatures.items()]
+    for name, offs in p.layouts.items():
+        if isinstance(offs, dict) and not name.endswith(".evidence"):
+            ev = p.layouts.get(f"{name}.evidence", {})
+            lines += ["", f"## Layout {name}", ""]
+            lines += [f"- {k}: +0x{v:X}" + (f" ({ev[k]})" if k in ev else "")
+                      for k, v in sorted(offs.items(), key=lambda kv: kv[1])]
     return "\n".join(lines) + "\n"

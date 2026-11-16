@@ -20,14 +20,14 @@ def cmd_identify(args: argparse.Namespace) -> int:
 
 
 def cmd_discover(args: argparse.Namespace) -> int:
-    from pipeline.rom.discover import ALL_STEPS, PENDING_M2, Found, discover
+    from pipeline.rom.discover import ALL_STEPS, EXTRA_STEPS, PENDING_M2, Found, discover
 
     only = None
     if args.only:
         only = {n.strip() for n in args.only.split(",") if n.strip()}
-        bad = only - set(ALL_STEPS)
+        bad = only - set(ALL_STEPS) - set(EXTRA_STEPS)
         if bad:
-            print(f"unknown step(s) {sorted(bad)}; choose from {', '.join(ALL_STEPS)}", file=sys.stderr)
+            print(f"unknown step(s) {sorted(bad)}; choose from {', '.join(ALL_STEPS + EXTRA_STEPS)}", file=sys.stderr)
             return 2
     found = Found()
     prof = discover(args.rom_id, layout=args.layout, ask=lambda q: input(q + " > "),
@@ -94,7 +94,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--layout", default="expansion", choices=["vanilla", "expansion"])
     p.add_argument("--only", default=None,
                    help="comma list of steps: position,saveblock,location,saveblock2,party,"
-                        "battle,map,objects,dialogue (default: all)")
+                        "battle,map,objects,dialogue (default: all); plus battle_ram,bag,trainer "
+                        "(only via --only)")
     p.set_defaults(func=cmd_discover)
 
     p = sub.add_parser("onboard", help="create roms/<id>/ for a ROM and write its profile skeleton")

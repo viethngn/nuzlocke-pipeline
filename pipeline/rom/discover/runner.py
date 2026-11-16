@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from pipeline.emu.client import EmuClient
+from pipeline.rom.discover.battle import step_bag, step_battle_ram, step_trainer
 from pipeline.rom.discover.core import ALL_STEPS, Ask, Found, merge_profile, render_report
 from pipeline.rom.discover.dialogue import step_dialogue
 from pipeline.rom.discover.m1 import (
@@ -18,7 +19,7 @@ from pipeline.world.rom_image import RomImage
 
 def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
                   rom_path: Path | None = None, only: set[str] | None = None,
-                  pos: tuple[int, int] | None = None) -> Found:
+                  pos: tuple[int, int] | None = None, tables=None) -> Found:
     """Run the discovery steps; ``only`` restricts to those names (default: all).
 
     map/objects need ``rom_path``. In a full run they follow the M1 steps and use the
@@ -54,6 +55,15 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
             step_objects(c, out, pos)
     if "dialogue" in want:
         step_dialogue(c, ask, out)
+    # battle RAM steps run only with --only (never in ALL_STEPS); each needs the profile's ROM tables
+    if want & {"battle_ram", "bag"} and tables is None:
+        out.pending["battle_ram"] = "needs rom_tables in the profile (run `nuz tables`) and a ROM"
+    elif "battle_ram" in want:
+        step_battle_ram(c, ask, layout, tables, out)
+    if "bag" in want and tables is not None:
+        step_bag(c, ask, tables, out)
+    if "trainer" in want:
+        step_trainer(c, ask, out)
     return out
 
 
@@ -79,13 +89,21 @@ def discover(rom_id: str, layout: str = "expansion", ask: Ask = input,
             raise ProfileError(f"--only needs an existing profile for {rom_id}")
         out.symbols = dict(existing.symbols)
         out.mode_signatures = dict(existing.mode_signatures)
+        out.layouts = dict(existing.layouts)
+        out.battle_signatures = dict(existing.battle_signatures)
         if "objects" in only and "position" not in only:
             st = read_state(c, existing)
             pos = (st.x, st.y)
-    found = run_discovery(c, ask, layout, out, rom_path=rom_path, only=only, pos=pos)
+    tables = None
+    if only and only & {"battle_ram", "bag"}:
+        from pipeline.rom.tables import RomTables
+        tables = RomTables(RomImage(rom_path), existing)
+    found = run_discovery(c, ask, layout, out, rom_path=rom_path, only=only, pos=pos,
+                          tables=tables)
     new = Profile(
         rom_id=rom_id, sha1=info.sha1, base="pokeemerald-expansion", layout=layout,
         symbols=found.symbols, mode_signatures=found.mode_signatures,
+        layouts=found.layouts, battle_signatures=found.battle_signatures,
         fingerprint=make_fingerprint(rom_path), verified=False,
     )
     keep = only is not None and only <= {"map", "objects"}
