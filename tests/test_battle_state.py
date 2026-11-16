@@ -133,9 +133,13 @@ def test_phase_from_signatures():
     assert read_battle(Fake(ctrl=ACT), pr, Tables()).phase == "action_menu"
     assert read_battle(Fake(ctrl=MOVE), pr, Tables()).phase == "move_menu"
     assert read_battle(Fake(ctrl=0x080666D1), pr, Tables()).phase == "busy"
-    c = Fake(ctrl=0x080666D1, menu_win=3, win_bg=2)
-    assert read_battle(c, pr, Tables()).phase == "prompt" and c.trips == 2
-    assert read_battle(Fake(ctrl=ACT, menu_win=3, win_bg=2), pr, Tables()).phase == "action_menu"
+    busy = Fake(ctrl=0x080666D1, menu_win=3, win_bg=2, text="Hotwings used\nScratch!")
+    assert read_battle(busy, pr, Tables()).phase == "busy" and busy.trips == 1
+    q = "Hotwings is trying to learn Ember.\nBut Hotwings can't learn more than four moves!\nDelete a move to make room for Ember?"
+    assert read_battle(Fake(ctrl=0x080666D1, text=q), pr, Tables()).phase == "prompt"
+    pr.battle_signatures["yes_no"] = 0x08123457
+    assert read_battle(Fake(ctrl=0x08123457), pr, Tables()).phase == "prompt"
+    assert read_battle(Fake(ctrl=ACT, text=q), pr, Tables()).phase == "action_menu"
     c = Fake(cb2=OVER, ctrl=ACT)
     assert read_battle(c, pr, Tables(), was_in_battle=True).phase == "ended"
     c = Fake(ctrl=ACT)
