@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from pipeline.rom.tables import _addr
 
-ITEM_NAME_LEN = 44
 ITEM_POCKET_OFF = 45
 ITEM_MOVE_OFF = 68
 POCKET_TM_HM = 3
@@ -40,24 +39,3 @@ def tm_moves(rom, tables) -> dict[int, int]:
             if move:
                 out[i] = move
     return out
-
-
-def item_name(rom, tables, item_id: int) -> str | None:
-    """Item name by id. The profile's `items` count (717 on Seaglass) stops short of the real
-    table (828 entries, from the object item-ball native's bound check), so ids past `count`
-    are read by stride and kept only when the name text decodes cleanly."""
-    try:
-        return tables.item(item_id).name.strip() or None
-    except Exception:
-        pass
-    try:
-        addr, stride, count = _items(tables)
-        if item_id < 0 or item_id >= count + 512:
-            return None
-        name = tables._text(addr + item_id * stride, ITEM_NAME_LEN).strip()
-    except Exception:
-        return None
-    bad = name.count("\ufffd")
-    if len(name) < 3 or bad * 2 > len(name) or not name.replace("\ufffd", "?").isprintable():
-        return None
-    return name.replace("\ufffd", "?")

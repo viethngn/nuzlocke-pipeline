@@ -53,6 +53,8 @@
 
 ### object_item_native
 - addr: 0x0814E205
+- item_bound: 828
+- evidence: the native bounds the item id at 828 (`item >= bound -> 1`)
 - evidence: script at 0x0832e451: callnative 0x0814e205 then setorcopyvar 0x8000<-VAR_RESULT, 0x8001<-0x8009, callstd STD_FIND_ITEM; the native loads u16 @0xE and u8 @0xA of the object template (item, quantity nibble)
 
 ### maps
@@ -94,4 +96,8 @@
 - script native @ 0x082bf5c8: callnative 0x0818b6d5: 1 places; first on map 10.3 (inline data, if any, is not decoded)
 - script native @ 0x082bf60d: callnative 0x0818b70d: 1 places; first on map 10.3 (inline data, if any, is not decoded)
 - script native @ 0x082b55e8: callnative 0x081ef30d: 1 places; first on map 13.4 (inline data, if any, is not decoded)
-- script value @ 0x00000000: item given through a variable: 12
+- script value @ 0x00000000: item/quantity given through unresolved var 0x4045: 1
+- script value @ 0x00000000: item/quantity given through unresolved var 0x8005: 1
+- script value @ 0x00000000: item/quantity given through unresolved var 0x8008: 2
+- script value @ 0x00000000: item/quantity given through unresolved var 0x8009: 1
+- script value @ 0x00000000: item/quantity given through unresolved var 0x800d: 7
