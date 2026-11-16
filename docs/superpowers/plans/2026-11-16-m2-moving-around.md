@@ -19,6 +19,7 @@
 - The LLM is never in the step loop. Goals return `{"status": "done|interrupted|failed", "goal", "reason", "steps", "state_summary", "new_events": [], "hint"}` (spec 5.5). `new_events` stays `[]` until M5.
 - `read_state` keeps a limit of 2 bridge round trips. Map and ROM data per map is cached and keyed by `(map_group, map_num, layout_ptr)`.
 - Python 3.12, `uv run pytest` green, live tests marked `live`. The ROM and saves are never committed.
+- **Decision log:** every choice the plan leaves open, and every deviation from the plan, goes in the implementer's report under "Decisions". The main session appends each one to `docs/decision-log.md` (next `D-NNN`, same commit as the task's ledger entry). Rulings and live findings are logged the same way.
 
 ## Review Focus
 
