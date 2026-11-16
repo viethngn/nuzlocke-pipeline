@@ -88,7 +88,7 @@ def walk_to(x: int, y: int, avoid_grass: bool = True) -> dict:
 
 @mcp.tool()
 def interact(direction: str | None = None) -> dict:
-    """Face direction (Up/Down/Left/Right; default the current facing) and press A on whatever is there, then advance any dialogue until it ends or a prompt opens. Returns {status, reason, ...} with the text seen."""
+    """Face direction (up/down/left/right, lowercase; default the current facing) and press A on whatever is there, then advance any dialogue until it ends or a prompt opens. Returns {status, reason, ...} with the text seen."""
     return _guard(lambda: _get_ctx()[2].interact(direction))
 
 
