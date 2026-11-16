@@ -3,7 +3,7 @@
   "sha1": "b9f4d332d30fc88c379f9e037f9eae3b2755ead4",
   "base": "pokeemerald-expansion",
   "layout": "expansion",
-  "verified": true,
+  "verified": false,
   "fingerprint": {
     "offset": 1048576,
     "hex": "d4560003630c000048550002a85500021430000034195308283000008c31000030b10002f0b5de46574645464e465e4be0b59b461d682423ec5c5c4bef185c4b"
@@ -59,6 +59,62 @@
       ]
     }
   },
+  "layouts": {
+    "BattlePokemon": {
+      "species": 0,
+      "nickname": 50,
+      "personality": 76,
+      "otId": 88,
+      "moves": 12,
+      "pp": 37,
+      "attack": 2,
+      "defense": 4,
+      "speed": 6,
+      "spAttack": 8,
+      "spDefense": 10,
+      "stats": 2,
+      "hp": 42,
+      "maxHP": 46,
+      "level": 44,
+      "statStages": 24,
+      "types": 34,
+      "ability": 32,
+      "ivs": 20,
+      "item": 48,
+      "status1": 80,
+      "status2": 84
+    },
+    "BattlePokemon.evidence": {
+      "species": "found by value: u16 255 (anchor)",
+      "nickname": "found by value: nickname bytes 'Hotwings'",
+      "personality": "found by value: u32 personality 0xD66E69AC",
+      "otId": "found by value: u32 otId 0xBA1A378A",
+      "moves": "found by value: 4 x u16 moves [10, 45, 0, 0]",
+      "pp": "found by value: 4 x u8 pp [32, 40, 0, 0]",
+      "attack": "found by value: u16 11 (5 consecutive stats)",
+      "defense": "found by value: u16 9 (5 consecutive stats)",
+      "speed": "found by value: u16 12 (5 consecutive stats)",
+      "spAttack": "found by value: u16 12 (5 consecutive stats)",
+      "spDefense": "found by value: u16 10 (5 consecutive stats)",
+      "stats": "found by value: atk, def, spe, spa, spd are consecutive u16",
+      "hp": "found by value: u16 hp 18",
+      "maxHP": "found by value: u16 maxHP 20",
+      "level": "found by value: u8 level 5 (3 candidate(s), nearest to hp)",
+      "statStages": "found by value: 8 x u8 == 6 (neutral stages)",
+      "types": "found by value: u8 11,11 then third byte 0x0A (1 candidate(s))",
+      "ability": "found by value: u16 66 is one of the species' abilities [3, 66, 128] (1 candidate(s), nearest types)",
+      "ivs": "found by value: u32 low 30 bits == packed IVs 0x04EFFD0D",
+      "item": "inferred (zero at discovery): right after maxHP (header order)",
+      "status1": "inferred (zero at discovery): right after personality (header order)",
+      "status2": "inferred (zero at discovery): right after status1 (header order)"
+    },
+    "BattlePokemon.stride": 96
+  },
+  "battle_signatures": {
+    "action_menu": 134597941,
+    "move_menu": 134600141
+  },
+  "mechanics": {},
   "symbols": {
     "gSaveBlock1Ptr": {
       "addr": "0x030051B8",
@@ -186,6 +242,43 @@
       "evidence": [
         "live: 0 when free and while walking, 1 during the PC message+menu and the TV message, 0 after close (2 independent scripts)",
         "4 candidates behaved identically: 0x02005671 (inside gObjectEvents: follower frozen flag, excluded), 0x0201F3D0, 0x0201F510 (EWRAM alternates), 0x03005644 (IWRAM, chosen: vanilla keeps it in IWRAM)"
+      ]
+    },
+    "gDisplayedStringBattle": {
+      "addr": "0x020000CC",
+      "size": 400,
+      "evidence": [
+        "EWRAM buffer holds the encoded battle text (1 candidate(s): 0x020000CC); 'What will' prompt starts here"
+      ]
+    },
+    "gBattleMons": {
+      "addr": "0x02000360",
+      "size": 384,
+      "evidence": [
+        "u16 species 255 + level/hp/maxHP/stats/moves/pp/nickname/personality matched the lead mon at +0x0..; entry 1 at +0x60 holds gEnemyParty[0] (species 263, level 2)",
+        "layout discovered by value, not from the 1.9.3 header: species@0x0, attack@0x2, stats@0x2, defense@0x4, speed@0x6, spAttack@0x8, spDefense@0xA, moves@0xC, ivs@0x14, statStages@0x18, ability@0x20, types@0x22, pp@0x25, hp@0x2A, level@0x2C, maxHP@0x2E, item@0x30, nickname@0x32, personality@0x4C, status1@0x50, status2@0x54, otId@0x58",
+        "inferred (zero at discovery): item, status1, status2"
+      ]
+    },
+    "gActionSelectionCursor": {
+      "addr": "0x02000834",
+      "size": 1,
+      "evidence": [
+        "u8 0 at the FIGHT menu, +1 after Right, back to 0 after Left (2 cycles); 1 candidate(s): 0x02000834"
+      ]
+    },
+    "gMoveSelectionCursor": {
+      "addr": "0x02000838",
+      "size": 1,
+      "evidence": [
+        "u8 0 in the move menu, +1 after Right, back to 0 after Left (2 cycles); lead has 2 move(s) (fewer than 3, so Right/Left used instead of Down/Up); 1 candidate(s): 0x02000838"
+      ]
+    },
+    "gBattlerControllerFuncs": {
+      "addr": "0x03002244",
+      "size": 16,
+      "evidence": [
+        "u32 [0] is ROM pointer 0x0805CD35 in the action menu (also after B from the move menu) and 0x0805D5CD in the move menu, constant across 4 / 3 snapshots over 30 frames; [1] is a ROM pointer throughout; constant 0x080666D1 during the RUN text; 1 candidate(s) after narrowing"
       ]
     }
   }
