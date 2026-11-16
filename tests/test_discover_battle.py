@@ -495,7 +495,9 @@ def test_step_battle_ram_text_missing_is_pending_not_fatal():
 
 # -- bag --------------------------------------------------------------------------------
 SB1, SB2 = 0x02025000, 0x02026000
-BAG_POCKET, BAG_CURSOR = 0x02027000, 0x02027010
+BAG_POCKET = 0x02027000
+BAG_CURSOR = BAG_POCKET + 5          # cursorPosition[1] == pocket + 3 + 2 * 1
+DECOYS_P, DECOYS_C = (0x02027100, 0x02027300), (0x02027040, 0x02027200)
 KEY = 0xBEEF1234
 BALL_ID, BALLS_OFF, BALLS = 4, 0x430, 7
 BAG_GMAIN, BAG_CB2, BATTLE_CB2 = IW + 0x200, 0x08123457, 0x08000111
@@ -503,7 +505,8 @@ BALLS_POCKET = 1
 
 
 class BagSim:
-    def __init__(self):
+    def __init__(self, decoys=False):
+        self.decoys = decoys
         self.ew = bytearray(0x40000)
         self.iw = bytearray(0x8000)
         struct.pack_into("<II", self.iw, 0x5D8C, SB1, SB2)
@@ -518,6 +521,11 @@ class BagSim:
         self.ew[ACT_CUR - EW] = self.act
         self.ew[BAG_POCKET - EW] = self.pocket
         self.ew[BAG_CURSOR - EW] = self.cur
+        if self.decoys:
+            for a in DECOYS_P:
+                self.ew[a - EW] = self.pocket
+            for a in DECOYS_C:
+                self.ew[a - EW] = self.cur
         struct.pack_into("<I", self.iw, BAG_GMAIN - IW + 4, BAG_CB2 if self.phase == "bag" else BATTLE_CB2)
 
     def advance(self, n):
@@ -592,6 +600,37 @@ def test_step_bag():
     assert c.presses.count(("A", "action")) == 1
 
 
+def test_step_bag_structural_pair_beats_cycling_decoys():
+    c = BagSim(decoys=True)
+    out = Found()
+    out.symbols["gSaveBlock1Ptr"] = Symbol(IW + 0x5D8C, 4, ["t"])
+    out.symbols["gSaveBlock2Ptr"] = Symbol(IW + 0x5D90, 4, ["t"])
+    out.symbols["gActionSelectionCursor"] = Symbol(ACT_CUR, 1, ["t"])
+    out.symbols["gMain"] = Symbol(BAG_GMAIN, 0x400, ["t"])
+    ask = lambda q: "y" if "POKé BALLS pocket" in q else (str(BALLS) if "POKé BALLs" in q else "")
+    assert step_bag(c, ask, ItemTables(), out), out.pending
+    assert out.symbols["gBagPosition.pocket"].addr == BAG_POCKET
+    assert out.symbols["gBagPosition.pocket"].size == 1
+    assert out.symbols["gBagPosition.cursor"].addr == BAG_CURSOR
+    assert out.symbols["gBagPosition"].addr == BAG_POCKET - 5
+    assert "structural" in " ".join(out.symbols["gBagPosition.cursor"].evidence)
+    assert c.cur == 0 and c.pocket == BALLS_POCKET
+
+
+def test_step_bag_pending_without_a_structural_pair():
+    c = BagSim(decoys=True)
+    c.ew[BAG_CURSOR - EW] = 0
+    out = Found()
+    out.symbols["gSaveBlock1Ptr"] = Symbol(IW + 0x5D8C, 4, ["t"])
+    out.symbols["gSaveBlock2Ptr"] = Symbol(IW + 0x5D90, 4, ["t"])
+    out.symbols["gMain"] = Symbol(BAG_GMAIN, 0x400, ["t"])
+    c._sync = lambda orig=c._sync: (orig(), c.ew.__setitem__(BAG_CURSOR - EW, 0))[0]  # real cursor never moves
+    c.phase = "bag"
+    ask = lambda q: "y" if "POKé BALLS pocket" in q else (str(BALLS) if "POKé BALLs" in q else "")
+    assert not step_bag(c, ask, ItemTables(), out)
+    assert "gBagPosition.cursor" in out.pending and "gBagPosition.pocket" in out.pending
+
+
 def test_bag_step_records_signature_and_pocket():
     c = BagSim()
     out = Found()
@@ -619,14 +658,12 @@ def test_find_battle_type_flags():
         struct.pack_into("<III", ew, 0, a, b, c)
         return {EW: bytes(ew)}
 
-    over = snap(0, 0, 0)
-    wild = snap(0, 0, 0)
-    trainer = snap(8, 1, 0)
-    # addr+4 changes in the trainer battle but has no bit 3; addr+8 is 0 everywhere
-    got = find_battle_type_flags(over, wild, trainer)
-    assert got == [EW]
-    wild2 = snap(8, 0, 0)               # nonzero in the wild battle: rejected
-    assert find_battle_type_flags(over, wild2, trainer) == []
+    # wild 0x4 / trainer 0xC (bit 2 is set in every local battle); +4 changes without bit 3
+    assert find_battle_type_flags(snap(4, 0, 0), snap(0xC, 1, 0)) == [EW]
+    assert find_battle_type_flags(snap(0, 0, 0), snap(8, 1, 0)) == [EW]
+    assert find_battle_type_flags(snap(0xC, 0, 0), snap(0xC, 1, 0)) == []     # bit 3 already set in wild
+    assert find_battle_type_flags(snap(4, 0, 0), snap(0x1C, 1, 0)) == []     # differs by more than bit 3
+    assert find_battle_type_flags(snap(0, 0, 0), snap(0x1000008, 0, 0)) == []
 
 
 class TrainerSim:
@@ -641,17 +678,38 @@ class TrainerSim:
     read_many = BattleSim.read_many
 
 
+def _trainer_ask(c, addrs):
+    def ask(q):
+        if "wild battle and wait" in q:
+            for a in addrs:
+                struct.pack_into("<I", c.ew, a - EW, 4)
+        elif "trainer battle" in q:
+            for a in addrs:
+                struct.pack_into("<I", c.ew, a - EW, 0xC)
+        return ""
+    return ask
+
+
 def test_step_trainer():
     c = TrainerSim()
     out = Found()
-    def ask(q):
-        if "trainer battle" in q:
-            struct.pack_into("<I", c.ew, 0x40, 8)
-        return ""
-
-    assert step_trainer(c, ask, out), out.pending
+    assert step_trainer(c, _trainer_ask(c, [EW + 0x40]), out), out.pending
     assert out.symbols["gBattleTypeFlags"].addr == EW + 0x40
     assert "bit 3" in " ".join(out.symbols["gBattleTypeFlags"].evidence)
+
+
+def test_step_trainer_prefers_the_candidate_just_below_gbattlemons():
+    near, far = EW + 0x2C0, EW + 0x1AC00
+    c = TrainerSim()
+    out = Found()
+    out.symbols["gBattleMons"] = Symbol(EW + 0x360, 0x2000, ["t"])
+    assert step_trainer(c, _trainer_ask(c, [far, near]), out), out.pending
+    assert out.symbols["gBattleTypeFlags"].addr == near
+    assert f"0x{far:08X}" in " ".join(out.symbols["gBattleTypeFlags"].evidence)
+    # without gBattleMons the two candidates stay pending
+    c2, out2 = TrainerSim(), Found()
+    assert not step_trainer(c2, _trainer_ask(c2, [far, near]), out2)
+    assert "gBattleTypeFlags" in out2.pending
 
 
 def test_controller_signature_requires_odd_thumb_pointers_live_values():

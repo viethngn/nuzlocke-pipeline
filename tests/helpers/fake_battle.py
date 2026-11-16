@@ -60,7 +60,7 @@ def make_profile(known=("over", "battle"), *, yes_no=False, forget_cursor=False,
         s["gMoveForgetCursor"] = sym(FORGET, 1)
     layouts = {"BattlePokemon": dict(LAY), "BattlePokemon.stride": STRIDE}
     if bag:
-        s.update({"gBagPosition.pocket": sym(BAGPOS, 2), "gBagPosition.cursor": sym(BAGPOS + 2, 2),
+        s.update({"gBagPosition.pocket": sym(BAGPOS, 1), "gBagPosition.cursor": sym(BAGPOS + 2, 2),
                   "gSaveBlock1Ptr": sym(SB1PTR), "gSaveBlock2Ptr": sym(SB2PTR),
                   "sb1.bagPokeBalls": sym(BAG_OFF), "sb2.encryptionKey": sym(KEY_OFF)})
         layouts["Bag"] = {"balls_pocket": 2, "balls_slots": 8}

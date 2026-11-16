@@ -217,3 +217,14 @@ def test_catch_bag_cursor_desync_stops():
     f.nodes["bag"]["cursor"] = [{"name": "pocket", "kind": "hlist", "max": 0}]
     r = a.catch("Great Ball")
     assert r["reason"] == "menu_desync" and f.keys()[2:] == ["Right"]
+
+
+def test_catch_reads_the_bag_pocket_as_one_byte():
+    f, a = mkc()
+    reads = []
+    orig = f.read
+    f.read = lambda addr, n: (reads.append((addr, n)), orig(addr, n))[1]
+    assert a._bag_value("gBagPosition.pocket") == 0
+    assert reads[-1][1] == 1
+    a._bag_value("gBagPosition.cursor")
+    assert reads[-1][1] == 2
