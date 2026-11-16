@@ -1,0 +1,74 @@
+# Seaglass 3.0 feature survey. Sources: S1 = https://pokemonemeraldseaglass.com (official site),
+# S2 = https://poke-hack-hub.vercel.app/hacks/emerald-seaglass (hack listing),
+# S3 = Seaglass 3.0 challenge guide (Google Doc, docs.google.com/document/d/1sqlBgI44MwvRo13Osqk5DmJ7oosxmg05CSC0ALs1ZAI).
+# "confirmed" flips to true only after the user (or an in-game check) confirms the value.
+mechanics_gen:
+  value: modern (pokeemerald-expansion; ~Gen 8/9 battle mechanics)
+  source: S1 "incorporates substantially newer mechanics" via pokeemerald-expansion; struct layout pinned to expansion/1.9.3 (to verify live)
+  confirmed: false
+phys_spec_split:
+  value: true
+  source: S1, S2
+  confirmed: false
+fairy:
+  value: true
+  source: S1, S2
+  confirmed: false
+level_caps:
+  value:
+    present: true
+    kind: soft     # EXP gain reduced past the cap; Rare Candies/EXP items blocked
+    scope: next major battle (gym leader)
+    toggle: true
+    where: options book on the player's desk (in-game check pending)
+  source: S1 "soft caps", S2 "soft level caps", S3 "limit the amount of exp you gain rather than stopping you from levelling up"
+  confirmed: false
+exp_share:
+  value: party-wide, always on
+  source: S1 "EXP sharing", S2 "Party-wide EXP Share"
+  confirmed: false
+tms_reusable:
+  value: true
+  source: S2 "Reusable TMs"
+  confirmed: false
+hm_system:
+  value: field moves usable by any eligible Pokémon once HM + badge are obtained; no move slot needed
+  source: S1
+  confirmed: false
+difficulty_modes:
+  value: [default, challenge/hard]
+  source: S1 "configurable settings accessible through the book in the player's room"; S2 "Challenge Mode"
+  confirmed: false
+battle_style_option:
+  value: null      # in-game check pending; pipeline sets Set
+  source: null
+  confirmed: false
+builtin_nuzlocke:
+  value: null      # not mentioned in S1/S2; check desk book
+  source: null
+  confirmed: false
+randomizer:
+  value: false
+  source: not mentioned in S1/S2 (check desk book)
+  confirmed: false
+cheats_and_codes:
+  value: GameCube in the player's room takes Mystery-Gift-style codes (Rare Candies, Master Balls, Wishing Stars, starters, monotype teams)
+  source: S1 Cheat Codes page
+  confirmed: false
+extra_info_screens:
+  value: [type effectiveness in battle UI, IV/EV viewer/editor (editor unlocked via Battle Frontier), DexNav]
+  source: S1 (EV/IV editor, DexNav), S2 (type effectiveness)
+  confirmed: false
+minigames:
+  value: [Pokémon Pinball (Game Corner), Wishing Well (Rustboro, Wishing Stars), Scuba Safari (Pacifidlog), Battle Frontier]
+  source: S1, S2
+  confirmed: false
+docs:
+  value:
+    - https://pokemonemeraldseaglass.com
+    - https://poke-hack-hub.vercel.app/hacks/emerald-seaglass
+    - https://docs.google.com/document/d/1sqlBgI44MwvRo13Osqk5DmJ7oosxmg05CSC0ALs1ZAI
+  source: survey 2026-11-16
+  confirmed: false
+# Also noted: following Pokémon (visual only, S1) — navigator must not treat the follower as an NPC;
+# optional Z-Moves via Devon Corp events (S2); Pokémon Box Link (S1).
