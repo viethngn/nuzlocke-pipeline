@@ -390,3 +390,36 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   - An NPC that moves away stays avoided for the rest of one `walk_to` (D-040).
   - The secondary metatile-attribute read could pass the ROM end (D-034, unlikely).
   - `gBattleTypeFlags` is still for M3 (D-019).
+
+## M3 planning (2026-11-16)
+
+### D-047 · 2026-11-16 · Battle preview shows the foe's moves from RAM (wiki-fair)
+- **By:** claude (part of the M3 plan, pending user approval)
+- **Scope:** general
+- **Decision:** `battle_preview` lists the foe's moves and their damage, read from `gBattleMons` during battle.
+- **Why:** Under the wiki-fair hidden-information rule (D-007), trainer movesets are public in the hack's docs, and wild movesets follow from the learnset. Showing them in the preview gives no knowledge the player couldn't look up.
+- **Cost if wrong / revisit when:** if the user wants a stricter policy, hide foe moves until each has been used once.
+
+### D-048 · 2026-11-16 · Calc runs Gen 9 mechanics, with per-move data from the ROM
+- **By:** claude (pending user approval)
+- **Scope:** general, rom:seaglass-3.0-b9f4d332
+- **Decision:** `@smogon/calc` 0.12.0, pinned, generation 9.
+  - Species types and base stats, and move power, type and category, are always overridden with ROM data.
+  - Names unknown to calc fall back to Mew or Tackle with full overrides, and the preview flags `fallback`.
+- **Why:** pokeemerald-expansion 1.9 defaults to the latest generation's battle config, and Seaglass changes many types, stats and moves (D-026).
+- **Cost if wrong / revisit when:** if Seaglass's battle config uses an older generation's rules (crit multiplier, type chart), results drift. Check against an in-battle damage roll during the exit check.
+
+### D-049 · 2026-11-16 · Node installed with Homebrew
+- **By:** user ("install node")
+- **Scope:** general (environment)
+- **Decision:** Node 26.13.1 and npm 11.20.0 via `brew install node`. The calc's npm dependencies are pinned in `pipeline/calc/package-lock.json`.
+
+### D-050 · 2026-11-16 · ROM tables found by their name strings
+- **By:** claude (pending user approval)
+- **Scope:** general
+- **Decision:**
+  - Inline-name tables (species, abilities, items) are found from two consecutive names, which also give the stride.
+  - The move table is found from the u32 pointers to its name strings.
+  - The struct layout comes from expansion 1.9.3, with offsets computed by C alignment rules, because the header comments are wrong.
+  - Every table is verified against known values: Pound is Normal/Physical, 40 power, 35 PP; Bulbasaur is Grass/Poison.
+- **Why:** Seaglass ships no symbol file. Name strings survive hacks better than code patterns do.
