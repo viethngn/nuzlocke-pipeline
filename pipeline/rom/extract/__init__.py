@@ -67,6 +67,9 @@ STEPS["encounters"] = Step(step_encounters, deps=["maps"])
 from pipeline.rom.extract.scan import step_scripts  # noqa: E402
 STEPS["scripts"] = Step(step_scripts, deps=["maps", "trainers"])
 
+from pipeline.rom.extract.learnsets import step_learnsets  # noqa: E402
+STEPS["learnsets"] = Step(step_learnsets, deps=[])
+
 # Finders for tables the steps need: profile key -> (finder, required)
 def _finders() -> dict[str, Callable]:
     from pipeline.rom.extract.maps import find_map_groups, find_region_map_names
