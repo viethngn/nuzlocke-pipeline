@@ -96,6 +96,7 @@ class BattleActor(LearnMixin, CatchMixin):
         self.discovery_error: str | None = None
         self.status2_confirmations: list[dict] = []   # text and RAM agreed at the inferred status2 offset
         self._evo: dict | None = None
+        self._battle_lines: list[str] = []      # this battle's text across calls (reset where conditions reset)
         self._pending_learn: dict | None = None
         self._learn_ctx: dict | None = None
 
@@ -451,6 +452,7 @@ class BattleActor(LearnMixin, CatchMixin):
         self.conditions.feed(raw)
         self._queue_discovery(raw)
         call.lines.append(raw)
+        self._battle_lines.append(raw)
         t = raw.lower()
         if "fainted" in t:
             call.ko = True
@@ -601,7 +603,7 @@ class BattleActor(LearnMixin, CatchMixin):
 
     # -- end of battle ------------------------------------------------------------------------
     def _outcome(self, call: Call) -> str:
-        t = flat(" ".join(call.lines))
+        t = flat(" ".join(self._battle_lines or call.lines))
         if "was caught" in t:
             return "caught"
         if any(p in t for p in LOST_PATTERNS):
@@ -626,6 +628,7 @@ class BattleActor(LearnMixin, CatchMixin):
             hint = "dialogue open: advance_dialog to continue" + (f"\n{gs.text}" if gs.text else "") \
                    + (f"\n{hint}" if hint else "")
         self.conditions.reset()
+        self._battle_lines = []
         self._snap_before = None
         self._evo = self._pending_learn = self._learn_ctx = None
         return self._res(call, "done", reason, gs.summary(), hint)

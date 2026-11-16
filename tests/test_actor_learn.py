@@ -146,7 +146,7 @@ def catch_nodes(after_gotcha):
             "shake": text("Shake…", "gotcha"),
             "gotcha": text("Gotcha!\nWurmple was caught!", after_gotcha),
             "dex": {"cb2": "dex", "on": {"A": "nick"}},
-            "nick": {"ctrl": "yesno", "text": "Give a nickname to the\ncaptured Wurmple?", "on": {}},
+            "nick": {"ctrl": "yesno", "text": "Give a nickname to the\ncaptured Wurmple?", "on": {"A": "fade", "B": "fade"}},
             "fade": FADE, "over": OVER, "free": text("The ball broke free!", "act2"),
             "act2": act(None, on={"A": None})}
 
@@ -338,3 +338,19 @@ def test_catch_late_menu_takes_the_retry_as_use_without_a_blind_a():
     assert r["reason"] == "menu_desync" and "left the bag" in r["hint"], r
     assert f.presses.count(("bag", "A")) == 2 and ("bagsub", "A") not in f.presses
     assert f.keys().count("A") == 1 + 2 and f.cur == "throw"   # BAG + 2 selects; nothing on the text
+
+
+def test_nickname_answer_ends_the_battle_as_caught():
+    f, a = mkc()
+    assert a.catch("Great Ball")["prompt_kind"] == "nickname"
+    r = a.answer_prompt("no")
+    ev = [e for e in r["new_events"] if e["type"] == "battle_end"]
+    assert r["reason"] == "caught" and [e["outcome"] for e in ev] == ["caught"], r
+
+
+def test_a_new_battle_does_not_inherit_caught():
+    f, a = mkc(after_gotcha="fade")
+    assert a.catch("Great Ball")["reason"] == "caught"
+    assert a._battle_lines == []
+    a._observe(a._begin({}), "Wild Wurmple appeared!")
+    assert a._outcome(a._begin({})) == "won"
