@@ -19,8 +19,10 @@
       "addr": "0x088F0780",
       "stride": 208,
       "count": 1489,
+      "named": 502,
       "evidence": [
         "BULBASAUR@0x088f087c IVYSAUR@+0xd0; entry = name - 0x2c; id 0 = entry - stride",
+        "table size 1489 (highest id + 1), 502 named species; blank names are unused ids",
         "levelUpLearnset @0x8c, evolutions @0x98: Torchic pointers decode to Scratch,Growl@1 + Ember@6 and a level-16 evolution into the next species; Bulbasaur has Vine Whip",
         "teachableLearnset @0x90: Torchic pointer to a 0xFFFF-ended move list mostly of TM/HM moves"
       ],
@@ -50,12 +52,14 @@
       "addr": "0x0867E77C",
       "stride": 84,
       "count": 828,
+      "named": 827,
       "anchors": {
         "POK\u00e9 BALL": 1,
         "GREAT BALL": 2
       },
       "evidence": [
-        "POK\u00e9 BALL@0x0867e7d0 GREAT BALL@+0x54; id 0 is '????????' at 0x0867e77c; count = last valid name (blank names are gaps, PK/MN glyphs are text)"
+        "POK\u00e9 BALL@0x0867e7d0 GREAT BALL@+0x54; id 0 is '????????' at 0x0867e77c; count = last valid name (blank names are gaps, PK/MN glyphs are text)",
+        "table size 828 (highest id + 1), 827 named items; blank names are unused ids"
       ]
     },
     "type_chart": {

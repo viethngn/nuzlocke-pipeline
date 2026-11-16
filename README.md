@@ -86,6 +86,26 @@ uv run nuz discover <rom-id> --only learn_move              # at the first "Dele
 uv run nuz discover <rom-id> --only conditions              # after battles queued condition snapshots
 ```
 
+## Extracting ROM data
+
+```
+uv run nuz tables <rom-id>        # must run first: finds the tables extraction reads
+uv run nuz extract <rom-id> [--only maps|trainers|encounters|scripts|learnsets|story]
+```
+
+`--only` also runs the steps the chosen step depends on. Extraction is offline (it reads the ROM, no emulator) and never prompts. Output goes to `roms/<rom-id>/extracted/`:
+
+- `maps.json`: every map with its layout, connections and map section
+- `trainers.json`: trainer parties, classes and AI flags
+- `encounters.json`: wild encounter slots per map and method
+- `script_events.json`: decoded map scripts and the events they trigger
+- `learnsets.json`: level-up, TM/HM and tutor moves per species
+- `areas.json`: areas in play order, with the maps in each
+- `bosses.json`: gym leaders, rivals and other bosses, with level caps
+- `extraction_report.md`: checks, table sizes, undecoded items
+
+"Needs confirmation" at the top of the report lists what you must confirm. For area order, edit `profile.json` -> `area_order` and set `confirmed: true`. Species and item counts show both table size and named entries: Seaglass has 1489 species ids but only 502 named ones (blank names are unused ids).
+
 ## Tests
 
 `uv run pytest` runs the offline suite. `uv run pytest -m live` needs mGBA running with the

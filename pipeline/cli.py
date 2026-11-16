@@ -69,7 +69,8 @@ def cmd_tables(args: argparse.Namespace) -> int:
     prof.rom_tables = {**prof.rom_tables, **found}
     save_profile(prof)
     for name, t in found.items():
-        print(f"{name}: addr {t['addr']} stride {t['stride']} count {t['count']}")
+        named = f" ({t['named']} named)" if "named" in t else ""
+        print(f"{name}: addr {t['addr']} stride {t['stride']} count {t['count']}{named}")
     if "type_chart" in found:
         diff = RomTables(rom, prof).type_chart_diff_vs_gen9()
         print(f"type chart differs from Gen 9 in {len(diff)} cell(s)")

@@ -129,6 +129,10 @@ def run_extract(rom_id: str, only: list[str] | None) -> int:
             report.table(name, {k: v for k, v in t.items() if k != "groups"}
                          | ({"groups": len(t["groups"]),
                              "maps": sum(t["groups"])} if "groups" in t else {}))
+    for name in ("species", "items"):
+        t = profile.rom_tables.get(name)
+        if t and "named" in t:
+            report.table(name, {"table size": t["count"], "named": t["named"]})
     if missing:
         for n in missing:
             report.check(f"table {n} found", False, "not found in ROM")

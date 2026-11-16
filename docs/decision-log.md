@@ -780,3 +780,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** bosses = gyms + E4 only; parse the hack's docs as data; hand-written per-ROM data.
 - **Cost if wrong / revisit when:** if the level-based story order misplaces many areas, derive order from badge/HM gating in the map graph instead.
 - **Refs:** docs/superpowers/specs/2026-11-16-m4-part1-rom-data-design.md
+
+### D-075 · 2026-11-17 · Show table size and named count for species and items
+- **By:** user
+- **Scope:** rom:seaglass-3.0-b9f4d332 (applies to any expansion ROM with blank ids)
+- **Decision:** `discover_tables` records `named` (ids 1..count-1 with a valid name; id 0 is a placeholder) beside `count` for species and items. `nuz tables` prints `count N (M named)` and the extraction report's Tables section lists `table size` and `named`.
+- **Why:** Seaglass has 1489 species ids but only 502 named; users read 1489 as a Pokédex size. Items: 828 / 827.
+- **Cost if wrong / revisit when:** `count` is still the table size (highest id + 1) that code indexes by; only display changed.
+- **Refs:** pipeline/rom/tables.py, pipeline/cli.py, pipeline/rom/extract/__init__.py, tests/test_species_count.py
