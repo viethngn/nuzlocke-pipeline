@@ -611,3 +611,14 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   - **Not live yet:** `switch` (needs the party-menu discovery), `catch` (needs the `bag` discovery to record `mode_signatures.bag` and the balls pocket, after the rival), `learn_move` and its discovery (at the first real 4-move prompt; discovery stops on the forget screen without pressing), and the A = Yes / B = No yes/no assumption. No tool answers the use_next, nickname or shift prompts yet; Task 9 adds a generic `answer_prompt(yes|no)`. Results carry `new_events`, which nothing persists yet (event log: M5).
   - **Seaglass text** is Gen 3 style. About a dozen modern field phrases aren't in the ROM; they're kept as fallbacks, and the ROM's own wording was added.
 - **Refs:** 502db36, a416732, 72323c7, f3a3e29, 3c66810
+
+### D-065 · 2026-11-16 · Battle conditions tracker (Task 8)
+- **By:** claude (implementer choices, controller review with CodeGraph)
+- **Scope:** milestone M3, rom:seaglass-3.0-b9f4d332
+- **Decision:**
+  - `pipeline/battle/conditions.py` is a `ConditionsTracker` that wraps Task 7's FieldTracker. It covers hazards with layers, side and field effects with turns, about 40 volatiles, the turn number, last and first move, and the choice lock. `condition_rules.py` turns them into legal-move blocks, ground and immunity changes, accuracy, an end-of-turn HP line, countdown warnings and switch-in hazard damage. `preview_conditions.py` passes Gravity, Magic Room, Wonder Room and the hazards to @smogon/calc and notes anything it can't model (Ion Deluge, the Sports, the Pledges, G-Max).
+  - All 121 condition phrases were found in Seaglass's battle strings. Steelsurge, the Pledges and G-Max are tracked too, because their phrases exist.
+  - `status2` is fully decoded (22 fields). **The RAM tier is gated on confirmation:** the Seaglass `status2` offset is still inferred, so RAM may add conditions but never delete text-tracked ones, and any disagreement is noted. When text starts a condition that the RAM bit also shows, a `confirm_status2` event is queued. Once one is seen live, the controller marks the offset confirmed in the profile.
+  - The discovery queue and the `--only conditions` resolver handle the clear cases. The bit priors for `gStatuses3` and the rest come from the expansion headers as recalled; a wrong prior only leaves the item pending.
+  - Still unconfirmed live: how the ROM renders its name and side placeholders ("Foe X", "your team"). That gets checked in the exit check.
+- **Refs:** ca693fd, 35d7d91
