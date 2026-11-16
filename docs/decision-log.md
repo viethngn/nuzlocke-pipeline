@@ -301,3 +301,16 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   - Profiles without `gObjectEvents` still load, with elevation 0, facing down and no objects.
 - **Cost if wrong / revisit when:** a read in the middle of a warp can pair the old header with the new grid. The executor re-reads after a map change (Task 6), and this is parked otherwise.
 - **Refs:** commit 3dda44a; verified live: bedroom 9×8, follower detected, facing updates
+
+### D-039 · 2026-11-16 · A* cost model and ledge rules
+- **By:** claude (Task 5 implementer, reviewed)
+- **Scope:** general
+- **Decision:**
+  - Costs: a step is 1, a turn +0.5 (from the second step on, since the starting facing isn't used), tall grass +3 when avoiding grass, an NPC tile +20. The follower is ignored.
+  - Ties break deterministically in the order up, down, left, right.
+  - A jump tile can only be entered in its own direction and lands on the next tile, at cost 2.
+  - Tiles at elevation 0 or 15 keep the current elevation.
+  - A warp, door or arrow-warp goal may be entered despite its collision bit.
+- **Why:** This is spec §11, left to the builder. Live check: bedroom (1,3) → stairs (7,1) gives right×6, up×2, and a wall target gives None.
+- **Cost if wrong / revisit when:** diagonal ledges (JUMP_NORTHEAST etc.) aren't modelled yet; add them if a route needs them.
+- **Refs:** commit 6bfe83b
