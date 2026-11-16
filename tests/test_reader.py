@@ -1,0 +1,142 @@
+import struct
+
+import pytest
+
+from pipeline.rom.charmap import encode_text
+from pipeline.rom.profile import Profile, ProfileError, Symbol
+from pipeline.state.reader import check_rom, read_state
+from tests.helpers.mon_builder import build_party_mon
+
+SB1, SB2 = 0x02025000, 0x02028000
+OVER, BATTLE = 0x08001001, 0x08002001
+FP = bytes(range(64))
+
+
+def sym(addr, size=4):
+    return Symbol(addr=addr, size=size, evidence=["t"])
+
+
+def make_profile(**over):
+    syms = {
+        "gPlayerParty": sym(0x02000000, 600), "gPlayerPartyCount": sym(0x02000300, 1),
+        "gEnemyParty": sym(0x02000400, 600), "gSaveBlock1Ptr": sym(0x03000000),
+        "gSaveBlock2Ptr": sym(0x03000004), "gMain": sym(0x03000100, 1084),
+        "sb1.pos": sym(0, 4), "sb1.location": sym(4, 8), "sb2.playerName": sym(0, 8),
+    }
+    syms.update(over.pop("symbols", {}))
+    return Profile(rom_id="t-rom", sha1="", base="pokeemerald", layout="vanilla", symbols=syms,
+                   mode_signatures={"overworld": OVER, "battle": BATTLE},
+                   fingerprint={"offset": 0x100, "hex": FP.hex()}, **over)
+
+
+class Fake:
+    def __init__(self, count=0, cb2=OVER, party=b"", enemy=b"", rom=FP):
+        self.mem = {}
+        self.trips = 0
+        self.rom = rom
+        w = self.mem
+        w[0x03000000] = struct.pack("<I", SB1)
+        w[0x03000004] = struct.pack("<I", SB2)
+        w[0x02000300] = bytes([count])
+        w[0x02000000] = party.ljust(600, b"\0")
+        w[0x02000400] = enemy.ljust(600, b"\0")
+        w[0x03000100] = struct.pack("<II", 0, cb2)
+        w[SB1] = struct.pack("<HH", 7, 9)
+        w[SB1 + 4] = bytes([3, 5])
+        w[SB2] = encode_text("ABC").split(b"\xff")[0].ljust(7, b"\xff") + b"\xff"
+
+    def _read(self, a, n):
+        if a == 0x08000100:
+            return self.rom
+        for base, data in self.mem.items():
+            if base <= a and a + n <= base + len(data):
+                return data[a - base : a - base + n]
+        raise AssertionError(f"unmapped read {a:#x}+{n}")
+
+    def read_many(self, ranges):
+        self.trips += 1
+        return [self._read(a, n) for a, n in ranges]
+
+    def batch(self, cmds):
+        self.trips += 1
+        out = []
+        for cmd, args in cmds:
+            if cmd == "ping":
+                out.append({"frame": 42})
+            else:
+                out.append([self._read(a, n).hex() for a, n in args["ranges"]])
+        return out
+
+
+def test_empty_party_overworld():
+    st = read_state(Fake(), make_profile())
+    assert st.party == [] and st.mode == "overworld"
+    assert (st.x, st.y, st.map_group, st.map_num, st.frame) == (7, 9, 3, 5, 42)
+    assert st.player_name == "ABC"
+    assert st.enemy_party is None
+
+
+def test_unknown_mode_for_unseen_callback():
+    assert read_state(Fake(cb2=0x08009999), make_profile()).mode == "unknown"
+
+
+def test_garbage_count_is_unknown():
+    st = read_state(Fake(count=200), make_profile())
+    assert st.party == [] and st.mode == "unknown"
+
+
+def test_bad_checksum_slot_passthrough():
+    raw = build_party_mon(checksum_override=0x1234)
+    st = read_state(Fake(count=1, party=raw), make_profile())
+    assert st.party == [{"bad_checksum": True}]
+    assert st.summary()["party"] == [{"bad_checksum": True}]
+
+
+def test_rom_mismatch_refused():
+    with pytest.raises(ProfileError, match="loaded ROM does not match profile t-rom"):
+        check_rom(Fake(rom=bytes(64)), make_profile())
+    check_rom(Fake(), make_profile())
+
+
+def test_rom_no_fingerprint():
+    p = make_profile()
+    p.fingerprint = {}
+    with pytest.raises(ProfileError, match="profile t-rom has no fingerprint"):
+        check_rom(Fake(), p)
+
+
+def test_summary_compact_shape():
+    raw = build_party_mon(nickname="RALTS", hp=19, max_hp=21)
+    st = read_state(Fake(count=1, party=raw), make_profile())
+    m = st.summary()["party"][0]
+    assert set(m) == {"nick", "species", "lv", "hp", "status"}
+    assert m["hp"] == "19/21" and m["nick"] == "RALTS"
+    assert set(st.summary()) == {"frame", "mode", "map", "pos", "player", "party", "enemy"}
+
+
+def test_battle_decodes_enemy_until_empty():
+    enemy = build_party_mon(species=263) + build_party_mon(species=264, personality=0x777)
+    f = Fake(cb2=BATTLE, enemy=enemy)
+    st = read_state(f, make_profile())
+    assert st.mode == "battle" and [m.species for m in st.enemy_party] == [263, 264]
+
+
+def test_degrades_without_optional_symbols():
+    p = make_profile()
+    for n in ("gSaveBlock2Ptr", "gEnemyParty"):
+        del p.symbols[n]
+    st = read_state(Fake(cb2=BATTLE), p)
+    assert st.player_name == "" and st.enemy_party is None
+
+
+def test_missing_required_symbol():
+    p = make_profile()
+    del p.symbols["gMain"]
+    with pytest.raises(ProfileError):
+        read_state(Fake(), p)
+
+
+def test_read_state_two_roundtrips_max():
+    f = Fake(count=1, party=build_party_mon(), cb2=BATTLE, enemy=build_party_mon())
+    read_state(f, make_profile())
+    assert f.trips <= 2
