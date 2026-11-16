@@ -280,3 +280,6 @@
 - **Hidden information (wiki-fair):** the foe's moves, read from RAM during battle, are shown in the preview. Trainer movesets are public in the hack's docs and wild movesets follow from the learnset, so this is information the player could look up. Logged as D-047 when the plan is approved.
 - **Calc generation:** Gen 9 mechanics (crits ×1.5, modern type chart with Fairy), with the physical/special split taken from each ROM move. Revisit if Seaglass's battle config uses an older generation's rules (D-048).
 - **Not in M3:** the code autopilot for trivial battles, the decision packet and critic pass (spec 5.6 / agent-decisions §3), double battles, held-item and terrain effects beyond what the calc infers, Nuzlocke rule checks (M5), and full wiki extraction (M4 builds on Task 2's tables).
+
+## Correction after Task 2 (D-055)
+Seaglass's real layouts override the Global Constraints above: MoveInfo flags are at u32 @0x14 and u32 @0x18 (with an extra bit at 26), `additionalEffects` is @0x24, the type chart is u32 [21][21], and ItemInfo names are 44 bytes. Seaglass's structs are newer than 1.9.3, so every BattlePokemon offset in Task 3 must be confirmed live.
