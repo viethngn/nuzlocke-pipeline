@@ -208,13 +208,32 @@ local next_client = 0
 local queue = {}        -- pending jobs, arrival order
 local current           -- job being run (waiting on a deferred op)
 
+local drop_client  -- forward declaration (used by flush)
+
+-- Non-blocking sockets may accept only part of a large reply; keep the rest in
+-- client.out and retry from the frame callback until it is all written.
+local function flush(client)
+    while clients[client.id] and #client.out > 0 do
+        local n, err = client.sock:send(client.out)
+        if type(n) == "number" and n > 0 then
+            client.out = client.out:sub(n + 1)
+        elseif n == 0 or err == socket.ERRORS.AGAIN or (type(n) == "number" and n == -socket.ERRORS.AGAIN) then
+            return
+        else
+            drop_client(client)
+            return
+        end
+    end
+end
+
 local function send(client, obj)
     if not clients[client.id] then return end
     local ok, line = pcall(json.encode, obj)
     if not ok then
         line = json.encode({ id = obj.id, ok = false, error = "encode failed: " .. tostring(line) })
     end
-    client.sock:send(line .. "\n")
+    client.out = client.out .. line .. "\n"
+    flush(client)
 end
 
 local function finish(job, ok, payload, index)
@@ -270,7 +289,7 @@ local function pump()
     end
 end
 
-local function drop_client(client)
+drop_client = function(client)
     if not clients[client.id] then return end
     clients[client.id] = nil
     local kept = {}
@@ -327,6 +346,9 @@ local function on_received(client)
 end
 
 callbacks:add("frame", function()
+    for _, cl in pairs(clients) do
+        if #cl.out > 0 then flush(cl) end
+    end
     if current and current.op then
         local ok, done, res = pcall(current.op.tick)
         if not ok then
@@ -363,7 +385,7 @@ server:add("received", function()
     local sock = server:accept()
     if not sock then return end
     next_client = next_client + 1
-    local client = { id = next_client, sock = sock, buf = "" }
+    local client = { id = next_client, sock = sock, buf = "", out = "" }
     clients[client.id] = client
     sock:add("received", function() on_received(client) end)
     sock:add("error", function() drop_client(client) end)
