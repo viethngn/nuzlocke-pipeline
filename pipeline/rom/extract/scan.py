@@ -10,9 +10,9 @@ import re
 import struct
 from collections import Counter
 
-from pipeline.rom.extract.items import is_tm, item_name, tm_moves
+from pipeline.rom.extract.items import is_tm, tm_moves
 from pipeline.rom.extract.script import (
-    Cmd, createmon_extra_len, find_std_scripts, load_cmds, walk,
+    Cmd, FLOW_STOP, createmon_extra_len, decode_at, find_std_scripts, load_cmds, walk,
 )
 from pipeline.rom.tables import _addr
 from pipeline.world.rom_image import ROM_BASE, RomError, RomImage
@@ -39,6 +39,7 @@ TABLE_MAX = 64
 STD_OBTAIN_ITEM, STD_FIND_ITEM = 0, 1
 VAR_ITEM, VAR_AMOUNT = 0x8000, 0x8001
 LOOKBACK = 48                                    # bytes before a createmon to look for var setters
+SUSPECT_LOOKAHEAD = 4                          # commands after a native that must decode
 FLAG_LOOKAHEAD = 12                              # commands after a giveitem searched for setflag
 MART_MAX = 128
 CREATEMON_RE = re.compile(rb"\x23(....)\x00\x06", re.S)
@@ -62,7 +63,8 @@ def find_createmon_native(rom: RomImage) -> dict | None:
 OBJ_ITEM_NATIVE_RE = re.compile(rb"\x23(....)\x1a\x00\x80\x0d\x80\x1a\x01\x80\x09\x80\x09\x01", re.S)
 OBJ_ITEM_OFF, OBJ_QTY_OFF = 14, 10     # trainerRange_berryTreeId holds the item; low nibble of +10 the quantity
 THUMB_LDRH_R2_R3_0E, THUMB_LDRB_R3_R3_0A = 0x89DA, 0x7A9B
-ITEMS_COUNT = 0x33C                    # the native's `item >= 828 -> 1` bound
+THUMB_MOVS_R1 = 0x2100                 # movs r1,#imm8 ; followed by lsls r1,r1,#2 (0x0089)
+THUMB_LSLS_R1_2 = 0x0089
 
 
 def find_object_item_native(rom: RomImage) -> dict | None:
@@ -77,7 +79,10 @@ def find_object_item_native(rom: RomImage) -> dict | None:
             continue
         code = struct.unpack("<32H", rom.bytes_at(ptr - 1, 64))
         if THUMB_LDRH_R2_R3_0E in code and THUMB_LDRB_R3_R3_0A in code:
-            return {"addr": ptr, "evidence": [
+            bound = next((((code[i] & 0xFF) << 2) for i in range(len(code))
+                          if code[i] & 0xFF00 == THUMB_MOVS_R1 and THUMB_LSLS_R1_2 in code[i + 1:]), None)
+            return {"addr": ptr, "item_bound": bound, "evidence": [
+                f"the native bounds the item id at {bound} (`item >= bound -> 1`)",
                 f"script at {ROM_BASE + m.start():#010x}: callnative {ptr:#010x} then setorcopyvar "
                 "0x8000<-VAR_RESULT, 0x8001<-0x8009, callstd STD_FIND_ITEM; the native loads "
                 "u16 @0xE and u8 @0xA of the object template (item, quantity nibble)"]}
@@ -111,12 +116,14 @@ class Scanner:
         self.createmon = cm_addr
         on = rt.get("object_item_native")
         self.obj_item_native = _addr(on["addr"]) if on else None
+        self.item_bound = on.get("item_bound") if on else None
         self.trainers = {t["id"]: t for t in ctx.data.get("trainers", [])}
         self.tm = tm_moves(ctx.rom, ctx.tables) if "items" in rt else {}
         self.events: list[dict] = []
         self.trainer_maps: dict[int, list[str]] = {}
         self.unknown_ops: dict[int, list] = {}      # op -> [addrs set, example (map, addr)]
         self.native_calls: dict[int, list] = {}
+        self.suspect: dict[int, list] = {}          # native -> [places set, example (map, addr)]
         self.bad_ptrs: list[tuple[str, int, str]] = []
         self.errors: list[tuple[str, str]] = []
         self.unresolved: Counter = Counter()
@@ -124,15 +131,13 @@ class Scanner:
 
     # -- naming -------------------------------------------------------------------------
     def _name(self, kind: str, id_: int) -> str | None:
-        if kind == "item":
-            return item_name(self.rom, self.ctx.tables, id_)
         try:
             return getattr(self.ctx.tables, kind)(id_).name.strip() or None
         except Exception:
             return None
 
     def _item(self, item: int, qty: int | None = None) -> dict:
-        d = {"item": item, "item_name": item_name(self.rom, self.ctx.tables, item)}
+        d = {"item": item, "item_name": self._name("item", item)}
         if qty is not None:
             d["quantity"] = qty
         try:
@@ -173,6 +178,38 @@ class Scanner:
                 self.native_calls.setdefault(c.args[0], [set(), (mapid, c.addr)])[0].add(c.addr)
         return res
 
+    def _blocked(self, mapid: str, res, by_addr: dict[int, Cmd]) -> set[int]:
+        """Commands after a native (other than the known createmon / item-ball ones) whose
+        following bytes stop decoding within a few commands: the native probably consumes
+        inline data, so what the walker read after it is not trustworthy. The path is stopped
+        there: the straight-line commands after the native are excluded."""
+        blocked: set[int] = set()
+        for c in res.natives:
+            if c.name not in ("callnative", "gotonative") \
+                    or c.args[0] in (self.createmon, self.obj_item_native):
+                continue
+            pc, bad = c.addr + c.length, False
+            for _ in range(SUSPECT_LOOKAHEAD):
+                d = decode_at(self.rom, pc, self.cmds)
+                if d is None:
+                    bad = True
+                    break
+                if d.name in FLOW_STOP or d.name == "goto":
+                    break
+                pc += d.length
+            if not bad:
+                continue
+            ent = self.suspect.setdefault(c.args[0], [set(), (mapid, c.addr)])
+            ent[0].add(c.addr)
+            pc = c.addr + c.length
+            while pc in by_addr:
+                d = by_addr[pc]
+                blocked.add(pc)
+                if d.name in FLOW_STOP or d.name == "goto":
+                    break
+                pc += d.length
+        return blocked
+
     def _after_flag(self, by_addr: dict[int, Cmd], cmd: Cmd) -> int | None:
         """First setflag on the straight-line path after `cmd` (through conditional branches)."""
         pc = cmd.addr + cmd.length
@@ -204,8 +241,11 @@ class Scanner:
         res = self._walk(m, entry)
         by_addr = {c.addr: c for c in res.cmds}
         mapid = f"{m.group}.{m.num}"
+        blocked = self._blocked(mapid, res, by_addr)
         for c in res.cmds:
             n = c.name
+            if c.addr in blocked:
+                continue
             if n == "trainerbattle":
                 ids = [c.args[1], c.args[3]] if c.args[0] == 13 else [c.args[1]]
                 for tid in ids:
@@ -229,7 +269,7 @@ class Scanner:
                         and pre.name == "callnative" and pre.args[0] == self.obj_item_native
                         and item == 0x800D and qty == 0x8009):
                     item, qty = origin["obj_item"], origin["obj_qty"]
-                    if item >= ITEMS_COUNT:
+                    if self.item_bound and item >= self.item_bound:
                         item = 1
                     self._emit(m, origin, "item_ball", (c.addr,), flag=origin.get("flag"),
                                **self._item(item, qty or 1))
@@ -238,7 +278,8 @@ class Scanner:
                     item = self._var_value(by_addr, s0, item) if item >= 0x4000 else item
                     qty = self._var_value(by_addr, s0, qty) if qty >= 0x4000 else qty
                     if item is None or qty is None:
-                        self.unresolved["item given through a variable"] += 1
+                        bad = s0.args[1] if item is None else s1.args[1]
+                        self.unresolved[f"item/quantity given through unresolved var {bad:#06x}"] += 1
                         continue
                 if c.args[0] == STD_FIND_ITEM and origin["source"] == "object":
                     self._emit(m, origin, "item_ball", (c.addr,), flag=origin.get("flag"),
@@ -286,7 +327,8 @@ class Scanner:
         lv = self._mon_arg(by_addr, c, self.rom.u16(d + 4))
         flags = self.rom.u32(d + 6)
         if sp is None or lv is None:
-            self.unresolved["createmon species/level through a variable"] += 1
+            bad = self.rom.u16(d + 2) if sp is None else self.rom.u16(d + 4)
+            self.unresolved[f"createmon species/level through unresolved var {bad:#06x}"] += 1
             return
         f = {}
         if flags & 1:
@@ -420,7 +462,9 @@ def step_scripts(ctx) -> None:
     for nat, (addrs, (mapid, addr)) in sorted(sc.native_calls.items()):
         r.undecoded("script native", addr,
                     f"callnative {nat:#010x}: {len(addrs)} places; first on map {mapid} "
-                    "(inline data, if any, is not decoded)")
+                    "(inline data, if any, is not decoded)"
+                    + (f"; path stopped at it in {len(sc.suspect[nat][0])} places "
+                       "(following bytes do not decode)" if nat in sc.suspect else ""))
     for mapid, ptr, what in sc.bad_ptrs:
         r.undecoded("map pointer", ptr, f"map {mapid}: {what} outside the ROM")
     for what, n in sorted(sc.unresolved.items()):

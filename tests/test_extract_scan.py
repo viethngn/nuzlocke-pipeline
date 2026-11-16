@@ -215,6 +215,31 @@ def test_scan_unknown_opcode_aggregated():
     assert list(sc.unknown_ops) == [0xFE]
 
 
+def test_scan_native_with_undecodable_tail_stops_path():
+    b = B()
+    nat = 0x08005001
+    # callnative X; then gibberish that does not decode; a badge flag after it must not be emitted
+    b.put(0x300, b"\x23" + struct.pack("<I", nat) + b"\x29" + struct.pack("<H", 0x867) + b"\xfe\xfe\xfe")
+    b.events(objs=[obj(1, 2, 2, 0x300)])
+    sc = S.Scanner(ctx_for(b, [mi(events=EV)]))
+    sc.scan_map(sc.ctx.data["maps"][0])
+    assert sc.events == [] and list(sc.suspect) == [nat]
+    # same native followed by clean commands: events are kept
+    b.put(0x300, b"\x23" + struct.pack("<I", nat) + b"\x29" + struct.pack("<H", 0x867) + b"\x02")
+    sc = S.Scanner(ctx_for(b, [mi(events=EV)]))
+    sc.scan_map(sc.ctx.data["maps"][0])
+    assert [e["badge"] for e in sc.events] == [1] and not sc.suspect
+
+
+def test_scan_unresolved_var_reported_with_id():
+    b = B()
+    b.put(0x300, b"\x23" + struct.pack("<I", CREATEMON) + bytes([0, 6]) + struct.pack("<HHI", 0x800D, 7, 0) + b"\x02")
+    b.events(objs=[obj(1, 2, 2, 0x300)])
+    sc = S.Scanner(ctx_for(b, [mi(events=EV)], createmon=CREATEMON))
+    sc.scan_map(sc.ctx.data["maps"][0])
+    assert sc.events == [] and list(sc.unresolved) == ["createmon species/level through unresolved var 0x800d"]
+
+
 def test_trainer_maps_many_and_none():
     b = B()
     tb = b"\x5c\x00" + struct.pack("<HH", 2, 0) + struct.pack("<II", 0, 0) + b"\x02"   # type 0 trainer 2

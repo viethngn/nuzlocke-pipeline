@@ -16925,7 +16925,7 @@
   "source": "object",
   "script": "0x082B465D",
   "item": 722,
-  "item_name": "????? Case",
+  "item_name": "PokéBlock Case",
   "quantity": 1,
   "flag": 95
  },
@@ -18984,7 +18984,7 @@
   "source": "object",
   "script": "0x082A6FA5",
   "item": 717,
-  "item_name": "?? Box Link",
+  "item_name": "PKMN Box Link",
   "quantity": 1,
   "flag": 627
  },
@@ -26042,7 +26042,7 @@
   "source": "object",
   "script": "0x082B465D",
   "item": 722,
-  "item_name": "????? Case",
+  "item_name": "PokéBlock Case",
   "quantity": 1,
   "flag": 95
  },
