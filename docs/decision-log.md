@@ -721,3 +721,37 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Not done yet:** answering Yes at the nickname prompt and typing the name needs a naming-screen discovery (`mode_signatures.naming`, the keyboard layout and cursor) and a `nickname` tool or `answer_prompt` extension. Until then, `answer_prompt("no")` on a nickname prompt goes against this rule in a real run. M5's rule checks should refuse it there.
 - **Cost if wrong / revisit when:** if the game's name length limit (10 characters in Gen 3) clips a themed name, the agent has to shorten it before typing.
 - **Refs:** pipeline/rom/templates/rules.yaml
+
+### D-071 · 2026-11-16 · UI direction: stream overlay layout, video path, stories, Svelte with ROM sprites
+- **By:** user (answers to the UI research proposal)
+- **Scope:** general, milestone M7 (UI, built after the backend)
+- **Decision:**
+  - **Main stream scene:** layout B modified. mGBA at 6× (1440×960, top-left), captured by OBS. A right column 480 px wide and full height holds a run header (story, attempt, deaths, caught, badges, goal, level cap), then an extended decision card (battle preview numbers, the choice, the reason), then the reasoning feed. Under the game, a 1440×120 team bar. No boss tracker on the overlay.
+  - **No spoilers on the overlay.** Boss teams and encounter tables stay in the management app; the overlay doesn't spend screen area on them.
+  - **Tracker scene** (the auto-filled Nuzlocke list with box and graveyard) and the memorial card on death stay as separate OBS scenes.
+  - **Agent chat source:** structured `decision` events plus a `narrate` MCP tool. Claude Code's session transcript is not shown.
+  - **Video:** OBS window capture of mGBA first. Live frames inside the app (mGBA 0.11 `screenshotToImage`) are a later spike.
+  - **Story = a lineage of attempts** sharing the same rules and nickname theme. The attempt number counts runs within the story.
+  - **Frontend: Svelte** (Vite, TypeScript), served by a FastAPI UI server that tails run files and pushes over WebSocket. The UI uses sprites extracted from the ROM, not external sprite sets.
+- **Why:** The user prefers layout A's game size with B's reasoning focus. ROM sprites match hacks that change or add species, and they avoid fetching third-party art.
+- **Alternatives:** layout A (classic sidebar), layout B with a 5× game and a boss panel, React, showing the raw transcript.
+- **Cost if wrong / revisit when:** if the 480 px column is too narrow for a four-move preview with ranges, shorten the per-move row or move speed and boosts into a second line.
+- **Refs:** UI proposal https://claude.ai/artifact/LAWGGgZ6WBqpd7JwM2efzW; spec §5.12
+
+### D-072 · 2026-11-16 · Backend contracts built UI-ready in M4/M5
+- **By:** claude, approved by the user
+- **Scope:** general, milestones M4 and M5
+- **Decision:** M4 and M5 deliver these, so the UI (M7) needs no backend rework:
+  - A structured `decision` event: `{kind, context, options[{label, numbers}], chosen, reason}`. Battle turns embed the preview they were made on. `battle_turn` and `catch` get an optional `reason`.
+  - A `narrate(text, mood?)` MCP tool writing `narration` events.
+  - `runs/<run>/state.json`, rewritten atomically after every tool call: party with moves and PP, location and area, mode, badges, money, goal, level cap, last event id.
+  - `goal_start` / `goal_end` events from the executor.
+  - `runs/<run>/run.json` `{story, attempt, status, started, ended, rules_hash, nickname_theme}` and `roms/<id>/stories.yaml`. Deaths and catches are derived from events, never stored.
+  - M4 writes `extracted/areas.json` (areas in story order with encounter tables) and `extracted/bosses.json` (ordered, with class, location, level cap and team). The wiki pages are generated from the same files.
+  - M4's sprite export writes `extracted/sprites/` as PNG with a `sprites.json` manifest: front (all animation frames), back, shiny palettes, party-menu icons (both frames), trainer sprites, item icons.
+  - `encounter` events carry `area_id`, method, shiny and the rules verdict; outcomes are `caught | fled | fainted | ran`.
+  - Discovery reports progress to `roms/<id>/discovery.json` and can take answers from a callback other than `input()`. `nuz tables --json`.
+  - Event ids stay monotonic and the log append-only (resumable WebSocket by `?since=`). Event fields that shouldn't go on stream are marked `stream_safe: false`.
+- **Why:** These are cheap while the event log and extractor are being written, and expensive to retrofit. Each one also serves the comic writer or the agent.
+- **Cost if wrong / revisit when:** if M5 finds `state.json` rewrites slow the tool loop, write it only on changes.
+- **Refs:** spec §5.12; D-071

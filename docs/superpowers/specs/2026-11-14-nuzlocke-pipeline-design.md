@@ -284,6 +284,23 @@ One command starts a play session:
 
 `./stop.sh` writes a final save state, flushes the logs and quits mGBA.
 
+### 5.12 UI (M7, built after the backend) and the contracts M4/M5 provide for it
+Direction (D-071; full research and wireframes: https://claude.ai/artifact/LAWGGgZ6WBqpd7JwM2efzW):
+- **Stream overlay:** a transparent 1920×1080 OBS browser source. mGBA is captured by OBS at 6× (1440×960, top-left). A full-height right column 480 px wide holds the run header, the decision card and the reasoning feed. A 1440×120 team bar sits under the game. A tracker scene (auto-filled Nuzlocke list, box, graveyard) and a memorial card on death are separate scenes. Boss teams and encounter tables are not shown on stream.
+- **Management app:** ROMs and onboarding, investigation (discover steps, evidence, questions, tables), extracted data, the wiki, stories and runs, the `rules.yaml` editor, and the event log and chapters.
+- **Stack:** a FastAPI UI server (same uv project, separate from the MCP server) tails run files and pushes snapshot + events over a WebSocket that can resume by event id. Svelte (Vite, TypeScript) client. Sprites come from the ROM. The UI never presses buttons.
+- **Stories:** a story is a lineage of attempts with the same rules and nickname theme; the attempt number counts runs within it.
+
+Contracts M4/M5 deliver so the UI needs no backend rework (D-072):
+- `decision` events `{kind, context, options[{label, numbers}], chosen, reason}`; battle turns embed their preview; `battle_turn` and `catch` take an optional `reason`.
+- A `narrate(text, mood?)` MCP tool writing `narration` events, and `goal_start` / `goal_end` from the executor.
+- `runs/<run>/state.json`, rewritten atomically after every tool call (party with moves and PP, location and area, mode, badges, money, goal, level cap, last event id).
+- `runs/<run>/run.json` `{story, attempt, status, started, ended, rules_hash, nickname_theme}` and `roms/<id>/stories.yaml`. Counts are derived from events.
+- M4: `extracted/areas.json` (story order, encounter tables), `extracted/bosses.json` (ordered, class, location, cap, team), and `extracted/sprites/` PNGs with a `sprites.json` manifest (front frames, back, shiny, party icons, trainers, items).
+- `encounter` events carry `area_id`, method, shiny and the rules verdict; outcomes `caught | fled | fainted | ran`.
+- Discovery writes `roms/<id>/discovery.json` and takes answers through a callback; `nuz tables --json`.
+- Event ids are monotonic; fields not fit for stream are marked `stream_safe: false`.
+
 ## 6. Event log (contract with the script writer)
 
 `roms/<id>/runs/<run>/events.jsonl` is append-only, one JSON object per line:
@@ -358,9 +375,10 @@ Git: the repository tracks code, docs, profiles, extracted data, wikis, run logs
 | **M1 Bridge + onboarding + state** | Lua bridge, client, `start.sh` / `stop.sh`, `onboard-rom` (feature survey), address discovery for Seaglass (checked against the vanilla Emerald fixture), party, position and mode decoding | `./start.sh` brings up a working bridge on 0.10.5 with no manual clicks; Seaglass feature survey confirmed by the user; `get_state` is correct on live Seaglass (party decrypted, position updates when walking) |
 | **M2 Moving around** | Live grid read, A*, `walk_to`, dialogue handler, interrupts, following-Pokémon handling | Walks from the truck to Birch's lab and to Route 101 tall grass with zero screenshots |
 | **M3 Battle + calc** | Calc service in expansion mechanics mode, battle decode, `battle_turn` / `preview`, catch | Wins the first rival fight; calc numbers match the Showdown website for the same sets |
-| **M4 ROM extraction + wiki** | Expansion-format extractor and map-script scan, the six reference wiki pages, level caps from trainer data (checked against Seaglass's own caps) | Seaglass wiki pages match Seaglass's documentation and in-game checks on spot checks |
-| **M5 Nuzlocke + log** | Rules engine (with level caps), event log, 5-chapter split, save-state policy, `ask_user`, `travel_to` across maps | Plays to badge 1 under Nuzlocke rules with a complete log split into 5 chapters |
+| **M4 ROM extraction + wiki** | Expansion-format extractor and map-script scan, the six reference wiki pages, level caps from trainer data (checked against Seaglass's own caps); `areas.json`, `bosses.json`, sprite export with manifest, `tables --json`, discovery progress file (§5.12) | Seaglass wiki pages match Seaglass's documentation and in-game checks on spot checks |
+| **M5 Nuzlocke + log** | Rules engine (with level caps), event log, 5-chapter split, save-state policy, `ask_user`, `travel_to` across maps; `decision`/`narration`/goal events, `narrate` tool, `state.json`, `run.json` and stories, encounter verdicts (§5.12) | Plays to badge 1 under Nuzlocke rules with a complete log split into 5 chapters |
 | **M6 Generality** | Discovery for a FireRed-based CFRU hack (e.g. Unbound) | Onboarding plus M1–M2 checks pass |
+| **M7 UI** | After the backend (§5.12): UI server and stream overlay, then tracker and memorial scenes, then the management app, then wiki/event-log views and the in-app video spike | A replayed run drives the overlay in OBS with no manual input |
 
 Then a full Seaglass Nuzlocke run, and more hacks after that.
 
