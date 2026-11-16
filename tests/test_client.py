@@ -159,3 +159,50 @@ def test_paths_screenshot_state(make):
     c.save_state(Path("/tmp/s.ss0"))
     c.load_state(Path("/tmp/s.ss0"))
     assert [r["cmd"] for r in fb.requests] == ["screenshot", "save_state", "load_state"]
+
+
+def _resetting(make, reset_cmd=None, always=False):
+    state = {"reset": 0}
+
+    def h(r):
+        cmds = [r["cmd"]] if "cmd" in r else [b["cmd"] for b in r["batch"]]
+        hit = reset_cmd is None or reset_cmd in cmds
+        if hit and (always or state["reset"] == 0):
+            state["reset"] += 1
+            raise ConnectionResetError  # kills this handler thread -> socket closes, no reply
+        return ok(r, ["00"] if "cmd" in r else [{"frame": 1}])
+
+    return make(h)
+
+
+def test_read_retries_once_after_reset(make):
+    fb, c = _resetting(make)
+    assert c.read(0x100, 1) == b"\x00"
+    assert len(fb.requests) == 2
+
+
+def test_sync_batch_retries_once(make):
+    fb, c = _resetting(make)
+    assert c.batch([("ping", {})]) == [{"frame": 1}]
+    assert len(fb.requests) == 2
+
+
+def test_read_gives_up_after_second_failure(make):
+    fb, c = _resetting(make, always=True)
+    with pytest.raises((BridgeError, ConnectionError)):
+        c.read(0x100, 1)
+    assert len(fb.requests) == 2
+
+
+def test_press_never_retries(make):
+    fb, c = _resetting(make, reset_cmd="press", always=True)
+    with pytest.raises((ConnectionResetError, BridgeError)):
+        c.press([KeyPress(("A",))])
+    assert len([r for r in fb.requests if r["cmd"] == "press"]) == 1
+
+
+def test_deferred_batch_never_retries(make):
+    fb, c = _resetting(make, reset_cmd="advance", always=True)
+    with pytest.raises((ConnectionResetError, BridgeError)):
+        c.batch([("ping", {}), ("advance", {"frames": 1})])
+    assert len(fb.requests) == 1

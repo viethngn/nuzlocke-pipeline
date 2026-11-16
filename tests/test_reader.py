@@ -30,12 +30,12 @@ def make_profile(**over):
 
 
 class Fake:
-    def __init__(self, count=0, cb2=OVER, party=b"", enemy=b"", rom=FP):
+    def __init__(self, count=0, cb2=OVER, party=b"", enemy=b"", rom=FP, sb1=SB1):
         self.mem = {}
         self.trips = 0
         self.rom = rom
         w = self.mem
-        w[0x03000000] = struct.pack("<I", SB1)
+        w[0x03000000] = struct.pack("<I", sb1)
         w[0x03000004] = struct.pack("<I", SB2)
         w[0x02000300] = bytes([count])
         w[0x02000000] = party.ljust(600, b"\0")
@@ -140,3 +140,12 @@ def test_read_state_two_roundtrips_max():
     f = Fake(count=1, party=build_party_mon(), cb2=BATTLE, enemy=build_party_mon())
     read_state(f, make_profile())
     assert f.trips <= 2
+
+
+def test_garbage_saveblock_pointer_unknown():
+    f = Fake(count=2, sb1=0x00000000)
+    st = read_state(f, make_profile())
+    assert st.mode == "unknown"
+    assert st.party == [] and st.enemy_party is None
+    assert (st.x, st.y, st.map_group, st.map_num) == (0, 0, 0, 0)
+    assert f.trips == 1

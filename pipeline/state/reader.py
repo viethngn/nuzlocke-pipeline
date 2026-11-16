@@ -13,6 +13,7 @@ from pipeline.state.pokemon import PARTY_MON_SIZE, Mon, decode_party_mon
 
 Mode = Literal["overworld", "battle", "unknown"]
 ROM_BASE = 0x08000000
+EWRAM_START, EWRAM_END = 0x02000000, 0x02040000
 PARTY_BYTES = 6 * PARTY_MON_SIZE
 
 
@@ -108,6 +109,10 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     if count > 6:
         count = 0
         mode = "unknown"
+
+    if not EWRAM_START <= sb1_base <= EWRAM_END - 8:
+        # Garbage SaveBlock1 pointer (title screen / mid-load): nothing pointer-relative is valid.
+        return GameState(frame=0, mode="unknown", map_group=0, map_num=0, x=0, y=0, party=[])
 
     # Round trip 2: pointer-relative reads (plus the frame counter, in the same trip).
     ranges2 = [(sb1_base + pos.addr, 4), (sb1_base + loc.addr, 2)]
