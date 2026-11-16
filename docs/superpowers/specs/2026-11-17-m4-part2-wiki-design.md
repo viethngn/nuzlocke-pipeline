@@ -1,6 +1,6 @@
 # M4 part 2: per-ROM wiki, `tables --json`, `discovery.json` — design
 
-Status: draft for user approval. Parent: `2026-11-14-nuzlocke-pipeline-design.md` §5.9 (wiki), §5.12 (UI contracts);
+Status: draft for user approval (builder check done 2026-11-17). Parent: `2026-11-14-nuzlocke-pipeline-design.md` §5.9 (wiki), §5.12 (UI contracts);
 part 1: `2026-11-16-m4-part1-rom-data-design.md`. Decisions so far: D-021, D-072, D-074, D-085–D-090.
 
 ## 1. Intent
@@ -113,7 +113,7 @@ waits for an answer and cleared after. The existing `ask` callback stays the way
 
 ## 10. Checks (done bar)
 
-- `nuz wiki seaglass-3.0-b9f4d332` twice in a row gives no diff (deterministic output).
+- `nuz wiki seaglass-3.0-b9f4d332` twice in a row gives byte-identical output (deterministic; dates come from the extraction, not the clock).
 - A hand-written page outside `reference/` survives regeneration, and appears in the backlinks of a page it links.
 - Spot checks: Roxanne's segment page equals `bosses.json`; Beldum's page lists Mossdeep (gift) and not the cheat
   code; the Route 102 items page lists the Potion at (11,15) (D-082); Hm03's item page says Surf, Petalburg City.
@@ -121,7 +121,32 @@ waits for an answer and cleared after. The existing `ask` callback stays the way
 - `tables --json` parses and lists 502 species with names; `discovery.json` shows a run of `--only bag` step by step
   (live, controller).
 
-## 11. Left to the builder
+## 11. Settled after the builder check (my calls unless marked)
+
+- **Inputs.** `nuz wiki` reads `extracted/*.json` plus the ROM through `RomTables` (the ROM is local, like for
+  `nuz extract`): base stats, abilities, evolutions, move data. Move and item **descriptions** are decoded from the
+  ROM by adding `description` to `RomTables.move/item` (MoveInfo description pointer @4; ItemInfo description pointer,
+  found like the D-084 secondaryId fix, relative to the name anchor). Item pocket and TM move come from
+  `pipeline/rom/extract/items.py`.
+- **Generated pages are build output, not tracked.** `wiki/wiki/reference/` is git-ignored and rebuilt by `nuz wiki`
+  (from tracked `extracted/` + the local ROM), like sprites (D-091). This avoids ~3,000 files of churn per re-extraction
+  and keeps copied game text (move/item descriptions) out of git. Tracked: `CLAUDE.md`, `templates/`, `raw/`,
+  `index.md` (its generated block lists sections only, not every page), `log.md`, `conflicts.md`, topic pages.
+  `nuz wiki` writes files only; it never commits.
+- **Data bugs found by the spot checks** in §10 are fixed in the extractor within this plan; anything else part 1
+  left undecoded is shown as "unverified", not chased.
+- **Variants** are the trainers' existing `variant {starter, player_gender}` and the bosses' `rematch` / `placed`
+  fields (D-078, D-080); pages show every variant labelled ("if you chose Torchic (male)").
+- **Backlinks to missing pages** (a topic page links a species page that a re-extraction removed): generation never
+  fails; `wiki/reference/index.md` lists them under "Broken links from topic pages".
+- **The plugin in a subfolder.** Its git calls are `git -C <wiki root>`, which works inside this repo's work tree. The
+  plan includes one real ingest (§7) and one lint run to confirm. The wiki's `CLAUDE.md` tells lint never to edit,
+  move or archive anything under `wiki/reference/`; lint findings about generated pages are ignored, not fixed by hand.
+- **`discovery.json`** wraps each discovery step in `run_discovery`: status before/after, `found` = symbol names the
+  step added to `Found`, `evidence` = those symbols' evidence. No step's own code changes. The live check is the
+  controller's.
+
+## 12. Left to the builder
 
 Module split (`pipeline/rom/wiki/`), page text wording, table formatting, slug collisions (append the id), how much
 of each learnset to show inline vs as a table.
