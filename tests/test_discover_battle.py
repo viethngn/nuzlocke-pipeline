@@ -7,12 +7,14 @@ import pytest
 from pipeline.rom.charmap import encode_text
 from pipeline.rom.discover import (
     EWRAM, IWRAM, Found, find_ball_slots, find_battle_mons, find_battle_text,
-    find_battle_type_flags, find_controller_signature, find_cursor_byte, merge_profile,
+    choose_controller, find_battle_type_flags, find_controller_signature, find_cursor_byte, merge_profile,
     step_bag, step_battle_ram, step_trainer,
 )
 from pipeline.rom.profile import Profile, Symbol, from_dict, to_dict
 from pipeline.state.pokemon import decode_party_mon
 from tests.helpers.mon_builder import build_party_mon
+
+from pipeline.rom.discover.battle import _run_value  # noqa: E402
 
 EW, IW = EWRAM[0], IWRAM[0]
 
@@ -244,6 +246,8 @@ TEXTBUF = 0x02022000
 ACT_CUR, MOVE_CUR = 0x02022100, 0x02022110
 CTRL = 0x03005D70
 X_ACT, Y_MOVE, Z_OPP = 0x0806A001, 0x0806B001, 0x0806C001
+Z_RUN = 0x0806D001
+GMAIN, CB_OVER, CB_BATTLE, CB_STALE = 0x03001000, 0x08001001, 0x08002001, 0x08003001
 
 
 class BattleSim:
@@ -266,6 +270,8 @@ class BattleSim:
         self.iw = bytearray(0x8000)
         self.n_moves = n_moves
         self.phase, self.act, self.mv = "action", 0, 0
+        self.after_run_a = 0          # A presses once RUN was chosen
+        self.since_final_a = None     # frames since the A that ends "Got away safely!"
         self.presses: list[tuple[str, str, int]] = []
         self.ran = False
         self._sync()
@@ -273,15 +279,29 @@ class BattleSim:
     def _sync(self):
         self.ew[ACT_CUR - EW] = self.act
         self.ew[MOVE_CUR - EW] = self.mv
-        struct.pack_into("<II", self.iw, CTRL - IW, X_ACT if self.phase == "action" else Y_MOVE,
-                         Z_OPP)
+        if self.since_final_a is None:
+            cb2 = CB_BATTLE
+        else:   # fade, then a stale dialogue frame, then the overworld
+            cb2 = CB_STALE if self.since_final_a < 100 else CB_OVER
+        if self.since_final_a is not None and 20 < self.since_final_a < 30:
+            cb2 = CB_STALE
+        struct.pack_into("<I", self.iw, GMAIN - IW + 4, cb2)
+        v = Z_RUN if self.ran else X_ACT if self.phase == "action" else Y_MOVE
+        struct.pack_into("<II", self.iw, CTRL - IW, v, Z_OPP)
 
     def advance(self, n):
+        if self.since_final_a is not None:
+            self.since_final_a += n
+            self._sync()
         return 0
 
     def press(self, seq):
         k = seq[0].keys[0]
         self.presses.append((k, self.phase, self.act if self.phase == "action" else self.mv))
+        if self.ran and k == "A":
+            self.after_run_a += 1
+            if self.after_run_a == 2:          # text 1 "Got away safely!" -> second A ends it
+                self.since_final_a = 0
         if self.phase == "action":
             if k == "Right" and self.act % 2 == 0:
                 self.act += 1
@@ -332,6 +352,8 @@ def _out():
     out = Found()
     out.symbols["gPlayerParty"] = Symbol(PARTY, 600, ["t"])
     out.symbols["gEnemyParty"] = Symbol(ENEMY, 600, ["t"])
+    out.symbols["gMain"] = Symbol(GMAIN, 1084, ["t"])
+    out.mode_signatures = {"overworld": CB_OVER, "battle": CB_BATTLE}
     return out
 
 
@@ -357,8 +379,26 @@ def test_step_battle_ram_end_to_end():
     assert out.battle_signatures == {"action_menu": X_ACT, "move_menu": Y_MOVE}
     # it never selects a move, never opens the bag, and ends with RUN
     assert not [p for p in c.presses if p[0] == "A" and p[1] == "move"]
-    assert [p for p in c.presses if p[0] == "A"] == [("A", "action", 0), ("A", "action", 3)]
-    assert c.ran
+    # FIGHT, RUN, then two A presses on the "Got away safely!" text (never earlier)
+    assert [p for p in c.presses if p[0] == "A"] == [("A", "action", 0)] + [("A", "action", 3)] * 3
+    assert c.ran and c.after_run_a == 2 and "run" not in out.pending
+
+
+def test_step_battle_ram_does_not_stop_on_the_stale_dialogue_frame_and_reports_failure():
+    c = BattleSim()
+    c.after_run_a = -100                     # the text never ends: overworld never arrives
+    out = _out()
+    assert not step_battle_ram(c, lambda q: "", "expansion", Tables(), out)
+    assert "not stable" in out.pending["run"]
+    assert c.presses.count(("A", "action", 3)) == 1 + 5      # RUN + at most 5 text presses
+
+
+def test_step_battle_ram_run_needs_gmain_to_confirm_exit():
+    c = BattleSim()
+    out = _out()
+    del out.symbols["gMain"]
+    assert not step_battle_ram(c, lambda q: "", "expansion", Tables(), out)
+    assert "gMain" in out.pending["run"]
 
 
 def test_step_battle_ram_uses_down_for_three_or_more_moves():
@@ -380,6 +420,69 @@ def test_step_battle_ram_never_presses_a_when_the_cursor_is_unverified():
     assert not ok
     assert "gActionSelectionCursor" in out.pending
     assert not [p for p in c.presses if p[0] == "A"]
+
+
+def test_step_battle_ram_finds_the_what_will_prompt_first():
+    c = BattleSim(with_text=False)
+    t = encode_text("What will TORCHIC do?")
+    c.ew[TEXTBUF - EW:TEXTBUF - EW + len(t)] = t
+    stale = encode_text("Wild MUDKIP appeared!")          # old copy elsewhere must not matter
+    c.ew[TEXTBUF - EW + 0x400:TEXTBUF - EW + 0x400 + len(stale)] = stale
+    out = _out()
+    assert step_battle_ram(c, lambda q: "", "expansion", Tables(), out), out.pending
+    assert out.symbols["gDisplayedStringBattle"].addr == TEXTBUF
+    assert any("What will" in e for e in out.symbols["gDisplayedStringBattle"].evidence)
+    assert any("RUN text" in e for e in out.symbols["gBattlerControllerFuncs"].evidence)
+
+
+def test_controller_run_phase_drops_a_candidate_that_moves_during_run_text():
+    X, Y, Z = 0x080A1001, 0x080A2001, 0x080A3001
+    mk = lambda a, b: _iw({0: a, 4: Z, 16: b, 20: Z})
+    act = [mk(X, X), mk(X, X)]
+    mv = [mk(Y, Y), mk(Y, Y)]
+    assert len(find_controller_signature(act, mv)) == 2
+    run = [mk(0x080A4001, 0x080A5001), mk(0x080A4001, 0x080A5002), mk(0x080A4001, 0x080A5003)]
+    assert find_controller_signature(act, mv, run) == [(IW, X, Y)]
+    assert _run_value(run, IW) == 0x080A4001 and _run_value(run, IW + 16) is None
+    # Z may equal X or Y without hard-failing; and a filter that would empty the list is ignored
+    same = [mk(X, X)] * 3
+    assert len(find_controller_signature(act, mv, same)) == 2
+    drift = [mk(0x080A4001, 0x080A5001), mk(0x080A4002, 0x080A5002)]
+    assert len(find_controller_signature(act, mv, drift)) == 2
+
+
+def test_controller_must_read_x_again_after_leaving_the_move_menu():
+    X, Y, Z = 0x080A1001, 0x080A2001, 0x080A3001
+    mk = lambda a, b: _iw({0: a, 4: Z, 16: b, 20: Z})
+    act = [mk(X, X), mk(X, X)]
+    mv = [mk(Y, Y), mk(Y, Y)]
+    back_in_action = mk(X, Y)           # slot 16 stays in the move-menu value after B
+    assert len(find_controller_signature(act, mv)) == 2
+    assert find_controller_signature(act + [back_in_action], mv) == [(IW, X, Y)]
+
+
+def test_choose_controller_uses_the_prior_else_stays_ambiguous():
+    cands = [(0x03000138, 1, 2), (0x03006848, 1, 2), (0x03007000, 1, 2)]
+    assert choose_controller(cands[:1], None) == cands[0]
+    assert choose_controller(cands, None) is None
+    assert choose_controller(cands, 0x03006840) == cands[1]
+    assert choose_controller(cands, 0x03004000) is None      # nothing near the prior
+
+
+def test_step_battle_ram_lists_every_controller_candidate_when_ambiguous():
+    c = BattleSim()
+    orig = c._sync
+
+    def twin():                                  # a second slot that tracks entry 0 exactly
+        orig()
+        c.iw[0x200:0x208] = c.iw[CTRL - IW:CTRL - IW + 8]
+    c._sync = twin
+    twin()
+    out = _out()
+    assert not step_battle_ram(c, lambda q: "", "expansion", Tables(), out)
+    msg = out.pending["gBattlerControllerFuncs"]
+    assert "2 candidate" in msg and f"0x{IW + 0x200:08X}" in msg and f"X=0x{X_ACT:08X}" in msg
+    assert f"Z=0x{Z_RUN:08X}" in msg
 
 
 def test_step_battle_ram_text_missing_is_pending_not_fatal():
