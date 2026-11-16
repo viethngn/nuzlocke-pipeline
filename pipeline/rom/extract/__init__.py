@@ -1,0 +1,154 @@
+"""`nuz extract`: decode game data from the ROM into roms/<id>/extracted/.
+
+Each step registers in STEPS with the steps it depends on; `--only X` runs X's
+dependencies first. Undecodable things go to `Report.undecoded`, never guessed.
+"""
+from __future__ import annotations
+
+import sys
+from dataclasses import dataclass, field
+from typing import Callable
+
+from pipeline.paths import rom_dir
+from pipeline.rom.extract.output import Report
+from pipeline.rom.profile import Profile, load_profile, save_profile
+from pipeline.rom.tables import RomTables
+from pipeline.world.rom_image import RomImage
+
+ORDER = ["maps", "trainers", "encounters", "scripts", "learnsets", "story"]
+
+
+@dataclass
+class ExtractCtx:
+    rom_id: str
+    rom: RomImage
+    profile: Profile
+    tables: RomTables
+    report: Report
+    data: dict = field(default_factory=dict)
+
+
+@dataclass
+class Step:
+    fn: Callable[[ExtractCtx], None]
+    deps: list[str] = field(default_factory=list)
+
+
+def _step_maps(ctx: ExtractCtx) -> None:
+    from pipeline.rom.extract.maps import list_maps
+    from pipeline.rom.extract.output import write_json
+
+    maps = list_maps(ctx.rom, ctx.profile)
+    ctx.data["maps"] = maps
+    write_json(ctx.rom_id, "maps", [{"group": m.group, "num": m.num, "mapsec": m.mapsec,
+                                     "mapsec_name": m.mapsec_name} for m in maps])
+    names = {m.mapsec_name for m in maps}
+    ctx.report.table("maps", {"count": len(maps),
+                              "evidence": ["map headers read through gMapGroups; mapsec name "
+                                           "from gRegionMapEntries"]})
+    for anchor in ("Littleroot Town", "Route 101"):
+        ctx.report.check(f"map anchor {anchor}", anchor in names)
+    n_names = int(ctx.profile.rom_tables["region_map_names"]["count"])
+    for m in maps:
+        if m.mapsec >= n_names:
+            ctx.report.undecoded("mapsec", m.header_addr + 0x14,
+                                 f"map {m.group}.{m.num} has mapsec {m.mapsec}, past the {n_names}-entry region-map table")
+
+
+def _step_trainers(ctx: ExtractCtx) -> None:
+    from pipeline.rom.extract.trainers import run_trainers_step
+    run_trainers_step(ctx)
+
+
+STEPS: dict[str, Step] = {"maps": Step(_step_maps, deps=[])}
+STEPS["trainers"] = Step(_step_trainers, deps=["maps"])
+from pipeline.rom.extract.encounters import step_encounters  # noqa: E402
+STEPS["encounters"] = Step(step_encounters, deps=["maps"])
+from pipeline.rom.extract.scan import step_scripts  # noqa: E402
+STEPS["scripts"] = Step(step_scripts, deps=["maps", "trainers"])
+from pipeline.rom.extract.story import step_story  # noqa: E402
+STEPS["story"] = Step(step_story, deps=["maps", "trainers", "encounters", "scripts"])
+
+from pipeline.rom.extract.learnsets import step_learnsets  # noqa: E402
+STEPS["learnsets"] = Step(step_learnsets, deps=[])
+
+# Finders for tables the steps need: profile key -> (finder, required)
+def _finders() -> dict[str, Callable]:
+    from pipeline.rom.extract.maps import find_map_groups, find_region_map_names
+    from pipeline.rom.extract.trainers import find_trainer_class_names, find_trainers
+    from pipeline.rom.extract.scan import find_createmon_native, find_object_item_native, find_static_mon_special, find_std
+    return {"map_groups": find_map_groups, "region_map_names": find_region_map_names,
+            "trainers": find_trainers, "trainer_class_names": find_trainer_class_names,
+            "std_scripts": find_std, "createmon_native": find_createmon_native,
+            "object_item_native": find_object_item_native,
+            "static_mon_special": find_static_mon_special}
+
+
+def plan(only: list[str] | None) -> list[str]:
+    """Steps to run, in ORDER, including the dependencies of the ones asked for."""
+    known = [n for n in ORDER if n in STEPS] + [n for n in STEPS if n not in ORDER]
+    wanted = set(known if not only else only)
+    stack = list(wanted)
+    while stack:
+        for d in STEPS[stack.pop()].deps:
+            if d not in wanted:
+                wanted.add(d)
+                stack.append(d)
+    return [n for n in known if n in wanted]
+
+
+def run_extract(rom_id: str, only: list[str] | None) -> int:
+    profile = load_profile(rom_id)
+    if profile.layout != "expansion":
+        print("extraction supports the expansion layout only (M6 adds others)", file=sys.stderr)
+        return 2
+    bad = [n for n in (only or []) if n not in STEPS]
+    if bad:
+        print(f"unknown step(s) {bad}; choose from {', '.join(STEPS)}", file=sys.stderr)
+        return 2
+    roms = sorted((rom_dir(rom_id) / "rom").glob("*.gba"))
+    if not roms:
+        print(f"no .gba in {rom_dir(rom_id) / 'rom'}", file=sys.stderr)
+        return 2
+    rom = RomImage(roms[0])
+    report = Report()
+    missing = []
+    for name, finder in _finders().items():
+        if name not in profile.rom_tables:
+            found = finder(rom, trainers=profile.rom_tables.get("trainers")) \
+                if name == "trainer_class_names" else finder(rom)
+            if found is None:
+                missing.append(name)
+                continue
+            found = dict(found)
+            found["addr"] = f"0x{found['addr']:08X}"
+            profile.rom_tables[name] = found
+    save_profile(profile)
+    for name, t in profile.rom_tables.items():
+        if name in ("map_groups", "region_map_names", "trainers", "trainer_class_names",
+                    "std_scripts", "createmon_native", "object_item_native",
+                    "static_mon_special"):
+            report.table(name, {k: v for k, v in t.items() if k != "groups"}
+                         | ({"groups": len(t["groups"]),
+                             "maps": sum(t["groups"])} if "groups" in t else {}))
+    for name in ("species", "items"):
+        t = profile.rom_tables.get(name)
+        if t and "named" in t:
+            report.table(name, {"table size": t["count"], "named": t["named"]})
+    if missing:
+        for n in missing:
+            report.check(f"table {n} found", False, "not found in ROM")
+        report.write(rom_id)
+        print(f"NOT FOUND: {', '.join(missing)}", file=sys.stderr)
+        return 1
+    ctx = ExtractCtx(rom_id, rom, profile, RomTables(rom, profile), report)
+    failed = False
+    for name in plan(only):
+        try:
+            STEPS[name].fn(ctx)
+        except Exception as e:  # a broken step must not hide the others' results
+            failed = True
+            report.check(f"step {name} ran", False, f"{type(e).__name__}: {e}")
+    path = report.write(rom_id)
+    print(f"wrote {path}")
+    return 1 if failed else 0

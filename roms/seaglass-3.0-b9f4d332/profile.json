@@ -18,14 +18,18 @@
     "species": {
       "addr": "0x088F0780",
       "stride": 208,
-      "count": 387,
+      "count": 1489,
+      "named": 502,
       "evidence": [
         "BULBASAUR@0x088f087c IVYSAUR@+0xd0; entry = name - 0x2c; id 0 = entry - stride",
-        "levelUpLearnset @0x8c, evolutions @0x98: Torchic pointers decode to Scratch,Growl@1 + Ember@6 and a level-16 evolution into the next species; Bulbasaur has Vine Whip"
+        "table size 1489 (highest id + 1), 502 named species; blank names are unused ids",
+        "levelUpLearnset @0x8c, evolutions @0x98: Torchic pointers decode to Scratch,Growl@1 + Ember@6 and a level-16 evolution into the next species; Bulbasaur has Vine Whip",
+        "teachableLearnset @0x90: Torchic pointer to a 0xFFFF-ended move list mostly of TM/HM moves"
       ],
       "fields": {
         "levelUpLearnset": 140,
-        "evolutions": 152
+        "evolutions": 152,
+        "teachableLearnset": 144
       }
     },
     "moves": {
@@ -47,13 +51,15 @@
     "items": {
       "addr": "0x0867E77C",
       "stride": 84,
-      "count": 717,
+      "count": 828,
+      "named": 827,
       "anchors": {
         "POK\u00e9 BALL": 1,
         "GREAT BALL": 2
       },
       "evidence": [
-        "POK\u00e9 BALL@0x0867e7d0 GREAT BALL@+0x54; id 0 is '????????' at 0x0867e77c"
+        "POK\u00e9 BALL@0x0867e7d0 GREAT BALL@+0x54; id 0 is '????????' at 0x0867e77c; count = last valid name (blank names are gaps, PK/MN glyphs are text)",
+        "table size 828 (highest id + 1), 827 named items; blank names are unused ids"
       ]
     },
     "type_chart": {
@@ -62,6 +68,161 @@
       "count": 21,
       "evidence": [
         "21x21 u32 block matching the Gen 9 chart in >=18 rows; Normal->Ghost 0, Fighting->Normal 0x2000"
+      ]
+    },
+    "map_groups": {
+      "addr": "0x08B45148",
+      "groups": [
+        66,
+        5,
+        5,
+        6,
+        7,
+        8,
+        10,
+        7,
+        7,
+        14,
+        8,
+        17,
+        10,
+        23,
+        13,
+        15,
+        15,
+        2,
+        2,
+        2,
+        3,
+        1,
+        1,
+        1,
+        108,
+        61,
+        89,
+        2,
+        1,
+        13,
+        1,
+        1,
+        3,
+        1
+      ],
+      "evidence": [
+        "34 consecutive pointers at 0x08b45148, each to an array of map-header pointers; 528 headers all with a layout pointer (width/height 1..1024) and an events pointer in ROM or 0"
+      ]
+    },
+    "region_map_names": {
+      "addr": "0x08954EDC",
+      "stride": 8,
+      "count": 213,
+      "evidence": [
+        "entry 'LITTLEROOT TOWN' at 0x08954edc followed by 'OLDALE TOWN'; table = 213 valid {x,y,w,h,name*} entries from 0x08954edc; Littleroot is index 0"
+      ]
+    },
+    "trainers": {
+      "addr": "0x0851C8CC",
+      "stride": 36,
+      "count": 855,
+      "evidence": [
+        "ROXANNE@0x0851ee23 BRAWLY@+0x24; entry = name - 0x13; walked back to the all-zero id 0 entry and forward over 855 entries (party pointer in ROM, party size 1..6, clean name)",
+        "layout differs from 1.9.3: aiFlags u32 @0, party ptr @4, items u16[4] @8, class @0x10, music/gender @0x11, pic @0x12, name @0x13 (11 bytes), flags @0x1E (bit0 doubleBattle), partySize @0x20; party mon 32 bytes"
+      ]
+    },
+    "trainer_class_names": {
+      "addr": "0x084C3838",
+      "stride": 16,
+      "count": 66,
+      "evidence": [
+        "ELITE FOUR@0x084c3a28 (class of SIDNEY = 31) LEADER@0x084c3a38 (class of ROXANNE = 32); stride 0x10 = distance / class-id distance; inline strings, 0xFF terminated"
+      ]
+    },
+    "wild_headers": {
+      "addr": "0x08A4E8B8",
+      "stride": 24,
+      "count": 137,
+      "fields": [
+        "land",
+        "water",
+        "rock_smash",
+        "hidden",
+        "fishing"
+      ],
+      "evidence": [
+        "137 entries of 24 bytes {u8 group, u8 num, u16 0, info* x5} from 0x08a4e8b8, each naming a valid map, ending at a group-0xFF terminator; anchor: Route 101 land pointer is a valid 12-slot info; pointer order land, water, rock_smash, hidden, fishing proven by slot counts (5 water, 5 rock smash, 3 hidden, 10 fishing)"
+      ]
+    },
+    "std_scripts": {
+      "addr": "0x0826E614",
+      "count": 11,
+      "evidence": [
+        "11 script pointers at 0x0826e614; entries 2-5 decode to the std msgbox NPC/Sign/Default/YesNo scripts"
+      ]
+    },
+    "createmon_native": {
+      "addr": "0x081F2175",
+      "count": 49,
+      "evidence": [
+        "callnative 0x081f2175 followed by inline side=0 slot=6 in 49 places (next most common: 12)"
+      ]
+    },
+    "object_item_native": {
+      "addr": "0x0814E205",
+      "item_bound": 828,
+      "evidence": [
+        "the native bounds the item id at 828 (`item >= bound -> 1`)",
+        "script at 0x0832e451: callnative 0x0814e205 then setorcopyvar 0x8000<-VAR_RESULT, 0x8001<-0x8009, callstd STD_FIND_ITEM; the native loads u16 @0xE and u8 @0xA of the object template (item, quantity nibble)"
+      ]
+    },
+    "level_caps": {
+      "addr": "0x08690D08",
+      "width": 4,
+      "entries": [
+        {
+          "flag": 2151,
+          "level": 15
+        },
+        {
+          "flag": 2152,
+          "level": 19
+        },
+        {
+          "flag": 2153,
+          "level": 24
+        },
+        {
+          "flag": 2154,
+          "level": 29
+        },
+        {
+          "flag": 2155,
+          "level": 31
+        },
+        {
+          "flag": 2156,
+          "level": 33
+        },
+        {
+          "flag": 2157,
+          "level": 42
+        },
+        {
+          "flag": 2158,
+          "level": 46
+        },
+        {
+          "flag": 2175,
+          "level": 58
+        }
+      ],
+      "evidence": [
+        "8 consecutive (u32 flag, level) pairs starting at the badge flags the badge events set (2151..2158)"
+      ]
+    },
+    "static_mon_special": {
+      "addr": "0x000001E1",
+      "evidence": [
+        "special 0x1e1 follows `setvar 0x8004 species; setvar 0x8005 level; setvar 0x8006 item` in 15 places with 15 distinct species"
       ]
     }
   },
@@ -338,5 +499,109 @@
         "structural: struct BagPosition base = pocket byte 0x0200B0F1 - 5; 2 pocket and 53 cursor candidate(s)"
       ]
     }
+  },
+  "area_order": {
+    "order": [
+      "route-101",
+      "route-103",
+      "route-102",
+      "route-104",
+      "littleroot-town",
+      "rustboro-city",
+      "route-116",
+      "petalburg-woods",
+      "dewford-town",
+      "granite-cave",
+      "pacifidlog-town",
+      "slateport-city",
+      "mauville-city",
+      "rusturf-tunnel",
+      "fiery-path",
+      "route-117",
+      "route-112",
+      "route-113",
+      "route-114",
+      "jagged-pass",
+      "lavaridge-town",
+      "mirage-tower",
+      "mt-chimney",
+      "route-105",
+      "route-108",
+      "abandoned-ship",
+      "new-mauville",
+      "route-106",
+      "route-107",
+      "route-109",
+      "scorched-slab",
+      "route-115",
+      "route-119",
+      "magma-hideout",
+      "altering-cave",
+      "petalburg-city",
+      "route-123",
+      "mossdeep-city",
+      "route-121",
+      "mt-pyre",
+      "shoal-cave",
+      "aqua-hideout",
+      "fortree-city",
+      "route-124",
+      "route-126",
+      "route-129",
+      "route-130",
+      "route-131",
+      "route-133",
+      "route-134",
+      "route-125",
+      "route-127",
+      "route-132",
+      "lilycove-city",
+      "route-128",
+      "seafloor-cavern",
+      "cave-of-origin",
+      "route-111",
+      "route-118",
+      "route-120",
+      "sky-pillar",
+      "sootopolis-city",
+      "safari-zone",
+      "mapsec-87",
+      "desert-underpass",
+      "route-110",
+      "victory-road",
+      "artisan-cave",
+      "ever-grande-city",
+      "meteor-falls",
+      "oldale-town",
+      "fallarbor-town",
+      "verdanturf-town",
+      "route-122",
+      "underwater",
+      "underwater-51",
+      "underwater-52",
+      "underwater-53",
+      "underwater-54",
+      "battle-frontier",
+      "underwater-69",
+      "southern-island",
+      "sealed-chamber",
+      "underwater-79",
+      "island-cave",
+      "desert-ruins",
+      "ancient-tomb",
+      "inside-of-truck",
+      "secret-base",
+      "birth-island",
+      "faraway-island",
+      "marine-cave",
+      "underwater-204",
+      "terra-cave",
+      "underwater-206",
+      "underwater-207",
+      "underwater-208",
+      "navel-rock",
+      "trainer-hill"
+    ],
+    "confirmed": false
   }
 }

@@ -755,3 +755,187 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** These are cheap while the event log and extractor are being written, and expensive to retrofit. Each one also serves the comic writer or the agent.
 - **Cost if wrong / revisit when:** if M5 finds `state.json` rewrites slow the tool loop, write it only on changes.
 - **Refs:** spec §5.12; D-071
+
+### D-073 · 2026-11-16 · Naming-screen support goes into M5, not now and not M7
+- **By:** claude, approved by the user
+- **Scope:** general, milestone M5
+- **Decision:** The `nickname(name)` tool (drive the naming screen, check the name is unique, follow `rules.yaml` `nicknames.theme`) is built in M5 next to the rules engine and `run.json`, not as a side branch before M4 and not in the UI build (M7). Starting point for M5's design: type the name on the in-game keyboard like a player, checking each letter in RAM after every press, rather than writing the nickname into memory. Uniqueness is checked against the party and PC nicknames read from RAM.
+- **Why:** It's a game-driving tool, not UI; the UI only shows names already in the game. M5's exit check (badge 1 under Nuzlocke rules) needs every catch nicknamed (D-070), and M5 brings the run context (`run.json` `nickname_theme`).
+- **Alternatives:** build it now before M4; leave it to M7 (runs before then would break D-070); answer No and write the nickname straight into the party data (simpler, but edits memory instead of playing).
+- **Cost if wrong / revisit when:** until M5, test catches may decline the nickname (as in D-070's test exception). Revisit the keyboard approach if naming-screen discovery proves unreliable on a ROM.
+- **Refs:** spec milestone table (M5); D-070; D-072
+
+## M4 ROM extraction + wiki (2026-11-16)
+
+### D-074 · 2026-11-16 · M4 split in three; part 1 data extraction design approved
+- **By:** user (split, boss list, approval); claude (the calls marked as such in the design)
+- **Scope:** general, milestone M4
+- **Decision:**
+  - M4 is built in three parts: 1 data (trainers, encounters, map-script scan incl. NPC item gifts, item balls, hidden items, shops, TMs, gift/static Pokémon, badges; TM/tutor learnsets; `areas.json`, `bosses.json`, level caps), 2 wiki pages + `tables --json` + `discovery.json`, 3 sprites.
+  - Part 1 finds tables by ROM anchors like M3 (D-050); the Seaglass PDF is a check, not a source.
+  - Area = map section (the shown location name). Story order estimated from the lowest wild level, `confirmed: false` until the user confirms.
+  - Bosses: gym leaders, Elite Four, Champion, every rival fight, Team Aqua/Magma leaders and admins. Segments one per badge, then per E4 member and Champion; only gym/E4/Champion set caps, other bosses take their segment's cap.
+  - Extraction is per ROM; starter and difficulty variants are all written and tagged; M5 picks per run. `nuz extract` never prompts. Expansion layout only until M6. Unknown script commands and natives are reported, never guessed.
+- **Why:** M5 and the UI read areas, bosses and segments, so their shape is fixed now (D-072). The boss list is the user's choice.
+- **Alternatives:** bosses = gyms + E4 only; parse the hack's docs as data; hand-written per-ROM data.
+- **Cost if wrong / revisit when:** if the level-based story order misplaces many areas, derive order from badge/HM gating in the map graph instead.
+- **Refs:** docs/superpowers/specs/2026-11-16-m4-part1-rom-data-design.md
+
+### D-075 · 2026-11-17 · Show table size and named count for species and items
+- **By:** user
+- **Scope:** rom:seaglass-3.0-b9f4d332 (applies to any expansion ROM with blank ids)
+- **Decision:** `discover_tables` records `named` (ids 1..count-1 with a valid name; id 0 is a placeholder) beside `count` for species and items. `nuz tables` prints `count N (M named)` and the extraction report's Tables section lists `table size` and `named`.
+- **Why:** Seaglass has 1489 species ids but only 502 named; users read 1489 as a Pokédex size. Items: 828 / 827.
+- **Cost if wrong / revisit when:** `count` is still the table size (highest id + 1) that code indexes by; only display changed.
+- **Refs:** pipeline/rom/tables.py, pipeline/cli.py, pipeline/rom/extract/__init__.py, tests/test_species_count.py
+
+### D-076 · 2026-11-17 · `nuz extract` runs steps by dependency; parallel tasks built in worktrees
+- **By:** claude (controller rulings R1, R4, R5 during M4 part 1; the user asked for parallel agents)
+- **Scope:** general, milestone M4
+- **Decision:** Each extraction step declares its dependencies, and `--only X` also runs X's dependencies. A step that raises is recorded as a failed check (exit 1) without hiding the other steps' results. Independent plan tasks ran in parallel git worktrees; they committed code and tests only, and the controller merged them one at a time and regenerated `profile.json` and `extracted/` after each merge.
+- **Why:** Every step can run alone. Generated files would conflict on every merge.
+- **Cost if wrong / revisit when:** if `--only` gets slow, cache earlier steps' outputs instead of re-running them.
+- **Refs:** `pipeline/rom/extract/__init__.py`; `.superpowers/sdd/2026-11-16-m4-part1-rom-data/progress.md`
+
+### D-077 · 2026-11-17 · Species and item tables have blank gaps; counts fixed (supersedes the counts in D-055)
+- **By:** claude (rulings R6, R7; found by Tasks 3 and 5)
+- **Scope:** general (any expansion ROM), rom:seaglass-3.0-b9f4d332
+- **Decision:** A table's count runs to the last valid name. All-zero names are gaps (unused expansion ids), not the end. The table ends at the first garbage name or after 512 blanks in a row (the longest real gap on Seaglass is 288). Names may contain the Gen 3 PK/MN/POKéBLOCK glyphs 0x53–0x59, which the charmap lacks, so they count as text. Seaglass: species 387 → 1489 (502 named), items 717 → 828 (827 named, matching the item-ball code's own bound of 828). The display of both numbers is D-075.
+- **Why:** Species after the gap (Budew 406, Weavile 461, Dudunsparce 1373) were rejected by `RomTables.species()`, so the battle tools (M3) and the trainer/encounter decoding would have failed on them. The items count stopped at "PKMN Box Link".
+- **Cost if wrong / revisit when:** a ROM with a blank run longer than 512 inside the real table would be cut short. Watch the `named` number against the hack's docs.
+- **Refs:** `pipeline/rom/tables.py` (`count_gapped`, `_decode_name`); f29cd22, a2ef18e
+
+### D-078 · 2026-11-17 · Seaglass trainer and wild-encounter layouts
+- **By:** claude (Tasks 2 and 3, controller verified)
+- **Scope:** rom:seaglass-3.0-b9f4d332, general for expansion hacks
+- **Decision:**
+  - **Trainers:** 855 entries of 36 bytes at the ROXANNE/BRAWLY anchor. aiFlags is u32 @0, party @4, items u16[4] @8, class @0x10, name @0x13 (11 bytes), doubleBattle bit0 @0x1E, partySize @0x20. Party mons are 32 bytes. 66 class names, 16 bytes each. There are no separate Hard Mode parties (855 is Emerald's count), so there's no difficulty variant. Every nickname/EV pointer is 0.
+  - **Rival variants:** `variant: {starter: <player's starter>, player_gender}`. The player's starter is read from the rival's starter line (Mudkip line = Torchic player), and rival May = male player, Brendan = female (30 trainers).
+  - **Wild headers:** 137 entries of 24 bytes at 0x08A4E8B8: `{group, num, pad, land, water, rock_smash, hidden, fishing}`. "hidden" is the DexNav 3-slot table, with chance null because its odds aren't stored. Altering Cave (24.106) has 9 headers; all are kept under `variants`.
+  - Rematch trainers have `maps: []`, because their ids are chosen at runtime.
+- **Why:** Anchors decide over 1.9.3 headers (D-050, D-055).
+- **Cost if wrong / revisit when:** default movesets (`computed_moves`) follow the engine rule from memory (skip level 0, drop the oldest move), not checked live. Check them against a trainer whose party has no explicit moves.
+- **Refs:** `pipeline/rom/extract/trainers.py`, `encounters.py`
+
+### D-079 · 2026-11-17 · Map-script scan: how gifts, items and statics are read on Seaglass
+- **By:** claude (Tasks 4 and 5, controller verified; follow-up from the docs check)
+- **Scope:** general, rom:seaglass-3.0-b9f4d332
+- **Decision:**
+  - The opcode table is generated from expansion 1.9.3 `asm/macros/event.inc`. Unknown opcodes stop the path and are reported.
+  - `givemon` = `callnative ScrCmd_createmon` + inline data. The native's address is found as the pointer shared by the `0x23 <ptr> 00 06` sequences.
+  - Seaglass item balls all share one script whose native reads the item from the object template (item u16 @0xE, quantity = low nibble @0xA), confirmed by disassembly.
+  - Scripted legendaries use `setvar 0x8004 species / 0x8005 level / 0x8006 item; special <id>`, then the battle special. That special is found by shape (`rom_tables.static_mon_special`). 21 legendaries are found; Latias/Latios roaming is not decoded (static encounter only).
+  - Variables are resolved backwards along the same path (setvar/copyvar/addvar/`random n` → each outcome with `choice: true`). Anything else is reported as undecoded with its map, address and var.
+  - A path whose next commands after an unknown native fail to decode stops at the native (fires 0 times on Seaglass).
+  - The GameCube cheat-code dispatcher is recognised structurally: naming special + code-compare special + 8 or more compare/branch pairs. Its gifts are tagged `forbidden: "cheat_code"` (34 Pokémon, 8 items) and left out of areas.
+- **Why:** These are the ways Seaglass gives Pokémon and items. The run must never count a cheat-code gift as an encounter.
+- **Cost if wrong / revisit when:** about 19 code-chosen gifts per map in the dispatcher and the Rustboro wishing well stay undecoded, which is fine because they're forbidden or random. A hack with another gift mechanism shows up as undecoded natives in the report.
+- **Refs:** `pipeline/rom/extract/script.py`, `scan.py`, `items.py`; e136514, a39cae1, a2ef18e, d61ead7
+
+### D-080 · 2026-11-17 · Areas, bosses and caps on Seaglass
+- **By:** claude (Task 7, controller verified); boss list by the user (D-074)
+- **Scope:** rom:seaglass-3.0-b9f4d332, general
+- **Decision:**
+  - 99 areas, one per map section.
+  - The story order sorts on `order_level`: the lowest level of the first of land, rock smash, water or super rod. Old/good rod and hidden slots never count, because rod slots are low-level everywhere. It is `confirmed: false` until the user confirms it.
+  - 13 segments; segment k's cap is the k-th gym leader's highest level, which is the "next gym leader" rule. Caps: 15, 19, 24, 29, 31, 33, 42, 46 (gyms), 49, 51, 53, 55 (E4), 58 (Champion).
+  - The ROM's own cap table (u32 flag/level pairs, 0x08690D08, found from the badge flags the gym scripts set) equals all 8 badge caps.
+  - Bosses with no map are `placed: false`. `rematch: true` is set only when a placed boss of the same name and class has a lower level.
+- **Why:** The design (D-074); Seaglass's cap table confirms the computed caps.
+- **Cost if wrong / revisit when:** the level heuristic still puts water-only towns early (surf slots are low-level in Seaglass). If confirming the order takes long, derive it from badge/HM gating in the map graph (D-074's revisit trigger).
+- **Refs:** `pipeline/rom/extract/story.py`; 18382cd, fb3dd0e
+
+### D-081 · 2026-11-17 · TM/HM and tutor moves are one list in Seaglass
+- **By:** claude (Task 6)
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** `teachableLearnset` is at SpeciesInfo +0x90 and is one u16 list. `tm` = the list ∩ the 67 moves the TM/HM items teach (item pocket @45, move @68); `tutor` = the rest.
+- **Why:** Found on Torchic by decoded values.
+- **Refs:** `pipeline/rom/extract/learnsets.py`
+
+### D-082 · 2026-11-17 · M4 part 1 checks pass (docs cross-check and live)
+- **By:** claude (controller)
+- **Scope:** milestone M4, rom:seaglass-3.0-b9f4d332
+- **Decision:** Part 1's checks pass:
+  - **Wild locations:** the Seaglass PDF lists them for 247 species, and the extracted route sets agree for all 247. The 5 first-pass misses were PDF spellings (NidoranF/M, Mime_Jr, "Mt", "Dundunsparce").
+  - **Event Pokémon:** all of the PDF's event Pokémon are found after D-079's fix, except Latias/Latios roaming.
+  - **Live, run-001:** the Route 102 item ball at (11,15) gave "found one Potion", as extracted. Youngster Calvin, Bug Catcher Rick, Youngster Allen and Lass Tiana fought with exactly the extracted species, levels and moves (ids 318, 615, 333, 603).
+  - **Rival:** the M3 rival, May with Mudkip Lv5, is trainer 535 with variant Torchic/male.
+- **Why:** These are the design's §6 done bar.
+- **Refs:** `extraction_report.md`; scratch script `doccheck.py` (not committed)
+
+### D-083 · 2026-11-17 · Extraction report gets a Notes section
+- **By:** claude (final-review fix)
+- **Scope:** milestone M4
+- **Decision:** `Report.note()` adds a "## Notes" section between Checks and Tables. Unplaced bosses move there (rematch copies grouped per name+class with ids and levels, other unplaced bosses one line each), as do "wild variants" entries. The area-order confirmation text now names `order_level` (lowest slot level of the first of land, rock smash, water, super rod).
+- **Why:** About 35 always-PASS lines buried the real checks, and the old order text was out of date.
+- **Refs:** `pipeline/rom/extract/output.py`, `story.py`, `encounters.py`
+
+### D-084 · 2026-11-17 · Item move is read from the item's own struct (name-0x10), not name+0x44
+- **By:** claude (controller-checked bug fix)
+- **Scope:** general (pokeemerald-expansion ItemInfo), rom:seaglass-3.0-b9f4d332
+- **Decision:** `profile.json` `items` is anchored on the NAME field, and the ItemInfo struct starts 0x14 before it (price u32 @-0x14, secondaryId u16 @-0x10). The TM/HM move is now read at name-0x10. The pocket byte (name+45) is after the 44-byte name, so it is inside the item's own struct and stays. Supersedes the item-move offset (+68) in D-081.
+- **Why:** name+0x44 holds the NEXT item's secondaryId: Poké Ball read 600 (Great Ball's price word), Ultra Ball 0 (Master Ball's), Master Ball 20 (Premier Ball's). Every TM/HM was off by one: Hm07 (Pacifidlog Scuba Safari) decoded as Dive though the Seaglass doc says Waterfall. Now Hm01 Cut, Hm02 Fly, Hm03 Surf, Hm04 Strength, Hm05 Flash, Hm06 Rock Smash, Hm07 Waterfall, Hm08 Dive; Tm01 Focus Punch.
+- **Cost if wrong / revisit when:** another ItemInfo field read from a name-anchored entry must use the same -0x14 shift. Any new reader of item fields before the name must go through `ITEM_NAME_ANCHOR_TO_STRUCT`.
+- **Refs:** `pipeline/rom/extract/items.py`, `tests/test_extract_learnsets.py`; regenerated `extracted/script_events.json`, `learnsets.json`
+
+### D-085 · 2026-11-17 · Areas say when each encounter method opens; order by first reach (supersedes the order rule in D-080)
+- **By:** user (approved 2026-11-17), claude (details)
+- **Scope:** general, milestone M4 (`areas.json`)
+- **Decision:**
+  - Each area records `first_segment`: the badge segment in which it is first reached. It is estimated from the highest trainer level on the area's maps and, when there are no trainers, from the lowest walking (land/cave) level: the first segment whose cap is at least that level.
+  - Areas are ordered by `first_segment`, then by that level, then by map-section id. Water and rod slots never affect the order. The order stays `confirmed: false` until the user confirms it.
+  - Each method in an area gets `requires` and `available_from_segment`:
+    - land/cave: nothing, from `first_segment`
+    - water: HM Surf plus its badge
+    - rock_smash: HM Rock Smash plus its badge
+    - old/good/super rod: that rod
+    - hidden: nothing extra
+  - The segment in which an item becomes available is the `first_segment` of the area where the scripts give it. Badge n makes a field move usable from segment n+1.
+  - The HM → badge rule is the Gen 3 one, recorded as a prior in code and marked unverified in the report: Cut 1, Flash 2, Rock Smash 3, Strength 4, Surf 5, Fly 6, Dive 7, Waterfall 8. Seaglass: HMs are usable from the bag with the badge (D1).
+- **Why:** The user pointed out that water encounters need Surf or a rod. Sorting by the lowest slot level put sea towns too early (D-080).
+- **Cost if wrong / revisit when:** if Seaglass changed which badge enables which HM, the availability segments shift. Check it in game when Surf is first used (badge 5 + HM03).
+- **Refs:** `pipeline/rom/extract/story.py`
+
+### D-086 · 2026-11-17 · M5 requirement: the agent chooses the encounter method and when to take it
+- **By:** user
+- **Scope:** milestone M5 (rules engine, agent decisions)
+- **Decision:**
+  - The extraction never picks the method for an area's one encounter. The playing agent chooses land or water, and which rod, based on what the team needs.
+  - It may delay an area's encounter (repel, avoid grass) until a better method opens, e.g. Surf.
+  - It uses the dupes clause deliberately: species lines already caught are rerolled, which raises the odds of the needed species.
+  - M5's rules engine must give the agent, per area and per method that is open now or later: the odds of each species line still new to the run after the dupes clause, and when that method opens (from `areas.json`).
+- **Why:** This is how human Nuzlocke players plan encounters. The user said so when reviewing the area order.
+- **Cost if wrong / revisit when:** if the run's rules say each method is a separate encounter (spec default: fishing and surf are not separate), the odds shown per method stay the same, but the agent may take more than one encounter per area.
+- **Refs:** spec §5.7; D-085
+
+### D-087 · 2026-11-17 · Areas implementation of D-085: data shape and conventions
+- **By:** claude
+- **Scope:** general, milestone M4 (`areas.json`)
+- **Decision:**
+  - Segments are 0-based (bosses.json `index`). Segment k runs until badge k+1 is earned, so badge n is usable from segment n (the segment that starts after badge n). This is D-085's "segment n+1" counted 1-based.
+  - `encounters[method]` and `by_map[map][method]` are now `{slots, requires, available_from_segment}` instead of a bare slot list. `requires` lists `{item, item_name[, move]}` and `{badge}`. A method's segment is the max of the area's `first_segment`, the item's segment and the badge's segment.
+  - An item's segment is the earliest `first_segment` of an area whose maps give it (gift_item, item_ball, shop; forbidden events ignored). HMs are located by the move name the scripts decoded (`tm_move_name`), rods by item name. When none gives the item, `available_from_segment` is null and the report notes it.
+  - `first_segment_basis` is `trainers`, `land` (land/cave slots) or `none` (last segment, sorted after the others in that segment). Replaces `order_level` / `order_method` from D-080.
+  - The HM to badge table is a module constant (Gen 3 prior), and the report says it's unverified.
+- **Why:** D-086: the playing agent chooses methods, so the data must say what each needs and from when, without choosing.
+- **Cost if wrong / revisit when:** a hack that gives a rod or HM in a shop only by id would read as unlocated; the report note shows it.
+- **Refs:** `pipeline/rom/extract/story.py`, `tests/test_extract_story.py`; D-080, D-085, D-086
+
+### D-088 · 2026-11-17 · first_segment basis: no gym/boss maps, highest land level, gym fallback (supersedes the basis in D-085/D-087)
+- **By:** user's controller review, claude (details)
+- **Scope:** general, milestone M4 (`areas.json`)
+- **Decision:**
+  - The trainer basis ignores maps that have a `badge` event or a boss trainer (gym interiors, boss rooms). Their trainers still belong to the area.
+  - The land basis uses the highest land/cave slot max level, the band the area is tuned to, not the lowest.
+  - New basis `gym`: when an area has no other trainers and no land/cave slots, its gym/boss-room trainers set `first_segment`. Without it, an area such as Petalburg City (only Norman's gym, and Surf is given there) fell to the last segment and pushed every Surf-dependent method to segment 12.
+- **Why:** gym trainers put Petalburg and Rustboro too late, and the lowest land level put late areas (Pacifidlog, Fiery Path) in segment 0.
+- **Cost if wrong / revisit when:** Petalburg City is still segment 4 (basis `gym`, Norman). If the story order puts it earlier, confirm the order in profile.json.
+- **Refs:** `pipeline/rom/extract/story.py`, `tests/test_extract_story.py`; D-085, D-087
+
+### D-089 · 2026-11-17 · Area reachability moves to M5's world graph; level estimates stay a draft until then
+- **By:** claude
+- **Scope:** milestones M4 and M5
+- **Decision:** `first_segment` and the area order from levels (D-085, D-088) stay a draft for the user to confirm. M5's `travel_to` builds the cross-map world graph with HM gating (water needs Surf, cut trees, rock smash rocks, boulders, waterfalls). From that graph, M5 recomputes each area's first-reachable segment and the segment each method opens. Levels are only the fallback.
+- **Why:** Levels under the first cap (15) can't tell the segments apart. On Seaglass, Pacifidlog (needs Surf) and Dewford (needs Mr. Briney after badge 1) land in segment 0, and the Super Rod lands in segment 5. The world graph has to be built for `travel_to` anyway.
+- **Cost if wrong / revisit when:** until M5, the agent would read early availability for some areas. Nothing consumes `areas.json` before M5.
+- **Refs:** D-074, D-085, D-088; spec §5.5 (`travel_to`)

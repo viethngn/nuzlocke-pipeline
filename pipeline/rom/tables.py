@@ -287,7 +287,7 @@ class RomTables:
         return addr + id_ * stride, stride
 
     def _text(self, addr: int, n: int) -> str:
-        return _display(decode_text(self.rom.bytes_at(addr, n)))
+        return _display(_decode_name(self.rom.bytes_at(addr, n)))
 
     def species(self, id_: int) -> Species:
         def make():
@@ -296,7 +296,8 @@ class RomTables:
             b = r.bytes_at(a, 6)
             base = dict(zip(("hp", "atk", "def", "spe", "spa", "spd"), b))
             return Species(
-                id_, self._text(a + SPECIES_NAME_OFF, SPECIES_NAME_LEN), base,
+                id_, self._text(a + SPECIES_NAME_OFF, SPECIES_NAME_LEN)
+                if any(r.bytes_at(a + SPECIES_NAME_OFF, SPECIES_NAME_LEN)) else "", base,
                 (r.u8(a + 6), r.u8(a + 7)),
                 (r.u16(a + 0x18), r.u16(a + 0x1A), r.u16(a + 0x1C)),
                 r.u8(a + 8), r.u8(a + 0x12))
@@ -433,9 +434,35 @@ class RomTables:
 
 # -- discovery (used by `nuz tables`) -----------------------------------------------------
 
+MAX_BLANK_RUN = 512
+
+
+LIGATURE_TEXT = {0x53: "PK", 0x54: "MN", 0x55: "Po", 0x56: "ké", 0x57: "Bl", 0x58: "oc", 0x59: "k"}
+_LIGATURES = bytes(LIGATURE_TEXT)     # Gen 3 PK / MN / POKe-BLOCK glyph pieces: real text, no charmap entry
+
+
+def _decode_name(b: bytes) -> str:
+    """decode_text plus the Gen 3 PK / MN / POKeBLOCK glyph pieces (0x53-0x59), which the
+    charmap has no entry for ("PKMN Box Link", "POKEBLOCK Case")."""
+    out, chunk = "", bytearray()
+    for x in b:
+        if x in LIGATURE_TEXT:
+            out += decode_text(bytes(chunk) + b"\xff") if chunk else ""
+            chunk.clear()
+            out += LIGATURE_TEXT[x]
+        else:
+            chunk.append(x)
+            if x == 0xFF:
+                break
+    return out + (decode_text(bytes(chunk)) if chunk else "")
+
+
 def _valid_name(b: bytes) -> bool:
     end = b.find(0xFF)
-    return end > 0 and REPLACEMENT not in decode_text(b[:end + 1])
+    if end <= 0:
+        return False
+    body = bytes(0xBB if x in _LIGATURES else x for x in b[:end + 1])   # 0xBB = 'A'
+    return REPLACEMENT not in decode_text(body)
 
 
 def _find_species_fields(rom: RomImage, found: dict) -> dict | None:
@@ -490,15 +517,51 @@ def discover_tables(rom: RomImage) -> dict:
             n += 1
         return n
 
+    def count_gapped(first_entry: int, stride: int, name_off: int, name_len: int) -> int:
+        """Entries after id 0 up to the last valid name. All-zero names are gaps (expansion
+        leaves unused ids blank), not the end; the table ends at the first garbage name or after
+        MAX_BLANK_RUN blanks in a row (longest real gap on Seaglass is 288; 512 leaves margin)."""
+        n = last = blanks = 0
+        while True:
+            o = first_entry - ROM_BASE + n * stride + name_off
+            if o + name_len > len(data):
+                break
+            name = data[o:o + name_len]
+            if _valid_name(name):
+                last, blanks = n + 1, 0
+            elif not any(name):
+                blanks += 1
+                if blanks > MAX_BLANK_RUN:
+                    break
+            else:
+                break
+            n += 1
+        return last
+
+    def count_named(first_entry: int, stride: int, name_off: int, name_len: int, count: int) -> int:
+        """Entries 1..count-1 with a valid name (id 0 is a placeholder; blanks are unused ids)."""
+        n = 0
+        for i in range(1, count):
+            o = first_entry - ROM_BASE + i * stride + name_off
+            if o + name_len <= len(data) and _valid_name(data[o:o + name_len]):
+                n += 1
+        return n
+
+    def count_species(first_entry: int, stride: int) -> int:
+        return count_gapped(first_entry, stride, SPECIES_NAME_OFF, SPECIES_NAME_LEN)
+
     r = find_name_table(rom, "BULBASAUR", "IVYSAUR", SPECIES_NAME_LEN)
     if r:
         first_name, stride = r
         e0 = first_name - SPECIES_NAME_OFF - stride
+        n_sp = count_species(e0 + stride, stride) + 1
+        named = count_named(e0, stride, SPECIES_NAME_OFF, SPECIES_NAME_LEN, n_sp)
         out["species"] = {"addr": f"0x{e0:08X}", "stride": stride,
-                          "count": count_inline(e0 + stride, stride, SPECIES_NAME_OFF,
-                                                SPECIES_NAME_LEN, 4096) + 1,
+                          "count": n_sp, "named": named,
                           "evidence": [f"BULBASAUR@{first_name:#010x} IVYSAUR@+{stride:#x}; "
-                                       f"entry = name - {SPECIES_NAME_OFF:#x}; id 0 = entry - stride"]}
+                                       f"entry = name - {SPECIES_NAME_OFF:#x}; id 0 = entry - stride",
+                                       f"table size {n_sp} (highest id + 1), {named} named species; "
+                                       "blank names are unused ids"]}
     r = find_pointer_table(rom, "POUND", "KARATE CHOP", "DOUBLE SLAP")
     if r:
         slot, stride = r
@@ -529,11 +592,16 @@ def discover_tables(rom: RomImage) -> dict:
         zero = first_name - stride
         z = rom.bytes_at(zero, ITEM_NAME_LEN)
         if decode_text(z) == "????????":
+            n_it = count_gapped(first_name, stride, 0, ITEM_NAME_LEN) + 1
+            named_it = count_named(zero, stride, 0, ITEM_NAME_LEN, n_it)
             out["items"] = {"addr": f"0x{zero:08X}", "stride": stride,
-                            "count": count_inline(first_name, stride, 0, ITEM_NAME_LEN, 4096) + 1,
+                            "count": n_it, "named": named_it,
                             "anchors": {"POKé BALL": 1, "GREAT BALL": 2},
                             "evidence": [f"POKé BALL@{first_name:#010x} GREAT BALL@+{stride:#x}; "
-                                         f"id 0 is '????????' at {zero:#010x}"]}
+                                         f"id 0 is '????????' at {zero:#010x}; count = last valid name "
+                                         "(blank names are gaps, PK/MN glyphs are text)",
+                                         f"table size {n_it} (highest id + 1), {named_it} named items; "
+                                         "blank names are unused ids"]}
     if "species" in out and "moves" in out:
         fields = _find_species_fields(rom, out)
         if fields:

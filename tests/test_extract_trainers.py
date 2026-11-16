@@ -1,0 +1,181 @@
+import struct
+from types import SimpleNamespace
+
+import pytest
+
+from pipeline.paths import rom_dir
+from pipeline.rom.charmap import encode_text
+from pipeline.rom.extract import ExtractCtx
+from pipeline.rom.extract import trainers as T
+from pipeline.rom.extract.output import Report
+from pipeline.rom.profile import Profile
+from pipeline.world.rom_image import ROM_BASE, RomImage
+
+SEAGLASS = "seaglass-3.0-b9f4d332"
+ROM_FILE = rom_dir(SEAGLASS) / "rom" / "Pokemon Seaglass V3.0.gba"
+needs_rom = pytest.mark.skipif(not ROM_FILE.exists(), reason="Seaglass ROM not present")
+
+TBL, CLS, STRIDE = 0x1000, 0x1800, 16
+
+
+def a(off):
+    return ROM_BASE + off
+
+
+class FakeTables:
+    names = {25: "Pikachu", 4: "Charmander"}
+    learn = {4: [(1, 10), (1, 52), (4, 33), (7, 40), (9, 99)]}
+
+    def species(self, i):
+        return SimpleNamespace(name=self.names[i])
+
+    def move(self, i):
+        return SimpleNamespace(name=f"Move{i}")
+
+    def item(self, i):
+        return SimpleNamespace(name=f"Item{i}")
+
+    def ability(self, i):
+        return SimpleNamespace(name=f"Ability{i}")
+
+    def learnset(self, i):
+        return self.learn.get(i, [])
+
+
+def entry(buf, i, name, cls, party_off, size, items=(), ai=7, flags=0):
+    o = TBL + i * 36
+    struct.pack_into("<II", buf, o, ai, a(party_off) if party_off else 0)
+    struct.pack_into("<4H", buf, o + 8, *(list(items) + [0] * 4)[:4])
+    buf[o + T.T_CLASS] = cls
+    n = encode_text(name)
+    buf[o + T.T_NAME:o + T.T_NAME + len(n)] = n
+    buf[o + T.T_FLAGS] = flags
+    buf[o + T.T_PARTY_SIZE] = size
+
+
+def mon(buf, off, species, level, moves=(), item=0, ability=0, iv=0):
+    struct.pack_into("<III", buf, off, 0, 0, iv)
+    struct.pack_into("<4H", buf, off + 12, *(list(moves) + [0] * 4)[:4])
+    struct.pack_into("<HHH", buf, off + 20, species, item, ability)
+    buf[off + 26] = level
+
+
+def build_bytes(party_ptr_ok=True) -> bytearray:
+    buf = bytearray(0x8000)
+    entry(buf, 1, "ROXANNE", 2, 0x2000 if party_ptr_ok else 0x7FF0, 2, items=(13,), flags=1)
+    entry(buf, 2, "BRAWLY", 2, 0x2100, 1)
+    mon(buf, 0x2000, 25, 10, moves=(33, 45), item=5, ability=9, iv=0x3FFFFFFF)
+    mon(buf, 0x2020, 4, 11)
+    mon(buf, 0x2100, 25, 12)
+    for i, b in enumerate((bytes([0x53, 0x54, 0x00]) + encode_text("TRAINER"),
+                           encode_text("HIKER"), encode_text("LEADER"))):
+        buf[CLS + i * STRIDE:CLS + i * STRIDE + len(b)] = b
+    return buf
+
+
+def ctx_for(buf):
+    prof = Profile("t", "sha", "pokeemerald", "expansion", rom_tables={
+        "trainers": {"addr": a(TBL), "stride": 36, "count": 3},
+        "trainer_class_names": {"addr": a(CLS), "stride": STRIDE, "count": 3}})
+    return ExtractCtx("t", RomImage.from_bytes(bytes(buf)), prof, FakeTables(), Report())
+
+
+def test_find_trainers_synthetic():
+    buf = build_bytes()
+    buf[TBL + T.T_NAME] = 0xFF                        # id 0: the all-zero entry with an empty name
+    found = T.find_trainers(RomImage.from_bytes(bytes(buf)))
+    assert (found["addr"], found["stride"], found["count"]) == (a(TBL), 36, 3)
+    assert found["evidence"]
+
+
+def test_find_trainers_absent():
+    assert T.find_trainers(RomImage.from_bytes(bytes(0x1000))) is None
+
+
+def test_decode_trainer_synthetic():
+    ctx = ctx_for(build_bytes())
+    t = T.decode_trainers(ctx)
+    assert [x["name"] for x in t] == ["", "Roxanne", "Brawly"]
+    r = t[1]
+    assert (r["class"], r["class_name"], r["double"], r["ai_flags"]) == (2, "Leader", True, 7)
+    assert t[0]["class_name"] == "Pkmn Trainer"
+    assert r["items"] == [{"item": 13, "item_name": "Item13"}]
+    assert r["maps"] == [] and r["party_ptr"] == f"0x{a(0x2000):08X}"
+    m0, m1 = r["party"]
+    assert (m0["species"], m0["species_name"], m0["level"]) == (25, "Pikachu", 10)
+    assert m0["moves"] == [33, 45] and m0["move_names"] == ["Move33", "Move45"]
+    assert m0["computed_moves"] is False
+    assert (m0["item"], m0["ability_name"]) == (5, "Ability9")
+    assert m0["ivs"]["hp"] == 31 and m0["ivs"]["spd"] == 31
+    assert m1["computed_moves"] is True and "ivs" not in m1
+    assert m1["moves"] == [52, 33, 40, 99]            # Charmander Lv11: last four of five <= 11
+    assert not ctx.report.undecoded_items
+
+
+def test_default_moves_last_four():
+    ls = [(1, 10), (1, 52), (4, 33), (7, 40), (9, 99), (13, 7)]
+    assert T.default_moves(ls, 10) == [52, 33, 40, 99]
+    assert T.default_moves(ls, 5) == [10, 52, 33]
+    assert T.default_moves([(0, 88), (1, 10)], 20) == [10]      # on-evolution entries are not taught
+
+
+def test_party_bad_pointer_reported():
+    ctx = ctx_for(build_bytes(party_ptr_ok=False))
+    r = T.decode_trainers(ctx)[1]
+    assert r["party"] == [] and r["name"] == "Roxanne"
+    assert [k for k, _, _ in ctx.report.undecoded_items] == ["trainer_party"]
+
+
+def test_bad_mon_reported_and_skipped():
+    buf = build_bytes()
+    buf[0x2020 + 26] = 0                                        # level 0
+    ctx = ctx_for(buf)
+    r = T.decode_trainers(ctx)[1]
+    assert len(r["party"]) == 1
+    assert [k for k, _, _ in ctx.report.undecoded_items] == ["trainer_mon"]
+
+
+def test_rival_variant_tag():
+    assert T._starter_tag([{"species_name": "Mudkip"}]) == "Torchic"
+    assert T._starter_tag([{"species_name": "Torchic"}]) == "Treecko"
+    assert T._starter_tag([{"species_name": "Sceptile"}]) == "Mudkip"
+    assert T._starter_tag([{"species_name": "Pikachu"}]) is None
+
+
+def seaglass_ctx():
+    from pipeline.rom.profile import load_profile
+    from pipeline.rom.tables import RomTables
+    rom = RomImage(ROM_FILE)
+    prof = load_profile(SEAGLASS)
+    for name, fn in (("trainers", T.find_trainers), ("trainer_class_names", T.find_trainer_class_names)):
+        f = dict(fn(rom))
+        f["addr"] = f"0x{f['addr']:08X}"
+        prof.rom_tables[name] = f
+    return ExtractCtx(SEAGLASS, rom, prof, RomTables(rom, prof), Report())
+
+
+@needs_rom
+def test_seaglass_tables_found():
+    rom = RomImage(ROM_FILE)
+    t = T.find_trainers(rom)
+    assert t["stride"] == 36 and t["count"] > 800
+    c = T.find_trainer_class_names(rom)
+    assert c["stride"] == 16 and c["count"] > 40
+
+
+@needs_rom
+def test_seaglass_roxanne_is_leader():
+    ctx = seaglass_ctx()
+    trainers = T.decode_trainers(ctx)
+    rox = [x for x in trainers if x["name"] == "Roxanne"]
+    assert rox and all(x["class_name"] == "Leader" and x["party"] for x in rox)
+    assert not ctx.report.undecoded_items
+
+
+@needs_rom
+def test_seaglass_rival_may_route103():
+    trainers = T.decode_trainers(seaglass_ctx())
+    hits = [x for x in trainers if x["name"] == "May"
+            and [(m["species_name"], m["level"]) for m in x["party"]] == [("Mudkip", 5)]]
+    assert hits and hits[0]["variant"] == {"starter": "Torchic", "player_gender": "male"}
+    assert hits[0]["maps"] == []
