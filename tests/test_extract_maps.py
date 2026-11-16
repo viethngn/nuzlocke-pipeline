@@ -126,7 +126,7 @@ def test_extract_refuses_vanilla_layout(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(ex, "rom_dir", lambda i: tmp_path)
     pm.save_profile(Profile("t", "sha", "pokeemerald", "vanilla"))
     assert ex.run_extract("t", None) == 2
-    assert "expansion" in capsys.readouterr().err
+    assert "extraction supports the expansion layout only (M6 adds others)" in capsys.readouterr().err
 
 
 def test_steps_dependency_order(monkeypatch):

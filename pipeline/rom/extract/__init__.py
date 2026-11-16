@@ -79,8 +79,7 @@ def plan(only: list[str] | None) -> list[str]:
 def run_extract(rom_id: str, only: list[str] | None) -> int:
     profile = load_profile(rom_id)
     if profile.layout != "expansion":
-        print(f"nuz extract supports the expansion layout only; {rom_id} is "
-              f"{profile.layout!r} (vanilla and CFRU layouts come with M6)", file=sys.stderr)
+        print("extraction supports the expansion layout only (M6 adds others)", file=sys.stderr)
         return 2
     bad = [n for n in (only or []) if n not in STEPS]
     if bad:
