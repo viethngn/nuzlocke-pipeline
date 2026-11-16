@@ -19,8 +19,13 @@
       "stride": 208,
       "count": 387,
       "evidence": [
-        "BULBASAUR@0x088f087c IVYSAUR@+0xd0; entry = name - 0x2c; id 0 = entry - stride"
-      ]
+        "BULBASAUR@0x088f087c IVYSAUR@+0xd0; entry = name - 0x2c; id 0 = entry - stride",
+        "levelUpLearnset @0x8c, evolutions @0x98: Torchic pointers decode to Scratch,Growl@1 + Ember@6 and a level-16 evolution into the next species; Bulbasaur has Vine Whip"
+      ],
+      "fields": {
+        "levelUpLearnset": 140,
+        "evolutions": 152
+      }
     },
     "moves": {
       "addr": "0x086D29E0",
