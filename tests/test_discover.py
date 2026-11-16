@@ -264,20 +264,42 @@ def test_find_player_object():
     assert find_player_object(bytes(ew), 12, 9) == [EW + 0x100]
 
 
-def test_find_object_events_player_slot_3():
-    ew = bytearray(0x2000)
+def _clear(buf, off):
+    buf[off + 8: off + 11] = b"\xff\xff\xff"
+
+
+def test_find_object_events_slot_shape():
+    ew = bytearray(0x2000)       # zeros before the array are not well-formed
     a = 0x400
-    _obj(ew, a + 3 * 0x24, 12, 9, sprite=5)
-    ew[0x1000 + 4], ew[0x1000 + 5] = 5, 3
-    assert find_object_events(bytes(ew), EW + a + 3 * 0x24) == (EW + a, EW + 0x1000)
+    for k in range(16):
+        if k != 3:
+            _clear(ew, a + k * 0x24)
+    _obj(ew, a + 3 * 0x24, 12, 9)
+    assert find_object_events(bytes(ew), EW + a + 3 * 0x24) == EW + a
+
+
+def test_find_object_events_rejects_zero_prefix():
+    ew = bytearray(0x2000)
+    p = 0x400
+    struct.pack_into("<I", ew, p, 0xC1800100)              # live-like player flags
+    ew[p + 8] = 0xFF
+    struct.pack_into("<hh", ew, p + 0x10, 19, 16)
+    struct.pack_into("<I", ew, p + 0x24, 0x03000000)       # follower
+    ew[p + 0x24 + 8] = 0xFE
+    struct.pack_into("<hh", ew, p + 0x24 + 0x10, 19, 16)
+    for k in range(2, 16):
+        _clear(ew, p + k * 0x24)
+    assert find_object_events(bytes(ew), EW + p) == EW + p
 
 
 def test_find_object_events_ambiguous_none():
     ew = bytearray(0x2000)
-    _obj(ew, 0x400 + 3 * 0x24, 12, 9, sprite=5)
-    ew[0x1000 + 4], ew[0x1000 + 5] = 5, 3
-    ew[0x1400 + 4], ew[0x1400 + 5] = 5, 3
-    assert find_object_events(bytes(ew), EW + 0x400 + 3 * 0x24) is None
+    p = 0x400
+    _clear(ew, p - 0x24)       # a cleared slot before the player makes A=P-0x24 valid too
+    _obj(ew, p, 12, 9)
+    for k in range(1, 16):
+        _clear(ew, p + k * 0x24)
+    assert find_object_events(bytes(ew), EW + p) is None
 
 
 class MemClient(FakeClient):
@@ -291,9 +313,12 @@ def _world():
     struct.pack_into("<iiI", iw, 0x5DC0 - 0x0, 40, 30, EW + 0x20000)
     struct.pack_into("<II", ew, 0x37318 - 0, lay, ROM + 0x800)
     a = 0x37350
+    for k in range(16):
+        _clear(ew, a + k * 0x24)
+    ew[a + 2 * 0x24 + 8:a + 2 * 0x24 + 11] = bytes(3)
+    ew[a + 3 * 0x24 + 8:a + 3 * 0x24 + 11] = bytes(3)
     _obj(ew, a + 2 * 0x24, 12, 9, sprite=7)
     _obj(ew, a + 3 * 0x24, 12, 10, player=False, local=0xFE)
-    ew[0x37590 + 4], ew[0x37590 + 5] = 7, 2
     return rom, MemClient({EW: bytes(ew), IW: bytes(iw)})
 
 
@@ -308,7 +333,7 @@ def test_step_map_and_objects_write_symbols_with_evidence():
     assert step_objects(c, out, (12, 9))
     assert out.symbols["gObjectEvents"].addr == EW + 0x37350
     assert out.symbols["gObjectEvents"].size == 0x240
-    assert out.symbols["gPlayerAvatar"].addr == EW + 0x37590
+    assert "gPlayerAvatar" not in out.symbols
     assert "[3]" in out.symbols["gObjectEvents"].evidence[0]   # follower slot noted
 
 
