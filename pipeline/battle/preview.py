@@ -1,0 +1,471 @@
+"""Battle preview and decision packets: numbers laid out for the LLM, never a recommendation.
+
+`battle_preview` runs the damage calc for every known move on both sides and adds hit chance,
+secondary effects, turn order and chance to act (pipeline.battle.mechanics). `move_learn_packet`
+and `evolution_packet` lay out what a 5th-move or evolution choice changes. Everything here is
+pure given a `tables` (RomTables-like) and a `calc` object with `.calc(attacker, defender, move,
+field=None)`.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from functools import lru_cache
+from pathlib import Path
+from types import SimpleNamespace
+
+from pipeline.battle.mechanics import (MOVE_EFFECT_NAMES, act_chance, effective_speed, hit_chance,
+                                       norm_move, rules_for, secondary_summary, status_move_check,
+                                       turn_order)
+from pipeline.battle.state import NATURES
+from pipeline.calc.service import CalcError
+from pipeline.rom.tables import CATEGORIES, GEN9_TYPE_CHART, TYPE_NAMES
+
+NAMES_JSON = Path(__file__).resolve().parent.parent / "calc" / "calc_names.json"
+STAT_KEYS = ("hp", "atk", "def", "spe", "spa", "spd")
+# aliases applied to the normalised id before the calc-name lookup
+_ALIASES = {"nidoran♀": "nidoranf", "nidoran♂": "nidoranm"}
+_CALC_STATUS = {"slp", "psn", "brn", "frz", "par", "tox"}
+SCREENS = ("reflect", "light_screen", "aurora_veil", "tailwind", "safeguard", "mist")
+
+
+# -- names ---------------------------------------------------------------------------------------
+
+def _id(s: str) -> str:
+    s = (s or "").lower()
+    if s in _ALIASES:
+        return _ALIASES[s]
+    return re.sub(r"[^a-z0-9]", "", s)
+
+
+@lru_cache(maxsize=1)
+def _calc_names() -> dict[str, dict[str, str]]:
+    raw = json.loads(NAMES_JSON.read_text())
+    return {k: {_id(n): n for n in v} for k, v in raw.items()}
+
+
+def calc_name(kind: str, name: str, known: dict | None = None) -> str | None:
+    """Canonical @smogon/calc name for a ROM display name, or None when calc doesn't know it.
+    `known` ({id: name}) overrides the bundled Gen 9 name list (tests)."""
+    return (known if known is not None else _calc_names()[kind]).get(_id(name))
+
+
+# -- stats ---------------------------------------------------------------------------------------
+
+def nature_mult(nature: str, stat: str) -> float:
+    if nature not in NATURES:
+        return 1.0
+    i = NATURES.index(nature)
+    plus, minus = divmod(i, 5)
+    order = ("atk", "def", "spe", "spa", "spd")
+    if plus == minus:
+        return 1.0
+    return 1.1 if order[plus] == stat else 0.9 if order[minus] == stat else 1.0
+
+
+def calc_stats(base: dict, level: int, ivs: dict, evs: dict, nature: str) -> dict:
+    """Gen 3+ stat formula; reproduces RAM stats from base, IV, EV and nature."""
+    out = {}
+    for k in STAT_KEYS:
+        core = (2 * base[k] + ivs.get(k, 0) + evs.get(k, 0) // 4) * level // 100
+        if k == "hp":
+            out[k] = core + level + 10
+        else:
+            out[k] = int((core + 5) * nature_mult(nature, k))
+    return out
+
+
+# -- bridge: mon / move -> calc request ----------------------------------------------------------
+
+def to_calc_pokemon(mon, tables, *, ivs=None, evs=None, nature=None, known_species=None,
+                    known_abilities=None, known_items=None) -> dict:
+    """PokemonSpec for calc.mjs from a BattleMon. Overrides carry the ROM base stats and the
+    current battle types (D-052); the species-table types are only a fallback."""
+    sp = tables.species(mon.species_id)
+    types = list(mon.types) or [TYPE_NAMES[t] for t in sp.types if t in TYPE_NAMES and t != 10]
+    cname = calc_name("species", sp.name, known_species)
+    spec = {
+        "species": cname or "Mew", "level": mon.level,
+        "nature": nature or mon.nature or "Hardy",
+        "ivs": dict(ivs if ivs is not None else (mon.ivs or {k: 31 for k in STAT_KEYS})),
+        "evs": dict(evs) if evs else {k: 0 for k in STAT_KEYS},
+        "boosts": {k: mon.boosts.get(k, 0) for k in ("atk", "def", "spa", "spd", "spe")},
+        "curHP": mon.hp,
+        "overrides": {"types": types, "baseStats": dict(sp.base)},
+    }
+    if mon.ability:
+        spec["ability"] = calc_name("abilities", mon.ability, known_abilities) or mon.ability
+    if mon.item:
+        spec["item"] = calc_name("items", mon.item, known_items) or mon.item
+    st = (mon.status or {}).get("name")
+    if st in _CALC_STATUS:
+        spec["status"] = st
+    if not cname:
+        spec["fallback"] = True
+    return spec
+
+
+def to_calc_move(move: dict, known_moves=None) -> dict:
+    """MoveSpec: calc name plus ROM overrides (base power when the ROM has one, type, category).
+    Unknown to calc -> Tackle with the overrides and fallback true."""
+    cname = calc_name("moves", move["name"], known_moves)
+    ov = {"type": move["type"], "category": move["category"]}
+    if move.get("power"):
+        ov["basePower"] = move["power"]
+    spec = {"name": cname or "Tackle", "overrides": ov}
+    if not cname:
+        spec["fallback"] = True
+    return spec
+
+
+def type_chart_patch(tables) -> dict:
+    """{Attacker: {Defender: mult}} cells where the ROM chart differs from Gen 9 (empty for
+    Seaglass); pass to CalcService(type_chart=...)."""
+    patch: dict[str, dict] = {}
+    for c in tables.type_chart_diff_vs_gen9():
+        patch.setdefault(c["attacker"], {})[c["defender"]] = c["rom"]
+    return patch
+
+
+# -- field ---------------------------------------------------------------------------------------
+
+def field_source(f: dict | None) -> str:
+    f = f or {}
+    return f.get("source") or ("ram" if f.get("known") else "none")
+
+
+def mechanics_field(f: dict | None) -> dict:
+    """Field as `mechanics` wants it: `known` is true for any source but "none"."""
+    d = dict(f or {})
+    d["side"] = {"you": dict((d.get("side") or {}).get("you") or {}),
+                 "foe": dict((d.get("side") or {}).get("foe") or {})}
+    d["known"] = field_source(f) != "none"
+    return d
+
+
+def calc_field(f: dict | None, attacker_side: str) -> dict:
+    f = f or {}
+    side = f.get("side") or {}
+    other = "foe" if attacker_side == "you" else "you"
+    return {"weather": f.get("weather"), "terrain": f.get("terrain"),
+            "attackerSide": dict(side.get(attacker_side) or {}),
+            "defenderSide": dict(side.get(other) or {})}
+
+
+def _field_summary(f: dict | None) -> dict:
+    f = f or {}
+    side = f.get("side") or {}
+    src = field_source(f)
+    out = {"weather": f.get("weather"), "terrain": f.get("terrain"),
+           "screens": {w: [k for k in SCREENS if (side.get(w) or {}).get(k)] for w in ("you", "foe")},
+           "source": src}
+    if f.get("trick_room"):
+        out["trick_room"] = True
+    if src == "none":
+        out["note"] = "field unknown"
+    return out
+
+
+# -- readable status -----------------------------------------------------------------------------
+
+def status_text(mon) -> str:
+    st, vol = mon.status or {}, mon.volatile or {}
+    parts = []
+    name = st.get("name")
+    if name == "slp":
+        parts.append(f"SLP {st.get('sleep_turns', 0)} turns")
+    elif name == "tox":
+        parts.append(f"TOX {st.get('toxic_counter', 0)}" if st.get("toxic_counter") else "TOX")
+    elif name:
+        parts.append(name.upper())
+    if vol.get("confusion_turns"):
+        parts.append("confused (1–4 turns)")
+    if vol.get("infatuated"):
+        parts.append("infatuated")
+    return ", ".join(parts)
+
+
+# -- preview -------------------------------------------------------------------------------------
+
+def _enrich(move: dict, tables) -> dict:
+    out = dict(move)
+    if move.get("id"):
+        m = tables.move(move["id"])
+        out.update(priority=m.priority, effect_name=m.effect_name, flags=set(m.flags),
+                   secondary=list(m.secondary))
+    return out
+
+
+def _ko_text(ko) -> str | None:
+    if isinstance(ko, dict):
+        return ko.get("text") or None
+    return ko or None
+
+
+def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs: dict | None = None,
+                   player_ivs: dict | None = None) -> dict:
+    """Numbers for both sides' known moves. `player_evs` come from the party Mon (matched by
+    personality); foe EVs are 0 and its IVs/nature come from RAM."""
+    rules = rules or rules_for(getattr(tables, "profile", None))
+    me, foe = state.player, state.foe
+    fld = mechanics_field(state.field)
+    chart = tables.type_chart()
+    specs = {"you": to_calc_pokemon(me, tables, ivs=player_ivs, evs=player_evs),
+             "foe": to_calc_pokemon(foe, tables)}
+    mons = {"you": me, "foe": foe}
+    other = {"you": "foe", "foe": "you"}
+
+    rows: dict[str, list[dict]] = {"you": [], "foe": []}
+    for side in ("you", "foe"):
+        for raw in mons[side].moves:
+            mv = _enrich(raw, tables)
+            row = {"move": raw["name"], "pp": raw["pp"], "_mv": mv}
+            if norm_move(mv)["category"] == "status":
+                row["status"] = True
+            else:
+                cm = to_calc_move(raw)
+                try:
+                    res = calc.calc(specs[side], specs[other[side]], cm, calc_field(state.field, side))
+                    row.update(minPct=res["minPct"], maxPct=res["maxPct"], ko=_ko_text(res.get("koChance")))
+                except CalcError as e:
+                    row["error"] = str(e)
+                if "fallback" in cm or "fallback" in specs[side] or "fallback" in specs[other[side]]:
+                    row["fallback"] = True
+            hit = hit_chance(mons[side], mons[other[side]], mv, fld, rules)
+            act = act_chance(mons[side], rules, mv)
+            row["hit"] = round(hit, 3)
+            if "minPct" in row:
+                row["expected_pct"] = round((row["minPct"] + row["maxPct"]) / 2 * hit * act["p"], 1)
+            rows[side].append(row)
+
+    def assumed(side: str):
+        rs = rows[side]
+        dmg = [r for r in rs if "expected_pct" in r]
+        if dmg:
+            return max(dmg, key=lambda r: r["expected_pct"])
+        usable = [r for r in rs if r["pp"] > 0]
+        return (usable or rs or [None])[0]
+
+    pick = {s: assumed(s) for s in ("you", "foe")}
+    order = turn_order(me, pick["you"]["_mv"] if pick["you"] else None,
+                       foe, pick["foe"]["_mv"] if pick["foe"] else None, fld, rules)
+    first = order["first"]
+    sy, sf = effective_speed(me, "you", fld, rules), effective_speed(foe, "foe", fld, rules)
+    tr = bool(fld.get("trick_room"))
+    speed = "tie" if sy == sf else ("you first" if (sy > sf) != tr else "foe first")
+
+    mv_of = {s: (pick[s]["_mv"] if pick[s] else None) for s in ("you", "foe")}
+    for side in ("you", "foe"):
+        user, target = mons[side], mons[other[side]]
+        moves_first = None if first == "tie" else first == side
+        for row in rows[side]:
+            mv = row.pop("_mv")
+            row["hit"] = round(hit_chance(user, target, mv, fld, rules,
+                                          moves_second=(None if moves_first is None else not moves_first)), 3)
+            if "minPct" in row:
+                act = act_chance(user, rules, mv)
+                row["expected_pct"] = round(
+                    (row["minPct"] + row["maxPct"]) / 2 * row["hit"] * act["p"], 1)
+            if row.get("status"):
+                chk = status_move_check(user, target, mv, fld, rules, target_side=other[side], chart=chart)
+                row["works"], row["why"] = chk["works"], chk["why"]
+            eff = secondary_summary(user, target, mv, rules, fld, user_first=moves_first,
+                                    target_side=other[side])
+            if eff:
+                row["effects"] = eff
+
+    out = {
+        "mine": rows["you"], "theirs": rows["foe"], "speed": speed,
+        "hp": {"you": f"{me.hp}/{me.max_hp}", "foe": f"{foe.hp}/{foe.max_hp}"},
+        "order": order,
+        "assumed_moves": {s: (pick[s]["move"] if pick[s] else None) for s in ("you", "foe")},
+        "act": {s: act_chance(mons[s], rules, mv_of[s])
+                for s in ("you", "foe")},
+        "status": {"you": status_text(me), "foe": status_text(foe)},
+        "field": _field_summary(state.field),
+        "field_known": field_source(state.field) != "none",
+    }
+    return out
+
+
+# -- move-learn and evolution packets --------------------------------------------------------------
+
+DEFENDING_TYPES = [n for i, n in TYPE_NAMES.items() if i not in (10, 20)]
+_SETUP_RE = re.compile(r"^EFFECT_(ATTACK|DEFENSE|SPEED|SPECIAL_ATTACK|SPECIAL_DEFENSE|ACCURACY|EVASION)_UP(_\d)?$")
+_SETUP_NAMES = {"EFFECT_BELLY_DRUM", "EFFECT_BULK_UP", "EFFECT_CALM_MIND", "EFFECT_DRAGON_DANCE",
+                "EFFECT_QUIVER_DANCE", "EFFECT_COIL", "EFFECT_GROWTH", "EFFECT_SHELL_SMASH",
+                "EFFECT_SHIFT_GEAR", "EFFECT_AUTOTOMIZE", "EFFECT_ACUPRESSURE", "EFFECT_GEAR_UP",
+                "EFFECT_GEOMANCY", "EFFECT_NO_RETREAT", "EFFECT_ATTACK_SPATK_UP",
+                "EFFECT_ATTACK_ACCURACY_UP", "EFFECT_CURSE", "EFFECT_SPECIAL_ATTACK_UP_3",
+                "EFFECT_DEFENSE_UP_3"}
+_EVO_METHODS = {1: "friendship", 2: "friendship (day)", 3: "friendship (night)", 4: "level",
+                5: "trade", 6: "trade with item", 7: "item"}
+_RANK = {"immune": 0, "resisted": 1, "neutral": 2, "super_effective": 3}
+
+
+def _view(mon, tables):
+    """BattleMon or party Mon -> {species_id, level, types, stats, moves:[{id, pp}]}."""
+    if hasattr(mon, "species_id"):
+        return SimpleNamespace(species_id=mon.species_id, level=mon.level, types=list(mon.types),
+                               stats=dict(mon.stats), moves=[(m["id"], m["pp"]) for m in mon.moves])
+    sp = tables.species(mon.species)
+    return SimpleNamespace(
+        species_id=mon.species, level=mon.level,
+        types=[TYPE_NAMES[t] for t in sp.types if t in TYPE_NAMES and t != 10],
+        stats=dict(mon.stats),
+        moves=[(m, p) for m, p in zip(mon.moves, mon.pp) if m])
+
+
+def _sec_text(sec: list) -> list[str]:
+    out = []
+    for s in sec:
+        name = MOVE_EFFECT_NAMES.get(s["effect"], f"effect {s['effect']}")
+        who = "self " if s.get("self") else ""
+        out.append(f"{s.get('chance') or 100}% {who}{name}")
+    return out
+
+
+def _move_summary(m, view, pp_cur=None) -> dict:
+    cat = CATEGORIES.get(m.category, "Status")
+    tname = TYPE_NAMES.get(m.type, "???")
+    return {"id": m.id, "name": m.name, "type": tname, "category": cat, "power": m.power,
+            "accuracy": m.accuracy, "pp": f"{m.pp if pp_cur is None else pp_cur}/{m.pp}",
+            "priority": m.priority, "effect": m.effect_name, "secondary": _sec_text(m.secondary),
+            "flags": sorted(m.flags),
+            "stab": cat != "Status" and m.power > 0 and tname in view.types,
+            "uses_stat": {"Physical": "atk", "Special": "spa"}.get(cat)}
+
+
+def coverage(moves: list, chart: dict) -> dict:
+    """Best damaging move per defending type -> buckets of type names (ROM chart)."""
+    dmg = [m for m in moves if m.category != 2 and m.power > 0]
+    out = {"super_effective": [], "neutral": [], "resisted": [], "immune": []}
+    if not dmg:
+        out["note"] = "no damaging moves"
+        return out
+    for d in DEFENDING_TYPES:
+        best = max(chart.get(TYPE_NAMES.get(m.type, "???"), {}).get(d, 1.0) for m in dmg)
+        bucket = "immune" if best == 0 else "resisted" if best < 1 else \
+            "super_effective" if best > 1 else "neutral"
+        out[bucket].append(d)
+    return out
+
+
+def _bucket_of(cov: dict, t: str) -> str:
+    return next(b for b in _RANK if t in cov[b])
+
+
+def _redundant(moves: list) -> list[dict]:
+    out = []
+    for a in moves:
+        for b in moves:
+            if a is not b and a.category != 2 and a.power and a.type == b.type \
+                    and a.category == b.category and a.power < b.power:
+                out.append({"move": a.name, "with": b.name})
+    return out
+
+
+def _is_setup(m) -> bool:
+    return bool(_SETUP_RE.match(m.effect_name) or m.effect_name in _SETUP_NAMES) and m.category == 2
+
+
+def _evo_text(e: dict, tables) -> dict:
+    method = _EVO_METHODS.get(e["method"], f"method {e['method']}")
+    out = {"to": tables.species(e["target"]).name, "method": method, "param": e["param"]}
+    if e["method"] == 4:
+        out["level"] = e["param"]
+    if e["method"] in (6, 7):
+        try:
+            out["item"] = tables.item(e["param"]).name
+        except Exception:
+            pass
+    return out
+
+
+def move_learn_packet(mon, new_move_id: int, tables, rules: dict | None = None, *,
+                      level_cap: int | None = None, notes: list | None = None) -> dict:
+    """Everything needed to choose which move to forget (or skip) when learning `new_move_id`."""
+    v = _view(mon, tables)
+    chart = tables.type_chart()
+    cur = [(tables.move(i), pp) for i, pp in v.moves]
+    new = tables.move(new_move_id)
+    cur_moves = [m for m, _ in cur]
+    base_cov = coverage(cur_moves, chart)
+
+    options = []
+    for label, kept in [(f"forget slot {i}", cur_moves[:i] + [new] + cur_moves[i + 1:])
+                        for i in range(len(cur_moves))] + [("skip", cur_moves)]:
+        cov = coverage(kept, chart)
+        gains, loses = [], []
+        if "note" not in cov and "note" not in base_cov:
+            for t in DEFENDING_TYPES:
+                b0, b1 = _bucket_of(base_cov, t), _bucket_of(cov, t)
+                if _RANK[b1] > _RANK[b0]:
+                    gains.append(f"{t}: {b0}→{b1}")
+                elif _RANK[b1] < _RANK[b0]:
+                    loses.append(f"{t}: {b0}→{b1}")
+        opt = {"option": label, "result": [m.name for m in kept], "coverage": cov,
+               "gains": gains, "loses": loses, "redundant_with": _redundant(kept),
+               "keeps": {"status": any(m.category == 2 and not _is_setup(m) for m in kept),
+                         "setup": any(_is_setup(m) for m in kept),
+                         "priority": any(m.priority > 0 and m.category != 2 for m in kept)}}
+        if label != "skip":
+            opt["forgets"] = cur_moves[int(label.split()[-1])].name
+        options.append(opt)
+
+    upcoming = [{"level": lv, "move": tables.move(mid).name}
+                for lv, mid in tables.learnset(v.species_id) if lv > v.level][:8]
+    evos = [_evo_text(e, tables) for e in tables.evolutions(v.species_id)]
+    if level_cap is not None:
+        for e in evos:
+            if "level" in e:
+                e["within_level_cap"] = e["level"] <= level_cap
+    return {
+        "mon": {"species": tables.species(v.species_id).name, "level": v.level, "types": v.types,
+                "atk": v.stats.get("atk"), "spa": v.stats.get("spa")},
+        "new": _move_summary(new, v),
+        "current": [_move_summary(m, v, pp) for m, pp in cur],
+        "options": options,
+        "upcoming": {"moves": upcoming, "evolutions": evos, "level_cap": level_cap},
+        "notes": notes if notes is not None else ["relearner: unknown"],
+    }
+
+
+def evolution_packet(mon, from_species: int, to_species: int, tables) -> dict:
+    """Before/after for evolving (`allow`) vs `cancel`: stats, types, abilities, moves."""
+    v = _view(mon, tables)
+    a, b = tables.species(from_species), tables.species(to_species)
+    names = lambda ids: [tables.move(i).name for i in ids]  # noqa: E731
+    now = [i for i, _ in v.moves]
+    pre = tables.learnset(from_species)
+    post = tables.learnset(to_species)
+    post_level = {}
+    for lv, mid in post:
+        post_level.setdefault(mid, lv)
+    delayed = []
+    for lv, mid in pre:
+        if lv > v.level and (mid not in post_level or post_level[mid] > lv):
+            delayed.append({"move": tables.move(mid).name, "pre_evo_level": lv,
+                            "evolved_level": post_level.get(mid, "never")})
+    on_evo = [tables.move(mid).name for lv, mid in post if (lv == 0 or lv == v.level) and mid not in now]
+    return {
+        "mon": {"level": v.level},
+        "from": a.name, "to": b.name,
+        "base_stats": {"before": a.base, "after": b.base,
+                       "delta": {k: b.base[k] - a.base[k] for k in a.base},
+                       "bst": [sum(a.base.values()), sum(b.base.values())]},
+        "types": {"before": [TYPE_NAMES[t] for t in a.types if t in TYPE_NAMES and t != 10],
+                  "after": [TYPE_NAMES[t] for t in b.types if t in TYPE_NAMES and t != 10]},
+        "abilities": {"before": [tables.ability(i).name for i in a.abilities if i],
+                      "after": [tables.ability(i).name for i in b.abilities if i]},
+        "moves": {
+            "now": names(now),
+            "pre_evo_learns_later": [{"level": lv, "move": tables.move(mid).name}
+                                     for lv, mid in pre if lv > v.level][:8],
+            "pre_evo_moves_delayed_or_lost": delayed,
+            "gained_on_evolving": on_evo,
+            "evolved_learns_next": [{"level": lv, "move": tables.move(mid).name}
+                                    for lv, mid in post if lv > v.level][:6],
+        },
+    }
