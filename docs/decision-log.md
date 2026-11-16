@@ -236,3 +236,12 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Scope:** general (process)
 - **Decision:** Every decision is appended here as it is made: design choices, rulings, approach-changing fixes and per-ROM findings. Plans tell implementers to report decisions so the main session can log them.
 - **Why:** It's a record for future improvements and for onboarding new ROMs.
+
+## M2 implementation (2026-11-16)
+
+### D-031 · 2026-11-16 · M2 modes are overworld, dialogue, battle and unknown
+- **By:** claude
+- **Scope:** milestone M2
+- **Decision:** M2 detects only overworld, dialogue (script lock), battle and unknown. The spec's `menu` and `transition` modes come later.
+- **Why:** Walking and dialogue only need these four. Fades and menus read as `unknown`, and goal tools refuse to run there.
+- **Cost if wrong / revisit when:** if a start-menu flow or the bag (M3/M5) needs its own mode.
