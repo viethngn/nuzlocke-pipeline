@@ -537,3 +537,16 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** pressing A or B through unknown screens can cancel an evolution, skip a nickname, or answer a learn-move prompt. These are rare but permanent mistakes in a Nuzlocke.
 - **Cost if wrong / revisit when:** a screen that has no known signature stops the run until it's recorded. That's intentional: the first time costs a stop, never a wrong press.
 - **Refs:** plan Task 7
+
+### D-059 · 2026-11-16 · Learning a move over 4 is Claude's reasoned choice, from a decision packet
+- **By:** user (Claude must decide which move to replace, or skip, and reason about it); claude (design)
+- **Scope:** milestone M3 (plan Tasks 6–8), general
+- **Decision:**
+  - At a learn-move prompt, the executor stops and attaches `move_learn_packet`. Each of the 5 options (forget slot 0–3, or skip) gets: the new and current moves' data, STAB and physical/special fit against the mon's Attack and Sp. Atk, the type coverage of the resulting set by the ROM type chart (gains and losses), redundancy, whether a status, setup or priority move is kept, and upcoming level-up moves and evolution.
+  - The code never recommends. Claude reasons over the packet and calls `learn_move(forget, reason)`, and the reason goes to the event log. That follows spec agent-decisions §2, which says Claude picks from a code-built packet.
+  - `learn_move` drives the yes/no box and the forget-move screen by RAM cursors. The screen's callback2 and cursor are discovered live at the first real prompt (`--only learn_move`).
+  - Level-up learnsets and evolutions are read in M3, found by anchor because Seaglass's SpeciesInfo is 0xD0 bytes. That's the part of M4 extraction the packet needs. TM, tutor and egg learnsets stay in M4.
+  - The evolution stop (D-058) gets `evolution_packet`: stats, types and moves before and after.
+- **Why:** In a Nuzlocke, a moveset is hard to undo (a relearner may not exist, and TMs are single-use in Gen 3-style hacks). Losing coverage or the only status move can cost a run.
+- **Cost if wrong / revisit when:** if the packet lacks relearner or TM availability, Claude may undervalue a move it can't get back. Revisit when the M4 wiki adds TM and tutor locations.
+- **Refs:** plan Tasks 6, 7, 8
