@@ -16,8 +16,7 @@ from pipeline.emu.client import BridgeError, BridgeTimeout, EmuClient
 from pipeline.paths import REPO, rom_dir
 
 BRIDGE_LUA = REPO / "pipeline" / "bridge" / "bridge.lua"
-APPLESCRIPT = Path(__file__).resolve().parent / "load_bridge.applescript"
-MGBA_APP = "/Applications/mGBA.app"
+MGBA_DEFAULT = "/Applications/mGBA.app/Contents/MacOS/mGBA"
 SESSION = REPO / ".nuz" / "session.json"
 LOG = REPO / ".nuz" / "mgba.log"
 
@@ -38,6 +37,19 @@ def find_rom(rom_id: str) -> Path:
     if len(roms) != 1:
         raise SystemExit(f"expected exactly one .gba in {d} (found {len(roms)}); unknown rom id {rom_id!r}?")
     return roms[0]
+
+
+def mgba_binary() -> str:
+    return os.environ.get("MGBA", MGBA_DEFAULT)
+
+
+def supports_script_flag(binary: str) -> bool:
+    """mGBA 0.11+ (nightly) has --script; 0.10.x does not."""
+    try:
+        out = subprocess.run([binary, "--help"], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return "--script" in out.stdout + out.stderr
 
 
 def wait_for_bridge(timeout: float = 20.0) -> dict:
@@ -64,19 +76,19 @@ def start(rom_id: str, run_id: str | None, recover: bool) -> None:
         print("recovery load not implemented until M5")
 
     SESSION.parent.mkdir(parents=True, exist_ok=True)
-    mgba = os.environ.get("MGBA")
-    if mgba:
-        with open(LOG, "ab") as log:
-            subprocess.Popen(
-                [mgba, "--script", str(BRIDGE_LUA), str(rom)],
-                stdout=log, stderr=log, start_new_session=True,
-            )
-    else:
-        subprocess.run(["open", "-a", MGBA_APP, "--args", str(rom)], check=True)
-        time.sleep(2.0)
-        subprocess.run(["osascript", str(APPLESCRIPT), str(BRIDGE_LUA)], check=True)
+    mgba = mgba_binary()
+    auto = supports_script_flag(mgba)
+    cmd = [mgba, "--script", str(BRIDGE_LUA), str(rom)] if auto else [mgba, str(rom)]
+    with open(LOG, "ab") as log:
+        subprocess.Popen(cmd, stdout=log, stderr=log, start_new_session=True)
+    if not auto:
+        print(
+            f"{mgba} has no --script flag (mGBA < 0.11). Load the bridge by hand:\n"
+            f"  Tools > Scripting... > File > Load script... > {BRIDGE_LUA}\n"
+            "waiting up to 5 minutes for the bridge..."
+        )
 
-    info = wait_for_bridge()
+    info = wait_for_bridge(20.0 if auto else 300.0)
     SESSION.write_text(json.dumps({
         "rom_id": rom_id,
         "run_id": run_id,
@@ -101,9 +113,7 @@ def stop() -> None:
             print(f"skipping save: {e}")
         finally:
             client.close()
-    subprocess.run(["osascript", "-e", 'quit app "mGBA"'], check=False)
-    if os.environ.get("MGBA"):
-        subprocess.run(["pkill", "-f", "--", f"{os.environ['MGBA']} --script"], check=False)
+    subprocess.run(["pkill", "-f", "--", mgba_binary()], check=False)
     SESSION.unlink(missing_ok=True)
 
 
