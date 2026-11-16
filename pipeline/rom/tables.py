@@ -34,6 +34,9 @@ SPECIES_NAME_OFF = 0x2C      # SpeciesInfo.speciesName
 SPECIES_NAME_LEN = 13
 ABILITY_NAME_LEN = 17
 ITEM_NAME_LEN = 44           # ItemInfo.name; pad bytes are zero
+ITEM_DESC_OFF = -0x08        # ItemInfo.description ptr, relative to the NAME anchor (D-084); confirmed on Potion/Poke Ball
+DESC_MAX = 400               # longest description read
+POCKET_NAMES = {1: "Items", 2: "Poké Balls", 3: "TM/HM", 4: "Berries", 5: "Key Items"}
 
 # MoveInfo (stride is discovered; 0x38 on Seaglass). Offsets confirmed on Seaglass anchors.
 MOVE_EFFECT_OFF = 0x08       # u16
@@ -42,6 +45,7 @@ MOVE_BF2_OFF = 0x0C          # u16: accuracy:7 target:9
 MOVE_PP_OFF = 0x0E           # u8
 MOVE_W1_OFF = 0x14           # u32: priority s4 @0, strikeCount @11-14, crit @15-16, numAdditional @18-19, flags
 MOVE_W2_OFF = 0x18           # u32: dance @0, wind @1, slicing @2, healing @3, ignoresSubstitute @13
+MOVE_DESC_OFF = 0x04         # MoveInfo.description (const u8 *)
 MOVE_ADDL_PTR_OFF = 0x24     # AdditionalEffect *
 W1_FLAGS = {
     "contact": 20, "ignores_protect": 21, "magic_coat": 22, "punching": 25,
@@ -229,6 +233,7 @@ class Move:
     crit_stage: int = 0
     flags: set = field(default_factory=set)
     secondary: list = field(default_factory=list)
+    description: str = ""
 
 
 @dataclass
@@ -241,6 +246,7 @@ class Ability:
 class Item:
     id: int
     name: str
+    description: str = ""
 
 
 def _display(name: str) -> str:
@@ -329,8 +335,16 @@ class RomTables:
                 id_, _display(name), bf1 & 0x1F, bf1 >> 5 & 3, bf1 >> 7,
                 bf2 & 0x7F, r.u8(a + MOVE_PP_OFF), effect,
                 self._effects.get(effect, f"EFFECT_{effect}"), prio, bf2 >> 7,
-                w1 >> 11 & 0xF, w1 >> 15 & 3, flags, secondary)
+                w1 >> 11 & 0xF, w1 >> 15 & 3, flags, secondary,
+                self._described(r.u32(a + MOVE_DESC_OFF)))
         return self._cached(("moves", id_), make)
+
+    def _described(self, ptr: int) -> str:
+        """Text at a description pointer; "" when the pointer is null or outside the ROM."""
+        r = self.rom
+        if not (ROM_BASE <= ptr < ROM_BASE + len(r)):
+            return ""
+        return _decode_name(r.bytes_at(ptr, min(DESC_MAX, ROM_BASE + len(r) - ptr))).strip()
 
     def _species_field(self, name: str) -> int:
         t = self.profile.rom_tables.get("species") or {}
@@ -382,7 +396,8 @@ class RomTables:
     def item(self, id_: int) -> Item:
         def make():
             a, _ = self._check("items", id_)
-            return Item(id_, self._text(a, ITEM_NAME_LEN))
+            return Item(id_, self._text(a, ITEM_NAME_LEN),
+                        self._described(self.rom.u32(a + ITEM_DESC_OFF)))
         return self._cached(("items", id_), make)
 
     def item_id(self, name: str) -> int | None:
@@ -418,6 +433,9 @@ class RomTables:
                                     for d in TYPE_NAMES} for a in TYPE_NAMES}
         return self._cached(("type_chart",), make)
 
+    def tables_json(self) -> dict:
+        return tables_json(self.rom, self.profile)
+
     def type_chart_diff_vs_gen9(self) -> list[dict]:
         """Cells where this ROM's chart differs from the Gen 9 reference."""
         t = self.profile.rom_tables["type_chart"]
@@ -430,6 +448,53 @@ class RomTables:
                                 "rom": raw[a * 21 + d] / 0x1000,
                                 "gen9": GEN9_TYPE_CHART[a][d] / 0x1000})
         return out
+
+
+def tables_json(rom: RomImage, profile: Profile) -> dict:
+    """Read-only export of the decoded tables (named ids only) for UIs: `nuz tables <id> --json`."""
+    from pipeline.rom.extract.items import ITEM_POCKET_OFF, tm_moves
+
+    t = RomTables(rom, profile)
+    rt = profile.rom_tables
+
+    def counts(name: str) -> dict:
+        e = rt.get(name) or {}
+        return {"size": int(e.get("count", 0)), "named": int(e.get("named", 0))}
+
+    out: dict = {"counts": {"species": counts("species"), "items": counts("items")}}
+    out["species"] = [
+        {"id": s.id, "name": s.name, "types": [TYPE_NAMES.get(x, str(x)) for x in s.types],
+         "base": s.base, "abilities": list(s.abilities)}
+        for s in (t.species(i) for i in range(1, t._t("species")[2])) if s.name]
+    moves = []
+    for i in range(1, t._t("moves")[2]):
+        try:
+            m = t.move(i)
+        except (struct.error, IndexError, KeyError):
+            continue
+        if m.name:
+            moves.append({"id": m.id, "name": m.name, "type": TYPE_NAMES.get(m.type, str(m.type)),
+                          "category": CATEGORIES.get(m.category, str(m.category)),
+                          "power": m.power, "accuracy": m.accuracy, "pp": m.pp,
+                          "priority": m.priority, "effect_name": m.effect_name,
+                          "description": m.description})
+    out["moves"] = moves
+    tms = tm_moves(rom, t)
+    addr, stride, _ = t._t("items")
+    items = []
+    for i in range(1, t._t("items")[2]):
+        it = t.item(i)
+        if not it.name:
+            continue
+        pocket = rom.u8(addr + i * stride + ITEM_POCKET_OFF)
+        mv = tms.get(i)
+        items.append({"id": i, "name": it.name, "pocket": POCKET_NAMES.get(pocket, str(pocket)),
+                      "tm_move": t.move(mv).name if mv else None, "description": it.description})
+    out["items"] = items
+    out["abilities"] = [{"id": a.id, "name": a.name}
+                        for a in (t.ability(i) for i in range(1, t._t("abilities")[2])) if a.name]
+    out["type_chart"] = t.type_chart()
+    return out
 
 
 # -- discovery (used by `nuz tables`) -----------------------------------------------------

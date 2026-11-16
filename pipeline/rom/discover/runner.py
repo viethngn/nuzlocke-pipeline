@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import types
 from pathlib import Path
 
 from pipeline.emu.client import EmuClient
@@ -14,6 +15,7 @@ from pipeline.rom.discover.m1 import (
     step_battle, step_location, step_party, step_position, step_saveblock1, step_saveblock2,
 )
 from pipeline.rom.discover.map import step_map, step_objects
+from pipeline.rom.discover.progress import Progress
 from pipeline.rom.identify import identify
 from pipeline.rom.profile import Profile, make_fingerprint, save_profile
 from pipeline.paths import rom_dir
@@ -22,7 +24,8 @@ from pipeline.world.rom_image import RomImage
 def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
                   rom_path: Path | None = None, only: set[str] | None = None,
                   pos: tuple[int, int] | None = None, tables=None,
-                  queue_files: list[Path] | None = None) -> Found:
+                  queue_files: list[Path] | None = None,
+                  progress: Progress | None = None) -> Found:
     """Run the discovery steps; ``only`` restricts to those names (default: all).
 
     map/objects need ``rom_path``. In a full run they follow the M1 steps and use the
@@ -31,46 +34,113 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
     """
     out = out or Found()
     want = set(ALL_STEPS) if only is None else set(only)
-    xs: list[int] = []
-    ys: list[int] = []
-    if "position" in want:
-        xs, ys = step_position(c, ask)
-    if "saveblock" in want and xs and ys:
-        step_saveblock1(c, xs, ys, out)
-    have_sb1 = "gSaveBlock1Ptr" in out.symbols
-    if "location" in want and have_sb1:
+    st: dict = {"xs": [], "ys": [], "party": None}
+    full = only is None
+    no_tables = "needs rom_tables in the profile (run `nuz tables`) and a ROM"
+
+    def have_sb1() -> bool:
+        return "gSaveBlock1Ptr" in out.symbols
+
+    def s_position():
+        st["xs"], st["ys"] = step_position(c, ask)
+
+    def s_saveblock():
+        if not (st["xs"] and st["ys"]):
+            return False
+        step_saveblock1(c, st["xs"], st["ys"], out)
+
+    def s_location():
+        if not have_sb1():
+            return False
         step_location(c, ask, out)
-    if "saveblock2" in want and have_sb1:
+
+    def s_saveblock2():
+        if not have_sb1():
+            return False
         step_saveblock2(c, ask, out)
-    party = None
-    if "party" in want:
-        party = step_party(c, ask, layout, out)
-    elif "gPlayerParty" in out.symbols:
-        party = out.symbols["gPlayerParty"].addr
-    if "battle" in want:
+
+    def s_party():
+        st["party"] = step_party(c, ask, layout, out)
+
+    def s_battle():
+        party = st["party"]
+        if "party" not in want and "gPlayerParty" in out.symbols:
+            party = out.symbols["gPlayerParty"].addr
         step_battle(c, ask, layout, party, out)
-    if ("map" in want or "objects" in want) and rom_path is not None:
-        rom = RomImage(rom_path)
-        full = only is None
-        if "map" in want:
-            step_map(c, rom, out, ask if full else None)
-        if "objects" in want and (pos is not None or (have_sb1 and "sb1.pos" in out.symbols)):
-            step_objects(c, out, pos)
-    if "dialogue" in want:
+
+    def s_map():
+        if rom_path is None:
+            return False
+        step_map(c, RomImage(rom_path), out, ask if full else None)
+
+    def s_objects():
+        if rom_path is None or not (pos is not None or (have_sb1() and "sb1.pos" in out.symbols)):
+            return False
+        step_objects(c, out, pos)
+
+    def s_dialogue():
         step_dialogue(c, ask, out)
+
     # battle RAM steps run only with --only (never in ALL_STEPS); each needs the profile's ROM tables
-    if want & {"battle_ram", "bag"} and tables is None:
-        out.pending["battle_ram"] = "needs rom_tables in the profile (run `nuz tables`) and a ROM"
-    elif "battle_ram" in want:
+    def s_battle_ram():
+        if tables is None:
+            out.pending["battle_ram"] = no_tables
+            return False
         step_battle_ram(c, ask, layout, tables, out)
-    if "bag" in want and tables is not None:
+
+    def s_bag():
+        if tables is None:
+            out.pending["battle_ram"] = no_tables
+            return False
         step_bag(c, ask, tables, out)
-    if "trainer" in want:
+
+    def s_trainer():
         step_trainer(c, ask, out)
-    if "learn_move" in want and only is not None:
+
+    def s_learn_move():
+        if only is None:
+            return False
         step_learn_move(c, ask, out)
-    if "conditions" in want and only is not None:
+
+    def s_conditions():
+        if only is None:
+            return False
         step_conditions(c, ask, out, queue_files)
+
+    plan = [("position", s_position), ("saveblock", s_saveblock), ("location", s_location),
+            ("saveblock2", s_saveblock2), ("party", s_party), ("battle", s_battle),
+            ("map", s_map), ("objects", s_objects), ("dialogue", s_dialogue),
+            ("battle_ram", s_battle_ram), ("bag", s_bag), ("trainer", s_trainer),
+            ("learn_move", s_learn_move), ("conditions", s_conditions)]
+    plan = [(n, f) for n, f in plan if n in want]
+    current = [""]
+    if progress is not None:
+        progress.plan([n for n, _ in plan])
+        real_ask = ask
+
+        def ask(q: str) -> str:  # noqa: F811 - `question` is set while waiting for the answer
+            progress.asking(current[0], q)
+            try:
+                return real_ask(q)
+            finally:
+                progress.answered()
+
+    for name, fn in plan:
+        current[0] = name
+        before = types.SimpleNamespace(symbols=dict(out.symbols))
+        if progress is not None:
+            progress.start(name)
+        try:
+            ran = fn()
+        except BaseException as e:  # incl. KeyboardInterrupt: record the step as failed, then propagate
+            if progress is not None:
+                progress.failed(name, e)
+            raise
+        if progress is not None:
+            if ran is False:
+                progress.skipped(name)
+            else:
+                progress.done(name, before, out)
     return out
 
 
@@ -107,7 +177,8 @@ def discover(rom_id: str, layout: str = "expansion", ask: Ask = input,
         tables = RomTables(RomImage(rom_path), existing)
     queue_files = sorted(rom_dir(rom_id).glob("runs/*/discovery_queue.jsonl"))
     found = run_discovery(c, ask, layout, out, rom_path=rom_path, only=only, pos=pos,
-                          tables=tables, queue_files=queue_files)
+                          tables=tables, queue_files=queue_files,
+                          progress=Progress(rom_dir(rom_id) / "discovery.json", rom_id))
     new = Profile(
         rom_id=rom_id, sha1=info.sha1, base="pokeemerald-expansion", layout=layout,
         symbols=found.symbols, mode_signatures=found.mode_signatures,

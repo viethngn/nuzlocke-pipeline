@@ -64,6 +64,11 @@ def cmd_tables(args: argparse.Namespace) -> int:
         print(f"no .gba in {rom_dir(args.rom_id) / 'rom'}", file=sys.stderr)
         return 2
     rom = RomImage(roms[0])
+    if getattr(args, "json", False):
+        import json
+        from pipeline.rom.tables import tables_json
+        print(json.dumps(tables_json(rom, prof), indent=1, ensure_ascii=False))
+        return 0
     found = discover_tables(rom)
     missing = [n for n in ("species", "moves", "abilities", "items", "type_chart") if n not in found]
     prof.rom_tables = {**prof.rom_tables, **found}
@@ -86,6 +91,17 @@ def cmd_extract(args: argparse.Namespace) -> int:
     from pipeline.rom.extract import run_extract
 
     return run_extract(args.rom_id, args.only)
+
+
+def cmd_wiki(args: argparse.Namespace) -> int:
+    from pipeline.rom.wiki import ensure_layout
+
+    root = rom_dir(args.rom_id) / "wiki"
+    title = args.rom_id.rsplit("-", 1)[0].replace("-", " ").title()
+    created = set(ensure_layout(root, title=title))
+    for p in sorted(p for p in root.rglob("*") if p.is_file()):
+        print(f"{'created' if p in created else 'kept'}: {p.relative_to(root)}")
+    return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -112,6 +128,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("tables", help="find species/move/ability/item tables and the type chart by name")
     p.add_argument("rom_id")
+    p.add_argument("--json", action="store_true",
+                   help="print the decoded tables as JSON (read-only; profile untouched)")
     p.set_defaults(func=cmd_tables)
 
     p = sub.add_parser("extract", help="decode maps, trainers, encounters, scripts, learnsets, story "
@@ -119,6 +137,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("rom_id")
     p.add_argument("--only", nargs="+", default=None, metavar="NAME")
     p.set_defaults(func=cmd_extract)
+
+    p = sub.add_parser("wiki", help="create roms/<id>/wiki/ (llm-wiki layout) if missing")
+    p.add_argument("rom_id")
+    p.set_defaults(func=cmd_wiki)
 
     p = sub.add_parser("new-run", help="scaffold a run folder with default rules")
     p.add_argument("rom_id")
