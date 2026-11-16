@@ -62,6 +62,8 @@ def _step_trainers(ctx: ExtractCtx) -> None:
 
 STEPS: dict[str, Step] = {"maps": Step(_step_maps, deps=[])}
 STEPS["trainers"] = Step(_step_trainers, deps=["maps"])
+from pipeline.rom.extract.encounters import step_encounters  # noqa: E402
+STEPS["encounters"] = Step(step_encounters, deps=["maps"])
 
 # Finders for tables the steps need: profile key -> (finder, required)
 def _finders() -> dict[str, Callable]:
@@ -102,7 +104,8 @@ def run_extract(rom_id: str, only: list[str] | None) -> int:
     missing = []
     for name, finder in _finders().items():
         if name not in profile.rom_tables:
-            found = finder(rom)
+            found = finder(rom, trainers=profile.rom_tables.get("trainers")) \
+                if name == "trainer_class_names" else finder(rom)
             if found is None:
                 missing.append(name)
                 continue

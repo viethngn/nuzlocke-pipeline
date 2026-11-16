@@ -29,7 +29,7 @@ RIVAL_LINES = {"Treecko": ("treecko", "grovyle", "sceptile"),
                "Torchic": ("torchic", "combusken", "blaziken"),
                "Mudkip": ("mudkip", "marshtomp", "swampert")}
 PLAYER_FOR_RIVAL = {"Mudkip": "Torchic", "Torchic": "Treecko", "Treecko": "Mudkip"}
-RIVAL_NAMES = ("brendan", "may")
+RIVAL_GENDER = {"may": "male", "brendan": "female"}     # the rival is the opposite gender of the player
 
 
 def _in_rom(rom: RomImage, p: int, n: int = 1) -> bool:
@@ -91,13 +91,14 @@ def _entry(rom: RomImage, table: dict, i: int) -> bytes:
     return rom.bytes_at(table["addr"] + i * table["stride"], table["stride"])
 
 
-def find_trainer_class_names(rom: RomImage, tables=None) -> dict | None:
+def find_trainer_class_names(rom: RomImage, tables=None, trainers: dict | None = None) -> dict | None:
     """Class-name table (inline, fixed stride). Anchors: SIDNEY's class names ELITE FOUR and
     ROXANNE's class names LEADER; stride = string distance / class-id distance."""
-    t = find_trainers(rom)
+    t = dict(trainers) if trainers else find_trainers(rom)
     if t is None:
         return None
     t = dict(t)
+    t["addr"] = int(str(t["addr"]), 0)
     classes = {}
     for n in ("SIDNEY", "ROXANNE"):
         for i in range(t["count"]):
@@ -153,52 +154,22 @@ def _class_text(b: bytes) -> str:
 # -- decoding -------------------------------------------------------------------------------
 
 class _Lookup:
-    """Names/learnsets by id. RomTables bounds ids by the species *count* found at tables time
-    (387 on Seaglass, whose real table runs past 1400 with empty gaps), so ids past it fall
-    back to a direct read of the same table."""
+    """Names and learnsets by id through ctx.tables; a blank name or a lookup error is None."""
 
     def __init__(self, ctx):
-        self.ctx = ctx
         self.t = ctx.tables
-        self.rom = ctx.rom
-
-    def _species_entry(self, id_: int) -> int | None:
-        s = self.ctx.profile.rom_tables.get("species")
-        if not s or id_ <= 0:
-            return None
-        a = int(str(s["addr"]), 0) + id_ * int(s["stride"])
-        return a if _in_rom(self.rom, a, int(s["stride"])) else None
 
     def species_name(self, id_: int) -> str | None:
         try:
-            return self.t.species(id_).name or None
+            return self.t.species(id_).name.strip() or None
         except Exception:
-            a = self._species_entry(id_)
-            if a is None:
-                return None
-            from pipeline.rom.tables import SPECIES_NAME_LEN, SPECIES_NAME_OFF
-            raw = self.rom.bytes_at(a + SPECIES_NAME_OFF, SPECIES_NAME_LEN)
-            if not _name_ok_class(raw):
-                return None
-            return _display(decode_text(raw)).strip() or None
+            return None
 
     def learnset(self, id_: int) -> list[tuple[int, int]]:
         try:
             return self.t.learnset(id_)
         except Exception:
-            a = self._species_entry(id_)
-            off = ((self.ctx.profile.rom_tables.get("species") or {}).get("fields") or {}).get("levelUpLearnset")
-            if a is None or off is None:
-                return []
-            p = self.rom.u32(a + int(off))
-            out = []
-            while _in_rom(self.rom, p, 4) and len(out) < 128:
-                move, level = struct.unpack("<HH", self.rom.bytes_at(p, 4))
-                if move == 0xFFFF:
-                    break
-                out.append((level, move))
-                p += 4
-            return out
+            return []
 
     def named(self, kind: str, id_: int) -> str | None:
         try:
@@ -295,10 +266,10 @@ def decode_trainers(ctx) -> list[dict]:
               "ai_flags": struct.unpack_from("<I", b, T_AI_FLAGS)[0],
               "items": [{"item": x, "item_name": lk.named("item", x)} for x in items],
               "party": party, "party_ptr": f"0x{ptr:08X}" if ptr else None, "maps": []}
-        if name.lower() in RIVAL_NAMES:
+        if name.lower() in RIVAL_GENDER:
             tag = _starter_tag(party)
             if tag:
-                tr["variant"] = {"starter": tag}
+                tr["variant"] = {"starter": tag, "player_gender": RIVAL_GENDER[name.lower()]}
         out.append(tr)
     return out
 

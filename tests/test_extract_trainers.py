@@ -177,5 +177,5 @@ def test_seaglass_rival_may_route103():
     trainers = T.decode_trainers(seaglass_ctx())
     hits = [x for x in trainers if x["name"] == "May"
             and [(m["species_name"], m["level"]) for m in x["party"]] == [("Mudkip", 5)]]
-    assert hits and hits[0]["variant"] == {"starter": "Torchic"}
+    assert hits and hits[0]["variant"] == {"starter": "Torchic", "player_gender": "male"}
     assert hits[0]["maps"] == []
