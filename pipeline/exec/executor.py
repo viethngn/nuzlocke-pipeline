@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pipeline.emu.client import EmuClient, KeyPress
+from pipeline.exec.dialogue import DialogueMixin
 from pipeline.exec.navigator import plan_path
 from pipeline.exec.result import goal_result
 from pipeline.rom.profile import Profile
@@ -43,7 +44,7 @@ def _path_positions(world: World, start: tuple[int, int], path: list[str]) -> li
     return pos
 
 
-class Executor:
+class Executor(DialogueMixin):
     def __init__(self, client: EmuClient, profile: Profile, rom: RomImage, reader=None):
         self.client = client
         self.profile = profile
@@ -149,12 +150,16 @@ class Executor:
             if s.mode == "battle":
                 return res("interrupted", "battle", s)
             if (s.map_group, s.map_num) != (prev.map_group, prev.map_num):
+                if s.mode == "dialogue":
+                    return res("interrupted", "dialogue", s, s.text or None)
                 if s.mode != "overworld":
                     return res("interrupted", "script_lock", s)
                 hint = f"entered map {s.map_group}.{s.map_num} at ({s.x},{s.y})"
                 if goal_is_warp or (goal_special and (at_goal_press or remaining <= 2)):
                     return res("done", "reached", s, hint)
                 return res("interrupted", "map_changed", s, hint)
+            if s.mode == "dialogue":
+                return res("interrupted", "dialogue", s, s.text or None)
             if s.mode != "overworld":
                 return res("interrupted", "script_lock", s)
             return None

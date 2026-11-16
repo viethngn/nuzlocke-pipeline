@@ -1,0 +1,316 @@
+import struct
+
+from pipeline.exec.executor import Executor
+from pipeline.rom.charmap import encode_text
+from pipeline.rom.discover import (
+    EWRAM, IWRAM, Found, _pick, find_lock_byte, find_menu_cursor, find_text_buffer,
+    find_windows, menu_struct_ok,
+)
+from pipeline.rom.profile import Profile, Symbol
+from pipeline.state.reader import GameState, read_state
+
+OVER = 0x08001001
+LOCK, MENU, TEXT, WIN = 0x03000F2C, 0x02000800, 0x02000A00, 0x02000200
+SB1, SB2 = 0x02005000, 0x02006000
+
+
+def sym(a, n=4):
+    return Symbol(a, n, ["t"])
+
+
+def profile():
+    syms = {
+        "gPlayerParty": sym(0x02000C00, 600), "gPlayerPartyCount": sym(0x02000B00, 1),
+        "gSaveBlock1Ptr": sym(0x03000000), "gSaveBlock2Ptr": sym(0x03000004),
+        "gMain": sym(0x03000100, 1084), "sb1.pos": sym(0), "sb1.location": sym(4, 8),
+        "sb2.playerName": sym(0, 8),
+        "sLockFieldControls": sym(LOCK, 1), "sMenu": sym(MENU, 12),
+        "gStringVar4": sym(TEXT, 0x3E8), "gWindows": sym(WIN, 384),
+    }
+    return Profile(rom_id="t", sha1="", base="x", layout="vanilla", symbols=syms,
+                   mode_signatures={"overworld": OVER, "battle": 0x08002001})
+
+
+class Mem:
+    def __init__(self, lock=0, cursor=1, wid=3, bg=0, text="Hi there", cb2=OVER):
+        m = self.mem = {}
+        m[0x03000000] = struct.pack("<I", SB1)
+        m[0x03000004] = struct.pack("<I", SB2)
+        m[0x02000B00] = b"\0"
+        m[0x02000C00] = bytes(600)
+        m[0x03000100] = struct.pack("<II", 0, cb2)
+        m[SB1] = struct.pack("<HH", 1, 2)
+        m[SB1 + 4] = bytes([1, 1])
+        m[SB2] = encode_text("ABC").ljust(8, b"\xff")
+        m[LOCK] = bytes([lock])
+        m[MENU] = bytes([0, 0, cursor, 0, 2, wid, 0, 0, 0, 0, 0, 0])
+        m[TEXT] = encode_text(text).ljust(0x100, b"\xff")
+        wins = bytearray(b"\xff" * 12 * 32)
+        wins[wid * 12] = bg if bg != 0 else 0xFF
+        m[WIN] = bytes(wins)
+        self.trips = 0
+
+    def _r(self, a, n):
+        for b, d in self.mem.items():
+            if b <= a and a + n <= b + len(d):
+                return d[a - b: a - b + n]
+        raise AssertionError(f"unmapped {a:#x}")
+
+    def read_many(self, rs):
+        self.trips += 1
+        return [self._r(a, n) for a, n in rs]
+
+    def batch(self, cmds):
+        self.trips += 1
+        return [{"frame": 1} if c == "ping" else [self._r(a, n).hex() for a, n in k["ranges"]]
+                for c, k in cmds]
+
+
+def test_mode_dialogue_when_locked():
+    m = Mem(lock=1, text="Hello\nthere")
+    st = read_state(m, profile())
+    assert st.mode == "dialogue" and st.text == "Hello\nthere" and not st.prompt_open
+    assert m.trips == 2
+    assert st.summary()["text"] == "Hello\nthere"
+
+
+def test_mode_overworld_unlocked_and_prompt_flag():
+    st = read_state(Mem(lock=0, bg=1), profile())
+    assert st.mode == "overworld" and st.text == "" and not st.prompt_open
+    st = read_state(Mem(lock=1, bg=1, cursor=2), profile())
+    assert st.mode == "dialogue" and st.prompt_open and st.cursor == 2
+
+
+def test_mode_needs_overworld_callback_and_symbols():
+    assert read_state(Mem(lock=1, cb2=0x08009999), profile()).mode == "unknown"
+    assert read_state(Mem(lock=1, cb2=0x08002001), profile()).mode == "battle"
+    p = profile()
+    del p.symbols["sMenu"]
+    assert read_state(Mem(lock=1), p).mode == "overworld"
+
+
+# -- executor ----------------------------------------------------------------
+class Sim:
+    def __init__(self, texts, prompt_at=None, cursor=0):
+        self.texts = texts          # one dialogue page per A press
+        self.i = 0
+        self.prompt_at = prompt_at
+        self.cursor = cursor
+        self.presses = []
+        self.after_prompt = None
+
+    def press(self, seq):
+        k = seq[0].keys[0]
+        self.presses.append(k)
+        if k == "A":
+            if self.prompt_open():
+                self.prompt_at = None
+                if self.after_prompt:
+                    self.after_prompt(self)
+            self.i += 1
+        elif k == "Down":
+            self.cursor += 1
+        elif k == "Up":
+            self.cursor -= 1
+
+    def advance(self, n):
+        pass
+
+    def prompt_open(self):
+        return self.prompt_at is not None and self.i == self.prompt_at
+
+    def read(self, c, p):
+        locked = self.i < len(self.texts)
+        return GameState(frame=0, mode="dialogue" if locked else "overworld", map_group=0,
+                         map_num=0, x=0, y=0, text=self.texts[self.i] if locked else "",
+                         prompt_open=locked and self.prompt_open(), cursor=self.cursor)
+
+
+def ex(sim):
+    return Executor(sim, None, None, reader=sim.read)
+
+
+def test_advance_done_when_unlocked():
+    sim = Sim(["one", "two", "three"])
+    r = ex(sim).advance_dialog()
+    assert r["status"] == "done" and sim.presses == ["A"] * 3
+    assert r["hint"] == "one\ntwo\nthree"
+
+
+def test_advance_stops_at_prompt_without_pressing_a():
+    sim = Sim(["Booted up", "ITEM STORAGE"], prompt_at=1)
+    r = ex(sim).advance_dialog()
+    assert r["status"] == "interrupted" and r["reason"] == "choice_prompt"
+    assert sim.presses == ["A"]
+    assert r["hint"].endswith("ITEM STORAGE")
+    assert ex(sim).advance_dialog()["reason"] == "choice_prompt"
+    assert sim.presses == ["A"]
+
+
+def test_advance_budget():
+    r = ex(Sim(["x"] * 10)).advance_dialog(max_presses=3)
+    assert r["reason"] == "step_budget"
+
+
+def test_choose_moves_cursor_then_a():
+    sim = Sim(["Menu", "Bye"], prompt_at=0, cursor=0)
+    sim.after_prompt = lambda s: None
+    r = ex(sim).choose(2)
+    assert sim.presses[:3] == ["Down", "Down", "A"]
+    assert r["status"] == "done"
+    sim = Sim(["Menu"], prompt_at=0, cursor=2)
+    ex(sim).choose(0)
+    assert sim.presses[:3] == ["Up", "Up", "A"]
+
+
+def test_choose_requires_prompt():
+    sim = Sim(["Hello"])
+    r = ex(sim).choose(0)
+    assert r["status"] == "failed" and r["reason"] == "no_prompt" and sim.presses == []
+
+
+def test_interact_turns_then_a_then_advances():
+    sim = Sim([])
+    sim.read = lambda c, p: GameState(
+        frame=0, mode="dialogue" if 1 <= sim.presses.count("A") < 2 else "overworld",
+        map_group=0, map_num=0, x=0, y=0, text="Hi")
+    r = ex(sim).interact("up")
+    assert sim.presses == ["Up", "A", "A"] and r["status"] == "done"
+    assert r["hint"] == "Hi"
+
+
+def test_interact_no_dialogue():
+    sim = Sim([])
+    r = ex(sim).interact()
+    assert r["status"] == "done" and r["reason"] == "no_dialogue" and sim.presses == ["A"]
+
+
+# -- discovery finders ---------------------------------------------------------
+def snap(iw=None, ew=None):
+    return {EWRAM[0]: bytes(ew or bytearray(0x1000)), IWRAM[0]: bytes(iw or bytearray(0x1000))}
+
+
+def with_bytes(base, items, size=0x1000):
+    b = bytearray(size)
+    for off, val in items.items():
+        b[off] = val
+    return b
+
+
+def test_find_lock_byte():
+    s = [snap(iw=with_bytes(0, {0x10: v, 0x20: 1 if i in (1, 2, 3) else 0}))
+         for i, v in enumerate([0, 1, 1, 1, 1, 0])]
+    assert find_lock_byte(s) == [IWRAM[0] + 0x10]
+
+
+def test_find_text_buffer():
+    ew = bytearray(0x1000)
+    msg = encode_text("ABC")[:-1] + encode_text(" booted up the PC.")
+    ew[0x100:0x100 + len(msg)] = msg
+    ew[0x300:0x303] = encode_text("ABC")[:-1]           # a lone name copy: not a match
+    far = encode_text("ABC")[:-1] + b"\0" * 60 + encode_text("booted up the PC")
+    ew[0x400:0x400 + len(far)] = far                      # too far apart
+    assert find_text_buffer(bytes(ew), "ABC") == [EWRAM[0] + 0x100]
+
+
+def test_find_menu_cursor_and_struct():
+    def s(v, noise):
+        ew = bytearray(0x1000)
+        ew[0x50:0x56] = bytes([0, 0, v, 0, 2, 3])
+        ew[0x80] = noise
+        return snap(ew=ew)
+    s2, s3, s4 = s(0, 5), s(1, 5), s(0, 5)
+    cands = find_menu_cursor(s2, s3, s4)
+    assert EWRAM[0] + 0x52 in cands
+    ok = [a for a in cands if menu_struct_ok(s2, a)]
+    assert ok == [EWRAM[0] + 0x52]
+
+
+def test_find_windows():
+    def mk(entry_bg):
+        ew = bytearray(0x1000)
+        for k in range(32):
+            ew[0x200 + k * 12] = 0xFF
+        ew[0x200 + 3 * 12] = entry_bg
+        return snap(ew=ew)
+    got = find_windows(mk(1), mk(0xFF), 3)
+    assert EWRAM[0] + 0x200 in got
+
+
+def test_pick_prefers_unique_or_dominant_near_prior():
+    assert _pick([5], 100) == 5
+    assert _pick([0x1000, 0x9000], 0x1100) == 0x1000
+    assert _pick([0x1000, 0x1200], 0x1100) is None
+
+
+class PcClient:
+    """Fake emulator for the bedroom PC: A -> message, A -> menu, Down/Up move, B closes."""
+
+    def __init__(self):
+        self.ew = bytearray(EWRAM[1])
+        self.iw = bytearray(IWRAM[1])
+        self.phase = "idle"
+        self.cursor = 0
+        self.presses = []
+        self.menu_open_a_presses = 0
+        sb2 = SB2 - EWRAM[0]
+        self.ew[sb2:sb2 + 8] = encode_text("ABC").ljust(8, b"\xff")
+        self.iw[0x4:0x8] = struct.pack("<I", SB2)
+        self.iw[0x0:0x4] = struct.pack("<I", SB1)
+        self._sync()
+
+    def _sync(self):
+        lock = 1 if self.phase in ("msg", "menu") else 0
+        self.iw[LOCK - IWRAM[0]] = lock
+        t = TEXT - EWRAM[0]
+        msg = encode_text("ABC booted up the PC.") if self.phase != "idle" else b"\xff"
+        self.ew[t:t + 0x40] = msg.ljust(0x40, b"\xff")
+        for k in range(32):
+            self.ew[WIN - EWRAM[0] + k * 12] = 0xFF
+        if self.phase == "menu":
+            self.ew[WIN - EWRAM[0] + 3 * 12] = 0
+        m = MENU - EWRAM[0]
+        self.ew[m:m + 12] = bytes([0, 0, self.cursor, 0, 2, 3, 0, 0, 0, 0, 0, 0])
+
+    def advance(self, n):
+        pass
+
+    def press(self, seq):
+        k = seq[0].keys[0]
+        self.presses.append((k, self.phase))
+        if k == "A":
+            self.phase = {"idle": "msg", "msg": "menu", "menu": "menu"}[self.phase]
+        elif k == "Down" and self.phase == "menu":
+            self.cursor += 1
+        elif k == "Up" and self.phase == "menu":
+            self.cursor -= 1
+        elif k == "B" and self.phase in ("menu", "msg"):
+            self.phase, self.cursor = "idle", 0
+        self._sync()
+
+    def read(self, addr, n):
+        return self.read_many([(addr, n)])[0]
+
+    def read_many(self, rs):
+        out = []
+        for a, n in rs:
+            mem, base = (self.ew, EWRAM[0]) if a < IWRAM[0] else (self.iw, IWRAM[0])
+            out.append(bytes(mem[a - base:a - base + n]))
+        return out
+
+
+def test_step_dialogue_never_presses_a_with_menu_open():
+    from pipeline.rom.discover import step_dialogue
+    c = PcClient()
+    out = Found()
+    out.symbols["gSaveBlock2Ptr"] = sym(0x03000004)
+    out.symbols["sb2.playerName"] = sym(0, 8)
+    asked = []
+    ok = step_dialogue(c, lambda q: asked.append(q) or "", out)
+    assert ok, out.pending
+    assert out.symbols["sLockFieldControls"].addr == LOCK
+    assert out.symbols["gStringVar4"].addr == TEXT
+    assert out.symbols["sMenu"].addr == MENU
+    assert out.symbols["gWindows"].addr == WIN
+    assert asked == ["Stand facing the PC in your bedroom, then press Enter"]
+    assert [p for p in c.presses if p[0] == "A" and p[1] == "menu"] == []

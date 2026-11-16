@@ -65,7 +65,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--layout", default="expansion", choices=["vanilla", "expansion"])
     p.add_argument("--only", default=None,
                    help="comma list of steps: position,saveblock,location,saveblock2,party,"
-                        "battle,map,objects (default: all)")
+                        "battle,map,objects,dialogue (default: all)")
     p.set_defaults(func=cmd_discover)
 
     p = sub.add_parser("onboard", help="create roms/<id>/ for a ROM and write its profile skeleton")
