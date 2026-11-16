@@ -585,6 +585,15 @@ def step_bag(c: EmuClient, ask: Ask, tables, out: Found) -> bool:
     else:
         ask("Open the BAG yourself (Right, then A on BAG), then press Enter")
     ok = True
+    gm = out.symbols.get("gMain")
+    if gm is not None:                          # the bag screen's callback2, what catch() waits for
+        out.mode_signatures["bag"] = struct.unpack("<I", c.read(gm.addr + 4, 4))[0]
+        out.pending.pop("mode_signatures.bag", None)
+    else:
+        out.pending["mode_signatures.bag"] = "needs gMain in the profile"
+        ok = False
+    shown = ask("Is the bag showing the POKé BALLS pocket right now? (type y; if not, press Left/Right "
+                "until it is, then type y)").strip().lower()
     pocket = _cycle(c, "Right", "Left", 1, None) or _cycle(c, "Left", "Right", -1, None)
     cursor = [a for a in (_cycle(c, "Down", "Up", 1, None) or _cycle(c, "Up", "Down", -1, None))
               if a not in pocket]
@@ -596,6 +605,13 @@ def step_bag(c: EmuClient, ask: Ask, tables, out: Found) -> bool:
         else:
             out.pending[name] = what + "; " + _cands(got)
             ok = False
+    psym = out.symbols.get("gBagPosition.pocket")
+    if shown.startswith("y") and psym is not None:
+        out.layouts.setdefault("Bag", {})["balls_pocket"] = _byte(c, psym.addr)
+        out.pending.pop("layouts.Bag.balls_pocket", None)
+    else:
+        out.pending["layouts.Bag.balls_pocket"] = "the Poke Balls pocket was not confirmed on screen"
+        ok = False
     if len(slots) == 1 or (len(slots) > 1 and slots[0][1] == ENCRYPTION_KEY_PRIOR
                            and slots[1][1] != ENCRYPTION_KEY_PRIOR):
         off, ko, key16 = slots[0]

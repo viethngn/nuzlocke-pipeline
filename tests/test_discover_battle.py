@@ -498,6 +498,8 @@ SB1, SB2 = 0x02025000, 0x02026000
 BAG_POCKET, BAG_CURSOR = 0x02027000, 0x02027010
 KEY = 0xBEEF1234
 BALL_ID, BALLS_OFF, BALLS = 4, 0x430, 7
+BAG_GMAIN, BAG_CB2, BATTLE_CB2 = IW + 0x200, 0x08123457, 0x08000111
+BALLS_POCKET = 1
 
 
 class BagSim:
@@ -508,7 +510,7 @@ class BagSim:
         struct.pack_into("<I", self.ew, SB2 - EW + 0xAC, KEY)
         struct.pack_into("<HH", self.ew, SB1 - EW + BALLS_OFF, BALL_ID, BALLS ^ (KEY & 0xFFFF))
         struct.pack_into("<HH", self.ew, SB1 - EW + BALLS_OFF + 4, 3, 5 ^ (KEY & 0xFFFF))
-        self.phase, self.act, self.pocket, self.cur = "action", 0, 0, 0
+        self.phase, self.act, self.pocket, self.cur = "action", 0, BALLS_POCKET, 0
         self.presses = []
         self._sync()
 
@@ -516,6 +518,7 @@ class BagSim:
         self.ew[ACT_CUR - EW] = self.act
         self.ew[BAG_POCKET - EW] = self.pocket
         self.ew[BAG_CURSOR - EW] = self.cur
+        struct.pack_into("<I", self.iw, BAG_GMAIN - IW + 4, BAG_CB2 if self.phase == "bag" else BATTLE_CB2)
 
     def advance(self, n):
         return 0
@@ -570,10 +573,13 @@ def test_step_bag():
     out.symbols["gSaveBlock1Ptr"] = Symbol(IW + 0x5D8C, 4, ["t"])
     out.symbols["gSaveBlock2Ptr"] = Symbol(IW + 0x5D90, 4, ["t"])
     out.symbols["gActionSelectionCursor"] = Symbol(ACT_CUR, 1, ["t"])
+    out.symbols["gMain"] = Symbol(BAG_GMAIN, 0x400, ["t"])
     asked = []
 
     def ask(q):
         asked.append(q)
+        if "POKé BALLS pocket" in q:
+            return "y"
         return str(BALLS) if "POKé BALLs" in q else ""
 
     assert step_bag(c, ask, ItemTables(), out), out.pending
@@ -581,9 +587,29 @@ def test_step_bag():
     assert out.symbols["gBagPosition.cursor"].addr == BAG_CURSOR
     assert out.symbols["sb1.bagPokeBalls"].addr == BALLS_OFF
     assert out.symbols["sb2.encryptionKey"].addr == 0xAC
-    assert len(asked) == 2
+    assert len(asked) == 3
     assert c.phase == "action" and c.act == 0                     # left the bag with B, cursor restored
     assert c.presses.count(("A", "action")) == 1
+
+
+def test_bag_step_records_signature_and_pocket():
+    c = BagSim()
+    out = Found()
+    out.symbols["gSaveBlock1Ptr"] = Symbol(IW + 0x5D8C, 4, ["t"])
+    out.symbols["gSaveBlock2Ptr"] = Symbol(IW + 0x5D90, 4, ["t"])
+    out.symbols["gActionSelectionCursor"] = Symbol(ACT_CUR, 1, ["t"])
+    out.symbols["gMain"] = Symbol(BAG_GMAIN, 0x400, ["t"])
+    ask = lambda q: "y" if "pocket right now" in q else (str(BALLS) if "POKé BALLs" in q else "")
+    assert step_bag(c, ask, ItemTables(), out), out.pending
+    assert out.mode_signatures["bag"] == BAG_CB2
+    assert out.layouts["Bag"]["balls_pocket"] == BALLS_POCKET
+    # not confirmed on screen -> nothing recorded, stays pending
+    c2, out2 = BagSim(), Found()
+    out2.symbols.update({k: v for k, v in out.symbols.items() if k in ("gSaveBlock1Ptr", "gSaveBlock2Ptr",
+                                                                    "gActionSelectionCursor", "gMain")})
+    no = lambda q: "n" if "pocket right now" in q else (str(BALLS) if "POKé BALLs" in q else "")
+    assert not step_bag(c2, no, ItemTables(), out2)
+    assert "Bag" not in out2.layouts and "layouts.Bag.balls_pocket" in out2.pending
 
 
 # -- trainer ----------------------------------------------------------------------------

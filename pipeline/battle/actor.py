@@ -41,6 +41,7 @@ UNKNOWN_FRAMES = 120        # an unknown callback2 must persist this long before
 # Grid cursor moves on the 2x2 menus: slot = 2 * row + col.
 GRID_KEYS = (("Right", lambda s: s + 1, lambda s: s % 2 == 0), ("Left", lambda s: s - 1, lambda s: s % 2 == 1),
              ("Down", lambda s: s + 2, lambda s: s < 2), ("Up", lambda s: s - 2, lambda s: s >= 2))
+ANSWERABLE_PROMPTS = ("use_next", "nickname", "shift")
 LOST_PATTERNS = ("is out of usable", "blacked out", "whited out", "panicked and lost")
 
 
@@ -264,6 +265,70 @@ class BattleActor(LearnMixin, CatchMixin):
             return self._res(call, "failed", err[0] if isinstance(err, tuple) else err,
                              self._basic(st, self._screen()), err[1] if isinstance(err, tuple) else
                              "cursor did not match after a press; nothing further was pressed")
+        return self._drive(call)
+
+    # -- read-only views (MCP: battle_preview, get_state) ---------------------------------------
+    def preview(self) -> dict:
+        """The damage preview for the current battle state; {"error": ...} outside battle. Presses nothing."""
+        try:
+            scr = self._screen()
+            if scr.mode != "battle":
+                return {"error": f"not in a battle (screen: {scr.mode})"}
+            st = read_battle(self.client, self.profile, self.tables, was_in_battle=True)
+            if st is None:
+                return {"error": "no battle state readable"}
+            if self.calc is None:
+                return {"error": "the damage calc is not available (is node installed?)"}
+            self.conditions.observe_state(st)
+            st.field = self.field.export()
+            st.conditions = self.conditions.export()
+            out = dict(battle_preview(st, self.tables, self.calc, bench=self._bench()))
+            out["phase"] = scr.phase
+            return out
+        except Exception as e:  # noqa: BLE001 - a tool answer, not a crash
+            return {"error": f"{type(e).__name__}: {e}"}
+
+    def battle_block(self) -> dict | None:
+        """Compact {phase, you, foe, prompt_kind?} for get_state; None when not in a battle."""
+        scr = self._screen()
+        if scr.mode != "battle":
+            return None
+        out: dict = {"phase": scr.phase}
+        try:
+            st = read_battle(self.client, self.profile, self.tables, was_in_battle=True)
+        except Exception:  # noqa: BLE001
+            st = None
+        if st is not None:
+            for k, m in (("you", st.player), ("foe", st.foe)):
+                out[k] = {"name": m.name, "hp": f"{m.hp}/{m.max_hp}", "status": m.status.get("name")}
+        if scr.phase == "prompt":
+            out["prompt_kind"] = prompt_kind(scr.text)
+        return out
+
+    def answer_prompt(self, answer: str, reason: str = "") -> dict:
+        """Yes (A) or No (B) at a battle yes/no prompt that has no dedicated tool. Presses nothing when
+        the screen is not such a prompt; then runs the same loop as battle_turn."""
+        call = self._begin({"type": "answer_prompt", "answer": answer, "reason": reason})
+        scr = self._screen()
+        if answer not in ("yes", "no"):
+            return self._res(call, "failed", "bad_action", self._basic(None, scr), "answer must be 'yes' or 'no'")
+        if scr.mode != "battle" or scr.phase != "prompt":
+            return self._res(call, "failed", "not_my_turn", self._basic(None, scr),
+                             f"no battle prompt is open (screen: {scr.mode}/{scr.phase}); nothing was pressed")
+        kind = prompt_kind(scr.text)
+        if kind in ("learn_move", "stop_learning"):
+            return self._res(call, "failed", "wrong_tool", self._basic(None, scr),
+                             "this is a learn-move prompt: use learn_move(forget, reason); nothing was pressed",
+                             prompt_kind=kind)
+        if kind not in ANSWERABLE_PROMPTS:
+            return self._res(call, "failed", "unknown_prompt", self._basic(None, scr),
+                             "unrecognised prompt; answer_prompt only handles use_next, nickname and shift; "
+                             "nothing was pressed", prompt_kind=kind, text=scr.text.strip())
+        raw = " ".join(scr.text.split())
+        call.stale.add(raw)
+        call.events.append({"type": "prompt_answer", "prompt_kind": kind, "answer": answer, "reason": reason})
+        self._tap(call, "A" if answer == "yes" else "B")
+        call.expect_leave = False
         return self._drive(call)
 
     def _advance(self, call: Call, scr: Screen) -> dict:

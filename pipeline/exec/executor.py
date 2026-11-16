@@ -79,6 +79,21 @@ class Executor(DialogueMixin):
     def catch(self, ball: str) -> dict:
         return self.battle.catch(ball)
 
+    def answer_prompt(self, answer: str, reason: str = "") -> dict:
+        return self.battle.answer_prompt(answer, reason)
+
+    def battle_preview(self) -> dict:
+        return self.battle.preview()
+
+    def battle_block(self) -> dict | None:
+        return self.battle.battle_block()
+
+    def close(self) -> None:
+        """Stop the calc subprocess if one was started."""
+        calc = getattr(self._battle, "calc", None)
+        if calc is not None:
+            calc.close()
+
     def _state(self) -> GameState:
         return self._read(self.client, self.profile)
 
