@@ -562,3 +562,14 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   - The field side keys are `tailwind`, `mist`, `safeguard`, `reflect`, `light_screen` and `aurora_veil`, for the future `field` discovery step.
 - **Cost if wrong / revisit when:** speed ties use unrounded floats, which can differ from the game's integer maths by one point near a tie. The preview flags ties within 1 point as "tie".
 - **Refs:** 64085f6
+
+### D-061 · 2026-11-16 · Weather, terrain and screens reach the calc, tracked from battle text until RAM is found
+- **By:** user (asked whether weather and terrain are in the calc); claude (design)
+- **Scope:** milestone M3 (plan Tasks 6, 7)
+- **Decision:**
+  - The preview passes the battle field (weather, terrain, Reflect, Light Screen, Aurora Veil and Tailwind per side, Trick Room) to @smogon/calc's `Field` and to the mechanics rules on every calc. That replaces D-054's "only when known".
+  - The field RAM (`gBattleWeather`, `gFieldStatuses`, `gSideStatuses`) stays parked. Until it's discovered, a `FieldTracker` in the executor reads the battle text that announces every start and end, with turn counters. That covers weather already up at battle start ("Rain continues to fall."). The source is marked `text`, and RAM replaces it once discovered.
+  - The phrases are confirmed against the ROM's battle string table.
+- **Why:** rain or sun changes Fire and Water damage by ×1.5 or ×0.5, and screens halve damage. A preview without them is wrong exactly in gym and weather-team fights. The player reads the same text, so tracking it is fair.
+- **Cost if wrong / revisit when:** a missed or reworded line leaves the field stale. Each new phrase is logged. Discover the field RAM in the first weather battle (`--only field`), and the RAM then wins.
+- **Refs:** plan Tasks 6, 7
