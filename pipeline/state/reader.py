@@ -15,6 +15,43 @@ Mode = Literal["overworld", "battle", "unknown"]
 ROM_BASE = 0x08000000
 EWRAM_START, EWRAM_END = 0x02000000, 0x02040000
 PARTY_BYTES = 6 * PARTY_MON_SIZE
+MAP_OFFSET = 7
+OBJ_SIZE, OBJ_COUNT = 0x24, 16
+OBJ_BYTES = OBJ_SIZE * OBJ_COUNT
+FACING_NAMES = {1: "down", 2: "up", 3: "left", 4: "right"}
+FOLLOWER_LOCAL_ID = 0xFE
+
+
+@dataclass
+class Obj:
+    local_id: int
+    x: int
+    y: int
+    elevation: int
+    graphics_id: int
+    is_follower: bool
+
+
+def decode_objects(raw: bytes) -> tuple[list[Obj], int, str]:
+    """Return (active non-player objects in map coords, player elevation, player facing)."""
+    objs: list[Obj] = []
+    elevation, facing = 0, "down"
+    for i in range(min(OBJ_COUNT, len(raw) // OBJ_SIZE)):
+        o = raw[i * OBJ_SIZE : (i + 1) * OBJ_SIZE]
+        flags = struct.unpack_from("<I", o, 0)[0]
+        if not flags & 1:
+            continue
+        elev = o[0x0B] & 0x0F
+        if flags & (1 << 16):
+            elevation = elev
+            facing = FACING_NAMES.get(struct.unpack_from("<H", o, 0x18)[0] & 0x0F, "down")
+            continue
+        gfx = struct.unpack_from("<H", o, 0x04)[0]
+        cx, cy = struct.unpack_from("<hh", o, 0x10)
+        local_id = o[0x08]
+        objs.append(Obj(local_id, cx - MAP_OFFSET, cy - MAP_OFFSET, elev, gfx,
+                        local_id == FOLLOWER_LOCAL_ID))
+    return objs, elevation, facing
 
 
 @dataclass
@@ -28,6 +65,9 @@ class GameState:
     party: list = field(default_factory=list)
     enemy_party: list | None = None
     player_name: str = ""
+    elevation: int = 0
+    facing: str = "down"
+    objects: list = field(default_factory=list)
 
     def summary(self) -> dict:
         return {
@@ -35,6 +75,8 @@ class GameState:
             "mode": self.mode,
             "map": [self.map_group, self.map_num],
             "pos": [self.x, self.y],
+            "elevation": self.elevation,
+            "facing": self.facing,
             "player": self.player_name,
             "party": [_mon_summary(m) for m in self.party],
             "enemy": None
@@ -82,6 +124,7 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     sb2_ptr = _optional(p, "gSaveBlock2Ptr")
     name_sym = _optional(p, "sb2.playerName") if sb2_ptr else None
     enemy = _optional(p, "gEnemyParty")
+    objs_sym = _optional(p, "gObjectEvents")
 
     # Round trip 1: all fixed addresses.
     ranges = [
@@ -93,6 +136,8 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     ]
     if enemy:
         ranges.append((enemy.addr, PARTY_BYTES))
+    if objs_sym:
+        ranges.append((objs_sym.addr, OBJ_BYTES))
     res = c.read_many(ranges)
     sb1_base = struct.unpack("<I", res[0])[0]
     sb2_base = struct.unpack("<I", res[1])[0] if sb2_ptr else 0
@@ -100,6 +145,7 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     party_raw = res[3]
     callback2 = struct.unpack_from("<I", res[4], 4)[0]
     enemy_raw = res[5] if enemy else None
+    obj_raw = res[-1] if objs_sym else None
 
     mode: Mode = "unknown"
     for name in ("overworld", "battle"):
@@ -130,7 +176,10 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     if mode == "battle" and enemy_raw is not None:
         enemy_mons = _decode_slots(enemy_raw, 6, p.layout, stop_at_empty=True)
 
+    objects, elevation, facing = decode_objects(obj_raw) if obj_raw else ([], 0, "down")
+
     return GameState(
+        elevation=elevation, facing=facing, objects=objects,
         frame=frame, mode=mode, map_group=map_group, map_num=map_num, x=x, y=y,
         party=mons, enemy_party=enemy_mons, player_name=player,
     )

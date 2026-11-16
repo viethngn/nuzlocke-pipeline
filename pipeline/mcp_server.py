@@ -12,7 +12,10 @@ except ImportError:  # mcp 2.x renamed FastMCP to MCPServer
 
 from pipeline.emu.client import BridgeError, BridgeTimeout, EmuClient, KeyPress
 from pipeline.rom.profile import ProfileError, load_profile
+from pipeline.paths import rom_dir
 from pipeline.state.reader import check_rom, read_state
+from pipeline.world.rom_image import RomImage
+from pipeline.world.world import WorldCache, exits
 
 mcp = FastMCP("nuz")
 _ctx: dict = {}
@@ -30,6 +33,17 @@ def _get_ctx():
     return _ctx["client"], _ctx["profile"]
 
 
+def _get_rom():
+    if "rom" not in _ctx:
+        rom_id = os.environ.get("NUZ_ROM_ID", "")
+        files = sorted(p for p in (rom_dir(rom_id) / "rom").glob("*.gba"))
+        if not files:
+            raise ProfileError(f"no .gba found under roms/{rom_id}/rom")
+        _ctx["rom"] = RomImage(files[0])
+        _ctx["world_cache"] = WorldCache()
+    return _ctx["rom"], _ctx["world_cache"]
+
+
 def _guard(fn):
     try:
         return fn()
@@ -44,7 +58,13 @@ def get_state(detail: bool = False) -> dict:
     def run():
         c, p = _get_ctx()
         st = read_state(c, p)
-        return dataclasses.asdict(st) if detail else st.summary()
+        if not detail:
+            return st.summary()
+        out = dataclasses.asdict(st)
+        if st.mode == "overworld":
+            rom, cache = _get_rom()
+            out["exits"] = exits(cache.get(c, p, rom, st))
+        return out
 
     return _guard(run)
 

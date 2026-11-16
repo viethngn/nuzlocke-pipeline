@@ -111,7 +111,7 @@ def test_summary_compact_shape():
     m = st.summary()["party"][0]
     assert set(m) == {"nick", "species", "lv", "hp", "status"}
     assert m["hp"] == "19/21" and m["nick"] == "RALTS"
-    assert set(st.summary()) == {"frame", "mode", "map", "pos", "player", "party", "enemy"}
+    assert set(st.summary()) == {"frame", "mode", "map", "pos", "elevation", "facing", "player", "party", "enemy"}
 
 
 def test_battle_decodes_enemy_until_empty():
@@ -149,3 +149,47 @@ def test_garbage_saveblock_pointer_unknown():
     assert st.party == [] and st.enemy_party is None
     assert (st.x, st.y, st.map_group, st.map_num) == (0, 0, 0, 0)
     assert f.trips == 1
+
+
+def _obj(flags=1, gfx=0, local=1, elev=3, cx=10, cy=12, facing=1):
+    o = bytearray(0x24)
+    struct.pack_into("<I", o, 0, flags)
+    struct.pack_into("<H", o, 4, gfx)
+    o[8] = local
+    o[0x0B] = (0xA0 | elev)
+    struct.pack_into("<hh", o, 0x10, cx, cy)
+    struct.pack_into("<H", o, 0x18, 0xF0 | facing)
+    return bytes(o)
+
+
+def _objs(*slots):
+    return b"".join(slots).ljust(0x240, b"\0")
+
+
+def test_object_decode_follower_flag():
+    from pipeline.state.reader import decode_objects
+    raw = _objs(_obj(flags=1 | 1 << 16, elev=2, facing=3, cx=9, cy=9),
+                _obj(local=0xFE, gfx=5, cx=8, cy=9),
+                _obj(flags=0, local=4),
+                _obj(local=2, gfx=77, cx=7, cy=7, elev=1))
+    objs, elev, facing = decode_objects(raw)
+    assert (elev, facing) == (2, "left")
+    assert [(o.local_id, o.x, o.y, o.is_follower) for o in objs] == [(0xFE, 1, 2, True), (2, 0, 0, False)]
+    assert objs[1].graphics_id == 77 and objs[1].elevation == 1
+
+
+def test_facing_names():
+    from pipeline.state.reader import decode_objects
+    for n, name in ((1, "down"), (2, "up"), (3, "left"), (4, "right")):
+        assert decode_objects(_objs(_obj(flags=1 | 1 << 16, facing=n)))[2] == name
+
+
+def test_read_state_objects_in_round_trip_one():
+    f = Fake()
+    f.mem[0x02000800] = _objs(_obj(flags=1 | 1 << 16, facing=2, elev=4), _obj(local=9, cx=10, cy=11))
+    p = make_profile(symbols={"gObjectEvents": sym(0x02000800, 0x240)})
+    st = read_state(f, p)
+    assert f.trips <= 2
+    assert (st.elevation, st.facing) == (4, "up") and len(st.objects) == 1
+    assert (st.objects[0].x, st.objects[0].y) == (3, 4)
+    assert st.summary()["facing"] == "up" and st.summary()["elevation"] == 4
