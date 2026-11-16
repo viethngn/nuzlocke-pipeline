@@ -764,3 +764,19 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** build it now before M4; leave it to M7 (runs before then would break D-070); answer No and write the nickname straight into the party data (simpler, but edits memory instead of playing).
 - **Cost if wrong / revisit when:** until M5, test catches may decline the nickname (as in D-070's test exception). Revisit the keyboard approach if naming-screen discovery proves unreliable on a ROM.
 - **Refs:** spec milestone table (M5); D-070; D-072
+
+## M4 ROM extraction + wiki (2026-11-16)
+
+### D-074 · 2026-11-16 · M4 split in three; part 1 data extraction design approved
+- **By:** user (split, boss list, approval); claude (the calls marked as such in the design)
+- **Scope:** general, milestone M4
+- **Decision:**
+  - M4 is built in three parts: 1 data (trainers, encounters, map-script scan incl. NPC item gifts, item balls, hidden items, shops, TMs, gift/static Pokémon, badges; TM/tutor learnsets; `areas.json`, `bosses.json`, level caps), 2 wiki pages + `tables --json` + `discovery.json`, 3 sprites.
+  - Part 1 finds tables by ROM anchors like M3 (D-050); the Seaglass PDF is a check, not a source.
+  - Area = map section (the shown location name). Story order estimated from the lowest wild level, `confirmed: false` until the user confirms.
+  - Bosses: gym leaders, Elite Four, Champion, every rival fight, Team Aqua/Magma leaders and admins. Segments one per badge, then per E4 member and Champion; only gym/E4/Champion set caps, other bosses take their segment's cap.
+  - Extraction is per ROM; starter and difficulty variants are all written and tagged; M5 picks per run. `nuz extract` never prompts. Expansion layout only until M6. Unknown script commands and natives are reported, never guessed.
+- **Why:** M5 and the UI read areas, bosses and segments, so their shape is fixed now (D-072). The boss list is the user's choice.
+- **Alternatives:** bosses = gyms + E4 only; parse the hack's docs as data; hand-written per-ROM data.
+- **Cost if wrong / revisit when:** if the level-based story order misplaces many areas, derive order from badge/HM gating in the map graph instead.
+- **Refs:** docs/superpowers/specs/2026-11-16-m4-part1-rom-data-design.md
