@@ -112,6 +112,35 @@
         "player ObjectEvent (active+isPlayer, currentCoords (8,10)) at 0x0200564C is slot 0; all 16 slots well-formed (active or cleared), unique array; 2 active; follower slot (localId 0xFE) at [1]",
         "vanilla 0x02037350"
       ]
+    },
+    "gStringVar4": {
+      "addr": "0x0203B124",
+      "size": 1000,
+      "evidence": [
+        "live 2026-11-16 PC probe: encoded player name followed by \"booted up the PC\" within 40 bytes; 1 candidate; TV probe decodes \"MOM might like this program...\"; vanilla prior 0x02021FC4"
+      ]
+    },
+    "sMenu": {
+      "addr": "0x02018AD4",
+      "size": 12,
+      "evidence": [
+        "live PC menu: cursorPos byte at +2 (0x02018AD6) goes x -> x+1 on Down -> x on Up; 1 candidate; vanilla prior 0x0203CD90"
+      ]
+    },
+    "gWindows": {
+      "addr": "0x0203B9C0",
+      "size": 384,
+      "evidence": [
+        "live PC menu: entry 1 (= sMenu.windowId) bg != 0xFF while open, 0xFF after close; all 32 bg values plausible; 1 candidate; vanilla prior 0x02020004"
+      ]
+    },
+    "sLockFieldControls": {
+      "addr": "0x03005644",
+      "size": 1,
+      "evidence": [
+        "live: 0 when free and while walking, 1 during the PC message+menu and the TV message, 0 after close (2 independent scripts)",
+        "4 candidates behaved identically: 0x02005671 (inside gObjectEvents: follower frozen flag, excluded), 0x0201F3D0, 0x0201F510 (EWRAM alternates), 0x03005644 (IWRAM, chosen: vanilla keeps it in IWRAM)"
+      ]
     }
   }
 }

@@ -327,3 +327,34 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** Live, the first version returned "reached" on the stairs tile before the warp fired. Seaglass's house stairs have behaviour 0x00, so only the warp list identifies them.
 - **Cost if wrong / revisit when:** an NPC that moves away stays avoided until the next `walk_to`.
 - **Refs:** commits fd07e97, a7f9049. Live: bedroom → stairs (8 steps), 1F → front door (6 steps, entered Littleroot 0.9 at (5,8)).
+
+### D-041 · 2026-11-16 · Dialogue detection: lock byte, text buffer, menu cursor, window
+- **By:** claude (Task 7 implementer, reviewed)
+- **Scope:** general
+- **Decision:**
+  - Mode is `dialogue` when the field-controls lock byte is 1 (in the overworld).
+  - A choice prompt is open when `gWindows[sMenu.windowId].bg != 0xFF` while locked.
+  - On-screen text is `gStringVar4`.
+  - `advance_dialog` presses A only when no prompt is open. `choose(n)` moves the cursor from `sMenu.cursorPos`, then presses A.
+  - Discovery never presses A while a menu is open, and closes the menu with B.
+  - With several candidates, discovery writes the one nearest the prior only if it is within 0x400 of it and clearly nearest. Otherwise nothing is written and the candidates go to `pending`.
+- **Why:** Pressing A blindly at a Yes/No would accept offers and nicknames we didn't intend. The PC holds a Shiny Charm, so the probe must not withdraw anything.
+- **Refs:** commit 2cf3f0a
+
+### D-042 · 2026-11-16 · Seaglass dialogue symbols; lock byte chosen by ruling
+- **By:** claude (live discovery, with the user correcting the PC location)
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** gStringVar4 0x0203B124, sMenu 0x02018AD4 and gWindows 0x0203B9C0, one candidate each. For `sLockFieldControls`, four bytes behaved the same across two scripts (PC, TV). I excluded 0x02005671 (the follower object's frozen flag) and chose 0x03005644 (IWRAM, where vanilla keeps this flag). 0x0201F3D0 and 0x0201F510 are recorded as alternates.
+- **Why:** For "is a script running", all four are equivalent signals. Revisit if a case appears where they disagree, such as the start menu or a cutscene.
+- **Also learned:**
+  - In Seaglass, the PC is at (0,1) in the bedroom, top-left (the user corrected me: (4,1) is the TV).
+  - The PC tile doesn't use the vanilla PC behaviour 0x83.
+  - The PC menu has 4 options: ITEM STORAGE, MAILBOX, DECORATION, TURN OFF.
+- **Live result:** `interact("up")` returned `interrupted/choice_prompt` with "Berlioz booted up the PC. / What would you like to do?". `choose(3)` returned `done/closed`, back to the overworld.
+
+### D-043 · 2026-11-16 · Don't locate objects from a screenshot
+- **By:** claude (after a user correction)
+- **Scope:** general (process)
+- **Decision:** Find things to interact with from ROM and RAM data (`bgEvents`, object events, tile behaviours, text checks), not by eyeballing a screenshot. Discovery steps confirm the target by its text (for example "booted up the PC") and stop if the text doesn't match.
+- **Why:** I mistook the TV for the PC from a screenshot. The text check would have caught that, and it fits D-001's no-vision principle.
+- **Cost if wrong / revisit when:** M4 should expose a map's bg events (signs, PCs, TVs) so `interact` targets can be named.
