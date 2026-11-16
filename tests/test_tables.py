@@ -1,0 +1,254 @@
+import struct
+from pathlib import Path
+
+import pytest
+
+from pipeline.paths import rom_dir
+from pipeline.rom.charmap import encode_text
+from pipeline.rom.profile import Profile, from_dict, to_dict
+from pipeline.rom.tables import (
+    GEN9_TYPE_CHART, RomTables, TYPE_NAMES, find_name_table, find_pointer_table,
+    find_type_chart,
+)
+from pipeline.world.rom_image import ROM_BASE, RomImage
+
+SEAGLASS = "seaglass-3.0-b9f4d332"
+ROM_FILE = rom_dir(SEAGLASS) / "rom" / "Pokemon Seaglass V3.0.gba"
+
+
+def _img(size=0x4000):
+    return bytearray(size)
+
+
+def _name(buf, off, s, field_len=None):
+    b = encode_text(s)
+    buf[off:off + len(b)] = b
+    # pad bytes stay 0x00, like a C char[] initialiser
+
+
+def _profile(**tables):
+    return Profile("t", "sha", "pokeemerald", "expansion", rom_tables=tables)
+
+
+# -- finders (synthetic) ---------------------------------------------------------------
+
+def test_find_name_table_stride():
+    buf = _img()
+    _name(buf, 0x400 + 0x2C, "BULBASAUR")
+    _name(buf, 0x400 + 0xD0 + 0x2C, "IVYSAUR")
+    # decoy: IVYSAUR at a distance that is not a multiple of 4
+    _name(buf, 0x900, "BULBASAUR")
+    _name(buf, 0x900 + 0x33, "IVYSAUR")
+    rom = RomImage.from_bytes(bytes(buf))
+    # the decoy pair has a bad stride, so the real pair is the only answer
+    buf2 = bytearray(buf)
+    buf2[0x900:0x900 + 10] = bytes(10)
+    rom2 = RomImage.from_bytes(bytes(buf2))
+    assert find_name_table(rom2, "BULBASAUR", "IVYSAUR", 13) == (ROM_BASE + 0x42C, 0xD0)
+    assert find_name_table(rom, "BULBASAUR", "IVYSAUR", 13) == (ROM_BASE + 0x42C, 0xD0)
+    assert find_name_table(rom, "BULBASAUR", "CHARMANDER", 13) is None
+
+
+def test_find_name_table_title_case():
+    buf = _img()
+    _name(buf, 0x400, "Stench")
+    _name(buf, 0x41C, "Drizzle")
+    rom = RomImage.from_bytes(bytes(buf))
+    assert find_name_table(rom, "STENCH", "DRIZZLE", 17) == (ROM_BASE + 0x400, 0x1C)
+
+
+def test_find_pointer_table():
+    buf = _img()
+    strings = {"POUND": 0x100, "KARATE CHOP": 0x120, "DOUBLE SLAP": 0x140}
+    for s, off in strings.items():
+        buf[off - 1] = 0xFF                      # string pool: previous string terminator
+        _name(buf, off, s)
+    _name(buf, 0x180, "GROUND POUND")            # contains POUND, must not match
+    # pointer table at 0x800, stride 0x38
+    for i, off in enumerate(strings.values()):
+        struct.pack_into("<I", buf, 0x800 + 0x38 * i, ROM_BASE + off)
+    # decoy pointer to the embedded POUND at a lone location
+    struct.pack_into("<I", buf, 0xC00, ROM_BASE + 0x180 + 7)
+    rom = RomImage.from_bytes(bytes(buf))
+    assert find_pointer_table(rom, "POUND", "KARATE CHOP", "DOUBLE SLAP") == (ROM_BASE + 0x800, 0x38)
+    assert find_pointer_table(rom, "POUND", "KARATE CHOP", "TACKLE") is None     # third check fails
+
+
+# -- decoding (synthetic) --------------------------------------------------------------
+
+def _move_rom(entries: dict[int, bytes], stride=0x38, base=0x400):
+    buf = _img()
+    for mid, e in entries.items():
+        buf[base + mid * stride:base + mid * stride + len(e)] = e
+    return buf
+
+
+def _move_entry(name_ptr, effect=1, bf1=0, bf2=0, pp=0, w1=0, w2=0, addl=0):
+    e = bytearray(0x38)
+    struct.pack_into("<IIHHHB", e, 0, name_ptr, 0, effect, bf1, bf2, pp)
+    struct.pack_into("<II", e, 0x14, w1, w2)
+    struct.pack_into("<I", e, 0x24, addl)
+    return bytes(e)
+
+
+def _tables_for_moves(buf):
+    return RomTables(RomImage.from_bytes(bytes(buf)),
+                     _profile(moves={"addr": f"0x{ROM_BASE + 0x400:08X}", "stride": 0x38, "count": 4}))
+
+
+def test_move_bitfields_decode():
+    buf = _img()
+    _name(buf, 0x100, "POUND")
+    bf1 = 1 | (0 << 5) | (40 << 7)
+    bf2 = 100 | (0 << 7)
+    buf[0x400 + 0x38:0x400 + 0x38 + 0x38] = _move_entry(ROM_BASE + 0x100, 1, bf1, bf2, 35)
+    m = _tables_for_moves(buf).move(1)
+    assert (m.name, m.type, m.category, m.power, m.accuracy, m.pp) == ("Pound", 1, 0, 40, 100, 35)
+    assert m.effect == 1 and m.effect_name == "EFFECT_HIT"
+    bf1 = 12 | (1 << 5) | (90 << 7)              # Water, Special, 90
+    buf[0x400 + 0x70:0x400 + 0x70 + 0x38] = _move_entry(ROM_BASE + 0x100, 1, bf1, 100 | (5 << 7), 15)
+    m = _tables_for_moves(buf).move(2)
+    assert (m.type, m.category, m.power, m.target) == (12, 1, 90, 5)
+
+
+def test_move_flags_and_priority():
+    buf = _img()
+    _name(buf, 0x100, "QUICK ATTACK")
+    w1 = 1 | (2 << 11) | (1 << 15) | (1 << 20) | (1 << 22) | (1 << 25) | (1 << 29) | (1 << 31)
+    w2 = (1 << 0) | (1 << 2) | (1 << 13)
+    buf[0x438:0x470] = _move_entry(ROM_BASE + 0x100, w1=w1, w2=w2)
+    m = _tables_for_moves(buf).move(1)
+    assert m.priority == 1 and m.strike_count == 2 and m.crit_stage == 1
+    assert m.flags == {"contact", "magic_coat", "punching", "sound", "powder",
+                       "dance", "slicing", "ignores_substitute"}
+    buf[0x438:0x470] = _move_entry(ROM_BASE + 0x100, w1=0xF)      # s4 -1
+    assert _tables_for_moves(buf).move(1).priority == -1
+
+
+def test_additional_effects_decode():
+    buf = _img()
+    _name(buf, 0x100, "EMBER")
+    buf[0x200:0x208] = struct.pack("<HBB", 3, 0, 10) + struct.pack("<HBB", 9, 1, 30)
+    buf[0x438:0x470] = _move_entry(ROM_BASE + 0x100, w1=2 << 18, addl=ROM_BASE + 0x200)
+    m = _tables_for_moves(buf).move(1)
+    assert m.secondary == [{"effect": 3, "chance": 10, "self": False},
+                           {"effect": 9, "chance": 30, "self": True}]
+    buf[0x438:0x470] = _move_entry(ROM_BASE + 0x100)
+    assert _tables_for_moves(buf).move(1).secondary == []
+
+
+def test_species_ability_item_decode():
+    buf = _img()
+    e = 0x400 + 0xD0                              # species id 1
+    buf[e:e + 6] = bytes([45, 49, 49, 45, 65, 65])
+    buf[e + 6:e + 9] = bytes([13, 4, 45])
+    buf[e + 0x12] = 31
+    struct.pack_into("<HHH", buf, e + 0x18, 65, 0, 34)
+    _name(buf, e + 0x2C, "Bulbasaur")
+    _name(buf, 0x1000 + 0x1C, "STENCH")
+    _name(buf, 0x1800 + 0x54, "POKé BALL")
+    t = RomTables(RomImage.from_bytes(bytes(buf)), _profile(
+        species={"addr": f"0x{ROM_BASE + 0x400:08X}", "stride": 0xD0, "count": 2},
+        abilities={"addr": f"0x{ROM_BASE + 0x1000:08X}", "stride": 0x1C, "count": 2},
+        items={"addr": f"0x{ROM_BASE + 0x1800:08X}", "stride": 0x54, "count": 2}))
+    s = t.species(1)
+    assert (s.name, s.types, s.catch_rate, s.gender_ratio) == ("Bulbasaur", (13, 4), 45, 31)
+    assert s.base == {"hp": 45, "atk": 49, "def": 49, "spe": 45, "spa": 65, "spd": 65}
+    assert s.abilities == (65, 0, 34)
+    assert t.ability(1).name == "Stench"
+    assert t.item(1).name == "Poké Ball" and t.item_id("poké ball") == 1 and t.item_id("nope") is None
+
+
+def _chart_bytes(chart):
+    return b"".join(struct.pack("<21I", *r) for r in chart)
+
+
+def test_find_type_chart():
+    buf = _img(0x4000)
+    chart = [list(r) for r in GEN9_TYPE_CHART]
+    chart[8][9] = 0x0800                          # hack edit: Ghost -> Steel resisted
+    chart[17][19] = 0x1000                        # Dragon -> Fairy no longer immune
+    blob = _chart_bytes(chart)
+    buf[0x1002:0x1002 + len(blob)] = blob
+    rom = RomImage.from_bytes(bytes(buf))
+    assert find_type_chart(rom) == ROM_BASE + 0x1002
+    t = RomTables(rom, _profile(type_chart={"addr": f"0x{ROM_BASE + 0x1002:08X}", "stride": 84, "count": 21}))
+    assert t.type_chart()["Normal"]["Ghost"] == 0 and t.type_chart()["Fighting"]["Normal"] == 2.0
+    diff = {(c["attacker"], c["defender"]): (c["rom"], c["gen9"]) for c in t.type_chart_diff_vs_gen9()}
+    assert diff == {("Ghost", "Steel"): (0.5, 1.0), ("Dragon", "Fairy"): (1.0, 0.0)}
+    # wrecked in too many rows, or lacking the Normal->Ghost immunity: not a chart
+    for r in range(3, 12):
+        chart[r] = [0x1800] * 21
+    buf[0x1002:0x1002 + len(blob)] = _chart_bytes(chart)
+    assert find_type_chart(RomImage.from_bytes(bytes(buf))) is None
+
+
+def test_profile_rom_tables_roundtrip():
+    p = _profile(species={"addr": "0x08001000", "stride": 208, "count": 3, "evidence": ["x"]})
+    assert from_dict(to_dict(p)).rom_tables == p.rom_tables
+    d = to_dict(p)
+    del d["rom_tables"]                            # old profiles must still load
+    assert from_dict(d).rom_tables == {}
+
+
+def test_type_names():
+    assert TYPE_NAMES[1] == "Normal" and TYPE_NAMES[9] == "Steel" and TYPE_NAMES[19] == "Fairy"
+
+
+# -- Seaglass (skipped without the ROM) -------------------------------------------------
+
+needs_rom = pytest.mark.skipif(not ROM_FILE.exists(), reason="Seaglass ROM not present")
+
+
+@pytest.fixture(scope="module")
+def sea():
+    from pipeline.rom.tables import discover_tables
+    rom = RomImage(ROM_FILE)
+    return rom, RomTables(rom, _profile(**discover_tables(rom)))
+
+
+@needs_rom
+def test_seaglass_tables_anchor(sea):
+    rom, t = sea
+    m = t.move(1)
+    assert (m.name, m.type, m.category, m.power, m.pp) == ("Pound", 1, 0, 40, 35)
+    s = t.species(1)
+    assert s.name == "Bulbasaur" and s.types == (13, 4)
+    tor = t.species(255)
+    assert tor.name == "Torchic" and 11 in tor.types
+    assert t.ability(1).name == "Stench" and t.ability(2).name == "Drizzle"
+    assert t.ability(3).name == "Speed Boost"
+    assert t.item_id("Poké Ball") == 1 and t.item(2).name == "Great Ball"
+
+
+@needs_rom
+def test_seaglass_type_changes(sea):
+    _, t = sea
+    by_name = {t.species(i).name: t.species(i) for i in range(1, 15)}
+    by_name |= {n: s for n, s in ((t.species(i).name, t.species(i)) for i in (9, 12))}
+    assert set(t.species(9).types) == {12, 9}      # Blastoise: Water/Steel
+    assert set(t.species(12).types) == {7, 15}     # Butterfree: Bug/Psychic
+
+
+@needs_rom
+def test_seaglass_move_extras(sea):
+    _, t = sea
+    by = {t.move(i).name: t.move(i) for i in (14, 33, 45, 52, 79, 86, 98)}
+    qa = by["Quick Attack"]
+    assert qa.priority == 1 and "contact" in qa.flags
+    assert [(s["effect"], s["chance"]) for s in by["Ember"].secondary] == [(3, 10)]
+    assert "powder" in by["Sleep Powder"].flags
+    assert "sound" in by["Growl"].flags
+    assert "contact" in by["Tackle"].flags
+    assert by["Thunder Wave"].effect_name == "EFFECT_PARALYZE"
+    assert t.species(1).gender_ratio == 127         # Seaglass starters are 50/50 (vanilla 31)
+    assert t.species(32).gender_ratio == 0 and t.species(29).gender_ratio == 254   # Nidoran M / F
+
+
+@needs_rom
+def test_seaglass_type_chart(sea):
+    rom, t = sea
+    assert find_type_chart(rom) is not None
+    chart = t.type_chart()
+    assert chart["Normal"]["Ghost"] == 0 and chart["Fighting"]["Normal"] == 2.0
+    print("type chart diff vs Gen 9:", t.type_chart_diff_vs_gen9())

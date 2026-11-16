@@ -1,0 +1,449 @@
+"""Species / move / ability / item tables and the type chart, found in the ROM by name.
+
+Seaglass ships no symbol file, so each table is located from name strings
+(see D-054 / the M3 plan, Task 2). Struct layouts come from pokeemerald-expansion
+expansion/1.9.3 (`SpeciesInfo`, `MoveInfo`, `AbilityInfo`, `ItemInfo`); the MoveInfo
+flag-word offsets below were confirmed against Seaglass anchor moves and differ from
+the header comments (see MOVE_* constants).
+"""
+
+from __future__ import annotations
+
+import json
+import struct
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from pipeline.rom.charmap import REPLACEMENT, decode_text, encode_text
+from pipeline.rom.profile import Profile
+from pipeline.world.rom_image import ROM_BASE, RomImage
+
+EFFECTS_JSON = Path(__file__).resolve().parent / "data" / "expansion_1_9_3_move_effects.json"
+
+# Expansion type ids -> @smogon/calc type names.
+TYPE_NAMES = {
+    1: "Normal", 2: "Fighting", 3: "Flying", 4: "Poison", 5: "Ground", 6: "Rock",
+    7: "Bug", 8: "Ghost", 9: "Steel", 10: "???", 11: "Fire", 12: "Water", 13: "Grass",
+    14: "Electric", 15: "Psychic", 16: "Ice", 17: "Dragon", 18: "Dark", 19: "Fairy",
+    20: "Stellar",
+}
+NUM_TYPES = 21
+CATEGORIES = {0: "Physical", 1: "Special", 2: "Status"}
+
+SPECIES_NAME_OFF = 0x2C      # SpeciesInfo.speciesName
+SPECIES_NAME_LEN = 13
+ABILITY_NAME_LEN = 17
+ITEM_NAME_LEN = 44           # ItemInfo.name; pad bytes are zero
+
+# MoveInfo (stride is discovered; 0x38 on Seaglass). Offsets confirmed on Seaglass anchors.
+MOVE_EFFECT_OFF = 0x08       # u16
+MOVE_BF1_OFF = 0x0A          # u16: type:5 category:2 power:9
+MOVE_BF2_OFF = 0x0C          # u16: accuracy:7 target:9
+MOVE_PP_OFF = 0x0E           # u8
+MOVE_W1_OFF = 0x14           # u32: priority s4 @0, strikeCount @11-14, crit @15-16, numAdditional @18-19, flags
+MOVE_W2_OFF = 0x18           # u32: dance @0, wind @1, slicing @2, healing @3, ignoresSubstitute @13
+MOVE_ADDL_PTR_OFF = 0x24     # AdditionalEffect *
+W1_FLAGS = {
+    "contact": 20, "ignores_protect": 21, "magic_coat": 22, "punching": 25,
+    "biting": 27, "pulse": 28, "sound": 29, "ballistic": 30, "powder": 31,
+}
+W2_FLAGS = {"dance": 0, "wind": 1, "slicing": 2, "healing": 3, "ignores_substitute": 13}
+
+# gTypeEffectivenessTable at Gen 9 settings (B_UPDATED_TYPE_MATCHUPS >= GEN_6), indexed
+# [attacker][defender] over type ids 0..20 (None, Normal, Fighting, Flying, Poison, Ground,
+# Rock, Bug, Ghost, Steel, Mystery, Fire, Water, Grass, Electric, Psychic, Ice, Dragon, Dark,
+# Fairy, Stellar). Source: pokeemerald-expansion expansion/1.9.3 src/data/types_info.h;
+# the gen-switch macros take their Gen 9 values (BUG_RS 1.0, PSN_RS 0.5, PSY_RS 2.0,
+# STL_RS 1.0, FIR_RS 0.5). Units are uq4_12 (stored as u32 in Seaglass).
+N, H, D, Z = 0x1000, 0x0800, 0x2000, 0
+GEN9_TYPE_CHART: tuple[tuple[int, ...], ...] = (
+    (N, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N),
+    (N, N, N, N, N, N, H, N, Z, H, N, N, N, N, N, N, N, N, N, N, N),
+    (N, D, N, H, H, N, D, H, Z, D, N, N, N, N, N, H, D, N, D, H, N),
+    (N, N, D, N, N, N, H, D, N, H, N, N, N, D, H, N, N, N, N, N, N),
+    (N, N, N, N, H, H, H, N, H, Z, N, N, N, D, N, N, N, N, N, D, N),
+    (N, N, N, Z, D, N, D, H, N, D, N, D, N, H, D, N, N, N, N, N, N),
+    (N, N, H, D, N, H, N, D, N, H, N, D, N, N, N, N, D, N, N, N, N),
+    (N, N, H, H, H, N, N, N, H, H, N, H, N, D, N, D, N, N, D, H, N),
+    (N, Z, N, N, N, N, N, N, D, N, N, N, N, N, N, D, N, N, H, N, N),
+    (N, N, N, N, N, N, D, N, N, H, N, H, H, N, H, N, D, N, N, D, N),
+    (N, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N),
+    (N, N, N, N, N, N, H, D, N, D, N, H, H, D, N, N, D, H, N, N, N),
+    (N, N, N, N, N, D, D, N, N, N, N, D, H, H, N, N, N, H, N, N, N),
+    (N, N, N, H, H, D, D, H, N, H, N, H, D, H, N, N, N, H, N, N, N),
+    (N, N, N, D, N, Z, N, N, N, N, N, N, D, H, H, N, N, H, N, N, N),
+    (N, N, D, N, D, N, N, N, N, H, N, N, N, N, N, H, N, N, Z, N, N),
+    (N, N, N, D, N, D, N, N, N, H, N, H, H, D, N, N, H, D, N, N, N),
+    (N, N, N, N, N, N, N, N, N, H, N, N, N, N, N, N, N, D, N, Z, N),
+    (N, N, H, N, N, N, N, N, D, N, N, N, N, N, N, D, N, N, H, H, N),
+    (N, N, D, N, H, N, N, N, N, H, N, H, N, N, N, N, N, D, D, N, N),
+    (N, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N),
+)
+
+
+class TablesError(Exception):
+    pass
+
+
+# -- finders ---------------------------------------------------------------------------
+
+def _rom_bytes(rom: RomImage) -> bytes:
+    return rom.bytes_at(ROM_BASE, len(rom))
+
+
+def _name_variants(name: str) -> list[str]:
+    out = [name]
+    if name.title() != name:
+        out.append(name.title())
+    return out
+
+
+def _occurrences(data: bytes, needle: bytes) -> list[int]:
+    out, i = [], data.find(needle)
+    while i >= 0:
+        out.append(i)
+        i = data.find(needle, i + 1)
+    return out
+
+
+def _string_offsets(data: bytes, name: str) -> list[int]:
+    """ROM offsets of the 0xFF-terminated encoding of `name` (upper-case form first,
+    then title case); an empty list when neither is present."""
+    for v in _name_variants(name):
+        try:
+            hits = _occurrences(data, encode_text(v))
+        except ValueError:
+            continue
+        if hits:
+            return hits
+    return []
+
+
+def _pad_ok(data: bytes, off: int, name: str, name_len: int) -> bool:
+    end = off + len(name) + 1
+    if end > len(data):
+        return False
+    tail = data[end:off + name_len]
+    return all(b in (0x00, 0xFF) for b in tail)
+
+
+def find_name_table(rom: RomImage, first: str, second: str, name_len: int):
+    """Table whose entries hold the name inline: (addr of first name, stride) or None."""
+    data = _rom_bytes(rom)
+    for variant in _name_variants(first):
+        enc1 = encode_text(variant)
+        # the second anchor must use the same case convention as the first
+        v2 = second if variant == first else second.title()
+        enc2 = encode_text(v2)
+        p1s = [p for p in _occurrences(data, enc1) if _pad_ok(data, p, variant, name_len)]
+        p2s = {p for p in _occurrences(data, enc2) if _pad_ok(data, p, v2, name_len)}
+        for p1 in p1s:
+            for stride in range(0x10, 0x201, 4):
+                if p1 + stride in p2s:
+                    return ROM_BASE + p1, stride
+    return None
+
+
+def find_pointer_table(rom: RomImage, first: str, second: str, third: str | None = None):
+    """Table whose entries start with a name pointer: (addr of first entry's pointer slot,
+    stride) or None. The two (or three) pointers must repeat at one stride."""
+    data = _rom_bytes(rom)
+
+    def slots(name: str) -> set[int]:
+        out: set[int] = set()
+        for off in _string_offsets(data, name):
+            if off > 0 and data[off - 1] not in (0x00, 0xFF):
+                continue                       # inside a longer string
+            for q in _occurrences(data, struct.pack("<I", ROM_BASE + off)):
+                if q % 4 == 0:
+                    out.add(q)
+        return out
+
+    s1, s2 = slots(first), slots(second)
+    s3 = slots(third) if third else None
+    for q1 in sorted(s1):
+        for stride in range(0x10, 0x201, 4):
+            if q1 + stride in s2 and (s3 is None or q1 + 2 * stride in s3):
+                return ROM_BASE + q1, stride
+    return None
+
+
+def find_type_chart(rom: RomImage, min_rows: int = 18):
+    """Address of the 21x21 u32 type chart: the block matching the Gen 9 chart in at least
+    `min_rows` of 21 rows, with Normal->Ghost = 0 and Fighting->Normal = 0x2000.
+    Returns the bus address or None."""
+    data = _rom_bytes(rom)
+    rows = [struct.pack("<21I", *r) for r in GEN9_TYPE_CHART]
+    votes: dict[int, int] = {}
+    for i, row in enumerate(rows):
+        if len(set(GEN9_TYPE_CHART[i])) == 1:
+            continue                           # all-1.0 rows match anywhere
+        for p in _occurrences(data, row):
+            base = p - 84 * i
+            if base >= 0:
+                votes[base] = votes.get(base, 0) + 1
+    best = None
+    for base, v in votes.items():
+        if v < 2 or base + 84 * 21 > len(data):
+            continue
+        matched = sum(data[base + 84 * i:base + 84 * (i + 1)] == rows[i] for i in range(21))
+        if matched < min_rows:
+            continue
+        if struct.unpack_from("<I", data, base + 84 * 1 + 4 * 8)[0] != 0:
+            continue
+        if struct.unpack_from("<I", data, base + 84 * 2 + 4 * 1)[0] != 0x2000:
+            continue
+        if best is None or matched > best[0]:
+            best = (matched, base)
+    return None if best is None else ROM_BASE + best[1]
+
+
+# -- records ---------------------------------------------------------------------------
+
+@dataclass
+class Species:
+    id: int
+    name: str
+    base: dict
+    types: tuple
+    abilities: tuple
+    catch_rate: int
+    gender_ratio: int = 255
+
+
+@dataclass
+class Move:
+    id: int
+    name: str
+    type: int
+    category: int
+    power: int
+    accuracy: int
+    pp: int
+    effect: int = 0
+    effect_name: str = ""
+    priority: int = 0
+    target: int = 0
+    strike_count: int = 0
+    crit_stage: int = 0
+    flags: set = field(default_factory=set)
+    secondary: list = field(default_factory=list)
+
+
+@dataclass
+class Ability:
+    id: int
+    name: str
+
+
+@dataclass
+class Item:
+    id: int
+    name: str
+
+
+def _display(name: str) -> str:
+    return name if any("a" <= c <= "z" for c in name) else name.title()
+
+
+def _load_effect_names() -> dict[int, str]:
+    eff = json.loads(EFFECTS_JSON.read_text())["effects"]
+    return {v: k for k, v in eff.items()}
+
+
+def _addr(v) -> int:
+    return int(v, 0) if isinstance(v, str) else int(v)
+
+
+# -- accessor --------------------------------------------------------------------------
+
+class RomTables:
+    """Cached, id-indexed access to the tables recorded in `profile.rom_tables`."""
+
+    def __init__(self, rom: RomImage, profile: Profile):
+        self.rom = rom
+        self.profile = profile
+        self._cache: dict[tuple, object] = {}
+        self._effects: dict[int, str] | None = None
+        self._item_ids: dict[str, int] | None = None
+
+    def _t(self, name: str) -> tuple[int, int, int]:
+        t = self.profile.rom_tables.get(name)
+        if not t:
+            raise TablesError(f"no {name} table in profile {self.profile.rom_id}; run `nuz tables`")
+        return _addr(t["addr"]), int(t["stride"]), int(t.get("count", 0))
+
+    def _cached(self, key, make):
+        if key not in self._cache:
+            self._cache[key] = make()
+        return self._cache[key]
+
+    def _check(self, table: str, id_: int) -> tuple[int, int]:
+        addr, stride, count = self._t(table)
+        if id_ < 0 or (count and id_ >= count):
+            raise TablesError(f"{table} id {id_} out of range")
+        return addr + id_ * stride, stride
+
+    def _text(self, addr: int, n: int) -> str:
+        return _display(decode_text(self.rom.bytes_at(addr, n)))
+
+    def species(self, id_: int) -> Species:
+        def make():
+            a, _ = self._check("species", id_)
+            r = self.rom
+            b = r.bytes_at(a, 6)
+            base = dict(zip(("hp", "atk", "def", "spe", "spa", "spd"), b))
+            return Species(
+                id_, self._text(a + SPECIES_NAME_OFF, SPECIES_NAME_LEN), base,
+                (r.u8(a + 6), r.u8(a + 7)),
+                (r.u16(a + 0x18), r.u16(a + 0x1A), r.u16(a + 0x1C)),
+                r.u8(a + 8), r.u8(a + 0x12))
+        return self._cached(("species", id_), make)
+
+    def move(self, id_: int) -> Move:
+        def make():
+            a, _ = self._check("moves", id_)
+            r = self.rom
+            bf1, bf2 = r.u16(a + MOVE_BF1_OFF), r.u16(a + MOVE_BF2_OFF)
+            effect = r.u16(a + MOVE_EFFECT_OFF)
+            if self._effects is None:
+                self._effects = _load_effect_names()
+            w1, w2 = r.u32(a + MOVE_W1_OFF), r.u32(a + MOVE_W2_OFF)
+            prio = w1 & 0xF
+            if prio >= 8:
+                prio -= 16
+            flags = {n for n, bit in W1_FLAGS.items() if w1 >> bit & 1}
+            flags |= {n for n, bit in W2_FLAGS.items() if w2 >> bit & 1}
+            secondary = []
+            n_add = w1 >> 18 & 3
+            ptr = r.u32(a + MOVE_ADDL_PTR_OFF)
+            if n_add and ROM_BASE <= ptr < ROM_BASE + len(r):
+                for k in range(n_add):
+                    eff, bits, chance = struct.unpack("<HBB", r.bytes_at(ptr + 4 * k, 4))
+                    secondary.append({"effect": eff, "chance": chance, "self": bool(bits & 1)})
+            name = decode_text(r.bytes_at(r.u32(a), 24))
+            return Move(
+                id_, _display(name), bf1 & 0x1F, bf1 >> 5 & 3, bf1 >> 7,
+                bf2 & 0x7F, r.u8(a + MOVE_PP_OFF), effect,
+                self._effects.get(effect, f"EFFECT_{effect}"), prio, bf2 >> 7,
+                w1 >> 11 & 0xF, w1 >> 15 & 3, flags, secondary)
+        return self._cached(("moves", id_), make)
+
+    def ability(self, id_: int) -> Ability:
+        def make():
+            a, _ = self._check("abilities", id_)
+            return Ability(id_, self._text(a, ABILITY_NAME_LEN))
+        return self._cached(("abilities", id_), make)
+
+    def item(self, id_: int) -> Item:
+        def make():
+            a, _ = self._check("items", id_)
+            return Item(id_, self._text(a, ITEM_NAME_LEN))
+        return self._cached(("items", id_), make)
+
+    def item_id(self, name: str) -> int | None:
+        if self._item_ids is None:
+            _, _, count = self._t("items")
+            ids: dict[str, int] = {}
+            for i in range(count):
+                ids.setdefault(self.item(i).name.lower(), i)
+            self._item_ids = ids
+        return self._item_ids.get(name.lower())
+
+    def type_chart(self) -> dict[str, dict[str, float]]:
+        """{attacker: {defender: multiplier}} over the named types (TYPE_NAMES)."""
+        def make():
+            t = self.profile.rom_tables.get("type_chart")
+            if not t:
+                raise TablesError("no type_chart in profile; run `nuz tables`")
+            base = _addr(t["addr"])
+            raw = struct.unpack("<441I", self.rom.bytes_at(base, 441 * 4))
+            return {TYPE_NAMES[a]: {TYPE_NAMES[d]: raw[a * 21 + d] / 0x1000
+                                    for d in TYPE_NAMES} for a in TYPE_NAMES}
+        return self._cached(("type_chart",), make)
+
+    def type_chart_diff_vs_gen9(self) -> list[dict]:
+        """Cells where this ROM's chart differs from the Gen 9 reference."""
+        t = self.profile.rom_tables["type_chart"]
+        raw = struct.unpack("<441I", self.rom.bytes_at(_addr(t["addr"]), 441 * 4))
+        out = []
+        for a in range(NUM_TYPES):
+            for d in range(NUM_TYPES):
+                if raw[a * 21 + d] != GEN9_TYPE_CHART[a][d]:
+                    out.append({"attacker": TYPE_NAMES[a], "defender": TYPE_NAMES[d],
+                                "rom": raw[a * 21 + d] / 0x1000,
+                                "gen9": GEN9_TYPE_CHART[a][d] / 0x1000})
+        return out
+
+
+# -- discovery (used by `nuz tables`) -----------------------------------------------------
+
+def _valid_name(b: bytes) -> bool:
+    end = b.find(0xFF)
+    return end > 0 and REPLACEMENT not in decode_text(b[:end + 1])
+
+
+def discover_tables(rom: RomImage) -> dict:
+    """Find every table by its anchors; returns the `rom_tables` dict for the profile."""
+    out: dict[str, dict] = {}
+    data = _rom_bytes(rom)
+
+    def count_inline(first_entry: int, stride: int, name_off: int, name_len: int, limit: int) -> int:
+        n = 0
+        while n < limit:
+            o = first_entry - ROM_BASE + n * stride + name_off
+            if o + name_len > len(data) or not _valid_name(data[o:o + name_len]):
+                break
+            n += 1
+        return n
+
+    r = find_name_table(rom, "BULBASAUR", "IVYSAUR", SPECIES_NAME_LEN)
+    if r:
+        first_name, stride = r
+        e0 = first_name - SPECIES_NAME_OFF - stride
+        out["species"] = {"addr": f"0x{e0:08X}", "stride": stride,
+                          "count": count_inline(e0 + stride, stride, SPECIES_NAME_OFF,
+                                                SPECIES_NAME_LEN, 4096) + 1,
+                          "evidence": [f"BULBASAUR@{first_name:#010x} IVYSAUR@+{stride:#x}; "
+                                       f"entry = name - {SPECIES_NAME_OFF:#x}; id 0 = entry - stride"]}
+    r = find_pointer_table(rom, "POUND", "KARATE CHOP", "DOUBLE SLAP")
+    if r:
+        slot, stride = r
+        e0 = slot - stride
+        n = 1
+        while True:
+            o = e0 - ROM_BASE + n * stride
+            if o + 4 > len(data):
+                break
+            p = struct.unpack_from("<I", data, o)[0]
+            if not (ROM_BASE <= p < ROM_BASE + len(data)) or not _valid_name(
+                    data[p - ROM_BASE:p - ROM_BASE + 24]):
+                break
+            n += 1
+        out["moves"] = {"addr": f"0x{e0:08X}", "stride": stride, "count": n,
+                        "evidence": [f"name pointers to POUND/KARATE CHOP/DOUBLE SLAP at "
+                                     f"{slot:#010x} stride {stride:#x}; id 0 = entry - stride"]}
+    r = find_name_table(rom, "STENCH", "DRIZZLE", ABILITY_NAME_LEN)
+    if r:
+        first_name, stride = r
+        e0 = first_name - stride
+        out["abilities"] = {"addr": f"0x{e0:08X}", "stride": stride,
+                            "count": count_inline(e0 + stride, stride, 0, ABILITY_NAME_LEN, 1024) + 1,
+                            "evidence": [f"STENCH@{first_name:#010x} DRIZZLE@+{stride:#x}"]}
+    r = find_name_table(rom, "POKé BALL", "GREAT BALL", ITEM_NAME_LEN)
+    if r:
+        first_name, stride = r
+        zero = first_name - stride
+        z = rom.bytes_at(zero, ITEM_NAME_LEN)
+        if decode_text(z) == "????????":
+            out["items"] = {"addr": f"0x{zero:08X}", "stride": stride,
+                            "count": count_inline(first_name, stride, 0, ITEM_NAME_LEN, 4096) + 1,
+                            "anchors": {"POKé BALL": 1, "GREAT BALL": 2},
+                            "evidence": [f"POKé BALL@{first_name:#010x} GREAT BALL@+{stride:#x}; "
+                                         f"id 0 is '????????' at {zero:#010x}"]}
+    chart = find_type_chart(rom)
+    if chart is not None:
+        out["type_chart"] = {"addr": f"0x{chart:08X}", "stride": 84, "count": 21,
+                             "evidence": ["21x21 u32 block matching the Gen 9 chart in >=18 rows; "
+                                          "Normal->Ghost 0, Fighting->Normal 0x2000"]}
+    return out
