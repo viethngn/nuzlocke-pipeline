@@ -1,0 +1,238 @@
+from types import SimpleNamespace as NS
+
+import pytest
+
+from pipeline.battle.mechanics import (GEN_RULES, acc_stage_mult, act_chance, effective_speed,
+                                       hit_chance, rules_for, secondary_summary, stage_mult,
+                                       status_move_check, turn_order)
+from pipeline.rom.tables import Move
+
+R9 = rules_for({"gen": 9})
+R6 = rules_for({"gen": 6})
+CHART = {"Electric": {"Ground": 0.0, "Water": 2.0, "Electric": 0.5},
+         "Normal": {"Ghost": 0.0}}
+KNOWN = {"weather": None, "side": {"you": {}, "foe": {}}, "terrain": None,
+         "trick_room": None, "known": True}
+
+
+def mon(name="Mon", types=("Normal",), ability="", item=None, spe=100, hp=100, status=None,
+        gender=None, boosts=None, **vol):
+    return NS(name=name, types=list(types), ability=ability, item=item, hp=hp, max_hp=100,
+              stats={"spe": spe, "atk": 100, "def": 100, "spa": 100, "spd": 100},
+              status={"name": status, "sleep_turns": vol.pop("sleep_turns", 0), "toxic_counter": 0},
+              boosts=boosts or {}, gender=gender, volatile=vol)
+
+
+def mv(name="Tackle", type="Normal", category="Physical", accuracy=100, priority=0, effect="",
+       flags=(), secondary=()):
+    return {"name": name, "type": type, "category": category, "power": 40, "accuracy": accuracy,
+            "priority": priority, "effect_name": effect, "flags": set(flags),
+            "secondary": list(secondary)}
+
+
+def test_para_speed_gen9_vs_gen6():
+    m = mon(spe=100, status="par")
+    assert effective_speed(m, "you", KNOWN, R9) == 50
+    assert effective_speed(m, "you", KNOWN, R6) == 25
+    assert stage_mult(2) == 2 and stage_mult(-2) == 0.5 and acc_stage_mult(-1) == 0.75
+
+
+def test_quick_feet_ignores_para():
+    assert effective_speed(mon(spe=100, status="par", ability="Quick Feet"), "you", KNOWN, R9) == 150
+    assert effective_speed(mon(spe=100, status="brn", ability="Quick Feet"), "you", KNOWN, R9) == 150
+
+
+def test_speed_items_abilities_tailwind():
+    assert effective_speed(mon(item="Choice Scarf"), "you", KNOWN, R9) == 150
+    assert effective_speed(mon(item="Iron Ball"), "you", KNOWN, R9) == 50
+    f = dict(KNOWN, weather="Rain", side={"you": {"tailwind": True}, "foe": {}})
+    assert effective_speed(mon(ability="Swift Swim"), "you", f, R9) == 400
+
+
+def test_priority_beats_speed():
+    t = turn_order(mon(spe=10), mv("Quick Attack", priority=1), mon(spe=200), mv(), KNOWN, R9)
+    assert t["first"] == "you"
+
+
+def test_prankster_vs_dark():
+    # Prankster bumps a status move above a faster foe
+    t = turn_order(mon(spe=10, ability="Prankster"), mv("Growl", category="Status"),
+                   mon(spe=200), mv(), KNOWN, R9)
+    assert t["first"] == "you"
+    r = status_move_check(mon(ability="Prankster"), mon(types=("Dark",)),
+                          mv("Thunder Wave", "Electric", "Status", effect="EFFECT_PARALYZE"),
+                          KNOWN, R9)
+    assert not r["works"] and "Prankster" in r["why"]
+
+
+def test_trick_room_reverses_and_unknown_foe_move():
+    f = dict(KNOWN, trick_room=True)
+    t = turn_order(mon(spe=10), mv(), mon(spe=200), None, f, R9)
+    assert t["first"] == "you" and "foe: unknown move" in t["uncertain"]
+    assert turn_order(mon(spe=100), mv(), mon(spe=100), mv(), KNOWN, R9)["first"] == "tie"
+
+
+def test_uncertain_speed_modifiers():
+    t = turn_order(mon(item="Quick Claw"), mv(), mon(ability="Stall"), mv(), KNOWN, R9)
+    assert any("Quick Claw" in u for u in t["uncertain"]) and any("Stall" in u for u in t["uncertain"])
+
+
+def test_hit_chance_stages():
+    base = mv(accuracy=80)
+    a, d = mon(boosts={"acc": 1}), mon(boosts={"eva": 1})
+    assert hit_chance(a, d, base, KNOWN, R9) == pytest.approx(0.8)
+    assert hit_chance(mon(boosts={"acc": -1}), mon(), base, KNOWN, R9) == pytest.approx(0.6)
+    assert hit_chance(a, d, mv(accuracy=100), KNOWN, R9) == 1.0  # capped
+    assert hit_chance(mon(), mon(boosts={"eva": 6}), base, KNOWN, R9) == pytest.approx(0.8 / 3)
+    # Keen Eye ignores evasion
+    assert hit_chance(mon(ability="Keen Eye"), mon(boosts={"eva": 6}), base, KNOWN, R9) == pytest.approx(0.8)
+    # accepts the Move dataclass too
+    m = Move(id=1, name="Tackle", type=1, category=0, power=40, accuracy=90, pp=35)
+    assert hit_chance(mon(), mon(), m, KNOWN, R9) == pytest.approx(0.9)
+
+
+def test_never_miss_moves():
+    assert hit_chance(mon(), mon(), mv(accuracy=0), KNOWN, R9) == 1.0
+    assert hit_chance(mon(ability="No Guard"), mon(), mv(accuracy=50), KNOWN, R9) == 1.0
+    assert hit_chance(mon(), mon(ability="No Guard"), mv(accuracy=50), KNOWN, R9) == 1.0
+    assert hit_chance(mon(types=("Poison",)), mon(), mv("Toxic", accuracy=90), KNOWN, R9) == 1.0
+    assert hit_chance(mon(types=("Poison",)), mon(), mv("Toxic", accuracy=90), KNOWN, R6) == 1.0
+    assert hit_chance(mon(), mon(), mv("Blizzard", accuracy=70), dict(KNOWN, weather="Hail"), R9) == 1.0
+    assert hit_chance(mon(), mon(), mv("Thunder", accuracy=70), dict(KNOWN, weather="Rain"), R9) == 1.0
+    assert hit_chance(mon(), mon(), mv("Thunder", accuracy=70), dict(KNOWN, weather="Sun"), R9) == 0.5
+
+
+def test_compound_eyes_and_hustle():
+    assert hit_chance(mon(ability="Compound Eyes"), mon(), mv(accuracy=70), KNOWN, R9) == pytest.approx(0.91)
+    assert hit_chance(mon(ability="Hustle"), mon(), mv(accuracy=100), KNOWN, R9) == pytest.approx(0.8)
+    assert hit_chance(mon(ability="Hustle"), mon(), mv(accuracy=100, category="Special"), KNOWN, R9) == 1.0
+    assert hit_chance(mon(), mon(item="Bright Powder"), mv(accuracy=100), KNOWN, R9) == pytest.approx(0.9)
+    assert hit_chance(mon(), mon(ability="Sand Veil"), mv(accuracy=100), dict(KNOWN, weather="Sandstorm"),
+                      R9) == pytest.approx(0.8)
+    assert hit_chance(mon(item="Zoom Lens"), mon(), mv(accuracy=50), KNOWN, R9, moves_second=True) \
+        == pytest.approx(0.6)
+
+
+def test_act_chance_sleep_para_confusion_infatuation():
+    m = mon(status="par", confusion_turns=2, infatuated=True)
+    r = act_chance(m, R9)
+    assert r["p"] == pytest.approx(0.75 * (1 - 1 / 3) * 0.5)
+    assert any(x.startswith("PAR: 25%") for x in r["reasons"])
+    assert act_chance(m, R6)["p"] == pytest.approx(0.75 * 0.5 * 0.5)
+    assert act_chance(mon(status="slp", sleep_turns=3), R9)["p"] == 0
+    assert act_chance(mon(status="slp", sleep_turns=3, ability="Early Bird"), R9)["p"] == 0
+    assert act_chance(mon(status="slp", sleep_turns=2, ability="Early Bird"), R9)["p"] == 1
+    assert act_chance(mon(status="slp", sleep_turns=3), R9, mv("Sleep Talk"))["p"] == 1
+    assert act_chance(mon(status="frz"), R9)["p"] == pytest.approx(0.2)
+    assert act_chance(mon(status="frz"), R9, mv("Flame Wheel", flags={"thaws_user"}))["p"] == 1
+    assert act_chance(mon(recharge=True), R9)["p"] == 0
+    assert act_chance(mon(flinched=True), R9)["p"] == 0
+    assert act_chance(mon(infatuated=True, ability="Oblivious"), R9)["p"] == 1
+
+
+TWAVE = mv("Thunder Wave", "Electric", "Status", 90, effect="EFFECT_PARALYZE")
+
+
+def test_thunder_wave_vs_ground_and_electric():
+    r = status_move_check(mon(), mon(types=("Ground",)), TWAVE, KNOWN, R9, chart=CHART)
+    assert not r["works"] and "Ground" in r["why"]
+    r = status_move_check(mon(), mon(types=("Electric",)), TWAVE, KNOWN, R9, chart=CHART)
+    assert not r["works"] and "Electric" in r["why"]
+    assert status_move_check(mon(), mon(types=("Electric",)), TWAVE, KNOWN, R6, chart=CHART)["works"] is False
+    assert status_move_check(mon(), mon(types=("Water",)), TWAVE, KNOWN, R9, chart=CHART)["works"]
+
+
+def test_powder_vs_grass_and_overcoat():
+    sp = mv("Sleep Powder", "Grass", "Status", flags={"powder"}, effect="EFFECT_SLEEP")
+    assert not status_move_check(mon(), mon(types=("Grass",)), sp, KNOWN, R9)["works"]
+    assert status_move_check(mon(), mon(types=("Grass",)), sp, KNOWN, rules_for({"gen": 5}))["works"]
+    assert not status_move_check(mon(), mon(ability="Overcoat"), sp, KNOWN, R9)["works"]
+    assert not status_move_check(mon(), mon(item="Safety Goggles"), sp, KNOWN, R9)["works"]
+    assert status_move_check(mon(), mon(), sp, KNOWN, R9)["works"]
+
+
+def test_already_statused_fails():
+    r = status_move_check(mon(), mon(status="brn"), TWAVE, KNOWN, R9)
+    assert not r["works"] and "already burned" in r["why"]
+    toxic = mv("Toxic", "Poison", "Status", effect="EFFECT_TOXIC")
+    assert not status_move_check(mon(), mon(types=("Steel",)), toxic, KNOWN, R9)["works"]
+    assert status_move_check(mon(ability="Corrosion"), mon(types=("Steel",)), toxic, KNOWN, R9)["works"]
+    wow = mv("Will-O-Wisp", "Fire", "Status", effect="EFFECT_WILL_O_WISP")
+    assert not status_move_check(mon(), mon(types=("Fire",)), wow, KNOWN, R9)["works"]
+    assert not status_move_check(mon(), mon(ability="Water Veil"), wow, KNOWN, R9)["works"]
+    sleep = mv("Spore", "Grass", "Status", effect="EFFECT_SLEEP")
+    assert not status_move_check(mon(), mon(ability="Insomnia"), sleep, KNOWN, R9)["works"]
+    assert not status_move_check(mon(), mon(), sleep, dict(KNOWN, terrain="Electric Terrain"), R9)["works"]
+    assert not status_move_check(mon(), mon(), sleep,
+                                 dict(KNOWN, side={"you": {}, "foe": {"safeguard": True}}), R9)["works"]
+    conf = mv("Confuse Ray", "Ghost", "Status", effect="EFFECT_CONFUSE")
+    assert not status_move_check(mon(), mon(confusion_turns=2), conf, KNOWN, R9)["works"]
+    assert not status_move_check(mon(), mon(ability="Own Tempo"), conf, KNOWN, R9)["works"]
+
+
+def test_attract_gender_rules():
+    at = mv("Attract", "Normal", "Status", effect="EFFECT_ATTRACT")
+    assert status_move_check(mon(gender="M"), mon(gender="F"), at, KNOWN, R9)["works"]
+    assert not status_move_check(mon(gender="M"), mon(gender="M"), at, KNOWN, R9)["works"]
+    assert not status_move_check(mon(gender=None), mon(gender="F"), at, KNOWN, R9)["works"]
+    assert not status_move_check(mon(gender="M"), mon(gender="F", infatuated=True), at, KNOWN, R9)["works"]
+    assert not status_move_check(mon(gender="M"), mon(gender="F", ability="Oblivious"), at, KNOWN, R9)["works"]
+
+
+def test_stat_drop_at_minus_six_and_clear_body():
+    gl = mv("Growl", "Normal", "Status", effect="EFFECT_ATTACK_DOWN")
+    assert not status_move_check(mon(), mon(boosts={"atk": -6}), gl, KNOWN, R9)["works"]
+    assert not status_move_check(mon(), mon(ability="Clear Body"), gl, KNOWN, R9)["works"]
+    assert not status_move_check(mon(), mon(ability="Hyper Cutter"), gl, KNOWN, R9)["works"]
+    assert status_move_check(mon(), mon(ability="Hyper Cutter"),
+                             mv("Leer", effect="EFFECT_DEFENSE_DOWN", category="Status"), KNOWN, R9)["works"]
+    assert "Contrary" in status_move_check(mon(), mon(ability="Contrary"), gl, KNOWN, R9)["why"]
+    assert not status_move_check(mon(), mon(ability="Mirror Armor"), gl, KNOWN, R9)["works"]
+    sw = mv("Swords Dance", "Normal", "Status", effect="EFFECT_ATTACK_UP_2")
+    assert not status_move_check(mon(boosts={"atk": 6}), mon(), sw, KNOWN, R9)["works"]
+    assert status_move_check(mon(boosts={"atk": 5}), mon(), sw, KNOWN, R9)["works"]
+
+
+def test_substitute_blocks_non_sound():
+    r = status_move_check(mon(), mon(substitute=True), TWAVE, KNOWN, R9)
+    assert not r["works"] and "Substitute" in r["why"]
+    sing = mv("Sing", "Normal", "Status", flags={"sound"}, effect="EFFECT_SLEEP")
+    assert status_move_check(mon(), mon(substitute=True), sing, KNOWN, R9)["works"]
+    assert not status_move_check(mon(), mon(ability="Soundproof"), sing, KNOWN, R9)["works"]
+    assert not status_move_check(mon(), mon(ability="Magic Bounce"), TWAVE, KNOWN, R9)["works"]
+
+
+def test_secondary_serene_grace_shield_dust():
+    m = mv("Flamethrower", "Fire", "Special", secondary=[{"effect": 3, "chance": 10, "self": False}])
+    assert secondary_summary(mon(), mon(), m, R9) == ["10% burn"]
+    assert secondary_summary(mon(ability="Serene Grace"), mon(), m, R9) == ["20% burn"]
+    assert secondary_summary(mon(ability="Sheer Force"), mon(), m, R9) == []
+    assert secondary_summary(mon(), mon(ability="Shield Dust"), m, R9) == []
+    assert secondary_summary(mon(), mon(item="Covert Cloak"), m, R9) == []
+    assert secondary_summary(mon(), mon(types=("Fire",)), m, R9) == []
+    assert secondary_summary(mon(), mon(status="par"), m, R9) == []
+    fl = mv("Bite", secondary=[{"effect": 9, "chance": 30, "self": False}])
+    assert secondary_summary(mon(), mon(), fl, R9, user_first=False) == []
+    assert secondary_summary(mon(), mon(), fl, R9, user_first=True) == ["30% flinch"]
+    odd = mv("X", secondary=[{"effect": 40, "chance": 20, "self": False}])
+    assert secondary_summary(mon(), mon(), odd, R9) == ["20% effect 40"]
+
+
+def test_unknown_field_says_probably():
+    sleep = mv("Spore", "Grass", "Status", effect="EFFECT_SLEEP")
+    r = status_move_check(mon(), mon(), sleep, dict(KNOWN, known=False), R9)
+    assert r["works"] and r["why"].startswith("probably")
+    assert status_move_check(mon(), mon(), sleep, KNOWN, R9)["why"].startswith("works")
+    r = status_move_check(mon(), mon(), mv("Odd", category="Status", effect="EFFECT_FOO"), KNOWN, R9)
+    assert r["works"] and r["why"].startswith("probably")
+
+
+def test_rules_for_profile_overrides():
+    prof = NS(mechanics={"gen": 9, "overrides": {"para_speed": 0.25}, "evidence": []})
+    r = rules_for(prof)
+    assert r["para_speed"] == 0.25 and r["confusion_self_hit"] == pytest.approx(1 / 3)
+    assert r["assumed"] is False
+    assert rules_for(NS(mechanics={}))["assumed"] is True
+    assert GEN_RULES[4]["sleep_turns"] == (2, 5) and GEN_RULES[5]["crit_mult"] == 2.0
+    assert GEN_RULES[7]["crit_stage_chances"][0] == pytest.approx(1 / 24)
+    assert GEN_RULES[6]["burn_halves_facade"] is False and GEN_RULES[5]["burn_halves_facade"] is True

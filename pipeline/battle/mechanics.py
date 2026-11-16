@@ -1,0 +1,525 @@
+"""Pure battle rules: turn order, accuracy, chance to act, status-move checks.
+
+No RAM, no emulator, no damage calc. Gen-dependent numbers live in GEN_RULES; `rules_for(profile)`
+picks the table for a ROM (gen plus overrides).
+
+Move shape: every function takes a move as either a `pipeline.rom.tables.Move` or a dict like the
+ones in `BattleMon.moves` ({name, type, category, power, accuracy, ...}). Dicts may also carry
+`priority`, `effect_name`, `flags` (set of names) and `secondary` when the caller enriches them
+from RomTables; missing keys default to "none" (priority 0, no flags, no effect). `norm_move`
+converts either shape (type/category may be ids or names).
+"""
+
+from __future__ import annotations
+
+import re
+
+from pipeline.rom.tables import TYPE_NAMES
+
+CATEGORY_NAMES = {0: "physical", 1: "special", 2: "status"}
+MOVE_EFFECT_NAMES = {1: "sleep", 2: "poison", 3: "burn", 5: "paralysis", 6: "toxic",
+                     7: "freeze", 8: "confusion", 9: "flinch"}
+# secondary MOVE_EFFECT id -> primary status kind it applies (None = not a primary status)
+_SEC_STATUS = {1: "slp", 2: "psn", 3: "brn", 5: "par", 6: "tox", 7: "frz"}
+_STATUS_WORD = {"slp": "asleep", "psn": "poisoned", "tox": "badly poisoned", "brn": "burned",
+                "par": "paralyzed", "frz": "frozen", "frb": "frostbitten"}
+
+# Expansion EFFECT_* names (verified against expansion_1_9_3_move_effects.json) we model.
+_STATS = {"ATTACK": "atk", "DEFENSE": "def", "SPEED": "spe", "SPECIAL_ATTACK": "spa",
+          "SPECIAL_DEFENSE": "spd", "ACCURACY": "acc", "EVASION": "eva"}
+EFFECT_MAP: dict[str, tuple] = {
+    "EFFECT_SLEEP": ("status", "slp"), "EFFECT_YAWN": ("status", "slp"),
+    "EFFECT_PARALYZE": ("status", "par"), "EFFECT_POISON": ("status", "psn"),
+    "EFFECT_TOXIC": ("status", "tox"), "EFFECT_WILL_O_WISP": ("status", "brn"),
+    "EFFECT_CONFUSE": ("confuse",), "EFFECT_ATTRACT": ("attract",),
+}
+for _k, _s in _STATS.items():
+    EFFECT_MAP[f"EFFECT_{_k}_DOWN"] = ("drop", _s, 1)
+    EFFECT_MAP[f"EFFECT_{_k}_DOWN_2"] = ("drop", _s, 2)
+    EFFECT_MAP[f"EFFECT_{_k}_UP"] = ("raise", _s, 1)
+    EFFECT_MAP[f"EFFECT_{_k}_UP_2"] = ("raise", _s, 2)
+
+
+def _gen_rules(g: int) -> dict:
+    return {
+        "gen": g,
+        "para_speed": 0.25 if g <= 6 else 0.5,
+        "full_para": 0.25,
+        "confusion_self_hit": 0.5 if g <= 6 else 1 / 3,
+        "sleep_turns": (2, 5) if g <= 4 else (1, 3),
+        "freeze_thaw": 0.2,
+        "infatuation": 0.5,
+        "crit_stage_chances": ([1 / 16, 1 / 8, 1 / 4, 1 / 3, 1 / 2] if g <= 5 else
+                               [1 / 16, 1 / 8, 1 / 2, 1, 1] if g == 6 else
+                               [1 / 24, 1 / 8, 1 / 2, 1, 1]),
+        "crit_mult": 2.0 if g <= 5 else 1.5,
+        "paralyze_electric_immune": g >= 6,
+        "powder_grass_immune": g >= 6,
+        "prankster_dark_immune": g >= 7,
+        "toxic_poison_user_never_misses": g >= 6,
+        "burn_halves_facade": g <= 5,
+        "gale_wings_needs_full_hp": g >= 7,
+        "illuminate_ignores_eva": g >= 9,
+    }
+
+
+GEN_RULES: dict[int, dict] = {g: _gen_rules(g) for g in range(3, 10)}
+
+
+def rules_for(profile) -> dict:
+    """Rules table for a ROM profile (object with `.mechanics`, or the mechanics dict itself).
+    No mechanics recorded -> Gen 9 with `assumed: True` so callers can say so."""
+    mech = profile if isinstance(profile, dict) else getattr(profile, "mechanics", None)
+    mech = mech or {}
+    assumed = "gen" not in mech
+    gen = int(mech.get("gen", 9))
+    if gen not in GEN_RULES:
+        raise ValueError(f"unsupported mechanics gen {gen}")
+    rules = dict(GEN_RULES[gen])
+    for k, v in (mech.get("overrides") or {}).items():
+        rules[k] = v
+    rules["assumed"] = assumed
+    return rules
+
+
+# -- helpers ---------------------------------------------------------------------------------
+
+def _n(s) -> str:
+    """Normalise an ability/item/move name: lowercase, no spaces, hyphens, apostrophes, dots."""
+    return re.sub(r"[ \-'’.]", "", (s or "").lower())
+
+
+def stage_mult(stage: int) -> float:
+    s = max(-6, min(6, stage))
+    return (2 + s) / 2 if s >= 0 else 2 / (2 - s)
+
+
+def acc_stage_mult(stage: int) -> float:
+    s = max(-6, min(6, stage))
+    return (3 + s) / 3 if s >= 0 else 3 / (3 - s)
+
+
+def norm_move(m) -> dict:
+    """Move dataclass or BattleMon move dict -> dict with name, type (name), category
+    ('physical'/'special'/'status'), power, accuracy, priority, effect, flags, secondary."""
+    g = (lambda k, d=None: m.get(k, d)) if isinstance(m, dict) else (lambda k, d=None: getattr(m, k, d))
+    t, c = g("type"), g("category")
+    if isinstance(t, int):
+        t = TYPE_NAMES.get(t, "???")
+    if isinstance(c, int):
+        c = CATEGORY_NAMES.get(c, "status")
+    return {"name": g("name", "") or "", "type": t or "", "category": (c or "status").lower(),
+            "power": g("power", 0) or 0, "accuracy": g("accuracy", 0) or 0,
+            "priority": g("priority", 0) or 0, "effect": g("effect_name", "") or g("effect", "") or "",
+            "flags": set(g("flags") or ()), "secondary": list(g("secondary") or [])}
+
+
+def _weather(field) -> str | None:
+    w = _n((field or {}).get("weather") or "")
+    for key, canon in (("rain", "rain"), ("sun", "sun"), ("sand", "sand"), ("hail", "hail"),
+                       ("snow", "hail")):
+        if key in w:
+            return canon
+    return None
+
+
+def _ab(mon) -> str:
+    return _n(getattr(mon, "ability", ""))
+
+
+def _item(mon) -> str:
+    return _n(getattr(mon, "item", None) or "")
+
+
+def _grounded(mon) -> bool:
+    return not ("Flying" in mon.types or _ab(mon) == "levitate" or _item(mon) == "airballoon")
+
+
+def _boost(mon, key) -> int:
+    return int((mon.boosts or {}).get(key, 0))
+
+
+# -- speed and turn order -----------------------------------------------------------------------
+
+_POWER_ITEMS = {"machobrace", "powerweight", "powerbracer", "powerbelt", "powerlens",
+                "powerband", "poweranklet"}
+
+
+def effective_speed(mon, side: str, field: dict, rules: dict) -> float:
+    spd = mon.stats["spe"] * stage_mult(_boost(mon, "spe"))
+    ab, item = _ab(mon), _item(mon)
+    st = (mon.status or {}).get("name")
+    if ab == "quickfeet" and st:
+        spd *= 1.5
+    elif st == "par":
+        spd *= rules["para_speed"]
+    if item == "choicescarf":
+        spd *= 1.5
+    elif item == "ironball" or item in _POWER_ITEMS:
+        spd *= 0.5
+    elif item == "quickpowder" and _n(mon.name) == "ditto":
+        spd *= 2
+    w = _weather(field)
+    terrain = _n((field or {}).get("terrain") or "")
+    if (ab == "swiftswim" and w == "rain") or (ab == "chlorophyll" and w == "sun") \
+            or (ab == "sandrush" and w == "sand") or (ab == "slushrush" and w == "hail") \
+            or (ab == "surgesurfer" and "electric" in terrain):
+        spd *= 2
+    if ab == "unburden" and (mon.volatile or {}).get("unburden"):
+        spd *= 2
+    if ab == "slowstart":
+        spd *= 0.5
+    if ((field or {}).get("side") or {}).get(side, {}).get("tailwind"):
+        spd *= 2
+    return spd
+
+
+def _priority(mon, mv: dict, rules: dict) -> int:
+    p, ab = mv["priority"], _ab(mon)
+    if ab == "prankster" and mv["category"] == "status":
+        p += 1
+    if ab == "galewings" and mv["type"] == "Flying" and (
+            mon.hp >= mon.max_hp or not rules["gale_wings_needs_full_hp"]):
+        p += 1
+    if ab == "triage" and "healing" in mv["flags"]:
+        p += 3
+    return p
+
+
+def turn_order(me, my_move, foe, foe_move, field: dict, rules: dict) -> dict:
+    """Who moves first. `foe_move` may be None (unknown). Returns first 'you'/'foe'/'tie'."""
+    unc: list[str] = []
+    mm = norm_move(my_move)
+    fm = norm_move(foe_move) if foe_move is not None else None
+    pm = _priority(me, mm, rules)
+    if fm is None:
+        unc.append("foe: unknown move")
+        pf = 0
+    else:
+        pf = _priority(foe, fm, rules)
+    if pm != pf:
+        return {"first": "you" if pm > pf else "foe",
+                "why": f"priority {pm:+d} vs {pf:+d}", "uncertain": unc}
+    for who, mon in (("you", me), ("foe", foe)):
+        ab, item = _ab(mon), _item(mon)
+        for cond, label in ((item == "quickclaw", "Quick Claw (20% to move first)"),
+                            (ab == "quickdraw", "Quick Draw (30% to move first)"),
+                            (item == "custapberry", "Custap Berry (may move first at low HP)"),
+                            (ab == "stall", "Stall (moves last)"),
+                            (item == "laggingtail", "Lagging Tail (moves last)"),
+                            (item == "fullincense", "Full Incense (moves last)"),
+                            (ab == "slowstart", "Slow Start (speed halved for 5 turns)"),
+                            (ab == "unburden", "Unburden (speed doubles once item is gone)")):
+            if cond:
+                unc.append(f"{who}: {label}")
+    sy = effective_speed(me, "you", field, rules)
+    sf = effective_speed(foe, "foe", field, rules)
+    tr = bool((field or {}).get("trick_room"))
+    if sy == sf:
+        return {"first": "tie", "why": f"speed tie at {sy:g}", "uncertain": unc}
+    you_first = (sy < sf) if tr else (sy > sf)
+    note = " (Trick Room: slower first)" if tr else ""
+    return {"first": "you" if you_first else "foe",
+            "why": f"same priority; speed {sy:g} vs {sf:g}{note}", "uncertain": unc}
+
+
+# -- accuracy -----------------------------------------------------------------------------------
+
+def hit_chance(attacker, defender, move, field: dict, rules: dict,
+               moves_second: bool | None = None) -> float:
+    """Probability (0..1) the move hits. `moves_second` enables Zoom Lens (None/False = off)."""
+    mv = norm_move(move)
+    a_ab, d_ab = _ab(attacker), _ab(defender)
+    w = _weather(field)
+    name = _n(mv["name"])
+    acc = mv["accuracy"]
+    if acc == 0 or a_ab == "noguard" or d_ab == "noguard":
+        return 1.0
+    if name == "toxic" and "Poison" in attacker.types and rules["toxic_poison_user_never_misses"]:
+        return 1.0
+    if name == "blizzard" and w == "hail":
+        return 1.0
+    if name in ("thunder", "hurricane"):
+        if w == "rain":
+            return 1.0
+        if w == "sun":
+            acc = 50
+    if d_ab == "wonderskin" and mv["category"] == "status":
+        acc = min(acc, 50)
+    ignore_eva = (a_ab in ("keeneye", "mindseye") or (a_ab == "illuminate" and rules["illuminate_ignores_eva"])
+                  or a_ab == "unaware" or bool((defender.volatile or {}).get("foresight")))
+    acc_stage = 0 if d_ab == "unaware" else _boost(attacker, "acc")
+    eva_stage = 0 if ignore_eva else _boost(defender, "eva")
+    p = acc / 100 * acc_stage_mult(max(-6, min(6, acc_stage - eva_stage)))
+    if a_ab == "compoundeyes":
+        p *= 1.3
+    if a_ab == "victorystar":
+        p *= 1.1
+    if a_ab == "hustle" and mv["category"] == "physical":
+        p *= 0.8
+    ai, di = _item(attacker), _item(defender)
+    if ai == "widelens":
+        p *= 1.1
+    if ai == "zoomlens" and moves_second:
+        p *= 1.2
+    if di in ("brightpowder", "laxincense"):
+        p *= 0.9
+    if (d_ab == "sandveil" and w == "sand") or (d_ab == "snowcloak" and w == "hail"):
+        p *= 0.8
+    if d_ab == "tangledfeet" and (defender.volatile or {}).get("confusion_turns", 0) > 0:
+        p *= 0.5
+    return min(1.0, p)
+
+
+# -- chance to act -------------------------------------------------------------------------------
+
+def act_chance(mon, rules: dict, move=None) -> dict:
+    """Probability the mon uses its chosen move this turn. `move` (optional) enables the
+    Sleep Talk / Snore / thawing-move exceptions."""
+    mv = norm_move(move) if move is not None else None
+    mname = _n(mv["name"]) if mv else ""
+    ab = _ab(mon)
+    st = mon.status or {}
+    vol = mon.volatile or {}
+    p, reasons = 1.0, []
+    if vol.get("recharge"):
+        return {"p": 0.0, "reasons": ["recharging: can't move"]}
+    if vol.get("flinched"):
+        return {"p": 0.0, "reasons": ["flinched: can't move"]}
+    name = st.get("name")
+    if name == "slp":
+        turns = st.get("sleep_turns", 0)
+        step = 2 if ab == "earlybird" else 1
+        if mname in ("sleeptalk", "snore"):
+            reasons.append("asleep, but Sleep Talk/Snore work")
+        elif turns > step:
+            return {"p": 0.0, "reasons": [f"SLP: asleep ({turns} turns left)"]}
+        else:
+            reasons.append("SLP: wakes up this turn")
+    elif name == "frz":
+        if mv and ("thaws_user" in mv["flags"] or mname in ("flamewheel", "sacredfire", "scald",
+                                                            "burnup", "flareblitz", "fusionflare")):
+            reasons.append("FRZ: thawing move, thaws first")
+        else:
+            p *= rules["freeze_thaw"]
+            reasons.append(f"FRZ: {1 - rules['freeze_thaw']:.0%} stays frozen")
+    elif name == "par":
+        p *= 1 - rules["full_para"]
+        reasons.append(f"PAR: {rules['full_para']:.0%} can't move")
+    if vol.get("confusion_turns", 0) > 0:
+        p *= 1 - rules["confusion_self_hit"]
+        reasons.append(f"confused: {rules['confusion_self_hit']:.0%} hits itself")
+    if vol.get("infatuated"):
+        if ab == "oblivious":
+            reasons.append("infatuation ignored (Oblivious)")
+        else:
+            p *= 1 - rules["infatuation"]
+            reasons.append(f"infatuated: {rules['infatuation']:.0%} immobilised")
+    if ab == "truant":
+        reasons.append("Truant: loafs every other turn (phase unknown)")
+    return {"p": p, "reasons": reasons}
+
+
+# -- status moves --------------------------------------------------------------------------------
+
+_MOLD = {"moldbreaker", "teravolt", "turboblaze"}
+_STATUS_ABILITIES = {
+    "slp": {"insomnia", "vitalspirit", "sweetveil", "comatose", "purifyingsalt", "shieldsdown"},
+    "psn": {"immunity", "pastelveil", "comatose", "purifyingsalt", "shieldsdown"},
+    "tox": {"immunity", "pastelveil", "comatose", "purifyingsalt", "shieldsdown"},
+    "brn": {"waterveil", "waterbubble", "comatose", "purifyingsalt", "shieldsdown"},
+    "par": {"limber", "comatose", "purifyingsalt", "shieldsdown"},
+    "frz": {"magmaarmor", "comatose", "purifyingsalt", "shieldsdown"},
+}
+
+
+def _status_block(user, target, kind: str, rules: dict, field: dict | None,
+                  target_side: str = "foe") -> tuple[str | None, bool]:
+    """(reason the primary status `kind` can't land, uncertain) from types/abilities/field."""
+    ab = _ab(target)
+    ignore = _ab(user) in _MOLD
+    types = target.types
+    if kind in ("psn", "tox") and ("Poison" in types or "Steel" in types) and _ab(user) != "corrosion":
+        return f"{'/'.join(t for t in types if t in ('Poison', 'Steel'))}-type can't be poisoned", False
+    if kind == "brn" and "Fire" in types:
+        return "Fire-type can't be burned", False
+    if kind == "par" and "Electric" in types and rules["paralyze_electric_immune"]:
+        return "Electric-type can't be paralyzed", False
+    if kind == "frz" and "Ice" in types:
+        return "Ice-type can't be frozen", False
+    if not ignore and ab in _STATUS_ABILITIES.get(kind, ()):
+        return f"{target.ability} prevents it", False
+    known = bool(field and field.get("known"))
+    w = _weather(field) if field else None
+    if not ignore and ab == "leafguard" and w == "sun":
+        return "Leaf Guard in sun prevents it", False
+    if kind == "frz" and w == "sun":
+        return "can't freeze in harsh sun", False
+    if field:
+        if (field.get("side") or {}).get(target_side, {}).get("safeguard"):
+            return "Safeguard protects it", False
+        terrain = _n(field.get("terrain") or "")
+        if "misty" in terrain and _grounded(target):
+            return "Misty Terrain protects a grounded target", False
+        if kind == "slp" and "electric" in terrain and _grounded(target):
+            return "Electric Terrain keeps a grounded target awake", False
+    return None, bool(field is not None and not known)
+
+
+def status_move_check(user, target, move, field: dict, rules: dict,
+                      target_side: str = "foe", chart: dict | None = None) -> dict:
+    """Would this status (or effect-only) move work? -> {"works": bool, "why": str}.
+    `chart` (the ROM type chart) enables the move-type immunity check, applied to paralysis moves
+    of Electric type only (Thunder Wave on Ground); other status moves ignore the chart in-game
+    (Glare hits Ghost, Toxic on Steel is a status immunity, not a type one).
+    `why` starts with "probably" when the field (weather/terrain/Safeguard) wasn't read."""
+    mv = norm_move(move)
+    spec = EFFECT_MAP.get(mv["effect"])
+    ab = _ab(target)
+    ignore = _ab(user) in _MOLD
+    f = field or {}
+    known = bool(f.get("known"))
+    no = lambda why: {"works": False, "why": why}  # noqa: E731
+
+    if spec and spec[0] == "raise":
+        stage = _boost(user, spec[1])
+        if stage >= 6:
+            return no(f"{spec[1]} is already at +6")
+        return {"works": True, "why": f"raises {spec[1]} ({stage:+d} now)"}
+
+    if "sound" not in mv["flags"] and (target.volatile or {}).get("substitute") \
+            and "ignores_substitute" not in mv["flags"] and _ab(user) != "infiltrator":
+        return no("blocked by Substitute")
+    if not ignore and ab == "magicbounce" and mv["category"] == "status":
+        return no("reflected by Magic Bounce")
+    if not ignore and ab == "goodasgold" and mv["category"] == "status":
+        return no("Good as Gold blocks status moves")
+    if "powder" in mv["flags"]:
+        if "Grass" in target.types and rules["powder_grass_immune"]:
+            return no("Grass-type is immune to powder moves")
+        if not ignore and ab == "overcoat":
+            return no("Overcoat blocks powder moves")
+        if _item(target) == "safetygoggles":
+            return no("Safety Goggles block powder moves")
+    if _ab(user) == "prankster" and mv["category"] == "status" and "Dark" in target.types \
+            and rules["prankster_dark_immune"]:
+        return no("Prankster status moves fail against Dark-type")
+    if not ignore and ab == "soundproof" and "sound" in mv["flags"]:
+        return no("Soundproof blocks sound moves")
+    if chart is not None and mv["category"] == "status" and mv["effect"] == "EFFECT_PARALYZE" \
+            and mv["type"] == "Electric" and type_immune(mv, target, chart):
+        return no(f"{mv['type']} has no effect on {'/'.join(target.types)}")
+
+    notes: list[str] = []
+    if spec is None:
+        if mv["category"] == "status":
+            return {"works": True, "why": f"probably works ({mv['effect'] or 'unknown effect'} "
+                                          "has no modelled check)"}
+        return {"works": True, "why": "damaging move; no status effect to check"}
+
+    kind = spec[0]
+    if kind == "status":
+        s = spec[1]
+        cur = (target.status or {}).get("name")
+        if cur:
+            return no(f"already {_STATUS_WORD.get(cur, cur)}")
+        why, unsure = _status_block(user, target, s, rules, f if f else None, target_side)
+        if why:
+            return no(why)
+        if ab == "synchronize" and s in ("psn", "tox", "brn", "par"):
+            notes.append("warning: Synchronize passes the status back to the user")
+        unknown = not known
+    elif kind == "confuse":
+        if (target.volatile or {}).get("confusion_turns", 0) > 0:
+            return no("already confused")
+        if not ignore and ab == "owntempo":
+            return no("Own Tempo prevents confusion")
+        if (f.get("side") or {}).get(target_side, {}).get("safeguard"):
+            return no("Safeguard protects it")
+        if "misty" in _n(f.get("terrain") or "") and _grounded(target):
+            return no("Misty Terrain protects a grounded target")
+        unknown = not known
+    elif kind == "attract":
+        ug, tg = getattr(user, "gender", None), getattr(target, "gender", None)
+        if not ug or not tg:
+            return no("needs two gendered Pokemon (one is genderless)")
+        if ug == tg:
+            return no("needs opposite genders")
+        if (target.volatile or {}).get("infatuated"):
+            return no("already infatuated")
+        if not ignore and ab in ("oblivious", "aromaveil"):
+            return no(f"{target.ability} prevents infatuation")
+        unknown = False
+    else:  # drop
+        stat, n = spec[1], spec[2]
+        if not ignore and ab == "mirrorarmor":
+            return no("Mirror Armor reflects the drop back at the user")
+        if not ignore and ab in ("clearbody", "whitesmoke", "fullmetalbody"):
+            return no(f"{target.ability} prevents stat drops")
+        if (f.get("side") or {}).get(target_side, {}).get("mist"):
+            return no("Mist prevents stat drops")
+        if not ignore and ((ab == "hypercutter" and stat == "atk")
+                           or (ab in ("keeneye", "illuminate") and stat == "acc")
+                           or (ab == "bigpecks" and stat == "def")):
+            return no(f"{target.ability} prevents that drop")
+        if not ignore and ab == "contrary":
+            if _boost(target, stat) >= 6:
+                return no(f"Contrary: {stat} would rise but is already at +6")
+            return {"works": True, "why": f"Contrary: {stat} rises instead of falling"}
+        stage = _boost(target, stat)
+        if stage <= -6:
+            return no(f"{stat} is already at -6")
+        if ab == "simple":
+            notes.append("Simple doubles the drop")
+        unknown = not known
+        notes.append(f"{stat} {stage:+d} -> {max(-6, stage - n * (2 if ab == 'simple' else 1)):+d}")
+    why = "works" + (f" ({'; '.join(notes)})" if notes else "")
+    if unknown:
+        why = "probably " + why + " (weather/terrain/Safeguard not read)"
+    return {"works": True, "why": why}
+
+
+def type_immune(move, target, chart: dict) -> bool:
+    """True when the move's own type has 0x effectiveness on the target (ROM type chart)."""
+    row = chart.get(norm_move(move)["type"], {})
+    m = 1.0
+    for t in target.types:
+        m *= row.get(t, 1.0)
+    return m == 0
+
+
+def secondary_summary(user, target, move, rules: dict, field: dict | None = None,
+                      user_first: bool | None = None, target_side: str = "foe") -> list[str]:
+    """Readable secondary effects, e.g. ["10% burn"], after ability/item/status immunities."""
+    mv = norm_move(move)
+    ua, ta = _ab(user), _ab(target)
+    if ua == "sheerforce" or not mv["secondary"]:
+        return []
+    if ta == "shielddust" and _ab(user) not in _MOLD or _item(target) == "covertcloak":
+        return []
+    out = []
+    for s in mv["secondary"]:
+        eff, chance = s["effect"], s.get("chance", 0) or 100
+        if ua == "serenegrace":
+            chance = min(100, chance * 2)
+        if s.get("self"):
+            out.append(f"{chance}% self effect {eff}")
+            continue
+        if eff == 9:
+            if user_first is False or ta == "innerfocus":
+                continue
+            out.append(f"{chance}% flinch" + ("" if user_first else " (only if you move first)"))
+            continue
+        kind = _SEC_STATUS.get(eff)
+        if kind:
+            if (target.status or {}).get("name"):
+                continue
+            why, _ = _status_block(user, target, kind, rules, field, target_side)
+            if why:
+                continue
+        elif eff == 8:
+            if ta == "owntempo" or (target.volatile or {}).get("confusion_turns", 0) > 0:
+                continue
+        name = MOVE_EFFECT_NAMES.get(eff)
+        out.append(f"{chance}% {name}" if name else f"{chance}% effect {eff}")
+    return out
