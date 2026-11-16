@@ -314,3 +314,16 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** This is spec §11, left to the builder. Live check: bedroom (1,3) → stairs (7,1) gives right×6, up×2, and a wall target gives None.
 - **Cost if wrong / revisit when:** diagonal ledges (JUMP_NORTHEAST etc.) aren't modelled yet; add them if a route needs them.
 - **Refs:** commit 6bfe83b
+
+### D-040 · 2026-11-16 · `walk_to` executor rules, and warps fire late
+- **By:** claude (Task 6 implementer, reviewed and fixed live)
+- **Scope:** general
+- **Decision:**
+  - After each press, interrupts are checked in this order: fainted, battle, map change, script lock.
+  - A map change counts as `done` when the goal was a warp, door, arrow or off-map tile. Otherwise it is `interrupted/map_changed`.
+  - **After stepping onto any warp tile, poll up to 180 frames for the map to change.** The map id only updates after the fade. Then wait until the mode is overworld and the same map has been read twice in a row.
+  - Blocked edges last for the whole `walk_to` call. Three re-plans without progress means `stuck`, and any progress resets the count.
+  - A turn that eats a press is retried once per tile and direction.
+- **Why:** Live, the first version returned "reached" on the stairs tile before the warp fired. Seaglass's house stairs have behaviour 0x00, so only the warp list identifies them.
+- **Cost if wrong / revisit when:** an NPC that moves away stays avoided until the next `walk_to`.
+- **Refs:** commits fd07e97, a7f9049. Live: bedroom → stairs (8 steps), 1F → front door (6 steps, entered Littleroot 0.9 at (5,8)).
