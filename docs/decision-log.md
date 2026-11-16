@@ -958,3 +958,16 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** Sprites are copies of the ROM's art (D-090's reasoning). The user chose to keep the docs tracked.
 - **Cost if wrong / revisit when:** if a doc's licence forbids redistribution, untrack it and keep it local.
 - **Refs:** D-090; docs/superpowers/specs/2026-11-17-m4-part2-wiki-design.md
+
+### D-092 · 2026-11-17 · Only ROMs, saves and patches stay out of git (supersedes the sprite part of D-091)
+- **By:** user
+- **Scope:** general
+- **Decision:** Only ROM files (`.gba` and other cartridge images), battery saves (`.sav`, `.srm`), save states and patch files (`.ips`, `.ups`, `.bps`) are never tracked (D-090). The following are tracked:
+  - the hack's docs and their wiki `raw/` copies
+  - the generated wiki reference pages, including move and item descriptions
+  - extracted data
+  - sprites exported in part 3
+
+  Save states stay ignored as saves.
+- **Why:** The user said the game's data and the hack's changes are public. Only the ROM and saves raise the legal problem.
+- **Refs:** D-090, D-091; docs/superpowers/specs/2026-11-17-m4-part2-wiki-design.md §11

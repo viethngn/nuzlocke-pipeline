@@ -18,13 +18,13 @@ Goals
 - The hack's official docs are ingested once into the wiki (summary + topic pages), as the first real ingest run.
 - `nuz tables <rom-id> --json` and `roms/<id>/discovery.json` (UI contracts from D-072).
 
-Non-goals: sprites (part 3, kept local — D-091), learned pages from play (M5 retrospectives), any UI (M7).
+Non-goals: sprites (part 3), learned pages from play (M5 retrospectives), any UI (M7).
 
 Anti-goals
 - A generated page that silently overwrites a hand- or Claude-written page.
 - Editing a reference page to fix data: wrong data is fixed in the extractor.
 - Cheat-code gifts (`forbidden`) shown as ways to get a Pokémon or item.
-- Tracking ROMs, saves or ROM-derived art (D-090, D-091). The hack's docs and their raw/ conversions ARE tracked (D-091).
+- Tracking ROMs, saves, save states or patches (D-090). Everything else — docs, raw/, generated pages — is tracked (D-092).
 
 ## 3. Approaches
 
@@ -128,11 +128,10 @@ waits for an answer and cleared after. The existing `ask` callback stays the way
   ROM by adding `description` to `RomTables.move/item` (MoveInfo description pointer @4; ItemInfo description pointer,
   found like the D-084 secondaryId fix, relative to the name anchor). Item pocket and TM move come from
   `pipeline/rom/extract/items.py`.
-- **Generated pages are build output, not tracked.** `wiki/wiki/reference/` is git-ignored and rebuilt by `nuz wiki`
-  (from tracked `extracted/` + the local ROM), like sprites (D-091). This avoids ~3,000 files of churn per re-extraction
-  and keeps copied game text (move/item descriptions) out of git. Tracked: `CLAUDE.md`, `templates/`, `raw/`,
-  `index.md` (its generated block lists sections only, not every page), `log.md`, `conflicts.md`, topic pages.
-  `nuz wiki` writes files only; it never commits.
+- **Generated pages are tracked (user, D-092).** `wiki/wiki/reference/` is committed like `extracted/`; the game's
+  data and text are public, only ROMs, saves and patches stay out of git. `nuz wiki` writes files only; it never
+  commits — re-generation lands in the same commit as the extraction change that caused it. `index.md`'s generated
+  block lists sections only, not every page.
 - **Data bugs found by the spot checks** in §10 are fixed in the extractor within this plan; anything else part 1
   left undecoded is shown as "unverified", not chased.
 - **Variants** are the trainers' existing `variant {starter, player_gender}` and the bosses' `rematch` / `placed`
