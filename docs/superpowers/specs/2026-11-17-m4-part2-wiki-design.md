@@ -1,7 +1,21 @@
 # M4 part 2: per-ROM wiki, `tables --json`, `discovery.json` — design
 
-Status: approved by the user 2026-11-17 (builder check done; D-092). Parent: `2026-11-14-nuzlocke-pipeline-design.md` §5.9 (wiki), §5.12 (UI contracts);
+Status: approved by the user 2026-11-17 (builder check done; D-092). **Revised by D-093 (user, 2026-11-17): no generated reference pages.** §1–§5, the reference parts of §6 and §10–§11 below are superseded by §0; the layout (§4 minus `reference/`), the conflicts rule, §7 (initial ingest), §8 (`tables --json`) and §9 (`discovery.json`) stand. Parent: `2026-11-14-nuzlocke-pipeline-design.md` §5.9 (wiki), §5.12 (UI contracts);
 part 1: `2026-11-16-m4-part1-rom-data-design.md`. Decisions so far: D-021, D-072, D-074, D-085–D-090.
+
+## 0. Revision (D-093)
+
+The playing agent gets reference data from M5 lookup tools over `extracted/` (one call, run state applied: badges,
+caught lines, cap), not from ~3,000 generated Markdown pages that repeat the JSON, can't see the run and must be kept
+in sync. The management UI (M7) renders the extracted JSON directly. The wiki keeps what isn't in the ROM: the hack's
+docs (ingested), puzzle answers, area tips, boss strategies, lessons, and `conflicts.md` (a source disagreeing with
+the extracted data — the extractor gets fixed). Part 2 builds:
+- `nuz wiki <rom-id>`: creates the llm-wiki layout under `roms/<id>/wiki/` (CLAUDE.md with the rules below, templates,
+  raw/, wiki/index.md, log.md, conflicts.md, .wikirc.json), each file only if missing; never commits, never prompts.
+- The wiki's CLAUDE.md rules: ROM facts (stats, teams, encounters, items) are not copied into pages — cite the lookup
+  tool or the `extracted/` file instead; disagreements go to `conflicts.md`; ingest runs on a branch, `auto_push` false.
+- Move/item descriptions in `RomTables` and `nuz tables --json` (§8), `discovery.json` (§9), the initial ingest (§7)
+  and one lint run.
 
 ## 1. Intent
 
