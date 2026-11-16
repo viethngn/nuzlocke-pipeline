@@ -64,6 +64,11 @@ def cmd_tables(args: argparse.Namespace) -> int:
         print(f"no .gba in {rom_dir(args.rom_id) / 'rom'}", file=sys.stderr)
         return 2
     rom = RomImage(roms[0])
+    if getattr(args, "json", False):
+        import json
+        from pipeline.rom.tables import tables_json
+        print(json.dumps(tables_json(rom, prof), indent=1, ensure_ascii=False))
+        return 0
     found = discover_tables(rom)
     missing = [n for n in ("species", "moves", "abilities", "items", "type_chart") if n not in found]
     prof.rom_tables = {**prof.rom_tables, **found}
@@ -123,6 +128,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("tables", help="find species/move/ability/item tables and the type chart by name")
     p.add_argument("rom_id")
+    p.add_argument("--json", action="store_true",
+                   help="print the decoded tables as JSON (read-only; profile untouched)")
     p.set_defaults(func=cmd_tables)
 
     p = sub.add_parser("extract", help="decode maps, trainers, encounters, scripts, learnsets, story "
