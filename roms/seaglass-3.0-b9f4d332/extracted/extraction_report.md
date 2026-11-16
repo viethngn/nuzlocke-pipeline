@@ -2,7 +2,7 @@
 
 ## Needs confirmation
 
-- nothing
+- area order is a heuristic (lowest wild level, then map-section id); confirm or reorder profile.json -> area_order
 
 ## Checks
 
@@ -14,6 +14,44 @@
 - PASS Route 101 land has Zigzagoon and Wurmple: Hoothoot, Poochyena, Sentret, Wurmple, Zigzagoon
 - PASS Route 101 land chances sum to 100: 100
 - PASS map scan covered every map: 0 maps failed
+- PASS Torchic level-up has Scratch and Growl
+- PASS Torchic has TM/HM moves
+- PASS unplaced boss tabitha-514: trainer 514, Tabitha, Magma Admin, max level 40, no map (rematch)
+- PASS unplaced boss roxanne-770: trainer 770, Roxanne, Leader, max level 37, no map (rematch)
+- PASS unplaced boss roxanne-771: trainer 771, Roxanne, Leader, max level 42, no map (rematch)
+- PASS unplaced boss roxanne-772: trainer 772, Roxanne, Leader, max level 47, no map (rematch)
+- PASS unplaced boss roxanne-773: trainer 773, Roxanne, Leader, max level 52, no map (rematch)
+- PASS unplaced boss brawly-774: trainer 774, Brawly, Leader, max level 37, no map (rematch)
+- PASS unplaced boss brawly-775: trainer 775, Brawly, Leader, max level 42, no map (rematch)
+- PASS unplaced boss brawly-776: trainer 776, Brawly, Leader, max level 48, no map (rematch)
+- PASS unplaced boss brawly-777: trainer 777, Brawly, Leader, max level 52, no map (rematch)
+- PASS unplaced boss wattson-778: trainer 778, Wattson, Leader, max level 40, no map (rematch)
+- PASS unplaced boss wattson-779: trainer 779, Wattson, Leader, max level 45, no map (rematch)
+- PASS unplaced boss wattson-780: trainer 780, Wattson, Leader, max level 50, no map (rematch)
+- PASS unplaced boss wattson-781: trainer 781, Wattson, Leader, max level 55, no map (rematch)
+- PASS unplaced boss flannery-782: trainer 782, Flannery, Leader, max level 40, no map (rematch)
+- PASS unplaced boss flannery-783: trainer 783, Flannery, Leader, max level 45, no map (rematch)
+- PASS unplaced boss flannery-784: trainer 784, Flannery, Leader, max level 50, no map (rematch)
+- PASS unplaced boss flannery-785: trainer 785, Flannery, Leader, max level 55, no map (rematch)
+- PASS unplaced boss norman-786: trainer 786, Norman, Leader, max level 45, no map (rematch)
+- PASS unplaced boss norman-787: trainer 787, Norman, Leader, max level 50, no map (rematch)
+- PASS unplaced boss norman-788: trainer 788, Norman, Leader, max level 55, no map (rematch)
+- PASS unplaced boss norman-789: trainer 789, Norman, Leader, max level 60, no map (rematch)
+- PASS unplaced boss winona-790: trainer 790, Winona, Leader, max level 45, no map (rematch)
+- PASS unplaced boss winona-791: trainer 791, Winona, Leader, max level 50, no map (rematch)
+- PASS unplaced boss winona-792: trainer 792, Winona, Leader, max level 55, no map (rematch)
+- PASS unplaced boss winona-793: trainer 793, Winona, Leader, max level 60, no map (rematch)
+- PASS unplaced boss tate-liza-794: trainer 794, Tate&Liza, Leader, max level 50, no map (rematch)
+- PASS unplaced boss tate-liza-795: trainer 795, Tate&Liza, Leader, max level 55, no map (rematch)
+- PASS unplaced boss tate-liza-796: trainer 796, Tate&Liza, Leader, max level 60, no map (rematch)
+- PASS unplaced boss tate-liza-797: trainer 797, Tate&Liza, Leader, max level 65, no map (rematch)
+- PASS unplaced boss juan-798: trainer 798, Juan, Leader, max level 51, no map (rematch)
+- PASS unplaced boss juan-799: trainer 799, Juan, Leader, max level 56, no map (rematch)
+- PASS unplaced boss juan-800: trainer 800, Juan, Leader, max level 61, no map (rematch)
+- PASS unplaced boss juan-801: trainer 801, Juan, Leader, max level 66, no map (rematch)
+- PASS unplaced boss brendan-853: trainer 853, Brendan, Pkmn Trainer, max level 5, no map
+- PASS unplaced boss may-854: trainer 854, May, Pkmn Trainer, max level 5, no map
+- PASS caps vs ROM: all badge caps equal the ROM table
 
 ## Tables
 
@@ -82,6 +120,22 @@
 - events static_mon: 14
 - events trainer_battle: 661
 - evidence: objects, coord/bg events and map-script tables walked with the event-script decoder
+
+### learnsets
+- species: 502
+- tm_hm_moves: 67
+- note: teachableLearnset is one list (TM/HM + tutor); tm = teachable in the TM/HM item moves, tutor = the rest
+
+### level_caps
+- addr: 0x08690D08
+- width: 4
+- evidence: 8 consecutive (u32 flag, level) pairs starting at the badge flags the badge events set (2151..2158)
+- entries: 9
+
+### story
+- areas: 99
+- segments: 13
+- bosses: 87
 
 ## Undecoded
 

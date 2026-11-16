@@ -21,11 +21,13 @@
       "count": 1489,
       "evidence": [
         "BULBASAUR@0x088f087c IVYSAUR@+0xd0; entry = name - 0x2c; id 0 = entry - stride",
-        "levelUpLearnset @0x8c, evolutions @0x98: Torchic pointers decode to Scratch,Growl@1 + Ember@6 and a level-16 evolution into the next species; Bulbasaur has Vine Whip"
+        "levelUpLearnset @0x8c, evolutions @0x98: Torchic pointers decode to Scratch,Growl@1 + Ember@6 and a level-16 evolution into the next species; Bulbasaur has Vine Whip",
+        "teachableLearnset @0x90: Torchic pointer to a 0xFFFF-ended move list mostly of TM/HM moves"
       ],
       "fields": {
         "levelUpLearnset": 140,
-        "evolutions": 152
+        "evolutions": 152,
+        "teachableLearnset": 144
       }
     },
     "moves": {
@@ -166,6 +168,51 @@
       "evidence": [
         "the native bounds the item id at 828 (`item >= bound -> 1`)",
         "script at 0x0832e451: callnative 0x0814e205 then setorcopyvar 0x8000<-VAR_RESULT, 0x8001<-0x8009, callstd STD_FIND_ITEM; the native loads u16 @0xE and u8 @0xA of the object template (item, quantity nibble)"
+      ]
+    },
+    "level_caps": {
+      "addr": "0x08690D08",
+      "width": 4,
+      "entries": [
+        {
+          "flag": 2151,
+          "level": 15
+        },
+        {
+          "flag": 2152,
+          "level": 19
+        },
+        {
+          "flag": 2153,
+          "level": 24
+        },
+        {
+          "flag": 2154,
+          "level": 29
+        },
+        {
+          "flag": 2155,
+          "level": 31
+        },
+        {
+          "flag": 2156,
+          "level": 33
+        },
+        {
+          "flag": 2157,
+          "level": 42
+        },
+        {
+          "flag": 2158,
+          "level": 46
+        },
+        {
+          "flag": 2175,
+          "level": 58
+        }
+      ],
+      "evidence": [
+        "8 consecutive (u32 flag, level) pairs starting at the badge flags the badge events set (2151..2158)"
       ]
     }
   },
@@ -442,5 +489,109 @@
         "structural: struct BagPosition base = pocket byte 0x0200B0F1 - 5; 2 pocket and 53 cursor candidate(s)"
       ]
     }
+  },
+  "area_order": {
+    "order": [
+      "littleroot-town",
+      "route-101",
+      "route-103",
+      "route-102",
+      "route-104",
+      "altering-cave",
+      "petalburg-city",
+      "slateport-city",
+      "rustboro-city",
+      "lilycove-city",
+      "sootopolis-city",
+      "ever-grande-city",
+      "route-105",
+      "route-107",
+      "route-108",
+      "route-109",
+      "route-122",
+      "route-124",
+      "route-125",
+      "route-126",
+      "route-129",
+      "route-130",
+      "route-131",
+      "route-132",
+      "route-133",
+      "route-134",
+      "petalburg-woods",
+      "rusturf-tunnel",
+      "abandoned-ship",
+      "scorched-slab",
+      "route-116",
+      "granite-cave",
+      "route-106",
+      "dewford-town",
+      "pacifidlog-town",
+      "fortree-city",
+      "safari-zone",
+      "route-110",
+      "route-117",
+      "route-112",
+      "route-113",
+      "fiery-path",
+      "route-114",
+      "meteor-falls",
+      "route-115",
+      "jagged-pass",
+      "route-111",
+      "underwater",
+      "underwater-51",
+      "new-mauville",
+      "mirage-tower",
+      "mt-pyre",
+      "mossdeep-city",
+      "route-118",
+      "route-119",
+      "route-120",
+      "route-121",
+      "route-123",
+      "shoal-cave",
+      "magma-hideout",
+      "seafloor-cavern",
+      "cave-of-origin",
+      "route-127",
+      "route-128",
+      "sky-pillar",
+      "desert-underpass",
+      "victory-road",
+      "artisan-cave",
+      "oldale-town",
+      "lavaridge-town",
+      "fallarbor-town",
+      "verdanturf-town",
+      "mauville-city",
+      "underwater-52",
+      "underwater-53",
+      "underwater-54",
+      "mt-chimney",
+      "battle-frontier",
+      "underwater-69",
+      "southern-island",
+      "sealed-chamber",
+      "underwater-79",
+      "island-cave",
+      "desert-ruins",
+      "ancient-tomb",
+      "inside-of-truck",
+      "secret-base",
+      "mapsec-87",
+      "aqua-hideout",
+      "birth-island",
+      "faraway-island",
+      "marine-cave",
+      "underwater-204",
+      "terra-cave",
+      "underwater-206",
+      "underwater-207",
+      "underwater-208",
+      "navel-rock",
+      "trainer-hill"
+    ],
+    "confirmed": false
   }
 }
