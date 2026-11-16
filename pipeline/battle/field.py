@@ -1,0 +1,259 @@
+"""FieldTracker: weather, terrain, screens and Trick Room from battle text (D-061).
+
+Until the field RAM discovery step exists, the only source is the battle text, which announces
+every start and end. `FieldTracker.feed(text)` updates the field from one text line;
+`end_turn()` advances the turn counters; `export()` gives the dict `BattleState.field` expects
+(`source: "text"`). Every phrase carries the ROM fragment it was confirmed against
+(`rom`, the longest placeholder-free piece of the string as stored in Seaglass 3.0, with `\\n` for
+a line break) or None when it is only a fallback for a hack or expansion wording that Seaglass
+does not contain. `tests/test_field_phrases_rom.py` re-checks every `rom` fragment against the ROM.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+# Side words in the rendered text. The ROM builds side names from placeholders ("Ally"/"Foe",
+# "Your team"/"The foe's"), so both wordings are accepted.
+FOE_WORDS = ("foe", "opposing", "enemy")
+YOU_WORDS = ("your", "ally")
+SCREENS = ("reflect", "light_screen", "aurora_veil", "tailwind", "safeguard", "mist")
+SCREEN_WORDS = {"reflect": "reflect", "light screen": "light_screen", "aurora veil": "aurora_veil",
+                "tailwind": "tailwind", "safeguard": "safeguard", "mist": "mist"}
+LASTS = {"reflect": "5 or 8", "light_screen": "5 or 8", "aurora_veil": "5 or 8", "tailwind": "4",
+         "safeguard": "5", "mist": "5"}
+
+
+@dataclass(frozen=True)
+class Phrase:
+    kind: str          # weather_start | weather_continue | weather_end | terrain_start | terrain_end
+    #                    | screen_start | screen_end | trick_start | trick_end | clear_screens
+    match: str         # lowercase substring of the whitespace-normalised line
+    value: str | None  # weather / terrain / screen name
+    lasts: str | None  # "5", "5 or 8", "4" or "permanent"
+    rom: str | None    # ROM fragment this was confirmed against (None = fallback only)
+    also: tuple = ()   # extra substrings that must all be present
+
+
+P = Phrase
+PHRASES: tuple[Phrase, ...] = (
+    # -- weather start
+    P("weather_start", "it started to rain", "rain", "5 or 8", "It started to rain!"),
+    P("weather_start", "a downpour started", "rain", "5 or 8", "A downpour started!"),
+    P("weather_start", "made it rain", "rain", "5", "made it rain!"),
+    P("weather_start", "sunlight got bright", "sun", "5 or 8", "The sunlight got bright!"),
+    P("weather_start", "sunlight turned harsh", "sun", "5 or 8", None),
+    P("weather_start", "intensified the sun", "sun", "5", None),
+    P("weather_start", "a sandstorm brewed", "sand", "5 or 8", "A sandstorm brewed!"),
+    P("weather_start", "a sandstorm kicked up", "sand", "5 or 8", "A sandstorm kicked up!"),
+    P("weather_start", "whipped up a sandstorm", "sand", "5", None),
+    P("weather_start", "started to hail", "hail", "5 or 8", "It started to hail!"),
+    P("weather_start", "started to snow", "snow", "5 or 8", "It started to snow!"),
+    P("weather_start", "made it hail", "hail", "5", None),
+    P("weather_start", "made it snow", "snow", "5", None),
+    P("weather_start", "sunlight turned extremely harsh", "harsh_sun", "permanent",
+      "The sunlight turned\\nextremely harsh!"),
+    P("weather_start", "heavy rain began to fall", "heavy_rain", "permanent",
+      "A heavy rain began to fall!"),
+    P("weather_start", "mysterious air current is protecting", "strong_winds", "permanent",
+      "A mysterious air current is\\nprotecting Flying-type Pokémon!"),
+    # -- weather already up (battle start, or the end-of-turn upkeep line)
+    P("weather_continue", "rain continues to fall", "rain", None, "Rain continues to fall."),
+    P("weather_continue", "the downpour continues", "rain", None, "The downpour continues."),
+    P("weather_continue", "the sunlight is strong", "sun", None, "The sunlight is strong."),
+    P("weather_continue", "the sandstorm rages", "sand", None, "The sandstorm rages."),
+    P("weather_continue", "the sandstorm is raging", "sand", None, None),
+    P("weather_continue", "hail continues to fall", "hail", None, "Hail continues to fall."),
+    P("weather_continue", "snow continues to fall", "snow", None, "Snow continues to fall."),
+    # -- weather end
+    P("weather_end", "the rain stopped", "rain", None, "The rain stopped."),
+    P("weather_end", "the sunlight faded", "sun", None, "The sunlight faded."),
+    P("weather_end", "the sandstorm subsided", "sand", None, "The sandstorm subsided."),
+    P("weather_end", "the hail stopped", "hail", None, "The hail stopped."),
+    P("weather_end", "the snow stopped", "snow", None, "The snow stopped."),
+    P("weather_end", "extreme sunlight faded", "harsh_sun", None, "The extreme sunlight faded."),
+    P("weather_end", "harsh sunlight faded", "harsh_sun", None, None),
+    P("weather_end", "heavy rain has lifted", "heavy_rain", None, "The heavy rain has lifted!"),
+    P("weather_end", "strong winds have dissipated", "strong_winds", None,
+      "The mysterious strong winds\\nhave dissipated!"),
+    # -- terrain
+    P("terrain_start", "electric current runs across", "electric", "5 or 8",
+      "An electric current runs across\\nthe battlefield!"),
+    P("terrain_start", "electric current ran across", "electric", "5 or 8", None),
+    P("terrain_start", "grass grew to cover", "grassy", "5 or 8", "Grass grew to cover\\nthe battlefield!"),
+    P("terrain_start", "mist swirled about", "misty", "5 or 8", "Mist swirled about\\nthe battlefield!"),
+    P("terrain_start", "the battlefield got weird", "psychic", "5 or 8", "The battlefield got weird!"),
+    P("terrain_end", "the electricity disappeared", "electric", None,
+      "The electricity disappeared\\nfrom the battlefield."),
+    P("terrain_end", "the grass disappeared", "grassy", None, "The grass disappeared\\nfrom the battlefield."),
+    P("terrain_end", "the mist disappeared", "misty", None, "The mist disappeared\\nfrom the battlefield."),
+    P("terrain_end", "the weirdness disappeared", "psychic", None,
+      "The weirdness disappeared\\nfrom the battlefield."),
+    P("terrain_end", "the terrain returned to normal", None, None, "The terrain returned to\\nnormal!"),
+    # -- screens (the side comes from the Ally/Foe or Your team/Opposing wording on the line)
+    P("screen_start", "reflect", "reflect", LASTS["reflect"], "raised DEFENSE!", ("raised defense",)),
+    P("screen_start", "light screen", "light_screen", LASTS["light_screen"], "raised SP. DEF!",
+      ("raised sp. def",)),
+    P("screen_start", "aurora veil", "aurora_veil", LASTS["aurora_veil"], None, ("made",)),
+    P("screen_start", "party is covered by a veil", "safeguard", LASTS["safeguard"],
+      "party is covered\\nby a veil!"),
+    P("screen_start", "shrouded in mist", "mist", LASTS["mist"], "became\\nshrouded in MIST!"),
+    P("screen_start", "tailwind blew from behind", "tailwind", LASTS["tailwind"],
+      "The tailwind blew from\\nbehind"),
+    P("screen_end", "no longer protected by safeguard", "safeguard", None,
+      "party is no longer\\nprotected by Safeguard!"),
+    P("screen_end", "tailwind petered out", "tailwind", None, "team's tailwind\\npetered out!"),
+    P("screen_end", "wore off", None, None, "wore off!"),      # "<side>'s Reflect wore off!"
+    P("screen_end", "stopped working", None, None, "stopped working!"),  # Brick Break and co
+    P("clear_screens", "all screens on the field were cleansed", None, None,
+      "All screens on the field were\\ncleansed!"),
+    # -- Trick Room
+    P("trick_start", "twisted the dimensions", None, "5", "twisted\\nthe dimensions!"),
+    P("trick_start", "the dimensions were twisted", None, "5", "The dimensions were\\ntwisted!"),
+    P("trick_end", "twisted dimensions returned to normal", None, None,
+      "The twisted dimensions returned to\\nnormal!"),
+)
+
+
+def _copy(c: dict | None) -> dict | None:
+    return dict(c) if c else None
+
+
+def normalize(text: str) -> str:
+    return " ".join(text.lower().split())
+
+
+def line_side(t: str) -> str | None:
+    """"you" / "foe" from the side words on one normalised line; foe words win ("your foe")."""
+    words = set(re.findall(r"[a-z']+", t))
+    if any(w.rstrip("'s") in FOE_WORDS or w in FOE_WORDS for w in words):
+        return "foe"
+    if any(w in YOU_WORDS or w.rstrip("'s") in YOU_WORDS for w in words):
+        return "you"
+    return None
+
+
+class FieldTracker:
+    def __init__(self) -> None:
+        self.reset()
+
+    def reset(self) -> None:
+        self.weather: str | None = None
+        self.terrain: str | None = None
+        self.trick_room: bool | None = None
+        self.side: dict[str, dict] = {"you": {}, "foe": {}}
+        self.counters: dict = {"weather": None, "terrain": None, "trick_room": None,
+                               "side": {"you": {}, "foe": {}}}
+        self.seen = False          # any battle line fed since reset
+        self.unmatched: list[str] = []   # lines with field-ish words but no phrase (for the log)
+
+    # -- counters
+    @staticmethod
+    def _counter(lasts: str | None, elapsed: int | None = 0) -> dict:
+        return {"elapsed": elapsed, "lasts": lasts or "unknown"}
+
+    def end_turn(self) -> None:
+        """One full turn passed: advance every counter with a known start."""
+        def bump(c):
+            if c and c["elapsed"] is not None:
+                c["elapsed"] += 1
+        bump(self.counters["weather"])
+        bump(self.counters["terrain"])
+        bump(self.counters["trick_room"])
+        for s in ("you", "foe"):
+            for c in self.counters["side"][s].values():
+                bump(c)
+
+    # -- feed
+    def feed(self, text: str) -> list[str]:
+        """Apply every phrase found in `text`; returns the changes made (for the log)."""
+        t = normalize(text)
+        changes: list[str] = []
+        if not t:
+            return changes
+        self.seen = True
+        hit = False
+        for p in PHRASES:
+            if p.match not in t or not all(a in t for a in p.also):
+                continue
+            hit = True
+            ch = self._apply(p, t)
+            if ch:
+                changes.append(ch)
+        if not hit and re.search(r"weather|terrain|screen|rain|sandstorm|hail|snow|sunlight|dimension", t):
+            if t not in self.unmatched:
+                self.unmatched.append(t)
+        return changes
+
+    def _apply(self, p: Phrase, t: str) -> str | None:
+        k = p.kind
+        if k == "weather_start":
+            self.weather = p.value
+            self.counters["weather"] = self._counter(p.lasts)
+            return f"weather {p.value}"
+        if k == "weather_continue":
+            if self.weather != p.value:
+                self.weather = p.value
+                self.counters["weather"] = self._counter(None, None)   # start unseen
+                return f"weather {p.value} (already up)"
+            return None
+        if k == "weather_end":
+            if self.weather is None:
+                return None
+            self.weather, self.counters["weather"] = None, None
+            return "weather ended"
+        if k == "terrain_start":
+            self.terrain = p.value
+            self.counters["terrain"] = self._counter(p.lasts)
+            return f"terrain {p.value}"
+        if k == "terrain_end":
+            if p.value is not None and self.terrain not in (None, p.value):
+                return None
+            had = self.terrain
+            self.terrain, self.counters["terrain"] = None, None
+            return "terrain ended" if had else None
+        if k == "trick_start":
+            self.trick_room = True
+            self.counters["trick_room"] = self._counter(p.lasts)
+            return "trick room"
+        if k == "trick_end":
+            self.trick_room, self.counters["trick_room"] = None, None
+            return "trick room ended"
+        if k == "clear_screens":
+            for s in ("you", "foe"):
+                self.side[s].clear()
+                self.counters["side"][s].clear()
+            return "screens cleared"
+        # screens
+        who = line_side(t)
+        if k == "screen_start":
+            if who is None:
+                return None
+            self.side[who][p.value] = True
+            self.counters["side"][who][p.value] = self._counter(p.lasts)
+            return f"{who} {p.value}"
+        if k == "screen_end":
+            names = [p.value] if p.value else [v for w, v in SCREEN_WORDS.items() if w in t]
+            if not names or who is None:
+                return None
+            out = []
+            for n in names:
+                if self.side[who].pop(n, None):
+                    self.counters["side"][who].pop(n, None)
+                    out.append(f"{who} {n} ended")
+            return ", ".join(out) or None
+        return None
+
+    # -- export
+    def export(self) -> dict:
+        counters = {
+            "weather": _copy(self.counters["weather"]), "terrain": _copy(self.counters["terrain"]),
+            "trick_room": _copy(self.counters["trick_room"]),
+            "side": {s: {n: dict(c) for n, c in self.counters["side"][s].items()}
+                     for s in ("you", "foe")},
+        }
+        return {"weather": self.weather, "terrain": self.terrain, "trick_room": self.trick_room,
+                "side": {"you": dict(self.side["you"]), "foe": dict(self.side["foe"])},
+                "known": self.seen, "source": "text" if self.seen else "none",
+                "counters": counters}
