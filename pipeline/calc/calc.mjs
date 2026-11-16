@@ -65,8 +65,8 @@ function handle(line) {
     } catch (_) {}
     return {
       id, ok: true, damage, min, max,
-      minPct: Math.round((min / hp) * 1000) / 10,
-      maxPct: Math.round((max / hp) * 1000) / 10,
+      minPct: Math.floor((min * 1000) / hp) / 10,
+      maxPct: Math.floor((max * 1000) / hp) / 10,
       desc: result.desc(),
       koChance,
     };
