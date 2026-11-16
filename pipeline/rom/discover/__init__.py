@@ -9,7 +9,7 @@ from pipeline.rom.discover.core import (  # noqa: F401
 )
 from pipeline.rom.discover.battle import (  # noqa: F401
     BattleMonMatch, find_ball_slots, find_battle_mons, find_battle_text,
-    find_battle_type_flags, find_controller_signature, find_cursor_byte, step_bag,
+    find_battle_type_flags, choose_controller, find_controller_signature, find_cursor_byte, step_bag,
     step_battle_ram, step_trainer,
 )
 from pipeline.rom.discover.m1 import (  # noqa: F401

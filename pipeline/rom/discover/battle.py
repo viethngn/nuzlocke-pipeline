@@ -14,8 +14,10 @@ from dataclasses import dataclass, field
 from pipeline.emu.client import EmuClient, KeyPress
 from pipeline.rom.charmap import encode_text
 from pipeline.rom.discover.core import (
-    EWRAM, IDLE_FRAMES, ROM_RANGE, SETTLE_FRAMES, Ask, Found, Snapshot, _read, snapshot,
+    EWRAM, IDLE_FRAMES, ROM_RANGE, SETTLE_FRAMES, Ask, Found, Snapshot, _read, _vanilla,
+    snapshot,
 )
+from pipeline.rom.discover.dialogue import _pick
 from pipeline.state.pokemon import PARTY_MON_SIZE, Mon, decode_party_mon
 
 WINDOW = 0x80            # bytes after the species anchor that a BattlePokemon field may sit in
@@ -253,8 +255,8 @@ def _is_rom(v: int) -> bool:
     return ROM_RANGE[0] <= v < ROM_RANGE[1]
 
 
-def find_controller_signature(action: list[Snapshot],
-                              move: list[Snapshot]) -> list[tuple[int, int, int]]:
+def find_controller_signature(action: list[Snapshot], move: list[Snapshot],
+                              run: list[Snapshot] | None = None) -> list[tuple[int, int, int]]:
     """``(addr, X, Y)`` for u32 slots that hold the ROM pointer X in every ``action`` snapshot
     and the ROM pointer Y != X in every ``move`` snapshot, with a ROM pointer in the next slot
     (gBattlerControllerFuncs[1]) throughout."""
@@ -269,7 +271,31 @@ def find_controller_signature(action: list[Snapshot],
             if all(w[i] == x for w in a) and all(w[i] == y for w in m) \
                     and all(_is_rom(w[i + 1]) for w in a + m):
                 out.append((base + 4 * i, x, y))
+    if run:
+        # during "Got away safely!" entry 0 must hold one ROM pointer Z, constant over the
+        # snapshots (Z may equal X or Y). Applied only if it leaves something.
+        kept = [t for t in out if _run_value(run, t[0]) is not None]
+        out = kept or out
     return out
+
+
+def _run_value(run: list[Snapshot], addr: int) -> int | None:
+    vals = {struct.unpack("<I", _read(s, addr, 4))[0] for s in run}
+    if len(vals) == 1:
+        (z,) = vals
+        if _is_rom(z):
+            return z
+    return None
+
+
+def choose_controller(cands: list[tuple[int, int, int]], prior: int | None) -> tuple[int, int, int] | None:
+    """The only candidate, else the one nearest ``prior`` by the dialogue _pick rule."""
+    if len(cands) == 1:
+        return cands[0]
+    if prior is None or not cands:
+        return None
+    addr = _pick([t[0] for t in cands], prior)
+    return next((t for t in cands if t[0] == addr), None)
 
 
 def find_battle_text(ewram: bytes, phrase: str = "appeared") -> list[int]:
@@ -366,24 +392,29 @@ def step_battle_ram(c: EmuClient, ask: Ask, layout: str, tables, out: Found) -> 
         out.add("gBattleMons", m.addr, 4 * m.stride, *ev)
 
     # gDisplayedStringBattle -------------------------------------------------------------
-    hits = find_battle_text(snap[EWRAM[0]], "appeared")
-    prefix = encode_text(f"Wild {enemy.nickname} ")[:-1]
+    # At the FIGHT menu the buffer holds "What will <name> do?" (Seaglass makes you press A past
+    # "Wild X appeared!"); that string starts at the hit. Fall back to the "appeared" line.
     ew = snap[EWRAM[0]]
-    starts = []
-    for h in hits:
-        s = h - len(prefix)
-        starts.append(s if s >= EWRAM[0] and ew[s - EWRAM[0]:h - EWRAM[0]] == prefix else h)
-    full = [s for s, h in zip(starts, hits) if s != h]
-    pick = full if full else starts
+    hits = find_battle_text(ew, "What will")
+    pick, how = hits, "'What will' prompt starts here"
+    if not hits:
+        hits = find_battle_text(ew, "appeared")
+        prefix = encode_text(f"Wild {enemy.nickname} ")[:-1]
+        starts = []
+        for h in hits:
+            s0 = h - len(prefix)
+            starts.append(s0 if s0 >= EWRAM[0] and ew[s0 - EWRAM[0]:h - EWRAM[0]] == prefix else h)
+        full = [s0 for s0, h in zip(starts, hits) if s0 != h]
+        pick = full or starts
+        how = "string starts 'Wild <name> ' here" if full else "start not confirmed"
     if len(pick) == 1:
         out.pending.pop("gDisplayedStringBattle", None)
         out.add("gDisplayedStringBattle", pick[0], BATTLE_TEXT_SIZE,
-                f"EWRAM buffer holds the encoded 'appeared' ({_cands(hits)}); "
-                + ("string starts 'Wild <name> ' here" if full else "start not confirmed"))
+                f"EWRAM buffer holds the encoded battle text ({_cands(hits)}); {how}")
     else:
-        out.pending["gDisplayedStringBattle"] = ("encoded 'appeared' " + _cands(hits)
-                                                 + "; need exactly one" if hits
-                                                 else "no 'appeared' text in the first battle snapshot")
+        out.pending["gDisplayedStringBattle"] = (
+            "encoded 'What will' / 'appeared' " + _cands(hits) + "; need exactly one" if hits
+            else "no 'What will' or 'appeared' text in the first battle snapshot")
 
     # action menu: cursor + controller signature, all in the same menu ------------------
     for _ in range(2):
@@ -424,32 +455,88 @@ def step_battle_ram(c: EmuClient, ask: Ask, layout: str, tables, out: Found) -> 
     else:
         out.pending["gMoveSelectionCursor"] = f"+{delta} on {fwd}; " + _cands(mv)
         ok = False
-    sigs = find_controller_signature(a_snaps, m_snaps)
-    if len(sigs) == 1:
-        addr, x, y = sigs[0]
-        out.pending.pop("gBattlerControllerFuncs", None)
-        out.battle_signatures = {"action_menu": x, "move_menu": y}
-        out.add("gBattlerControllerFuncs", addr, 16,
-                f"u32 [0] is ROM pointer 0x{x:08X} in the action menu and 0x{y:08X} in the move menu, "
-                f"constant across {len(a_snaps)} / {len(m_snaps)} snapshots over 30 frames; "
-                "[1] is a ROM pointer throughout")
-    else:
-        out.pending["gBattlerControllerFuncs"] = ("ROM pointer that differs between the menus and "
-                                                 "holds still in each; " + _cands([s[0] for s in sigs]))
-        ok = False
-
-    # leave: B out of the move menu (never a move), then RUN ------------------------------
+    # leave: B out of the move menu (never a move); entry 0 must read X again ---------------
     _tap(c, "B", 60)
     if _byte(c, act_addr) != 0:
         out.pending["run"] = "action cursor not back at FIGHT after B; left the battle running"
+        out.pending["gBattlerControllerFuncs"] = "run phase not reached"
         return False
+    a_snaps.append(snapshot(c))
     _tap(c, "Right")
     _tap(c, "Down")
     if _byte(c, act_addr) != 3:
         out.pending["run"] = "action cursor did not reach RUN (3); not pressing A"
+        out.pending["gBattlerControllerFuncs"] = "run phase not reached"
         return False
-    _tap(c, "A", 180)
+    c.press([KeyPress(keys=("A",), hold=4, release=20)])   # RUN; snapshots follow immediately
+    r_snaps = []
+    for _ in range(3):                      # "Got away safely!" text runs here
+        c.advance(10)
+        r_snaps.append(snapshot(c))
+    sigs = find_controller_signature(a_snaps, m_snaps, r_snaps)
+    pick = choose_controller(sigs, _vanilla("gBattlerControllerFuncs"))
+    if pick is not None:
+        addr, x, y = pick
+        z = _run_value(r_snaps, addr)
+        out.pending.pop("gBattlerControllerFuncs", None)
+        out.battle_signatures = {"action_menu": x, "move_menu": y}
+        out.add("gBattlerControllerFuncs", addr, 16,
+                f"u32 [0] is ROM pointer 0x{x:08X} in the action menu (also after B from the move "
+                f"menu) and 0x{y:08X} in the move menu, constant across {len(a_snaps)} / "
+                f"{len(m_snaps)} snapshots over 30 frames; [1] is a ROM pointer throughout; "
+                + (f"constant 0x{z:08X} during the RUN text" if z is not None
+                   else "RUN-text value not constant (filter not applied)")
+                + f"; {len(sigs)} candidate(s) after narrowing")
+    else:
+        desc = "; ".join(
+            f"0x{a:08X} X=0x{x:08X} Y=0x{y:08X} Z="
+            + (f"0x{_run_value(r_snaps, a):08X}" if _run_value(r_snaps, a) is not None else "varies")
+            for a, x, y in sigs)
+        out.pending["gBattlerControllerFuncs"] = (
+            f"{len(sigs)} candidate(s), no unique pick and no vanilla prior nearby: {desc}")
+        ok = False
+    why = _finish_battle(c, out, pick[1:] if pick else None, pick[0] if pick else None)
+    if why:
+        out.pending["run"] = why
+        ok = False
     return ok
+
+
+STABLE_FRAMES = 30
+FINISH_PRESSES = 5
+
+
+def _stable_overworld(c: EmuClient, cb2: int, sig: int) -> bool:
+    """gMain.callback2 == the overworld signature for STABLE_FRAMES consecutive frames."""
+    for _ in range(STABLE_FRAMES // 5):
+        if struct.unpack("<I", c.read(cb2, 4))[0] != sig:
+            return False
+        c.advance(5)
+    return struct.unpack("<I", c.read(cb2, 4))[0] == sig
+
+
+def _finish_battle(c: EmuClient, out: Found, xy: tuple[int, int] | None,
+                   ctrl: int | None) -> str | None:
+    """After A on RUN: press A only while the battle shows text (mode battle, neither menu up)
+    until the overworld is stable. Returns why it failed, or None."""
+    gm = out.symbols.get("gMain")
+    over, bat = out.mode_signatures.get("overworld"), out.mode_signatures.get("battle")
+    if gm is None or over is None or bat is None:
+        return "cannot confirm leaving the battle: needs gMain and overworld/battle mode_signatures"
+    cb2 = gm.addr + 4
+    for i in range(FINISH_PRESSES + 1):
+        c.advance(60)
+        if _stable_overworld(c, cb2, over):
+            return None
+        if i == FINISH_PRESSES:
+            break
+        mode = struct.unpack("<I", c.read(cb2, 4))[0]
+        menu = xy is not None and ctrl is not None and \
+            struct.unpack("<I", c.read(ctrl, 4))[0] in xy
+        if mode == bat and xy is not None and not menu:
+            c.press([KeyPress(keys=("A",), hold=4, release=20)])   # dismisses the battle text
+    return (f"after RUN the overworld (callback2 0x{over:08X}) was not stable after "
+            f"{FINISH_PRESSES} A presses; left as is")
 
 
 # -- bag ---------------------------------------------------------------------------------
