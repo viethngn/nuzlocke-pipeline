@@ -1,0 +1,69 @@
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+from pipeline.calc.service import CalcError, CalcService
+
+CALC_DIR = Path(__file__).resolve().parent.parent / "pipeline" / "calc"
+FIXTURE = Path(__file__).parent / "fixtures" / "calc_parity.json"
+
+pytestmark = pytest.mark.skipif(
+    shutil.which("node") is None or not (CALC_DIR / "node_modules").is_dir(),
+    reason="node or pipeline/calc/node_modules missing (npm ci --prefix pipeline/calc)",
+)
+
+CASES = json.loads(FIXTURE.read_text())["cases"]
+
+GARCHOMP = {"species": "Garchomp", "level": 100, "ability": "Rough Skin", "nature": "Jolly", "evs": {"atk": 252}}
+HEATRAN = {"species": "Heatran", "level": 100, "ability": "Flash Fire", "nature": "Hardy", "evs": {"hp": 252}}
+
+
+@pytest.fixture(scope="module")
+def svc():
+    s = CalcService()
+    yield s
+    s.close()
+
+
+@pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])
+def test_known_calc(svc, case):
+    if case["minPct"] is None or case["maxPct"] is None:
+        pytest.skip("parity values not filled yet")
+    r = svc.calc(case["attacker"], case["defender"], case["move"])
+    assert r["minPct"] == pytest.approx(case["minPct"], abs=0.1)
+    assert r["maxPct"] == pytest.approx(case["maxPct"], abs=0.1)
+
+
+def test_basic_shape(svc):
+    r = svc.calc(GARCHOMP, HEATRAN, {"name": "Earthquake"})
+    assert len(r["damage"]) == 16
+    assert r["min"] <= r["max"]
+    assert 0 < r["minPct"] <= r["maxPct"]
+
+
+def test_overrides_change_damage(svc):
+    base = svc.calc(GARCHOMP, HEATRAN, {"name": "Earthquake"})
+    boosted = svc.calc(GARCHOMP, HEATRAN, {"name": "Earthquake", "overrides": {"basePower": 200}})
+    assert boosted["max"] > base["max"]
+
+
+def test_stab_applied(svc):
+    # Garchomp is Dragon/Ground; override types to include vs exclude Ground (the move's type).
+    with_stab = svc.calc({**GARCHOMP, "overrides": {"types": ["Ground"]}}, HEATRAN, {"name": "Earthquake"})
+    no_stab = svc.calc({**GARCHOMP, "overrides": {"types": ["Normal"]}}, HEATRAN, {"name": "Earthquake"})
+    assert 1.45 <= with_stab["max"] / no_stab["max"] <= 1.55
+
+
+def test_bad_species_error(svc):
+    with pytest.raises(CalcError):
+        svc.calc({"species": "Notamon", "level": 50}, HEATRAN, {"name": "Earthquake"})
+    assert svc.calc(GARCHOMP, HEATRAN, {"name": "Earthquake"})["max"] > 0
+
+
+def test_restarts_after_death(svc):
+    svc.calc(GARCHOMP, HEATRAN, {"name": "Earthquake"})
+    svc._proc.kill()
+    svc._proc.wait()
+    assert svc.calc(GARCHOMP, HEATRAN, {"name": "Earthquake"})["max"] > 0

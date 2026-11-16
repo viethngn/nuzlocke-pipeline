@@ -1,0 +1,10 @@
+{
+  "name": "nuz-calc",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local damage calculator service (stdin/stdout JSON lines)",
+  "dependencies": {
+    "@smogon/calc": "0.12.0"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "cases": [
+    {
+      "name": "garchomp-eq-heatran",
+      "attacker": {"species": "Garchomp", "level": 100, "ability": "Rough Skin", "nature": "Jolly", "evs": {"atk": 252}, "ivs": {"hp": 31, "atk": 31, "def": 31, "spa": 31, "spd": 31, "spe": 31}},
+      "defender": {"species": "Heatran", "level": 100, "ability": "Flash Fire", "nature": "Hardy", "evs": {"hp": 252}, "ivs": {"hp": 31, "atk": 31, "def": 31, "spa": 31, "spd": 31, "spe": 31}},
+      "move": {"name": "Earthquake"},
+      "minPct": null,
+      "maxPct": null
+    },
+    {
+      "name": "torchic-ember-zigzagoon",
+      "attacker": {"species": "Torchic", "level": 5, "ability": "Blaze", "nature": "Hardy", "evs": {}, "ivs": {"hp": 31, "atk": 31, "def": 31, "spa": 31, "spd": 31, "spe": 31}},
+      "defender": {"species": "Zigzagoon", "level": 5, "ability": "Pickup", "nature": "Hardy", "evs": {}, "ivs": {"hp": 31, "atk": 31, "def": 31, "spa": 31, "spd": 31, "spe": 31}},
+      "move": {"name": "Ember"},
+      "minPct": null,
+      "maxPct": null
+    },
+    {
+      "name": "marshtomp-watergun-geodude",
+      "attacker": {"species": "Marshtomp", "level": 15, "ability": "Torrent", "nature": "Hardy", "evs": {}, "ivs": {"hp": 31, "atk": 31, "def": 31, "spa": 31, "spd": 31, "spe": 31}},
+      "defender": {"species": "Geodude", "level": 15, "ability": "Sturdy", "nature": "Hardy", "evs": {}, "ivs": {"hp": 31, "atk": 31, "def": 31, "spa": 31, "spd": 31, "spe": 31}},
+      "move": {"name": "Water Gun"},
+      "minPct": null,
+      "maxPct": null
+    }
+  ]
+}
