@@ -788,3 +788,77 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** Seaglass has 1489 species ids but only 502 named; users read 1489 as a Pokédex size. Items: 828 / 827.
 - **Cost if wrong / revisit when:** `count` is still the table size (highest id + 1) that code indexes by; only display changed.
 - **Refs:** pipeline/rom/tables.py, pipeline/cli.py, pipeline/rom/extract/__init__.py, tests/test_species_count.py
+
+### D-076 · 2026-11-17 · `nuz extract` runs steps by dependency; parallel tasks built in worktrees
+- **By:** claude (controller rulings R1, R4, R5 during M4 part 1; the user asked for parallel agents)
+- **Scope:** general, milestone M4
+- **Decision:** Each extraction step declares its dependencies, and `--only X` also runs X's dependencies. A step that raises is recorded as a failed check (exit 1) without hiding the other steps' results. Independent plan tasks ran in parallel git worktrees; they committed code and tests only, and the controller merged them one at a time and regenerated `profile.json` and `extracted/` after each merge.
+- **Why:** Every step can run alone. Generated files would conflict on every merge.
+- **Cost if wrong / revisit when:** if `--only` gets slow, cache earlier steps' outputs instead of re-running them.
+- **Refs:** `pipeline/rom/extract/__init__.py`; `.superpowers/sdd/2026-11-16-m4-part1-rom-data/progress.md`
+
+### D-077 · 2026-11-17 · Species and item tables have blank gaps; counts fixed (supersedes the counts in D-055)
+- **By:** claude (rulings R6, R7; found by Tasks 3 and 5)
+- **Scope:** general (any expansion ROM), rom:seaglass-3.0-b9f4d332
+- **Decision:** A table's count runs to the last valid name. All-zero names are gaps (unused expansion ids), not the end. The table ends at the first garbage name or after 512 blanks in a row (the longest real gap on Seaglass is 288). Names may contain the Gen 3 PK/MN/POKéBLOCK glyphs 0x53–0x59, which the charmap lacks, so they count as text. Seaglass: species 387 → 1489 (502 named), items 717 → 828 (827 named, matching the item-ball code's own bound of 828). The display of both numbers is D-075.
+- **Why:** Species after the gap (Budew 406, Weavile 461, Dudunsparce 1373) were rejected by `RomTables.species()`, so the battle tools (M3) and the trainer/encounter decoding would have failed on them. The items count stopped at "PKMN Box Link".
+- **Cost if wrong / revisit when:** a ROM with a blank run longer than 512 inside the real table would be cut short. Watch the `named` number against the hack's docs.
+- **Refs:** `pipeline/rom/tables.py` (`count_gapped`, `_decode_name`); f29cd22, a2ef18e
+
+### D-078 · 2026-11-17 · Seaglass trainer and wild-encounter layouts
+- **By:** claude (Tasks 2 and 3, controller verified)
+- **Scope:** rom:seaglass-3.0-b9f4d332, general for expansion hacks
+- **Decision:**
+  - **Trainers:** 855 entries of 36 bytes at the ROXANNE/BRAWLY anchor. aiFlags is u32 @0, party @4, items u16[4] @8, class @0x10, name @0x13 (11 bytes), doubleBattle bit0 @0x1E, partySize @0x20. Party mons are 32 bytes. 66 class names, 16 bytes each. There are no separate Hard Mode parties (855 is Emerald's count), so there's no difficulty variant. Every nickname/EV pointer is 0.
+  - **Rival variants:** `variant: {starter: <player's starter>, player_gender}`. The player's starter is read from the rival's starter line (Mudkip line = Torchic player), and rival May = male player, Brendan = female (30 trainers).
+  - **Wild headers:** 137 entries of 24 bytes at 0x08A4E8B8: `{group, num, pad, land, water, rock_smash, hidden, fishing}`. "hidden" is the DexNav 3-slot table, with chance null because its odds aren't stored. Altering Cave (24.106) has 9 headers; all are kept under `variants`.
+  - Rematch trainers have `maps: []`, because their ids are chosen at runtime.
+- **Why:** Anchors decide over 1.9.3 headers (D-050, D-055).
+- **Cost if wrong / revisit when:** default movesets (`computed_moves`) follow the engine rule from memory (skip level 0, drop the oldest move), not checked live. Check them against a trainer whose party has no explicit moves.
+- **Refs:** `pipeline/rom/extract/trainers.py`, `encounters.py`
+
+### D-079 · 2026-11-17 · Map-script scan: how gifts, items and statics are read on Seaglass
+- **By:** claude (Tasks 4 and 5, controller verified; follow-up from the docs check)
+- **Scope:** general, rom:seaglass-3.0-b9f4d332
+- **Decision:**
+  - The opcode table is generated from expansion 1.9.3 `asm/macros/event.inc`. Unknown opcodes stop the path and are reported.
+  - `givemon` = `callnative ScrCmd_createmon` + inline data. The native's address is found as the pointer shared by the `0x23 <ptr> 00 06` sequences.
+  - Seaglass item balls all share one script whose native reads the item from the object template (item u16 @0xE, quantity = low nibble @0xA), confirmed by disassembly.
+  - Scripted legendaries use `setvar 0x8004 species / 0x8005 level / 0x8006 item; special <id>`, then the battle special. That special is found by shape (`rom_tables.static_mon_special`). 21 legendaries are found; Latias/Latios roaming is not decoded (static encounter only).
+  - Variables are resolved backwards along the same path (setvar/copyvar/addvar/`random n` → each outcome with `choice: true`). Anything else is reported as undecoded with its map, address and var.
+  - A path whose next commands after an unknown native fail to decode stops at the native (fires 0 times on Seaglass).
+  - The GameCube cheat-code dispatcher is recognised structurally: naming special + code-compare special + 8 or more compare/branch pairs. Its gifts are tagged `forbidden: "cheat_code"` (34 Pokémon, 8 items) and left out of areas.
+- **Why:** These are the ways Seaglass gives Pokémon and items. The run must never count a cheat-code gift as an encounter.
+- **Cost if wrong / revisit when:** about 19 code-chosen gifts per map in the dispatcher and the Rustboro wishing well stay undecoded, which is fine because they're forbidden or random. A hack with another gift mechanism shows up as undecoded natives in the report.
+- **Refs:** `pipeline/rom/extract/script.py`, `scan.py`, `items.py`; e136514, a39cae1, a2ef18e, d61ead7
+
+### D-080 · 2026-11-17 · Areas, bosses and caps on Seaglass
+- **By:** claude (Task 7, controller verified); boss list by the user (D-074)
+- **Scope:** rom:seaglass-3.0-b9f4d332, general
+- **Decision:**
+  - 99 areas, one per map section.
+  - The story order sorts on `order_level`: the lowest level of the first of land, rock smash, water or super rod. Old/good rod and hidden slots never count, because rod slots are low-level everywhere. It is `confirmed: false` until the user confirms it.
+  - 13 segments; segment k's cap is the k-th gym leader's highest level, which is the "next gym leader" rule. Caps: 15, 19, 24, 29, 31, 33, 42, 46 (gyms), 49, 51, 53, 55 (E4), 58 (Champion).
+  - The ROM's own cap table (u32 flag/level pairs, 0x08690D08, found from the badge flags the gym scripts set) equals all 8 badge caps.
+  - Bosses with no map are `placed: false`. `rematch: true` is set only when a placed boss of the same name and class has a lower level.
+- **Why:** The design (D-074); Seaglass's cap table confirms the computed caps.
+- **Cost if wrong / revisit when:** the level heuristic still puts water-only towns early (surf slots are low-level in Seaglass). If confirming the order takes long, derive it from badge/HM gating in the map graph (D-074's revisit trigger).
+- **Refs:** `pipeline/rom/extract/story.py`; 18382cd, fb3dd0e
+
+### D-081 · 2026-11-17 · TM/HM and tutor moves are one list in Seaglass
+- **By:** claude (Task 6)
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** `teachableLearnset` is at SpeciesInfo +0x90 and is one u16 list. `tm` = the list ∩ the 67 moves the TM/HM items teach (item pocket @45, move @68); `tutor` = the rest.
+- **Why:** Found on Torchic by decoded values.
+- **Refs:** `pipeline/rom/extract/learnsets.py`
+
+### D-082 · 2026-11-17 · M4 part 1 checks pass (docs cross-check and live)
+- **By:** claude (controller)
+- **Scope:** milestone M4, rom:seaglass-3.0-b9f4d332
+- **Decision:** Part 1's checks pass:
+  - **Wild locations:** the Seaglass PDF lists them for 247 species, and the extracted route sets agree for all 247. The 5 first-pass misses were PDF spellings (NidoranF/M, Mime_Jr, "Mt", "Dundunsparce").
+  - **Event Pokémon:** all of the PDF's event Pokémon are found after D-079's fix, except Latias/Latios roaming.
+  - **Live, run-001:** the Route 102 item ball at (11,15) gave "found one Potion", as extracted. Youngster Calvin, Bug Catcher Rick, Youngster Allen and Lass Tiana fought with exactly the extracted species, levels and moves (ids 318, 615, 333, 603).
+  - **Rival:** the M3 rival, May with Mudkip Lv5, is trainer 535 with variant Torchic/male.
+- **Why:** These are the design's §6 done bar.
+- **Refs:** `extraction_report.md`; scratch script `doccheck.py` (not committed)
