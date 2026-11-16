@@ -5,7 +5,10 @@ from __future__ import annotations
 import dataclasses
 import os
 
-from mcp.server.fastmcp import FastMCP
+try:
+    from mcp.server.fastmcp import FastMCP
+except ImportError:  # mcp 2.x renamed FastMCP to MCPServer
+    from mcp.server.mcpserver import MCPServer as FastMCP
 
 from pipeline.emu.client import BridgeError, BridgeTimeout, EmuClient, KeyPress
 from pipeline.rom.profile import ProfileError, load_profile
