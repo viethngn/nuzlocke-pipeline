@@ -14,6 +14,10 @@ from pipeline.rom.profile import Profile
 
 RULES_NOTE = "rules check pending (M5)"
 BAG_OPEN_FRAMES = 120
+ITEM_MENU_FRAMES = 120      # wait for the item action menu (USE/CANCEL) after selecting the ball
+ITEM_MENU_SETTLE = 12       # then let it start accepting input before pressing USE
+USE_LEAVE_FRAMES = 90       # after USE, callback2 must leave the bag within this
+POLL = 4
 
 
 def bag_discovered(p: Profile) -> list[str]:
@@ -101,10 +105,31 @@ class CatchMixin:
         if not self._bag_to(call, "gBagPosition.cursor", idx, "Down", "Up"):
             return self._catch_desync(call, st, "bag item cursor did not follow the press")
         self._tap(call, "A")                                          # select the ball
-        self._wait(call, 24)
-        if self._screen().cb2 != bag_cb2:
-            return self._catch_desync(call, st, "left the bag after selecting the ball")
+        in_menu = lambda s: s.cb2 == bag_cb2 and "is selected" in flat(s.all_text)
+        waited = 0
+        while True:
+            self._wait(call, POLL)
+            waited += POLL
+            s = self._screen()
+            if s.cb2 != bag_cb2:
+                return self._catch_desync(call, st, "left the bag after selecting the ball")
+            if in_menu(s):
+                break
+            if waited >= ITEM_MENU_FRAMES:
+                return self._catch_desync(call, st, "the item menu did not open after selecting the ball")
+        self._wait(call, ITEM_MENU_SETTLE)
         self._tap(call, "A")                                          # USE (first entry of the item menu)
+        waited = 0
+        while True:
+            self._wait(call, POLL)
+            waited += POLL
+            s = self._screen()
+            if s.cb2 != bag_cb2:
+                break
+            if waited >= USE_LEAVE_FRAMES:
+                if in_menu(s):
+                    return self._catch_desync(call, st, "USE did not register; the item menu (USE/CANCEL) is still open")
+                break
         call.expect_leave = True
         r = self._drive(call)
         r["hint"] = (RULES_NOTE + ("\n" + r["hint"] if r.get("hint") else ""))

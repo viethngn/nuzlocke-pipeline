@@ -141,7 +141,7 @@ def catch_nodes(after_gotcha):
     return {"act": act(lambda f: "bag" if f.vals["act"] == 1 else None),
             "bag": {"cb2": "bag", "cursor": both,
                     "on": {"A": lambda f: "bagsub" if f.vals["pocket"] == 2 else None}},
-            "bagsub": {"cb2": "bag", "on": {"A": "throw", "B": "bag"}},
+            "bagsub": {"cb2": "bag", "vartext": "Poké Ball\nis selected.", "on": {"A": "throw", "B": "bag"}},
             "throw": text("You used\nGREAT BALL!", "shake"),
             "shake": text("Shake…", "gotcha"),
             "gotcha": text("Gotcha!\nWurmple was caught!", after_gotcha),
@@ -228,3 +228,44 @@ def test_catch_reads_the_bag_pocket_as_one_byte():
     assert reads[-1][1] == 1
     a._bag_value("gBagPosition.cursor")
     assert reads[-1][1] == 2
+
+
+def _late_menu(f, frames, use_target="throw"):
+    """The item menu opens only `frames` after the ball is selected; A before that is ignored (unexpected)."""
+    f.nodes["bag"]["on"]["A"] = lambda f: "bagpre" if f.vals["pocket"] == 2 else None
+    f.nodes["bagpre"] = {"cb2": "bag", "auto": (frames, "bagsub"), "on": {}}
+    f.nodes["bagsub"]["on"]["A"] = use_target
+
+
+def test_catch_waits_for_the_item_menu_before_use():
+    f, a = mkc()
+    _late_menu(f, 60)
+    r = a.catch("Great Ball")
+    assert r["reason"] == "choice_prompt", r
+    assert f.unexpected == []                                            # no A while the menu was still closed
+    assert ("bagsub", "A") in f.presses and ("bagpre", "A") not in f.presses   # USE only on the item menu
+    assert f.visited.index("bagsub") < f.visited.index("throw")
+
+
+def test_catch_item_menu_never_opens_presses_nothing_more():
+    f, a = mkc()
+    _late_menu(f, 10_000)
+    r = a.catch("Great Ball")
+    assert r["reason"] == "menu_desync" and "item menu did not open" in r["hint"], r
+    assert f.unexpected == [] and f.keys()[-1] == "A" and f.keys().count("A") == 2   # BAG A + select A only
+
+
+def test_catch_dropped_use_is_a_desync_without_more_presses():
+    f, a = mkc()
+    _late_menu(f, 0, use_target=None)
+    r = a.catch("Great Ball")
+    assert r["status"] == "failed" and r["reason"] == "menu_desync", r
+    assert "USE did not register" in r["hint"]
+    assert f.keys().count("A") == 3 and f.cur == "bagsub" and f.unexpected == []
+
+
+def test_catch_normal_path_reaches_the_throw_text():
+    f, a = mkc(after_gotcha="fade")
+    r = a.catch("Great Ball")
+    assert r["status"] == "done" and r["reason"] == "caught", r
+    assert "throw" in f.visited and f.unexpected == []
