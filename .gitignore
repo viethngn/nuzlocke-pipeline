@@ -35,3 +35,9 @@ node_modules/
 # More emulator saves and states (legal: never track, D-090)
 *.srm
 *.nds
+
+# llm-wiki local state and image bytes (plugin convention; descriptions and manifests are tracked)
+**/wiki/.wiki-state/
+**/wiki/raw/images/**/*.png
+**/wiki/raw/images/**/*.jpg
+**/wiki/raw/images/**/*.jpeg
