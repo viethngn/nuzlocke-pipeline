@@ -1,0 +1,238 @@
+# Decision Log
+
+Every decision about this pipeline goes here: design choices, rulings during implementation, fixes that changed an approach, and per-ROM findings that change behaviour. Append only, newest at the bottom. To reverse a decision, add a new entry that names the one it supersedes. Don't edit old entries.
+
+**Entry format**
+
+```
+### D-NNN · YYYY-MM-DD · short title
+- **By:** user | claude (and whether the user approved)
+- **Scope:** general | milestone Mx | rom:<rom-id>
+- **Decision:** what was decided
+- **Why:** the reason or evidence
+- **Alternatives:** what was rejected (optional)
+- **Cost if wrong / revisit when:** what breaks and what would trigger a rethink
+- **Refs:** commits, files, docs
+```
+
+Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read every `general` entry and every `rom:*` entry for the same base (pokeemerald, pokeemerald-expansion, CFRU…): they show what tends to differ.
+
+---
+
+## Design (2026-11-14 to 2026-11-15)
+
+### D-001 · 2026-11-14 · Goal-level control; code does the stepping
+- **By:** user
+- **Scope:** general
+- **Decision:** Claude only sets goals and makes game decisions. Scripts plan the button presses, track state from RAM and the ROM, write the event log, and report back when a goal is met or interrupted.
+- **Why:** Visual, per-button play (Claude/Gemini Plays Pokémon) is slow and uses a lot of tokens.
+- **Alternatives:** vision-first play; the LLM tracking state in its context.
+- **Cost if wrong / revisit when:** if a hack's RAM can't be decoded, fall back to screenshots only for that screen.
+- **Refs:** spec §1–2, §9
+
+### D-002 · 2026-11-14 · Scope: English Gen 3 GBA hacks only
+- **By:** user
+- **Scope:** general
+- **Decision:** Support English Gen 3 Pokémon ROM hacks (RS/E/FRLG bases, including decomp and binary hacks).
+- **Why:** One charset, one engine family, one RAM/ROM model.
+- **Refs:** spec §2
+
+### D-003 · 2026-11-14 · Per-ROM folder with a living wiki, reused across runs
+- **By:** user
+- **Scope:** general
+- **Decision:** `roms/<rom-id>/` holds the ROM (git-ignored), profile, feature survey, docs, extracted data, wiki and runs. The wiki always has six reference pages: gyms and caps, trainers, Pokédex, moves, type chart, items.
+- **Refs:** spec §5.9, §7
+
+### D-004 · 2026-11-14 · Local @smogon/calc is part of the pipeline
+- **By:** user (local copy rather than the website, Claude's call)
+- **Scope:** general
+- **Decision:** Run @smogon/calc locally in Node, fed with overrides from ROM data.
+- **Why:** Hack data (types, stats, moves) differs from Showdown's; the local copy is scriptable, offline and reproducible.
+- **Alternatives:** driving the calc.pokemonshowdown.com website.
+- **Refs:** spec §5.6
+
+### D-005 · 2026-11-14 · Own Lua bridge instead of mcp-mgba / mgba-mcp
+- **By:** claude (user approved the design)
+- **Scope:** general
+- **Decision:** Write a small Lua bridge (JSON lines over TCP, batches, deferred press/advance/run_until) and our own MCP server on top.
+- **Why:** dmang-dev/mcp-mgba is too low-level for goal tools, and struktured-labs/mgba-mcp has no input. We still borrowed ideas from both.
+- **Refs:** spec §4, §5.1; commit 48eb908
+
+### D-006 · 2026-11-14 · Comics are downstream; this project delivers the event log
+- **By:** user
+- **Scope:** general
+- **Decision:** A separate script writer turns `events.jsonl` into 4-page comics, 5 chapters per badge. Higgsfield MCP does art and video later. This pipeline only exports visual reference assets.
+- **Refs:** spec §6
+
+### D-007 · 2026-11-14 · Default run rules (configurable per run)
+- **By:** user
+- **Scope:** general
+- **Decision:** White-out ends the run; dupes and shiny clauses on; static and gift Pokémon count; Shedinja counts as a standard encounter; fishing and surf aren't separate; repel manipulation allowed; battle items allowed; Set style; wiki-fair hidden information; level caps on (next gym leader's highest), over-cap Pokémon benched, grinding up to the cap; cheats forbidden.
+- **Refs:** spec §5.7; `pipeline/rom/templates/rules.yaml`
+
+### D-008 · 2026-11-15 · Four-tier decision model
+- **By:** claude (user approved)
+- **Scope:** general
+- **Decision:** Rules → code autopilot → tactical Claude with a decision packet → strategic planner → escalate to the user. A critic pass checks boss battles.
+- **Refs:** `docs/superpowers/specs/2026-11-15-agent-decisions.md`
+
+### D-009 · 2026-11-16 · Primary test ROM is Seaglass 3.0; vanilla Emerald is the reference fixture
+- **By:** user
+- **Scope:** general, rom:seaglass-3.0-b9f4d332
+- **Decision:** Build and test against Pokémon Emerald Seaglass 3.0 (pokeemerald-expansion). Keep vanilla Emerald only for checking decoders.
+- **Why:** Vanilla Gen 3 has no physical/special split. Starting with a hack forces hack support from day one.
+- **Refs:** spec §9
+
+## M0–M1 implementation (2026-11-16)
+
+### D-010 · 2026-11-16 · Implement on a branch in place, not in a worktree
+- **By:** claude
+- **Scope:** milestone M1
+- **Decision:** Work on branch `m1-bridge-state` in the main checkout.
+- **Why:** The ROMs are git-ignored, so a fresh worktree wouldn't have them, and the live tests need them.
+- **Cost if wrong / revisit when:** none while only one writer works at a time.
+
+### D-011 · 2026-11-16 · Subagents write code; the main session reviews and runs live steps
+- **By:** user (reviews in the main session); claude (live steps with the user)
+- **Scope:** general (process)
+- **Decision:** Sonnet subagents implement each task with offline tests. The main session reviews every task and runs every step that needs mGBA or the user.
+- **Why:** Subagents can't drive the user's emulator or answer prompts.
+- **Cost if wrong / revisit when:** live bugs show up later. Three did, and all were fixed (D-016, D-017, D-018).
+
+### D-012 · 2026-11-16 · `onboard` merges into an existing profile and never overwrites it
+- **By:** claude
+- **Scope:** general
+- **Decision:** Re-onboarding refreshes the SHA1 and fingerprint only. Symbols, mode signatures and verified state are kept.
+- **Why:** Discovered addresses carry evidence that was costly to gather.
+- **Refs:** `pipeline/rom/onboard.py`
+
+### D-013 · 2026-11-16 · mGBA 0.11 nightly with `--script`; AppleScript menu automation dropped
+- **By:** user (installed 0.11-9180); claude (dropped AppleScript)
+- **Scope:** general
+- **Decision:** `start.sh` launches mGBA with `--script bridge.lua`. On 0.10.x it prints the steps to load the bridge by hand.
+- **Why:** Clicking mGBA's menus needs macOS Accessibility for the app that runs the script. In Claude Code that's a helper app at a versioned path, so the permission can't stick across updates.
+- **Alternatives:** AppleScript UI automation (built, then removed).
+- **Supersedes:** spec §10 "AppleScript automation of mGBA's menus".
+- **Refs:** commit 9ccc27e
+
+### D-014 · 2026-11-16 · Gen 3 checksum is a u16-word sum
+- **By:** claude
+- **Scope:** general
+- **Decision:** The party-struct checksum sums the 24 decrypted u16 words mod 65536. The plan said "sum of 48 bytes", which was wrong.
+- **Refs:** `pipeline/state/pokemon.py`
+
+### D-015 · 2026-11-16 · Expansion struct layout pinned to pokeemerald-expansion 1.9.3
+- **By:** claude
+- **Scope:** rom:seaglass-3.0-b9f4d332, general for expansion hacks
+- **Decision:** Decode party Pokémon and map/object structs with the 1.9.3 layouts. That release is closest to Seaglass 3.0 (Oct 2024).
+- **Why:** Verified live: the Torchic decoded correctly (species 255, level 5, valid checksum).
+- **Cost if wrong / revisit when:** another expansion hack built on 1.10+ may change bitfields (for example `ObjectEvent.graphicsId` became u16 in 1.9). Check the struct per hack.
+- **Refs:** `EXPANSION_LAYOUT_SOURCE`
+
+### D-016 · 2026-11-16 · Bridge buffers partial socket sends
+- **By:** claude
+- **Scope:** general
+- **Decision:** The bridge keeps any part of a reply that one non-blocking `send` didn't write and flushes it on each frame.
+- **Why:** Replies over about 128 KB of hex (a full RAM snapshot) were cut off, and the client timed out. Found live during discovery.
+- **Refs:** commit 3886b3c
+
+### D-017 · 2026-11-16 · gMain is found by its frame counter, not by pointer shape alone
+- **By:** claude
+- **Scope:** general
+- **Decision:** `pick_gmain` requires `vblankCallback` at +0xC to be a ROM pointer and `vblankCounter2` at +0x24 to advance between snapshots.
+- **Why:** On Seaglass, discovery first picked the address 4 bytes too high (gMain+4), so it read `savedCallback` as `callback2` and the overworld looked like a battle. The real gMain is 0x030014B4. Found and verified live.
+- **Refs:** commit 690b823
+
+### D-018 · 2026-11-16 · Emerald moves the save blocks on every warp
+- **By:** claude
+- **Scope:** general (Emerald bases)
+- **Decision:** Always dereference `gSaveBlock1Ptr`/`gSaveBlock2Ptr` on each read, and never cache the base address.
+- **Why:** Confirmed live: SaveBlock1 moved from 0x0200C9A0 to 0x0200C978 across one door.
+- **Refs:** `pipeline/rom/discover.py` `step_location`
+
+### D-019 · 2026-11-16 · gBattleTypeFlags found at the first trainer battle
+- **By:** claude
+- **Scope:** general
+- **Decision:** Don't discover `gBattleTypeFlags` from wild battles.
+- **Why:** It is 0 in a plain wild battle. Battle mode comes from `gMain.callback2` signatures instead.
+- **Cost if wrong / revisit when:** M3 needs it to tell trainer, double and wild battles apart.
+
+### D-020 · 2026-11-16 · Mode detection by `gMain.callback2` signatures
+- **By:** claude
+- **Scope:** general
+- **Decision:** Each profile stores the overworld and battle `callback2` values. Seaglass: overworld 0x08179791, battle 0x08080549.
+- **Refs:** `roms/seaglass-3.0-b9f4d332/profile.json`
+
+### D-021 · 2026-11-16 · Per-ROM wiki moved to M4
+- **By:** claude
+- **Scope:** milestone M1 → M4
+- **Decision:** Don't scaffold the llm-wiki in M1.
+- **Why:** The `create-wiki` skill runs `git init`, which would make a nested repo inside this one. The wiki's content comes from M4 extraction anyway.
+- **Cost if wrong / revisit when:** decide in M4 how to host the wiki (a subfolder without its own git, or a submodule).
+
+### D-022 · 2026-11-16 · Parked: title-screen guard and the first-call connection reset
+- **By:** claude
+- **Scope:** milestone M2
+- **Decision:** Defer to M2 Task 1: `read_state` reads junk when the SaveBlock pointer is garbage, and the MCP server's first bridge call is occasionally reset (2 times, then 0 of 40 in a stress test).
+
+### D-023 · 2026-11-16 · Repo moved to `~/Documents/pet_projects/nuzlocke-pipeline`
+- **By:** user
+- **Scope:** general
+- **Decision:** Moved. No tracked file had an absolute path. The venv was rebuilt and the Claude project memory copied to the new path key.
+
+## Seaglass 3.0 findings (rom:seaglass-3.0-b9f4d332)
+
+### D-024 · 2026-11-16 · Seaglass RAM profile (live discovery)
+- **By:** claude + user (the user ran `nuz discover`)
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** The addresses below are verified, with evidence in `profile_report.md`:
+  - gPlayerParty 0x02019C20 and count 0x02019C1D
+  - gEnemyParty 0x02019E78
+  - gSaveBlock1Ptr 0x030051B8 and gSaveBlock2Ptr 0x030051BC
+  - gMain 0x030014B4
+  - SaveBlock offsets the same as vanilla
+
+  Main RAM moved −0xA8CC from vanilla; IWRAM moved by about −0xBD4 to −0xE0C.
+- **Cost if wrong / revisit when:** re-run discovery if a Seaglass patch version changes the ROM SHA1.
+
+### D-025 · 2026-11-16 · Seaglass game settings for run-001
+- **By:** user (desk book)
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** Level caps ON, Hard Mode OFF, battle background ON, K.O. animation ON. The battle style option is still to check in START → OPTION; the pipeline sets Set.
+
+### D-026 · 2026-11-16 · Seaglass documentation is the primary feature source
+- **By:** user (supplied the docs)
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** `docs/` holds the developer's PDF and the patch notes (D1/D2 in `hack_features.yaml`). Corrections from them:
+  - EXP Share comes from Scott in Petalburg; it isn't on from the start.
+  - Soft cap: you can reach the leader's max level, then EXP is halved, then cut further.
+  - Shiny odds are 1 in 4096, so the shiny threshold is 16, not 8.
+  - Auto-run is toggled with R.
+  - IVs and EVs show on the Summary screen.
+  - Many Pokémon have new types and movesets, so always use ROM data.
+
+## M2 planning (2026-11-16)
+
+### D-027 · 2026-11-16 · M2 exit check starts from the bedroom
+- **By:** claude
+- **Scope:** milestone M2
+- **Decision:** The spec's "truck → lab → Route 101 grass" check becomes "bedroom → lab → Route 101 grass".
+- **Why:** The test save is already past the truck. The route still covers stairs, doors, a map connection and grass.
+
+### D-028 · 2026-11-16 · Walking never assumes one tile per press
+- **By:** claude
+- **Scope:** general
+- **Decision:** After each press the executor accepts any position further along the planned path as progress, and re-plans if the player ends up off the path.
+- **Why:** Seaglass has auto-run on R (D-026). Other hacks have running shoes or bikes.
+
+### D-029 · 2026-11-16 · Find gObjectEvents through gPlayerAvatar
+- **By:** claude
+- **Scope:** general
+- **Decision:** Find the player's object by `isPlayer` plus its coordinates. Then find `gPlayerAvatar` by `spriteId` and `objectEventId` to get the slot index and the array start.
+- **Why:** The player can be in any of the 16 slots, so the coordinates alone don't fix where the array starts.
+
+### D-030 · 2026-11-16 · Keep this decision log
+- **By:** user
+- **Scope:** general (process)
+- **Decision:** Every decision is appended here as it is made: design choices, rulings, approach-changing fixes and per-ROM findings. Plans tell implementers to report decisions so the main session can log them.
+- **Why:** It's a record for future improvements and for onboarding new ROMs.
