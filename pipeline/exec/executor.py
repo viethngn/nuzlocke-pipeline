@@ -1,0 +1,190 @@
+"""Executor: turns walk_to(x, y) into button presses, verifying each step against RAM."""
+from __future__ import annotations
+
+from pipeline.emu.client import EmuClient, KeyPress
+from pipeline.exec.navigator import plan_path
+from pipeline.exec.result import goal_result
+from pipeline.rom.profile import Profile
+from pipeline.state.reader import GameState, read_state
+from pipeline.world import behaviors as B
+from pipeline.world.rom_image import RomImage
+from pipeline.world.world import World, WorldCache
+
+DELTA = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
+ARROW_TO_KEY = {"north": "up", "south": "down", "east": "right", "west": "left"}
+CHUNK = 10
+MAP_SETTLE_FRAMES = 180
+LOCK_WAIT_FRAMES = 60
+MAX_REPLANS = 3
+
+
+def _hp(m) -> int | None:
+    return getattr(m, "hp", None)
+
+
+def _fainted(before: GameState, after: GameState) -> bool:
+    for b, a in zip(before.party, after.party):
+        hb, ha = _hp(b), _hp(a)
+        if hb is not None and ha is not None and hb > 0 and ha == 0:
+            return True
+    return False
+
+
+def _path_positions(world: World, start: tuple[int, int], path: list[str]) -> list[tuple[int, int]]:
+    """Tile occupied after each step (index 0 = start); a ledge hop covers two tiles."""
+    pos = [start]
+    x, y = start
+    for d in path:
+        dx, dy = DELTA[d]
+        if B.jump_dir(world.behavior(x + dx, y + dy)) is not None:
+            dx, dy = dx * 2, dy * 2
+        x, y = x + dx, y + dy
+        pos.append((x, y))
+    return pos
+
+
+class Executor:
+    def __init__(self, client: EmuClient, profile: Profile, rom: RomImage, reader=None):
+        self.client = client
+        self.profile = profile
+        self.rom = rom
+        self.world_cache = WorldCache()
+        self._read = reader or read_state
+
+    def _state(self) -> GameState:
+        return self._read(self.client, self.profile)
+
+    def _press(self, direction: str) -> None:
+        self.client.press([KeyPress(keys=(direction.capitalize(),), hold=16, release=2)])
+
+    def _await(self, prev_map: tuple[int, int]) -> GameState:
+        """Read state after a press, advancing until a map change / script lock has settled."""
+        s = self._state()
+        waited = 0
+        stable = 0
+        last_map = (s.map_group, s.map_num)
+        changed_seen = last_map != prev_map
+        while True:
+            cur = (s.map_group, s.map_num)
+            if s.mode == "battle":
+                return s
+            if cur != prev_map:
+                changed_seen = True
+            if changed_seen:
+                if s.mode == "overworld":
+                    stable = stable + 1 if cur == last_map else 1
+                else:
+                    stable = 0
+                if stable >= 2:
+                    return s
+                budget = MAP_SETTLE_FRAMES
+            else:
+                if s.mode == "overworld":
+                    return s
+                budget = LOCK_WAIT_FRAMES
+            if waited >= budget:
+                return s
+            self.client.advance(CHUNK)
+            waited += CHUNK
+            last_map = cur
+            s = self._state()
+
+    def walk_to(self, x: int, y: int, *, avoid_grass: bool = True, max_steps: int = 200) -> dict:
+        goal = (x, y)
+        goal_d = {"type": "walk_to", "x": x, "y": y}
+        steps = 0
+
+        def res(status, reason, st, hint=None):
+            return goal_result(status, goal_d, reason, steps, st, hint)
+
+        s = self._state()
+        if s.mode != "overworld":
+            return res("failed", "not_in_overworld", s)
+        world = self.world_cache.get(self.client, self.profile, self.rom, s)
+        goal_special = (
+            any((w.x, w.y) == goal for w in world.map.warps)
+            or (world.in_bounds(x, y) and (B.is_door(world.behavior(x, y))
+                                           or B.arrow_warp_dir(world.behavior(x, y)) is not None))
+            or not world.on_map(x, y))
+        blocked: set = set()
+        replans = 0
+        retried: set = set()
+
+        def after_press(prev: GameState, at_goal_press: bool, remaining: int):
+            """Classify the state after a press. Returns a result dict, or None to continue."""
+            nonlocal s
+            s = self._await((prev.map_group, prev.map_num))
+            if _fainted(prev, s):
+                return res("interrupted", "fainted", s)
+            if s.mode == "battle":
+                return res("interrupted", "battle", s)
+            if (s.map_group, s.map_num) != (prev.map_group, prev.map_num):
+                if s.mode != "overworld":
+                    return res("interrupted", "script_lock", s)
+                hint = f"entered map {s.map_group}.{s.map_num} at ({s.x},{s.y})"
+                if goal_special and (at_goal_press or remaining <= 2):
+                    return res("done", "reached", s, hint)
+                return res("interrupted", "map_changed", s, hint)
+            if s.mode != "overworld":
+                return res("interrupted", "script_lock", s)
+            return None
+
+        def arrived():
+            """On the goal tile: take an arrow warp if there is one."""
+            nonlocal steps
+            arrow = B.arrow_warp_dir(world.behavior(x, y)) if world.in_bounds(x, y) else None
+            if arrow is None:
+                return res("done", "reached", s)
+            prev = s
+            self._press(ARROW_TO_KEY[arrow])
+            steps += 1
+            r = after_press(prev, True, 0)
+            if r is not None:
+                return r
+            return res("done", "reached", s, "arrow warp press did not change map")
+
+        if (s.x, s.y) == goal:
+            return arrived()
+
+        while True:
+            path = plan_path(world, (s.x, s.y), s.elevation, goal, s.objects,
+                             avoid_grass=avoid_grass, blocked_edges=frozenset(blocked))
+            if path is None:
+                return res("failed", "unreachable", s)
+            positions = _path_positions(world, (s.x, s.y), path)
+            i = 0
+            replan = False
+            while i < len(path):
+                if steps >= max_steps:
+                    return res("interrupted", "step_budget", s)
+                prev = s
+                d = path[i]
+                self._press(d)
+                steps += 1
+                r = after_press(prev, False, len(path) - i)
+                if r is not None:
+                    return r
+                here = (s.x, s.y)
+                ahead = next((j for j in range(i + 1, len(positions)) if positions[j] == here), None)
+                if ahead is not None:
+                    i = ahead
+                    replans = 0
+                    retried.clear()
+                    if here == goal:
+                        return arrived()
+                    continue
+                if here == positions[i]:
+                    key = (here, d)
+                    if s.facing != prev.facing and key not in retried:
+                        retried.add(key)
+                        continue
+                    blocked.add((here, d))
+                    replans += 1
+                    if replans >= MAX_REPLANS:
+                        return res("failed", "stuck", s)
+                else:
+                    replans = 0  # moved off the path: not a failure
+                replan = True
+                break
+            if not replan:
+                return res("failed", "stuck", s)  # path ended without reaching goal
