@@ -445,3 +445,14 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** D-048 overrode types from the species table, which is right for Seaglass retypes, but would miss in-battle changes. And nothing tested STAB.
 - **Cost if wrong / revisit when:** if the `types` field in `gBattleMons` is found at the wrong offset, STAB breaks quietly. Task 3 confirms the offset live: Torchic must read FIRE.
 - **Refs:** plan Task 1, Task 5, Review Focus 6
+
+### D-053 · 2026-11-16 · Calc service details (Task 1)
+- **By:** claude (implementer findings, controller review)
+- **Scope:** milestone M3
+- **Decision:**
+  - @smogon/calc deep-merges `overrides` arrays by index and clones inputs through the same merge, so a one-type override on a two-type species kept the second type (the STAB test caught it). `calc.mjs` sets `types` directly and re-pins them on every clone.
+  - Percentages are floored to one decimal, as Showdown does (`floor(dmg*1000/hp)/10`).
+  - Parity: all 3 fixture cases (Garchomp EQ → Heatran, Torchic Ember → Zigzagoon L5, Marshtomp Water Gun → Geodude L15) match calc.pokemonshowdown.com exactly on raw damage and %. The site's numbers were taken from the page's own `calc` engine rather than by typing the sets into the form.
+  - `start.sh` is a one-line exec, so the `npm ci` bootstrap lives in `launch.py` (`ensure_calc_deps`). It only warns if npm fails.
+- **Cost if wrong / revisit when:** if a later @smogon/calc changes how `clone` works, type pinning breaks. The STAB test guards it.
+- **Refs:** cb4c3a8, c3b2ee7, `tests/fixtures/calc_parity.json`
