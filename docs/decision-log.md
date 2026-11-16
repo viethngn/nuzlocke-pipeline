@@ -456,3 +456,19 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   - `start.sh` is a one-line exec, so the `npm ci` bootstrap lives in `launch.py` (`ensure_calc_deps`). It only warns if npm fails.
 - **Cost if wrong / revisit when:** if a later @smogon/calc changes how `clone` works, type pinning breaks. The STAB test guards it.
 - **Refs:** cb4c3a8, c3b2ee7, `tests/fixtures/calc_parity.json`
+
+### D-054 · 2026-11-16 · The battle preview covers turn order, accuracy, status and status moves; the type chart comes from the ROM
+- **By:** user (asked for it, and approved the design); claude (design and research)
+- **Scope:** milestone M3, general
+- **Decision:**
+  - New plan Task 5, `pipeline/battle/mechanics.py`, with pure rules: who moves first (priority, then speed with stat stages, paralysis, items, abilities, Tailwind and Trick Room); hit chance (accuracy and evasion stages, accuracy abilities and items, never-miss cases); chance to act (sleep turns, freeze, paralysis, confusion, infatuation, recharge); whether a status move works and why not (type, ability, Substitute, Safeguard and terrain immunities, already statused, gender rule for Attract, stat at ±6); and secondary-effect chances (Serene Grace, Shield Dust, Sheer Force).
+  - The gen-dependent numbers live in one table, selected per ROM by `profile.mechanics.gen` plus overrides. Seaglass is Gen 9: expansion 1.9.3 sets every `B_*` config to `GEN_LATEST` = Gen 9, frostbite is off, and the Seaglass docs and patch notes mention no mechanics overrides.
+  - Task 2 also reads priority, effect, target, hit count, crit stage, flags and secondary effects for moves, gender ratio for species, and the type chart (`gTypeEffectivenessTable`, u16 [21][21]). These are the same fields the M4 Moves and Type chart wiki pages need, so they're extracted once (spec 5.3, 5.9). The ROM chart is diffed against Gen 9, and if they differ it's fed to the calc and to the immunity checks.
+  - The MoveInfo bitfield offsets past 0xE are computed with C rules (a u32 field never straddles a word; the header's "end of word" comments are wrong) and verified with anchors: Quick Attack +1, Ember 10% burn, Sleep Powder powder, Growl sound.
+  - Tasks 3 and 4 also decode `status1`, `status2`, item, personality (nature and gender), IVs and the 3 types. Weather, screens and field RAM are parked until a `field` discovery step, and the preview says when they're unknown.
+  - Tasks 5–7 are renumbered 6–8.
+- **Why:** In a Nuzlocke, these decide fights more often than raw damage does (a full paralysis, a 70%-accuracy move, a Thunder Wave into a Ground type). The rules are shared across games, but the numbers change by gen (paralysis speed ×0.25 → ×0.5 in Gen 7, confusion self-hit 50% → 33%, sleep 2–5 → 1–3 turns).
+- **Alternatives:** leave it to the LLM's general knowledge (gets gen-specific numbers wrong, and costs tokens every turn).
+- **Cost if wrong / revisit when:** if Seaglass changed a `B_*` config, a number drifts. Revisit when a live observation disagrees, for example sleep lasting more than 3 turns or paralysis speed not halving. Record it as a `mechanics.overrides` entry with evidence.
+- **Sources:** pokeemerald-expansion `expansion/1.9.3`: `include/config/battle.h`, `include/config/general.h` (GEN_LATEST = GEN_9), `include/constants/battle.h`, `include/pokemon.h`, `src/data/types_info.h`.
+- **Refs:** plan Tasks 2–6, Review Focus 7–8
