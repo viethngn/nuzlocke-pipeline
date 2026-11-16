@@ -1,0 +1,112 @@
+"""Decode map headers, layouts, tileset metatile attributes, warps and connections
+from a ROM image.
+
+Struct layouts from pokeemerald-expansion expansion/1.9.3 include/global.fieldmap.h.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from pipeline.world.rom_image import RomImage, RomError
+
+LAYOUT_SOURCE = "pokeemerald-expansion expansion/1.9.3"
+
+MAP_HEADER_SIZE = 0x1C
+NUM_METATILES_IN_PRIMARY = 512
+NUM_METATILES_TOTAL = 1024
+BEHAVIOR_MASK = 0x00FF
+CONNECTION_DIRECTIONS = {1: "south", 2: "north", 3: "west", 4: "east", 5: "dive", 6: "emerge"}
+
+
+@dataclass
+class Warp:
+    x: int
+    y: int
+    elevation: int
+    warp_id: int
+    dest_group: int
+    dest_num: int
+
+
+@dataclass
+class Connection:
+    direction: str
+    offset: int
+    group: int
+    num: int
+
+
+@dataclass
+class MapData:
+    layout_ptr: int
+    width: int
+    height: int
+    primary_attrs: bytes
+    secondary_attrs: bytes
+    warps: list[Warp] = field(default_factory=list)
+    connections: list[Connection] = field(default_factory=list)
+    map_layout_id: int = 0
+
+    def behavior(self, metatile_id: int) -> int:
+        if metatile_id < 0:
+            return 0
+        if metatile_id < NUM_METATILES_IN_PRIMARY:
+            table, idx = self.primary_attrs, metatile_id
+        else:
+            table, idx = self.secondary_attrs, metatile_id - NUM_METATILES_IN_PRIMARY
+        if idx * 2 + 2 > len(table):
+            return 0
+        return (table[idx * 2] | (table[idx * 2 + 1] << 8)) & BEHAVIOR_MASK
+
+
+def map_header_from_groups(rom: RomImage, groups_addr: int, group: int, num: int) -> bytes:
+    """gMapGroups is an array of pointers to arrays of MapHeader pointers."""
+    group_ptr = rom.u32(groups_addr + 4 * group)
+    header_ptr = rom.u32(group_ptr + 4 * num)
+    return rom.bytes_at(header_ptr, MAP_HEADER_SIZE)
+
+
+def _u32(b: bytes, off: int) -> int:
+    return int.from_bytes(b[off:off + 4], "little")
+
+
+def decode_map_header(rom: RomImage, header: bytes) -> MapData:
+    if len(header) < MAP_HEADER_SIZE:
+        raise RomError("map header too short")
+    layout_ptr = _u32(header, 0x00)
+    events_ptr = _u32(header, 0x04)
+    conns_ptr = _u32(header, 0x0C)
+    map_layout_id = int.from_bytes(header[0x12:0x14], "little")
+
+    width = rom.s32(layout_ptr)
+    height = rom.s32(layout_ptr + 4)
+    primary = rom.u32(layout_ptr + 0x10)
+    secondary = rom.u32(layout_ptr + 0x14)
+    primary_attrs = rom.bytes_at(rom.u32(primary + 0x10), NUM_METATILES_IN_PRIMARY * 2)
+    secondary_attrs = rom.bytes_at(rom.u32(secondary + 0x10),
+                                   (NUM_METATILES_TOTAL - NUM_METATILES_IN_PRIMARY) * 2)
+
+    warps: list[Warp] = []
+    if events_ptr:
+        warp_count = rom.u8(events_ptr + 1)
+        warps_ptr = rom.u32(events_ptr + 8)
+        for i in range(warp_count if warps_ptr else 0):
+            a = warps_ptr + 8 * i
+            warps.append(Warp(x=rom.s16(a), y=rom.s16(a + 2), elevation=rom.u8(a + 4),
+                              warp_id=rom.u8(a + 5), dest_num=rom.u8(a + 6),
+                              dest_group=rom.u8(a + 7)))
+
+    connections: list[Connection] = []
+    if conns_ptr:
+        count = rom.s32(conns_ptr)
+        arr = rom.u32(conns_ptr + 4)
+        for i in range(count if arr else 0):
+            a = arr + 12 * i
+            d = rom.u8(a)
+            connections.append(Connection(direction=CONNECTION_DIRECTIONS.get(d, f"unknown{d}"),
+                                          offset=rom.s32(a + 4), group=rom.u8(a + 8),
+                                          num=rom.u8(a + 9)))
+
+    return MapData(layout_ptr=layout_ptr, width=width, height=height,
+                   primary_attrs=primary_attrs, secondary_attrs=secondary_attrs,
+                   warps=warps, connections=connections, map_layout_id=map_layout_id)
