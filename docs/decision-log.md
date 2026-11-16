@@ -971,3 +971,17 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   Save states stay ignored as saves.
 - **Why:** The user said the game's data and the hack's changes are public. Only the ROM and saves raise the legal problem.
 - **Refs:** D-090, D-091; docs/superpowers/specs/2026-11-17-m4-part2-wiki-design.md §11
+
+### D-093 · 2026-11-17 · No generated wiki reference pages; the agent uses lookup tools (supersedes the six-page rule in spec §5.9/§9 and D-074's part 2 scope)
+- **By:** user (agreed 2026-11-17), claude (proposal)
+- **Scope:** general, milestones M4 part 2, M5, M7
+- **Decision:**
+  - The six generated reference sections (gyms/caps, trainers, Pokédex, moves, type chart, items) are dropped.
+  - The playing agent gets reference data from M5 lookup tools over `extracted/`: `area_info`, `species_info`, `boss_info`, `find_item`, `next_boss`. They apply the run's state (badges, caught species lines, level cap), so they can answer method availability and dupes-clause odds (D-086).
+  - The UI (M7) renders the extracted JSON directly.
+  - The per-ROM llm-wiki keeps only knowledge that isn't in the ROM: ingested docs, puzzle answers, area tips, boss strategies, lessons, and `conflicts.md`.
+  - M4 part 2 now builds the wiki layout (`nuz wiki`), the docs ingest, `tables --json` (with move/item descriptions) and `discovery.json`.
+- **Why:** The pages would repeat the JSON as about 3,000 Markdown files. Reading them costs the agent several thousand tokens per question, and they can't see the run, while the agent's real questions depend on it. Keeping them in sync (rebuilds, lint, overwrite protection) is maintenance a query avoids.
+- **Alternatives:** generated pages per entry (the approved part 2 design before this); six large pages.
+- **Cost if wrong / revisit when:** if the user wants to browse reference data outside the UI before M7, add a single generated overview page or a `nuz lookup` CLI over the same functions as the tools.
+- **Refs:** spec §5.9, §8 (M4, M5 rows), §9; docs/superpowers/specs/2026-11-17-m4-part2-wiki-design.md §0; D-086
