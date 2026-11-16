@@ -2,7 +2,7 @@
 
 ## Needs confirmation
 
-- area order is a heuristic (lowest slot level of the first of land, rock smash, water, super rod; then map-section id); confirm or reorder profile.json -> area_order
+- area order is a heuristic (first segment reached: highest trainer level on the area's maps, else lowest land/cave level; then that level, then map-section id); confirm or reorder profile.json -> area_order
 
 ## Checks
 
@@ -32,6 +32,7 @@
 - unplaced (rematch): Winona (Leader) 790 L45, 791 L50, 792 L55, 793 L60
 - unplaced (rematch): Tate&Liza (Leader) 794 L50, 795 L55, 796 L60, 797 L65
 - unplaced (rematch): Juan (Leader) 798 L51, 799 L56, 800 L61, 801 L66
+- HM badge requirements are the Gen 3 rule, not verified in the ROM
 
 ## Tables
 

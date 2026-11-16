@@ -18,7 +18,12 @@ TEAM_BOSS_NAMES = {"Archie", "Maxie", "Matt", "Shelly", "Tabitha", "Courtney"}
 RIVAL_NAMES = {"May", "Brendan"}
 TEAM_LEADER_CLASSES = {"Aqua Leader", "Magma Leader"}
 TEAM_ADMIN_CLASSES = {"Aqua Admin", "Magma Admin"}
-ORDER_METHODS = ("land", "rock_smash", "water", "super_rod")  # old_rod/good_rod/hidden never set the order
+WALK_METHODS = ("land", "cave")   # walking methods; only these set the order when an area has no trainers
+# HM move -> the badge that lets you use it in the field. This is the Gen 3 rule, a prior, NOT read
+# from the ROM (D-085); the report says so. Seaglass lets HMs be used from the bag with the badge.
+HM_BADGE = {"Cut": 1, "Flash": 2, "Rock Smash": 3, "Strength": 4, "Surf": 5, "Fly": 6, "Dive": 7, "Waterfall": 8}
+METHOD_HM = {"water": "Surf", "rock_smash": "Rock Smash"}
+METHOD_ROD = {"old_rod": "Old Rod", "good_rod": "Good Rod", "super_rod": "Super Rod"}
 ITEM_EVENTS = ("item_ball", "hidden_item", "gift_item")
 
 
@@ -36,15 +41,42 @@ def _iter_method_sets(entry: dict):
         yield v.get("methods", {})
 
 
-def build_areas(maps, encounters: dict, events: list[dict], confirmed_order: list[str] | None = None) -> dict:
-    """Group maps by map section. Returns {"order_confirmed", "areas"} (order per the heuristic or
-    the confirmed order)."""
+def _first_segment(level: int | None, segments: list[dict]) -> int:
+    """Index of the first segment whose cap is at least `level`; the last one if none (or no level).
+    Segment indexing: 0-based in bosses.json order. Segment k is the stretch before badge k+1 is
+    earned, so badge n (1-based) is earned at the end of segment n-1 and its field move is usable
+    "from the segment that starts after badge n is earned", i.e. from segment n."""
+    if not segments:
+        return 0
+    if level is None:
+        return len(segments) - 1
+    return next((s["index"] for s in segments if s["cap"] >= level), segments[-1]["index"])
+
+
+def build_areas(maps, encounters: dict, events: list[dict], confirmed_order: list[str] | None = None,
+                trainers: list[dict] | None = None, segments: list[dict] | None = None,
+                report=None) -> dict:
+    """Group maps by map section. Returns {"order_confirmed", "areas"}.
+
+    Each area gets `first_segment` (D-085): the first segment whose cap reaches the highest trainer
+    level on the area's maps, else the lowest walking (land/cave) slot level, else the last segment
+    (`first_segment_basis` "trainers"|"land"|"none"). Areas sort by first_segment, then that level,
+    then map-section id (or by the confirmed order). Each method gets `requires` and
+    `available_from_segment` (null when a required item can't be located in the scripts)."""
+    segments = segments or []
+    trainers = trainers or []
+    events = [e for e in events if not e.get("forbidden")]
     by_sec: dict[int, list] = {}
     for m in maps:
         by_sec.setdefault(m.mapsec, []).append(m)
     ev_by_map: dict[str, list[dict]] = {}
     for e in events:
         ev_by_map.setdefault(e["map"], []).append(e)
+    tr_level: dict[str, int] = {}
+    for t in trainers:
+        if t.get("party"):
+            for k in t.get("maps") or []:
+                tr_level[k] = max(tr_level.get(k, 0), _max_level(t))
 
     ids: dict[int, str] = {}
     used: set[str] = set()
@@ -67,7 +99,7 @@ def build_areas(maps, encounters: dict, events: list[dict], confirmed_order: lis
             entry = encounters.get(k)
             if not entry:
                 continue
-            by_map[k] = {mt: info["slots"] for mt, info in entry.get("methods", {}).items()}
+            by_map[k] = {mt: {"slots": info["slots"]} for mt, info in entry.get("methods", {}).items()}
             for methods in _iter_method_sets(entry):
                 for method, info in methods.items():
                     bucket = merged.setdefault(method, {})
@@ -85,18 +117,29 @@ def build_areas(maps, encounters: dict, events: list[dict], confirmed_order: lis
         gifts = [e for e in evs if e["type"] == "gift_mon"]
         statics = [e for e in evs if e["type"] == "static_mon"]
         items = [e for e in evs if e["type"] in ITEM_EVENTS]
-        order_method = next((m for m in ORDER_METHODS if m in method_min), None)
+        t_lv = max((tr_level[k] for k in keys if k in tr_level), default=None)
+        walk = [method_min[m] for m in WALK_METHODS if m in method_min]
+        if t_lv is not None:
+            basis, lvl = "trainers", t_lv
+        elif walk:
+            basis, lvl = "land", min(walk)
+        else:
+            basis, lvl = "none", None
         areas.append({
             "id": ids[sec], "name": ms[0].mapsec_name, "mapsec": sec, "order": 0, "maps": keys,
             "has_encounters": bool(merged), "has_gifts": bool(gifts or statics),
-            "encounters": {m: list(b.values()) for m, b in merged.items()},
+            "first_segment": _first_segment(lvl, segments), "first_segment_basis": basis,
+            "first_segment_level": lvl,
+            "encounters": {m: {"slots": list(b.values())} for m, b in merged.items()},
             "by_map": by_map,
             "gifts": gifts, "statics": statics, "items": items,
             "min_wild_level": min(levels) if levels else None,
-            "order_level": method_min[order_method] if order_method else None,
-            "order_method": order_method,
         })
-    areas.sort(key=lambda a: (a["order_level"] is None, a["order_level"] or 0, a["mapsec"]))
+
+    _add_requirements(areas, events, segments, report)
+
+    areas.sort(key=lambda a: (a["first_segment"], a["first_segment_basis"] == "none",
+                              a["first_segment_level"] or 0, a["mapsec"]))
     confirmed = bool(confirmed_order)
     if confirmed:
         pos = {i: n for n, i in enumerate(confirmed_order)}
@@ -104,6 +147,71 @@ def build_areas(maps, encounters: dict, events: list[dict], confirmed_order: lis
     for n, a in enumerate(areas):
         a["order"] = n
     return {"order_confirmed": confirmed, "areas": areas}
+
+
+def _add_requirements(areas: list[dict], events: list[dict], segments: list[dict], report) -> None:
+    """Fill `requires` and `available_from_segment` on every method (merged and by_map)."""
+    map_seg = {k: a["first_segment"] for a in areas for k in a["maps"]}
+    names: dict[str, tuple[int, str]] = {}      # item name -> (id, name), from any item/shop event
+    hm_item: dict[str, tuple[int, str]] = {}    # HM move name -> (item id, item name)
+    item_seg: dict[int, int] = {}               # item id -> earliest first_segment that gives it
+    for e in events:
+        if e["type"] in ("gift_item", "item_ball"):
+            got = [(e.get("item"), e.get("item_name"))]
+        elif e["type"] == "shop":
+            got = [(i["item"], i.get("item_name")) for i in e.get("items", [])]
+        else:
+            continue
+        for iid, nm in got:
+            if iid is None:
+                continue
+            names.setdefault(nm, (iid, nm))
+            if e.get("tm_move_name"):
+                hm_item.setdefault(e["tm_move_name"], (iid, nm))
+            if e["map"] in map_seg:
+                item_seg[iid] = min(item_seg.get(iid, 99), map_seg[e["map"]])
+    last = segments[-1]["index"] if segments else 0
+    unlocated: set[str] = set()
+    used_hm = False
+
+    def req(method: str, area_seg: int):
+        nonlocal used_hm
+        reqs: list[dict] = []
+        segs = [area_seg]
+        need_item = None
+        if method in METHOD_HM:
+            move = METHOD_HM[method]
+            used_hm = True
+            iid, nm = hm_item.get(move, (None, None))
+            r = {"item": iid, "item_name": nm, "move": move} if iid is not None else \
+                {"item_name": move, "move": move}
+            reqs.append(r)
+            need_item = (iid, move)
+            reqs.append({"badge": HM_BADGE[move]})
+            segs.append(min(HM_BADGE[move], last))   # badge n usable from segment n
+        elif method in METHOD_ROD:
+            nm = METHOD_ROD[method]
+            iid = names.get(nm, (None, None))[0]
+            reqs.append({"item": iid, "item_name": nm} if iid is not None else {"item_name": nm})
+            need_item = (iid, nm)
+        if need_item is not None:
+            iid, label = need_item
+            if iid is None or iid not in item_seg:
+                unlocated.add(label)
+                return reqs, None
+            segs.append(item_seg[iid])
+        return reqs, max(segs)
+
+    for a in areas:
+        for container in [a["encounters"], *a["by_map"].values()]:
+            for method, info in container.items():
+                info["requires"], info["available_from_segment"] = req(method, a["first_segment"])
+    if report:
+        for label in sorted(unlocated):
+            report.note(f"{label}: no gift/item ball/shop gives it in the scripts, so methods that need it "
+                        "have available_from_segment null")
+        if used_hm:
+            report.note("HM badge requirements are the Gen 3 rule, not verified in the ROM")
 
 
 def _max_level(t: dict) -> int:
@@ -273,15 +381,16 @@ def step_story(ctx) -> None:
     prof = ctx.profile
     prev = prof.area_order or {}
     confirmed = bool(prev.get("confirmed"))
+    out = build_bosses(ctx.data["trainers"], ev, ctx.report)
     areas = build_areas(ctx.data["maps"], ctx.data["encounters"], ev,
-                        prev.get("order") if confirmed else None)
+                        prev.get("order") if confirmed else None,
+                        trainers=ctx.data["trainers"], segments=out["segments"], report=ctx.report)
     write_json(ctx.rom_id, "areas", areas)
     if not confirmed:
         prof.area_order = {"order": [a["id"] for a in areas["areas"]], "confirmed": False}
         ctx.report.needs_confirmation(
-            "area order is a heuristic (lowest slot level of the first of land, rock smash, water, super rod; then map-section id); confirm or reorder "
-            "profile.json -> area_order")
-    out = build_bosses(ctx.data["trainers"], ev, ctx.report)
+            "area order is a heuristic (first segment reached: highest trainer level on the area's maps, else lowest "
+            "land/cave level; then that level, then map-section id); confirm or reorder profile.json -> area_order")
     flags = [e["flag"] for e in sorted((e for e in ev if e["type"] == "badge"), key=lambda e: e["badge"])]
     table = find_level_cap_table(ctx.rom, flags)
     if table is None:

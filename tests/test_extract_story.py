@@ -23,6 +23,10 @@ def slots(lo, hi, species=1):
                                    "max": hi, "chance": 100}]}
 
 
+SEGS = [{"id": f"badge-{i}", "index": i - 1, "cap": c} for i, c in
+        enumerate([15, 19, 24, 29, 31, 33, 42, 46], 1)]
+
+
 def test_area_groups_maps_by_mapsec():
     maps = [mp(0, 16, 16, "Route 104"), mp(0, 17, 16, "Route 104"), mp(0, 18, 20, "Cave"),
             mp(0, 19, 30, "Town")]
@@ -30,11 +34,11 @@ def test_area_groups_maps_by_mapsec():
            "0.17": {"methods": {"land": slots(2, 5), "water": slots(10, 20, 7)}}}
     ev = [{"type": "item_ball", "map": "0.17", "item": 1}, {"type": "gift_mon", "map": "0.19"},
           {"type": "static_mon", "map": "0.18"}]
-    out = S.build_areas(maps, enc, ev)
+    out = S.build_areas(maps, enc, ev, segments=SEGS)
     by = {a["id"]: a for a in out["areas"]}
     r = by["route-104"]
     assert r["maps"] == ["0.16", "0.17"] and set(r["by_map"]) == {"0.16", "0.17"}
-    assert r["encounters"]["land"] == [{"species": 1, "species_name": "M1", "min": 2, "max": 5}]
+    assert r["encounters"]["land"]["slots"] == [{"species": 1, "species_name": "M1", "min": 2, "max": 5}]
     assert r["min_wild_level"] == 2 and len(r["items"]) == 1
     assert by["town"]["gifts"] and by["town"]["has_gifts"] and not by["town"]["has_encounters"]
     assert by["cave"]["statics"] and by["cave"]["min_wild_level"] is None
@@ -44,10 +48,10 @@ def test_area_order_by_min_level_and_confirmed_kept():
     maps = [mp(0, 1, 5, "A"), mp(0, 2, 6, "B"), mp(0, 3, 7, "C"), mp(0, 4, 8, "D")]
     enc = {"0.1": {"methods": {"land": slots(10, 12)}}, "0.2": {"methods": {"land": slots(3, 4)}},
            "0.3": {"methods": {"land": slots(10, 11)}}}
-    out = S.build_areas(maps, enc, [])
+    out = S.build_areas(maps, enc, [], segments=SEGS)
     assert [a["id"] for a in out["areas"]] == ["b", "a", "c", "d"]  # level, tie by mapsec, no-wild last
     assert not out["order_confirmed"]
-    kept = S.build_areas(maps, enc, [], confirmed_order=["d", "c", "b", "a"])
+    kept = S.build_areas(maps, enc, [], segments=SEGS, confirmed_order=["d", "c", "b", "a"])
     assert [a["id"] for a in kept["areas"]] == ["d", "c", "b", "a"] and kept["order_confirmed"]
     assert [a["order"] for a in kept["areas"]] == [0, 1, 2, 3]
 
@@ -136,16 +140,82 @@ def test_seaglass_story():
     load_profile(SEAGLASS)
 
 
-def test_order_ignores_fishing_and_hidden():
+def ev_gift(item, name, mp_, move=None):
+    e = {"type": "gift_item", "map": mp_, "item": item, "item_name": name}
+    if move:
+        e["tm_move_name"] = move
+    return e
+
+
+def test_order_ignores_rods_and_water():
     maps = [mp(0, 1, 5, "A"), mp(0, 2, 6, "B"), mp(0, 3, 7, "C")]
     enc = {"0.1": {"methods": {"land": slots(10, 12), "old_rod": slots(2, 2)}},
            "0.2": {"methods": {"land": slots(5, 6)}},
            "0.3": {"methods": {"old_rod": slots(2, 2), "water": slots(8, 9), "super_rod": slots(3, 3)}}}
-    out = S.build_areas(maps, enc, [])
+    out = S.build_areas(maps, enc, [], segments=SEGS)
     by = {a["id"]: a for a in out["areas"]}
-    assert [a["id"] for a in out["areas"]] == ["b", "c", "a"]
-    assert by["a"]["min_wild_level"] == 2 and by["a"]["order_level"] == 10 and by["a"]["order_method"] == "land"
-    assert by["c"]["order_method"] == "water" and by["c"]["order_level"] == 8
+    assert [a["id"] for a in out["areas"]] == ["b", "a", "c"]   # c has no trainers or land: last
+    assert by["a"]["min_wild_level"] == 2
+    assert by["a"]["first_segment"] == 0 and by["a"]["first_segment_basis"] == "land"
+    assert by["a"]["first_segment_level"] == 10
+    assert by["c"]["first_segment_basis"] == "none" and by["c"]["first_segment"] == len(SEGS) - 1
+
+
+def test_requires_and_availability():
+    maps = [mp(0, 1, 5, "Start"), mp(0, 2, 6, "Town"), mp(0, 3, 7, "Route")]
+    enc = {"0.1": {"methods": {"land": slots(3, 4), "hidden": slots(3, 3)}},
+           "0.3": {"methods": {"land": slots(3, 4), "water": slots(5, 5, 7)}}}
+    trainers = [tr(1, "Youngster", "Y", [26], ["0.2"])]   # Town: L26 -> segment 3 (cap 29)
+    ev = [ev_gift(684, "Hm03", "0.2", "Surf"), ev_gift(999, "Cheat", "0.1", "Surf") | {"forbidden": "cheat_code"}]
+    out = S.build_areas(maps, enc, ev, segments=SEGS, trainers=trainers)
+    by = {a["id"]: a for a in out["areas"]}
+    assert by["town"]["first_segment"] == 3 and by["town"]["first_segment_basis"] == "trainers"
+    r = by["route"]
+    assert r["first_segment"] == 0
+    assert r["encounters"]["land"]["requires"] == [] and r["encounters"]["land"]["available_from_segment"] == 0
+    w = r["encounters"]["water"]
+    assert w["requires"] == [{"item": 684, "item_name": "Hm03", "move": "Surf"}, {"badge": 5}]
+    assert w["available_from_segment"] == max(3, 5) == 5 and r["by_map"]["0.3"]["water"]["available_from_segment"] == 5
+    assert by["start"]["encounters"]["hidden"]["requires"] == []
+
+
+def test_item_segment_can_exceed_badge_segment():
+    maps = [mp(0, 1, 5, "Start"), mp(0, 2, 6, "Late")]
+    enc = {"0.1": {"methods": {"water": slots(5, 5)}}}
+    trainers = [tr(1, "Y", "Y", [45], ["0.2"])]   # segment 7
+    ev = [ev_gift(684, "Hm03", "0.2", "Surf")]
+    out = S.build_areas(maps, enc, ev, segments=SEGS, trainers=trainers)
+    by = {a["id"]: a for a in out["areas"]}
+    assert by["start"]["encounters"]["water"]["available_from_segment"] == 7
+
+
+def test_sea_town_orders_by_trainers_not_water():
+    maps = [mp(0, 1, 5, "Sea"), mp(0, 2, 6, "Early")]
+    enc = {"0.1": {"methods": {"water": slots(5, 6)}}, "0.2": {"methods": {"land": slots(8, 9)}}}
+    trainers = [tr(1, "Sailor", "S", [20], ["0.1"]), tr(2, "Sailor", "Nowhere", [60], [])]
+    out = S.build_areas(maps, enc, [], segments=SEGS, trainers=trainers)
+    assert [a["id"] for a in out["areas"]] == ["early", "sea"]
+    sea = out["areas"][1]
+    assert sea["first_segment"] == 2 and sea["first_segment_basis"] == "trainers" and sea["first_segment_level"] == 20
+
+
+def test_rods_by_item_name_and_unlocatable_null_with_note():
+    from pipeline.rom.extract.output import Report
+    maps = [mp(0, 1, 5, "Pond"), mp(0, 2, 6, "Dock")]
+    enc = {"0.1": {"methods": {"land": slots(3, 3), "old_rod": slots(2, 2), "good_rod": slots(10, 10), "super_rod": slots(20, 20),
+                                "rock_smash": slots(5, 5)}}}
+    trainers = [tr(1, "Y", "Y", [17], ["0.2"])]   # Dock: segment 1
+    ev = [ev_gift(709, "Old Rod", "0.2"), {"type": "item_ball", "map": "0.2", "item": 710, "item_name": "Good Rod"}]
+    rep = Report()
+    out = S.build_areas(maps, enc, ev, segments=SEGS, trainers=trainers, report=rep)
+    m = {a["id"]: a for a in out["areas"]}["pond"]["encounters"]
+    assert m["old_rod"]["requires"] == [{"item": 709, "item_name": "Old Rod"}]
+    assert m["old_rod"]["available_from_segment"] == 1 and m["good_rod"]["available_from_segment"] == 1
+    assert m["super_rod"]["available_from_segment"] is None and m["super_rod"]["requires"] == [{"item_name": "Super Rod"}]
+    assert m["rock_smash"]["available_from_segment"] is None
+    assert m["rock_smash"]["requires"] == [{"item_name": "Rock Smash", "move": "Rock Smash"}, {"badge": 3}]
+    assert any("Super Rod" in n for n in rep.notes) and any("Rock Smash" in n for n in rep.notes)
+    assert any("Gen 3 rule" in n for n in rep.notes)
 
 
 def test_unplaced_bosses():
@@ -162,3 +232,23 @@ def test_unplaced_bosses():
     md = rep.render()
     assert md.index("## Checks") < md.index("## Notes") < md.index("## Tables")
     assert "- unplaced" in md
+
+
+@needs_rom
+def test_seaglass_availability():
+    ex = rom_dir(SEAGLASS) / "extracted"
+    areas = json.loads((ex / "areas.json").read_text())["areas"]
+    by = {a["id"]: a for a in areas}
+    assert by["route-103"]["encounters"]["water"]["available_from_segment"] >= 5
+    pet = by["petalburg-city"]
+    assert pet["encounters"]["water"]["available_from_segment"] >= pet["first_segment"]
+    surf = max(r["available_from_segment"] for r in [pet["encounters"]["water"]])
+    assert surf >= 5
+    dew = by["dewford-town"]
+    for k in ("old_rod",):
+        if k in by["route-103"]["encounters"]:
+            assert by["route-103"]["encounters"][k]["available_from_segment"] >= dew["first_segment"]
+    for a in areas:
+        for k, m in a["encounters"].items():
+            if k.endswith("_rod") and m["available_from_segment"] is not None and k == "old_rod":
+                assert m["available_from_segment"] >= dew["first_segment"]
