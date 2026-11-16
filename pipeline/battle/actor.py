@@ -71,6 +71,7 @@ class Call:
     evo_mode: str | None = None    # "allow": A only on the identified evolution screen
     stale: set = field(default_factory=set)   # prompt texts already answered (the buffer keeps them a while)
     ko: bool = False
+    count_turn: bool = True       # advance (intro text) reaching the first menu is not a turn
 
 
 class BattleActor(LearnMixin, CatchMixin):
@@ -200,9 +201,13 @@ class BattleActor(LearnMixin, CatchMixin):
         if "evolution" in action:
             return self._evolution_decision(call, action)
         scr = self._screen()
+        if action.get("advance") is True and len(action) == 1:
+            return self._advance(call, scr)
         if scr.mode != "battle" or scr.phase != "action_menu":
-            return self._res(call, "failed", "not_my_turn", self._basic(None, scr),
-                             f"battle_turn needs the action menu (screen: {scr.mode}/{scr.phase})")
+            hint = f"battle_turn needs the action menu (screen: {scr.mode}/{scr.phase})"
+            if scr.mode == "battle" and scr.phase == "busy":
+                hint += "; call battle_turn({'advance': true}) first"
+            return self._res(call, "failed", "not_my_turn", self._basic(None, scr), hint)
         st = self._battle_state()
         bad = self._check_action(action, st, scr)
         if bad:
@@ -223,6 +228,17 @@ class BattleActor(LearnMixin, CatchMixin):
             return self._res(call, "failed", err[0] if isinstance(err, tuple) else err,
                              self._basic(st, self._screen()), err[1] if isinstance(err, tuple) else
                              "cursor did not match after a press; nothing further was pressed")
+        return self._drive(call)
+
+    def _advance(self, call: Call, scr: Screen) -> dict:
+        """A through battle text (intro, "appeared!") up to the next decision; never B."""
+        if scr.mode != "battle" or scr.phase not in ("action_menu", "busy", "prompt"):
+            return self._res(call, "failed", "not_my_turn", self._basic(None, scr),
+                             f"advance needs battle text or the action menu (screen: {scr.mode}/{scr.phase})")
+        call.count_turn = False
+        if scr.phase == "action_menu":
+            self._observe(call, scr.text)
+            return self._turn_done(call, scr)
         return self._drive(call)
 
     def _check_action(self, action: dict, st, scr: Screen):
@@ -320,7 +336,8 @@ class BattleActor(LearnMixin, CatchMixin):
         return None
 
     def _turn_done(self, call: Call, scr: Screen) -> dict:
-        self.field.end_turn()
+        if call.count_turn:
+            self.field.end_turn()
         st = self._battle_state()
         return self._res(call, "done", "turn", self._turn_summary(st, scr), self._log(call))
 

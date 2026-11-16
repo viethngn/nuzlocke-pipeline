@@ -386,3 +386,40 @@ def test_state_summary_uses_preview_when_calc_available(monkeypatch):
     a = BattleActor(f, make_profile(), tables(), calc=NS(), reader=f.reader)
     r = a.battle_turn({"move": 0})
     assert r["state_summary"] == {"preview": True, "weather": None, "phase": "action_menu"}
+
+
+# -- advance (battle intro) ---------------------------------------------------------------------
+def intro_nodes():
+    n = simple_turn()
+    n["intro"] = text("Wild Wurmple appeared!", "intro2")
+    n["intro2"] = text("Go! HOTWINGS!", "act")
+    return n
+
+
+def test_advance_through_intro_to_action_menu():
+    f, a = mk(intro_nodes(), start="intro")
+    r = a.battle_turn({"move": 0})
+    assert r["status"] == "failed" and r["reason"] == "not_my_turn" and f.presses == []
+    assert "battle_turn({'advance': true}) first" in r["hint"]
+    r = a.battle_turn({"advance": True})
+    assert r["status"] == "done" and r["reason"] == "turn", r
+    assert f.keys() == ["A", "A"] and f.cur == "act" and "appeared" in r["hint"]
+    assert a.field.export()["counters"]["weather"] is None and f.unexpected == []
+
+
+def test_advance_at_action_menu_no_press():
+    f, a = mk(simple_turn())
+    r = a.battle_turn({"advance": True})
+    assert r["status"] == "done" and r["reason"] == "turn" and f.presses == []
+
+
+def test_advance_stops_at_prompt():
+    n = intro_nodes()
+    n["intro2"] = text("HOTWINGS fainted!", "next")
+    n["next"] = {"ctrl": "yesno", "text": "Use next POKéMON?", "on": {}}
+    f, a = mk(n, start="intro", yes_no=True)
+    r = a.battle_turn({"advance": True})
+    assert r["status"] == "interrupted" and r["prompt_kind"] == "use_next"
+    assert f.keys() == ["A", "A"] and "B" not in f.keys()
+    f, a = mk(simple_turn(), start="move")
+    assert a.battle_turn({"advance": True})["reason"] == "not_my_turn" and f.presses == []
