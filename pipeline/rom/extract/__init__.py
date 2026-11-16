@@ -55,14 +55,22 @@ def _step_maps(ctx: ExtractCtx) -> None:
                                  f"map {m.group}.{m.num} has mapsec {m.mapsec}, past the {n_names}-entry region-map table")
 
 
+def _step_trainers(ctx: ExtractCtx) -> None:
+    from pipeline.rom.extract.trainers import run_trainers_step
+    run_trainers_step(ctx)
+
+
 STEPS: dict[str, Step] = {"maps": Step(_step_maps, deps=[])}
+STEPS["trainers"] = Step(_step_trainers, deps=["maps"])
 from pipeline.rom.extract.encounters import step_encounters  # noqa: E402
 STEPS["encounters"] = Step(step_encounters, deps=["maps"])
 
 # Finders for tables the steps need: profile key -> (finder, required)
 def _finders() -> dict[str, Callable]:
     from pipeline.rom.extract.maps import find_map_groups, find_region_map_names
-    return {"map_groups": find_map_groups, "region_map_names": find_region_map_names}
+    from pipeline.rom.extract.trainers import find_trainer_class_names, find_trainers
+    return {"map_groups": find_map_groups, "region_map_names": find_region_map_names,
+            "trainers": find_trainers, "trainer_class_names": find_trainer_class_names}
 
 
 def plan(only: list[str] | None) -> list[str]:
@@ -96,7 +104,8 @@ def run_extract(rom_id: str, only: list[str] | None) -> int:
     missing = []
     for name, finder in _finders().items():
         if name not in profile.rom_tables:
-            found = finder(rom)
+            found = finder(rom, trainers=profile.rom_tables.get("trainers")) \
+                if name == "trainer_class_names" else finder(rom)
             if found is None:
                 missing.append(name)
                 continue
@@ -105,7 +114,7 @@ def run_extract(rom_id: str, only: list[str] | None) -> int:
             profile.rom_tables[name] = found
     save_profile(profile)
     for name, t in profile.rom_tables.items():
-        if name in ("map_groups", "region_map_names"):
+        if name in ("map_groups", "region_map_names", "trainers", "trainer_class_names"):
             report.table(name, {k: v for k, v in t.items() if k != "groups"}
                          | ({"groups": len(t["groups"]),
                              "maps": sum(t["groups"])} if "groups" in t else {}))
