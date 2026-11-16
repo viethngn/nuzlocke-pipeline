@@ -931,3 +931,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** gym trainers put Petalburg and Rustboro too late, and the lowest land level put late areas (Pacifidlog, Fiery Path) in segment 0.
 - **Cost if wrong / revisit when:** Petalburg City is still segment 4 (basis `gym`, Norman). If the story order puts it earlier, confirm the order in profile.json.
 - **Refs:** `pipeline/rom/extract/story.py`, `tests/test_extract_story.py`; D-085, D-087
+
+### D-089 · 2026-11-17 · Area reachability moves to M5's world graph; level estimates stay a draft until then
+- **By:** claude
+- **Scope:** milestones M4 and M5
+- **Decision:** `first_segment` and the area order from levels (D-085, D-088) stay a draft for the user to confirm. M5's `travel_to` builds the cross-map world graph with HM gating (water needs Surf, cut trees, rock smash rocks, boulders, waterfalls). From that graph, M5 recomputes each area's first-reachable segment and the segment each method opens. Levels are only the fallback.
+- **Why:** Levels under the first cap (15) can't tell the segments apart. On Seaglass, Pacifidlog (needs Surf) and Dewford (needs Mr. Briney after badge 1) land in segment 0, and the Super Rod lands in segment 5. The world graph has to be built for `travel_to` anyway.
+- **Cost if wrong / revisit when:** until M5, the agent would read early availability for some areas. Nothing consumes `areas.json` before M5.
+- **Refs:** D-074, D-085, D-088; spec §5.5 (`travel_to`)
