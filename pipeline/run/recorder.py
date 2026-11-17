@@ -56,6 +56,8 @@ class Recorder:
     def __init__(self, client, profile, tables, run, *, extracted=None, saves=None, reader=None, log=None, screen_reader=None, engine=None):
         self.engine = engine
         self._over_cap: list = []
+        self._blocks: dict = {}                # state.json bag/team/pc: last good value of each
+        self._lookup_ex = None                 # Extracted of the run's ROM, built on first use
         self._collect: list | None = None      # events derived during the current call (handed to the engine)
         self.client, self.profile, self.tables, self.run = client, profile, tables, run
         self.saves = saves
@@ -198,14 +200,14 @@ class Recorder:
     def _lookup_blocks(self, state) -> dict:
         """state.json `bag`, `team` and `pc`: a block that cannot be read keeps its previous value, and nothing
         here ever reaches a tool result."""
-        keep = self.__dict__.setdefault("_blocks", {})
+        keep = self._blocks
         try:
             from pipeline import paths
             from pipeline.nuzlocke import lookups
             from pipeline.state.bag import read_bag
             from pipeline.state.storage import read_storage
 
-            ex = self.__dict__.get("_lookup_ex")
+            ex = self._lookup_ex
             if ex is None:
                 ex = self._lookup_ex = lookups.Extracted(paths.rom_dir(self.run.rom_id) / "extracted")
             led = self.engine.ledger if self.engine is not None else None
