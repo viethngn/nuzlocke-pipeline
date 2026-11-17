@@ -37,3 +37,43 @@ def test_budget_from_rules_and_rebuild(tmp_path):
     assert Rules.from_dict({}).watchdog_goals == 25
     rec._rebuild()  # the count lives in the log
     assert rec._goals_since == 3
+
+
+def _flags(*bits):
+    b = bytearray(16)
+    for n in bits:
+        b[n // 8] |= 1 << n % 8
+    return bytes(b)
+
+
+def _st(flags, badges):
+    s = st()
+    s.flags, s.badges = flags, badges
+    return s
+
+
+def test_badge_and_flag_events_are_progress(tmp_path):
+    rec, d = make(tmp_path, [_st(_flags(), [])])
+    for _ in range(26):
+        rec.around("walk_to", {}, OK)
+    assert rec._goals_since == 26
+    out = rec.around("walk_to", {}, lambda: setattr(rec, "_reader", lambda c, p: _st(_flags(), [1])) or dict(OK()))
+    assert "watchdog" not in out and rec._goals_since == 1
+    b = [e for e in events(d) if e["type"] == "badge"]
+    assert len(b) == 1 and b[0]["data"] == {"badge": 1} and b[0]["shot"]
+
+
+def test_flag_set_and_temp_flag_ignored(tmp_path):
+    rec, d = make(tmp_path, [_st(_flags(), None), _st(_flags(5), None)] + [_st(_flags(5), None), _st(_flags(5, 0x40), None)])
+    rec.around("walk_to", {}, OK)   # only temp flag 5 appeared
+    assert "flag_set" not in [e["type"] for e in events(d)]
+    rec.around("walk_to", {}, OK)
+    fs = [e for e in events(d) if e["type"] == "flag_set"]
+    assert len(fs) == 1 and fs[0]["data"] == {"flags": [0x40]}
+    assert rec._last_progress == fs[0]["id"] and rec._goals_since == 1
+
+
+def test_first_read_emits_nothing(tmp_path):
+    rec, d = make(tmp_path, [_st(_flags(0x40), [1])])
+    rec.around("walk_to", {}, OK)
+    assert not {"flag_set", "badge"} & {e["type"] for e in events(d)}

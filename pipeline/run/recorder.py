@@ -25,6 +25,7 @@ MOVE_EVENTS = ("level_up", "move_learned", "evolution", "tm_taught")
 NUMBER_KEYS = ("minPct", "maxPct", "expected_pct", "ko", "hit")
 PROGRESS_TYPES = ("badge", "catch", "gift", "flag_set")  # plus the first map_enter to a map
 WATCHDOG_DEFAULT = 25
+TEMP_FLAGS = 0x20  # flags below this are temporary (cleared on map change)
 
 
 def load_extracted(rom_id: str) -> dict:
@@ -401,6 +402,7 @@ class Recorder:
                 end["save_dropped"] = True
             last = self._emit("goal_end", end, after, ids=ids)
             watchdog = self._watchdog(after, ids)
+            last = self._seen_id or last  # a watchdog event may follow goal_end
             self._write_state(after, {"tool": tool, "args": args, "status": status}, last)
             self._write_cast()
         except Exception as e:  # noqa: BLE001
@@ -430,6 +432,7 @@ class Recorder:
                 end["save_dropped"] = True
             last = self._emit("goal_end", end, before, ids=ids)
             out.update(self._watchdog_out(before, ids))
+            last = self._seen_id or last
             self._write_state(before, {"tool": tool, "args": args, "status": "failed"}, last)
         except Exception as e:  # noqa: BLE001
             err = f"{type(e).__name__}: {e}"
@@ -499,6 +502,7 @@ class Recorder:
             self._emit("map_enter", {"from": [before.map_group, before.map_num], "to": list(key),
                                      "first_visit": first, "name": self._map_name(*key)},
                        after, shot=first, ids=ids)
+        self._progress_events(before, after, ids)
         lines = [ln for ln in _lines(out.get("text") or out.get("hint"))
                  if not ln.startswith(BATTLE_HINT_PREFIX) and not ln.startswith("entered map")]
         if tool in DIALOGUE_TOOLS and lines and (tool not in ("walk_to", "travel_to", "find_encounter", "heal_at_center")
@@ -567,6 +571,22 @@ class Recorder:
                 self._emit("party_change", {"added": self._mons(after, added), "removed": self._mons(before, removed),
                                             "reordered": not added and not removed,
                                             "party": self._mons(after, a)}, after, ids=ids)
+
+    def _progress_events(self, before, after, ids) -> None:
+        """`flag_set` for story flags newly set across the call, and `badge` when no rules engine writes it (the engine
+        owns badge events, with the new level cap). Nothing on a first read (no before) or an unreadable flag array."""
+        if before is None or after is None:
+            return
+        bf, af = getattr(before, "flags", b"") or b"", getattr(after, "flags", b"") or b""
+        if bf and len(bf) == len(af):
+            new = [i * 8 + b for i, (x, y) in enumerate(zip(bf, af)) for b in range(8)
+                   if y >> b & 1 and not x >> b & 1 and i * 8 + b >= TEMP_FLAGS]
+            if new:
+                self._emit("flag_set", {"flags": new}, after, ids=ids)
+        bb, ab = getattr(before, "badges", None), getattr(after, "badges", None)
+        if self.engine is None and bb is not None and ab is not None:
+            for n in sorted(set(ab) - set(bb)):
+                self._emit("badge", {"badge": n}, after, shot=True, milestone="badge", ids=ids)
 
     def _shot_data(self, args, ev) -> dict:
         """Data of a ko/faint event: the actor's record plus the battle, the preview row for the move and the
