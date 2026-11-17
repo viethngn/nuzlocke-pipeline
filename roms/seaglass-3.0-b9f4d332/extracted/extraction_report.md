@@ -32,6 +32,8 @@
 - PASS item effect anchor: Rare Candy is level_up (description)
 - PASS world graph obstacle scripts found: cut, rock_smash, strength
 - PASS places: pokemon centers found: 18 centers
+- PASS start node found: start = node 0.16:0 (largest land region, 234 tiles) on map 0.16, the first map of area route-101, the first in the level-based order
+- PASS every HM gate has an HM item: all located
 
 ## Notes
 
@@ -48,8 +50,13 @@
 - unplaced (rematch): Tate&Liza (Leader) 794 L50, 795 L55, 796 L60, 797 L65
 - unplaced (rematch): Juan (Leader) 798 L51, 799 L56, 800 L61, 801 L66
 - HM badge requirements are the Gen 3 rule, not verified in the ROM
+- script warps: 257 edges from 287 warp commands (gate story); crossing map sections: Slateport City 0.1 -> Pacifidlog Town 0.15; Dewford Town 0.11 -> Route 104 17.0; Pacifidlog Town 0.15 -> Slateport City 0.1; Route 101 0.16 -> Littleroot Town 1.4; Sootopolis City 0.7 -> Cave Of Origin 24.37; Mauville City 10.6 -> 25.24 25.24; Mauville City 10.6 -> 25.27 25.27; Mauville City 10.6 -> 25.60 25.60; Rustboro City 11.6 -> 25.24 25.24; Rustboro City 11.6 -> 25.27 25.27; Rustboro City 11.6 -> 25.60 25.60; Fortree City 12.3 -> 25.24 25.24; Fortree City 12.3 -> 25.27 25.27; Fortree City 12.3 -> 25.60 25.60; Lilycove City 13.10 -> 25.41 25.41; Lilycove City 13.10 -> Battle Frontier 26.4; Lilycove City 13.10 -> Faraway Island 26.56; Lilycove City 13.10 -> Birth Island 26.59; Lilycove City 13.10 -> Navel Rock 26.67; Lilycove City 13.10 -> Southern Island 26.9; Lilycove City 13.7 -> 25.24 25.24; Lilycove City 13.7 -> 25.27 25.27; Lilycove City 13.7 -> 25.60 25.60; Mossdeep City 14.4 -> 25.24 25.24; Mossdeep City 14.4 -> 25.27 25.27; Mossdeep City 14.4 -> 25.60 25.60; Sootopolis City 15.3 -> 25.24 25.24; Sootopolis City 15.3 -> 25.27 25.27; Sootopolis City 15.3 -> 25.60 25.60; Ever Grande City 16.13 -> 25.24 25.24; Ever Grande City 16.13 -> 25.27 25.27; Ever Grande City 16.13 -> 25.60 25.60; Ever Grande City 16.14 -> 25.24 25.24; Ever Grande City 16.14 -> 25.27 25.27; Ever Grande City 16.14 -> 25.60 25.60; Oldale Town 2.3 -> 25.24 25.24; Oldale Town 2.3 -> 25.27 25.27; Oldale Town 2.3 -> 25.60 25.60; Route 121 23.0 -> Safari Zone 26.3; Seafloor Cavern 24.36 -> Route 128 0.43; Mirage Tower 24.97 -> Route 111 0.26; 25.28 25.28 -> Verdanturf Town 13.4; 25.35 25.35 -> Verdanturf Town 13.4; 25.36 25.36 -> Verdanturf Town 13.4; 25.37 25.37 -> Verdanturf Town 13.4; 25.38 25.38 -> Verdanturf Town 13.4; 25.39 25.39 -> Verdanturf Town 13.4; 25.41 25.41 -> Lilycove City 13.10; 25.41 25.41 -> Slateport City 9.9; Safari Zone 26.3 -> Route 121 23.0; Battle Frontier 26.4 -> Lilycove City 13.10; Battle Frontier 26.4 -> Slateport City 9.9; Battle Frontier 26.54 -> 25.24 25.24; Battle Frontier 26.54 -> 25.27 25.27; Battle Frontier 26.54 -> 25.60 25.60; Faraway Island 26.56 -> Lilycove City 13.10; Birth Island 26.59 -> Lilycove City 13.10; Navel Rock 26.67 -> Lilycove City 13.10; Southern Island 26.9 -> Lilycove City 13.10; Dewford Town 3.2 -> 25.24 25.24; Dewford Town 3.2 -> 25.27 25.27; Dewford Town 3.2 -> 25.60 25.60; Lavaridge Town 4.6 -> 25.24 25.24; Lavaridge Town 4.6 -> 25.27 25.27; Lavaridge Town 4.6 -> 25.60 25.60; Fallarbor Town 5.5 -> 25.24 25.24; Fallarbor Town 5.5 -> 25.27 25.27; Fallarbor Town 5.5 -> 25.60 25.60; Verdanturf Town 6.5 -> 25.24 25.24; Verdanturf Town 6.5 -> 25.27 25.27; Verdanturf Town 6.5 -> 25.60 25.60; Pacifidlog Town 7.1 -> 25.24 25.24; Pacifidlog Town 7.1 -> 25.27 25.27; Pacifidlog Town 7.1 -> 25.60 25.60; Petalburg City 8.5 -> 25.24 25.24; Petalburg City 8.5 -> 25.27 25.27; Petalburg City 8.5 -> 25.60 25.60; Slateport City 9.12 -> 25.24 25.24; Slateport City 9.12 -> 25.27 25.27; Slateport City 9.12 -> 25.60 25.60; Slateport City 9.9 -> Lilycove City 0.5; Slateport City 9.9 -> 25.41 25.41; Slateport City 9.9 -> Battle Frontier 26.4
+- world graph dropped 18 script_warp edge(s): destination tile in no region (e.g. Petalburg City 8.1 at [1, 105] 8.1 warpdoor; Petalburg City 8.1 at [7, 105] 8.1 warpdoor; Petalburg City 8.1 at [1, 79] 8.1 warpdoor)
+- world graph dropped 12 script_warp edge(s): no source region (e.g.  25.29 at None warp;  25.29 at None warp;  25.30 at None warp)
 - world graph dropped 30 warp edge(s): bad_warp_dest (e.g. Oldale Town 2.3 at [1, 6] map 2.2 has 2 warps, warp id 2; Dewford Town 3.2 at [1, 6] map 3.1 has 2 warps, warp id 2; Fallarbor Town 5.5 at [1, 6] map 5.4 has 2 warps, warp id 2)
 - world graph dropped 7 warp edge(s): warp tile off the map (e.g. Slateport City 0.1 at [40, 7] ; Slateport City 9.9 at [19, 15] ; Slateport City 9.9 at [20, 15] )
+- areas left on the level basis (no path from the start even with every gate open): jagged-pass, lavaridge-town, mt-chimney, magma-hideout, seafloor-cavern, cave-of-origin, sootopolis-city, underwater-53, underwater-69, sealed-chamber, underwater-79, inside-of-truck, secret-base, marine-cave, trainer-hill
+- reach segment = earliest possible (all warps and connections free; boats and story-only blockers are not modelled); area `order` stays the confirmed/level order, `order_reach` is the reach order
 
 ## Tables
 
@@ -175,9 +182,10 @@
 - nodes: 3238
 - nodes land: 2747
 - nodes water: 491
-- edges: 3342
+- edges: 3518
 - edges connection: 326
 - edges gate: 1802
+- edges script_warp: 176
 - edges warp: 1214
 - gate cut: 64
 - gate dive: 116
@@ -188,11 +196,13 @@
 - gate strength: 158
 - gate surf: 565
 - gate waterfall: 18
-- dropped: 37
+- dropped: 67
 - connections with no walkable edge tile pair: 16
 - ledge hops inside one region: 272
 - gate clusters mixing gates: 8
 - warps with a dynamic destination (warp id 0xFF or map 127.127): 45
+- script warps: 257
+- script warp commands found: 287
 - item-ball scripts ignored as blockers: 1
 - json: indented
 - evidence: obstacle script 0x0832DFC9 = strength: used by 59 object events; walked, it checks badge flag 0x86A (badge 4) and HM item 685 (Strength), sets a field-effect argument; the badge equals the move's badge in story.HM_BADGE
@@ -208,6 +218,79 @@
 - marts skipped (shop object on an outdoor map): 6
 - evidence: nurse scripts: 18 object scripts call 0x0830DC85 at their start (18 object events); that script starts field effect 25 and awaits it, then calls special 0 (heal) and counts game stat 15
 - evidence: marts: objects whose script reaches pokemart (script_events shop) on a map with no connections
+
+### reach
+- areas: 99
+- on reach (free pass or earlier story path): 54
+- on level basis (no path): 15
+- on reach+levels (story edges only): 30
+- first segment changed: 42
+- nodes reached: 489
+- of: 3238
+- moves usable from segment: Cut 1, Dive None, Flash 5, Fly 6, Rock Smash 5, Strength 4, Surf 5, Waterfall 8
+- evidence: start = node 0.16:0 (largest land region, 234 tiles) on map 0.16, the first map of area route-101, the first in the level-based order
+- evidence: two passes: free (script_warp and flag_clear edges closed) and story (open); an area reachable only through story edges gets max(story segment, level estimate) (basis reach+levels); the earlier candidate wins
+- evidence: gates: a move is open from the segment where its badge is owned and its HM item is obtainable on a map reachable by then; ledge, water-to-land and flag_clear edges are open (story flags are not simulated: a flag_clear edge may be a harmless NPC or a story blocker)
+- evidence: HM badges are story.HM_BADGE, the Gen 3 rule (not verified in the ROM)
+
+### Reach vs levels conflicts
+- count: 54
+- areas: 21
+- methods: 33
+- evidence: dewford-town: level 0, reach 5 (no path without Surf)
+- evidence: granite-cave: level 0, reach 5 (no path without Surf)
+- evidence: pacifidlog-town: level 0, reach 5 (no path without Surf)
+- evidence: slateport-city: level 0, reach 5 (no path without Surf)
+- evidence: mauville-city: level 1, reach 5 (no path without Surf)
+- evidence: fiery-path: level 1, reach 5 (no path without Strength, Surf)
+- evidence: route-117: level 1, reach 5 (no path without Surf)
+- evidence: route-112: level 1, reach 5 (no path without Surf)
+- evidence: route-113: level 2, reach 5 (no path without Surf)
+- evidence: route-114: level 2, reach 5 (no path without Surf)
+- evidence: mirage-tower: level 2, reach 5 (no path without Surf)
+- evidence: route-105: level 3, reach 5 (no path without Surf)
+- evidence: route-108: level 3, reach 5 (no path without Surf)
+- evidence: abandoned-ship: level 3, reach 5 (no path without Surf)
+- evidence: new-mauville: level 3, reach 5 (no path without Surf)
+- evidence: route-106: level 3, reach 5 (no path without Surf)
+- evidence: route-107: level 3, reach 5 (no path without Surf)
+- evidence: route-109: level 3, reach 5 (no path without Surf)
+- evidence: scorched-slab: level 3, reach 5 (no path without Surf)
+- evidence: route-119: level 3, reach 5 (no path without Surf)
+- evidence: altering-cave: level 3, reach 5 (no path without Surf)
+- evidence: dewford-town land: level 0, reach 5 (no path without Surf)
+- evidence: dewford-town old_rod: level 0, reach 5 (no path without Surf)
+- evidence: granite-cave land: level 0, reach 5 (no path without Surf)
+- evidence: granite-cave rock_smash: level 3, reach 5 (no path without Rock Smash, Surf)
+- evidence: pacifidlog-town land: level 0, reach 5 (no path without Surf)
+- evidence: pacifidlog-town old_rod: level 0, reach 5 (no path without Surf)
+- evidence: slateport-city old_rod: level 0, reach 5 (no path without Surf)
+- evidence: fiery-path land: level 1, reach 5 (no path without Strength, Surf)
+- evidence: route-117 land: level 1, reach 5 (no path without Surf)
+- evidence: route-117 hidden: level 1, reach 5 (no path without Surf)
+- evidence: route-117 old_rod: level 1, reach 5 (no path without Surf)
+- evidence: route-112 land: level 1, reach 5 (no path without Surf)
+- evidence: route-112 hidden: level 1, reach 5 (no path without Surf)
+- evidence: route-113 land: level 2, reach 5 (no path without Surf)
+- evidence: route-113 hidden: level 2, reach 5 (no path without Surf)
+- evidence: route-114 land: level 2, reach 5 (no path without Surf)
+- evidence: route-114 rock_smash: level 3, reach 5 (no path without Rock Smash, Surf)
+- evidence: route-114 hidden: level 2, reach 5 (no path without Surf)
+- evidence: route-114 old_rod: level 2, reach 5 (no path without Surf)
+- evidence: mirage-tower land: level 2, reach 5 (no path without Surf)
+- evidence: route-105 old_rod: level 3, reach 5 (no path without Surf)
+- evidence: route-108 old_rod: level 3, reach 5 (no path without Surf)
+- evidence: abandoned-ship old_rod: level 3, reach 5 (no path without Surf)
+- evidence: new-mauville land: level 3, reach 5 (no path without Surf)
+- evidence: route-106 land: level 3, reach 5 (no path without Surf)
+- evidence: route-106 old_rod: level 3, reach 5 (no path without Surf)
+- evidence: route-107 old_rod: level 3, reach 5 (no path without Surf)
+- evidence: route-109 old_rod: level 3, reach 5 (no path without Surf)
+- evidence: scorched-slab land: level 3, reach 5 (no path without Surf)
+- evidence: route-119 land: level 3, reach 5 (no path without Surf)
+- evidence: route-119 hidden: level 3, reach 5 (no path without Surf)
+- evidence: route-119 old_rod: level 3, reach 5 (no path without Surf)
+- evidence: altering-cave land: level 3, reach 5 (no path without Surf)
 
 ## Undecoded
 

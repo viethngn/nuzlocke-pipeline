@@ -1,0 +1,230 @@
+"""Reach-based area order and method opening, from the world graph (D-089, M5c-2 spec).
+
+Segment s means s badges are owned. At segment s a field move is usable when its badge number is at
+most s and its HM item is obtainable in a map reachable at a segment at most s. Reachability is a
+walk over the world graph from the start nodes through the open gates; `ledge` edges, free
+water-to-land steps and `flag_clear` edges (story flags the map data cannot show) count as open.
+
+An area's `first_segment_reach` is the first segment at which any node on its maps is reachable.
+A method's `opens_segment_reach` is the first segment at which it can be used there: land, cave and
+hidden from the area's first reach; water from the first water node of the area's maps that is reached;
+rock smash and the rods from the area's first reach, but not before the move is usable / the rod is
+obtainable. Where no path exists even with every gate open, the level estimate of D-085/D-088 stays.
+"""
+from __future__ import annotations
+
+from collections import defaultdict, deque
+from dataclasses import dataclass, field
+
+# graph gate -> the field move it needs (gates not listed here are open: ledge, flag_clear:<n>, null)
+GATE_MOVE = {"surf": "Surf", "cut": "Cut", "rock_smash": "Rock Smash", "strength": "Strength",
+             "waterfall": "Waterfall", "dive": "Dive"}
+ITEM_SOURCES = ("gift_item", "item_ball")
+
+
+@dataclass
+class Reach:
+    node_seg: dict[str, int] = field(default_factory=dict)       # node id -> first segment reachable
+    map_seg: dict[str, int] = field(default_factory=dict)        # map key -> first segment any node is reachable
+    item_seg: dict[int, int] = field(default_factory=dict)       # item id -> first segment obtainable
+    usable_seg: dict[str, int | None] = field(default_factory=dict)   # field move -> first segment usable
+    moves_without_item: list[str] = field(default_factory=list)  # moves with a gate but no HM item found
+    node_need: dict[str, frozenset] = field(default_factory=dict)   # node id -> moves on the path that first reached it
+
+
+def _item_sources(events: list[dict]):
+    """(item id, map) for every place the scripts give or sell an item."""
+    for e in events:
+        if e.get("forbidden"):
+            continue
+        if e["type"] in ITEM_SOURCES and e.get("item") is not None:
+            yield e["item"], e["map"]
+        elif e["type"] == "shop":
+            for i in e.get("items", []):
+                if i.get("item") is not None:
+                    yield i["item"], e["map"]
+
+
+def compute_reach(graph, events: list[dict], segments: list[dict], seeds: set[str],
+                  hm_badge: dict[str, int], story: bool = True) -> Reach:
+    """`story` False = the free pass: `script_warp` ("story") and `flag_clear` edges are closed."""
+    last = segments[-1]["index"] if segments else 0
+    nodes = {n["id"]: n for n in graph.nodes}
+    adj: dict[str, list[tuple[str, frozenset[str]]]] = defaultdict(list)
+    for e in graph.edges:
+        if e["from"] in nodes and e["to"] in nodes:
+            if not story and (e["gate"] == "story" or str(e["gate"]).startswith("flag_clear")):
+                continue
+            need = {GATE_MOVE[e["gate"]]} if e["gate"] in GATE_MOVE else set()
+            if e["kind"] == "gate" and nodes[e["from"]]["kind"] == "land" and nodes[e["to"]]["kind"] == "water":
+                need.add("Surf")      # entering water from land needs Surf whatever clears the shore cell
+            adj[e["from"]].append((e["to"], frozenset(need)))
+    sources = list(_item_sources(events))
+    hm_items: dict[str, set[int]] = defaultdict(set)
+    for e in events:
+        if e.get("forbidden") or not e.get("tm_move_name"):
+            continue
+        if e["type"] in ITEM_SOURCES and e.get("item") is not None:
+            hm_items[e["tm_move_name"]].add(e["item"])
+        elif e["type"] == "shop":
+            for i in e.get("items", []):
+                if i.get("item") is not None and i.get("tm_move_name") == e["tm_move_name"]:
+                    hm_items[e["tm_move_name"]].add(i["item"])
+    gated = {m for lst in adj.values() for _, ms in lst for m in ms} | set(hm_badge)
+
+    r = Reach()
+    r.usable_seg = {m: None for m in gated}
+    r.moves_without_item = sorted(m for m in gated if not hm_items.get(m))
+    reached: set[str] = set()
+
+    def expand(s: int, open_moves: set[str]) -> bool:
+        grew = False
+        q = deque(reached | {n for n in seeds if n in nodes})
+        for n in list(q):
+            if n not in reached:
+                reached.add(n)
+                r.node_seg[n] = s
+                r.node_need[n] = frozenset()
+                grew = True
+        while q:
+            a = q.popleft()
+            for b, need in adj.get(a, ()):
+                if b in reached or not need <= open_moves:
+                    continue
+                reached.add(b)
+                r.node_seg[b] = s
+                r.node_need[b] = r.node_need.get(a, frozenset()) | need
+                grew = True
+                q.append(b)
+        return grew
+
+    for s in range(last + 1):
+        open_moves: set[str] = {m for m, u in r.usable_seg.items() if u is not None}
+        while True:
+            expand(s, open_moves)
+            for n in reached:
+                r.map_seg.setdefault(nodes[n]["map"], r.node_seg[n])
+            for iid, mk in sources:
+                if mk in r.map_seg and iid not in r.item_seg:
+                    r.item_seg[iid] = r.map_seg[mk]
+            now = {m for m in gated
+                   if m not in open_moves and hm_badge.get(m, 0) <= s
+                   and any(r.item_seg.get(i, 99) <= s for i in hm_items.get(m, ()))}
+            if not now:
+                break
+            for m in now:
+                r.usable_seg[m] = s
+            open_moves |= now
+    return r
+
+
+def _method_seg(method: str, maps: list[str], r: Reach, nodes_by_map: dict[str, list[dict]],
+                rod_item: dict[str, int | None], rock_smash: str = "Rock Smash") -> int | None:
+    """First segment `method` opens on `maps`; None when it can't be told."""
+    segs = [r.node_seg[n["id"]] for k in maps for n in nodes_by_map.get(k, ())
+            if n["id"] in r.node_seg and (method != "water" or n["kind"] == "water")]
+    if not segs:
+        return None
+    first = min(segs)
+    if method == "rock_smash":
+        u = r.usable_seg.get(rock_smash)
+        return None if u is None else max(first, u)
+    if method in rod_item:
+        iid = rod_item[method]
+        got = None if iid is None else r.item_seg.get(iid)
+        return None if got is None else max(first, got)
+    return first
+
+
+def _gates(method: str, maps: list[str], r: Reach, nodes_by_map: dict[str, list[dict]]) -> list[str]:
+    """The moves on the path to the earliest-reached node `method` uses on `maps` (plus Rock Smash for rocks)."""
+    best = min(((r.node_seg[n["id"]], n["id"]) for k in maps for n in nodes_by_map.get(k, ())
+                if n["id"] in r.node_seg and (method != "water" or n["kind"] == "water")), default=None)
+    need = set(r.node_need.get(best[1], ())) if best else set()
+    if method == "rock_smash":
+        need.add("Rock Smash")
+    return sorted(need)
+
+
+def _conflict(level: int | None, reach: int | None, basis: str, gates: list[str]) -> dict | None:
+    """Reach at least 2 segments later than levels, on a path that needs a gate: show both."""
+    if basis != "reach" or level is None or reach is None or reach - level < 2 or not gates:
+        return None
+    return {"level": level, "reach": reach,
+            "why": f"no path without {', '.join(gates)}; a transport the map data doesn't show may exist"}
+
+
+def _pick(free: int | None, story: int | None, level: int | None) -> tuple[int | None, str]:
+    """The segment and its basis. `free` = reachable without story edges; `story` = reachable with them (a
+    lower bound: a scripted warp or flag-cleared path may open only when the story gets there, which the
+    level estimate says). A story path counts as max(story, level); the earlier of the two candidates wins,
+    "reach" on a tie. Neither: (None, "levels")."""
+    cands = []
+    if free is not None:
+        cands.append((free, 0, "reach"))
+    if story is not None:
+        cands.append((story if level is None else max(story, level), 1, "reach+levels"))
+    if not cands:
+        return None, "levels"
+    v, _, b = min(cands)
+    return v, b
+
+
+def apply_reach(areas: list[dict], graph, events: list[dict], segments: list[dict], seeds: set[str],
+                hm_badge: dict[str, int], rods: dict[str, str] | None = None) -> dict:
+    """Add `first_segment_reach`, `segment_basis`, `order_reach` to every area and
+    `opens_segment_reach` / `opens_basis` to every method (merged and per map). `rods`: method -> item name.
+
+    Two passes: `free` (story = script_warp and flag_clear edges closed) and `story` (open). Free pass
+    only: that segment, basis "reach". With story edges the candidate is max(story-pass segment, the level
+    estimate), basis "reach+levels" (a story edge is a lower bound, the levels say when the story gets
+    there); when both exist the earlier wins (a boat shortens a surf-only route, see `_pick`). Neither:
+    the level estimate, basis "levels". Methods follow the same rule.
+    Returns {"reach" (free), "story_reach", "on_levels", "reach_levels", "rods_unlocated"}."""
+    free = compute_reach(graph, events, segments, seeds, hm_badge, story=False)
+    full = compute_reach(graph, events, segments, seeds, hm_badge, story=True)
+    nodes_by_map: dict[str, list[dict]] = defaultdict(list)
+    for n in graph.nodes:
+        nodes_by_map[n["map"]].append(n)
+    names: dict[str, int] = {}
+    for e in events:
+        if not e.get("forbidden") and e["type"] in (*ITEM_SOURCES, "shop"):
+            got = [(e.get("item_name"), e.get("item"))] if e["type"] != "shop" else \
+                [(i.get("item_name"), i.get("item")) for i in e.get("items", [])]
+            for nm, iid in got:
+                if nm and iid is not None:
+                    names.setdefault(nm, iid)
+    rod_item = {m: names.get(nm) for m, nm in (rods or {}).items()}
+    on_levels, reach_levels = [], []
+    for a in areas:
+        f = [free.map_seg[k] for k in a["maps"] if k in free.map_seg]
+        st = [full.map_seg[k] for k in a["maps"] if k in full.map_seg]
+        v, basis = _pick(min(f) if f else None, min(st) if st else None, a["first_segment"])
+        a["first_segment_reach"], a["segment_basis"] = v, basis
+        a.pop("segment_conflict", None)
+        c = _conflict(a["first_segment"], v, basis, _gates("land", a["maps"], free, nodes_by_map))
+        if c:
+            a["segment_conflict"] = c
+        if basis == "reach+levels":
+            reach_levels.append(a["id"])
+        elif basis == "levels":
+            on_levels.append(a["id"])
+        for container, keys in [(a["encounters"], a["maps"]),
+                                *[(tabs, [k]) for k, tabs in (a.get("by_map") or {}).items()]]:
+            for method, info in container.items():
+                v, basis = _pick(_method_seg(method, keys, free, nodes_by_map, rod_item),
+                                 _method_seg(method, keys, full, nodes_by_map, rod_item),
+                                 info.get("available_from_segment"))
+                info["opens_segment_reach"] = v
+                info["opens_basis"] = basis
+                info.pop("segment_conflict", None)
+                c = _conflict(info.get("available_from_segment"), v, basis, _gates(method, keys, free, nodes_by_map))
+                if c:
+                    info["segment_conflict"] = c
+    eff = lambda a: a["first_segment_reach"] if a["segment_basis"] != "levels" else a["first_segment"]
+    ranked = sorted(areas, key=lambda a: (eff(a), a["first_segment_basis"] == "none",
+                                          a["first_segment_level"] or 0, a["mapsec"]))
+    for n, a in enumerate(ranked):
+        a["order_reach"] = n
+    return {"reach": free, "story_reach": full, "on_levels": on_levels, "reach_levels": reach_levels,
+            "rods_unlocated": sorted(m for m, i in rod_item.items() if i is None)}

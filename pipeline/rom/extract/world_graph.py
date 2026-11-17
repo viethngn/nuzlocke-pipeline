@@ -34,6 +34,12 @@ def step_world_graph(ctx) -> None:
     ctx.report.check("world graph obstacle scripts found", len(scripts) >= 3,
                      ", ".join(sorted({s["gate"] for s in scripts})) or "none")
     names = {f"{m.group}.{m.num}": m.mapsec_name for m in ctx.data["maps"]}
+    secs = {f"{m.group}.{m.num}": m.mapsec for m in ctx.data["maps"]}
+    pairs = sorted({(e["from"].split(":")[0], e["to"].split(":")[0]) for e in g.edges if e["kind"] == "script_warp"})
+    cross = [(a_, b_) for a_, b_ in pairs if secs.get(a_) != secs.get(b_)]
+    ctx.report.note(f"script warps: {g.notes.get('script warps', 0)} edges from {g.notes.get('script warp commands found', 0)} "
+                    f"warp commands (gate story); crossing map sections: "
+                    + "; ".join(f"{names.get(a_) or a_} {a_} -> {names.get(b_) or b_} {b_}" for a_, b_ in cross))
     for kind in sorted({d["kind"] + "/" + d["reason"] for d in g.dropped}):
         k, reason = kind.split("/")
         items = [d for d in g.dropped if d["kind"] == k and d["reason"] == reason]
