@@ -418,7 +418,8 @@ class Recorder:
         if tool in BATTLE_TOOLS and out.get("status") in ("done", "interrupted"):
             self._emit("turn", {"tool": tool, "action": args.get("action", {k: v for k, v in args.items() if k != "reason"}),
                                 "preview": self._preview, "text": out.get("hint") or out.get("text"),
-                                "status": out.get("status"), "reason": out.get("reason")}
+                                "status": out.get("status"), "reason": out.get("reason"),
+                                "hits": next((e["hits"] for e in out.get("new_events") or [] if e.get("type") == "hits"), [])}
                        | ({"preview_after": out["state_summary"]} if out.get("reason") == "turn"
                           and isinstance(out.get("state_summary"), dict) else {}), after, ids=ids)
         for ev in out.get("new_events") or []:
@@ -426,6 +427,8 @@ class Recorder:
             if t in MOVE_EVENTS:
                 self._emit(t, {k: v for k, v in ev.items() if k != "type"}, after, ids=ids,
                            **({"shot": True, "milestone": "evolution"} if t == "evolution" else {}))
+            elif t in ("ko", "faint"):
+                self._emit(t, self._shot_data(args, ev), after, shot=True, milestone=t, ids=ids)
             elif t == "battle_end":
                 self._ensure_battle(tool, out, before, after, ids, force=True)
                 self._open_battle = None
@@ -441,6 +444,20 @@ class Recorder:
                 self._emit("party_change", {"added": self._mons(after, added), "removed": self._mons(before, removed),
                                             "reordered": not added and not removed,
                                             "party": self._mons(after, a)}, after, ids=ids)
+
+    def _shot_data(self, args, ev) -> dict:
+        """Data of a ko/faint event: the actor's record plus the battle, the preview row for the move and the
+        agent's own reason (args["reason"], not the tool's status reason)."""
+        hit = ev.get("hit") or {}
+        move = (hit.get("move") or "").casefold()
+        row = next((r for r in (self._preview or {}).get("mine") or []
+                    if isinstance(r, dict) and move and str(r.get("name") or r.get("move") or "").casefold() == move), None)
+        start = None
+        if self._open_battle and self.log is not None:
+            start = next((e for e in self.log.tail(10**9) if e.get("id") == self._open_battle), None)
+        sd = (start or {}).get("data") or {}
+        return {**{k: v for k, v in ev.items() if k != "type"}, "battle_kind": sd.get("kind"),
+                "trainer": sd.get("trainer"), "prediction": row, "reason": args.get("reason")}
 
     def _battle_visible(self, tool, out, before, after) -> bool:
         if after is not None and after.mode == "battle":

@@ -1,0 +1,81 @@
+"""HitTracker against scripted (text, snapshot) pages."""
+from pipeline.battle.hits import HitTracker
+
+
+def mon(nick, hp, pers=1, species=None, max_hp=20):
+    return {"personality": pers, "species": species or nick, "nickname": nick, "level": 5, "hp": hp,
+            "max_hp": max_hp, "status": None, "stages": None, "item": None, "ability": None}
+
+
+def snap(you_hp=18, foe_hp=20, you="HOTWINGS", foe="WURMPLE"):
+    return {"you": mon(you, you_hp, 1), "foe": mon(foe, foe_hp, 2)}
+
+
+def run(pages, settled=None):
+    t = HitTracker(lambda: settled)
+    ev = []
+    for text, s in pages:
+        ev += t.feed(text, s)
+    return ev, t.take_hits()
+
+
+def test_plain_hit():
+    ev, hits = run([("HOTWINGS used EMBER!", snap()), ("Wild WURMPLE fainted!", snap(foe_hp=0))])
+    h = hits[0]
+    assert (h["side"], h["attacker"], h["move"], h["target"], h["damage"]) == ("you", "HOTWINGS", "EMBER", "WURMPLE", 20)
+    assert h["effectiveness"] == "normal" and h["hp_before"] == 20 and h["hp_after"] == 0 and h["unknown"] == []
+    assert ev[0]["type"] == "ko" and ev[0]["personality"] == 2 and ev[0]["attacker"]["nickname"] == "HOTWINGS"
+
+
+def test_crit_and_super_effective():
+    _, hits = run([("HOTWINGS used EMBER!", snap()), ("A critical hit!", snap(foe_hp=5)),
+                   ("It's super effective!", snap(foe_hp=5))])
+    assert hits[0]["crit"] is True and hits[0]["effectiveness"] == "super" and hits[0]["damage"] == 15
+
+
+def test_immune_and_miss():
+    _, hits = run([("HOTWINGS used EMBER!", snap()), ("It doesn't affect Wild WURMPLE...", snap()),
+                   ("HOTWINGS used GROWL!", snap()), ("HOTWINGS's attack missed!", snap())])
+    assert hits[0]["effectiveness"] == "immune" and hits[0]["damage"] == 0
+    assert hits[1]["missed"] is True and hits[1]["damage"] == 0
+
+
+def test_multi_hit():
+    _, hits = run([("HOTWINGS used DOUBLE KICK!", snap()), ("Hit 3 time(s)!", snap(foe_hp=8))])
+    assert len(hits) == 1 and hits[0]["damage"] == 12 and "multi_hit_split" in hits[0]["unknown"]
+
+
+def test_residual_faint():
+    ev, hits = run([("Wild WURMPLE was hurt by poison!", snap(foe_hp=3)), ("Wild WURMPLE fainted!", snap(foe_hp=0))])
+    assert ev[0]["type"] == "ko" and ev[0]["hit"]["source"] == "poison" and ev[0]["hit"]["move"] is None
+    assert ev[0]["hit"]["damage"] == 3 and ev[0]["attacker"] is None and hits[0]["source"] == "poison"
+
+
+def test_same_name_both_sides():
+    s = snap(you="ZIGZAGOON", foe="ZIGZAGOON")
+    _, hits = run([("Wild ZIGZAGOON used TACKLE!", s), ("ZIGZAGOON used TACKLE!", s)])
+    assert [h["side"] for h in hits] == ["foe", "you"] and hits[0]["target"] == "ZIGZAGOON"
+
+
+def test_hits_across_calls():
+    t = HitTracker(lambda: snap(foe_hp=10))
+    t.feed("HOTWINGS used EMBER!", snap())
+    first = t.take_hits()
+    t.feed("HOTWINGS used EMBER!", snap(foe_hp=10))      # the same page still on screen next call
+    assert len(first) == 1 and first[0]["damage"] == 10 and t.take_hits() == []
+
+
+def test_our_faint():
+    ev, hits = run([("Wild WURMPLE used TACKLE!", snap(you_hp=4)), ("HOTWINGS fainted!", snap(you_hp=0))])
+    assert ev[0]["type"] == "faint" and ev[0]["personality"] == 1
+    assert ev[0]["attacker"]["nickname"] == "WURMPLE" and ev[0]["hit"]["move"] == "TACKLE" and ev[0]["hit"]["damage"] == 4
+
+
+def test_hp_unsettled():
+    _, hits = run([("HOTWINGS used EMBER!", snap())])
+    assert hits[0]["damage"] is None and "hp" in hits[0]["unknown"]
+
+
+def test_unknown_side():
+    _, hits = run([("MYSTERY used TACKLE!", snap())])
+    assert hits[0]["side"] == "unknown" and "side" in hits[0]["unknown"]

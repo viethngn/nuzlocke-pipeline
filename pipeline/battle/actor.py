@@ -21,6 +21,7 @@ from pipeline.battle.catch import CatchMixin
 from pipeline.battle.condition_discovery import WINDOW_AFTER, WINDOW_BEFORE, DiscoveryQueue
 from pipeline.battle.conditions import ConditionsTracker, status2_confirmed
 from pipeline.battle.field import FieldTracker
+from pipeline.battle.hits import HitTracker
 from pipeline.battle.learn import LearnMixin
 from pipeline.battle.preview import battle_preview, evolution_packet, move_learn_packet
 from pipeline.battle.screen import STABLE_FRAMES, Screen, flat, prompt_kind, read_screen, stable_overworld
@@ -97,6 +98,7 @@ class BattleActor(LearnMixin, CatchMixin):
         self.status2_confirmations: list[dict] = []   # text and RAM agreed at the inferred status2 offset
         self._evo: dict | None = None
         self._battle_lines: list[str] = []      # this battle's text across calls (reset where conditions reset)
+        self.hits = HitTracker(self._hit_snap)
         self._pending_learn: dict | None = None
         self._learn_ctx: dict | None = None
 
@@ -140,10 +142,24 @@ class BattleActor(LearnMixin, CatchMixin):
             st.conditions = self.conditions.export()
         return st
 
+    def _hit_snap(self) -> dict | None:
+        """{"you": ..., "foe": ...} for the hit tracker; None when the battle cannot be read (never raises)."""
+        try:
+            st = read_battle(self.client, self.profile, self.tables, was_in_battle=True)
+        except Exception:  # noqa: BLE001 - hit records degrade to nulls + unknown
+            return None
+        if st is None:
+            return None
+        return {k: {"personality": m.personality, "species": m.name, "nickname": m.nickname, "level": m.level,
+                    "hp": m.hp, "max_hp": m.max_hp, "status": m.status.get("name"), "stages": dict(m.boosts),
+                    "item": m.item, "ability": m.ability or None}
+                for k, m in (("you", st.player), ("foe", st.foe))}
+
     # -- results ------------------------------------------------------------------------------
     def _res(self, call: Call, status: str, reason: str, summary: dict, hint: str | None = None, **extra) -> dict:
+        hits = self.hits.take_hits()
         out = {"status": status, "goal": call.goal, "reason": reason, "steps": call.steps,
-               "state_summary": summary, "new_events": list(call.events)}
+               "state_summary": summary, "new_events": list(call.events) + ([{"type": "hits", "hits": hits}] if hits else [])}
         if hint:
             out["hint"] = hint
         if call.transient:
@@ -461,6 +477,8 @@ class BattleActor(LearnMixin, CatchMixin):
             return
         self.conditions.feed(raw)
         self._queue_discovery(raw)
+        self.hits.turn = self.conditions.turn
+        call.events += self.hits.feed(raw, self._hit_snap())
         call.lines.append(raw)
         self._battle_lines.append(raw)
         t = raw.lower()
@@ -639,6 +657,7 @@ class BattleActor(LearnMixin, CatchMixin):
                    + (f"\n{hint}" if hint else "")
         self.conditions.reset()
         self._battle_lines = []
+        self.hits.reset()
         self._snap_before = None
         self._evo = self._pending_learn = self._learn_ctx = None
         return self._res(call, "done", reason, gs.summary(), hint)

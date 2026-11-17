@@ -1337,3 +1337,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the user wants detailed key moments for the cast list and the story, without slowing play or depending on the agent.
 - **Alternatives:** per-turn state diff (misattributes when both sides hit or residual damage finishes a Pokémon); the agent logging moments (slow, gaps).
 - **Refs:** docs/superpowers/specs/2026-11-18-m5d-run-log-and-exit-design.md
+
+### D-127 · 2026-11-18 · Hit tracker: text opens a hit, a settled RAM read closes it
+- **By:** claude
+- **Scope:** general; milestone M5d
+- **Decision:** `pipeline/battle/hits.py` splits each new text page into sentences. "X used Y!" or a residual line ("hurt by poison/burn", sandstorm/hail, recoil, items, Leech Seed) opens a hit with the target's HP from that page's snapshot. Crit, effectiveness, miss and "Hit N time(s)!" pages attach to the open hit. The hit closes on the next move or residual line, on "fainted!", or at the end of the call, using the HP seen on the last attached page (end of call: a fresh read). Damage is the target's HP drop, `0` for a miss or immune, else `null` with `unknown: ["hp"]`. Side comes from text prefixes (Wild/Foe/The opposing) then nickname/species, else `unknown`. A multi-hit volley is one record with `unknown: ["multi_hit_split"]` (the pages show no per-hit HP). Residual hits have `side: "unknown"`, `attacker: null`; the target says who was hurt. A "fainted!" with no hit aimed at that side makes a hit with `source: "other"` and `unknown: ["cause"]`. The same page seen again on the next call is ignored. `BattleMon` gains `personality`; `ko`/`faint` carry it. `death.cause_event` is the id of the matching `faint` in the same call.
+- **Why:** text is the record of what happened; RAM HP is best effort.
+- **Cost if wrong / revisit when:** a ROM prints damage text after the HP drop (residual hp_before would be low, damage null); Seaglass not yet checked live.
+- **Refs:** pipeline/battle/hits.py, pipeline/battle/actor.py, pipeline/run/recorder.py, pipeline/nuzlocke/engine.py

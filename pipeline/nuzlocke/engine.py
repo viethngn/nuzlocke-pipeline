@@ -196,8 +196,10 @@ class RulesEngine:
                           for e in events or [])
         for m in party:
             if hasattr(m, "personality") and m.hp <= 0 and m.personality not in led.dead and not getattr(m, "is_egg", False):
+                cause_event = next((e["id"] for e in reversed(events or []) if e.get("type") == "faint"
+                                    and (e.get("data") or {}).get("personality") == m.personality), None)
                 put("death", {"personality": m.personality, "species": m.species, "nickname": m.nickname,
-                              "level": m.level, "cause": self._cause(before, after)},
+                              "level": m.level, "cause": self._cause(before, after), "cause_event": cause_event},
                     state=after, shot=True, milestone="death")
         alive = [m for m in party if m.hp > 0]
         if alive:

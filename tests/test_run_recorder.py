@@ -338,3 +338,20 @@ def test_party_order_and_item_events(tmp_path):
     assert got["item_given"]["item"] == "Potion" and got["item_taken"]["personality"] == 2
     rec.around("take_item", {"slot": 1}, lambda: {"status": "failed", "reason": "holding_nothing"})
     assert types(d).count("item_taken") == 1
+
+
+def test_ko_and_faint_events(tmp_path):
+    rec, d = make(tmp_path, [st(), st("battle", enemy=[mon(9, 261, level=3)]), st("battle"), st("battle")])
+    rec.around("walk_to", {}, lambda: {"status": "interrupted", "reason": "battle", "hint": "battle started: x"})
+    rec._preview = {"mine": [{"name": "Ember", "minPct": 50, "maxPct": 100}]}
+    hit = {"move": "Ember", "damage": 20, "side": "you"}
+    rec.around("battle_turn", {"action": {"move": 0}, "reason": "finish it"}, lambda: {
+        "status": "done", "reason": "turn", "state_summary": {},
+        "new_events": [{"type": "ko", "hit": hit, "attacker": {}, "target": {}, "turn": 2, "personality": 9},
+                       {"type": "hits", "hits": [hit]}]})
+    ev = events(d)
+    ko = next(e for e in ev if e["type"] == "ko")
+    assert ko["shot"] and ko["data"]["prediction"]["name"] == "Ember" and ko["data"]["reason"] == "finish it"
+    assert ko["data"]["personality"] == 9 and "battle_kind" in ko["data"]
+    assert next(e for e in ev if e["type"] == "turn")["data"]["hits"] == [hit]
+
