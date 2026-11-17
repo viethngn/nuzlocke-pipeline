@@ -82,8 +82,13 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
 LIVE_UNVERIFIED = {
     "fish": "no rod in the save yet: the cast and bite handling are unit-tested only",
     "find_encounter": "rod methods (and water with an unconfirmed surf bit) are unit-tested only",
-    "use_item": "only the menu path to the party was run live (nothing to heal); heal, candy, stone, TM, PP are unit-tested",
     "use_repel": "no repel in the save yet",
+}
+
+# live-verified for part of their job: still `live_verified: true`, with the note on what is not
+LIVE_PARTIAL = {
+    "use_item": "verified live for medicine (Potion on a hurt lead: HP 24 -> 28, bag 1 -> 0); Rare Candy, stones/"
+                "evolution, TMs/HMs and PP items are unit-tested only",
 }
 
 M = "in the overworld (anytime)"
@@ -189,7 +194,7 @@ def diagnose(rom_id: str, tools: list[str] | None = None) -> dict:
         miss = [r["need"] for r in rrows if not r["present"]]
         status = "ready" if not miss else "missing"
         report.append({"tool": t, "status": status, "live_verified": t not in LIVE_UNVERIFIED,
-                       **({"live_note": LIVE_UNVERIFIED[t]} if t in LIVE_UNVERIFIED else {}), "missing": miss,
+                       **({"live_note": LIVE_UNVERIFIED.get(t) or LIVE_PARTIAL[t]} if t in LIVE_UNVERIFIED or t in LIVE_PARTIAL else {}), "missing": miss,
                        "missing_optional": [r["need"] for r in orows if not r["present"]],
                        "requires": rrows, "optional": orows})
     return {"rom_id": rom_id, "tools": report, "unverified": unverified(profile),
@@ -201,7 +206,8 @@ def render(rep: dict) -> str:
     lines = [f"nuz doctor {rep['rom_id']}", ""]
     for t in rep["tools"]:
         mark = "ok     " if t["status"] == "ready" else "MISSING"
-        lines.append(f"{mark} {t['tool']}" + ("" if t.get("live_verified", True) else f"  [live_verified: false: {t.get('live_note')}]"))
+        lines.append(f"{mark} {t['tool']}" + ("" if t.get("live_verified", True) and not t.get("live_note") else
+                                         f"  [live_verified: {str(t.get('live_verified', True)).lower()}: {t.get('live_note')}]"))
         for r in t["requires"]:
             if not r["present"]:
                 fix = r.get("fix")
