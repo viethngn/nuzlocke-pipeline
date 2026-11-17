@@ -1,0 +1,149 @@
+import json
+
+from pipeline.cli import main
+from pipeline.run.check_log import check_log
+
+HIT = {"move": "Ember", "source": "move", "side": "you", "damage": 7, "text": "x", "unknown": []}
+FOE = {"personality": 9, "species": 69, "nickname": None}
+MINE = {"personality": 255, "species": 255, "nickname": "Hot"}
+
+
+def ev(i, type, data, **kw):
+    return {"id": f"e{i:06d}", "type": type, "data": data, **kw}
+
+
+def good():
+    return [
+        ev(1, "map_enter", {"first_visit": True, "to": [0, 17]}, shot="shots/e000001.png"),
+        ev(2, "catch", {"species": 255, "personality": 255, "level": 5}),
+        ev(3, "battle_start", {"kind": "wild"}, shot="shots/e000003.png"),
+        ev(4, "turn", {"text": "Foe fainted!", "hits": [HIT]}),
+        ev(5, "ko", {"hit": HIT, "attacker": MINE, "target": FOE, "turn": 1, "personality": 9,
+                     "battle_kind": "wild", "unknown": []}, shot="shots/e000005.png"),
+        ev(6, "faint", {"hit": HIT, "attacker": FOE, "target": MINE, "turn": 2, "personality": 255,
+                        "battle_kind": "wild", "unknown": []}, shot="shots/e000006.png"),
+        ev(7, "death", {"personality": 255, "cause": "x", "cause_event": "e000006"}, shot="shots/e000007.png"),
+        ev(8, "battle_end", {"outcome": "won"}, shot="shots/e000008.png"),
+    ]
+
+
+def run(tmp_path, events, state="auto", shots=True):
+    (tmp_path / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in events))
+    if shots:
+        (tmp_path / "shots").mkdir(exist_ok=True)
+        for e in events:
+            if e.get("shot"):
+                (tmp_path / e["shot"]).write_bytes(b"png")
+    if state == "auto":  # the party the good log leaves: the one mon died, so nobody is in the party
+        state = {"party": [], "last_event_id": "e000008"}
+    if state is not None:
+        (tmp_path / "state.json").write_text(json.dumps(state))
+    return check_log(tmp_path)
+
+
+def kinds(g):
+    return sorted(x["kind"] for x in g)
+
+
+def test_clean_log(tmp_path):
+    assert run(tmp_path, good()) == []
+
+
+def test_battle_without_hits(tmp_path):
+    log = good()
+    log[3]["data"]["hits"] = []
+    g = run(tmp_path, log)
+    assert kinds(g) == ["battle_without_hits"] and g[0]["event"] == "e000003"
+
+
+def test_moment_missing_field(tmp_path):
+    log = good()
+    log[4]["data"]["target"] = None
+    log[5]["data"]["target"] = None
+    log[5]["data"]["unknown"] = ["target"]     # named in unknown: present
+    g = run(tmp_path, log)
+    assert kinds(g) == ["moment_missing_field"] and g[0]["event"] == "e000005" and "target" in g[0]["detail"]
+
+
+def test_faint_without_death(tmp_path):
+    g = run(tmp_path, good()[:6] + good()[7:], state=None)
+    assert kinds(g) == ["faint_without_death"] and g[0]["event"] == "e000006"
+
+
+def test_missing_shot_file(tmp_path):
+    log = good()
+    log[4]["shot"] = None
+    log[4]["shot_error"] = "OSError: boom"
+    log[7]["shot"] = "shots/gone.png"
+    run(tmp_path, log)
+    (tmp_path / "shots" / "gone.png").unlink()
+    g = check_log(tmp_path)
+    assert kinds(g) == ["missing_shot_file"] * 2
+    assert any("boom" in x["detail"] for x in g)
+    assert {x["event"] for x in g} == {"e000005", "e000008"}
+
+
+def test_map_without_first_shot(tmp_path):
+    log = good()
+    del log[0]["shot"]
+    g = run(tmp_path, log)
+    assert kinds(g) == ["map_without_first_shot"] and g[0]["event"] == "e000001"
+
+
+def test_missing_personality(tmp_path):
+    log = good()
+    log[1]["data"]["personality"] = None
+    log.insert(2, ev(20, "level_up", {"level": 6, "unknown": ["personality"]}))
+    g = run(tmp_path, log)
+    assert kinds(g) == ["missing_personality"] and g[0]["event"] == "e000002"
+
+
+def test_cast_out_of_step(tmp_path):
+    g = run(tmp_path, good(), state={"party": [{"species": 255, "nickname": "Hot", "hp": 10}], "last_event_id": "e000008"})
+    assert kinds(g) == ["cast_out_of_step"]
+
+
+def test_cli_exit_codes(tmp_path, monkeypatch, capsys):
+    run(tmp_path, good())
+    monkeypatch.setattr("pipeline.cli._find_run", lambda r: tmp_path)
+    assert main(["check-log", "r"]) == 0
+    capsys.readouterr()
+    (tmp_path / "shots" / "e000008.png").unlink()
+    assert main(["check-log", "r", "--json"]) == 1
+    assert json.loads(capsys.readouterr().out)[0]["kind"] == "missing_shot_file"
+
+
+def test_trainer_required_for_trainer_battle(tmp_path):
+    log = good()
+    log[4]["data"]["battle_kind"] = "trainer"
+    g = run(tmp_path, log)
+    assert kinds(g) == ["moment_missing_field"] and "trainer" in g[0]["detail"]
+    log[4]["data"]["unknown"] = ["trainer"]
+    assert run(tmp_path, log) == []
+
+
+def test_unreadable_state_and_bad_line(tmp_path):
+    run(tmp_path, good())
+    (tmp_path / "state.json").write_text("{not json")
+    with (tmp_path / "events.jsonl").open("a") as f:
+        f.write("{torn\n")
+    assert kinds(check_log(tmp_path)) == ["unreadable_event_line", "unreadable_state"]
+
+
+def test_moment_unattributed(tmp_path):
+    for hit in ({**HIT, "move": None}, {**HIT, "source": None}, {**HIT, "source": "other", "unknown": ["cause"], "move": None}):
+        log = good()
+        log[4]["data"]["hit"], log[4]["data"]["attacker"] = hit, None
+        log[4]["data"]["unknown"] = ["attacker"]
+        g = run(tmp_path, log)
+        assert "moment_unattributed" in kinds(g) and next(x for x in g if x["kind"] == "moment_unattributed")["event"] == "e000005", hit
+    log = good()                                  # residual damage has no attacker by design: not a gap
+    log[5]["data"]["hit"] = {**HIT, "source": "poison", "move": None}
+    log[5]["data"]["attacker"] = None
+    assert run(tmp_path, log) == []
+
+
+def test_one_problem_is_not_reported_twice(tmp_path):
+    log = good()
+    log[4]["data"]["attacker"] = None            # not named in `unknown`: missing_field says it already
+    assert kinds(run(tmp_path, log)) == ["moment_missing_field"]

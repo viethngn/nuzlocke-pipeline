@@ -24,3 +24,5 @@ nicknames:
   required: true                # every caught or gifted Pokémon gets a nickname; never answer No at the prompt
   unique: true                  # no two Pokémon in a run share a nickname (boxed and fainted ones included)
   theme: null                   # optional naming theme as plain text (a word or a paragraph); null = Claude picks
+watchdog:
+  goals_without_progress: 25    # after this many goals with no new map, badge, catch or flag, results say "consider ask_user"

@@ -219,7 +219,8 @@ def test_death_once_per_personality(env):
     party = [mon(1, 1, hp=20), mon(2, 10, hp=20)]
     dead = [mon(1, 1, hp=0), mon(2, 10, hp=20)]
     eng.after("battle_turn", {}, {}, st("battle", party=party, enemy=[mon(9, 30)]),
-              st("battle", party=dead, enemy=[mon(9, 30)]), [], s)
+              st("battle", party=dead, enemy=[mon(9, 30)]),
+              [{"id": "e000900", "type": "faint", "data": {"personality": 1}}], s)
     eng.after("battle_turn", {}, {}, st("battle", party=dead), st("battle", party=dead), [], s)
     d = s.of("death")
     assert len(d) == 1 and d[0][3] == "death" and d[0][1]["personality"] == 1
@@ -239,11 +240,15 @@ def test_whiteout_ends_run(env):
     assert eng.check("get_state", {}, st()) is None
 
 
+def faints(*pers):
+    return [{"id": f"e9{p:05d}", "type": "faint", "data": {"personality": p}} for p in pers]
+
+
 def test_continue_with_penalty_logs_whiteout_only(env):
     eng, s = make_engine(env, whiteout="continue_with_penalty"), Sink()
     party = [mon(1, 1, hp=20), mon(2, 10, hp=20)]
     dead = [mon(1, 1, hp=0), mon(2, 10, hp=0)]
-    eng.after("battle_turn", {}, {}, st("battle", party=party), st("battle", party=dead), [], s)
+    eng.after("battle_turn", {}, {}, st("battle", party=party), st("battle", party=dead), faints(1, 2), s)
     assert s.of("whiteout") and s.of("run_end")  # nothing owned is alive
     assert "run_over" in eng.check("walk_to", {}, st())
     assert "run_over" in eng.check("travel_to", {}, st())
@@ -263,18 +268,22 @@ def test_penalty_whiteout_continues_when_owned_mon_alive(env):
 def test_all_owned_dead_ends_run_under_penalty(env):
     eng, s = make_engine(env, whiteout="continue_with_penalty"), Sink()
     two = [mon(1, hp=20), mon(2, 10, hp=20)]
-    eng.after("battle_turn", {}, {}, st("battle", party=two), st("battle", party=[mon(1, hp=0), mon(2, 10, hp=20)]), [], s)
+    eng.after("battle_turn", {}, {}, st("battle", party=two), st("battle", party=[mon(1, hp=0), mon(2, 10, hp=20)]),
+              faints(1), s)
     assert not s.of("run_end")
-    eng.after("battle_turn", {}, {}, st("battle", party=two), st("battle", party=[mon(1, hp=20), mon(2, 10, hp=0)]), [], s)
+    eng.after("battle_turn", {}, {}, st("battle", party=two), st("battle", party=[mon(1, hp=20), mon(2, 10, hp=0)]),
+              faints(2), s)
     assert len(s.of("run_end")) == 1
 
 
 def test_all_party_dead_ends_run_even_when_revived(env):
     eng, s = make_engine(env), Sink()
     two = [mon(1, hp=20), mon(2, 10, hp=20)]
-    eng.after("battle_turn", {}, {}, st("battle", party=two), st("battle", party=[mon(1, hp=0), mon(2, 10, hp=20)]), [], s)
+    eng.after("battle_turn", {}, {}, st("battle", party=two), st("battle", party=[mon(1, hp=0), mon(2, 10, hp=20)]),
+              faints(1), s)
     assert not s.of("run_end")
-    eng.after("battle_turn", {}, {}, st("battle", party=two), st("battle", party=[mon(1, hp=20), mon(2, 10, hp=0)]), [], s)
+    eng.after("battle_turn", {}, {}, st("battle", party=two), st("battle", party=[mon(1, hp=20), mon(2, 10, hp=0)]),
+              faints(2), s)
     assert len(s.of("run_end")) == 1 and s.of("run_end")[0][1]["why"] == "all party Pokémon dead"
     eng.after("walk_to", {}, {}, st(party=two), st(party=two), [], s)
     assert len(s.of("run_end")) == 1
@@ -397,3 +406,62 @@ def test_use_item_rules_dead_banned_repel_and_rare_candy_cap(env):
     assert capped and "level cap 15" in capped
     assert eng.check("use_item", {"item": "Rare Candy", "slot": 1, "allow_over_cap": True}, st(party=[mon(5, 1, 15)])) is None
     assert make_engine(env).check("use_repel", {}, state) is None
+
+
+def test_death_cause_event_is_the_faint_id(env):
+    eng, s = make_engine(env), Sink()
+    party, dead = [mon(1, 1, hp=20), mon(2, 10, hp=20)], [mon(1, 1, hp=0), mon(2, 10, hp=20)]
+    events = [{"id": "e000007", "type": "faint", "data": {"personality": 2}},
+              {"id": "e000009", "type": "faint", "data": {"personality": 1}}]
+    eng.after("battle_turn", {}, {}, st("battle", party=party, enemy=[mon(9, 30)]),
+              st("battle", party=dead, enemy=[mon(9, 30)]), events, s)
+    assert s.of("death")[0][1]["cause_event"] == "e000009"
+
+
+def test_death_waits_in_battle_for_the_faint_event(env):
+    """The call that saw HP 0 may end before the "fainted!" page: the death follows the faint, linked to it."""
+    eng, s = make_engine(env), Sink()
+    party, dead = [mon(1, 1, hp=20), mon(2, 10, hp=20)], [mon(1, 1, hp=0), mon(2, 10, hp=20)]
+    battle = lambda p: st("battle", party=p, enemy=[mon(9, 30)])  # noqa: E731
+    eng.after("battle_turn", {}, {}, battle(party), battle(dead), [], s)
+    assert not s.of("death")
+    eng.after("battle_turn", {}, {}, battle(dead), battle(dead),
+              [{"id": "e000042", "type": "faint", "data": {"personality": 1}}], s)
+    assert s.of("death")[0][1]["cause_event"] == "e000042" and len(s.of("death")) == 1
+    eng.after("battle_turn", {}, {}, battle(dead), battle(dead), [], s)
+    assert len(s.of("death")) == 1
+
+
+def test_death_written_at_battle_end_without_a_faint_event(env):
+    eng, s = make_engine(env), Sink()
+    party, dead = [mon(1, 1, hp=20), mon(2, 10, hp=20)], [mon(1, 1, hp=0), mon(2, 10, hp=20)]
+    eng.after("battle_turn", {}, {}, st("battle", party=party, enemy=[mon(9, 30)]),
+              st("battle", party=dead, enemy=[mon(9, 30)]), [], s)
+    eng.after("battle_turn", {}, {}, st("battle", party=dead), st("overworld", party=dead), [], s)
+    d = s.of("death")
+    assert len(d) == 1 and d[0][1]["cause_event"] is None
+
+
+def test_deferred_death_is_written_when_the_party_is_wiped_or_the_battle_ends_in_the_call(env):
+    for tail in ("whiteout", "whole_party", "battle_end_heal"):
+        eng, s = make_engine(env), Sink()
+        party = [mon(1, 1, hp=20), mon(2, 10, hp=20)]
+        if tail == "whiteout":
+            dead = [mon(1, 1, hp=0), mon(2, 10, hp=0)]
+            ev, after = [], st("battle", party=dead)
+        elif tail == "whole_party":
+            ev, after = [], st("battle", party=[mon(1, 1, hp=0), mon(2, 10, hp=0)])
+        else:                                   # the battle ended in this call and the party was healed at once
+            ev = [{"id": "e1", "type": "battle_end", "data": {"outcome": "unknown"}}]
+            after = st("overworld", party=[mon(1, 1, hp=0), mon(2, 10, hp=20)])
+        eng.after("battle_turn", {}, {}, st("battle", party=party), after, ev, s)
+        d = s.of("death")
+        assert d and d[0][1]["cause_event"] is None and d[0][1]["unknown"] == ["cause_event"], tail
+
+
+def test_death_of_a_mon_healed_in_the_call_that_closes_the_battle(env):
+    eng, s = make_engine(env), Sink()
+    ev = [{"id": "e1", "type": "battle_end", "data": {"outcome": "unknown"}}]
+    eng.after("heal_at_center", {}, {}, st("battle", party=[mon(1, 1, hp=0), mon(2, 10, hp=20)]),
+              st("overworld", party=[mon(1, 1, hp=20), mon(2, 10, hp=20)]), ev, s)
+    assert [c[1]["personality"] for c in s.of("death")] == [1]

@@ -19,7 +19,7 @@ PC_TOOLS = ("pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench")
 BATTLE_TOOLS = ("battle_turn", "catch", "learn_move", "answer_prompt")
 CATCHABLE = ("counts", "shiny", "no_area")
 # battle layer outcome (pipeline/battle/actor.py _outcome) -> encounter_end outcome
-OUTCOMES = {"caught": "caught", "foe_fled": "fled", "won": "fainted", "ran": "ran", "lost": "lost"}
+OUTCOMES = {"caught": "caught", "foe_fled": "fled", "won": "fainted", "ran": "ran", "lost": "lost", "unknown": "unknown"}
 
 
 def _load(path: Path):
@@ -194,10 +194,17 @@ class RulesEngine:
         party = list(getattr(after, "party", None) or [])
         lost_battle = any(e.get("type") == "battle_end" and (e.get("data") or {}).get("outcome") == "lost"
                           for e in events or [])
-        for m in party:
+        # a battle that ended in this call: a mon that was at 0 HP when the call began may already be healed
+        pool = party + (list(getattr(before, "party", None) or []) if had_battle_end else [])
+        for m in pool:
             if hasattr(m, "personality") and m.hp <= 0 and m.personality not in led.dead and not getattr(m, "is_egg", False):
+                cause_event = led.faints.get(m.personality)      # applied above: this call's faints and earlier ones
+                if cause_event is None and getattr(after, "mode", None) not in ("overworld", "dialogue") and not (
+                        had_battle_end or lost_battle or led.run_over or not any(x.hp > 0 for x in party if hasattr(x, "hp"))):
+                    continue          # the battle goes on and the "fainted!" page is still to come: the death follows the faint
                 put("death", {"personality": m.personality, "species": m.species, "nickname": m.nickname,
-                              "level": m.level, "cause": self._cause(before, after)},
+                              "level": m.level, "cause": self._cause(before, after), "cause_event": cause_event,
+                              **({"unknown": ["cause_event"]} if cause_event is None else {})},
                     state=after, shot=True, milestone="death")
         alive = [m for m in party if m.hp > 0]
         if alive:

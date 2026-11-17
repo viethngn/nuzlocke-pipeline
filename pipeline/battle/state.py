@@ -13,8 +13,8 @@ from pipeline.rom.tables import CATEGORIES, TYPE_NAMES, RomTables
 
 Phase = Literal["action_menu", "move_menu", "busy", "prompt", "ended"]
 
-# Battle prompt texts (vanilla/expansion battle strings). Fallback until the yes/no
-# controller signature is learned; matched case-insensitively on text with newlines as spaces.
+# Battle prompt texts (vanilla/expansion battle strings), matched case-insensitively on text with newlines as
+# spaces. They are the only prompt test: the yes_no controller signature idles on text pages too.
 PROMPT_PATTERNS = ("delete a move", "make room for", "stop learning", "use next pok",
                    "change pok", "give a nickname", "nickname to the")
 TEXT_BYTES = 0x100
@@ -51,6 +51,7 @@ class BattleMon:
     nature: str = ""
     ivs: dict = field(default_factory=dict)
     nickname: str = ""
+    personality: int | None = None
 
 
 def _field() -> dict:
@@ -166,7 +167,7 @@ def decode_battle_mon(raw: bytes, lay: dict, tables: RomTables) -> BattleMon | N
         gender=_gender(personality, sp.gender_ratio),
         nature=NATURES[personality % 25],
         ivs={k: (ivs_raw >> (5 * i)) & 31 for i, k in enumerate(IV_KEYS)},
-        nickname=decode_text(raw[lay["nickname"] : lay["nickname"] + 12]),
+        nickname=decode_text(raw[lay["nickname"] : lay["nickname"] + 12]), personality=personality,
     )
 
 
@@ -218,9 +219,8 @@ def read_battle(c: EmuClient, p: Profile, tables: RomTables,
         phase = "move_menu"
     else:
         text_l = " ".join(decode_text(res[5]).split("\n")).lower()
-        yes_no = sigs.get("yes_no")
-        if (yes_no is not None and ctrl0 == yes_no) or any(t in text_l for t in PROMPT_PATTERNS):
-            phase = "prompt"
+        if any(t in text_l for t in PROMPT_PATTERNS) or (text_l.endswith("?") and not text_l.startswith("what will")):
+            phase = "prompt"                                   # a question; same rule as screen.read_screen
         else:
             phase = "busy"
     return BattleState(phase=phase, is_trainer=is_trainer, player=player, foe=foe,

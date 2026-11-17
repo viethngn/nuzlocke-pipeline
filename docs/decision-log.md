@@ -1321,3 +1321,74 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Decision:** With cheated items on a test run: `fish("old_rod")` caught a bite into a Magikarp battle (`method: rod`); fishing text lives only in the text printers, so `gTextPrinters` was recorded in the profile by hand with evidence (no discovery step yet — a new ROM needs one); the Key Items and TM menus are 2×2 grids. `use_repel`, Rare Candy (Lv 11→12) and TM teaching worked; the field "delete a move?" prompt needed a new `field_learn_move`; `nuz discover --only learn_move` now also works on field prompts and recorded `move_forget`, `gMoveForgetCursor` and the yes/no signature. With a TM and the Old Rod in the bag, re-running `--only bag` verified the TM/HM and Key Items pocket names (D-114). `nuz doctor`: 41/41 tools ready.
 - **Cost if wrong / revisit when:** onboarding a new ROM: add a discovery step for `gTextPrinters`. Still unit-only: Good/Super Rod, stones/evolution, PP items, water encounters.
 - **Refs:** pipeline/exec/fishing.py, pipeline/rom/discover/learn_move.py
+
+### D-125 · 2026-11-18 · Chapter split leaves the pipeline; a writer agent owns it
+- **By:** user
+- **Scope:** general; milestone M5
+- **Decision:** A separate writer agent reads the run log and does the chapter cuts, chapter summaries, highlights, script and storytelling. This pipeline delivers only the complete log (events, `cast.json`, screenshots). The event field `chapter` stays `null` here. M5's exit becomes: badge 1 under Nuzlocke rules with a complete log (`nuz check-log` clean).
+- **Why:** the playing agent should focus on playing; story work is a different job.
+- **Supersedes:** the "5-chapter split" in spec §8 (M5 row), §6's chapter bullets and §10 "Chapter cuts made after each badge"; cost-per-chapter in §5.10.
+- **Refs:** docs/superpowers/specs/2026-11-18-m5d-run-log-and-exit-design.md
+
+### D-126 · 2026-11-18 · Key moments logged per hit, by code, inside the battle actor
+- **By:** user (per hit, by code), claude (field details)
+- **Scope:** general; milestone M5d
+- **Decision:** The battle actor records every hit (move, damage, crit, effectiveness, miss, residual source, HP of both sides) into the `turn` event, and writes detailed `ko` (foe fainted) and `faint` (ours fainted) events with shots, the full state of attacker and target, the preview's prediction and the agent's existing `reason` for that turn. No extra agent call; the agent is never asked to log. Unreadable fields are `null` and listed in `unknown`. `death` keeps its `cause` string and gains `cause_event`.
+- **Why:** the user wants detailed key moments for the cast list and the story, without slowing play or depending on the agent.
+- **Alternatives:** per-turn state diff (misattributes when both sides hit or residual damage finishes a Pokémon); the agent logging moments (slow, gaps).
+- **Refs:** docs/superpowers/specs/2026-11-18-m5d-run-log-and-exit-design.md
+
+### D-127 · 2026-11-18 · Hit tracker: text opens a hit, a settled RAM read closes it
+- **By:** claude
+- **Scope:** general; milestone M5d
+- **Decision:** `pipeline/battle/hits.py` splits each new text page into sentences. "X used Y!" or a residual line ("hurt by poison/burn", sandstorm/hail, recoil, items, Leech Seed) opens a hit with the target's HP from that page's snapshot. Crit, effectiveness, miss and "Hit N time(s)!" pages attach to the open hit. The hit closes on the next move or residual line, on "fainted!", or at the end of the call, using the HP seen on the last attached page (end of call: a fresh read). Damage is the target's HP drop, `0` for a miss or immune, else `null` with `unknown: ["hp"]`. Side comes from text prefixes (Wild/Foe/The opposing) then nickname/species, else `unknown`. A multi-hit volley is one record with `unknown: ["multi_hit_split"]` (the pages show no per-hit HP). Residual hits have `side: "unknown"`, `attacker: null`; the target says who was hurt. A "fainted!" with no hit aimed at that side makes a hit with `source: "other"` and `unknown: ["cause"]`. The same page seen again on the next call is ignored. `BattleMon` gains `personality`; `ko`/`faint` carry it. `death.cause_event` is the id of the matching `faint` in the same call.
+- **Why:** text is the record of what happened; RAM HP is best effort.
+- **Cost if wrong / revisit when:** a ROM prints damage text after the HP drop (residual hp_before would be low, damage null); Seaglass not yet checked live.
+- **Refs:** pipeline/battle/hits.py, pipeline/battle/actor.py, pipeline/run/recorder.py, pipeline/nuzlocke/engine.py
+
+### D-128 · 2026-11-18 · Live check of M5d (run-m5d-test): per-hit attribution and cast do not hold on the real game
+- **By:** claude
+- **Scope:** rom:seaglass-3.0-b9f4d332; milestone M5d
+- **Decision:** Recorded as findings, no code change in this task. Live on Route 102: (1) `battle_turn` stops with `interrupted/choice_prompt` (prompt_kind `yes_no`) on almost every battle text page, because the controller signature `battle_signatures.yes_no` is also the wait-for-text state; each stop closes the call, so the "X used Y!" page and the "fainted!" page land in different calls and every `ko`/`faint` has `attacker: null`, `side: "unknown"`, `damage: null`, `prediction: null`, `reason: null`. (2) Pages that need A ("X fainted!", "Can't escape!") never advance through `battle_turn`: it stalls until the operator presses A. (3) `death` is written when the engine sees HP 0, before the `faint` event, so `cause_event` is `null`. (4) No `battle_end`/`encounter_end` was logged when the end came in a stop that returned `not_my_turn` from the overworld, and no `battle_start`/`encounter` for a battle that began inside `travel_to`. (5) `cast.json` stays empty in a run started from a save (nothing creates entries without catch/gift), so `check-log` flags the party. (6) After "Use next?" yes, no tool selects the next Pokémon (`choose_switch`).
+- **Why:** evidence in roms/seaglass-3.0-b9f4d332/runs/run-m5d-test/events.jsonl (kos e000015, e000090, e000171, e000678; faints e000341, e000812; deaths e000325, e000805).
+- **Cost if wrong / revisit when:** the exit run's log would lack hit detail for key moments; fix before the exit run.
+- **Refs:** pipeline/battle/actor.py (_on_battle, _prompt_stop), pipeline/battle/screen.py, pipeline/battle/hits.py, pipeline/nuzlocke/engine.py
+
+### D-129 · 2026-11-18 · M5d run log: cast, shots, ask_user, watchdog, check-log
+- **By:** claude (builder calls from the approved M5d design)
+- **Scope:** general; milestone M5d
+- **Decision:**
+  - `cast.json` is a pure fold of `events.jsonl`, keyed by personality, rebuilt after each cast-touching call. Gender comes from the species `gender_ratio` and the personality value. Shiny comes from the party Mon. `first_battle` is credited only to the lead and to switch-ins.
+  - An evolution carries `to_species`, read from the party after evolving when the text alone doesn't name it.
+  - Personality is carried on catch, gift, nickname, level_up, move_learned, evolution, ko and faint. Unresolvable → null + `unknown`.
+  - A shot failure keeps the event (`shot: null`, `shot_error`). First-visit map shots are taken per run.
+  - `ask_user` writes a `user_help` event with qid `qNNN` and a shot, and sends a desktop notification through `osascript` with the question as an argv item (never parsed as script). `user_answer` appends to `wiki/wiki/areas/<area>.md` or `rulings.md`.
+  - Watchdog progress means: the first map entry, a badge (the engine emits it), a catch or gift, or `flag_set`. `flag_set` is a diff of `state.flags`, skipping temp flags below 0x20. Every goal counts. The default budget is 25 (`watchdog.goals_without_progress`), and one event is written per crossing.
+  - `nuz check-log` gap kinds:
+    - `battle_without_hits`
+    - `moment_missing_field` (a field is present when it has a value or is listed in `unknown`; `trainer` is required in trainer battles)
+    - `moment_unattributed`
+    - `faint_without_death`
+    - `cast_out_of_step` (party only; state.json has no PC)
+    - `missing_shot_file`
+    - `map_without_first_shot`
+    - `missing_personality`
+    - `unreadable_state`
+    - `unreadable_event_line`
+- **Cost if wrong / revisit when:** trainer/NPC flags at or above 0x20 also count as progress, which can delay the watchdog. A save-started test run always shows `cast_out_of_step`, because it has no catch events.
+- **Refs:** pipeline/run/cast.py, ask.py, check_log.py, recorder.py
+
+### D-130 · 2026-11-18 · Battle flow fixes from the M5d live check
+- **By:** claude
+- **Scope:** general; rom:seaglass-3.0-b9f4d332 (values)
+- **Decision:**
+  - **Prompts:** `battle_signatures.yes_no` (0x0805CC2D in Seaglass) is the battle controller's idle function, not a yes/no box. It matches plain text pages too. Phase `prompt` is now decided by the question text alone: the known prompt patterns, or a trailing "?". A non-question line never gets an A as a prompt answer, and "X fainted!" and "Can't escape!" advance as busy text. `learn_move` keeps its controller check as a "printing finished" gate.
+  - **Switching:** `battle_turn({"switch": slot})` works at the in-battle party menu ("Use next?" and voluntary).
+    - Field discovery now records `sPartyMenuInternal` (in Seaglass, 13 bytes before `gPartyMenuCursor`) and `layouts.PartyMenuInternal.actions` = 15, with evidence.
+    - The cursor is read back after every press, and SHIFT/SEND OUT is chosen by decoded text.
+    - The switch is confirmed by the battler's personality changing, polled for up to 1500 frames with nothing pressed. A refusal gives `failed/trapped`, after one A that is gated on the exact refusal text. No change gives `failed/switch_unconfirmed`.
+  - **Events:** `death` waits for its `faint`, unless the call ends the battle, whites out or empties the party.
+  - **Battle start/end:** `battle_start` and `encounter` are logged even when the battle starts inside travel/find_encounter. A late `battle_end` says `won` only for a wild battle, kos ≥ the opponent count, or win text; otherwise `ran` (from "Got away safely!") or `unknown`.
+  - **Move press:** a move A that gets no refusal text is retried once while the cursor is still on the move (`retried: true` on the result and the `turn` event). A refusal text gives `failed/move_refused` and is never retried. The root cause of the dropped press is unproven: it could not be reproduced in ~100 live move calls.
+- **Cost if wrong / revisit when:** an unknown hack yes/no prompt that doesn't end in "?" would get an A (YES). The trapped path has not been seen live. A 90-frame wait after the party menu opens is a shortcut, since no input-ready signal was found.
+- **Refs:** pipeline/battle/state.py, screen.py, switch.py, actor.py; pipeline/rom/discover/field_menus.py; pipeline/nuzlocke/engine.py

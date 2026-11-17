@@ -25,7 +25,7 @@ BATTLE = ["symbol:gBattleMons", "layout:BattlePokemon", "symbol:gActionSelection
 
 MENUS = ["mode:start_menu", "mode:party_menu", "mode:party_submenu", "symbol:gStartMenuCursor",
          "symbol:gPartyMenuCursor", "symbol:gPartySubmenuCursor", "symbol:sStartMenuActions",
-         "symbol:sPartySubmenuActions", "layout:FieldMenus"]
+         "symbol:sPartySubmenuActions", "layout:FieldMenus"]       # (the field menus; not the battle switch's needs)
 
 PC_NEED = ["mode:pc_storage", "symbol:sBoxCursorArea", "symbol:sBoxCursorPosition", "symbol:sStorage.menuItems",
            "symbol:sChooseBoxMenu.curBox", "layout:PCStorage"]
@@ -77,8 +77,10 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
     "choose": (CORE + DIALOGUE, CORE_OPT),
     "press_buttons": (CORE, CORE_OPT),
     "battle_preview": (CORE + BATTLE, CORE_OPT),
-    "battle_turn": (CORE + BATTLE, CORE_OPT + ["battle_sig:yes_no"]),
-    "answer_prompt": (CORE + BATTLE + ["battle_sig:yes_no"], CORE_OPT),
+    "battle_turn": (CORE + BATTLE, CORE_OPT + ["mode:party_menu", "symbol:gPartyMenuCursor", "symbol:sPartyMenuInternal",
+                                               "symbol:sMenu", "symbol:gWindows", "layout:PartyMenuInternal",
+                                               "layout:FieldMenus"]),      # the optional ones: {"switch": n}
+    "answer_prompt": (CORE + BATTLE, CORE_OPT),
     "catch": (CORE + BATTLE + ["symbol:sb1.bagPokeBalls", "symbol:sb2.encryptionKey", "symbol:gSaveBlock2Ptr",
                                "symbol:gBagPosition.pocket", "symbol:gBagPosition.cursor", "mode:bag",
                                "layout:Bag", "symbol:gBattleTypeFlags"], CORE_OPT),
@@ -94,6 +96,9 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
     "find_item": (["extracted:items"], ["symbol:sb1.flags", "symbol:gSaveBlock2Ptr", "layout:Bag"]),
     "item_info": (["extracted:items"], ["layout:Bag"]),
     "narrate": ([], []),
+    "screenshot": ([], []),
+    "ask_user": ([], []),
+    "user_answer": ([], []),
     "help": ([], []),
 }
 
@@ -156,7 +161,8 @@ PRODUCERS: dict[str, tuple[str, str]] = {
 FIELD = "in the overworld, nothing open (the step presses START, then B back out)"
 for _k in ("mode:start_menu", "mode:party_menu", "mode:party_submenu", "mode:field_bag", "symbol:gStartMenuCursor",
            "symbol:gPartyMenuCursor", "symbol:gPartySubmenuCursor", "symbol:sStartMenuActions",
-           "symbol:sPartySubmenuActions", "symbol:gPlayerAvatar", "layout:PlayerAvatar", "layout:FieldMenus"):
+           "symbol:sPartySubmenuActions", "symbol:sPartyMenuInternal", "layout:PartyMenuInternal",
+           "symbol:gPlayerAvatar", "layout:PlayerAvatar", "layout:FieldMenus"):
     PRODUCERS[_k] = ("field_menus", FIELD)
 for _k in ("symbol:gBattleMons", "layout:BattlePokemon", "symbol:gActionSelectionCursor",
            "symbol:gMoveSelectionCursor", "symbol:gDisplayedStringBattle", "symbol:gBattlerControllerFuncs",

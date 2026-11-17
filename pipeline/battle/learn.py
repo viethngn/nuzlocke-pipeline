@@ -113,7 +113,7 @@ class LearnMixin:
                                  f"forget cursor is {cur}, expected {expect} after {key}; no A pressed")
         names = pend.get("moves") or []
         self._learn_ctx = {"forgot": names[slot] if slot < len(names) else None, "reason": reason,
-                           "learned": new_move}
+                           "learned": new_move, "mon": pend.get("mon")}
         self._tap(call, "A")                      # forget this slot
         gone = self._await(call, lambda s: s.cb2 != p.mode_signatures["move_forget"], HM_REFUSED_FRAMES)
         if gone is None:
@@ -125,5 +125,5 @@ class LearnMixin:
         if self._learn_ctx is not None and r["status"] != "failed":   # "learned" text not seen: still committed
             ctx, self._learn_ctx = self._learn_ctx, None
             r["new_events"].append({"type": "move_learned", "learned": ctx["learned"], "forgot": ctx["forgot"],
-                                    "reason": ctx["reason"]})
+                                    "reason": ctx["reason"], "mon": ctx.get("mon")})
         return r
