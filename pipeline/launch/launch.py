@@ -83,14 +83,14 @@ def ensure_calc_deps() -> None:
         print("warning: npm ci failed; the damage calculator will be unavailable")
 
 
-def start(rom_id: str, run_id: str | None, recover: bool) -> None:
+def start(rom_id: str, run_id: str | None, recover: bool, reason: str | None = None) -> None:
     port = bridge_port()
     if port_in_use(port):
         raise SystemExit(f"port {port} in use: another mGBA/bridge is running (run ./stop.sh)")
     rom = find_rom(rom_id)
     ensure_calc_deps()
-    if recover:
-        print("recovery load not implemented until M5")
+    if recover and not (run_id and reason and reason.strip()):
+        raise SystemExit("--recover needs a run id and --reason TEXT")
 
     SESSION.parent.mkdir(parents=True, exist_ok=True)
     mgba = mgba_binary()
@@ -112,6 +112,15 @@ def start(rom_id: str, run_id: str | None, recover: bool) -> None:
         "started_at": datetime.now().isoformat(timespec="seconds"),
     }))
     print(f"bridge up: {info['title']} {info['code']} frame={info['frame']}")
+    if recover:
+        from pipeline.run.context import run_dir
+        from pipeline.run.saves import recover as do_recover
+
+        client = EmuClient()
+        try:
+            print(f"recovered from {do_recover(client, run_dir(rom_id, run_id), reason)}")
+        finally:
+            client.close()
 
 
 def stop() -> None:
@@ -141,10 +150,11 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("rom_id")
     s.add_argument("run_id", nargs="?")
     s.add_argument("--recover", action="store_true")
+    s.add_argument("--reason", default=None, help="required with --recover; logged in the run")
     sub.add_parser("stop")
     a = p.parse_args(argv)
     if a.cmd == "start":
-        start(a.rom_id, a.run_id, a.recover)
+        start(a.rom_id, a.run_id, a.recover, a.reason)
     else:
         stop()
 

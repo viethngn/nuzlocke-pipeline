@@ -1104,3 +1104,14 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   - `active_run()` reads `.nuz/session.json` and returns None without a session or run id.
 - **Why:** gives the recorder one place to learn the active run, and lets a lost run restart a story as a new attempt.
 - **Refs:** pipeline/run/context.py, pipeline/rom/onboard.py, roms/seaglass-3.0-b9f4d332/runs/run-001/run.json
+
+### D-104 · 2026-11-17 · Save-state policy and operator-only recovery
+- **By:** claude (plan task M5a-4)
+- **Scope:** milestone M5
+- **Decision:**
+  - `pipeline/run/saves.py` `SavePolicy(client, run_dir)` is the recorder's `saves` hook: `goal_start` saves `saves/goal-<eid>.ss0` and keeps the newest 5 (names sort by event id); `battle_start` with kind `trainer` saves `saves/battle-<eid>.ss0` once (never for wild or unknown); `milestone(event_id, kind)` saves `saves/milestone-<kind>-<eid>.ss0` and is never rolled (5b calls it). The event's `save` is the path relative to the run dir. A failed save yields `save: null` and never breaks play. The MCP server builds one per active run.
+  - `nuz recover <rom> <run> [--state FILE] --reason TEXT` loads a state (default: newest `*.ss[0-9]` in `saves/` by mtime, including `stop-*`) and appends a `recovery` event, source `user`, data `{reason, state}`. `--reason` is required (argparse; the function also rejects blank). `./start.sh <rom> <run> --recover --reason "..."` calls the same function once the bridge is up.
+  - No MCP tool may load a state: a test greps `pipeline/mcp_server.py` for `load_state`/`recover`.
+- **Why:** a load is an undo, so only the operator can do it, and it leaves a logged reason; a trainer-battle save is the only point where a bad fight can be retried without redoing a long goal.
+- **Cost if wrong / revisit when:** the trainer save is taken just after the battle starts (the recorder detects it after the goal returns), so it is the intro screen, not before the walk; revisit if that loses too much.
+- **Refs:** pipeline/run/saves.py, pipeline/cli.py, pipeline/launch/launch.py, tests/test_run_saves.py
