@@ -8,7 +8,7 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-CAST_TYPES = ("catch", "gift", "nickname", "level_up", "move_learned", "evolution", "ko", "faint", "death",
+CAST_TYPES = ("battle_start", "catch", "gift", "nickname", "level_up", "move_learned", "evolution", "ko", "faint", "death",
               "pc_deposit", "pc_withdraw", "pc_move", "party_change")
 NATURES = ["Hardy", "Lonely", "Brave", "Adamant", "Naughty", "Bold", "Docile", "Relaxed", "Impish", "Lax", "Timid",
            "Hasty", "Serious", "Jolly", "Naive", "Modest", "Mild", "Quiet", "Bashful", "Rash", "Calm", "Gentle",
@@ -42,7 +42,8 @@ def build_cast(events: list[dict], sprites: dict | None, run: str | None = None)
             "nature": NATURES[d["personality"] % 25], "gender": d.get("gender"), "shiny": d.get("shiny"),
             "met": {"area": ev.get("map_name") or d.get("area_id"), "level": d.get("level"), "ball": d.get("ball"),
                     "event": ev["id"]},
-            "status": "party", "level": d.get("level"), "moves": [], "kos": 0,
+            "status": "party", "level": d.get("level"), "moves": list(d.get("moves") or []), "kos": 0,
+            "unknown": [*d.get("unknown", []), *(["ball"] if d.get("ball") is None else [])],
             "sprites": _sprites(sprites, sp), "moments": []}
         return m
 
@@ -58,6 +59,12 @@ def build_cast(events: list[dict], sprites: dict | None, run: str | None = None)
             if m:
                 moment(m, ev, t, f"{'Caught' if t == 'catch' else 'Received'} {m['nickname'] or m['species']}"
                                  f" at level {d.get('level')}")
+            continue
+        if t == "battle_start":
+            for x in d.get("party") or []:
+                m = members.get(_key(x.get("personality")))
+                if m and not any(k["kind"] == "first_battle" for k in m["moments"]):
+                    moment(m, ev, "first_battle", f"First battle: {d.get('trainer') or d.get('kind') or 'a'} fight")
             continue
         if t == "ko":
             m = members.get(_key((d.get("attacker") or {}).get("personality")))
@@ -89,10 +96,16 @@ def build_cast(events: list[dict], sprites: dict | None, run: str | None = None)
             if mv is not None and mv not in m["moves"]:
                 m["moves"].append(mv)
         elif t == "evolution" and d.get("decision") != "cancel":
-            m["species"] = d.get("to")
-            m["species_history"].append({"species": d.get("to"), "event": ev["id"]})
-            m["sprites"] = _sprites(sprites, d.get("to"))
+            to = d.get("to_species")
+            if to is None:  # a branching evolution: the actor could not name the target
+                m["unknown"].append("species")
+            else:
+                m["species"] = to
+                m["species_history"].append({"species": to, "event": ev["id"]})
+                m["sprites"] = _sprites(sprites, to)
             moment(m, ev, "evolution", f"Evolved from {d.get('from')} into {d.get('to')}")
+        elif t == "faint":
+            moment(m, ev, "faint", "Fainted")
         elif t == "death":
             m["status"] = "dead"
             moment(m, ev, "death", f"Died: {d.get('cause')}")
