@@ -12,6 +12,7 @@ import difflib
 from pipeline.exec.menus import MenuDriver, MenuError
 from pipeline.exec.result import goal_result
 
+LEARN_WORDS = ("delete a move", "make room for", "trying to learn", "stop learning")
 SWAP_WORDS = ("swap", "switch the two", "already holding", "would you like", "make it hold")
 FINISH_POLLS = 40
 
@@ -135,6 +136,9 @@ class ItemsMixin:
         items = self._item_table()
         held = mon.held_item
         name = (items.get(held) or {}).get("name") or f"item {held}"
+        if name.endswith(" Mail"):
+            return goal_result("failed", goal, "mail_unsupported", 0, s,
+                               f"{mon.nickname} holds {name}: taking mail needs 5c-3b (nothing pressed)")
 
         def body(d, res):
             d.open_party()
@@ -215,5 +219,167 @@ class ItemsMixin:
             return res("done", "given", self._state(), item_event={
                 "type": "item_given", "item": name, "item_id": iid, "slot": slot, "personality": mon.personality,
                 **({"replaced": old} if old else {})})
+
+        return self._menu_run(goal, s, body, item=name)
+
+    # -- use_item / use_repel ------------------------------------------------------------------
+    def _mon_by(self, personality):
+        for m in self._state().party:
+            if getattr(m, "personality", None) == personality:
+                return m
+        return None
+
+    def _bag_qty(self, rec: dict) -> int:
+        rows = self._read_bag().get(rec.get("pocket"))
+        return sum(r["qty"] for r in rows if r["id"] == rec["id"]) if isinstance(rows, list) else 0
+
+    def _open_item_menu(self, d: MenuDriver, rec: dict, name: str, what: str) -> None:
+        """Start menu -> BAG -> the item's pocket and position (verified) -> A -> its menu with the cursor on USE -> A."""
+        rows = self._read_bag().get(rec.get("pocket"))
+        pidx = ((self.profile.layouts.get("Bag") or {}).get("pockets") or {}).get(rec.get("pocket"), {}).get("index")
+        if not isinstance(rows, list) or pidx is None:
+            raise MenuError("not_discovered", f"the {rec.get('pocket')} pocket is not readable")
+        index = next(i for i, r in enumerate(rows) if r["id"] == rec["id"])
+        d.open_start()
+        d.select_text("start", "BAG", lambda: d.screen() in ("bag", "field_bag"), "open the bag")
+        d.c.advance(90)
+        d.bag_to(pidx, index, f"find {name}")
+        d.tap("A", 60)                                          # the verified item: opens its menu, selects nothing
+        texts = d.context_entries()
+        cur = d.c.read(d._addr("sMenu") + 2, 1)[0]
+        if "USE" not in texts or texts.index("USE") != cur or texts.count("USE") != 1:
+            raise MenuError("entry_not_found", f"{name}'s menu {texts} has no USE under the cursor ({cur}): {what} stopped")
+        d.press_expect("A", lambda: d.screen() != "field_bag" or d.message() != "", what, retry=False)
+
+    def _scenes(self, d: MenuDriver, allow_evolution: bool, notes: list, *, limit: int = 80):
+        """Leave the menus with B, but watch for the scenes that can follow a use: a learn-move prompt (returned
+        as a hand-over, nothing pressed) and an evolution (advanced only at its own text; B only when the tool was
+        told not to allow it). Returns a hand-over text or None."""
+        for _ in range(limit):
+            d.c.advance(30)
+            sc = d.screen()
+            msg = d.message()
+            if any(w in msg for w in LEARN_WORDS):
+                return msg
+            if sc == "overworld":
+                d.c.advance(30)
+                if d.screen() == "overworld":
+                    return None
+            elif sc == "other":
+                if "is evolving" in msg and not allow_evolution:
+                    d.tap("B", 40)                              # the one B allowed at an evolution: told not to evolve
+                    notes.append("evolution cancelled (allow_evolution=False)")
+                elif "evolved into" in msg or "congratulations" in msg:
+                    d.tap("A", 40)                              # past the result text only
+            else:
+                d.tap("B", 60)
+        raise MenuError("menu_desync", "the menus did not close with B")
+
+    def use_item(self, item: str, slot: int | None = None, move: int | None = None, *,
+                 allow_evolution: bool = True, allow_over_cap: bool = False) -> dict:
+        goal = {"type": "use_item", "item": item, "slot": slot, "move": move}
+        s = self._state()
+        rec, near = self._find_item(item)
+        if rec is None:
+            return goal_result("failed", goal, "unknown_item", 0, s, f"no item {item!r}" + (f"; did you mean {near}" if near else ""))
+        name, iid = rec["name"], rec["id"]
+        if "repel" in name.lower():
+            return goal_result("failed", goal, "use_repel", 0, s, "repels have their own tool: use_repel")
+        tm = rec.get("pocket") == "TM/HM"
+        if not rec.get("field_use") and not tm:
+            return goal_result("failed", goal, "not_usable", 0, s, f"{name} has no field use (nothing pressed)")
+        mon = self._slot(s, slot) if slot is not None else None
+        if mon is None:
+            return goal_result("failed", goal, "needs_slot" if slot is None else "bad_slot", 0, s,
+                               f"{name} is used on a party Pokémon: slot 1..{len(s.party)}")
+        if mon.hp <= 0:
+            return goal_result("failed", goal, "dead", 0, s, f"{mon.nickname} has 0 HP (dead): no item is used on it")
+        needs_move = rec.get("field_use") == 5 or name.startswith("PP ")
+        if needs_move and not (isinstance(move, int) and 0 <= move <= 3):
+            return goal_result("failed", goal, "needs_move", 0, s, f"{name} restores one move's PP: pass move 0-3")
+        if self._bag_qty(rec) < 1:
+            return goal_result("failed", goal, "not_in_bag", 0, s, f"{name} is not in the bag (nothing pressed)")
+        before, qty0 = mon, self._bag_qty(rec)
+        notes: list = []
+        handoff: list = []
+
+        def body(d, res):
+            self._open_item_menu(d, rec, name, f"use {name}")
+            if not d.wait(lambda: d.screen() == "party_menu", 10):
+                raise MenuError("menu_desync", f"USE did not open the party screen for {name}")
+            d.c.advance(90)
+            d.party_cursor_to(slot - 1)
+            d.tap("A", 60)
+            if needs_move:
+                d.c.advance(60)
+                for _ in range(move):
+                    d.tap("Down", 20)
+                d.tap("A", 60)
+            d.wait(lambda: self._changed(before, self._mon_by(mon.personality)) or self._bag_qty(rec) < qty0
+                             or (not allow_evolution and "is evolving" in d.message()), 14)
+            text = d.message()
+            hand = self._scenes(d, allow_evolution, notes)
+            now = self._mon_by(mon.personality) or mon
+            if hand:
+                handoff.append(hand)
+            if not hand and not self._changed(before, now) and self._bag_qty(rec) >= qty0:
+                return res("failed", "no_effect", self._state(), f"the game's response: {text!r} (the item was not used up)")
+            ev = self._use_events(before, now, slot, tm, name)
+            out = res("interrupted" if hand else "done", "learn_move" if hand else "used", self._state(),
+                      hand or None, new_events=ev["new"], item_event=ev["item"], notes=notes,
+                      qty={"before": qty0, "after": self._bag_qty(rec)})
+            if hand:
+                out["prompt"] = {"kind": "learn_move", "text": hand}
+            return out
+
+        return self._menu_run(goal, s, body, item=name)
+
+    def _changed(self, before, now) -> bool:
+        if now is None:
+            return False
+        return any(getattr(before, k, None) != getattr(now, k, None)
+                   for k in ("hp", "status", "level", "species", "moves", "pp"))
+
+    def _use_events(self, before, now, slot: int, tm: bool, name: str) -> dict:
+        p = before.personality
+        new: list[dict] = []
+        if now.species != before.species:
+            new.append({"type": "evolution", "from": before.species, "to": now.species, "slot": slot, "personality": p})
+        if now.level > before.level:
+            new.append({"type": "level_up", "level": now.level, "slot": slot, "personality": p, "species": now.species})
+        learned = [m for m in now.moves if m and m not in before.moves]
+        for m in learned:
+            new.append({"type": "tm_taught" if tm else "move_learned", "move": m, "slot": slot, "personality": p, "item": name})
+        item = {"type": "item_used", "item": name, "slot": slot, "personality": p,
+                "effect": {"hp": [before.hp, now.hp], "level": [before.level, now.level],
+                           "status": [before.status, now.status], "pp": [list(before.pp), list(now.pp)]}}
+        return {"new": new, "item": item}
+
+    def use_repel(self, item: str | None = None) -> dict:
+        goal = {"type": "use_repel", "item": item}
+        s = self._state()
+        bag = self._read_bag()
+        cands = [r for rows in bag.values() if isinstance(rows, list) for r in rows if "repel" in r["name"].lower()]
+        if item:
+            rec, near = self._find_item(item)
+            if rec is None or "repel" not in rec["name"].lower():
+                return goal_result("failed", goal, "not_a_repel", 0, s, f"{item!r} is not a repel" + (f"; did you mean {near}" if near else ""))
+            cands = [r for r in cands if r["id"] == rec["id"]]
+        if not cands:
+            return goal_result("failed", goal, "not_in_bag", 0, s, "no repel in the bag (nothing pressed)")
+        rec = dict(self._item_table()[cands[0]["id"]])
+        name = rec["name"]
+        qty0, notes = self._bag_qty(rec), []
+
+        def body(d, res):
+            self._open_item_menu(d, rec, name, f"use {name}")
+            ok = d.wait(lambda: self._bag_qty(rec) < qty0, 12)
+            text = d.message()
+            hand = self._scenes(d, True, notes)
+            q1 = self._bag_qty(rec)
+            if not ok and q1 >= qty0:
+                return res("failed", "no_effect", self._state(), f"the game's response: {text!r} (the repel was not used up)")
+            return res("done", "used", self._state(), qty={"before": qty0, "after": q1}, notes=notes,
+                       item_event={"type": "repel_used", "item": name, "item_id": rec["id"], "qty_before": qty0, "qty_after": q1})
 
         return self._menu_run(goal, s, body, item=name)

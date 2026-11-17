@@ -74,7 +74,7 @@ class Game:
 
     def sync(self):
         s = self.screen
-        cb2 = {"over": CB_OVER, "start": CB_OVER, "party": CB_PARTY, "sub": CB_PARTY, "bag": CB_BAG}[s]
+        cb2 = {"over": CB_OVER, "start": CB_OVER, "party": CB_PARTY, "sub": CB_PARTY, "bag": CB_BAG}.get(s, CB_BAG)
         struct.pack_into("<II", self.iw, GMAIN - IW, 0, cb2)
         self.iw[LOCK - IW] = 0 if s == "over" else 1
         for i in range(32):

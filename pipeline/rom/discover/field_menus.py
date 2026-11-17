@@ -140,7 +140,8 @@ def _literal_refs(data: bytes, value: int) -> bool:
 
 
 def find_action_lists(ewram: bytes, data: bytes, n: int, required: tuple[str, ...], *,
-                      last: str | None = None, static: bool = False) -> list[tuple[int, int, list[str]]]:
+                      last: str | None = None, static: bool = False,
+                      count_after: bool = False) -> list[tuple[int, int, list[str]]]:
     """``(address, table base, texts)`` for EWRAM runs of ``n`` distinct action ids that index a
     ROM ``{text, func}`` table (a table the code refers to by a literal) and decode to texts that
     contain every ``required`` one, end with ``last`` if given, and are not part of an ascending
@@ -159,6 +160,8 @@ def find_action_lists(ewram: bytes, data: bytes, n: int, required: tuple[str, ..
             if None in texts or not all(r in texts for r in required) or (last is not None and texts[-1] != last):
                 continue
             if static and not _literal_refs(data, EWRAM[0] + i):
+                continue
+            if count_after and ewram[i + n] != n:     # a buffer followed by its own entry count
                 continue
             out.append((EWRAM[0] + i, base, texts))
     return out

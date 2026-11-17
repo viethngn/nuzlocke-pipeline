@@ -210,6 +210,23 @@ def take_item(slot: int, reason: str | None = None) -> dict:
 
 
 @mcp.tool()
+def use_item(item: str, slot: int | None = None, move: int | None = None, allow_evolution: bool = True,
+             allow_over_cap: bool = False, reason: str | None = None) -> dict:
+    """[act] Use a bag item from the field: start menu, BAG, the item, USE, then the party slot (1-6) it applies to. Medicine (potions, status cures, revives), Rare Candy, evolution stones, PP items (`move` 0-3 picks the move) and TMs/HMs (teaches the move). The result is checked in RAM (HP, level, species, moves, PP, bag count); done/used lists `new_events` (level_up, evolution, tm_taught) and `qty`. failed/no_effect when the game used nothing up (its message is in the hint). A move-learn prompt (Rare Candy level-up, TM with four moves) is NOT answered: it returns interrupted/learn_move with the prompt text. An evolution is let through (B is never pressed on an evolution scene unless allow_evolution=False). Refuses (nothing pressed) for a dead or 0-HP Pokemon (revives included), an egg, a banned item, an item not in the bag, and a Rare Candy that would pass the level cap (rule_blocked) unless allow_over_cap=True (logged as a rule_note). Repels use use_repel. Optional `reason` is recorded as a decision event."""
+    args = {"item": item, "slot": slot, "move": move, "allow_evolution": allow_evolution,
+            "allow_over_cap": allow_over_cap, "reason": reason}
+    return _play("use_item", args, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].use_item(
+        item, slot, move, allow_evolution=allow_evolution, allow_over_cap=allow_over_cap))))
+
+
+@mcp.tool()
+def use_repel(item: str | None = None, reason: str | None = None) -> dict:
+    """[act] Use a Repel, Super Repel or Max Repel from the bag (the first one found when `item` is omitted): start menu, BAG, the item, USE. Done/used when one is used up (records `repel_used`); failed/no_effect with the game's message otherwise. Refused (rule_blocked, nothing pressed) when this run's rules forbid repel manipulation (`encounters.repel_manipulation: forbidden`) or the item is banned. Optional `reason` is recorded as a decision event."""
+    args = {"item": item, "reason": reason}
+    return _play("use_repel", args, lambda: _guard(lambda: _get_ctx()[2].use_repel(item)))
+
+
+@mcp.tool()
 def interact(direction: str | None = None, reason: str | None = None) -> dict:
     """[act] Face direction (up/down/left/right, lowercase; default the current facing) and press A on whatever is there, then advance any dialogue until it ends or a prompt opens. Returns {status, reason, ...} with the text seen. Optional `reason` is recorded as a decision event."""
     return _play("interact", {"direction": direction, "reason": reason}, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].interact(direction))))

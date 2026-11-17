@@ -19,7 +19,7 @@ from pipeline.state.reader import read_state
 DIALOGUE_TOOLS = ("interact", "advance_dialog", "choose", "walk_to", "travel_to", "find_encounter", "heal_at_center")
 BATTLE_TOOLS = ("battle_turn", "catch", "learn_move", "answer_prompt")
 BATTLE_HINT_PREFIX = "battle started:"
-MOVE_EVENTS = ("level_up", "move_learned", "evolution")
+MOVE_EVENTS = ("level_up", "move_learned", "evolution", "tm_taught")
 NUMBER_KEYS = ("minPct", "maxPct", "expected_pct", "ko", "hit")
 
 
@@ -399,7 +399,7 @@ class Recorder:
         if tool == "party_order" and out.get("reordered"):
             self._emit("party_reorder", {"from": out.get("from"), "to": out.get("to"),
                                          "personalities": out.get("personalities")}, after, ids=ids)
-        if tool in ("give_item", "take_item") and isinstance(out.get("item_event"), dict):
+        if tool in ("give_item", "take_item", "use_item", "use_repel") and isinstance(out.get("item_event"), dict):
             ev = dict(out["item_event"])
             self._emit(ev.pop("type"), ev, after, ids=ids)
         if tool in BATTLE_TOOLS and out.get("status") in ("done", "interrupted"):
