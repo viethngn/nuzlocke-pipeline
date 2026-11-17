@@ -1345,3 +1345,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** text is the record of what happened; RAM HP is best effort.
 - **Cost if wrong / revisit when:** a ROM prints damage text after the HP drop (residual hp_before would be low, damage null); Seaglass not yet checked live.
 - **Refs:** pipeline/battle/hits.py, pipeline/battle/actor.py, pipeline/run/recorder.py, pipeline/nuzlocke/engine.py
+
+### D-128 · 2026-11-18 · Live check of M5d (run-m5d-test): per-hit attribution and cast do not hold on the real game
+- **By:** claude
+- **Scope:** rom:seaglass-3.0-b9f4d332; milestone M5d
+- **Decision:** Recorded as findings, no code change in this task. Live on Route 102: (1) `battle_turn` stops with `interrupted/choice_prompt` (prompt_kind `yes_no`) on almost every battle text page, because the controller signature `battle_signatures.yes_no` is also the wait-for-text state; each stop closes the call, so the "X used Y!" page and the "fainted!" page land in different calls and every `ko`/`faint` has `attacker: null`, `side: "unknown"`, `damage: null`, `prediction: null`, `reason: null`. (2) Pages that need A ("X fainted!", "Can't escape!") never advance through `battle_turn`: it stalls until the operator presses A. (3) `death` is written when the engine sees HP 0, before the `faint` event, so `cause_event` is `null`. (4) No `battle_end`/`encounter_end` was logged when the end came in a stop that returned `not_my_turn` from the overworld, and no `battle_start`/`encounter` for a battle that began inside `travel_to`. (5) `cast.json` stays empty in a run started from a save (nothing creates entries without catch/gift), so `check-log` flags the party. (6) After "Use next?" yes, no tool selects the next Pokémon (`choose_switch`).
+- **Why:** evidence in roms/seaglass-3.0-b9f4d332/runs/run-m5d-test/events.jsonl (kos e000015, e000090, e000171, e000678; faints e000341, e000812; deaths e000325, e000805).
+- **Cost if wrong / revisit when:** the exit run's log would lack hit detail for key moments; fix before the exit run.
+- **Refs:** pipeline/battle/actor.py (_on_battle, _prompt_stop), pipeline/battle/screen.py, pipeline/battle/hits.py, pipeline/nuzlocke/engine.py

@@ -171,6 +171,18 @@ uv run nuz recover <rom-id> <run-id> --reason "why" [--state saves/<file>]   # d
 
 It loads the state and appends a `recovery` event (source `user`); later events get the next `segment`.
 
+## Run log for the writer agent
+
+A writer agent that cuts chapters and writes the story reads only these files of `roms/<rom-id>/runs/<run-id>/` (the pipeline does no chapter work; `chapter` stays `null`):
+- `events.jsonl`: the complete record, in the event types of "Runs" and "Rules and lookups" plus:
+  - `turn.data.hits`: one record per hit `{turn, side, attacker, move, target, damage, hp_before, hp_after, crit, effectiveness, missed, multi_hit_index, source, text, unknown}`. A field the code could not read is `null` and named in `unknown`.
+  - `ko` (a foe fainted) and `faint` (ours): the closing hit, full state of attacker and target (HP, status, stages, item, ability), `battle_kind`, `trainer`, the preview's `prediction`, the agent's `reason` for that turn, and a `shot`. `death` (rules) carries `cause_event`, the `faint` id.
+  - `screenshot` (tool `screenshot(note)`), `user_help` and `user_answer` (`ask_user` / `user_answer`: the answer is also appended to the ROM's wiki), `watchdog` (budget crossed without a new map, badge, catch or flag), `map_enter` with `first_visit`.
+  - Automatic `shot` fields on `battle_start`, `battle_end`, `catch`, `nickname`, `evolution`, `badge`, `ko`, `faint`, `death`, `user_help` and the first `map_enter` of a map.
+- `cast.json`: one entry per owned Pokémon, folded from the log (catch and gift events create it): nickname, species and evolutions, status `party|benched|dead`, level, moves, KO count, sprite references and `moments` (catch, evolution, KOs, faint/death, first battle) with the event ids. A run started from a save with a party already built (the test runs) has no cast entries for those Pokémon.
+- `shots/`: the PNGs the events point at (local only).
+- `state.json`: the latest snapshot; `uv run nuz check-log <run-id> [--json]` lists what is missing (exit 1 on gaps): a `ko`/`faint` without its fields or shot, a `faint` without a `death`, a battle with a faint but no hits, a first map visit without a shot, a Pokémon without a personality, a state.json party that is not in the cast (or the reverse), unreadable lines.
+
 ## Rules and lookups
 
 With an active run the recorder hands every play tool to the rules engine (`pipeline/nuzlocke/`), which reads `rules.yaml` of the run and writes its own events (source `rules`) into the same `events.jsonl`:
