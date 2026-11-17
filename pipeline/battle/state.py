@@ -219,8 +219,7 @@ def read_battle(c: EmuClient, p: Profile, tables: RomTables,
         phase = "move_menu"
     else:
         text_l = " ".join(decode_text(res[5]).split("\n")).lower()
-        yes_no = sigs.get("yes_no")
-        if (yes_no is not None and ctrl0 == yes_no) or any(t in text_l for t in PROMPT_PATTERNS):
+        if any(t in text_l for t in PROMPT_PATTERNS):          # not the yes_no controller: it idles on text pages too
             phase = "prompt"
         else:
             phase = "busy"
