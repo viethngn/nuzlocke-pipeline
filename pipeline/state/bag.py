@@ -13,6 +13,10 @@ import struct
 
 NOT_DISCOVERED = "not_discovered"
 POCKETS = ("Items", "Poké Balls", "TM/HM", "Berries", "Key Items")
+# pokeemerald-expansion's enum order of gBagPockets (a prior, not the bag screen's tab order)
+ENUM_ORDER = ("Items", "Poké Balls", "TM/HM", "Berries", "Key Items")
+ENTRY = 8                    # struct BagPocket { struct ItemSlot *itemSlots; u8 capacity; } with padding
+SB1_SPAN = 0x10000
 MAX_QTY = 999
 MAX_WINDOW = 0x1000          # bytes read around the anchor while looking for the bag zone
 
@@ -94,34 +98,99 @@ def find_pockets(sb1: bytes, key16: int, items: dict, anchor: int) -> dict[str, 
     return out
 
 
+def pocket_flags(profile) -> dict[str, bool]:
+    """{pocket name: True when its name comes from the table's enum order, not yet seen by contents}."""
+    pockets = (profile.layouts.get("Bag") or {}).get("pockets") or {}
+    return {n: r.get("named_by") != "contents" for n, r in pockets.items()}
+
+
 def read_bag(client, profile, items: dict) -> dict[str, list[dict] | str]:
-    """{pocket name: [{id, name, qty}] or "not_discovered"}. SaveBlock pointers and the key are read
-    on every call (they move between sessions). Items whose ``items.json`` pocket is another one are
-    left out of a pocket (its slot count is an upper bound that may reach into unfound pockets)."""
+    """{pocket name: [{id, name, qty}] or "not_discovered"}: the five known names always, plus any
+    ``pocket_<i>``. SaveBlock pointers, the key and (when the profile has ``gBagPockets``) every
+    pocket's pointer are read on every call: they move between sessions. Pockets named only by the
+    table's enum order are reported normally; ``pocket_flags`` says which are unverified."""
     sy = profile.symbols
     pockets = (profile.layouts.get("Bag") or {}).get("pockets") or {}
     need = ("gSaveBlock1Ptr", "gSaveBlock2Ptr", "sb2.encryptionKey")
     if not pockets or any(n not in sy for n in need):
         return {p: NOT_DISCOVERED for p in POCKETS}
     items = _items(items)
-    p1, p2 = client.read_many([(sy["gSaveBlock1Ptr"].addr, 4), (sy["gSaveBlock2Ptr"].addr, 4)])
-    sb1, sb2 = struct.unpack("<I", p1)[0], struct.unpack("<I", p2)[0]
-    names = [n for n in POCKETS if n in pockets]
-    blobs = client.read_many([(sb1 + pockets[n]["offset"], 4 * pockets[n]["slots"]) for n in names]
+    reads = [(sy["gSaveBlock1Ptr"].addr, 4), (sy["gSaveBlock2Ptr"].addr, 4)]
+    tbl = sy.get("gBagPockets")
+    if tbl is not None:
+        reads.append((tbl.addr, tbl.size))
+    got = client.read_many(reads)
+    sb1, sb2 = struct.unpack("<I", got[0])[0], struct.unpack("<I", got[1])[0]
+    live: dict[int, tuple[int, int]] = {}
+    if tbl is not None:
+        for i in range(tbl.size // ENTRY):
+            ptr, cap = struct.unpack_from("<IB", got[2], i * ENTRY)
+            live[i] = (ptr - sb1, cap)
+    where = {}
+    for n, r in pockets.items():
+        where[n] = live.get(r.get("index"), (r["offset"], r["slots"])) if "index" in r else (r["offset"], r["slots"])
+    names = list(where)
+    blobs = client.read_many([(sb1 + where[n][0], 4 * where[n][1]) for n in names]
                              + [(sb2 + sy["sb2.encryptionKey"].addr, 4)])
     key16 = struct.unpack("<I", blobs[-1])[0] & 0xFFFF
-    out: dict[str, list[dict] | str] = {}
-    for n in POCKETS:
-        if n not in pockets:
-            out[n] = NOT_DISCOVERED
-            continue
+    out: dict[str, list[dict] | str] = {p: NOT_DISCOVERED for p in POCKETS}
+    for n in names:
         rows = []
         for item, qty in decode_slots(blobs[names.index(n)], key16):
-            if not item:
-                continue
-            rec = items.get(item)
-            if rec is not None and rec.get("pocket") != n:
-                continue
-            rows.append({"id": item, "name": rec["name"] if rec else f"item {item}", "qty": qty})
+            if item:
+                rec = items.get(item)
+                rows.append({"id": item, "name": rec["name"] if rec else f"item {item}", "qty": qty})
         out[n] = rows
+    return out
+
+
+def _tiles(entries: list[tuple[int, int]]) -> bool:
+    """Do the pocket regions (offset, capacity slots) sit back to back, in some order?"""
+    reg = sorted((o, o + 4 * n) for o, n in entries)
+    return all(reg[i][1] == reg[i + 1][0] for i in range(len(reg) - 1))
+
+
+def find_pocket_table(snap: dict[int, bytes], sb1: int, content: dict[str, int]) -> list[tuple[int, list[tuple[int, int]]]]:
+    """Candidates for ``gBagPockets``: (address, [(SaveBlock1 offset, capacity)]). An entry is a
+    pointer into SaveBlock1 plus a capacity 1..255; the table is a run of them whose regions tile
+    one block and which holds an entry for every content-confirmed pocket offset (at least two)."""
+    want = set(content.values())
+    out = []
+    for base, b in snap.items():
+        def entry(o):
+            if o < 0 or o + ENTRY > len(b):
+                return None
+            ptr, cap = struct.unpack_from("<IB", b, o)
+            if ptr % 4 or not (sb1 <= ptr < sb1 + SB1_SPAN) or not 1 <= cap <= 255:
+                return None
+            return ptr - sb1, cap
+        for o in range(0, len(b) - ENTRY + 1, 4):
+            if entry(o) is None or entry(o - ENTRY) is not None:
+                continue
+            run, k = [], o
+            while entry(k) is not None:
+                run.append(entry(k))
+                k += ENTRY
+            for n in range(len(run), 1, -1):
+                if _tiles(run[:n]) and len(want) >= 2 and want <= {e[0] for e in run[:n]}:
+                    out.append((base + o, run[:n]))
+                    break
+    return out
+
+
+def name_pockets(table: list[tuple[int, int]], content: dict[str, int]) -> list[dict]:
+    """One record per table entry: {index, name, offset, slots, named_by}. Pockets seen by contents
+    keep their name; the rest take the enum-order name when the confirmed ones agree with it."""
+    by_off = {o: n for n, o in content.items()}
+    agree = all(i < len(ENUM_ORDER) and ENUM_ORDER[i] == by_off[o]
+                for i, (o, _) in enumerate(table) if o in by_off)
+    out = []
+    for i, (o, n) in enumerate(table):
+        if o in by_off:
+            name, how = by_off[o], "contents"
+        elif agree and i < len(ENUM_ORDER) and ENUM_ORDER[i] not in content:
+            name, how = ENUM_ORDER[i], "enum order"
+        else:
+            name, how = f"pocket_{i}", "unnamed"
+        out.append({"index": i, "name": name, "offset": o, "slots": n, "named_by": how})
     return out

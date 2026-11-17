@@ -10,7 +10,8 @@ import struct
 
 from pipeline.emu.client import EmuClient
 from pipeline.rom.discover.core import Found
-from pipeline.state.bag import MAX_WINDOW, find_pockets
+from pipeline.rom.discover.core import EWRAM_IWRAM, snapshot
+from pipeline.state.bag import ENTRY, MAX_WINDOW, find_pocket_table, find_pockets, name_pockets
 
 BAG_PENDING = "layouts.Bag.pockets"
 
@@ -37,5 +38,31 @@ def step_bag_pockets(c: EmuClient, out: Found, items: dict | None) -> bool:
                                     f"SaveBlock1+0x{anchor:X}")
         return False
     out.pending.pop(BAG_PENDING, None)
-    out.layouts.setdefault("Bag", {})["pockets"] = found
+    bag = out.layouts.setdefault("Bag", {})
+    content = {n: r["offset"] for n, r in found.items()}
+    tables = find_pocket_table(snapshot(c, EWRAM_IWRAM), sb1, content)
+    if len(tables) != 1:
+        out.pending["gBagPockets"] = (f"{len(tables)} candidate table(s) of SaveBlock1 pocket pointers holding "
+                                      f"{', '.join(f'{n}@+0x{o:X}' for n, o in content.items())}; pockets kept "
+                                      f"from contents only (slot counts are upper bounds)")
+        bag["pockets"] = found
+        return True
+    addr, table = tables[0]
+    out.pending.pop("gBagPockets", None)
+    named = name_pockets(table, content)
+    out.add("gBagPockets", addr, ENTRY * len(table),
+            f"{len(table)} consecutive 8-byte entries (SaveBlock1 pointer, u8 capacity); regions tile "
+            f"SaveBlock1+0x{min(o for o, _ in table):X}..0x{max(o + 4 * n for o, n in table):X}; entries for "
+            + ", ".join(f"{n} (+0x{o:X}, found by contents)" for n, o in content.items()))
+    pockets = {}
+    for r in named:
+        ev = [f"gBagPockets[{r['index']}] = SaveBlock1+0x{r['offset']:X}, capacity {r['slots']} (exact)"]
+        if r["named_by"] == "contents":
+            ev += found[r["name"]]["evidence"][:1]
+        else:
+            ev.append(f"no item in this pocket yet; named by {r['named_by']} (index {r['index']}); unverified")
+        pockets[r["name"]] = {"index": r["index"], "offset": r["offset"], "slots": r["slots"],
+                              "named_by": r["named_by"], "unverified": r["named_by"] != "contents",
+                              "evidence": ev}
+    bag["pockets"] = pockets
     return True

@@ -13,6 +13,7 @@ SB1, SB2 = 0x02000000, 0x02008000
 PTR1, PTR2 = 0x03000000, 0x03000004
 KEY_OFF, BALLS_OFF = 0xAC, 0x40
 KEY = 0xC110
+TBL = 0x02030000
 
 ITEMS = {
     1: {"id": 1, "name": "Poké Ball", "pocket": "Poké Balls"},
@@ -55,9 +56,19 @@ class Fake:
                 if base <= a and a + n <= base + len(data):
                     out.append(data[a - base: a - base + n])
                     break
-            else:
-                raise AssertionError(f"unmapped read {a:#x}+{n}")
+            else:   # RAM that holds nothing of ours: zeros with whatever overlaps laid over it
+                if not (0x02000000 <= a < 0x02040000 or 0x03000000 <= a < 0x03008000):
+                    raise AssertionError(f"unmapped read {a:#x}+{n}")
+                buf = bytearray(n)
+                for base, data in self.mem.items():
+                    lo, hi = max(a, base), min(a + n, base + len(data))
+                    if lo < hi:
+                        buf[lo - a: hi - a] = data[lo - base: hi - base]
+                out.append(bytes(buf))
         return out
+
+    def set_table(self, entries, sb1=SB1, at=TBL):
+        self.mem[at] = b"".join(struct.pack("<IBxxx", sb1 + o, n) for o, n in entries)
 
     def read(self, a, n):
         return self.read_many([(a, n)])[0]
@@ -155,25 +166,78 @@ def test_no_item_in_zone_is_pending():
 
 
 def test_run_discovery_bag_step_never_asks():
-    fake = Fake(bag_bytes([(13, 2)] + [E_] * 9 + [(1, 5)] + [E_] * 3))
+    fake = Fake(bag_bytes(table_zone()))
+    fake.set_table(TABLE)
     prof = profile()
     out = found_from(prof)
+    out.symbols["sb1.bagPokeBalls"] = Symbol(BALLS_OFF + 24, 4, ["t"])
 
     def ask(q):
         raise AssertionError("bag step must not ask")
 
     run_discovery(fake, ask, "expansion", out, only={"bag"}, items=ITEMS_S)
-    assert set(out.layouts["Bag"]["pockets"]) == {"Items", "Poké Balls"}
+    assert set(out.layouts["Bag"]["pockets"]) == set(POCKETS)
 
 
-def test_read_bag_filters_foreign_pocket_items_and_names():
-    # the Items region is an upper bound; a Berries item inside it is not reported as an Item
-    zone = [(13, 3), (100, 2)] + [E_] * 2 + [(1, 5)] + [E_]
-    fake = Fake(bag_bytes(zone))
-    prof = profile({"Items": {"offset": BALLS_OFF, "slots": 4, "evidence": ["t"]},
-                    "Poké Balls": {"offset": BALLS_OFF + 16, "slots": 2, "evidence": ["t"]}})
+# a bag zone of 13 slots: Items(4) KeyItems(2) Balls(3) TM/HM(2) Berries(2); table order = enum order
+TABLE = [(BALLS_OFF, 4), (BALLS_OFF + 4 * 6, 3), (BALLS_OFF + 4 * 9, 2), (BALLS_OFF + 4 * 11, 2),
+         (BALLS_OFF + 4 * 4, 2)]
+
+
+def table_zone():
+    z = [E_] * 13
+    z[0], z[6] = (13, 3), (1, 5)
+    return z
+
+
+def test_table_gives_every_pocket_exact_and_names_the_rest():
+    fake = Fake(bag_bytes(table_zone()))
+    fake.set_table(TABLE)
+    out = found_from(profile())
+    out.symbols["sb1.bagPokeBalls"] = Symbol(BALLS_OFF + 24, 4, ["t"])
+    assert step_bag_pockets(fake, out, ITEMS_S)
+    pk = out.layouts["Bag"]["pockets"]
+    assert out.symbols["gBagPockets"].addr == TBL and out.symbols["gBagPockets"].size == 40
+    assert {n: (r["offset"] - BALLS_OFF, r["slots"]) for n, r in pk.items()} == {
+        "Items": (0, 4), "Poké Balls": (24, 3), "TM/HM": (36, 2), "Berries": (44, 2), "Key Items": (16, 2)}
+    assert pk["Items"]["named_by"] == pk["Poké Balls"]["named_by"] == "contents"
+    assert pk["Key Items"]["named_by"] == "enum order" and pk["Key Items"]["unverified"] is True
+    assert not pk["Items"]["unverified"]
+    prof = profile()
+    prof.symbols, prof.layouts = out.symbols, out.layouts
     bag = read_bag(fake, prof, ITEMS_S)
+    assert bag["Key Items"] == [] and bag["TM/HM"] == [] and bag["Berries"] == []
     assert bag["Items"] == [{"id": 13, "name": "Potion", "qty": 3}]
+    from pipeline.state.bag import pocket_flags
+    assert pocket_flags(prof)["Key Items"] and not pocket_flags(prof)["Items"]
+
+
+def test_enum_order_disagreement_leaves_pockets_unnamed():
+    table = [TABLE[1], TABLE[0]] + TABLE[2:]            # Balls first: the confirmed entries disagree with the enum
+    fake = Fake(bag_bytes(table_zone()))
+    fake.set_table(table)
+    out = found_from(profile())
+    out.symbols["sb1.bagPokeBalls"] = Symbol(BALLS_OFF + 24, 4, ["t"])
+    assert step_bag_pockets(fake, out, ITEMS_S)
+    pk = out.layouts["Bag"]["pockets"]
+    assert set(pk) == {"Items", "Poké Balls", "pocket_2", "pocket_3", "pocket_4"}
+    assert pk["pocket_2"]["named_by"] == "unnamed"
+
+
+def test_table_pointers_reread_when_savebock1_moves():
+    fake = Fake(bag_bytes(table_zone()))
+    fake.set_table(TABLE)
+    out = found_from(profile())
+    out.symbols["sb1.bagPokeBalls"] = Symbol(BALLS_OFF + 24, 4, ["t"])
+    step_bag_pockets(fake, out, ITEMS_S)
+    prof = profile()
+    prof.symbols, prof.layouts = out.symbols, out.layouts
+    other = 0x02004000
+    fake.mem[other] = bag_bytes(table_zone(), size=0x2000)
+    fake.mem[PTR1] = struct.pack("<I", other)
+    fake.set_table([(o + 8, n) for o, n in TABLE], sb1=other)     # the game rebuilt it, shifted by 8 bytes
+    fake.mem[other] = bag_bytes([E_, E_] + table_zone())
+    assert read_bag(fake, prof, ITEMS_S)["Items"] == [{"id": 13, "name": "Potion", "qty": 3}]
 
 
 def test_key_read_each_call():
