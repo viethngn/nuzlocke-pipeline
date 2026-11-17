@@ -74,3 +74,5 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 ## Layout Bag
 
 - balls_pocket: +0x1
+- pockets.Items: SaveBlock1+0x560, 120 slots (1 non-empty slot(s) from SaveBlock1+0x560, every item in items.json pocket 'Items', quantities 1..999 after XOR with key16 0xF8AA: Potion x1; bag zone SaveBlock1+0x560..0x998 (270 valid slots: empty = item 0 with quantity field == key, or a known item); slot count 120 runs to the next confirmed pocket; an upper bound, pockets with no item in this save are not visible)
+- pockets.Poké Balls: SaveBlock1+0x740, 150 slots (1 non-empty slot(s) from SaveBlock1+0x740, every item in items.json pocket 'Poké Balls', quantities 1..999 after XOR with key16 0xF8AA: Poké Ball x2; bag zone SaveBlock1+0x560..0x998 (270 valid slots: empty = item 0 with quantity field == key, or a known item); slot count 150 runs to the end of the zone; an upper bound, pockets with no item in this save are not visible)

@@ -1,6 +1,6 @@
 """Battle RAM discovery: ``battle_ram`` (gBattleMons and friends), ``bag`` and ``trainer`` steps.
 
-These run only through ``nuz discover <rom> --only battle_ram|bag|trainer``. The pure finders
+These run only through ``nuz discover <rom> --only battle_ram|battle_bag|trainer``. The pure finders
 work on snapshots; the steps drive the client with a handful of button presses and never
 select a move or an item. Struct offsets are discovered by value (Seaglass's structs are newer
 than the expansion 1.9.3 header, whose offset comments are wrong), never copied from a header.
