@@ -1,0 +1,10 @@
+{
+  "story": "pipeline-tests",
+  "attempt": 1,
+  "status": "abandoned",
+  "started": "2026-11-17T12:59:16",
+  "ended": "2026-11-17T13:05:13",
+  "rules_hash": "32f639c49403229432806222b4a4551d36d81ad913e5e5fcaa5ad7854a929d4c",
+  "nickname_theme": null,
+  "purpose": "pipeline live tests (M5b)"
+}

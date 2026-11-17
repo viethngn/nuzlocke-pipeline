@@ -1,3 +1,5 @@
 stories:
 - id: run-001
   title: run-001
+- id: pipeline-tests
+  title: pipeline-tests
