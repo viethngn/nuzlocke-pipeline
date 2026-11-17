@@ -15,7 +15,7 @@ from pipeline.rom.profile import Profile, load_profile, save_profile
 from pipeline.rom.tables import RomTables
 from pipeline.world.rom_image import RomImage
 
-ORDER = ["maps", "trainers", "encounters", "scripts", "learnsets", "story"]
+ORDER = ["maps", "trainers", "encounters", "scripts", "learnsets", "species", "story"]
 
 
 @dataclass
@@ -71,6 +71,8 @@ STEPS["story"] = Step(step_story, deps=["maps", "trainers", "encounters", "scrip
 
 from pipeline.rom.extract.learnsets import step_learnsets  # noqa: E402
 STEPS["learnsets"] = Step(step_learnsets, deps=[])
+from pipeline.rom.extract.species import step_species  # noqa: E402
+STEPS["species"] = Step(step_species, deps=[])
 
 # Finders for tables the steps need: profile key -> (finder, required)
 def _finders() -> dict[str, Callable]:
