@@ -1,0 +1,327 @@
+import json
+from types import SimpleNamespace as NS
+
+import pytest
+import yaml
+
+from pipeline.nuzlocke.engine import RulesEngine
+from pipeline.nuzlocke.ledger import RunLedger
+from pipeline.nuzlocke.rules import load_rules
+
+# species: 1 Bulbasaur line (1,2), 10 Pidgey, 20 Nincada, 21 Shedinja (Nincada evo), 30 Rattata
+EVO_SHED = 0x0D  # placeholder replaced below
+
+
+def _species():
+    from pipeline.rom.evo_methods import EVO_LEVEL_SHEDINJA
+    def sp(name, fam, evos=()):
+        return {"name": name, "family": fam, "evolutions": list(evos), "types": [], "base": {},
+                "abilities": [], "catch_rate": 45}
+    return {
+        "1": sp("Bulbasaur", 1, [{"method": 4, "param": 16, "target": 2}]),
+        "2": sp("Ivysaur", 1),
+        "10": sp("Pidgey", 10),
+        "20": sp("Nincada", 20, [{"method": EVO_LEVEL_SHEDINJA, "param": 20, "target": 21}]),
+        "21": sp("Shedinja", 20),
+        "30": sp("Rattata", 30),
+    }
+
+
+@pytest.fixture
+def env(tmp_path):
+    ext = tmp_path / "extracted"
+    ext.mkdir()
+    (ext / "areas.json").write_text(json.dumps({"areas": [
+        {"id": "route-101", "name": "Route 101", "maps": ["0.16"]},
+        {"id": "route-102", "name": "Route 102", "maps": ["0.17", "1.1"]}]}))
+    (ext / "bosses.json").write_text(json.dumps({"segments": [
+        {"cap": 15}, {"cap": 19}, {"cap": 24}]}))
+    (ext / "species.json").write_text(json.dumps(_species()))
+    run = tmp_path / "run"
+    run.mkdir()
+    (run / "run.json").write_text(json.dumps({"status": "active", "ended": None}))
+    return ext, run
+
+
+def make_engine(env, **rules):
+    ext, run = env
+    (run / "rules.yaml").write_text(yaml.safe_dump(rules))
+    return RulesEngine(run, load_rules(run), ext)
+
+
+def mon(pers, species=1, level=5, hp=20, nick="", shiny=False):
+    return NS(personality=pers, species=species, level=level, hp=hp, max_hp=20, nickname=nick,
+              shiny=shiny, is_egg=False)
+
+
+def st(mode="overworld", map_=(0, 16), party=(), enemy=None, badges=0):
+    return NS(mode=mode, map_group=map_[0], map_num=map_[1], party=list(party), enemy_party=enemy,
+              badges=list(range(1, badges + 1)), frame=1, x=0, y=0)
+
+
+class Sink:
+    def __init__(self):
+        self.calls, self.n = [], 0
+
+    def __call__(self, type_, data, *, state, shot=False, milestone=None):
+        self.n += 1
+        self.calls.append((type_, data, shot, milestone))
+        return f"e{self.n:06d}"
+
+    def types(self):
+        return [c[0] for c in self.calls]
+
+    def of(self, t):
+        return [c for c in self.calls if c[0] == t]
+
+
+PARTY = [mon(100, 1, 5)]
+
+
+def wild(eng, sink, species=10, map_=(0, 16), shiny=False, tool="walk_to", args=None, pers=500, party=PARTY):
+    enemy = [mon(pers, species, 3, shiny=shiny)]
+    before = st(party=party, map_=map_)
+    after = st("battle", map_, party, enemy)
+    ev = {"id": "e9", "type": "battle_start", "data": {"kind": "wild", "opponent": [], "party": []}}
+    return eng.after(tool, args or {}, {}, before, after, [ev], sink)
+
+
+def end(eng, sink, outcome, map_=(0, 16), party=PARTY, after_party=None):
+    before = st("battle", map_, party, [mon(500, 10)])
+    after = st(map_=map_, party=after_party if after_party is not None else party)
+    ev = {"id": "e9", "type": "battle_end", "data": {"outcome": outcome}}
+    return eng.after("battle_turn", {}, {}, before, after, [ev], sink)
+
+
+def test_first_wild_counts_then_area_used(env):
+    eng, s = make_engine(env), Sink()
+    r = wild(eng, s)
+    enc = s.of("encounter")[0][1]
+    assert enc["verdict"] == "counts" and enc["area_id"] == "route-101" and r["verdict"] == "counts"
+    end(eng, s, "won")
+    assert s.of("encounter_end")[0][1]["outcome"] == "fainted"
+    wild(eng, s, species=30)
+    assert s.of("encounter")[1][1]["verdict"] == "area_used"
+
+
+def test_interior_map_belongs_to_area(env):
+    eng, s = make_engine(env), Sink()
+    wild(eng, s, map_=(1, 1))
+    assert s.of("encounter")[0][1]["area_id"] == "route-102"
+
+
+def test_dupe_does_not_use_area(env):
+    eng, s = make_engine(env), Sink()
+    wild(eng, s, species=1)
+    end(eng, s, "caught")
+    wild(eng, s, species=2, map_=(0, 17))
+    assert s.of("encounter")[1][1]["verdict"] == "dupe"
+    wild(eng, s, species=10, map_=(0, 17))
+    assert s.of("encounter")[2][1]["verdict"] == "counts"
+
+
+def test_shiny_overrides_dupes_and_used_area(env):
+    eng, s = make_engine(env), Sink()
+    wild(eng, s, species=1)
+    end(eng, s, "caught")
+    wild(eng, s, species=2, shiny=True)  # dupe and used area
+    assert s.of("encounter")[1][1]["verdict"] == "shiny"
+    assert eng.check("catch", {}, st("battle")) is None
+
+
+def test_separate_fishing_surf(env):
+    eng, s = make_engine(env, encounters={"separate_fishing_surf": True}), Sink()
+    wild(eng, s, species=10)
+    end(eng, s, "won")
+    wild(eng, s, species=30, tool="use_item", args={"item": "Old Rod"})
+    assert s.of("encounter")[1][1]["method"] == "rod"
+    assert s.of("encounter")[1][1]["verdict"] == "counts"
+    end(eng, s, "won")
+    wild(eng, s, species=30, tool="use_item", args={"item": "Old Rod"})
+    assert s.of("encounter")[2][1]["verdict"] == "area_used"
+
+
+def test_no_area(env):
+    eng, s = make_engine(env), Sink()
+    wild(eng, s, map_=(9, 9))
+    e = s.of("encounter")[0][1]
+    assert e["verdict"] == "no_area" and "areas.json" in e["why"]
+    end(eng, s, "won", map_=(9, 9))
+    wild(eng, s, map_=(9, 9))
+    assert s.of("encounter")[1][1]["verdict"] == "no_area"
+
+
+@pytest.mark.parametrize("raw,mapped", [("won", "fainted"), ("ran", "ran"), ("foe_fled", "fled"),
+                                        ("caught", "caught"), ("lost", "ran")])
+def test_encounter_end_outcome_mapped(env, raw, mapped):
+    eng, s = make_engine(env, whiteout="continue_with_penalty"), Sink()
+    wild(eng, s)
+    end(eng, s, raw)
+    assert s.of("encounter_end")[0][1] == {"encounter": "e000001", "outcome": mapped}
+
+
+def test_catch_event_with_milestone(env):
+    eng, s = make_engine(env), Sink()
+    wild(eng, s, species=10, pers=777)
+    end(eng, s, "caught")
+    name, data, shot, ms = s.of("catch")[0]
+    assert ms == "catch" and shot and data["personality"] == 777 and data["encounter"] == "e000001"
+    assert data["family"] == 10 and data["nickname"] is None
+
+
+def test_starter_gift_does_not_count_second_does(env):
+    eng, s = make_engine(env), Sink()
+    eng.after("interact", {}, {}, st(party=[]), st(party=[mon(1, 1)]), [], s)
+    assert s.of("gift")[0][1]["counts"] is False and s.of("gift")[0][1]["why"] == "starter"
+    eng.after("interact", {}, {}, st(party=[mon(1)]), st(party=[mon(1), mon(2, 10)]), [], s)
+    assert s.of("gift")[1][1]["counts"] is True
+    wild(eng, s, species=30, party=[mon(1), mon(2, 10)])
+    assert s.of("encounter")[0][1]["verdict"] == "area_used"
+
+
+def test_gift_in_used_area_and_rule_off(env):
+    eng, s = make_engine(env), Sink()
+    wild(eng, s)
+    end(eng, s, "won")
+    eng.after("interact", {}, {}, st(party=PARTY), st(party=PARTY + [mon(2, 10)]), [], s)
+    g = s.of("gift")[0][1]
+    assert g["counts"] is False and g["why"] == "area already used"
+    eng2, s2 = make_engine(env, encounters={"static_and_gift_count": False}), Sink()
+    eng2.after("interact", {}, {}, st(party=PARTY), st(party=PARTY + [mon(3, 10)]), [], s2)
+    assert s2.of("gift")[0][1]["counts"] is False
+
+
+def test_static_in_used_area(env):
+    eng, s = make_engine(env), Sink()
+    wild(eng, s)
+    wild(eng, s, species=30, tool="interact")
+    assert s.of("encounter")[1][1]["verdict"] == "area_used"
+    eng2, s2 = make_engine(env, encounters={"static_and_gift_count": False}), Sink()
+    wild(eng2, s2)
+    wild(eng2, s2, species=30, tool="interact")
+    assert s2.of("encounter")[1][1]["verdict"] == "counts"
+    assert s2.of("encounter")[1][1]["uses_area"] is False
+
+
+def test_shedinja_own_family(env):
+    eng = make_engine(env)
+    assert eng.families[21] == 21 and eng.families[20] == 20
+    eng2 = make_engine(env, encounters={"shedinja": "evolve_only"})
+    assert eng2.families[21] == eng2.families[20]
+
+
+def test_death_once_per_personality(env):
+    eng, s = make_engine(env), Sink()
+    party = [mon(1, 1, hp=20), mon(2, 10, hp=20)]
+    dead = [mon(1, 1, hp=0), mon(2, 10, hp=20)]
+    eng.after("battle_turn", {}, {}, st("battle", party=party, enemy=[mon(9, 30)]),
+              st("battle", party=dead, enemy=[mon(9, 30)]), [], s)
+    eng.after("battle_turn", {}, {}, st("battle", party=dead), st("battle", party=dead), [], s)
+    d = s.of("death")
+    assert len(d) == 1 and d[0][3] == "death" and d[0][1]["personality"] == 1
+    assert d[0][1]["cause"] == {"opponent": 30}
+    assert not s.of("run_end")
+
+
+def test_whiteout_ends_run(env):
+    eng, s = make_engine(env), Sink()
+    party = [mon(1, 1, hp=20)]
+    dead = [mon(1, 1, hp=0)]
+    eng.after("battle_turn", {}, {}, st("battle", party=party), st("battle", party=dead), [], s)
+    assert "whiteout" in s.types() and s.of("run_end")[0][1]["status"] == "lost"
+    assert json.loads((env[1] / "run.json").read_text())["status"] == "lost"
+    assert "run_over" in eng.check("walk_to", {}, st())
+    assert eng.check("get_state", {}, st()) is None
+
+
+def test_continue_with_penalty_logs_whiteout_only(env):
+    eng, s = make_engine(env, whiteout="continue_with_penalty"), Sink()
+    party = [mon(1, 1, hp=20), mon(2, 10, hp=20)]
+    dead = [mon(1, 1, hp=0), mon(2, 10, hp=0)]
+    eng.after("battle_turn", {}, {}, st("battle", party=party), st("battle", party=dead), [], s)
+    assert s.of("whiteout") and not s.of("run_end")
+    assert eng.check("walk_to", {}, st()) is None
+
+
+def test_all_party_dead_ends_run_even_when_revived(env):
+    eng, s = make_engine(env), Sink()
+    two = [mon(1, hp=20), mon(2, 10, hp=20)]
+    eng.after("battle_turn", {}, {}, st("battle", party=two), st("battle", party=[mon(1, hp=0), mon(2, 10, hp=20)]), [], s)
+    assert not s.of("run_end")
+    eng.after("battle_turn", {}, {}, st("battle", party=two), st("battle", party=[mon(1, hp=20), mon(2, 10, hp=0)]), [], s)
+    assert len(s.of("run_end")) == 1 and s.of("run_end")[0][1]["why"] == "all party Pokémon dead"
+    eng.after("walk_to", {}, {}, st(party=two), st(party=two), [], s)
+    assert len(s.of("run_end")) == 1
+
+
+def test_check_catch(env):
+    eng, s = make_engine(env), Sink()
+    wild(eng, s)
+    assert eng.check("catch", {}, st("battle")) is None  # counts
+    end(eng, s, "won")
+    wild(eng, s, species=30)
+    msg = eng.check("catch", {}, st("battle"))
+    assert msg and "area_used" in msg
+    end(eng, s, "won")
+    # trainer battle
+    ev = {"id": "e50", "type": "battle_start", "data": {"kind": "trainer", "opponent": []}}
+    eng.after("walk_to", {}, {}, st(), st("battle", enemy=[mon(8, 30)]), [ev], s)
+    assert "trainer" in eng.check("catch", {}, st("battle"))
+
+
+def test_check_dupe(env):
+    eng, s = make_engine(env), Sink()
+    wild(eng, s, species=1)
+    end(eng, s, "caught")
+    wild(eng, s, species=2, map_=(0, 17))
+    assert "dupe" in eng.check("catch", {}, st("battle"))
+
+
+def test_badge_rise(env):
+    eng, s = make_engine(env), Sink()
+    eng.after("interact", {}, {}, st(party=PARTY, badges=0), st(party=PARTY, badges=1), [], s)
+    name, data, shot, ms = s.of("badge")[0]
+    assert data == {"badge": 1, "new_cap": 19} and ms == "badge" and shot
+
+
+def test_over_cap_and_warning(env):
+    eng, s = make_engine(env), Sink()
+    party = [mon(1, 1, level=16, nick="Big"), mon(2, 10, level=14, nick="Near"), mon(3, 30, level=5)]
+    r = eng.after("battle_turn", {}, {}, st("battle", party=party), st("battle", party=party), [], s)
+    assert r["cap"] == 15 and r["over_cap"] == ["Big"]
+    assert any("Near" in w for w in r["warnings"]) and not any("Big" in w for w in r["warnings"])
+    r2 = eng.after("walk_to", {}, {}, st(party=party), st(party=party), [], s)
+    assert r2["warnings"] == []
+
+
+def test_ledger_rebuild_matches_live(env):
+    ext, run = env
+    eng, s = make_engine(env), Sink()
+    log = []
+
+    def emit(type_, data, *, state, shot=False, milestone=None):
+        eid = f"e{len(log) + 1:06d}"
+        log.append({"id": eid, "type": type_, "data": data})
+        return eid
+
+    wild(eng, emit, species=1, pers=900)
+    end(eng, emit, "caught")
+    wild(eng, emit, species=10, map_=(0, 17))
+    end(eng, emit, "won", map_=(0, 17))
+    eng.after("battle_turn", {}, {}, st("battle", party=[mon(100, hp=20)]),
+              st("battle", party=[mon(100, hp=0), mon(900, hp=20)]), [], emit)
+    (run / "events.jsonl").write_text("\n".join(json.dumps(e) for e in log) + "\n")
+    rebuilt = RulesEngine(run, eng.rules, ext).ledger
+    live = eng.ledger
+    for attr in ("areas_used", "families_caught", "dead", "nicknames", "run_over", "badges",
+                 "open_encounter", "party_mons", "battle_kind"):
+        assert getattr(rebuilt, attr) == getattr(live, attr), attr
+    assert rebuilt.summary() == live.summary()
+
+
+def test_ledger_from_events_direct():
+    led = RunLedger.from_events([
+        {"id": "e1", "type": "encounter", "data": {"area_key": "a", "uses_area": True, "verdict": "counts"}},
+        {"id": "e2", "type": "encounter_end", "data": {"encounter": "e1", "outcome": "ran"}},
+        {"id": "e3", "type": "death", "data": {"personality": 5}}], {}, {})
+    assert led.areas_used == {"a": "e1"} and led.open_encounter is None and 5 in led.dead
