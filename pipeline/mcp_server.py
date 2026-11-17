@@ -175,11 +175,18 @@ def travel_to(target: str | list[int], avoid_grass: bool = True, reason: str | N
 
 
 @mcp.tool()
-def find_encounter(method: str = "land", max_steps: int = 200, purpose: str | None = None, reason: str | None = None) -> dict:
-    """[act] Look for a wild battle: pace between neighbouring tall-grass / cave encounter tiles of this map (`method="land"`) or surfable water while you are surfing (`"water"`) until a battle starts. Ends done/battle when one begins (then call battle_turn), interrupted on anything else (dialogue, map change, step budget). Rods are not supported yet (fishing needs 5c-3). Refuses with rule_blocked when this area's encounter is already used, unless `purpose="grind"` (battles for experience). Never uses a repel. Optional `reason` is recorded as a decision event."""
-    args = {"method": method, "max_steps": max_steps, "purpose": purpose, "reason": reason}
+def find_encounter(method: str = "land", max_steps: int = 200, purpose: str | None = None, max_casts: int = 20,
+                   reason: str | None = None) -> dict:
+    """[act] Look for a wild battle: pace between neighbouring tall-grass / cave encounter tiles of this map (`method="land"`) or surfable water while you are surfing (`"water"`) until a battle starts. Ends done/battle when one begins (then call battle_turn), interrupted on anything else (dialogue, map change, step budget). Rods (`old_rod`, `good_rod`, `super_rod`, or `rod` for the best you carry) cast up to `max_casts` times (default 20) from the shore you face, like `fish`; water needs you to be surfing (the surf bit of gPlayerAvatar is still a prior: refused as not_discovered while it reads not surfing). Refuses with rule_blocked when this area's encounter is already used, unless `purpose="grind"` (battles for experience). Never uses a repel. Optional `reason` is recorded as a decision event."""
+    args = {"method": method, "max_steps": max_steps, "purpose": purpose, "max_casts": max_casts, "reason": reason}
     return _play("find_encounter", args, lambda: _guard(lambda: _with_battle_hint(
-        _get_ctx()[2].find_encounter(method, max_steps=max_steps, purpose=purpose))))
+        _get_ctx()[2].find_encounter(method, max_steps=max_steps, purpose=purpose, max_casts=max_casts))))
+
+
+@mcp.tool()
+def fish(rod: str = "rod", reason: str | None = None) -> dict:
+    """[act] Cast a rod once from where you stand: `rod` is old_rod, good_rod, super_rod or rod (the best one in your Key Items). Uses the rod from the bag (start menu, BAG, the rod, USE; no registered-item shortcut), after turning to the adjacent water (failed/no_water when none is next to you: walk_to a shore tile; failed/no_rod when you carry none; failed/not_discovered when the Key Items pocket is not discovered). Presses A the moment "Oh! A bite!" shows. Ends done/battle when a wild Pokemon was hooked (then call battle_turn; the encounter's method is the rod), done/no_bite (cast: no_nibble or got_away) otherwise. Not live-verified yet. Optional `reason` is recorded as a decision event."""
+    return _play("fish", {"rod": rod, "reason": reason}, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].fish(rod))))
 
 
 @mcp.tool()

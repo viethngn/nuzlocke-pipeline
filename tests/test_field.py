@@ -134,10 +134,16 @@ def test_step_budget_interrupts():
     assert r["status"] == "interrupted" and r["reason"] == "step_budget" and r["steps"] >= 7
 
 
-def test_rod_is_not_supported():
+def test_rod_methods_delegate_to_fish_with_max_casts():
     sim = Sim(make_world(GRASS))
-    r = sim.find_encounter("old_rod")
-    assert r["status"] == "failed" and r["reason"] == "not_supported" and "5c-3" in r["hint"] and not sim.walks
+    calls = []
+
+    def fish(m):
+        calls.append(m)
+        return {"status": "done", "reason": "no_bite", "method": "old_rod"}
+    sim.fish = fish
+    r = sim.find_encounter("old_rod", max_casts=3)
+    assert calls == ["old_rod"] * 3 and r["reason"] == "max_casts" and r["casts"] == 3 and not sim.walks
 
 
 def test_water_refused_when_not_surfing():

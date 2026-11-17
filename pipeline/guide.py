@@ -23,7 +23,8 @@ GROUPS: dict[str, dict[str, str]] = {
     "act": {
         "walk_to": "walk to a map tile, re-planning around obstacles",
         "travel_to": "go to a place or map tile across maps: warps, routes, Surf/Cut gates; resumes after a battle",
-        "find_encounter": "pace on grass, cave or surfed water until a wild battle starts (not fishing)",
+        "find_encounter": "pace on grass, cave or surfed water, or keep casting a rod, until a wild battle starts",
+        "fish": "cast a rod once at the water next to you (not live-verified yet)",
         "heal_at_center": "go to the nearest Pokemon Center and heal the whole team",
         "party_order": "swap two party slots (set your lead before a boss)",
         "give_item": "give a bag item to a party Pokemon to hold",
@@ -52,7 +53,7 @@ HABITS: list[str] = [
     "Call `species_info` before catching or evolving decisions.",
     "Call `battle_preview` before each battle turn and pick moves by its numbers.",
     "Use `travel_to` for any trip longer than one map; use `walk_to` inside a map.",
-    "Pass `reason` on act tools (`travel_to`, `walk_to`, `find_encounter`, `heal_at_center`, `party_order`, `give_item`, `take_item`, `use_item`, `use_repel`, `interact`, `choose`, `battle_turn`, `catch`, `learn_move`) for real decisions.",
+    "Pass `reason` on act tools (`travel_to`, `walk_to`, `find_encounter`, `heal_at_center`, `fish`, `party_order`, `give_item`, `take_item`, `use_item`, `use_repel`, `interact`, `choose`, `battle_turn`, `catch`, `learn_move`) for real decisions.",
     "Call `heal_at_center` when the team is hurt, before a gym or a long route; never walk on with a fainting-low team.",
     "Heal with `use_item` (a Potion on a hurt Pokemon) instead of walking to a Center when it is cheaper; a fainted Pokemon is dead: never revive it.",
     "Set your lead with `party_order` before a boss or a risky route; check `team` after.",
