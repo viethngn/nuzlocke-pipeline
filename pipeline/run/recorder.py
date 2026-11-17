@@ -629,8 +629,9 @@ class Recorder:
             outcome = "caught"
         elif "got away safely" in self._last_text().lower():
             outcome = "ran"
-        elif self._kos and (bd.get("kind") == "wild" or self._kos >= len(bd.get("opponent") or [None])):
-            outcome = "won"      # a trainer's side needs all its Pokémon down: one ko may precede an unseen white-out
+        elif self._kos and (bd.get("kind") == "wild" or (bd.get("opponent") and self._kos >= len(bd["opponent"]))
+                            or any(w in self._last_text().lower() for w in ("defeated", "for winning"))):
+            outcome = "won"      # a trainer's side needs all its Pokémon down (or the win text): one ko may precede an unseen white-out
         else:
             outcome = None
         data = {"outcome": outcome or "unknown", "late": True}

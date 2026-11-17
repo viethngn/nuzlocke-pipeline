@@ -256,3 +256,15 @@ def test_late_outcome_ran_from_the_text_buffer_and_won_needs_the_whole_trainer_s
     rec._open_battle and rec._battle_data.update(opponent=[{"species": 1}, {"species": 2}])
     _ko(rec)
     assert _finish(rec, cur)["outcome"] == "unknown"
+
+
+def test_late_outcome_on_a_trainer_battle_without_an_opponent_count_is_unknown_unless_the_text_shows_the_win(tmp_path):
+    for sub, text, want in (("a", "", "unknown"), ("b", "Berlioz defeated\\nYoungster Joey!", "won")):
+        (tmp_path / sub).mkdir()
+        rec, d, eng, cur = _drive(tmp_path / sub)
+        rec._trainer = True
+        rec._screen = lambda c, p: NS(is_trainer=True, text="")
+        _enter_battle(rec, cur)
+        rec._battle_data.pop("opponent", None)
+        _ko(rec)
+        assert _finish(rec, cur, text.replace("\\n", "\n"))["outcome"] == want, sub

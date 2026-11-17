@@ -21,7 +21,7 @@ def pm_nodes(sub=(16, 0, 7), ring=(0, 1, 2, 7), stuck=False):
     return {"pm": {"cb2": "party", "text": "Choose a POKéMON.", "cursor": cur, "on": {"A": pick}},
             "sub": {"cb2": "party", "sub": sub, "text": "", "set": {"scur": 0},
                     "cursor": {"name": "scur", "kind": "list", "max": len(sub) - 1}, "on": {"A": entry}},
-            "go": text("Go! BENCHED!", "act2"), "act2": act(None, on={"A": None}),
+            "go": text("Go! BENCHED!", "act2", active=0x33333333), "act2": act(None, on={"A": None}),
             "bad": {"cb2": "party", "text": "", "on": {}}, "over": OVER}
 
 
@@ -97,3 +97,29 @@ def test_trapped_mon_gets_one_a_on_the_refusal_text_and_a_clear_failure():
     assert r["status"] == "failed" and r["reason"] == "trapped", r
     assert f.keys() == ["Down", "Down", "A", "A", "A"] and "B" not in f.keys() and not f.unexpected
     assert f.cur == "act2"
+
+
+def test_refusal_text_after_the_menu_closed_is_not_a_success():
+    n = pm_nodes()
+    n["sub"]["on"]["A"] = lambda f: "late"
+    n["late"] = {"text": "Pebble can't be switched out!", "on": {"A": "act2"}}     # battle screen, battler unchanged
+    f, a, r = run(n, player=bmon(hp=0, personality=HOT))
+    assert r["status"] == "failed" and r["reason"] == "trapped", r
+    assert f.keys() == ["Down", "Down", "A", "A", "A"] and f.cur == "act2"
+
+
+def test_menu_closed_without_the_battler_changing_is_not_a_success_and_presses_nothing():
+    n = pm_nodes()
+    n["go"] = {"text": "Something else entirely", "on": {}}             # no refusal text, no new battler
+    f, a, r = run(n, player=bmon(hp=0, personality=HOT))
+    assert r["status"] == "failed" and r["reason"] == "menu_desync", r
+    assert f.keys() == ["Down", "Down", "A", "A"] and not f.unexpected
+
+
+def test_nothing_is_pressed_after_the_refusal_a():
+    n = pm_nodes()
+    n["sub"]["on"]["A"] = lambda f: "trap"
+    n["trap"] = {"cb2": "party", "text": "", "vartext": "Pebble can't be switched out!", "on": {"A": "next"}}
+    n["next"] = {"text": "Some page nobody knows", "on": {"A": "act2"}}
+    f, a, r = run(n, player=bmon(hp=0, personality=HOT))
+    assert r["reason"] == "trapped" and f.keys().count("A") == 3 and f.cur == "next"

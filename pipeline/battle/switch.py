@@ -21,6 +21,9 @@ CANCEL_SLOT = 7
 SWITCH_TEXTS = ("SHIFT", "SEND OUT")       # the submenu entry that puts the mon in
 WINDOW_BYTES = 12
 SETTLE_FRAMES = 90
+SENT_OUT_POLLS = 40         # x IDLE_STEP frames for the new battler to show in gBattleMons
+IDLE_STEP = 10
+REFUSAL_TEXTS = ("can't be switched out", "prevents switching", "can't switch")
 EWRAM_LO, EWRAM_HI = 0x02000000, 0x02040000
 NEEDS_SYMBOLS = ("gPartyMenuCursor", "sPartyMenuInternal", "sMenu", "gWindows")
 
@@ -141,23 +144,31 @@ class SwitchMixin:
             return fail("menu_desync", "the submenu cursor did not reach the entry; A was not pressed")
         self._tap(call, "A")
         if self._await(call, lambda s: s.mode != "party_menu", 300) is None:
-            msg = " ".join(self._screen().all_text.split())
-            if "trapped" in msg.lower() or "can't be" in msg.lower() or "cannot" in msg.lower() or "no escape" in msg.lower():
+            msg = self._refusal()
+            if msg:
                 return self._trapped(call, msg)
             return fail("menu_desync", "the party menu is still open after choosing the entry; nothing further was pressed")
-        return None
+        # the menu closed: only the battler actually changing confirms the switch (a refusal can show after it closes)
+        for _ in range(SENT_OUT_POLLS):
+            msg = self._refusal()
+            if msg:
+                return self._trapped(call, msg)
+            if self._active_personality() == pers:
+                return None
+            self._wait(call, IDLE_STEP)
+        return fail("menu_desync", "the menu closed but the active Pokémon did not change; nothing further was pressed")
+
+    def _refusal(self) -> str | None:
+        """The decoded refusal text on screen ("X can't be switched out!"), else None."""
+        msg = " ".join(self._screen().all_text.split())
+        return msg if any(p in msg.lower() for p in REFUSAL_TEXTS) else None
 
     def _trapped(self, call, msg: str):
-        """The game refused the switch (a trapping move or ability): A through that text only, then back to the
-        action menu, never B. Reported as failed/trapped."""
-        for _ in range(6):
+        """The game refused the switch (a trapping move or ability). One A, only while the refusal text is still on
+        screen; nothing else is pressed, whatever follows. Reported as failed/trapped."""
+        if self._refusal():
             self._tap(call, "A")
             self._wait(call, 30)
-            scr = self._screen()
-            if scr.mode == "battle" and scr.phase == "action_menu":
-                break
-            if scr.mode == "party_menu":
-                break
         scr = self._screen()
         return self._res(call, "failed", "trapped", self._basic(None, scr),
                          f"the game refused the switch: {msg!r}; nothing further was pressed"
