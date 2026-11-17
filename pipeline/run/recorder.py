@@ -2,16 +2,18 @@
 
 Recording never changes the tool's own result fields; it only adds `event_ids` (and `record_error` when the
 recording itself failed). `saves` is an optional hook object (Task 4): `checkpoint(kind, event_id) -> str | None`
-is called just before a goal_start / battle_start event is written and its return value becomes the event's `save`.
+is called as `checkpoint(event_type, event_id, kind=None)` (kind = wild|trainer for battle_start) just before a goal_start / battle_start event is written and its return value becomes the event's `save`.
 """
 
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from pipeline.run.events import EventLog, RunLocked
 from pipeline.run.state import snapshot_from, write_state
+from pipeline.battle.screen import read_screen
 from pipeline.state.reader import read_state
 
 DIALOGUE_TOOLS = ("interact", "advance_dialog", "choose", "walk_to")
@@ -49,10 +51,11 @@ def _party_ids(state) -> list:
 
 
 class Recorder:
-    def __init__(self, client, profile, tables, run, *, extracted=None, saves=None, reader=None, log=None):
+    def __init__(self, client, profile, tables, run, *, extracted=None, saves=None, reader=None, log=None, screen_reader=None):
         self.client, self.profile, self.tables, self.run = client, profile, tables, run
         self.saves = saves
         self._reader = reader or read_state
+        self._screen = screen_reader or read_screen
         self.extracted = extracted if extracted is not None else (load_extracted(run.rom_id) if run else {})
         self.log = log
         self._visited: set | None = None
@@ -75,7 +78,7 @@ class Recorder:
                 return m.get("mapsec_name")
         return None
 
-    def _emit(self, type, data, state=None, *, source="tracker", shot=False, kind=None, ids=None, **kw) -> str:
+    def _emit(self, type, data, state=None, *, source="tracker", shot=False, kind=None, battle_kind=None, ids=None, **kw) -> str:
         log = self.log
         eid = log.next_id()
         extra = {}
@@ -88,7 +91,7 @@ class Recorder:
             extra["shot"] = self._shot(eid)
         if kind and self.saves is not None:
             try:
-                extra["save"] = self.saves.checkpoint(kind, eid)
+                extra["save"] = self.saves.checkpoint(kind, eid, kind=battle_kind)
             except Exception:  # noqa: BLE001 - a save failure must not lose the event
                 extra["save"] = None
         eid = log.append(type, data, source=source, **{k: v for k, v in extra.items() if v is not None})
@@ -112,6 +115,20 @@ class Recorder:
             return st
         except Exception:  # noqa: BLE001
             return None
+
+    def _battle_kind(self, out) -> tuple[str | None, str | None]:
+        """(kind, trainer) of the battle that just began: kind from gBattleTypeFlags, trainer from the intro text."""
+        kind = None
+        try:
+            t = self._screen(self.client, self.profile).is_trainer
+            kind = None if t is None else ("trainer" if t else "wild")
+        except Exception:  # noqa: BLE001
+            pass
+        m = re.search(r"([A-Z][^\n]*?) would like to battle", " ".join(_lines(out.get("text") or out.get("hint"))))
+        trainer = m.group(1).strip() if m else None
+        if kind is None and trainer:
+            kind = "trainer"
+        return kind, trainer
 
     def _write_state(self, state, goal, last_id) -> None:
         if state is None:
@@ -224,8 +241,11 @@ class Recorder:
                      if hasattr(m, "species")] if after is not None else []
             party = [{"species": m.species, "level": m.level, "hp": m.hp, "max_hp": m.max_hp}
                      for m in (before.party if before is not None else []) if hasattr(m, "species")]
-            self._emit("battle_start", {"opponent": enemy, "party": party}, after, shot=True, ids=ids,
-                       kind="battle_start")
+            bkind, trainer = self._battle_kind(out)
+            data = {"kind": bkind, "opponent": enemy, "party": party}
+            if trainer:
+                data["trainer"] = trainer
+            self._emit("battle_start", data, after, shot=True, ids=ids, kind="battle_start", battle_kind=bkind)
         if tool in BATTLE_TOOLS and out.get("status") in ("done", "interrupted"):
             self._emit("turn", {"tool": tool, "action": args.get("action", {k: v for k, v in args.items() if k != "reason"}),
                                 "preview": self._preview, "text": out.get("hint") or out.get("text"),
