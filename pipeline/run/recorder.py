@@ -396,6 +396,12 @@ class Recorder:
             hp = out.get("party_hp") or {}
             self._emit("heal", {"where": "pokemon_center", "party_before": hp.get("before"),
                                 "party_after": hp.get("after")}, after, ids=ids)
+        if tool == "party_order" and out.get("reordered"):
+            self._emit("party_reorder", {"from": out.get("from"), "to": out.get("to"),
+                                         "personalities": out.get("personalities")}, after, ids=ids)
+        if tool in ("give_item", "take_item") and isinstance(out.get("item_event"), dict):
+            ev = dict(out["item_event"])
+            self._emit(ev.pop("type"), ev, after, ids=ids)
         if tool in BATTLE_TOOLS and out.get("status") in ("done", "interrupted"):
             self._emit("turn", {"tool": tool, "action": args.get("action", {k: v for k, v in args.items() if k != "reason"}),
                                 "preview": self._preview, "text": out.get("hint") or out.get("text"),

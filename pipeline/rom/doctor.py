@@ -23,6 +23,10 @@ BATTLE = ["symbol:gBattleMons", "layout:BattlePokemon", "symbol:gActionSelection
           "battle_sig:action_menu", "battle_sig:move_menu", "table:species", "table:moves", "table:abilities",
           "table:items", "table:type_chart"]
 
+MENUS = ["mode:start_menu", "mode:party_menu", "mode:party_submenu", "symbol:gStartMenuCursor",
+         "symbol:gPartyMenuCursor", "symbol:gPartySubmenuCursor", "symbol:sStartMenuActions",
+         "symbol:sPartySubmenuActions", "layout:FieldMenus"]
+
 # tool -> (required, optional). One place; tests/test_doctor.py checks every registered MCP tool has an entry.
 TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
     "get_state": (CORE, CORE_OPT + DIALOGUE),
@@ -35,6 +39,11 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
                        CORE_OPT + ["extracted:items", "extracted:areas", "extracted:maps",
                                    "extracted:script_events", "symbol:sb1.flags", "mechanics:badge_flags",
                                    "layout:Bag"]),
+    "party_order": (CORE + DIALOGUE + MENUS, CORE_OPT),
+    "take_item": (CORE + DIALOGUE + MENUS + ["symbol:gStringVar4"], CORE_OPT + ["extracted:items"]),
+    "give_item": (CORE + DIALOGUE + MENUS + ["symbol:gStringVar4", "symbol:gBagPosition", "symbol:gBagPosition.pocket",
+                                             "mode:field_bag", "layout:Bag", "extracted:items", "symbol:gSaveBlock2Ptr",
+                                             "symbol:sb2.encryptionKey"], CORE_OPT),
     "interact": (CORE + MAP + DIALOGUE, CORE_OPT),
     "advance_dialog": (CORE + DIALOGUE, CORE_OPT),
     "choose": (CORE + DIALOGUE, CORE_OPT),
@@ -82,6 +91,7 @@ PRODUCERS: dict[str, tuple[str, str]] = {
     "symbol:sb2.encryptionKey": ("battle_bag", "in a wild battle at the action menu with Poké Balls in the bag"),
     "symbol:gBagPosition.pocket": ("battle_bag", "in a wild battle at the action menu with Poké Balls"),
     "symbol:gBagPosition.cursor": ("battle_bag", "in a wild battle at the action menu with Poké Balls"),
+    "symbol:gBagPosition": ("battle_bag", "in a wild battle at the action menu with Poké Balls"),
     "mode:bag": ("battle_bag", "in a wild battle at the action menu with Poké Balls"),
     "layout:Bag": ("bag", "anytime after battle_bag and `nuz extract` (pure RAM read; put an item in each pocket to verify its name)"),
     "symbol:gBagPockets": ("bag", "anytime after battle_bag and `nuz extract`"),
