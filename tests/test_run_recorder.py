@@ -355,3 +355,11 @@ def test_ko_and_faint_events(tmp_path):
     assert ko["data"]["personality"] == 9 and "battle_kind" in ko["data"]
     assert next(e for e in ev if e["type"] == "turn")["data"]["hits"] == [hit]
 
+
+
+def test_shot_data_trainer_unknown_when_intro_unread(tmp_path):
+    rec, _ = make(tmp_path, [st()])
+    rec._battle_data = {"kind": "trainer", "trainer": None}
+    assert "trainer" in rec._shot_data({}, {"type": "ko", "unknown": []})["unknown"]
+    rec._battle_data = {"kind": "trainer", "trainer": "X"}
+    assert "unknown" not in rec._shot_data({}, {"type": "ko"})

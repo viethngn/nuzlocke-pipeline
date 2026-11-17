@@ -596,8 +596,11 @@ class Recorder:
         row = next((r for r in (self._preview or {}).get("mine") or []
                     if isinstance(r, dict) and move and str(r.get("name") or r.get("move") or "").casefold() == move), None)
         sd = self._battle_data or {}
-        return {**{k: v for k, v in ev.items() if k != "type"}, "battle_kind": sd.get("kind"),
-                "trainer": sd.get("trainer"), "prediction": row, "reason": args.get("reason")}
+        out = {**{k: v for k, v in ev.items() if k != "type"}, "battle_kind": sd.get("kind"),
+               "trainer": sd.get("trainer"), "prediction": row, "reason": args.get("reason")}
+        if sd.get("kind") == "trainer" and sd.get("trainer") is None:  # the intro text was not read
+            out["unknown"] = [*out.get("unknown", []), "trainer"]
+        return out
 
     def _battle_visible(self, tool, out, before, after) -> bool:
         if after is not None and after.mode == "battle":
