@@ -1085,3 +1085,10 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   - **5d story output and exit:** 5-chapter split, chapter summaries, `cast.json`, location shots, `ask_user`, progress watchdog, then the badge-1 exit run.
 - **Why:** Each later part writes events into 5a. The rules need the lookups. The badge-1 exit needs movement and upkeep. The chapter split needs a played segment. The user asked for structured item information (ball modifiers, X items, shop sources).
 - **Refs:** spec §5.7, §5.8, §5.10, §6, §8 (M5); D-073, D-086, D-089, D-093
+
+### D-102 · 2026-11-17 · Screenshots stay local; a later export bundles them with chapters
+- **By:** user
+- **Scope:** general, milestone M5
+- **Decision:** Run screenshots (`runs/*/shots/`) stay git-ignored. A later export (5d or M7) bundles the ones a chapter uses. Event logs, `state.json`, `run.json` and `stories.yaml` are tracked.
+- **Why:** About 2,000 shots per run would add 20–40 MB to git history per run. The comic writer and the UI only need the shots a chapter cites.
+- **Refs:** D-092 (this is a size choice, not a legal one); docs/superpowers/specs/2026-11-17-m5a-run-log-design.md
