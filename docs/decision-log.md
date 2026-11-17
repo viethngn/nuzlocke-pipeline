@@ -1209,3 +1209,37 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** each was found by a task review or the live check.
 - **Cost if wrong / revisit when:** 5c should read key items for rods/HMs and feed battle context into the catch preview.
 - **Refs:** pipeline/nuzlocke/engine.py, pipeline/nuzlocke/lookups.py, pipeline/run/recorder.py, roms/seaglass-3.0-b9f4d332/runs/run-m5b-test/
+
+### D-113 · 2026-11-17 · M5c is split in three; 5c-1 gives the agent read access to bag, team and PC first
+- **By:** user (approved), claude (proposal)
+- **Scope:** milestone M5 (supersedes the 5c line of D-101)
+- **Decision:** 5c-1 is read-only lookups: `bag(pocket?)`, `team()`, `pc(box?)`, a full bag for `item_info`/`find_item`, and `bag`/`team`/`pc` blocks in `state.json`. 5c-2 is travel (world graph with HM gating, `travel_to`, recomputed area order, `find_encounter`, `heal_at_center`). 5c-3 is menu drivers played like a player, checking RAM after each press (PC deposit/withdraw/move, graveyard and benching, never release; give/take held items; use items and TMs/HMs; reorder the party; naming screen; mart; grind helper to the cap), each change an event checked by the rules engine.
+- **Why:** the user pointed out the agent could not see its bag, team details or PC, and did not know which lookups existed; every later decision depends on reading these.
+- **Refs:** docs/superpowers/specs/2026-11-17-m5c1-know-your-stuff-design.md
+
+### D-114 · 2026-11-17 · Bag pockets come from the game's own pocket table
+- **By:** claude (review fix), user (warning about pockets)
+- **Scope:** general; rom:seaglass-3.0-b9f4d332 (values)
+- **Decision:**
+  - The three pocket numberings (the item's `pocket` field, SaveBlock1 array order, bag-screen tab order) are kept apart and never converted by arithmetic. HMs are in TM/HM, rods in Key Items.
+  - Discovery step `bag` (pure RAM, now in the default run) finds `gBagPockets` (EWRAM, 5 × {SaveBlock1 pointer, capacity}) by requiring two entries to point at pockets confirmed by their contents. Seaglass: index 0 Items +0x560 ×80, 1 Poké Balls +0x740 ×20, 2 TM/HM +0x790 ×70, 3 Berries +0x8A8 ×60, 4 Key Items +0x6A0 ×40; the regions tile SaveBlock1+0x560..0x998 exactly, physically ordered Items, Key Items, Balls, TM/HM, Berries (the vanilla order). Pockets named only by the enum order are `unverified` until an item of that pocket is seen there. A first version that sized pockets by the gap to the next one gave upper bounds and was replaced.
+  - The old interactive step `bag` is renamed `battle_bag`.
+  - `read_bag` re-reads SaveBlock1, the table pointers and the encryption key on every call.
+- **Cost if wrong / revisit when:** re-run `nuz discover <rom> --only bag` once the save holds a TM/HM, a Berry and a Key Item to verify those names.
+- **Refs:** pipeline/rom/discover/bag.py, pipeline/state/bag.py
+
+### D-115 · 2026-11-17 · PC storage and boxed Pokémon levels/stats
+- **By:** claude
+- **Scope:** general; rom:seaglass-3.0-b9f4d332 (values)
+- **Decision:** Discovery step `storage` (pure RAM, default run) finds `gPokemonStoragePtr` (Seaglass IWRAM 0x030051C0, right after gSaveBlock2Ptr, confirmed by structure): 14 boxes × 30 × 80 bytes from +4, names at +0x8344 ("BOX1".."BOX14"). Boxed Pokémon get a level from EXP and the species' `growth_rate` (new in species.json, SpeciesInfo +0x15, anchored on 10 species, enum MEDIUM_FAST 0 … SLOW 5) and stats from the standard formula; both matched the live party exactly. `Mon` gains `pp_bonuses` (PP Ups) for max PP. The graveyard is `rules.yaml` `pc.graveyard_box` (default the last box).
+- **Cost if wrong / revisit when:** with no boxed Pokémon, 30×80 and 24×100 fit the same name offset; 80 is the prior. Re-run `--only storage` after boxing a Pokémon to confirm by checksum.
+- **Refs:** pipeline/rom/discover/storage.py, pipeline/state/storage.py
+
+### D-116 · 2026-11-17 · Playing guide, and `nuz doctor` for onboarding
+- **By:** user (asked that the agent know its lookups, and whether all addresses belong in onboarding), claude
+- **Scope:** general
+- **Decision:**
+  - `pipeline/guide.py` is the one source for the MCP server `instructions` and the `help(topic)` tool: tools in groups look / act / speak, habits (check `team`/`bag` before decisions, `area_info` before an encounter, `boss_info` before a boss, `item_info` for unknown items, `reason` on act tools). Every tool docstring starts with its group; a test fails if a registered tool is missing from the guide.
+  - RAM addresses belong in discovery (they exist only in the running game), not in `nuz extract`. Pure-RAM steps that never press or ask run by default; steps needing a game moment stay `--only`.
+  - `nuz doctor <rom> [--json]` lists, per MCP tool, the profile symbols/layouts/signatures it needs, which are present or unverified, and which `nuz discover --only <step>` to run and when. Seaglass now: 20/22 tools ready; `learn_move` and `answer_prompt` need `--only learn_move` at a learn-move prompt.
+- **Refs:** pipeline/guide.py, pipeline/rom/doctor.py, README onboarding
