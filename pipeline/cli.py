@@ -145,7 +145,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--layout", default="expansion", choices=["vanilla", "expansion"])
     p.add_argument("--only", default=None,
                    help="comma list of steps: position,saveblock,location,saveblock2,party,"
-                        "battle,map,objects,dialogue (default: all); plus battle_ram,battle_bag,bag,trainer "
+                        "battle,map,objects,dialogue (default: all); plus battle_ram,battle_bag,bag,storage,trainer "
                         "(only via --only)")
     p.set_defaults(func=cmd_discover)
 

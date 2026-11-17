@@ -153,7 +153,7 @@ def step_dir(c: EmuClient, direction: str) -> None:
 M1_STEPS = ("position", "saveblock", "location", "saveblock2", "party", "battle")
 ALL_STEPS = M1_STEPS + ("map", "objects", "dialogue")
 # Run only through ``--only``; never part of a default full run.
-EXTRA_STEPS = ("battle_ram", "battle_bag", "bag", "trainer", "learn_move", "conditions", "flags")
+EXTRA_STEPS = ("battle_ram", "battle_bag", "bag", "storage", "trainer", "learn_move", "conditions", "flags")
 PENDING_M2 = ["gObjectEvents", "gMapHeader", "gBackupMapLayout"]
 PENDING_NOTES = {
     "gBattleTypeFlags": "pending \u2014 discover during first trainer battle "

@@ -17,6 +17,7 @@
 - PASS Torchic level-up has Scratch and Growl
 - PASS Torchic has TM/HM moves
 - PASS species.json non-empty
+- PASS growth_rate @+0x15 matches 10 known species
 - PASS caps vs ROM: all badge caps equal the ROM table
 - PASS Poké Ball price 200 in the balls pocket
 - PASS Leftovers hold effect LEFTOVERS

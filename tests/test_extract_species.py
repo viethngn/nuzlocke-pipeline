@@ -29,3 +29,14 @@ def test_species_json_bulbasaur_and_pikachu():
     for n in ("pikachu", "raichu", "pichu"):
         for k, _ in _by_name(data, n):
             assert fam[int(k)] == int(pichu_id)
+
+
+@needs_rom
+def test_species_json_growth_rates_on_known_species():
+    data = json.loads((EXTRACTED / "species.json").read_text())
+    want = {"bulbasaur": "medium_slow", "magikarp": "slow", "pikachu": "medium_fast", "lotad": "medium_slow",
+            "wurmple": "medium_fast", "ralts": "slow", "chansey": "fast"}
+    for name, rate in want.items():
+        assert _by_name(data, name)[0][1]["growth_rate"] == rate
+    assert all(v["growth_rate"] in {"medium_fast", "erratic", "fluctuating", "medium_slow", "fast", "slow"}
+               for v in data.values())
