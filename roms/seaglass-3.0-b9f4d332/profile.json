@@ -24,12 +24,26 @@
         "BULBASAUR@0x088f087c IVYSAUR@+0xd0; entry = name - 0x2c; id 0 = entry - stride",
         "table size 1489 (highest id + 1), 502 named species; blank names are unused ids",
         "levelUpLearnset @0x8c, evolutions @0x98: Torchic pointers decode to Scratch,Growl@1 + Ember@6 and a level-16 evolution into the next species; Bulbasaur has Vine Whip",
-        "teachableLearnset @0x90: Torchic pointer to a 0xFFFF-ended move list mostly of TM/HM moves"
+        "teachableLearnset @0x90: Torchic pointer to a 0xFFFF-ended move list mostly of TM/HM moves",
+        "Torchic: frontPic@+0x58 -> 4096 bytes = 2 frames of 64x64; backPic@+0x60 -> 2048; palette@+0x68 and shinyPalette@+0x70 -> 32 bytes, differ; iconSprite@+0x78 is a non-LZ ROM pointer",
+        "female pointers sit at +4 of each pair (frontPicFemale, backPicFemale, paletteFemale, shinyPaletteFemale, iconSpriteFemale): they decode on forms that have them (Combusken front)",
+        "iconPalIndex@+0x86 (low 3 bits): 6 Thumb functions that index the icon palette table 0x0893F0B8 read `ldrb [gSpeciesInfo+k+imm]` at this offset then mask with 7 (lsls 29 / lsrs 29-26); values < 6 on all 502 named species"
       ],
       "fields": {
         "levelUpLearnset": 140,
         "evolutions": 152,
-        "teachableLearnset": 144
+        "teachableLearnset": 144,
+        "frontPic": 88,
+        "frontPicFemale": 92,
+        "backPic": 96,
+        "backPicFemale": 100,
+        "palette": 104,
+        "paletteFemale": 108,
+        "shinyPalette": 112,
+        "shinyPaletteFemale": 116,
+        "iconSprite": 120,
+        "iconSpriteFemale": 124,
+        "iconPalIndex": 134
       }
     },
     "moves": {
@@ -223,6 +237,38 @@
       "addr": "0x000001E1",
       "evidence": [
         "special 0x1e1 follows `setvar 0x8004 species; setvar 0x8005 level; setvar 0x8006 item` in 15 places with 15 distinct species"
+      ]
+    },
+    "icon_palettes": {
+      "addr": 143913144,
+      "stride": 8,
+      "count": 6,
+      "palettes": [
+        138921724,
+        138921756,
+        138921788,
+        138921820,
+        138921852,
+        138921884
+      ],
+      "evidence": [
+        "6 SpritePalette entries {ptr,tag} at 0x0893F0B8, tags 0xDAC0..0xDAC5, each ptr a 32-byte palette"
+      ]
+    },
+    "trainer_pics": {
+      "addr": "0x083CCBC4",
+      "stride": 32,
+      "count": 93,
+      "evidence": [
+        "93 consecutive 32-byte entries (pic ptr, 0x800 | tag<<16, palette ptr, tag) with tags 0..92; each pic decompresses to 0x800 bytes (64x64 4bpp), palette to 32; trainers use pic ids up to 92"
+      ]
+    },
+    "item_icons": {
+      "pic_off": 52,
+      "pal_off": 56,
+      "size": 24,
+      "evidence": [
+        "Poke Ball (id 1) and Potion (id 28) decode to 24x24 with a transparent corner; pic ptr @ name+0x34, palette ptr @ name+0x38 (both LZ77: 288 bytes and up to 32 bytes; short palettes are zero-padded)"
       ]
     }
   },

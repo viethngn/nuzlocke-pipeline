@@ -93,6 +93,17 @@ def cmd_extract(args: argparse.Namespace) -> int:
     return run_extract(args.rom_id, args.only)
 
 
+def cmd_sprites(args: argparse.Namespace) -> int:
+    from pipeline.rom.sprites import export_sprites
+
+    path = export_sprites(args.rom_id)
+    import json
+    c = json.loads(path.read_text())["counts"]
+    print(f"{path}: {c['pokemon']} pokemon, {c['trainers']} trainer pics, {c['items']} items, "
+          f"{c['undecoded']} undecoded entries")
+    return 0
+
+
 def cmd_wiki(args: argparse.Namespace) -> int:
     from pipeline.rom.wiki import ensure_layout
 
@@ -137,6 +148,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("rom_id")
     p.add_argument("--only", nargs="+", default=None, metavar="NAME")
     p.set_defaults(func=cmd_extract)
+
+    p = sub.add_parser("sprites", help="export Pokemon, trainer and item sprites as PNGs "
+                                       "into roms/<id>/extracted/sprites/")
+    p.add_argument("rom_id")
+    p.set_defaults(func=cmd_sprites)
 
     p = sub.add_parser("wiki", help="create roms/<id>/wiki/ (llm-wiki layout) if missing")
     p.add_argument("rom_id")
