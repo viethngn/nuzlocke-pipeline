@@ -16,6 +16,7 @@
 - PASS map scan covered every map: 0 maps failed
 - PASS Torchic level-up has Scratch and Growl
 - PASS Torchic has TM/HM moves
+- PASS species.json non-empty
 - PASS caps vs ROM: all badge caps equal the ROM table
 
 ## Notes
@@ -121,6 +122,10 @@
 - species: 502
 - tm_hm_moves: 68
 - note: teachableLearnset is one list (TM/HM + tutor); tm = teachable in the TM/HM item moves, tutor = the rest
+
+### species.json
+- species: 502
+- families: 266
 
 ### level_caps
 - addr: 0x08690D08
