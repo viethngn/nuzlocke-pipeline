@@ -108,7 +108,7 @@ def test_every_listed_member_counts_for_the_cap():
     g = Sim([low, high], foe_level=20)
     assert g.grind(cap=10)["reason"] == "cap_limit"                          # only the second would pass it
     g2 = Sim([mon(1, level=5, exp=125), mon(2, level=9, exp=990)], foe_level=20)
-    assert g2.grind(cap=10, slots=[1], target_level=6)["reason"] != "cap_limit"   # watched: the first only
+    assert g2.grind(cap=10, slots=[1], target_level=6)["reason"] == "cap_limit"   # unlisted members count too
 
 
 def test_low_hp_returns_before_looking_for_a_battle():
@@ -201,3 +201,22 @@ def test_an_unmappable_move_runs_instead_of_guessing():
     g = Sim([mon(1, moves=(99, 98, 97))])
     r = g.grind(target_level=12, cap=15)
     assert r["status"] == "interrupted" and r["reason"] == "move_unknown" and "run" in g.names() and "move" not in g.names()
+
+
+def test_cap_covers_unlisted_members_even_the_lead():
+    g = Sim([mon(1, level=9, exp=990), mon(2, level=5, exp=125)], foe_level=20)
+    r = g.grind(cap=10, slots=[2], target_level=6)
+    assert r["status"] == "done" and r["reason"] == "cap_limit" and "move" not in g.names()
+
+
+def test_a_switch_in_near_the_cap_is_protected():
+    g = Sim([mon(1, hp=6, mx=30), mon(2, level=9, exp=990)], foe_level=20)
+    g.enemy = mon(900, level=20, species=2)
+    out = g._grind_battle([g.party[0]], 10, {"steps": 0})     # the bench member would pass the cap: no switch, no attack
+    assert out[:2] == ("done", "cap_limit") and "switch" not in g.names() and "move" not in g.names()
+
+
+def test_unknown_projection_runs():
+    g = Sim([mon(1, level=9, exp=900)], species={})
+    r = g.grind(cap=15, target_level=12)
+    assert r["reason"] == "cap_unknown" and "run" in g.names() and "move" not in g.names()

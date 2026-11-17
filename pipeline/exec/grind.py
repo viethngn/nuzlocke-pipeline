@@ -170,7 +170,6 @@ class GrindMixin:
         hint = (r.get("hint") or "").lower()
         if "would like to battle" in hint or self._is_trainer():
             return ("interrupted", "trainer_battle", "a trainer battle started: grind stops (the battle is yours to play)")
-        checked = False
         for _ in range(MAX_TURNS):
             if r["status"] == "done" and r["reason"] in BATTLE_END:
                 return None
@@ -183,13 +182,15 @@ class GrindMixin:
             if foe is None:
                 r = self.battle_turn({"advance": True})
                 continue
-            if not checked:
-                checked = True
-                over, top = self._would_pass(listed, foe, cap)
-                if over:
-                    rr = self.battle_turn({"run": True})
-                    state["steps"] += rr.get("steps", 0)
-                    return ("done", "cap_limit", f"a KO would take a listed Pokémon to Lv. {top}, over the cap {cap}: ran")
+            # every living battler can gain EXP (a switch changes who fights), so project over the whole current party each turn
+            over, top = self._would_pass([m for m in st.party if hasattr(m, "level") and hasattr(m, "hp") and m.hp > 0
+                                          and not getattr(m, "is_egg", False)], foe, cap)
+            if over is not False:
+                rr = self.battle_turn({"run": True})
+                state["steps"] += rr.get("steps", 0)
+                if over is None:
+                    return ("done", "cap_unknown", "cannot project the level cap (exp_yield/growth_rate missing): ran")
+                return ("done", "cap_limit", f"a KO would take a party member to Lv. {top}, over the cap {cap}: ran")
             lead = st.party[0]
             if self._frac(lead) < DANGER_HP:
                 alt = next((i for i, m in enumerate(st.party) if i and hasattr(m, "hp") and m.hp > 0 and self._frac(m) >= HEALTHY_HP

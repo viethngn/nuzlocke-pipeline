@@ -141,3 +141,26 @@ def test_cheats_are_not_an_mcp_tool():
     from pipeline import mcp_server
     names = {t.name for t in mcp_server.mcp._tool_manager.list_tools()}
     assert not any("cheat" in n or n in ("give_item_cheat", "set_money", "heal_party") for n in names)
+
+
+def test_give_item_verifies_the_written_slot():
+    c, p = Client(), profile()
+    c.write = lambda a, b: c.writes.append((a, b))          # the write does not stick
+    with pytest.raises(dev.DevError, match="slot 0") as e:
+        dev.give_item(c, p, ITEMS, "Potion", 3)
+    assert e.value.data["slot"] == 0 and e.value.data["qty"] == 3
+
+
+def test_a_failed_verification_is_still_logged(session, monkeypatch):
+    import argparse
+    from pipeline import cli
+    from pipeline.emu import client as emu
+    d = session("pipeline-tests", "active")
+    monkeypatch.setattr(emu, "EmuClient", lambda: None)
+    monkeypatch.setattr("pipeline.rom.profile.load_profile", lambda r: None)
+    def boom(*a, **k):
+        raise dev.DevError("verification failed: money reads 1, wrote 2", {"money": 1})
+    monkeypatch.setattr(dev, "set_money", boom)
+    assert cli.cmd_dev(argparse.Namespace(rom_id="rom1", dev_cmd="set-money", amount=2)) == 1
+    ev = json.loads((d / "events.jsonl").read_text().splitlines()[-1])
+    assert ev["type"] == "cheat" and ev["data"]["verified"] is False and "verification failed" in ev["data"]["error"]

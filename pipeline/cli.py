@@ -80,6 +80,8 @@ def cmd_dev(args: argparse.Namespace) -> int:
             out = dev.heal_party(c, prof)
         out["event"] = dev.log_cheat(run, args.dev_cmd, out)
     except dev.DevError as e:
+        if e.data is not None:      # the write happened: it is still on record
+            dev.log_cheat(run, args.dev_cmd, {**e.data, "verified": False, "error": str(e)})
         print(f"refused: {e}")
         return 1
     print(out)
