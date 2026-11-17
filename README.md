@@ -224,6 +224,26 @@ answers what. `tests/test_guide.py` fails if a tool is missing from the guide.
 it needs, which are missing or unverified, and the `nuz discover <rom-id> --only <step>` that fixes each and the game moment
 to run it at. It always exits 0. `bag` and `storage` are pure RAM reads and run in the default `nuz discover`.
 
+## Getting around
+
+Three goal tools (group `[act]`, recorded) move the player across maps and find wild battles. They sit on `walk_to`, so they stop on a battle, dialogue or an unknown prompt; call the same tool again to resume from where you stand.
+
+**World graph.** `uv run nuz extract <rom-id>` writes `extracted/world_graph.json`: per map the walkable regions (land and water) as nodes, and edges for warps, map connections, ledges and gates. A gate is a step the player cannot always take: Surf, Cut, Rock Smash, Waterfall (badge plus the HM in the bag), Strength and Dive (not supported yet), and `flag_clear:<n>` (an object or NPC that a story flag removes). Gates come from the obstacle scripts of the map's objects and from tile behaviour. Story events the map data does not show (boats, scripted blockers without a flag) are not invented.
+
+**Scripted warps.** A `warp` command inside a script (a cutscene or story move) becomes a one-way `script_warp` edge with gate `story`. Travel plans around it and never tries to walk it (a script moves the player there, not a walk). Reach analysis treats it as a story edge.
+
+**Reach-based area order.** `areas.json` has a second ordering next to the level-based one: `first_segment_reach` / `order_reach`, from two passes over the graph, one with story edges (script warps, `flag_clear`) closed and one with them open. `area_info` uses it (`segment_basis: "reach"`). Where the level-based guess and the reach disagree, the area (and the method) carries `segment_conflict: {level, reach, why}`, for example "no path without Surf; a transport the map data doesn't show may exist". Both numbers are shown; nothing is silently dropped.
+
+**places.json.** `extracted/places.json` lists the Pokémon Centers (the nurse object found through the shared heal script) and Marts (interiors whose object script opens a shop). `travel_to` and `heal_at_center` read it.
+
+**`travel_to(target, avoid_grass=True)`.** Targets: a place or area name ("Rustboro City", "route-104"), `"group.num"`, `[group, num]` (arrive on that map), `[group, num, x, y]` (that tile), `"pokemon_center"` / `"mart"` (the nearest one reachable now) or "Rustboro City Pokemon Center" / "... Mart". It plans over the graph with the gates open right now and walks leg by leg. A Cut tree or Surf water on the way is handled with the field-move prompt, answering yes only when the prompt names that move. Result: `{status, reason, legs, grass}`; `grass` says whether tall grass was needed on a leg (with `avoid_grass` it is only used when no other way exists). `failed/no_path` lists the closed gates and why. Interrupts: a battle (`interrupted/battle`: use `battle_turn`), dialogue, a map change that was not the goal, an unknown prompt or the step budget. Calling it again with the same target resumes. `plan_only=True` on the executor (`Executor.travel_to`) plans and returns the legs without pressing anything.
+
+**`find_encounter(method="land", max_steps=200, purpose=None)`.** Paces between two neighbouring encounter tiles of the map (tall grass, cave floor; surfable water for `"water"` while surfing) until a battle starts, then returns `done/battle`; call `battle_turn({"advance": true})` next. The rules engine records the `encounter` as for any wild battle. If the area's encounter is already used it refuses with `rule_blocked` and presses nothing, unless `purpose="grind"` (the battle is then recorded with verdict `area_used` and cannot be caught). It never uses a Repel.
+
+**`heal_at_center()`.** Travels to the nearest Pokémon Center (or starts there if inside one), walks across the counter to the nurse, talks to her, answers yes only to the heal question and presses through to the end. It writes a `heal` event with every party member's HP before and after.
+
+**Not supported yet:** Dive, Strength puzzles, fishing (rods need 5c-3), water encounters until the surfing state is discovered (`find_encounter("water")` fails with `not_discovered`, then `not_surfing` when not on water), and boats or other transport the map data does not show (such areas show a `segment_conflict`).
+
 ## Tests
 
 `uv run pytest` runs the offline suite. `uv run pytest -m live` needs mGBA running with the

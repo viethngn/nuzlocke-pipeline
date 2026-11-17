@@ -168,6 +168,27 @@ def walk_to(x: int, y: int, avoid_grass: bool = True, reason: str | None = None)
 
 
 @mcp.tool()
+def travel_to(target: str | list[int], avoid_grass: bool = True, reason: str | None = None) -> dict:
+    """[act] Travel across maps to `target`: a place name or area id ("Rustboro City", "route-104"), "group.num", [group, num] (arrive on that map) or [group, num, x, y] (that tile); "pokemon_center" / "mart" (the nearest one you can reach) or "Rustboro City Pokemon Center" / "Rustboro City Mart". Plans over the ROM world graph (warps, map connections, ledges and gates) with the gates you can open right now (badge + HM in the bag for Surf, Cut, Rock Smash, Waterfall; story flags), then walks leg by leg with walk_to, using field moves where a gate needs one (it presses yes only when the prompt names the move). Strength puzzles and Dive are not supported yet. Stops early on a battle, dialogue or unexpected prompt: call it again with the same target to resume from where you stand. Returns {status, reason, legs, grass, ...}; failed/no_path names the gates that block the way and why (`closed`); `grass` says whether tall grass was needed on a leg. Optional `reason` is recorded as a decision event."""
+    args = {"target": target, "avoid_grass": avoid_grass, "reason": reason}
+    return _play("travel_to", args, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].travel_to(target, avoid_grass=avoid_grass))))
+
+
+@mcp.tool()
+def find_encounter(method: str = "land", max_steps: int = 200, purpose: str | None = None, reason: str | None = None) -> dict:
+    """[act] Look for a wild battle: pace between neighbouring tall-grass / cave encounter tiles of this map (`method="land"`) or surfable water while you are surfing (`"water"`) until a battle starts. Ends done/battle when one begins (then call battle_turn), interrupted on anything else (dialogue, map change, step budget). Rods are not supported yet (fishing needs 5c-3). Refuses with rule_blocked when this area's encounter is already used, unless `purpose="grind"` (battles for experience). Never uses a repel. Optional `reason` is recorded as a decision event."""
+    args = {"method": method, "max_steps": max_steps, "purpose": purpose, "reason": reason}
+    return _play("find_encounter", args, lambda: _guard(lambda: _with_battle_hint(
+        _get_ctx()[2].find_encounter(method, max_steps=max_steps, purpose=purpose))))
+
+
+@mcp.tool()
+def heal_at_center(reason: str | None = None) -> dict:
+    """[act] Heal the whole team: travel to the nearest Pokemon Center, talk to the nurse across the counter, say yes only to the heal question and press through to the end. Records a `heal` event with every party member's HP before and after. Stops on a battle, dialogue or any prompt it does not know: call it again to resume. Optional `reason` is recorded as a decision event."""
+    return _play("heal_at_center", {"reason": reason}, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].heal_at_center())))
+
+
+@mcp.tool()
 def interact(direction: str | None = None, reason: str | None = None) -> dict:
     """[act] Face direction (up/down/left/right, lowercase; default the current facing) and press A on whatever is there, then advance any dialogue until it ends or a prompt opens. Returns {status, reason, ...} with the text seen. Optional `reason` is recorded as a decision event."""
     return _play("interact", {"direction": direction, "reason": reason}, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].interact(direction))))
@@ -274,6 +295,11 @@ def _live_kwargs(live: str, ex, state) -> dict:
     from pipeline.state.storage import read_storage
 
     c, p, exe = _get_ctx()
+    if live == "area":      # area_info: the TM/HM and Key Items pockets; without a readable bag it answers by badge alone
+        try:
+            return {"bag": read_bag(c, p, ex.items), "bag_flags": pocket_flags(p)}
+        except Exception:  # noqa: BLE001
+            return {}
     if live == "bag":
         return {"contents": read_bag(c, p, ex.items), "flags": pocket_flags(p)}
     tables = _ctx.get("lookup_tables")
@@ -322,7 +348,7 @@ def pc(box: str | None = None) -> dict:
 @mcp.tool()
 def area_info(area: str = "here") -> dict:
     """[look] Reference for an area (id such as "route-102", its name, or "here" for the current map). Read-only, not recorded. Returns its maps, whether its one encounter is used (with a run), and per method (land, water, hidden, old_rod, good_rod, super_rod, rock_smash): `open` (now) or `opens` (what it needs: HM + badge for Surf/Rock Smash, the rod), the species grouped by evolution family with each family's chance %, level range, `new` (family not yet caught) and `odds_new`: the chance % of each family that is still new, renormalised after the dupes clause (empty and `all_caught` when nothing new remains). Also gifts and static Pokemon there. Run-state fields are left out without an active run. Unknown names return {error, did_you_mean}."""
-    return _lookup("area_info", area=area)
+    return _lookup("area_info", live="area", area=area)
 
 
 @mcp.tool()

@@ -1,0 +1,102 @@
+from collections import Counter
+
+import pytest
+
+from pipeline.exec.travel import Nav
+from pipeline.rom.extract.places import heal_evidence, pick_nurse_call
+from pipeline.rom.extract.script import Cmd
+from test_travel import AREAS, GRAPH, NAMES, Sim
+
+
+def cmd(name, *args):
+    return Cmd(0, 0, name, list(args), 1)
+
+
+HEAL = [cmd("lock"), cmd("dofieldeffect", 25), cmd("waitfieldeffect", 25), cmd("special", 0),
+        cmd("incrementgamestat", 15), cmd("end")]
+
+
+def test_heal_evidence_needs_the_whole_sequence():
+    assert heal_evidence(HEAL) == {"field_effect": 25, "special": 0, "gamestat": 15}
+    assert heal_evidence([c for c in HEAL if c.name != "incrementgamestat"]) is None
+    assert heal_evidence([c for c in HEAL if c.name != "waitfieldeffect"]) is None
+    assert heal_evidence([cmd("dofieldeffect", 25), cmd("waitfieldeffect", 26), cmd("special", 0),
+                          cmd("incrementgamestat", 1)]) is None
+
+
+def test_pick_nurse_call_takes_the_most_shared_call_with_the_heal_sequence():
+    calls = {1: [0x10], 2: [0x10], 3: [0x10], 4: [0x10], 5: [0x10, 0x20], 6: [0x20] * 2, 7: [0x30]}
+    counts = Counter({1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 40, 7: 1})
+    walks = {0x10: HEAL, 0x20: [cmd("message", 1), cmd("end")], 0x30: HEAL}
+    t, ev, n = pick_nurse_call(calls, counts, lambda a: walks[a])
+    # 0x20 is the most shared target but has no heal sequence; 0x10 has five objects
+    assert t == 0x10 and n == 5 and ev["special"] == 0
+
+
+def test_pick_nurse_call_needs_enough_nurses():
+    assert pick_nurse_call({1: [0x10]}, Counter({1: 2}), lambda a: HEAL) is None
+
+
+PLACES = [{"kind": "pokemon_center", "map": "0.1", "town": "Oldale Town", "object": {"x": 3, "y": 2, "local_id": 1}},
+          {"kind": "pokemon_center", "map": "0.4", "town": "Cave", "object": {"x": 1, "y": 1, "local_id": 1}},
+          {"kind": "mart", "map": "0.4", "town": "Cave", "object": {"x": 2, "y": 1, "local_id": 2}},
+          {"kind": "mart", "map": "9.9", "town": "Nowhere", "object": {"x": 2, "y": 1, "local_id": 2}}]
+
+
+def nav_with_places():
+    return Nav(GRAPH, map_names=NAMES, areas=AREAS, places=PLACES)
+
+
+@pytest.mark.parametrize("target,maps", [
+    ("pokemon_center", {"0.1", "0.4"}), ("Pokémon Center", {"0.1", "0.4"}),
+    ("Oldale Town Pokémon Center", {"0.1"}), ("oldale town pokemon center", {"0.1"}),
+    ("mart", {"0.4"}), ("Poké Mart", {"0.4"}), ("Cave Mart", {"0.4"})])
+def test_place_targets(target, maps):
+    r = nav_with_places().resolve(target)
+    assert r["maps"] == maps and r["tile"] is None
+
+
+def test_unknown_town_lists_the_towns():
+    r = nav_with_places().resolve("Dewford Town Pokémon Center")
+    assert "error" in r and r["towns"] == ["Cave", "Oldale Town"]
+
+
+def test_no_places_says_so():
+    r = Nav(GRAPH, map_names=NAMES, areas=AREAS).resolve("pokemon_center")
+    assert "error" in r and "places.json" in r["error"]
+
+
+def test_town_names_still_resolve_as_before():
+    assert nav_with_places().resolve("Oldale Town")["maps"] == {"0.0", "0.1"}
+
+
+def test_travel_plans_to_the_nearest_center():
+    sim = Sim()
+    sim._travel_nav = nav_with_places()
+    r = sim.travel_to("pokemon_center", plan_only=True)
+    assert r["status"] == "done" and r["reason"] == "plan_only"
+    assert r["legs"][0]["kind"] == "warp" and r["legs"][0]["to"] == "0.1:0"
+
+
+from pathlib import Path  # noqa: E402
+
+ROM = next(iter((Path(__file__).resolve().parent.parent / "roms").glob("seaglass-*/rom/*.gba")), None)
+
+
+@pytest.mark.skipif(ROM is None, reason="Seaglass ROM not present")
+def test_seaglass_places_from_the_rom():
+    import json
+
+    from pipeline.rom.extract.maps import list_maps
+    from pipeline.rom.extract.places import find_places
+    from pipeline.rom.profile import load_profile
+    from pipeline.world.rom_image import RomImage
+
+    rid = ROM.parent.parent.name
+    prof, rom = load_profile(rid), RomImage(ROM)
+    ev = json.loads((ROM.parent.parent / "extracted" / "script_events.json").read_text())
+    res = find_places(rom, prof, list_maps(rom, prof), ev)
+    centers = [p for p in res["places"] if p["kind"] == "pokemon_center"]
+    assert len(centers) >= 15 and all(p["object"]["local_id"] for p in centers)
+    assert any(p["town"] == "Rustboro City" for p in centers)
+    assert any(p["kind"] == "mart" and p["town"] == "Rustboro City" for p in res["places"])
