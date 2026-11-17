@@ -17,6 +17,11 @@
 - PASS Torchic level-up has Scratch and Growl
 - PASS Torchic has TM/HM moves
 - PASS caps vs ROM: all badge caps equal the ROM table
+- PASS Poké Ball price 200 in the balls pocket
+- PASS Leftovers hold effect LEFTOVERS
+- PASS Choice Band hold effect CHOICE_BAND
+- PASS X Attack battle usage equals X Defense and is non-zero
+- PASS every shop item has a shop source
 
 ## Notes
 
@@ -87,6 +92,20 @@
 ### items
 - table size: 828
 - named: 827
+- items.json entries: 827
+- with a source: 348
+- struct: anchored on the name; the struct starts 0x14 before it, size 0x54 (D-084)
+- field offsets (name-relative): price -0x14, effect_ptr -0xc, hold_effect +0x2a, hold_param +0x2b, importance +0x2c, pocket +0x2d, field_use +0x2e, fling_power +0x30, battle_usage +0x2f
+- hold effects without a name in hold_effects.py: none
+- evidence: price @-0x14: anchors Poké Ball, Great Ball, Master Ball
+- evidence: effect_ptr @-0xc: anchors Potion, Leftovers, Poké Ball
+- evidence: hold_effect @+0x2a: anchors Leftovers, Choice Band, Oran Berry, Potion
+- evidence: hold_param @+0x2b: anchors Leftovers, Quick Claw, Sitrus Berry
+- evidence: importance @+0x2c: anchors Bicycle, Old Rod, Potion, Poké Ball, Leftovers
+- evidence: pocket @+0x2d: anchors Poké Ball, Net Ball, Potion, Tm01, Oran Berry, Bicycle
+- evidence: field_use @+0x2e: anchors Potion, Escape Rope, Heart Scale
+- evidence: fling_power @+0x30: anchors Quick Claw, Macho Brace, Oran Berry
+- evidence: battle_usage @+0x2f: X Attack == X Defense non-zero, Dire Hit differs, Leftovers and Heart Scale 0
 
 ### maps
 - count: 528
