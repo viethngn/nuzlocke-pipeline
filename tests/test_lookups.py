@@ -232,3 +232,11 @@ def test_mcp_area_info_passes_the_live_bag(monkeypatch, ex):
     assert M._live_kwargs("area", ex, None) == {}
     monkeypatch.setattr("pipeline.state.bag.read_bag", lambda c, p, items: 1 / 0)
     assert M._live_kwargs("area", ex, NS()) == {}
+
+
+def test_area_info_shows_the_conflict_next_to_the_segment(ex):
+    out = L.area_info(ex, area="dewford-town")
+    c = out["segment_conflict"]
+    assert c["reach"] == out["first_segment"] and c["level"] == 0 and "no path without" in c["why"]
+    assert out["by_map"][0]["methods"]["land"]["segment_conflict"]["reach"] == out["first_segment"]
+    assert "segment_conflict" not in L.area_info(ex, area="route-102")

@@ -29,6 +29,7 @@ class Reach:
     item_seg: dict[int, int] = field(default_factory=dict)       # item id -> first segment obtainable
     usable_seg: dict[str, int | None] = field(default_factory=dict)   # field move -> first segment usable
     moves_without_item: list[str] = field(default_factory=list)  # moves with a gate but no HM item found
+    node_need: dict[str, frozenset] = field(default_factory=dict)   # node id -> moves on the path that first reached it
 
 
 def _item_sources(events: list[dict]):
@@ -83,6 +84,7 @@ def compute_reach(graph, events: list[dict], segments: list[dict], seeds: set[st
             if n not in reached:
                 reached.add(n)
                 r.node_seg[n] = s
+                r.node_need[n] = frozenset()
                 grew = True
         while q:
             a = q.popleft()
@@ -91,6 +93,7 @@ def compute_reach(graph, events: list[dict], segments: list[dict], seeds: set[st
                     continue
                 reached.add(b)
                 r.node_seg[b] = s
+                r.node_need[b] = r.node_need.get(a, frozenset()) | need
                 grew = True
                 q.append(b)
         return grew
@@ -131,6 +134,24 @@ def _method_seg(method: str, maps: list[str], r: Reach, nodes_by_map: dict[str, 
         got = None if iid is None else r.item_seg.get(iid)
         return None if got is None else max(first, got)
     return first
+
+
+def _gates(method: str, maps: list[str], r: Reach, nodes_by_map: dict[str, list[dict]]) -> list[str]:
+    """The moves on the path to the earliest-reached node `method` uses on `maps` (plus Rock Smash for rocks)."""
+    best = min(((r.node_seg[n["id"]], n["id"]) for k in maps for n in nodes_by_map.get(k, ())
+                if n["id"] in r.node_seg and (method != "water" or n["kind"] == "water")), default=None)
+    need = set(r.node_need.get(best[1], ())) if best else set()
+    if method == "rock_smash":
+        need.add("Rock Smash")
+    return sorted(need)
+
+
+def _conflict(level: int | None, reach: int | None, basis: str, gates: list[str]) -> dict | None:
+    """Reach at least 2 segments later than levels, on a path that needs a gate: show both."""
+    if basis != "reach" or level is None or reach is None or reach - level < 2 or not gates:
+        return None
+    return {"level": level, "reach": reach,
+            "why": f"no path without {', '.join(gates)}; a transport the map data doesn't show may exist"}
 
 
 def _pick(free: int | None, story: int | None, level: int | None) -> tuple[int | None, str]:
@@ -180,6 +201,10 @@ def apply_reach(areas: list[dict], graph, events: list[dict], segments: list[dic
         st = [full.map_seg[k] for k in a["maps"] if k in full.map_seg]
         v, basis = _pick(min(f) if f else None, min(st) if st else None, a["first_segment"])
         a["first_segment_reach"], a["segment_basis"] = v, basis
+        a.pop("segment_conflict", None)
+        c = _conflict(a["first_segment"], v, basis, _gates("land", a["maps"], free, nodes_by_map))
+        if c:
+            a["segment_conflict"] = c
         if basis == "reach+levels":
             reach_levels.append(a["id"])
         elif basis == "levels":
@@ -192,6 +217,10 @@ def apply_reach(areas: list[dict], graph, events: list[dict], segments: list[dic
                                  info.get("available_from_segment"))
                 info["opens_segment_reach"] = v
                 info["opens_basis"] = basis
+                info.pop("segment_conflict", None)
+                c = _conflict(info.get("available_from_segment"), v, basis, _gates(method, keys, free, nodes_by_map))
+                if c:
+                    info["segment_conflict"] = c
     eff = lambda a: a["first_segment_reach"] if a["segment_basis"] != "levels" else a["first_segment"]
     ranked = sorted(areas, key=lambda a: (eff(a), a["first_segment_basis"] == "none",
                                           a["first_segment_level"] or 0, a["mapsec"]))

@@ -263,6 +263,8 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
     out: dict = {"id": aid, "name": a["name"], "maps": a.get("maps"),
                  "first_segment": a["first_segment_reach"] if by_reach else a.get("first_segment"),
                  "segment_basis": a.get("segment_basis") if by_reach else "levels"}
+    if a.get("segment_conflict"):
+        out["segment_conflict"] = a["segment_conflict"]
     if run:
         used = [k for k in ledger.areas_used if k == aid or k.startswith(aid + ":")]
         out["encounter_used"] = bool(used)
@@ -285,6 +287,8 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
             info: dict = {"requires": _requirement_text(reqs) or None,
                           "available_from_segment": reach_seg if reach_seg is not None else enc.get("available_from_segment"),
                           "segment_basis": (enc.get("opens_basis") or "reach") if reach_seg is not None else "levels"}
+            if enc.get("segment_conflict"):
+                info["segment_conflict"] = enc["segment_conflict"]
             live = run or state is not None
             is_open, check, missing = _method_open(m, reqs, badges, bag, bag_flags) if live else (None, "", [])
             if live:

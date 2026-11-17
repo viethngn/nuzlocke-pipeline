@@ -53,6 +53,16 @@ def step_reach(ctx) -> None:
                         + ", ".join(out["on_levels"]))
     if out["rods_unlocated"]:
         ctx.report.note("rods not located in the scripts, opens_segment_reach null: " + ", ".join(out["rods_unlocated"]))
+    conflicts = [f"{a['id']}: level {a['segment_conflict']['level']}, reach {a['segment_conflict']['reach']} "
+                 f"({a['segment_conflict']['why'].split(';')[0]})" for a in areas if a.get("segment_conflict")]
+    for a in areas:
+        for m, e in a["encounters"].items():
+            c = e.get("segment_conflict")
+            if c:
+                conflicts.append(f"{a['id']} {m}: level {c['level']}, reach {c['reach']} ({c['why'].split(';')[0]})")
+    ctx.report.table("Reach vs levels conflicts", {"count": len(conflicts), "areas": sum(1 for a in areas if a.get("segment_conflict")),
+                                                    "methods": len(conflicts) - sum(1 for a in areas if a.get("segment_conflict")),
+                                                    "evidence": conflicts})
     ctx.report.note("reach segment = earliest possible (all warps and connections free; boats and story-only "
                     "blockers are not modelled); area `order` stays the confirmed/level order, `order_reach` is the reach order")
     ctx.data["reach"] = r
