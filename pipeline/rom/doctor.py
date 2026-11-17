@@ -94,6 +94,7 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
     "find_item": (["extracted:items"], ["symbol:sb1.flags", "symbol:gSaveBlock2Ptr", "layout:Bag"]),
     "item_info": (["extracted:items"], ["layout:Bag"]),
     "narrate": ([], []),
+    "screenshot": ([], []),
     "help": ([], []),
 }
 
