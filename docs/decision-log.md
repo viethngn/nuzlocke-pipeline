@@ -1274,3 +1274,25 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   - Live (run-m5c2-test, abandoned): Route 102 → Petalburg Center in one call, healed 17/28 → 28/28; Seedot encounter `counts`, second `find_encounter` `rule_blocked`, grind allowed (`area_used`).
 - **Cost if wrong / revisit when:** encounter `method` is still `unknown` from `find_encounter`; pass it to the rules engine when `separate_fishing_surf` matters.
 - **Refs:** pipeline/exec/travel.py, pipeline/exec/field.py, README "Getting around"
+
+### D-120 · 2026-11-17 · Field menus: discovered screens, text from the game's action tables
+- **By:** claude
+- **Scope:** general; rom:seaglass-3.0-b9f4d332 (values)
+- **Decision:**
+  - Discovery step `field_menus` (default run, self-driving: START, Up/Down, B, and A only on an entry whose decoded text matches) records the start menu, party menu, party submenu and field bag. Three share a callback2 with another screen, so each has a discriminator: start menu = overworld cb2 + `sLockFieldControls` + an open `sMenu` window; party submenu = party cb2 + the `sMenu` window whose height is 2 × entries and whose list ends in CANCEL (the window id stays "open" as the message box); field bag = bag cb2 + `BagPosition.bagCallback`. Cursors: `sMenu.cursorPos` (start menu and submenu), `gPartyMenuCursor` (+1 = the SWITCH target), `gBagPosition` pocket/cursor (shared with the battle bag), scroll position from the struct shape.
+  - Menu text is not in RAM: each menu keeps a u8 action-id array indexing a ROM table of {text, func}; entries are decoded from it, never indexed by position. Seaglass adds DEXNAV (start menu) and FOLLOWER (submenu); the item menu is a 2×2 grid (USE, GIVE, TOSS, CANCEL).
+  - `gPlayerAvatar` follows `gObjectEvents`; surf bit 0x08 is the expansion prior, `surf_bit_confirmed: false` until seen surfing, so water encounters refuse until then.
+- **Refs:** pipeline/rom/discover/field_menus.py, pipeline/exec/menus.py
+
+### D-121 · 2026-11-17 · Field act tools and their rules
+- **By:** user (holdability, rod testing), claude
+- **Scope:** general, milestone M5
+- **Decision:**
+  - `party_order`, `give_item`, `take_item`, `use_item`, `use_repel`, `fish` are played through the menus, each press checked in RAM; unexpected screens stop the tool; `back_to_overworld` presses only B and never on an unrecognised screen. Events `party_reorder`, `item_given`, `item_taken`, `item_used`, `repel_used`, `tm_taught`, `level_up`, `evolution`.
+  - Holdable = the ItemInfo `importance` is 0 (the game's own give check): all Items, Berries, Poké Balls and TMs; not HMs and Key Items; Exp. Share and Dynamax Band (Key Items with importance 0) are `unverified`; Mail is refused until 5c-3b. The game's response stays final.
+  - The swap prompt is answered only when it names the held item and asks to switch the two items (the game names only one item).
+  - A learn-move prompt is handed to `learn_move`, never answered by `use_item`; evolutions are never cancelled unless `allow_evolution=False`.
+  - Rules: refuse items, give and take on dead/0-HP/egg targets (revives included); `banned_items` (new key); `repel_manipulation: forbidden` refuses `use_repel`; Rare Candy over the cap refused unless `allow_over_cap=True` (then `rule_note`). Encounter `method` now comes from the tool (land, water, rod).
+  - Fishing was built and unit-tested without a rod (the Old Rod is a Dewford gift behind the story); `nuz doctor` carries `live_verified` per tool. Live-verified: party_order, give/take, use_item medicine (Potion 24→28). Not yet: fish, rod/water encounters, use_repel, Rare Candy, stones, TMs, PP items.
+  - Live run run-m5c3a-test (abandoned) used the save's only Potion.
+- **Refs:** pipeline/exec/items.py, pipeline/exec/fishing.py, pipeline/rom/doctor.py, README "Field menus"
