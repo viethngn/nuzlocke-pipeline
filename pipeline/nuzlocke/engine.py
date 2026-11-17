@@ -13,7 +13,7 @@ from pipeline.run import context
 
 PLAY_TOOLS = ("walk_to", "travel_to", "interact", "advance_dialog", "press_buttons", "choose",
               "battle_turn", "catch", "learn_move", "answer_prompt", "find_encounter", "heal_at_center",
-              "party_order", "give_item", "take_item", "use_item", "use_repel")
+              "party_order", "give_item", "take_item", "use_item", "use_repel", "fish")
 BATTLE_TOOLS = ("battle_turn", "catch", "learn_move", "answer_prompt")
 CATCHABLE = ("counts", "shiny", "no_area")
 # battle layer outcome (pipeline/battle/actor.py _outcome) -> encounter_end outcome
@@ -250,8 +250,14 @@ class RulesEngine:
         rules = self.rules
         map_ = [after.map_group, after.map_num] if after is not None else None
         area = self.area_of(map_)
-        method = "static" if tool == "interact" else \
-            "rod" if "rod" in str(args.get("item", args.get("name", ""))).lower() else "unknown"
+        if tool == "interact":
+            method = "static"
+        elif tool in ("fish", "find_encounter"):     # the tool says how it found the battle
+            method = str(args.get("rod") or args.get("method") or "land").lower().replace(" ", "_")
+            if method in ("old_rod", "good_rod", "super_rod", "fishing", "fish"):
+                method = "rod"                        # every rod is one fishing method for the rules
+        else:
+            method = "rod" if "rod" in str(args.get("item", args.get("name", ""))).lower() else "unknown"
         fam = self.families.get(e.species, e.species)
         key = self.area_key(map_, method)
         used = key is not None and key in led.areas_used
