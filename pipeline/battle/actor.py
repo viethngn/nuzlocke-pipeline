@@ -157,7 +157,7 @@ class BattleActor(LearnMixin, CatchMixin):
 
     # -- results ------------------------------------------------------------------------------
     def _res(self, call: Call, status: str, reason: str, summary: dict, hint: str | None = None, **extra) -> dict:
-        hits = self.hits.take_hits()
+        hits = self.hits.take_hits() if status != "failed" else []   # a failed call's hits ride on the next one
         out = {"status": status, "goal": call.goal, "reason": reason, "steps": call.steps,
                "state_summary": summary, "new_events": list(call.events) + ([{"type": "hits", "hits": hits}] if hits else [])}
         if hint:
@@ -474,6 +474,7 @@ class BattleActor(LearnMixin, CatchMixin):
         if not raw or (call.lines and call.lines[-1] == raw):
             return
         if raw.lower().startswith("what will"):      # the menu prompt is not battle news
+            self.hits.turn_boundary()
             return
         self.conditions.feed(raw)
         self._queue_discovery(raw)
