@@ -185,7 +185,7 @@ def test_record_error_never_raises(tmp_path):
 
 def test_save_hook_value_on_event(tmp_path):
     rec, d = make(tmp_path, [st(), st()])
-    rec.saves = NS(checkpoint=lambda kind, eid: f"goal-{eid}.ss0")
+    rec.saves = NS(checkpoint=lambda t, eid, kind=None: f"goal-{eid}.ss0")
     rec.around("walk_to", {}, lambda: {"status": "done"})
     assert events(d)[0]["save"] == "goal-e000001.ss0"
 
@@ -206,3 +206,17 @@ def test_mcp_tools_wired(monkeypatch, tmp_path):
     mcp_server._ctx.pop("recorder", None)
     assert mcp_server.walk_to(1, 2)["reason"] == "no_run"
     mcp_server._ctx.clear()
+
+
+@pytest.mark.parametrize("trainer,kind", [(True, "trainer"), (False, "wild")])
+def test_battle_start_kind_and_save_hook(tmp_path, trainer, kind):
+    rec, d = make(tmp_path, [st(), st("battle", enemy=[mon(9, 261, level=3)])])
+    rec._screen = lambda c, p: NS(is_trainer=trainer)
+    calls = []
+    rec.saves = NS(checkpoint=lambda t, eid, kind=None: calls.append((t, kind)) or None)
+    hint = "battle started: x\nYOUNGSTER CALVIN would like to battle!"
+    rec.around("walk_to", {}, lambda: {"status": "interrupted", "reason": "battle", "hint": hint})
+    bs = next(e for e in events(d) if e["type"] == "battle_start")
+    assert bs["data"]["kind"] == kind
+    assert ("battle_start", kind) in calls
+    assert bs["data"].get("trainer") == "YOUNGSTER CALVIN"
