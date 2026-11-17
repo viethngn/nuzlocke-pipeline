@@ -34,6 +34,7 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 | gBagPosition | 0x0200B0EC | | | structural: struct BagPosition base = pocket byte 0x0200B0F1 - 5; 2 pocket and 53 cursor candidate(s) |
 | sb1.flags | 0x000013C0 | | | bit signature at SaveBlock1+0x13C0: 6 set flag(s) [1000, 1598, 1895, 1613, 1883, 1815] are 1, 10 clear flag(s) [1545, 1546, 2151, 2152, 2153, 2154, 2155, 2156, 2157, 2158] are 0; the only match in the first 0x3000 bytes; Signature of run-001's save at 0 badges. Trainer flags = 0x500 + trainer id; item-ball and badge flags from extracted/script_events.json. |
 | sb1.money | 0x00000490 | | | u32 at SaveBlock1+0x490 XOR SaveBlock2 encryptionKey 0x56FB5BBB = 3556, the trainer card amount; the only match |
+| gBagPockets | 0x0200B0B8 | | | 5 consecutive 8-byte entries (SaveBlock1 pointer, u8 capacity); regions tile SaveBlock1+0x560..0x998; entries for Items (+0x560, found by contents), Poké Balls (+0x740, found by contents) |
 
 ## Mode signatures (callback2)
 
@@ -74,5 +75,8 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 ## Layout Bag
 
 - balls_pocket: +0x1
-- pockets.Items: SaveBlock1+0x560, 120 slots (1 non-empty slot(s) from SaveBlock1+0x560, every item in items.json pocket 'Items', quantities 1..999 after XOR with key16 0xF8AA: Potion x1; bag zone SaveBlock1+0x560..0x998 (270 valid slots: empty = item 0 with quantity field == key, or a known item); slot count 120 runs to the next confirmed pocket; an upper bound, pockets with no item in this save are not visible)
-- pockets.Poké Balls: SaveBlock1+0x740, 150 slots (1 non-empty slot(s) from SaveBlock1+0x740, every item in items.json pocket 'Poké Balls', quantities 1..999 after XOR with key16 0xF8AA: Poké Ball x2; bag zone SaveBlock1+0x560..0x998 (270 valid slots: empty = item 0 with quantity field == key, or a known item); slot count 150 runs to the end of the zone; an upper bound, pockets with no item in this save are not visible)
+- pockets.Items: SaveBlock1+0x560, 80 slots (gBagPockets[0] = SaveBlock1+0x560, capacity 80 (exact); 1 non-empty slot(s) from SaveBlock1+0x560, every item in items.json pocket 'Items', quantities 1..999 after XOR with key16 0xF8AA: Potion x1)
+- pockets.Poké Balls: SaveBlock1+0x740, 20 slots (gBagPockets[1] = SaveBlock1+0x740, capacity 20 (exact); 1 non-empty slot(s) from SaveBlock1+0x740, every item in items.json pocket 'Poké Balls', quantities 1..999 after XOR with key16 0xF8AA: Poké Ball x2)
+- pockets.TM/HM: SaveBlock1+0x790, 70 slots (gBagPockets[2] = SaveBlock1+0x790, capacity 70 (exact); no item in this pocket yet; named by enum order (index 2); unverified)
+- pockets.Berries: SaveBlock1+0x8A8, 60 slots (gBagPockets[3] = SaveBlock1+0x8A8, capacity 60 (exact); no item in this pocket yet; named by enum order (index 3); unverified)
+- pockets.Key Items: SaveBlock1+0x6A0, 40 slots (gBagPockets[4] = SaveBlock1+0x6A0, capacity 40 (exact); no item in this pocket yet; named by enum order (index 4); unverified)
