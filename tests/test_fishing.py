@@ -199,3 +199,35 @@ def test_water_refused_while_the_surf_bit_is_unconfirmed_and_reads_not_surfing()
 
 def test_rod_key_names():
     assert [rod_key(x) for x in ("Old Rod", "good", "super_rod", "rod", "x")] == ["old_rod", "good_rod", "super_rod", "rod", None]
+
+
+def test_the_cast_text_is_the_string_of_the_printer_that_moved_last():
+    """Fishing prints ROM strings through the text printers: only pointers that changed since the cast began count."""
+    import struct
+    from types import SimpleNamespace as NS
+
+    from pipeline.exec.fishing import FishingMixin, PRINTER_SIZE, PRINTERS
+    from pipeline.rom.charmap import encode_text
+    from pipeline.world.rom_image import ROM_BASE, RomImage
+
+    rom = bytearray(0x400)
+    rom[0xFF] = rom[0x11F] = 0xFF                                    # the previous strings' terminators
+    rom[0x100:0x100 + 20] = encode_text("Oh! A bite!")
+    rom[0x120:0x120 + 30] = encode_text("Not even a nibble...")
+    img = RomImage.from_bytes(bytes(rom))
+    ram = bytearray(PRINTERS * PRINTER_SIZE)
+
+    class C:
+        def read(self, a, n):
+            return bytes(ram[a - 0x1000:a - 0x1000 + n])
+
+    f = FishingMixin()
+    f.client, f.rom = C(), img
+    f.profile = NS(symbols={"gTextPrinters": NS(addr=0x1000)})
+    struct.pack_into("<I", ram, 0, ROM_BASE + 0x125)                # the previous cast's text is still in printer 0
+    f._cast_reset()
+    assert f._cast_text(None) == ""                                 # stale: nothing has changed yet
+    struct.pack_into("<I", ram, PRINTER_SIZE * 3, ROM_BASE + 0x104)  # a new string in printer 3
+    assert "bite" in f._cast_text(None)
+    struct.pack_into("<I", ram, 0, ROM_BASE + 0x12F)
+    assert "nibble" in f._cast_text(None)

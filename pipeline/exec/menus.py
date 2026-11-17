@@ -275,6 +275,15 @@ class MenuDriver:
             self._rom_data = self.rom.bytes_at(ROM_BASE, len(self.rom))
         ew = snapshot(self.c, ((0x02000000, 0x40000),))[0x02000000]
         found = find_action_lists(ew, self._rom_data, n, ("USE", "CANCEL"), last="CANCEL", count_after=True)
+        loose = find_action_lists(ew, self._rom_data, n, ("USE", "CANCEL"), count_after=True) if n == 4 else []
+        if len(loose) > 1 and all(f[2][0] == "USE" for f in loose) and len(found) <= 1 and (not found or found[0][2].count("USE") > 1):
+            found = loose                                  # the 2 x 2 TM / Key Items menus: ambiguous readings, see below
+        if not found:      # the Key Items menu is a 2 x 2 grid (USE, REGISTER / CANCEL, blank): CANCEL is not last there
+            found = find_action_lists(ew, self._rom_data, n, ("USE", "CANCEL"), count_after=True)
+        if len(found) > 1 and all(f[2][0] == "USE" for f in found):
+            # several ROM tables read the same ids differently (the TM menu): every reading agrees that entry 0 is USE,
+            # which is all the callers press (the cursor starts there); the other entries are not claimed
+            return ["USE"] + [f"?{i}" for i in range(1, n)]
         if len(found) != 1:
             raise MenuError("menu_desync", f"item menu: {len(found)} candidate action lists for {n} entries", self.screen())
         return found[0][2]

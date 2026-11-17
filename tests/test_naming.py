@@ -1,0 +1,313 @@
+"""nickname against a simulated naming keyboard (wrapping cursor, a shorter button column, clamped page switches),
+the cursor planner on the explored graph, and the nickname rules."""
+import struct
+from types import SimpleNamespace as NS
+
+import pytest
+
+from pipeline.exec.executor import Executor
+from pipeline.exec.naming import char_cells, plan_char
+from pipeline.rom.charmap import encode_text
+from pipeline.rom.discover import EWRAM, IWRAM
+from pipeline.rom.discover.naming_screen import bfs, decode_graph, encode_graph, explore, find_keyboard_pages, grid_at
+from pipeline.rom.profile import Profile, Symbol
+from pipeline.state.reader import GameState
+from pipeline.world.rom_image import ROM_BASE, RomImage
+from tests.test_nuzlocke_engine import env, make_engine, mon, st  # noqa: F401 - env is a fixture
+
+EW, IW = EWRAM[0], IWRAM[0]
+GMAIN, PTRVAR, STRUCT, CURSOR = IW + 0x14B4, EW + 0xB0E8, EW + 0x2D6F0, EW + 0x3983E
+BUF, PAGE, TMPL = 0x1800, 0x1E22, 0x1E28
+CB_OVER, CB_NAMING = 0x08179791, 0x08176881
+GRIDS = {"lower": ["abcdef .", "ghijkl ,", "mnopqrs ", "tuvwxyz "],
+         "upper": ["ABCDEF .", "GHIJKL ,", "MNOPQRS ", "TUVWXYZ "],
+         "symbols": ["01234   ", "56789   ", "!?♂♀/-  ", "…“”‘’   "]}
+PAGE_VAL = {"upper": 1, "lower": 2, "symbols": 0}
+VAL_PAGE = {v: k for k, v in PAGE_VAL.items()}
+WIDTH = {"upper": [8, 8, 8, 8], "lower": [8, 8, 8, 8], "symbols": [5, 5, 6, 5]}
+BTN_IN, BTN_OUT = {0: 0, 1: 0, 2: 1, 3: 2}, {0: 0, 1: 2, 2: 3}
+KB_TBL = 0x2000
+
+
+def make_rom(max_chars=12):
+    rom = bytearray(0x4000)
+    for p, off in (("lower", 0), ("upper", 0x20), ("symbols", 0x40)):
+        for y, row in enumerate(GRIDS[p]):
+            for x, ch in enumerate(row):
+                rom[KB_TBL + off + y * 8 + x] = 0 if ch == " " else encode_text(ch)[0]
+    rom[0x300:0x306] = bytes((0, max_chars, 3, 1, 1, 0x23))
+    return RomImage.from_bytes(bytes(rom))
+
+
+def sym(a, n=4):
+    return Symbol(a, n, ["t"])
+
+
+class Keyboard:
+    """cursor (x, y) with x = 8 the button column; keys Left/Right/Up/Down (wrapping), Select, Start, A, B."""
+
+    def __init__(self, max_chars=12, glitch=(), drop=(), party=()):
+        self.ew, self.iw = bytearray(0x40000), bytearray(0x8000)
+        self.page, self.x, self.y, self.buf, self.max = "upper", 0, 0, "", max_chars
+        self.open, self.log, self.bad, self.final = True, [], [], None
+        self.glitch, self.drop = list(glitch), list(drop)         # A-press numbers that type a wrong letter / keys dropped once
+        self.party, self.a_count = list(party), 0
+        self.sync()
+
+    def sync(self):
+        struct.pack_into("<II", self.iw, GMAIN - IW, 0, CB_NAMING if self.open else CB_OVER)
+        struct.pack_into("<I", self.ew, PTRVAR - EW, STRUCT)
+        b = self.buf.encode("latin-1", "replace")
+        self.ew[STRUCT - EW + BUF:STRUCT - EW + BUF + 16] = (bytes(encode_text(self.buf)[:-1]) + b"\xff" * 16)[:16]
+        self.ew[STRUCT - EW + PAGE] = PAGE_VAL[self.page]
+        struct.pack_into("<I", self.ew, STRUCT - EW + TMPL, ROM_BASE + 0x300)
+        struct.pack_into("<HH", self.ew, CURSOR - EW, self.x, self.y)
+
+    def advance(self, n):
+        return 0
+
+    def read(self, a, n):
+        mem, base = (self.ew, EW) if a < IW else (self.iw, IW)
+        return bytes(mem[a - base:a - base + n])
+
+    def read_many(self, rs):
+        return [self.read(a, n) for a, n in rs]
+
+    def press(self, seq):
+        k = seq[0].keys[0]
+        self.log.append((k, self.page, self.x, self.y))
+        if k in self.drop:
+            self.drop.remove(k)
+            return 0
+        getattr(self, "key_" + k)()
+        self.sync()
+        return 0
+
+    def _col(self):
+        return 3 if self.x == 8 else 4
+
+    def key_Right(self):
+        old = self.x
+        self.x = (self.x + 1) % 9
+        self._remap(old)
+
+    def key_Left(self):
+        old = self.x
+        self.x = (self.x - 1) % 9
+        self._remap(old)
+
+    def _remap(self, old):
+        if self.x == 8:
+            self.y = BTN_IN[self.y]
+        elif old == 8:
+            self.y = BTN_OUT[self.y]
+
+    def key_Down(self):
+        self.y = (self.y + 1) % self._col()
+
+    def key_Up(self):
+        self.y = (self.y - 1) % self._col()
+
+    def key_Select(self):
+        self.page = {"upper": "lower", "lower": "symbols", "symbols": "upper"}[self.page]
+        if self.x < 8:
+            self.x = min(self.x, WIDTH[self.page][self.y] - 1)
+
+    def key_Start(self):
+        self.x, self.y = 8, 2
+
+    def key_A(self):
+        self.a_count += 1
+        if self.x == 8:
+            if self.y == 2:
+                self.open, self.final = False, self.buf
+            else:
+                self.bad.append(f"A on button {self.y}")
+            return
+        ch = GRIDS[self.page][self.y][self.x]
+        if self.a_count in self.glitch:
+            ch = "Q"
+        if ch == " " or len(self.buf) >= self.max:
+            return
+        self.buf += ch
+        if len(self.buf) == self.max:
+            self.x, self.y = 8, 2
+
+    def key_B(self):
+        if not self.buf:
+            self.bad.append("B on empty")
+            return
+        self.buf = self.buf[:-1]
+
+
+def make_profile(kb_graph):
+    lay = {"grids": GRIDS, "grid_addr": {}, "moves": encode_graph(kb_graph), "pages": PAGE_VAL, "buffer_off": BUF,
+           "page_off": PAGE, "template_off": TMPL, "aliases": [PTRVAR], "start_cell": "1:8,2", "cols": 8, "rows": 4}
+    return Profile(rom_id="t", sha1="", base="x", layout="expansion",
+                   symbols={"gMain": sym(GMAIN, 1084), "sNamingScreen": sym(PTRVAR), "sNamingCursor": sym(CURSOR)},
+                   mode_signatures={"overworld": CB_OVER, "naming_screen": CB_NAMING}, layouts={"NamingScreen": lay})
+
+
+_GRAPH = None
+
+
+def explored():
+    global _GRAPH
+    if _GRAPH is None:
+        k = Keyboard()
+        _GRAPH = explore(lambda: (PAGE_VAL[k.page], k.x, k.y), lambda key: k.press([NS(keys=(key,))]))
+    return _GRAPH
+
+
+def make_exec(kb, max_chars=12, party=()):
+    ex = Executor(kb, make_profile(explored()), make_rom(max_chars), reader=lambda c, p: GameState(
+        frame=0, mode="dialogue", map_group=0, map_num=0, x=0, y=0, party=[
+            NS(personality=i + 1, nickname=n, species=1, level=5, hp=10, max_hp=10, status=0) for i, n in enumerate(party)]))
+    ex._read_pc = lambda: {"boxes": []}
+    return ex
+
+
+# -- the graph and the planner (no emulator) ---------------------------------------------------------------
+def test_exploration_finds_every_cell_of_every_page_and_the_switches():
+    g = explored()
+    pages = {s[0] for s in g}
+    assert pages == {0, 1, 2}
+    assert (1, 8, 2) in g and (1, 0, 3) in g and (2, 7, 3) in g
+    assert g[(1, 0, 0)]["Left"] == (1, 8, 0) and g[(1, 0, 0)]["Up"] == (1, 0, 3)            # it wraps
+    assert g[(1, 7, 2)]["Right"] == (1, 8, 1)                                                # into the shorter column
+    assert g[(1, 7, 2)]["Select"] == (2, 7, 2) and g[(2, 7, 2)]["Select"] == (0, 5, 2)       # a clamped landing
+    assert decode_graph(encode_graph(g)) == g
+
+
+def test_planner_takes_the_shortest_path_and_uses_the_wrap():
+    g = explored()
+    assert bfs(g, (1, 0, 0), (1, 1, 0)) == ["Right"]
+    assert bfs(g, (1, 0, 0), (1, 7, 0)) == ["Left", "Left"]                  # wraps through the button column
+    assert bfs(g, (1, 0, 0), (1, 0, 3)) == ["Up"]
+    assert bfs(g, (1, 0, 0), (1, 3, 3)) == ["Up", "Right", "Right", "Right"] or len(bfs(g, (1, 0, 0), (1, 3, 3))) == 4
+    assert bfs(g, (1, 0, 0), (1, 0, 0)) == []
+
+
+def test_planner_switches_page_for_a_lowercase_letter():
+    g = explored()
+    cells = char_cells({"grids": GRIDS})
+    target, keys = plan_char(g, PAGE_VAL, cells, "a", (1, 0, 0))
+    assert target == (2, 0, 0) and keys == ["Select"]
+    target, keys = plan_char(g, PAGE_VAL, cells, "7", (1, 0, 0))                # symbols: two switches
+    assert target[0] == 0 and keys.count("Select") == 2 and len(keys) <= 6
+    assert plan_char(g, PAGE_VAL, cells, "@", (1, 0, 0)) is None
+
+
+def test_keyboard_grids_are_decoded_from_rom_tables():
+    rom = make_rom()
+    data = rom.bytes_at(ROM_BASE, len(rom))
+    pages = find_keyboard_pages(data)
+    assert set(pages) == {"lower", "upper", "symbols"}
+    assert ["".join(r) for r in grid_at(data, pages["upper"])] == GRIDS["upper"]
+    assert ["".join(r) for r in grid_at(data, pages["symbols"])][2] == "!?♂♀/-  "
+
+
+# -- nickname --------------------------------------------------------------------------------------------------
+def test_nickname_types_across_pages_and_confirms_with_a_checked_buffer():
+    kb = Keyboard()
+    r = make_exec(kb, party=["Hotwings"]).nickname("Pebble7")
+    assert r["status"] == "done" and kb.final == "Pebble7" and not kb.open and kb.bad == []
+    a_cells = [(p, x, y) for k, p, x, y in kb.log if k == "A"]
+    assert len(a_cells) == 8                                                  # 7 letters and OK
+    assert all(x < 8 for p, x, y in a_cells[:-1]) and a_cells[-1][1] == 8
+
+
+def test_wrong_letter_corrected():
+    kb = Keyboard(glitch=[3])                                                  # the 3rd A types a Q instead of the letter
+    r = make_exec(kb).nickname("Rocky")
+    assert r["status"] == "done" and kb.final == "Rocky" and kb.bad == []
+    assert [k for k, *_ in kb.log].count("B") == 1                            # backspaced once, never on an empty buffer
+
+
+def test_a_dropped_move_is_replanned_from_the_actual_cell():
+    kb = Keyboard(drop=["Right", "Down"])
+    r = make_exec(kb).nickname("Gnome")
+    assert r["status"] == "done" and kb.final == "Gnome" and kb.bad == []
+
+
+def test_a_dropped_a_press_is_pressed_again():
+    kb = Keyboard(drop=["A"])
+    assert make_exec(kb).nickname("Ab")["status"] == "done" and kb.final == "Ab"
+
+
+def test_unsupported_character_refused_before_pressing():
+    kb = Keyboard()
+    r = make_exec(kb).nickname("Pe@ble")
+    assert r["status"] == "failed" and r["reason"] == "unsupported_character" and kb.log == [] and "keyboard" in r
+
+
+def test_duplicate_refused_before_pressing():
+    kb = Keyboard()
+    r = make_exec(kb, party=["Pebble"]).nickname("pebble")
+    assert r["reason"] == "name_taken" and kb.log == []
+
+
+def test_max_length_is_read_from_the_screen_and_a_pokemon_stores_ten():
+    kb = Keyboard(max_chars=5)
+    assert make_exec(kb, max_chars=5).nickname("Abcdef")["reason"] == "too_long" and kb.log == []
+    kb = Keyboard(max_chars=12)
+    r = make_exec(kb).nickname("Abcdefghijk")
+    assert r["reason"] == "too_long" and "10" in r["hint"] and kb.log == []
+    kb = Keyboard(max_chars=12)
+    assert make_exec(kb).nickname("Abcdefghij")["status"] == "done" and kb.final == "Abcdefghij"
+
+
+def test_not_on_the_keyboard_presses_nothing():
+    kb = Keyboard()
+    kb.open = False
+    kb.sync()
+    r = make_exec(kb).nickname("Pebble")
+    assert r["reason"] == "not_on_keyboard" and kb.log == []
+
+
+def test_not_discovered_presses_nothing():
+    kb = Keyboard()
+    ex = make_exec(kb)
+    del ex.profile.layouts["NamingScreen"]["grids"]
+    r = ex.nickname("Pebble")
+    assert r["reason"] == "not_discovered" and "naming_screen" in r["hint"] and kb.log == []
+
+
+# -- the rules -----------------------------------------------------------------------------------------------------
+def test_ledger_party_pc_and_dead_names_are_all_taken(env):
+    eng = make_engine(env)
+    eng.ledger.apply({"id": "e1", "type": "catch", "data": {"personality": 7, "species": 1, "nickname": "Ledgerlad", "level": 3}})
+    eng.ledger.apply({"id": "e2", "type": "nickname", "data": {"personality": 8, "name": "Namedone"}})
+    eng.ledger.apply({"id": "e3", "type": "gift", "data": {"personality": 9, "species": 1, "nickname": "Departed", "level": 3}})
+    eng.ledger.apply({"id": "e4", "type": "death", "data": {"personality": 9}})
+    eng.pc_reader = lambda: {"boxes": [{"index": 0, "name": "BOX1", "mons": [{"slot": 0, "mon": mon(5, nick="Boxed")}]}]}
+    state = st(party=[mon(1, nick="Partyer")])
+    for name in ("ledgerlad", "NAMEDONE", "Departed", "boxed", "PARTYER"):
+        out = eng.check("nickname", {"name": name}, state)
+        assert out and out.startswith("rule_blocked") and "already" in out, name
+    assert eng.check("nickname", {"name": "Fresh"}, state) is None
+    assert "empty" in eng.check("nickname", {"name": "  "}, state)
+
+
+def test_uniqueness_can_be_turned_off(env):
+    eng = make_engine(env, nicknames={"unique": False})
+    eng.ledger.apply({"id": "e1", "type": "nickname", "data": {"personality": 8, "name": "Same"}})
+    assert eng.check("nickname", {"name": "Same"}, st(party=[])) is None
+
+
+def test_a_catch_without_a_name_is_noted_until_named(env):
+    from tests.test_nuzlocke_engine import Sink
+    eng = make_engine(env)
+    sink = Sink()
+    ev = {"id": "e9", "type": "catch", "data": {"personality": 7, "species": 1, "nickname": None, "level": 3, "encounter": "e8"}}
+    eng.after("battle_turn", {}, {"status": "done"}, st(), st(), [ev], sink)
+    assert any(c[1].get("note") == "nickname_missing" for c in sink.of("rule_note"))
+    assert 7 in eng.ledger.unnamed
+    eng.ledger.apply({"id": "e10", "type": "nickname", "data": {"personality": 7, "name": "Pebble"}})
+    assert 7 not in eng.ledger.unnamed and "pebble" in {n.casefold() for n in eng.ledger.nicknames}
+
+
+def test_guide_has_a_nicknames_topic():
+    from pipeline import guide
+    t = guide.help_info("nicknames")
+    assert "nickname" in t["tools"] and "theme" in t["question"].lower() or "theme" in str(t).lower()
