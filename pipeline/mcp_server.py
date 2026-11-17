@@ -90,9 +90,16 @@ def _recorder():
             from pipeline.nuzlocke.rules import load_rules
 
             engine = RulesEngine(run.dir, load_rules(run.dir), paths.rom_dir(run.rom_id) / "extracted")
+            engine.pc_reader = lambda: _get_ctx()[2]._read_pc()
         rec = Recorder(c, p, _LazyTables(), run, saves=SavePolicy(c, run.dir) if run else None, engine=engine)
         _ctx["recorder"], _ctx["recorder_key"] = rec, key
     return rec
+
+
+def _graveyard_ref():
+    """rules.pc.graveyard_box of the active run ("last" without one)."""
+    eng = getattr(_ctx.get("recorder"), "engine", None)
+    return getattr(getattr(eng, "rules", None), "graveyard_box", "last") or "last"
 
 
 def _play(tool: str, args: dict, fn):
@@ -231,6 +238,48 @@ def use_repel(item: str | None = None, reason: str | None = None) -> dict:
     """[act] Use a Repel, Super Repel or Max Repel from the bag (the first one found when `item` is omitted): start menu, BAG, the item, USE. Done/used when one is used up (records `repel_used`); failed/no_effect with the game's message otherwise. Refused (rule_blocked, nothing pressed) when this run's rules forbid repel manipulation (`encounters.repel_manipulation: forbidden`) or the item is banned. Optional `reason` is recorded as a decision event."""
     args = {"item": item, "reason": reason}
     return _play("use_repel", args, lambda: _guard(lambda: _get_ctx()[2].use_repel(item)))
+
+
+@mcp.tool()
+def pc_deposit(slot: int, box: int | str, reason: str | None = None) -> dict:
+    """[act] Put the party Pokemon in `slot` (1-6) into PC box `box` (a 1-based number or a name): travel to the nearest Pokemon Center if needed, stand at the PC, storage PC, DEPOSIT POKéMON, the slot, STORE, the box in the "Deposit in which BOX?" chooser. Every press is checked in RAM (cursor area/position, the Pokemon menu's own entry texts, the chooser's box) and the result is read back from the PC and the party (done/deposited with `box`, `box_slot`; records a `pc_deposit` event). RELEASE is never selected. Refuses before any press (rule_blocked or failed): a dead Pokemon outside the graveyard box (use bury), a living one into it, the last living party member, the last Pokemon, a full box, a bad slot or box. failed/not_discovered until `nuz discover --only pc_storage` has run at a PC. Optional `reason` is recorded as a decision event."""
+    args = {"slot": slot, "box": box, "reason": reason}
+    return _play("pc_deposit", args, lambda: _guard(lambda: _get_ctx()[2].pc_deposit(slot, box)))
+
+
+@mcp.tool()
+def pc_withdraw(box: int | str, box_slot: int, reason: str | None = None) -> dict:
+    """[act] Take the Pokemon in PC box `box` (1-based number or name), slot `box_slot` (1-30, row by row, 6 across) into the party: at a Pokemon Center PC, storage PC, WITHDRAW POKéMON, the box title arrows, the slot, WITHDRAW. Verified by the PC contents and the party (done/withdrawn, records a `pc_withdraw` event). Refuses before any press: a dead Pokemon, anything in the graveyard box (nothing leaves it), a full party, an empty slot, a bad box or slot. Optional `reason` is recorded as a decision event."""
+    args = {"box": box, "box_slot": box_slot, "reason": reason}
+    return _play("pc_withdraw", args, lambda: _guard(lambda: _get_ctx()[2].pc_withdraw(box, box_slot)))
+
+
+@mcp.tool()
+def pc_move(from_box: int | str, from_slot: int, to_box: int | str, reason: str | None = None) -> dict:
+    """[act] Move the boxed Pokemon at `from_box` / `from_slot` to the first free slot of `to_box` (boxes: 1-based number or name; slots 1-30): MOVE POKéMON, pick it up (MOVE), carry it across the box arrows, PLACE. Verified by the PC contents (done/moved with `box`, `box_slot`; records a `pc_move` event). Refuses before any press: moving out of the graveyard box, a living Pokemon into it, a dead one anywhere else, the same box, a full target box, an empty slot. If a step fails while the Pokemon is in the cursor's hand the result says so: check `pc`. Optional `reason` is recorded as a decision event."""
+    args = {"from_box": from_box, "from_slot": from_slot, "to_box": to_box, "reason": reason}
+    return _play("pc_move", args, lambda: _guard(lambda: _get_ctx()[2].pc_move(from_box, from_slot, to_box)))
+
+
+@mcp.tool()
+def bury(slot: int, reason: str | None = None) -> dict:
+    """[act] Put the dead party Pokemon in `slot` (1-6) into the graveyard box (rules `pc.graveyard_box`, default the last box) at a Pokemon Center PC; a `pc_deposit` event with why=bury. Refused (rule_blocked) for a Pokemon that is not dead. Same checks and presses as pc_deposit. Optional `reason` is recorded as a decision event."""
+    args = {"slot": slot, "reason": reason}
+    return _play("bury", args, lambda: _guard(lambda: _get_ctx()[2].bury(slot, _graveyard_ref())))
+
+
+@mcp.tool()
+def bench(slot: int, box: int | str | None = None, force: bool = False, reason: str | None = None) -> dict:
+    """[act] Box the party Pokemon in `slot` (1-6) because it is over the level cap: into `box`, else the first box with room that is not the graveyard; a `pc_deposit` event with why=bench. Refused (rule_blocked) unless the Pokemon is above the current cap, unless `force=True` with a `reason` (logged as a rule_note); never a dead Pokemon (bury) or the last living one. Same presses as pc_deposit."""
+    args = {"slot": slot, "box": box, "force": force, "reason": reason}
+    return _play("bench", args, lambda: _guard(lambda: _get_ctx()[2].bench(slot, box, _graveyard_ref())))
+
+
+@mcp.tool()
+def unbench(box: int | str, box_slot: int, reason: str | None = None) -> dict:
+    """[act] Take a benched Pokemon (PC `box`, slot `box_slot`) back into the party once the level cap has risen to or above its level; a `pc_withdraw` event with why=unbench. Refused (rule_blocked) while it is still over the cap, for a dead one or anything in the graveyard box. Same presses as pc_withdraw."""
+    args = {"box": box, "box_slot": box_slot, "reason": reason}
+    return _play("unbench", args, lambda: _guard(lambda: _get_ctx()[2].unbench(box, box_slot)))
 
 
 @mcp.tool()

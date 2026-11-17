@@ -1,0 +1,573 @@
+"""pc_deposit / pc_withdraw / pc_move / bury / bench / unbench against a simulated PC, plus the PC rules.
+
+`PcGame` is a RAM-level fake of the Center PC: PC menu -> storage main menu -> the box screen (deposit, withdraw
+and move modes) with its cursor bytes, the Pokémon menu array, the box chooser and the yes/no prompt. The tools
+only ever see RAM through the client, the ROM text tables and `read_storage`'s shape (injected as `_read_pc`)."""
+import struct
+from types import SimpleNamespace as NS
+
+import pytest
+
+from pipeline.exec.executor import Executor
+from pipeline.exec.menus import MenuError
+from pipeline.exec.pc import PcDriver
+from pipeline.rom.charmap import encode_text
+from pipeline.rom.discover import EWRAM, IWRAM
+from pipeline.rom.profile import Profile, Symbol
+from pipeline.state.reader import GameState
+from pipeline.world.rom_image import ROM_BASE, RomImage
+from tests.test_nuzlocke_engine import Sink, env, make_engine, mon, st  # noqa: F401 - env is a fixture
+
+EW, IW = EWRAM[0], IWRAM[0]
+GMAIN, LOCK, SMENU, GWIN, STR4 = IW + 0x14B4, IW + 0x0644, EW + 0x18AD4, EW + 0x3B9C0, EW + 0x3B124
+PTR, STORAGE, COUNT = IW + 0x51C0, EW + 0xFF74, EW + 0x19C1D
+AREA, POS, ITEMS, CHOOSE = EW + 0x1A174, EW + 0x1A175, EW + 0x21720, EW + 0x22B4C
+CB_OVER, CB_PSS = 0x08179791, 0x081BBC35
+MAIN_TBL, NAMES_TBL, TEXTS = 0x2000, 0x2100, 0x1000
+MAIN = ["MOVE POKéMON", "DEPOSIT POKéMON", "WITHDRAW POKéMON", "MOVE ITEMS", "SEE YA!"]
+NAMES = ["SOMEONE'S PC", "LANETTE'S PC", "'s PC", "LOG OFF"]
+MENU_WORDS = ["STORE", "SUMMARY", "MARK", "RELEASE", "CANCEL", "WITHDRAW", "MOVE", "PLACE"]
+BOXES = 14
+W_PC, W_MENU = 1, 4
+
+
+def make_rom():
+    rom, pos, ptrs = bytearray(0x4000), TEXTS, {}
+    for t in MAIN + NAMES + MENU_WORDS:
+        if t in ptrs:
+            continue
+        raw = encode_text(t)
+        rom[pos:pos + len(raw)] = raw
+        ptrs[t] = ROM_BASE + pos
+        pos += len(raw) + 2
+    for i, t in enumerate(MAIN):
+        struct.pack_into("<II", rom, MAIN_TBL + 8 * i, ptrs[t], ptrs["CANCEL"])
+    for i, t in enumerate(NAMES):
+        struct.pack_into("<I", rom, NAMES_TBL + 4 * i, ptrs[t])
+    return RomImage.from_bytes(bytes(rom)), ptrs
+
+
+ROM, PTRS = make_rom()
+
+
+def sym(a, n=4):
+    return Symbol(a, n, ["t"])
+
+
+def make_profile():
+    s = {"gMain": sym(GMAIN, 1084), "sMenu": sym(SMENU, 12), "sLockFieldControls": sym(LOCK, 1),
+         "gWindows": sym(GWIN, 384), "gStringVar4": sym(STR4, 1000), "gPokemonStoragePtr": sym(PTR, 4),
+         "gPlayerPartyCount": sym(COUNT, 1), "sBoxCursorArea": sym(AREA, 1), "sBoxCursorPosition": sym(POS, 1),
+         "sStorage.menuItems": sym(ITEMS, 64), "sChooseBoxMenu.curBox": sym(CHOOSE, 1)}
+    lay = {"pc_menu": {"names_table": ROM_BASE + NAMES_TBL, "names": NAMES, "entries": 3},
+           "main_menu_table": ROM_BASE + MAIN_TBL, "main_menu": MAIN,
+           "areas": {"box": 0, "title": 2, "party": 1}, "cols": 6, "menu_entry": 8}
+    return Profile(rom_id="t", sha1="", base="x", layout="expansion", symbols=s,
+                   mode_signatures={"overworld": CB_OVER, "pc_storage": CB_PSS},
+                   layouts={"PCStorage": lay, "Storage": {"boxes": BOXES, "per_box": 30, "mon_size": 80}})
+
+
+def pm(p, species=261, level=5, hp=20, name=None, dead=False):
+    return {"p": p, "sp": species, "lv": level, "hp": 0 if dead else hp, "nick": name or f"M{p}"}
+
+
+class PcGame:
+    """screen: over | pcmenu | msg1 | msg2 | main | pss; sub (in pss): browse | menu | chooser | yesno."""
+
+    def __init__(self, party, boxes=None, drop=()):
+        self.ew, self.iw = bytearray(0x40000), bytearray(0x8000)
+        self.party = list(party)
+        self.boxes = [dict(b) for b in (boxes or [{} for _ in range(BOXES)])]     # slot -> mon dict
+        self.cur_box, self.mode, self.hand, self.hand_from = 0, None, None, None
+        self.screen, self.sub, self.cur, self.area, self.pos = "over", None, 0, 0, 0
+        self.menu, self.chooser = [], 0
+        self.log, self.bad, self.entries, self.drop = [], [], [], list(drop)
+        self.sync()
+
+    # -- RAM ---------------------------------------------------------------------------
+    def _n_win(self):
+        s = self.screen
+        if s == "pcmenu":
+            return 3, W_PC
+        if s == "main":
+            return 5, W_PC
+        if s == "pss" and self.sub == "menu":
+            return len(self.menu), W_MENU
+        if s == "pss" and self.sub == "yesno":
+            return 2, W_MENU
+        return 1, W_MENU
+
+    def sync(self):
+        s = self.screen
+        struct.pack_into("<II", self.iw, GMAIN - IW, 0, CB_PSS if s == "pss" else CB_OVER)
+        self.iw[LOCK - IW] = 0 if s == "over" else 1
+        for i in range(32):
+            self.ew[GWIN - EW + 12 * i] = 0xFF
+        n, win = self._n_win()
+        vertical = s in ("pcmenu", "main") or (s == "pss" and self.sub in ("menu", "yesno"))
+        if vertical:
+            self.ew[GWIN - EW + 12 * win:GWIN - EW + 12 * win + 5] = bytes((0, 20, 5, 9, 2 * n))
+        self.ew[SMENU - EW + 2:SMENU - EW + 6] = bytes((self.cur, 0, n - 1, win))
+        text = {"pcmenu": "Berlioz's PC", "msg1": "Accessed SOMEONE'S PC.", "msg2": "POKéMON Storage System opened."}.get(s, "")
+        self.ew[STR4 - EW:STR4 - EW + 120] = encode_text(text).ljust(120, b"\xff")
+        self.ew[COUNT - EW] = len(self.party)
+        struct.pack_into("<I", self.iw, PTR - IW, STORAGE)
+        self.ew[STORAGE - EW] = self.cur_box
+        self.ew[AREA - EW], self.ew[POS - EW] = self.area, self.pos
+        self.ew[CHOOSE - EW] = self.chooser
+        for k, t in enumerate(self.menu):
+            struct.pack_into("<IBBBB", self.ew, ITEMS - EW + 8 * k, PTRS[t], k + 1, 0, 0, 0)
+
+    # -- bridge --------------------------------------------------------------------------
+    def advance(self, n):
+        return 0
+
+    def press(self, seq):
+        k = seq[0].keys[0]
+        self.log.append((k, self.screen, self.sub))
+        if k in self.drop:
+            self.drop.remove(k)
+            return 0
+        getattr(self, "on_" + self.screen)(k)
+        self.sync()
+        return 0
+
+    def read(self, a, n):
+        return self.read_many([(a, n)])[0]
+
+    def read_many(self, rs):
+        out = []
+        for a, n in rs:
+            mem, base = (self.ew, EW) if a < IW else (self.iw, IW)
+            out.append(bytes(mem[a - base:a - base + n]))
+        return out
+
+    # -- screens -------------------------------------------------------------------------
+    def on_over(self, k):
+        self.bad.append(f"over {k}")
+
+    def on_pcmenu(self, k):
+        if k in ("Down", "Up"):
+            self.cur = max(0, min(2, self.cur + (1 if k == "Down" else -1)))
+        elif k == "B":
+            self.screen = "over"
+        elif k == "A":
+            if self.cur == 0:
+                self.screen = "msg1"
+            else:
+                self.bad.append(f"pcmenu A {self.cur}")
+
+    def on_msg1(self, k):
+        if k == "A":
+            self.screen = "msg2"
+        elif k == "B":
+            self.bad.append("msg1 B")
+
+    def on_msg2(self, k):
+        if k == "A":
+            self.screen, self.cur = "main", 0
+
+    def on_main(self, k):
+        if k in ("Down", "Up"):
+            self.cur = max(0, min(4, self.cur + (1 if k == "Down" else -1)))
+        elif k == "B":
+            self.screen, self.cur = "pcmenu", 0
+        elif k == "A":
+            t = MAIN[self.cur]
+            if t in ("DEPOSIT POKéMON", "WITHDRAW POKéMON", "MOVE POKéMON"):
+                self.screen, self.sub, self.mode = "pss", "browse", t.split()[0]
+                self.area, self.pos = (1, 0) if self.mode == "DEPOSIT" else (0, 0)
+            elif t == "SEE YA!":
+                self.screen, self.cur = "pcmenu", 0
+            else:
+                self.bad.append(t)
+
+    def on_pss(self, k):
+        getattr(self, "pss_" + self.sub)(k)
+
+    def pss_browse(self, k):
+        if self.mode == "DEPOSIT":
+            if k == "Down":
+                self.pos = (self.pos + 1) % 7
+            elif k == "Up":
+                self.pos = (self.pos - 1) % 7
+            elif k == "B":
+                self.sub, self.cur = "yesno", 0
+            elif k == "A" and self.pos < len(self.party):
+                self.menu, self.sub, self.cur = ["STORE", "SUMMARY", "MARK", "RELEASE", "CANCEL"], "menu", 0
+            return
+        if self.area == 2:                                     # the box title
+            if k in ("Left", "Right"):
+                self.cur_box = (self.cur_box + (1 if k == "Right" else -1)) % BOXES
+            elif k == "Down":
+                self.area, self.pos = 0, 2
+            elif k == "B":
+                self.sub, self.cur = "yesno", 0
+            return
+        col, row = self.pos % 6, self.pos // 6
+        if k == "Left" and col > 0:
+            self.pos -= 1
+        elif k == "Right" and col < 5:
+            self.pos += 1
+        elif k == "Down" and row < 4:
+            self.pos += 6
+        elif k == "Up":
+            if row > 0:
+                self.pos -= 6
+            else:
+                self.area, self.pos = 2, 0
+        elif k == "B":
+            self.sub, self.cur = "yesno", 0
+        elif k == "A":
+            there = self.pos in self.boxes[self.cur_box]
+            if self.hand is not None and not there:
+                self.menu = ["PLACE", "SUMMARY", "WITHDRAW", "MARK", "RELEASE", "CANCEL"]
+            elif there and self.hand is None:
+                first = {"WITHDRAW": "WITHDRAW", "MOVE": "MOVE"}.get(self.mode, "MOVE")
+                self.menu = [first, "SUMMARY", "MARK", "RELEASE", "CANCEL"] if self.mode == "WITHDRAW" else \
+                    ["MOVE", "SUMMARY", "WITHDRAW", "MARK", "RELEASE", "CANCEL"]
+            else:
+                return
+            self.sub, self.cur = "menu", 0
+
+    def pss_menu(self, k):
+        n = len(self.menu)
+        if k in ("Down", "Up"):
+            self.cur = max(0, min(n - 1, self.cur + (1 if k == "Down" else -1)))
+        elif k == "B":
+            self.sub, self.menu = "browse", []
+        elif k == "A":
+            t = self.menu[self.cur]
+            self.entries.append(t)
+            self.sub, self.menu = "browse", []
+            if t == "STORE":
+                self.sub, self.chooser = "chooser", self.cur_box
+            elif t == "WITHDRAW":
+                mon = self.boxes[self.cur_box].pop(self.pos)
+                self.party.append(mon)
+            elif t == "MOVE":
+                self.hand, self.hand_from = self.boxes[self.cur_box].pop(self.pos), (self.cur_box, self.pos)
+            elif t == "PLACE":
+                self.boxes[self.cur_box][self.pos] = self.hand
+                self.hand = None
+            elif t != "CANCEL":
+                self.bad.append(t)
+
+    def pss_chooser(self, k):
+        if k == "Right":
+            self.chooser = (self.chooser + 1) % BOXES
+        elif k == "Left":
+            self.chooser = (self.chooser - 1) % BOXES
+        elif k == "B":
+            self.sub = "browse"
+        elif k == "A":
+            box = self.boxes[self.chooser]
+            slot = next(i for i in range(30) if i not in box)
+            box[slot] = self.party.pop(self.pos)
+            self.sub = "browse"
+
+    def pss_yesno(self, k):
+        if k in ("Down", "Up"):
+            self.cur = 1 if k == "Down" else 0
+        elif k == "B" or (k == "A" and self.cur == 1):
+            self.screen, self.sub, self.cur = "main", None, 0
+        elif k == "A":
+            self.sub = "browse"
+
+    # -- views ---------------------------------------------------------------------------
+    @staticmethod
+    def _mon(m):
+        return NS(personality=m["p"], species=m["sp"], level=m["lv"], hp=m["hp"], max_hp=20, nickname=m["nick"],
+                  is_egg=False, held_item=0, status=0)
+
+    def storage_view(self):
+        names = [f"BOX{i + 1}" for i in range(BOXES)]
+        return {"current_box": self.cur_box, "boxes": [
+            {"index": i, "name": names[i], "mons": [{"slot": s, "mon": self._mon(m)} for s, m in sorted(b.items())]}
+            for i, b in enumerate(self.boxes)]}
+
+    def state(self):
+        return GameState(frame=0, mode="overworld" if self.screen == "over" else "dialogue", map_group=8, map_num=4,
+                         x=10, y=2, party=[self._mon(m) for m in self.party])
+
+
+def make_exec(g):
+    ex = Executor(g, make_profile(), ROM, reader=lambda c, p: g.state())
+    ex._read_pc = g.storage_view
+
+    def reach(goal, s, res):
+        g.screen, g.cur = "pcmenu", 0                           # travel, stand in front, interact: tested live
+        g.sync()
+        return None
+    ex._reach_pc = reach
+    return ex
+
+
+def party3():
+    return [pm(100, name="Hotwings"), pm(101, name="Poochyena"), pm(102, name="Wurmple")]
+
+
+def a_entries(g):
+    return g.entries
+
+
+def clean(g):
+    assert g.bad == [] and "RELEASE" not in g.entries and "SUMMARY" not in g.entries and "MARK" not in g.entries
+    assert g.screen == "over"
+
+
+# -- pc_deposit ------------------------------------------------------------------------------------
+def test_deposit_happy_path_is_verified_by_the_box_and_the_party():
+    g = PcGame(party3())
+    r = make_exec(g).pc_deposit(2, 1)
+    assert r["status"] == "done" and r["reason"] == "deposited" and (r["box"], r["box_slot"]) == (1, 1)
+    ev = r["pc_event"]
+    assert ev["type"] == "pc_deposit" and ev["personality"] == 101 and ev["box"] == 1 and ev["slot"] == 1 \
+        and ev["why"] == "manual" and ev["party_slot"] == 2
+    assert [m["p"] for m in g.party] == [100, 102] and g.boxes[0][0]["p"] == 101
+    assert g.entries == ["STORE"]
+    clean(g)
+
+
+def test_deposit_into_a_far_box_takes_the_shorter_way_round():
+    g = PcGame(party3())
+    r = make_exec(g).pc_deposit(3, 13)           # box 13 is 12 right or 2 left of box 1
+    assert r["status"] == "done" and g.boxes[12][0]["p"] == 102
+    assert [k for k, s, sub in g.log if sub == "chooser"].count("Left") == 2 and "Right" not in [k for k, s, sub in g.log if sub == "chooser"]
+    clean(g)
+
+
+def test_deposit_by_box_name_and_a_dropped_press_is_retried_once():
+    g = PcGame(party3(), drop=["Right"])
+    r = make_exec(g).pc_deposit(2, "box3")
+    assert r["status"] == "done" and g.boxes[2][0]["p"] == 101
+    clean(g)
+
+
+def test_a_second_dropped_press_stops_with_menu_desync_and_closes_the_pc():
+    g = PcGame(party3(), drop=["Right", "Right"])
+    r = make_exec(g).pc_deposit(2, 3)
+    assert r["status"] == "interrupted" and r["reason"] == "menu_desync"
+    assert g.screen == "over" and g.bad == [] and "RELEASE" not in g.entries
+    assert [m["p"] for m in g.party] == [100, 101, 102]        # nothing was deposited
+
+
+@pytest.mark.parametrize("args,reason", [((0, 1), "bad_slot"), ((4, 1), "bad_slot"), ((2, 15), "bad_box"),
+                                         ((2, "nope"), "bad_box")])
+def test_deposit_refuses_before_pressing(args, reason):
+    g = PcGame(party3())
+    r = make_exec(g).pc_deposit(*args)
+    assert r["status"] == "failed" and r["reason"] == reason and g.log == []
+
+
+def test_deposit_refuses_a_full_box_and_the_only_pokemon():
+    g = PcGame(party3(), boxes=[{i: pm(900 + i) for i in range(30)}] + [{} for _ in range(BOXES - 1)])
+    assert make_exec(g).pc_deposit(2, 1)["reason"] == "box_full" and g.log == []
+    g1 = PcGame([pm(100)])
+    assert make_exec(g1).pc_deposit(1, 1)["reason"] == "last_pokemon" and g1.log == []
+
+
+def test_not_discovered_presses_nothing():
+    g = PcGame(party3())
+    ex = make_exec(g)
+    del ex.profile.symbols["sStorage.menuItems"]
+    r = ex.pc_deposit(2, 1)
+    assert r["reason"] == "not_discovered" and "pc_storage" in r["hint"] and g.log == []
+
+
+# -- pc_withdraw ----------------------------------------------------------------------------------
+def test_withdraw_walks_to_the_box_and_slot_by_readbacks():
+    boxes = [{} for _ in range(BOXES)]
+    boxes[4] = {14: pm(200, name="Zig")}          # box 5, slot 15 (row 3, column 3)
+    g = PcGame([pm(100)], boxes=boxes)
+    r = make_exec(g).pc_withdraw(5, 15)
+    assert r["status"] == "done" and r["reason"] == "withdrawn" and r["party_slot"] == 2
+    ev = r["pc_event"]
+    assert ev["type"] == "pc_withdraw" and ev["personality"] == 200 and ev["box"] == 5 and ev["slot"] == 15
+    assert [m["p"] for m in g.party] == [100, 200] and g.boxes[4] == {}
+    assert g.entries == ["WITHDRAW"]
+    clean(g)
+
+
+def test_withdraw_refuses_before_pressing():
+    boxes = [{} for _ in range(BOXES)]
+    boxes[0] = {0: pm(200)}
+    g = PcGame([pm(100)], boxes=boxes)
+    ex = make_exec(g)
+    for args, reason in (((1, 2), "empty_slot"), ((1, 0), "bad_slot"), ((1, 31), "bad_slot"), ((15, 1), "bad_box")):
+        assert ex.pc_withdraw(*args)["reason"] == reason
+    full = PcGame([pm(i) for i in range(6)], boxes=boxes)
+    assert make_exec(full).pc_withdraw(1, 1)["reason"] == "party_full"
+    assert g.log == [] and full.log == []
+
+
+# -- pc_move --------------------------------------------------------------------------------------
+def test_move_picks_up_carries_across_boxes_and_places_in_the_first_free_slot():
+    boxes = [{} for _ in range(BOXES)]
+    boxes[0] = {7: pm(200, name="Zig")}
+    boxes[4] = {0: pm(201)}
+    g = PcGame([pm(100)], boxes=boxes)
+    r = make_exec(g).pc_move(1, 8, 5)
+    assert r["status"] == "done" and r["reason"] == "moved" and (r["box"], r["box_slot"]) == (5, 2)
+    ev = r["pc_event"]
+    assert ev["type"] == "pc_move" and ev["from_box"] == 1 and ev["from_slot"] == 8 and ev["box"] == 5 and ev["slot"] == 2
+    assert g.boxes[0] == {} and g.boxes[4][1]["p"] == 200 and g.hand is None
+    assert g.entries == ["MOVE", "PLACE"]
+    clean(g)
+
+
+def test_move_refuses_before_pressing():
+    boxes = [{} for _ in range(BOXES)]
+    boxes[0] = {0: pm(200)}
+    boxes[1] = {i: pm(300 + i) for i in range(30)}
+    g = PcGame([pm(100)], boxes=boxes)
+    ex = make_exec(g)
+    for args, reason in (((1, 1, 1), "same_box"), ((1, 2, 3), "empty_slot"), ((1, 1, 2), "box_full"),
+                         ((1, 1, 15), "bad_box"), ((1, 40, 3), "bad_slot")):
+        assert ex.pc_move(*args)["reason"] == reason
+    assert g.log == []
+
+
+# -- bury / bench / unbench ----------------------------------------------------------------------------
+def test_bury_goes_to_the_last_box_and_names_the_graveyard():
+    g = PcGame([pm(100), pm(101, dead=True)])
+    r = make_exec(g).bury(2)
+    assert r["status"] == "done" and r["pc_event"]["box"] == 14 and r["pc_event"]["why"] == "bury"
+    assert g.boxes[13][0]["p"] == 101 and r["goal"]["type"] == "bury"
+    clean(g)
+
+
+def test_bury_honours_a_named_graveyard_and_bench_skips_it():
+    g = PcGame([pm(100), pm(101, dead=True), pm(102)])
+    ex = make_exec(g)
+    assert ex.bury(2, graveyard="BOX2")["pc_event"]["box"] == 2
+    r = ex.bench(2, graveyard="BOX1")            # first box with room that is not the graveyard
+    assert r["status"] == "done" and r["pc_event"]["box"] == 2 and r["pc_event"]["why"] == "bench"
+    assert ex.bench(1, box=1, graveyard="BOX1")["reason"] == "graveyard_box"
+
+
+def test_unbench_is_a_withdraw_with_its_own_why():
+    boxes = [{} for _ in range(BOXES)]
+    boxes[1] = {3: pm(200, level=30)}
+    g = PcGame([pm(100)], boxes=boxes)
+    r = make_exec(g).unbench(2, 4)
+    assert r["status"] == "done" and r["pc_event"]["type"] == "pc_withdraw" and r["pc_event"]["why"] == "unbench"
+    assert r["goal"]["type"] == "unbench"
+
+
+def test_release_is_never_an_allowed_entry():
+    g = PcGame(party3())
+    d = PcDriver(g, make_profile(), ROM)
+    g.screen, g.sub, g.menu = "pss", "menu", ["STORE", "SUMMARY", "MARK", "RELEASE", "CANCEL"]
+    g.sync()
+    with pytest.raises(MenuError) as e:
+        d.mon_menu_pick("RELEASE", "release")
+    assert e.value.reason == "entry_not_found" and g.log == []
+
+
+# -- the rules -------------------------------------------------------------------------------------
+def pc_storage(grave_mons=(), box1=()):
+    boxes = [{"index": i, "name": f"BOX{i + 1}", "mons": []} for i in range(BOXES)]
+    boxes[13]["mons"] = [{"slot": i, "mon": m} for i, m in enumerate(grave_mons)]
+    boxes[0]["mons"] = [{"slot": i, "mon": m} for i, m in enumerate(box1)]
+    return {"current_box": 0, "boxes": boxes}
+
+
+def engine(env, storage, **rules):
+    eng = make_engine(env, **rules)
+    eng.pc_reader = lambda: storage
+    return eng
+
+
+def kill(eng, pers):
+    eng.ledger.apply({"id": "e000001", "type": "death", "data": {"personality": pers}})
+
+
+def test_last_living_refused(env):
+    eng = engine(env, pc_storage())
+    party = [mon(100, level=5), mon(101, level=5, hp=0)]
+    kill(eng, 101)
+    out = eng.check("pc_deposit", {"slot": 1, "box": 1}, st(party=party))
+    assert out.startswith("rule_blocked") and "last living" in out
+    # with a second living Pokémon it is fine
+    assert eng.check("pc_deposit", {"slot": 1, "box": 1}, st(party=party + [mon(102)])) is None
+
+
+def test_dead_goes_to_the_graveyard_only_and_living_never_does(env):
+    eng = engine(env, pc_storage())
+    kill(eng, 101)
+    party = [mon(100), mon(101, hp=0), mon(102)]
+    assert "bury" in eng.check("pc_deposit", {"slot": 2, "box": 1}, st(party=party))
+    assert eng.check("pc_deposit", {"slot": 2, "box": 14}, st(party=party)) is None
+    out = eng.check("pc_deposit", {"slot": 1, "box": 14}, st(party=party))
+    assert "graveyard" in out and "alive" in out
+    assert eng.check("bury", {"slot": 2}, st(party=party)) is None
+    assert "alive" in eng.check("bury", {"slot": 1}, st(party=party))
+
+
+def test_withdraw_dead_and_graveyard_move_out_refused(env):
+    dead, live = mon(200, nick="Gone"), mon(201, nick="Fine")
+    eng = engine(env, pc_storage(grave_mons=[dead], box1=[live, mon(202, nick="Hurt")]))
+    kill(eng, 200)
+    kill(eng, 202)
+    state = st(party=[mon(100)])
+    assert "graveyard" in eng.check("pc_withdraw", {"box": 14, "box_slot": 1}, state)      # nothing leaves it
+    assert "dead" in eng.check("pc_withdraw", {"box": 1, "box_slot": 2}, state)           # a dead one elsewhere
+    assert eng.check("pc_withdraw", {"box": 1, "box_slot": 1}, state) is None
+    assert "graveyard" in eng.check("pc_move", {"from_box": 14, "from_slot": 1, "to_box": 1}, state)
+    assert "alive" in eng.check("pc_move", {"from_box": 1, "from_slot": 1, "to_box": 14}, state)
+    assert eng.check("pc_move", {"from_box": 1, "from_slot": 2, "to_box": 14}, state) is None
+    assert "graveyard" in eng.check("pc_move", {"from_box": 1, "from_slot": 2, "to_box": 3}, state)
+    assert eng.check("pc_move", {"from_box": 1, "from_slot": 1, "to_box": 3}, state) is None
+
+
+def test_a_named_graveyard_box_is_honoured(env):
+    eng = engine(env, pc_storage(), pc={"graveyard_box": "BOX3"})
+    kill(eng, 101)
+    party = [mon(100), mon(101, hp=0)]
+    assert eng.check("pc_deposit", {"slot": 2, "box": 3}, st(party=party)) is None
+    assert eng.check("pc_deposit", {"slot": 2, "box": 14}, st(party=party)) is not None
+
+
+def test_bench_needs_over_cap_or_a_forced_reason(env):
+    eng = engine(env, pc_storage())                  # cap 15 at 0 badges
+    party = [mon(100, level=20), mon(101, level=10)]
+    assert eng.check("bench", {"slot": 1}, st(party=party)) is None
+    out = eng.check("bench", {"slot": 2}, st(party=party))
+    assert "over the level cap" in out and "force" in out
+    assert "needs a reason" in eng.check("bench", {"slot": 2, "force": True}, st(party=party))
+    assert eng.check("bench", {"slot": 2, "force": True, "reason": "box it for the story"}, st(party=party)) is None
+    kill(eng, 101)
+    assert "dead" in eng.check("bench", {"slot": 2, "force": True, "reason": "x"}, st(party=[mon(100), mon(101, level=20, hp=0)]))
+    assert "graveyard" in eng.check("bench", {"slot": 1, "box": 14}, st(party=party))
+    assert "last living" in eng.check("bench", {"slot": 1}, st(party=[mon(100, level=20)]))
+
+
+def test_unbench_refused_while_over_the_cap(env):
+    eng = engine(env, pc_storage(box1=[mon(200, level=20), mon(201, level=14)]))
+    state = st(party=[mon(100)])
+    assert "over the level cap" in eng.check("unbench", {"box": 1, "box_slot": 1}, state)
+    assert eng.check("unbench", {"box": 1, "box_slot": 2}, state) is None
+    assert eng.check("unbench", {"box": 1, "box_slot": 2}, st(party=[mon(100)], badges=1)) is None      # cap 19
+    assert eng.check("unbench", {"box": 1, "box_slot": 1}, st(party=[mon(100)], badges=2)) is None      # cap 24
+
+
+def test_pc_rules_pass_through_what_the_executor_refuses_and_need_a_readable_pc(env):
+    eng = engine(env, pc_storage())
+    assert eng.check("pc_deposit", {"slot": 9, "box": 1}, st(party=[mon(100)])) is None
+    assert eng.check("pc_withdraw", {"box": 1, "box_slot": 5}, st(party=[mon(100)])) is None
+    nope = make_engine(env)
+    assert "cannot be read" in nope.check("pc_deposit", {"slot": 1, "box": 1}, st(party=[mon(100), mon(101)]))
+
+
+def test_forced_bench_is_logged_and_a_withdrawal_is_not_a_gift(env):
+    eng = engine(env, pc_storage())
+    sink = Sink()
+    party = [mon(100, level=5), mon(101, level=5)]
+    out = {"status": "done", "pc_event": {"type": "pc_deposit", "personality": 101, "species": 1}}
+    eng.after("bench", {"slot": 2, "force": True, "reason": "story"}, out, st(party=party), st(party=party[:1]), [], sink)
+    notes = sink.of("rule_note")
+    assert notes and notes[0][1]["note"] == "bench_forced" and notes[0][1]["reason"] == "story"
+    sink2 = Sink()
+    eng.after("pc_withdraw", {}, {"status": "done"}, st(party=party[:1]), st(party=party), [], sink2)
+    assert "gift" not in sink2.types()

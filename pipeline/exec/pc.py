@@ -1,0 +1,631 @@
+"""pc_deposit, pc_withdraw, pc_move (and bury / bench / unbench on top of them): the PC's box screen.
+
+Every goal refuses before any press when it cannot work (bad slot or box, a full box or party, the last Pokémon),
+then plays like a player: stand in front of a Pokémon Center PC (``places.json`` kind ``pc``; travelling there when
+needed), interact, choose the storage PC (first entry of the PC menu, its ROM text checked), choose DEPOSIT /
+WITHDRAW / MOVE POKéMON from the storage main menu by the ROM table's text, drive the box screen with cursors that
+are read back after every press (``sBoxCursorArea``/``sBoxCursorPosition``, the displayed box, the box chooser's
+index) and press A on a Pokémon menu entry only after decoding that menu from RAM and matching the entry's text
+(STORE, WITHDRAW, MOVE, PLACE). RELEASE, MARK, SUMMARY and MOVE ITEMS are never selected. Every result is read back
+from ``read_storage`` and the party; menu errors stop the goal, press B back out, and come back as
+failed/interrupted with the reason. Nothing writes memory.
+"""
+from __future__ import annotations
+
+import re
+from types import SimpleNamespace
+
+from pipeline.exec.menus import MenuDriver, MenuError, flat
+from pipeline.exec.result import goal_result
+from pipeline.rom.charmap import decode_text
+
+ALLOWED_ENTRIES = ("STORE", "WITHDRAW", "MOVE", "PLACE")   # the only Pokémon-menu entries A is ever pressed on
+PARTY_SLOTS = 6
+POLL_STORAGE = 12
+MESSAGE_LIMIT = 14
+GOAL_BACK = 16
+
+
+class PcDriver(MenuDriver):
+    NEEDS = ("gMain", "sMenu", "sLockFieldControls", "gWindows", "gStringVar4", "gPokemonStoragePtr",
+             "gPlayerPartyCount", "sBoxCursorArea", "sBoxCursorPosition", "sStorage.menuItems",
+             "sChooseBoxMenu.curBox")
+
+    # -- profile ---------------------------------------------------------------------------
+    def check(self) -> None:
+        miss = [n for n in self.NEEDS if n not in self.p.symbols]
+        miss += [f"mode_signatures.{n}" for n in ("overworld", "pc_storage") if n not in self.p.mode_signatures]
+        lay = self.p.layouts.get("PCStorage") or {}
+        miss += [f"layouts.PCStorage.{k}" for k in ("pc_menu", "main_menu_table", "main_menu", "areas") if k not in lay]
+        if not self.p.layouts.get("Storage"):
+            miss.append("layouts.Storage")
+        if miss:
+            raise MenuError("not_discovered", f"needs {', '.join(miss)} in the profile: run `nuz discover <rom> --only "
+                            "pc_storage` standing in front of a Pokémon Center PC (nothing was pressed)")
+
+    @property
+    def lay(self) -> dict:
+        return self.p.layouts["PCStorage"]
+
+    @property
+    def boxes(self) -> int:
+        return self.p.layouts["Storage"]["boxes"]
+
+    # -- screens ---------------------------------------------------------------------------
+    def pc_screen(self) -> str:
+        """overworld | dialogue | pc_menu | pc_main | menu | pss | other. The PC menu and the storage main menu are
+        overworld tasks (callback2 = overworld, controls locked, a vertical menu two tiles per entry); the box
+        screen has its own callback2 for every mode."""
+        sn = self._snap()
+        sig = self.p.mode_signatures
+        if sn.cb2 == sig["pc_storage"]:
+            return "pss"
+        if sn.cb2 == sig["overworld"]:
+            if sn.lock == 0:
+                return "overworld"
+            n = sn.menu["max"] - sn.menu["min"] + 1
+            if sn.window_open and sn.window_height == 2 * n:
+                if n == len(self.lay["main_menu"]):
+                    return "pc_main"
+                if n in (3, 4):
+                    return "pc_menu"
+                return "menu"
+            return "dialogue"
+        return "other"
+
+    def sel_cursor(self) -> int:
+        return self.c.read(self._addr("sMenu") + 2, 1)[0]
+
+    def sel_count(self) -> int:
+        m = self._snap().menu
+        return m["max"] - m["min"] + 1
+
+    def rom_text(self, ptr: int) -> str | None:
+        try:
+            if not 0x08000000 <= ptr < 0x0A000000:
+                return None
+            return decode_text(self.rom.bytes_at(ptr, 40)).split("\n")[0]
+        except Exception:  # noqa: BLE001 - outside the ROM
+            return None
+
+    def main_entries(self) -> list[str]:
+        """The storage main menu's entry texts, from the ROM {text, description} table (re-read every time)."""
+        import struct
+        base, want = self.lay["main_menu_table"], self.lay["main_menu"]
+        got = [self.rom_text(struct.unpack("<I", self.rom.bytes_at(base + 8 * i, 4))[0]) for i in range(len(want))]
+        if got != want:
+            raise MenuError("menu_desync", f"the storage main menu table reads {got}, discovery saw {want}")
+        return got
+
+    def pc_names(self) -> list[str]:
+        import struct
+        t = self.lay["pc_menu"]
+        got = [self.rom_text(struct.unpack("<I", self.rom.bytes_at(t["names_table"] + 4 * i, 4))[0])
+               for i in range(len(t["names"]))]
+        if got != t["names"]:
+            raise MenuError("menu_desync", f"the PC menu's name list reads {got}, discovery saw {t['names']}")
+        return got
+
+    def item_texts(self, n: int) -> list[str] | None:
+        """Entry texts of the open Pokémon menu: n 8-byte {ROM text pointer, id, ...} entries from RAM."""
+        import struct
+        raw = self.c.read(self._addr("sStorage.menuItems"), self.lay.get("menu_entry", 8) * n)
+        out = [self.rom_text(struct.unpack_from("<I", raw, self.lay.get("menu_entry", 8) * k)[0]) for k in range(n)]
+        return None if None in out or not all(out) else out
+
+    def mon_menu(self) -> list[str] | None:
+        """The open Pokémon menu's entries (a vertical menu in the box screen that ends with CANCEL), else None. A
+        stale list is never read as a menu: the window must be open and two tiles per entry high."""
+        sn = self._snap()
+        n = sn.menu["max"] - sn.menu["min"] + 1
+        if not (sn.window_open and sn.window_height == 2 * n and 2 <= n <= 8):
+            return None
+        texts = self.item_texts(n)
+        return texts if texts and texts[-1] == "CANCEL" else None
+
+    def pc_cursor(self) -> tuple[int, int]:
+        a, p = self.c.read(self._addr("sBoxCursorArea"), 1)[0], self.c.read(self._addr("sBoxCursorPosition"), 1)[0]
+        return a, p
+
+    def cur_box(self) -> int:
+        import struct
+        ptr = struct.unpack("<I", self.c.read(self._addr("gPokemonStoragePtr"), 4))[0]
+        return self.c.read(ptr, 1)[0]
+
+    def chooser(self) -> int:
+        return self.c.read(self._addr("sChooseBoxMenu.curBox"), 1)[0]
+
+    # -- pressing --------------------------------------------------------------------------
+    def press_until(self, key: str, read, want, what: str) -> None:
+        """Press ``key`` until ``read()`` is ``want``; a press that changed nothing is repeated once."""
+        for _ in range(2):
+            self.tap(key, 20)
+            if self.wait(lambda: read() == want, polls=9):
+                return
+        raise MenuError("menu_desync", f"{what}: pressed {key} twice and the expected value {want} never showed "
+                        f"(read {read()})", self.pc_screen())
+
+    def select_entry(self, entries: list[str], text: str, then, what: str) -> None:
+        """sMenu cursor onto the entry whose text is ``text`` (once in ``entries``), verify, A, wait for ``then``."""
+        if entries.count(text) != 1:
+            raise MenuError("entry_not_found", f"{what}: no single {text!r} among {entries}")
+        want = entries.index(text)
+        for _ in range(len(entries) + 1):
+            cur = self.sel_cursor()
+            if cur == want:
+                break
+            nxt = cur + (1 if cur < want else -1)
+            self.press_until("Down" if cur < want else "Up", self.sel_cursor, nxt, f"{what}: menu cursor")
+        if self.sel_cursor() != want:
+            raise MenuError("menu_desync", f"{what}: the menu cursor is not on {text!r}")
+        self.press_expect("A", then, what, retry=False)
+
+    # -- the PC and the storage main menu ----------------------------------------------------
+    def open_storage(self) -> None:
+        """At the PC menu (cursor on the storage PC): A, read the messages, stop at the storage main menu."""
+        if self.pc_screen() != "pc_menu":
+            raise MenuError("unexpected_screen", f"the PC menu is not open (screen {self.pc_screen()}); nothing pressed",
+                            self.pc_screen())
+        names = self.pc_names()
+        if not names[0].upper().endswith("PC") or self.sel_count() != self.lay["pc_menu"]["entries"]:
+            raise MenuError("unexpected_screen", f"the open menu is not the PC's ({names}); nothing pressed")
+        if self.sel_cursor() != 0:
+            self.press_until("Up", self.sel_cursor, 0, "PC menu cursor")
+        self.tap("A", 60)
+        for _ in range(MESSAGE_LIMIT):
+            sc = self.pc_screen()
+            if sc == "pc_main":
+                self.main_entries()
+                return
+            msg = self.message()
+            if sc == "dialogue" and ("accessed" in msg or "storage system" in msg):
+                self.tap("A", 60)
+            else:
+                self.c.advance(30)
+        raise MenuError("menu_desync", f"the storage main menu never opened (screen {self.pc_screen()}, text {self.message()!r})")
+
+    def enter_mode(self, text: str) -> None:
+        self.select_entry(self.main_entries(), text, lambda: self.pc_screen() == "pss", f"choose {text}")
+        self.c.advance(120)                                   # the screen takes input a moment after the callback
+
+    # -- the box screen ------------------------------------------------------------------------
+    def party_to(self, idx: int) -> None:
+        """Deposit mode: the party list's cursor (0..5, 6 = CANCEL; Down wraps) onto party slot ``idx``."""
+        area, pos = self.pc_cursor()
+        if area != self.lay["areas"]["party"]:
+            raise MenuError("menu_desync", f"the cursor is in area {area}, not the party list", self.pc_screen())
+        for _ in range(PARTY_SLOTS + 2):
+            area, pos = self.pc_cursor()
+            if pos == idx:
+                return
+            self.press_until("Down", lambda: self.pc_cursor()[1], (pos + 1) % (PARTY_SLOTS + 1), "party cursor")
+        raise MenuError("menu_desync", f"the party cursor never reached slot {idx + 1}", self.pc_screen())
+
+    def to_title(self) -> None:
+        """Up until the cursor is on the box title (area 2): the row above the first box row."""
+        title, box = self.lay["areas"]["title"], self.lay["areas"]["box"]
+        for _ in range(7):
+            area, pos = self.pc_cursor()
+            if area == title:
+                return
+            if area != box:
+                raise MenuError("menu_desync", f"the cursor is in area {area}, not the box", self.pc_screen())
+            self.tap("Up", 20)
+            self.wait(lambda: self.pc_cursor() != (area, pos), polls=8)
+            if self.pc_cursor() == (area, pos):
+                self.tap("Up", 20)
+                if not self.wait(lambda: self.pc_cursor() != (area, pos), polls=8):
+                    raise MenuError("menu_desync", f"the cursor is stuck at {pos}", self.pc_screen())
+        if self.pc_cursor()[0] != title:
+            raise MenuError("menu_desync", "the cursor never reached the box title", self.pc_screen())
+
+    def set_box(self, target: int) -> None:
+        """On the box title: Right/Left (the shorter way round) until the displayed box is ``target`` (0-based)."""
+        n = self.boxes
+        for _ in range(n):
+            cur = self.cur_box()
+            if cur == target:
+                return
+            fwd = (target - cur) % n
+            key, nxt = ("Right", (cur + 1) % n) if fwd <= n // 2 else ("Left", (cur - 1) % n)
+            self.press_until(key, self.cur_box, nxt, "box arrow")
+        if self.cur_box() != target:
+            raise MenuError("menu_desync", f"the displayed box never reached box {target + 1}", self.pc_screen())
+
+    def box_goto(self, slot: int) -> None:
+        """Box area: the cursor onto box slot ``slot`` (0-based): off the title with Down, then Left/Right, then
+        Down/Up, each press read back (+-1 across, +-6 down)."""
+        cols, box, title = self.lay.get("cols", 6), self.lay["areas"]["box"], self.lay["areas"]["title"]
+        area, pos = self.pc_cursor()
+        if area == title:
+            self.press_until("Down", lambda: self.pc_cursor()[0], box, "off the box title")
+            area, pos = self.pc_cursor()
+        if area != box:
+            raise MenuError("menu_desync", f"the cursor is in area {area}, not the box", self.pc_screen())
+        for _ in range(cols * 2 + 6):
+            area, pos = self.pc_cursor()
+            if pos == slot:
+                return
+            r, c = divmod(pos, cols)
+            rt, ct = divmod(slot, cols)
+            if c != ct:
+                key, nxt = ("Right", pos + 1) if c < ct else ("Left", pos - 1)
+            else:
+                key, nxt = ("Down", pos + cols) if r < rt else ("Up", pos - cols)
+            self.press_until(key, lambda: self.pc_cursor()[1], nxt, "box cursor")
+        raise MenuError("menu_desync", f"the box cursor never reached slot {slot + 1}", self.pc_screen())
+
+    def mon_menu_pick(self, text: str, what: str) -> None:
+        """A on the Pokémon under the cursor, wait for its menu, pick ``text`` (only STORE/WITHDRAW/MOVE/PLACE)."""
+        if text not in ALLOWED_ENTRIES:
+            raise MenuError("entry_not_found", f"{what}: {text!r} is not an entry this tool selects")
+        self.tap("A", 30)
+        if not self.wait(lambda: self.mon_menu() is not None, polls=8):
+            raise MenuError("menu_desync", f"{what}: no Pokémon menu opened", self.pc_screen())
+        texts = self.mon_menu()
+        self.select_entry(texts, text, lambda: True, what)
+
+    def chooser_to(self, target: int, what: str) -> None:
+        """The "Deposit in which BOX?" chooser: Right/Left (shorter way) until its index is ``target``, then A."""
+        n = self.boxes
+        if self.mon_menu() is not None:
+            raise MenuError("menu_desync", f"{what}: the Pokémon menu is still open", self.pc_screen())
+        cur = self.chooser()
+        if cur >= n:
+            raise MenuError("menu_desync", f"{what}: the chooser index reads {cur} (not a box)", self.pc_screen())
+        for _ in range(n):
+            cur = self.chooser()
+            if cur == target:
+                break
+            fwd = (target - cur) % n
+            key, nxt = ("Right", (cur + 1) % n) if fwd <= n // 2 else ("Left", (cur - 1) % n)
+            self.press_until(key, self.chooser, nxt, f"{what}: chooser arrow")
+        if self.chooser() != target:
+            raise MenuError("menu_desync", f"{what}: the chooser never reached box {target + 1}")
+        self.tap("A", 60)
+
+    # -- leaving ---------------------------------------------------------------------------
+    def back_to_overworld(self) -> bool:
+        """B (only B) out of whatever PC screen is open until the overworld is unlocked and stable. Every PC screen
+        takes B as cancel; an unknown callback2 (a screen change in flight) is waited out, never pressed on."""
+        waited = 0
+        for i in range(GOAL_BACK + 40):
+            self.c.advance(30)
+            sc = self.pc_screen()
+            if sc == "overworld":
+                self.c.advance(30)
+                if self.pc_screen() == "overworld":
+                    return True
+            elif sc == "other":
+                waited += 1
+                if waited > 40:
+                    return False
+            elif i < GOAL_BACK:
+                self.tap("B", 90)
+            else:
+                return False
+        return False
+
+
+class PcMixin:
+    """Expects Executor's client, profile, rom, world_cache, _state(), travel_to, interact, walk_to, _nav and
+    _nurse_spot (the stand-in-front-of-it spot works for any tile); the PC has its own driver."""
+
+    _pc_driver_cache: PcDriver | None = None
+    _species_cache: dict | None = None
+
+    @property
+    def pc_driver(self) -> PcDriver:
+        if self._pc_driver_cache is None:
+            self._pc_driver_cache = PcDriver(self.client, self.profile, self.rom)
+        return self._pc_driver_cache
+
+    def _read_pc(self) -> dict:
+        from pipeline import paths
+        from pipeline.state.storage import read_storage
+
+        if self._species_cache is None:
+            import json
+            try:
+                self._species_cache = json.loads((paths.rom_dir(self.profile.rom_id) / "extracted" / "species.json").read_text())
+            except (OSError, ValueError):
+                self._species_cache = {}
+        return read_storage(self.client, self.profile, self._species_cache)
+
+    # -- helpers ---------------------------------------------------------------------------
+    @staticmethod
+    def _box_index(storage: dict, box) -> int | None:
+        boxes = storage["boxes"]
+        if isinstance(box, bool):
+            return None
+        if isinstance(box, int) or (isinstance(box, str) and box.strip().isdigit()):
+            i = int(box) - 1
+            return i if 0 <= i < len(boxes) else None
+        want = flat(str(box))
+        hits = [b["index"] for b in boxes if flat(b["name"]) == want]
+        return hits[0] if len(hits) == 1 else None
+
+    @staticmethod
+    def _graveyard(storage: dict, graveyard) -> int:
+        from pipeline.nuzlocke.lookups import graveyard_index
+        return graveyard_index(SimpleNamespace(graveyard_box=graveyard), [b["name"] for b in storage["boxes"]])
+
+    @staticmethod
+    def _box_mon(storage: dict, box: int, slot: int):
+        for m in storage["boxes"][box]["mons"]:
+            if m["slot"] == slot:
+                return m["mon"]
+        return None
+
+    @staticmethod
+    def _free_slot(storage: dict, box: int) -> int | None:
+        used = {m["slot"] for m in storage["boxes"][box]["mons"]}
+        per = max([m["slot"] for b in storage["boxes"] for m in b["mons"]] + [29]) + 1
+        return next((s for s in range(per) if s not in used), None)
+
+    def _find_pc(self, personality: int, storage: dict | None = None):
+        st = storage if storage is not None else self._read_pc()
+        for b in st["boxes"]:
+            for m in b["mons"]:
+                if getattr(m["mon"], "personality", None) == personality:
+                    return b["index"], m["slot"]
+        return None
+
+    # -- reaching the PC --------------------------------------------------------------------
+    def _reach_pc(self, goal: dict, s, res):
+        """Stand in front of a Center PC and open its menu. Returns None when the PC menu is open, else a result."""
+        nav = self._nav()
+        pcs = {p["map"]: p for p in nav.places if p["kind"] == "pc"}
+        if not pcs:
+            return res("failed", "no_places", hint="extracted/places.json has no PC tile (run nuz extract --only places)")
+        key = f"{s.map_group}.{s.map_num}"
+        steps = 0
+        if key not in pcs:
+            t = self.travel_to("pokemon_center")
+            steps += t.get("steps", 0)
+            if t["status"] != "done":
+                return res(t["status"], t["reason"], self._state(), t.get("hint"), legs=t.get("legs"),
+                           resume="call the tool again to continue")
+            s = self._state()
+            key = f"{s.map_group}.{s.map_num}"
+            if key not in pcs:
+                return res("failed", "not_in_center", s, hint=f"travel ended on map {key}, not in a Pokémon Center")
+        tile = pcs[key]["tile"]
+        world = self.world_cache.get(self.client, self.profile, self.rom, s)
+        spot = self._nurse_spot(world, s, tile)
+        if spot is None:
+            return res("failed", "no_access_to_pc", s, hint="no reachable tile in front of the PC")
+        stand, face = spot
+        if (s.x, s.y) != stand:
+            w = self.walk_to(*stand)
+            if w["status"] != "done":
+                return res(w["status"], w["reason"], self._state(), w.get("hint"))
+        r = self.interact(face)
+        st = self._state()
+        text = " ".join(x for x in (r.get("hint"), st.text) if x)
+        if r["status"] == "interrupted" and r["reason"] == "battle":
+            return res("interrupted", "battle", st)
+        if r["reason"] != "choice_prompt" or not re.search(r"\bpc\b", text, re.I):
+            return res("failed", "no_pc_menu", st, text or None, text_seen=text or None)
+        return None
+
+    # -- the shared shell -----------------------------------------------------------------------
+    def _pc_run(self, goal: dict, s, body, **extra) -> dict:
+        d = self.pc_driver
+        presses0 = d.presses
+        held: list = []                                # a Pokémon taken out of a box by this goal, not yet placed
+
+        def res(status, reason, st=None, hint=None, **kw):
+            out = goal_result(status, goal, reason, d.presses - presses0, st or s, hint)
+            out.update(extra)
+            out.update(kw)
+            return out
+
+        try:
+            d.check()
+            if self._state().mode != "overworld":
+                return res("failed", "not_in_overworld", hint="the PC opens from the overworld only; nothing pressed")
+            r = self._reach_pc(goal, s, res)
+            if r is not None:
+                return r
+            d.open_storage()
+            return body(d, res, held)
+        except MenuError as e:
+            back = d.back_to_overworld() if d.presses > presses0 else True
+            st = self._state()
+            status = "failed" if e.reason in ("not_discovered", "bad_slot", "entry_not_found", "not_in_overworld") else "interrupted"
+            hint = e.hint + ("" if back else " (could not close the PC with B: close it by hand)")
+            if held:
+                hint += f" A Pokémon ({held[0]}) may still be in the cursor's hand: check `pc` and the party."
+            return res(status, e.reason, st, hint)
+
+    # -- pc_deposit ---------------------------------------------------------------------------
+    def pc_deposit(self, slot: int, box, why: str = "manual") -> dict:
+        goal = {"type": "pc_deposit", "slot": slot, "box": box}
+        s = self._state()
+        n = len(s.party)
+        if not isinstance(slot, int) or isinstance(slot, bool) or not 1 <= slot <= n or not hasattr(s.party[slot - 1], "personality"):
+            return goal_result("failed", goal, "bad_slot", 0, s, f"party slots are 1..{n}")
+        if n < 2:
+            return goal_result("failed", goal, "last_pokemon", 0, s, "the last Pokémon in the party cannot be deposited (the game refuses too)")
+        mon = s.party[slot - 1]
+        try:
+            st = self._read_pc()
+        except Exception as e:  # noqa: BLE001
+            return goal_result("failed", goal, "not_discovered", 0, s, f"the PC cannot be read: {e}")
+        if not isinstance(st.get("boxes"), list):
+            return goal_result("failed", goal, "not_discovered", 0, s, "PC storage is not discovered (nuz discover --only storage)")
+        b = self._box_index(st, box)
+        if b is None:
+            return goal_result("failed", goal, "bad_box", 0, s, f"boxes are 1..{len(st['boxes'])} or a box name")
+        free = self._free_slot(st, b)
+        if free is None:
+            return goal_result("failed", goal, "box_full", 0, s, f"box {b + 1} ({st['boxes'][b]['name']}) is full: pick another")
+        pers = mon.personality
+        event = {"type": "pc_deposit", "personality": pers, "species": mon.species, "nickname": mon.nickname,
+                 "box": b + 1, "box_name": st["boxes"][b]["name"], "slot": free + 1, "party_slot": slot, "why": why}
+
+        def body(d, res, held):
+            d.enter_mode("DEPOSIT POKéMON")
+            d.party_to(slot - 1)
+            d.mon_menu_pick("STORE", f"store {mon.nickname}")
+            d.c.advance(60)
+            d.chooser_to(b, "box chooser")
+            if not d.wait(lambda: self._find_pc(pers) is not None, POLL_STORAGE):
+                raise MenuError("menu_desync", f"{mon.nickname} is not in a box after STORE")
+            if not d.back_to_overworld():
+                return res("failed", "not_closed", hint="deposited, but the PC did not close with B")
+            now = self._find_pc(pers)
+            party = [getattr(m, "personality", None) for m in self._state().party]
+            if now is None or pers in party:
+                return res("failed", "not_deposited", hint=f"after the goal {mon.nickname} is {'still in the party' if pers in party else 'nowhere'}")
+            event.update(box=now[0] + 1, slot=now[1] + 1, box_name=st["boxes"][now[0]]["name"])
+            return res("done", "deposited", self._state(), pc_event=event, box=now[0] + 1, box_slot=now[1] + 1)
+
+        return self._pc_run(goal, s, body)
+
+    # -- pc_withdraw -----------------------------------------------------------------------------
+    def pc_withdraw(self, box, box_slot: int, why: str = "manual") -> dict:
+        goal = {"type": "pc_withdraw", "box": box, "box_slot": box_slot}
+        s = self._state()
+        try:
+            st = self._read_pc()
+        except Exception as e:  # noqa: BLE001
+            return goal_result("failed", goal, "not_discovered", 0, s, f"the PC cannot be read: {e}")
+        if not isinstance(st.get("boxes"), list):
+            return goal_result("failed", goal, "not_discovered", 0, s, "PC storage is not discovered (nuz discover --only storage)")
+        b = self._box_index(st, box)
+        if b is None:
+            return goal_result("failed", goal, "bad_box", 0, s, f"boxes are 1..{len(st['boxes'])} or a box name")
+        if not isinstance(box_slot, int) or isinstance(box_slot, bool) or not 1 <= box_slot <= 30:
+            return goal_result("failed", goal, "bad_slot", 0, s, "box slots are 1..30 (row by row, 6 across)")
+        mon = self._box_mon(st, b, box_slot - 1)
+        if mon is None or not hasattr(mon, "personality"):
+            return goal_result("failed", goal, "empty_slot", 0, s, f"box {b + 1} slot {box_slot} holds no Pokémon")
+        if len(s.party) >= PARTY_SLOTS:
+            return goal_result("failed", goal, "party_full", 0, s, "the party has 6 Pokémon: deposit one first")
+        pers = mon.personality
+        name = mon.nickname or str(mon.species)
+        event = {"type": "pc_withdraw", "personality": pers, "species": mon.species, "nickname": mon.nickname,
+                 "box": b + 1, "box_name": st["boxes"][b]["name"], "slot": box_slot, "why": why}
+
+        def body(d, res, held):
+            d.enter_mode("WITHDRAW POKéMON")
+            d.to_title()
+            d.set_box(b)
+            d.box_goto(box_slot - 1)
+            if d.pc_cursor() != (d.lay["areas"]["box"], box_slot - 1) or d.cur_box() != b:
+                raise MenuError("menu_desync", "the cursor is not on the Pokémon to withdraw")
+            now = self._box_mon(self._read_pc(), b, box_slot - 1)
+            if now is None or now.personality != pers:
+                raise MenuError("menu_desync", f"box {b + 1} slot {box_slot} no longer holds {name}")
+            d.mon_menu_pick("WITHDRAW", f"withdraw {name}")
+            if not d.wait(lambda: self._find_pc(pers) is None, POLL_STORAGE):
+                raise MenuError("menu_desync", f"{name} is still in the box after WITHDRAW")
+            if not d.back_to_overworld():
+                return res("failed", "not_closed", hint="withdrawn, but the PC did not close with B")
+            party = [getattr(m, "personality", None) for m in self._state().party]
+            if pers not in party:
+                return res("failed", "not_withdrawn", hint=f"{name} left the box but is not in the party")
+            event["party_slot"] = party.index(pers) + 1
+            return res("done", "withdrawn", self._state(), pc_event=event, party_slot=event["party_slot"])
+
+        return self._pc_run(goal, s, body)
+
+    # -- pc_move -------------------------------------------------------------------------------
+    def pc_move(self, from_box, from_slot: int, to_box, why: str = "manual") -> dict:
+        goal = {"type": "pc_move", "from_box": from_box, "from_slot": from_slot, "to_box": to_box}
+        s = self._state()
+        try:
+            st = self._read_pc()
+        except Exception as e:  # noqa: BLE001
+            return goal_result("failed", goal, "not_discovered", 0, s, f"the PC cannot be read: {e}")
+        if not isinstance(st.get("boxes"), list):
+            return goal_result("failed", goal, "not_discovered", 0, s, "PC storage is not discovered (nuz discover --only storage)")
+        fb, tb = self._box_index(st, from_box), self._box_index(st, to_box)
+        if fb is None or tb is None:
+            return goal_result("failed", goal, "bad_box", 0, s, f"boxes are 1..{len(st['boxes'])} or a box name")
+        if fb == tb:
+            return goal_result("failed", goal, "same_box", 0, s, "pick a different box: moving inside a box is not supported")
+        if not isinstance(from_slot, int) or isinstance(from_slot, bool) or not 1 <= from_slot <= 30:
+            return goal_result("failed", goal, "bad_slot", 0, s, "box slots are 1..30 (row by row, 6 across)")
+        mon = self._box_mon(st, fb, from_slot - 1)
+        if mon is None or not hasattr(mon, "personality"):
+            return goal_result("failed", goal, "empty_slot", 0, s, f"box {fb + 1} slot {from_slot} holds no Pokémon")
+        free = self._free_slot(st, tb)
+        if free is None:
+            return goal_result("failed", goal, "box_full", 0, s, f"box {tb + 1} ({st['boxes'][tb]['name']}) is full")
+        pers = mon.personality
+        name = mon.nickname or str(mon.species)
+        event = {"type": "pc_move", "personality": pers, "species": mon.species, "nickname": mon.nickname,
+                 "from_box": fb + 1, "from_slot": from_slot, "box": tb + 1, "box_name": st["boxes"][tb]["name"],
+                 "slot": free + 1, "why": why}
+
+        def body(d, res, held):
+            d.enter_mode("MOVE POKéMON")
+            d.to_title()
+            d.set_box(fb)
+            d.box_goto(from_slot - 1)
+            now = self._box_mon(self._read_pc(), fb, from_slot - 1)
+            if d.cur_box() != fb or now is None or now.personality != pers:
+                raise MenuError("menu_desync", f"box {fb + 1} slot {from_slot} no longer holds {name}")
+            d.mon_menu_pick("MOVE", f"pick up {name}")
+            held.append(name)
+            if not d.wait(lambda: self._find_pc(pers) is None, POLL_STORAGE):
+                raise MenuError("menu_desync", f"{name} was not picked up")
+            d.to_title()
+            d.set_box(tb)
+            d.box_goto(free)
+            if d.cur_box() != tb or d.pc_cursor() != (d.lay["areas"]["box"], free):
+                raise MenuError("menu_desync", f"the cursor is not on the free slot {free + 1} of box {tb + 1}")
+            d.mon_menu_pick("PLACE", f"place {name}")
+            if not d.wait(lambda: self._find_pc(pers) is not None, POLL_STORAGE):
+                raise MenuError("menu_desync", f"{name} is not in a box after PLACE")
+            held.clear()
+            if not d.back_to_overworld():
+                return res("failed", "not_closed", hint="moved, but the PC did not close with B")
+            got = self._find_pc(pers)
+            if got is None:
+                return res("failed", "not_moved", hint=f"{name} is nowhere after the move")
+            event.update(box=got[0] + 1, slot=got[1] + 1)
+            return res("done", "moved", self._state(), pc_event=event, box=got[0] + 1, box_slot=got[1] + 1)
+
+        return self._pc_run(goal, s, body)
+
+    # -- bury / bench / unbench ------------------------------------------------------------------
+    def bury(self, slot: int, graveyard="last") -> dict:
+        """Deposit the dead party Pokémon in ``slot`` into the graveyard box."""
+        s = self._state()
+        try:
+            st = self._read_pc()
+            g = self._graveyard(st, graveyard)
+        except Exception as e:  # noqa: BLE001
+            return goal_result("failed", {"type": "bury", "slot": slot}, "not_discovered", 0, s, f"the PC cannot be read: {e}")
+        out = self.pc_deposit(slot, g + 1, why="bury")
+        out["goal"] = {"type": "bury", "slot": slot}
+        return out
+
+    def bench(self, slot: int, box=None, graveyard="last") -> dict:
+        """Deposit the party Pokémon in ``slot`` into a non-graveyard box: ``box``, else the first with room."""
+        goal = {"type": "bench", "slot": slot, "box": box}
+        s = self._state()
+        try:
+            st = self._read_pc()
+            g = self._graveyard(st, graveyard)
+        except Exception as e:  # noqa: BLE001
+            return goal_result("failed", goal, "not_discovered", 0, s, f"the PC cannot be read: {e}")
+        if box is None:
+            pick = next((b["index"] for b in st["boxes"] if b["index"] != g and self._free_slot(st, b["index"]) is not None), None)
+            if pick is None:
+                return goal_result("failed", goal, "box_full", 0, s, "every box but the graveyard is full")
+            box = pick + 1
+        elif self._box_index(st, box) == g:
+            return goal_result("failed", goal, "graveyard_box", 0, s, "the graveyard box takes the dead only (use bury)")
+        out = self.pc_deposit(slot, box, why="bench")
+        out["goal"] = goal
+        return out
+
+    def unbench(self, box, box_slot: int) -> dict:
+        out = self.pc_withdraw(box, box_slot, why="unbench")
+        out["goal"] = {"type": "unbench", "box": box, "box_slot": box_slot}
+        return out

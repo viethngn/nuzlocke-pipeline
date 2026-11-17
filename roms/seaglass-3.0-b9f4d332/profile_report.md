@@ -42,6 +42,10 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 | gPartyMenuCursor | 0x0201996D | | | party menu: u8 +1 on Down and back on Up (2 cycles), reads [0, 1, 7, 0] over Down x3 (slots 0..1, CANCEL, wrap); 2 cycling candidate(s), the only one that leaves 0..1 on CANCEL |
 | sPartySubmenuActions | 0x0201D82F | | | party submenu: 6 (sMenu entry count) distinct u8 action ids at 0x0201D82F, each indexing the ROM table of {text, func} entries at 0x0869ECF0; texts ['SUMMARY', 'SWITCH', 'FOLLOWER', 'ITEM', 'POKéDEX', 'CANCEL']; 1 candidate |
 | gPartySubmenuCursor | 0x02018AD6 | | | party submenu: u8 +1 on Down and back on Up (2 cycles), it is sMenu.cursorPos (sMenu 0x02018AD4 + 2); 2 candidate(s) |
+| sBoxCursorArea | 0x0201A174 | | | byte before the position: 0 in the box, 2 on the box title (Up from row 1) |
+| sBoxCursorPosition | 0x0201A175 | | | follows Right/Left by 1 and Down/Up by 6 over 3 cycles, steady when idle: 1 candidate (a cursor in the box) |
+| sStorage.menuItems | 0x02021720 | | | 5 8-byte entries {ROM text pointer, text id}: ['STORE', 'SUMMARY', 'MARK', 'RELEASE', 'CANCEL'] (ids [1, 6, 8, 7, 0]), found while the menu was open |
+| sChooseBoxMenu.curBox | 0x02022B4C | | | the box chooser's index: follows Right/Left by 1 over 3 cycles, steady when idle: 1 candidate (a heap struct member: re-verified on every use) |
 
 ## Mode signatures (callback2)
 
@@ -52,6 +56,7 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 - party_menu: 0x0817DE91
 - party_submenu: 0x0817DE91
 - field_bag: 0x0814E8D9
+- pc_storage: 0x081BBC35
 
 ## Battle signatures (gBattlerControllerFuncs[0])
 
@@ -115,3 +120,22 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 - start_menu_items_table: +0x895F500
 - start_menu_entries: 'POKéDEX', 'POKéMON', 'BAG', 'DEXNAV', '', 'SAVE', 'OPTION'
 - party_submenu_entries: 'SUMMARY', 'SWITCH', 'FOLLOWER', 'ITEM', 'POKéDEX', 'CANCEL'
+
+## Layout PCStorage
+
+- cols: +0x6
+- menu_entry: +0x8
+- main_menu_table: +0x8942540
+- main_menu: 'MOVE POKéMON', 'DEPOSIT POKéMON', 'WITHDRAW POKéMON', 'MOVE ITEMS', 'SEE YA!'
+- evidence.pc_menu: '3 entries, cursor 0, text "Berlioz\'s PC" (the player\'s PC name was the last string built); the ROM name list at 0x0895CBAC is ["SOMEONE\'S PC", "LANETTE\'S PC", "\'s PC", \'LOG OFF\']: entry 0 is the storage PC'
+- evidence.main_menu: "5 entries open; the ROM {text, description} table at 0x08942540 lists ['MOVE POKéMON', 'DEPOSIT POKéMON', 'WITHDRAW POKéMON', 'MOVE ITEMS', 'SEE YA!'] in menu order (entry i of the menu = entry i of the table)"
+- evidence.pc_storage: 'callback2 0x081BBC35 after choosing WITHDRAW POKéMON (the box screen: shared by every mode)'
+- evidence.cursor: '0x0201A174 area, 0x0201A175 position: position +1 on Right, +6 on Down; area 0 in the box and 2 on the title; on the title Right/Left move the displayed box (storage struct byte 0: 1 -> 2 -> 1)'
+- evidence.mon_menu: "open when gWindows[sMenu.windowId] exists and is 2 tiles per entry high; the entries at 0x02021720 (a heap struct member: re-verified on every use) are ['STORE', 'SUMMARY', 'MARK', 'RELEASE', 'CANCEL']"
+- evidence.chooser: 'opens with STORE; index byte 0x02022B4C follows Right/Left; closed with B (nothing deposited)'
+- pc_menu.names_table: 144034732
+- pc_menu.names: ["SOMEONE'S PC", "LANETTE'S PC", "'s PC", 'LOG OFF']
+- pc_menu.entries: 3
+- areas.box: 0
+- areas.title: 2
+- areas.party: 1
