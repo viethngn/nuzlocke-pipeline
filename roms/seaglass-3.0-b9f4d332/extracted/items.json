@@ -12,7 +12,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": null,
+  "field_use_func": null,
   "sources": [
    {
     "type": "hidden_item",
@@ -145,7 +145,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": null,
+  "field_use_func": null,
   "sources": [
    {
     "type": "gift_item",
@@ -305,7 +305,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": null,
+  "field_use_func": null,
   "sources": [
    {
     "type": "hidden_item",
@@ -438,7 +438,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": null,
+  "field_use_func": null,
   "sources": [
    {
     "type": "gift_item",
@@ -477,7 +477,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": null,
+  "field_use_func": null,
   "sources": [
    {
     "type": "gift_item",
@@ -506,7 +506,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": null,
+  "field_use_func": null,
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -524,7 +524,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": null,
+  "field_use_func": null,
   "sources": [
    {
     "type": "item_ball",
@@ -562,7 +562,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": null,
+  "field_use_func": null,
   "sources": [
    {
     "type": "shop",
@@ -600,7 +600,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": null,
+  "field_use_func": null,
   "sources": [
    {
     "type": "shop",
@@ -638,7 +638,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": null,
+  "field_use_func": null,
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -656,7 +656,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": null,
+  "field_use_func": null,
   "sources": [
    {
     "type": "shop",
@@ -702,7 +702,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": null,
+  "field_use_func": null,
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -720,7 +720,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": null,
+  "field_use_func": null,
   "sources": [
    {
     "type": "gift_item",
@@ -757,7 +757,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": null,
+  "field_use_func": null,
   "sources": [
    {
     "type": "gift_item",
@@ -912,7 +912,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": null,
+  "field_use_func": null,
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -930,7 +930,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": null,
+  "field_use_func": null,
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -948,7 +948,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": null,
+  "field_use_func": null,
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -966,7 +966,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": null,
+  "field_use_func": null,
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -984,7 +984,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": null,
+  "field_use_func": null,
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -1002,7 +1002,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": null,
+  "field_use_func": null,
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -1020,7 +1020,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": null,
+  "field_use_func": null,
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -1038,7 +1038,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": null,
+  "field_use_func": null,
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -1056,7 +1056,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": null,
+  "field_use_func": null,
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -1074,7 +1074,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": null,
+  "field_use_func": null,
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -1092,7 +1092,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": null,
+  "field_use_func": null,
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -1110,7 +1110,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": null,
+  "field_use_func": null,
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -1128,7 +1128,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": null,
+  "field_use_func": null,
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -1146,7 +1146,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "gift_item",
@@ -1284,7 +1284,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "hidden_item",
@@ -1427,7 +1427,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "item_ball",
@@ -1563,7 +1563,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "shop",
@@ -1641,7 +1641,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "shop",
@@ -1730,7 +1730,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "hidden_item",
@@ -1905,7 +1905,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "item_ball",
@@ -1978,7 +1978,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [],
   "effect": {
    "heal_hp": 30
@@ -2000,7 +2000,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "gift_item",
@@ -2043,7 +2043,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [],
   "effect": {
    "heal_hp": 70
@@ -2065,7 +2065,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "shop",
@@ -2097,7 +2097,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "gift_item",
@@ -2148,7 +2148,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "gift_item",
@@ -2189,7 +2189,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "gift_item",
@@ -2247,7 +2247,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "gift_item",
@@ -2294,7 +2294,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "hidden_item",
@@ -2428,7 +2428,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "shop",
@@ -2572,7 +2572,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "shop",
@@ -2624,7 +2624,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "hidden_item",
@@ -2687,7 +2687,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "shop",
@@ -2784,7 +2784,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "hidden_item",
@@ -2938,7 +2938,7 @@
   "field_use": 5,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153B55",
+  "field_use_func": "0x08153B55",
   "sources": [
    {
     "type": "item_ball",
@@ -3004,7 +3004,7 @@
   "field_use": 5,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153B55",
+  "field_use_func": "0x08153B55",
   "sources": [
    {
     "type": "item_ball",
@@ -3070,7 +3070,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153B55",
+  "field_use_func": "0x08153B55",
   "sources": [
    {
     "type": "item_ball",
@@ -3164,7 +3164,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153B55",
+  "field_use_func": "0x08153B55",
   "sources": [
    {
     "type": "item_ball",
@@ -3220,7 +3220,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [],
   "effect": {
    "heal_hp": 20
@@ -3242,7 +3242,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153B39",
+  "field_use_func": "0x08153B39",
   "sources": [
    {
     "type": "hidden_item",
@@ -3271,7 +3271,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [],
   "effect": {
    "heal_hp": 20
@@ -3293,7 +3293,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [],
   "effect": {
    "revive": "full"
@@ -3315,7 +3315,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [],
   "effect": {
    "cure": [
@@ -3344,7 +3344,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [],
   "effect": {
    "cure": [
@@ -3373,7 +3373,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "gift_item",
@@ -3412,7 +3412,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [],
   "effect": {
    "cure": [
@@ -3441,7 +3441,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [],
   "effect": {
    "cure": [
@@ -3470,7 +3470,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [],
   "effect": {
    "cure": [
@@ -3499,7 +3499,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [],
   "effect": {
    "cure": [
@@ -3528,7 +3528,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [],
   "effect": {
    "cure": [
@@ -3557,7 +3557,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "shop",
@@ -3677,7 +3677,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "shop",
@@ -3807,7 +3807,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "shop",
@@ -3927,7 +3927,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "shop",
@@ -4047,7 +4047,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "shop",
@@ -4187,7 +4187,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "shop",
@@ -4317,7 +4317,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153B71",
+  "field_use_func": "0x08153B71",
   "sources": [
    {
     "type": "shop",
@@ -4454,7 +4454,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153B71",
+  "field_use_func": "0x08153B71",
   "sources": [
    {
     "type": "shop",
@@ -4510,7 +4510,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 20,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "shop",
@@ -4544,7 +4544,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 20,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "shop",
@@ -4578,7 +4578,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 20,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "shop",
@@ -4612,7 +4612,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 20,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "shop",
@@ -4646,7 +4646,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 20,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "shop",
@@ -4680,7 +4680,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 20,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "shop",
@@ -4714,7 +4714,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153AAD",
+  "field_use_func": "0x08153AAD",
   "sources": [
    {
     "type": "shop",
@@ -4742,7 +4742,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153AC9",
+  "field_use_func": "0x08153AC9",
   "sources": [
    {
     "type": "shop",
@@ -4770,7 +4770,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153AE5",
+  "field_use_func": "0x08153AE5",
   "sources": [
    {
     "type": "shop",
@@ -4798,7 +4798,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153AE5",
+  "field_use_func": "0x08153AE5",
   "sources": [
    {
     "type": "shop",
@@ -4826,7 +4826,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153AE5",
+  "field_use_func": "0x08153AE5",
   "sources": [
    {
     "type": "shop",
@@ -4854,7 +4854,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153AE5",
+  "field_use_func": "0x08153AE5",
   "sources": [
    {
     "type": "shop",
@@ -4882,7 +4882,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153AE5",
+  "field_use_func": "0x08153AE5",
   "sources": [
    {
     "type": "shop",
@@ -4910,7 +4910,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153AE5",
+  "field_use_func": "0x08153AE5",
   "sources": [
    {
     "type": "shop",
@@ -4938,7 +4938,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153AE5",
+  "field_use_func": "0x08153AE5",
   "sources": [
    {
     "type": "shop",
@@ -4966,7 +4966,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153AE5",
+  "field_use_func": "0x08153AE5",
   "sources": [
    {
     "type": "shop",
@@ -4994,7 +4994,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153AE5",
+  "field_use_func": "0x08153AE5",
   "sources": [
    {
     "type": "shop",
@@ -5022,7 +5022,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153AE5",
+  "field_use_func": "0x08153AE5",
   "sources": [
    {
     "type": "shop",
@@ -5050,7 +5050,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153AE5",
+  "field_use_func": "0x08153AE5",
   "sources": [
    {
     "type": "shop",
@@ -5078,7 +5078,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153AE5",
+  "field_use_func": "0x08153AE5",
   "sources": [
    {
     "type": "shop",
@@ -5106,7 +5106,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153AE5",
+  "field_use_func": "0x08153AE5",
   "sources": [
    {
     "type": "shop",
@@ -5134,7 +5134,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153AE5",
+  "field_use_func": "0x08153AE5",
   "sources": [
    {
     "type": "shop",
@@ -5162,7 +5162,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153AE5",
+  "field_use_func": "0x08153AE5",
   "sources": [
    {
     "type": "shop",
@@ -5190,7 +5190,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153AE5",
+  "field_use_func": "0x08153AE5",
   "sources": [
    {
     "type": "shop",
@@ -5218,7 +5218,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153AE5",
+  "field_use_func": "0x08153AE5",
   "sources": [
    {
     "type": "shop",
@@ -5246,7 +5246,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153AE5",
+  "field_use_func": "0x08153AE5",
   "sources": [
    {
     "type": "shop",
@@ -5274,7 +5274,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153AE5",
+  "field_use_func": "0x08153AE5",
   "sources": [
    {
     "type": "shop",
@@ -5302,7 +5302,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153AE5",
+  "field_use_func": "0x08153AE5",
   "sources": [
    {
     "type": "shop",
@@ -5330,7 +5330,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153AE5",
+  "field_use_func": "0x08153AE5",
   "sources": [
    {
     "type": "shop",
@@ -5358,7 +5358,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153B8D",
+  "field_use_func": "0x08153B8D",
   "sources": [
    {
     "type": "hidden_item",
@@ -5559,7 +5559,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153B8D",
+  "field_use_func": "0x08153B8D",
   "sources": [
    {
     "type": "shop",
@@ -5587,7 +5587,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153B8D",
+  "field_use_func": "0x08153B8D",
   "sources": [
    {
     "type": "shop",
@@ -5615,7 +5615,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153B8D",
+  "field_use_func": "0x08153B8D",
   "sources": [
    {
     "type": "shop",
@@ -5643,7 +5643,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153B8D",
+  "field_use_func": "0x08153B8D",
   "sources": [
    {
     "type": "shop",
@@ -5671,7 +5671,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153B8D",
+  "field_use_func": "0x08153B8D",
   "sources": [
    {
     "type": "shop",
@@ -5699,7 +5699,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153BA9",
+  "field_use_func": "0x08153BA9",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -5717,7 +5717,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [],
   "effect": {
    "cure": [
@@ -5741,7 +5741,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {
    "cure": [
@@ -5765,7 +5765,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {
    "cure": [
@@ -5789,7 +5789,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153F91",
+  "field_use_func": "0x08153F91",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -5807,7 +5807,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153F91",
+  "field_use_func": "0x08153F91",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -5825,7 +5825,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153D15",
+  "field_use_func": "0x08153D15",
   "sources": [
    {
     "type": "item_ball",
@@ -5919,7 +5919,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153D15",
+  "field_use_func": "0x08153D15",
   "sources": [
    {
     "type": "item_ball",
@@ -6004,7 +6004,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153D15",
+  "field_use_func": "0x08153D15",
   "sources": [
    {
     "type": "shop",
@@ -6078,7 +6078,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153E21",
+  "field_use_func": "0x08153E21",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -6096,7 +6096,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153E21",
+  "field_use_func": "0x08153E21",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -6114,7 +6114,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153E21",
+  "field_use_func": "0x08153E21",
   "sources": [
    {
     "type": "item_ball",
@@ -6143,7 +6143,7 @@
   "field_use": 2,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154095",
+  "field_use_func": "0x08154095",
   "sources": [
    {
     "type": "shop",
@@ -6247,7 +6247,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "shop",
@@ -6354,7 +6354,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "shop",
@@ -6451,7 +6451,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "item_ball",
@@ -6522,7 +6522,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {
    "stat_stage": {
@@ -6546,7 +6546,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "item_ball",
@@ -6644,7 +6644,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "item_ball",
@@ -6706,7 +6706,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "item_ball",
@@ -6777,7 +6777,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "item_ball",
@@ -6842,7 +6842,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -6860,7 +6860,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "shop",
@@ -6897,7 +6897,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "item_ball",
@@ -6926,7 +6926,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {
    "stat_stage": {
@@ -6954,7 +6954,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -6972,7 +6972,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -6990,7 +6990,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "hidden_item",
@@ -7119,7 +7119,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 130,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -7137,7 +7137,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "hidden_item",
@@ -7176,7 +7176,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -7194,7 +7194,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -7212,7 +7212,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "hidden_item",
@@ -7291,7 +7291,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -7399,7 +7399,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -7417,7 +7417,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "hidden_item",
@@ -7486,7 +7486,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "item_ball",
@@ -7545,7 +7545,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -7563,7 +7563,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -7622,7 +7622,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -7681,7 +7681,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "item_ball",
@@ -7720,7 +7720,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "item_ball",
@@ -7759,7 +7759,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "item_ball",
@@ -7798,7 +7798,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "item_ball",
@@ -7837,7 +7837,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "shop",
@@ -8055,7 +8055,7 @@
   "field_use": 2,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154909",
+  "field_use_func": "0x08154909",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8073,7 +8073,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 100,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8091,7 +8091,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8109,7 +8109,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 20,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "item_ball",
@@ -8148,7 +8148,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8166,7 +8166,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8184,7 +8184,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8202,7 +8202,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8220,7 +8220,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8238,7 +8238,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8256,7 +8256,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8274,7 +8274,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "item_ball",
@@ -8303,7 +8303,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 100,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8321,7 +8321,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 100,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8339,7 +8339,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 100,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8357,7 +8357,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 100,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -8395,7 +8395,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 100,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -8433,7 +8433,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 100,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8451,7 +8451,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 100,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8469,7 +8469,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 100,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8487,7 +8487,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 100,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8505,7 +8505,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 100,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8523,7 +8523,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 100,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8541,7 +8541,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 100,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8559,7 +8559,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 100,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8577,7 +8577,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 100,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8595,7 +8595,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 100,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8613,7 +8613,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8631,7 +8631,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8649,7 +8649,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8667,7 +8667,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8685,7 +8685,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8703,7 +8703,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8721,7 +8721,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8739,7 +8739,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8757,7 +8757,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8775,7 +8775,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8793,7 +8793,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8811,7 +8811,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8829,7 +8829,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8847,7 +8847,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8865,7 +8865,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -8883,7 +8883,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 50,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "item_ball",
@@ -9053,7 +9053,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -9071,7 +9071,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -9089,7 +9089,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -9107,7 +9107,7 @@
   "field_use": 0,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08152D2D",
+  "field_use_func": "0x08152D2D",
   "sources": [
    {
     "type": "shop",
@@ -9145,7 +9145,7 @@
   "field_use": 0,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08152D2D",
+  "field_use_func": "0x08152D2D",
   "sources": [
    {
     "type": "shop",
@@ -9193,7 +9193,7 @@
   "field_use": 0,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08152D2D",
+  "field_use_func": "0x08152D2D",
   "sources": [
    {
     "type": "item_ball",
@@ -9222,7 +9222,7 @@
   "field_use": 0,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08152D2D",
+  "field_use_func": "0x08152D2D",
   "sources": [
    {
     "type": "shop",
@@ -9260,7 +9260,7 @@
   "field_use": 0,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08152D2D",
+  "field_use_func": "0x08152D2D",
   "sources": [
    {
     "type": "shop",
@@ -9298,7 +9298,7 @@
   "field_use": 0,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08152D2D",
+  "field_use_func": "0x08152D2D",
   "sources": [
    {
     "type": "shop",
@@ -9336,7 +9336,7 @@
   "field_use": 0,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08152D2D",
+  "field_use_func": "0x08152D2D",
   "sources": [
    {
     "type": "item_ball",
@@ -9365,7 +9365,7 @@
   "field_use": 0,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08152D2D",
+  "field_use_func": "0x08152D2D",
   "sources": [
    {
     "type": "shop",
@@ -9403,7 +9403,7 @@
   "field_use": 0,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08152D2D",
+  "field_use_func": "0x08152D2D",
   "sources": [
    {
     "type": "item_ball",
@@ -9432,7 +9432,7 @@
   "field_use": 0,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08152D2D",
+  "field_use_func": "0x08152D2D",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -9450,7 +9450,7 @@
   "field_use": 0,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08152D2D",
+  "field_use_func": "0x08152D2D",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -9468,7 +9468,7 @@
   "field_use": 0,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08152D2D",
+  "field_use_func": "0x08152D2D",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -9486,7 +9486,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [
    {
     "type": "shop",
@@ -9546,7 +9546,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [
    {
     "type": "shop",
@@ -9606,7 +9606,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [
    {
     "type": "shop",
@@ -9666,7 +9666,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [
    {
     "type": "shop",
@@ -9726,7 +9726,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [
    {
     "type": "shop",
@@ -9767,7 +9767,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [
    {
     "type": "shop",
@@ -9818,7 +9818,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [
    {
     "type": "shop",
@@ -9869,7 +9869,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [
    {
     "type": "shop",
@@ -9910,7 +9910,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [
    {
     "type": "shop",
@@ -9961,7 +9961,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [
    {
     "type": "shop",
@@ -10002,7 +10002,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [
    {
     "type": "shop",
@@ -10043,7 +10043,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [
    {
     "type": "shop",
@@ -10084,7 +10084,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [],
   "effect": {
    "evolution": true
@@ -10106,7 +10106,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [],
   "effect": {
    "evolution": true
@@ -10128,7 +10128,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [],
   "effect": {
    "evolution": true
@@ -10150,7 +10150,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [],
   "effect": {
    "evolution": true
@@ -10172,7 +10172,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [
    {
     "type": "shop",
@@ -10210,7 +10210,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [
    {
     "type": "shop",
@@ -10248,7 +10248,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [
    {
     "type": "shop",
@@ -10276,7 +10276,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [
    {
     "type": "shop",
@@ -10314,7 +10314,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [
    {
     "type": "shop",
@@ -10352,7 +10352,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 50,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [
    {
     "type": "shop",
@@ -10390,7 +10390,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [
    {
     "type": "shop",
@@ -10418,7 +10418,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [
    {
     "type": "shop",
@@ -10460,7 +10460,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -10478,7 +10478,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -10496,7 +10496,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [],
   "effect": {
    "evolution": true
@@ -10518,7 +10518,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -10536,7 +10536,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -10554,7 +10554,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -10572,7 +10572,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -10590,7 +10590,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -10608,7 +10608,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -10626,7 +10626,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -10644,7 +10644,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "hidden_item",
@@ -10683,7 +10683,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154769",
+  "field_use_func": "0x08154769",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -10701,7 +10701,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154769",
+  "field_use_func": "0x08154769",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -10719,7 +10719,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154769",
+  "field_use_func": "0x08154769",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -10737,7 +10737,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154769",
+  "field_use_func": "0x08154769",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -10755,7 +10755,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 90,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -10773,7 +10773,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 90,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -10791,7 +10791,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 90,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -10809,7 +10809,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 90,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -10827,7 +10827,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 90,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -10845,7 +10845,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 90,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -10863,7 +10863,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 90,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -10881,7 +10881,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 90,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -10899,7 +10899,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 90,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -10917,7 +10917,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 90,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -10935,7 +10935,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 90,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -10953,7 +10953,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 90,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -10971,7 +10971,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 90,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -10989,7 +10989,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 90,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11007,7 +11007,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 90,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11025,7 +11025,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 90,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11043,7 +11043,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 90,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11061,7 +11061,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 70,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11079,7 +11079,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 70,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11097,7 +11097,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 70,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11115,7 +11115,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 70,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11133,7 +11133,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 50,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11151,7 +11151,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 50,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11169,7 +11169,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 50,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11187,7 +11187,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 50,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11205,7 +11205,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 50,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11223,7 +11223,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 50,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11241,7 +11241,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 50,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11259,7 +11259,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 50,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11277,7 +11277,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 50,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11295,7 +11295,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 50,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11313,7 +11313,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 50,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11331,7 +11331,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 50,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11349,7 +11349,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 50,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11367,7 +11367,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 50,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11385,7 +11385,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 50,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11403,7 +11403,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 50,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11421,7 +11421,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 50,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11439,7 +11439,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11457,7 +11457,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11475,7 +11475,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11493,7 +11493,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11511,7 +11511,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11529,7 +11529,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11547,7 +11547,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11565,7 +11565,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11583,7 +11583,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11601,7 +11601,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11619,7 +11619,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11637,7 +11637,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11655,7 +11655,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11673,7 +11673,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11691,7 +11691,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11709,7 +11709,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11727,7 +11727,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11745,7 +11745,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11763,7 +11763,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11781,7 +11781,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11799,7 +11799,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11817,7 +11817,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11835,7 +11835,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11853,7 +11853,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11871,7 +11871,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11889,7 +11889,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11907,7 +11907,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11925,7 +11925,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11943,7 +11943,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11961,7 +11961,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11979,7 +11979,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -11997,7 +11997,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12015,7 +12015,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12033,7 +12033,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12051,7 +12051,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12069,7 +12069,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12087,7 +12087,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12105,7 +12105,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12123,7 +12123,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12141,7 +12141,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12159,7 +12159,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12177,7 +12177,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12195,7 +12195,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12213,7 +12213,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12231,7 +12231,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12249,7 +12249,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12267,7 +12267,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12285,7 +12285,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12303,7 +12303,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12321,7 +12321,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12339,7 +12339,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12357,7 +12357,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12375,7 +12375,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12393,7 +12393,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12411,7 +12411,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12429,7 +12429,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12447,7 +12447,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12465,7 +12465,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12483,7 +12483,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12501,7 +12501,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12519,7 +12519,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12537,7 +12537,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12555,7 +12555,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12573,7 +12573,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12591,7 +12591,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12609,7 +12609,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12627,7 +12627,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12645,7 +12645,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12663,7 +12663,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -12681,7 +12681,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "shop",
@@ -12709,7 +12709,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "shop",
@@ -12737,7 +12737,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "shop",
@@ -12765,7 +12765,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "shop",
@@ -12793,7 +12793,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "shop",
@@ -12821,7 +12821,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "shop",
@@ -12849,7 +12849,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "shop",
@@ -12877,7 +12877,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "shop",
@@ -12905,7 +12905,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "shop",
@@ -12933,7 +12933,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "shop",
@@ -12961,7 +12961,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "shop",
@@ -12989,7 +12989,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "shop",
@@ -13017,7 +13017,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "shop",
@@ -13045,7 +13045,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "shop",
@@ -13073,7 +13073,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "shop",
@@ -13101,7 +13101,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "shop",
@@ -13129,7 +13129,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "shop",
@@ -13157,7 +13157,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "shop",
@@ -13185,7 +13185,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -13203,7 +13203,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -13221,7 +13221,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -13239,7 +13239,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -13257,7 +13257,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -13275,7 +13275,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -13293,7 +13293,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -13311,7 +13311,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -13329,7 +13329,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -13347,7 +13347,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -13365,7 +13365,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -13383,7 +13383,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -13401,7 +13401,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -13419,7 +13419,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -13437,7 +13437,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -13455,7 +13455,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -13473,7 +13473,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -13491,7 +13491,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -13509,7 +13509,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 60,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -13527,7 +13527,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 90,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -13545,7 +13545,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 40,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -13563,7 +13563,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -13581,7 +13581,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -13599,7 +13599,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [
    {
     "type": "shop",
@@ -13637,7 +13637,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 90,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [
    {
     "type": "shop",
@@ -13675,7 +13675,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -13693,7 +13693,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 60,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -13711,7 +13711,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 60,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -13729,7 +13729,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 60,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -13747,7 +13747,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "item_ball",
@@ -13776,7 +13776,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "item_ball",
@@ -13805,7 +13805,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -13823,7 +13823,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -13841,7 +13841,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -13859,7 +13859,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -13877,7 +13877,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -13895,7 +13895,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -13913,7 +13913,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -13931,7 +13931,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -13959,7 +13959,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -13987,7 +13987,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -14015,7 +14015,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -14043,7 +14043,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -14071,7 +14071,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 60,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -14100,7 +14100,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 70,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -14118,7 +14118,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 70,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -14136,7 +14136,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 70,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -14154,7 +14154,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 70,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -14172,7 +14172,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 70,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -14190,7 +14190,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 70,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -14208,7 +14208,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -14237,7 +14237,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -14266,7 +14266,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -14284,7 +14284,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -14321,7 +14321,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -14350,7 +14350,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "item_ball",
@@ -14379,7 +14379,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -14397,7 +14397,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 70,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -14415,7 +14415,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -14444,7 +14444,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 50,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -14462,7 +14462,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -14480,7 +14480,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -14498,7 +14498,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 100,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -14535,7 +14535,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -14553,7 +14553,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 70,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -14571,7 +14571,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "hidden_item",
@@ -14600,7 +14600,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [
    {
     "type": "shop",
@@ -14648,7 +14648,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "shop",
@@ -14676,7 +14676,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "shop",
@@ -14704,7 +14704,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "shop",
@@ -14732,7 +14732,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "shop",
@@ -14760,7 +14760,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "shop",
@@ -14788,7 +14788,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 60,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -14806,7 +14806,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 60,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -14824,7 +14824,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -14842,7 +14842,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 40,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -14860,7 +14860,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -14878,7 +14878,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -14896,7 +14896,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -14914,7 +14914,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -14932,7 +14932,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -14950,7 +14950,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -14968,7 +14968,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -14986,7 +14986,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -15004,7 +15004,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -15022,7 +15022,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -15051,7 +15051,7 @@
   "field_use": 2,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08152D4D",
+  "field_use_func": "0x08152D4D",
   "sources": [
    {
     "type": "gift_item",
@@ -15080,7 +15080,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -15109,7 +15109,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -15138,7 +15138,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -15167,7 +15167,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [
    {
     "type": "gift_item",
@@ -15215,7 +15215,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -15254,7 +15254,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -15283,7 +15283,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -15320,7 +15320,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -15349,7 +15349,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -15378,7 +15378,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -15396,7 +15396,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "shop",
@@ -15434,7 +15434,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -15463,7 +15463,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "item_ball",
@@ -15492,7 +15492,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -15510,7 +15510,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -15528,7 +15528,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -15546,7 +15546,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -15564,7 +15564,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -15582,7 +15582,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -15600,7 +15600,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -15618,7 +15618,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -15636,7 +15636,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -15654,7 +15654,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 130,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -15672,7 +15672,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -15690,7 +15690,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -15708,7 +15708,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -15726,7 +15726,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 90,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -15744,7 +15744,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -15762,7 +15762,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -15780,7 +15780,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -15798,7 +15798,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [
    {
     "type": "shop",
@@ -15836,7 +15836,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [
    {
     "type": "shop",
@@ -15874,7 +15874,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 40,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "shop",
@@ -15902,7 +15902,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -15920,7 +15920,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 60,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "shop",
@@ -15948,7 +15948,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -15966,7 +15966,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -15984,7 +15984,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -16002,7 +16002,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -16020,7 +16020,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -16038,7 +16038,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -16056,7 +16056,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -16074,7 +16074,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -16092,7 +16092,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -16110,7 +16110,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 60,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -16128,7 +16128,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -16146,7 +16146,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -16164,7 +16164,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 50,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -16182,7 +16182,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -16200,7 +16200,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -16218,7 +16218,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 100,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -16236,7 +16236,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 60,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -16254,7 +16254,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "gift_item",
@@ -16308,7 +16308,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "gift_item",
@@ -16372,7 +16372,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "gift_item",
@@ -16456,7 +16456,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "gift_item",
@@ -16510,7 +16510,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "gift_item",
@@ -16564,7 +16564,7 @@
   "field_use": 5,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153B55",
+  "field_use_func": "0x08153B55",
   "sources": [
    {
     "type": "gift_item",
@@ -16619,7 +16619,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "gift_item",
@@ -16671,7 +16671,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -16725,7 +16725,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "gift_item",
@@ -16774,7 +16774,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [
    {
     "type": "gift_item",
@@ -16816,7 +16816,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -16854,7 +16854,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -16883,7 +16883,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -16912,7 +16912,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -16941,7 +16941,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -16979,7 +16979,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -17018,7 +17018,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -17047,7 +17047,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -17076,7 +17076,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -17105,7 +17105,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -17134,7 +17134,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153B1D",
+  "field_use_func": "0x08153B1D",
   "sources": [
    {
     "type": "gift_item",
@@ -17182,7 +17182,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153B1D",
+  "field_use_func": "0x08153B1D",
   "sources": [
    {
     "type": "gift_item",
@@ -17230,7 +17230,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153B1D",
+  "field_use_func": "0x08153B1D",
   "sources": [
    {
     "type": "gift_item",
@@ -17278,7 +17278,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153B1D",
+  "field_use_func": "0x08153B1D",
   "sources": [
    {
     "type": "gift_item",
@@ -17326,7 +17326,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153B1D",
+  "field_use_func": "0x08153B1D",
   "sources": [
    {
     "type": "gift_item",
@@ -17374,7 +17374,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08153B1D",
+  "field_use_func": "0x08153B1D",
   "sources": [
    {
     "type": "gift_item",
@@ -17422,7 +17422,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -17470,7 +17470,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -17518,7 +17518,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -17566,7 +17566,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -17614,7 +17614,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -17643,7 +17643,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -17672,7 +17672,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -17701,7 +17701,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -17730,7 +17730,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -17759,7 +17759,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -17777,7 +17777,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -17795,7 +17795,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -17813,7 +17813,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -17831,7 +17831,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -17849,7 +17849,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -17867,7 +17867,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -17885,7 +17885,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -17903,7 +17903,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -17921,7 +17921,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -17939,7 +17939,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -17957,7 +17957,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -17975,7 +17975,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -17993,7 +17993,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -18011,7 +18011,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -18029,7 +18029,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -18047,7 +18047,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -18065,7 +18065,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -18083,7 +18083,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -18101,7 +18101,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -18119,7 +18119,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -18147,7 +18147,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -18165,7 +18165,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -18183,7 +18183,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -18212,7 +18212,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -18241,7 +18241,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -18259,7 +18259,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -18277,7 +18277,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -18295,7 +18295,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -18313,7 +18313,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -18331,7 +18331,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -18349,7 +18349,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -18367,7 +18367,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154629",
+  "field_use_func": "0x08154629",
   "sources": [
    {
     "type": "gift_item",
@@ -18397,7 +18397,7 @@
   "fling_power": 0,
   "tm_move": 264,
   "tm_move_name": "Focus Punch",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "item_ball",
@@ -18527,7 +18527,7 @@
   "fling_power": 0,
   "tm_move": 337,
   "tm_move_name": "Dragon Claw",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -18657,7 +18657,7 @@
   "fling_power": 0,
   "tm_move": 352,
   "tm_move_name": "Water Pulse",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -18777,7 +18777,7 @@
   "fling_power": 0,
   "tm_move": 347,
   "tm_move_name": "Calm Mind",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -18907,7 +18907,7 @@
   "fling_power": 0,
   "tm_move": 46,
   "tm_move_name": "Roar",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "gift_item",
@@ -19037,7 +19037,7 @@
   "fling_power": 0,
   "tm_move": 92,
   "tm_move_name": "Toxic",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -19167,7 +19167,7 @@
   "fling_power": 0,
   "tm_move": 258,
   "tm_move_name": "Hail",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -19297,7 +19297,7 @@
   "fling_power": 0,
   "tm_move": 339,
   "tm_move_name": "Bulk Up",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -19427,7 +19427,7 @@
   "fling_power": 0,
   "tm_move": 331,
   "tm_move_name": "Bullet Seed",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "gift_item",
@@ -19557,7 +19557,7 @@
   "fling_power": 0,
   "tm_move": 237,
   "tm_move_name": "Hidden Power",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -19696,7 +19696,7 @@
   "fling_power": 0,
   "tm_move": 241,
   "tm_move_name": "Sunny Day",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -19826,7 +19826,7 @@
   "fling_power": 0,
   "tm_move": 269,
   "tm_move_name": "Taunt",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -19964,7 +19964,7 @@
   "fling_power": 0,
   "tm_move": 58,
   "tm_move_name": "Ice Beam",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -20104,7 +20104,7 @@
   "fling_power": 0,
   "tm_move": 59,
   "tm_move_name": "Blizzard",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -20233,7 +20233,7 @@
   "fling_power": 0,
   "tm_move": 63,
   "tm_move_name": "Hyper Beam",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -20362,7 +20362,7 @@
   "fling_power": 0,
   "tm_move": 113,
   "tm_move_name": "Light Screen",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -20491,7 +20491,7 @@
   "fling_power": 0,
   "tm_move": 182,
   "tm_move_name": "Protect",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -20620,7 +20620,7 @@
   "fling_power": 0,
   "tm_move": 240,
   "tm_move_name": "Rain Dance",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -20750,7 +20750,7 @@
   "fling_power": 0,
   "tm_move": 202,
   "tm_move_name": "Giga Drain",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "gift_item",
@@ -20890,7 +20890,7 @@
   "fling_power": 0,
   "tm_move": 219,
   "tm_move_name": "Safeguard",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -21019,7 +21019,7 @@
   "fling_power": 0,
   "tm_move": 218,
   "tm_move_name": "Frustration",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -21149,7 +21149,7 @@
   "fling_power": 0,
   "tm_move": 76,
   "tm_move_name": "Solar Beam",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -21279,7 +21279,7 @@
   "fling_power": 0,
   "tm_move": 231,
   "tm_move_name": "Iron Tail",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -21409,7 +21409,7 @@
   "fling_power": 0,
   "tm_move": 85,
   "tm_move_name": "Thunderbolt",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "gift_item",
@@ -21539,7 +21539,7 @@
   "fling_power": 0,
   "tm_move": 87,
   "tm_move_name": "Thunder",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -21668,7 +21668,7 @@
   "fling_power": 0,
   "tm_move": 89,
   "tm_move_name": "Earthquake",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -21798,7 +21798,7 @@
   "fling_power": 0,
   "tm_move": 216,
   "tm_move_name": "Return",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -21938,7 +21938,7 @@
   "fling_power": 0,
   "tm_move": 91,
   "tm_move_name": "Dig",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -22068,7 +22068,7 @@
   "fling_power": 0,
   "tm_move": 94,
   "tm_move_name": "Psychic",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -22198,7 +22198,7 @@
   "fling_power": 0,
   "tm_move": 247,
   "tm_move_name": "Shadow Ball",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -22328,7 +22328,7 @@
   "fling_power": 0,
   "tm_move": 280,
   "tm_move_name": "Brick Break",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -22458,7 +22458,7 @@
   "fling_power": 0,
   "tm_move": 104,
   "tm_move_name": "Double Team",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "hidden_item",
@@ -22588,7 +22588,7 @@
   "fling_power": 0,
   "tm_move": 115,
   "tm_move_name": "Reflect",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -22717,7 +22717,7 @@
   "fling_power": 0,
   "tm_move": 351,
   "tm_move_name": "Shock Wave",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -22847,7 +22847,7 @@
   "fling_power": 0,
   "tm_move": 53,
   "tm_move_name": "Flamethrower",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -22967,7 +22967,7 @@
   "fling_power": 0,
   "tm_move": 188,
   "tm_move_name": "Sludge Bomb",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -23097,7 +23097,7 @@
   "fling_power": 0,
   "tm_move": 201,
   "tm_move_name": "Sandstorm",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "item_ball",
@@ -23227,7 +23227,7 @@
   "fling_power": 0,
   "tm_move": 126,
   "tm_move_name": "Fire Blast",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -23356,7 +23356,7 @@
   "fling_power": 0,
   "tm_move": 317,
   "tm_move_name": "Rock Tomb",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "item_ball",
@@ -23496,7 +23496,7 @@
   "fling_power": 0,
   "tm_move": 332,
   "tm_move_name": "Aerial Ace",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -23626,7 +23626,7 @@
   "fling_power": 0,
   "tm_move": 259,
   "tm_move_name": "Torment",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -23756,7 +23756,7 @@
   "fling_power": 0,
   "tm_move": 263,
   "tm_move_name": "Facade",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -23886,7 +23886,7 @@
   "fling_power": 0,
   "tm_move": 290,
   "tm_move_name": "Secret Power",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -24025,7 +24025,7 @@
   "fling_power": 0,
   "tm_move": 156,
   "tm_move_name": "Rest",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -24155,7 +24155,7 @@
   "fling_power": 0,
   "tm_move": 213,
   "tm_move_name": "Attract",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -24285,7 +24285,7 @@
   "fling_power": 0,
   "tm_move": 168,
   "tm_move_name": "Thief",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -24415,7 +24415,7 @@
   "fling_power": 0,
   "tm_move": 211,
   "tm_move_name": "Steel Wing",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -24544,7 +24544,7 @@
   "fling_power": 0,
   "tm_move": 285,
   "tm_move_name": "Skill Swap",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -24674,7 +24674,7 @@
   "fling_power": 0,
   "tm_move": 289,
   "tm_move_name": "Snatch",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -24804,7 +24804,7 @@
   "fling_power": 0,
   "tm_move": 315,
   "tm_move_name": "Overheat",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -24934,7 +24934,7 @@
   "fling_power": 0,
   "tm_move": 305,
   "tm_move_name": "Poison Fang",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -25054,7 +25054,7 @@
   "fling_power": 0,
   "tm_move": 422,
   "tm_move_name": "Thunder Fang",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -25174,7 +25174,7 @@
   "fling_power": 0,
   "tm_move": 423,
   "tm_move_name": "Ice Fang",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -25294,7 +25294,7 @@
   "fling_power": 0,
   "tm_move": 424,
   "tm_move_name": "Fire Fang",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -25414,7 +25414,7 @@
   "fling_power": 0,
   "tm_move": 660,
   "tm_move_name": "Psychic Fangs",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -25534,7 +25534,7 @@
   "fling_power": 0,
   "tm_move": 661,
   "tm_move_name": "Stomping Tantrum",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -25654,7 +25654,7 @@
   "fling_power": 0,
   "tm_move": 605,
   "tm_move_name": "Dazzling Gleam",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -25774,7 +25774,7 @@
   "fling_power": 0,
   "tm_move": 583,
   "tm_move_name": "Play Rough",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -25894,7 +25894,7 @@
   "fling_power": 0,
   "tm_move": 521,
   "tm_move_name": "Volt Switch",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -26014,7 +26014,7 @@
   "fling_power": 0,
   "tm_move": 369,
   "tm_move_name": "U-turn",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "shop",
@@ -26132,7 +26132,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26150,7 +26150,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26168,7 +26168,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26186,7 +26186,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26204,7 +26204,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26222,7 +26222,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26240,7 +26240,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26258,7 +26258,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26276,7 +26276,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26294,7 +26294,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26312,7 +26312,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26330,7 +26330,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26348,7 +26348,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26366,7 +26366,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26384,7 +26384,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26402,7 +26402,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26420,7 +26420,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26438,7 +26438,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26456,7 +26456,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26474,7 +26474,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26492,7 +26492,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26510,7 +26510,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26528,7 +26528,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26546,7 +26546,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26564,7 +26564,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26582,7 +26582,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26600,7 +26600,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26618,7 +26618,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26636,7 +26636,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26654,7 +26654,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26672,7 +26672,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26690,7 +26690,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26708,7 +26708,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26726,7 +26726,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26744,7 +26744,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26762,7 +26762,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26780,7 +26780,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26798,7 +26798,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26816,7 +26816,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26834,7 +26834,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -26854,7 +26854,7 @@
   "fling_power": 0,
   "tm_move": 15,
   "tm_move_name": "Cut",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "gift_item",
@@ -26885,7 +26885,7 @@
   "fling_power": 0,
   "tm_move": 19,
   "tm_move_name": "Fly",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "gift_item",
@@ -26916,7 +26916,7 @@
   "fling_power": 0,
   "tm_move": 57,
   "tm_move_name": "Surf",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "gift_item",
@@ -26947,7 +26947,7 @@
   "fling_power": 0,
   "tm_move": 70,
   "tm_move_name": "Strength",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "gift_item",
@@ -26978,7 +26978,7 @@
   "fling_power": 0,
   "tm_move": 148,
   "tm_move_name": "Flash",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "gift_item",
@@ -27009,7 +27009,7 @@
   "fling_power": 0,
   "tm_move": 249,
   "tm_move_name": "Rock Smash",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "gift_item",
@@ -27040,7 +27040,7 @@
   "fling_power": 0,
   "tm_move": 127,
   "tm_move_name": "Waterfall",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "gift_item",
@@ -27070,7 +27070,7 @@
   "fling_power": 0,
   "tm_move": 291,
   "tm_move_name": "Dive",
-  "effect_ptr": "0x08153BC5",
+  "field_use_func": "0x08153BC5",
   "sources": [
    {
     "type": "gift_item",
@@ -27099,7 +27099,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -27117,7 +27117,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -27146,7 +27146,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -27175,7 +27175,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -27203,7 +27203,7 @@
   "field_use": 1,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x081547BD",
+  "field_use_func": "0x081547BD",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -27221,7 +27221,7 @@
   "field_use": 1,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154715",
+  "field_use_func": "0x08154715",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -27239,7 +27239,7 @@
   "field_use": 1,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154715",
+  "field_use_func": "0x08154715",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -27257,7 +27257,7 @@
   "field_use": 1,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154865",
+  "field_use_func": "0x08154865",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -27275,7 +27275,7 @@
   "field_use": 1,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154811",
+  "field_use_func": "0x08154811",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -27293,7 +27293,7 @@
   "field_use": 1,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154715",
+  "field_use_func": "0x08154715",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -27311,7 +27311,7 @@
   "field_use": 1,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154865",
+  "field_use_func": "0x08154865",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -27329,7 +27329,7 @@
   "field_use": 1,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154865",
+  "field_use_func": "0x08154865",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -27347,7 +27347,7 @@
   "field_use": 1,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154865",
+  "field_use_func": "0x08154865",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -27365,7 +27365,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {
    "evolution": true
@@ -27387,7 +27387,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -27416,7 +27416,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -27434,7 +27434,7 @@
   "field_use": 2,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -27452,7 +27452,7 @@
   "field_use": 2,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08152DDD",
+  "field_use_func": "0x08152DDD",
   "sources": [
    {
     "type": "gift_item",
@@ -27480,7 +27480,7 @@
   "field_use": 2,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08152DDD",
+  "field_use_func": "0x08152DDD",
   "sources": [
    {
     "type": "gift_item",
@@ -27508,7 +27508,7 @@
   "field_use": 2,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08152F81",
+  "field_use_func": "0x08152F81",
   "sources": [
    {
     "type": "gift_item",
@@ -27537,7 +27537,7 @@
   "field_use": 2,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08152F81",
+  "field_use_func": "0x08152F81",
   "sources": [
    {
     "type": "gift_item",
@@ -27566,7 +27566,7 @@
   "field_use": 2,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08152F81",
+  "field_use_func": "0x08152F81",
   "sources": [
    {
     "type": "gift_item",
@@ -27595,7 +27595,7 @@
   "field_use": 2,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08153015",
+  "field_use_func": "0x08153015",
   "sources": [
    {
     "type": "gift_item",
@@ -27623,7 +27623,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -27641,7 +27641,7 @@
   "field_use": 2,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -27659,7 +27659,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -27677,7 +27677,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -27695,7 +27695,7 @@
   "field_use": 2,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x081537A5",
+  "field_use_func": "0x081537A5",
   "sources": [
    {
     "type": "gift_item",
@@ -27724,7 +27724,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08153809",
+  "field_use_func": "0x08153809",
   "sources": [
    {
     "type": "gift_item",
@@ -27753,7 +27753,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08153875",
+  "field_use_func": "0x08153875",
   "sources": [
    {
     "type": "gift_item",
@@ -27782,7 +27782,7 @@
   "field_use": 2,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x0815396D",
+  "field_use_func": "0x0815396D",
   "sources": [
    {
     "type": "gift_item",
@@ -27811,7 +27811,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -27829,7 +27829,7 @@
   "field_use": 3,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x081536E5",
+  "field_use_func": "0x081536E5",
   "sources": [
    {
     "type": "gift_item",
@@ -27868,7 +27868,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -27896,7 +27896,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -27914,7 +27914,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -27932,7 +27932,7 @@
   "field_use": 2,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -27950,7 +27950,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -27979,7 +27979,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -28177,7 +28177,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -28206,7 +28206,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -28235,7 +28235,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -28264,7 +28264,7 @@
   "field_use": 4,
   "importance": 2,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -28293,7 +28293,7 @@
   "field_use": 4,
   "importance": 2,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -28321,7 +28321,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -28350,7 +28350,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -28379,7 +28379,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -28408,7 +28408,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "item_ball",
@@ -28437,7 +28437,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "item_ball",
@@ -28466,7 +28466,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "hidden_item",
@@ -28495,7 +28495,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "hidden_item",
@@ -28524,7 +28524,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "hidden_item",
@@ -28553,7 +28553,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "hidden_item",
@@ -28582,7 +28582,7 @@
   "field_use": 1,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154715",
+  "field_use_func": "0x08154715",
   "sources": [
    {
     "type": "gift_item",
@@ -28611,7 +28611,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "gift_item",
@@ -28640,7 +28640,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -28658,7 +28658,7 @@
   "field_use": 4,
   "importance": 2,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -28676,7 +28676,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -28694,7 +28694,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -28712,7 +28712,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -28730,7 +28730,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -28748,7 +28748,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -28766,7 +28766,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -28784,7 +28784,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -28802,7 +28802,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -28820,7 +28820,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -28838,7 +28838,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -28856,7 +28856,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -28874,7 +28874,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -28892,7 +28892,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -28910,7 +28910,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -28928,7 +28928,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -28946,7 +28946,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [
    {
     "type": "shop",
@@ -28974,7 +28974,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -28992,7 +28992,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29010,7 +29010,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29028,7 +29028,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29046,7 +29046,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29064,7 +29064,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29082,7 +29082,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29100,7 +29100,7 @@
   "field_use": 1,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29118,7 +29118,7 @@
   "field_use": 1,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29136,7 +29136,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29154,7 +29154,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29172,7 +29172,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29190,7 +29190,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29208,7 +29208,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29226,7 +29226,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29244,7 +29244,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29262,7 +29262,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29280,7 +29280,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29298,7 +29298,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29316,7 +29316,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29334,7 +29334,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29352,7 +29352,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29370,7 +29370,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29388,7 +29388,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29406,7 +29406,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29424,7 +29424,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29442,7 +29442,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29460,7 +29460,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29478,7 +29478,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29496,7 +29496,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 60,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29514,7 +29514,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 60,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29532,7 +29532,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 60,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29550,7 +29550,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [
    {
     "type": "shop",
@@ -29592,7 +29592,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [
    {
     "type": "shop",
@@ -29644,7 +29644,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [
    {
     "type": "item_ball",
@@ -29686,7 +29686,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29704,7 +29704,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 10,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29722,7 +29722,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [
    {
     "type": "shop",
@@ -29763,7 +29763,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [],
   "effect": {
    "evolution": true
@@ -29785,7 +29785,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 80,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [],
   "effect": {
    "evolution": true
@@ -29807,7 +29807,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29825,7 +29825,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29843,7 +29843,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -29861,7 +29861,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [],
   "effect": {
    "ev": {
@@ -29885,7 +29885,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [],
   "effect": {
    "ev": {
@@ -29909,7 +29909,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [],
   "effect": {
    "ev": {
@@ -29933,7 +29933,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [],
   "effect": {
    "ev": {
@@ -29957,7 +29957,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [],
   "effect": {
    "ev": {
@@ -29981,7 +29981,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [],
   "effect": {
    "ev": {
@@ -30005,7 +30005,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153B01",
+  "field_use_func": "0x08153B01",
   "sources": [
    {
     "type": "shop",
@@ -30033,7 +30033,7 @@
   "field_use": 4,
   "importance": 1,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -30051,7 +30051,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x081540F9",
+  "field_use_func": "0x081540F9",
   "sources": [],
   "effect": {
    "evolution": true
@@ -30073,7 +30073,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -30091,7 +30091,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [],
   "effect": {
    "cure": [
@@ -30120,7 +30120,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [],
   "effect": {
    "heal_hp": 20
@@ -30142,7 +30142,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [],
   "effect": {
    "heal_hp": 60
@@ -30164,7 +30164,7 @@
   "field_use": 1,
   "importance": 0,
   "fling_power": 30,
-  "effect_ptr": "0x08153A91",
+  "field_use_func": "0x08153A91",
   "sources": [],
   "effect": {
    "heal_hp": 120
@@ -30186,7 +30186,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -30204,7 +30204,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -30222,7 +30222,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -30240,7 +30240,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -30258,7 +30258,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -30276,7 +30276,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -30294,7 +30294,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
@@ -30312,7 +30312,7 @@
   "field_use": 4,
   "importance": 0,
   "fling_power": 0,
-  "effect_ptr": "0x08154945",
+  "field_use_func": "0x08154945",
   "sources": [],
   "effect": {},
   "effect_source": {}
