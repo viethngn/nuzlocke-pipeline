@@ -1,0 +1,135 @@
+"""Extract step `places`: Pokémon Center and Mart interiors, found by anchored scripts -> places.json.
+
+Pokémon Center: the nurse object. Its script is a stub that calls one shared heal script near its start;
+the anchor is the call target used by the most object events whose walk shows the heal sequence (a heal
+field effect started and awaited with the same argument, a `incrementgamestat`, and a `special` after the
+animation: HealPlayerParty). Mart: an object whose script walks to `pokemart` (script_events `shop`) on a
+map with no connections (an interior, not a street vendor).
+"""
+from __future__ import annotations
+
+from collections import Counter
+
+from pipeline.rom.extract.script import FLOW_STOP, Cmd, decode_at, load_cmds, walk
+from pipeline.rom.tables import _addr
+
+ENTRY_CMDS = 6            # commands of an object script scanned for the call to the shared script
+MIN_NURSES = 5
+
+
+def entry_calls(rom, script: int, cmds) -> list[int]:
+    """`call` targets among the first ENTRY_CMDS commands of a script (straight line, no branching)."""
+    out, addr = [], script
+    for _ in range(ENTRY_CMDS):
+        c = decode_at(rom, addr, cmds)
+        if c is None or c.name in FLOW_STOP:
+            break
+        if c.name == "call":
+            out.append(c.args[0])
+        addr += c.length
+    return out
+
+
+def heal_evidence(seq: list[Cmd]) -> dict | None:
+    """The heal sequence in a walked script, or None: dofieldeffect X ... waitfieldeffect X ... special S,
+    plus an incrementgamestat."""
+    names = [c.name for c in seq]
+    if "incrementgamestat" not in names:
+        return None
+    for i, c in enumerate(seq):
+        if c.name != "dofieldeffect":
+            continue
+        for j in range(i + 1, len(seq)):
+            if seq[j].name == "waitfieldeffect" and seq[j].args[0] == c.args[0]:
+                spec = next((s for s in seq[j + 1:] if s.name == "special"), None)
+                if spec is not None:
+                    gs = next(g for g in seq if g.name == "incrementgamestat")
+                    return {"field_effect": c.args[0], "special": spec.args[0], "gamestat": gs.args[0]}
+    return None
+
+
+def pick_nurse_call(calls: dict[int, list[int]], objects_per_script: Counter, walk_fn) -> tuple[int, dict, int] | None:
+    """(target, evidence, object count) of the shared heal script. `calls`: object script -> entry call
+    targets; `walk_fn(target)` -> list of walked Cmds."""
+    per_target: Counter = Counter()
+    for sc, targets in calls.items():
+        for t in set(targets):
+            per_target[t] += objects_per_script[sc]
+    for target, n in per_target.most_common():
+        if n < MIN_NURSES:
+            break
+        ev = heal_evidence(walk_fn(target))
+        if ev is not None:
+            return target, ev, n
+    return None
+
+
+def find_places(rom, profile, maps, events: list[dict]) -> dict:
+    from pipeline.world.mapdata import MAP_HEADER_SIZE, decode_map_header
+
+    cmds = load_cmds()
+    std = _addr(profile.rom_tables["std_scripts"]["addr"]) if "std_scripts" in profile.rom_tables else None
+    objs: dict[str, list] = {}
+    counts: Counter = Counter()
+    interior: dict[str, bool] = {}
+    for m in maps:
+        md = decode_map_header(rom, rom.bytes_at(m.header_addr, MAP_HEADER_SIZE))
+        key = f"{m.group}.{m.num}"
+        objs[key] = md.objects
+        interior[key] = not md.connections
+        for o in md.objects:
+            if o.script:
+                counts[o.script] += 1
+    calls = {sc: entry_calls(rom, sc, cmds) for sc in counts}
+    calls = {sc: t for sc, t in calls.items() if t}
+    found = pick_nurse_call(calls, counts, lambda t: walk(rom, t, cmds, std).cmds)
+    places: list[dict] = []
+    info: dict = {"nurse call": None, "evidence": []}
+    names = {f"{m.group}.{m.num}": m.mapsec_name for m in maps}
+    if found is not None:
+        target, ev, n = found
+        nurse_scripts = {sc for sc, t in calls.items() if target in t}
+        for key, objects in objs.items():
+            for o in objects:
+                if o.script in nurse_scripts:
+                    places.append({"kind": "pokemon_center", "map": key, "town": names[key],
+                                   "object": {"x": o.x, "y": o.y, "local_id": o.local_id}})
+        info["nurse call"] = f"0x{target:08X}"
+        info["evidence"].append(
+            f"nurse scripts: {len(nurse_scripts)} object scripts call 0x{target:08X} at their start "
+            f"({n} object events); that script starts field effect {ev['field_effect']} and awaits it, "
+            f"then calls special {ev['special']} (heal) and counts game stat {ev['gamestat']}")
+    seen = set()
+    skipped = 0
+    for e in events:
+        if e.get("type") != "shop" or e.get("source") != "object":
+            continue
+        k = (e["map"], e["object_id"])
+        if k in seen:
+            continue
+        seen.add(k)
+        if not interior.get(e["map"]):
+            skipped += 1
+            continue
+        places.append({"kind": "mart", "map": e["map"], "town": names[e["map"]],
+                       "object": {"x": e["x"], "y": e["y"], "local_id": e["object_id"]}})
+    info["marts skipped (shop object on an outdoor map)"] = skipped
+    places.sort(key=lambda p: (p["kind"], [int(v) for v in p["map"].split(".")], p["object"]["local_id"]))
+    return {"places": places, "info": info}
+
+
+def step_places(ctx) -> None:
+    from pipeline.rom.extract.output import write_json
+
+    res = find_places(ctx.rom, ctx.profile, ctx.data["maps"], ctx.data.get("script_events") or [])
+    write_json(ctx.rom_id, "places", {"places": res["places"]})
+    ps = res["places"]
+    centers = [p for p in ps if p["kind"] == "pokemon_center"]
+    marts = [p for p in ps if p["kind"] == "mart"]
+    ctx.report.table("places", {"pokemon centers": len(centers), "marts": len(marts),
+                                "centers in": sorted({f"{p['town']} {p['map']}" for p in centers}),
+                                **{k: v for k, v in res["info"].items() if k != "evidence"},
+                                "evidence": res["info"]["evidence"] + [
+                                    "marts: objects whose script reaches pokemart (script_events shop) on a "
+                                    "map with no connections"]})
+    ctx.report.check("places: pokemon centers found", len(centers) >= MIN_NURSES, f"{len(centers)} centers")

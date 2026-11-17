@@ -305,3 +305,19 @@ def test_recorder_resyncs_after_another_writer_appended(tmp_path):
     assert rec._open_battle is not None and (0, 20) in rec._visited
     ids = [e["id"] for e in events(d)]
     assert ids == sorted(set(ids))
+
+
+def test_heal_event_carries_party_hp_before_and_after(tmp_path):
+    rec, d = make(tmp_path, [st(party=[mon(1, hp=3)]), st(party=[mon(1, hp=20)])])
+    hp = {"before": [{"species": 280, "nickname": "N1", "hp": 3, "max_hp": 20}],
+          "after": [{"species": 280, "nickname": "N1", "hp": 20, "max_hp": 20}]}
+    rec.around("heal_at_center", {}, lambda: {"status": "done", "reason": "healed", "healed": True, "party_hp": hp})
+    heal = [e for e in events(d) if e["type"] == "heal"]
+    assert len(heal) == 1 and heal[0]["source"] == "tracker"
+    assert heal[0]["data"]["party_before"] == hp["before"] and heal[0]["data"]["party_after"] == hp["after"]
+
+
+def test_unhealed_heal_call_writes_no_heal_event(tmp_path):
+    rec, d = make(tmp_path, [st(), st()])
+    rec.around("heal_at_center", {}, lambda: {"status": "interrupted", "reason": "battle"})
+    assert "heal" not in types(d)

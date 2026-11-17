@@ -31,6 +31,7 @@
 - PASS item effect anchor: X Attack raises Atk (battle_usage 4, hold_param 2, +2 in Gen 7+ else +1)
 - PASS item effect anchor: Rare Candy is level_up (description)
 - PASS world graph obstacle scripts found: cut, rock_smash, strength
+- PASS places: pokemon centers found: 18 centers
 
 ## Notes
 
@@ -198,6 +199,15 @@
 - evidence: obstacle script 0x0832DD7D = rock_smash: used by 44 object events; walked, it checks badge flag 0x869 (badge 3) and HM item 687 (Rock Smash), sets a field-effect argument; the badge equals the move's badge in story.HM_BADGE
 - evidence: obstacle script 0x0832DC72 = cut: used by 34 object events; walked, it checks badge flag 0x867 (badge 1) and HM item 682 (Cut), sets a field-effect argument; the badge equals the move's badge in story.HM_BADGE
 - evidence: gates: surf = land/water adjacency by tile behaviour; waterfall = waterfall-behaviour tiles; ledge = jump tiles (one-way); flag_clear:<n> = non-obstacle object with flagId n on a tile that splits a region; item-ball objects are not blockers
+
+### places
+- pokemon centers: 18
+- marts: 36
+- centers in: ['Battle Frontier 26.53', 'Dewford Town 3.1', 'Ever Grande City 16.10', 'Ever Grande City 16.12', 'Fallarbor Town 5.4', 'Fortree City 12.2', 'Lavaridge Town 4.5', 'Lilycove City 13.6', 'Mauville City 10.5', 'Mossdeep City 14.3', 'Oldale Town 2.2', 'Pacifidlog Town 7.0', 'Petalburg City 8.4', 'Rustboro City 11.5', 'Slateport City 9.11', 'Sootopolis City 15.2', 'Trainer Hill 26.60', 'Verdanturf Town 6.4']
+- nurse call: 0x0830DC85
+- marts skipped (shop object on an outdoor map): 6
+- evidence: nurse scripts: 18 object scripts call 0x0830DC85 at their start (18 object events); that script starts field effect 25 and awaits it, then calls special 0 (heal) and counts game stat 15
+- evidence: marts: objects whose script reaches pokemart (script_events shop) on a map with no connections
 
 ## Undecoded
 

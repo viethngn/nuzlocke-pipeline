@@ -12,7 +12,7 @@ from pipeline.nuzlocke.rules import Rules
 from pipeline.run import context
 
 PLAY_TOOLS = ("walk_to", "travel_to", "interact", "advance_dialog", "press_buttons", "choose",
-              "battle_turn", "catch", "learn_move", "answer_prompt")
+              "battle_turn", "catch", "learn_move", "answer_prompt", "find_encounter", "heal_at_center")
 BATTLE_TOOLS = ("battle_turn", "catch", "learn_move", "answer_prompt")
 CATCHABLE = ("counts", "shiny", "no_area")
 # battle layer outcome (pipeline/battle/actor.py _outcome) -> encounter_end outcome
@@ -55,6 +55,14 @@ class RulesEngine:
             fam = build_families(evos, shedinja_separate=True, names=names)
         return fam
 
+    def area_key(self, map_, method: str = "unknown") -> str | None:
+        """The ledger key a wild encounter on `map_` uses: the area id (plus the method when fishing and
+        surfing count apart), or `map:g.n` for a map in no area."""
+        area = self.area_of(map_)
+        if area is None:
+            return f"map:{map_[0]}.{map_[1]}" if map_ else None
+        return f"{area}:{method}" if self.rules.separate_fishing_surf else area
+
     def area_of(self, map_):
         return self.map_area.get(f"{map_[0]}.{map_[1]}") if map_ else None
 
@@ -96,6 +104,14 @@ class RulesEngine:
             return None
         if led.run_over:
             return "run_over: the run has ended (lost); no further play"
+        if tool == "find_encounter" and args.get("purpose") != "grind" and self.rules.first_per_area \
+                and state is not None:
+            map_ = [state.map_group, state.map_num]
+            key = self.area_key(map_)
+            if key is not None and key in led.areas_used:
+                name = (self.areas.get(self.area_of(map_)) or {}).get("name") or key
+                return (f"rule_blocked: this area's encounter is already used ({name}); a wild battle here cannot "
+                        "be caught. Pass purpose=\"grind\" to look for battles for experience")
         if tool == "catch":
             if led.battle_kind == "trainer":
                 return "rule_blocked: you cannot catch a trainer's Pokémon"
@@ -210,10 +226,7 @@ class RulesEngine:
         method = "static" if tool == "interact" else \
             "rod" if "rod" in str(args.get("item", args.get("name", ""))).lower() else "unknown"
         fam = self.families.get(e.species, e.species)
-        if area is None:
-            key = f"map:{map_[0]}.{map_[1]}" if map_ else None
-        else:
-            key = f"{area}:{method}" if rules.separate_fishing_surf else area
+        key = self.area_key(map_, method)
         used = key is not None and key in led.areas_used
         verdict, why, uses = self._verdict(area, used, fam, e.shiny, method)
         data = {"area_id": area, "area_name": (self.areas.get(area) or {}).get("name"), "area_key": key,

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from pipeline.emu.client import EmuClient, KeyPress
 from pipeline.exec.dialogue import DialogueMixin
+from pipeline.exec.field import FieldMixin
 from pipeline.exec.navigator import plan_path
 from pipeline.exec.result import goal_result
 from pipeline.exec.travel import TravelMixin
@@ -45,7 +46,7 @@ def _path_positions(world: World, start: tuple[int, int], path: list[str]) -> li
     return pos
 
 
-class Executor(DialogueMixin, TravelMixin):
+class Executor(DialogueMixin, TravelMixin, FieldMixin):
     def __init__(self, client: EmuClient, profile: Profile, rom: RomImage, reader=None, battle=None):
         self.client = client
         self.profile = profile

@@ -1,0 +1,212 @@
+"""find_encounter and heal_at_center: two small goals on top of walk_to / travel_to / interact.
+
+find_encounter paces between two neighbouring encounter tiles (tall grass, cave and indoor encounter
+behaviours for `land`; surfable water for `water`) until a wild battle starts. It never uses a repel or a
+rod. heal_at_center travels to the nearest Pokémon Center, stands across the counter from the nurse, talks
+to her and answers the yes/no only when its text is the heal question. Neither presses A on anything else.
+"""
+from __future__ import annotations
+
+import re
+
+from pipeline.exec.navigator import _DIRS, plan_path
+from pipeline.exec.result import goal_result
+from pipeline.world import behaviors as B
+
+LAND_ENCOUNTER = frozenset({B.MB_TALL_GRASS, B.MB_LONG_GRASS, B.MB_CAVE, B.MB_INDOOR_ENCOUNTER})
+WATER_ENCOUNTER = frozenset(b for b in B._SURFABLE if b != B.MB_WATERFALL)
+ROD_METHODS = ("rod", "old_rod", "good_rod", "super_rod", "fishing", "fish")
+SURFING_FLAG = 1 << 3                       # PLAYER_AVATAR_FLAG_SURFING (gPlayerAvatar.flags)
+HEAL_PROMPT = re.compile(r"\brest\b|\brestore\b|\bheal\b", re.I)
+TILE_CANDIDATES = 12
+PACE_STEPS = 20
+OPP = {"up": "down", "down": "up", "left": "right", "right": "left"}
+
+
+def party_hp(state) -> list[dict]:
+    return [{"species": m.species, "nickname": getattr(m, "nickname", ""), "hp": m.hp, "max_hp": m.max_hp}
+            for m in (getattr(state, "party", None) or []) if hasattr(m, "hp")]
+
+
+class FieldMixin:
+    """Expects Executor's client, profile, rom, world_cache, walk_to, travel_to, interact, choose, _state."""
+
+    # -- environment (tests replace these)
+    def _is_surfing(self, state) -> bool | None:
+        """True/False from gPlayerAvatar.flags; None when the profile has no such symbol (not discovered)."""
+        sym = self.profile.symbols.get("gPlayerAvatar")
+        if sym is None:
+            return None
+        return bool(self.client.read(sym.addr, 1)[0] & SURFING_FLAG)
+
+    # -- find_encounter
+    def find_encounter(self, method: str = "land", max_steps: int = 200, purpose: str | None = None) -> dict:
+        goal = {"type": "find_encounter", "method": method, "max_steps": max_steps}
+        if purpose:
+            goal["purpose"] = purpose
+        s = self._state()
+        steps = 0
+
+        def res(status, reason, st=None, hint=None, **extra):
+            out = goal_result(status, goal, reason, steps, st or s, hint)
+            out.update(extra)
+            return out
+
+        m = (method or "land").lower()
+        if m in ROD_METHODS:
+            return res("failed", "not_supported", hint="fishing needs 5c-3 (rods are used from the bag)")
+        if m not in ("land", "water"):
+            return res("failed", "bad_method", hint="method is land or water")
+        if s.mode != "overworld":
+            return res("failed", "not_in_overworld")
+        swim = m == "water"
+        if swim:
+            surfing = self._is_surfing(s)
+            if surfing is None:
+                return res("failed", "not_discovered",
+                           hint="water needs the surfing flag: discover gPlayerAvatar (flags, bit 3) first")
+            if not surfing:
+                return res("failed", "not_surfing", hint="water encounters need you to be surfing")
+        kinds = WATER_ENCOUNTER if swim else LAND_ENCOUNTER
+        world = self.world_cache.get(self.client, self.profile, self.rom, s)
+        pair = self._pace_pair(world, s, kinds, swim)
+        if pair is None:
+            what = "surfable water" if swim else "tall grass or cave encounter tiles"
+            return res("failed", "no_encounter_tiles",
+                       hint=f"no reachable {what} on this map by tile behaviour; walk_to there yourself")
+        legs = 0
+        while True:
+            if steps >= max_steps:
+                return res("interrupted", "step_budget", self._state(), legs=legs)
+            cur = self._state()
+            tx, ty = pair[0] if (cur.x, cur.y) != pair[0] else pair[1]
+            r = self.walk_to(tx, ty, avoid_grass=False, max_steps=min(PACE_STEPS, max_steps - steps), swim=swim)
+            steps += r.get("steps", 0)
+            legs += 1
+            st = self._state()
+            if st.mode == "battle" or (r["status"] == "interrupted" and r["reason"] == "battle"):
+                return res("done", "battle", st, hint="a wild battle started", legs=legs)
+            if r["status"] == "interrupted" and r["reason"] == "step_budget":
+                continue
+            if r["status"] != "done":
+                return res(r["status"], r["reason"], st, r.get("hint"), legs=legs)
+
+    def _pace_pair(self, world, s, kinds, swim) -> list[tuple[int, int]] | None:
+        """Two tiles to pace between: the nearest reachable encounter tile and a neighbour of it that is
+        one step away (an encounter tile if possible, else any walkable one)."""
+        here = (s.x, s.y)
+        cands = sorted(((x, y) for y in range(world.height) for x in range(world.width)
+                        if world.behavior(x, y) in kinds),
+                       key=lambda t: (abs(t[0] - here[0]) + abs(t[1] - here[1]), t[1], t[0]))
+        for a in cands[:TILE_CANDIDATES]:
+            if a != here and plan_path(world, here, s.elevation, a, s.objects, avoid_grass=False, swim=swim) is None:
+                continue
+            best = None
+            for dx, dy, _ in _DIRS.values():
+                b = (a[0] + dx, a[1] + dy)
+                if not world.on_map(*b):
+                    continue
+                p = plan_path(world, a, s.elevation, b, s.objects, avoid_grass=False, swim=swim)
+                if p is None or len(p) != 1:
+                    continue
+                if world.behavior(*b) in kinds:
+                    return [a, b]
+                best = best or [a, b]
+            if best:
+                return best
+        return None
+
+    # -- heal_at_center
+    def heal_at_center(self) -> dict:
+        goal = {"type": "heal_at_center"}
+        s = self._state()
+        before = party_hp(s)
+        steps = 0
+
+        def res(status, reason, st=None, hint=None, **extra):
+            out = goal_result(status, goal, reason, steps, st or s, hint)
+            out["party_hp"] = {"before": before, "after": party_hp(st or s)}
+            out.update(extra)
+            return out
+
+        if s.mode != "overworld":
+            return res("failed", "not_in_overworld")
+        nav = self._nav()
+        centers = {p["map"]: p for p in nav.places if p["kind"] == "pokemon_center"}
+        if not centers:
+            return res("failed", "no_places", hint="extracted/places.json has no Pokémon Center (run nuz extract --only places)")
+        key = f"{s.map_group}.{s.map_num}"
+        if key not in centers:
+            t = self.travel_to("pokemon_center")
+            steps += t.get("steps", 0)
+            if t["status"] != "done":
+                return res(t["status"], t["reason"], self._state(), t.get("hint"), legs=t.get("legs"),
+                           resume="call heal_at_center again to continue")
+            s = self._state()
+            key = f"{s.map_group}.{s.map_num}"
+            if key not in centers:
+                return res("failed", "not_in_center", s, hint=f"travel ended on map {key}, not in a Pokémon Center")
+        nurse = centers[key]["object"]
+        world = self.world_cache.get(self.client, self.profile, self.rom, s)
+        if s.objects and not any((o.x, o.y) == (nurse["x"], nurse["y"]) for o in s.objects):
+            return res("failed", "nurse_not_found", s, hint=f"no object at the nurse tile {(nurse['x'], nurse['y'])}")
+        spot = self._nurse_spot(world, s, nurse)
+        if spot is None:
+            return res("failed", "no_access_to_nurse", s, hint="no reachable tile in front of the nurse")
+        stand, face = spot
+        if (s.x, s.y) != stand:
+            w = self.walk_to(*stand)
+            steps += w.get("steps", 0)
+            if w["status"] != "done":
+                return res(w["status"], w["reason"], self._state(), w.get("hint"))
+        r = self.interact(face)
+        steps += r.get("steps", 0)
+        st = self._state()
+        text = " ".join(x for x in (r.get("hint"), st.text) if x)
+        if r["status"] == "interrupted" and r["reason"] == "battle":
+            return res("interrupted", "battle", st)
+        if r["reason"] != "choice_prompt":
+            return res("failed", "no_heal_prompt", st, text or None,
+                       text_seen=text or None)
+        if not HEAL_PROMPT.search(text):
+            return res("interrupted", "unexpected_prompt", st, text or None)
+        a = self.choose(0)
+        steps += a.get("steps", 0)
+        st = self._state()
+        if a["status"] == "interrupted" and a["reason"] == "choice_prompt":
+            return res("interrupted", "unexpected_prompt", st, a.get("hint"))
+        if a["status"] != "done":
+            return res(a["status"], a["reason"], st, a.get("hint"))
+        if st.mode == "dialogue":
+            end = self.advance_dialog()
+            steps += end.get("steps", 0)
+            st = self._state()
+            if st.mode == "dialogue":
+                return res("interrupted", end["reason"], st, end.get("hint"))
+        return res("done", "healed", st, a.get("hint"), healed=True)
+
+    def _nurse_spot(self, world, s, nurse) -> tuple[tuple[int, int], str] | None:
+        """(tile to stand on, direction to face the nurse): the tile on the player's side of the counter
+        (A works across one counter tile in Gen 3), else the plain neighbour tile."""
+        nx, ny = nurse["x"], nurse["y"]
+        options = []
+        for d, (dx, dy, _) in _DIRS.items():
+            front = (nx + dx, ny + dy)
+            if not world.on_map(*front):
+                continue
+            face = OPP[d]
+            if world.behavior(*front) == B.MB_COUNTER:
+                far = (nx + 2 * dx, ny + 2 * dy)
+                if world.on_map(*far):
+                    options.append((far, face, 0))
+            else:
+                options.append((front, face, 1))
+        reach = []
+        for stand, face, rank in options:
+            path = [] if stand == (s.x, s.y) else plan_path(world, (s.x, s.y), s.elevation, stand, s.objects)
+            if path is not None:
+                reach.append((rank, len(path), stand, face))
+        if not reach:
+            return None
+        _, _, stand, face = min(reach)
+        return stand, face

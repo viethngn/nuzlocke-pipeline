@@ -169,9 +169,23 @@ def walk_to(x: int, y: int, avoid_grass: bool = True, reason: str | None = None)
 
 @mcp.tool()
 def travel_to(target: str | list[int], avoid_grass: bool = True, reason: str | None = None) -> dict:
-    """[act] Travel across maps to `target`: a place name or area id ("Rustboro City", "route-104"), "group.num", [group, num] (arrive on that map) or [group, num, x, y] (that tile). Plans over the ROM world graph (warps, map connections, ledges and gates) with the gates you can open right now (badge + HM in the bag for Surf, Cut, Rock Smash, Waterfall; story flags), then walks leg by leg with walk_to, using field moves where a gate needs one (it presses yes only when the prompt names the move). Strength puzzles and Dive are not supported yet. Stops early on a battle, dialogue or unexpected prompt: call it again with the same target to resume from where you stand. Returns {status, reason, legs, grass, ...}; failed/no_path names the gates that block the way and why (`closed`); `grass` says whether tall grass was needed on a leg. Optional `reason` is recorded as a decision event."""
+    """[act] Travel across maps to `target`: a place name or area id ("Rustboro City", "route-104"), "group.num", [group, num] (arrive on that map) or [group, num, x, y] (that tile); "pokemon_center" / "mart" (the nearest one you can reach) or "Rustboro City Pokemon Center" / "Rustboro City Mart". Plans over the ROM world graph (warps, map connections, ledges and gates) with the gates you can open right now (badge + HM in the bag for Surf, Cut, Rock Smash, Waterfall; story flags), then walks leg by leg with walk_to, using field moves where a gate needs one (it presses yes only when the prompt names the move). Strength puzzles and Dive are not supported yet. Stops early on a battle, dialogue or unexpected prompt: call it again with the same target to resume from where you stand. Returns {status, reason, legs, grass, ...}; failed/no_path names the gates that block the way and why (`closed`); `grass` says whether tall grass was needed on a leg. Optional `reason` is recorded as a decision event."""
     args = {"target": target, "avoid_grass": avoid_grass, "reason": reason}
     return _play("travel_to", args, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].travel_to(target, avoid_grass=avoid_grass))))
+
+
+@mcp.tool()
+def find_encounter(method: str = "land", max_steps: int = 200, purpose: str | None = None, reason: str | None = None) -> dict:
+    """[act] Look for a wild battle: pace between neighbouring tall-grass / cave encounter tiles of this map (`method="land"`) or surfable water while you are surfing (`"water"`) until a battle starts. Ends done/battle when one begins (then call battle_turn), interrupted on anything else (dialogue, map change, step budget). Rods are not supported yet (fishing needs 5c-3). Refuses with rule_blocked when this area's encounter is already used, unless `purpose="grind"` (battles for experience). Never uses a repel. Optional `reason` is recorded as a decision event."""
+    args = {"method": method, "max_steps": max_steps, "purpose": purpose, "reason": reason}
+    return _play("find_encounter", args, lambda: _guard(lambda: _with_battle_hint(
+        _get_ctx()[2].find_encounter(method, max_steps=max_steps, purpose=purpose))))
+
+
+@mcp.tool()
+def heal_at_center(reason: str | None = None) -> dict:
+    """[act] Heal the whole team: travel to the nearest Pokemon Center, talk to the nurse across the counter, say yes only to the heal question and press through to the end. Records a `heal` event with every party member's HP before and after. Stops on a battle, dialogue or any prompt it does not know: call it again to resume. Optional `reason` is recorded as a decision event."""
+    return _play("heal_at_center", {"reason": reason}, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].heal_at_center())))
 
 
 @mcp.tool()
