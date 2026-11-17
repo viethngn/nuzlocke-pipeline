@@ -242,6 +242,14 @@ def _lookup_env(need_bag: bool = False):
             engine = RulesEngine(run.dir, load_rules(run.dir), ext_dir)
         ledger, rules = engine.ledger, engine.rules
     state = bag = None
+    gen = None
+    try:
+        from pipeline.battle.mechanics import rules_for
+
+        r = rules_for(load_profile(rom_id))
+        gen = None if r.get("assumed") else int(r["gen"])
+    except Exception:  # noqa: BLE001 - no profile: the gen stays unknown
+        pass
     try:
         c, p, _ = _get_ctx()
         state = read_state(c, p)
@@ -255,7 +263,7 @@ def _lookup_env(need_bag: bool = False):
                 bag = {(ex.items.get(i) or {}).get("name", str(i)): n for i, n in slots if n > 0}
     except Exception:  # noqa: BLE001 - lookups work without the emulator
         pass
-    return ex, ledger, state, rules, bag
+    return ex, ledger, state, rules, bag, gen
 
 
 def _lookup(fn_name: str, need_bag: bool = False, **kw) -> dict:
@@ -263,9 +271,11 @@ def _lookup(fn_name: str, need_bag: bool = False, **kw) -> dict:
     try:
         from pipeline.nuzlocke import lookups
 
-        ex, ledger, state, rules, bag = _lookup_env(need_bag)
+        ex, ledger, state, rules, bag, gen = _lookup_env(need_bag)
         if need_bag:
-            kw["bag"] = bag
+            kw["bag"], kw["gen"] = bag, gen
+        if fn_name == "find_item" and state is not None and getattr(state, "flags", b""):
+            kw["flag_set"] = state.flag
         return getattr(lookups, fn_name)(ex, ledger, state, rules, **kw)
     except Exception as e:  # noqa: BLE001
         return {"error": f"{type(e).__name__}: {e}"}

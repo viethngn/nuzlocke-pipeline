@@ -31,35 +31,35 @@ def sid(ex, name):
 
 def test_route102_land_families_sum_to_100(ex):
     out = L.area_info(ex, area="Route 102")
-    fams = out["methods"]["land"]["families"]
+    fams = out["by_map"][0]["methods"]["land"]["families"]
     assert abs(sum(f["chance"] for f in fams) - 100) < 0.5
-    assert "odds_new" not in out["methods"]["land"] and "encounter_used" not in out
+    assert "odds_new" not in out["by_map"][0]["methods"]["land"] and "encounter_used" not in out
 
 
 def test_odds_new_renormalised_after_dupe(ex):
     fam = ex.families(None)
     pooch = fam[sid(ex, "Poochyena")]
     out = L.area_info(ex, ledger(ex, [sid(ex, "Poochyena")]), None, Rules(), area="route-102")
-    land = out["methods"]["land"]
+    land = out["by_map"][0]["methods"]["land"]
     names = {f["family_name"] for f in land["families"] if not f["new"]}
     assert ex.sname(pooch) in names
     assert ex.sname(pooch) not in land["odds_new"]
     assert abs(sum(land["odds_new"].values()) - 100) < 0.2
-    fresh = L.area_info(ex, ledger(ex), None, Rules(), area="route-102")["methods"]["land"]
+    fresh = L.area_info(ex, ledger(ex), None, Rules(), area="route-102")["by_map"][0]["methods"]["land"]
     assert fresh["odds_new"][ex.sname(sid(ex, "Wurmple"))] < land["odds_new"][ex.sname(sid(ex, "Wurmple"))]
 
 
 def test_odds_all_caught(ex):
     a = ex.areas["route-102"]
     caught = [s["species"] for s in a["encounters"]["land"]["slots"]]
-    land = L.area_info(ex, ledger(ex, caught), None, Rules(), area="route-102")["methods"]["land"]
+    land = L.area_info(ex, ledger(ex, caught), None, Rules(), area="route-102")["by_map"][0]["methods"]["land"]
     assert land["odds_new"] == {} and land["all_caught"] is True
 
 
 def test_water_opens_with_badge5(ex):
-    before = L.area_info(ex, ledger(ex, badges=4), None, Rules(), area="route-104")["methods"]["water"]
+    before = L.area_info(ex, ledger(ex, badges=4), None, Rules(), area="route-104")["by_map"][0]["methods"]["water"]
     assert before["open"] is False and "Surf" in before["opens"] and "badge 5" in before["opens"]
-    after = L.area_info(ex, ledger(ex, badges=5), None, Rules(), area="route-104")["methods"]["water"]
+    after = L.area_info(ex, ledger(ex, badges=5), None, Rules(), area="route-104")["by_map"][0]["methods"]["water"]
     assert after["open"] is True and "opens" not in after
 
 
@@ -148,3 +148,29 @@ def test_mcp_tools_without_run_or_emulator(monkeypatch):
     assert "error" in M.area_info("here")        # no state, no area
     monkeypatch.delenv("NUZ_ROM_ID")
     assert "error" in M.boss_info("x")           # no ROM: an error, not a raise
+
+
+def test_here_puts_current_map_first_and_maps_not_averaged(ex):
+    out = L.area_info(ex, ledger(ex), NS(map_group=0, map_num=17), Rules(), area="here")
+    assert out["by_map"][0].get("current") is True and "0.17" in out["by_map"][0]["maps"]
+    assert "methods" not in out
+    multi = next(i for i, x in ex.areas.items() if len({repr(t) for t in L._map_tables(x).values()}) > 1)
+    assert len(L.area_info(ex, area=multi)["by_map"]) > 1
+
+
+def test_mcp_flags_and_gen(monkeypatch):
+    from pipeline import mcp_server as M
+
+    monkeypatch.setenv("NUZ_ROM_ID", "seaglass-3.0-b9f4d332")
+    monkeypatch.setattr("pipeline.run.context.active_run", lambda: None)
+    st = NS(flags=b"\x01" * 400, flag=lambda n: n == 1039)
+    monkeypatch.setattr(M, "_get_ctx", lambda: (None, None, None))
+    monkeypatch.setattr(M, "read_state", lambda c, p: st)
+    M._ctx.pop("lookup_ex", None)
+    out = M.find_item("Max Revive")
+    assert any(r.get("taken") for r in out["item_balls"])
+    ball = M.item_info("Net Ball")["ball"]
+    from pipeline.rom.profile import load_profile
+    mech = load_profile("seaglass-3.0-b9f4d332").mechanics or {}
+    assert ball.get("gen_assumed", False) == ("gen" not in mech)
+    assert ball["gen"] == int(mech.get("gen", 9))
