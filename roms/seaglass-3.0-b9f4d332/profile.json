@@ -361,7 +361,7 @@
           "unverified": false,
           "evidence": [
             "gBagPockets[0] = SaveBlock1+0x560, capacity 80 (exact)",
-            "1 non-empty slot(s) from SaveBlock1+0x560, every item in items.json pocket 'Items', quantities 1..999 after XOR with key16 0xF8AA: Potion x1"
+            "2 non-empty slot(s) from SaveBlock1+0x560, every item in items.json pocket 'Items', quantities 1..999 after XOR with key16 0x4D78: Potion x7, X Speed x1"
           ]
         },
         "Pok\u00e9 Balls": {
@@ -372,18 +372,18 @@
           "unverified": false,
           "evidence": [
             "gBagPockets[1] = SaveBlock1+0x740, capacity 20 (exact)",
-            "1 non-empty slot(s) from SaveBlock1+0x740, every item in items.json pocket 'Pok\u00e9 Balls', quantities 1..999 after XOR with key16 0xF8AA: Pok\u00e9 Ball x2"
+            "1 non-empty slot(s) from SaveBlock1+0x740, every item in items.json pocket 'Pok\u00e9 Balls', quantities 1..999 after XOR with key16 0x4D78: Pok\u00e9 Ball x10"
           ]
         },
         "TM/HM": {
           "index": 2,
           "offset": 1936,
           "slots": 70,
-          "named_by": "enum order",
-          "unverified": true,
+          "named_by": "contents",
+          "unverified": false,
           "evidence": [
             "gBagPockets[2] = SaveBlock1+0x790, capacity 70 (exact)",
-            "no item in this pocket yet; named by enum order (index 2); unverified"
+            "2 non-empty slot(s) from SaveBlock1+0x790, every item in items.json pocket 'TM/HM', quantities 1..999 after XOR with key16 0x4D78: Tm01 x1, Tm40 x1"
           ]
         },
         "Berries": {
@@ -401,11 +401,11 @@
           "index": 4,
           "offset": 1696,
           "slots": 40,
-          "named_by": "enum order",
-          "unverified": true,
+          "named_by": "contents",
+          "unverified": false,
           "evidence": [
             "gBagPockets[4] = SaveBlock1+0x6A0, capacity 40 (exact)",
-            "no item in this pocket yet; named by enum order (index 4); unverified"
+            "1 non-empty slot(s) from SaveBlock1+0x6A0, every item in items.json pocket 'Key Items', quantities 1..999 after XOR with key16 0x4D78: Old Rod x1"
           ]
         }
       }
@@ -1495,7 +1495,7 @@
       "addr": "0x0200B0B8",
       "size": 40,
       "evidence": [
-        "5 consecutive 8-byte entries (SaveBlock1 pointer, u8 capacity); regions tile SaveBlock1+0x560..0x998; entries for Items (+0x560, found by contents), Pok\u00e9 Balls (+0x740, found by contents)"
+        "5 consecutive 8-byte entries (SaveBlock1 pointer, u8 capacity); regions tile SaveBlock1+0x560..0x998; entries for Items (+0x560, found by contents), Key Items (+0x6A0, found by contents), Pok\u00e9 Balls (+0x740, found by contents), TM/HM (+0x790, found by contents)"
       ]
     },
     "gPokemonStoragePtr": {
