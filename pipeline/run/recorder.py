@@ -53,7 +53,10 @@ def _party_ids(state) -> list:
 class Recorder:
     TRANSITION_POLL = (20, 24)  # (reads, emulator frames between): the battle intro keeps cb2 unknown for a moment
 
-    def __init__(self, client, profile, tables, run, *, extracted=None, saves=None, reader=None, log=None, screen_reader=None):
+    def __init__(self, client, profile, tables, run, *, extracted=None, saves=None, reader=None, log=None, screen_reader=None, engine=None):
+        self.engine = engine
+        self._over_cap: list = []
+        self._collect: list | None = None      # events derived during the current call (handed to the engine)
         self.client, self.profile, self.tables, self.run = client, profile, tables, run
         self.saves = saves
         self._reader = reader or read_state
@@ -74,6 +77,8 @@ class Recorder:
         self.log.open()
         if self._visited is None or self.log.last_id() != self._seen_id:
             self._rebuild()  # first use, or another writer (e.g. `nuz recover`) appended since we last looked
+            if self.engine is not None:
+                self.engine.reload()  # engine and recorder must fold the same log
         return self.log
 
     def _rebuild(self) -> None:
@@ -108,7 +113,7 @@ class Recorder:
                 return m.get("mapsec_name")
         return None
 
-    def _emit(self, type, data, state=None, *, source="tracker", shot=False, kind=None, battle_kind=None, ids=None, **kw) -> str:
+    def _emit(self, type, data, state=None, *, source="tracker", shot=False, kind=None, battle_kind=None, milestone=None, ids=None, **kw) -> str:
         log = self.log
         eid = log.next_id()
         extra = {}
@@ -124,7 +129,14 @@ class Recorder:
                 extra["save"] = self.saves.checkpoint(kind, eid, kind=battle_kind)
             except Exception:  # noqa: BLE001 - a save failure must not lose the event
                 extra["save"] = None
+        if milestone and self.saves is not None:
+            try:
+                extra["save"] = self.saves.milestone(eid, milestone)
+            except Exception:  # noqa: BLE001
+                extra["save"] = None
         eid = log.append(type, data, source=source, **{k: v for k, v in extra.items() if v is not None})
+        if self._collect is not None:
+            self._collect.append({"id": eid, "type": type, "data": data})
         if self._seen_id is not None and int(eid[1:]) != int(self._seen_id[1:]) + 1:
             self._seen_id = None  # someone else appended in between: re-derive on the next call
         else:
@@ -132,6 +144,13 @@ class Recorder:
         if ids is not None:
             ids.append(eid)
         return eid
+
+    def emit(self, type, data, *, source="tracker", state=None, shot=False, milestone=None, ids=None) -> str:
+        """Public write path (the rules engine uses it): save and shot are decided before the append, and the
+        recorder's last-seen id stays in step so the next call does not rebuild."""
+        if self.log is None or self._visited is None:
+            self._open()
+        return self._emit(type, data, state, source=source, shot=shot, milestone=milestone, ids=ids)
 
     def _shot(self, eid: str) -> str | None:
         try:
@@ -167,7 +186,14 @@ class Recorder:
     def _write_state(self, state, goal, last_id) -> None:
         if state is None:
             return
-        write_state(self.run.dir, snapshot_from(state, self.profile, self.tables, self.extracted, goal, last_id))
+        nuz = None
+        if self.engine is not None:
+            try:
+                nuz = {**self.engine.ledger.summary(), "over_cap": list(self._over_cap)}
+            except Exception:  # noqa: BLE001
+                nuz = None
+        write_state(self.run.dir, snapshot_from(state, self.profile, self.tables, self.extracted, goal, last_id,
+                                                nuzlocke=nuz))
 
     # -- public ---------------------------------------------------------------------------------
     def around(self, tool: str, args: dict, call) -> dict:
@@ -188,6 +214,14 @@ class Recorder:
         except Exception as e:  # noqa: BLE001
             err = f"{type(e).__name__}: {e}"
         base = len(ids)
+        refusal = None
+        if self.engine is not None:
+            try:
+                refusal = self.engine.check(tool, args, before)
+            except Exception as e:  # noqa: BLE001
+                err = f"{type(e).__name__}: {e}"
+        if refusal:
+            return self._refuse(tool, args, refusal, before, gid, ids, err)
         try:
             out = call()
         except BaseException as e:
@@ -198,8 +232,21 @@ class Recorder:
                 pass
             raise
         after = self._read() or before
+        rules_block = None
         try:
-            self._derive(tool, args, out, before, after, ids)
+            self._collect = []
+            try:
+                self._derive(tool, args, out, before, after, ids)
+            finally:
+                derived, self._collect = self._collect, None
+            if self.engine is not None and isinstance(out, dict):
+                try:
+                    rules_block = self.engine.after(
+                        tool, args, out, before, after, derived,
+                        lambda t, d, **k: self.emit(t, d, source="rules", ids=ids, **k))
+                    self._over_cap = list((rules_block or {}).get("over_cap") or [])
+                except Exception as e:  # noqa: BLE001
+                    err = f"{type(e).__name__}: {e}"
             status = out.get("status") if isinstance(out, dict) else None
             if isinstance(out, dict) and "error" in out and status is None:
                 status = "error"
@@ -218,8 +265,31 @@ class Recorder:
             out = dict(out)
             if ids:
                 out["event_ids"] = ids
+            if rules_block is not None:
+                out["rules"] = rules_block
             if err:
                 out["record_error"] = err
+        return out
+
+    def _refuse(self, tool, args, refusal, before, gid, ids, err) -> dict:
+        head, _, rest = refusal.partition(":")
+        if head.strip() in ("run_over", "rule_blocked"):
+            reason, hint = head.strip(), rest.strip()
+        else:
+            reason, hint = "rule_blocked", refusal
+        out = {"status": "failed", "reason": reason, "hint": hint}
+        try:
+            end = {"tool": tool, "args": args, "status": "failed", "reason": reason, "steps": None, "hint": hint}
+            if self._drop_goal_save(gid):
+                end["save_dropped"] = True
+            last = self._emit("goal_end", end, before, ids=ids)
+            self._write_state(before, {"tool": tool, "args": args, "status": "failed"}, last)
+        except Exception as e:  # noqa: BLE001
+            err = f"{type(e).__name__}: {e}"
+        if ids:
+            out["event_ids"] = ids
+        if err:
+            out["record_error"] = err
         return out
 
     def _drop_goal_save(self, gid) -> bool:
@@ -292,7 +362,8 @@ class Recorder:
         for ev in out.get("new_events") or []:
             t = ev.get("type")
             if t in MOVE_EVENTS:
-                self._emit(t, {k: v for k, v in ev.items() if k != "type"}, after, ids=ids)
+                self._emit(t, {k: v for k, v in ev.items() if k != "type"}, after, ids=ids,
+                           **({"shot": True, "milestone": "evolution"} if t == "evolution" else {}))
             elif t == "battle_end":
                 self._ensure_battle(tool, out, before, after, ids, force=True)
                 self._open_battle = None
