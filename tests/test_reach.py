@@ -153,3 +153,18 @@ def test_free_pass_closes_flag_clear():
     g, ev = world()
     r = compute_reach(g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5}, story=False)
     assert "1.4:1" not in r.node_seg
+
+
+def test_segment_conflict_when_reach_is_two_later_through_a_gate():
+    g, ev = world()
+    areas = [area("sea", ["1.2"], level_seg=0, methods=["water"]), area("isle", ["1.3"], level_seg=4),
+             area("cave", ["1.4"], level_seg=0), area("town", ["1.0"], level_seg=0)]
+    apply_reach(areas, g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5})
+    by = {a["id"]: a for a in areas}
+    c = by["sea"]["segment_conflict"]
+    assert (c["level"], c["reach"]) == (0, 5) and "Surf" in c["why"] and "transport" in c["why"]
+    assert by["sea"]["first_segment_reach"] == 5                       # the value is not changed
+    assert by["sea"]["encounters"]["water"]["segment_conflict"]["reach"] == 5
+    assert "segment_conflict" not in by["isle"]                          # 5 vs 4: less than 2 apart
+    assert "segment_conflict" not in by["cave"]                          # 1 vs 0
+    assert "segment_conflict" not in by["town"]

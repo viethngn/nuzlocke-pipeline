@@ -3530,7 +3530,12 @@
      "requires": [],
      "available_from_segment": 0,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 0,
+      "reach": 5,
+      "why": "no path without Surf; a transport the map data doesn't show may exist"
+     }
     },
     "water": {
      "slots": [
@@ -3590,7 +3595,12 @@
      ],
      "available_from_segment": 0,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 0,
+      "reach": 5,
+      "why": "no path without Surf; a transport the map data doesn't show may exist"
+     }
     },
     "good_rod": {
      "slots": [
@@ -3735,7 +3745,12 @@
       "requires": [],
       "available_from_segment": 0,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 0,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      },
      "water": {
       "slots": [
@@ -3814,7 +3829,12 @@
       ],
       "available_from_segment": 0,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 0,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      },
      "good_rod": {
       "slots": [
@@ -4010,6 +4030,11 @@
    "min_wild_level": 5,
    "first_segment_reach": 5,
    "segment_basis": "reach",
+   "segment_conflict": {
+    "level": 0,
+    "reach": 5,
+    "why": "no path without Surf; a transport the map data doesn't show may exist"
+   },
    "order_reach": 17
   },
   {
@@ -4125,7 +4150,12 @@
      "requires": [],
      "available_from_segment": 0,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 0,
+      "reach": 5,
+      "why": "no path without Surf; a transport the map data doesn't show may exist"
+     }
     },
     "rock_smash": {
      "slots": [
@@ -4154,7 +4184,12 @@
      ],
      "available_from_segment": 3,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 3,
+      "reach": 5,
+      "why": "no path without Rock Smash, Surf; a transport the map data doesn't show may exist"
+     }
     }
    },
    "by_map": {
@@ -4249,7 +4284,12 @@
       "requires": [],
       "available_from_segment": 0,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 0,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      }
     },
     "24.8": {
@@ -4343,7 +4383,12 @@
       "requires": [],
       "available_from_segment": 0,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 0,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      }
     },
     "24.9": {
@@ -4437,7 +4482,12 @@
       "requires": [],
       "available_from_segment": 0,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 0,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      },
      "rock_smash": {
       "slots": [
@@ -4489,7 +4539,12 @@
       ],
       "available_from_segment": 3,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 3,
+       "reach": 5,
+       "why": "no path without Rock Smash, Surf; a transport the map data doesn't show may exist"
+      }
      }
     },
     "24.10": {
@@ -4583,7 +4638,12 @@
       "requires": [],
       "available_from_segment": 0,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 0,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      }
     }
    },
@@ -4748,6 +4808,11 @@
    "min_wild_level": 5,
    "first_segment_reach": 5,
    "segment_basis": "reach",
+   "segment_conflict": {
+    "level": 0,
+    "reach": 5,
+    "why": "no path without Surf; a transport the map data doesn't show may exist"
+   },
    "order_reach": 18
   },
   {
@@ -4839,7 +4904,12 @@
      "requires": [],
      "available_from_segment": 0,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 0,
+      "reach": 5,
+      "why": "no path without Surf; a transport the map data doesn't show may exist"
+     }
     },
     "water": {
      "slots": [
@@ -5109,7 +5179,12 @@
      ],
      "available_from_segment": 0,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 0,
+      "reach": 5,
+      "why": "no path without Surf; a transport the map data doesn't show may exist"
+     }
     },
     "good_rod": {
      "slots": [
@@ -5260,7 +5335,12 @@
       "requires": [],
       "available_from_segment": 0,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 0,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      },
      "water": {
       "slots": [
@@ -5339,7 +5419,12 @@
       ],
       "available_from_segment": 0,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 0,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      },
      "good_rod": {
       "slots": [
@@ -6170,6 +6255,11 @@
    "min_wild_level": 5,
    "first_segment_reach": 5,
    "segment_basis": "reach",
+   "segment_conflict": {
+    "level": 0,
+    "reach": 5,
+    "why": "no path without Surf; a transport the map data doesn't show may exist"
+   },
    "order_reach": 19
   },
   {
@@ -6264,7 +6354,12 @@
      ],
      "available_from_segment": 0,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 0,
+      "reach": 5,
+      "why": "no path without Surf; a transport the map data doesn't show may exist"
+     }
     },
     "good_rod": {
      "slots": [
@@ -6408,7 +6503,12 @@
       ],
       "available_from_segment": 0,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 0,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      },
      "good_rod": {
       "slots": [
@@ -6850,6 +6950,11 @@
    "min_wild_level": 5,
    "first_segment_reach": 5,
    "segment_basis": "reach",
+   "segment_conflict": {
+    "level": 0,
+    "reach": 5,
+    "why": "no path without Surf; a transport the map data doesn't show may exist"
+   },
    "order_reach": 20
   },
   {
@@ -7056,6 +7161,11 @@
    "min_wild_level": null,
    "first_segment_reach": 5,
    "segment_basis": "reach",
+   "segment_conflict": {
+    "level": 1,
+    "reach": 5,
+    "why": "no path without Surf; a transport the map data doesn't show may exist"
+   },
    "order_reach": 21
   },
   {
@@ -7358,7 +7468,12 @@
      "requires": [],
      "available_from_segment": 1,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 1,
+      "reach": 5,
+      "why": "no path without Strength, Surf; a transport the map data doesn't show may exist"
+     }
     }
    },
    "by_map": {
@@ -7453,7 +7568,12 @@
       "requires": [],
       "available_from_segment": 1,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 1,
+       "reach": 5,
+       "why": "no path without Strength, Surf; a transport the map data doesn't show may exist"
+      }
      }
     }
    },
@@ -7494,6 +7614,11 @@
    "min_wild_level": 14,
    "first_segment_reach": 5,
    "segment_basis": "reach",
+   "segment_conflict": {
+    "level": 1,
+    "reach": 5,
+    "why": "no path without Strength, Surf; a transport the map data doesn't show may exist"
+   },
    "order_reach": 22
   },
   {
@@ -7577,7 +7702,12 @@
      "requires": [],
      "available_from_segment": 1,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 1,
+      "reach": 5,
+      "why": "no path without Surf; a transport the map data doesn't show may exist"
+     }
     },
     "water": {
      "slots": [
@@ -7632,7 +7762,12 @@
      "requires": [],
      "available_from_segment": 1,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 1,
+      "reach": 5,
+      "why": "no path without Surf; a transport the map data doesn't show may exist"
+     }
     },
     "old_rod": {
      "slots": [
@@ -7657,7 +7792,12 @@
      ],
      "available_from_segment": 1,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 1,
+      "reach": 5,
+      "why": "no path without Surf; a transport the map data doesn't show may exist"
+     }
     },
     "good_rod": {
      "slots": [
@@ -7802,7 +7942,12 @@
       "requires": [],
       "available_from_segment": 1,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 1,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      },
      "water": {
       "slots": [
@@ -7883,7 +8028,12 @@
       "requires": [],
       "available_from_segment": 1,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 1,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      },
      "old_rod": {
       "slots": [
@@ -7910,7 +8060,12 @@
       ],
       "available_from_segment": 1,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 1,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      },
      "good_rod": {
       "slots": [
@@ -8044,6 +8199,11 @@
    "min_wild_level": 5,
    "first_segment_reach": 5,
    "segment_basis": "reach",
+   "segment_conflict": {
+    "level": 1,
+    "reach": 5,
+    "why": "no path without Surf; a transport the map data doesn't show may exist"
+   },
    "order_reach": 23
   },
   {
@@ -8115,7 +8275,12 @@
      "requires": [],
      "available_from_segment": 1,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 1,
+      "reach": 5,
+      "why": "no path without Surf; a transport the map data doesn't show may exist"
+     }
     },
     "hidden": {
      "slots": [
@@ -8141,7 +8306,12 @@
      "requires": [],
      "available_from_segment": 1,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 1,
+      "reach": 5,
+      "why": "no path without Surf; a transport the map data doesn't show may exist"
+     }
     }
    },
    "by_map": {
@@ -8236,7 +8406,12 @@
       "requires": [],
       "available_from_segment": 1,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 1,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      },
      "hidden": {
       "slots": [
@@ -8265,7 +8440,12 @@
       "requires": [],
       "available_from_segment": 1,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 1,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      }
     }
    },
@@ -8290,6 +8470,11 @@
    "min_wild_level": 14,
    "first_segment_reach": 5,
    "segment_basis": "reach",
+   "segment_conflict": {
+    "level": 1,
+    "reach": 5,
+    "why": "no path without Surf; a transport the map data doesn't show may exist"
+   },
    "order_reach": 24
   },
   {
@@ -8367,7 +8552,12 @@
      "requires": [],
      "available_from_segment": 2,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 2,
+      "reach": 5,
+      "why": "no path without Surf; a transport the map data doesn't show may exist"
+     }
     },
     "hidden": {
      "slots": [
@@ -8393,7 +8583,12 @@
      "requires": [],
      "available_from_segment": 2,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 2,
+      "reach": 5,
+      "why": "no path without Surf; a transport the map data doesn't show may exist"
+     }
     }
    },
    "by_map": {
@@ -8488,7 +8683,12 @@
       "requires": [],
       "available_from_segment": 2,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 2,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      },
      "hidden": {
       "slots": [
@@ -8517,7 +8717,12 @@
       "requires": [],
       "available_from_segment": 2,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 2,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      }
     }
    },
@@ -8624,6 +8829,11 @@
    "min_wild_level": 14,
    "first_segment_reach": 5,
    "segment_basis": "reach",
+   "segment_conflict": {
+    "level": 2,
+    "reach": 5,
+    "why": "no path without Surf; a transport the map data doesn't show may exist"
+   },
    "order_reach": 25
   },
   {
@@ -8703,7 +8913,12 @@
      "requires": [],
      "available_from_segment": 2,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 2,
+      "reach": 5,
+      "why": "no path without Surf; a transport the map data doesn't show may exist"
+     }
     },
     "water": {
      "slots": [
@@ -8767,7 +8982,12 @@
      ],
      "available_from_segment": 3,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 3,
+      "reach": 5,
+      "why": "no path without Rock Smash, Surf; a transport the map data doesn't show may exist"
+     }
     },
     "hidden": {
      "slots": [
@@ -8793,7 +9013,12 @@
      "requires": [],
      "available_from_segment": 2,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 2,
+      "reach": 5,
+      "why": "no path without Surf; a transport the map data doesn't show may exist"
+     }
     },
     "old_rod": {
      "slots": [
@@ -8818,7 +9043,12 @@
      ],
      "available_from_segment": 2,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 2,
+      "reach": 5,
+      "why": "no path without Surf; a transport the map data doesn't show may exist"
+     }
     },
     "good_rod": {
      "slots": [
@@ -8957,7 +9187,12 @@
       "requires": [],
       "available_from_segment": 2,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 2,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      },
      "water": {
       "slots": [
@@ -9061,7 +9296,12 @@
       ],
       "available_from_segment": 3,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 3,
+       "reach": 5,
+       "why": "no path without Rock Smash, Surf; a transport the map data doesn't show may exist"
+      }
      },
      "hidden": {
       "slots": [
@@ -9090,7 +9330,12 @@
       "requires": [],
       "available_from_segment": 2,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 2,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      },
      "old_rod": {
       "slots": [
@@ -9117,7 +9362,12 @@
       ],
       "available_from_segment": 2,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 2,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      },
      "good_rod": {
       "slots": [
@@ -9413,6 +9663,11 @@
    "min_wild_level": 5,
    "first_segment_reach": 5,
    "segment_basis": "reach",
+   "segment_conflict": {
+    "level": 2,
+    "reach": 5,
+    "why": "no path without Surf; a transport the map data doesn't show may exist"
+   },
    "order_reach": 26
   },
   {
@@ -9798,7 +10053,12 @@
      "requires": [],
      "available_from_segment": 2,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 2,
+      "reach": 5,
+      "why": "no path without Surf; a transport the map data doesn't show may exist"
+     }
     }
    },
    "by_map": {
@@ -9893,7 +10153,12 @@
       "requires": [],
       "available_from_segment": 2,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 2,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      }
     },
     "24.95": {
@@ -9987,7 +10252,12 @@
       "requires": [],
       "available_from_segment": 2,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 2,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      }
     },
     "24.96": {
@@ -10081,7 +10351,12 @@
       "requires": [],
       "available_from_segment": 2,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 2,
+       "reach": 5,
+       "why": "no path without Rock Smash, Surf; a transport the map data doesn't show may exist"
+      }
      }
     },
     "24.97": {
@@ -10175,7 +10450,12 @@
       "requires": [],
       "available_from_segment": 2,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 2,
+       "reach": 5,
+       "why": "no path without Rock Smash, Surf; a transport the map data doesn't show may exist"
+      }
      }
     }
    },
@@ -10214,6 +10494,11 @@
    "min_wild_level": 20,
    "first_segment_reach": 5,
    "segment_basis": "reach",
+   "segment_conflict": {
+    "level": 2,
+    "reach": 5,
+    "why": "no path without Surf; a transport the map data doesn't show may exist"
+   },
    "order_reach": 27
   },
   {
@@ -10351,7 +10636,12 @@
      ],
      "available_from_segment": 3,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 3,
+      "reach": 5,
+      "why": "no path without Surf; a transport the map data doesn't show may exist"
+     }
     },
     "good_rod": {
      "slots": [
@@ -10483,7 +10773,12 @@
       ],
       "available_from_segment": 3,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 3,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      },
      "good_rod": {
       "slots": [
@@ -10616,6 +10911,11 @@
    "min_wild_level": 5,
    "first_segment_reach": 5,
    "segment_basis": "reach",
+   "segment_conflict": {
+    "level": 3,
+    "reach": 5,
+    "why": "no path without Surf; a transport the map data doesn't show may exist"
+   },
    "order_reach": 28
   },
   {
@@ -10696,7 +10996,12 @@
      ],
      "available_from_segment": 3,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 3,
+      "reach": 5,
+      "why": "no path without Surf; a transport the map data doesn't show may exist"
+     }
     },
     "good_rod": {
      "slots": [
@@ -10828,7 +11133,12 @@
       ],
       "available_from_segment": 3,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 3,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      },
      "good_rod": {
       "slots": [
@@ -10948,6 +11258,11 @@
    "min_wild_level": 5,
    "first_segment_reach": 5,
    "segment_basis": "reach",
+   "segment_conflict": {
+    "level": 3,
+    "reach": 5,
+    "why": "no path without Surf; a transport the map data doesn't show may exist"
+   },
    "order_reach": 29
   },
   {
@@ -11028,7 +11343,12 @@
      ],
      "available_from_segment": 3,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 3,
+      "reach": 5,
+      "why": "no path without Surf; a transport the map data doesn't show may exist"
+     }
     },
     "good_rod": {
      "slots": [
@@ -11160,7 +11480,12 @@
       ],
       "available_from_segment": 3,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 3,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      },
      "good_rod": {
       "slots": [
@@ -11626,6 +11951,11 @@
    "min_wild_level": 5,
    "first_segment_reach": 5,
    "segment_basis": "reach",
+   "segment_conflict": {
+    "level": 3,
+    "reach": 5,
+    "why": "no path without Surf; a transport the map data doesn't show may exist"
+   },
    "order_reach": 30
   },
   {
@@ -11703,7 +12033,12 @@
      "requires": [],
      "available_from_segment": 3,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 3,
+      "reach": 5,
+      "why": "no path without Surf; a transport the map data doesn't show may exist"
+     }
     }
    },
    "by_map": {
@@ -11798,7 +12133,12 @@
       "requires": [],
       "available_from_segment": 3,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 3,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      }
     },
     "24.53": {
@@ -11892,7 +12232,12 @@
       "requires": [],
       "available_from_segment": 3,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 3,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      }
     }
    },
@@ -12013,6 +12358,11 @@
    "min_wild_level": 20,
    "first_segment_reach": 5,
    "segment_basis": "reach",
+   "segment_conflict": {
+    "level": 3,
+    "reach": 5,
+    "why": "no path without Surf; a transport the map data doesn't show may exist"
+   },
    "order_reach": 31
   },
   {
@@ -12083,7 +12433,12 @@
      "requires": [],
      "available_from_segment": 3,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 3,
+      "reach": 5,
+      "why": "no path without Surf; a transport the map data doesn't show may exist"
+     }
     },
     "water": {
      "slots": [
@@ -12149,7 +12504,12 @@
      ],
      "available_from_segment": 3,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 3,
+      "reach": 5,
+      "why": "no path without Surf; a transport the map data doesn't show may exist"
+     }
     },
     "good_rod": {
      "slots": [
@@ -12294,7 +12654,12 @@
       "requires": [],
       "available_from_segment": 3,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 3,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      },
      "water": {
       "slots": [
@@ -12373,7 +12738,12 @@
       ],
       "available_from_segment": 3,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 3,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      },
      "good_rod": {
       "slots": [
@@ -12520,6 +12890,11 @@
    "min_wild_level": 5,
    "first_segment_reach": 5,
    "segment_basis": "reach",
+   "segment_conflict": {
+    "level": 3,
+    "reach": 5,
+    "why": "no path without Surf; a transport the map data doesn't show may exist"
+   },
    "order_reach": 32
   },
   {
@@ -12594,7 +12969,12 @@
      ],
      "available_from_segment": 3,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 3,
+      "reach": 5,
+      "why": "no path without Surf; a transport the map data doesn't show may exist"
+     }
     },
     "good_rod": {
      "slots": [
@@ -12720,7 +13100,12 @@
       ],
       "available_from_segment": 3,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 3,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      },
      "good_rod": {
       "slots": [
@@ -12827,6 +13212,11 @@
    "min_wild_level": 5,
    "first_segment_reach": 5,
    "segment_basis": "reach",
+   "segment_conflict": {
+    "level": 3,
+    "reach": 5,
+    "why": "no path without Surf; a transport the map data doesn't show may exist"
+   },
    "order_reach": 33
   },
   {
@@ -12908,7 +13298,12 @@
      ],
      "available_from_segment": 3,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 3,
+      "reach": 5,
+      "why": "no path without Surf; a transport the map data doesn't show may exist"
+     }
     },
     "good_rod": {
      "slots": [
@@ -13040,7 +13435,12 @@
       ],
       "available_from_segment": 3,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 3,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      },
      "good_rod": {
       "slots": [
@@ -13280,6 +13680,11 @@
    "min_wild_level": 5,
    "first_segment_reach": 5,
    "segment_basis": "reach",
+   "segment_conflict": {
+    "level": 3,
+    "reach": 5,
+    "why": "no path without Surf; a transport the map data doesn't show may exist"
+   },
    "order_reach": 34
   },
   {
@@ -13338,7 +13743,12 @@
      "requires": [],
      "available_from_segment": 3,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 3,
+      "reach": 5,
+      "why": "no path without Surf; a transport the map data doesn't show may exist"
+     }
     }
    },
    "by_map": {
@@ -13433,7 +13843,12 @@
       "requires": [],
       "available_from_segment": 3,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 3,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      }
     }
    },
@@ -13460,6 +13875,11 @@
    "min_wild_level": 5,
    "first_segment_reach": 5,
    "segment_basis": "reach",
+   "segment_conflict": {
+    "level": 3,
+    "reach": 5,
+    "why": "no path without Surf; a transport the map data doesn't show may exist"
+   },
    "order_reach": 35
   },
   {
@@ -14158,7 +14578,12 @@
      "requires": [],
      "available_from_segment": 3,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 3,
+      "reach": 5,
+      "why": "no path without Surf; a transport the map data doesn't show may exist"
+     }
     },
     "water": {
      "slots": [
@@ -14231,7 +14656,12 @@
      "requires": [],
      "available_from_segment": 3,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 3,
+      "reach": 5,
+      "why": "no path without Surf; a transport the map data doesn't show may exist"
+     }
     },
     "old_rod": {
      "slots": [
@@ -14256,7 +14686,12 @@
      ],
      "available_from_segment": 3,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 3,
+      "reach": 5,
+      "why": "no path without Surf; a transport the map data doesn't show may exist"
+     }
     },
     "good_rod": {
      "slots": [
@@ -14407,7 +14842,12 @@
       "requires": [],
       "available_from_segment": 3,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 3,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      },
      "water": {
       "slots": [
@@ -14488,7 +14928,12 @@
       "requires": [],
       "available_from_segment": 3,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 3,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      },
      "old_rod": {
       "slots": [
@@ -14515,7 +14960,12 @@
       ],
       "available_from_segment": 3,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 3,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      },
      "good_rod": {
       "slots": [
@@ -14872,6 +15322,11 @@
    "min_wild_level": 2,
    "first_segment_reach": 5,
    "segment_basis": "reach",
+   "segment_conflict": {
+    "level": 3,
+    "reach": 5,
+    "why": "no path without Surf; a transport the map data doesn't show may exist"
+   },
    "order_reach": 36
   },
   {
@@ -15869,7 +16324,12 @@
      "requires": [],
      "available_from_segment": 3,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 3,
+      "reach": 5,
+      "why": "no path without Surf; a transport the map data doesn't show may exist"
+     }
     }
    },
    "by_map": {
@@ -15964,7 +16424,12 @@
       "requires": [],
       "available_from_segment": 3,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 3,
+       "reach": 5,
+       "why": "no path without Surf; a transport the map data doesn't show may exist"
+      }
      }
     }
    },
@@ -15974,6 +16439,11 @@
    "min_wild_level": 3,
    "first_segment_reach": 5,
    "segment_basis": "reach",
+   "segment_conflict": {
+    "level": 3,
+    "reach": 5,
+    "why": "no path without Surf; a transport the map data doesn't show may exist"
+   },
    "order_reach": 37
   },
   {
