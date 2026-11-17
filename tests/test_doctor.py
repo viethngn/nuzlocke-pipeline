@@ -44,3 +44,9 @@ def test_missing_symbol_names_step_and_moment(tmp_path, monkeypatch):
     t = rep["tools"][0]
     assert t["status"] == "missing" and "symbol:gPokemonStoragePtr" in t["missing"]
     assert rep["steps_to_run"][0]["command"] == f"nuz discover {ROM} --only storage"
+
+
+def test_use_item_is_live_verified_for_medicine_with_a_note():
+    by = {t["tool"]: t for t in doctor.diagnose(ROM)["tools"]}
+    assert by["use_item"]["live_verified"] is True and "medicine" in by["use_item"]["live_note"]
+    assert by["use_repel"]["live_verified"] is False

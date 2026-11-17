@@ -37,10 +37,18 @@ class FieldMixin:
         sym = self.profile.symbols.get("gPlayerAvatar")
         if sym is None:
             return None
-        return bool(self.client.read(sym.addr, 1)[0] & SURFING_FLAG)
+        lay = self.profile.layouts.get("PlayerAvatar") or {}
+        return bool(self.client.read(sym.addr + lay.get("flags_off", 0), 1)[0] & lay.get("surf_bit", SURFING_FLAG))
+
+    def _surf_bit_confirmed(self) -> bool:
+        """False while the surfing bit is only the expansion prior (layouts.PlayerAvatar.surf_bit_confirmed)."""
+        prof = getattr(self, "profile", None)
+        lay = (prof.layouts.get("PlayerAvatar") if prof is not None else None) or {}
+        return bool(lay.get("surf_bit_confirmed", True))
 
     # -- find_encounter
-    def find_encounter(self, method: str = "land", max_steps: int = 200, purpose: str | None = None) -> dict:
+    def find_encounter(self, method: str = "land", max_steps: int = 200, purpose: str | None = None,
+                       max_casts: int = 20) -> dict:
         goal = {"type": "find_encounter", "method": method, "max_steps": max_steps}
         if purpose:
             goal["purpose"] = purpose
@@ -54,7 +62,7 @@ class FieldMixin:
 
         m = (method or "land").lower()
         if m in ROD_METHODS:
-            return res("failed", "not_supported", hint="fishing needs 5c-3 (rods are used from the bag)")
+            return self._find_rod(m, max_casts, goal, res)
         if m not in ("land", "water"):
             return res("failed", "bad_method", hint="method is land or water")
         if s.mode != "overworld":
@@ -66,6 +74,11 @@ class FieldMixin:
                 return res("failed", "not_discovered",
                            hint="water needs the surfing flag: discover gPlayerAvatar (flags, bit 3) first")
             if not surfing:
+                if not self._surf_bit_confirmed():
+                    return res("failed", "not_discovered", method="water",
+                               hint="the surfing bit of gPlayerAvatar.flags is still the expansion prior "
+                                    "(surf_bit_confirmed: false) and reads not surfing: it is confirmed only by "
+                                    "seeing it set while surfing")
                 return res("failed", "not_surfing", hint="water encounters need you to be surfing")
         kinds = WATER_ENCOUNTER if swim else LAND_ENCOUNTER
         world = self.world_cache.get(self.client, self.profile, self.rom, s)
@@ -87,11 +100,29 @@ class FieldMixin:
             if st.mode != "battle" and r["status"] == "interrupted" and r["reason"] == "script_lock":
                 st = self._await_battle(st)          # the battle intro locks the screen before gMain says battle
             if st.mode == "battle" or (r["status"] == "interrupted" and r["reason"] == "battle"):
-                return res("done", "battle", st, hint="a wild battle started", legs=legs)
+                return res("done", "battle", st, hint="a wild battle started", legs=legs, method=m,
+                           **({"surf_bit_note": "gPlayerAvatar's surf bit is the expansion prior, not yet confirmed"}
+                              if swim and not self._surf_bit_confirmed() else {}))
             if r["status"] == "interrupted" and r["reason"] == "step_budget":
                 continue
             if r["status"] != "done":
                 return res(r["status"], r["reason"], st, r.get("hint"), legs=legs)
+
+    def _find_rod(self, m: str, max_casts: int, goal: dict, res) -> dict:
+        """Loop `fish` until a battle, a stop that is not a plain no-bite, or max_casts casts."""
+        casts, last = 0, None
+        while casts < max_casts:
+            r = self.fish(m)
+            casts += 1
+            last = r
+            if r["status"] == "done" and r["reason"] == "no_bite":
+                continue
+            r = dict(r)
+            r["goal"], r["casts"] = goal, casts
+            return r
+        out = res("interrupted", "max_casts", self._state(), f"{casts} casts without a battle", casts=casts,
+                  method=(last or {}).get("method", m))
+        return out
 
     def _await_battle(self, st, frames: int = 120):
         """Advance a few frames while the screen is script-locked; return the state once a battle shows."""

@@ -1,0 +1,286 @@
+"""use_item / use_repel against the simulated field-menu game of tests/test_menus.py, plus the rules."""
+import struct
+from types import SimpleNamespace as NS
+
+from pipeline.exec.executor import Executor
+from pipeline.rom.charmap import encode_text
+from pipeline.state.reader import GameState
+from pipeline.world.rom_image import ROM_BASE, RomImage
+from tests import test_menus as tm
+from tests.test_menus import (BAGPOS, CB_BAG, CB_OVER, CB_PARTY, EW, GWIN, SMENU, START_TBL, STRINGS, SUB_TBL, VAR4,
+                              Game, make_profile, sym)
+
+CTX_TBL, CTX_LIST, LITERALS = 0x2400, EW + 0x1E044, 0x3000
+CTX_TEXTS = ["USE", "TOSS", "REGISTER", "GIVE", "CANCEL"]
+CB_EVO = 0x0807F001
+ITEMS = {
+    28: {"id": 28, "name": "Potion", "pocket": "Items", "field_use": 1, "importance": 0},
+    43: {"id": 43, "name": "Antidote", "pocket": "Items", "field_use": 1, "importance": 0},
+    102: {"id": 102, "name": "Rare Candy", "pocket": "Items", "field_use": 1, "importance": 0},
+    211: {"id": 211, "name": "Fire Stone", "pocket": "Items", "field_use": 1, "importance": 0},
+    114: {"id": 114, "name": "Repel", "pocket": "Items", "field_use": 4, "importance": 0},
+    289: {"id": 289, "name": "TM01", "pocket": "TM/HM", "field_use": 1, "importance": 0},
+    49: {"id": 49, "name": "Ether", "pocket": "Items", "field_use": 5, "importance": 0},
+    33: {"id": 33, "name": "Revive", "pocket": "Items", "field_use": 1, "importance": 0},
+    9: {"id": 9, "name": "Orange Mail", "pocket": "Items", "importance": 0},
+}
+
+
+def make_rom() -> RomImage:
+    base = tm.make_rom()
+    rom = bytearray(base.bytes_at(ROM_BASE, len(base)))
+    pos = 0x1800
+    for i, t in enumerate(CTX_TEXTS):
+        raw = encode_text(t)
+        pos += 4
+        rom[pos:pos + len(raw)] = raw
+        struct.pack_into("<II", rom, CTX_TBL + 8 * i, ROM_BASE + pos, ROM_BASE + 0x100 + 2 * i + 1)
+        pos += len(raw)
+    struct.pack_into("<III", rom, LITERALS, ROM_BASE + START_TBL, ROM_BASE + SUB_TBL, ROM_BASE + CTX_TBL)
+    return RomImage.from_bytes(bytes(rom))
+
+
+class UseGame(Game):
+    """Adds the bag item menu (USE/GIVE/TOSS/CANCEL), the party 'use on which?' screen, an evolution scene and
+    a move-learn prompt on top of Game."""
+
+    def __init__(self, mons=None, bag=None, **kw):
+        super().__init__(held=(0, 0), bag=bag or {0: [28]}, **kw)
+        self.party = mons or [dict(p=0x1000 + i, held=0, hp=10, mx=20, status=0, level=5, species=255,
+                                   moves=[33, 0, 0, 0], pp=[10, 0, 0, 0]) for i in range(2)]
+        self.ctx_ids, self.item, self.evo_t, self.learn = [0, 3, 1, 4], None, 0, False
+        self.cfg = {}                                        # per-test behaviour switches
+        self.sync()
+
+    def sync(self):
+        super().sync()
+        if not hasattr(self, "item"):
+            return
+        s = self.screen
+        cb2 = {"ctx": CB_BAG, "puse": CB_PARTY, "evo": CB_EVO}.get(s)
+        if cb2:
+            struct.pack_into("<II", self.iw, tm.GMAIN - tm.IW, 0, cb2)
+            self.iw[tm.LOCK - tm.IW] = 1
+        if s == "ctx":
+            self.ew[GWIN - EW + 12 * 6] = 0
+            self.ew[GWIN - EW + 12 * 6 + 4] = 4
+            self.ew[SMENU - EW + 2:SMENU - EW + 6] = bytes((self.cur, 0, 3, 6))
+            self.ew[CTX_LIST - EW:CTX_LIST - EW + 5] = bytes(self.ctx_ids + [4])
+        elif s in ("puse", "evo"):
+            self.ew[GWIN - EW + 12 * 8:GWIN - EW + 12 * 8 + 5] = bytes((2, 1, 17, 21, 2))
+            self.ew[tm.SMENU - EW + 2:tm.SMENU - EW + 6] = bytes((0, 0, 1, 8))
+            self.ew[tm.PARTY_CUR - EW] = self.pcur
+        self.ew[VAR4 - EW:VAR4 - EW + 200] = encode_text(self.msg).ljust(200, b"\xff")
+        for i, m in enumerate(self.party):
+            self.party[i] = m
+
+    def advance(self, n):
+        if self.screen == "evo":
+            self.evo_t += n
+            if self.evo_t >= 150 and "is evolving" in self.msg:
+                self.msg = "Congratulations! Your M0 evolved into Y!"
+        self.sync()
+        return 0
+
+    # the bag: A on an item opens the item menu
+    def on_bag(self, k):
+        if self.gives or self.pending is not None:
+            return super().on_bag(k)
+        n = len(self.bag.get(self.pocket, []))
+        if k == "A" and self.bcur < n:
+            self.item, self.screen, self.cur = self.bag[self.pocket][self.bcur], "ctx", 0
+        else:
+            super().on_bag(k)
+
+    def on_ctx(self, k):
+        if k == "B":
+            self.screen = "bag"
+        elif k in ("Right", "Down"):
+            self.cur = min(3, self.cur + 1)
+        elif k == "Left" or k == "Up":
+            self.cur = max(0, self.cur - 1)
+        elif k == "A":
+            if self.cur != 0:
+                self.bad.append(f"ctx {self.cur}")
+                return
+            rec = ITEMS[self.item]
+            if rec["field_use"] == 4:
+                self.use_up()
+                self.msg, self.screen = "Used the Repel.", "bag"
+            else:
+                self.screen, self.pcur, self.msg = "puse", 0, "Use on which Pokémon?"
+
+    def use_up(self):
+        self.bag[self.pocket].remove(self.item)
+        self.bcur = 0
+
+    def on_puse(self, k):
+        slots = list(range(len(self.party))) + [7]
+        if k in ("Down", "Up"):
+            self.pcur = slots[(slots.index(self.pcur) + (1 if k == "Down" else -1)) % len(slots)]
+        elif k == "B":
+            self.screen, self.msg = "bag", ""
+        elif k == "A":
+            if self.pcur == 7:
+                self.bad.append("puse cancel")
+                return
+            m, it = self.party[self.pcur], ITEMS[self.item]["name"]
+            if it == "Potion":
+                m["hp"] = min(m["mx"], m["hp"] + 20)
+                self.msg = "Hp was restored."
+            elif it == "Antidote":
+                m["status"] = 0
+                self.msg = "Cured."
+            elif it == "Rare Candy":
+                m["level"] += 1
+                self.msg = "grew to Lv. %d!" % m["level"]
+                if self.learn:
+                    self.msg = "M0 is trying to learn Ember. But M0 can't learn more than four moves. Delete a move to make room for Ember?"
+                    return
+            elif it == "Fire Stone":
+                self.screen, self.evo_t, self.evo_species, self.msg = "evo", 0, 256, "M0 is evolving!"
+                return
+            elif it == "TM01":
+                m["moves"][1] = 7
+                self.msg = "M0 learned Fire Punch!"
+            elif it == "Ether":
+                self.step_pp = True
+                self.msg = "Restore PP of which move?"
+                self.screen = "pp"
+                return
+            self.use_up()
+
+    def on_pp(self, k):
+        if k == "A":
+            self.party[self.pcur]["pp"][0] += 10
+            self.use_up()
+            self.screen, self.msg = "puse", "PP was restored."
+        elif k in ("Down", "Up"):
+            self.pp_cursor = getattr(self, "pp_cursor", 0) + (1 if k == "Down" else -1)
+
+    def on_evo(self, k):
+        if k == "A" and "evolved into" in self.msg:
+            self.party[self.pcur]["species"] = self.evo_species
+            self.use_up()
+            self.screen, self.msg = "puse", ""
+        elif k == "B" and "is evolving" in self.msg:
+            self.screen, self.msg = "puse", "Huh? stopped evolving."
+            self.cancelled = True
+
+
+def state(g):
+    mons = [NS(personality=m["p"], held_item=m["held"], nickname=f"M{i}", species=m["species"], level=m["level"],
+               hp=m["hp"], max_hp=m["mx"], status=m["status"], moves=list(m["moves"]), pp=list(m["pp"]), is_egg=False)
+            for i, m in enumerate(g.party)]
+    return GameState(frame=0, mode="overworld" if g.screen == "over" else "unknown", map_group=0, map_num=0,
+                     x=0, y=0, party=mons)
+
+
+def make_exec(g):
+    prof = make_profile()
+    prof.symbols["gBagPosition.cursor"] = sym(BAGPOS + 10, 2)
+    prof.layouts["Bag"]["pockets"]["TM/HM"] = {"index": 1, "offset": 0, "slots": 4}
+    ex = Executor(g, prof, make_rom(), reader=lambda c, p: state(g))
+    ex._items_cache = ITEMS
+    ex._read_bag = lambda: {"Items": [{"id": i, "name": ITEMS[i]["name"], "qty": 1} for i in g.bag.get(0, [])],
+                            "Poké Balls": [], "TM/HM": [{"id": i, "name": ITEMS[i]["name"], "qty": 1} for i in g.bag.get(1, [])]}
+    return ex
+
+
+def keys(g, screen):
+    return [k for k, s in g.log if s == screen]
+
+
+def test_potion_on_slot_heals_and_ends_in_overworld():
+    g = UseGame()
+    r = make_exec(g).use_item("Potion", 1)
+    assert r["status"] == "done" and r["reason"] == "used" and g.party[0]["hp"] == 20
+    assert r["item_event"]["type"] == "item_used" and r["item_event"]["effect"]["hp"] == [10, 20]
+    assert r["qty"] == {"before": 1, "after": 0} and g.screen == "over" and g.bad == []
+    assert keys(g, "ctx").count("A") == 1 and keys(g, "puse").count("A") == 1       # USE once, one party slot once
+
+
+def test_status_cure_antidote():
+    g = UseGame(bag={0: [43]})
+    g.party[1]["status"] = 8
+    r = make_exec(g).use_item("Antidote", 2)
+    assert r["status"] == "done" and g.party[1]["status"] == 0 and g.bad == []
+
+
+def test_no_effect_is_reported_and_nothing_used_up():
+    g = UseGame()
+    g.party[0]["hp"] = 20
+    g.on_puse_orig = g.on_puse
+    g.on_puse = lambda k: (setattr(g, "msg", "It won't have any effect.") if k == "A" else g.on_puse_orig(k))
+    r = make_exec(g).use_item("Potion", 1)
+    assert r["status"] == "failed" and r["reason"] == "no_effect" and "effect" in r["hint"] and g.screen == "over"
+    assert g.bag[0] == [28]
+
+
+def test_dead_target_refused_before_any_press():
+    g = UseGame(bag={0: [33]})
+    g.party[0]["hp"] = 0
+    r = make_exec(g).use_item("Revive", 1)
+    assert r["reason"] == "dead" and g.log == []
+
+
+def test_tm_teach_event_and_learn_prompt_handover():
+    g = UseGame(bag={0: [], 1: [289]})
+    r = make_exec(g).use_item("TM01", 1)
+    assert r["status"] == "done" and any(e["type"] == "tm_taught" and e["move"] == 7 for e in r["new_events"])
+    g2 = UseGame(bag={0: [102]})
+    g2.learn = True
+    n = len(g2.log)
+    r2 = make_exec(g2).use_item("Rare Candy", 1)
+    assert r2["status"] == "interrupted" and r2["reason"] == "learn_move" and "delete a move" in r2["prompt"]["text"].lower()
+    assert [k for k, s in g2.log[n:]][-1] == "A" and g2.screen == "puse"      # nothing pressed after the prompt appeared
+
+
+def test_evolution_is_advanced_and_logged_never_cancelled():
+    g = UseGame(bag={0: [211]})
+    r = make_exec(g).use_item("Fire Stone", 1)
+    assert r["status"] == "done" and g.party[0]["species"] == 256 and not getattr(g, "cancelled", False)
+    assert any(e["type"] == "evolution" and e["from"] == 255 and e["to"] == 256 for e in r["new_events"])
+    assert keys(g, "evo") == ["A"]                                  # A only at the result text
+    g2 = UseGame(bag={0: [211]})
+    r2 = make_exec(g2).use_item("Fire Stone", 1, allow_evolution=False)
+    assert getattr(g2, "cancelled", False) and g2.party[0]["species"] == 255 and r2["status"] != "done"
+    assert keys(g2, "evo") == ["B"]
+
+
+def test_pp_item_needs_a_move_and_other_refusals():
+    g = UseGame(bag={0: [49]})
+    ex = make_exec(g)
+    assert ex.use_item("Ether", 1)["reason"] == "needs_move"
+    assert ex.use_item("Potion", None)["reason"] == "needs_slot"
+    assert ex.use_item("Repel", 1)["reason"] == "use_repel"
+    assert ex.use_item("Nope", 1)["reason"] == "unknown_item"
+    assert ex.use_item("Antidote", 1)["reason"] == "not_in_bag"
+    assert g.log == []
+
+
+def test_use_repel_records_qty_and_refuses_without_one():
+    g = UseGame(bag={0: [114]})
+    r = make_exec(g).use_repel()
+    assert r["status"] == "done" and r["item_event"] == {"type": "repel_used", "item": "Repel", "item_id": 114,
+                                                          "qty_before": 1, "qty_after": 0}
+    assert g.screen == "over" and g.bad == []
+    g2 = UseGame(bag={0: [28]})
+    assert make_exec(g2).use_repel()["reason"] == "not_in_bag" and g2.log == []
+
+
+def test_take_item_from_mail_holder_refused():
+    g = UseGame()
+    g.party[0]["held"] = 9
+    r = make_exec(g).take_item(1)
+    assert r["reason"] == "mail_unsupported" and "5c-3b" in r["hint"] and g.log == []
+
+
+def test_bag_scroll_offset_with_a_pocket_longer_than_the_visible_rows():
+    ids = list(range(100, 112))
+    g = Game(held=(0, 0), bag={0: ids})
+    ex = tm.make_exec(g)
+    ex._items_cache = {**tm.ITEMS, **{i: {"id": i, "name": f"It{i}", "pocket": "Items"} for i in ids}}
+    ex._read_bag = lambda: {"Items": [{"id": i, "name": f"It{i}", "qty": 1} for i in ids], "Poké Balls": []}
+    assert ex.give_item(1, "It109")["status"] == "done"             # index 9: scroll 5 + cursor 4
+    assert g.party[0]["held"] == 109

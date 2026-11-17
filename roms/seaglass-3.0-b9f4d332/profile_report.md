@@ -36,12 +36,22 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 | sb1.money | 0x00000490 | | | u32 at SaveBlock1+0x490 XOR SaveBlock2 encryptionKey 0x56FB5BBB = 3556, the trainer card amount; the only match |
 | gBagPockets | 0x0200B0B8 | | | 5 consecutive 8-byte entries (SaveBlock1 pointer, u8 capacity); regions tile SaveBlock1+0x560..0x998; entries for Items (+0x560, found by contents), Poké Balls (+0x740, found by contents) |
 | gPokemonStoragePtr | 0x030051C0 | | | IWRAM 0x030051C0 holds 0x0200FF74; 14 box names ('BOX1'..'BOX14') decode as game text at +0x8344 |
+| gPlayerAvatar | 0x0200588C | | | turn in place (pressed Down, facing 4 -> 1, position unchanged): byte +0 reads 0x21 (on foot + controllable, no bike/surf/underwater bit) throughout, byte +2 (runningState) 0 -> 1 -> 0; 1 candidate(s). Player object is slot 0 and its sprite is 0, so spriteId/objectEventId read 0 and do not discriminate |
+| sStartMenuActions | 0x0201D334 | | | start menu: 7 (sMenu entry count) distinct u8 action ids at 0x0201D334, each indexing the ROM table of {text, func} entries at 0x0895F500; texts ['POKéDEX', 'POKéMON', 'BAG', 'DEXNAV', '', 'SAVE', 'OPTION']; 1 candidate |
+| gStartMenuCursor | 0x02018AD6 | | | start menu: u8 +1 on Down and back on Up (2 cycles), it is sMenu.cursorPos (sMenu 0x02018AD4 + 2); 6 candidate(s) |
+| gPartyMenuCursor | 0x0201996D | | | party menu: u8 +1 on Down and back on Up (2 cycles), reads [0, 1, 7, 0] over Down x3 (slots 0..1, CANCEL, wrap); 2 cycling candidate(s), the only one that leaves 0..1 on CANCEL |
+| sPartySubmenuActions | 0x0201D82F | | | party submenu: 6 (sMenu entry count) distinct u8 action ids at 0x0201D82F, each indexing the ROM table of {text, func} entries at 0x0869ECF0; texts ['SUMMARY', 'SWITCH', 'FOLLOWER', 'ITEM', 'POKéDEX', 'CANCEL']; 1 candidate |
+| gPartySubmenuCursor | 0x02018AD6 | | | party submenu: u8 +1 on Down and back on Up (2 cycles), it is sMenu.cursorPos (sMenu 0x02018AD4 + 2); 2 candidate(s) |
 
 ## Mode signatures (callback2)
 
 - overworld: 0x08179791
 - battle: 0x08080549
 - bag: 0x0814E8D9
+- start_menu: 0x08179791
+- party_menu: 0x0817DE91
+- party_submenu: 0x0817DE91
+- field_bag: 0x0814E8D9
 
 ## Battle signatures (gBattlerControllerFuncs[0])
 
@@ -89,3 +99,19 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 - per_box: +0x1E
 - mon_size: +0x50
 - names_off: +0x8344
+- evidence: "IWRAM 0x030051C0 holds 0x0200FF74; 14 box names ('BOX1'..'BOX14') decode as game text at +0x8344", 'currentBox byte = 0 < 14 boxes', 'names_off 0x8344 = boxes_off 4 + 14 boxes * 30 slots * 80 bytes', 'no boxed Pokemon in this save: slot size 80 follows from the name position (+ the 80-byte BoxPokemon prior), not a checksum'
+
+## Layout PlayerAvatar
+
+- flags_off: +0x0 (walking flags byte 0x21)
+- running_state_off: +0x2 (0 -> 1 -> 0 over a turn in place)
+- surf_bit: +0x8 (PLAYER_AVATAR_FLAG_SURFING prior 0x08: read clear (flags 0x21) while walking; unconfirmed until the player is seen surfing)
+- surf_bit_confirmed: false
+
+## Layout FieldMenus
+
+- field_bag_callback: +0x8179C41
+- party_submenu_items_table: +0x869ECF0
+- start_menu_items_table: +0x895F500
+- start_menu_entries: 'POKéDEX', 'POKéMON', 'BAG', 'DEXNAV', '', 'SAVE', 'OPTION'
+- party_submenu_entries: 'SUMMARY', 'SWITCH', 'FOLLOWER', 'ITEM', 'POKéDEX', 'CANCEL'

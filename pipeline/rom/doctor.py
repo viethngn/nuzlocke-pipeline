@@ -23,6 +23,10 @@ BATTLE = ["symbol:gBattleMons", "layout:BattlePokemon", "symbol:gActionSelection
           "battle_sig:action_menu", "battle_sig:move_menu", "table:species", "table:moves", "table:abilities",
           "table:items", "table:type_chart"]
 
+MENUS = ["mode:start_menu", "mode:party_menu", "mode:party_submenu", "symbol:gStartMenuCursor",
+         "symbol:gPartyMenuCursor", "symbol:gPartySubmenuCursor", "symbol:sStartMenuActions",
+         "symbol:sPartySubmenuActions", "layout:FieldMenus"]
+
 # tool -> (required, optional). One place; tests/test_doctor.py checks every registered MCP tool has an entry.
 TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
     "get_state": (CORE, CORE_OPT + DIALOGUE),
@@ -35,6 +39,20 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
                        CORE_OPT + ["extracted:items", "extracted:areas", "extracted:maps",
                                    "extracted:script_events", "symbol:sb1.flags", "mechanics:badge_flags",
                                    "layout:Bag"]),
+    "party_order": (CORE + DIALOGUE + MENUS, CORE_OPT),
+    "take_item": (CORE + DIALOGUE + MENUS + ["symbol:gStringVar4"], CORE_OPT + ["extracted:items"]),
+    "give_item": (CORE + DIALOGUE + MENUS + ["symbol:gStringVar4", "symbol:gBagPosition", "symbol:gBagPosition.pocket",
+                                             "mode:field_bag", "layout:Bag", "extracted:items", "symbol:gSaveBlock2Ptr",
+                                             "symbol:sb2.encryptionKey"], CORE_OPT),
+    "use_item": (CORE + DIALOGUE + MENUS + ["symbol:gStringVar4", "symbol:gBagPosition", "symbol:gBagPosition.pocket",
+                                            "mode:field_bag", "layout:Bag", "extracted:items", "symbol:gSaveBlock2Ptr",
+                                            "symbol:sb2.encryptionKey"], CORE_OPT),
+    "use_repel": (CORE + DIALOGUE + MENUS + ["symbol:gStringVar4", "symbol:gBagPosition", "symbol:gBagPosition.pocket",
+                                             "mode:field_bag", "layout:Bag", "extracted:items", "symbol:gSaveBlock2Ptr",
+                                             "symbol:sb2.encryptionKey"], CORE_OPT),
+    "fish": (CORE + MAP + DIALOGUE + MENUS + ["symbol:gStringVar4", "symbol:gBagPosition", "symbol:gBagPosition.pocket",
+                                              "mode:field_bag", "layout:Bag", "extracted:items", "symbol:gSaveBlock2Ptr",
+                                              "symbol:sb2.encryptionKey"], CORE_OPT),
     "interact": (CORE + MAP + DIALOGUE, CORE_OPT),
     "advance_dialog": (CORE + DIALOGUE, CORE_OPT),
     "choose": (CORE + DIALOGUE, CORE_OPT),
@@ -60,6 +78,19 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
     "help": ([], []),
 }
 
+# tools whose live path has not run against the real game yet (the doctor shows `live_verified: false`)
+LIVE_UNVERIFIED = {
+    "fish": "no rod in the save yet: the cast and bite handling are unit-tested only",
+    "find_encounter": "rod methods (and water with an unconfirmed surf bit) are unit-tested only",
+    "use_repel": "no repel in the save yet",
+}
+
+# live-verified for part of their job: still `live_verified: true`, with the note on what is not
+LIVE_PARTIAL = {
+    "use_item": "verified live for medicine (Potion on a hurt lead: HP 24 -> 28, bag 1 -> 0); Rare Candy, stones/"
+                "evolution, TMs/HMs and PP items are unit-tested only",
+}
+
 M = "in the overworld (anytime)"
 # requirement (exact key or "symbol:prefix*" style via ORDER below) -> (discover step, game moment)
 PRODUCERS: dict[str, tuple[str, str]] = {
@@ -82,6 +113,7 @@ PRODUCERS: dict[str, tuple[str, str]] = {
     "symbol:sb2.encryptionKey": ("battle_bag", "in a wild battle at the action menu with Poké Balls in the bag"),
     "symbol:gBagPosition.pocket": ("battle_bag", "in a wild battle at the action menu with Poké Balls"),
     "symbol:gBagPosition.cursor": ("battle_bag", "in a wild battle at the action menu with Poké Balls"),
+    "symbol:gBagPosition": ("battle_bag", "in a wild battle at the action menu with Poké Balls"),
     "mode:bag": ("battle_bag", "in a wild battle at the action menu with Poké Balls"),
     "layout:Bag": ("bag", "anytime after battle_bag and `nuz extract` (pure RAM read; put an item in each pocket to verify its name)"),
     "symbol:gBagPockets": ("bag", "anytime after battle_bag and `nuz extract`"),
@@ -89,6 +121,11 @@ PRODUCERS: dict[str, tuple[str, str]] = {
     "mode:move_forget": ("learn_move", "at a learn-move prompt (\"Delete a move?\")"),
     "symbol:gMoveForgetCursor": ("learn_move", "at a learn-move prompt (\"Delete a move?\")"),
 }
+FIELD = "in the overworld, nothing open (the step presses START, then B back out)"
+for _k in ("mode:start_menu", "mode:party_menu", "mode:party_submenu", "mode:field_bag", "symbol:gStartMenuCursor",
+           "symbol:gPartyMenuCursor", "symbol:gPartySubmenuCursor", "symbol:sStartMenuActions",
+           "symbol:sPartySubmenuActions", "symbol:gPlayerAvatar", "layout:PlayerAvatar", "layout:FieldMenus"):
+    PRODUCERS[_k] = ("field_menus", FIELD)
 for _k in ("symbol:gBattleMons", "layout:BattlePokemon", "symbol:gActionSelectionCursor",
            "symbol:gMoveSelectionCursor", "symbol:gDisplayedStringBattle", "symbol:gBattlerControllerFuncs",
            "battle_sig:action_menu", "battle_sig:move_menu"):
@@ -156,7 +193,8 @@ def diagnose(rom_id: str, tools: list[str] | None = None) -> dict:
         rrows, orows = [row(k) for k in dict.fromkeys(req)], [row(k) for k in dict.fromkeys(opt)]
         miss = [r["need"] for r in rrows if not r["present"]]
         status = "ready" if not miss else "missing"
-        report.append({"tool": t, "status": status, "missing": miss,
+        report.append({"tool": t, "status": status, "live_verified": t not in LIVE_UNVERIFIED,
+                       **({"live_note": LIVE_UNVERIFIED.get(t) or LIVE_PARTIAL[t]} if t in LIVE_UNVERIFIED or t in LIVE_PARTIAL else {}), "missing": miss,
                        "missing_optional": [r["need"] for r in orows if not r["present"]],
                        "requires": rrows, "optional": orows})
     return {"rom_id": rom_id, "tools": report, "unverified": unverified(profile),
@@ -168,7 +206,8 @@ def render(rep: dict) -> str:
     lines = [f"nuz doctor {rep['rom_id']}", ""]
     for t in rep["tools"]:
         mark = "ok     " if t["status"] == "ready" else "MISSING"
-        lines.append(f"{mark} {t['tool']}")
+        lines.append(f"{mark} {t['tool']}" + ("" if t.get("live_verified", True) and not t.get("live_note") else
+                                         f"  [live_verified: {str(t.get('live_verified', True)).lower()}: {t.get('live_note')}]"))
         for r in t["requires"]:
             if not r["present"]:
                 fix = r.get("fix")

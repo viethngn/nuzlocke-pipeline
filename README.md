@@ -242,7 +242,20 @@ Three goal tools (group `[act]`, recorded) move the player across maps and find 
 
 **`heal_at_center()`.** Travels to the nearest Pokémon Center (or starts there if inside one), walks across the counter to the nurse, talks to her, answers yes only to the heal question and presses through to the end. It writes a `heal` event with every party member's HP before and after.
 
-**Not supported yet:** Dive, Strength puzzles, fishing (rods need 5c-3), water encounters until the surfing state is discovered (`find_encounter("water")` fails with `not_discovered`, then `not_surfing` when not on water), and boats or other transport the map data does not show (such areas show a `segment_conflict`).
+**Not supported yet:** Dive, Strength puzzles, and boats or other transport the map data does not show (such areas show a `segment_conflict`).
+
+## Field menus
+
+`uv run nuz discover <rom-id> --only field_menus` (self-driving, from the overworld) finds the start menu, party menu, party submenu and field bag, their cursor bytes and `gPlayerAvatar`. Menu entries are read from the ROM, not guessed: each menu keeps a u8 action-id array in RAM that indexes a ROM `{text, func}` table. `mode_signatures` has `start_menu` (the overworld's callback2), `party_menu`, `party_submenu` (the party's) and `field_bag` (the battle bag's); `layouts.FieldMenus` records what tells screens that share a callback2 apart (the `sMenu` window in `gWindows`, `sLockFieldControls`, `BagPosition.bagCallback`). `layouts.PlayerAvatar.surf_bit_confirmed` stays false until the player is seen surfing.
+
+Act tools (group `[act]`, recorded, slots are 1-6), all driven by `pipeline/exec/menus.py` (every press is followed by a read, one retry on a dropped press, entries chosen by text, only B to back out):
+- `party_order(slot_a, slot_b)`: SWITCH in the party menu, order read back from RAM; event `party_reorder`.
+- `give_item(slot, item)` / `take_item(slot)`: party submenu ITEM, GIVE or TAKE; held item verified in RAM; events `item_given` / `item_taken`. A swap prompt is answered yes only when it names the held item and asks to switch the two. Not holdable items (importance above 0, Mail) are refused before any press; `holdable` / `holdable_basis` are in `item_info` and `bag`.
+- `use_item(item, slot, move=None, allow_evolution=True, allow_over_cap=False)`: medicine, Rare Candy, stones, PP items, TMs/HMs through BAG, the item, USE. A move-learn prompt returns `interrupted/learn_move` unanswered; an evolution is let through. `use_repel(item=None)`.
+- `fish(rod)` and `find_encounter("old_rod" | "good_rod" | "super_rod" | "rod", max_casts=20)`: the rod comes from the Key Items pocket (no registered-item shortcut), after turning to adjacent water; A is pressed at "Oh! A bite!". The encounter's `method` (land, water, rod) reaches the rules engine. `find_encounter("water")` needs the surf bit: it is refused as `not_discovered` while the bit is unconfirmed and reads not surfing.
+- Rules: dead (0 HP) targets are refused for give, take and use (a Revive too); `banned_items` in `rules.yaml`; `encounters.repel_manipulation: forbidden` refuses `use_repel`; a Rare Candy over the level cap is `rule_blocked` unless `allow_over_cap=True`.
+
+Live status (`nuz doctor` shows `live_verified`): `party_order`, `give_item`, `take_item` and medicine through `use_item` were run on the real game; Rare Candy, stones, TMs, PP items, `use_repel`, `fish` and rod/water `find_encounter` are unit-tested only (the save has no such items yet).
 
 ## Tests
 

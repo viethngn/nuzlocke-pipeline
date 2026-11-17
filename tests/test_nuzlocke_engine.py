@@ -370,3 +370,30 @@ def test_find_encounter_not_blocked_when_rule_off(env):
     wild(eng, s)
     end(eng, s, "won")
     assert eng.check("find_encounter", {}, st()) is None
+
+
+def test_give_and_take_item_refused_for_a_dead_pokemon(env):
+    eng, s = make_engine(env), Sink()
+    eng.ledger.apply({"id": "e1", "type": "death", "data": {"personality": 100}})
+    state = st(party=[mon(100, 1, 5, nick="Gone"), mon(101, 10, 5)])
+    for tool in ("give_item", "take_item"):
+        msg = eng.check(tool, {"slot": 1, "item": "Potion"}, state)
+        assert msg and msg.startswith("rule_blocked") and "Gone" in msg
+        assert eng.check(tool, {"slot": 2, "item": "Potion"}, state) is None
+    assert eng.check("party_order", {"slot_a": 1, "slot_b": 2}, state) is None
+
+
+def test_use_item_rules_dead_banned_repel_and_rare_candy_cap(env):
+    eng = make_engine(env, banned_items=["Revive"], encounters={"repel_manipulation": "forbidden"})
+    eng.ledger.apply({"id": "e1", "type": "death", "data": {"personality": 100}})
+    party = [mon(100, 1, 5, nick="Gone"), mon(101, 10, 14, nick="Near"), mon(102, 10, 5, hp=0, nick="Zero")]
+    state = st(party=party)
+    assert "dead" in eng.check("use_item", {"item": "Potion", "slot": 1}, state)
+    assert "dead" in eng.check("use_item", {"item": "Potion", "slot": 3}, state)      # 0 HP == dead
+    assert "banned" in eng.check("use_item", {"item": "Revive", "slot": 2}, state)
+    assert "forbidden" in eng.check("use_repel", {}, state)
+    assert eng.check("use_item", {"item": "Potion", "slot": 2}, state) is None
+    capped = eng.check("use_item", {"item": "Rare Candy", "slot": 1}, st(party=[mon(5, 1, 15)]))
+    assert capped and "level cap 15" in capped
+    assert eng.check("use_item", {"item": "Rare Candy", "slot": 1, "allow_over_cap": True}, st(party=[mon(5, 1, 15)])) is None
+    assert make_engine(env).check("use_repel", {}, state) is None
