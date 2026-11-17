@@ -370,3 +370,14 @@ def test_find_encounter_not_blocked_when_rule_off(env):
     wild(eng, s)
     end(eng, s, "won")
     assert eng.check("find_encounter", {}, st()) is None
+
+
+def test_give_and_take_item_refused_for_a_dead_pokemon(env):
+    eng, s = make_engine(env), Sink()
+    eng.ledger.apply({"id": "e1", "type": "death", "data": {"personality": 100}})
+    state = st(party=[mon(100, 1, 5, nick="Gone"), mon(101, 10, 5)])
+    for tool in ("give_item", "take_item"):
+        msg = eng.check(tool, {"slot": 1, "item": "Potion"}, state)
+        assert msg and msg.startswith("rule_blocked") and "Gone" in msg
+        assert eng.check(tool, {"slot": 2, "item": "Potion"}, state) is None
+    assert eng.check("party_order", {"slot_a": 1, "slot_b": 2}, state) is None

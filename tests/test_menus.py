@@ -1,0 +1,384 @@
+"""The menu driver and party_order / give_item / take_item against a simulated field-menu game."""
+import struct
+from types import SimpleNamespace as NS
+
+import pytest
+
+from pipeline.exec.executor import Executor
+from pipeline.exec.menus import MenuDriver, MenuError
+from pipeline.rom.charmap import encode_text
+from pipeline.rom.discover import EWRAM, IWRAM
+from pipeline.rom.profile import Profile, Symbol
+from pipeline.state.reader import GameState
+from pipeline.world.rom_image import ROM_BASE, RomImage
+
+EW, IW = EWRAM[0], IWRAM[0]
+GMAIN, LOCK = IW + 0x14B4, IW + 0x0644
+SMENU, GWIN, PARTY_N, PARTY_CUR = EW + 0x18AD4, EW + 0x3B9C0, EW + 0x19C1D, EW + 0x1996D
+BAGPOS, START_LIST, SUB_LIST, VAR4 = EW + 0xB0EC, EW + 0x1D334, EW + 0x1D82F, EW + 0x3B124
+CB_OVER, CB_PARTY, CB_BAG, FIELD_CB, GIVE_CB = 0x08179791, 0x0817DE91, 0x0814E8D9, 0x08179C41, 0x0813AAA1
+START_TBL, SUB_TBL, STRINGS = 0x2000, 0x2200, 0x1000
+START_TEXTS = ["POKéDEX", "POKéMON", "BAG", "POKéNAV", "", "SAVE", "OPTION", "DEXNAV"]
+SUB_TEXTS = ["SUMMARY", "SWITCH", "FOLLOWER", "ITEM", "GIVE", "TAKE", "CANCEL"]
+ITEMS = {1: {"id": 1, "name": "Potion", "pocket": "Items"}, 2: {"id": 2, "name": "Antidote", "pocket": "Items"},
+         3: {"id": 3, "name": "Poké Ball", "pocket": "Poké Balls"}}
+
+
+def make_rom() -> RomImage:
+    rom, pos = bytearray(0x4000), STRINGS
+    rom[pos:pos + 4] = b"\xff" * 4
+    for texts, tbl in ((START_TEXTS, START_TBL), (SUB_TEXTS, SUB_TBL)):
+        for i, t in enumerate(texts):
+            raw = encode_text(t)
+            pos += 4
+            rom[pos:pos + len(raw)] = raw
+            struct.pack_into("<II", rom, tbl + 8 * i, ROM_BASE + pos, ROM_BASE + 0x100 + 2 * i + 1)
+            pos += len(raw)
+    return RomImage.from_bytes(bytes(rom))
+
+
+def sym(a, n=4):
+    return Symbol(a, n, ["t"])
+
+
+def make_profile() -> Profile:
+    s = {"gMain": sym(GMAIN, 1084), "sMenu": sym(SMENU, 12), "sLockFieldControls": sym(LOCK, 1),
+         "gWindows": sym(GWIN, 384), "gStartMenuCursor": sym(SMENU + 2, 1), "gPartySubmenuCursor": sym(SMENU + 2, 1),
+         "gPartyMenuCursor": sym(PARTY_CUR, 1), "sStartMenuActions": sym(START_LIST, 7),
+         "sPartySubmenuActions": sym(SUB_LIST, 6), "gPlayerPartyCount": sym(PARTY_N, 1),
+         "gStringVar4": sym(VAR4, 1000), "gBagPosition": sym(BAGPOS, 28), "gBagPosition.pocket": sym(BAGPOS + 5, 1),
+         "gBagPosition.cursor": sym(BAGPOS + 10, 2)}
+    fm = {"start_menu_items_table": ROM_BASE + START_TBL, "party_submenu_items_table": ROM_BASE + SUB_TBL,
+          "field_bag_callback": FIELD_CB}
+    bag = {"pockets": {"Items": {"index": 0, "offset": 0, "slots": 10}, "Poké Balls": {"index": 1, "offset": 40, "slots": 4}}}
+    return Profile(rom_id="t", sha1="", base="x", layout="expansion", symbols=s,
+                   mode_signatures={"overworld": CB_OVER, "party_menu": CB_PARTY, "bag": CB_BAG, "field_bag": CB_BAG},
+                   layouts={"FieldMenus": fm, "Bag": bag})
+
+
+class Game:
+    """Overworld -> start menu -> party -> slot submenu (SWITCH / ITEM -> GIVE|TAKE) -> bag."""
+
+    def __init__(self, held=(0, 0), bag=None, drop=()):
+        self.ew, self.iw = bytearray(0x40000), bytearray(0x8000)
+        self.party = [{"p": 0x1000 + i, "held": h} for i, h in enumerate(held)]
+        self.bag = bag if bag is not None else {0: [1, 2], 1: [3]}      # pocket index -> item ids in order
+        self.screen, self.cur, self.pcur, self.pocket, self.bcur = "over", 0, 0, 0, 0
+        self.sub_ids, self.sw_from, self.msg, self.pending = [], None, "", None
+        self.log, self.bad, self.drop = [], [], list(drop)
+        self.sync()
+
+    # -- RAM ---------------------------------------------------------------------------
+    def _texts(self):
+        return [SUB_TEXTS[i] for i in self.sub_ids]
+
+    def sync(self):
+        s = self.screen
+        cb2 = {"over": CB_OVER, "start": CB_OVER, "party": CB_PARTY, "sub": CB_PARTY, "bag": CB_BAG}[s]
+        struct.pack_into("<II", self.iw, GMAIN - IW, 0, cb2)
+        self.iw[LOCK - IW] = 0 if s == "over" else 1
+        for i in range(32):
+            self.ew[GWIN - EW + 12 * i] = 0xFF
+        ids = [0, 1, 2, 7, 4, 5, 6]
+        self.ew[START_LIST - EW:START_LIST - EW + 7] = bytes(ids)
+        n, win = {"start": (7, 1), "sub": (len(self.sub_ids), 8)}.get(s, (2, 3))
+        if s in ("start", "sub"):
+            self.ew[GWIN - EW + 12 * win] = 0
+        if s == "sub":
+            self.ew[GWIN - EW + 12 * win + 4] = 2 * n
+        elif s == "party":                      # sMenu.windowId is the 2-tile message window, stale but open
+            n, win = 2, 8
+            self.ew[GWIN - EW + 12 * win:GWIN - EW + 12 * win + 5] = bytes((2, 1, 17, 21, 2))
+        self.ew[SMENU - EW + 2:SMENU - EW + 6] = bytes((self.cur, 0, n - 1, win))
+        self.ew[SUB_LIST - EW:SUB_LIST - EW + 6] = bytes(self.sub_ids + [0] * (6 - len(self.sub_ids)))
+        self.ew[PARTY_N - EW] = len(self.party)
+        if self.sw_from is not None:            # SWITCH: slotId keeps the source, slotId2 follows the cursor
+            self.ew[PARTY_CUR - EW], self.ew[PARTY_CUR - EW + 1] = self.sw_from, self.pcur
+        else:
+            self.ew[PARTY_CUR - EW], self.ew[PARTY_CUR - EW + 1] = self.pcur, 0
+        bp = BAGPOS - EW
+        struct.pack_into("<I", self.ew, bp, GIVE_CB if self.gives else FIELD_CB)
+        self.ew[bp + 5] = self.pocket
+        struct.pack_into("<H", self.ew, bp + 8 + 2 * self.pocket, min(self.bcur, 4))
+        struct.pack_into("<H", self.ew, bp + 18 + 2 * self.pocket, max(0, self.bcur - 4))
+        self.ew[VAR4 - EW:VAR4 - EW + 200] = encode_text(self.msg).ljust(200, b"\xff")
+
+    gives = False
+
+    # -- bridge --------------------------------------------------------------------------
+    def advance(self, n):
+        return 0
+
+    def press(self, seq):
+        k = seq[0].keys[0]
+        self.log.append((k, self.screen))
+        if k in self.drop:
+            self.drop.remove(k)
+            return 0
+        getattr(self, "on_" + self.screen)(k)
+        self.sync()
+        return 0
+
+    def read(self, a, n):
+        return self.read_many([(a, n)])[0]
+
+    def read_many(self, rs):
+        out = []
+        for a, n in rs:
+            mem, base = (self.ew, EW) if a < IW else (self.iw, IW)
+            out.append(bytes(mem[a - base:a - base + n]))
+        return out
+
+    # -- screens -------------------------------------------------------------------------
+    def on_over(self, k):
+        if k == "Start":
+            self.screen, self.cur = "start", 4
+
+    def on_start(self, k):
+        t = [START_TEXTS[i] for i in (0, 1, 2, 7, 4, 5, 6)]
+        if k in ("Down", "Up"):
+            self.cur = max(0, min(6, self.cur + (1 if k == "Down" else -1)))
+        elif k == "B":
+            self.screen = "over"
+        elif k == "A":
+            if t[self.cur] == "POKéMON":
+                self.screen, self.pcur = "party", 0
+            elif t[self.cur] == "BAG":
+                self.screen = "bag"
+            else:
+                self.bad.append(t[self.cur])
+
+    def on_party(self, k):
+        slots = list(range(len(self.party))) + [7]
+        if k in ("Down", "Up"):
+            self.pcur = slots[(slots.index(self.pcur) + (1 if k == "Down" else -1)) % len(slots)]
+        elif k == "B":
+            if self.sw_from is not None:
+                self.sw_from = None
+            else:
+                self.screen, self.cur = "start", 1
+        elif k == "A":
+            if self.pcur == 7:
+                self.bad.append("party cancel")
+            elif self.sw_from is not None:
+                if self.pcur != self.sw_from:
+                    a, b = self.sw_from, self.pcur
+                    self.party[a], self.party[b] = self.party[b], self.party[a]
+                self.sw_from = None
+            else:
+                held = self.party[self.pcur]["held"]
+                self.sub_ids, self.sub_level, self.screen, self.cur = [0, 1, 3, 6], 1, "sub", 0
+
+    def on_sub(self, k):
+        n = len(self.sub_ids)
+        if k in ("Down", "Up"):
+            self.cur = max(0, min(n - 1, self.cur + (1 if k == "Down" else -1)))
+        elif k == "B":
+            if self.sub_level == 2:
+                self.sub_ids, self.sub_level, self.cur = [0, 1, 3, 6], 1, 0
+            else:
+                self.screen = "party"
+        elif k == "A":
+            t = self._texts()[self.cur]
+            held = self.party[self.pcur]["held"]
+            if t == "SWITCH":
+                self.screen, self.sw_from = "party", self.pcur
+            elif t == "ITEM":
+                self.sub_ids, self.sub_level, self.cur = ([4, 5, 6] if held else [4, 6]), 2, 0
+            elif t == "GIVE":
+                self.screen, self.gives, self.pocket, self.bcur = "bag", True, 1, 0
+            elif t == "TAKE":
+                self.party[self.pcur]["held"] = 0
+                self.screen, self.msg = "party", "Received the item."
+            elif t == "CANCEL":
+                self.on_sub("B")
+            else:
+                self.bad.append(t)
+
+    def on_bag(self, k):
+        n = len(self.bag.get(self.pocket, []))
+        if self.pending is not None:
+            if k == "A":
+                self.party[self.pcur]["held"] = self.pending
+                self.pending, self.msg, self.screen, self.gives = None, "", "party", False
+            elif k == "B":
+                self.pending, self.msg = None, ""
+            return
+        if k == "Right" or k == "Left":
+            self.pocket = (self.pocket + (1 if k == "Right" else -1)) % 2
+            self.bcur = 0
+        elif k in ("Down", "Up"):
+            self.bcur = max(0, min(n, self.bcur + (1 if k == "Down" else -1)))
+        elif k == "B":
+            self.screen = "sub" if self.gives else "start"
+            if self.gives:
+                self.gives, self.sub_ids, self.sub_level, self.cur = False, [4, 6], 2, 0
+        elif k == "A":
+            if not self.gives or self.bcur >= n:
+                self.bad.append("bag A")
+                return
+            item = self.bag[self.pocket][self.bcur]
+            held = self.party[self.pcur]["held"]
+            if held:
+                self.pending = item
+                self.msg = self.swap_text(held, item)
+            else:
+                self.party[self.pcur]["held"] = item
+                self.screen, self.gives, self.msg = "party", False, "Antidote was given to hold."
+
+    @staticmethod
+    def swap_text(held, item):
+        return f"M0 is already holding one {ITEMS[held]['name']}. Would you like to switch the two items?"
+
+
+def state(game, mode="overworld"):
+    mons = [NS(personality=m["p"], held_item=m["held"], nickname=f"M{i}", species=255, level=5, hp=10, max_hp=10, status=0)
+            for i, m in enumerate(game.party)]
+    return GameState(frame=0, mode="overworld" if game.screen == "over" else "unknown", map_group=0, map_num=0,
+                     x=0, y=0, party=mons)
+
+
+def make_exec(game):
+    ex = Executor(game, make_profile(), make_rom(), reader=lambda c, p: state(game))
+    ex._items_cache = ITEMS
+    ex._read_bag = lambda: {"Items": [{"id": i, "name": ITEMS[i]["name"], "qty": 1} for i in game.bag.get(0, [])],
+                            "Poké Balls": [{"id": i, "name": ITEMS[i]["name"], "qty": 1} for i in game.bag.get(1, [])]}
+    return ex
+
+
+def a_presses(g):
+    return [(s) for k, s in g.log if k == "A"]
+
+
+# -- screen identification ------------------------------------------------------------------
+def test_screen_identification_by_discriminators():
+    g = Game()
+    d = MenuDriver(g, make_profile(), make_rom())
+    seen = [d.screen()]
+    for key in ("Start", "Up", "Up", "Up", "A"):          # start menu, cursor to POKéMON (index 1), party
+        g.press([NS(keys=(key,))])
+        seen.append(d.screen())
+    g.press([NS(keys=("A",))])                           # slot 1 submenu
+    seen.append(d.screen())
+    assert seen == ["overworld", "start_menu", "start_menu", "start_menu", "start_menu", "party_menu", "party_submenu"]
+
+
+# -- party_order -----------------------------------------------------------------------------
+def test_party_order_swaps_verifies_and_returns_to_overworld():
+    g = Game(held=(0, 0, 0))
+    ex = make_exec(g)
+    r = ex.party_order(1, 3)
+    assert r["status"] == "done" and r["reordered"] and r["from"] == 1 and r["to"] == 3
+    assert [m["p"] for m in g.party] == [0x1002, 0x1001, 0x1000] and r["personalities"] == [0x1002, 0x1001, 0x1000]
+    assert g.screen == "over" and g.bad == []
+    assert a_presses(g) == ["start", "party", "sub", "party"]      # POKéMON, slot 1, SWITCH, slot 3: nothing else
+
+
+def test_party_order_refuses_bad_slots_without_pressing():
+    g = Game(held=(0, 0))
+    ex = make_exec(g)
+    for a, b, why in ((1, 1, "same_slot"), (0, 2, "bad_slot"), (1, 3, "bad_slot")):
+        assert ex.party_order(a, b)["reason"] == why
+    assert g.log == []
+
+
+def test_dropped_press_retry_once():
+    g = Game(held=(0, 0), drop=["Start"])
+    assert make_exec(g).party_order(1, 2)["status"] == "done"
+    assert [k for k, s in g.log].count("Start") == 2           # the retry
+    g2 = Game(held=(0, 0), drop=["Start", "Start"])
+    r = make_exec(g2).party_order(1, 2)
+    assert r["status"] != "done" and r["reason"] == "menu_desync"
+    assert [k for k, s in g2.log].count("Start") == 2           # once only, then stop
+    assert g2.screen == "over"
+
+
+def test_returns_to_overworld_after_a_mid_menu_failure():
+    g = Game(held=(0, 0))
+    # the submenu loses SWITCH: the entry is not found by text, nothing is pressed on a guess
+    g.on_party_orig = g.on_party
+
+    def party(k, g=g):
+        g.on_party_orig(k)
+        if g.screen == "sub":
+            g.sub_ids = [0, 3, 6]
+    g.on_party = party
+    r = make_exec(g).party_order(1, 2)
+    assert r["reason"] == "entry_not_found" and g.screen == "over" and g.bad == []
+    assert a_presses(g) == ["start", "party"]
+
+
+def test_not_discovered_presses_nothing():
+    g = Game(held=(0, 0))
+    ex = make_exec(g)
+    del ex.profile.symbols["gPartyMenuCursor"]
+    r = ex.party_order(1, 2)
+    assert r["reason"] == "not_discovered" and g.log == []
+
+
+# -- take_item -------------------------------------------------------------------------------
+def test_take_item_happy_and_event():
+    g = Game(held=(1, 0))
+    r = make_exec(g).take_item(1)
+    assert r["status"] == "done" and r["item_event"] == {"type": "item_taken", "item": "Potion", "item_id": 1,
+                                                          "slot": 1, "personality": 0x1000}
+    assert g.party[0]["held"] == 0 and g.screen == "over" and g.bad == []
+    assert a_presses(g) == ["start", "party", "sub", "sub"]        # POKéMON, slot 1, ITEM, TAKE
+
+
+def test_take_item_nothing_held_presses_nothing():
+    g = Game(held=(0, 0))
+    r = make_exec(g).take_item(1)
+    assert r["reason"] == "holding_nothing" and g.log == []
+
+
+# -- give_item -------------------------------------------------------------------------------
+def test_give_item_happy_and_event():
+    g = Game(held=(0, 0))
+    r = make_exec(g).give_item(2, "poké ball")
+    assert r["status"] == "done" and r["item_event"]["type"] == "item_given" and r["item_event"]["item"] == "Poké Ball"
+    assert r["item_event"]["slot"] == 2 and g.party[1]["held"] == 3 and g.screen == "over" and g.bad == []
+
+
+def test_give_item_swap_prompt_answered_only_when_it_names_the_held_item():
+    g = Game(held=(1, 0))                       # holding a Potion; give the Antidote (pocket 0, index 1)
+    r = make_exec(g).give_item(1, "Antidote")
+    assert r["status"] == "done" and g.party[0]["held"] == 2 and r["item_event"]["replaced"] == "Potion"
+    g2 = Game(held=(1, 0))
+    g2.swap_text = lambda held, item: "Do you want to swap?"           # names no item
+    r2 = make_exec(g2).give_item(1, "Antidote")
+    assert r2["status"] == "interrupted" and r2["reason"] == "unexpected_prompt"
+    assert g2.party[0]["held"] == 1 and g2.screen == "over"
+    assert [k for k, s in g2.log if s == "bag"].count("A") == 1        # only the item selection, no Yes
+
+
+def test_give_item_refusals_press_nothing():
+    g = Game(held=(0, 0), bag={0: [1], 1: []})
+    ex = make_exec(g)
+    assert ex.give_item(1, "Antidote")["reason"] == "not_in_bag"
+    assert ex.give_item(1, "Mystery")["reason"] == "unknown_item"
+    assert ex.give_item(5, "Potion")["reason"] == "bad_slot"
+    assert g.log == []
+
+
+def test_give_item_precheck_uses_holdable_before_any_press():
+    g = Game(held=(0, 0))
+    ex = make_exec(g)
+    ex._items_cache = {**ITEMS, 9: {"id": 9, "name": "Escape Rope Key", "pocket": "Key Items", "importance": 1},
+                       10: {"id": 10, "name": "Orange Mail", "pocket": "Items", "importance": 0},
+                       1: {**ITEMS[1], "importance": 0}}
+    assert ex.give_item(1, "Escape Rope Key")["reason"] == "not_holdable"
+    m = ex.give_item(1, "Orange Mail")
+    assert m["reason"] == "mail_unsupported" and "5c-3b" in m["hint"]
+    assert g.log == []
+    assert ex.give_item(1, "Potion")["status"] == "done"
+
+
+def test_holdable_info_values():
+    from pipeline.nuzlocke.lookups import holdable_info
+    assert holdable_info({"name": "Potion", "pocket": "Items", "importance": 0})[0] is True
+    assert holdable_info({"name": "Poké Ball", "pocket": "Poké Balls", "importance": 0})[0] is True
+    assert holdable_info({"name": "HM01", "pocket": "TM/HM", "importance": 1})[0] is False
+    assert holdable_info({"name": "Bike", "pocket": "Key Items", "importance": 1})[0] is False
+    assert holdable_info({"name": "Exp. Share", "pocket": "Key Items", "importance": 0})[0] == "unverified"
+    assert holdable_info({"name": "Wave Mail", "pocket": "Items", "importance": 0})[0] is False

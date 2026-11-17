@@ -1,0 +1,299 @@
+"""Menu driver for the field menus (start menu, party menu, party submenu, field bag).
+
+One function, ``MenuDriver.screen()``, identifies the screen for every tool, from the profile's discovery
+evidence (``nuz discover --only field_menus``, D-NNN): callback2, ``sLockFieldControls``, the ``sMenu`` window in
+``gWindows`` and ``BagPosition.bagCallback``. Menu entries are selected by their *decoded text*: the menu's
+u8 action-id array in RAM indexes a ROM ``{text, func}`` table, and the array is re-read every time (Seaglass
+adds FOLLOWER/DEXNAV entries and the party submenu changes per Pokémon). Nothing is indexed by an assumed position.
+
+Every press is followed by a read. A press that does not reach the expected screen or cursor value is retried
+once; a second miss raises ``MenuError``. A is pressed only on an entry whose text was matched, or on a party
+slot whose cursor value was verified. ``back_to_overworld`` presses only B.
+"""
+from __future__ import annotations
+
+import struct
+from dataclasses import dataclass
+
+from pipeline.emu.client import EmuClient, KeyPress
+from pipeline.rom.charmap import decode_text
+from pipeline.rom.profile import Profile
+from pipeline.world.rom_image import RomImage
+
+TAP_HOLD, TAP_RELEASE = 4, 20
+POLLS = 8
+POLL_FRAMES = 15
+BACK_PRESSES = 7
+ENTRY_SIZE = 8
+MAX_TEXT = 40
+WINDOW_BYTES = 12
+CANCEL_SLOT = 7                 # party cursor value on CANCEL is >= the party size; any such value counts
+TEXT_BYTES = 0x100
+SETTLE_FRAMES = 90
+
+
+class MenuError(Exception):
+    def __init__(self, reason: str, hint: str, screen: str | None = None):
+        super().__init__(f"{reason}: {hint}")
+        self.reason, self.hint, self.screen = reason, hint, screen
+
+
+def flat(text: str) -> str:
+    return " ".join(text.lower().split())
+
+
+@dataclass
+class Snap:
+    cb2: int
+    lock: int
+    menu: dict
+    window_open: bool | None
+    window_height: int
+    bag_callback: int | None
+
+
+class MenuDriver:
+    NEEDS = ("gMain", "sMenu", "sLockFieldControls", "gStartMenuCursor", "gPartyMenuCursor",
+             "gPartySubmenuCursor", "sStartMenuActions", "sPartySubmenuActions", "gPlayerPartyCount")
+
+    def __init__(self, client: EmuClient, profile: Profile, rom: RomImage, reader=None):
+        self.c, self.p, self.rom = client, profile, rom
+        self._reader = reader
+        self.presses = 0
+
+    # -- profile ---------------------------------------------------------------------------
+    def check(self) -> None:
+        miss = [n for n in self.NEEDS if n not in self.p.symbols]
+        miss += [f"mode_signatures.{n}" for n in ("overworld", "party_menu") if n not in self.p.mode_signatures]
+        if not self.p.layouts.get("FieldMenus"):
+            miss.append("layouts.FieldMenus")
+        if miss:
+            raise MenuError("not_discovered", f"needs {', '.join(miss)} in the profile: run "
+                            "`nuz discover <rom> --only field_menus` (nothing was pressed)")
+
+    def _addr(self, name: str) -> int:
+        return self.p.symbols[name].addr
+
+    # -- reading ---------------------------------------------------------------------------
+    def _snap(self) -> Snap:
+        s = self.p.symbols
+        gw, bp = s.get("gWindows"), s.get("gBagPosition")
+        res = self.c.read_many([(self._addr("gMain"), 8), (self._addr("sLockFieldControls"), 1),
+                                (self._addr("sMenu"), 12)] + ([(bp.addr, 4)] if bp else []))
+        cb2 = struct.unpack_from("<I", res[0], 4)[0]
+        raw = res[2]
+        menu = {"cursor": raw[2], "min": raw[3], "max": raw[4], "window": raw[5]}
+        win, height = None, 0
+        if gw is not None and menu["window"] < 32:
+            ent = self.c.read(gw.addr + menu["window"] * WINDOW_BYTES, 5)
+            win, height = ent[0] != 0xFF, ent[4]
+        cb = struct.unpack("<I", res[3])[0] if bp else None
+        return Snap(cb2, res[1][0], menu, win, height, cb)
+
+    def text_at(self, base: int, idx: int) -> str | None:
+        """Decoded text of table[idx] at ROM ``base`` (a {ROM text ptr, Thumb func} entry), or None."""
+        try:
+            tp, fp = struct.unpack("<II", self.rom.bytes_at(base + idx * ENTRY_SIZE, ENTRY_SIZE))
+            if not (0x08000000 <= tp < 0x0A000000 and 0x08000000 <= fp < 0x0A000000 and fp & 1):
+                return None
+            return decode_text(self.rom.bytes_at(tp, MAX_TEXT))
+        except Exception:  # noqa: BLE001 - outside the ROM
+            return None
+
+    def entries(self, kind: str, count: int | None = None) -> list[str]:
+        """The open menu's entry texts, read now: ``start`` or ``party_submenu``."""
+        arr, tbl = {"start": ("sStartMenuActions", "start_menu_items_table"),
+                    "party_submenu": ("sPartySubmenuActions", "party_submenu_items_table")}[kind]
+        fm = self.p.layouts["FieldMenus"]
+        n = count if count is not None else (lambda m: m["max"] - m["min"] + 1)(self._snap().menu)
+        if not 1 <= n <= 12 or tbl not in fm:
+            raise MenuError("menu_desync", f"{kind} menu entry count {n} is not plausible")
+        ids = self.c.read(self._addr(arr), n)
+        texts = [self.text_at(fm[tbl], i) for i in ids]
+        if None in texts:
+            raise MenuError("menu_desync", f"{kind} menu action ids {list(ids)} do not index the ROM table")
+        return texts
+
+    def screen(self) -> str:
+        """overworld | dialogue | start_menu | party_menu | party_submenu | field_bag | bag | other."""
+        sn = self._snap()
+        sig = self.p.mode_signatures
+        over, party, bag = sig.get("overworld"), sig.get("party_menu"), sig.get("field_bag") or sig.get("bag")
+        fm = self.p.layouts.get("FieldMenus") or {}
+        if sn.cb2 == over:
+            if sn.lock == 0:
+                return "overworld"
+            if sn.window_open and self._lists_as(sn, "start", ("POKéMON", "BAG")):
+                return "start_menu"
+            return "dialogue"
+        if sn.cb2 == party:
+            # sMenu.windowId names the message window in the party screen (height 2 tiles) and the list window
+            # while a submenu is open (2 tiles per entry); the window stays "open" either way
+            n = sn.menu["max"] - sn.menu["min"] + 1
+            if sn.window_open and sn.window_height == 2 * n and self._lists_as(sn, "party_submenu", ("CANCEL",), last=True):
+                return "party_submenu"
+            return "party_menu"
+        if sn.cb2 in {sig.get("bag"), bag}:
+            fb = fm.get("field_bag_callback")
+            return "field_bag" if fb is not None and sn.bag_callback == fb else "bag"
+        return "other"
+
+    def _lists_as(self, sn: Snap, kind: str, need: tuple[str, ...], last: bool = False) -> bool:
+        try:
+            texts = self.entries(kind, sn.menu["max"] - sn.menu["min"] + 1)
+        except MenuError:
+            return False
+        return all(n in texts for n in need) and (not last or texts[-1] == need[-1])
+
+    # -- pressing --------------------------------------------------------------------------
+    def tap(self, key: str, frames: int = 30) -> None:
+        self.presses += 1
+        self.c.press([KeyPress(keys=(key,), hold=TAP_HOLD, release=TAP_RELEASE)])
+        self.c.advance(frames)
+
+    def wait(self, pred, polls: int = POLLS) -> bool:
+        for i in range(polls):
+            if pred():
+                return True
+            if i + 1 < polls:
+                self.c.advance(POLL_FRAMES)
+        return False
+
+    def press_expect(self, key: str, pred, what: str, *, retry: bool = True) -> None:
+        """Press ``key`` and wait for ``pred``; one retry if it was not reached (a dropped press)."""
+        for attempt in range(2 if retry else 1):
+            self.tap(key)
+            if self.wait(pred):
+                return
+        raise MenuError("menu_desync", f"{what}: pressed {key} {2 if retry else 1}x and the expected state never showed",
+                        self.screen())
+
+    def move_cursor(self, sym: str, target: int, what: str) -> None:
+        """Down/Up until the u8 at ``sym`` is ``target``; every press must change the value (retry once)."""
+        addr = self._addr(sym)
+        cur = self.c.read(addr, 1)[0]
+        for _ in range(16):
+            if cur == target:
+                return
+            key = "Down" if cur < target else "Up"
+            before = cur
+            self.tap(key, 20)
+            cur = self.c.read(addr, 1)[0]
+            if cur == before:
+                self.tap(key, 20)                         # a dropped press: once more
+                cur = self.c.read(addr, 1)[0]
+                if cur == before:
+                    raise MenuError("menu_desync", f"{what}: cursor stuck at {cur} on {key}", self.screen())
+        raise MenuError("menu_desync", f"{what}: cursor never reached {target} (at {cur})", self.screen())
+
+    # -- navigation ------------------------------------------------------------------------
+    def open_start(self) -> None:
+        s = self.screen()
+        if s != "overworld":
+            raise MenuError("not_in_overworld", f"screen is {s}; nothing pressed", s)
+        self.press_expect("Start", lambda: self.screen() == "start_menu", "open the start menu")
+
+    def select_text(self, kind: str, text: str, then, what: str) -> None:
+        """Cursor onto the entry whose text is ``text`` (read now), verify, press A, wait for ``then``."""
+        texts = self.entries(kind)
+        if texts.count(text) != 1:
+            raise MenuError("entry_not_found", f"{kind} menu has {texts}: no single {text!r} entry")
+        sym = {"start": "gStartMenuCursor", "party_submenu": "gPartySubmenuCursor"}[kind]
+        self.move_cursor(sym, texts.index(text), f"{kind} menu -> {text}")
+        if self.c.read(self._addr(sym), 1)[0] != texts.index(text):
+            raise MenuError("menu_desync", f"{what}: cursor not on {text}")
+        self.press_expect("A", then, what, retry=False)
+
+    def open_party(self) -> None:
+        self.open_start()
+        self.select_text("start", "POKéMON", lambda: self.screen() == "party_menu", "open the party menu")
+        self.c.advance(SETTLE_FRAMES)            # callback2 changes before the screen takes input
+
+    def party_count(self) -> int:
+        return self.c.read(self._addr("gPlayerPartyCount"), 1)[0]
+
+    def party_cursor_to(self, idx: int, second: bool = False) -> None:
+        """Move the party cursor to slot ``idx``. While SWITCH waits for its target the moving cursor is the byte
+        after gPartyMenuCursor (slotId2, seen live: slotId keeps the slot being moved); ``second`` selects it."""
+        n = self.party_count()
+        if not 0 <= idx < n:
+            raise MenuError("bad_slot", f"party slot {idx + 1} of {n}")
+        addr = self._addr("gPartyMenuCursor") + (1 if second else 0)
+        cur = self.c.read(addr, 1)[0]
+        for _ in range(n + 3):
+            if cur == idx:
+                return
+            before = cur
+            self.tap("Down", 20)           # Down walks slots, CANCEL, then wraps to slot 1
+            cur = self.c.read(addr, 1)[0]
+            if cur == before:
+                self.tap("Down", 20)
+                cur = self.c.read(addr, 1)[0]
+                if cur == before:
+                    raise MenuError("menu_desync", f"party cursor stuck at {cur}", self.screen())
+        raise MenuError("menu_desync", f"party cursor never reached slot {idx + 1} (at {cur})", self.screen())
+
+    def open_submenu(self, idx: int) -> None:
+        """From the party menu: cursor on slot ``idx`` (verified), A, wait for the submenu."""
+        self.party_cursor_to(idx)
+        self.press_expect("A", lambda: self.screen() == "party_submenu", "open the slot's submenu", retry=False)
+
+    def back_to_overworld(self) -> bool:
+        """B (only B) until the overworld is unlocked and stable."""
+        for i in range(BACK_PRESSES + 1):
+            self.c.advance(30)
+            if self.screen() == "overworld":
+                self.c.advance(30)
+                if self.screen() == "overworld":
+                    return True
+            if i < BACK_PRESSES:
+                self.tap("B", 60)
+        return False
+
+    # -- bag -------------------------------------------------------------------------------
+    def bag_pos(self, pocket: int) -> tuple[int, int, int]:
+        """(pocket byte, scroll + cursor in ``pocket``, position count source) from gBagPosition."""
+        bp = self.p.symbols.get("gBagPosition")
+        pk = self.p.symbols.get("gBagPosition.pocket")
+        if bp is None or pk is None:
+            raise MenuError("not_discovered", "needs gBagPosition and gBagPosition.pocket (run battle_bag)")
+        n = (bp.size - 8) // 4
+        raw = self.c.read(bp.addr, bp.size)
+        cur = struct.unpack_from("<H", raw, 8 + 2 * pocket)[0]
+        scroll = struct.unpack_from("<H", raw, 8 + 2 * n + 2 * pocket)[0]
+        return raw[pk.addr - bp.addr], scroll + cur, n
+
+    def bag_to(self, pocket: int, index: int, what: str) -> None:
+        """Right/Left to ``pocket`` then Down/Up to item ``index`` of it (scroll + cursor), verified each press."""
+        pk = self.p.symbols["gBagPosition.pocket"].addr
+        cur, _, n = self.bag_pos(pocket)
+        for _ in range(n + 1):
+            cur = self.c.read(pk, 1)[0]
+            if cur == pocket:
+                break
+            self.tap("Right", 30)
+            if self.c.read(pk, 1)[0] == cur:
+                self.tap("Right", 30)
+                if self.c.read(pk, 1)[0] == cur:
+                    raise MenuError("menu_desync", f"{what}: pocket stuck at {cur}", self.screen())
+        if self.c.read(pk, 1)[0] != pocket:
+            raise MenuError("menu_desync", f"{what}: pocket never reached {pocket}", self.screen())
+        for _ in range(64):
+            _, pos, _ = self.bag_pos(pocket)
+            if pos == index:
+                return
+            key = "Down" if pos < index else "Up"
+            self.tap(key, 20)
+            if self.bag_pos(pocket)[1] == pos:
+                self.tap(key, 20)
+                if self.bag_pos(pocket)[1] == pos:
+                    raise MenuError("menu_desync", f"{what}: bag cursor stuck at {pos}", self.screen())
+        raise MenuError("menu_desync", f"{what}: bag cursor never reached item {index}", self.screen())
+
+    # -- text ------------------------------------------------------------------------------
+    def message(self) -> str:
+        """The on-screen message (gStringVar4), flattened and lowercased; '' when the profile has none."""
+        sym = self.p.symbols.get("gStringVar4")
+        if sym is None or not sym.evidence:
+            return ""
+        return flat(decode_text(self.c.read(sym.addr, TEXT_BYTES)))

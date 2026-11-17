@@ -321,3 +321,20 @@ def test_unhealed_heal_call_writes_no_heal_event(tmp_path):
     rec, d = make(tmp_path, [st(), st()])
     rec.around("heal_at_center", {}, lambda: {"status": "interrupted", "reason": "battle"})
     assert "heal" not in types(d)
+
+
+def test_party_order_and_item_events(tmp_path):
+    rec, d = make(tmp_path, [st(), st(party=[mon(2), mon(1)]), st(party=[mon(2), mon(1)]), st(party=[mon(2), mon(1)]),
+                             st(), st(), st(), st()])
+    rec.around("party_order", {"slot_a": 1, "slot_b": 2}, lambda: {
+        "status": "done", "reason": "reordered", "reordered": True, "from": 1, "to": 2, "personalities": [2, 1]})
+    ev = [e for e in events(d) if e["type"] == "party_reorder"]
+    assert len(ev) == 1 and ev[0]["data"] == {"from": 1, "to": 2, "personalities": [2, 1]}
+    rec.around("give_item", {"slot": 1, "item": "Potion"}, lambda: {
+        "status": "done", "item_event": {"type": "item_given", "item": "Potion", "slot": 1, "personality": 2}})
+    rec.around("take_item", {"slot": 1}, lambda: {
+        "status": "done", "item_event": {"type": "item_taken", "item": "Potion", "slot": 1, "personality": 2}})
+    got = {e["type"]: e["data"] for e in events(d) if e["type"].startswith("item_")}
+    assert got["item_given"]["item"] == "Potion" and got["item_taken"]["personality"] == 2
+    rec.around("take_item", {"slot": 1}, lambda: {"status": "failed", "reason": "holding_nothing"})
+    assert types(d).count("item_taken") == 1

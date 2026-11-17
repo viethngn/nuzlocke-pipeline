@@ -12,7 +12,8 @@ from pipeline.nuzlocke.rules import Rules
 from pipeline.run import context
 
 PLAY_TOOLS = ("walk_to", "travel_to", "interact", "advance_dialog", "press_buttons", "choose",
-              "battle_turn", "catch", "learn_move", "answer_prompt", "find_encounter", "heal_at_center")
+              "battle_turn", "catch", "learn_move", "answer_prompt", "find_encounter", "heal_at_center",
+              "party_order", "give_item", "take_item")
 BATTLE_TOOLS = ("battle_turn", "catch", "learn_move", "answer_prompt")
 CATCHABLE = ("counts", "shiny", "no_area")
 # battle layer outcome (pipeline/battle/actor.py _outcome) -> encounter_end outcome
@@ -104,6 +105,12 @@ class RulesEngine:
             return None
         if led.run_over:
             return "run_over: the run has ended (lost); no further play"
+        if tool in ("give_item", "take_item") and state is not None:
+            slot, party = args.get("slot"), getattr(state, "party", None) or []
+            if isinstance(slot, int) and 1 <= slot <= len(party):
+                m = party[slot - 1]
+                if getattr(m, "personality", None) in led.dead:
+                    return f"rule_blocked: {self._name(m)} is dead; items are not given to or taken from a fallen Pokémon"
         if tool == "find_encounter" and args.get("purpose") != "grind" and self.rules.first_per_area \
                 and state is not None:
             map_ = [state.map_group, state.map_num]

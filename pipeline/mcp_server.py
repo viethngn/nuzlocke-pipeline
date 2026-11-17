@@ -189,6 +189,27 @@ def heal_at_center(reason: str | None = None) -> dict:
 
 
 @mcp.tool()
+def party_order(slot_a: int, slot_b: int, reason: str | None = None) -> dict:
+    """[act] Swap two party slots (1-6) from the overworld: start menu, POKéMON, slot A, SWITCH, slot B. Entries are chosen by their on-screen text, every press is checked in RAM, and the party's order is read back after (done/reordered with `from`, `to`, `personalities`). Use it to put the Pokemon you want in slot 1 (the lead) before a boss or a risky route. Presses B back to the overworld at the end or on any failure; failed/not_discovered when the field menus are not discovered for this ROM (nothing pressed). Optional `reason` is recorded as a decision event."""
+    args = {"slot_a": slot_a, "slot_b": slot_b, "reason": reason}
+    return _play("party_order", args, lambda: _guard(lambda: _get_ctx()[2].party_order(slot_a, slot_b)))
+
+
+@mcp.tool()
+def give_item(slot: int, item: str, reason: str | None = None) -> dict:
+    """[act] Give a bag item to the party Pokemon in `slot` (1-6) to hold: party menu, ITEM, GIVE, the item in its pocket. A "swap items?" prompt is answered yes only when its text names both the held item and the new one; any other prompt stops the goal (interrupted/unexpected_prompt) and presses No. The held item is verified in RAM after (done/given). Refuses (nothing pressed) for a dead Pokemon (rule_blocked), an item not in the bag (not_in_bag), a name it does not know (unknown_item) or one already held. Optional `reason` is recorded as a decision event."""
+    args = {"slot": slot, "item": item, "reason": reason}
+    return _play("give_item", args, lambda: _guard(lambda: _get_ctx()[2].give_item(slot, item)))
+
+
+@mcp.tool()
+def take_item(slot: int, reason: str | None = None) -> dict:
+    """[act] Take the held item from the party Pokemon in `slot` (1-6) back into the bag: party menu, ITEM, TAKE. The held item is verified empty in RAM after (done/taken). Refuses (nothing pressed) for a dead Pokemon (rule_blocked) or one holding nothing (holding_nothing). Optional `reason` is recorded as a decision event."""
+    args = {"slot": slot, "reason": reason}
+    return _play("take_item", args, lambda: _guard(lambda: _get_ctx()[2].take_item(slot)))
+
+
+@mcp.tool()
 def interact(direction: str | None = None, reason: str | None = None) -> dict:
     """[act] Face direction (up/down/left/right, lowercase; default the current facing) and press A on whatever is there, then advance any dialogue until it ends or a prompt opens. Returns {status, reason, ...} with the text seen. Optional `reason` is recorded as a decision event."""
     return _play("interact", {"direction": direction, "reason": reason}, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].interact(direction))))

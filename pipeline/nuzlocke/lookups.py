@@ -510,6 +510,21 @@ def _ball_rule(it, gen: int) -> dict | None:
     return out
 
 
+def holdable_info(rec: dict) -> tuple[bool | str, str]:
+    """(holdable, basis): the game's own give check is ItemInfo ``importance == 0``. Mail opens the mail-writing
+    screen (not supported yet); Key Items with importance 0 (Exp. Share, Dynamax Band) are "unverified"."""
+    name, imp = rec.get("name") or "", rec.get("importance")
+    if imp is None:
+        return "unverified", "no importance in items.json"
+    if name.endswith(" Mail") or rec.get("pocket") == "Mail":
+        return False, "mail: giving opens the mail-writing screen; mail needs 5c-3b"
+    if imp:
+        return False, f"importance {imp}: the game refuses to give it ({rec.get('pocket')})"
+    if rec.get("pocket") == "Key Items":
+        return "unverified", "Key Item with importance 0: the game's response decides"
+    return True, "importance 0 (the game's give check)"
+
+
 def item_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, name=None,
               bag: dict | None = None, gen: int | None = None) -> dict:
     iid, sugg = _find_item(ex, name)
@@ -523,6 +538,7 @@ def item_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
         if gen is None:
             rule["gen_assumed"] = True
         it["ball"] = rule
+    it["holdable"], it["holdable_basis"] = holdable_info(it)
     if bag is not None:
         it["in_bag"] = _in_bag(bag, it["name"])
     return it
@@ -637,7 +653,9 @@ def bag(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, pock
         items = []
         for r in rows:
             it = ex.items.get(r["id"]) or {"name": r["name"]}
-            items.append({"name": r["name"], "qty": r["qty"], "effect": effect_line(it, state, ledger)})
+            hold, basis = holdable_info(it)
+            items.append({"name": r["name"], "qty": r["qty"], "effect": effect_line(it, state, ledger),
+                          "holdable": hold, "holdable_basis": basis})
         out["pockets"][n] = {"unverified": bool((flags or {}).get(n, False)), "items": items}
     return out
 
