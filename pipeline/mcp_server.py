@@ -80,7 +80,9 @@ def _recorder():
     rec = _ctx.get("recorder")
     if rec is None or _ctx.get("recorder_key") != key:
         c, p, _ = _get_ctx()
-        rec = Recorder(c, p, _LazyTables(), run, saves=_ctx.get("saves"))
+        from pipeline.run.saves import SavePolicy
+
+        rec = Recorder(c, p, _LazyTables(), run, saves=SavePolicy(c, run.dir) if run else None)
         _ctx["recorder"], _ctx["recorder_key"] = rec, key
     return rec
 
