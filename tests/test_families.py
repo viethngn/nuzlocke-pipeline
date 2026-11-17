@@ -30,5 +30,13 @@ def test_family_id_is_root_not_lowest_id():
     assert f[900] == 900 and f[5] == 900
 
 
+def test_same_name_forms_join_family():
+    evo = {172: [ev(25)], 25: [ev(26)], 26: [], 958: [], 1009: []}
+    names = {172: "Pichu", 25: "Pikachu", 26: "Raichu", 958: "Raichu", 1009: " pikachu "}
+    f = families(evo, names=names)
+    assert set(f.values()) == {172}
+    assert families(evo)[1009] == 1009
+
+
 def test_isolated_species_is_own_family():
     assert families({7: []}) == {7: 7}

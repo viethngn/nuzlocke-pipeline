@@ -7,13 +7,17 @@ from pathlib import Path
 from pipeline.rom.evo_methods import EVO_LEVEL_SHEDINJA
 
 
-def families(evolutions: dict[int, list[dict]], shedinja_separate: bool = False) -> dict[int, int]:
+def families(evolutions: dict[int, list[dict]], shedinja_separate: bool = False,
+             names: dict[int, str] | None = None) -> dict[int, int]:
     """species -> family id. A family is a connected component of the evolution graph; its id is
     the member with no incoming edge (lowest such id if several), not the lowest id (Seaglass ids
     are not dex-ordered). With `shedinja_separate` the Nincada->Shedinja edge (EVO_LEVEL_SHEDINJA)
-    is dropped so Shedinja is its own family."""
+    is dropped so Shedinja is its own family. With `names`, species sharing a name (case-insensitive,
+    stripped) are unioned too, so forms without evolution links join their species' family; a species
+    whose name-twin has an incoming edge does not count as a root."""
     edges: list[tuple[int, int]] = []
     nodes: set[int] = set(evolutions)
+    nodes.update(names or {})
     for src, evos in evolutions.items():
         for e in evos:
             if shedinja_separate and e["method"] == EVO_LEVEL_SHEDINJA:
@@ -32,6 +36,16 @@ def families(evolutions: dict[int, list[dict]], shedinja_separate: bool = False)
     for a, b in edges:
         parent[find(a)] = find(b)
     incoming = {b for _, b in edges}
+    if names:
+        by_name: dict[str, list[int]] = {}
+        for n in sorted(nodes):
+            if n in names and names[n].strip():
+                by_name.setdefault(names[n].strip().lower(), []).append(n)
+        for group in by_name.values():
+            for other in group[1:]:
+                parent[find(other)] = find(group[0])
+            if incoming.intersection(group):
+                incoming.update(group)
     comps: dict[int, list[int]] = {}
     for n in nodes:
         comps.setdefault(find(n), []).append(n)

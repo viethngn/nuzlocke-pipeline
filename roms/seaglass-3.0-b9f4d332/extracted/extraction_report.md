@@ -125,7 +125,7 @@
 
 ### species.json
 - species: 502
-- families: 266
+- families: 204
 
 ### level_caps
 - addr: 0x08690D08
