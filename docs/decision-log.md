@@ -1296,3 +1296,28 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   - Fishing was built and unit-tested without a rod (the Old Rod is a Dewford gift behind the story); `nuz doctor` carries `live_verified` per tool. Live-verified: party_order, give/take, use_item medicine (Potion 24→28). Not yet: fish, rod/water encounters, use_repel, Rare Candy, stones, TMs, PP items.
   - Live run run-m5c3a-test (abandoned) used the save's only Potion.
 - **Refs:** pipeline/exec/items.py, pipeline/exec/fishing.py, pipeline/rom/doctor.py, README "Field menus"
+
+### D-122 · 2026-11-17 · Dev cheats are allowed on test runs only
+- **By:** user
+- **Scope:** general
+- **Decision:** For pipeline development and testing, RAM cheats (money, balls, any item) are fine to save time; real runs never cheat (`cheats_and_codes: forbidden`). `nuz dev give-item | set-money | heal-party` is CLI-only (never an MCP tool), refuses unless the active run's story is `pipeline-tests` and its status is active, writes through the bridge (bag slot from the live `gBagPockets`, quantity XOR key16, money XOR the full key), re-reads to verify, and logs a `cheat` event (source user).
+- **Why:** the user did not want time spent playing the story to obtain test items (e.g. the Old Rod in Dewford).
+- **Refs:** pipeline/cli.py (`nuz dev`), README
+
+### D-123 · 2026-11-17 · PC, naming screen, mart, grind helper
+- **By:** user (keyboard grid approach), claude
+- **Scope:** general; rom:seaglass-3.0-b9f4d332 (values)
+- **Decision:**
+  - PC: the Center PC is a map tile (behaviour MB_PC), not an object; `places.json` lists 18. Discovery `pc_storage` finds the box screen, cursor, menus (Seaglass order MOVE, DEPOSIT, WITHDRAW…) and the box chooser; heap-held addresses are re-verified on every use and stop with `not_discovered` when they no longer check out. Tools `pc_deposit`, `pc_withdraw`, `pc_move`, `bury`, `bench`, `unbench`; RELEASE is never selectable. Rules refuse withdrawing the dead, moving out of the graveyard, depositing the last living member, a living Pokémon into the graveyard, a dead one anywhere but the graveyard, and unbench while over the cap. The PC slot geometry (30 × 80) is now confirmed by a boxed Pokémon's checksum (D-115's prior).
+  - Naming: keyboard pages are 2D grids decoded from ROM tables; discovery explores the real cursor graph (97 cells, wrap-around, the button column, page-switch landings) and `nickname` plans the shortest key path by BFS, reads the cursor after every press, re-plans on a dropped press, presses A only on the target cell and checks the buffer gained exactly that letter. Names are unique across the run (case-insensitive); the theme is guidance in `help("nicknames")`.
+  - Mart: `buy`/`sell` confirm only when the game's price prompt names the expected item, quantity and total; the live stock list (`sMartInfo`) is the truth for badge-dependent variants; Seaglass pays a quarter of the price when selling (`sell_divisor` 4, discovered).
+  - Grind: `grind(target_level)` to the level cap at most, stopping before a KO whose EXP (from the new `exp_yield` in species.json) would pass the cap, under 40% HP, on a trainer battle or anything unexpected.
+  - Finding: only the battling Pokémon gained EXP in this save; party-wide EXP needs Seaglass's Exp. Share key item (corrects the "always-on EXP Share" assumption in spec §5.7 for this save).
+- **Refs:** pipeline/exec/pc.py, naming.py, mart.py, grind.py; README
+
+### D-124 · 2026-11-17 · 5c-3a leftovers verified live with test cheats
+- **By:** claude
+- **Scope:** general; rom:seaglass-3.0-b9f4d332 (values)
+- **Decision:** With cheated items on a test run: `fish("old_rod")` caught a bite into a Magikarp battle (`method: rod`); fishing text lives only in the text printers, so `gTextPrinters` was recorded in the profile by hand with evidence (no discovery step yet — a new ROM needs one); the Key Items and TM menus are 2×2 grids. `use_repel`, Rare Candy (Lv 11→12) and TM teaching worked; the field "delete a move?" prompt needed a new `field_learn_move`; `nuz discover --only learn_move` now also works on field prompts and recorded `move_forget`, `gMoveForgetCursor` and the yes/no signature. With a TM and the Old Rod in the bag, re-running `--only bag` verified the TM/HM and Key Items pocket names (D-114). `nuz doctor`: 41/41 tools ready.
+- **Cost if wrong / revisit when:** onboarding a new ROM: add a discovery step for `gTextPrinters`. Still unit-only: Good/Super Rod, stones/evolution, PP items, water encounters.
+- **Refs:** pipeline/exec/fishing.py, pipeline/rom/discover/learn_move.py
