@@ -1,5 +1,5 @@
 {
- "frame": 4063408,
+ "frame": 4090570,
  "mode": "overworld",
  "map": [
   0,
@@ -8,8 +8,8 @@
  "area": "route-102",
  "area_name": "Route 102",
  "pos": [
-  10,
-  15
+  23,
+  7
  ],
  "party": [
   {
@@ -55,9 +55,19 @@
    ]
   }
  ],
- "badges": null,
- "money": null,
- "goal": null,
- "level_cap": null,
- "last_event_id": "e000007"
+ "badges": 0,
+ "badge_numbers": [],
+ "money": 3556,
+ "goal": {
+  "tool": "battle_turn",
+  "args": {
+   "action": {
+    "run": true
+   },
+   "reason": "HP is 17/28 and the party is thin; flee"
+  },
+  "status": "done"
+ },
+ "level_cap": 15,
+ "last_event_id": "e000108"
 }
