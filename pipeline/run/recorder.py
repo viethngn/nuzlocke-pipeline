@@ -110,6 +110,7 @@ class Recorder:
             elif t == "turn" and open_battle and data.get("preview_after"):
                 preview = data["preview_after"]
         self._visited, self._open_battle, self._seeded_start = visited, open_battle, seeded
+        self._cast_dirty = True  # another writer may have appended cast events
         self._seen_id = self.log.last_id()
         if preview is not None:
             self._preview = preview
@@ -129,6 +130,8 @@ class Recorder:
                          map_name=self._map_name(state.map_group, state.map_num),
                          xy=[state.x, state.y], segment=_segment(state))
         extra.update(kw)
+        if type in ("catch", "gift"):
+            data = self._look_of(data, state)
         if shot:
             extra["shot"], extra["shot_error"] = self._shot(eid)
         if kind and self.saves is not None:
@@ -171,7 +174,28 @@ class Recorder:
         except Exception as e:  # noqa: BLE001 - screenshots are best effort
             return None, f"{type(e).__name__}: {e}"
 
+    def _look_of(self, data, state) -> dict:
+        """gender, shiny and the starting moves of a new party member, read from the state after the call."""
+        if "shiny" in data:
+            return data
+        mon = next((m for m in getattr(state, "party", None) or [] if getattr(m, "personality", None) == data.get("personality")
+                    and data.get("personality") is not None), None)
+        if mon is None:
+            return {**data, "gender": None, "shiny": None, "unknown": [*data.get("unknown", []), "gender", "shiny"]}
+        out = {**data, "shiny": getattr(mon, "shiny", None)}
+        try:
+            from pipeline.battle.state import _gender
+            out["gender"] = _gender(mon.personality, self.tables.species(mon.species).gender_ratio)
+        except Exception:  # noqa: BLE001
+            out["gender"], out["unknown"] = None, [*data.get("unknown", []), "gender"]
+        try:
+            out["moves"] = [self.tables.move(i).name for i in mon.moves if i]
+        except Exception:  # noqa: BLE001
+            pass
+        return out
+
     def _write_cast(self) -> None:
+        # shortcut: re-folds the whole log per cast-touching call, upgrade to an incremental fold past ~50k events
         if not self._cast_dirty:
             return
         if self._sprites is None:
@@ -188,7 +212,9 @@ class Recorder:
             return {"status": "failed", "reason": "no_run", "hint": "no active run"}
         self._open()
         try:
-            eid = self._emit("screenshot", {"note": note}, self._read(), source="claude", shot=True)
+            st = self._read()
+            eid = self._emit("screenshot", {"note": note}, st, source="claude", shot=True)
+            self._write_state(st, None, eid)
             ev = self.log.tail(1)[0]
             out = {"status": "done", "event_id": eid, "shot": ev.get("shot")}
             if ev.get("shot_error"):
@@ -551,7 +577,7 @@ class Recorder:
         src = after if (after is not None and after.enemy_party) else before
         enemy = [{"species": m.species, "level": m.level} for m in (getattr(src, "enemy_party", None) or [])
                  if hasattr(m, "species")]
-        party = [{"species": m.species, "level": m.level, "hp": m.hp, "max_hp": m.max_hp}
+        party = [{"personality": getattr(m, "personality", None), "species": m.species, "level": m.level, "hp": m.hp, "max_hp": m.max_hp}
                  for m in (before.party if before is not None else []) if hasattr(m, "species")]
         if after is not None and after.mode != "battle" and not force:
             after = self._read() or after  # the transition has settled: take the enemy party from now

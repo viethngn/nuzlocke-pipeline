@@ -553,7 +553,7 @@ class BattleActor(LearnMixin, CatchMixin):
         m = re.search(r"(?:what\?\s*)?(.+?) is evolving", text, re.I)
         nick = m.group(1).strip() if m else None
         extra: dict = {"observed_callback2": scr.cb2, "text": scr.all_text.strip(), "packet": None}
-        info = {"cb2": scr.cb2, "from": None, "to": None}
+        info = {"cb2": scr.cb2, "from": None, "to": None, "to_species": None, "personality": None}
         try:
             mon = self._mon_named(nick)
             if mon is None:
@@ -562,8 +562,10 @@ class BattleActor(LearnMixin, CatchMixin):
                 targets = sorted({e["target"] for e in self.tables.evolutions(mon.species)})
                 extra["from"] = info["from"] = self.tables.species(mon.species).name
                 extra["mon"] = mon.nickname
+                info["personality"] = mon.personality
                 if len(targets) == 1:
                     extra["to"] = info["to"] = self.tables.species(targets[0]).name
+                    info["to_species"] = targets[0]
                     extra["packet"] = evolution_packet(mon, mon.species, targets[0], self.tables)
                 elif targets:
                     extra["candidates"] = [self.tables.species(t).name for t in targets]
@@ -620,7 +622,8 @@ class BattleActor(LearnMixin, CatchMixin):
             return self._res(call, "failed", "not_my_turn", self._basic(None, scr),
                              "no evolution scene is waiting for a decision")
         info = self._evo
-        call.events.append({"type": "evolution", "decision": choice, "from": info["from"], "to": info["to"]})
+        call.events.append({"type": "evolution", "decision": choice, "from": info["from"], "to": info["to"],
+                            "to_species": info["to_species"], "personality": info["personality"]})
         call.evo_mode = "allow"
         if choice == "cancel":
             for _ in range(EVOLVE_B_TRIES):

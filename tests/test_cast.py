@@ -30,10 +30,12 @@ def test_cast_fold():
 def test_cast_follows_evolution():
     log = [ev(1, "catch", {"species": 1, "personality": 1, "level": 5}),
            ev(2, "evolution", {"decision": "cancel", "from": 1, "to": 2, "personality": 1}),
-           ev(3, "evolution", {"decision": "allow", "from": 1, "to": 2, "personality": 1})]
+           ev(3, "evolution", {"decision": "allow", "from": "Bulbasaur", "to": "Ivysaur", "to_species": 2, "personality": 1}),
+           ev(4, "faint", {"personality": 1}), ev(5, "battle_start", {"kind": "wild", "party": [{"personality": 1}]})]
     m = build_cast(log, None)["members"]["00000001"]
     assert m["species"] == 2 and [h["species"] for h in m["species_history"]] == [1, 2]
-    assert m["sprites"] == {"front": None, "back": None, "shiny": None, "icon": None}
+    assert [x["kind"] for x in m["moments"]] == ["catch", "evolution", "faint", "first_battle"]
+    assert build_cast(log, SPR)["members"]["00000001"]["sprites"]["front"] is None  # id 2 not in the fake manifest
 
 
 def test_write_cast_atomic(tmp_path):
@@ -88,3 +90,15 @@ def test_personality_on_events(tmp_path):
     ml = next(e for e in events(d) if e["type"] == "move_learned")
     assert lu["data"]["personality"] == 8
     assert ml["data"]["personality"] is None and ml["data"]["unknown"] == ["personality"]
+
+
+def test_catch_carries_gender_shiny_and_unknown(tmp_path):
+    p = mon(7)
+    p.shiny = True
+    rec, d = make(tmp_path, [st(party=[p]), st(party=[p])])
+    rec.tables = NS(species=lambda i: NS(name="S", gender_ratio=0), move=lambda i: NS(name="Tackle"))
+    rec.emit("catch", {"species": 280, "personality": 7, "level": 5}, state=st(party=[p]))
+    rec.emit("catch", {"species": 280, "personality": 99, "level": 5}, state=st(party=[p]))
+    a, b = [e["data"] for e in events(d) if e["type"] == "catch"]
+    assert a["gender"] == "M" and a["shiny"] is True and a["moves"] == ["Tackle"]
+    assert b["gender"] is None and b["unknown"] == ["gender", "shiny"]
