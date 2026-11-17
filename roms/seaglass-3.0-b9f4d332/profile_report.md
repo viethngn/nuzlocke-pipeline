@@ -32,6 +32,8 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 | gBagPosition.pocket | 0x0200B0F1 | | | battle bag: byte +/-1 on Right/Left and restored; structural: cursorPosition[pocket] == pocket+3+2*pocket (pocket 1); 2 pocket and 53 cursor candidate(s) |
 | gBagPosition.cursor | 0x0200B0F6 | | | battle bag: byte +/-1 on Down/Up and restored; structural: cursorPosition[pocket] == pocket+3+2*pocket; 2 pocket and 53 cursor candidate(s) |
 | gBagPosition | 0x0200B0EC | | | structural: struct BagPosition base = pocket byte 0x0200B0F1 - 5; 2 pocket and 53 cursor candidate(s) |
+| sb1.flags | 0x000013C0 | | | bit signature at SaveBlock1+0x13C0: 6 set flag(s) [1000, 1598, 1895, 1613, 1883, 1815] are 1, 10 clear flag(s) [1545, 1546, 2151, 2152, 2153, 2154, 2155, 2156, 2157, 2158] are 0; the only match in the first 0x3000 bytes; Signature of run-001's save at 0 badges. Trainer flags = 0x500 + trainer id; item-ball and badge flags from extracted/script_events.json. |
+| sb1.money | 0x00000490 | | | u32 at SaveBlock1+0x490 XOR SaveBlock2 encryptionKey 0x56FB5BBB = 3556, the trainer card amount; the only match |
 
 ## Mode signatures (callback2)
 

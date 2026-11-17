@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import types
 from pathlib import Path
 
@@ -10,6 +11,7 @@ from pipeline.battle.condition_discovery import step_conditions
 from pipeline.rom.discover.battle import step_bag, step_battle_ram, step_trainer
 from pipeline.rom.discover.core import ALL_STEPS, Ask, Found, merge_profile, render_report
 from pipeline.rom.discover.dialogue import step_dialogue
+from pipeline.rom.discover.flags import step_flags
 from pipeline.rom.discover.learn_move import step_learn_move
 from pipeline.rom.discover.m1 import (
     step_battle, step_location, step_party, step_position, step_saveblock1, step_saveblock2,
@@ -25,7 +27,8 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
                   rom_path: Path | None = None, only: set[str] | None = None,
                   pos: tuple[int, int] | None = None, tables=None,
                   queue_files: list[Path] | None = None,
-                  progress: Progress | None = None) -> Found:
+                  progress: Progress | None = None,
+                  flag_signature: dict | None = None) -> Found:
     """Run the discovery steps; ``only`` restricts to those names (default: all).
 
     map/objects need ``rom_path``. In a full run they follow the M1 steps and use the
@@ -107,11 +110,17 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
             return False
         step_conditions(c, ask, out, queue_files)
 
+    def s_flags():
+        if only is None:
+            return False
+        return step_flags(c, ask, out, flag_signature)
+
     plan = [("position", s_position), ("saveblock", s_saveblock), ("location", s_location),
             ("saveblock2", s_saveblock2), ("party", s_party), ("battle", s_battle),
             ("map", s_map), ("objects", s_objects), ("dialogue", s_dialogue),
             ("battle_ram", s_battle_ram), ("bag", s_bag), ("trainer", s_trainer),
-            ("learn_move", s_learn_move), ("conditions", s_conditions)]
+            ("learn_move", s_learn_move), ("conditions", s_conditions),
+            ("flags", s_flags)]
     plan = [(n, f) for n, f in plan if n in want]
     current = [""]
     if progress is not None:
@@ -176,14 +185,16 @@ def discover(rom_id: str, layout: str = "expansion", ask: Ask = input,
         from pipeline.rom.tables import RomTables
         tables = RomTables(RomImage(rom_path), existing)
     queue_files = sorted(rom_dir(rom_id).glob("runs/*/discovery_queue.jsonl"))
+    sig_path = rom_dir(rom_id) / "flag_signature.json"
+    flag_signature = json.loads(sig_path.read_text()) if sig_path.exists() else None
     found = run_discovery(c, ask, layout, out, rom_path=rom_path, only=only, pos=pos,
-                          tables=tables, queue_files=queue_files,
+                          tables=tables, queue_files=queue_files, flag_signature=flag_signature,
                           progress=Progress(rom_dir(rom_id) / "discovery.json", rom_id))
     new = Profile(
         rom_id=rom_id, sha1=info.sha1, base="pokeemerald-expansion", layout=layout,
         symbols=found.symbols, mode_signatures=found.mode_signatures,
         layouts=found.layouts, battle_signatures=found.battle_signatures,
-        fingerprint=make_fingerprint(rom_path), verified=False,
+        mechanics=found.mechanics, fingerprint=make_fingerprint(rom_path), verified=False,
     )
     keep = only is not None and only <= {"map", "objects"}
     merged = merge_profile(existing, new, keep_verified=keep)

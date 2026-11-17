@@ -75,6 +75,13 @@ class GameState:
     text: str = ""
     prompt_open: bool = False
     cursor: int = 0
+    badges: list | None = None     # badge numbers owned (1..8); None when the profile lacks the flags
+    money: int | None = None
+    flags: bytes = b""             # the SaveBlock1 flags array, b"" when unknown
+
+    def flag(self, n: int) -> bool:
+        i = n // 8
+        return i < len(self.flags) and bool(self.flags[i] >> (n % 8) & 1)
 
     def summary(self) -> dict:
         out = {
@@ -142,6 +149,9 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     menu_sym = _optional(p, "sMenu")
     text_sym = _optional(p, "gStringVar4")
     win_sym = _optional(p, "gWindows")
+    flags_sym = _optional(p, "sb1.flags")
+    money_sym = _optional(p, "sb1.money")
+    key_sym = _optional(p, "sb2.encryptionKey") if sb2_ptr else None
     dialogue_syms = bool(lock_sym and menu_sym and text_sym and win_sym)
 
     # Round trip 1: all fixed addresses.
@@ -193,6 +203,15 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     ranges2 = [(sb1_base + pos.addr, 4), (sb1_base + loc.addr, 2)]
     if name_sym:
         ranges2.append((sb2_base + name_sym.addr, 8))
+    flags_idx = money_idx = key_idx = -1
+    if flags_sym:
+        flags_idx = len(ranges2)
+        ranges2.append((sb1_base + flags_sym.addr, flags_sym.size))
+    if money_sym and key_sym:
+        money_idx = len(ranges2)
+        ranges2.append((sb1_base + money_sym.addr, 4))
+        key_idx = len(ranges2)
+        ranges2.append((sb2_base + key_sym.addr, 4))
     cursor, window_id, win_idx = 0, 0, -1
     if mode == "dialogue" or (dialogue_syms and lock == 1):
         cursor, window_id = menu_raw[2], menu_raw[5]
@@ -218,6 +237,16 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     if mode == "battle" and enemy_raw is not None:
         enemy_mons = _decode_slots(enemy_raw, 6, p.layout, stop_at_empty=True)
 
+    flags = res2[flags_idx] if flags_idx >= 0 else b""
+    badges = None
+    badge_flags = p.mechanics.get("badge_flags")
+    if flags and badge_flags:
+        badges = [i + 1 for i, n in enumerate(badge_flags)
+                  if (n // 8) < len(flags) and flags[n // 8] >> (n % 8) & 1]
+    money = None
+    if money_idx >= 0:
+        money = struct.unpack("<I", res2[money_idx])[0] ^ struct.unpack("<I", res2[key_idx])[0]
+
     objects, elevation, facing = decode_objects(obj_raw) if obj_raw else ([], 0, "down")
 
     return GameState(
@@ -225,6 +254,7 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
         frame=frame, mode=mode, map_group=map_group, map_num=map_num, x=x, y=y,
         party=mons, enemy_party=enemy_mons, player_name=player,
         text=text, prompt_open=prompt_open, cursor=cursor,
+        badges=badges, money=money, flags=flags,
     )
 
 
