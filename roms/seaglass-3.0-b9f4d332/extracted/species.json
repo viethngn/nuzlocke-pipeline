@@ -11245,7 +11245,7 @@
    "Thick Fat"
   ],
   "catch_rate": 255,
-  "family": 956,
+  "family": 19,
   "evolutions": [
    {
     "method": 18,
@@ -11283,7 +11283,7 @@
    "Thick Fat"
   ],
   "catch_rate": 127,
-  "family": 956,
+  "family": 19,
   "evolutions": []
  },
  "958": {
@@ -11305,7 +11305,7 @@
    "Levitate"
   ],
   "catch_rate": 75,
-  "family": 958,
+  "family": 172,
   "evolutions": []
  },
  "959": {
@@ -11328,7 +11328,7 @@
    "Ice Scales"
   ],
   "catch_rate": 255,
-  "family": 959,
+  "family": 27,
   "evolutions": [
    {
     "method": 7,
@@ -11359,7 +11359,7 @@
    "Ice Scales"
   ],
   "catch_rate": 90,
-  "family": 959,
+  "family": 27,
   "evolutions": []
  },
  "961": {
@@ -11381,7 +11381,7 @@
    "Snow Warning"
   ],
   "catch_rate": 190,
-  "family": 961,
+  "family": 37,
   "evolutions": [
    {
     "method": 7,
@@ -11411,7 +11411,7 @@
    "Snow Warning"
   ],
   "catch_rate": 75,
-  "family": 961,
+  "family": 37,
   "evolutions": []
  },
  "963": {
@@ -11434,7 +11434,7 @@
    "Sand Force"
   ],
   "catch_rate": 255,
-  "family": 963,
+  "family": 50,
   "evolutions": [
    {
     "method": 4,
@@ -11465,7 +11465,7 @@
    "Sand Force"
   ],
   "catch_rate": 50,
-  "family": 963,
+  "family": 50,
   "evolutions": []
  },
  "965": {
@@ -11487,7 +11487,7 @@
    "Rattled"
   ],
   "catch_rate": 255,
-  "family": 965,
+  "family": 52,
   "evolutions": [
    {
     "method": 1,
@@ -11517,7 +11517,7 @@
    "Rattled"
   ],
   "catch_rate": 90,
-  "family": 965,
+  "family": 52,
   "evolutions": []
  },
  "967": {
@@ -11540,7 +11540,7 @@
    "Galvanize"
   ],
   "catch_rate": 255,
-  "family": 967,
+  "family": 74,
   "evolutions": [
    {
     "method": 4,
@@ -11571,7 +11571,7 @@
    "Galvanize"
   ],
   "catch_rate": 120,
-  "family": 967,
+  "family": 74,
   "evolutions": [
    {
     "method": 7,
@@ -11602,7 +11602,7 @@
    "Galvanize"
   ],
   "catch_rate": 45,
-  "family": 967,
+  "family": 74,
   "evolutions": []
  },
  "970": {
@@ -11625,7 +11625,7 @@
    "Power Of Alchemy"
   ],
   "catch_rate": 190,
-  "family": 970,
+  "family": 88,
   "evolutions": [
    {
     "method": 4,
@@ -11656,7 +11656,7 @@
    "Power Of Alchemy"
   ],
   "catch_rate": 75,
-  "family": 970,
+  "family": 88,
   "evolutions": []
  },
  "972": {
@@ -11679,7 +11679,7 @@
    "Harvest"
   ],
   "catch_rate": 45,
-  "family": 972,
+  "family": 102,
   "evolutions": []
  },
  "973": {
@@ -11702,7 +11702,7 @@
    "Rock Head"
   ],
   "catch_rate": 75,
-  "family": 973,
+  "family": 104,
   "evolutions": []
  },
  "1009": {
@@ -11723,7 +11723,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 190,
-  "family": 1009,
+  "family": 172,
   "evolutions": []
  },
  "1010": {
@@ -11744,7 +11744,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 190,
-  "family": 1010,
+  "family": 172,
   "evolutions": []
  },
  "1011": {
@@ -11765,7 +11765,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 190,
-  "family": 1011,
+  "family": 172,
   "evolutions": []
  },
  "1012": {
@@ -11786,7 +11786,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 190,
-  "family": 1012,
+  "family": 172,
   "evolutions": []
  },
  "1013": {
@@ -11807,7 +11807,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 190,
-  "family": 1013,
+  "family": 172,
   "evolutions": []
  },
  "1014": {
@@ -11828,7 +11828,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 190,
-  "family": 1014,
+  "family": 172,
   "evolutions": []
  },
  "1015": {
@@ -11849,7 +11849,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 190,
-  "family": 1015,
+  "family": 172,
   "evolutions": []
  },
  "1016": {
@@ -11870,7 +11870,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 190,
-  "family": 1016,
+  "family": 172,
   "evolutions": []
  },
  "1017": {
@@ -11891,7 +11891,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 190,
-  "family": 1017,
+  "family": 172,
   "evolutions": []
  },
  "1018": {
@@ -11912,7 +11912,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 190,
-  "family": 1018,
+  "family": 172,
   "evolutions": []
  },
  "1019": {
@@ -11933,7 +11933,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 190,
-  "family": 1019,
+  "family": 172,
   "evolutions": []
  },
  "1020": {
@@ -11954,7 +11954,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 190,
-  "family": 1020,
+  "family": 172,
   "evolutions": []
  },
  "1021": {
@@ -11975,7 +11975,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 190,
-  "family": 1021,
+  "family": 172,
   "evolutions": []
  },
  "1022": {
@@ -11996,7 +11996,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 190,
-  "family": 1022,
+  "family": 172,
   "evolutions": []
  },
  "1023": {
@@ -12017,7 +12017,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 190,
-  "family": 1023,
+  "family": 172,
   "evolutions": []
  },
  "1024": {
@@ -12037,7 +12037,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
-  "family": 1024,
+  "family": 201,
   "evolutions": []
  },
  "1025": {
@@ -12057,7 +12057,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
-  "family": 1025,
+  "family": 201,
   "evolutions": []
  },
  "1026": {
@@ -12077,7 +12077,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
-  "family": 1026,
+  "family": 201,
   "evolutions": []
  },
  "1027": {
@@ -12097,7 +12097,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
-  "family": 1027,
+  "family": 201,
   "evolutions": []
  },
  "1028": {
@@ -12117,7 +12117,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
-  "family": 1028,
+  "family": 201,
   "evolutions": []
  },
  "1029": {
@@ -12137,7 +12137,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
-  "family": 1029,
+  "family": 201,
   "evolutions": []
  },
  "1030": {
@@ -12157,7 +12157,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
-  "family": 1030,
+  "family": 201,
   "evolutions": []
  },
  "1031": {
@@ -12177,7 +12177,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
-  "family": 1031,
+  "family": 201,
   "evolutions": []
  },
  "1032": {
@@ -12197,7 +12197,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
-  "family": 1032,
+  "family": 201,
   "evolutions": []
  },
  "1033": {
@@ -12217,7 +12217,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
-  "family": 1033,
+  "family": 201,
   "evolutions": []
  },
  "1034": {
@@ -12237,7 +12237,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
-  "family": 1034,
+  "family": 201,
   "evolutions": []
  },
  "1035": {
@@ -12257,7 +12257,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
-  "family": 1035,
+  "family": 201,
   "evolutions": []
  },
  "1036": {
@@ -12277,7 +12277,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
-  "family": 1036,
+  "family": 201,
   "evolutions": []
  },
  "1037": {
@@ -12297,7 +12297,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
-  "family": 1037,
+  "family": 201,
   "evolutions": []
  },
  "1038": {
@@ -12317,7 +12317,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
-  "family": 1038,
+  "family": 201,
   "evolutions": []
  },
  "1039": {
@@ -12337,7 +12337,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
-  "family": 1039,
+  "family": 201,
   "evolutions": []
  },
  "1040": {
@@ -12357,7 +12357,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
-  "family": 1040,
+  "family": 201,
   "evolutions": []
  },
  "1041": {
@@ -12377,7 +12377,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
-  "family": 1041,
+  "family": 201,
   "evolutions": []
  },
  "1042": {
@@ -12397,7 +12397,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
-  "family": 1042,
+  "family": 201,
   "evolutions": []
  },
  "1043": {
@@ -12417,7 +12417,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
-  "family": 1043,
+  "family": 201,
   "evolutions": []
  },
  "1044": {
@@ -12437,7 +12437,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
-  "family": 1044,
+  "family": 201,
   "evolutions": []
  },
  "1045": {
@@ -12457,7 +12457,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
-  "family": 1045,
+  "family": 201,
   "evolutions": []
  },
  "1046": {
@@ -12477,7 +12477,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
-  "family": 1046,
+  "family": 201,
   "evolutions": []
  },
  "1047": {
@@ -12497,7 +12497,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
-  "family": 1047,
+  "family": 201,
   "evolutions": []
  },
  "1048": {
@@ -12517,7 +12517,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
-  "family": 1048,
+  "family": 201,
   "evolutions": []
  },
  "1049": {
@@ -12537,7 +12537,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
-  "family": 1049,
+  "family": 201,
   "evolutions": []
  },
  "1050": {
@@ -12557,7 +12557,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
-  "family": 1050,
+  "family": 201,
   "evolutions": []
  },
  "1051": {
@@ -12577,7 +12577,7 @@
    "Forecast"
   ],
   "catch_rate": 45,
-  "family": 1051,
+  "family": 351,
   "evolutions": []
  },
  "1052": {
@@ -12597,7 +12597,7 @@
    "Forecast"
   ],
   "catch_rate": 45,
-  "family": 1052,
+  "family": 351,
   "evolutions": []
  },
  "1053": {
@@ -12617,7 +12617,7 @@
    "Forecast"
   ],
   "catch_rate": 45,
-  "family": 1053,
+  "family": 351,
   "evolutions": []
  },
  "1054": {
@@ -12637,7 +12637,7 @@
    "Pressure"
   ],
   "catch_rate": 3,
-  "family": 1054,
+  "family": 386,
   "evolutions": []
  },
  "1055": {
@@ -12657,7 +12657,7 @@
    "Pressure"
   ],
   "catch_rate": 3,
-  "family": 1055,
+  "family": 386,
   "evolutions": []
  },
  "1056": {
@@ -12677,7 +12677,7 @@
    "Pressure"
   ],
   "catch_rate": 3,
-  "family": 1056,
+  "family": 386,
   "evolutions": []
  },
  "1345": {
@@ -12904,7 +12904,7 @@
    "Mind's Eye"
   ],
   "catch_rate": 5,
-  "family": 1424,
+  "family": 216,
   "evolutions": []
  },
  "1426": {
@@ -12948,7 +12948,7 @@
    "Thick Fat"
   ],
   "catch_rate": 127,
-  "family": 956,
+  "family": 19,
   "evolutions": []
  },
  "1483": {
@@ -12969,7 +12969,7 @@
    "Rock Head"
   ],
   "catch_rate": 75,
-  "family": 1483,
+  "family": 104,
   "evolutions": []
  },
  "1487": {
@@ -12990,7 +12990,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 190,
-  "family": 1487,
+  "family": 172,
   "evolutions": []
  },
  "1488": {
@@ -13012,7 +13012,7 @@
    "Anticipation"
   ],
   "catch_rate": 45,
-  "family": 1488,
+  "family": 133,
   "evolutions": []
  }
 }

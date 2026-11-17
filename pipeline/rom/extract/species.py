@@ -12,7 +12,7 @@ def decode_species(ctx) -> dict:
     named = {i: t.species(i) for i in range(1, count)}
     named = {i: s for i, s in named.items() if s.name}
     evos = {i: t.evolutions(i) for i in named}
-    fam = families(evos)
+    fam = families(evos, names={i: s.name for i, s in named.items()})
     out: dict = {}
     for i, s in named.items():
         types = [TYPE_NAMES.get(x, f"type{x}") for x in dict.fromkeys(s.types)]
