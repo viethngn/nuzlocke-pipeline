@@ -82,7 +82,14 @@ def _recorder():
         c, p, _ = _get_ctx()
         from pipeline.run.saves import SavePolicy
 
-        rec = Recorder(c, p, _LazyTables(), run, saves=SavePolicy(c, run.dir) if run else None)
+        engine = None
+        if run:
+            from pipeline import paths
+            from pipeline.nuzlocke.engine import RulesEngine
+            from pipeline.nuzlocke.rules import load_rules
+
+            engine = RulesEngine(run.dir, load_rules(run.dir), paths.rom_dir(run.rom_id) / "extracted")
+        rec = Recorder(c, p, _LazyTables(), run, saves=SavePolicy(c, run.dir) if run else None, engine=engine)
         _ctx["recorder"], _ctx["recorder_key"] = rec, key
     return rec
 
@@ -192,7 +199,7 @@ def battle_turn(action: dict, reason: str | None = None) -> dict:
 
 @mcp.tool()
 def catch(ball: str, reason: str | None = None) -> dict:
-    """Throw a ball at the wild Pokemon: opens the bag, goes to the Poke Balls pocket, selects `ball` by its in-game name (e.g. "Poké Ball") and uses it. Needs the action menu of a wild battle and that ball in the bag; refuses trainer battles. Stops like battle_turn: done/turn if it broke free (next preview), done/caught when caught, interrupted/choice_prompt for the nickname prompt (answer with answer_prompt), failed/not_discovered if the bag is not yet discovered for this ROM (nothing pressed). The Nuzlocke encounter rules are not checked yet; the hint says so. Optional `reason` is recorded as a decision event."""
+    """Throw a ball at the wild Pokemon: opens the bag, goes to the Poke Balls pocket, selects `ball` by its in-game name (e.g. "Poké Ball") and uses it. Needs the action menu of a wild battle and that ball in the bag; refuses trainer battles. Stops like battle_turn: done/turn if it broke free (next preview), done/caught when caught, interrupted/choice_prompt for the nickname prompt (answer with answer_prompt), failed/not_discovered if the bag is not yet discovered for this ROM (nothing pressed). The Nuzlocke rules engine refuses the throw (rule_blocked, nothing pressed) when the encounter's area is used, it is a dupe, or the run is over; the result's `rules` block says what it decided. Optional `reason` is recorded as a decision event."""
     return _play("catch", {"ball": ball, "reason": reason}, lambda: _guard(lambda: _get_ctx()[2].catch(ball)))
 
 
@@ -206,6 +213,108 @@ def learn_move(forget: int | None, reason: str) -> dict:
 def answer_prompt(answer: str, reason: str = "") -> dict:
     """Answer a battle yes/no prompt that has no tool of its own: "Use next POKéMON?" (use_next), "Give a nickname to the captured X?" (nickname), "Do you want to change POKéMON?" (shift). answer is "yes" (A) or "no" (B); `reason` is a short note for the log. Refuses (pressing nothing) when no such prompt is open, and for learn-move prompts, which belong to learn_move. After the answer it continues like battle_turn and stops at the next decision, prompt, party menu (choose_switch) or the end of the battle."""
     return _play("answer_prompt", {"answer": answer, "reason": reason}, lambda: _guard(lambda: _get_ctx()[2].answer_prompt(answer, reason)))
+
+
+# -- read-only lookups (not recorded, work without an active run or emulator) ---------------------------
+def _lookup_env(need_bag: bool = False):
+    """(Extracted, ledger | None, state | None, rules | None, bag | None) for the lookup tools. Run fields are
+    None without an active run; state and bag are None without a reachable emulator (or an undiscovered bag)."""
+    from pipeline import paths
+    from pipeline.nuzlocke import lookups
+    from pipeline.run.context import active_run
+
+    run = active_run()
+    rom_id = run.rom_id if run else os.environ.get("NUZ_ROM_ID")
+    if not rom_id:
+        raise ProfileError("no ROM: start a run or set NUZ_ROM_ID")
+    ext_dir = paths.rom_dir(rom_id) / "extracted"
+    ex = _ctx.get("lookup_ex")
+    if ex is None or ex.dir != ext_dir:
+        ex = _ctx["lookup_ex"] = lookups.Extracted(ext_dir)
+    ledger = rules = None
+    if run:
+        from pipeline.nuzlocke.engine import RulesEngine
+        from pipeline.nuzlocke.rules import load_rules
+
+        rec = _ctx.get("recorder")
+        engine = getattr(rec, "engine", None) if rec is not None and _ctx.get("recorder_key") == (run.rom_id, run.run_id) else None
+        if engine is None:       # no live recorder (no emulator yet): fold the events fresh
+            engine = RulesEngine(run.dir, load_rules(run.dir), ext_dir)
+        ledger, rules = engine.ledger, engine.rules
+    state = bag = None
+    gen = None
+    try:
+        from pipeline.battle.mechanics import rules_for
+
+        r = rules_for(load_profile(rom_id))
+        gen = None if r.get("assumed") else int(r["gen"])
+    except Exception:  # noqa: BLE001 - no profile: the gen stays unknown
+        pass
+    try:
+        c, p, _ = _get_ctx()
+        state = read_state(c, p)
+        if need_bag:
+            from types import SimpleNamespace
+
+            from pipeline.battle.catch import CatchMixin, bag_discovered
+
+            if not bag_discovered(p):
+                slots = CatchMixin._ball_slots(SimpleNamespace(profile=p, client=c))
+                bag = {(ex.items.get(i) or {}).get("name", str(i)): n for i, n in slots if n > 0}
+    except Exception:  # noqa: BLE001 - lookups work without the emulator
+        pass
+    return ex, ledger, state, rules, bag, gen
+
+
+def _lookup(fn_name: str, need_bag: bool = False, **kw) -> dict:
+    """Run a lookups.* function; never raises to the agent."""
+    try:
+        from pipeline.nuzlocke import lookups
+
+        ex, ledger, state, rules, bag, gen = _lookup_env(need_bag)
+        if need_bag:
+            kw["bag"], kw["gen"] = bag, gen
+        if fn_name == "find_item" and state is not None and getattr(state, "flags", b""):
+            kw["flag_set"] = state.flag
+        return getattr(lookups, fn_name)(ex, ledger, state, rules, **kw)
+    except Exception as e:  # noqa: BLE001
+        return {"error": f"{type(e).__name__}: {e}"}
+
+
+@mcp.tool()
+def area_info(area: str = "here") -> dict:
+    """Reference for an area (id such as "route-102", its name, or "here" for the current map). Read-only, not recorded. Returns its maps, whether its one encounter is used (with a run), and per method (land, water, hidden, old_rod, good_rod, super_rod, rock_smash): `open` (now) or `opens` (what it needs: HM + badge for Surf/Rock Smash, the rod), the species grouped by evolution family with each family's chance %, level range, `new` (family not yet caught) and `odds_new`: the chance % of each family that is still new, renormalised after the dupes clause (empty and `all_caught` when nothing new remains). Also gifts and static Pokemon there. Run-state fields are left out without an active run. Unknown names return {error, did_you_mean}."""
+    return _lookup("area_info", area=area)
+
+
+@mcp.tool()
+def species_info(name: str) -> dict:
+    """Reference for a species by name (or id): types, base stats, abilities, catch rate, evolution family with each member's evolutions, level-up moves up to the current level cap, TM/tutor moves, where it can be found (areas, methods, chances), gifts and statics, and (with a run) whether its family is caught or dead. Read-only, not recorded."""
+    return _lookup("species_info", name=name)
+
+
+@mcp.tool()
+def boss_info(name_or_id: str) -> dict:
+    """A boss trainer (gym leader, rival, admin, Elite Four, champion) by name or id: team with levels, moves, items and abilities, the segment, the level cap and where to find them. A name shared by several fights returns {error, did_you_mean: [ids]}. Read-only, not recorded."""
+    return _lookup("boss_info", name_or_id=name_or_id)
+
+
+@mcp.tool()
+def next_boss() -> dict:
+    """The next boss for the run's badge count: team, level cap and location. Read-only, not recorded. Without a run it assumes 0 badges (and says so)."""
+    return _lookup("next_boss")
+
+
+@mcp.tool()
+def find_item(name: str) -> dict:
+    """Where to get an item: shops, item balls, hidden items and gifts with area, map, coordinates and story segment. Read-only, not recorded. Unknown names return {error, did_you_mean}."""
+    return _lookup("find_item", name=name)
+
+
+@mcp.tool()
+def item_info(name: str) -> dict:
+    """An item's data: price, pocket, description, hold effect, battle use, decoded effect, and for balls the catch modifier rule (base and when it triggers). With the emulator and a discovered bag it adds `in_bag` (balls only). Read-only, not recorded."""
+    return _lookup("item_info", need_bag=True, name=name)
 
 
 @mcp.tool()

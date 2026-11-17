@@ -1,0 +1,143 @@
+import json
+from types import SimpleNamespace as NS
+
+from pipeline.nuzlocke.engine import RulesEngine
+from pipeline.nuzlocke.rules import load_rules
+from pipeline.run.context import RunRef
+from pipeline.run.recorder import Recorder
+from tests.test_run_recorder import AREAS, BOSSES, MAPS, Client, Tables, events, mon, st
+
+
+class Saves:
+    def __init__(self):
+        self.calls = []
+
+    def checkpoint(self, event_type, event_id, kind=None):
+        return None
+
+    def milestone(self, eid, kind):
+        self.calls.append((eid, kind))
+        return f"saves/m-{kind}-{eid}"
+
+
+def make(tmp_path, states, engine_cls=RulesEngine, saves=None):
+    ext = tmp_path / "extracted"
+    ext.mkdir(exist_ok=True)
+    (ext / "areas.json").write_text(json.dumps({"areas": [{"id": "route-101", "name": "R101", "maps": ["0.16"]}]}))
+    (ext / "bosses.json").write_text(json.dumps(BOSSES))
+    (ext / "species.json").write_text(json.dumps({"280": {"name": "Ralts", "family": 280, "evolutions": []},
+                                                  "261": {"name": "Poochyena", "family": 261, "evolutions": []}}))
+    run = tmp_path / "run"
+    run.mkdir(exist_ok=True)
+    (run / "run.json").write_text(json.dumps({"status": "active", "ended": None}))
+    seq = list(states)
+    last = {"s": seq[0]}
+
+    def reader(c, p):
+        if seq:
+            last["s"] = seq.pop(0)
+        return last["s"]
+
+    eng = engine_cls(run, load_rules(run), ext)
+    rec = Recorder(Client(), None, Tables(), RunRef("rom", "run-001", run),
+                   extracted={"bosses": BOSSES, "areas": AREAS, "maps": MAPS}, reader=reader, engine=eng, saves=saves)
+    rec._screen = lambda c, p: NS(is_trainer=False)
+    return rec, run, eng
+
+
+def wild_state(**kw):
+    return st("battle", map_=(0, 16), enemy=[NS(species=261, level=3, personality=77, shiny=False)], **kw)
+
+
+def test_wild_encounter_event_and_no_rebuild(tmp_path):
+    rec, d, eng = make(tmp_path, [st(map_=(0, 16))] + [wild_state()] * 3 + [st(map_=(0, 16))] * 4)
+    out = rec.around("walk_to", {}, lambda: {"status": "interrupted", "reason": "battle", "hint": "battle started:"})
+    ev = events(d)
+    t = [e["type"] for e in ev]
+    assert t.index("encounter") > t.index("battle_start")
+    enc = next(e for e in ev if e["type"] == "encounter")
+    assert enc["source"] == "rules" and enc["data"]["verdict"] == "counts"
+    assert out["rules"]["verdict"] == "counts"
+    assert rec._seen_id == rec.log.last_id()
+    rebuilt = []
+    orig = rec._rebuild
+    rec._rebuild = lambda: (rebuilt.append(1), orig())
+    rec.around("battle_turn", {"action": {"advance": True}},
+               lambda: {"status": "done", "reason": "turn", "state_summary": {}})
+    assert not rebuilt
+
+
+def test_catch_refused_presses_nothing(tmp_path):
+    rec, d, eng = make(tmp_path, [st(map_=(0, 16))] + [wild_state()] * 10)
+    rec.around("walk_to", {}, lambda: {"status": "interrupted", "reason": "battle", "hint": "battle started:"})
+    eng.ledger.battle_kind = "trainer"
+    called = []
+    out = rec.around("catch", {"ball": "x"}, lambda: called.append(1) or {"status": "done"})
+    assert not called
+    assert out["status"] == "failed" and out["reason"] == "rule_blocked" and "trainer" in out["hint"]
+    ev = events(d)
+    assert ev[-1]["type"] == "goal_end" and ev[-1]["data"]["reason"] == "rule_blocked"
+
+
+def test_run_over_refuses_play(tmp_path):
+    rec, d, eng = make(tmp_path, [st()] * 6)
+    from pipeline.run.events import EventLog
+    EventLog(d / "events.jsonl").append("run_end", {"status": "lost"}, source="rules")
+    called = []
+    out = rec.around("walk_to", {}, lambda: called.append(1) or {})
+    assert out["reason"] == "run_over" and not called
+    assert json.loads((d / "state.json").read_text())["nuzlocke"]["run_over"] is True
+
+
+def test_engine_exception_adds_record_error(tmp_path):
+    class Boom(RulesEngine):
+        def after(self, *a, **k):
+            raise RuntimeError("bad")
+
+    rec, d, _ = make(tmp_path, [st()] * 4, engine_cls=Boom)
+    out = rec.around("walk_to", {}, lambda: {"status": "done", "reason": "reached"})
+    assert out["status"] == "done" and out["reason"] == "reached" and "RuntimeError" in out["record_error"]
+    assert events(d)[-1]["type"] == "goal_end"
+
+
+def test_state_json_nuzlocke_shape_and_over_cap(tmp_path):
+    rec, d, _ = make(tmp_path, [st(party=[mon(1, level=30)])] * 4)
+    rec.around("walk_to", {}, lambda: {"status": "done"})
+    n = json.loads((d / "state.json").read_text())["nuzlocke"]
+    assert set(n) == {"areas_used", "families_caught", "dead", "open_encounter", "run_over", "over_cap"}
+    assert n["over_cap"] == ["N1"]
+
+
+def test_evolution_milestone_save_and_shot(tmp_path):
+    saves = Saves()
+    rec, d, _ = make(tmp_path, [st()] * 4, saves=saves)
+    rec.around("battle_turn", {"action": {"advance": True}},
+               lambda: {"status": "done", "new_events": [{"type": "evolution", "mon": "N1"}]})
+    e = next(e for e in events(d) if e["type"] == "evolution")
+    assert e["save"].startswith("saves/m-evolution-") and e["shot"]
+
+
+def test_engine_emit_milestone_before_append(tmp_path):
+    saves = Saves()
+    rec, d, _ = make(tmp_path, [st()] * 4, saves=saves)
+    rec.around("walk_to", {}, lambda: {"status": "done"})
+    eid = rec.emit("badge", {"badge": 1}, source="rules", shot=True, milestone="badge")
+    e = next(e for e in events(d) if e["id"] == eid)
+    assert e["save"] and e["shot"] and e["source"] == "rules" and rec._seen_id == eid
+
+
+def test_encounter_written_when_battle_read_before_enemy_loaded(tmp_path):
+    transitional = st("unknown", map_=(0, 16))
+    rec, d, eng = make(tmp_path, [st(map_=(0, 16)), transitional, wild_state(), wild_state()] + [wild_state()] * 4)
+    out = rec.around("walk_to", {}, lambda: {"status": "interrupted", "reason": "battle", "hint": "battle started:"})
+    enc = [e for e in events(d) if e["type"] == "encounter"]
+    assert len(enc) == 1 and enc[0]["data"]["species"] == 261 and enc[0]["data"]["verdict"] == "counts"
+    assert out["rules"]["verdict"] == "counts"
+
+
+def test_rules_block_carries_open_encounter_verdict_from_earlier_call(tmp_path):
+    rec, d, eng = make(tmp_path, [st(map_=(0, 16))] + [wild_state()] * 10)
+    rec.around("walk_to", {}, lambda: {"status": "interrupted", "reason": "battle", "hint": "battle started:"})
+    out = rec.around("battle_turn", {"action": {"advance": True}},
+                     lambda: {"status": "done", "reason": "turn", "state_summary": {}})
+    assert out["rules"]["verdict"] == "counts" and out["rules"]["species"] == 261

@@ -247,6 +247,15 @@ class Item:
     id: int
     name: str
     description: str = ""
+    pocket: int = 0                  # 1 items, 2 balls, 3 TM/HM, 4 berries, 5 key items
+    price: int = 0                   # the fields below need profile items "fields" (nuz extract finds them)
+    hold_effect: int = 0
+    hold_param: int = 0
+    battle_usage: int = 0
+    field_use: int = 0
+    importance: int = 0
+    fling_power: int = 0
+    field_use_func: int = 0
 
 
 def _display(name: str) -> str:
@@ -396,8 +405,10 @@ class RomTables:
     def item(self, id_: int) -> Item:
         def make():
             a, _ = self._check("items", id_)
+            from pipeline.rom.extract.items import read_item_fields
             return Item(id_, self._text(a, ITEM_NAME_LEN),
-                        self._described(self.rom.u32(a + ITEM_DESC_OFF)))
+                        self._described(self.rom.u32(a + ITEM_DESC_OFF)),
+                        **read_item_fields(self.rom, a, (self.profile.rom_tables["items"] or {}).get("fields")))
         return self._cached(("items", id_), make)
 
     def item_id(self, name: str) -> int | None:

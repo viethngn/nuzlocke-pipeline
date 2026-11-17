@@ -12,7 +12,7 @@ import struct
 from pipeline.battle.screen import flat
 from pipeline.rom.profile import Profile
 
-RULES_NOTE = "rules check pending (M5)"
+RULES_NOTE = "the rules engine checks the throw (area, dupes, run state)"
 BAG_OPEN_FRAMES = 120
 ITEM_MENU_FRAMES = 60       # wait for the item action menu (USE/CANCEL) after selecting the ball
 ITEM_MENU_SETTLE = 12       # then let it start accepting input before pressing USE

@@ -169,6 +169,19 @@ uv run nuz recover <rom-id> <run-id> --reason "why" [--state saves/<file>]   # d
 
 It loads the state and appends a `recovery` event (source `user`); later events get the next `segment`.
 
+## Rules and lookups
+
+With an active run the recorder hands every play tool to the rules engine (`pipeline/nuzlocke/`), which reads `rules.yaml` of the run and writes its own events (source `rules`) into the same `events.jsonl`:
+- `encounter` on a wild or static battle start: `{area_id, area_name, area_key, method, species, family, level, shiny, verdict, why, uses_area}`. Verdicts: `counts` (the area's first encounter), `area_used` (the area's encounter is already used), `dupe` (family already caught, dupes clause on), `shiny` (shiny clause: catchable, does not use the area when it is used), `no_area` (the map is in no area; counts as `counts`).
+- `encounter_end` `{encounter, outcome: caught|fled|fainted|ran|lost}`, `catch`, `gift` (`counts` false for the starter or an area already used), `death`, `whiteout`, `badge`, `run_end`, and `rule_note` (`over_cap`, `dead_pokemon_used`), which is logged and never blocks.
+- Refusals press nothing and return `failed` with reason `rule_blocked` (`catch` when the encounter's verdict is not catchable or the battle is a trainer's) or `run_over` (any play tool after the run was lost). The refusal still writes `goal_start`/`goal_end`.
+- Every play result gets a `rules` block: `{over_cap, cap, warnings}` and, when the call started an encounter, its `verdict`. `state.json` has a `nuzlocke` block: `{areas_used, families_caught, dead, open_encounter, run_over, over_cap}`.
+- The wild battle preview has `catch`: `[{ball, count, chance}]` for the balls in the bag, plus `catch_assumes`. The chance is the Gen 5+ four-shake formula with the ball's modifier for the ROM's mechanics generation. It assumes the first turn, daytime, outside a cave, not fishing or surfing, no earlier catch of the family, and leaves out critical capture, so a throw can be slightly better than shown.
+
+Six read-only lookup tools (not recorded; they work without an emulator or a run, then leave out the run-state fields): `area_info(area="here")` (methods, what opens them, families with chance, level range, `new` and `odds_new` after the dupes clause, gifts, statics), `species_info(name)`, `boss_info(name_or_id)`, `next_boss()` (by the run's badge count, 0 without a run), `find_item(name)` (shops, item balls, hidden items, gifts; with the emulator it marks `taken` from the save's flags) and `item_info(name)` (price, pocket, description, hold effect, battle use, decoded `effect`, and for balls the catch modifier rule and, with a discovered bag, `in_bag`). Unknown names return `{error, did_you_mean}`.
+
+`uv run nuz extract <rom-id>` writes `extracted/species.json` (types, base stats, abilities, catch rate, family, evolutions) and `extracted/items.json` (`price`, `pocket`, `description`, `hold_effect`, `hold_param`, `battle_usage`, `effect`, `effect_source`, `sources`). Item effects are derived, not hand-typed: the item struct fields are located by anchors (Poké Ball price and pocket, Potion heals 20, a hold effect in the known enum), and `effect` is decoded from the battle usage, the hold parameter and the description; `effect_source` names which of them each field came from (e.g. `heal_hp: battle_usage+hold_param`).
+
 ## Tests
 
 `uv run pytest` runs the offline suite. `uv run pytest -m live` needs mGBA running with the
