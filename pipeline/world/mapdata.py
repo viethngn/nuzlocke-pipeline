@@ -37,6 +37,21 @@ class Connection:
 
 
 @dataclass
+class ObjectEvent:
+    """ObjectEventTemplate (events struct: count u8 @0, pointer @4; 24 bytes each)."""
+    local_id: int
+    graphics_id: int
+    x: int
+    y: int
+    elevation: int
+    script: int
+    flag_id: int
+
+
+OBJECT_EVENT_SIZE = 24
+
+
+@dataclass
 class MapData:
     layout_ptr: int
     width: int
@@ -46,6 +61,8 @@ class MapData:
     warps: list[Warp] = field(default_factory=list)
     connections: list[Connection] = field(default_factory=list)
     map_layout_id: int = 0
+    objects: list[ObjectEvent] = field(default_factory=list)
+    map_ptr: int = 0              # layout +0x0C: u16 grid (metatile | collision<<10 | elevation<<12)
 
     def behavior(self, metatile_id: int) -> int:
         if metatile_id < 0:
@@ -96,6 +113,16 @@ def decode_map_header(rom: RomImage, header: bytes) -> MapData:
                               warp_id=rom.u8(a + 5), dest_num=rom.u8(a + 6),
                               dest_group=rom.u8(a + 7)))
 
+    objects: list[ObjectEvent] = []
+    if events_ptr:
+        obj_count = rom.u8(events_ptr)
+        objs_ptr = rom.u32(events_ptr + 4)
+        for i in range(obj_count if objs_ptr else 0):
+            a = objs_ptr + OBJECT_EVENT_SIZE * i
+            objects.append(ObjectEvent(local_id=rom.u8(a), graphics_id=rom.u8(a + 1),
+                                       x=rom.s16(a + 4), y=rom.s16(a + 6), elevation=rom.u8(a + 8),
+                                       script=rom.u32(a + 16), flag_id=rom.u16(a + 20)))
+
     connections: list[Connection] = []
     if conns_ptr:
         count = rom.s32(conns_ptr)
@@ -109,4 +136,10 @@ def decode_map_header(rom: RomImage, header: bytes) -> MapData:
 
     return MapData(layout_ptr=layout_ptr, width=width, height=height,
                    primary_attrs=primary_attrs, secondary_attrs=secondary_attrs,
-                   warps=warps, connections=connections, map_layout_id=map_layout_id)
+                   warps=warps, connections=connections, map_layout_id=map_layout_id,
+                   objects=objects, map_ptr=rom.u32(layout_ptr + 0x0C))
+
+
+def read_grid(rom: RomImage, md: MapData) -> list[int]:
+    """The layout's own block data (ROM), row-major width*height u16 values."""
+    return [rom.u16(md.map_ptr + 2 * i) for i in range(md.width * md.height)]

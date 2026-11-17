@@ -30,6 +30,7 @@
 - PASS item effect anchor: Revive is half, Max Revive full (battle_usage 9 + description)
 - PASS item effect anchor: X Attack raises Atk (battle_usage 4, hold_param 2, +2 in Gen 7+ else +1)
 - PASS item effect anchor: Rare Candy is level_up (description)
+- PASS world graph obstacle scripts found: cut, rock_smash, strength
 
 ## Notes
 
@@ -46,6 +47,8 @@
 - unplaced (rematch): Tate&Liza (Leader) 794 L50, 795 L55, 796 L60, 797 L65
 - unplaced (rematch): Juan (Leader) 798 L51, 799 L56, 800 L61, 801 L66
 - HM badge requirements are the Gen 3 rule, not verified in the ROM
+- world graph dropped 30 warp edge(s): bad_warp_dest (e.g. Oldale Town 2.3 at [1, 6] map 2.2 has 2 warps, warp id 2; Dewford Town 3.2 at [1, 6] map 3.1 has 2 warps, warp id 2; Fallarbor Town 5.5 at [1, 6] map 5.4 has 2 warps, warp id 2)
+- world graph dropped 7 warp edge(s): warp tile off the map (e.g. Slateport City 0.1 at [40, 7] ; Slateport City 9.9 at [19, 15] ; Slateport City 9.9 at [20, 15] )
 
 ## Tables
 
@@ -166,6 +169,35 @@
 - areas: 99
 - segments: 13
 - bosses: 87
+
+### world_graph
+- nodes: 3238
+- nodes land: 2747
+- nodes water: 491
+- edges: 3342
+- edges connection: 326
+- edges gate: 1802
+- edges warp: 1214
+- gate cut: 64
+- gate dive: 116
+- gate flag_clear: 198
+- gate free (water to land): 565
+- gate ledge: 88
+- gate rock_smash: 30
+- gate strength: 158
+- gate surf: 565
+- gate waterfall: 18
+- dropped: 37
+- connections with no walkable edge tile pair: 16
+- ledge hops inside one region: 272
+- gate clusters mixing gates: 8
+- warps with a dynamic destination (warp id 0xFF or map 127.127): 45
+- item-ball scripts ignored as blockers: 1
+- json: indented
+- evidence: obstacle script 0x0832DFC9 = strength: used by 59 object events; walked, it checks badge flag 0x86A (badge 4) and HM item 685 (Strength), sets a field-effect argument; the badge equals the move's badge in story.HM_BADGE
+- evidence: obstacle script 0x0832DD7D = rock_smash: used by 44 object events; walked, it checks badge flag 0x869 (badge 3) and HM item 687 (Rock Smash), sets a field-effect argument; the badge equals the move's badge in story.HM_BADGE
+- evidence: obstacle script 0x0832DC72 = cut: used by 34 object events; walked, it checks badge flag 0x867 (badge 1) and HM item 682 (Cut), sets a field-effect argument; the badge equals the move's badge in story.HM_BADGE
+- evidence: gates: surf = land/water adjacency by tile behaviour; waterfall = waterfall-behaviour tiles; ledge = jump tiles (one-way); flag_clear:<n> = non-obstacle object with flagId n on a tile that splits a region; item-ball objects are not blockers
 
 ## Undecoded
 

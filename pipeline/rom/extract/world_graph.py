@@ -1,0 +1,42 @@
+"""Extract step `world_graph`: the ROM world graph (pipeline/world/graph.py) -> world_graph.json."""
+from __future__ import annotations
+
+import json
+
+from pipeline.rom.extract.output import _atomic_write, extracted_dir
+
+COMPACT_OVER_BYTES = 5_000_000
+
+
+def step_world_graph(ctx) -> None:
+    from pipeline.world.graph import build_graph
+
+    g = build_graph(ctx.rom, ctx.profile, ctx.data["maps"])
+    data = g.to_json()
+    text = json.dumps(data, indent=1, ensure_ascii=False) + "\n"
+    compact = len(text.encode()) > COMPACT_OVER_BYTES
+    if compact:
+        text = json.dumps(data, separators=(",", ":"), ensure_ascii=False) + "\n"
+    _atomic_write(extracted_dir(ctx.rom_id) / "world_graph.json", text)
+    ctx.data["world_graph"] = g
+    notes = dict(g.notes)
+    scripts = notes.pop("obstacle scripts", [])
+    ctx.report.table("world_graph", {
+        **g.stats(), **{k: v for k, v in notes.items()},
+        "json": "compact (no indentation)" if compact else "indented",
+        "evidence": [f"obstacle script {s['script']} = {s['gate']}: used by {s['objects']} object events; "
+                     f"walked, it checks badge flag {s['badge_flag']} (badge {s['badge']}) and HM item "
+                     f"{s['hm_item']} ({s['move']}), sets a field-effect argument; the badge equals the "
+                     f"move's badge in story.HM_BADGE" for s in scripts]
+        + ["gates: surf = land/water adjacency by tile behaviour; waterfall = waterfall-behaviour tiles; "
+           "ledge = jump tiles (one-way); flag_clear:<n> = non-obstacle object with flagId n on a tile "
+           "that splits a region; item-ball objects are not blockers"]})
+    ctx.report.check("world graph obstacle scripts found", len(scripts) >= 3,
+                     ", ".join(sorted({s["gate"] for s in scripts})) or "none")
+    names = {f"{m.group}.{m.num}": m.mapsec_name for m in ctx.data["maps"]}
+    for kind in sorted({d["kind"] + "/" + d["reason"] for d in g.dropped}):
+        k, reason = kind.split("/")
+        items = [d for d in g.dropped if d["kind"] == k and d["reason"] == reason]
+        ctx.report.note(f"world graph dropped {len(items)} {k} edge(s): {reason} (e.g. "
+                        + "; ".join(f"{names.get(d['map'], '')} {d['map']} at {d['at']} {d['detail']}"
+                                    for d in items[:3]) + ")")
