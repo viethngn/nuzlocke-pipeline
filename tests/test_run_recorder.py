@@ -363,3 +363,11 @@ def test_shot_data_trainer_unknown_when_intro_unread(tmp_path):
     assert "trainer" in rec._shot_data({}, {"type": "ko", "unknown": []})["unknown"]
     rec._battle_data = {"kind": "trainer", "trainer": "X"}
     assert "unknown" not in rec._shot_data({}, {"type": "ko"})
+
+
+def test_turn_event_carries_a_retried_move_press(tmp_path):
+    rec, d = make(tmp_path, [st("battle")] * 6)
+    rec.around("battle_turn", {"action": {"move": 0}}, lambda: {"status": "done", "reason": "turn", "retried": True})
+    rec.around("battle_turn", {"action": {"move": 0}}, lambda: {"status": "done", "reason": "turn"})
+    turns = [e for e in events(d) if e["type"] == "turn"]
+    assert turns[0]["data"]["retried"] is True and "retried" not in turns[1]["data"]

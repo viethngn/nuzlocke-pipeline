@@ -543,6 +543,7 @@ class Recorder:
                                 "preview": self._preview, "text": out.get("hint") or out.get("text"),
                                 "status": out.get("status"), "reason": out.get("reason"), "active": out.get("active"),
                                 "hits": next((e["hits"] for e in out.get("new_events") or [] if e.get("type") == "hits"), [])}
+                       | ({"retried": True} if out.get("retried") else {})
                        | ({"preview_after": out["state_summary"]} if out.get("reason") == "turn"
                           and isinstance(out.get("state_summary"), dict) else {}), after, ids=ids)
         for ev in out.get("new_events") or []:
