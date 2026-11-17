@@ -457,7 +457,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
     @staticmethod
     def _with_switched_in(out: dict, mon) -> dict:
         if out.get("status") != "failed":
-            out["switched_in"] = {"nickname": mon.nickname, "personality": mon.personality}
+            out["switched_in"] = ({"nickname": mon.nickname, "personality": mon.personality} if mon is not None
+                                  else {"nickname": None, "personality": None, "unknown": ["switched_in"]})
         return out
 
     def _switch_from_action_menu(self, call: Call, slot: int, st, scr: Screen) -> dict:
@@ -476,7 +477,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
         return err if err is not None else self._with_switched_in(self._drive(call), self._mon_by_pers(pers))
 
     def _mon_by_pers(self, pers: int):
-        return next(m for m in self._party() if m is not None and m.personality == pers)
+        return next((m for m in self._party() if m is not None and m.personality == pers), None)
 
     def _press_move(self, call: Call, slot: int, st):
         err = self._grid_to(call, "action", 0, {0, 1, 2, 3})
