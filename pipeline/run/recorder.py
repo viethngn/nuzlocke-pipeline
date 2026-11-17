@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import re
-import time
 from pathlib import Path
 
 from pipeline.run.events import EventLog, RunLocked
@@ -52,7 +51,7 @@ def _party_ids(state) -> list:
 
 
 class Recorder:
-    TRANSITION_POLL = (20, 0.4)  # (reads, seconds between): the battle intro keeps cb2 unknown for a moment
+    TRANSITION_POLL = (20, 24)  # (reads, emulator frames between): the battle intro keeps cb2 unknown for a moment
 
     def __init__(self, client, profile, tables, run, *, extracted=None, saves=None, reader=None, log=None, screen_reader=None):
         self.client, self.profile, self.tables, self.run = client, profile, tables, run
@@ -329,7 +328,10 @@ class Recorder:
                 except Exception:  # noqa: BLE001
                     return False
                 if i + 1 < tries:
-                    time.sleep(delay)
+                    try:
+                        self.client.advance(delay)
+                    except Exception:  # noqa: BLE001 - fakes / a stopped emulator: poll without advancing
+                        pass
         return False
 
     def _ensure_battle(self, tool, out, before, after, ids, force=False) -> None:
