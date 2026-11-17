@@ -11,11 +11,13 @@ at name+0x54-0x10 = +0x44) and shifts every TM/HM by one item (D-084).
 
 The other fields are found by anchor items in `find_item_fields` and stored name-relative in
 `profile.rom_tables["items"]["fields"]` (no addresses are hard-coded). On Seaglass 3.0 they are:
-  effect ptr -0x0c, description ptr -0x08, holdEffect u8 +0x2a (inside the 44-byte name field, after
+  field-use function ptr -0x0c, description ptr -0x08, holdEffect u8 +0x2a (inside the 44-byte name field, after
   its padding), holdEffectParam +0x2b, importance +0x2c, pocket +0x2d, field-use type +0x2e,
   battleUsage +0x2f, flingPower +0x30. The u8 at +0x3c is a price tier, not a hold effect.
 """
 from __future__ import annotations
+
+import re
 
 from pipeline.rom.hold_effects import HOLD_EFFECT_IDS, hold_effect_name
 from pipeline.rom.tables import POCKET_NAMES, _addr
@@ -58,7 +60,7 @@ def tm_moves(rom, tables) -> dict[int, int]:
 
 _BALL, _ITEMS, _TM, _BERRY, _KEY = 2, 1, 3, 4, 5
 _HE = HOLD_EFFECT_IDS
-WIDE = ("price", "effect_ptr")          # u32 fields; every other attribute is a u8
+WIDE = ("price", "field_use_func")          # u32 fields; every other attribute is a u8
 
 
 def _is_ptr(v: int) -> bool:
@@ -73,7 +75,7 @@ def _eq(x):
 # where every predicate holds.
 ANCHORS: dict[str, dict] = {
     "price": {"Poké Ball": _eq(200), "Great Ball": _eq(600), "Master Ball": _eq(0)},
-    "effect_ptr": {"Potion": _is_ptr, "Leftovers": _is_ptr, "Poké Ball": _eq(0)},
+    "field_use_func": {"Potion": _is_ptr, "Leftovers": _is_ptr, "Poké Ball": _eq(0)},
     "hold_effect": {"Leftovers": _eq(_HE["LEFTOVERS"]), "Choice Band": _eq(_HE["CHOICE_BAND"]),
                     "Oran Berry": _eq(_HE["RESTORE_HP"]), "Potion": _eq(0)},
     "hold_param": {"Leftovers": _eq(10), "Quick Claw": _eq(20), "Sitrus Berry": _eq(25)},
@@ -195,12 +197,105 @@ def build_sources(events: list[dict], areas) -> dict[int, list[dict]]:
     return out
 
 
+# -- effects -----------------------------------------------------------------------------
+#
+# This ROM (expansion 1.9.x item rework) has NO per-item effect byte array: the struct's pointer at
+# -0x0c is the field-use function (shared by every medicine; Potion and Antidote hold the same one).
+# What the struct does say, per item:
+#   battleUsage  = EFFECT_ITEM_* (1 restore HP, 2 cure status, 3 heal+cure, 4 raise stat, 5 guard spec,
+#                  6 dire hit, 7 escape, 8 ball, 9 revive, 10 restore PP, 11 all stats +1)
+#   holdEffectParam = the amount (HP 20/60/..., 255 = full; PP; X-item stages)
+#   fieldUse     = 5 for "pick a move" (Ether), 1 for party-only
+# Which status a cure heals, whether a revive is half or full, and which stat an X item raises are not
+# in any struct field; they are read from the item's own description text, but only for items whose
+# battleUsage confirms the category. Anything else decodes to {} (never guessed).
+# `effect_source` records where each key came from.
+
+_STAT_RE = r"(Sp\. ?Atk|Sp\. ?Def|Attack|Defense|Speed|HP)"
+_STATUS_ORDER = ("poison", "burn", "freeze", "sleep", "paralysis", "confusion", "infatuation")
+_STATUS_ALL = ("poison", "burn", "freeze", "sleep", "paralysis", "confusion")
+_CURE_WORDS = (("poison", r"poison"), ("burn", r"\bburn"), ("freeze", r"defrost|frozen|freez"),
+               ("sleep", r"awaken|sleep"), ("paralysis", r"paraly"), ("confusion", r"confus"),
+               ("infatuation", r"attraction|infatuat"))
+
+
+def _stat_key(txt: str) -> str | None:
+    t = re.sub(r"[ .]", "", txt).lower()
+    return {"spatk": "spa", "spdef": "spd", "attack": "atk", "defense": "def", "speed": "spe", "hp": "hp"}.get(t)
+
+
+def _cures(desc: str) -> list[str]:
+    if re.search(r"all (the )?status|any status|status problems", desc, re.I):
+        return list(_STATUS_ALL)
+    return [k for k, pat in _CURE_WORDS if re.search(pat, desc, re.I)]
+
+
+def decode_effect(e: dict, gen: int) -> tuple[dict, dict]:
+    """(effect, effect_source) for an items.json-style entry (needs name, description, battle_usage,
+    hold_param, hold_effect_name, field_use). See the block comment above for the evidence used."""
+    desc = " ".join((e.get("description") or "").split())
+    bu, param = e.get("battle_usage") or 0, e.get("hold_param") or 0
+    he = e.get("hold_effect_name") or "NONE"
+    held = he not in ("NONE", "RESTORE_HP", "RESTORE_PCT_HP")
+    out: dict = {}
+    src: dict = {}
+
+    def put(key, val, how):
+        out[key], src[key] = val, how
+
+    if bu in (1, 3):                                           # restore HP (3: and cure status)
+        m = re.search(r"by (\d+) points|restores (\d+) HP", desc, re.I)
+        if he == "RESTORE_PCT_HP" and param:
+            put("heal_percent", param, "battle_usage+hold_param")
+        elif param == 255 or (not param and re.search(r"fully restores the HP", desc, re.I)):
+            put("heal_full", True, "battle_usage+hold_param" if param else "battle_usage+description")
+        elif param:
+            put("heal_hp", param, "battle_usage+hold_param")
+        elif m:
+            put("heal_hp", int(m.group(1) or m.group(2)), "battle_usage+description")
+        if bu == 3 and out:
+            put("cure", list(_STATUS_ALL), "battle_usage+description")
+    elif bu == 2:
+        c = _cures(desc)
+        if c:
+            put("cure", [k for k in _STATUS_ORDER if k in c], "battle_usage+description")
+    elif bu == 9:
+        if re.search(r"\bhalf\b", desc, re.I):
+            put("revive", "half", "battle_usage+description")
+        elif re.search(r"\ball its HP|full HP", desc, re.I):
+            put("revive", "full", "battle_usage+description")
+    elif bu == 10 and param:
+        put("pp", {"amount": "full" if param == 255 else param, "all_moves": e.get("field_use") != 5},
+            "battle_usage+hold_param+field_use")
+    elif bu == 4 and param:
+        stage = param if gen >= 7 else 1                       # X items were +1 before Gen 7, +2 from Gen 7
+        m = re.search(r"stat " + _STAT_RE, desc, re.I)
+        if m and _stat_key(m.group(1)):
+            put("stat_stage", {_stat_key(m.group(1)): stage}, "battle_usage+hold_param+description+gen")
+        elif re.search(r"accuracy", desc, re.I):
+            put("stat_stage", {"acc": stage}, "battle_usage+hold_param+description+gen")
+    elif bu == 6:
+        put("stat_stage", {"crit": 2}, "battle_usage+gen")     # Dire Hit = Focus Energy, +2 crit stages
+    elif bu == 11 and re.search(r"every stat", desc, re.I) and re.search(r"one stage", desc, re.I):
+        put("stat_stage", {k: 1 for k in ("atk", "def", "spa", "spd", "spe")}, "battle_usage+description")
+    elif bu == 0 and not held:
+        if re.search(r"raises the level of a pok.mon by one", desc, re.I):
+            put("level_up", True, "description")
+        elif re.search(r"\bevolves?\b", desc, re.I):
+            put("evolution", True, "description")
+        else:
+            m = re.match(r"(An item that r|R)aises the base " + _STAT_RE, desc)
+            if m and _stat_key(m.group(2)):
+                put("ev", {_stat_key(m.group(2)): 1 if m.group(1).startswith("An") else 10}, "description")
+    return out, src
+
+
 # -- items.json --------------------------------------------------------------------------
 
 def item_entry(i: int, name: str, description: str, raw: dict, tm_move: tuple[int, str] | None,
                sources: list[dict]) -> dict:
     he = raw.get("hold_effect")
-    ptr = raw.get("effect_ptr")
+    ptr = raw.get("field_use_func")
     e = {
         "id": i, "name": name,
         "pocket": POCKET_NAMES.get(raw.get("pocket", 0), str(raw.get("pocket", 0))),
@@ -212,7 +307,7 @@ def item_entry(i: int, name: str, description: str, raw: dict, tm_move: tuple[in
     }
     if tm_move:
         e["tm_move"], e["tm_move_name"] = tm_move
-    e["effect_ptr"] = f"0x{ptr:08X}" if ptr and _is_ptr(ptr) else None
+    e["field_use_func"] = f"0x{ptr:08X}" if ptr and _is_ptr(ptr) else None
     e["sources"] = sources
     return e
 
@@ -222,13 +317,16 @@ def decode_items(ctx, fields: dict[str, int], sources: dict[int, list[dict]]) ->
     addr, stride, count = _items(t)
     tms = tm_moves(rom, t)
     out: dict = {}
+    gen = int((getattr(ctx.profile, "mechanics", None) or {}).get("gen", 9))
     for i in range(1, count):
         it = t.item(i)
         if not it.name:
             continue                                     # blank name = unused id
         raw = read_item_fields(rom, addr + i * stride, fields)
         tm = (tms[i], t.move(tms[i]).name) if i in tms else None
-        out[str(i)] = item_entry(i, it.name, it.description, raw, tm, sources.get(i, []))
+        e = item_entry(i, it.name, it.description, raw, tm, sources.get(i, []))
+        e["effect"], e["effect_source"] = decode_effect(e, gen)
+        out[str(i)] = e
     return out
 
 
@@ -275,8 +373,30 @@ def step_items(ctx) -> None:
     rep.check("every shop item has a shop source", not missing, f"missing ids {missing}" if missing else "")
     unknown = sorted({v["hold_effect"] for v in data.values()
                       if (v["hold_effect_name"] or "").startswith("UNKNOWN_")})
+    eff = {k: v["effect"] for k, v in by_name.items()}
+    anchors = {
+        "Potion heals 20 (hold_param, battle_usage 1)": eff.get("Potion") == {"heal_hp": 20},
+        "Antidote cures poison only (battle_usage 2 + description)": eff.get("Antidote") == {"cure": ["poison"]},
+        "Full Heal cures every status (battle_usage 2 + description)":
+            set(eff.get("Full Heal", {}).get("cure", [])) >= {"poison", "burn", "freeze", "sleep", "paralysis"},
+        "Revive is half, Max Revive full (battle_usage 9 + description)":
+            eff.get("Revive") == {"revive": "half"} and eff.get("Max Revive") == {"revive": "full"},
+        "X Attack raises Atk (battle_usage 4, hold_param 2, +2 in Gen 7+ else +1)":
+            "atk" in eff.get("X Attack", {}).get("stat_stage", {}),
+        "Rare Candy is level_up (description)": eff.get("Rare Candy") == {"level_up": True},
+    }
+    for label, ok in anchors.items():
+        rep.check(f"item effect anchor: {label}", bool(ok))
+    decoded = sum(1 for v in data.values() if v["effect"])
     rep.table("items", {
         **rep.tables.get("items", {}),
+        "effects decoded": f"{decoded} of {len(data)} items have a non-empty effect; the rest are {{}} "
+                           "(held items, balls, key items, anything the fields cannot decide)",
+        "effect sources": "no per-item effect byte array exists in this ROM: the -0x0c pointer is the shared "
+                          "field-use function. effect = battle_usage (EFFECT_ITEM_*) + hold_param (amounts, X-item "
+                          "stages, 255 = full) + field_use (5 = pick a move) + the item's own description for "
+                          "which status / half or full / which stat; each key's source is in effect_source",
+        "effect anchors": ", ".join(anchors),
         "items.json entries": len(data),
         "with a source": sum(1 for v in data.values() if v["sources"]),
         "struct": f"anchored on the name; the struct starts {ITEM_NAME_ANCHOR_TO_STRUCT:#x} before it, "

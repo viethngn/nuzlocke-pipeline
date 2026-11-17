@@ -237,8 +237,32 @@ def _ko_text(ko) -> str | None:
     return ko or None
 
 
+CATCH_ASSUMES = ("first turn, daytime, outside a cave, not fishing or surfing, no earlier catch of this family; "
+                 "no critical capture")
+
+
+def catch_block(state, tables, rules: dict, balls: list) -> list | None:
+    """`[{ball, count, chance}]` for a wild foe, or None (trainer battle, no balls, no catch rate known).
+    `balls` = [(ball name, count)] from the bag. Turn, time of day and place are not read from the game, so
+    Quick/Timer/Dusk/Dive/Lure/Repeat balls assume `CATCH_ASSUMES`."""
+    if not balls or getattr(state, "is_trainer", None) is not False:
+        return None
+    from pipeline.battle.catching import CatchContext, catch_options
+    foe = state.foe
+    try:
+        sp = tables.species(foe.species_id)
+        rate = int(sp.catch_rate)
+    except Exception:  # noqa: BLE001 - a species the tables cannot give: no catch numbers
+        return None
+    ctx = CatchContext(target_types=list(foe.types or []), target_level=foe.level,
+                       player_level=getattr(state.player, "level", 1) or 1, turn=1)
+    status = (foe.status or {}).get("name")
+    return catch_options(balls, catch_rate=rate, max_hp=foe.max_hp, hp=foe.hp, status=status, ctx=ctx,
+                         gen=int(rules.get("gen", 9)))
+
+
 def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs: dict | None = None,
-                   player_ivs: dict | None = None, bench: list | None = None) -> dict:
+                   player_ivs: dict | None = None, bench: list | None = None, balls: list | None = None) -> dict:
     """Numbers for both sides' known moves. `player_evs` come from the party Mon (matched by
     personality); foe EVs are 0 and its IVs/nature come from RAM. `bench` = [(slot, Mon)] of the party's
     other Pokemon, for switch-in hazard damage."""
@@ -353,6 +377,10 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         out["switch_in"] = bench_options(bench, tables, cond.hazards("you"), chart, fld)
     if notes:
         out["stats_note"] = "; ".join(notes)
+    chances = catch_block(state, tables, rules, balls or [])
+    if chances:
+        out["catch"] = chances
+        out["catch_assumes"] = CATCH_ASSUMES
     return out
 
 

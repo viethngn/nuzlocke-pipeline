@@ -255,7 +255,7 @@ class Item:
     field_use: int = 0
     importance: int = 0
     fling_power: int = 0
-    effect_ptr: int = 0
+    field_use_func: int = 0
 
 
 def _display(name: str) -> str:

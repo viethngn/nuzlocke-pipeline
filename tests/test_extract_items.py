@@ -29,18 +29,18 @@ def test_read_item_fields_synthetic():
     struct.pack_into("<I", buf, name - 0x0C, ROM_BASE + 0x40)
     buf[name + 0x2A], buf[name + 0x2B], buf[name + 0x2D] = 43, 10, 1
     rom = RomImage.from_bytes(bytes(buf))
-    f = {"price": -0x14, "effect_ptr": -0x0C, "hold_effect": 0x2A, "hold_param": 0x2B}
+    f = {"price": -0x14, "field_use_func": -0x0C, "hold_effect": 0x2A, "hold_param": 0x2B}
     assert it.read_item_fields(rom, ROM_BASE + name, f) == {
-        "price": 4800, "effect_ptr": ROM_BASE + 0x40, "hold_effect": 43, "hold_param": 10, "pocket": 1}
+        "price": 4800, "field_use_func": ROM_BASE + 0x40, "hold_effect": 43, "hold_param": 10, "pocket": 1}
     assert it.read_item_fields(rom, ROM_BASE + name, None) == {"pocket": 1}   # pocket has a fixed offset
 
 
 def test_item_entry_and_sources_synthetic():
     raw = {"pocket": 1, "price": 5000, "hold_effect": 43, "hold_param": 10, "battle_usage": 0,
-           "field_use": 4, "importance": 0, "fling_power": 10, "effect_ptr": ROM_BASE + 0x1234}
+           "field_use": 4, "importance": 0, "fling_power": 10, "field_use_func": ROM_BASE + 0x1234}
     e = it.item_entry(472, "Leftovers", "d", raw, None, [])
     assert e["hold_effect_name"] == "LEFTOVERS" and e["pocket"] == "Items"
-    assert e["effect_ptr"] == "0x08001234" and "tm_move" not in e
+    assert e["field_use_func"] == "0x08001234" and "tm_move" not in e
     assert it.item_entry(1, "Tm01", "", {"pocket": 3}, (264, "Focus Punch"), [])["tm_move_name"] == "Focus Punch"
     events = [
         {"type": "shop", "map": "0.0", "map_name": "A", "x": 1, "y": 2, "items": [{"item": 28}, {"item": 1}]},
@@ -97,7 +97,7 @@ def test_find_item_fields_synthetic():
     tables = SimpleNamespace(profile=prof, item_id=lambda nm: ids.get(nm.lower()))
     fields, evidence, problems = it.find_item_fields(rom, tables)
     assert problems == []
-    assert fields == {"price": -0x14, "effect_ptr": -0x0C, "hold_effect": 0x2A, "hold_param": 0x2B,
+    assert fields == {"price": -0x14, "field_use_func": -0x0C, "hold_effect": 0x2A, "hold_param": 0x2B,
                       "importance": 0x2C, "pocket": 0x2D, "field_use": 0x2E, "fling_power": 0x30,
                       "battle_usage": 0x2F}
     assert any("hold_effect" in e for e in evidence)
@@ -153,7 +153,7 @@ def test_seaglass_items_json(sea):
     assert by["Leftovers"]["hold_effect_name"] == "LEFTOVERS" and by["Potion"]["price"] == 200
     assert by["Tm01"]["tm_move_name"] == "Focus Punch" and by["Hm03"]["tm_move_name"] == "Surf"
     assert by["Potion"]["sources"], "Potion has at least one source"
-    assert all(v["effect_ptr"] is None or v["effect_ptr"].startswith("0x08") for v in data.values())
+    assert all(v["field_use_func"] is None or v["field_use_func"].startswith("0x08") for v in data.values())
     for e in ctx.data["script_events"]:
         if e["type"] == "shop" and not e.get("forbidden"):
             for x in e["items"]:

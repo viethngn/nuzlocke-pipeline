@@ -23,6 +23,12 @@
 - PASS Choice Band hold effect CHOICE_BAND
 - PASS X Attack battle usage equals X Defense and is non-zero
 - PASS every shop item has a shop source
+- PASS item effect anchor: Potion heals 20 (hold_param, battle_usage 1)
+- PASS item effect anchor: Antidote cures poison only (battle_usage 2 + description)
+- PASS item effect anchor: Full Heal cures every status (battle_usage 2 + description)
+- PASS item effect anchor: Revive is half, Max Revive full (battle_usage 9 + description)
+- PASS item effect anchor: X Attack raises Atk (battle_usage 4, hold_param 2, +2 in Gen 7+ else +1)
+- PASS item effect anchor: Rare Candy is level_up (description)
 
 ## Notes
 
@@ -93,13 +99,16 @@
 ### items
 - table size: 828
 - named: 827
+- effects decoded: 105 of 827 items have a non-empty effect; the rest are {} (held items, balls, key items, anything the fields cannot decide)
+- effect sources: no per-item effect byte array exists in this ROM: the -0x0c pointer is the shared field-use function. effect = battle_usage (EFFECT_ITEM_*) + hold_param (amounts, X-item stages, 255 = full) + field_use (5 = pick a move) + the item's own description for which status / half or full / which stat; each key's source is in effect_source
+- effect anchors: Potion heals 20 (hold_param, battle_usage 1), Antidote cures poison only (battle_usage 2 + description), Full Heal cures every status (battle_usage 2 + description), Revive is half, Max Revive full (battle_usage 9 + description), X Attack raises Atk (battle_usage 4, hold_param 2, +2 in Gen 7+ else +1), Rare Candy is level_up (description)
 - items.json entries: 827
 - with a source: 348
 - struct: anchored on the name; the struct starts 0x14 before it, size 0x54 (D-084)
-- field offsets (name-relative): price -0x14, effect_ptr -0xc, hold_effect +0x2a, hold_param +0x2b, importance +0x2c, pocket +0x2d, field_use +0x2e, fling_power +0x30, battle_usage +0x2f
+- field offsets (name-relative): price -0x14, field_use_func -0xc, hold_effect +0x2a, hold_param +0x2b, importance +0x2c, pocket +0x2d, field_use +0x2e, fling_power +0x30, battle_usage +0x2f
 - hold effects without a name in hold_effects.py: none
 - evidence: price @-0x14: anchors Poké Ball, Great Ball, Master Ball
-- evidence: effect_ptr @-0xc: anchors Potion, Leftovers, Poké Ball
+- evidence: field_use_func @-0xc: anchors Potion, Leftovers, Poké Ball
 - evidence: hold_effect @+0x2a: anchors Leftovers, Choice Band, Oran Berry, Potion
 - evidence: hold_param @+0x2b: anchors Leftovers, Quick Claw, Sitrus Berry
 - evidence: importance @+0x2c: anchors Bicycle, Old Rod, Potion, Poké Ball, Leftovers
