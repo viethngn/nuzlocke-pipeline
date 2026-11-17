@@ -16,7 +16,7 @@ PLAY_TOOLS = ("walk_to", "interact", "advance_dialog", "press_buttons", "choose"
 BATTLE_TOOLS = ("battle_turn", "catch", "learn_move", "answer_prompt")
 CATCHABLE = ("counts", "shiny", "no_area")
 # battle layer outcome (pipeline/battle/actor.py _outcome) -> encounter_end outcome
-OUTCOMES = {"caught": "caught", "foe_fled": "fled", "won": "fainted", "ran": "ran", "lost": "ran"}
+OUTCOMES = {"caught": "caught", "foe_fled": "fled", "won": "fainted", "ran": "ran", "lost": "lost"}
 
 
 def _load(path: Path):
@@ -84,6 +84,11 @@ class RulesEngine:
         sp = self.species.get(getattr(m, "species", None), {})
         return getattr(m, "nickname", "") or sp.get("name") or str(getattr(m, "species", "?"))
 
+    def reload(self) -> None:
+        """Drop the cached ledger; it is re-folded from events.jsonl on next use."""
+        self._ledger = None
+        self._whiteout_open = False
+
     # -- before a tool --------------------------------------------------------------------------
     def check(self, tool: str, args: dict, state) -> str | None:
         led = self.ledger
@@ -144,7 +149,8 @@ class RulesEngine:
             put("whiteout", {"why": why}, state=after)
             if rules.whiteout == "run_ends" and not led.run_over:
                 self._end_run(put, f"white-out: {why}")
-        if rules.whiteout == "run_ends" and party and not led.run_over and all(m.personality in led.dead for m in party if hasattr(m, "personality")):
+        owned = {m.personality for m in party if hasattr(m, "personality")} | set(led.party_mons)
+        if owned and not led.run_over and all(p in led.dead for p in owned):
             self._end_run(put, "all party Pokémon dead")
 
         # badges
@@ -200,7 +206,10 @@ class RulesEngine:
         method = "static" if tool == "interact" else \
             "rod" if "rod" in str(args.get("item", args.get("name", ""))).lower() else "unknown"
         fam = self.families.get(e.species, e.species)
-        key = None if area is None else (f"{area}:{method}" if rules.separate_fishing_surf else area)
+        if area is None:
+            key = f"map:{map_[0]}.{map_[1]}" if map_ else None
+        else:
+            key = f"{area}:{method}" if rules.separate_fishing_surf else area
         used = key is not None and key in led.areas_used
         verdict, why, uses = self._verdict(area, used, fam, e.shiny, method)
         data = {"area_id": area, "area_name": (self.areas.get(area) or {}).get("name"), "area_key": key,
@@ -212,10 +221,12 @@ class RulesEngine:
 
     def _verdict(self, area, used, fam, shiny, method) -> tuple[str, str, bool]:
         r, led = self.rules, self.ledger
-        if area is None:
-            return "no_area", "map belongs to no area in areas.json; treated as counts", False
         if shiny and r.shiny_clause:
             return "shiny", "shiny clause: always catchable, does not use the area", False
+        if area is None:
+            if used:
+                return "area_used", "this map has no area in areas.json and its encounter is already used", False
+            return "no_area", "map belongs to no area in areas.json; the map itself is the area", True
         if not r.first_per_area:
             return "counts", "first_per_area is off", False
         if used:

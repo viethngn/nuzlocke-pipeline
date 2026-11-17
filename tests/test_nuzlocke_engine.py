@@ -148,11 +148,15 @@ def test_no_area(env):
     assert e["verdict"] == "no_area" and "areas.json" in e["why"]
     end(eng, s, "won", map_=(9, 9))
     wild(eng, s, map_=(9, 9))
-    assert s.of("encounter")[1][1]["verdict"] == "no_area"
+    e2 = s.of("encounter")[1][1]
+    assert e2["verdict"] == "area_used" and "no area" in e2["why"]
+    assert "area_used" in eng.check("catch", {}, st("battle"))
+    wild(eng, s, map_=(9, 8))  # another area-less map is its own slot
+    assert s.of("encounter")[2][1]["verdict"] == "no_area"
 
 
 @pytest.mark.parametrize("raw,mapped", [("won", "fainted"), ("ran", "ran"), ("foe_fled", "fled"),
-                                        ("caught", "caught"), ("lost", "ran")])
+                                        ("caught", "caught"), ("lost", "lost")])
 def test_encounter_end_outcome_mapped(env, raw, mapped):
     eng, s = make_engine(env, whiteout="continue_with_penalty"), Sink()
     wild(eng, s)
@@ -239,8 +243,28 @@ def test_continue_with_penalty_logs_whiteout_only(env):
     party = [mon(1, 1, hp=20), mon(2, 10, hp=20)]
     dead = [mon(1, 1, hp=0), mon(2, 10, hp=0)]
     eng.after("battle_turn", {}, {}, st("battle", party=party), st("battle", party=dead), [], s)
+    assert s.of("whiteout") and s.of("run_end")  # nothing owned is alive
+    assert "run_over" in eng.check("walk_to", {}, st())
+
+
+def test_penalty_whiteout_continues_when_owned_mon_alive(env):
+    eng, s = make_engine(env, whiteout="continue_with_penalty"), Sink()
+    # a caught mon known to the ledger but not in the party (boxed) is alive
+    wild(eng, s, species=10, pers=900)
+    end(eng, s, "caught", after_party=PARTY)
+    party, dead = [mon(1, 1, hp=20)], [mon(1, 1, hp=0)]
+    eng.after("battle_turn", {}, {}, st("battle", party=party), st("battle", party=dead), [], s)
     assert s.of("whiteout") and not s.of("run_end")
     assert eng.check("walk_to", {}, st()) is None
+
+
+def test_all_owned_dead_ends_run_under_penalty(env):
+    eng, s = make_engine(env, whiteout="continue_with_penalty"), Sink()
+    two = [mon(1, hp=20), mon(2, 10, hp=20)]
+    eng.after("battle_turn", {}, {}, st("battle", party=two), st("battle", party=[mon(1, hp=0), mon(2, 10, hp=20)]), [], s)
+    assert not s.of("run_end")
+    eng.after("battle_turn", {}, {}, st("battle", party=two), st("battle", party=[mon(1, hp=20), mon(2, 10, hp=0)]), [], s)
+    assert len(s.of("run_end")) == 1
 
 
 def test_all_party_dead_ends_run_even_when_revived(env):
