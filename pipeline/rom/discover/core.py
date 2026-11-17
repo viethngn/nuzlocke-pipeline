@@ -153,7 +153,8 @@ def step_dir(c: EmuClient, direction: str) -> None:
 M1_STEPS = ("position", "saveblock", "location", "saveblock2", "party", "battle")
 # bag and storage are pure RAM reads (no key press, no question), so a full run includes them; they follow the
 # steps they need (saveblock, saveblock2, party) and stay pending until battle_bag has found the balls pocket.
-ALL_STEPS = M1_STEPS + ("map", "objects", "dialogue", "bag", "storage")
+# field_menus is self-driving too (no question): START/B and A on text-matched entries only, from the overworld.
+ALL_STEPS = M1_STEPS + ("map", "objects", "dialogue", "bag", "storage", "field_menus")
 # Run only through ``--only``; never part of a default full run.
 EXTRA_STEPS = ("battle_ram", "battle_bag", "trainer", "learn_move", "conditions", "flags")
 PENDING_M2 = ["gObjectEvents", "gMapHeader", "gBackupMapLayout"]
@@ -221,7 +222,12 @@ def render_report(p: Profile) -> str:
             ev = p.layouts.get(f"{name}.evidence", {})
             lines += ["", f"## Layout {name}", ""]
             lines += [f"- {k}: +0x{v:X}" + (f" ({ev[k]})" if k in ev else "")
-                      for k, v in sorted(((k, v) for k, v in offs.items() if isinstance(v, int)), key=lambda kv: kv[1])]
+                      for k, v in sorted(((k, v) for k, v in offs.items() if isinstance(v, int) and not isinstance(v, bool)), key=lambda kv: kv[1])]
+            for k, v in offs.items():           # flags and text lists
+                if isinstance(v, bool):
+                    lines.append(f"- {k}: {str(v).lower()}" + (f" ({ev[k]})" if k in ev else ""))
+                elif isinstance(v, list):
+                    lines.append(f"- {k}: " + ", ".join(repr(x) for x in v))
             for k, v in offs.items():           # nested entries, e.g. Bag.pockets {name: {offset, slots, evidence}}
                 if isinstance(v, dict):
                     for pk, rec in v.items():

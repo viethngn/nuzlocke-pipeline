@@ -31,3 +31,4 @@ from pipeline.rom.discover.flags import (  # noqa: F401
 )
 from pipeline.rom.discover.learn_move import step_learn_move  # noqa: F401
 from pipeline.rom.discover.runner import discover, run_discovery  # noqa: F401
+from pipeline.rom.discover.field_menus import step_field_menus  # noqa: F401
