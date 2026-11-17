@@ -49,7 +49,7 @@ def cmd_onboard(args: argparse.Namespace) -> int:
 def cmd_new_run(args: argparse.Namespace) -> int:
     from pipeline.rom.onboard import new_run
 
-    print(new_run(args.rom_id, args.run_id))
+    print(new_run(args.rom_id, args.run_id, story=args.story, adopt=args.adopt))
     return 0
 
 
@@ -161,6 +161,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("new-run", help="scaffold a run folder with default rules")
     p.add_argument("rom_id")
     p.add_argument("run_id")
+    p.add_argument("--story", default=None, help="story id (default: the run id)")
+    p.add_argument("--adopt", action="store_true", help="add run.json to an existing run folder")
     p.set_defaults(func=cmd_new_run)
 
     return parser
