@@ -137,8 +137,6 @@ def test_phase_from_signatures():
     assert read_battle(busy, pr, Tables()).phase == "busy" and busy.trips == 1
     q = "Hotwings is trying to learn Ember.\nBut Hotwings can't learn more than four moves!\nDelete a move to make room for Ember?"
     assert read_battle(Fake(ctrl=0x080666D1, text=q), pr, Tables()).phase == "prompt"
-    pr.battle_signatures["yes_no"] = 0x08123457
-    assert read_battle(Fake(ctrl=0x08123457), pr, Tables()).phase == "prompt"
     assert read_battle(Fake(ctrl=ACT, text=q), pr, Tables()).phase == "action_menu"
     c = Fake(cb2=OVER, ctrl=ACT)
     assert read_battle(c, pr, Tables(), was_in_battle=True).phase == "ended"
@@ -159,3 +157,15 @@ def test_trainer_flag_when_profile_has_it():
     c = Fake()
     c.mem[0x02000900] = struct.pack("<I", 8)
     assert read_battle(c, pr, Tables()).is_trainer is True
+
+
+def test_idle_controller_with_text_is_busy_and_with_question_is_prompt():
+    """Recorded live (Seaglass, 2026-11-18): the controller idles at 0x0805CC2D both on text pages ("Wild Lotad used
+    Growl!", "Aargh! Almost had it!", the Pokedex page) and on the nickname yes/no. Only the text tells them apart."""
+    pr = profile()
+    pr.battle_signatures["yes_no"] = 0x0805CC2D
+    for t in ("Wild Lotad used\nGrowl!", "Aargh!\nAlmost had it!", "Wild Lotad fainted!", "Can't escape!",
+              "Lotad's data was\nadded to the POKéDEX.\n"):
+        assert read_battle(Fake(ctrl=0x0805CC2D, text=t), pr, Tables()).phase == "busy", t
+    q = "Give a nickname to the\ncaptured Lotad?"
+    assert read_battle(Fake(ctrl=0x0805CC2D, text=q), pr, Tables()).phase == "prompt"

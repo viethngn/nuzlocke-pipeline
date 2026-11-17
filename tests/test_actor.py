@@ -470,3 +470,15 @@ def test_failed_call_keeps_its_hits_for_the_next_call():
     a._res(a._begin({}), "failed", "timeout", {})
     r = a._res(a._begin({}), "done", "turn", {})
     assert r["new_events"][0]["hits"][0]["move"] == "EMBER"
+
+
+def test_text_pages_on_the_idle_controller_are_not_prompts():
+    """The controller idles on the same function (the yes/no signature) between text pages; recorded live."""
+    n = simple_turn()
+    n["t1"] = {"ctrl": "yesno", "text": "HOTWINGS used Ember!", "on": {"A": "t2"}}
+    n["t2"] = {"ctrl": "yesno", "text": "Wild Wurmple fainted!", "on": {"A": "t3"}}
+    n["t3"] = {"ctrl": "yesno", "text": "Can't escape!", "on": {"A": "act2"}}
+    f, a = mk(n, yes_no=True)
+    r = a.battle_turn({"move": 0})
+    assert (r["status"], r["reason"]) == ("done", "turn"), r
+    assert f.keys()[-3:] == ["A", "A", "A"] and "B" not in f.keys() and not f.unexpected
