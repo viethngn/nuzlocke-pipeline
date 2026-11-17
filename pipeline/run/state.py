@@ -1,0 +1,73 @@
+"""state.json: atomic snapshot of the live run for the UI and the comic writer."""
+
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+from pathlib import Path
+
+
+def write_state(dir, snapshot: dict) -> None:
+    d = Path(dir)
+    d.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=d, prefix=".state-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(snapshot, f, indent=1, ensure_ascii=False)
+            f.write("\n")
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, d / "state.json")
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
+def _name(fn, i):
+    try:
+        return fn(i).name
+    except Exception:
+        return None
+
+
+def _mon(m, tables) -> dict:
+    if isinstance(m, dict):
+        return {"bad_checksum": True}
+    moves = [{"id": mv, "name": _name(tables.move, mv), "pp": pp}
+             for mv, pp in zip(m.moves, m.pp) if mv]
+    return {"species": m.species, "species_name": _name(tables.species, m.species),
+            "nickname": m.nickname, "level": m.level, "hp": m.hp, "max_hp": m.max_hp,
+            "status": m.status, "moves": moves}
+
+
+def snapshot_from(state, profile, tables, extracted, goal, last_event_id) -> dict:
+    """`extracted` = {"bosses": bosses.json, "areas": areas.json}.
+
+    badges and money come from `state.badges` / `state.money` when the reader provides them,
+    else null (the reader does not expose them yet); level_cap is null when badges is null.
+    """
+    badges = getattr(state, "badges", None)
+    money = getattr(state, "money", None)
+    segs = (extracted.get("bosses") or {}).get("segments") or []
+    cap = None
+    if badges is not None and segs:
+        cap = segs[min(max(badges, 0), len(segs) - 1)].get("cap")
+    key = f"{state.map_group}.{state.map_num}"
+    area = next((a for a in (extracted.get("areas") or {}).get("areas") or []
+                 if key in a.get("maps", [])), None)
+    return {
+        "frame": state.frame,
+        "mode": state.mode,
+        "map": [state.map_group, state.map_num],
+        "area": area["id"] if area else None,
+        "area_name": area.get("name") if area else None,
+        "pos": [state.x, state.y],
+        "party": [_mon(m, tables) for m in state.party],
+        "badges": badges,
+        "money": money,
+        "goal": goal,
+        "level_cap": cap,
+        "last_event_id": last_event_id,
+    }
