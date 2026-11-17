@@ -33,11 +33,14 @@ def step_reach(ctx) -> None:
     write_json(ctx.rom_id, "areas", doc)
     changed = [a for a in areas if a["segment_basis"] == "reach" and a["first_segment_reach"] != a["first_segment"]]
     ctx.report.table("reach", {
-        "areas": len(areas), "on reach": len(areas) - len(out["on_levels"]),
-        "on level basis (no path)": len(out["on_levels"]), "first segment changed": len(changed),
+        "areas": len(areas), "on reach (free pass or earlier story path)": len(areas) - len(out["on_levels"]) - len(out["reach_levels"]),
+        "on level basis (no path)": len(out["on_levels"]),
+        "on reach+levels (story edges only)": len(out["reach_levels"]), "first segment changed": len(changed),
         "nodes reached": len(r.node_seg), "of": len(graph.nodes),
         "moves usable from segment": ", ".join(f"{m} {s}" for m, s in sorted(r.usable_seg.items())),
         "evidence": [evidence,
+                     "two passes: free (script_warp and flag_clear edges closed) and story (open); an area reachable only through "
+                     "story edges gets max(story segment, level estimate) (basis reach+levels); the earlier candidate wins",
                      "gates: a move is open from the segment where its badge is owned and its HM item is "
                      "obtainable on a map reachable by then; ledge, water-to-land and flag_clear edges are open "
                      "(story flags are not simulated: a flag_clear edge may be a harmless NPC or a story blocker)",

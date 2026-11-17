@@ -32495,11 +32495,33 @@
   {
    "from": "0.0:3",
    "to": "8.0:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "0.0"
+  },
+  {
+   "from": "0.0:3",
+   "to": "8.0:0",
    "kind": "warp",
    "gate": null,
    "at": [
     7,
     5
+   ],
+   "map": "0.0"
+  },
+  {
+   "from": "0.0:3",
+   "to": "8.1:8",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
    ],
    "map": "0.0"
   },
@@ -32623,6 +32645,17 @@
     28
    ],
    "map": "0.0"
+  },
+  {
+   "from": "0.1:0",
+   "to": "0.15:5",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    20,
+    20
+   ],
+   "map": "0.1"
   },
   {
    "from": "0.1:0",
@@ -33177,6 +33210,17 @@
   {
    "from": "0.1:8",
    "to": "9.9:1",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    28,
+    13
+   ],
+   "map": "0.1"
+  },
+  {
+   "from": "0.1:8",
+   "to": "9.9:1",
    "kind": "warp",
    "gate": null,
    "at": [
@@ -33545,6 +33589,17 @@
    "at": [
     26,
     46
+   ],
+   "map": "0.3"
+  },
+  {
+   "from": "0.3:1",
+   "to": "11.2:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    30,
+    10
    ],
    "map": "0.3"
   },
@@ -35035,6 +35090,17 @@
   },
   {
    "from": "0.7:10",
+   "to": "0.7:13",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "0.7"
+  },
+  {
+   "from": "0.7:10",
    "to": "0.7:32",
    "kind": "gate",
    "gate": "flag_clear:816",
@@ -35052,6 +35118,17 @@
    "at": [
     19,
     36
+   ],
+   "map": "0.7"
+  },
+  {
+   "from": "0.7:10",
+   "to": "0.7:43",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
    ],
    "map": "0.7"
   },
@@ -35129,6 +35206,17 @@
    "at": [
     9,
     26
+   ],
+   "map": "0.7"
+  },
+  {
+   "from": "0.7:10",
+   "to": "24.37:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    20,
+    36
    ],
    "map": "0.7"
   },
@@ -35321,6 +35409,17 @@
   },
   {
    "from": "0.7:47",
+   "to": "0.7:47",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    29,
+    33
+   ],
+   "map": "0.7"
+  },
+  {
+   "from": "0.7:47",
    "to": "0.7:68",
    "kind": "gate",
    "gate": "flag_clear:826",
@@ -35415,6 +35514,17 @@
    "at": [
     31,
     32
+   ],
+   "map": "0.7"
+  },
+  {
+   "from": "0.7:68",
+   "to": "0.7:47",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    31,
+    33
    ],
    "map": "0.7"
   },
@@ -35575,6 +35685,17 @@
   {
    "from": "0.9:0",
    "to": "1.0:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "0.9"
+  },
+  {
+   "from": "0.9:0",
+   "to": "1.0:0",
    "kind": "warp",
    "gate": null,
    "at": [
@@ -35586,11 +35707,33 @@
   {
    "from": "0.9:0",
    "to": "1.2:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "0.9"
+  },
+  {
+   "from": "0.9:0",
+   "to": "1.2:0",
    "kind": "warp",
    "gate": null,
    "at": [
     14,
     8
+   ],
+   "map": "0.9"
+  },
+  {
+   "from": "0.9:0",
+   "to": "1.4:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
    ],
    "map": "0.9"
   },
@@ -35756,6 +35899,17 @@
    "at": [
     24,
     14
+   ],
+   "map": "0.11"
+  },
+  {
+   "from": "0.11:0",
+   "to": "17.0:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    12,
+    9
    ],
    "map": "0.11"
   },
@@ -36333,6 +36487,17 @@
   },
   {
    "from": "0.15:5",
+   "to": "0.15:5",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "0.15"
+  },
+  {
+   "from": "0.15:5",
    "to": "0.15:7",
    "kind": "gate",
    "gate": "flag_clear:648",
@@ -36372,6 +36537,28 @@
    "at": [
     25,
     14
+   ],
+   "map": "0.15"
+  },
+  {
+   "from": "0.15:5",
+   "to": "0.1:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    25,
+    21
+   ],
+   "map": "0.15"
+  },
+  {
+   "from": "0.15:5",
+   "to": "0.57:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    24,
+    13
    ],
    "map": "0.15"
   },
@@ -36504,6 +36691,17 @@
    "at": [
     10,
     19
+   ],
+   "map": "0.16"
+  },
+  {
+   "from": "0.16:0",
+   "to": "1.4:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    7,
+    14
    ],
    "map": "0.16"
   },
@@ -48136,6 +48334,17 @@
   },
   {
    "from": "0.57:0",
+   "to": "0.15:5",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    4,
+    12
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:0",
    "to": "0.57:1",
    "kind": "gate",
    "gate": null,
@@ -50546,6 +50755,17 @@
   {
    "from": "1.0:0",
    "to": "1.1:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "1.0"
+  },
+  {
+   "from": "1.0:0",
+   "to": "1.1:0",
    "kind": "warp",
    "gate": null,
    "at": [
@@ -50650,6 +50870,17 @@
    "at": [
     9,
     6
+   ],
+   "map": "1.2"
+  },
+  {
+   "from": "1.2:0",
+   "to": "1.3:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
    ],
    "map": "1.2"
   },
@@ -50821,11 +51052,33 @@
   {
    "from": "2.3:2",
    "to": "25.60:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    6,
+    2
+   ],
+   "map": "2.3"
+  },
+  {
+   "from": "2.3:2",
+   "to": "25.60:0",
    "kind": "warp",
    "gate": null,
    "at": [
     5,
     1
+   ],
+   "map": "2.3"
+  },
+  {
+   "from": "2.3:3",
+   "to": "25.24:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    10,
+    2
    ],
    "map": "2.3"
   },
@@ -50837,6 +51090,17 @@
    "at": [
     9,
     1
+   ],
+   "map": "2.3"
+  },
+  {
+   "from": "2.3:3",
+   "to": "25.27:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    10,
+    2
    ],
    "map": "2.3"
   },
@@ -50931,11 +51195,33 @@
   {
    "from": "3.2:2",
    "to": "25.60:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    6,
+    2
+   ],
+   "map": "3.2"
+  },
+  {
+   "from": "3.2:2",
+   "to": "25.60:0",
    "kind": "warp",
    "gate": null,
    "at": [
     5,
     1
+   ],
+   "map": "3.2"
+  },
+  {
+   "from": "3.2:3",
+   "to": "25.24:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    10,
+    2
    ],
    "map": "3.2"
   },
@@ -50947,6 +51233,17 @@
    "at": [
     9,
     1
+   ],
+   "map": "3.2"
+  },
+  {
+   "from": "3.2:3",
+   "to": "25.27:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    10,
+    2
    ],
    "map": "3.2"
   },
@@ -51767,11 +52064,33 @@
   {
    "from": "4.6:2",
    "to": "25.60:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    6,
+    2
+   ],
+   "map": "4.6"
+  },
+  {
+   "from": "4.6:2",
+   "to": "25.60:0",
    "kind": "warp",
    "gate": null,
    "at": [
     5,
     1
+   ],
+   "map": "4.6"
+  },
+  {
+   "from": "4.6:3",
+   "to": "25.24:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    10,
+    2
    ],
    "map": "4.6"
   },
@@ -51783,6 +52102,17 @@
    "at": [
     9,
     1
+   ],
+   "map": "4.6"
+  },
+  {
+   "from": "4.6:3",
+   "to": "25.27:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    10,
+    2
    ],
    "map": "4.6"
   },
@@ -51842,6 +52172,39 @@
    "map": "5.1"
   },
   {
+   "from": "5.1:0",
+   "to": "5.2:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    6,
+    5
+   ],
+   "map": "5.1"
+  },
+  {
+   "from": "5.2:0",
+   "to": "5.3:1",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "5.2"
+  },
+  {
+   "from": "5.3:1",
+   "to": "5.1:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "5.3"
+  },
+  {
    "from": "5.4:0",
    "to": "0.13:9",
    "kind": "warp",
@@ -51888,11 +52251,33 @@
   {
    "from": "5.5:2",
    "to": "25.60:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    6,
+    2
+   ],
+   "map": "5.5"
+  },
+  {
+   "from": "5.5:2",
+   "to": "25.60:0",
    "kind": "warp",
    "gate": null,
    "at": [
     5,
     1
+   ],
+   "map": "5.5"
+  },
+  {
+   "from": "5.5:3",
+   "to": "25.24:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    10,
+    2
    ],
    "map": "5.5"
   },
@@ -51904,6 +52289,17 @@
    "at": [
     9,
     1
+   ],
+   "map": "5.5"
+  },
+  {
+   "from": "5.5:3",
+   "to": "25.27:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    10,
+    2
    ],
    "map": "5.5"
   },
@@ -51972,6 +52368,39 @@
     9
    ],
    "map": "6.0"
+  },
+  {
+   "from": "6.0:0",
+   "to": "6.1:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    6,
+    5
+   ],
+   "map": "6.0"
+  },
+  {
+   "from": "6.1:0",
+   "to": "6.2:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "6.1"
+  },
+  {
+   "from": "6.2:0",
+   "to": "6.0:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "6.2"
   },
   {
    "from": "6.3:1",
@@ -52042,11 +52471,33 @@
   {
    "from": "6.5:2",
    "to": "25.60:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    6,
+    2
+   ],
+   "map": "6.5"
+  },
+  {
+   "from": "6.5:2",
+   "to": "25.60:0",
    "kind": "warp",
    "gate": null,
    "at": [
     5,
     1
+   ],
+   "map": "6.5"
+  },
+  {
+   "from": "6.5:3",
+   "to": "25.24:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    10,
+    2
    ],
    "map": "6.5"
   },
@@ -52058,6 +52509,17 @@
    "at": [
     9,
     1
+   ],
+   "map": "6.5"
+  },
+  {
+   "from": "6.5:3",
+   "to": "25.27:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    10,
+    2
    ],
    "map": "6.5"
   },
@@ -52196,11 +52658,33 @@
   {
    "from": "7.1:2",
    "to": "25.60:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    6,
+    2
+   ],
+   "map": "7.1"
+  },
+  {
+   "from": "7.1:2",
+   "to": "25.60:0",
    "kind": "warp",
    "gate": null,
    "at": [
     5,
     1
+   ],
+   "map": "7.1"
+  },
+  {
+   "from": "7.1:3",
+   "to": "25.24:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    10,
+    2
    ],
    "map": "7.1"
   },
@@ -52212,6 +52696,17 @@
    "at": [
     9,
     1
+   ],
+   "map": "7.1"
+  },
+  {
+   "from": "7.1:3",
+   "to": "25.27:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    10,
+    2
    ],
    "map": "7.1"
   },
@@ -52346,6 +52841,17 @@
     7
    ],
    "map": "8.0"
+  },
+  {
+   "from": "8.1:0",
+   "to": "0.0:3",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    4,
+    2
+   ],
+   "map": "8.1"
   },
   {
    "from": "8.1:0",
@@ -52856,11 +53362,33 @@
   {
    "from": "8.5:2",
    "to": "25.60:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    6,
+    2
+   ],
+   "map": "8.5"
+  },
+  {
+   "from": "8.5:2",
+   "to": "25.60:0",
    "kind": "warp",
    "gate": null,
    "at": [
     5,
     1
+   ],
+   "map": "8.5"
+  },
+  {
+   "from": "8.5:3",
+   "to": "25.24:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    10,
+    2
    ],
    "map": "8.5"
   },
@@ -52872,6 +53400,17 @@
    "at": [
     9,
     1
+   ],
+   "map": "8.5"
+  },
+  {
+   "from": "8.5:3",
+   "to": "25.27:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    10,
+    2
    ],
    "map": "8.5"
   },
@@ -52962,6 +53501,72 @@
     9
    ],
    "map": "9.2"
+  },
+  {
+   "from": "9.2:0",
+   "to": "9.3:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    6,
+    5
+   ],
+   "map": "9.2"
+  },
+  {
+   "from": "9.3:0",
+   "to": "9.2:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "9.3"
+  },
+  {
+   "from": "9.3:0",
+   "to": "9.3:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "9.3"
+  },
+  {
+   "from": "9.3:0",
+   "to": "9.4:1",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "9.3"
+  },
+  {
+   "from": "9.4:1",
+   "to": "9.2:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "9.4"
+  },
+  {
+   "from": "9.4:1",
+   "to": "9.3:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "9.4"
   },
   {
    "from": "9.5:0",
@@ -53074,6 +53679,39 @@
    "map": "9.9"
   },
   {
+   "from": "9.9:1",
+   "to": "0.5:11",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    8,
+    10
+   ],
+   "map": "9.9"
+  },
+  {
+   "from": "9.9:1",
+   "to": "25.41:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    8,
+    10
+   ],
+   "map": "9.9"
+  },
+  {
+   "from": "9.9:1",
+   "to": "26.4:51",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    8,
+    10
+   ],
+   "map": "9.9"
+  },
+  {
    "from": "9.10:0",
    "to": "0.1:0",
    "kind": "warp",
@@ -53142,11 +53780,33 @@
   {
    "from": "9.12:2",
    "to": "25.60:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    6,
+    2
+   ],
+   "map": "9.12"
+  },
+  {
+   "from": "9.12:2",
+   "to": "25.60:0",
    "kind": "warp",
    "gate": null,
    "at": [
     5,
     1
+   ],
+   "map": "9.12"
+  },
+  {
+   "from": "9.12:3",
+   "to": "25.24:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    10,
+    2
    ],
    "map": "9.12"
   },
@@ -53158,6 +53818,17 @@
    "at": [
     9,
     1
+   ],
+   "map": "9.12"
+  },
+  {
+   "from": "9.12:3",
+   "to": "25.27:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    10,
+    2
    ],
    "map": "9.12"
   },
@@ -53340,11 +54011,33 @@
   {
    "from": "10.6:2",
    "to": "25.60:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    6,
+    2
+   ],
+   "map": "10.6"
+  },
+  {
+   "from": "10.6:2",
+   "to": "25.60:0",
    "kind": "warp",
    "gate": null,
    "at": [
     5,
     1
+   ],
+   "map": "10.6"
+  },
+  {
+   "from": "10.6:3",
+   "to": "25.24:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    10,
+    2
    ],
    "map": "10.6"
   },
@@ -53356,6 +54049,17 @@
    "at": [
     9,
     1
+   ],
+   "map": "10.6"
+  },
+  {
+   "from": "10.6:3",
+   "to": "25.27:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    10,
+    2
    ],
    "map": "10.6"
   },
@@ -53538,11 +54242,33 @@
   {
    "from": "11.6:2",
    "to": "25.60:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    6,
+    2
+   ],
+   "map": "11.6"
+  },
+  {
+   "from": "11.6:2",
+   "to": "25.60:0",
    "kind": "warp",
    "gate": null,
    "at": [
     5,
     1
+   ],
+   "map": "11.6"
+  },
+  {
+   "from": "11.6:3",
+   "to": "25.24:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    10,
+    2
    ],
    "map": "11.6"
   },
@@ -53554,6 +54280,17 @@
    "at": [
     9,
     1
+   ],
+   "map": "11.6"
+  },
+  {
+   "from": "11.6:3",
+   "to": "25.27:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    10,
+    2
    ],
    "map": "11.6"
   },
@@ -53912,11 +54649,33 @@
   {
    "from": "12.3:2",
    "to": "25.60:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    6,
+    2
+   ],
+   "map": "12.3"
+  },
+  {
+   "from": "12.3:2",
+   "to": "25.60:0",
    "kind": "warp",
    "gate": null,
    "at": [
     5,
     1
+   ],
+   "map": "12.3"
+  },
+  {
+   "from": "12.3:3",
+   "to": "25.24:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    10,
+    2
    ],
    "map": "12.3"
   },
@@ -53928,6 +54687,17 @@
    "at": [
     9,
     1
+   ],
+   "map": "12.3"
+  },
+  {
+   "from": "12.3:3",
+   "to": "25.27:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    10,
+    2
    ],
    "map": "12.3"
   },
@@ -54132,6 +54902,17 @@
   {
    "from": "13.2:0",
    "to": "13.3:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    16,
+    2
+   ],
+   "map": "13.2"
+  },
+  {
+   "from": "13.2:0",
+   "to": "13.3:0",
    "kind": "warp",
    "gate": null,
    "at": [
@@ -54319,11 +55100,33 @@
   {
    "from": "13.7:2",
    "to": "25.60:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    6,
+    2
+   ],
+   "map": "13.7"
+  },
+  {
+   "from": "13.7:2",
+   "to": "25.60:0",
    "kind": "warp",
    "gate": null,
    "at": [
     5,
     1
+   ],
+   "map": "13.7"
+  },
+  {
+   "from": "13.7:3",
+   "to": "25.24:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    10,
+    2
    ],
    "map": "13.7"
   },
@@ -54335,6 +55138,17 @@
    "at": [
     9,
     1
+   ],
+   "map": "13.7"
+  },
+  {
+   "from": "13.7:3",
+   "to": "25.27:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    10,
+    2
    ],
    "map": "13.7"
   },
@@ -54401,6 +55215,72 @@
    "at": [
     12,
     14
+   ],
+   "map": "13.10"
+  },
+  {
+   "from": "13.10:1",
+   "to": "25.41:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    8,
+    10
+   ],
+   "map": "13.10"
+  },
+  {
+   "from": "13.10:1",
+   "to": "26.4:51",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    8,
+    10
+   ],
+   "map": "13.10"
+  },
+  {
+   "from": "13.10:1",
+   "to": "26.56:3",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    8,
+    10
+   ],
+   "map": "13.10"
+  },
+  {
+   "from": "13.10:1",
+   "to": "26.59:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    8,
+    10
+   ],
+   "map": "13.10"
+  },
+  {
+   "from": "13.10:1",
+   "to": "26.67:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    8,
+    10
+   ],
+   "map": "13.10"
+  },
+  {
+   "from": "13.10:1",
+   "to": "26.9:2",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    8,
+    10
    ],
    "map": "13.10"
   },
@@ -54725,6 +55605,17 @@
   },
   {
    "from": "14.0:2",
+   "to": "14.0:6",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    21,
+    6
+   ],
+   "map": "14.0"
+  },
+  {
+   "from": "14.0:2",
    "to": "14.0:7",
    "kind": "warp",
    "gate": null,
@@ -54946,11 +55837,33 @@
   {
    "from": "14.4:2",
    "to": "25.60:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    6,
+    2
+   ],
+   "map": "14.4"
+  },
+  {
+   "from": "14.4:2",
+   "to": "25.60:0",
    "kind": "warp",
    "gate": null,
    "at": [
     5,
     1
+   ],
+   "map": "14.4"
+  },
+  {
+   "from": "14.4:3",
+   "to": "25.24:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    10,
+    2
    ],
    "map": "14.4"
   },
@@ -54962,6 +55875,17 @@
    "at": [
     9,
     1
+   ],
+   "map": "14.4"
+  },
+  {
+   "from": "14.4:3",
+   "to": "25.27:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    10,
+    2
    ],
    "map": "14.4"
   },
@@ -55197,6 +56121,17 @@
    "map": "14.10"
   },
   {
+   "from": "14.10:4",
+   "to": "14.9:2",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "14.10"
+  },
+  {
    "from": "14.10:5",
    "to": "14.10:4",
    "kind": "gate",
@@ -55320,11 +56255,33 @@
   {
    "from": "15.3:2",
    "to": "25.60:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    6,
+    2
+   ],
+   "map": "15.3"
+  },
+  {
+   "from": "15.3:2",
+   "to": "25.60:0",
    "kind": "warp",
    "gate": null,
    "at": [
     5,
     1
+   ],
+   "map": "15.3"
+  },
+  {
+   "from": "15.3:3",
+   "to": "25.24:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    10,
+    2
    ],
    "map": "15.3"
   },
@@ -55336,6 +56293,17 @@
    "at": [
     9,
     1
+   ],
+   "map": "15.3"
+  },
+  {
+   "from": "15.3:3",
+   "to": "25.27:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    10,
+    2
    ],
    "map": "15.3"
   },
@@ -55540,6 +56508,17 @@
   {
    "from": "15.13:0",
    "to": "15.14:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    6,
+    4
+   ],
+   "map": "15.13"
+  },
+  {
+   "from": "15.13:0",
+   "to": "15.14:0",
    "kind": "warp",
    "gate": null,
    "at": [
@@ -55547,6 +56526,17 @@
     1
    ],
    "map": "15.13"
+  },
+  {
+   "from": "15.14:0",
+   "to": "15.13:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "15.14"
   },
   {
    "from": "15.14:0",
@@ -55646,6 +56636,17 @@
     2
    ],
    "map": "16.3"
+  },
+  {
+   "from": "16.4:0",
+   "to": "16.11:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "16.4"
   },
   {
    "from": "16.4:0",
@@ -55969,11 +56970,33 @@
   {
    "from": "16.13:2",
    "to": "25.60:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    6,
+    2
+   ],
+   "map": "16.13"
+  },
+  {
+   "from": "16.13:2",
+   "to": "25.60:0",
    "kind": "warp",
    "gate": null,
    "at": [
     5,
     1
+   ],
+   "map": "16.13"
+  },
+  {
+   "from": "16.13:3",
+   "to": "25.24:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    10,
+    2
    ],
    "map": "16.13"
   },
@@ -55985,6 +57008,17 @@
    "at": [
     9,
     1
+   ],
+   "map": "16.13"
+  },
+  {
+   "from": "16.13:3",
+   "to": "25.27:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    10,
+    2
    ],
    "map": "16.13"
   },
@@ -56013,11 +57047,33 @@
   {
    "from": "16.14:2",
    "to": "25.60:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    6,
+    2
+   ],
+   "map": "16.14"
+  },
+  {
+   "from": "16.14:2",
+   "to": "25.60:0",
    "kind": "warp",
    "gate": null,
    "at": [
     5,
     1
+   ],
+   "map": "16.14"
+  },
+  {
+   "from": "16.14:3",
+   "to": "25.24:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    10,
+    2
    ],
    "map": "16.14"
   },
@@ -56031,6 +57087,28 @@
     1
    ],
    "map": "16.14"
+  },
+  {
+   "from": "16.14:3",
+   "to": "25.27:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    10,
+    2
+   ],
+   "map": "16.14"
+  },
+  {
+   "from": "17.0:0",
+   "to": "0.19:8",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    5,
+    3
+   ],
+   "map": "17.0"
   },
   {
    "from": "17.0:0",
@@ -56315,6 +57393,17 @@
    "at": [
     15,
     13
+   ],
+   "map": "23.0"
+  },
+  {
+   "from": "23.0:0",
+   "to": "26.3:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    8,
+    4
    ],
    "map": "23.0"
   },
@@ -60302,6 +61391,17 @@
   },
   {
    "from": "24.36:0",
+   "to": "0.43:28",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    17,
+    42
+   ],
+   "map": "24.36"
+  },
+  {
+   "from": "24.36:0",
    "to": "24.35:1",
    "kind": "warp",
    "gate": null,
@@ -63866,6 +64966,17 @@
   },
   {
    "from": "24.97:2",
+   "to": "0.26:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    5,
+    4
+   ],
+   "map": "24.97"
+  },
+  {
+   "from": "24.97:2",
    "to": "24.97:1",
    "kind": "gate",
    "gate": "rock_smash",
@@ -64041,6 +65152,83 @@
    "map": "25.7"
   },
   {
+   "from": "25.28:1",
+   "to": "13.4:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "25.28"
+  },
+  {
+   "from": "25.35:1",
+   "to": "13.4:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "25.35"
+  },
+  {
+   "from": "25.36:1",
+   "to": "13.4:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "25.36"
+  },
+  {
+   "from": "25.37:1",
+   "to": "13.4:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "25.37"
+  },
+  {
+   "from": "25.38:1",
+   "to": "13.4:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "25.38"
+  },
+  {
+   "from": "25.39:1",
+   "to": "13.4:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "25.39"
+  },
+  {
+   "from": "25.41:0",
+   "to": "13.10:1",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    1,
+    11
+   ],
+   "map": "25.41"
+  },
+  {
    "from": "25.41:0",
    "to": "25.42:0",
    "kind": "warp",
@@ -64136,6 +65324,17 @@
    "at": [
     13,
     9
+   ],
+   "map": "25.41"
+  },
+  {
+   "from": "25.41:0",
+   "to": "9.9:1",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    1,
+    11
    ],
    "map": "25.41"
   },
@@ -64600,6 +65799,17 @@
     37
    ],
    "map": "26.2"
+  },
+  {
+   "from": "26.3:0",
+   "to": "23.0:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    32,
+    34
+   ],
+   "map": "26.3"
   },
   {
    "from": "26.3:0",
@@ -65263,12 +66473,34 @@
   },
   {
    "from": "26.4:51",
+   "to": "13.10:1",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    19,
+    68
+   ],
+   "map": "26.4"
+  },
+  {
+   "from": "26.4:51",
    "to": "26.50:0",
    "kind": "warp",
    "gate": null,
    "at": [
     26,
     65
+   ],
+   "map": "26.4"
+  },
+  {
+   "from": "26.4:51",
+   "to": "9.9:1",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    19,
+    68
    ],
    "map": "26.4"
   },
@@ -65362,6 +66594,17 @@
   },
   {
    "from": "26.5:0",
+   "to": "26.6:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    6,
+    5
+   ],
+   "map": "26.5"
+  },
+  {
+   "from": "26.5:0",
    "to": "26.8:0",
    "kind": "warp",
    "gate": null,
@@ -65370,6 +66613,39 @@
     1
    ],
    "map": "26.5"
+  },
+  {
+   "from": "26.6:0",
+   "to": "26.16:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "26.6"
+  },
+  {
+   "from": "26.7:0",
+   "to": "26.8:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "26.7"
+  },
+  {
+   "from": "26.8:0",
+   "to": "26.5:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "26.8"
   },
   {
    "from": "26.8:0",
@@ -65392,6 +66668,17 @@
     8
    ],
    "map": "26.8"
+  },
+  {
+   "from": "26.9:2",
+   "to": "13.10:1",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    13,
+    23
+   ],
+   "map": "26.9"
   },
   {
    "from": "26.9:2",
@@ -66670,6 +67957,83 @@
    "map": "26.14"
   },
   {
+   "from": "26.15:0",
+   "to": "26.15:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    2,
+    10
+   ],
+   "map": "26.15"
+  },
+  {
+   "from": "26.15:0",
+   "to": "26.5:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    11,
+    2
+   ],
+   "map": "26.15"
+  },
+  {
+   "from": "26.15:0",
+   "to": "26.6:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "26.15"
+  },
+  {
+   "from": "26.16:0",
+   "to": "26.17:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "26.16"
+  },
+  {
+   "from": "26.16:0",
+   "to": "26.8:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "26.16"
+  },
+  {
+   "from": "26.17:0",
+   "to": "26.5:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "26.17"
+  },
+  {
+   "from": "26.18:0",
+   "to": "26.19:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    5,
+    10
+   ],
+   "map": "26.18"
+  },
+  {
    "from": "26.18:0",
    "to": "26.4:26",
    "kind": "warp",
@@ -66692,6 +68056,61 @@
    "map": "26.18"
   },
   {
+   "from": "26.19:0",
+   "to": "26.20:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "26.19"
+  },
+  {
+   "from": "26.20:0",
+   "to": "26.18:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "26.20"
+  },
+  {
+   "from": "26.20:0",
+   "to": "26.21:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "26.20"
+  },
+  {
+   "from": "26.21:0",
+   "to": "26.18:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "26.21"
+  },
+  {
+   "from": "26.21:0",
+   "to": "26.20:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "26.21"
+  },
+  {
    "from": "26.22:0",
    "to": "26.14:29",
    "kind": "warp",
@@ -66710,6 +68129,17 @@
    "at": [
     13,
     11
+   ],
+   "map": "26.22"
+  },
+  {
+   "from": "26.22:0",
+   "to": "26.23:3",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    5,
+    6
    ],
    "map": "26.22"
   },
@@ -66836,6 +68266,17 @@
   },
   {
    "from": "26.24:4",
+   "to": "26.22:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "26.24"
+  },
+  {
+   "from": "26.24:4",
    "to": "26.24:5",
    "kind": "gate",
    "gate": "surf",
@@ -66956,6 +68397,39 @@
    "map": "26.25"
   },
   {
+   "from": "26.25:0",
+   "to": "26.26:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    7,
+    12
+   ],
+   "map": "26.25"
+  },
+  {
+   "from": "26.26:0",
+   "to": "26.25:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "26.26"
+  },
+  {
+   "from": "26.27:1",
+   "to": "26.25:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    17,
+    11
+   ],
+   "map": "26.27"
+  },
+  {
    "from": "26.28:1",
    "to": "26.14:29",
    "kind": "warp",
@@ -66965,6 +68439,50 @@
     12
    ],
    "map": "26.28"
+  },
+  {
+   "from": "26.28:1",
+   "to": "26.29:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    7,
+    7
+   ],
+   "map": "26.28"
+  },
+  {
+   "from": "26.29:0",
+   "to": "26.30:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "26.29"
+  },
+  {
+   "from": "26.30:0",
+   "to": "26.28:1",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "26.30"
+  },
+  {
+   "from": "26.31:1",
+   "to": "26.32:1",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    4,
+    7
+   ],
+   "map": "26.31"
   },
   {
    "from": "26.31:1",
@@ -66987,6 +68505,61 @@
     11
    ],
    "map": "26.31"
+  },
+  {
+   "from": "26.32:1",
+   "to": "26.31:1",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "26.32"
+  },
+  {
+   "from": "26.32:1",
+   "to": "26.33:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "26.32"
+  },
+  {
+   "from": "26.33:0",
+   "to": "26.31:1",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "26.33"
+  },
+  {
+   "from": "26.33:0",
+   "to": "26.32:1",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "26.33"
+  },
+  {
+   "from": "26.34:1",
+   "to": "26.35:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    5,
+    5
+   ],
+   "map": "26.34"
   },
   {
    "from": "26.34:1",
@@ -67020,6 +68593,127 @@
     12
    ],
    "map": "26.34"
+  },
+  {
+   "from": "26.35:0",
+   "to": "26.36:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "26.35"
+  },
+  {
+   "from": "26.36:0",
+   "to": "26.34:1",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    4,
+    10
+   ],
+   "map": "26.36"
+  },
+  {
+   "from": "26.36:0",
+   "to": "26.37:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    2,
+    3
+   ],
+   "map": "26.36"
+  },
+  {
+   "from": "26.36:0",
+   "to": "26.39:1",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    2,
+    3
+   ],
+   "map": "26.36"
+  },
+  {
+   "from": "26.37:0",
+   "to": "26.34:1",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "26.37"
+  },
+  {
+   "from": "26.37:0",
+   "to": "26.36:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    4,
+    3
+   ],
+   "map": "26.37"
+  },
+  {
+   "from": "26.37:0",
+   "to": "26.38:2",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    4,
+    3
+   ],
+   "map": "26.37"
+  },
+  {
+   "from": "26.38:2",
+   "to": "26.34:1",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "26.38"
+  },
+  {
+   "from": "26.39:1",
+   "to": "26.34:1",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "26.39"
+  },
+  {
+   "from": "26.39:1",
+   "to": "26.36:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    4,
+    3
+   ],
+   "map": "26.39"
+  },
+  {
+   "from": "26.39:1",
+   "to": "26.38:2",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    4,
+    3
+   ],
+   "map": "26.39"
   },
   {
    "from": "26.40:0",
@@ -67299,11 +68993,33 @@
   {
    "from": "26.54:2",
    "to": "25.60:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    6,
+    2
+   ],
+   "map": "26.54"
+  },
+  {
+   "from": "26.54:2",
+   "to": "25.60:0",
    "kind": "warp",
    "gate": null,
    "at": [
     5,
     1
+   ],
+   "map": "26.54"
+  },
+  {
+   "from": "26.54:3",
+   "to": "25.24:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    10,
+    2
    ],
    "map": "26.54"
   },
@@ -67315,6 +69031,17 @@
    "at": [
     9,
     1
+   ],
+   "map": "26.54"
+  },
+  {
+   "from": "26.54:3",
+   "to": "25.27:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    10,
+    2
    ],
    "map": "26.54"
   },
@@ -67348,6 +69075,17 @@
    "at": [
     32,
     30
+   ],
+   "map": "26.56"
+  },
+  {
+   "from": "26.56:3",
+   "to": "13.10:1",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    13,
+    39
    ],
    "map": "26.56"
   },
@@ -67419,6 +69157,17 @@
   },
   {
    "from": "26.59:0",
+   "to": "13.10:1",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    8,
+    5
+   ],
+   "map": "26.59"
+  },
+  {
+   "from": "26.59:0",
    "to": "26.58:0",
    "kind": "warp",
    "gate": null,
@@ -67430,6 +69179,17 @@
   },
   {
    "from": "26.60:0",
+   "to": "26.60:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "26.60"
+  },
+  {
+   "from": "26.60:0",
    "to": "26.61:0",
    "kind": "warp",
    "gate": null,
@@ -67438,6 +69198,17 @@
     1
    ],
    "map": "26.60"
+  },
+  {
+   "from": "26.61:0",
+   "to": "26.60:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "26.61"
   },
   {
    "from": "26.61:0",
@@ -67463,6 +69234,17 @@
   },
   {
    "from": "26.62:0",
+   "to": "26.60:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "26.62"
+  },
+  {
+   "from": "26.62:0",
    "to": "26.61:0",
    "kind": "warp",
    "gate": null,
@@ -67482,6 +69264,17 @@
     1
    ],
    "map": "26.62"
+  },
+  {
+   "from": "26.63:0",
+   "to": "26.60:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "26.63"
   },
   {
    "from": "26.63:0",
@@ -67507,6 +69300,17 @@
   },
   {
    "from": "26.64:0",
+   "to": "26.60:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "26.64"
+  },
+  {
+   "from": "26.64:0",
    "to": "26.63:0",
    "kind": "warp",
    "gate": null,
@@ -67526,6 +69330,17 @@
     1
    ],
    "map": "26.64"
+  },
+  {
+   "from": "26.65:0",
+   "to": "26.60:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "26.65"
   },
   {
    "from": "26.65:0",
@@ -67570,6 +69385,17 @@
     10
    ],
    "map": "26.66"
+  },
+  {
+   "from": "26.67:0",
+   "to": "13.10:1",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    8,
+    5
+   ],
+   "map": "26.67"
   },
   {
    "from": "26.67:0",
@@ -68036,6 +69862,17 @@
   {
    "from": "26.88:0",
    "to": "26.65:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    0,
+    0
+   ],
+   "map": "26.88"
+  },
+  {
+   "from": "26.88:0",
+   "to": "26.65:0",
    "kind": "warp",
    "gate": null,
    "at": [
@@ -68101,12 +69938,100 @@
   },
   {
    "from": "29.0:0",
+   "to": "29.10:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    5,
+    1
+   ],
+   "map": "29.0"
+  },
+  {
+   "from": "29.0:0",
+   "to": "29.3:10",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    5,
+    1
+   ],
+   "map": "29.0"
+  },
+  {
+   "from": "29.0:0",
    "to": "29.3:10",
    "kind": "warp",
    "gate": null,
    "at": [
     5,
     2
+   ],
+   "map": "29.0"
+  },
+  {
+   "from": "29.0:0",
+   "to": "29.4:3",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    5,
+    1
+   ],
+   "map": "29.0"
+  },
+  {
+   "from": "29.0:0",
+   "to": "29.5:3",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    5,
+    1
+   ],
+   "map": "29.0"
+  },
+  {
+   "from": "29.0:0",
+   "to": "29.6:4",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    5,
+    1
+   ],
+   "map": "29.0"
+  },
+  {
+   "from": "29.0:0",
+   "to": "29.7:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    5,
+    1
+   ],
+   "map": "29.0"
+  },
+  {
+   "from": "29.0:0",
+   "to": "29.8:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    5,
+    1
+   ],
+   "map": "29.0"
+  },
+  {
+   "from": "29.0:0",
+   "to": "29.9:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    5,
+    1
    ],
    "map": "29.0"
   },
@@ -68756,6 +70681,17 @@
    "at": [
     13,
     1
+   ],
+   "map": "29.7"
+  },
+  {
+   "from": "29.7:0",
+   "to": "29.7:0",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    6,
+    17
    ],
    "map": "29.7"
   },
@@ -69515,6 +71451,258 @@
     5
    ],
    "detail": "map 0.25 has 2 warps, warp id 3"
+  },
+  {
+   "map": "8.1",
+   "kind": "script_warp",
+   "reason": "destination tile in no region",
+   "at": [
+    1,
+    105
+   ],
+   "detail": "8.1 warpdoor"
+  },
+  {
+   "map": "8.1",
+   "kind": "script_warp",
+   "reason": "destination tile in no region",
+   "at": [
+    7,
+    105
+   ],
+   "detail": "8.1 warpdoor"
+  },
+  {
+   "map": "8.1",
+   "kind": "script_warp",
+   "reason": "destination tile in no region",
+   "at": [
+    1,
+    79
+   ],
+   "detail": "8.1 warpdoor"
+  },
+  {
+   "map": "8.1",
+   "kind": "script_warp",
+   "reason": "destination tile in no region",
+   "at": [
+    7,
+    79
+   ],
+   "detail": "8.1 warpdoor"
+  },
+  {
+   "map": "8.1",
+   "kind": "script_warp",
+   "reason": "destination tile in no region",
+   "at": [
+    1,
+    92
+   ],
+   "detail": "8.1 warpdoor"
+  },
+  {
+   "map": "8.1",
+   "kind": "script_warp",
+   "reason": "destination tile in no region",
+   "at": [
+    7,
+    92
+   ],
+   "detail": "8.1 warpdoor"
+  },
+  {
+   "map": "8.1",
+   "kind": "script_warp",
+   "reason": "destination tile in no region",
+   "at": [
+    7,
+    40
+   ],
+   "detail": "8.1 warpdoor"
+  },
+  {
+   "map": "8.1",
+   "kind": "script_warp",
+   "reason": "destination tile in no region",
+   "at": [
+    1,
+    53
+   ],
+   "detail": "8.1 warpdoor"
+  },
+  {
+   "map": "8.1",
+   "kind": "script_warp",
+   "reason": "destination tile in no region",
+   "at": [
+    7,
+    53
+   ],
+   "detail": "8.1 warpdoor"
+  },
+  {
+   "map": "8.1",
+   "kind": "script_warp",
+   "reason": "destination tile in no region",
+   "at": [
+    1,
+    66
+   ],
+   "detail": "8.1 warpdoor"
+  },
+  {
+   "map": "8.1",
+   "kind": "script_warp",
+   "reason": "destination tile in no region",
+   "at": [
+    7,
+    14
+   ],
+   "detail": "8.1 warpdoor"
+  },
+  {
+   "map": "8.1",
+   "kind": "script_warp",
+   "reason": "destination tile in no region",
+   "at": [
+    1,
+    27
+   ],
+   "detail": "8.1 warpdoor"
+  },
+  {
+   "map": "13.10",
+   "kind": "script_warp",
+   "reason": "destination tile in no region",
+   "at": [
+    8,
+    10
+   ],
+   "detail": "0.1 warp"
+  },
+  {
+   "map": "25.29",
+   "kind": "script_warp",
+   "reason": "no source region",
+   "at": null,
+   "detail": "warp"
+  },
+  {
+   "map": "25.29",
+   "kind": "script_warp",
+   "reason": "no source region",
+   "at": null,
+   "detail": "warp"
+  },
+  {
+   "map": "25.30",
+   "kind": "script_warp",
+   "reason": "no source region",
+   "at": null,
+   "detail": "warp"
+  },
+  {
+   "map": "25.30",
+   "kind": "script_warp",
+   "reason": "no source region",
+   "at": null,
+   "detail": "warp"
+  },
+  {
+   "map": "25.31",
+   "kind": "script_warp",
+   "reason": "no source region",
+   "at": null,
+   "detail": "warp"
+  },
+  {
+   "map": "25.31",
+   "kind": "script_warp",
+   "reason": "no source region",
+   "at": null,
+   "detail": "warp"
+  },
+  {
+   "map": "25.32",
+   "kind": "script_warp",
+   "reason": "no source region",
+   "at": null,
+   "detail": "warp"
+  },
+  {
+   "map": "25.32",
+   "kind": "script_warp",
+   "reason": "no source region",
+   "at": null,
+   "detail": "warp"
+  },
+  {
+   "map": "25.33",
+   "kind": "script_warp",
+   "reason": "no source region",
+   "at": null,
+   "detail": "warp"
+  },
+  {
+   "map": "25.33",
+   "kind": "script_warp",
+   "reason": "no source region",
+   "at": null,
+   "detail": "warp"
+  },
+  {
+   "map": "25.34",
+   "kind": "script_warp",
+   "reason": "no source region",
+   "at": null,
+   "detail": "warp"
+  },
+  {
+   "map": "25.34",
+   "kind": "script_warp",
+   "reason": "no source region",
+   "at": null,
+   "detail": "warp"
+  },
+  {
+   "map": "26.6",
+   "kind": "script_warp",
+   "reason": "destination tile in no region",
+   "at": null,
+   "detail": "26.15 warp"
+  },
+  {
+   "map": "26.6",
+   "kind": "script_warp",
+   "reason": "destination tile in no region",
+   "at": null,
+   "detail": "26.7 warp"
+  },
+  {
+   "map": "26.23",
+   "kind": "script_warp",
+   "reason": "destination tile in no region",
+   "at": null,
+   "detail": "26.24 warp"
+  },
+  {
+   "map": "26.88",
+   "kind": "script_warp",
+   "reason": "destination tile in no region",
+   "at": null,
+   "detail": "26.60 warp"
+  },
+  {
+   "map": "29.0",
+   "kind": "script_warp",
+   "reason": "destination tile in no region",
+   "at": [
+    6,
+    2
+   ],
+   "detail": "29.0 warpsilent"
   }
  ],
  "notes": {
@@ -69522,6 +71710,8 @@
   "ledge hops inside one region": 272,
   "gate clusters mixing gates": 8,
   "warps with a dynamic destination (warp id 0xFF or map 127.127)": 45,
+  "script warps": 257,
+  "script warp commands found": 287,
   "obstacle scripts": [
    {
     "script": "0x0832DFC9",

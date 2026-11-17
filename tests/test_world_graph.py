@@ -202,3 +202,16 @@ def test_connection_edges_come_in_pairs(rom_graph):
     pairs = {(e["from"], e["to"]) for e in g.edges if e["kind"] == "connection"}
     missing = [p for p in pairs if (p[1], p[0]) not in pairs]
     assert len(missing) <= 0.02 * len(pairs)
+
+
+def test_script_warp_edge_story_gated():
+    a = make_map("0.0", ["....", "...."], warps=[warp(1, 1, 0, 1, 0)])
+    b = make_map("0.1", ["..", ".."], warps=[warp(1, 0, 0, 0, 0)])
+    c = make_map("0.2", ["...", "..."])
+    sw = [{"map": "0.0", "at": [0, 0], "dest": [0, 2], "warp_id": 255, "xy": [2, 1], "cmd": "warp"},
+          {"map": "0.1", "at": None, "dest": [0, 2], "warp_id": 255, "xy": [0, 0], "cmd": "warpsilent"},
+          {"map": "0.0", "at": [0, 0], "dest": [9, 9], "warp_id": 255, "xy": [0, 0], "cmd": "warp"}]
+    g = build_graph_from_sources([a, b, c], script_warps=sw)
+    es = edges_of(g, kind="script_warp")
+    assert {(e["from"], e["to"], e["gate"]) for e in es} == {("0.0:0", "0.2:0", "story"), ("0.1:0", "0.2:0", "story")}
+    assert [(d["kind"], d["reason"]) for d in g.dropped] == [("script_warp", "bad_warp_dest")]

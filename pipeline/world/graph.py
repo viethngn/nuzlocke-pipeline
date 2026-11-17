@@ -9,9 +9,10 @@ the regions on either side of a cluster of gate cells. Story events the map data
 show (boats, scripted blockers without a flag) are not invented.
 
 Nodes   {id, map, tiles_count, kind: land|water, sample_tile}
-Edges   {from, to, kind: warp|connection|gate, gate: null|surf|cut|rock_smash|strength|
+Edges   {from, to, kind: warp|connection|gate|script_warp, gate: null|surf|cut|rock_smash|strength|
          waterfall|dive|ledge|flag_clear:<n>, at: [x, y], map}   (map = the `from` node's map)
-`gate: null` on a `gate` edge is the free step from water onto land.
+`script_warp` edges (a `warp`-family script command; gate "story") are one way: the script's
+source region to the destination warp's region. `gate: null` on a `gate` edge is the free step from water onto land.
 """
 from __future__ import annotations
 
@@ -298,7 +299,8 @@ class _Edges:
 
 
 def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str] | None = None,
-                             ignore_scripts: set[int] | None = None) -> Graph:
+                             ignore_scripts: set[int] | None = None,
+                             script_warps: list[dict] | None = None) -> Graph:
     obstacles = obstacles or {}
     ignore = ignore_scripts or set()
     by_key = {s.key: s for s in sources}
@@ -460,6 +462,38 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
                     if la != lb:
                         edges.add(nid(la), nid(lb), "gate", gate, a, s.key)
 
+    # scripted warps: `warp`-family commands in object / coord / bg / map scripts; gate "story"
+    for sw in script_warps or []:
+        s, dkey = by_key.get(sw["map"]), f"{sw['dest'][0]}.{sw['dest'][1]}"
+        dst = by_key.get(dkey)
+        if s is None or dst is None:
+            drop(sw["map"], "script_warp", "bad_warp_dest", sw.get("at"), f"no map {dkey}")
+            continue
+        r, dr = regs[s.key], regs[dkey]
+        at = sw.get("at")
+        li = r.label.get(tuple(at)) if at else None
+        if li is None and at:
+            li = next((r.label[(at[0] + dx, at[1] + dy)] for dx, dy, _b in _DIRS.values()
+                       if (at[0] + dx, at[1] + dy) in r.label), None)
+        if li is None:      # map scripts (no tile): the map's biggest land region
+            land = [i for i, reg in enumerate(r.regions) if reg["kind"] == "land"]
+            if not land:
+                drop(s.key, "script_warp", "no source region", at, sw["cmd"])
+                continue
+            li = max(land, key=lambda i: r.regions[i]["tiles"])
+        di = None
+        wid = sw.get("warp_id")
+        if wid is not None and wid != WARP_ID_NONE and wid < len(dst.md.warps):
+            dw = dst.md.warps[wid]
+            di = dr.label.get((dw.x, dw.y))
+        if di is None and sw.get("xy") is not None:
+            di = dr.label.get(tuple(sw["xy"]))
+        if di is None:
+            drop(s.key, "script_warp", "destination tile in no region", at, f"{dkey} {sw['cmd']}")
+            continue
+        edges.add(r.node_id(li), dr.node_id(di), "script_warp", "story", at or (0, 0), s.key)
+        notes["script warps"] += 1
+
     g.edges = sorted(edges.seen.values(), key=lambda e: (_mk(e["map"]), e["from"], e["to"], e["kind"],
                                                          str(e["gate"]), e["at"]))
     g.nodes.sort(key=lambda n: (_mk(n["map"]), int(n["id"].split(":")[1])))
@@ -470,6 +504,79 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
 def _mk(key: str) -> tuple[int, int]:
     a, b = key.split(".")
     return int(a), int(b)
+
+
+WARP_CMDS = {"warp", "warpsilent", "warpdoor", "warpteleport", "warpspinenter", "warpmossdeepgym",
+             "warpwhitefade"}         # (map group, map num, warp id, x, y)
+
+
+def script_warps(rom: RomImage, profile, maps) -> list[dict]:
+    """Scripted warps: every `warp`-family command reachable from a map's object, coord, bg or map
+    scripts, as {map, at: [x, y] | None, dest: [group, num], warp_id, xy, cmd, script}. Map scripts have
+    no tile (`at` None). The destination is the dest map's warp `warp_id` when valid, else the x,y."""
+    from pipeline.rom.extract import scan as S
+
+    cmds = load_cmds()
+    std = _addr(profile.rom_tables["std_scripts"]["addr"]) if "std_scripts" in profile.rom_tables else None
+    ok = lambda p, n=1: S._in_rom(rom, p, n)
+    out: list[dict] = []
+    seen: set[tuple] = set()
+
+    def entry(mk: str, at, sc: int) -> None:
+        if not ok(sc):
+            return
+        dyn = None      # the last setdynamicwarp: a following warp to MAP_DYNAMIC goes there
+        for c in walk(rom, sc, cmds, std).cmds:
+            if c.name == "setdynamicwarp" and len(c.args) >= 5:
+                dyn = c.args[:5]
+            if c.name in WARP_CMDS and len(c.args) >= 5:
+                g, n, wid, x, y = c.args[:5]
+                if (g, n) == (DYNAMIC_MAP, DYNAMIC_MAP):
+                    if dyn is None:
+                        continue
+                    g, n, wid, x, y = dyn
+                xy = None if x >= 0x8000 or y >= 0x8000 else [x, y]
+                key = (mk, tuple(at) if at else None, g, n, wid, tuple(xy) if xy else None)
+                if key not in seen:
+                    seen.add(key)
+                    out.append({"map": mk, "at": at, "dest": [g, n], "warp_id": wid, "xy": xy,
+                                "cmd": c.name, "script": f"0x{sc:08X}"})
+
+    for m in maps:
+        mk = f"{m.group}.{m.num}"
+        try:
+            if m.events_ptr and ok(m.events_ptr, 20):
+                e = m.events_ptr
+                no, _nw, nc, nb = rom.bytes_at(e, 4)
+                po, pc, pb = (rom.u32(e + S.EV_OBJ_PTR), rom.u32(e + S.EV_COORD_PTR), rom.u32(e + S.EV_BG_PTR))
+                for i in range(no if ok(po, no * S.OBJ_SIZE) else 0):
+                    a = po + i * S.OBJ_SIZE
+                    entry(mk, [S._s16(rom.u16(a + S.OBJ_X)), S._s16(rom.u16(a + S.OBJ_Y))], rom.u32(a + S.OBJ_SCRIPT))
+                for i in range(nc if ok(pc, nc * S.COORD_SIZE) else 0):
+                    a = pc + i * S.COORD_SIZE
+                    entry(mk, [S._s16(rom.u16(a + S.CO_X)), S._s16(rom.u16(a + S.CO_Y))], rom.u32(a + S.CO_SCRIPT))
+                for i in range(nb if ok(pb, nb * S.BG_SIZE) else 0):
+                    a = pb + i * S.BG_SIZE
+                    if rom.u8(a + S.BG_KIND) in S.BG_SCRIPT_KINDS:
+                        entry(mk, [S._s16(rom.u16(a + S.BG_X)), S._s16(rom.u16(a + S.BG_Y))], rom.u32(a + S.BG_UNION))
+            if m.scripts_ptr and ok(m.scripts_ptr):
+                p = m.scripts_ptr
+                for i in range(S.MS_MAX):
+                    if not ok(p + 5 * i, 5):
+                        break
+                    ty, ptr = rom.u8(p + 5 * i), rom.u32(p + 5 * i + 1)
+                    if ty == 0:
+                        break
+                    if ty in S.MS_TABLE_TYPES:
+                        for j in range(S.TABLE_MAX):
+                            if not ok(ptr + 8 * j, 8) or rom.u16(ptr + 8 * j) == 0:
+                                break
+                            entry(mk, None, rom.u32(ptr + 8 * j + 4))
+                    else:
+                        entry(mk, None, ptr)
+        except Exception:      # one unreadable map must not stop the others (the scan reports them)
+            continue
+    return out
 
 
 def build_graph(rom: RomImage, profile, maps) -> Graph:
@@ -487,7 +594,9 @@ def build_graph(rom: RomImage, profile, maps) -> Graph:
                 counts[o.script] += 1
     obstacles, evidence = obstacle_script_map(rom, profile, maps, _counts=counts)
     balls = _item_ball_scripts(rom, profile, {sc for sc in counts})
-    g = build_graph_from_sources(sources, obstacles, balls)
+    sw = script_warps(rom, profile, maps)
+    g = build_graph_from_sources(sources, obstacles, balls, sw)
+    g.notes["script warp commands found"] = len(sw)
     g.notes["obstacle scripts"] = evidence["scripts"]
     g.notes["item-ball scripts ignored as blockers"] = len(balls)
     return g

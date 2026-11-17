@@ -45,12 +45,15 @@ def _item_sources(events: list[dict]):
 
 
 def compute_reach(graph, events: list[dict], segments: list[dict], seeds: set[str],
-                  hm_badge: dict[str, int]) -> Reach:
+                  hm_badge: dict[str, int], story: bool = True) -> Reach:
+    """`story` False = the free pass: `script_warp` ("story") and `flag_clear` edges are closed."""
     last = segments[-1]["index"] if segments else 0
     nodes = {n["id"]: n for n in graph.nodes}
     adj: dict[str, list[tuple[str, frozenset[str]]]] = defaultdict(list)
     for e in graph.edges:
         if e["from"] in nodes and e["to"] in nodes:
+            if not story and (e["gate"] == "story" or str(e["gate"]).startswith("flag_clear")):
+                continue
             need = {GATE_MOVE[e["gate"]]} if e["gate"] in GATE_MOVE else set()
             if e["kind"] == "gate" and nodes[e["from"]]["kind"] == "land" and nodes[e["to"]]["kind"] == "water":
                 need.add("Surf")      # entering water from land needs Surf whatever clears the shore cell
@@ -130,12 +133,35 @@ def _method_seg(method: str, maps: list[str], r: Reach, nodes_by_map: dict[str, 
     return first
 
 
+def _pick(free: int | None, story: int | None, level: int | None) -> tuple[int | None, str]:
+    """The segment and its basis. `free` = reachable without story edges; `story` = reachable with them (a
+    lower bound: a scripted warp or flag-cleared path may open only when the story gets there, which the
+    level estimate says). A story path counts as max(story, level); the earlier of the two candidates wins,
+    "reach" on a tie. Neither: (None, "levels")."""
+    cands = []
+    if free is not None:
+        cands.append((free, 0, "reach"))
+    if story is not None:
+        cands.append((story if level is None else max(story, level), 1, "reach+levels"))
+    if not cands:
+        return None, "levels"
+    v, _, b = min(cands)
+    return v, b
+
+
 def apply_reach(areas: list[dict], graph, events: list[dict], segments: list[dict], seeds: set[str],
                 hm_badge: dict[str, int], rods: dict[str, str] | None = None) -> dict:
     """Add `first_segment_reach`, `segment_basis`, `order_reach` to every area and
-    `opens_segment_reach` to every method (merged and per map). `rods`: method -> item name.
-    Returns {"reach", "on_levels": [area ids], "rods_unlocated": [...]}."""
-    r = compute_reach(graph, events, segments, seeds, hm_badge)
+    `opens_segment_reach` / `opens_basis` to every method (merged and per map). `rods`: method -> item name.
+
+    Two passes: `free` (story = script_warp and flag_clear edges closed) and `story` (open). Free pass
+    only: that segment, basis "reach". With story edges the candidate is max(story-pass segment, the level
+    estimate), basis "reach+levels" (a story edge is a lower bound, the levels say when the story gets
+    there); when both exist the earlier wins (a boat shortens a surf-only route, see `_pick`). Neither:
+    the level estimate, basis "levels". Methods follow the same rule.
+    Returns {"reach" (free), "story_reach", "on_levels", "reach_levels", "rods_unlocated"}."""
+    free = compute_reach(graph, events, segments, seeds, hm_badge, story=False)
+    full = compute_reach(graph, events, segments, seeds, hm_badge, story=True)
     nodes_by_map: dict[str, list[dict]] = defaultdict(list)
     for n in graph.nodes:
         nodes_by_map[n["map"]].append(n)
@@ -148,21 +174,28 @@ def apply_reach(areas: list[dict], graph, events: list[dict], segments: list[dic
                 if nm and iid is not None:
                     names.setdefault(nm, iid)
     rod_item = {m: names.get(nm) for m, nm in (rods or {}).items()}
-    on_levels = []
+    on_levels, reach_levels = [], []
     for a in areas:
-        segs = [r.map_seg[k] for k in a["maps"] if k in r.map_seg]
-        a["first_segment_reach"] = min(segs) if segs else None
-        a["segment_basis"] = "reach" if segs else "levels"
-        if not segs:
+        f = [free.map_seg[k] for k in a["maps"] if k in free.map_seg]
+        st = [full.map_seg[k] for k in a["maps"] if k in full.map_seg]
+        v, basis = _pick(min(f) if f else None, min(st) if st else None, a["first_segment"])
+        a["first_segment_reach"], a["segment_basis"] = v, basis
+        if basis == "reach+levels":
+            reach_levels.append(a["id"])
+        elif basis == "levels":
             on_levels.append(a["id"])
         for container, keys in [(a["encounters"], a["maps"]),
                                 *[(tabs, [k]) for k, tabs in (a.get("by_map") or {}).items()]]:
             for method, info in container.items():
-                info["opens_segment_reach"] = _method_seg(method, keys, r, nodes_by_map, rod_item)
-    eff = lambda a: a["first_segment_reach"] if a["segment_basis"] == "reach" else a["first_segment"]
+                v, basis = _pick(_method_seg(method, keys, free, nodes_by_map, rod_item),
+                                 _method_seg(method, keys, full, nodes_by_map, rod_item),
+                                 info.get("available_from_segment"))
+                info["opens_segment_reach"] = v
+                info["opens_basis"] = basis
+    eff = lambda a: a["first_segment_reach"] if a["segment_basis"] != "levels" else a["first_segment"]
     ranked = sorted(areas, key=lambda a: (eff(a), a["first_segment_basis"] == "none",
                                           a["first_segment_level"] or 0, a["mapsec"]))
     for n, a in enumerate(ranked):
         a["order_reach"] = n
-    return {"reach": r, "on_levels": on_levels,
+    return {"reach": free, "story_reach": full, "on_levels": on_levels, "reach_levels": reach_levels,
             "rods_unlocated": sorted(m for m, i in rod_item.items() if i is None)}
