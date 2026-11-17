@@ -496,7 +496,7 @@ class Recorder:
         if tool in BATTLE_TOOLS and out.get("status") in ("done", "interrupted"):
             self._emit("turn", {"tool": tool, "action": args.get("action", {k: v for k, v in args.items() if k != "reason"}),
                                 "preview": self._preview, "text": out.get("hint") or out.get("text"),
-                                "status": out.get("status"), "reason": out.get("reason"),
+                                "status": out.get("status"), "reason": out.get("reason"), "active": out.get("active"),
                                 "hits": next((e["hits"] for e in out.get("new_events") or [] if e.get("type") == "hits"), [])}
                        | ({"preview_after": out["state_summary"]} if out.get("reason") == "turn"
                           and isinstance(out.get("state_summary"), dict) else {}), after, ids=ids)
@@ -504,6 +504,11 @@ class Recorder:
             t = ev.get("type")
             if t in MOVE_EVENTS:
                 data = {k: v for k, v in ev.items() if k != "type"}
+                if t == "evolution" and data.get("to_species") is None and data.get("decision") != "cancel":
+                    mon = next((m for m in getattr(after, "party", None) or []
+                                if data.get("personality") is not None and getattr(m, "personality", None) == data["personality"]), None)
+                    if mon is not None:
+                        data["to_species"] = mon.species  # branching evolution: read the result from the party
                 if "personality" not in data:
                     p = self._resolve(data.get("mon") or data.get("to"), after)
                     data["personality"] = p

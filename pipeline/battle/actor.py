@@ -158,10 +158,13 @@ class BattleActor(LearnMixin, CatchMixin):
     # -- results ------------------------------------------------------------------------------
     def _res(self, call: Call, status: str, reason: str, summary: dict, hint: str | None = None, **extra) -> dict:
         hits = self.hits.take_hits() if status != "failed" else []   # a failed call's hits ride on the next one
+        snap = self._hit_snap() if status != "failed" else None
         out = {"status": status, "goal": call.goal, "reason": reason, "steps": call.steps,
                "state_summary": summary, "new_events": list(call.events) + ([{"type": "hits", "hits": hits}] if hits else [])}
         if hint:
             out["hint"] = hint
+        if snap and (snap.get("you") or {}).get("personality") is not None:
+            out["active"] = snap["you"]["personality"]   # who is out now (cast: first battle)
         if call.transient:
             out["transient_callback2"] = list(call.transient)
         out.update(extra)
