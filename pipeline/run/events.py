@@ -85,6 +85,10 @@ class EventLog:
         ev = self._events()
         return int(ev[-1]["id"][1:]) if ev else 0
 
+    def next_id(self) -> str:
+        """The id the next append will get (used to name a screenshot before its event is written)."""
+        return f"e{self._n + 1:06d}"
+
     def last_id(self) -> str | None:
         ev = self._events()
         return ev[-1]["id"] if ev else None
