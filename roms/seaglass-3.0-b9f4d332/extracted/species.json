@@ -20,6 +20,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 64,
   "family": 1,
   "evolutions": [
    {
@@ -52,6 +53,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 142,
   "family": 1,
   "evolutions": [
    {
@@ -84,6 +86,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 263,
   "family": 1,
   "evolutions": []
  },
@@ -107,6 +110,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 62,
   "family": 4,
   "evolutions": [
    {
@@ -138,6 +142,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 142,
   "family": 4,
   "evolutions": [
    {
@@ -170,6 +175,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 267,
   "family": 4,
   "evolutions": []
  },
@@ -193,6 +199,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 63,
   "family": 7,
   "evolutions": [
    {
@@ -224,6 +231,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 142,
   "family": 7,
   "evolutions": [
    {
@@ -256,6 +264,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 265,
   "family": 7,
   "evolutions": []
  },
@@ -278,6 +287,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_fast",
+  "exp_yield": 39,
   "family": 10,
   "evolutions": [
    {
@@ -307,6 +317,7 @@
   ],
   "catch_rate": 120,
   "growth_rate": "medium_fast",
+  "exp_yield": 72,
   "family": 10,
   "evolutions": [
    {
@@ -338,6 +349,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 198,
   "family": 10,
   "evolutions": []
  },
@@ -361,6 +373,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_fast",
+  "exp_yield": 39,
   "family": 13,
   "evolutions": [
    {
@@ -391,6 +404,7 @@
   ],
   "catch_rate": 120,
   "growth_rate": "medium_fast",
+  "exp_yield": 72,
   "family": 13,
   "evolutions": [
    {
@@ -422,6 +436,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 198,
   "family": 13,
   "evolutions": []
  },
@@ -445,6 +460,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_slow",
+  "exp_yield": 50,
   "family": 16,
   "evolutions": [
    {
@@ -476,6 +492,7 @@
   ],
   "catch_rate": 120,
   "growth_rate": "medium_slow",
+  "exp_yield": 122,
   "family": 16,
   "evolutions": [
    {
@@ -507,6 +524,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 240,
   "family": 16,
   "evolutions": []
  },
@@ -530,6 +548,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_fast",
+  "exp_yield": 51,
   "family": 19,
   "evolutions": [
    {
@@ -561,6 +580,7 @@
   ],
   "catch_rate": 127,
   "growth_rate": "medium_fast",
+  "exp_yield": 145,
   "family": 19,
   "evolutions": []
  },
@@ -584,6 +604,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_fast",
+  "exp_yield": 52,
   "family": 21,
   "evolutions": [
    {
@@ -615,6 +636,7 @@
   ],
   "catch_rate": 90,
   "growth_rate": "medium_fast",
+  "exp_yield": 155,
   "family": 21,
   "evolutions": []
  },
@@ -639,6 +661,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_fast",
+  "exp_yield": 58,
   "family": 23,
   "evolutions": [
    {
@@ -671,6 +694,7 @@
   ],
   "catch_rate": 90,
   "growth_rate": "medium_fast",
+  "exp_yield": 157,
   "family": 23,
   "evolutions": []
  },
@@ -693,6 +717,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 112,
   "family": 172,
   "evolutions": [
    {
@@ -723,6 +748,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "medium_fast",
+  "exp_yield": 243,
   "family": 172,
   "evolutions": []
  },
@@ -746,6 +772,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_fast",
+  "exp_yield": 60,
   "family": 27,
   "evolutions": [
    {
@@ -777,6 +804,7 @@
   ],
   "catch_rate": 90,
   "growth_rate": "medium_fast",
+  "exp_yield": 158,
   "family": 27,
   "evolutions": []
  },
@@ -800,6 +828,7 @@
   ],
   "catch_rate": 235,
   "growth_rate": "medium_slow",
+  "exp_yield": 55,
   "family": 29,
   "evolutions": [
    {
@@ -831,6 +860,7 @@
   ],
   "catch_rate": 120,
   "growth_rate": "medium_slow",
+  "exp_yield": 128,
   "family": 29,
   "evolutions": [
    {
@@ -863,6 +893,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 253,
   "family": 29,
   "evolutions": []
  },
@@ -886,6 +917,7 @@
   ],
   "catch_rate": 235,
   "growth_rate": "medium_slow",
+  "exp_yield": 55,
   "family": 32,
   "evolutions": [
    {
@@ -917,6 +949,7 @@
   ],
   "catch_rate": 120,
   "growth_rate": "medium_slow",
+  "exp_yield": 128,
   "family": 32,
   "evolutions": [
    {
@@ -949,6 +982,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 253,
   "family": 32,
   "evolutions": []
  },
@@ -972,6 +1006,7 @@
   ],
   "catch_rate": 150,
   "growth_rate": "fast",
+  "exp_yield": 113,
   "family": 173,
   "evolutions": [
    {
@@ -1003,6 +1038,7 @@
   ],
   "catch_rate": 25,
   "growth_rate": "fast",
+  "exp_yield": 242,
   "family": 173,
   "evolutions": []
  },
@@ -1026,6 +1062,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 60,
   "family": 37,
   "evolutions": [
    {
@@ -1057,6 +1094,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "medium_fast",
+  "exp_yield": 177,
   "family": 37,
   "evolutions": []
  },
@@ -1081,6 +1119,7 @@
   ],
   "catch_rate": 170,
   "growth_rate": "fast",
+  "exp_yield": 95,
   "family": 174,
   "evolutions": [
    {
@@ -1113,6 +1152,7 @@
   ],
   "catch_rate": 50,
   "growth_rate": "fast",
+  "exp_yield": 218,
   "family": 174,
   "evolutions": []
  },
@@ -1136,6 +1176,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_fast",
+  "exp_yield": 49,
   "family": 41,
   "evolutions": [
    {
@@ -1167,6 +1208,7 @@
   ],
   "catch_rate": 90,
   "growth_rate": "medium_fast",
+  "exp_yield": 159,
   "family": 41,
   "evolutions": [
    {
@@ -1198,6 +1240,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_slow",
+  "exp_yield": 64,
   "family": 43,
   "evolutions": [
    {
@@ -1229,6 +1272,7 @@
   ],
   "catch_rate": 120,
   "growth_rate": "medium_slow",
+  "exp_yield": 138,
   "family": 43,
   "evolutions": [
    {
@@ -1267,6 +1311,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 245,
   "family": 43,
   "evolutions": []
  },
@@ -1291,6 +1336,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 57,
   "family": 46,
   "evolutions": [
    {
@@ -1323,6 +1369,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "medium_fast",
+  "exp_yield": 142,
   "family": 46,
   "evolutions": []
  },
@@ -1347,6 +1394,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 61,
   "family": 48,
   "evolutions": [
    {
@@ -1379,6 +1427,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "medium_fast",
+  "exp_yield": 158,
   "family": 48,
   "evolutions": []
  },
@@ -1402,6 +1451,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_fast",
+  "exp_yield": 53,
   "family": 50,
   "evolutions": [
    {
@@ -1433,6 +1483,7 @@
   ],
   "catch_rate": 50,
   "growth_rate": "medium_fast",
+  "exp_yield": 149,
   "family": 50,
   "evolutions": []
  },
@@ -1456,6 +1507,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_fast",
+  "exp_yield": 58,
   "family": 52,
   "evolutions": [
    {
@@ -1487,6 +1539,7 @@
   ],
   "catch_rate": 90,
   "growth_rate": "medium_fast",
+  "exp_yield": 154,
   "family": 52,
   "evolutions": []
  },
@@ -1510,6 +1563,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 64,
   "family": 54,
   "evolutions": [
    {
@@ -1542,6 +1596,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "medium_fast",
+  "exp_yield": 175,
   "family": 54,
   "evolutions": []
  },
@@ -1565,6 +1620,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 61,
   "family": 56,
   "evolutions": [
    {
@@ -1596,6 +1652,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "medium_fast",
+  "exp_yield": 159,
   "family": 56,
   "evolutions": [
    {
@@ -1627,6 +1684,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "slow",
+  "exp_yield": 70,
   "family": 58,
   "evolutions": [
    {
@@ -1658,6 +1716,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "slow",
+  "exp_yield": 194,
   "family": 58,
   "evolutions": []
  },
@@ -1681,6 +1740,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_slow",
+  "exp_yield": 60,
   "family": 60,
   "evolutions": [
    {
@@ -1712,6 +1772,7 @@
   ],
   "catch_rate": 120,
   "growth_rate": "medium_slow",
+  "exp_yield": 135,
   "family": 60,
   "evolutions": [
    {
@@ -1758,6 +1819,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 255,
   "family": 60,
   "evolutions": []
  },
@@ -1781,6 +1843,7 @@
   ],
   "catch_rate": 200,
   "growth_rate": "medium_slow",
+  "exp_yield": 62,
   "family": 63,
   "evolutions": [
    {
@@ -1812,6 +1875,7 @@
   ],
   "catch_rate": 100,
   "growth_rate": "medium_slow",
+  "exp_yield": 140,
   "family": 63,
   "evolutions": [
    {
@@ -1850,6 +1914,7 @@
   ],
   "catch_rate": 50,
   "growth_rate": "medium_slow",
+  "exp_yield": 250,
   "family": 63,
   "evolutions": []
  },
@@ -1873,6 +1938,7 @@
   ],
   "catch_rate": 180,
   "growth_rate": "medium_slow",
+  "exp_yield": 61,
   "family": 66,
   "evolutions": [
    {
@@ -1904,6 +1970,7 @@
   ],
   "catch_rate": 90,
   "growth_rate": "medium_slow",
+  "exp_yield": 142,
   "family": 66,
   "evolutions": [
    {
@@ -1942,6 +2009,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 253,
   "family": 66,
   "evolutions": []
  },
@@ -1966,6 +2034,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_slow",
+  "exp_yield": 60,
   "family": 69,
   "evolutions": [
    {
@@ -1998,6 +2067,7 @@
   ],
   "catch_rate": 120,
   "growth_rate": "medium_slow",
+  "exp_yield": 137,
   "family": 69,
   "evolutions": [
    {
@@ -2030,6 +2100,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 245,
   "family": 69,
   "evolutions": []
  },
@@ -2054,6 +2125,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "slow",
+  "exp_yield": 67,
   "family": 72,
   "evolutions": [
    {
@@ -2086,6 +2158,7 @@
   ],
   "catch_rate": 60,
   "growth_rate": "slow",
+  "exp_yield": 180,
   "family": 72,
   "evolutions": []
  },
@@ -2110,6 +2183,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_slow",
+  "exp_yield": 60,
   "family": 74,
   "evolutions": [
    {
@@ -2142,6 +2216,7 @@
   ],
   "catch_rate": 120,
   "growth_rate": "medium_slow",
+  "exp_yield": 137,
   "family": 74,
   "evolutions": [
    {
@@ -2181,6 +2256,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 248,
   "family": 74,
   "evolutions": []
  },
@@ -2204,6 +2280,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 82,
   "family": 77,
   "evolutions": [
    {
@@ -2235,6 +2312,7 @@
   ],
   "catch_rate": 60,
   "growth_rate": "medium_fast",
+  "exp_yield": 175,
   "family": 77,
   "evolutions": []
  },
@@ -2259,6 +2337,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 63,
   "family": 79,
   "evolutions": [
    {
@@ -2305,6 +2384,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "medium_fast",
+  "exp_yield": 172,
   "family": 79,
   "evolutions": []
  },
@@ -2329,6 +2409,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 65,
   "family": 81,
   "evolutions": [
    {
@@ -2361,6 +2442,7 @@
   ],
   "catch_rate": 60,
   "growth_rate": "medium_fast",
+  "exp_yield": 163,
   "family": 81,
   "evolutions": [
    {
@@ -2400,6 +2482,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 132,
   "family": 83,
   "evolutions": []
  },
@@ -2424,6 +2507,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 62,
   "family": 84,
   "evolutions": [
    {
@@ -2456,6 +2540,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 165,
   "family": 84,
   "evolutions": []
  },
@@ -2480,6 +2565,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 65,
   "family": 86,
   "evolutions": [
    {
@@ -2512,6 +2598,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "medium_fast",
+  "exp_yield": 166,
   "family": 86,
   "evolutions": []
  },
@@ -2535,6 +2622,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 65,
   "family": 88,
   "evolutions": [
    {
@@ -2566,6 +2654,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "medium_fast",
+  "exp_yield": 175,
   "family": 88,
   "evolutions": []
  },
@@ -2589,6 +2678,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "slow",
+  "exp_yield": 61,
   "family": 90,
   "evolutions": [
    {
@@ -2621,6 +2711,7 @@
   ],
   "catch_rate": 60,
   "growth_rate": "slow",
+  "exp_yield": 184,
   "family": 90,
   "evolutions": []
  },
@@ -2643,6 +2734,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_slow",
+  "exp_yield": 62,
   "family": 92,
   "evolutions": [
    {
@@ -2673,6 +2765,7 @@
   ],
   "catch_rate": 90,
   "growth_rate": "medium_slow",
+  "exp_yield": 142,
   "family": 92,
   "evolutions": [
    {
@@ -2710,6 +2803,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 250,
   "family": 92,
   "evolutions": []
  },
@@ -2734,6 +2828,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 77,
   "family": 95,
   "evolutions": [
    {
@@ -2772,6 +2867,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 66,
   "family": 96,
   "evolutions": [
    {
@@ -2804,6 +2900,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "medium_fast",
+  "exp_yield": 169,
   "family": 96,
   "evolutions": []
  },
@@ -2827,6 +2924,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "medium_fast",
+  "exp_yield": 65,
   "family": 98,
   "evolutions": [
    {
@@ -2858,6 +2956,7 @@
   ],
   "catch_rate": 60,
   "growth_rate": "medium_fast",
+  "exp_yield": 166,
   "family": 98,
   "evolutions": []
  },
@@ -2881,6 +2980,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 66,
   "family": 100,
   "evolutions": [
    {
@@ -2912,6 +3012,7 @@
   ],
   "catch_rate": 60,
   "growth_rate": "medium_fast",
+  "exp_yield": 172,
   "family": 100,
   "evolutions": []
  },
@@ -2935,6 +3036,7 @@
   ],
   "catch_rate": 90,
   "growth_rate": "slow",
+  "exp_yield": 65,
   "family": 102,
   "evolutions": [
    {
@@ -2966,6 +3068,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "slow",
+  "exp_yield": 186,
   "family": 102,
   "evolutions": []
  },
@@ -2989,6 +3092,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 64,
   "family": 104,
   "evolutions": [
    {
@@ -3020,6 +3124,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "medium_fast",
+  "exp_yield": 149,
   "family": 104,
   "evolutions": []
  },
@@ -3043,6 +3148,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 159,
   "family": 236,
   "evolutions": []
  },
@@ -3066,6 +3172,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 159,
   "family": 236,
   "evolutions": []
  },
@@ -3089,6 +3196,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 77,
   "family": 108,
   "evolutions": [
    {
@@ -3120,6 +3228,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 68,
   "family": 109,
   "evolutions": [
    {
@@ -3151,6 +3260,7 @@
   ],
   "catch_rate": 60,
   "growth_rate": "medium_fast",
+  "exp_yield": 172,
   "family": 109,
   "evolutions": []
  },
@@ -3175,6 +3285,7 @@
   ],
   "catch_rate": 120,
   "growth_rate": "slow",
+  "exp_yield": 69,
   "family": 111,
   "evolutions": [
    {
@@ -3207,6 +3318,7 @@
   ],
   "catch_rate": 60,
   "growth_rate": "slow",
+  "exp_yield": 170,
   "family": 111,
   "evolutions": [
    {
@@ -3238,6 +3350,7 @@
   ],
   "catch_rate": 30,
   "growth_rate": "fast",
+  "exp_yield": 395,
   "family": 440,
   "evolutions": [
    {
@@ -3269,6 +3382,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 87,
   "family": 114,
   "evolutions": [
    {
@@ -3300,6 +3414,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 172,
   "family": 115,
   "evolutions": []
  },
@@ -3323,6 +3438,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "medium_fast",
+  "exp_yield": 59,
   "family": 116,
   "evolutions": [
    {
@@ -3354,6 +3470,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "medium_fast",
+  "exp_yield": 154,
   "family": 116,
   "evolutions": [
    {
@@ -3385,6 +3502,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "medium_fast",
+  "exp_yield": 64,
   "family": 118,
   "evolutions": [
    {
@@ -3416,6 +3534,7 @@
   ],
   "catch_rate": 60,
   "growth_rate": "medium_fast",
+  "exp_yield": 158,
   "family": 118,
   "evolutions": []
  },
@@ -3439,6 +3558,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "slow",
+  "exp_yield": 68,
   "family": 120,
   "evolutions": [
    {
@@ -3471,6 +3591,7 @@
   ],
   "catch_rate": 60,
   "growth_rate": "slow",
+  "exp_yield": 182,
   "family": 120,
   "evolutions": []
  },
@@ -3495,6 +3616,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 161,
   "family": 439,
   "evolutions": []
  },
@@ -3519,6 +3641,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 100,
   "family": 123,
   "evolutions": [
    {
@@ -3565,6 +3688,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 159,
   "family": 238,
   "evolutions": []
  },
@@ -3587,6 +3711,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 172,
   "family": 239,
   "evolutions": [
    {
@@ -3617,6 +3742,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 173,
   "family": 240,
   "evolutions": [
    {
@@ -3648,6 +3774,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "slow",
+  "exp_yield": 175,
   "family": 127,
   "evolutions": []
  },
@@ -3671,6 +3798,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "slow",
+  "exp_yield": 172,
   "family": 128,
   "evolutions": []
  },
@@ -3693,6 +3821,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "slow",
+  "exp_yield": 40,
   "family": 129,
   "evolutions": [
    {
@@ -3724,6 +3853,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "slow",
+  "exp_yield": 189,
   "family": 129,
   "evolutions": []
  },
@@ -3748,6 +3878,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "slow",
+  "exp_yield": 187,
   "family": 131,
   "evolutions": []
  },
@@ -3770,6 +3901,7 @@
   ],
   "catch_rate": 35,
   "growth_rate": "medium_fast",
+  "exp_yield": 101,
   "family": 132,
   "evolutions": []
  },
@@ -3793,6 +3925,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 65,
   "family": 133,
   "evolutions": [
    {
@@ -3873,6 +4006,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 184,
   "family": 133,
   "evolutions": []
  },
@@ -3896,6 +4030,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 184,
   "family": 133,
   "evolutions": []
  },
@@ -3919,6 +4054,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 184,
   "family": 133,
   "evolutions": []
  },
@@ -3942,6 +4078,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 79,
   "family": 137,
   "evolutions": [
    {
@@ -3981,6 +4118,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 71,
   "family": 138,
   "evolutions": [
    {
@@ -4013,6 +4151,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 173,
   "family": 138,
   "evolutions": []
  },
@@ -4037,6 +4176,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 71,
   "family": 140,
   "evolutions": [
    {
@@ -4069,6 +4209,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 173,
   "family": 140,
   "evolutions": []
  },
@@ -4093,6 +4234,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "slow",
+  "exp_yield": 180,
   "family": 142,
   "evolutions": []
  },
@@ -4116,6 +4258,7 @@
   ],
   "catch_rate": 25,
   "growth_rate": "slow",
+  "exp_yield": 189,
   "family": 446,
   "evolutions": []
  },
@@ -4139,6 +4282,7 @@
   ],
   "catch_rate": 3,
   "growth_rate": "slow",
+  "exp_yield": 290,
   "family": 144,
   "evolutions": []
  },
@@ -4162,6 +4306,7 @@
   ],
   "catch_rate": 3,
   "growth_rate": "slow",
+  "exp_yield": 290,
   "family": 145,
   "evolutions": []
  },
@@ -4185,6 +4330,7 @@
   ],
   "catch_rate": 3,
   "growth_rate": "slow",
+  "exp_yield": 290,
   "family": 146,
   "evolutions": []
  },
@@ -4207,6 +4353,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "slow",
+  "exp_yield": 60,
   "family": 147,
   "evolutions": [
    {
@@ -4237,6 +4384,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "slow",
+  "exp_yield": 147,
   "family": 147,
   "evolutions": [
    {
@@ -4268,6 +4416,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "slow",
+  "exp_yield": 300,
   "family": 147,
   "evolutions": []
  },
@@ -4290,6 +4439,7 @@
   ],
   "catch_rate": 3,
   "growth_rate": "slow",
+  "exp_yield": 340,
   "family": 150,
   "evolutions": []
  },
@@ -4311,6 +4461,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 300,
   "family": 151,
   "evolutions": []
  },
@@ -4334,6 +4485,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 64,
   "family": 152,
   "evolutions": [
    {
@@ -4365,6 +4517,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 142,
   "family": 152,
   "evolutions": [
    {
@@ -4397,6 +4550,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 263,
   "family": 152,
   "evolutions": []
  },
@@ -4420,6 +4574,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 62,
   "family": 155,
   "evolutions": [
    {
@@ -4451,6 +4606,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 142,
   "family": 155,
   "evolutions": [
    {
@@ -4483,6 +4639,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 267,
   "family": 155,
   "evolutions": []
  },
@@ -4506,6 +4663,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 63,
   "family": 158,
   "evolutions": [
    {
@@ -4537,6 +4695,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 142,
   "family": 158,
   "evolutions": [
    {
@@ -4569,6 +4728,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 265,
   "family": 158,
   "evolutions": []
  },
@@ -4592,6 +4752,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_fast",
+  "exp_yield": 43,
   "family": 161,
   "evolutions": [
    {
@@ -4623,6 +4784,7 @@
   ],
   "catch_rate": 90,
   "growth_rate": "medium_fast",
+  "exp_yield": 145,
   "family": 161,
   "evolutions": []
  },
@@ -4647,6 +4809,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_fast",
+  "exp_yield": 52,
   "family": 163,
   "evolutions": [
    {
@@ -4679,6 +4842,7 @@
   ],
   "catch_rate": 90,
   "growth_rate": "medium_fast",
+  "exp_yield": 158,
   "family": 163,
   "evolutions": []
  },
@@ -4703,6 +4867,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "fast",
+  "exp_yield": 53,
   "family": 165,
   "evolutions": [
    {
@@ -4735,6 +4900,7 @@
   ],
   "catch_rate": 90,
   "growth_rate": "fast",
+  "exp_yield": 137,
   "family": 165,
   "evolutions": []
  },
@@ -4759,6 +4925,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "fast",
+  "exp_yield": 50,
   "family": 167,
   "evolutions": [
    {
@@ -4791,6 +4958,7 @@
   ],
   "catch_rate": 90,
   "growth_rate": "fast",
+  "exp_yield": 140,
   "family": 167,
   "evolutions": []
  },
@@ -4814,6 +4982,7 @@
   ],
   "catch_rate": 90,
   "growth_rate": "medium_fast",
+  "exp_yield": 268,
   "family": 41,
   "evolutions": []
  },
@@ -4838,6 +5007,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "slow",
+  "exp_yield": 66,
   "family": 170,
   "evolutions": [
    {
@@ -4870,6 +5040,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "slow",
+  "exp_yield": 161,
   "family": 170,
   "evolutions": []
  },
@@ -4892,6 +5063,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 41,
   "family": 172,
   "evolutions": [
    {
@@ -4923,6 +5095,7 @@
   ],
   "catch_rate": 150,
   "growth_rate": "fast",
+  "exp_yield": 44,
   "family": 173,
   "evolutions": [
    {
@@ -4955,6 +5128,7 @@
   ],
   "catch_rate": 170,
   "growth_rate": "fast",
+  "exp_yield": 42,
   "family": 174,
   "evolutions": [
    {
@@ -4985,6 +5159,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "fast",
+  "exp_yield": 49,
   "family": 175,
   "evolutions": [
    {
@@ -5016,6 +5191,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "fast",
+  "exp_yield": 142,
   "family": 175,
   "evolutions": [
    {
@@ -5048,6 +5224,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 64,
   "family": 177,
   "evolutions": [
    {
@@ -5080,6 +5257,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "medium_fast",
+  "exp_yield": 165,
   "family": 177,
   "evolutions": []
  },
@@ -5102,6 +5280,7 @@
   ],
   "catch_rate": 235,
   "growth_rate": "medium_slow",
+  "exp_yield": 56,
   "family": 179,
   "evolutions": [
    {
@@ -5132,6 +5311,7 @@
   ],
   "catch_rate": 120,
   "growth_rate": "medium_slow",
+  "exp_yield": 128,
   "family": 179,
   "evolutions": [
    {
@@ -5162,6 +5342,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 255,
   "family": 179,
   "evolutions": []
  },
@@ -5185,6 +5366,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 245,
   "family": 43,
   "evolutions": []
  },
@@ -5209,6 +5391,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "fast",
+  "exp_yield": 88,
   "family": 298,
   "evolutions": [
    {
@@ -5241,6 +5424,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "fast",
+  "exp_yield": 210,
   "family": 298,
   "evolutions": []
  },
@@ -5264,6 +5448,7 @@
   ],
   "catch_rate": 65,
   "growth_rate": "medium_fast",
+  "exp_yield": 144,
   "family": 438,
   "evolutions": []
  },
@@ -5288,6 +5473,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 250,
   "family": 60,
   "evolutions": []
  },
@@ -5312,6 +5498,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_slow",
+  "exp_yield": 50,
   "family": 187,
   "evolutions": [
    {
@@ -5344,6 +5531,7 @@
   ],
   "catch_rate": 120,
   "growth_rate": "medium_slow",
+  "exp_yield": 119,
   "family": 187,
   "evolutions": [
    {
@@ -5376,6 +5564,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 230,
   "family": 187,
   "evolutions": []
  },
@@ -5399,6 +5588,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "fast",
+  "exp_yield": 72,
   "family": 190,
   "evolutions": [
    {
@@ -5430,6 +5620,7 @@
   ],
   "catch_rate": 235,
   "growth_rate": "medium_slow",
+  "exp_yield": 52,
   "family": 191,
   "evolutions": [
    {
@@ -5462,6 +5653,7 @@
   ],
   "catch_rate": 120,
   "growth_rate": "medium_slow",
+  "exp_yield": 149,
   "family": 191,
   "evolutions": []
  },
@@ -5486,6 +5678,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "medium_fast",
+  "exp_yield": 78,
   "family": 193,
   "evolutions": [
    {
@@ -5518,6 +5711,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_fast",
+  "exp_yield": 42,
   "family": 194,
   "evolutions": [
    {
@@ -5550,6 +5744,7 @@
   ],
   "catch_rate": 90,
   "growth_rate": "medium_fast",
+  "exp_yield": 151,
   "family": 194,
   "evolutions": []
  },
@@ -5573,6 +5768,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 184,
   "family": 133,
   "evolutions": []
  },
@@ -5596,6 +5792,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 184,
   "family": 133,
   "evolutions": []
  },
@@ -5620,6 +5817,7 @@
   ],
   "catch_rate": 30,
   "growth_rate": "medium_slow",
+  "exp_yield": 81,
   "family": 198,
   "evolutions": [
    {
@@ -5652,6 +5850,7 @@
   ],
   "catch_rate": 70,
   "growth_rate": "medium_fast",
+  "exp_yield": 172,
   "family": 79,
   "evolutions": []
  },
@@ -5673,6 +5872,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "fast",
+  "exp_yield": 87,
   "family": 200,
   "evolutions": [
    {
@@ -5702,6 +5902,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "medium_fast",
+  "exp_yield": 118,
   "family": 201,
   "evolutions": []
  },
@@ -5724,6 +5925,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 142,
   "family": 360,
   "evolutions": []
  },
@@ -5748,6 +5950,7 @@
   ],
   "catch_rate": 60,
   "growth_rate": "medium_fast",
+  "exp_yield": 159,
   "family": 203,
   "evolutions": [
    {
@@ -5778,6 +5981,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 58,
   "family": 204,
   "evolutions": [
    {
@@ -5809,6 +6013,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "medium_fast",
+  "exp_yield": 163,
   "family": 204,
   "evolutions": []
  },
@@ -5832,6 +6037,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 145,
   "family": 206,
   "evolutions": [
    {
@@ -5871,6 +6077,7 @@
   ],
   "catch_rate": 60,
   "growth_rate": "medium_slow",
+  "exp_yield": 86,
   "family": 207,
   "evolutions": [
    {
@@ -5903,6 +6110,7 @@
   ],
   "catch_rate": 25,
   "growth_rate": "medium_fast",
+  "exp_yield": 179,
   "family": 95,
   "evolutions": []
  },
@@ -5926,6 +6134,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "fast",
+  "exp_yield": 60,
   "family": 209,
   "evolutions": [
    {
@@ -5958,6 +6167,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "fast",
+  "exp_yield": 158,
   "family": 209,
   "evolutions": []
  },
@@ -5982,6 +6192,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 88,
   "family": 211,
   "evolutions": []
  },
@@ -6006,6 +6217,7 @@
   ],
   "catch_rate": 25,
   "growth_rate": "medium_fast",
+  "exp_yield": 175,
   "family": 123,
   "evolutions": []
  },
@@ -6030,6 +6242,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_slow",
+  "exp_yield": 177,
   "family": 213,
   "evolutions": []
  },
@@ -6054,6 +6267,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "slow",
+  "exp_yield": 175,
   "family": 214,
   "evolutions": []
  },
@@ -6078,6 +6292,7 @@
   ],
   "catch_rate": 60,
   "growth_rate": "medium_slow",
+  "exp_yield": 86,
   "family": 215,
   "evolutions": [
    {
@@ -6109,6 +6324,7 @@
   ],
   "catch_rate": 120,
   "growth_rate": "medium_fast",
+  "exp_yield": 66,
   "family": 216,
   "evolutions": [
    {
@@ -6140,6 +6356,7 @@
   ],
   "catch_rate": 60,
   "growth_rate": "medium_fast",
+  "exp_yield": 175,
   "family": 216,
   "evolutions": [
    {
@@ -6171,6 +6388,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 50,
   "family": 218,
   "evolutions": [
    {
@@ -6203,6 +6421,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "medium_fast",
+  "exp_yield": 151,
   "family": 218,
   "evolutions": []
  },
@@ -6227,6 +6446,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "slow",
+  "exp_yield": 50,
   "family": 220,
   "evolutions": [
    {
@@ -6259,6 +6479,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "slow",
+  "exp_yield": 158,
   "family": 220,
   "evolutions": [
    {
@@ -6291,6 +6512,7 @@
   ],
   "catch_rate": 60,
   "growth_rate": "fast",
+  "exp_yield": 144,
   "family": 222,
   "evolutions": []
  },
@@ -6314,6 +6536,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 60,
   "family": 223,
   "evolutions": [
    {
@@ -6346,6 +6569,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "medium_fast",
+  "exp_yield": 168,
   "family": 223,
   "evolutions": []
  },
@@ -6370,6 +6594,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "fast",
+  "exp_yield": 116,
   "family": 225,
   "evolutions": []
  },
@@ -6394,6 +6619,7 @@
   ],
   "catch_rate": 25,
   "growth_rate": "slow",
+  "exp_yield": 170,
   "family": 458,
   "evolutions": []
  },
@@ -6418,6 +6644,7 @@
   ],
   "catch_rate": 25,
   "growth_rate": "slow",
+  "exp_yield": 163,
   "family": 227,
   "evolutions": []
  },
@@ -6442,6 +6669,7 @@
   ],
   "catch_rate": 120,
   "growth_rate": "slow",
+  "exp_yield": 66,
   "family": 228,
   "evolutions": [
    {
@@ -6474,6 +6702,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "slow",
+  "exp_yield": 175,
   "family": 228,
   "evolutions": []
  },
@@ -6498,6 +6727,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 270,
   "family": 116,
   "evolutions": []
  },
@@ -6521,6 +6751,7 @@
   ],
   "catch_rate": 120,
   "growth_rate": "medium_fast",
+  "exp_yield": 66,
   "family": 231,
   "evolutions": [
    {
@@ -6552,6 +6783,7 @@
   ],
   "catch_rate": 60,
   "growth_rate": "medium_fast",
+  "exp_yield": 175,
   "family": 231,
   "evolutions": []
  },
@@ -6575,6 +6807,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 180,
   "family": 137,
   "evolutions": [
    {
@@ -6613,6 +6846,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "slow",
+  "exp_yield": 163,
   "family": 234,
   "evolutions": [
    {
@@ -6644,6 +6878,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "fast",
+  "exp_yield": 88,
   "family": 235,
   "evolutions": []
  },
@@ -6667,6 +6902,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "medium_fast",
+  "exp_yield": 42,
   "family": 236,
   "evolutions": [
    {
@@ -6712,6 +6948,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 159,
   "family": 236,
   "evolutions": []
  },
@@ -6736,6 +6973,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 61,
   "family": 238,
   "evolutions": [
    {
@@ -6766,6 +7004,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 72,
   "family": 239,
   "evolutions": [
    {
@@ -6796,6 +7035,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 73,
   "family": 240,
   "evolutions": [
    {
@@ -6827,6 +7067,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "slow",
+  "exp_yield": 172,
   "family": 241,
   "evolutions": []
  },
@@ -6850,6 +7091,7 @@
   ],
   "catch_rate": 30,
   "growth_rate": "fast",
+  "exp_yield": 608,
   "family": 440,
   "evolutions": []
  },
@@ -6872,6 +7114,7 @@
   ],
   "catch_rate": 3,
   "growth_rate": "slow",
+  "exp_yield": 290,
   "family": 243,
   "evolutions": []
  },
@@ -6894,6 +7137,7 @@
   ],
   "catch_rate": 3,
   "growth_rate": "slow",
+  "exp_yield": 290,
   "family": 244,
   "evolutions": []
  },
@@ -6916,6 +7160,7 @@
   ],
   "catch_rate": 3,
   "growth_rate": "slow",
+  "exp_yield": 290,
   "family": 245,
   "evolutions": []
  },
@@ -6939,6 +7184,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "slow",
+  "exp_yield": 60,
   "family": 246,
   "evolutions": [
    {
@@ -6970,6 +7216,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "slow",
+  "exp_yield": 144,
   "family": 246,
   "evolutions": [
    {
@@ -7001,6 +7248,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "slow",
+  "exp_yield": 300,
   "family": 246,
   "evolutions": []
  },
@@ -7024,6 +7272,7 @@
   ],
   "catch_rate": 3,
   "growth_rate": "slow",
+  "exp_yield": 340,
   "family": 249,
   "evolutions": []
  },
@@ -7047,6 +7296,7 @@
   ],
   "catch_rate": 3,
   "growth_rate": "slow",
+  "exp_yield": 340,
   "family": 250,
   "evolutions": []
  },
@@ -7070,6 +7320,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 300,
   "family": 251,
   "evolutions": []
  },
@@ -7093,6 +7344,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 62,
   "family": 252,
   "evolutions": [
    {
@@ -7125,6 +7377,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 142,
   "family": 252,
   "evolutions": [
    {
@@ -7157,6 +7410,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 265,
   "family": 252,
   "evolutions": []
  },
@@ -7180,6 +7434,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 62,
   "family": 255,
   "evolutions": [
    {
@@ -7212,6 +7467,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 142,
   "family": 255,
   "evolutions": [
    {
@@ -7244,6 +7500,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 265,
   "family": 255,
   "evolutions": []
  },
@@ -7267,6 +7524,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 62,
   "family": 258,
   "evolutions": [
    {
@@ -7299,6 +7557,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 142,
   "family": 258,
   "evolutions": [
    {
@@ -7331,6 +7590,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 268,
   "family": 258,
   "evolutions": []
  },
@@ -7354,6 +7614,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_fast",
+  "exp_yield": 56,
   "family": 261,
   "evolutions": [
    {
@@ -7385,6 +7646,7 @@
   ],
   "catch_rate": 127,
   "growth_rate": "medium_fast",
+  "exp_yield": 147,
   "family": 261,
   "evolutions": []
  },
@@ -7408,6 +7670,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_fast",
+  "exp_yield": 56,
   "family": 263,
   "evolutions": [
    {
@@ -7439,6 +7702,7 @@
   ],
   "catch_rate": 90,
   "growth_rate": "medium_fast",
+  "exp_yield": 147,
   "family": 263,
   "evolutions": []
  },
@@ -7461,6 +7725,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_fast",
+  "exp_yield": 56,
   "family": 265,
   "evolutions": [
    {
@@ -7497,6 +7762,7 @@
   ],
   "catch_rate": 120,
   "growth_rate": "medium_fast",
+  "exp_yield": 72,
   "family": 265,
   "evolutions": [
    {
@@ -7528,6 +7794,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 198,
   "family": 265,
   "evolutions": []
  },
@@ -7549,6 +7816,7 @@
   ],
   "catch_rate": 120,
   "growth_rate": "medium_fast",
+  "exp_yield": 72,
   "family": 265,
   "evolutions": [
    {
@@ -7580,6 +7848,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 193,
   "family": 265,
   "evolutions": []
  },
@@ -7604,6 +7873,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_slow",
+  "exp_yield": 44,
   "family": 270,
   "evolutions": [
    {
@@ -7636,6 +7906,7 @@
   ],
   "catch_rate": 120,
   "growth_rate": "medium_slow",
+  "exp_yield": 119,
   "family": 270,
   "evolutions": [
    {
@@ -7668,6 +7939,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 240,
   "family": 270,
   "evolutions": []
  },
@@ -7691,6 +7963,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_slow",
+  "exp_yield": 44,
   "family": 273,
   "evolutions": [
    {
@@ -7723,6 +7996,7 @@
   ],
   "catch_rate": 120,
   "growth_rate": "medium_slow",
+  "exp_yield": 119,
   "family": 273,
   "evolutions": [
    {
@@ -7755,6 +8029,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 240,
   "family": 273,
   "evolutions": []
  },
@@ -7778,6 +8053,7 @@
   ],
   "catch_rate": 200,
   "growth_rate": "medium_slow",
+  "exp_yield": 54,
   "family": 276,
   "evolutions": [
    {
@@ -7809,6 +8085,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 159,
   "family": 276,
   "evolutions": []
  },
@@ -7833,6 +8110,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 54,
   "family": 278,
   "evolutions": [
    {
@@ -7865,6 +8143,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 154,
   "family": 278,
   "evolutions": []
  },
@@ -7889,6 +8168,7 @@
   ],
   "catch_rate": 235,
   "growth_rate": "slow",
+  "exp_yield": 40,
   "family": 280,
   "evolutions": [
    {
@@ -7921,6 +8201,7 @@
   ],
   "catch_rate": 120,
   "growth_rate": "slow",
+  "exp_yield": 97,
   "family": 280,
   "evolutions": [
    {
@@ -7960,6 +8241,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "slow",
+  "exp_yield": 259,
   "family": 280,
   "evolutions": []
  },
@@ -7984,6 +8266,7 @@
   ],
   "catch_rate": 200,
   "growth_rate": "medium_fast",
+  "exp_yield": 54,
   "family": 283,
   "evolutions": [
    {
@@ -8016,6 +8299,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "medium_fast",
+  "exp_yield": 159,
   "family": 283,
   "evolutions": []
  },
@@ -8039,6 +8323,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "fluctuating",
+  "exp_yield": 59,
   "family": 285,
   "evolutions": [
    {
@@ -8071,6 +8356,7 @@
   ],
   "catch_rate": 90,
   "growth_rate": "fluctuating",
+  "exp_yield": 161,
   "family": 285,
   "evolutions": []
  },
@@ -8093,6 +8379,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "slow",
+  "exp_yield": 56,
   "family": 287,
   "evolutions": [
    {
@@ -8123,6 +8410,7 @@
   ],
   "catch_rate": 120,
   "growth_rate": "slow",
+  "exp_yield": 154,
   "family": 287,
   "evolutions": [
    {
@@ -8153,6 +8441,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "slow",
+  "exp_yield": 285,
   "family": 287,
   "evolutions": []
  },
@@ -8177,6 +8466,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "erratic",
+  "exp_yield": 53,
   "family": 290,
   "evolutions": [
    {
@@ -8216,6 +8506,7 @@
   ],
   "catch_rate": 120,
   "growth_rate": "erratic",
+  "exp_yield": 160,
   "family": 290,
   "evolutions": []
  },
@@ -8238,6 +8529,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "erratic",
+  "exp_yield": 83,
   "family": 290,
   "evolutions": []
  },
@@ -8260,6 +8552,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_slow",
+  "exp_yield": 48,
   "family": 293,
   "evolutions": [
    {
@@ -8290,6 +8583,7 @@
   ],
   "catch_rate": 120,
   "growth_rate": "medium_slow",
+  "exp_yield": 126,
   "family": 293,
   "evolutions": [
    {
@@ -8320,6 +8614,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 245,
   "family": 293,
   "evolutions": []
  },
@@ -8343,6 +8638,7 @@
   ],
   "catch_rate": 180,
   "growth_rate": "fluctuating",
+  "exp_yield": 47,
   "family": 296,
   "evolutions": [
    {
@@ -8374,6 +8670,7 @@
   ],
   "catch_rate": 200,
   "growth_rate": "fluctuating",
+  "exp_yield": 166,
   "family": 296,
   "evolutions": []
  },
@@ -8398,6 +8695,7 @@
   ],
   "catch_rate": 150,
   "growth_rate": "fast",
+  "exp_yield": 38,
   "family": 298,
   "evolutions": [
    {
@@ -8429,6 +8727,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_fast",
+  "exp_yield": 75,
   "family": 299,
   "evolutions": [
    {
@@ -8460,6 +8759,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "fast",
+  "exp_yield": 52,
   "family": 300,
   "evolutions": [
    {
@@ -8491,6 +8791,7 @@
   ],
   "catch_rate": 60,
   "growth_rate": "fast",
+  "exp_yield": 140,
   "family": 300,
   "evolutions": []
  },
@@ -8515,6 +8816,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 133,
   "family": 302,
   "evolutions": []
  },
@@ -8539,6 +8841,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "fast",
+  "exp_yield": 133,
   "family": 303,
   "evolutions": []
  },
@@ -8563,6 +8866,7 @@
   ],
   "catch_rate": 180,
   "growth_rate": "slow",
+  "exp_yield": 66,
   "family": 304,
   "evolutions": [
    {
@@ -8595,6 +8899,7 @@
   ],
   "catch_rate": 90,
   "growth_rate": "slow",
+  "exp_yield": 151,
   "family": 304,
   "evolutions": [
    {
@@ -8627,6 +8932,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "slow",
+  "exp_yield": 265,
   "family": 304,
   "evolutions": []
  },
@@ -8650,6 +8956,7 @@
   ],
   "catch_rate": 180,
   "growth_rate": "medium_fast",
+  "exp_yield": 56,
   "family": 307,
   "evolutions": [
    {
@@ -8681,6 +8988,7 @@
   ],
   "catch_rate": 90,
   "growth_rate": "medium_fast",
+  "exp_yield": 144,
   "family": 307,
   "evolutions": []
  },
@@ -8704,6 +9012,7 @@
   ],
   "catch_rate": 120,
   "growth_rate": "slow",
+  "exp_yield": 59,
   "family": 309,
   "evolutions": [
    {
@@ -8735,6 +9044,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "slow",
+  "exp_yield": 166,
   "family": 309,
   "evolutions": []
  },
@@ -8757,6 +9067,7 @@
   ],
   "catch_rate": 200,
   "growth_rate": "medium_fast",
+  "exp_yield": 142,
   "family": 311,
   "evolutions": []
  },
@@ -8779,6 +9090,7 @@
   ],
   "catch_rate": 200,
   "growth_rate": "medium_fast",
+  "exp_yield": 142,
   "family": 312,
   "evolutions": []
  },
@@ -8803,6 +9115,7 @@
   ],
   "catch_rate": 150,
   "growth_rate": "erratic",
+  "exp_yield": 151,
   "family": 313,
   "evolutions": []
  },
@@ -8827,6 +9140,7 @@
   ],
   "catch_rate": 150,
   "growth_rate": "fluctuating",
+  "exp_yield": 151,
   "family": 314,
   "evolutions": []
  },
@@ -8851,6 +9165,7 @@
   ],
   "catch_rate": 150,
   "growth_rate": "medium_slow",
+  "exp_yield": 140,
   "family": 406,
   "evolutions": [
    {
@@ -8882,6 +9197,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "fluctuating",
+  "exp_yield": 60,
   "family": 316,
   "evolutions": [
    {
@@ -8913,6 +9229,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "fluctuating",
+  "exp_yield": 163,
   "family": 316,
   "evolutions": []
  },
@@ -8936,6 +9253,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "slow",
+  "exp_yield": 61,
   "family": 318,
   "evolutions": [
    {
@@ -8967,6 +9285,7 @@
   ],
   "catch_rate": 60,
   "growth_rate": "slow",
+  "exp_yield": 161,
   "family": 318,
   "evolutions": []
  },
@@ -8990,6 +9309,7 @@
   ],
   "catch_rate": 125,
   "growth_rate": "fluctuating",
+  "exp_yield": 80,
   "family": 320,
   "evolutions": [
    {
@@ -9021,6 +9341,7 @@
   ],
   "catch_rate": 60,
   "growth_rate": "fluctuating",
+  "exp_yield": 175,
   "family": 320,
   "evolutions": []
  },
@@ -9045,6 +9366,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_fast",
+  "exp_yield": 61,
   "family": 322,
   "evolutions": [
    {
@@ -9077,6 +9399,7 @@
   ],
   "catch_rate": 150,
   "growth_rate": "medium_fast",
+  "exp_yield": 161,
   "family": 322,
   "evolutions": []
  },
@@ -9100,6 +9423,7 @@
   ],
   "catch_rate": 90,
   "growth_rate": "medium_fast",
+  "exp_yield": 165,
   "family": 324,
   "evolutions": []
  },
@@ -9123,6 +9447,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "fast",
+  "exp_yield": 66,
   "family": 325,
   "evolutions": [
    {
@@ -9154,6 +9479,7 @@
   ],
   "catch_rate": 60,
   "growth_rate": "fast",
+  "exp_yield": 165,
   "family": 325,
   "evolutions": []
  },
@@ -9177,6 +9503,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "fast",
+  "exp_yield": 126,
   "family": 327,
   "evolutions": []
  },
@@ -9200,6 +9527,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_slow",
+  "exp_yield": 58,
   "family": 328,
   "evolutions": [
    {
@@ -9231,6 +9559,7 @@
   ],
   "catch_rate": 120,
   "growth_rate": "medium_slow",
+  "exp_yield": 119,
   "family": 328,
   "evolutions": [
    {
@@ -9262,6 +9591,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 260,
   "family": 328,
   "evolutions": []
  },
@@ -9284,6 +9614,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_slow",
+  "exp_yield": 67,
   "family": 331,
   "evolutions": [
    {
@@ -9315,6 +9646,7 @@
   ],
   "catch_rate": 60,
   "growth_rate": "medium_slow",
+  "exp_yield": 166,
   "family": 331,
   "evolutions": []
  },
@@ -9339,6 +9671,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "erratic",
+  "exp_yield": 62,
   "family": 333,
   "evolutions": [
    {
@@ -9371,6 +9704,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "erratic",
+  "exp_yield": 172,
   "family": 333,
   "evolutions": []
  },
@@ -9394,6 +9728,7 @@
   ],
   "catch_rate": 90,
   "growth_rate": "erratic",
+  "exp_yield": 160,
   "family": 335,
   "evolutions": []
  },
@@ -9417,6 +9752,7 @@
   ],
   "catch_rate": 90,
   "growth_rate": "fluctuating",
+  "exp_yield": 160,
   "family": 336,
   "evolutions": []
  },
@@ -9439,6 +9775,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "fast",
+  "exp_yield": 161,
   "family": 337,
   "evolutions": []
  },
@@ -9461,6 +9798,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "fast",
+  "exp_yield": 161,
   "family": 338,
   "evolutions": []
  },
@@ -9485,6 +9823,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 58,
   "family": 339,
   "evolutions": [
    {
@@ -9517,6 +9856,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "medium_fast",
+  "exp_yield": 164,
   "family": 339,
   "evolutions": []
  },
@@ -9540,6 +9880,7 @@
   ],
   "catch_rate": 205,
   "growth_rate": "fluctuating",
+  "exp_yield": 62,
   "family": 341,
   "evolutions": [
    {
@@ -9572,6 +9913,7 @@
   ],
   "catch_rate": 155,
   "growth_rate": "fluctuating",
+  "exp_yield": 164,
   "family": 341,
   "evolutions": []
  },
@@ -9595,6 +9937,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_fast",
+  "exp_yield": 60,
   "family": 343,
   "evolutions": [
    {
@@ -9626,6 +9969,7 @@
   ],
   "catch_rate": 90,
   "growth_rate": "medium_fast",
+  "exp_yield": 175,
   "family": 343,
   "evolutions": []
  },
@@ -9649,6 +9993,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "erratic",
+  "exp_yield": 71,
   "family": 345,
   "evolutions": [
    {
@@ -9680,6 +10025,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "erratic",
+  "exp_yield": 173,
   "family": 345,
   "evolutions": []
  },
@@ -9703,6 +10049,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "erratic",
+  "exp_yield": 71,
   "family": 347,
   "evolutions": [
    {
@@ -9734,6 +10081,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "erratic",
+  "exp_yield": 173,
   "family": 347,
   "evolutions": []
  },
@@ -9757,6 +10105,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "erratic",
+  "exp_yield": 40,
   "family": 349,
   "evolutions": [
    {
@@ -9796,6 +10145,7 @@
   ],
   "catch_rate": 60,
   "growth_rate": "erratic",
+  "exp_yield": 189,
   "family": 349,
   "evolutions": []
  },
@@ -9817,6 +10167,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 147,
   "family": 351,
   "evolutions": []
  },
@@ -9840,6 +10191,7 @@
   ],
   "catch_rate": 200,
   "growth_rate": "medium_slow",
+  "exp_yield": 154,
   "family": 352,
   "evolutions": []
  },
@@ -9864,6 +10216,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "fast",
+  "exp_yield": 59,
   "family": 353,
   "evolutions": [
    {
@@ -9896,6 +10249,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "fast",
+  "exp_yield": 159,
   "family": 353,
   "evolutions": []
  },
@@ -9918,6 +10272,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "fast",
+  "exp_yield": 59,
   "family": 355,
   "evolutions": [
    {
@@ -9948,6 +10303,7 @@
   ],
   "catch_rate": 90,
   "growth_rate": "fast",
+  "exp_yield": 159,
   "family": 355,
   "evolutions": [
    {
@@ -9980,6 +10336,7 @@
   ],
   "catch_rate": 200,
   "growth_rate": "slow",
+  "exp_yield": 161,
   "family": 357,
   "evolutions": []
  },
@@ -10003,6 +10360,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "fast",
+  "exp_yield": 159,
   "family": 433,
   "evolutions": []
  },
@@ -10026,6 +10384,7 @@
   ],
   "catch_rate": 30,
   "growth_rate": "medium_slow",
+  "exp_yield": 163,
   "family": 359,
   "evolutions": []
  },
@@ -10048,6 +10407,7 @@
   ],
   "catch_rate": 125,
   "growth_rate": "medium_fast",
+  "exp_yield": 52,
   "family": 360,
   "evolutions": [
    {
@@ -10079,6 +10439,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 60,
   "family": 361,
   "evolutions": [
    {
@@ -10117,6 +10478,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "medium_fast",
+  "exp_yield": 168,
   "family": 361,
   "evolutions": []
  },
@@ -10141,6 +10503,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_slow",
+  "exp_yield": 58,
   "family": 363,
   "evolutions": [
    {
@@ -10173,6 +10536,7 @@
   ],
   "catch_rate": 120,
   "growth_rate": "medium_slow",
+  "exp_yield": 144,
   "family": 363,
   "evolutions": [
    {
@@ -10205,6 +10569,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 265,
   "family": 363,
   "evolutions": []
  },
@@ -10227,6 +10592,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "erratic",
+  "exp_yield": 69,
   "family": 366,
   "evolutions": [
    {
@@ -10265,6 +10631,7 @@
   ],
   "catch_rate": 60,
   "growth_rate": "erratic",
+  "exp_yield": 170,
   "family": 366,
   "evolutions": []
  },
@@ -10288,6 +10655,7 @@
   ],
   "catch_rate": 60,
   "growth_rate": "erratic",
+  "exp_yield": 170,
   "family": 366,
   "evolutions": []
  },
@@ -10312,6 +10680,7 @@
   ],
   "catch_rate": 25,
   "growth_rate": "slow",
+  "exp_yield": 170,
   "family": 369,
   "evolutions": []
  },
@@ -10335,6 +10704,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "fast",
+  "exp_yield": 116,
   "family": 370,
   "evolutions": []
  },
@@ -10357,6 +10727,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "slow",
+  "exp_yield": 60,
   "family": 371,
   "evolutions": [
    {
@@ -10387,6 +10758,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "slow",
+  "exp_yield": 147,
   "family": 371,
   "evolutions": [
    {
@@ -10418,6 +10790,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "slow",
+  "exp_yield": 300,
   "family": 371,
   "evolutions": []
  },
@@ -10441,6 +10814,7 @@
   ],
   "catch_rate": 3,
   "growth_rate": "slow",
+  "exp_yield": 60,
   "family": 374,
   "evolutions": [
    {
@@ -10472,6 +10846,7 @@
   ],
   "catch_rate": 3,
   "growth_rate": "slow",
+  "exp_yield": 147,
   "family": 374,
   "evolutions": [
    {
@@ -10503,6 +10878,7 @@
   ],
   "catch_rate": 3,
   "growth_rate": "slow",
+  "exp_yield": 300,
   "family": 374,
   "evolutions": []
  },
@@ -10525,6 +10901,7 @@
   ],
   "catch_rate": 3,
   "growth_rate": "slow",
+  "exp_yield": 290,
   "family": 377,
   "evolutions": []
  },
@@ -10547,6 +10924,7 @@
   ],
   "catch_rate": 3,
   "growth_rate": "slow",
+  "exp_yield": 290,
   "family": 378,
   "evolutions": []
  },
@@ -10569,6 +10947,7 @@
   ],
   "catch_rate": 3,
   "growth_rate": "slow",
+  "exp_yield": 290,
   "family": 379,
   "evolutions": []
  },
@@ -10591,6 +10970,7 @@
   ],
   "catch_rate": 3,
   "growth_rate": "slow",
+  "exp_yield": 300,
   "family": 380,
   "evolutions": []
  },
@@ -10613,6 +10993,7 @@
   ],
   "catch_rate": 3,
   "growth_rate": "slow",
+  "exp_yield": 300,
   "family": 381,
   "evolutions": []
  },
@@ -10634,6 +11015,7 @@
   ],
   "catch_rate": 3,
   "growth_rate": "slow",
+  "exp_yield": 335,
   "family": 382,
   "evolutions": []
  },
@@ -10655,6 +11037,7 @@
   ],
   "catch_rate": 3,
   "growth_rate": "slow",
+  "exp_yield": 335,
   "family": 383,
   "evolutions": []
  },
@@ -10677,6 +11060,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "slow",
+  "exp_yield": 340,
   "family": 384,
   "evolutions": []
  },
@@ -10699,6 +11083,7 @@
   ],
   "catch_rate": 3,
   "growth_rate": "slow",
+  "exp_yield": 300,
   "family": 385,
   "evolutions": []
  },
@@ -10720,6 +11105,7 @@
   ],
   "catch_rate": 3,
   "growth_rate": "slow",
+  "exp_yield": 300,
   "family": 386,
   "evolutions": []
  },
@@ -10744,6 +11130,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_slow",
+  "exp_yield": 56,
   "family": 406,
   "evolutions": [
    {
@@ -10776,6 +11163,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "medium_slow",
+  "exp_yield": 258,
   "family": 406,
   "evolutions": []
  },
@@ -10799,6 +11187,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "fast",
+  "exp_yield": 169,
   "family": 190,
   "evolutions": []
  },
@@ -10821,6 +11210,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "fast",
+  "exp_yield": 173,
   "family": 200,
   "evolutions": []
  },
@@ -10845,6 +11235,7 @@
   ],
   "catch_rate": 30,
   "growth_rate": "medium_slow",
+  "exp_yield": 177,
   "family": 198,
   "evolutions": []
  },
@@ -10868,6 +11259,7 @@
   ],
   "catch_rate": 120,
   "growth_rate": "fast",
+  "exp_yield": 57,
   "family": 433,
   "evolutions": [
    {
@@ -10899,6 +11291,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_fast",
+  "exp_yield": 58,
   "family": 438,
   "evolutions": [
    {
@@ -10931,6 +11324,7 @@
   ],
   "catch_rate": 145,
   "growth_rate": "medium_fast",
+  "exp_yield": 62,
   "family": 439,
   "evolutions": [
    {
@@ -10962,6 +11356,7 @@
   ],
   "catch_rate": 130,
   "growth_rate": "fast",
+  "exp_yield": 110,
   "family": 440,
   "evolutions": [
    {
@@ -10993,6 +11388,7 @@
   ],
   "catch_rate": 50,
   "growth_rate": "slow",
+  "exp_yield": 78,
   "family": 446,
   "evolutions": [
    {
@@ -11025,6 +11421,7 @@
   ],
   "catch_rate": 25,
   "growth_rate": "slow",
+  "exp_yield": 69,
   "family": 458,
   "evolutions": [
    {
@@ -11056,6 +11453,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 179,
   "family": 215,
   "evolutions": []
  },
@@ -11080,6 +11478,7 @@
   ],
   "catch_rate": 30,
   "growth_rate": "medium_fast",
+  "exp_yield": 268,
   "family": 81,
   "evolutions": []
  },
@@ -11103,6 +11502,7 @@
   ],
   "catch_rate": 30,
   "growth_rate": "medium_fast",
+  "exp_yield": 180,
   "family": 108,
   "evolutions": []
  },
@@ -11127,6 +11527,7 @@
   ],
   "catch_rate": 30,
   "growth_rate": "slow",
+  "exp_yield": 268,
   "family": 111,
   "evolutions": []
  },
@@ -11150,6 +11551,7 @@
   ],
   "catch_rate": 30,
   "growth_rate": "medium_fast",
+  "exp_yield": 187,
   "family": 114,
   "evolutions": []
  },
@@ -11173,6 +11575,7 @@
   ],
   "catch_rate": 30,
   "growth_rate": "medium_fast",
+  "exp_yield": 270,
   "family": 239,
   "evolutions": []
  },
@@ -11196,6 +11599,7 @@
   ],
   "catch_rate": 30,
   "growth_rate": "medium_fast",
+  "exp_yield": 270,
   "family": 240,
   "evolutions": []
  },
@@ -11219,6 +11623,7 @@
   ],
   "catch_rate": 30,
   "growth_rate": "fast",
+  "exp_yield": 273,
   "family": 175,
   "evolutions": []
  },
@@ -11243,6 +11648,7 @@
   ],
   "catch_rate": 30,
   "growth_rate": "medium_fast",
+  "exp_yield": 180,
   "family": 193,
   "evolutions": []
  },
@@ -11266,6 +11672,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 184,
   "family": 133,
   "evolutions": []
  },
@@ -11289,6 +11696,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 184,
   "family": 133,
   "evolutions": []
  },
@@ -11313,6 +11721,7 @@
   ],
   "catch_rate": 30,
   "growth_rate": "medium_slow",
+  "exp_yield": 179,
   "family": 207,
   "evolutions": []
  },
@@ -11337,6 +11746,7 @@
   ],
   "catch_rate": 50,
   "growth_rate": "slow",
+  "exp_yield": 265,
   "family": 220,
   "evolutions": []
  },
@@ -11361,6 +11771,7 @@
   ],
   "catch_rate": 30,
   "growth_rate": "medium_fast",
+  "exp_yield": 268,
   "family": 137,
   "evolutions": []
  },
@@ -11385,6 +11796,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "slow",
+  "exp_yield": 259,
   "family": 280,
   "evolutions": []
  },
@@ -11409,6 +11821,7 @@
   ],
   "catch_rate": 60,
   "growth_rate": "medium_fast",
+  "exp_yield": 184,
   "family": 299,
   "evolutions": []
  },
@@ -11431,6 +11844,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "fast",
+  "exp_yield": 263,
   "family": 355,
   "evolutions": []
  },
@@ -11455,6 +11869,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "medium_fast",
+  "exp_yield": 168,
   "family": 361,
   "evolutions": []
  },
@@ -11478,6 +11893,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 184,
   "family": 133,
   "evolutions": []
  },
@@ -11502,6 +11918,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "erratic",
+  "exp_yield": 52,
   "family": 840,
   "evolutions": [
    {
@@ -11548,6 +11965,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "erratic",
+  "exp_yield": 170,
   "family": 840,
   "evolutions": []
  },
@@ -11572,6 +11990,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "erratic",
+  "exp_yield": 170,
   "family": 840,
   "evolutions": []
  },
@@ -11596,6 +12015,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "slow",
+  "exp_yield": 263,
   "family": 234,
   "evolutions": []
  },
@@ -11620,6 +12040,7 @@
   ],
   "catch_rate": 15,
   "growth_rate": "medium_fast",
+  "exp_yield": 175,
   "family": 123,
   "evolutions": []
  },
@@ -11644,6 +12065,7 @@
   ],
   "catch_rate": 20,
   "growth_rate": "medium_fast",
+  "exp_yield": 275,
   "family": 216,
   "evolutions": []
  },
@@ -11668,6 +12090,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_fast",
+  "exp_yield": 51,
   "family": 19,
   "evolutions": [
    {
@@ -11707,6 +12130,7 @@
   ],
   "catch_rate": 127,
   "growth_rate": "medium_fast",
+  "exp_yield": 145,
   "family": 19,
   "evolutions": []
  },
@@ -11730,6 +12154,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "medium_fast",
+  "exp_yield": 243,
   "family": 172,
   "evolutions": []
  },
@@ -11754,6 +12179,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_fast",
+  "exp_yield": 60,
   "family": 27,
   "evolutions": [
    {
@@ -11786,6 +12212,7 @@
   ],
   "catch_rate": 90,
   "growth_rate": "medium_fast",
+  "exp_yield": 158,
   "family": 27,
   "evolutions": []
  },
@@ -11809,6 +12236,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 60,
   "family": 37,
   "evolutions": [
    {
@@ -11840,6 +12268,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "medium_fast",
+  "exp_yield": 177,
   "family": 37,
   "evolutions": []
  },
@@ -11864,6 +12293,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_fast",
+  "exp_yield": 53,
   "family": 50,
   "evolutions": [
    {
@@ -11896,6 +12326,7 @@
   ],
   "catch_rate": 50,
   "growth_rate": "medium_fast",
+  "exp_yield": 149,
   "family": 50,
   "evolutions": []
  },
@@ -11919,6 +12350,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_fast",
+  "exp_yield": 58,
   "family": 52,
   "evolutions": [
    {
@@ -11950,6 +12382,7 @@
   ],
   "catch_rate": 90,
   "growth_rate": "medium_fast",
+  "exp_yield": 154,
   "family": 52,
   "evolutions": []
  },
@@ -11974,6 +12407,7 @@
   ],
   "catch_rate": 255,
   "growth_rate": "medium_slow",
+  "exp_yield": 60,
   "family": 74,
   "evolutions": [
    {
@@ -12006,6 +12440,7 @@
   ],
   "catch_rate": 120,
   "growth_rate": "medium_slow",
+  "exp_yield": 137,
   "family": 74,
   "evolutions": [
    {
@@ -12038,6 +12473,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 248,
   "family": 74,
   "evolutions": []
  },
@@ -12062,6 +12498,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 65,
   "family": 88,
   "evolutions": [
    {
@@ -12094,6 +12531,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "medium_fast",
+  "exp_yield": 175,
   "family": 88,
   "evolutions": []
  },
@@ -12118,6 +12556,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "slow",
+  "exp_yield": 186,
   "family": 102,
   "evolutions": []
  },
@@ -12142,6 +12581,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "medium_fast",
+  "exp_yield": 149,
   "family": 104,
   "evolutions": []
  },
@@ -12164,6 +12604,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 112,
   "family": 172,
   "evolutions": []
  },
@@ -12186,6 +12627,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 112,
   "family": 172,
   "evolutions": []
  },
@@ -12208,6 +12650,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 112,
   "family": 172,
   "evolutions": []
  },
@@ -12230,6 +12673,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 112,
   "family": 172,
   "evolutions": []
  },
@@ -12252,6 +12696,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 112,
   "family": 172,
   "evolutions": []
  },
@@ -12274,6 +12719,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 112,
   "family": 172,
   "evolutions": []
  },
@@ -12296,6 +12742,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 112,
   "family": 172,
   "evolutions": []
  },
@@ -12318,6 +12765,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 112,
   "family": 172,
   "evolutions": []
  },
@@ -12340,6 +12788,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 112,
   "family": 172,
   "evolutions": []
  },
@@ -12362,6 +12811,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 112,
   "family": 172,
   "evolutions": []
  },
@@ -12384,6 +12834,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 112,
   "family": 172,
   "evolutions": []
  },
@@ -12406,6 +12857,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 112,
   "family": 172,
   "evolutions": []
  },
@@ -12428,6 +12880,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 112,
   "family": 172,
   "evolutions": []
  },
@@ -12450,6 +12903,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 112,
   "family": 172,
   "evolutions": []
  },
@@ -12472,6 +12926,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 41,
   "family": 172,
   "evolutions": []
  },
@@ -12493,6 +12948,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "medium_fast",
+  "exp_yield": 118,
   "family": 201,
   "evolutions": []
  },
@@ -12514,6 +12970,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "medium_fast",
+  "exp_yield": 118,
   "family": 201,
   "evolutions": []
  },
@@ -12535,6 +12992,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "medium_fast",
+  "exp_yield": 118,
   "family": 201,
   "evolutions": []
  },
@@ -12556,6 +13014,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "medium_fast",
+  "exp_yield": 118,
   "family": 201,
   "evolutions": []
  },
@@ -12577,6 +13036,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "medium_fast",
+  "exp_yield": 118,
   "family": 201,
   "evolutions": []
  },
@@ -12598,6 +13058,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "medium_fast",
+  "exp_yield": 118,
   "family": 201,
   "evolutions": []
  },
@@ -12619,6 +13080,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "medium_fast",
+  "exp_yield": 118,
   "family": 201,
   "evolutions": []
  },
@@ -12640,6 +13102,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "medium_fast",
+  "exp_yield": 118,
   "family": 201,
   "evolutions": []
  },
@@ -12661,6 +13124,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "medium_fast",
+  "exp_yield": 118,
   "family": 201,
   "evolutions": []
  },
@@ -12682,6 +13146,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "medium_fast",
+  "exp_yield": 118,
   "family": 201,
   "evolutions": []
  },
@@ -12703,6 +13168,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "medium_fast",
+  "exp_yield": 118,
   "family": 201,
   "evolutions": []
  },
@@ -12724,6 +13190,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "medium_fast",
+  "exp_yield": 118,
   "family": 201,
   "evolutions": []
  },
@@ -12745,6 +13212,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "medium_fast",
+  "exp_yield": 118,
   "family": 201,
   "evolutions": []
  },
@@ -12766,6 +13234,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "medium_fast",
+  "exp_yield": 118,
   "family": 201,
   "evolutions": []
  },
@@ -12787,6 +13256,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "medium_fast",
+  "exp_yield": 118,
   "family": 201,
   "evolutions": []
  },
@@ -12808,6 +13278,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "medium_fast",
+  "exp_yield": 118,
   "family": 201,
   "evolutions": []
  },
@@ -12829,6 +13300,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "medium_fast",
+  "exp_yield": 118,
   "family": 201,
   "evolutions": []
  },
@@ -12850,6 +13322,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "medium_fast",
+  "exp_yield": 118,
   "family": 201,
   "evolutions": []
  },
@@ -12871,6 +13344,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "medium_fast",
+  "exp_yield": 118,
   "family": 201,
   "evolutions": []
  },
@@ -12892,6 +13366,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "medium_fast",
+  "exp_yield": 118,
   "family": 201,
   "evolutions": []
  },
@@ -12913,6 +13388,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "medium_fast",
+  "exp_yield": 118,
   "family": 201,
   "evolutions": []
  },
@@ -12934,6 +13410,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "medium_fast",
+  "exp_yield": 118,
   "family": 201,
   "evolutions": []
  },
@@ -12955,6 +13432,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "medium_fast",
+  "exp_yield": 118,
   "family": 201,
   "evolutions": []
  },
@@ -12976,6 +13454,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "medium_fast",
+  "exp_yield": 118,
   "family": 201,
   "evolutions": []
  },
@@ -12997,6 +13476,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "medium_fast",
+  "exp_yield": 118,
   "family": 201,
   "evolutions": []
  },
@@ -13018,6 +13498,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "medium_fast",
+  "exp_yield": 118,
   "family": 201,
   "evolutions": []
  },
@@ -13039,6 +13520,7 @@
   ],
   "catch_rate": 225,
   "growth_rate": "medium_fast",
+  "exp_yield": 118,
   "family": 201,
   "evolutions": []
  },
@@ -13060,6 +13542,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 147,
   "family": 351,
   "evolutions": []
  },
@@ -13081,6 +13564,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 147,
   "family": 351,
   "evolutions": []
  },
@@ -13102,6 +13586,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 147,
   "family": 351,
   "evolutions": []
  },
@@ -13123,6 +13608,7 @@
   ],
   "catch_rate": 3,
   "growth_rate": "slow",
+  "exp_yield": 300,
   "family": 386,
   "evolutions": []
  },
@@ -13144,6 +13630,7 @@
   ],
   "catch_rate": 3,
   "growth_rate": "slow",
+  "exp_yield": 300,
   "family": 386,
   "evolutions": []
  },
@@ -13165,6 +13652,7 @@
   ],
   "catch_rate": 3,
   "growth_rate": "slow",
+  "exp_yield": 300,
   "family": 386,
   "evolutions": []
  },
@@ -13189,6 +13677,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_slow",
+  "exp_yield": 59,
   "family": 1345,
   "evolutions": [
    {
@@ -13221,6 +13710,7 @@
   ],
   "catch_rate": 90,
   "growth_rate": "medium_slow",
+  "exp_yield": 133,
   "family": 1345,
   "evolutions": [
    {
@@ -13253,6 +13743,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_slow",
+  "exp_yield": 253,
   "family": 1345,
   "evolutions": []
  },
@@ -13277,6 +13768,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 268,
   "family": 56,
   "evolutions": []
  },
@@ -13301,6 +13793,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 260,
   "family": 203,
   "evolutions": []
  },
@@ -13324,6 +13817,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 182,
   "family": 206,
   "evolutions": []
  },
@@ -13347,6 +13841,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 182,
   "family": 206,
   "evolutions": []
  },
@@ -13371,6 +13866,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "erratic",
+  "exp_yield": 170,
   "family": 840,
   "evolutions": [
    {
@@ -13401,6 +13897,7 @@
   ],
   "catch_rate": 5,
   "growth_rate": "medium_fast",
+  "exp_yield": 275,
   "family": 216,
   "evolutions": []
  },
@@ -13425,6 +13922,7 @@
   ],
   "catch_rate": 10,
   "growth_rate": "erratic",
+  "exp_yield": 270,
   "family": 840,
   "evolutions": []
  },
@@ -13447,6 +13945,7 @@
   ],
   "catch_rate": 127,
   "growth_rate": "medium_fast",
+  "exp_yield": 145,
   "family": 19,
   "evolutions": []
  },
@@ -13469,6 +13968,7 @@
   ],
   "catch_rate": 75,
   "growth_rate": "medium_fast",
+  "exp_yield": 149,
   "family": 104,
   "evolutions": []
  },
@@ -13491,6 +13991,7 @@
   ],
   "catch_rate": 190,
   "growth_rate": "medium_fast",
+  "exp_yield": 112,
   "family": 172,
   "evolutions": []
  },
@@ -13514,6 +14015,7 @@
   ],
   "catch_rate": 45,
   "growth_rate": "medium_fast",
+  "exp_yield": 65,
   "family": 133,
   "evolutions": []
  }

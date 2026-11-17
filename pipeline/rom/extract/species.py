@@ -9,6 +9,9 @@ from pipeline.rom.tables import TYPE_NAMES
 # GROWTH_MEDIUM_FAST 0, ERRATIC 1, FLUCTUATING 2, MEDIUM_SLOW 3, FAST 4, SLOW 5.
 GROWTH_RATES = ("medium_fast", "erratic", "fluctuating", "medium_slow", "fast", "slow")
 GROWTH_OFF = 0x15
+EXP_YIELD_OFF = 0x0A      # SpeciesInfo.expYield (u16) in expansion 1.9.3 (the base experience the species gives)
+# Anchors that fix EXP_YIELD_OFF on Seaglass: well-known base experience values (every one reads back at +0x0A).
+EXP_YIELD_ANCHORS = {"Bulbasaur": 64, "Magikarp": 40, "Pikachu": 112, "Chansey": 395, "Gengar": 250, "Ralts": 40}
 # Anchors that fix GROWTH_OFF on Seaglass (known growth rates; every one reads back at +0x15 and no
 # other offset in 0x08..0x2B agrees on all of them). Checked on every extraction.
 GROWTH_ANCHORS = {"Bulbasaur": "medium_slow", "Magikarp": "slow", "Pikachu": "medium_fast",
@@ -20,6 +23,11 @@ def growth_rate(ctx, species_id: int) -> str:
     addr, _ = ctx.tables._check("species", species_id)
     v = ctx.tables.rom.u8(addr + GROWTH_OFF)
     return GROWTH_RATES[v] if v < len(GROWTH_RATES) else f"unknown_{v}"
+
+
+def exp_yield(ctx, species_id: int) -> int:
+    addr, _ = ctx.tables._check("species", species_id)
+    return ctx.tables.rom.u16(addr + EXP_YIELD_OFF)
 
 
 def decode_species(ctx) -> dict:
@@ -40,6 +48,7 @@ def decode_species(ctx) -> dict:
             "abilities": abilities,
             "catch_rate": s.catch_rate,
             "growth_rate": growth_rate(ctx, i),
+            "exp_yield": exp_yield(ctx, i),
             "family": fam[i],
             "evolutions": [{"method": e["method"], "method_name": method_name(e["method"]),
                             "param": e["param"], "target": e["target"],
@@ -63,3 +72,9 @@ def step_species(ctx) -> None:
         by_name.setdefault(v["name"], v["growth_rate"])
     bad = {n: (by_name.get(n), g) for n, g in GROWTH_ANCHORS.items() if by_name.get(n) != g}
     ctx.report.check(f"growth_rate @+{GROWTH_OFF:#x} matches {len(GROWTH_ANCHORS)} known species", not bad)
+    by_exp = {}
+    for v in data.values():
+        by_exp.setdefault(v["name"], v["exp_yield"])
+    bad = {n: (by_exp.get(n), e) for n, e in EXP_YIELD_ANCHORS.items() if by_exp.get(n) != e}
+    ctx.report.check(f"exp_yield @+{EXP_YIELD_OFF:#x} matches {len(EXP_YIELD_ANCHORS)} known species", not bad,
+                     f"{bad}" if bad else "")
