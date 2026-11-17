@@ -1127,3 +1127,14 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the level cap depends on badges, and later rules need arbitrary flags (trainers beaten, items taken).
 - **Cost if wrong / revisit when:** the encryption key and the SaveBlock addresses change between sessions (key was 0x9827B342, later 0x56FB5BBB; SaveBlock1 moved 0x0200C9A8 -> 0x0200C984), so never cache them; `sb1.flags` size 300 is vanilla `FLAGS_COUNT`, only bytes up to flag 2158 were verified.
 - **Refs:** pipeline/rom/discover/flags.py, pipeline/state/reader.py, roms/seaglass-3.0-b9f4d332/flag_signature.json
+
+### D-106 · 2026-11-17 · M5a live check of the run log: works, two gaps found
+- **By:** claude (plan task M5a-5)
+- **Scope:** milestone M5
+- **Decision:** the live run on run-001 (Route 102 to Oldale Town and back, two wild battles, `run` out of both, one `narrate`) showed: `map_enter` with `first_visit` and a shot on a new map; the goal rolling buffer holds 5 `goal-*` saves; `decision` embeds the preview (battle tools) with `options`; `turn`, `battle_end` + shot, `narration`, `recovery` (segment 0); ids are monotonic; `state.json` has badges 0, money 3556, level_cap 15, area route-102. Two findings, left unfixed for a follow-up:
+  - A wild battle that starts during `walk_to` returns `interrupted/script_lock` with mode `unknown` (the battle intro), so the recorder's `battle_start` test (`before.mode != battle and after.mode == battle`, or reason `battle`) never fires: no `battle_start` event and no start shot, yet `battle_end` is written. Fix idea: in `_derive`, emit `battle_start` on the first battle tool call when no battle is open (before.mode battle, or the `script_lock`/unknown case).
+  - A failed `walk_to` (`unreachable`, 0 steps) still takes a `goal-*` save, so a few failed calls roll every useful save out of the 5-slot buffer. Fix idea: take the save only when the goal moved something, or delete a save whose goal made no progress.
+  - Minor: `first_visit` for the map the run starts on is true (the visited set starts from the log, not the current map); recorder state (`_visited`, preview) is per process, so one-shot scripts see `preview: null` on the first battle call.
+- **Why:** these were seen live, not in tests.
+- **Cost if wrong / revisit when:** 5b (battle-based rules) needs `battle_start`; fix before it.
+- **Refs:** roms/seaglass-3.0-b9f4d332/runs/run-001/events.jsonl, pipeline/run/recorder.py, pipeline/run/saves.py

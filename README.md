@@ -150,6 +150,25 @@ Other files the tools write:
 - `uv run nuz tables <rom-id> --json` prints the species, move, item and ability tables, with move and item descriptions, as JSON.
 - `roms/<rom-id>/discovery.json` is written by `nuz discover`, one entry per step with `status` (pending, running, done, skipped, failed), `found` symbols, `evidence`, times and any open `question`. It is overwritten on each run and is tracked.
 
+## Runs
+
+A run is `roms/<rom-id>/runs/<run-id>/`. `uv run nuz new-run <rom-id> <run-id> [--story <id>] [--adopt]` creates it and writes `run.json` (`story`, `attempt`, `status`, `started`, `ended`, `rules_hash`, `nickname_theme`). The story defaults to the run id; a second run in the same story is attempt 2. `roms/<id>/stories.yaml` lists the stories. `--adopt` only adds `run.json` to an existing folder. The active run is the one in `.nuz/session.json` (`./start.sh <rom-id> [run-id]` writes it).
+
+While a run is active, every play tool of the MCP server is recorded (`reason` is an optional argument on the play tools; `narrate(text, mood)` adds a story line):
+- `events.jsonl`: append-only, one JSON object per line: `{id, t, frame, segment, chapter, type, map, map_name, xy, data, source, stream_safe}` plus `shot` (a path under `shots/`) or `save` (a path under `saves/`) when there is one. Ids are `e000001`, ... and increase. `segment` counts recoveries. Types: `goal_start`, `decision` (chosen action, the battle preview when in a battle, the `reason`), `goal_end`, `map_enter` (`first_visit`), `dialogue`, `battle_start` (`kind` wild or trainer), `turn`, `battle_end`, `level_up`, `move_learned`, `evolution`, `party_change`, `manual_input`, `narration`, `recovery`. The recorder is one per MCP server process.
+- `state.json`: rewritten after every goal: map, area, position, party with moves, `badges` (count), `badge_numbers`, `money`, `goal`, `level_cap` (from the rules and the badge count) and `last_event_id`.
+- `saves/`: save states. `goal-<event id>.ss0` before each goal (only the newest 5 are kept), `battle-<id>.ss0` at a trainer battle, `milestone-<kind>-<id>.ss0` (never rolled), `stop-*` from `./start.sh`.
+- `shots/`: screenshots at the first visit to a map and at battle start and end. They are local only and not committed; neither are `saves/`.
+
+Recovery is for the operator only. No MCP tool loads a state. Stop the MCP server first (it holds the event-log lock), then:
+
+```
+uv run nuz recover <rom-id> <run-id> --reason "why" [--state saves/<file>]   # default: newest state in saves/
+./start.sh <rom-id> <run-id> --recover --reason "why"                       # same, once the bridge is up
+```
+
+It loads the state and appends a `recovery` event (source `user`); later events get the next `segment`.
+
 ## Tests
 
 `uv run pytest` runs the offline suite. `uv run pytest -m live` needs mGBA running with the
