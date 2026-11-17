@@ -1,0 +1,8 @@
+{
+ "note": "Signature of run-001's save at 0 badges. Trainer flags = 0x500 + trainer id; item-ball and badge flags from extracted/script_events.json.",
+ "set": [1000, 1598, 1895, 1613, 1883, 1815],
+ "set_notes": "1000 = Route 102 Potion; 0x500+318 Calvin, +615 Rick, +333 Allen, +603 Tiana (Route 102), +535 May (Route 103)",
+ "clear": [1545, 1546, 2151, 2152, 2153, 2154, 2155, 2156, 2157, 2158],
+ "clear_notes": "0x500+265 Roxanne, +266 Brawly; 2151..2158 = badge 1..8 flags",
+ "badge_flags": [2151, 2152, 2153, 2154, 2155, 2156, 2157, 2158]
+}

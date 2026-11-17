@@ -49,7 +49,24 @@ def cmd_onboard(args: argparse.Namespace) -> int:
 def cmd_new_run(args: argparse.Namespace) -> int:
     from pipeline.rom.onboard import new_run
 
-    print(new_run(args.rom_id, args.run_id))
+    print(new_run(args.rom_id, args.run_id, story=args.story, adopt=args.adopt))
+    return 0
+
+
+def cmd_recover(args: argparse.Namespace) -> int:
+    from pipeline.emu.client import EmuClient
+    from pipeline.run.context import run_dir
+    from pipeline.run.saves import recover
+
+    client = EmuClient()
+    try:
+        path = recover(client, run_dir(args.rom_id, args.run_id), args.reason, state=args.state)
+    except (ValueError, FileNotFoundError, RuntimeError) as e:
+        print(f"recover: {e}", file=sys.stderr)
+        return 2
+    finally:
+        client.close()
+    print(f"loaded {path}")
     return 0
 
 
@@ -161,7 +178,16 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("new-run", help="scaffold a run folder with default rules")
     p.add_argument("rom_id")
     p.add_argument("run_id")
+    p.add_argument("--story", default=None, help="story id (default: the run id)")
+    p.add_argument("--adopt", action="store_true", help="add run.json to an existing run folder")
     p.set_defaults(func=cmd_new_run)
+
+    p = sub.add_parser("recover", help="operator only: load a save state of a run (logged, needs --reason)")
+    p.add_argument("rom_id")
+    p.add_argument("run_id")
+    p.add_argument("--state", default=None, help="state file (default: the newest in the run's saves/)")
+    p.add_argument("--reason", required=True, help="why; written to the run's recovery event")
+    p.set_defaults(func=cmd_recover)
 
     return parser
 

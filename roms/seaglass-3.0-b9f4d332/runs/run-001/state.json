@@ -1,0 +1,73 @@
+{
+ "frame": 4119234,
+ "mode": "overworld",
+ "map": [
+  0,
+  17
+ ],
+ "area": "route-102",
+ "area_name": "Route 102",
+ "pos": [
+  18,
+  10
+ ],
+ "party": [
+  {
+   "species": 255,
+   "species_name": "Torchic",
+   "nickname": "Hotwings",
+   "level": 9,
+   "hp": 17,
+   "max_hp": 28,
+   "status": 0,
+   "moves": [
+    {
+     "id": 10,
+     "name": "Scratch",
+     "pp": 32
+    },
+    {
+     "id": 45,
+     "name": "Growl",
+     "pp": 40
+    },
+    {
+     "id": 52,
+     "name": "Ember",
+     "pp": 17
+    }
+   ]
+  },
+  {
+   "species": 261,
+   "species_name": "Poochyena",
+   "nickname": "Poochyena",
+   "level": 2,
+   "hp": 4,
+   "max_hp": 14,
+   "status": 0,
+   "moves": [
+    {
+     "id": 33,
+     "name": "Tackle",
+     "pp": 32
+    }
+   ]
+  }
+ ],
+ "badges": 0,
+ "badge_numbers": [],
+ "money": 3556,
+ "goal": {
+  "tool": "battle_turn",
+  "args": {
+   "action": {
+    "run": true
+   },
+   "reason": "live: flee"
+  },
+  "status": "done"
+ },
+ "level_cap": 15,
+ "last_event_id": "e000232"
+}

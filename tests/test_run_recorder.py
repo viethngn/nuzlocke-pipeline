@@ -1,0 +1,294 @@
+import json
+from types import SimpleNamespace as NS
+
+import pytest
+
+from pipeline.run.context import RunRef
+from pipeline.run.recorder import Recorder
+
+BOSSES = {"segments": [{"cap": 15}, {"cap": 20}]}
+AREAS = {"areas": [{"id": "route-101", "name": "Route 101", "maps": ["0.16"]}]}
+MAPS = [{"group": 0, "num": 16, "mapsec_name": "Route 101"}, {"group": 0, "num": 9, "mapsec_name": "Home"}]
+
+
+class Tables:
+    def species(self, i):
+        return NS(name=f"S{i}")
+
+    def move(self, i):
+        return NS(name=f"M{i}")
+
+
+def mon(p, species=280, hp=20, level=5):
+    return NS(personality=p, species=species, nickname=f"N{p}", level=level, hp=hp, max_hp=20, status=0,
+              moves=[33, 0, 0, 0], pp=[35, 0, 0, 0])
+
+
+def st(mode="overworld", map_=(0, 9), xy=(1, 1), party=None, enemy=None, frame=1):
+    return NS(frame=frame, mode=mode, map_group=map_[0], map_num=map_[1], x=xy[0], y=xy[1],
+              party=[mon(1)] if party is None else party, enemy_party=enemy, text="",
+              summary=lambda: {"mode": mode})
+
+
+class Client:
+    def __init__(self):
+        self.shots = []
+
+    def screenshot(self, path):
+        path.write_bytes(b"png")
+        self.shots.append(path)
+        return path
+
+
+def make(tmp_path, states, run=True):
+    seq = list(states)
+    last = {"s": seq[0]}
+
+    def reader(c, p):
+        if seq:
+            last["s"] = seq.pop(0)
+        return last["s"]
+
+    ref = RunRef("rom", "run-001", tmp_path / "run") if run else None
+    rec = Recorder(Client(), None, Tables(), ref,
+                   extracted={"bosses": BOSSES, "areas": AREAS, "maps": MAPS}, reader=reader)
+    return rec, tmp_path / "run"
+
+
+def events(d):
+    return [json.loads(x) for x in (d / "events.jsonl").read_text().splitlines()]
+
+
+def types(d):
+    return [e["type"] for e in events(d)]
+
+
+def test_no_run_refuses_play_tools(tmp_path):
+    rec, d = make(tmp_path, [st()], run=False)
+    called = []
+    out = rec.around("walk_to", {}, lambda: called.append(1) or {})
+    assert out["status"] == "failed" and out["reason"] == "no_run" and not called
+    assert rec.narrate("x")["reason"] == "no_run"
+
+
+def test_goal_end_on_error(tmp_path):
+    rec, d = make(tmp_path, [st()])
+
+    def boom():
+        raise OSError("bridge down")
+
+    with pytest.raises(OSError):
+        rec.around("walk_to", {"x": 1}, boom)
+    ev = events(d)
+    assert [e["type"] for e in ev] == ["goal_start", "goal_end"]
+    assert ev[1]["data"]["status"] == "error" and "bridge down" in ev[1]["data"]["reason"]
+
+
+def test_result_unchanged_plus_event_ids_and_state(tmp_path):
+    rec, d = make(tmp_path, [st(), st()])
+    res = {"status": "done", "reason": "reached", "steps": 3}
+    out = rec.around("walk_to", {"x": 2, "y": 2}, lambda: dict(res))
+    assert {k: out[k] for k in res} == res
+    assert out["event_ids"] == ["e000001", "e000002"]
+    s = json.loads((d / "state.json").read_text())
+    assert s["last_event_id"] == "e000002" and s["goal"]["tool"] == "walk_to" and s["map"] == [0, 9]
+
+
+def test_map_change_first_visit_with_shot(tmp_path):
+    rec, d = make(tmp_path, [st(), st(map_=(0, 16))])
+    out = rec.around("walk_to", {}, lambda: {"status": "done", "reason": "reached"})
+    me = [e for e in events(d) if e["type"] == "map_enter"][0]
+    assert me["data"]["first_visit"] is True and me["map_name"] == "Route 101"
+    assert me["shot"] == f"shots/{me['id']}.png" and (d / me["shot"]).exists()
+
+
+def test_revisit_has_no_shot(tmp_path):
+    rec, d = make(tmp_path, [st(), st(map_=(0, 16)), st(map_=(0, 16)), st(map_=(0, 9)), st(map_=(0, 9)),
+                             st(map_=(0, 9)), st(map_=(0, 16))])
+    for _ in range(3):
+        rec.around("walk_to", {}, lambda: {"status": "done", "reason": "reached"})
+    mes = [e for e in events(d) if e["type"] == "map_enter"]
+    assert [m["data"]["first_visit"] for m in mes] == [True, False, False][:len(mes)]
+    assert "shot" not in mes[-1]
+
+
+def test_dialogue_lines(tmp_path):
+    rec, d = make(tmp_path, [st(), st()])
+    rec.around("interact", {}, lambda: {"status": "done", "reason": "dialogue_end", "text": "Hi!\nBye."})
+    dl = [e for e in events(d) if e["type"] == "dialogue"][0]
+    assert dl["data"]["lines"] == ["Hi!", "Bye."]
+
+
+def test_battle_flow(tmp_path):
+    rec, d = make(tmp_path, [st(), st("battle", enemy=[mon(9, 261, level=3)]),
+                             st("battle"), st("battle"), st(), st()])
+    rec.around("walk_to", {}, lambda: {"status": "interrupted", "reason": "battle",
+                                       "hint": "battle started: call battle_turn"})
+    prev = {"mine": [{"name": "Tackle", "minPct": 10, "maxPct": 20, "expected_pct": 15}]}
+    rec.around("battle_turn", {"action": {"advance": True}}, lambda: {
+        "status": "done", "reason": "turn", "state_summary": prev, "new_events": []})
+    rec.around("battle_turn", {"action": {"move": 0}, "reason": "Tackle kills it"}, lambda: {
+        "status": "done", "reason": "battle_won", "state_summary": {},
+        "new_events": [{"type": "level_up", "mon": "N1", "level": 6}, {"type": "battle_end", "outcome": "won"}]})
+    ev = events(d)
+    t = [e["type"] for e in ev]
+    for want in ("battle_start", "turn", "level_up", "battle_end", "decision"):
+        assert want in t, t
+    bs = next(e for e in ev if e["type"] == "battle_start")
+    assert bs["shot"] and bs["data"]["opponent"][0]["species"] == 261
+    be = next(e for e in ev if e["type"] == "battle_end")
+    assert be["shot"]
+    dec = next(e for e in ev if e["type"] == "decision")
+    assert dec["source"] == "claude" and dec["data"]["reason"] == "Tackle kills it"
+    assert dec["data"]["context"]["preview"] == prev
+    assert dec["data"]["options"][0]["numbers"]["expected_pct"] == 15
+    assert dec["data"]["chosen"] == {"action": {"move": 0}}
+
+
+def test_party_change(tmp_path):
+    rec, d = make(tmp_path, [st(), st(party=[mon(1), mon(2, 25)])])
+    rec.around("catch", {"ball": "x"}, lambda: {"status": "done", "reason": "caught"})
+    pc = next(e for e in events(d) if e["type"] == "party_change")
+    assert pc["data"]["added"][0]["species"] == 25 and pc["data"]["removed"] == []
+
+
+def test_party_reorder(tmp_path):
+    rec, d = make(tmp_path, [st(party=[mon(1), mon(2)]), st(party=[mon(2), mon(1)])])
+    rec.around("choose", {"option": 0}, lambda: {"status": "done", "reason": "x"})
+    pc = next(e for e in events(d) if e["type"] == "party_change")
+    assert pc["data"]["reordered"] is True
+
+
+def test_press_buttons_manual_input(tmp_path):
+    rec, d = make(tmp_path, [st(), st()])
+    rec.around("press_buttons", {"seq": [{"keys": ["A"]}]}, lambda: {"frame": 5, "state": {}})
+    mi = next(e for e in events(d) if e["type"] == "manual_input")
+    assert mi["data"]["seq"] == [{"keys": ["A"]}] and mi["data"]["frame"] == 5
+
+
+def test_narrate(tmp_path):
+    rec, d = make(tmp_path, [st()])
+    out = rec.narrate("Here we go", "tense")
+    e = events(d)[0]
+    assert out["event_id"] == e["id"] and e["type"] == "narration" and e["source"] == "claude"
+    assert e["data"] == {"text": "Here we go", "mood": "tense"}
+
+
+def test_record_error_never_raises(tmp_path):
+    rec, d = make(tmp_path, [st(), st()])
+    rec.client.screenshot = None  # shots are best effort
+    rec.tables = None
+    rec.profile = None
+    out = rec.around("walk_to", {}, lambda: {"status": "done"})
+    assert out["status"] == "done"
+
+
+def test_save_hook_value_on_event(tmp_path):
+    rec, d = make(tmp_path, [st(), st()])
+    rec.saves = NS(checkpoint=lambda t, eid, kind=None: f"goal-{eid}.ss0")
+    rec.around("walk_to", {}, lambda: {"status": "done"})
+    assert events(d)[0]["save"] == "goal-e000001.ss0"
+
+
+def test_mcp_tools_wired(monkeypatch, tmp_path):
+    from pipeline import mcp_server
+    from pipeline.run import context
+
+    mcp_server._ctx.clear()
+    ex = NS(walk_to=lambda x, y, avoid_grass=True: {"status": "done", "reason": "reached"})
+    mcp_server._ctx.update(client=Client(), profile=None, executor=ex)
+    out = mcp_server.walk_to(1, 2, reason="because")
+    assert out["status"] == "done" and out["event_ids"]
+    assert mcp_server.narrate("hi")["status"] == "done"
+    ev = events(tmp_path / "run")
+    assert {"goal_start", "decision", "goal_end", "narration"} <= {e["type"] for e in ev}
+    monkeypatch.setattr(context, "active_run", lambda: None)
+    mcp_server._ctx.pop("recorder", None)
+    assert mcp_server.walk_to(1, 2)["reason"] == "no_run"
+    mcp_server._ctx.clear()
+
+
+@pytest.mark.parametrize("trainer,kind", [(True, "trainer"), (False, "wild")])
+def test_battle_start_kind_and_save_hook(tmp_path, trainer, kind):
+    rec, d = make(tmp_path, [st(), st("battle", enemy=[mon(9, 261, level=3)])])
+    rec._screen = lambda c, p: NS(is_trainer=trainer)
+    calls = []
+    rec.saves = NS(checkpoint=lambda t, eid, kind=None: calls.append((t, kind)) or None)
+    hint = "battle started: x\nYOUNGSTER CALVIN would like to battle!"
+    rec.around("walk_to", {}, lambda: {"status": "interrupted", "reason": "battle", "hint": hint})
+    bs = next(e for e in events(d) if e["type"] == "battle_start")
+    assert bs["data"]["kind"] == kind
+    assert ("battle_start", kind) in calls
+    assert bs["data"].get("trainer") == "YOUNGSTER CALVIN"
+
+
+def test_wild_battle_during_walk_unknown_mode(tmp_path):
+    rec, d = make(tmp_path, [st(), st("unknown"), st("battle"), st("battle"), st(), st()])
+    rec._screen = lambda c, p: NS(is_trainer=False, mode="battle")
+    rec.around("walk_to", {}, lambda: {"status": "interrupted", "reason": "script_lock"})
+    rec.around("battle_turn", {"action": {"run": True}}, lambda: {
+        "status": "done", "reason": "battle_won", "new_events": [{"type": "battle_end", "outcome": "ran"}]})
+    t = types(d)
+    assert t.index("battle_start") < t.index("battle_end") and t.count("battle_start") == 1
+    bs = next(e for e in events(d) if e["type"] == "battle_start")
+    assert bs["data"]["kind"] == "wild" and bs["shot"] and "late" not in bs["data"]
+
+
+def test_battle_end_without_start_writes_late_start(tmp_path):
+    rec, d = make(tmp_path, [st("battle"), st()])
+    rec._screen = lambda c, p: NS(is_trainer=False, mode=None)
+    rec.around("battle_turn", {}, lambda: {"status": "done", "reason": "battle_won",
+                                           "new_events": [{"type": "battle_end", "outcome": "won"}]})
+    t = types(d)
+    assert t.index("battle_start") < t.index("battle_end")
+    assert events(d)[t.index("battle_start")]["data"]["late"] is True
+
+
+def test_failed_goal_without_change_drops_save(tmp_path):
+    rec, d = make(tmp_path, [st(), st()])
+    dropped = []
+    rec.saves = NS(checkpoint=lambda t, eid, kind=None: f"saves/goal-{eid}.ss0",
+                   drop_goal=lambda eid: dropped.append(eid) or True)
+    rec.around("walk_to", {}, lambda: {"status": "failed", "reason": "unreachable", "steps": 0})
+    ev = events(d)
+    assert dropped == ["e000001"] and ev[0]["save"] and ev[-1]["data"]["save_dropped"] is True
+    rec2, d2 = make(tmp_path / "b", [st(), st(xy=(2, 1))])
+    rec2.saves = NS(checkpoint=lambda t, eid, kind=None: "x", drop_goal=lambda eid: dropped.append("no") or True)
+    rec2.around("walk_to", {}, lambda: {"status": "failed", "reason": "blocked", "steps": 1})
+    assert "no" not in dropped and "save_dropped" not in events(d2)[-1]["data"]
+
+
+def test_savepolicy_drop_goal_only_goal(tmp_path):
+    from pipeline.run.saves import SavePolicy
+    sp = SavePolicy(NS(save_state=lambda p: open(p, "wb").write(b"s")), tmp_path)
+    sp.at_goal_start("e000001")
+    sp.before_trainer_battle("e000002")
+    assert sp.drop_goal("e000001") and not sp.drop_goal("e000002")
+    assert (tmp_path / "saves" / "battle-e000002.ss0").exists()
+
+
+def test_first_visit_false_for_start_map_and_restart_state(tmp_path):
+    rec, d = make(tmp_path, [st(), st(map_=(0, 16))])
+    rec.around("walk_to", {}, lambda: {"status": "done"})
+    rec.log.close()
+    rec2, _ = make(tmp_path, [st(map_=(0, 16)), st(map_=(0, 9))])
+    rec2.run = rec.run
+    rec2.around("walk_to", {}, lambda: {"status": "done"})
+    mes = [e for e in events(d) if e["type"] == "map_enter"]
+    assert [m["data"]["first_visit"] for m in mes] == [True, False]
+
+
+def test_state_survives_restart(tmp_path):
+    rec, d = make(tmp_path, [st(), st("battle", enemy=[mon(9)]), st("battle"), st("battle")])
+    rec._screen = lambda c, p: NS(is_trainer=False, mode="battle")
+    rec.around("walk_to", {}, lambda: {"status": "interrupted", "reason": "battle"})
+    prev = {"mine": [{"name": "Tackle"}]}
+    rec.around("battle_turn", {}, lambda: {"status": "done", "reason": "turn", "state_summary": prev})
+    rec.log.close()
+    rec2, _ = make(tmp_path, [st("battle"), st("battle")])
+    rec2.run = rec.run
+    rec2._screen = rec._screen
+    rec2.around("battle_turn", {"action": {"move": 0}, "reason": "go"}, lambda: {"status": "done", "reason": "turn"})
+    assert types(d).count("battle_start") == 1
+    dec = [e for e in events(d) if e["type"] == "decision"][-1]
+    assert dec["data"]["context"]["preview"] == prev
