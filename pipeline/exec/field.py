@@ -84,12 +84,23 @@ class FieldMixin:
             steps += r.get("steps", 0)
             legs += 1
             st = self._state()
+            if st.mode != "battle" and r["status"] == "interrupted" and r["reason"] == "script_lock":
+                st = self._await_battle(st)          # the battle intro locks the screen before gMain says battle
             if st.mode == "battle" or (r["status"] == "interrupted" and r["reason"] == "battle"):
                 return res("done", "battle", st, hint="a wild battle started", legs=legs)
             if r["status"] == "interrupted" and r["reason"] == "step_budget":
                 continue
             if r["status"] != "done":
                 return res(r["status"], r["reason"], st, r.get("hint"), legs=legs)
+
+    def _await_battle(self, st, frames: int = 120):
+        """Advance a few frames while the screen is script-locked; return the state once a battle shows."""
+        waited = 0
+        while st.mode != "battle" and waited < frames:
+            self.client.advance(10)
+            waited += 10
+            st = self._state()
+        return st
 
     def _pace_pair(self, world, s, kinds, swim) -> list[tuple[int, int]] | None:
         """Two tiles to pace between: the nearest reachable encounter tile and a neighbour of it that is

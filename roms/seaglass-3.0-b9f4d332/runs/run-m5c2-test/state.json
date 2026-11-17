@@ -1,0 +1,142 @@
+{
+ "frame": 5166025,
+ "mode": "overworld",
+ "map": [
+  0,
+  17
+ ],
+ "area": "route-102",
+ "area_name": "Route 102",
+ "pos": [
+  2,
+  4
+ ],
+ "party": [
+  {
+   "species": 255,
+   "species_name": "Torchic",
+   "nickname": "Hotwings",
+   "level": 9,
+   "hp": 28,
+   "max_hp": 28,
+   "status": 0,
+   "moves": [
+    {
+     "id": 10,
+     "name": "Scratch",
+     "pp": 35
+    },
+    {
+     "id": 45,
+     "name": "Growl",
+     "pp": 40
+    },
+    {
+     "id": 52,
+     "name": "Ember",
+     "pp": 25
+    }
+   ]
+  },
+  {
+   "species": 261,
+   "species_name": "Poochyena",
+   "nickname": "Poochyena",
+   "level": 2,
+   "hp": 14,
+   "max_hp": 14,
+   "status": 0,
+   "moves": [
+    {
+     "id": 33,
+     "name": "Tackle",
+     "pp": 35
+    }
+   ]
+  }
+ ],
+ "badges": 0,
+ "badge_numbers": [],
+ "money": 3556,
+ "goal": {
+  "tool": "find_encounter",
+  "args": {
+   "method": "water",
+   "max_steps": 200,
+   "purpose": "grind",
+   "reason": null
+  },
+  "status": "failed"
+ },
+ "level_cap": 15,
+ "last_event_id": "e000039",
+ "nuzlocke": {
+  "areas_used": 1,
+  "families_caught": 0,
+  "dead": [],
+  "open_encounter": null,
+  "run_over": false,
+  "over_cap": []
+ },
+ "bag": {
+  "Items": [
+   [
+    "Potion",
+    1
+   ]
+  ],
+  "Poké Balls": [
+   [
+    "Poké Ball",
+    2
+   ]
+  ],
+  "TM/HM": [],
+  "Berries": [],
+  "Key Items": []
+ },
+ "team": [
+  {
+   "nickname": "Hotwings",
+   "species": "Torchic",
+   "level": 9,
+   "hp": 28,
+   "max_hp": 28,
+   "status": null,
+   "dead": false
+  },
+  {
+   "nickname": "Poochyena",
+   "species": "Poochyena",
+   "level": 2,
+   "hp": 14,
+   "max_hp": 14,
+   "status": null,
+   "dead": false
+  }
+ ],
+ "pc": {
+  "current_box": 1,
+  "counts": {
+   "BOX1": 0,
+   "BOX2": 0,
+   "BOX3": 0,
+   "BOX4": 0,
+   "BOX5": 0,
+   "BOX6": 0,
+   "BOX7": 0,
+   "BOX8": 0,
+   "BOX9": 0,
+   "BOX10": 0,
+   "BOX11": 0,
+   "BOX12": 0,
+   "BOX13": 0,
+   "BOX14": 0
+  },
+  "graveyard": {
+   "box": 14,
+   "name": "BOX14",
+   "count": 0
+  }
+ }
+}

@@ -276,3 +276,12 @@ def test_swim_walks_on_water_only_when_swimming():
     w = make_world({(x, 0): water for x in range(1, 4)}, cells=cells)
     assert plan_path(w, (1, 0), 0, (3, 0), []) is None
     assert plan_path(w, (1, 0), 0, (3, 0), [], swim=True) == ["right", "right"]
+
+
+def test_script_warp_edge_is_planned_around_not_crashed():
+    g = Graph(nodes=[node("0.0", 0), node("0.5", 0), node("0.6", 0)],
+              edges=[edge("0.0:0", "0.5:0", "script_warp", "story"), edge("0.0:0", "0.6:0", "warp")])
+    n = Nav(g)
+    assert n.plan("0.0:0", {"0.6:0"}, GateView())["edges"][0]["kind"] == "warp"
+    r = n.plan("0.0:0", {"0.5:0"}, GateView())
+    assert r["no_path"] and r["closed"][0]["gate"] == "story"

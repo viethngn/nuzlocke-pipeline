@@ -29,7 +29,7 @@ FIELD_GATES = tuple(GATE_MOVE)
 CLOSED_ALWAYS = {"dive": "dive not supported yet", "strength": "strength puzzles not supported yet"}
 PROMPT_WORDS = {"Surf": r"\bsurf\b", "Cut": r"\bcut\b", "Rock Smash": r"\brock\s*smash\b",
                 "Waterfall": r"\bwaterfall\b"}
-EDGE_COST = {"warp": 1.0, "connection": 1.0, "ledge": 2.0, None: 0.5}
+EDGE_COST = {"warp": 1.0, "connection": 1.0, "script_warp": 1.0, "ledge": 2.0, None: 0.5}
 GATE_COST = 3.0
 CROSS_CANDIDATES = 6
 OPP = {"up": "down", "down": "up", "left": "right", "right": "left"}
@@ -58,6 +58,8 @@ class GateView:
 
     def check(self, edge: dict) -> tuple[bool, str | None]:
         """(open, why closed)."""
+        if edge["kind"] == "script_warp":
+            return False, "a story script moves you there; it can not be walked"
         g = edge["kind"] == "gate" and edge["gate"]
         if not g:
             return True, None
