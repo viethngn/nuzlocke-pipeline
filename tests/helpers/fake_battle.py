@@ -77,8 +77,9 @@ def make_profile(known=("over", "battle"), *, yes_no=False, forget_cursor=False,
     layouts = {"BattlePokemon": dict(LAY), "BattlePokemon.stride": STRIDE}
     if party_menu:
         s.update({"gPartyMenuCursor": sym(PCUR, 1), "sMenu": sym(SMENU, 12), "gWindows": sym(GWIN, 384),
-                  "gPartySubmenuCursor": sym(SMENU + 2, 1)})
+                  "sPartyMenuInternal": sym(PCUR - 13, 4)})
         layouts["FieldMenus"] = {"party_submenu_items_table": ROM_BASE + SUB_TBL}
+        layouts["PartyMenuInternal"] = {"actions": 15}
     if bag:
         s.update({"gBagPosition.pocket": sym(BAGPOS, 1), "gBagPosition.cursor": sym(BAGPOS + 2, 2),
                   "gSaveBlock1Ptr": sym(SB1PTR), "gSaveBlock2Ptr": sym(SB2PTR),

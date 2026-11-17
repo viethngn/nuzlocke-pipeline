@@ -223,3 +223,36 @@ def test_new_battle_inside_travel_closes_the_unfinished_one_first(tmp_path):
 
 def wild_state_of(pers):
     return st("battle", map_=(0, 16), enemy=[NS(species=261, level=3, personality=pers, shiny=False)])
+
+
+def _finish(rec, cur, text=""):
+    rec._screen = lambda c, p: NS(is_trainer=rec._trainer, text=text)
+
+    def over():
+        cur["s"] = st(map_=(0, 16))
+        return {"status": "failed", "reason": "not_my_turn"}
+    out = rec.around("battle_turn", {"action": {"advance": True}}, over)
+    assert "record_error" not in out, out
+    return next(e for e in events(rec.run.dir) if e["type"] == "battle_end")["data"]
+
+
+def _ko(rec):
+    rec.around("battle_turn", {"action": {"move": 0}}, lambda: {
+        "status": "interrupted", "reason": "choice_prompt", "new_events": [
+            {"type": "ko", "hit": {"move": "Tackle"}, "attacker": {}, "target": {}, "turn": 1, "personality": 77}]})
+
+
+def test_late_outcome_ran_from_the_text_buffer_and_won_needs_the_whole_trainer_side(tmp_path):
+    rec, d, eng, cur = _drive(tmp_path)
+    rec._trainer = False
+    _enter_battle(rec, cur)
+    assert _finish(rec, cur, "Got away safely!")["outcome"] == "ran"
+    # a trainer with two Pokémon, one ko seen, then an unseen white-out: not "won"
+    (tmp_path / "t").mkdir()
+    rec, d, eng, cur = _drive(tmp_path / "t")
+    rec._trainer = True
+    rec._screen = lambda c, p: NS(is_trainer=True, text="")
+    _enter_battle(rec, cur)
+    rec._open_battle and rec._battle_data.update(opponent=[{"species": 1}, {"species": 2}])
+    _ko(rec)
+    assert _finish(rec, cur)["outcome"] == "unknown"

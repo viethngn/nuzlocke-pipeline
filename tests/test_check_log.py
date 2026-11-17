@@ -141,3 +141,9 @@ def test_moment_unattributed(tmp_path):
     log[5]["data"]["hit"] = {**HIT, "source": "poison", "move": None}
     log[5]["data"]["attacker"] = None
     assert run(tmp_path, log) == []
+
+
+def test_one_problem_is_not_reported_twice(tmp_path):
+    log = good()
+    log[4]["data"]["attacker"] = None            # not named in `unknown`: missing_field says it already
+    assert kinds(run(tmp_path, log)) == ["moment_missing_field"]

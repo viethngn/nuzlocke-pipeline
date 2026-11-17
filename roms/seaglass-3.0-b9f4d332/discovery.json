@@ -1,15 +1,19 @@
 {
  "rom_id": "seaglass-3.0-b9f4d332",
- "started": "2026-11-17T15:50:22+00:00",
- "updated": "2026-11-17T15:50:23+00:00",
+ "started": "2026-11-17T17:58:46+00:00",
+ "updated": "2026-11-17T17:59:44+00:00",
  "steps": [
   {
-   "name": "learn_move",
+   "name": "field_menus",
    "status": "done",
-   "found": [],
-   "evidence": [],
-   "started": "2026-11-17T15:50:22+00:00",
-   "ended": "2026-11-17T15:50:23+00:00"
+   "found": [
+    "sPartyMenuInternal"
+   ],
+   "evidence": [
+    "sPartyMenuInternal: EWRAM pointer 0x0201D820 at -13 bytes from gPartyMenuCursor; the only one of 64 words that lands 0..64 before sPartySubmenuActions 0x0201D82F (offset 15)"
+   ],
+   "started": "2026-11-17T17:58:46+00:00",
+   "ended": "2026-11-17T17:59:44+00:00"
   }
  ],
  "question": null

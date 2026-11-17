@@ -36,10 +36,10 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 | sb1.money | 0x00000490 | | | u32 at SaveBlock1+0x490 XOR SaveBlock2 encryptionKey 0x56FB5BBB = 3556, the trainer card amount; the only match |
 | gBagPockets | 0x0200B0B8 | | | 5 consecutive 8-byte entries (SaveBlock1 pointer, u8 capacity); regions tile SaveBlock1+0x560..0x998; entries for Items (+0x560, found by contents), Key Items (+0x6A0, found by contents), Poké Balls (+0x740, found by contents), TM/HM (+0x790, found by contents) |
 | gPokemonStoragePtr | 0x030051C0 | | | IWRAM 0x030051C0 holds 0x0200FFBC; 14 box names ('BOX1'..'BOX14') decode as game text at +0x8344 |
-| gPlayerAvatar | 0x0200588C | | | turn in place (pressed Down, facing 4 -> 1, position unchanged): byte +0 reads 0x21 (on foot + controllable, no bike/surf/underwater bit) throughout, byte +2 (runningState) 0 -> 1 -> 0; 1 candidate(s). Player object is slot 0 and its sprite is 0, so spriteId/objectEventId read 0 and do not discriminate |
+| gPlayerAvatar | 0x0200588C | | | turn in place (pressed Down, facing 2 -> 1, position unchanged): byte +0 reads 0x21 (on foot + controllable, no bike/surf/underwater bit) throughout, byte +2 (runningState) 0 -> 1 -> 0; 1 candidate(s). Player object is slot 0 and its sprite is 0, so spriteId/objectEventId read 0 and do not discriminate |
 | sStartMenuActions | 0x0201D334 | | | start menu: 7 (sMenu entry count) distinct u8 action ids at 0x0201D334, each indexing the ROM table of {text, func} entries at 0x0895F500; texts ['POKéDEX', 'POKéMON', 'BAG', 'DEXNAV', '', 'SAVE', 'OPTION']; 1 candidate |
 | gStartMenuCursor | 0x02018AD6 | | | start menu: u8 +1 on Down and back on Up (2 cycles), it is sMenu.cursorPos (sMenu 0x02018AD4 + 2); 6 candidate(s) |
-| gPartyMenuCursor | 0x0201996D | | | party menu: u8 +1 on Down and back on Up (2 cycles), reads [0, 1, 7, 0] over Down x3 (slots 0..1, CANCEL, wrap); 2 cycling candidate(s), the only one that leaves 0..1 on CANCEL |
+| gPartyMenuCursor | 0x0201996D | | | party menu: u8 +1 on Down and back on Up (2 cycles), reads [0, 1, 2, 3, 4, 5, 7, 0] over Down x7 (slots 0..5, CANCEL, wrap); 3 cycling candidate(s), the only one that leaves 0..5 on CANCEL |
 | sPartySubmenuActions | 0x0201D82F | | | party submenu: 6 (sMenu entry count) distinct u8 action ids at 0x0201D82F, each indexing the ROM table of {text, func} entries at 0x0869ECF0; texts ['SUMMARY', 'SWITCH', 'FOLLOWER', 'ITEM', 'POKéDEX', 'CANCEL']; 1 candidate |
 | gPartySubmenuCursor | 0x02018AD6 | | | party submenu: u8 +1 on Down and back on Up (2 cycles), it is sMenu.cursorPos (sMenu 0x02018AD4 + 2); 2 candidate(s) |
 | sBoxCursorArea | 0x0201A174 | | | byte before the position: 0 in the box, 2 on the box title (Up from row 1) |
@@ -51,6 +51,7 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 | sMartInfo.itemList | 0x0201D284 | | | pointer to the ROM list of 11 item ids [1, 28, 43, 44, 47, 120, 114, 125, 121, 122, 199] at 0x082A1110, followed by the u16 item count (read live: the list changes per clerk and badge count) |
 | gTextPrinters | 0x0203B51C | | | while "A POKéMON's on the hook!" was on screen two EWRAM words, 0x24 apart (the TextPrinter stride), pointed into that ROM string (0x08967AFC and the same string's later character): printer[0].currentChar and printer[1].currentChar. Recorded by hand from that live check (no discovery step yet); static EWRAM, so stable across sessions. The fishing texts ("Oh! A bite!", "Not even a nibble...") are ROM strings printed directly: they never pass through gStringVar4. |
 | gMoveForgetCursor | 0x020218EA | | | forget-move screen (the field's, after TM Facade on a 4-move Pokémon): a stricter ladder than the +1/-1 cycle: the byte reads k, k+1, k+2, k+3 over three Down presses (steady while idle) and is back at k after three Up presses; 1 candidate (the summary screen's animated tiles satisfy the plain cycle 85 times). It sits in the summary screen's heap struct (not a fixed global): learn_move re-reads it before every A |
+| sPartyMenuInternal | 0x02019960 | | | EWRAM pointer 0x0201D820 at -13 bytes from gPartyMenuCursor; the only one of 64 words that lands 0..64 before sPartySubmenuActions 0x0201D82F (offset 15) |
 
 ## Mode signatures (callback2)
 
@@ -279,3 +280,7 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 - evidence.clerk: "A opens a 3-entry menu (overworld task); the ROM {text, func} table at 0x0895CE8C lists ['BUY', 'SELL', 'QUIT']"
 - evidence.buy_prompt: "A on item 1 opens the quantity window (it overwrites gStringVar4 with its own text); A again: 'Poké Ball? And you wanted 1?\\nThat will be ¥200.': (item, quantity, total) parsed = ('Poké Ball', 1, 200), total = items.json price x quantity"
 - evidence.sell: "SELL opens the bag with callback 0x081F5901 (the field bag's is 0x08179C41); 1 x Poké Ball (price 200) -> 'I can pay ¥50.\\nWould that be okay?': offer 50 = price / 4"
+
+## Layout PartyMenuInternal
+
+- actions: +0xF
