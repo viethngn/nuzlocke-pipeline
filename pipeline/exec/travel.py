@@ -1,0 +1,569 @@
+"""travel_to: plan over the ROM world graph (pipeline/world/graph.py) with live gates, then execute one
+graph edge at a time with `walk_to` and field moves.
+
+Planning is pure (`Nav`, `GateView`); execution is `TravelMixin.travel_to`, which re-locates the player in
+the graph before every leg, so a battle, a dialogue or a map change only ends the call: calling it again
+resumes from wherever the player stands. Field moves (Surf, Cut, Rock Smash, Waterfall) are used from the
+bag with the badge (D-085): face the obstacle, `interact`, and answer the yes/no only when the dialogue
+text names the move. Anything else is left alone.
+"""
+from __future__ import annotations
+
+import difflib
+import heapq
+import json
+import re
+import unicodedata
+from dataclasses import dataclass, field
+from itertools import count
+
+from pipeline.exec.navigator import _DIRS, plan_path
+from pipeline.exec.result import goal_result
+from pipeline.rom.extract.story import HM_BADGE
+from pipeline.world import behaviors as B
+from pipeline.world.graph import Graph, MapSource, map_regions
+
+GATE_MOVE = {"surf": "Surf", "cut": "Cut", "rock_smash": "Rock Smash", "waterfall": "Waterfall"}
+# gates that need a field-move prompt on the way through
+FIELD_GATES = tuple(GATE_MOVE)
+CLOSED_ALWAYS = {"dive": "dive not supported yet", "strength": "strength puzzles not supported yet"}
+PROMPT_WORDS = {"Surf": r"\bsurf\b", "Cut": r"\bcut\b", "Rock Smash": r"\brock\s*smash\b",
+                "Waterfall": r"\bwaterfall\b"}
+EDGE_COST = {"warp": 1.0, "connection": 1.0, "ledge": 2.0, None: 0.5}
+GATE_COST = 3.0
+CROSS_CANDIDATES = 6
+OPP = {"up": "down", "down": "up", "left": "right", "right": "left"}
+DELTA = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
+SIDE_OFF = {"north": (0, -1), "south": (0, 1), "west": (-1, 0), "east": (1, 0)}
+
+
+def _norm(s: str) -> str:
+    s = unicodedata.normalize("NFKD", str(s)).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", " ", s.lower()).strip()
+
+
+# -- live gates ---------------------------------------------------------------------------------
+
+@dataclass
+class GateView:
+    """What the player can do right now. `badges`: owned badge numbers or None (unknown). `hm`: move name ->
+    True/False when the HM is known to be in the bag / not, None when the TM/HM pocket can not be read."""
+    badges: set[int] | None = None
+    hm: dict[str, bool | None] = field(default_factory=dict)
+    flag: object = lambda n: False
+
+    def check(self, edge: dict) -> tuple[bool, str | None]:
+        """(open, why closed)."""
+        g = edge["kind"] == "gate" and edge["gate"]
+        if not g:
+            return True, None
+        if g in CLOSED_ALWAYS:
+            return False, CLOSED_ALWAYS[g]
+        if g.startswith("flag_clear:"):
+            n = int(g.split(":")[1])
+            return (True, None) if self.flag(n) else (False, f"story flag {n} not set yet (an NPC or object still blocks the way)")
+        if g == "ledge":
+            return True, None
+        move = GATE_MOVE.get(g)
+        if move is None:
+            return False, f"unknown gate {g}"
+        need = HM_BADGE[move]
+        if self.badges is None:
+            return False, f"{move}: badges unknown (profile has no badge flags), not guessing"
+        if need not in self.badges:
+            return False, f"{move} needs badge {need} (you have {len(self.badges)})"
+        have = self.hm.get(move)
+        if have is None:
+            return False, f"{move}: the TM/HM pocket is unverified or not discovered, so the HM is unknown (not guessing)"
+        if not have:
+            return False, f"{move} needs its HM in the bag (not there)"
+        return True, None
+
+
+# -- the graph ----------------------------------------------------------------------------------
+
+class Nav:
+    """World graph plus the lookups travel needs: obstacle scripts (to rebuild a map's regions exactly as the
+    graph did), map names and areas (to resolve a target)."""
+
+    def __init__(self, graph: Graph, obstacles: dict[int, str] | None = None, ignore: set[int] | None = None,
+                 map_names: dict[str, str] | None = None, areas: dict[str, dict] | None = None):
+        self.graph = graph
+        self.obstacles = obstacles or {}
+        self.ignore = ignore or set()
+        self.map_names = map_names or {}
+        self.areas = areas or {}
+        self.nodes = {n["id"]: n for n in graph.nodes}
+        self.out: dict[str, list[dict]] = {}
+        for e in graph.edges:
+            self.out.setdefault(e["from"], []).append(e)
+        self.by_map: dict[str, list[str]] = {}
+        for n in graph.nodes:
+            self.by_map.setdefault(n["map"], []).append(n["id"])
+
+    @classmethod
+    def load(cls, extracted_dir) -> "Nav":
+        from pathlib import Path
+
+        d = Path(extracted_dir)
+        g = Graph.from_json(json.loads((d / "world_graph.json").read_text()))
+        obstacles = {int(s["script"], 16): s["gate"] for s in g.notes.get("obstacle scripts", [])}
+
+        def load(name, default):
+            try:
+                return json.loads((d / f"{name}.json").read_text())
+            except (OSError, ValueError):
+                return default
+
+        ignore = {int(e["script"], 16) for e in load("script_events", [])
+                  if e.get("type") == "item_ball" and e.get("script")}
+        names = {f"{m['group']}.{m['num']}": m.get("mapsec_name", "") for m in load("maps", [])}
+        areas = (load("areas", {}) or {}).get("areas", [])
+        return cls(g, obstacles, ignore, names, {a["id"]: a for a in areas})
+
+    # -- planning
+    def search(self, start: str, goals: set[str], is_open) -> tuple[float, list[dict]] | None:
+        """Cheapest edge list from `start` to any goal node over the edges `is_open` lets through."""
+        if start in goals:
+            return 0.0, []
+        tie = count()
+        best = {start: 0.0}
+        parent: dict[str, tuple[str, dict]] = {}
+        heap = [(0.0, next(tie), start)]
+        while heap:
+            c, _, u = heapq.heappop(heap)
+            if c > best.get(u, float("inf")):
+                continue
+            if u in goals:
+                path = []
+                while u in parent:
+                    u, e = parent[u]
+                    path.append(e)
+                return c, path[::-1]
+            for e in self.out.get(u, ()):
+                if not is_open(e):
+                    continue
+                if e["kind"] != "gate":
+                    w = EDGE_COST[e["kind"]]
+                elif e["gate"] in (None, "ledge"):
+                    w = EDGE_COST[e["gate"]]
+                else:
+                    w = GATE_COST
+                nc = c + w
+                if nc < best.get(e["to"], float("inf")):
+                    best[e["to"]] = nc
+                    parent[e["to"]] = (u, e)
+                    heapq.heappush(heap, (nc, next(tie), e["to"]))
+        return None
+
+    def plan(self, start: str, goals: set[str], gates: GateView) -> dict:
+        """{legs, cost} or {no_path: True, closed: [...], reason}. `closed` names the gates that stand between
+        the player and the goal (the cheapest route that would exist with every gate open)."""
+        r = self.search(start, goals, lambda e: gates.check(e)[0])
+        if r is not None:
+            return {"cost": r[0], "edges": r[1]}
+        free = self.search(start, goals, lambda e: True)
+        if free is None:
+            return {"no_path": True, "closed": [],
+                    "reason": "no route in the world graph, even with every gate open"}
+        closed = []
+        for e in free[1]:
+            ok, why = gates.check(e)
+            if not ok:
+                closed.append({"gate": e["gate"], "map": e["map"], "at": e["at"], "why": why})
+        return {"no_path": True, "closed": closed,
+                "reason": "closed by: " + "; ".join(f"{c['gate']} at {c['map']} {tuple(c['at'])} ({c['why']})"
+                                                    for c in closed)}
+
+    # -- targets
+    def resolve(self, target) -> dict:
+        """{maps: set of "g.n", tile: (x, y) | None, label} or {error, did_you_mean}."""
+        if isinstance(target, str):
+            t = target.strip()
+            m = re.fullmatch(r"(\d+)\.(\d+)", t)
+            if m:
+                target = [int(m.group(1)), int(m.group(2))]
+            else:
+                return self._resolve_name(t)
+        if isinstance(target, (list, tuple)) and len(target) in (2, 4) and all(isinstance(v, int) for v in target):
+            key = f"{target[0]}.{target[1]}"
+            if key not in self.by_map:
+                return {"error": f"no map {key} in the world graph"}
+            tile = (target[2], target[3]) if len(target) == 4 else None
+            nm = self.map_names.get(key)
+            return {"maps": {key}, "tile": tile, "label": f"{key}" + (f" ({nm})" if nm else "")
+                    + (f" tile {tile}" if tile else "")}
+        return {"error": "target must be a name, an area id, \"g.n\", [group, num] or [group, num, x, y]"}
+
+    def _resolve_name(self, name: str) -> dict:
+        want = _norm(name)
+        cands: dict[str, set[str]] = {}
+        for a in self.areas.values():
+            maps = {m for m in a.get("maps", []) if m in self.by_map}
+            if maps:
+                cands.setdefault(_norm(a["id"]), set()).update(maps)
+                cands.setdefault(_norm(a["name"]), set()).update(maps)
+        for key, nm in self.map_names.items():
+            if nm and key in self.by_map:
+                cands.setdefault(_norm(nm), set()).add(key)
+        if want in cands:
+            return {"maps": cands[want], "tile": None, "label": name}
+        return {"error": f"unknown place {name!r}",
+                "did_you_mean": difflib.get_close_matches(want, list(cands), n=5, cutoff=0.5)}
+
+
+# -- executor side ------------------------------------------------------------------------------
+
+def _label(leg: dict) -> dict:
+    return {k: leg[k] for k in ("kind", "gate", "map", "at", "from", "to")}
+
+
+class TravelMixin:
+    """Expects Executor's client, profile, rom, world_cache, walk_to, interact, choose and _state."""
+
+    _travel_nav: Nav | None = None
+    _region_cache: dict | None = None
+    _map_infos: list | None = None
+
+    # -- environment (tests replace these)
+    def _nav(self) -> Nav:
+        if self._travel_nav is None:
+            from pipeline import paths
+
+            self._travel_nav = Nav.load(paths.rom_dir(self.profile.rom_id) / "extracted")
+        return self._travel_nav
+
+    def _source_for(self, key: str, state, world) -> MapSource:
+        """MapSource of map `key`: from the live world when it is the current map, else from the ROM."""
+        from pipeline.state.reader import MAP_OFFSET
+
+        if state is not None and key == f"{state.map_group}.{state.map_num}":
+            md = world.map
+            grid = [world.grid[(y + MAP_OFFSET) * world.grid_width + x + MAP_OFFSET]
+                    for y in range(md.height) for x in range(md.width)]
+            return MapSource(key, md, grid)
+        from pipeline.rom.extract.maps import list_maps
+        from pipeline.world.mapdata import MAP_HEADER_SIZE, decode_map_header, read_grid
+
+        if self._map_infos is None:
+            self._map_infos = list_maps(self.rom, self.profile)
+        info = next(m for m in self._map_infos if f"{m.group}.{m.num}" == key)
+        md = decode_map_header(self.rom, self.rom.bytes_at(info.header_addr, MAP_HEADER_SIZE))
+        return MapSource(key, md, read_grid(self.rom, md))
+
+    def _regions(self, key: str, state=None, world=None):
+        """(label {(x, y): region idx}, node id fn) of a map, cached."""
+        if self._region_cache is None:
+            self._region_cache = {}
+        if key not in self._region_cache:
+            nav = self._nav()
+            self._region_cache[key] = map_regions(self._source_for(key, state, world), nav.obstacles, nav.ignore)
+        return self._region_cache[key]
+
+    def _gate_view(self, state) -> GateView:
+        """Badges and HM items right now. A pocket that can not be read makes the HM unknown (None)."""
+        badges = set(state.badges) if state.badges is not None else None
+        hm: dict[str, bool | None] = {}
+        items = self._extracted_items()
+        try:
+            from pipeline.state.bag import pocket_flags, read_bag
+
+            bag = read_bag(self.client, self.profile, items)
+            pocket = bag.get("TM/HM")
+            unverified = pocket_flags(self.profile).get("TM/HM", False)
+        except Exception:  # noqa: BLE001 - no bag reader: every HM stays unknown
+            pocket, unverified = None, True
+        known = isinstance(pocket, list) and not unverified
+        have = {r["id"] for r in pocket} if known else set()
+        for it in items.values():
+            mv = it.get("tm_move_name")
+            if mv in HM_BADGE and str(it.get("name", "")).lower().startswith("hm"):
+                hm[mv] = (it["id"] in have) if known else None
+        return GateView(badges, hm, state.flag)
+
+    def _extracted_items(self) -> dict:
+        from pipeline import paths
+
+        try:
+            raw = json.loads((paths.rom_dir(self.profile.rom_id) / "extracted" / "items.json").read_text())
+        except (OSError, ValueError):
+            return {}
+        return {int(k): v for k, v in raw.items()}
+
+    # -- locating
+    def _locate(self, state, world) -> str | None:
+        key = f"{state.map_group}.{state.map_num}"
+        label, node_id = self._regions(key, state, world)
+        here = (state.x, state.y)
+        if here in label:
+            return node_id(label[here])
+        for r in (1, 2):                       # on a warp tile or a doormat the flood fill left out
+            for dx in range(-r, r + 1):
+                for dy in range(-r, r + 1):
+                    if (here[0] + dx, here[1] + dy) in label:
+                        return node_id(label[(here[0] + dx, here[1] + dy)])
+        return None
+
+    # -- the tool
+    def travel_to(self, target, avoid_grass: bool = True, max_legs: int = 50, plan_only: bool = False) -> dict:
+        goal = {"type": "travel_to", "target": target, "avoid_grass": avoid_grass}
+        legs: list[dict] = []
+        total = {"steps": 0}
+        grass = {"avoided": bool(avoid_grass), "needed_legs": []}
+
+        s = self._state()
+
+        def res(status, reason, st=None, hint=None, **extra):
+            out = goal_result(status, goal, reason, total["steps"], st or s, hint)
+            out["legs"] = legs
+            out["grass"] = grass
+            out.update(extra)
+            return out
+
+        if s.mode != "overworld":
+            return res("failed", "not_in_overworld")
+        nav = self._nav()
+        tgt = nav.resolve(target)
+        if "error" in tgt:
+            return res("failed", "bad_target", **{k: v for k, v in tgt.items()})
+        world = self.world_cache.get(self.client, self.profile, self.rom, s)
+        goal_nodes: set[str] = set()
+        for m in tgt["maps"]:
+            goal_nodes |= set(nav.by_map.get(m, ()))
+        tile = tgt["tile"]
+        if tile is not None:
+            (key,) = tgt["maps"]
+            label, node_id = self._regions(key, s, world)
+            if tile not in label:
+                return res("failed", "bad_target", error=f"tile {tile} on map {key} is not walkable")
+            goal_nodes = {node_id(label[tile])}
+        gates = self._gate_view(s)
+
+        def reached(st) -> bool:
+            return f"{st.map_group}.{st.map_num}" in tgt["maps"]
+
+        last = None
+        for _ in range(max_legs + 1):
+            here = self._locate(s, world)
+            if here is None:
+                return res("failed", "not_on_graph", hint="the player's tile belongs to no walkable region")
+            if here in goal_nodes or (tile is None and reached(s)):
+                if tile is not None and (s.x, s.y) != tile:
+                    if plan_only:
+                        legs.append({"kind": "walk", "map": f"{s.map_group}.{s.map_num}", "at": list(tile)})
+                        return res("done", "plan_only", hint=f"{len(legs)} leg(s); nothing pressed")
+                    r = self.walk_to(*tile, avoid_grass=avoid_grass, swim=nav.nodes[here]["kind"] == "water")
+                    total["steps"] += r.get("steps", 0)
+                    legs.append({"kind": "walk", "map": f"{s.map_group}.{s.map_num}", "at": list(tile),
+                                 "result": f"{r['status']}/{r['reason']}"})
+                    if r["status"] != "done":
+                        return res(r["status"], r["reason"], self._state(), r.get("hint"))
+                    s = self._state()
+                return res("done", "plan_only" if plan_only and not legs else "reached", s,
+                           "already there" if not legs else None)
+            plan = nav.plan(here, goal_nodes, gates)
+            if plan.get("no_path"):
+                return res("failed", "no_path", hint=plan["reason"], closed=plan["closed"])
+            if plan_only:
+                return self._plan_only(res, nav, here, plan, s, world, avoid_grass, legs, grass)
+            edge = plan["edges"][0]
+            if last == (here, edge["to"], edge["at"][0], edge["at"][1], (s.x, s.y)):
+                return res("failed", "stuck", hint=f"made no progress on leg {_label_str(edge)}")
+            last = (here, edge["to"], edge["at"][0], edge["at"][1], (s.x, s.y))
+            if len(legs) >= max_legs:
+                return res("interrupted", "leg_budget", hint="call travel_to again to continue")
+            leg = dict(_label(edge) | {"leg": len(legs) + 1})
+            legs.append(leg)
+            r = self._do_edge(nav, edge, s, world, avoid_grass, grass, leg)
+            total["steps"] += r.get("steps", 0)
+            leg["result"] = f"{r['status']}/{r['reason']}"
+            if r["status"] != "done":
+                if not (r["status"] == "interrupted" and r["reason"] == "map_changed"):
+                    return res(r["status"], r["reason"], self._state(), r.get("hint"),
+                               resume="call travel_to again with the same target to continue from here")
+            s = self._state()
+            if s.mode != "overworld":
+                return res("interrupted", s.mode if s.mode in ("battle", "dialogue") else "script_lock", s)
+            world = self.world_cache.get(self.client, self.profile, self.rom, s)
+        return res("interrupted", "leg_budget", hint="call travel_to again to continue")
+
+    def _plan_only(self, res, nav, here, plan, s, world, avoid_grass, legs, grass):
+        for i, e in enumerate(plan["edges"], 1):
+            leg = _label(e) | {"leg": i}
+            leg["from_kind"] = nav.nodes[e["from"]]["kind"]
+            legs.append(leg)
+        first = plan["edges"][0] if plan["edges"] else None
+        if first is not None and first["map"] == f"{s.map_group}.{s.map_num}":
+            n = self._grass_tiles(world, s, tuple(first["at"]), avoid_grass)
+            if n:
+                grass["needed_legs"].append(1)
+        return res("done", "plan_only", hint=f"{len(legs)} leg(s), cost {plan['cost']:.1f}; nothing pressed")
+
+    def _grass_tiles(self, world, s, goal, avoid_grass) -> int:
+        from pipeline.exec.executor import _path_positions
+
+        path = plan_path(world, (s.x, s.y), s.elevation, goal, s.objects, avoid_grass=avoid_grass)
+        if not path:
+            return 0
+        return sum(B.is_tall_grass(world.behavior(x, y)) for x, y in _path_positions(world, (s.x, s.y), path)[1:]
+                   if world.in_bounds(x, y))
+
+    # -- one edge
+    def _walk(self, x, y, s, world, avoid_grass, grass, leg, swim=False) -> dict:
+        n = 0
+        try:
+            n = self._grass_tiles(world, s, (x, y), avoid_grass)
+        except Exception:  # noqa: BLE001 - a bad estimate must not stop the walk
+            pass
+        if n and leg["leg"] not in grass["needed_legs"]:
+            grass["needed_legs"].append(leg["leg"])
+        return self.walk_to(x, y, avoid_grass=avoid_grass, swim=swim)
+
+    def _do_edge(self, nav: Nav, edge: dict, s, world, avoid_grass, grass, leg) -> dict:
+        key = edge["map"]
+        at = tuple(edge["at"])
+        frm = nav.nodes[edge["from"]]
+        swim = frm["kind"] == "water"
+        steps = 0
+
+        def done(r=None, reason="leg_done"):
+            return r if r is not None else {"status": "done", "reason": reason, "steps": steps}
+
+        if (s.x, s.y) != at or edge["kind"] == "warp":
+            r = self._walk(at[0], at[1], s, world, avoid_grass, grass, leg, swim)
+            steps += r.get("steps", 0)
+            if r["status"] != "done":
+                return r
+            s = self._state()
+            if f"{s.map_group}.{s.map_num}" != key:
+                return r                         # a warp (or a connection) already moved us
+            world = self.world_cache.get(self.client, self.profile, self.rom, s)
+        kind, gate = edge["kind"], edge["gate"]
+        if kind == "warp":
+            return self._nudge_warp(edge, s, world, key, steps)
+        if kind == "connection":
+            off = self._offmap_tile(world, edge, at)
+            if off is None:
+                return {"status": "failed", "reason": "no_connection_side", "steps": steps}
+            r = self.walk_to(off[0], off[1], avoid_grass=avoid_grass, swim=swim)
+            r["steps"] = r.get("steps", 0) + steps
+            return r
+        if gate == "ledge":
+            return self._cross(nav, edge, s, world, avoid_grass, grass, leg, steps)
+        if gate in FIELD_GATES:
+            d = self._obstacle_dir(nav, edge, s, world, at)
+            if d is None:
+                return {"status": "failed", "reason": "no_obstacle_found", "steps": steps,
+                        "hint": f"nothing to use {gate} on next to {at}"}
+            if d != "present-gone":
+                r = self._field_move(GATE_MOVE[gate], d)
+                r["steps"] = r.get("steps", 0) + steps
+                steps = r["steps"]
+                if r["status"] != "done":
+                    return r
+            s = self._state()
+            if gate == "surf":
+                return {"status": "done", "reason": "surfed", "steps": steps}   # the move put us on the water
+            if gate == "waterfall":
+                return {"status": "done", "reason": "waterfall", "steps": steps}
+            world = self.world_cache.get(self.client, self.profile, self.rom, s)
+        return self._cross(nav, edge, s, world, avoid_grass, grass, leg, steps)
+
+    def _nudge_warp(self, edge, s, world, key, steps) -> dict:
+        """Walking onto the warp tile did not change the map (standing on it already): step off and on."""
+        if f"{s.map_group}.{s.map_num}" != key:
+            return {"status": "done", "reason": "warped", "steps": steps}
+        at = tuple(edge["at"])
+        for d, (dx, dy) in DELTA.items():
+            nx, ny = at[0] + dx, at[1] + dy
+            if world.on_map(nx, ny) and plan_path(world, at, s.elevation, (nx, ny), s.objects):
+                r = self.walk_to(nx, ny)
+                steps += r.get("steps", 0)
+                if r["status"] != "done":
+                    return r
+                r = self.walk_to(*at)
+                r["steps"] = r.get("steps", 0) + steps
+                if r["status"] == "done" and f"{self._state().map_group}.{self._state().map_num}" == key:
+                    return {"status": "failed", "reason": "warp_did_not_fire", "steps": r["steps"]}
+                return r
+        return {"status": "failed", "reason": "warp_did_not_fire", "steps": steps}
+
+    def _offmap_tile(self, world, edge, at):
+        to_map = edge["to"].split(":")[0]
+        w, h = world.width, world.height
+        for c in world.map.connections:
+            if f"{c.group}.{c.num}" != to_map or c.direction not in SIDE_OFF:
+                continue
+            if (c.direction == "north" and at[1] == 0) or (c.direction == "south" and at[1] == h - 1) \
+                    or (c.direction == "west" and at[0] == 0) or (c.direction == "east" and at[0] == w - 1):
+                dx, dy = SIDE_OFF[c.direction]
+                return (at[0] + dx, at[1] + dy)
+        return None
+
+    def _obstacle_dir(self, nav, edge, s, world, at) -> str | None:
+        """Direction from `at` to the obstacle (object or waterfall or water tile); "present-gone" when the
+        obstacle object is no longer there (already cleared)."""
+        gate = edge["gate"]
+        key = edge["map"]
+        label, node_id = self._regions(key, s, world)
+        to_id = edge["to"]
+        for d, (dx, dy) in DELTA.items():
+            t = (at[0] + dx, at[1] + dy)
+            if gate == "surf":
+                li = label.get(t)
+                if li is not None and node_id(li) == to_id:
+                    return d
+            elif gate == "waterfall":
+                if world.in_bounds(*t) and B.MB_WATERFALL == world.behavior(*t):
+                    return d
+            else:
+                for o in world.map.objects:
+                    if (o.x, o.y) == t and nav.obstacles.get(o.script) == gate:
+                        live = any((ob.x, ob.y) == t for ob in s.objects)
+                        return d if live else "present-gone"
+        return None
+
+    def _field_move(self, move: str, direction: str) -> dict:
+        """Face the obstacle and answer the move's prompt: press A on a yes/no only when its text names the move."""
+        r = self.interact(direction)
+        if r["reason"] == "choice_prompt":
+            st = self._state()
+            text = " ".join(x for x in (r.get("hint"), st.text) if x)
+            if re.search(PROMPT_WORDS[move], text, re.I):
+                a = self.choose(0)
+                a["steps"] = a.get("steps", 0) + r.get("steps", 0)
+                if a["status"] == "done":
+                    return {"status": "done", "reason": "field_move", "steps": a["steps"], "hint": a.get("hint")}
+                return a
+            return {"status": "interrupted", "reason": "unexpected_prompt", "steps": r.get("steps", 0),
+                    "hint": text or None}
+        if r["status"] != "done":
+            return r
+        text = r.get("hint") or ""
+        return {"status": "failed", "reason": "field_move_refused", "steps": r.get("steps", 0),
+                "hint": f"no {move} prompt appeared: {text}" if text else f"no {move} prompt appeared"}
+
+    def _cross(self, nav, edge, s, world, avoid_grass, grass, leg, steps) -> dict:
+        """Walk onto the far side of a gate edge: the nearest tiles of the `to` node, nearest first."""
+        key = edge["map"]
+        to_id = edge["to"]
+        if to_id.split(":")[0] != key:
+            return {"status": "done", "reason": "leg_done", "steps": steps}
+        label, node_id = self._regions(key, s, world)
+        at = tuple(edge["at"])
+        swim = nav.nodes[to_id]["kind"] == "water"
+        cands = sorted((t for t, li in label.items() if node_id(li) == to_id),
+                       key=lambda t: (abs(t[0] - at[0]) + abs(t[1] - at[1]), t[1], t[0]))[:CROSS_CANDIDATES]
+        last = {"status": "failed", "reason": "unreachable", "steps": steps}
+        for t in cands:
+            r = self._walk(t[0], t[1], s, world, avoid_grass, grass, leg, swim)
+            r["steps"] = r.get("steps", 0) + steps
+            if r["status"] == "failed" and r["reason"] == "unreachable":
+                last = r
+                continue
+            return r
+        return last
+
+
+def _label_str(e: dict) -> str:
+    return f"{e['kind']}{'/' + e['gate'] if e['gate'] else ''} at {e['map']} {tuple(e['at'])}"

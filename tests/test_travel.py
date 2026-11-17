@@ -1,0 +1,278 @@
+from types import SimpleNamespace as NS
+
+import pytest
+
+from pipeline.exec.travel import GateView, Nav, TravelMixin
+from pipeline.state.reader import GameState, Obj
+from pipeline.world.graph import Graph
+
+
+def node(map_, i, kind="land"):
+    return {"id": f"{map_}:{i}", "map": map_, "tiles_count": 9, "kind": kind, "sample_tile": [0, 0]}
+
+
+def edge(frm, to, kind, gate=None, at=(0, 0)):
+    return {"from": frm, "to": to, "kind": kind, "gate": gate, "at": list(at), "map": frm.split(":")[0]}
+
+
+# map 0.0: land 0:0, water 0:1, land 0:2 (behind a tree).  0.1 is a building.  0.3 is a route east.
+GRAPH = Graph(
+    nodes=[node("0.0", 0), node("0.0", 1, "water"), node("0.0", 2), node("0.1", 0), node("0.3", 0),
+           node("0.4", 0), node("0.4", 1)],
+    edges=[edge("0.0:0", "0.1:0", "warp", at=(3, 3)), edge("0.1:0", "0.0:0", "warp", at=(1, 1)),
+           edge("0.0:0", "0.3:0", "connection", at=(7, 2)),
+           edge("0.0:0", "0.0:2", "gate", "cut", at=(5, 5)),
+           edge("0.0:0", "0.0:1", "gate", "surf", at=(2, 0)),
+           edge("0.0:1", "0.0:0", "gate", None, at=(2, 1)),
+           edge("0.3:0", "0.4:0", "warp", at=(1, 1)),
+           edge("0.4:0", "0.4:1", "gate", "strength", at=(2, 2)),
+           edge("0.0:2", "0.4:1", "warp", at=(6, 6))],
+)
+NAMES = {"0.0": "Oldale Town", "0.1": "Oldale Town", "0.3": "Route 9", "0.4": "Cave"}
+AREAS = {"oldale-town": {"id": "oldale-town", "name": "Oldale Town", "maps": ["0.0", "0.1"]}}
+LABELS = {  # per map: {(x, y): region}
+    "0.0": {(0, 0): 0, (1, 0): 0, (2, 0): 0, (3, 3): 0, (5, 5): 0, (7, 2): 0, (2, 1): 1, (2, 2): 1,
+            (6, 6): 2, (6, 5): 2},
+    "0.1": {(1, 1): 0, (2, 2): 0},
+    "0.3": {(0, 0): 0, (1, 1): 0},
+    "0.4": {(1, 1): 0, (3, 3): 1},
+}
+
+
+def nav():
+    return Nav(GRAPH, obstacles={0xAB: "cut"}, map_names=NAMES, areas=AREAS)
+
+
+class Sim(TravelMixin):
+    """Scripted executor: walk_to / interact / choose are replaced by callbacks on the state."""
+
+    def __init__(self, pos=(0, 0), key="0.0", badges=(1, 5), hm=None, flags=(), objects=()):
+        g, n = key.split(".")
+        self.s = GameState(frame=0, mode="overworld", map_group=int(g), map_num=int(n), x=pos[0], y=pos[1],
+                           objects=list(objects), badges=list(badges), flags=b"")
+        self.hm = hm if hm is not None else {"Cut": True, "Surf": True}
+        self.flagset = set(flags)
+        self.walks, self.interacts, self.chooses = [], [], []
+        self.on_walk = None          # (sim, x, y) -> result dict | None
+        self.dialog = None           # (text, is_prompt) after interact
+        self.travel_calls = 0
+        self._travel_nav = nav()
+        self.grass = 0
+        self.world = NS(map=NS(objects=[NS(x=6, y=5, script=0xAB)], connections=[NS(direction="east", group=0,
+                        num=3, offset=0)]), width=8, height=8)
+
+    def _state(self):
+        import copy
+        return copy.deepcopy(self.s)
+
+    @property
+    def world_cache(self):
+        return NS(get=lambda c, p, r, s: self.world)
+
+    client = profile = rom = None
+
+    def _regions(self, key, state=None, world=None):
+        return LABELS[key], lambda i: f"{key}:{i}"
+
+    def _gate_view(self, state):
+        return GateView(set(state.badges), dict(self.hm), lambda n: n in self.flagset)
+
+    def _grass_tiles(self, world, s, goal, avoid):
+        return self.grass
+
+    def walk_to(self, x, y, *, avoid_grass=True, max_steps=200, swim=False):
+        self.walks.append((x, y, swim))
+        if self.on_walk:
+            r = self.on_walk(self, x, y)
+            if r is not None:
+                return r
+        self.s.x, self.s.y = x, y
+        return {"status": "done", "reason": "reached", "steps": 3}
+
+    def interact(self, direction=None):
+        self.interacts.append(direction)
+        text, prompt = self.dialog
+        self.s.mode = "dialogue"
+        self.s.text, self.s.prompt_open = text, prompt
+        return {"status": "interrupted" if prompt else "done", "reason": "choice_prompt" if prompt else "closed",
+                "steps": 2, "hint": text}
+
+    def choose(self, option):
+        self.chooses.append(option)
+        self.s.mode, self.s.text, self.s.prompt_open = "overworld", "", False
+        self.after_choose()
+        return {"status": "done", "reason": "closed", "steps": 2}
+
+    def after_choose(self):
+        pass
+
+
+def warp_to(sim, key, pos):
+    g, n = key.split(".")
+    sim.s.map_group, sim.s.map_num, sim.s.x, sim.s.y = int(g), int(n), pos[0], pos[1]
+    return {"status": "done", "reason": "reached", "steps": 4, "hint": f"entered map {key}"}
+
+
+def test_two_legs_across_a_warp():
+    sim = Sim()
+
+    def on_walk(sim, x, y):
+        if (x, y) == (3, 3):
+            return warp_to(sim, "0.1", (1, 1))
+    sim.on_walk = on_walk
+    r = sim.travel_to([0, 1])
+    assert r["status"] == "done" and r["reason"] == "reached"
+    assert sim.walks == [(3, 3, False)]
+    assert [l["kind"] for l in r["legs"]] == ["warp"] and r["steps"] == 4
+
+
+def test_connection_walks_to_edge_then_off_map():
+    sim = Sim()
+
+    def on_walk(sim, x, y):
+        if (x, y) == (8, 2):
+            return warp_to(sim, "0.3", (0, 2))
+    sim.on_walk = on_walk
+    r = sim.travel_to([0, 3])
+    assert r["status"] == "done"
+    assert sim.walks == [(7, 2, False), (8, 2, False)]
+
+
+def test_tile_target_walks_last_stretch():
+    sim = Sim(pos=(1, 1), key="0.1")
+    r = sim.travel_to([0, 1, 2, 2])
+    assert r["status"] == "done" and sim.walks == [(2, 2, False)]
+
+
+def test_resume_after_battle():
+    sim = Sim()
+
+    def on_walk(sim, x, y):
+        sim.s.mode = "battle"
+        sim.s.x, sim.s.y = 1, 0
+        return {"status": "interrupted", "reason": "battle", "steps": 1}
+    sim.on_walk = on_walk
+    r = sim.travel_to([0, 1])
+    assert r["status"] == "interrupted" and r["reason"] == "battle" and "again" in r["resume"]
+    sim.s.mode = "overworld"
+    sim.on_walk = lambda sim, x, y: warp_to(sim, "0.1", (1, 1)) if (x, y) == (3, 3) else None
+    r = sim.travel_to([0, 1])
+    assert r["status"] == "done"
+    assert sim.walks[-1] == (3, 3, False)
+
+
+TREE = [Obj(5, 6, 5, 3, 0, False)]
+
+
+def test_cut_answers_only_matching_prompt():
+    sim = Sim(pos=(5, 5), badges=(1,), hm={"Cut": True}, objects=TREE)
+    sim.dialog = ("This tree looks like it can be cut down! Would you like to use Cut?", True)
+    r = sim.travel_to([0, 0, 6, 5])
+    assert sim.interacts == ["right"] and sim.chooses == [0]
+    assert r["status"] == "done"
+
+
+def test_wrong_prompt_not_answered():
+    sim = Sim(pos=(5, 5), badges=(1,), hm={"Cut": True}, objects=TREE)
+    sim.dialog = ("Do you want to buy a Pokeblock?", True)
+    r = sim.travel_to([0, 0, 6, 5])
+    assert r["status"] == "interrupted" and r["reason"] == "unexpected_prompt"
+    assert sim.chooses == []
+
+
+def test_cleared_tree_is_not_cut_again():
+    sim = Sim(pos=(5, 5), badges=(1,), hm={"Cut": True}, objects=[])
+    sim.dialog = ("never shown", True)
+    sim.travel_to([0, 0, 6, 5])
+    assert sim.interacts == [] and sim.chooses == []
+
+
+def test_surf_prompt_and_swim_flag():
+    sim = Sim(pos=(2, 0), badges=(5,), hm={"Surf": True})
+    sim.dialog = ("The water is dyed a deep blue... Would you like to SURF?", True)
+    sim.after_choose = lambda: setattr(sim.s, "x", 2) or setattr(sim.s, "y", 1)
+    sim.travel_to([0, 0, 2, 2])
+    assert sim.interacts == ["down"] and sim.chooses == [0]
+    assert sim.walks[-1] == (2, 2, True)
+
+
+def test_no_path_names_gates():
+    sim = Sim(pos=(0, 0), badges=(), hm={"Cut": False})
+    r = sim.travel_to([0, 0, 6, 5])
+    assert r["status"] == "failed" and r["reason"] == "no_path"
+    assert r["closed"][0]["gate"] == "cut" and "badge 1" in r["closed"][0]["why"]
+    assert "cut" in r["hint"] and sim.walks == []
+
+
+def test_unknown_hm_is_said_not_guessed():
+    sim = Sim(pos=(0, 0), badges=(1,), hm={"Cut": None})
+    r = sim.travel_to([0, 0, 6, 5])
+    assert r["reason"] == "no_path" and "unknown" in r["closed"][0]["why"]
+
+
+def test_strength_and_dive_are_closed():
+    sim = Sim(pos=(1, 1), key="0.4", badges=(1, 4, 5, 7))
+    r = sim.travel_to([0, 4, 3, 3])
+    assert r["reason"] == "no_path" and "strength puzzles not supported yet" in r["hint"]
+
+
+def test_flag_gate_follows_the_flag():
+    g = Graph(nodes=[node("0.0", 0), node("0.0", 2)], edges=[edge("0.0:0", "0.0:2", "gate", "flag_clear:77")])
+    n = Nav(g)
+    assert n.plan("0.0:0", {"0.0:2"}, GateView(flag=lambda k: False))["no_path"]
+    assert n.plan("0.0:0", {"0.0:2"}, GateView(flag=lambda k: k == 77))["cost"] > 0
+
+
+@pytest.mark.parametrize("target,maps,tile", [
+    ("oldale-town", {"0.0", "0.1"}, None), ("Oldale Town", {"0.0", "0.1"}, None),
+    ("route 9", {"0.3"}, None), ([0, 3], {"0.3"}, None), ([0, 3, 1, 1], {"0.3"}, (1, 1)), ("0.4", {"0.4"}, None)])
+def test_target_forms(target, maps, tile):
+    r = nav().resolve(target)
+    assert r["maps"] == maps and r["tile"] == tile
+
+
+def test_unknown_target_suggests():
+    r = nav().resolve("Oldale Twon")
+    assert "error" in r and "oldale town" in r["did_you_mean"]
+    assert "error" in nav().resolve([9, 9])
+
+
+def test_grass_reported():
+    sim = Sim()
+    sim.grass = 2
+    sim.on_walk = lambda sim, x, y: warp_to(sim, "0.1", (1, 1)) if (x, y) == (3, 3) else None
+    r = sim.travel_to([0, 1], avoid_grass=True)
+    assert r["grass"] == {"avoided": True, "needed_legs": [1]}
+
+
+def test_plan_only_presses_nothing():
+    sim = Sim()
+    r = sim.travel_to([0, 4, 1, 1], plan_only=True)
+    assert r["status"] == "done" and r["reason"] == "plan_only"
+    assert [l["kind"] for l in r["legs"]] == ["connection", "warp"]
+    assert sim.walks == [] and sim.interacts == []
+
+
+def test_not_in_overworld_refuses():
+    sim = Sim()
+    sim.s.mode = "dialogue"
+    assert sim.travel_to([0, 1])["reason"] == "not_in_overworld"
+
+
+def test_already_there():
+    r = Sim(pos=(1, 1), key="0.1").travel_to([0, 1])
+    assert r["status"] == "done" and r["legs"] == []
+
+
+def test_swim_walks_on_water_only_when_swimming():
+    from pipeline.exec.navigator import plan_path
+    from pipeline.world import behaviors as B
+    from tests.test_executor import make_world
+
+    water = next(v for v in range(256) if B.is_water(v))
+    w = make_world({(x, 0): water for x in range(1, 4)})
+    assert plan_path(w, (0, 0), 0, (4, 0), [], avoid_grass=False) is not None  # around via row 1
+    cells = {(x, 1): (1, 0) for x in range(0, 8)}
+    w = make_world({(x, 0): water for x in range(1, 4)}, cells=cells)
+    assert plan_path(w, (1, 0), 0, (3, 0), []) is None
+    assert plan_path(w, (1, 0), 0, (3, 0), [], swim=True) == ["right", "right"]

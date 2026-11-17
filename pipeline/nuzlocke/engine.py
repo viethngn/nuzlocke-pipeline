@@ -11,7 +11,7 @@ from pipeline.nuzlocke.ledger import RunLedger
 from pipeline.nuzlocke.rules import Rules
 from pipeline.run import context
 
-PLAY_TOOLS = ("walk_to", "interact", "advance_dialog", "press_buttons", "choose",
+PLAY_TOOLS = ("walk_to", "travel_to", "interact", "advance_dialog", "press_buttons", "choose",
               "battle_turn", "catch", "learn_move", "answer_prompt")
 BATTLE_TOOLS = ("battle_turn", "catch", "learn_move", "answer_prompt")
 CATCHABLE = ("counts", "shiny", "no_area")

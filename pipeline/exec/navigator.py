@@ -65,8 +65,10 @@ def ledge_landing(world: World, nx: int, ny: int, dx: int, dy: int, bname: str, 
 
 def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple[int, int],
               objects: list[Obj], *, avoid_grass: bool = True,
-              blocked_edges: set = frozenset()) -> list[str] | None:
-    """Directions ("up"/"down"/"left"/"right") from start to goal, or None if unreachable."""
+              blocked_edges: set = frozenset(), swim: bool = False) -> list[str] | None:
+    """Directions ("up"/"down"/"left"/"right") from start to goal, or None if unreachable.
+
+    `swim`: the player is surfing, so open water is walkable (land only as the goal, to get ashore)."""
     if start == goal:
         return []
     npcs = {(o.x, o.y) for o in objects if not o.is_follower}
@@ -80,6 +82,9 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
 
     def enterable(x: int, y: int, cur_elev: int, is_goal: bool) -> int | None:
         """New elevation state if (x, y) can be entered, else None."""
+        if swim and world.in_bounds(x, y) and (world.on_map(x, y) or _offmap_ok(world, x, y)) \
+                and world.tile(x, y)[1] == 0 and B.is_water(world.behavior(x, y)):
+            return el
         return enter_elevation(world, x, y, cur_elev, collision_ok=is_goal and goal_special(x, y))
 
     def h(x: int, y: int) -> int:
