@@ -96,15 +96,14 @@ def read_screen(c: EmuClient, p: Profile) -> Screen:
     phase = None
     if mode == "battle":
         sigs = p.battle_signatures
-        yes_no = sigs.get("yes_no")
         t = flat(text)
         if ctrl0 == sigs.get("action_menu"):
             phase = "action_menu"
         elif ctrl0 == sigs.get("move_menu"):
             phase = "move_menu"
-        elif (yes_no is not None and ctrl0 == yes_no) or any(pat in t for pat in PROMPT_PATTERNS) \
-                or (t.endswith("?") and not t.startswith("what will")):
-            # a question is never answered by a blind A: unknown yes/no boxes stop the loop too
+        elif any(pat in t for pat in PROMPT_PATTERNS) or (t.endswith("?") and not t.startswith("what will")):
+            # a question is never answered by a blind A: unknown yes/no boxes stop the loop too. The text alone
+            # decides: the yes/no controller signature is the idle function between text pages too.
             phase = "prompt"
         else:
             phase = "busy"

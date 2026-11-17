@@ -24,6 +24,7 @@ from types import SimpleNamespace as NS
 
 from pipeline.rom.charmap import encode_text
 from pipeline.rom.profile import Profile, Symbol
+from pipeline.world.rom_image import ROM_BASE, RomImage
 from tests.helpers.mon_builder import build_party_mon
 
 OVER, BATTLE = 0x08001001, 0x08002001
@@ -42,23 +43,44 @@ BM, GMAIN, CTRL, ACURS, MCURS, TEXT = 0x02000360, 0x03001000, 0x03002244, 0x0200
 VAR4, FLAGS, PARTY, COUNT, FORGET = 0x02021000, 0x02023364, 0x02024284, 0x02024029, 0x02037000
 BAGPOS, SB1PTR, SB2PTR, SB1, SB2 = 0x02038000, 0x03005D8C, 0x03005D90, 0x02025000, 0x02024F00
 BAG_OFF, KEY_OFF = 0x40, 0xAC
+ENEMY = 0x02024744
+# party menu: gPartyMenu.slotId (u8, then slotId2) at PCUR, the heap PartyMenuInternal pointer 13 bytes before it
+PCUR, SMENU, GWIN, HEAP, SUB_TBL, STRINGS = 0x02019E6D, 0x02018AD4, 0x0203B9C0, 0x0202D6F0, 0x2200, 0x1000
+SUB_TEXTS = {0: "SUMMARY", 1: "SWITCH", 7: "CANCEL", 8: "ITEM", 14: "CANCEL", 15: "SHIFT", 16: "SEND OUT"}
 
 
 def sym(a, n=4):
     return Symbol(addr=a, size=n, evidence=["t"])
 
 
+def make_pm_rom() -> RomImage:
+    """ROM bytes holding the party submenu's {text ptr, func ptr} table and its strings."""
+    rom, pos = bytearray(0x4000), STRINGS
+    for i in range(17):
+        raw = encode_text(SUB_TEXTS.get(i, "OTHER"))
+        pos += 4
+        rom[pos:pos + len(raw)] = raw
+        struct.pack_into("<II", rom, SUB_TBL + 8 * i, ROM_BASE + pos, ROM_BASE + 0x100 + 2 * i + 1)
+        pos += len(raw)
+    return RomImage.from_bytes(bytes(rom))
+
+
 def make_profile(known=("over", "battle"), *, yes_no=False, forget_cursor=False, bag=False,
-                 trainer_flags=True, **kw) -> Profile:
+                 trainer_flags=True, party_menu=False, **kw) -> Profile:
     s = {"gBattleMons": sym(BM, 384), "gMain": sym(GMAIN, 1084), "gBattlerControllerFuncs": sym(CTRL, 16),
          "gActionSelectionCursor": sym(ACURS, 1), "gMoveSelectionCursor": sym(MCURS, 1),
          "gDisplayedStringBattle": sym(TEXT, 400), "gStringVar4": sym(VAR4, 400),
-         "gPlayerParty": sym(PARTY, 600), "gPlayerPartyCount": sym(COUNT, 1)}
+         "gPlayerParty": sym(PARTY, 600), "gPlayerPartyCount": sym(COUNT, 1), "gEnemyParty": sym(ENEMY, 4)}
     if trainer_flags:
         s["gBattleTypeFlags"] = sym(FLAGS, 4)
     if forget_cursor:
         s["gMoveForgetCursor"] = sym(FORGET, 1)
     layouts = {"BattlePokemon": dict(LAY), "BattlePokemon.stride": STRIDE}
+    if party_menu:
+        s.update({"gPartyMenuCursor": sym(PCUR, 1), "sMenu": sym(SMENU, 12), "gWindows": sym(GWIN, 384),
+                  "sPartyMenuInternal": sym(PCUR - 13, 4)})
+        layouts["FieldMenus"] = {"party_submenu_items_table": ROM_BASE + SUB_TBL}
+        layouts["PartyMenuInternal"] = {"actions": 15}
     if bag:
         s.update({"gBagPosition.pocket": sym(BAGPOS, 1), "gBagPosition.cursor": sym(BAGPOS + 2, 2),
                   "gSaveBlock1Ptr": sym(SB1PTR), "gSaveBlock2Ptr": sym(SB2PTR),
@@ -96,6 +118,7 @@ def bmon(species=255, level=5, hp=18, max_hp=20, moves=(10, 45, 0, 0), pp=(32, 4
 class FakeTables:
     """Just enough RomTables for read_battle and the actor."""
     move_names = {}
+    rom = make_pm_rom()
 
     def species(self, i): return NS(name=f"Sp{i}", gender_ratio=255)
     def move(self, i): return NS(name=self.move_names.get(i, f"Mv{i}"), type=11, category=1, power=40, accuracy=100)
@@ -123,7 +146,8 @@ class FakeBattle:
                                                            pp=(32, 40, 0, 0), hp=18, max_hp=20, level=5,
                                                            personality=0x11111111)]
         self.trainer = trainer
-        self.vals = {"act": 0, "move": 0, "forget": 0, "pocket": 0, "bagcur": 0, **(vals or {})}
+        self.vals = {"act": 0, "move": 0, "forget": 0, "pocket": 0, "bagcur": 0, "pcur": 0, "scur": 0,
+                     **(vals or {})}
         self.bag = bag
         self.frame = 0
         self.timer = 0
@@ -144,6 +168,8 @@ class FakeBattle:
 
     def _enter(self, name: str):
         self.cur, self.timer = name, 0
+        if self.nodes[name].get("active"):            # a switch took effect: battler 0 is now this personality
+            self.player = bmon(personality=self.nodes[name]["active"])
         self.visited.append(name)
         self._apply_set()
 
@@ -166,6 +192,12 @@ class FakeBattle:
                 return False
             self.vals[name] = nv
             return True
+        if kind == "ring":                      # wraps; the party menu: slots 0..n-1 then CANCEL (7)
+            ring = cur["ring"]
+            if key in ("Down", "Up"):
+                self.vals[name] = ring[(ring.index(v) + (1 if key == "Down" else -1)) % len(ring)]
+                return True
+            return False
         pos, neg = ("Right", "Left") if kind == "hlist" else ("Down", "Up")
         if key == pos:
             self.vals[name] = min(v + 1, cur.get("max", 4))
@@ -227,11 +259,25 @@ class FakeBattle:
             TEXT: pad(n.get("text", "")), VAR4: pad(n.get("vartext", "")),
             FLAGS: struct.pack("<I", 8 if self.trainer else 0),
             COUNT: bytes([len(self.party)]),
+            ENEMY: self.foe[LAY["personality"]:LAY["personality"] + 4],
             PARTY: b"".join(build_party_mon(layout="expansion", **p) for p in self.party).ljust(600, b"\0"),
             FORGET: bytes([self.vals["forget"]]),
             BAGPOS: struct.pack("<HH", self.vals["pocket"], self.vals["bagcur"]),
             SB1PTR: struct.pack("<I", SB1), SB2PTR: struct.pack("<I", SB2),
         }
+        sub = n.get("sub")                       # party submenu action ids, or None for the plain party list
+        heap = bytearray(32)
+        struct.pack_into("<I", heap, 0, 0x0817F2F1)
+        heap[15:15 + len(sub or [])] = bytes(sub or [])
+        cnt = len(sub) if sub else 2
+        win = 8 if sub else 6
+        gw = bytearray(384)
+        for i in range(32):
+            gw[12 * i] = 0xFF
+        gw[12 * win:12 * win + 5] = bytes((0, 1, 17, 21, 2 * cnt))
+        mem.update({PCUR - 13: struct.pack("<I", HEAP) + bytes(9) + bytes([self.vals["pcur"], 4]),
+                    HEAP: bytes(heap), GWIN: bytes(gw),
+                    SMENU: bytes(2) + bytes([self.vals["scur"] if sub else 0, 0, cnt - 1, win]) + bytes(6)})
         sb1, sb2 = bytearray(0x4000), bytearray(0x1000)
         struct.pack_into("<I", sb2, KEY_OFF, 0x1234ABCD)
         for i, (item, qty) in enumerate(self.bag or []):

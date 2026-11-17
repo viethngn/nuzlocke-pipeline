@@ -12,6 +12,7 @@ class RunLedger:
         self.families_caught: set[int] = set()
         self.party_mons: dict[int, dict] = {}        # personality -> {species, family, nickname, level}
         self.dead: dict[int, str] = {}               # personality -> death event id
+        self.faints: dict[int, str] = {}             # personality -> its faint event id, until the death is written
         self.nicknames: set[str] = set()
         self.unnamed: set[int] = set()               # caught, no nickname yet (until a `nickname` event)
         self._enc_area: dict[str, str | None] = {}   # encounter event id -> its area key
@@ -65,8 +66,12 @@ class RunLedger:
             self._owned(d, "gift", d.get("area_key"))
             if d.get("counts") and d.get("area_key"):
                 self.areas_used[d["area_key"]] = ev.get("id")
+        elif t == "faint":
+            if d.get("personality") is not None:
+                self.faints[d["personality"]] = ev.get("id")
         elif t == "death":
             self.dead[d["personality"]] = ev.get("id")
+            self.faints.pop(d["personality"], None)
         elif t == "badge":
             self.badges = max(self.badges, int(d.get("badge") or 0))
         elif t == "run_end":

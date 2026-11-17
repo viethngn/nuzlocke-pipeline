@@ -1,0 +1,123 @@
+import json
+from types import SimpleNamespace as NS
+
+from pipeline.run.cast import build_cast, write_cast
+from tests.test_run_recorder import Client, events, make, mon, st
+
+SPR = {"pokemon": {"1": {"front": ["p/f0.png", "p/f1.png"], "back": "p/b.png", "shiny_front": ["p/s0.png"],
+                         "icon": ["i/0.png"], "name": "Bulbasaur"}}}
+
+
+def ev(i, type, data, **kw):
+    return {"id": f"e{i:06d}", "type": type, "data": data, "map_name": "Route 101", **kw}
+
+
+def test_cast_fold():
+    log = [ev(1, "catch", {"species": 1, "personality": 255, "nickname": None, "level": 5}),
+           ev(2, "nickname", {"personality": 255, "name": "Bulby", "species": 1}),
+           ev(3, "ko", {"personality": 9, "attacker": {"personality": 255}, "target": {"personality": 9}}),
+           ev(4, "level_up", {"personality": 255, "level": 6}),
+           ev(5, "pc_deposit", {"personality": 255}),
+           ev(6, "death", {"personality": 255, "cause": "x"})]
+    c = build_cast(log, SPR)
+    assert list(c["members"]) == ["000000ff"]
+    m = c["members"]["000000ff"]
+    assert m["status"] == "dead" and m["kos"] == 1 and m["nickname"] == "Bulby" and m["level"] == 6
+    assert [x["kind"] for x in m["moments"]] == ["catch", "ko", "death"]
+    assert m["sprites"]["front"] == "p/f0.png" and m["met"]["event"] == "e000001" and m["nature"]
+
+
+def test_cast_follows_evolution():
+    log = [ev(1, "catch", {"species": 1, "personality": 1, "level": 5}),
+           ev(2, "evolution", {"decision": "cancel", "from": 1, "to": 2, "personality": 1}),
+           ev(3, "evolution", {"decision": "allow", "from": "Bulbasaur", "to": "Ivysaur", "to_species": 2, "personality": 1}),
+           ev(4, "faint", {"personality": 1}), ev(5, "battle_start", {"kind": "wild", "party": [{"personality": 1, "hp": 5}]})]
+    m = build_cast(log, None)["members"]["00000001"]
+    assert m["species"] == 2 and [h["species"] for h in m["species_history"]] == [1, 2]
+    assert [x["kind"] for x in m["moments"]] == ["catch", "evolution", "faint", "first_battle"]
+    assert build_cast(log, SPR)["members"]["00000001"]["sprites"]["front"] is None  # id 2 not in the fake manifest
+
+
+def test_write_cast_atomic(tmp_path):
+    p = write_cast(tmp_path, [ev(1, "catch", {"species": 1, "personality": 1})], None)
+    assert json.loads(p.read_text())["members"] and p.name == "cast.json"
+
+
+def test_first_visit_shot_only_once(tmp_path):
+    rec, d = make(tmp_path, [st(), st(map_=(0, 16)), st(map_=(0, 16)), st(map_=(0, 9)), st(map_=(0, 9)),
+                             st(map_=(0, 16)), st(map_=(0, 16))])
+    for _ in range(3):
+        rec.around("walk_to", {}, lambda: {"status": "done"})
+    mes = [e for e in events(d) if e["type"] == "map_enter" and e["data"]["to"] == [0, 16]]
+    assert len(mes) == 2 and "shot" in mes[0] and "shot" not in mes[1]
+
+
+def test_shot_failure_keeps_event(tmp_path):
+    rec, d = make(tmp_path, [st(), st(map_=(0, 16))])
+
+    def boom(path):
+        raise OSError("bridge down")
+
+    rec.client.screenshot = boom
+    out = rec.around("walk_to", {}, lambda: {"status": "done"})
+    me = next(e for e in events(d) if e["type"] == "map_enter")
+    assert me["shot"] is None and "bridge down" in me["shot_error"] and "record_error" not in out
+
+
+def test_screenshot_tool_event(tmp_path):
+    rec, d = make(tmp_path, [st()])
+    out = rec.screenshot("the gym door")
+    e = next(e for e in events(d) if e["type"] == "screenshot")
+    assert out["status"] == "done" and e["data"] == {"note": "the gym door"} and (d / e["shot"]).exists()
+    assert make(tmp_path / "x", [st()], run=False)[0].screenshot("")["reason"] == "no_run"
+
+
+def test_nickname_gets_shot_and_cast_written(tmp_path):
+    rec, d = make(tmp_path, [st(), st()])
+    rec.around("nickname", {}, lambda: {"status": "done", "nickname_event": {
+        "type": "nickname", "personality": 1, "name": "Bob", "species": 280}})
+    assert next(e for e in events(d) if e["type"] == "nickname")["shot"]
+    assert (d / "cast.json").exists()
+
+
+def test_personality_on_events(tmp_path):
+    party = [mon(7, species=280), mon(8, species=281)]
+    rec, d = make(tmp_path, [st(party=party), st(party=party)])
+    rec.around("battle_turn", {"action": {"advance": True}}, lambda: {
+        "status": "done", "new_events": [{"type": "level_up", "mon": "N8", "level": 6},
+                                          {"type": "move_learned", "mon": "Nobody", "learned": "Tackle"}]})
+    lu = next(e for e in events(d) if e["type"] == "level_up")
+    ml = next(e for e in events(d) if e["type"] == "move_learned")
+    assert lu["data"]["personality"] == 8
+    assert ml["data"]["personality"] is None and ml["data"]["unknown"] == ["personality"]
+
+
+def test_catch_carries_gender_shiny_and_unknown(tmp_path):
+    p = mon(7)
+    p.shiny = True
+    rec, d = make(tmp_path, [st(party=[p]), st(party=[p])])
+    rec.tables = NS(species=lambda i: NS(name="S", gender_ratio=0), move=lambda i: NS(name="Tackle"))
+    rec.emit("catch", {"species": 280, "personality": 7, "level": 5}, state=st(party=[p]))
+    rec.emit("catch", {"species": 280, "personality": 99, "level": 5}, state=st(party=[p]))
+    a, b = [e["data"] for e in events(d) if e["type"] == "catch"]
+    assert a["gender"] == "M" and a["shiny"] is True and a["moves"] == ["Tackle"]
+    assert b["gender"] is None and b["unknown"] == ["gender", "shiny"]
+
+
+def test_first_battle_only_for_mons_that_appeared():
+    log = [ev(1, "catch", {"species": 1, "personality": 1}), ev(2, "catch", {"species": 1, "personality": 2}),
+           ev(3, "catch", {"species": 1, "personality": 3}),
+           ev(4, "battle_start", {"party": [{"personality": 1, "hp": 5}, {"personality": 2, "hp": 5}, {"personality": 3, "hp": 5}]}),
+           ev(5, "turn", {"active": 2})]
+    ms = build_cast(log, None)["members"]
+    first = {k: [x["kind"] for x in v["moments"] if x["kind"] == "first_battle"] for k, v in ms.items()}
+    assert first == {"00000001": ["first_battle"], "00000002": ["first_battle"], "00000003": []}
+
+
+def test_branching_evolution_reads_species_from_party(tmp_path):
+    p = mon(7, species=2)
+    rec, d = make(tmp_path, [st(party=[p]), st(party=[p])])
+    rec.around("battle_turn", {"action": {"evolution": "allow"}}, lambda: {
+        "status": "done", "new_events": [{"type": "evolution", "decision": "allow", "from": "A", "to": None,
+                                           "to_species": None, "personality": 7}]})
+    assert next(e for e in events(d) if e["type"] == "evolution")["data"]["to_species"] == 2

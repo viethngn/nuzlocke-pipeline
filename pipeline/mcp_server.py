@@ -365,7 +365,7 @@ def battle_preview() -> dict:
 
 @mcp.tool()
 def battle_turn(action: dict, reason: str | None = None) -> dict:
-    """[act] Make one battle decision and press through the resulting text. action is exactly one of: {"move": 0-3} (a slot of your active Pokemon), {"switch": 1-5} (a party slot), {"run": true} (wild battles only), {"advance": true} (press A through battle text, e.g. the intro after a battle starts, up to the action menu), or {"evolution": "allow"|"cancel"} (answer an evolution scene it stopped at: allow lets it evolve, cancel presses B to stop it; the scene's packet shows the stats and moves before and after, and cancelling is permanent for that level-up).
+    """[act] Make one battle decision and press through the resulting text. action is exactly one of: {"move": 0-3} (a slot of your active Pokemon), {"switch": 1-5} (a party slot: from the action menu it switches voluntarily; at the party menu that "Use next POKéMON?" or a faint opens (interrupted/choose_switch) it sends that slot out; slots then follow the menu's order, which can differ from the party order after a switch, so take the slot from the `party` list in the choose_switch result, never from an earlier get_state or preview. Never a fainted or active slot; nothing is pressed if the menu is not as expected), {"run": true} (wild battles only), {"advance": true} (press A through battle text, e.g. the intro after a battle starts, up to the action menu), or {"evolution": "allow"|"cancel"} (answer an evolution scene it stopped at: allow lets it evolve, cancel presses B to stop it; the scene's packet shows the stats and moves before and after, and cancelling is permanent for that level-up).
     Stops at the next decision: done/turn with the next preview as state_summary (same fields as battle_preview, including `boosts`: non-zero stat stages per side; minPct/maxPct are % of the target's max HP, `ko` accounts for its current HP) when the action menu is back; done/battle_won|battle_lost|ran|caught|foe_fled when the battle ends (state_summary is the overworld state); interrupted/choice_prompt with prompt_kind and text for a prompt (learn_move: call learn_move; use_next, nickname, shift: call answer_prompt); interrupted/evolution with a packet; interrupted/choose_switch at the party menu; interrupted/unknown_screen when the screen is not recognised (nothing is pressed); failed with a reason (not_my_turn, illegal_action, bad_action, menu_desync, not_discovered, timeout) when nothing or only the cursor moved. new_events lists level-ups, learned moves, evolutions and battle_end. Optional `reason` (1-3 sentences: why this move over the others, from the preview numbers) is recorded as a decision event with the preview."""
     return _play("battle_turn", {"action": action, "reason": reason}, lambda: _guard(lambda: _get_ctx()[2].battle_turn(action)))
 
@@ -539,12 +539,47 @@ def item_info(name: str) -> dict:
 
 
 @mcp.tool()
+def screenshot(note: str = "") -> dict:
+    """[look] Save a screenshot of the game screen into the run log (a `screenshot` event with an optional `note`) for the comic writer. Presses nothing. Needs an active run."""
+
+    def run():
+        _get_ctx()
+        return _recorder().screenshot(note)
+
+    return _guard(run)
+
+
+@mcp.tool()
 def narrate(text: str, mood: str | None = None) -> dict:
     """[speak] Say something in your own voice for the run log (the comic writer and the UI read it): what you are thinking, a plan, a reaction. `mood` is an optional one-word tone (tense, proud, worried...). Presses nothing. Needs an active run."""
 
     def run():
         _get_ctx()
         return _recorder().narrate(text, mood)
+
+    return _guard(run)
+
+
+@mcp.tool()
+def ask_user(question: str, kind: str = "puzzle", screenshot: bool = True) -> dict:
+    """[speak] You are stuck (a puzzle you cannot solve, a rules question, anything else): log the question with a screenshot and notify the user. `kind` is puzzle, rules or other. Returns waiting_for_user and a qid: stop pressing buttons, ask the user in chat, then call user_answer. Presses nothing. Needs an active run."""
+
+    def run():
+        _get_ctx()
+        from pipeline.run import ask
+        return ask.ask_user(_recorder(), question, kind, screenshot)
+
+    return _guard(run)
+
+
+@mcp.tool()
+def user_answer(qid: str, answer: str) -> dict:
+    """[speak] Record the user's answer to an ask_user question (by its qid): a `user_answer` event, and a line in the ROM's wiki (the area's page for puzzle/other, rulings for rules). Presses nothing. Needs an active run."""
+
+    def run():
+        _get_ctx()
+        from pipeline.run import ask
+        return ask.user_answer(_recorder(), qid, answer)
 
     return _guard(run)
 
