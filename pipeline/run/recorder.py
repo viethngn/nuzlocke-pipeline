@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from pathlib import Path
 
 from pipeline.run.events import EventLog, RunLocked
@@ -51,6 +52,8 @@ def _party_ids(state) -> list:
 
 
 class Recorder:
+    TRANSITION_POLL = (20, 0.4)  # (reads, seconds between): the battle intro keeps cb2 unknown for a moment
+
     def __init__(self, client, profile, tables, run, *, extracted=None, saves=None, reader=None, log=None, screen_reader=None):
         self.client, self.profile, self.tables, self.run = client, profile, tables, run
         self.saves = saves
@@ -60,6 +63,8 @@ class Recorder:
         self.log = log
         self._visited: set | None = None
         self._preview = None
+        self._open_battle: str | None = None   # id of the battle_start with no battle_end yet
+        self._seeded_start = False             # the log already has a goal_start (its map is in _visited)
         self.last_state = None
 
     # -- plumbing -------------------------------------------------------------------------------
@@ -68,9 +73,33 @@ class Recorder:
             self.log = EventLog(self.run.dir / "events.jsonl")
         self.log.open()
         if self._visited is None:
-            self._visited = {tuple(e["data"]["to"]) for e in self.log.tail(10**9)
-                             if e["type"] == "map_enter" and e.get("data", {}).get("to")}
+            self._rebuild()
         return self.log
+
+    def _rebuild(self) -> None:
+        """Recorder state lives in events.jsonl: visited maps, the open battle and its last preview."""
+        visited: set = set()
+        open_battle = None
+        preview = None
+        seeded = False
+        for e in self.log.tail(10**9):
+            t, data = e.get("type"), e.get("data") or {}
+            if t == "map_enter" and data.get("to"):
+                visited.add(tuple(data["to"]))
+            elif t == "goal_start" and not seeded and e.get("map"):
+                visited.add(tuple(e["map"]))
+                seeded = True
+            elif t == "goal_start":
+                seeded = True
+            elif t == "battle_start":
+                open_battle, preview = e["id"], None
+            elif t == "battle_end":
+                open_battle, preview = None, None
+            elif t == "turn" and open_battle and data.get("preview_after"):
+                preview = data["preview_after"]
+        self._visited, self._open_battle, self._seeded_start = visited, open_battle, seeded
+        if preview is not None:
+            self._preview = preview
 
     def _map_name(self, g, n):
         for m in (self.extracted.get("maps") or []):
@@ -149,12 +178,14 @@ class Recorder:
         gid = None
         try:
             gid = self._emit("goal_start", {"tool": tool, "args": args}, before, ids=ids, kind="goal_start")
-            if before is not None and not self._visited:
+            if before is not None and not self._seeded_start:
                 self._visited.add((before.map_group, before.map_num))
+            self._seeded_start = True
             if args.get("reason"):
                 self._decision(tool, args, before, ids)
         except Exception as e:  # noqa: BLE001
             err = f"{type(e).__name__}: {e}"
+        base = len(ids)
         try:
             out = call()
         except BaseException as e:
@@ -175,6 +206,8 @@ class Recorder:
                    "steps": out.get("steps") if isinstance(out, dict) else None}
             if isinstance(out, dict) and "error" in out:
                 end["error"] = out["error"]
+            if self._no_progress(status, before, after, len(ids) == base) and self._drop_goal_save(gid):
+                end["save_dropped"] = True
             last = self._emit("goal_end", end, after, ids=ids)
             self._write_state(after, {"tool": tool, "args": args, "status": status}, last)
         except Exception as e:  # noqa: BLE001
@@ -186,6 +219,21 @@ class Recorder:
             if err:
                 out["record_error"] = err
         return out
+
+    def _drop_goal_save(self, gid) -> bool:
+        drop = getattr(self.saves, "drop_goal", None)
+        try:
+            return bool(drop and drop(gid))
+        except Exception:  # noqa: BLE001
+            return False
+
+    @staticmethod
+    def _no_progress(status, before, after, quiet) -> bool:
+        """A failed goal that changed nothing: same map/xy/mode/party and no events beyond goal_start/decision."""
+        if status == "done" or not quiet or before is None or after is None:
+            return False
+        key = lambda s: (s.map_group, s.map_num, s.x, s.y, s.mode, _party_ids(s))  # noqa: E731
+        return key(before) == key(after)
 
     def narrate(self, text: str, mood: str | None = None) -> dict:
         if self.run is None:
@@ -235,26 +283,20 @@ class Recorder:
                  if not ln.startswith(BATTLE_HINT_PREFIX) and not ln.startswith("entered map")]
         if tool in DIALOGUE_TOOLS and lines and (tool != "walk_to" or out.get("reason") == "dialogue"):
             self._emit("dialogue", {"lines": lines}, after, ids=ids)
-        started = before is not None and after is not None and before.mode != "battle" and after.mode == "battle"
-        if started or (tool not in BATTLE_TOOLS and out.get("reason") == "battle"):
-            enemy = [{"species": m.species, "level": m.level} for m in (after.enemy_party or [])
-                     if hasattr(m, "species")] if after is not None else []
-            party = [{"species": m.species, "level": m.level, "hp": m.hp, "max_hp": m.max_hp}
-                     for m in (before.party if before is not None else []) if hasattr(m, "species")]
-            bkind, trainer = self._battle_kind(out)
-            data = {"kind": bkind, "opponent": enemy, "party": party}
-            if trainer:
-                data["trainer"] = trainer
-            self._emit("battle_start", data, after, shot=True, ids=ids, kind="battle_start", battle_kind=bkind)
+        self._ensure_battle(tool, out, before, after, ids)
         if tool in BATTLE_TOOLS and out.get("status") in ("done", "interrupted"):
             self._emit("turn", {"tool": tool, "action": args.get("action", {k: v for k, v in args.items() if k != "reason"}),
                                 "preview": self._preview, "text": out.get("hint") or out.get("text"),
-                                "status": out.get("status"), "reason": out.get("reason")}, after, ids=ids)
+                                "status": out.get("status"), "reason": out.get("reason")}
+                       | ({"preview_after": out["state_summary"]} if out.get("reason") == "turn"
+                          and isinstance(out.get("state_summary"), dict) else {}), after, ids=ids)
         for ev in out.get("new_events") or []:
             t = ev.get("type")
             if t in MOVE_EVENTS:
                 self._emit(t, {k: v for k, v in ev.items() if k != "type"}, after, ids=ids)
             elif t == "battle_end":
+                self._ensure_battle(tool, out, before, after, ids, force=True)
+                self._open_battle = None
                 self._emit("battle_end", {k: v for k, v in ev.items() if k != "type"}, after, shot=True, ids=ids)
                 self._preview = None
         if tool in BATTLE_TOOLS and out.get("reason") == "turn" and isinstance(out.get("state_summary"), dict):
@@ -267,6 +309,56 @@ class Recorder:
                 self._emit("party_change", {"added": self._mons(after, added), "removed": self._mons(before, removed),
                                             "reordered": not added and not removed,
                                             "party": self._mons(after, a)}, after, ids=ids)
+
+    def _battle_visible(self, tool, out, before, after) -> bool:
+        if after is not None and after.mode == "battle":
+            return True
+        if tool not in BATTLE_TOOLS and out.get("reason") == "battle":
+            return True
+        if _lines(out.get("text") or out.get("hint")) and any(
+                ln.startswith(BATTLE_HINT_PREFIX) for ln in _lines(out.get("text") or out.get("hint"))):
+            return True
+        if before is not None and before.mode == "battle":
+            return True
+        if after is None or after.mode in (None, "unknown"):  # transitional: ask the screen
+            tries, delay = self.TRANSITION_POLL
+            for i in range(tries):
+                try:
+                    if self._screen(self.client, self.profile).mode == "battle":
+                        return True
+                except Exception:  # noqa: BLE001
+                    return False
+                if i + 1 < tries:
+                    time.sleep(delay)
+        return False
+
+    def _ensure_battle(self, tool, out, before, after, ids, force=False) -> None:
+        """Write battle_start once per battle: as soon as any call shows one, or late if a battle_end needs it."""
+        if self._open_battle is not None:
+            return
+        if not force and not self._battle_visible(tool, out, before, after):
+            return
+        began = (before is None or before.mode != "battle") and (
+            (after is not None and after.mode == "battle") or (tool not in BATTLE_TOOLS and out.get("reason") == "battle"))
+        late = force or (not began and before is not None and before.mode == "battle")
+        src = after if (after is not None and after.enemy_party) else before
+        enemy = [{"species": m.species, "level": m.level} for m in (getattr(src, "enemy_party", None) or [])
+                 if hasattr(m, "species")]
+        party = [{"species": m.species, "level": m.level, "hp": m.hp, "max_hp": m.max_hp}
+                 for m in (before.party if before is not None else []) if hasattr(m, "species")]
+        if after is not None and after.mode != "battle" and not force:
+            after = self._read() or after  # the transition has settled: take the enemy party from now
+            src = after if after.enemy_party else src
+            enemy = [{"species": m.species, "level": m.level} for m in (getattr(src, "enemy_party", None) or [])
+                     if hasattr(m, "species")] or enemy
+        bkind, trainer = self._battle_kind(out)
+        data = {"kind": bkind, "opponent": enemy, "party": party}
+        if trainer:
+            data["trainer"] = trainer
+        if late:
+            data["late"] = True
+        self._open_battle = self._emit("battle_start", data, after, shot=True, ids=ids,
+                                       kind="battle_start", battle_kind=bkind)
 
     @staticmethod
     def _mons(state, pers) -> list[dict]:

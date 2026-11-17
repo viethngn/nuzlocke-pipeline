@@ -1138,3 +1138,15 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** these were seen live, not in tests.
 - **Cost if wrong / revisit when:** 5b (battle-based rules) needs `battle_start`; fix before it.
 - **Refs:** roms/seaglass-3.0-b9f4d332/runs/run-001/events.jsonl, pipeline/run/recorder.py, pipeline/run/saves.py
+
+### D-107 · 2026-11-17 · M5a recorder fixes for the D-106 findings
+- **By:** claude (plan task M5a fix wave)
+- **Scope:** milestone M5
+- **Decision:** all four D-106 findings are fixed in `pipeline/run/recorder.py` and `pipeline/run/saves.py` (supersedes the "left unfixed" part of D-106):
+  - `battle_start` for a wild battle that begins inside `walk_to`: the recorder keeps an open-battle id. Any wrapped call that shows a battle with none open writes `battle_start` (kind from `read_screen(...).is_trainer`, opponent, shot) before its own turn/decision events. "Shows a battle" = after-mode battle, reason `battle`, a `battle started:` hint, a battle already on screen before a call (written with `"late": true`), or, when the after-mode is `unknown`, a polled `read_screen` (up to 20 reads, 0.4 s apart; the intro transition lasts several seconds) reporting mode battle. `battle_end` closes it and never appears without a matching start (a missing one is written first, `late: true`). The trainer-battle save still follows `battle_start`.
+  - Failed goals that changed nothing (status not `done`, same map/xy/mode/party, no events beyond goal_start/decision) delete their own `goal-<id>.ss0` (`SavePolicy.drop_goal`, goal saves only) and record `save_dropped: true` in goal_end data; the goal_start event is untouched (append-only).
+  - `first_visit`: the visited set is seeded from `map_enter` events plus the map of the first recorded `goal_start`.
+  - Restart: visited maps, the open battle and the last preview are rebuilt from events.jsonl on first use; `turn` events now also carry `preview_after` (the preview the call returned) so a new process can offer it to the next battle call.
+- **Why:** 5b battle-based rules need `battle_start`, and failing calls must not evict useful saves.
+- **Cost if wrong / revisit when:** the poll adds up to 8 s to a call that ends in an unknown mode with no battle; the screen's `is_trainer` is the only source of battle kind. Old events lack `preview_after`, so a restart mid-battle on pre-D-107 logs has no preview.
+- **Refs:** pipeline/run/recorder.py, pipeline/run/saves.py, tests/test_run_recorder.py
