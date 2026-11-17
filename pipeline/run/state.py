@@ -46,9 +46,10 @@ def snapshot_from(state, profile, tables, extracted, goal, last_event_id) -> dic
     """`extracted` = {"bosses": bosses.json, "areas": areas.json}.
 
     badges and money come from `state.badges` / `state.money` when the reader provides them,
-    else null (the reader does not expose them yet); level_cap is null when badges is null.
+    else null (null when the profile has no flags/money symbols); `badges` is the count, `badge_numbers` the list; level_cap is null when badges is null.
     """
-    badges = getattr(state, "badges", None)
+    owned = getattr(state, "badges", None)
+    badges = len(owned) if isinstance(owned, (list, tuple)) else owned
     money = getattr(state, "money", None)
     segs = (extracted.get("bosses") or {}).get("segments") or []
     cap = None
@@ -66,6 +67,7 @@ def snapshot_from(state, profile, tables, extracted, goal, last_event_id) -> dic
         "pos": [state.x, state.y],
         "party": [_mon(m, tables) for m in state.party],
         "badges": badges,
+        "badge_numbers": list(owned) if isinstance(owned, (list, tuple)) else None,
         "money": money,
         "goal": goal,
         "level_cap": cap,

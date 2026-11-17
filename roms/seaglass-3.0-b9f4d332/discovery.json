@@ -1,15 +1,22 @@
 {
  "rom_id": "seaglass-3.0-b9f4d332",
- "started": "2026-11-16T20:05:28+00:00",
- "updated": "2026-11-16T20:05:28+00:00",
+ "started": "2026-11-17T04:02:37+00:00",
+ "updated": "2026-11-17T04:02:37+00:00",
  "steps": [
   {
-   "name": "objects",
+   "name": "flags",
    "status": "done",
-   "found": [],
-   "evidence": [],
-   "started": "2026-11-16T20:05:28+00:00",
-   "ended": "2026-11-16T20:05:28+00:00"
+   "found": [
+    "sb1.flags",
+    "sb1.money"
+   ],
+   "evidence": [
+    "sb1.flags: bit signature at SaveBlock1+0x13C0: 6 set flag(s) [1000, 1598, 1895, 1613, 1883, 1815] are 1, 10 clear flag(s) [1545, 1546, 2151, 2152, 2153, 2154, 2155, 2156, 2157, 2158] are 0; the only match in the first 0x3000 bytes",
+    "sb1.flags: Signature of run-001's save at 0 badges. Trainer flags = 0x500 + trainer id; item-ball and badge flags from extracted/script_events.json.",
+    "sb1.money: u32 at SaveBlock1+0x490 XOR SaveBlock2 encryptionKey 0x56FB5BBB = 3556, the trainer card amount; the only match"
+   ],
+   "started": "2026-11-17T04:02:37+00:00",
+   "ended": "2026-11-17T04:02:37+00:00"
   }
  ],
  "question": null
