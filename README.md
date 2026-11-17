@@ -160,7 +160,7 @@ While a run is active, every play tool of the MCP server is recorded (`reason` i
 - `saves/`: save states. `goal-<event id>.ss0` before each goal (only the newest 5 are kept), `battle-<id>.ss0` at a trainer battle, `milestone-<kind>-<id>.ss0` (never rolled), `stop-*` from `./start.sh`.
 - `shots/`: screenshots at the first visit to a map and at battle start and end. They are local only and not committed; neither are `saves/`.
 
-Recovery is for the operator only. No MCP tool loads a state. Stop the MCP server first (it holds the event-log lock), then:
+Recovery is for the operator only. No MCP tool loads a state. It works while the MCP server is running (the event log is locked per append, not per process):
 
 ```
 uv run nuz recover <rom-id> <run-id> --reason "why" [--state saves/<file>]   # default: newest state in saves/
