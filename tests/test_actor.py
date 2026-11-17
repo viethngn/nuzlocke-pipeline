@@ -173,7 +173,8 @@ def test_post_battle_multi_level_and_moves():
     assert r["status"] == "done" and r["reason"] == "battle_won", r
     assert set(f.keys()) == {"A"} and f.unexpected == []
     assert f.cur == "over" and f.presses[-1][0] != "over"
-    types = [e["type"] for e in r["new_events"]]
+    types = [e["type"] for e in r["new_events"] if e["type"] != "hits"]
+    assert any(e["type"] == "hits" and e["hits"] for e in r["new_events"])     # the last turn keeps its hits
     assert types.count("level_up") == 2 and types.count("move_learned") == 2 and types[-1] == "battle_end"
     assert {"type": "level_up", "mon": "HOTWINGS", "level": 7} in r["new_events"]
     ml = [e for e in r["new_events"] if e["type"] == "move_learned"]
@@ -525,3 +526,29 @@ def test_back_at_the_move_menu_after_busy_text_is_retried_once():
     r = a.battle_turn({"move": 0})
     assert r["status"] == "done" and r["retried"] is True, r
     assert f.keys().count("A") >= 4 and "B" not in f.keys()     # FIGHT, the move, one retry, then text pages
+
+
+def test_one_turn_ko_battle_final_turn_keeps_both_hits():
+    n = simple_turn()
+    n["t1"] = text("Wild Wurmple used\nTackle!", "t1b")
+    n["t1b"] = text("HOTWINGS used Ember!", "t2")
+    n["t2"] = text("Wild Wurmple fainted!", "fade")
+    n["fade"], n["over"] = FADE, OVER
+    f, a = mk(n)
+    r = a.battle_turn({"move": 0})
+    assert r["reason"] == "battle_won", r
+    hits = next(e for e in r["new_events"] if e["type"] == "hits")["hits"]
+    assert [h["move"] for h in hits if h["source"] == "move"][:2] == ["Tackle", "Ember"]
+    assert any(e["type"] == "ko" for e in r["new_events"])
+
+
+def test_a_new_battle_drops_what_the_last_one_left_in_the_trackers():
+    f, a = mk(simple_turn())
+    a.hits.feed("HOTWINGS used EMBER!", {"you": {"nickname": "HOTWINGS", "hp": 18}, "foe": {"nickname": "W", "hp": 20}})
+    a.battle_turn({"advance": True})                       # same battle: the open hit is reported
+    f2, a2 = mk(simple_turn(), foe=bmon(263, name="Wurmple", personality=0x1111))
+    a2.battle_turn({"advance": True})                      # learns this battle's id
+    a2.hits.feed("HOTWINGS used EMBER!", {"you": {"nickname": "HOTWINGS", "hp": 18}, "foe": {"nickname": "W", "hp": 20}})
+    f2.foe = bmon(263, name="Wurmple", personality=0x2222)  # the battle was closed late; another one began
+    r = a2.battle_turn({"advance": True})
+    assert not [e for e in r["new_events"] if e["type"] == "hits"], r["new_events"]

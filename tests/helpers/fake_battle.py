@@ -43,6 +43,7 @@ BM, GMAIN, CTRL, ACURS, MCURS, TEXT = 0x02000360, 0x03001000, 0x03002244, 0x0200
 VAR4, FLAGS, PARTY, COUNT, FORGET = 0x02021000, 0x02023364, 0x02024284, 0x02024029, 0x02037000
 BAGPOS, SB1PTR, SB2PTR, SB1, SB2 = 0x02038000, 0x03005D8C, 0x03005D90, 0x02025000, 0x02024F00
 BAG_OFF, KEY_OFF = 0x40, 0xAC
+ENEMY = 0x02024744
 # party menu: gPartyMenu.slotId (u8, then slotId2) at PCUR, the heap PartyMenuInternal pointer 13 bytes before it
 PCUR, SMENU, GWIN, HEAP, SUB_TBL, STRINGS = 0x02019E6D, 0x02018AD4, 0x0203B9C0, 0x0202D6F0, 0x2200, 0x1000
 SUB_TEXTS = {0: "SUMMARY", 1: "SWITCH", 7: "CANCEL", 8: "ITEM", 14: "CANCEL", 15: "SHIFT", 16: "SEND OUT"}
@@ -69,7 +70,7 @@ def make_profile(known=("over", "battle"), *, yes_no=False, forget_cursor=False,
     s = {"gBattleMons": sym(BM, 384), "gMain": sym(GMAIN, 1084), "gBattlerControllerFuncs": sym(CTRL, 16),
          "gActionSelectionCursor": sym(ACURS, 1), "gMoveSelectionCursor": sym(MCURS, 1),
          "gDisplayedStringBattle": sym(TEXT, 400), "gStringVar4": sym(VAR4, 400),
-         "gPlayerParty": sym(PARTY, 600), "gPlayerPartyCount": sym(COUNT, 1)}
+         "gPlayerParty": sym(PARTY, 600), "gPlayerPartyCount": sym(COUNT, 1), "gEnemyParty": sym(ENEMY, 4)}
     if trainer_flags:
         s["gBattleTypeFlags"] = sym(FLAGS, 4)
     if forget_cursor:
@@ -258,6 +259,7 @@ class FakeBattle:
             TEXT: pad(n.get("text", "")), VAR4: pad(n.get("vartext", "")),
             FLAGS: struct.pack("<I", 8 if self.trainer else 0),
             COUNT: bytes([len(self.party)]),
+            ENEMY: self.foe[LAY["personality"]:LAY["personality"] + 4],
             PARTY: b"".join(build_party_mon(layout="expansion", **p) for p in self.party).ljust(600, b"\0"),
             FORGET: bytes([self.vals["forget"]]),
             BAGPOS: struct.pack("<HH", self.vals["pocket"], self.vals["bagcur"]),
