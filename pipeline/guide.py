@@ -53,6 +53,8 @@ GROUPS: dict[str, dict[str, str]] = {
     },
     "speak": {
         "narrate": "say something in your own voice for the run log and the comic writer",
+        "ask_user": "you are stuck: log a question for the user (with a screenshot) and notify them",
+        "user_answer": "record the user's answer to an ask_user question, in the log and the ROM's wiki",
     },
 }
 
@@ -74,6 +76,7 @@ HABITS: list[str] = [
     "Shop with `buy` and `sell` at a Mart: the clerk's real list is the truth (it grows with badges); `item_info` has prices and `find_item` says where an item is sold.",
     "Use `grind` to train up to the level cap on a used area (it stops for low HP, trainers and the cap); heal when it says low_hp.",
     "Use `narrate` at story moments: plans, reactions, deaths, wins.",
+    "When stuck (a puzzle, a rules doubt, a result with a watchdog block), call `ask_user`, stop pressing buttons, ask the user in chat, then `user_answer` with the reply.",
     "Never use `press_buttons` when a goal tool exists.",
 ]
 
@@ -92,6 +95,9 @@ TOPICS: dict[str, dict] = {
                   "tools": {"nickname": "type the name on the game's keyboard once the prompt is answered yes",
                             "answer_prompt": "answer yes to \"Give a nickname to the captured X?\" first",
                             "team": "names already used in the party", "pc": "names already used in the boxes"}},
+    "ask_user": {"question": "I am stuck: how do I ask the user, and what happens to the answer?",
+                 "tools": {"ask_user": "log the question (kind puzzle, rules or other) with a screenshot and notify the user; returns a qid",
+                           "user_answer": "record the answer: a log event and a line in the ROM's wiki (area page, or rulings for rules)"}},
     "encounters": {"question": "What can I catch here, and should I?",
                    "tools": {"area_info": "encounters, odds of new families, dupes",
                              "species_info": "what a species is and where else it lives",
@@ -118,7 +124,7 @@ def instructions() -> str:
         lines += [f"- {t}: {d}" for t, d in tools.items()]
     lines.append("\nHabits:")
     lines += [f"- {h}" for h in HABITS]
-    lines.append("\nCall help(topic) (items, team, pc, nicknames, encounters, bosses, rules) to see which tool answers what.")
+    lines.append("\nCall help(topic) (items, team, pc, nicknames, encounters, bosses, rules, ask_user) to see which tool answers what.")
     return "\n".join(lines)
 
 

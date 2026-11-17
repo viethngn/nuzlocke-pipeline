@@ -560,6 +560,30 @@ def narrate(text: str, mood: str | None = None) -> dict:
     return _guard(run)
 
 
+@mcp.tool()
+def ask_user(question: str, kind: str = "puzzle", screenshot: bool = True) -> dict:
+    """[speak] You are stuck (a puzzle you cannot solve, a rules question, anything else): log the question with a screenshot and notify the user. `kind` is puzzle, rules or other. Returns waiting_for_user and a qid: stop pressing buttons, ask the user in chat, then call user_answer. Presses nothing. Needs an active run."""
+
+    def run():
+        _get_ctx()
+        from pipeline.run import ask
+        return ask.ask_user(_recorder(), question, kind, screenshot)
+
+    return _guard(run)
+
+
+@mcp.tool()
+def user_answer(qid: str, answer: str) -> dict:
+    """[speak] Record the user's answer to an ask_user question (by its qid): a `user_answer` event, and a line in the ROM's wiki (the area's page for puzzle/other, rulings for rules). Presses nothing. Needs an active run."""
+
+    def run():
+        _get_ctx()
+        from pipeline.run import ask
+        return ask.user_answer(_recorder(), qid, answer)
+
+    return _guard(run)
+
+
 if __name__ == "__main__":
     mcp.run()
 
