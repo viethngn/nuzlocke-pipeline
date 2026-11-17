@@ -14,7 +14,7 @@ from pipeline.run import context
 PLAY_TOOLS = ("walk_to", "travel_to", "interact", "advance_dialog", "press_buttons", "choose",
               "battle_turn", "catch", "learn_move", "answer_prompt", "find_encounter", "heal_at_center",
               "party_order", "give_item", "take_item", "use_item", "use_repel", "fish",
-              "pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench")
+              "pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench", "nickname")
 PC_TOOLS = ("pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench")
 BATTLE_TOOLS = ("battle_turn", "catch", "learn_move", "answer_prompt")
 CATCHABLE = ("counts", "shiny", "no_area")
@@ -128,6 +128,8 @@ class RulesEngine:
                                 f"{cap}; pass allow_over_cap=True to do it anyway (logged as a rule_note)")
         if tool in PC_TOOLS:
             return self._pc_check(tool, args, state)
+        if tool == "nickname":
+            return self._nickname_check(args, state)
         if tool in ("give_item", "take_item") and state is not None:
             slot, party = args.get("slot"), getattr(state, "party", None) or []
             if isinstance(slot, int) and 1 <= slot <= len(party):
@@ -165,6 +167,10 @@ class RulesEngine:
         had_battle_end = False
         for ev in events or []:
             t, d = ev.get("type"), ev.get("data") or {}
+            if t == "catch" and rules.nicknames_required and d.get("personality") is not None and not d.get("nickname"):
+                put("rule_note", {"note": "nickname_missing", "personality": d["personality"], "species": d.get("species"),
+                                  "why": "nicknames are required: name it with `nickname` (answer yes to the prompt first)"},
+                    state=after)
             if t == "battle_start":
                 self._on_battle_start(tool, args, d, before, after, put, res)
             elif t == "battle_end":
@@ -229,6 +235,26 @@ class RulesEngine:
             res.setdefault("verdict", oe.get("verdict"))
             res.setdefault("species", oe.get("species"))
         return res
+
+    def _nickname_check(self, args, state) -> str | None:
+        name = str(args.get("name") or "")
+        if not name.strip():
+            return "rule_blocked: the nickname is empty"
+        if not self.rules.nicknames_unique:
+            return None
+        led = self.ledger
+        taken = {n.casefold() for n in led.nicknames if n}
+        taken |= {(v.get("nickname") or "").casefold() for v in led.party_mons.values()}          # includes the fallen
+        taken |= {(getattr(m, "nickname", "") or "").strip().casefold() for m in getattr(state, "party", None) or []}
+        st = self._pc_storage()
+        if st is not None:
+            for b in st["boxes"]:
+                taken |= {(getattr(m["mon"], "nickname", "") or "").strip().casefold() for m in b["mons"]}
+        taken.discard("")
+        if name.strip().casefold() in taken:
+            return (f"rule_blocked: {name!r} is already a nickname in this run (ledger, party, PC or the fallen): "
+                    "nicknames are unique; pick another")
+        return None
 
     # -- the PC ---------------------------------------------------------------------------------
     def _pc_storage(self):

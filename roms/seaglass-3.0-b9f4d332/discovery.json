@@ -1,15 +1,19 @@
 {
  "rom_id": "seaglass-3.0-b9f4d332",
- "started": "2026-11-17T14:01:37+00:00",
- "updated": "2026-11-17T14:01:38+00:00",
+ "started": "2026-11-17T14:32:46+00:00",
+ "updated": "2026-11-17T14:45:58+00:00",
  "steps": [
   {
-   "name": "storage",
+   "name": "naming_screen",
    "status": "done",
-   "found": [],
-   "evidence": [],
-   "started": "2026-11-17T14:01:37+00:00",
-   "ended": "2026-11-17T14:01:38+00:00"
+   "found": [
+    "sNamingScreen"
+   ],
+   "evidence": [
+    "sNamingScreen: pointer to the keyboard's heap struct 0x0202E700 (aliases ['0x2033718']): the name buffer +0x7F0 went 0xFF -> character -> 0xFF on A then B; the page byte +0xE12 cycled over Select"
+   ],
+   "started": "2026-11-17T14:32:46+00:00",
+   "ended": "2026-11-17T14:45:58+00:00"
   }
  ],
  "question": null
