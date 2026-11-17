@@ -482,3 +482,45 @@ def test_text_pages_on_the_idle_controller_are_not_prompts():
     r = a.battle_turn({"move": 0})
     assert (r["status"], r["reason"]) == ("done", "turn"), r
     assert f.keys()[-3:] == ["A", "A", "A"] and "B" not in f.keys() and not f.unexpected
+
+
+def _move_node(on_a):
+    n = simple_turn()
+    n["move"] = move_menu(on_a, nmoves=2)
+    return n
+
+
+def test_dropped_move_press_is_retried_once_then_done():
+    seen = []
+    n = _move_node(lambda f: seen.append(1) or (None if len(seen) == 1 else "t1"))
+    f, a = mk(n)
+    r = a.battle_turn({"move": 0})
+    assert r["status"] == "done" and r["reason"] == "turn", r
+    assert f.keys().count("A") >= 3 and "B" not in f.keys() and not f.unexpected
+
+
+def test_two_dropped_move_presses_stop():
+    n = _move_node(lambda f: None)
+    f, a = mk(n)
+    r = a.battle_turn({"move": 0})
+    assert r["status"] == "failed" and r["reason"] == "menu_desync", r
+    assert f.keys() == ["A", "A", "A"]                       # FIGHT, the move, one retry
+
+
+def test_refusal_text_at_the_move_menu_is_reported_and_not_retried():
+    n = _move_node(lambda f: "refuse")
+    n["refuse"] = {"ctrl": "move", "text": "The move is disabled!", "cursor": {"name": "move", "kind": "grid", "valid": [0, 1]},
+                   "on": {"A": None}}
+    f, a = mk(n)
+    r = a.battle_turn({"move": 0})
+    assert r["status"] == "failed" and r["reason"] == "move_refused" and "disabled" in r["hint"], r
+    assert f.keys() == ["A", "A"]
+
+
+def test_back_at_the_move_menu_after_busy_text_is_retried_once():
+    seen = []
+    n = _move_node(lambda f: "blip" if not seen.append(1) and len(seen) == 1 else "t1")
+    n["blip"] = {"text": "", "auto": (20, "move")}              # a busy frame, then the move menu again
+    f, a = mk(n)
+    r = a.battle_turn({"move": 0})
+    assert r["status"] == "done", r

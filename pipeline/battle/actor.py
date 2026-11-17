@@ -43,6 +43,8 @@ UNKNOWN_FRAMES = 120        # an unknown callback2 must persist this long before
 # Grid cursor moves on the 2x2 menus: slot = 2 * row + col.
 GRID_KEYS = (("Right", lambda s: s + 1, lambda s: s % 2 == 0), ("Left", lambda s: s - 1, lambda s: s % 2 == 1),
              ("Down", lambda s: s + 2, lambda s: s < 2), ("Up", lambda s: s - 2, lambda s: s >= 2))
+MOVE_REFUSALS = ("no pp", "no move", "disabled", "can't use", "cannot use", "can't select", "taunt", "torment",
+                 "imprison", "encore", "choice")
 ANSWERABLE_PROMPTS = ("use_next", "nickname", "shift")
 LOST_PATTERNS = ("is out of usable", "blacked out", "whited out", "panicked and lost")
 
@@ -80,6 +82,8 @@ class Call:
     unknown_cb: int | None = None  # current unknown callback2 and the frames it has been seen for
     unknown_frames: int = 0
     transient: list = field(default_factory=list)   # every distinct unknown callback2 seen
+    move_slot: int | None = None   # the move whose A was pressed (a dropped press is retried once)
+    move_retries: int = 0
     count_turn: bool = True       # advance (intro text) reaching the first menu is not a turn
 
 
@@ -458,6 +462,21 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
             return err
         self._tap(call, "A")
         call.expect_leave = True
+        call.move_slot = slot
+        return None
+
+    def _move_not_taken(self, call: Call, scr: Screen, why: str) -> dict | None:
+        """Still (or back) at the move menu after A on a move. A refusal text is reported and never retried; a drop
+        (nothing changed, no text) gets ONE more A, only with the cursor still on the move; then it stops."""
+        text = flat(scr.all_text)
+        if any(p in text for p in MOVE_REFUSALS):
+            return self._res(call, "failed", "move_refused", self._basic(None, scr),
+                             f"the game refused the move: {' '.join(scr.all_text.split())!r}; nothing was retried")
+        if call.move_slot is None or call.move_retries >= 1 or scr.move_cursor != call.move_slot:
+            return self._res(call, "failed", "menu_desync", self._basic(None, scr), why)
+        call.move_retries += 1
+        call.seen_busy, call.leave_polls = False, 0
+        self._tap(call, "A")
         return None
 
     # -- the loop -----------------------------------------------------------------------------
@@ -487,13 +506,14 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
             if call.expect_leave and not call.seen_busy:
                 call.leave_polls += 1
                 if call.leave_polls > MENU_LEAVE_POLLS:
-                    return self._res(call, "failed", "menu_desync", self._basic(None, scr),
-                                     "the menu did not change after the committing A; nothing further was pressed")
+                    why = "the menu did not change after the committing A; nothing further was pressed"
+                    return self._move_not_taken(call, scr, why) if ph == "move_menu" else self._res(
+                        call, "failed", "menu_desync", self._basic(None, scr), why)
                 self._wait(call, 20)
                 return None
             if ph == "move_menu":
-                return self._res(call, "failed", "menu_desync", self._basic(None, scr),
-                                 "back at the move menu: the game refused the move")
+                return self._move_not_taken(call, scr, "back at the move menu: the move was not taken after one retry; "
+                                                       "nothing further was pressed")
             return self._turn_done(call, scr)
         raw = " ".join(scr.text.split())
         if ph == "prompt":
