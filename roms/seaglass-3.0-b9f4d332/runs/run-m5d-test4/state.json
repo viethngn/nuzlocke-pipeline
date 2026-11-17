@@ -1,0 +1,281 @@
+{
+ "frame": 7071587,
+ "mode": "overworld",
+ "map": [
+  0,
+  17
+ ],
+ "area": "route-102",
+ "area_name": "Route 102",
+ "pos": [
+  19,
+  17
+ ],
+ "party": [
+  {
+   "species": 69,
+   "species_name": "Bellsprout",
+   "nickname": "Bellsprout",
+   "level": 4,
+   "hp": 0,
+   "max_hp": 18,
+   "status": 0,
+   "moves": [
+    {
+     "id": 22,
+     "name": "Vine Whip",
+     "pp": 20
+    }
+   ]
+  },
+  {
+   "species": 261,
+   "species_name": "Poochyena",
+   "nickname": "Poochyena",
+   "level": 2,
+   "hp": 0,
+   "max_hp": 14,
+   "status": 0,
+   "moves": [
+    {
+     "id": 33,
+     "name": "Tackle",
+     "pp": 33
+    }
+   ]
+  },
+  {
+   "species": 69,
+   "species_name": "Bellsprout",
+   "nickname": "BBBBBBBBBB",
+   "level": 5,
+   "hp": 0,
+   "max_hp": 21,
+   "status": 0,
+   "moves": [
+    {
+     "id": 22,
+     "name": "Vine Whip",
+     "pp": 10
+    }
+   ]
+  },
+  {
+   "species": 280,
+   "species_name": "Ralts",
+   "nickname": "Pebble",
+   "level": 4,
+   "hp": 0,
+   "max_hp": 16,
+   "status": 0,
+   "moves": [
+    {
+     "id": 45,
+     "name": "Growl",
+     "pp": 31
+    },
+    {
+     "id": 93,
+     "name": "Confusion",
+     "pp": 23
+    }
+   ]
+  },
+  {
+   "species": 255,
+   "species_name": "Torchic",
+   "nickname": "Hotwings",
+   "level": 12,
+   "hp": 27,
+   "max_hp": 34,
+   "status": 0,
+   "moves": [
+    {
+     "id": 10,
+     "name": "Scratch",
+     "pp": 22
+    },
+    {
+     "id": 263,
+     "name": "Facade",
+     "pp": 20
+    },
+    {
+     "id": 52,
+     "name": "Ember",
+     "pp": 4
+    },
+    {
+     "id": 28,
+     "name": "Sand Attack",
+     "pp": 15
+    }
+   ]
+  },
+  {
+   "species": 270,
+   "species_name": "Lotad",
+   "nickname": "Lotad",
+   "level": 3,
+   "hp": 0,
+   "max_hp": 15,
+   "status": 0,
+   "moves": [
+    {
+     "id": 310,
+     "name": "Astonish",
+     "pp": 15
+    },
+    {
+     "id": 45,
+     "name": "Growl",
+     "pp": 25
+    }
+   ]
+  }
+ ],
+ "badges": 0,
+ "badge_numbers": [],
+ "money": 48574,
+ "goal": {
+  "tool": "battle_turn",
+  "args": {
+   "action": {
+    "move": 2
+   },
+   "reason": "Ember to finish"
+  },
+  "status": "done"
+ },
+ "level_cap": 15,
+ "last_event_id": "e000085",
+ "nuzlocke": {
+  "areas_used": 1,
+  "families_caught": 0,
+  "dead": [
+   "673831283",
+   "4037175742",
+   "3889865419",
+   "3112842340",
+   "1057518192"
+  ],
+  "open_encounter": null,
+  "run_over": false,
+  "over_cap": []
+ },
+ "bag": {
+  "Items": [
+   [
+    "Potion",
+    7
+   ],
+   [
+    "X Speed",
+    1
+   ]
+  ],
+  "Poké Balls": [
+   [
+    "Poké Ball",
+    6
+   ]
+  ],
+  "TM/HM": [
+   [
+    "Tm01",
+    1
+   ],
+   [
+    "Tm40",
+    1
+   ]
+  ],
+  "Berries": [],
+  "Key Items": [
+   [
+    "Old Rod",
+    1
+   ]
+  ]
+ },
+ "team": [
+  {
+   "nickname": "Bellsprout",
+   "species": "Bellsprout",
+   "level": 4,
+   "hp": 0,
+   "max_hp": 18,
+   "status": null,
+   "dead": true
+  },
+  {
+   "nickname": "Poochyena",
+   "species": "Poochyena",
+   "level": 2,
+   "hp": 0,
+   "max_hp": 14,
+   "status": null,
+   "dead": true
+  },
+  {
+   "nickname": "BBBBBBBBBB",
+   "species": "Bellsprout",
+   "level": 5,
+   "hp": 0,
+   "max_hp": 21,
+   "status": null,
+   "dead": true
+  },
+  {
+   "nickname": "Pebble",
+   "species": "Ralts",
+   "level": 4,
+   "hp": 0,
+   "max_hp": 16,
+   "status": null,
+   "dead": true
+  },
+  {
+   "nickname": "Hotwings",
+   "species": "Torchic",
+   "level": 12,
+   "hp": 27,
+   "max_hp": 34,
+   "status": null,
+   "dead": false
+  },
+  {
+   "nickname": "Lotad",
+   "species": "Lotad",
+   "level": 3,
+   "hp": 0,
+   "max_hp": 15,
+   "status": null,
+   "dead": true
+  }
+ ],
+ "pc": {
+  "current_box": 1,
+  "counts": {
+   "BOX1": 0,
+   "BOX2": 0,
+   "BOX3": 0,
+   "BOX4": 0,
+   "BOX5": 0,
+   "BOX6": 0,
+   "BOX7": 0,
+   "BOX8": 0,
+   "BOX9": 0,
+   "BOX10": 0,
+   "BOX11": 0,
+   "BOX12": 0,
+   "BOX13": 0,
+   "BOX14": 0
+  },
+  "graveyard": {
+   "box": 14,
+   "name": "BOX14",
+   "count": 0
+  }
+ }
+}
