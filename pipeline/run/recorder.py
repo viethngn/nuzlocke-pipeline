@@ -11,6 +11,7 @@ import json
 import re
 from pathlib import Path
 
+from pipeline.run.cast import CAST_TYPES, write_cast
 from pipeline.run.events import EventLog
 from pipeline.run.state import snapshot_from, write_state
 from pipeline.battle.screen import read_screen
@@ -73,6 +74,8 @@ class Recorder:
         self._seeded_start = False             # the log already has a goal_start (its map is in _visited)
         self.last_state = None
         self._seen_id: str | None = None       # last event id this recorder's derived state covers
+        self._cast_dirty = False               # a cast-touching event was written since cast.json was last built
+        self._sprites = None                   # sprites.json of the run's ROM, loaded once
 
     # -- plumbing -------------------------------------------------------------------------------
     def _open(self) -> EventLog:
@@ -127,7 +130,7 @@ class Recorder:
                          xy=[state.x, state.y], segment=_segment(state))
         extra.update(kw)
         if shot:
-            extra["shot"] = self._shot(eid)
+            extra["shot"], extra["shot_error"] = self._shot(eid)
         if kind and self.saves is not None:
             try:
                 extra["save"] = self.saves.checkpoint(kind, eid, kind=battle_kind)
@@ -139,6 +142,8 @@ class Recorder:
             except Exception:  # noqa: BLE001
                 extra["save"] = None
         eid = log.append(type, data, source=source, **{k: v for k, v in extra.items() if v is not None})
+        if type in CAST_TYPES:
+            self._cast_dirty = True
         if self._collect is not None:
             self._collect.append({"id": eid, "type": type, "data": data})
         if self._seen_id is not None and int(eid[1:]) != int(self._seen_id[1:]) + 1:
@@ -156,14 +161,59 @@ class Recorder:
             self._open()
         return self._emit(type, data, state, source=source, shot=shot, milestone=milestone, ids=ids)
 
-    def _shot(self, eid: str) -> str | None:
+    def _shot(self, eid: str) -> tuple[str | None, str | None]:
+        """(path, error): a failed shot never loses the event or stops play."""
         try:
             d = self.run.dir / "shots"
             d.mkdir(parents=True, exist_ok=True)
             self.client.screenshot(d / f"{eid}.png")
-            return f"shots/{eid}.png"
-        except Exception:  # noqa: BLE001 - screenshots are best effort
-            return None
+            return f"shots/{eid}.png", None
+        except Exception as e:  # noqa: BLE001 - screenshots are best effort
+            return None, f"{type(e).__name__}: {e}"
+
+    def _write_cast(self) -> None:
+        if not self._cast_dirty:
+            return
+        if self._sprites is None:
+            from pipeline import paths
+            try:
+                self._sprites = json.loads((paths.rom_dir(self.run.rom_id) / "extracted" / "sprites" / "sprites.json").read_text())
+            except (OSError, ValueError):
+                self._sprites = {}
+        write_cast(self.run.dir, self.log.tail(10**9), self._sprites)
+        self._cast_dirty = False
+
+    def screenshot(self, note: str = "") -> dict:
+        if self.run is None:
+            return {"status": "failed", "reason": "no_run", "hint": "no active run"}
+        self._open()
+        try:
+            eid = self._emit("screenshot", {"note": note}, self._read(), source="claude", shot=True)
+            ev = self.log.tail(1)[0]
+            out = {"status": "done", "event_id": eid, "shot": ev.get("shot")}
+            if ev.get("shot_error"):
+                out["shot_error"] = ev["shot_error"]
+            return out
+        except Exception as e:  # noqa: BLE001
+            return {"status": "failed", "reason": "record_error", "hint": f"{type(e).__name__}: {e}"}
+
+    def _resolve(self, name, state) -> int | None:
+        """Personality of the party mon a battle text names: nickname first, then species; None when not unique."""
+        n = str(name or "").strip().casefold()
+        party = [m for m in getattr(state, "party", None) or [] if hasattr(m, "personality")]
+        for pick in (lambda m: (m.nickname or "").strip().casefold(), lambda m: self._species_name(m)):
+            hit = [m.personality for m in party if n and pick(m) == n]
+            if len(hit) == 1:
+                return hit[0]
+            if hit:
+                return None
+        return None
+
+    def _species_name(self, m) -> str:
+        try:
+            return str(self.tables.species(m.species).name).casefold()
+        except Exception:  # noqa: BLE001
+            return ""
 
     def _read(self):
         try:
@@ -299,6 +349,7 @@ class Recorder:
                 end["save_dropped"] = True
             last = self._emit("goal_end", end, after, ids=ids)
             self._write_state(after, {"tool": tool, "args": args, "status": status}, last)
+            self._write_cast()
         except Exception as e:  # noqa: BLE001
             err = f"{type(e).__name__}: {e}"
         if isinstance(out, dict):
@@ -412,7 +463,7 @@ class Recorder:
             self._emit(ev.pop("type"), ev, after, ids=ids)
         if tool == "nickname" and isinstance(out.get("nickname_event"), dict):
             ev = dict(out["nickname_event"])
-            self._emit(ev.pop("type"), ev, after, ids=ids)
+            self._emit(ev.pop("type"), ev, after, shot=True, ids=ids)
         if tool in PC_TOOLS and isinstance(out.get("pc_event"), dict):
             ev = dict(out["pc_event"])
             self._emit(ev.pop("type"), ev, after, ids=ids)
@@ -426,7 +477,13 @@ class Recorder:
         for ev in out.get("new_events") or []:
             t = ev.get("type")
             if t in MOVE_EVENTS:
-                self._emit(t, {k: v for k, v in ev.items() if k != "type"}, after, ids=ids,
+                data = {k: v for k, v in ev.items() if k != "type"}
+                if "personality" not in data:
+                    p = self._resolve(data.get("mon") or data.get("to"), after)
+                    data["personality"] = p
+                    if p is None:
+                        data["unknown"] = ["personality"]
+                self._emit(t, data, after, ids=ids,
                            **({"shot": True, "milestone": "evolution"} if t == "evolution" else {}))
             elif t in ("ko", "faint", "faint_unknown"):
                 self._emit(t, self._shot_data(args, ev), after, shot=True, milestone=t, ids=ids)
@@ -514,5 +571,5 @@ class Recorder:
     @staticmethod
     def _mons(state, pers) -> list[dict]:
         by = {m.personality: m for m in state.party if hasattr(m, "personality")}
-        return [{"species": by[p].species, "nickname": by[p].nickname, "level": by[p].level}
+        return [{"personality": p, "species": by[p].species, "nickname": by[p].nickname, "level": by[p].level}
                 for p in pers if p in by]

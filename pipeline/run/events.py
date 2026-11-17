@@ -108,7 +108,7 @@ class EventLog:
         return self._events()[-n:] if n > 0 else []
 
     def append(self, type, data, *, source="tracker", frame=None, map=None, map_name=None,
-               xy=None, segment=0, shot=None, save=None, note=None, stream_safe=True) -> str:
+               xy=None, segment=0, shot=None, save=None, note=None, stream_safe=True, shot_error=None) -> str:
         with self._locked():
             last, trunc, need_nl = self._tail_state()
             if trunc is not None or need_nl:
@@ -131,6 +131,8 @@ class EventLog:
             for k, v in (("shot", shot), ("save", save), ("note", note)):
                 if v is not None:
                     ev[k] = v
+            if shot_error is not None:  # the shot was asked for and failed: an explicit null, not a missing key
+                ev["shot"], ev["shot_error"] = None, shot_error
             with open(self.path, "a", encoding="utf-8") as f:
                 f.write(json.dumps(ev, ensure_ascii=False) + "\n")
                 f.flush()

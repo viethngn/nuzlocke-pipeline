@@ -18,6 +18,7 @@ GROUPS: dict[str, dict[str, str]] = {
         "next_boss": "the next boss for your badge count",
         "find_item": "where to get an item",
         "item_info": "what an item does, its price and pocket",
+        "screenshot": "save a screenshot of the game screen into the run log, with an optional note",
         "help": "this guide, or which tool answers what for a topic",
     },
     "act": {

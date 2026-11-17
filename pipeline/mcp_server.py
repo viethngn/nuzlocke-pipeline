@@ -539,6 +539,17 @@ def item_info(name: str) -> dict:
 
 
 @mcp.tool()
+def screenshot(note: str = "") -> dict:
+    """[look] Save a screenshot of the game screen into the run log (a `screenshot` event with an optional `note`) for the comic writer. Presses nothing. Needs an active run."""
+
+    def run():
+        _get_ctx()
+        return _recorder().screenshot(note)
+
+    return _guard(run)
+
+
+@mcp.tool()
 def narrate(text: str, mood: str | None = None) -> dict:
     """[speak] Say something in your own voice for the run log (the comic writer and the UI read it): what you are thinking, a plan, a reaction. `mood` is an optional one-word tone (tense, proud, worried...). Presses nothing. Needs an active run."""
 
