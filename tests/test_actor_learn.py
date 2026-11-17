@@ -170,7 +170,7 @@ def test_catch_nickname_prompt_after_dex_page():
     assert f.vals["pocket"] == 2 and f.vals["bagcur"] == 1
     assert "dex" in f.visited and f.presses[-1][0] == "dex" and f.cur == "nick"   # A only on the dex page
     assert "B" not in keys and f.unexpected == []
-    assert "rules check pending (M5)" in r["hint"]
+    assert "the rules engine checks the throw" in r["hint"]
 
 
 def test_catch_unknown_dex_page_stops_without_press():

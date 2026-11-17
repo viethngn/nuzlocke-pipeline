@@ -241,6 +241,12 @@ class Recorder:
                 derived, self._collect = self._collect, None
             if self.engine is not None and isinstance(out, dict):
                 try:
+                    # a battle that began mid-call may have been read before the enemy party was loaded;
+                    # _ensure_battle re-read the settled state, so hand the engine that one
+                    ls = self.last_state
+                    if (ls is not None and getattr(ls, "mode", None) == "battle" and getattr(ls, "enemy_party", None)
+                            and not (after is not None and getattr(after, "enemy_party", None))):
+                        after = ls
                     rules_block = self.engine.after(
                         tool, args, out, before, after, derived,
                         lambda t, d, **k: self.emit(t, d, source="rules", ids=ids, **k))
