@@ -18,7 +18,8 @@
     "field_bag": 135588057,
     "pc_storage": 136035381,
     "naming_screen": 135751809,
-    "mart_list": 136272397
+    "mart_list": 136272397,
+    "move_forget": 136086281
   },
   "hack_features": {},
   "rom_tables": {
@@ -1247,7 +1248,8 @@
   },
   "battle_signatures": {
     "action_menu": 134597941,
-    "move_menu": 134600141
+    "move_menu": 134600141,
+    "yes_no": 134597677
   },
   "mechanics": {
     "gen": 9,
@@ -1592,6 +1594,20 @@
       "size": 8,
       "evidence": [
         "pointer to the ROM list of 11 item ids [1, 28, 43, 44, 47, 120, 114, 125, 121, 122, 199] at 0x082A1110, followed by the u16 item count (read live: the list changes per clerk and badge count)"
+      ]
+    },
+    "gTextPrinters": {
+      "addr": "0x0203B51C",
+      "size": 1152,
+      "evidence": [
+        "while \"A POK\u00e9MON's on the hook!\" was on screen two EWRAM words, 0x24 apart (the TextPrinter stride), pointed into that ROM string (0x08967AFC and the same string's later character): printer[0].currentChar and printer[1].currentChar. Recorded by hand from that live check (no discovery step yet); static EWRAM, so stable across sessions. The fishing texts (\"Oh! A bite!\", \"Not even a nibble...\") are ROM strings printed directly: they never pass through gStringVar4."
+      ]
+    },
+    "gMoveForgetCursor": {
+      "addr": "0x020218EA",
+      "size": 1,
+      "evidence": [
+        "forget-move screen (the field's, after TM Facade on a 4-move Pok\u00e9mon): a stricter ladder than the +1/-1 cycle: the byte reads k, k+1, k+2, k+3 over three Down presses (steady while idle) and is back at k after three Up presses; 1 candidate (the summary screen's animated tiles satisfy the plain cycle 85 times). It sits in the summary screen's heap struct (not a fixed global): learn_move re-reads it before every A"
       ]
     }
   },

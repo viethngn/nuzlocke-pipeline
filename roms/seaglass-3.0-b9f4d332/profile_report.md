@@ -49,6 +49,8 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 | sNamingCursor | 0x0203983E | | | u16 x at +0, y at +2: follow Right/Left and Down/Up by 1 (2 cycles), steady when idle; lowest of 2 pair(s) |
 | sNamingScreen | 0x02033718 | | | pointer to the keyboard's heap struct 0x0202E700 (aliases ['0x2033718']): the name buffer +0x7F0 went 0xFF -> character -> 0xFF on A then B; the page byte +0xE12 cycled over Select |
 | sMartInfo.itemList | 0x0201D284 | | | pointer to the ROM list of 11 item ids [1, 28, 43, 44, 47, 120, 114, 125, 121, 122, 199] at 0x082A1110, followed by the u16 item count (read live: the list changes per clerk and badge count) |
+| gTextPrinters | 0x0203B51C | | | while "A POKéMON's on the hook!" was on screen two EWRAM words, 0x24 apart (the TextPrinter stride), pointed into that ROM string (0x08967AFC and the same string's later character): printer[0].currentChar and printer[1].currentChar. Recorded by hand from that live check (no discovery step yet); static EWRAM, so stable across sessions. The fishing texts ("Oh! A bite!", "Not even a nibble...") are ROM strings printed directly: they never pass through gStringVar4. |
+| gMoveForgetCursor | 0x020218EA | | | forget-move screen (the field's, after TM Facade on a 4-move Pokémon): a stricter ladder than the +1/-1 cycle: the byte reads k, k+1, k+2, k+3 over three Down presses (steady while idle) and is back at k after three Up presses; 1 candidate (the summary screen's animated tiles satisfy the plain cycle 85 times). It sits in the summary screen's heap struct (not a fixed global): learn_move re-reads it before every A |
 
 ## Mode signatures (callback2)
 
@@ -62,11 +64,13 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 - pc_storage: 0x081BBC35
 - naming_screen: 0x08176881
 - mart_list: 0x081F5A0D
+- move_forget: 0x081C8309
 
 ## Battle signatures (gBattlerControllerFuncs[0])
 
 - action_menu: 0x0805CD35
 - move_menu: 0x0805D5CD
+- yes_no: 0x0805CC2D
 
 ## Layout BattlePokemon
 

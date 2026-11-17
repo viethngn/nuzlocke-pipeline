@@ -379,7 +379,13 @@ def catch(ball: str, reason: str | None = None) -> dict:
 @mcp.tool()
 def learn_move(forget: int | None, reason: str) -> dict:
     """[act] Answer the open "Delete a move to make room for X?" prompt. forget is the move slot 0-3 to replace, or None to keep the current moves and skip the new one. Before choosing, read the prompt packet from the previous result: the new move's coverage against the foe types you expect, STAB, fit with the Pokemon's attack/special stats, what the other moves already cover, and the moves it will learn later. Then give a 1-3 sentence `reason`; it is recorded in the event log. HM moves cannot be forgotten (failed/forget_refused, pick another slot). Stops like battle_turn: done/turn or battle end after the text, or interrupted/choice_prompt if another prompt follows. failed/not_discovered when the forget screen is not yet discovered (nothing pressed)."""
-    return _play("learn_move", {"forget": forget, "reason": reason}, lambda: _guard(lambda: _get_ctx()[2].learn_move(forget, reason)))
+    def run():
+        ex = _get_ctx()[2]
+        st = read_state(*_get_ctx()[:2])
+        if st.mode != "battle":               # a TM or Rare Candy outside a battle: the field's own question
+            return ex.field_learn_move(forget)
+        return ex.learn_move(forget, reason)
+    return _play("learn_move", {"forget": forget, "reason": reason}, lambda: _guard(run))
 
 
 @mcp.tool()

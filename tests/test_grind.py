@@ -7,8 +7,8 @@ from tests.test_nuzlocke_engine import env, make_engine, st  # noqa: F401 - env 
 SPECIES = {"1": {"growth_rate": "medium_fast", "exp_yield": 64}, "2": {"growth_rate": "medium_fast", "exp_yield": 64}}
 
 
-def mon(p, level=9, exp=None, hp=30, mx=30, species=1, nick=None):
-    return NS(personality=p, species=species, level=level, exp=level ** 3 if exp is None else exp, hp=hp, max_hp=mx,
+def mon(p, level=9, exp=None, hp=30, mx=30, species=1, nick=None, moves=(45, 10, 52)):
+    return NS(moves=list(moves) + [0], personality=p, species=species, level=level, exp=level ** 3 if exp is None else exp, hp=hp, max_hp=mx,
               nickname=nick or f"M{p}", is_egg=False)
 
 
@@ -29,6 +29,11 @@ class Sim(GrindMixin):
 
     def _is_trainer(self):
         return False
+
+    MOVES = {10: "Scratch", 52: "Ember", 45: "Growl"}
+
+    def _move_name(self, mid):
+        return self.MOVES.get(mid)
 
     def find_encounter(self, method, max_steps=200, purpose=None, **kw):
         self.calls.append(("find_encounter", method, purpose))
@@ -180,3 +185,19 @@ def test_area_unused_refusal_passes_through_the_engine(env):
     assert out.startswith("rule_blocked") and "still unused" in out
     eng.ledger.areas_used["route-101"] = "e000001"
     assert eng.check("grind", {"target_level": 12}, state) is None
+
+
+def test_the_move_slot_comes_from_the_move_id_not_the_preview_index():
+    # the lead's slots are [Ember, Scratch, Growl]; the preview lists them in another order
+    g = Sim([mon(1, level=9, exp=729, moves=(52, 10, 45))])
+    g.turn = lambda: {"status": "done", "reason": "turn", "steps": 1, "state_summary": {"mine": [
+        {"move": "Growl", "status": True}, {"move": "Scratch", "pp": 30, "expected_pct": 40.0}, {"move": "Ember", "pp": 25, "expected_pct": 120.0}]}}
+    g.grind(target_level=10, cap=15)
+    moves = {c[1]["move"] for c in g.calls if c[0] == "battle_turn" and "move" in c[1]}
+    assert moves == {0}                                                        # Ember is slot 0 on this Pokémon
+
+
+def test_an_unmappable_move_runs_instead_of_guessing():
+    g = Sim([mon(1, moves=(99, 98, 97))])
+    r = g.grind(target_level=12, cap=15)
+    assert r["status"] == "interrupted" and r["reason"] == "move_unknown" and "run" in g.names() and "move" not in g.names()
