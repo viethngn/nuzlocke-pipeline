@@ -1,0 +1,13018 @@
+{
+ "1": {
+  "name": "Bulbasaur",
+  "types": [
+   "Grass",
+   "Poison"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 49,
+   "def": 49,
+   "spa": 65,
+   "spd": 65,
+   "spe": 45
+  },
+  "abilities": [
+   "Overgrow",
+   "Chlorophyll",
+   "Thick Fat"
+  ],
+  "catch_rate": 45,
+  "family": 1,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 16,
+    "target": 2,
+    "target_name": "Ivysaur"
+   }
+  ]
+ },
+ "2": {
+  "name": "Ivysaur",
+  "types": [
+   "Grass",
+   "Poison"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 62,
+   "def": 63,
+   "spa": 80,
+   "spd": 80,
+   "spe": 60
+  },
+  "abilities": [
+   "Overgrow",
+   "Chlorophyll",
+   "Thick Fat"
+  ],
+  "catch_rate": 45,
+  "family": 1,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 32,
+    "target": 3,
+    "target_name": "Venusaur"
+   }
+  ]
+ },
+ "3": {
+  "name": "Venusaur",
+  "types": [
+   "Grass",
+   "Poison"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 82,
+   "def": 83,
+   "spa": 100,
+   "spd": 100,
+   "spe": 80
+  },
+  "abilities": [
+   "Overgrow",
+   "Chlorophyll",
+   "Thick Fat"
+  ],
+  "catch_rate": 45,
+  "family": 1,
+  "evolutions": []
+ },
+ "4": {
+  "name": "Charmander",
+  "types": [
+   "Fire"
+  ],
+  "base": {
+   "hp": 39,
+   "atk": 52,
+   "def": 43,
+   "spa": 60,
+   "spd": 50,
+   "spe": 65
+  },
+  "abilities": [
+   "Blaze",
+   "Solar Power",
+   "Drought"
+  ],
+  "catch_rate": 45,
+  "family": 4,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 16,
+    "target": 5,
+    "target_name": "Charmeleon"
+   }
+  ]
+ },
+ "5": {
+  "name": "Charmeleon",
+  "types": [
+   "Fire"
+  ],
+  "base": {
+   "hp": 58,
+   "atk": 64,
+   "def": 58,
+   "spa": 80,
+   "spd": 65,
+   "spe": 80
+  },
+  "abilities": [
+   "Blaze",
+   "Solar Power",
+   "Drought"
+  ],
+  "catch_rate": 45,
+  "family": 4,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 36,
+    "target": 6,
+    "target_name": "Charizard"
+   }
+  ]
+ },
+ "6": {
+  "name": "Charizard",
+  "types": [
+   "Fire",
+   "Flying"
+  ],
+  "base": {
+   "hp": 78,
+   "atk": 84,
+   "def": 78,
+   "spa": 109,
+   "spd": 85,
+   "spe": 100
+  },
+  "abilities": [
+   "Blaze",
+   "Solar Power",
+   "Drought"
+  ],
+  "catch_rate": 45,
+  "family": 4,
+  "evolutions": []
+ },
+ "7": {
+  "name": "Squirtle",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 44,
+   "atk": 48,
+   "def": 65,
+   "spa": 50,
+   "spd": 64,
+   "spe": 43
+  },
+  "abilities": [
+   "Torrent",
+   "Rain Dish",
+   "Mega Launcher"
+  ],
+  "catch_rate": 45,
+  "family": 7,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 16,
+    "target": 8,
+    "target_name": "Wartortle"
+   }
+  ]
+ },
+ "8": {
+  "name": "Wartortle",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 59,
+   "atk": 63,
+   "def": 80,
+   "spa": 65,
+   "spd": 80,
+   "spe": 58
+  },
+  "abilities": [
+   "Torrent",
+   "Rain Dish",
+   "Mega Launcher"
+  ],
+  "catch_rate": 45,
+  "family": 7,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 36,
+    "target": 9,
+    "target_name": "Blastoise"
+   }
+  ]
+ },
+ "9": {
+  "name": "Blastoise",
+  "types": [
+   "Water",
+   "Steel"
+  ],
+  "base": {
+   "hp": 79,
+   "atk": 83,
+   "def": 100,
+   "spa": 85,
+   "spd": 105,
+   "spe": 78
+  },
+  "abilities": [
+   "Torrent",
+   "Rain Dish",
+   "Mega Launcher"
+  ],
+  "catch_rate": 45,
+  "family": 7,
+  "evolutions": []
+ },
+ "10": {
+  "name": "Caterpie",
+  "types": [
+   "Bug"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 30,
+   "def": 35,
+   "spa": 20,
+   "spd": 20,
+   "spe": 45
+  },
+  "abilities": [
+   "Shield Dust",
+   "Run Away"
+  ],
+  "catch_rate": 255,
+  "family": 10,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 7,
+    "target": 11,
+    "target_name": "Metapod"
+   }
+  ]
+ },
+ "11": {
+  "name": "Metapod",
+  "types": [
+   "Bug"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 20,
+   "def": 55,
+   "spa": 25,
+   "spd": 25,
+   "spe": 30
+  },
+  "abilities": [
+   "Shed Skin"
+  ],
+  "catch_rate": 120,
+  "family": 10,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 10,
+    "target": 12,
+    "target_name": "Butterfree"
+   }
+  ]
+ },
+ "12": {
+  "name": "Butterfree",
+  "types": [
+   "Bug",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 45,
+   "def": 50,
+   "spa": 95,
+   "spd": 80,
+   "spe": 75
+  },
+  "abilities": [
+   "Compound Eyes",
+   "Tinted Lens"
+  ],
+  "catch_rate": 45,
+  "family": 10,
+  "evolutions": []
+ },
+ "13": {
+  "name": "Weedle",
+  "types": [
+   "Bug",
+   "Poison"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 35,
+   "def": 30,
+   "spa": 20,
+   "spd": 20,
+   "spe": 50
+  },
+  "abilities": [
+   "Shield Dust",
+   "Run Away"
+  ],
+  "catch_rate": 255,
+  "family": 13,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 7,
+    "target": 14,
+    "target_name": "Kakuna"
+   }
+  ]
+ },
+ "14": {
+  "name": "Kakuna",
+  "types": [
+   "Bug",
+   "Poison"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 25,
+   "def": 50,
+   "spa": 25,
+   "spd": 25,
+   "spe": 35
+  },
+  "abilities": [
+   "Shed Skin"
+  ],
+  "catch_rate": 120,
+  "family": 13,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 10,
+    "target": 15,
+    "target_name": "Beedrill"
+   }
+  ]
+ },
+ "15": {
+  "name": "Beedrill",
+  "types": [
+   "Bug",
+   "Poison"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 95,
+   "def": 40,
+   "spa": 45,
+   "spd": 80,
+   "spe": 80
+  },
+  "abilities": [
+   "Swarm",
+   "Sniper"
+  ],
+  "catch_rate": 45,
+  "family": 13,
+  "evolutions": []
+ },
+ "16": {
+  "name": "Pidgey",
+  "types": [
+   "Flying"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 45,
+   "def": 40,
+   "spa": 35,
+   "spd": 35,
+   "spe": 56
+  },
+  "abilities": [
+   "Keen Eye",
+   "Big Pecks",
+   "No Guard"
+  ],
+  "catch_rate": 255,
+  "family": 16,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 18,
+    "target": 17,
+    "target_name": "Pidgeotto"
+   }
+  ]
+ },
+ "17": {
+  "name": "Pidgeotto",
+  "types": [
+   "Flying"
+  ],
+  "base": {
+   "hp": 68,
+   "atk": 60,
+   "def": 55,
+   "spa": 50,
+   "spd": 55,
+   "spe": 71
+  },
+  "abilities": [
+   "Keen Eye",
+   "Big Pecks",
+   "No Guard"
+  ],
+  "catch_rate": 120,
+  "family": 16,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 36,
+    "target": 18,
+    "target_name": "Pidgeot"
+   }
+  ]
+ },
+ "18": {
+  "name": "Pidgeot",
+  "types": [
+   "Flying"
+  ],
+  "base": {
+   "hp": 88,
+   "atk": 80,
+   "def": 80,
+   "spa": 70,
+   "spd": 75,
+   "spe": 101
+  },
+  "abilities": [
+   "Keen Eye",
+   "Big Pecks",
+   "No Guard"
+  ],
+  "catch_rate": 45,
+  "family": 16,
+  "evolutions": []
+ },
+ "19": {
+  "name": "Rattata",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 30,
+   "atk": 56,
+   "def": 35,
+   "spa": 25,
+   "spd": 35,
+   "spe": 72
+  },
+  "abilities": [
+   "Run Away",
+   "Guts",
+   "Hustle"
+  ],
+  "catch_rate": 255,
+  "family": 19,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 20,
+    "target": 20,
+    "target_name": "Raticate"
+   }
+  ]
+ },
+ "20": {
+  "name": "Raticate",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 81,
+   "def": 60,
+   "spa": 50,
+   "spd": 70,
+   "spe": 97
+  },
+  "abilities": [
+   "Run Away",
+   "Guts",
+   "Hustle"
+  ],
+  "catch_rate": 127,
+  "family": 19,
+  "evolutions": []
+ },
+ "21": {
+  "name": "Spearow",
+  "types": [
+   "Normal",
+   "Flying"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 60,
+   "def": 30,
+   "spa": 31,
+   "spd": 31,
+   "spe": 70
+  },
+  "abilities": [
+   "Technician",
+   "Sniper"
+  ],
+  "catch_rate": 255,
+  "family": 21,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 20,
+    "target": 22,
+    "target_name": "Fearow"
+   }
+  ]
+ },
+ "22": {
+  "name": "Fearow",
+  "types": [
+   "Normal",
+   "Flying"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 90,
+   "def": 70,
+   "spa": 51,
+   "spd": 66,
+   "spe": 100
+  },
+  "abilities": [
+   "Technician",
+   "Sniper"
+  ],
+  "catch_rate": 90,
+  "family": 21,
+  "evolutions": []
+ },
+ "23": {
+  "name": "Ekans",
+  "types": [
+   "Poison",
+   "Dark"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 60,
+   "def": 44,
+   "spa": 40,
+   "spd": 54,
+   "spe": 55
+  },
+  "abilities": [
+   "Intimidate",
+   "Shed Skin",
+   "Strong Jaw"
+  ],
+  "catch_rate": 255,
+  "family": 23,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 22,
+    "target": 24,
+    "target_name": "Arbok"
+   }
+  ]
+ },
+ "24": {
+  "name": "Arbok",
+  "types": [
+   "Poison",
+   "Dark"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 95,
+   "def": 74,
+   "spa": 65,
+   "spd": 79,
+   "spe": 80
+  },
+  "abilities": [
+   "Intimidate",
+   "Shed Skin",
+   "Strong Jaw"
+  ],
+  "catch_rate": 90,
+  "family": 23,
+  "evolutions": []
+ },
+ "25": {
+  "name": "Pikachu",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 55,
+   "def": 40,
+   "spa": 50,
+   "spd": 50,
+   "spe": 90
+  },
+  "abilities": [
+   "Static",
+   "Lightning Rod"
+  ],
+  "catch_rate": 190,
+  "family": 172,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 213,
+    "target": 26,
+    "target_name": "Raichu"
+   }
+  ]
+ },
+ "26": {
+  "name": "Raichu",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 90,
+   "def": 55,
+   "spa": 90,
+   "spd": 80,
+   "spe": 120
+  },
+  "abilities": [
+   "Static",
+   "Lightning Rod"
+  ],
+  "catch_rate": 75,
+  "family": 172,
+  "evolutions": []
+ },
+ "27": {
+  "name": "Sandshrew",
+  "types": [
+   "Ground"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 75,
+   "def": 85,
+   "spa": 20,
+   "spd": 30,
+   "spe": 40
+  },
+  "abilities": [
+   "Sand Veil",
+   "Sand Rush",
+   "Earth Eater"
+  ],
+  "catch_rate": 255,
+  "family": 27,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 22,
+    "target": 28,
+    "target_name": "Sandslash"
+   }
+  ]
+ },
+ "28": {
+  "name": "Sandslash",
+  "types": [
+   "Ground"
+  ],
+  "base": {
+   "hp": 85,
+   "atk": 100,
+   "def": 110,
+   "spa": 45,
+   "spd": 55,
+   "spe": 65
+  },
+  "abilities": [
+   "Sand Veil",
+   "Sand Rush",
+   "Earth Eater"
+  ],
+  "catch_rate": 90,
+  "family": 27,
+  "evolutions": []
+ },
+ "29": {
+  "name": "Nidoran♀",
+  "types": [
+   "Poison"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 47,
+   "def": 52,
+   "spa": 40,
+   "spd": 40,
+   "spe": 41
+  },
+  "abilities": [
+   "Poison Point",
+   "Rivalry",
+   "Hustle"
+  ],
+  "catch_rate": 235,
+  "family": 29,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 16,
+    "target": 30,
+    "target_name": "Nidorina"
+   }
+  ]
+ },
+ "30": {
+  "name": "Nidorina",
+  "types": [
+   "Poison"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 62,
+   "def": 67,
+   "spa": 55,
+   "spd": 55,
+   "spe": 56
+  },
+  "abilities": [
+   "Poison Point",
+   "Rivalry",
+   "Hustle"
+  ],
+  "catch_rate": 120,
+  "family": 29,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 217,
+    "target": 31,
+    "target_name": "Nidoqueen"
+   }
+  ]
+ },
+ "31": {
+  "name": "Nidoqueen",
+  "types": [
+   "Poison",
+   "Ground"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 92,
+   "def": 87,
+   "spa": 75,
+   "spd": 85,
+   "spe": 76
+  },
+  "abilities": [
+   "Poison Point",
+   "Rivalry",
+   "Sheer Force"
+  ],
+  "catch_rate": 45,
+  "family": 29,
+  "evolutions": []
+ },
+ "32": {
+  "name": "Nidoran♂",
+  "types": [
+   "Poison"
+  ],
+  "base": {
+   "hp": 46,
+   "atk": 57,
+   "def": 40,
+   "spa": 40,
+   "spd": 40,
+   "spe": 50
+  },
+  "abilities": [
+   "Poison Point",
+   "Rivalry",
+   "Hustle"
+  ],
+  "catch_rate": 235,
+  "family": 32,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 16,
+    "target": 33,
+    "target_name": "Nidorino"
+   }
+  ]
+ },
+ "33": {
+  "name": "Nidorino",
+  "types": [
+   "Poison"
+  ],
+  "base": {
+   "hp": 61,
+   "atk": 72,
+   "def": 57,
+   "spa": 55,
+   "spd": 55,
+   "spe": 65
+  },
+  "abilities": [
+   "Poison Point",
+   "Rivalry",
+   "Hustle"
+  ],
+  "catch_rate": 120,
+  "family": 32,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 217,
+    "target": 34,
+    "target_name": "Nidoking"
+   }
+  ]
+ },
+ "34": {
+  "name": "Nidoking",
+  "types": [
+   "Poison",
+   "Ground"
+  ],
+  "base": {
+   "hp": 81,
+   "atk": 102,
+   "def": 77,
+   "spa": 85,
+   "spd": 75,
+   "spe": 85
+  },
+  "abilities": [
+   "Poison Point",
+   "Rivalry",
+   "Sheer Force"
+  ],
+  "catch_rate": 45,
+  "family": 32,
+  "evolutions": []
+ },
+ "35": {
+  "name": "Clefairy",
+  "types": [
+   "Fairy"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 45,
+   "def": 48,
+   "spa": 60,
+   "spd": 65,
+   "spe": 35
+  },
+  "abilities": [
+   "Cute Charm",
+   "Magic Guard",
+   "Friend Guard"
+  ],
+  "catch_rate": 150,
+  "family": 173,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 217,
+    "target": 36,
+    "target_name": "Clefable"
+   }
+  ]
+ },
+ "36": {
+  "name": "Clefable",
+  "types": [
+   "Fairy"
+  ],
+  "base": {
+   "hp": 95,
+   "atk": 70,
+   "def": 73,
+   "spa": 95,
+   "spd": 90,
+   "spe": 60
+  },
+  "abilities": [
+   "Cute Charm",
+   "Magic Guard",
+   "Unaware"
+  ],
+  "catch_rate": 25,
+  "family": 173,
+  "evolutions": []
+ },
+ "37": {
+  "name": "Vulpix",
+  "types": [
+   "Fire",
+   "Fairy"
+  ],
+  "base": {
+   "hp": 38,
+   "atk": 41,
+   "def": 40,
+   "spa": 65,
+   "spd": 60,
+   "spe": 65
+  },
+  "abilities": [
+   "Flash Fire",
+   "Drought"
+  ],
+  "catch_rate": 190,
+  "family": 37,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 211,
+    "target": 38,
+    "target_name": "Ninetales"
+   }
+  ]
+ },
+ "38": {
+  "name": "Ninetales",
+  "types": [
+   "Fire",
+   "Fairy"
+  ],
+  "base": {
+   "hp": 73,
+   "atk": 76,
+   "def": 75,
+   "spa": 101,
+   "spd": 96,
+   "spe": 100
+  },
+  "abilities": [
+   "Flash Fire",
+   "Drought"
+  ],
+  "catch_rate": 75,
+  "family": 37,
+  "evolutions": []
+ },
+ "39": {
+  "name": "Jigglypuff",
+  "types": [
+   "Normal",
+   "Fairy"
+  ],
+  "base": {
+   "hp": 115,
+   "atk": 45,
+   "def": 25,
+   "spa": 45,
+   "spd": 25,
+   "spe": 20
+  },
+  "abilities": [
+   "Cute Charm",
+   "Competitive",
+   "Huge Power"
+  ],
+  "catch_rate": 170,
+  "family": 174,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 217,
+    "target": 40,
+    "target_name": "Wigglytuff"
+   }
+  ]
+ },
+ "40": {
+  "name": "Wigglytuff",
+  "types": [
+   "Normal",
+   "Fairy"
+  ],
+  "base": {
+   "hp": 140,
+   "atk": 60,
+   "def": 50,
+   "spa": 85,
+   "spd": 55,
+   "spe": 45
+  },
+  "abilities": [
+   "Cute Charm",
+   "Competitive",
+   "Huge Power"
+  ],
+  "catch_rate": 50,
+  "family": 174,
+  "evolutions": []
+ },
+ "41": {
+  "name": "Zubat",
+  "types": [
+   "Poison",
+   "Flying"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 45,
+   "def": 35,
+   "spa": 30,
+   "spd": 40,
+   "spe": 55
+  },
+  "abilities": [
+   "Inner Focus",
+   "Infiltrator"
+  ],
+  "catch_rate": 255,
+  "family": 41,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 22,
+    "target": 42,
+    "target_name": "Golbat"
+   }
+  ]
+ },
+ "42": {
+  "name": "Golbat",
+  "types": [
+   "Poison",
+   "Flying"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 80,
+   "def": 70,
+   "spa": 65,
+   "spd": 75,
+   "spe": 90
+  },
+  "abilities": [
+   "Inner Focus",
+   "Infiltrator"
+  ],
+  "catch_rate": 90,
+  "family": 41,
+  "evolutions": [
+   {
+    "method": 1,
+    "method_name": "FRIENDSHIP",
+    "param": 0,
+    "target": 169,
+    "target_name": "Crobat"
+   }
+  ]
+ },
+ "43": {
+  "name": "Oddish",
+  "types": [
+   "Grass",
+   "Poison"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 50,
+   "def": 55,
+   "spa": 75,
+   "spd": 65,
+   "spe": 30
+  },
+  "abilities": [
+   "Chlorophyll",
+   "Run Away"
+  ],
+  "catch_rate": 255,
+  "family": 43,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 21,
+    "target": 44,
+    "target_name": "Gloom"
+   }
+  ]
+ },
+ "44": {
+  "name": "Gloom",
+  "types": [
+   "Grass",
+   "Poison"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 65,
+   "def": 70,
+   "spa": 85,
+   "spd": 75,
+   "spe": 40
+  },
+  "abilities": [
+   "Chlorophyll",
+   "Stench"
+  ],
+  "catch_rate": 120,
+  "family": 43,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 214,
+    "target": 45,
+    "target_name": "Vileplume"
+   },
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 216,
+    "target": 182,
+    "target_name": "Bellossom"
+   }
+  ]
+ },
+ "45": {
+  "name": "Vileplume",
+  "types": [
+   "Grass",
+   "Poison"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 80,
+   "def": 85,
+   "spa": 110,
+   "spd": 90,
+   "spe": 50
+  },
+  "abilities": [
+   "Chlorophyll",
+   "Effect Spore"
+  ],
+  "catch_rate": 45,
+  "family": 43,
+  "evolutions": []
+ },
+ "46": {
+  "name": "Paras",
+  "types": [
+   "Bug",
+   "Grass"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 70,
+   "def": 55,
+   "spa": 45,
+   "spd": 55,
+   "spe": 25
+  },
+  "abilities": [
+   "Effect Spore",
+   "Damp",
+   "Poison Touch"
+  ],
+  "catch_rate": 190,
+  "family": 46,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 24,
+    "target": 47,
+    "target_name": "Parasect"
+   }
+  ]
+ },
+ "47": {
+  "name": "Parasect",
+  "types": [
+   "Bug",
+   "Ghost"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 95,
+   "def": 85,
+   "spa": 60,
+   "spd": 85,
+   "spe": 30
+  },
+  "abilities": [
+   "Effect Spore",
+   "Damp",
+   "Poison Touch"
+  ],
+  "catch_rate": 75,
+  "family": 46,
+  "evolutions": []
+ },
+ "48": {
+  "name": "Venonat",
+  "types": [
+   "Bug",
+   "Poison"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 55,
+   "def": 50,
+   "spa": 40,
+   "spd": 55,
+   "spe": 45
+  },
+  "abilities": [
+   "Compound Eyes",
+   "Tinted Lens",
+   "Run Away"
+  ],
+  "catch_rate": 190,
+  "family": 48,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 31,
+    "target": 49,
+    "target_name": "Venomoth"
+   }
+  ]
+ },
+ "49": {
+  "name": "Venomoth",
+  "types": [
+   "Bug",
+   "Poison"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 65,
+   "def": 60,
+   "spa": 90,
+   "spd": 75,
+   "spe": 100
+  },
+  "abilities": [
+   "Shield Dust",
+   "Tinted Lens",
+   "Wonder Skin"
+  ],
+  "catch_rate": 75,
+  "family": 48,
+  "evolutions": []
+ },
+ "50": {
+  "name": "Diglett",
+  "types": [
+   "Ground"
+  ],
+  "base": {
+   "hp": 10,
+   "atk": 55,
+   "def": 25,
+   "spa": 35,
+   "spd": 45,
+   "spe": 95
+  },
+  "abilities": [
+   "Sand Veil",
+   "Arena Trap",
+   "Sand Force"
+  ],
+  "catch_rate": 255,
+  "family": 50,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 26,
+    "target": 51,
+    "target_name": "Dugtrio"
+   }
+  ]
+ },
+ "51": {
+  "name": "Dugtrio",
+  "types": [
+   "Ground"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 100,
+   "def": 50,
+   "spa": 50,
+   "spd": 70,
+   "spe": 120
+  },
+  "abilities": [
+   "Sand Veil",
+   "Arena Trap",
+   "Sand Force"
+  ],
+  "catch_rate": 50,
+  "family": 50,
+  "evolutions": []
+ },
+ "52": {
+  "name": "Meowth",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 50,
+   "def": 35,
+   "spa": 45,
+   "spd": 40,
+   "spe": 90
+  },
+  "abilities": [
+   "Pickup",
+   "Technician",
+   "Unnerve"
+  ],
+  "catch_rate": 255,
+  "family": 52,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 28,
+    "target": 53,
+    "target_name": "Persian"
+   }
+  ]
+ },
+ "53": {
+  "name": "Persian",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 75,
+   "def": 60,
+   "spa": 70,
+   "spd": 65,
+   "spe": 115
+  },
+  "abilities": [
+   "Limber",
+   "Technician",
+   "Unnerve"
+  ],
+  "catch_rate": 90,
+  "family": 52,
+  "evolutions": []
+ },
+ "54": {
+  "name": "Psyduck",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 52,
+   "def": 48,
+   "spa": 65,
+   "spd": 50,
+   "spe": 55
+  },
+  "abilities": [
+   "Damp",
+   "Cloud Nine",
+   "Soundproof"
+  ],
+  "catch_rate": 190,
+  "family": 54,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 27,
+    "target": 55,
+    "target_name": "Golduck"
+   }
+  ]
+ },
+ "55": {
+  "name": "Golduck",
+  "types": [
+   "Water",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 82,
+   "def": 78,
+   "spa": 95,
+   "spd": 80,
+   "spe": 85
+  },
+  "abilities": [
+   "Damp",
+   "Cloud Nine",
+   "Punk Rock"
+  ],
+  "catch_rate": 75,
+  "family": 54,
+  "evolutions": []
+ },
+ "56": {
+  "name": "Mankey",
+  "types": [
+   "Fighting"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 80,
+   "def": 35,
+   "spa": 35,
+   "spd": 45,
+   "spe": 70
+  },
+  "abilities": [
+   "Vital Spirit",
+   "Anger Point",
+   "Gorilla Tactics"
+  ],
+  "catch_rate": 190,
+  "family": 56,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 28,
+    "target": 57,
+    "target_name": "Primeape"
+   }
+  ]
+ },
+ "57": {
+  "name": "Primeape",
+  "types": [
+   "Fighting"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 105,
+   "def": 60,
+   "spa": 60,
+   "spd": 70,
+   "spe": 95
+  },
+  "abilities": [
+   "Vital Spirit",
+   "Anger Point",
+   "Gorilla Tactics"
+  ],
+  "catch_rate": 75,
+  "family": 56,
+  "evolutions": [
+   {
+    "method": 47,
+    "method_name": "UNKNOWN_47",
+    "param": 815,
+    "target": 1370,
+    "target_name": "Annihilape"
+   }
+  ]
+ },
+ "58": {
+  "name": "Growlithe",
+  "types": [
+   "Fire"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 70,
+   "def": 45,
+   "spa": 70,
+   "spd": 50,
+   "spe": 60
+  },
+  "abilities": [
+   "Intimidate",
+   "Flash Fire",
+   "Fur Coat"
+  ],
+  "catch_rate": 190,
+  "family": 58,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 211,
+    "target": 59,
+    "target_name": "Arcanine"
+   }
+  ]
+ },
+ "59": {
+  "name": "Arcanine",
+  "types": [
+   "Fire"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 110,
+   "def": 75,
+   "spa": 100,
+   "spd": 80,
+   "spe": 100
+  },
+  "abilities": [
+   "Intimidate",
+   "Flash Fire",
+   "Fur Coat"
+  ],
+  "catch_rate": 75,
+  "family": 58,
+  "evolutions": []
+ },
+ "60": {
+  "name": "Poliwag",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 50,
+   "def": 40,
+   "spa": 40,
+   "spd": 40,
+   "spe": 90
+  },
+  "abilities": [
+   "Water Absorb",
+   "Damp",
+   "Swift Swim"
+  ],
+  "catch_rate": 255,
+  "family": 60,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 25,
+    "target": 61,
+    "target_name": "Poliwhirl"
+   }
+  ]
+ },
+ "61": {
+  "name": "Poliwhirl",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 65,
+   "def": 65,
+   "spa": 50,
+   "spd": 50,
+   "spe": 90
+  },
+  "abilities": [
+   "Water Absorb",
+   "Damp",
+   "Swift Swim"
+  ],
+  "catch_rate": 120,
+  "family": 60,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 212,
+    "target": 62,
+    "target_name": "Poliwrath"
+   },
+   {
+    "method": 6,
+    "method_name": "TRADE_ITEM",
+    "param": 465,
+    "target": 186,
+    "target_name": "Politoed"
+   },
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 465,
+    "target": 186,
+    "target_name": "Politoed"
+   }
+  ]
+ },
+ "62": {
+  "name": "Poliwrath",
+  "types": [
+   "Water",
+   "Fighting"
+  ],
+  "base": {
+   "hp": 95,
+   "atk": 110,
+   "def": 95,
+   "spa": 65,
+   "spd": 90,
+   "spe": 70
+  },
+  "abilities": [
+   "Water Absorb",
+   "Damp",
+   "Swift Swim"
+  ],
+  "catch_rate": 45,
+  "family": 60,
+  "evolutions": []
+ },
+ "63": {
+  "name": "Abra",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 25,
+   "atk": 20,
+   "def": 15,
+   "spa": 105,
+   "spd": 55,
+   "spe": 90
+  },
+  "abilities": [
+   "Synchronize",
+   "Inner Focus",
+   "Magic Guard"
+  ],
+  "catch_rate": 200,
+  "family": 63,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 16,
+    "target": 64,
+    "target_name": "Kadabra"
+   }
+  ]
+ },
+ "64": {
+  "name": "Kadabra",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 35,
+   "def": 30,
+   "spa": 120,
+   "spd": 70,
+   "spe": 105
+  },
+  "abilities": [
+   "Synchronize",
+   "Inner Focus",
+   "Magic Guard"
+  ],
+  "catch_rate": 100,
+  "family": 63,
+  "evolutions": [
+   {
+    "method": 5,
+    "method_name": "TRADE",
+    "param": 0,
+    "target": 65,
+    "target_name": "Alakazam"
+   },
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 796,
+    "target": 65,
+    "target_name": "Alakazam"
+   }
+  ]
+ },
+ "65": {
+  "name": "Alakazam",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 50,
+   "def": 45,
+   "spa": 135,
+   "spd": 95,
+   "spe": 120
+  },
+  "abilities": [
+   "Synchronize",
+   "Inner Focus",
+   "Magic Guard"
+  ],
+  "catch_rate": 50,
+  "family": 63,
+  "evolutions": []
+ },
+ "66": {
+  "name": "Machop",
+  "types": [
+   "Fighting"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 80,
+   "def": 50,
+   "spa": 35,
+   "spd": 35,
+   "spe": 35
+  },
+  "abilities": [
+   "Guts",
+   "No Guard",
+   "Steadfast"
+  ],
+  "catch_rate": 180,
+  "family": 66,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 28,
+    "target": 67,
+    "target_name": "Machoke"
+   }
+  ]
+ },
+ "67": {
+  "name": "Machoke",
+  "types": [
+   "Fighting"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 100,
+   "def": 70,
+   "spa": 50,
+   "spd": 60,
+   "spe": 45
+  },
+  "abilities": [
+   "Guts",
+   "No Guard",
+   "Steadfast"
+  ],
+  "catch_rate": 90,
+  "family": 66,
+  "evolutions": [
+   {
+    "method": 5,
+    "method_name": "TRADE",
+    "param": 0,
+    "target": 68,
+    "target_name": "Machamp"
+   },
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 796,
+    "target": 68,
+    "target_name": "Machamp"
+   }
+  ]
+ },
+ "68": {
+  "name": "Machamp",
+  "types": [
+   "Fighting"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 130,
+   "def": 80,
+   "spa": 65,
+   "spd": 85,
+   "spe": 55
+  },
+  "abilities": [
+   "Guts",
+   "No Guard",
+   "Steadfast"
+  ],
+  "catch_rate": 45,
+  "family": 66,
+  "evolutions": []
+ },
+ "69": {
+  "name": "Bellsprout",
+  "types": [
+   "Grass",
+   "Poison"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 75,
+   "def": 35,
+   "spa": 70,
+   "spd": 30,
+   "spe": 40
+  },
+  "abilities": [
+   "Chlorophyll",
+   "Adaptability",
+   "Gluttony"
+  ],
+  "catch_rate": 255,
+  "family": 69,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 21,
+    "target": 70,
+    "target_name": "Weepinbell"
+   }
+  ]
+ },
+ "70": {
+  "name": "Weepinbell",
+  "types": [
+   "Grass",
+   "Poison"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 90,
+   "def": 50,
+   "spa": 85,
+   "spd": 45,
+   "spe": 55
+  },
+  "abilities": [
+   "Chlorophyll",
+   "Adaptability",
+   "Gluttony"
+  ],
+  "catch_rate": 120,
+  "family": 69,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 214,
+    "target": 71,
+    "target_name": "Victreebel"
+   }
+  ]
+ },
+ "71": {
+  "name": "Victreebel",
+  "types": [
+   "Grass",
+   "Poison"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 105,
+   "def": 65,
+   "spa": 100,
+   "spd": 70,
+   "spe": 70
+  },
+  "abilities": [
+   "Chlorophyll",
+   "Adaptability",
+   "Gluttony"
+  ],
+  "catch_rate": 45,
+  "family": 69,
+  "evolutions": []
+ },
+ "72": {
+  "name": "Tentacool",
+  "types": [
+   "Water",
+   "Poison"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 40,
+   "def": 35,
+   "spa": 50,
+   "spd": 100,
+   "spe": 70
+  },
+  "abilities": [
+   "Clear Body",
+   "Liquid Ooze",
+   "Rain Dish"
+  ],
+  "catch_rate": 190,
+  "family": 72,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 30,
+    "target": 73,
+    "target_name": "Tentacruel"
+   }
+  ]
+ },
+ "73": {
+  "name": "Tentacruel",
+  "types": [
+   "Water",
+   "Poison"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 70,
+   "def": 65,
+   "spa": 80,
+   "spd": 120,
+   "spe": 100
+  },
+  "abilities": [
+   "Clear Body",
+   "Liquid Ooze",
+   "Rain Dish"
+  ],
+  "catch_rate": 60,
+  "family": 72,
+  "evolutions": []
+ },
+ "74": {
+  "name": "Geodude",
+  "types": [
+   "Rock",
+   "Ground"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 80,
+   "def": 100,
+   "spa": 30,
+   "spd": 30,
+   "spe": 20
+  },
+  "abilities": [
+   "Rock Head",
+   "Sturdy",
+   "Sand Veil"
+  ],
+  "catch_rate": 255,
+  "family": 74,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 25,
+    "target": 75,
+    "target_name": "Graveler"
+   }
+  ]
+ },
+ "75": {
+  "name": "Graveler",
+  "types": [
+   "Rock",
+   "Ground"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 95,
+   "def": 115,
+   "spa": 45,
+   "spd": 45,
+   "spe": 35
+  },
+  "abilities": [
+   "Rock Head",
+   "Sturdy",
+   "Sand Veil"
+  ],
+  "catch_rate": 120,
+  "family": 74,
+  "evolutions": [
+   {
+    "method": 5,
+    "method_name": "TRADE",
+    "param": 0,
+    "target": 76,
+    "target_name": "Golem"
+   },
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 796,
+    "target": 76,
+    "target_name": "Golem"
+   }
+  ]
+ },
+ "76": {
+  "name": "Golem",
+  "types": [
+   "Rock",
+   "Ground"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 120,
+   "def": 130,
+   "spa": 55,
+   "spd": 65,
+   "spe": 45
+  },
+  "abilities": [
+   "Rock Head",
+   "Sturdy",
+   "Sand Veil"
+  ],
+  "catch_rate": 45,
+  "family": 74,
+  "evolutions": []
+ },
+ "77": {
+  "name": "Ponyta",
+  "types": [
+   "Fire"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 85,
+   "def": 55,
+   "spa": 65,
+   "spd": 65,
+   "spe": 90
+  },
+  "abilities": [
+   "Run Away",
+   "Flash Fire",
+   "Flame Body"
+  ],
+  "catch_rate": 190,
+  "family": 77,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 40,
+    "target": 78,
+    "target_name": "Rapidash"
+   }
+  ]
+ },
+ "78": {
+  "name": "Rapidash",
+  "types": [
+   "Fire"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 100,
+   "def": 70,
+   "spa": 80,
+   "spd": 80,
+   "spe": 115
+  },
+  "abilities": [
+   "Run Away",
+   "Flash Fire",
+   "Flame Body"
+  ],
+  "catch_rate": 60,
+  "family": 77,
+  "evolutions": []
+ },
+ "79": {
+  "name": "Slowpoke",
+  "types": [
+   "Water",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 65,
+   "def": 65,
+   "spa": 40,
+   "spd": 40,
+   "spe": 15
+  },
+  "abilities": [
+   "Oblivious",
+   "Own Tempo",
+   "Regenerator"
+  ],
+  "catch_rate": 190,
+  "family": 79,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 37,
+    "target": 80,
+    "target_name": "Slowbro"
+   },
+   {
+    "method": 6,
+    "method_name": "TRADE_ITEM",
+    "param": 465,
+    "target": 199,
+    "target_name": "Slowking"
+   },
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 465,
+    "target": 199,
+    "target_name": "Slowking"
+   }
+  ]
+ },
+ "80": {
+  "name": "Slowbro",
+  "types": [
+   "Water",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 95,
+   "atk": 75,
+   "def": 110,
+   "spa": 100,
+   "spd": 90,
+   "spe": 30
+  },
+  "abilities": [
+   "Oblivious",
+   "Own Tempo",
+   "Regenerator"
+  ],
+  "catch_rate": 75,
+  "family": 79,
+  "evolutions": []
+ },
+ "81": {
+  "name": "Magnemite",
+  "types": [
+   "Electric",
+   "Steel"
+  ],
+  "base": {
+   "hp": 25,
+   "atk": 35,
+   "def": 70,
+   "spa": 95,
+   "spd": 55,
+   "spe": 45
+  },
+  "abilities": [
+   "Magnet Pull",
+   "Sturdy",
+   "Analytic"
+  ],
+  "catch_rate": 190,
+  "family": 81,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 30,
+    "target": 82,
+    "target_name": "Magneton"
+   }
+  ]
+ },
+ "82": {
+  "name": "Magneton",
+  "types": [
+   "Electric",
+   "Steel"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 60,
+   "def": 95,
+   "spa": 120,
+   "spd": 70,
+   "spe": 70
+  },
+  "abilities": [
+   "Magnet Pull",
+   "Sturdy",
+   "Analytic"
+  ],
+  "catch_rate": 60,
+  "family": 81,
+  "evolutions": [
+   {
+    "method": 25,
+    "method_name": "MAPSEC",
+    "param": 62,
+    "target": 462,
+    "target_name": "Magnezone"
+   },
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 213,
+    "target": 462,
+    "target_name": "Magnezone"
+   }
+  ]
+ },
+ "83": {
+  "name": "Farfetch'd",
+  "types": [
+   "Fighting",
+   "Flying"
+  ],
+  "base": {
+   "hp": 57,
+   "atk": 95,
+   "def": 70,
+   "spa": 58,
+   "spd": 68,
+   "spe": 85
+  },
+  "abilities": [
+   "Keen Eye",
+   "Inner Focus",
+   "Defiant"
+  ],
+  "catch_rate": 45,
+  "family": 83,
+  "evolutions": []
+ },
+ "84": {
+  "name": "Doduo",
+  "types": [
+   "Ground",
+   "Flying"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 85,
+   "def": 45,
+   "spa": 35,
+   "spd": 35,
+   "spe": 75
+  },
+  "abilities": [
+   "Run Away",
+   "Early Bird",
+   "Intimidate"
+  ],
+  "catch_rate": 190,
+  "family": 84,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 31,
+    "target": 85,
+    "target_name": "Dodrio"
+   }
+  ]
+ },
+ "85": {
+  "name": "Dodrio",
+  "types": [
+   "Ground",
+   "Flying"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 110,
+   "def": 70,
+   "spa": 60,
+   "spd": 60,
+   "spe": 110
+  },
+  "abilities": [
+   "Run Away",
+   "Early Bird",
+   "Intimidate"
+  ],
+  "catch_rate": 45,
+  "family": 84,
+  "evolutions": []
+ },
+ "86": {
+  "name": "Seel",
+  "types": [
+   "Water",
+   "Ice"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 45,
+   "def": 55,
+   "spa": 45,
+   "spd": 65,
+   "spe": 45
+  },
+  "abilities": [
+   "Thick Fat",
+   "Ice Scales",
+   "Ice Body"
+  ],
+  "catch_rate": 190,
+  "family": 86,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 34,
+    "target": 87,
+    "target_name": "Dewgong"
+   }
+  ]
+ },
+ "87": {
+  "name": "Dewgong",
+  "types": [
+   "Water",
+   "Ice"
+  ],
+  "base": {
+   "hp": 105,
+   "atk": 75,
+   "def": 80,
+   "spa": 75,
+   "spd": 90,
+   "spe": 65
+  },
+  "abilities": [
+   "Thick Fat",
+   "Ice Scales",
+   "Ice Body"
+  ],
+  "catch_rate": 75,
+  "family": 86,
+  "evolutions": []
+ },
+ "88": {
+  "name": "Grimer",
+  "types": [
+   "Poison"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 80,
+   "def": 50,
+   "spa": 40,
+   "spd": 50,
+   "spe": 25
+  },
+  "abilities": [
+   "Stench",
+   "Sticky Hold",
+   "Poison Touch"
+  ],
+  "catch_rate": 190,
+  "family": 88,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 34,
+    "target": 89,
+    "target_name": "Muk"
+   }
+  ]
+ },
+ "89": {
+  "name": "Muk",
+  "types": [
+   "Poison"
+  ],
+  "base": {
+   "hp": 105,
+   "atk": 105,
+   "def": 75,
+   "spa": 65,
+   "spd": 100,
+   "spe": 50
+  },
+  "abilities": [
+   "Stench",
+   "Sticky Hold",
+   "Poison Touch"
+  ],
+  "catch_rate": 75,
+  "family": 88,
+  "evolutions": []
+ },
+ "90": {
+  "name": "Shellder",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 30,
+   "atk": 65,
+   "def": 100,
+   "spa": 45,
+   "spd": 25,
+   "spe": 40
+  },
+  "abilities": [
+   "Shell Armor",
+   "Skill Link",
+   "Overcoat"
+  ],
+  "catch_rate": 190,
+  "family": 90,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 212,
+    "target": 91,
+    "target_name": "Cloyster"
+   }
+  ]
+ },
+ "91": {
+  "name": "Cloyster",
+  "types": [
+   "Water",
+   "Ice"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 95,
+   "def": 180,
+   "spa": 85,
+   "spd": 50,
+   "spe": 70
+  },
+  "abilities": [
+   "Shell Armor",
+   "Skill Link",
+   "Overcoat"
+  ],
+  "catch_rate": 60,
+  "family": 90,
+  "evolutions": []
+ },
+ "92": {
+  "name": "Gastly",
+  "types": [
+   "Ghost",
+   "Poison"
+  ],
+  "base": {
+   "hp": 30,
+   "atk": 35,
+   "def": 30,
+   "spa": 100,
+   "spd": 35,
+   "spe": 80
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 190,
+  "family": 92,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 25,
+    "target": 93,
+    "target_name": "Haunter"
+   }
+  ]
+ },
+ "93": {
+  "name": "Haunter",
+  "types": [
+   "Ghost",
+   "Poison"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 50,
+   "def": 45,
+   "spa": 115,
+   "spd": 55,
+   "spe": 95
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 90,
+  "family": 92,
+  "evolutions": [
+   {
+    "method": 5,
+    "method_name": "TRADE",
+    "param": 0,
+    "target": 94,
+    "target_name": "Gengar"
+   },
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 796,
+    "target": 94,
+    "target_name": "Gengar"
+   }
+  ]
+ },
+ "94": {
+  "name": "Gengar",
+  "types": [
+   "Ghost",
+   "Poison"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 65,
+   "def": 60,
+   "spa": 130,
+   "spd": 75,
+   "spe": 110
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 45,
+  "family": 92,
+  "evolutions": []
+ },
+ "95": {
+  "name": "Onix",
+  "types": [
+   "Rock",
+   "Ground"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 60,
+   "def": 160,
+   "spa": 30,
+   "spd": 45,
+   "spe": 70
+  },
+  "abilities": [
+   "Rock Head",
+   "Sturdy",
+   "Weak Armor"
+  ],
+  "catch_rate": 45,
+  "family": 95,
+  "evolutions": [
+   {
+    "method": 6,
+    "method_name": "TRADE_ITEM",
+    "param": 441,
+    "target": 208,
+    "target_name": "Steelix"
+   },
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 441,
+    "target": 208,
+    "target_name": "Steelix"
+   }
+  ]
+ },
+ "96": {
+  "name": "Drowzee",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 48,
+   "def": 45,
+   "spa": 43,
+   "spd": 90,
+   "spe": 42
+  },
+  "abilities": [
+   "Insomnia",
+   "Forewarn",
+   "Nasty Surprise"
+  ],
+  "catch_rate": 190,
+  "family": 96,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 26,
+    "target": 97,
+    "target_name": "Hypno"
+   }
+  ]
+ },
+ "97": {
+  "name": "Hypno",
+  "types": [
+   "Psychic",
+   "Dark"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 73,
+   "def": 70,
+   "spa": 73,
+   "spd": 115,
+   "spe": 67
+  },
+  "abilities": [
+   "Insomnia",
+   "Forewarn",
+   "Nasty Surprise"
+  ],
+  "catch_rate": 75,
+  "family": 96,
+  "evolutions": []
+ },
+ "98": {
+  "name": "Krabby",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 30,
+   "atk": 105,
+   "def": 90,
+   "spa": 25,
+   "spd": 25,
+   "spe": 50
+  },
+  "abilities": [
+   "Hyper Cutter",
+   "Shell Armor",
+   "Sheer Force"
+  ],
+  "catch_rate": 225,
+  "family": 98,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 28,
+    "target": 99,
+    "target_name": "Kingler"
+   }
+  ]
+ },
+ "99": {
+  "name": "Kingler",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 130,
+   "def": 115,
+   "spa": 50,
+   "spd": 60,
+   "spe": 75
+  },
+  "abilities": [
+   "Hyper Cutter",
+   "Shell Armor",
+   "Sheer Force"
+  ],
+  "catch_rate": 60,
+  "family": 98,
+  "evolutions": []
+ },
+ "100": {
+  "name": "Voltorb",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 30,
+   "def": 50,
+   "spa": 55,
+   "spd": 55,
+   "spe": 100
+  },
+  "abilities": [
+   "Soundproof",
+   "Static",
+   "Aftermath"
+  ],
+  "catch_rate": 190,
+  "family": 100,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 30,
+    "target": 101,
+    "target_name": "Electrode"
+   }
+  ]
+ },
+ "101": {
+  "name": "Electrode",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 50,
+   "def": 70,
+   "spa": 80,
+   "spd": 80,
+   "spe": 150
+  },
+  "abilities": [
+   "Soundproof",
+   "Static",
+   "Aftermath"
+  ],
+  "catch_rate": 60,
+  "family": 100,
+  "evolutions": []
+ },
+ "102": {
+  "name": "Exeggcute",
+  "types": [
+   "Grass",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 40,
+   "def": 80,
+   "spa": 60,
+   "spd": 45,
+   "spe": 40
+  },
+  "abilities": [
+   "Chlorophyll",
+   "Harvest"
+  ],
+  "catch_rate": 90,
+  "family": 102,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 214,
+    "target": 103,
+    "target_name": "Exeggutor"
+   }
+  ]
+ },
+ "103": {
+  "name": "Exeggutor",
+  "types": [
+   "Grass",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 105,
+   "atk": 95,
+   "def": 85,
+   "spa": 125,
+   "spd": 75,
+   "spe": 55
+  },
+  "abilities": [
+   "Chlorophyll",
+   "Harvest"
+  ],
+  "catch_rate": 45,
+  "family": 102,
+  "evolutions": []
+ },
+ "104": {
+  "name": "Cubone",
+  "types": [
+   "Ground"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 50,
+   "def": 95,
+   "spa": 40,
+   "spd": 50,
+   "spe": 35
+  },
+  "abilities": [
+   "Rock Head",
+   "Skill Link",
+   "Battle Armor"
+  ],
+  "catch_rate": 190,
+  "family": 104,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 28,
+    "target": 105,
+    "target_name": "Marowak"
+   }
+  ]
+ },
+ "105": {
+  "name": "Marowak",
+  "types": [
+   "Ground"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 80,
+   "def": 110,
+   "spa": 50,
+   "spd": 85,
+   "spe": 45
+  },
+  "abilities": [
+   "Rock Head",
+   "Skill Link",
+   "Battle Armor"
+  ],
+  "catch_rate": 75,
+  "family": 104,
+  "evolutions": []
+ },
+ "106": {
+  "name": "Hitmonlee",
+  "types": [
+   "Fighting"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 120,
+   "def": 53,
+   "spa": 35,
+   "spd": 110,
+   "spe": 87
+  },
+  "abilities": [
+   "Limber",
+   "Long Reach",
+   "Reckless"
+  ],
+  "catch_rate": 45,
+  "family": 236,
+  "evolutions": []
+ },
+ "107": {
+  "name": "Hitmonchan",
+  "types": [
+   "Fighting"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 105,
+   "def": 79,
+   "spa": 35,
+   "spd": 110,
+   "spe": 76
+  },
+  "abilities": [
+   "Keen Eye",
+   "Iron Fist",
+   "Inner Focus"
+  ],
+  "catch_rate": 45,
+  "family": 236,
+  "evolutions": []
+ },
+ "108": {
+  "name": "Lickitung",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 55,
+   "def": 75,
+   "spa": 60,
+   "spd": 75,
+   "spe": 30
+  },
+  "abilities": [
+   "Own Tempo",
+   "Oblivious",
+   "Cloud Nine"
+  ],
+  "catch_rate": 45,
+  "family": 108,
+  "evolutions": [
+   {
+    "method": 23,
+    "method_name": "MOVE",
+    "param": 205,
+    "target": 463,
+    "target_name": "Lickilicky"
+   }
+  ]
+ },
+ "109": {
+  "name": "Koffing",
+  "types": [
+   "Poison"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 65,
+   "def": 95,
+   "spa": 60,
+   "spd": 45,
+   "spe": 35
+  },
+  "abilities": [
+   "Levitate",
+   "Neutralizing Gas",
+   "Stench"
+  ],
+  "catch_rate": 190,
+  "family": 109,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 35,
+    "target": 110,
+    "target_name": "Weezing"
+   }
+  ]
+ },
+ "110": {
+  "name": "Weezing",
+  "types": [
+   "Poison"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 90,
+   "def": 120,
+   "spa": 95,
+   "spd": 70,
+   "spe": 60
+  },
+  "abilities": [
+   "Levitate",
+   "Neutralizing Gas",
+   "Stench"
+  ],
+  "catch_rate": 60,
+  "family": 109,
+  "evolutions": []
+ },
+ "111": {
+  "name": "Rhyhorn",
+  "types": [
+   "Ground",
+   "Rock"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 85,
+   "def": 95,
+   "spa": 30,
+   "spd": 30,
+   "spe": 25
+  },
+  "abilities": [
+   "Lightning Rod",
+   "Rock Head",
+   "Reckless"
+  ],
+  "catch_rate": 120,
+  "family": 111,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 42,
+    "target": 112,
+    "target_name": "Rhydon"
+   }
+  ]
+ },
+ "112": {
+  "name": "Rhydon",
+  "types": [
+   "Ground",
+   "Rock"
+  ],
+  "base": {
+   "hp": 105,
+   "atk": 130,
+   "def": 120,
+   "spa": 45,
+   "spd": 45,
+   "spe": 40
+  },
+  "abilities": [
+   "Lightning Rod",
+   "Rock Head",
+   "Reckless"
+  ],
+  "catch_rate": 60,
+  "family": 111,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 229,
+    "target": 464,
+    "target_name": "Rhyperior"
+   }
+  ]
+ },
+ "113": {
+  "name": "Chansey",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 250,
+   "atk": 5,
+   "def": 5,
+   "spa": 35,
+   "spd": 105,
+   "spe": 50
+  },
+  "abilities": [
+   "Natural Cure",
+   "Serene Grace",
+   "Healer"
+  ],
+  "catch_rate": 30,
+  "family": 440,
+  "evolutions": [
+   {
+    "method": 1,
+    "method_name": "FRIENDSHIP",
+    "param": 0,
+    "target": 242,
+    "target_name": "Blissey"
+   }
+  ]
+ },
+ "114": {
+  "name": "Tangela",
+  "types": [
+   "Grass"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 55,
+   "def": 115,
+   "spa": 100,
+   "spd": 40,
+   "spe": 60
+  },
+  "abilities": [
+   "Chlorophyll",
+   "Leaf Guard",
+   "Regenerator"
+  ],
+  "catch_rate": 45,
+  "family": 114,
+  "evolutions": [
+   {
+    "method": 23,
+    "method_name": "MOVE",
+    "param": 246,
+    "target": 465,
+    "target_name": "Tangrowth"
+   }
+  ]
+ },
+ "115": {
+  "name": "Kangaskhan",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 105,
+   "atk": 115,
+   "def": 85,
+   "spa": 40,
+   "spd": 85,
+   "spe": 80
+  },
+  "abilities": [
+   "Early Bird",
+   "Scrappy",
+   "Parental Bond"
+  ],
+  "catch_rate": 45,
+  "family": 115,
+  "evolutions": []
+ },
+ "116": {
+  "name": "Horsea",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 30,
+   "atk": 40,
+   "def": 70,
+   "spa": 70,
+   "spd": 25,
+   "spe": 60
+  },
+  "abilities": [
+   "Swift Swim",
+   "Sniper",
+   "Mega Launcher"
+  ],
+  "catch_rate": 225,
+  "family": 116,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 32,
+    "target": 117,
+    "target_name": "Seadra"
+   }
+  ]
+ },
+ "117": {
+  "name": "Seadra",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 65,
+   "def": 95,
+   "spa": 95,
+   "spd": 45,
+   "spe": 85
+  },
+  "abilities": [
+   "Poison Point",
+   "Sniper",
+   "Mega Launcher"
+  ],
+  "catch_rate": 75,
+  "family": 116,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 227,
+    "target": 230,
+    "target_name": "Kingdra"
+   }
+  ]
+ },
+ "118": {
+  "name": "Goldeen",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 67,
+   "def": 60,
+   "spa": 35,
+   "spd": 50,
+   "spe": 63
+  },
+  "abilities": [
+   "Swift Swim",
+   "Sharpness",
+   "Lightning Rod"
+  ],
+  "catch_rate": 225,
+  "family": 118,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 33,
+    "target": 119,
+    "target_name": "Seaking"
+   }
+  ]
+ },
+ "119": {
+  "name": "Seaking",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 100,
+   "atk": 102,
+   "def": 70,
+   "spa": 65,
+   "spd": 85,
+   "spe": 48
+  },
+  "abilities": [
+   "Swift Swim",
+   "Sharpness",
+   "Lightning Rod"
+  ],
+  "catch_rate": 60,
+  "family": 118,
+  "evolutions": []
+ },
+ "120": {
+  "name": "Staryu",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 30,
+   "atk": 45,
+   "def": 55,
+   "spa": 70,
+   "spd": 55,
+   "spe": 85
+  },
+  "abilities": [
+   "Illuminate",
+   "Natural Cure",
+   "Analytic"
+  ],
+  "catch_rate": 225,
+  "family": 120,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 212,
+    "target": 121,
+    "target_name": "Starmie"
+   }
+  ]
+ },
+ "121": {
+  "name": "Starmie",
+  "types": [
+   "Water",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 75,
+   "def": 85,
+   "spa": 100,
+   "spd": 85,
+   "spe": 115
+  },
+  "abilities": [
+   "Illuminate",
+   "Natural Cure",
+   "Analytic"
+  ],
+  "catch_rate": 60,
+  "family": 120,
+  "evolutions": []
+ },
+ "122": {
+  "name": "Mr. Mime",
+  "types": [
+   "Psychic",
+   "Fairy"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 45,
+   "def": 65,
+   "spa": 100,
+   "spd": 120,
+   "spe": 90
+  },
+  "abilities": [
+   "Soundproof",
+   "Filter",
+   "Technician"
+  ],
+  "catch_rate": 45,
+  "family": 439,
+  "evolutions": []
+ },
+ "123": {
+  "name": "Scyther",
+  "types": [
+   "Bug",
+   "Flying"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 110,
+   "def": 80,
+   "spa": 55,
+   "spd": 80,
+   "spe": 105
+  },
+  "abilities": [
+   "Swarm",
+   "Technician",
+   "Steadfast"
+  ],
+  "catch_rate": 45,
+  "family": 123,
+  "evolutions": [
+   {
+    "method": 6,
+    "method_name": "TRADE_ITEM",
+    "param": 441,
+    "target": 212,
+    "target_name": "Scizor"
+   },
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 795,
+    "target": 900,
+    "target_name": "Kleavor"
+   },
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 441,
+    "target": 212,
+    "target_name": "Scizor"
+   }
+  ]
+ },
+ "124": {
+  "name": "Jynx",
+  "types": [
+   "Ice",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 50,
+   "def": 35,
+   "spa": 115,
+   "spd": 95,
+   "spe": 90
+  },
+  "abilities": [
+   "Oblivious",
+   "Forewarn",
+   "Dry Skin"
+  ],
+  "catch_rate": 45,
+  "family": 238,
+  "evolutions": []
+ },
+ "125": {
+  "name": "Electabuzz",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 95,
+   "def": 57,
+   "spa": 83,
+   "spd": 85,
+   "spe": 105
+  },
+  "abilities": [
+   "Static",
+   "Vital Spirit"
+  ],
+  "catch_rate": 45,
+  "family": 239,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 230,
+    "target": 466,
+    "target_name": "Electivire"
+   }
+  ]
+ },
+ "126": {
+  "name": "Magmar",
+  "types": [
+   "Fire"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 95,
+   "def": 57,
+   "spa": 100,
+   "spd": 85,
+   "spe": 93
+  },
+  "abilities": [
+   "Flame Body",
+   "Vital Spirit"
+  ],
+  "catch_rate": 45,
+  "family": 240,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 231,
+    "target": 467,
+    "target_name": "Magmortar"
+   }
+  ]
+ },
+ "127": {
+  "name": "Pinsir",
+  "types": [
+   "Bug"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 125,
+   "def": 110,
+   "spa": 55,
+   "spd": 70,
+   "spe": 85
+  },
+  "abilities": [
+   "Hyper Cutter",
+   "Mold Breaker",
+   "Moxie"
+  ],
+  "catch_rate": 45,
+  "family": 127,
+  "evolutions": []
+ },
+ "128": {
+  "name": "Tauros",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 110,
+   "def": 95,
+   "spa": 40,
+   "spd": 70,
+   "spe": 110
+  },
+  "abilities": [
+   "Intimidate",
+   "Anger Point",
+   "Sheer Force"
+  ],
+  "catch_rate": 45,
+  "family": 128,
+  "evolutions": []
+ },
+ "129": {
+  "name": "Magikarp",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 20,
+   "atk": 10,
+   "def": 55,
+   "spa": 15,
+   "spd": 20,
+   "spe": 80
+  },
+  "abilities": [
+   "Swift Swim",
+   "Rattled"
+  ],
+  "catch_rate": 255,
+  "family": 129,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 20,
+    "target": 130,
+    "target_name": "Gyarados"
+   }
+  ]
+ },
+ "130": {
+  "name": "Gyarados",
+  "types": [
+   "Water",
+   "Flying"
+  ],
+  "base": {
+   "hp": 95,
+   "atk": 125,
+   "def": 79,
+   "spa": 60,
+   "spd": 100,
+   "spe": 81
+  },
+  "abilities": [
+   "Intimidate",
+   "Moxie"
+  ],
+  "catch_rate": 45,
+  "family": 129,
+  "evolutions": []
+ },
+ "131": {
+  "name": "Lapras",
+  "types": [
+   "Water",
+   "Ice"
+  ],
+  "base": {
+   "hp": 130,
+   "atk": 75,
+   "def": 80,
+   "spa": 95,
+   "spd": 95,
+   "spe": 60
+  },
+  "abilities": [
+   "Water Absorb",
+   "Shell Armor",
+   "Hydration"
+  ],
+  "catch_rate": 45,
+  "family": 131,
+  "evolutions": []
+ },
+ "132": {
+  "name": "Ditto",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 48,
+   "atk": 48,
+   "def": 48,
+   "spa": 48,
+   "spd": 48,
+   "spe": 48
+  },
+  "abilities": [
+   "Limber",
+   "Imposter"
+  ],
+  "catch_rate": 35,
+  "family": 132,
+  "evolutions": []
+ },
+ "133": {
+  "name": "Eevee",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 55,
+   "def": 50,
+   "spa": 45,
+   "spd": 65,
+   "spe": 55
+  },
+  "abilities": [
+   "Run Away",
+   "Adaptability",
+   "Anticipation"
+  ],
+  "catch_rate": 45,
+  "family": 133,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 213,
+    "target": 135,
+    "target_name": "Jolteon"
+   },
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 212,
+    "target": 134,
+    "target_name": "Vaporeon"
+   },
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 211,
+    "target": 136,
+    "target_name": "Flareon"
+   },
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 216,
+    "target": 196,
+    "target_name": "Espeon"
+   },
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 217,
+    "target": 197,
+    "target_name": "Umbreon"
+   },
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 214,
+    "target": 470,
+    "target_name": "Leafeon"
+   },
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 215,
+    "target": 471,
+    "target_name": "Glaceon"
+   },
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 218,
+    "target": 700,
+    "target_name": "Sylveon"
+   }
+  ]
+ },
+ "134": {
+  "name": "Vaporeon",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 135,
+   "atk": 65,
+   "def": 65,
+   "spa": 110,
+   "spd": 95,
+   "spe": 65
+  },
+  "abilities": [
+   "Water Absorb",
+   "Adaptability",
+   "Hydration"
+  ],
+  "catch_rate": 45,
+  "family": 133,
+  "evolutions": []
+ },
+ "135": {
+  "name": "Jolteon",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 95,
+   "def": 65,
+   "spa": 115,
+   "spd": 65,
+   "spe": 130
+  },
+  "abilities": [
+   "Volt Absorb",
+   "Adaptability",
+   "Athletic"
+  ],
+  "catch_rate": 45,
+  "family": 133,
+  "evolutions": []
+ },
+ "136": {
+  "name": "Flareon",
+  "types": [
+   "Fire"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 130,
+   "def": 60,
+   "spa": 95,
+   "spd": 110,
+   "spe": 65
+  },
+  "abilities": [
+   "Flash Fire",
+   "Adaptability",
+   "Athletic"
+  ],
+  "catch_rate": 45,
+  "family": 133,
+  "evolutions": []
+ },
+ "137": {
+  "name": "Porygon",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 60,
+   "def": 70,
+   "spa": 85,
+   "spd": 75,
+   "spe": 40
+  },
+  "abilities": [
+   "Trace",
+   "Download",
+   "Analytic"
+  ],
+  "catch_rate": 45,
+  "family": 137,
+  "evolutions": [
+   {
+    "method": 6,
+    "method_name": "TRADE_ITEM",
+    "param": 228,
+    "target": 233,
+    "target_name": "Porygon2"
+   },
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 228,
+    "target": 233,
+    "target_name": "Porygon2"
+   }
+  ]
+ },
+ "138": {
+  "name": "Omanyte",
+  "types": [
+   "Rock",
+   "Water"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 50,
+   "def": 100,
+   "spa": 80,
+   "spd": 55,
+   "spe": 35
+  },
+  "abilities": [
+   "Skill Link",
+   "Shell Armor",
+   "Weak Armor"
+  ],
+  "catch_rate": 45,
+  "family": 138,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 40,
+    "target": 139,
+    "target_name": "Omastar"
+   }
+  ]
+ },
+ "139": {
+  "name": "Omastar",
+  "types": [
+   "Rock",
+   "Water"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 70,
+   "def": 125,
+   "spa": 105,
+   "spd": 70,
+   "spe": 55
+  },
+  "abilities": [
+   "Skill Link",
+   "Shell Armor",
+   "Weak Armor"
+  ],
+  "catch_rate": 45,
+  "family": 138,
+  "evolutions": []
+ },
+ "140": {
+  "name": "Kabuto",
+  "types": [
+   "Rock",
+   "Water"
+  ],
+  "base": {
+   "hp": 30,
+   "atk": 80,
+   "def": 90,
+   "spa": 55,
+   "spd": 45,
+   "spe": 55
+  },
+  "abilities": [
+   "Sharpness",
+   "Battle Armor",
+   "Weak Armor"
+  ],
+  "catch_rate": 45,
+  "family": 140,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 40,
+    "target": 141,
+    "target_name": "Kabutops"
+   }
+  ]
+ },
+ "141": {
+  "name": "Kabutops",
+  "types": [
+   "Rock",
+   "Water"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 120,
+   "def": 105,
+   "spa": 60,
+   "spd": 70,
+   "spe": 80
+  },
+  "abilities": [
+   "Sharpness",
+   "Battle Armor",
+   "Weak Armor"
+  ],
+  "catch_rate": 45,
+  "family": 140,
+  "evolutions": []
+ },
+ "142": {
+  "name": "Aerodactyl",
+  "types": [
+   "Rock",
+   "Flying"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 105,
+   "def": 65,
+   "spa": 60,
+   "spd": 75,
+   "spe": 130
+  },
+  "abilities": [
+   "Rock Head",
+   "Pressure",
+   "Strong Jaw"
+  ],
+  "catch_rate": 45,
+  "family": 142,
+  "evolutions": []
+ },
+ "143": {
+  "name": "Snorlax",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 160,
+   "atk": 110,
+   "def": 65,
+   "spa": 65,
+   "spd": 110,
+   "spe": 30
+  },
+  "abilities": [
+   "Immunity",
+   "Thick Fat",
+   "Gluttony"
+  ],
+  "catch_rate": 25,
+  "family": 446,
+  "evolutions": []
+ },
+ "144": {
+  "name": "Articuno",
+  "types": [
+   "Ice",
+   "Flying"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 95,
+   "def": 100,
+   "spa": 105,
+   "spd": 125,
+   "spe": 85
+  },
+  "abilities": [
+   "Pressure",
+   "Snow Cloak"
+  ],
+  "catch_rate": 3,
+  "family": 144,
+  "evolutions": []
+ },
+ "145": {
+  "name": "Zapdos",
+  "types": [
+   "Electric",
+   "Flying"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 100,
+   "def": 85,
+   "spa": 135,
+   "spd": 90,
+   "spe": 100
+  },
+  "abilities": [
+   "Pressure",
+   "Static"
+  ],
+  "catch_rate": 3,
+  "family": 145,
+  "evolutions": []
+ },
+ "146": {
+  "name": "Moltres",
+  "types": [
+   "Fire",
+   "Flying"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 110,
+   "def": 90,
+   "spa": 135,
+   "spd": 85,
+   "spe": 90
+  },
+  "abilities": [
+   "Pressure",
+   "Flame Body"
+  ],
+  "catch_rate": 3,
+  "family": 146,
+  "evolutions": []
+ },
+ "147": {
+  "name": "Dratini",
+  "types": [
+   "Dragon"
+  ],
+  "base": {
+   "hp": 41,
+   "atk": 64,
+   "def": 45,
+   "spa": 50,
+   "spd": 50,
+   "spe": 50
+  },
+  "abilities": [
+   "Shed Skin",
+   "Marvel Scale"
+  ],
+  "catch_rate": 45,
+  "family": 147,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 30,
+    "target": 148,
+    "target_name": "Dragonair"
+   }
+  ]
+ },
+ "148": {
+  "name": "Dragonair",
+  "types": [
+   "Dragon"
+  ],
+  "base": {
+   "hp": 61,
+   "atk": 84,
+   "def": 65,
+   "spa": 84,
+   "spd": 70,
+   "spe": 76
+  },
+  "abilities": [
+   "Shed Skin",
+   "Marvel Scale"
+  ],
+  "catch_rate": 45,
+  "family": 147,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 55,
+    "target": 149,
+    "target_name": "Dragonite"
+   }
+  ]
+ },
+ "149": {
+  "name": "Dragonite",
+  "types": [
+   "Dragon",
+   "Flying"
+  ],
+  "base": {
+   "hp": 91,
+   "atk": 134,
+   "def": 95,
+   "spa": 100,
+   "spd": 100,
+   "spe": 80
+  },
+  "abilities": [
+   "Inner Focus",
+   "Multiscale"
+  ],
+  "catch_rate": 45,
+  "family": 147,
+  "evolutions": []
+ },
+ "150": {
+  "name": "Mewtwo",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 106,
+   "atk": 110,
+   "def": 90,
+   "spa": 154,
+   "spd": 90,
+   "spe": 130
+  },
+  "abilities": [
+   "Pressure",
+   "Unnerve"
+  ],
+  "catch_rate": 3,
+  "family": 150,
+  "evolutions": []
+ },
+ "151": {
+  "name": "Mew",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 100,
+   "atk": 100,
+   "def": 100,
+   "spa": 100,
+   "spd": 100,
+   "spe": 100
+  },
+  "abilities": [
+   "Soul-Heart"
+  ],
+  "catch_rate": 45,
+  "family": 151,
+  "evolutions": []
+ },
+ "152": {
+  "name": "Chikorita",
+  "types": [
+   "Grass"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 49,
+   "def": 65,
+   "spa": 49,
+   "spd": 65,
+   "spe": 45
+  },
+  "abilities": [
+   "Overgrow",
+   "Thick Fat",
+   "Triage"
+  ],
+  "catch_rate": 45,
+  "family": 152,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 16,
+    "target": 153,
+    "target_name": "Bayleef"
+   }
+  ]
+ },
+ "153": {
+  "name": "Bayleef",
+  "types": [
+   "Grass"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 62,
+   "def": 80,
+   "spa": 63,
+   "spd": 75,
+   "spe": 55
+  },
+  "abilities": [
+   "Overgrow",
+   "Thick Fat",
+   "Triage"
+  ],
+  "catch_rate": 45,
+  "family": 152,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 32,
+    "target": 154,
+    "target_name": "Meganium"
+   }
+  ]
+ },
+ "154": {
+  "name": "Meganium",
+  "types": [
+   "Grass",
+   "Fairy"
+  ],
+  "base": {
+   "hp": 100,
+   "atk": 82,
+   "def": 100,
+   "spa": 83,
+   "spd": 100,
+   "spe": 80
+  },
+  "abilities": [
+   "Overgrow",
+   "Thick Fat",
+   "Triage"
+  ],
+  "catch_rate": 45,
+  "family": 152,
+  "evolutions": []
+ },
+ "155": {
+  "name": "Cyndaquil",
+  "types": [
+   "Fire"
+  ],
+  "base": {
+   "hp": 39,
+   "atk": 52,
+   "def": 48,
+   "spa": 60,
+   "spd": 50,
+   "spe": 65
+  },
+  "abilities": [
+   "Blaze",
+   "Flash Fire",
+   "Stamina"
+  ],
+  "catch_rate": 45,
+  "family": 155,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 14,
+    "target": 156,
+    "target_name": "Quilava"
+   }
+  ]
+ },
+ "156": {
+  "name": "Quilava",
+  "types": [
+   "Fire"
+  ],
+  "base": {
+   "hp": 58,
+   "atk": 64,
+   "def": 63,
+   "spa": 80,
+   "spd": 70,
+   "spe": 80
+  },
+  "abilities": [
+   "Blaze",
+   "Flash Fire",
+   "Stamina"
+  ],
+  "catch_rate": 45,
+  "family": 155,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 36,
+    "target": 157,
+    "target_name": "Typhlosion"
+   }
+  ]
+ },
+ "157": {
+  "name": "Typhlosion",
+  "types": [
+   "Fire",
+   "Ground"
+  ],
+  "base": {
+   "hp": 83,
+   "atk": 90,
+   "def": 88,
+   "spa": 103,
+   "spd": 95,
+   "spe": 100
+  },
+  "abilities": [
+   "Blaze",
+   "Flash Fire",
+   "Stamina"
+  ],
+  "catch_rate": 45,
+  "family": 155,
+  "evolutions": []
+ },
+ "158": {
+  "name": "Totodile",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 70,
+   "def": 64,
+   "spa": 44,
+   "spd": 48,
+   "spe": 43
+  },
+  "abilities": [
+   "Torrent",
+   "Strong Jaw",
+   "Sheer Force"
+  ],
+  "catch_rate": 45,
+  "family": 158,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 18,
+    "target": 159,
+    "target_name": "Croconaw"
+   }
+  ]
+ },
+ "159": {
+  "name": "Croconaw",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 90,
+   "def": 80,
+   "spa": 59,
+   "spd": 63,
+   "spe": 58
+  },
+  "abilities": [
+   "Torrent",
+   "Strong Jaw",
+   "Sheer Force"
+  ],
+  "catch_rate": 45,
+  "family": 158,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 30,
+    "target": 160,
+    "target_name": "Feraligatr"
+   }
+  ]
+ },
+ "160": {
+  "name": "Feraligatr",
+  "types": [
+   "Water",
+   "Dark"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 121,
+   "def": 100,
+   "spa": 79,
+   "spd": 88,
+   "spe": 72
+  },
+  "abilities": [
+   "Torrent",
+   "Strong Jaw",
+   "Sheer Force"
+  ],
+  "catch_rate": 45,
+  "family": 158,
+  "evolutions": []
+ },
+ "161": {
+  "name": "Sentret",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 46,
+   "def": 34,
+   "spa": 35,
+   "spd": 45,
+   "spe": 20
+  },
+  "abilities": [
+   "Run Away",
+   "Keen Eye",
+   "Fur Coat"
+  ],
+  "catch_rate": 255,
+  "family": 161,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 15,
+    "target": 162,
+    "target_name": "Furret"
+   }
+  ]
+ },
+ "162": {
+  "name": "Furret",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 95,
+   "atk": 81,
+   "def": 69,
+   "spa": 45,
+   "spd": 70,
+   "spe": 90
+  },
+  "abilities": [
+   "Run Away",
+   "Keen Eye",
+   "Fur Coat"
+  ],
+  "catch_rate": 90,
+  "family": 161,
+  "evolutions": []
+ },
+ "163": {
+  "name": "Hoothoot",
+  "types": [
+   "Normal",
+   "Flying"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 30,
+   "def": 30,
+   "spa": 41,
+   "spd": 56,
+   "spe": 50
+  },
+  "abilities": [
+   "Analytic",
+   "Keen Eye",
+   "Tinted Lens"
+  ],
+  "catch_rate": 255,
+  "family": 163,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 20,
+    "target": 164,
+    "target_name": "Noctowl"
+   }
+  ]
+ },
+ "164": {
+  "name": "Noctowl",
+  "types": [
+   "Ghost",
+   "Flying"
+  ],
+  "base": {
+   "hp": 100,
+   "atk": 50,
+   "def": 55,
+   "spa": 86,
+   "spd": 101,
+   "spe": 65
+  },
+  "abilities": [
+   "Analytic",
+   "Keen Eye",
+   "Tinted Lens"
+  ],
+  "catch_rate": 90,
+  "family": 163,
+  "evolutions": []
+ },
+ "165": {
+  "name": "Ledyba",
+  "types": [
+   "Bug",
+   "Flying"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 40,
+   "def": 45,
+   "spa": 20,
+   "spd": 75,
+   "spe": 55
+  },
+  "abilities": [
+   "Swarm",
+   "Iron Fist",
+   "Technician"
+  ],
+  "catch_rate": 255,
+  "family": 165,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 18,
+    "target": 166,
+    "target_name": "Ledian"
+   }
+  ]
+ },
+ "166": {
+  "name": "Ledian",
+  "types": [
+   "Bug",
+   "Flying"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 75,
+   "def": 80,
+   "spa": 35,
+   "spd": 100,
+   "spe": 85
+  },
+  "abilities": [
+   "Swarm",
+   "Iron Fist",
+   "Technician"
+  ],
+  "catch_rate": 90,
+  "family": 165,
+  "evolutions": []
+ },
+ "167": {
+  "name": "Spinarak",
+  "types": [
+   "Bug",
+   "Poison"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 60,
+   "def": 40,
+   "spa": 40,
+   "spd": 40,
+   "spe": 30
+  },
+  "abilities": [
+   "Swarm",
+   "Insomnia",
+   "Sniper"
+  ],
+  "catch_rate": 255,
+  "family": 167,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 22,
+    "target": 168,
+    "target_name": "Ariados"
+   }
+  ]
+ },
+ "168": {
+  "name": "Ariados",
+  "types": [
+   "Bug",
+   "Poison"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 100,
+   "def": 70,
+   "spa": 60,
+   "spd": 70,
+   "spe": 40
+  },
+  "abilities": [
+   "Swarm",
+   "Insomnia",
+   "Sniper"
+  ],
+  "catch_rate": 90,
+  "family": 167,
+  "evolutions": []
+ },
+ "169": {
+  "name": "Crobat",
+  "types": [
+   "Poison",
+   "Flying"
+  ],
+  "base": {
+   "hp": 85,
+   "atk": 90,
+   "def": 80,
+   "spa": 70,
+   "spd": 80,
+   "spe": 130
+  },
+  "abilities": [
+   "Inner Focus",
+   "Infiltrator"
+  ],
+  "catch_rate": 90,
+  "family": 41,
+  "evolutions": []
+ },
+ "170": {
+  "name": "Chinchou",
+  "types": [
+   "Water",
+   "Electric"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 38,
+   "def": 43,
+   "spa": 61,
+   "spd": 56,
+   "spe": 57
+  },
+  "abilities": [
+   "Volt Absorb",
+   "Illuminate",
+   "Water Absorb"
+  ],
+  "catch_rate": 190,
+  "family": 170,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 27,
+    "target": 171,
+    "target_name": "Lanturn"
+   }
+  ]
+ },
+ "171": {
+  "name": "Lanturn",
+  "types": [
+   "Water",
+   "Electric"
+  ],
+  "base": {
+   "hp": 125,
+   "atk": 58,
+   "def": 63,
+   "spa": 81,
+   "spd": 76,
+   "spe": 62
+  },
+  "abilities": [
+   "Volt Absorb",
+   "Illuminate",
+   "Water Absorb"
+  ],
+  "catch_rate": 75,
+  "family": 170,
+  "evolutions": []
+ },
+ "172": {
+  "name": "Pichu",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 20,
+   "atk": 40,
+   "def": 15,
+   "spa": 35,
+   "spd": 35,
+   "spe": 60
+  },
+  "abilities": [
+   "Static",
+   "Lightning Rod"
+  ],
+  "catch_rate": 190,
+  "family": 172,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 15,
+    "target": 25,
+    "target_name": "Pikachu"
+   }
+  ]
+ },
+ "173": {
+  "name": "Cleffa",
+  "types": [
+   "Fairy"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 25,
+   "def": 28,
+   "spa": 45,
+   "spd": 55,
+   "spe": 15
+  },
+  "abilities": [
+   "Cute Charm",
+   "Magic Guard",
+   "Friend Guard"
+  ],
+  "catch_rate": 150,
+  "family": 173,
+  "evolutions": [
+   {
+    "method": 1,
+    "method_name": "FRIENDSHIP",
+    "param": 0,
+    "target": 35,
+    "target_name": "Clefairy"
+   }
+  ]
+ },
+ "174": {
+  "name": "Igglybuff",
+  "types": [
+   "Normal",
+   "Fairy"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 30,
+   "def": 20,
+   "spa": 40,
+   "spd": 20,
+   "spe": 15
+  },
+  "abilities": [
+   "Cute Charm",
+   "Competitive",
+   "Huge Power"
+  ],
+  "catch_rate": 170,
+  "family": 174,
+  "evolutions": [
+   {
+    "method": 1,
+    "method_name": "FRIENDSHIP",
+    "param": 0,
+    "target": 39,
+    "target_name": "Jigglypuff"
+   }
+  ]
+ },
+ "175": {
+  "name": "Togepi",
+  "types": [
+   "Fairy"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 20,
+   "def": 65,
+   "spa": 40,
+   "spd": 65,
+   "spe": 20
+  },
+  "abilities": [
+   "Serene Grace",
+   "Super Luck"
+  ],
+  "catch_rate": 190,
+  "family": 175,
+  "evolutions": [
+   {
+    "method": 1,
+    "method_name": "FRIENDSHIP",
+    "param": 0,
+    "target": 176,
+    "target_name": "Togetic"
+   }
+  ]
+ },
+ "176": {
+  "name": "Togetic",
+  "types": [
+   "Fairy",
+   "Flying"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 40,
+   "def": 85,
+   "spa": 80,
+   "spd": 105,
+   "spe": 40
+  },
+  "abilities": [
+   "Serene Grace",
+   "Super Luck"
+  ],
+  "catch_rate": 75,
+  "family": 175,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 218,
+    "target": 468,
+    "target_name": "Togekiss"
+   }
+  ]
+ },
+ "177": {
+  "name": "Natu",
+  "types": [
+   "Psychic",
+   "Flying"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 50,
+   "def": 45,
+   "spa": 70,
+   "spd": 45,
+   "spe": 70
+  },
+  "abilities": [
+   "Synchronize",
+   "Early Bird",
+   "Magic Bounce"
+  ],
+  "catch_rate": 190,
+  "family": 177,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 25,
+    "target": 178,
+    "target_name": "Xatu"
+   }
+  ]
+ },
+ "178": {
+  "name": "Xatu",
+  "types": [
+   "Psychic",
+   "Flying"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 75,
+   "def": 70,
+   "spa": 100,
+   "spd": 70,
+   "spe": 95
+  },
+  "abilities": [
+   "Synchronize",
+   "Early Bird",
+   "Magic Bounce"
+  ],
+  "catch_rate": 75,
+  "family": 177,
+  "evolutions": []
+ },
+ "179": {
+  "name": "Mareep",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 40,
+   "def": 40,
+   "spa": 65,
+   "spd": 45,
+   "spe": 35
+  },
+  "abilities": [
+   "Static",
+   "Dazzling"
+  ],
+  "catch_rate": 235,
+  "family": 179,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 15,
+    "target": 180,
+    "target_name": "Flaaffy"
+   }
+  ]
+ },
+ "180": {
+  "name": "Flaaffy",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 55,
+   "def": 55,
+   "spa": 80,
+   "spd": 60,
+   "spe": 45
+  },
+  "abilities": [
+   "Static",
+   "Dazzling"
+  ],
+  "catch_rate": 120,
+  "family": 179,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 30,
+    "target": 181,
+    "target_name": "Ampharos"
+   }
+  ]
+ },
+ "181": {
+  "name": "Ampharos",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 75,
+   "def": 85,
+   "spa": 115,
+   "spd": 90,
+   "spe": 55
+  },
+  "abilities": [
+   "Static",
+   "Dazzling"
+  ],
+  "catch_rate": 45,
+  "family": 179,
+  "evolutions": []
+ },
+ "182": {
+  "name": "Bellossom",
+  "types": [
+   "Grass",
+   "Fairy"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 80,
+   "def": 95,
+   "spa": 90,
+   "spd": 100,
+   "spe": 50
+  },
+  "abilities": [
+   "Chlorophyll",
+   "Healer"
+  ],
+  "catch_rate": 45,
+  "family": 43,
+  "evolutions": []
+ },
+ "183": {
+  "name": "Marill",
+  "types": [
+   "Water",
+   "Fairy"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 25,
+   "def": 50,
+   "spa": 20,
+   "spd": 50,
+   "spe": 40
+  },
+  "abilities": [
+   "Thick Fat",
+   "Huge Power",
+   "Sap Sipper"
+  ],
+  "catch_rate": 190,
+  "family": 298,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 18,
+    "target": 184,
+    "target_name": "Azumarill"
+   }
+  ]
+ },
+ "184": {
+  "name": "Azumarill",
+  "types": [
+   "Water",
+   "Fairy"
+  ],
+  "base": {
+   "hp": 100,
+   "atk": 50,
+   "def": 80,
+   "spa": 60,
+   "spd": 80,
+   "spe": 50
+  },
+  "abilities": [
+   "Thick Fat",
+   "Huge Power",
+   "Sap Sipper"
+  ],
+  "catch_rate": 75,
+  "family": 298,
+  "evolutions": []
+ },
+ "185": {
+  "name": "Sudowoodo",
+  "types": [
+   "Rock"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 100,
+   "def": 115,
+   "spa": 30,
+   "spd": 65,
+   "spe": 30
+  },
+  "abilities": [
+   "Sturdy",
+   "Rock Head",
+   "Solid Rock"
+  ],
+  "catch_rate": 65,
+  "family": 438,
+  "evolutions": []
+ },
+ "186": {
+  "name": "Politoed",
+  "types": [
+   "Water",
+   "Normal"
+  ],
+  "base": {
+   "hp": 100,
+   "atk": 75,
+   "def": 75,
+   "spa": 95,
+   "spd": 100,
+   "spe": 70
+  },
+  "abilities": [
+   "Water Absorb",
+   "Damp",
+   "Drizzle"
+  ],
+  "catch_rate": 45,
+  "family": 60,
+  "evolutions": []
+ },
+ "187": {
+  "name": "Hoppip",
+  "types": [
+   "Grass",
+   "Flying"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 35,
+   "def": 40,
+   "spa": 35,
+   "spd": 55,
+   "spe": 50
+  },
+  "abilities": [
+   "Chlorophyll",
+   "Leaf Guard",
+   "Hospitality"
+  ],
+  "catch_rate": 255,
+  "family": 187,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 18,
+    "target": 188,
+    "target_name": "Skiploom"
+   }
+  ]
+ },
+ "188": {
+  "name": "Skiploom",
+  "types": [
+   "Grass",
+   "Flying"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 45,
+   "def": 50,
+   "spa": 45,
+   "spd": 65,
+   "spe": 80
+  },
+  "abilities": [
+   "Chlorophyll",
+   "Leaf Guard",
+   "Hospitality"
+  ],
+  "catch_rate": 120,
+  "family": 187,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 27,
+    "target": 189,
+    "target_name": "Jumpluff"
+   }
+  ]
+ },
+ "189": {
+  "name": "Jumpluff",
+  "types": [
+   "Grass",
+   "Flying"
+  ],
+  "base": {
+   "hp": 85,
+   "atk": 55,
+   "def": 85,
+   "spa": 55,
+   "spd": 100,
+   "spe": 100
+  },
+  "abilities": [
+   "Chlorophyll",
+   "Leaf Guard",
+   "Hospitality"
+  ],
+  "catch_rate": 45,
+  "family": 187,
+  "evolutions": []
+ },
+ "190": {
+  "name": "Aipom",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 70,
+   "def": 55,
+   "spa": 40,
+   "spd": 55,
+   "spe": 85
+  },
+  "abilities": [
+   "Technician",
+   "Pickup",
+   "Skill Link"
+  ],
+  "catch_rate": 45,
+  "family": 190,
+  "evolutions": [
+   {
+    "method": 23,
+    "method_name": "MOVE",
+    "param": 458,
+    "target": 424,
+    "target_name": "Ambipom"
+   }
+  ]
+ },
+ "191": {
+  "name": "Sunkern",
+  "types": [
+   "Grass"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 30,
+   "def": 40,
+   "spa": 30,
+   "spd": 40,
+   "spe": 30
+  },
+  "abilities": [
+   "Chlorophyll",
+   "Solar Power",
+   "Drought"
+  ],
+  "catch_rate": 235,
+  "family": 191,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 216,
+    "target": 192,
+    "target_name": "Sunflora"
+   }
+  ]
+ },
+ "192": {
+  "name": "Sunflora",
+  "types": [
+   "Grass",
+   "Fire"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 55,
+   "def": 55,
+   "spa": 115,
+   "spd": 85,
+   "spe": 30
+  },
+  "abilities": [
+   "Chlorophyll",
+   "Solar Power",
+   "Drought"
+  ],
+  "catch_rate": 120,
+  "family": 191,
+  "evolutions": []
+ },
+ "193": {
+  "name": "Yanma",
+  "types": [
+   "Bug",
+   "Flying"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 65,
+   "def": 45,
+   "spa": 80,
+   "spd": 45,
+   "spe": 95
+  },
+  "abilities": [
+   "Speed Boost",
+   "Compound Eyes",
+   "Wind Rider"
+  ],
+  "catch_rate": 75,
+  "family": 193,
+  "evolutions": [
+   {
+    "method": 23,
+    "method_name": "MOVE",
+    "param": 246,
+    "target": 469,
+    "target_name": "Yanmega"
+   }
+  ]
+ },
+ "194": {
+  "name": "Wooper",
+  "types": [
+   "Water",
+   "Ground"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 45,
+   "def": 45,
+   "spa": 25,
+   "spd": 25,
+   "spe": 15
+  },
+  "abilities": [
+   "Damp",
+   "Water Absorb",
+   "Unaware"
+  ],
+  "catch_rate": 255,
+  "family": 194,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 20,
+    "target": 195,
+    "target_name": "Quagsire"
+   }
+  ]
+ },
+ "195": {
+  "name": "Quagsire",
+  "types": [
+   "Water",
+   "Ground"
+  ],
+  "base": {
+   "hp": 115,
+   "atk": 85,
+   "def": 85,
+   "spa": 65,
+   "spd": 65,
+   "spe": 35
+  },
+  "abilities": [
+   "Damp",
+   "Water Absorb",
+   "Unaware"
+  ],
+  "catch_rate": 90,
+  "family": 194,
+  "evolutions": []
+ },
+ "196": {
+  "name": "Espeon",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 65,
+   "def": 60,
+   "spa": 130,
+   "spd": 95,
+   "spe": 110
+  },
+  "abilities": [
+   "Synchronize",
+   "Adaptability",
+   "Magic Bounce"
+  ],
+  "catch_rate": 45,
+  "family": 133,
+  "evolutions": []
+ },
+ "197": {
+  "name": "Umbreon",
+  "types": [
+   "Dark"
+  ],
+  "base": {
+   "hp": 95,
+   "atk": 70,
+   "def": 110,
+   "spa": 65,
+   "spd": 130,
+   "spe": 65
+  },
+  "abilities": [
+   "Synchronize",
+   "Adaptability",
+   "Inner Focus"
+  ],
+  "catch_rate": 45,
+  "family": 133,
+  "evolutions": []
+ },
+ "198": {
+  "name": "Murkrow",
+  "types": [
+   "Dark",
+   "Flying"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 85,
+   "def": 42,
+   "spa": 85,
+   "spd": 42,
+   "spe": 91
+  },
+  "abilities": [
+   "Insomnia",
+   "Super Luck",
+   "Prankster"
+  ],
+  "catch_rate": 30,
+  "family": 198,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 219,
+    "target": 430,
+    "target_name": "Honchkrow"
+   }
+  ]
+ },
+ "199": {
+  "name": "Slowking",
+  "types": [
+   "Water",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 105,
+   "atk": 75,
+   "def": 80,
+   "spa": 100,
+   "spd": 110,
+   "spe": 30
+  },
+  "abilities": [
+   "Oblivious",
+   "Own Tempo",
+   "Regenerator"
+  ],
+  "catch_rate": 70,
+  "family": 79,
+  "evolutions": []
+ },
+ "200": {
+  "name": "Misdreavus",
+  "types": [
+   "Ghost"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 60,
+   "def": 60,
+   "spa": 85,
+   "spd": 85,
+   "spe": 85
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 45,
+  "family": 200,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 219,
+    "target": 429,
+    "target_name": "Mismagius"
+   }
+  ]
+ },
+ "201": {
+  "name": "Unown",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 58,
+   "atk": 82,
+   "def": 58,
+   "spa": 82,
+   "spd": 58,
+   "spe": 58
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 225,
+  "family": 201,
+  "evolutions": []
+ },
+ "202": {
+  "name": "Wobbuffet",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 190,
+   "atk": 33,
+   "def": 58,
+   "spa": 33,
+   "spd": 58,
+   "spe": 33
+  },
+  "abilities": [
+   "Shadow Tag",
+   "Telepathy"
+  ],
+  "catch_rate": 45,
+  "family": 360,
+  "evolutions": []
+ },
+ "203": {
+  "name": "Girafarig",
+  "types": [
+   "Normal",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 80,
+   "def": 65,
+   "spa": 90,
+   "spd": 65,
+   "spe": 85
+  },
+  "abilities": [
+   "Inner Focus",
+   "Early Bird",
+   "Sap Sipper"
+  ],
+  "catch_rate": 60,
+  "family": 203,
+  "evolutions": [
+   {
+    "method": 23,
+    "method_name": "MOVE",
+    "param": 814,
+    "target": 1372,
+    "target_name": "Farigiraf"
+   }
+  ]
+ },
+ "204": {
+  "name": "Pineco",
+  "types": [
+   "Bug"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 65,
+   "def": 90,
+   "spa": 35,
+   "spd": 35,
+   "spe": 15
+  },
+  "abilities": [
+   "Sturdy",
+   "Overcoat"
+  ],
+  "catch_rate": 190,
+  "family": 204,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 29,
+    "target": 205,
+    "target_name": "Forretress"
+   }
+  ]
+ },
+ "205": {
+  "name": "Forretress",
+  "types": [
+   "Bug",
+   "Steel"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 90,
+   "def": 140,
+   "spa": 60,
+   "spd": 60,
+   "spe": 40
+  },
+  "abilities": [
+   "Sturdy",
+   "Overcoat"
+  ],
+  "catch_rate": 75,
+  "family": 204,
+  "evolutions": []
+ },
+ "206": {
+  "name": "Dunsparce",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 100,
+   "atk": 70,
+   "def": 70,
+   "spa": 65,
+   "spd": 65,
+   "spe": 45
+  },
+  "abilities": [
+   "Serene Grace",
+   "Run Away",
+   "Earth Eater"
+  ],
+  "catch_rate": 190,
+  "family": 206,
+  "evolutions": [
+   {
+    "method": 43,
+    "method_name": "UNKNOWN_43",
+    "param": 813,
+    "target": 1373,
+    "target_name": "Dudunsparce"
+   },
+   {
+    "method": 44,
+    "method_name": "UNKNOWN_44",
+    "param": 813,
+    "target": 1374,
+    "target_name": "Dudunsparce"
+   }
+  ]
+ },
+ "207": {
+  "name": "Gligar",
+  "types": [
+   "Ground",
+   "Flying"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 75,
+   "def": 105,
+   "spa": 35,
+   "spd": 70,
+   "spe": 60
+  },
+  "abilities": [
+   "Hyper Cutter",
+   "Sand Veil",
+   "Immunity"
+  ],
+  "catch_rate": 60,
+  "family": 207,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 493,
+    "target": 472,
+    "target_name": "Gliscor"
+   }
+  ]
+ },
+ "208": {
+  "name": "Steelix",
+  "types": [
+   "Steel",
+   "Ground"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 85,
+   "def": 200,
+   "spa": 55,
+   "spd": 65,
+   "spe": 30
+  },
+  "abilities": [
+   "Rock Head",
+   "Sturdy",
+   "Strong Jaw"
+  ],
+  "catch_rate": 25,
+  "family": 95,
+  "evolutions": []
+ },
+ "209": {
+  "name": "Snubbull",
+  "types": [
+   "Fairy"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 80,
+   "def": 60,
+   "spa": 40,
+   "spd": 40,
+   "spe": 30
+  },
+  "abilities": [
+   "Intimidate",
+   "Strong Jaw",
+   "Gorilla Tactics"
+  ],
+  "catch_rate": 190,
+  "family": 209,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 23,
+    "target": 210,
+    "target_name": "Granbull"
+   }
+  ]
+ },
+ "210": {
+  "name": "Granbull",
+  "types": [
+   "Fairy",
+   "Fighting"
+  ],
+  "base": {
+   "hp": 95,
+   "atk": 120,
+   "def": 85,
+   "spa": 60,
+   "spd": 60,
+   "spe": 45
+  },
+  "abilities": [
+   "Intimidate",
+   "Strong Jaw",
+   "Gorilla Tactics"
+  ],
+  "catch_rate": 75,
+  "family": 209,
+  "evolutions": []
+ },
+ "211": {
+  "name": "Qwilfish",
+  "types": [
+   "Water",
+   "Poison"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 95,
+   "def": 90,
+   "spa": 55,
+   "spd": 65,
+   "spe": 75
+  },
+  "abilities": [
+   "Poison Point",
+   "Rough Skin",
+   "Intimidate"
+  ],
+  "catch_rate": 45,
+  "family": 211,
+  "evolutions": []
+ },
+ "212": {
+  "name": "Scizor",
+  "types": [
+   "Bug",
+   "Steel"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 130,
+   "def": 100,
+   "spa": 55,
+   "spd": 80,
+   "spe": 65
+  },
+  "abilities": [
+   "Swarm",
+   "Technician",
+   "Light Metal"
+  ],
+  "catch_rate": 25,
+  "family": 123,
+  "evolutions": []
+ },
+ "213": {
+  "name": "Shuckle",
+  "types": [
+   "Bug",
+   "Rock"
+  ],
+  "base": {
+   "hp": 20,
+   "atk": 20,
+   "def": 230,
+   "spa": 20,
+   "spd": 230,
+   "spe": 5
+  },
+  "abilities": [
+   "Sturdy",
+   "Gluttony",
+   "Contrary"
+  ],
+  "catch_rate": 190,
+  "family": 213,
+  "evolutions": []
+ },
+ "214": {
+  "name": "Heracross",
+  "types": [
+   "Bug",
+   "Fighting"
+  ],
+  "base": {
+   "hp": 85,
+   "atk": 125,
+   "def": 95,
+   "spa": 40,
+   "spd": 95,
+   "spe": 80
+  },
+  "abilities": [
+   "Swarm",
+   "Guts",
+   "Moxie"
+  ],
+  "catch_rate": 45,
+  "family": 214,
+  "evolutions": []
+ },
+ "215": {
+  "name": "Sneasel",
+  "types": [
+   "Dark",
+   "Ice"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 95,
+   "def": 55,
+   "spa": 35,
+   "spd": 75,
+   "spe": 115
+  },
+  "abilities": [
+   "Inner Focus",
+   "Keen Eye",
+   "Pickpocket"
+  ],
+  "catch_rate": 60,
+  "family": 215,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 492,
+    "target": 461,
+    "target_name": "Weavile"
+   }
+  ]
+ },
+ "216": {
+  "name": "Teddiursa",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 80,
+   "def": 50,
+   "spa": 50,
+   "spd": 50,
+   "spe": 40
+  },
+  "abilities": [
+   "Pickup",
+   "Quick Feet",
+   "Honey Gather"
+  ],
+  "catch_rate": 120,
+  "family": 216,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 30,
+    "target": 217,
+    "target_name": "Ursaring"
+   }
+  ]
+ },
+ "217": {
+  "name": "Ursaring",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 130,
+   "def": 75,
+   "spa": 75,
+   "spd": 75,
+   "spe": 55
+  },
+  "abilities": [
+   "Guts",
+   "Quick Feet",
+   "Unnerve"
+  ],
+  "catch_rate": 60,
+  "family": 216,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 797,
+    "target": 901,
+    "target_name": "Ursaluna"
+   }
+  ]
+ },
+ "218": {
+  "name": "Slugma",
+  "types": [
+   "Fire"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 40,
+   "def": 45,
+   "spa": 75,
+   "spd": 45,
+   "spe": 20
+  },
+  "abilities": [
+   "Magma Armor",
+   "Flame Body",
+   "Weak Armor"
+  ],
+  "catch_rate": 190,
+  "family": 218,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 38,
+    "target": 219,
+    "target_name": "Magcargo"
+   }
+  ]
+ },
+ "219": {
+  "name": "Magcargo",
+  "types": [
+   "Fire",
+   "Rock"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 50,
+   "def": 120,
+   "spa": 90,
+   "spd": 120,
+   "spe": 15
+  },
+  "abilities": [
+   "Rocky Payload",
+   "Flame Body",
+   "Weak Armor"
+  ],
+  "catch_rate": 75,
+  "family": 218,
+  "evolutions": []
+ },
+ "220": {
+  "name": "Swinub",
+  "types": [
+   "Ice",
+   "Ground"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 50,
+   "def": 40,
+   "spa": 30,
+   "spd": 30,
+   "spe": 50
+  },
+  "abilities": [
+   "Oblivious",
+   "Thick Fat",
+   "Fur Coat"
+  ],
+  "catch_rate": 225,
+  "family": 220,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 28,
+    "target": 221,
+    "target_name": "Piloswine"
+   }
+  ]
+ },
+ "221": {
+  "name": "Piloswine",
+  "types": [
+   "Ice",
+   "Ground"
+  ],
+  "base": {
+   "hp": 110,
+   "atk": 100,
+   "def": 80,
+   "spa": 60,
+   "spd": 60,
+   "spe": 50
+  },
+  "abilities": [
+   "Oblivious",
+   "Thick Fat",
+   "Fur Coat"
+  ],
+  "catch_rate": 75,
+  "family": 220,
+  "evolutions": [
+   {
+    "method": 23,
+    "method_name": "MOVE",
+    "param": 246,
+    "target": 473,
+    "target_name": "Mamoswine"
+   }
+  ]
+ },
+ "222": {
+  "name": "Corsola",
+  "types": [
+   "Water",
+   "Rock"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 55,
+   "def": 95,
+   "spa": 65,
+   "spd": 95,
+   "spe": 35
+  },
+  "abilities": [
+   "Skill Link",
+   "Natural Cure",
+   "Regenerator"
+  ],
+  "catch_rate": 60,
+  "family": 222,
+  "evolutions": []
+ },
+ "223": {
+  "name": "Remoraid",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 55,
+   "def": 35,
+   "spa": 80,
+   "spd": 35,
+   "spe": 65
+  },
+  "abilities": [
+   "Mega Launcher",
+   "Sniper",
+   "Moody"
+  ],
+  "catch_rate": 190,
+  "family": 223,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 27,
+    "target": 224,
+    "target_name": "Octillery"
+   }
+  ]
+ },
+ "224": {
+  "name": "Octillery",
+  "types": [
+   "Water",
+   "Fire"
+  ],
+  "base": {
+   "hp": 110,
+   "atk": 95,
+   "def": 75,
+   "spa": 100,
+   "spd": 75,
+   "spe": 40
+  },
+  "abilities": [
+   "Mega Launcher",
+   "Sniper",
+   "Moody"
+  ],
+  "catch_rate": 75,
+  "family": 223,
+  "evolutions": []
+ },
+ "225": {
+  "name": "Delibird",
+  "types": [
+   "Ice",
+   "Flying"
+  ],
+  "base": {
+   "hp": 85,
+   "atk": 80,
+   "def": 45,
+   "spa": 80,
+   "spd": 45,
+   "spe": 75
+  },
+  "abilities": [
+   "Vital Spirit",
+   "Hustle",
+   "Insomnia"
+  ],
+  "catch_rate": 45,
+  "family": 225,
+  "evolutions": []
+ },
+ "226": {
+  "name": "Mantine",
+  "types": [
+   "Water",
+   "Flying"
+  ],
+  "base": {
+   "hp": 95,
+   "atk": 40,
+   "def": 70,
+   "spa": 80,
+   "spd": 140,
+   "spe": 70
+  },
+  "abilities": [
+   "Swift Swim",
+   "Water Absorb",
+   "Water Veil"
+  ],
+  "catch_rate": 25,
+  "family": 458,
+  "evolutions": []
+ },
+ "227": {
+  "name": "Skarmory",
+  "types": [
+   "Steel",
+   "Flying"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 90,
+   "def": 140,
+   "spa": 40,
+   "spd": 70,
+   "spe": 70
+  },
+  "abilities": [
+   "Gale Wings",
+   "Sturdy",
+   "Weak Armor"
+  ],
+  "catch_rate": 25,
+  "family": 227,
+  "evolutions": []
+ },
+ "228": {
+  "name": "Houndour",
+  "types": [
+   "Dark",
+   "Fire"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 60,
+   "def": 30,
+   "spa": 80,
+   "spd": 50,
+   "spe": 70
+  },
+  "abilities": [
+   "Unnerve",
+   "Flash Fire",
+   "Dark Aura"
+  ],
+  "catch_rate": 120,
+  "family": 228,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 24,
+    "target": 229,
+    "target_name": "Houndoom"
+   }
+  ]
+ },
+ "229": {
+  "name": "Houndoom",
+  "types": [
+   "Dark",
+   "Fire"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 90,
+   "def": 50,
+   "spa": 110,
+   "spd": 80,
+   "spe": 100
+  },
+  "abilities": [
+   "Unnerve",
+   "Flash Fire",
+   "Dark Aura"
+  ],
+  "catch_rate": 45,
+  "family": 228,
+  "evolutions": []
+ },
+ "230": {
+  "name": "Kingdra",
+  "types": [
+   "Water",
+   "Dragon"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 85,
+   "def": 95,
+   "spa": 110,
+   "spd": 95,
+   "spe": 75
+  },
+  "abilities": [
+   "Swift Swim",
+   "Sniper",
+   "Mega Launcher"
+  ],
+  "catch_rate": 45,
+  "family": 116,
+  "evolutions": []
+ },
+ "231": {
+  "name": "Phanpy",
+  "types": [
+   "Ground"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 60,
+   "def": 65,
+   "spa": 40,
+   "spd": 50,
+   "spe": 40
+  },
+  "abilities": [
+   "Pickup",
+   "Stamina",
+   "Sand Veil"
+  ],
+  "catch_rate": 120,
+  "family": 231,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 25,
+    "target": 232,
+    "target_name": "Donphan"
+   }
+  ]
+ },
+ "232": {
+  "name": "Donphan",
+  "types": [
+   "Ground"
+  ],
+  "base": {
+   "hp": 110,
+   "atk": 120,
+   "def": 120,
+   "spa": 60,
+   "spd": 60,
+   "spe": 50
+  },
+  "abilities": [
+   "Sturdy",
+   "Stamina",
+   "Sand Veil"
+  ],
+  "catch_rate": 60,
+  "family": 231,
+  "evolutions": []
+ },
+ "233": {
+  "name": "Porygon2",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 85,
+   "atk": 80,
+   "def": 90,
+   "spa": 105,
+   "spd": 95,
+   "spe": 60
+  },
+  "abilities": [
+   "Trace",
+   "Download",
+   "Analytic"
+  ],
+  "catch_rate": 45,
+  "family": 137,
+  "evolutions": [
+   {
+    "method": 6,
+    "method_name": "TRADE_ITEM",
+    "param": 232,
+    "target": 474,
+    "target_name": "Porygon-Z"
+   },
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 232,
+    "target": 474,
+    "target_name": "Porygon-Z"
+   }
+  ]
+ },
+ "234": {
+  "name": "Stantler",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 73,
+   "atk": 85,
+   "def": 62,
+   "spa": 95,
+   "spd": 65,
+   "spe": 85
+  },
+  "abilities": [
+   "Intimidate",
+   "Sap Sipper",
+   "Frisk"
+  ],
+  "catch_rate": 45,
+  "family": 234,
+  "evolutions": [
+   {
+    "method": 47,
+    "method_name": "UNKNOWN_47",
+    "param": 756,
+    "target": 899,
+    "target_name": "Wyrdeer"
+   }
+  ]
+ },
+ "235": {
+  "name": "Smeargle",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 85,
+   "atk": 60,
+   "def": 50,
+   "spa": 60,
+   "spd": 60,
+   "spe": 65
+  },
+  "abilities": [
+   "Own Tempo",
+   "Technician",
+   "Moody"
+  ],
+  "catch_rate": 45,
+  "family": 235,
+  "evolutions": []
+ },
+ "236": {
+  "name": "Tyrogue",
+  "types": [
+   "Fighting"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 45,
+   "def": 45,
+   "spa": 35,
+   "spd": 35,
+   "spe": 35
+  },
+  "abilities": [
+   "Guts",
+   "Steadfast",
+   "Vital Spirit"
+  ],
+  "catch_rate": 75,
+  "family": 236,
+  "evolutions": [
+   {
+    "method": 10,
+    "method_name": "LEVEL_ATK_LT_DEF",
+    "param": 20,
+    "target": 107,
+    "target_name": "Hitmonchan"
+   },
+   {
+    "method": 8,
+    "method_name": "LEVEL_ATK_GT_DEF",
+    "param": 20,
+    "target": 106,
+    "target_name": "Hitmonlee"
+   },
+   {
+    "method": 9,
+    "method_name": "LEVEL_ATK_EQ_DEF",
+    "param": 20,
+    "target": 237,
+    "target_name": "Hitmontop"
+   }
+  ]
+ },
+ "237": {
+  "name": "Hitmontop",
+  "types": [
+   "Fighting"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 95,
+   "def": 95,
+   "spa": 35,
+   "spd": 110,
+   "spe": 70
+  },
+  "abilities": [
+   "Intimidate",
+   "Technician",
+   "Steadfast"
+  ],
+  "catch_rate": 45,
+  "family": 236,
+  "evolutions": []
+ },
+ "238": {
+  "name": "Smoochum",
+  "types": [
+   "Ice",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 30,
+   "def": 15,
+   "spa": 85,
+   "spd": 65,
+   "spe": 65
+  },
+  "abilities": [
+   "Oblivious",
+   "Forewarn",
+   "Hydration"
+  ],
+  "catch_rate": 45,
+  "family": 238,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 30,
+    "target": 124,
+    "target_name": "Jynx"
+   }
+  ]
+ },
+ "239": {
+  "name": "Elekid",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 63,
+   "def": 37,
+   "spa": 65,
+   "spd": 55,
+   "spe": 95
+  },
+  "abilities": [
+   "Static",
+   "Vital Spirit"
+  ],
+  "catch_rate": 45,
+  "family": 239,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 30,
+    "target": 125,
+    "target_name": "Electabuzz"
+   }
+  ]
+ },
+ "240": {
+  "name": "Magby",
+  "types": [
+   "Fire"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 75,
+   "def": 37,
+   "spa": 70,
+   "spd": 55,
+   "spe": 83
+  },
+  "abilities": [
+   "Flame Body",
+   "Vital Spirit"
+  ],
+  "catch_rate": 45,
+  "family": 240,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 30,
+    "target": 126,
+    "target_name": "Magmar"
+   }
+  ]
+ },
+ "241": {
+  "name": "Miltank",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 95,
+   "atk": 80,
+   "def": 105,
+   "spa": 40,
+   "spd": 70,
+   "spe": 100
+  },
+  "abilities": [
+   "Thick Fat",
+   "Scrappy",
+   "Sap Sipper"
+  ],
+  "catch_rate": 45,
+  "family": 241,
+  "evolutions": []
+ },
+ "242": {
+  "name": "Blissey",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 255,
+   "atk": 10,
+   "def": 10,
+   "spa": 75,
+   "spd": 135,
+   "spe": 55
+  },
+  "abilities": [
+   "Natural Cure",
+   "Serene Grace",
+   "Healer"
+  ],
+  "catch_rate": 30,
+  "family": 440,
+  "evolutions": []
+ },
+ "243": {
+  "name": "Raikou",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 85,
+   "def": 75,
+   "spa": 115,
+   "spd": 100,
+   "spe": 115
+  },
+  "abilities": [
+   "Pressure",
+   "Inner Focus"
+  ],
+  "catch_rate": 3,
+  "family": 243,
+  "evolutions": []
+ },
+ "244": {
+  "name": "Entei",
+  "types": [
+   "Fire"
+  ],
+  "base": {
+   "hp": 115,
+   "atk": 115,
+   "def": 85,
+   "spa": 90,
+   "spd": 75,
+   "spe": 100
+  },
+  "abilities": [
+   "Pressure",
+   "Inner Focus"
+  ],
+  "catch_rate": 3,
+  "family": 244,
+  "evolutions": []
+ },
+ "245": {
+  "name": "Suicune",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 100,
+   "atk": 75,
+   "def": 115,
+   "spa": 90,
+   "spd": 115,
+   "spe": 85
+  },
+  "abilities": [
+   "Pressure",
+   "Inner Focus"
+  ],
+  "catch_rate": 3,
+  "family": 245,
+  "evolutions": []
+ },
+ "246": {
+  "name": "Larvitar",
+  "types": [
+   "Rock",
+   "Ground"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 64,
+   "def": 50,
+   "spa": 45,
+   "spd": 50,
+   "spe": 41
+  },
+  "abilities": [
+   "Guts",
+   "Earth Eater"
+  ],
+  "catch_rate": 45,
+  "family": 246,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 30,
+    "target": 247,
+    "target_name": "Pupitar"
+   }
+  ]
+ },
+ "247": {
+  "name": "Pupitar",
+  "types": [
+   "Rock",
+   "Ground"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 84,
+   "def": 70,
+   "spa": 65,
+   "spd": 70,
+   "spe": 51
+  },
+  "abilities": [
+   "Shed Skin",
+   "Earth Eater"
+  ],
+  "catch_rate": 45,
+  "family": 246,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 55,
+    "target": 248,
+    "target_name": "Tyranitar"
+   }
+  ]
+ },
+ "248": {
+  "name": "Tyranitar",
+  "types": [
+   "Rock",
+   "Dark"
+  ],
+  "base": {
+   "hp": 100,
+   "atk": 134,
+   "def": 110,
+   "spa": 95,
+   "spd": 100,
+   "spe": 61
+  },
+  "abilities": [
+   "Sand Stream",
+   "Earth Eater"
+  ],
+  "catch_rate": 45,
+  "family": 246,
+  "evolutions": []
+ },
+ "249": {
+  "name": "Lugia",
+  "types": [
+   "Psychic",
+   "Flying"
+  ],
+  "base": {
+   "hp": 106,
+   "atk": 90,
+   "def": 130,
+   "spa": 90,
+   "spd": 154,
+   "spe": 110
+  },
+  "abilities": [
+   "Water Power",
+   "Multiscale"
+  ],
+  "catch_rate": 3,
+  "family": 249,
+  "evolutions": []
+ },
+ "250": {
+  "name": "Ho-Oh",
+  "types": [
+   "Fire",
+   "Flying"
+  ],
+  "base": {
+   "hp": 106,
+   "atk": 130,
+   "def": 90,
+   "spa": 110,
+   "spd": 154,
+   "spe": 90
+  },
+  "abilities": [
+   "Soul-Heart",
+   "Regenerator"
+  ],
+  "catch_rate": 3,
+  "family": 250,
+  "evolutions": []
+ },
+ "251": {
+  "name": "Celebi",
+  "types": [
+   "Psychic",
+   "Grass"
+  ],
+  "base": {
+   "hp": 100,
+   "atk": 100,
+   "def": 100,
+   "spa": 100,
+   "spd": 100,
+   "spe": 100
+  },
+  "abilities": [
+   "Natural Cure",
+   "Regenerator"
+  ],
+  "catch_rate": 45,
+  "family": 251,
+  "evolutions": []
+ },
+ "252": {
+  "name": "Treecko",
+  "types": [
+   "Grass"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 65,
+   "def": 35,
+   "spa": 45,
+   "spd": 55,
+   "spe": 70
+  },
+  "abilities": [
+   "Overgrow",
+   "Unburden",
+   "Sharpness"
+  ],
+  "catch_rate": 45,
+  "family": 252,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 16,
+    "target": 253,
+    "target_name": "Grovyle"
+   }
+  ]
+ },
+ "253": {
+  "name": "Grovyle",
+  "types": [
+   "Grass",
+   "Dragon"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 85,
+   "def": 45,
+   "spa": 65,
+   "spd": 65,
+   "spe": 95
+  },
+  "abilities": [
+   "Overgrow",
+   "Unburden",
+   "Sharpness"
+  ],
+  "catch_rate": 45,
+  "family": 252,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 36,
+    "target": 254,
+    "target_name": "Sceptile"
+   }
+  ]
+ },
+ "254": {
+  "name": "Sceptile",
+  "types": [
+   "Grass",
+   "Dragon"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 110,
+   "def": 65,
+   "spa": 85,
+   "spd": 85,
+   "spe": 115
+  },
+  "abilities": [
+   "Overgrow",
+   "Unburden",
+   "Sharpness"
+  ],
+  "catch_rate": 45,
+  "family": 252,
+  "evolutions": []
+ },
+ "255": {
+  "name": "Torchic",
+  "types": [
+   "Fire"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 60,
+   "def": 40,
+   "spa": 70,
+   "spd": 50,
+   "spe": 45
+  },
+  "abilities": [
+   "Blaze",
+   "Defiant",
+   "Speed Boost"
+  ],
+  "catch_rate": 45,
+  "family": 255,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 16,
+    "target": 256,
+    "target_name": "Combusken"
+   }
+  ]
+ },
+ "256": {
+  "name": "Combusken",
+  "types": [
+   "Fire",
+   "Fighting"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 85,
+   "def": 60,
+   "spa": 85,
+   "spd": 60,
+   "spe": 55
+  },
+  "abilities": [
+   "Blaze",
+   "Defiant",
+   "Speed Boost"
+  ],
+  "catch_rate": 45,
+  "family": 255,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 36,
+    "target": 257,
+    "target_name": "Blaziken"
+   }
+  ]
+ },
+ "257": {
+  "name": "Blaziken",
+  "types": [
+   "Fire",
+   "Fighting"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 120,
+   "def": 70,
+   "spa": 110,
+   "spd": 70,
+   "spe": 80
+  },
+  "abilities": [
+   "Blaze",
+   "Defiant",
+   "Athletic"
+  ],
+  "catch_rate": 45,
+  "family": 255,
+  "evolutions": []
+ },
+ "258": {
+  "name": "Mudkip",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 70,
+   "def": 50,
+   "spa": 50,
+   "spd": 50,
+   "spe": 40
+  },
+  "abilities": [
+   "Torrent",
+   "Damp",
+   "Water Compaction"
+  ],
+  "catch_rate": 45,
+  "family": 258,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 16,
+    "target": 259,
+    "target_name": "Marshtomp"
+   }
+  ]
+ },
+ "259": {
+  "name": "Marshtomp",
+  "types": [
+   "Water",
+   "Ground"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 85,
+   "def": 70,
+   "spa": 60,
+   "spd": 70,
+   "spe": 50
+  },
+  "abilities": [
+   "Torrent",
+   "Damp",
+   "Water Compaction"
+  ],
+  "catch_rate": 45,
+  "family": 258,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 36,
+    "target": 260,
+    "target_name": "Swampert"
+   }
+  ]
+ },
+ "260": {
+  "name": "Swampert",
+  "types": [
+   "Water",
+   "Ground"
+  ],
+  "base": {
+   "hp": 100,
+   "atk": 110,
+   "def": 90,
+   "spa": 85,
+   "spd": 90,
+   "spe": 60
+  },
+  "abilities": [
+   "Torrent",
+   "Damp",
+   "Water Compaction"
+  ],
+  "catch_rate": 45,
+  "family": 258,
+  "evolutions": []
+ },
+ "261": {
+  "name": "Poochyena",
+  "types": [
+   "Dark"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 55,
+   "def": 35,
+   "spa": 30,
+   "spd": 30,
+   "spe": 35
+  },
+  "abilities": [
+   "Run Away",
+   "Quick Feet",
+   "Moxie"
+  ],
+  "catch_rate": 255,
+  "family": 261,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 18,
+    "target": 262,
+    "target_name": "Mightyena"
+   }
+  ]
+ },
+ "262": {
+  "name": "Mightyena",
+  "types": [
+   "Dark"
+  ],
+  "base": {
+   "hp": 76,
+   "atk": 100,
+   "def": 70,
+   "spa": 60,
+   "spd": 60,
+   "spe": 74
+  },
+  "abilities": [
+   "Intimidate",
+   "Quick Feet",
+   "Moxie"
+  ],
+  "catch_rate": 127,
+  "family": 261,
+  "evolutions": []
+ },
+ "263": {
+  "name": "Zigzagoon",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 38,
+   "atk": 30,
+   "def": 41,
+   "spa": 30,
+   "spd": 41,
+   "spe": 60
+  },
+  "abilities": [
+   "Pickup",
+   "Gluttony",
+   "Quick Feet"
+  ],
+  "catch_rate": 255,
+  "family": 263,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 20,
+    "target": 264,
+    "target_name": "Linoone"
+   }
+  ]
+ },
+ "264": {
+  "name": "Linoone",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 78,
+   "atk": 75,
+   "def": 61,
+   "spa": 50,
+   "spd": 66,
+   "spe": 100
+  },
+  "abilities": [
+   "Pickup",
+   "Gluttony",
+   "Quick Feet"
+  ],
+  "catch_rate": 90,
+  "family": 263,
+  "evolutions": []
+ },
+ "265": {
+  "name": "Wurmple",
+  "types": [
+   "Bug"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 45,
+   "def": 35,
+   "spa": 20,
+   "spd": 30,
+   "spe": 20
+  },
+  "abilities": [
+   "Shield Dust",
+   "Run Away"
+  ],
+  "catch_rate": 255,
+  "family": 265,
+  "evolutions": [
+   {
+    "method": 11,
+    "method_name": "LEVEL_SILCOON",
+    "param": 7,
+    "target": 266,
+    "target_name": "Silcoon"
+   },
+   {
+    "method": 12,
+    "method_name": "LEVEL_CASCOON",
+    "param": 7,
+    "target": 268,
+    "target_name": "Cascoon"
+   }
+  ]
+ },
+ "266": {
+  "name": "Silcoon",
+  "types": [
+   "Bug"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 35,
+   "def": 55,
+   "spa": 25,
+   "spd": 25,
+   "spe": 15
+  },
+  "abilities": [
+   "Shed Skin"
+  ],
+  "catch_rate": 120,
+  "family": 265,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 10,
+    "target": 267,
+    "target_name": "Beautifly"
+   }
+  ]
+ },
+ "267": {
+  "name": "Beautifly",
+  "types": [
+   "Bug",
+   "Flying"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 50,
+   "def": 60,
+   "spa": 115,
+   "spd": 70,
+   "spe": 85
+  },
+  "abilities": [
+   "Swarm",
+   "Rivalry"
+  ],
+  "catch_rate": 45,
+  "family": 265,
+  "evolutions": []
+ },
+ "268": {
+  "name": "Cascoon",
+  "types": [
+   "Bug"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 35,
+   "def": 55,
+   "spa": 25,
+   "spd": 25,
+   "spe": 15
+  },
+  "abilities": [
+   "Shed Skin"
+  ],
+  "catch_rate": 120,
+  "family": 265,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 10,
+    "target": 269,
+    "target_name": "Dustox"
+   }
+  ]
+ },
+ "269": {
+  "name": "Dustox",
+  "types": [
+   "Bug",
+   "Poison"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 65,
+   "def": 90,
+   "spa": 50,
+   "spd": 90,
+   "spe": 65
+  },
+  "abilities": [
+   "Unaware",
+   "Compound Eyes"
+  ],
+  "catch_rate": 45,
+  "family": 265,
+  "evolutions": []
+ },
+ "270": {
+  "name": "Lotad",
+  "types": [
+   "Water",
+   "Grass"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 30,
+   "def": 30,
+   "spa": 40,
+   "spd": 50,
+   "spe": 30
+  },
+  "abilities": [
+   "Swift Swim",
+   "Rain Dish",
+   "Own Tempo"
+  ],
+  "catch_rate": 255,
+  "family": 270,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 14,
+    "target": 271,
+    "target_name": "Lombre"
+   }
+  ]
+ },
+ "271": {
+  "name": "Lombre",
+  "types": [
+   "Water",
+   "Grass"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 50,
+   "def": 50,
+   "spa": 60,
+   "spd": 70,
+   "spe": 50
+  },
+  "abilities": [
+   "Swift Swim",
+   "Rain Dish",
+   "Grass Pelt"
+  ],
+  "catch_rate": 120,
+  "family": 270,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 212,
+    "target": 272,
+    "target_name": "Ludicolo"
+   }
+  ]
+ },
+ "272": {
+  "name": "Ludicolo",
+  "types": [
+   "Water",
+   "Grass"
+  ],
+  "base": {
+   "hp": 100,
+   "atk": 70,
+   "def": 70,
+   "spa": 90,
+   "spd": 100,
+   "spe": 70
+  },
+  "abilities": [
+   "Swift Swim",
+   "Rain Dish",
+   "Grass Pelt"
+  ],
+  "catch_rate": 45,
+  "family": 270,
+  "evolutions": []
+ },
+ "273": {
+  "name": "Seedot",
+  "types": [
+   "Grass"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 40,
+   "def": 50,
+   "spa": 30,
+   "spd": 30,
+   "spe": 30
+  },
+  "abilities": [
+   "Chlorophyll",
+   "Early Bird",
+   "Pickpocket"
+  ],
+  "catch_rate": 255,
+  "family": 273,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 14,
+    "target": 274,
+    "target_name": "Nuzleaf"
+   }
+  ]
+ },
+ "274": {
+  "name": "Nuzleaf",
+  "types": [
+   "Grass",
+   "Dark"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 70,
+   "def": 40,
+   "spa": 60,
+   "spd": 40,
+   "spe": 60
+  },
+  "abilities": [
+   "Chlorophyll",
+   "Early Bird",
+   "Pickpocket"
+  ],
+  "catch_rate": 120,
+  "family": 273,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 214,
+    "target": 275,
+    "target_name": "Shiftry"
+   }
+  ]
+ },
+ "275": {
+  "name": "Shiftry",
+  "types": [
+   "Grass",
+   "Dark"
+  ],
+  "base": {
+   "hp": 100,
+   "atk": 100,
+   "def": 60,
+   "spa": 90,
+   "spd": 60,
+   "spe": 90
+  },
+  "abilities": [
+   "Chlorophyll",
+   "Wind Rider",
+   "Pickpocket"
+  ],
+  "catch_rate": 45,
+  "family": 273,
+  "evolutions": []
+ },
+ "276": {
+  "name": "Taillow",
+  "types": [
+   "Normal",
+   "Flying"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 55,
+   "def": 30,
+   "spa": 30,
+   "spd": 30,
+   "spe": 85
+  },
+  "abilities": [
+   "Guts",
+   "Scrappy"
+  ],
+  "catch_rate": 200,
+  "family": 276,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 22,
+    "target": 277,
+    "target_name": "Swellow"
+   }
+  ]
+ },
+ "277": {
+  "name": "Swellow",
+  "types": [
+   "Normal",
+   "Flying"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 100,
+   "def": 60,
+   "spa": 60,
+   "spd": 50,
+   "spe": 125
+  },
+  "abilities": [
+   "Guts",
+   "Scrappy"
+  ],
+  "catch_rate": 45,
+  "family": 276,
+  "evolutions": []
+ },
+ "278": {
+  "name": "Wingull",
+  "types": [
+   "Water",
+   "Flying"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 30,
+   "def": 30,
+   "spa": 55,
+   "spd": 30,
+   "spe": 85
+  },
+  "abilities": [
+   "Keen Eye",
+   "Hydration",
+   "Rain Dish"
+  ],
+  "catch_rate": 190,
+  "family": 278,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 25,
+    "target": 279,
+    "target_name": "Pelipper"
+   }
+  ]
+ },
+ "279": {
+  "name": "Pelipper",
+  "types": [
+   "Water",
+   "Flying"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 50,
+   "def": 100,
+   "spa": 95,
+   "spd": 75,
+   "spe": 65
+  },
+  "abilities": [
+   "Keen Eye",
+   "Drizzle",
+   "Rain Dish"
+  ],
+  "catch_rate": 45,
+  "family": 278,
+  "evolutions": []
+ },
+ "280": {
+  "name": "Ralts",
+  "types": [
+   "Psychic",
+   "Fairy"
+  ],
+  "base": {
+   "hp": 28,
+   "atk": 25,
+   "def": 25,
+   "spa": 45,
+   "spd": 35,
+   "spe": 40
+  },
+  "abilities": [
+   "Synchronize",
+   "Trace",
+   "Telepathy"
+  ],
+  "catch_rate": 235,
+  "family": 280,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 20,
+    "target": 281,
+    "target_name": "Kirlia"
+   }
+  ]
+ },
+ "281": {
+  "name": "Kirlia",
+  "types": [
+   "Psychic",
+   "Fairy"
+  ],
+  "base": {
+   "hp": 38,
+   "atk": 35,
+   "def": 35,
+   "spa": 65,
+   "spd": 55,
+   "spe": 50
+  },
+  "abilities": [
+   "Synchronize",
+   "Trace",
+   "Telepathy"
+  ],
+  "catch_rate": 120,
+  "family": 280,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 30,
+    "target": 282,
+    "target_name": "Gardevoir"
+   },
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 220,
+    "target": 475,
+    "target_name": "Gallade"
+   }
+  ]
+ },
+ "282": {
+  "name": "Gardevoir",
+  "types": [
+   "Psychic",
+   "Fairy"
+  ],
+  "base": {
+   "hp": 68,
+   "atk": 65,
+   "def": 65,
+   "spa": 125,
+   "spd": 115,
+   "spe": 80
+  },
+  "abilities": [
+   "Synchronize",
+   "Trace",
+   "Telepathy"
+  ],
+  "catch_rate": 45,
+  "family": 280,
+  "evolutions": []
+ },
+ "283": {
+  "name": "Surskit",
+  "types": [
+   "Bug",
+   "Water"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 30,
+   "def": 32,
+   "spa": 50,
+   "spd": 52,
+   "spe": 65
+  },
+  "abilities": [
+   "Swift Swim",
+   "Water Power",
+   "Rain Dish"
+  ],
+  "catch_rate": 200,
+  "family": 283,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 22,
+    "target": 284,
+    "target_name": "Masquerain"
+   }
+  ]
+ },
+ "284": {
+  "name": "Masquerain",
+  "types": [
+   "Bug",
+   "Water"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 60,
+   "def": 62,
+   "spa": 100,
+   "spd": 82,
+   "spe": 80
+  },
+  "abilities": [
+   "Intimidate",
+   "Water Power",
+   "Rain Dish"
+  ],
+  "catch_rate": 75,
+  "family": 283,
+  "evolutions": []
+ },
+ "285": {
+  "name": "Shroomish",
+  "types": [
+   "Grass"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 40,
+   "def": 60,
+   "spa": 40,
+   "spd": 60,
+   "spe": 35
+  },
+  "abilities": [
+   "Effect Spore",
+   "Poison Heal",
+   "Quick Feet"
+  ],
+  "catch_rate": 255,
+  "family": 285,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 23,
+    "target": 286,
+    "target_name": "Breloom"
+   }
+  ]
+ },
+ "286": {
+  "name": "Breloom",
+  "types": [
+   "Grass",
+   "Fighting"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 130,
+   "def": 80,
+   "spa": 60,
+   "spd": 66,
+   "spe": 74
+  },
+  "abilities": [
+   "Effect Spore",
+   "Poison Heal",
+   "Technician"
+  ],
+  "catch_rate": 90,
+  "family": 285,
+  "evolutions": []
+ },
+ "287": {
+  "name": "Slakoth",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 60,
+   "def": 60,
+   "spa": 35,
+   "spd": 35,
+   "spe": 30
+  },
+  "abilities": [
+   "Truant",
+   "Slow Start"
+  ],
+  "catch_rate": 255,
+  "family": 287,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 18,
+    "target": 288,
+    "target_name": "Vigoroth"
+   }
+  ]
+ },
+ "288": {
+  "name": "Vigoroth",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 95,
+   "atk": 85,
+   "def": 80,
+   "spa": 55,
+   "spd": 55,
+   "spe": 90
+  },
+  "abilities": [
+   "Vital Spirit",
+   "Mind's Eye"
+  ],
+  "catch_rate": 120,
+  "family": 287,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 36,
+    "target": 289,
+    "target_name": "Slaking"
+   }
+  ]
+ },
+ "289": {
+  "name": "Slaking",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 150,
+   "atk": 160,
+   "def": 100,
+   "spa": 95,
+   "spd": 65,
+   "spe": 80
+  },
+  "abilities": [
+   "Truant",
+   "Slow Start"
+  ],
+  "catch_rate": 45,
+  "family": 287,
+  "evolutions": []
+ },
+ "290": {
+  "name": "Nincada",
+  "types": [
+   "Bug",
+   "Ground"
+  ],
+  "base": {
+   "hp": 31,
+   "atk": 45,
+   "def": 90,
+   "spa": 30,
+   "spd": 30,
+   "spe": 40
+  },
+  "abilities": [
+   "Compound Eyes",
+   "Shed Skin",
+   "Run Away"
+  ],
+  "catch_rate": 255,
+  "family": 290,
+  "evolutions": [
+   {
+    "method": 13,
+    "method_name": "LEVEL_NINJASK",
+    "param": 20,
+    "target": 291,
+    "target_name": "Ninjask"
+   },
+   {
+    "method": 14,
+    "method_name": "LEVEL_SHEDINJA",
+    "param": 20,
+    "target": 292,
+    "target_name": "Shedinja"
+   }
+  ]
+ },
+ "291": {
+  "name": "Ninjask",
+  "types": [
+   "Bug",
+   "Dark"
+  ],
+  "base": {
+   "hp": 61,
+   "atk": 90,
+   "def": 55,
+   "spa": 50,
+   "spd": 50,
+   "spe": 160
+  },
+  "abilities": [
+   "Speed Boost",
+   "Sharpness",
+   "Infiltrator"
+  ],
+  "catch_rate": 120,
+  "family": 290,
+  "evolutions": []
+ },
+ "292": {
+  "name": "Shedinja",
+  "types": [
+   "Bug",
+   "Ghost"
+  ],
+  "base": {
+   "hp": 1,
+   "atk": 90,
+   "def": 45,
+   "spa": 30,
+   "spd": 30,
+   "spe": 40
+  },
+  "abilities": [
+   "Wonder Guard"
+  ],
+  "catch_rate": 45,
+  "family": 290,
+  "evolutions": []
+ },
+ "293": {
+  "name": "Whismur",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 64,
+   "atk": 46,
+   "def": 23,
+   "spa": 56,
+   "spd": 23,
+   "spe": 28
+  },
+  "abilities": [
+   "Soundproof",
+   "Rattled"
+  ],
+  "catch_rate": 190,
+  "family": 293,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 20,
+    "target": 294,
+    "target_name": "Loudred"
+   }
+  ]
+ },
+ "294": {
+  "name": "Loudred",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 84,
+   "atk": 66,
+   "def": 43,
+   "spa": 76,
+   "spd": 43,
+   "spe": 48
+  },
+  "abilities": [
+   "Soundproof",
+   "Scrappy"
+  ],
+  "catch_rate": 120,
+  "family": 293,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 40,
+    "target": 295,
+    "target_name": "Exploud"
+   }
+  ]
+ },
+ "295": {
+  "name": "Exploud",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 104,
+   "atk": 81,
+   "def": 63,
+   "spa": 106,
+   "spd": 73,
+   "spe": 68
+  },
+  "abilities": [
+   "Soundproof",
+   "Scrappy"
+  ],
+  "catch_rate": 45,
+  "family": 293,
+  "evolutions": []
+ },
+ "296": {
+  "name": "Makuhita",
+  "types": [
+   "Fighting"
+  ],
+  "base": {
+   "hp": 72,
+   "atk": 60,
+   "def": 30,
+   "spa": 20,
+   "spd": 30,
+   "spe": 25
+  },
+  "abilities": [
+   "Thick Fat",
+   "Guts",
+   "Sheer Force"
+  ],
+  "catch_rate": 180,
+  "family": 296,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 24,
+    "target": 297,
+    "target_name": "Hariyama"
+   }
+  ]
+ },
+ "297": {
+  "name": "Hariyama",
+  "types": [
+   "Fighting"
+  ],
+  "base": {
+   "hp": 144,
+   "atk": 120,
+   "def": 60,
+   "spa": 40,
+   "spd": 60,
+   "spe": 50
+  },
+  "abilities": [
+   "Thick Fat",
+   "Guts",
+   "Sheer Force"
+  ],
+  "catch_rate": 200,
+  "family": 296,
+  "evolutions": []
+ },
+ "298": {
+  "name": "Azurill",
+  "types": [
+   "Normal",
+   "Fairy"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 20,
+   "def": 40,
+   "spa": 20,
+   "spd": 40,
+   "spe": 20
+  },
+  "abilities": [
+   "Thick Fat",
+   "Huge Power",
+   "Sap Sipper"
+  ],
+  "catch_rate": 150,
+  "family": 298,
+  "evolutions": [
+   {
+    "method": 1,
+    "method_name": "FRIENDSHIP",
+    "param": 0,
+    "target": 183,
+    "target_name": "Marill"
+   }
+  ]
+ },
+ "299": {
+  "name": "Nosepass",
+  "types": [
+   "Rock"
+  ],
+  "base": {
+   "hp": 30,
+   "atk": 45,
+   "def": 135,
+   "spa": 45,
+   "spd": 90,
+   "spe": 30
+  },
+  "abilities": [
+   "Sturdy",
+   "Magnet Pull",
+   "Sand Force"
+  ],
+  "catch_rate": 255,
+  "family": 299,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 213,
+    "target": 476,
+    "target_name": "Probopass"
+   }
+  ]
+ },
+ "300": {
+  "name": "Skitty",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 45,
+   "def": 45,
+   "spa": 35,
+   "spd": 35,
+   "spe": 50
+  },
+  "abilities": [
+   "Cute Charm",
+   "Normalize",
+   "Wonder Skin"
+  ],
+  "catch_rate": 255,
+  "family": 300,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 217,
+    "target": 301,
+    "target_name": "Delcatty"
+   }
+  ]
+ },
+ "301": {
+  "name": "Delcatty",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 95,
+   "atk": 55,
+   "def": 70,
+   "spa": 75,
+   "spd": 70,
+   "spe": 90
+  },
+  "abilities": [
+   "Cute Charm",
+   "Normalize",
+   "Wonder Skin"
+  ],
+  "catch_rate": 60,
+  "family": 300,
+  "evolutions": []
+ },
+ "302": {
+  "name": "Sableye",
+  "types": [
+   "Dark",
+   "Ghost"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 85,
+   "def": 75,
+   "spa": 65,
+   "spd": 65,
+   "spe": 50
+  },
+  "abilities": [
+   "Keen Eye",
+   "Stall",
+   "Prankster"
+  ],
+  "catch_rate": 45,
+  "family": 302,
+  "evolutions": []
+ },
+ "303": {
+  "name": "Mawile",
+  "types": [
+   "Steel",
+   "Fairy"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 85,
+   "def": 85,
+   "spa": 55,
+   "spd": 65,
+   "spe": 50
+  },
+  "abilities": [
+   "Hyper Cutter",
+   "Intimidate",
+   "Huge Power"
+  ],
+  "catch_rate": 45,
+  "family": 303,
+  "evolutions": []
+ },
+ "304": {
+  "name": "Aron",
+  "types": [
+   "Steel",
+   "Rock"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 70,
+   "def": 100,
+   "spa": 40,
+   "spd": 40,
+   "spe": 30
+  },
+  "abilities": [
+   "Sturdy",
+   "Rock Head",
+   "Heavy Metal"
+  ],
+  "catch_rate": 180,
+  "family": 304,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 32,
+    "target": 305,
+    "target_name": "Lairon"
+   }
+  ]
+ },
+ "305": {
+  "name": "Lairon",
+  "types": [
+   "Steel",
+   "Rock"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 90,
+   "def": 140,
+   "spa": 50,
+   "spd": 50,
+   "spe": 40
+  },
+  "abilities": [
+   "Sturdy",
+   "Rock Head",
+   "Heavy Metal"
+  ],
+  "catch_rate": 90,
+  "family": 304,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 42,
+    "target": 306,
+    "target_name": "Aggron"
+   }
+  ]
+ },
+ "306": {
+  "name": "Aggron",
+  "types": [
+   "Steel",
+   "Dragon"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 110,
+   "def": 180,
+   "spa": 60,
+   "spd": 60,
+   "spe": 50
+  },
+  "abilities": [
+   "Sturdy",
+   "Rock Head",
+   "Heavy Metal"
+  ],
+  "catch_rate": 45,
+  "family": 304,
+  "evolutions": []
+ },
+ "307": {
+  "name": "Meditite",
+  "types": [
+   "Fighting",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 40,
+   "def": 55,
+   "spa": 50,
+   "spd": 65,
+   "spe": 60
+  },
+  "abilities": [
+   "Pure Power",
+   "Telepathy"
+  ],
+  "catch_rate": 180,
+  "family": 307,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 30,
+    "target": 308,
+    "target_name": "Medicham"
+   }
+  ]
+ },
+ "308": {
+  "name": "Medicham",
+  "types": [
+   "Fighting",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 63,
+   "def": 75,
+   "spa": 72,
+   "spd": 78,
+   "spe": 82
+  },
+  "abilities": [
+   "Athletic",
+   "Pure Power"
+  ],
+  "catch_rate": 90,
+  "family": 307,
+  "evolutions": []
+ },
+ "309": {
+  "name": "Electrike",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 45,
+   "def": 40,
+   "spa": 65,
+   "spd": 40,
+   "spe": 65
+  },
+  "abilities": [
+   "Static",
+   "Lightning Rod",
+   "Electric Surge"
+  ],
+  "catch_rate": 120,
+  "family": 309,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 26,
+    "target": 310,
+    "target_name": "Manectric"
+   }
+  ]
+ },
+ "310": {
+  "name": "Manectric",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 85,
+   "def": 60,
+   "spa": 105,
+   "spd": 60,
+   "spe": 115
+  },
+  "abilities": [
+   "Static",
+   "Lightning Rod",
+   "Electric Surge"
+  ],
+  "catch_rate": 45,
+  "family": 309,
+  "evolutions": []
+ },
+ "311": {
+  "name": "Plusle",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 40,
+   "def": 90,
+   "spa": 50,
+   "spd": 90,
+   "spe": 50
+  },
+  "abilities": [
+   "Plus",
+   "Lightning Rod"
+  ],
+  "catch_rate": 200,
+  "family": 311,
+  "evolutions": []
+ },
+ "312": {
+  "name": "Minun",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 40,
+   "def": 55,
+   "spa": 95,
+   "spd": 55,
+   "spe": 100
+  },
+  "abilities": [
+   "Minus",
+   "Volt Absorb"
+  ],
+  "catch_rate": 200,
+  "family": 312,
+  "evolutions": []
+ },
+ "313": {
+  "name": "Volbeat",
+  "types": [
+   "Bug",
+   "Electric"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 83,
+   "def": 75,
+   "spa": 47,
+   "spd": 85,
+   "spe": 85
+  },
+  "abilities": [
+   "Illuminate",
+   "Swarm",
+   "Prankster"
+  ],
+  "catch_rate": 150,
+  "family": 313,
+  "evolutions": []
+ },
+ "314": {
+  "name": "Illumise",
+  "types": [
+   "Bug",
+   "Fairy"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 47,
+   "def": 80,
+   "spa": 73,
+   "spd": 85,
+   "spe": 85
+  },
+  "abilities": [
+   "Oblivious",
+   "Tinted Lens",
+   "Prankster"
+  ],
+  "catch_rate": 150,
+  "family": 314,
+  "evolutions": []
+ },
+ "315": {
+  "name": "Roselia",
+  "types": [
+   "Grass",
+   "Poison"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 60,
+   "def": 45,
+   "spa": 100,
+   "spd": 80,
+   "spe": 65
+  },
+  "abilities": [
+   "Natural Cure",
+   "Poison Point",
+   "Leaf Guard"
+  ],
+  "catch_rate": 150,
+  "family": 406,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 218,
+    "target": 407,
+    "target_name": "Roserade"
+   }
+  ]
+ },
+ "316": {
+  "name": "Gulpin",
+  "types": [
+   "Poison"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 43,
+   "def": 53,
+   "spa": 43,
+   "spd": 53,
+   "spe": 40
+  },
+  "abilities": [
+   "Liquid Ooze",
+   "Sticky Hold",
+   "Gluttony"
+  ],
+  "catch_rate": 225,
+  "family": 316,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 26,
+    "target": 317,
+    "target_name": "Swalot"
+   }
+  ]
+ },
+ "317": {
+  "name": "Swalot",
+  "types": [
+   "Poison"
+  ],
+  "base": {
+   "hp": 110,
+   "atk": 73,
+   "def": 93,
+   "spa": 73,
+   "spd": 93,
+   "spe": 55
+  },
+  "abilities": [
+   "Liquid Ooze",
+   "Sticky Hold",
+   "Gluttony"
+  ],
+  "catch_rate": 75,
+  "family": 316,
+  "evolutions": []
+ },
+ "318": {
+  "name": "Carvanha",
+  "types": [
+   "Water",
+   "Dark"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 90,
+   "def": 20,
+   "spa": 65,
+   "spd": 20,
+   "spe": 65
+  },
+  "abilities": [
+   "Rough Skin",
+   "Speed Boost"
+  ],
+  "catch_rate": 225,
+  "family": 318,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 30,
+    "target": 319,
+    "target_name": "Sharpedo"
+   }
+  ]
+ },
+ "319": {
+  "name": "Sharpedo",
+  "types": [
+   "Water",
+   "Dark"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 120,
+   "def": 40,
+   "spa": 95,
+   "spd": 40,
+   "spe": 105
+  },
+  "abilities": [
+   "Rough Skin",
+   "Speed Boost"
+  ],
+  "catch_rate": 60,
+  "family": 318,
+  "evolutions": []
+ },
+ "320": {
+  "name": "Wailmer",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 130,
+   "atk": 70,
+   "def": 35,
+   "spa": 70,
+   "spd": 35,
+   "spe": 60
+  },
+  "abilities": [
+   "Water Veil",
+   "Oblivious",
+   "Liquid Voice"
+  ],
+  "catch_rate": 125,
+  "family": 320,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 40,
+    "target": 321,
+    "target_name": "Wailord"
+   }
+  ]
+ },
+ "321": {
+  "name": "Wailord",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 170,
+   "atk": 85,
+   "def": 45,
+   "spa": 95,
+   "spd": 45,
+   "spe": 60
+  },
+  "abilities": [
+   "Water Veil",
+   "Oblivious",
+   "Liquid Voice"
+  ],
+  "catch_rate": 60,
+  "family": 320,
+  "evolutions": []
+ },
+ "322": {
+  "name": "Numel",
+  "types": [
+   "Fire",
+   "Ground"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 60,
+   "def": 40,
+   "spa": 65,
+   "spd": 45,
+   "spe": 35
+  },
+  "abilities": [
+   "Oblivious",
+   "Simple",
+   "Own Tempo"
+  ],
+  "catch_rate": 255,
+  "family": 322,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 33,
+    "target": 323,
+    "target_name": "Camerupt"
+   }
+  ]
+ },
+ "323": {
+  "name": "Camerupt",
+  "types": [
+   "Fire",
+   "Ground"
+  ],
+  "base": {
+   "hp": 85,
+   "atk": 95,
+   "def": 70,
+   "spa": 100,
+   "spd": 75,
+   "spe": 40
+  },
+  "abilities": [
+   "Magma Armor",
+   "Solid Rock",
+   "Anger Point"
+  ],
+  "catch_rate": 150,
+  "family": 322,
+  "evolutions": []
+ },
+ "324": {
+  "name": "Torkoal",
+  "types": [
+   "Fire"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 85,
+   "def": 140,
+   "spa": 85,
+   "spd": 70,
+   "spe": 20
+  },
+  "abilities": [
+   "White Smoke",
+   "Drought",
+   "Shell Armor"
+  ],
+  "catch_rate": 90,
+  "family": 324,
+  "evolutions": []
+ },
+ "325": {
+  "name": "Spoink",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 25,
+   "def": 35,
+   "spa": 70,
+   "spd": 80,
+   "spe": 60
+  },
+  "abilities": [
+   "Thick Fat",
+   "Own Tempo",
+   "Gluttony"
+  ],
+  "catch_rate": 255,
+  "family": 325,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 32,
+    "target": 326,
+    "target_name": "Grumpig"
+   }
+  ]
+ },
+ "326": {
+  "name": "Grumpig",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 95,
+   "atk": 45,
+   "def": 60,
+   "spa": 90,
+   "spd": 110,
+   "spe": 75
+  },
+  "abilities": [
+   "Thick Fat",
+   "Own Tempo",
+   "Gluttony"
+  ],
+  "catch_rate": 60,
+  "family": 325,
+  "evolutions": []
+ },
+ "327": {
+  "name": "Spinda",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 60,
+   "def": 70,
+   "spa": 60,
+   "spd": 70,
+   "spe": 60
+  },
+  "abilities": [
+   "Own Tempo",
+   "Tangled Feet",
+   "Contrary"
+  ],
+  "catch_rate": 255,
+  "family": 327,
+  "evolutions": []
+ },
+ "328": {
+  "name": "Trapinch",
+  "types": [
+   "Ground"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 100,
+   "def": 45,
+   "spa": 45,
+   "spd": 45,
+   "spe": 10
+  },
+  "abilities": [
+   "Hyper Cutter",
+   "Arena Trap",
+   "Sheer Force"
+  ],
+  "catch_rate": 255,
+  "family": 328,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 22,
+    "target": 329,
+    "target_name": "Vibrava"
+   }
+  ]
+ },
+ "329": {
+  "name": "Vibrava",
+  "types": [
+   "Ground",
+   "Dragon"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 75,
+   "def": 55,
+   "spa": 50,
+   "spd": 55,
+   "spe": 85
+  },
+  "abilities": [
+   "Levitate",
+   "Sheer Force"
+  ],
+  "catch_rate": 120,
+  "family": 328,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 45,
+    "target": 330,
+    "target_name": "Flygon"
+   }
+  ]
+ },
+ "330": {
+  "name": "Flygon",
+  "types": [
+   "Ground",
+   "Dragon"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 110,
+   "def": 80,
+   "spa": 75,
+   "spd": 80,
+   "spe": 100
+  },
+  "abilities": [
+   "Levitate",
+   "Sheer Force"
+  ],
+  "catch_rate": 45,
+  "family": 328,
+  "evolutions": []
+ },
+ "331": {
+  "name": "Cacnea",
+  "types": [
+   "Grass"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 85,
+   "def": 40,
+   "spa": 85,
+   "spd": 40,
+   "spe": 35
+  },
+  "abilities": [
+   "Sand Veil",
+   "Water Absorb"
+  ],
+  "catch_rate": 190,
+  "family": 331,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 32,
+    "target": 332,
+    "target_name": "Cacturne"
+   }
+  ]
+ },
+ "332": {
+  "name": "Cacturne",
+  "types": [
+   "Grass",
+   "Dark"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 115,
+   "def": 70,
+   "spa": 115,
+   "spd": 70,
+   "spe": 45
+  },
+  "abilities": [
+   "Sand Veil",
+   "Water Absorb"
+  ],
+  "catch_rate": 60,
+  "family": 331,
+  "evolutions": []
+ },
+ "333": {
+  "name": "Swablu",
+  "types": [
+   "Flying",
+   "Fairy"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 40,
+   "def": 65,
+   "spa": 50,
+   "spd": 75,
+   "spe": 50
+  },
+  "abilities": [
+   "Natural Cure",
+   "Pixilate",
+   "Fluffy"
+  ],
+  "catch_rate": 255,
+  "family": 333,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 35,
+    "target": 334,
+    "target_name": "Altaria"
+   }
+  ]
+ },
+ "334": {
+  "name": "Altaria",
+  "types": [
+   "Dragon",
+   "Fairy"
+  ],
+  "base": {
+   "hp": 95,
+   "atk": 75,
+   "def": 85,
+   "spa": 80,
+   "spd": 105,
+   "spe": 80
+  },
+  "abilities": [
+   "Natural Cure",
+   "Pixilate",
+   "Fluffy"
+  ],
+  "catch_rate": 45,
+  "family": 333,
+  "evolutions": []
+ },
+ "335": {
+  "name": "Zangoose",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 125,
+   "def": 60,
+   "spa": 60,
+   "spd": 60,
+   "spe": 100
+  },
+  "abilities": [
+   "Immunity",
+   "Sharpness",
+   "Toxic Boost"
+  ],
+  "catch_rate": 90,
+  "family": 335,
+  "evolutions": []
+ },
+ "336": {
+  "name": "Seviper",
+  "types": [
+   "Poison"
+  ],
+  "base": {
+   "hp": 73,
+   "atk": 100,
+   "def": 75,
+   "spa": 90,
+   "spd": 70,
+   "spe": 77
+  },
+  "abilities": [
+   "Shed Skin",
+   "Strong Jaw",
+   "Infiltrator"
+  ],
+  "catch_rate": 90,
+  "family": 336,
+  "evolutions": []
+ },
+ "337": {
+  "name": "Lunatone",
+  "types": [
+   "Rock",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 55,
+   "def": 65,
+   "spa": 105,
+   "spd": 85,
+   "spe": 70
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 45,
+  "family": 337,
+  "evolutions": []
+ },
+ "338": {
+  "name": "Solrock",
+  "types": [
+   "Rock",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 105,
+   "def": 85,
+   "spa": 55,
+   "spd": 65,
+   "spe": 70
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 45,
+  "family": 338,
+  "evolutions": []
+ },
+ "339": {
+  "name": "Barboach",
+  "types": [
+   "Water",
+   "Ground"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 48,
+   "def": 43,
+   "spa": 46,
+   "spd": 41,
+   "spe": 60
+  },
+  "abilities": [
+   "Oblivious",
+   "Anticipation",
+   "Hydration"
+  ],
+  "catch_rate": 190,
+  "family": 339,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 30,
+    "target": 340,
+    "target_name": "Whiscash"
+   }
+  ]
+ },
+ "340": {
+  "name": "Whiscash",
+  "types": [
+   "Water",
+   "Ground"
+  ],
+  "base": {
+   "hp": 110,
+   "atk": 78,
+   "def": 73,
+   "spa": 76,
+   "spd": 71,
+   "spe": 60
+  },
+  "abilities": [
+   "Oblivious",
+   "Anticipation",
+   "Hydration"
+  ],
+  "catch_rate": 75,
+  "family": 339,
+  "evolutions": []
+ },
+ "341": {
+  "name": "Corphish",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 43,
+   "atk": 80,
+   "def": 65,
+   "spa": 50,
+   "spd": 35,
+   "spe": 35
+  },
+  "abilities": [
+   "Hyper Cutter",
+   "Shell Armor",
+   "Adaptability"
+  ],
+  "catch_rate": 205,
+  "family": 341,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 30,
+    "target": 342,
+    "target_name": "Crawdaunt"
+   }
+  ]
+ },
+ "342": {
+  "name": "Crawdaunt",
+  "types": [
+   "Water",
+   "Dark"
+  ],
+  "base": {
+   "hp": 63,
+   "atk": 120,
+   "def": 90,
+   "spa": 90,
+   "spd": 55,
+   "spe": 55
+  },
+  "abilities": [
+   "Hyper Cutter",
+   "Shell Armor",
+   "Adaptability"
+  ],
+  "catch_rate": 155,
+  "family": 341,
+  "evolutions": []
+ },
+ "343": {
+  "name": "Baltoy",
+  "types": [
+   "Ground",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 40,
+   "def": 55,
+   "spa": 40,
+   "spd": 70,
+   "spe": 55
+  },
+  "abilities": [
+   "Levitate",
+   "Hustle"
+  ],
+  "catch_rate": 255,
+  "family": 343,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 36,
+    "target": 344,
+    "target_name": "Claydol"
+   }
+  ]
+ },
+ "344": {
+  "name": "Claydol",
+  "types": [
+   "Ground",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 65,
+   "def": 105,
+   "spa": 70,
+   "spd": 120,
+   "spe": 75
+  },
+  "abilities": [
+   "Levitate",
+   "Huge Power"
+  ],
+  "catch_rate": 90,
+  "family": 343,
+  "evolutions": []
+ },
+ "345": {
+  "name": "Lileep",
+  "types": [
+   "Rock",
+   "Grass"
+  ],
+  "base": {
+   "hp": 71,
+   "atk": 41,
+   "def": 77,
+   "spa": 61,
+   "spd": 87,
+   "spe": 23
+  },
+  "abilities": [
+   "Suction Cups",
+   "Storm Drain"
+  ],
+  "catch_rate": 45,
+  "family": 345,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 40,
+    "target": 346,
+    "target_name": "Cradily"
+   }
+  ]
+ },
+ "346": {
+  "name": "Cradily",
+  "types": [
+   "Rock",
+   "Grass"
+  ],
+  "base": {
+   "hp": 96,
+   "atk": 81,
+   "def": 97,
+   "spa": 81,
+   "spd": 107,
+   "spe": 43
+  },
+  "abilities": [
+   "Suction Cups",
+   "Storm Drain"
+  ],
+  "catch_rate": 45,
+  "family": 345,
+  "evolutions": []
+ },
+ "347": {
+  "name": "Anorith",
+  "types": [
+   "Rock",
+   "Bug"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 95,
+   "def": 50,
+   "spa": 40,
+   "spd": 50,
+   "spe": 75
+  },
+  "abilities": [
+   "Battle Armor",
+   "Water Power"
+  ],
+  "catch_rate": 45,
+  "family": 347,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 40,
+    "target": 348,
+    "target_name": "Armaldo"
+   }
+  ]
+ },
+ "348": {
+  "name": "Armaldo",
+  "types": [
+   "Rock",
+   "Bug"
+  ],
+  "base": {
+   "hp": 85,
+   "atk": 125,
+   "def": 100,
+   "spa": 70,
+   "spd": 80,
+   "spe": 45
+  },
+  "abilities": [
+   "Battle Armor",
+   "Water Power"
+  ],
+  "catch_rate": 45,
+  "family": 347,
+  "evolutions": []
+ },
+ "349": {
+  "name": "Feebas",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 20,
+   "atk": 15,
+   "def": 20,
+   "spa": 10,
+   "spd": 55,
+   "spe": 80
+  },
+  "abilities": [
+   "Swift Swim",
+   "Oblivious",
+   "Adaptability"
+  ],
+  "catch_rate": 255,
+  "family": 349,
+  "evolutions": [
+   {
+    "method": 15,
+    "method_name": "BEAUTY",
+    "param": 140,
+    "target": 350,
+    "target_name": "Milotic"
+   },
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 234,
+    "target": 350,
+    "target_name": "Milotic"
+   }
+  ]
+ },
+ "350": {
+  "name": "Milotic",
+  "types": [
+   "Water",
+   "Fairy"
+  ],
+  "base": {
+   "hp": 105,
+   "atk": 60,
+   "def": 79,
+   "spa": 100,
+   "spd": 125,
+   "spe": 81
+  },
+  "abilities": [
+   "Marvel Scale",
+   "Competitive",
+   "Cute Charm"
+  ],
+  "catch_rate": 60,
+  "family": 349,
+  "evolutions": []
+ },
+ "351": {
+  "name": "Castform",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 80,
+   "def": 80,
+   "spa": 80,
+   "spd": 80,
+   "spe": 80
+  },
+  "abilities": [
+   "Forecast"
+  ],
+  "catch_rate": 45,
+  "family": 351,
+  "evolutions": []
+ },
+ "352": {
+  "name": "Kecleon",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 90,
+   "def": 75,
+   "spa": 60,
+   "spd": 120,
+   "spe": 30
+  },
+  "abilities": [
+   "Color Change",
+   "Protean",
+   "Prism Armor"
+  ],
+  "catch_rate": 200,
+  "family": 352,
+  "evolutions": []
+ },
+ "353": {
+  "name": "Shuppet",
+  "types": [
+   "Ghost",
+   "Normal"
+  ],
+  "base": {
+   "hp": 54,
+   "atk": 75,
+   "def": 45,
+   "spa": 63,
+   "spd": 43,
+   "spe": 45
+  },
+  "abilities": [
+   "Insomnia",
+   "Frisk",
+   "Cursed Body"
+  ],
+  "catch_rate": 225,
+  "family": 353,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 28,
+    "target": 354,
+    "target_name": "Banette"
+   }
+  ]
+ },
+ "354": {
+  "name": "Banette",
+  "types": [
+   "Ghost",
+   "Normal"
+  ],
+  "base": {
+   "hp": 74,
+   "atk": 115,
+   "def": 75,
+   "spa": 53,
+   "spd": 73,
+   "spe": 75
+  },
+  "abilities": [
+   "Insomnia",
+   "Frisk",
+   "Cursed Body"
+  ],
+  "catch_rate": 45,
+  "family": 353,
+  "evolutions": []
+ },
+ "355": {
+  "name": "Duskull",
+  "types": [
+   "Ghost"
+  ],
+  "base": {
+   "hp": 20,
+   "atk": 40,
+   "def": 90,
+   "spa": 30,
+   "spd": 90,
+   "spe": 25
+  },
+  "abilities": [
+   "Levitate",
+   "Frisk"
+  ],
+  "catch_rate": 190,
+  "family": 355,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 30,
+    "target": 356,
+    "target_name": "Dusclops"
+   }
+  ]
+ },
+ "356": {
+  "name": "Dusclops",
+  "types": [
+   "Ghost"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 70,
+   "def": 130,
+   "spa": 60,
+   "spd": 130,
+   "spe": 25
+  },
+  "abilities": [
+   "Pressure",
+   "Frisk"
+  ],
+  "catch_rate": 90,
+  "family": 355,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 233,
+    "target": 477,
+    "target_name": "Dusknoir"
+   }
+  ]
+ },
+ "357": {
+  "name": "Tropius",
+  "types": [
+   "Grass",
+   "Flying"
+  ],
+  "base": {
+   "hp": 109,
+   "atk": 84,
+   "def": 91,
+   "spa": 93,
+   "spd": 87,
+   "spe": 51
+  },
+  "abilities": [
+   "Thick Fat",
+   "Solar Power",
+   "Harvest"
+  ],
+  "catch_rate": 200,
+  "family": 357,
+  "evolutions": []
+ },
+ "358": {
+  "name": "Chimecho",
+  "types": [
+   "Psychic",
+   "Steel"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 50,
+   "def": 90,
+   "spa": 100,
+   "spd": 95,
+   "spe": 65
+  },
+  "abilities": [
+   "Levitate",
+   "Toxic Debris"
+  ],
+  "catch_rate": 45,
+  "family": 433,
+  "evolutions": []
+ },
+ "359": {
+  "name": "Absol",
+  "types": [
+   "Dark"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 130,
+   "def": 65,
+   "spa": 75,
+   "spd": 65,
+   "spe": 95
+  },
+  "abilities": [
+   "Pressure",
+   "Super Luck",
+   "Sharpness"
+  ],
+  "catch_rate": 30,
+  "family": 359,
+  "evolutions": []
+ },
+ "360": {
+  "name": "Wynaut",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 95,
+   "atk": 23,
+   "def": 48,
+   "spa": 23,
+   "spd": 48,
+   "spe": 23
+  },
+  "abilities": [
+   "Shadow Tag",
+   "Telepathy"
+  ],
+  "catch_rate": 125,
+  "family": 360,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 15,
+    "target": 202,
+    "target_name": "Wobbuffet"
+   }
+  ]
+ },
+ "361": {
+  "name": "Snorunt",
+  "types": [
+   "Ice"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 50,
+   "def": 50,
+   "spa": 50,
+   "spd": 50,
+   "spe": 50
+  },
+  "abilities": [
+   "Inner Focus",
+   "Ice Body",
+   "Moody"
+  ],
+  "catch_rate": 190,
+  "family": 361,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 32,
+    "target": 362,
+    "target_name": "Glalie"
+   },
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 220,
+    "target": 478,
+    "target_name": "Froslass"
+   }
+  ]
+ },
+ "362": {
+  "name": "Glalie",
+  "types": [
+   "Ice"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 80,
+   "def": 100,
+   "spa": 80,
+   "spd": 90,
+   "spe": 80
+  },
+  "abilities": [
+   "Strong Jaw",
+   "Ice Body",
+   "Moody"
+  ],
+  "catch_rate": 75,
+  "family": 361,
+  "evolutions": []
+ },
+ "363": {
+  "name": "Spheal",
+  "types": [
+   "Ice",
+   "Water"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 45,
+   "def": 50,
+   "spa": 55,
+   "spd": 50,
+   "spe": 25
+  },
+  "abilities": [
+   "Thick Fat",
+   "Fur Coat",
+   "Ice Scales"
+  ],
+  "catch_rate": 255,
+  "family": 363,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 24,
+    "target": 364,
+    "target_name": "Sealeo"
+   }
+  ]
+ },
+ "364": {
+  "name": "Sealeo",
+  "types": [
+   "Ice",
+   "Water"
+  ],
+  "base": {
+   "hp": 95,
+   "atk": 60,
+   "def": 70,
+   "spa": 80,
+   "spd": 70,
+   "spe": 45
+  },
+  "abilities": [
+   "Thick Fat",
+   "Fur Coat",
+   "Ice Scales"
+  ],
+  "catch_rate": 120,
+  "family": 363,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 44,
+    "target": 365,
+    "target_name": "Walrein"
+   }
+  ]
+ },
+ "365": {
+  "name": "Walrein",
+  "types": [
+   "Ice",
+   "Water"
+  ],
+  "base": {
+   "hp": 120,
+   "atk": 85,
+   "def": 90,
+   "spa": 100,
+   "spd": 90,
+   "spe": 65
+  },
+  "abilities": [
+   "Thick Fat",
+   "Fur Coat",
+   "Ice Scales"
+  ],
+  "catch_rate": 45,
+  "family": 363,
+  "evolutions": []
+ },
+ "366": {
+  "name": "Clamperl",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 64,
+   "def": 85,
+   "spa": 74,
+   "spd": 55,
+   "spe": 32
+  },
+  "abilities": [
+   "Shell Armor",
+   "Rattled"
+  ],
+  "catch_rate": 255,
+  "family": 366,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 399,
+    "target": 367,
+    "target_name": "Huntail"
+   },
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 398,
+    "target": 368,
+    "target_name": "Gorebyss"
+   }
+  ]
+ },
+ "367": {
+  "name": "Huntail",
+  "types": [
+   "Water",
+   "Dragon"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 119,
+   "def": 105,
+   "spa": 94,
+   "spd": 75,
+   "spe": 57
+  },
+  "abilities": [
+   "Intimidate",
+   "Water Veil"
+  ],
+  "catch_rate": 60,
+  "family": 366,
+  "evolutions": []
+ },
+ "368": {
+  "name": "Gorebyss",
+  "types": [
+   "Water",
+   "Fairy"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 74,
+   "def": 105,
+   "spa": 114,
+   "spd": 85,
+   "spe": 52
+  },
+  "abilities": [
+   "Regenerator",
+   "Hydration"
+  ],
+  "catch_rate": 60,
+  "family": 366,
+  "evolutions": []
+ },
+ "369": {
+  "name": "Relicanth",
+  "types": [
+   "Water",
+   "Rock"
+  ],
+  "base": {
+   "hp": 100,
+   "atk": 90,
+   "def": 130,
+   "spa": 45,
+   "spd": 85,
+   "spe": 35
+  },
+  "abilities": [
+   "Swift Swim",
+   "Rock Head",
+   "Last Survivor"
+  ],
+  "catch_rate": 25,
+  "family": 369,
+  "evolutions": []
+ },
+ "370": {
+  "name": "Luvdisc",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 53,
+   "atk": 30,
+   "def": 55,
+   "spa": 95,
+   "spd": 70,
+   "spe": 137
+  },
+  "abilities": [
+   "Swift Swim",
+   "Soul-Heart",
+   "Hydration"
+  ],
+  "catch_rate": 225,
+  "family": 370,
+  "evolutions": []
+ },
+ "371": {
+  "name": "Bagon",
+  "types": [
+   "Dragon"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 75,
+   "def": 60,
+   "spa": 40,
+   "spd": 30,
+   "spe": 50
+  },
+  "abilities": [
+   "Rock Head",
+   "Sheer Force"
+  ],
+  "catch_rate": 45,
+  "family": 371,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 30,
+    "target": 372,
+    "target_name": "Shelgon"
+   }
+  ]
+ },
+ "372": {
+  "name": "Shelgon",
+  "types": [
+   "Dragon"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 95,
+   "def": 100,
+   "spa": 60,
+   "spd": 50,
+   "spe": 50
+  },
+  "abilities": [
+   "Rock Head",
+   "Overcoat"
+  ],
+  "catch_rate": 45,
+  "family": 371,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 50,
+    "target": 373,
+    "target_name": "Salamence"
+   }
+  ]
+ },
+ "373": {
+  "name": "Salamence",
+  "types": [
+   "Dragon",
+   "Flying"
+  ],
+  "base": {
+   "hp": 95,
+   "atk": 135,
+   "def": 80,
+   "spa": 110,
+   "spd": 80,
+   "spe": 100
+  },
+  "abilities": [
+   "Intimidate",
+   "Moxie"
+  ],
+  "catch_rate": 45,
+  "family": 371,
+  "evolutions": []
+ },
+ "374": {
+  "name": "Beldum",
+  "types": [
+   "Steel",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 55,
+   "def": 80,
+   "spa": 35,
+   "spd": 60,
+   "spe": 30
+  },
+  "abilities": [
+   "Clear Body",
+   "Light Metal"
+  ],
+  "catch_rate": 3,
+  "family": 374,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 20,
+    "target": 375,
+    "target_name": "Metang"
+   }
+  ]
+ },
+ "375": {
+  "name": "Metang",
+  "types": [
+   "Steel",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 75,
+   "def": 100,
+   "spa": 55,
+   "spd": 80,
+   "spe": 50
+  },
+  "abilities": [
+   "Clear Body",
+   "Light Metal"
+  ],
+  "catch_rate": 3,
+  "family": 374,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 45,
+    "target": 376,
+    "target_name": "Metagross"
+   }
+  ]
+ },
+ "376": {
+  "name": "Metagross",
+  "types": [
+   "Steel",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 135,
+   "def": 130,
+   "spa": 95,
+   "spd": 90,
+   "spe": 70
+  },
+  "abilities": [
+   "Clear Body",
+   "Light Metal"
+  ],
+  "catch_rate": 3,
+  "family": 374,
+  "evolutions": []
+ },
+ "377": {
+  "name": "Regirock",
+  "types": [
+   "Rock"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 100,
+   "def": 200,
+   "spa": 50,
+   "spd": 100,
+   "spe": 50
+  },
+  "abilities": [
+   "Clear Body",
+   "Sturdy"
+  ],
+  "catch_rate": 3,
+  "family": 377,
+  "evolutions": []
+ },
+ "378": {
+  "name": "Regice",
+  "types": [
+   "Ice"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 50,
+   "def": 100,
+   "spa": 100,
+   "spd": 200,
+   "spe": 50
+  },
+  "abilities": [
+   "Clear Body",
+   "Ice Body"
+  ],
+  "catch_rate": 3,
+  "family": 378,
+  "evolutions": []
+ },
+ "379": {
+  "name": "Registeel",
+  "types": [
+   "Steel"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 75,
+   "def": 150,
+   "spa": 75,
+   "spd": 150,
+   "spe": 50
+  },
+  "abilities": [
+   "Clear Body",
+   "Light Metal"
+  ],
+  "catch_rate": 3,
+  "family": 379,
+  "evolutions": []
+ },
+ "380": {
+  "name": "Latias",
+  "types": [
+   "Dragon",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 80,
+   "def": 90,
+   "spa": 110,
+   "spd": 130,
+   "spe": 110
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 3,
+  "family": 380,
+  "evolutions": []
+ },
+ "381": {
+  "name": "Latios",
+  "types": [
+   "Dragon",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 90,
+   "def": 80,
+   "spa": 130,
+   "spd": 110,
+   "spe": 110
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 3,
+  "family": 381,
+  "evolutions": []
+ },
+ "382": {
+  "name": "Kyogre",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 100,
+   "atk": 100,
+   "def": 90,
+   "spa": 150,
+   "spd": 140,
+   "spe": 90
+  },
+  "abilities": [
+   "Drizzle"
+  ],
+  "catch_rate": 3,
+  "family": 382,
+  "evolutions": []
+ },
+ "383": {
+  "name": "Groudon",
+  "types": [
+   "Ground"
+  ],
+  "base": {
+   "hp": 100,
+   "atk": 150,
+   "def": 140,
+   "spa": 100,
+   "spd": 90,
+   "spe": 90
+  },
+  "abilities": [
+   "Drought"
+  ],
+  "catch_rate": 3,
+  "family": 383,
+  "evolutions": []
+ },
+ "384": {
+  "name": "Rayquaza",
+  "types": [
+   "Dragon",
+   "Flying"
+  ],
+  "base": {
+   "hp": 105,
+   "atk": 150,
+   "def": 90,
+   "spa": 150,
+   "spd": 90,
+   "spe": 95
+  },
+  "abilities": [
+   "Air Lock"
+  ],
+  "catch_rate": 45,
+  "family": 384,
+  "evolutions": []
+ },
+ "385": {
+  "name": "Jirachi",
+  "types": [
+   "Steel",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 100,
+   "atk": 100,
+   "def": 100,
+   "spa": 100,
+   "spd": 100,
+   "spe": 100
+  },
+  "abilities": [
+   "Serene Grace"
+  ],
+  "catch_rate": 3,
+  "family": 385,
+  "evolutions": []
+ },
+ "386": {
+  "name": "Deoxys",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 150,
+   "def": 50,
+   "spa": 150,
+   "spd": 50,
+   "spe": 150
+  },
+  "abilities": [
+   "Pressure"
+  ],
+  "catch_rate": 3,
+  "family": 386,
+  "evolutions": []
+ },
+ "406": {
+  "name": "Budew",
+  "types": [
+   "Grass",
+   "Poison"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 30,
+   "def": 35,
+   "spa": 50,
+   "spd": 70,
+   "spe": 55
+  },
+  "abilities": [
+   "Natural Cure",
+   "Poison Point",
+   "Leaf Guard"
+  ],
+  "catch_rate": 255,
+  "family": 406,
+  "evolutions": [
+   {
+    "method": 1,
+    "method_name": "FRIENDSHIP",
+    "param": 0,
+    "target": 315,
+    "target_name": "Roselia"
+   }
+  ]
+ },
+ "407": {
+  "name": "Roserade",
+  "types": [
+   "Grass",
+   "Poison"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 80,
+   "def": 65,
+   "spa": 120,
+   "spd": 105,
+   "spe": 75
+  },
+  "abilities": [
+   "Natural Cure",
+   "Poison Point",
+   "Technician"
+  ],
+  "catch_rate": 75,
+  "family": 406,
+  "evolutions": []
+ },
+ "424": {
+  "name": "Ambipom",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 100,
+   "def": 66,
+   "spa": 60,
+   "spd": 66,
+   "spe": 115
+  },
+  "abilities": [
+   "Technician",
+   "Pickup",
+   "Skill Link"
+  ],
+  "catch_rate": 45,
+  "family": 190,
+  "evolutions": []
+ },
+ "429": {
+  "name": "Mismagius",
+  "types": [
+   "Ghost",
+   "Fairy"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 60,
+   "def": 60,
+   "spa": 105,
+   "spd": 105,
+   "spe": 95
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 45,
+  "family": 200,
+  "evolutions": []
+ },
+ "430": {
+  "name": "Honchkrow",
+  "types": [
+   "Dark",
+   "Flying"
+  ],
+  "base": {
+   "hp": 100,
+   "atk": 125,
+   "def": 52,
+   "spa": 105,
+   "spd": 52,
+   "spe": 71
+  },
+  "abilities": [
+   "Moxie",
+   "Super Luck",
+   "Prankster"
+  ],
+  "catch_rate": 30,
+  "family": 198,
+  "evolutions": []
+ },
+ "433": {
+  "name": "Chingling",
+  "types": [
+   "Psychic",
+   "Steel"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 30,
+   "def": 50,
+   "spa": 65,
+   "spd": 50,
+   "spe": 45
+  },
+  "abilities": [
+   "Levitate",
+   "Toxic Debris"
+  ],
+  "catch_rate": 120,
+  "family": 433,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 20,
+    "target": 358,
+    "target_name": "Chimecho"
+   }
+  ]
+ },
+ "438": {
+  "name": "Bonsly",
+  "types": [
+   "Rock"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 80,
+   "def": 95,
+   "spa": 10,
+   "spd": 45,
+   "spe": 10
+  },
+  "abilities": [
+   "Sturdy",
+   "Rock Head",
+   "Solid Rock"
+  ],
+  "catch_rate": 255,
+  "family": 438,
+  "evolutions": [
+   {
+    "method": 23,
+    "method_name": "MOVE",
+    "param": 102,
+    "target": 185,
+    "target_name": "Sudowoodo"
+   }
+  ]
+ },
+ "439": {
+  "name": "Mime Jr.",
+  "types": [
+   "Psychic",
+   "Fairy"
+  ],
+  "base": {
+   "hp": 20,
+   "atk": 25,
+   "def": 45,
+   "spa": 70,
+   "spd": 90,
+   "spe": 60
+  },
+  "abilities": [
+   "Soundproof",
+   "Filter",
+   "Technician"
+  ],
+  "catch_rate": 145,
+  "family": 439,
+  "evolutions": [
+   {
+    "method": 23,
+    "method_name": "MOVE",
+    "param": 102,
+    "target": 122,
+    "target_name": "Mr. Mime"
+   }
+  ]
+ },
+ "440": {
+  "name": "Happiny",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 100,
+   "atk": 5,
+   "def": 5,
+   "spa": 15,
+   "spd": 65,
+   "spe": 30
+  },
+  "abilities": [
+   "Natural Cure",
+   "Serene Grace",
+   "Friend Guard"
+  ],
+  "catch_rate": 130,
+  "family": 440,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 15,
+    "target": 113,
+    "target_name": "Chansey"
+   }
+  ]
+ },
+ "446": {
+  "name": "Munchlax",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 135,
+   "atk": 85,
+   "def": 40,
+   "spa": 40,
+   "spd": 85,
+   "spe": 5
+  },
+  "abilities": [
+   "Pickup",
+   "Thick Fat",
+   "Gluttony"
+  ],
+  "catch_rate": 50,
+  "family": 446,
+  "evolutions": [
+   {
+    "method": 1,
+    "method_name": "FRIENDSHIP",
+    "param": 0,
+    "target": 143,
+    "target_name": "Snorlax"
+   }
+  ]
+ },
+ "458": {
+  "name": "Mantyke",
+  "types": [
+   "Water",
+   "Flying"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 20,
+   "def": 50,
+   "spa": 60,
+   "spd": 120,
+   "spe": 50
+  },
+  "abilities": [
+   "Swift Swim",
+   "Water Absorb",
+   "Water Veil"
+  ],
+  "catch_rate": 25,
+  "family": 458,
+  "evolutions": [
+   {
+    "method": 29,
+    "method_name": "SPECIFIC_MON_IN_PARTY",
+    "param": 223,
+    "target": 226,
+    "target_name": "Mantine"
+   }
+  ]
+ },
+ "461": {
+  "name": "Weavile",
+  "types": [
+   "Dark",
+   "Ice"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 120,
+   "def": 65,
+   "spa": 45,
+   "spd": 85,
+   "spe": 125
+  },
+  "abilities": [
+   "Pressure",
+   "Pickpocket"
+  ],
+  "catch_rate": 45,
+  "family": 215,
+  "evolutions": []
+ },
+ "462": {
+  "name": "Magnezone",
+  "types": [
+   "Electric",
+   "Steel"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 70,
+   "def": 115,
+   "spa": 130,
+   "spd": 90,
+   "spe": 60
+  },
+  "abilities": [
+   "Magnet Pull",
+   "Sturdy",
+   "Analytic"
+  ],
+  "catch_rate": 30,
+  "family": 81,
+  "evolutions": []
+ },
+ "463": {
+  "name": "Lickilicky",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 110,
+   "atk": 85,
+   "def": 95,
+   "spa": 80,
+   "spd": 95,
+   "spe": 50
+  },
+  "abilities": [
+   "Own Tempo",
+   "Oblivious",
+   "Cloud Nine"
+  ],
+  "catch_rate": 30,
+  "family": 108,
+  "evolutions": []
+ },
+ "464": {
+  "name": "Rhyperior",
+  "types": [
+   "Ground",
+   "Rock"
+  ],
+  "base": {
+   "hp": 115,
+   "atk": 140,
+   "def": 130,
+   "spa": 55,
+   "spd": 55,
+   "spe": 40
+  },
+  "abilities": [
+   "Lightning Rod",
+   "Solid Rock",
+   "Reckless"
+  ],
+  "catch_rate": 30,
+  "family": 111,
+  "evolutions": []
+ },
+ "465": {
+  "name": "Tangrowth",
+  "types": [
+   "Grass"
+  ],
+  "base": {
+   "hp": 100,
+   "atk": 100,
+   "def": 125,
+   "spa": 110,
+   "spd": 50,
+   "spe": 50
+  },
+  "abilities": [
+   "Chlorophyll",
+   "Leaf Guard",
+   "Regenerator"
+  ],
+  "catch_rate": 30,
+  "family": 114,
+  "evolutions": []
+ },
+ "466": {
+  "name": "Electivire",
+  "types": [
+   "Electric",
+   "Fighting"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 123,
+   "def": 67,
+   "spa": 95,
+   "spd": 85,
+   "spe": 95
+  },
+  "abilities": [
+   "Motor Drive",
+   "Vital Spirit"
+  ],
+  "catch_rate": 30,
+  "family": 239,
+  "evolutions": []
+ },
+ "467": {
+  "name": "Magmortar",
+  "types": [
+   "Fire",
+   "Dark"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 95,
+   "def": 67,
+   "spa": 125,
+   "spd": 95,
+   "spe": 83
+  },
+  "abilities": [
+   "Flame Body",
+   "Vital Spirit"
+  ],
+  "catch_rate": 30,
+  "family": 240,
+  "evolutions": []
+ },
+ "468": {
+  "name": "Togekiss",
+  "types": [
+   "Fairy",
+   "Flying"
+  ],
+  "base": {
+   "hp": 95,
+   "atk": 50,
+   "def": 95,
+   "spa": 120,
+   "spd": 115,
+   "spe": 80
+  },
+  "abilities": [
+   "Serene Grace",
+   "Super Luck"
+  ],
+  "catch_rate": 30,
+  "family": 175,
+  "evolutions": []
+ },
+ "469": {
+  "name": "Yanmega",
+  "types": [
+   "Bug",
+   "Dragon"
+  ],
+  "base": {
+   "hp": 86,
+   "atk": 86,
+   "def": 86,
+   "spa": 116,
+   "spd": 56,
+   "spe": 95
+  },
+  "abilities": [
+   "Speed Boost",
+   "Tinted Lens",
+   "Wind Rider"
+  ],
+  "catch_rate": 30,
+  "family": 193,
+  "evolutions": []
+ },
+ "470": {
+  "name": "Leafeon",
+  "types": [
+   "Grass"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 110,
+   "def": 130,
+   "spa": 60,
+   "spd": 70,
+   "spe": 95
+  },
+  "abilities": [
+   "Leaf Guard",
+   "Adaptability",
+   "Chlorophyll"
+  ],
+  "catch_rate": 45,
+  "family": 133,
+  "evolutions": []
+ },
+ "471": {
+  "name": "Glaceon",
+  "types": [
+   "Ice"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 60,
+   "def": 110,
+   "spa": 130,
+   "spd": 95,
+   "spe": 75
+  },
+  "abilities": [
+   "Snow Cloak",
+   "Adaptability",
+   "Ice Body"
+  ],
+  "catch_rate": 45,
+  "family": 133,
+  "evolutions": []
+ },
+ "472": {
+  "name": "Gliscor",
+  "types": [
+   "Ground",
+   "Flying"
+  ],
+  "base": {
+   "hp": 85,
+   "atk": 95,
+   "def": 125,
+   "spa": 45,
+   "spd": 90,
+   "spe": 65
+  },
+  "abilities": [
+   "Hyper Cutter",
+   "Sand Veil",
+   "Poison Heal"
+  ],
+  "catch_rate": 30,
+  "family": 207,
+  "evolutions": []
+ },
+ "473": {
+  "name": "Mamoswine",
+  "types": [
+   "Ice",
+   "Ground"
+  ],
+  "base": {
+   "hp": 120,
+   "atk": 130,
+   "def": 85,
+   "spa": 70,
+   "spd": 70,
+   "spe": 80
+  },
+  "abilities": [
+   "Oblivious",
+   "Thick Fat",
+   "Fur Coat"
+  ],
+  "catch_rate": 50,
+  "family": 220,
+  "evolutions": []
+ },
+ "474": {
+  "name": "Porygon-Z",
+  "types": [
+   "Normal",
+   "Electric"
+  ],
+  "base": {
+   "hp": 85,
+   "atk": 80,
+   "def": 70,
+   "spa": 135,
+   "spd": 75,
+   "spe": 90
+  },
+  "abilities": [
+   "Adaptability",
+   "Download",
+   "Analytic"
+  ],
+  "catch_rate": 30,
+  "family": 137,
+  "evolutions": []
+ },
+ "475": {
+  "name": "Gallade",
+  "types": [
+   "Psychic",
+   "Fighting"
+  ],
+  "base": {
+   "hp": 68,
+   "atk": 125,
+   "def": 65,
+   "spa": 65,
+   "spd": 115,
+   "spe": 80
+  },
+  "abilities": [
+   "Steadfast",
+   "Sharpness",
+   "Justified"
+  ],
+  "catch_rate": 45,
+  "family": 280,
+  "evolutions": []
+ },
+ "476": {
+  "name": "Probopass",
+  "types": [
+   "Rock",
+   "Steel"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 50,
+   "def": 145,
+   "spa": 80,
+   "spd": 150,
+   "spe": 40
+  },
+  "abilities": [
+   "Sturdy",
+   "Magnet Pull",
+   "Sand Force"
+  ],
+  "catch_rate": 60,
+  "family": 299,
+  "evolutions": []
+ },
+ "477": {
+  "name": "Dusknoir",
+  "types": [
+   "Ghost"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 100,
+   "def": 135,
+   "spa": 65,
+   "spd": 135,
+   "spe": 45
+  },
+  "abilities": [
+   "Pressure",
+   "Frisk"
+  ],
+  "catch_rate": 45,
+  "family": 355,
+  "evolutions": []
+ },
+ "478": {
+  "name": "Froslass",
+  "types": [
+   "Ice",
+   "Ghost"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 75,
+   "def": 70,
+   "spa": 100,
+   "spd": 71,
+   "spe": 124
+  },
+  "abilities": [
+   "Snow Cloak",
+   "Soul-Heart",
+   "Cursed Body"
+  ],
+  "catch_rate": 75,
+  "family": 361,
+  "evolutions": []
+ },
+ "700": {
+  "name": "Sylveon",
+  "types": [
+   "Fairy"
+  ],
+  "base": {
+   "hp": 105,
+   "atk": 65,
+   "def": 65,
+   "spa": 110,
+   "spd": 130,
+   "spe": 60
+  },
+  "abilities": [
+   "Cute Charm",
+   "Adaptability",
+   "Pixilate"
+  ],
+  "catch_rate": 45,
+  "family": 133,
+  "evolutions": []
+ },
+ "840": {
+  "name": "Applin",
+  "types": [
+   "Grass",
+   "Dragon"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 40,
+   "def": 80,
+   "spa": 40,
+   "spd": 40,
+   "spe": 20
+  },
+  "abilities": [
+   "Ripen",
+   "Gluttony",
+   "Bulletproof"
+  ],
+  "catch_rate": 255,
+  "family": 840,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 222,
+    "target": 841,
+    "target_name": "Flapple"
+   },
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 221,
+    "target": 842,
+    "target_name": "Appletun"
+   },
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 800,
+    "target": 1408,
+    "target_name": "Dipplin"
+   }
+  ]
+ },
+ "841": {
+  "name": "Flapple",
+  "types": [
+   "Grass",
+   "Dragon"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 114,
+   "def": 80,
+   "spa": 95,
+   "spd": 60,
+   "spe": 91
+  },
+  "abilities": [
+   "Ripen",
+   "Gluttony",
+   "Hustle"
+  ],
+  "catch_rate": 45,
+  "family": 840,
+  "evolutions": []
+ },
+ "842": {
+  "name": "Appletun",
+  "types": [
+   "Grass",
+   "Dragon"
+  ],
+  "base": {
+   "hp": 125,
+   "atk": 85,
+   "def": 85,
+   "spa": 100,
+   "spd": 85,
+   "spe": 30
+  },
+  "abilities": [
+   "Ripen",
+   "Gluttony",
+   "Thick Fat"
+  ],
+  "catch_rate": 45,
+  "family": 840,
+  "evolutions": []
+ },
+ "899": {
+  "name": "Wyrdeer",
+  "types": [
+   "Normal",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 103,
+   "atk": 100,
+   "def": 72,
+   "spa": 110,
+   "spd": 75,
+   "spe": 65
+  },
+  "abilities": [
+   "Intimidate",
+   "Sap Sipper",
+   "Fur Coat"
+  ],
+  "catch_rate": 45,
+  "family": 234,
+  "evolutions": []
+ },
+ "900": {
+  "name": "Kleavor",
+  "types": [
+   "Bug",
+   "Rock"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 135,
+   "def": 100,
+   "spa": 45,
+   "spd": 75,
+   "spe": 75
+  },
+  "abilities": [
+   "Swarm",
+   "Technician",
+   "Sharpness"
+  ],
+  "catch_rate": 15,
+  "family": 123,
+  "evolutions": []
+ },
+ "901": {
+  "name": "Ursaluna",
+  "types": [
+   "Ground",
+   "Normal"
+  ],
+  "base": {
+   "hp": 130,
+   "atk": 140,
+   "def": 105,
+   "spa": 45,
+   "spd": 80,
+   "spe": 50
+  },
+  "abilities": [
+   "Guts",
+   "Bulletproof",
+   "Unnerve"
+  ],
+  "catch_rate": 20,
+  "family": 216,
+  "evolutions": []
+ },
+ "956": {
+  "name": "Rattata",
+  "types": [
+   "Dark",
+   "Normal"
+  ],
+  "base": {
+   "hp": 30,
+   "atk": 56,
+   "def": 35,
+   "spa": 25,
+   "spd": 35,
+   "spe": 72
+  },
+  "abilities": [
+   "Gluttony",
+   "Hustle",
+   "Thick Fat"
+  ],
+  "catch_rate": 255,
+  "family": 19,
+  "evolutions": [
+   {
+    "method": 18,
+    "method_name": "LEVEL_NIGHT",
+    "param": 20,
+    "target": 957,
+    "target_name": "Raticate"
+   },
+   {
+    "method": 65534,
+    "method_name": "UNKNOWN_65534",
+    "param": 0,
+    "target": 1476,
+    "target_name": "Raticate"
+   }
+  ]
+ },
+ "957": {
+  "name": "Raticate",
+  "types": [
+   "Dark",
+   "Normal"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 71,
+   "def": 70,
+   "spa": 40,
+   "spd": 80,
+   "spe": 77
+  },
+  "abilities": [
+   "Gluttony",
+   "Hustle",
+   "Thick Fat"
+  ],
+  "catch_rate": 127,
+  "family": 19,
+  "evolutions": []
+ },
+ "958": {
+  "name": "Raichu",
+  "types": [
+   "Electric",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 85,
+   "def": 50,
+   "spa": 95,
+   "spd": 85,
+   "spe": 120
+  },
+  "abilities": [
+   "Surge Surfer",
+   "Levitate"
+  ],
+  "catch_rate": 75,
+  "family": 172,
+  "evolutions": []
+ },
+ "959": {
+  "name": "Sandshrew",
+  "types": [
+   "Ice",
+   "Steel"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 75,
+   "def": 90,
+   "spa": 10,
+   "spd": 35,
+   "spe": 40
+  },
+  "abilities": [
+   "Snow Cloak",
+   "Slush Rush",
+   "Ice Scales"
+  ],
+  "catch_rate": 255,
+  "family": 27,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 215,
+    "target": 960,
+    "target_name": "Sandslash"
+   }
+  ]
+ },
+ "960": {
+  "name": "Sandslash",
+  "types": [
+   "Ice",
+   "Steel"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 110,
+   "def": 120,
+   "spa": 25,
+   "spd": 70,
+   "spe": 65
+  },
+  "abilities": [
+   "Snow Cloak",
+   "Slush Rush",
+   "Ice Scales"
+  ],
+  "catch_rate": 90,
+  "family": 27,
+  "evolutions": []
+ },
+ "961": {
+  "name": "Vulpix",
+  "types": [
+   "Ice",
+   "Fairy"
+  ],
+  "base": {
+   "hp": 38,
+   "atk": 41,
+   "def": 40,
+   "spa": 60,
+   "spd": 65,
+   "spe": 65
+  },
+  "abilities": [
+   "Snow Cloak",
+   "Snow Warning"
+  ],
+  "catch_rate": 190,
+  "family": 37,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 215,
+    "target": 962,
+    "target_name": "Ninetales"
+   }
+  ]
+ },
+ "962": {
+  "name": "Ninetales",
+  "types": [
+   "Ice",
+   "Fairy"
+  ],
+  "base": {
+   "hp": 83,
+   "atk": 67,
+   "def": 75,
+   "spa": 96,
+   "spd": 100,
+   "spe": 114
+  },
+  "abilities": [
+   "Snow Cloak",
+   "Snow Warning"
+  ],
+  "catch_rate": 75,
+  "family": 37,
+  "evolutions": []
+ },
+ "963": {
+  "name": "Diglett",
+  "types": [
+   "Ground",
+   "Steel"
+  ],
+  "base": {
+   "hp": 10,
+   "atk": 55,
+   "def": 30,
+   "spa": 35,
+   "spd": 45,
+   "spe": 90
+  },
+  "abilities": [
+   "Sand Veil",
+   "Tangling Hair",
+   "Sand Force"
+  ],
+  "catch_rate": 255,
+  "family": 50,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 26,
+    "target": 964,
+    "target_name": "Dugtrio"
+   }
+  ]
+ },
+ "964": {
+  "name": "Dugtrio",
+  "types": [
+   "Ground",
+   "Steel"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 100,
+   "def": 65,
+   "spa": 50,
+   "spd": 75,
+   "spe": 110
+  },
+  "abilities": [
+   "Sand Veil",
+   "Tangling Hair",
+   "Sand Force"
+  ],
+  "catch_rate": 50,
+  "family": 50,
+  "evolutions": []
+ },
+ "965": {
+  "name": "Meowth",
+  "types": [
+   "Dark"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 45,
+   "def": 35,
+   "spa": 50,
+   "spd": 40,
+   "spe": 90
+  },
+  "abilities": [
+   "Pickup",
+   "Technician",
+   "Rattled"
+  ],
+  "catch_rate": 255,
+  "family": 52,
+  "evolutions": [
+   {
+    "method": 1,
+    "method_name": "FRIENDSHIP",
+    "param": 0,
+    "target": 966,
+    "target_name": "Persian"
+   }
+  ]
+ },
+ "966": {
+  "name": "Persian",
+  "types": [
+   "Dark"
+  ],
+  "base": {
+   "hp": 85,
+   "atk": 75,
+   "def": 60,
+   "spa": 80,
+   "spd": 65,
+   "spe": 115
+  },
+  "abilities": [
+   "Fur Coat",
+   "Technician",
+   "Rattled"
+  ],
+  "catch_rate": 90,
+  "family": 52,
+  "evolutions": []
+ },
+ "967": {
+  "name": "Geodude",
+  "types": [
+   "Rock",
+   "Electric"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 80,
+   "def": 100,
+   "spa": 30,
+   "spd": 30,
+   "spe": 20
+  },
+  "abilities": [
+   "Magnet Pull",
+   "Sturdy",
+   "Galvanize"
+  ],
+  "catch_rate": 255,
+  "family": 74,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 25,
+    "target": 968,
+    "target_name": "Graveler"
+   }
+  ]
+ },
+ "968": {
+  "name": "Graveler",
+  "types": [
+   "Rock",
+   "Electric"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 95,
+   "def": 115,
+   "spa": 45,
+   "spd": 45,
+   "spe": 35
+  },
+  "abilities": [
+   "Magnet Pull",
+   "Sturdy",
+   "Galvanize"
+  ],
+  "catch_rate": 120,
+  "family": 74,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 796,
+    "target": 969,
+    "target_name": "Golem"
+   }
+  ]
+ },
+ "969": {
+  "name": "Golem",
+  "types": [
+   "Rock",
+   "Electric"
+  ],
+  "base": {
+   "hp": 85,
+   "atk": 120,
+   "def": 130,
+   "spa": 55,
+   "spd": 65,
+   "spe": 45
+  },
+  "abilities": [
+   "Magnet Pull",
+   "Sturdy",
+   "Galvanize"
+  ],
+  "catch_rate": 45,
+  "family": 74,
+  "evolutions": []
+ },
+ "970": {
+  "name": "Grimer",
+  "types": [
+   "Poison",
+   "Dark"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 80,
+   "def": 50,
+   "spa": 40,
+   "spd": 50,
+   "spe": 25
+  },
+  "abilities": [
+   "Poison Touch",
+   "Gluttony",
+   "Power Of Alchemy"
+  ],
+  "catch_rate": 190,
+  "family": 88,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 36,
+    "target": 971,
+    "target_name": "Muk"
+   }
+  ]
+ },
+ "971": {
+  "name": "Muk",
+  "types": [
+   "Poison",
+   "Dark"
+  ],
+  "base": {
+   "hp": 105,
+   "atk": 105,
+   "def": 85,
+   "spa": 65,
+   "spd": 100,
+   "spe": 45
+  },
+  "abilities": [
+   "Poison Touch",
+   "Gluttony",
+   "Power Of Alchemy"
+  ],
+  "catch_rate": 75,
+  "family": 88,
+  "evolutions": []
+ },
+ "972": {
+  "name": "Exeggutor",
+  "types": [
+   "Grass",
+   "Dragon"
+  ],
+  "base": {
+   "hp": 105,
+   "atk": 105,
+   "def": 85,
+   "spa": 125,
+   "spd": 75,
+   "spe": 45
+  },
+  "abilities": [
+   "Frisk",
+   "Long Reach",
+   "Harvest"
+  ],
+  "catch_rate": 45,
+  "family": 102,
+  "evolutions": []
+ },
+ "973": {
+  "name": "Marowak",
+  "types": [
+   "Fire",
+   "Ghost"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 100,
+   "def": 110,
+   "spa": 40,
+   "spd": 80,
+   "spe": 45
+  },
+  "abilities": [
+   "Cursed Body",
+   "Lightning Rod",
+   "Rock Head"
+  ],
+  "catch_rate": 75,
+  "family": 104,
+  "evolutions": []
+ },
+ "1009": {
+  "name": "Pikachu",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 55,
+   "def": 40,
+   "spa": 50,
+   "spd": 50,
+   "spe": 90
+  },
+  "abilities": [
+   "Static",
+   "Lightning Rod"
+  ],
+  "catch_rate": 190,
+  "family": 172,
+  "evolutions": []
+ },
+ "1010": {
+  "name": "Pikachu",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 55,
+   "def": 40,
+   "spa": 50,
+   "spd": 50,
+   "spe": 90
+  },
+  "abilities": [
+   "Static",
+   "Lightning Rod"
+  ],
+  "catch_rate": 190,
+  "family": 172,
+  "evolutions": []
+ },
+ "1011": {
+  "name": "Pikachu",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 55,
+   "def": 40,
+   "spa": 50,
+   "spd": 50,
+   "spe": 90
+  },
+  "abilities": [
+   "Static",
+   "Lightning Rod"
+  ],
+  "catch_rate": 190,
+  "family": 172,
+  "evolutions": []
+ },
+ "1012": {
+  "name": "Pikachu",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 55,
+   "def": 40,
+   "spa": 50,
+   "spd": 50,
+   "spe": 90
+  },
+  "abilities": [
+   "Static",
+   "Lightning Rod"
+  ],
+  "catch_rate": 190,
+  "family": 172,
+  "evolutions": []
+ },
+ "1013": {
+  "name": "Pikachu",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 55,
+   "def": 40,
+   "spa": 50,
+   "spd": 50,
+   "spe": 90
+  },
+  "abilities": [
+   "Static",
+   "Lightning Rod"
+  ],
+  "catch_rate": 190,
+  "family": 172,
+  "evolutions": []
+ },
+ "1014": {
+  "name": "Pikachu",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 55,
+   "def": 40,
+   "spa": 50,
+   "spd": 50,
+   "spe": 90
+  },
+  "abilities": [
+   "Static",
+   "Lightning Rod"
+  ],
+  "catch_rate": 190,
+  "family": 172,
+  "evolutions": []
+ },
+ "1015": {
+  "name": "Pikachu",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 55,
+   "def": 40,
+   "spa": 50,
+   "spd": 50,
+   "spe": 90
+  },
+  "abilities": [
+   "Static",
+   "Lightning Rod"
+  ],
+  "catch_rate": 190,
+  "family": 172,
+  "evolutions": []
+ },
+ "1016": {
+  "name": "Pikachu",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 55,
+   "def": 40,
+   "spa": 50,
+   "spd": 50,
+   "spe": 90
+  },
+  "abilities": [
+   "Static",
+   "Lightning Rod"
+  ],
+  "catch_rate": 190,
+  "family": 172,
+  "evolutions": []
+ },
+ "1017": {
+  "name": "Pikachu",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 55,
+   "def": 40,
+   "spa": 50,
+   "spd": 50,
+   "spe": 90
+  },
+  "abilities": [
+   "Static",
+   "Lightning Rod"
+  ],
+  "catch_rate": 190,
+  "family": 172,
+  "evolutions": []
+ },
+ "1018": {
+  "name": "Pikachu",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 55,
+   "def": 40,
+   "spa": 50,
+   "spd": 50,
+   "spe": 90
+  },
+  "abilities": [
+   "Static",
+   "Lightning Rod"
+  ],
+  "catch_rate": 190,
+  "family": 172,
+  "evolutions": []
+ },
+ "1019": {
+  "name": "Pikachu",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 55,
+   "def": 40,
+   "spa": 50,
+   "spd": 50,
+   "spe": 90
+  },
+  "abilities": [
+   "Static",
+   "Lightning Rod"
+  ],
+  "catch_rate": 190,
+  "family": 172,
+  "evolutions": []
+ },
+ "1020": {
+  "name": "Pikachu",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 55,
+   "def": 40,
+   "spa": 50,
+   "spd": 50,
+   "spe": 90
+  },
+  "abilities": [
+   "Static",
+   "Lightning Rod"
+  ],
+  "catch_rate": 190,
+  "family": 172,
+  "evolutions": []
+ },
+ "1021": {
+  "name": "Pikachu",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 55,
+   "def": 40,
+   "spa": 50,
+   "spd": 50,
+   "spe": 90
+  },
+  "abilities": [
+   "Static",
+   "Lightning Rod"
+  ],
+  "catch_rate": 190,
+  "family": 172,
+  "evolutions": []
+ },
+ "1022": {
+  "name": "Pikachu",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 55,
+   "def": 40,
+   "spa": 50,
+   "spd": 50,
+   "spe": 90
+  },
+  "abilities": [
+   "Static",
+   "Lightning Rod"
+  ],
+  "catch_rate": 190,
+  "family": 172,
+  "evolutions": []
+ },
+ "1023": {
+  "name": "Pichu",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 55,
+   "def": 65,
+   "spa": 70,
+   "spd": 60,
+   "spe": 115
+  },
+  "abilities": [
+   "Technician",
+   "Lightning Rod"
+  ],
+  "catch_rate": 190,
+  "family": 172,
+  "evolutions": []
+ },
+ "1024": {
+  "name": "Unown",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 58,
+   "atk": 82,
+   "def": 58,
+   "spa": 82,
+   "spd": 58,
+   "spe": 58
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 225,
+  "family": 201,
+  "evolutions": []
+ },
+ "1025": {
+  "name": "Unown",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 58,
+   "atk": 82,
+   "def": 58,
+   "spa": 82,
+   "spd": 58,
+   "spe": 58
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 225,
+  "family": 201,
+  "evolutions": []
+ },
+ "1026": {
+  "name": "Unown",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 58,
+   "atk": 82,
+   "def": 58,
+   "spa": 82,
+   "spd": 58,
+   "spe": 58
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 225,
+  "family": 201,
+  "evolutions": []
+ },
+ "1027": {
+  "name": "Unown",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 58,
+   "atk": 82,
+   "def": 58,
+   "spa": 82,
+   "spd": 58,
+   "spe": 58
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 225,
+  "family": 201,
+  "evolutions": []
+ },
+ "1028": {
+  "name": "Unown",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 58,
+   "atk": 82,
+   "def": 58,
+   "spa": 82,
+   "spd": 58,
+   "spe": 58
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 225,
+  "family": 201,
+  "evolutions": []
+ },
+ "1029": {
+  "name": "Unown",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 58,
+   "atk": 82,
+   "def": 58,
+   "spa": 82,
+   "spd": 58,
+   "spe": 58
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 225,
+  "family": 201,
+  "evolutions": []
+ },
+ "1030": {
+  "name": "Unown",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 58,
+   "atk": 82,
+   "def": 58,
+   "spa": 82,
+   "spd": 58,
+   "spe": 58
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 225,
+  "family": 201,
+  "evolutions": []
+ },
+ "1031": {
+  "name": "Unown",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 58,
+   "atk": 82,
+   "def": 58,
+   "spa": 82,
+   "spd": 58,
+   "spe": 58
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 225,
+  "family": 201,
+  "evolutions": []
+ },
+ "1032": {
+  "name": "Unown",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 58,
+   "atk": 82,
+   "def": 58,
+   "spa": 82,
+   "spd": 58,
+   "spe": 58
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 225,
+  "family": 201,
+  "evolutions": []
+ },
+ "1033": {
+  "name": "Unown",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 58,
+   "atk": 82,
+   "def": 58,
+   "spa": 82,
+   "spd": 58,
+   "spe": 58
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 225,
+  "family": 201,
+  "evolutions": []
+ },
+ "1034": {
+  "name": "Unown",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 58,
+   "atk": 82,
+   "def": 58,
+   "spa": 82,
+   "spd": 58,
+   "spe": 58
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 225,
+  "family": 201,
+  "evolutions": []
+ },
+ "1035": {
+  "name": "Unown",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 58,
+   "atk": 82,
+   "def": 58,
+   "spa": 82,
+   "spd": 58,
+   "spe": 58
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 225,
+  "family": 201,
+  "evolutions": []
+ },
+ "1036": {
+  "name": "Unown",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 58,
+   "atk": 82,
+   "def": 58,
+   "spa": 82,
+   "spd": 58,
+   "spe": 58
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 225,
+  "family": 201,
+  "evolutions": []
+ },
+ "1037": {
+  "name": "Unown",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 58,
+   "atk": 82,
+   "def": 58,
+   "spa": 82,
+   "spd": 58,
+   "spe": 58
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 225,
+  "family": 201,
+  "evolutions": []
+ },
+ "1038": {
+  "name": "Unown",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 58,
+   "atk": 82,
+   "def": 58,
+   "spa": 82,
+   "spd": 58,
+   "spe": 58
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 225,
+  "family": 201,
+  "evolutions": []
+ },
+ "1039": {
+  "name": "Unown",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 58,
+   "atk": 82,
+   "def": 58,
+   "spa": 82,
+   "spd": 58,
+   "spe": 58
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 225,
+  "family": 201,
+  "evolutions": []
+ },
+ "1040": {
+  "name": "Unown",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 58,
+   "atk": 82,
+   "def": 58,
+   "spa": 82,
+   "spd": 58,
+   "spe": 58
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 225,
+  "family": 201,
+  "evolutions": []
+ },
+ "1041": {
+  "name": "Unown",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 58,
+   "atk": 82,
+   "def": 58,
+   "spa": 82,
+   "spd": 58,
+   "spe": 58
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 225,
+  "family": 201,
+  "evolutions": []
+ },
+ "1042": {
+  "name": "Unown",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 58,
+   "atk": 82,
+   "def": 58,
+   "spa": 82,
+   "spd": 58,
+   "spe": 58
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 225,
+  "family": 201,
+  "evolutions": []
+ },
+ "1043": {
+  "name": "Unown",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 58,
+   "atk": 82,
+   "def": 58,
+   "spa": 82,
+   "spd": 58,
+   "spe": 58
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 225,
+  "family": 201,
+  "evolutions": []
+ },
+ "1044": {
+  "name": "Unown",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 58,
+   "atk": 82,
+   "def": 58,
+   "spa": 82,
+   "spd": 58,
+   "spe": 58
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 225,
+  "family": 201,
+  "evolutions": []
+ },
+ "1045": {
+  "name": "Unown",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 58,
+   "atk": 82,
+   "def": 58,
+   "spa": 82,
+   "spd": 58,
+   "spe": 58
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 225,
+  "family": 201,
+  "evolutions": []
+ },
+ "1046": {
+  "name": "Unown",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 58,
+   "atk": 82,
+   "def": 58,
+   "spa": 82,
+   "spd": 58,
+   "spe": 58
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 225,
+  "family": 201,
+  "evolutions": []
+ },
+ "1047": {
+  "name": "Unown",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 58,
+   "atk": 82,
+   "def": 58,
+   "spa": 82,
+   "spd": 58,
+   "spe": 58
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 225,
+  "family": 201,
+  "evolutions": []
+ },
+ "1048": {
+  "name": "Unown",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 58,
+   "atk": 82,
+   "def": 58,
+   "spa": 82,
+   "spd": 58,
+   "spe": 58
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 225,
+  "family": 201,
+  "evolutions": []
+ },
+ "1049": {
+  "name": "Unown",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 58,
+   "atk": 82,
+   "def": 58,
+   "spa": 82,
+   "spd": 58,
+   "spe": 58
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 225,
+  "family": 201,
+  "evolutions": []
+ },
+ "1050": {
+  "name": "Unown",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 58,
+   "atk": 82,
+   "def": 58,
+   "spa": 82,
+   "spd": 58,
+   "spe": 58
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "catch_rate": 225,
+  "family": 201,
+  "evolutions": []
+ },
+ "1051": {
+  "name": "Castform",
+  "types": [
+   "Fire"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 80,
+   "def": 80,
+   "spa": 80,
+   "spd": 80,
+   "spe": 80
+  },
+  "abilities": [
+   "Forecast"
+  ],
+  "catch_rate": 45,
+  "family": 351,
+  "evolutions": []
+ },
+ "1052": {
+  "name": "Castform",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 80,
+   "def": 80,
+   "spa": 80,
+   "spd": 80,
+   "spe": 80
+  },
+  "abilities": [
+   "Forecast"
+  ],
+  "catch_rate": 45,
+  "family": 351,
+  "evolutions": []
+ },
+ "1053": {
+  "name": "Castform",
+  "types": [
+   "Ice"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 80,
+   "def": 80,
+   "spa": 80,
+   "spd": 80,
+   "spe": 80
+  },
+  "abilities": [
+   "Forecast"
+  ],
+  "catch_rate": 45,
+  "family": 351,
+  "evolutions": []
+ },
+ "1054": {
+  "name": "Deoxys",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 180,
+   "def": 20,
+   "spa": 180,
+   "spd": 20,
+   "spe": 150
+  },
+  "abilities": [
+   "Pressure"
+  ],
+  "catch_rate": 3,
+  "family": 386,
+  "evolutions": []
+ },
+ "1055": {
+  "name": "Deoxys",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 70,
+   "def": 160,
+   "spa": 70,
+   "spd": 160,
+   "spe": 90
+  },
+  "abilities": [
+   "Pressure"
+  ],
+  "catch_rate": 3,
+  "family": 386,
+  "evolutions": []
+ },
+ "1056": {
+  "name": "Deoxys",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 95,
+   "def": 90,
+   "spa": 95,
+   "spd": 90,
+   "spe": 180
+  },
+  "abilities": [
+   "Pressure"
+  ],
+  "catch_rate": 3,
+  "family": 386,
+  "evolutions": []
+ },
+ "1345": {
+  "name": "Tinkatink",
+  "types": [
+   "Fairy",
+   "Steel"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 45,
+   "def": 45,
+   "spa": 35,
+   "spd": 64,
+   "spe": 58
+  },
+  "abilities": [
+   "Mold Breaker",
+   "Unaware",
+   "Huge Power"
+  ],
+  "catch_rate": 190,
+  "family": 1345,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 24,
+    "target": 1346,
+    "target_name": "Tinkatuff"
+   }
+  ]
+ },
+ "1346": {
+  "name": "Tinkatuff",
+  "types": [
+   "Fairy",
+   "Steel"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 65,
+   "def": 65,
+   "spa": 45,
+   "spd": 82,
+   "spe": 78
+  },
+  "abilities": [
+   "Mold Breaker",
+   "Unaware",
+   "Huge Power"
+  ],
+  "catch_rate": 90,
+  "family": 1345,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 38,
+    "target": 1347,
+    "target_name": "Tinkaton"
+   }
+  ]
+ },
+ "1347": {
+  "name": "Tinkaton",
+  "types": [
+   "Fairy",
+   "Steel"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 75,
+   "def": 82,
+   "spa": 70,
+   "spd": 105,
+   "spe": 94
+  },
+  "abilities": [
+   "Mold Breaker",
+   "Unaware",
+   "Huge Power"
+  ],
+  "catch_rate": 45,
+  "family": 1345,
+  "evolutions": []
+ },
+ "1370": {
+  "name": "Annihilape",
+  "types": [
+   "Fighting",
+   "Ghost"
+  ],
+  "base": {
+   "hp": 110,
+   "atk": 115,
+   "def": 80,
+   "spa": 50,
+   "spd": 90,
+   "spe": 90
+  },
+  "abilities": [
+   "Vital Spirit",
+   "Inner Focus",
+   "Gorilla Tactics"
+  ],
+  "catch_rate": 45,
+  "family": 56,
+  "evolutions": []
+ },
+ "1372": {
+  "name": "Farigiraf",
+  "types": [
+   "Normal",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 120,
+   "atk": 90,
+   "def": 70,
+   "spa": 110,
+   "spd": 70,
+   "spe": 60
+  },
+  "abilities": [
+   "Cud Chew",
+   "Armor Tail",
+   "Sap Sipper"
+  ],
+  "catch_rate": 45,
+  "family": 203,
+  "evolutions": []
+ },
+ "1373": {
+  "name": "Dudunsparce",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 125,
+   "atk": 95,
+   "def": 80,
+   "spa": 95,
+   "spd": 75,
+   "spe": 55
+  },
+  "abilities": [
+   "Serene Grace",
+   "Run Away",
+   "Earth Eater"
+  ],
+  "catch_rate": 45,
+  "family": 206,
+  "evolutions": []
+ },
+ "1374": {
+  "name": "Dudunsparce",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 125,
+   "atk": 95,
+   "def": 80,
+   "spa": 95,
+   "spd": 75,
+   "spe": 55
+  },
+  "abilities": [
+   "Serene Grace",
+   "Run Away",
+   "Earth Eater"
+  ],
+  "catch_rate": 45,
+  "family": 206,
+  "evolutions": []
+ },
+ "1408": {
+  "name": "Dipplin",
+  "types": [
+   "Grass",
+   "Dragon"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 80,
+   "def": 110,
+   "spa": 95,
+   "spd": 80,
+   "spe": 40
+  },
+  "abilities": [
+   "Supersweet Syrup",
+   "Gluttony",
+   "Sticky Hold"
+  ],
+  "catch_rate": 45,
+  "family": 840,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 40,
+    "target": 1426,
+    "target_name": "Hydrapple"
+   }
+  ]
+ },
+ "1424": {
+  "name": "Ursaluna",
+  "types": [
+   "Ground",
+   "Normal"
+  ],
+  "base": {
+   "hp": 113,
+   "atk": 70,
+   "def": 120,
+   "spa": 135,
+   "spd": 65,
+   "spe": 52
+  },
+  "abilities": [
+   "Mind's Eye"
+  ],
+  "catch_rate": 5,
+  "family": 216,
+  "evolutions": []
+ },
+ "1426": {
+  "name": "Hydrapple",
+  "types": [
+   "Grass",
+   "Dragon"
+  ],
+  "base": {
+   "hp": 116,
+   "atk": 80,
+   "def": 110,
+   "spa": 120,
+   "spd": 80,
+   "spe": 44
+  },
+  "abilities": [
+   "Supersweet Syrup",
+   "Regenerator",
+   "Sticky Hold"
+  ],
+  "catch_rate": 10,
+  "family": 840,
+  "evolutions": []
+ },
+ "1476": {
+  "name": "Raticate",
+  "types": [
+   "Dark",
+   "Normal"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 71,
+   "def": 70,
+   "spa": 40,
+   "spd": 80,
+   "spe": 77
+  },
+  "abilities": [
+   "Thick Fat"
+  ],
+  "catch_rate": 127,
+  "family": 19,
+  "evolutions": []
+ },
+ "1483": {
+  "name": "Marowak",
+  "types": [
+   "Fire",
+   "Ghost"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 80,
+   "def": 110,
+   "spa": 50,
+   "spd": 80,
+   "spe": 45
+  },
+  "abilities": [
+   "Rock Head"
+  ],
+  "catch_rate": 75,
+  "family": 104,
+  "evolutions": []
+ },
+ "1487": {
+  "name": "Pikachu",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 80,
+   "def": 50,
+   "spa": 75,
+   "spd": 60,
+   "spe": 120
+  },
+  "abilities": [
+   "Static",
+   "Lightning Rod"
+  ],
+  "catch_rate": 190,
+  "family": 172,
+  "evolutions": []
+ },
+ "1488": {
+  "name": "Eevee",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 75,
+   "def": 70,
+   "spa": 65,
+   "spd": 85,
+   "spe": 75
+  },
+  "abilities": [
+   "Run Away",
+   "Adaptability",
+   "Anticipation"
+  ],
+  "catch_rate": 45,
+  "family": 133,
+  "evolutions": []
+ }
+}
