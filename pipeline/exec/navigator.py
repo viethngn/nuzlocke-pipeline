@@ -32,6 +32,37 @@ def _offmap_ok(world: World, x: int, y: int) -> bool:
     return all(s in world.connection_sides for s in sides)
 
 
+def enter_elevation(world: World, x: int, y: int, cur_elev: int, *, collision_ok: bool = False) -> int | None:
+    """New elevation state if (x, y) can be walked onto (land only), else None.
+
+    `collision_ok` lets a warp, door or arrow-warp goal be entered despite its collision bit (D-039).
+    """
+    if not world.in_bounds(x, y):
+        return None
+    if not world.on_map(x, y) and not _offmap_ok(world, x, y):
+        return None
+    _, coll, elev = world.tile(x, y)
+    if coll and not collision_ok:
+        return None
+    if B.is_water(world.behavior(x, y)):
+        return None
+    if not (cur_elev == 0 or elev in (0, 15) or elev == cur_elev):
+        return None
+    return elev if elev not in (0, 15) else cur_elev
+
+
+def ledge_landing(world: World, nx: int, ny: int, dx: int, dy: int, bname: str, el: int,
+                  *, collision_ok=lambda lx, ly: False) -> tuple[int, int, int] | None:
+    """If (nx, ny) is a ledge tile that can be jumped moving `bname`, the landing (x, y, elevation)."""
+    if B.jump_dir(world.behavior(nx, ny)) != bname:
+        return None
+    lx, ly = nx + dx, ny + dy
+    nel = enter_elevation(world, lx, ly, el, collision_ok=collision_ok(lx, ly))
+    if nel is None or B.jump_dir(world.behavior(lx, ly)) is not None:
+        return None
+    return lx, ly, nel
+
+
 def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple[int, int],
               objects: list[Obj], *, avoid_grass: bool = True,
               blocked_edges: set = frozenset()) -> list[str] | None:
@@ -49,18 +80,7 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
 
     def enterable(x: int, y: int, cur_elev: int, is_goal: bool) -> int | None:
         """New elevation state if (x, y) can be entered, else None."""
-        if not world.in_bounds(x, y):
-            return None
-        if not world.on_map(x, y) and not _offmap_ok(world, x, y):
-            return None
-        _, coll, elev = world.tile(x, y)
-        if coll and not (is_goal and goal_special(x, y)):
-            return None
-        if B.is_water(world.behavior(x, y)):
-            return None
-        if not (cur_elev == 0 or elev in (0, 15) or elev == cur_elev):
-            return None
-        return elev if elev not in (0, 15) else cur_elev
+        return enter_elevation(world, x, y, cur_elev, collision_ok=is_goal and goal_special(x, y))
 
     def h(x: int, y: int) -> int:
         return abs(x - goal[0]) + abs(y - goal[1])
@@ -91,12 +111,11 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
             turn = TURN_COST if last is not None and last != d else 0.0
             tmb = world.behavior(nx, ny)
             if B.jump_dir(tmb) is not None:
-                if B.jump_dir(tmb) != bname:
+                land = ledge_landing(world, nx, ny, dx, dy, bname, el,
+                                     collision_ok=lambda lx, ly: (lx, ly) == goal and goal_special(lx, ly))
+                if land is None:
                     continue
-                lx, ly = nx + dx, ny + dy
-                nel = enterable(lx, ly, el, (lx, ly) == goal)
-                if nel is None or B.jump_dir(world.behavior(lx, ly)) is not None:
-                    continue
+                lx, ly, nel = land
                 cost = LEDGE_COST + turn + (NPC_COST if (lx, ly) in npcs else 0.0)
                 if avoid_grass and B.is_tall_grass(world.behavior(lx, ly)):
                     cost += GRASS_COST
