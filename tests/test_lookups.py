@@ -174,3 +174,48 @@ def test_mcp_flags_and_gen(monkeypatch):
     mech = load_profile("seaglass-3.0-b9f4d332").mechanics or {}
     assert ball.get("gen_assumed", False) == ("gen" not in mech)
     assert ball["gen"] == int(mech.get("gen", 9))
+
+
+def _water(ex, led, **kw):
+    return L.area_info(ex, led, None, Rules(), area="route-104", **kw)["by_map"][0]["methods"]["water"]
+
+
+def test_water_opens_names_hm_in_tmhm_pocket_and_badge(ex):
+    bag = {"TM/HM": [{"id": 1, "name": "Hm01", "qty": 1}], "Key Items": []}
+    w = _water(ex, ledger(ex, badges=0), bag=bag)
+    assert w["open"] is False and w["opens"] == "Hm03 (Surf) in the TM/HM pocket + badge 5"
+    w = _water(ex, ledger(ex, badges=5), bag=bag)          # badge but no HM item
+    assert w["open"] is False and w["opens"] == "Hm03 (Surf) in the TM/HM pocket"
+    hm3 = ex.areas["route-104"]["encounters"]["water"]["requires"][0]["item"]
+    w = _water(ex, ledger(ex, badges=5), bag={"TM/HM": [{"id": hm3, "name": "Hm03", "qty": 1}]})
+    assert w["open"] is True and "opens" not in w and not w.get("item_check")
+
+
+def test_bag_pocket_not_discovered_is_said_not_guessed(ex):
+    w = _water(ex, ledger(ex, badges=5), bag={"TM/HM": "not_discovered"})
+    assert w["open"] is None and "not_discovered" in w["item_check"]
+    assert _water(ex, ledger(ex, badges=2), bag={"TM/HM": "not_discovered"})["open"] is False
+    w = _water(ex, ledger(ex, badges=5), bag={"TM/HM": []}, bag_flags={"TM/HM": True})
+    assert w["open"] is False
+    w = _water(ex, ledger(ex, badges=5))                   # no bag read at all: badge only, and it says so
+    assert w["open"] is True and "not read" in w["item_check"]
+
+
+def test_rod_open_from_key_items(ex):
+    rod = ex.areas["route-104"]["encounters"]["old_rod"]["requires"][0]["item"]
+
+    def mk(bag):
+        return L.area_info(ex, ledger(ex), None, Rules(), area="route-104", bag=bag)["by_map"][0]["methods"]["old_rod"]
+
+    assert mk({"Key Items": []})["open"] is False
+    assert mk({"Key Items": [{"id": rod, "name": "Old Rod", "qty": 1}]})["open"] is True
+    assert mk({"Key Items": "not_discovered"})["open"] is None
+
+
+def test_area_info_prefers_reach_values(ex):
+    out = L.area_info(ex, area="dewford-town")
+    a = ex.areas["dewford-town"]
+    assert out["segment_basis"] == "reach" and out["first_segment"] == a["first_segment_reach"] != 0
+    m = out["by_map"][0]["methods"]
+    assert m["water"]["available_from_segment"] == a["encounters"]["water"]["opens_segment_reach"]
+    assert m["water"]["segment_basis"] == "reach"

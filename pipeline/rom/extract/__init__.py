@@ -158,3 +158,5 @@ def run_extract(rom_id: str, only: list[str] | None) -> int:
     return 1 if failed else 0
 from pipeline.rom.extract.world_graph import step_world_graph  # noqa: E402
 STEPS["world_graph"] = Step(step_world_graph, deps=["maps"])
+from pipeline.rom.extract.reach import step_reach  # noqa: E402
+STEPS["reach"] = Step(step_reach, deps=["world_graph", "story"])

@@ -398,6 +398,7 @@ def step_story(ctx) -> None:
                         trainers=ctx.data["trainers"], segments=out["segments"], report=ctx.report,
                         boss_maps={k for b in out["bosses"] for k in b["maps"]})
     write_json(ctx.rom_id, "areas", areas)
+    ctx.data["areas"] = areas
     if not confirmed:
         prof.area_order = {"order": [a["id"] for a in areas["areas"]], "confirmed": False}
         ctx.report.needs_confirmation(
@@ -416,6 +417,7 @@ def step_story(ctx) -> None:
                          | {"entries": len(t["entries"])})
         ctx.report.check("caps vs ROM", not diffs, "; ".join(diffs) or "all badge caps equal the ROM table")
     write_json(ctx.rom_id, "bosses", out)
+    ctx.data["bosses"] = out
     ctx.report.table("story", {"areas": len(areas["areas"]), "segments": len(out["segments"]),
                                "bosses": len(out["bosses"])})
     save_profile(prof)
