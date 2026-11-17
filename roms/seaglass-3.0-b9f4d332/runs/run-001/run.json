@@ -1,9 +1,10 @@
 {
   "story": "run-001",
   "attempt": 1,
-  "status": "active",
+  "status": "abandoned",
   "started": "2026-11-17T11:56:49",
-  "ended": null,
+  "ended": "2026-11-17T12:22:43",
   "rules_hash": "1fe73ef9a01c97935f7d0ee2bd2e13d172e695ed5e732fee9e0703b5d9b0b703",
-  "nickname_theme": null
+  "nickname_theme": null,
+  "purpose": "pipeline live tests (M3\u2013M5a)"
 }
