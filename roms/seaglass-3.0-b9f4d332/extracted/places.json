@@ -361,6 +361,168 @@
    }
   },
   {
+   "kind": "pc",
+   "map": "2.2",
+   "town": "Oldale Town",
+   "tile": {
+    "x": 10,
+    "y": 1
+   }
+  },
+  {
+   "kind": "pc",
+   "map": "3.1",
+   "town": "Dewford Town",
+   "tile": {
+    "x": 10,
+    "y": 1
+   }
+  },
+  {
+   "kind": "pc",
+   "map": "4.5",
+   "town": "Lavaridge Town",
+   "tile": {
+    "x": 10,
+    "y": 1
+   }
+  },
+  {
+   "kind": "pc",
+   "map": "5.4",
+   "town": "Fallarbor Town",
+   "tile": {
+    "x": 10,
+    "y": 1
+   }
+  },
+  {
+   "kind": "pc",
+   "map": "6.4",
+   "town": "Verdanturf Town",
+   "tile": {
+    "x": 10,
+    "y": 1
+   }
+  },
+  {
+   "kind": "pc",
+   "map": "7.0",
+   "town": "Pacifidlog Town",
+   "tile": {
+    "x": 10,
+    "y": 1
+   }
+  },
+  {
+   "kind": "pc",
+   "map": "8.4",
+   "town": "Petalburg City",
+   "tile": {
+    "x": 10,
+    "y": 1
+   }
+  },
+  {
+   "kind": "pc",
+   "map": "9.11",
+   "town": "Slateport City",
+   "tile": {
+    "x": 10,
+    "y": 1
+   }
+  },
+  {
+   "kind": "pc",
+   "map": "10.5",
+   "town": "Mauville City",
+   "tile": {
+    "x": 10,
+    "y": 1
+   }
+  },
+  {
+   "kind": "pc",
+   "map": "11.5",
+   "town": "Rustboro City",
+   "tile": {
+    "x": 10,
+    "y": 1
+   }
+  },
+  {
+   "kind": "pc",
+   "map": "12.2",
+   "town": "Fortree City",
+   "tile": {
+    "x": 10,
+    "y": 1
+   }
+  },
+  {
+   "kind": "pc",
+   "map": "13.6",
+   "town": "Lilycove City",
+   "tile": {
+    "x": 10,
+    "y": 1
+   }
+  },
+  {
+   "kind": "pc",
+   "map": "14.3",
+   "town": "Mossdeep City",
+   "tile": {
+    "x": 10,
+    "y": 1
+   }
+  },
+  {
+   "kind": "pc",
+   "map": "15.2",
+   "town": "Sootopolis City",
+   "tile": {
+    "x": 10,
+    "y": 1
+   }
+  },
+  {
+   "kind": "pc",
+   "map": "16.10",
+   "town": "Ever Grande City",
+   "tile": {
+    "x": 6,
+    "y": 1
+   }
+  },
+  {
+   "kind": "pc",
+   "map": "16.12",
+   "town": "Ever Grande City",
+   "tile": {
+    "x": 10,
+    "y": 1
+   }
+  },
+  {
+   "kind": "pc",
+   "map": "26.53",
+   "town": "Battle Frontier",
+   "tile": {
+    "x": 10,
+    "y": 1
+   }
+  },
+  {
+   "kind": "pc",
+   "map": "26.60",
+   "town": "Trainer Hill",
+   "tile": {
+    "x": 0,
+    "y": 10
+   }
+  },
+  {
    "kind": "pokemon_center",
    "map": "2.2",
    "town": "Oldale Town",

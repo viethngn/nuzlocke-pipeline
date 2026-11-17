@@ -1,19 +1,25 @@
 {
  "rom_id": "seaglass-3.0-b9f4d332",
- "started": "2026-11-17T08:26:49+00:00",
- "updated": "2026-11-17T08:26:49+00:00",
+ "started": "2026-11-17T13:43:39+00:00",
+ "updated": "2026-11-17T13:46:01+00:00",
  "steps": [
   {
-   "name": "storage",
+   "name": "pc_storage",
    "status": "done",
    "found": [
-    "gPokemonStoragePtr"
+    "sBoxCursorArea",
+    "sBoxCursorPosition",
+    "sStorage.menuItems",
+    "sChooseBoxMenu.curBox"
    ],
    "evidence": [
-    "gPokemonStoragePtr: IWRAM 0x030051C0 holds 0x0200FF74; 14 box names ('BOX1'..'BOX14') decode as game text at +0x8344"
+    "sBoxCursorArea: byte before the position: 0 in the box, 2 on the box title (Up from row 1)",
+    "sBoxCursorPosition: follows Right/Left by 1 and Down/Up by 6 over 3 cycles, steady when idle: 1 candidate (a cursor in the box)",
+    "sStorage.menuItems: 5 8-byte entries {ROM text pointer, text id}: ['STORE', 'SUMMARY', 'MARK', 'RELEASE', 'CANCEL'] (ids [1, 6, 8, 7, 0]), found while the menu was open",
+    "sChooseBoxMenu.curBox: the box chooser's index: follows Right/Left by 1 over 3 cycles, steady when idle: 1 candidate (a heap struct member: re-verified on every use)"
    ],
-   "started": "2026-11-17T08:26:49+00:00",
-   "ended": "2026-11-17T08:26:49+00:00"
+   "started": "2026-11-17T13:43:39+00:00",
+   "ended": "2026-11-17T13:46:01+00:00"
   }
  ],
  "question": null

@@ -15,7 +15,8 @@
     "start_menu": 135763857,
     "party_menu": 135782033,
     "party_submenu": 135782033,
-    "field_bag": 135588057
+    "field_bag": 135588057,
+    "pc_storage": 136035381
   },
   "hack_features": {},
   "rom_tables": {
@@ -459,6 +460,41 @@
       "party_submenu": "same callback2 as the party menu (a task-driven window over it): open = party callback2 AND gWindows[sMenu.windowId] != 0xFF AND sMenu count 6; entries read from ROM table 0x0869ECF0",
       "field_bag": "callback2 0x0814E8D9 after A on BAG; the same as mode_signatures.bag (the battle bag): told apart by BagPosition.bagCallback (layouts.FieldMenus.field_bag_callback) at gBagPosition+0",
       "field_bag.cursor": "gBagPosition.pocket/cursor follow Right/Left and Down/Up in the field bag (shared with the battle bag)"
+    },
+    "PCStorage": {
+      "evidence": {
+        "pc_menu": "3 entries, cursor 0, text \"Berlioz's PC\" (the player's PC name was the last string built); the ROM name list at 0x0895CBAC is [\"SOMEONE'S PC\", \"LANETTE'S PC\", \"'s PC\", 'LOG OFF']: entry 0 is the storage PC",
+        "main_menu": "5 entries open; the ROM {text, description} table at 0x08942540 lists ['MOVE POK\u00e9MON', 'DEPOSIT POK\u00e9MON', 'WITHDRAW POK\u00e9MON', 'MOVE ITEMS', 'SEE YA!'] in menu order (entry i of the menu = entry i of the table)",
+        "pc_storage": "callback2 0x081BBC35 after choosing WITHDRAW POK\u00e9MON (the box screen: shared by every mode)",
+        "cursor": "0x0201A174 area, 0x0201A175 position: position +1 on Right, +6 on Down; area 0 in the box and 2 on the title; on the title Right/Left move the displayed box (storage struct byte 0: 1 -> 2 -> 1)",
+        "mon_menu": "open when gWindows[sMenu.windowId] exists and is 2 tiles per entry high; the entries at 0x02021720 (a heap struct member: re-verified on every use) are ['STORE', 'SUMMARY', 'MARK', 'RELEASE', 'CANCEL']",
+        "chooser": "opens with STORE; index byte 0x02022B4C follows Right/Left; closed with B (nothing deposited)"
+      },
+      "pc_menu": {
+        "names_table": 144034732,
+        "names": [
+          "SOMEONE'S PC",
+          "LANETTE'S PC",
+          "'s PC",
+          "LOG OFF"
+        ],
+        "entries": 3
+      },
+      "main_menu_table": 143926592,
+      "main_menu": [
+        "MOVE POK\u00e9MON",
+        "DEPOSIT POK\u00e9MON",
+        "WITHDRAW POK\u00e9MON",
+        "MOVE ITEMS",
+        "SEE YA!"
+      ],
+      "areas": {
+        "box": 0,
+        "title": 2,
+        "party": 1
+      },
+      "cols": 6,
+      "menu_entry": 8
     }
   },
   "battle_signatures": {
@@ -759,6 +795,34 @@
       "size": 1,
       "evidence": [
         "party submenu: u8 +1 on Down and back on Up (2 cycles), it is sMenu.cursorPos (sMenu 0x02018AD4 + 2); 2 candidate(s)"
+      ]
+    },
+    "sBoxCursorArea": {
+      "addr": "0x0201A174",
+      "size": 1,
+      "evidence": [
+        "byte before the position: 0 in the box, 2 on the box title (Up from row 1)"
+      ]
+    },
+    "sBoxCursorPosition": {
+      "addr": "0x0201A175",
+      "size": 1,
+      "evidence": [
+        "follows Right/Left by 1 and Down/Up by 6 over 3 cycles, steady when idle: 1 candidate (a cursor in the box)"
+      ]
+    },
+    "sStorage.menuItems": {
+      "addr": "0x02021720",
+      "size": 64,
+      "evidence": [
+        "5 8-byte entries {ROM text pointer, text id}: ['STORE', 'SUMMARY', 'MARK', 'RELEASE', 'CANCEL'] (ids [1, 6, 8, 7, 0]), found while the menu was open"
+      ]
+    },
+    "sChooseBoxMenu.curBox": {
+      "addr": "0x02022B4C",
+      "size": 1,
+      "evidence": [
+        "the box chooser's index: follows Right/Left by 1 over 3 cycles, steady when idle: 1 candidate (a heap struct member: re-verified on every use)"
       ]
     }
   },

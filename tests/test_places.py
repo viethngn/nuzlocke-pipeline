@@ -100,3 +100,13 @@ def test_seaglass_places_from_the_rom():
     assert len(centers) >= 15 and all(p["object"]["local_id"] for p in centers)
     assert any(p["town"] == "Rustboro City" for p in centers)
     assert any(p["kind"] == "mart" and p["town"] == "Rustboro City" for p in res["places"])
+
+
+def test_find_pc_tiles_takes_the_pc_behaviour_tiles():
+    from types import SimpleNamespace as NS
+
+    from pipeline.rom.extract.places import find_pc_tiles
+
+    md = NS(width=3, behavior=lambda mt: 0x83 if mt == 7 else 0)
+    # collision/elevation bits above the metatile id must not matter
+    assert find_pc_tiles(md, [1, 2, 3, 4, 7 | (1 << 10), 6, 7, 0, 0]) == [(1, 1), (0, 2)]

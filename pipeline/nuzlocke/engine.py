@@ -13,7 +13,9 @@ from pipeline.run import context
 
 PLAY_TOOLS = ("walk_to", "travel_to", "interact", "advance_dialog", "press_buttons", "choose",
               "battle_turn", "catch", "learn_move", "answer_prompt", "find_encounter", "heal_at_center",
-              "party_order", "give_item", "take_item", "use_item", "use_repel", "fish")
+              "party_order", "give_item", "take_item", "use_item", "use_repel", "fish",
+              "pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench")
+PC_TOOLS = ("pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench")
 BATTLE_TOOLS = ("battle_turn", "catch", "learn_move", "answer_prompt")
 CATCHABLE = ("counts", "shiny", "no_area")
 # battle layer outcome (pipeline/battle/actor.py _outcome) -> encounter_end outcome
@@ -46,6 +48,7 @@ class RulesEngine:
         self.families = self._families()
         self._ledger: RunLedger | None = None
         self._whiteout_open = False
+        self.pc_reader = None          # () -> read_storage's result; the PC rules read the boxes through it
 
     # -- state ----------------------------------------------------------------------------------
     def _families(self) -> dict[int, int]:
@@ -123,6 +126,8 @@ class RulesEngine:
                     if cap is not None and m.level + 1 > cap:
                         return (f"rule_blocked: a Rare Candy would take {self._name(m)} (Lv. {m.level}) over the level cap "
                                 f"{cap}; pass allow_over_cap=True to do it anyway (logged as a rule_note)")
+        if tool in PC_TOOLS:
+            return self._pc_check(tool, args, state)
         if tool in ("give_item", "take_item") and state is not None:
             slot, party = args.get("slot"), getattr(state, "party", None) or []
             if isinstance(slot, int) and 1 <= slot <= len(party):
@@ -168,7 +173,8 @@ class RulesEngine:
             led.apply(ev)
 
         in_battle = lambda s: s is not None and getattr(s, "mode", None) == "battle"  # noqa: E731
-        if not had_battle_end and not in_battle(before) and not in_battle(after) and led.open_encounter is None:
+        if (not had_battle_end and not in_battle(before) and not in_battle(after) and led.open_encounter is None
+                and tool not in PC_TOOLS):          # a Pokémon taken out of a box is not a gift
             self._on_gifts(before, after, put)
 
         # deaths, white-out, run end
@@ -213,12 +219,132 @@ class RulesEngine:
             put("rule_note", {"note": "over_cap", "over_cap": over, "cap": cap}, state=after)
         if tool == "use_item" and args.get("allow_over_cap") and over and (result or {}).get("status") == "done":
             put("rule_note", {"note": "over_cap", "over_cap": over, "cap": cap, "via": str(args.get("item"))}, state=after)
+        if tool == "bench" and args.get("force") and (result or {}).get("status") == "done":
+            ev = (result or {}).get("pc_event") or {}
+            put("rule_note", {"note": "bench_forced", "personality": ev.get("personality"),
+                              "species": ev.get("species"), "reason": args.get("reason"), "cap": cap}, state=after)
         res.update({"over_cap": over, "cap": cap, "warnings": warnings})
         oe = led.open_encounter
         if oe:  # the encounter may have been written by an earlier call
             res.setdefault("verdict", oe.get("verdict"))
             res.setdefault("species", oe.get("species"))
         return res
+
+    # -- the PC ---------------------------------------------------------------------------------
+    def _pc_storage(self):
+        rd = self.pc_reader
+        if rd is None:
+            return None
+        try:
+            st = rd()
+        except Exception:  # noqa: BLE001 - no emulator, or the PC is not discovered
+            return None
+        return st if isinstance(st, dict) and isinstance(st.get("boxes"), list) else None
+
+    @staticmethod
+    def _box_of(st: dict, box) -> int | None:
+        boxes = st["boxes"]
+        if isinstance(box, bool):
+            return None
+        if isinstance(box, int) or (isinstance(box, str) and box.strip().isdigit()):
+            i = int(box) - 1
+            return i if 0 <= i < len(boxes) else None
+        want = " ".join(str(box).lower().split())
+        hits = [b["index"] for b in boxes if " ".join(b["name"].lower().split()) == want]
+        return hits[0] if len(hits) == 1 else None
+
+    def _is_dead(self, m) -> bool:
+        return getattr(m, "personality", None) in self.ledger.dead or getattr(m, "hp", 1) <= 0
+
+    def _pc_check(self, tool, args, state) -> str | None:
+        """The PC's Nuzlocke rules, before any press. Anything the executor refuses on its own (bad slot, bad box,
+        empty slot) passes through so it can say so."""
+        from pipeline.nuzlocke.lookups import graveyard_index
+
+        led, party = self.ledger, list(getattr(state, "party", None) or [])
+        st = self._pc_storage()
+        if st is None:
+            return "rule_blocked: the PC cannot be read, so its rules (the graveyard, who is dead) cannot be checked"
+        names = [b["name"] for b in st["boxes"]]
+        g = graveyard_index(self.rules, names)
+        gname = names[g] if g is not None else "the graveyard"
+
+        def party_mon(slot):
+            return party[slot - 1] if isinstance(slot, int) and not isinstance(slot, bool) and 1 <= slot <= len(party) \
+                and hasattr(party[slot - 1], "personality") else None
+
+        def box_mon(box, slot):
+            b = self._box_of(st, box)
+            if b is None or not isinstance(slot, int) or isinstance(slot, bool):
+                return None, None
+            for m in st["boxes"][b]["mons"]:
+                if m["slot"] == slot - 1:
+                    return b, m["mon"]
+            return b, None
+
+        def last_living(m):
+            living = [x for x in party if hasattr(x, "personality") and x.hp > 0 and x.personality not in led.dead
+                      and not getattr(x, "is_egg", False)]
+            return len(living) == 1 and living[0] is m
+
+        if tool in ("pc_deposit", "bury", "bench"):
+            m = party_mon(args.get("slot"))
+            if m is None:
+                return None
+            dead = self._is_dead(m)
+            b = g if tool == "bury" else self._box_of(st, args.get("box")) if args.get("box") is not None else None
+            if tool == "bury" and not dead:
+                return f"rule_blocked: bury is for a dead Pokémon: {self._name(m)} is alive (use bench or pc_deposit)"
+            if tool == "bench" and dead:
+                return f"rule_blocked: {self._name(m)} is dead: a dead Pokémon is buried (bury), not benched"
+            if tool == "pc_deposit" and b is not None:
+                if dead and b != g:
+                    return f"rule_blocked: {self._name(m)} is dead: the dead go in the graveyard box ({gname}); use bury"
+                if not dead and b == g:
+                    return f"rule_blocked: {gname} is the graveyard box and takes the dead only; {self._name(m)} is alive"
+            if tool == "bench" and b is not None and b == g:
+                return f"rule_blocked: {gname} is the graveyard box; bench into another box"
+            if not dead and last_living(m):
+                return (f"rule_blocked: {self._name(m)} is the last living Pokémon in the party and cannot be put in the "
+                        "PC (an empty living party is a white-out)")
+            if tool == "bench":
+                cap = self.cap(_badge_count(state))
+                over = cap is not None and m.level > cap
+                if not over:
+                    if not args.get("force"):
+                        return (f"rule_blocked: bench is for a Pokémon over the level cap: {self._name(m)} is Lv. {m.level}"
+                                + (f", the cap is {cap}" if cap is not None else ", and this run has no level cap")
+                                + "; pass force=True with a reason to bench it anyway (logged as a rule_note)")
+                    if not str(args.get("reason") or "").strip():
+                        return "rule_blocked: bench with force=True needs a reason (it is logged as a rule_note)"
+            return None
+        if tool in ("pc_withdraw", "unbench"):
+            b, m = box_mon(args.get("box"), args.get("box_slot"))
+            if m is None or not hasattr(m, "personality"):
+                return None
+            if b == g:
+                return f"rule_blocked: nothing leaves the graveyard box ({gname}): {self._name(m)} stays buried"
+            if m.personality in led.dead:
+                return f"rule_blocked: {self._name(m)} is dead; a fallen Pokémon is not withdrawn"
+            if tool == "unbench":
+                cap = self.cap(_badge_count(state))
+                if cap is not None and m.level > cap:
+                    return (f"rule_blocked: {self._name(m)} is Lv. {m.level}, still over the level cap {cap}: it stays "
+                            "benched until the cap rises")
+            return None
+        # pc_move
+        fb, m = box_mon(args.get("from_box"), args.get("from_slot"))
+        tb = self._box_of(st, args.get("to_box"))
+        if m is None or not hasattr(m, "personality") or tb is None:
+            return None
+        if fb == g:
+            return f"rule_blocked: nothing leaves the graveyard box ({gname}): {self._name(m)} stays buried"
+        dead = m.personality in led.dead
+        if tb == g and not dead:
+            return f"rule_blocked: {gname} is the graveyard box and takes the dead only; {self._name(m)} is alive"
+        if dead and tb != g:
+            return f"rule_blocked: {self._name(m)} is dead: the dead go in the graveyard box ({gname})"
+        return None
 
     # -- helpers --------------------------------------------------------------------------------
     def _end_run(self, put, why: str) -> None:

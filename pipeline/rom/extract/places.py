@@ -3,7 +3,9 @@
 Pokémon Center: the nurse object. Its script is a stub that calls one shared heal script near its start;
 the anchor is the call target used by the most object events whose walk shows the heal sequence (a heal
 field effect started and awaited with the same argument, a `incrementgamestat`, and a `special` after the
-animation: HealPlayerParty). Mart: an object whose script walks to `pokemart` (script_events `shop`) on a
+animation: HealPlayerParty). PC: the Center's PC is not an object: it is the map tile whose metatile behaviour is
+MB_PC (0x83), the tile the game's field-interaction code turns into the shared PC script; every Center map (a map
+with a nurse) is scanned for them. Mart: an object whose script walks to `pokemart` (script_events `shop`) on a
 map with no connections (an interior, not a street vendor).
 """
 from __future__ import annotations
@@ -12,6 +14,8 @@ from collections import Counter
 
 from pipeline.rom.extract.script import FLOW_STOP, Cmd, decode_at, load_cmds, walk
 from pipeline.rom.tables import _addr
+from pipeline.world.behaviors import MB_PC
+from pipeline.world.mapdata import read_grid
 
 ENTRY_CMDS = 6            # commands of an object script scanned for the call to the shared script
 MIN_NURSES = 5
@@ -64,6 +68,15 @@ def pick_nurse_call(calls: dict[int, list[int]], objects_per_script: Counter, wa
     return None
 
 
+def find_pc_tiles(md, grid: list[int]) -> list[tuple[int, int]]:
+    """(x, y) of every map tile whose metatile behaviour is MB_PC. `grid` is the layout's row-major u16 blocks."""
+    out = []
+    for i, v in enumerate(grid):
+        if md.behavior(v & 0x3FF) == MB_PC:
+            out.append((i % md.width, i // md.width))
+    return out
+
+
 def find_places(rom, profile, maps, events: list[dict]) -> dict:
     from pipeline.world.mapdata import MAP_HEADER_SIZE, decode_map_header
 
@@ -72,10 +85,12 @@ def find_places(rom, profile, maps, events: list[dict]) -> dict:
     objs: dict[str, list] = {}
     counts: Counter = Counter()
     interior: dict[str, bool] = {}
+    mdata: dict[str, object] = {}
     for m in maps:
         md = decode_map_header(rom, rom.bytes_at(m.header_addr, MAP_HEADER_SIZE))
         key = f"{m.group}.{m.num}"
         objs[key] = md.objects
+        mdata[key] = md
         interior[key] = not md.connections
         for o in md.objects:
             if o.script:
@@ -94,6 +109,10 @@ def find_places(rom, profile, maps, events: list[dict]) -> dict:
                 if o.script in nurse_scripts:
                     places.append({"kind": "pokemon_center", "map": key, "town": names[key],
                                    "object": {"x": o.x, "y": o.y, "local_id": o.local_id}})
+        for key in sorted({p["map"] for p in places}, key=lambda k: [int(v) for v in k.split(".")]):
+            md = mdata[key]
+            for x, y in find_pc_tiles(md, read_grid(rom, md)):
+                places.append({"kind": "pc", "map": key, "town": names[key], "tile": {"x": x, "y": y}})
         info["nurse call"] = f"0x{target:08X}"
         info["evidence"].append(
             f"nurse scripts: {len(nurse_scripts)} object scripts call 0x{target:08X} at their start "
@@ -114,7 +133,8 @@ def find_places(rom, profile, maps, events: list[dict]) -> dict:
         places.append({"kind": "mart", "map": e["map"], "town": names[e["map"]],
                        "object": {"x": e["x"], "y": e["y"], "local_id": e["object_id"]}})
     info["marts skipped (shop object on an outdoor map)"] = skipped
-    places.sort(key=lambda p: (p["kind"], [int(v) for v in p["map"].split(".")], p["object"]["local_id"]))
+    places.sort(key=lambda p: (p["kind"], [int(v) for v in p["map"].split(".")],
+                               (p.get("object") or {}).get("local_id", 0), (p.get("tile") or {}).get("x", 0)))
     return {"places": places, "info": info}
 
 
@@ -126,10 +146,14 @@ def step_places(ctx) -> None:
     ps = res["places"]
     centers = [p for p in ps if p["kind"] == "pokemon_center"]
     marts = [p for p in ps if p["kind"] == "mart"]
-    ctx.report.table("places", {"pokemon centers": len(centers), "marts": len(marts),
+    pcs = [p for p in ps if p["kind"] == "pc"]
+    ctx.report.table("places", {"pokemon centers": len(centers), "center PCs": len(pcs), "marts": len(marts),
                                 "centers in": sorted({f"{p['town']} {p['map']}" for p in centers}),
                                 **{k: v for k, v in res["info"].items() if k != "evidence"},
                                 "evidence": res["info"]["evidence"] + [
+                                    "PCs: map tiles whose metatile behaviour is MB_PC (0x83) on the Center maps",
                                     "marts: objects whose script reaches pokemart (script_events shop) on a "
                                     "map with no connections"]})
     ctx.report.check("places: pokemon centers found", len(centers) >= MIN_NURSES, f"{len(centers)} centers")
+    ctx.report.check("places: every center has a PC", {p["map"] for p in centers} <= {p["map"] for p in pcs},
+                     f"{len(pcs)} PC tiles in {len(centers)} centers")

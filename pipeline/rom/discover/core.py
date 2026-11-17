@@ -156,7 +156,7 @@ M1_STEPS = ("position", "saveblock", "location", "saveblock2", "party", "battle"
 # field_menus is self-driving too (no question): START/B and A on text-matched entries only, from the overworld.
 ALL_STEPS = M1_STEPS + ("map", "objects", "dialogue", "bag", "storage", "field_menus")
 # Run only through ``--only``; never part of a default full run.
-EXTRA_STEPS = ("battle_ram", "battle_bag", "trainer", "learn_move", "conditions", "flags")
+EXTRA_STEPS = ("battle_ram", "battle_bag", "trainer", "learn_move", "conditions", "flags", "pc_storage")
 PENDING_M2 = ["gObjectEvents", "gMapHeader", "gBackupMapLayout"]
 PENDING_NOTES = {
     "gBattleTypeFlags": "pending \u2014 discover during first trainer battle "
@@ -231,6 +231,9 @@ def render_report(p: Profile) -> str:
             for k, v in offs.items():           # nested entries, e.g. Bag.pockets {name: {offset, slots, evidence}}
                 if isinstance(v, dict):
                     for pk, rec in v.items():
-                        lines.append(f"- {k}.{pk}: SaveBlock1+0x{rec['offset']:X}, {rec['slots']} slots"
-                                     + (f" ({'; '.join(rec['evidence'])})" if rec.get("evidence") else ""))
+                        if isinstance(rec, dict) and "offset" in rec and "slots" in rec:
+                            lines.append(f"- {k}.{pk}: SaveBlock1+0x{rec['offset']:X}, {rec['slots']} slots"
+                                         + (f" ({'; '.join(rec['evidence'])})" if rec.get("evidence") else ""))
+                        else:                   # plain values (PCStorage.areas) and lists (PCStorage.pc_menu)
+                            lines.append(f"- {k}.{pk}: {rec!r}")
     return "\n".join(lines) + "\n"
