@@ -171,6 +171,10 @@ class RulesEngine:
         if over and had_battle_end:
             put("rule_note", {"note": "over_cap", "over_cap": over, "cap": cap}, state=after)
         res.update({"over_cap": over, "cap": cap, "warnings": warnings})
+        oe = led.open_encounter
+        if oe:  # the encounter may have been written by an earlier call
+            res.setdefault("verdict", oe.get("verdict"))
+            res.setdefault("species", oe.get("species"))
         return res
 
     # -- helpers --------------------------------------------------------------------------------
