@@ -1072,3 +1072,16 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** none.
 - **Cost if wrong / revisit when:** front/back sprites and trainer pics are checked only by decode sanity; compare in a battle when one is available.
 - **Refs:** `roms/seaglass-3.0-b9f4d332/extracted/sprites/icons/torchic/`
+
+## M5 Nuzlocke + log (2026-11-17)
+
+### D-101 · 2026-11-17 · M5 is built in four parts; items get structured effects in 5b
+- **By:** user (approved), claude (proposal)
+- **Scope:** milestone M5
+- **Decision:** M5 is built in four parts, each with its own design and plan:
+  - **5a run log:** `run.json`/stories, the event log, `state.json`, save-state policy and recovery, `decision`/`narration` events and `narrate`, goal events, event screenshots.
+  - **5b rules and lookups:** the `rules.yaml` engine (encounters, dupes, shiny, gifts, faint = dead, white-out, level caps, verdicts); lookup tools `area_info`, `species_info`, `boss_info`, `find_item`, `next_boss`, `item_info`; `extracted/items.json` with price, use effects decoded from the ROM's item-effect tables, hold effect and parameter, usability and sources; ball catch modifiers from a per-generation mechanics table.
+  - **5c field drivers:** `travel_to` with an HM-gated world graph that recomputes the area order (D-089), `find_encounter`, `nickname` (D-073), PC box driver (graveyard, benching), `heal_at_center`, mart.
+  - **5d story output and exit:** 5-chapter split, chapter summaries, `cast.json`, location shots, `ask_user`, progress watchdog, then the badge-1 exit run.
+- **Why:** Each later part writes events into 5a. The rules need the lookups. The badge-1 exit needs movement and upkeep. The chapter split needs a played segment. The user asked for structured item information (ball modifiers, X items, shop sources).
+- **Refs:** spec §5.7, §5.8, §5.10, §6, §8 (M5); D-073, D-086, D-089, D-093
