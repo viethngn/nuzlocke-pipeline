@@ -50,8 +50,20 @@ def onboard(rom_path: Path, layout: str | None = None) -> str:
     return rom_id
 
 
-def new_run(rom_id: str, run_id: str) -> Path:
+def new_run(rom_id: str, run_id: str, story: str | None = None, adopt: bool = False) -> Path:
+    """Scaffold a run folder and write run.json; adopt=True only adds run.json to an existing folder."""
+    from pipeline.run.context import write_run_json
+
     run = paths.rom_dir(rom_id) / "runs" / run_id
+    if adopt:
+        if not run.is_dir():
+            raise FileNotFoundError(f"no run folder to adopt: {run}")
+        if (run / "run.json").exists():
+            raise FileExistsError(f"run.json already exists: {run}")
+        if not (run / "rules.yaml").exists():
+            shutil.copy2(TEMPLATES / "rules.yaml", run / "rules.yaml")
+        write_run_json(rom_id, run, story or run_id)
+        return run
     if run.exists():
         raise FileExistsError(f"run already exists: {run}")
     run.mkdir(parents=True)
@@ -63,4 +75,5 @@ def new_run(rom_id: str, run_id: str) -> Path:
     (run / "events.jsonl").touch()
     (run / "shots").mkdir()
     (run / "saves").mkdir()
+    write_run_json(rom_id, run, story or run_id)
     return run

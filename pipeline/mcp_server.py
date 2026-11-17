@@ -63,6 +63,38 @@ def _with_battle_hint(out: dict) -> dict:
     return out
 
 
+class _LazyTables:
+    """ROM tables of the battle actor, resolved on first use (it builds the calc service)."""
+
+    def __getattr__(self, name):
+        return getattr(_get_ctx()[2].battle.tables, name)
+
+
+def _recorder():
+    """The Recorder of the active run (one per run id), or one with run=None when no run is active."""
+    from pipeline.run.context import active_run
+    from pipeline.run.recorder import Recorder
+
+    run = active_run()
+    key = (run.rom_id, run.run_id) if run else None
+    rec = _ctx.get("recorder")
+    if rec is None or _ctx.get("recorder_key") != key:
+        c, p, _ = _get_ctx()
+        from pipeline.run.saves import SavePolicy
+
+        rec = Recorder(c, p, _LazyTables(), run, saves=SavePolicy(c, run.dir) if run else None)
+        _ctx["recorder"], _ctx["recorder_key"] = rec, key
+    return rec
+
+
+def _play(tool: str, args: dict, fn):
+    """Run a play tool through the recorder; the tool's own result is unchanged apart from event_ids."""
+    def run():
+        _get_ctx()
+        return _recorder().around(tool, args, fn)
+    return _guard(run)
+
+
 def _guard(fn):
     try:
         return fn()
@@ -106,7 +138,7 @@ def get_state(detail: bool = False) -> dict:
 
 @mcp.tool()
 def press_buttons(seq: list[dict]) -> dict:
-    """Raw escape hatch: [{"keys": ["A"], "hold": 6, "release": 6}, ...]. Returns frame and state."""
+    """Raw escape hatch: [{"keys": ["A"], "hold": 6, "release": 6}, ...]. Returns frame and state. Recorded as a manual_input event."""
 
     def run():
         c, p, _ = _get_ctx()
@@ -117,31 +149,32 @@ def press_buttons(seq: list[dict]) -> dict:
         frame = c.press(steps)
         return {"frame": frame, "state": read_state(c, p).summary()}
 
-    return _guard(run)
+    return _play("press_buttons", {"seq": seq}, lambda: _guard(run))
 
 
 @mcp.tool()
-def walk_to(x: int, y: int, avoid_grass: bool = True) -> dict:
-    """Walk to map tile (x, y), re-planning around obstacles and stopping early on a battle, dialogue or map change. A warp/door tile, or an off-map tile next to a connection (e.g. y = -1 for north), can be the target to change maps. Returns {status, reason, ...} with status done/failed/interrupted."""
-    return _guard(lambda: _with_battle_hint(_get_ctx()[2].walk_to(x, y, avoid_grass=avoid_grass)))
+def walk_to(x: int, y: int, avoid_grass: bool = True, reason: str | None = None) -> dict:
+    """Walk to map tile (x, y), re-planning around obstacles and stopping early on a battle, dialogue or map change. A warp/door tile, or an off-map tile next to a connection (e.g. y = -1 for north), can be the target to change maps. Returns {status, reason, ...} with status done/failed/interrupted. Optional `reason`: a short note on why, recorded as a decision event."""
+    args = {"x": x, "y": y, "avoid_grass": avoid_grass, "reason": reason}
+    return _play("walk_to", args, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].walk_to(x, y, avoid_grass=avoid_grass))))
 
 
 @mcp.tool()
-def interact(direction: str | None = None) -> dict:
-    """Face direction (up/down/left/right, lowercase; default the current facing) and press A on whatever is there, then advance any dialogue until it ends or a prompt opens. Returns {status, reason, ...} with the text seen."""
-    return _guard(lambda: _with_battle_hint(_get_ctx()[2].interact(direction)))
+def interact(direction: str | None = None, reason: str | None = None) -> dict:
+    """Face direction (up/down/left/right, lowercase; default the current facing) and press A on whatever is there, then advance any dialogue until it ends or a prompt opens. Returns {status, reason, ...} with the text seen. Optional `reason` is recorded as a decision event."""
+    return _play("interact", {"direction": direction, "reason": reason}, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].interact(direction))))
 
 
 @mcp.tool()
 def advance_dialog() -> dict:
     """Press A through the open dialogue until it closes or a choice prompt opens. Returns {status, reason, ...} with the text seen."""
-    return _guard(lambda: _with_battle_hint(_get_ctx()[2].advance_dialog()))
+    return _play("advance_dialog", {}, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].advance_dialog())))
 
 
 @mcp.tool()
-def choose(option: int) -> dict:
-    """Pick an option in the open prompt menu; option is the 0-based menu index (0 = top entry). Returns {status, reason, ...} after the selection resolves."""
-    return _guard(lambda: _with_battle_hint(_get_ctx()[2].choose(option)))
+def choose(option: int, reason: str | None = None) -> dict:
+    """Pick an option in the open prompt menu; option is the 0-based menu index (0 = top entry). Returns {status, reason, ...} after the selection resolves. Optional `reason` is recorded as a decision event."""
+    return _play("choose", {"option": option, "reason": reason}, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].choose(option))))
 
 
 @mcp.tool()
@@ -151,28 +184,39 @@ def battle_preview() -> dict:
 
 
 @mcp.tool()
-def battle_turn(action: dict) -> dict:
+def battle_turn(action: dict, reason: str | None = None) -> dict:
     """Make one battle decision and press through the resulting text. action is exactly one of: {"move": 0-3} (a slot of your active Pokemon), {"switch": 1-5} (a party slot), {"run": true} (wild battles only), {"advance": true} (press A through battle text, e.g. the intro after a battle starts, up to the action menu), or {"evolution": "allow"|"cancel"} (answer an evolution scene it stopped at: allow lets it evolve, cancel presses B to stop it; the scene's packet shows the stats and moves before and after, and cancelling is permanent for that level-up).
-    Stops at the next decision: done/turn with the next preview as state_summary (same fields as battle_preview, including `boosts`: non-zero stat stages per side; minPct/maxPct are % of the target's max HP, `ko` accounts for its current HP) when the action menu is back; done/battle_won|battle_lost|ran|caught|foe_fled when the battle ends (state_summary is the overworld state); interrupted/choice_prompt with prompt_kind and text for a prompt (learn_move: call learn_move; use_next, nickname, shift: call answer_prompt); interrupted/evolution with a packet; interrupted/choose_switch at the party menu; interrupted/unknown_screen when the screen is not recognised (nothing is pressed); failed with a reason (not_my_turn, illegal_action, bad_action, menu_desync, not_discovered, timeout) when nothing or only the cursor moved. new_events lists level-ups, learned moves, evolutions and battle_end."""
-    return _guard(lambda: _get_ctx()[2].battle_turn(action))
+    Stops at the next decision: done/turn with the next preview as state_summary (same fields as battle_preview, including `boosts`: non-zero stat stages per side; minPct/maxPct are % of the target's max HP, `ko` accounts for its current HP) when the action menu is back; done/battle_won|battle_lost|ran|caught|foe_fled when the battle ends (state_summary is the overworld state); interrupted/choice_prompt with prompt_kind and text for a prompt (learn_move: call learn_move; use_next, nickname, shift: call answer_prompt); interrupted/evolution with a packet; interrupted/choose_switch at the party menu; interrupted/unknown_screen when the screen is not recognised (nothing is pressed); failed with a reason (not_my_turn, illegal_action, bad_action, menu_desync, not_discovered, timeout) when nothing or only the cursor moved. new_events lists level-ups, learned moves, evolutions and battle_end. Optional `reason` (1-3 sentences: why this move over the others, from the preview numbers) is recorded as a decision event with the preview."""
+    return _play("battle_turn", {"action": action, "reason": reason}, lambda: _guard(lambda: _get_ctx()[2].battle_turn(action)))
 
 
 @mcp.tool()
-def catch(ball: str) -> dict:
-    """Throw a ball at the wild Pokemon: opens the bag, goes to the Poke Balls pocket, selects `ball` by its in-game name (e.g. "Poké Ball") and uses it. Needs the action menu of a wild battle and that ball in the bag; refuses trainer battles. Stops like battle_turn: done/turn if it broke free (next preview), done/caught when caught, interrupted/choice_prompt for the nickname prompt (answer with answer_prompt), failed/not_discovered if the bag is not yet discovered for this ROM (nothing pressed). The Nuzlocke encounter rules are not checked yet; the hint says so."""
-    return _guard(lambda: _get_ctx()[2].catch(ball))
+def catch(ball: str, reason: str | None = None) -> dict:
+    """Throw a ball at the wild Pokemon: opens the bag, goes to the Poke Balls pocket, selects `ball` by its in-game name (e.g. "Poké Ball") and uses it. Needs the action menu of a wild battle and that ball in the bag; refuses trainer battles. Stops like battle_turn: done/turn if it broke free (next preview), done/caught when caught, interrupted/choice_prompt for the nickname prompt (answer with answer_prompt), failed/not_discovered if the bag is not yet discovered for this ROM (nothing pressed). The Nuzlocke encounter rules are not checked yet; the hint says so. Optional `reason` is recorded as a decision event."""
+    return _play("catch", {"ball": ball, "reason": reason}, lambda: _guard(lambda: _get_ctx()[2].catch(ball)))
 
 
 @mcp.tool()
 def learn_move(forget: int | None, reason: str) -> dict:
     """Answer the open "Delete a move to make room for X?" prompt. forget is the move slot 0-3 to replace, or None to keep the current moves and skip the new one. Before choosing, read the prompt packet from the previous result: the new move's coverage against the foe types you expect, STAB, fit with the Pokemon's attack/special stats, what the other moves already cover, and the moves it will learn later. Then give a 1-3 sentence `reason`; it is recorded in the event log. HM moves cannot be forgotten (failed/forget_refused, pick another slot). Stops like battle_turn: done/turn or battle end after the text, or interrupted/choice_prompt if another prompt follows. failed/not_discovered when the forget screen is not yet discovered (nothing pressed)."""
-    return _guard(lambda: _get_ctx()[2].learn_move(forget, reason))
+    return _play("learn_move", {"forget": forget, "reason": reason}, lambda: _guard(lambda: _get_ctx()[2].learn_move(forget, reason)))
 
 
 @mcp.tool()
 def answer_prompt(answer: str, reason: str = "") -> dict:
     """Answer a battle yes/no prompt that has no tool of its own: "Use next POKéMON?" (use_next), "Give a nickname to the captured X?" (nickname), "Do you want to change POKéMON?" (shift). answer is "yes" (A) or "no" (B); `reason` is a short note for the log. Refuses (pressing nothing) when no such prompt is open, and for learn-move prompts, which belong to learn_move. After the answer it continues like battle_turn and stops at the next decision, prompt, party menu (choose_switch) or the end of the battle."""
-    return _guard(lambda: _get_ctx()[2].answer_prompt(answer, reason))
+    return _play("answer_prompt", {"answer": answer, "reason": reason}, lambda: _guard(lambda: _get_ctx()[2].answer_prompt(answer, reason)))
+
+
+@mcp.tool()
+def narrate(text: str, mood: str | None = None) -> dict:
+    """Say something in your own voice for the run log (the comic writer and the UI read it): what you are thinking, a plan, a reaction. `mood` is an optional one-word tone (tense, proud, worried...). Presses nothing. Needs an active run."""
+
+    def run():
+        _get_ctx()
+        return _recorder().narrate(text, mood)
+
+    return _guard(run)
 
 
 if __name__ == "__main__":

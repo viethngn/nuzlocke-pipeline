@@ -1072,3 +1072,81 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** none.
 - **Cost if wrong / revisit when:** front/back sprites and trainer pics are checked only by decode sanity; compare in a battle when one is available.
 - **Refs:** `roms/seaglass-3.0-b9f4d332/extracted/sprites/icons/torchic/`
+
+## M5 Nuzlocke + log (2026-11-17)
+
+### D-101 · 2026-11-17 · M5 is built in four parts; items get structured effects in 5b
+- **By:** user (approved), claude (proposal)
+- **Scope:** milestone M5
+- **Decision:** M5 is built in four parts, each with its own design and plan:
+  - **5a run log:** `run.json`/stories, the event log, `state.json`, save-state policy and recovery, `decision`/`narration` events and `narrate`, goal events, event screenshots.
+  - **5b rules and lookups:** the `rules.yaml` engine (encounters, dupes, shiny, gifts, faint = dead, white-out, level caps, verdicts); lookup tools `area_info`, `species_info`, `boss_info`, `find_item`, `next_boss`, `item_info`; `extracted/items.json` with price, use effects decoded from the ROM's item-effect tables, hold effect and parameter, usability and sources; ball catch modifiers from a per-generation mechanics table.
+  - **5c field drivers:** `travel_to` with an HM-gated world graph that recomputes the area order (D-089), `find_encounter`, `nickname` (D-073), PC box driver (graveyard, benching), `heal_at_center`, mart.
+  - **5d story output and exit:** 5-chapter split, chapter summaries, `cast.json`, location shots, `ask_user`, progress watchdog, then the badge-1 exit run.
+- **Why:** Each later part writes events into 5a. The rules need the lookups. The badge-1 exit needs movement and upkeep. The chapter split needs a played segment. The user asked for structured item information (ball modifiers, X items, shop sources).
+- **Refs:** spec §5.7, §5.8, §5.10, §6, §8 (M5); D-073, D-086, D-089, D-093
+
+### D-102 · 2026-11-17 · Screenshots stay local; a later export bundles them with chapters
+- **By:** user
+- **Scope:** general, milestone M5
+- **Decision:** Run screenshots (`runs/*/shots/`) stay git-ignored. A later export (5d or M7) bundles the ones a chapter uses. Event logs, `state.json`, `run.json` and `stories.yaml` are tracked.
+- **Why:** About 2,000 shots per run would add 20–40 MB to git history per run. The comic writer and the UI only need the shots a chapter cites.
+- **Refs:** D-092 (this is a size choice, not a legal one); docs/superpowers/specs/2026-11-17-m5a-run-log-design.md
+
+### D-103 · 2026-11-17 · run.json, stories.yaml and attempt counting
+- **By:** claude (plan task M5a-1)
+- **Scope:** milestone M5
+- **Decision:**
+  - `nuz new-run <rom> <run> [--story <id>] [--adopt]` writes `run.json` `{story, attempt, status, started, ended, rules_hash, nickname_theme}`. The story defaults to the run id. `attempt` = other runs of that ROM with a `run.json` in the same story, plus 1.
+  - `rules_hash` is the sha256 of the run's `rules.yaml` bytes. `nickname_theme` is `nicknames.theme` from it.
+  - `roms/<id>/stories.yaml` is `stories: [{id, title}]`; a story is appended when first used (title = id). `rules_template` and `nickname_theme` stay optional keys, not yet written.
+  - `--adopt` only adds `run.json` to an existing folder (never overwrites files, errors if `run.json` exists; copies the default `rules.yaml` only if missing).
+  - `active_run()` reads `.nuz/session.json` and returns None without a session or run id.
+- **Why:** gives the recorder one place to learn the active run, and lets a lost run restart a story as a new attempt.
+- **Refs:** pipeline/run/context.py, pipeline/rom/onboard.py, roms/seaglass-3.0-b9f4d332/runs/run-001/run.json
+
+### D-104 · 2026-11-17 · Save-state policy and operator-only recovery
+- **By:** claude (plan task M5a-4)
+- **Scope:** milestone M5
+- **Decision:**
+  - `pipeline/run/saves.py` `SavePolicy(client, run_dir)` is the recorder's `saves` hook: `goal_start` saves `saves/goal-<eid>.ss0` and keeps the newest 5 (names sort by event id); `battle_start` with kind `trainer` saves `saves/battle-<eid>.ss0` once (never for wild or unknown); `milestone(event_id, kind)` saves `saves/milestone-<kind>-<eid>.ss0` and is never rolled (5b calls it). The event's `save` is the path relative to the run dir. A failed save yields `save: null` and never breaks play. The MCP server builds one per active run.
+  - `nuz recover <rom> <run> [--state FILE] --reason TEXT` loads a state (default: newest `*.ss[0-9]` in `saves/` by mtime, including `stop-*`) and appends a `recovery` event, source `user`, data `{reason, state}`. `--reason` is required (argparse; the function also rejects blank). `./start.sh <rom> <run> --recover --reason "..."` calls the same function once the bridge is up.
+  - No MCP tool may load a state: a test greps `pipeline/mcp_server.py` for `load_state`/`recover`.
+- **Why:** a load is an undo, so only the operator can do it, and it leaves a logged reason; a trainer-battle save is the only point where a bad fight can be retried without redoing a long goal.
+- **Cost if wrong / revisit when:** the trainer save is taken just after the battle starts (the recorder detects it after the goal returns), so it is the intro screen, not before the walk; revisit if that loses too much.
+- **Refs:** pipeline/run/saves.py, pipeline/cli.py, pipeline/launch/launch.py, tests/test_run_saves.py
+
+### D-105 · 2026-11-17 · Badges, money and flags come from SaveBlock1 anchors (`--only flags`)
+- **By:** claude (plan task M5a-2b)
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:**
+  - New discovery step `flags` (EXTRA_STEPS, `--only flags`) records `sb1.flags` and `sb1.money`. `sb1.flags` is found by a bit signature: flags known set or clear on the save (`roms/<id>/flag_signature.json`: trainer flags = 0x500 + trainer id, the Route 102 Potion flag, badge flags) must match at exactly one byte offset of SaveBlock1, else it is left pending. Seaglass: `sb1.flags` = SaveBlock1+0x13C0 (vanilla Emerald 0x1270), the only match in the first 0x3000 bytes. `TRAINER_FLAGS_START` is 0x500, as in pokeemerald.
+  - `sb1.money` = SaveBlock1+0x490 (the vanilla offset), a u32 XOR the full u32 `sb2.encryptionKey` (not only its low 16 bits). The step asks the money shown on the trainer card and takes the one aligned u32 that decrypts to it. Confirmed live: trainer card showed 3556 and the decrypted value is 3556.
+  - The badge flag numbers (2151..2158) are stored in `profile.mechanics.badge_flags` so `read_state` has no hard-coded numbers. `GameState` gains `badges` (badge numbers owned, None without the symbols), `money`, `flags` and `flag(n)`; all are read in the existing second round trip.
+  - `state.json` keeps `badges` as the count (the level cap indexes by it) and adds `badge_numbers`.
+- **Why:** the level cap depends on badges, and later rules need arbitrary flags (trainers beaten, items taken).
+- **Cost if wrong / revisit when:** the encryption key and the SaveBlock addresses change between sessions (key was 0x9827B342, later 0x56FB5BBB; SaveBlock1 moved 0x0200C9A8 -> 0x0200C984), so never cache them; `sb1.flags` size 300 is vanilla `FLAGS_COUNT`, only bytes up to flag 2158 were verified.
+- **Refs:** pipeline/rom/discover/flags.py, pipeline/state/reader.py, roms/seaglass-3.0-b9f4d332/flag_signature.json
+
+### D-106 · 2026-11-17 · M5a live check of the run log: works, two gaps found
+- **By:** claude (plan task M5a-5)
+- **Scope:** milestone M5
+- **Decision:** the live run on run-001 (Route 102 to Oldale Town and back, two wild battles, `run` out of both, one `narrate`) showed: `map_enter` with `first_visit` and a shot on a new map; the goal rolling buffer holds 5 `goal-*` saves; `decision` embeds the preview (battle tools) with `options`; `turn`, `battle_end` + shot, `narration`, `recovery` (segment 0); ids are monotonic; `state.json` has badges 0, money 3556, level_cap 15, area route-102. Two findings, left unfixed for a follow-up:
+  - A wild battle that starts during `walk_to` returns `interrupted/script_lock` with mode `unknown` (the battle intro), so the recorder's `battle_start` test (`before.mode != battle and after.mode == battle`, or reason `battle`) never fires: no `battle_start` event and no start shot, yet `battle_end` is written. Fix idea: in `_derive`, emit `battle_start` on the first battle tool call when no battle is open (before.mode battle, or the `script_lock`/unknown case).
+  - A failed `walk_to` (`unreachable`, 0 steps) still takes a `goal-*` save, so a few failed calls roll every useful save out of the 5-slot buffer. Fix idea: take the save only when the goal moved something, or delete a save whose goal made no progress.
+  - Minor: `first_visit` for the map the run starts on is true (the visited set starts from the log, not the current map); recorder state (`_visited`, preview) is per process, so one-shot scripts see `preview: null` on the first battle call.
+- **Why:** these were seen live, not in tests.
+- **Cost if wrong / revisit when:** 5b (battle-based rules) needs `battle_start`; fix before it.
+- **Refs:** roms/seaglass-3.0-b9f4d332/runs/run-001/events.jsonl, pipeline/run/recorder.py, pipeline/run/saves.py
+
+### D-107 · 2026-11-17 · M5a recorder fixes for the D-106 findings
+- **By:** claude (plan task M5a fix wave)
+- **Scope:** milestone M5
+- **Decision:** all four D-106 findings are fixed in `pipeline/run/recorder.py` and `pipeline/run/saves.py` (supersedes the "left unfixed" part of D-106):
+  - `battle_start` for a wild battle that begins inside `walk_to`: the recorder keeps an open-battle id. Any wrapped call that shows a battle with none open writes `battle_start` (kind from `read_screen(...).is_trainer`, opponent, shot) before its own turn/decision events. "Shows a battle" = after-mode battle, reason `battle`, a `battle started:` hint, a battle already on screen before a call (written with `"late": true`), or, when the after-mode is `unknown`, a polled `read_screen` (up to 20 reads, 24 emulator frames apart; the intro transition lasts several seconds) reporting mode battle. `battle_end` closes it and never appears without a matching start (a missing one is written first, `late: true`). The trainer-battle save still follows `battle_start`.
+  - Failed goals that changed nothing (status not `done`, same map/xy/mode/party, no events beyond goal_start/decision) delete their own `goal-<id>.ss0` (`SavePolicy.drop_goal`, goal saves only) and record `save_dropped: true` in goal_end data; the goal_start event is untouched (append-only).
+  - `first_visit`: the visited set is seeded from `map_enter` events plus the map of the first recorded `goal_start`.
+  - Restart: visited maps, the open battle and the last preview are rebuilt from events.jsonl on first use; `turn` events now also carry `preview_after` (the preview the call returned) so a new process can offer it to the next battle call.
+- **Why:** 5b battle-based rules need `battle_start`, and failing calls must not evict useful saves.
+- **Cost if wrong / revisit when:** the poll adds up to 8 s to a call that ends in an unknown mode with no battle; the screen's `is_trainer` is the only source of battle kind. Old events lack `preview_after`, so a restart mid-battle on pre-D-107 logs has no preview.
+- **Refs:** pipeline/run/recorder.py, pipeline/run/saves.py, tests/test_run_recorder.py

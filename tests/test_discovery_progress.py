@@ -133,3 +133,22 @@ def test_failed_while_asking_clears_question(tmp_path, monkeypatch):
 def test_no_progress_still_works(monkeypatch):
     _patch(monkeypatch, step_position=lambda c, ask: ([], []))
     runner.run_discovery(None, lambda q: "", "expansion", Found(), only={"position"})
+
+
+def test_flags_step_in_progress_and_signature_passed(tmp_path, monkeypatch):
+    path = tmp_path / "discovery.json"
+    seen = {}
+
+    def flags(c, ask, out, sig):
+        seen["sig"] = sig
+        out.add("sb1.flags", 0x13C0, 300, "sig")
+        return True
+
+    _patch(monkeypatch, step_flags=flags)
+    out = Found()
+    out.add("gSaveBlock1Ptr", 0x03005D8C, 4, "t")
+    runner.run_discovery(None, lambda q: "", "expansion", out, only={"flags"},
+                         flag_signature={"set": [1]}, progress=Progress(path, "r"))
+    assert seen["sig"] == {"set": [1]}
+    s = _read(path)["steps"][0]
+    assert s["name"] == "flags" and s["status"] == "done" and s["found"] == ["sb1.flags"]

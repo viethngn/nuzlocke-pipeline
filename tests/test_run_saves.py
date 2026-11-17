@@ -1,0 +1,107 @@
+import json
+import os
+import re
+from pathlib import Path
+
+import pytest
+
+from pipeline.run import saves as S
+from pipeline.run.events import EventLog
+
+
+class Client:
+    def __init__(self):
+        self.saved, self.loaded = [], []
+
+    def save_state(self, path):
+        Path(path).write_bytes(b"ss")
+        self.saved.append(str(path))
+
+    def load_state(self, path):
+        self.loaded.append(str(path))
+
+
+def test_rolling_buffer_keeps_five(tmp_path):
+    c = Client()
+    p = S.SavePolicy(c, tmp_path)
+    rels = [p.checkpoint("goal_start", f"e{i:06d}") for i in range(1, 9)]
+    assert rels[-1] == "saves/goal-e000008.ss0"
+    left = sorted(f.name for f in (tmp_path / "saves").glob("goal-*"))
+    assert left == [f"goal-e{i:06d}.ss0" for i in range(4, 9)]
+
+
+def test_trainer_battle_saves_once_wild_never(tmp_path):
+    c = Client()
+    p = S.SavePolicy(c, tmp_path)
+    assert p.checkpoint("battle_start", "e000010", kind="wild") is None
+    assert p.checkpoint("battle_start", "e000011", kind=None) is None
+    a = p.checkpoint("battle_start", "e000012", kind="trainer")
+    b = p.checkpoint("battle_start", "e000012", kind="trainer")
+    assert a == b == "saves/battle-e000012.ss0"
+    assert len(c.saved) == 1
+
+
+def test_milestone_not_rolled(tmp_path):
+    p = S.SavePolicy(Client(), tmp_path)
+    m = p.milestone("e000001", "gym-1")
+    for i in range(2, 12):
+        p.at_goal_start(f"e{i:06d}")
+    assert (tmp_path / m).exists()
+
+
+def test_save_failure_returns_none(tmp_path):
+    class Bad(Client):
+        def save_state(self, path):
+            raise OSError("x")
+    assert S.SavePolicy(Bad(), tmp_path).at_goal_start("e000001") is None
+
+
+def run_dir(tmp_path):
+    d = tmp_path / "run"
+    (d / "saves").mkdir(parents=True)
+    return d
+
+
+def test_recover_requires_reason(tmp_path):
+    d = run_dir(tmp_path)
+    for r in (None, "", "  "):
+        with pytest.raises(ValueError):
+            S.recover(Client(), d, r)
+
+
+def test_recover_loads_newest_and_logs(tmp_path):
+    d = run_dir(tmp_path)
+    old, new = d / "saves" / "goal-e000001.ss0", d / "saves" / "stop-x.ss0"
+    old.write_bytes(b"1"); new.write_bytes(b"2")
+    os.utime(old, (1, 1)); os.utime(new, (2, 2))
+    c = Client()
+    S.recover(c, d, "test")
+    assert c.loaded == [str(new)]
+    ev = [json.loads(x) for x in (d / "events.jsonl").read_text().splitlines()]
+    assert ev[-1]["type"] == "recovery" and ev[-1]["source"] == "user"
+    assert ev[-1]["data"]["reason"] == "test" and ev[-1]["data"]["state"] == "saves/stop-x.ss0"
+
+
+def test_recover_explicit_state_and_missing(tmp_path):
+    d = run_dir(tmp_path)
+    f = d / "saves" / "goal-e000001.ss0"
+    f.write_bytes(b"1")
+    c = Client()
+    S.recover(c, d, "r", state="goal-e000001.ss0")
+    assert c.loaded == [str(f)]
+    with pytest.raises(FileNotFoundError):
+        S.recover(c, d, "r", state="nope.ss0")
+    (d / "saves" / "goal-e000001.ss0").unlink()
+    with pytest.raises(FileNotFoundError):
+        S.recover(c, d, "r")
+
+
+def test_no_mcp_tool_loads_state():
+    src = (Path(__file__).parent.parent / "pipeline" / "mcp_server.py").read_text()
+    assert not re.search(r"load_state|saves\.recover|\brecover\b", src)
+
+
+def test_cli_recover_needs_reason():
+    from pipeline.cli import build_parser
+    with pytest.raises(SystemExit):
+        build_parser().parse_args(["recover", "rom", "run-001"])

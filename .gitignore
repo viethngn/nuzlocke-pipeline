@@ -41,3 +41,4 @@ node_modules/
 **/wiki/raw/images/**/*.png
 **/wiki/raw/images/**/*.jpg
 **/wiki/raw/images/**/*.jpeg
+**/runs/*/events.jsonl.lock

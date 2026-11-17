@@ -193,3 +193,38 @@ def test_read_state_objects_in_round_trip_one():
     assert (st.elevation, st.facing) == (4, "up") and len(st.objects) == 1
     assert (st.objects[0].x, st.objects[0].y) == (3, 4)
     assert st.summary()["facing"] == "up" and st.summary()["elevation"] == 4
+
+
+def _flag_profile():
+    syms = {"sb1.flags": sym(0x100, 300), "sb1.money": sym(0x40, 4),
+            "sb2.encryptionKey": sym(0xAC, 4)}
+    return make_profile(symbols=syms, mechanics={"badge_flags": [2151, 2152, 2153]})
+
+
+def _flag_fake(set_flags=(), money=3556, key=0x9827B342):
+    f = Fake()
+    fl = bytearray(300)
+    for n in set_flags:
+        fl[n // 8] |= 1 << (n % 8)
+    f.mem[SB1 + 0x100] = bytes(fl)
+    f.mem[SB1 + 0x40] = struct.pack("<I", money ^ key)
+    f.mem[SB2 + 0xAC] = struct.pack("<I", key)
+    return f
+
+
+def test_badges_money_flag():
+    f = _flag_fake({1000, 2152})
+    st = read_state(f, _flag_profile())
+    assert f.trips <= 2
+    assert st.badges == [2] and st.money == 3556
+    assert st.flag(1000) and st.flag(2152) and not st.flag(2151) and not st.flag(5000)
+
+
+def test_no_badges():
+    st = read_state(_flag_fake(), _flag_profile())
+    assert st.badges == [] and st.money == 3556
+
+
+def test_badges_money_none_without_profile_symbols():
+    st = read_state(Fake(), make_profile())
+    assert st.badges is None and st.money is None and st.flag(1) is False
