@@ -184,9 +184,33 @@ def test_recorder_state_json_blocks_keep_previous(ex, tmp_path):
             raise RuntimeError("boom")
 
     rec = Recorder.__new__(Recorder)
+    rec._lookup_ex = None
     rec.client, rec.profile, rec.engine = Client(), NS(symbols={}, layouts={}), None
     rec.run = NS(rom_id="seaglass-3.0-b9f4d332", dir=tmp_path)
     rec._blocks = {"bag": {"Items": [["Potion", 1]]}}
     out = rec._lookup_blocks(NS(party=[mon(ex)]))
     assert out["bag"] == {"Items": [["Potion", 1]]}          # read failed: previous value kept
     assert out["team"][0]["species"] == "Mudkip"              # team needs no extra read
+
+
+def test_pp_bonuses_decoded_and_max_pp(ex):
+    import struct
+    from pipeline.state import pokemon as P
+
+    key = 0
+    sub = {c: bytearray(12) for c in "GAEM"}
+    sub["G"][0:2] = struct.pack("<H", 258)
+    sub["G"][8] = 0b00_00_11_01            # moves: 1, 3, 0, 0
+    sub["A"][0:2] = struct.pack("<H", 33)
+    order = P.SUBSTRUCT_ORDER[0]           # personality 0
+    data = b"".join(bytes(sub[c]) for c in order)
+    raw = bytearray(100)
+    struct.pack_into("<II", raw, 0, 0, 0)
+    raw[32:80] = data
+    struct.pack_into("<H", raw, 28, sum(struct.unpack("<24H", data)) & 0xFFFF)
+    m = P.decode_party_mon(bytes(raw), "vanilla")
+    assert m.pp_bonuses == [1, 3, 0, 0]
+    m2 = mon(ex)
+    m2.pp_bonuses = [3, 0, 0, 0]
+    out = L.team(ex, None, NS(party=[m2]), None, tables=Tables())
+    assert out["party"][0]["moves"][0]["max_pp"] == 35 * 8 // 5      # 56

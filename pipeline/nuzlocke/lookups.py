@@ -602,7 +602,7 @@ def _ability(rec: dict, slot: int) -> str | None:
     return pick
 
 
-def _move_row(tables, mid: int, pp: int | None) -> dict:
+def _move_row(tables, mid: int, pp: int | None, bonus: int = 0) -> dict:
     row: dict = {"id": mid, "pp": pp}
     if tables is None:
         return row
@@ -610,7 +610,7 @@ def _move_row(tables, mid: int, pp: int | None) -> dict:
         from pipeline.rom.tables import CATEGORIES, TYPE_NAMES
         m = tables.move(mid)
         row.update(name=m.name, type=TYPE_NAMES.get(m.type, str(m.type)), category=CATEGORIES.get(m.category),
-                   power=m.power, accuracy=m.accuracy, max_pp=m.pp)   # PP Ups are not decoded: base PP
+                   power=m.power, accuracy=m.accuracy, max_pp=m.pp * (5 + bonus) // 5)   # +20% of base per PP Up
     except Exception:  # noqa: BLE001 - an unknown move id stays a bare row
         pass
     return row
@@ -634,7 +634,7 @@ def _mon_view(ex, mon, ledger, rules, cap, state, tables, live: bool, detail: bo
     held = ex.items.get(mon.held_item) if mon.held_item else None
     out["held_item"] = ({"id": mon.held_item, "name": held["name"], "effect": effect_line(held, state, ledger)}
                         if held else ({"id": mon.held_item, "name": f"item {mon.held_item}"} if mon.held_item else None))
-    out["moves"] = [_move_row(tables, mv, pp) for mv, pp in zip(mon.moves, mon.pp) if mv]
+    out["moves"] = [_move_row(tables, mv, pp, b) for mv, pp, b in zip(mon.moves, mon.pp, mon.pp_bonuses) if mv]
     if detail:
         nxt = None
         if mon.level and mon.level < 100 and rec.get("growth_rate"):
