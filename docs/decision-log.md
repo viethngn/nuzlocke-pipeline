@@ -1104,3 +1104,15 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   - `active_run()` reads `.nuz/session.json` and returns None without a session or run id.
 - **Why:** gives the recorder one place to learn the active run, and lets a lost run restart a story as a new attempt.
 - **Refs:** pipeline/run/context.py, pipeline/rom/onboard.py, roms/seaglass-3.0-b9f4d332/runs/run-001/run.json
+
+### D-104 · 2026-11-17 · Badges, money and flags come from SaveBlock1 anchors (`--only flags`)
+- **By:** claude (plan task M5a-2b)
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:**
+  - New discovery step `flags` (EXTRA_STEPS, `--only flags`) records `sb1.flags` and `sb1.money`. `sb1.flags` is found by a bit signature: flags known set or clear on the save (`roms/<id>/flag_signature.json`: trainer flags = 0x500 + trainer id, the Route 102 Potion flag, badge flags) must match at exactly one byte offset of SaveBlock1, else it is left pending. Seaglass: `sb1.flags` = SaveBlock1+0x13C0 (vanilla Emerald 0x1270), the only match in the first 0x3000 bytes. `TRAINER_FLAGS_START` is 0x500, as in pokeemerald.
+  - `sb1.money` = SaveBlock1+0x490 (the vanilla offset), a u32 XOR the full u32 `sb2.encryptionKey` (not only its low 16 bits). The step asks the money shown on the trainer card and takes the one aligned u32 that decrypts to it. Confirmed live: trainer card showed 3556 and the decrypted value is 3556.
+  - The badge flag numbers (2151..2158) are stored in `profile.mechanics.badge_flags` so `read_state` has no hard-coded numbers. `GameState` gains `badges` (badge numbers owned, None without the symbols), `money`, `flags` and `flag(n)`; all are read in the existing second round trip.
+  - `state.json` keeps `badges` as the count (the level cap indexes by it) and adds `badge_numbers`.
+- **Why:** the level cap depends on badges, and later rules need arbitrary flags (trainers beaten, items taken).
+- **Cost if wrong / revisit when:** the encryption key and the SaveBlock addresses change between sessions (key was 0x9827B342, later 0x56FB5BBB; SaveBlock1 moved 0x0200C9A8 -> 0x0200C984), so never cache them; `sb1.flags` size 300 is vanilla `FLAGS_COUNT`, only bytes up to flag 2158 were verified.
+- **Refs:** pipeline/rom/discover/flags.py, pipeline/state/reader.py, roms/seaglass-3.0-b9f4d332/flag_signature.json
