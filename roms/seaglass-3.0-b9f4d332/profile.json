@@ -343,7 +343,25 @@
     },
     "BattlePokemon.stride": 96,
     "Bag": {
-      "balls_pocket": 1
+      "balls_pocket": 1,
+      "pockets": {
+        "Items": {
+          "offset": 1376,
+          "slots": 120,
+          "evidence": [
+            "1 non-empty slot(s) from SaveBlock1+0x560, every item in items.json pocket 'Items', quantities 1..999 after XOR with key16 0xF8AA: Potion x1",
+            "bag zone SaveBlock1+0x560..0x998 (270 valid slots: empty = item 0 with quantity field == key, or a known item); slot count 120 runs to the next confirmed pocket; an upper bound, pockets with no item in this save are not visible"
+          ]
+        },
+        "Pok\u00e9 Balls": {
+          "offset": 1856,
+          "slots": 150,
+          "evidence": [
+            "1 non-empty slot(s) from SaveBlock1+0x740, every item in items.json pocket 'Pok\u00e9 Balls', quantities 1..999 after XOR with key16 0xF8AA: Pok\u00e9 Ball x2",
+            "bag zone SaveBlock1+0x560..0x998 (270 valid slots: empty = item 0 with quantity field == key, or a known item); slot count 150 runs to the end of the zone; an upper bound, pockets with no item in this save are not visible"
+          ]
+        }
+      }
     }
   },
   "battle_signatures": {
