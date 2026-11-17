@@ -167,6 +167,8 @@ class FakeBattle:
 
     def _enter(self, name: str):
         self.cur, self.timer = name, 0
+        if self.nodes[name].get("active"):            # a switch took effect: battler 0 is now this personality
+            self.player = bmon(personality=self.nodes[name]["active"])
         self.visited.append(name)
         self._apply_set()
 
