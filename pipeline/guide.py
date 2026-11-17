@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-# bag/team/pc land with the M5c-1 lookups task; the guide test allows these to be unregistered until then.
-PLANNED: set[str] = {"bag", "team", "pc"}
+# tools the guide lists before they are registered (none left: bag/team/pc landed with the M5c-1 lookups).
+PLANNED: set[str] = set()
 
 GROUPS: dict[str, dict[str, str]] = {
     "look": {
         "get_state": "mode, map, position, party; detail=True adds exits and grass",
         "bag": "what you carry: items by pocket, balls, TMs and key items",
         "team": "your party in full: stats, moves, level, EXP, held item",
-        "pc": "boxed Pokemon and box names",
+        "pc": "boxed Pokemon, box names and which box is the graveyard",
         "battle_preview": "damage numbers and turn order for the current battle",
         "area_info": "an area's encounters by method, odds of new families, dupes, gifts",
         "species_info": "a species' types, stats, moves, evolutions and where to find it",
@@ -54,7 +54,7 @@ TOPICS: dict[str, dict] = {
     "team": {"question": "What can my Pokemon do?",
              "tools": {"team": "party stats, moves, EXP", "species_info": "a species' moves and evolutions",
                        "battle_preview": "numbers in the current battle"}},
-    "pc": {"question": "Who is in storage?", "tools": {"pc": "boxed Pokemon and box names"}},
+    "pc": {"question": "Who is in storage?", "tools": {"pc": "boxed Pokemon, box names and the graveyard box"}},
     "encounters": {"question": "What can I catch here, and should I?",
                    "tools": {"area_info": "encounters, odds of new families, dupes",
                              "species_info": "what a species is and where else it lives",
@@ -64,7 +64,9 @@ TOPICS: dict[str, dict] = {
     "rules": {"question": "What do the Nuzlocke rules allow?",
               "tools": {"area_info": "whether the area's encounter is used and what counts as a dupe",
                         "catch": "refuses throws the rules block (see its `rules` block)",
-                        "get_state": "run state"}},
+                        "get_state": "run state",
+                        "team": "each Pokemon's standing: dead, over the level cap, how and where it was obtained",
+                        "pc": "which box is the graveyard for fallen Pokemon"}},
 }
 
 

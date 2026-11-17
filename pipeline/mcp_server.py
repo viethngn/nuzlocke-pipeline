@@ -255,19 +255,36 @@ def _lookup_env(need_bag: bool = False):
         c, p, _ = _get_ctx()
         state = read_state(c, p)
         if need_bag:
-            from types import SimpleNamespace
+            from pipeline.nuzlocke.lookups import bag_counts
+            from pipeline.state.bag import read_bag
 
-            from pipeline.battle.catch import CatchMixin, bag_discovered
-
-            if not bag_discovered(p):
-                slots = CatchMixin._ball_slots(SimpleNamespace(profile=p, client=c))
-                bag = {(ex.items.get(i) or {}).get("name", str(i)): n for i, n in slots if n > 0}
+            bag = bag_counts(read_bag(c, p, ex.items))     # None when no pocket is discovered
     except Exception:  # noqa: BLE001 - lookups work without the emulator
         pass
     return ex, ledger, state, rules, bag, gen
 
 
-def _lookup(fn_name: str, need_bag: bool = False, **kw) -> dict:
+def _live_kwargs(live: str, ex, state) -> dict:
+    """The live reads bag/team/pc need beyond the game state: {} without a reachable emulator (the lookup then
+    answers {error: "no emulator"})."""
+    if state is None:
+        return {}
+    from pipeline.rom.tables import RomTables
+    from pipeline.state.bag import pocket_flags, read_bag
+    from pipeline.state.storage import read_storage
+
+    c, p, exe = _get_ctx()
+    if live == "bag":
+        return {"contents": read_bag(c, p, ex.items), "flags": pocket_flags(p)}
+    tables = _ctx.get("lookup_tables")
+    if tables is None:
+        tables = _ctx["lookup_tables"] = RomTables(exe.rom, p)
+    if live == "team":
+        return {"tables": tables}
+    return {"storage": read_storage(c, p, ex._load("species")), "tables": tables}
+
+
+def _lookup(fn_name: str, need_bag: bool = False, live: str | None = None, **kw) -> dict:
     """Run a lookups.* function; never raises to the agent."""
     try:
         from pipeline.nuzlocke import lookups
@@ -275,11 +292,31 @@ def _lookup(fn_name: str, need_bag: bool = False, **kw) -> dict:
         ex, ledger, state, rules, bag, gen = _lookup_env(need_bag)
         if need_bag:
             kw["bag"], kw["gen"] = bag, gen
+        if live:
+            kw.update(_live_kwargs(live, ex, state))
         if fn_name == "find_item" and state is not None and getattr(state, "flags", b""):
             kw["flag_set"] = state.flag
         return getattr(lookups, fn_name)(ex, ledger, state, rules, **kw)
     except Exception as e:  # noqa: BLE001
         return {"error": f"{type(e).__name__}: {e}"}
+
+
+@mcp.tool()
+def bag(pocket: str | None = None) -> dict:
+    """[look] What you carry, by pocket (Items, Poké Balls, TM/HM, Berries, Key Items): each item with its quantity and a one-line effect ("heals 20 HP", "teaches Surf", HMs say whether the badge for field use is owned). Pockets named only from the game's table order carry `unverified: true`; undiscovered pockets are listed under `not_discovered`. `pocket` limits it to one. Needs the emulator. Read-only, not recorded."""
+    return _lookup("bag", live="bag", pocket=pocket)
+
+
+@mcp.tool()
+def team() -> dict:
+    """[look] Your party in full, slot by slot: nickname, species, types, level, EXP to the next level, HP, status, nature, ability, held item with its effect, moves (type, category, power, accuracy, PP), stats, IVs, EVs, shiny, and the Nuzlocke standing (dead, over the level cap, how and where it was obtained). Needs the emulator. Read-only, not recorded."""
+    return _lookup("team", live="team")
+
+
+@mcp.tool()
+def pc(box: str | None = None) -> dict:
+    """[look] PC storage: the current box, every box's name and Pokémon, which box is the graveyard (rules.yaml `pc.graveyard_box`, default the last box) and counts. `box` (a 1-based number or a name) returns that box with every field `team` has except live HP and status. Needs the emulator. Read-only, not recorded."""
+    return _lookup("pc", live="pc", box=box)
 
 
 @mcp.tool()
@@ -308,13 +345,13 @@ def next_boss() -> dict:
 
 @mcp.tool()
 def find_item(name: str) -> dict:
-    """[look] Where to get an item: shops, item balls, hidden items and gifts with area, map, coordinates and story segment. Read-only, not recorded. Unknown names return {error, did_you_mean}."""
-    return _lookup("find_item", name=name)
+    """[look] Where to get an item: shops, item balls, hidden items and gifts with area, map, coordinates and story segment. With the emulator and a discovered bag it adds `in_bag`. Read-only, not recorded. Unknown names return {error, did_you_mean}."""
+    return _lookup("find_item", need_bag=True, name=name)
 
 
 @mcp.tool()
 def item_info(name: str) -> dict:
-    """[look] An item's data: price, pocket, description, hold effect, battle use, decoded effect, and for balls the catch modifier rule (base and when it triggers). With the emulator and a discovered bag it adds `in_bag` (balls only). Read-only, not recorded."""
+    """[look] An item's data: price, pocket, description, hold effect, battle use, decoded effect, and for balls the catch modifier rule (base and when it triggers). With the emulator and a discovered bag it adds `in_bag`, the quantity you carry. Read-only, not recorded."""
     return _lookup("item_info", need_bag=True, name=name)
 
 
