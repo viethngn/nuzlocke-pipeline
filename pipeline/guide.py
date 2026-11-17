@@ -1,0 +1,94 @@
+"""Playing guide: one source for the MCP server `instructions` string and the help() tool."""
+
+from __future__ import annotations
+
+# tools the guide lists before they are registered (none left: bag/team/pc landed with the M5c-1 lookups).
+PLANNED: set[str] = set()
+
+GROUPS: dict[str, dict[str, str]] = {
+    "look": {
+        "get_state": "mode, map, position, party; detail=True adds exits and grass",
+        "bag": "what you carry: items by pocket, balls, TMs and key items",
+        "team": "your party in full: stats, moves, level, EXP, held item",
+        "pc": "boxed Pokemon, box names and which box is the graveyard",
+        "battle_preview": "damage numbers and turn order for the current battle",
+        "area_info": "an area's encounters by method, odds of new families, dupes, gifts",
+        "species_info": "a species' types, stats, moves, evolutions and where to find it",
+        "boss_info": "a boss trainer's team, level cap and location",
+        "next_boss": "the next boss for your badge count",
+        "find_item": "where to get an item",
+        "item_info": "what an item does, its price and pocket",
+        "help": "this guide, or which tool answers what for a topic",
+    },
+    "act": {
+        "walk_to": "walk to a map tile, re-planning around obstacles",
+        "interact": "face a direction and press A on what is there",
+        "advance_dialog": "press through open dialogue",
+        "choose": "pick an option in an open prompt menu",
+        "battle_turn": "make one battle decision: move, switch, run, advance",
+        "catch": "throw a ball at the wild Pokemon",
+        "learn_move": "answer the learn-a-move prompt",
+        "answer_prompt": "answer a battle yes/no prompt (use next, nickname, shift)",
+        "press_buttons": "raw key escape hatch, only when no goal tool fits",
+    },
+    "speak": {
+        "narrate": "say something in your own voice for the run log and the comic writer",
+    },
+}
+
+HABITS: list[str] = [
+    "Check `team` and `bag` before decisions (what you can field, heal and throw).",
+    "Call `area_info` before taking an encounter: the method, the odds of a new family, dupes.",
+    "Call `boss_info` or `next_boss` before a boss or a gym.",
+    "Call `item_info` for any item you do not know.",
+    "Call `species_info` before catching or evolving decisions.",
+    "Call `battle_preview` before each battle turn and pick moves by its numbers.",
+    "Pass `reason` on act tools (`walk_to`, `interact`, `choose`, `battle_turn`, `catch`, `learn_move`) for real decisions.",
+    "Use `narrate` at story moments: plans, reactions, deaths, wins.",
+    "Never use `press_buttons` when a goal tool exists.",
+]
+
+TOPICS: dict[str, dict] = {
+    "items": {"question": "What is this item, where do I get it, what do I carry?",
+              "tools": {"item_info": "what an item does", "find_item": "where to get it", "bag": "what you carry"}},
+    "team": {"question": "What can my Pokemon do?",
+             "tools": {"team": "party stats, moves, EXP", "species_info": "a species' moves and evolutions",
+                       "battle_preview": "numbers in the current battle"}},
+    "pc": {"question": "Who is in storage?", "tools": {"pc": "boxed Pokemon, box names and the graveyard box"}},
+    "encounters": {"question": "What can I catch here, and should I?",
+                   "tools": {"area_info": "encounters, odds of new families, dupes",
+                             "species_info": "what a species is and where else it lives",
+                             "catch": "throw the ball"}},
+    "bosses": {"question": "What am I about to fight?",
+               "tools": {"next_boss": "the next boss and level cap", "boss_info": "any boss by name"}},
+    "rules": {"question": "What do the Nuzlocke rules allow?",
+              "tools": {"area_info": "whether the area's encounter is used and what counts as a dupe",
+                        "catch": "refuses throws the rules block (see its `rules` block)",
+                        "get_state": "run state",
+                        "team": "each Pokemon's standing: dead, over the level cap, how and where it was obtained",
+                        "pc": "which box is the graveyard for fallen Pokemon"}},
+}
+
+
+def all_tools() -> set[str]:
+    return {t for g in GROUPS.values() for t in g}
+
+
+def instructions() -> str:
+    lines = ["Nuzlocke playing guide. Tools by group (each docstring starts with its group in brackets):"]
+    for g, tools in GROUPS.items():
+        lines.append(f"\n[{g}]")
+        lines += [f"- {t}: {d}" for t, d in tools.items()]
+    lines.append("\nHabits:")
+    lines += [f"- {h}" for h in HABITS]
+    lines.append("\nCall help(topic) (items, team, pc, encounters, bosses, rules) to see which tool answers what.")
+    return "\n".join(lines)
+
+
+def help_info(topic: str | None = None) -> dict:
+    if topic is None:
+        return {"groups": GROUPS, "habits": HABITS, "topics": sorted(TOPICS)}
+    t = TOPICS.get(topic)
+    if t is None:
+        return {"error": f"unknown topic {topic!r}", "topics": sorted(TOPICS)}
+    return {"topic": topic, **t}

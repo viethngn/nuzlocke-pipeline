@@ -8,6 +8,8 @@ from pathlib import Path
 
 from pipeline.emu.client import EmuClient
 from pipeline.battle.condition_discovery import step_conditions
+from pipeline.rom.discover.bag import step_bag_pockets
+from pipeline.rom.discover.storage import step_storage
 from pipeline.rom.discover.battle import step_bag, step_battle_ram, step_trainer
 from pipeline.rom.discover.core import ALL_STEPS, Ask, Found, merge_profile, render_report
 from pipeline.rom.discover.dialogue import step_dialogue
@@ -28,7 +30,7 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
                   pos: tuple[int, int] | None = None, tables=None,
                   queue_files: list[Path] | None = None,
                   progress: Progress | None = None,
-                  flag_signature: dict | None = None) -> Found:
+                  flag_signature: dict | None = None, items: dict | None = None) -> Found:
     """Run the discovery steps; ``only`` restricts to those names (default: all).
 
     map/objects need ``rom_path``. In a full run they follow the M1 steps and use the
@@ -91,11 +93,17 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
             return False
         step_battle_ram(c, ask, layout, tables, out)
 
-    def s_bag():
+    def s_battle_bag():
         if tables is None:
             out.pending["battle_ram"] = no_tables
             return False
         step_bag(c, ask, tables, out)
+
+    def s_bag():            # pure RAM reads: never presses a button, never asks
+        return step_bag_pockets(c, out, items)
+
+    def s_storage():        # pure RAM reads: never presses a button, never asks
+        return step_storage(c, out, layout)
 
     def s_trainer():
         step_trainer(c, ask, out)
@@ -118,7 +126,7 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
     plan = [("position", s_position), ("saveblock", s_saveblock), ("location", s_location),
             ("saveblock2", s_saveblock2), ("party", s_party), ("battle", s_battle),
             ("map", s_map), ("objects", s_objects), ("dialogue", s_dialogue),
-            ("battle_ram", s_battle_ram), ("bag", s_bag), ("trainer", s_trainer),
+            ("battle_ram", s_battle_ram), ("battle_bag", s_battle_bag), ("bag", s_bag), ("storage", s_storage), ("trainer", s_trainer),
             ("learn_move", s_learn_move), ("conditions", s_conditions),
             ("flags", s_flags)]
     plan = [(n, f) for n, f in plan if n in want]
@@ -181,14 +189,16 @@ def discover(rom_id: str, layout: str = "expansion", ask: Ask = input,
             st = read_state(c, existing)
             pos = (st.x, st.y)
     tables = None
-    if only and only & {"battle_ram", "bag"}:
+    if only and only & {"battle_ram", "battle_bag"}:
         from pipeline.rom.tables import RomTables
         tables = RomTables(RomImage(rom_path), existing)
+    items_path = rom_dir(rom_id) / "extracted" / "items.json"
+    items = json.loads(items_path.read_text()) if items_path.exists() else None
     queue_files = sorted(rom_dir(rom_id).glob("runs/*/discovery_queue.jsonl"))
     sig_path = rom_dir(rom_id) / "flag_signature.json"
     flag_signature = json.loads(sig_path.read_text()) if sig_path.exists() else None
     found = run_discovery(c, ask, layout, out, rom_path=rom_path, only=only, pos=pos,
-                          tables=tables, queue_files=queue_files, flag_signature=flag_signature,
+                          tables=tables, queue_files=queue_files, flag_signature=flag_signature, items=items,
                           progress=Progress(rom_dir(rom_id) / "discovery.json", rom_id))
     new = Profile(
         rom_id=rom_id, sha1=info.sha1, base="pokeemerald-expansion", layout=layout,

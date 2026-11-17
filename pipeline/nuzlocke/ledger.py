@@ -13,6 +13,7 @@ class RunLedger:
         self.party_mons: dict[int, dict] = {}        # personality -> {species, family, nickname, level}
         self.dead: dict[int, str] = {}               # personality -> death event id
         self.nicknames: set[str] = set()
+        self._enc_area: dict[str, str | None] = {}   # encounter event id -> its area key
         self.run_over = False
         self.badges = 0
         self.battle_kind: str | None = None          # kind of the battle in progress
@@ -41,6 +42,7 @@ class RunLedger:
             self.open_encounter = None
         elif t == "encounter":
             self.open_encounter = {**d, "id": ev.get("id")}
+            self._enc_area[ev.get("id")] = d.get("area_key")
             self.battle_kind = "wild"
             if d.get("uses_area") and d.get("area_key"):
                 self.areas_used[d["area_key"]] = ev.get("id")
@@ -48,9 +50,9 @@ class RunLedger:
             self.open_encounter = None
             self.battle_kind = None
         elif t == "catch":
-            self._owned(d)
+            self._owned(d, "catch", self._enc_area.get(d.get("encounter")))
         elif t == "gift":
-            self._owned(d)
+            self._owned(d, "gift", d.get("area_key"))
             if d.get("counts") and d.get("area_key"):
                 self.areas_used[d["area_key"]] = ev.get("id")
         elif t == "death":
@@ -60,7 +62,7 @@ class RunLedger:
         elif t == "run_end":
             self.run_over = True
 
-    def _owned(self, d: dict) -> None:
+    def _owned(self, d: dict, via: str | None = None, area_key: str | None = None) -> None:
         fam = d.get("family")
         if fam is None and d.get("species") is not None:
             fam = self.families.get(d["species"])
@@ -68,6 +70,7 @@ class RunLedger:
             self.families_caught.add(fam)
         if d.get("personality") is not None:
             self.party_mons[d["personality"]] = {k: d.get(k) for k in ("species", "family", "nickname", "level")}
+            self.party_mons[d["personality"]].update(via=via, area_key=area_key)
         if d.get("nickname"):
             self.nicknames.add(d["nickname"])
 

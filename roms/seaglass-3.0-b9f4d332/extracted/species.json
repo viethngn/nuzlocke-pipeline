@@ -19,6 +19,7 @@
    "Thick Fat"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 1,
   "evolutions": [
    {
@@ -50,6 +51,7 @@
    "Thick Fat"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 1,
   "evolutions": [
    {
@@ -81,6 +83,7 @@
    "Thick Fat"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 1,
   "evolutions": []
  },
@@ -103,6 +106,7 @@
    "Drought"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 4,
   "evolutions": [
    {
@@ -133,6 +137,7 @@
    "Drought"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 4,
   "evolutions": [
    {
@@ -164,6 +169,7 @@
    "Drought"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 4,
   "evolutions": []
  },
@@ -186,6 +192,7 @@
    "Mega Launcher"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 7,
   "evolutions": [
    {
@@ -216,6 +223,7 @@
    "Mega Launcher"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 7,
   "evolutions": [
    {
@@ -247,6 +255,7 @@
    "Mega Launcher"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 7,
   "evolutions": []
  },
@@ -268,6 +277,7 @@
    "Run Away"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_fast",
   "family": 10,
   "evolutions": [
    {
@@ -296,6 +306,7 @@
    "Shed Skin"
   ],
   "catch_rate": 120,
+  "growth_rate": "medium_fast",
   "family": 10,
   "evolutions": [
    {
@@ -326,6 +337,7 @@
    "Tinted Lens"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 10,
   "evolutions": []
  },
@@ -348,6 +360,7 @@
    "Run Away"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_fast",
   "family": 13,
   "evolutions": [
    {
@@ -377,6 +390,7 @@
    "Shed Skin"
   ],
   "catch_rate": 120,
+  "growth_rate": "medium_fast",
   "family": 13,
   "evolutions": [
    {
@@ -407,6 +421,7 @@
    "Sniper"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 13,
   "evolutions": []
  },
@@ -429,6 +444,7 @@
    "No Guard"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_slow",
   "family": 16,
   "evolutions": [
    {
@@ -459,6 +475,7 @@
    "No Guard"
   ],
   "catch_rate": 120,
+  "growth_rate": "medium_slow",
   "family": 16,
   "evolutions": [
    {
@@ -489,6 +506,7 @@
    "No Guard"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 16,
   "evolutions": []
  },
@@ -511,6 +529,7 @@
    "Hustle"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_fast",
   "family": 19,
   "evolutions": [
    {
@@ -541,6 +560,7 @@
    "Hustle"
   ],
   "catch_rate": 127,
+  "growth_rate": "medium_fast",
   "family": 19,
   "evolutions": []
  },
@@ -563,6 +583,7 @@
    "Sniper"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_fast",
   "family": 21,
   "evolutions": [
    {
@@ -593,6 +614,7 @@
    "Sniper"
   ],
   "catch_rate": 90,
+  "growth_rate": "medium_fast",
   "family": 21,
   "evolutions": []
  },
@@ -616,6 +638,7 @@
    "Strong Jaw"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_fast",
   "family": 23,
   "evolutions": [
    {
@@ -647,6 +670,7 @@
    "Strong Jaw"
   ],
   "catch_rate": 90,
+  "growth_rate": "medium_fast",
   "family": 23,
   "evolutions": []
  },
@@ -668,6 +692,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 172,
   "evolutions": [
    {
@@ -697,6 +722,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 75,
+  "growth_rate": "medium_fast",
   "family": 172,
   "evolutions": []
  },
@@ -719,6 +745,7 @@
    "Earth Eater"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_fast",
   "family": 27,
   "evolutions": [
    {
@@ -749,6 +776,7 @@
    "Earth Eater"
   ],
   "catch_rate": 90,
+  "growth_rate": "medium_fast",
   "family": 27,
   "evolutions": []
  },
@@ -771,6 +799,7 @@
    "Hustle"
   ],
   "catch_rate": 235,
+  "growth_rate": "medium_slow",
   "family": 29,
   "evolutions": [
    {
@@ -801,6 +830,7 @@
    "Hustle"
   ],
   "catch_rate": 120,
+  "growth_rate": "medium_slow",
   "family": 29,
   "evolutions": [
    {
@@ -832,6 +862,7 @@
    "Sheer Force"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 29,
   "evolutions": []
  },
@@ -854,6 +885,7 @@
    "Hustle"
   ],
   "catch_rate": 235,
+  "growth_rate": "medium_slow",
   "family": 32,
   "evolutions": [
    {
@@ -884,6 +916,7 @@
    "Hustle"
   ],
   "catch_rate": 120,
+  "growth_rate": "medium_slow",
   "family": 32,
   "evolutions": [
    {
@@ -915,6 +948,7 @@
    "Sheer Force"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 32,
   "evolutions": []
  },
@@ -937,6 +971,7 @@
    "Friend Guard"
   ],
   "catch_rate": 150,
+  "growth_rate": "fast",
   "family": 173,
   "evolutions": [
    {
@@ -967,6 +1002,7 @@
    "Unaware"
   ],
   "catch_rate": 25,
+  "growth_rate": "fast",
   "family": 173,
   "evolutions": []
  },
@@ -989,6 +1025,7 @@
    "Drought"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 37,
   "evolutions": [
    {
@@ -1019,6 +1056,7 @@
    "Drought"
   ],
   "catch_rate": 75,
+  "growth_rate": "medium_fast",
   "family": 37,
   "evolutions": []
  },
@@ -1042,6 +1080,7 @@
    "Huge Power"
   ],
   "catch_rate": 170,
+  "growth_rate": "fast",
   "family": 174,
   "evolutions": [
    {
@@ -1073,6 +1112,7 @@
    "Huge Power"
   ],
   "catch_rate": 50,
+  "growth_rate": "fast",
   "family": 174,
   "evolutions": []
  },
@@ -1095,6 +1135,7 @@
    "Infiltrator"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_fast",
   "family": 41,
   "evolutions": [
    {
@@ -1125,6 +1166,7 @@
    "Infiltrator"
   ],
   "catch_rate": 90,
+  "growth_rate": "medium_fast",
   "family": 41,
   "evolutions": [
    {
@@ -1155,6 +1197,7 @@
    "Run Away"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_slow",
   "family": 43,
   "evolutions": [
    {
@@ -1185,6 +1228,7 @@
    "Stench"
   ],
   "catch_rate": 120,
+  "growth_rate": "medium_slow",
   "family": 43,
   "evolutions": [
    {
@@ -1222,6 +1266,7 @@
    "Effect Spore"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 43,
   "evolutions": []
  },
@@ -1245,6 +1290,7 @@
    "Poison Touch"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 46,
   "evolutions": [
    {
@@ -1276,6 +1322,7 @@
    "Poison Touch"
   ],
   "catch_rate": 75,
+  "growth_rate": "medium_fast",
   "family": 46,
   "evolutions": []
  },
@@ -1299,6 +1346,7 @@
    "Run Away"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 48,
   "evolutions": [
    {
@@ -1330,6 +1378,7 @@
    "Wonder Skin"
   ],
   "catch_rate": 75,
+  "growth_rate": "medium_fast",
   "family": 48,
   "evolutions": []
  },
@@ -1352,6 +1401,7 @@
    "Sand Force"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_fast",
   "family": 50,
   "evolutions": [
    {
@@ -1382,6 +1432,7 @@
    "Sand Force"
   ],
   "catch_rate": 50,
+  "growth_rate": "medium_fast",
   "family": 50,
   "evolutions": []
  },
@@ -1404,6 +1455,7 @@
    "Unnerve"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_fast",
   "family": 52,
   "evolutions": [
    {
@@ -1434,6 +1486,7 @@
    "Unnerve"
   ],
   "catch_rate": 90,
+  "growth_rate": "medium_fast",
   "family": 52,
   "evolutions": []
  },
@@ -1456,6 +1509,7 @@
    "Soundproof"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 54,
   "evolutions": [
    {
@@ -1487,6 +1541,7 @@
    "Punk Rock"
   ],
   "catch_rate": 75,
+  "growth_rate": "medium_fast",
   "family": 54,
   "evolutions": []
  },
@@ -1509,6 +1564,7 @@
    "Gorilla Tactics"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 56,
   "evolutions": [
    {
@@ -1539,6 +1595,7 @@
    "Gorilla Tactics"
   ],
   "catch_rate": 75,
+  "growth_rate": "medium_fast",
   "family": 56,
   "evolutions": [
    {
@@ -1569,6 +1626,7 @@
    "Fur Coat"
   ],
   "catch_rate": 190,
+  "growth_rate": "slow",
   "family": 58,
   "evolutions": [
    {
@@ -1599,6 +1657,7 @@
    "Fur Coat"
   ],
   "catch_rate": 75,
+  "growth_rate": "slow",
   "family": 58,
   "evolutions": []
  },
@@ -1621,6 +1680,7 @@
    "Swift Swim"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_slow",
   "family": 60,
   "evolutions": [
    {
@@ -1651,6 +1711,7 @@
    "Swift Swim"
   ],
   "catch_rate": 120,
+  "growth_rate": "medium_slow",
   "family": 60,
   "evolutions": [
    {
@@ -1696,6 +1757,7 @@
    "Swift Swim"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 60,
   "evolutions": []
  },
@@ -1718,6 +1780,7 @@
    "Magic Guard"
   ],
   "catch_rate": 200,
+  "growth_rate": "medium_slow",
   "family": 63,
   "evolutions": [
    {
@@ -1748,6 +1811,7 @@
    "Magic Guard"
   ],
   "catch_rate": 100,
+  "growth_rate": "medium_slow",
   "family": 63,
   "evolutions": [
    {
@@ -1785,6 +1849,7 @@
    "Magic Guard"
   ],
   "catch_rate": 50,
+  "growth_rate": "medium_slow",
   "family": 63,
   "evolutions": []
  },
@@ -1807,6 +1872,7 @@
    "Steadfast"
   ],
   "catch_rate": 180,
+  "growth_rate": "medium_slow",
   "family": 66,
   "evolutions": [
    {
@@ -1837,6 +1903,7 @@
    "Steadfast"
   ],
   "catch_rate": 90,
+  "growth_rate": "medium_slow",
   "family": 66,
   "evolutions": [
    {
@@ -1874,6 +1941,7 @@
    "Steadfast"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 66,
   "evolutions": []
  },
@@ -1897,6 +1965,7 @@
    "Gluttony"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_slow",
   "family": 69,
   "evolutions": [
    {
@@ -1928,6 +1997,7 @@
    "Gluttony"
   ],
   "catch_rate": 120,
+  "growth_rate": "medium_slow",
   "family": 69,
   "evolutions": [
    {
@@ -1959,6 +2029,7 @@
    "Gluttony"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 69,
   "evolutions": []
  },
@@ -1982,6 +2053,7 @@
    "Rain Dish"
   ],
   "catch_rate": 190,
+  "growth_rate": "slow",
   "family": 72,
   "evolutions": [
    {
@@ -2013,6 +2085,7 @@
    "Rain Dish"
   ],
   "catch_rate": 60,
+  "growth_rate": "slow",
   "family": 72,
   "evolutions": []
  },
@@ -2036,6 +2109,7 @@
    "Sand Veil"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_slow",
   "family": 74,
   "evolutions": [
    {
@@ -2067,6 +2141,7 @@
    "Sand Veil"
   ],
   "catch_rate": 120,
+  "growth_rate": "medium_slow",
   "family": 74,
   "evolutions": [
    {
@@ -2105,6 +2180,7 @@
    "Sand Veil"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 74,
   "evolutions": []
  },
@@ -2127,6 +2203,7 @@
    "Flame Body"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 77,
   "evolutions": [
    {
@@ -2157,6 +2234,7 @@
    "Flame Body"
   ],
   "catch_rate": 60,
+  "growth_rate": "medium_fast",
   "family": 77,
   "evolutions": []
  },
@@ -2180,6 +2258,7 @@
    "Regenerator"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 79,
   "evolutions": [
    {
@@ -2225,6 +2304,7 @@
    "Regenerator"
   ],
   "catch_rate": 75,
+  "growth_rate": "medium_fast",
   "family": 79,
   "evolutions": []
  },
@@ -2248,6 +2328,7 @@
    "Analytic"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 81,
   "evolutions": [
    {
@@ -2279,6 +2360,7 @@
    "Analytic"
   ],
   "catch_rate": 60,
+  "growth_rate": "medium_fast",
   "family": 81,
   "evolutions": [
    {
@@ -2317,6 +2399,7 @@
    "Defiant"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 83,
   "evolutions": []
  },
@@ -2340,6 +2423,7 @@
    "Intimidate"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 84,
   "evolutions": [
    {
@@ -2371,6 +2455,7 @@
    "Intimidate"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 84,
   "evolutions": []
  },
@@ -2394,6 +2479,7 @@
    "Ice Body"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 86,
   "evolutions": [
    {
@@ -2425,6 +2511,7 @@
    "Ice Body"
   ],
   "catch_rate": 75,
+  "growth_rate": "medium_fast",
   "family": 86,
   "evolutions": []
  },
@@ -2447,6 +2534,7 @@
    "Poison Touch"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 88,
   "evolutions": [
    {
@@ -2477,6 +2565,7 @@
    "Poison Touch"
   ],
   "catch_rate": 75,
+  "growth_rate": "medium_fast",
   "family": 88,
   "evolutions": []
  },
@@ -2499,6 +2588,7 @@
    "Overcoat"
   ],
   "catch_rate": 190,
+  "growth_rate": "slow",
   "family": 90,
   "evolutions": [
    {
@@ -2530,6 +2620,7 @@
    "Overcoat"
   ],
   "catch_rate": 60,
+  "growth_rate": "slow",
   "family": 90,
   "evolutions": []
  },
@@ -2551,6 +2642,7 @@
    "Levitate"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_slow",
   "family": 92,
   "evolutions": [
    {
@@ -2580,6 +2672,7 @@
    "Levitate"
   ],
   "catch_rate": 90,
+  "growth_rate": "medium_slow",
   "family": 92,
   "evolutions": [
    {
@@ -2616,6 +2709,7 @@
    "Levitate"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 92,
   "evolutions": []
  },
@@ -2639,6 +2733,7 @@
    "Weak Armor"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 95,
   "evolutions": [
    {
@@ -2676,6 +2771,7 @@
    "Nasty Surprise"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 96,
   "evolutions": [
    {
@@ -2707,6 +2803,7 @@
    "Nasty Surprise"
   ],
   "catch_rate": 75,
+  "growth_rate": "medium_fast",
   "family": 96,
   "evolutions": []
  },
@@ -2729,6 +2826,7 @@
    "Sheer Force"
   ],
   "catch_rate": 225,
+  "growth_rate": "medium_fast",
   "family": 98,
   "evolutions": [
    {
@@ -2759,6 +2857,7 @@
    "Sheer Force"
   ],
   "catch_rate": 60,
+  "growth_rate": "medium_fast",
   "family": 98,
   "evolutions": []
  },
@@ -2781,6 +2880,7 @@
    "Aftermath"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 100,
   "evolutions": [
    {
@@ -2811,6 +2911,7 @@
    "Aftermath"
   ],
   "catch_rate": 60,
+  "growth_rate": "medium_fast",
   "family": 100,
   "evolutions": []
  },
@@ -2833,6 +2934,7 @@
    "Harvest"
   ],
   "catch_rate": 90,
+  "growth_rate": "slow",
   "family": 102,
   "evolutions": [
    {
@@ -2863,6 +2965,7 @@
    "Harvest"
   ],
   "catch_rate": 45,
+  "growth_rate": "slow",
   "family": 102,
   "evolutions": []
  },
@@ -2885,6 +2988,7 @@
    "Battle Armor"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 104,
   "evolutions": [
    {
@@ -2915,6 +3019,7 @@
    "Battle Armor"
   ],
   "catch_rate": 75,
+  "growth_rate": "medium_fast",
   "family": 104,
   "evolutions": []
  },
@@ -2937,6 +3042,7 @@
    "Reckless"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 236,
   "evolutions": []
  },
@@ -2959,6 +3065,7 @@
    "Inner Focus"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 236,
   "evolutions": []
  },
@@ -2981,6 +3088,7 @@
    "Cloud Nine"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 108,
   "evolutions": [
    {
@@ -3011,6 +3119,7 @@
    "Stench"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 109,
   "evolutions": [
    {
@@ -3041,6 +3150,7 @@
    "Stench"
   ],
   "catch_rate": 60,
+  "growth_rate": "medium_fast",
   "family": 109,
   "evolutions": []
  },
@@ -3064,6 +3174,7 @@
    "Reckless"
   ],
   "catch_rate": 120,
+  "growth_rate": "slow",
   "family": 111,
   "evolutions": [
    {
@@ -3095,6 +3206,7 @@
    "Reckless"
   ],
   "catch_rate": 60,
+  "growth_rate": "slow",
   "family": 111,
   "evolutions": [
    {
@@ -3125,6 +3237,7 @@
    "Healer"
   ],
   "catch_rate": 30,
+  "growth_rate": "fast",
   "family": 440,
   "evolutions": [
    {
@@ -3155,6 +3268,7 @@
    "Regenerator"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 114,
   "evolutions": [
    {
@@ -3185,6 +3299,7 @@
    "Parental Bond"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 115,
   "evolutions": []
  },
@@ -3207,6 +3322,7 @@
    "Mega Launcher"
   ],
   "catch_rate": 225,
+  "growth_rate": "medium_fast",
   "family": 116,
   "evolutions": [
    {
@@ -3237,6 +3353,7 @@
    "Mega Launcher"
   ],
   "catch_rate": 75,
+  "growth_rate": "medium_fast",
   "family": 116,
   "evolutions": [
    {
@@ -3267,6 +3384,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 225,
+  "growth_rate": "medium_fast",
   "family": 118,
   "evolutions": [
    {
@@ -3297,6 +3415,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 60,
+  "growth_rate": "medium_fast",
   "family": 118,
   "evolutions": []
  },
@@ -3319,6 +3438,7 @@
    "Analytic"
   ],
   "catch_rate": 225,
+  "growth_rate": "slow",
   "family": 120,
   "evolutions": [
    {
@@ -3350,6 +3470,7 @@
    "Analytic"
   ],
   "catch_rate": 60,
+  "growth_rate": "slow",
   "family": 120,
   "evolutions": []
  },
@@ -3373,6 +3494,7 @@
    "Technician"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 439,
   "evolutions": []
  },
@@ -3396,6 +3518,7 @@
    "Steadfast"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 123,
   "evolutions": [
    {
@@ -3441,6 +3564,7 @@
    "Dry Skin"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 238,
   "evolutions": []
  },
@@ -3462,6 +3586,7 @@
    "Vital Spirit"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 239,
   "evolutions": [
    {
@@ -3491,6 +3616,7 @@
    "Vital Spirit"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 240,
   "evolutions": [
    {
@@ -3521,6 +3647,7 @@
    "Moxie"
   ],
   "catch_rate": 45,
+  "growth_rate": "slow",
   "family": 127,
   "evolutions": []
  },
@@ -3543,6 +3670,7 @@
    "Sheer Force"
   ],
   "catch_rate": 45,
+  "growth_rate": "slow",
   "family": 128,
   "evolutions": []
  },
@@ -3564,6 +3692,7 @@
    "Rattled"
   ],
   "catch_rate": 255,
+  "growth_rate": "slow",
   "family": 129,
   "evolutions": [
    {
@@ -3594,6 +3723,7 @@
    "Moxie"
   ],
   "catch_rate": 45,
+  "growth_rate": "slow",
   "family": 129,
   "evolutions": []
  },
@@ -3617,6 +3747,7 @@
    "Hydration"
   ],
   "catch_rate": 45,
+  "growth_rate": "slow",
   "family": 131,
   "evolutions": []
  },
@@ -3638,6 +3769,7 @@
    "Imposter"
   ],
   "catch_rate": 35,
+  "growth_rate": "medium_fast",
   "family": 132,
   "evolutions": []
  },
@@ -3660,6 +3792,7 @@
    "Anticipation"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 133,
   "evolutions": [
    {
@@ -3739,6 +3872,7 @@
    "Hydration"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 133,
   "evolutions": []
  },
@@ -3761,6 +3895,7 @@
    "Athletic"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 133,
   "evolutions": []
  },
@@ -3783,6 +3918,7 @@
    "Athletic"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 133,
   "evolutions": []
  },
@@ -3805,6 +3941,7 @@
    "Analytic"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 137,
   "evolutions": [
    {
@@ -3843,6 +3980,7 @@
    "Weak Armor"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 138,
   "evolutions": [
    {
@@ -3874,6 +4012,7 @@
    "Weak Armor"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 138,
   "evolutions": []
  },
@@ -3897,6 +4036,7 @@
    "Weak Armor"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 140,
   "evolutions": [
    {
@@ -3928,6 +4068,7 @@
    "Weak Armor"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 140,
   "evolutions": []
  },
@@ -3951,6 +4092,7 @@
    "Strong Jaw"
   ],
   "catch_rate": 45,
+  "growth_rate": "slow",
   "family": 142,
   "evolutions": []
  },
@@ -3973,6 +4115,7 @@
    "Gluttony"
   ],
   "catch_rate": 25,
+  "growth_rate": "slow",
   "family": 446,
   "evolutions": []
  },
@@ -3995,6 +4138,7 @@
    "Snow Cloak"
   ],
   "catch_rate": 3,
+  "growth_rate": "slow",
   "family": 144,
   "evolutions": []
  },
@@ -4017,6 +4161,7 @@
    "Static"
   ],
   "catch_rate": 3,
+  "growth_rate": "slow",
   "family": 145,
   "evolutions": []
  },
@@ -4039,6 +4184,7 @@
    "Flame Body"
   ],
   "catch_rate": 3,
+  "growth_rate": "slow",
   "family": 146,
   "evolutions": []
  },
@@ -4060,6 +4206,7 @@
    "Marvel Scale"
   ],
   "catch_rate": 45,
+  "growth_rate": "slow",
   "family": 147,
   "evolutions": [
    {
@@ -4089,6 +4236,7 @@
    "Marvel Scale"
   ],
   "catch_rate": 45,
+  "growth_rate": "slow",
   "family": 147,
   "evolutions": [
    {
@@ -4119,6 +4267,7 @@
    "Multiscale"
   ],
   "catch_rate": 45,
+  "growth_rate": "slow",
   "family": 147,
   "evolutions": []
  },
@@ -4140,6 +4289,7 @@
    "Unnerve"
   ],
   "catch_rate": 3,
+  "growth_rate": "slow",
   "family": 150,
   "evolutions": []
  },
@@ -4160,6 +4310,7 @@
    "Soul-Heart"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 151,
   "evolutions": []
  },
@@ -4182,6 +4333,7 @@
    "Triage"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 152,
   "evolutions": [
    {
@@ -4212,6 +4364,7 @@
    "Triage"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 152,
   "evolutions": [
    {
@@ -4243,6 +4396,7 @@
    "Triage"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 152,
   "evolutions": []
  },
@@ -4265,6 +4419,7 @@
    "Stamina"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 155,
   "evolutions": [
    {
@@ -4295,6 +4450,7 @@
    "Stamina"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 155,
   "evolutions": [
    {
@@ -4326,6 +4482,7 @@
    "Stamina"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 155,
   "evolutions": []
  },
@@ -4348,6 +4505,7 @@
    "Sheer Force"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 158,
   "evolutions": [
    {
@@ -4378,6 +4536,7 @@
    "Sheer Force"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 158,
   "evolutions": [
    {
@@ -4409,6 +4568,7 @@
    "Sheer Force"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 158,
   "evolutions": []
  },
@@ -4431,6 +4591,7 @@
    "Fur Coat"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_fast",
   "family": 161,
   "evolutions": [
    {
@@ -4461,6 +4622,7 @@
    "Fur Coat"
   ],
   "catch_rate": 90,
+  "growth_rate": "medium_fast",
   "family": 161,
   "evolutions": []
  },
@@ -4484,6 +4646,7 @@
    "Tinted Lens"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_fast",
   "family": 163,
   "evolutions": [
    {
@@ -4515,6 +4678,7 @@
    "Tinted Lens"
   ],
   "catch_rate": 90,
+  "growth_rate": "medium_fast",
   "family": 163,
   "evolutions": []
  },
@@ -4538,6 +4702,7 @@
    "Technician"
   ],
   "catch_rate": 255,
+  "growth_rate": "fast",
   "family": 165,
   "evolutions": [
    {
@@ -4569,6 +4734,7 @@
    "Technician"
   ],
   "catch_rate": 90,
+  "growth_rate": "fast",
   "family": 165,
   "evolutions": []
  },
@@ -4592,6 +4758,7 @@
    "Sniper"
   ],
   "catch_rate": 255,
+  "growth_rate": "fast",
   "family": 167,
   "evolutions": [
    {
@@ -4623,6 +4790,7 @@
    "Sniper"
   ],
   "catch_rate": 90,
+  "growth_rate": "fast",
   "family": 167,
   "evolutions": []
  },
@@ -4645,6 +4813,7 @@
    "Infiltrator"
   ],
   "catch_rate": 90,
+  "growth_rate": "medium_fast",
   "family": 41,
   "evolutions": []
  },
@@ -4668,6 +4837,7 @@
    "Water Absorb"
   ],
   "catch_rate": 190,
+  "growth_rate": "slow",
   "family": 170,
   "evolutions": [
    {
@@ -4699,6 +4869,7 @@
    "Water Absorb"
   ],
   "catch_rate": 75,
+  "growth_rate": "slow",
   "family": 170,
   "evolutions": []
  },
@@ -4720,6 +4891,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 172,
   "evolutions": [
    {
@@ -4750,6 +4922,7 @@
    "Friend Guard"
   ],
   "catch_rate": 150,
+  "growth_rate": "fast",
   "family": 173,
   "evolutions": [
    {
@@ -4781,6 +4954,7 @@
    "Huge Power"
   ],
   "catch_rate": 170,
+  "growth_rate": "fast",
   "family": 174,
   "evolutions": [
    {
@@ -4810,6 +4984,7 @@
    "Super Luck"
   ],
   "catch_rate": 190,
+  "growth_rate": "fast",
   "family": 175,
   "evolutions": [
    {
@@ -4840,6 +5015,7 @@
    "Super Luck"
   ],
   "catch_rate": 75,
+  "growth_rate": "fast",
   "family": 175,
   "evolutions": [
    {
@@ -4871,6 +5047,7 @@
    "Magic Bounce"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 177,
   "evolutions": [
    {
@@ -4902,6 +5079,7 @@
    "Magic Bounce"
   ],
   "catch_rate": 75,
+  "growth_rate": "medium_fast",
   "family": 177,
   "evolutions": []
  },
@@ -4923,6 +5101,7 @@
    "Dazzling"
   ],
   "catch_rate": 235,
+  "growth_rate": "medium_slow",
   "family": 179,
   "evolutions": [
    {
@@ -4952,6 +5131,7 @@
    "Dazzling"
   ],
   "catch_rate": 120,
+  "growth_rate": "medium_slow",
   "family": 179,
   "evolutions": [
    {
@@ -4981,6 +5161,7 @@
    "Dazzling"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 179,
   "evolutions": []
  },
@@ -5003,6 +5184,7 @@
    "Healer"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 43,
   "evolutions": []
  },
@@ -5026,6 +5208,7 @@
    "Sap Sipper"
   ],
   "catch_rate": 190,
+  "growth_rate": "fast",
   "family": 298,
   "evolutions": [
    {
@@ -5057,6 +5240,7 @@
    "Sap Sipper"
   ],
   "catch_rate": 75,
+  "growth_rate": "fast",
   "family": 298,
   "evolutions": []
  },
@@ -5079,6 +5263,7 @@
    "Solid Rock"
   ],
   "catch_rate": 65,
+  "growth_rate": "medium_fast",
   "family": 438,
   "evolutions": []
  },
@@ -5102,6 +5287,7 @@
    "Drizzle"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 60,
   "evolutions": []
  },
@@ -5125,6 +5311,7 @@
    "Hospitality"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_slow",
   "family": 187,
   "evolutions": [
    {
@@ -5156,6 +5343,7 @@
    "Hospitality"
   ],
   "catch_rate": 120,
+  "growth_rate": "medium_slow",
   "family": 187,
   "evolutions": [
    {
@@ -5187,6 +5375,7 @@
    "Hospitality"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 187,
   "evolutions": []
  },
@@ -5209,6 +5398,7 @@
    "Skill Link"
   ],
   "catch_rate": 45,
+  "growth_rate": "fast",
   "family": 190,
   "evolutions": [
    {
@@ -5239,6 +5429,7 @@
    "Drought"
   ],
   "catch_rate": 235,
+  "growth_rate": "medium_slow",
   "family": 191,
   "evolutions": [
    {
@@ -5270,6 +5461,7 @@
    "Drought"
   ],
   "catch_rate": 120,
+  "growth_rate": "medium_slow",
   "family": 191,
   "evolutions": []
  },
@@ -5293,6 +5485,7 @@
    "Wind Rider"
   ],
   "catch_rate": 75,
+  "growth_rate": "medium_fast",
   "family": 193,
   "evolutions": [
    {
@@ -5324,6 +5517,7 @@
    "Unaware"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_fast",
   "family": 194,
   "evolutions": [
    {
@@ -5355,6 +5549,7 @@
    "Unaware"
   ],
   "catch_rate": 90,
+  "growth_rate": "medium_fast",
   "family": 194,
   "evolutions": []
  },
@@ -5377,6 +5572,7 @@
    "Magic Bounce"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 133,
   "evolutions": []
  },
@@ -5399,6 +5595,7 @@
    "Inner Focus"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 133,
   "evolutions": []
  },
@@ -5422,6 +5619,7 @@
    "Prankster"
   ],
   "catch_rate": 30,
+  "growth_rate": "medium_slow",
   "family": 198,
   "evolutions": [
    {
@@ -5453,6 +5651,7 @@
    "Regenerator"
   ],
   "catch_rate": 70,
+  "growth_rate": "medium_fast",
   "family": 79,
   "evolutions": []
  },
@@ -5473,6 +5672,7 @@
    "Levitate"
   ],
   "catch_rate": 45,
+  "growth_rate": "fast",
   "family": 200,
   "evolutions": [
    {
@@ -5501,6 +5701,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
+  "growth_rate": "medium_fast",
   "family": 201,
   "evolutions": []
  },
@@ -5522,6 +5723,7 @@
    "Telepathy"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 360,
   "evolutions": []
  },
@@ -5545,6 +5747,7 @@
    "Sap Sipper"
   ],
   "catch_rate": 60,
+  "growth_rate": "medium_fast",
   "family": 203,
   "evolutions": [
    {
@@ -5574,6 +5777,7 @@
    "Overcoat"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 204,
   "evolutions": [
    {
@@ -5604,6 +5808,7 @@
    "Overcoat"
   ],
   "catch_rate": 75,
+  "growth_rate": "medium_fast",
   "family": 204,
   "evolutions": []
  },
@@ -5626,6 +5831,7 @@
    "Earth Eater"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 206,
   "evolutions": [
    {
@@ -5664,6 +5870,7 @@
    "Immunity"
   ],
   "catch_rate": 60,
+  "growth_rate": "medium_slow",
   "family": 207,
   "evolutions": [
    {
@@ -5695,6 +5902,7 @@
    "Strong Jaw"
   ],
   "catch_rate": 25,
+  "growth_rate": "medium_fast",
   "family": 95,
   "evolutions": []
  },
@@ -5717,6 +5925,7 @@
    "Gorilla Tactics"
   ],
   "catch_rate": 190,
+  "growth_rate": "fast",
   "family": 209,
   "evolutions": [
    {
@@ -5748,6 +5957,7 @@
    "Gorilla Tactics"
   ],
   "catch_rate": 75,
+  "growth_rate": "fast",
   "family": 209,
   "evolutions": []
  },
@@ -5771,6 +5981,7 @@
    "Intimidate"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 211,
   "evolutions": []
  },
@@ -5794,6 +6005,7 @@
    "Light Metal"
   ],
   "catch_rate": 25,
+  "growth_rate": "medium_fast",
   "family": 123,
   "evolutions": []
  },
@@ -5817,6 +6029,7 @@
    "Contrary"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_slow",
   "family": 213,
   "evolutions": []
  },
@@ -5840,6 +6053,7 @@
    "Moxie"
   ],
   "catch_rate": 45,
+  "growth_rate": "slow",
   "family": 214,
   "evolutions": []
  },
@@ -5863,6 +6077,7 @@
    "Pickpocket"
   ],
   "catch_rate": 60,
+  "growth_rate": "medium_slow",
   "family": 215,
   "evolutions": [
    {
@@ -5893,6 +6108,7 @@
    "Honey Gather"
   ],
   "catch_rate": 120,
+  "growth_rate": "medium_fast",
   "family": 216,
   "evolutions": [
    {
@@ -5923,6 +6139,7 @@
    "Unnerve"
   ],
   "catch_rate": 60,
+  "growth_rate": "medium_fast",
   "family": 216,
   "evolutions": [
    {
@@ -5953,6 +6170,7 @@
    "Weak Armor"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 218,
   "evolutions": [
    {
@@ -5984,6 +6202,7 @@
    "Weak Armor"
   ],
   "catch_rate": 75,
+  "growth_rate": "medium_fast",
   "family": 218,
   "evolutions": []
  },
@@ -6007,6 +6226,7 @@
    "Fur Coat"
   ],
   "catch_rate": 225,
+  "growth_rate": "slow",
   "family": 220,
   "evolutions": [
    {
@@ -6038,6 +6258,7 @@
    "Fur Coat"
   ],
   "catch_rate": 75,
+  "growth_rate": "slow",
   "family": 220,
   "evolutions": [
    {
@@ -6069,6 +6290,7 @@
    "Regenerator"
   ],
   "catch_rate": 60,
+  "growth_rate": "fast",
   "family": 222,
   "evolutions": []
  },
@@ -6091,6 +6313,7 @@
    "Moody"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 223,
   "evolutions": [
    {
@@ -6122,6 +6345,7 @@
    "Moody"
   ],
   "catch_rate": 75,
+  "growth_rate": "medium_fast",
   "family": 223,
   "evolutions": []
  },
@@ -6145,6 +6369,7 @@
    "Insomnia"
   ],
   "catch_rate": 45,
+  "growth_rate": "fast",
   "family": 225,
   "evolutions": []
  },
@@ -6168,6 +6393,7 @@
    "Water Veil"
   ],
   "catch_rate": 25,
+  "growth_rate": "slow",
   "family": 458,
   "evolutions": []
  },
@@ -6191,6 +6417,7 @@
    "Weak Armor"
   ],
   "catch_rate": 25,
+  "growth_rate": "slow",
   "family": 227,
   "evolutions": []
  },
@@ -6214,6 +6441,7 @@
    "Dark Aura"
   ],
   "catch_rate": 120,
+  "growth_rate": "slow",
   "family": 228,
   "evolutions": [
    {
@@ -6245,6 +6473,7 @@
    "Dark Aura"
   ],
   "catch_rate": 45,
+  "growth_rate": "slow",
   "family": 228,
   "evolutions": []
  },
@@ -6268,6 +6497,7 @@
    "Mega Launcher"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 116,
   "evolutions": []
  },
@@ -6290,6 +6520,7 @@
    "Sand Veil"
   ],
   "catch_rate": 120,
+  "growth_rate": "medium_fast",
   "family": 231,
   "evolutions": [
    {
@@ -6320,6 +6551,7 @@
    "Sand Veil"
   ],
   "catch_rate": 60,
+  "growth_rate": "medium_fast",
   "family": 231,
   "evolutions": []
  },
@@ -6342,6 +6574,7 @@
    "Analytic"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 137,
   "evolutions": [
    {
@@ -6379,6 +6612,7 @@
    "Frisk"
   ],
   "catch_rate": 45,
+  "growth_rate": "slow",
   "family": 234,
   "evolutions": [
    {
@@ -6409,6 +6643,7 @@
    "Moody"
   ],
   "catch_rate": 45,
+  "growth_rate": "fast",
   "family": 235,
   "evolutions": []
  },
@@ -6431,6 +6666,7 @@
    "Vital Spirit"
   ],
   "catch_rate": 75,
+  "growth_rate": "medium_fast",
   "family": 236,
   "evolutions": [
    {
@@ -6475,6 +6711,7 @@
    "Steadfast"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 236,
   "evolutions": []
  },
@@ -6498,6 +6735,7 @@
    "Hydration"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 238,
   "evolutions": [
    {
@@ -6527,6 +6765,7 @@
    "Vital Spirit"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 239,
   "evolutions": [
    {
@@ -6556,6 +6795,7 @@
    "Vital Spirit"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 240,
   "evolutions": [
    {
@@ -6586,6 +6826,7 @@
    "Sap Sipper"
   ],
   "catch_rate": 45,
+  "growth_rate": "slow",
   "family": 241,
   "evolutions": []
  },
@@ -6608,6 +6849,7 @@
    "Healer"
   ],
   "catch_rate": 30,
+  "growth_rate": "fast",
   "family": 440,
   "evolutions": []
  },
@@ -6629,6 +6871,7 @@
    "Inner Focus"
   ],
   "catch_rate": 3,
+  "growth_rate": "slow",
   "family": 243,
   "evolutions": []
  },
@@ -6650,6 +6893,7 @@
    "Inner Focus"
   ],
   "catch_rate": 3,
+  "growth_rate": "slow",
   "family": 244,
   "evolutions": []
  },
@@ -6671,6 +6915,7 @@
    "Inner Focus"
   ],
   "catch_rate": 3,
+  "growth_rate": "slow",
   "family": 245,
   "evolutions": []
  },
@@ -6693,6 +6938,7 @@
    "Earth Eater"
   ],
   "catch_rate": 45,
+  "growth_rate": "slow",
   "family": 246,
   "evolutions": [
    {
@@ -6723,6 +6969,7 @@
    "Earth Eater"
   ],
   "catch_rate": 45,
+  "growth_rate": "slow",
   "family": 246,
   "evolutions": [
    {
@@ -6753,6 +7000,7 @@
    "Earth Eater"
   ],
   "catch_rate": 45,
+  "growth_rate": "slow",
   "family": 246,
   "evolutions": []
  },
@@ -6775,6 +7023,7 @@
    "Multiscale"
   ],
   "catch_rate": 3,
+  "growth_rate": "slow",
   "family": 249,
   "evolutions": []
  },
@@ -6797,6 +7046,7 @@
    "Regenerator"
   ],
   "catch_rate": 3,
+  "growth_rate": "slow",
   "family": 250,
   "evolutions": []
  },
@@ -6819,6 +7069,7 @@
    "Regenerator"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 251,
   "evolutions": []
  },
@@ -6841,6 +7092,7 @@
    "Sharpness"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 252,
   "evolutions": [
    {
@@ -6872,6 +7124,7 @@
    "Sharpness"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 252,
   "evolutions": [
    {
@@ -6903,6 +7156,7 @@
    "Sharpness"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 252,
   "evolutions": []
  },
@@ -6925,6 +7179,7 @@
    "Speed Boost"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 255,
   "evolutions": [
    {
@@ -6956,6 +7211,7 @@
    "Speed Boost"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 255,
   "evolutions": [
    {
@@ -6987,6 +7243,7 @@
    "Athletic"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 255,
   "evolutions": []
  },
@@ -7009,6 +7266,7 @@
    "Water Compaction"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 258,
   "evolutions": [
    {
@@ -7040,6 +7298,7 @@
    "Water Compaction"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 258,
   "evolutions": [
    {
@@ -7071,6 +7330,7 @@
    "Water Compaction"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 258,
   "evolutions": []
  },
@@ -7093,6 +7353,7 @@
    "Moxie"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_fast",
   "family": 261,
   "evolutions": [
    {
@@ -7123,6 +7384,7 @@
    "Moxie"
   ],
   "catch_rate": 127,
+  "growth_rate": "medium_fast",
   "family": 261,
   "evolutions": []
  },
@@ -7145,6 +7407,7 @@
    "Quick Feet"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_fast",
   "family": 263,
   "evolutions": [
    {
@@ -7175,6 +7438,7 @@
    "Quick Feet"
   ],
   "catch_rate": 90,
+  "growth_rate": "medium_fast",
   "family": 263,
   "evolutions": []
  },
@@ -7196,6 +7460,7 @@
    "Run Away"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_fast",
   "family": 265,
   "evolutions": [
    {
@@ -7231,6 +7496,7 @@
    "Shed Skin"
   ],
   "catch_rate": 120,
+  "growth_rate": "medium_fast",
   "family": 265,
   "evolutions": [
    {
@@ -7261,6 +7527,7 @@
    "Rivalry"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 265,
   "evolutions": []
  },
@@ -7281,6 +7548,7 @@
    "Shed Skin"
   ],
   "catch_rate": 120,
+  "growth_rate": "medium_fast",
   "family": 265,
   "evolutions": [
    {
@@ -7311,6 +7579,7 @@
    "Compound Eyes"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 265,
   "evolutions": []
  },
@@ -7334,6 +7603,7 @@
    "Own Tempo"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_slow",
   "family": 270,
   "evolutions": [
    {
@@ -7365,6 +7635,7 @@
    "Grass Pelt"
   ],
   "catch_rate": 120,
+  "growth_rate": "medium_slow",
   "family": 270,
   "evolutions": [
    {
@@ -7396,6 +7667,7 @@
    "Grass Pelt"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 270,
   "evolutions": []
  },
@@ -7418,6 +7690,7 @@
    "Pickpocket"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_slow",
   "family": 273,
   "evolutions": [
    {
@@ -7449,6 +7722,7 @@
    "Pickpocket"
   ],
   "catch_rate": 120,
+  "growth_rate": "medium_slow",
   "family": 273,
   "evolutions": [
    {
@@ -7480,6 +7754,7 @@
    "Pickpocket"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 273,
   "evolutions": []
  },
@@ -7502,6 +7777,7 @@
    "Scrappy"
   ],
   "catch_rate": 200,
+  "growth_rate": "medium_slow",
   "family": 276,
   "evolutions": [
    {
@@ -7532,6 +7808,7 @@
    "Scrappy"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 276,
   "evolutions": []
  },
@@ -7555,6 +7832,7 @@
    "Rain Dish"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 278,
   "evolutions": [
    {
@@ -7586,6 +7864,7 @@
    "Rain Dish"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 278,
   "evolutions": []
  },
@@ -7609,6 +7888,7 @@
    "Telepathy"
   ],
   "catch_rate": 235,
+  "growth_rate": "slow",
   "family": 280,
   "evolutions": [
    {
@@ -7640,6 +7920,7 @@
    "Telepathy"
   ],
   "catch_rate": 120,
+  "growth_rate": "slow",
   "family": 280,
   "evolutions": [
    {
@@ -7678,6 +7959,7 @@
    "Telepathy"
   ],
   "catch_rate": 45,
+  "growth_rate": "slow",
   "family": 280,
   "evolutions": []
  },
@@ -7701,6 +7983,7 @@
    "Rain Dish"
   ],
   "catch_rate": 200,
+  "growth_rate": "medium_fast",
   "family": 283,
   "evolutions": [
    {
@@ -7732,6 +8015,7 @@
    "Rain Dish"
   ],
   "catch_rate": 75,
+  "growth_rate": "medium_fast",
   "family": 283,
   "evolutions": []
  },
@@ -7754,6 +8038,7 @@
    "Quick Feet"
   ],
   "catch_rate": 255,
+  "growth_rate": "fluctuating",
   "family": 285,
   "evolutions": [
    {
@@ -7785,6 +8070,7 @@
    "Technician"
   ],
   "catch_rate": 90,
+  "growth_rate": "fluctuating",
   "family": 285,
   "evolutions": []
  },
@@ -7806,6 +8092,7 @@
    "Slow Start"
   ],
   "catch_rate": 255,
+  "growth_rate": "slow",
   "family": 287,
   "evolutions": [
    {
@@ -7835,6 +8122,7 @@
    "Mind's Eye"
   ],
   "catch_rate": 120,
+  "growth_rate": "slow",
   "family": 287,
   "evolutions": [
    {
@@ -7864,6 +8152,7 @@
    "Slow Start"
   ],
   "catch_rate": 45,
+  "growth_rate": "slow",
   "family": 287,
   "evolutions": []
  },
@@ -7887,6 +8176,7 @@
    "Run Away"
   ],
   "catch_rate": 255,
+  "growth_rate": "erratic",
   "family": 290,
   "evolutions": [
    {
@@ -7925,6 +8215,7 @@
    "Infiltrator"
   ],
   "catch_rate": 120,
+  "growth_rate": "erratic",
   "family": 290,
   "evolutions": []
  },
@@ -7946,6 +8237,7 @@
    "Wonder Guard"
   ],
   "catch_rate": 45,
+  "growth_rate": "erratic",
   "family": 290,
   "evolutions": []
  },
@@ -7967,6 +8259,7 @@
    "Rattled"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_slow",
   "family": 293,
   "evolutions": [
    {
@@ -7996,6 +8289,7 @@
    "Scrappy"
   ],
   "catch_rate": 120,
+  "growth_rate": "medium_slow",
   "family": 293,
   "evolutions": [
    {
@@ -8025,6 +8319,7 @@
    "Scrappy"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 293,
   "evolutions": []
  },
@@ -8047,6 +8342,7 @@
    "Sheer Force"
   ],
   "catch_rate": 180,
+  "growth_rate": "fluctuating",
   "family": 296,
   "evolutions": [
    {
@@ -8077,6 +8373,7 @@
    "Sheer Force"
   ],
   "catch_rate": 200,
+  "growth_rate": "fluctuating",
   "family": 296,
   "evolutions": []
  },
@@ -8100,6 +8397,7 @@
    "Sap Sipper"
   ],
   "catch_rate": 150,
+  "growth_rate": "fast",
   "family": 298,
   "evolutions": [
    {
@@ -8130,6 +8428,7 @@
    "Sand Force"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_fast",
   "family": 299,
   "evolutions": [
    {
@@ -8160,6 +8459,7 @@
    "Wonder Skin"
   ],
   "catch_rate": 255,
+  "growth_rate": "fast",
   "family": 300,
   "evolutions": [
    {
@@ -8190,6 +8490,7 @@
    "Wonder Skin"
   ],
   "catch_rate": 60,
+  "growth_rate": "fast",
   "family": 300,
   "evolutions": []
  },
@@ -8213,6 +8514,7 @@
    "Prankster"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 302,
   "evolutions": []
  },
@@ -8236,6 +8538,7 @@
    "Huge Power"
   ],
   "catch_rate": 45,
+  "growth_rate": "fast",
   "family": 303,
   "evolutions": []
  },
@@ -8259,6 +8562,7 @@
    "Heavy Metal"
   ],
   "catch_rate": 180,
+  "growth_rate": "slow",
   "family": 304,
   "evolutions": [
    {
@@ -8290,6 +8594,7 @@
    "Heavy Metal"
   ],
   "catch_rate": 90,
+  "growth_rate": "slow",
   "family": 304,
   "evolutions": [
    {
@@ -8321,6 +8626,7 @@
    "Heavy Metal"
   ],
   "catch_rate": 45,
+  "growth_rate": "slow",
   "family": 304,
   "evolutions": []
  },
@@ -8343,6 +8649,7 @@
    "Telepathy"
   ],
   "catch_rate": 180,
+  "growth_rate": "medium_fast",
   "family": 307,
   "evolutions": [
    {
@@ -8373,6 +8680,7 @@
    "Pure Power"
   ],
   "catch_rate": 90,
+  "growth_rate": "medium_fast",
   "family": 307,
   "evolutions": []
  },
@@ -8395,6 +8703,7 @@
    "Electric Surge"
   ],
   "catch_rate": 120,
+  "growth_rate": "slow",
   "family": 309,
   "evolutions": [
    {
@@ -8425,6 +8734,7 @@
    "Electric Surge"
   ],
   "catch_rate": 45,
+  "growth_rate": "slow",
   "family": 309,
   "evolutions": []
  },
@@ -8446,6 +8756,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 200,
+  "growth_rate": "medium_fast",
   "family": 311,
   "evolutions": []
  },
@@ -8467,6 +8778,7 @@
    "Volt Absorb"
   ],
   "catch_rate": 200,
+  "growth_rate": "medium_fast",
   "family": 312,
   "evolutions": []
  },
@@ -8490,6 +8802,7 @@
    "Prankster"
   ],
   "catch_rate": 150,
+  "growth_rate": "erratic",
   "family": 313,
   "evolutions": []
  },
@@ -8513,6 +8826,7 @@
    "Prankster"
   ],
   "catch_rate": 150,
+  "growth_rate": "fluctuating",
   "family": 314,
   "evolutions": []
  },
@@ -8536,6 +8850,7 @@
    "Leaf Guard"
   ],
   "catch_rate": 150,
+  "growth_rate": "medium_slow",
   "family": 406,
   "evolutions": [
    {
@@ -8566,6 +8881,7 @@
    "Gluttony"
   ],
   "catch_rate": 225,
+  "growth_rate": "fluctuating",
   "family": 316,
   "evolutions": [
    {
@@ -8596,6 +8912,7 @@
    "Gluttony"
   ],
   "catch_rate": 75,
+  "growth_rate": "fluctuating",
   "family": 316,
   "evolutions": []
  },
@@ -8618,6 +8935,7 @@
    "Speed Boost"
   ],
   "catch_rate": 225,
+  "growth_rate": "slow",
   "family": 318,
   "evolutions": [
    {
@@ -8648,6 +8966,7 @@
    "Speed Boost"
   ],
   "catch_rate": 60,
+  "growth_rate": "slow",
   "family": 318,
   "evolutions": []
  },
@@ -8670,6 +8989,7 @@
    "Liquid Voice"
   ],
   "catch_rate": 125,
+  "growth_rate": "fluctuating",
   "family": 320,
   "evolutions": [
    {
@@ -8700,6 +9020,7 @@
    "Liquid Voice"
   ],
   "catch_rate": 60,
+  "growth_rate": "fluctuating",
   "family": 320,
   "evolutions": []
  },
@@ -8723,6 +9044,7 @@
    "Own Tempo"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_fast",
   "family": 322,
   "evolutions": [
    {
@@ -8754,6 +9076,7 @@
    "Anger Point"
   ],
   "catch_rate": 150,
+  "growth_rate": "medium_fast",
   "family": 322,
   "evolutions": []
  },
@@ -8776,6 +9099,7 @@
    "Shell Armor"
   ],
   "catch_rate": 90,
+  "growth_rate": "medium_fast",
   "family": 324,
   "evolutions": []
  },
@@ -8798,6 +9122,7 @@
    "Gluttony"
   ],
   "catch_rate": 255,
+  "growth_rate": "fast",
   "family": 325,
   "evolutions": [
    {
@@ -8828,6 +9153,7 @@
    "Gluttony"
   ],
   "catch_rate": 60,
+  "growth_rate": "fast",
   "family": 325,
   "evolutions": []
  },
@@ -8850,6 +9176,7 @@
    "Contrary"
   ],
   "catch_rate": 255,
+  "growth_rate": "fast",
   "family": 327,
   "evolutions": []
  },
@@ -8872,6 +9199,7 @@
    "Sheer Force"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_slow",
   "family": 328,
   "evolutions": [
    {
@@ -8902,6 +9230,7 @@
    "Sheer Force"
   ],
   "catch_rate": 120,
+  "growth_rate": "medium_slow",
   "family": 328,
   "evolutions": [
    {
@@ -8932,6 +9261,7 @@
    "Sheer Force"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 328,
   "evolutions": []
  },
@@ -8953,6 +9283,7 @@
    "Water Absorb"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_slow",
   "family": 331,
   "evolutions": [
    {
@@ -8983,6 +9314,7 @@
    "Water Absorb"
   ],
   "catch_rate": 60,
+  "growth_rate": "medium_slow",
   "family": 331,
   "evolutions": []
  },
@@ -9006,6 +9338,7 @@
    "Fluffy"
   ],
   "catch_rate": 255,
+  "growth_rate": "erratic",
   "family": 333,
   "evolutions": [
    {
@@ -9037,6 +9370,7 @@
    "Fluffy"
   ],
   "catch_rate": 45,
+  "growth_rate": "erratic",
   "family": 333,
   "evolutions": []
  },
@@ -9059,6 +9393,7 @@
    "Toxic Boost"
   ],
   "catch_rate": 90,
+  "growth_rate": "erratic",
   "family": 335,
   "evolutions": []
  },
@@ -9081,6 +9416,7 @@
    "Infiltrator"
   ],
   "catch_rate": 90,
+  "growth_rate": "fluctuating",
   "family": 336,
   "evolutions": []
  },
@@ -9102,6 +9438,7 @@
    "Levitate"
   ],
   "catch_rate": 45,
+  "growth_rate": "fast",
   "family": 337,
   "evolutions": []
  },
@@ -9123,6 +9460,7 @@
    "Levitate"
   ],
   "catch_rate": 45,
+  "growth_rate": "fast",
   "family": 338,
   "evolutions": []
  },
@@ -9146,6 +9484,7 @@
    "Hydration"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 339,
   "evolutions": [
    {
@@ -9177,6 +9516,7 @@
    "Hydration"
   ],
   "catch_rate": 75,
+  "growth_rate": "medium_fast",
   "family": 339,
   "evolutions": []
  },
@@ -9199,6 +9539,7 @@
    "Adaptability"
   ],
   "catch_rate": 205,
+  "growth_rate": "fluctuating",
   "family": 341,
   "evolutions": [
    {
@@ -9230,6 +9571,7 @@
    "Adaptability"
   ],
   "catch_rate": 155,
+  "growth_rate": "fluctuating",
   "family": 341,
   "evolutions": []
  },
@@ -9252,6 +9594,7 @@
    "Hustle"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_fast",
   "family": 343,
   "evolutions": [
    {
@@ -9282,6 +9625,7 @@
    "Huge Power"
   ],
   "catch_rate": 90,
+  "growth_rate": "medium_fast",
   "family": 343,
   "evolutions": []
  },
@@ -9304,6 +9648,7 @@
    "Storm Drain"
   ],
   "catch_rate": 45,
+  "growth_rate": "erratic",
   "family": 345,
   "evolutions": [
    {
@@ -9334,6 +9679,7 @@
    "Storm Drain"
   ],
   "catch_rate": 45,
+  "growth_rate": "erratic",
   "family": 345,
   "evolutions": []
  },
@@ -9356,6 +9702,7 @@
    "Water Power"
   ],
   "catch_rate": 45,
+  "growth_rate": "erratic",
   "family": 347,
   "evolutions": [
    {
@@ -9386,6 +9733,7 @@
    "Water Power"
   ],
   "catch_rate": 45,
+  "growth_rate": "erratic",
   "family": 347,
   "evolutions": []
  },
@@ -9408,6 +9756,7 @@
    "Adaptability"
   ],
   "catch_rate": 255,
+  "growth_rate": "erratic",
   "family": 349,
   "evolutions": [
    {
@@ -9446,6 +9795,7 @@
    "Cute Charm"
   ],
   "catch_rate": 60,
+  "growth_rate": "erratic",
   "family": 349,
   "evolutions": []
  },
@@ -9466,6 +9816,7 @@
    "Forecast"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 351,
   "evolutions": []
  },
@@ -9488,6 +9839,7 @@
    "Prism Armor"
   ],
   "catch_rate": 200,
+  "growth_rate": "medium_slow",
   "family": 352,
   "evolutions": []
  },
@@ -9511,6 +9863,7 @@
    "Cursed Body"
   ],
   "catch_rate": 225,
+  "growth_rate": "fast",
   "family": 353,
   "evolutions": [
    {
@@ -9542,6 +9895,7 @@
    "Cursed Body"
   ],
   "catch_rate": 45,
+  "growth_rate": "fast",
   "family": 353,
   "evolutions": []
  },
@@ -9563,6 +9917,7 @@
    "Frisk"
   ],
   "catch_rate": 190,
+  "growth_rate": "fast",
   "family": 355,
   "evolutions": [
    {
@@ -9592,6 +9947,7 @@
    "Frisk"
   ],
   "catch_rate": 90,
+  "growth_rate": "fast",
   "family": 355,
   "evolutions": [
    {
@@ -9623,6 +9979,7 @@
    "Harvest"
   ],
   "catch_rate": 200,
+  "growth_rate": "slow",
   "family": 357,
   "evolutions": []
  },
@@ -9645,6 +10002,7 @@
    "Toxic Debris"
   ],
   "catch_rate": 45,
+  "growth_rate": "fast",
   "family": 433,
   "evolutions": []
  },
@@ -9667,6 +10025,7 @@
    "Sharpness"
   ],
   "catch_rate": 30,
+  "growth_rate": "medium_slow",
   "family": 359,
   "evolutions": []
  },
@@ -9688,6 +10047,7 @@
    "Telepathy"
   ],
   "catch_rate": 125,
+  "growth_rate": "medium_fast",
   "family": 360,
   "evolutions": [
    {
@@ -9718,6 +10078,7 @@
    "Moody"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 361,
   "evolutions": [
    {
@@ -9755,6 +10116,7 @@
    "Moody"
   ],
   "catch_rate": 75,
+  "growth_rate": "medium_fast",
   "family": 361,
   "evolutions": []
  },
@@ -9778,6 +10140,7 @@
    "Ice Scales"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_slow",
   "family": 363,
   "evolutions": [
    {
@@ -9809,6 +10172,7 @@
    "Ice Scales"
   ],
   "catch_rate": 120,
+  "growth_rate": "medium_slow",
   "family": 363,
   "evolutions": [
    {
@@ -9840,6 +10204,7 @@
    "Ice Scales"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 363,
   "evolutions": []
  },
@@ -9861,6 +10226,7 @@
    "Rattled"
   ],
   "catch_rate": 255,
+  "growth_rate": "erratic",
   "family": 366,
   "evolutions": [
    {
@@ -9898,6 +10264,7 @@
    "Water Veil"
   ],
   "catch_rate": 60,
+  "growth_rate": "erratic",
   "family": 366,
   "evolutions": []
  },
@@ -9920,6 +10287,7 @@
    "Hydration"
   ],
   "catch_rate": 60,
+  "growth_rate": "erratic",
   "family": 366,
   "evolutions": []
  },
@@ -9943,6 +10311,7 @@
    "Last Survivor"
   ],
   "catch_rate": 25,
+  "growth_rate": "slow",
   "family": 369,
   "evolutions": []
  },
@@ -9965,6 +10334,7 @@
    "Hydration"
   ],
   "catch_rate": 225,
+  "growth_rate": "fast",
   "family": 370,
   "evolutions": []
  },
@@ -9986,6 +10356,7 @@
    "Sheer Force"
   ],
   "catch_rate": 45,
+  "growth_rate": "slow",
   "family": 371,
   "evolutions": [
    {
@@ -10015,6 +10386,7 @@
    "Overcoat"
   ],
   "catch_rate": 45,
+  "growth_rate": "slow",
   "family": 371,
   "evolutions": [
    {
@@ -10045,6 +10417,7 @@
    "Moxie"
   ],
   "catch_rate": 45,
+  "growth_rate": "slow",
   "family": 371,
   "evolutions": []
  },
@@ -10067,6 +10440,7 @@
    "Light Metal"
   ],
   "catch_rate": 3,
+  "growth_rate": "slow",
   "family": 374,
   "evolutions": [
    {
@@ -10097,6 +10471,7 @@
    "Light Metal"
   ],
   "catch_rate": 3,
+  "growth_rate": "slow",
   "family": 374,
   "evolutions": [
    {
@@ -10127,6 +10502,7 @@
    "Light Metal"
   ],
   "catch_rate": 3,
+  "growth_rate": "slow",
   "family": 374,
   "evolutions": []
  },
@@ -10148,6 +10524,7 @@
    "Sturdy"
   ],
   "catch_rate": 3,
+  "growth_rate": "slow",
   "family": 377,
   "evolutions": []
  },
@@ -10169,6 +10546,7 @@
    "Ice Body"
   ],
   "catch_rate": 3,
+  "growth_rate": "slow",
   "family": 378,
   "evolutions": []
  },
@@ -10190,6 +10568,7 @@
    "Light Metal"
   ],
   "catch_rate": 3,
+  "growth_rate": "slow",
   "family": 379,
   "evolutions": []
  },
@@ -10211,6 +10590,7 @@
    "Levitate"
   ],
   "catch_rate": 3,
+  "growth_rate": "slow",
   "family": 380,
   "evolutions": []
  },
@@ -10232,6 +10612,7 @@
    "Levitate"
   ],
   "catch_rate": 3,
+  "growth_rate": "slow",
   "family": 381,
   "evolutions": []
  },
@@ -10252,6 +10633,7 @@
    "Drizzle"
   ],
   "catch_rate": 3,
+  "growth_rate": "slow",
   "family": 382,
   "evolutions": []
  },
@@ -10272,6 +10654,7 @@
    "Drought"
   ],
   "catch_rate": 3,
+  "growth_rate": "slow",
   "family": 383,
   "evolutions": []
  },
@@ -10293,6 +10676,7 @@
    "Air Lock"
   ],
   "catch_rate": 45,
+  "growth_rate": "slow",
   "family": 384,
   "evolutions": []
  },
@@ -10314,6 +10698,7 @@
    "Serene Grace"
   ],
   "catch_rate": 3,
+  "growth_rate": "slow",
   "family": 385,
   "evolutions": []
  },
@@ -10334,6 +10719,7 @@
    "Pressure"
   ],
   "catch_rate": 3,
+  "growth_rate": "slow",
   "family": 386,
   "evolutions": []
  },
@@ -10357,6 +10743,7 @@
    "Leaf Guard"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_slow",
   "family": 406,
   "evolutions": [
    {
@@ -10388,6 +10775,7 @@
    "Technician"
   ],
   "catch_rate": 75,
+  "growth_rate": "medium_slow",
   "family": 406,
   "evolutions": []
  },
@@ -10410,6 +10798,7 @@
    "Skill Link"
   ],
   "catch_rate": 45,
+  "growth_rate": "fast",
   "family": 190,
   "evolutions": []
  },
@@ -10431,6 +10820,7 @@
    "Levitate"
   ],
   "catch_rate": 45,
+  "growth_rate": "fast",
   "family": 200,
   "evolutions": []
  },
@@ -10454,6 +10844,7 @@
    "Prankster"
   ],
   "catch_rate": 30,
+  "growth_rate": "medium_slow",
   "family": 198,
   "evolutions": []
  },
@@ -10476,6 +10867,7 @@
    "Toxic Debris"
   ],
   "catch_rate": 120,
+  "growth_rate": "fast",
   "family": 433,
   "evolutions": [
    {
@@ -10506,6 +10898,7 @@
    "Solid Rock"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_fast",
   "family": 438,
   "evolutions": [
    {
@@ -10537,6 +10930,7 @@
    "Technician"
   ],
   "catch_rate": 145,
+  "growth_rate": "medium_fast",
   "family": 439,
   "evolutions": [
    {
@@ -10567,6 +10961,7 @@
    "Friend Guard"
   ],
   "catch_rate": 130,
+  "growth_rate": "fast",
   "family": 440,
   "evolutions": [
    {
@@ -10597,6 +10992,7 @@
    "Gluttony"
   ],
   "catch_rate": 50,
+  "growth_rate": "slow",
   "family": 446,
   "evolutions": [
    {
@@ -10628,6 +11024,7 @@
    "Water Veil"
   ],
   "catch_rate": 25,
+  "growth_rate": "slow",
   "family": 458,
   "evolutions": [
    {
@@ -10658,6 +11055,7 @@
    "Pickpocket"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 215,
   "evolutions": []
  },
@@ -10681,6 +11079,7 @@
    "Analytic"
   ],
   "catch_rate": 30,
+  "growth_rate": "medium_fast",
   "family": 81,
   "evolutions": []
  },
@@ -10703,6 +11102,7 @@
    "Cloud Nine"
   ],
   "catch_rate": 30,
+  "growth_rate": "medium_fast",
   "family": 108,
   "evolutions": []
  },
@@ -10726,6 +11126,7 @@
    "Reckless"
   ],
   "catch_rate": 30,
+  "growth_rate": "slow",
   "family": 111,
   "evolutions": []
  },
@@ -10748,6 +11149,7 @@
    "Regenerator"
   ],
   "catch_rate": 30,
+  "growth_rate": "medium_fast",
   "family": 114,
   "evolutions": []
  },
@@ -10770,6 +11172,7 @@
    "Vital Spirit"
   ],
   "catch_rate": 30,
+  "growth_rate": "medium_fast",
   "family": 239,
   "evolutions": []
  },
@@ -10792,6 +11195,7 @@
    "Vital Spirit"
   ],
   "catch_rate": 30,
+  "growth_rate": "medium_fast",
   "family": 240,
   "evolutions": []
  },
@@ -10814,6 +11218,7 @@
    "Super Luck"
   ],
   "catch_rate": 30,
+  "growth_rate": "fast",
   "family": 175,
   "evolutions": []
  },
@@ -10837,6 +11242,7 @@
    "Wind Rider"
   ],
   "catch_rate": 30,
+  "growth_rate": "medium_fast",
   "family": 193,
   "evolutions": []
  },
@@ -10859,6 +11265,7 @@
    "Chlorophyll"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 133,
   "evolutions": []
  },
@@ -10881,6 +11288,7 @@
    "Ice Body"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 133,
   "evolutions": []
  },
@@ -10904,6 +11312,7 @@
    "Poison Heal"
   ],
   "catch_rate": 30,
+  "growth_rate": "medium_slow",
   "family": 207,
   "evolutions": []
  },
@@ -10927,6 +11336,7 @@
    "Fur Coat"
   ],
   "catch_rate": 50,
+  "growth_rate": "slow",
   "family": 220,
   "evolutions": []
  },
@@ -10950,6 +11360,7 @@
    "Analytic"
   ],
   "catch_rate": 30,
+  "growth_rate": "medium_fast",
   "family": 137,
   "evolutions": []
  },
@@ -10973,6 +11384,7 @@
    "Justified"
   ],
   "catch_rate": 45,
+  "growth_rate": "slow",
   "family": 280,
   "evolutions": []
  },
@@ -10996,6 +11408,7 @@
    "Sand Force"
   ],
   "catch_rate": 60,
+  "growth_rate": "medium_fast",
   "family": 299,
   "evolutions": []
  },
@@ -11017,6 +11430,7 @@
    "Frisk"
   ],
   "catch_rate": 45,
+  "growth_rate": "fast",
   "family": 355,
   "evolutions": []
  },
@@ -11040,6 +11454,7 @@
    "Cursed Body"
   ],
   "catch_rate": 75,
+  "growth_rate": "medium_fast",
   "family": 361,
   "evolutions": []
  },
@@ -11062,6 +11477,7 @@
    "Pixilate"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 133,
   "evolutions": []
  },
@@ -11085,6 +11501,7 @@
    "Bulletproof"
   ],
   "catch_rate": 255,
+  "growth_rate": "erratic",
   "family": 840,
   "evolutions": [
    {
@@ -11130,6 +11547,7 @@
    "Hustle"
   ],
   "catch_rate": 45,
+  "growth_rate": "erratic",
   "family": 840,
   "evolutions": []
  },
@@ -11153,6 +11571,7 @@
    "Thick Fat"
   ],
   "catch_rate": 45,
+  "growth_rate": "erratic",
   "family": 840,
   "evolutions": []
  },
@@ -11176,6 +11595,7 @@
    "Fur Coat"
   ],
   "catch_rate": 45,
+  "growth_rate": "slow",
   "family": 234,
   "evolutions": []
  },
@@ -11199,6 +11619,7 @@
    "Sharpness"
   ],
   "catch_rate": 15,
+  "growth_rate": "medium_fast",
   "family": 123,
   "evolutions": []
  },
@@ -11222,6 +11643,7 @@
    "Unnerve"
   ],
   "catch_rate": 20,
+  "growth_rate": "medium_fast",
   "family": 216,
   "evolutions": []
  },
@@ -11245,6 +11667,7 @@
    "Thick Fat"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_fast",
   "family": 19,
   "evolutions": [
    {
@@ -11283,6 +11706,7 @@
    "Thick Fat"
   ],
   "catch_rate": 127,
+  "growth_rate": "medium_fast",
   "family": 19,
   "evolutions": []
  },
@@ -11305,6 +11729,7 @@
    "Levitate"
   ],
   "catch_rate": 75,
+  "growth_rate": "medium_fast",
   "family": 172,
   "evolutions": []
  },
@@ -11328,6 +11753,7 @@
    "Ice Scales"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_fast",
   "family": 27,
   "evolutions": [
    {
@@ -11359,6 +11785,7 @@
    "Ice Scales"
   ],
   "catch_rate": 90,
+  "growth_rate": "medium_fast",
   "family": 27,
   "evolutions": []
  },
@@ -11381,6 +11808,7 @@
    "Snow Warning"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 37,
   "evolutions": [
    {
@@ -11411,6 +11839,7 @@
    "Snow Warning"
   ],
   "catch_rate": 75,
+  "growth_rate": "medium_fast",
   "family": 37,
   "evolutions": []
  },
@@ -11434,6 +11863,7 @@
    "Sand Force"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_fast",
   "family": 50,
   "evolutions": [
    {
@@ -11465,6 +11895,7 @@
    "Sand Force"
   ],
   "catch_rate": 50,
+  "growth_rate": "medium_fast",
   "family": 50,
   "evolutions": []
  },
@@ -11487,6 +11918,7 @@
    "Rattled"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_fast",
   "family": 52,
   "evolutions": [
    {
@@ -11517,6 +11949,7 @@
    "Rattled"
   ],
   "catch_rate": 90,
+  "growth_rate": "medium_fast",
   "family": 52,
   "evolutions": []
  },
@@ -11540,6 +11973,7 @@
    "Galvanize"
   ],
   "catch_rate": 255,
+  "growth_rate": "medium_slow",
   "family": 74,
   "evolutions": [
    {
@@ -11571,6 +12005,7 @@
    "Galvanize"
   ],
   "catch_rate": 120,
+  "growth_rate": "medium_slow",
   "family": 74,
   "evolutions": [
    {
@@ -11602,6 +12037,7 @@
    "Galvanize"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 74,
   "evolutions": []
  },
@@ -11625,6 +12061,7 @@
    "Power Of Alchemy"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 88,
   "evolutions": [
    {
@@ -11656,6 +12093,7 @@
    "Power Of Alchemy"
   ],
   "catch_rate": 75,
+  "growth_rate": "medium_fast",
   "family": 88,
   "evolutions": []
  },
@@ -11679,6 +12117,7 @@
    "Harvest"
   ],
   "catch_rate": 45,
+  "growth_rate": "slow",
   "family": 102,
   "evolutions": []
  },
@@ -11702,6 +12141,7 @@
    "Rock Head"
   ],
   "catch_rate": 75,
+  "growth_rate": "medium_fast",
   "family": 104,
   "evolutions": []
  },
@@ -11723,6 +12163,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 172,
   "evolutions": []
  },
@@ -11744,6 +12185,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 172,
   "evolutions": []
  },
@@ -11765,6 +12207,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 172,
   "evolutions": []
  },
@@ -11786,6 +12229,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 172,
   "evolutions": []
  },
@@ -11807,6 +12251,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 172,
   "evolutions": []
  },
@@ -11828,6 +12273,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 172,
   "evolutions": []
  },
@@ -11849,6 +12295,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 172,
   "evolutions": []
  },
@@ -11870,6 +12317,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 172,
   "evolutions": []
  },
@@ -11891,6 +12339,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 172,
   "evolutions": []
  },
@@ -11912,6 +12361,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 172,
   "evolutions": []
  },
@@ -11933,6 +12383,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 172,
   "evolutions": []
  },
@@ -11954,6 +12405,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 172,
   "evolutions": []
  },
@@ -11975,6 +12427,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 172,
   "evolutions": []
  },
@@ -11996,6 +12449,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 172,
   "evolutions": []
  },
@@ -12017,6 +12471,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 172,
   "evolutions": []
  },
@@ -12037,6 +12492,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
+  "growth_rate": "medium_fast",
   "family": 201,
   "evolutions": []
  },
@@ -12057,6 +12513,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
+  "growth_rate": "medium_fast",
   "family": 201,
   "evolutions": []
  },
@@ -12077,6 +12534,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
+  "growth_rate": "medium_fast",
   "family": 201,
   "evolutions": []
  },
@@ -12097,6 +12555,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
+  "growth_rate": "medium_fast",
   "family": 201,
   "evolutions": []
  },
@@ -12117,6 +12576,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
+  "growth_rate": "medium_fast",
   "family": 201,
   "evolutions": []
  },
@@ -12137,6 +12597,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
+  "growth_rate": "medium_fast",
   "family": 201,
   "evolutions": []
  },
@@ -12157,6 +12618,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
+  "growth_rate": "medium_fast",
   "family": 201,
   "evolutions": []
  },
@@ -12177,6 +12639,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
+  "growth_rate": "medium_fast",
   "family": 201,
   "evolutions": []
  },
@@ -12197,6 +12660,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
+  "growth_rate": "medium_fast",
   "family": 201,
   "evolutions": []
  },
@@ -12217,6 +12681,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
+  "growth_rate": "medium_fast",
   "family": 201,
   "evolutions": []
  },
@@ -12237,6 +12702,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
+  "growth_rate": "medium_fast",
   "family": 201,
   "evolutions": []
  },
@@ -12257,6 +12723,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
+  "growth_rate": "medium_fast",
   "family": 201,
   "evolutions": []
  },
@@ -12277,6 +12744,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
+  "growth_rate": "medium_fast",
   "family": 201,
   "evolutions": []
  },
@@ -12297,6 +12765,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
+  "growth_rate": "medium_fast",
   "family": 201,
   "evolutions": []
  },
@@ -12317,6 +12786,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
+  "growth_rate": "medium_fast",
   "family": 201,
   "evolutions": []
  },
@@ -12337,6 +12807,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
+  "growth_rate": "medium_fast",
   "family": 201,
   "evolutions": []
  },
@@ -12357,6 +12828,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
+  "growth_rate": "medium_fast",
   "family": 201,
   "evolutions": []
  },
@@ -12377,6 +12849,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
+  "growth_rate": "medium_fast",
   "family": 201,
   "evolutions": []
  },
@@ -12397,6 +12870,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
+  "growth_rate": "medium_fast",
   "family": 201,
   "evolutions": []
  },
@@ -12417,6 +12891,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
+  "growth_rate": "medium_fast",
   "family": 201,
   "evolutions": []
  },
@@ -12437,6 +12912,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
+  "growth_rate": "medium_fast",
   "family": 201,
   "evolutions": []
  },
@@ -12457,6 +12933,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
+  "growth_rate": "medium_fast",
   "family": 201,
   "evolutions": []
  },
@@ -12477,6 +12954,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
+  "growth_rate": "medium_fast",
   "family": 201,
   "evolutions": []
  },
@@ -12497,6 +12975,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
+  "growth_rate": "medium_fast",
   "family": 201,
   "evolutions": []
  },
@@ -12517,6 +12996,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
+  "growth_rate": "medium_fast",
   "family": 201,
   "evolutions": []
  },
@@ -12537,6 +13017,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
+  "growth_rate": "medium_fast",
   "family": 201,
   "evolutions": []
  },
@@ -12557,6 +13038,7 @@
    "Levitate"
   ],
   "catch_rate": 225,
+  "growth_rate": "medium_fast",
   "family": 201,
   "evolutions": []
  },
@@ -12577,6 +13059,7 @@
    "Forecast"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 351,
   "evolutions": []
  },
@@ -12597,6 +13080,7 @@
    "Forecast"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 351,
   "evolutions": []
  },
@@ -12617,6 +13101,7 @@
    "Forecast"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 351,
   "evolutions": []
  },
@@ -12637,6 +13122,7 @@
    "Pressure"
   ],
   "catch_rate": 3,
+  "growth_rate": "slow",
   "family": 386,
   "evolutions": []
  },
@@ -12657,6 +13143,7 @@
    "Pressure"
   ],
   "catch_rate": 3,
+  "growth_rate": "slow",
   "family": 386,
   "evolutions": []
  },
@@ -12677,6 +13164,7 @@
    "Pressure"
   ],
   "catch_rate": 3,
+  "growth_rate": "slow",
   "family": 386,
   "evolutions": []
  },
@@ -12700,6 +13188,7 @@
    "Huge Power"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_slow",
   "family": 1345,
   "evolutions": [
    {
@@ -12731,6 +13220,7 @@
    "Huge Power"
   ],
   "catch_rate": 90,
+  "growth_rate": "medium_slow",
   "family": 1345,
   "evolutions": [
    {
@@ -12762,6 +13252,7 @@
    "Huge Power"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_slow",
   "family": 1345,
   "evolutions": []
  },
@@ -12785,6 +13276,7 @@
    "Gorilla Tactics"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 56,
   "evolutions": []
  },
@@ -12808,6 +13300,7 @@
    "Sap Sipper"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 203,
   "evolutions": []
  },
@@ -12830,6 +13323,7 @@
    "Earth Eater"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 206,
   "evolutions": []
  },
@@ -12852,6 +13346,7 @@
    "Earth Eater"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 206,
   "evolutions": []
  },
@@ -12875,6 +13370,7 @@
    "Sticky Hold"
   ],
   "catch_rate": 45,
+  "growth_rate": "erratic",
   "family": 840,
   "evolutions": [
    {
@@ -12904,6 +13400,7 @@
    "Mind's Eye"
   ],
   "catch_rate": 5,
+  "growth_rate": "medium_fast",
   "family": 216,
   "evolutions": []
  },
@@ -12927,6 +13424,7 @@
    "Sticky Hold"
   ],
   "catch_rate": 10,
+  "growth_rate": "erratic",
   "family": 840,
   "evolutions": []
  },
@@ -12948,6 +13446,7 @@
    "Thick Fat"
   ],
   "catch_rate": 127,
+  "growth_rate": "medium_fast",
   "family": 19,
   "evolutions": []
  },
@@ -12969,6 +13468,7 @@
    "Rock Head"
   ],
   "catch_rate": 75,
+  "growth_rate": "medium_fast",
   "family": 104,
   "evolutions": []
  },
@@ -12990,6 +13490,7 @@
    "Lightning Rod"
   ],
   "catch_rate": 190,
+  "growth_rate": "medium_fast",
   "family": 172,
   "evolutions": []
  },
@@ -13012,6 +13513,7 @@
    "Anticipation"
   ],
   "catch_rate": 45,
+  "growth_rate": "medium_fast",
   "family": 133,
   "evolutions": []
  }

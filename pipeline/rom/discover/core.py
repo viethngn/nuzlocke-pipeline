@@ -151,9 +151,11 @@ def step_dir(c: EmuClient, direction: str) -> None:
 
 # -- orchestration -------------------------------------------------------------
 M1_STEPS = ("position", "saveblock", "location", "saveblock2", "party", "battle")
-ALL_STEPS = M1_STEPS + ("map", "objects", "dialogue")
+# bag and storage are pure RAM reads (no key press, no question), so a full run includes them; they follow the
+# steps they need (saveblock, saveblock2, party) and stay pending until battle_bag has found the balls pocket.
+ALL_STEPS = M1_STEPS + ("map", "objects", "dialogue", "bag", "storage")
 # Run only through ``--only``; never part of a default full run.
-EXTRA_STEPS = ("battle_ram", "bag", "trainer", "learn_move", "conditions", "flags")
+EXTRA_STEPS = ("battle_ram", "battle_bag", "trainer", "learn_move", "conditions", "flags")
 PENDING_M2 = ["gObjectEvents", "gMapHeader", "gBackupMapLayout"]
 PENDING_NOTES = {
     "gBattleTypeFlags": "pending \u2014 discover during first trainer battle "
@@ -219,5 +221,10 @@ def render_report(p: Profile) -> str:
             ev = p.layouts.get(f"{name}.evidence", {})
             lines += ["", f"## Layout {name}", ""]
             lines += [f"- {k}: +0x{v:X}" + (f" ({ev[k]})" if k in ev else "")
-                      for k, v in sorted(offs.items(), key=lambda kv: kv[1])]
+                      for k, v in sorted(((k, v) for k, v in offs.items() if isinstance(v, int)), key=lambda kv: kv[1])]
+            for k, v in offs.items():           # nested entries, e.g. Bag.pockets {name: {offset, slots, evidence}}
+                if isinstance(v, dict):
+                    for pk, rec in v.items():
+                        lines.append(f"- {k}.{pk}: SaveBlock1+0x{rec['offset']:X}, {rec['slots']} slots"
+                                     + (f" ({'; '.join(rec['evidence'])})" if rec.get("evidence") else ""))
     return "\n".join(lines) + "\n"

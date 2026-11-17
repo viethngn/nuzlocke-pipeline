@@ -5,6 +5,22 @@ from pipeline.nuzlocke.families import families
 from pipeline.rom.evo_methods import method_name
 from pipeline.rom.tables import TYPE_NAMES
 
+# SpeciesInfo.growthRate (u8) in expansion 1.9.3, enum order of include/constants/pokemon.h
+# GROWTH_MEDIUM_FAST 0, ERRATIC 1, FLUCTUATING 2, MEDIUM_SLOW 3, FAST 4, SLOW 5.
+GROWTH_RATES = ("medium_fast", "erratic", "fluctuating", "medium_slow", "fast", "slow")
+GROWTH_OFF = 0x15
+# Anchors that fix GROWTH_OFF on Seaglass (known growth rates; every one reads back at +0x15 and no
+# other offset in 0x08..0x2B agrees on all of them). Checked on every extraction.
+GROWTH_ANCHORS = {"Bulbasaur": "medium_slow", "Magikarp": "slow", "Pikachu": "medium_fast",
+                  "Lotad": "medium_slow", "Wurmple": "medium_fast", "Clefairy": "fast",
+                  "Chansey": "fast", "Ralts": "slow", "Goldeen": "medium_fast", "Gengar": "medium_slow"}
+
+
+def growth_rate(ctx, species_id: int) -> str:
+    addr, _ = ctx.tables._check("species", species_id)
+    v = ctx.tables.rom.u8(addr + GROWTH_OFF)
+    return GROWTH_RATES[v] if v < len(GROWTH_RATES) else f"unknown_{v}"
+
 
 def decode_species(ctx) -> dict:
     t = ctx.tables
@@ -23,6 +39,7 @@ def decode_species(ctx) -> dict:
             "base": {k: s.base[k] for k in ("hp", "atk", "def", "spa", "spd", "spe")},
             "abilities": abilities,
             "catch_rate": s.catch_rate,
+            "growth_rate": growth_rate(ctx, i),
             "family": fam[i],
             "evolutions": [{"method": e["method"], "method_name": method_name(e["method"]),
                             "param": e["param"], "target": e["target"],
@@ -41,3 +58,8 @@ def step_species(ctx) -> None:
     ctx.report.table("species.json", {"species": len(data),
                                       "families": len({v["family"] for v in data.values()})})
     ctx.report.check("species.json non-empty", bool(data))
+    by_name = {}
+    for v in data.values():
+        by_name.setdefault(v["name"], v["growth_rate"])
+    bad = {n: (by_name.get(n), g) for n, g in GROWTH_ANCHORS.items() if by_name.get(n) != g}
+    ctx.report.check(f"growth_rate @+{GROWTH_OFF:#x} matches {len(GROWTH_ANCHORS)} known species", not bad)

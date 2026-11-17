@@ -30,6 +30,7 @@ class Rules:
     grinding: str = "up_to_cap"
     nicknames_required: bool = True
     nicknames_unique: bool = True
+    graveyard_box: object = "last"      # "last", a 1-based box number or a box name
     raw: dict | None = None
 
     @property
@@ -53,6 +54,7 @@ class Rules:
             grinding=cap.get("grinding", "up_to_cap"),
             nicknames_required=bool(nick.get("required", True)),
             nicknames_unique=bool(nick.get("unique", True)),
+            graveyard_box=(d.get("pc") or {}).get("graveyard_box", "last") or "last",
             raw=d,
         )
 

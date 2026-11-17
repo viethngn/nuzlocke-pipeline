@@ -1,0 +1,46 @@
+import asyncio
+import json
+
+from pipeline import cli, mcp_server
+from pipeline.rom import doctor
+
+ROM = "seaglass-3.0-b9f4d332"
+
+
+def _tools():
+    t = mcp_server.mcp.list_tools()
+    if asyncio.iscoroutine(t):
+        t = asyncio.run(t)
+    return {x.name for x in t}
+
+
+def test_every_registered_tool_has_requirements():
+    assert _tools() <= set(doctor.TOOL_NEEDS), _tools() - set(doctor.TOOL_NEEDS)
+
+
+def test_every_requirement_missing_or_not_has_a_producer_or_command():
+    for req, opt in doctor.TOOL_NEEDS.values():
+        for k in req + opt:
+            kind = k.split(":")[0]
+            assert kind in ("extracted", "table") or k in doctor.PRODUCERS, k
+
+
+def test_report_json_and_exit_code(capsys):
+    assert cli.main(["doctor", ROM, "--json"]) == 0
+    rep = json.loads(capsys.readouterr().out)
+    assert {t["tool"] for t in rep["tools"]} == set(doctor.TOOL_NEEDS)
+    assert cli.main(["doctor", ROM]) == 0
+    assert "tools ready" in capsys.readouterr().out
+    assert cli.main(["doctor", "no-such-rom"]) == 0
+
+
+def test_missing_symbol_names_step_and_moment(tmp_path, monkeypatch):
+    from pipeline.rom.profile import load_profile
+    p = load_profile(ROM)
+    p.symbols.pop("gPokemonStoragePtr")
+    p.layouts.pop("Storage")
+    monkeypatch.setattr(doctor, "load_profile", lambda _id: p)
+    rep = doctor.diagnose(ROM, ["pc"])
+    t = rep["tools"][0]
+    assert t["status"] == "missing" and "symbol:gPokemonStoragePtr" in t["missing"]
+    assert rep["steps_to_run"][0]["command"] == f"nuz discover {ROM} --only storage"

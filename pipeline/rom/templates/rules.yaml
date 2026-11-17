@@ -10,6 +10,8 @@ encounters:
 battle:
   style: set                    # always Set; the game option is set during onboarding
   items_allowed: true
+pc:
+  graveyard_box: last           # where fallen Pokémon rest: "last" (the final box), a box number (1-based) or a box name
 hidden_info: wiki_fair          # see agent-decisions doc, section 6
 level_cap:
   enabled: true

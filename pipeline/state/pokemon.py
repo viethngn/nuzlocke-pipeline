@@ -13,7 +13,7 @@ the substructures differ.
 from __future__ import annotations
 
 import struct
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from pipeline.rom.charmap import decode_text
 
@@ -55,6 +55,7 @@ class Mon:
     status: int
     shiny: bool
     nature: int
+    pp_bonuses: list[int] = field(default_factory=lambda: [0, 0, 0, 0])   # PP Ups used per move (0..3)
 
 
 def _decrypt(raw: bytes, personality: int, ot_id: int) -> bytes:
@@ -142,4 +143,5 @@ def decode_party_mon(
         status=status,
         shiny=shiny,
         nature=personality % 25,
+        pp_bonuses=[(g[8] >> (2 * i)) & 3 for i in range(4)],   # growth substruct ppBonuses
     )
