@@ -20,7 +20,9 @@ MAX_QTY = 999
 
 
 class DevError(Exception):
-    pass
+    def __init__(self, msg: str = "", data: dict | None = None):
+        super().__init__(msg)
+        self.data = data          # set when the write already happened: the caller still logs it (verified: false)
 
 
 def require_test_run(rom_id: str):
@@ -63,8 +65,6 @@ def _pocket_region(client, profile, sb1: int, pocket: str) -> tuple[int, int]:
 
 def give_item(client, profile, items: dict, name: str, qty: int = 1) -> dict:
     """Add ``qty`` of the item called ``name`` to the bag (an existing stack grows, else the first empty slot)."""
-    from pipeline.state.bag import read_bag
-
     by = {v["name"].lower(): v for v in items.values() if v.get("name")}
     rec = by.get(name.strip().lower())
     if rec is None:
@@ -87,11 +87,11 @@ def give_item(client, profile, items: dict, name: str, qty: int = 1) -> dict:
             raise DevError(f"the {rec['pocket']} pocket is full")
         new = qty
     client.write(addr + 4 * idx, struct.pack("<HH", iid, new ^ key16))
-    rows = read_bag(client, profile, items).get(rec["pocket"])
-    have = sum(r["qty"] for r in rows if r["id"] == iid) if isinstance(rows, list) else None
-    if have != new:
-        raise DevError(f"verification failed: the bag reads {have}, wrote {new}")
-    return {"item": rec["name"], "item_id": iid, "pocket": rec["pocket"], "slot": idx, "qty": new}
+    out = {"item": rec["name"], "item_id": iid, "pocket": rec["pocket"], "slot": idx, "qty": new}
+    got_id, got_q = struct.unpack("<HH", client.read(addr + 4 * idx, 4))
+    if (got_id, got_q ^ key16) != (iid, new):
+        raise DevError(f"verification failed: slot {idx} reads {got_id} x{got_q ^ key16}, wrote {iid} x{new}", out)
+    return out
 
 
 def set_money(client, profile, amount: int) -> dict:
@@ -106,7 +106,7 @@ def set_money(client, profile, amount: int) -> dict:
     client.write(a, struct.pack("<I", amount ^ key))
     after = struct.unpack("<I", client.read(a, 4))[0] ^ key
     if after != amount:
-        raise DevError(f"verification failed: money reads {after}, wrote {amount}")
+        raise DevError(f"verification failed: money reads {after}, wrote {amount}", {"money_before": before, "money": after})
     return {"money_before": before, "money": after}
 
 
@@ -126,7 +126,7 @@ def heal_party(client, profile) -> dict:
         client.write(a + STATUS_OFF, struct.pack("<I", 0))
         healed.append(struct.unpack("<H", client.read(a + HP_OFF, 2))[0] == maxhp)
     if not all(healed):
-        raise DevError("verification failed: some HP did not stick")
+        raise DevError("verification failed: some HP did not stick", {"healed": n})
     return {"healed": n}
 
 
