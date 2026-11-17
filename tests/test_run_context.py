@@ -6,7 +6,7 @@ import yaml
 from pipeline import paths
 from pipeline.launch import launch
 from pipeline.rom.onboard import new_run
-from pipeline.run.context import RunRef, active_run, load_run_json, set_status
+from pipeline.run.context import RunRef, active_run, load_run_json, set_purpose, set_status
 
 
 @pytest.fixture
@@ -80,6 +80,13 @@ def test_set_status(env):
     assert j["status"] == "lost" and j["ended"] == "2026-01-01T00:00:00"
     with pytest.raises(ValueError):
         set_status(run, "bogus", None)
+
+
+def test_set_purpose(env):
+    run = new_run("r1", "x1")
+    set_purpose(run, "pipeline live tests")
+    assert load_run_json(run)["purpose"] == "pipeline live tests"
+    assert load_run_json(run)["status"] == "active"
 
 
 def test_active_run(env):
