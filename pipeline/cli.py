@@ -64,6 +64,30 @@ def cmd_new_run(args: argparse.Namespace) -> int:
     return 0
 
 
+def _find_run(run_id: str) -> Path:
+    from pipeline.paths import ROMS
+
+    found = sorted(ROMS.glob(f"*/runs/{run_id}/events.jsonl"))
+    if not found:
+        raise SystemExit(f"error: no run {run_id!r} under roms/*/runs/")
+    return found[0].parent
+
+
+def cmd_check_log(args: argparse.Namespace) -> int:
+    import json
+
+    from pipeline.run.check_log import check_log
+
+    gaps = check_log(_find_run(args.run_id))
+    if args.json:
+        print(json.dumps(gaps, indent=1))
+    else:
+        for g in gaps:
+            print(f"{g['kind']:24} {g['event']:10} {g['detail']}")
+        print(f"{len(gaps)} gap(s)" if gaps else "log is complete")
+    return 1 if gaps else 0
+
+
 def cmd_dev(args: argparse.Namespace) -> int:
     from pipeline import dev
     from pipeline.emu.client import EmuClient
@@ -230,6 +254,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--state", default=None, help="state file (default: the newest in the run's saves/)")
     p.add_argument("--reason", required=True, help="why; written to the run's recovery event")
     p.set_defaults(func=cmd_recover)
+
+    p = sub.add_parser("check-log", help="is the run's event log complete for the comic writer? (exit 1 on gaps)")
+    p.add_argument("run_id")
+    p.add_argument("--json", action="store_true", help="machine-readable output")
+    p.set_defaults(func=cmd_check_log)
 
     p = sub.add_parser("dev", help="test-run cheats (only in an active `pipeline-tests` run): give-item, set-money, heal-party")
     dsub = p.add_subparsers(dest="dev_cmd", required=True)
