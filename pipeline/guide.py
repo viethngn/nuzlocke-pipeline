@@ -22,6 +22,9 @@ GROUPS: dict[str, dict[str, str]] = {
     },
     "act": {
         "walk_to": "walk to a map tile, re-planning around obstacles",
+        "travel_to": "go to a place or map tile across maps: warps, routes, Surf/Cut gates; resumes after a battle",
+        "find_encounter": "pace on grass, cave or surfed water until a wild battle starts (not fishing)",
+        "heal_at_center": "go to the nearest Pokemon Center and heal the whole team",
         "interact": "face a direction and press A on what is there",
         "advance_dialog": "press through open dialogue",
         "choose": "pick an option in an open prompt menu",
@@ -43,7 +46,10 @@ HABITS: list[str] = [
     "Call `item_info` for any item you do not know.",
     "Call `species_info` before catching or evolving decisions.",
     "Call `battle_preview` before each battle turn and pick moves by its numbers.",
-    "Pass `reason` on act tools (`walk_to`, `interact`, `choose`, `battle_turn`, `catch`, `learn_move`) for real decisions.",
+    "Use `travel_to` for any trip longer than one map; use `walk_to` inside a map.",
+    "Pass `reason` on act tools (`travel_to`, `walk_to`, `find_encounter`, `heal_at_center`, `interact`, `choose`, `battle_turn`, `catch`, `learn_move`) for real decisions.",
+    "Call `heal_at_center` when the team is hurt, before a gym or a long route; never walk on with a fainting-low team.",
+    "Use `find_encounter` to look for the area's first encounter; pass purpose=\"grind\" only to train on a used area.",
     "Use `narrate` at story moments: plans, reactions, deaths, wins.",
     "Never use `press_buttons` when a goal tool exists.",
 ]

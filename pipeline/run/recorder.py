@@ -16,7 +16,7 @@ from pipeline.run.state import snapshot_from, write_state
 from pipeline.battle.screen import read_screen
 from pipeline.state.reader import read_state
 
-DIALOGUE_TOOLS = ("interact", "advance_dialog", "choose", "walk_to")
+DIALOGUE_TOOLS = ("interact", "advance_dialog", "choose", "walk_to", "travel_to", "find_encounter", "heal_at_center")
 BATTLE_TOOLS = ("battle_turn", "catch", "learn_move", "answer_prompt")
 BATTLE_HINT_PREFIX = "battle started:"
 MOVE_EVENTS = ("level_up", "move_learned", "evolution")
@@ -388,9 +388,14 @@ class Recorder:
                        after, shot=first, ids=ids)
         lines = [ln for ln in _lines(out.get("text") or out.get("hint"))
                  if not ln.startswith(BATTLE_HINT_PREFIX) and not ln.startswith("entered map")]
-        if tool in DIALOGUE_TOOLS and lines and (tool != "walk_to" or out.get("reason") == "dialogue"):
+        if tool in DIALOGUE_TOOLS and lines and (tool not in ("walk_to", "travel_to", "find_encounter", "heal_at_center")
+                                              or out.get("reason") == "dialogue"):
             self._emit("dialogue", {"lines": lines}, after, ids=ids)
         self._ensure_battle(tool, out, before, after, ids)
+        if tool == "heal_at_center" and out.get("healed"):
+            hp = out.get("party_hp") or {}
+            self._emit("heal", {"where": "pokemon_center", "party_before": hp.get("before"),
+                                "party_after": hp.get("after")}, after, ids=ids)
         if tool in BATTLE_TOOLS and out.get("status") in ("done", "interrupted"):
             self._emit("turn", {"tool": tool, "action": args.get("action", {k: v for k, v in args.items() if k != "reason"}),
                                 "preview": self._preview, "text": out.get("hint") or out.get("text"),

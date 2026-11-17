@@ -1,0 +1,602 @@
+"""Cross-map world graph built from the ROM: walkable regions as nodes, and warps, map
+connections and gates (surf, waterfall, ledges, field-move obstacles, flag-gated objects)
+as edges.
+
+Tile rules are the navigator's (`enter_elevation`, `ledge_landing`) and behaviours.py's;
+nothing is re-tabulated here. Regions are flood fills over one map's own tiles with the
+gate cells (obstacle objects, flagged objects, waterfall tiles) removed; a gate edge joins
+the regions on either side of a cluster of gate cells. Story events the map data cannot
+show (boats, scripted blockers without a flag) are not invented.
+
+Nodes   {id, map, tiles_count, kind: land|water, sample_tile}
+Edges   {from, to, kind: warp|connection|gate|script_warp, gate: null|surf|cut|rock_smash|strength|
+         waterfall|dive|ledge|flag_clear:<n>, at: [x, y], map}   (map = the `from` node's map)
+`script_warp` edges (a `warp`-family script command; gate "story") are one way: the script's
+source region to the destination warp's region. `gate: null` on a `gate` edge is the free step from water onto land.
+"""
+from __future__ import annotations
+
+from collections import Counter, defaultdict, deque
+from dataclasses import dataclass, field
+
+from pipeline.exec.navigator import _DIRS, enter_elevation, ledge_landing
+from pipeline.rom.extract.script import decode_at, load_cmds, walk
+from pipeline.rom.tables import _addr
+from pipeline.state.reader import MAP_OFFSET
+from pipeline.world import behaviors as B
+from pipeline.world.mapdata import MapData, ObjectEvent, decode_map_header, read_grid
+from pipeline.world.rom_image import RomImage
+from pipeline.world.world import World
+
+WARP_ID_NONE = 0xFF
+DYNAMIC_MAP = 0x7F                      # MAP_DYNAMIC: group and number 127 (destination set by script)
+GATE_BY_MOVE = {"Cut": "cut", "Rock Smash": "rock_smash", "Strength": "strength"}
+# When one cluster of gate cells mixes gates, the edge carries the most demanding one.
+GATE_PRIORITY = ("strength", "rock_smash", "cut", "waterfall", "flag_clear")
+_BLOCKED_TILE = 1 << 10                      # collision bit: the border around the map is solid
+_OPP = {"north": "south", "south": "north", "east": "west", "west": "east"}
+
+
+# -- data ---------------------------------------------------------------------------------
+
+@dataclass
+class MapSource:
+    key: str                                  # "group.num"
+    md: MapData
+    grid: list[int]                           # width*height u16 (metatile | coll<<10 | elev<<12)
+    name: str = ""
+
+
+@dataclass
+class Graph:
+    nodes: list[dict] = field(default_factory=list)
+    edges: list[dict] = field(default_factory=list)
+    dropped: list[dict] = field(default_factory=list)      # {map, kind, reason, at, detail}
+    notes: dict = field(default_factory=dict)              # counters from the build
+
+    def to_json(self) -> dict:
+        return {"nodes": self.nodes, "edges": self.edges, "dropped": self.dropped, "notes": self.notes}
+
+    @classmethod
+    def from_json(cls, data: dict) -> "Graph":
+        return cls(nodes=list(data["nodes"]), edges=list(data["edges"]),
+                   dropped=list(data.get("dropped", [])), notes=dict(data.get("notes", {})))
+
+    def stats(self) -> dict:
+        kinds = Counter(e["kind"] for e in self.edges)
+        gates = Counter("free (water to land)" if e["gate"] is None else e["gate"].split(":")[0]
+                        for e in self.edges if e["kind"] == "gate")
+        return {"nodes": len(self.nodes), "nodes land": sum(n["kind"] == "land" for n in self.nodes),
+                "nodes water": sum(n["kind"] == "water" for n in self.nodes),
+                "edges": len(self.edges), **{f"edges {k}": v for k, v in sorted(kinds.items())},
+                **{f"gate {k}": v for k, v in sorted(gates.items())},
+                "dropped": len(self.dropped)}
+
+
+# -- obstacle scripts ----------------------------------------------------------------------
+
+def _tm_moves(rom: RomImage, profile) -> dict[int, str]:
+    """TM/HM item id -> move name, from the ROM's item table."""
+    from pipeline.rom.extract.items import tm_moves
+    from pipeline.rom.tables import RomTables
+    tables = RomTables(rom, profile)
+    return {i: tables.move(m).name for i, m in tm_moves(rom, tables).items()}
+
+
+def _object_scripts(rom: RomImage, maps) -> Counter:
+    cnt: Counter = Counter()
+    for m in maps:
+        for o in _objects(rom, m):
+            if o.script:
+                cnt[o.script] += 1
+    return cnt
+
+
+def _objects(rom: RomImage, m) -> list[ObjectEvent]:
+    from pipeline.world.mapdata import MAP_HEADER_SIZE
+    return decode_map_header(rom, rom.bytes_at(m.header_addr, MAP_HEADER_SIZE)).objects
+
+
+def obstacle_script_map(rom: RomImage, profile, maps, *, _counts=None, _tm=None) -> tuple[dict[int, str], dict]:
+    """{script address: gate} for the shared field-move object scripts, and the evidence.
+
+    A script qualifies when it is used by at least two object events and, walked, checks exactly one
+    badge flag (`checkflag`), exactly one TM/HM-pocket item (`checkitem`) whose move is Cut, Rock Smash
+    or Strength, sets a field-effect argument, and that badge is the move's badge (story.HM_BADGE).
+    """
+    from pipeline.rom.extract.scan import BADGE_FLAGS
+    from pipeline.rom.extract.story import HM_BADGE
+
+    cmds = load_cmds()
+    std = _addr(profile.rom_tables["std_scripts"]["addr"]) if "std_scripts" in profile.rom_tables else None
+    hm = _tm_moves(rom, profile) if _tm is None else _tm
+    counts = _object_scripts(rom, maps) if _counts is None else _counts
+    found: dict[int, str] = {}
+    evidence: dict = {"scripts": []}
+    for sc, n in counts.most_common():
+        if n < 2:
+            break
+        w = walk(rom, sc, cmds, std)
+        flags = {c.args[0] for c in w.cmds if c.name == "checkflag" and c.args[0] in BADGE_FLAGS}
+        items = {c.args[0] for c in w.cmds if c.name == "checkitem" and c.args[0] in hm}
+        if len(flags) != 1 or len(items) != 1 or not any(c.name == "setfieldeffectargument" for c in w.cmds):
+            continue
+        (flag,), (item,) = flags, items
+        move = hm[item]
+        if move not in GATE_BY_MOVE or HM_BADGE.get(move) != BADGE_FLAGS[flag]:
+            continue
+        found[sc] = GATE_BY_MOVE[move]
+        evidence["scripts"].append({"script": f"0x{sc:08X}", "gate": GATE_BY_MOVE[move], "objects": n,
+                                    "badge_flag": f"0x{flag:03X}", "badge": BADGE_FLAGS[flag],
+                                    "hm_item": item, "move": move})
+    return found, evidence
+
+
+def obstacle_scripts(rom: RomImage, profile, maps) -> dict[str, int]:
+    """gate name -> script address (the most used one per gate): cut, rock_smash, strength."""
+    found, ev = obstacle_script_map(rom, profile, maps)
+    used = {e["script"]: e["objects"] for e in ev["scripts"]}
+    out: dict[str, int] = {}
+    for sc, gate in found.items():
+        if gate not in out or used[f"0x{sc:08X}"] > used[f"0x{out[gate]:08X}"]:
+            out[gate] = sc
+    return out
+
+
+def _item_ball_scripts(rom: RomImage, profile, scripts: set[int]) -> set[int]:
+    """Object scripts that start with the shared item-ball native (picking the ball up sets its flag;
+    such an object is not a blocker the story removes)."""
+    t = profile.rom_tables.get("object_item_native")
+    if not t:
+        return set()
+    native = _addr(t["addr"])
+    cmds = load_cmds()
+    out = set()
+    for sc in scripts:
+        c = decode_at(rom, sc, cmds)
+        if c is not None and c.name == "callnative" and c.args[0] == native:
+            out.add(sc)
+    return out
+
+
+# -- per-map regions -----------------------------------------------------------------------
+
+def _make_world(src: MapSource) -> World:
+    md = src.md
+    gw, gh = md.width + 2 * MAP_OFFSET + 1, md.height + 2 * MAP_OFFSET
+    cells = [_BLOCKED_TILE] * (gw * gh)
+    for y in range(md.height):
+        row = (y + MAP_OFFSET) * gw + MAP_OFFSET
+        cells[row:row + md.width] = src.grid[y * md.width:(y + 1) * md.width]
+    return World(map_group=0, map_num=0, width=md.width, height=md.height, grid=cells, map=md)
+
+
+def _gate_cells(src: MapSource, obstacles: dict[int, str], ignore: set[int]) -> dict[tuple[int, int], str]:
+    """Tiles that are walkable only through a gate: obstacle / flagged objects and waterfalls."""
+    md = src.md
+    cells: dict[tuple[int, int], str] = {}
+    warp_tiles = {(w.x, w.y) for w in md.warps}      # an object on a door is decoration, not a blocker
+    for o in md.objects:
+        if not (0 <= o.x < md.width and 0 <= o.y < md.height) or (o.x, o.y) in warp_tiles:
+            continue
+        if o.script in obstacles:
+            cells[(o.x, o.y)] = obstacles[o.script]
+        elif o.flag_id and o.script not in ignore and (o.x, o.y) not in cells:
+            cells[(o.x, o.y)] = f"flag_clear:{o.flag_id}"
+    for y in range(md.height):
+        for x in range(md.width):
+            v = src.grid[y * md.width + x]
+            if (v >> 10) & 3 == 0 and md.behavior(v & 0x3FF) == B.MB_WATERFALL and (x, y) not in cells:
+                cells[(x, y)] = "waterfall"
+    return cells
+
+
+class _Regions:
+    """The regions of one map: label per tile (-1 = none), and a record per region."""
+
+    def __init__(self, src: MapSource, obstacles: dict[int, str], ignore: set[int]):
+        self.src = src
+        md = src.md
+        self.world = _make_world(src)
+        self.w, self.h = md.width, md.height
+        self.gates = _gate_cells(src, obstacles, ignore)
+        self.kind: dict[tuple[int, int], str] = {}
+        for y in range(self.h):
+            for x in range(self.w):
+                if (x, y) in self.gates:
+                    continue
+                v = src.grid[y * self.w + x]
+                if (v >> 10) & 3:
+                    continue
+                mb = md.behavior(v & 0x3FF)
+                if B.is_water(mb):
+                    self.kind[(x, y)] = "water"
+                elif B.jump_dir(mb) is None:
+                    self.kind[(x, y)] = "land"
+        self.label: dict[tuple[int, int], int] = {}
+        self.regions: list[dict] = []
+        self._flood()
+        self._attach_warp_tiles()
+
+    def beh(self, x: int, y: int) -> int:
+        return self.world.behavior(x, y)
+
+    def _linked(self, a: tuple[int, int], b: tuple[int, int], d: str, dx: int, dy: int) -> bool:
+        """Can the player step a -> b (same kind)? The rules are symmetric, so one direction decides."""
+        if self.kind[a] == "land":
+            _, _, elev = self.world.tile(*a)
+            cur = 0 if elev in (0, 15) else elev
+            if enter_elevation(self.world, b[0], b[1], cur) is None:
+                return False
+        return not B.directionally_blocked(self.beh(*a), self.beh(*b), d)
+
+    def _flood(self) -> None:
+        parent: dict[tuple[int, int], tuple[int, int]] = {t: t for t in self.kind}
+
+        def find(t):
+            while parent[t] != t:
+                parent[t] = parent[parent[t]]
+                t = parent[t]
+            return t
+
+        for (x, y), k in self.kind.items():
+            for name in ("right", "down"):
+                dx, dy, bname = _DIRS[name]
+                b = (x + dx, y + dy)
+                if self.kind.get(b) == k and self._linked((x, y), b, bname, dx, dy):
+                    ra, rb = find((x, y)), find(b)
+                    if ra != rb:
+                        parent[rb] = ra
+        ids: dict[tuple[int, int], int] = {}
+        for y in range(self.h):
+            for x in range(self.w):
+                if (x, y) not in self.kind:
+                    continue
+                root = find((x, y))
+                if root not in ids:
+                    ids[root] = len(self.regions)
+                    self.regions.append({"kind": self.kind[(x, y)], "tiles": 0, "sample": [x, y]})
+                self.label[(x, y)] = ids[root]
+                self.regions[ids[root]]["tiles"] += 1
+
+    def _attach_warp_tiles(self) -> None:
+        """A warp tile with its collision bit set is a leaf of the first adjacent region (or its own
+        region when only gate cells touch it); it never joins regions together."""
+        for w in self.src.md.warps:
+            t = (w.x, w.y)
+            if t in self.label or t in self.gates or not (0 <= w.x < self.w and 0 <= w.y < self.h):
+                continue
+            nb = [self.label[(w.x + dx, w.y + dy)] for dx, dy, _b in _DIRS.values()
+                  if (w.x + dx, w.y + dy) in self.label]
+            if nb:
+                self.label[t] = nb[0]
+                self.regions[nb[0]]["tiles"] += 1
+            else:
+                self.label[t] = len(self.regions)
+                self.regions.append({"kind": "land", "tiles": 1, "sample": [w.x, w.y]})
+
+    def node_id(self, idx: int) -> str:
+        return f"{self.src.key}:{idx}"
+
+
+def map_regions(src: MapSource, obstacles: dict[int, str] | None = None, ignore: set[int] | None = None):
+    """Public view of a map's regions: (label per (x, y), node-id function). For live lookups."""
+    r = _Regions(src, obstacles or {}, ignore or set())
+    return r.label, r.node_id
+
+
+# -- the graph -----------------------------------------------------------------------------
+
+class _Edges:
+    def __init__(self) -> None:
+        self.seen: dict[tuple, dict] = {}
+
+    def add(self, frm: str, to: str, kind: str, gate, at, map_key: str) -> None:
+        key = (frm, to, kind, gate) if kind != "warp" else (frm, to, kind, gate, tuple(at))
+        if key not in self.seen:
+            self.seen[key] = {"from": frm, "to": to, "kind": kind, "gate": gate,
+                              "at": [int(at[0]), int(at[1])], "map": map_key}
+
+
+def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str] | None = None,
+                             ignore_scripts: set[int] | None = None,
+                             script_warps: list[dict] | None = None) -> Graph:
+    obstacles = obstacles or {}
+    ignore = ignore_scripts or set()
+    by_key = {s.key: s for s in sources}
+    regs = {s.key: _Regions(s, obstacles, ignore) for s in sources}
+    g = Graph()
+    edges = _Edges()
+    dropped = g.dropped
+    notes: Counter = Counter()
+
+    def drop(map_key: str, kind: str, reason: str, at=None, detail: str = "") -> None:
+        dropped.append({"map": map_key, "kind": kind, "reason": reason,
+                        "at": list(at) if at is not None else None, "detail": detail})
+
+    for s in sources:
+        r = regs[s.key]
+        for i, reg in enumerate(r.regions):
+            g.nodes.append({"id": r.node_id(i), "map": s.key, "tiles_count": reg["tiles"],
+                            "kind": reg["kind"], "sample_tile": reg["sample"]})
+
+    for s in sources:
+        r = regs[s.key]
+        md = s.md
+        nid = r.node_id
+
+        # warps
+        for w in md.warps:
+            at = (w.x, w.y)
+            if w.warp_id == WARP_ID_NONE or (w.dest_group, w.dest_num) == (DYNAMIC_MAP, DYNAMIC_MAP):
+                notes["warps with a dynamic destination (warp id 0xFF or map 127.127)"] += 1
+                continue
+            dkey = f"{w.dest_group}.{w.dest_num}"
+            dst = by_key.get(dkey)
+            if dst is None:
+                drop(s.key, "warp", "bad_warp_dest", at, f"no map {dkey}")
+                continue
+            if w.warp_id >= len(dst.md.warps):
+                drop(s.key, "warp", "bad_warp_dest", at,
+                     f"map {dkey} has {len(dst.md.warps)} warps, warp id {w.warp_id}")
+                continue
+            if at not in r.label:
+                off = not (0 <= w.x < md.width and 0 <= w.y < md.height)
+                drop(s.key, "warp", "warp tile off the map" if off else "warp tile in no region", at)
+                continue
+            dw = dst.md.warps[w.warp_id]
+            di = regs[dkey].label.get((dw.x, dw.y))
+            if di is None:
+                drop(s.key, "warp", "destination warp tile in no region", at, f"{dkey} warp {w.warp_id}")
+                continue
+            edges.add(nid(r.label[at]), regs[dkey].node_id(di), "warp", None, at, s.key)
+
+        # connections (side tiles -> the neighbour's landing tile)
+        for c in md.connections:
+            dkey = f"{c.group}.{c.num}"
+            dst = by_key.get(dkey)
+            if c.direction in ("dive", "emerge"):
+                if dst is None:
+                    drop(s.key, "connection", "bad_connection_dest", None, f"no map {dkey}")
+                    continue
+                dr = regs[dkey]
+                for (x, y), li in sorted(r.label.items(), key=lambda kv: (kv[0][1], kv[0][0])):
+                    if r.regions[li]["kind"] == "water" and dr.label.get((x, y)) is not None \
+                            and dr.regions[dr.label[(x, y)]]["kind"] == "water":
+                        edges.add(nid(li), dr.node_id(dr.label[(x, y)]), "gate", "dive", (x, y), s.key)
+                continue
+            if c.direction not in _OPP:
+                drop(s.key, "connection", "unknown_direction", None, c.direction)
+                continue
+            if dst is None:
+                drop(s.key, "connection", "bad_connection_dest", None, f"no map {dkey}")
+                continue
+            dr = regs[dkey]
+            dw, dh = dst.md.width, dst.md.height
+            n_edges = 0
+            if c.direction in ("north", "south"):
+                cells = [((x, 0 if c.direction == "north" else s.md.height - 1),
+                          (x - c.offset, dh - 1 if c.direction == "north" else 0))
+                         for x in range(s.md.width)]
+            else:
+                cells = [((0 if c.direction == "west" else s.md.width - 1, y),
+                          (dw - 1 if c.direction == "west" else 0, y - c.offset))
+                         for y in range(s.md.height)]
+            for a, b in sorted(cells, key=lambda ab: (ab[0][1], ab[0][0])):
+                la, lb = r.label.get(a), dr.label.get(b)
+                if la is None or lb is None or r.regions[la]["kind"] != dr.regions[lb]["kind"]:
+                    continue
+                edges.add(nid(la), dr.node_id(lb), "connection", None, a, s.key)
+                n_edges += 1
+            if not n_edges:
+                notes["connections with no walkable edge tile pair"] += 1
+
+        # surf: shore tiles between land and water regions
+        for (x, y), li in sorted(r.label.items(), key=lambda kv: (kv[0][1], kv[0][0])):
+            if r.regions[li]["kind"] != "land":
+                continue
+            for dx, dy, bname in _DIRS.values():
+                b = (x + dx, y + dy)
+                lb = r.label.get(b)
+                if lb is None or r.regions[lb]["kind"] != "water":
+                    continue
+                if B.directionally_blocked(r.beh(x, y), r.beh(*b), bname):
+                    continue
+                edges.add(nid(li), nid(lb), "gate", "surf", (x, y), s.key)
+                edges.add(nid(lb), nid(li), "gate", None, b, s.key)
+
+        # ledges: one-way hops between regions
+        for y in range(md.height):
+            for x in range(md.width):
+                if B.jump_dir(r.beh(x, y)) is None or (x, y) in r.gates:
+                    continue
+                for dx, dy, bname in _DIRS.values():
+                    a = (x - dx, y - dy)
+                    la = r.label.get(a)
+                    if la is None or r.regions[la]["kind"] != "land" or B.jump_dir(r.beh(x, y)) != bname:
+                        continue
+                    _, _, elev = r.world.tile(*a)
+                    land = ledge_landing(r.world, x, y, dx, dy, bname, 0 if elev in (0, 15) else elev)
+                    if land is None:
+                        continue
+                    lb = r.label.get((land[0], land[1]))
+                    if lb is None or lb == la:
+                        notes["ledge hops inside one region"] += 1
+                        continue
+                    edges.add(nid(la), nid(lb), "gate", "ledge", a, s.key)
+
+        # gate-cell clusters join the regions around them
+        seen: set[tuple[int, int]] = set()
+        for start in sorted(r.gates, key=lambda t: (t[1], t[0])):
+            if start in seen:
+                continue
+            cluster, queue = [], deque([start])
+            seen.add(start)
+            while queue:
+                t = queue.popleft()
+                cluster.append(t)
+                for dx, dy, _b in _DIRS.values():
+                    n = (t[0] + dx, t[1] + dy)
+                    if n in r.gates and n not in seen:
+                        seen.add(n)
+                        queue.append(n)
+            kinds = {r.gates[t].split(":")[0] for t in cluster}
+            gate_name = next(p for p in GATE_PRIORITY if p in kinds)
+            if len(kinds) > 1:
+                notes["gate clusters mixing gates"] += 1
+            gate = next(r.gates[t] for t in cluster if r.gates[t].split(":")[0] == gate_name)
+            ring: list[tuple[int, tuple[int, int]]] = []
+            for t in cluster:
+                if r.world.tile(*t)[1] != 0:
+                    continue
+                for dx, dy, bname in _DIRS.values():
+                    n = (t[0] + dx, t[1] + dy)
+                    ln = r.label.get(n)
+                    if ln is None or n in r.gates:
+                        continue
+                    if B.directionally_blocked(r.beh(*n), r.beh(*t), _OPP[bname]):
+                        continue
+                    ring.append((ln, n))
+            for la, a in ring:
+                for lb, _b in ring:
+                    if la != lb:
+                        edges.add(nid(la), nid(lb), "gate", gate, a, s.key)
+
+    # scripted warps: `warp`-family commands in object / coord / bg / map scripts; gate "story"
+    for sw in script_warps or []:
+        s, dkey = by_key.get(sw["map"]), f"{sw['dest'][0]}.{sw['dest'][1]}"
+        dst = by_key.get(dkey)
+        if s is None or dst is None:
+            drop(sw["map"], "script_warp", "bad_warp_dest", sw.get("at"), f"no map {dkey}")
+            continue
+        r, dr = regs[s.key], regs[dkey]
+        at = sw.get("at")
+        li = r.label.get(tuple(at)) if at else None
+        if li is None and at:
+            li = next((r.label[(at[0] + dx, at[1] + dy)] for dx, dy, _b in _DIRS.values()
+                       if (at[0] + dx, at[1] + dy) in r.label), None)
+        if li is None:      # map scripts (no tile): the map's biggest land region
+            land = [i for i, reg in enumerate(r.regions) if reg["kind"] == "land"]
+            if not land:
+                drop(s.key, "script_warp", "no source region", at, sw["cmd"])
+                continue
+            li = max(land, key=lambda i: r.regions[i]["tiles"])
+        di = None
+        wid = sw.get("warp_id")
+        if wid is not None and wid != WARP_ID_NONE and wid < len(dst.md.warps):
+            dw = dst.md.warps[wid]
+            di = dr.label.get((dw.x, dw.y))
+        if di is None and sw.get("xy") is not None:
+            di = dr.label.get(tuple(sw["xy"]))
+        if di is None:
+            drop(s.key, "script_warp", "destination tile in no region", at, f"{dkey} {sw['cmd']}")
+            continue
+        edges.add(r.node_id(li), dr.node_id(di), "script_warp", "story", at or (0, 0), s.key)
+        notes["script warps"] += 1
+
+    g.edges = sorted(edges.seen.values(), key=lambda e: (_mk(e["map"]), e["from"], e["to"], e["kind"],
+                                                         str(e["gate"]), e["at"]))
+    g.nodes.sort(key=lambda n: (_mk(n["map"]), int(n["id"].split(":")[1])))
+    g.notes = dict(notes)
+    return g
+
+
+def _mk(key: str) -> tuple[int, int]:
+    a, b = key.split(".")
+    return int(a), int(b)
+
+
+WARP_CMDS = {"warp", "warpsilent", "warpdoor", "warpteleport", "warpspinenter", "warpmossdeepgym",
+             "warpwhitefade"}         # (map group, map num, warp id, x, y)
+
+
+def script_warps(rom: RomImage, profile, maps) -> list[dict]:
+    """Scripted warps: every `warp`-family command reachable from a map's object, coord, bg or map
+    scripts, as {map, at: [x, y] | None, dest: [group, num], warp_id, xy, cmd, script}. Map scripts have
+    no tile (`at` None). The destination is the dest map's warp `warp_id` when valid, else the x,y."""
+    from pipeline.rom.extract import scan as S
+
+    cmds = load_cmds()
+    std = _addr(profile.rom_tables["std_scripts"]["addr"]) if "std_scripts" in profile.rom_tables else None
+    ok = lambda p, n=1: S._in_rom(rom, p, n)
+    out: list[dict] = []
+    seen: set[tuple] = set()
+
+    def entry(mk: str, at, sc: int) -> None:
+        if not ok(sc):
+            return
+        dyn = None      # the last setdynamicwarp: a following warp to MAP_DYNAMIC goes there
+        for c in walk(rom, sc, cmds, std).cmds:
+            if c.name == "setdynamicwarp" and len(c.args) >= 5:
+                dyn = c.args[:5]
+            if c.name in WARP_CMDS and len(c.args) >= 5:
+                g, n, wid, x, y = c.args[:5]
+                if (g, n) == (DYNAMIC_MAP, DYNAMIC_MAP):
+                    if dyn is None:
+                        continue
+                    g, n, wid, x, y = dyn
+                xy = None if x >= 0x8000 or y >= 0x8000 else [x, y]
+                key = (mk, tuple(at) if at else None, g, n, wid, tuple(xy) if xy else None)
+                if key not in seen:
+                    seen.add(key)
+                    out.append({"map": mk, "at": at, "dest": [g, n], "warp_id": wid, "xy": xy,
+                                "cmd": c.name, "script": f"0x{sc:08X}"})
+
+    for m in maps:
+        mk = f"{m.group}.{m.num}"
+        try:
+            if m.events_ptr and ok(m.events_ptr, 20):
+                e = m.events_ptr
+                no, _nw, nc, nb = rom.bytes_at(e, 4)
+                po, pc, pb = (rom.u32(e + S.EV_OBJ_PTR), rom.u32(e + S.EV_COORD_PTR), rom.u32(e + S.EV_BG_PTR))
+                for i in range(no if ok(po, no * S.OBJ_SIZE) else 0):
+                    a = po + i * S.OBJ_SIZE
+                    entry(mk, [S._s16(rom.u16(a + S.OBJ_X)), S._s16(rom.u16(a + S.OBJ_Y))], rom.u32(a + S.OBJ_SCRIPT))
+                for i in range(nc if ok(pc, nc * S.COORD_SIZE) else 0):
+                    a = pc + i * S.COORD_SIZE
+                    entry(mk, [S._s16(rom.u16(a + S.CO_X)), S._s16(rom.u16(a + S.CO_Y))], rom.u32(a + S.CO_SCRIPT))
+                for i in range(nb if ok(pb, nb * S.BG_SIZE) else 0):
+                    a = pb + i * S.BG_SIZE
+                    if rom.u8(a + S.BG_KIND) in S.BG_SCRIPT_KINDS:
+                        entry(mk, [S._s16(rom.u16(a + S.BG_X)), S._s16(rom.u16(a + S.BG_Y))], rom.u32(a + S.BG_UNION))
+            if m.scripts_ptr and ok(m.scripts_ptr):
+                p = m.scripts_ptr
+                for i in range(S.MS_MAX):
+                    if not ok(p + 5 * i, 5):
+                        break
+                    ty, ptr = rom.u8(p + 5 * i), rom.u32(p + 5 * i + 1)
+                    if ty == 0:
+                        break
+                    if ty in S.MS_TABLE_TYPES:
+                        for j in range(S.TABLE_MAX):
+                            if not ok(ptr + 8 * j, 8) or rom.u16(ptr + 8 * j) == 0:
+                                break
+                            entry(mk, None, rom.u32(ptr + 8 * j + 4))
+                    else:
+                        entry(mk, None, ptr)
+        except Exception:      # one unreadable map must not stop the others (the scan reports them)
+            continue
+    return out
+
+
+def build_graph(rom: RomImage, profile, maps) -> Graph:
+    """The world graph of a ROM. `maps` is `extract.maps.list_maps(...)`."""
+    from pipeline.world.mapdata import MAP_HEADER_SIZE
+
+    sources = []
+    for m in maps:
+        md = decode_map_header(rom, rom.bytes_at(m.header_addr, MAP_HEADER_SIZE))
+        sources.append(MapSource(f"{m.group}.{m.num}", md, read_grid(rom, md), m.mapsec_name))
+    counts: Counter = Counter()
+    for s in sources:
+        for o in s.md.objects:
+            if o.script:
+                counts[o.script] += 1
+    obstacles, evidence = obstacle_script_map(rom, profile, maps, _counts=counts)
+    balls = _item_ball_scripts(rom, profile, {sc for sc in counts})
+    sw = script_warps(rom, profile, maps)
+    g = build_graph_from_sources(sources, obstacles, balls, sw)
+    g.notes["script warp commands found"] = len(sw)
+    g.notes["obstacle scripts"] = evidence["scripts"]
+    g.notes["item-ball scripts ignored as blockers"] = len(balls)
+    return g

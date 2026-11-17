@@ -1243,3 +1243,34 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   - RAM addresses belong in discovery (they exist only in the running game), not in `nuz extract`. Pure-RAM steps that never press or ask run by default; steps needing a game moment stay `--only`.
   - `nuz doctor <rom> [--json]` lists, per MCP tool, the profile symbols/layouts/signatures it needs, which are present or unverified, and which `nuz discover --only <step>` to run and when. Seaglass now: 20/22 tools ready; `learn_move` and `answer_prompt` need `--only learn_move` at a learn-move prompt.
 - **Refs:** pipeline/guide.py, pipeline/rom/doctor.py, README onboarding
+
+### D-117 · 2026-11-17 · World graph from the ROM, built in `nuz extract`
+- **By:** claude (user confirmed it belongs to onboarding)
+- **Scope:** general; rom:seaglass-3.0-b9f4d332 (values)
+- **Decision:**
+  - `extracted/world_graph.json` (extract step `world_graph`) holds walkable regions per map (land/water, flood fill with the navigator's tile rules) and edges: warps, map connections, gates (`surf`, `cut`, `rock_smash`, `strength`, `waterfall`, `dive`, one-way `ledge`, `flag_clear:<n>` for flagged objects blocking a region boundary, `null` = water→land) and `script_warp` (gate `story`) from warp-family script commands. It is ROM-only, so it belongs to `nuz extract`; live gates (badges, TM/HM pocket, flags) are applied at plan time. Seaglass: 3238 nodes, 1214 warps, 326 connections, 1802 gates, 257 script warps.
+  - Obstacles are recognised by their shared script (≥2 objects, one badge-flag check, one TM/HM item check whose move is Cut/Rock Smash/Strength, a field-effect argument), never by graphics id: Seaglass cut 0x0832DC72 (34), rock smash 0x0832DD7D (44), strength 0x0832DFC9 (59).
+  - Dropped: warps to an out-of-range warp id (the Pokémon Center 2F stairs; Seaglass removed the 1F stair warp) and off-map warp tiles; 45 dynamic warps skipped.
+  - `extracted/places.json` (step `places`): 18 Pokémon Centers (nurse anchored on the shared call target 0x0830DC85 confirmed by the heal special — the most common object script was not the nurse) and 36 mart clerks.
+- **Refs:** pipeline/world/graph.py, pipeline/rom/extract/places.py
+
+### D-118 · 2026-11-17 · Reach-based area order is two-pass and flags conflicts with levels (supersedes the level-only order of D-085 as the preferred source; `order` itself is unchanged)
+- **By:** claude (review rulings)
+- **Scope:** general, milestone M5
+- **Decision:**
+  - Two passes over the graph per segment: free (story and flag edges closed) and story (open). `first_segment_reach` = min(free segment, max(story segment, level estimate)); basis `reach`, `reach+levels` or `levels` (unreachable). Same per method (`opens_segment_reach`). HM gates need the HM's badge ≤ s and its item obtainable by s; a land→water gate also needs Surf.
+  - Mr. Briney's boat is not a warp command the walker sees, so Dewford, Slateport, Mauville, Granite Cave and the Old Rod come out at segment 5 by reach vs 0–1 by levels. Instead of guessing, an area/method whose reach segment is ≥2 later than its level segment behind a gate gets `segment_conflict {level, reach, why}`; `area_info` shows it. 54 conflicts (21 areas, 33 methods) on Seaglass.
+  - `order` and the profile's confirmed `area_order` are untouched; `order_reach` is added for the user to review before it replaces `order`.
+- **Cost if wrong / revisit when:** if the boat's mechanism is found (a special or native), add it as a `story` edge and the conflicts resolve.
+- **Refs:** pipeline/world/reach.py, roms/seaglass-3.0-b9f4d332/extracted/extraction_report.md
+
+### D-119 · 2026-11-17 · `travel_to`, `find_encounter`, `heal_at_center`
+- **By:** claude
+- **Scope:** general, milestone M5
+- **Decision:**
+  - `travel_to(target)` (map name, area, `[g,n]`, `[g,n,x,y]`, `pokemon_center`/`mart` nearest, `<Town> Pokémon Center`/`Mart`) plans with Dijkstra over the graph with live gates and walks each leg with `walk_to` (gaining `swim=True` for water legs). Field moves are used only after the yes/no text names the move. Strength puzzles and Dive are closed edges for now; `script_warp` edges are closed for walking (they appear as `story` gates in `no_path`). HMs unknown when the TM/HM pocket is unverified/undiscovered.
+  - `find_encounter(method, purpose)`: land (grass/cave behaviours) until a battle; waits up to 120 frames through the battle intro's script lock (found live); water needs the surfing flag (`gPlayerAvatar` not yet discovered → `failed/not_discovered`); rods are 5c-3. The rules engine refuses it in a used area unless `purpose="grind"`.
+  - `heal_at_center()`: travels to the nearest Center, talks to the nurse, answers Yes only to the heal question, writes a `heal` event with HP before/after.
+  - Live (run-m5c2-test, abandoned): Route 102 → Petalburg Center in one call, healed 17/28 → 28/28; Seedot encounter `counts`, second `find_encounter` `rule_blocked`, grind allowed (`area_used`).
+- **Cost if wrong / revisit when:** encounter `method` is still `unknown` from `find_encounter`; pass it to the rules engine when `separate_fishing_surf` matters.
+- **Refs:** pipeline/exec/travel.py, pipeline/exec/field.py, README "Getting around"
