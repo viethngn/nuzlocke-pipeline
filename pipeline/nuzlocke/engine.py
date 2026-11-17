@@ -14,7 +14,7 @@ from pipeline.run import context
 PLAY_TOOLS = ("walk_to", "travel_to", "interact", "advance_dialog", "press_buttons", "choose",
               "battle_turn", "catch", "learn_move", "answer_prompt", "find_encounter", "heal_at_center",
               "party_order", "give_item", "take_item", "use_item", "use_repel", "fish",
-              "pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench", "nickname", "buy", "sell")
+              "pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench", "nickname", "buy", "sell", "grind")
 PC_TOOLS = ("pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench")
 BATTLE_TOOLS = ("battle_turn", "catch", "learn_move", "answer_prompt")
 CATCHABLE = ("counts", "shiny", "no_area")
@@ -136,6 +136,13 @@ class RulesEngine:
                 m = party[slot - 1]
                 if getattr(m, "personality", None) in led.dead:
                     return f"rule_blocked: {self._name(m)} is dead; items are not given to or taken from a fallen Pokémon"
+        if tool == "grind" and self.rules.first_per_area and state is not None:
+            map_ = [state.map_group, state.map_num]
+            key = self.area_key(map_)
+            if key is not None and key not in led.areas_used:
+                name = (self.areas.get(self.area_of(map_)) or {}).get("name") or key
+                return (f"rule_blocked: this area's encounter is still unused ({name}): use it first (find_encounter, then catch "
+                        "or fail it); grinding here would waste it")
         if tool == "find_encounter" and args.get("purpose") != "grind" and self.rules.first_per_area \
                 and state is not None:
             map_ = [state.map_group, state.map_num]

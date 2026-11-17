@@ -62,6 +62,7 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
     "fish": (CORE + MAP + DIALOGUE + MENUS + ["symbol:gStringVar4", "symbol:gBagPosition", "symbol:gBagPosition.pocket",
                                               "mode:field_bag", "layout:Bag", "extracted:items", "symbol:gSaveBlock2Ptr",
                                               "symbol:sb2.encryptionKey"], CORE_OPT),
+    "grind": (CORE + MAP + BATTLE + DIALOGUE, CORE_OPT + ["extracted:species", "layout:BattlePokemon"]),
     "buy": (CORE + MAP + DIALOGUE + MART_NEED + ["extracted:world_graph", "symbol:gSaveBlock2Ptr"], CORE_OPT + ["extracted:script_events"]),
     "sell": (CORE + MAP + DIALOGUE + MART_NEED + ["extracted:world_graph", "symbol:gSaveBlock2Ptr"], CORE_OPT),
     "nickname": (CORE + NAMING_NEED + ["symbol:gStringVar4"], CORE_OPT + ["layout:Storage"]),
@@ -105,6 +106,7 @@ LIVE_UNVERIFIED = {
 
 # live-verified for part of their job: still `live_verified: true`, with the note on what is not
 LIVE_PARTIAL = {
+    "grind": "verified live on Route 102 (7 battles, lead Lv. 10 -> 11); low HP, trainer, cap-limit and switch paths are unit-tested only",
     "buy": "verified live at Petalburg's Mart (Potion x2, X Speed, Orange Mail; a missing Great Ball refused from the live list); "
            "the price-mismatch back-out and the wrong-item correction are unit-tested only",
     "sell": "verified live (Poké Ball x1, a single Orange Mail with no quantity window); the offer-mismatch back-out is unit-tested only",

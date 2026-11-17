@@ -298,6 +298,26 @@ def unbench(box: int | str, box_slot: int, reason: str | None = None) -> dict:
     return _play("unbench", args, lambda: _guard(lambda: _get_ctx()[2].unbench(box, box_slot)))
 
 
+def _level_cap_now():
+    """The active run's level cap for the current badge count (None without a run, rules or boss data)."""
+    eng = getattr(_ctx.get("recorder"), "engine", None)
+    if eng is None:
+        return None
+    try:
+        from pipeline.nuzlocke.engine import _badge_count
+        c, p, _ = _get_ctx()
+        return eng.cap(_badge_count(read_state(c, p)))
+    except Exception:  # noqa: BLE001
+        return None
+
+
+@mcp.tool()
+def grind(target_level: int | None = None, slots: list[int] | None = None, max_battles: int = 20, reason: str | None = None) -> dict:
+    """[act] Train on a used area: repeat find_encounter("land", purpose="grind") and fight each wild battle with the best damaging move from the preview, never throwing a ball and switching only when the lead is in danger and a healthy member waits (else it runs). `target_level` defaults to the level cap and is never above it; `slots` lists the party members to watch (default all). Stops: done/target_reached; done/cap_limit (the next KO would take a watched member over the cap: it ran); done/near_target (no exp data: stops at target - 1); done/max_battles; interrupted/low_hp (a living member under 40% HP: heal, then call again); interrupted/trainer_battle; interrupted/no_damaging_move; or the underlying result for anything unexpected (a learn-move prompt or evolution is NOT answered). Refused (rule_blocked) while the area's encounter is unused, like find_encounter. Returns `battles`, `levels` {before, after} and records a `grind_session` event. Optional `reason` is recorded as a decision event."""
+    args = {"target_level": target_level, "slots": slots, "max_battles": max_battles, "reason": reason}
+    return _play("grind", args, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].grind(target_level, _level_cap_now(), slots, max_battles))))
+
+
 @mcp.tool()
 def buy(item: str, qty: int = 1, reason: str | None = None) -> dict:
     """[act] Buy `qty` (1-99) of `item` at a Pokemon Mart: travel to the nearest Mart if you are not in one, stand in front of a clerk, BUY, the item in the clerk's live list, the quantity, then YES only when the shop's prompt names the item and shows exactly quantity x the item's price. Money and the bag are read back (done/bought with `money`, `qty_in_bag`; records a `bought` event). Refuses before pressing: unknown_item, bad_quantity, not_enough_money, not_sold_here (no clerk of this Mart sells it in any shop variant, or it is not in the live list: lists grow with badges), rule_blocked for banned items. A prompt that differs is backed out (interrupted/price_mismatch, nothing spent). Seaglass has several shop variants per clerk: the live list is the truth. Optional `reason` is recorded as a decision event."""
