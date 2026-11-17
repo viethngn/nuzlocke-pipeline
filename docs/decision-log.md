@@ -1092,3 +1092,15 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Decision:** Run screenshots (`runs/*/shots/`) stay git-ignored. A later export (5d or M7) bundles the ones a chapter uses. Event logs, `state.json`, `run.json` and `stories.yaml` are tracked.
 - **Why:** About 2,000 shots per run would add 20–40 MB to git history per run. The comic writer and the UI only need the shots a chapter cites.
 - **Refs:** D-092 (this is a size choice, not a legal one); docs/superpowers/specs/2026-11-17-m5a-run-log-design.md
+
+### D-103 · 2026-11-17 · run.json, stories.yaml and attempt counting
+- **By:** claude (plan task M5a-1)
+- **Scope:** milestone M5
+- **Decision:**
+  - `nuz new-run <rom> <run> [--story <id>] [--adopt]` writes `run.json` `{story, attempt, status, started, ended, rules_hash, nickname_theme}`. The story defaults to the run id. `attempt` = other runs of that ROM with a `run.json` in the same story, plus 1.
+  - `rules_hash` is the sha256 of the run's `rules.yaml` bytes. `nickname_theme` is `nicknames.theme` from it.
+  - `roms/<id>/stories.yaml` is `stories: [{id, title}]`; a story is appended when first used (title = id). `rules_template` and `nickname_theme` stay optional keys, not yet written.
+  - `--adopt` only adds `run.json` to an existing folder (never overwrites files, errors if `run.json` exists; copies the default `rules.yaml` only if missing).
+  - `active_run()` reads `.nuz/session.json` and returns None without a session or run id.
+- **Why:** gives the recorder one place to learn the active run, and lets a lost run restart a story as a new attempt.
+- **Refs:** pipeline/run/context.py, pipeline/rom/onboard.py, roms/seaglass-3.0-b9f4d332/runs/run-001/run.json
