@@ -22,6 +22,7 @@ GROUPS: dict[str, dict[str, str]] = {
     },
     "act": {
         "walk_to": "walk to a map tile, re-planning around obstacles",
+        "travel_to": "go to a place or map tile across maps: warps, routes, Surf/Cut gates; resumes after a battle",
         "interact": "face a direction and press A on what is there",
         "advance_dialog": "press through open dialogue",
         "choose": "pick an option in an open prompt menu",
@@ -43,7 +44,8 @@ HABITS: list[str] = [
     "Call `item_info` for any item you do not know.",
     "Call `species_info` before catching or evolving decisions.",
     "Call `battle_preview` before each battle turn and pick moves by its numbers.",
-    "Pass `reason` on act tools (`walk_to`, `interact`, `choose`, `battle_turn`, `catch`, `learn_move`) for real decisions.",
+    "Use `travel_to` for any trip longer than one map; use `walk_to` inside a map.",
+    "Pass `reason` on act tools (`travel_to`, `walk_to`, `interact`, `choose`, `battle_turn`, `catch`, `learn_move`) for real decisions.",
     "Use `narrate` at story moments: plans, reactions, deaths, wins.",
     "Never use `press_buttons` when a goal tool exists.",
 ]

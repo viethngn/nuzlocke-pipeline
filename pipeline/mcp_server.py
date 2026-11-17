@@ -168,6 +168,13 @@ def walk_to(x: int, y: int, avoid_grass: bool = True, reason: str | None = None)
 
 
 @mcp.tool()
+def travel_to(target: str | list[int], avoid_grass: bool = True, reason: str | None = None) -> dict:
+    """[act] Travel across maps to `target`: a place name or area id ("Rustboro City", "route-104"), "group.num", [group, num] (arrive on that map) or [group, num, x, y] (that tile). Plans over the ROM world graph (warps, map connections, ledges and gates) with the gates you can open right now (badge + HM in the bag for Surf, Cut, Rock Smash, Waterfall; story flags), then walks leg by leg with walk_to, using field moves where a gate needs one (it presses yes only when the prompt names the move). Strength puzzles and Dive are not supported yet. Stops early on a battle, dialogue or unexpected prompt: call it again with the same target to resume from where you stand. Returns {status, reason, legs, grass, ...}; failed/no_path names the gates that block the way and why (`closed`); `grass` says whether tall grass was needed on a leg. Optional `reason` is recorded as a decision event."""
+    args = {"target": target, "avoid_grass": avoid_grass, "reason": reason}
+    return _play("travel_to", args, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].travel_to(target, avoid_grass=avoid_grass))))
+
+
+@mcp.tool()
 def interact(direction: str | None = None, reason: str | None = None) -> dict:
     """[act] Face direction (up/down/left/right, lowercase; default the current facing) and press A on whatever is there, then advance any dialogue until it ends or a prompt opens. Returns {status, reason, ...} with the text seen. Optional `reason` is recorded as a decision event."""
     return _play("interact", {"direction": direction, "reason": reason}, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].interact(direction))))

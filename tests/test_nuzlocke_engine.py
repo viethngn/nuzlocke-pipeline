@@ -235,6 +235,7 @@ def test_whiteout_ends_run(env):
     assert "whiteout" in s.types() and s.of("run_end")[0][1]["status"] == "lost"
     assert json.loads((env[1] / "run.json").read_text())["status"] == "lost"
     assert "run_over" in eng.check("walk_to", {}, st())
+    assert "run_over" in eng.check("travel_to", {}, st())
     assert eng.check("get_state", {}, st()) is None
 
 
@@ -245,6 +246,7 @@ def test_continue_with_penalty_logs_whiteout_only(env):
     eng.after("battle_turn", {}, {}, st("battle", party=party), st("battle", party=dead), [], s)
     assert s.of("whiteout") and s.of("run_end")  # nothing owned is alive
     assert "run_over" in eng.check("walk_to", {}, st())
+    assert "run_over" in eng.check("travel_to", {}, st())
 
 
 def test_penalty_whiteout_continues_when_owned_mon_alive(env):

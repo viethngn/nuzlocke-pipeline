@@ -27,6 +27,9 @@ BATTLE = ["symbol:gBattleMons", "layout:BattlePokemon", "symbol:gActionSelection
 TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
     "get_state": (CORE, CORE_OPT + DIALOGUE),
     "walk_to": (CORE + MAP, CORE_OPT + DIALOGUE),
+    "travel_to": (CORE + MAP + DIALOGUE + ["extracted:world_graph"],
+                  CORE_OPT + ["extracted:items", "extracted:areas", "extracted:maps", "extracted:script_events",
+                              "symbol:sb1.flags", "mechanics:badge_flags", "layout:Bag"]),
     "interact": (CORE + MAP + DIALOGUE, CORE_OPT),
     "advance_dialog": (CORE + DIALOGUE, CORE_OPT),
     "choose": (CORE + DIALOGUE, CORE_OPT),

@@ -5,6 +5,7 @@ from pipeline.emu.client import EmuClient, KeyPress
 from pipeline.exec.dialogue import DialogueMixin
 from pipeline.exec.navigator import plan_path
 from pipeline.exec.result import goal_result
+from pipeline.exec.travel import TravelMixin
 from pipeline.rom.profile import Profile
 from pipeline.state.reader import GameState, read_state
 from pipeline.world import behaviors as B
@@ -44,7 +45,7 @@ def _path_positions(world: World, start: tuple[int, int], path: list[str]) -> li
     return pos
 
 
-class Executor(DialogueMixin):
+class Executor(DialogueMixin, TravelMixin):
     def __init__(self, client: EmuClient, profile: Profile, rom: RomImage, reader=None, battle=None):
         self.client = client
         self.profile = profile
@@ -144,7 +145,8 @@ class Executor(DialogueMixin):
             s = self._await(prev_map)
         return s
 
-    def walk_to(self, x: int, y: int, *, avoid_grass: bool = True, max_steps: int = 200) -> dict:
+    def walk_to(self, x: int, y: int, *, avoid_grass: bool = True, max_steps: int = 200,
+                swim: bool = False) -> dict:
         goal = (x, y)
         goal_d = {"type": "walk_to", "x": x, "y": y}
         steps = 0
@@ -225,7 +227,7 @@ class Executor(DialogueMixin):
 
         while True:
             path = plan_path(world, (s.x, s.y), s.elevation, goal, s.objects,
-                             avoid_grass=avoid_grass, blocked_edges=frozenset(blocked))
+                             avoid_grass=avoid_grass, blocked_edges=frozenset(blocked), swim=swim)
             if path is None:
                 return res("failed", "unreachable", s)
             positions = _path_positions(world, (s.x, s.y), path)
