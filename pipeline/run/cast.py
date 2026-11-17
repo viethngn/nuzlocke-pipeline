@@ -8,7 +8,7 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-CAST_TYPES = ("battle_start", "catch", "gift", "nickname", "level_up", "move_learned", "evolution", "ko", "faint", "death",
+CAST_TYPES = ("battle_start", "turn", "catch", "gift", "nickname", "level_up", "move_learned", "evolution", "ko", "faint", "death",
               "pc_deposit", "pc_withdraw", "pc_move", "party_change")
 NATURES = ["Hardy", "Lonely", "Brave", "Adamant", "Naughty", "Bold", "Docile", "Relaxed", "Impish", "Lax", "Timid",
            "Hasty", "Serious", "Jolly", "Naive", "Modest", "Mild", "Quiet", "Bashful", "Rash", "Calm", "Gentle",
@@ -60,11 +60,17 @@ def build_cast(events: list[dict], sprites: dict | None, run: str | None = None)
                 moment(m, ev, t, f"{'Caught' if t == 'catch' else 'Received'} {m['nickname'] or m['species']}"
                                  f" at level {d.get('level')}")
             continue
+        def appeared(p):  # only a mon that was out gets a first battle
+            m = members.get(_key(p))
+            if m and not any(k["kind"] == "first_battle" for k in m["moments"]):
+                moment(m, ev, "first_battle", f"First battle: {d.get('trainer') or d.get('kind') or 'a'} fight")
+
         if t == "battle_start":
-            for x in d.get("party") or []:
-                m = members.get(_key(x.get("personality")))
-                if m and not any(k["kind"] == "first_battle" for k in m["moments"]):
-                    moment(m, ev, "first_battle", f"First battle: {d.get('trainer') or d.get('kind') or 'a'} fight")
+            lead = next((x for x in d.get("party") or [] if (x.get("hp") or 0) > 0), None)
+            appeared((lead or {}).get("personality"))
+            continue
+        if t == "turn":
+            appeared(d.get("active"))
             continue
         if t == "ko":
             m = members.get(_key((d.get("attacker") or {}).get("personality")))
@@ -97,7 +103,7 @@ def build_cast(events: list[dict], sprites: dict | None, run: str | None = None)
                 m["moves"].append(mv)
         elif t == "evolution" and d.get("decision") != "cancel":
             to = d.get("to_species")
-            if to is None:  # a branching evolution: the actor could not name the target
+            if to is None:  # the recorder could not read it from the party either
                 m["unknown"].append("species")
             else:
                 m["species"] = to
