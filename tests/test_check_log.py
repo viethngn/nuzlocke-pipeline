@@ -111,3 +111,20 @@ def test_cli_exit_codes(tmp_path, monkeypatch, capsys):
     (tmp_path / "shots" / "e000008.png").unlink()
     assert main(["check-log", "r", "--json"]) == 1
     assert json.loads(capsys.readouterr().out)[0]["kind"] == "missing_shot_file"
+
+
+def test_trainer_required_for_trainer_battle(tmp_path):
+    log = good()
+    log[4]["data"]["battle_kind"] = "trainer"
+    g = run(tmp_path, log)
+    assert kinds(g) == ["moment_missing_field"] and "trainer" in g[0]["detail"]
+    log[4]["data"]["unknown"] = ["trainer"]
+    assert run(tmp_path, log) == []
+
+
+def test_unreadable_state_and_bad_line(tmp_path):
+    run(tmp_path, good())
+    (tmp_path / "state.json").write_text("{not json")
+    with (tmp_path / "events.jsonl").open("a") as f:
+        f.write("{torn\n")
+    assert kinds(check_log(tmp_path)) == ["unreadable_event_line", "unreadable_state"]

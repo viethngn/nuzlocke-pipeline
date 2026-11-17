@@ -19,15 +19,18 @@ def _present(d: dict, k: str) -> bool:
 
 def check_log(run_dir) -> list[dict]:
     run_dir = Path(run_dir)
-    events = []
-    for line in (run_dir / "events.jsonl").read_text(encoding="utf-8").splitlines():
+    events, bad = [], []
+    for n, line in enumerate((run_dir / "events.jsonl").read_text(encoding="utf-8").splitlines(), 1):
         try:
             e = json.loads(line)
         except ValueError:
-            continue
+            e = None
         if isinstance(e, dict) and "id" in e:
             events.append(e)
-    gaps: list[dict] = []
+        elif line.strip():
+            bad.append(n)
+    gaps: list[dict] = [{"kind": "unreadable_event_line", "event": "", "detail": f"events.jsonl line {n} is not an event"}
+                        for n in bad]
 
     def gap(kind, e, detail):
         gaps.append({"kind": kind, "event": e.get("id") if isinstance(e, dict) else e, "detail": detail})
@@ -54,6 +57,8 @@ def check_log(run_dir) -> list[dict]:
             gap("missing_personality", e, f"{t} has no personality")
         if t in MOMENT_TYPES:
             need = ["hit", "target", "turn", "battle_kind"]
+            if d.get("battle_kind") == "trainer":
+                need.append("trainer")
             if (d.get("hit") or {}).get("source") != "other":  # residual damage has no attacker
                 need.append("attacker")
             miss = [k for k in need if not _present(d, k)]
@@ -76,7 +81,13 @@ def check_log(run_dir) -> list[dict]:
 
     state_f = run_dir / "state.json"
     if state_f.is_file():
-        state = json.loads(state_f.read_text(encoding="utf-8"))
+        try:
+            state = json.loads(state_f.read_text(encoding="utf-8"))
+            if not isinstance(state, dict):
+                raise ValueError("not an object")
+        except (OSError, ValueError) as err:
+            gap("unreadable_state", "", f"state.json cannot be read: {err}")
+            return gaps
         # shortcut: state.json holds no PC members and no personalities, so only the party is compared, by species+nickname
         party = [dict(m) for m in state.get("party") or [] if isinstance(m, dict)]
         for k, m in build_cast(events, None)["members"].items():
