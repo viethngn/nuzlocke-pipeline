@@ -29,6 +29,7 @@ MENUS = ["mode:start_menu", "mode:party_menu", "mode:party_submenu", "symbol:gSt
 
 PC_NEED = ["mode:pc_storage", "symbol:sBoxCursorArea", "symbol:sBoxCursorPosition", "symbol:sStorage.menuItems",
            "symbol:sChooseBoxMenu.curBox", "layout:PCStorage"]
+NAMING_NEED = ["mode:naming_screen", "symbol:sNamingScreen", "symbol:sNamingCursor", "layout:NamingScreen"]
 PC_TOOLS_NEED = (CORE + MAP + DIALOGUE + PC_NEED + ["symbol:gPokemonStoragePtr", "layout:Storage", "extracted:species",
                                                     "extracted:world_graph", "extracted:places"])
 
@@ -58,6 +59,7 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
     "fish": (CORE + MAP + DIALOGUE + MENUS + ["symbol:gStringVar4", "symbol:gBagPosition", "symbol:gBagPosition.pocket",
                                               "mode:field_bag", "layout:Bag", "extracted:items", "symbol:gSaveBlock2Ptr",
                                               "symbol:sb2.encryptionKey"], CORE_OPT),
+    "nickname": (CORE + NAMING_NEED + ["symbol:gStringVar4"], CORE_OPT + ["layout:Storage"]),
     "pc_deposit": (PC_TOOLS_NEED, CORE_OPT),
     "pc_withdraw": (PC_TOOLS_NEED, CORE_OPT),
     "pc_move": (PC_TOOLS_NEED, CORE_OPT),
@@ -98,6 +100,8 @@ LIVE_UNVERIFIED = {
 
 # live-verified for part of their job: still `live_verified: true`, with the note on what is not
 LIVE_PARTIAL = {
+    "nickname": "verified live for a name with capitals and lowercase (page switch) after a catch; the symbols page and a "
+                "dropped-press re-plan are unit-tested only; the keyboard struct's heap pointer is re-verified by the typed buffer",
     "bury": "verified live as a deposit into the graveyard box (box 14); the dead-only rule is unit-tested (no dead Pokémon in the save)",
     "bench": "verified live as a deposit into the first box with room; the over-the-cap rule is unit-tested",
     "unbench": "verified live as a withdraw; the still-over-the-cap rule is unit-tested",
@@ -147,6 +151,9 @@ for _k in ("symbol:gBattleMons", "layout:BattlePokemon", "symbol:gActionSelectio
 PCS = "in front of a Pokémon Center PC (facing it) with two or more Pokémon in the party; the step presses A only on text-verified entries, otherwise B (nothing is deposited)"
 for _k in PC_NEED:
     PRODUCERS[_k] = ("pc_storage", PCS)
+for _k in NAMING_NEED:
+    PRODUCERS[_k] = ("naming_screen", "with the naming keyboard open (answer yes to a \"give a nickname?\" prompt); the step moves the cursor, "
+                                     "presses SELECT, types one character per page and deletes it; it never confirms")
 PRODUCERS["battle_sig:yes_no"] = ("learn_move", "at a learn-move prompt (\"Delete a move?\")")
 
 

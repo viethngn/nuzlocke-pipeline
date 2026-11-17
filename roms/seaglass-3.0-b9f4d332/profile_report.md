@@ -46,6 +46,8 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 | sBoxCursorPosition | 0x0201A175 | | | follows Right/Left by 1 and Down/Up by 6 over 3 cycles, steady when idle: 1 candidate (a cursor in the box) |
 | sStorage.menuItems | 0x02021720 | | | 5 8-byte entries {ROM text pointer, text id}: ['STORE', 'SUMMARY', 'MARK', 'RELEASE', 'CANCEL'] (ids [1, 6, 8, 7, 0]), found while the menu was open |
 | sChooseBoxMenu.curBox | 0x02022B4C | | | the box chooser's index: follows Right/Left by 1 over 3 cycles, steady when idle: 1 candidate (a heap struct member: re-verified on every use) |
+| sNamingCursor | 0x0203983E | | | u16 x at +0, y at +2: follow Right/Left and Down/Up by 1 (2 cycles), steady when idle; lowest of 2 pair(s) |
+| sNamingScreen | 0x02033718 | | | pointer to the keyboard's heap struct 0x0202E700 (aliases ['0x2033718']): the name buffer +0x7F0 went 0xFF -> character -> 0xFF on A then B; the page byte +0xE12 cycled over Select |
 
 ## Mode signatures (callback2)
 
@@ -57,6 +59,7 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 - party_submenu: 0x0817DE91
 - field_bag: 0x0814E8D9
 - pc_storage: 0x081BBC35
+- naming_screen: 0x08176881
 
 ## Battle signatures (gBattlerControllerFuncs[0])
 
@@ -139,3 +142,124 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 - areas.box: 0
 - areas.title: 2
 - areas.party: 1
+
+## Layout NamingScreen
+
+- rows: +0x4
+- cols: +0x8
+- max_chars: +0xC
+- buffer_off: +0x7F0
+- page_off: +0xE12
+- template_off: +0xE18
+- aliases: 33765144
+- grids.upper: ['ABCDEF .', 'GHIJKL ,', 'MNOPQRS ', 'TUVWXYZ ']
+- grids.lower: ['abcdef .', 'ghijkl ,', 'mnopqrs ', 'tuvwxyz ']
+- grids.symbols: ['01234   ', '56789   ', '!?♂♀/-  ', "…“”‘'   "]
+- grid_addr.upper: 141156212
+- grid_addr.lower: 141156180
+- grid_addr.symbols: 141156244
+- evidence.naming_screen: 'callback2 0x08176881, not a known screen, with the ROM keyboard grids found'
+- evidence.cursor: 'u16 x/y at 0x0203983E; 97 cells explored with Left/Right/Up/Down/Select; the keyboard wraps, the button column (x = 8) is shorter, and a page switch lands on a clamped cell'
+- evidence.buffer: 'name buffer = struct + 0x7F0; page byte = struct + 0xE12; typed 1 char per page then B'
+- evidence.max_chars: 'ROM template at struct + 0xE18: byte 1 = 12'
+- evidence.start: 'START moves the cursor to cell (2, 8, 2) (the OK button); A was never pressed on it'
+- pages.symbols: 0
+- pages.upper: 1
+- pages.lower: 2
+- moves.0:0,0: {'Left': '0:6,0', 'Right': '0:1,0', 'Up': '0:0,3', 'Down': '0:0,1', 'Select': '1:0,0'}
+- moves.0:0,1: {'Left': '0:6,1', 'Right': '0:1,1', 'Up': '0:0,0', 'Down': '0:0,2', 'Select': '1:0,1'}
+- moves.0:0,2: {'Left': '0:6,1', 'Right': '0:1,2', 'Up': '0:0,1', 'Down': '0:0,3', 'Select': '1:0,2'}
+- moves.0:0,3: {'Left': '0:6,2', 'Right': '0:1,3', 'Up': '0:0,2', 'Down': '0:0,0', 'Select': '1:0,3'}
+- moves.0:1,0: {'Left': '0:0,0', 'Right': '0:2,0', 'Up': '0:1,3', 'Down': '0:1,1', 'Select': '1:1,0'}
+- moves.0:1,1: {'Left': '0:0,1', 'Right': '0:2,1', 'Up': '0:1,0', 'Down': '0:1,2', 'Select': '1:1,1'}
+- moves.0:1,2: {'Left': '0:0,2', 'Right': '0:2,2', 'Up': '0:1,1', 'Down': '0:1,3', 'Select': '1:1,2'}
+- moves.0:1,3: {'Left': '0:0,3', 'Right': '0:2,3', 'Up': '0:1,2', 'Down': '0:1,0', 'Select': '1:1,3'}
+- moves.0:2,0: {'Left': '0:1,0', 'Right': '0:3,0', 'Up': '0:2,3', 'Down': '0:2,1', 'Select': '1:2,0'}
+- moves.0:2,1: {'Left': '0:1,1', 'Right': '0:3,1', 'Up': '0:2,0', 'Down': '0:2,2', 'Select': '1:2,1'}
+- moves.0:2,2: {'Left': '0:1,2', 'Right': '0:3,2', 'Up': '0:2,1', 'Down': '0:2,3', 'Select': '1:2,2'}
+- moves.0:2,3: {'Left': '0:1,3', 'Right': '0:3,3', 'Up': '0:2,2', 'Down': '0:2,0', 'Select': '1:2,3'}
+- moves.0:3,0: {'Left': '0:2,0', 'Right': '0:4,0', 'Up': '0:3,3', 'Down': '0:3,1', 'Select': '1:3,0'}
+- moves.0:3,1: {'Left': '0:2,1', 'Right': '0:4,1', 'Up': '0:3,0', 'Down': '0:3,2', 'Select': '1:3,1'}
+- moves.0:3,2: {'Left': '0:2,2', 'Right': '0:4,2', 'Up': '0:3,1', 'Down': '0:3,3', 'Select': '1:3,2'}
+- moves.0:3,3: {'Left': '0:2,3', 'Right': '0:4,3', 'Up': '0:3,2', 'Down': '0:3,0', 'Select': '1:3,3'}
+- moves.0:4,0: {'Left': '0:3,0', 'Right': '0:5,0', 'Up': '0:4,3', 'Down': '0:4,1', 'Select': '1:4,0'}
+- moves.0:4,1: {'Left': '0:3,1', 'Right': '0:5,1', 'Up': '0:4,0', 'Down': '0:4,2', 'Select': '1:4,1'}
+- moves.0:4,2: {'Left': '0:3,2', 'Right': '0:5,2', 'Up': '0:4,1', 'Down': '0:4,3', 'Select': '1:4,2'}
+- moves.0:4,3: {'Left': '0:3,3', 'Right': '0:5,3', 'Up': '0:4,2', 'Down': '0:4,0', 'Select': '1:4,3'}
+- moves.0:5,0: {'Left': '0:4,0', 'Right': '0:6,0', 'Up': '0:5,3', 'Down': '0:5,1', 'Select': '1:5,0'}
+- moves.0:5,1: {'Left': '0:4,1', 'Right': '0:6,1', 'Up': '0:5,0', 'Down': '0:5,2', 'Select': '1:5,1'}
+- moves.0:5,2: {'Left': '0:4,2', 'Right': '0:6,1', 'Up': '0:5,1', 'Down': '0:5,3', 'Select': '1:5,2'}
+- moves.0:5,3: {'Left': '0:4,3', 'Right': '0:6,2', 'Up': '0:5,2', 'Down': '0:5,0', 'Select': '1:5,3'}
+- moves.0:6,0: {'Left': '0:5,0', 'Right': '0:0,0', 'Up': '0:6,2', 'Down': '0:6,1', 'Select': '1:8,0'}
+- moves.0:6,1: {'Left': '0:5,1', 'Right': '0:0,1', 'Up': '0:6,0', 'Down': '0:6,2', 'Select': '1:8,1'}
+- moves.0:6,2: {'Left': '0:5,3', 'Right': '0:0,3', 'Up': '0:6,1', 'Down': '0:6,0', 'Select': '1:8,2'}
+- moves.1:0,0: {'Left': '1:8,0', 'Right': '1:1,0', 'Up': '1:0,3', 'Down': '1:0,1', 'Select': '2:0,0'}
+- moves.1:0,1: {'Left': '1:8,1', 'Right': '1:1,1', 'Up': '1:0,0', 'Down': '1:0,2', 'Select': '2:0,1'}
+- moves.1:0,2: {'Left': '1:8,1', 'Right': '1:1,2', 'Up': '1:0,1', 'Down': '1:0,3', 'Select': '2:0,2'}
+- moves.1:0,3: {'Left': '1:8,2', 'Right': '1:1,3', 'Up': '1:0,2', 'Down': '1:0,0', 'Select': '2:0,3'}
+- moves.1:1,0: {'Left': '1:0,0', 'Right': '1:2,0', 'Up': '1:1,3', 'Down': '1:1,1', 'Select': '2:1,0'}
+- moves.1:1,1: {'Left': '1:0,1', 'Right': '1:2,1', 'Up': '1:1,0', 'Down': '1:1,2', 'Select': '2:1,1'}
+- moves.1:1,2: {'Left': '1:0,2', 'Right': '1:2,2', 'Up': '1:1,1', 'Down': '1:1,3', 'Select': '2:1,2'}
+- moves.1:1,3: {'Left': '1:0,3', 'Right': '1:2,3', 'Up': '1:1,2', 'Down': '1:1,0', 'Select': '2:1,3'}
+- moves.1:2,0: {'Left': '1:1,0', 'Right': '1:3,0', 'Up': '1:2,3', 'Down': '1:2,1', 'Select': '2:2,0'}
+- moves.1:2,1: {'Left': '1:1,1', 'Right': '1:3,1', 'Up': '1:2,0', 'Down': '1:2,2', 'Select': '2:2,1'}
+- moves.1:2,2: {'Left': '1:1,2', 'Right': '1:3,2', 'Up': '1:2,1', 'Down': '1:2,3', 'Select': '2:2,2'}
+- moves.1:2,3: {'Left': '1:1,3', 'Right': '1:3,3', 'Up': '1:2,2', 'Down': '1:2,0', 'Select': '2:2,3'}
+- moves.1:3,0: {'Left': '1:2,0', 'Right': '1:4,0', 'Up': '1:3,3', 'Down': '1:3,1', 'Select': '2:3,0'}
+- moves.1:3,1: {'Left': '1:2,1', 'Right': '1:4,1', 'Up': '1:3,0', 'Down': '1:3,2', 'Select': '2:3,1'}
+- moves.1:3,2: {'Left': '1:2,2', 'Right': '1:4,2', 'Up': '1:3,1', 'Down': '1:3,3', 'Select': '2:3,2'}
+- moves.1:3,3: {'Left': '1:2,3', 'Right': '1:4,3', 'Up': '1:3,2', 'Down': '1:3,0', 'Select': '2:3,3'}
+- moves.1:4,0: {'Left': '1:3,0', 'Right': '1:5,0', 'Up': '1:4,3', 'Down': '1:4,1', 'Select': '2:4,0'}
+- moves.1:4,1: {'Left': '1:3,1', 'Right': '1:5,1', 'Up': '1:4,0', 'Down': '1:4,2', 'Select': '2:4,1'}
+- moves.1:4,2: {'Left': '1:3,2', 'Right': '1:5,2', 'Up': '1:4,1', 'Down': '1:4,3', 'Select': '2:4,2'}
+- moves.1:4,3: {'Left': '1:3,3', 'Right': '1:5,3', 'Up': '1:4,2', 'Down': '1:4,0', 'Select': '2:4,3'}
+- moves.1:5,0: {'Left': '1:4,0', 'Right': '1:6,0', 'Up': '1:5,3', 'Down': '1:5,1', 'Select': '2:5,0'}
+- moves.1:5,1: {'Left': '1:4,1', 'Right': '1:6,1', 'Up': '1:5,0', 'Down': '1:5,2', 'Select': '2:5,1'}
+- moves.1:5,2: {'Left': '1:4,2', 'Right': '1:6,2', 'Up': '1:5,1', 'Down': '1:5,3', 'Select': '2:5,2'}
+- moves.1:5,3: {'Left': '1:4,3', 'Right': '1:6,3', 'Up': '1:5,2', 'Down': '1:5,0', 'Select': '2:5,3'}
+- moves.1:6,0: {'Left': '1:5,0', 'Right': '1:7,0', 'Up': '1:6,3', 'Down': '1:6,1', 'Select': '2:6,0'}
+- moves.1:6,1: {'Left': '1:5,1', 'Right': '1:7,1', 'Up': '1:6,0', 'Down': '1:6,2', 'Select': '2:6,1'}
+- moves.1:6,2: {'Left': '1:5,2', 'Right': '1:7,2', 'Up': '1:6,1', 'Down': '1:6,3', 'Select': '2:6,2'}
+- moves.1:6,3: {'Left': '1:5,3', 'Right': '1:7,3', 'Up': '1:6,2', 'Down': '1:6,0', 'Select': '2:6,3'}
+- moves.1:7,0: {'Left': '1:6,0', 'Right': '1:8,0', 'Up': '1:7,3', 'Down': '1:7,1', 'Select': '2:7,0'}
+- moves.1:7,1: {'Left': '1:6,1', 'Right': '1:8,1', 'Up': '1:7,0', 'Down': '1:7,2', 'Select': '2:7,1'}
+- moves.1:7,2: {'Left': '1:6,2', 'Right': '1:8,1', 'Up': '1:7,1', 'Down': '1:7,3', 'Select': '2:7,2'}
+- moves.1:7,3: {'Left': '1:6,3', 'Right': '1:8,2', 'Up': '1:7,2', 'Down': '1:7,0', 'Select': '2:7,3'}
+- moves.1:8,0: {'Left': '1:7,0', 'Right': '1:0,0', 'Up': '1:8,2', 'Down': '1:8,1', 'Select': '2:8,0'}
+- moves.1:8,1: {'Left': '1:7,1', 'Right': '1:0,1', 'Up': '1:8,0', 'Down': '1:8,2', 'Select': '2:8,1'}
+- moves.1:8,2: {'Left': '1:7,3', 'Right': '1:0,3', 'Up': '1:8,1', 'Down': '1:8,0', 'Select': '2:8,2'}
+- moves.2:0,0: {'Left': '2:8,0', 'Right': '2:1,0', 'Up': '2:0,3', 'Down': '2:0,1', 'Select': '0:0,0'}
+- moves.2:0,1: {'Left': '2:8,1', 'Right': '2:1,1', 'Up': '2:0,0', 'Down': '2:0,2', 'Select': '0:0,1'}
+- moves.2:0,2: {'Left': '2:8,1', 'Right': '2:1,2', 'Up': '2:0,1', 'Down': '2:0,3', 'Select': '0:0,2'}
+- moves.2:0,3: {'Left': '2:8,2', 'Right': '2:1,3', 'Up': '2:0,2', 'Down': '2:0,0', 'Select': '0:0,3'}
+- moves.2:1,0: {'Left': '2:0,0', 'Right': '2:2,0', 'Up': '2:1,3', 'Down': '2:1,1', 'Select': '0:1,0'}
+- moves.2:1,1: {'Left': '2:0,1', 'Right': '2:2,1', 'Up': '2:1,0', 'Down': '2:1,2', 'Select': '0:1,1'}
+- moves.2:1,2: {'Left': '2:0,2', 'Right': '2:2,2', 'Up': '2:1,1', 'Down': '2:1,3', 'Select': '0:1,2'}
+- moves.2:1,3: {'Left': '2:0,3', 'Right': '2:2,3', 'Up': '2:1,2', 'Down': '2:1,0', 'Select': '0:1,3'}
+- moves.2:2,0: {'Left': '2:1,0', 'Right': '2:3,0', 'Up': '2:2,3', 'Down': '2:2,1', 'Select': '0:2,0'}
+- moves.2:2,1: {'Left': '2:1,1', 'Right': '2:3,1', 'Up': '2:2,0', 'Down': '2:2,2', 'Select': '0:2,1'}
+- moves.2:2,2: {'Left': '2:1,2', 'Right': '2:3,2', 'Up': '2:2,1', 'Down': '2:2,3', 'Select': '0:2,2'}
+- moves.2:2,3: {'Left': '2:1,3', 'Right': '2:3,3', 'Up': '2:2,2', 'Down': '2:2,0', 'Select': '0:2,3'}
+- moves.2:3,0: {'Left': '2:2,0', 'Right': '2:4,0', 'Up': '2:3,3', 'Down': '2:3,1', 'Select': '0:3,0'}
+- moves.2:3,1: {'Left': '2:2,1', 'Right': '2:4,1', 'Up': '2:3,0', 'Down': '2:3,2', 'Select': '0:3,1'}
+- moves.2:3,2: {'Left': '2:2,2', 'Right': '2:4,2', 'Up': '2:3,1', 'Down': '2:3,3', 'Select': '0:3,2'}
+- moves.2:3,3: {'Left': '2:2,3', 'Right': '2:4,3', 'Up': '2:3,2', 'Down': '2:3,0', 'Select': '0:3,3'}
+- moves.2:4,0: {'Left': '2:3,0', 'Right': '2:5,0', 'Up': '2:4,3', 'Down': '2:4,1', 'Select': '0:4,0'}
+- moves.2:4,1: {'Left': '2:3,1', 'Right': '2:5,1', 'Up': '2:4,0', 'Down': '2:4,2', 'Select': '0:4,1'}
+- moves.2:4,2: {'Left': '2:3,2', 'Right': '2:5,2', 'Up': '2:4,1', 'Down': '2:4,3', 'Select': '0:4,2'}
+- moves.2:4,3: {'Left': '2:3,3', 'Right': '2:5,3', 'Up': '2:4,2', 'Down': '2:4,0', 'Select': '0:4,3'}
+- moves.2:5,0: {'Left': '2:4,0', 'Right': '2:6,0', 'Up': '2:5,3', 'Down': '2:5,1', 'Select': '0:5,0'}
+- moves.2:5,1: {'Left': '2:4,1', 'Right': '2:6,1', 'Up': '2:5,0', 'Down': '2:5,2', 'Select': '0:5,1'}
+- moves.2:5,2: {'Left': '2:4,2', 'Right': '2:6,2', 'Up': '2:5,1', 'Down': '2:5,3', 'Select': '0:5,2'}
+- moves.2:5,3: {'Left': '2:4,3', 'Right': '2:6,3', 'Up': '2:5,2', 'Down': '2:5,0', 'Select': '0:5,3'}
+- moves.2:6,0: {'Left': '2:5,0', 'Right': '2:7,0', 'Up': '2:6,3', 'Down': '2:6,1', 'Select': '0:5,0'}
+- moves.2:6,1: {'Left': '2:5,1', 'Right': '2:7,1', 'Up': '2:6,0', 'Down': '2:6,2', 'Select': '0:5,1'}
+- moves.2:6,2: {'Left': '2:5,2', 'Right': '2:7,2', 'Up': '2:6,1', 'Down': '2:6,3', 'Select': '0:5,2'}
+- moves.2:6,3: {'Left': '2:5,3', 'Right': '2:7,3', 'Up': '2:6,2', 'Down': '2:6,0', 'Select': '0:5,3'}
+- moves.2:7,0: {'Left': '2:6,0', 'Right': '2:8,0', 'Up': '2:7,3', 'Down': '2:7,1', 'Select': '0:5,0', 'Start': '2:8,2'}
+- moves.2:7,1: {'Left': '2:6,1', 'Right': '2:8,1', 'Up': '2:7,0', 'Down': '2:7,2', 'Select': '0:5,1'}
+- moves.2:7,2: {'Left': '2:6,2', 'Right': '2:8,1', 'Up': '2:7,1', 'Down': '2:7,3', 'Select': '0:5,2'}
+- moves.2:7,3: {'Left': '2:6,3', 'Right': '2:8,2', 'Up': '2:7,2', 'Down': '2:7,0', 'Select': '0:5,3'}
+- moves.2:8,0: {'Left': '2:7,0', 'Right': '2:0,0', 'Up': '2:8,2', 'Down': '2:8,1', 'Select': '0:6,0'}
+- moves.2:8,1: {'Left': '2:7,1', 'Right': '2:0,1', 'Up': '2:8,0', 'Down': '2:8,2', 'Select': '0:6,1'}
+- moves.2:8,2: {'Left': '2:7,3', 'Right': '2:0,3', 'Up': '2:8,1', 'Down': '2:8,0', 'Select': '0:6,2'}

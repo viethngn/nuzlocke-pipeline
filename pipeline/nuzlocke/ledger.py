@@ -13,6 +13,7 @@ class RunLedger:
         self.party_mons: dict[int, dict] = {}        # personality -> {species, family, nickname, level}
         self.dead: dict[int, str] = {}               # personality -> death event id
         self.nicknames: set[str] = set()
+        self.unnamed: set[int] = set()               # caught, no nickname yet (until a `nickname` event)
         self._enc_area: dict[str, str | None] = {}   # encounter event id -> its area key
         self.run_over = False
         self.badges = 0
@@ -51,6 +52,15 @@ class RunLedger:
             self.battle_kind = None
         elif t == "catch":
             self._owned(d, "catch", self._enc_area.get(d.get("encounter")))
+            if d.get("personality") is not None and not d.get("nickname"):
+                self.unnamed.add(d["personality"])
+        elif t == "nickname":
+            p = d.get("personality")
+            if d.get("name"):
+                self.nicknames.add(d["name"])
+            if p is not None:
+                self.party_mons.setdefault(p, {})["nickname"] = d.get("name")
+                self.unnamed.discard(p)
         elif t == "gift":
             self._owned(d, "gift", d.get("area_key"))
             if d.get("counts") and d.get("area_key"):

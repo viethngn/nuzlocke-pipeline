@@ -403,6 +403,9 @@ class Recorder:
         if tool in ("give_item", "take_item", "use_item", "use_repel") and isinstance(out.get("item_event"), dict):
             ev = dict(out["item_event"])
             self._emit(ev.pop("type"), ev, after, ids=ids)
+        if tool == "nickname" and isinstance(out.get("nickname_event"), dict):
+            ev = dict(out["nickname_event"])
+            self._emit(ev.pop("type"), ev, after, ids=ids)
         if tool in PC_TOOLS and isinstance(out.get("pc_event"), dict):
             ev = dict(out["pc_event"])
             self._emit(ev.pop("type"), ev, after, ids=ids)

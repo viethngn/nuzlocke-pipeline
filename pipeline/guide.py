@@ -37,6 +37,7 @@ GROUPS: dict[str, dict[str, str]] = {
         "bury": "put a dead party Pokemon in the graveyard box",
         "bench": "box a Pokemon that is over the level cap",
         "unbench": "take a benched Pokemon back once it is under the cap",
+        "nickname": "type a name on the game's keyboard (after answering yes to \"give a nickname?\")",
         "interact": "face a direction and press A on what is there",
         "advance_dialog": "press through open dialogue",
         "choose": "pick an option in an open prompt menu",
@@ -59,12 +60,13 @@ HABITS: list[str] = [
     "Call `species_info` before catching or evolving decisions.",
     "Call `battle_preview` before each battle turn and pick moves by its numbers.",
     "Use `travel_to` for any trip longer than one map; use `walk_to` inside a map.",
-    "Pass `reason` on act tools (`travel_to`, `walk_to`, `find_encounter`, `heal_at_center`, `fish`, `party_order`, `give_item`, `take_item`, `use_item`, `use_repel`, `pc_deposit`, `pc_withdraw`, `pc_move`, `bury`, `bench`, `unbench`, `interact`, `choose`, `battle_turn`, `catch`, `learn_move`) for real decisions.",
+    "Pass `reason` on act tools (`travel_to`, `walk_to`, `find_encounter`, `heal_at_center`, `fish`, `party_order`, `give_item`, `take_item`, `use_item`, `use_repel`, `pc_deposit`, `pc_withdraw`, `pc_move`, `bury`, `bench`, `unbench`, `nickname`, `interact`, `choose`, `battle_turn`, `catch`, `learn_move`) for real decisions.",
     "Call `heal_at_center` when the team is hurt, before a gym or a long route; never walk on with a fainting-low team.",
     "Heal with `use_item` (a Potion on a hurt Pokemon) instead of walking to a Center when it is cheaper; a fainted Pokemon is dead: never revive it.",
     "Set your lead with `party_order` before a boss or a risky route; check `team` after.",
     "Use `find_encounter` to look for the area's first encounter; pass purpose=\"grind\" only to train on a used area.",
     "`bury` a Pokemon the moment it dies (it goes in the graveyard box and never comes back); `bench` one that is over the level cap and `unbench` it when the cap rises.",
+    "Every catch and gift gets a unique nickname: answer yes to the game's nickname prompt (`answer_prompt`), then call `nickname`; follow the run's naming theme (`help(\"nicknames\")`).",
     "Use `narrate` at story moments: plans, reactions, deaths, wins.",
     "Never use `press_buttons` when a goal tool exists.",
 ]
@@ -80,6 +82,10 @@ TOPICS: dict[str, dict] = {
                      "pc_deposit": "party -> box", "pc_withdraw": "box -> party", "pc_move": "box -> box",
                      "bury": "dead party Pokemon -> graveyard box", "bench": "over-cap Pokemon -> a box",
                      "unbench": "benched Pokemon -> party, once it is under the cap"}},
+    "nicknames": {"question": "What should I name this Pokemon? (the run's naming theme is in the result of `nickname` and of this topic)",
+                  "tools": {"nickname": "type the name on the game's keyboard once the prompt is answered yes",
+                            "answer_prompt": "answer yes to \"Give a nickname to the captured X?\" first",
+                            "team": "names already used in the party", "pc": "names already used in the boxes"}},
     "encounters": {"question": "What can I catch here, and should I?",
                    "tools": {"area_info": "encounters, odds of new families, dupes",
                              "species_info": "what a species is and where else it lives",
@@ -106,7 +112,7 @@ def instructions() -> str:
         lines += [f"- {t}: {d}" for t, d in tools.items()]
     lines.append("\nHabits:")
     lines += [f"- {h}" for h in HABITS]
-    lines.append("\nCall help(topic) (items, team, pc, encounters, bosses, rules) to see which tool answers what.")
+    lines.append("\nCall help(topic) (items, team, pc, nicknames, encounters, bosses, rules) to see which tool answers what.")
     return "\n".join(lines)
 
 

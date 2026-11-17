@@ -1,0 +1,381 @@
+"""``naming_screen`` discovery: the on-screen keyboard (nickname / name entry). Run it while the keyboard is open
+(after answering yes to "Give a nickname to the captured X?"); otherwise it stays pending and presses nothing.
+
+Presses only Left/Right/Up/Down, SELECT (the page switch), START (to see which button it selects) and, for one
+character per page, A on cell (0, 0) with B right after to delete it. Never confirms (the OK button is never
+pressed) and leaves the keyboard open with an empty name.
+
+What it finds, each from what the screen did:
+- ``mode_signatures.naming_screen``: callback2 of the keyboard (not any known one).
+- the keyboard grids: three 4 x 8 character tables in ROM found by their text ("ABCDEF .", "abcdef .", "01234"),
+  decoded with the charmap: nothing is assumed about the layout beyond the text.
+- ``sNamingCursor`` (x) / +2 (y): u16 cursor cell; the name buffer, the current page byte and the max length live
+  in a heap struct reached through a pointer variable (``sNamingScreen``; its value moves with the heap) at fixed
+  offsets (``layouts.NamingScreen``): ``buffer_off``, ``page_off``, ``template_off`` (a ROM template whose byte 1
+  is the max length: read, not assumed).
+- the cursor graph: every cell the cursor can stand on, and where Left/Right/Up/Down and SELECT take it (the
+  keyboard wraps at the edges, rows differ in width, the button column has fewer rows, and a page switch lands
+  on a clamped cell): explored from the screen, never modelled. The runtime plans shortest paths over it.
+- ``pages``: the page byte's value for each ROM grid, from typing the cell (0, 0) of each page.
+"""
+from __future__ import annotations
+
+import struct
+
+from pipeline.emu.client import EmuClient, KeyPress
+from pipeline.rom.charmap import decode_text, encode_text
+from pipeline.rom.discover.core import EWRAM, EWRAM_IWRAM, ROM_RANGE, Found, snapshot
+from pipeline.world.rom_image import ROM_BASE, RomImage
+
+PRODUCES = ("mode:naming_screen", "symbol:sNamingScreen", "symbol:sNamingCursor", "layout:NamingScreen")
+NEEDS = ("gMain",)
+ROWS, COLS = 4, 8
+DIRS = ("Left", "Right", "Up", "Down")
+UI_WAIT = 50
+BUF_SPAN = 0x3000            # the struct's size bound when looking for fields from its pointer
+PAGE_NAMES = ("lower", "upper", "symbols")
+PAGE_FIRST = {"lower": "a", "upper": "A", "symbols": "0"}
+
+
+# -- ROM: keyboard grids (pure) -------------------------------------------------------------------------
+def grid_at(data: bytes, addr: int) -> list[list[str]]:
+    """The ROWS x COLS keyboard table at ROM ``addr``: one character per byte (a blank is ' ')."""
+    o = addr - ROM_BASE
+    return [[decode_text(bytes([data[o + r * COLS + c], 0xFF])) or " " for c in range(COLS)] for r in range(ROWS)]
+
+
+def find_keyboard_pages(data: bytes) -> dict[str, int]:
+    """{page name: ROM address} of the lower, upper and symbols grids, found by their first rows' text."""
+    def find(text: str, tail: bytes) -> list[int]:
+        pat = encode_text(text)[:-1] + tail
+        out, i = [], data.find(pat)
+        while i != -1:
+            out.append(ROM_BASE + i)
+            i = data.find(pat, i + 1)
+        return out
+
+    dot, comma = encode_text(".")[:-1], encode_text(",")[:-1]
+    upper = [a for a in find("ABCDEF", b"\x00" + dot) if _row(data, a + COLS, "GHIJKL ,")]
+    lower = [a for a in find("abcdef", b"\x00" + dot) if _row(data, a + COLS, "ghijkl ,")]
+    symb = [a for a in find("01234", b"\x00\x00\x00") if _row(data, a + COLS, "56789   ")]
+    out = {}
+    for name, hits in (("upper", upper), ("lower", lower), ("symbols", symb)):
+        if len(hits) == 1:
+            out[name] = hits[0]
+    return out
+
+
+def _row(data: bytes, addr: int, text: str) -> bool:
+    raw = data[addr - ROM_BASE:addr - ROM_BASE + COLS]
+    return decode_text(raw + b"\xff").ljust(COLS) == text or decode_text(raw + b"\xff") == text.rstrip()
+
+
+# -- the cursor graph (pure) ------------------------------------------------------------------------------
+def bfs(graph: dict, start, goal) -> list[str] | None:
+    """Shortest key list from state ``start`` to ``goal`` over ``graph`` ({state: {key: state}}), or None."""
+    if start == goal:
+        return []
+    prev = {start: None}
+    queue = [start]
+    for s in queue:
+        for key, nxt in sorted(graph.get(s, {}).items()):
+            if nxt in prev:
+                continue
+            prev[nxt] = (s, key)
+            if nxt == goal:
+                keys, cur = [], nxt
+                while prev[cur] is not None:
+                    cur, k = prev[cur][0], prev[cur][1]
+                    keys.append(k)
+                return keys[::-1]
+            queue.append(nxt)
+    return None
+
+
+def explore(read_state, press, keys=DIRS + ("Select",), limit: int = 1500) -> dict:
+    """Learn the cursor graph from the screen. ``read_state()`` -> (page, x, y); ``press(key)`` presses and
+    settles. Returns {state: {key: state}}: every state reached, every key tried on it. Moves to a state by
+    the shortest known path; a press that lands elsewhere than the graph says is re-planned from where it did land."""
+    graph: dict = {}
+    start = read_state()
+    graph[start] = {}
+    presses = 0
+    while presses < limit:
+        here = read_state()
+        todo = [s for s in graph if any(k not in graph[s] for k in keys)]
+        if not todo:
+            break
+        # nearest unexplored state (BFS length), preferring where we stand
+        best = None
+        for s in todo:
+            path = bfs(graph, here, s)
+            if path is not None and (best is None or len(path) < len(best[1])):
+                best = (s, path)
+        if best is None:
+            break
+        target, path = best
+        for k in path:
+            press(k)
+            presses += 1
+        now = read_state()
+        if now != target:                    # a dropped or odd press: look again from here
+            graph.setdefault(now, {})
+            continue
+        key = next(k for k in keys if k not in graph[target])
+        press(key)
+        presses += 1
+        new = read_state()
+        graph[target][key] = new
+        graph.setdefault(new, {})
+    return graph
+
+
+def encode_graph(graph: dict) -> dict:
+    """{ "page:x,y": {key: "page:x,y"} } for profile.json."""
+    f = lambda s: f"{s[0]}:{s[1]},{s[2]}"  # noqa: E731
+    return {f(s): {k: f(n) for k, n in e.items()} for s, e in sorted(graph.items())}
+
+
+def decode_graph(raw: dict) -> dict:
+    def g(t: str):
+        p, xy = t.split(":")
+        x, y = xy.split(",")
+        return int(p), int(x), int(y)
+    return {g(s): {k: g(n) for k, n in e.items()} for s, e in raw.items()}
+
+
+# -- RAM ----------------------------------------------------------------------------------------------------
+class _Drv:
+    def __init__(self, c: EmuClient, out: Found):
+        self.c, self.out = c, out
+        self.gm = out.symbols["gMain"].addr
+        self.cursor = 0
+        self.page = 0
+
+    def tap(self, key: str, wait: int = UI_WAIT) -> None:
+        self.c.press([KeyPress(keys=(key,), hold=4, release=20)])
+        self.c.advance(wait)
+
+    def cb2(self) -> int:
+        return struct.unpack_from("<I", self.c.read(self.gm, 8), 4)[0]
+
+    def xy(self) -> tuple[int, int]:
+        return struct.unpack("<HH", self.c.read(self.cursor, 4))
+
+    def state(self) -> tuple[int, int, int]:
+        x, y = self.xy()
+        return self.c.read(self.page, 1)[0], x, y
+
+    def snap(self) -> bytes:
+        sn = snapshot(self.c, EWRAM_IWRAM)
+        return sn[EWRAM[0]] + sn[0x03000000]
+
+
+def _addr(off: int) -> int:
+    return EWRAM[0] + off if off < EWRAM[1] else 0x03000000 + off - EWRAM[1]
+
+
+def step_naming_screen(c: EmuClient, out: Found, rom: RomImage | None) -> bool:
+    missing = [n for n in NEEDS if n not in out.symbols]
+    if "overworld" not in out.mode_signatures:
+        missing.append("mode_signatures.overworld")
+    if rom is None:
+        missing.append("a ROM")
+    if missing:
+        out.pending["naming_screen"] = f"needs {', '.join(missing)} (run the earlier discovery steps); pressed nothing"
+        return False
+    d = _Drv(c, out)
+    known = {v for k, v in out.mode_signatures.items() if k != "naming_screen"}
+    cb2 = d.cb2()
+    data = rom.bytes_at(ROM_BASE, len(rom))
+    pages = find_keyboard_pages(data)
+    if cb2 in known or len(pages) != 3:
+        out.pending["naming_screen"] = (
+            "the naming keyboard is not open (callback2 is a known screen) or its ROM grids were not found "
+            f"({sorted(pages)}); open it (answer yes to a nickname prompt) and run again; pressed nothing")
+        return False
+    out.pending.pop("naming_screen", None)
+    notes: dict = {}
+    lay = out.layouts.setdefault("NamingScreen", {})
+    ok = _drive(c, out, d, data, pages, lay, notes)
+    lay["evidence"] = notes
+    return ok
+
+
+def _cycle_cands(d: _Drv, fwd: str, back: str, delta: int = 1) -> set[int]:
+    cand: set[int] | None = None
+    for _ in range(2):
+        d.c.advance(60)
+        a0 = d.snap()
+        d.c.advance(60)
+        a1 = d.snap()
+        d.tap(fwd, 70)
+        b0 = d.snap()
+        d.c.advance(60)
+        b1 = d.snap()
+        d.tap(back, 70)
+        c0 = d.snap()
+        cur = {i for i in range(len(a0)) if a0[i] == a1[i] == c0[i] and b0[i] == b1[i] and b0[i] == (a0[i] + delta) & 0xFF}
+        cand = cur if cand is None else cand & cur
+    return cand or set()
+
+
+PARK = (("Left", "Left", "Left", "Up", "Up"), ("Down",), ("Down",))
+
+
+def _park(d: _Drv, attempt: int) -> None:
+    """Move the cursor toward the middle of a letter page so a press and its reverse are plain +-1 steps. The cursor
+    bytes are not known yet, so this is blind (Left/Up/Down are only cursor moves) and tried again, shifted by a row,
+    when the cycle finds no x,y pair."""
+    for key in PARK[attempt]:
+        d.tap(key, 40)
+
+
+def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, pages: dict, lay: dict, notes: dict) -> bool:
+    sig = d.cb2()
+    out.mode_signatures["naming_screen"] = sig
+    notes["naming_screen"] = f"callback2 0x{sig:08X}, not a known screen, with the ROM keyboard grids found"
+    grids = {n: grid_at(data, a) for n, a in pages.items()}
+    lay["grids"] = {n: ["".join(r) for r in g] for n, g in grids.items()}
+    lay["grid_addr"] = pages
+    # cursor x / y: u16 cells that follow Right/Left and Down/Up (from a cell away from the wrap edges)
+    pairs: list[int] = []
+    xs = ys = set()
+    for attempt in range(len(PARK)):
+        _park(d, attempt)
+        xs = _cycle_cands(d, "Right", "Left")
+        ys = _cycle_cands(d, "Down", "Up")
+        pairs = sorted(_addr(a) for a in xs if _addr(a) % 2 == 0 and (a + 2) in ys and a + 1 not in xs)
+        if pairs:
+            break
+    if not pairs:
+        out.pending["sNamingCursor"] = f"{len(xs)} bytes follow Right/Left, {len(ys)} follow Down/Up: no x,y pair 2 apart"
+        return False
+    cur = pairs[0]
+    d.cursor = cur
+    out.add("sNamingCursor", cur, 4, f"u16 x at +0, y at +2: follow Right/Left and Down/Up by 1 (2 cycles), steady when idle; "
+            f"lowest of {len(pairs)} pair(s)")
+    # the name buffer: type the character under the cursor, find the 0xFF -> code byte, delete it
+    before = d.snap()
+    d.tap("A", 60)
+    after = d.snap()
+    d.tap("B", 60)
+    again = d.snap()
+    typed = [i for i in range(len(before)) if before[i] == 0xFF and after[i] not in (0xFF, 0) and again[i] == 0xFF
+             and after[i + 1:i + 2] == b"\xff"]
+    if len(typed) != 1:
+        out.pending["sNamingScreen"] = f"{len(typed)} bytes went 0xFF -> a character -> 0xFF when A then B were pressed under the cursor"
+        return False
+    buf = _addr(typed[0])
+    # the heap struct: pointer variables whose value is a little below the buffer
+    ptrs = []
+    sn = snapshot(c, EWRAM_IWRAM)
+    for base, blob in sn.items():
+        for i in range(0, len(blob) - 3, 4):
+            v = struct.unpack_from("<I", blob, i)[0]
+            if v % 4 == 0 and EWRAM[0] <= v < EWRAM[0] + EWRAM[1] and 0 <= buf - v < BUF_SPAN:
+                ptrs.append((base + i, v))
+    structs = sorted({v for _, v in ptrs}, reverse=True)      # the block holding the buffer starts closest below it
+    # the page byte: three distinct steady values over the three Select presses, back to the first
+    series = []
+    for i in range(4):
+        d.c.advance(60)
+        a = d.snap()
+        d.c.advance(60)
+        series.append((a, d.snap()))
+        if i < 3:
+            d.tap("Select", 80)
+    n = len(series[0][0])
+    page_cands = [i for i in range(n) if all(a[i] == b[i] for a, b in series)
+                  and len({series[0][0][i], series[1][0][i], series[2][0][i]}) == 3 and series[3][0][i] == series[0][0][i]]
+    best = None
+    for v in structs:
+        inside = [_addr(i) for i in page_cands if v <= _addr(i) < v + BUF_SPAN]
+        if len(inside) == 1:
+            best = (v, inside[0])
+            break
+    if best is None:
+        out.pending["sNamingScreen"] = (f"no struct below the name buffer 0x{buf:08X} (candidates "
+                                        f"{[hex(v) for v in structs]}) holds a byte that cycles over three Select presses")
+        return False
+    p0, page = best
+    aliases = sorted(a for a, v in ptrs if v == p0)
+    d.page = page
+    out.add("sNamingScreen", aliases[0], 4,
+            f"pointer to the keyboard's heap struct 0x{p0:08X} (aliases {[hex(a) for a in aliases]}): the name buffer "
+            f"+0x{buf - p0:X} went 0xFF -> character -> 0xFF on A then B; the page byte +0x{page - p0:X} cycled over Select")
+    lay["buffer_off"], lay["page_off"], lay["aliases"] = buf - p0, page - p0, aliases
+    # the max length: a ROM template struct pointed to from the heap struct: {copyExisting, maxChars, ...}
+    raw = c.read(p0, BUF_SPAN)
+    tmpl = []
+    for i in range(0, len(raw) - 3, 4):
+        v = struct.unpack_from("<I", raw, i)[0]
+        if ROM_RANGE[0] <= v < ROM_RANGE[1]:
+            t = rom_bytes(data, v, 6)
+            if t and t[0] <= 1 and 1 <= t[1] <= 16 and t[4] <= 2:
+                tmpl.append((i, t[1]))
+    if len(tmpl) != 1:
+        out.pending["NamingScreen.max_chars"] = f"{len(tmpl)} ROM template pointers in the struct (need one)"
+        return False
+    lay["template_off"], max_chars = tmpl[0]
+    # the cursor graph
+    graph = explore(d.state, lambda k: d.tap(k, 50))
+    # START: which button it selects (never pressed A on it)
+    home = d.state()
+    d.tap("Start", 60)
+    for _ in range(4):                       # the cursor jumps to OK a moment later; a dropped press is repeated once
+        if d.state() != home:
+            break
+        d.c.advance(30)
+    if d.state() == home:
+        d.tap("Start", 60)
+    ok_cell = d.state()
+    if ok_cell[1:] == home[1:]:
+        out.pending["NamingScreen.start_cell"] = "START did not move the cursor to a button"
+        return False
+    graph[home]["Start"] = ok_cell
+    graph.setdefault(ok_cell, {})
+    path = bfs(graph, ok_cell, home)
+    if path is None:
+        d.tap("Left", 50)
+        path = bfs(graph, d.state(), home) or []
+    for k in path:
+        d.tap(k, 50)
+    # page byte value -> ROM grid, by typing the first cell of each page
+    values: dict[str, int] = {}
+    for s in sorted({s for s in graph}):
+        if (s[1], s[2]) != (0, 0) or s[0] in values.values():
+            continue
+        cur_state = d.state()
+        route = bfs(graph, cur_state, s)
+        if route is None:
+            continue
+        for k in route:
+            d.tap(k, 50)
+        before = d.c.read(p0 + lay["buffer_off"], 1)[0]
+        d.tap("A", 60)
+        ch = d.c.read(p0 + lay["buffer_off"], 1)[0]
+        d.tap("B", 60)
+        text = decode_text(bytes([ch, 0xFF])) if before == 0xFF else ""
+        name = next((n for n, f in PAGE_FIRST.items() if f == text), None)
+        if name is not None and d.c.read(p0 + lay["buffer_off"], 1)[0] == 0xFF:
+            values[name] = s[0]
+    if sorted(values) != sorted(PAGE_NAMES):
+        out.pending["NamingScreen.pages"] = f"page values by typed character: {values} (need lower, upper and symbols)"
+        return False
+    lay["pages"] = values
+    lay["max_chars"] = max_chars
+    lay["moves"] = encode_graph(graph)
+    lay["start_cell"] = f"{ok_cell[0]}:{ok_cell[1]},{ok_cell[2]}"
+    lay["cols"], lay["rows"] = COLS, ROWS
+    notes["cursor"] = (f"u16 x/y at 0x{cur:08X}; {len(graph)} cells explored with Left/Right/Up/Down/Select; the keyboard "
+                       "wraps, the button column (x = 8) is shorter, and a page switch lands on a clamped cell")
+    notes["buffer"] = f"name buffer = struct + 0x{lay['buffer_off']:X}; page byte = struct + 0x{lay['page_off']:X}; typed 1 char per page then B"
+    notes["max_chars"] = f"ROM template at struct + 0x{lay['template_off']:X}: byte 1 = {max_chars}"
+    notes["start"] = f"START moves the cursor to cell {ok_cell} (the OK button); A was never pressed on it"
+    return True
+
+
+def rom_bytes(data: bytes, addr: int, n: int) -> bytes | None:
+    o = addr - ROM_BASE
+    return data[o:o + n] if 0 <= o <= len(data) - n else None

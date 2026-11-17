@@ -96,6 +96,22 @@ def _recorder():
     return rec
 
 
+def _theme() -> str | None:
+    from pipeline.run.context import active_run, nickname_theme
+
+    run = active_run()
+    try:
+        return nickname_theme(run.dir) if run else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _with_theme(out: dict) -> dict:
+    out = dict(out)
+    out["theme"] = _theme() or "none set: pick a name that suits the Pokemon"
+    return out
+
+
 def _graveyard_ref():
     """rules.pc.graveyard_box of the active run ("last" without one)."""
     eng = getattr(_ctx.get("recorder"), "engine", None)
@@ -280,6 +296,13 @@ def unbench(box: int | str, box_slot: int, reason: str | None = None) -> dict:
     """[act] Take a benched Pokemon (PC `box`, slot `box_slot`) back into the party once the level cap has risen to or above its level; a `pc_withdraw` event with why=unbench. Refused (rule_blocked) while it is still over the cap, for a dead one or anything in the graveyard box. Same presses as pc_withdraw."""
     args = {"box": box, "box_slot": box_slot, "reason": reason}
     return _play("unbench", args, lambda: _guard(lambda: _get_ctx()[2].unbench(box, box_slot)))
+
+
+@mcp.tool()
+def nickname(name: str, reason: str | None = None) -> dict:
+    """[act] Type `name` on the open naming keyboard and confirm it (answer yes to the game's "Give a nickname to the captured X?" prompt with answer_prompt first). The keyboard's character grids come from the ROM; every cursor move is read back from RAM (a dropped press is re-planned), A is pressed only on the target cell, and the name buffer is checked after every letter (a wrong one is deleted and retyped); then START and A on OK. Refuses before pressing: failed/not_on_keyboard, unsupported_character (the result lists the keyboard), too_long (the screen's limit, at most 10 stored), name_taken or rule_blocked (nicknames are unique across the ledger, party, PC and the fallen). Done/named records a `nickname` event; the result carries the run's naming `theme` (guidance, not checked). Optional `reason` is recorded as a decision event."""
+    args = {"name": name, "reason": reason}
+    return _play("nickname", args, lambda: _guard(lambda: _with_theme(_get_ctx()[2].nickname(name))))
 
 
 @mcp.tool()
@@ -492,5 +515,8 @@ if __name__ == "__main__":
 
 @mcp.tool()
 def help(topic: str | None = None) -> dict:
-    """[look] The playing guide: tools by group (look, act, speak) and the habits. With `topic` (items, team, pc, encounters, bosses, rules) it says which tool answers what. Read-only, not recorded."""
-    return help_info(topic)
+    """[look] The playing guide: tools by group (look, act, speak) and the habits. With `topic` (items, team, pc, nicknames, encounters, bosses, rules) it says which tool answers what. Read-only, not recorded."""
+    out = help_info(topic)
+    if topic == "nicknames" and "error" not in out:
+        out = {**out, "theme": _theme() or "none set: pick a name that suits the Pokemon", "unique": "no two Pokemon in a run share a name"}
+    return out
