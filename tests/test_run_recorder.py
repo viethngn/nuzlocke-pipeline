@@ -4,6 +4,7 @@ from types import SimpleNamespace as NS
 import pytest
 
 from pipeline.run.context import RunRef
+from pipeline.run.events import EventLog
 from pipeline.run.recorder import Recorder
 
 BOSSES = {"segments": [{"cap": 15}, {"cap": 20}]}
@@ -292,3 +293,15 @@ def test_state_survives_restart(tmp_path):
     assert types(d).count("battle_start") == 1
     dec = [e for e in events(d) if e["type"] == "decision"][-1]
     assert dec["data"]["context"]["preview"] == prev
+
+
+def test_recorder_resyncs_after_another_writer_appended(tmp_path):
+    rec, d = make(tmp_path, [st(), st(map_=(0, 16)), st(map_=(0, 16)), st(map_=(0, 16))])
+    rec.around("walk_to", {}, lambda: {"status": "done"})
+    other = EventLog(d / "events.jsonl")
+    other.append("map_enter", {"from": [0, 16], "to": [0, 20], "first_visit": True}, source="tracker")
+    other.append("battle_start", {"kind": "wild"}, source="tracker")
+    rec.around("walk_to", {}, lambda: {"status": "done"})
+    assert rec._open_battle is not None and (0, 20) in rec._visited
+    ids = [e["id"] for e in events(d)]
+    assert ids == sorted(set(ids))

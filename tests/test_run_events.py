@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from pipeline.run.events import EventLog, RunLocked
+from pipeline.run.events import EventLog
 from pipeline.run.state import snapshot_from, write_state
 
 
@@ -22,25 +22,56 @@ def test_ids_monotonic_across_reopen(tmp_path):
     assert ev["segment"] == 0 and ev["chapter"] is None and ev["stream_safe"] is True
 
 
-def _hold(path, ready, release):
-    with EventLog(path).open():
-        ready.set()
-        release.wait(10)
+def _writer(path, n, tag):
+    log = EventLog(path)
+    for i in range(n):
+        log.append("x", {"tag": tag, "i": i})
 
 
-def test_lock_prevents_concurrent_writers(tmp_path):
+def _assert_ids_dense(p, total):
+    ids = [json.loads(x)["id"] for x in p.read_text().splitlines()]
+    assert ids == [f"e{i:06d}" for i in range(1, total + 1)]
+
+
+def test_two_instances_interleave_without_gaps(tmp_path):
     p = tmp_path / "events.jsonl"
-    ready, release = multiprocessing.Event(), multiprocessing.Event()
-    proc = multiprocessing.Process(target=_hold, args=(p, ready, release))
-    proc.start()
-    try:
-        assert ready.wait(10)
-        with pytest.raises(RunLocked):
-            EventLog(p).open()
-    finally:
-        release.set()
-        proc.join()
-    EventLog(p).open().close()
+    a, b = EventLog(p).open(), EventLog(p).open()
+    for i in range(10):
+        a.append("x", {"i": i})
+        b.append("y", {"i": i})
+    _assert_ids_dense(p, 20)
+    assert a.next_id() == "e000021"
+
+
+def test_two_processes_append_interleaved(tmp_path):
+    p = tmp_path / "events.jsonl"
+    procs = [multiprocessing.Process(target=_writer, args=(p, 40, t)) for t in "ab"]
+    for pr in procs:
+        pr.start()
+    _writer(p, 40, "main")
+    for pr in procs:
+        pr.join(30)
+        assert pr.exitcode == 0
+    _assert_ids_dense(p, 120)
+
+
+def test_append_repairs_torn_line_from_other_writer(tmp_path):
+    p = tmp_path / "events.jsonl"
+    log = EventLog(p).open()
+    log.append("a", {})
+    with open(p, "a") as f:
+        f.write('{"id": "e000002", "ty')
+    assert log.append("b", {}) == "e000002"
+    _assert_ids_dense(p, 2)
+
+
+def test_last_id_reads_tail_of_large_file(tmp_path):
+    p = tmp_path / "events.jsonl"
+    log = EventLog(p).open()
+    for i in range(300):
+        log.append("x", {"pad": "z" * 200, "i": i})
+    assert EventLog(p).last_id() == "e000300"
+    assert EventLog(p).append("x", {}) == "e000301"
 
 
 def test_torn_last_line(tmp_path):

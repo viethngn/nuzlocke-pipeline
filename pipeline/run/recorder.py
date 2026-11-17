@@ -11,7 +11,7 @@ import json
 import re
 from pathlib import Path
 
-from pipeline.run.events import EventLog, RunLocked
+from pipeline.run.events import EventLog
 from pipeline.run.state import snapshot_from, write_state
 from pipeline.battle.screen import read_screen
 from pipeline.state.reader import read_state
@@ -65,14 +65,15 @@ class Recorder:
         self._open_battle: str | None = None   # id of the battle_start with no battle_end yet
         self._seeded_start = False             # the log already has a goal_start (its map is in _visited)
         self.last_state = None
+        self._seen_id: str | None = None       # last event id this recorder's derived state covers
 
     # -- plumbing -------------------------------------------------------------------------------
     def _open(self) -> EventLog:
         if self.log is None:
             self.log = EventLog(self.run.dir / "events.jsonl")
         self.log.open()
-        if self._visited is None:
-            self._rebuild()
+        if self._visited is None or self.log.last_id() != self._seen_id:
+            self._rebuild()  # first use, or another writer (e.g. `nuz recover`) appended since we last looked
         return self.log
 
     def _rebuild(self) -> None:
@@ -97,6 +98,7 @@ class Recorder:
             elif t == "turn" and open_battle and data.get("preview_after"):
                 preview = data["preview_after"]
         self._visited, self._open_battle, self._seeded_start = visited, open_battle, seeded
+        self._seen_id = self.log.last_id()
         if preview is not None:
             self._preview = preview
 
@@ -123,6 +125,10 @@ class Recorder:
             except Exception:  # noqa: BLE001 - a save failure must not lose the event
                 extra["save"] = None
         eid = log.append(type, data, source=source, **{k: v for k, v in extra.items() if v is not None})
+        if self._seen_id is not None and int(eid[1:]) != int(self._seen_id[1:]) + 1:
+            self._seen_id = None  # someone else appended in between: re-derive on the next call
+        else:
+            self._seen_id = eid
         if ids is not None:
             ids.append(eid)
         return eid
@@ -167,10 +173,7 @@ class Recorder:
     def around(self, tool: str, args: dict, call) -> dict:
         if self.run is None:
             return {"status": "failed", "reason": "no_run", "hint": "no active run: start one with ./start.sh <rom-id> [run-id]; nothing was pressed"}
-        try:
-            self._open()
-        except RunLocked as e:
-            return {"status": "failed", "reason": "run_locked", "hint": f"{e}; nothing was pressed"}
+        self._open()
         ids: list[str] = []
         err = None
         before = self._read()
@@ -237,10 +240,7 @@ class Recorder:
     def narrate(self, text: str, mood: str | None = None) -> dict:
         if self.run is None:
             return {"status": "failed", "reason": "no_run", "hint": "no active run"}
-        try:
-            self._open()
-        except RunLocked as e:
-            return {"status": "failed", "reason": "run_locked", "hint": str(e)}
+        self._open()
         try:
             st = self._read()
             data = {"text": text}
