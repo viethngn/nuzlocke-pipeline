@@ -184,6 +184,46 @@ Six read-only lookup tools (not recorded; they work without an emulator or a run
 
 `uv run nuz extract <rom-id>` writes `extracted/species.json` (types, base stats, abilities, catch rate, family, evolutions) and `extracted/items.json` (`price`, `pocket`, `description`, `hold_effect`, `hold_param`, `battle_usage`, `effect`, `effect_source`, `sources`). Item effects are derived, not hand-typed: the item struct fields are located by anchors (Poké Ball price and pocket, Potion heals 20, a hold effect in the known enum), and `effect` is decoded from the battle usage, the hold parameter and the description; `effect_source` names which of them each field came from (e.g. `heal_hp: battle_usage+hold_param`).
 
+## Bag, team and PC
+
+Three read-only lookup tools (group `[look]`, never recorded, they need the emulator and answer `{error: "no emulator"}`
+without it):
+
+- `bag(pocket=None)`: pockets by name, each item with its quantity and a one-line effect from `items.json` ("heals 20 HP",
+  "teaches Surf"; an HM also says whether the badge for field use is owned). Pockets that are not discovered are listed
+  under `not_discovered`.
+- `team()`: every party slot in full: types, level, EXP to the next level, HP, status, nature, ability (from the species'
+  ability slot, hidden ability included), held item with its effect, moves (type, category, power, accuracy, PP and max PP
+  with PP Ups), stats, IVs, EVs, shiny, and the Nuzlocke standing from the run ledger (dead, over the level cap, how and
+  where it was obtained).
+- `pc(box=None)`: the current box, every box's name and Pokémon, and which box is the graveyard (rules.yaml
+  `pc.graveyard_box`: `last` by default, a 1-based number or a box name). `box` returns one box with every field.
+
+`item_info` and `find_item` add `in_bag` (the quantity carried, 0 when none) from the same bag read.
+
+**Pockets.** The bag is read from SaveBlock1 through the game's pocket table (`gBagPockets`, one pointer plus capacity per
+pocket), which the `bag` discovery step finds. A pocket is named by what it holds; a pocket that has never held an item is
+named from the table's enum order and is stored with `named_by: enum order` and `unverified: true`, and `bag()` repeats
+that flag per pocket. Put an item in it and re-run `nuz discover <rom-id> --only bag` to confirm the name.
+
+**PC storage.** `gPokemonStoragePtr` and the `Storage` layout (boxes, slots per box, slot size) are found by the `storage`
+discovery step from the box names. A boxed Pokémon has no level, HP or stats in RAM, so they are computed from its EXP and
+the species' growth rate (`growth_rate` in `species.json`), base stats, IVs, EVs and nature, and checked against the party.
+Boxed Pokémon are at full HP, as the game heals them on withdrawal.
+
+**state.json.** After each recorded call the run's `state.json` carries `bag` (pocket to `[name, qty]`), `team` (compact:
+nickname, species, level, HP, status, dead) and `pc` (`current_box`, `counts` per box, `graveyard`). A block that cannot be
+read keeps its previous value and never adds an error to a tool result.
+
+**The guide.** The server's `instructions` list every tool by group (look, act, speak) with the habits (check `team` and
+`bag` before decisions, `area_info` before an encounter, `boss_info` before a boss); `help()` returns the same as JSON and
+`help("items")`, `help("team")`, `help("pc")`, `help("encounters")`, `help("bosses")`, `help("rules")` say which tool
+answers what. `tests/test_guide.py` fails if a tool is missing from the guide.
+
+**Doctor.** `uv run nuz doctor <rom-id> [--json]` lists, per MCP tool, the profile symbols, layouts, signatures and tables
+it needs, which are missing or unverified, and the `nuz discover <rom-id> --only <step>` that fixes each and the game moment
+to run it at. It always exits 0. `bag` and `storage` are pure RAM reads and run in the default `nuz discover`.
+
 ## Tests
 
 `uv run pytest` runs the offline suite. `uv run pytest -m live` needs mGBA running with the
