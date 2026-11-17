@@ -160,3 +160,5 @@ from pipeline.rom.extract.world_graph import step_world_graph  # noqa: E402
 STEPS["world_graph"] = Step(step_world_graph, deps=["maps"])
 from pipeline.rom.extract.places import step_places  # noqa: E402
 STEPS["places"] = Step(step_places, deps=["maps", "scripts"])
+from pipeline.rom.extract.reach import step_reach  # noqa: E402
+STEPS["reach"] = Step(step_reach, deps=["world_graph", "story"])

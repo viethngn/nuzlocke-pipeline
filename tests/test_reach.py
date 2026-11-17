@@ -1,0 +1,170 @@
+"""Reach-based area order and method opening (pipeline/world/reach.py)."""
+import json
+
+import pytest
+
+from pipeline.paths import rom_dir
+from pipeline.world.graph import Graph
+from pipeline.world.reach import apply_reach, compute_reach
+
+SEAGLASS = "seaglass-3.0-b9f4d332"
+ROM_FILE = rom_dir(SEAGLASS) / "rom" / "Pokemon Seaglass V3.0.gba"
+EXT = rom_dir(SEAGLASS) / "extracted"
+needs_rom = pytest.mark.skipif(not ROM_FILE.exists(), reason="Seaglass ROM not present")
+needs_ext = pytest.mark.skipif(not (EXT / "areas.json").exists(), reason="extracted json not present")
+
+SEGMENTS = [{"index": i, "id": f"s{i}", "cap": 10 + 5 * i} for i in range(8)]
+
+
+def node(nid, kind="land"):
+    return {"id": nid, "map": nid.split(":")[0], "tiles_count": 5, "kind": kind, "sample_tile": [0, 0]}
+
+
+def edge(a, b, kind="warp", gate=None):
+    return {"from": a, "to": b, "kind": kind, "gate": gate, "at": [0, 0], "map": a.split(":")[0]}
+
+
+def hm_event(m, move, item, name):
+    return {"type": "gift_item", "map": m, "item": item, "item_name": name, "tm_move_name": move}
+
+
+def area(aid, maps, level_seg=0, methods=()):
+    enc = {m: {"slots": [{"species": 1, "species_name": "X", "min": 5, "max": 5}], "available_from_segment": level_seg}
+           for m in methods}
+    return {"id": aid, "name": aid, "mapsec": 1, "maps": maps, "first_segment": level_seg,
+            "first_segment_basis": "land", "first_segment_level": 5, "encounters": enc,
+            "by_map": {maps[0]: {m: {"slots": enc[m]["slots"]} for m in methods}}}
+
+
+def world():
+    """town(1.0) -free- route(1.1); sea(1.2) reached from the route by surf; island(1.3) is on the sea;
+    cave(1.4) behind a cut tree; ship(1.5) and nowhere(1.6) have no path; the HMs sit in the town (Cut)
+    and the route (Surf)."""
+    nodes = [node("1.0:0"), node("1.1:0"), node("1.2:0", "water"), node("1.3:0"), node("1.4:0"),
+             node("1.4:1"), node("1.5:0"), node("1.6:0")]
+    edges = [edge("1.0:0", "1.1:0"), edge("1.1:0", "1.0:0"),
+             edge("1.1:0", "1.2:0", "gate", "surf"), edge("1.2:0", "1.1:0", "gate", None),
+             edge("1.2:0", "1.3:0", "gate", None), edge("1.3:0", "1.2:0", "gate", "surf"),
+             edge("1.1:0", "1.4:0", "gate", "cut"), edge("1.4:0", "1.1:0", "gate", "cut"),
+             edge("1.4:0", "1.4:1", "gate", "flag_clear:900")]
+    events = [hm_event("1.0", "Cut", 100, "Hm01"), hm_event("1.1", "Surf", 101, "Hm03"),
+              {"type": "gift_item", "map": "1.3", "item": 102, "item_name": "Old Rod"}]
+    return Graph(nodes=nodes, edges=edges), events
+
+
+def test_surf_area_gets_the_surf_segment():
+    g, ev = world()
+    r = compute_reach(g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5})
+    assert r.map_seg["1.0"] == 0 and r.map_seg["1.1"] == 0
+    assert r.map_seg["1.2"] == 5 and r.map_seg["1.3"] == 5      # surf: badge 5, Hm03 found at segment 0
+    assert r.map_seg["1.4"] == 1                                 # cut: badge 1
+    assert r.map_seg["1.4"] == r.node_seg["1.4:1"]               # flag_clear is open
+    assert "1.5" not in r.map_seg and "1.6" not in r.map_seg
+
+
+def test_cut_edge_into_water_still_needs_surf():
+    g, ev = world()
+    g.nodes.append(node("1.7:0", "water"))
+    g.edges.append(edge("1.1:0", "1.7:0", "gate", "cut"))
+    r = compute_reach(g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5})
+    assert r.map_seg["1.7"] == 5
+
+
+def test_item_behind_a_gate_delays_the_move():
+    g, _ = world()
+    ev = [hm_event("1.3", "Surf", 101, "Hm03")]                  # Hm03 on the island: surf is needed to reach it
+    r = compute_reach(g, ev, SEGMENTS, {"1.0:0"}, {"Surf": 5})
+    assert "1.3" not in r.map_seg and r.usable_seg["Surf"] is None
+
+
+def test_apply_reach_areas_and_methods():
+    g, ev = world()
+    areas = [area("town", ["1.0"]), area("route", ["1.1", "1.2"], methods=["land", "water", "rock_smash"]),
+             area("sea", ["1.2"], methods=["water"]), area("isle", ["1.3"], level_seg=2, methods=["old_rod"]),
+             area("lost", ["1.5"], level_seg=3, methods=["land"])]
+    ev.append(hm_event("1.1", "Rock Smash", 103, "Hm06"))
+    out = apply_reach(areas, g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5, "Rock Smash": 3},
+                      rods={"old_rod": "Old Rod"})
+    by = {a["id"]: a for a in areas}
+    assert by["town"]["first_segment_reach"] == 0 and by["town"]["segment_basis"] == "reach"
+    assert by["sea"]["first_segment_reach"] == 5
+    assert by["route"]["encounters"]["water"]["opens_segment_reach"] == 5      # the water node touches the area at 5
+    assert by["route"]["encounters"]["land"]["opens_segment_reach"] == 0
+    assert by["route"]["encounters"]["rock_smash"]["opens_segment_reach"] == 3
+    assert by["route"]["by_map"]["1.1"]["water"]["opens_segment_reach"] is None   # no water on that map
+    # the rod is given on the island, reachable at 5
+    assert by["isle"]["encounters"]["old_rod"]["opens_segment_reach"] == 5
+    # no path even with every gate open: the level estimate stays and the area is listed
+    assert by["lost"]["first_segment_reach"] is None and by["lost"]["segment_basis"] == "levels"
+    assert out["on_levels"] == ["lost"]
+    assert by["town"]["order_reach"] < by["sea"]["order_reach"]
+    assert by["lost"]["order_reach"] > by["town"]["order_reach"]
+
+
+def test_rod_not_given_anywhere_stays_unknown():
+    g, ev = world()
+    ev = ev[:2]
+    areas = [area("isle", ["1.3"], methods=["old_rod"])]
+    apply_reach(areas, g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5}, rods={"old_rod": "Old Rod"})
+    assert areas[0]["encounters"]["old_rod"]["opens_segment_reach"] is None
+
+
+@needs_ext
+def test_seaglass_extracted_reach_fields():
+    areas = {a["id"]: a for a in json.loads((EXT / "areas.json").read_text())["areas"]}
+    for aid in ("route-101", "route-102"):
+        assert areas[aid]["first_segment_reach"] == 0 and areas[aid]["segment_basis"] == "reach"
+    for aid in ("dewford-town", "pacifidlog-town"):                 # D-089: not reachable at segment 0
+        assert areas[aid]["first_segment_reach"] != 0
+    assert areas["route-104"]["encounters"]["water"]["opens_segment_reach"] >= 5
+
+
+@needs_rom
+def test_seaglass_reach_from_the_rom():
+    from pipeline.world.graph import Graph as G
+    g = G.from_json(json.loads((EXT / "world_graph.json").read_text()))
+    assert g.nodes and g.edges
+
+
+def test_story_edge_only_area_is_max_of_reach_and_levels():
+    g, ev = world()
+    g.nodes.append(node("1.8:0"))
+    g.edges.append(edge("1.0:0", "1.8:0", "script_warp", "story"))
+    areas = [area("harbor", ["1.8"], level_seg=3, methods=["land"]), area("early", ["1.8"], level_seg=0, methods=["land"])]
+    apply_reach(areas, g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5})
+    assert (areas[0]["first_segment_reach"], areas[0]["segment_basis"]) == (3, "reach+levels")
+    assert (areas[1]["first_segment_reach"], areas[1]["segment_basis"]) == (0, "reach+levels")
+    assert areas[0]["encounters"]["land"]["opens_segment_reach"] == 3
+    assert areas[0]["encounters"]["land"]["opens_basis"] == "reach+levels"
+
+
+def test_story_shortcut_beats_a_late_free_route():
+    g, ev = world()           # the island 1.3 is surf-only (segment 5) in the free pass
+    g.edges.append(edge("1.0:0", "1.3:0", "script_warp", "story"))
+    areas = [area("isle", ["1.3"], level_seg=1)]
+    apply_reach(areas, g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5})
+    assert (areas[0]["first_segment_reach"], areas[0]["segment_basis"]) == (1, "reach+levels")
+    areas = [area("isle", ["1.3"], level_seg=7)]
+    apply_reach(areas, g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5})
+    assert (areas[0]["first_segment_reach"], areas[0]["segment_basis"]) == (5, "reach")
+
+
+def test_free_pass_closes_flag_clear():
+    g, ev = world()
+    r = compute_reach(g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5}, story=False)
+    assert "1.4:1" not in r.node_seg
+
+
+def test_segment_conflict_when_reach_is_two_later_through_a_gate():
+    g, ev = world()
+    areas = [area("sea", ["1.2"], level_seg=0, methods=["water"]), area("isle", ["1.3"], level_seg=4),
+             area("cave", ["1.4"], level_seg=0), area("town", ["1.0"], level_seg=0)]
+    apply_reach(areas, g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5})
+    by = {a["id"]: a for a in areas}
+    c = by["sea"]["segment_conflict"]
+    assert (c["level"], c["reach"]) == (0, 5) and "Surf" in c["why"] and "transport" in c["why"]
+    assert by["sea"]["first_segment_reach"] == 5                       # the value is not changed
+    assert by["sea"]["encounters"]["water"]["segment_conflict"]["reach"] == 5
+    assert "segment_conflict" not in by["isle"]                          # 5 vs 4: less than 2 apart
+    assert "segment_conflict" not in by["cave"]                          # 1 vs 0
+    assert "segment_conflict" not in by["town"]
