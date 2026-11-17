@@ -38,6 +38,14 @@ class SavePolicy:
             old.unlink(missing_ok=True)
         return rel
 
+    def drop_goal(self, event_id: str) -> bool:
+        """Delete one goal's rolling save (a goal that changed nothing); trainer/milestone saves are never touched."""
+        path = self.saves / f"goal-{event_id}.ss0"
+        if not path.exists():
+            return False
+        path.unlink(missing_ok=True)
+        return True
+
     def before_trainer_battle(self, event_id: str) -> str | None:
         return self._save(f"battle-{event_id}.ss0")
 

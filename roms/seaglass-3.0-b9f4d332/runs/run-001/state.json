@@ -1,5 +1,5 @@
 {
- "frame": 4090570,
+ "frame": 4112448,
  "mode": "overworld",
  "map": [
   0,
@@ -8,8 +8,8 @@
  "area": "route-102",
  "area_name": "Route 102",
  "pos": [
-  23,
-  7
+  17,
+  10
  ],
  "party": [
   {
@@ -64,10 +64,10 @@
    "action": {
     "run": true
    },
-   "reason": "HP is 17/28 and the party is thin; flee"
+   "reason": "live check: flee, party is weak"
   },
   "status": "done"
  },
  "level_cap": 15,
- "last_event_id": "e000108"
+ "last_event_id": "e000213"
 }

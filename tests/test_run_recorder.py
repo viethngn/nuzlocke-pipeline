@@ -220,3 +220,75 @@ def test_battle_start_kind_and_save_hook(tmp_path, trainer, kind):
     assert bs["data"]["kind"] == kind
     assert ("battle_start", kind) in calls
     assert bs["data"].get("trainer") == "YOUNGSTER CALVIN"
+
+
+def test_wild_battle_during_walk_unknown_mode(tmp_path):
+    rec, d = make(tmp_path, [st(), st("unknown"), st("battle"), st("battle"), st(), st()])
+    rec._screen = lambda c, p: NS(is_trainer=False, mode="battle")
+    rec.around("walk_to", {}, lambda: {"status": "interrupted", "reason": "script_lock"})
+    rec.around("battle_turn", {"action": {"run": True}}, lambda: {
+        "status": "done", "reason": "battle_won", "new_events": [{"type": "battle_end", "outcome": "ran"}]})
+    t = types(d)
+    assert t.index("battle_start") < t.index("battle_end") and t.count("battle_start") == 1
+    bs = next(e for e in events(d) if e["type"] == "battle_start")
+    assert bs["data"]["kind"] == "wild" and bs["shot"] and "late" not in bs["data"]
+
+
+def test_battle_end_without_start_writes_late_start(tmp_path):
+    rec, d = make(tmp_path, [st("battle"), st()])
+    rec._screen = lambda c, p: NS(is_trainer=False, mode=None)
+    rec.around("battle_turn", {}, lambda: {"status": "done", "reason": "battle_won",
+                                           "new_events": [{"type": "battle_end", "outcome": "won"}]})
+    t = types(d)
+    assert t.index("battle_start") < t.index("battle_end")
+    assert events(d)[t.index("battle_start")]["data"]["late"] is True
+
+
+def test_failed_goal_without_change_drops_save(tmp_path):
+    rec, d = make(tmp_path, [st(), st()])
+    dropped = []
+    rec.saves = NS(checkpoint=lambda t, eid, kind=None: f"saves/goal-{eid}.ss0",
+                   drop_goal=lambda eid: dropped.append(eid) or True)
+    rec.around("walk_to", {}, lambda: {"status": "failed", "reason": "unreachable", "steps": 0})
+    ev = events(d)
+    assert dropped == ["e000001"] and ev[0]["save"] and ev[-1]["data"]["save_dropped"] is True
+    rec2, d2 = make(tmp_path / "b", [st(), st(xy=(2, 1))])
+    rec2.saves = NS(checkpoint=lambda t, eid, kind=None: "x", drop_goal=lambda eid: dropped.append("no") or True)
+    rec2.around("walk_to", {}, lambda: {"status": "failed", "reason": "blocked", "steps": 1})
+    assert "no" not in dropped and "save_dropped" not in events(d2)[-1]["data"]
+
+
+def test_savepolicy_drop_goal_only_goal(tmp_path):
+    from pipeline.run.saves import SavePolicy
+    sp = SavePolicy(NS(save_state=lambda p: open(p, "wb").write(b"s")), tmp_path)
+    sp.at_goal_start("e000001")
+    sp.before_trainer_battle("e000002")
+    assert sp.drop_goal("e000001") and not sp.drop_goal("e000002")
+    assert (tmp_path / "saves" / "battle-e000002.ss0").exists()
+
+
+def test_first_visit_false_for_start_map_and_restart_state(tmp_path):
+    rec, d = make(tmp_path, [st(), st(map_=(0, 16))])
+    rec.around("walk_to", {}, lambda: {"status": "done"})
+    rec.log.close()
+    rec2, _ = make(tmp_path, [st(map_=(0, 16)), st(map_=(0, 9))])
+    rec2.run = rec.run
+    rec2.around("walk_to", {}, lambda: {"status": "done"})
+    mes = [e for e in events(d) if e["type"] == "map_enter"]
+    assert [m["data"]["first_visit"] for m in mes] == [True, False]
+
+
+def test_state_survives_restart(tmp_path):
+    rec, d = make(tmp_path, [st(), st("battle", enemy=[mon(9)]), st("battle"), st("battle")])
+    rec._screen = lambda c, p: NS(is_trainer=False, mode="battle")
+    rec.around("walk_to", {}, lambda: {"status": "interrupted", "reason": "battle"})
+    prev = {"mine": [{"name": "Tackle"}]}
+    rec.around("battle_turn", {}, lambda: {"status": "done", "reason": "turn", "state_summary": prev})
+    rec.log.close()
+    rec2, _ = make(tmp_path, [st("battle"), st("battle")])
+    rec2.run = rec.run
+    rec2._screen = rec._screen
+    rec2.around("battle_turn", {"action": {"move": 0}, "reason": "go"}, lambda: {"status": "done", "reason": "turn"})
+    assert types(d).count("battle_start") == 1
+    dec = [e for e in events(d) if e["type"] == "decision"][-1]
+    assert dec["data"]["context"]["preview"] == prev
