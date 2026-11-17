@@ -299,6 +299,20 @@ def unbench(box: int | str, box_slot: int, reason: str | None = None) -> dict:
 
 
 @mcp.tool()
+def buy(item: str, qty: int = 1, reason: str | None = None) -> dict:
+    """[act] Buy `qty` (1-99) of `item` at a Pokemon Mart: travel to the nearest Mart if you are not in one, stand in front of a clerk, BUY, the item in the clerk's live list, the quantity, then YES only when the shop's prompt names the item and shows exactly quantity x the item's price. Money and the bag are read back (done/bought with `money`, `qty_in_bag`; records a `bought` event). Refuses before pressing: unknown_item, bad_quantity, not_enough_money, not_sold_here (no clerk of this Mart sells it in any shop variant, or it is not in the live list: lists grow with badges), rule_blocked for banned items. A prompt that differs is backed out (interrupted/price_mismatch, nothing spent). Seaglass has several shop variants per clerk: the live list is the truth. Optional `reason` is recorded as a decision event."""
+    args = {"item": item, "qty": qty, "reason": reason}
+    return _play("buy", args, lambda: _guard(lambda: _get_ctx()[2].buy(item, qty)))
+
+
+@mcp.tool()
+def sell(item: str, qty: int = 1, reason: str | None = None) -> dict:
+    """[act] Sell `qty` of `item` from the bag to a Mart clerk (SELL opens the bag in sell mode): YES only when the offer equals quantity x the item's price / the ROM's sell divisor (a quarter here). Money and the bag are read back (done/sold, records a `sold` event). Refuses before pressing: key items, HMs, items without a price (not_sellable), more than the bag holds (not_in_bag). Optional `reason` is recorded as a decision event."""
+    args = {"item": item, "qty": qty, "reason": reason}
+    return _play("sell", args, lambda: _guard(lambda: _get_ctx()[2].sell(item, qty)))
+
+
+@mcp.tool()
 def nickname(name: str, reason: str | None = None) -> dict:
     """[act] Type `name` on the open naming keyboard and confirm it (answer yes to the game's "Give a nickname to the captured X?" prompt with answer_prompt first). The keyboard's character grids come from the ROM; every cursor move is read back from RAM (a dropped press is re-planned), A is pressed only on the target cell, and the name buffer is checked after every letter (a wrong one is deleted and retyped); then START and A on OK. Refuses before pressing: failed/not_on_keyboard, unsupported_character (the result lists the keyboard), too_long (the screen's limit, at most 10 stored), name_taken or rule_blocked (nicknames are unique across the ledger, party, PC and the fallen). Done/named records a `nickname` event; the result carries the run's naming `theme` (guidance, not checked). Optional `reason` is recorded as a decision event."""
     args = {"name": name, "reason": reason}

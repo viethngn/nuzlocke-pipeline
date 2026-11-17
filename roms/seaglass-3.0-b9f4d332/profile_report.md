@@ -48,6 +48,7 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 | sChooseBoxMenu.curBox | 0x02022B4C | | | the box chooser's index: follows Right/Left by 1 over 3 cycles, steady when idle: 1 candidate (a heap struct member: re-verified on every use) |
 | sNamingCursor | 0x0203983E | | | u16 x at +0, y at +2: follow Right/Left and Down/Up by 1 (2 cycles), steady when idle; lowest of 2 pair(s) |
 | sNamingScreen | 0x02033718 | | | pointer to the keyboard's heap struct 0x0202E700 (aliases ['0x2033718']): the name buffer +0x7F0 went 0xFF -> character -> 0xFF on A then B; the page byte +0xE12 cycled over Select |
+| sMartInfo.itemList | 0x0201D284 | | | pointer to the ROM list of 11 item ids [1, 28, 43, 44, 47, 120, 114, 125, 121, 122, 199] at 0x082A1110, followed by the u16 item count (read live: the list changes per clerk and badge count) |
 
 ## Mode signatures (callback2)
 
@@ -60,6 +61,7 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 - field_bag: 0x0814E8D9
 - pc_storage: 0x081BBC35
 - naming_screen: 0x08176881
+- mart_list: 0x081F5A0D
 
 ## Battle signatures (gBattlerControllerFuncs[0])
 
@@ -263,3 +265,13 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 - moves.2:8,0: {'Left': '2:7,0', 'Right': '2:0,0', 'Up': '2:8,2', 'Down': '2:8,1', 'Select': '0:6,0'}
 - moves.2:8,1: {'Left': '2:7,1', 'Right': '2:0,1', 'Up': '2:8,0', 'Down': '2:8,2', 'Select': '0:6,1'}
 - moves.2:8,2: {'Left': '2:7,3', 'Right': '2:0,3', 'Up': '2:8,1', 'Down': '2:8,0', 'Select': '0:6,2'}
+
+## Layout Mart
+
+- sell_divisor: +0x4
+- sell_bag_callback: +0x81F5901
+- menu_table: +0x895CE8C
+- menu: 'BUY', 'SELL', 'QUIT'
+- evidence.clerk: "A opens a 3-entry menu (overworld task); the ROM {text, func} table at 0x0895CE8C lists ['BUY', 'SELL', 'QUIT']"
+- evidence.buy_prompt: "A on item 1 opens the quantity window (it overwrites gStringVar4 with its own text); A again: 'Poké Ball? And you wanted 1?\\nThat will be ¥200.': (item, quantity, total) parsed = ('Poké Ball', 1, 200), total = items.json price x quantity"
+- evidence.sell: "SELL opens the bag with callback 0x081F5901 (the field bag's is 0x08179C41); 1 x Poké Ball (price 200) -> 'I can pay ¥50.\\nWould that be okay?': offer 50 = price / 4"
