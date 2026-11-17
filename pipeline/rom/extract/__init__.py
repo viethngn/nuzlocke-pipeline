@@ -71,6 +71,8 @@ STEPS["story"] = Step(step_story, deps=["maps", "trainers", "encounters", "scrip
 
 from pipeline.rom.extract.learnsets import step_learnsets  # noqa: E402
 STEPS["learnsets"] = Step(step_learnsets, deps=[])
+from pipeline.rom.extract.items import step_items  # noqa: E402
+STEPS["items"] = Step(step_items, deps=["scripts", "story"])
 
 # Finders for tables the steps need: profile key -> (finder, required)
 def _finders() -> dict[str, Callable]:
