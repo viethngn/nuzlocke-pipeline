@@ -60,6 +60,7 @@ class MenuDriver:
         self.c, self.p, self.rom = client, profile, rom
         self._reader = reader
         self.presses = 0
+        self._rom_data = None
 
     # -- profile ---------------------------------------------------------------------------
     def check(self) -> None:
@@ -239,16 +240,44 @@ class MenuDriver:
         self.press_expect("A", lambda: self.screen() == "party_submenu", "open the slot's submenu", retry=False)
 
     def back_to_overworld(self) -> bool:
-        """B (only B) until the overworld is unlocked and stable."""
-        for i in range(BACK_PRESSES + 1):
+        """B (only B) until the overworld is unlocked and stable. B is never pressed on a screen this driver does
+        not know (an evolution scene, say: B there cancels it); the loop waits for it to end instead."""
+        waited = 0
+        for i in range(BACK_PRESSES + 1 + 40):
             self.c.advance(30)
-            if self.screen() == "overworld":
+            sc = self.screen()
+            if sc == "overworld":
                 self.c.advance(30)
                 if self.screen() == "overworld":
                     return True
-            if i < BACK_PRESSES:
+            elif sc == "other":
+                waited += 1
+                if waited > 40:
+                    return False
+            elif i < BACK_PRESSES:
                 self.tap("B", 60)
+            else:
+                return False
         return False
+
+    # -- bag context menu ------------------------------------------------------------------
+    def context_entries(self) -> list[str]:
+        """Texts of the open bag item menu (USE / GIVE / TOSS / CANCEL ...): the u8 action-id buffer that is followed
+        by its own count, indexing the ROM item-menu action table (found through the pointer to "USE")."""
+        from pipeline.rom.discover.core import snapshot
+        from pipeline.rom.discover.field_menus import find_action_lists
+        sn = self._snap()
+        n = sn.menu["max"] - sn.menu["min"] + 1
+        if not sn.window_open or not 2 <= n <= 8:
+            raise MenuError("menu_desync", f"no item menu is open (sMenu count {n})", self.screen())
+        if self._rom_data is None:
+            from pipeline.world.rom_image import ROM_BASE
+            self._rom_data = self.rom.bytes_at(ROM_BASE, len(self.rom))
+        ew = snapshot(self.c, ((0x02000000, 0x40000),))[0x02000000]
+        found = find_action_lists(ew, self._rom_data, n, ("USE", "CANCEL"), last="CANCEL", count_after=True)
+        if len(found) != 1:
+            raise MenuError("menu_desync", f"item menu: {len(found)} candidate action lists for {n} entries", self.screen())
+        return found[0][2]
 
     # -- bag -------------------------------------------------------------------------------
     def bag_pos(self, pocket: int) -> tuple[int, int, int]:
