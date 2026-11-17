@@ -104,3 +104,23 @@ def test_event_lists_unreadable_fields():
     ev, _ = run([("HOTWINGS used EMBER!", {}), ("Wild WURMPLE fainted!", {})])
     assert ev[0]["type"] == "faint_unknown" or ev[0]["type"] == "ko"
     assert {"personality", "target"} <= set(ev[0]["unknown"])
+
+
+def test_faint_in_the_next_call_keeps_the_attacker_and_move():
+    t = HitTracker(lambda: snap(you_hp=4))
+    t.feed("Wild WURMPLE used TACKLE!", snap(you_hp=18))
+    first = t.take_hits()                                   # the call ended before the "fainted!" page
+    ev = t.feed("HOTWINGS fainted!", snap(you_hp=0))
+    h = ev[0]["hit"]
+    assert first[0]["move"] == "TACKLE" and first[0]["damage"] == 14
+    assert ev[0]["type"] == "faint" and h["move"] == "TACKLE" and h["attacker"] == "Wild WURMPLE" and h["source"] == "move"
+    assert h["hp_before"] == 18 and h["hp_after"] == 0 and h["damage"] == 18
+    assert ev[0]["attacker"]["nickname"] == "WURMPLE" and "cause" not in ev[0]["hit"]["unknown"]
+
+
+def test_faint_of_another_battler_or_turn_is_not_attributed_to_the_previous_hit():
+    t = HitTracker(lambda: snap(you_hp=4))
+    t.feed("Wild WURMPLE used TACKLE!", snap(you_hp=18))
+    t.take_hits()
+    ev = t.feed("Wild WURMPLE fainted!", snap(foe_hp=0))    # the other side
+    assert ev[0]["hit"]["move"] is None and "cause" in ev[0]["hit"]["unknown"]

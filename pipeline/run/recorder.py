@@ -74,6 +74,7 @@ class Recorder:
         self._preview = None
         self._battle_data: dict | None = None  # data of that battle_start (kind, trainer)
         self._open_battle: str | None = None   # id of the battle_start with no battle_end yet
+        self._saw_ko = False                   # a foe `ko` was logged in the open battle (evidence the player won)
         self._seeded_start = False             # the log already has a goal_start (its map is in _visited)
         self.last_state = None
         self._seen_id: str | None = None       # last event id this recorder's derived state covers
@@ -167,6 +168,10 @@ class Recorder:
 
     def _track(self, type, data, eid) -> None:
         """Watchdog counters: progress resets them, every goal_end (failed ones too) counts."""
+        if type == "battle_start":
+            self._saw_ko = False
+        elif type == "ko":
+            self._saw_ko = True
         if type in PROGRESS_TYPES or (type == "map_enter" and (data or {}).get("first_visit")):
             self._goals_since, self._last_progress = 0, eid
         elif type == "goal_end":
@@ -494,6 +499,7 @@ class Recorder:
             return
         if tool == "press_buttons":
             self._emit("manual_input", {"seq": args.get("seq"), "frame": out.get("frame")}, after, ids=ids)
+        closed = self._close_unfinished_battle(out, before, after, ids)
         if before is not None and after is not None and \
                 (before.map_group, before.map_num) != (after.map_group, after.map_num):
             key = (after.map_group, after.map_num)
@@ -508,7 +514,8 @@ class Recorder:
         if tool in DIALOGUE_TOOLS and lines and (tool not in ("walk_to", "travel_to", "find_encounter", "heal_at_center")
                                               or out.get("reason") == "dialogue"):
             self._emit("dialogue", {"lines": lines}, after, ids=ids)
-        self._ensure_battle(tool, out, before, after, ids)
+        if not (closed and after.mode != "battle"):     # the battle just closed is over: not a late start
+            self._ensure_battle(tool, out, before, after, ids)
         if tool == "heal_at_center" and out.get("healed"):
             hp = out.get("party_hp") or {}
             self._emit("heal", {"where": "pokemon_center", "party_before": hp.get("before"),
@@ -601,6 +608,37 @@ class Recorder:
         if sd.get("kind") == "trainer" and sd.get("trainer") is None:  # the intro text was not read
             out["unknown"] = [*out.get("unknown", []), "trainer"]
         return out
+
+    def _close_unfinished_battle(self, out, before, after, ids) -> bool:
+        """A battle_start is open but the game is out of battle (or a new battle began from the overworld): no call
+        saw its end (it ended between calls, or inside a call that returned not_my_turn). Write the battle_end now,
+        late, with the outcome the log can show; the rules engine closes the encounter from it."""
+        if self._open_battle is None or before is None or after is None:
+            return False
+        if any(e.get("type") == "battle_end" for e in out.get("new_events") or []):
+            return False
+        field = ("overworld", "dialogue")
+        if not (after.mode in field or (before.mode in field and after.mode == "battle")):
+            return False
+        party = [m for m in getattr(after, "party", None) or [] if hasattr(m, "hp")]
+        known = {m.get("personality") for m in (self._battle_data or {}).get("party") or []}
+        if party and all(m.hp <= 0 for m in party):
+            outcome = "lost"
+        elif any(getattr(m, "personality", None) not in known for m in party) and known:
+            outcome = "caught"
+        elif self._saw_ko:
+            outcome = "won"
+        else:
+            outcome = None
+        data = {"outcome": outcome or "unknown", "late": True}
+        if outcome:
+            data["reason"] = {"won": "battle_won", "lost": "battle_lost", "caught": "caught"}[outcome]
+        else:
+            data["unknown"] = ["outcome"]
+        self._open_battle = None
+        self._preview = None
+        self._emit("battle_end", data, after, shot=True, ids=ids)
+        return True
 
     def _battle_visible(self, tool, out, before, after) -> bool:
         if after is not None and after.mode == "battle":

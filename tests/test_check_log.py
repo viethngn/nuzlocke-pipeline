@@ -128,3 +128,16 @@ def test_unreadable_state_and_bad_line(tmp_path):
     with (tmp_path / "events.jsonl").open("a") as f:
         f.write("{torn\n")
     assert kinds(check_log(tmp_path)) == ["unreadable_event_line", "unreadable_state"]
+
+
+def test_moment_unattributed(tmp_path):
+    for hit in ({**HIT, "move": None}, {**HIT, "source": None}, {**HIT, "source": "other", "unknown": ["cause"], "move": None}):
+        log = good()
+        log[4]["data"]["hit"], log[4]["data"]["attacker"] = hit, None
+        log[4]["data"]["unknown"] = ["attacker"]
+        g = run(tmp_path, log)
+        assert "moment_unattributed" in kinds(g) and next(x for x in g if x["kind"] == "moment_unattributed")["event"] == "e000005", hit
+    log = good()                                  # residual damage has no attacker by design: not a gap
+    log[5]["data"]["hit"] = {**HIT, "source": "poison", "move": None}
+    log[5]["data"]["attacker"] = None
+    assert run(tmp_path, log) == []

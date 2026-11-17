@@ -1,0 +1,89 @@
+"""battle_turn({"switch": n}) in a battle: the party menu is driven by its cursor and the submenu entry's text."""
+from tests.helpers.fake_battle import act, bmon, text
+from tests.test_actor import OVER, PARTY4, mk
+
+KNOWN = ("over", "battle", "party")
+HOT = 0x11111111          # PARTY4[0]: the mon on the field when it is alive
+
+
+def pm_nodes(sub=(16, 0, 7), ring=(0, 1, 2, 7), stuck=False):
+    """The party list -> the slot's submenu -> "Go!" text -> the action menu."""
+    sub = list(sub)
+
+    def pick(f):
+        return "sub" if f.vals["pcur"] in (0, 1, 2) else "bad"
+
+    def entry(f):
+        return {15: "go", 16: "go", 7: "pm"}.get(sub[f.vals["scur"]], "bad")
+
+    cur = {"name": "pcur", "kind": "list", "min": 0, "max": 0} if stuck else \
+        {"name": "pcur", "kind": "ring", "ring": list(ring)}
+    return {"pm": {"cb2": "party", "text": "Choose a POKéMON.", "cursor": cur, "on": {"A": pick}},
+            "sub": {"cb2": "party", "sub": sub, "text": "", "set": {"scur": 0},
+                    "cursor": {"name": "scur", "kind": "list", "max": len(sub) - 1}, "on": {"A": entry}},
+            "go": text("Go! BENCHED!", "act2"), "act2": act(None, on={"A": None}),
+            "bad": {"cb2": "party", "text": "", "on": {}}, "over": OVER}
+
+
+def run(nodes, switch=2, start="pm", party=PARTY4, **kw):
+    f, a = mk(nodes, start, known=KNOWN, party_menu=True, party=party, **kw)
+    return f, a, a.battle_turn({"switch": switch})
+
+
+def test_party_menu_picks_the_slot_by_cursor_and_sends_it_out():
+    f, a, r = run(pm_nodes(), player=bmon(hp=0, personality=HOT))
+    assert r["status"] == "done" and r["reason"] == "turn", r
+    assert f.keys() == ["Down", "Down", "A", "A", "A"] and not f.unexpected
+    assert f.vals["pcur"] == 2 and f.cur == "act2"
+
+
+def test_submenu_entry_is_chosen_by_its_text():
+    f, a, r = run(pm_nodes(sub=(0, 16, 7)), player=bmon(hp=0, personality=HOT))
+    assert r["status"] == "done", r
+    assert f.keys() == ["Down", "Down", "A", "Down", "A", "A"] and not f.unexpected   # SEND OUT is entry 1
+
+
+def test_dead_or_missing_slot_refused_before_any_press():
+    for slot in (1, 3, 5, 0, 9):
+        f, a, r = run(pm_nodes(), switch=slot)
+        assert r["status"] == "failed" and r["reason"] == "illegal_action", (slot, r)
+        assert f.presses == [], slot
+
+
+def test_active_pokemon_refused_before_any_press():
+    party = [PARTY4[1], dict(PARTY4[0], hp=18), PARTY4[2]]       # the living mon on the field is slot 1
+    f, a, r = run(pm_nodes(), switch=1, party=party, player=bmon(personality=HOT))
+    assert r["status"] == "failed" and r["reason"] == "illegal_action" and f.presses == []
+
+
+def test_cursor_that_does_not_move_stops_before_a():
+    f, a, r = run(pm_nodes(stuck=True), player=bmon(hp=0, personality=HOT))
+    assert r["status"] == "failed" and r["reason"] == "menu_desync", r
+    assert "A" not in f.keys()
+
+
+def test_submenu_without_a_switch_entry_presses_nothing_more():
+    f, a, r = run(pm_nodes(sub=(0, 7)), player=bmon(hp=0, personality=HOT))
+    assert r["status"] == "failed" and r["reason"] == "illegal_action", r
+    assert f.keys() == ["Down", "Down", "A"] and not f.unexpected
+
+
+def test_unknown_submenu_stops_and_presses_nothing():
+    nodes = pm_nodes()
+    nodes["sub"]["sub"] = [9, 9, 9]                                # ids that decode to no known entry
+    f, a, r = run(nodes, player=bmon(hp=0, personality=HOT))
+    assert r["status"] == "failed" and f.keys() == ["Down", "Down", "A"]
+
+
+def test_voluntary_switch_from_the_action_menu():
+    n = pm_nodes()
+    n["act"] = act(lambda f: {2: "pm"}.get(f.vals["act"]), text="What will\nHOTWINGS do?")
+    f, a, r = run(n, start="act", player=bmon(personality=HOT), vals={"act": 0})
+    assert r["status"] == "done" and r["reason"] == "turn", r
+    assert f.keys() == ["Down", "A", "Down", "Down", "A", "A", "A"] and not f.unexpected
+
+
+def test_switch_without_party_menu_discovery_presses_nothing():
+    f, a = mk(pm_nodes(), "pm", known=("over", "battle", "party"), party=PARTY4)   # profile lacks the party symbols
+    r = a.battle_turn({"switch": 2})
+    assert r["status"] == "failed" and r["reason"] == "not_discovered" and f.presses == []

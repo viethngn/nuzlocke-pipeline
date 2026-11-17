@@ -169,3 +169,9 @@ def test_idle_controller_with_text_is_busy_and_with_question_is_prompt():
         assert read_battle(Fake(ctrl=0x0805CC2D, text=t), pr, Tables()).phase == "busy", t
     q = "Give a nickname to the\ncaptured Lotad?"
     assert read_battle(Fake(ctrl=0x0805CC2D, text=q), pr, Tables()).phase == "prompt"
+
+
+def test_unknown_question_text_is_a_prompt_like_the_screen_reader():
+    pr = profile()
+    assert read_battle(Fake(ctrl=0x0805CC2D, text="Do you want to\nswap places?"), pr, Tables()).phase == "prompt"
+    assert read_battle(Fake(ctrl=0x0805CC2D, text="What will\nHOTWINGS do?"), pr, Tables()).phase == "busy"
