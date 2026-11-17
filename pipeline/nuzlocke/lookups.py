@@ -165,12 +165,10 @@ def _method_open(method, reqs, badges) -> bool | None:
     return True
 
 
-def _method_slots(area: dict, method: str) -> list[dict]:
-    """The method's slots with chances, from the area's per-map tables (the area-level slot list in areas.json
-    carries no chances); with several maps the chances are averaged over the maps that have the method."""
-    maps = [m[method] for m in (area.get("by_map") or {}).values() if method in m]
-    n = max(1, len(maps))
-    return [{**s, "chance": (s.get("chance") or 0.0) / n} for m in maps for s in m.get("slots") or []]
+def _map_tables(area: dict) -> dict[str, dict[str, list]]:
+    """map key -> method -> slots with chances (each map's own table; maps of one area can differ)."""
+    return {mk: {m: t.get("slots") or [] for m, t in tabs.items() if m in METHODS and t.get("slots")}
+            for mk, tabs in (area.get("by_map") or {}).items()}
 
 
 def _method_families(ex, slots, fam, caught):
@@ -221,31 +219,54 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
         used = [k for k in ledger.areas_used if k == aid or k.startswith(aid + ":")]
         out["encounter_used"] = bool(used)
         out["used_by"] = [ledger.areas_used[k] for k in used]
-    methods: dict = {}
-    for m in METHODS:
-        e = (a.get("encounters") or {}).get(m)
-        if not e or not e.get("slots"):
-            continue
-        reqs = e.get("requires") or []
-        info: dict = {"requires": _requirement_text(reqs) or None,
-                      "available_from_segment": e.get("available_from_segment")}
-        is_open = _method_open(m, reqs, badges) if run or state is not None else None
-        if run or state is not None:
-            info["open"] = is_open
-        if is_open is not True and reqs:
-            info["opens"] = _requirement_text(reqs)
-        info["families"] = _method_families(ex, _method_slots(a, m) or e["slots"], fam, caught)
-        lo = min(s["min"] for s in e["slots"])
-        hi = max(s["max"] for s in e["slots"])
-        info["levels"] = [lo, hi]
-        if run:
-            new = [g for g in info["families"] if g["new"]]
-            pool = new if rules_.dupes_clause else info["families"]
-            tot = sum(g["chance"] for g in pool)
-            info["odds_new"] = {g["family_name"]: round(100 * g["chance"] / tot, 1) for g in pool} if tot else {}
-            info["all_caught"] = not new
-        methods[m] = info
-    out["methods"] = methods
+    cur = _map_key(state)
+    mn = _map_names(ex)
+    tables = _map_tables(a)
+    if not tables:      # no per-map data: the area-level slots (no chances)
+        tables = {"": {m: e["slots"] for m, e in (a.get("encounters") or {}).items() if m in METHODS and e.get("slots")}}
+
+    def build(tab) -> dict:
+        methods: dict = {}
+        for m in METHODS:
+            slots = tab.get(m)
+            if not slots:
+                continue
+            reqs = ((a.get("encounters") or {}).get(m) or {}).get("requires") or []
+            info: dict = {"requires": _requirement_text(reqs) or None,
+                          "available_from_segment": ((a.get("encounters") or {}).get(m) or {}).get("available_from_segment")}
+            is_open = _method_open(m, reqs, badges) if run or state is not None else None
+            if run or state is not None:
+                info["open"] = is_open
+            if is_open is not True and reqs:
+                info["opens"] = _requirement_text(reqs)
+            info["families"] = _method_families(ex, slots, fam, caught)
+            info["levels"] = [min(x["min"] for x in slots), max(x["max"] for x in slots)]
+            if run:
+                new = [g for g in info["families"] if g["new"]]
+                pool = new if rules_.dupes_clause else info["families"]
+                tot = sum(g["chance"] for g in pool)
+                info["odds_new"] = {g["family_name"]: round(100 * g["chance"] / tot, 1) for g in pool} if tot else {}
+                info["all_caught"] = not new
+            methods[m] = info
+        return methods
+
+    groups: list[dict] = []     # maps with an identical table share one entry
+    for mk, tab in tables.items():
+        for g in groups:
+            if g["_tab"] == tab:
+                g["maps"].append(mk)
+                break
+        else:
+            groups.append({"_tab": tab, "maps": [mk]})
+    by_map = []
+    for g in groups:
+        entry = {"maps": g["maps"], "map_names": [mn.get(k) or k for k in g["maps"]],
+                 "methods": build(g["_tab"])}
+        if cur is not None and cur in g["maps"]:
+            entry["current"] = True
+        by_map.append(entry)
+    by_map.sort(key=lambda e: not e.get("current"))
+    out["by_map"] = by_map
     out["gifts"] = [{k: g.get(k) for k in ("species", "species_name", "level", "map")} for g in a.get("gifts") or []]
     out["statics"] = [{k: g.get(k) for k in ("species", "species_name", "level", "map")} for g in a.get("statics") or []]
     return out
@@ -263,15 +284,13 @@ def _find_species(ex, name):
 def _locations(ex, sid) -> list[dict]:
     out = []
     for aid, a in ex.areas.items():
-        for m in METHODS:
-            e = (a.get("encounters") or {}).get(m)
-            if not e:
-                continue
-            hit = [s for s in _method_slots(a, m) or e["slots"] if s["species"] == sid]
-            if hit:
-                out.append({"area": aid, "area_name": a["name"], "method": m,
-                            "chance": round(sum(s.get("chance") or 0.0 for s in hit), 2),
-                            "levels": [min(s["min"] for s in hit), max(s["max"] for s in hit)]})
+        for mk, tab in _map_tables(a).items():
+            for m, slots in tab.items():
+                hit = [x for x in slots if x["species"] == sid]
+                if hit:
+                    out.append({"area": aid, "area_name": a["name"], "map": mk, "method": m,
+                                "chance": round(sum(x.get("chance") or 0.0 for x in hit), 2),
+                                "levels": [min(x["min"] for x in hit), max(x["max"] for x in hit)]})
     return out
 
 
@@ -427,15 +446,17 @@ def _ball_rule(it, gen: int) -> dict | None:
 
 
 def item_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, name=None,
-              bag: dict | None = None, gen: int = 9) -> dict:
+              bag: dict | None = None, gen: int | None = None) -> dict:
     iid, sugg = _find_item(ex, name)
     if iid is None:
         return _unknown("item", name, sugg)
     it = dict(ex.items[iid])
     it["id"] = iid
     it.pop("sources", None)
-    rule = _ball_rule(it, gen)
+    rule = _ball_rule(it, gen if gen is not None else 9)
     if rule:
+        if gen is None:
+            rule["gen_assumed"] = True
         it["ball"] = rule
     if bag is not None:
         for k, v in bag.items():
