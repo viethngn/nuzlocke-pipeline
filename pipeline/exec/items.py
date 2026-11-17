@@ -12,7 +12,8 @@ import difflib
 from pipeline.exec.menus import MenuDriver, MenuError
 from pipeline.exec.result import goal_result
 
-LEARN_WORDS = ("delete a move", "make room for", "trying to learn", "stop learning")
+LEARN_WORDS = ("delete a move", "make room for", "trying to learn", "stop learning", "wants to learn", "should a move be deleted",
+               "already knows four", "should be forgotten", "stop trying")
 SWAP_WORDS = ("swap", "switch the two", "already holding", "would you like", "make it hold")
 FINISH_POLLS = 40
 
@@ -305,6 +306,8 @@ class ItemsMixin:
 
         def body(d, res):
             self._open_item_menu(d, rec, name, f"use {name}")
+            if tm:
+                self._tm_prompts(d, name)
             if not d.wait(lambda: d.screen() == "party_menu", 10):
                 raise MenuError("menu_desync", f"USE did not open the party screen for {name}")
             d.c.advance(90)
@@ -333,6 +336,91 @@ class ItemsMixin:
             return out
 
         return self._menu_run(goal, s, body, item=name)
+
+    def _tm_prompts(self, d: MenuDriver, name: str) -> None:
+        """USE on a TM plays "Booted up a TM." / "It contained <move>." and asks "Teach <move> to a POKéMON?": A through the
+        plain texts, A on YES only for that question (cursor verified on YES), then the party screen comes up."""
+        for _ in range(12):
+            if d.screen() == "party_menu":
+                return
+            sn = d._snap()
+            yes_no = bool(sn.window_open and sn.menu["max"] - sn.menu["min"] == 1 and sn.window_height == 4)
+            msg = d.message()
+            if yes_no:
+                if "teach" not in msg or d.c.read(d._addr("sMenu") + 2, 1)[0] != 0:
+                    d.tap("B", 60)
+                    raise MenuError("unexpected_prompt", f"a YES/NO that is not the TM question is open ({msg!r}): pressed B")
+                d.tap("A", 70)
+            elif "booted up" in msg or "it contained" in msg:
+                d.tap("A", 70)
+            else:
+                d.c.advance(30)
+
+    def field_learn_move(self, forget: int | None) -> dict:
+        """The field's learn-a-move question (a TM or Rare Candy on a Pokémon that knows four moves): "Should a move be deleted
+        and replaced with X?" is open (use_item hands it over). ``forget`` 0-3 answers YES, goes through "Which move should be
+        forgotten?" to the forget screen, puts the cursor (``gMoveForgetCursor``, read back after every press) on that move and
+        presses A; ``None`` answers No and then YES to "Stop trying to teach X?". Presses nothing when that question is not open."""
+        goal = {"type": "learn_move", "forget": forget, "field": True}
+        s = self._state()
+        d = self.menus
+        sig = self.profile.mode_signatures.get("move_forget")
+        cur_sym = self.profile.symbols.get("gMoveForgetCursor")
+        if sig is None or cur_sym is None:
+            return goal_result("failed", goal, "not_discovered", 0, s, "needs mode:move_forget and gMoveForgetCursor: run `nuz discover <rom> --only learn_move` at this prompt")
+        if forget is not None and not (isinstance(forget, int) and 0 <= forget <= 3):
+            return goal_result("failed", goal, "bad_slot", 0, s, "forget is a move slot 0-3, or None to skip")
+        p0 = d.presses
+
+        def res(status, reason, hint=None, **kw):
+            out = goal_result(status, goal, reason, d.presses - p0, self._state(), hint)
+            out.update(kw)
+            return out
+
+        def yes_no():
+            sn = d._snap()
+            return bool(sn.window_open and sn.menu["max"] - sn.menu["min"] == 1 and sn.window_height == 4)
+
+        try:
+            on_forget = d._snap().cb2 == sig
+            if not on_forget:
+                if not (yes_no() and "should a move be deleted" in d.message()):
+                    return res("failed", "not_my_turn", "the field's 'Should a move be deleted...?' question is not open; nothing pressed")
+                if forget is None:
+                    d.tap("B", 80)                                     # No -> "Stop trying to teach X?"
+                    if not d.wait(yes_no, 6) or d.c.read(d._addr("sMenu") + 2, 1)[0] != 0:
+                        raise MenuError("menu_desync", "'Stop trying to teach' is not open with the cursor on YES")
+                    d.tap("A", 90)
+                    if not d.back_to_overworld():
+                        return res("failed", "not_closed", "stopped learning, but the menus did not close with B")
+                    return res("done", "skipped", "did not learn the move", learned=False)
+                if d.c.read(d._addr("sMenu") + 2, 1)[0] != 0:
+                    raise MenuError("menu_desync", "the YES/NO cursor is not on YES")
+                d.tap("A", 90)                                          # YES -> "Which move should be forgotten?"
+                d.tap("A", 90)
+                if not d.wait(lambda: d._snap().cb2 == sig, 12):
+                    raise MenuError("menu_desync", "the forget-move screen did not open")
+                d.c.advance(60)
+            before = [m for m in self._state().party[0].moves] if self._state().party else []
+            d.move_cursor("gMoveForgetCursor", forget, "forget screen cursor")
+            if d.c.read(d._addr("gMoveForgetCursor"), 1)[0] != forget:
+                raise MenuError("menu_desync", "the forget cursor is not on the chosen move")
+            d.tap("A", 90)
+            for _ in range(30):
+                if d.screen() in ("party_menu", "overworld", "field_bag", "bag"):
+                    break
+                d.tap("A", 60)
+            if not d.back_to_overworld():
+                return res("failed", "not_closed", "the move was replaced, but the menus did not close with B")
+            after = self._state().party[0].moves if self._state().party else []
+            lead = self._state().party[0]
+            new = [m for m in after if m and m not in before]
+            events = [{"type": "move_learned", "move": m, "slot": 1, "personality": lead.personality,
+                       "forgot": next((b for b in before if b not in after), None)} for m in new]
+            return res("done", "replaced", moves={"before": before, "after": list(after)}, learned=bool(new), new_events=events)
+        except MenuError as e:
+            back = d.back_to_overworld() if d.presses > p0 else True
+            return res("interrupted", e.reason, e.hint + ("" if back else " (could not close the menus with B)"))
 
     def _changed(self, before, now) -> bool:
         if now is None:

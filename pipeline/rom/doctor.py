@@ -99,13 +99,17 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
 
 # tools whose live path has not run against the real game yet (the doctor shows `live_verified: false`)
 LIVE_UNVERIFIED = {
-    "fish": "no rod in the save yet: the cast and bite handling are unit-tested only",
     "find_encounter": "rod methods (and water with an unconfirmed surf bit) are unit-tested only",
-    "use_repel": "no repel in the save yet",
 }
 
 # live-verified for part of their job: still `live_verified: true`, with the note on what is not
 LIVE_PARTIAL = {
+    "fish": "verified live with an Old Rod at the Route 102 pond (no_bite twice, a bite -> A on 'A POKéMON's on the hook!' -> wild Magikarp/Goldeen "
+            "with the encounter method 'rod'); the text comes from the text printers (gTextPrinters), recorded by hand; Good/Super Rod untested",
+    "use_repel": "verified live (Repel: bag 1 -> 0, repel_used event); the repel step counter in RAM was not located",
+    "learn_move": "the field's TM / Rare Candy question verified live (Facade replaced Growl via field_learn_move, forget cursor read back); "
+                  "the battle's 'Delete a move?' path is unit-tested only",
+    "answer_prompt": "verified live for the nickname question (answer no); use_next and shift prompts are unit-tested only",
     "grind": "verified live on Route 102 (7 battles, lead Lv. 10 -> 11); low HP, trainer, cap-limit and switch paths are unit-tested only",
     "buy": "verified live at Petalburg's Mart (Potion x2, X Speed, Orange Mail; a missing Great Ball refused from the live list); "
            "the price-mismatch back-out and the wrong-item correction are unit-tested only",
@@ -115,8 +119,8 @@ LIVE_PARTIAL = {
     "bury": "verified live as a deposit into the graveyard box (box 14); the dead-only rule is unit-tested (no dead Pokémon in the save)",
     "bench": "verified live as a deposit into the first box with room; the over-the-cap rule is unit-tested",
     "unbench": "verified live as a withdraw; the still-over-the-cap rule is unit-tested",
-    "use_item": "verified live for medicine (Potion on a hurt lead: HP 24 -> 28, bag 1 -> 0); Rare Candy, stones/"
-                "evolution, TMs/HMs and PP items are unit-tested only",
+    "use_item": "verified live for medicine (Potion), Rare Candy (Lv. 11 -> 12) and TMs (a TM the Pokémon cannot learn is reported failed/no_effect; "
+                "a TM with four moves hands over the learn-move question); stones/evolution and PP items are unit-tested only",
 }
 
 M = "in the overworld (anytime)"

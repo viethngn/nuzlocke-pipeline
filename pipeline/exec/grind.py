@@ -51,6 +51,19 @@ class GrindMixin:
     def _frac(m) -> float:
         return m.hp / m.max_hp if getattr(m, "max_hp", 0) else 1.0
 
+    def _move_name(self, move_id: int) -> str | None:
+        try:
+            return self.battle.tables.move(move_id).name
+        except Exception:  # noqa: BLE001
+            return None
+
+    def _move_slot(self, lead, name: str | None) -> int | None:
+        """The slot (0-3) of the lead's move called ``name``, by move id against the live party moves; None if unknown."""
+        if not name:
+            return None
+        hits = [i for i, mid in enumerate(getattr(lead, "moves", None) or []) if mid and (self._move_name(mid) or "").casefold() == name.casefold()]
+        return hits[0] if len(hits) == 1 else None
+
     def _is_trainer(self) -> bool:
         try:
             from pipeline.battle.screen import read_screen
@@ -194,7 +207,12 @@ class GrindMixin:
                 rr = self.battle_turn({"run": True})
                 state["steps"] += rr.get("steps", 0)
                 return ("interrupted", "no_damaging_move", f"{lead.nickname} has no damaging move with PP: ran")
-            slot = max(moves, key=lambda im: im[1]["expected_pct"])[0]
+            best = max(moves, key=lambda im: im[1]["expected_pct"])[1]
+            slot = self._move_slot(st.party[0], best.get("move"))
+            if slot is None:
+                rr = self.battle_turn({"run": True})
+                state["steps"] += rr.get("steps", 0)
+                return ("interrupted", "move_unknown", f"cannot map {best.get('move')!r} to one of {lead.nickname}'s move slots by id: ran")
             r = self.battle_turn({"move": slot})
             state["steps"] += r.get("steps", 0)
         return ("interrupted", "turn_limit", f"the battle went over {MAX_TURNS} turns")

@@ -18,6 +18,7 @@ BITE, ON_HOOK = "a bite", ("on the hook", "landed a")
 NO_BITE = (("not even a nibble", "no_nibble"), ("got away", "got_away"))
 CAST_FRAMES = 900                  # polls (one emulator frame each) between USE and the end of a cast
 TURN_HOLD, TURN_RELEASE = 2, 8
+PRINTERS, PRINTER_SIZE = 32, 0x24   # gTextPrinters: one entry per window
 
 
 def rod_key(name: str | None) -> str | None:
@@ -44,6 +45,53 @@ class FishingMixin:
                 rec, _ = self._find_item(RODS[k])
                 return (rec, "ok") if rec else (None, "no_rod")
         return None, "no_rod"
+
+    def _printer_ptrs(self):
+        import struct
+        sym = self.profile.symbols.get("gTextPrinters")
+        if sym is None:
+            return None
+        raw = self.client.read(sym.addr, PRINTERS * PRINTER_SIZE)
+        return tuple(struct.unpack_from("<I", raw, i * PRINTER_SIZE)[0] for i in range(PRINTERS))
+
+    def _rom_string(self, ptr: int) -> str | None:
+        from pipeline.rom.charmap import decode_text
+        from pipeline.world.rom_image import ROM_BASE
+        if not ROM_BASE <= ptr < ROM_BASE + len(self.rom):
+            return None
+        start = ptr
+        while start > ROM_BASE and ptr - start < 120 and self.rom.u8(start - 1) != 0xFF:
+            start -= 1
+        return " ".join(decode_text(self.rom.bytes_at(start, 100)).lower().split())
+
+    def _battle_state(self):
+        """The state once the foe is loaded (the recorder and the rules engine read the encounter from it)."""
+        st = self._state()
+        for _ in range(8):
+            if getattr(st, "enemy_party", None) or st.mode != "battle":
+                break
+            self.client.advance(20)
+            st = self._state()
+        return st
+
+    def _cast_reset(self) -> None:
+        self._pp, self._pt = self._printer_ptrs(), ""
+
+    def _cast_text(self, d) -> str:
+        """The message being shown while casting. Fishing prints ROM strings straight through the text printer (they never
+        reach gStringVar4): ``gTextPrinters`` (stride 0x24) holds each window's current-character pointer into the string.
+        The printers keep their last text after it is gone, so only the pointer(s) that CHANGED since the cast began count:
+        the message is the string of the printer that moved last. gStringVar4 is the fallback (dialogue uses it)."""
+        cur = self._printer_ptrs()
+        if cur is None:
+            return d.message()
+        prev = getattr(self, "_pp", None) or cur
+        if cur != prev:
+            changed = [t for i in range(PRINTERS) if cur[i] != prev[i] and (t := self._rom_string(cur[i]))]
+            if changed:
+                self._pt = " ".join(changed)
+            self._pp = cur
+        return getattr(self, "_pt", "")
 
     def _water_facing(self, s) -> tuple[str | None, str]:
         """(direction to face, why). The direction faces an adjacent surfable-water tile; None when there is none."""
@@ -118,32 +166,43 @@ class FishingMixin:
 
     def _watch_cast(self, d, res, extra: dict) -> dict:
         """After USE: poll every frame. A once on the bite text; the plain end texts advance with A; a battle ends it."""
-        bitten = False
+        bitten = hooked = False
+        last_a = 0
+        self._cast_reset()
         for i in range(CAST_FRAMES):
-            msg = d.message()
+            msg = self._cast_text(d)
             if BITE in msg and not bitten:
                 self._tap("A", 2, 1)                    # inside the bite window
                 bitten = True
             elif any(w in msg for w in ON_HOOK):
-                pass
+                if "on the hook" in msg and (not hooked or i - last_a >= 25):   # this ROM waits for A on "A POKéMON's on the hook!"
+                    self._tap("A", 4, 10)                       # (a press while it is still printing only speeds it up)
+                    hooked, last_a = True, i
             else:
                 for text, why in NO_BITE:
                     if text in msg:
                         end = self._end_cast(d)
+                        if not end and self._state().mode == "battle":       # a later bite replaced the end text
+                            return res("done", "battle", self._battle_state(), "a wild battle started", bite=True, **extra)
                         return res("done", "no_bite", self._state(), msg, cast=why, bite=bitten, **extra) if end else \
                             res("interrupted", "menu_desync", self._state(), "the end text did not close", **extra)
             if i % 4 == 3 and self._state().mode == "battle":
-                return res("done", "battle", self._state(), "a wild battle started", bite=True, **extra)
+                return res("done", "battle", self._battle_state(), "a wild battle started", bite=True, **extra)
             self.client.advance(1)
         return res("interrupted", "timeout", self._state(), f"no bite text and no battle after {CAST_FRAMES} frames", **extra)
 
     def _end_cast(self, d) -> bool:
-        """Advance the 'no bite' text with A (only while that text shows) until the overworld is free again."""
-        for _ in range(12):
-            msg = d.message()
-            if d.screen() == "overworld" and not any(t in msg for t, _ in NO_BITE):
-                return True
-            if any(t in msg for t, _ in NO_BITE):
-                self._tap("A", 4, 20)
+        """Advance the 'no bite' text with A (only while that text shows and the controls are still locked) until the
+        overworld is free again. The printer keeps the last text after it is gone, so the screen decides, not the text."""
+        free = 0
+        for _ in range(16):
+            if d.screen() == "overworld":
+                free += 1
+                if free >= 2:
+                    return True
+            else:
+                free = 0
+                if any(t in self._cast_text(d) for t, _ in NO_BITE):
+                    self._tap("A", 4, 20)
             self.client.advance(20)
         return d.screen() == "overworld"
