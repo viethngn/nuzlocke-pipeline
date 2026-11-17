@@ -24,6 +24,7 @@ PARTY_SLOTS = 6
 POLL_STORAGE = 12
 MESSAGE_LIMIT = 14
 GOAL_BACK = 16
+REDISCOVER = "run `nuz discover <rom> --only pc_storage` standing in front of a Pokémon Center PC"
 
 
 class PcDriver(MenuDriver):
@@ -122,6 +123,11 @@ class PcDriver(MenuDriver):
             return None
         texts = self.item_texts(n)
         return texts if texts and texts[-1] == "CANCEL" else None
+
+    def _menu_window(self) -> bool:
+        sn = self._snap()
+        n = sn.menu["max"] - sn.menu["min"] + 1
+        return bool(sn.window_open and sn.window_height == 2 * n and 2 <= n <= 8)
 
     def pc_cursor(self) -> tuple[int, int]:
         a, p = self.c.read(self._addr("sBoxCursorArea"), 1)[0], self.c.read(self._addr("sBoxCursorPosition"), 1)[0]
@@ -260,8 +266,11 @@ class PcDriver(MenuDriver):
         if text not in ALLOWED_ENTRIES:
             raise MenuError("entry_not_found", f"{what}: {text!r} is not an entry this tool selects")
         self.tap("A", 30)
-        if not self.wait(lambda: self.mon_menu() is not None, polls=8):
+        if not self.wait(lambda: self.mon_menu() is not None or self._menu_window(), polls=8):
             raise MenuError("menu_desync", f"{what}: no Pokémon menu opened", self.pc_screen())
+        if self.mon_menu() is None:
+            raise MenuError("not_discovered", f"{what}: a menu is open but the entry list at sStorage.menuItems does not "
+                            f"decode to menu texts ending in CANCEL (the heap address moved): {REDISCOVER}", self.pc_screen())
         texts = self.mon_menu()
         self.select_entry(texts, text, lambda: True, what)
 
@@ -272,14 +281,19 @@ class PcDriver(MenuDriver):
             raise MenuError("menu_desync", f"{what}: the Pokémon menu is still open", self.pc_screen())
         cur = self.chooser()
         if cur >= n:
-            raise MenuError("menu_desync", f"{what}: the chooser index reads {cur} (not a box)", self.pc_screen())
+            raise MenuError("not_discovered", f"{what}: sChooseBoxMenu.curBox reads {cur}, not a box (the heap address "
+                            f"moved): {REDISCOVER}", self.pc_screen())
         for _ in range(n):
             cur = self.chooser()
             if cur == target:
                 break
             fwd = (target - cur) % n
             key, nxt = ("Right", (cur + 1) % n) if fwd <= n // 2 else ("Left", (cur - 1) % n)
-            self.press_until(key, self.chooser, nxt, f"{what}: chooser arrow")
+            try:
+                self.press_until(key, self.chooser, nxt, f"{what}: chooser arrow")
+            except MenuError as e:
+                raise MenuError("not_discovered", f"sChooseBoxMenu.curBox does not follow {key}: {REDISCOVER} ({e.hint})",
+                                self.pc_screen()) from e
         if self.chooser() != target:
             raise MenuError("menu_desync", f"{what}: the chooser never reached box {target + 1}")
         self.tap("A", 60)

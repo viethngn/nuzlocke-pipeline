@@ -345,7 +345,7 @@ def test_deposit_by_box_name_and_a_dropped_press_is_retried_once():
 
 
 def test_a_second_dropped_press_stops_with_menu_desync_and_closes_the_pc():
-    g = PcGame(party3(), drop=["Right", "Right"])
+    g = PcGame(party3(), drop=["Down", "Down"])        # the party cursor never moves
     r = make_exec(g).pc_deposit(2, 3)
     assert r["status"] == "interrupted" and r["reason"] == "menu_desync"
     assert g.screen == "over" and g.bad == [] and "RELEASE" not in g.entries
@@ -571,3 +571,22 @@ def test_forced_bench_is_logged_and_a_withdrawal_is_not_a_gift(env):
     sink2 = Sink()
     eng.after("pc_withdraw", {}, {"status": "done"}, st(party=party[:1]), st(party=party), [], sink2)
     assert "gift" not in sink2.types()
+
+
+# -- stale heap addresses stop with not_discovered -------------------------------------------------
+def test_a_moved_menu_list_stops_not_discovered_and_closes_the_pc():
+    g = PcGame(party3())
+    ex = make_exec(g)
+    ex.profile.symbols["sStorage.menuItems"] = sym(ITEMS + 0x400, 64)       # the list is no longer there
+    r = ex.pc_deposit(2, 1)
+    assert r["status"] == "failed" and r["reason"] == "not_discovered" and "--only pc_storage" in r["hint"]
+    assert g.screen == "over" and g.entries == [] and g.bad == [] and len(g.party) == 3
+
+
+def test_a_moved_chooser_byte_stops_not_discovered():
+    g = PcGame(party3())
+    ex = make_exec(g)
+    ex.profile.symbols["sChooseBoxMenu.curBox"] = sym(CHOOSE + 0x400, 1)    # reads 0 and never follows Right
+    r = ex.pc_deposit(2, 3)
+    assert r["status"] == "failed" and r["reason"] == "not_discovered" and "--only pc_storage" in r["hint"]
+    assert g.screen == "over" and len(g.party) == 3 and all(not b for b in g.boxes)

@@ -35,7 +35,7 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 | sb1.flags | 0x000013C0 | | | bit signature at SaveBlock1+0x13C0: 6 set flag(s) [1000, 1598, 1895, 1613, 1883, 1815] are 1, 10 clear flag(s) [1545, 1546, 2151, 2152, 2153, 2154, 2155, 2156, 2157, 2158] are 0; the only match in the first 0x3000 bytes; Signature of run-001's save at 0 badges. Trainer flags = 0x500 + trainer id; item-ball and badge flags from extracted/script_events.json. |
 | sb1.money | 0x00000490 | | | u32 at SaveBlock1+0x490 XOR SaveBlock2 encryptionKey 0x56FB5BBB = 3556, the trainer card amount; the only match |
 | gBagPockets | 0x0200B0B8 | | | 5 consecutive 8-byte entries (SaveBlock1 pointer, u8 capacity); regions tile SaveBlock1+0x560..0x998; entries for Items (+0x560, found by contents), Poké Balls (+0x740, found by contents) |
-| gPokemonStoragePtr | 0x030051C0 | | | IWRAM 0x030051C0 holds 0x0200FF74; 14 box names ('BOX1'..'BOX14') decode as game text at +0x8344 |
+| gPokemonStoragePtr | 0x030051C0 | | | IWRAM 0x030051C0 holds 0x0200FFBC; 14 box names ('BOX1'..'BOX14') decode as game text at +0x8344 |
 | gPlayerAvatar | 0x0200588C | | | turn in place (pressed Down, facing 4 -> 1, position unchanged): byte +0 reads 0x21 (on foot + controllable, no bike/surf/underwater bit) throughout, byte +2 (runningState) 0 -> 1 -> 0; 1 candidate(s). Player object is slot 0 and its sprite is 0, so spriteId/objectEventId read 0 and do not discriminate |
 | sStartMenuActions | 0x0201D334 | | | start menu: 7 (sMenu entry count) distinct u8 action ids at 0x0201D334, each indexing the ROM table of {text, func} entries at 0x0895F500; texts ['POKéDEX', 'POKéMON', 'BAG', 'DEXNAV', '', 'SAVE', 'OPTION']; 1 candidate |
 | gStartMenuCursor | 0x02018AD6 | | | start menu: u8 +1 on Down and back on Up (2 cycles), it is sMenu.cursorPos (sMenu 0x02018AD4 + 2); 6 candidate(s) |
@@ -104,7 +104,7 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 - per_box: +0x1E
 - mon_size: +0x50
 - names_off: +0x8344
-- evidence: "IWRAM 0x030051C0 holds 0x0200FF74; 14 box names ('BOX1'..'BOX14') decode as game text at +0x8344", 'currentBox byte = 0 < 14 boxes', 'names_off 0x8344 = boxes_off 4 + 14 boxes * 30 slots * 80 bytes', 'no boxed Pokemon in this save: slot size 80 follows from the name position (+ the 80-byte BoxPokemon prior), not a checksum'
+- evidence: "IWRAM 0x030051C0 holds 0x0200FFBC; 14 box names ('BOX1'..'BOX14') decode as game text at +0x8344", 'currentBox byte = 0 < 14 boxes', 'names_off 0x8344 = boxes_off 4 + 14 boxes * 30 slots * 80 bytes', '1 boxed Pokemon decode with a valid checksum at that size, 0 fail'
 
 ## Layout PlayerAvatar
 
