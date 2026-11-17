@@ -397,3 +397,13 @@ def test_use_item_rules_dead_banned_repel_and_rare_candy_cap(env):
     assert capped and "level cap 15" in capped
     assert eng.check("use_item", {"item": "Rare Candy", "slot": 1, "allow_over_cap": True}, st(party=[mon(5, 1, 15)])) is None
     assert make_engine(env).check("use_repel", {}, state) is None
+
+
+def test_death_cause_event_is_the_faint_id(env):
+    eng, s = make_engine(env), Sink()
+    party, dead = [mon(1, 1, hp=20), mon(2, 10, hp=20)], [mon(1, 1, hp=0), mon(2, 10, hp=20)]
+    events = [{"id": "e000007", "type": "faint", "data": {"personality": 2}},
+              {"id": "e000009", "type": "faint", "data": {"personality": 1}}]
+    eng.after("battle_turn", {}, {}, st("battle", party=party, enemy=[mon(9, 30)]),
+              st("battle", party=dead, enemy=[mon(9, 30)]), events, s)
+    assert s.of("death")[0][1]["cause_event"] == "e000009"

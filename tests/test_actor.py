@@ -455,3 +455,10 @@ def test_no_overworld_text_in_battle_log():
     f, a = mk(transient_nodes("What would you like to do?"))
     r = a.battle_turn({"move": 0})
     assert "What would you like" not in r.get("hint", "") and "grew to LV. 7" in r["hint"]
+
+
+def test_turn_reports_hits():
+    f, a = mk(simple_turn(), player=bmon(255, moves=FOUR, pp=(10, 10, 10, 10), name="HOTWINGS"), vals={"act": 0})
+    r = a.battle_turn({"move": 0})
+    hits = next(e["hits"] for e in r["new_events"] if e["type"] == "hits")
+    assert hits[0]["move"] == "Ember" and hits[0]["side"] == "you" and f.unexpected == []

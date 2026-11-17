@@ -141,3 +141,18 @@ def test_rules_block_carries_open_encounter_verdict_from_earlier_call(tmp_path):
     out = rec.around("battle_turn", {"action": {"advance": True}},
                      lambda: {"status": "done", "reason": "turn", "state_summary": {}})
     assert out["rules"]["verdict"] == "counts" and out["rules"]["species"] == 261
+
+
+def test_faint_logged_before_death_and_linked(tmp_path):
+    alive, dead = [mon(1, hp=20)], [mon(1, hp=0)]
+    rec, d, eng = make(tmp_path, [st(map_=(0, 16), party=alive), wild_state(party=alive), wild_state(party=dead),
+                                  wild_state(party=dead), wild_state(party=dead)])
+    rec.around("walk_to", {}, lambda: {"status": "interrupted", "reason": "battle", "hint": "battle started:"})
+    rec.around("battle_turn", {"action": {"move": 0}}, lambda: {
+        "status": "done", "reason": "turn", "state_summary": {},
+        "new_events": [{"type": "faint", "hit": {"move": "Tackle"}, "attacker": {}, "target": {}, "turn": 1,
+                        "personality": 1}]})
+    ev = events(d)
+    faint = next(e for e in ev if e["type"] == "faint")
+    death = next(e for e in ev if e["type"] == "death")
+    assert faint["id"] < death["id"] and death["data"]["cause_event"] == faint["id"]
