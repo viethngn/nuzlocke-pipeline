@@ -151,9 +151,11 @@ def step_dir(c: EmuClient, direction: str) -> None:
 
 # -- orchestration -------------------------------------------------------------
 M1_STEPS = ("position", "saveblock", "location", "saveblock2", "party", "battle")
-ALL_STEPS = M1_STEPS + ("map", "objects", "dialogue")
+# bag and storage are pure RAM reads (no key press, no question), so a full run includes them; they follow the
+# steps they need (saveblock, saveblock2, party) and stay pending until battle_bag has found the balls pocket.
+ALL_STEPS = M1_STEPS + ("map", "objects", "dialogue", "bag", "storage")
 # Run only through ``--only``; never part of a default full run.
-EXTRA_STEPS = ("battle_ram", "battle_bag", "bag", "storage", "trainer", "learn_move", "conditions", "flags")
+EXTRA_STEPS = ("battle_ram", "battle_bag", "trainer", "learn_move", "conditions", "flags")
 PENDING_M2 = ["gObjectEvents", "gMapHeader", "gBackupMapLayout"]
 PENDING_NOTES = {
     "gBattleTypeFlags": "pending \u2014 discover during first trainer battle "

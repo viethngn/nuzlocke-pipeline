@@ -31,6 +31,7 @@ PATH); tests skip the calc suite if `node` or `node_modules` is absent.
 uv run nuz onboard <path/to/rom.gba> [--layout vanilla|expansion]   # creates roms/<rom-id>/
 ./start.sh <rom-id>                                                # load a save in the overworld
 uv run nuz discover <rom-id>                                       # guided, ~5 min, answers prompts
+uv run nuz doctor <rom-id>                                         # what each tool still needs, and the discover step that fixes it
 uv run nuz new-run <rom-id> <run-id>                               # runs/<run-id>/ with default rules.yaml
 ```
 
@@ -80,7 +81,8 @@ Battle discovery runs with `--only`, live, with the battle on screen:
 ```
 uv run nuz tables <rom-id>                                  # species/move/item tables + type chart
 uv run nuz discover <rom-id> --only battle_ram              # wild battle at the FIGHT menu
-uv run nuz discover <rom-id> --only bag                     # wild battle, with Poké Balls in the bag
+uv run nuz discover <rom-id> --only battle_bag                 # wild battle, with Poké Balls in the bag
+uv run nuz discover <rom-id> --only bag                     # pure RAM read, after battle_bag and `nuz extract` (also runs by default)
 uv run nuz discover <rom-id> --only trainer                 # a wild battle, then a trainer battle
 uv run nuz discover <rom-id> --only learn_move              # at the first "Delete a move?" prompt
 uv run nuz discover <rom-id> --only conditions              # after battles queued condition snapshots
