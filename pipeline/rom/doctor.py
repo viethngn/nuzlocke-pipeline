@@ -89,6 +89,11 @@ PRODUCERS: dict[str, tuple[str, str]] = {
     "mode:move_forget": ("learn_move", "at a learn-move prompt (\"Delete a move?\")"),
     "symbol:gMoveForgetCursor": ("learn_move", "at a learn-move prompt (\"Delete a move?\")"),
 }
+FIELD = "in the overworld, nothing open (the step presses START, then B back out)"
+for _k in ("mode:start_menu", "mode:party_menu", "mode:party_submenu", "mode:field_bag", "symbol:gStartMenuCursor",
+           "symbol:gPartyMenuCursor", "symbol:gPartySubmenuCursor", "symbol:sStartMenuActions",
+           "symbol:sPartySubmenuActions", "symbol:gPlayerAvatar", "layout:PlayerAvatar", "layout:FieldMenus"):
+    PRODUCERS[_k] = ("field_menus", FIELD)
 for _k in ("symbol:gBattleMons", "layout:BattlePokemon", "symbol:gActionSelectionCursor",
            "symbol:gMoveSelectionCursor", "symbol:gDisplayedStringBattle", "symbol:gBattlerControllerFuncs",
            "battle_sig:action_menu", "battle_sig:move_menu"):
