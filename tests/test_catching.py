@@ -52,7 +52,9 @@ def test_net_ball_by_gen_and_type():
 def test_quick_ball_turn_one_only():
     assert ball_modifier("Quick Ball", ctx(turn=1), 9) == 5.0
     assert ball_modifier("Quick Ball", ctx(turn=2), 9) == 1.0
-    assert ball_modifier("Quick Ball", ctx(turn=1), 6) == 4.0
+    assert ball_modifier("Quick Ball", ctx(turn=1), 6) == 5.0
+    assert ball_modifier("Quick Ball", ctx(turn=1), 5) == 5.0
+    assert ball_modifier("Quick Ball", ctx(turn=1), 4) == 4.0
 
 
 def test_simple_balls():
@@ -61,6 +63,8 @@ def test_simple_balls():
         [1.0, 1.5, 2.0, 1.0]
     assert ball_modifier("Dusk Ball", ctx(is_night=True), 9) == 3.0
     assert ball_modifier("Dusk Ball", ctx(in_cave=True), 6) == 3.5
+    assert ball_modifier("Dusk Ball", ctx(in_cave=True), 7) == 3.0
+    assert ball_modifier("Dusk Ball", ctx(in_cave=True), 4) == 3.5
     assert ball_modifier("Dusk Ball", ctx(), 9) == 1.0
     assert ball_modifier("Dive Ball", ctx(surfing_or_fishing=True), 9) == 3.5
     assert ball_modifier("Dive Ball", ctx(), 9) == 1.0
@@ -82,8 +86,9 @@ def test_timer_nest_level():
 
 
 def test_context_dependent_balls():
-    assert ball_modifier("Lure Ball", ctx(surfing_or_fishing=True), 9) == 4.0
-    assert ball_modifier("Lure Ball", ctx(surfing_or_fishing=True), 5) == 3.0
+    assert ball_modifier("Lure Ball", ctx(surfing_or_fishing=True), 9) == 5.0
+    assert ball_modifier("Lure Ball", ctx(surfing_or_fishing=True), 6) == 3.0
+    assert ball_modifier("Lure Ball", ctx(surfing_or_fishing=True), 7) == 5.0
     assert ball_modifier("Fast Ball", ctx(target_base_speed=100), 9) == 4.0
     assert ball_modifier("Fast Ball", ctx(target_base_speed=99), 9) == 1.0
     assert ball_modifier("Love Ball", ctx(opposite_gender_same_species=True), 9) == 8.0
