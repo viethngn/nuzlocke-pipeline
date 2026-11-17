@@ -135,3 +135,29 @@ def test_nothing_is_pressed_after_the_refusal_a():
     n["next"] = {"text": "Some page nobody knows", "on": {"A": "act2"}}
     f, a, r = run(n, player=bmon(hp=0, personality=HOT))
     assert r["reason"] == "trapped" and f.keys().count("A") == 3 and f.cur == "next"
+
+
+def test_switch_reports_who_went_in_and_the_menu_party_on_choose_switch_and_refusals():
+    f, a, r = run(pm_nodes(), player=bmon(hp=0, personality=HOT))
+    assert r["switched_in"]["nickname"] == "BENCHED" and r["switched_in"]["personality"] == 0x33333333
+    f, a, r = run(pm_nodes(), switch=1)                                    # fainted: refused, with the party listed
+    assert r["reason"] == "illegal_action" and [p["nickname"] for p in r["party"]] == ["HOTWINGS", "SIDEKICK", "BENCHED"]
+    assert r["party"][1] == {"slot": 1, "nickname": "SIDEKICK", "species": "Sp256", "hp": "0/20"}
+    f, a = mk({"pm": {"cb2": "party", "text": "", "on": {}}, "over": OVER}, "pm", known=KNOWN, party_menu=True, party=PARTY4)
+    r = a._on_other(a._begin({}), a._screen())
+    assert r["reason"] == "choose_switch" and len(r["party"]) == 3
+
+
+def test_the_slot_must_still_hold_the_chosen_pokemon_when_the_cursor_gets_there():
+    """The party order changes under the agent (battle order): nothing is pressed on a slot that no longer holds it."""
+    f, a = mk(pm_nodes(), "pm", known=KNOWN, party_menu=True, party=PARTY4, player=bmon(hp=0, personality=HOT))
+    real, calls = a._party, []
+
+    def shifting():
+        calls.append(1)
+        p = real()
+        return p if len(calls) <= 3 else [p[0], p[2], p[1]]          # swapped after the plan was made
+    a._party = shifting
+    r = a.battle_turn({"switch": 2})
+    assert r["status"] == "failed" and r["reason"] == "menu_desync", r
+    assert "A" not in f.keys()

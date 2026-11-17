@@ -105,6 +105,12 @@ class SwitchMixin:
                 return "menu_desync"
         return None if self._pm_view().sub_cursor == idx else "menu_desync"
 
+    def _cursor_is(self, pers: int, idx: int) -> bool:
+        """From RAM, right now: the party menu cursor is on `idx` and gPlayerParty[idx] has personality `pers`."""
+        party = self._party()
+        return self._pm_view().cursor == idx and idx < len(party) and party[idx] is not None \
+            and party[idx].personality == pers
+
     # -- the pick ---------------------------------------------------------------------------------
     def _switch_in(self, call, pers: int):
         """From the open party menu: the slot holding `pers`, A, then the SHIFT/SEND OUT entry, A. Returns None when
@@ -128,6 +134,9 @@ class SwitchMixin:
         else:
             if self._pm_cursor_to(call, idx, len(party)) or self._pm_view().cursor != idx:
                 return fail("menu_desync", "the party cursor did not follow the keys; A was not pressed")
+            if not self._cursor_is(pers, idx):
+                return fail("menu_desync", "the party slot under the cursor is not the chosen Pokémon (checked by "
+                                           "personality in gPlayerParty); A was not pressed")
             self._tap(call, "A")
             for _ in range(12):
                 self._wait(call, 10)
@@ -140,6 +149,9 @@ class SwitchMixin:
         if len(hits) != 1:
             return fail("illegal_action", f"the submenu {view.texts} has no single SHIFT/SEND OUT entry (is it the "
                                           "active Pokémon?); the submenu is still open, nothing further was pressed")
+        if not self._cursor_is(pers, idx):
+            return fail("menu_desync", "the open submenu is not the chosen Pokémon's (checked by personality); "
+                                       "nothing was pressed")
         if self._sub_cursor_to(call, hits[0], len(view.texts)) or self._pm_view().cursor != idx:
             return fail("menu_desync", "the submenu cursor did not reach the entry; A was not pressed")
         self._tap(call, "A")

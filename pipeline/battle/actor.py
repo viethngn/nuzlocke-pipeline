@@ -15,6 +15,7 @@ Rules this module keeps:
 from __future__ import annotations
 
 import re
+import struct
 from dataclasses import dataclass, field
 
 from pipeline.battle.catch import CatchMixin
@@ -106,9 +107,11 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
         self.hits = HitTracker(self._hit_snap)
         self._pending_learn: dict | None = None
         self._learn_ctx: dict | None = None
+        self._enemy_id: int | None = None        # gEnemyParty[0].personality of the battle the trackers belong to
 
     # -- primitives ---------------------------------------------------------------------------
     def _begin(self, goal: dict) -> Call:
+        self._check_new_battle()
         return Call(goal=goal)
 
     def _tap(self, call: Call, key: str, hold: int = A_HOLD, release: int = A_RELEASE) -> None:
@@ -423,6 +426,19 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
             return "illegal_action", f"{party[slot].nickname} is already on the field"
         return None
 
+    def _party_list(self) -> list[dict]:
+        """The party as the open menu lists it (gPlayerParty now): the slots `switch` takes."""
+        out = []
+        for i, m in enumerate(self._party()):
+            if m is None:
+                continue
+            try:
+                sp = self.tables.species(m.species).name
+            except Exception:  # noqa: BLE001
+                sp = None
+            out.append({"slot": i, "nickname": m.nickname, "species": sp, "hp": f"{m.hp}/{m.max_hp}"})
+        return out
+
     def _switch_at_menu(self, call: Call, slot, scr: Screen) -> dict:
         """The party menu is open (after "Use next POKéMON?", a forced switch, or a stop earlier): pick `slot`."""
         miss = self._switch_missing()
@@ -431,10 +447,18 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
                              f"switching needs {', '.join(miss)} in the profile; nothing was pressed")
         bad = self._check_switch(slot, self._active_personality())
         if bad:
-            return self._res(call, "failed", bad[0], self._basic(None, scr), bad[1])
+            return self._res(call, "failed", bad[0], self._basic(None, scr), bad[1] + "; party now: see `party`",
+                             party=self._party_list())
         call.count_turn = False                     # choosing the replacement is not a turn of its own
-        err = self._switch_in(call, self._party()[slot].personality)
-        return err if err is not None else self._drive(call)
+        target = self._party()[slot]
+        err = self._switch_in(call, target.personality)
+        return err if err is not None else self._with_switched_in(self._drive(call), target)
+
+    @staticmethod
+    def _with_switched_in(out: dict, mon) -> dict:
+        if out.get("status") != "failed":
+            out["switched_in"] = {"nickname": mon.nickname, "personality": mon.personality}
+        return out
 
     def _switch_from_action_menu(self, call: Call, slot: int, st, scr: Screen) -> dict:
         """Voluntary switch: POKéMON on the action menu, then the same pick as at a forced one."""
@@ -449,7 +473,10 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
             return self._res(call, "failed", err[0] if isinstance(err, tuple) else err, self._basic(st, self._screen()),
                              err[1] if isinstance(err, tuple) else "cursor did not match after a press; nothing further was pressed")
         err = self._switch_in(call, pers)
-        return err if err is not None else self._drive(call)
+        return err if err is not None else self._with_switched_in(self._drive(call), self._mon_by_pers(pers))
+
+    def _mon_by_pers(self, pers: int):
+        return next(m for m in self._party() if m is not None and m.personality == pers)
 
     def _press_move(self, call: Call, slot: int, st):
         err = self._grid_to(call, "action", 0, {0, 1, 2, 3})
@@ -661,7 +688,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
             return None
         if scr.mode == "party_menu":
             return self._res(call, "interrupted", "choose_switch", self._basic(None, scr), self._log(call),
-                             observed_callback2=scr.cb2)
+                             observed_callback2=scr.cb2, party=self._party_list())
         if scr.mode is None:
             # Battle end / return-to-field pass through transition callbacks for a few frames: press
             # nothing, and only call it unknown if it stays the same for UNKNOWN_FRAMES.
@@ -726,9 +753,28 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
         if getattr(gs, "mode", None) == "dialogue":
             hint = "dialogue open: advance_dialog to continue" + (f"\n{gs.text}" if gs.text else "") \
                    + (f"\n{hint}" if hint else "")
+        out = self._res(call, "done", reason, gs.summary(), hint)     # takes the last turn's hits: reset after it
+        self._reset_battle()
+        return out
+
+    def _reset_battle(self) -> None:
         self.conditions.reset()
         self._battle_lines = []
         self.hits.reset()
         self._snap_before = None
         self._evo = self._pending_learn = self._learn_ctx = None
-        return self._res(call, "done", reason, gs.summary(), hint)
+
+    def _check_new_battle(self) -> None:
+        """A different gEnemyParty[0].personality than the last call saw is a new battle: drop what a battle that was
+        closed late (by the recorder, or ended under press_buttons) left behind."""
+        sym = self.profile.symbols.get("gEnemyParty")
+        if sym is None:
+            return
+        try:
+            pers = struct.unpack("<I", self.client.read(sym.addr, 4))[0]
+        except Exception:  # noqa: BLE001
+            return
+        if pers and self._enemy_id not in (None, pers):
+            self._reset_battle()
+        if pers:
+            self._enemy_id = pers
