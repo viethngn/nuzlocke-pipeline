@@ -11,7 +11,7 @@ at name+0x54-0x10 = +0x44) and shifts every TM/HM by one item (D-084).
 
 The other fields are found by anchor items in `find_item_fields` and stored name-relative in
 `profile.rom_tables["items"]["fields"]` (no addresses are hard-coded). On Seaglass 3.0 they are:
-  effect ptr -0x0c, description ptr -0x08, holdEffect u8 +0x2a (inside the 44-byte name field, after
+  field-use function ptr -0x0c, description ptr -0x08, holdEffect u8 +0x2a (inside the 44-byte name field, after
   its padding), holdEffectParam +0x2b, importance +0x2c, pocket +0x2d, field-use type +0x2e,
   battleUsage +0x2f, flingPower +0x30. The u8 at +0x3c is a price tier, not a hold effect.
 """
@@ -60,7 +60,7 @@ def tm_moves(rom, tables) -> dict[int, int]:
 
 _BALL, _ITEMS, _TM, _BERRY, _KEY = 2, 1, 3, 4, 5
 _HE = HOLD_EFFECT_IDS
-WIDE = ("price", "effect_ptr")          # u32 fields; every other attribute is a u8
+WIDE = ("price", "field_use_func")          # u32 fields; every other attribute is a u8
 
 
 def _is_ptr(v: int) -> bool:
@@ -75,7 +75,7 @@ def _eq(x):
 # where every predicate holds.
 ANCHORS: dict[str, dict] = {
     "price": {"Poké Ball": _eq(200), "Great Ball": _eq(600), "Master Ball": _eq(0)},
-    "effect_ptr": {"Potion": _is_ptr, "Leftovers": _is_ptr, "Poké Ball": _eq(0)},
+    "field_use_func": {"Potion": _is_ptr, "Leftovers": _is_ptr, "Poké Ball": _eq(0)},
     "hold_effect": {"Leftovers": _eq(_HE["LEFTOVERS"]), "Choice Band": _eq(_HE["CHOICE_BAND"]),
                     "Oran Berry": _eq(_HE["RESTORE_HP"]), "Potion": _eq(0)},
     "hold_param": {"Leftovers": _eq(10), "Quick Claw": _eq(20), "Sitrus Berry": _eq(25)},
@@ -295,7 +295,7 @@ def decode_effect(e: dict, gen: int) -> tuple[dict, dict]:
 def item_entry(i: int, name: str, description: str, raw: dict, tm_move: tuple[int, str] | None,
                sources: list[dict]) -> dict:
     he = raw.get("hold_effect")
-    ptr = raw.get("effect_ptr")
+    ptr = raw.get("field_use_func")
     e = {
         "id": i, "name": name,
         "pocket": POCKET_NAMES.get(raw.get("pocket", 0), str(raw.get("pocket", 0))),
@@ -307,7 +307,7 @@ def item_entry(i: int, name: str, description: str, raw: dict, tm_move: tuple[in
     }
     if tm_move:
         e["tm_move"], e["tm_move_name"] = tm_move
-    e["effect_ptr"] = f"0x{ptr:08X}" if ptr and _is_ptr(ptr) else None
+    e["field_use_func"] = f"0x{ptr:08X}" if ptr and _is_ptr(ptr) else None
     e["sources"] = sources
     return e
 
