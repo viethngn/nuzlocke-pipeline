@@ -1,19 +1,15 @@
 {
  "rom_id": "seaglass-3.0-b9f4d332",
- "started": "2026-11-17T08:26:49+00:00",
- "updated": "2026-11-17T08:26:49+00:00",
+ "started": "2026-11-17T15:50:22+00:00",
+ "updated": "2026-11-17T15:50:23+00:00",
  "steps": [
   {
-   "name": "storage",
+   "name": "learn_move",
    "status": "done",
-   "found": [
-    "gPokemonStoragePtr"
-   ],
-   "evidence": [
-    "gPokemonStoragePtr: IWRAM 0x030051C0 holds 0x0200FF74; 14 box names ('BOX1'..'BOX14') decode as game text at +0x8344"
-   ],
-   "started": "2026-11-17T08:26:49+00:00",
-   "ended": "2026-11-17T08:26:49+00:00"
+   "found": [],
+   "evidence": [],
+   "started": "2026-11-17T15:50:22+00:00",
+   "ended": "2026-11-17T15:50:23+00:00"
   }
  ],
  "question": null

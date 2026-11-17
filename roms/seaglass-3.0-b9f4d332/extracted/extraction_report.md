@@ -18,6 +18,7 @@
 - PASS Torchic has TM/HM moves
 - PASS species.json non-empty
 - PASS growth_rate @+0x15 matches 10 known species
+- PASS exp_yield @+0xa matches 6 known species
 - PASS caps vs ROM: all badge caps equal the ROM table
 - PASS Poké Ball price 200 in the balls pocket
 - PASS Leftovers hold effect LEFTOVERS
@@ -32,6 +33,7 @@
 - PASS item effect anchor: Rare Candy is level_up (description)
 - PASS world graph obstacle scripts found: cut, rock_smash, strength
 - PASS places: pokemon centers found: 18 centers
+- PASS places: every center has a PC: 18 PC tiles in 18 centers
 - PASS start node found: start = node 0.16:0 (largest land region, 234 tiles) on map 0.16, the first map of area route-101, the first in the level-based order
 - PASS every HM gate has an HM item: all located
 
@@ -212,11 +214,13 @@
 
 ### places
 - pokemon centers: 18
+- center PCs: 18
 - marts: 36
 - centers in: ['Battle Frontier 26.53', 'Dewford Town 3.1', 'Ever Grande City 16.10', 'Ever Grande City 16.12', 'Fallarbor Town 5.4', 'Fortree City 12.2', 'Lavaridge Town 4.5', 'Lilycove City 13.6', 'Mauville City 10.5', 'Mossdeep City 14.3', 'Oldale Town 2.2', 'Pacifidlog Town 7.0', 'Petalburg City 8.4', 'Rustboro City 11.5', 'Slateport City 9.11', 'Sootopolis City 15.2', 'Trainer Hill 26.60', 'Verdanturf Town 6.4']
 - nurse call: 0x0830DC85
 - marts skipped (shop object on an outdoor map): 6
 - evidence: nurse scripts: 18 object scripts call 0x0830DC85 at their start (18 object events); that script starts field effect 25 and awaits it, then calls special 0 (heal) and counts game stat 15
+- evidence: PCs: map tiles whose metatile behaviour is MB_PC (0x83) on the Center maps
 - evidence: marts: objects whose script reaches pokemart (script_events shop) on a map with no connections
 
 ### reach

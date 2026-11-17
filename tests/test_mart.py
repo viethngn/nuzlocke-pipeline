@@ -1,0 +1,338 @@
+"""buy / sell against a simulated clerk (clerk menu, buy list with a live ROM list, quantity window, price prompt,
+YES/NO, the bag in sell mode), plus the banned-items rule."""
+import struct
+from types import SimpleNamespace as NS
+
+import pytest
+
+from pipeline.exec.executor import Executor
+from pipeline.rom.charmap import encode_text
+from pipeline.rom.discover import EWRAM, IWRAM
+from pipeline.rom.discover.mart import find_item_list, parse_buy_prompt, parse_sell_prompt
+from pipeline.rom.profile import Profile, Symbol
+from pipeline.state.reader import GameState
+from pipeline.world.rom_image import ROM_BASE, RomImage
+from tests.test_nuzlocke_engine import env, make_engine, st  # noqa: F401 - env is a fixture
+
+EW, IW = EWRAM[0], IWRAM[0]
+GMAIN, LOCK, SMENU, GWIN, STR4 = IW + 0x14B4, IW + 0x0644, EW + 0x18AD4, EW + 0x3B9C0, EW + 0x3B124
+MART, BAGPOS = EW + 0x1D284, EW + 0xB0EC
+CB_OVER, CB_LIST, CB_BAG, SELL_CB, FIELD_CB = 0x08179791, 0x081F5A0D, 0x0814E8D9, 0x081F5901, 0x08179C41
+MENU_TBL, STRINGS, LIST = 0x2000, 0x1000, 0x2400
+ITEMS = {28: {"id": 28, "name": "Potion", "pocket": "Items", "price": 200, "importance": 0},
+         1: {"id": 1, "name": "Poké Ball", "pocket": "Poké Balls", "price": 200, "importance": 0},
+         43: {"id": 43, "name": "Antidote", "pocket": "Items", "price": 100, "importance": 0},
+         2: {"id": 2, "name": "Great Ball", "pocket": "Poké Balls", "price": 600, "importance": 0},
+         709: {"id": 709, "name": "Old Rod", "pocket": "Key Items", "price": 0, "importance": 1},
+         588: {"id": 588, "name": "Hm01", "pocket": "TM/HM", "price": 0, "importance": 1}}
+LIST_IDS = [1, 28, 43]
+POCKET_INDEX = {"Items": 0, "Poké Balls": 1}
+
+
+def make_rom():
+    rom, pos = bytearray(0x4000), STRINGS
+    for i, t in enumerate(("BUY", "SELL", "QUIT")):
+        raw = encode_text(t)
+        rom[pos:pos + len(raw)] = raw
+        struct.pack_into("<II", rom, MENU_TBL + 8 * i, ROM_BASE + pos, ROM_BASE + 0x100 + 2 * i + 1)
+        pos += len(raw) + 2
+    struct.pack_into(f"<{len(LIST_IDS) + 1}H", rom, LIST, *LIST_IDS, 0)
+    return RomImage.from_bytes(bytes(rom))
+
+
+def sym(a, n=4):
+    return Symbol(a, n, ["t"])
+
+
+def make_profile():
+    s = {"gMain": sym(GMAIN, 1084), "sMenu": sym(SMENU, 12), "sLockFieldControls": sym(LOCK, 1), "gWindows": sym(GWIN, 384),
+         "gStringVar4": sym(STR4, 1000), "sMartInfo.itemList": sym(MART, 8), "gBagPosition": sym(BAGPOS, 28),
+         "gBagPosition.pocket": sym(BAGPOS + 5, 1), "gBagPosition.cursor": sym(BAGPOS + 10, 2)}
+    bag = {"pockets": {"Items": {"index": 0, "offset": 0, "slots": 10}, "Poké Balls": {"index": 1, "offset": 40, "slots": 4}}}
+    return Profile(rom_id="t", sha1="", base="x", layout="expansion", symbols=s,
+                   mode_signatures={"overworld": CB_OVER, "mart_list": CB_LIST, "bag": CB_BAG},
+                   layouts={"FieldMenus": {"field_bag_callback": FIELD_CB}, "Bag": bag,
+                            "Mart": {"menu_table": ROM_BASE + MENU_TBL, "menu": ["BUY", "SELL", "QUIT"],
+                                     "sell_bag_callback": SELL_CB, "sell_divisor": 4}})
+
+
+class MartGame:
+    """screen: over | clerk | list | bag; sub: browse | qty | prompt."""
+
+    def __init__(self, money=1000, bag=None, drop=(), surcharge=0, lst=None):
+        self.ew, self.iw = bytearray(0x40000), bytearray(0x8000)
+        self.money, self.bag = money, {k: dict(v) for k, v in (bag or {1: {1: 5}, 0: {28: 1}}).items()}   # pocket index -> {id: qty}
+        self.list = list(lst or LIST_IDS)
+        self.screen, self.sub, self.cur, self.pos, self.qty, self.pocket = "over", "browse", 0, 0, 1, 1
+        self.msg, self.log, self.bad, self.drop, self.surcharge, self.entry_presses = "", [], [], list(drop), surcharge, []
+        self.sync()
+
+    def sync(self):
+        s = self.screen
+        cb2 = {"list": CB_LIST, "bag": CB_BAG}.get(s, CB_OVER)
+        struct.pack_into("<II", self.iw, GMAIN - IW, 0, cb2)
+        self.iw[LOCK - IW] = 0 if s == "over" else 1
+        for i in range(32):
+            self.ew[GWIN - EW + 12 * i] = 0xFF
+        n = win = None
+        if s == "clerk":
+            n, win = 3, 1
+        elif self.sub == "prompt":
+            n, win = 2, 8
+        if n:
+            self.ew[GWIN - EW + 12 * win:GWIN - EW + 12 * win + 5] = bytes((0, 1, 1, 5, 2 * n))
+        self.ew[SMENU - EW + 2:SMENU - EW + 6] = bytes((self.cur if n else 0, 0, (n or 1) - 1, win or 1))
+        struct.pack_into("<IH", self.ew, MART - EW, ROM_BASE + LIST, len(self.list))
+        struct.pack_into("<I", self.ew, BAGPOS - EW, SELL_CB if s == "bag" else FIELD_CB)
+        self.ew[BAGPOS - EW + 5] = self.pocket
+        struct.pack_into("<H", self.ew, BAGPOS - EW + 8 + 2 * self.pocket, min(self.pos, 4))
+        struct.pack_into("<H", self.ew, BAGPOS - EW + 18 + 2 * self.pocket, max(0, self.pos - 4))
+        self.ew[STR4 - EW:STR4 - EW + 160] = encode_text(self.msg).ljust(160, b"\xff")
+
+    def advance(self, n):
+        return 0
+
+    def press(self, seq):
+        k = seq[0].keys[0]
+        self.log.append((k, self.screen, self.sub))
+        if k in self.drop:
+            self.drop.remove(k)
+            return 0
+        getattr(self, "on_" + self.screen)(k)
+        self.sync()
+        return 0
+
+    def read(self, a, n):
+        mem, base = (self.ew, EW) if a < IW else (self.iw, IW)
+        return bytes(mem[a - base:a - base + n])
+
+    def read_many(self, rs):
+        return [self.read(a, n) for a, n in rs]
+
+    # -- screens -----------------------------------------------------------------------
+    def on_over(self, k):
+        self.bad.append(f"over {k}")
+
+    def on_clerk(self, k):
+        if k in ("Down", "Up"):
+            self.cur = max(0, min(2, self.cur + (1 if k == "Down" else -1)))
+        elif k == "B":
+            self.screen, self.msg = "over", "Please come again!"
+        elif k == "A":
+            if self.cur == 0:
+                self.screen, self.sub, self.pos = "list", "browse", 0
+            elif self.cur == 1:
+                self.screen, self.sub, self.pocket, self.pos = "bag", "browse", 1, 0
+            else:
+                self.screen = "over"
+
+    def items_in(self):
+        return list(self.bag.get(self.pocket, {}).items())
+
+    def on_list(self, k):
+        n = len(self.list)
+        if self.sub == "browse":
+            if k in ("Down", "Up"):
+                self.pos = max(0, min(n, self.pos + (1 if k == "Down" else -1)))
+            elif k == "B":
+                self.screen, self.cur = "clerk", 0
+            elif k == "A" and self.pos < n:
+                self.sub, self.qty, self.msg = "qty", 1, "×001"
+        elif self.sub == "qty":
+            if k == "Up":
+                self.qty = min(99, self.qty + 1)
+                self.msg = f"×{self.qty:03d}"
+            elif k == "Down":
+                self.qty = max(1, self.qty - 1)
+            elif k == "B":
+                self.sub = "browse"
+            elif k == "A":
+                iid = self.list[self.pos]
+                self.sub, self.cur = "prompt", 0
+                self.msg = f"{ITEMS[iid]['name']}? And you wanted {self.qty}?\nThat will be ¥{ITEMS[iid]['price'] * self.qty + self.surcharge}."
+        elif self.sub == "prompt":
+            if k in ("Down", "Up"):
+                self.cur = 1 if k == "Down" else 0
+            elif k == "B" or (k == "A" and self.cur == 1):
+                self.sub = "browse"
+            elif k == "A":
+                iid = self.list[self.pos]
+                cost = ITEMS[iid]["price"] * self.qty + self.surcharge
+                self.money -= cost
+                pk = POCKET_INDEX[ITEMS[iid]["pocket"]]
+                self.bag.setdefault(pk, {})
+                self.bag[pk][iid] = self.bag[pk].get(iid, 0) + self.qty
+                self.sub, self.msg = "browse", "Here you go!"
+
+    def on_bag(self, k):
+        rows = self.items_in()
+        if self.sub == "browse":
+            if k in ("Down", "Up"):
+                self.pos = max(0, min(len(rows), self.pos + (1 if k == "Down" else -1)))
+            elif k in ("Right", "Left"):
+                self.pocket, self.pos = (self.pocket + 1) % 2, 0
+            elif k == "B":
+                self.screen, self.cur = "clerk", 1
+            elif k == "A" and self.pos < len(rows):
+                iid, have = rows[self.pos]
+                self.qty = 1
+                if have > 1:
+                    self.sub, self.msg = "qty", "×001"
+                else:
+                    self.sub, self.cur = "prompt", 0
+                    self.msg = f"I can pay ¥{ITEMS[iid]['price'] // 4 + self.surcharge}.\nWould that be okay?"
+        elif self.sub == "qty":
+            if k == "Up":
+                self.qty = min(rows[self.pos][1], self.qty + 1)
+            elif k == "B":
+                self.sub = "browse"
+            elif k == "A":
+                iid = rows[self.pos][0]
+                self.sub, self.cur = "prompt", 0
+                self.msg = f"I can pay ¥{ITEMS[iid]['price'] // 4 * self.qty + self.surcharge}.\nWould that be okay?"
+        elif self.sub == "prompt":
+            if k in ("Down", "Up"):
+                self.cur = 1 if k == "Down" else 0
+            elif k == "B" or (k == "A" and self.cur == 1):
+                self.sub = "browse"
+            elif k == "A":
+                iid = rows[self.pos][0]
+                self.money += ITEMS[iid]["price"] // 4 * self.qty + self.surcharge
+                self.bag[self.pocket][iid] -= self.qty
+                if not self.bag[self.pocket][iid]:
+                    del self.bag[self.pocket][iid]
+                self.sub, self.msg = "browse", "Turned over the item."
+
+    def state(self):
+        return GameState(frame=0, mode="overworld" if self.screen == "over" else "dialogue", map_group=8, map_num=6, x=1, y=5,
+                         party=[], money=self.money)
+
+
+def make_exec(g, banned=()):
+    ex = Executor(g, make_profile(), make_rom(), reader=lambda c, p: g.state())
+    ex._items_cache = ITEMS
+    ex._read_bag = lambda: {"Items": [{"id": i, "name": ITEMS[i]["name"], "qty": q} for i, q in g.bag.get(0, {}).items()],
+                            "Poké Balls": [{"id": i, "name": ITEMS[i]["name"], "qty": q} for i, q in g.bag.get(1, {}).items()],
+                            "Key Items": [{"id": 709, "name": "Old Rod", "qty": 1}], "TM/HM": []}
+
+    def reach(goal, s, res, iid):
+        g.screen, g.cur, g.sub = "clerk", 0, "browse"
+        g.sync()
+        return None
+    ex._reach_clerk = reach
+    return ex
+
+
+def clean(g):
+    assert g.bad == [] and g.screen == "over"
+
+
+# -- pure parsing ------------------------------------------------------------------------------------------------
+def test_prompts_are_parsed():
+    assert parse_buy_prompt("Poké Ball? And you wanted 3?\nThat will be ¥600.") == ("Poké Ball", 3, 600)
+    assert parse_buy_prompt("Potion? And you wanted 12? That will be ¥2,400.") == ("Potion", 12, 2400)
+    assert parse_buy_prompt("×001") is None
+    assert parse_sell_prompt("I can pay ¥50.\nWould that be okay?") == 50 and parse_sell_prompt("Welcome!") is None
+
+
+def test_item_list_is_found_by_structure():
+    rom = make_rom()
+    data = rom.bytes_at(ROM_BASE, len(rom))
+    ew = bytearray(0x1000)
+    struct.pack_into("<IH", ew, 0x200, ROM_BASE + LIST, 3)
+    struct.pack_into("<IH", ew, 0x300, ROM_BASE + LIST, 4)                   # wrong count: not a shop list
+    items = {str(k): v for k, v in ITEMS.items()}
+    assert [(a - EW, ids) for a, _, ids in find_item_list(bytes(ew), data, items)] == [(0x200, LIST_IDS)]
+
+
+# -- buy ------------------------------------------------------------------------------------------------------------
+def test_buy_one_and_several_verified_by_money_and_bag():
+    g = MartGame(money=1000)
+    r = make_exec(g).buy("Potion", 2)
+    assert r["status"] == "done" and r["reason"] == "bought" and r["money"] == {"before": 1000, "after": 600}
+    assert r["mart_event"] == {"type": "bought", "item": "Potion", "item_id": 28, "qty": 2, "total": 400,
+                               "money_before": 1000, "money_after": 600}
+    assert r["qty_in_bag"] == {"before": 1, "after": 3}
+    clean(g)
+    g = MartGame(money=1000)
+    assert make_exec(g).buy("Antidote")["money"]["after"] == 900
+    clean(g)
+
+
+def test_a_dropped_down_buys_the_right_item_after_correcting_the_cursor():
+    g = MartGame(money=1000, drop=["Down"])                                    # the cursor stays on Poké Ball
+    r = make_exec(g).buy("Antidote", 1)
+    assert r["status"] == "done" and g.bag[0][43] == 1 and g.bag[1][1] == 5 and g.money == 900
+    clean(g)
+
+
+def test_price_mismatch_backs_out_and_spends_nothing():
+    g = MartGame(money=1000, surcharge=50)
+    r = make_exec(g).buy("Potion", 1)
+    assert r["status"] == "interrupted" and r["reason"] == "price_mismatch" and g.money == 1000
+    assert "250" in r["hint"] and g.screen == "over" and g.bad == []
+    assert 28 not in g.bag.get(0, {}) or g.bag[0][28] == 1
+
+
+def test_buy_refuses_before_pressing():
+    ex = make_exec(MartGame(money=300))
+    g = ex.client
+    assert ex.buy("Potion", 2)["reason"] == "not_enough_money"
+    assert ex.buy("Potiin")["reason"] == "unknown_item"
+    assert ex.buy("Potion", 0)["reason"] == "bad_quantity" and ex.buy("Potion", 100)["reason"] == "bad_quantity"
+    assert ex.buy("Old Rod")["reason"] == "not_for_sale"
+    assert g.log == []
+
+
+def test_item_not_in_the_live_list_is_refused_with_the_list():
+    g = MartGame(money=5000)
+    r = make_exec(g).buy("Great Ball", 1)                                      # a later shop variant: not in this list
+    assert r["status"] == "failed" and r["reason"] == "not_sold_here" and "Antidote" in r["hint"] and g.money == 5000
+    assert g.screen == "over" and not any(k == "A" and sub in ("qty", "prompt") for k, s, sub in g.log)
+
+
+def test_a_single_unit_only_when_the_shop_skips_the_quantity_window():
+    g = MartGame(money=1000, bag={1: {1: 1}})
+    r = make_exec(g).sell("Poké Ball", 1)
+    assert r["status"] == "done" and g.money == 1050 and g.bag[1] == {}
+    clean(g)
+
+
+# -- sell -------------------------------------------------------------------------------------------------------------
+def test_sell_happy_path_checks_the_offer_and_the_bag():
+    g = MartGame(money=1000)
+    r = make_exec(g).sell("Poké Ball", 2)
+    assert r["status"] == "done" and r["reason"] == "sold" and g.money == 1100 and g.bag[1][1] == 3
+    assert r["mart_event"]["type"] == "sold" and r["mart_event"]["total"] == 100 and r["qty_in_bag"] == {"before": 5, "after": 3}
+    clean(g)
+
+
+def test_sell_price_mismatch_backs_out():
+    g = MartGame(money=1000, surcharge=7)
+    r = make_exec(g).sell("Poké Ball", 1)
+    assert r["status"] == "interrupted" and r["reason"] == "price_mismatch" and g.money == 1000 and g.bag[1][1] == 5
+    assert g.screen == "over"
+
+
+def test_key_items_hms_and_more_than_held_are_refused_before_pressing():
+    g = MartGame()
+    ex = make_exec(g)
+    assert ex.sell("Old Rod")["reason"] == "not_sellable" and ex.sell("Hm01")["reason"] == "not_sellable"
+    assert ex.sell("Poké Ball", 6)["reason"] == "not_in_bag" and ex.sell("Antidote")["reason"] == "not_in_bag"
+    assert g.log == []
+
+
+def test_not_discovered_presses_nothing():
+    g = MartGame()
+    ex = make_exec(g)
+    del ex.profile.layouts["Mart"]
+    r = ex.buy("Potion")
+    assert r["reason"] == "not_discovered" and "--only mart" in r["hint"] and g.log == []
+
+
+# -- rules ---------------------------------------------------------------------------------------------------------------
+def test_banned_items_cannot_be_bought(env):
+    eng = make_engine(env, banned_items=["great ball"])
+    assert "banned" in eng.check("buy", {"item": "Great Ball", "qty": 1}, st())
+    assert eng.check("buy", {"item": "Potion", "qty": 1}, st()) is None
+    assert eng.check("sell", {"item": "Great Ball", "qty": 1}, st()) is None

@@ -90,9 +90,32 @@ def _recorder():
             from pipeline.nuzlocke.rules import load_rules
 
             engine = RulesEngine(run.dir, load_rules(run.dir), paths.rom_dir(run.rom_id) / "extracted")
+            engine.pc_reader = lambda: _get_ctx()[2]._read_pc()
         rec = Recorder(c, p, _LazyTables(), run, saves=SavePolicy(c, run.dir) if run else None, engine=engine)
         _ctx["recorder"], _ctx["recorder_key"] = rec, key
     return rec
+
+
+def _theme() -> str | None:
+    from pipeline.run.context import active_run, nickname_theme
+
+    run = active_run()
+    try:
+        return nickname_theme(run.dir) if run else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _with_theme(out: dict) -> dict:
+    out = dict(out)
+    out["theme"] = _theme() or "none set: pick a name that suits the Pokemon"
+    return out
+
+
+def _graveyard_ref():
+    """rules.pc.graveyard_box of the active run ("last" without one)."""
+    eng = getattr(_ctx.get("recorder"), "engine", None)
+    return getattr(getattr(eng, "rules", None), "graveyard_box", "last") or "last"
 
 
 def _play(tool: str, args: dict, fn):
@@ -234,6 +257,89 @@ def use_repel(item: str | None = None, reason: str | None = None) -> dict:
 
 
 @mcp.tool()
+def pc_deposit(slot: int, box: int | str, reason: str | None = None) -> dict:
+    """[act] Put the party Pokemon in `slot` (1-6) into PC box `box` (a 1-based number or a name): travel to the nearest Pokemon Center if needed, stand at the PC, storage PC, DEPOSIT POKéMON, the slot, STORE, the box in the "Deposit in which BOX?" chooser. Every press is checked in RAM (cursor area/position, the Pokemon menu's own entry texts, the chooser's box) and the result is read back from the PC and the party (done/deposited with `box`, `box_slot`; records a `pc_deposit` event). RELEASE is never selected. Refuses before any press (rule_blocked or failed): a dead Pokemon outside the graveyard box (use bury), a living one into it, the last living party member, the last Pokemon, a full box, a bad slot or box. failed/not_discovered until `nuz discover --only pc_storage` has run at a PC. Optional `reason` is recorded as a decision event."""
+    args = {"slot": slot, "box": box, "reason": reason}
+    return _play("pc_deposit", args, lambda: _guard(lambda: _get_ctx()[2].pc_deposit(slot, box)))
+
+
+@mcp.tool()
+def pc_withdraw(box: int | str, box_slot: int, reason: str | None = None) -> dict:
+    """[act] Take the Pokemon in PC box `box` (1-based number or name), slot `box_slot` (1-30, row by row, 6 across) into the party: at a Pokemon Center PC, storage PC, WITHDRAW POKéMON, the box title arrows, the slot, WITHDRAW. Verified by the PC contents and the party (done/withdrawn, records a `pc_withdraw` event). Refuses before any press: a dead Pokemon, anything in the graveyard box (nothing leaves it), a full party, an empty slot, a bad box or slot. Optional `reason` is recorded as a decision event."""
+    args = {"box": box, "box_slot": box_slot, "reason": reason}
+    return _play("pc_withdraw", args, lambda: _guard(lambda: _get_ctx()[2].pc_withdraw(box, box_slot)))
+
+
+@mcp.tool()
+def pc_move(from_box: int | str, from_slot: int, to_box: int | str, reason: str | None = None) -> dict:
+    """[act] Move the boxed Pokemon at `from_box` / `from_slot` to the first free slot of `to_box` (boxes: 1-based number or name; slots 1-30): MOVE POKéMON, pick it up (MOVE), carry it across the box arrows, PLACE. Verified by the PC contents (done/moved with `box`, `box_slot`; records a `pc_move` event). Refuses before any press: moving out of the graveyard box, a living Pokemon into it, a dead one anywhere else, the same box, a full target box, an empty slot. If a step fails while the Pokemon is in the cursor's hand the result says so: check `pc`. Optional `reason` is recorded as a decision event."""
+    args = {"from_box": from_box, "from_slot": from_slot, "to_box": to_box, "reason": reason}
+    return _play("pc_move", args, lambda: _guard(lambda: _get_ctx()[2].pc_move(from_box, from_slot, to_box)))
+
+
+@mcp.tool()
+def bury(slot: int, reason: str | None = None) -> dict:
+    """[act] Put the dead party Pokemon in `slot` (1-6) into the graveyard box (rules `pc.graveyard_box`, default the last box) at a Pokemon Center PC; a `pc_deposit` event with why=bury. Refused (rule_blocked) for a Pokemon that is not dead. Same checks and presses as pc_deposit. Optional `reason` is recorded as a decision event."""
+    args = {"slot": slot, "reason": reason}
+    return _play("bury", args, lambda: _guard(lambda: _get_ctx()[2].bury(slot, _graveyard_ref())))
+
+
+@mcp.tool()
+def bench(slot: int, box: int | str | None = None, force: bool = False, reason: str | None = None) -> dict:
+    """[act] Box the party Pokemon in `slot` (1-6) because it is over the level cap: into `box`, else the first box with room that is not the graveyard; a `pc_deposit` event with why=bench. Refused (rule_blocked) unless the Pokemon is above the current cap, unless `force=True` with a `reason` (logged as a rule_note); never a dead Pokemon (bury) or the last living one. Same presses as pc_deposit."""
+    args = {"slot": slot, "box": box, "force": force, "reason": reason}
+    return _play("bench", args, lambda: _guard(lambda: _get_ctx()[2].bench(slot, box, _graveyard_ref())))
+
+
+@mcp.tool()
+def unbench(box: int | str, box_slot: int, reason: str | None = None) -> dict:
+    """[act] Take a benched Pokemon (PC `box`, slot `box_slot`) back into the party once the level cap has risen to or above its level; a `pc_withdraw` event with why=unbench. Refused (rule_blocked) while it is still over the cap, for a dead one or anything in the graveyard box. Same presses as pc_withdraw."""
+    args = {"box": box, "box_slot": box_slot, "reason": reason}
+    return _play("unbench", args, lambda: _guard(lambda: _get_ctx()[2].unbench(box, box_slot)))
+
+
+def _level_cap_now():
+    """The active run's level cap for the current badge count (None without a run, rules or boss data)."""
+    eng = getattr(_ctx.get("recorder"), "engine", None)
+    if eng is None:
+        return None
+    try:
+        from pipeline.nuzlocke.engine import _badge_count
+        c, p, _ = _get_ctx()
+        return eng.cap(_badge_count(read_state(c, p)))
+    except Exception:  # noqa: BLE001
+        return None
+
+
+@mcp.tool()
+def grind(target_level: int | None = None, slots: list[int] | None = None, max_battles: int = 20, reason: str | None = None) -> dict:
+    """[act] Train on a used area: repeat find_encounter("land", purpose="grind") and fight each wild battle with the best damaging move from the preview, never throwing a ball and switching only when the lead is in danger and a healthy member waits (else it runs). `target_level` defaults to the level cap and is never above it; `slots` lists the party members to watch (default all). Stops: done/target_reached; done/cap_limit (the next KO would take any living party member over the cap: it ran); done/cap_unknown (exp data missing for the projection: it ran); done/near_target (no exp data: stops at target - 1); done/max_battles; interrupted/low_hp (a living member under 40% HP: heal, then call again); interrupted/trainer_battle; interrupted/no_damaging_move; or the underlying result for anything unexpected (a learn-move prompt or evolution is NOT answered). Refused (rule_blocked) while the area's encounter is unused, like find_encounter. Returns `battles`, `levels` {before, after} and records a `grind_session` event. Optional `reason` is recorded as a decision event."""
+    args = {"target_level": target_level, "slots": slots, "max_battles": max_battles, "reason": reason}
+    return _play("grind", args, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].grind(target_level, _level_cap_now(), slots, max_battles))))
+
+
+@mcp.tool()
+def buy(item: str, qty: int = 1, reason: str | None = None) -> dict:
+    """[act] Buy `qty` (1-99) of `item` at a Pokemon Mart: travel to the nearest Mart if you are not in one, stand in front of a clerk, BUY, the item in the clerk's live list, the quantity, then YES only when the shop's prompt names the item and shows exactly quantity x the item's price. Money and the bag are read back (done/bought with `money`, `qty_in_bag`; records a `bought` event). Refuses before pressing: unknown_item, bad_quantity, not_enough_money, not_sold_here (no clerk of this Mart sells it in any shop variant, or it is not in the live list: lists grow with badges), rule_blocked for banned items. A prompt that differs is backed out (interrupted/price_mismatch, nothing spent). Seaglass has several shop variants per clerk: the live list is the truth. Optional `reason` is recorded as a decision event."""
+    args = {"item": item, "qty": qty, "reason": reason}
+    return _play("buy", args, lambda: _guard(lambda: _get_ctx()[2].buy(item, qty)))
+
+
+@mcp.tool()
+def sell(item: str, qty: int = 1, reason: str | None = None) -> dict:
+    """[act] Sell `qty` of `item` from the bag to a Mart clerk (SELL opens the bag in sell mode): YES only when the offer equals quantity x the item's price / the ROM's sell divisor (a quarter here). Money and the bag are read back (done/sold, records a `sold` event). Refuses before pressing: key items, HMs, items without a price (not_sellable), more than the bag holds (not_in_bag). Optional `reason` is recorded as a decision event."""
+    args = {"item": item, "qty": qty, "reason": reason}
+    return _play("sell", args, lambda: _guard(lambda: _get_ctx()[2].sell(item, qty)))
+
+
+@mcp.tool()
+def nickname(name: str, reason: str | None = None) -> dict:
+    """[act] Type `name` on the open naming keyboard and confirm it (answer yes to the game's "Give a nickname to the captured X?" prompt with answer_prompt first). The keyboard's character grids come from the ROM; every cursor move is read back from RAM (a dropped press is re-planned), A is pressed only on the target cell, and the name buffer is checked after every letter (a wrong one is deleted and retyped); then START and A on OK. Refuses before pressing: failed/not_on_keyboard, unsupported_character (the result lists the keyboard), too_long (the screen's limit, at most 10 stored), name_taken or rule_blocked (nicknames are unique across the ledger, party, PC and the fallen). Done/named records a `nickname` event; the result carries the run's naming `theme` (guidance, not checked). Optional `reason` is recorded as a decision event."""
+    args = {"name": name, "reason": reason}
+    return _play("nickname", args, lambda: _guard(lambda: _with_theme(_get_ctx()[2].nickname(name))))
+
+
+@mcp.tool()
 def interact(direction: str | None = None, reason: str | None = None) -> dict:
     """[act] Face direction (up/down/left/right, lowercase; default the current facing) and press A on whatever is there, then advance any dialogue until it ends or a prompt opens. Returns {status, reason, ...} with the text seen. Optional `reason` is recorded as a decision event."""
     return _play("interact", {"direction": direction, "reason": reason}, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].interact(direction))))
@@ -273,7 +379,13 @@ def catch(ball: str, reason: str | None = None) -> dict:
 @mcp.tool()
 def learn_move(forget: int | None, reason: str) -> dict:
     """[act] Answer the open "Delete a move to make room for X?" prompt. forget is the move slot 0-3 to replace, or None to keep the current moves and skip the new one. Before choosing, read the prompt packet from the previous result: the new move's coverage against the foe types you expect, STAB, fit with the Pokemon's attack/special stats, what the other moves already cover, and the moves it will learn later. Then give a 1-3 sentence `reason`; it is recorded in the event log. HM moves cannot be forgotten (failed/forget_refused, pick another slot). Stops like battle_turn: done/turn or battle end after the text, or interrupted/choice_prompt if another prompt follows. failed/not_discovered when the forget screen is not yet discovered (nothing pressed)."""
-    return _play("learn_move", {"forget": forget, "reason": reason}, lambda: _guard(lambda: _get_ctx()[2].learn_move(forget, reason)))
+    def run():
+        ex = _get_ctx()[2]
+        st = read_state(*_get_ctx()[:2])
+        if st.mode != "battle":               # a TM or Rare Candy outside a battle: the field's own question
+            return ex.field_learn_move(forget)
+        return ex.learn_move(forget, reason)
+    return _play("learn_move", {"forget": forget, "reason": reason}, lambda: _guard(run))
 
 
 @mcp.tool()
@@ -443,5 +555,8 @@ if __name__ == "__main__":
 
 @mcp.tool()
 def help(topic: str | None = None) -> dict:
-    """[look] The playing guide: tools by group (look, act, speak) and the habits. With `topic` (items, team, pc, encounters, bosses, rules) it says which tool answers what. Read-only, not recorded."""
-    return help_info(topic)
+    """[look] The playing guide: tools by group (look, act, speak) and the habits. With `topic` (items, team, pc, nicknames, encounters, bosses, rules) it says which tool answers what. Read-only, not recorded."""
+    out = help_info(topic)
+    if topic == "nicknames" and "error" not in out:
+        out = {**out, "theme": _theme() or "none set: pick a name that suits the Pokemon", "unique": "no two Pokemon in a run share a name"}
+    return out

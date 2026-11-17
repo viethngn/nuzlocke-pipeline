@@ -49,4 +49,5 @@ def test_missing_symbol_names_step_and_moment(tmp_path, monkeypatch):
 def test_use_item_is_live_verified_for_medicine_with_a_note():
     by = {t["tool"]: t for t in doctor.diagnose(ROM)["tools"]}
     assert by["use_item"]["live_verified"] is True and "medicine" in by["use_item"]["live_note"]
-    assert by["use_repel"]["live_verified"] is False
+    assert by["use_repel"]["live_verified"] is True and "repel_used" in by["use_repel"]["live_note"]
+    assert by["fish"]["live_verified"] is True and "rod" in by["fish"]["live_note"]

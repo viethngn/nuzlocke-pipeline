@@ -27,6 +27,15 @@ MENUS = ["mode:start_menu", "mode:party_menu", "mode:party_submenu", "symbol:gSt
          "symbol:gPartyMenuCursor", "symbol:gPartySubmenuCursor", "symbol:sStartMenuActions",
          "symbol:sPartySubmenuActions", "layout:FieldMenus"]
 
+PC_NEED = ["mode:pc_storage", "symbol:sBoxCursorArea", "symbol:sBoxCursorPosition", "symbol:sStorage.menuItems",
+           "symbol:sChooseBoxMenu.curBox", "layout:PCStorage"]
+MART_NEED = ["mode:mart_list", "mode:bag", "symbol:sMartInfo.itemList", "layout:Mart", "symbol:gBagPosition",
+             "symbol:gBagPosition.pocket", "layout:FieldMenus", "layout:Bag", "extracted:items", "extracted:places",
+             "symbol:sb1.money", "symbol:sb2.encryptionKey"]
+NAMING_NEED = ["mode:naming_screen", "symbol:sNamingScreen", "symbol:sNamingCursor", "layout:NamingScreen"]
+PC_TOOLS_NEED = (CORE + MAP + DIALOGUE + PC_NEED + ["symbol:gPokemonStoragePtr", "layout:Storage", "extracted:species",
+                                                    "extracted:world_graph", "extracted:places"])
+
 # tool -> (required, optional). One place; tests/test_doctor.py checks every registered MCP tool has an entry.
 TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
     "get_state": (CORE, CORE_OPT + DIALOGUE),
@@ -53,6 +62,16 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
     "fish": (CORE + MAP + DIALOGUE + MENUS + ["symbol:gStringVar4", "symbol:gBagPosition", "symbol:gBagPosition.pocket",
                                               "mode:field_bag", "layout:Bag", "extracted:items", "symbol:gSaveBlock2Ptr",
                                               "symbol:sb2.encryptionKey"], CORE_OPT),
+    "grind": (CORE + MAP + BATTLE + DIALOGUE, CORE_OPT + ["extracted:species", "layout:BattlePokemon"]),
+    "buy": (CORE + MAP + DIALOGUE + MART_NEED + ["extracted:world_graph", "symbol:gSaveBlock2Ptr"], CORE_OPT + ["extracted:script_events"]),
+    "sell": (CORE + MAP + DIALOGUE + MART_NEED + ["extracted:world_graph", "symbol:gSaveBlock2Ptr"], CORE_OPT),
+    "nickname": (CORE + NAMING_NEED + ["symbol:gStringVar4"], CORE_OPT + ["layout:Storage"]),
+    "pc_deposit": (PC_TOOLS_NEED, CORE_OPT),
+    "pc_withdraw": (PC_TOOLS_NEED, CORE_OPT),
+    "pc_move": (PC_TOOLS_NEED, CORE_OPT),
+    "bury": (PC_TOOLS_NEED, CORE_OPT),
+    "bench": (PC_TOOLS_NEED, CORE_OPT),
+    "unbench": (PC_TOOLS_NEED, CORE_OPT),
     "interact": (CORE + MAP + DIALOGUE, CORE_OPT),
     "advance_dialog": (CORE + DIALOGUE, CORE_OPT),
     "choose": (CORE + DIALOGUE, CORE_OPT),
@@ -80,15 +99,28 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
 
 # tools whose live path has not run against the real game yet (the doctor shows `live_verified: false`)
 LIVE_UNVERIFIED = {
-    "fish": "no rod in the save yet: the cast and bite handling are unit-tested only",
     "find_encounter": "rod methods (and water with an unconfirmed surf bit) are unit-tested only",
-    "use_repel": "no repel in the save yet",
 }
 
 # live-verified for part of their job: still `live_verified: true`, with the note on what is not
 LIVE_PARTIAL = {
-    "use_item": "verified live for medicine (Potion on a hurt lead: HP 24 -> 28, bag 1 -> 0); Rare Candy, stones/"
-                "evolution, TMs/HMs and PP items are unit-tested only",
+    "fish": "verified live with an Old Rod at the Route 102 pond (no_bite twice, a bite -> A on 'A POKéMON's on the hook!' -> wild Magikarp/Goldeen "
+            "with the encounter method 'rod'); the text comes from the text printers (gTextPrinters), recorded by hand; Good/Super Rod untested",
+    "use_repel": "verified live (Repel: bag 1 -> 0, repel_used event); the repel step counter in RAM was not located",
+    "learn_move": "the field's TM / Rare Candy question verified live (Facade replaced Growl via field_learn_move, forget cursor read back); "
+                  "the battle's 'Delete a move?' path is unit-tested only",
+    "answer_prompt": "verified live for the nickname question (answer no); use_next and shift prompts are unit-tested only",
+    "grind": "verified live on Route 102 (7 battles, lead Lv. 10 -> 11); low HP, trainer, cap-limit and switch paths are unit-tested only",
+    "buy": "verified live at Petalburg's Mart (Potion x2, X Speed, Orange Mail; a missing Great Ball refused from the live list); "
+           "the price-mismatch back-out and the wrong-item correction are unit-tested only",
+    "sell": "verified live (Poké Ball x1, a single Orange Mail with no quantity window); the offer-mismatch back-out is unit-tested only",
+    "nickname": "verified live for a name with capitals and lowercase (page switch) after a catch; the symbols page and a "
+                "dropped-press re-plan are unit-tested only; the keyboard struct's heap pointer is re-verified by the typed buffer",
+    "bury": "verified live as a deposit into the graveyard box (box 14); the dead-only rule is unit-tested (no dead Pokémon in the save)",
+    "bench": "verified live as a deposit into the first box with room; the over-the-cap rule is unit-tested",
+    "unbench": "verified live as a withdraw; the still-over-the-cap rule is unit-tested",
+    "use_item": "verified live for medicine (Potion), Rare Candy (Lv. 11 -> 12) and TMs (a TM the Pokémon cannot learn is reported failed/no_effect; "
+                "a TM with four moves hands over the learn-move question); stones/evolution and PP items are unit-tested only",
 }
 
 M = "in the overworld (anytime)"
@@ -130,6 +162,15 @@ for _k in ("symbol:gBattleMons", "layout:BattlePokemon", "symbol:gActionSelectio
            "symbol:gMoveSelectionCursor", "symbol:gDisplayedStringBattle", "symbol:gBattlerControllerFuncs",
            "battle_sig:action_menu", "battle_sig:move_menu"):
     PRODUCERS[_k] = ("battle_ram", "in a wild battle at the FIGHT menu (after `nuz tables`)")
+PCS = "in front of a Pokémon Center PC (facing it) with two or more Pokémon in the party; the step presses A only on text-verified entries, otherwise B (nothing is deposited)"
+for _k in PC_NEED:
+    PRODUCERS[_k] = ("pc_storage", PCS)
+for _k in NAMING_NEED:
+    PRODUCERS[_k] = ("naming_screen", "with the naming keyboard open (answer yes to a \"give a nickname?\" prompt); the step moves the cursor, "
+                                     "presses SELECT, types one character per page and deletes it; it never confirms")
+for _k in ("mode:mart_list", "symbol:sMartInfo.itemList", "layout:Mart"):
+    PRODUCERS[_k] = ("mart", "in front of a Mart clerk, facing them, with an item in the bag; the step presses A only on text-verified "
+                             "entries and the first item, never on a YES (nothing is bought or sold)")
 PRODUCERS["battle_sig:yes_no"] = ("learn_move", "at a learn-move prompt (\"Delete a move?\")")
 
 

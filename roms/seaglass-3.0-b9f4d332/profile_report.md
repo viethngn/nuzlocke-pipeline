@@ -34,14 +34,23 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 | gBagPosition | 0x0200B0EC | | | structural: struct BagPosition base = pocket byte 0x0200B0F1 - 5; 2 pocket and 53 cursor candidate(s) |
 | sb1.flags | 0x000013C0 | | | bit signature at SaveBlock1+0x13C0: 6 set flag(s) [1000, 1598, 1895, 1613, 1883, 1815] are 1, 10 clear flag(s) [1545, 1546, 2151, 2152, 2153, 2154, 2155, 2156, 2157, 2158] are 0; the only match in the first 0x3000 bytes; Signature of run-001's save at 0 badges. Trainer flags = 0x500 + trainer id; item-ball and badge flags from extracted/script_events.json. |
 | sb1.money | 0x00000490 | | | u32 at SaveBlock1+0x490 XOR SaveBlock2 encryptionKey 0x56FB5BBB = 3556, the trainer card amount; the only match |
-| gBagPockets | 0x0200B0B8 | | | 5 consecutive 8-byte entries (SaveBlock1 pointer, u8 capacity); regions tile SaveBlock1+0x560..0x998; entries for Items (+0x560, found by contents), Poké Balls (+0x740, found by contents) |
-| gPokemonStoragePtr | 0x030051C0 | | | IWRAM 0x030051C0 holds 0x0200FF74; 14 box names ('BOX1'..'BOX14') decode as game text at +0x8344 |
+| gBagPockets | 0x0200B0B8 | | | 5 consecutive 8-byte entries (SaveBlock1 pointer, u8 capacity); regions tile SaveBlock1+0x560..0x998; entries for Items (+0x560, found by contents), Key Items (+0x6A0, found by contents), Poké Balls (+0x740, found by contents), TM/HM (+0x790, found by contents) |
+| gPokemonStoragePtr | 0x030051C0 | | | IWRAM 0x030051C0 holds 0x0200FFBC; 14 box names ('BOX1'..'BOX14') decode as game text at +0x8344 |
 | gPlayerAvatar | 0x0200588C | | | turn in place (pressed Down, facing 4 -> 1, position unchanged): byte +0 reads 0x21 (on foot + controllable, no bike/surf/underwater bit) throughout, byte +2 (runningState) 0 -> 1 -> 0; 1 candidate(s). Player object is slot 0 and its sprite is 0, so spriteId/objectEventId read 0 and do not discriminate |
 | sStartMenuActions | 0x0201D334 | | | start menu: 7 (sMenu entry count) distinct u8 action ids at 0x0201D334, each indexing the ROM table of {text, func} entries at 0x0895F500; texts ['POKéDEX', 'POKéMON', 'BAG', 'DEXNAV', '', 'SAVE', 'OPTION']; 1 candidate |
 | gStartMenuCursor | 0x02018AD6 | | | start menu: u8 +1 on Down and back on Up (2 cycles), it is sMenu.cursorPos (sMenu 0x02018AD4 + 2); 6 candidate(s) |
 | gPartyMenuCursor | 0x0201996D | | | party menu: u8 +1 on Down and back on Up (2 cycles), reads [0, 1, 7, 0] over Down x3 (slots 0..1, CANCEL, wrap); 2 cycling candidate(s), the only one that leaves 0..1 on CANCEL |
 | sPartySubmenuActions | 0x0201D82F | | | party submenu: 6 (sMenu entry count) distinct u8 action ids at 0x0201D82F, each indexing the ROM table of {text, func} entries at 0x0869ECF0; texts ['SUMMARY', 'SWITCH', 'FOLLOWER', 'ITEM', 'POKéDEX', 'CANCEL']; 1 candidate |
 | gPartySubmenuCursor | 0x02018AD6 | | | party submenu: u8 +1 on Down and back on Up (2 cycles), it is sMenu.cursorPos (sMenu 0x02018AD4 + 2); 2 candidate(s) |
+| sBoxCursorArea | 0x0201A174 | | | byte before the position: 0 in the box, 2 on the box title (Up from row 1) |
+| sBoxCursorPosition | 0x0201A175 | | | follows Right/Left by 1 and Down/Up by 6 over 3 cycles, steady when idle: 1 candidate (a cursor in the box) |
+| sStorage.menuItems | 0x02021720 | | | 5 8-byte entries {ROM text pointer, text id}: ['STORE', 'SUMMARY', 'MARK', 'RELEASE', 'CANCEL'] (ids [1, 6, 8, 7, 0]), found while the menu was open |
+| sChooseBoxMenu.curBox | 0x02022B4C | | | the box chooser's index: follows Right/Left by 1 over 3 cycles, steady when idle: 1 candidate (a heap struct member: re-verified on every use) |
+| sNamingCursor | 0x0203983E | | | u16 x at +0, y at +2: follow Right/Left and Down/Up by 1 (2 cycles), steady when idle; lowest of 2 pair(s) |
+| sNamingScreen | 0x02033718 | | | pointer to the keyboard's heap struct 0x0202E700 (aliases ['0x2033718']): the name buffer +0x7F0 went 0xFF -> character -> 0xFF on A then B; the page byte +0xE12 cycled over Select |
+| sMartInfo.itemList | 0x0201D284 | | | pointer to the ROM list of 11 item ids [1, 28, 43, 44, 47, 120, 114, 125, 121, 122, 199] at 0x082A1110, followed by the u16 item count (read live: the list changes per clerk and badge count) |
+| gTextPrinters | 0x0203B51C | | | while "A POKéMON's on the hook!" was on screen two EWRAM words, 0x24 apart (the TextPrinter stride), pointed into that ROM string (0x08967AFC and the same string's later character): printer[0].currentChar and printer[1].currentChar. Recorded by hand from that live check (no discovery step yet); static EWRAM, so stable across sessions. The fishing texts ("Oh! A bite!", "Not even a nibble...") are ROM strings printed directly: they never pass through gStringVar4. |
+| gMoveForgetCursor | 0x020218EA | | | forget-move screen (the field's, after TM Facade on a 4-move Pokémon): a stricter ladder than the +1/-1 cycle: the byte reads k, k+1, k+2, k+3 over three Down presses (steady while idle) and is back at k after three Up presses; 1 candidate (the summary screen's animated tiles satisfy the plain cycle 85 times). It sits in the summary screen's heap struct (not a fixed global): learn_move re-reads it before every A |
 
 ## Mode signatures (callback2)
 
@@ -52,11 +61,16 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 - party_menu: 0x0817DE91
 - party_submenu: 0x0817DE91
 - field_bag: 0x0814E8D9
+- pc_storage: 0x081BBC35
+- naming_screen: 0x08176881
+- mart_list: 0x081F5A0D
+- move_forget: 0x081C8309
 
 ## Battle signatures (gBattlerControllerFuncs[0])
 
 - action_menu: 0x0805CD35
 - move_menu: 0x0805D5CD
+- yes_no: 0x0805CC2D
 
 ## Layout BattlePokemon
 
@@ -86,11 +100,11 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 ## Layout Bag
 
 - balls_pocket: +0x1
-- pockets.Items: SaveBlock1+0x560, 80 slots (gBagPockets[0] = SaveBlock1+0x560, capacity 80 (exact); 1 non-empty slot(s) from SaveBlock1+0x560, every item in items.json pocket 'Items', quantities 1..999 after XOR with key16 0xF8AA: Potion x1)
-- pockets.Poké Balls: SaveBlock1+0x740, 20 slots (gBagPockets[1] = SaveBlock1+0x740, capacity 20 (exact); 1 non-empty slot(s) from SaveBlock1+0x740, every item in items.json pocket 'Poké Balls', quantities 1..999 after XOR with key16 0xF8AA: Poké Ball x2)
-- pockets.TM/HM: SaveBlock1+0x790, 70 slots (gBagPockets[2] = SaveBlock1+0x790, capacity 70 (exact); no item in this pocket yet; named by enum order (index 2); unverified)
+- pockets.Items: SaveBlock1+0x560, 80 slots (gBagPockets[0] = SaveBlock1+0x560, capacity 80 (exact); 2 non-empty slot(s) from SaveBlock1+0x560, every item in items.json pocket 'Items', quantities 1..999 after XOR with key16 0x4D78: Potion x7, X Speed x1)
+- pockets.Poké Balls: SaveBlock1+0x740, 20 slots (gBagPockets[1] = SaveBlock1+0x740, capacity 20 (exact); 1 non-empty slot(s) from SaveBlock1+0x740, every item in items.json pocket 'Poké Balls', quantities 1..999 after XOR with key16 0x4D78: Poké Ball x10)
+- pockets.TM/HM: SaveBlock1+0x790, 70 slots (gBagPockets[2] = SaveBlock1+0x790, capacity 70 (exact); 2 non-empty slot(s) from SaveBlock1+0x790, every item in items.json pocket 'TM/HM', quantities 1..999 after XOR with key16 0x4D78: Tm01 x1, Tm40 x1)
 - pockets.Berries: SaveBlock1+0x8A8, 60 slots (gBagPockets[3] = SaveBlock1+0x8A8, capacity 60 (exact); no item in this pocket yet; named by enum order (index 3); unverified)
-- pockets.Key Items: SaveBlock1+0x6A0, 40 slots (gBagPockets[4] = SaveBlock1+0x6A0, capacity 40 (exact); no item in this pocket yet; named by enum order (index 4); unverified)
+- pockets.Key Items: SaveBlock1+0x6A0, 40 slots (gBagPockets[4] = SaveBlock1+0x6A0, capacity 40 (exact); 1 non-empty slot(s) from SaveBlock1+0x6A0, every item in items.json pocket 'Key Items', quantities 1..999 after XOR with key16 0x4D78: Old Rod x1)
 
 ## Layout Storage
 
@@ -99,7 +113,7 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 - per_box: +0x1E
 - mon_size: +0x50
 - names_off: +0x8344
-- evidence: "IWRAM 0x030051C0 holds 0x0200FF74; 14 box names ('BOX1'..'BOX14') decode as game text at +0x8344", 'currentBox byte = 0 < 14 boxes', 'names_off 0x8344 = boxes_off 4 + 14 boxes * 30 slots * 80 bytes', 'no boxed Pokemon in this save: slot size 80 follows from the name position (+ the 80-byte BoxPokemon prior), not a checksum'
+- evidence: "IWRAM 0x030051C0 holds 0x0200FFBC; 14 box names ('BOX1'..'BOX14') decode as game text at +0x8344", 'currentBox byte = 0 < 14 boxes', 'names_off 0x8344 = boxes_off 4 + 14 boxes * 30 slots * 80 bytes', '1 boxed Pokemon decode with a valid checksum at that size, 0 fail'
 
 ## Layout PlayerAvatar
 
@@ -115,3 +129,153 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 - start_menu_items_table: +0x895F500
 - start_menu_entries: 'POKéDEX', 'POKéMON', 'BAG', 'DEXNAV', '', 'SAVE', 'OPTION'
 - party_submenu_entries: 'SUMMARY', 'SWITCH', 'FOLLOWER', 'ITEM', 'POKéDEX', 'CANCEL'
+
+## Layout PCStorage
+
+- cols: +0x6
+- menu_entry: +0x8
+- main_menu_table: +0x8942540
+- main_menu: 'MOVE POKéMON', 'DEPOSIT POKéMON', 'WITHDRAW POKéMON', 'MOVE ITEMS', 'SEE YA!'
+- evidence.pc_menu: '3 entries, cursor 0, text "Berlioz\'s PC" (the player\'s PC name was the last string built); the ROM name list at 0x0895CBAC is ["SOMEONE\'S PC", "LANETTE\'S PC", "\'s PC", \'LOG OFF\']: entry 0 is the storage PC'
+- evidence.main_menu: "5 entries open; the ROM {text, description} table at 0x08942540 lists ['MOVE POKéMON', 'DEPOSIT POKéMON', 'WITHDRAW POKéMON', 'MOVE ITEMS', 'SEE YA!'] in menu order (entry i of the menu = entry i of the table)"
+- evidence.pc_storage: 'callback2 0x081BBC35 after choosing WITHDRAW POKéMON (the box screen: shared by every mode)'
+- evidence.cursor: '0x0201A174 area, 0x0201A175 position: position +1 on Right, +6 on Down; area 0 in the box and 2 on the title; on the title Right/Left move the displayed box (storage struct byte 0: 1 -> 2 -> 1)'
+- evidence.mon_menu: "open when gWindows[sMenu.windowId] exists and is 2 tiles per entry high; the entries at 0x02021720 (a heap struct member: re-verified on every use) are ['STORE', 'SUMMARY', 'MARK', 'RELEASE', 'CANCEL']"
+- evidence.chooser: 'opens with STORE; index byte 0x02022B4C follows Right/Left; closed with B (nothing deposited)'
+- pc_menu.names_table: 144034732
+- pc_menu.names: ["SOMEONE'S PC", "LANETTE'S PC", "'s PC", 'LOG OFF']
+- pc_menu.entries: 3
+- areas.box: 0
+- areas.title: 2
+- areas.party: 1
+
+## Layout NamingScreen
+
+- rows: +0x4
+- cols: +0x8
+- max_chars: +0xC
+- buffer_off: +0x7F0
+- page_off: +0xE12
+- template_off: +0xE18
+- aliases: 33765144
+- grids.upper: ['ABCDEF .', 'GHIJKL ,', 'MNOPQRS ', 'TUVWXYZ ']
+- grids.lower: ['abcdef .', 'ghijkl ,', 'mnopqrs ', 'tuvwxyz ']
+- grids.symbols: ['01234   ', '56789   ', '!?♂♀/-  ', "…“”‘'   "]
+- grid_addr.upper: 141156212
+- grid_addr.lower: 141156180
+- grid_addr.symbols: 141156244
+- evidence.naming_screen: 'callback2 0x08176881, not a known screen, with the ROM keyboard grids found'
+- evidence.cursor: 'u16 x/y at 0x0203983E; 97 cells explored with Left/Right/Up/Down/Select; the keyboard wraps, the button column (x = 8) is shorter, and a page switch lands on a clamped cell'
+- evidence.buffer: 'name buffer = struct + 0x7F0; page byte = struct + 0xE12; typed 1 char per page then B'
+- evidence.max_chars: 'ROM template at struct + 0xE18: byte 1 = 12'
+- evidence.start: 'START moves the cursor to cell (2, 8, 2) (the OK button); A was never pressed on it'
+- pages.symbols: 0
+- pages.upper: 1
+- pages.lower: 2
+- moves.0:0,0: {'Left': '0:6,0', 'Right': '0:1,0', 'Up': '0:0,3', 'Down': '0:0,1', 'Select': '1:0,0'}
+- moves.0:0,1: {'Left': '0:6,1', 'Right': '0:1,1', 'Up': '0:0,0', 'Down': '0:0,2', 'Select': '1:0,1'}
+- moves.0:0,2: {'Left': '0:6,1', 'Right': '0:1,2', 'Up': '0:0,1', 'Down': '0:0,3', 'Select': '1:0,2'}
+- moves.0:0,3: {'Left': '0:6,2', 'Right': '0:1,3', 'Up': '0:0,2', 'Down': '0:0,0', 'Select': '1:0,3'}
+- moves.0:1,0: {'Left': '0:0,0', 'Right': '0:2,0', 'Up': '0:1,3', 'Down': '0:1,1', 'Select': '1:1,0'}
+- moves.0:1,1: {'Left': '0:0,1', 'Right': '0:2,1', 'Up': '0:1,0', 'Down': '0:1,2', 'Select': '1:1,1'}
+- moves.0:1,2: {'Left': '0:0,2', 'Right': '0:2,2', 'Up': '0:1,1', 'Down': '0:1,3', 'Select': '1:1,2'}
+- moves.0:1,3: {'Left': '0:0,3', 'Right': '0:2,3', 'Up': '0:1,2', 'Down': '0:1,0', 'Select': '1:1,3'}
+- moves.0:2,0: {'Left': '0:1,0', 'Right': '0:3,0', 'Up': '0:2,3', 'Down': '0:2,1', 'Select': '1:2,0'}
+- moves.0:2,1: {'Left': '0:1,1', 'Right': '0:3,1', 'Up': '0:2,0', 'Down': '0:2,2', 'Select': '1:2,1'}
+- moves.0:2,2: {'Left': '0:1,2', 'Right': '0:3,2', 'Up': '0:2,1', 'Down': '0:2,3', 'Select': '1:2,2'}
+- moves.0:2,3: {'Left': '0:1,3', 'Right': '0:3,3', 'Up': '0:2,2', 'Down': '0:2,0', 'Select': '1:2,3'}
+- moves.0:3,0: {'Left': '0:2,0', 'Right': '0:4,0', 'Up': '0:3,3', 'Down': '0:3,1', 'Select': '1:3,0'}
+- moves.0:3,1: {'Left': '0:2,1', 'Right': '0:4,1', 'Up': '0:3,0', 'Down': '0:3,2', 'Select': '1:3,1'}
+- moves.0:3,2: {'Left': '0:2,2', 'Right': '0:4,2', 'Up': '0:3,1', 'Down': '0:3,3', 'Select': '1:3,2'}
+- moves.0:3,3: {'Left': '0:2,3', 'Right': '0:4,3', 'Up': '0:3,2', 'Down': '0:3,0', 'Select': '1:3,3'}
+- moves.0:4,0: {'Left': '0:3,0', 'Right': '0:5,0', 'Up': '0:4,3', 'Down': '0:4,1', 'Select': '1:4,0'}
+- moves.0:4,1: {'Left': '0:3,1', 'Right': '0:5,1', 'Up': '0:4,0', 'Down': '0:4,2', 'Select': '1:4,1'}
+- moves.0:4,2: {'Left': '0:3,2', 'Right': '0:5,2', 'Up': '0:4,1', 'Down': '0:4,3', 'Select': '1:4,2'}
+- moves.0:4,3: {'Left': '0:3,3', 'Right': '0:5,3', 'Up': '0:4,2', 'Down': '0:4,0', 'Select': '1:4,3'}
+- moves.0:5,0: {'Left': '0:4,0', 'Right': '0:6,0', 'Up': '0:5,3', 'Down': '0:5,1', 'Select': '1:5,0'}
+- moves.0:5,1: {'Left': '0:4,1', 'Right': '0:6,1', 'Up': '0:5,0', 'Down': '0:5,2', 'Select': '1:5,1'}
+- moves.0:5,2: {'Left': '0:4,2', 'Right': '0:6,1', 'Up': '0:5,1', 'Down': '0:5,3', 'Select': '1:5,2'}
+- moves.0:5,3: {'Left': '0:4,3', 'Right': '0:6,2', 'Up': '0:5,2', 'Down': '0:5,0', 'Select': '1:5,3'}
+- moves.0:6,0: {'Left': '0:5,0', 'Right': '0:0,0', 'Up': '0:6,2', 'Down': '0:6,1', 'Select': '1:8,0'}
+- moves.0:6,1: {'Left': '0:5,1', 'Right': '0:0,1', 'Up': '0:6,0', 'Down': '0:6,2', 'Select': '1:8,1'}
+- moves.0:6,2: {'Left': '0:5,3', 'Right': '0:0,3', 'Up': '0:6,1', 'Down': '0:6,0', 'Select': '1:8,2'}
+- moves.1:0,0: {'Left': '1:8,0', 'Right': '1:1,0', 'Up': '1:0,3', 'Down': '1:0,1', 'Select': '2:0,0'}
+- moves.1:0,1: {'Left': '1:8,1', 'Right': '1:1,1', 'Up': '1:0,0', 'Down': '1:0,2', 'Select': '2:0,1'}
+- moves.1:0,2: {'Left': '1:8,1', 'Right': '1:1,2', 'Up': '1:0,1', 'Down': '1:0,3', 'Select': '2:0,2'}
+- moves.1:0,3: {'Left': '1:8,2', 'Right': '1:1,3', 'Up': '1:0,2', 'Down': '1:0,0', 'Select': '2:0,3'}
+- moves.1:1,0: {'Left': '1:0,0', 'Right': '1:2,0', 'Up': '1:1,3', 'Down': '1:1,1', 'Select': '2:1,0'}
+- moves.1:1,1: {'Left': '1:0,1', 'Right': '1:2,1', 'Up': '1:1,0', 'Down': '1:1,2', 'Select': '2:1,1'}
+- moves.1:1,2: {'Left': '1:0,2', 'Right': '1:2,2', 'Up': '1:1,1', 'Down': '1:1,3', 'Select': '2:1,2'}
+- moves.1:1,3: {'Left': '1:0,3', 'Right': '1:2,3', 'Up': '1:1,2', 'Down': '1:1,0', 'Select': '2:1,3'}
+- moves.1:2,0: {'Left': '1:1,0', 'Right': '1:3,0', 'Up': '1:2,3', 'Down': '1:2,1', 'Select': '2:2,0'}
+- moves.1:2,1: {'Left': '1:1,1', 'Right': '1:3,1', 'Up': '1:2,0', 'Down': '1:2,2', 'Select': '2:2,1'}
+- moves.1:2,2: {'Left': '1:1,2', 'Right': '1:3,2', 'Up': '1:2,1', 'Down': '1:2,3', 'Select': '2:2,2'}
+- moves.1:2,3: {'Left': '1:1,3', 'Right': '1:3,3', 'Up': '1:2,2', 'Down': '1:2,0', 'Select': '2:2,3'}
+- moves.1:3,0: {'Left': '1:2,0', 'Right': '1:4,0', 'Up': '1:3,3', 'Down': '1:3,1', 'Select': '2:3,0'}
+- moves.1:3,1: {'Left': '1:2,1', 'Right': '1:4,1', 'Up': '1:3,0', 'Down': '1:3,2', 'Select': '2:3,1'}
+- moves.1:3,2: {'Left': '1:2,2', 'Right': '1:4,2', 'Up': '1:3,1', 'Down': '1:3,3', 'Select': '2:3,2'}
+- moves.1:3,3: {'Left': '1:2,3', 'Right': '1:4,3', 'Up': '1:3,2', 'Down': '1:3,0', 'Select': '2:3,3'}
+- moves.1:4,0: {'Left': '1:3,0', 'Right': '1:5,0', 'Up': '1:4,3', 'Down': '1:4,1', 'Select': '2:4,0'}
+- moves.1:4,1: {'Left': '1:3,1', 'Right': '1:5,1', 'Up': '1:4,0', 'Down': '1:4,2', 'Select': '2:4,1'}
+- moves.1:4,2: {'Left': '1:3,2', 'Right': '1:5,2', 'Up': '1:4,1', 'Down': '1:4,3', 'Select': '2:4,2'}
+- moves.1:4,3: {'Left': '1:3,3', 'Right': '1:5,3', 'Up': '1:4,2', 'Down': '1:4,0', 'Select': '2:4,3'}
+- moves.1:5,0: {'Left': '1:4,0', 'Right': '1:6,0', 'Up': '1:5,3', 'Down': '1:5,1', 'Select': '2:5,0'}
+- moves.1:5,1: {'Left': '1:4,1', 'Right': '1:6,1', 'Up': '1:5,0', 'Down': '1:5,2', 'Select': '2:5,1'}
+- moves.1:5,2: {'Left': '1:4,2', 'Right': '1:6,2', 'Up': '1:5,1', 'Down': '1:5,3', 'Select': '2:5,2'}
+- moves.1:5,3: {'Left': '1:4,3', 'Right': '1:6,3', 'Up': '1:5,2', 'Down': '1:5,0', 'Select': '2:5,3'}
+- moves.1:6,0: {'Left': '1:5,0', 'Right': '1:7,0', 'Up': '1:6,3', 'Down': '1:6,1', 'Select': '2:6,0'}
+- moves.1:6,1: {'Left': '1:5,1', 'Right': '1:7,1', 'Up': '1:6,0', 'Down': '1:6,2', 'Select': '2:6,1'}
+- moves.1:6,2: {'Left': '1:5,2', 'Right': '1:7,2', 'Up': '1:6,1', 'Down': '1:6,3', 'Select': '2:6,2'}
+- moves.1:6,3: {'Left': '1:5,3', 'Right': '1:7,3', 'Up': '1:6,2', 'Down': '1:6,0', 'Select': '2:6,3'}
+- moves.1:7,0: {'Left': '1:6,0', 'Right': '1:8,0', 'Up': '1:7,3', 'Down': '1:7,1', 'Select': '2:7,0'}
+- moves.1:7,1: {'Left': '1:6,1', 'Right': '1:8,1', 'Up': '1:7,0', 'Down': '1:7,2', 'Select': '2:7,1'}
+- moves.1:7,2: {'Left': '1:6,2', 'Right': '1:8,1', 'Up': '1:7,1', 'Down': '1:7,3', 'Select': '2:7,2'}
+- moves.1:7,3: {'Left': '1:6,3', 'Right': '1:8,2', 'Up': '1:7,2', 'Down': '1:7,0', 'Select': '2:7,3'}
+- moves.1:8,0: {'Left': '1:7,0', 'Right': '1:0,0', 'Up': '1:8,2', 'Down': '1:8,1', 'Select': '2:8,0'}
+- moves.1:8,1: {'Left': '1:7,1', 'Right': '1:0,1', 'Up': '1:8,0', 'Down': '1:8,2', 'Select': '2:8,1'}
+- moves.1:8,2: {'Left': '1:7,3', 'Right': '1:0,3', 'Up': '1:8,1', 'Down': '1:8,0', 'Select': '2:8,2'}
+- moves.2:0,0: {'Left': '2:8,0', 'Right': '2:1,0', 'Up': '2:0,3', 'Down': '2:0,1', 'Select': '0:0,0'}
+- moves.2:0,1: {'Left': '2:8,1', 'Right': '2:1,1', 'Up': '2:0,0', 'Down': '2:0,2', 'Select': '0:0,1'}
+- moves.2:0,2: {'Left': '2:8,1', 'Right': '2:1,2', 'Up': '2:0,1', 'Down': '2:0,3', 'Select': '0:0,2'}
+- moves.2:0,3: {'Left': '2:8,2', 'Right': '2:1,3', 'Up': '2:0,2', 'Down': '2:0,0', 'Select': '0:0,3'}
+- moves.2:1,0: {'Left': '2:0,0', 'Right': '2:2,0', 'Up': '2:1,3', 'Down': '2:1,1', 'Select': '0:1,0'}
+- moves.2:1,1: {'Left': '2:0,1', 'Right': '2:2,1', 'Up': '2:1,0', 'Down': '2:1,2', 'Select': '0:1,1'}
+- moves.2:1,2: {'Left': '2:0,2', 'Right': '2:2,2', 'Up': '2:1,1', 'Down': '2:1,3', 'Select': '0:1,2'}
+- moves.2:1,3: {'Left': '2:0,3', 'Right': '2:2,3', 'Up': '2:1,2', 'Down': '2:1,0', 'Select': '0:1,3'}
+- moves.2:2,0: {'Left': '2:1,0', 'Right': '2:3,0', 'Up': '2:2,3', 'Down': '2:2,1', 'Select': '0:2,0'}
+- moves.2:2,1: {'Left': '2:1,1', 'Right': '2:3,1', 'Up': '2:2,0', 'Down': '2:2,2', 'Select': '0:2,1'}
+- moves.2:2,2: {'Left': '2:1,2', 'Right': '2:3,2', 'Up': '2:2,1', 'Down': '2:2,3', 'Select': '0:2,2'}
+- moves.2:2,3: {'Left': '2:1,3', 'Right': '2:3,3', 'Up': '2:2,2', 'Down': '2:2,0', 'Select': '0:2,3'}
+- moves.2:3,0: {'Left': '2:2,0', 'Right': '2:4,0', 'Up': '2:3,3', 'Down': '2:3,1', 'Select': '0:3,0'}
+- moves.2:3,1: {'Left': '2:2,1', 'Right': '2:4,1', 'Up': '2:3,0', 'Down': '2:3,2', 'Select': '0:3,1'}
+- moves.2:3,2: {'Left': '2:2,2', 'Right': '2:4,2', 'Up': '2:3,1', 'Down': '2:3,3', 'Select': '0:3,2'}
+- moves.2:3,3: {'Left': '2:2,3', 'Right': '2:4,3', 'Up': '2:3,2', 'Down': '2:3,0', 'Select': '0:3,3'}
+- moves.2:4,0: {'Left': '2:3,0', 'Right': '2:5,0', 'Up': '2:4,3', 'Down': '2:4,1', 'Select': '0:4,0'}
+- moves.2:4,1: {'Left': '2:3,1', 'Right': '2:5,1', 'Up': '2:4,0', 'Down': '2:4,2', 'Select': '0:4,1'}
+- moves.2:4,2: {'Left': '2:3,2', 'Right': '2:5,2', 'Up': '2:4,1', 'Down': '2:4,3', 'Select': '0:4,2'}
+- moves.2:4,3: {'Left': '2:3,3', 'Right': '2:5,3', 'Up': '2:4,2', 'Down': '2:4,0', 'Select': '0:4,3'}
+- moves.2:5,0: {'Left': '2:4,0', 'Right': '2:6,0', 'Up': '2:5,3', 'Down': '2:5,1', 'Select': '0:5,0'}
+- moves.2:5,1: {'Left': '2:4,1', 'Right': '2:6,1', 'Up': '2:5,0', 'Down': '2:5,2', 'Select': '0:5,1'}
+- moves.2:5,2: {'Left': '2:4,2', 'Right': '2:6,2', 'Up': '2:5,1', 'Down': '2:5,3', 'Select': '0:5,2'}
+- moves.2:5,3: {'Left': '2:4,3', 'Right': '2:6,3', 'Up': '2:5,2', 'Down': '2:5,0', 'Select': '0:5,3'}
+- moves.2:6,0: {'Left': '2:5,0', 'Right': '2:7,0', 'Up': '2:6,3', 'Down': '2:6,1', 'Select': '0:5,0'}
+- moves.2:6,1: {'Left': '2:5,1', 'Right': '2:7,1', 'Up': '2:6,0', 'Down': '2:6,2', 'Select': '0:5,1'}
+- moves.2:6,2: {'Left': '2:5,2', 'Right': '2:7,2', 'Up': '2:6,1', 'Down': '2:6,3', 'Select': '0:5,2'}
+- moves.2:6,3: {'Left': '2:5,3', 'Right': '2:7,3', 'Up': '2:6,2', 'Down': '2:6,0', 'Select': '0:5,3'}
+- moves.2:7,0: {'Left': '2:6,0', 'Right': '2:8,0', 'Up': '2:7,3', 'Down': '2:7,1', 'Select': '0:5,0', 'Start': '2:8,2'}
+- moves.2:7,1: {'Left': '2:6,1', 'Right': '2:8,1', 'Up': '2:7,0', 'Down': '2:7,2', 'Select': '0:5,1'}
+- moves.2:7,2: {'Left': '2:6,2', 'Right': '2:8,1', 'Up': '2:7,1', 'Down': '2:7,3', 'Select': '0:5,2'}
+- moves.2:7,3: {'Left': '2:6,3', 'Right': '2:8,2', 'Up': '2:7,2', 'Down': '2:7,0', 'Select': '0:5,3'}
+- moves.2:8,0: {'Left': '2:7,0', 'Right': '2:0,0', 'Up': '2:8,2', 'Down': '2:8,1', 'Select': '0:6,0'}
+- moves.2:8,1: {'Left': '2:7,1', 'Right': '2:0,1', 'Up': '2:8,0', 'Down': '2:8,2', 'Select': '0:6,1'}
+- moves.2:8,2: {'Left': '2:7,3', 'Right': '2:0,3', 'Up': '2:8,1', 'Down': '2:8,0', 'Select': '0:6,2'}
+
+## Layout Mart
+
+- sell_divisor: +0x4
+- sell_bag_callback: +0x81F5901
+- menu_table: +0x895CE8C
+- menu: 'BUY', 'SELL', 'QUIT'
+- evidence.clerk: "A opens a 3-entry menu (overworld task); the ROM {text, func} table at 0x0895CE8C lists ['BUY', 'SELL', 'QUIT']"
+- evidence.buy_prompt: "A on item 1 opens the quantity window (it overwrites gStringVar4 with its own text); A again: 'Poké Ball? And you wanted 1?\\nThat will be ¥200.': (item, quantity, total) parsed = ('Poké Ball', 1, 200), total = items.json price x quantity"
+- evidence.sell: "SELL opens the bag with callback 0x081F5901 (the field bag's is 0x08179C41); 1 x Poké Ball (price 200) -> 'I can pay ¥50.\\nWould that be okay?': offer 50 = price / 4"
