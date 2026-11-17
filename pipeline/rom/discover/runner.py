@@ -9,6 +9,7 @@ from pathlib import Path
 from pipeline.emu.client import EmuClient
 from pipeline.battle.condition_discovery import step_conditions
 from pipeline.rom.discover.bag import step_bag_pockets
+from pipeline.rom.discover.storage import step_storage
 from pipeline.rom.discover.battle import step_bag, step_battle_ram, step_trainer
 from pipeline.rom.discover.core import ALL_STEPS, Ask, Found, merge_profile, render_report
 from pipeline.rom.discover.dialogue import step_dialogue
@@ -101,6 +102,9 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
     def s_bag():            # pure RAM reads: never presses a button, never asks
         return step_bag_pockets(c, out, items)
 
+    def s_storage():        # pure RAM reads: never presses a button, never asks
+        return step_storage(c, out, layout)
+
     def s_trainer():
         step_trainer(c, ask, out)
 
@@ -122,7 +126,7 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
     plan = [("position", s_position), ("saveblock", s_saveblock), ("location", s_location),
             ("saveblock2", s_saveblock2), ("party", s_party), ("battle", s_battle),
             ("map", s_map), ("objects", s_objects), ("dialogue", s_dialogue),
-            ("battle_ram", s_battle_ram), ("battle_bag", s_battle_bag), ("bag", s_bag), ("trainer", s_trainer),
+            ("battle_ram", s_battle_ram), ("battle_bag", s_battle_bag), ("bag", s_bag), ("storage", s_storage), ("trainer", s_trainer),
             ("learn_move", s_learn_move), ("conditions", s_conditions),
             ("flags", s_flags)]
     plan = [(n, f) for n, f in plan if n in want]
