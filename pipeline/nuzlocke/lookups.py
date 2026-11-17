@@ -259,10 +259,10 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
     badges = badge_count(state, ledger)
     fam = ex.families(rules)
     caught = ledger.families_caught if run else None
-    by_reach = a.get("segment_basis") == "reach"
+    by_reach = a.get("segment_basis") in ("reach", "reach+levels")
     out: dict = {"id": aid, "name": a["name"], "maps": a.get("maps"),
                  "first_segment": a["first_segment_reach"] if by_reach else a.get("first_segment"),
-                 "segment_basis": "reach" if by_reach else "levels"}
+                 "segment_basis": a.get("segment_basis") if by_reach else "levels"}
     if run:
         used = [k for k in ledger.areas_used if k == aid or k.startswith(aid + ":")]
         out["encounter_used"] = bool(used)
@@ -284,7 +284,7 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
             reach_seg = enc.get("opens_segment_reach")
             info: dict = {"requires": _requirement_text(reqs) or None,
                           "available_from_segment": reach_seg if reach_seg is not None else enc.get("available_from_segment"),
-                          "segment_basis": "reach" if reach_seg is not None else "levels"}
+                          "segment_basis": (enc.get("opens_basis") or "reach") if reach_seg is not None else "levels"}
             live = run or state is not None
             is_open, check, missing = _method_open(m, reqs, badges, bag, bag_flags) if live else (None, "", [])
             if live:

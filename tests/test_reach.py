@@ -29,7 +29,8 @@ def hm_event(m, move, item, name):
 
 
 def area(aid, maps, level_seg=0, methods=()):
-    enc = {m: {"slots": [{"species": 1, "species_name": "X", "min": 5, "max": 5}]} for m in methods}
+    enc = {m: {"slots": [{"species": 1, "species_name": "X", "min": 5, "max": 5}], "available_from_segment": level_seg}
+           for m in methods}
     return {"id": aid, "name": aid, "mapsec": 1, "maps": maps, "first_segment": level_seg,
             "first_segment_basis": "land", "first_segment_level": 5, "encounters": enc,
             "by_map": {maps[0]: {m: {"slots": enc[m]["slots"]} for m in methods}}}
@@ -123,3 +124,32 @@ def test_seaglass_reach_from_the_rom():
     from pipeline.world.graph import Graph as G
     g = G.from_json(json.loads((EXT / "world_graph.json").read_text()))
     assert g.nodes and g.edges
+
+
+def test_story_edge_only_area_is_max_of_reach_and_levels():
+    g, ev = world()
+    g.nodes.append(node("1.8:0"))
+    g.edges.append(edge("1.0:0", "1.8:0", "script_warp", "story"))
+    areas = [area("harbor", ["1.8"], level_seg=3, methods=["land"]), area("early", ["1.8"], level_seg=0, methods=["land"])]
+    apply_reach(areas, g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5})
+    assert (areas[0]["first_segment_reach"], areas[0]["segment_basis"]) == (3, "reach+levels")
+    assert (areas[1]["first_segment_reach"], areas[1]["segment_basis"]) == (0, "reach+levels")
+    assert areas[0]["encounters"]["land"]["opens_segment_reach"] == 3
+    assert areas[0]["encounters"]["land"]["opens_basis"] == "reach+levels"
+
+
+def test_story_shortcut_beats_a_late_free_route():
+    g, ev = world()           # the island 1.3 is surf-only (segment 5) in the free pass
+    g.edges.append(edge("1.0:0", "1.3:0", "script_warp", "story"))
+    areas = [area("isle", ["1.3"], level_seg=1)]
+    apply_reach(areas, g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5})
+    assert (areas[0]["first_segment_reach"], areas[0]["segment_basis"]) == (1, "reach+levels")
+    areas = [area("isle", ["1.3"], level_seg=7)]
+    apply_reach(areas, g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5})
+    assert (areas[0]["first_segment_reach"], areas[0]["segment_basis"]) == (5, "reach")
+
+
+def test_free_pass_closes_flag_clear():
+    g, ev = world()
+    r = compute_reach(g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5}, story=False)
+    assert "1.4:1" not in r.node_seg

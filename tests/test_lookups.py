@@ -219,3 +219,16 @@ def test_area_info_prefers_reach_values(ex):
     m = out["by_map"][0]["methods"]
     assert m["water"]["available_from_segment"] == a["encounters"]["water"]["opens_segment_reach"]
     assert m["water"]["segment_basis"] == "reach"
+
+
+def test_mcp_area_info_passes_the_live_bag(monkeypatch, ex):
+    from pipeline import mcp_server as M
+
+    monkeypatch.setattr(M, "_get_ctx", lambda: (None, "prof", None))
+    monkeypatch.setattr("pipeline.state.bag.read_bag", lambda c, p, items: {"TM/HM": [], "Key Items": []})
+    monkeypatch.setattr("pipeline.state.bag.pocket_flags", lambda p: {"TM/HM": True})
+    kw = M._live_kwargs("area", ex, NS(map_group=0, map_num=0))
+    assert kw == {"bag": {"TM/HM": [], "Key Items": []}, "bag_flags": {"TM/HM": True}}
+    assert M._live_kwargs("area", ex, None) == {}
+    monkeypatch.setattr("pipeline.state.bag.read_bag", lambda c, p, items: 1 / 0)
+    assert M._live_kwargs("area", ex, NS()) == {}

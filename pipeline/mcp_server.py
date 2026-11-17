@@ -274,6 +274,11 @@ def _live_kwargs(live: str, ex, state) -> dict:
     from pipeline.state.storage import read_storage
 
     c, p, exe = _get_ctx()
+    if live == "area":      # area_info: the TM/HM and Key Items pockets; without a readable bag it answers by badge alone
+        try:
+            return {"bag": read_bag(c, p, ex.items), "bag_flags": pocket_flags(p)}
+        except Exception:  # noqa: BLE001
+            return {}
     if live == "bag":
         return {"contents": read_bag(c, p, ex.items), "flags": pocket_flags(p)}
     tables = _ctx.get("lookup_tables")
@@ -322,7 +327,7 @@ def pc(box: str | None = None) -> dict:
 @mcp.tool()
 def area_info(area: str = "here") -> dict:
     """[look] Reference for an area (id such as "route-102", its name, or "here" for the current map). Read-only, not recorded. Returns its maps, whether its one encounter is used (with a run), and per method (land, water, hidden, old_rod, good_rod, super_rod, rock_smash): `open` (now) or `opens` (what it needs: HM + badge for Surf/Rock Smash, the rod), the species grouped by evolution family with each family's chance %, level range, `new` (family not yet caught) and `odds_new`: the chance % of each family that is still new, renormalised after the dupes clause (empty and `all_caught` when nothing new remains). Also gifts and static Pokemon there. Run-state fields are left out without an active run. Unknown names return {error, did_you_mean}."""
-    return _lookup("area_info", area=area)
+    return _lookup("area_info", live="area", area=area)
 
 
 @mcp.tool()
