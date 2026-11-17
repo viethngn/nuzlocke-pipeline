@@ -112,8 +112,20 @@ def test_menu_closed_without_the_battler_changing_is_not_a_success_and_presses_n
     n = pm_nodes()
     n["go"] = {"text": "Something else entirely", "on": {}}             # no refusal text, no new battler
     f, a, r = run(n, player=bmon(hp=0, personality=HOT))
-    assert r["status"] == "failed" and r["reason"] == "menu_desync", r
+    assert r["status"] == "failed" and r["reason"] == "switch_unconfirmed", r
     assert f.keys() == ["Down", "Down", "A", "A"] and not f.unexpected
+
+
+def test_a_slow_send_out_is_waited_for_and_an_idle_menu_without_change_stops_early():
+    n = pm_nodes()
+    n["go"] = {"text": "Go! BENCHED!", "auto": (900, "act2b"), "on": {}}      # 900 frames of text before the battler
+    n["act2b"] = act(None, on={"A": None}, active=0x33333333)
+    f, a, r = run(n, player=bmon(hp=0, personality=HOT))
+    assert r["status"] == "done", r
+    n = pm_nodes()
+    n["go"] = act(None, on={"A": None})                                         # the action menu, same battler
+    f, a, r = run(n, player=bmon(hp=0, personality=HOT))
+    assert r["reason"] == "switch_unconfirmed" and f.keys() == ["Down", "Down", "A", "A"]
 
 
 def test_nothing_is_pressed_after_the_refusal_a():
