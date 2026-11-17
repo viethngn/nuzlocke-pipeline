@@ -124,3 +124,20 @@ def test_engine_emit_milestone_before_append(tmp_path):
     eid = rec.emit("badge", {"badge": 1}, source="rules", shot=True, milestone="badge")
     e = next(e for e in events(d) if e["id"] == eid)
     assert e["save"] and e["shot"] and e["source"] == "rules" and rec._seen_id == eid
+
+
+def test_encounter_written_when_battle_read_before_enemy_loaded(tmp_path):
+    transitional = st("unknown", map_=(0, 16))
+    rec, d, eng = make(tmp_path, [st(map_=(0, 16)), transitional, wild_state(), wild_state()] + [wild_state()] * 4)
+    out = rec.around("walk_to", {}, lambda: {"status": "interrupted", "reason": "battle", "hint": "battle started:"})
+    enc = [e for e in events(d) if e["type"] == "encounter"]
+    assert len(enc) == 1 and enc[0]["data"]["species"] == 261 and enc[0]["data"]["verdict"] == "counts"
+    assert out["rules"]["verdict"] == "counts"
+
+
+def test_rules_block_carries_open_encounter_verdict_from_earlier_call(tmp_path):
+    rec, d, eng = make(tmp_path, [st(map_=(0, 16))] + [wild_state()] * 10)
+    rec.around("walk_to", {}, lambda: {"status": "interrupted", "reason": "battle", "hint": "battle started:"})
+    out = rec.around("battle_turn", {"action": {"advance": True}},
+                     lambda: {"status": "done", "reason": "turn", "state_summary": {}})
+    assert out["rules"]["verdict"] == "counts" and out["rules"]["species"] == 261
