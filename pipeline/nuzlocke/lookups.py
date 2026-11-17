@@ -390,7 +390,12 @@ def _find_item(ex, name):
     return _find(name, {i: v.get("name", "") for i, v in ex.items.items()})
 
 
-def find_item(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, name=None, flag_set=None) -> dict:
+def _in_bag(bag: dict, name: str) -> int:
+    return sum(v for k, v in bag.items() if _norm(k) == _norm(name))
+
+
+def find_item(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, name=None, flag_set=None,
+              bag: dict | None = None, gen=None) -> dict:
     iid, sugg = _find_item(ex, name)
     if iid is None:
         return _unknown("item", name, sugg)
@@ -411,6 +416,8 @@ def find_item(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
         out[dst.get(s.get("type"), "gifts")].append(row)
     if not any(out[k] for k in ("shops", "item_balls", "hidden", "gifts")):
         out["note"] = "no known source in the ROM data"
+    if bag is not None:
+        out["in_bag"] = _in_bag(bag, it["name"])
     return out
 
 
@@ -459,11 +466,297 @@ def item_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
             rule["gen_assumed"] = True
         it["ball"] = rule
     if bag is not None:
-        for k, v in bag.items():
-            if _norm(k) == _norm(it["name"]):
-                it["in_bag"] = v
-                break
-        else:
-            if it.get("pocket") in ("Poké Balls", "Poké Balls"):
-                it["in_bag"] = 0
+        it["in_bag"] = _in_bag(bag, it["name"])
     return it
+
+
+# -- bag, team, pc (live reads handed in by the caller; spec "Lookup tools") ---------------------------
+STAT_NAMES = {"hp": "HP", "atk": "Attack", "def": "Defense", "spa": "Sp. Atk", "spd": "Sp. Def", "spe": "Speed",
+              "acc": "accuracy", "eva": "evasion", "crit": "critical-hit rate"}
+ALL_STATUS = {"poison", "burn", "freeze", "sleep", "paralysis", "confusion"}
+NO_EMULATOR = {"error": "no emulator"}
+
+
+def status_name(status: int) -> str | None:
+    """Gen 3 STATUS1 bitfield: sleep is a 3-bit counter, the rest are single bits."""
+    if status & 7:
+        return "sleep"
+    for bit, name in ((0x80, "bad poison"), (0x08, "poison"), (0x10, "burn"), (0x20, "freeze"), (0x40, "paralysis")):
+        if status & bit:
+            return name
+    return None
+
+
+def _stages(d: dict) -> str:
+    vals = set(d.values())
+    if len(d) >= 5 and len(vals) == 1:
+        return f"+{vals.pop()} all stats in battle"
+    return ", ".join(f"+{v} {STAT_NAMES.get(k, k)} in battle" for k, v in d.items())
+
+
+def _owned_badge(state, ledger, need: int) -> bool | None:
+    b = getattr(state, "badges", None)
+    if isinstance(b, (list, tuple, set)):
+        return need in b
+    n = b if isinstance(b, int) else (ledger.badges if ledger is not None else None)
+    return None if n is None else n >= need
+
+
+def effect_line(it: dict, state=None, ledger=None) -> str:
+    """One line on what an item does, from items.json `effect`, `tm_move_name` and `hold_effect_name`."""
+    e = it.get("effect") or {}
+    parts = []
+    if e.get("heal_full"):
+        parts.append("fully restores HP")
+    if "heal_hp" in e:
+        parts.append(f"heals {e['heal_hp']} HP")
+    if "heal_percent" in e:
+        parts.append(f"heals {e['heal_percent']}% of max HP")
+    cure = e.get("cure")
+    if cure:
+        parts.append("cures all status conditions" if ALL_STATUS <= set(cure) else "cures " + ", ".join(cure))
+    if "revive" in e:
+        parts.append(f"revives a fainted Pokémon to {'full' if e['revive'] == 'full' else 'half'} HP")
+    if isinstance(e.get("pp"), dict):
+        amt = e["pp"].get("amount")
+        parts.append(f"restores {'all' if amt == 'full' else amt} PP of "
+                     f"{'every move' if e['pp'].get('all_moves') else 'one move'}")
+    if e.get("level_up"):
+        parts.append("raises a Pokémon by one level")
+    if e.get("ev"):
+        parts.append(", ".join(f"+{v} {STAT_NAMES.get(k, k)} EV" for k, v in e["ev"].items()))
+    if e.get("stat_stage"):
+        parts.append(_stages(e["stat_stage"]))
+    if e.get("evolution"):
+        parts.append("evolves certain Pokémon")
+    move = it.get("tm_move_name")
+    if move:
+        line = f"teaches {move}"
+        need = HM_BADGE.get(move) if str(it.get("name", "")).lower().startswith("hm") else None
+        if need is not None:
+            own = _owned_badge(state, ledger, need)
+            if own is not None:
+                line += f"; field use needs badge {need} ({'owned' if own else 'not owned'})"
+        parts.append(line)
+    if not parts and it.get("hold_effect_name") not in (None, "", "NONE"):
+        parts.append(f"held: {it['hold_effect_name']}")
+    if not parts:
+        parts.append(" ".join(str(it.get("description") or "").split()))
+    return "; ".join(p for p in parts if p)
+
+
+def bag_counts(contents) -> dict[str, int] | None:
+    """{item name: total quantity} over every discovered pocket of a `read_bag` result; None when none is."""
+    if not isinstance(contents, dict):
+        return None
+    rows = [r for v in contents.values() if isinstance(v, list) for r in v]
+    if not any(isinstance(v, list) for v in contents.values()):
+        return None
+    out: dict[str, int] = {}
+    for r in rows:
+        out[r["name"]] = out.get(r["name"], 0) + r["qty"]
+    return out
+
+
+def bag(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, pocket=None,
+        contents=None, flags=None) -> dict:
+    """Pockets by name with items (name, qty, effect). `contents` is `read_bag`'s result, `flags` is
+    `pocket_flags(profile)` ({pocket: unverified})."""
+    if contents is None:
+        return dict(NO_EMULATOR)
+    names = list(contents)
+    if pocket is not None:
+        key, sugg = _find(pocket, {n: n for n in names})
+        if key is None:
+            return _unknown("pocket", pocket, sugg)
+        names = [key]
+    out: dict = {"pockets": {}, "not_discovered": []}
+    for n in names:
+        rows = contents[n]
+        if not isinstance(rows, list):
+            out["not_discovered"].append(n)
+            continue
+        items = []
+        for r in rows:
+            it = ex.items.get(r["id"]) or {"name": r["name"]}
+            items.append({"name": r["name"], "qty": r["qty"], "effect": effect_line(it, state, ledger)})
+        out["pockets"][n] = {"unverified": bool((flags or {}).get(n, False)), "items": items}
+    return out
+
+
+def _types(rec: dict) -> list[str]:
+    seen = []
+    for t in rec.get("types") or []:
+        if t not in seen:
+            seen.append(t)
+    return seen
+
+
+def _ability(rec: dict, slot: int) -> str | None:
+    ab = [a for a in (rec.get("abilities") or [])]
+    if not ab:
+        return None
+    pick = ab[slot] if 0 <= slot < len(ab) else None
+    if not pick or pick in ("None", "-------", "-"):
+        pick = ab[0]
+    return pick
+
+
+def _move_row(tables, mid: int, pp: int | None) -> dict:
+    row: dict = {"id": mid, "pp": pp}
+    if tables is None:
+        return row
+    try:
+        from pipeline.rom.tables import CATEGORIES, TYPE_NAMES
+        m = tables.move(mid)
+        row.update(name=m.name, type=TYPE_NAMES.get(m.type, str(m.type)), category=CATEGORIES.get(m.category),
+                   power=m.power, accuracy=m.accuracy, max_pp=m.pp)   # PP Ups are not decoded: base PP
+    except Exception:  # noqa: BLE001 - an unknown move id stays a bare row
+        pass
+    return row
+
+
+def _mon_view(ex, mon, ledger, rules, cap, state, tables, live: bool, detail: bool = True) -> dict:
+    from pipeline.battle.state import NATURES
+    from pipeline.state.storage import exp_for_level
+
+    if isinstance(mon, dict):
+        return {"bad_checksum": True}
+    rec = ex.species.get(mon.species) or {}
+    out: dict = {"nickname": mon.nickname, "species": rec.get("name") or f"species {mon.species}",
+                 "species_id": mon.species, "types": _types(rec), "level": mon.level or None}
+    if mon.is_egg:
+        out["egg"] = True
+    if live:
+        out.update(hp=mon.hp, max_hp=mon.max_hp, status=status_name(mon.status))
+    out["nature"] = NATURES[mon.nature % 25]
+    out["ability"] = _ability(rec, mon.ability_slot)
+    held = ex.items.get(mon.held_item) if mon.held_item else None
+    out["held_item"] = ({"id": mon.held_item, "name": held["name"], "effect": effect_line(held, state, ledger)}
+                        if held else ({"id": mon.held_item, "name": f"item {mon.held_item}"} if mon.held_item else None))
+    out["moves"] = [_move_row(tables, mv, pp) for mv, pp in zip(mon.moves, mon.pp) if mv]
+    if detail:
+        nxt = None
+        if mon.level and mon.level < 100 and rec.get("growth_rate"):
+            nxt = max(0, exp_for_level(mon.level + 1, rec["growth_rate"]) - mon.exp)
+        out.update(exp=mon.exp, exp_to_next=nxt, stats=mon.stats or None, ivs=mon.ivs, evs=mon.evs, shiny=mon.shiny)
+    standing: dict = {}
+    if ledger is not None:
+        standing["dead"] = mon.personality in ledger.dead
+        got = ledger.party_mons.get(mon.personality)
+        if got:
+            area = got.get("area_key")
+            standing["obtained"] = {"via": got.get("via"),
+                                    "area": (ex.areas.get(area) or {}).get("name", area) if area else None}
+    if cap is not None and mon.level:
+        standing["over_cap"] = mon.level > cap
+        standing["level_cap"] = cap
+    if standing:
+        out["standing"] = standing
+    return out
+
+
+def _cap(ex, ledger, state, rules):
+    if ledger is None and state is None:
+        return None
+    return level_cap(ex, rules, badge_count(state, ledger))
+
+
+def team(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, tables=None) -> dict:
+    """The party in full. `tables` (RomTables-like, `.move(id)`) names and describes the moves."""
+    if state is None or getattr(state, "party", None) is None:
+        return dict(NO_EMULATOR)
+    cap = _cap(ex, ledger, state, rules)
+    party = [dict(slot=i + 1, **_mon_view(ex, m, ledger, rules, cap, state, tables, live=True))
+             for i, m in enumerate(state.party)]
+    out: dict = {"party": party}
+    if cap is not None:
+        out["level_cap"] = cap
+    return out
+
+
+def graveyard_index(rules: Rules | None, names: list[str]) -> int | None:
+    """0-based index of the graveyard box: rules.yaml `pc.graveyard_box` ("last", 1-based number or name)."""
+    if not names:
+        return None
+    want = getattr(rules, "graveyard_box", "last") if rules is not None else "last"
+    if isinstance(want, int) or (isinstance(want, str) and want.strip().isdigit()):
+        i = int(want) - 1
+        return i if 0 <= i < len(names) else len(names) - 1
+    if isinstance(want, str) and _norm(want) != "last":
+        for i, n in enumerate(names):
+            if _norm(n) == _norm(want):
+                return i
+    return len(names) - 1
+
+
+def pc(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, box=None, storage=None,
+       tables=None) -> dict:
+    """PC boxes. `storage` is `read_storage`'s result. `box` (1-based number or name) gives that box in full."""
+    if storage is None:
+        return dict(NO_EMULATOR)
+    boxes = storage.get("boxes")
+    if not isinstance(boxes, list):
+        return {"error": "PC storage not discovered", "not_discovered": True}
+    names = [b["name"] for b in boxes]
+    grave = graveyard_index(rules, names)
+    cap = _cap(ex, ledger, state, rules)
+    cur = storage.get("current_box")
+    pick = None
+    if box is not None:
+        if isinstance(box, int) or str(box).strip().isdigit():
+            pick = int(box) - 1
+            if not 0 <= pick < len(boxes):
+                return _unknown("box", box, [f"1..{len(boxes)}"])
+        else:
+            key, sugg = _find(box, {i: n for i, n in enumerate(names)})
+            if key is None:
+                return _unknown("box", box, sugg)
+            pick = key
+    out_boxes = []
+    for i, b in enumerate(boxes):
+        if pick is not None and i != pick:
+            continue
+        mons = [dict(slot=m["slot"] + 1, **_mon_view(ex, m["mon"], ledger, rules, cap, state, tables, live=False,
+                                                      detail=pick is not None)) for m in b["mons"]]
+        out_boxes.append({"box": i + 1, "name": b["name"], "count": len(mons), "graveyard": i == grave,
+                          "mons": mons})
+    return {"current_box": cur + 1 if isinstance(cur, int) else cur,
+            "graveyard_box": None if grave is None else {"box": grave + 1, "name": names[grave]},
+            "counts": {"total": sum(len(b["mons"]) for b in boxes), "boxes": len(boxes)},
+            "boxes": out_boxes}
+
+
+# -- compact blocks for state.json -----------------------------------------------------------------
+def bag_block(contents) -> dict | None:
+    """pocket -> [[name, qty]] for state.json; None when nothing was discovered."""
+    if not isinstance(contents, dict):
+        return None
+    out = {n: [[r["name"], r["qty"]] for r in rows] for n, rows in contents.items() if isinstance(rows, list)}
+    return out or None
+
+
+def team_block(ex: Extracted, state, ledger=None) -> list | None:
+    if state is None or getattr(state, "party", None) is None:
+        return None
+    out = []
+    for m in state.party:
+        if isinstance(m, dict):
+            out.append({"bad_checksum": True})
+            continue
+        out.append({"nickname": m.nickname, "species": (ex.species.get(m.species) or {}).get("name"),
+                    "level": m.level, "hp": m.hp, "max_hp": m.max_hp, "status": status_name(m.status),
+                    "dead": bool(ledger is not None and m.personality in ledger.dead)})
+    return out
+
+
+def pc_block(storage, rules: Rules | None = None) -> dict | None:
+    if not isinstance(storage, dict) or not isinstance(storage.get("boxes"), list):
+        return None
+    boxes = storage["boxes"]
+    names = [b["name"] for b in boxes]
+    g = graveyard_index(rules, names)
+    cur = storage.get("current_box")
+    return {"current_box": cur + 1 if isinstance(cur, int) else cur,
+            "counts": {b["name"]: len(b["mons"]) for b in boxes},
+            "graveyard": None if g is None else {"box": g + 1, "name": names[g], "count": len(boxes[g]["mons"])}}
