@@ -1,0 +1,90 @@
+"""ask_user / user_answer: the agent hands a question to the human, and the answer lands in the run log and the ROM's wiki."""
+from __future__ import annotations
+
+import datetime
+import subprocess
+from pathlib import Path
+
+HINT = "Stop pressing buttons. Ask the user this question in chat, then call user_answer(qid, answer)."
+KINDS = ("puzzle", "rules", "other")
+_run = subprocess.run  # tests replace this: they must never call osascript
+
+
+def notify(question: str) -> str | None:
+    """Desktop notification; the question travels as an argv item, so it is never parsed as AppleScript. Returns an error or None."""
+    try:
+        _run(["osascript", "-e", "on run argv", "-e", 'display notification (item 1 of argv) with title "Nuzlocke: question"',
+              "-e", "end run", question[:200]], timeout=5, check=True, capture_output=True)
+        return None
+    except Exception as e:  # noqa: BLE001 - a missing osascript or a timeout must not stop the run
+        return f"{type(e).__name__}: {e}"
+
+
+def _one_line(s: str) -> str:
+    return " ".join(str(s).split())
+
+
+def ask_user(rec, question: str, kind: str = "puzzle", screenshot: bool = True) -> dict:
+    if rec.run is None:
+        return {"status": "failed", "reason": "no_run", "hint": "no active run"}
+    if kind not in KINDS:
+        return {"status": "failed", "reason": "bad_kind", "hint": f"kind is one of {', '.join(KINDS)}"}
+    rec._open()
+    try:
+        qid = f"q{sum(1 for e in rec.log.tail(10**9) if e['type'] == 'user_help') + 1:03d}"
+        st = rec._read()
+        eid = rec._emit("user_help", {"qid": qid, "question": question, "kind": kind}, st, source="claude", shot=screenshot)
+        rec._write_state(st, None, eid)
+        out = {"status": "waiting_for_user", "qid": qid, "hint": HINT}
+        if err := notify(question):
+            out["notify_error"] = err
+        return out
+    except Exception as e:  # noqa: BLE001
+        return {"status": "failed", "reason": "record_error", "hint": f"{type(e).__name__}: {e}"}
+
+
+def _area_page(rec, ev) -> tuple[str, str]:
+    """(file stem, title) of the area the question was asked in, from the area table; the map name when it has none."""
+    from pipeline.rom.extract.story import slug
+
+    try:
+        from pipeline import paths
+        from pipeline.nuzlocke import lookups
+
+        ex = rec._lookup_ex or lookups.Extracted(paths.rom_dir(rec.run.rom_id) / "extracted")
+        aid = ex.map_area.get(".".join(map(str, ev.get("map") or [])))
+        if aid:
+            return aid, ex.areas[aid]["name"]
+    except Exception:  # noqa: BLE001
+        pass
+    name = ev.get("map_name") or "unsorted"
+    return slug(name) or "unsorted", name
+
+
+def user_answer(rec, qid: str, answer: str) -> dict:
+    if rec.run is None:
+        return {"status": "failed", "reason": "no_run", "hint": "no active run"}
+    rec._open()
+    q = next((e for e in rec.log.tail(10**9) if e["type"] == "user_help" and e["data"].get("qid") == qid), None)
+    if q is None:
+        return {"status": "failed", "reason": "unknown_qid", "hint": f"no question {qid!r} in this run's log"}
+    try:
+        st = rec._read()
+        eid = rec._emit("user_answer", {"qid": qid, "answer": answer}, st, source="user")
+        rec._write_state(st, None, eid)
+        from pipeline import paths
+
+        wiki = paths.rom_dir(rec.run.rom_id) / "wiki" / "wiki"
+        if q["data"].get("kind") == "rules":
+            page, title, d = wiki / "rulings.md", "Rulings", wiki
+        else:
+            stem, title = _area_page(rec, q)
+            page, d = wiki / "areas" / f"{stem}.md", wiki / "areas"
+        d.mkdir(parents=True, exist_ok=True)
+        if not page.exists():
+            page.write_text(f"# {title}\n\n")
+        with page.open("a", encoding="utf-8") as f:
+            f.write(f"- {datetime.date.today()} {eid}: Q: {_one_line(q['data']['question'])} A: {_one_line(answer)}\n")
+        return {"status": "done", "event_id": eid, "wiki": str(page.relative_to(paths.rom_dir(rec.run.rom_id)))}
+    except Exception as e:  # noqa: BLE001
+        return {"status": "failed", "reason": "record_error", "hint": f"{type(e).__name__}: {e}"}

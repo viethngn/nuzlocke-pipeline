@@ -23,6 +23,8 @@ BATTLE_HINT_PREFIX = "battle started:"
 PC_TOOLS = ("pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench")
 MOVE_EVENTS = ("level_up", "move_learned", "evolution", "tm_taught")
 NUMBER_KEYS = ("minPct", "maxPct", "expected_pct", "ko", "hit")
+PROGRESS_TYPES = ("badge", "catch", "gift", "flag_set")  # plus the first map_enter to a map
+WATCHDOG_DEFAULT = 25
 
 
 def load_extracted(rom_id: str) -> dict:
@@ -76,6 +78,8 @@ class Recorder:
         self._seen_id: str | None = None       # last event id this recorder's derived state covers
         self._cast_dirty = False               # a cast-touching event was written since cast.json was last built
         self._sprites = None                   # sprites.json of the run's ROM, loaded once
+        self._goals_since = 0                  # goal_end events since the last progress event
+        self._last_progress: str | None = None
 
     # -- plumbing -------------------------------------------------------------------------------
     def _open(self) -> EventLog:
@@ -94,8 +98,10 @@ class Recorder:
         open_battle = None
         preview = None
         seeded = False
+        self._goals_since, self._last_progress = 0, None
         for e in self.log.tail(10**9):
             t, data = e.get("type"), e.get("data") or {}
+            self._track(t, data, e["id"])
             if t == "map_enter" and data.get("to"):
                 visited.add(tuple(data["to"]))
             elif t == "goal_start" and not seeded and e.get("map"):
@@ -147,6 +153,7 @@ class Recorder:
         eid = log.append(type, data, source=source, **{k: v for k, v in extra.items() if v is not None})
         if type in CAST_TYPES:
             self._cast_dirty = True
+        self._track(type, data, eid)
         if self._collect is not None:
             self._collect.append({"id": eid, "type": type, "data": data})
         if self._seen_id is not None and int(eid[1:]) != int(self._seen_id[1:]) + 1:
@@ -156,6 +163,25 @@ class Recorder:
         if ids is not None:
             ids.append(eid)
         return eid
+
+    def _track(self, type, data, eid) -> None:
+        """Watchdog counters: progress resets them, every goal_end (failed ones too) counts."""
+        if type in PROGRESS_TYPES or (type == "map_enter" and (data or {}).get("first_visit")):
+            self._goals_since, self._last_progress = 0, eid
+        elif type == "goal_end":
+            self._goals_since += 1
+
+    def _watchdog(self, state, ids) -> dict | None:
+        """Called after a goal_end: the block for the tool result once over budget, one `watchdog` event per crossing."""
+        rules = getattr(self.engine, "rules", None)
+        budget = getattr(rules, "watchdog_goals", WATCHDOG_DEFAULT)
+        if self._goals_since <= budget:
+            return None
+        block = {"goals_since_progress": self._goals_since, "last_progress_event": self._last_progress,
+                 "hint": "consider ask_user"}
+        if self._goals_since == budget + 1:
+            self._emit("watchdog", dict(block, budget=budget), state, ids=ids)
+        return block
 
     def emit(self, type, data, *, source="tracker", state=None, shot=False, milestone=None, ids=None) -> str:
         """Public write path (the rules engine uses it): save and shot are decided before the append, and the
@@ -342,7 +368,7 @@ class Recorder:
                 pass
             raise
         after = self._read() or before
-        rules_block = None
+        rules_block = watchdog = None
         try:
             self._collect = []
             try:
@@ -374,6 +400,7 @@ class Recorder:
             if self._no_progress(status, before, after, len(ids) == base) and self._drop_goal_save(gid):
                 end["save_dropped"] = True
             last = self._emit("goal_end", end, after, ids=ids)
+            watchdog = self._watchdog(after, ids)
             self._write_state(after, {"tool": tool, "args": args, "status": status}, last)
             self._write_cast()
         except Exception as e:  # noqa: BLE001
@@ -384,6 +411,8 @@ class Recorder:
                 out["event_ids"] = ids
             if rules_block is not None:
                 out["rules"] = rules_block
+            if watchdog:
+                out["watchdog"] = watchdog
             if err:
                 out["record_error"] = err
         return out
@@ -400,6 +429,7 @@ class Recorder:
             if self._drop_goal_save(gid):
                 end["save_dropped"] = True
             last = self._emit("goal_end", end, before, ids=ids)
+            out.update(self._watchdog_out(before, ids))
             self._write_state(before, {"tool": tool, "args": args, "status": "failed"}, last)
         except Exception as e:  # noqa: BLE001
             err = f"{type(e).__name__}: {e}"
@@ -408,6 +438,10 @@ class Recorder:
         if err:
             out["record_error"] = err
         return out
+
+    def _watchdog_out(self, state, ids) -> dict:
+        w = self._watchdog(state, ids)
+        return {"watchdog": w} if w else {}
 
     def _drop_goal_save(self, gid) -> bool:
         drop = getattr(self.saves, "drop_goal", None)
