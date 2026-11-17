@@ -121,6 +121,7 @@ class Found:
     pending: dict[str, str] = field(default_factory=dict)   # symbol -> why it was not written
     layouts: dict = field(default_factory=dict)             # struct name -> {field: offset}
     battle_signatures: dict[str, int] = field(default_factory=dict)
+    mechanics: dict = field(default_factory=dict)           # e.g. badge_flags, from the flags step
 
     def add(self, name: str, addr: int, size: int, *evidence: str) -> None:
         self.symbols[name] = Symbol(addr, size, list(evidence))
@@ -152,7 +153,7 @@ def step_dir(c: EmuClient, direction: str) -> None:
 M1_STEPS = ("position", "saveblock", "location", "saveblock2", "party", "battle")
 ALL_STEPS = M1_STEPS + ("map", "objects", "dialogue")
 # Run only through ``--only``; never part of a default full run.
-EXTRA_STEPS = ("battle_ram", "bag", "trainer", "learn_move", "conditions")
+EXTRA_STEPS = ("battle_ram", "bag", "trainer", "learn_move", "conditions", "flags")
 PENDING_M2 = ["gObjectEvents", "gMapHeader", "gBackupMapLayout"]
 PENDING_NOTES = {
     "gBattleTypeFlags": "pending \u2014 discover during first trainer battle "
