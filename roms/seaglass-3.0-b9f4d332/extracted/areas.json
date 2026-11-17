@@ -49,7 +49,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 0
+     "available_from_segment": 0,
+     "opens_segment_reach": 0
     },
     "hidden": {
      "slots": [
@@ -73,7 +74,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 0
+     "available_from_segment": 0,
+     "opens_segment_reach": 0
     }
    },
    "by_map": {
@@ -166,7 +168,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 0
+      "available_from_segment": 0,
+      "opens_segment_reach": 0
      },
      "hidden": {
       "slots": [
@@ -193,14 +196,18 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 0
+      "available_from_segment": 0,
+      "opens_segment_reach": 0
      }
     }
    },
    "gifts": [],
    "statics": [],
    "items": [],
-   "min_wild_level": 2
+   "min_wild_level": 2,
+   "first_segment_reach": 0,
+   "segment_basis": "reach",
+   "order_reach": 0
   },
   {
    "id": "route-103",
@@ -256,7 +263,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 0
+     "available_from_segment": 0,
+     "opens_segment_reach": 0
     },
     "water": {
      "slots": [
@@ -289,7 +297,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     },
     "hidden": {
      "slots": [
@@ -313,7 +322,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 0
+     "available_from_segment": 0,
+     "opens_segment_reach": 0
     },
     "old_rod": {
      "slots": [
@@ -336,7 +346,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 0
+     "available_from_segment": 0,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -365,7 +376,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -388,7 +400,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -481,7 +494,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 0
+      "available_from_segment": 0,
+      "opens_segment_reach": 0
      },
      "water": {
       "slots": [
@@ -531,7 +545,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      },
      "hidden": {
       "slots": [
@@ -558,7 +573,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 0
+      "available_from_segment": 0,
+      "opens_segment_reach": 0
      },
      "old_rod": {
       "slots": [
@@ -583,7 +599,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 0
+      "available_from_segment": 0,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -615,7 +632,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -661,7 +679,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -697,7 +716,10 @@
      "quantity": 1
     }
    ],
-   "min_wild_level": 2
+   "min_wild_level": 2,
+   "first_segment_reach": 0,
+   "segment_basis": "reach",
+   "order_reach": 1
   },
   {
    "id": "route-102",
@@ -777,7 +799,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 0
+     "available_from_segment": 0,
+     "opens_segment_reach": 0
     },
     "water": {
      "slots": [
@@ -804,7 +827,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     },
     "hidden": {
      "slots": [
@@ -828,7 +852,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 0
+     "available_from_segment": 0,
+     "opens_segment_reach": 0
     },
     "old_rod": {
      "slots": [
@@ -851,7 +876,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 0
+     "available_from_segment": 0,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -880,7 +906,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -897,7 +924,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -990,7 +1018,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 0
+      "available_from_segment": 0,
+      "opens_segment_reach": 0
      },
      "water": {
       "slots": [
@@ -1040,7 +1069,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      },
      "hidden": {
       "slots": [
@@ -1067,7 +1097,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 0
+      "available_from_segment": 0,
+      "opens_segment_reach": 0
      },
      "old_rod": {
       "slots": [
@@ -1092,7 +1123,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 0
+      "available_from_segment": 0,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -1124,7 +1156,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -1170,7 +1203,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -1192,7 +1226,10 @@
      "quantity": 1
     }
    ],
-   "min_wild_level": 3
+   "min_wild_level": 3,
+   "first_segment_reach": 0,
+   "segment_basis": "reach",
+   "order_reach": 2
   },
   {
    "id": "route-104",
@@ -1258,7 +1295,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 0
+     "available_from_segment": 0,
+     "opens_segment_reach": 0
     },
     "water": {
      "slots": [
@@ -1291,7 +1329,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     },
     "hidden": {
      "slots": [
@@ -1315,7 +1354,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 0
+     "available_from_segment": 0,
+     "opens_segment_reach": 0
     },
     "old_rod": {
      "slots": [
@@ -1338,7 +1378,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 0
+     "available_from_segment": 0,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -1355,7 +1396,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -1372,7 +1414,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -1465,7 +1508,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 0
+      "available_from_segment": 0,
+      "opens_segment_reach": 0
      },
      "water": {
       "slots": [
@@ -1515,7 +1559,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      },
      "hidden": {
       "slots": [
@@ -1542,7 +1587,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 0
+      "available_from_segment": 0,
+      "opens_segment_reach": 0
      },
      "old_rod": {
       "slots": [
@@ -1567,7 +1613,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 0
+      "available_from_segment": 0,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -1599,7 +1646,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -1645,7 +1693,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -1952,7 +2001,10 @@
      "flag": 2352
     }
    ],
-   "min_wild_level": 3
+   "min_wild_level": 3,
+   "first_segment_reach": 0,
+   "segment_basis": "reach",
+   "order_reach": 3
   },
   {
    "id": "littleroot-town",
@@ -2031,7 +2083,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 0
+     "available_from_segment": 0,
+     "opens_segment_reach": 0
     }
    },
    "by_map": {
@@ -2124,7 +2177,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 0
+      "available_from_segment": 0,
+      "opens_segment_reach": 0
      }
     }
    },
@@ -2270,7 +2324,10 @@
      "flag": 795
     }
    ],
-   "min_wild_level": 2
+   "min_wild_level": 2,
+   "first_segment_reach": 0,
+   "segment_basis": "reach",
+   "order_reach": 4
   },
   {
    "id": "rustboro-city",
@@ -2355,7 +2412,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 0
+     "available_from_segment": 0,
+     "opens_segment_reach": 0
     }
    },
    "by_map": {
@@ -2448,7 +2506,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 0
+      "available_from_segment": 0,
+      "opens_segment_reach": 0
      }
     }
    },
@@ -2624,7 +2683,10 @@
      "flag": 213
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 0,
+   "segment_basis": "reach",
+   "order_reach": 5
   },
   {
    "id": "route-116",
@@ -2693,7 +2755,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 0
+     "available_from_segment": 0,
+     "opens_segment_reach": 0
     },
     "hidden": {
      "slots": [
@@ -2717,7 +2780,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 0
+     "available_from_segment": 0,
+     "opens_segment_reach": 0
     }
    },
    "by_map": {
@@ -2810,7 +2874,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 0
+      "available_from_segment": 0,
+      "opens_segment_reach": 0
      },
      "hidden": {
       "slots": [
@@ -2837,7 +2902,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 0
+      "available_from_segment": 0,
+      "opens_segment_reach": 0
      }
     }
    },
@@ -2954,7 +3020,10 @@
      "item_name": "Black Glasses"
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 0,
+   "segment_basis": "reach",
+   "order_reach": 6
   },
   {
    "id": "petalburg-woods",
@@ -3034,7 +3103,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 0
+     "available_from_segment": 0,
+     "opens_segment_reach": 0
     },
     "hidden": {
      "slots": [
@@ -3058,7 +3128,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 0
+     "available_from_segment": 0,
+     "opens_segment_reach": 0
     }
    },
    "by_map": {
@@ -3151,7 +3222,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 0
+      "available_from_segment": 0,
+      "opens_segment_reach": 0
      },
      "hidden": {
       "slots": [
@@ -3178,7 +3250,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 0
+      "available_from_segment": 0,
+      "opens_segment_reach": 0
      }
     }
    },
@@ -3320,7 +3393,10 @@
      "item_name": "Poké Ball"
     }
    ],
-   "min_wild_level": 4
+   "min_wild_level": 4,
+   "first_segment_reach": 0,
+   "segment_basis": "reach",
+   "order_reach": 7
   },
   {
    "id": "dewford-town",
@@ -3400,7 +3476,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 0
+     "available_from_segment": 0,
+     "opens_segment_reach": 5
     },
     "water": {
      "slots": [
@@ -3433,7 +3510,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -3456,7 +3534,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 0
+     "available_from_segment": 0,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -3485,7 +3564,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -3502,7 +3582,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -3595,7 +3676,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 0
+      "available_from_segment": 0,
+      "opens_segment_reach": 5
      },
      "water": {
       "slots": [
@@ -3645,7 +3727,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -3670,7 +3753,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 0
+      "available_from_segment": 0,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -3702,7 +3786,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -3748,7 +3833,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -3859,7 +3945,10 @@
      "flag": 289
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 17
   },
   {
    "id": "granite-cave",
@@ -3972,7 +4061,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 0
+     "available_from_segment": 0,
+     "opens_segment_reach": 5
     },
     "rock_smash": {
      "slots": [
@@ -3999,7 +4089,8 @@
        "badge": 3
       }
      ],
-     "available_from_segment": 3
+     "available_from_segment": 3,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -4092,7 +4183,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 0
+      "available_from_segment": 0,
+      "opens_segment_reach": 5
      }
     },
     "24.8": {
@@ -4184,7 +4276,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 0
+      "available_from_segment": 0,
+      "opens_segment_reach": 5
      }
     },
     "24.9": {
@@ -4276,7 +4369,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 0
+      "available_from_segment": 0,
+      "opens_segment_reach": 5
      },
      "rock_smash": {
       "slots": [
@@ -4326,7 +4420,8 @@
         "badge": 3
        }
       ],
-      "available_from_segment": 3
+      "available_from_segment": 3,
+      "opens_segment_reach": 5
      }
     },
     "24.10": {
@@ -4418,7 +4513,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 0
+      "available_from_segment": 0,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -4580,7 +4676,10 @@
      "tm_move_name": "Steel Wing"
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 18
   },
   {
    "id": "pacifidlog-town",
@@ -4669,7 +4768,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 0
+     "available_from_segment": 0,
+     "opens_segment_reach": 5
     },
     "water": {
      "slots": [
@@ -4912,7 +5012,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -4935,7 +5036,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 0
+     "available_from_segment": 0,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -4964,7 +5066,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -4987,7 +5090,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -5080,7 +5184,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 0
+      "available_from_segment": 0,
+      "opens_segment_reach": 5
      },
      "water": {
       "slots": [
@@ -5130,7 +5235,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -5155,7 +5261,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 0
+      "available_from_segment": 0,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -5187,7 +5294,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -5233,7 +5341,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      }
     },
     "0.57": {
@@ -5285,7 +5394,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": null
      }
     },
     "0.58": {
@@ -5337,7 +5447,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": null
      }
     },
     "0.59": {
@@ -5389,7 +5500,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": null
      }
     },
     "0.60": {
@@ -5441,7 +5553,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": null
      }
     },
     "0.61": {
@@ -5493,7 +5606,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": null
      }
     },
     "0.62": {
@@ -5545,7 +5659,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": null
      }
     },
     "0.63": {
@@ -5597,7 +5712,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": null
      }
     },
     "0.64": {
@@ -5649,7 +5765,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": null
      }
     }
    },
@@ -5963,7 +6080,10 @@
      "flag": 299
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 19
   },
   {
    "id": "slateport-city",
@@ -6030,7 +6150,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -6053,7 +6174,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 0
+     "available_from_segment": 0,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -6082,7 +6204,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -6111,7 +6234,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -6164,7 +6288,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -6189,7 +6314,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 0
+      "available_from_segment": 0,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -6221,7 +6347,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -6267,7 +6394,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -6624,7 +6752,10 @@
      "flag": 2227
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 20
   },
   {
    "id": "mauville-city",
@@ -6827,7 +6958,10 @@
      "flag": 2227
     }
    ],
-   "min_wild_level": null
+   "min_wild_level": null,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 21
   },
   {
    "id": "rusturf-tunnel",
@@ -6877,7 +7011,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 1
+     "available_from_segment": 1,
+     "opens_segment_reach": 0
     }
    },
    "by_map": {
@@ -6970,7 +7105,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 1
+      "available_from_segment": 1,
+      "opens_segment_reach": 0
      }
     }
    },
@@ -7046,7 +7182,10 @@
      "flag": 106
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 0,
+   "segment_basis": "reach",
+   "order_reach": 8
   },
   {
    "id": "fiery-path",
@@ -7120,7 +7259,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 1
+     "available_from_segment": 1,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -7213,7 +7353,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 1
+      "available_from_segment": 1,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -7251,7 +7392,10 @@
      "quantity": 1
     }
    ],
-   "min_wild_level": 14
+   "min_wild_level": 14,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 22
   },
   {
    "id": "route-117",
@@ -7332,7 +7476,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 1
+     "available_from_segment": 1,
+     "opens_segment_reach": 5
     },
     "water": {
      "slots": [
@@ -7359,7 +7504,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     },
     "hidden": {
      "slots": [
@@ -7383,7 +7529,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 1
+     "available_from_segment": 1,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -7406,7 +7553,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 1
+     "available_from_segment": 1,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -7435,7 +7583,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -7452,7 +7601,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -7545,7 +7695,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 1
+      "available_from_segment": 1,
+      "opens_segment_reach": 5
      },
      "water": {
       "slots": [
@@ -7595,7 +7746,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      },
      "hidden": {
       "slots": [
@@ -7622,7 +7774,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 1
+      "available_from_segment": 1,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -7647,7 +7800,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 1
+      "available_from_segment": 1,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -7679,7 +7833,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -7725,7 +7880,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -7774,7 +7930,10 @@
      "item_name": "Repel"
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 23
   },
   {
    "id": "route-112",
@@ -7843,7 +8002,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 1
+     "available_from_segment": 1,
+     "opens_segment_reach": 5
     },
     "hidden": {
      "slots": [
@@ -7867,7 +8027,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 1
+     "available_from_segment": 1,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -7960,7 +8121,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 1
+      "available_from_segment": 1,
+      "opens_segment_reach": 5
      },
      "hidden": {
       "slots": [
@@ -7987,7 +8149,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 1
+      "available_from_segment": 1,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -8009,7 +8172,10 @@
      "quantity": 1
     }
    ],
-   "min_wild_level": 14
+   "min_wild_level": 14,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 24
   },
   {
    "id": "route-113",
@@ -8084,7 +8250,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 2
+     "available_from_segment": 2,
+     "opens_segment_reach": 5
     },
     "hidden": {
      "slots": [
@@ -8108,7 +8275,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 2
+     "available_from_segment": 2,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -8201,7 +8369,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 2
+      "available_from_segment": 2,
+      "opens_segment_reach": 5
      },
      "hidden": {
       "slots": [
@@ -8228,7 +8397,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 2
+      "available_from_segment": 2,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -8332,7 +8502,10 @@
      "quantity": 1
     }
    ],
-   "min_wild_level": 14
+   "min_wild_level": 14,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 25
   },
   {
    "id": "route-114",
@@ -8409,7 +8582,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 2
+     "available_from_segment": 2,
+     "opens_segment_reach": 5
     },
     "water": {
      "slots": [
@@ -8448,7 +8622,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     },
     "rock_smash": {
      "slots": [
@@ -8469,7 +8644,8 @@
        "badge": 3
       }
      ],
-     "available_from_segment": 3
+     "available_from_segment": 3,
+     "opens_segment_reach": 5
     },
     "hidden": {
      "slots": [
@@ -8493,7 +8669,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 2
+     "available_from_segment": 2,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -8516,7 +8693,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 2
+     "available_from_segment": 2,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -8539,7 +8717,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -8556,7 +8735,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -8649,7 +8829,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 2
+      "available_from_segment": 2,
+      "opens_segment_reach": 5
      },
      "water": {
       "slots": [
@@ -8699,7 +8880,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      },
      "rock_smash": {
       "slots": [
@@ -8749,7 +8931,8 @@
         "badge": 3
        }
       ],
-      "available_from_segment": 3
+      "available_from_segment": 3,
+      "opens_segment_reach": 5
      },
      "hidden": {
       "slots": [
@@ -8776,7 +8959,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 2
+      "available_from_segment": 2,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -8801,7 +8985,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 2
+      "available_from_segment": 2,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -8833,7 +9018,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -8879,7 +9065,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -9090,7 +9277,10 @@
      "quantity": 1
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 26
   },
   {
    "id": "jagged-pass",
@@ -9164,7 +9354,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 2
+     "available_from_segment": 2,
+     "opens_segment_reach": null
     }
    },
    "by_map": {
@@ -9257,7 +9448,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 2
+      "available_from_segment": 2,
+      "opens_segment_reach": null
      }
     }
    },
@@ -9305,7 +9497,10 @@
      "item_name": "Great Ball"
     }
    ],
-   "min_wild_level": 18
+   "min_wild_level": 18,
+   "first_segment_reach": null,
+   "segment_basis": "levels",
+   "order_reach": 13
   },
   {
    "id": "lavaridge-town",
@@ -9428,7 +9623,10 @@
      "flag": 2227
     }
    ],
-   "min_wild_level": null
+   "min_wild_level": null,
+   "first_segment_reach": null,
+   "segment_basis": "levels",
+   "order_reach": 14
   },
   {
    "id": "mirage-tower",
@@ -9463,7 +9661,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 2
+     "available_from_segment": 2,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -9556,7 +9755,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 2
+      "available_from_segment": 2,
+      "opens_segment_reach": 5
      }
     },
     "24.95": {
@@ -9648,7 +9848,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 2
+      "available_from_segment": 2,
+      "opens_segment_reach": 5
      }
     },
     "24.96": {
@@ -9740,7 +9941,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 2
+      "available_from_segment": 2,
+      "opens_segment_reach": 5
      }
     },
     "24.97": {
@@ -9832,7 +10034,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 2
+      "available_from_segment": 2,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -9868,7 +10071,10 @@
      "flag": 964
     }
    ],
-   "min_wild_level": 20
+   "min_wild_level": 20,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 27
   },
   {
    "id": "mt-chimney",
@@ -9916,7 +10122,10 @@
      "flag": 115
     }
    ],
-   "min_wild_level": null
+   "min_wild_level": null,
+   "first_segment_reach": null,
+   "segment_basis": "levels",
+   "order_reach": 15
   },
   {
    "id": "route-105",
@@ -9975,7 +10184,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -9998,7 +10208,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 3
+     "available_from_segment": 3,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -10027,7 +10238,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -10044,7 +10256,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -10097,7 +10310,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -10122,7 +10336,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 3
+      "available_from_segment": 3,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -10154,7 +10369,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -10200,7 +10416,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -10248,7 +10465,10 @@
      "item_name": "Big Pearl"
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 28
   },
   {
    "id": "route-108",
@@ -10301,7 +10521,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -10324,7 +10545,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 3
+     "available_from_segment": 3,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -10353,7 +10575,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -10370,7 +10593,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -10423,7 +10647,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -10448,7 +10673,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 3
+      "available_from_segment": 3,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -10480,7 +10706,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -10526,7 +10753,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -10561,7 +10789,10 @@
      "item_name": "Rare Candy"
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 29
   },
   {
    "id": "abandoned-ship",
@@ -10614,7 +10845,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -10637,7 +10869,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 3
+     "available_from_segment": 3,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -10660,7 +10893,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -10683,7 +10917,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -10736,7 +10971,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -10761,7 +10997,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 3
+      "available_from_segment": 3,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -10793,7 +11030,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -10839,7 +11077,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      }
     },
     "24.65": {
@@ -10891,7 +11130,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": null
      },
      "old_rod": {
       "slots": [
@@ -10916,7 +11156,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 3
+      "available_from_segment": 3,
+      "opens_segment_reach": null
      },
      "good_rod": {
       "slots": [
@@ -10948,7 +11189,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": null
      },
      "super_rod": {
       "slots": [
@@ -10994,7 +11236,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": null
      }
     }
    },
@@ -11212,7 +11455,10 @@
      "item_name": "Key to Room 6"
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 30
   },
   {
    "id": "new-mauville",
@@ -11287,7 +11533,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 3
+     "available_from_segment": 3,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -11380,7 +11627,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 3
+      "available_from_segment": 3,
+      "opens_segment_reach": 5
      }
     },
     "24.53": {
@@ -11472,7 +11720,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 3
+      "available_from_segment": 3,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -11590,7 +11839,10 @@
      "quantity": 1
     }
    ],
-   "min_wild_level": 20
+   "min_wild_level": 20,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 31
   },
   {
    "id": "route-106",
@@ -11658,7 +11910,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 3
+     "available_from_segment": 3,
+     "opens_segment_reach": 5
     },
     "water": {
      "slots": [
@@ -11697,7 +11950,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -11720,7 +11974,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 3
+     "available_from_segment": 3,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -11749,7 +12004,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -11766,7 +12022,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -11859,7 +12116,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 3
+      "available_from_segment": 3,
+      "opens_segment_reach": 5
      },
      "water": {
       "slots": [
@@ -11909,7 +12167,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -11934,7 +12193,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 3
+      "available_from_segment": 3,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -11966,7 +12226,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -12012,7 +12273,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -12074,7 +12336,10 @@
      "item_name": "Heart Scale"
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 32
   },
   {
    "id": "route-107",
@@ -12121,7 +12386,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -12144,7 +12410,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 3
+     "available_from_segment": 3,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -12167,7 +12434,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -12184,7 +12452,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -12237,7 +12506,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -12262,7 +12532,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 3
+      "available_from_segment": 3,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -12294,7 +12565,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -12340,7 +12612,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -12362,7 +12635,10 @@
      "quantity": 1
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 33
   },
   {
    "id": "route-109",
@@ -12416,7 +12692,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -12439,7 +12716,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 3
+     "available_from_segment": 3,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -12468,7 +12746,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -12485,7 +12764,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -12538,7 +12818,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -12563,7 +12844,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 3
+      "available_from_segment": 3,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -12595,7 +12877,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -12641,7 +12924,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -12796,7 +13080,10 @@
      "quantity": 1
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 34
   },
   {
    "id": "scorched-slab",
@@ -12852,7 +13139,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 3
+     "available_from_segment": 3,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -12945,7 +13233,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 3
+      "available_from_segment": 3,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -12969,7 +13258,10 @@
      "tm_move_name": "Sunny Day"
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 35
   },
   {
    "id": "route-115",
@@ -13043,7 +13335,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 3
+     "available_from_segment": 3,
+     "opens_segment_reach": 0
     },
     "water": {
      "slots": [
@@ -13082,7 +13375,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     },
     "hidden": {
      "slots": [
@@ -13100,7 +13394,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 3
+     "available_from_segment": 3,
+     "opens_segment_reach": 0
     },
     "old_rod": {
      "slots": [
@@ -13123,7 +13418,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 3
+     "available_from_segment": 3,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -13152,7 +13448,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -13175,7 +13472,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -13268,7 +13566,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 3
+      "available_from_segment": 3,
+      "opens_segment_reach": 0
      },
      "water": {
       "slots": [
@@ -13318,7 +13617,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      },
      "hidden": {
       "slots": [
@@ -13345,7 +13645,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 3
+      "available_from_segment": 3,
+      "opens_segment_reach": 0
      },
      "old_rod": {
       "slots": [
@@ -13370,7 +13671,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 3
+      "available_from_segment": 3,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -13402,7 +13704,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -13448,7 +13751,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -13555,7 +13859,10 @@
      "item_name": "Heart Scale"
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 0,
+   "segment_basis": "reach",
+   "order_reach": 9
   },
   {
    "id": "route-119",
@@ -13638,7 +13945,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 3
+     "available_from_segment": 3,
+     "opens_segment_reach": 5
     },
     "water": {
      "slots": [
@@ -13683,7 +13991,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     },
     "hidden": {
      "slots": [
@@ -13707,7 +14016,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 3
+     "available_from_segment": 3,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -13730,7 +14040,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 3
+     "available_from_segment": 3,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -13759,7 +14070,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -13782,7 +14094,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -13875,7 +14188,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 3
+      "available_from_segment": 3,
+      "opens_segment_reach": 5
      },
      "water": {
       "slots": [
@@ -13925,7 +14239,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      },
      "hidden": {
       "slots": [
@@ -13952,7 +14267,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 3
+      "available_from_segment": 3,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -13977,7 +14293,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 3
+      "available_from_segment": 3,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -14009,7 +14326,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -14055,7 +14373,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -14327,7 +14646,10 @@
      "quantity": 1
     }
    ],
-   "min_wild_level": 2
+   "min_wild_level": 2,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 36
   },
   {
    "id": "magma-hideout",
@@ -14384,7 +14706,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 3
+     "available_from_segment": 3,
+     "opens_segment_reach": null
     }
    },
    "by_map": {
@@ -14477,7 +14800,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 3
+      "available_from_segment": 3,
+      "opens_segment_reach": null
      }
     },
     "24.87": {
@@ -14569,7 +14893,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 3
+      "available_from_segment": 3,
+      "opens_segment_reach": null
      }
     },
     "24.88": {
@@ -14661,7 +14986,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 3
+      "available_from_segment": 3,
+      "opens_segment_reach": null
      }
     },
     "24.89": {
@@ -14753,7 +15079,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 3
+      "available_from_segment": 3,
+      "opens_segment_reach": null
      }
     },
     "24.90": {
@@ -14845,7 +15172,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 3
+      "available_from_segment": 3,
+      "opens_segment_reach": null
      }
     },
     "24.91": {
@@ -14937,7 +15265,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 3
+      "available_from_segment": 3,
+      "opens_segment_reach": null
      }
     },
     "24.92": {
@@ -15029,7 +15358,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 3
+      "available_from_segment": 3,
+      "opens_segment_reach": null
      }
     },
     "24.93": {
@@ -15121,7 +15451,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 3
+      "available_from_segment": 3,
+      "opens_segment_reach": null
      }
     }
    },
@@ -15227,7 +15558,10 @@
      "quantity": 1
     }
    ],
-   "min_wild_level": 27
+   "min_wild_level": 27,
+   "first_segment_reach": null,
+   "segment_basis": "levels",
+   "order_reach": 16
   },
   {
    "id": "altering-cave",
@@ -15301,7 +15635,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 3
+     "available_from_segment": 3,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -15394,14 +15729,18 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 3
+      "available_from_segment": 3,
+      "opens_segment_reach": 5
      }
     }
    },
    "gifts": [],
    "statics": [],
    "items": [],
-   "min_wild_level": 3
+   "min_wild_level": 3,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 37
   },
   {
    "id": "petalburg-city",
@@ -15449,7 +15788,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -15472,7 +15812,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 4
+     "available_from_segment": 4,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -15501,7 +15842,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -15518,7 +15860,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -15571,7 +15914,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -15596,7 +15940,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 4
+      "available_from_segment": 4,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -15628,7 +15973,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -15674,7 +16020,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -15792,7 +16139,10 @@
      "flag": 2227
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 0,
+   "segment_basis": "reach",
+   "order_reach": 10
   },
   {
    "id": "route-123",
@@ -15867,7 +16217,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 4
+     "available_from_segment": 4,
+     "opens_segment_reach": 5
     },
     "water": {
      "slots": [
@@ -15900,7 +16251,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     },
     "hidden": {
      "slots": [
@@ -15924,7 +16276,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 4
+     "available_from_segment": 4,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -15947,7 +16300,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 4
+     "available_from_segment": 4,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -15976,7 +16330,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -15999,7 +16354,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -16092,7 +16448,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 4
+      "available_from_segment": 4,
+      "opens_segment_reach": 5
      },
      "water": {
       "slots": [
@@ -16142,7 +16499,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      },
      "hidden": {
       "slots": [
@@ -16169,7 +16527,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 4
+      "available_from_segment": 4,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -16194,7 +16553,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 4
+      "available_from_segment": 4,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -16226,7 +16586,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -16272,7 +16633,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -16931,7 +17293,10 @@
      "flag": 248
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 38
   },
   {
    "id": "mossdeep-city",
@@ -17024,7 +17389,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     },
     "water": {
      "slots": [
@@ -17051,7 +17417,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -17074,7 +17441,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -17103,7 +17471,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -17132,7 +17501,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -17225,7 +17595,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      },
      "water": {
       "slots": [
@@ -17275,7 +17646,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -17300,7 +17672,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -17332,7 +17705,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -17378,7 +17752,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -17625,7 +18000,10 @@
      "flag": 669
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 39
   },
   {
    "id": "route-121",
@@ -17706,7 +18084,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     },
     "water": {
      "slots": [
@@ -17739,7 +18118,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     },
     "hidden": {
      "slots": [
@@ -17763,7 +18143,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -17786,7 +18167,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -17815,7 +18197,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -17832,7 +18215,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -17925,7 +18309,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      },
      "water": {
       "slots": [
@@ -17975,7 +18360,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      },
      "hidden": {
       "slots": [
@@ -18002,7 +18388,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -18027,7 +18414,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -18059,7 +18447,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -18105,7 +18494,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -18207,7 +18597,10 @@
      "item_name": "Max Revive"
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 40
   },
   {
    "id": "mt-pyre",
@@ -18342,7 +18735,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -18435,7 +18829,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      }
     },
     "24.16": {
@@ -18527,7 +18922,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      }
     },
     "24.17": {
@@ -18619,7 +19015,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      }
     },
     "24.18": {
@@ -18711,7 +19108,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      }
     },
     "24.19": {
@@ -18803,7 +19201,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      }
     },
     "24.20": {
@@ -18895,7 +19294,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      }
     },
     "24.21": {
@@ -18987,7 +19387,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      }
     },
     "24.22": {
@@ -19079,7 +19480,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -19308,7 +19710,10 @@
      "item_name": "Rare Candy"
     }
    ],
-   "min_wild_level": 22
+   "min_wild_level": 22,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 41
   },
   {
    "id": "shoal-cave",
@@ -19394,7 +19799,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     },
     "water": {
      "slots": [
@@ -19427,7 +19833,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": null
     },
     "old_rod": {
      "slots": [
@@ -19450,7 +19857,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -19479,7 +19887,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -19496,7 +19905,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -19589,7 +19999,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      },
      "water": {
       "slots": [
@@ -19639,7 +20050,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": null
      },
      "old_rod": {
       "slots": [
@@ -19664,7 +20076,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -19696,7 +20109,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -19742,7 +20156,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      }
     },
     "24.47": {
@@ -19834,7 +20249,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      },
      "water": {
       "slots": [
@@ -19884,7 +20300,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": null
      },
      "old_rod": {
       "slots": [
@@ -19909,7 +20326,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -19941,7 +20359,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -19987,7 +20406,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      }
     },
     "24.48": {
@@ -20079,7 +20499,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      }
     },
     "24.49": {
@@ -20171,7 +20592,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      }
     },
     "24.83": {
@@ -20263,7 +20685,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -20515,7 +20938,10 @@
      "quantity": 1
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 42
   },
   {
    "id": "aqua-hideout",
@@ -20638,7 +21064,10 @@
      "quantity": 1
     }
    ],
-   "min_wild_level": null
+   "min_wild_level": null,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 43
   },
   {
    "id": "fortree-city",
@@ -20695,7 +21124,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -20718,7 +21148,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -20747,7 +21178,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -20776,7 +21208,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 5
+     "available_from_segment": 5,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -20829,7 +21262,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -20854,7 +21288,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -20886,7 +21321,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -20932,7 +21368,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 5
+      "available_from_segment": 5,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -21029,7 +21466,10 @@
      "flag": 223
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 44
   },
   {
    "id": "route-124",
@@ -21077,7 +21517,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "hidden": {
      "slots": [
@@ -21101,7 +21542,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -21124,7 +21566,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -21153,7 +21596,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -21182,7 +21626,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -21235,7 +21680,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "hidden": {
       "slots": [
@@ -21262,7 +21708,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -21287,7 +21734,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -21319,7 +21767,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -21365,7 +21814,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -21471,7 +21921,10 @@
      "choice": true
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 45
   },
   {
    "id": "route-126",
@@ -21518,7 +21971,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "hidden": {
      "slots": [
@@ -21542,7 +21996,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -21565,7 +22020,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -21594,7 +22050,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -21617,7 +22074,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -21670,7 +22128,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "hidden": {
       "slots": [
@@ -21697,7 +22156,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -21722,7 +22182,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -21754,7 +22215,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -21800,7 +22262,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -21822,7 +22285,10 @@
      "quantity": 1
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 46
   },
   {
    "id": "route-129",
@@ -21869,7 +22335,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -21892,7 +22359,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -21921,7 +22389,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -21944,7 +22413,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -21997,7 +22467,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -22022,7 +22493,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -22054,7 +22526,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -22100,14 +22573,18 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      }
     }
    },
    "gifts": [],
    "statics": [],
    "items": [],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 47
   },
   {
    "id": "route-130",
@@ -22139,7 +22616,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "water": {
      "slots": [
@@ -22172,7 +22650,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "hidden": {
      "slots": [
@@ -22196,7 +22675,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -22219,7 +22699,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -22248,7 +22729,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -22271,7 +22753,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -22364,7 +22847,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "water": {
       "slots": [
@@ -22414,7 +22898,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "hidden": {
       "slots": [
@@ -22441,7 +22926,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -22466,7 +22952,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -22498,7 +22985,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -22544,14 +23032,18 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      }
     }
    },
    "gifts": [],
    "statics": [],
    "items": [],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 48
   },
   {
    "id": "route-131",
@@ -22604,7 +23096,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "hidden": {
      "slots": [
@@ -22628,7 +23121,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -22651,7 +23145,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -22680,7 +23175,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -22703,7 +23199,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -22756,7 +23253,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "hidden": {
       "slots": [
@@ -22783,7 +23281,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -22808,7 +23307,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -22840,7 +23340,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -22886,14 +23387,18 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      }
     }
    },
    "gifts": [],
    "statics": [],
    "items": [],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 49
   },
   {
    "id": "route-133",
@@ -22946,7 +23451,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -22969,7 +23475,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -22998,7 +23505,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -23027,7 +23535,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -23080,7 +23589,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -23105,7 +23615,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -23137,7 +23648,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -23183,7 +23695,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -23233,7 +23746,10 @@
      "quantity": 1
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 50
   },
   {
    "id": "route-134",
@@ -23286,7 +23802,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -23309,7 +23826,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -23338,7 +23856,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -23367,7 +23886,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -23420,7 +23940,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -23445,7 +23966,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -23477,7 +23999,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -23523,7 +24046,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -23559,7 +24083,10 @@
      "quantity": 1
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 51
   },
   {
    "id": "route-125",
@@ -23600,7 +24127,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -23623,7 +24151,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -23652,7 +24181,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -23675,7 +24205,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -23728,7 +24259,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -23753,7 +24285,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -23785,7 +24318,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -23831,7 +24365,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -23853,7 +24388,10 @@
      "quantity": 1
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 52
   },
   {
    "id": "route-127",
@@ -23927,7 +24465,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "water": {
      "slots": [
@@ -23960,7 +24499,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "hidden": {
      "slots": [
@@ -23984,7 +24524,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -24007,7 +24548,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -24036,7 +24578,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -24059,7 +24602,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -24152,7 +24696,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "water": {
       "slots": [
@@ -24202,7 +24747,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "hidden": {
       "slots": [
@@ -24229,7 +24775,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -24254,7 +24801,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -24286,7 +24834,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -24332,7 +24881,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -24396,7 +24946,10 @@
      "quantity": 1
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 53
   },
   {
    "id": "route-132",
@@ -24449,7 +25002,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -24472,7 +25026,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -24501,7 +25056,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -24530,7 +25086,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -24583,7 +25140,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -24608,7 +25166,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -24640,7 +25199,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -24686,7 +25246,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -24722,7 +25283,10 @@
      "quantity": 1
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 54
   },
   {
    "id": "lilycove-city",
@@ -24787,7 +25351,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -24810,7 +25375,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -24839,7 +25405,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -24862,7 +25429,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -24915,7 +25483,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -24940,7 +25509,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -24972,7 +25542,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -25018,7 +25589,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -25288,7 +25860,10 @@
      "flag": 234
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 55
   },
   {
    "id": "route-128",
@@ -25368,7 +25943,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "water": {
      "slots": [
@@ -25401,7 +25977,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "hidden": {
      "slots": [
@@ -25419,7 +25996,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -25442,7 +26020,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -25471,7 +26050,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -25506,7 +26086,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -25599,7 +26180,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "water": {
       "slots": [
@@ -25649,7 +26231,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "hidden": {
       "slots": [
@@ -25676,7 +26259,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -25701,7 +26285,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -25733,7 +26318,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -25779,7 +26365,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -25826,7 +26413,10 @@
      "item_name": "Heart Scale"
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 56
   },
   {
    "id": "seafloor-cavern",
@@ -25882,7 +26472,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": null
     },
     "old_rod": {
      "slots": [
@@ -25905,7 +26496,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": null
     },
     "good_rod": {
      "slots": [
@@ -25934,7 +26526,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": null
     },
     "super_rod": {
      "slots": [
@@ -25951,7 +26544,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": null
     },
     "land": {
      "slots": [
@@ -26017,7 +26611,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": null
     }
    },
    "by_map": {
@@ -26070,7 +26665,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": null
      },
      "old_rod": {
       "slots": [
@@ -26095,7 +26691,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": null
      },
      "good_rod": {
       "slots": [
@@ -26127,7 +26724,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": null
      },
      "super_rod": {
       "slots": [
@@ -26173,7 +26771,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": null
      }
     },
     "24.28": {
@@ -26265,7 +26864,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": null
      }
     },
     "24.29": {
@@ -26357,7 +26957,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": null
      }
     },
     "24.30": {
@@ -26449,7 +27050,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": null
      }
     },
     "24.31": {
@@ -26541,7 +27143,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": null
      }
     },
     "24.32": {
@@ -26633,7 +27236,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": null
      }
     },
     "24.33": {
@@ -26725,7 +27329,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": null
      },
      "water": {
       "slots": [
@@ -26775,7 +27380,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": null
      },
      "old_rod": {
       "slots": [
@@ -26800,7 +27406,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": null
      },
      "good_rod": {
       "slots": [
@@ -26832,7 +27439,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": null
      },
      "super_rod": {
       "slots": [
@@ -26878,7 +27486,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": null
      }
     },
     "24.34": {
@@ -26970,7 +27579,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": null
      },
      "water": {
       "slots": [
@@ -27020,7 +27630,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": null
      },
      "old_rod": {
       "slots": [
@@ -27045,7 +27656,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": null
      },
      "good_rod": {
       "slots": [
@@ -27077,7 +27689,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": null
      },
      "super_rod": {
       "slots": [
@@ -27123,7 +27736,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": null
      }
     },
     "24.35": {
@@ -27215,7 +27829,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": null
      }
     }
    },
@@ -27239,7 +27854,10 @@
      "tm_move_name": "Earthquake"
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": null,
+   "segment_basis": "levels",
+   "order_reach": 71
   },
   {
    "id": "cave-of-origin",
@@ -27324,7 +27942,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": null
     }
    },
    "by_map": {
@@ -27417,7 +28036,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": null
      }
     },
     "24.38": {
@@ -27509,7 +28129,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": null
      }
     },
     "24.39": {
@@ -27601,7 +28222,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": null
      }
     },
     "24.40": {
@@ -27693,7 +28315,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": null
      }
     },
     "24.41": {
@@ -27785,14 +28408,18 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": null
      }
     }
    },
    "gifts": [],
    "statics": [],
    "items": [],
-   "min_wild_level": 28
+   "min_wild_level": 28,
+   "first_segment_reach": null,
+   "segment_basis": "levels",
+   "order_reach": 72
   },
   {
    "id": "route-111",
@@ -27856,7 +28483,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "water": {
      "slots": [
@@ -27883,7 +28511,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "rock_smash": {
      "slots": [
@@ -27904,7 +28533,8 @@
        "badge": 3
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -27927,7 +28557,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -27950,7 +28581,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -27967,7 +28599,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -28060,7 +28693,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "water": {
       "slots": [
@@ -28110,7 +28744,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "rock_smash": {
       "slots": [
@@ -28160,7 +28795,8 @@
         "badge": 3
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -28185,7 +28821,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -28217,7 +28854,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -28263,7 +28901,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -28426,7 +29065,10 @@
      "flag": 277
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 57
   },
   {
    "id": "route-118",
@@ -28506,7 +29148,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "water": {
      "slots": [
@@ -28539,7 +29182,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "hidden": {
      "slots": [
@@ -28563,7 +29207,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -28586,7 +29231,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -28615,7 +29261,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -28638,7 +29285,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -28731,7 +29379,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "water": {
       "slots": [
@@ -28781,7 +29430,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "hidden": {
       "slots": [
@@ -28808,7 +29458,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -28833,7 +29484,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -28865,7 +29517,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -28911,7 +29564,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -28973,7 +29627,10 @@
      "item_name": "Heart Scale"
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 58
   },
   {
    "id": "route-120",
@@ -29053,7 +29710,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "water": {
      "slots": [
@@ -29092,7 +29750,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "hidden": {
      "slots": [
@@ -29110,7 +29769,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -29133,7 +29793,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -29162,7 +29823,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -29191,7 +29853,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -29284,7 +29947,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "water": {
       "slots": [
@@ -29334,7 +29998,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "hidden": {
       "slots": [
@@ -29361,7 +30026,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -29386,7 +30052,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -29418,7 +30085,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -29464,7 +30132,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -29710,7 +30379,10 @@
      "item_name": "Zinc"
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 59
   },
   {
    "id": "sky-pillar",
@@ -29767,7 +30439,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 7
     }
    },
    "by_map": {
@@ -29860,7 +30533,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 7
      }
     },
     "24.81": {
@@ -29952,7 +30626,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 7
      }
     },
     "24.84": {
@@ -30044,7 +30719,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": null
      }
     }
    },
@@ -30065,7 +30741,10 @@
     }
    ],
    "items": [],
-   "min_wild_level": 33
+   "min_wild_level": 33,
+   "first_segment_reach": 7,
+   "segment_basis": "reach",
+   "order_reach": 74
   },
   {
    "id": "sootopolis-city",
@@ -30115,7 +30794,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": null
     },
     "old_rod": {
      "slots": [
@@ -30138,7 +30818,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": null
     },
     "good_rod": {
      "slots": [
@@ -30155,7 +30836,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": null
     },
     "super_rod": {
      "slots": [
@@ -30178,7 +30860,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": null
     }
    },
    "by_map": {
@@ -30231,7 +30914,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": null
      },
      "old_rod": {
       "slots": [
@@ -30256,7 +30940,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": null
      },
      "good_rod": {
       "slots": [
@@ -30288,7 +30973,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": null
      },
      "super_rod": {
       "slots": [
@@ -30334,7 +31020,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": null
      }
     }
    },
@@ -30620,7 +31307,10 @@
      "quantity": 1
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": null,
+   "segment_basis": "levels",
+   "order_reach": 73
   },
   {
    "id": "safari-zone",
@@ -30958,7 +31648,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "water": {
      "slots": [
@@ -31015,7 +31706,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -31038,7 +31730,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -31067,7 +31760,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -31102,7 +31796,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     },
     "rock_smash": {
      "slots": [
@@ -31129,7 +31824,8 @@
        "badge": 3
       }
      ],
-     "available_from_segment": 6
+     "available_from_segment": 6,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -31222,7 +31918,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "water": {
       "slots": [
@@ -31272,7 +31969,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -31297,7 +31995,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -31329,7 +32028,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -31375,7 +32075,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      }
     },
     "26.1": {
@@ -31467,7 +32168,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "rock_smash": {
       "slots": [
@@ -31517,7 +32219,8 @@
         "badge": 3
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      }
     },
     "26.2": {
@@ -31609,7 +32312,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "water": {
       "slots": [
@@ -31659,7 +32363,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -31684,7 +32389,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -31716,7 +32422,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -31762,7 +32469,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      }
     },
     "26.3": {
@@ -31854,7 +32562,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      }
     },
     "26.12": {
@@ -31946,7 +32655,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "rock_smash": {
       "slots": [
@@ -31996,7 +32706,8 @@
         "badge": 3
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      }
     },
     "26.13": {
@@ -32088,7 +32799,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "water": {
       "slots": [
@@ -32138,7 +32850,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -32163,7 +32876,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -32195,7 +32909,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -32241,7 +32956,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 6
+      "available_from_segment": 6,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -32373,7 +33089,10 @@
      "item_name": "Full Restore"
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 60
   },
   {
    "id": "mapsec-87",
@@ -32578,7 +33297,10 @@
      "flag": 260
     }
    ],
-   "min_wild_level": null
+   "min_wild_level": null,
+   "first_segment_reach": null,
+   "segment_basis": "levels",
+   "order_reach": 75
   },
   {
    "id": "desert-underpass",
@@ -32616,7 +33338,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 7
+     "available_from_segment": 7,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -32709,7 +33432,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 7
+      "available_from_segment": 7,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -32743,7 +33467,10 @@
      "quantity": 1
     }
    ],
-   "min_wild_level": 35
+   "min_wild_level": 35,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 61
   },
   {
    "id": "route-110",
@@ -32836,7 +33563,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 7
+     "available_from_segment": 7,
+     "opens_segment_reach": 5
     },
     "water": {
      "slots": [
@@ -32869,7 +33597,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 7
+     "available_from_segment": 7,
+     "opens_segment_reach": 5
     },
     "hidden": {
      "slots": [
@@ -32887,7 +33616,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 7
+     "available_from_segment": 7,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -32910,7 +33640,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 7
+     "available_from_segment": 7,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -32939,7 +33670,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 7
+     "available_from_segment": 7,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -32956,7 +33688,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 7
+     "available_from_segment": 7,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -33049,7 +33782,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 7
+      "available_from_segment": 7,
+      "opens_segment_reach": 5
      },
      "water": {
       "slots": [
@@ -33099,7 +33833,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 7
+      "available_from_segment": 7,
+      "opens_segment_reach": 5
      },
      "hidden": {
       "slots": [
@@ -33126,7 +33861,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 7
+      "available_from_segment": 7,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -33151,7 +33887,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 7
+      "available_from_segment": 7,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -33183,7 +33920,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 7
+      "available_from_segment": 7,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -33229,7 +33967,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 7
+      "available_from_segment": 7,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -33668,7 +34407,10 @@
      "quantity": 1
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 62
   },
   {
    "id": "victory-road",
@@ -33840,7 +34582,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 8
+     "available_from_segment": 8,
+     "opens_segment_reach": 8
     },
     "rock_smash": {
      "slots": [
@@ -33867,7 +34610,8 @@
        "badge": 3
       }
      ],
-     "available_from_segment": 8
+     "available_from_segment": 8,
+     "opens_segment_reach": 8
     },
     "water": {
      "slots": [
@@ -33888,7 +34632,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 8
+     "available_from_segment": 8,
+     "opens_segment_reach": 8
     },
     "old_rod": {
      "slots": [
@@ -33911,7 +34656,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 8
+     "available_from_segment": 8,
+     "opens_segment_reach": 8
     },
     "good_rod": {
      "slots": [
@@ -33940,7 +34686,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 8
+     "available_from_segment": 8,
+     "opens_segment_reach": 8
     },
     "super_rod": {
      "slots": [
@@ -33963,7 +34710,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 8
+     "available_from_segment": 8,
+     "opens_segment_reach": 8
     }
    },
    "by_map": {
@@ -34056,7 +34804,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 8
+      "available_from_segment": 8,
+      "opens_segment_reach": 8
      }
     },
     "24.44": {
@@ -34148,7 +34897,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 8
+      "available_from_segment": 8,
+      "opens_segment_reach": 8
      },
      "rock_smash": {
       "slots": [
@@ -34198,7 +34948,8 @@
         "badge": 3
        }
       ],
-      "available_from_segment": 8
+      "available_from_segment": 8,
+      "opens_segment_reach": 8
      }
     },
     "24.45": {
@@ -34290,7 +35041,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 8
+      "available_from_segment": 8,
+      "opens_segment_reach": 8
      },
      "water": {
       "slots": [
@@ -34340,7 +35092,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 8
+      "available_from_segment": 8,
+      "opens_segment_reach": 8
      },
      "old_rod": {
       "slots": [
@@ -34365,7 +35118,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 8
+      "available_from_segment": 8,
+      "opens_segment_reach": 8
      },
      "good_rod": {
       "slots": [
@@ -34397,7 +35151,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 8
+      "available_from_segment": 8,
+      "opens_segment_reach": 8
      },
      "super_rod": {
       "slots": [
@@ -34443,7 +35198,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 8
+      "available_from_segment": 8,
+      "opens_segment_reach": 8
      }
     }
    },
@@ -34562,7 +35318,10 @@
      "item_name": "Max Repel"
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 8,
+   "segment_basis": "reach",
+   "order_reach": 84
   },
   {
    "id": "artisan-cave",
@@ -34589,7 +35348,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 9
+     "available_from_segment": 9,
+     "opens_segment_reach": null
     }
    },
    "by_map": {
@@ -34682,7 +35442,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 9
+      "available_from_segment": 9,
+      "opens_segment_reach": null
      }
     },
     "24.100": {
@@ -34774,7 +35535,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 9
+      "available_from_segment": 9,
+      "opens_segment_reach": null
      }
     }
    },
@@ -34862,7 +35624,10 @@
      "quantity": 1
     }
    ],
-   "min_wild_level": 40
+   "min_wild_level": 40,
+   "first_segment_reach": null,
+   "segment_basis": "levels",
+   "order_reach": 85
   },
   {
    "id": "ever-grande-city",
@@ -34924,7 +35689,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 12
+     "available_from_segment": 12,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -34947,7 +35713,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 12
+     "available_from_segment": 12,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -34976,7 +35743,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 12
+     "available_from_segment": 12,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -35005,7 +35773,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 12
+     "available_from_segment": 12,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -35058,7 +35827,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 12
+      "available_from_segment": 12,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -35083,7 +35853,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 12
+      "available_from_segment": 12,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -35115,7 +35886,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 12
+      "available_from_segment": 12,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -35161,7 +35933,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 12
+      "available_from_segment": 12,
+      "opens_segment_reach": 5
      }
     }
    },
@@ -35197,7 +35970,10 @@
      "flag": 2227
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 63
   },
   {
    "id": "meteor-falls",
@@ -35281,7 +36057,8 @@
       }
      ],
      "requires": [],
-     "available_from_segment": 12
+     "available_from_segment": 12,
+     "opens_segment_reach": 5
     },
     "water": {
      "slots": [
@@ -35320,7 +36097,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 12
+     "available_from_segment": 12,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -35343,7 +36121,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 12
+     "available_from_segment": 12,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -35372,7 +36151,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 12
+     "available_from_segment": 12,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -35401,7 +36181,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 12
+     "available_from_segment": 12,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -35494,7 +36275,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 12
+      "available_from_segment": 12,
+      "opens_segment_reach": 5
      },
      "water": {
       "slots": [
@@ -35544,7 +36326,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 12
+      "available_from_segment": 12,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -35569,7 +36352,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 12
+      "available_from_segment": 12,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -35601,7 +36385,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 12
+      "available_from_segment": 12,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -35647,7 +36432,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 12
+      "available_from_segment": 12,
+      "opens_segment_reach": 5
      }
     },
     "24.1": {
@@ -35739,7 +36525,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 12
+      "available_from_segment": 12,
+      "opens_segment_reach": 8
      },
      "water": {
       "slots": [
@@ -35789,7 +36576,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 12
+      "available_from_segment": 12,
+      "opens_segment_reach": 8
      },
      "old_rod": {
       "slots": [
@@ -35814,7 +36602,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 12
+      "available_from_segment": 12,
+      "opens_segment_reach": 8
      },
      "good_rod": {
       "slots": [
@@ -35846,7 +36635,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 12
+      "available_from_segment": 12,
+      "opens_segment_reach": 8
      },
      "super_rod": {
       "slots": [
@@ -35892,7 +36682,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 12
+      "available_from_segment": 12,
+      "opens_segment_reach": 8
      }
     },
     "24.2": {
@@ -35984,7 +36775,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 12
+      "available_from_segment": 12,
+      "opens_segment_reach": 8
      },
      "water": {
       "slots": [
@@ -36034,7 +36826,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 12
+      "available_from_segment": 12,
+      "opens_segment_reach": 8
      },
      "old_rod": {
       "slots": [
@@ -36059,7 +36852,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 12
+      "available_from_segment": 12,
+      "opens_segment_reach": 8
      },
      "good_rod": {
       "slots": [
@@ -36091,7 +36885,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 12
+      "available_from_segment": 12,
+      "opens_segment_reach": 8
      },
      "super_rod": {
       "slots": [
@@ -36137,7 +36932,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 12
+      "available_from_segment": 12,
+      "opens_segment_reach": 8
      }
     },
     "24.3": {
@@ -36229,7 +37025,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 12
+      "available_from_segment": 12,
+      "opens_segment_reach": 8
      },
      "water": {
       "slots": [
@@ -36279,7 +37076,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 12
+      "available_from_segment": 12,
+      "opens_segment_reach": 8
      },
      "old_rod": {
       "slots": [
@@ -36304,7 +37102,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 12
+      "available_from_segment": 12,
+      "opens_segment_reach": 8
      },
      "good_rod": {
       "slots": [
@@ -36336,7 +37135,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 12
+      "available_from_segment": 12,
+      "opens_segment_reach": 8
      },
      "super_rod": {
       "slots": [
@@ -36382,7 +37182,8 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 12
+      "available_from_segment": 12,
+      "opens_segment_reach": 8
      }
     },
     "24.107": {
@@ -36474,7 +37275,8 @@
        }
       ],
       "requires": [],
-      "available_from_segment": 12
+      "available_from_segment": 12,
+      "opens_segment_reach": 8
      }
     }
    },
@@ -36556,7 +37358,10 @@
      "tm_move_name": "Dragon Claw"
     }
    ],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 64
   },
   {
    "id": "oldale-town",
@@ -36610,7 +37415,10 @@
      "flag": 2227
     }
    ],
-   "min_wild_level": null
+   "min_wild_level": null,
+   "first_segment_reach": 0,
+   "segment_basis": "reach",
+   "order_reach": 11
   },
   {
    "id": "fallarbor-town",
@@ -36696,7 +37504,10 @@
      "flag": 229
     }
    ],
-   "min_wild_level": null
+   "min_wild_level": null,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 65
   },
   {
    "id": "verdanturf-town",
@@ -36849,7 +37660,10 @@
      "flag": 2337
     }
    ],
-   "min_wild_level": null
+   "min_wild_level": null,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 66
   },
   {
    "id": "route-122",
@@ -36896,7 +37710,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 12
+     "available_from_segment": 12,
+     "opens_segment_reach": 5
     },
     "old_rod": {
      "slots": [
@@ -36919,7 +37734,8 @@
        "item_name": "Old Rod"
       }
      ],
-     "available_from_segment": 12
+     "available_from_segment": 12,
+     "opens_segment_reach": 5
     },
     "good_rod": {
      "slots": [
@@ -36942,7 +37758,8 @@
        "item_name": "Good Rod"
       }
      ],
-     "available_from_segment": 12
+     "available_from_segment": 12,
+     "opens_segment_reach": 5
     },
     "super_rod": {
      "slots": [
@@ -36971,7 +37788,8 @@
        "item_name": "Super Rod"
       }
      ],
-     "available_from_segment": 12
+     "available_from_segment": 12,
+     "opens_segment_reach": 5
     }
    },
    "by_map": {
@@ -37024,7 +37842,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 12
+      "available_from_segment": 12,
+      "opens_segment_reach": 5
      },
      "old_rod": {
       "slots": [
@@ -37049,7 +37868,8 @@
         "item_name": "Old Rod"
        }
       ],
-      "available_from_segment": 12
+      "available_from_segment": 12,
+      "opens_segment_reach": 5
      },
      "good_rod": {
       "slots": [
@@ -37081,7 +37901,8 @@
         "item_name": "Good Rod"
        }
       ],
-      "available_from_segment": 12
+      "available_from_segment": 12,
+      "opens_segment_reach": 5
      },
      "super_rod": {
       "slots": [
@@ -37127,14 +37948,18 @@
         "item_name": "Super Rod"
        }
       ],
-      "available_from_segment": 12
+      "available_from_segment": 12,
+      "opens_segment_reach": 5
      }
     }
    },
    "gifts": [],
    "statics": [],
    "items": [],
-   "min_wild_level": 5
+   "min_wild_level": 5,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 67
   },
   {
    "id": "underwater",
@@ -37181,7 +38006,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 12
+     "available_from_segment": 12,
+     "opens_segment_reach": 7
     }
    },
    "by_map": {
@@ -37234,7 +38060,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 12
+      "available_from_segment": 12,
+      "opens_segment_reach": 7
      }
     }
    },
@@ -37333,7 +38160,10 @@
      "item_name": "Heart Scale"
     }
    ],
-   "min_wild_level": 20
+   "min_wild_level": 20,
+   "first_segment_reach": 7,
+   "segment_basis": "reach",
+   "order_reach": 76
   },
   {
    "id": "underwater-51",
@@ -37380,7 +38210,8 @@
        "badge": 5
       }
      ],
-     "available_from_segment": 12
+     "available_from_segment": 12,
+     "opens_segment_reach": 7
     }
    },
    "by_map": {
@@ -37433,7 +38264,8 @@
         "badge": 5
        }
       ],
-      "available_from_segment": 12
+      "available_from_segment": 12,
+      "opens_segment_reach": 7
      }
     }
    },
@@ -37545,7 +38377,10 @@
      "item_name": "Blue Shard"
     }
    ],
-   "min_wild_level": 20
+   "min_wild_level": 20,
+   "first_segment_reach": 7,
+   "segment_basis": "reach",
+   "order_reach": 77
   },
   {
    "id": "underwater-52",
@@ -37618,7 +38453,10 @@
      "item_name": "Red Shard"
     }
    ],
-   "min_wild_level": null
+   "min_wild_level": null,
+   "first_segment_reach": 7,
+   "segment_basis": "reach",
+   "order_reach": 78
   },
   {
    "id": "underwater-53",
@@ -37665,7 +38503,10 @@
      "item_name": "Pearl"
     }
    ],
-   "min_wild_level": null
+   "min_wild_level": null,
+   "first_segment_reach": null,
+   "segment_basis": "levels",
+   "order_reach": 86
   },
   {
    "id": "underwater-54",
@@ -37685,7 +38526,10 @@
    "gifts": [],
    "statics": [],
    "items": [],
-   "min_wild_level": null
+   "min_wild_level": null,
+   "first_segment_reach": 7,
+   "segment_basis": "reach",
+   "order_reach": 79
   },
   {
    "id": "battle-frontier",
@@ -37794,7 +38638,10 @@
      "flag": 2227
     }
    ],
-   "min_wild_level": null
+   "min_wild_level": null,
+   "first_segment_reach": null,
+   "segment_basis": "levels",
+   "order_reach": 87
   },
   {
    "id": "underwater-69",
@@ -37814,7 +38661,10 @@
    "gifts": [],
    "statics": [],
    "items": [],
-   "min_wild_level": null
+   "min_wild_level": null,
+   "first_segment_reach": null,
+   "segment_basis": "levels",
+   "order_reach": 88
   },
   {
    "id": "southern-island",
@@ -37864,7 +38714,10 @@
     }
    ],
    "items": [],
-   "min_wild_level": null
+   "min_wild_level": null,
+   "first_segment_reach": null,
+   "segment_basis": "levels",
+   "order_reach": 89
   },
   {
    "id": "sealed-chamber",
@@ -37885,7 +38738,10 @@
    "gifts": [],
    "statics": [],
    "items": [],
-   "min_wild_level": null
+   "min_wild_level": null,
+   "first_segment_reach": null,
+   "segment_basis": "levels",
+   "order_reach": 90
   },
   {
    "id": "underwater-79",
@@ -37906,7 +38762,10 @@
    "gifts": [],
    "statics": [],
    "items": [],
-   "min_wild_level": null
+   "min_wild_level": null,
+   "first_segment_reach": null,
+   "segment_basis": "levels",
+   "order_reach": 91
   },
   {
    "id": "island-cave",
@@ -37940,7 +38799,10 @@
     }
    ],
    "items": [],
-   "min_wild_level": null
+   "min_wild_level": null,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 68
   },
   {
    "id": "desert-ruins",
@@ -37974,7 +38836,10 @@
     }
    ],
    "items": [],
-   "min_wild_level": null
+   "min_wild_level": null,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 69
   },
   {
    "id": "ancient-tomb",
@@ -38008,7 +38873,10 @@
     }
    ],
    "items": [],
-   "min_wild_level": null
+   "min_wild_level": null,
+   "first_segment_reach": 5,
+   "segment_basis": "reach",
+   "order_reach": 70
   },
   {
    "id": "inside-of-truck",
@@ -38028,7 +38896,10 @@
    "gifts": [],
    "statics": [],
    "items": [],
-   "min_wild_level": null
+   "min_wild_level": null,
+   "first_segment_reach": null,
+   "segment_basis": "levels",
+   "order_reach": 92
   },
   {
    "id": "secret-base",
@@ -38071,7 +38942,10 @@
    "gifts": [],
    "statics": [],
    "items": [],
-   "min_wild_level": null
+   "min_wild_level": null,
+   "first_segment_reach": null,
+   "segment_basis": "levels",
+   "order_reach": 93
   },
   {
    "id": "birth-island",
@@ -38106,7 +38980,10 @@
     }
    ],
    "items": [],
-   "min_wild_level": null
+   "min_wild_level": null,
+   "first_segment_reach": null,
+   "segment_basis": "levels",
+   "order_reach": 94
   },
   {
    "id": "faraway-island",
@@ -38141,7 +39018,10 @@
     }
    ],
    "items": [],
-   "min_wild_level": null
+   "min_wild_level": null,
+   "first_segment_reach": null,
+   "segment_basis": "levels",
+   "order_reach": 95
   },
   {
    "id": "marine-cave",
@@ -38175,7 +39055,10 @@
     }
    ],
    "items": [],
-   "min_wild_level": null
+   "min_wild_level": null,
+   "first_segment_reach": null,
+   "segment_basis": "levels",
+   "order_reach": 96
   },
   {
    "id": "underwater-204",
@@ -38195,7 +39078,10 @@
    "gifts": [],
    "statics": [],
    "items": [],
-   "min_wild_level": null
+   "min_wild_level": null,
+   "first_segment_reach": 7,
+   "segment_basis": "reach",
+   "order_reach": 80
   },
   {
    "id": "terra-cave",
@@ -38229,7 +39115,10 @@
     }
    ],
    "items": [],
-   "min_wild_level": null
+   "min_wild_level": null,
+   "first_segment_reach": 0,
+   "segment_basis": "reach",
+   "order_reach": 12
   },
   {
    "id": "underwater-206",
@@ -38249,7 +39138,10 @@
    "gifts": [],
    "statics": [],
    "items": [],
-   "min_wild_level": null
+   "min_wild_level": null,
+   "first_segment_reach": 7,
+   "segment_basis": "reach",
+   "order_reach": 81
   },
   {
    "id": "underwater-207",
@@ -38269,7 +39161,10 @@
    "gifts": [],
    "statics": [],
    "items": [],
-   "min_wild_level": null
+   "min_wild_level": null,
+   "first_segment_reach": 7,
+   "segment_basis": "reach",
+   "order_reach": 82
   },
   {
    "id": "underwater-208",
@@ -38289,7 +39184,10 @@
    "gifts": [],
    "statics": [],
    "items": [],
-   "min_wild_level": null
+   "min_wild_level": null,
+   "first_segment_reach": 7,
+   "segment_basis": "reach",
+   "order_reach": 83
   },
   {
    "id": "navel-rock",
@@ -38370,7 +39268,10 @@
      "item_name": "Sacred Ash"
     }
    ],
-   "min_wild_level": null
+   "min_wild_level": null,
+   "first_segment_reach": null,
+   "segment_basis": "levels",
+   "order_reach": 97
   },
   {
    "id": "trainer-hill",
@@ -38396,7 +39297,10 @@
    "gifts": [],
    "statics": [],
    "items": [],
-   "min_wild_level": null
+   "min_wild_level": null,
+   "first_segment_reach": null,
+   "segment_basis": "levels",
+   "order_reach": 98
   }
  ]
 }

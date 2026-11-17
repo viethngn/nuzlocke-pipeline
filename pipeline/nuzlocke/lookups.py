@@ -154,15 +154,59 @@ def _requirement_text(reqs) -> str:
 
 
 # -- area_info ------------------------------------------------------------------------------------
-def _method_open(method, reqs, badges) -> bool | None:
-    """True/False when the run state can tell; None when it cannot (a rod needs a bag read of key items).
-    Badges unknown (no run) -> None."""
+HM_POCKET, ROD_POCKET = "TM/HM", "Key Items"
+
+
+def _pocket_has(bag, pocket, req) -> bool | None:
+    """True/False when the pocket was read and is known; None when `bag` is None, the pocket is
+    not_discovered, or the requirement names no item."""
+    rows = (bag or {}).get(pocket)
+    if not isinstance(rows, list) or not req or not (req.get("item") is not None or req.get("item_name")):
+        return None
+    if req.get("item") is not None:
+        return any(r["id"] == req["item"] for r in rows)
+    return any(r["name"] == req.get("item_name") for r in rows)
+
+
+def _method_open(method, reqs, badges, bag=None, bag_flags=None) -> tuple[bool | None, str, list[str]]:
+    """(open, item_check, missing): open is True/False when the run state can tell, None when it cannot.
+
+    HM methods need the badge (`badges`, None = no run) and the HM item in the TM/HM pocket; rods need the
+    rod in Key Items. `bag` is read_bag's {pocket: rows | "not_discovered"}; without it (None) the item is not
+    checked and HM methods go by the badge alone (`item_check` says so). `missing` is what the state lacks."""
+    if method not in METHOD_HM and method not in METHOD_ROD:
+        return True, "", []
+    pocket = HM_POCKET if method in METHOD_HM else ROD_POCKET
+    item_req = next((r for r in reqs if "badge" not in r), {})
+    have = _pocket_has(bag, pocket, item_req)
+    if bag is None:
+        check = "bag not read: the item is not checked"
+    elif not isinstance(bag.get(pocket), list):
+        check = f"{pocket} pocket {bag.get(pocket, 'not_discovered')}: the item cannot be checked"
+    elif (bag_flags or {}).get(pocket):
+        check = f"{pocket} pocket is named from the table's enum order (unverified)"
+    else:
+        check = ""
+    ok_badge = None
+    missing: list[str] = []
     if method in METHOD_HM:
         need = HM_BADGE[METHOD_HM[method]]
-        return None if badges is None else badges >= need
+        ok_badge = None if badges is None else badges >= need
+        if ok_badge is False:
+            missing.append(f"badge {need}")
+    if have is False:
+        label = (f"{item_req['item_name']} ({item_req['move']})" if item_req.get("move") and item_req.get("item_name")
+                 else item_req.get("item_name") or item_req.get("move") or "?")
+        missing.insert(0, f"{label} in the {pocket} pocket")
+    if ok_badge is False or have is False:
+        return False, check, missing
     if method in METHOD_ROD:
-        return None
-    return True
+        return have, check, missing                 # None = cannot tell
+    if ok_badge is None:
+        return None, check, missing
+    if bag is None:
+        return True, check, missing                 # badge alone (no bag read)
+    return have, check, missing                     # None when the pocket is not_discovered
 
 
 def _map_tables(area: dict) -> dict[str, dict[str, list]]:
@@ -194,7 +238,8 @@ def _method_families(ex, slots, fam, caught):
     return sorted(out, key=lambda g: -g["chance"])
 
 
-def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, area: str = "here") -> dict:
+def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, area: str = "here",
+              bag: dict | None = None, bag_flags: dict | None = None) -> dict:
     areas = ex.areas
     if _norm(area) == "here":
         key = _map_key(state)
@@ -214,7 +259,10 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
     badges = badge_count(state, ledger)
     fam = ex.families(rules)
     caught = ledger.families_caught if run else None
-    out: dict = {"id": aid, "name": a["name"], "maps": a.get("maps"), "first_segment": a.get("first_segment")}
+    by_reach = a.get("segment_basis") == "reach"
+    out: dict = {"id": aid, "name": a["name"], "maps": a.get("maps"),
+                 "first_segment": a["first_segment_reach"] if by_reach else a.get("first_segment"),
+                 "segment_basis": "reach" if by_reach else "levels"}
     if run:
         used = [k for k in ledger.areas_used if k == aid or k.startswith(aid + ":")]
         out["encounter_used"] = bool(used)
@@ -231,14 +279,20 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
             slots = tab.get(m)
             if not slots:
                 continue
-            reqs = ((a.get("encounters") or {}).get(m) or {}).get("requires") or []
+            enc = (a.get("encounters") or {}).get(m) or {}
+            reqs = enc.get("requires") or []
+            reach_seg = enc.get("opens_segment_reach")
             info: dict = {"requires": _requirement_text(reqs) or None,
-                          "available_from_segment": ((a.get("encounters") or {}).get(m) or {}).get("available_from_segment")}
-            is_open = _method_open(m, reqs, badges) if run or state is not None else None
-            if run or state is not None:
+                          "available_from_segment": reach_seg if reach_seg is not None else enc.get("available_from_segment"),
+                          "segment_basis": "reach" if reach_seg is not None else "levels"}
+            live = run or state is not None
+            is_open, check, missing = _method_open(m, reqs, badges, bag, bag_flags) if live else (None, "", [])
+            if live:
                 info["open"] = is_open
+                if check and reqs:
+                    info["item_check"] = check
             if is_open is not True and reqs:
-                info["opens"] = _requirement_text(reqs)
+                info["opens"] = " + ".join(missing) if live and bag is not None and missing else _requirement_text(reqs)
             info["families"] = _method_families(ex, slots, fam, caught)
             info["levels"] = [min(x["min"] for x in slots), max(x["max"] for x in slots)]
             if run:

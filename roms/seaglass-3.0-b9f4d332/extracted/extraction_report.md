@@ -31,6 +31,8 @@
 - PASS item effect anchor: X Attack raises Atk (battle_usage 4, hold_param 2, +2 in Gen 7+ else +1)
 - PASS item effect anchor: Rare Candy is level_up (description)
 - PASS world graph obstacle scripts found: cut, rock_smash, strength
+- PASS start node found: start = node 0.16:0 (largest land region, 234 tiles) on map 0.16, the first map of area route-101, the first in the level-based order
+- PASS every HM gate has an HM item: all located
 
 ## Notes
 
@@ -49,6 +51,8 @@
 - HM badge requirements are the Gen 3 rule, not verified in the ROM
 - world graph dropped 30 warp edge(s): bad_warp_dest (e.g. Oldale Town 2.3 at [1, 6] map 2.2 has 2 warps, warp id 2; Dewford Town 3.2 at [1, 6] map 3.1 has 2 warps, warp id 2; Fallarbor Town 5.5 at [1, 6] map 5.4 has 2 warps, warp id 2)
 - world graph dropped 7 warp edge(s): warp tile off the map (e.g. Slateport City 0.1 at [40, 7] ; Slateport City 9.9 at [19, 15] ; Slateport City 9.9 at [20, 15] )
+- areas left on the level basis (no path from the start even with every gate open): jagged-pass, lavaridge-town, mt-chimney, magma-hideout, seafloor-cavern, cave-of-origin, sootopolis-city, mapsec-87, artisan-cave, underwater-53, battle-frontier, underwater-69, southern-island, sealed-chamber, underwater-79, inside-of-truck, secret-base, birth-island, faraway-island, marine-cave, navel-rock, trainer-hill
+- reach segment = earliest possible (all warps and connections free; boats and story-only blockers are not modelled); area `order` stays the confirmed/level order, `order_reach` is the reach order
 
 ## Tables
 
@@ -198,6 +202,18 @@
 - evidence: obstacle script 0x0832DD7D = rock_smash: used by 44 object events; walked, it checks badge flag 0x869 (badge 3) and HM item 687 (Rock Smash), sets a field-effect argument; the badge equals the move's badge in story.HM_BADGE
 - evidence: obstacle script 0x0832DC72 = cut: used by 34 object events; walked, it checks badge flag 0x867 (badge 1) and HM item 682 (Cut), sets a field-effect argument; the badge equals the move's badge in story.HM_BADGE
 - evidence: gates: surf = land/water adjacency by tile behaviour; waterfall = waterfall-behaviour tiles; ledge = jump tiles (one-way); flag_clear:<n> = non-obstacle object with flagId n on a tile that splits a region; item-ball objects are not blockers
+
+### reach
+- areas: 99
+- on reach: 77
+- on level basis (no path): 22
+- first segment changed: 62
+- nodes reached: 815
+- of: 3238
+- moves usable from segment: Cut 1, Dive 7, Flash 5, Fly 6, Rock Smash 5, Strength 4, Surf 5, Waterfall 8
+- evidence: start = node 0.16:0 (largest land region, 234 tiles) on map 0.16, the first map of area route-101, the first in the level-based order
+- evidence: gates: a move is open from the segment where its badge is owned and its HM item is obtainable on a map reachable by then; ledge, water-to-land and flag_clear edges are open (story flags are not simulated: a flag_clear edge may be a harmless NPC or a story blocker)
+- evidence: HM badges are story.HM_BADGE, the Gen 3 rule (not verified in the ROM)
 
 ## Undecoded
 
