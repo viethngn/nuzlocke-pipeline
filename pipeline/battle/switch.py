@@ -21,7 +21,7 @@ CANCEL_SLOT = 7
 SWITCH_TEXTS = ("SHIFT", "SEND OUT")       # the submenu entry that puts the mon in
 WINDOW_BYTES = 12
 SETTLE_FRAMES = 90
-SENT_OUT_POLLS = 40         # x IDLE_STEP frames for the new battler to show in gBattleMons
+SENT_OUT_POLLS = 150        # x IDLE_STEP = 1500 frames, a hard cap for the new battler to show in gBattleMons
 IDLE_STEP = 10
 REFUSAL_TEXTS = ("can't be switched out", "prevents switching", "can't switch")
 EWRAM_LO, EWRAM_HI = 0x02000000, 0x02040000
@@ -149,14 +149,21 @@ class SwitchMixin:
                 return self._trapped(call, msg)
             return fail("menu_desync", "the party menu is still open after choosing the entry; nothing further was pressed")
         # the menu closed: only the battler actually changing confirms the switch (a refusal can show after it closes)
+        # nothing is pressed while waiting: until the battler changes, a refusal shows, or an idle decision screen
+        # (the action menu, a prompt) appears with no change
         for _ in range(SENT_OUT_POLLS):
             msg = self._refusal()
             if msg:
                 return self._trapped(call, msg)
             if self._active_personality() == pers:
                 return None
+            scr = self._screen()
+            if scr.mode == "battle" and scr.phase in ("action_menu", "prompt"):
+                break
             self._wait(call, IDLE_STEP)
-        return fail("menu_desync", "the menu closed but the active Pokémon did not change; nothing further was pressed")
+        return self._res(call, "failed", "switch_unconfirmed", self._basic(None, self._screen()),
+                         "the party menu closed but the chosen Pokémon never showed as the active battler; nothing "
+                         "further was pressed: check get_state / battle_preview before acting")
 
     def _refusal(self) -> str | None:
         """The decoded refusal text on screen ("X can't be switched out!"), else None."""
