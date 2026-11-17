@@ -17,7 +17,8 @@
     "party_submenu": 135782033,
     "field_bag": 135588057,
     "pc_storage": 136035381,
-    "naming_screen": 135751809
+    "naming_screen": 135751809,
+    "mart_list": 136272397
   },
   "hack_features": {},
   "rom_tables": {
@@ -1227,6 +1228,21 @@
       "start_cell": "2:8,2",
       "cols": 8,
       "rows": 4
+    },
+    "Mart": {
+      "menu_table": 144035468,
+      "menu": [
+        "BUY",
+        "SELL",
+        "QUIT"
+      ],
+      "evidence": {
+        "clerk": "A opens a 3-entry menu (overworld task); the ROM {text, func} table at 0x0895CE8C lists ['BUY', 'SELL', 'QUIT']",
+        "buy_prompt": "A on item 1 opens the quantity window (it overwrites gStringVar4 with its own text); A again: 'Pok\u00e9 Ball? And you wanted 1?\\nThat will be \u00a5200.': (item, quantity, total) parsed = ('Pok\u00e9 Ball', 1, 200), total = items.json price x quantity",
+        "sell": "SELL opens the bag with callback 0x081F5901 (the field bag's is 0x08179C41); 1 x Pok\u00e9 Ball (price 200) -> 'I can pay \u00a550.\\nWould that be okay?': offer 50 = price / 4"
+      },
+      "sell_bag_callback": 136272129,
+      "sell_divisor": 4
     }
   },
   "battle_signatures": {
@@ -1569,6 +1585,13 @@
       "size": 4,
       "evidence": [
         "pointer to the keyboard's heap struct 0x0202E700 (aliases ['0x2033718']): the name buffer +0x7F0 went 0xFF -> character -> 0xFF on A then B; the page byte +0xE12 cycled over Select"
+      ]
+    },
+    "sMartInfo.itemList": {
+      "addr": "0x0201D284",
+      "size": 8,
+      "evidence": [
+        "pointer to the ROM list of 11 item ids [1, 28, 43, 44, 47, 120, 114, 125, 121, 122, 199] at 0x082A1110, followed by the u16 item count (read live: the list changes per clerk and badge count)"
       ]
     }
   },

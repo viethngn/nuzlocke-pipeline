@@ -14,7 +14,7 @@ from pipeline.run import context
 PLAY_TOOLS = ("walk_to", "travel_to", "interact", "advance_dialog", "press_buttons", "choose",
               "battle_turn", "catch", "learn_move", "answer_prompt", "find_encounter", "heal_at_center",
               "party_order", "give_item", "take_item", "use_item", "use_repel", "fish",
-              "pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench", "nickname")
+              "pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench", "nickname", "buy", "sell")
 PC_TOOLS = ("pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench")
 BATTLE_TOOLS = ("battle_turn", "catch", "learn_move", "answer_prompt")
 CATCHABLE = ("counts", "shiny", "no_area")
@@ -108,7 +108,7 @@ class RulesEngine:
             return None
         if led.run_over:
             return "run_over: the run has ended (lost); no further play"
-        if tool in ("give_item", "use_item", "use_repel") and str(args.get("item", "")).lower() in self.rules.banned_items:
+        if tool in ("give_item", "use_item", "use_repel", "buy") and str(args.get("item", "")).lower() in self.rules.banned_items:
             return f"rule_blocked: {args.get('item')} is banned by this run's rules (banned_items)"
         if tool == "use_repel" and self.rules.repel_manipulation == "forbidden":
             return "rule_blocked: repel_manipulation is forbidden in this run's rules"

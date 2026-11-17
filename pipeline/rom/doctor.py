@@ -29,6 +29,9 @@ MENUS = ["mode:start_menu", "mode:party_menu", "mode:party_submenu", "symbol:gSt
 
 PC_NEED = ["mode:pc_storage", "symbol:sBoxCursorArea", "symbol:sBoxCursorPosition", "symbol:sStorage.menuItems",
            "symbol:sChooseBoxMenu.curBox", "layout:PCStorage"]
+MART_NEED = ["mode:mart_list", "mode:bag", "symbol:sMartInfo.itemList", "layout:Mart", "symbol:gBagPosition",
+             "symbol:gBagPosition.pocket", "layout:FieldMenus", "layout:Bag", "extracted:items", "extracted:places",
+             "symbol:sb1.money", "symbol:sb2.encryptionKey"]
 NAMING_NEED = ["mode:naming_screen", "symbol:sNamingScreen", "symbol:sNamingCursor", "layout:NamingScreen"]
 PC_TOOLS_NEED = (CORE + MAP + DIALOGUE + PC_NEED + ["symbol:gPokemonStoragePtr", "layout:Storage", "extracted:species",
                                                     "extracted:world_graph", "extracted:places"])
@@ -59,6 +62,8 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
     "fish": (CORE + MAP + DIALOGUE + MENUS + ["symbol:gStringVar4", "symbol:gBagPosition", "symbol:gBagPosition.pocket",
                                               "mode:field_bag", "layout:Bag", "extracted:items", "symbol:gSaveBlock2Ptr",
                                               "symbol:sb2.encryptionKey"], CORE_OPT),
+    "buy": (CORE + MAP + DIALOGUE + MART_NEED + ["extracted:world_graph", "symbol:gSaveBlock2Ptr"], CORE_OPT + ["extracted:script_events"]),
+    "sell": (CORE + MAP + DIALOGUE + MART_NEED + ["extracted:world_graph", "symbol:gSaveBlock2Ptr"], CORE_OPT),
     "nickname": (CORE + NAMING_NEED + ["symbol:gStringVar4"], CORE_OPT + ["layout:Storage"]),
     "pc_deposit": (PC_TOOLS_NEED, CORE_OPT),
     "pc_withdraw": (PC_TOOLS_NEED, CORE_OPT),
@@ -100,6 +105,9 @@ LIVE_UNVERIFIED = {
 
 # live-verified for part of their job: still `live_verified: true`, with the note on what is not
 LIVE_PARTIAL = {
+    "buy": "verified live at Petalburg's Mart (Potion x2, X Speed, Orange Mail; a missing Great Ball refused from the live list); "
+           "the price-mismatch back-out and the wrong-item correction are unit-tested only",
+    "sell": "verified live (Poké Ball x1, a single Orange Mail with no quantity window); the offer-mismatch back-out is unit-tested only",
     "nickname": "verified live for a name with capitals and lowercase (page switch) after a catch; the symbols page and a "
                 "dropped-press re-plan are unit-tested only; the keyboard struct's heap pointer is re-verified by the typed buffer",
     "bury": "verified live as a deposit into the graveyard box (box 14); the dead-only rule is unit-tested (no dead Pokémon in the save)",
@@ -154,6 +162,9 @@ for _k in PC_NEED:
 for _k in NAMING_NEED:
     PRODUCERS[_k] = ("naming_screen", "with the naming keyboard open (answer yes to a \"give a nickname?\" prompt); the step moves the cursor, "
                                      "presses SELECT, types one character per page and deletes it; it never confirms")
+for _k in ("mode:mart_list", "symbol:sMartInfo.itemList", "layout:Mart"):
+    PRODUCERS[_k] = ("mart", "in front of a Mart clerk, facing them, with an item in the bag; the step presses A only on text-verified "
+                             "entries and the first item, never on a YES (nothing is bought or sold)")
 PRODUCERS["battle_sig:yes_no"] = ("learn_move", "at a learn-move prompt (\"Delete a move?\")")
 
 

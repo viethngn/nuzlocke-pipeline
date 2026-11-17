@@ -16,6 +16,7 @@ from pipeline.rom.discover.dialogue import step_dialogue
 from pipeline.rom.discover.field_menus import step_field_menus
 from pipeline.rom.discover.flags import step_flags
 from pipeline.rom.discover.learn_move import step_learn_move
+from pipeline.rom.discover.mart import step_mart
 from pipeline.rom.discover.naming_screen import step_naming_screen
 from pipeline.rom.discover.pc_storage import step_pc_storage
 from pipeline.rom.discover.m1 import (
@@ -121,6 +122,11 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
             return False
         return step_naming_screen(c, out, RomImage(rom_path) if rom_path is not None else None)
 
+    def s_mart():           # self-driving in front of a clerk: A on text-verified entries and the first item, never a YES
+        if only is None:
+            return False
+        return step_mart(c, out, RomImage(rom_path) if rom_path is not None else None, items)
+
     def s_trainer():
         step_trainer(c, ask, out)
 
@@ -145,7 +151,7 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
             ("battle_ram", s_battle_ram), ("battle_bag", s_battle_bag), ("bag", s_bag), ("storage", s_storage),
             ("field_menus", s_field_menus), ("trainer", s_trainer),
             ("learn_move", s_learn_move), ("conditions", s_conditions),
-            ("flags", s_flags), ("pc_storage", s_pc_storage), ("naming_screen", s_naming_screen)]
+            ("flags", s_flags), ("pc_storage", s_pc_storage), ("naming_screen", s_naming_screen), ("mart", s_mart)]
     plan = [(n, f) for n, f in plan if n in want]
     current = [""]
     if progress is not None:

@@ -403,6 +403,9 @@ class Recorder:
         if tool in ("give_item", "take_item", "use_item", "use_repel") and isinstance(out.get("item_event"), dict):
             ev = dict(out["item_event"])
             self._emit(ev.pop("type"), ev, after, ids=ids)
+        if tool in ("buy", "sell") and isinstance(out.get("mart_event"), dict):
+            ev = dict(out["mart_event"])
+            self._emit(ev.pop("type"), ev, after, ids=ids)
         if tool == "nickname" and isinstance(out.get("nickname_event"), dict):
             ev = dict(out["nickname_event"])
             self._emit(ev.pop("type"), ev, after, ids=ids)
