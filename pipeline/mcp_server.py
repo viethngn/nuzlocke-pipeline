@@ -82,7 +82,14 @@ def _recorder():
         c, p, _ = _get_ctx()
         from pipeline.run.saves import SavePolicy
 
-        rec = Recorder(c, p, _LazyTables(), run, saves=SavePolicy(c, run.dir) if run else None)
+        engine = None
+        if run:
+            from pipeline import paths
+            from pipeline.nuzlocke.engine import RulesEngine
+            from pipeline.nuzlocke.rules import load_rules
+
+            engine = RulesEngine(run.dir, load_rules(run.dir), paths.rom_dir(run.rom_id) / "extracted")
+        rec = Recorder(c, p, _LazyTables(), run, saves=SavePolicy(c, run.dir) if run else None, engine=engine)
         _ctx["recorder"], _ctx["recorder_key"] = rec, key
     return rec
 
@@ -192,7 +199,7 @@ def battle_turn(action: dict, reason: str | None = None) -> dict:
 
 @mcp.tool()
 def catch(ball: str, reason: str | None = None) -> dict:
-    """Throw a ball at the wild Pokemon: opens the bag, goes to the Poke Balls pocket, selects `ball` by its in-game name (e.g. "Poké Ball") and uses it. Needs the action menu of a wild battle and that ball in the bag; refuses trainer battles. Stops like battle_turn: done/turn if it broke free (next preview), done/caught when caught, interrupted/choice_prompt for the nickname prompt (answer with answer_prompt), failed/not_discovered if the bag is not yet discovered for this ROM (nothing pressed). The Nuzlocke encounter rules are not checked yet; the hint says so. Optional `reason` is recorded as a decision event."""
+    """Throw a ball at the wild Pokemon: opens the bag, goes to the Poke Balls pocket, selects `ball` by its in-game name (e.g. "Poké Ball") and uses it. Needs the action menu of a wild battle and that ball in the bag; refuses trainer battles. Stops like battle_turn: done/turn if it broke free (next preview), done/caught when caught, interrupted/choice_prompt for the nickname prompt (answer with answer_prompt), failed/not_discovered if the bag is not yet discovered for this ROM (nothing pressed). The Nuzlocke rules engine refuses the throw (rule_blocked, nothing pressed) when the encounter's area is used, it is a dupe, or the run is over; the result's `rules` block says what it decided. Optional `reason` is recorded as a decision event."""
     return _play("catch", {"ball": ball, "reason": reason}, lambda: _guard(lambda: _get_ctx()[2].catch(ball)))
 
 
