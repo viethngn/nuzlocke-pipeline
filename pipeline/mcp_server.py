@@ -175,17 +175,62 @@ def travel_to(target: str | list[int], avoid_grass: bool = True, reason: str | N
 
 
 @mcp.tool()
-def find_encounter(method: str = "land", max_steps: int = 200, purpose: str | None = None, reason: str | None = None) -> dict:
-    """[act] Look for a wild battle: pace between neighbouring tall-grass / cave encounter tiles of this map (`method="land"`) or surfable water while you are surfing (`"water"`) until a battle starts. Ends done/battle when one begins (then call battle_turn), interrupted on anything else (dialogue, map change, step budget). Rods are not supported yet (fishing needs 5c-3). Refuses with rule_blocked when this area's encounter is already used, unless `purpose="grind"` (battles for experience). Never uses a repel. Optional `reason` is recorded as a decision event."""
-    args = {"method": method, "max_steps": max_steps, "purpose": purpose, "reason": reason}
+def find_encounter(method: str = "land", max_steps: int = 200, purpose: str | None = None, max_casts: int = 20,
+                   reason: str | None = None) -> dict:
+    """[act] Look for a wild battle: pace between neighbouring tall-grass / cave encounter tiles of this map (`method="land"`) or surfable water while you are surfing (`"water"`) until a battle starts. Ends done/battle when one begins (then call battle_turn), interrupted on anything else (dialogue, map change, step budget). Rods (`old_rod`, `good_rod`, `super_rod`, or `rod` for the best you carry) cast up to `max_casts` times (default 20) from the shore you face, like `fish`; water needs you to be surfing (the surf bit of gPlayerAvatar is still a prior: refused as not_discovered while it reads not surfing). Refuses with rule_blocked when this area's encounter is already used, unless `purpose="grind"` (battles for experience). Never uses a repel. Optional `reason` is recorded as a decision event."""
+    args = {"method": method, "max_steps": max_steps, "purpose": purpose, "max_casts": max_casts, "reason": reason}
     return _play("find_encounter", args, lambda: _guard(lambda: _with_battle_hint(
-        _get_ctx()[2].find_encounter(method, max_steps=max_steps, purpose=purpose))))
+        _get_ctx()[2].find_encounter(method, max_steps=max_steps, purpose=purpose, max_casts=max_casts))))
+
+
+@mcp.tool()
+def fish(rod: str = "rod", reason: str | None = None) -> dict:
+    """[act] Cast a rod once from where you stand: `rod` is old_rod, good_rod, super_rod or rod (the best one in your Key Items). Uses the rod from the bag (start menu, BAG, the rod, USE; no registered-item shortcut), after turning to the adjacent water (failed/no_water when none is next to you: walk_to a shore tile; failed/no_rod when you carry none; failed/not_discovered when the Key Items pocket is not discovered). Presses A the moment "Oh! A bite!" shows. Ends done/battle when a wild Pokemon was hooked (then call battle_turn; the encounter's method is the rod), done/no_bite (cast: no_nibble or got_away) otherwise. Not live-verified yet. Optional `reason` is recorded as a decision event."""
+    return _play("fish", {"rod": rod, "reason": reason}, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].fish(rod))))
 
 
 @mcp.tool()
 def heal_at_center(reason: str | None = None) -> dict:
     """[act] Heal the whole team: travel to the nearest Pokemon Center, talk to the nurse across the counter, say yes only to the heal question and press through to the end. Records a `heal` event with every party member's HP before and after. Stops on a battle, dialogue or any prompt it does not know: call it again to resume. Optional `reason` is recorded as a decision event."""
     return _play("heal_at_center", {"reason": reason}, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].heal_at_center())))
+
+
+@mcp.tool()
+def party_order(slot_a: int, slot_b: int, reason: str | None = None) -> dict:
+    """[act] Swap two party slots (1-6) from the overworld: start menu, POKéMON, slot A, SWITCH, slot B. Entries are chosen by their on-screen text, every press is checked in RAM, and the party's order is read back after (done/reordered with `from`, `to`, `personalities`). Use it to put the Pokemon you want in slot 1 (the lead) before a boss or a risky route. Presses B back to the overworld at the end or on any failure; failed/not_discovered when the field menus are not discovered for this ROM (nothing pressed). Optional `reason` is recorded as a decision event."""
+    args = {"slot_a": slot_a, "slot_b": slot_b, "reason": reason}
+    return _play("party_order", args, lambda: _guard(lambda: _get_ctx()[2].party_order(slot_a, slot_b)))
+
+
+@mcp.tool()
+def give_item(slot: int, item: str, reason: str | None = None) -> dict:
+    """[act] Give a bag item to the party Pokemon in `slot` (1-6) to hold: party menu, ITEM, GIVE, the item in its pocket. A "swap items?" prompt is answered yes only when its text names both the held item and the new one; any other prompt stops the goal (interrupted/unexpected_prompt) and presses No. The held item is verified in RAM after (done/given). Refuses (nothing pressed) for a dead Pokemon (rule_blocked), an item not in the bag (not_in_bag), a name it does not know (unknown_item) or one already held. Optional `reason` is recorded as a decision event."""
+    args = {"slot": slot, "item": item, "reason": reason}
+    return _play("give_item", args, lambda: _guard(lambda: _get_ctx()[2].give_item(slot, item)))
+
+
+@mcp.tool()
+def take_item(slot: int, reason: str | None = None) -> dict:
+    """[act] Take the held item from the party Pokemon in `slot` (1-6) back into the bag: party menu, ITEM, TAKE. The held item is verified empty in RAM after (done/taken). Refuses (nothing pressed) for a dead Pokemon (rule_blocked) or one holding nothing (holding_nothing). Optional `reason` is recorded as a decision event."""
+    args = {"slot": slot, "reason": reason}
+    return _play("take_item", args, lambda: _guard(lambda: _get_ctx()[2].take_item(slot)))
+
+
+@mcp.tool()
+def use_item(item: str, slot: int | None = None, move: int | None = None, allow_evolution: bool = True,
+             allow_over_cap: bool = False, reason: str | None = None) -> dict:
+    """[act] Use a bag item from the field: start menu, BAG, the item, USE, then the party slot (1-6) it applies to. Medicine (potions, status cures, revives), Rare Candy, evolution stones, PP items (`move` 0-3 picks the move) and TMs/HMs (teaches the move). The result is checked in RAM (HP, level, species, moves, PP, bag count); done/used lists `new_events` (level_up, evolution, tm_taught) and `qty`. failed/no_effect when the game used nothing up (its message is in the hint). A move-learn prompt (Rare Candy level-up, TM with four moves) is NOT answered: it returns interrupted/learn_move with the prompt text. An evolution is let through (B is never pressed on an evolution scene unless allow_evolution=False). Refuses (nothing pressed) for a dead or 0-HP Pokemon (revives included), an egg, a banned item, an item not in the bag, and a Rare Candy that would pass the level cap (rule_blocked) unless allow_over_cap=True (logged as a rule_note). Repels use use_repel. Optional `reason` is recorded as a decision event."""
+    args = {"item": item, "slot": slot, "move": move, "allow_evolution": allow_evolution,
+            "allow_over_cap": allow_over_cap, "reason": reason}
+    return _play("use_item", args, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].use_item(
+        item, slot, move, allow_evolution=allow_evolution, allow_over_cap=allow_over_cap))))
+
+
+@mcp.tool()
+def use_repel(item: str | None = None, reason: str | None = None) -> dict:
+    """[act] Use a Repel, Super Repel or Max Repel from the bag (the first one found when `item` is omitted): start menu, BAG, the item, USE. Done/used when one is used up (records `repel_used`); failed/no_effect with the game's message otherwise. Refused (rule_blocked, nothing pressed) when this run's rules forbid repel manipulation (`encounters.repel_manipulation: forbidden`) or the item is banned. Optional `reason` is recorded as a decision event."""
+    args = {"item": item, "reason": reason}
+    return _play("use_repel", args, lambda: _guard(lambda: _get_ctx()[2].use_repel(item)))
 
 
 @mcp.tool()

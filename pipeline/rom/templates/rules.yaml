@@ -7,6 +7,7 @@ encounters:
   shedinja: standard_encounter  # counts like any other encounter
   separate_fishing_surf: false  # one encounter per area, whatever the method
   repel_manipulation: allowed
+banned_items: []                # item names the agent may not use, give or take (e.g. ["Revive"])
 battle:
   style: set                    # always Set; the game option is set during onboarding
   items_allowed: true

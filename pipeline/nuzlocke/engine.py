@@ -12,7 +12,8 @@ from pipeline.nuzlocke.rules import Rules
 from pipeline.run import context
 
 PLAY_TOOLS = ("walk_to", "travel_to", "interact", "advance_dialog", "press_buttons", "choose",
-              "battle_turn", "catch", "learn_move", "answer_prompt", "find_encounter", "heal_at_center")
+              "battle_turn", "catch", "learn_move", "answer_prompt", "find_encounter", "heal_at_center",
+              "party_order", "give_item", "take_item", "use_item", "use_repel", "fish")
 BATTLE_TOOLS = ("battle_turn", "catch", "learn_move", "answer_prompt")
 CATCHABLE = ("counts", "shiny", "no_area")
 # battle layer outcome (pipeline/battle/actor.py _outcome) -> encounter_end outcome
@@ -104,6 +105,30 @@ class RulesEngine:
             return None
         if led.run_over:
             return "run_over: the run has ended (lost); no further play"
+        if tool in ("give_item", "use_item", "use_repel") and str(args.get("item", "")).lower() in self.rules.banned_items:
+            return f"rule_blocked: {args.get('item')} is banned by this run's rules (banned_items)"
+        if tool == "use_repel" and self.rules.repel_manipulation == "forbidden":
+            return "rule_blocked: repel_manipulation is forbidden in this run's rules"
+        if tool == "use_item" and state is not None:
+            slot, party = args.get("slot"), getattr(state, "party", None) or []
+            if isinstance(slot, int) and 1 <= slot <= len(party):
+                m = party[slot - 1]
+                if getattr(m, "personality", None) in led.dead or getattr(m, "hp", 1) <= 0:
+                    return (f"rule_blocked: {self._name(m)} is dead (fainted means dead in a Nuzlocke); no item, a "
+                            "Revive included, is used on it")
+                if getattr(m, "is_egg", False):
+                    return "rule_blocked: items are not used on an egg"
+                if str(args.get("item", "")).lower() == "rare candy" and not args.get("allow_over_cap"):
+                    cap = self.cap(_badge_count(state))
+                    if cap is not None and m.level + 1 > cap:
+                        return (f"rule_blocked: a Rare Candy would take {self._name(m)} (Lv. {m.level}) over the level cap "
+                                f"{cap}; pass allow_over_cap=True to do it anyway (logged as a rule_note)")
+        if tool in ("give_item", "take_item") and state is not None:
+            slot, party = args.get("slot"), getattr(state, "party", None) or []
+            if isinstance(slot, int) and 1 <= slot <= len(party):
+                m = party[slot - 1]
+                if getattr(m, "personality", None) in led.dead:
+                    return f"rule_blocked: {self._name(m)} is dead; items are not given to or taken from a fallen Pokémon"
         if tool == "find_encounter" and args.get("purpose") != "grind" and self.rules.first_per_area \
                 and state is not None:
             map_ = [state.map_group, state.map_num]
@@ -186,6 +211,8 @@ class RulesEngine:
                             for m in party if m.level in (cap - 1, cap)]
         if over and had_battle_end:
             put("rule_note", {"note": "over_cap", "over_cap": over, "cap": cap}, state=after)
+        if tool == "use_item" and args.get("allow_over_cap") and over and (result or {}).get("status") == "done":
+            put("rule_note", {"note": "over_cap", "over_cap": over, "cap": cap, "via": str(args.get("item"))}, state=after)
         res.update({"over_cap": over, "cap": cap, "warnings": warnings})
         oe = led.open_encounter
         if oe:  # the encounter may have been written by an earlier call
@@ -223,8 +250,14 @@ class RulesEngine:
         rules = self.rules
         map_ = [after.map_group, after.map_num] if after is not None else None
         area = self.area_of(map_)
-        method = "static" if tool == "interact" else \
-            "rod" if "rod" in str(args.get("item", args.get("name", ""))).lower() else "unknown"
+        if tool == "interact":
+            method = "static"
+        elif tool in ("fish", "find_encounter"):     # the tool says how it found the battle
+            method = str(args.get("rod") or args.get("method") or "land").lower().replace(" ", "_")
+            if method in ("old_rod", "good_rod", "super_rod", "fishing", "fish"):
+                method = "rod"                        # every rod is one fishing method for the rules
+        else:
+            method = "rod" if "rod" in str(args.get("item", args.get("name", ""))).lower() else "unknown"
         fam = self.families.get(e.species, e.species)
         key = self.area_key(map_, method)
         used = key is not None and key in led.areas_used
