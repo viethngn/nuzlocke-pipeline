@@ -351,3 +351,22 @@ def test_ledger_from_events_direct():
         {"id": "e2", "type": "encounter_end", "data": {"encounter": "e1", "outcome": "ran"}},
         {"id": "e3", "type": "death", "data": {"personality": 5}}], {}, {})
     assert led.areas_used == {"a": "e1"} and led.open_encounter is None and 5 in led.dead
+
+
+def test_find_encounter_rule_blocked(env):
+    eng, s = make_engine(env), Sink()
+    assert eng.check("find_encounter", {}, st()) is None          # nothing used yet
+    wild(eng, s)
+    end(eng, s, "won")
+    msg = eng.check("find_encounter", {"method": "land"}, st())
+    assert msg and msg.startswith("rule_blocked") and "Route 101" in msg
+    assert eng.check("find_encounter", {"purpose": "grind"}, st()) is None
+    assert eng.check("find_encounter", {}, st(map_=(0, 17))) is None   # another area is still open
+    assert eng.check("heal_at_center", {}, st()) is None
+
+
+def test_find_encounter_not_blocked_when_rule_off(env):
+    eng, s = make_engine(env, encounters={"first_per_area": False}), Sink()
+    wild(eng, s)
+    end(eng, s, "won")
+    assert eng.check("find_encounter", {}, st()) is None

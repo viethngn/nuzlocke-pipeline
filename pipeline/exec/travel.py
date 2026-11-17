@@ -34,6 +34,10 @@ GATE_COST = 3.0
 CROSS_CANDIDATES = 6
 OPP = {"up": "down", "down": "up", "left": "right", "right": "left"}
 DELTA = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
+CENTER_WORDS = r"(?P<center>(?:pokemon|poke) ?cent(?:er|re))"
+MART_WORDS = r"(?P<mart>(?:poke ?)?mart)"
+PLACE_RE = re.compile(rf"(?:(?P<town>.+?) )?(?:{CENTER_WORDS}|{MART_WORDS})")
+BARE_PLACE_RE = re.compile(rf"{CENTER_WORDS}|{MART_WORDS}")
 SIDE_OFF = {"north": (0, -1), "south": (0, 1), "west": (-1, 0), "east": (1, 0)}
 
 
@@ -87,8 +91,10 @@ class Nav:
     graph did), map names and areas (to resolve a target)."""
 
     def __init__(self, graph: Graph, obstacles: dict[int, str] | None = None, ignore: set[int] | None = None,
-                 map_names: dict[str, str] | None = None, areas: dict[str, dict] | None = None):
+                 map_names: dict[str, str] | None = None, areas: dict[str, dict] | None = None,
+                 places: list[dict] | None = None):
         self.graph = graph
+        self.places = places or []
         self.obstacles = obstacles or {}
         self.ignore = ignore or set()
         self.map_names = map_names or {}
@@ -119,7 +125,8 @@ class Nav:
                   if e.get("type") == "item_ball" and e.get("script")}
         names = {f"{m['group']}.{m['num']}": m.get("mapsec_name", "") for m in load("maps", [])}
         areas = (load("areas", {}) or {}).get("areas", [])
-        return cls(g, obstacles, ignore, names, {a["id"]: a for a in areas})
+        places = (load("places", {}) or {}).get("places", [])
+        return cls(g, obstacles, ignore, names, {a["id"]: a for a in areas}, places)
 
     # -- planning
     def search(self, start: str, goals: set[str], is_open) -> tuple[float, list[dict]] | None:
@@ -195,8 +202,33 @@ class Nav:
                     + (f" tile {tile}" if tile else "")}
         return {"error": "target must be a name, an area id, \"g.n\", [group, num] or [group, num, x, y]"}
 
+    def _resolve_place(self, want: str) -> dict | None:
+        """"pokemon center" / "mart" (nearest of all) or "<town> pokemon center" / "<town> mart"; None when
+        `want` is not a place phrase."""
+        m = BARE_PLACE_RE.fullmatch(want) or PLACE_RE.fullmatch(want)
+        if not m:
+            return None
+        kind = "pokemon_center" if m.group("center") else "mart"
+        town = (m.groupdict().get("town") or "").strip()
+        of_kind = [p for p in self.places if p["kind"] == kind and p["map"] in self.by_map]
+        word = "Pokémon Center" if kind == "pokemon_center" else "Mart"
+        if not of_kind:
+            return {"error": f"no {word} in the world graph (extracted/places.json is missing or has none)"}
+        if town:
+            of_kind = [p for p in of_kind if _norm(p["town"]) == town]
+            if not of_kind:
+                towns = sorted({p["town"] for p in self.places if p["kind"] == kind})
+                return {"error": f"no {word} in {town!r}", "did_you_mean": difflib.get_close_matches(
+                    town, [_norm(t) for t in towns], n=5, cutoff=0.5), "towns": towns}
+        maps = {p["map"] for p in of_kind}
+        return {"maps": maps, "tile": None, "label": f"{(town + ' ') if town else 'nearest '}{word}",
+                "places": of_kind}
+
     def _resolve_name(self, name: str) -> dict:
         want = _norm(name)
+        placed = self._resolve_place(want)
+        if placed is not None:
+            return placed
         cands: dict[str, set[str]] = {}
         for a in self.areas.values():
             maps = {m for m in a.get("maps", []) if m in self.by_map}

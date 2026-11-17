@@ -1,0 +1,544 @@
+{
+ "places": [
+  {
+   "kind": "mart",
+   "map": "0.7",
+   "town": "Sootopolis City",
+   "object": {
+    "x": 42,
+    "y": 4,
+    "local_id": 19
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "2.4",
+   "town": "Oldale Town",
+   "object": {
+    "x": 1,
+    "y": 3,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "2.4",
+   "town": "Oldale Town",
+   "object": {
+    "x": 1,
+    "y": 2,
+    "local_id": 4
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "4.0",
+   "town": "Lavaridge Town",
+   "object": {
+    "x": 3,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "4.4",
+   "town": "Lavaridge Town",
+   "object": {
+    "x": 1,
+    "y": 3,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "4.4",
+   "town": "Lavaridge Town",
+   "object": {
+    "x": 1,
+    "y": 2,
+    "local_id": 4
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "5.0",
+   "town": "Fallarbor Town",
+   "object": {
+    "x": 1,
+    "y": 3,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "5.0",
+   "town": "Fallarbor Town",
+   "object": {
+    "x": 1,
+    "y": 2,
+    "local_id": 6
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "6.3",
+   "town": "Verdanturf Town",
+   "object": {
+    "x": 1,
+    "y": 3,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "6.3",
+   "town": "Verdanturf Town",
+   "object": {
+    "x": 1,
+    "y": 2,
+    "local_id": 5
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "8.6",
+   "town": "Petalburg City",
+   "object": {
+    "x": 1,
+    "y": 3,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "8.6",
+   "town": "Petalburg City",
+   "object": {
+    "x": 1,
+    "y": 2,
+    "local_id": 5
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "9.13",
+   "town": "Slateport City",
+   "object": {
+    "x": 1,
+    "y": 3,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "9.13",
+   "town": "Slateport City",
+   "object": {
+    "x": 1,
+    "y": 2,
+    "local_id": 4
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "10.7",
+   "town": "Mauville City",
+   "object": {
+    "x": 1,
+    "y": 3,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "10.7",
+   "town": "Mauville City",
+   "object": {
+    "x": 1,
+    "y": 2,
+    "local_id": 4
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "11.1",
+   "town": "Rustboro City",
+   "object": {
+    "x": 1,
+    "y": 4,
+    "local_id": 7
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "11.7",
+   "town": "Rustboro City",
+   "object": {
+    "x": 1,
+    "y": 3,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "11.7",
+   "town": "Rustboro City",
+   "object": {
+    "x": 1,
+    "y": 2,
+    "local_id": 5
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "12.4",
+   "town": "Fortree City",
+   "object": {
+    "x": 1,
+    "y": 3,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "12.4",
+   "town": "Fortree City",
+   "object": {
+    "x": 1,
+    "y": 2,
+    "local_id": 5
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "13.17",
+   "town": "Lilycove City",
+   "object": {
+    "x": 10,
+    "y": 6,
+    "local_id": 4
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "13.17",
+   "town": "Lilycove City",
+   "object": {
+    "x": 7,
+    "y": 6,
+    "local_id": 5
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "13.18",
+   "town": "Lilycove City",
+   "object": {
+    "x": 8,
+    "y": 2,
+    "local_id": 4
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "13.18",
+   "town": "Lilycove City",
+   "object": {
+    "x": 10,
+    "y": 2,
+    "local_id": 5
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "13.19",
+   "town": "Lilycove City",
+   "object": {
+    "x": 7,
+    "y": 6,
+    "local_id": 4
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "13.19",
+   "town": "Lilycove City",
+   "object": {
+    "x": 9,
+    "y": 6,
+    "local_id": 5
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "14.5",
+   "town": "Mossdeep City",
+   "object": {
+    "x": 1,
+    "y": 3,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "14.5",
+   "town": "Mossdeep City",
+   "object": {
+    "x": 1,
+    "y": 2,
+    "local_id": 5
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "15.4",
+   "town": "Sootopolis City",
+   "object": {
+    "x": 1,
+    "y": 3,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "15.4",
+   "town": "Sootopolis City",
+   "object": {
+    "x": 1,
+    "y": 2,
+    "local_id": 4
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "16.10",
+   "town": "Ever Grande City",
+   "object": {
+    "x": 16,
+    "y": 2,
+    "local_id": 2
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "17.1",
+   "town": "Route 104",
+   "object": {
+    "x": 0,
+    "y": 4,
+    "local_id": 4
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "24.12",
+   "town": "Mt. Chimney",
+   "object": {
+    "x": 30,
+    "y": 32,
+    "local_id": 31
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "26.55",
+   "town": "Battle Frontier",
+   "object": {
+    "x": 1,
+    "y": 3,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "26.60",
+   "town": "Trainer Hill",
+   "object": {
+    "x": 14,
+    "y": 9,
+    "local_id": 3
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "2.2",
+   "town": "Oldale Town",
+   "object": {
+    "x": 7,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "3.1",
+   "town": "Dewford Town",
+   "object": {
+    "x": 7,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "4.5",
+   "town": "Lavaridge Town",
+   "object": {
+    "x": 7,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "5.4",
+   "town": "Fallarbor Town",
+   "object": {
+    "x": 7,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "6.4",
+   "town": "Verdanturf Town",
+   "object": {
+    "x": 7,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "7.0",
+   "town": "Pacifidlog Town",
+   "object": {
+    "x": 7,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "8.4",
+   "town": "Petalburg City",
+   "object": {
+    "x": 7,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "9.11",
+   "town": "Slateport City",
+   "object": {
+    "x": 7,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "10.5",
+   "town": "Mauville City",
+   "object": {
+    "x": 7,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "11.5",
+   "town": "Rustboro City",
+   "object": {
+    "x": 7,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "12.2",
+   "town": "Fortree City",
+   "object": {
+    "x": 7,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "13.6",
+   "town": "Lilycove City",
+   "object": {
+    "x": 7,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "14.3",
+   "town": "Mossdeep City",
+   "object": {
+    "x": 7,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "15.2",
+   "town": "Sootopolis City",
+   "object": {
+    "x": 7,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "16.10",
+   "town": "Ever Grande City",
+   "object": {
+    "x": 3,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "16.12",
+   "town": "Ever Grande City",
+   "object": {
+    "x": 7,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "26.53",
+   "town": "Battle Frontier",
+   "object": {
+    "x": 7,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "26.60",
+   "town": "Trainer Hill",
+   "object": {
+    "x": 4,
+    "y": 9,
+    "local_id": 2
+   }
+  }
+ ]
+}
