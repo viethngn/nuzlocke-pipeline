@@ -64,6 +64,28 @@ def cmd_new_run(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_dev(args: argparse.Namespace) -> int:
+    from pipeline import dev
+    from pipeline.emu.client import EmuClient
+    from pipeline.rom.profile import load_profile
+
+    try:
+        run = dev.require_test_run(args.rom_id)
+        c, prof = EmuClient(), load_profile(args.rom_id)
+        if args.dev_cmd == "give-item":
+            out = dev.give_item(c, prof, dev.load_items(args.rom_id), args.item, args.qty)
+        elif args.dev_cmd == "set-money":
+            out = dev.set_money(c, prof, args.amount)
+        else:
+            out = dev.heal_party(c, prof)
+        out["event"] = dev.log_cheat(run, args.dev_cmd, out)
+    except dev.DevError as e:
+        print(f"refused: {e}")
+        return 1
+    print(out)
+    return 0
+
+
 def cmd_recover(args: argparse.Namespace) -> int:
     from pipeline.emu.client import EmuClient
     from pipeline.run.context import run_dir
@@ -206,6 +228,19 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--state", default=None, help="state file (default: the newest in the run's saves/)")
     p.add_argument("--reason", required=True, help="why; written to the run's recovery event")
     p.set_defaults(func=cmd_recover)
+
+    p = sub.add_parser("dev", help="test-run cheats (only in an active `pipeline-tests` run): give-item, set-money, heal-party")
+    dsub = p.add_subparsers(dest="dev_cmd", required=True)
+    q = dsub.add_parser("give-item", help="add an item to the bag")
+    q.add_argument("rom_id")
+    q.add_argument("item")
+    q.add_argument("qty", nargs="?", type=int, default=1)
+    q = dsub.add_parser("set-money", help="set the money")
+    q.add_argument("rom_id")
+    q.add_argument("amount", type=int)
+    q = dsub.add_parser("heal-party", help="full HP and no status for the party")
+    q.add_argument("rom_id")
+    p.set_defaults(func=cmd_dev)
 
     return parser
 
