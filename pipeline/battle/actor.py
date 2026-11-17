@@ -170,6 +170,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
             out["hint"] = hint
         if snap and (snap.get("you") or {}).get("personality") is not None:
             out["active"] = snap["you"]["personality"]   # who is out now (cast: first battle)
+        if call.move_retries:
+            out["retried"] = True                    # a dropped move press was pressed once more
         if call.transient:
             out["transient_callback2"] = list(call.transient)
         out.update(extra)

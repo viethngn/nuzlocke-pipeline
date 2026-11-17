@@ -495,7 +495,7 @@ def test_dropped_move_press_is_retried_once_then_done():
     n = _move_node(lambda f: seen.append(1) or (None if len(seen) == 1 else "t1"))
     f, a = mk(n)
     r = a.battle_turn({"move": 0})
-    assert r["status"] == "done" and r["reason"] == "turn", r
+    assert r["status"] == "done" and r["reason"] == "turn" and r["retried"] is True, r
     assert f.keys().count("A") >= 3 and "B" not in f.keys() and not f.unexpected
 
 
@@ -503,7 +503,7 @@ def test_two_dropped_move_presses_stop():
     n = _move_node(lambda f: None)
     f, a = mk(n)
     r = a.battle_turn({"move": 0})
-    assert r["status"] == "failed" and r["reason"] == "menu_desync", r
+    assert r["status"] == "failed" and r["reason"] == "menu_desync" and r["retried"] is True, r
     assert f.keys() == ["A", "A", "A"]                       # FIGHT, the move, one retry
 
 
@@ -523,4 +523,5 @@ def test_back_at_the_move_menu_after_busy_text_is_retried_once():
     n["blip"] = {"text": "", "auto": (20, "move")}              # a busy frame, then the move menu again
     f, a = mk(n)
     r = a.battle_turn({"move": 0})
-    assert r["status"] == "done", r
+    assert r["status"] == "done" and r["retried"] is True, r
+    assert f.keys().count("A") >= 4 and "B" not in f.keys()     # FIGHT, the move, one retry, then text pages
