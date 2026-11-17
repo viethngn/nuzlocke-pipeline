@@ -33,8 +33,8 @@ from pipeline.world.rom_image import ROM_BASE, RomImage
 
 PRODUCES = ("mode:start_menu", "mode:party_menu", "mode:party_submenu", "mode:field_bag",
             "symbol:gStartMenuCursor", "symbol:gPartyMenuCursor", "symbol:gPartySubmenuCursor",
-            "symbol:sStartMenuActions", "symbol:sPartySubmenuActions", "symbol:gPlayerAvatar",
-            "layout:PlayerAvatar", "layout:FieldMenus")
+            "symbol:sStartMenuActions", "symbol:sPartySubmenuActions", "symbol:sPartyMenuInternal",
+            "symbol:gPlayerAvatar", "layout:PlayerAvatar", "layout:FieldMenus", "layout:PartyMenuInternal")
 NEEDS = ("gMain", "sMenu", "gObjectEvents", "gPlayerPartyCount", "sLockFieldControls")
 ENTRY_SIZE = 8                  # {const u8 *text; func}
 MAX_INDEX = 48                  # largest action id considered when locating a table
@@ -372,6 +372,35 @@ def _party_cursor(c: EmuClient, out: Found, count: int) -> int | None:
     return a
 
 
+PTR_SCAN = 128                  # bytes either side of gPartyMenuCursor searched for the party menu's heap pointer
+ACTIONS_MAX = 64                # largest offset of the actions array inside the struct
+
+
+def _party_internal(c: EmuClient, out: Found, cursor: int, actions: int) -> None:
+    """sPartyMenuInternal: the EWRAM pointer (near gPartyMenuCursor) to the heap struct whose actions[] array is
+    sPartySubmenuActions. Needed because that array moves with the heap: in a battle the submenu's ids are at
+    pointer + layouts.PartyMenuInternal.actions, not at the field address. Exactly one candidate must fit."""
+    lo = (cursor - PTR_SCAN) & ~3
+    raw = c.read(lo, 2 * PTR_SCAN + 4)
+    hits = []
+    for i in range(0, len(raw) - 3, 4):
+        ptr = struct.unpack_from("<I", raw, i)[0]
+        if EWRAM[0] <= ptr < EWRAM[0] + EWRAM[1] and 0 <= actions - ptr < ACTIONS_MAX:
+            hits.append((lo + i, ptr))
+    if len(hits) != 1:
+        out.pending["sPartyMenuInternal"] = (f"party menu internal pointer: {len(hits)} u32 within {PTR_SCAN} bytes of "
+                                             f"gPartyMenuCursor point 0..{ACTIONS_MAX} bytes before sPartySubmenuActions "
+                                             f"0x{actions:08X}; need exactly 1")
+        return
+    addr, ptr = hits[0]
+    out.pending.pop("sPartyMenuInternal", None)
+    out.add("sPartyMenuInternal", addr, 4,
+            f"EWRAM pointer 0x{ptr:08X} at {addr - cursor:+d} bytes from gPartyMenuCursor; the only one of "
+            f"{PTR_SCAN // 2} words that lands 0..{ACTIONS_MAX} before sPartySubmenuActions 0x{actions:08X} "
+            f"(offset {actions - ptr})")
+    out.layouts["PartyMenuInternal"] = {"actions": actions - ptr}
+
+
 def _bag_symbols(c: EmuClient, out: Found) -> str:
     """Verify the battle bag's pocket/cursor bytes follow the field bag's keys. Returns the note."""
     pk, cu = out.symbols.get("gBagPosition.pocket"), out.symbols.get("gBagPosition.cursor")
@@ -478,6 +507,7 @@ def _drive_menus(c: EmuClient, out: Found, data: bytes, gm: int, over: int, smen
         else:
             texts2, base2 = got2
             fm["party_submenu_entries"] = texts2
+            _party_internal(c, out, pcur, out.symbols["sPartySubmenuActions"].addr)
             fm["party_submenu_items_table"] = base2
             if _menu_cursor(c, out, "gPartySubmenuCursor", "party submenu", smenu, 0) is None:
                 ok = False

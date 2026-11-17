@@ -74,7 +74,7 @@ class Recorder:
         self._preview = None
         self._battle_data: dict | None = None  # data of that battle_start (kind, trainer)
         self._open_battle: str | None = None   # id of the battle_start with no battle_end yet
-        self._saw_ko = False                   # a foe `ko` was logged in the open battle (evidence the player won)
+        self._kos = 0                          # foe `ko` events logged in the open battle
         self._seeded_start = False             # the log already has a goal_start (its map is in _visited)
         self.last_state = None
         self._seen_id: str | None = None       # last event id this recorder's derived state covers
@@ -169,9 +169,9 @@ class Recorder:
     def _track(self, type, data, eid) -> None:
         """Watchdog counters: progress resets them, every goal_end (failed ones too) counts."""
         if type == "battle_start":
-            self._saw_ko = False
+            self._kos = 0
         elif type == "ko":
-            self._saw_ko = True
+            self._kos += 1
         if type in PROGRESS_TYPES or (type == "map_enter" and (data or {}).get("first_visit")):
             self._goals_since, self._last_progress = 0, eid
         elif type == "goal_end":
@@ -621,24 +621,34 @@ class Recorder:
         if not (after.mode in field or (before.mode in field and after.mode == "battle")):
             return False
         party = [m for m in getattr(after, "party", None) or [] if hasattr(m, "hp")]
-        known = {m.get("personality") for m in (self._battle_data or {}).get("party") or []}
+        bd = self._battle_data or {}
+        known = {m.get("personality") for m in bd.get("party") or []}
         if party and all(m.hp <= 0 for m in party):
             outcome = "lost"
         elif any(getattr(m, "personality", None) not in known for m in party) and known:
             outcome = "caught"
-        elif self._saw_ko:
-            outcome = "won"
+        elif "got away safely" in self._last_text().lower():
+            outcome = "ran"
+        elif self._kos and (bd.get("kind") == "wild" or self._kos >= len(bd.get("opponent") or [None])):
+            outcome = "won"      # a trainer's side needs all its Pokémon down: one ko may precede an unseen white-out
         else:
             outcome = None
         data = {"outcome": outcome or "unknown", "late": True}
         if outcome:
-            data["reason"] = {"won": "battle_won", "lost": "battle_lost", "caught": "caught"}[outcome]
+            data["reason"] = {"won": "battle_won", "lost": "battle_lost", "caught": "caught", "ran": "ran"}[outcome]
         else:
             data["unknown"] = ["outcome"]
         self._open_battle = None
         self._preview = None
         self._emit("battle_end", data, after, shot=True, ids=ids)
         return True
+
+    def _last_text(self) -> str:
+        """The battle text buffer, which still holds the last page after the battle ("Got away safely!")."""
+        try:
+            return str(getattr(self._screen(self.client, self.profile), "text", "") or "")
+        except Exception:  # noqa: BLE001
+            return ""
 
     def _battle_visible(self, tool, out, before, after) -> bool:
         if after is not None and after.mode == "battle":

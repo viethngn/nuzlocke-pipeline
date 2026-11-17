@@ -87,3 +87,13 @@ def test_switch_without_party_menu_discovery_presses_nothing():
     f, a = mk(pm_nodes(), "pm", known=("over", "battle", "party"), party=PARTY4)   # profile lacks the party symbols
     r = a.battle_turn({"switch": 2})
     assert r["status"] == "failed" and r["reason"] == "not_discovered" and f.presses == []
+
+
+def test_trapped_mon_gets_one_a_on_the_refusal_text_and_a_clear_failure():
+    n = pm_nodes()
+    n["sub"]["on"]["A"] = lambda f: "trap"
+    n["trap"] = {"cb2": "party", "text": "", "vartext": "Pebble can't be switched out!", "on": {"A": "act2"}}
+    f, a, r = run(n, player=bmon(hp=0, personality=HOT))
+    assert r["status"] == "failed" and r["reason"] == "trapped", r
+    assert f.keys() == ["Down", "Down", "A", "A", "A"] and "B" not in f.keys() and not f.unexpected
+    assert f.cur == "act2"

@@ -1244,6 +1244,9 @@
       },
       "sell_bag_callback": 136272129,
       "sell_divisor": 4
+    },
+    "PartyMenuInternal": {
+      "actions": 15
     }
   },
   "battle_signatures": {
@@ -1509,7 +1512,7 @@
       "addr": "0x0200588C",
       "size": 8,
       "evidence": [
-        "turn in place (pressed Down, facing 4 -> 1, position unchanged): byte +0 reads 0x21 (on foot + controllable, no bike/surf/underwater bit) throughout, byte +2 (runningState) 0 -> 1 -> 0; 1 candidate(s). Player object is slot 0 and its sprite is 0, so spriteId/objectEventId read 0 and do not discriminate"
+        "turn in place (pressed Down, facing 2 -> 1, position unchanged): byte +0 reads 0x21 (on foot + controllable, no bike/surf/underwater bit) throughout, byte +2 (runningState) 0 -> 1 -> 0; 1 candidate(s). Player object is slot 0 and its sprite is 0, so spriteId/objectEventId read 0 and do not discriminate"
       ]
     },
     "sStartMenuActions": {
@@ -1530,7 +1533,7 @@
       "addr": "0x0201996D",
       "size": 1,
       "evidence": [
-        "party menu: u8 +1 on Down and back on Up (2 cycles), reads [0, 1, 7, 0] over Down x3 (slots 0..1, CANCEL, wrap); 2 cycling candidate(s), the only one that leaves 0..1 on CANCEL"
+        "party menu: u8 +1 on Down and back on Up (2 cycles), reads [0, 1, 2, 3, 4, 5, 7, 0] over Down x7 (slots 0..5, CANCEL, wrap); 3 cycling candidate(s), the only one that leaves 0..5 on CANCEL"
       ]
     },
     "sPartySubmenuActions": {
@@ -1608,6 +1611,13 @@
       "size": 1,
       "evidence": [
         "forget-move screen (the field's, after TM Facade on a 4-move Pok\u00e9mon): a stricter ladder than the +1/-1 cycle: the byte reads k, k+1, k+2, k+3 over three Down presses (steady while idle) and is back at k after three Up presses; 1 candidate (the summary screen's animated tiles satisfy the plain cycle 85 times). It sits in the summary screen's heap struct (not a fixed global): learn_move re-reads it before every A"
+      ]
+    },
+    "sPartyMenuInternal": {
+      "addr": "0x02019960",
+      "size": 4,
+      "evidence": [
+        "EWRAM pointer 0x0201D820 at -13 bytes from gPartyMenuCursor; the only one of 64 words that lands 0..64 before sPartySubmenuActions 0x0201D82F (offset 15)"
       ]
     }
   },

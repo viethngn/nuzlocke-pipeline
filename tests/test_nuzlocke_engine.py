@@ -440,3 +440,28 @@ def test_death_written_at_battle_end_without_a_faint_event(env):
     eng.after("battle_turn", {}, {}, st("battle", party=dead), st("overworld", party=dead), [], s)
     d = s.of("death")
     assert len(d) == 1 and d[0][1]["cause_event"] is None
+
+
+def test_deferred_death_is_written_when_the_party_is_wiped_or_the_battle_ends_in_the_call(env):
+    for tail in ("whiteout", "whole_party", "battle_end_heal"):
+        eng, s = make_engine(env), Sink()
+        party = [mon(1, 1, hp=20), mon(2, 10, hp=20)]
+        if tail == "whiteout":
+            dead = [mon(1, 1, hp=0), mon(2, 10, hp=0)]
+            ev, after = [], st("battle", party=dead)
+        elif tail == "whole_party":
+            ev, after = [], st("battle", party=[mon(1, 1, hp=0), mon(2, 10, hp=0)])
+        else:                                   # the battle ended in this call and the party was healed at once
+            ev = [{"id": "e1", "type": "battle_end", "data": {"outcome": "unknown"}}]
+            after = st("overworld", party=[mon(1, 1, hp=0), mon(2, 10, hp=20)])
+        eng.after("battle_turn", {}, {}, st("battle", party=party), after, ev, s)
+        d = s.of("death")
+        assert d and d[0][1]["cause_event"] is None and d[0][1]["unknown"] == ["cause_event"], tail
+
+
+def test_death_of_a_mon_healed_in_the_call_that_closes_the_battle(env):
+    eng, s = make_engine(env), Sink()
+    ev = [{"id": "e1", "type": "battle_end", "data": {"outcome": "unknown"}}]
+    eng.after("heal_at_center", {}, {}, st("battle", party=[mon(1, 1, hp=0), mon(2, 10, hp=20)]),
+              st("overworld", party=[mon(1, 1, hp=20), mon(2, 10, hp=20)]), ev, s)
+    assert [c[1]["personality"] for c in s.of("death")] == [1]

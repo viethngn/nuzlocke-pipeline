@@ -3,10 +3,10 @@
 `battle_turn({"switch": n})` picks party slot n here. Nothing is pressed on a guess: the cursor is moved one key
 at a time and read back after each press (gPartyMenuCursor, the field_menus symbol: slots 0..n-1, then CANCEL = 7,
 Down wraps), A is pressed only with the cursor on the intended slot, and the submenu entry is chosen by its decoded
-text (SHIFT or SEND OUT). The submenu's action ids are read through the heap pointer `sPartyMenuInternal`, which
-sits 13 bytes before gPartyMenuCursor (live: 0x02019960 = the pointer to the struct whose actions[8] at +15 held
-[SEND OUT, SUMMARY, CANCEL]; the field's discovered sPartySubmenuActions is this same array at another heap
-address, so it cannot be used in battle). Anything unexpected stops with nothing more pressed.
+text (SHIFT or SEND OUT). The submenu's action ids are read through the heap pointer `sPartyMenuInternal` and
+`layouts.PartyMenuInternal.actions` (both found by `nuz discover --only field_menus`, which checks them against the
+field's sPartySubmenuActions; that array moves with the heap, so its field address is not valid in battle).
+Anything unexpected stops with nothing more pressed.
 """
 
 from __future__ import annotations
@@ -19,11 +19,10 @@ from pipeline.rom.profile import require
 
 CANCEL_SLOT = 7
 SWITCH_TEXTS = ("SHIFT", "SEND OUT")       # the submenu entry that puts the mon in
-ACTIONS_OFF, PTR_BEHIND = 15, 13   # PartyMenuInternal.actions[8]; the pointer sits this far before the cursor
 WINDOW_BYTES = 12
 SETTLE_FRAMES = 90
 EWRAM_LO, EWRAM_HI = 0x02000000, 0x02040000
-NEEDS_SYMBOLS = ("gPartyMenuCursor", "gPartySubmenuCursor", "sMenu", "gWindows")
+NEEDS_SYMBOLS = ("gPartyMenuCursor", "sPartyMenuInternal", "sMenu", "gWindows")
 
 
 class SwitchMixin:
@@ -32,6 +31,8 @@ class SwitchMixin:
         miss = [f"symbol:{n}" for n in NEEDS_SYMBOLS if n not in p.symbols]
         if "party_menu" not in p.mode_signatures:
             miss.append("mode:party_menu")
+        if "actions" not in (p.layouts.get("PartyMenuInternal") or {}):
+            miss.append("layout:PartyMenuInternal.actions")
         if "party_submenu_items_table" not in (p.layouts.get("FieldMenus") or {}):
             miss.append("layout:FieldMenus.party_submenu_items_table")
         if getattr(self.tables, "rom", None) is None:
@@ -52,13 +53,14 @@ class SwitchMixin:
         """cursor (gPartyMenu.slotId), sub (the slot submenu is open), texts (its decoded entries), sub_cursor."""
         s = self.profile.symbols
         cur_a, menu_a, win_a = s["gPartyMenuCursor"].addr, s["sMenu"].addr, s["gWindows"].addr
-        ptr_b, cur_b, menu_b = self.client.read_many([(cur_a - PTR_BEHIND, 4), (cur_a, 1), (menu_a, 12)])
+        actions_off = self.profile.layouts["PartyMenuInternal"]["actions"]
+        ptr_b, cur_b, menu_b = self.client.read_many([(s["sPartyMenuInternal"].addr, 4), (cur_a, 1), (menu_a, 12)])
         ptr = struct.unpack("<I", ptr_b)[0]
         n = menu_b[4] - menu_b[3] + 1
         v = NS(cursor=cur_b[0], sub=False, texts=None, sub_cursor=menu_b[2])
-        if not (EWRAM_LO <= ptr < EWRAM_HI - 32 and 1 <= n <= 8 and menu_b[5] < 32):
+        if not (EWRAM_LO <= ptr < EWRAM_HI - actions_off - 8 and 1 <= n <= 8 and menu_b[5] < 32):
             return v
-        win, struct_b = self.client.read_many([(win_a + menu_b[5] * WINDOW_BYTES, 5), (ptr + ACTIONS_OFF, 8)])
+        win, struct_b = self.client.read_many([(win_a + menu_b[5] * WINDOW_BYTES, 5), (ptr + actions_off, 8)])
         # the submenu is a list window (2 tiles per entry) with as many actions as sMenu has entries (numActions
         # in the struct reads 0 live, so it is not used)
         if win[0] == 0xFF or win[4] != 2 * n:
@@ -105,6 +107,7 @@ class SwitchMixin:
         """From the open party menu: the slot holding `pers`, A, then the SHIFT/SEND OUT entry, A. Returns None when
         the menu closed (the caller continues with the battle text), else a failed result."""
         screen = self._screen()
+        # shortcut: fixed settle, no input-ready signal discovered; upgrade if one is found
         self._wait(call, SETTLE_FRAMES)             # callback2 flips before the menu takes input (a first key is lost)
         party = self._party()                       # read after the menu opened: it lists the active Pokémon first
         idx = next((i for i, m in enumerate(party) if m is not None and m.personality == pers), None)
@@ -138,5 +141,24 @@ class SwitchMixin:
             return fail("menu_desync", "the submenu cursor did not reach the entry; A was not pressed")
         self._tap(call, "A")
         if self._await(call, lambda s: s.mode != "party_menu", 300) is None:
+            msg = " ".join(self._screen().all_text.split())
+            if "trapped" in msg.lower() or "can't be" in msg.lower() or "cannot" in msg.lower() or "no escape" in msg.lower():
+                return self._trapped(call, msg)
             return fail("menu_desync", "the party menu is still open after choosing the entry; nothing further was pressed")
         return None
+
+    def _trapped(self, call, msg: str):
+        """The game refused the switch (a trapping move or ability): A through that text only, then back to the
+        action menu, never B. Reported as failed/trapped."""
+        for _ in range(6):
+            self._tap(call, "A")
+            self._wait(call, 30)
+            scr = self._screen()
+            if scr.mode == "battle" and scr.phase == "action_menu":
+                break
+            if scr.mode == "party_menu":
+                break
+        scr = self._screen()
+        return self._res(call, "failed", "trapped", self._basic(None, scr),
+                         f"the game refused the switch: {msg!r}; nothing further was pressed"
+                         + ("; the party menu is still open: close it with press_buttons B" if scr.mode == "party_menu" else ""))

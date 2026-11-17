@@ -76,6 +76,7 @@ class Sim:
         if self.screen == "sub":
             self.ew[SUB_LIST - EW:SUB_LIST - EW + len(self.sub_ids)] = bytes(self.sub_ids)
         self.ew[PARTY_CUR - EW] = self.pcur
+        struct.pack_into("<I", self.ew, PARTY_CUR - 13 - EW, SUB_LIST - 15)     # sPartyMenuInternal -> heap struct
         self.ew[AVATAR - EW + 2] = 1 if self.turn_left > 0 else 0
         self.ew[OBJS - EW + 24] = 0x20 | self.facing
         self.ew[BAGPOS - EW + 5], self.ew[BAGPOS - EW + 10] = self.pocket, self.bagcur
@@ -191,6 +192,8 @@ def test_field_menus_records_signatures_cursors_and_texts():
     assert fm["start_menu_entries"] == ["POKéDEX", "POKéMON", "BAG", "DEXNAV", "", "SAVE", "OPTION"]
     assert fm["party_submenu_entries"] == ["SUMMARY", "SWITCH", "ITEM", "CANCEL"]
     assert fm["field_bag_callback"] == 0x08179C41
+    assert out.symbols["sPartyMenuInternal"].addr == PARTY_CUR - 13 and out.symbols["sPartyMenuInternal"].evidence
+    assert out.layouts["PartyMenuInternal"] == {"actions": 15}
     assert "shared with the battle bag" in out.layouts["FieldMenus.evidence"]["field_bag.cursor"]
     assert all(out.symbols[n].evidence for n in ("gStartMenuCursor", "gPartyMenuCursor", "gPartySubmenuCursor"))
 
@@ -259,3 +262,12 @@ def test_find_player_avatar_needs_the_running_state_flash():
     final = {base: bytes(idle[base])}
     assert find_player_avatar({base: bytes(idle[base])}, [{base: bytes(mid[base])}], final) == [base + 0x40]
     assert find_player_avatar({base: bytes(idle[base])}, [{base: bytes(idle[base])}], final) == []
+
+
+def test_party_menu_internal_pointer_must_be_unique_and_matching():
+    c, out = Sim(), found()
+    orig = c.sync
+    c.sync = lambda: (orig(), struct.pack_into("<I", c.ew, PARTY_CUR - 21 - EW, SUB_LIST - 4), None)[-1]
+    step_field_menus(c, out, make_rom())
+    assert "sPartyMenuInternal" not in out.symbols and "2 u32" in out.pending["sPartyMenuInternal"]
+    assert "PartyMenuInternal" not in out.layouts

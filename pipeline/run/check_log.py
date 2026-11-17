@@ -65,7 +65,7 @@ def check_log(run_dir) -> list[dict]:
             if miss:
                 gap("moment_missing_field", e, f"{t} lacks {', '.join(miss)}")
             hit = d.get("hit") or {}
-            if (hit.get("source") in (None, "move") or "cause" in (hit.get("unknown") or [])) and (
+            if "attacker" not in miss and (hit.get("source") in (None, "move") or "cause" in (hit.get("unknown") or [])) and (
                     not hit.get("move") or (d.get("attacker") is None and not hit.get("attacker"))):
                 gap("moment_unattributed", e, f"{t} from a move (or an unknown cause) names no "
                                               f"{'move' if not hit.get('move') else 'attacker'}")
