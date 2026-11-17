@@ -1321,3 +1321,19 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Decision:** With cheated items on a test run: `fish("old_rod")` caught a bite into a Magikarp battle (`method: rod`); fishing text lives only in the text printers, so `gTextPrinters` was recorded in the profile by hand with evidence (no discovery step yet — a new ROM needs one); the Key Items and TM menus are 2×2 grids. `use_repel`, Rare Candy (Lv 11→12) and TM teaching worked; the field "delete a move?" prompt needed a new `field_learn_move`; `nuz discover --only learn_move` now also works on field prompts and recorded `move_forget`, `gMoveForgetCursor` and the yes/no signature. With a TM and the Old Rod in the bag, re-running `--only bag` verified the TM/HM and Key Items pocket names (D-114). `nuz doctor`: 41/41 tools ready.
 - **Cost if wrong / revisit when:** onboarding a new ROM: add a discovery step for `gTextPrinters`. Still unit-only: Good/Super Rod, stones/evolution, PP items, water encounters.
 - **Refs:** pipeline/exec/fishing.py, pipeline/rom/discover/learn_move.py
+
+### D-125 · 2026-11-18 · Chapter split leaves the pipeline; a writer agent owns it
+- **By:** user
+- **Scope:** general; milestone M5
+- **Decision:** A separate writer agent reads the run log and does the chapter cuts, chapter summaries, highlights, script and storytelling. This pipeline delivers only the complete log (events, `cast.json`, screenshots). The event field `chapter` stays `null` here. M5's exit becomes: badge 1 under Nuzlocke rules with a complete log (`nuz check-log` clean).
+- **Why:** the playing agent should focus on playing; story work is a different job.
+- **Supersedes:** the "5-chapter split" in spec §8 (M5 row), §6's chapter bullets and §10 "Chapter cuts made after each badge"; cost-per-chapter in §5.10.
+- **Refs:** docs/superpowers/specs/2026-11-18-m5d-run-log-and-exit-design.md
+
+### D-126 · 2026-11-18 · Key moments logged per hit, by code, inside the battle actor
+- **By:** user (per hit, by code), claude (field details)
+- **Scope:** general; milestone M5d
+- **Decision:** The battle actor records every hit (move, damage, crit, effectiveness, miss, residual source, HP of both sides) into the `turn` event, and writes detailed `ko` (foe fainted) and `faint` (ours fainted) events with shots, the full state of attacker and target, the preview's prediction and the agent's existing `reason` for that turn. No extra agent call; the agent is never asked to log. Unreadable fields are `null` and listed in `unknown`. `death` keeps its `cause` string and gains `cause_event`.
+- **Why:** the user wants detailed key moments for the cast list and the story, without slowing play or depending on the agent.
+- **Alternatives:** per-turn state diff (misattributes when both sides hit or residual damage finishes a Pokémon); the agent logging moments (slow, gaps).
+- **Refs:** docs/superpowers/specs/2026-11-18-m5d-run-log-and-exit-design.md
