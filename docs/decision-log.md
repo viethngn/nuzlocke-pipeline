@@ -1161,3 +1161,51 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** recovery is the operator's escape hatch and must not need the server stopped; test events must not pollute a real run's story.
 - **Cost if wrong / revisit when:** `next_id()` (used to name a shot before its event) can differ from the final id if another process appends in between; a blocking lock waits if a writer hangs while holding it (the hold is one short write).
 - **Refs:** pipeline/run/events.py, pipeline/run/recorder.py, pipeline/run/context.py, tests/test_run_events.py
+
+### D-109 · 2026-11-17 · M5b design: rules as a fold over the event log; lookups over extracted data
+- **By:** user (approved), claude (proposal and builder-check rulings)
+- **Scope:** milestone M5 (5b)
+- **Decision:**
+  - The Nuzlocke rules live in `pipeline/nuzlocke/`: `rules.py` (the run's `rules.yaml` over the template's defaults), `families.py`, `ledger.py` (`RunLedger`, a fold over `events.jsonl`, never stored separately) and `engine.py` (`RulesEngine.check` before a play tool, `.after` after it). The engine writes only through `Recorder.emit` with source `rules`.
+  - Rule events: `encounter` (verdict `counts|dupe|shiny|area_used|no_area`), `encounter_end` (outcome `caught|fled|fainted|ran|lost`), `catch`, `gift`, `death`, `whiteout`, `run_end`, `badge`, `rule_note`. Catch, death, badge and evolution events get a milestone save state and a screenshot.
+  - Refusals happen before anything is pressed: `catch` on a verdict that is not catchable (`rule_blocked`), any play tool after `run_end` (`run_over`). An exception inside `check` is logged as `record_error` and does not block play.
+  - Claude's calls (builder check): the starter never uses an area; every non-battle party gain (gift, trade, egg, fossil) is a `gift` that counts per `static_and_gift_count`; a shiny overrides the dupes clause and never uses the area; statics in a used area are catchable only when `static_and_gift_count` is false; the encounter method is `unknown` unless cheaply known (`static` from `interact`); level caps only warn in 5b (5c's grind helper enforces `grinding: up_to_cap`).
+  - Lookups (`area_info`, `species_info`, `boss_info`, `next_boss`, `find_item`, `item_info`) are read-only MCP tools, not recorded, and work without an active run. They read only `extracted/`, plus the run's ledger and the live state when available.
+- **Why:** one source of truth that survives restarts (D-071: deaths and catches are derived from events); the user wants rules enforced in code and visible in the log; D-086 and D-093 need state-aware lookups.
+- **Cost if wrong / revisit when:** a missed `battle_start` means a missed verdict (see D-112); if a run needs the method per encounter (`separate_fishing_surf: true`), method detection has to be built.
+- **Refs:** docs/superpowers/specs/2026-11-17-m5b-rules-lookups-design.md, docs/superpowers/plans/2026-11-17-m5b-rules-lookups.md
+
+### D-110 · 2026-11-17 · Species families and `species.json`
+- **By:** claude (with a review fix)
+- **Scope:** milestone M5 (5b); rom:seaglass-3.0-b9f4d332
+- **Decision:**
+  - `extracted/species.json` (types, base stats, abilities, catch rate, family, evolutions with `EVO_*` names from an expansion 1.9.3 table in `pipeline/rom/evo_methods.py`) is a new `nuz extract` step, so lookups never need the ROM.
+  - A family is a connected component of the evolution graph, joined with every species of the same name (case-insensitive). Without the name join, Seaglass's form species (958 Raichu, 1009–1022 and 1487 Pikachu, 1023 Pichu, 1488 Eevee) had no evolution links and were families of their own, so the dupes clause would have treated them as new. The family id is the member with no incoming evolution edge (lowest such id), not the lowest id: Seaglass ids are not dex-ordered.
+  - `species.json` keeps Shedinja in Nincada's family; the engine recomputes with Shedinja separate when `shedinja: standard_encounter`.
+- **Why:** the dupes clause is by evolution line, and a form of a species is the same line.
+- **Cost if wrong / revisit when:** a regional form with a different name (e.g. a hack renaming forms) would not join its family; if a run wants regional forms treated as new lines, drop the name join for those names.
+- **Refs:** pipeline/nuzlocke/families.py, pipeline/rom/extract/species.py, tests/test_families.py
+
+### D-111 · 2026-11-17 · `items.json`: struct fields by anchors, effects from usage + param + description; catch chance
+- **By:** claude
+- **Scope:** milestone M5 (5b); rom:seaglass-3.0-b9f4d332 (offsets), general (method)
+- **Decision:**
+  - `pipeline/rom/extract/items.py` (extended, not a new module) writes `extracted/items.json` for 827 named items: price, pocket, description, hold effect (+name from `pipeline/rom/hold_effects.py`) and param, battle usage, field use, importance, fling power, TM move, and sources (shop, item ball, hidden item, gift, with area, segment and flag).
+  - Fields are found by anchor items and stored name-relative in `profile.rom_tables.items.fields`. On Seaglass: field-use function pointer −0x0c (named `field_use_func`; first labelled `effect_ptr`, wrong), description −0x08, hold effect u8 +0x2a (inside the name field's padding), hold param +0x2b, importance +0x2c, pocket +0x2d, field use +0x2e, battle usage +0x2f, fling power +0x30. The u8 at +0x3c is a price tier.
+  - This ROM has no per-item effect byte array. `effect` is derived from `battle_usage` + `hold_param` (heal amounts, stat stages) + the item's description for which status, which stat, half/full revive, each anchored (Potion 20 HP, Antidote poison, Full Heal all, Revive half, X Attack +2). `effect_source` records each key's origin; EV amounts and Dire Hit's crit stage are game constants and marked so. 105 items have an effect; the rest are `{}`, never guessed.
+  - `pipeline/battle/catching.py`: per-generation ball modifiers (Quick ×5 from Gen 5, Dusk ×3 from Gen 7 and ×3.5 before, Lure ×5 from Gen 7, Net ×3.5 from Gen 7…) and the Gen 5+ four-shake catch chance without critical capture. Wild previews add `catch: [{ball, count, chance}]` with `catch_assumes`.
+- **Why:** the user asked for structured item information (ball modifiers, X items, where to buy).
+- **Cost if wrong / revisit when:** the preview assumes turn 1, daytime, no cave and family not caught, so Quick, Timer, Dusk and Repeat Ball odds can be wrong until 5c passes the turn, time, location and ledger; the ROM's mechanics gen is not in the profile, so ball rules assume Gen 9 (`gen_assumed: true`).
+- **Refs:** pipeline/rom/extract/items.py, pipeline/battle/catching.py, roms/seaglass-3.0-b9f4d332/extracted/extraction_report.md
+
+### D-112 · 2026-11-17 · M5b reviews and live check: findings
+- **By:** claude
+- **Scope:** milestone M5 (5b)
+- **Decision:**
+  - Review fixes: the run ends when no owned Pokémon (party plus the ledger's caught/gifted) is alive, under either white-out rule; under `continue_with_penalty` a white-out is only logged. A map in no area is its own area (`map:<g>.<n>`), so it allows one encounter. `area_info` returns odds per map (`by_map`), not averaged over an area's maps. `find_item` marks item balls `taken` from the live flags.
+  - Live check (run-m5b-test, abandoned, purpose "pipeline live tests (M5b)"): Route 102 Wurmple `counts`, then Lotad `area_used` with `catch` refused (`rule_blocked`, nothing pressed); lookups answered; `state.json` has `nuzlocke`.
+  - Live bug fixed: when a battle starts during `walk_to`, the state read after the call has no enemy party yet; the engine now gets the settled state that `_ensure_battle` reads, so the `encounter` is written. The result's `rules` block always carries the open encounter's verdict.
+  - Parked (minor): `no_area` skips the shiny and dupes checks; rods' availability is shown as `opens` only (key items aren't read); HMs are judged by badge only.
+- **Why:** each was found by a task review or the live check.
+- **Cost if wrong / revisit when:** 5c should read key items for rods/HMs and feed battle context into the catch preview.
+- **Refs:** pipeline/nuzlocke/engine.py, pipeline/nuzlocke/lookups.py, pipeline/run/recorder.py, roms/seaglass-3.0-b9f4d332/runs/run-m5b-test/

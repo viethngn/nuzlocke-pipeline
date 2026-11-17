@@ -73,8 +73,28 @@
       },
       "evidence": [
         "POK\u00e9 BALL@0x0867e7d0 GREAT BALL@+0x54; id 0 is '????????' at 0x0867e77c; count = last valid name (blank names are gaps, PK/MN glyphs are text)",
-        "table size 828 (highest id + 1), 827 named items; blank names are unused ids"
-      ]
+        "table size 828 (highest id + 1), 827 named items; blank names are unused ids",
+        "ItemInfo price @-0x14: anchors Pok\u00e9 Ball, Great Ball, Master Ball",
+        "ItemInfo field_use_func @-0xc: anchors Potion, Leftovers, Pok\u00e9 Ball",
+        "ItemInfo hold_effect @+0x2a: anchors Leftovers, Choice Band, Oran Berry, Potion",
+        "ItemInfo hold_param @+0x2b: anchors Leftovers, Quick Claw, Sitrus Berry",
+        "ItemInfo importance @+0x2c: anchors Bicycle, Old Rod, Potion, Pok\u00e9 Ball, Leftovers",
+        "ItemInfo pocket @+0x2d: anchors Pok\u00e9 Ball, Net Ball, Potion, Tm01, Oran Berry, Bicycle",
+        "ItemInfo field_use @+0x2e: anchors Potion, Escape Rope, Heart Scale",
+        "ItemInfo fling_power @+0x30: anchors Quick Claw, Macho Brace, Oran Berry",
+        "ItemInfo battle_usage @+0x2f: X Attack == X Defense non-zero, Dire Hit differs, Leftovers and Heart Scale 0"
+      ],
+      "fields": {
+        "price": -20,
+        "field_use_func": -12,
+        "hold_effect": 42,
+        "hold_param": 43,
+        "importance": 44,
+        "pocket": 45,
+        "field_use": 46,
+        "fling_power": 48,
+        "battle_usage": 47
+      }
     },
     "type_chart": {
       "addr": "0x084C2E0C",

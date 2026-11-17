@@ -175,7 +175,7 @@ class BattleActor(LearnMixin, CatchMixin):
     def _turn_summary(self, st, scr: Screen) -> dict:
         if st is not None and self.calc is not None:
             try:
-                out = dict(battle_preview(st, self.tables, self.calc, bench=self._bench()))
+                out = dict(battle_preview(st, self.tables, self.calc, bench=self._bench(), balls=self._balls(st)))
                 out["phase"] = scr.phase
                 return out
             except Exception as e:  # noqa: BLE001 - a calc failure must not hide the decision point
@@ -183,6 +183,16 @@ class BattleActor(LearnMixin, CatchMixin):
                 out["preview_error"] = f"{type(e).__name__}: {e}"
                 return out
         return self._basic(st, scr)
+
+    def _balls(self, st) -> list:
+        """[(ball name, count)] in the bag for a wild battle's catch chances; [] for trainers, an undiscovered
+        bag or any read failure (the preview works without it)."""
+        if getattr(st, "is_trainer", None) is not False:
+            return []
+        try:
+            return [(self.tables.item(i).name, n) for i, n in self._ball_slots() if n > 0]
+        except Exception:  # noqa: BLE001 - bag layout not discovered yet, or a read failed
+            return []
 
     def _bench(self) -> list:
         """[(slot, Mon)] of the living party members behind the active one (hazard damage on switch-in)."""
@@ -283,7 +293,7 @@ class BattleActor(LearnMixin, CatchMixin):
             self.conditions.observe_state(st)
             st.field = self.field.export()
             st.conditions = self.conditions.export()
-            out = dict(battle_preview(st, self.tables, self.calc, bench=self._bench()))
+            out = dict(battle_preview(st, self.tables, self.calc, bench=self._bench(), balls=self._balls(st)))
             out["phase"] = scr.phase
             return out
         except Exception as e:  # noqa: BLE001 - a tool answer, not a crash
