@@ -68,6 +68,7 @@ class Recorder:
         self.log = log
         self._visited: set | None = None
         self._preview = None
+        self._battle_data: dict | None = None  # data of that battle_start (kind, trainer)
         self._open_battle: str | None = None   # id of the battle_start with no battle_end yet
         self._seeded_start = False             # the log already has a goal_start (its map is in _visited)
         self.last_state = None
@@ -100,7 +101,7 @@ class Recorder:
             elif t == "goal_start":
                 seeded = True
             elif t == "battle_start":
-                open_battle, preview = e["id"], None
+                open_battle, preview, self._battle_data = e["id"], None, data
             elif t == "battle_end":
                 open_battle, preview = None, None
             elif t == "turn" and open_battle and data.get("preview_after"):
@@ -427,7 +428,7 @@ class Recorder:
             if t in MOVE_EVENTS:
                 self._emit(t, {k: v for k, v in ev.items() if k != "type"}, after, ids=ids,
                            **({"shot": True, "milestone": "evolution"} if t == "evolution" else {}))
-            elif t in ("ko", "faint"):
+            elif t in ("ko", "faint", "faint_unknown"):
                 self._emit(t, self._shot_data(args, ev), after, shot=True, milestone=t, ids=ids)
             elif t == "battle_end":
                 self._ensure_battle(tool, out, before, after, ids, force=True)
@@ -452,10 +453,7 @@ class Recorder:
         move = (hit.get("move") or "").casefold()
         row = next((r for r in (self._preview or {}).get("mine") or []
                     if isinstance(r, dict) and move and str(r.get("name") or r.get("move") or "").casefold() == move), None)
-        start = None
-        if self._open_battle and self.log is not None:
-            start = next((e for e in self.log.tail(10**9) if e.get("id") == self._open_battle), None)
-        sd = (start or {}).get("data") or {}
+        sd = self._battle_data or {}
         return {**{k: v for k, v in ev.items() if k != "type"}, "battle_kind": sd.get("kind"),
                 "trainer": sd.get("trainer"), "prediction": row, "reason": args.get("reason")}
 
@@ -509,6 +507,7 @@ class Recorder:
             data["trainer"] = trainer
         if late:
             data["late"] = True
+        self._battle_data = data
         self._open_battle = self._emit("battle_start", data, after, shot=True, ids=ids,
                                        kind="battle_start", battle_kind=bkind)
 

@@ -79,3 +79,28 @@ def test_hp_unsettled():
 def test_unknown_side():
     _, hits = run([("MYSTERY used TACKLE!", snap())])
     assert hits[0]["side"] == "unknown" and "side" in hits[0]["unknown"]
+
+
+def test_back_to_back_moves_settle_first_damage():
+    _, hits = run([("HOTWINGS used EMBER!", snap()), ("Wild WURMPLE used TACKLE!", snap(foe_hp=12)),
+                   ("HOTWINGS used EMBER!", snap(you_hp=10, foe_hp=12))], settled=snap(you_hp=10, foe_hp=5))
+    assert [h["damage"] for h in hits] == [8, 8, 7] and hits[0]["unknown"] == []
+
+
+def test_turn_boundary_lets_a_repeated_page_through():
+    t = HitTracker(lambda: snap(foe_hp=10))
+    t.feed("Wild WURMPLE used TACKLE!", snap())
+    t.turn_boundary()
+    t.feed("Wild WURMPLE used TACKLE!", snap())
+    assert len(t.take_hits()) == 2
+
+
+def test_unknown_side_faint_is_not_ours():
+    ev, _ = run([("MYSTERY fainted!", snap())])
+    assert ev[0]["type"] == "faint_unknown" and "side" in ev[0]["unknown"] and ev[0]["personality"] is None
+
+
+def test_event_lists_unreadable_fields():
+    ev, _ = run([("HOTWINGS used EMBER!", {}), ("Wild WURMPLE fainted!", {})])
+    assert ev[0]["type"] == "faint_unknown" or ev[0]["type"] == "ko"
+    assert {"personality", "target"} <= set(ev[0]["unknown"])

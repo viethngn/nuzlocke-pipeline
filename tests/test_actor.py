@@ -462,3 +462,11 @@ def test_turn_reports_hits():
     r = a.battle_turn({"move": 0})
     hits = next(e["hits"] for e in r["new_events"] if e["type"] == "hits")
     assert hits[0]["move"] == "Ember" and hits[0]["side"] == "you" and f.unexpected == []
+
+
+def test_failed_call_keeps_its_hits_for_the_next_call():
+    f, a = mk(simple_turn(), player=bmon(255, moves=FOUR, pp=(10, 10, 10, 10), name="HOTWINGS"), vals={"act": 0})
+    a.hits.feed("HOTWINGS used EMBER!", None)
+    a._res(a._begin({}), "failed", "timeout", {})
+    r = a._res(a._begin({}), "done", "turn", {})
+    assert r["new_events"][0]["hits"][0]["move"] == "EMBER"

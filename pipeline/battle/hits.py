@@ -65,12 +65,18 @@ class HitTracker:
             return []
         self._last = page
         snap = snap or {}
+        if self._open is not None:           # this page is printed after the open hit's damage: HP has settled
+            self._open["after"] = snap
         events: list[dict] = []
         for s in (x for x in SPLIT.split(page) if x):
             self._sentence(s, snap, events)
         if self._open is not None:
             self._open["after"] = snap
         return events
+
+    def turn_boundary(self) -> None:
+        """The action menu came back: the next page is new even if its text equals the last one."""
+        self._last = None
 
     def take_hits(self) -> list[dict]:
         if self._open is not None:
@@ -178,6 +184,11 @@ class HitTracker:
         o["after"] = snap
         att = o["hit"]["side"]
         hit = self._close()
-        return {"type": "ko" if side == "foe" else "faint", "hit": hit,
-                "attacker": snap.get(att) if att in ("you", "foe") else None, "target": snap.get(side),
-                "turn": self.turn, "personality": (snap.get(side) or {}).get("personality")}
+        ev = {"type": {"foe": "ko", "you": "faint"}.get(side, "faint_unknown"), "hit": hit,
+              "attacker": snap.get(att) if att in ("you", "foe") else None, "target": snap.get(side),
+              "turn": self.turn, "personality": (snap.get(side) or {}).get("personality")}
+        # attacker is null by design for residual/other causes; side null means the text named no known battler
+        ev["unknown"] = [k for k in ("personality", "target") if ev[k] is None] + (
+            ["attacker"] if ev["attacker"] is None and att in ("you", "foe") else []) + (
+            ["side"] if side == "unknown" else [])
+        return ev
