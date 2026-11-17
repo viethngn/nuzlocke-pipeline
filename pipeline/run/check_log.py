@@ -59,11 +59,16 @@ def check_log(run_dir) -> list[dict]:
             need = ["hit", "target", "turn", "battle_kind"]
             if d.get("battle_kind") == "trainer":
                 need.append("trainer")
-            if (d.get("hit") or {}).get("source") != "other":  # residual damage has no attacker
+            if (d.get("hit") or {}).get("source") in (None, "move"):  # residual damage (poison, weather, ...) has no attacker
                 need.append("attacker")
             miss = [k for k in need if not _present(d, k)]
             if miss:
                 gap("moment_missing_field", e, f"{t} lacks {', '.join(miss)}")
+            hit = d.get("hit") or {}
+            if (hit.get("source") in (None, "move") or "cause" in (hit.get("unknown") or [])) and (
+                    not hit.get("move") or (d.get("attacker") is None and not hit.get("attacker"))):
+                gap("moment_unattributed", e, f"{t} from a move (or an unknown cause) names no "
+                                              f"{'move' if not hit.get('move') else 'attacker'}")
         if t == "faint" and not any(x["data"].get("cause_event") == e["id"] or (
                 x["data"].get("personality") is not None and x["data"]["personality"] == d.get("personality"))
                 for x in deaths):

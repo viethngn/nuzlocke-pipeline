@@ -156,3 +156,70 @@ def test_faint_logged_before_death_and_linked(tmp_path):
     faint = next(e for e in ev if e["type"] == "faint")
     death = next(e for e in ev if e["type"] == "death")
     assert faint["id"] < death["id"] and death["data"]["cause_event"] == faint["id"]
+
+
+def _drive(tmp_path):
+    """A recorder whose reader returns `cur["s"]`, so each call can set the state it ends in."""
+    rec, d, eng = make(tmp_path, [st(map_=(0, 16))])
+    cur = {"s": st(map_=(0, 16))}
+    rec._reader = lambda c, p: cur["s"]
+    return rec, d, eng, cur
+
+
+def _enter_battle(rec, cur, state=None):
+    def fn():
+        cur["s"] = state or wild_state()
+        return {"status": "interrupted", "reason": "battle", "hint": "battle started:"}
+    return rec.around("walk_to", {}, fn)
+
+
+def test_battle_end_and_encounter_end_written_by_a_call_that_finds_the_battle_over(tmp_path):
+    rec, d, eng, cur = _drive(tmp_path)
+    _enter_battle(rec, cur)
+    rec.around("battle_turn", {"action": {"move": 0}}, lambda: {
+        "status": "interrupted", "reason": "choice_prompt", "new_events": [
+            {"type": "ko", "hit": {"move": "Tackle"}, "attacker": {}, "target": {}, "turn": 1, "personality": 77}]})
+
+    def not_my_turn():
+        cur["s"] = st(map_=(0, 16))
+        return {"status": "failed", "reason": "not_my_turn", "steps": 0}
+    out = rec.around("battle_turn", {"action": {"advance": True}}, not_my_turn)
+    ev = events(d)
+    end = next(e for e in ev if e["type"] == "battle_end")
+    enc_end = next(e for e in ev if e["type"] == "encounter_end")
+    assert end["data"]["outcome"] == "won" and end["data"].get("late") is True and end["shot"]
+    assert enc_end["data"]["outcome"] == "fainted" and enc_end["id"] > end["id"]
+    assert [e["type"] for e in ev][-1] == "goal_end" and end["id"] in out["event_ids"]
+    rec.around("battle_turn", {"action": {"advance": True}}, not_my_turn)
+    assert [e["type"] for e in events(d)].count("battle_end") == 1
+
+
+def test_battle_end_outcome_is_unknown_without_evidence(tmp_path):
+    rec, d, eng, cur = _drive(tmp_path)
+    _enter_battle(rec, cur)
+
+    def over():
+        cur["s"] = st(map_=(0, 16))
+        return {"status": "failed", "reason": "not_my_turn"}
+    rec.around("battle_turn", {"action": {"advance": True}}, over)
+    end = next(e for e in events(d) if e["type"] == "battle_end")
+    assert end["data"]["outcome"] == "unknown" and "outcome" in end["data"]["unknown"]
+    assert next(e for e in events(d) if e["type"] == "encounter_end")["data"]["outcome"] == "unknown"
+
+
+def test_new_battle_inside_travel_closes_the_unfinished_one_first(tmp_path):
+    rec, d, eng, cur = _drive(tmp_path)
+    _enter_battle(rec, cur)
+    cur["s"] = st(map_=(0, 16))                      # the first battle ended between calls
+
+    def travel():
+        cur["s"] = wild_state_of(88)
+        return {"status": "interrupted", "reason": "battle"}
+    rec.around("travel_to", {"target": "x"}, travel)
+    t = [(e["type"], e["id"]) for e in events(d) if e["type"] in ("battle_start", "battle_end", "encounter", "encounter_end")]
+    assert [x[0] for x in t] == ["battle_start", "encounter", "battle_end", "battle_start", "encounter_end", "encounter"]
+    assert "late" not in next(e for e in events(d) if e["type"] == "battle_start" and e["id"] > t[2][1])["data"]
+
+
+def wild_state_of(pers):
+    return st("battle", map_=(0, 16), enemy=[NS(species=261, level=3, personality=pers, shiny=False)])

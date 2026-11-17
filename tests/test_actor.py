@@ -25,7 +25,7 @@ def tables():
 
 
 def mk(nodes, start="act", known=("over", "battle"), **kw):
-    pk = {k: kw.pop(k) for k in ("yes_no", "forget_cursor", "bag", "trainer_flags") if k in kw}
+    pk = {k: kw.pop(k) for k in ("yes_no", "forget_cursor", "bag", "trainer_flags", "party_menu") if k in kw}
     f = FakeBattle(nodes, start, **kw)
     return f, BattleActor(f, make_profile(known, **pk), tables(), reader=f.reader)
 

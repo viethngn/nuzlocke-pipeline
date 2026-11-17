@@ -296,7 +296,7 @@ def test_state_survives_restart(tmp_path):
 
 
 def test_recorder_resyncs_after_another_writer_appended(tmp_path):
-    rec, d = make(tmp_path, [st(), st(map_=(0, 16)), st(map_=(0, 16)), st(map_=(0, 16))])
+    rec, d = make(tmp_path, [st(), st(map_=(0, 16)), st("battle", map_=(0, 16)), st("battle", map_=(0, 16))])
     rec.around("walk_to", {}, lambda: {"status": "done"})
     other = EventLog(d / "events.jsonl")
     other.append("map_enter", {"from": [0, 16], "to": [0, 20], "first_visit": True}, source="tracker")

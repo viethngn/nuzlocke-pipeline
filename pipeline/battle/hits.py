@@ -54,9 +54,10 @@ class HitTracker:
         self._closed: list[dict] = []
         self._last: str | None = None
         self._pre: dict = {}
+        self._prev: tuple[dict, str | None] | None = None   # the last closed hit and its target side
 
     def reset(self) -> None:
-        self._open, self._closed, self._last, self._pre = None, [], None, {}
+        self._open, self._closed, self._last, self._pre, self._prev = None, [], None, {}, None
 
     # -- public ---------------------------------------------------------------------------------
     def feed(self, text: str, snap: dict | None) -> list[dict]:
@@ -168,11 +169,33 @@ class HitTracker:
         else:
             h["unknown"].append("hp")
         self._closed.append(h)
+        self._prev = (h, o["tside"])
+        return h
+
+    def _carried(self, side: str, snap: dict, text: str) -> dict | None:
+        """The hit closed at the end of an earlier call, when it targeted `side` in this turn: a call can end between
+        "X used Y!" and "Z fainted!", and the faint still belongs to that move. A copy, so the hit already handed
+        out is not reported twice."""
+        prev, self._prev = self._prev, None
+        if prev is None or prev[1] != side or prev[0]["turn"] != self.turn:
+            return None
+        h = {**prev[0], "unknown": [k for k in prev[0]["unknown"] if k != "hp"], "text": prev[0]["text"] + " " + text}
+        cur = (snap.get(side) or {}).get("hp")
+        h["hp_after"] = cur
+        if h["hp_before"] is not None and cur is not None and h["hp_before"] > cur:
+            h["damage"] = h["hp_before"] - cur
+        else:
+            h["damage"], h["unknown"] = None, [*h["unknown"], "hp"]
         return h
 
     def _faint(self, side: str, snap: dict, text: str) -> dict:
         o = self._open
-        if o is None or o["tside"] != side:
+        carried = None
+        if o is None and side != "unknown":
+            carried = self._carried(side, snap, text)
+        if carried is not None:
+            hit, att = carried, carried["side"]
+        elif o is None or o["tside"] != side:
             self._close()
             tgt = snap.get(side) or {}
             self._begin(snap, text, tside=side if side != "unknown" else None,
@@ -180,10 +203,11 @@ class HitTracker:
                         move=None, source="other", target=tgt.get("nickname") or tgt.get("species"))
         else:
             o["hit"]["text"] += " " + text
-        o = self._open
-        o["after"] = snap
-        att = o["hit"]["side"]
-        hit = self._close()
+        if carried is None:
+            o = self._open
+            o["after"] = snap
+            att = o["hit"]["side"]
+            hit = self._close()
         ev = {"type": {"foe": "ko", "you": "faint"}.get(side, "faint_unknown"), "hit": hit,
               "attacker": snap.get(att) if att in ("you", "foe") else None, "target": snap.get(side),
               "turn": self.turn, "personality": (snap.get(side) or {}).get("personality")}

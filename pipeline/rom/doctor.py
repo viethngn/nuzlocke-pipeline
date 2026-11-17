@@ -77,8 +77,9 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
     "choose": (CORE + DIALOGUE, CORE_OPT),
     "press_buttons": (CORE, CORE_OPT),
     "battle_preview": (CORE + BATTLE, CORE_OPT),
-    "battle_turn": (CORE + BATTLE, CORE_OPT + ["battle_sig:yes_no"]),
-    "answer_prompt": (CORE + BATTLE + ["battle_sig:yes_no"], CORE_OPT),
+    "battle_turn": (CORE + BATTLE, CORE_OPT + ["mode:party_menu", "symbol:gPartyMenuCursor", "symbol:gPartySubmenuCursor",
+                                               "layout:FieldMenus"]),      # the last four: {"switch": n}
+    "answer_prompt": (CORE + BATTLE, CORE_OPT),
     "catch": (CORE + BATTLE + ["symbol:sb1.bagPokeBalls", "symbol:sb2.encryptionKey", "symbol:gSaveBlock2Ptr",
                                "symbol:gBagPosition.pocket", "symbol:gBagPosition.cursor", "mode:bag",
                                "layout:Bag", "symbol:gBattleTypeFlags"], CORE_OPT),

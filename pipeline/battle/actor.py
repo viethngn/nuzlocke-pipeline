@@ -26,6 +26,7 @@ from pipeline.battle.learn import LearnMixin
 from pipeline.battle.preview import battle_preview, evolution_packet, move_learn_packet
 from pipeline.battle.screen import STABLE_FRAMES, Screen, flat, prompt_kind, read_screen, stable_overworld
 from pipeline.battle.state import read_battle
+from pipeline.battle.switch import SwitchMixin
 from pipeline.emu.client import KeyPress
 from pipeline.rom.profile import require
 from pipeline.state.pokemon import PARTY_MON_SIZE, Mon, decode_party_mon
@@ -82,7 +83,7 @@ class Call:
     count_turn: bool = True       # advance (intro text) reaching the first menu is not a turn
 
 
-class BattleActor(LearnMixin, CatchMixin):
+class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
     def __init__(self, client, profile, tables, calc=None, reader=None, run_dir=None):
         self.client, self.profile, self.tables, self.calc = client, profile, tables, calc
         if reader is None:
@@ -270,19 +271,26 @@ class BattleActor(LearnMixin, CatchMixin):
         scr = self._screen()
         if action.get("advance") is True and len(action) == 1:
             return self._advance(call, scr)
+        if scr.mode == "party_menu" and list(action) == ["switch"]:
+            return self._switch_at_menu(call, action["switch"], scr)
         if scr.mode != "battle" or scr.phase != "action_menu":
             hint = f"battle_turn needs the action menu (screen: {scr.mode}/{scr.phase})"
             if scr.mode == "battle" and scr.phase == "busy":
                 hint += "; call battle_turn({'advance': true}) first"
+            if scr.mode == "party_menu":
+                hint += "; the party menu is open: battle_turn({'switch': n}) picks a slot"
             return self._res(call, "failed", "not_my_turn", self._basic(None, scr), hint)
         st = self._battle_state()
         bad = self._check_action(action, st, scr)
         if bad:
             return self._res(call, "failed", bad[0], self._basic(st, scr), bad[1])
         if "switch" in action:
-            return self._res(call, "failed", "not_discovered", self._basic(st, scr),
-                             "switching needs the party menu discovered (callback2 and cursor); "
-                             "nothing was pressed")
+            miss = self._switch_missing()
+            if miss:
+                return self._res(call, "failed", "not_discovered", self._basic(st, scr),
+                                 f"switching needs {', '.join(miss)} in the profile: run `nuz discover <rom> "
+                                 "--only field_menus`; nothing was pressed")
+            return self._switch_from_action_menu(call, action["switch"], st, scr)
         self._observe(call, scr.text)
         if "move" in action:
             err = self._press_move(call, action["move"], st)
@@ -388,20 +396,54 @@ class BattleActor(LearnMixin, CatchMixin):
             if st.player.moves[slot]["pp"] <= 0:
                 return "illegal_action", f"{st.player.moves[slot]['name']} has 0 PP"
         elif "switch" in action:
-            slot = action["switch"]
-            if not isinstance(slot, int) or isinstance(slot, bool) or not 1 <= slot <= 5:
-                return "illegal_action", f"party slot {slot!r} is not 1-5 (slot 0 is the active Pokémon)"
-            party = self._party()
-            if slot >= len(party) or party[slot] is None:
-                return "illegal_action", f"party slot {slot} is empty"
-            if party[slot].hp <= 0:
-                return "illegal_action", f"{party[slot].nickname} has fainted"
+            return self._check_switch(action["switch"], st.player.personality)
         else:
             if not action["run"]:
                 return "bad_action", "'run' must be true"
             if scr.is_trainer:
                 return "illegal_action", "no running from a trainer battle"
         return None
+
+    def _check_switch(self, slot, active: int | None):
+        """(reason, hint) when party slot `slot` cannot be switched to: out of range, empty, fainted or on the field."""
+        if not isinstance(slot, int) or isinstance(slot, bool) or not 1 <= slot <= 5:
+            return "illegal_action", f"party slot {slot!r} is not 1-5 (slot 0 is the active Pokémon)"
+        party = self._party()
+        if slot >= len(party) or party[slot] is None:
+            return "illegal_action", f"party slot {slot} is empty"
+        if party[slot].hp <= 0:
+            return "illegal_action", f"{party[slot].nickname} has fainted"
+        if active is not None and party[slot].personality == active:
+            return "illegal_action", f"{party[slot].nickname} is already on the field"
+        return None
+
+    def _switch_at_menu(self, call: Call, slot, scr: Screen) -> dict:
+        """The party menu is open (after "Use next POKéMON?", a forced switch, or a stop earlier): pick `slot`."""
+        miss = self._switch_missing()
+        if miss:
+            return self._res(call, "failed", "not_discovered", self._basic(None, scr),
+                             f"switching needs {', '.join(miss)} in the profile; nothing was pressed")
+        bad = self._check_switch(slot, self._active_personality())
+        if bad:
+            return self._res(call, "failed", bad[0], self._basic(None, scr), bad[1])
+        call.count_turn = False                     # choosing the replacement is not a turn of its own
+        err = self._switch_in(call, self._party()[slot].personality)
+        return err if err is not None else self._drive(call)
+
+    def _switch_from_action_menu(self, call: Call, slot: int, st, scr: Screen) -> dict:
+        """Voluntary switch: POKéMON on the action menu, then the same pick as at a forced one."""
+        pers = self._party()[slot].personality
+        self._observe(call, scr.text)
+        err = self._grid_to(call, "action", 2, {0, 1, 2, 3})
+        if err is None:
+            self._tap(call, "A")
+            if self._await(call, lambda s: s.mode == "party_menu", 240) is None:
+                err = ("menu_desync", "the party menu did not open after A on POKéMON; nothing further was pressed")
+        if err:
+            return self._res(call, "failed", err[0] if isinstance(err, tuple) else err, self._basic(st, self._screen()),
+                             err[1] if isinstance(err, tuple) else "cursor did not match after a press; nothing further was pressed")
+        err = self._switch_in(call, pers)
+        return err if err is not None else self._drive(call)
 
     def _press_move(self, call: Call, slot: int, st):
         err = self._grid_to(call, "action", 0, {0, 1, 2, 3})

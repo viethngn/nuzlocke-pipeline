@@ -13,8 +13,8 @@ from pipeline.rom.tables import CATEGORIES, TYPE_NAMES, RomTables
 
 Phase = Literal["action_menu", "move_menu", "busy", "prompt", "ended"]
 
-# Battle prompt texts (vanilla/expansion battle strings). Fallback until the yes/no
-# controller signature is learned; matched case-insensitively on text with newlines as spaces.
+# Battle prompt texts (vanilla/expansion battle strings), matched case-insensitively on text with newlines as
+# spaces. They are the only prompt test: the yes_no controller signature idles on text pages too.
 PROMPT_PATTERNS = ("delete a move", "make room for", "stop learning", "use next pok",
                    "change pok", "give a nickname", "nickname to the")
 TEXT_BYTES = 0x100
@@ -219,8 +219,8 @@ def read_battle(c: EmuClient, p: Profile, tables: RomTables,
         phase = "move_menu"
     else:
         text_l = " ".join(decode_text(res[5]).split("\n")).lower()
-        if any(t in text_l for t in PROMPT_PATTERNS):          # not the yes_no controller: it idles on text pages too
-            phase = "prompt"
+        if any(t in text_l for t in PROMPT_PATTERNS) or (text_l.endswith("?") and not text_l.startswith("what will")):
+            phase = "prompt"                                   # a question; same rule as screen.read_screen
         else:
             phase = "busy"
     return BattleState(phase=phase, is_trainer=is_trainer, player=player, foe=foe,
