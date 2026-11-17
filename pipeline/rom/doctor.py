@@ -1,0 +1,185 @@
+"""`nuz doctor <rom-id>`: what each MCP tool needs from the ROM profile, what is missing or unverified, and which
+`nuz discover --only <step>` fills it in (and at what game moment). A report; nothing here changes the profile.
+
+Requirement keys: ``symbol:NAME``, ``layout:NAME``, ``mode:NAME`` (mode_signatures), ``battle_sig:NAME``,
+``table:NAME`` (rom_tables), ``mechanics:NAME``, ``extracted:FILE`` (roms/<id>/extracted/FILE.json).
+"""
+
+from __future__ import annotations
+
+import json
+
+from pipeline import paths
+from pipeline.rom.profile import load_profile
+
+CORE = ["symbol:gSaveBlock1Ptr", "symbol:sb1.pos", "symbol:sb1.location", "symbol:gPlayerParty",
+        "symbol:gPlayerPartyCount", "symbol:gMain", "mode:overworld", "mode:battle"]
+CORE_OPT = ["symbol:gSaveBlock2Ptr", "symbol:sb2.playerName", "symbol:gEnemyParty", "symbol:gObjectEvents",
+            "symbol:sb1.flags", "symbol:sb1.money", "symbol:sb2.encryptionKey"]
+DIALOGUE = ["symbol:gStringVar4", "symbol:sMenu", "symbol:gWindows", "symbol:sLockFieldControls"]
+MAP = ["symbol:gMapHeader", "symbol:gBackupMapLayout", "symbol:gObjectEvents"]
+BATTLE = ["symbol:gBattleMons", "layout:BattlePokemon", "symbol:gActionSelectionCursor",
+          "symbol:gMoveSelectionCursor", "symbol:gDisplayedStringBattle", "symbol:gBattlerControllerFuncs",
+          "battle_sig:action_menu", "battle_sig:move_menu", "table:species", "table:moves", "table:abilities",
+          "table:items", "table:type_chart"]
+
+# tool -> (required, optional). One place; tests/test_doctor.py checks every registered MCP tool has an entry.
+TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
+    "get_state": (CORE, CORE_OPT + DIALOGUE),
+    "walk_to": (CORE + MAP, CORE_OPT + DIALOGUE),
+    "interact": (CORE + MAP + DIALOGUE, CORE_OPT),
+    "advance_dialog": (CORE + DIALOGUE, CORE_OPT),
+    "choose": (CORE + DIALOGUE, CORE_OPT),
+    "press_buttons": (CORE, CORE_OPT),
+    "battle_preview": (CORE + BATTLE, CORE_OPT),
+    "battle_turn": (CORE + BATTLE, CORE_OPT + ["battle_sig:yes_no"]),
+    "answer_prompt": (CORE + BATTLE + ["battle_sig:yes_no"], CORE_OPT),
+    "catch": (CORE + BATTLE + ["symbol:sb1.bagPokeBalls", "symbol:sb2.encryptionKey", "symbol:gSaveBlock2Ptr",
+                               "symbol:gBagPosition.pocket", "symbol:gBagPosition.cursor", "mode:bag",
+                               "layout:Bag", "symbol:gBattleTypeFlags"], CORE_OPT),
+    "learn_move": (CORE + BATTLE + ["mode:move_forget", "symbol:gMoveForgetCursor"], CORE_OPT),
+    "bag": (["symbol:gSaveBlock1Ptr", "symbol:gSaveBlock2Ptr", "symbol:sb2.encryptionKey", "layout:Bag",
+             "extracted:items"], ["symbol:gBagPockets"]),
+    "team": (CORE + ["table:moves", "extracted:species", "extracted:items"], CORE_OPT),
+    "pc": (["symbol:gPokemonStoragePtr", "layout:Storage", "extracted:species"], ["table:moves"]),
+    "area_info": (["extracted:areas"], ["mechanics:badge_flags", "symbol:sb1.flags"]),
+    "species_info": (["extracted:species", "extracted:learnsets"], []),
+    "boss_info": (["extracted:bosses"], []),
+    "next_boss": (["extracted:bosses"], ["mechanics:badge_flags", "symbol:sb1.flags"]),
+    "find_item": (["extracted:items"], ["symbol:sb1.flags", "symbol:gSaveBlock2Ptr", "layout:Bag"]),
+    "item_info": (["extracted:items"], ["layout:Bag"]),
+    "narrate": ([], []),
+    "help": ([], []),
+}
+
+M = "in the overworld (anytime)"
+# requirement (exact key or "symbol:prefix*" style via ORDER below) -> (discover step, game moment)
+PRODUCERS: dict[str, tuple[str, str]] = {
+    "symbol:sb1.pos": ("position", "overworld: you walk a few steps when asked"),
+    "symbol:gSaveBlock1Ptr": ("saveblock", "overworld (after position)"),
+    "symbol:sb1.location": ("location", "overworld: warp through a door when asked"),
+    "symbol:gSaveBlock2Ptr": ("saveblock2", M), "symbol:sb2.playerName": ("saveblock2", M),
+    "symbol:sb2.playerTrainerId": ("saveblock2", M),
+    "symbol:gPlayerParty": ("party", M), "symbol:gPlayerPartyCount": ("party", M),
+    "symbol:gMain": ("battle", "start a wild battle when asked"),
+    "symbol:gEnemyParty": ("battle", "start a wild battle when asked"),
+    "mode:overworld": ("battle", M), "mode:battle": ("battle", "in a wild battle"),
+    "symbol:gMapHeader": ("map", M), "symbol:gBackupMapLayout": ("map", M), "symbol:gObjectEvents": ("objects", M),
+    "symbol:gStringVar4": ("dialogue", "talk to an NPC when asked"), "symbol:sMenu": ("dialogue", "talk to an NPC when asked"),
+    "symbol:gWindows": ("dialogue", "talk to an NPC when asked"),
+    "symbol:sLockFieldControls": ("dialogue", "talk to an NPC when asked"),
+    "symbol:sb1.flags": ("flags", M), "symbol:sb1.money": ("flags", M), "mechanics:badge_flags": ("flags", M),
+    "symbol:gBattleTypeFlags": ("trainer", "a wild battle, then a trainer battle"),
+    "symbol:sb1.bagPokeBalls": ("battle_bag", "in a wild battle at the action menu with Poké Balls in the bag"),
+    "symbol:sb2.encryptionKey": ("battle_bag", "in a wild battle at the action menu with Poké Balls in the bag"),
+    "symbol:gBagPosition.pocket": ("battle_bag", "in a wild battle at the action menu with Poké Balls"),
+    "symbol:gBagPosition.cursor": ("battle_bag", "in a wild battle at the action menu with Poké Balls"),
+    "mode:bag": ("battle_bag", "in a wild battle at the action menu with Poké Balls"),
+    "layout:Bag": ("bag", "anytime after battle_bag and `nuz extract` (pure RAM read; put an item in each pocket to verify its name)"),
+    "symbol:gBagPockets": ("bag", "anytime after battle_bag and `nuz extract`"),
+    "symbol:gPokemonStoragePtr": ("storage", M), "layout:Storage": ("storage", M),
+    "mode:move_forget": ("learn_move", "at a learn-move prompt (\"Delete a move?\")"),
+    "symbol:gMoveForgetCursor": ("learn_move", "at a learn-move prompt (\"Delete a move?\")"),
+}
+for _k in ("symbol:gBattleMons", "layout:BattlePokemon", "symbol:gActionSelectionCursor",
+           "symbol:gMoveSelectionCursor", "symbol:gDisplayedStringBattle", "symbol:gBattlerControllerFuncs",
+           "battle_sig:action_menu", "battle_sig:move_menu"):
+    PRODUCERS[_k] = ("battle_ram", "in a wild battle at the FIGHT menu (after `nuz tables`)")
+PRODUCERS["battle_sig:yes_no"] = ("learn_move", "at a learn-move prompt (\"Delete a move?\")")
+
+
+def _has(profile, key: str, rom_id: str) -> bool:
+    kind, _, name = key.partition(":")
+    if kind == "symbol":
+        return name in profile.symbols
+    if kind == "layout":
+        v = profile.layouts.get(name)
+        return bool(v and (name != "Bag" or v.get("pockets")))
+    if kind == "mode":
+        return name in profile.mode_signatures
+    if kind == "battle_sig":
+        return name in profile.battle_signatures
+    if kind == "table":
+        return bool(profile.rom_tables.get(name))
+    if kind == "mechanics":
+        return name in profile.mechanics
+    if kind == "extracted":
+        return (paths.rom_dir(rom_id) / "extracted" / f"{name}.json").exists()
+    return False
+
+
+def unverified(profile) -> list[dict]:
+    """Things present in the profile that rest on weak evidence."""
+    out = []
+    for n, r in ((profile.layouts.get("Bag") or {}).get("pockets") or {}).items():
+        if r.get("named_by") != "contents":
+            out.append({"what": f"layout:Bag pocket {n}", "why": f"named by {r.get('named_by')}: no item seen in it yet",
+                        "fix": ("bag", "after putting an item of that pocket in the bag (a TM, a berry, a key item)")})
+    st = profile.layouts.get("Storage")
+    if st and any("not a checksum" in e for e in st.get("evidence") or []):
+        out.append({"what": "layout:Storage", "why": "slot size not confirmed by a boxed Pokémon's checksum",
+                    "fix": ("storage", "after depositing a Pokémon in a box")})
+    if not profile.verified:
+        out.append({"what": "profile", "why": "profile.verified is false", "fix": None})
+    return out
+
+
+def diagnose(rom_id: str, tools: list[str] | None = None) -> dict:
+    profile = load_profile(rom_id)
+    names = tools if tools is not None else list(TOOL_NEEDS)
+    report, steps = [], {}
+
+    def row(key: str) -> dict:
+        ok = _has(profile, key, rom_id)
+        r = {"need": key, "present": ok}
+        if not ok:
+            if key.startswith("extracted:"):
+                r["fix"] = {"command": f"nuz extract {rom_id} --only {key.split(':', 1)[1]}", "when": "anytime (reads the ROM)"}
+            elif key.startswith("table:"):
+                r["fix"] = {"command": f"nuz tables {rom_id}", "when": "anytime (reads the ROM)"}
+            elif key in PRODUCERS:
+                step, when = PRODUCERS[key]
+                r["fix"] = {"command": f"nuz discover {rom_id} --only {step}", "when": when}
+                steps.setdefault(step, when)
+        return r
+
+    for t in names:
+        req, opt = TOOL_NEEDS.get(t, ([], []))
+        rrows, orows = [row(k) for k in dict.fromkeys(req)], [row(k) for k in dict.fromkeys(opt)]
+        miss = [r["need"] for r in rrows if not r["present"]]
+        status = "ready" if not miss else "missing"
+        report.append({"tool": t, "status": status, "missing": miss,
+                       "missing_optional": [r["need"] for r in orows if not r["present"]],
+                       "requires": rrows, "optional": orows})
+    return {"rom_id": rom_id, "tools": report, "unverified": unverified(profile),
+            "steps_to_run": [{"command": f"nuz discover {rom_id} --only {s}", "when": w} for s, w in steps.items()]}
+
+
+def render(rep: dict) -> str:
+    ready = [t for t in rep["tools"] if t["status"] == "ready"]
+    lines = [f"nuz doctor {rep['rom_id']}", ""]
+    for t in rep["tools"]:
+        mark = "ok     " if t["status"] == "ready" else "MISSING"
+        lines.append(f"{mark} {t['tool']}")
+        for r in t["requires"]:
+            if not r["present"]:
+                fix = r.get("fix")
+                lines.append(f"          needs {r['need']}" + (f"  -> {fix['command']}  [{fix['when']}]" if fix else ""))
+        if t["missing_optional"]:
+            lines.append("          optional, absent: " + ", ".join(t["missing_optional"]))
+    if rep["unverified"]:
+        lines += ["", "Unverified:"]
+        for u in rep["unverified"]:
+            f = u["fix"]
+            lines.append(f"  - {u['what']}: {u['why']}" + (f"  -> nuz discover {rep['rom_id']} --only {f[0]}  [{f[1]}]" if f else ""))
+    if rep["steps_to_run"]:
+        lines += ["", "Run, in this order:"]
+        lines += [f"  {s['command']}    # {s['when']}" for s in rep["steps_to_run"]]
+    lines += ["", f"{len(ready)}/{len(rep['tools'])} tools ready; {len(rep['steps_to_run'])} discovery step(s) to run; "
+                  f"{len(rep['unverified'])} unverified item(s)."]
+    return "\n".join(lines)
+
+
+def run(rom_id: str, as_json: bool = False) -> str:
+    rep = diagnose(rom_id)
+    return json.dumps(rep, indent=1, ensure_ascii=False) if as_json else render(rep)

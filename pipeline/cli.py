@@ -39,6 +39,17 @@ def cmd_discover(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_doctor(args: argparse.Namespace) -> int:
+    from pipeline.rom.doctor import run
+    from pipeline.rom.profile import ProfileError
+
+    try:
+        print(run(args.rom_id, as_json=args.json))
+    except ProfileError as e:
+        print(f"error: {e}", file=sys.stderr)
+    return 0                 # a report: always 0
+
+
 def cmd_onboard(args: argparse.Namespace) -> int:
     from pipeline.rom.onboard import onboard
 
@@ -145,9 +156,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--layout", default="expansion", choices=["vanilla", "expansion"])
     p.add_argument("--only", default=None,
                    help="comma list of steps: position,saveblock,location,saveblock2,party,"
-                        "battle,map,objects,dialogue (default: all); plus battle_ram,bag,trainer "
+                        "battle,map,objects,dialogue,bag,storage (default: all); plus battle_ram,battle_bag,trainer,"
+                        "learn_move,conditions,flags "
                         "(only via --only)")
     p.set_defaults(func=cmd_discover)
+
+    p = sub.add_parser("doctor", help="what each MCP tool needs from the ROM profile, what is missing and "
+                                      "which `nuz discover --only <step>` fixes it (report; exit 0)")
+    p.add_argument("rom_id")
+    p.add_argument("--json", action="store_true", help="machine-readable output")
+    p.set_defaults(func=cmd_doctor)
 
     p = sub.add_parser("onboard", help="create roms/<id>/ for a ROM and write its profile skeleton")
     p.add_argument("rom")

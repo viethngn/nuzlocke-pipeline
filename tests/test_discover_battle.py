@@ -235,7 +235,8 @@ def test_discover_split_reexports():
     assert pkg.step_dialogue is dialogue.step_dialogue and pkg.Found is core.Found
     assert pkg.step_battle_ram is battle.step_battle_ram
     # the three new steps run only through --only
-    assert not {"battle_ram", "bag", "trainer"} & set(pkg.ALL_STEPS)
+    assert not {"battle_ram", "battle_bag", "trainer"} & set(pkg.ALL_STEPS)
+    assert {"bag", "storage"} <= set(pkg.ALL_STEPS)
     assert "battle" in pkg.ALL_STEPS
 
 

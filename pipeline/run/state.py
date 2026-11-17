@@ -42,7 +42,7 @@ def _mon(m, tables) -> dict:
             "status": m.status, "moves": moves}
 
 
-def snapshot_from(state, profile, tables, extracted, goal, last_event_id, nuzlocke=None) -> dict:
+def snapshot_from(state, profile, tables, extracted, goal, last_event_id, nuzlocke=None, extra=None) -> dict:
     """`extracted` = {"bosses": bosses.json, "areas": areas.json}.
 
     badges and money come from `state.badges` / `state.money` when the reader provides them,
@@ -75,4 +75,7 @@ def snapshot_from(state, profile, tables, extracted, goal, last_event_id, nuzloc
     }
     if nuzlocke is not None:
         snap["nuzlocke"] = nuzlocke
+    for k, v in (extra or {}).items():
+        if v is not None:
+            snap[k] = v
     return snap

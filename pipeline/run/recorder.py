@@ -56,6 +56,8 @@ class Recorder:
     def __init__(self, client, profile, tables, run, *, extracted=None, saves=None, reader=None, log=None, screen_reader=None, engine=None):
         self.engine = engine
         self._over_cap: list = []
+        self._blocks: dict = {}                # state.json bag/team/pc: last good value of each
+        self._lookup_ex = None                 # Extracted of the run's ROM, built on first use
         self._collect: list | None = None      # events derived during the current call (handed to the engine)
         self.client, self.profile, self.tables, self.run = client, profile, tables, run
         self.saves = saves
@@ -193,7 +195,37 @@ class Recorder:
             except Exception:  # noqa: BLE001
                 nuz = None
         write_state(self.run.dir, snapshot_from(state, self.profile, self.tables, self.extracted, goal, last_id,
-                                                nuzlocke=nuz))
+                                                nuzlocke=nuz, extra=self._lookup_blocks(state)))
+
+    def _lookup_blocks(self, state) -> dict:
+        """state.json `bag`, `team` and `pc`: a block that cannot be read keeps its previous value, and nothing
+        here ever reaches a tool result."""
+        keep = self._blocks
+        try:
+            from pipeline import paths
+            from pipeline.nuzlocke import lookups
+            from pipeline.state.bag import read_bag
+            from pipeline.state.storage import read_storage
+
+            ex = self._lookup_ex
+            if ex is None:
+                ex = self._lookup_ex = lookups.Extracted(paths.rom_dir(self.run.rom_id) / "extracted")
+            led = self.engine.ledger if self.engine is not None else None
+            rules = self.engine.rules if self.engine is not None else None
+        except Exception:  # noqa: BLE001
+            return dict(keep)
+        for key, make in (
+            ("bag", lambda: lookups.bag_block(read_bag(self.client, self.profile, ex.items))),
+            ("team", lambda: lookups.team_block(ex, state, led)),
+            ("pc", lambda: lookups.pc_block(read_storage(self.client, self.profile, ex._load("species")), rules)),
+        ):
+            try:
+                val = make()
+                if val is not None:
+                    keep[key] = val
+            except Exception:  # noqa: BLE001 - keep the previous value
+                pass
+        return dict(keep)
 
     # -- public ---------------------------------------------------------------------------------
     def around(self, tool: str, args: dict, call) -> dict:
