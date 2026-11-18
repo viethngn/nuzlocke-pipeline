@@ -80,6 +80,7 @@ def test_recover_loads_newest_and_logs(tmp_path):
     ev = [json.loads(x) for x in (d / "events.jsonl").read_text().splitlines()]
     assert ev[-1]["type"] == "recovery" and ev[-1]["source"] == "user"
     assert ev[-1]["data"]["reason"] == "test" and ev[-1]["data"]["state"] == "saves/stop-x.ss0"
+    assert ev[-1]["segment"] is None and ev[-1]["unknown"] == ["segment"]   # badges unread here (D-133)
 
 
 def test_recover_explicit_state_and_missing(tmp_path):
