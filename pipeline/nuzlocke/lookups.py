@@ -553,7 +553,7 @@ def _ball_rule(it, gen: int) -> dict | None:
         "Net Ball": ("target is Bug or Water type", CatchContext(target_types=["Bug"])),
         "Dusk Ball": ("night or in a cave", CatchContext(is_night=True)),
         "Quick Ball": ("first turn of the battle", CatchContext(turn=1)),
-        "Repeat Ball": ("family already caught", CatchContext(family_caught=True)),
+        "Repeat Ball": ("this species already caught", CatchContext(family_caught=True)),
         "Dive Ball": ("surfing or fishing", CatchContext(surfing_or_fishing=True)),
         "Lure Ball": ("fishing", CatchContext(fishing=True)),
         "Nest Ball": ("low-level target (level 10: bonus)", CatchContext(target_level=10)),
