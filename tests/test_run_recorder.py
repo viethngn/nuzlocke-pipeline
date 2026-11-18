@@ -371,3 +371,29 @@ def test_turn_event_carries_a_retried_move_press(tmp_path):
     rec.around("battle_turn", {"action": {"move": 0}}, lambda: {"status": "done", "reason": "turn"})
     turns = [e for e in events(d) if e["type"] == "turn"]
     assert turns[0]["data"]["retried"] is True and "retried" not in turns[1]["data"]
+
+
+def test_event_segment_is_null_and_unknown_when_badges_are_unread(tmp_path):
+    rec, d = make(tmp_path, [st()])
+    rec._open()
+    rec._emit("narration", {"text": "a"}, NS(**{**vars(st()), "badges": None}))
+    rec._emit("narration", {"text": "b"}, NS(**{**vars(st()), "badges": [1, 2]}))
+    a, b = events(d)
+    assert a["segment"] is None and a["unknown"] == ["segment"]
+    assert b["segment"] == 2 and "unknown" not in b
+
+
+def test_shot_is_named_by_the_id_the_event_really_gets(tmp_path):
+    rec, d = make(tmp_path, [st()])
+    rec._open()
+    rec._emit("narration", {"text": "a"}, st())
+    shots = []
+
+    def shot(eid):                     # another writer (`nuz recover`) appended while this one was busy
+        shots.append(eid)
+        return f"shots/{eid}.png", None
+    EventLog(d / "events.jsonl").append("recovery", {"reason": "x"}, source="user")
+    rec._shot = shot
+    eid = rec._emit("badge", {"badge": 1}, st(), shot=True)
+    ev = events(d)[-1]
+    assert shots == [eid] == [ev["id"]] == ["e000003"] and ev["shot"] == "shots/e000003.png"

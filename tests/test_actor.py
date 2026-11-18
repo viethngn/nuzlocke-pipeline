@@ -100,11 +100,25 @@ def test_run_refused_in_trainer_battle():
     assert r["status"] == "failed" and r["reason"] == "illegal_action" and f.presses == []
 
 
-def test_run_allowed_while_trainer_flag_unknown():
+def test_no_pp_left_struggles_through_fight_and_one_empty_move_is_refused():
+    n = simple_turn({"act": act(lambda f: {0: "nomoves"}.get(f.vals["act"])),
+                     "nomoves": text("HOTWINGS has no\nmoves left!", "t1")})
+    f, a = mk(n, player=bmon(255, pp=(0, 0, 0, 0)), vals={"act": 1})
+    r = a.battle_turn({"move": 1})
+    assert r["status"] == "done" and r["struggle"] is True, r
+    assert f.keys()[:2] == ["Left", "A"] and "move" not in f.visited      # FIGHT only, no move menu
+    f, a = mk(simple_turn(), player=bmon(255, pp=(0, 5, 0, 0)))
+    r = a.battle_turn({"move": 0})
+    assert r["reason"] == "illegal_action" and "0 PP" in r["hint"] and f.presses == []
+
+
+def test_run_and_catch_refused_while_trainer_flag_unknown():
     f, a = mk(simple_turn(), trainer_flags=False, vals={"act": 3})
     r = a.battle_turn({"run": True})
-    assert r["status"] == "done" and r["reason"] == "ran", r
-    assert f.keys() == ["A", "A"]
+    assert r["status"] == "failed" and r["reason"] == "illegal_action" and "unknown" in r["hint"], r
+    r = a.catch("Poké Ball")
+    assert r["status"] == "failed" and r["reason"] == "illegal_action" and "unknown" in r["hint"], r
+    assert f.presses == []
 
 
 def test_not_my_turn_when_not_at_action_menu():

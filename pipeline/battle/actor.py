@@ -18,7 +18,7 @@ import re
 import struct
 from dataclasses import dataclass, field, replace
 
-from pipeline.battle.catch import CatchMixin
+from pipeline.battle.catch import UNKNOWN_KIND, CatchMixin
 from pipeline.battle.condition_discovery import WINDOW_AFTER, WINDOW_BEFORE, DiscoveryQueue
 from pipeline.battle.conditions import ConditionsTracker, status2_confirmed
 from pipeline.battle.field import FieldTracker
@@ -73,18 +73,22 @@ class Call:
     frames: int = 0
     lines: list = field(default_factory=list)
     events: list = field(default_factory=list)
-    keys: list = field(default_factory=list)
     expect_leave: bool = False     # a committing A was pressed: the old menu is still showing for a moment
     seen_busy: bool = False
     leave_polls: int = 0
     evo_mode: str | None = None    # "allow": A only on the identified evolution screen
     stale: set = field(default_factory=set)   # prompt texts already answered (the buffer keeps them a while)
-    ko: bool = False
     unknown_cb: int | None = None  # current unknown callback2 and the frames it has been seen for
     unknown_frames: int = 0
     transient: list = field(default_factory=list)   # every distinct unknown callback2 seen
     move_slot: int | None = None   # the move whose A was pressed (a dropped press is retried once)
     move_retries: int = 0
+
+
+def _no_pp_left(st) -> bool:
+    """RAM shows every known move at 0 PP: FIGHT is how the game lets this Pokémon Struggle."""
+    moves = st.player.moves if st is not None else []
+    return bool(moves) and all(m["pp"] <= 0 for m in moves)
 
 
 class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
@@ -100,7 +104,6 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
         self._snap_before: bytes | None = None
         self._snap_ok = "gStatuses3" not in profile.symbols and "gBattleMons" in profile.symbols
         self.discovery_error: str | None = None
-        self.status2_confirmations: list[dict] = []   # text and RAM agreed at the inferred status2 offset
         self._evo: dict | None = None
         self._battle_lines: list[str] = []      # this battle's text across calls (reset where conditions reset)
         self.hits = HitTracker(self._hit_snap)
@@ -119,7 +122,6 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
         self.client.press([KeyPress(keys=(key,), hold=hold, release=release)])
         call.steps += 1
         call.frames += hold + release
-        call.keys.append(key)
 
     def _wait(self, call: Call, frames: int) -> None:
         self.client.advance(frames)
@@ -230,9 +232,10 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
             return []
 
     def _bench(self) -> list:
-        """[(slot, Mon)] of the living party members behind the active one (hazard damage on switch-in)."""
+        """[(slot, Mon)] of the living party members behind the active one (hazard damage on switch-in); no Eggs."""
         try:
-            return [(i, m) for i, m in enumerate(self._party()) if i > 0 and m is not None and m.hp > 0]
+            return [(i, m) for i, m in enumerate(self._party())
+                    if i > 0 and m is not None and m.hp > 0 and not m.is_egg]
         except Exception:  # noqa: BLE001 - the preview works without the bench
             return []
 
@@ -308,7 +311,13 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
             self._turn_open = True
             return self._switch_from_action_menu(call, action["switch"], st, scr)
         self._observe(call, scr.text)
-        if "move" in action:
+        struggle = "move" in action and _no_pp_left(st)
+        if struggle:               # FIGHT with no PP left: the game picks Struggle itself, no move menu opens
+            err = self._grid_to(call, "action", 0, {0, 1, 2, 3})
+            if err is None:
+                self._tap(call, "A")
+                call.expect_leave = True
+        elif "move" in action:
             err = self._press_move(call, action["move"], st)
         else:
             err = self._grid_to(call, "action", 3, {0, 1, 2, 3})
@@ -320,7 +329,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
                              self._basic(st, self._screen()), err[1] if isinstance(err, tuple) else
                              "cursor did not match after a press; nothing further was pressed")
         self._turn_open = True
-        return self._drive(call)
+        out = self._drive(call)
+        return {**out, "struggle": True} if struggle else out
 
     # -- read-only views (MCP: battle_preview, get_state) ---------------------------------------
     def preview(self) -> dict:
@@ -408,15 +418,15 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
                 return "illegal_action", f"move slot {slot!r} is not 0-3"
             if slot >= len(st.player.moves):
                 return "illegal_action", f"move slot {slot} is empty"
-            if st.player.moves[slot]["pp"] <= 0:
+            if st.player.moves[slot]["pp"] <= 0 and not _no_pp_left(st):
                 return "illegal_action", f"{st.player.moves[slot]['name']} has 0 PP"
         elif "switch" in action:
             return self._check_switch(action["switch"], st.player.personality)
         else:
             if not action["run"]:
                 return "bad_action", "'run' must be true"
-            if scr.is_trainer:
-                return "illegal_action", "no running from a trainer battle"
+            if scr.is_trainer is not False:     # unknown counts as a trainer battle, as in the preview
+                return "illegal_action", "no running from a trainer battle" if scr.is_trainer else UNKNOWN_KIND
         return None
 
     def _check_switch(self, slot, active: int | None):
@@ -595,8 +605,6 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
         call.lines.append(raw)
         self._battle_lines.append(raw)
         t = raw.lower()
-        if "fainted" in t:
-            call.ko = True
         m = re.match(r"(.+?) grew to lv\. ?(\d+)", raw, re.I)
         if m:
             call.events.append({"type": "level_up", "mon": m.group(1), "level": int(m.group(2))})
@@ -611,7 +619,6 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
         """Pair the snapshot before this text with the one now when the text announced a condition whose RAM
         home is unknown."""
         events = [e for e in self.conditions.start_events if e["kind"] != "confirm_status2"]
-        self.status2_confirmations += [e for e in self.conditions.start_events if e["kind"] == "confirm_status2"]
         self.conditions.start_events.clear()
         if not self._snap_ok:
             return

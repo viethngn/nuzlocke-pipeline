@@ -8,7 +8,6 @@ import os
 import socket
 import shutil
 import subprocess
-import sys
 import time
 from datetime import datetime
 from pathlib import Path
@@ -97,7 +96,7 @@ def start(rom_id: str, run_id: str | None, recover: bool, reason: str | None = N
     auto = supports_script_flag(mgba)
     cmd = [mgba, "--script", str(BRIDGE_LUA), str(rom)] if auto else [mgba, str(rom)]
     with open(LOG, "ab") as log:
-        subprocess.Popen(cmd, stdout=log, stderr=log, start_new_session=True)
+        proc = subprocess.Popen(cmd, stdout=log, stderr=log, start_new_session=True)
     if not auto:
         print(
             f"{mgba} has no --script flag (mGBA < 0.11). Load the bridge by hand:\n"
@@ -106,11 +105,14 @@ def start(rom_id: str, run_id: str | None, recover: bool, reason: str | None = N
         )
 
     info = wait_for_bridge(20.0 if auto else 300.0)
-    SESSION.write_text(json.dumps({
+    tmp = SESSION.with_suffix(".tmp")
+    tmp.write_text(json.dumps({
         "rom_id": rom_id,
         "run_id": run_id,
+        "pid": proc.pid,          # stop kills this mGBA only, never another one on the machine
         "started_at": datetime.now().isoformat(timespec="seconds"),
     }))
+    os.replace(tmp, SESSION)
     print(f"bridge up: {info['title']} {info['code']} frame={info['frame']}")
     if recover:
         from pipeline.run.context import run_dir
@@ -123,8 +125,33 @@ def start(rom_id: str, run_id: str | None, recover: bool, reason: str | None = N
             client.close()
 
 
+def _read_session() -> dict:
+    try:
+        session = json.loads(SESSION.read_text())
+    except (OSError, ValueError) as e:      # missing, empty or half-written: still stop the emulator
+        if SESSION.exists():
+            print(f"ignoring unreadable {SESSION.name}: {e}")
+        return {}
+    return session if isinstance(session, dict) else {}
+
+
+def _kill_mgba(pid) -> None:
+    """Kill the mGBA this project started: the session's pid when that process is still mGBA, else any process
+    whose command line runs this checkout's bridge script. Never every mGBA on the machine."""
+    if isinstance(pid, int):
+        cmdline = subprocess.run(["ps", "-p", str(pid), "-o", "command="], capture_output=True, text=True,
+                                 check=False).stdout
+        if mgba_binary() in cmdline:
+            try:
+                os.kill(pid, 15)
+                return
+            except OSError:
+                pass
+    subprocess.run(["pkill", "-f", "--", f"--script {BRIDGE_LUA}"], check=False)
+
+
 def stop() -> None:
-    session = json.loads(SESSION.read_text()) if SESSION.exists() else {}
+    session = _read_session()
     rom_id, run_id = session.get("rom_id"), session.get("run_id")
     if rom_id and run_id:
         client = EmuClient(timeout=3.0)
@@ -139,7 +166,7 @@ def stop() -> None:
             print(f"skipping save: {e}")
         finally:
             client.close()
-    subprocess.run(["pkill", "-f", "--", mgba_binary()], check=False)
+    _kill_mgba(session.get("pid"))
     SESSION.unlink(missing_ok=True)
 
 

@@ -138,7 +138,7 @@ def end_of_turn(side: str, mon, opp, cond: Conditions | None, f: dict | None, ru
     magic = ab == "magicguard"
     blocked_heal = cond.has(side, "heal_block")
     types = _types(mon)
-    weather = _n(f.get("weather") or "")
+    weather = _n(f.get("weather") or "").replace("_", "")     # FieldTracker says harsh_sun / heavy_rain
     st = mon.status or {}
     sname = st.get("name")
 
