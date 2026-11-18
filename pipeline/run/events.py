@@ -87,14 +87,46 @@ class EventLog:
         return 0, trunc, False
 
     def _events(self) -> list[dict]:
-        if not self.path.exists():
+        """Every valid event. Read as bytes and decoded per line: a torn multi-byte write at the tail must not make
+        the log unreadable (the next append repairs it)."""
+        try:
+            raw = self.path.read_bytes()
+        except FileNotFoundError:
             return []
-        out = []
-        for line in self.path.read_text(encoding="utf-8").splitlines():
-            ev = _parse(line)
-            if ev is not None:
-                out.append(ev)
-        return out
+        return [ev for ev in map(_parse, raw.split(b"\n")) if ev is not None]
+
+    def _back(self, stop) -> list[dict]:
+        """Valid events from the end of the file backwards in growing chunks, until `stop(events_so_far)` says
+        enough (or the file start is reached); returned in log order."""
+        try:
+            f = open(self.path, "rb")
+        except FileNotFoundError:
+            return []
+        with f:
+            size = f.seek(0, os.SEEK_END)
+            start, chunk = size, _CHUNK
+            while True:
+                start = max(0, start - chunk)
+                f.seek(start)
+                lines = f.read(size - start).split(b"\n")
+                if start > 0:
+                    lines = lines[1:]  # cut by the chunk start
+                evs = [ev for ev in map(_parse, lines) if ev is not None]
+                if start == 0 or stop(evs):
+                    return evs
+                chunk *= 2
+
+    def tail(self, n: int) -> list[dict]:
+        if n <= 0:
+            return []
+        return self._back(lambda evs: len(evs) > n)[-n:]
+
+    def since(self, eid: str | None) -> list[dict]:
+        """Events after `eid` (all of them when None)."""
+        if eid is None:
+            return self._events()
+        evs = self._back(lambda evs: evs and evs[0]["id"] <= eid)
+        return [e for e in evs if e["id"] > eid]
 
     def next_id(self) -> str:
         """The id the next append will most likely get (used to name a screenshot before its event is written)."""
@@ -103,9 +135,6 @@ class EventLog:
     def last_id(self) -> str | None:
         n = self._tail_state()[0]
         return f"e{n:06d}" if n else None
-
-    def tail(self, n: int) -> list[dict]:
-        return self._events()[-n:] if n > 0 else []
 
     def append(self, type, data, *, source="tracker", frame=None, map=None, map_name=None,
                xy=None, segment=0, shot=None, save=None, note=None, stream_safe=True, shot_error=None) -> str:
