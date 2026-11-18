@@ -138,14 +138,14 @@ def pad(text: str, n: int = 400) -> bytes:
 
 class FakeBattle:
     def __init__(self, nodes: dict, start: str, *, party=None, player=None, foe=None, trainer=False,
-                 vals=None, bag=None):
+                 vals=None, bag=None, double=False):
         self.nodes, self.cur = nodes, start
         self.player = player if player is not None else bmon(255)
         self.foe = foe if foe is not None else bmon(263, name="Wurmple")
         self.party = party if party is not None else [dict(nickname="HOTWINGS", species=255, moves=(10, 45, 0, 0),
                                                            pp=(32, 40, 0, 0), hp=18, max_hp=20, level=5,
                                                            personality=0x11111111)]
-        self.trainer = trainer
+        self.trainer, self.double = trainer, double
         self.vals = {"act": 0, "move": 0, "forget": 0, "pocket": 0, "bagcur": 0, "pcur": 0, "scur": 0,
                      **(vals or {})}
         self.bag = bag
@@ -257,7 +257,7 @@ class FakeBattle:
             CTRL: struct.pack("<I", CTRL_VAL[n.get("ctrl", "busy")]) + bytes(12),
             ACURS: bytes([self.vals["act"]]), MCURS: bytes([self.vals["move"]]),
             TEXT: pad(n.get("text", "")), VAR4: pad(n.get("vartext", "")),
-            FLAGS: struct.pack("<I", 8 if self.trainer else 0),
+            FLAGS: struct.pack("<I", (8 if self.trainer else 0) | (1 if self.double else 0)),
             COUNT: bytes([len(self.party)]),
             ENEMY: self.foe[LAY["personality"]:LAY["personality"] + 4],
             PARTY: b"".join(build_party_mon(layout="expansion", **p) for p in self.party).ljust(600, b"\0"),
