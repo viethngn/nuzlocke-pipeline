@@ -18,7 +18,9 @@ import struct
 from pipeline.exec.menus import MenuDriver, MenuError
 from pipeline.exec.result import goal_result
 from pipeline.rom.charmap import decode_text
-from pipeline.rom.discover.naming_screen import bfs, decode_graph
+from pipeline.rom.discover.core import EWRAM, snapshot
+from pipeline.rom.discover.naming_screen import bfs, decode_graph, heap_headers, template_max_chars
+from pipeline.world.rom_image import ROM_BASE
 from pipeline.state.pokemon import NICKNAME_MAX
 
 SELECT, START = "Select", "Start"
@@ -48,11 +50,16 @@ def plan_char(graph: dict, pages: dict, cells: dict, ch: str, here: tuple) -> tu
 
 
 class NamingDriver(MenuDriver):
+    _ptr: int | None = None
+
     def check(self) -> None:
+        """Also forgets the keyboard struct's address: each nickname call finds the live one again."""
+        self._ptr = None
         lay = self.p.layouts.get("NamingScreen") or {}
         miss = [f"layouts.NamingScreen.{k}" for k in ("grids", "moves", "pages", "buffer_off", "page_off", "template_off",
-                                                      "start_cell", "aliases") if k not in lay]
-        miss += [f"symbol:{n}" for n in ("sNamingScreen", "sNamingCursor") if n not in self.p.symbols]
+                                                      "start_cell") if k not in lay]
+        if "sNamingCursor" not in self.p.symbols:
+            miss.append("symbol:sNamingCursor")
         if "naming_screen" not in self.p.mode_signatures:
             miss.append("mode:naming_screen")
         if miss:
@@ -72,13 +79,21 @@ class NamingDriver(MenuDriver):
         return struct.unpack_from("<I", self.c.read(self._addr("gMain"), 8), 4)[0] == self.p.mode_signatures["naming_screen"]
 
     def struct_ptr(self) -> int:
-        """The keyboard struct's address: the first alias of the pointer variable that holds a heap pointer."""
-        for a in self.lay["aliases"]:
-            v = struct.unpack("<I", self.c.read(a, 4))[0]
-            if 0x02000000 <= v < 0x02040000 and v % 4 == 0:
-                return v
-        raise MenuError("not_discovered", "sNamingScreen holds no heap pointer: re-run `nuz discover <rom> --only naming_screen` "
-                        "with the keyboard open")
+        """The keyboard struct: the one allocated heap block whose data holds a ROM naming-screen template pointer at
+        ``template_off``, found by walking EWRAM's heap headers once per nickname call. A RAM word that pointed at the
+        struct when discovery ran can be an incidental copy that dies with the emulator session."""
+        if self._ptr is None:
+            off, (lo, _) = self.lay["template_off"], EWRAM
+            ew = snapshot(self.c, (EWRAM,))[lo]
+            data = self.rom.bytes_at(ROM_BASE, len(self.rom))
+            live = [h + 16 for h, (alloc, size) in heap_headers(ew).items()
+                    if alloc and size >= off + 4 and h - lo + 16 + off + 4 <= len(ew)
+                    and template_max_chars(data, struct.unpack_from("<I", ew, h - lo + 16 + off)[0])]
+            if len(live) != 1:
+                raise MenuError("not_discovered", f"{len(live)} allocated heap blocks hold a naming-screen template at "
+                                f"+0x{off:X} (need one): re-run `nuz discover <rom> --only naming_screen` with the keyboard open")
+            self._ptr = live[0]
+        return self._ptr
 
     def state(self) -> tuple[int, int, int]:
         x, y = struct.unpack("<HH", self.c.read(self._addr("sNamingCursor"), 4))

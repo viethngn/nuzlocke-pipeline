@@ -390,3 +390,66 @@ def test_discovery_step_presses_nothing_off_the_recorded_keyboard():
     out.mode_signatures["naming_screen"] = 0x08123457
     assert not step_naming_screen(kb, out, make_rom())
     assert kb.log == []
+
+
+# -- finding the keyboard struct (the pointer variable discovery saw can die with the emulator session) --------------
+def _garbage_ptr(kb):
+    """After an emulator restart the recorded pointer variable reads 0xEEEEEEEE and no RAM word holds the struct."""
+    orig = kb.sync
+
+    def sync():
+        orig()
+        struct.pack_into("<I", kb.ew, PTRVAR - EW, 0xEEEEEEEE)
+    kb.sync = sync
+    kb.sync()
+    return kb
+
+
+def test_nickname_finds_the_live_keyboard_block_when_the_pointer_variable_is_garbage():
+    kb = _garbage_ptr(Keyboard())
+    r = make_exec(kb).nickname("Pebble")
+    assert r["status"] == "done" and kb.final == "Pebble" and kb.bad == []
+
+
+@pytest.mark.parametrize("how", ["freed", "no_template", "two_blocks"])
+def test_nickname_without_one_live_keyboard_block_presses_nothing(how):
+    kb = Keyboard()
+    if how == "freed":
+        struct.pack_into("<H", kb.ew, STRUCT - EW - 16, 0)
+    orig = kb.sync
+
+    def sync():
+        orig()
+        if how == "no_template":
+            struct.pack_into("<I", kb.ew, STRUCT - EW + TMPL, 0)
+        if how == "two_blocks":                                              # a second allocated block holding a template
+            struct.pack_into("<HHIII", kb.ew, 0x10000 - 16, 1, 0xA3A3, 0x2000, STRUCT - 16, STRUCT - 16)
+            struct.pack_into("<I", kb.ew, 0x10000 + TMPL, ROM_BASE + 0x300)
+    kb.sync = sync
+    kb.sync()
+    r = make_exec(kb).nickname("Pebble")
+    assert r["status"] == "failed" and r["reason"] == "not_discovered" and kb.log == []
+
+
+def test_discovery_records_offsets_from_the_heap_blocks_data_not_an_incidental_pointer():
+    """A RAM word pointing 0x10 into the struct (closer below the buffer than the struct's start) is not the struct."""
+    from pipeline.rom.discover.naming_screen import step_naming_screen
+    kb, out = Keyboard(), _step_found()
+    struct.pack_into("<I", kb.ew, 0x33718, STRUCT + 0x10)
+    assert step_naming_screen(kb, out, make_rom()), out.pending
+    lay = out.layouts["NamingScreen"]
+    assert (lay["buffer_off"], lay["page_off"], lay["template_off"]) == (BUF, PAGE, TMPL)
+    assert out.symbols["sNamingScreen"].addr == PTRVAR
+
+
+def test_discovery_keeps_an_agreeing_complete_pages_map_when_a_page_was_not_typed():
+    from pipeline.rom.discover.naming_screen import step_naming_screen
+    for old, ok in ((dict(PAGE_VAL), True), ({"upper": 1, "lower": 0, "symbols": 2}, False)):
+        kb, out = Keyboard(), _step_found()
+        key_a = kb.key_A
+        kb.key_A = lambda: None if kb.page == "symbols" else key_a()          # the symbols page's A is dropped
+        out.layouts["NamingScreen"] = {"pages": old}
+        assert bool(step_naming_screen(kb, out, make_rom())) is ok, out.pending
+        assert ("NamingScreen.pages" in out.pending) is not ok
+        if ok:
+            assert out.layouts["NamingScreen"]["pages"] == PAGE_VAL
