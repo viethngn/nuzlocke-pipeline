@@ -55,7 +55,7 @@ def test_ledge_one_way():
 
 def test_elevation_mismatch_blocks():
     cells = {(x, 0): (0, 4) for x in range(1, W)}
-    cells.update({(x, y): (1, 0) for x in range(1, W) for y in range(1, H)})
+    cells.update({(x, y): (1, 0) for x in range(0, W) for y in range(1, H)})   # no 0 tile to step off and reset on
     assert plan_path(make_world(cells), (0, 0), 3, (3, 0), []) is None
     assert plan_path(make_world(cells), (0, 0), 4, (3, 0), []) == ["right"] * 3
     assert plan_path(make_world(cells), (0, 0), 0, (3, 0), []) == ["right"] * 3
@@ -164,3 +164,47 @@ def test_current_into_a_wall_gives_control_back():
     cells = {(x, y): (0, 1) for x in range(W) for y in range(H)}
     cells[(2, 2)] = (1, 1)
     assert plan_path(make_world(cells, beh), (3, 2), 1, (3, 0), [], swim=True) == ["up", "up"]
+
+
+def _bridge_stair():
+    """Row 0: x0 elevation 3, x1 an elevation-0 stair, x2-x3 elevation 4, x4-x6 a 15 bridge, x7 elevation 4; walls below
+    (the shape of Route 120's bridge west end, stair (7,15))."""
+    elev = [3, 0, 4, 4, 15, 15, 15, 4]
+    cells = {(x, 0): (0, e) for x, e in enumerate(elev)}
+    cells.update({(x, y): (1, 0) for x in range(W) for y in range(1, H)})
+    return make_world(cells)
+
+
+def test_an_elevation_0_tile_resets_the_elevation():
+    """ObjectEventUpdateElevation: stepping onto an elevation-0 tile sets the player's elevation to 0 (only 15 keeps
+    it), and 0 matches anything: the stair joins elevation 4 and elevation 3, both ways."""
+    w = _bridge_stair()
+    assert plan_path(w, (7, 0), 4, (0, 0), []) == ["left"] * 7
+    assert plan_path(w, (0, 0), 3, (7, 0), []) == ["right"] * 7
+
+
+def test_surfer_onto_an_elevation_0_tile_takes_elevation_0():
+    """A surfer stepping onto a 0 tile (no mismatch) stays surfing at elevation 0, which then matches the next tile."""
+    beh = {(x, 0): B.MB_OCEAN_WATER for x in range(3)}
+    cells = {(x, 0): (0, e) for x, e in enumerate([1, 1, 1, 0, 4, 4, 4, 4])}
+    cells.update({(x, y): (1, 0) for x in range(W) for y in range(1, H)})
+    assert plan_path(make_world(cells, beh), (0, 0), 1, (5, 0), [], swim=True) == ["right"] * 5
+
+
+def test_route_120_bridge_west_end_on_the_rom():
+    """The real stair: Route 120's bridge (15,15), elevation 4, walks west over the elevation-0 tile (7,15) to (6,15)."""
+    import pytest
+    from tests.test_world_graph import ROM_FILE, SEAGLASS
+    if not ROM_FILE.exists():
+        pytest.skip("Seaglass ROM not present")
+    from pipeline.rom.extract.maps import list_maps
+    from pipeline.rom.profile import load_profile
+    from pipeline.world.graph import MapSource, _make_world
+    from pipeline.world.mapdata import MAP_HEADER_SIZE, decode_map_header, read_grid
+    from pipeline.world.rom_image import RomImage
+    rom = RomImage(ROM_FILE)
+    m = next(m for m in list_maps(rom, load_profile(SEAGLASS)) if (m.group, m.num) == (0, 35))
+    md = decode_map_header(rom, rom.bytes_at(m.header_addr, MAP_HEADER_SIZE))
+    w = _make_world(MapSource("0.35", md, read_grid(rom, md)))
+    assert w.tile(7, 15)[2] == 0
+    assert plan_path(w, (15, 15), 4, (6, 15), []) == ["left"] * 9

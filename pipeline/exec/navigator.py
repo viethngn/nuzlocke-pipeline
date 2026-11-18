@@ -48,7 +48,7 @@ def enter_elevation(world: World, x: int, y: int, cur_elev: int, *, collision_ok
         return None
     if not (cur_elev == 0 or elev in (0, 15) or elev == cur_elev):
         return None
-    return elev if elev not in (0, 15) else cur_elev
+    return cur_elev if elev == 15 else elev     # ObjectEventUpdateElevation: a 0 tile sets 0, only 15 keeps it
 
 
 def ledge_landing(world: World, nx: int, ny: int, dx: int, dy: int, bname: str, el: int,
@@ -98,7 +98,7 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
         if coll and not (is_goal and goal_special(x, y)):
             return None
         if B.is_water(world.behavior(x, y)) or not _mismatch(cur_elev, elev):
-            return (cur_elev if elev in (0, 15) else elev), True
+            return (cur_elev if elev == 15 else elev), True
         return (3, False) if elev == 3 else None
 
     def h(x: int, y: int) -> int:

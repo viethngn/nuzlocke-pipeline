@@ -198,9 +198,9 @@ def step_naming_screen(c: EmuClient, out: Found, rom: RomImage | None) -> bool:
         return False
     # positive evidence before any press: an unknown callback2 alone could be the Fly map, where A flies the player
     if not keyboard_blocks(snapshot(c, EWRAM_IWRAM), data):
-        out.pending["naming_screen"] = (f"callback2 0x{cb2:08X} is unknown but no RAM pointer reaches a heap block holding a "
-                                        "naming-screen template (ROM {copyExisting<=1, maxChars 1-16, initialPage<=2, title "
-                                        "text}): not the keyboard; pressed nothing")
+        out.pending["naming_screen"] = (f"callback2 0x{cb2:08X} is unknown but no static RAM pointer reaches an allocated heap "
+                                        "block holding a naming-screen template (ROM {copyExisting<=1, maxChars 1-16, "
+                                        "initialPage<=2, title text}) inside it (true only while the keyboard is live): not the keyboard; pressed nothing")
         return False
     out.pending.pop("naming_screen", None)
     notes: dict = {}
@@ -241,8 +241,6 @@ def _park(d: _Drv, attempt: int) -> None:
 
 def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, pages: dict, lay: dict, notes: dict) -> bool:
     sig = d.cb2()
-    out.mode_signatures["naming_screen"] = sig
-    notes["naming_screen"] = f"callback2 0x{sig:08X}, not a known screen, with the ROM keyboard grids found"
     grids = {n: grid_at(data, a) for n, a in pages.items()}
     lay["grids"] = {n: ["".join(r) for r in g] for n, g in grids.items()}
     lay["grid_addr"] = pages
@@ -278,6 +276,10 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, pages: dict, lay: dic
         out.pending["sNamingScreen"] = f"{len(typed)} bytes went 0xFF -> a character -> 0xFF when A then B were pressed under the cursor"
         return False
     buf = _addr(typed[0])
+    # saved only now: the screen typed a character into a name buffer and deleted it (later runs require this value)
+    out.mode_signatures["naming_screen"] = sig
+    notes["naming_screen"] = (f"callback2 0x{sig:08X}, not a known screen, with the ROM keyboard grids found, a live heap block "
+                              "holding a naming template, and A/B typing then deleting one character")
     # the heap struct: pointer variables whose value is a little below the buffer
     ptrs = []
     sn = snapshot(c, EWRAM_IWRAM)
@@ -400,10 +402,33 @@ def template_max_chars(data: bytes, ptr: int) -> int | None:
     return t[1] if text.strip() and REPLACEMENT not in text else None
 
 
+MALLOC_MAGIC = 0xA3A3     # gflib malloc: MemBlock {u16 allocated, u16 magic, u32 size, prev, next} before each block
+
+
+def heap_headers(ew: bytes) -> dict[int, tuple[int, int]]:
+    """{header address: (allocated, size)} of the heap's MemBlock headers in the EWRAM image."""
+    lo, n = EWRAM
+    out, i = {}, ew.find(b"\xa3\xa3")
+    while i != -1:
+        k = i - 2
+        if k % 4 == 0 and k + 16 <= len(ew):
+            flag, _, size, prev, nxt = struct.unpack_from("<HHIII", ew, k)
+            if flag <= 1 and size < n and all(lo <= p < lo + n and p % 4 == 0 for p in (prev, nxt)):
+                out[lo + k] = (flag, size)
+        i = ew.find(b"\xa3\xa3", i + 1)
+    return out
+
+
 def keyboard_blocks(sn: dict, data: bytes) -> list[int]:
-    """EWRAM blocks reached from a RAM pointer variable that hold a ROM naming-screen template pointer within BUF_SPAN:
-    what the keyboard's heap struct looks like, readable before any press."""
+    """Allocated heap blocks that hold a ROM naming-screen template pointer inside them and are reached from a static
+    RAM pointer variable (outside the heap): true only while the keyboard is live. A freed block from an earlier visit
+    keeps its template, but sNamingScreen is nulled and only the heap's own links (or heap data) still reach it."""
     ew = sn[EWRAM[0]]
+    heads = heap_headers(ew)
+    if not heads:
+        return []                 # no heap headers found: a static pointer cannot be told from heap data
+    heap_lo = min(heads)
+    heap_hi = max(h + 16 + size for h, (_, size) in heads.items())
     hits, memo = [], {}
     for k, (w,) in enumerate(struct.iter_unpack("<I", ew[:len(ew) // 4 * 4])):
         if ROM_RANGE[0] <= w < ROM_RANGE[1]:
@@ -412,12 +437,14 @@ def keyboard_blocks(sn: dict, data: bytes) -> list[int]:
             if memo[w]:
                 hits.append(EWRAM[0] + 4 * k)
     out = set()
-    for blob in sn.values():
-        for (v,) in struct.iter_unpack("<I", blob[:len(blob) // 4 * 4]):
-            if v % 4 == 0 and EWRAM[0] <= v < EWRAM[0] + EWRAM[1]:
-                j = bisect_left(hits, v)
-                if j < len(hits) and hits[j] < v + BUF_SPAN:
-                    out.add(v)
+    for base, blob in sn.items():
+        for k, (v,) in enumerate(struct.iter_unpack("<I", blob[:len(blob) // 4 * 4])):
+            if heap_lo <= base + 4 * k < heap_hi or v % 4 or (v - 16) not in heads:
+                continue
+            allocated, size = heads[v - 16]
+            j = bisect_left(hits, v)
+            if allocated and j < len(hits) and hits[j] < v + min(size, BUF_SPAN):
+                out.add(v)
     return sorted(out)
 
 

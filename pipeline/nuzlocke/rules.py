@@ -79,10 +79,21 @@ def _beat(boss: dict, trainer: str) -> bool:
                for w in re.findall(r"\w+", part.casefold()))
 
 
+def _maybe(boss: dict | None, trainer: str | None, lead: int | None) -> bool:
+    """A trainer battle may have been this boss: its text names it, or (no text) its lead is the boss's lead or unread."""
+    if boss is None:
+        return False
+    if trainer:
+        return _beat(boss, trainer)
+    team = boss.get("team") or []
+    return lead is None or not team or team[0].get("species") == lead
+
+
 def segment_index(segments: list, badges: int | None, bosses=None, battles=None) -> int | None:
     """The current segment. Up to the last badge it is the badge count; past it (Elite Four, Champion) it moves one
     segment per later boss the run has beaten, by the run's own won trainer battles (`battles`: the ledger's
-    trainer_battles). None = unknown: badges unreadable, no run evidence, or a battle that may have been that boss."""
+    trainer_battles). None = unknown: badges unreadable, no run evidence, or a battle that may have been an unbeaten
+    league boss (unnamed or unfinished); any other trainer battle changes nothing."""
     if badges is None or not segments:
         return None
     nb = sum(1 for s in segments if s.get("kind", "badge") == "badge")
@@ -92,14 +103,17 @@ def segment_index(segments: list, badges: int | None, bosses=None, battles=None)
     if battles is None:
         return None
     by = {b.get("id"): b for b in bosses or []}
-    tail = [(t, o) for n, t, o in battles if n >= nb]
-    lost = [k for k, (_, o) in enumerate(tail) if o == "lost"]
+    tail = [(b[1], b[2], b[3] if len(b) > 3 else None) for b in battles if b[0] >= nb]
+    lost = [k for k, (_, o, _) in enumerate(tail) if o == "lost"]
     tail = tail[lost[-1] + 1:] if lost else tail   # a lost battle sends the run back to the first league boss
-    unsure = any(t is None or o not in ("won", "lost") for t, o in tail)
     for i in range(nb, len(segments)):
         boss = by.get(segments[i].get("boss"))
-        if i == len(segments) - 1 or not (boss and any(t and o == "won" and _beat(boss, t) for t, o in tail)):
-            return None if unsure and i < len(segments) - 1 else i
+        if i == len(segments) - 1 or not (boss and any(t and o == "won" and _beat(boss, t) for t, o, _ in tail)):
+            if i < len(segments) - 1:
+                ahead = [by.get(s.get("boss")) for s in segments[i:-1]]
+                if any((t is None or o != "won") and any(_maybe(b, t, ld) for b in ahead) for t, o, ld in tail):
+                    return None
+            return i
     return i
 
 

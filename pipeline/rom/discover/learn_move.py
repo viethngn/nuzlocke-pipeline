@@ -6,7 +6,8 @@ prompt ("Delete a move to make room for X?"). In order:
      ``battle_signatures["yes_no"]`` (D-057). Nothing is pressed before that.
   Nothing is pressed unless the screen backs the text (both buffers keep stale strings): the battle prompt needs
   callback2 == battle and the yes/no controller; the field one needs a two-option sMenu open with the cursor on YES.
-  2. Presses A (Yes) once (battle: Up first, as its cursor is not a known symbol), finds the forget screen's callback2 -> ``mode_signatures["move_forget"]``.
+  2. Presses A (Yes) once (battle: Up first, as its cursor is not a known symbol; only when the yes/no controller was
+     recorded on an earlier run or prompt, and the live one equals it: a first sight records it and stops), finds the forget screen's callback2 -> ``mode_signatures["move_forget"]``.
   3. Presses Down/Up (two cycles) to find the cursor byte -> symbol ``gMoveForgetCursor``. The cursor
      lives in the summary screen's heap struct, so its address is only a candidate until it has
      followed the presses twice; `learn_move` re-checks it before every A.
@@ -63,9 +64,15 @@ def step_learn_move(c: EmuClient, ask: Ask, out: Found) -> bool:
         out.pending["learn_move"] = (f"battle text {shown[:50]!r} but callback2 0x{cb:08X} is not the battle's: stale text; "
                                      "pressed nothing")
         return False
+    had = out.battle_signatures.get("yes_no")
     yes_no = _record_yes_no(c, out, ctrl)
     if yes_no is None or "delete a move" not in shown:
         return yes_no is not None                                   # the nickname prompt stays unanswered
+    if had is None:     # first sight: the controller is known only by being unrecorded, not enough for Up+A
+        out.pending["learn_move"] = (f"recorded the battle yes/no controller 0x{yes_no:08X} on first sight (callback2 battle, "
+                                     "'delete a move' in the battle text, a Thumb pointer distinct from the menu signatures); "
+                                     "pressed nothing. Run --only learn_move again at the prompt to go on")
+        return False
     _tap(c, "Up", 40)            # the battle YES/NO cursor is not a discovered symbol: Up puts it on YES and never answers
     if _u32(c, ctrl.addr) != yes_no or _u32(c, gm.addr + 4) != bat:
         out.pending["learn_move"] = "the YES/NO controller left after Up: not the prompt; nothing more pressed"

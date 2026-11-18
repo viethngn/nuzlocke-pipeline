@@ -131,3 +131,19 @@ def test_multi_hit_moves_sum_every_hit(svc):
     seed = svc.calc({"species": "Ludicolo", "level": 20, "nature": "Hardy"}, {**zig, "level": 25},
                     {"name": "Bullet Seed"})
     assert f"{seed['minPct']} - {seed['maxPct']}%" in seed["desc"] and seed["maxPct"] > 30, seed
+
+
+def test_skill_link_and_loaded_dice_set_the_hit_count(svc):
+    """A 2-5-hit move: 3 hits by default, 5 with Skill Link, 4 (Loaded Dice's floor) with Loaded Dice."""
+    foe = {"species": "Snorlax", "level": 50, "nature": "Hardy"}
+    base = {"species": "Cloyster", "level": 50, "nature": "Hardy"}
+    three = svc.calc({**base, "ability": "Shell Armor"}, foe, {"name": "Icicle Spear"})
+    five = svc.calc({**base, "ability": "Skill Link"}, foe, {"name": "Icicle Spear"})
+    four = svc.calc({**base, "ability": "Shell Armor", "item": "Loaded Dice"}, foe, {"name": "Icicle Spear"})
+    assert abs(five["max"] / three["max"] - 5 / 3) < 0.05, (three, five)
+    assert abs(four["max"] / three["max"] - 4 / 3) < 0.05, (three, four)
+    # a fixed-count move is untouched by Loaded Dice
+    dk = {"species": "Machop", "level": 20, "nature": "Hardy"}
+    zig = {"species": "Zigzagoon", "level": 20, "nature": "Hardy"}
+    assert svc.calc({**dk, "item": "Loaded Dice"}, zig, {"name": "Double Kick"})["max"] == \
+        svc.calc(dk, zig, {"name": "Double Kick"})["max"]

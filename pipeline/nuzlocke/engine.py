@@ -60,6 +60,8 @@ class RulesEngine:
         self._ledger: RunLedger | None = None
         self._whiteout_open = False
         self.pc_reader = None          # () -> read_storage's result; the PC rules read the boxes through it
+        self.battle_kind_reader = None  # () -> "wild" | "trainer" | None, from the live battle (gBattleTypeFlags)
+        self._battle_method: str | None = None   # encounter method of the open battle, from the call that started it
 
     # -- state ----------------------------------------------------------------------------------
     def _families(self) -> dict[int, int]:
@@ -108,6 +110,7 @@ class RulesEngine:
         """Drop the cached ledger; it is re-folded from events.jsonl on next use."""
         self._ledger = None
         self._whiteout_open = False
+        self._battle_method = None
 
     # -- before a tool --------------------------------------------------------------------------
     def _judge_now(self, args, state, emit) -> dict | str:
@@ -122,12 +125,26 @@ class RulesEngine:
         if not getattr(state, "enemy_party", None):
             return no + "the wild Pokémon could not be read; nothing was pressed"
 
+        led = self.ledger
+        kind = led.battle_kind      # trainer or wild first: a trainer battle never touches the area
+        if kind is None and self.battle_kind_reader is not None:
+            try:
+                kind = self.battle_kind_reader()
+            except Exception:  # noqa: BLE001 - unreadable: unknown, refused below
+                kind = None
+        if kind == "trainer":
+            return "rule_blocked: you cannot catch a trainer's Pokémon"
+        if kind != "wild":
+            return no + "whether this is a wild or a trainer battle could not be read; nothing was pressed"
+
         def put(type_, data, *, state=None, shot=False, milestone=None) -> str:
             eid = emit(type_, data, state=state, shot=shot, milestone=milestone)
-            self.ledger.apply({"id": eid, "type": type_, "data": data})
+            led.apply({"id": eid, "type": type_, "data": data})
             return eid
-        self._judge_encounter("catch", args, {"kind": self.ledger.battle_kind}, None, state, put, {})
-        return self.ledger.open_encounter or (no + "this is not a wild battle; nothing was pressed")
+        # the method of the call that started this battle, when its battle_start was applied; else unknown (every slot)
+        method = (self._battle_method if led.battle_kind is not None else None) or "unknown"
+        self._judge_encounter("catch", args, {"kind": "wild"}, None, state, put, {}, method=method)
+        return led.open_encounter or (no + "the encounter could not be judged; nothing was pressed")
 
     def check(self, tool: str, args: dict, state, emit=None) -> str | None:
         """`emit(type, data, **k) -> event id`: lets a check log the verdict it had to judge late (see _judge_now)."""
@@ -214,8 +231,10 @@ class RulesEngine:
                                   "why": "nicknames are required: name it with `nickname` (answer yes to the prompt first)"},
                     state=after)
             if t == "battle_start":
+                self._battle_method = self._method(tool, args)
                 self._on_battle_start(tool, args, d, before, after, put, res)
             elif t == "battle_end":
+                self._battle_method = None
                 had_battle_end = True
                 self._on_battle_end(d, before, after, put)
             led.apply(ev)
@@ -261,10 +280,12 @@ class RulesEngine:
             self._end_run(put, "all party Pokémon dead")
 
         # badges
+        # from the ledger, not `before`: a badge earned on a call whose badges were unread is caught up on the next read
         nb, na = _badge_count(before), _badge_count(after)
-        if nb is not None and na is not None and na > nb:
-            for n in range(nb + 1, na + 1):
-                put("badge", {"badge": n, "new_cap": self.cap(n)}, state=after, shot=True, milestone="badge")
+        if na is not None and na > led.badges:
+            for n in range(led.badges + 1, na + 1):
+                put("badge", {"badge": n, "new_cap": self.cap(n), **({"late": True} if nb is None or n <= nb else {})},
+                    state=after, shot=True, milestone="badge")
 
         # level cap
         cap = self.cap(na)
@@ -456,7 +477,17 @@ class RulesEngine:
                                   "species": m.species}, state=after)
         self._judge_encounter(tool, args, d, before, after, put, res)
 
-    def _judge_encounter(self, tool, args, d, before, after, put, res) -> None:
+    @staticmethod
+    def _method(tool, args) -> str:
+        """The encounter method the tool that started a battle tells."""
+        if tool == "interact":
+            return "static"
+        if tool in ("fish", "find_encounter"):     # the tool says how it found the battle
+            method = str(args.get("rod") or args.get("method") or "land").lower().replace(" ", "_")
+            return "rod" if method in ("old_rod", "good_rod", "super_rod", "fishing", "fish") else method
+        return "rod" if "rod" in str(args.get("item", args.get("name", ""))).lower() else "unknown"
+
+    def _judge_encounter(self, tool, args, d, before, after, put, res, method=None) -> None:
         led = self.ledger
         src = after if getattr(after, "enemy_party", None) else before
         enemy = list(getattr(src, "enemy_party", None) or [])
@@ -469,17 +500,14 @@ class RulesEngine:
         rules = self.rules
         map_ = [after.map_group, after.map_num] if after is not None else None
         area = self.area_of(map_)
-        if tool == "interact":
-            method = "static"
-        elif tool in ("fish", "find_encounter"):     # the tool says how it found the battle
-            method = str(args.get("rod") or args.get("method") or "land").lower().replace(" ", "_")
-            if method in ("old_rod", "good_rod", "super_rod", "fishing", "fish"):
-                method = "rod"                        # every rod is one fishing method for the rules
-        else:
-            method = "rod" if "rod" in str(args.get("item", args.get("name", ""))).lower() else "unknown"
+        method = method or self._method(tool, args)
         fam = self.families.get(e.species, e.species)
         key = self.area_key(map_, method)
         used = key is not None and key in led.areas_used
+        if self.rules.separate_fishing_surf and area is not None:
+            # an unknown method may be any slot: it is judged against every slot, and once used it blocks every slot
+            used = used or f"{area}:unknown" in led.areas_used or (
+                method == "unknown" and any(k.startswith(f"{area}:") for k in led.areas_used))
         verdict, why, uses = self._verdict(area, used, fam, e.shiny, method)
         data = {"area_id": area, "area_name": (self.areas.get(area) or {}).get("name"), "area_key": key,
                 "method": method, "species": e.species, "species_name": self.species.get(e.species, {}).get("name"),

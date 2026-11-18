@@ -199,7 +199,8 @@ def apply_reach(areas: list[dict], graph, events: list[dict], segments: list[dic
     for a in areas:
         f = [free.map_seg[k] for k in a["maps"] if k in free.map_seg]
         st = [full.map_seg[k] for k in a["maps"] if k in full.map_seg]
-        v, basis = _pick(min(f) if f else None, min(st) if st else None, a["first_segment"])
+        guess = a.get("first_segment_basis") == "none"   # first_segment is then the no-evidence fallback, not levels
+        v, basis = _pick(min(f) if f else None, min(st) if st else None, None if guess else a["first_segment"])
         a["first_segment_reach"], a["segment_basis"] = v, basis
         a.pop("segment_conflict", None)
         c = _conflict(a["first_segment"], v, basis, _gates("land", a["maps"], free, nodes_by_map))
@@ -214,7 +215,7 @@ def apply_reach(areas: list[dict], graph, events: list[dict], segments: list[dic
             for method, info in container.items():
                 v, basis = _pick(_method_seg(method, keys, free, nodes_by_map, rod_item),
                                  _method_seg(method, keys, full, nodes_by_map, rod_item),
-                                 info.get("available_from_segment"))
+                                 None if guess else info.get("available_from_segment"))
                 info["opens_segment_reach"] = v
                 info["opens_basis"] = basis
                 info.pop("segment_conflict", None)

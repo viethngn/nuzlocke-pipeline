@@ -420,10 +420,12 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
                     edges.add(nid(li), nid(lb), "gate", "current", (x, y), s.key)
 
         # surf: shore tiles between land and water regions. The game offers Surf, and lets the surfer off, only at
-        # player elevation 3: elevation-3 land, or 0/15 that keeps it (IsPlayerFacingSurfableFishableWater,
-        # CanStopSurfing).
+        # player elevation 3 with a mismatch: elevation-3 land, or 15 that keeps it (IsPlayerFacingSurfableFishableWater,
+        # CanStopSurfing). A 0 tile sets the elevation to 0, which never mismatches: no Surf from it, but a surfer
+        # moves onto it (still surfing), e.g. an underwater warp hole.
         for (x, y), li in sorted(r.label.items(), key=lambda kv: (kv[0][1], kv[0][0])):
-            if r.regions[li]["kind"] != "land" or r.world.tile(x, y)[2] not in (0, 3, 15):
+            elev = r.world.tile(x, y)[2]
+            if r.regions[li]["kind"] != "land" or elev not in (0, 3, 15):
                 continue
             for dx, dy, bname in _DIRS.values():
                 b = (x + dx, y + dy)
@@ -432,7 +434,8 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
                     continue
                 if B.directionally_blocked(r.beh(x, y), r.beh(*b), bname):
                     continue
-                edges.add(nid(li), nid(lb), "gate", "surf", (x, y), s.key)
+                if elev != 0:
+                    edges.add(nid(li), nid(lb), "gate", "surf", (x, y), s.key)
                 if r.step_ok(b, _OPP[bname]):
                     edges.add(nid(lb), nid(li), "gate", None, b, s.key)
 

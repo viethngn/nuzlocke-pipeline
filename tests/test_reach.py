@@ -168,3 +168,16 @@ def test_segment_conflict_when_reach_is_two_later_through_a_gate():
     assert "segment_conflict" not in by["isle"]                          # 5 vs 4: less than 2 apart
     assert "segment_conflict" not in by["cave"]                          # 1 vs 0
     assert "segment_conflict" not in by["town"]
+
+
+def test_area_with_no_level_evidence_keeps_the_story_segment():
+    """first_segment_basis "none": first_segment is the no-evidence fallback (the last segment), not a level estimate,
+    so the story pass's segment stands (area and methods)."""
+    g, ev = world()
+    g.nodes.append(node("1.8:0"))
+    g.edges.append(edge("1.0:0", "1.8:0", "script_warp", "story"))
+    a = area("harbor", ["1.8"], level_seg=7, methods=["land"])
+    a["first_segment_basis"], a["first_segment_level"] = "none", None
+    apply_reach([a], g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5})
+    assert (a["first_segment_reach"], a["segment_basis"]) == (0, "reach+levels")
+    assert a["encounters"]["land"]["opens_segment_reach"] == 0
