@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 CAST_TYPES = ("battle_start", "turn", "catch", "gift", "nickname", "level_up", "move_learned", "evolution", "ko", "faint", "death",
-              "pc_deposit", "pc_withdraw", "pc_move", "party_change")
+              "pc_deposit", "pc_withdraw", "pc_move", "party_change", "tm_taught")
 NATURES = ["Hardy", "Lonely", "Brave", "Adamant", "Naughty", "Bold", "Docile", "Relaxed", "Impish", "Lax", "Timid",
            "Hasty", "Serious", "Jolly", "Naive", "Modest", "Mild", "Quiet", "Bashful", "Rash", "Calm", "Gentle",
            "Sassy", "Careful", "Quirky"]
@@ -37,8 +37,20 @@ def _status(ev_type, d) -> str:
     return "party"
 
 
-def fold_cast(members: dict, events: list[dict], sprites: dict | None) -> dict:
-    """Apply `events` (in order) to `members` in place; folding the log in pieces equals folding it whole."""
+def fold_cast(members: dict, events: list[dict], sprites: dict | None, move_name=None) -> dict:
+    """Apply `events` (in order) to `members` in place; folding the log in pieces equals folding it whole.
+    `move_name(id) -> str` turns the move ids some events carry (field learns, TMs) into names."""
+
+    def mv_name(v, m):
+        """A move as its name; an id that cannot be named stays as the id's string, and the member says moves unknown."""
+        if not isinstance(v, int):
+            return v
+        try:
+            return str(move_name(v))
+        except Exception:  # noqa: BLE001 - no tables, or an id out of range
+            if m is not None and "moves" not in m["unknown"]:
+                m["unknown"].append("moves")
+            return str(v)
 
     def new(ev, d) -> dict | None:
         k = _key(d.get("personality"))
@@ -53,6 +65,7 @@ def fold_cast(members: dict, events: list[dict], sprites: dict | None) -> dict:
             "status": _status(ev["type"], d), "level": d.get("level"), "moves": list(d.get("moves") or []), "kos": 0,
             "unknown": [*d.get("unknown", []), *(["ball"] if d.get("ball") is None else [])],
             "sprites": _sprites(sprites, sp), "moments": []}
+        m["moves"] = [mv_name(x, m) for x in m["moves"]]
         return m
 
     def moment(m, ev, kind, line):
@@ -103,10 +116,10 @@ def fold_cast(members: dict, events: list[dict], sprites: dict | None) -> dict:
             m["nickname"] = d.get("name")
         elif t == "level_up":
             m["level"] = d.get("level", m["level"])
-        elif t == "move_learned":
-            mv = d.get("learned") or d.get("move")
-            if d.get("forgot") in m["moves"]:
-                m["moves"].remove(d["forgot"])
+        elif t in ("move_learned", "tm_taught"):
+            mv, forgot = mv_name(d.get("learned") or d.get("move"), m), mv_name(d.get("forgot"), m)
+            if forgot in m["moves"]:
+                m["moves"].remove(forgot)
             if mv is not None and mv not in m["moves"]:
                 m["moves"].append(mv)
         elif t == "evolution" and d.get("decision") != "cancel":
@@ -130,19 +143,20 @@ def fold_cast(members: dict, events: list[dict], sprites: dict | None) -> dict:
     return members
 
 
-def build_cast(events: list[dict], sprites: dict | None, run: str | None = None, members: dict | None = None) -> dict:
-    members = fold_cast({} if members is None else members, events, sprites)
+def build_cast(events: list[dict], sprites: dict | None, run: str | None = None, members: dict | None = None,
+               move_name=None) -> dict:
+    members = fold_cast({} if members is None else members, events, sprites, move_name)
     return {"run": run, "updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "members": members}
 
 
-def write_cast(run_dir, events: list[dict], sprites: dict | None, members: dict | None = None) -> Path:
+def write_cast(run_dir, events: list[dict], sprites: dict | None, members: dict | None = None, move_name=None) -> Path:
     """`members`: a fold kept by the caller; `events` are then only the ones it has not seen yet."""
     d = Path(run_dir)
     d.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=d, prefix=".cast-", suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(build_cast(events, sprites, d.name, members), f, indent=1, ensure_ascii=False)
+            json.dump(build_cast(events, sprites, d.name, members, move_name), f, indent=1, ensure_ascii=False)
             f.write("\n")
             f.flush()
             os.fsync(f.fileno())

@@ -304,6 +304,33 @@ def test_check_catch(env):
     assert "trainer" in eng.check("catch", {}, st("battle"))
 
 
+def test_catch_without_a_verdict_judges_the_encounter_now(env):
+    eng, s = make_engine(env), Sink()
+    wild(eng, s)
+    end(eng, s, "caught")                             # route-101 used
+    # a wild battle on the same area whose encounter was never written
+    in_battle = st("battle", (0, 16), PARTY, [mon(501, 30, 3)])
+    assert "rule_check_failed" in eng.check("catch", {}, in_battle)      # no emitter: refuse
+    msg = eng.check("catch", {}, in_battle, s)
+    assert msg and "area_used" in msg
+    enc = s.of("encounter")[-1][1]
+    assert enc["verdict"] == "area_used" and enc["species"] == 30 and eng.ledger.open_encounter["verdict"] == "area_used"
+    # a fresh area: judged, logged, allowed, and the battle end closes it with a catch
+    eng2, s2 = make_engine(env), Sink()
+    assert eng2.check("catch", {}, st("battle", (0, 17), PARTY, [mon(502, 30, 3)]), s2) is None
+    assert s2.of("encounter")[0][1]["verdict"] == "counts"
+    end(eng2, s2, "caught", map_=(0, 17))
+    assert s2.of("catch")[0][1]["species"] == 30
+
+
+def test_catch_without_a_verdict_and_no_readable_area_is_refused(env):
+    eng, s = make_engine(env), Sink()
+    no_map = st("battle", (None, None), PARTY, [mon(501, 30, 3)])
+    assert "area could not be read" in eng.check("catch", {}, no_map, s)
+    assert "could not be read" in eng.check("catch", {}, st("battle", (0, 16), PARTY, None), s)
+    assert not s.calls
+
+
 def test_check_dupe(env):
     eng, s = make_engine(env), Sink()
     wild(eng, s, species=1)

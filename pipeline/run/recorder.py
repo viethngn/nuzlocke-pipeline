@@ -11,9 +11,11 @@ import json
 import re
 from pathlib import Path
 
+from pipeline.nuzlocke.engine import _mons, party_whole
 from pipeline.run.cast import CAST_TYPES, write_cast
 from pipeline.run.events import EventLog
 from pipeline.run.state import snapshot_from, write_state
+from pipeline.battle.actor import LOST_PATTERNS
 from pipeline.battle.screen import read_screen
 from pipeline.state.reader import read_state
 
@@ -243,7 +245,7 @@ class Recorder:
                 self._cast_members = {}
             if evs:
                 self._cast_id = evs[-1]["id"]
-            write_cast(self.run.dir, evs, self._sprites, self._cast_members)
+            write_cast(self.run.dir, evs, self._sprites, self._cast_members, lambda i: self.tables.move(i).name)
         except BaseException:
             self._cast_members = None  # the fold may be half applied: next time rebuild from disk
             raise
@@ -316,7 +318,14 @@ class Recorder:
                 nuz = None
         write_state(self.run.dir, snapshot_from(state, self.profile, self.tables, self.extracted, goal, last_id,
                                                 nuzlocke=nuz, extra=self._lookup_blocks(state),
-                                                rules=getattr(self.engine, "rules", None)))
+                                                rules=getattr(self.engine, "rules", None),
+                                                battles=self._trainer_battles()))
+
+    def _trainer_battles(self):
+        try:
+            return self.engine.ledger.trainer_battles if self.engine is not None else None
+        except Exception:  # noqa: BLE001 - no evidence: the cap past the last badge is then unknown
+            return None
 
     def _lookup_blocks(self, state) -> dict:
         """state.json `bag`, `team` and `pc`: a block that cannot be read keeps its previous value, and nothing
@@ -370,7 +379,8 @@ class Recorder:
         refusal = None
         if self.engine is not None:
             try:
-                refusal = self.engine.check(tool, args, before)
+                refusal = self.engine.check(tool, args, before,
+                                            lambda t, d, **k: self.emit(t, d, source="rules", ids=ids, **k))
             except Exception as e:  # noqa: BLE001 - fail closed: rules that cannot be evaluated are not enforced by running
                 err = f"{type(e).__name__}: {e}"
                 refusal = f"rule_check_failed: the rules could not be checked ({err}); nothing was pressed"
@@ -635,13 +645,17 @@ class Recorder:
         field = ("overworld", "dialogue")
         if not (after.mode in field or (before.mode in field and after.mode == "battle")):
             return False
-        party = [m for m in getattr(after, "party", None) or [] if hasattr(m, "hp")]
+        party = _mons(after)
         bd = self._battle_data or {}
         known = {m.get("personality") for m in bd.get("party") or []}
-        if party and all(m.hp <= 0 for m in party):
+        # an unreadable slot (now, or at the start) may be alive or be the "new" mon: lost/caught need the whole party
+        whole = party_whole(after) and not bd.get("party_unreadable")
+        if whole and party and all(m.hp <= 0 for m in party):
             outcome = "lost"
-        elif any(getattr(m, "personality", None) not in known for m in party) and known:
+        elif whole and any(m.personality not in known for m in party) and known:
             outcome = "caught"
+        elif any(p in self._last_text().lower() for p in LOST_PATTERNS):
+            outcome = "lost"
         elif "got away safely" in self._last_text().lower():
             outcome = "ran"
         elif self._kos and (bd.get("kind") == "wild" or (bd.get("opponent") and self._kos >= len(bd["opponent"]))
@@ -712,6 +726,8 @@ class Recorder:
                      if hasattr(m, "species")] or enemy
         bkind, trainer = self._battle_kind(out)
         data = {"kind": bkind, "opponent": enemy, "party": party}
+        if before is not None and not party_whole(before):
+            data["party_unreadable"] = True
         if trainer:
             data["trainer"] = trainer
         if late:

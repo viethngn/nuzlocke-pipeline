@@ -20,6 +20,9 @@ class RunLedger:
         self.badges = 0
         self.battle_kind: str | None = None          # kind of the battle in progress
         self.open_encounter: dict | None = None      # the encounter event's data plus its id
+        self._trainer: str | None = None             # the trainer text of the battle in progress
+        # (badges, trainer text or None, outcome) of each trainer battle's end: the evidence past the last badge
+        self.trainer_battles: list[tuple[int, str | None, str | None]] = []
 
     @classmethod
     def from_events(cls, events: Iterable[dict], area_of_map=None, families=None) -> "RunLedger":
@@ -39,7 +42,10 @@ class RunLedger:
         t, d = ev.get("type"), ev.get("data") or {}
         if t == "battle_start":
             self.battle_kind = d.get("kind")
+            self._trainer = d.get("trainer")
         elif t == "battle_end":
+            if self.battle_kind == "trainer":
+                self.trainer_battles.append((self.badges, self._trainer, d.get("outcome")))
             self.battle_kind = None
             self.open_encounter = None
         elif t == "encounter":

@@ -1,0 +1,85 @@
+"""Past the last badge the segment (cap, next boss) moves by the run's won league battles. Fixture: the segments and
+segment bosses of seaglass's bosses.json (teams cut to one Pokémon)."""
+import json
+import shutil
+from pathlib import Path
+from types import SimpleNamespace as NS
+
+import pytest
+
+from pipeline.nuzlocke import lookups as L
+from pipeline.nuzlocke.engine import RulesEngine
+from pipeline.nuzlocke.ledger import RunLedger
+from pipeline.nuzlocke.rules import Rules, level_cap, load_rules, segment_index
+
+FIX = Path(__file__).parent / "fixtures" / "bosses_seaglass_league.json"
+
+
+@pytest.fixture
+def ex(tmp_path):
+    shutil.copy(FIX, tmp_path / "bosses.json")
+    return L.Extracted(tmp_path)
+
+
+def led_with(*battles):
+    """battles: (trainer text, outcome) of trainer battles fought with 8 badges."""
+    led = RunLedger()
+    led.apply({"type": "badge", "data": {"badge": 8}})
+    for t, o in battles:
+        led.apply({"type": "battle_start", "data": {"kind": "trainer", **({"trainer": t} if t else {})}})
+        led.apply({"type": "battle_end", "data": {"outcome": o}})
+    return led
+
+
+def test_segment_moves_through_the_league_by_won_battles(ex):
+    segs, bosses = ex.segments, ex.bosses
+    cap = lambda led: level_cap(segs, Rules(), 8, bosses, led.trainer_battles)  # noqa: E731
+    assert level_cap(segs, Rules(), 7, bosses, None) == 46          # below the last badge: no evidence needed
+    assert cap(led_with()) == 49
+    assert cap(led_with(("ELITE FOUR SIDNEY", "won"))) == 51
+    four = [("ELITE FOUR SIDNEY", "won"), ("ELITE FOUR PHOEBE", "won"), ("ELITE FOUR GLACIA", "won"),
+            ("ELITE FOUR DRAKE", "won")]
+    assert cap(led_with(*four)) == 58
+    assert cap(led_with(*four, ("CHAMPION WALLACE", "won"))) == 58
+    # a loss sends the run back to Sidney
+    assert cap(led_with(("ELITE FOUR SIDNEY", "won"), ("ELITE FOUR PHOEBE", "lost"))) == 49
+    # a trainer battle at 8 badges whose name was not read, or whose outcome is unknown: unknown, not Sidney
+    assert cap(led_with((None, "won"))) is None
+    assert cap(led_with(("ELITE FOUR SIDNEY", "unknown"))) is None
+    assert cap(led_with(("ELITE FOUR SIDNEY", "won"), ("ELITE FOUR PHOEBE", "won"), (None, "won"))) is None
+    # no run evidence at all past the last badge: unknown
+    assert segment_index(segs, 8, bosses, None) is None
+    # the badge count still rules below the last badge, and a wild battle never counts
+    led = led_with()
+    led.apply({"type": "battle_start", "data": {"kind": "wild"}})
+    led.apply({"type": "battle_end", "data": {"outcome": "won"}})
+    assert cap(led) == 49
+
+
+def test_next_boss_in_the_league(ex):
+    out = L.next_boss(ex, led_with(("ELITE FOUR SIDNEY", "won")), NS(badges=list(range(1, 9))), Rules())
+    assert out["segment"] == "elite-four-2" and out["boss"]["name"] == "Phoebe" and out["cap"] == 51
+    unsure = L.next_boss(ex, led_with((None, "won")), NS(badges=list(range(1, 9))), Rules())
+    assert unsure["segment"] is None and unsure["cap"] is None and "boss" not in unsure and "segment" in unsure["unknown"]
+    off = L.next_boss(ex, led_with(), NS(badges=[1]), Rules(level_cap_enabled=False))
+    assert off["segment"] == "badge-2" and off["cap"] is None
+
+
+def test_next_boss_with_unreadable_badges_says_unknown(ex):
+    out = L.next_boss(ex, led_with(), NS(badges=None), Rules())
+    assert out["badges"] is None and out["cap"] is None and "badges" in out["unknown"] and "boss" not in out
+    assert L.next_boss(ex)["assumed_badges"] == 0          # no run and no emulator: the documented 0-badge guess
+
+
+def test_engine_cap_follows_the_log(tmp_path):
+    ext = tmp_path / "ext"
+    ext.mkdir()
+    shutil.copy(FIX, ext / "bosses.json")
+    run = tmp_path / "run"
+    run.mkdir()
+    evs = [{"id": "e1", "type": "badge", "data": {"badge": 8}},
+           {"id": "e2", "type": "battle_start", "data": {"kind": "trainer", "trainer": "ELITE FOUR SIDNEY"}},
+           {"id": "e3", "type": "battle_end", "data": {"outcome": "won"}}]
+    (run / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in evs))
+    eng = RulesEngine(run, load_rules(run), ext)
+    assert eng.cap(8) == 51

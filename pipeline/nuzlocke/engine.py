@@ -41,13 +41,19 @@ def _mons(state) -> list:
     return [m for m in getattr(state, "party", None) or [] if hasattr(m, "hp") and hasattr(m, "personality")]
 
 
+def party_whole(state) -> bool:
+    """Every party slot read: an unreadable slot may be alive, so nothing that needs the whole party is decided without it."""
+    return len(_mons(state)) == len(getattr(state, "party", None) or [])
+
+
 class RulesEngine:
     def __init__(self, run_dir, rules: Rules, extracted_dir):
         self.run_dir, self.rules, self.extracted_dir = Path(run_dir), rules, Path(extracted_dir)
         areas = (_load(self.extracted_dir / "areas.json") or {}).get("areas") or []
         self.areas = {a["id"]: a for a in areas}
         self.map_area = {m: a["id"] for a in areas for m in a.get("maps") or []}
-        self.segments = (_load(self.extracted_dir / "bosses.json") or {}).get("segments") or []
+        bosses = _load(self.extracted_dir / "bosses.json") or {}
+        self.segments, self.bosses = bosses.get("segments") or [], bosses.get("bosses") or []
         species = _load(self.extracted_dir / "species.json") or {}
         self.species = {int(k): v for k, v in species.items()}
         self.families = self._families()
@@ -92,7 +98,7 @@ class RulesEngine:
         return self._ledger
 
     def cap(self, badges: int | None) -> int | None:
-        return level_cap(self.segments, self.rules, badges)
+        return level_cap(self.segments, self.rules, badges, self.bosses, self.ledger.trainer_battles)
 
     def _name(self, m) -> str:
         sp = self.species.get(getattr(m, "species", None), {})
@@ -104,7 +110,27 @@ class RulesEngine:
         self._whiteout_open = False
 
     # -- before a tool --------------------------------------------------------------------------
-    def check(self, tool: str, args: dict, state) -> str | None:
+    def _judge_now(self, args, state, emit) -> dict | str:
+        """A wild battle with no encounter verdict (its battle_start call failed, or the enemy was not loaded yet):
+        judge it now from the current area, through the same path as a normal encounter, and log it. A refusal
+        string when that cannot be done: the rules fail closed."""
+        no = "rule_check_failed: no encounter verdict for this battle and "
+        if emit is None:
+            return no + "no way to log one; nothing was pressed"
+        if state is None or getattr(state, "map_group", None) is None or getattr(state, "map_num", None) is None:
+            return no + "the current area could not be read; nothing was pressed"
+        if not getattr(state, "enemy_party", None):
+            return no + "the wild Pokémon could not be read; nothing was pressed"
+
+        def put(type_, data, *, state=None, shot=False, milestone=None) -> str:
+            eid = emit(type_, data, state=state, shot=shot, milestone=milestone)
+            self.ledger.apply({"id": eid, "type": type_, "data": data})
+            return eid
+        self._judge_encounter("catch", args, {"kind": self.ledger.battle_kind}, None, state, put, {})
+        return self.ledger.open_encounter or (no + "this is not a wild battle; nothing was pressed")
+
+    def check(self, tool: str, args: dict, state, emit=None) -> str | None:
+        """`emit(type, data, **k) -> event id`: lets a check log the verdict it had to judge late (see _judge_now)."""
         led = self.ledger
         if tool not in PLAY_TOOLS:
             return None
@@ -160,7 +186,11 @@ class RulesEngine:
             if led.battle_kind == "trainer":
                 return "rule_blocked: you cannot catch a trainer's Pokémon"
             oe = led.open_encounter
-            if oe and oe.get("verdict") not in CATCHABLE:
+            if oe is None:
+                oe = self._judge_now(args, state, emit)
+                if isinstance(oe, str):
+                    return oe
+            if oe.get("verdict") not in CATCHABLE:
                 return f"rule_blocked: {oe.get('verdict')}: {oe.get('why')}"
         return None
 
@@ -197,8 +227,7 @@ class RulesEngine:
 
         # deaths, white-out, run end
         party = _mons(after)
-        # an unreadable slot may be alive: nothing that needs the whole party is decided from this read
-        whole = len(party) == len(getattr(after, "party", None) or [])
+        whole = party_whole(after)
         lost_battle = any(e.get("type") == "battle_end" and (e.get("data") or {}).get("outcome") == "lost"
                           for e in events or [])
         # a battle that ended in this call: a mon that was at 0 HP when the call began may already be healed
@@ -425,6 +454,10 @@ class RulesEngine:
             if m.personality in led.dead and m.hp > 0:
                 put("rule_note", {"note": "dead_pokemon_used", "personality": m.personality,
                                   "species": m.species}, state=after)
+        self._judge_encounter(tool, args, d, before, after, put, res)
+
+    def _judge_encounter(self, tool, args, d, before, after, put, res) -> None:
+        led = self.ledger
         src = after if getattr(after, "enemy_party", None) else before
         enemy = list(getattr(src, "enemy_party", None) or [])
         kind = d.get("kind")
