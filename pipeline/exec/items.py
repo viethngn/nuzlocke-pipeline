@@ -403,6 +403,20 @@ class ItemsMixin:
                     raise MenuError("menu_desync", "the forget-move screen did not open")
                 d.c.advance(60)
             before_all = {m.personality: list(m.moves) for m in self._state().party if hasattr(m, "moves")}
+
+            def learned() -> dict:
+                """The party diff against before_all: the moves and the move_learned events (none while RAM is unchanged)."""
+                learner, before, after = None, [], []
+                for i, m in enumerate(self._state().party):
+                    old = before_all.get(getattr(m, "personality", None))
+                    if old is not None and any(x and x not in old for x in m.moves):
+                        learner, before, after = (i, m), old, m.moves
+                        break
+                new = [m for m in after if m and m not in before]
+                events = [{"type": "move_learned", "move": m, "slot": learner[0] + 1, "personality": learner[1].personality,
+                           "forgot": next((b for b in before if b not in after), None)} for m in new]
+                return {"moves": {"before": before, "after": list(after)}, "learned": bool(new), "new_events": events}
+
             d.move_cursor("gMoveForgetCursor", forget, "forget screen cursor")
             if d.c.read(d._addr("gMoveForgetCursor"), 1)[0] != forget:
                 raise MenuError("menu_desync", "the forget cursor is not on the chosen move")
@@ -412,20 +426,12 @@ class ItemsMixin:
                     break
                 msg = d.message()
                 if not any(w in msg for w in LEARN_TEXTS):
-                    return res("interrupted", "unexpected_text", f"after the forget press the screen shows {msg!r}, not the learn texts; nothing more pressed")
+                    return res("interrupted", "unexpected_text", f"after the forget press the screen shows {msg!r}, not the learn texts; nothing more pressed",
+                               **learned())
                 d.tap("A", 60)
             if not d.back_to_overworld():
                 return res("failed", "not_closed", "the move was replaced, but the menus did not close with B")
-            learner, before, after = None, [], []
-            for i, m in enumerate(self._state().party):
-                old = before_all.get(getattr(m, "personality", None))
-                if old is not None and any(x and x not in old for x in m.moves):
-                    learner, before, after = (i, m), old, m.moves
-                    break
-            new = [m for m in after if m and m not in before]
-            events = [{"type": "move_learned", "move": m, "slot": learner[0] + 1, "personality": learner[1].personality,
-                       "forgot": next((b for b in before if b not in after), None)} for m in new]
-            return res("done", "replaced", moves={"before": before, "after": list(after)}, learned=bool(new), new_events=events)
+            return res("done", "replaced", **learned())
         except MenuError as e:
             back = d.back_to_overworld() if d.presses > p0 else True
             return res("interrupted", e.reason, e.hint + ("" if back else " (could not close the menus with B)"))

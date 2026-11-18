@@ -438,7 +438,7 @@ class Recorder:
 
     def _refuse(self, tool, args, refusal, before, gid, ids, err) -> dict:
         head, _, rest = refusal.partition(":")
-        if head.strip() in ("run_over", "rule_blocked", "rule_check_failed"):
+        if head.strip() in ("run_over", "rule_blocked", "rule_check_failed", "cap_unknown"):
             reason, hint = head.strip(), rest.strip()
         else:
             reason, hint = "rule_blocked", refusal
@@ -550,11 +550,13 @@ class Recorder:
         if tool in PC_TOOLS and isinstance(out.get("pc_event"), dict):
             ev = dict(out["pc_event"])
             self._emit(ev.pop("type"), ev, after, ids=ids)
-        if tool in BATTLE_TOOLS and out.get("status") in ("done", "interrupted"):
+        hits = next((e["hits"] for e in out.get("new_events") or [] if e.get("type") == "hits"), [])
+        # a failed call that drained hits (bridge_error) writes them here: they are not handed out again
+        if tool in BATTLE_TOOLS and (out.get("status") in ("done", "interrupted") or hits):
             self._emit("turn", {"tool": tool, "action": args.get("action", {k: v for k, v in args.items() if k != "reason"}),
                                 "preview": self._preview, "text": out.get("hint") or out.get("text"),
                                 "status": out.get("status"), "reason": out.get("reason"), "active": out.get("active"),
-                                "hits": next((e["hits"] for e in out.get("new_events") or [] if e.get("type") == "hits"), [])}
+                                "hits": hits}
                        | ({"retried": True} if out.get("retried") else {})
                        | ({"preview_after": out["state_summary"]} if out.get("reason") == "turn"
                           and isinstance(out.get("state_summary"), dict) else {}), after, ids=ids)
