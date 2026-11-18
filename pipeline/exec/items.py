@@ -477,18 +477,26 @@ class ItemsMixin:
                     for i, (p, sp) in enumerate(species0)
                     if (m := self._at(party, i, p)) is not None and getattr(m, "species", None) != sp]
 
-        def finish(reason: str, what: str, new_events: list, **kw) -> dict:
-            """Close the menus. A Rare Candy's learn can go on into its evolution (party_menu.c Task_TryLearningNextMove
-            -> PartyMenuTryEvolution): let it through like use_item does (allow_evolution's default; learn_move has no
-            such input) and hand its learn-move question to the battle actor."""
+        def finish(reason: str, what: str, learned) -> dict:
+            """Close the menus, then read ``learned()`` (the move diff): the game writes the move only after the
+            "1, 2, and... Poof!" pages on the party menu are pressed (party_menu.c Task_PartyMenuReplaceMove), and
+            closing the menus is what presses them. A Rare Candy's learn can go on into its evolution (party_menu.c
+            Task_TryLearningNextMove -> PartyMenuTryEvolution): let it through like use_item does (allow_evolution's
+            default; learn_move has no such input) and hand its learn-move question to the battle actor."""
             who = lambda: next((e["personality"] for e in evolutions()), -1)   # noqa: E731
             try:
                 hand, extra, steps = self._scenes_handed(d, True, [], who)
             except MenuError as e:
+                got = learned()
                 return res("failed", "not_closed", f"{what}, but the menus did not close: {e.hint}",
-                           new_events=new_events + evolutions(), **kw)
-            out = res("interrupted" if hand else "done", hand[0] if hand else reason,
-                      new_events=new_events + evolutions(), **{"hint": what, **kw, **extra})
+                           new_events=got.pop("new_events") + evolutions(), **got)
+            got = learned()
+            if not hand and reason == "replaced" and not got["learned"]:
+                status, reason, what = "failed", "not_verified", ("pressed the forget A and the result pages and closed "
+                                                                  "the menus, but no party Pokémon's moves changed: check `team`")
+            else:
+                status, reason = ("interrupted", hand[0]) if hand else ("done", reason)
+            out = res(status, reason, new_events=got.pop("new_events") + evolutions(), **{"hint": what, **got, **extra})
             out["steps"] += steps
             return out
 
@@ -524,7 +532,7 @@ class ItemsMixin:
                 if not d.wait(d.yes_no, 12) or d.sel_cursor() != 0:
                     raise MenuError("menu_desync", "'Stop trying to teach' is not open with the cursor on YES")
                 d.tap("A", 90)
-                return finish("skipped", "did not learn the move", [], learned=False)
+                return finish("skipped", "did not learn the move", lambda: {"learned": False, "new_events": []})
             if not on_forget:
                 if d.sel_cursor() != 0:
                     raise MenuError("menu_desync", "the YES/NO cursor is not on YES")
@@ -571,8 +579,7 @@ class ItemsMixin:
                     return res("interrupted", "unexpected_text", f"after the forget press the screen shows {msg!r}, not the learn texts; nothing more pressed",
                                **learned())
                 d.tap("A", 60)
-            got = learned()
-            return finish("replaced", "the move was replaced", got.pop("new_events"), **got)
+            return finish("replaced", "the move was replaced", learned)
         except MenuError as e:
             back = d.back_to_overworld() if d.presses > p0 else True
             return res("interrupted", e.reason, e.hint + ("" if back else " (could not close the menus with B)"))

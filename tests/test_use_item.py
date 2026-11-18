@@ -202,11 +202,14 @@ class UseGame(Game):
 
     def field_learn(self, k):
         """The party menu after its learn question: A on "Which move...?" opens the forget screen; A or B turns the
-        result pages; the last one tries the next move, then the evolution (party_menu.c PartyMenuTryEvolution)."""
+        result pages; the last one tries the next move, then the evolution (party_menu.c PartyMenuTryEvolution).
+        The move is written only once the Poof text's last page ("And...") is pressed (Task_PartyMenuReplaceMove)."""
         if self.fq == "which" and k == "A":
             self.screen, self.fcur = "forget", 0
         elif self.fq == "texts" and k in ("A", "B"):
-            nxt = {"poof": "M0 forgot Tackle.", "forgot": "And... M0 learned Fire Punch!"}
+            if self.msg == "And...":
+                self.party[self.pcur]["moves"][self.fslot] = 7
+            nxt = {"poof": "M0 forgot Tackle.", "forgot": "And...", "and...": "M0 learned Fire Punch!"}
             self.msg = next((v for w, v in nxt.items() if w in self.msg.lower()), None)
             if self.msg is None:
                 self.fq = None
@@ -273,7 +276,7 @@ class UseGame(Game):
 
     def on_forget(self, k):                                  # the forget-move screen: 4 moves + the new one
         if self.fq and k == "A" and self.fcur < 4:           # the party menu's: back to it with the result pages
-            self.party[self.pcur]["moves"][self.fcur] = 7
+            self.fslot = self.fcur
             self.screen, self.msg, self.fq = "puse", "1, 2, and... ... ... Poof!", "texts"
         elif k in ("Down", "Up"):
             self.fcur = max(0, min(4, self.fcur + (1 if k == "Down" else -1)))
@@ -536,6 +539,9 @@ def test_rare_candy_learn_then_evolution_is_played_and_logged(monkeypatch):
         assert [e for e in r["new_events"] if e["type"] == "evolution"] == [
             {"type": "evolution", "from": 255, "to": 256, "slot": 1, "personality": 0x1000}], r
         assert g.party[0]["moves"] == ([7, 45, 10, 22] if forget == 0 else [33, 45, 10, 22])
+        assert r["learned"] is (forget == 0)
+        assert [e for e in r["new_events"] if e["type"] == "move_learned"] == ([
+            {"type": "move_learned", "move": 7, "slot": 1, "personality": 0x1000, "forgot": 33}] if forget == 0 else [])
 
 
 def test_rare_candy_learn_then_evolution_that_learns_hands_its_question_to_learn_move(monkeypatch):

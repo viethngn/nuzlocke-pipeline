@@ -135,6 +135,7 @@ class PagedDrv(Drv):
     def __init__(self, ex, msg=Q):
         super().__init__(ex, [])
         self.msg, self.page, self.t, self.st, self.fcur, self.turns = msg, 0, 0, "question", 0, 0
+        self.learns = True
         self.c = NS(read=lambda a, n: bytes([self.fcur if self.st == "forget" else 0]), advance=self._adv)
 
     def _adv(self, n):
@@ -150,8 +151,8 @@ class PagedDrv(Drv):
     def move_cursor(self, sym, target, what):
         self.fcur = target
 
-    def screen(self):
-        return {"forget": "other", "texts": "other", "done": "overworld"}.get(self.st, "party_menu")
+    def screen(self):     # the Poof pages print on the party menu (Task_ReturnToPartyMenuWhileLearningMove)
+        return {"forget": "other", "done": "overworld"}.get(self.st, "party_menu")
 
     def message(self):
         return self.texts[0] if self.st == "texts" else self.msg
@@ -178,12 +179,12 @@ class PagedDrv(Drv):
         elif self.st == "which":
             self.st = "forget"
         elif self.st == "forget":
-            self.st, self.texts = "texts", ["1, 2 and... poof!", "m0 forgot x.", "m0 learned y!"]
+            self.st, self.texts = "texts", ["1, 2 and... poof!", "m0 forgot x.", "and...", "m0 learned y!"]
         elif self.st == "texts":
-            self.texts.pop(0)
+            if self.texts.pop(0) == "and..." and self.learns:   # SetMonMoveSlot only after the Poof text's last page
+                self.ex.party[0].moves = [1, 2, 9, 4]   # slot 1 learned move 9 in place of move 3
             if not self.texts:
                 self.st = "done"
-                self.ex.party[0].moves = [1, 2, 9, 4]   # slot 1 learned move 9 in place of move 3
         elif self.st == "stop":
             self.st = "done"
 
@@ -197,6 +198,17 @@ def test_handover_on_page_one_turns_two_pages_then_replaces():
     assert r["status"] == "done" and r["reason"] == "replaced" and r["learned"], r
     assert d.turns == 2 and ex.party[0].moves == [1, 2, 9, 4]
     assert r["new_events"][0]["forgot"] == 3
+    assert d.log[-4:] == ["B"] * 4              # the four result pages, turned by _scenes after reading each
+
+
+def test_replace_that_changes_no_move_is_not_reported_done():
+    """The pages go by but RAM shows no new move: the result says so instead of done/replaced with learned=False."""
+    ex = Ex([])
+    ex._menus_cache = d = PagedDrv(ex)
+    d.learns = False
+    r = ex.field_learn_move(2)
+    assert r["status"] == "failed" and r["reason"] == "not_verified" and not r["learned"] and r["new_events"] == [], r
+    assert "team" in r["hint"]
 
 
 def test_handover_on_page_one_declines_at_the_yes_no():
