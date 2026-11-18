@@ -3,8 +3,8 @@ from types import SimpleNamespace as NS
 import pytest
 
 from pipeline.battle.mechanics import rules_for
-from pipeline.battle.preview import (battle_preview, evo_method_names, calc_stats, evolution_packet, move_learn_packet,
-                                     to_calc_move, to_calc_pokemon, type_chart_patch)
+from pipeline.battle.preview import (battle_preview, calc_stats, evolution_packet, infer_evs,
+                                     move_learn_packet, to_calc_move, to_calc_pokemon, type_chart_patch)
 from pipeline.battle.state import BattleMon, BattleState
 from pipeline.calc.service import CalcService
 from pipeline.rom.tables import GEN9_TYPE_CHART, Move, Species, TYPE_NAMES
@@ -379,8 +379,6 @@ def test_on_evolution_labelled_not_level_zero():
 
 
 def test_evolution_method_names():
-    names = evo_method_names()
-    assert names[4] == "EVO_LEVEL" and names[11] == "EVO_LEVEL_SILCOON" and names[12] == "EVO_LEVEL_CASCOON"
     pk = move_learn_packet(bmon(1, moves=(1,), level=8), 6, T, R9)
     assert pk["upcoming"]["evolutions"][0]["method"] == "EVO_LEVEL"
 
@@ -391,3 +389,13 @@ def test_preview_shows_nonzero_boosts_only():
     p = battle_preview(state(bmon(1, boosts={"spe": 2, "eva": -1}), bmon(2)), T, FakeCalc())
     assert p["boosts"] == {"you": {"spe": 2, "eva": -1}}
     assert battle_preview(state(bmon(1), bmon(2)), T, FakeCalc())["boosts"] == {}
+
+
+def test_foe_shedinja_hp_1_needs_no_ev_note():
+    base = {"hp": 1, "atk": 90, "def": 45, "spe": 40, "spa": 30, "spd": 30}
+    ivs = {k: 31 for k in base}
+    stats = calc_stats(base, 25, ivs, {}, "Hardy")
+    assert stats["hp"] == 1
+    foe = NS(species_id=292, level=25, ivs=ivs, nature="Hardy", max_hp=1,
+             stats={k: v for k, v in stats.items() if k != "hp"})
+    assert infer_evs(foe, NS(species=lambda i: NS(base=base))) == (None, None)

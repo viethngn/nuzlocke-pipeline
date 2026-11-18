@@ -23,7 +23,9 @@ from pipeline.battle.preview_conditions import (bench_options, calc_field, condi
                                                 row_adjust)
 from pipeline.battle.state import NATURES
 from pipeline.calc.service import CalcError
+from pipeline.rom.evo_methods import EVO_METHODS
 from pipeline.rom.tables import CATEGORIES, TYPE_NAMES
+from pipeline.state.storage import calc_stats as storage_calc_stats
 
 NAMES_JSON = Path(__file__).resolve().parent.parent / "calc" / "calc_names.json"
 STAT_KEYS = ("hp", "atk", "def", "spe", "spa", "spd")
@@ -56,27 +58,11 @@ def calc_name(kind: str, name: str, known: dict | None = None) -> str | None:
 
 # -- stats ---------------------------------------------------------------------------------------
 
-def nature_mult(nature: str, stat: str) -> float:
-    if nature not in NATURES:
-        return 1.0
-    i = NATURES.index(nature)
-    plus, minus = divmod(i, 5)
-    order = ("atk", "def", "spe", "spa", "spd")
-    if plus == minus:
-        return 1.0
-    return 1.1 if order[plus] == stat else 0.9 if order[minus] == stat else 1.0
-
-
 def calc_stats(base: dict, level: int, ivs: dict, evs: dict, nature: str) -> dict:
-    """Gen 3+ stat formula; reproduces RAM stats from base, IV, EV and nature."""
-    out = {}
-    for k in STAT_KEYS:
-        core = (2 * base[k] + ivs.get(k, 0) + evs.get(k, 0) // 4) * level // 100
-        if k == "hp":
-            out[k] = core + level + 10
-        else:
-            out[k] = int((core + 5) * nature_mult(nature, k))
-    return out
+    """storage.calc_stats for a nature name (unknown = neutral) and IV/EV dicts that may omit stats (= 0)."""
+    zero = dict.fromkeys(STAT_KEYS, 0)
+    return storage_calc_stats(base, {**zero, **ivs}, {**zero, **evs}, level,
+                              NATURES.index(nature) if nature in NATURES else 0)
 
 
 def _stat_diffs(mon, spec_ivs, evs, tables, nature) -> dict:
@@ -395,13 +381,6 @@ _SETUP_NAMES = {"EFFECT_BELLY_DRUM", "EFFECT_BULK_UP", "EFFECT_CALM_MIND", "EFFE
                 "EFFECT_GEOMANCY", "EFFECT_NO_RETREAT", "EFFECT_ATTACK_SPATK_UP",
                 "EFFECT_ATTACK_ACCURACY_UP", "EFFECT_CURSE", "EFFECT_SPECIAL_ATTACK_UP_3",
                 "EFFECT_DEFENSE_UP_3"}
-EVO_METHODS_JSON = Path(__file__).resolve().parent.parent / "rom" / "data" / "expansion_1_9_3_evolution_methods.json"
-
-
-@lru_cache(maxsize=1)
-def evo_method_names() -> dict[int, str]:
-    """{method id: 'EVO_LEVEL', ...} from the vendored expansion 1.9.3 #defines."""
-    return {v: k for k, v in json.loads(EVO_METHODS_JSON.read_text())["methods"].items()}
 _RANK = {"immune": 0, "resisted": 1, "neutral": 2, "super_effective": 3}
 
 
@@ -472,7 +451,7 @@ def _is_setup(m) -> bool:
 
 
 def _evo_text(e: dict, tables) -> dict:
-    const = evo_method_names().get(e["method"], f"EVO_{e['method']}")
+    const = f"EVO_{EVO_METHODS.get(e['method'], e['method'])}"
     out = {"to": tables.species(e["target"]).name, "method": const, "param": e["param"]}
     if const.startswith("EVO_LEVEL") or const == "EVO_LEVEL":
         out["level"] = e["param"]

@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 
 from pipeline import paths
+from pipeline.battle.catch import BAG_SYMBOLS
 from pipeline.rom.profile import load_profile
 
 CORE = ["symbol:gSaveBlock1Ptr", "symbol:sb1.pos", "symbol:sb1.location", "symbol:gPlayerParty",
@@ -81,9 +82,8 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
                                                "symbol:sMenu", "symbol:gWindows", "layout:PartyMenuInternal",
                                                "layout:FieldMenus"]),      # the optional ones: {"switch": n}
     "answer_prompt": (CORE + BATTLE, CORE_OPT),
-    "catch": (CORE + BATTLE + ["symbol:sb1.bagPokeBalls", "symbol:sb2.encryptionKey", "symbol:gSaveBlock2Ptr",
-                               "symbol:gBagPosition.pocket", "symbol:gBagPosition.cursor", "mode:bag",
-                               "layout:Bag", "symbol:gBattleTypeFlags"], CORE_OPT),
+    "catch": (list(dict.fromkeys(CORE + BATTLE + [f"symbol:{s}" for s in BAG_SYMBOLS]
+                                 + ["mode:bag", "layout:Bag", "symbol:gBattleTypeFlags"])), CORE_OPT),
     "learn_move": (CORE + BATTLE + ["mode:move_forget", "symbol:gMoveForgetCursor"], CORE_OPT),
     "bag": (["symbol:gSaveBlock1Ptr", "symbol:gSaveBlock2Ptr", "symbol:sb2.encryptionKey", "layout:Bag",
              "extracted:items"], ["symbol:gBagPockets"]),
@@ -149,7 +149,6 @@ PRODUCERS: dict[str, tuple[str, str]] = {
     "symbol:sb1.bagPokeBalls": ("battle_bag", "in a wild battle at the action menu with Poké Balls in the bag"),
     "symbol:sb2.encryptionKey": ("battle_bag", "in a wild battle at the action menu with Poké Balls in the bag"),
     "symbol:gBagPosition.pocket": ("battle_bag", "in a wild battle at the action menu with Poké Balls"),
-    "symbol:gBagPosition.cursor": ("battle_bag", "in a wild battle at the action menu with Poké Balls"),
     "symbol:gBagPosition": ("battle_bag", "in a wild battle at the action menu with Poké Balls"),
     "mode:bag": ("battle_bag", "in a wild battle at the action menu with Poké Balls"),
     "layout:Bag": ("bag", "anytime after battle_bag and `nuz extract` (pure RAM read; put an item in each pocket to verify its name)"),

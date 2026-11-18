@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from pipeline.rom.charmap import REPLACEMENT, decode_text, encode_text
-from pipeline.rom.evo_methods import EVO_NONE
+from pipeline.rom.evo_methods import EVO_LEVEL, EVO_NONE
 from pipeline.rom.profile import Profile
 from pipeline.world.rom_image import ROM_BASE, RomImage
 
@@ -573,7 +573,7 @@ def _find_species_fields(rom: RomImage, found: dict) -> dict | None:
         if pairs[:4] == (mv["Scratch"], 1, mv["Growl"], 1) and pairs[4:] == (mv["Ember"], 6):
             learn = off
         e = struct.unpack("<4H", rom.bytes_at(v, 8))
-        if e[0] == 4 and e[1] == 16 and e[2] == tor + 1 and e[3] == 0 \
+        if e[0] == EVO_LEVEL and e[1] == 16 and e[2] == tor + 1 and e[3] == 0 \
                 and rom.u16(v + 8) == 0xFFFF:
             evo = off
     if learn is None or evo is None:

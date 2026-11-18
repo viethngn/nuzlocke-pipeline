@@ -61,3 +61,10 @@ def test_every_extract_fix_command_names_a_real_step(monkeypatch):
     assert {r["need"] for r in rows} >= {"extracted:bosses", "extracted:areas", "extracted:script_events"}
     assert cmds and all(c.split("--only ")[1] in STEPS for c in cmds), cmds
     assert (step_writing("bosses"), step_writing("areas"), step_writing("script_events")) == ("story", "story", "scripts")
+
+
+def test_catch_needs_what_bag_discovered_checks():
+    from pipeline.battle.catch import BAG_SYMBOLS
+    needs = set(doctor.TOOL_NEEDS["catch"][0])
+    assert {f"symbol:{s}" for s in BAG_SYMBOLS} <= needs
+    assert "symbol:gBagPosition.cursor" not in needs
