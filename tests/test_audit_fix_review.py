@@ -111,7 +111,7 @@ def test_lookups_cap_unknown_when_the_state_has_no_badges():
     assert lookups.badge_count(unread, led) is None                      # no segment-0 guess from the ledger
     assert lookups.badge_count(NS(badges=[1, 2]), led) == 2
     assert lookups.badge_count(None, NS(badges=3)) == 3                   # no emulator: the ledger's count
-    ex = NS(segments=[{"cap": 15}, {"cap": 19}])
+    ex = NS(segments=[{"cap": 15}, {"cap": 19}], bosses=[])
     out = lookups.team(ex, led, unread, None)
     assert out["level_cap"] is None and "level_cap" in out["unknown"]
 

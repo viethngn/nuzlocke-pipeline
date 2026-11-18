@@ -270,3 +270,50 @@ def test_late_outcome_on_a_trainer_battle_without_an_opponent_count_is_unknown_u
         rec._battle_data.pop("opponent", None)
         _ko(rec)
         assert _finish(rec, cur, text.replace("\\n", "\n"))["outcome"] == want, sub
+
+
+BAD = {"bad_checksum": True}
+
+
+def _finish_in(rec, cur, end_state, text=""):
+    rec._screen = lambda c, p: NS(is_trainer=False, text=text)
+
+    def over():
+        cur["s"] = end_state
+        return {"status": "failed", "reason": "not_my_turn"}
+    rec.around("battle_turn", {"action": {"advance": True}}, over)
+    return next(e for e in events(rec.run.dir) if e["type"] == "battle_end")["data"]
+
+
+def test_late_close_with_an_unreadable_slot_is_not_lost(tmp_path):
+    rec, d, eng, cur = _drive(tmp_path)
+    rec._trainer = False
+    _enter_battle(rec, cur, wild_state(party=[mon(1), mon(2)]))
+    end = _finish_in(rec, cur, st(map_=(0, 16), party=[mon(1, hp=0), BAD]))
+    assert end["outcome"] == "unknown" and "outcome" in end["unknown"]
+    assert not {"whiteout", "run_end"} & {e["type"] for e in events(d)}
+
+
+def test_late_close_lost_from_the_text_even_with_an_unreadable_slot(tmp_path):
+    rec, d, eng, cur = _drive(tmp_path)
+    rec._trainer = False
+    _enter_battle(rec, cur)
+    assert _finish_in(rec, cur, st(map_=(0, 16), party=[mon(1, hp=0), BAD]), "Red whited out!")["outcome"] == "lost"
+
+
+def test_late_close_not_caught_when_the_start_party_had_an_unreadable_slot(tmp_path):
+    rec, d, eng, cur = _drive(tmp_path)
+    rec._trainer = False
+    cur["s"] = st(map_=(0, 16), party=[mon(1), BAD])
+    _enter_battle(rec, cur, wild_state(party=[mon(1), BAD]))
+    assert next(e for e in events(d) if e["type"] == "battle_start")["data"]["party_unreadable"] is True
+    end = _finish_in(rec, cur, st(map_=(0, 16), party=[mon(1), mon(3)]))
+    assert end["outcome"] == "unknown"
+    assert "catch" not in {e["type"] for e in events(d)}
+
+
+def test_late_close_with_an_unreadable_slot_now_is_not_caught(tmp_path):
+    rec, d, eng, cur = _drive(tmp_path)
+    rec._trainer = False
+    _enter_battle(rec, cur)
+    assert _finish_in(rec, cur, st(map_=(0, 16), party=[mon(1), mon(3), BAD]))["outcome"] == "unknown"

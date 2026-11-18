@@ -14,6 +14,7 @@ from pathlib import Path
 from pipeline.nuzlocke.families import families as build_families
 from pipeline.nuzlocke.rules import Rules
 from pipeline.nuzlocke.rules import level_cap as _level_cap
+from pipeline.nuzlocke.rules import segment_index
 from pipeline.rom.extract.story import HM_BADGE, METHOD_HM, METHOD_ROD
 
 METHODS = ("land", "water", "hidden", "old_rod", "good_rod", "super_rod", "rock_smash")
@@ -125,17 +126,18 @@ def badge_count(state, ledger) -> int | None:
     return ledger.badges if ledger is not None else None
 
 
-def _put_cap(out: dict, cap, rules, state) -> None:
-    """`level_cap` into a lookup answer; null + unknown when caps are on but the state's badges cannot be read."""
+def _put_cap(out: dict, cap, rules, state, ex) -> None:
+    """`level_cap` into a lookup answer; null + unknown when caps are on but the cap cannot be told (badges
+    unreadable, or which league boss is next)."""
     if cap is not None:
         out["level_cap"] = cap
-    elif state is not None and badge_count(state, None) is None and (rules is None or rules.level_cap_enabled):
+    elif state is not None and ex.segments and (rules is None or rules.level_cap_enabled):
         out["level_cap"] = None
         out.setdefault("unknown", []).append("level_cap")
 
 
-def level_cap(ex: Extracted, rules: Rules | None, badges: int | None) -> int | None:
-    return _level_cap(ex.segments, rules, badges)
+def level_cap(ex: Extracted, rules: Rules | None, badges: int | None, ledger=None) -> int | None:
+    return _level_cap(ex.segments, rules, badges, ex.bosses, getattr(ledger, "trainer_battles", None))
 
 
 def _map_key(state) -> str | None:
@@ -377,11 +379,11 @@ def species_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = N
                                  "target": e.get("target_name") or ex.sname(e.get("target"))}
                                 for e in ex.species[s].get("evolutions") or []]} for s in members]}}
     badges = badge_count(state, ledger)
-    cap = level_cap(ex, rules, badges) if (ledger is not None or state is not None) else None
+    cap = level_cap(ex, rules, badges, ledger) if (ledger is not None or state is not None) else None
     ls = ex.learnsets.get(str(sid)) or {}
     out["level_up"] = [{"level": lv, "move": mv} for lv, _id, mv in ls.get("level_up") or []
                        if cap is None or lv <= cap]
-    _put_cap(out, cap, rules, state)
+    _put_cap(out, cap, rules, state, ex)
     out["teachable"] = ls.get("teachable_names") or []
     out["locations"] = _locations(ex, sid)
     out["gifts"], out["statics"] = [], []
@@ -430,15 +432,24 @@ def boss_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
 
 def next_boss(ex: Extracted, ledger=None, state=None, rules: Rules | None = None) -> dict:
     badges = badge_count(state, ledger)
+    if badges is None and state is not None:      # read, but the badges cannot be: no guess at the boss
+        return {"badges": None, "segment": None, "cap": None, "unknown": ["badges", "segment", "cap"],
+                "error": "the badges cannot be read, so the next boss is unknown; use boss_info by name"}
     assumed = badges is None
     n = badges or 0
     segs = ex.segments
     if n >= len(segs) or not segs:
         return {"error": "no further boss (all gyms beaten)", "badges": n, "did_you_mean": []}
-    seg = segs[n]
+    battles = getattr(ledger, "trainer_battles", None)
+    i = segment_index(segs, n, ex.bosses, battles)
+    if i is None:       # past the last badge without proof of which league boss was beaten
+        return {"badges": n, "segment": None, "cap": None, "unknown": ["segment", "cap"],
+                "error": "past the last badge the run's log cannot tell which league boss is next; use boss_info "
+                         "by name", "did_you_mean": [s.get("boss") for s in segs[n:] if s.get("boss")]}
+    seg = segs[i]
     by_id = {b["id"]: b for b in ex.bosses}
     boss = by_id.get(seg.get("boss"))
-    out = {"badges": n, "segment": seg.get("id"), "cap": seg.get("cap")}
+    out = {"badges": n, "segment": seg.get("id"), "cap": _level_cap(segs, rules, n, ex.bosses, battles)}
     if assumed:
         out["assumed_badges"] = 0
     if boss is None:
@@ -743,7 +754,7 @@ def _mon_view(ex, mon, ledger, rules, cap, state, tables, live: bool, detail: bo
 def _cap(ex, ledger, state, rules):
     if ledger is None and state is None:
         return None
-    return level_cap(ex, rules, badge_count(state, ledger))
+    return level_cap(ex, rules, badge_count(state, ledger), ledger)
 
 
 def team(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, tables=None) -> dict:
@@ -754,7 +765,7 @@ def team(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, tab
     party = [dict(slot=i + 1, **_mon_view(ex, m, ledger, rules, cap, state, tables, live=True))
              for i, m in enumerate(state.party)]
     out: dict = {"party": party}
-    _put_cap(out, cap, rules, state)
+    _put_cap(out, cap, rules, state, ex)
     return out
 
 
