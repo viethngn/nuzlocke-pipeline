@@ -81,6 +81,7 @@ class Recorder:
         self._seeded_start = False             # the log already has a goal_start (its map is in _visited)
         self.last_state = None
         self._seen_id: str | None = None       # last event id this recorder's derived state covers
+        self._stale = False                    # in-memory state (recorder or ledger) may not match the log: re-derive
         self._cast_members: dict | None = None  # the cast fold so far; None = fold from the whole log
         self._cast_id: str | None = None       # last event id folded into _cast_members
         self._cast_dirty = False               # a cast-touching event was written since cast.json was last built
@@ -93,7 +94,7 @@ class Recorder:
         if self.log is None:
             self.log = EventLog(self.run.dir / "events.jsonl")
         self.log.open()
-        if self._visited is None or self.log.last_id() != self._seen_id:
+        if self._visited is None or self._stale or self.log.last_id() != self._seen_id:
             self._rebuild()  # first use, or another writer (e.g. `nuz recover`) appended since we last looked
             if self.engine is not None:
                 self.engine.reload()  # engine and recorder must fold the same log
@@ -124,7 +125,7 @@ class Recorder:
                 preview = data["preview_after"]
         self._visited, self._open_battle, self._seeded_start = visited, open_battle, seeded
         self._cast_dirty = True  # another writer may have appended cast events
-        self._seen_id = self.log.last_id()
+        self._seen_id, self._stale = self.log.last_id(), False
         if preview is not None:
             self._preview = preview
 
@@ -173,9 +174,8 @@ class Recorder:
         if self._collect is not None:
             self._collect.append({"id": eid, "type": type, "data": data})
         if self._seen_id is not None and int(eid[1:]) != int(self._seen_id[1:]) + 1:
-            self._seen_id = None  # someone else appended in between: re-derive on the next call
-        else:
-            self._seen_id = eid
+            self._stale = True  # someone else appended in between: re-derive on the next call
+        self._seen_id = eid
         if ids is not None:
             ids.append(eid)
         return eid
@@ -417,6 +417,8 @@ class Recorder:
             self._collect = []
             try:
                 self._derive(tool, args, out, before, after, ids)
+            except Exception as e:  # noqa: BLE001 - the rules still judge the events already written (a logged loss)
+                err = f"{type(e).__name__}: {e}"
             finally:
                 derived, self._collect = self._collect, None
             if self.engine is not None and isinstance(out, dict):
@@ -432,7 +434,8 @@ class Recorder:
                         lambda t, d, **k: self.emit(t, d, source="rules", ids=ids, **k))
                     self._over_cap = list((rules_block or {}).get("over_cap") or [])
                 except Exception as e:  # noqa: BLE001
-                    err = f"{type(e).__name__}: {e}"
+                    err = "; ".join(filter(None, (err, f"{type(e).__name__}: {e}")))
+                    self._stale = True  # the ledger may hold part of this call: re-fold it from the log next call
             status = out.get("status") if isinstance(out, dict) else None
             if isinstance(out, dict) and "error" in out and status is None:
                 status = "error"
@@ -561,21 +564,16 @@ class Recorder:
         if tool == "party_order" and out.get("reordered"):
             self._emit("party_reorder", {"from": out.get("from"), "to": out.get("to"),
                                          "personalities": out.get("personalities")}, after, ids=ids)
-        if tool in ("give_item", "take_item", "use_item", "use_repel") and isinstance(out.get("item_event"), dict):
-            ev = dict(out["item_event"])
-            self._emit(ev.pop("type"), ev, after, ids=ids)
-        if tool == "grind" and isinstance(out.get("grind_event"), dict):
-            ev = dict(out["grind_event"])
-            self._emit(ev.pop("type"), ev, after, ids=ids)
-        if tool in ("buy", "sell") and isinstance(out.get("mart_event"), dict):
-            ev = dict(out["mart_event"])
-            self._emit(ev.pop("type"), ev, after, ids=ids)
-        if tool == "nickname" and isinstance(out.get("nickname_event"), dict):
-            ev = dict(out["nickname_event"])
-            self._emit(ev.pop("type"), ev, after, shot=True, ids=ids)
-        if tool in PC_TOOLS and isinstance(out.get("pc_event"), dict):
-            ev = dict(out["pc_event"])
-            self._emit(ev.pop("type"), ev, after, ids=ids)
+        for key, tools in (("item_event", ("give_item", "take_item", "use_item", "use_repel")), ("grind_event", ("grind",)),
+                           ("mart_event", ("buy", "sell")), ("nickname_event", ("nickname",)), ("pc_event", PC_TOOLS)):
+            if tool in tools and isinstance(out.get(key), dict):
+                ev = dict(out[key])
+                t = ev.pop("type", None)
+                if isinstance(t, str) and t:
+                    self._emit(t, ev, after, shot=key == "nickname_event", ids=ids)
+                else:  # a malformed actor event: note it and keep deriving the rest of the call
+                    self._emit("record_error", {"tool": tool, "key": key, "event": ev,
+                                                "why": "actor event without a type: not logged"}, after, ids=ids)
         hits = next((e["hits"] for e in out.get("new_events") or [] if e.get("type") == "hits"), [])
         # a failed call that drained hits (bridge_error) writes them here: they are not handed out again
         if tool in BATTLE_TOOLS and (out.get("status") in ("done", "interrupted") or hits):
