@@ -82,7 +82,8 @@ def test_zero_pp_refused_no_press():
 
 def test_illegal_actions_refused_before_any_press():
     for action in ({"move": 2}, {"move": 4}, {"switch": 1}, {"switch": 0}, {"switch": 3}, {"switch": 9}, {"bogus": 1}):
-        f, a = mk(simple_turn(), party=PARTY4)      # slot 1 is fainted, 0 is the active mon, 3 and 9 are empty
+        # slot 1 is fainted, 0 is the active mon (by personality), 3 and 9 are empty
+        f, a = mk(simple_turn(), party=PARTY4, player=bmon(255, personality=PARTY4[0]["personality"]))
         r = a.battle_turn(action)
         assert r["status"] == "failed" and r["reason"] in ("illegal_action", "bad_action"), (action, r)
         assert f.presses == [], action

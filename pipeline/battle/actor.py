@@ -426,7 +426,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
     def _check_action(self, action: dict, st, scr: Screen):
         keys = [k for k in ("move", "switch", "run") if k in action]
         if len(keys) != 1 or len(action) != 1:
-            return "bad_action", "action must be exactly one of {'move': 0-3}, {'switch': 1-5}, {'run': true}, " \
+            return "bad_action", "action must be exactly one of {'move': 0-3}, {'switch': 0-5}, {'run': true}, " \
                                  "{'evolution': 'allow'|'cancel'}"
         if st is None:
             return "not_my_turn", "no battle state readable"
@@ -448,9 +448,13 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
         return None
 
     def _check_switch(self, slot, active: int | None):
-        """(reason, hint) when party slot `slot` cannot be switched to: out of range, empty, fainted or on the field."""
-        if not isinstance(slot, int) or isinstance(slot, bool) or not 1 <= slot <= 5:
-            return "illegal_action", f"party slot {slot!r} is not 1-5 (slot 0 is the active Pokémon)"
+        """(reason, hint) when party slot `slot` cannot be switched to: out of range, empty, fainted or on the field.
+        On the field is by personality: gPlayerParty keeps field order at the action menu (after a switch the active
+        one can be any slot) and is put in battle order, active first, only while the party menu is open."""
+        if not isinstance(slot, int) or isinstance(slot, bool) or not 0 <= slot <= 5:
+            return "illegal_action", f"party slot {slot!r} is not 0-5"
+        if slot == 0 and active is None:
+            return "illegal_action", "the active Pokémon cannot be read: slot 0 may be the one on the field"
         party = self._party()
         if slot >= len(party) or party[slot] is None:
             return "illegal_action", f"party slot {slot} is empty"

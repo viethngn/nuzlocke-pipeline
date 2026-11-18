@@ -270,3 +270,50 @@ def test_a_failed_run_at_low_hp_is_not_reported_as_ran():
     out = g._grind_battle([g.party[0]], 15, {"steps": 0})
     assert out[:2] == ("interrupted", "run_failed") and "in danger" in out[2] and out[3]["last"] == "turn"
     assert g.names()[-1] == "run" and g.names().count("run") == 1 and "switch" not in g.names()
+
+
+def test_a_run_that_ends_with_an_unread_outcome_is_not_reported_as_still_open():
+    # the battle ended but its text was missed ("Got away safely!" not captured): done/outcome_unknown
+    g = Sim([mon(1, hp=6, mx=30), mon(2, hp=5, mx=30)])
+    g.enemy = mon(900, species=2)
+    real = g.battle_turn
+    g.battle_turn = lambda a: {"status": "done", "reason": "outcome_unknown", "steps": 1} if a.get("run") else real(a)
+    out = g._grind_battle([g.party[0]], 15, {"steps": 0})
+    assert out[:2] == ("interrupted", "outcome_unknown") and out[3] == {"last": "outcome_unknown"}
+    assert "still open" not in out[2] and "battle_turn" not in out[2] and "in danger" in out[2]
+
+
+def test_a_run_with_an_unknown_battle_state_does_not_claim_the_battle_is_open():
+    g = Sim([mon(1, hp=6, mx=30), mon(2, hp=5, mx=30)])
+    g.enemy = mon(900, species=2)
+    real = g.battle_turn
+    g.battle_turn = lambda a: {"status": "failed", "reason": "timeout", "steps": 1} if a.get("run") else real(a)
+    out = g._grind_battle([g.party[0]], 15, {"steps": 0})
+    assert out[:2] == ("interrupted", "run_failed") and "still open" not in out[2] and "get_state" in out[2]
+
+
+def test_a_switch_to_party_slot_0_off_the_field_is_accepted_by_the_actor():
+    # after an earlier switch the active battler is party slot 2 (gPlayerParty keeps field order at the action
+    # menu); it is in danger and only party[0] is healthy: grind proposes slot 0 and the actor's own rule takes it
+    from pipeline.battle.actor import BattleActor
+    g = Sim([mon(1), mon(2, hp=5, mx=30), mon(3, hp=6, mx=30)])
+    g.active = 3
+    g.battle = NS(_active_personality=lambda: g.active)
+    g.enemy = mon(900, species=2)
+    act = NS(_party=lambda: g.party)
+    real = g.battle_turn
+
+    def checked(a):
+        if "switch" not in a:
+            return real(a)
+        g.calls.append(("battle_turn", dict(a)))
+        bad = BattleActor._check_switch(act, a["switch"], g.active)
+        if bad:
+            return {"status": "failed", "reason": bad[0], "hint": bad[1], "steps": 0}
+        g.active = g.party[a["switch"]].personality
+        return g.turn()
+    g.battle_turn = checked
+    out = g._grind_battle([g.party[0]], 15, {"steps": 0})
+    assert ("battle_turn", {"switch": 0}) in g.calls and out is None
+    assert BattleActor._check_switch(act, 2, 3)[0] == "illegal_action"        # the active one, by personality
+    assert BattleActor._check_switch(act, 0, None)[0] == "illegal_action"     # active unknown: slot 0 by position
