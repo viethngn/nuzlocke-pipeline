@@ -449,3 +449,17 @@ def test_party_change_keeps_shedinja_apart_from_its_ninjask(tmp_path):
     assert [(m["personality"], m["species"]) for m in pc["added"]] == [(1, 292)]
     assert pc["removed"] == [] and pc["reordered"] is False
     assert [(m["personality"], m["species"]) for m in pc["party"]] == [(1, 291), (1, 292)]
+
+
+def test_sticky_web_switch_in_text_is_not_a_catch(tmp_path):
+    full = [mon(i) for i in range(1, 7)]
+    for sub, text, want in (("a", "Foe Galvantula was caught in a Sticky Web!", "unknown"),
+                            ("b", "Gotcha! Poochyena was caught!", "caught")):
+        (tmp_path / sub).mkdir()
+        rec, d, eng, cur = _drive(tmp_path / sub)
+        rec._trainer = False
+        cur["s"] = st(map_=(0, 16), party=full)
+        _enter_battle(rec, cur, wild_state(party=full))
+        rec.around("battle_turn", {"action": {"move": 0}}, lambda: {"status": "done", "reason": "turn", "hint": text})
+        assert rec._ball_caught is (want == "caught"), sub
+        assert _finish_in(rec, cur, st(map_=(0, 16), party=full))["outcome"] == want, sub

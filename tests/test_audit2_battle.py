@@ -158,3 +158,9 @@ def test_trainer_battle_without_text_still_won():
 def test_all_fainted_party_with_an_egg_is_still_lost():
     a, out = outcome(["HOTWINGS fainted!"], [DEAD_LEAD, dict(PARTY4[2], is_egg=True)])
     assert a._party()[1].is_egg and out == "lost"
+
+
+def test_sticky_web_switch_in_is_not_a_catch():
+    web = "Foe Galvantula was\ncaught in a Sticky Web!"
+    assert wild_outcome(["HOTWINGS used\nEmber!", web], trainer=True) == "won"
+    assert wild_outcome(["Wild Abra appeared!", "Gotcha!\nAbra was caught!"]) == "caught"

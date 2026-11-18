@@ -15,7 +15,7 @@ from pipeline.nuzlocke.ledger import mon_key
 from pipeline.run.cast import CAST_TYPES, write_cast
 from pipeline.run.events import EventLog
 from pipeline.run.state import snapshot_from, write_state
-from pipeline.battle.actor import LOST_PATTERNS
+from pipeline.battle.actor import LOST_PATTERNS, ball_caught
 from pipeline.battle.screen import read_screen
 from pipeline.state.reader import read_state
 
@@ -79,7 +79,7 @@ class Recorder:
         self._battle_data: dict | None = None  # data of that battle_start (kind, trainer)
         self._open_battle: str | None = None   # id of the battle_start with no battle_end yet
         self._kos = 0                          # foe `ko` events logged in the open battle
-        self._ball_caught = False              # a logged turn of the open battle showed "was caught"
+        self._ball_caught = False              # a logged turn of the open battle showed the "Gotcha! X was caught!" text
         self._seeded_start = False             # the log already has a goal_start (its map is in _visited)
         self.last_state = None
         self._seen_id: str | None = None       # last event id this recorder's derived state covers
@@ -186,7 +186,7 @@ class Recorder:
         """Watchdog counters: progress resets them, every goal_end (failed ones too) counts."""
         if type == "battle_start":
             self._kos, self._ball_caught = 0, False
-        elif type == "turn" and "was caught" in str((data or {}).get("text") or "").lower():
+        elif type == "turn" and ball_caught(str((data or {}).get("text") or "")):
             self._ball_caught = True
         elif type == "ko":
             self._kos += 1
