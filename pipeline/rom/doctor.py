@@ -34,7 +34,7 @@ PC_NEED = ["mode:pc_storage", "symbol:sBoxCursorArea", "symbol:sBoxCursorPositio
 MART_NEED = ["mode:mart_list", "mode:bag", "symbol:sMartInfo.itemList", "layout:Mart", "symbol:gBagPosition",
              "symbol:gBagPosition.pocket", "layout:FieldMenus", "layout:Bag", "extracted:items", "extracted:places",
              "symbol:sb1.money", "symbol:sb2.encryptionKey"]
-NAMING_NEED = ["mode:naming_screen", "symbol:sNamingScreen", "symbol:sNamingCursor", "layout:NamingScreen"]
+NAMING_NEED = ["mode:naming_screen", "symbol:sNamingCursor", "layout:NamingScreen"]
 # fish reads the bite text only from gTextPrinters (D-124: recorded by hand, no discover step yet)
 FISH_NEED = (CORE + MAP + DIALOGUE + MENUS + ["symbol:gStringVar4", "symbol:gBagPosition", "symbol:gBagPosition.pocket",
                                               "mode:field_bag", "layout:Bag", "extracted:items", "symbol:gSaveBlock2Ptr",
