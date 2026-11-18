@@ -7,6 +7,8 @@ import os
 import tempfile
 from pathlib import Path
 
+from pipeline.nuzlocke.rules import level_cap
+
 
 def write_state(dir, snapshot: dict) -> None:
     d = Path(dir)
@@ -42,7 +44,7 @@ def _mon(m, tables) -> dict:
             "status": m.status, "moves": moves}
 
 
-def snapshot_from(state, profile, tables, extracted, goal, last_event_id, nuzlocke=None, extra=None) -> dict:
+def snapshot_from(state, profile, tables, extracted, goal, last_event_id, nuzlocke=None, extra=None, rules=None) -> dict:
     """`extracted` = {"bosses": bosses.json, "areas": areas.json}.
 
     badges and money come from `state.badges` / `state.money` when the reader provides them,
@@ -52,9 +54,7 @@ def snapshot_from(state, profile, tables, extracted, goal, last_event_id, nuzloc
     badges = len(owned) if isinstance(owned, (list, tuple)) else owned
     money = getattr(state, "money", None)
     segs = (extracted.get("bosses") or {}).get("segments") or []
-    cap = None
-    if badges is not None and segs:
-        cap = segs[min(max(badges, 0), len(segs) - 1)].get("cap")
+    cap = level_cap(segs, rules, badges)
     key = f"{state.map_group}.{state.map_num}"
     area = next((a for a in (extracted.get("areas") or {}).get("areas") or []
                  if key in a.get("maps", [])), None)

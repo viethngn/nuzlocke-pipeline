@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import tempfile
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -51,8 +53,23 @@ def load_run_json(run: Path) -> dict:
     return json.loads((Path(run) / "run.json").read_text())
 
 
+def _atomic_write(path: Path, text: str) -> None:
+    """temp file + rename: a crash leaves the old file, never a torn one."""
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.stem}-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
 def _write_run_json(run: Path, data: dict) -> None:
-    (Path(run) / "run.json").write_text(json.dumps(data, indent=2) + "\n")
+    _atomic_write(Path(run) / "run.json", json.dumps(data, indent=2) + "\n")
 
 
 def set_status(run: Path, status: str, ended: str | None) -> None:
@@ -102,7 +119,7 @@ def register_story(rom_id: str, story: str, title: str | None = None) -> None:
     if any(s.get("id") == story for s in stories):
         return
     stories.append({"id": story, "title": title or story})
-    f.write_text(yaml.safe_dump(data, sort_keys=False))
+    _atomic_write(f, yaml.safe_dump(data, sort_keys=False))
 
 
 def write_run_json(rom_id: str, run: Path, story: str) -> dict:

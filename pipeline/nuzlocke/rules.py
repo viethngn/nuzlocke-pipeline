@@ -69,3 +69,11 @@ def load_rules(run_dir) -> Rules:
     f = Path(run_dir) / "rules.yaml"
     data = yaml.safe_load(f.read_text()) if f.exists() else None
     return Rules.from_dict(data or {})
+
+
+def level_cap(segments: list, rules: "Rules | None", badges: int | None) -> int | None:
+    """The one level-cap computation (engine, state.json and lookups share it). None = no cap, or unknown when the
+    badges could not be read (never segment 0 by default)."""
+    if badges is None or not segments or (rules is not None and not rules.level_cap_enabled):
+        return None
+    return segments[min(max(badges, 0), len(segments) - 1)].get("cap")
