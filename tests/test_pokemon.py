@@ -117,3 +117,23 @@ def test_vanilla_ignores_the_expansion_modifier_bits():
     raw[0x1E:0x20] = (1 << 14).to_bytes(2, "little")
     mon = decode_party_mon(bytes(raw), "vanilla")
     assert mon.nature == 21 and not mon.shiny
+
+
+def test_expansion_nickname_has_eleventh_and_twelfth_characters_in_the_growth_substruct():
+    # 1.9.3 PokemonSubstruct0: nickname11 = u32 G+4 bits 21-28 (after experience:21), nickname12 = u16 G+0xA bits 6-13
+    raw = build_party_mon(layout="expansion", nickname="Dudunsparce", exp=0x1FFFFF)    # 'e' + 0xFF
+    m = decode_party_mon(raw, "expansion")
+    assert m.nickname == "Dudunsparce" and m.exp == 0x1FFFFF
+    assert decode_party_mon(build_party_mon(layout="expansion", nickname="Firecracker"), "expansion").nickname == "Firecracker"
+    assert decode_party_mon(build_party_mon(layout="expansion", nickname="Abcdefghijkl"), "expansion").nickname == "Abcdefghijkl"
+
+
+def test_expansion_nickname_both_extra_bytes_zero_is_a_ten_character_name():
+    raw = build_party_mon(layout="expansion", nickname="Abcdefghij", nickname11=0, nickname12=0)
+    assert decode_party_mon(raw, "expansion").nickname == "Abcdefghij"
+
+
+def test_vanilla_nickname_is_ten_characters():
+    raw = build_party_mon(layout="vanilla", nickname="Abcdefghij", exp=0x1FE00000)   # bits 21-28 are experience there
+    m = decode_party_mon(raw, "vanilla")
+    assert m.nickname == "Abcdefghij" and m.exp == 0x1FE00000
