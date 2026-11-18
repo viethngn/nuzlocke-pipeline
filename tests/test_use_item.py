@@ -2,18 +2,23 @@
 import struct
 from types import SimpleNamespace as NS
 
+import pipeline.battle.actor as actor_mod
+from pipeline.battle.actor import BattleActor
 from pipeline.exec.executor import Executor
 from pipeline.rom.charmap import encode_text
 from pipeline.state.reader import GameState
 from pipeline.world.rom_image import ROM_BASE, RomImage
 from tests import test_menus as tm
+from tests.helpers import fake_battle as fb
+from tests.helpers.mon_builder import build_party_mon
 from tests.test_menus import (BAGPOS, CB_BAG, CB_OVER, CB_PARTY, EW, GWIN, SMENU, START_TBL, STRINGS, SUB_TBL, VAR4,
                               Game, make_profile, sym)
 
 CTX_TBL, CTX_LIST, LITERALS = 0x2400, EW + 0x1E044, 0x3000
 CTX_TEXTS = ["USE", "TOSS", "REGISTER", "GIVE", "CANCEL"]
-CB_EVO = 0x0807F001
+CB_EVO, CB_FORGET = 0x0807F001, 0x0807F101
 BTEXT, BCTRL, BACT, BMOV = EW + 0x3D000, EW + 0x3D200, EW + 0x3D210, EW + 0x3D211   # the battle-screen reader's symbols
+PARTY, BMONS, FORGET = EW + 0x24000, EW + 0x25000, EW + 0x26000                     # what the battle actor reads
 ITEMS = {
     28: {"id": 28, "name": "Potion", "pocket": "Items", "field_use": 1, "importance": 0},
     43: {"id": 43, "name": "Antidote", "pocket": "Items", "field_use": 1, "importance": 0},
@@ -54,6 +59,7 @@ class UseGame(Game):
         self.ctx_ids, self.item, self.evo_t, self.learn = [0, 3, 1, 4], None, 0, False
         self.cfg = {}                                        # per-test behaviour switches
         self.btext = ""                                      # gDisplayedStringBattle (stale from a battle, or the scene's)
+        self.fcur = 0                                        # gMoveForgetCursor
         self.sync()
 
     def sync(self):
@@ -61,7 +67,7 @@ class UseGame(Game):
         if not hasattr(self, "item"):
             return
         s = self.screen
-        cb2 = {"ctx": CB_BAG, "puse": CB_PARTY, "pp": CB_PARTY, "evo": CB_EVO}.get(s)
+        cb2 = {"ctx": CB_BAG, "puse": CB_PARTY, "pp": CB_PARTY, "evo": CB_EVO, "forget": CB_FORGET}.get(s)
         if cb2:
             struct.pack_into("<II", self.iw, tm.GMAIN - tm.IW, 0, cb2)
             self.iw[tm.LOCK - tm.IW] = 1
@@ -80,8 +86,11 @@ class UseGame(Game):
             self.ew[tm.SMENU - EW + 2:tm.SMENU - EW + 6] = bytes((self.pp_cursor, 0, n - 1, 9))
         self.ew[VAR4 - EW:VAR4 - EW + 200] = encode_text(self.msg).ljust(200, b"\xff")
         self.ew[BTEXT - EW:BTEXT - EW + 200] = encode_text(self.btext).ljust(200, b"\xff")
-        for i, m in enumerate(self.party):
-            self.party[i] = m
+        self.ew[FORGET - EW] = self.fcur
+        raw = b"".join(build_party_mon(layout="expansion", personality=m["p"], nickname=f"M{i}", species=m["species"],
+                                       moves=m["moves"], pp=m["pp"], hp=m["hp"], max_hp=m["mx"], level=m["level"])
+                       for i, m in enumerate(self.party))
+        self.ew[PARTY - EW:PARTY - EW + len(raw)] = raw
 
     def advance(self, n):
         if self.screen == "evo":
@@ -175,14 +184,29 @@ class UseGame(Game):
     def on_evo(self, k):
         if self.btext and self.btext != self.cfg.get("stale_btext"):
             # the scene's move-learn texts go to the battle buffer; gStringVar4 keeps the congratulations text
-            if k == "A" and "delete a move" in self.btext.lower():
-                self.bad.append("A on the learn question")    # YES (cursor starts on YES): the forget screen
-            elif k == "A" and "learned" in self.btext:
-                self.party[self.pcur]["moves"][1] = 52
+            low, answer = self.btext.lower(), self.cfg.get("answer")     # answer: the learn question is learn_move's
+            if k == "A" and "delete a move" in low:
+                if not answer:
+                    self.bad.append("A on the learn question")  # YES (cursor starts on YES): the forget screen
+                    return
+                self.screen, self.fcur = "forget", 0
+            elif k == "B" and "delete a move" in low and answer:
+                self.btext = "Stop learning Ember?"
+            elif k == "A" and "stop learning" in low:
+                self.btext = "M0 did not learn Ember."
+            elif k == "A" and "poof" in low:
+                self.btext = "M0 forgot a move."
+            elif k == "A" and "forgot" in low:
+                self.btext = "And... M0 learned Ember!"
+            elif k == "A" and ("learned" in self.btext or "did not learn" in low):
+                if self.cfg.get("evo_learned"):
+                    self.party[self.pcur]["moves"][1] = 52
                 self.screen, self.msg = "puse", ""
             elif k == "A":
                 self.btext = {"M0 is trying to learn Ember.": "But, M0 can't learn more than four moves."}.get(
                     self.btext, "Delete a move to make room for Ember?")
+            else:
+                self.bad.append(f"{k} in the evolution scene")
             return
         if k == "A" and "evolved into" in self.msg:
             self.party[self.pcur]["species"] = self.evo_species
@@ -200,6 +224,15 @@ class UseGame(Game):
             self.screen, self.msg = "puse", "Huh? stopped evolving."
             self.cancelled = True
 
+    def on_forget(self, k):                                  # the forget-move screen: 4 moves + the new one
+        if k in ("Down", "Up"):
+            self.fcur = max(0, min(4, self.fcur + (1 if k == "Down" else -1)))
+        elif k == "A" and self.fcur < 4:
+            self.party[self.pcur]["moves"][self.fcur] = 52
+            self.screen, self.btext = "evo", "1, 2, and... ... ... Poof!"
+        else:
+            self.bad.append(f"forget {k}")
+
 
 def state(g):
     mons = [NS(personality=m["p"], held_item=m["held"], nickname=f"M{i}", species=m["species"], level=m["level"],
@@ -214,8 +247,15 @@ def make_exec(g):
     prof.symbols["gBagPosition.cursor"] = sym(BAGPOS + 10, 2)
     prof.layouts["Bag"]["pockets"]["TM/HM"] = {"index": 1, "offset": 0, "slots": 4}
     prof.symbols.update({"gDisplayedStringBattle": sym(BTEXT, 0x100), "gBattlerControllerFuncs": sym(BCTRL, 16),
-                         "gActionSelectionCursor": sym(BACT, 1), "gMoveSelectionCursor": sym(BMOV, 1)})
-    ex = Executor(g, prof, make_rom(), reader=lambda c, p: state(g))
+                         "gActionSelectionCursor": sym(BACT, 1), "gMoveSelectionCursor": sym(BMOV, 1),
+                         "gPlayerParty": sym(PARTY, 600), "gBattleMons": sym(BMONS, 384), "gMoveForgetCursor": sym(FORGET, 1)})
+    prof.layouts.update({"BattlePokemon": dict(fb.LAY), "BattlePokemon.stride": fb.STRIDE})
+    prof.mode_signatures["move_forget"] = CB_FORGET
+    prof.battle_signatures["yes_no"] = fb.YESNO
+    tables = fb.FakeTables()
+    tables.move_names = {33: "Tackle", 45: "Growl", 10: "Scratch", 22: "Vine Whip", 52: "Ember"}
+    actor = BattleActor(g, prof, tables, reader=lambda c, p: state(g))
+    ex = Executor(g, prof, make_rom(), reader=lambda c, p: state(g), battle=actor)
     ex._items_cache = ITEMS
     ex._read_bag = lambda: {"Items": [{"id": i, "name": ITEMS[i]["name"], "qty": 1} for i in g.bag.get(0, [])],
                             "Poké Balls": [], "TM/HM": [{"id": i, "name": ITEMS[i]["name"], "qty": 1} for i in g.bag.get(1, [])]}
@@ -315,37 +355,85 @@ def test_evolution_is_advanced_and_logged_never_cancelled():
     assert keys(g2, "evo") == ["B"]
 
 
-def evo_learn_game():
+def evo_learn_game(monkeypatch=None, seen=None):
     g = UseGame(bag={0: [211]})
-    g.party[0].update(moves=[33, 45, 52, 10], pp=[5, 5, 5, 5])
-    g.cfg["evo_learn"] = True
+    g.party[0].update(moves=[33, 45, 10, 22], pp=[5, 5, 5, 5])
+    g.cfg.update(evo_learn=True, answer=True)
+    if monkeypatch is not None:
+        monkeypatch.setattr(actor_mod, "move_learn_packet",
+                            lambda mon, mid, tb, rules=None, **kw: seen.append((mon.personality, mid)) or {"packet": "L"})
     return g
 
 
-def test_evolution_that_learns_a_move_with_four_known_hands_over_without_pressing_the_question():
-    # field evolution: "Congratulations! ... evolved into" stays in gStringVar4 while the learn texts go to the battle
-    # buffer; a stale A there answers YES to "Delete a move...?" and forgets a move nobody chose
-    g = evo_learn_game()
-    r = make_exec(g).use_item("Fire Stone", 1)
-    assert g.bad == [] and g.party[0]["moves"] == [33, 45, 52, 10]
-    assert keys(g, "evo") == ["A"]                                  # the congratulations page once, nothing after
-    assert r["status"] == "interrupted" and r["reason"] == "evolution_learn_move", r
-    assert "trying to learn" in r["prompt"]["text"] and "ask_user" in r["hint"]
-    assert any(e["type"] == "evolution" and e["to"] == 256 for e in r["new_events"])
-
-
-def test_evolution_learn_question_is_not_answered_by_learn_move(monkeypatch):
-    # no tool owns a question inside a field evolution scene yet: the MCP learn_move refuses, nothing pressed
+def _mcp(monkeypatch, g, ex):
     from pipeline import mcp_server
-    g = evo_learn_game()
-    g.screen, g.msg = "evo", "Congratulations! Your M0 evolved into Y!"
-    g.btext = "Delete a move to make room for Ember?"
-    g.sync()
-    ex = make_exec(g)
     monkeypatch.setattr(mcp_server, "_ctx", {"client": g, "profile": ex.profile, "executor": ex})
     monkeypatch.setattr(mcp_server, "read_state", lambda c, p: state(g))
-    r = mcp_server.learn_move(0, "x")
-    assert r["status"] == "failed" and g.log == [] and g.bad == [] and g.party[0]["moves"] == [33, 45, 52, 10], r
+    return mcp_server
+
+
+def test_evolution_that_learns_a_move_with_four_known_hands_over_without_pressing_the_question(monkeypatch):
+    # field evolution: "Congratulations! ... evolved into" stays in gStringVar4 while the learn texts go to the battle
+    # buffer; a stale A there answers YES to "Delete a move...?" and forgets a move nobody chose. The battle actor
+    # adopts the scene: A on its two learn pages, none on the question, which comes back with the packet
+    seen = []
+    g = evo_learn_game(monkeypatch, seen)
+    ex = make_exec(g)
+    r = ex.use_item("Fire Stone", 1)
+    assert g.bad == [] and g.party[0]["moves"] == [33, 45, 10, 22] and g.screen == "evo"
+    assert keys(g, "evo") == ["A", "A", "A"]                        # congratulations, trying to learn, can't learn more
+    assert r["status"] == "interrupted" and r["reason"] == "evolution_learn_move", r
+    assert "delete a move" in r["prompt"]["text"].lower() and "learn_move" in r["hint"] and "ask_user" not in r["hint"]
+    assert r["packet"] == {"packet": "L"} and r["move"] == "Ember" and seen == [(0x1000, 52)]
+    assert any(e["type"] == "evolution" and e["to"] == 256 for e in r["new_events"])
+    assert ex._battle._evo["field"] and ex._battle._evo["personality"] == 0x1000
+
+
+def test_learn_move_answers_a_field_evolution_scene_and_closes_the_menus(monkeypatch):
+    g = evo_learn_game(monkeypatch, [])
+    ex = make_exec(g)
+    ex._battle._evo = {"cb2": CB_EVO, "nick": "M1", "personality": 0x1001, "decision": "allow"}   # stale: a battle's
+    assert ex.use_item("Fire Stone", 1)["reason"] == "evolution_learn_move"
+    r = _mcp(monkeypatch, g, ex).learn_move(3, "Ember over Vine Whip")
+    assert r["status"] == "done" and r["reason"] == "replaced", r
+    assert g.party[0]["moves"] == [33, 45, 10, 52] and g.party[1]["moves"] == [33, 0, 0, 0]
+    assert g.screen == "over" and g.bad == [] and ex._battle._evo is None
+    assert not any(e["type"] == "battle_end" for e in r["new_events"])
+    ml = [e for e in r["new_events"] if e["type"] == "move_learned"]
+    assert [(e["mon"], e["forgot"], e["learned"]) for e in ml] == [("M0", "Vine Whip", "Ember")], r
+
+
+def test_learn_move_none_in_a_field_evolution_scene_keeps_the_moves(monkeypatch):
+    g = evo_learn_game(monkeypatch, [])
+    ex = make_exec(g)
+    ex.use_item("Fire Stone", 1)
+    r = _mcp(monkeypatch, g, ex).learn_move(None, "keep")
+    assert r["status"] == "done" and r["reason"] == "skipped", r
+    assert g.party[0]["moves"] == [33, 45, 10, 22] and g.screen == "over" and g.bad == []
+    assert [e["type"] for e in r["new_events"]] == ["move_skipped"]
+
+
+def test_field_evolution_without_a_packet_falls_back_to_ask_user(monkeypatch):
+    # the actor cannot build the packet: the adoption is dropped and learn_move does not answer inside the scene
+    g = evo_learn_game()
+    ex = make_exec(g)
+    monkeypatch.setattr(actor_mod, "move_learn_packet", lambda *a, **k: 1 / 0)
+    r = ex.use_item("Fire Stone", 1)
+    assert r["reason"] == "evolution_learn_refused" and "ask_user" in r["hint"] and ex._battle._evo is None, r
+    assert g.bad == [] and g.party[0]["moves"] == [33, 45, 10, 22]
+    n = len(g.log)
+    assert _mcp(monkeypatch, g, ex).learn_move(0, "x")["status"] == "failed" and len(g.log) == n
+
+
+def test_stale_battle_evolution_does_not_capture_a_later_field_tm_question(monkeypatch):
+    g = UseGame(bag={0: [], 1: [289]})
+    g.learn = True
+    ex = make_exec(g)
+    ex._battle._evo = {"cb2": CB_PARTY, "nick": "M1", "personality": 0x1001, "decision": "allow"}   # stale
+    assert ex.use_item("TM01", 1)["reason"] == "learn_move"
+    calls = []
+    monkeypatch.setattr(ex, "field_learn_move", lambda forget: calls.append(forget) or {"reason": "field"})
+    assert _mcp(monkeypatch, g, ex).learn_move(2, "x")["reason"] == "field" and calls == [2]
 
 
 def test_evolution_with_a_stale_battle_question_still_completes():

@@ -399,12 +399,12 @@ def learn_move(forget: int | None, reason: str) -> dict:
     def run():
         ex = _get_ctx()[2]
         st = read_state(*_get_ctx()[:2])
-        # a post-battle evolution scene reads as "unknown" but its question is the actor's; otherwise outside a
-        # battle it is a TM or Rare Candy: the field's own question. _battle, not .battle: no actor (and no calc
-        # service) is built just to learn there is no scene
+        # an evolution scene (after a battle, or a field one use_item handed to the actor) reads as "unknown" but its
+        # question is the actor's; otherwise outside a battle it is a TM or Rare Candy: the field's own question.
+        # _battle, not .battle: no actor (and no calc service) is built just to learn there is no scene
         if st.mode != "battle" and not (ex._battle is not None and ex._battle.in_evolution_scene()):
             return ex.field_learn_move(forget)
-        return ex.learn_move(forget, reason)
+        return ex.scene_learn_move(forget, reason)
     return _play("learn_move", {"forget": forget, "reason": reason}, lambda: _guard(run))
 
 
