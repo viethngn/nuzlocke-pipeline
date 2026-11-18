@@ -3,7 +3,9 @@
 
 Presses A on the clerk, on the BUY / SELL entries of the clerk menu (their ROM text table is found by text, the cursor is
 verified), on the first item of each list (to see the quantity prompt) and on the quantity (to see the price prompt);
-everything else is B. Never presses A on a YES.
+everything else is B. Never presses A on a YES: the game skips the quantity window (an item with importance on BUY, a
+single held item on SELL) and asks YES/NO at once, so the second A is pressed only when the message the first A wrote
+is not already the price prompt.
 
 What it finds, each from what the screen did:
 - ``mode_signatures.mart_list``: callback2 of the buy list (the clerk menu is an overworld task, like the PC menu).
@@ -209,11 +211,17 @@ def _drive(c: EmuClient, out: Found, d: _MartDrv, data: bytes, items: dict, note
     ptr, rom_list, ids = lists[0]
     out.add("sMartInfo.itemList", ptr, 8, f"pointer to the ROM list of {len(ids)} item ids {ids} at 0x{rom_list:08X}, followed by "
             "the u16 item count (read live: the list changes per clerk and badge count)")
-    d.tap("A", 90)                        # the first item: its quantity window (nothing is bought)
+    before = d.msg()
+    d.tap("A", 90)                        # the first item: its quantity window, or the YES/NO price prompt (nothing is bought)
     if d.lock() != 1 or d.cb2() != sig:
         out.pending["mart"] = "A on the first list item left the buy list"
         return False
-    d.tap("A", 90)                        # quantity 1: the price prompt (a YES/NO that is never answered)
+    if not d.wait(lambda: d.msg() != before, 10, 10):
+        out.pending["mart"] = "A on the first list item wrote no message; B pressed to leave"
+        return False
+    if parse_buy_prompt(d.msg()) is None and "that'll be" not in flat(d.msg()):
+        d.tap("A", 90)                    # quantity 1: the price prompt (a YES/NO that is never answered)
+        d.wait(lambda: parse_buy_prompt(d.msg()) is not None, 10, 10)
     parsed = parse_buy_prompt(d.msg())
     name = (items.get(str(ids[0])) or {}).get("name")
     price = (items.get(str(ids[0])) or {}).get("price")
@@ -234,8 +242,14 @@ def _drive(c: EmuClient, out: Found, d: _MartDrv, data: bytes, items: dict, note
         return False
     lay["sell_bag_callback"] = d.bag_cb()
     c.advance(60)
-    d.tap("A", 90)                        # the first item of the bag's open pocket: the sell quantity window
-    d.tap("A", 90)                        # quantity 1: "I can pay X. Would that be okay?" (never answered)
+    before = d.msg()
+    d.tap("A", 90)                        # the first row: the sell quantity window, or (one held) the YES/NO offer at once
+    if not d.wait(lambda: d.msg() != before, 10, 10):
+        out.pending["Mart.sell_divisor"] = "A on the first bag row wrote no message; B pressed to leave"
+        return False
+    if parse_sell_prompt(d.msg()) is None:
+        d.tap("A", 90)                    # quantity 1: "I can pay X. Would that be okay?" (never answered)
+        d.wait(lambda: parse_sell_prompt(d.msg()) is not None, 10, 10)
     offer = parse_sell_prompt(d.msg())
     cands = _bag_first_rows(c, out, items)
     divs = {rec["price"] // offer for rec in cands if offer and rec["price"] % offer == 0 and rec["price"] // offer in (2, 3, 4, 5, 8)}
