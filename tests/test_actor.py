@@ -444,6 +444,22 @@ def test_state_summary_uses_preview_when_calc_available(monkeypatch):
     assert r["state_summary"] == {"preview": True, "weather": None, "phase": "action_menu"}
 
 
+@pytest.mark.parametrize("pers, want", [(PARTY4[0]["personality"], 255), (0x99999999, None)])
+def test_preview_takes_our_friendship_from_the_party_mon_matched_by_personality(monkeypatch, pers, want):
+    """gBattleMons has no friendship in the Seaglass layout: our Return power comes from the party mon."""
+    from pipeline.battle.preview import to_calc_move
+    seen = {}
+    monkeypatch.setattr(actor_mod, "battle_preview", lambda st, tb, calc, **kw: seen.setdefault("st", st))
+    party = [dict(PARTY4[0], friendship=255)] + PARTY4[1:]
+    f, a = mk(simple_turn(), party=party, player=bmon(255, personality=pers))
+    a.calc = NS()
+    a.battle_turn({"move": 0})
+    assert seen["st"].player.friendship == want
+    ret = to_calc_move({"name": "Return", "type": "Normal", "category": "Physical", "power": 1,
+                        "effect_name": "EFFECT_RETURN"}, mon=seen["st"].player)
+    assert ret.get("unknown") if want is None else ret["overrides"]["basePower"] == 102
+
+
 # -- advance (battle intro) ---------------------------------------------------------------------
 def intro_nodes():
     n = simple_turn()

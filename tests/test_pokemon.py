@@ -33,6 +33,13 @@ def test_substructure_order_all_24(layout, r):
     assert mon.exp == 500 + r
 
 
+@pytest.mark.parametrize("layout", ["vanilla", "expansion"])
+@pytest.mark.parametrize("r", range(24))
+def test_friendship_is_growth_byte_9(layout, r):
+    raw = build_party_mon(layout=layout, personality=24 * 1000 + r, friendship=200 + r)
+    assert decode_party_mon(raw, layout).friendship == 200 + r
+
+
 def test_checksum_failure_flag():
     raw = bytearray(build_party_mon())
     raw[40] ^= 0x01
