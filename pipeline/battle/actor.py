@@ -794,13 +794,24 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
             return "lost"
         party = self._party()
         unreadable = None in party       # a bad-checksum slot may be alive: HP cannot say "lost", nor "won" alone
-        if party and not unreadable and all(m.hp <= 0 for m in party):
+        if party and not unreadable and all(m.hp <= 0 for m in party if not m.is_egg):   # an Egg never battles
             return "lost"
         if "got away safely" in t:
             return "ran"
-        if "fled!" in t and "wild" in t:
+        if ("fled!" in t and "wild" in t) or re.search(r"wild [^!?.]* fled from", t):   # Teleport: "Wild Abra fled from battle!"
             return "foe_fled"
-        if unreadable and not (re.search(r"wild [^!?.]* fainted", t) or "defeated" in t or "for winning" in t):
+        if "fled from" in t or "fled using" in t:   # the player's Teleport, Smoke Ball, Run Away (no "Wild" prefix)
+            return "ran"
+        if re.search(r"wild [^!?.]* fainted", t) or "defeated" in t or "for winning" in t:
+            return "won"
+        try:
+            st = read_battle(self.client, self.profile, self.tables, was_in_battle=True)
+        except Exception:  # noqa: BLE001 - an unread battle is no win evidence
+            st = None
+        # a wild battle (or one of unknown kind) ended by Roar/Whirlwind/Dragon Tail/Circle Throw prints nothing:
+        # "won" needs the KO text or the stale foe at 0 HP
+        trainer = getattr(st, "is_trainer", None) is True
+        if (unreadable and trainer) or (not trainer and not (st is not None and st.foe.hp <= 0)):
             return "unknown"
         return "won"
 
