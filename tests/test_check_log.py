@@ -162,7 +162,7 @@ def test_shedinja_copy_is_its_own_cast_member(tmp_path):
     from pipeline.rom.evo_methods import EVO_LEVEL_SHEDINJA
     run_dir = tmp_path / "roms" / "r" / "runs" / "x"
     run_dir.mkdir(parents=True)
-    tgt = {"personality": 7, "species": 21, "nickname": "Husk"}
+    tgt = {"personality": 7, "species": "Shedinja", "species_id": 21, "nickname": "Husk"}  # actor._hit_snap's shape
     log = [ev(1, "gift", {"species": 20, "personality": 7, "nickname": "Bug", "level": 5}),
            ev(2, "evolution", {"decision": "allow", "from": "Nincada", "to": "Ninjask", "to_species": 22,
                                "personality": 7}, shot="shots/e000002.png"),

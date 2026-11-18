@@ -231,9 +231,11 @@ def test_shedinja_copy_is_its_own_pokemon(env):
     dead_shed = mon(7, 21, hp=0, nick="SHEDINJA")
     eng.after("battle_turn", {}, {}, st("battle", party=[nin, shed], enemy=[mon(9, 30)]),
               st("battle", party=[nin, dead_shed], enemy=[mon(9, 30)]),
-              [{"id": "e000900", "type": "faint", "data": {"personality": 7}}], s)
+              [{"id": "e000900", "type": "faint", "data": {"personality": 7, "target": {"species_id": 21}}},
+               {"id": "e000901", "type": "faint", "data": {"personality": 7, "target": {"species_id": 22}}}], s)
     d = s.of("death")
     assert len(d) == 1 and d[0][1]["species"] == 21
+    assert d[0][1]["cause_event"] == "e000900"           # its own faint, not Ninjask's in the same call
     assert not s.of("run_end")
     assert not eng._is_dead(nin) and eng._is_dead(dead_shed)
     assert eng.check("give_item", {"slot": 1, "item": "Potion"}, st(party=[nin, dead_shed])) is None
