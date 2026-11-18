@@ -42,6 +42,44 @@ MAX_MENU = 8
 MAX_TEXT = 40
 BACK_PRESSES = 10
 HEAP = 0x02020000               # the box screen's struct lives from here (statics below)
+STEP = {1: (0, 1), 2: (0, -1), 3: (-1, 0), 4: (1, 0)}   # facing (gObjectEvents +0x18 low nibble) -> faced tile
+FACE_NEEDS = ("gSaveBlock1Ptr", "sb1.pos", "sb1.location", "gObjectEvents")
+
+
+def faced_place(c: EmuClient, out: Found, places: list | None, kind: str) -> str | None:
+    """None when the player faces a ``kind`` place of extracted/places.json ("pc": an MB_PC tile; "mart": the clerk
+    object, by local id, standing on the faced tile); otherwise why not. Read from RAM before any A."""
+    from pipeline.state.reader import MAP_OFFSET, OBJ_COUNT, OBJ_SIZE
+    miss = [n for n in FACE_NEEDS if n not in out.symbols] + ([] if places else ["extracted/places.json (nuz extract)"])
+    if miss:
+        return f"needs {', '.join(miss)} to check what the player faces"
+    s = out.symbols
+    sb1 = struct.unpack("<I", c.read(s["gSaveBlock1Ptr"].addr, 4))[0]
+    x, y = struct.unpack("<HH", c.read(sb1 + s["sb1.pos"].addr, 4))
+    g, n = c.read(sb1 + s["sb1.location"].addr, 2)
+    raw = c.read(s["gObjectEvents"].addr, OBJ_SIZE * OBJ_COUNT)
+    facing, live = None, {}
+    for i in range(OBJ_COUNT):
+        o = raw[i * OBJ_SIZE:(i + 1) * OBJ_SIZE]
+        flags = struct.unpack_from("<I", o, 0)[0]
+        if not flags & 1:
+            continue
+        if flags & (1 << 16):
+            facing = STEP.get(struct.unpack_from("<H", o, 0x18)[0] & 0x0F)
+        else:
+            cx, cy = struct.unpack_from("<hh", o, 0x10)
+            live[(cx - MAP_OFFSET, cy - MAP_OFFSET)] = o[0x08]
+    if facing is None:
+        return "the player object or its facing was not found"
+    fx, fy, here = x + facing[0], y + facing[1], f"{g}.{n}"
+    for p in places:
+        if p.get("kind") != kind or p.get("map") != here:
+            continue
+        if kind == "pc" and (p["tile"]["x"], p["tile"]["y"]) == (fx, fy):
+            return None
+        if kind == "mart" and live.get((fx, fy)) == p["object"]["local_id"]:
+            return None
+    return f"the faced tile ({fx}, {fy}) on map {here} is not a {kind} of places.json"
 
 
 # -- ROM: text tables (pure) -------------------------------------------------------------------------
@@ -214,7 +252,7 @@ def _addr(off: int) -> int:
     return EWRAM[0] + off if off < EWRAM[1] else 0x03000000 + off - EWRAM[1]
 
 
-def step_pc_storage(c: EmuClient, out: Found, rom: RomImage | None) -> bool:
+def step_pc_storage(c: EmuClient, out: Found, rom: RomImage | None, places: list | None = None) -> bool:
     missing = [n for n in NEEDS if n not in out.symbols]
     if "overworld" not in out.mode_signatures:
         missing.append("mode_signatures.overworld")
@@ -229,6 +267,10 @@ def step_pc_storage(c: EmuClient, out: Found, rom: RomImage | None) -> bool:
     if not d.in_overworld():
         out.pending["pc_storage"] = ("not standing in the unlocked overworld (a dialogue, menu or script is open); "
                                      "stand in front of a Pokémon Center PC, facing it; pressed nothing")
+        return False
+    why = faced_place(c, out, places, "pc")
+    if why:
+        out.pending["pc_storage"] = f"{why}: stand in front of a Pokémon Center PC, facing it; pressed nothing"
         return False
     if c.read(out.symbols["gPlayerPartyCount"].addr, 1)[0] < 2:
         out.pending["pc_storage"] = "needs at least two Pokémon in the party (the last one cannot be deposited); pressed nothing"

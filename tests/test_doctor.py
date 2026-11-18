@@ -51,3 +51,13 @@ def test_use_item_is_live_verified_for_medicine_with_a_note():
     assert by["use_item"]["live_verified"] is True and "medicine" in by["use_item"]["live_note"]
     assert by["use_repel"]["live_verified"] is True and "repel_used" in by["use_repel"]["live_note"]
     assert by["fish"]["live_verified"] is True and "rod" in by["fish"]["live_note"]
+
+
+def test_every_extract_fix_command_names_a_real_step(monkeypatch):
+    from pipeline.rom.extract import STEPS, step_writing
+    monkeypatch.setattr(doctor, "_has", lambda *a: False)
+    rows = [r for t in doctor.diagnose(ROM)["tools"] for r in t["requires"] + t["optional"]]
+    cmds = {r["fix"]["command"] for r in rows if r["need"].startswith("extracted:")}
+    assert {r["need"] for r in rows} >= {"extracted:bosses", "extracted:areas", "extracted:script_events"}
+    assert cmds and all(c.split("--only ")[1] in STEPS for c in cmds), cmds
+    assert (step_writing("bosses"), step_writing("areas"), step_writing("script_events")) == ("story", "story", "scripts")

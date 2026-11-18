@@ -226,7 +226,10 @@ def diagnose(rom_id: str, tools: list[str] | None = None) -> dict:
         r = {"need": key, "present": ok}
         if not ok:
             if key.startswith("extracted:"):
-                r["fix"] = {"command": f"nuz extract {rom_id} --only {key.split(':', 1)[1]}", "when": "anytime (reads the ROM)"}
+                from pipeline.rom.extract import step_writing
+                step = step_writing(key.split(":", 1)[1])
+                r["fix"] = {"command": f"nuz extract {rom_id}" + (f" --only {step}" if step else ""),
+                            "when": "anytime (reads the ROM)"}
             elif key.startswith("table:"):
                 r["fix"] = {"command": f"nuz tables {rom_id}", "when": "anytime (reads the ROM)"}
             elif key in PRODUCERS:
