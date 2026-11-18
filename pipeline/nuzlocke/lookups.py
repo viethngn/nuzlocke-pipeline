@@ -555,7 +555,7 @@ def _ball_rule(it, gen: int) -> dict | None:
         "Quick Ball": ("first turn of the battle", CatchContext(turn=1)),
         "Repeat Ball": ("family already caught", CatchContext(family_caught=True)),
         "Dive Ball": ("surfing or fishing", CatchContext(surfing_or_fishing=True)),
-        "Lure Ball": ("fishing", CatchContext(surfing_or_fishing=True)),
+        "Lure Ball": ("fishing", CatchContext(fishing=True)),
         "Nest Ball": ("low-level target (level 10: bonus)", CatchContext(target_level=10)),
         "Level Ball": ("your lead is 2x/4x/8x the target's level", CatchContext(player_level=100, target_level=10)),
         "Timer Ball": ("later turns (turn 10)", CatchContext(turn=10)),
