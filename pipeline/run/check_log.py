@@ -76,7 +76,7 @@ def check_log(run_dir) -> list[dict]:
                     not hit.get("move") or (d.get("attacker") is None and not hit.get("attacker"))):
                 gap("moment_unattributed", e, f"{t} from a move (or an unknown cause) names no "
                                               f"{'move' if not hit.get('move') else 'attacker'}")
-        if t == "faint" and mon_key(d.get("personality"), (d.get("target") or {}).get("species"), shed) not in dead_keys \
+        if t == "faint" and mon_key(d.get("personality"), (d.get("target") or {}).get("species_id"), shed) not in dead_keys \
                 and not any(x["data"].get("cause_event") == e["id"] for x in deaths):
             gap("faint_without_death", e, "no death event follows this faint")
         if t in SHOT_TYPES or e.get("shot") is not None or e.get("shot_error"):

@@ -90,10 +90,10 @@ class RunLedger:
                 self.areas_used[d["area_key"]] = ev.get("id")
         elif t == "faint":
             if d.get("personality") is not None:
-                self.faints[d["personality"]] = ev.get("id")
+                self.faints[mon_key(d["personality"], (d.get("target") or {}).get("species_id"), self.shed)] = ev.get("id")
         elif t == "death":
             self.dead[self.key(d)] = ev.get("id")
-            self.faints.pop(d["personality"], None)
+            self.faints.pop(self.key(d), None)
         elif t == "badge":
             self.badges = max(self.badges, int(d.get("badge") or 0))
         elif t == "run_end":

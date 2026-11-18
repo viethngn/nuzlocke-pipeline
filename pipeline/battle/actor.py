@@ -168,7 +168,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
             return None
         if st is None:
             return None
-        return {k: {"personality": m.personality, "species": m.name, "nickname": m.nickname, "level": m.level,
+        return {k: {"personality": m.personality, "species": m.name, "species_id": m.species_id, "nickname": m.nickname, "level": m.level,
                     "hp": m.hp, "max_hp": m.max_hp, "status": m.status.get("name"), "stages": dict(m.boosts),
                     "item": m.item, "ability": m.ability or None}
                 for k, m in (("you", st.player), ("foe", st.foe))}

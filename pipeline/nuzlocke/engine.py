@@ -285,7 +285,7 @@ class RulesEngine:
         pool = party + (_mons(before) if had_battle_end else [])
         for m in pool:
             if m.hp <= 0 and led.key(m) not in led.dead and not getattr(m, "is_egg", False):
-                cause_event = led.faints.get(m.personality)      # applied above: this call's faints and earlier ones
+                cause_event = led.faints.get(led.key(m))     # applied above: this call's faints and earlier ones
                 if cause_event is None and getattr(after, "mode", None) not in ("overworld", "dialogue") and not (
                         had_battle_end or lost_battle or led.run_over or (whole and not any(x.hp > 0 for x in party))):
                     continue          # the battle goes on and the "fainted!" page is still to come: the death follows the faint
