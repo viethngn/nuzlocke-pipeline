@@ -5,8 +5,8 @@ from types import SimpleNamespace as NS
 import pipeline.battle.actor as actor_mod
 from pipeline.battle.actor import BattleActor
 from pipeline.battle.mechanics import secondary_summary
-from tests.helpers.fake_battle import FakeBattle, bmon, make_profile
-from tests.test_actor import PARTY4, mk, simple_turn, tables
+from tests.helpers.fake_battle import FakeBattle, bmon, make_profile, text
+from tests.test_actor import FADE, OVER, PARTY4, mk, simple_turn, tables
 from tests.test_actor_learn import at_prompt
 from tests.test_mechanics import R9, mon, mv
 
@@ -142,8 +142,20 @@ def test_wild_battle_ended_silently_with_a_live_foe_is_unknown():
     assert wild_outcome(["Wild Abra appeared!", "HOTWINGS used\nRoar!"]) == "unknown"
 
 
-def test_wild_battle_with_the_foe_at_zero_hp_is_won():
-    assert wild_outcome(["Wild Abra appeared!", "HOTWINGS used\nEmber!"], foe_hp=0) == "won"
+def test_wild_battle_ends_with_the_battlers_cleared_so_a_0_hp_foe_is_no_evidence():
+    # HandleEndTurn_FinishBattle zeroes gBattleMons[].species before the overworld returns
+    assert wild_outcome(["Wild Abra appeared!", "HOTWINGS used\nEmber!"], foe_hp=0) == "unknown"
+
+
+def test_ko_page_with_a_dot_in_the_name_is_won():
+    assert wild_outcome(["Wild Mr. Mime appeared!", "Wild Mr. Mime\nfainted!"]) == "won"
+    assert wild_outcome(["Wild Mime Jr. appeared!", "Wild Mime Jr.\nfainted!"]) == "won"
+
+
+def test_our_own_or_a_foe_trainers_mon_fainting_is_not_a_wild_ko():
+    assert wild_outcome(["Wild Abra appeared!", "HOTWINGS\nfainted!"]) == "unknown"
+    assert wild_outcome(["Foe Abra\nfainted!"]) == "unknown"
+    assert wild_outcome(["Wild Abra used\nTackle!", "HOTWINGS\nfainted!"]) == "unknown"   # no match across pages
 
 
 def test_wild_ko_text_and_run_text_unchanged():
@@ -151,8 +163,32 @@ def test_wild_ko_text_and_run_text_unchanged():
     assert wild_outcome(["Wild Abra appeared!", "Got away safely!"]) == "ran"
 
 
-def test_trainer_battle_without_text_still_won():
-    assert wild_outcome(["HOTWINGS used\nEmber!"], trainer=True) == "won"
+def trainer_end(last, party=None):
+    n = {"t1": text(last, "fade"), "fade": FADE, "over": OVER}
+    f, a = mk(n, "t1", trainer=True, **({"party": party} if party else {}))
+    return a.battle_turn({"advance": True})
+
+
+def test_trainer_battle_seen_as_trainer_without_win_text_is_won():
+    r = trainer_end("HOTWINGS used\nEmber!")
+    assert r["reason"] == "battle_won", r
+
+
+def test_trainer_battle_with_the_white_out_text_is_lost():
+    r = trainer_end("HOTWINGS is out of usable\nPOKéMON!")
+    assert r["reason"] == "battle_lost", r
+
+
+def test_trainer_battle_with_an_unreadable_slot_and_no_text_is_unknown():
+    r = trainer_end("HOTWINGS used\nEmber!", party=[PARTY4[0], BAD])
+    assert r["reason"] == "outcome_unknown", r
+
+
+def test_trainer_flag_never_read_during_the_battle_is_unknown():
+    f, a = mk(simple_turn(), trainer=True)
+    f.cur = "over"
+    a._battle_lines = ["HOTWINGS used\nEmber!"]
+    assert a._outcome(a._begin({})) == "unknown"
 
 
 def test_all_fainted_party_with_an_egg_is_still_lost():
@@ -162,5 +198,5 @@ def test_all_fainted_party_with_an_egg_is_still_lost():
 
 def test_sticky_web_switch_in_is_not_a_catch():
     web = "Foe Galvantula was\ncaught in a Sticky Web!"
-    assert wild_outcome(["HOTWINGS used\nEmber!", web], trainer=True) == "won"
+    assert trainer_end(web)["reason"] == "battle_won"
     assert wild_outcome(["Wild Abra appeared!", "Gotcha!\nAbra was caught!"]) == "caught"

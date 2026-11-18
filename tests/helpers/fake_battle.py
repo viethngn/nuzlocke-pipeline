@@ -256,7 +256,8 @@ class FakeBattle:
         cb2 = CB2[n.get("cb2", "battle")]
         mem = {
             GMAIN: struct.pack("<II", 0, cb2) + bytes(1076),
-            BM: self.player + self.foe + bytes(2 * STRIDE),
+            # HandleEndTurn_FinishBattle zeroes gBattleMons[].species before the overworld callback returns
+            BM: bytes(4 * STRIDE) if cb2 == OVER else self.player + self.foe + bytes(2 * STRIDE),
             CTRL: struct.pack("<I", CTRL_VAL[n.get("ctrl", "busy")]) + bytes(12),
             ACURS: bytes([self.vals["act"]]), MCURS: bytes([self.vals["move"]]),
             TEXT: pad(n.get("text", "")), VAR4: pad(vt(self) if callable(vt := n.get("vartext", "")) else vt),
