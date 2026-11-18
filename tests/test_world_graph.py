@@ -218,6 +218,19 @@ def test_script_warp_edge_story_gated():
     assert [(d["kind"], d["reason"]) for d in g.dropped] == [("script_warp", "bad_warp_dest")]
 
 
+def test_script_warp_edge_carries_its_scripts_item_and_flag_checks():
+    """The ferry script's checkitem / checkflag ride on the edge; a second, unchecked script to the same place drops them."""
+    a = make_map("0.0", ["....", "...."])
+    c = make_map("0.2", ["...", "..."])
+    ck = {"items": [728], "flags": [291]}
+    sw = [{"map": "0.0", "at": [0, 0], "dest": [0, 2], "warp_id": 255, "xy": [2, 1], "cmd": "warp", "checks": ck}]
+    e, = edges_of(build_graph_from_sources([a, c], script_warps=sw), kind="script_warp")
+    assert e["checks"] == ck
+    sw.append({"map": "0.0", "at": [0, 0], "dest": [0, 2], "warp_id": 255, "xy": [2, 1], "cmd": "warp"})
+    e, = edges_of(build_graph_from_sources([a, c], script_warps=sw), kind="script_warp")
+    assert "checks" not in e
+
+
 def test_no_surf_or_landing_on_a_cliff_top():
     """Surf is offered, and the surfer let off, only on elevation-3 land (15 keeps it); a 4 cliff top has neither."""
     g = build_graph_from_sources([make_map("0.0", ["^^~~", "^^~~"])])

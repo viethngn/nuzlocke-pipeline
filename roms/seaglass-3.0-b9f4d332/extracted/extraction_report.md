@@ -59,7 +59,11 @@
 - world graph dropped 30 warp edge(s): bad_warp_dest (e.g. Oldale Town 2.3 at [1, 6] map 2.2 has 2 warps, warp id 2; Dewford Town 3.2 at [1, 6] map 3.1 has 2 warps, warp id 2; Fallarbor Town 5.5 at [1, 6] map 5.4 has 2 warps, warp id 2)
 - world graph dropped 7 warp edge(s): warp tile off the map (e.g. Slateport City 0.1 at [40, 7] ; Slateport City 9.9 at [19, 15] ; Slateport City 9.9 at [20, 15] )
 - areas left on the level basis (no path from the start even with every gate open): jagged-pass, lavaridge-town, mt-chimney, magma-hideout, seafloor-cavern, cave-of-origin, sootopolis-city, underwater-53, underwater-69, sealed-chamber, underwater-79, inside-of-truck, secret-base, marine-cave, trainer-hill
-- event-only areas (no level evidence, reached only through a script warp such as a ticket ferry): event true, first_segment_reach null: battle-frontier, southern-island, birth-island, faraway-island, navel-rock
+- ticket-gated area battle-frontier: segment 5; the warp script checks S.S. Ticket, given by object 18 at (42, 10) on Mossdeep City 0.6 (script 0x0827A02A, segment 5)
+- ticket-gated area southern-island: segment 5; the warp script checks one of Aurora Ticket, Eon Ticket, Mystic Ticket, Old Sea Map, S.S. Ticket, given by object 18 at (42, 10) on Mossdeep City 0.6 (script 0x0827A02A, segment 5)
+- ticket-gated area birth-island: segment 5; the warp script checks one of Aurora Ticket, Eon Ticket, Mystic Ticket, Old Sea Map, S.S. Ticket, given by object 18 at (42, 10) on Mossdeep City 0.6 (script 0x0827A02A, segment 5)
+- ticket-gated area faraway-island: segment 5; the warp script checks one of Aurora Ticket, Eon Ticket, Mystic Ticket, Old Sea Map, S.S. Ticket, given by object 18 at (42, 10) on Mossdeep City 0.6 (script 0x0827A02A, segment 5)
+- ticket-gated area navel-rock: segment 5; the warp script checks one of Aurora Ticket, Eon Ticket, Mystic Ticket, Old Sea Map, S.S. Ticket, given by object 18 at (42, 10) on Mossdeep City 0.6 (script 0x0827A02A, segment 5)
 - reach segment = earliest possible (all warps and connections free; boats and story-only blockers are not modelled); area `order` stays the confirmed/level order, `order_reach` is the reach order
 
 ## Tables
@@ -234,7 +238,8 @@
 - on reach (free pass or earlier story path): 43
 - on level basis (no path): 15
 - on reach+levels (story edges only): 36
-- event-only: 5
+- event-only: 0
+- ticket-gated (script warp whose script checks a ticket given somewhere reachable): 5
 - first segment changed: 35
 - nodes reached: 315
 - of: 7479

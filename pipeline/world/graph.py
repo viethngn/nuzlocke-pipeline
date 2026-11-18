@@ -12,7 +12,7 @@ Nodes   {id, map, tiles_count, kind: land|water, sample_tile}
 Edges   {from, to, kind: warp|connection|gate|script_warp, gate: null|surf|cut|rock_smash|strength|
          waterfall|dive|ledge|flag_clear:<n>, at: [x, y], map}   (map = the `from` node's map)
 `script_warp` edges (a `warp`-family script command; gate "story") are one way: the script's
-source region to the destination warp's region. `gate: null` on a `gate` edge is the free step from water onto land.
+source region to the destination warp's region; `checks` {items, flags} = the script's checkitem / checkflag ids. `gate: null` on a `gate` edge is the free step from water onto land.
 """
 from __future__ import annotations
 
@@ -301,11 +301,14 @@ class _Edges:
     def __init__(self) -> None:
         self.seen: dict[tuple, dict] = {}
 
-    def add(self, frm: str, to: str, kind: str, gate, at, map_key: str) -> None:
+    def add(self, frm: str, to: str, kind: str, gate, at, map_key: str) -> tuple[dict, bool]:
+        """The stored edge and whether it is new (a duplicate keeps the first one's `at`)."""
         key = (frm, to, kind, gate) if kind != "warp" else (frm, to, kind, gate, tuple(at))
-        if key not in self.seen:
+        new = key not in self.seen
+        if new:
             self.seen[key] = {"from": frm, "to": to, "kind": kind, "gate": gate,
                               "at": [int(at[0]), int(at[1])], "map": map_key}
+        return self.seen[key], new
 
 
 def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str] | None = None,
@@ -520,7 +523,11 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
         if di is None:
             drop(s.key, "script_warp", "destination tile in no region", at, f"{dkey} {sw['cmd']}")
             continue
-        edges.add(r.node_id(li), dr.node_id(di), "script_warp", "story", at or (0, 0), s.key)
+        e, new = edges.add(r.node_id(li), dr.node_id(di), "script_warp", "story", at or (0, 0), s.key)
+        if new and sw.get("checks"):
+            e["checks"] = sw["checks"]
+        elif not new and not sw.get("checks"):
+            e.pop("checks", None)       # an unchecked script reaches the same place: no gate
         notes["script warps"] += 1
 
     g.edges = sorted(edges.seen.values(), key=lambda e: (_mk(e["map"]), e["from"], e["to"], e["kind"],
@@ -541,8 +548,10 @@ WARP_CMDS = {"warp", "warpsilent", "warpdoor", "warpteleport", "warpspinenter", 
 
 def script_warps(rom: RomImage, profile, maps) -> list[dict]:
     """Scripted warps: every `warp`-family command reachable from a map's object, coord, bg or map
-    scripts, as {map, at: [x, y] | None, dest: [group, num], warp_id, xy, cmd, script}. Map scripts have
-    no tile (`at` None). The destination is the dest map's warp `warp_id` when valid, else the x,y."""
+    scripts, as {map, at: [x, y] | None, dest: [group, num], warp_id, xy, cmd, script, checks?}. Map scripts have
+    no tile (`at` None). The destination is the dest map's warp `warp_id` when valid, else the x,y. `checks`
+    {items, flags}: every checkitem / checkflag the script runs anywhere (a ferry's ticket checks; not tied to
+    one warp: the menu that picks the destination is not read)."""
     from pipeline.rom.extract import scan as S
 
     cmds = load_cmds()
@@ -555,7 +564,10 @@ def script_warps(rom: RomImage, profile, maps) -> list[dict]:
         if not ok(sc):
             return
         dyn = None      # the last setdynamicwarp: a following warp to MAP_DYNAMIC goes there
-        for c in walk(rom, sc, cmds, std).cmds:
+        wr = walk(rom, sc, cmds, std).cmds
+        checks = {"items": sorted({c.args[0] for c in wr if c.name == "checkitem" and c.args}),
+                  "flags": sorted({c.args[0] for c in wr if c.name == "checkflag" and c.args})}
+        for c in wr:
             if c.name == "setdynamicwarp" and len(c.args) >= 5:
                 dyn = c.args[:5]
             if c.name in WARP_CMDS and len(c.args) >= 5:
@@ -569,7 +581,8 @@ def script_warps(rom: RomImage, profile, maps) -> list[dict]:
                 if key not in seen:
                     seen.add(key)
                     out.append({"map": mk, "at": at, "dest": [g, n], "warp_id": wid, "xy": xy,
-                                "cmd": c.name, "script": f"0x{sc:08X}"})
+                                "cmd": c.name, "script": f"0x{sc:08X}",
+                                **({"checks": checks} if checks["items"] or checks["flags"] else {})})
 
     for m in maps:
         mk = f"{m.group}.{m.num}"

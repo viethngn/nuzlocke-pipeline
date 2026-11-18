@@ -589,3 +589,12 @@ def test_split_slots_checks_use_the_method_of_the_call(env):
     wild(eng, s, species=30, tool="find_encounter", args={"method": "old_rod"})
     end(eng, s, "won")
     assert "rule_blocked" in eng.check("find_encounter", {"method": "super_rod"}, st())
+
+
+def test_checks_use_the_guarded_badge_count_not_an_unconfirmed_read(env):
+    """While a badge rise waits for a second read, Rare Candy / unbench checks use the confirmed (ledger) count too."""
+    eng, s = make_engine(env), Sink()
+    eng.after("walk_to", {}, {}, st(party=PARTY, badges=0), st(party=PARTY, badges=8), [], s)     # unconfirmed 8
+    assert eng.ledger.badges == 0
+    capped = eng.check("use_item", {"item": "Rare Candy", "slot": 1}, st(party=[mon(5, 1, 15)], badges=8))
+    assert capped and "level cap 15" in capped

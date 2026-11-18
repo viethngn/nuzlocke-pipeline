@@ -61,6 +61,33 @@ def test_failed_anchor_check_does_not_write_species_json(monkeypatch):
         written.clear()
         monkeypatch.setattr(S, "decode_species", lambda ctx, d=data: d)
         ctx = NS(rom_id="t", data={}, report=Report())
-        S.step_species(ctx)
+        if ok:
+            S.step_species(ctx)
+        else:       # the step fails (run_extract prints it to stderr and exits non-zero), the old json stays
+            with pytest.raises(S.AnchorCheckFailed, match="species.json NOT written"):
+                S.step_species(ctx)
         assert (written == ["species"]) is ok and ("species" in ctx.data) is ok
         assert ok or any("NOT written" in n for n in ctx.report.notes)
+
+
+def test_failed_step_is_printed_to_stderr_and_exits_non_zero_while_other_steps_run(tmp_path, monkeypatch, capsys):
+    import pipeline.rom.extract as ex
+    import pipeline.rom.profile as pm
+    from pipeline.rom.extract.output import Report
+    from pipeline.rom.profile import Profile
+
+    monkeypatch.setattr(pm, "rom_dir", lambda i: tmp_path)
+    monkeypatch.setattr(ex, "rom_dir", lambda i: tmp_path)
+    (tmp_path / "rom").mkdir()
+    (tmp_path / "rom" / "x.gba").write_bytes(bytes(0x100))
+    pm.save_profile(Profile("t", "sha", "pokeemerald", "expansion"))
+    ran = []
+
+    def bad(ctx):
+        raise ex.AnchorCheckFailed("species.json NOT written: anchors wrong")
+    monkeypatch.setattr(ex, "_finders", lambda: {})
+    monkeypatch.setattr(ex, "STEPS", {"species": ex.Step(bad), "items": ex.Step(lambda ctx: ran.append("items"))})
+    monkeypatch.setattr(Report, "write", lambda self, rom_id: tmp_path / "report.md")
+    assert ex.run_extract("t", None) == 1
+    assert ran == ["items"]
+    assert "step species failed: species.json NOT written" in capsys.readouterr().err

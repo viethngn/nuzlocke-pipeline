@@ -118,6 +118,11 @@ class RulesEngine:
         return n == self.ledger.badges + 1 and ka == tuple(range(1, n + 1)) and \
             (not isinstance(kb, tuple) or set(kb) <= set(ka))
 
+    def _badges(self, state) -> int | None:
+        """The badge count every cap uses: the read, but never above the ledger (a rise counts once `after` confirmed it)."""
+        n = _badge_count(state)
+        return n if n is None else min(n, self.ledger.badges)
+
     def cap(self, badges: int | None) -> int | None:
         return level_cap(self.segments, self.rules, badges, self.bosses, self.ledger.trainer_battles)
 
@@ -186,7 +191,7 @@ class RulesEngine:
                 if getattr(m, "is_egg", False):
                     return "rule_blocked: items are not used on an egg"
                 if str(args.get("item", "")).lower() == "rare candy" and not args.get("allow_over_cap"):
-                    cap = self.cap(_badge_count(state))
+                    cap = self.cap(self._badges(state))
                     if cap is None and self.rules.level_cap_enabled:
                         return ("cap_unknown: the rules have level caps on but the current cap could not be read, so a Rare "
                                 "Candy is not used; pass allow_over_cap=True to use it anyway (logged as a rule_note)")
@@ -311,7 +316,7 @@ class RulesEngine:
                     state=after, shot=True, milestone="badge")
 
         # level cap
-        cap = self.cap(na)
+        cap = self.cap(self._badges(after))
         over = []
         warnings = []
         if cap is not None:
@@ -434,7 +439,7 @@ class RulesEngine:
                 return (f"rule_blocked: {self._name(m)} is the last living Pokémon in the party and cannot be put in the "
                         "PC (an empty living party is a white-out)")
             if tool == "bench":
-                cap = self.cap(_badge_count(state))
+                cap = self.cap(self._badges(state))
                 over = cap is not None and m.level > cap
                 if not over:
                     if not args.get("force"):
@@ -454,7 +459,7 @@ class RulesEngine:
             if m.personality in led.dead:
                 return f"rule_blocked: {self._name(m)} is dead; a fallen Pokémon is not withdrawn"
             if tool == "unbench":
-                cap = self.cap(_badge_count(state))
+                cap = self.cap(self._badges(state))
                 if cap is None and self.rules.level_cap_enabled:
                     return ("cap_unknown: the rules have level caps on but the current cap could not be read: "
                             f"{self._name(m)} stays benched")

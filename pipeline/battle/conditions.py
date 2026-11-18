@@ -235,8 +235,9 @@ class ConditionsTracker:
 
     def _feed_switches(self, t: str, changes: list[str]) -> None:
         # one list of switch lines (condition_phrases, checked against the ROM); "in", not startswith: the real
-        # line is "Your foe's weak! Get 'em, X!"
-        hit = {side for match, side, _ in cph.SWITCH_IN + cph.SWITCH_OUT if match in t}
+        # line is "Your foe's weak! Get 'em, X!"; "^" anchors a match to the page start
+        hit = {side for match, side, _ in cph.SWITCH_IN + cph.SWITCH_OUT
+               if (t.startswith(match[1:]) if match.startswith("^") else match in t)}
         for side in ("foe", "you"):
             if side not in hit:
                 continue

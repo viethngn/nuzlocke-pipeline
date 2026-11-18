@@ -87,17 +87,32 @@ class Extracted:
 
 
 # -- shared helpers -------------------------------------------------------------------------------
-def _event_only(ex, aid) -> bool:
-    """areas.json marks an area reached only through an event (a ticket, a script warp) with `event: true`."""
-    return bool((ex.areas.get(aid) or {}).get("event"))
+def _access_note(a: dict) -> str | None:
+    """The note for an area reached only by a ticket ferry (`access`) or only through an event (`event: true`)."""
+    acc = a.get("access")
+    if acc:
+        f = acc.get("from") or {}
+        where = f"{f.get('map_name')} ({f.get('map')}), {f.get('giver')}, segment {f.get('segment')}"
+        if acc.get("needs"):
+            return f"needs the {acc['needs']} (from {where})"
+        return (f"needs a ticket from {where} (which ticket: unknown; one of "
+                f"{', '.join(acc.get('candidates') or [])})")
+    return EVENT_ONLY if a.get("event") else None
 
 
 def _label(ex, rows: list[dict], key: str) -> list[dict]:
-    """Rows in an event-only area get the note and lose any segment; they sort after the reachable ones."""
+    """Rows in a ticket or event-only area get the note (an event-only one also loses its segment, a ticket one gets
+    the area's reach segment); they sort after the others."""
     for r in rows:
-        if _event_only(ex, r.get(key)):
+        a = ex.areas.get(r.get(key)) or {}
+        note = _access_note(a)
+        if note is None:
+            continue
+        if a.get("event"):
             r.pop("segment", None)
-            r["note"] = EVENT_ONLY
+        elif "segment" in r:
+            r["segment"] = a.get("first_segment_reach")
+        r["note"] = note
     return sorted(rows, key=lambda r: "note" in r)
 
 
@@ -285,12 +300,15 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
     badges = badge_count(state, ledger)
     fam = ex.families(rules)
     caught = ledger.families_caught if run else None
-    by_reach = a.get("segment_basis") in ("reach", "reach+levels")
+    by_reach = a.get("segment_basis") in ("reach", "reach+levels", "ticket")
     out: dict = {"id": aid, "name": a["name"], "maps": a.get("maps"),
                  "first_segment": a["first_segment_reach"] if by_reach else a.get("first_segment"),
                  "segment_basis": a.get("segment_basis") if by_reach else "levels"}
+    note = _access_note(a)
     if a.get("event"):
         out.update(first_segment=None, segment_basis="event", note=EVENT_ONLY)
+    elif note:
+        out["note"] = note
     if a.get("segment_conflict"):
         out["segment_conflict"] = a["segment_conflict"]
     if run:
@@ -317,6 +335,8 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
                           "segment_basis": (enc.get("opens_basis") or "reach") if reach_seg is not None else "levels"}
             if a.get("event") or enc.get("opens_basis") == "event":
                 info.update(available_from_segment=None, segment_basis="event", note=EVENT_ONLY)
+            elif note:
+                info["note"] = note
             if enc.get("segment_conflict"):
                 info["segment_conflict"] = enc["segment_conflict"]
             live = run or state is not None

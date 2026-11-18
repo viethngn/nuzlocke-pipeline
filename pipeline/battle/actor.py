@@ -18,7 +18,7 @@ import re
 import struct
 from dataclasses import dataclass, field, replace
 
-from pipeline.battle.catch import UNKNOWN_KIND, CatchMixin
+from pipeline.battle.catch import CatchMixin
 from pipeline.battle.condition_discovery import WINDOW_AFTER, WINDOW_BEFORE, DiscoveryQueue
 from pipeline.battle.conditions import ConditionsTracker, status2_confirmed
 from pipeline.battle.field import FieldTracker
@@ -425,8 +425,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
         else:
             if not action["run"]:
                 return "bad_action", "'run' must be true"
-            if scr.is_trainer is not False:     # unknown counts as a trainer battle, as in the preview
-                return "illegal_action", "no running from a trainer battle" if scr.is_trainer else UNKNOWN_KIND
+            if scr.is_trainer:      # unknown is allowed: in a trainer battle the game refuses RUN with harmless text
+                return "illegal_action", "no running from a trainer battle"
         return None
 
     def _check_switch(self, slot, active: int | None):
