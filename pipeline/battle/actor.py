@@ -117,6 +117,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
         self._turn_open = False                  # a move/run/switch/ball was committed and its turn not yet counted
         self._enemy_id: int | None = None        # gEnemyParty[0].personality of the battle the trackers belong to
         self._last_page: str | None = None       # the last battle page observed, across calls
+        self._trainer = False                    # a battle screen of this battle read BATTLE_TYPE_TRAINER
 
     # -- primitives ---------------------------------------------------------------------------
     def _begin(self, goal: dict) -> Call:
@@ -566,6 +567,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
     def _on_battle(self, call: Call, scr: Screen) -> dict | None:
         if stop := self._double_stop(call, scr):
             return stop
+        self._trainer = self._trainer or scr.is_trainer is True
         self._observe(call, scr.text)
         if "is evolving" in flat(scr.text) and call.evo_mode != "allow":
             return self._evolution_stop(call, scr)
@@ -798,7 +800,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
 
     # -- end of battle ------------------------------------------------------------------------
     def _outcome(self, call: Call) -> str:
-        t = flat(" ".join(self._battle_lines or call.lines))
+        lines = self._battle_lines or call.lines
+        t = flat(" ".join(lines))
         if ball_caught(t):
             return "caught"
         if any(p in t for p in LOST_PATTERNS):
@@ -813,18 +816,13 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
             return "foe_fled"
         if "fled from" in t or "fled using" in t:   # the player's Teleport, Smoke Ball, Run Away (no "Wild" prefix)
             return "ran"
-        if re.search(r"wild [^!?.]* fainted", t) or "defeated" in t or "for winning" in t:
+        # per page ("Wild {name}\nfainted!"): a "." in "Mr. Mime" / "Mime Jr." cannot break it, nor a match span pages
+        if any(re.match(r"wild .+ fainted!", flat(p)) for p in lines) or "defeated" in t or "for winning" in t:
             return "won"
-        try:
-            st = read_battle(self.client, self.profile, self.tables, was_in_battle=True)
-        except Exception:  # noqa: BLE001 - an unread battle is no win evidence
-            st = None
-        # a wild battle (or one of unknown kind) ended by Roar/Whirlwind/Dragon Tail/Circle Throw prints nothing:
-        # "won" needs the KO text or the stale foe at 0 HP
-        trainer = getattr(st, "is_trainer", None) is True
-        if (unreadable and trainer) or (not trainer and not (st is not None and st.foe.hp <= 0)):
-            return "unknown"
-        return "won"
+        # gBattleMons is cleared before the overworld returns, so only the kind seen during the battle is left: no
+        # running from or Roar out of a trainer battle, so one ending without loss text and with a live party was won.
+        # A wild battle (or one of unknown kind) ended by Roar/Whirlwind/Dragon Tail/Circle Throw prints nothing.
+        return "won" if self._trainer and party and not unreadable else "unknown"
 
     def _ended(self, call: Call) -> dict:
         outcome = self._outcome(call)
@@ -849,6 +847,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
         self._evo = self._pending_learn = self._learn_ctx = None
         self._turn_open = False
         self._last_page = None
+        self._trainer = False
 
     def _check_new_battle(self) -> None:
         """A different gEnemyParty[0].personality than the last call saw is a new battle: drop what a battle that was
