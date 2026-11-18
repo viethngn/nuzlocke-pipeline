@@ -272,9 +272,11 @@ class RulesEngine:
         self._judge_late(tool, args, before, after, put)
 
         in_battle = lambda s: s is not None and getattr(s, "mode", None) == "battle"  # noqa: E731
-        if ((not had_battle_end or late_end) and not in_battle(before) and not in_battle(after) and led.open_encounter is None
+        # a battle that ended in this call: only a Shedinja-type copy from an evolution can be new (a catch has its own path)
+        shed_only = had_battle_end and not late_end
+        if ((shed_only or not in_battle(before)) and not in_battle(after) and led.open_encounter is None
                 and tool not in PC_TOOLS):          # a Pokémon taken out of a box is not a gift
-            self._on_gifts(before, after, put)
+            self._on_gifts(before, after, put, only=self.shed if shed_only else None)
 
         # deaths, white-out, run end
         party = _mons(after)
@@ -614,7 +616,7 @@ class RulesEngine:
                           "personality": pers, "nickname": None, "level": oe["level"], "in_party": in_party},
                 state=after, shot=True, milestone="catch")
 
-    def _on_gifts(self, before, after, put) -> None:
+    def _on_gifts(self, before, after, put, only=None) -> None:
         if before is None or after is None:
             return
         led = self.ledger
@@ -623,7 +625,7 @@ class RulesEngine:
         map_ = [after.map_group, after.map_num]
         area = self.area_of(map_)
         for m in _mons(after):
-            if led.key(m) in have or led.key(m) in led.party_mons:
+            if led.key(m) in have or led.key(m) in led.party_mons or (only is not None and m.species not in only):
                 continue
             fam = self.families.get(m.species, m.species)
             key = None if area is None else (f"{area}:static" if self.rules.separate_fishing_surf else area)

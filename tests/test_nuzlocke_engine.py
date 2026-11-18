@@ -246,6 +246,30 @@ def test_shedinja_copy_is_its_own_pokemon(env):
     assert led.key(nin) not in led.dead and led.key(dead_shed) in led.dead
 
 
+@pytest.mark.parametrize("mode", ["evolution", "battle"])
+def test_shedinja_after_battle_evolution_is_logged(env, mode):
+    """Nincada evolves after a battle: the evolution call also emits battle_end, and Shedinja is still a gift."""
+    eng, s = make_engine(env), Sink()
+    eng.after("interact", {}, {}, st(party=[]), st(party=[mon(7, 20, nick="Bug")]), [], s)       # starter Nincada
+    nin, shed = mon(7, 22, nick="Bug"), mon(7, 21)
+    eng.after("battle_turn", {"evolution": "allow"}, {}, st(mode, party=[mon(7, 20, nick="Bug")], enemy=[mon(9, 30)]),
+              st(party=[nin, shed]), [{"id": "e000500", "type": "battle_end", "data": {"outcome": "won"}}], s)
+    eng.after("walk_to", {}, {}, st(party=[nin, shed]), st(party=[nin, shed]), [], s)
+    g = s.of("gift")
+    assert len(g) == 2 and g[1][1]["species"] == 21 and g[1][1]["personality"] == 7
+    assert eng.ledger.key(shed) in eng.ledger.party_mons and len(eng.ledger.party_mons) == 2
+    events = [{"id": f"x{i}", "type": c[0], "data": c[1]} for i, c in enumerate(s.calls)]
+    assert RunLedger.from_events(events, None, eng.families, eng.shed).party_mons == eng.ledger.party_mons
+
+
+def test_catch_in_battle_end_call_is_not_a_gift(env):
+    eng, s = make_engine(env), Sink()
+    eng.after("interact", {}, {}, st(party=[]), st(party=[mon(1, 1)]), [], s)
+    eng.after("battle_turn", {}, {}, st("battle", party=[mon(1, 1)], enemy=[mon(9, 30)]),
+              st(party=[mon(1, 1), mon(9, 30)]), [{"id": "e000500", "type": "battle_end", "data": {"outcome": "caught"}}], s)
+    assert len(s.of("gift")) == 1
+
+
 def test_old_log_without_shedinja_events_still_folds(env):
     eng = make_engine(env)
     events = [{"id": "e1", "type": "gift", "data": {"species": 20, "personality": 7, "nickname": "Bug"}},
