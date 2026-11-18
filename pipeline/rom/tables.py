@@ -465,7 +465,7 @@ class RomTables:
 
 def tables_json(rom: RomImage, profile: Profile) -> dict:
     """Read-only export of the decoded tables (named ids only) for UIs: `nuz tables <id> --json`."""
-    from pipeline.rom.extract.items import ITEM_POCKET_OFF, tm_moves
+    from pipeline.rom.extract.items import pocket_off, tm_moves
 
     t = RomTables(rom, profile)
     rt = profile.rom_tables
@@ -499,7 +499,7 @@ def tables_json(rom: RomImage, profile: Profile) -> dict:
         it = t.item(i)
         if not it.name:
             continue
-        pocket = rom.u8(addr + i * stride + ITEM_POCKET_OFF)
+        pocket = rom.u8(addr + i * stride + pocket_off(t))
         mv = tms.get(i)
         items.append({"id": i, "name": it.name, "pocket": POCKET_NAMES.get(pocket, str(pocket)),
                       "tm_move": t.move(mv).name if mv else None, "description": it.description})

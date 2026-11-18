@@ -4,8 +4,7 @@ import pytest
 
 from pipeline.paths import rom_dir
 from pipeline.world import behaviors as B
-from pipeline.world.graph import (Graph, MapSource, build_graph, build_graph_from_sources,
-                                  obstacle_scripts)
+from pipeline.world.graph import Graph, MapSource, build_graph, build_graph_from_sources
 from pipeline.world.mapdata import Connection, MapData, ObjectEvent, Warp
 from pipeline.world.rom_image import RomImage
 
@@ -17,7 +16,7 @@ needs_rom = pytest.mark.skipif(not ROM_FILE.exists(), reason="Seaglass ROM not p
 ATTRS = b"".join(i.to_bytes(2, "little") for i in range(512))
 CHARS = {".": (B.MB_NORMAL, 0, 3), "#": (B.MB_NORMAL, 1), "~": (B.MB_OCEAN_WATER, 0, 1), "o": (B.MB_NORMAL, 0),
          "F": (B.MB_WATERFALL, 0), "v": (B.MB_JUMP_SOUTH, 0), "d": (B.MB_ANIMATED_DOOR, 1),
-         "^": (B.MB_NORMAL, 0, 4), "<": (B.MB_WESTWARD_CURRENT, 0)}   # optional third: elevation
+         "^": (B.MB_NORMAL, 0, 4), "<": (B.MB_WESTWARD_CURRENT, 0), "=": (B.MB_NORMAL, 0, 15)}   # optional third: elevation
 
 
 def make_map(key, rows, warps=(), connections=(), objects=()):
@@ -193,7 +192,7 @@ def test_graph_has_cut_gates_and_obstacle_scripts(rom_graph):
     rom, profile, maps, g = rom_graph
     assert any(e["gate"] == "cut" for e in g.edges)
     assert {"cut", "rock_smash", "strength"} <= {e["gate"] for e in g.edges}
-    sc = obstacle_scripts(rom, profile, maps)
+    sc = {e["gate"]: int(e["script"], 16) for e in g.notes["obstacle scripts"]}
     assert set(sc) == {"cut", "rock_smash", "strength"} and all(v > 0x08000000 for v in sc.values())
 
 
@@ -223,6 +222,15 @@ def test_no_surf_or_landing_on_a_cliff_top():
     """Surf is offered, and the surfer let off, only on elevation-3 land (15 keeps it); a 4 cliff top has neither."""
     g = build_graph_from_sources([make_map("0.0", ["^^~~", "^^~~"])])
     assert not edges_of(g, kind="gate")
+
+
+def test_surfer_onto_a_bridge_reaches_the_land_only_where_he_can_get_off():
+    """Water -> an elevation-15 bridge tile keeps the surfer surfing at the water's elevation: with only a 4 bridge end
+    beyond (Route 120 before the Devon Scope) the land is not reached; with 3 land beyond he gets off there."""
+    g = build_graph_from_sources([make_map("0.0", ["^=~~", "^=~~"])])
+    assert not [e for e in edges_of(g, kind="gate", gate=None) if e["to"].endswith(":0")]
+    g = build_graph_from_sources([make_map("0.0", [".=~~", ".=~~"])])
+    assert edges_of(g, kind="gate", gate=None)
 
 
 def test_no_surf_from_an_elevation_0_tile():

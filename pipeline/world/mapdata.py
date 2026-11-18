@@ -76,13 +76,6 @@ class MapData:
         return (table[idx * 2] | (table[idx * 2 + 1] << 8)) & BEHAVIOR_MASK
 
 
-def map_header_from_groups(rom: RomImage, groups_addr: int, group: int, num: int) -> bytes:
-    """gMapGroups is an array of pointers to arrays of MapHeader pointers."""
-    group_ptr = rom.u32(groups_addr + 4 * group)
-    header_ptr = rom.u32(group_ptr + 4 * num)
-    return rom.bytes_at(header_ptr, MAP_HEADER_SIZE)
-
-
 def _u32(b: bytes, off: int) -> int:
     return int.from_bytes(b[off:off + 4], "little")
 

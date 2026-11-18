@@ -26,6 +26,10 @@ class RomImage:
     def __len__(self) -> int:
         return len(self._data)
 
+    def contains(self, addr: int, n: int = 1) -> bool:
+        """The n bytes from bus address ``addr`` lie inside the ROM (n=1: the pointer itself points into it)."""
+        return ROM_BASE <= addr and addr + n <= ROM_BASE + len(self._data)
+
     def bytes_at(self, addr: int, n: int) -> bytes:
         off = addr - ROM_BASE
         if off < 0 or n < 0 or off + n > len(self._data):

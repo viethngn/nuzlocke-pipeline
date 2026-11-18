@@ -245,12 +245,10 @@ def test_grass_reported():
     assert r["grass"] == {"avoided": True, "needed_legs": [1]}
 
 
-def test_plan_only_presses_nothing():
+def test_plan_crosses_a_connection_then_a_warp():
     sim = Sim()
-    r = sim.travel_to([0, 4, 1, 1], plan_only=True)
-    assert r["status"] == "done" and r["reason"] == "plan_only"
-    assert [l["kind"] for l in r["legs"]] == ["connection", "warp"]
-    assert sim.walks == [] and sim.interacts == []
+    p = sim._nav().plan(sim._locate(sim.s, sim.world), {"0.4:0"}, sim._gate_view(sim.s))
+    assert [e["kind"] for e in p["edges"]] == ["connection", "warp"]
 
 
 def test_not_in_overworld_refuses():

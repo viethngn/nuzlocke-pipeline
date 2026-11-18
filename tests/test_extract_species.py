@@ -40,3 +40,27 @@ def test_species_json_growth_rates_on_known_species():
         assert _by_name(data, name)[0][1]["growth_rate"] == rate
     assert all(v["growth_rate"] in {"medium_fast", "erratic", "fluctuating", "medium_slow", "fast", "slow"}
                for v in data.values())
+
+
+def test_failed_anchor_check_does_not_write_species_json(monkeypatch):
+    """growth_rate and exp_yield are read at 1.9.3 offsets: when the anchor species read back wrong, species.json is not
+    written (the old one stays) and the report says why."""
+    from types import SimpleNamespace as NS
+
+    from pipeline.rom.extract import output
+    from pipeline.rom.extract import species as S
+    from pipeline.rom.extract.output import Report
+
+    good = {}
+    for n in {**S.GROWTH_ANCHORS, **S.EXP_YIELD_ANCHORS}:
+        good[n] = {"name": n, "growth_rate": S.GROWTH_ANCHORS.get(n, "fast"), "exp_yield": S.EXP_YIELD_ANCHORS.get(n, 1),
+                   "family": 1}
+    written = []
+    monkeypatch.setattr(output, "write_json", lambda rom_id, name, data: written.append(name))
+    for data, ok in ((good, True), ({**good, "Ralts": {**good["Ralts"], "growth_rate": "erratic"}}, False)):
+        written.clear()
+        monkeypatch.setattr(S, "decode_species", lambda ctx, d=data: d)
+        ctx = NS(rom_id="t", data={}, report=Report())
+        S.step_species(ctx)
+        assert (written == ["species"]) is ok and ("species" in ctx.data) is ok
+        assert ok or any("NOT written" in n for n in ctx.report.notes)

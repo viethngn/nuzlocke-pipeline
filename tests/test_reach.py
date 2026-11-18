@@ -172,12 +172,27 @@ def test_segment_conflict_when_reach_is_two_later_through_a_gate():
 
 def test_area_with_no_level_evidence_keeps_the_story_segment():
     """first_segment_basis "none": first_segment is the no-evidence fallback (the last segment), not a level estimate,
-    so the story pass's segment stands (area and methods)."""
+    so the story pass's segment stands (area and methods). Route 122: behind a story flag (an NPC), not a script warp."""
     g, ev = world()
     g.nodes.append(node("1.8:0"))
-    g.edges.append(edge("1.0:0", "1.8:0", "script_warp", "story"))
+    g.edges.append(edge("1.0:0", "1.8:0", "gate", "flag_clear:890"))
     a = area("harbor", ["1.8"], level_seg=7, methods=["land"])
     a["first_segment_basis"], a["first_segment_level"] = "none", None
     apply_reach([a], g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5})
-    assert (a["first_segment_reach"], a["segment_basis"]) == (0, "reach+levels")
+    assert (a["first_segment_reach"], a["segment_basis"]) == (0, "reach+levels") and "event" not in a
     assert a["encounters"]["land"]["opens_segment_reach"] == 0
+
+
+def test_area_reached_only_through_a_script_warp_without_level_evidence_is_event_only():
+    """A ticket ferry's script warp carries no gate: an island with no level evidence that only it reaches is
+    event-only (event true, no reach segment), not "segment 0". With level evidence the story rule stands."""
+    g, ev = world()
+    g.nodes.append(node("1.8:0"))
+    g.edges.append(edge("1.0:0", "1.8:0", "script_warp", "story"))
+    a = area("faraway-island", ["1.8"], level_seg=7, methods=["land"])
+    a["first_segment_basis"], a["first_segment_level"] = "none", None
+    b = area("harbor", ["1.8"], level_seg=3, methods=["land"])
+    apply_reach([a, b], g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5})
+    assert a["event"] is True and (a["first_segment_reach"], a["segment_basis"]) == (None, "event")
+    assert (a["encounters"]["land"]["opens_segment_reach"], a["encounters"]["land"]["opens_basis"]) == (None, "event")
+    assert "event" not in b and (b["first_segment_reach"], b["segment_basis"]) == (3, "reach+levels")

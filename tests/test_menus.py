@@ -66,6 +66,7 @@ class Game:
         self.screen, self.cur, self.pcur, self.pocket, self.bcur = "over", 0, 0, 0, 0
         self.sub_ids, self.sw_from, self.msg, self.pending = [], None, "", None
         self.log, self.bad, self.drop = [], [], list(drop)
+        self.yn = 0                             # swap YES/NO cursor
         self.sync()
 
     # -- RAM ---------------------------------------------------------------------------
@@ -89,7 +90,13 @@ class Game:
         elif s == "party":                      # sMenu.windowId is the 2-tile message window, stale but open
             n, win = 2, 8
             self.ew[GWIN - EW + 12 * win:GWIN - EW + 12 * win + 5] = bytes((2, 1, 17, 21, 2))
-        self.ew[SMENU - EW + 2:SMENU - EW + 6] = bytes((self.cur, 0, n - 1, win))
+        if self.pending is not None and self.msg:          # the swap question: a YES/NO, 4 tiles high
+            n, win = 2, 3
+            self.ew[GWIN - EW + 12 * win] = 0
+            self.ew[GWIN - EW + 12 * win + 4] = 4
+            self.ew[SMENU - EW + 2:SMENU - EW + 6] = bytes((self.yn, 0, n - 1, win))
+        else:
+            self.ew[SMENU - EW + 2:SMENU - EW + 6] = bytes((self.cur, 0, n - 1, win))
         self.ew[SUB_LIST - EW:SUB_LIST - EW + 6] = bytes(self.sub_ids + [0] * (6 - len(self.sub_ids)))
         self.ew[PARTY_N - EW] = len(self.party)
         if self.sw_from is not None:            # SWITCH: slotId keeps the source, slotId2 follows the cursor
@@ -198,7 +205,9 @@ class Game:
     def on_bag(self, k):
         n = len(self.bag.get(self.pocket, []))
         if self.pending is not None:
-            if k == "A":
+            if k == "A" and self.yn == 1:
+                self.pending, self.msg = None, ""
+            elif k == "A":
                 self.party[self.pcur]["held"] = self.pending
                 self.pending, self.msg, self.screen, self.gives = None, "", "party", False
             elif k == "B":
@@ -352,6 +361,45 @@ def test_give_item_swap_prompt_answered_only_when_it_names_the_held_item():
     assert [k for k, s in g2.log if s == "bag"].count("A") == 1        # only the item selection, no Yes
 
 
+def test_give_item_swap_answers_yes_once_and_only_with_the_cursor_on_yes():
+    g = Game(held=(1, 0))
+    make_exec(g).give_item(1, "Antidote")
+    assert [k for k, s in g.log if s == "bag"].count("A") == 2        # the item, then YES once
+    g2 = Game(held=(1, 0))
+    g2.yn = 1                                                         # the cursor is on NO
+    r = make_exec(g2).give_item(1, "Antidote")
+    assert r["status"] == "interrupted" and r["reason"] == "unexpected_prompt" and "not on YES" in r["hint"]
+    assert g2.party[0]["held"] == 1 and g2.screen == "over"
+    assert [k for k, s in g2.log if s == "bag"].count("A") == 1        # no A on NO
+
+
+def test_bridge_timeout_mid_goal_backs_out_and_says_what_state_the_game_may_be_in():
+    from pipeline.emu.client import BridgeTimeout
+    g = Game(held=(0, 0))
+    ex = make_exec(g)
+    orig, fired = g.press, []
+
+    def press(seq):
+        if g.screen == "sub" and not fired:
+            fired.append(1)
+            raise BridgeTimeout("bridge did not answer within 10s")
+        return orig(seq)
+    g.press = press
+    g.ping = lambda: {"frame": 0}
+    r = ex.party_order(1, 2)
+    assert r["status"] == "interrupted" and r["reason"] == "bridge_error"
+    assert "backed out" in r["hint"] and g.screen == "over"
+    g2 = Game(held=(0, 0))
+    ex2 = make_exec(g2)
+
+    def dead(*a):
+        raise BridgeTimeout("down")
+    g2.press = lambda seq: dead() if g2.screen == "sub" else Game.press(g2, seq)
+    g2.ping = dead
+    r2 = ex2.party_order(1, 2)
+    assert r2["reason"] == "bridge_error" and "still does not answer" in r2["hint"] and g2.screen == "sub"
+
+
 def test_give_item_refusals_press_nothing():
     g = Game(held=(0, 0), bag={0: [1], 1: []})
     ex = make_exec(g)
@@ -382,3 +430,31 @@ def test_holdable_info_values():
     assert holdable_info({"name": "Bike", "pocket": "Key Items", "importance": 1})[0] is False
     assert holdable_info({"name": "Exp. Share", "pocket": "Key Items", "importance": 0})[0] == "unverified"
     assert holdable_info({"name": "Wave Mail", "pocket": "Items", "importance": 0})[0] is False
+
+
+def test_item_menu_entries_are_cached_and_re_verified_cheaply():
+    """context_entries scans 256 KB of EWRAM once; the next open re-reads only that buffer (same ids and texts -> same
+    menu). A changed buffer (another item's menu) is scanned again."""
+    rom, pos = bytearray(0x4000), 0x1000
+    for i, t in enumerate(("USE", "TOSS", "GIVE", "CANCEL")):
+        raw = encode_text(t)
+        rom[pos - 1] = 0xFF
+        rom[pos:pos + len(raw)] = raw
+        struct.pack_into("<II", rom, 0x2000 + 8 * i, ROM_BASE + pos, ROM_BASE + 0x101)
+        pos += len(raw) + 4
+    struct.pack_into("<I", rom, 0x3000, ROM_BASE + 0x2000)          # the code's literal for the table
+    g = Game()
+    g.screen = "bag"
+    g.sync()
+    buf = EW + 0x5000
+    g.ew[buf - EW:buf - EW + 5] = bytes((0, 2, 1, 3, 4))           # USE GIVE TOSS CANCEL, then its count
+    g.ew[GWIN - EW + 12 * 3] = 0
+    g.ew[SMENU - EW + 2:SMENU - EW + 6] = bytes((0, 0, 3, 3))
+    scans = []
+    orig = g.read_many
+    g.read_many = lambda rs: (scans.append(1) if len(rs) > 4 else None, orig(rs))[1]
+    d = MenuDriver(g, make_profile(), RomImage.from_bytes(bytes(rom)))
+    assert d.context_entries() == ["USE", "GIVE", "TOSS", "CANCEL"] and len(scans) == 1
+    assert d.context_entries() == ["USE", "GIVE", "TOSS", "CANCEL"] and len(scans) == 1
+    g.ew[buf - EW:buf - EW + 4] = bytes((2, 0, 1, 3))
+    assert d.context_entries() == ["GIVE", "USE", "TOSS", "CANCEL"] and len(scans) == 2

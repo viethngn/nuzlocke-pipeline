@@ -67,6 +67,7 @@ def test_stat_stage_by_generation():
 def test_level_up_evolution_ev():
     assert dec("Raises the level of a Pokémon by one.") == {"level_up": True}
     assert dec("Makes certain species of Pokémon evolve.") == {"evolution": True}
+    assert dec("Enables PKMN holding\ntheir Mega Stone to\nMega Evolve.") == {}       # the Mega Ring: not an evolution item
     assert dec("A hold item that raises the Sp. Def of Clamperl.", he="DEEP_SEA_SCALE") == {}
     assert dec("Raises the base Attack stat of one Pokémon.") == {"ev": {"atk": 10}}
     assert dec("Raises the base HP of one Pokémon.") == {"ev": {"hp": 10}}

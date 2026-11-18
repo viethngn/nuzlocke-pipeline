@@ -46,14 +46,17 @@ def _item_sources(events: list[dict]):
 
 
 def compute_reach(graph, events: list[dict], segments: list[dict], seeds: set[str],
-                  hm_badge: dict[str, int], story: bool = True) -> Reach:
-    """`story` False = the free pass: `script_warp` ("story") and `flag_clear` edges are closed."""
+                  hm_badge: dict[str, int], story: bool = True, script_warps: bool = True) -> Reach:
+    """`story` False = the free pass: `script_warp` ("story") and `flag_clear` edges are closed. `script_warps` False
+    closes only the script warps (ferries, ticket boats: their scripts carry no gate the graph can read)."""
     last = segments[-1]["index"] if segments else 0
     nodes = {n["id"]: n for n in graph.nodes}
     adj: dict[str, list[tuple[str, frozenset[str]]]] = defaultdict(list)
     for e in graph.edges:
         if e["from"] in nodes and e["to"] in nodes:
             if not story and (e["gate"] == "story" or str(e["gate"]).startswith("flag_clear")):
+                continue
+            if not script_warps and e["gate"] == "story":
                 continue
             need = {GATE_MOVE[e["gate"]]} if e["gate"] in GATE_MOVE else set()
             if e["kind"] == "gate" and nodes[e["from"]]["kind"] == "land" and nodes[e["to"]]["kind"] == "water":
@@ -180,9 +183,14 @@ def apply_reach(areas: list[dict], graph, events: list[dict], segments: list[dic
     estimate), basis "reach+levels" (a story edge is a lower bound, the levels say when the story gets
     there); when both exist the earlier wins (a boat shortens a surf-only route, see `_pick`). Neither:
     the level estimate, basis "levels". Methods follow the same rule.
-    Returns {"reach" (free), "story_reach", "on_levels", "reach_levels", "rods_unlocated"}."""
+    A third pass (story flags open, script warps closed) finds the event-only areas: no level evidence and reached
+    only through a script warp (a ticket ferry: Battle Frontier, Southern / Faraway / Birth Island, Navel Rock). They
+    get `event: true`, `first_segment_reach: null`, basis "event": not reachable in normal play as far as the map
+    data shows (the ticket that opens them is not tied to the warp).
+    Returns {"reach" (free), "story_reach", "on_levels", "reach_levels", "event_only", "rods_unlocated"}."""
     free = compute_reach(graph, events, segments, seeds, hm_badge, story=False)
     full = compute_reach(graph, events, segments, seeds, hm_badge, story=True)
+    walk = compute_reach(graph, events, segments, seeds, hm_badge, story=True, script_warps=False)
     nodes_by_map: dict[str, list[dict]] = defaultdict(list)
     for n in graph.nodes:
         nodes_by_map[n["map"]].append(n)
@@ -195,12 +203,17 @@ def apply_reach(areas: list[dict], graph, events: list[dict], segments: list[dic
                 if nm and iid is not None:
                     names.setdefault(nm, iid)
     rod_item = {m: names.get(nm) for m, nm in (rods or {}).items()}
-    on_levels, reach_levels = [], []
+    on_levels, reach_levels, event_only = [], [], []
     for a in areas:
         f = [free.map_seg[k] for k in a["maps"] if k in free.map_seg]
         st = [full.map_seg[k] for k in a["maps"] if k in full.map_seg]
         guess = a.get("first_segment_basis") == "none"   # first_segment is then the no-evidence fallback, not levels
         v, basis = _pick(min(f) if f else None, min(st) if st else None, None if guess else a["first_segment"])
+        a.pop("event", None)
+        if guess and st and not any(k in walk.map_seg for k in a["maps"]):
+            v, basis = None, "event"
+            a["event"] = True
+            event_only.append(a["id"])
         a["first_segment_reach"], a["segment_basis"] = v, basis
         a.pop("segment_conflict", None)
         c = _conflict(a["first_segment"], v, basis, _gates("land", a["maps"], free, nodes_by_map))
@@ -216,16 +229,18 @@ def apply_reach(areas: list[dict], graph, events: list[dict], segments: list[dic
                 v, basis = _pick(_method_seg(method, keys, free, nodes_by_map, rod_item),
                                  _method_seg(method, keys, full, nodes_by_map, rod_item),
                                  None if guess else info.get("available_from_segment"))
+                if a.get("event"):
+                    v, basis = None, "event"
                 info["opens_segment_reach"] = v
                 info["opens_basis"] = basis
                 info.pop("segment_conflict", None)
                 c = _conflict(info.get("available_from_segment"), v, basis, _gates(method, keys, free, nodes_by_map))
                 if c:
                     info["segment_conflict"] = c
-    eff = lambda a: a["first_segment_reach"] if a["segment_basis"] != "levels" else a["first_segment"]
+    eff = lambda a: a["first_segment_reach"] if a["segment_basis"] not in ("levels", "event") else a["first_segment"]
     ranked = sorted(areas, key=lambda a: (eff(a), a["first_segment_basis"] == "none",
                                           a["first_segment_level"] or 0, a["mapsec"]))
     for n, a in enumerate(ranked):
         a["order_reach"] = n
     return {"reach": free, "story_reach": full, "on_levels": on_levels, "reach_levels": reach_levels,
-            "rods_unlocated": sorted(m for m, i in rod_item.items() if i is None)}
+            "event_only": event_only, "rods_unlocated": sorted(m for m, i in rod_item.items() if i is None)}
