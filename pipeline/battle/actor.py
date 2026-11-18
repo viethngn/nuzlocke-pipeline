@@ -696,6 +696,11 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
         """The screen opens the evolution scene of a Pokémon other than the one the agent decided for."""
         return self._evo is not None and self._evolving_name(scr) not in (None, self._evo["nick"])
 
+    def in_evolution_scene(self) -> bool:
+        """The evolution scene this actor stopped at is still on screen (read_state calls it "unknown"), so its
+        learn-move question is the actor's, not the field's. Presses nothing."""
+        return self._evo is not None and self._screen().cb2 == self._evo["cb2"]
+
     def _evolution_stop(self, call: Call, scr: Screen) -> dict:
         nick = self._evolving_name(scr)
         extra: dict = {"observed_callback2": scr.cb2, "text": scr.all_text.strip(), "packet": None}
