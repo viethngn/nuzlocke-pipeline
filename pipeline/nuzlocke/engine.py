@@ -16,6 +16,8 @@ PLAY_TOOLS = ("walk_to", "travel_to", "interact", "advance_dialog", "press_butto
               "party_order", "give_item", "take_item", "use_item", "use_repel", "fish",
               "pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench", "nickname", "buy", "sell", "grind")
 PC_TOOLS = ("pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench")
+UNREAD = "rule_check_failed: the party could not be read; nothing was pressed"
+BOX_UNREAD = "rule_check_failed: that box slot could not be read; nothing was pressed"
 BATTLE_TOOLS = ("battle_turn", "catch", "learn_move", "answer_prompt")
 CATCHABLE = ("counts", "shiny", "no_area")
 # battle layer outcome (pipeline/battle/actor.py _outcome) -> encounter_end outcome
@@ -181,6 +183,13 @@ class RulesEngine:
             return f"rule_blocked: {args.get('item')} is banned by this run's rules (banned_items)"
         if tool == "use_repel" and self.rules.repel_manipulation == "forbidden":
             return "rule_blocked: repel_manipulation is forbidden in this run's rules"
+        if tool in PC_TOOLS + ("use_item", "give_item", "take_item"):
+            # fail closed: an unread party (or a slot that failed its checksum) never lets a rule check pass
+            slot, party = args.get("slot"), getattr(state, "party", None) or []
+            if state is None or (tool not in ("pc_withdraw", "unbench", "pc_move")       # their slots are box slots
+                                 and isinstance(slot, int) and not isinstance(slot, bool) and 1 <= slot <= len(party)
+                                 and not hasattr(party[slot - 1], "personality")):
+                return UNREAD
         if tool == "use_item" and state is not None:
             slot, party = args.get("slot"), getattr(state, "party", None) or []
             if isinstance(slot, int) and 1 <= slot <= len(party):
@@ -452,8 +461,10 @@ class RulesEngine:
             return None
         if tool in ("pc_withdraw", "unbench"):
             b, m = box_mon(args.get("box"), args.get("box_slot"))
-            if m is None or not hasattr(m, "personality"):
+            if m is None:
                 return None
+            if not hasattr(m, "personality"):
+                return BOX_UNREAD
             if b == g:
                 return f"rule_blocked: nothing leaves the graveyard box ({gname}): {self._name(m)} stays buried"
             if m.personality in led.dead:
@@ -473,8 +484,10 @@ class RulesEngine:
         # pc_move
         fb, m = box_mon(args.get("from_box"), args.get("from_slot"))
         tb = self._box_of(st, args.get("to_box"))
-        if m is None or not hasattr(m, "personality") or tb is None:
+        if m is None or tb is None:
             return None
+        if not hasattr(m, "personality"):
+            return BOX_UNREAD
         if fb == g:
             return f"rule_blocked: nothing leaves the graveyard box ({gname}): {self._name(m)} stays buried"
         dead = m.personality in led.dead

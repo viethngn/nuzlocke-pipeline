@@ -28,7 +28,8 @@ def test_bad_checksum_slot_does_not_lose_deaths_or_badges(env):  # noqa: F811
     after = st("battle", party=[mon(1, 1, hp=0), bad, mon(3, 10, hp=20)], enemy=[mon(9, 30)], badges=1)
     eng.after("battle_turn", {}, {}, before, after, [{"id": "e000900", "type": "faint", "data": {"personality": 1}}], s)
     assert [d[1]["personality"] for d in s.of("death")] == [1] and s.of("badge")
-    assert eng.check("use_item", {"item": "Rare Candy", "slot": 2}, after) is None  # no crash on the dict slot
+    # no crash on the dict slot, and the rule check fails closed on it
+    assert eng.check("use_item", {"item": "Rare Candy", "slot": 2}, after).startswith("rule_check_failed")
 
 
 # 8 -------------------------------------------------------------------------------------------
