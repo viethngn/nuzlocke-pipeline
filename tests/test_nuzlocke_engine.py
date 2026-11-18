@@ -464,6 +464,14 @@ def test_ledger_from_events_direct():
     assert led.areas_used == {"a": "e1"} and led.open_encounter is None and 5 in led.dead
 
 
+def test_ledger_reads_events_with_line_separator_chars(env):
+    """json.dumps(ensure_ascii=False) writes U+2028 / U+0085 raw; str.splitlines() would split the event in two."""
+    from pipeline.run.events import EventLog
+    ext, run = env
+    EventLog(run / "events.jsonl").append("death", {"personality": 5, "reason": "a b\x85c"})
+    assert 5 in RulesEngine(run, make_engine(env).rules, ext).ledger.dead
+
+
 def test_find_encounter_rule_blocked(env):
     eng, s = make_engine(env), Sink()
     assert eng.check("find_encounter", {}, st()) is None          # nothing used yet

@@ -20,7 +20,8 @@ def _present(d: dict, k: str) -> bool:
 def check_log(run_dir) -> list[dict]:
     run_dir = Path(run_dir)
     events, bad = [], []
-    for n, line in enumerate((run_dir / "events.jsonl").read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+    # split on "\n" only: events are written with ensure_ascii=False, so U+2028/U+0085 appear raw (splitlines breaks them)
+    for n, line in enumerate((run_dir / "events.jsonl").read_text(encoding="utf-8", errors="replace").split("\n"), 1):
         try:
             e = json.loads(line)
         except ValueError:

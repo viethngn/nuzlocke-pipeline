@@ -10,6 +10,7 @@ from pipeline.nuzlocke.families import families as build_families
 from pipeline.nuzlocke.ledger import RunLedger
 from pipeline.nuzlocke.rules import Rules, level_cap
 from pipeline.run import context
+from pipeline.run.events import EventLog
 
 PLAY_TOOLS = ("walk_to", "travel_to", "interact", "advance_dialog", "press_buttons", "choose",
               "battle_turn", "catch", "learn_move", "answer_prompt", "find_encounter", "heal_at_center",
@@ -89,16 +90,7 @@ class RulesEngine:
     @property
     def ledger(self) -> RunLedger:
         if self._ledger is None:
-            events = []
-            f = self.run_dir / "events.jsonl"
-            if f.exists():
-                for ln in f.read_text(encoding="utf-8", errors="replace").splitlines():
-                    try:
-                        e = json.loads(ln)
-                    except ValueError:
-                        continue
-                    if isinstance(e, dict):
-                        events.append(e)
+            events = EventLog(self.run_dir / "events.jsonl")._events()
             self._ledger = RunLedger.from_events(events, self.area_of, self.families)
         return self._ledger
 

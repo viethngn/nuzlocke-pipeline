@@ -147,3 +147,11 @@ def test_one_problem_is_not_reported_twice(tmp_path):
     log = good()
     log[4]["data"]["attacker"] = None            # not named in `unknown`: missing_field says it already
     assert kinds(run(tmp_path, log)) == ["moment_missing_field"]
+
+
+def test_line_separator_chars_are_not_unreadable(tmp_path):
+    """json.dumps(ensure_ascii=False) writes U+2028 / U+0085 raw; str.splitlines() would split the event in two."""
+    from pipeline.run.events import EventLog
+    run(tmp_path, good())
+    EventLog(tmp_path / "events.jsonl").append("narration", {"text": "a b\x85c"})
+    assert "unreadable_event_line" not in kinds(check_log(tmp_path))
