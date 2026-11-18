@@ -52,11 +52,10 @@ class HitTracker:
         self.turn = 1
         self._open: dict | None = None
         self._closed: list[dict] = []
-        self._pre: dict = {}
         self._prev: tuple[dict, str | None] | None = None   # the last closed hit and its target side
 
     def reset(self) -> None:
-        self._open, self._closed, self._pre, self._prev = None, [], {}, None
+        self._open, self._closed, self._prev = None, [], None
 
     # -- public ---------------------------------------------------------------------------------
     def feed(self, text: str, snap: dict | None) -> list[dict]:
