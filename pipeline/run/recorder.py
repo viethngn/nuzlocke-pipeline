@@ -143,9 +143,11 @@ class Recorder:
         if state is not None:
             extra = dict(frame=state.frame, map=[state.map_group, state.map_num],
                          map_name=self._map_name(state.map_group, state.map_num),
-                         xy=[state.x, state.y], segment=_segment(state))
-            if extra["segment"] is None:
-                extra["unknown"] = ["segment"]
+                         xy=[state.x, state.y],
+                         # the rules' guarded count (D-133): a bad read of 8 badges never stamps segment 8; a badge
+                         # event opens its own segment, as the ledger only rises once it is applied
+                         segment=(data or {}).get("badge") if type == "badge" else
+                         _segment(state) if self.engine is None else self.engine._badges(state))
         extra.update(kw)
         if type in ("catch", "gift"):
             data = self._look_of(data, state)
