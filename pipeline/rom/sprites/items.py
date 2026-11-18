@@ -6,10 +6,9 @@ Poke Ball and Potion icons (288 bytes = 9 tiles; palette 32 bytes).
 """
 from __future__ import annotations
 
-import re
-import unicodedata
 from pathlib import Path
 
+from pipeline.rom.extract.story import slug as _slug
 from pipeline.rom.sprites.gfx import decompress_at, palette, tiles_to_pixels, write_png
 from pipeline.rom.tables import _addr
 from pipeline.world.rom_image import ROM_BASE, RomImage
@@ -19,11 +18,6 @@ ICON_PAL_OFF = 0x38
 ICON_SIZE = 24
 ICON_BYTES = 288
 PAL_BYTES = 32
-
-
-def _slug(text: str) -> str:
-    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
-    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
 
 
 def decode_icon(rom: RomImage, name_addr: int, pic_off: int = ICON_PIC_OFF, pal_off: int = ICON_PAL_OFF):
