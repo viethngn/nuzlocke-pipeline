@@ -40,6 +40,7 @@
 ## Notes
 
 - wild variants 24.106: map 24.106 (Altering Cave) has 9 encounter headers; all kept under 'variants', index 0 = default
+- hidden_item flags are FLAG_HIDDEN_ITEMS_START (0x1f4, a 1.9.3 prior, not anchored in this ROM) + the bg event's id: marked flag_basis "prior"
 - unplaced: Brendan (Pkmn Trainer) 853 L5, no map
 - unplaced: May (Pkmn Trainer) 854 L5, no map
 - unplaced (rematch): Tabitha (Magma Admin) 514 L40
@@ -58,6 +59,7 @@
 - world graph dropped 30 warp edge(s): bad_warp_dest (e.g. Oldale Town 2.3 at [1, 6] map 2.2 has 2 warps, warp id 2; Dewford Town 3.2 at [1, 6] map 3.1 has 2 warps, warp id 2; Fallarbor Town 5.5 at [1, 6] map 5.4 has 2 warps, warp id 2)
 - world graph dropped 7 warp edge(s): warp tile off the map (e.g. Slateport City 0.1 at [40, 7] ; Slateport City 9.9 at [19, 15] ; Slateport City 9.9 at [20, 15] )
 - areas left on the level basis (no path from the start even with every gate open): jagged-pass, lavaridge-town, mt-chimney, magma-hideout, seafloor-cavern, cave-of-origin, sootopolis-city, underwater-53, underwater-69, sealed-chamber, underwater-79, inside-of-truck, secret-base, marine-cave, trainer-hill
+- event-only areas (no level evidence, reached only through a script warp such as a ticket ferry): event true, first_segment_reach null: battle-frontier, southern-island, birth-island, faraway-island, navel-rock
 - reach segment = earliest possible (all warps and connections free; boats and story-only blockers are not modelled); area `order` stays the confirmed/level order, `order_reach` is the reach order
 
 ## Tables
@@ -113,7 +115,7 @@
 ### items
 - table size: 828
 - named: 827
-- effects decoded: 105 of 827 items have a non-empty effect; the rest are {} (held items, balls, key items, anything the fields cannot decide)
+- effects decoded: 104 of 827 items have a non-empty effect; the rest are {} (held items, balls, key items, anything the fields cannot decide)
 - effect sources: no per-item effect byte array exists in this ROM: the -0x0c pointer is the shared field-use function. effect = battle_usage (EFFECT_ITEM_*) + hold_param (amounts, X-item stages, 255 = full) + field_use (5 = pick a move) + the item's own description for which status / half or full / which stat; each key's source is in effect_source
 - effect anchors: Potion heals 20 (hold_param, battle_usage 1), Antidote cures poison only (battle_usage 2 + description), Full Heal cures every status (battle_usage 2 + description), Revive is half, Max Revive full (battle_usage 9 + description), X Attack raises Atk (battle_usage 4, hold_param 2, +2 in Gen 7+ else +1), Rare Candy is level_up (description)
 - items.json entries: 827
@@ -168,6 +170,8 @@
 ### species.json
 - species: 502
 - families: 204
+- evidence: growth_rate @+0x15, exp_yield @+0xa: checked against the anchor species above
+- evidence: priors (1.9.3 layout, not anchored): types @+6/+7, catch rate @+8, gender @+0x12, abilities @+0x18/+0x1A/+0x1C
 
 ### level_caps
 - addr: 0x08690D08
@@ -184,16 +188,16 @@
 - nodes: 7479
 - nodes land: 2747
 - nodes water: 4732
-- edges: 8720
+- edges: 8712
 - edges connection: 370
-- edges gate: 6960
+- edges gate: 6952
 - edges script_warp: 176
 - edges warp: 1214
 - gate current: 4756
 - gate cut: 64
 - gate dive: 116
 - gate flag_clear: 198
-- gate free (water to land): 629
+- gate free (water to land): 621
 - gate ledge: 88
 - gate rock_smash: 30
 - gate strength: 158
@@ -219,6 +223,7 @@
 - marts: 36
 - centers in: ['Battle Frontier 26.53', 'Dewford Town 3.1', 'Ever Grande City 16.10', 'Ever Grande City 16.12', 'Fallarbor Town 5.4', 'Fortree City 12.2', 'Lavaridge Town 4.5', 'Lilycove City 13.6', 'Mauville City 10.5', 'Mossdeep City 14.3', 'Oldale Town 2.2', 'Pacifidlog Town 7.0', 'Petalburg City 8.4', 'Rustboro City 11.5', 'Slateport City 9.11', 'Sootopolis City 15.2', 'Trainer Hill 26.60', 'Verdanturf Town 6.4']
 - nurse call: 0x0830DC85
+- maps skipped (unreadable header): []
 - marts skipped (shop object on an outdoor map): 6
 - evidence: nurse scripts: 18 object scripts call 0x0830DC85 at their start (18 object events); that script starts field effect 25 and awaits it, then calls special 0 (heal) and counts game stat 15
 - evidence: PCs: map tiles whose metatile behaviour is MB_PC (0x83) on the Center maps
@@ -228,7 +233,8 @@
 - areas: 99
 - on reach (free pass or earlier story path): 43
 - on level basis (no path): 15
-- on reach+levels (story edges only): 41
+- on reach+levels (story edges only): 36
+- event-only: 5
 - first segment changed: 35
 - nodes reached: 315
 - of: 7479

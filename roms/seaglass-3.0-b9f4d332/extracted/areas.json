@@ -1851,6 +1851,7 @@
      "script": "0x00000000",
      "hidden_item_id": 44,
      "flag": 544,
+     "flag_basis": "prior",
      "item": 29,
      "item_name": "Super Potion"
     },
@@ -1864,6 +1865,7 @@
      "script": "0x00000000",
      "hidden_item_id": 62,
      "flag": 562,
+     "flag_basis": "prior",
      "item": 1,
      "item_name": "Poké Ball"
     },
@@ -1877,6 +1879,7 @@
      "script": "0x00000000",
      "hidden_item_id": 37,
      "flag": 537,
+     "flag_basis": "prior",
      "item": 28,
      "item_name": "Potion"
     },
@@ -1890,6 +1893,7 @@
      "script": "0x00000000",
      "hidden_item_id": 85,
      "flag": 585,
+     "flag_basis": "prior",
      "item": 43,
      "item_name": "Antidote"
     },
@@ -1903,6 +1907,7 @@
      "script": "0x00000000",
      "hidden_item_id": 88,
      "flag": 588,
+     "flag_basis": "prior",
      "item": 152,
      "item_name": "Heart Scale"
     },
@@ -3051,6 +3056,7 @@
      "script": "0x00000000",
      "hidden_item_id": 45,
      "flag": 545,
+     "flag_basis": "prior",
      "item": 29,
      "item_name": "Super Potion"
     },
@@ -3064,6 +3070,7 @@
      "script": "0x00000000",
      "hidden_item_id": 96,
      "flag": 596,
+     "flag_basis": "prior",
      "item": 440,
      "item_name": "Black Glasses"
     }
@@ -3402,6 +3409,7 @@
      "script": "0x00000000",
      "hidden_item_id": 58,
      "flag": 558,
+     "flag_basis": "prior",
      "item": 28,
      "item_name": "Potion"
     },
@@ -3415,6 +3423,7 @@
      "script": "0x00000000",
      "hidden_item_id": 59,
      "flag": 559,
+     "flag_basis": "prior",
      "item": 137,
      "item_name": "Tiny Mushroom"
     },
@@ -3428,6 +3437,7 @@
      "script": "0x00000000",
      "hidden_item_id": 60,
      "flag": 560,
+     "flag_basis": "prior",
      "item": 137,
      "item_name": "Tiny Mushroom"
     },
@@ -3441,6 +3451,7 @@
      "script": "0x00000000",
      "hidden_item_id": 61,
      "flag": 561,
+     "flag_basis": "prior",
      "item": 1,
      "item_name": "Poké Ball"
     }
@@ -4773,6 +4784,7 @@
      "script": "0x00000000",
      "hidden_item_id": 48,
      "flag": 548,
+     "flag_basis": "prior",
      "item": 245,
      "item_name": "Everstone"
     },
@@ -4786,6 +4798,7 @@
      "script": "0x00000000",
      "hidden_item_id": 49,
      "flag": 549,
+     "flag_basis": "prior",
      "item": 245,
      "item_name": "Everstone"
     },
@@ -8167,6 +8180,7 @@
      "script": "0x00000000",
      "hidden_item_id": 72,
      "flag": 572,
+     "flag_basis": "prior",
      "item": 114,
      "item_name": "Repel"
     }
@@ -8756,6 +8770,7 @@
      "script": "0x00000000",
      "hidden_item_id": 3,
      "flag": 503,
+     "flag_basis": "prior",
      "item": 195,
      "item_name": "Wishing Star"
     },
@@ -8769,6 +8784,7 @@
      "script": "0x00000000",
      "hidden_item_id": 30,
      "flag": 530,
+     "flag_basis": "prior",
      "item": 613,
      "item_name": "Tm32",
      "tm_move": 104,
@@ -8784,6 +8800,7 @@
      "script": "0x00000000",
      "hidden_item_id": 98,
      "flag": 598,
+     "flag_basis": "prior",
      "item": 135,
      "item_name": "Nugget"
     },
@@ -9588,6 +9605,7 @@
      "script": "0x00000000",
      "hidden_item_id": 4,
      "flag": 504,
+     "flag_basis": "prior",
      "item": 70,
      "item_name": "Carbos"
     },
@@ -9601,6 +9619,7 @@
      "script": "0x00000000",
      "hidden_item_id": 42,
      "flag": 542,
+     "flag_basis": "prior",
      "item": 33,
      "item_name": "Revive"
     },
@@ -9845,6 +9864,7 @@
      "script": "0x00000000",
      "hidden_item_id": 77,
      "flag": 577,
+     "flag_basis": "prior",
      "item": 48,
      "item_name": "Full Heal"
     },
@@ -9858,6 +9878,7 @@
      "script": "0x00000000",
      "hidden_item_id": 76,
      "flag": 576,
+     "flag_basis": "prior",
      "item": 2,
      "item_name": "Great Ball"
     }
@@ -9902,6 +9923,7 @@
      "script": "0x00000000",
      "hidden_item_id": 0,
      "flag": 500,
+     "flag_basis": "prior",
      "item": 46,
      "item_name": "Ice Heal"
     },
@@ -10866,6 +10888,7 @@
      "script": "0x00000000",
      "hidden_item_id": 89,
      "flag": 589,
+     "flag_basis": "prior",
      "item": 152,
      "item_name": "Heart Scale"
     },
@@ -10879,6 +10902,7 @@
      "script": "0x00000000",
      "hidden_item_id": 111,
      "flag": 611,
+     "flag_basis": "prior",
      "item": 141,
      "item_name": "Big Pearl"
     }
@@ -11226,6 +11250,7 @@
      "script": "0x00000000",
      "hidden_item_id": 86,
      "flag": 586,
+     "flag_basis": "prior",
      "item": 102,
      "item_name": "Rare Candy"
     }
@@ -11880,6 +11905,7 @@
      "script": "0x00000000",
      "hidden_item_id": 31,
      "flag": 531,
+     "flag_basis": "prior",
      "item": 739,
      "item_name": "Key to Room 1"
     },
@@ -11893,6 +11919,7 @@
      "script": "0x00000000",
      "hidden_item_id": 32,
      "flag": 532,
+     "flag_basis": "prior",
      "item": 740,
      "item_name": "Key to Room 2"
     },
@@ -11906,6 +11933,7 @@
      "script": "0x00000000",
      "hidden_item_id": 33,
      "flag": 533,
+     "flag_basis": "prior",
      "item": 741,
      "item_name": "Key to Room 4"
     },
@@ -11919,6 +11947,7 @@
      "script": "0x00000000",
      "hidden_item_id": 34,
      "flag": 534,
+     "flag_basis": "prior",
      "item": 742,
      "item_name": "Key to Room 6"
     }
@@ -12845,6 +12874,7 @@
      "script": "0x00000000",
      "hidden_item_id": 46,
      "flag": 546,
+     "flag_basis": "prior",
      "item": 143,
      "item_name": "Stardust"
     },
@@ -12858,6 +12888,7 @@
      "script": "0x00000000",
      "hidden_item_id": 47,
      "flag": 547,
+     "flag_basis": "prior",
      "item": 152,
      "item_name": "Heart Scale"
     }
@@ -13556,6 +13587,7 @@
      "script": "0x00000000",
      "hidden_item_id": 50,
      "flag": 550,
+     "flag_basis": "prior",
      "item": 33,
      "item_name": "Revive"
     },
@@ -13569,6 +13601,7 @@
      "script": "0x00000000",
      "hidden_item_id": 52,
      "flag": 552,
+     "flag_basis": "prior",
      "item": 152,
      "item_name": "Heart Scale"
     },
@@ -13582,6 +13615,7 @@
      "script": "0x00000000",
      "hidden_item_id": 51,
      "flag": 551,
+     "flag_basis": "prior",
      "item": 2,
      "item_name": "Great Ball"
     },
@@ -13595,6 +13629,7 @@
      "script": "0x00000000",
      "hidden_item_id": 64,
      "flag": 564,
+     "flag_basis": "prior",
      "item": 49,
      "item_name": "Ether"
     },
@@ -13608,6 +13643,7 @@
      "script": "0x00000000",
      "hidden_item_id": 90,
      "flag": 590,
+     "flag_basis": "prior",
      "item": 152,
      "item_name": "Heart Scale"
     },
@@ -13621,6 +13657,7 @@
      "script": "0x00000000",
      "hidden_item_id": 91,
      "flag": 591,
+     "flag_basis": "prior",
      "item": 152,
      "item_name": "Heart Scale"
     },
@@ -14446,6 +14483,7 @@
      "script": "0x00000000",
      "hidden_item_id": 97,
      "flag": 597,
+     "flag_basis": "prior",
      "item": 152,
      "item_name": "Heart Scale"
     }
@@ -15208,6 +15246,7 @@
      "script": "0x00000000",
      "hidden_item_id": 5,
      "flag": 505,
+     "flag_basis": "prior",
      "item": 68,
      "item_name": "Calcium"
     },
@@ -15221,6 +15260,7 @@
      "script": "0x00000000",
      "hidden_item_id": 6,
      "flag": 506,
+     "flag_basis": "prior",
      "item": 3,
      "item_name": "Ultra Ball"
     },
@@ -15234,6 +15274,7 @@
      "script": "0x00000000",
      "hidden_item_id": 68,
      "flag": 568,
+     "flag_basis": "prior",
      "item": 48,
      "item_name": "Full Heal"
     },
@@ -15247,6 +15288,7 @@
      "script": "0x00000000",
      "hidden_item_id": 87,
      "flag": 587,
+     "flag_basis": "prior",
      "item": 50,
      "item_name": "Max Ether"
     },
@@ -16751,6 +16793,7 @@
      "script": "0x00000000",
      "hidden_item_id": 95,
      "flag": 595,
+     "flag_basis": "prior",
      "item": 102,
      "item_name": "Rare Candy"
     },
@@ -17421,6 +17464,7 @@
      "script": "0x00000000",
      "hidden_item_id": 7,
      "flag": 507,
+     "flag_basis": "prior",
      "item": 115,
      "item_name": "Super Repel"
     },
@@ -17434,6 +17478,7 @@
      "script": "0x00000000",
      "hidden_item_id": 41,
      "flag": 541,
+     "flag_basis": "prior",
      "item": 33,
      "item_name": "Revive"
     },
@@ -17447,6 +17492,7 @@
      "script": "0x00000000",
      "hidden_item_id": 74,
      "flag": 574,
+     "flag_basis": "prior",
      "item": 30,
      "item_name": "Hyper Potion"
     },
@@ -17460,6 +17506,7 @@
      "script": "0x00000000",
      "hidden_item_id": 99,
      "flag": 599,
+     "flag_basis": "prior",
      "item": 71,
      "item_name": "PP Up"
     },
@@ -17473,6 +17520,7 @@
      "script": "0x00000000",
      "hidden_item_id": 110,
      "flag": 610,
+     "flag_basis": "prior",
      "item": 102,
      "item_name": "Rare Candy"
     },
@@ -19260,6 +19308,7 @@
      "script": "0x00000000",
      "hidden_item_id": 39,
      "flag": 539,
+     "flag_basis": "prior",
      "item": 65,
      "item_name": "HP Up"
     },
@@ -19273,6 +19322,7 @@
      "script": "0x00000000",
      "hidden_item_id": 40,
      "flag": 540,
+     "flag_basis": "prior",
      "item": 135,
      "item_name": "Nugget"
     },
@@ -19286,6 +19336,7 @@
      "script": "0x00000000",
      "hidden_item_id": 73,
      "flag": 573,
+     "flag_basis": "prior",
      "item": 48,
      "item_name": "Full Heal"
     },
@@ -19299,6 +19350,7 @@
      "script": "0x00000000",
      "hidden_item_id": 100,
      "flag": 600,
+     "flag_basis": "prior",
      "item": 34,
      "item_name": "Max Revive"
     }
@@ -20369,6 +20421,7 @@
      "script": "0x00000000",
      "hidden_item_id": 29,
      "flag": 529,
+     "flag_basis": "prior",
      "item": 3,
      "item_name": "Ultra Ball"
     },
@@ -20382,6 +20435,7 @@
      "script": "0x00000000",
      "hidden_item_id": 78,
      "flag": 578,
+     "flag_basis": "prior",
      "item": 50,
      "item_name": "Max Ether"
     },
@@ -20408,6 +20462,7 @@
      "script": "0x00000000",
      "hidden_item_id": 79,
      "flag": 579,
+     "flag_basis": "prior",
      "item": 69,
      "item_name": "Zinc"
     },
@@ -20421,6 +20476,7 @@
      "script": "0x00000000",
      "hidden_item_id": 80,
      "flag": 580,
+     "flag_basis": "prior",
      "item": 102,
      "item_name": "Rare Candy"
     }
@@ -22675,7 +22731,7 @@
    "min_wild_level": 5,
    "first_segment_reach": 6,
    "segment_basis": "reach+levels",
-   "order_reach": 62
+   "order_reach": 57
   },
   {
    "id": "route-126",
@@ -23049,7 +23105,7 @@
    "min_wild_level": 5,
    "first_segment_reach": 6,
    "segment_basis": "reach+levels",
-   "order_reach": 63
+   "order_reach": 58
   },
   {
    "id": "route-129",
@@ -23353,7 +23409,7 @@
    "min_wild_level": 5,
    "first_segment_reach": 6,
    "segment_basis": "reach+levels",
-   "order_reach": 64
+   "order_reach": 59
   },
   {
    "id": "route-130",
@@ -23824,7 +23880,7 @@
    "min_wild_level": 5,
    "first_segment_reach": 6,
    "segment_basis": "reach+levels",
-   "order_reach": 65
+   "order_reach": 60
   },
   {
    "id": "route-131",
@@ -24189,7 +24245,7 @@
    "min_wild_level": 5,
    "first_segment_reach": 6,
    "segment_basis": "reach+levels",
-   "order_reach": 66
+   "order_reach": 61
   },
   {
    "id": "route-133",
@@ -24548,7 +24604,7 @@
    "min_wild_level": 5,
    "first_segment_reach": 6,
    "segment_basis": "reach+levels",
-   "order_reach": 67
+   "order_reach": 62
   },
   {
    "id": "route-134",
@@ -25206,7 +25262,7 @@
    "min_wild_level": 5,
    "first_segment_reach": 6,
    "segment_basis": "reach+levels",
-   "order_reach": 68
+   "order_reach": 63
   },
   {
    "id": "route-127",
@@ -25776,7 +25832,7 @@
    "min_wild_level": 5,
    "first_segment_reach": 6,
    "segment_basis": "reach+levels",
-   "order_reach": 69
+   "order_reach": 64
   },
   {
    "id": "route-132",
@@ -26121,7 +26177,7 @@
    "min_wild_level": 5,
    "first_segment_reach": 6,
    "segment_basis": "reach+levels",
-   "order_reach": 70
+   "order_reach": 65
   },
   {
    "id": "lilycove-city",
@@ -26614,6 +26670,7 @@
      "script": "0x00000000",
      "hidden_item_id": 27,
      "flag": 527,
+     "flag_basis": "prior",
      "item": 152,
      "item_name": "Heart Scale"
     },
@@ -26627,6 +26684,7 @@
      "script": "0x00000000",
      "hidden_item_id": 43,
      "flag": 543,
+     "flag_basis": "prior",
      "item": 71,
      "item_name": "PP Up"
     },
@@ -26640,6 +26698,7 @@
      "script": "0x00000000",
      "hidden_item_id": 75,
      "flag": 575,
+     "flag_basis": "prior",
      "item": 1,
      "item_name": "Poké Ball"
     },
@@ -26706,7 +26765,7 @@
    "min_wild_level": 5,
    "first_segment_reach": 6,
    "segment_basis": "reach+levels",
-   "order_reach": 71
+   "order_reach": 66
   },
   {
    "id": "route-128",
@@ -27238,6 +27297,7 @@
      "script": "0x00000000",
      "hidden_item_id": 92,
      "flag": 592,
+     "flag_basis": "prior",
      "item": 152,
      "item_name": "Heart Scale"
     },
@@ -27251,6 +27311,7 @@
      "script": "0x00000000",
      "hidden_item_id": 93,
      "flag": 593,
+     "flag_basis": "prior",
      "item": 152,
      "item_name": "Heart Scale"
     },
@@ -27264,6 +27325,7 @@
      "script": "0x00000000",
      "hidden_item_id": 94,
      "flag": 594,
+     "flag_basis": "prior",
      "item": 152,
      "item_name": "Heart Scale"
     }
@@ -27271,7 +27333,7 @@
    "min_wild_level": 5,
    "first_segment_reach": 6,
    "segment_basis": "reach+levels",
-   "order_reach": 72
+   "order_reach": 67
   },
   {
    "id": "seafloor-cavern",
@@ -28737,7 +28799,7 @@
    "min_wild_level": 5,
    "first_segment_reach": null,
    "segment_basis": "levels",
-   "order_reach": 73
+   "order_reach": 68
   },
   {
    "id": "cave-of-origin",
@@ -29305,7 +29367,7 @@
    "min_wild_level": 28,
    "first_segment_reach": null,
    "segment_basis": "levels",
-   "order_reach": 74
+   "order_reach": 69
   },
   {
    "id": "route-111",
@@ -29919,6 +29981,7 @@
      "script": "0x00000000",
      "hidden_item_id": 2,
      "flag": 502,
+     "flag_basis": "prior",
      "item": 143,
      "item_name": "Stardust"
     },
@@ -29932,6 +29995,7 @@
      "script": "0x00000000",
      "hidden_item_id": 56,
      "flag": 556,
+     "flag_basis": "prior",
      "item": 66,
      "item_name": "Protein"
     },
@@ -29945,6 +30009,7 @@
      "script": "0x00000000",
      "hidden_item_id": 57,
      "flag": 557,
+     "flag_basis": "prior",
      "item": 102,
      "item_name": "Rare Candy"
     },
@@ -30520,6 +30585,7 @@
      "script": "0x00000000",
      "hidden_item_id": 67,
      "flag": 567,
+     "flag_basis": "prior",
      "item": 67,
      "item_name": "Iron"
     },
@@ -30533,6 +30599,7 @@
      "script": "0x00000000",
      "hidden_item_id": 66,
      "flag": 566,
+     "flag_basis": "prior",
      "item": 152,
      "item_name": "Heart Scale"
     }
@@ -31258,6 +31325,7 @@
      "script": "0x00000000",
      "hidden_item_id": 71,
      "flag": 571,
+     "flag_basis": "prior",
      "item": 102,
      "item_name": "Rare Candy"
     },
@@ -31271,6 +31339,7 @@
      "script": "0x00000000",
      "hidden_item_id": 84,
      "flag": 584,
+     "flag_basis": "prior",
      "item": 33,
      "item_name": "Revive"
     },
@@ -31284,6 +31353,7 @@
      "script": "0x00000000",
      "hidden_item_id": 69,
      "flag": 569,
+     "flag_basis": "prior",
      "item": 102,
      "item_name": "Rare Candy"
     },
@@ -31297,6 +31367,7 @@
      "script": "0x00000000",
      "hidden_item_id": 70,
      "flag": 570,
+     "flag_basis": "prior",
      "item": 69,
      "item_name": "Zinc"
     }
@@ -31304,7 +31375,7 @@
    "min_wild_level": 5,
    "first_segment_reach": 6,
    "segment_basis": "reach+levels",
-   "order_reach": 75
+   "order_reach": 70
   },
   {
    "id": "sky-pillar",
@@ -31670,7 +31741,7 @@
    "min_wild_level": 33,
    "first_segment_reach": 7,
    "segment_basis": "reach+levels",
-   "order_reach": 78
+   "order_reach": 73
   },
   {
    "id": "sootopolis-city",
@@ -32244,7 +32315,7 @@
    "min_wild_level": 5,
    "first_segment_reach": null,
    "segment_basis": "levels",
-   "order_reach": 76
+   "order_reach": 71
   },
   {
    "id": "safari-zone",
@@ -33992,6 +34063,7 @@
      "script": "0x00000000",
      "hidden_item_id": 106,
      "flag": 606,
+     "flag_basis": "prior",
      "item": 102,
      "item_name": "Rare Candy"
     },
@@ -34005,6 +34077,7 @@
      "script": "0x00000000",
      "hidden_item_id": 107,
      "flag": 607,
+     "flag_basis": "prior",
      "item": 69,
      "item_name": "Zinc"
     },
@@ -34032,6 +34105,7 @@
      "script": "0x00000000",
      "hidden_item_id": 108,
      "flag": 608,
+     "flag_basis": "prior",
      "item": 71,
      "item_name": "PP Up"
     },
@@ -34045,6 +34119,7 @@
      "script": "0x00000000",
      "hidden_item_id": 105,
      "flag": 605,
+     "flag_basis": "prior",
      "item": 32,
      "item_name": "Full Restore"
     }
@@ -34052,7 +34127,7 @@
    "min_wild_level": 5,
    "first_segment_reach": 6,
    "segment_basis": "reach+levels",
-   "order_reach": 77
+   "order_reach": 72
   },
   {
    "id": "mapsec-87",
@@ -34237,6 +34312,7 @@
      "script": "0x00000000",
      "hidden_item_id": 35,
      "flag": 535,
+     "flag_basis": "prior",
      "item": 472,
      "item_name": "Leftovers"
     },
@@ -34260,7 +34336,7 @@
    "min_wild_level": null,
    "first_segment_reach": 7,
    "segment_basis": "reach+levels",
-   "order_reach": 79
+   "order_reach": 74
   },
   {
    "id": "desert-underpass",
@@ -35013,6 +35089,7 @@
      "script": "0x00000000",
      "hidden_item_id": 54,
      "flag": 554,
+     "flag_basis": "prior",
      "item": 33,
      "item_name": "Revive"
     },
@@ -35026,6 +35103,7 @@
      "script": "0x00000000",
      "hidden_item_id": 53,
      "flag": 553,
+     "flag_basis": "prior",
      "item": 195,
      "item_name": "Wishing Star"
     },
@@ -35039,6 +35117,7 @@
      "script": "0x00000000",
      "hidden_item_id": 65,
      "flag": 565,
+     "flag_basis": "prior",
      "item": 195,
      "item_name": "Wishing Star"
     },
@@ -35052,6 +35131,7 @@
      "script": "0x00000000",
      "hidden_item_id": 55,
      "flag": 555,
+     "flag_basis": "prior",
      "item": 48,
      "item_name": "Full Heal"
     },
@@ -35251,6 +35331,7 @@
      "script": "0x00000000",
      "hidden_item_id": 1,
      "flag": 501,
+     "flag_basis": "prior",
      "item": 135,
      "item_name": "Nugget"
     },
@@ -36232,6 +36313,7 @@
      "script": "0x00000000",
      "hidden_item_id": 81,
      "flag": 581,
+     "flag_basis": "prior",
      "item": 3,
      "item_name": "Ultra Ball"
     },
@@ -36289,6 +36371,7 @@
      "script": "0x00000000",
      "hidden_item_id": 82,
      "flag": 582,
+     "flag_basis": "prior",
      "item": 51,
      "item_name": "Elixir"
     },
@@ -36302,6 +36385,7 @@
      "script": "0x00000000",
      "hidden_item_id": 83,
      "flag": 583,
+     "flag_basis": "prior",
      "item": 116,
      "item_name": "Max Repel"
     }
@@ -36309,7 +36393,7 @@
    "min_wild_level": 5,
    "first_segment_reach": 8,
    "segment_basis": "reach+levels",
-   "order_reach": 88
+   "order_reach": 83
   },
   {
    "id": "artisan-cave",
@@ -36558,6 +36642,7 @@
      "script": "0x00000000",
      "hidden_item_id": 102,
      "flag": 602,
+     "flag_basis": "prior",
      "item": 69,
      "item_name": "Zinc"
     },
@@ -36571,6 +36656,7 @@
      "script": "0x00000000",
      "hidden_item_id": 101,
      "flag": 601,
+     "flag_basis": "prior",
      "item": 68,
      "item_name": "Calcium"
     },
@@ -36584,6 +36670,7 @@
      "script": "0x00000000",
      "hidden_item_id": 103,
      "flag": 603,
+     "flag_basis": "prior",
      "item": 66,
      "item_name": "Protein"
     },
@@ -36597,6 +36684,7 @@
      "script": "0x00000000",
      "hidden_item_id": 104,
      "flag": 604,
+     "flag_basis": "prior",
      "item": 67,
      "item_name": "Iron"
     },
@@ -36618,7 +36706,7 @@
    "min_wild_level": 40,
    "first_segment_reach": 9,
    "segment_basis": "reach+levels",
-   "order_reach": 89
+   "order_reach": 84
   },
   {
    "id": "ever-grande-city",
@@ -36972,7 +37060,7 @@
    "min_wild_level": 5,
    "first_segment_reach": 12,
    "segment_basis": "reach+levels",
-   "order_reach": 90
+   "order_reach": 85
   },
   {
    "id": "meteor-falls",
@@ -38495,6 +38583,7 @@
      "script": "0x00000000",
      "hidden_item_id": 28,
      "flag": 528,
+     "flag_basis": "prior",
      "item": 135,
      "item_name": "Nugget"
     },
@@ -39113,6 +39202,7 @@
      "script": "0x00000000",
      "hidden_item_id": 8,
      "flag": 508,
+     "flag_basis": "prior",
      "item": 70,
      "item_name": "Carbos"
     },
@@ -39126,6 +39216,7 @@
      "script": "0x00000000",
      "hidden_item_id": 9,
      "flag": 509,
+     "flag_basis": "prior",
      "item": 151,
      "item_name": "Green Shard"
     },
@@ -39139,6 +39230,7 @@
      "script": "0x00000000",
      "hidden_item_id": 10,
      "flag": 510,
+     "flag_basis": "prior",
      "item": 140,
      "item_name": "Pearl"
     },
@@ -39152,6 +39244,7 @@
      "script": "0x00000000",
      "hidden_item_id": 11,
      "flag": 511,
+     "flag_basis": "prior",
      "item": 141,
      "item_name": "Big Pearl"
     },
@@ -39165,6 +39258,7 @@
      "script": "0x00000000",
      "hidden_item_id": 13,
      "flag": 513,
+     "flag_basis": "prior",
      "item": 152,
      "item_name": "Heart Scale"
     },
@@ -39178,6 +39272,7 @@
      "script": "0x00000000",
      "hidden_item_id": 36,
      "flag": 536,
+     "flag_basis": "prior",
      "item": 68,
      "item_name": "Calcium"
     },
@@ -39191,6 +39286,7 @@
      "script": "0x00000000",
      "hidden_item_id": 38,
      "flag": 538,
+     "flag_basis": "prior",
      "item": 152,
      "item_name": "Heart Scale"
     }
@@ -39198,7 +39294,7 @@
    "min_wild_level": 20,
    "first_segment_reach": 7,
    "segment_basis": "reach+levels",
-   "order_reach": 80
+   "order_reach": 75
   },
   {
    "id": "underwater-51",
@@ -39319,6 +39415,7 @@
      "script": "0x00000000",
      "hidden_item_id": 14,
      "flag": 514,
+     "flag_basis": "prior",
      "item": 152,
      "item_name": "Heart Scale"
     },
@@ -39332,6 +39429,7 @@
      "script": "0x00000000",
      "hidden_item_id": 15,
      "flag": 515,
+     "flag_basis": "prior",
      "item": 3,
      "item_name": "Ultra Ball"
     },
@@ -39345,6 +39443,7 @@
      "script": "0x00000000",
      "hidden_item_id": 16,
      "flag": 516,
+     "flag_basis": "prior",
      "item": 143,
      "item_name": "Stardust"
     },
@@ -39358,6 +39457,7 @@
      "script": "0x00000000",
      "hidden_item_id": 17,
      "flag": 517,
+     "flag_basis": "prior",
      "item": 140,
      "item_name": "Pearl"
     },
@@ -39371,6 +39471,7 @@
      "script": "0x00000000",
      "hidden_item_id": 19,
      "flag": 519,
+     "flag_basis": "prior",
      "item": 67,
      "item_name": "Iron"
     },
@@ -39384,6 +39485,7 @@
      "script": "0x00000000",
      "hidden_item_id": 18,
      "flag": 518,
+     "flag_basis": "prior",
      "item": 150,
      "item_name": "Yellow Shard"
     },
@@ -39397,6 +39499,7 @@
      "script": "0x00000000",
      "hidden_item_id": 20,
      "flag": 520,
+     "flag_basis": "prior",
      "item": 141,
      "item_name": "Big Pearl"
     },
@@ -39410,6 +39513,7 @@
      "script": "0x00000000",
      "hidden_item_id": 12,
      "flag": 512,
+     "flag_basis": "prior",
      "item": 149,
      "item_name": "Blue Shard"
     }
@@ -39417,7 +39521,7 @@
    "min_wild_level": 20,
    "first_segment_reach": 7,
    "segment_basis": "reach+levels",
-   "order_reach": 81
+   "order_reach": 76
   },
   {
    "id": "underwater-52",
@@ -39447,6 +39551,7 @@
      "script": "0x00000000",
      "hidden_item_id": 21,
      "flag": 521,
+     "flag_basis": "prior",
      "item": 144,
      "item_name": "Star Piece"
     },
@@ -39460,6 +39565,7 @@
      "script": "0x00000000",
      "hidden_item_id": 22,
      "flag": 522,
+     "flag_basis": "prior",
      "item": 65,
      "item_name": "HP Up"
     },
@@ -39473,6 +39579,7 @@
      "script": "0x00000000",
      "hidden_item_id": 23,
      "flag": 523,
+     "flag_basis": "prior",
      "item": 152,
      "item_name": "Heart Scale"
     },
@@ -39486,6 +39593,7 @@
      "script": "0x00000000",
      "hidden_item_id": 24,
      "flag": 524,
+     "flag_basis": "prior",
      "item": 148,
      "item_name": "Red Shard"
     }
@@ -39493,7 +39601,7 @@
    "min_wild_level": null,
    "first_segment_reach": 7,
    "segment_basis": "reach+levels",
-   "order_reach": 82
+   "order_reach": 77
   },
   {
    "id": "underwater-53",
@@ -39523,6 +39631,7 @@
      "script": "0x00000000",
      "hidden_item_id": 25,
      "flag": 525,
+     "flag_basis": "prior",
      "item": 66,
      "item_name": "Protein"
     },
@@ -39536,6 +39645,7 @@
      "script": "0x00000000",
      "hidden_item_id": 26,
      "flag": 526,
+     "flag_basis": "prior",
      "item": 140,
      "item_name": "Pearl"
     }
@@ -39543,7 +39653,7 @@
    "min_wild_level": null,
    "first_segment_reach": null,
    "segment_basis": "levels",
-   "order_reach": 91
+   "order_reach": 86
   },
   {
    "id": "underwater-54",
@@ -39566,7 +39676,7 @@
    "min_wild_level": null,
    "first_segment_reach": 7,
    "segment_basis": "reach+levels",
-   "order_reach": 83
+   "order_reach": 78
   },
   {
    "id": "battle-frontier",
@@ -39676,9 +39786,10 @@
     }
    ],
    "min_wild_level": null,
-   "first_segment_reach": 5,
-   "segment_basis": "reach+levels",
-   "order_reach": 54
+   "event": true,
+   "first_segment_reach": null,
+   "segment_basis": "event",
+   "order_reach": 87
   },
   {
    "id": "underwater-69",
@@ -39701,7 +39812,7 @@
    "min_wild_level": null,
    "first_segment_reach": null,
    "segment_basis": "levels",
-   "order_reach": 92
+   "order_reach": 88
   },
   {
    "id": "southern-island",
@@ -39752,9 +39863,10 @@
    ],
    "items": [],
    "min_wild_level": null,
-   "first_segment_reach": 5,
-   "segment_basis": "reach+levels",
-   "order_reach": 55
+   "event": true,
+   "first_segment_reach": null,
+   "segment_basis": "event",
+   "order_reach": 89
   },
   {
    "id": "sealed-chamber",
@@ -39778,7 +39890,7 @@
    "min_wild_level": null,
    "first_segment_reach": null,
    "segment_basis": "levels",
-   "order_reach": 93
+   "order_reach": 90
   },
   {
    "id": "underwater-79",
@@ -39802,7 +39914,7 @@
    "min_wild_level": null,
    "first_segment_reach": null,
    "segment_basis": "levels",
-   "order_reach": 94
+   "order_reach": 91
   },
   {
    "id": "island-cave",
@@ -39839,7 +39951,7 @@
    "min_wild_level": null,
    "first_segment_reach": 5,
    "segment_basis": "reach",
-   "order_reach": 56
+   "order_reach": 54
   },
   {
    "id": "desert-ruins",
@@ -39876,7 +39988,7 @@
    "min_wild_level": null,
    "first_segment_reach": 5,
    "segment_basis": "reach",
-   "order_reach": 57
+   "order_reach": 55
   },
   {
    "id": "ancient-tomb",
@@ -39913,7 +40025,7 @@
    "min_wild_level": null,
    "first_segment_reach": 5,
    "segment_basis": "reach+levels",
-   "order_reach": 58
+   "order_reach": 56
   },
   {
    "id": "inside-of-truck",
@@ -39936,7 +40048,7 @@
    "min_wild_level": null,
    "first_segment_reach": null,
    "segment_basis": "levels",
-   "order_reach": 95
+   "order_reach": 92
   },
   {
    "id": "secret-base",
@@ -39982,7 +40094,7 @@
    "min_wild_level": null,
    "first_segment_reach": null,
    "segment_basis": "levels",
-   "order_reach": 96
+   "order_reach": 93
   },
   {
    "id": "birth-island",
@@ -40018,9 +40130,10 @@
    ],
    "items": [],
    "min_wild_level": null,
-   "first_segment_reach": 5,
-   "segment_basis": "reach+levels",
-   "order_reach": 59
+   "event": true,
+   "first_segment_reach": null,
+   "segment_basis": "event",
+   "order_reach": 94
   },
   {
    "id": "faraway-island",
@@ -40056,9 +40169,10 @@
    ],
    "items": [],
    "min_wild_level": null,
-   "first_segment_reach": 5,
-   "segment_basis": "reach+levels",
-   "order_reach": 60
+   "event": true,
+   "first_segment_reach": null,
+   "segment_basis": "event",
+   "order_reach": 95
   },
   {
    "id": "marine-cave",
@@ -40095,7 +40209,7 @@
    "min_wild_level": null,
    "first_segment_reach": null,
    "segment_basis": "levels",
-   "order_reach": 97
+   "order_reach": 96
   },
   {
    "id": "underwater-204",
@@ -40118,7 +40232,7 @@
    "min_wild_level": null,
    "first_segment_reach": 7,
    "segment_basis": "reach+levels",
-   "order_reach": 84
+   "order_reach": 79
   },
   {
    "id": "terra-cave",
@@ -40178,7 +40292,7 @@
    "min_wild_level": null,
    "first_segment_reach": 7,
    "segment_basis": "reach+levels",
-   "order_reach": 85
+   "order_reach": 80
   },
   {
    "id": "underwater-207",
@@ -40201,7 +40315,7 @@
    "min_wild_level": null,
    "first_segment_reach": 7,
    "segment_basis": "reach+levels",
-   "order_reach": 86
+   "order_reach": 81
   },
   {
    "id": "underwater-208",
@@ -40224,7 +40338,7 @@
    "min_wild_level": null,
    "first_segment_reach": 7,
    "segment_basis": "reach+levels",
-   "order_reach": 87
+   "order_reach": 82
   },
   {
    "id": "navel-rock",
@@ -40301,14 +40415,16 @@
      "script": "0x00000000",
      "hidden_item_id": 109,
      "flag": 609,
+     "flag_basis": "prior",
      "item": 54,
      "item_name": "Sacred Ash"
     }
    ],
    "min_wild_level": null,
-   "first_segment_reach": 5,
-   "segment_basis": "reach+levels",
-   "order_reach": 61
+   "event": true,
+   "first_segment_reach": null,
+   "segment_basis": "event",
+   "order_reach": 97
   },
   {
    "id": "trainer-hill",
