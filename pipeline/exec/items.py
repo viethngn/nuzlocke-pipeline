@@ -17,6 +17,7 @@ LEARN_WORDS = ("delete a move", "make room for", "trying to learn", "stop learni
 SWAP_WORDS = ("swap", "switch the two", "already holding", "would you like", "make it hold")
 LEARN_TEXTS = ("poof", "forgot", "learned", "1, 2")  # post-forget lines: "1, 2 and... Poof!", "forgot X", "learned Y"
 FINISH_POLLS = 40
+PAGE_FRAMES = 360   # one message page at slow text: ~45 chars x 8 frames
 
 
 def _pers(state) -> list:
@@ -398,11 +399,26 @@ class ItemsMixin:
 
         try:
             on_forget = d._snap().cb2 == sig
-            if not on_forget and not (d.yes_no() and "should a move be deleted" in d.message()):
+            q = d.message()
+            # the party menu's question is ONE gStringVar4 with two page breaks (expansion strings.c
+            # gText_PkmnNeedsToReplaceMove): use_item hands over on page 1, the YES/NO opens after two more pages
+            paging = not on_forget and not d.yes_no() and d.screen() == "party_menu" and "should a move be deleted" in q
+            if not on_forget and not paging and not (d.yes_no() and "should a move be deleted" in q):
                 return res("failed", "not_my_turn", "the field's 'Should a move be deleted...?' question is not open; nothing pressed")
             hm = self._hm_forget_check(d, forget)
             if hm:
                 return res("failed", "forget_refused", hm)
+            if paging:
+                for _ in range(2):
+                    # shortcut: a fixed wait for the page to finish printing (an A while it prints only speeds it up),
+                    # sized for slow text; read gTextPrinters if a ROM's pages turn out longer
+                    d.c.advance(PAGE_FRAMES)
+                    if d.yes_no() or d.message() != q or d.screen() != "party_menu":
+                        break
+                    d.tap("A", 30)                                      # a page turn of that same question
+                if not d.wait(d.yes_no, 12) or d.message() != q:
+                    return res("interrupted", "menu_desync", "turned the question's pages with A but its YES/NO did not "
+                               f"open (screen shows {d.message()!r}); nothing more pressed")
             if forget is None:
                 # No, or B on the forget screen (twice at most: the first may only close "HM moves can't be
                 # forgotten"): both lead to "Stop trying to teach X?"
