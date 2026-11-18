@@ -670,7 +670,7 @@ class Recorder:
             outcome = "lost"
         elif whole and any(m.personality not in known for m in party) and known:
             outcome = "caught"
-        elif self._ball_caught or "transferred to" in self._last_text().lower():
+        elif self._ball_caught:
             outcome = "caught"   # the ball worked: a full party sends it to the PC, so no new party member shows it
         elif any(p in self._last_text().lower() for p in LOST_PATTERNS):
             outcome = "lost"
