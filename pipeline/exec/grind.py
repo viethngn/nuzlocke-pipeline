@@ -225,5 +225,11 @@ class GrindMixin:
             return (status, reason, f"{cause}: ran")
         if rr["status"] == "done" and rr["reason"] == "battle_lost":
             return ("interrupted", "battle_lost", f"{cause}; tried to run: {rr.get('hint') or 'lost'}", {"battle": rr["reason"]})
+        if rr["status"] == "done" and rr["reason"] == "outcome_unknown":      # ended, its text was missed
+            return ("interrupted", "outcome_unknown", f"{cause}; tried to run: the battle ended, outcome unread",
+                    {"last": rr["reason"]})
+        if rr["reason"] in ("timeout", "bridge_error", "unknown_screen"):     # nobody knows if the battle is still on
+            return ("interrupted", "run_failed", f"{cause}; tried to run: {rr.get('hint') or rr['reason']}. The battle "
+                    "state is unknown: check get_state", {"last": rr.get("reason")})
         return ("interrupted", "run_failed", f"{cause}; tried to run: {rr.get('hint') or rr['reason']}. The battle is "
                 "still open: play it yourself (battle_turn)", {"last": rr.get("reason")})

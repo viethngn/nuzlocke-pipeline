@@ -44,8 +44,8 @@ def test_submenu_entry_is_chosen_by_its_text():
 
 
 def test_dead_or_missing_slot_refused_before_any_press():
-    for slot in (1, 3, 5, 0, 9):
-        f, a, r = run(pm_nodes(), switch=slot)
+    for slot in (1, 3, 5, 0, 9):                     # the open menu lists the active one (HOT) first
+        f, a, r = run(pm_nodes(), switch=slot, player=bmon(personality=HOT))
         assert r["status"] == "failed" and r["reason"] == "illegal_action", (slot, r)
         assert f.presses == [], slot
 
