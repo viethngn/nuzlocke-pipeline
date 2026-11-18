@@ -160,7 +160,7 @@ class RulesEngine:
             led.apply({"id": eid, "type": type_, "data": data})
             return eid
         # the method of the call that started this battle, when its battle_start was applied; else unknown (every slot)
-        method = (self._battle_method if led.battle_kind is not None else None) or "unknown"
+        method = (self._battle_method if led.battle_open else None) or "unknown"
         self._judge_encounter("catch", args, {"kind": "wild"}, None, state, put, {}, method=method)
         return led.open_encounter or (no + "the encounter could not be judged; nothing was pressed")
 
@@ -257,12 +257,16 @@ class RulesEngine:
                     state=after)
             if t == "battle_start":
                 self._battle_method = self._method(tool, args)
+                led.apply(ev)       # first, as a re-fold of the file does: the encounter written below follows it
                 self._on_battle_start(tool, args, d, before, after, put, res)
-            elif t == "battle_end":
+                continue
+            if t == "battle_end":
+                self._judge_late(tool, args, before, after, put)     # last chance before the battle closes
                 self._battle_method = None
                 had_battle_end = True
                 self._on_battle_end(d, before, after, put)
             led.apply(ev)
+        self._judge_late(tool, args, before, after, put)
 
         in_battle = lambda s: s is not None and getattr(s, "mode", None) == "battle"  # noqa: E731
         if (not had_battle_end and not in_battle(before) and not in_battle(after) and led.open_encounter is None
@@ -513,6 +517,22 @@ class RulesEngine:
                                   "species": m.species}, state=after)
         self._judge_encounter(tool, args, d, before, after, put, res)
 
+    def _judge_late(self, tool, args, before, after, put) -> None:
+        """An open battle with no encounter yet (its kind or its foe was unread at battle_start) is judged at the first
+        call that reads both, up to its battle_end. A kind that stays unread never uses the area (catch fails closed)."""
+        led = self.ledger
+        if not led.battle_open or led.open_encounter is not None or led.battle_kind not in (None, "wild") \
+                or getattr(after, "map_group", None) is None or getattr(after, "map_num", None) is None:
+            return
+        kind = led.battle_kind
+        if kind is None and self.battle_kind_reader is not None:
+            try:
+                kind = self.battle_kind_reader()      # gBattleTypeFlags keeps this battle's value until the next one
+            except Exception:  # noqa: BLE001 - unreadable: stays unjudged
+                kind = None
+        if kind == "wild":
+            self._judge_encounter(tool, args, {"kind": "wild"}, before, after, put, {}, method=self._battle_method or "unknown")
+
     def _slot_used(self, map_, method: str) -> bool:
         """Whether the ledger has used the encounter slot `method` on `map_` (its area, or its own map)."""
         used_keys, key, area = self.ledger.areas_used, self.area_key(map_, method), self.area_of(map_)
@@ -537,10 +557,7 @@ class RulesEngine:
         led = self.ledger
         src = after if getattr(after, "enemy_party", None) else before
         enemy = list(getattr(src, "enemy_party", None) or [])
-        kind = d.get("kind")
-        if kind is None:
-            kind = "trainer" if d.get("trainer") or len(enemy) > 1 else "wild"
-        if kind != "wild" or not enemy:
+        if d.get("kind") != "wild" or not enemy:     # an unread kind is never guessed: _judge_late reads it later
             return
         e = enemy[0]
         map_ = [after.map_group, after.map_num] if after is not None else None

@@ -372,6 +372,58 @@ def test_late_judge_keeps_the_method_of_the_call_that_started_the_battle(env):
     assert enc["method"] == "static" and enc["verdict"] == "counts" and not enc["uses_area"]
 
 
+def _unknown_start(eng, s, enemy=None):
+    ev = {"id": "e80", "type": "battle_start", "data": {"kind": None, "opponent": [], "party": []}}
+    return eng.after("travel_to", {}, {}, st(party=PARTY), st("battle", (0, 16), PARTY, enemy or [mon(501, 30, 3)]), [ev], s)
+
+
+def _refold(eng, s, ended=False):
+    """The ledger re-folded from the file: the recorder writes battle_start (and battle_end) before the engine's events."""
+    evs = [{"id": "e80", "type": "battle_start", "data": {"kind": None}}] + \
+          ([{"id": "e9", "type": "battle_end", "data": {"outcome": "won"}}] if ended else []) + \
+          [{"id": f"e{i + 1:06d}", "type": c[0], "data": c[1]} for i, c in enumerate(s.calls)]
+    return RunLedger.from_events(evs, eng.area_of, eng.families)
+
+
+def test_unknown_kind_is_never_guessed_wild_at_battle_start(env):
+    """A one-foe battle of unread kind (started inside travel_to) does not burn the area at battle_start, and the
+    in-memory ledger equals a re-fold of the file."""
+    eng, s = make_engine(env), Sink()
+    eng.battle_kind_reader = lambda: None
+    _unknown_start(eng, s)
+    assert not s.of("encounter") and not eng.ledger.areas_used
+    assert vars(eng.ledger).keys() == vars(_refold(eng, s)).keys()
+    for k in ("battle_kind", "battle_open", "open_encounter", "areas_used", "_trainer", "_lead"):
+        assert getattr(eng.ledger, k) == getattr(_refold(eng, s), k), k
+    # it turns out a trainer: the battle ends and the area is still unused
+    eng.battle_kind_reader = lambda: "trainer"
+    end(eng, s, "won")
+    assert not s.of("encounter") and not eng.ledger.areas_used and not eng.ledger.battle_open
+
+
+def test_unknown_kind_judged_once_the_kind_reads_wild(env):
+    eng, s = make_engine(env), Sink()
+    eng.battle_kind_reader = lambda: None
+    _unknown_start(eng, s)
+    eng.battle_kind_reader = lambda: "wild"
+    end(eng, s, "won")                                  # KO'd: judged at battle_end, then closed
+    enc = s.of("encounter")[0][1]
+    assert enc["verdict"] == "counts" and enc["uses_area"] and enc["method"] == "unknown"
+    assert s.of("encounter_end")[0][1]["outcome"] == "fainted" and "route-101" in eng.ledger.areas_used
+    for k in ("battle_kind", "battle_open", "open_encounter", "areas_used"):
+        assert getattr(eng.ledger, k) == getattr(_refold(eng, s, ended=True), k), k
+    # read wild on a later turn: judged then, and a catch is allowed by that verdict
+    eng2, s2 = make_engine(env), Sink()
+    eng2.battle_kind_reader = lambda: None
+    _unknown_start(eng2, s2, [mon(502, 30, 3)])
+    eng2.battle_kind_reader = lambda: "wild"
+    foe = st("battle", (0, 16), PARTY, [mon(502, 30, 3)])
+    eng2.after("battle_turn", {}, {}, foe, foe, [], s2)
+    assert s2.of("encounter")[0][1]["verdict"] == "counts"
+    assert eng2.check("catch", {}, foe, s2) is None
+    assert len(s2.of("encounter")) == 1
+
+
 def test_catch_without_a_verdict_and_no_readable_area_is_refused(env):
     eng, s = make_engine(env), Sink()
     no_map = st("battle", (None, None), PARTY, [mon(501, 30, 3)])
