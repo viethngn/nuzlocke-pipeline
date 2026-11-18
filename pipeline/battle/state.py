@@ -45,6 +45,7 @@ class BattleMon:
     ivs: dict = field(default_factory=dict)
     nickname: str = ""
     personality: int | None = None
+    friendship: int | None = None       # None when the profile's BattlePokemon layout has no `friendship` offset
 
 
 def _field() -> dict:
@@ -157,6 +158,7 @@ def decode_battle_mon(raw: bytes, lay: dict, tables: RomTables) -> BattleMon | N
         nature=NATURES[personality % 25],   # BattlePokemon has no Mint modifier: the actor overlays the party mon's
         ivs={k: (ivs_raw >> (5 * i)) & 31 for i, k in enumerate(IV_KEYS)},
         nickname=decode_text(raw[lay["nickname"] : lay["nickname"] + 12]), personality=personality,
+        friendship=u8("friendship") if "friendship" in lay else None,
     )
 
 
