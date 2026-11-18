@@ -601,3 +601,28 @@ def test_bridge_error_mid_call_keeps_the_events_so_far():
     types = [e["type"] for e in r["new_events"]]
     assert "ko" in types, r["new_events"]
     assert any(h["move"] == "Ember" for e in r["new_events"] if e["type"] == "hits" for h in e["hits"])
+
+
+# -- double battles: not supported, never pressed through ----------------------------------
+def test_double_battle_stops_every_entry_point_without_a_press():
+    for start in ("t1", "act"):                                  # a "busy" text page and the action menu
+        f, a = mk(simple_turn(), start=start, trainer=True, double=True)
+        for r in (a.battle_turn({"advance": True}), a.battle_turn({"move": 0}), a.battle_turn({"run": True}),
+                  a.catch("Poké Ball"), a.answer_prompt("yes")):
+            assert r["status"] == "interrupted" and r["reason"] == "double_battle_unsupported", (start, r)
+            assert "nothing was pressed" in r["hint"]
+        assert f.presses == [], start
+
+
+def test_double_battle_found_mid_loop_stops_without_a_press():
+    f, a = mk(simple_turn(), start="t1", trainer=True)
+    f.double = True                    # the loop itself must check, not only the entry
+    call = a._begin({"type": "battle_turn", "advance": True})
+    r = a._drive(call)
+    assert r["reason"] == "double_battle_unsupported" and f.presses == [], r
+
+
+def test_single_battle_advance_unchanged_by_double_check():
+    f, a = mk(simple_turn(), start="t1", trainer=True)
+    r = a.battle_turn({"advance": True})
+    assert r["reason"] == "turn" and f.keys() == ["A", "A"], r

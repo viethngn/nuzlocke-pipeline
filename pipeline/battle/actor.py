@@ -130,6 +130,13 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
     def _screen(self) -> Screen:
         return read_screen(self.client, self.profile)
 
+    def _double_stop(self, call: Call, scr: Screen) -> dict | None:
+        """Stop before any press in a double battle: the target picker and the partner's menu read as busy text."""
+        if scr.mode == "battle" and scr.double:
+            return self._res(call, "interrupted", "double_battle_unsupported", self._basic(None, scr),
+                             "double battles are not supported; nothing was pressed")
+        return None
+
     def _party(self) -> list[Mon | None]:
         cnt, party = require(self.profile, "gPlayerPartyCount"), require(self.profile, "gPlayerParty")
         n, raw = self.client.read_many([(cnt.addr, 1), (party.addr, 6 * PARTY_MON_SIZE)])
@@ -287,6 +294,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
         if "evolution" in action:
             return self._evolution_decision(call, action)
         scr = self._screen()
+        if stop := self._double_stop(call, scr):
+            return stop
         if action.get("advance") is True and len(action) == 1:
             return self._advance(call, scr)
         if scr.mode == "party_menu" and list(action) == ["switch"]:
@@ -372,6 +381,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
         the screen is not such a prompt; then runs the same loop as battle_turn."""
         call = self._begin({"type": "answer_prompt", "answer": answer, "reason": reason})
         scr = self._screen()
+        if stop := self._double_stop(call, scr):
+            return stop
         if answer not in ("yes", "no"):
             return self._res(call, "failed", "bad_action", self._basic(None, scr), "answer must be 'yes' or 'no'")
         if scr.mode != "battle" or scr.phase != "prompt":
@@ -549,6 +560,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
                 return r
 
     def _on_battle(self, call: Call, scr: Screen) -> dict | None:
+        if stop := self._double_stop(call, scr):
+            return stop
         self._observe(call, scr.text)
         if "is evolving" in flat(scr.text) and call.evo_mode != "allow":
             return self._evolution_stop(call, scr)

@@ -11,6 +11,8 @@ import struct
 from dataclasses import dataclass
 
 from pipeline.battle.state import BATTLE_TYPE_TRAINER, PROMPT_PATTERNS, TEXT_BYTES
+
+BATTLE_TYPE_DOUBLE = 1 << 0
 from pipeline.emu.client import EmuClient
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.profile import Profile, require
@@ -59,6 +61,7 @@ class Screen:
     action_cursor: int
     move_cursor: int
     is_trainer: bool | None
+    double: bool | None = None  # BATTLE_TYPE_DOUBLE; None when gBattleTypeFlags is not discovered
 
     @property
     def all_text(self) -> str:
@@ -89,9 +92,10 @@ def read_screen(c: EmuClient, p: Profile) -> Screen:
     if has_var:
         vartext = decode_text(res[i])
         i += 1
-    trainer = None
+    trainer = double = None
     if has_flags:
-        trainer = bool(struct.unpack("<I", res[i])[0] & BATTLE_TYPE_TRAINER)
+        bits = struct.unpack("<I", res[i])[0]
+        trainer, double = bool(bits & BATTLE_TYPE_TRAINER), bool(bits & BATTLE_TYPE_DOUBLE)
     mode = next((n for n, v in p.mode_signatures.items() if v == cb2), None)
     phase = None
     if mode == "battle":
@@ -108,4 +112,4 @@ def read_screen(c: EmuClient, p: Profile) -> Screen:
         else:
             phase = "busy"
     return Screen(cb2=cb2, mode=mode, phase=phase, ctrl=ctrl0, text=text, vartext=vartext,
-                  action_cursor=res[2][0], move_cursor=res[3][0], is_trainer=trainer)
+                  action_cursor=res[2][0], move_cursor=res[3][0], is_trainer=trainer, double=double)

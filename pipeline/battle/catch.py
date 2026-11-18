@@ -77,6 +77,8 @@ class CatchMixin:
     def catch(self, ball: str) -> dict:
         call = self._begin({"type": "catch", "ball": ball})
         scr = self._screen()
+        if stop := self._double_stop(call, scr):
+            return stop
         if scr.mode != "battle" or scr.phase != "action_menu":
             return self._res(call, "failed", "not_my_turn", self._basic(None, scr),
                              f"catch needs the action menu (screen: {scr.mode}/{scr.phase})")
