@@ -1,4 +1,6 @@
 """learn_move and catch on the scripted fake battle."""
+import pytest
+
 import pipeline.battle.actor as actor_mod
 from pipeline.battle.actor import BattleActor
 from tests.helpers.fake_battle import CB2, FakeBattle, FakeTables, act, bmon, make_profile, move_menu, text
@@ -398,3 +400,40 @@ def test_learn_move_inside_the_evolution_scene_names_the_evolving_mon(monkeypatc
     r = a.learn_move(3, "x")
     ml = [e for e in r["new_events"] if e["type"] == "move_learned"]
     assert [(e["mon"], e["forgot"]) for e in ml] == [("HOTWINGS", "Vine Whip")], r
+
+
+def _evo_learn_nodes():
+    n = win_nodes("evo")
+    n["evo"] = {"cb2": "evo", "vartext": "What?\nHOTWINGS is evolving!", "on": {"A": "evo2"}}
+    n["evo2"] = {"cb2": "evo", "vartext": "HOTWINGS evolved into Sp256!", "on": {"A": "evo3"}}
+    n["evo3"] = {"cb2": "evo", "vartext": "Delete a move to make\nroom for Ember?", "on": {"A": "forget"}}
+    n["forget"] = {"cb2": "forget", "cursor": {"name": "forget", "kind": "list", "max": 4}, "on": {"A": "evo4"}}
+    n["evo4"] = {"cb2": "evo", "vartext": "HOTWINGS learned\nEmber!", "on": {"A": "fade"}}
+    n["fade"], n["over"] = FADE, OVER
+    return n
+
+
+@pytest.mark.parametrize("known", [KNOWN + ("evo",), KNOWN])
+def test_learn_move_inside_an_allowed_evolution_finishes_the_scene(known):
+    # the agent already allowed HOTWINGS' evolution: learn_move's own call must not ask again (B6)
+    f, a = mk(_evo_learn_nodes(), party=PARTY4, known=known, yes_no=True, forget_cursor=True)
+    assert a.battle_turn({"move": 0})["reason"] == "evolution"
+    r = a.battle_turn({"evolution": "allow"})
+    assert r["prompt_kind"] == "learn_move" and a._evo["personality"] is not None, r
+    r = a.learn_move(3, "x")
+    assert r["status"] == "done" and r["reason"] == "battle_won", r
+    assert f.unexpected == [] and "B" not in f.keys()
+    ml = [e for e in r["new_events"] if e["type"] == "move_learned"]   # kept though the battle end cleared _learn_ctx
+    assert [(e["mon"], e["forgot"]) for e in ml] == [("HOTWINGS", "Vine Whip")], r
+
+
+def test_another_mons_scene_after_a_learn_inside_an_evolution_still_asks():
+    n = _evo_learn_nodes()
+    n["evo4"]["on"] = {"A": "evo_b"}
+    n["evo_b"] = {"cb2": "evo", "vartext": "What?\nSIDEKICK is evolving!", "on": {"A": "fade"}}
+    f, a = mk(n, party=PARTY4, known=KNOWN + ("evo",), yes_no=True, forget_cursor=True)
+    a.battle_turn({"move": 0})
+    a.battle_turn({"evolution": "allow"})
+    r = a.learn_move(3, "x")
+    assert r["status"] == "interrupted" and r["reason"] == "evolution" and r["mon"] == "SIDEKICK", r
+    assert f.cur == "evo_b" and f.presses[-1][0] != "evo_b"       # nothing pressed on SIDEKICK's scene
