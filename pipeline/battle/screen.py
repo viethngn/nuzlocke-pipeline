@@ -52,6 +52,12 @@ def prompt_kind(text: str) -> str:
     return "yes_no"
 
 
+def is_prompt(text: str) -> bool:
+    """A battle question (known prompt, or any '?' line but the action menu's): never answered by a blind A."""
+    t = flat(text)
+    return any(pat in t for pat, _ in PROMPT_KINDS) or (t.endswith("?") and not t.startswith("what will"))
+
+
 @dataclass
 class Screen:
     cb2: int
@@ -102,12 +108,11 @@ def read_screen(c: EmuClient, p: Profile) -> Screen:
     phase = None
     if mode == "battle":
         sigs = p.battle_signatures
-        t = flat(text)
         if ctrl0 == sigs.get("action_menu"):
             phase = "action_menu"
         elif ctrl0 == sigs.get("move_menu"):
             phase = "move_menu"
-        elif any(pat in t for pat, _ in PROMPT_KINDS) or (t.endswith("?") and not t.startswith("what will")):
+        elif is_prompt(text):
             # a question is never answered by a blind A: unknown yes/no boxes stop the loop too. The text alone
             # decides: the yes/no controller signature is the idle function between text pages too.
             phase = "prompt"

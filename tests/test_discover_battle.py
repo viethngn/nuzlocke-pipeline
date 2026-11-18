@@ -275,6 +275,7 @@ class BattleSim:
         self.since_final_a = None     # frames since the A that ends "Got away safely!"
         self.presses: list[tuple[str, str, int]] = []
         self.ran = False
+        self.run_text = "Got away safely!"   # written to the battle text on RUN
         self._sync()
 
     def _sync(self):
@@ -316,6 +317,9 @@ class BattleSim:
                 self.phase = "move"
             elif k == "A" and self.act == 3:
                 self.ran = True
+                t = encode_text(self.run_text)
+                self.ew[TEXTBUF - EW:TEXTBUF - EW + 0x100] = bytes(0x100)
+                self.ew[TEXTBUF - EW:TEXTBUF - EW + len(t)] = t
         else:
             if k == "Right" and self.mv % 2 == 0 and self.mv + 1 < self.n_moves:
                 self.mv += 1
@@ -729,7 +733,7 @@ def test_controller_signature_requires_odd_thumb_pointers_live_values():
     assert _run_value(run, IW + 0x67E0) is None          # even Z
 
 
-def test_finish_run_presses_a_even_when_the_controller_is_unresolved():
+def test_finish_run_presses_nothing_when_the_controller_is_unresolved():
     c = BattleSim()
     orig = c._sync
 
@@ -739,6 +743,15 @@ def test_finish_run_presses_a_even_when_the_controller_is_unresolved():
     c._sync = twin
     twin()
     out = _out()
-    step_battle_ram(c, lambda q: "", "expansion", Tables(), out)
+    assert not step_battle_ram(c, lambda q: "", "expansion", Tables(), out)
     assert "gBattlerControllerFuncs" in out.pending
-    assert "run" not in out.pending and c.after_run_a == 2
+    assert "by hand" in out.pending["run"] and c.after_run_a == 0
+
+
+def test_finish_run_never_answers_a_use_next_prompt():
+    c = BattleSim()
+    c.run_text = "Use next POKéMON?"              # escape failed, lead fainted, yes/no box up
+    out = _out()
+    assert not step_battle_ram(c, lambda q: "", "expansion", Tables(), out)
+    assert c.after_run_a == 0
+    assert "by hand" in out.pending["run"] and "Use next" in out.pending["run"]
