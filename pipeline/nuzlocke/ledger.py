@@ -18,6 +18,7 @@ class RunLedger:
         self._enc_area: dict[str, str | None] = {}   # encounter event id -> its area key
         self.run_over = False
         self.badges = 0
+        self.battle_open = False                     # a battle_start with no battle_end yet
         self.battle_kind: str | None = None          # kind of the battle in progress
         self.open_encounter: dict | None = None      # the encounter event's data plus its id
         self._trainer: str | None = None             # the trainer text of the battle in progress
@@ -36,6 +37,7 @@ class RunLedger:
     def apply(self, ev: dict) -> None:
         t, d = ev.get("type"), ev.get("data") or {}
         if t == "battle_start":
+            self.battle_open = True
             self.battle_kind = d.get("kind")
             self._trainer = d.get("trainer")
             opp = d.get("opponent") or []
@@ -43,6 +45,7 @@ class RunLedger:
         elif t == "battle_end":
             if self.battle_kind == "trainer":
                 self.trainer_battles.append((self.badges, self._trainer, d.get("outcome"), self._lead))
+            self.battle_open = False
             self.battle_kind = None
             self.open_encounter = None
         elif t == "encounter":
