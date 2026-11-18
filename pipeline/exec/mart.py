@@ -243,10 +243,6 @@ class MartMixin:
             st, hint = d.after_bridge_error(e, d.presses > presses0, self._state)
             return res("interrupted", "bridge_error", st, hint)
 
-    def _have(self, rec: dict) -> int:
-        rows = self._read_bag().get(rec.get("pocket"))
-        return sum(r["qty"] for r in rows if r["id"] == rec["id"]) if isinstance(rows, list) else 0
-
     @staticmethod
     def _qty_ok(qty) -> bool:
         return isinstance(qty, int) and not isinstance(qty, bool) and 1 <= qty <= MAX_QTY
@@ -268,7 +264,7 @@ class MartMixin:
             return goal_result("failed", goal, "not_discovered", 0, s, "money is not readable (sb1.money): nothing pressed")
         if total > s.money:
             return goal_result("failed", goal, "not_enough_money", 0, s, f"{qty} x {rec['name']} costs {total}, you have {s.money}; nothing pressed")
-        iid, name, money0, have0 = rec["id"], rec["name"], s.money, self._have(rec)
+        iid, name, money0, have0 = rec["id"], rec["name"], s.money, self._bag_qty(rec)
 
         def body(d, res):
             d.choose("BUY")
@@ -314,7 +310,7 @@ class MartMixin:
                 raise MenuError("menu_desync", f"money is {self._state().money} after YES, expected {money0 - total}")
             if not d.back_to_overworld():
                 return res("failed", "not_closed", hint="bought, but the shop did not close with B")
-            now, have = self._state().money, self._have(rec)
+            now, have = self._state().money, self._bag_qty(rec)
             if now != money0 - total or have < have0 + qty:
                 return res("failed", "not_verified", self._state(), f"money {money0} -> {now} (expected {money0 - total}); {name} in the bag {have0} -> {have} (expected +{qty})")
             ev = {"type": "bought", "item": name, "item_id": iid, "qty": qty, "total": total, "money_before": money0, "money_after": now}
@@ -338,7 +334,7 @@ class MartMixin:
         name = rec["name"]
         if rec.get("importance") or rec.get("pocket") == "Key Items" or name.lower().startswith("hm") or not rec.get("price"):
             return goal_result("failed", goal, "not_sellable", 0, s, f"{name} is a key item, an HM or has no price: it cannot be sold (nothing pressed)")
-        have0 = self._have(rec)
+        have0 = self._bag_qty(rec)
         if have0 < qty:
             return goal_result("failed", goal, "not_in_bag", 0, s, f"the bag holds {have0} {name}, not {qty} (nothing pressed)")
         if s.money is None:
@@ -376,7 +372,7 @@ class MartMixin:
                 raise MenuError("menu_desync", f"money is {self._state().money} after YES, expected {money0 + offer}")
             if not d.back_to_overworld():
                 return res("failed", "not_closed", hint="sold, but the shop did not close with B")
-            now, have = self._state().money, self._have(rec)
+            now, have = self._state().money, self._bag_qty(rec)
             if now != money0 + offer or have != have0 - qty:
                 return res("failed", "not_verified", self._state(), f"money {money0} -> {now} (expected {money0 + offer}); {name} {have0} -> {have} (expected -{qty})")
             ev = {"type": "sold", "item": name, "item_id": rec["id"], "qty": qty, "total": offer, "money_before": money0, "money_after": now}
