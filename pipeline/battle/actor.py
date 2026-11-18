@@ -680,12 +680,20 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
             out["packet_note"] = f"packet failed: {type(e).__name__}: {e}"
         return out
 
+    @staticmethod
+    def _evolving_name(scr: Screen) -> str | None:
+        """The name in "What? X is evolving!", or None when the screen does not show that line."""
+        m = re.search(r"(?:what\?\s*)?(.+?) is evolving", " ".join(scr.all_text.split()), re.I)
+        return m.group(1).strip() if m else None
+
+    def _other_evolving(self, scr: Screen) -> bool:
+        """The screen opens the evolution scene of a Pokémon other than the one the agent decided for."""
+        return self._evo is not None and self._evolving_name(scr) not in (None, self._evo["nick"])
+
     def _evolution_stop(self, call: Call, scr: Screen) -> dict:
-        text = " ".join(scr.all_text.split())
-        m = re.search(r"(?:what\?\s*)?(.+?) is evolving", text, re.I)
-        nick = m.group(1).strip() if m else None
+        nick = self._evolving_name(scr)
         extra: dict = {"observed_callback2": scr.cb2, "text": scr.all_text.strip(), "packet": None}
-        info = {"cb2": scr.cb2, "from": None, "to": None, "to_species": None, "personality": None}
+        info = {"cb2": scr.cb2, "nick": nick, "from": None, "to": None, "to_species": None, "personality": None}
         try:
             mon = self._mon_named(nick)
             if mon is None:
@@ -713,6 +721,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
     def _on_other(self, call: Call, scr: Screen) -> dict | None:
         """callback2 is neither the battle nor the overworld."""
         allow = call.evo_mode == "allow"
+        if self._other_evolving(scr):
+            return self._evolution_stop(call, scr)  # a second evolution after one battle: its own decision
         if scr.mode == "evolution" or "is evolving" in flat(scr.all_text):
             if allow and self._evo is not None:
                 return self._evo_press(call, scr)
@@ -767,10 +777,11 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
         call.evo_mode = "allow"
         if choice == "cancel":
             for _ in range(EVOLVE_B_TRIES):
+                if self._other_evolving(scr) or "stopped evolving" in flat(scr.all_text):
+                    break                           # never B into another Pokémon's scene
                 self._tap(call, "B")
                 self._wait(call, 30)
-                if "stopped evolving" in flat(self._screen().all_text):
-                    break
+                scr = self._screen()
         return self._drive(call)
 
     # -- end of battle ------------------------------------------------------------------------
