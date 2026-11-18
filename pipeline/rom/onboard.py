@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import re
 import shutil
 from datetime import date
 from pathlib import Path
@@ -8,20 +7,17 @@ from pathlib import Path
 import yaml
 
 from pipeline import paths
+from pipeline.rom.extract.story import slug
 from pipeline.rom.identify import identify, known_rom_id
 from pipeline.rom.profile import Profile, ProfileError, load_profile, make_fingerprint, save_profile
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 
 
-def _slug(title: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-") or "rom"
-
-
 def onboard(rom_path: Path, layout: str | None = None) -> str:
     rom_path = Path(rom_path)
     info = identify(rom_path)
-    rom_id = known_rom_id(info.sha1) or f"{_slug(info.title)}-{info.sha1[:8]}"
+    rom_id = known_rom_id(info.sha1) or f"{slug(info.title) or 'rom'}-{info.sha1[:8]}"
     d = paths.rom_dir(rom_id)
     for sub in ("rom", "extracted", "runs"):
         (d / sub).mkdir(parents=True, exist_ok=True)

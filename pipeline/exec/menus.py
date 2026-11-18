@@ -15,6 +15,7 @@ from __future__ import annotations
 import struct
 from dataclasses import dataclass
 
+from pipeline.battle.screen import flat
 from pipeline.emu.client import BridgeError, BridgeTimeout, EmuClient, KeyPress
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.profile import Profile
@@ -38,10 +39,6 @@ class MenuError(Exception):
     def __init__(self, reason: str, hint: str, screen: str | None = None):
         super().__init__(f"{reason}: {hint}")
         self.reason, self.hint, self.screen = reason, hint, screen
-
-
-def flat(text: str) -> str:
-    return " ".join(text.lower().split())
 
 
 @dataclass

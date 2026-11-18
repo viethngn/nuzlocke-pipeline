@@ -20,6 +20,7 @@ from __future__ import annotations
 import re
 import struct
 
+from pipeline.battle.screen import flat
 from pipeline.emu.client import EmuClient
 from pipeline.rom.discover.core import EWRAM, Found, ROM_RANGE, snapshot
 from pipeline.rom.discover.pc_storage import _Drv, faced_place, find_text_table, rom_text
@@ -31,10 +32,6 @@ MENU = ("BUY", "SELL", "QUIT")
 MAX_LIST = 60
 BUY_RE = re.compile(r"^(.+?)\? and you wanted (\d+)\?.*?will be\D*([\d,]+)")
 SELL_RE = re.compile(r"pay\D*([\d,]+)")
-
-
-def flat(s: str) -> str:
-    return " ".join(s.lower().split())
 
 
 def money(s: str) -> int:

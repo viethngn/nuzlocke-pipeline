@@ -10,6 +10,7 @@ compared against the computed caps, never used to overwrite them.
 from __future__ import annotations
 
 import re
+import unicodedata
 
 from pipeline.rom.extract.output import write_json
 from pipeline.world.rom_image import ROM_BASE, RomImage
@@ -28,6 +29,8 @@ ITEM_EVENTS = ("item_ball", "hidden_item", "gift_item")
 
 
 def slug(text: str) -> str:
+    """File/id slug; accents fold to ASCII ("Flabébé" -> "flabebe") so every exporter names a thing alike."""
+    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
 
 
