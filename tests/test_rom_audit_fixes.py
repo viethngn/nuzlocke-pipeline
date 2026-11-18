@@ -121,3 +121,11 @@ def test_save_is_atomic_and_corrupt_profile_is_a_clear_error(tmp_path, monkeypat
     (tmp_path / "profile.json").write_text(json.dumps({"sha1": "s"}))
     with pytest.raises(ProfileError, match="profile.json"):
         load_profile("r")
+
+
+def test_discover_only_help_names_every_step():
+    from pipeline.cli import build_parser
+    from pipeline.rom.discover.core import ALL_STEPS, EXTRA_STEPS
+    sub = next(a for a in build_parser()._actions if a.dest == "command").choices["discover"]
+    help_ = next(a for a in sub._actions if a.dest == "only").help
+    assert all(s in help_ for s in ALL_STEPS + EXTRA_STEPS), help_

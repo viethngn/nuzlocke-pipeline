@@ -222,14 +222,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("rom")
     p.set_defaults(func=cmd_identify)
 
+    from pipeline.rom.discover.core import ALL_STEPS, EXTRA_STEPS
+
     p = sub.add_parser("discover", help="guided live RAM discovery; writes the ROM profile")
     p.add_argument("rom_id")
     p.add_argument("--layout", default=None, choices=["vanilla", "expansion"])
     p.add_argument("--only", default=None,
-                   help="comma list of steps: position,saveblock,location,saveblock2,party,"
-                        "battle,map,objects,dialogue,bag,storage (default: all); plus battle_ram,battle_bag,trainer,"
-                        "learn_move,conditions,flags "
-                        "(only via --only)")
+                   help=f"comma list of steps: {','.join(ALL_STEPS)} (default: all); "
+                        f"plus {','.join(EXTRA_STEPS)} (only via --only)")
     p.set_defaults(func=cmd_discover)
 
     p = sub.add_parser("doctor", help="what each MCP tool needs from the ROM profile, what is missing and "
@@ -249,10 +249,11 @@ def build_parser() -> argparse.ArgumentParser:
                    help="print the decoded tables as JSON (read-only; profile untouched)")
     p.set_defaults(func=cmd_tables)
 
-    p = sub.add_parser("extract", help="decode maps, trainers, encounters, scripts, learnsets, story "
-                                       "from the ROM into roms/<id>/extracted/")
+    p = sub.add_parser("extract", help="decode maps, trainers, encounters, scripts, learnsets, species, items, "
+                                       "world graph, places and reach from the ROM into roms/<id>/extracted/")
     p.add_argument("rom_id")
-    p.add_argument("--only", nargs="+", default=None, metavar="NAME")
+    p.add_argument("--only", nargs="+", default=None, metavar="NAME",
+                   help="steps to run, plus the steps they need (an unknown name lists the choices)")
     p.set_defaults(func=cmd_extract)
 
     p = sub.add_parser("sprites", help="export Pokemon, trainer and item sprites as PNGs "
