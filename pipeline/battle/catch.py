@@ -26,11 +26,14 @@ SELECT_TRIES = 3
 USE_TRIES = 3
 
 
+# gBagPosition: the shared MenuDriver.bag_to reads scroll + cursor; sMenu / sLockFieldControls: its desync screen
+BAG_SYMBOLS = ("gBagPosition", "gBagPosition.pocket", "gSaveBlock1Ptr", "gSaveBlock2Ptr",
+               "sb1.bagPokeBalls", "sb2.encryptionKey", "sMenu", "sLockFieldControls")
+
+
 def bag_discovered(p: Profile) -> list[str]:
     miss = []
-    # gBagPosition: the shared MenuDriver.bag_to reads scroll + cursor; sMenu / sLockFieldControls: its desync screen
-    for sym in ("gBagPosition", "gBagPosition.pocket", "gSaveBlock1Ptr", "gSaveBlock2Ptr",
-                "sb1.bagPokeBalls", "sb2.encryptionKey", "sMenu", "sLockFieldControls"):
+    for sym in BAG_SYMBOLS:
         s = p.symbols.get(sym)
         if s is None or not s.evidence:
             miss.append(sym)
