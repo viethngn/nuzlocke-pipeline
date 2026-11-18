@@ -23,7 +23,7 @@ from pipeline.battle.condition_discovery import WINDOW_AFTER, WINDOW_BEFORE, Dis
 from pipeline.battle.conditions import ConditionsTracker, status2_confirmed
 from pipeline.battle.field import FieldTracker
 from pipeline.battle.hits import HitTracker
-from pipeline.battle.learn import LearnMixin
+from pipeline.battle.learn import LearnMixin, learn_discovered
 from pipeline.battle.preview import battle_preview, evolution_packet, move_learn_packet
 from pipeline.battle.screen import STABLE_FRAMES, Screen, flat, prompt_kind, read_screen, stable_overworld
 from pipeline.battle.state import NATURES, read_battle
@@ -47,6 +47,7 @@ GRID_KEYS = (("Right", lambda s: s + 1, lambda s: s % 2 == 0), ("Left", lambda s
 MOVE_REFUSALS = ("no pp", "no move", "disabled", "can't use", "cannot use", "can't select", "taunt", "torment",
                  "imprison", "encore", "choice")
 ANSWERABLE_PROMPTS = ("use_next", "nickname", "shift")
+FIELD_SCENE_EXITS = ("party_menu", "bag", "field_bag", "overworld")   # where a field evolution scene hands back
 LOST_PATTERNS = ("is out of usable", "blacked out", "whited out", "panicked and lost")
 
 
@@ -566,6 +567,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
             if call.frames >= MAX_FRAMES:
                 return self._res(call, "failed", "timeout", {"frames": call.frames}, self._log(call))
             scr = self._screen()
+            if self._evo is not None and self._evo.get("field") and scr.mode in FIELD_SCENE_EXITS:
+                return self._field_scene_end(call, scr)
             if scr.mode == "overworld":
                 call.frames += STABLE_FRAMES
                 if stable_overworld(self.client, require(self.profile, "gMain").addr + 4, scr.cb2):
@@ -714,6 +717,35 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
         """The evolution scene this actor stopped at is still on screen (read_state calls it "unknown"), so its
         learn-move question is the actor's, not the field's. Presses nothing."""
         return self._evo is not None and self._screen().cb2 == self._evo["cb2"]
+
+    def adopt_field_evolution(self, personality: int) -> dict:
+        """use_item stopped at the learn-move texts of a field evolution scene (stone, Rare Candy) the agent allowed:
+        take that scene over with a fresh _evo for the Pokémon the item was used on (any stale one is replaced) and
+        drive it like a post-battle scene to its "Delete a move?" question, which comes back with the packet. Presses
+        nothing when that Pokémon or the learn_move profile entries cannot be found; when the question or its packet
+        is not reached, the adoption is dropped (learn_move will not answer there)."""
+        call = self._begin({"type": "adopt_field_evolution", "personality": personality})
+        self._evo = self._pending_learn = self._learn_ctx = None
+        scr = self._screen()
+        mon = self._mon_by_pers(personality)
+        missing = learn_discovered(self.profile)
+        if mon is None or missing:
+            why = "not discovered yet: " + ", ".join(missing) if missing else f"no party Pokémon {personality:#x}"
+            return self._res(call, "failed", "not_adopted", self._basic(None, scr), why + "; nothing was pressed")
+        self._evo = {"cb2": scr.cb2, "nick": mon.nickname, "from": None, "to": None, "to_species": None,
+                     "personality": personality, "decision": "allow", "field": True}
+        call.evo_mode = "allow"
+        r = self._drive(call)
+        if r.get("prompt_kind") != "learn_move" or not r.get("packet"):
+            self._evo = None
+        return r
+
+    def _field_scene_end(self, call: Call, scr: Screen) -> dict:
+        """An adopted field evolution scene handed back to the menus: the learn is over and no battle ended (no
+        battle_end, no outcome). The menus are the caller's to close."""
+        self._evo = self._pending_learn = self._learn_ctx = None
+        return self._res(call, "done", "field_scene_closed", {"mode": scr.mode}, self._log(call),
+                         observed_callback2=scr.cb2)
 
     def _evolution_stop(self, call: Call, scr: Screen) -> dict:
         nick = self._evolving_name(scr)

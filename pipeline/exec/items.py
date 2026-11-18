@@ -22,9 +22,11 @@ SCENE_LEARN_WORDS = ("trying to learn", "delete a move", "make room", "stop lear
 FINISH_POLLS = 40
 PAGE_FRAMES = 360   # one message page at slow text: ~45 chars x 8 frames
 SCENE_HINTS = {
-    "evolution_learn_move": "the evolution scene shows its learn-move texts (in the battle text buffer; its YES/NO starts "
-                            "on YES); nothing was pressed on them. No tool answers a learn-move question inside a field "
-                            "evolution scene yet: learn_move refuses here. Call ask_user.",
+    "evolution_learn_move": "the evolution scene asks to learn a move (`packet`, `move`); nothing was pressed on the "
+                            "question. Call learn_move(slot 0-3, reason) or learn_move(None, reason): it answers inside "
+                            "the scene and closes the menus.",
+    "evolution_learn_refused": "the evolution scene shows its learn-move texts but they could not be taken over for "
+                               "learn_move (`actor` says why); nothing was pressed on its question. Call ask_user.",
     "evolution_scene_text": "the evolution scene shows a text this tool does not know; nothing was pressed on it. Call ask_user.",
     "scene_unreadable": "a scene is open but the battle text buffer (gDisplayedStringBattle) is not discovered, so its pages "
                         "cannot be told apart; nothing was pressed on it. Call ask_user.",
@@ -80,6 +82,8 @@ class ItemsMixin:
             d.check()
             if self._state().mode != "overworld":
                 return res("failed", "not_in_overworld", hint="menus open from the overworld only; nothing pressed")
+            if self._battle is not None:
+                self._battle._evo = None        # in the overworld no evolution scene is pending: a battle's is stale
             return body(d, res)
         except MenuError as e:
             back = d.back_to_overworld() if d.presses > presses0 else True
@@ -375,6 +379,13 @@ class ItemsMixin:
                              or (not allow_evolution and "is evolving" in d.message()), 14)
             text = d.message()
             hand = self._scenes(d, allow_evolution, notes)
+            took = None
+            if hand and hand[0] == "evolution_learn_move":      # the battle actor answers it (as after a battle)
+                took = self.battle.adopt_field_evolution(mon.personality)
+                if took.get("prompt_kind") == "learn_move" and took.get("packet"):
+                    hand = (hand[0], took["text"])
+                else:
+                    hand = ("evolution_learn_refused", hand[1])
             now = self._mon_by(mon.personality) or mon
             if hand:
                 handoff.append(hand)
@@ -388,6 +399,12 @@ class ItemsMixin:
                       qty={"before": qty0, "after": self._bag_qty(rec)})
             if hand:
                 out["prompt"] = {"kind": kind, "text": htext}
+            if took is not None:
+                out["steps"] += took.get("steps", 0)
+                if kind == "evolution_learn_move":
+                    out.update(packet=took["packet"], move=took.get("move"))
+                else:
+                    out["actor"] = {k: took.get(k) for k in ("status", "reason", "hint", "packet_note")}
             return out
 
         return self._menu_run(goal, s, body, item=name)
@@ -518,6 +535,26 @@ class ItemsMixin:
         except MenuError as e:
             back = d.back_to_overworld() if d.presses > p0 else True
             return res("interrupted", e.reason, e.hint + ("" if back else " (could not close the menus with B)"))
+
+    def scene_learn_move(self, forget: int | None, reason: str) -> dict:
+        """learn_move answered by the battle actor (a battle, or an evolution scene it stopped at or adopted). When
+        an adopted field scene hands back to the party menu or bag, those menus are closed here and the result is
+        done/replaced or done/skipped with the actor's move_learned / move_skipped events (the evolution and the
+        item use were reported by use_item's hand-over)."""
+        r = self.battle.learn_move(forget, reason)
+        if r.get("reason") != "field_scene_closed":
+            return r
+        d = self.menus
+        p0, why = d.presses, "the menus did not close with B"
+        try:
+            closed = d.back_to_overworld()
+        except BRIDGE_ERRORS as e:          # keep the learn's events: they are logged from this result
+            closed, why = False, f"{type(e).__name__}: {e}"
+        out = goal_result("done" if closed else "failed", r["goal"], ("skipped" if forget is None else "replaced")
+                          if closed else "not_closed", r["steps"] + d.presses - p0, self._state(),
+                          None if closed else f"the learn is done, but {why}: close them by hand")
+        out["new_events"] = r["new_events"]
+        return out
 
     def _hm_forget_check(self, d: MenuDriver, forget: int | None) -> str | None:
         """Why move slot ``forget`` can't be forgotten (an HM move: the game refuses it), or None. The learner is the

@@ -437,3 +437,63 @@ def test_another_mons_scene_after_a_learn_inside_an_evolution_still_asks():
     r = a.learn_move(3, "x")
     assert r["status"] == "interrupted" and r["reason"] == "evolution" and r["mon"] == "SIDEKICK", r
     assert f.cur == "evo_b" and f.presses[-1][0] != "evo_b"       # nothing pressed on SIDEKICK's scene
+
+
+def _field_evo_nodes():
+    """A field evolution scene (stone / Rare Candy) at its learn texts: gStringVar4 keeps the congratulations text,
+    the learn pages go to the battle buffer; afterwards the game returns to the party menu (no battle)."""
+    v = "Congratulations! Your\nHOTWINGS evolved into Sp256!"
+
+    def page(t, nxt, **kw):
+        return {"cb2": "evo", "text": t, "vartext": v, "on": {"A": nxt}, **kw}
+    return {"t1": page("HOTWINGS is trying to\nlearn Ember.", "t2"),
+            "t2": page("But, HOTWINGS can't learn\nmore than four moves.", "q"),
+            "q": page("Delete a move to make\nroom for Ember?", "forget", on={"A": "forget", "B": "stop"}),
+            "stop": page("Stop learning\nEmber?", "didnt", on={"A": "didnt", "B": "q"}),
+            "didnt": page("HOTWINGS did not learn\nEmber.", "party"),
+            "forget": {"cb2": "forget", "cursor": {"name": "forget", "kind": "list", "max": 4}, "on": {"A": "poof"}},
+            "poof": page("1, 2, and… … … Poof!", "forgot"),
+            "forgot": page("HOTWINGS forgot\nVine Whip.", "learned"),
+            "learned": page("And… HOTWINGS learned\nEmber!", "party"),
+            "party": {"cb2": "party"}}
+
+
+def _field_actor(monkeypatch, seen):
+    monkeypatch.setattr(actor_mod, "move_learn_packet",
+                        lambda mon, mid, tb, rules=None, **kw: seen.append(mon.nickname) or {"packet": "L"})
+    party = [PARTY4[0], dict(PARTY4[1], moves=(33, 45, 10, 99), pp=(1, 1, 1, 1), hp=20)]   # two 4-move mons
+    f, a = mk(_field_evo_nodes(), "t1", party=party, known=KNOWN + ("evo", "party"), yes_no=True, forget_cursor=True)
+    a._evo = {"cb2": CB2["evo"], "nick": "SIDEKICK", "from": None, "to": None, "to_species": None,
+              "personality": 0x22222222, "decision": "allow"}          # stale: a battle ended under press_buttons
+    return f, a
+
+
+def test_field_evolution_scene_is_adopted_answered_and_closed_without_a_battle_end(monkeypatch):
+    seen = []
+    f, a = _field_actor(monkeypatch, seen)
+    r = a.adopt_field_evolution(0x11111111)
+    assert r["prompt_kind"] == "learn_move" and r["packet"] == {"packet": "L"} and seen == ["HOTWINGS"], r
+    assert f.cur == "q" and f.keys() == ["A", "A"] and a.in_evolution_scene()      # the two pages, not the question
+    assert a._evo["personality"] == 0x11111111 and a._evo["field"]
+    r = a.learn_move(3, "Ember over Vine Whip")
+    assert r["status"] == "done" and r["reason"] == "field_scene_closed", r
+    assert not any(e["type"] == "battle_end" for e in r["new_events"])
+    ml = [e for e in r["new_events"] if e["type"] == "move_learned"]
+    assert [(e["mon"], e["forgot"], e["learned"]) for e in ml] == [("HOTWINGS", "Vine Whip", "Ember")], r
+    assert f.cur == "party" and f.unexpected == [] and "B" not in f.keys() and a._evo is None
+    assert not a.in_evolution_scene()
+
+
+def test_field_evolution_learn_move_none_keeps_the_moves(monkeypatch):
+    f, a = _field_actor(monkeypatch, [])
+    a.adopt_field_evolution(0x11111111)
+    r = a.learn_move(None, "keep")
+    assert r["status"] == "done" and r["reason"] == "field_scene_closed", r
+    assert [e["type"] for e in r["new_events"]] == ["move_skipped"] and "forget" not in f.visited
+    assert f.cur == "party" and f.unexpected == [] and a._evo is None
+
+
+def test_field_evolution_not_adopted_without_the_mon_presses_nothing(monkeypatch):
+    f, a = _field_actor(monkeypatch, [])
+    r = a.adopt_field_evolution(0x99999999)
+    assert r["status"] == "failed" and r["reason"] == "not_adopted" and f.keys() == [] and a._evo is None, r
