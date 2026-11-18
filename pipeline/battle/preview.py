@@ -267,8 +267,7 @@ def _enrich(move: dict, tables) -> dict:
     return out
 
 
-CATCH_ASSUMES = ("first turn, daytime, outside a cave, not fishing or surfing, no earlier catch of this family; "
-                 "no critical capture")
+CATCH_ASSUMES = "first turn; no critical capture; a ball whose bonus needs a fact not read says so in `note`"
 
 
 def _turn(state) -> int | None:
@@ -276,32 +275,70 @@ def _turn(state) -> int | None:
     return getattr(getattr(state, "conditions", None), "turn", None)
 
 
-def catch_block(state, tables, rules: dict, balls: list) -> list | None:
-    """`[{ball, count, chance}]` for a wild foe, or None (trainer battle, no balls, no catch rate known).
-    `balls` = [(ball name, count)] from the bag. The turn comes from the conditions tracker; time of day and place
-    are not read from the game, so Dusk/Dive/Lure/Repeat balls (and Quick/Timer without a turn) assume
-    `CATCH_ASSUMES`."""
+def _moon_stone_line(tables, species_id: int) -> bool | None:
+    """Whether `species_id` evolves by a Moon Stone (Moon Ball); None when the tables cannot tell."""
+    try:
+        stone = tables.item_id("moon stone")
+        return None if stone is None else any(
+            EVO_METHODS.get(e["method"]) == "ITEM" and e["param"] == stone for e in tables.evolutions(species_id))
+    except Exception:  # noqa: BLE001 - tables without evolutions/items: unknown
+        return None
+
+
+def catch_block(state, tables, rules: dict, balls: list, ledger=None) -> list | None:
+    """`[{ball, count, chance, note?}]` for a wild foe, or None (trainer battle, no balls, no catch rate known).
+    `balls` = [(ball name, count)] from the bag; `ledger` is the run's RunLedger (None outside a run). The turn comes
+    from the conditions tracker; fishing/surfing from the open encounter's method; the Repeat Ball from the species
+    the run caught or was given. Time of day, cave, weight and Ultra Beast are not read: those balls carry a `note`
+    and their base chance."""
     if not balls or getattr(state, "is_trainer", None) is not False:
         return None
     from pipeline.battle.catching import CatchContext, catch_options
-    foe = state.foe
+    foe, me = state.foe, state.player
     try:
         sp = tables.species(foe.species_id)
         rate = int(sp.catch_rate)
     except Exception:  # noqa: BLE001 - a species the tables cannot give: no catch numbers
         return None
-    ctx = CatchContext(target_types=list(foe.types or []), target_level=foe.level,
-                       player_level=getattr(state.player, "level", 1) or 1, turn=_turn(state) or 1)
+    unknown = {"is_night", "in_cave", "target_weight", "ultra_beast"}
+    enc = getattr(ledger, "open_encounter", None) or {}
+    method = enc.get("method") if enc.get("species") == foe.species_id else None
+    if method not in ("land", "rod", "water"):      # static/unknown/no encounter: not known how the battle began
+        unknown |= {"fishing", "surfing_or_fishing"}
+    repeat = False
+    if ledger is None:
+        unknown.add("family_caught")
+    elif any((m or {}).get("species") == foe.species_id for m in ledger.party_mons.values()):
+        repeat = True
+    elif ledger.families.get(foe.species_id, foe.species_id) in ledger.families_caught:
+        unknown.add("family_caught")      # caught as another member: this species' dex flag (evolved into?) unread
+    speed = (getattr(sp, "base", None) or {}).get("spe")
+    if speed is None:
+        unknown.add("target_base_speed")
+    moon = _moon_stone_line(tables, foe.species_id)
+    if moon is None:
+        unknown.add("moon_stone_line")
+    genders = (getattr(foe, "gender", None), getattr(me, "gender", None))
     status = (foe.status or {}).get("name")
+    ctx = CatchContext(target_types=list(foe.types or []), target_level=foe.level,
+                       player_level=getattr(me, "level", 1) or 1, turn=_turn(state) or 1,
+                       fishing=method == "rod", surfing_or_fishing=method in ("rod", "water"), family_caught=repeat,
+                       target_base_speed=speed, moon_stone_line=bool(moon),
+                       opposite_gender_same_species=foe.species_id == getattr(me, "species_id", None)
+                       and None not in genders and genders[0] != genders[1],
+                       target_asleep=str(status or "").lower() in ("slp", "sleep")
+                       or str(getattr(foe, "ability", "") or "").lower() == "comatose",
+                       unknown=unknown)
     return catch_options(balls, catch_rate=rate, max_hp=foe.max_hp, hp=foe.hp, status=status, ctx=ctx,
                          gen=int(rules.get("gen", 9)))
 
 
 def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs: dict | None = None,
-                   player_ivs: dict | None = None, bench: list | None = None, balls: list | None = None) -> dict:
+                   player_ivs: dict | None = None, bench: list | None = None, balls: list | None = None,
+                   ledger=None) -> dict:
     """Numbers for both sides' known moves. `player_evs` come from the party Mon (matched by
     personality); foe EVs are 0 and its IVs/nature come from RAM. `bench` = [(slot, Mon)] of the party's
-    other Pokemon, for switch-in hazard damage."""
+    other Pokemon, for switch-in hazard damage. `ledger` (the run's RunLedger) feeds the catch block."""
     rules = rules or rules_for(getattr(tables, "profile", None))
     cond = getattr(state, "conditions", None) or conditions_from_state(state)
     me, foe = overlay(state.player, cond, "you"), overlay(state.foe, cond, "foe")
@@ -418,11 +455,11 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         out["switch_in"] = bench_options(bench, tables, cond.hazards("you"), chart, fld)
     if notes:
         out["stats_note"] = "; ".join(notes)
-    chances = catch_block(state, tables, rules, balls or [])
+    chances = catch_block(state, tables, rules, balls or [], ledger)
     if chances:
         out["catch"] = chances
         out["catch_assumes"] = CATCH_ASSUMES if _turn(state) is None else \
-            f"turn {_turn(state)}, " + CATCH_ASSUMES.removeprefix("first turn, ")
+            f"turn {_turn(state)}; " + CATCH_ASSUMES.removeprefix("first turn; ")
     return out
 
 

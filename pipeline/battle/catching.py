@@ -29,7 +29,7 @@ class CatchContext:
     in_cave: bool = False
     surfing_or_fishing: bool = False
     fishing: bool = False          # Lure Ball counts fishing only (Dive Ball: either)
-    family_caught: bool = False
+    family_caught: bool = False    # the game checks this species' Pokédex caught flag, not the family
     target_weight: float | None = None          # kg; None = unknown (Heavy Ball then changes nothing)
     # optional facts the spec list leaves out; unknown means the ball is treated as not triggering
     target_base_speed: int | None = None
@@ -37,6 +37,7 @@ class CatchContext:
     opposite_gender_same_species: bool = False
     target_asleep: bool = False
     ultra_beast: bool = False
+    unknown: set = field(default_factory=set)   # names of the fields above the caller could not read
 
 
 def _n(name: str) -> str:
@@ -96,6 +97,24 @@ _BALLS = {
     "dreamball": lambda c, g: 4.0 if (g >= 8 and c.target_asleep) else 1.0,
     "beastball": lambda c, g: 0.1,
 }
+
+
+# ball -> the context fields its bonus depends on that a caller may not know, and what each field is (row notes)
+_NEEDS = {"duskball": ("is_night", "in_cave"), "diveball": ("surfing_or_fishing",), "lureball": ("fishing",),
+          "repeatball": ("family_caught",), "heavyball": ("target_weight",), "beastball": ("ultra_beast",),
+          "moonball": ("moon_stone_line",), "fastball": ("target_base_speed",)}
+_WHAT = {"is_night": "time of day and cave not read", "in_cave": "time of day and cave not read",
+         "surfing_or_fishing": "how the battle started (fishing, surfing) unknown",
+         "fishing": "how the battle started (fishing, surfing) unknown",
+         "family_caught": "this species' Pokédex caught flag not read", "target_weight": "the foe's weight not read",
+         "ultra_beast": "Ultra Beast or not is not read", "moon_stone_line": "Moon Stone evolution unknown",
+         "target_base_speed": "the foe's base Speed unknown"}
+
+
+def unknown_note(ball: str, ctx: CatchContext) -> str | None:
+    """'bonus not counted: ...' when `ball`'s bonus depends on a field in `ctx.unknown`, else None."""
+    what = dict.fromkeys(_WHAT[k] for k in _NEEDS.get(_n(ball), ()) if k in ctx.unknown)
+    return "bonus not counted: " + "; ".join(what) if what else None
 
 
 def ball_modifier(ball: str, ctx: CatchContext, gen: int) -> float:
@@ -160,4 +179,7 @@ def catch_options(balls, *, catch_rate: int, max_hp: int, hp: int, status, ctx: 
         rate = catch_rate_adjust(name, catch_rate, ctx, gen)
         p = catch_chance(rate, max_hp, hp, status, ball_modifier(name, ctx, gen))
         out.append({"ball": name, "count": count, "chance": round(p, 3)})
+        note = unknown_note(name, ctx)
+        if note:
+            out[-1]["note"] = note
     return out
