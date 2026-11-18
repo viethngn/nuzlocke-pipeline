@@ -409,6 +409,18 @@ def test_badge_rise(env):
     assert data == {"badge": 1, "new_cap": 19} and ms == "badge" and shot
 
 
+def test_grind_cap_uses_the_guarded_badge_count(env, monkeypatch):
+    """A bad read showing all 8 badges cannot lift grind's cap above the ledger's (1 badge here)."""
+    from pipeline import mcp_server
+    eng, s = make_engine(env), Sink()
+    eng.after("interact", {}, {}, st(party=PARTY, badges=0), st(party=PARTY, badges=1), [], s)
+    assert eng.ledger.badges == 1
+    monkeypatch.setitem(mcp_server._ctx, "recorder", NS(engine=eng))
+    monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, None, None))
+    monkeypatch.setattr(mcp_server, "read_state", lambda c, p: st(party=PARTY, badges=8))
+    assert mcp_server._level_cap_now() == 19
+
+
 def test_over_cap_and_warning(env):
     eng, s = make_engine(env), Sink()
     party = [mon(1, 1, level=16, nick="Big"), mon(2, 10, level=14, nick="Near"), mon(3, 30, level=5)]
