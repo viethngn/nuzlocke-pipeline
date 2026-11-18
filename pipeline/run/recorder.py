@@ -9,9 +9,8 @@ from __future__ import annotations
 
 import json
 import re
-from pathlib import Path
 
-from pipeline.nuzlocke.engine import _mons, party_whole
+from pipeline.nuzlocke.engine import BATTLE_TOOLS, _mons, party_whole
 from pipeline.run.cast import CAST_TYPES, write_cast
 from pipeline.run.events import EventLog
 from pipeline.run.state import snapshot_from, write_state
@@ -20,7 +19,6 @@ from pipeline.battle.screen import read_screen
 from pipeline.state.reader import read_state
 
 DIALOGUE_TOOLS = ("interact", "advance_dialog", "choose", "walk_to", "travel_to", "find_encounter", "heal_at_center")
-BATTLE_TOOLS = ("battle_turn", "catch", "learn_move", "answer_prompt")
 BATTLE_HINT_PREFIX = "battle started:"
 PC_TOOLS = ("pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench")
 MOVE_EVENTS = ("level_up", "move_learned", "evolution", "tm_taught")
@@ -42,10 +40,10 @@ def load_extracted(rom_id: str) -> dict:
     return out
 
 
-def _segment(state) -> int:
+def _segment(state) -> int | None:
     b = getattr(state, "badges", None)
     if b is None:
-        return 0
+        return None            # badges unread: the event says segment null + unknown, never a made-up 0
     return b if isinstance(b, int) else len(b)
 
 
@@ -137,28 +135,37 @@ class Recorder:
 
     def _emit(self, type, data, state=None, *, source="tracker", shot=False, kind=None, battle_kind=None, milestone=None, ids=None, **kw) -> str:
         log = self.log
-        eid = log.next_id()
         extra = {}
         if state is not None:
             extra = dict(frame=state.frame, map=[state.map_group, state.map_num],
                          map_name=self._map_name(state.map_group, state.map_num),
                          xy=[state.x, state.y], segment=_segment(state))
+            if extra["segment"] is None:
+                extra["unknown"] = ["segment"]
         extra.update(kw)
         if type in ("catch", "gift"):
             data = self._look_of(data, state)
-        if shot:
-            extra["shot"], extra["shot_error"] = self._shot(eid)
-        if kind and self.saves is not None:
-            try:
-                extra["save"] = self.saves.checkpoint(kind, eid, kind=battle_kind)
-            except Exception:  # noqa: BLE001 - a save failure must not lose the event
-                extra["save"] = None
-        if milestone and self.saves is not None:
-            try:
-                extra["save"] = self.saves.milestone(eid, milestone)
-            except Exception:  # noqa: BLE001
-                extra["save"] = None
-        eid = log.append(type, data, source=source, **{k: v for k, v in extra.items() if v is not None})
+
+        def prepare(eid) -> dict:
+            """Run under the log's lock with the event's real id, so the shot and save files are named after it
+            even when another writer (`nuz recover`, a cheat) appends at the same time."""
+            got = {}
+            if shot:
+                got["shot"], got["shot_error"] = self._shot(eid)
+            if kind and self.saves is not None:
+                try:
+                    got["save"] = self.saves.checkpoint(kind, eid, kind=battle_kind)
+                except Exception:  # noqa: BLE001 - a save failure must not lose the event
+                    got["save"] = None
+            if milestone and self.saves is not None:
+                try:
+                    got["save"] = self.saves.milestone(eid, milestone)
+                except Exception:  # noqa: BLE001
+                    got["save"] = None
+            return got
+
+        eid = log.append(type, data, source=source, prepare=prepare,
+                         **{k: v for k, v in extra.items() if v is not None or k == "segment"})
         if type in CAST_TYPES:
             self._cast_dirty = True
         self._track(type, data, eid)

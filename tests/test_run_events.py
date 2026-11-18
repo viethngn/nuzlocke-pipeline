@@ -40,7 +40,7 @@ def test_two_instances_interleave_without_gaps(tmp_path):
         a.append("x", {"i": i})
         b.append("y", {"i": i})
     _assert_ids_dense(p, 20)
-    assert a.next_id() == "e000021"
+    assert a.last_id() == "e000020"
 
 
 def test_two_processes_append_interleaved(tmp_path):

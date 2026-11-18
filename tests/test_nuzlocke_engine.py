@@ -393,6 +393,8 @@ def test_badge_missed_on_an_unreadable_call_is_caught_up(env):
     eng, s = make_engine(env), Sink()
     unread = NS(**{**vars(st(party=PARTY)), "badges": None})
     eng.after("interact", {}, {}, unread, st(party=PARTY, badges=2), [], s)       # `before` unread
+    assert not s.of("badge")                                                    # a 2-badge jump on one read: wait
+    eng.after("walk_to", {}, {}, unread, st(party=PARTY, badges=2), [], s)       # the second read agrees
     assert [d["badge"] for _, d, _, _ in s.of("badge")] == [1, 2] and eng.ledger.badges == 2
     eng.after("walk_to", {}, {}, st(party=PARTY, badges=2), st(party=PARTY, badges=2), [], s)
     assert len(s.of("badge")) == 2                                              # never twice
@@ -553,3 +555,22 @@ def test_death_of_a_mon_healed_in_the_call_that_closes_the_battle(env):
     eng.after("heal_at_center", {}, {}, st("battle", party=[mon(1, 1, hp=0), mon(2, 10, hp=20)]),
               st("overworld", party=[mon(1, 1, hp=20), mon(2, 10, hp=20)]), ev, s)
     assert [c[1]["personality"] for c in s.of("death")] == [1]
+
+
+def test_false_badge_read_is_not_believed_until_a_second_read_agrees(env):
+    """A stale save-block read can show every badge (0xFF bytes): no permanent badge event from one read."""
+    eng, s = make_engine(env), Sink()
+    eng.after("walk_to", {}, {}, st(party=PARTY, badges=0), st(party=PARTY, badges=8), [], s)
+    assert not s.of("badge") and eng.ledger.badges == 0
+    eng.after("walk_to", {}, {}, st(party=PARTY, badges=0), st(party=PARTY, badges=0), [], s)   # the next read is sane
+    eng.after("walk_to", {}, {}, st(party=PARTY, badges=0), st(party=PARTY, badges=8), [], s)   # garbage again, not in a row
+    assert not s.of("badge")
+
+
+def test_real_badge_out_of_gym_order_is_accepted_one_read_later(env):
+    eng, s = make_engine(env), Sink()
+    gap = NS(**{**vars(st(party=PARTY)), "badges": [2]})              # a hack's second gym done first
+    eng.after("interact", {}, {}, st(party=PARTY, badges=0), gap, [], s)
+    assert not s.of("badge")
+    eng.after("walk_to", {}, {}, gap, gap, [], s)                    # two reads agree: believed
+    assert [d["badge"] for _, d, _, _ in s.of("badge")] == [1]
