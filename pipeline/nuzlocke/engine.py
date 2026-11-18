@@ -249,6 +249,7 @@ class RulesEngine:
             led.apply({"id": eid, "type": type_, "data": data})
             return eid
 
+        in_battle = lambda s: s is not None and getattr(s, "mode", None) == "battle"  # noqa: E731
         had_battle_end = False
         late_end = False        # a late battle_end found by a call that began out of battle: that battle ended before it
         for ev in events or []:
@@ -263,7 +264,8 @@ class RulesEngine:
                 self._on_battle_start(tool, args, d, before, after, put, res)
                 continue
             if t == "battle_end":
-                self._judge_late(tool, args, before, after, put)     # last chance before the battle closes
+                if not in_battle(after):    # in a battle, the live kind and foe are the next battle's, not this one's
+                    self._judge_late(tool, args, before, after, put)     # last chance before the battle closes
                 self._battle_method = None
                 had_battle_end = True
                 late_end = bool(d.get("late")) and getattr(before, "mode", None) in ("overworld", "dialogue")
@@ -271,7 +273,6 @@ class RulesEngine:
             led.apply(ev)
         self._judge_late(tool, args, before, after, put)
 
-        in_battle = lambda s: s is not None and getattr(s, "mode", None) == "battle"  # noqa: E731
         # a battle that ended in this call: only a Shedinja-type copy from an evolution can be new (a catch has its own path)
         shed_only = had_battle_end and not late_end
         if ((shed_only or not in_battle(before)) and not in_battle(after) and led.open_encounter is None

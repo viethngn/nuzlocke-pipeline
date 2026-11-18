@@ -500,6 +500,33 @@ def test_unknown_kind_judged_once_the_kind_reads_wild(env):
     assert len(s2.of("encounter")) == 1
 
 
+def test_late_end_of_unread_kind_is_not_judged_by_the_next_battle(env):
+    """An unread-kind battle ends unseen; the next call starts a wild battle: its live kind and foe belong to the new
+    battle, so the old one is not judged by them, and the new one is the area's first encounter."""
+    eng, s = make_engine(env), Sink()
+    eng.battle_kind_reader = lambda: None
+    _unknown_start(eng, s)
+    eng.battle_kind_reader = lambda: "wild"                 # the new battle's gBattleTypeFlags
+    evs = [{"id": "e81", "type": "battle_end", "data": {"outcome": "won", "late": True}},
+           {"id": "e82", "type": "battle_start", "data": {"kind": "wild", "opponent": [], "party": []}}]
+    new = st("battle", (0, 16), PARTY, [mon(503, 10, 3)])
+    eng.after("find_encounter", {}, {}, st(party=PARTY), new, evs, s)
+    assert [d["verdict"] for _, d, _, _ in s.of("encounter")] == ["counts"]
+    assert s.of("encounter")[0][1]["personality"] == 503
+    assert eng.check("catch", {}, new, s) is None
+
+
+def test_late_end_of_unread_kind_seen_from_the_overworld_is_judged(env):
+    """A late battle_end read from the overworld: gBattleTypeFlags is still that battle's, so it is judged then."""
+    eng, s = make_engine(env), Sink()
+    eng.battle_kind_reader = lambda: None
+    _unknown_start(eng, s)
+    eng.battle_kind_reader = lambda: "wild"
+    ev = {"id": "e81", "type": "battle_end", "data": {"outcome": "won", "late": True}}
+    eng.after("walk_to", {}, {}, st(party=PARTY), st(party=PARTY, enemy=[mon(501, 30, 3)]), [ev], s)
+    assert [d["verdict"] for _, d, _, _ in s.of("encounter")] == ["counts"]
+
+
 def test_catch_without_a_verdict_and_no_readable_area_is_refused(env):
     eng, s = make_engine(env), Sink()
     no_map = st("battle", (None, None), PARTY, [mon(501, 30, 3)])
