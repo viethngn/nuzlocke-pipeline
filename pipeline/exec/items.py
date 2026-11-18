@@ -247,11 +247,13 @@ class ItemsMixin:
         return self._menu_run(goal, s, body, item=name)
 
     # -- use_item / use_repel ------------------------------------------------------------------
-    def _mon_by(self, personality):
-        for m in self._state().party:
-            if getattr(m, "personality", None) == personality:
-                return m
-        return None
+    @staticmethod
+    def _at(party, i: int, personality):
+        """party[i] while it is still the Pokémon with that personality, else None. Keyed by slot, not personality
+        alone: a Ninjask and its Shedinja share one (CreateShedinja is a CopyMon, D-136); party order does not change
+        during a use, a learn or an evolution (a new Shedinja is appended after the scene)."""
+        m = party[i] if 0 <= i < len(party) else None
+        return m if getattr(m, "personality", None) == personality else None
 
     def _bag_qty(self, rec: dict) -> int:
         rows = self._read_bag().get(rec.get("pocket"))
@@ -407,11 +409,11 @@ class ItemsMixin:
                 if not move_list() or d.sel_cursor() != move:
                     raise MenuError("menu_desync", f"{name}: move cursor not on move {move}")
                 d.tap("A", 60)
-            d.wait(lambda: self._changed(before, self._mon_by(mon.personality)) or self._bag_qty(rec) < qty0
+            d.wait(lambda: self._changed(before, self._at(self._state().party, slot - 1, mon.personality)) or self._bag_qty(rec) < qty0
                              or (not allow_evolution and "is evolving" in d.message()), 14)
             text = d.message()
             hand, extra, steps = self._scenes_handed(d, allow_evolution, notes, lambda: mon.personality)
-            now = self._mon_by(mon.personality) or mon
+            now = self._at(self._state().party, slot - 1, mon.personality) or mon
             if hand:
                 handoff.append(hand)
             if not hand and not self._changed(before, now) and self._bag_qty(rec) >= qty0:
@@ -467,12 +469,13 @@ class ItemsMixin:
             out.update(kw)
             return out
 
-        species0 = {getattr(m, "personality", None): getattr(m, "species", None) for m in s.party}
+        species0 = [(getattr(m, "personality", None), getattr(m, "species", None)) for m in s.party]
 
         def evolutions() -> list:
-            return [{"type": "evolution", "from": species0[m.personality], "to": m.species, "slot": i + 1,
-                     "personality": m.personality} for i, m in enumerate(self._state().party)
-                    if getattr(m, "personality", None) in species0 and species0[m.personality] != getattr(m, "species", None)]
+            party = self._state().party
+            return [{"type": "evolution", "from": sp, "to": m.species, "slot": i + 1, "personality": p}
+                    for i, (p, sp) in enumerate(species0)
+                    if (m := self._at(party, i, p)) is not None and getattr(m, "species", None) != sp]
 
         def finish(reason: str, what: str, new_events: list, **kw) -> dict:
             """Close the menus. A Rare Candy's learn can go on into its evolution (party_menu.c Task_TryLearningNextMove
@@ -530,14 +533,15 @@ class ItemsMixin:
                 if not d.wait(lambda: d._snap().cb2 == sig, 12):
                     raise MenuError("menu_desync", "the forget-move screen did not open")
                 d.c.advance(60)
-            before_all = {m.personality: list(m.moves) for m in self._state().party if hasattr(m, "moves")}
+            before_all = [(getattr(m, "personality", None), list(getattr(m, "moves", None) or [])) for m in self._state().party]
 
             def learned() -> dict:
                 """The party diff against before_all: the moves and the move_learned events (none while RAM is unchanged)."""
                 learner, before, after = None, [], []
-                for i, m in enumerate(self._state().party):
-                    old = before_all.get(getattr(m, "personality", None))
-                    if old is not None and any(x and x not in old for x in m.moves):
+                party = self._state().party
+                for i, (p, old) in enumerate(before_all):
+                    m = self._at(party, i, p)
+                    if m is not None and any(x and x not in old for x in getattr(m, "moves", ())):
                         learner, before, after = (i, m), old, m.moves
                         break
                 new = [m for m in after if m and m not in before]
