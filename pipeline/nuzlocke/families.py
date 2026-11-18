@@ -58,6 +58,13 @@ def families(evolutions: dict[int, list[dict]], shedinja_separate: bool = False,
     return out
 
 
+def shedinja_species(species: dict) -> frozenset[int]:
+    """The targets of EVO_LEVEL_SHEDINJA in species.json-shaped data: the species CreateShedinja makes as a copy of
+    the evolving mon (same personality), so it needs its own id (see ledger.mon_key)."""
+    return frozenset(e["target"] for v in species.values() for e in v.get("evolutions") or []
+                     if e.get("method") == EVO_LEVEL_SHEDINJA)
+
+
 def load_families(extracted_dir) -> dict[int, int]:
     """species id -> family id, read from extracted/species.json."""
     data = json.loads((Path(extracted_dir) / "species.json").read_text())

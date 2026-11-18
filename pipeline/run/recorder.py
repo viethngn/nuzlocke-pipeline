@@ -257,7 +257,8 @@ class Recorder:
                 self._cast_members = {}
             if evs:
                 self._cast_id = evs[-1]["id"]
-            write_cast(self.run.dir, evs, self._sprites, self._cast_members, lambda i: self.tables.move(i).name)
+            write_cast(self.run.dir, evs, self._sprites, self._cast_members, lambda i: self.tables.move(i).name,
+                       getattr(self.engine, "shed", frozenset()))
         except BaseException:
             self._cast_members = None  # the fold may be half applied: next time rebuild from disk
             raise

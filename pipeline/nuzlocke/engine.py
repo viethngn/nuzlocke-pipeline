@@ -6,7 +6,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-from pipeline.nuzlocke.families import families as build_families
+from pipeline.nuzlocke.families import families as build_families, shedinja_species
 from pipeline.nuzlocke.ledger import RunLedger
 from pipeline.nuzlocke.rules import Rules, level_cap
 from pipeline.run import context
@@ -60,6 +60,7 @@ class RulesEngine:
         species = _load(self.extracted_dir / "species.json") or {}
         self.species = {int(k): v for k, v in species.items()}
         self.families = self._families()
+        self.shed = shedinja_species(self.species)
         self._ledger: RunLedger | None = None
         self._whiteout_open = False
         self.pc_reader = None          # () -> read_storage's result; the PC rules read the boxes through it
@@ -91,7 +92,7 @@ class RulesEngine:
     def ledger(self) -> RunLedger:
         if self._ledger is None:
             events = EventLog(self.run_dir / "events.jsonl")._events()
-            self._ledger = RunLedger.from_events(events, self.area_of, self.families)
+            self._ledger = RunLedger.from_events(events, self.area_of, self.families, self.shed)
         return self._ledger
 
     def _badges_plausible(self, before, after) -> bool:
@@ -186,7 +187,7 @@ class RulesEngine:
             slot, party = args.get("slot"), getattr(state, "party", None) or []
             if isinstance(slot, int) and 1 <= slot <= len(party):
                 m = party[slot - 1]
-                if getattr(m, "personality", None) in led.dead or getattr(m, "hp", 1) <= 0:
+                if led.key(m) in led.dead or getattr(m, "hp", 1) <= 0:
                     return (f"rule_blocked: {self._name(m)} is dead (fainted means dead in a Nuzlocke); no item, a "
                             "Revive included, is used on it")
                 if getattr(m, "is_egg", False):
@@ -207,7 +208,7 @@ class RulesEngine:
             slot, party = args.get("slot"), getattr(state, "party", None) or []
             if isinstance(slot, int) and 1 <= slot <= len(party):
                 m = party[slot - 1]
-                if getattr(m, "personality", None) in led.dead:
+                if led.key(m) in led.dead:
                     return f"rule_blocked: {self._name(m)} is dead; items are not given to or taken from a fallen Pokémon"
         if tool == "grind" and self.rules.first_per_area and state is not None:
             map_ = [state.map_group, state.map_num]
@@ -283,7 +284,7 @@ class RulesEngine:
         # a battle that ended in this call: a mon that was at 0 HP when the call began may already be healed
         pool = party + (_mons(before) if had_battle_end else [])
         for m in pool:
-            if m.hp <= 0 and m.personality not in led.dead and not getattr(m, "is_egg", False):
+            if m.hp <= 0 and led.key(m) not in led.dead and not getattr(m, "is_egg", False):
                 cause_event = led.faints.get(m.personality)      # applied above: this call's faints and earlier ones
                 if cause_event is None and getattr(after, "mode", None) not in ("overworld", "dialogue") and not (
                         had_battle_end or lost_battle or led.run_over or (whole and not any(x.hp > 0 for x in party))):
@@ -306,7 +307,7 @@ class RulesEngine:
             put("whiteout", {"why": why}, state=after)
             if rules.whiteout == "run_ends" and not led.run_over:
                 self._end_run(put, f"white-out: {why}")
-        owned = {m.personality for m in party} | set(led.party_mons)
+        owned = {led.key(m) for m in party} | set(led.party_mons)
         if whole and owned and not led.run_over and all(p in led.dead for p in owned):
             self._end_run(put, "all party Pokémon dead")
 
@@ -392,7 +393,7 @@ class RulesEngine:
         return hits[0] if len(hits) == 1 else None
 
     def _is_dead(self, m) -> bool:
-        return getattr(m, "personality", None) in self.ledger.dead or getattr(m, "hp", 1) <= 0
+        return self.ledger.key(m) in self.ledger.dead or getattr(m, "hp", 1) <= 0
 
     def _pc_check(self, tool, args, state) -> str | None:
         """The PC's Nuzlocke rules, before any press. Anything the executor refuses on its own (bad slot, bad box,
@@ -421,7 +422,7 @@ class RulesEngine:
             return b, None
 
         def last_living(m):
-            living = [x for x in party if hasattr(x, "personality") and x.hp > 0 and x.personality not in led.dead
+            living = [x for x in party if hasattr(x, "personality") and x.hp > 0 and led.key(x) not in led.dead
                       and not getattr(x, "is_egg", False)]
             return len(living) == 1 and living[0] is m
 
@@ -465,7 +466,7 @@ class RulesEngine:
                 return BOX_UNREAD
             if b == g:
                 return f"rule_blocked: nothing leaves the graveyard box ({gname}): {self._name(m)} stays buried"
-            if m.personality in led.dead:
+            if led.key(m) in led.dead:
                 return f"rule_blocked: {self._name(m)} is dead; a fallen Pokémon is not withdrawn"
             if tool == "unbench":
                 cap = self.cap(self._badges(state))
@@ -488,7 +489,7 @@ class RulesEngine:
             return BOX_UNREAD
         if fb == g:
             return f"rule_blocked: nothing leaves the graveyard box ({gname}): {self._name(m)} stays buried"
-        dead = m.personality in led.dead
+        dead = led.key(m) in led.dead
         if tb == g and not dead:
             return f"rule_blocked: {gname} is the graveyard box and takes the dead only; {self._name(m)} is alive"
         if dead and tb != g:
@@ -514,7 +515,7 @@ class RulesEngine:
     def _on_battle_start(self, tool, args, d, before, after, put, res) -> None:
         led = self.ledger
         for m in _mons(after):
-            if m.personality in led.dead and m.hp > 0:
+            if led.key(m) in led.dead and m.hp > 0:
                 put("rule_note", {"note": "dead_pokemon_used", "personality": m.personality,
                                   "species": m.species}, state=after)
         self._judge_encounter(tool, args, d, before, after, put, res)
@@ -617,12 +618,12 @@ class RulesEngine:
         if before is None or after is None:
             return
         led = self.ledger
-        have = {m.personality for m in _mons(before)}
+        have = {led.key(m) for m in _mons(before)}
         starter = not have
         map_ = [after.map_group, after.map_num]
         area = self.area_of(map_)
         for m in _mons(after):
-            if m.personality in have or m.personality in led.party_mons:
+            if led.key(m) in have or led.key(m) in led.party_mons:
                 continue
             fam = self.families.get(m.species, m.species)
             key = None if area is None else (f"{area}:static" if self.rules.separate_fishing_surf else area)
