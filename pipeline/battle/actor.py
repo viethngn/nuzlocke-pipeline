@@ -663,6 +663,9 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
         out: dict = {"packet": None, "move": move_name}
         try:
             mon = self._mon_named(mon_name)
+            evo = self._evo
+            if mon is None and mon_name is None and evo and evo["personality"] is not None and scr.cb2 == evo["cb2"]:
+                mon = self._mon_by_pers(evo["personality"])   # the scene's mon: "is trying to learn" is never logged
             if mon is None and mon_name is None:      # outside battle there is no log: a single 4-move mon
                 full = [m for m in self._party() if m and len([x for x in m.moves if x]) == 4]
                 mon = full[0] if len(full) == 1 else None
