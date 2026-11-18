@@ -306,6 +306,10 @@ class ItemsMixin:
         needs_move = rec.get("field_use") == 5 or name.startswith("PP ")
         if needs_move and not (isinstance(move, int) and 0 <= move <= 3):
             return goal_result("failed", goal, "needs_move", 0, s, f"{name} restores one move's PP: pass move 0-3")
+        n_moves = sum(1 for m in mon.moves if m)
+        if needs_move and not mon.moves[move]:
+            return goal_result("failed", goal, "no_such_move", 0, s,
+                               f"{mon.nickname} has no move in slot {move} (moves 0-{n_moves - 1}); nothing pressed")
         if self._bag_qty(rec) < 1:
             return goal_result("failed", goal, "not_in_bag", 0, s, f"{name} is not in the bag (nothing pressed)")
         before, qty0 = mon, self._bag_qty(rec)
@@ -322,9 +326,16 @@ class ItemsMixin:
             d.party_cursor_to(slot - 1)
             d.tap("A", 60)
             if needs_move:
-                d.c.advance(60)
-                for _ in range(move):
-                    d.tap("Down", 20)
+                # the game's move list: an sMenu with one entry per known move in an 8-tile-high window (party_menu.c)
+                def move_list():
+                    sn = d._snap()
+                    return bool(sn.window_open and sn.window_height == 8 and sn.menu["min"] == 0
+                                and sn.menu["max"] == n_moves - 1)
+                if not d.wait(move_list, 12):
+                    raise MenuError("menu_desync", f"{name}: the move list did not open (nothing chosen)")
+                d.move_cursor(d._addr("sMenu") + 2, move, f"{name} -> move {move}")
+                if not move_list() or d.sel_cursor() != move:
+                    raise MenuError("menu_desync", f"{name}: move cursor not on move {move}")
                 d.tap("A", 60)
             d.wait(lambda: self._changed(before, self._mon_by(mon.personality)) or self._bag_qty(rec) < qty0
                              or (not allow_evolution and "is evolving" in d.message()), 14)

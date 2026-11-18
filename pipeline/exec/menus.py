@@ -173,9 +173,9 @@ class MenuDriver:
         raise MenuError("menu_desync", f"{what}: pressed {key} {2 if retry else 1}x and the expected state never showed",
                         self.screen())
 
-    def move_cursor(self, sym: str, target: int, what: str) -> None:
-        """Down/Up until the u8 at ``sym`` is ``target``; every press must change the value (retry once)."""
-        addr = self._addr(sym)
+    def move_cursor(self, sym: str | int, target: int, what: str) -> None:
+        """Down/Up until the u8 at ``sym`` (a symbol or an address) is ``target``; every press must change it (retry once)."""
+        addr = self._addr(sym) if isinstance(sym, str) else sym
         cur = self.c.read(addr, 1)[0]
         for _ in range(16):
             if cur == target:
