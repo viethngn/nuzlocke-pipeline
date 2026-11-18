@@ -17,7 +17,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from itertools import count
 
-from pipeline.exec.navigator import _DIRS, plan_path
+from pipeline.exec.navigator import _DIRS, DELTA, plan_path
 from pipeline.exec.result import goal_result
 from pipeline.rom.extract.story import HM_BADGE
 from pipeline.world import behaviors as B
@@ -33,8 +33,6 @@ PROMPT_WORDS = {"Surf": r"\bsurf\b", "Cut": r"\bcut\b", "Rock Smash": r"\brock\s
 EDGE_COST = {"warp": 1.0, "connection": 1.0, "script_warp": 1.0, "ledge": 2.0, "current": 0.0, None: 0.5}
 GATE_COST = 3.0
 CROSS_CANDIDATES = 6
-OPP = {"up": "down", "down": "up", "left": "right", "right": "left"}
-DELTA = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
 CENTER_WORDS = r"(?P<center>(?:pokemon|poke) ?cent(?:er|re))"
 MART_WORDS = r"(?P<mart>(?:poke ?)?mart)"
 PLACE_RE = re.compile(rf"(?:(?P<town>.+?) )?(?:{CENTER_WORDS}|{MART_WORDS})")
@@ -261,7 +259,7 @@ def _label(leg: dict) -> dict:
 
 
 class TravelMixin:
-    """Expects Executor's client, profile, rom, world_cache, walk_to, interact, choose and _state."""
+    """Expects Executor's client, profile, rom, world_cache, walk_to, interact, choose, _state and _item_table (ItemsMixin)."""
 
     _travel_nav: Nav | None = None
     _region_cache: dict | None = None
@@ -287,7 +285,7 @@ class TravelMixin:
         md = decode_map_header(self.rom, self.rom.bytes_at(info.header_addr, MAP_HEADER_SIZE))
         return MapSource(key, md, read_grid(self.rom, md))
 
-    def _regions(self, key: str, state=None, world=None):
+    def _regions(self, key: str):
         """(label {(x, y): region idx}, node id fn) of a map, from the ROM grid, cached."""
         if self._region_cache is None:
             self._region_cache = {}
@@ -300,7 +298,7 @@ class TravelMixin:
         """Badges and HM items right now. A pocket that can not be read makes the HM unknown (None)."""
         badges = set(state.badges) if state.badges is not None else None
         hm: dict[str, bool | None] = {}
-        items = self._extracted_items()
+        items = self._item_table()
         try:
             from pipeline.state.bag import pocket_flags, read_bag
 
@@ -317,19 +315,10 @@ class TravelMixin:
                 hm[mv] = (it["id"] in have) if known else None
         return GateView(badges, hm, state.flag)
 
-    def _extracted_items(self) -> dict:
-        from pipeline import paths
-
-        try:
-            raw = json.loads((paths.rom_dir(self.profile.rom_id) / "extracted" / "items.json").read_text())
-        except (OSError, ValueError):
-            return {}
-        return {int(k): v for k, v in raw.items()}
-
     # -- locating
     def _locate(self, state, world) -> str | None:
         key = f"{state.map_group}.{state.map_num}"
-        label, node_id = self._regions(key, state, world)
+        label, node_id = self._regions(key)
         here = (state.x, state.y)
         if here in label:
             return node_id(label[here])
@@ -369,7 +358,7 @@ class TravelMixin:
         tile = tgt["tile"]
         if tile is not None:
             (key,) = tgt["maps"]
-            label, node_id = self._regions(key, s, world)
+            label, node_id = self._regions(key)
             if tile not in label:
                 return res("failed", "bad_target", error=f"tile {tile} on map {key} is not walkable")
             goal_nodes = {node_id(label[tile])}
@@ -530,7 +519,7 @@ class TravelMixin:
         obstacle object is no longer there (already cleared)."""
         gate = edge["gate"]
         key = edge["map"]
-        label, node_id = self._regions(key, s, world)
+        label, node_id = self._regions(key)
         to_id = edge["to"]
         for d, (dx, dy) in DELTA.items():
             t = (at[0] + dx, at[1] + dy)
@@ -574,7 +563,7 @@ class TravelMixin:
         to_id = edge["to"]
         if to_id.split(":")[0] != key:
             return {"status": "done", "reason": "leg_done", "steps": steps}
-        label, node_id = self._regions(key, s, world)
+        label, node_id = self._regions(key)
         at = tuple(edge["at"])
         swim = nav.nodes[edge["from"]]["kind"] == "water"     # the player stands on the from side: surfing there
         cands = sorted((t for t, li in label.items() if node_id(li) == to_id),

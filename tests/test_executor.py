@@ -2,6 +2,7 @@ import copy
 
 from pipeline.exec.executor import Executor
 from pipeline.exec.result import goal_result
+from pipeline.rom.profile import Profile
 from pipeline.state.pokemon import Mon
 from pipeline.state.reader import GameState, Obj
 from pipeline.world import behaviors as B
@@ -10,6 +11,7 @@ from pipeline.world.world import World
 
 W, H = 8, 6
 GW = W + 15
+NO_SYMBOLS = Profile("t", "", "emerald", "")  # no gPlayerAvatar: surfing unknown, walk_to keeps its swim argument
 DELTA = {"Up": (0, -1), "Down": (0, 1), "Left": (-1, 0), "Right": (1, 0)}
 
 
@@ -81,7 +83,7 @@ class Sim:
 
 
 def make(sim, **kw):
-    ex = Executor(sim, None, None, reader=sim.read)
+    ex = Executor(sim, NO_SYMBOLS, None, reader=sim.read)
     ex.world_cache = FakeCache(sim.world)
     return ex
 
@@ -315,7 +317,7 @@ def _delayed_warp_sim(delay_reads, goal_warp=True):
 
 def test_warp_tile_waits_for_delayed_map_change():
     sim = _delayed_warp_sim(6)
-    ex = Executor(sim, None, None, reader=sim.read)
+    ex = Executor(sim, NO_SYMBOLS, None, reader=sim.read)
     ex.world_cache = FakeCache(sim.world)
     r = ex.walk_to(2, 0)
     assert r["status"] == "done" and "1.5" in r["hint"]
@@ -324,7 +326,7 @@ def test_warp_tile_waits_for_delayed_map_change():
 
 def test_non_goal_warp_tile_interrupts():
     sim = _delayed_warp_sim(4)
-    ex = Executor(sim, None, None, reader=sim.read)
+    ex = Executor(sim, NO_SYMBOLS, None, reader=sim.read)
     ex.world_cache = FakeCache(sim.world)
     r = ex.walk_to(5, 0)
     assert r["status"] == "interrupted" and r["reason"] == "map_changed"
@@ -333,10 +335,25 @@ def test_non_goal_warp_tile_interrupts():
 def test_battle_goals_delegate_to_the_battle_actor():
     class FakeActor:
         def battle_turn(self, a): return {"turn": a}
-        def learn_move(self, f, r): return {"learn": (f, r)}
         def catch(self, b): return {"catch": b}
 
     ex = Executor(object(), object(), object(), battle=FakeActor())
     assert ex.battle_turn({"move": 1}) == {"turn": {"move": 1}}
-    assert ex.learn_move(None, "skip") == {"learn": (None, "skip")}
     assert ex.catch("Poké Ball") == {"catch": "Poké Ball"}
+
+
+def test_walk_to_swims_when_the_player_is_surfing():
+    """A surfer calling walk_to without swim must still plan over water; a walker stays blocked by it (#16)."""
+    water = {(x, 2): B.MB_OCEAN_WATER for x in range(1, 5)}
+    sim = Sim(make_world(water), pos=(1, 2))
+    ex = make(sim)
+    ex._is_surfing = lambda s: True
+    r = ex.walk_to(4, 2)
+    assert r["status"] == "done" and sim.presses == ["Right"] * 3
+
+    for surfing in (False, None):  # walking, or the flag cannot be read: water stays blocked as before
+        sim = Sim(make_world(water), pos=(0, 2))
+        ex = make(sim)
+        ex._is_surfing = lambda s, v=surfing: v
+        r = ex.walk_to(4, 2)
+        assert r["status"] == "failed" and r["reason"] == "unreachable" and sim.presses == []

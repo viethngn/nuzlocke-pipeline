@@ -7,7 +7,7 @@ from pipeline.exec.field import FieldMixin
 from pipeline.exec.fishing import FishingMixin
 from pipeline.exec.grind import GrindMixin
 from pipeline.exec.items import ItemsMixin
-from pipeline.exec.navigator import plan_path
+from pipeline.exec.navigator import DELTA, plan_path
 from pipeline.exec.mart import MartMixin
 from pipeline.exec.naming import NamingMixin
 from pipeline.exec.pc import PcMixin
@@ -19,7 +19,6 @@ from pipeline.world import behaviors as B
 from pipeline.world.rom_image import RomImage
 from pipeline.world.world import World, WorldCache
 
-DELTA = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
 ARROW_TO_KEY = {"north": "up", "south": "down", "east": "right", "west": "left"}
 CHUNK = 10
 MAP_SETTLE_FRAMES = 180
@@ -80,9 +79,6 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
 
     def battle_turn(self, action: dict) -> dict:
         return self.battle.battle_turn(action)
-
-    def learn_move(self, forget: int | None, reason: str) -> dict:
-        return self.battle.learn_move(forget, reason)
 
     def catch(self, ball: str) -> dict:
         return self.battle.catch(ball)
@@ -164,6 +160,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         s = self._state()
         if s.mode != "overworld":
             return res("failed", "not_in_overworld", s)
+        # A surfer plans over water even when the caller did not say so; unknown (None) keeps the caller's value.
+        swim = swim or bool(self._is_surfing(s))
         world = self.world_cache.get(self.client, self.profile, self.rom, s)
         goal_special = (
             any((w.x, w.y) == goal for w in world.map.warps)

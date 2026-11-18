@@ -15,6 +15,7 @@ from __future__ import annotations
 import struct
 from dataclasses import dataclass
 
+from pipeline.battle.screen import flat
 from pipeline.emu.client import BridgeError, BridgeTimeout, EmuClient, KeyPress
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.profile import Profile
@@ -38,10 +39,6 @@ class MenuError(Exception):
     def __init__(self, reason: str, hint: str, screen: str | None = None):
         super().__init__(f"{reason}: {hint}")
         self.reason, self.hint, self.screen = reason, hint, screen
-
-
-def flat(text: str) -> str:
-    return " ".join(text.lower().split())
 
 
 @dataclass
@@ -173,9 +170,9 @@ class MenuDriver:
         raise MenuError("menu_desync", f"{what}: pressed {key} {2 if retry else 1}x and the expected state never showed",
                         self.screen())
 
-    def move_cursor(self, sym: str, target: int, what: str) -> None:
-        """Down/Up until the u8 at ``sym`` is ``target``; every press must change the value (retry once)."""
-        addr = self._addr(sym)
+    def move_cursor(self, sym: str | int, target: int, what: str) -> None:
+        """Down/Up until the u8 at ``sym`` (a symbol or an address) is ``target``; every press must change it (retry once)."""
+        addr = self._addr(sym) if isinstance(sym, str) else sym
         cur = self.c.read(addr, 1)[0]
         for _ in range(16):
             if cur == target:
@@ -363,7 +360,7 @@ class MenuDriver:
                     raise MenuError("menu_desync", f"{what}: pocket stuck at {cur}", self.screen())
         if self.c.read(pk, 1)[0] != pocket:
             raise MenuError("menu_desync", f"{what}: pocket never reached {pocket}", self.screen())
-        for _ in range(64):
+        for _ in range(abs(index - self.bag_pos(pocket)[1]) + 4):      # pockets run to 80+ slots: bound by distance
             _, pos, _ = self.bag_pos(pocket)
             if pos == index:
                 return
@@ -374,6 +371,22 @@ class MenuDriver:
                 if self.bag_pos(pocket)[1] == pos:
                     raise MenuError("menu_desync", f"{what}: bag cursor stuck at {pos}", self.screen())
         raise MenuError("menu_desync", f"{what}: bag cursor never reached item {index}", self.screen())
+
+    def bag_to_item(self, pocket: int, rows, iid: int, what: str) -> None:
+        """``bag_to`` item ``iid`` with the bag screen open. Opening it sorts the TM/HM and Berries pockets by id and
+        compacts the others in place in the save block (item_menu.c UpdatePocketItemList), so ``rows()`` re-reads the
+        pocket now; then the row at scroll + cursor must be ``iid`` before the caller presses A."""
+        def read() -> list:
+            r = rows()
+            return r if isinstance(r, list) else []
+        index = next((i for i, r in enumerate(read()) if r["id"] == iid), None)
+        if index is None:
+            raise MenuError("menu_desync", f"{what}: item {iid} is not in the open bag's pocket; nothing chosen", self.screen())
+        self.bag_to(pocket, index, what)
+        r, pos = read(), self.bag_pos(pocket)[1]
+        if pos >= len(r) or r[pos]["id"] != iid:
+            got = r[pos].get("name") if pos < len(r) else None
+            raise MenuError("menu_desync", f"{what}: the cursor is on {got!r}, not item {iid}; nothing chosen", self.screen())
 
     # -- text ------------------------------------------------------------------------------
     def message(self) -> str:

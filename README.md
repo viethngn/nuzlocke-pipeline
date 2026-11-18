@@ -3,7 +3,7 @@
 ## Starting a session
 
 ```
-./start.sh <rom-id> [run-id] [--recover]
+./start.sh <rom-id> [run-id] [--recover --reason "why"]
 ./stop.sh
 ```
 
@@ -44,7 +44,7 @@ for each address. Run rules live in `runs/<run-id>/rules.yaml` and are per run.
 ## MCP server
 
 `.mcp.json` registers the `nuz` server (`python -m pipeline.mcp_server`, `NUZ_ROM_ID` selects
-the ROM profile). Tools: `get_state(detail=False)` (mode, map, position, party, enemy) and
+the ROM profile). Basic tools: `get_state(detail=False)` (mode, map, position, party, enemy) and
 `press_buttons(seq)` (raw keys, returns the new state). It refuses to run if the loaded ROM's
 fingerprint doesn't match the profile.
 
@@ -63,7 +63,7 @@ Battle tools (need the damage calc above and the battle discovery steps below):
   the target's max HP), KO text, crit worst case, hit chance and expected %. It also gives turn
   order, chance to act, stat stages (`boosts`), tracked conditions, field, end-of-turn HP and
   warnings.
-- `battle_turn(action)` takes exactly one of `{"move": 0-3}`, `{"switch": 1-5}`, `{"run": true}`,
+- `battle_turn(action)` takes exactly one of `{"move": 0-3}`, `{"switch": 0-5}`, `{"run": true}`,
   `{"advance": true}` (press through intro text to the action menu) or
   `{"evolution": "allow"|"cancel"}`. It presses through the resulting text and stops at the
   next decision: the next turn's preview, a prompt, an evolution, the party menu, an unknown
@@ -92,10 +92,10 @@ uv run nuz discover <rom-id> --only conditions              # after battles queu
 
 ```
 uv run nuz tables <rom-id>        # must run first: finds the tables extraction reads
-uv run nuz extract <rom-id> [--only maps|trainers|encounters|scripts|learnsets|story]
+uv run nuz extract <rom-id> [--only maps|trainers|encounters|scripts|learnsets|species|items|story|world_graph|places|reach ...]
 ```
 
-`--only` also runs the steps the chosen step depends on. Extraction is offline (it reads the ROM, no emulator) and never prompts. Output goes to `roms/<rom-id>/extracted/`:
+`--only` also runs the steps the chosen step depends on, plus `scripts` after `trainers` (trainers writes empty maps that scripts fills) and `reach` after `story` (story rewrites `areas.json`). Extraction is offline (it reads the ROM, no emulator) and never prompts. Output goes to `roms/<rom-id>/extracted/`:
 
 - `maps.json`: every map (group, number) with its map section and location name
 - `trainers.json`: trainer parties, classes and AI flags
@@ -157,9 +157,9 @@ Other files the tools write:
 A run is `roms/<rom-id>/runs/<run-id>/`. `uv run nuz new-run <rom-id> <run-id> [--story <id>] [--adopt]` creates it and writes `run.json` (`story`, `attempt`, `status`, `started`, `ended`, `rules_hash`, `nickname_theme`). The story defaults to the run id; a second run in the same story is attempt 2. `roms/<id>/stories.yaml` lists the stories. `--adopt` only adds `run.json` to an existing folder. The active run is the one in `.nuz/session.json` (`./start.sh <rom-id> [run-id]` writes it).
 
 While a run is active, every play tool of the MCP server is recorded (`reason` is an optional argument on the play tools; `narrate(text, mood)` adds a story line):
-- `events.jsonl`: append-only, one JSON object per line: `{id, t, frame, segment, chapter, type, map, map_name, xy, data, source, stream_safe}` plus `shot` (a path under `shots/`) or `save` (a path under `saves/`) when there is one. Ids are `e000001`, ... and increase. `segment` counts recoveries. Types: `goal_start`, `decision` (chosen action, the battle preview when in a battle, the `reason`), `goal_end`, `map_enter` (`first_visit`), `dialogue`, `battle_start` (`kind` wild or trainer), `turn`, `battle_end`, `level_up`, `move_learned`, `evolution`, `party_change`, `manual_input`, `narration`, `recovery`. The recorder is one per MCP server process.
+- `events.jsonl`: append-only, one JSON object per line: `{id, t, frame, segment, chapter, type, map, map_name, xy, data, source, stream_safe}` plus `shot` (a path under `shots/`) or `save` (a path under `saves/`) when there is one. Ids are `e000001`, ... and increase. `segment` is the badge count (the rules' guarded count; a `badge` event carries its own badge number); when the badges cannot be read it is `null` and the event has `unknown: ["segment"]`. A top-level `unknown` lists fields the code could not read. Types: `goal_start`, `decision` (chosen action, the battle preview when in a battle, the `reason`), `goal_end`, `map_enter` (`first_visit`), `dialogue`, `battle_start` (`kind` wild or trainer), `turn`, `battle_end`, `level_up`, `move_learned`, `evolution`, `party_change`, `party_reorder`, `flag_set`, `heal`, `manual_input`, `narration`, `recovery`, and `record_error` (`{tool, key, event, why}`: an actor event without a type, not logged). `battle_end` has `outcome` `won|lost|ran|caught|foe_fled|unknown` (`foe_fled`: the wild Pokémon fled, e.g. Teleport; `unknown` also carries `unknown: ["outcome"]`), and `late: true` when it was written after the battle had already ended. The recorder is one per MCP server process.
 - `state.json`: rewritten after every goal: map, area, position, party with moves, `badges` (count), `badge_numbers`, `money`, `goal`, `level_cap` (from the rules and the badge count) and `last_event_id`.
-- `saves/`: save states. `goal-<event id>.ss0` before each goal (only the newest 5 are kept), `battle-<id>.ss0` at a trainer battle, `milestone-<kind>-<id>.ss0` (never rolled), `stop-*` from `./start.sh`.
+- `saves/`: save states. `goal-<event id>.ss0` before each goal (only the newest 5 are kept), `battle-<id>.ss0` at a trainer battle, `milestone-<kind>-<id>.ss0` (never rolled), `stop-*` from `./stop.sh`.
 - `shots/`: screenshots at the first visit to a map and at battle start and end. They are local only and not committed; neither are `saves/`.
 
 Recovery is for the operator only. No MCP tool loads a state. It works while the MCP server is running (the event log is locked per append, not per process):
@@ -169,28 +169,28 @@ uv run nuz recover <rom-id> <run-id> --reason "why" [--state saves/<file>]   # d
 ./start.sh <rom-id> <run-id> --recover --reason "why"                       # same, once the bridge is up
 ```
 
-It loads the state and appends a `recovery` event (source `user`); later events get the next `segment`.
+It loads the state and appends a `recovery` event (source `user`).
 
 ## Run log for the writer agent
 
 A writer agent that cuts chapters and writes the story reads only these files of `roms/<rom-id>/runs/<run-id>/` (the pipeline does no chapter work; `chapter` stays `null`):
 - `events.jsonl`: the complete record, in the event types of "Runs" and "Rules and lookups" plus:
   - `turn.data.hits`: one record per hit `{turn, side, attacker, move, target, damage, hp_before, hp_after, crit, effectiveness, missed, multi_hit_index, source, text, unknown}`. A field the code could not read is `null` and named in `unknown`.
-  - `ko` (a foe fainted) and `faint` (ours): the closing hit, full state of attacker and target (HP, status, stages, item, ability), `battle_kind`, `trainer`, the preview's `prediction`, the agent's `reason` for that turn, and a `shot`. `death` (rules) carries `cause_event`, the `faint` id.
+  - `ko` (a foe fainted) and `faint` (ours; `faint_unknown` when the side could not be told): the closing hit, full state of attacker and target (`species_id`, HP, status, stages, item, ability), `battle_kind`, `trainer`, the preview's `prediction`, the agent's `reason` for that turn, and a `shot`. `death` (rules) carries `cause_event`, the `faint` id.
   - `screenshot` (tool `screenshot(note)`), `user_help` and `user_answer` (`ask_user` / `user_answer`: the answer is also appended to the ROM's wiki), `watchdog` (budget crossed without a new map, badge, catch or flag), `map_enter` with `first_visit`.
   - Automatic `shot` fields on `battle_start`, `battle_end`, `catch`, `nickname`, `evolution`, `badge`, `ko`, `faint`, `death`, `user_help` and the first `map_enter` of a map.
 - `cast.json`: one entry per owned Pokémon, folded from the log (catch and gift events create it): nickname, species and evolutions, status `party|benched|dead`, level, moves, KO count, sprite references and `moments` (catch, evolution, KOs, faint/death, first battle) with the event ids. A run started from a save with a party already built (the test runs) has no cast entries for those Pokémon.
 - `shots/`: the PNGs the events point at (local only).
-- `state.json`: the latest snapshot; `uv run nuz check-log <run-id> [--json]` lists what is missing (exit 1 on gaps): a `ko`/`faint` without its fields or shot, a `faint` without a `death`, a battle with a faint but no hits, a first map visit without a shot, a Pokémon without a personality, a state.json party that is not in the cast (or the reverse), unreadable lines.
+- `state.json`: the latest snapshot; `uv run nuz check-log [rom-id] <run-id> [--json]` (the ROM id is needed only when several ROMs have this run id) lists what is missing (exit 1 on gaps): a `ko`/`faint` without its fields or shot, a `faint` without a `death`, a shot file that is not on disk, a battle with a faint but no hits, a first map visit without a shot, a Pokémon without a personality, a state.json party that is not in the cast (or the reverse), unreadable lines.
 
 ## Rules and lookups
 
 With an active run the recorder hands every play tool to the rules engine (`pipeline/nuzlocke/`), which reads `rules.yaml` of the run and writes its own events (source `rules`) into the same `events.jsonl`:
 - `encounter` on a wild or static battle start: `{area_id, area_name, area_key, method, species, family, level, shiny, verdict, why, uses_area}`. Verdicts: `counts` (the area's first encounter), `area_used` (the area's encounter is already used), `dupe` (family already caught, dupes clause on), `shiny` (shiny clause: catchable, does not use the area when it is used), `no_area` (the map is in no area; counts as `counts`).
-- `encounter_end` `{encounter, outcome: caught|fled|fainted|ran|lost}`, `catch`, `gift` (`counts` false for the starter or an area already used), `death`, `whiteout`, `badge`, `run_end`, and `rule_note` (`over_cap`, `dead_pokemon_used`), which is logged and never blocks.
+- `encounter_end` `{encounter, outcome: caught|fled|fainted|ran|lost|unknown}` (from the `battle_end` outcome: `foe_fled` is `fled`, `won` is `fainted`; `unknown` when the battle's end could not be read), `catch`, `gift` (`counts` false for the starter or an area already used), `death`, `whiteout`, `badge`, `run_end`, and `rule_note` (`over_cap`, `dead_pokemon_used`, `party_unreadable`, `bench_forced`, `nickname_missing`, `set_status_failed`, `illegal_catch`), which is logged and never blocks.
 - Refusals press nothing and return `failed` with reason `rule_blocked` (`catch` when the encounter's verdict is not catchable or the battle is a trainer's) or `run_over` (any play tool after the run was lost). The refusal still writes `goal_start`/`goal_end`.
 - Every play result gets a `rules` block: `{over_cap, cap, warnings}` and, when the call started an encounter, its `verdict`. `state.json` has a `nuzlocke` block: `{areas_used, families_caught, dead, open_encounter, run_over, over_cap}`.
-- The wild battle preview has `catch`: `[{ball, count, chance}]` for the balls in the bag, plus `catch_assumes`. The chance is the Gen 5+ four-shake formula with the ball's modifier for the ROM's mechanics generation. It assumes the first turn, daytime, outside a cave, not fishing or surfing, no earlier catch of the family, and leaves out critical capture, so a throw can be slightly better than shown.
+- The wild battle preview has `catch`: `[{ball, count, chance, note?}]` for the balls in the bag, plus `catch_assumes`. The chance is the game's own catch calculation (pokeemerald-expansion 1.9.3 `Cmd_handleballthrow`: integer odds, then four shake checks, about odds/255; no level term) with the ball's multiplier for the ROM's mechanics generation. The turn comes from the battle's conditions tracker (the first turn when it is not tracked); fishing and surfing from the open encounter's method; the Repeat Ball counts only when the run caught this exact species; Fast, Moon, Love and Dream Balls read the battle and the tables. A ball whose bonus needs a fact that is not read (time of day and cave for Dusk, weight for Heavy, Ultra Beast for Beast, an unknown encounter method for Lure and Dive) shows its base chance with `note: "bonus not counted: ..."`. Critical capture is not modelled, so a throw can be slightly better than shown.
 
 Six read-only lookup tools (not recorded; they work without an emulator or a run, then leave out the run-state fields): `area_info(area="here")` (methods, what opens them, families with chance, level range, `new` and `odds_new` after the dupes clause, gifts, statics), `species_info(name)`, `boss_info(name_or_id)`, `next_boss()` (by the run's badge count, 0 without a run), `find_item(name)` (shops, item balls, hidden items, gifts; with the emulator it marks `taken` from the save's flags) and `item_info(name)` (price, pocket, description, hold effect, battle use, decoded `effect`, and for balls the catch modifier rule and, with a discovered bag, `in_bag`). Unknown names return `{error, did_you_mean}`.
 
@@ -221,7 +221,7 @@ that flag per pocket. Put an item in it and re-run `nuz discover <rom-id> --only
 **PC storage.** `gPokemonStoragePtr` and the `Storage` layout (boxes, slots per box, slot size) are found by the `storage`
 discovery step from the box names. A boxed Pokémon has no level, HP or stats in RAM, so they are computed from its EXP and
 the species' growth rate (`growth_rate` in `species.json`), base stats, IVs, EVs and nature, and checked against the party.
-Boxed Pokémon are at full HP, as the game heals them on withdrawal.
+On the expansion layout a boxed Pokémon keeps its damage and status (`hpLost`, `compressedStatus`; the Gen 8+ PC does not heal on deposit), so `pc` shows its real HP and status and one at 0 HP is treated as dead; vanilla heals on deposit, so its boxed Pokémon are full and healthy.
 
 **state.json.** After each recorded call the run's `state.json` carries `bag` (pocket to `[name, qty]`), `team` (compact:
 nickname, species, level, HP, status, dead) and `pc` (`current_box`, `counts` per box, `graveyard`). A block that cannot be
@@ -234,7 +234,7 @@ answers what. `tests/test_guide.py` fails if a tool is missing from the guide.
 
 **Doctor.** `uv run nuz doctor <rom-id> [--json]` lists, per MCP tool, the profile symbols, layouts, signatures and tables
 it needs, which are missing or unverified, and the `nuz discover <rom-id> --only <step>` that fixes each and the game moment
-to run it at. It always exits 0. `bag` and `storage` are pure RAM reads and run in the default `nuz discover`.
+to run it at. It always exits 0. `bag` and `storage` are pure RAM reads and `field_menus` drives itself, so all three run in the default `nuz discover`.
 
 ## Getting around
 
@@ -263,11 +263,11 @@ Three goal tools (group `[act]`, recorded) move the player across maps and find 
 Act tools (group `[act]`, recorded, slots are 1-6), all driven by `pipeline/exec/menus.py` (every press is followed by a read, one retry on a dropped press, entries chosen by text, only B to back out):
 - `party_order(slot_a, slot_b)`: SWITCH in the party menu, order read back from RAM; event `party_reorder`.
 - `give_item(slot, item)` / `take_item(slot)`: party submenu ITEM, GIVE or TAKE; held item verified in RAM; events `item_given` / `item_taken`. A swap prompt is answered yes only when it names the held item and asks to switch the two. Not holdable items (importance above 0, Mail) are refused before any press; `holdable` / `holdable_basis` are in `item_info` and `bag`.
-- `use_item(item, slot, move=None, allow_evolution=True, allow_over_cap=False)`: medicine, Rare Candy, stones, PP items, TMs/HMs through BAG, the item, USE. A move-learn prompt returns `interrupted/learn_move` unanswered; an evolution is let through. `use_repel(item=None)`.
+- `use_item(item, slot, move=None, allow_evolution=True, allow_over_cap=False)`: medicine, Rare Candy, stones, PP items, TMs/HMs through BAG, the item, USE. A move-learn prompt returns `interrupted/learn_move` unanswered; an evolution is let through. An evolution that then asks to learn a move returns `interrupted/evolution_learn_move` with `packet` and `move`: call `learn_move`, which answers inside the scene and closes the menus; `interrupted/evolution_learn_refused` when the scene could not be handed over: call `ask_user`. `use_repel(item=None)`.
 - `fish(rod)` and `find_encounter("old_rod" | "good_rod" | "super_rod" | "rod", max_casts=20)`: the rod comes from the Key Items pocket (no registered-item shortcut), after turning to adjacent water; A is pressed at "Oh! A bite!". The encounter's `method` (land, water, rod) reaches the rules engine. `find_encounter("water")` needs the surf bit: it is refused as `not_discovered` while the bit is unconfirmed and reads not surfing.
 - Rules: dead (0 HP) targets are refused for give, take and use (a Revive too); `banned_items` in `rules.yaml`; `encounters.repel_manipulation: forbidden` refuses `use_repel`; a Rare Candy over the level cap is `rule_blocked` unless `allow_over_cap=True`.
 
-Live status (`nuz doctor` shows `live_verified`): `party_order`, `give_item`, `take_item`, medicine, Rare Candy and TMs through `use_item`, `use_repel` and `fish` (Old Rod at the Route 102 pond; the bite text is read from the text printers, `gTextPrinters`) were run on the real game; stones/evolution, PP items, Good/Super Rod and `find_encounter("water")` are unit-tested only. A TM or Rare Candy on a Pokémon with four moves hands the field's "Should a move be deleted...?" question over (`interrupted/learn_move`); `learn_move(forget)` answers it outside a battle (`field_learn_move`: YES, the forget screen, the cursor read back, A), `learn_move(None)` skips it.
+Live status (`nuz doctor` shows `live_verified`): `party_order`, `give_item`, `take_item`, medicine, Rare Candy and TMs through `use_item`, `use_repel` and `fish` (Old Rod at the Route 102 pond; the bite text is read from the text printers, `gTextPrinters`) were run on the real game; stones/evolution, PP items, Good/Super Rod and `find_encounter("water")` are unit-tested only. A TM or Rare Candy on a Pokémon with four moves hands the field's "Should a move be deleted...?" question over (`interrupted/learn_move`); `learn_move(forget)` answers it outside a battle (`field_learn_move`: YES, the forget screen, the cursor read back, A), `learn_move(None)` skips it. Outside a battle it can also end `interrupted/learn_move` (another level-up move), `interrupted/evolution_learn_move` (with `packet` and `move`: call `learn_move` again) or `interrupted/evolution_learn_refused` (call `ask_user`), and its result carries an `evolution` event when a Rare Candy's learn went on into an evolution. `allow_evolution=False` stops a Rare Candy's evolution (note `evolution cancelled`); a stone's evolution cannot be stopped in the game, so it evolves and the notes say it could not be stopped.
 
 ## PC, naming, mart and grinding
 

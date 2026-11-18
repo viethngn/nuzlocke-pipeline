@@ -210,6 +210,19 @@ def test_step_saveblock2_verifies_name_and_tid():
     assert "gSaveBlock2Ptr" not in out.symbols
 
 
+def test_step_saveblock2_non_numeric_tid_is_a_blank_answer():
+    from pipeline.rom.charmap import encode_text
+    from pipeline.rom.discover import step_saveblock2
+    name = encode_text("ASH").ljust(8, b"\xff")[:8]
+    for bad in ("ID 12345", "0x3039", "70000", "-1"):
+        c, out = _sb2_setup(name, 12345)
+        assert step_saveblock2(c, _answers("ASH", bad), out) == 0x02006000
+        assert "sb2.playerTrainerId" not in out.symbols and "sb2.playerName" in out.symbols
+    c, out = _sb2_setup(name, 12345)
+    step_saveblock2(c, _answers("ASH", "12 345"), out)  # spaces stripped
+    assert out.symbols["sb2.playerTrainerId"].addr == 0xA
+
+
 def test_report_marks_battle_flags_pending():
     rep = render_report(Profile("r", "s", "b", "expansion"))
     assert "gBattleTypeFlags | pending" in rep and "trainer battle" in rep

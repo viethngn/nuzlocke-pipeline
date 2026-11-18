@@ -39,8 +39,17 @@ def build_party_mon(
     status: int = 0,
     friendship: int = 70,
     checksum_override: int | None = None,
+    hidden_nature_modifier: int = 0,   # expansion BoxPokemon byte 0x12 bits 3-7
+    shiny_modifier: int = 0,           # expansion BoxPokemon u16 0x1E bit 14
+    nickname11: int | None = None,     # expansion growth u32 G+4 bits 21-28 (default: the name's 11th byte, else 0)
+    nickname12: int | None = None,     # expansion growth u16 G+0xA bits 6-13 (default: the name's 12th byte, else 0)
 ) -> bytes:
     exp_ = exp
+    full = encode_text(nickname)[:-1]
+    if nickname11 is None:
+        nickname11 = full[10] if len(full) > 10 else 0
+    if nickname12 is None:
+        nickname12 = (full[11] if len(full) > 11 else 0xFF) if len(full) > 10 else 0
     if layout == "vanilla":
         g = struct.pack("<HHIBBH", species, held_item, exp_, 0, friendship, 0)
         a = struct.pack("<4H4B", *moves, *pp)
@@ -49,10 +58,10 @@ def build_party_mon(
             "<HHIBBH",
             species & 0x7FF,
             held_item & 0x3FF,
-            exp_ & 0x1FFFFF,
+            exp_ & 0x1FFFFF | (nickname11 & 0xFF) << 21,
             0,
             friendship,
-            0,
+            (nickname12 & 0xFF) << 6,
         )
         a = struct.pack("<4H4B", *[m & 0x7FF for m in moves], *[p & 0x7F for p in pp])
     else:
@@ -79,8 +88,8 @@ def build_party_mon(
         struct.pack("<I", w ^ key) for w in struct.unpack("<12I", plain)
     )
     name = encode_text(nickname)[:10].ljust(10, b"\xff")
-    head = struct.pack("<II", personality, ot_id) + name + bytes([2, 2]) + bytes(7) + bytes(1)
-    head += struct.pack("<HH", checksum, 0)
+    head = struct.pack("<II", personality, ot_id) + name + bytes([2 | (hidden_nature_modifier & 31) << 3, 2]) + bytes(7) + bytes(1)
+    head += struct.pack("<HH", checksum, (shiny_modifier & 1) << 14)
     assert len(head) == 32
     tail = struct.pack("<IBBH", status, level, 0, hp) + struct.pack("<H", max_hp)
     tail += struct.pack("<5H", *stats)

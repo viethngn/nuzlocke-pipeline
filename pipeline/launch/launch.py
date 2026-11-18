@@ -104,7 +104,11 @@ def start(rom_id: str, run_id: str | None, recover: bool, reason: str | None = N
             "waiting up to 5 minutes for the bridge..."
         )
 
-    info = wait_for_bridge(20.0 if auto else 300.0)
+    try:
+        info = wait_for_bridge(20.0 if auto else 300.0)
+    except BaseException:       # no session.json yet, so stop.sh could not find this mGBA: kill it here
+        proc.terminate()
+        raise
     tmp = SESSION.with_suffix(".tmp")
     tmp.write_text(json.dumps({
         "rom_id": rom_id,

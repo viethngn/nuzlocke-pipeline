@@ -10,10 +10,10 @@ The icon palette table is the `SpritePalette {ptr, tag}` array with tags 0xDAC0.
 """
 from __future__ import annotations
 
-import re
 import struct
 from pathlib import Path
 
+from pipeline.rom.extract.story import slug as slug_of
 from pipeline.rom.sprites import gfx
 from pipeline.world.rom_image import ROM_BASE
 
@@ -140,11 +140,6 @@ def find_sprite_fields(rom, tables, n_icon_palettes: int | None = None,
     return {"fields": fields, "evidence": ev}
 
 
-def slugify(name: str, id_: int) -> str:
-    s = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
-    return s or f"species-{id_}"
-
-
 def _rel(p: Path, root: Path) -> str:
     return p.relative_to(root).as_posix()
 
@@ -189,7 +184,7 @@ def export_pokemon(rom, tables, out_dir: Path) -> dict:
         name = tables.species(sid).name
         if not name:
             continue
-        base = slugify(name, sid)
+        base = slug_of(name) or f"species-{sid}"
         slug = base if base not in used else f"{base}-{sid}"
         used.add(slug)
         ent = addr + sid * stride

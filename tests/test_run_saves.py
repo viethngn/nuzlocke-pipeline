@@ -80,6 +80,7 @@ def test_recover_loads_newest_and_logs(tmp_path):
     ev = [json.loads(x) for x in (d / "events.jsonl").read_text().splitlines()]
     assert ev[-1]["type"] == "recovery" and ev[-1]["source"] == "user"
     assert ev[-1]["data"]["reason"] == "test" and ev[-1]["data"]["state"] == "saves/stop-x.ss0"
+    assert ev[-1]["segment"] is None and ev[-1]["unknown"] == ["segment"]   # badges unread here (D-133)
 
 
 def test_recover_explicit_state_and_missing(tmp_path):
@@ -105,3 +106,28 @@ def test_cli_recover_needs_reason():
     from pipeline.cli import build_parser
     with pytest.raises(SystemExit):
         build_parser().parse_args(["recover", "rom", "run-001"])
+
+
+def test_cli_recover_refuses_a_run_the_session_is_not_playing(tmp_path, monkeypatch, capsys):
+    import pipeline.cli as cli
+    import pipeline.emu.client as emu
+    import pipeline.run.context as ctx
+    runs = tmp_path / "roms" / "rom" / "runs"
+    monkeypatch.setattr(ctx, "run_dir", lambda rom, run: runs / run)
+    session = []                                     # stands in for .nuz/session.json
+    monkeypatch.setattr(ctx, "active_run", lambda: session[-1] if session else None)
+    for run in ("run-A", "run-B"):
+        (runs / run / "saves").mkdir(parents=True)
+        (runs / run / "saves" / "stop-x.ss0").write_bytes(b"1")
+    c = Client()
+    c.close = lambda: None
+    monkeypatch.setattr(emu, "EmuClient", lambda: c)
+    argv = ["recover", "rom", "run-A", "--reason", "x"]
+    assert cli.main(argv) != 0                       # no session at all
+    session.append(ctx.RunRef("rom", "run-B", runs / "run-B"))
+    assert cli.main(argv) != 0                     # the emulator plays run B
+    assert "run-B" in capsys.readouterr().err
+    assert c.loaded == [] and not (runs / "run-A" / "events.jsonl").exists()
+    session.append(ctx.RunRef("rom", "run-A", runs / "run-A"))
+    assert cli.main(argv) == 0
+    assert len(c.loaded) == 1 and (runs / "run-A" / "events.jsonl").exists()

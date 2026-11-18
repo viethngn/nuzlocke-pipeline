@@ -88,3 +88,42 @@ def test_stop_survives_a_corrupt_session_and_kills_only_the_bridge_mgba(monkeypa
 def test_stop_kills_the_session_pid(monkeypatch, tmp_path):
     runs, kills, _ = _stop_with(monkeypatch, tmp_path, '{"pid": 4242}', ps_out=launch.mgba_binary() + " --script x")
     assert kills == [4242] and not any(c[0] == "pkill" for c in runs)
+
+
+def _start_with(monkeypatch, tmp_path, bridge):
+    """Run start() with a fake mGBA (no --script) and a fake bridge wait; returns the fake process."""
+    class Proc:
+        pid = 4242
+        terminated = False
+
+        def terminate(self):
+            self.terminated = True
+
+    proc = Proc()
+    monkeypatch.setattr(launch, "port_in_use", lambda port: False)
+    monkeypatch.setattr(launch, "find_rom", lambda rom_id: tmp_path / "rom.gba")
+    monkeypatch.setattr(launch, "ensure_calc_deps", lambda: None)
+    monkeypatch.setattr(launch, "SESSION", tmp_path / ".nuz" / "session.json")
+    monkeypatch.setattr(launch, "LOG", tmp_path / "mgba.log")
+    monkeypatch.setattr(launch, "mgba_binary", lambda: "/fake/mgba")
+    monkeypatch.setattr(launch, "supports_script_flag", lambda mgba: False)
+    monkeypatch.setattr(launch.subprocess, "Popen", lambda *a, **k: proc)
+    monkeypatch.setattr(launch, "wait_for_bridge", bridge)
+    return proc
+
+
+def test_start_terminates_mgba_when_bridge_never_answers(monkeypatch, tmp_path):
+    def timeout(_):
+        raise SystemExit("bridge did not answer")
+    proc = _start_with(monkeypatch, tmp_path, timeout)
+    with pytest.raises(SystemExit):
+        launch.start("x", None, recover=False)
+    assert proc.terminated                      # no session.json and no --script: stop.sh could never kill it
+    assert not (tmp_path / ".nuz" / "session.json").exists()
+
+
+def test_start_keeps_mgba_when_bridge_answers(monkeypatch, tmp_path):
+    proc = _start_with(monkeypatch, tmp_path, lambda _: {"title": "T", "code": "C", "frame": 1})
+    launch.start("x", None, recover=False)
+    assert not proc.terminated
+    assert '"pid": 4242' in (tmp_path / ".nuz" / "session.json").read_text()

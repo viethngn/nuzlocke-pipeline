@@ -202,7 +202,9 @@ def step_saveblock2(c: EmuClient, ask: Ask, out: Found) -> int | None:
     got = decode_text(c.read(ptr + name_off, 8))
     if got != name:
         return None
-    tid = ask("Trainer ID from the trainer card (blank to skip)").strip()
+    tid = "".join(ask("Trainer ID from the trainer card (blank to skip)").split())
+    if not (tid.isdecimal() and int(tid) <= 0xFFFF):  # a typo ("ID 12345", "0x3039") counts as a blank answer
+        tid = ""
     tid_off = ref["sb2.playerTrainerId"].addr
     out.add("gSaveBlock2Ptr", sb2_ptr_addr, 4,
             f"gSaveBlock1Ptr+4 holds EWRAM pointer 0x{ptr:08X}")

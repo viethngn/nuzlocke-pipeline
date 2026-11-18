@@ -11,6 +11,8 @@ from pipeline.world.world import World
 # direction -> (dx, dy, behaviour-name); fixed order gives deterministic tie-breaking.
 _DIRS = {"up": (0, -1, "north"), "down": (0, 1, "south"),
          "left": (-1, 0, "west"), "right": (1, 0, "east")}
+DELTA = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
+OPP = {"up": "down", "down": "up", "left": "right", "right": "left"}
 
 TURN_COST = 0.5
 GRASS_COST = 3.0

@@ -67,12 +67,12 @@ def make_profile():
                    layouts={"PCStorage": lay, "Storage": {"boxes": BOXES, "per_box": 30, "mon_size": 80}})
 
 
-def pm(p, species=261, level=5, hp=20, name=None, dead=False):
-    return {"p": p, "sp": species, "lv": level, "hp": 0 if dead else hp, "nick": name or f"M{p}"}
+def pm(p, species=261, level=5, hp=20, name=None, dead=False, egg=False):
+    return {"p": p, "sp": species, "lv": level, "hp": 0 if dead else hp, "nick": name or f"M{p}", "egg": egg}
 
 
 class PcGame:
-    """screen: over | pcmenu | msg1 | msg2 | main | pss; sub (in pss): browse | menu | chooser | yesno."""
+    """screen: over | pcmenu | msg1 | msg2 | main | pss; sub (in pss): browse | menu | chooser | lastmsg | yesno."""
 
     def __init__(self, party, boxes=None, drop=()):
         self.ew, self.iw = bytearray(0x40000), bytearray(0x8000)
@@ -82,6 +82,7 @@ class PcGame:
         self.screen, self.sub, self.cur, self.area, self.pos = "over", None, 0, 0, 0
         self.menu, self.chooser = [], 0
         self.log, self.bad, self.entries, self.drop = [], [], [], list(drop)
+        self.kill_on_store = None                      # party index that faints the moment STORE is pressed (a race)
         self.sync()
 
     # -- RAM ---------------------------------------------------------------------------
@@ -241,7 +242,13 @@ class PcGame:
             self.entries.append(t)
             self.sub, self.menu = "browse", []
             if t == "STORE":
-                self.sub, self.chooser = "chooser", self.cur_box
+                if self.kill_on_store is not None:
+                    self.party[self.kill_on_store]["hp"] = 0
+                alive = [m for i, m in enumerate(self.party) if i != self.pos and m["hp"] > 0 and not m.get("egg")]
+                if not alive:                          # IsRemovingLastPartyMon: "That's your last POKéMON!"
+                    self.sub = "lastmsg"
+                else:
+                    self.sub = "chooser"               # curBox keeps its last value (sDepositBoxId), not cur_box
             elif t == "WITHDRAW":
                 mon = self.boxes[self.cur_box].pop(self.pos)
                 self.party.append(mon)
@@ -266,6 +273,10 @@ class PcGame:
             box[slot] = self.party.pop(self.pos)
             self.sub = "browse"
 
+    def pss_lastmsg(self, k):
+        if k in ("A", "B", "Up", "Down", "Left", "Right"):
+            self.sub = "browse"
+
     def pss_yesno(self, k):
         if k in ("Down", "Up"):
             self.cur = 1 if k == "Down" else 0
@@ -278,7 +289,7 @@ class PcGame:
     @staticmethod
     def _mon(m):
         return NS(personality=m["p"], species=m["sp"], level=m["lv"], hp=m["hp"], max_hp=20, nickname=m["nick"],
-                  is_egg=False, held_item=0, status=0)
+                  is_egg=m.get("egg", False), held_item=0, status=0)
 
     def storage_view(self):
         names = [f"BOX{i + 1}" for i in range(BOXES)]
@@ -365,6 +376,37 @@ def test_deposit_refuses_a_full_box_and_the_only_pokemon():
     assert make_exec(g).pc_deposit(2, 1)["reason"] == "box_full" and g.log == []
     g1 = PcGame([pm(100)])
     assert make_exec(g1).pc_deposit(1, 1)["reason"] == "last_pokemon" and g1.log == []
+
+
+@pytest.mark.parametrize("party", [[pm(100), pm(101, dead=True)], [pm(100), pm(101, egg=True)],
+                                   [pm(100), pm(101, dead=True), pm(102, egg=True)]])
+def test_deposit_and_bench_refuse_the_last_living_non_egg_before_pressing(party):
+    g = PcGame(party)
+    ex = make_exec(g)
+    for r in (ex.pc_deposit(1, 1), ex.bench(1, box=1)):
+        assert r["status"] == "failed" and r["reason"] == "last_pokemon"
+    assert g.log == [] and len(g.party) == len(party)
+
+
+def test_bury_of_the_dead_one_works_while_a_living_one_stays():
+    g = PcGame([pm(100), pm(101, dead=True)])
+    assert make_exec(g).bury(2)["status"] == "done" and [m["p"] for m in g.party] == [100]
+
+
+def test_bury_refused_when_the_others_are_dead_or_eggs():
+    g = PcGame([pm(100, dead=True), pm(101, dead=True), pm(102, egg=True)])
+    r = make_exec(g).bury(1)
+    assert r["reason"] == "last_pokemon" and g.log == []
+
+
+def test_a_last_pokemon_message_after_store_gets_b_never_a():
+    g = PcGame([pm(100), pm(101)])
+    g.kill_on_store = 1                                          # the game sees no other living member at STORE
+    r = make_exec(g).pc_deposit(1, 1)                           # the stale chooser value already equals box 1
+    assert r["status"] == "failed" and r["reason"] == "last_pokemon"
+    assert not [k for k, sc, sub in g.log if sub in ("lastmsg", "chooser") and k == "A"]
+    assert "B" in [k for k, sc, sub in g.log] and len(g.party) == 2 and all(not b for b in g.boxes)
+    assert g.screen == "over"
 
 
 def test_not_discovered_presses_nothing():
@@ -521,6 +563,16 @@ def test_withdraw_dead_and_graveyard_move_out_refused(env):
     assert eng.check("pc_move", {"from_box": 1, "from_slot": 1, "to_box": 3}, state) is None
 
 
+def test_a_boxed_mon_at_zero_hp_is_dead_and_unknown_hp_is_not(env):
+    """Expansion keeps a boxed Pokemon's damage: one at 0 HP is fainted, as in the party; HP None (no species
+    record) never decides a death."""
+    eng = engine(env, pc_storage(box1=[mon(200, hp=0), mon(201, hp=None)]))
+    state = st(party=[mon(100)])
+    assert "dead" in eng.check("pc_withdraw", {"box": 1, "box_slot": 1}, state)
+    assert "dead" in eng.check("unbench", {"box": 1, "box_slot": 1}, state)
+    assert eng.check("pc_withdraw", {"box": 1, "box_slot": 2}, state) is None
+
+
 def test_a_named_graveyard_box_is_honoured(env):
     eng = engine(env, pc_storage(), pc={"graveyard_box": "BOX3"})
     kill(eng, 101)
@@ -543,6 +595,13 @@ def test_bench_needs_over_cap_or_a_forced_reason(env):
     assert "last living" in eng.check("bench", {"slot": 1}, st(party=[mon(100, level=20)]))
 
 
+def test_unbench_refused_when_the_boxed_level_is_unknown(env):
+    """A boxed Pokemon of a species with no record has level None: unbench refuses rather than pass the cap."""
+    eng = engine(env, pc_storage(box1=[mon(200, level=None)]))
+    out = eng.check("unbench", {"box": 1, "box_slot": 1}, st(party=[mon(100)]))
+    assert out and out.startswith("cap_unknown")
+
+
 def test_unbench_refused_while_over_the_cap(env):
     eng = engine(env, pc_storage(box1=[mon(200, level=20), mon(201, level=14)]))
     state = st(party=[mon(100)])
@@ -558,12 +617,51 @@ def test_unbench_refused_while_over_the_cap(env):
     assert eng.check("unbench", {"box": 1, "box_slot": 1}, two) is None                 # cap 24
 
 
+def test_pc_withdraw_honours_the_level_cap_like_unbench(env):
+    """pc_withdraw is no way round unbench's cap check: an over-cap or unknown-level boxed Pokemon stays boxed while
+    the cap is known; caps off, or a cap that could not be read, still let an ordinary withdraw through."""
+    box = pc_storage(box1=[mon(200, level=20), mon(201, level=14), mon(202, level=None)])
+    eng = engine(env, box)                                          # cap 15 at 0 badges
+    state = st(party=[mon(100)])
+    out = eng.check("pc_withdraw", {"box": 1, "box_slot": 1}, state)
+    assert out.startswith("rule_blocked") and "over the level cap 15" in out and "stays in the box" in out
+    assert "stays benched" in eng.check("unbench", {"box": 1, "box_slot": 1}, state)
+    assert eng.check("pc_withdraw", {"box": 1, "box_slot": 2}, state) is None
+    assert eng.check("pc_withdraw", {"box": 1, "box_slot": 3}, state).startswith("cap_unknown")
+    eng.cap = lambda badges: None                                   # caps on, but the cap could not be read
+    assert eng.check("pc_withdraw", {"box": 1, "box_slot": 1}, state) is None
+    assert eng.check("unbench", {"box": 1, "box_slot": 1}, state).startswith("cap_unknown")
+    off = engine(env, box, level_cap={"enabled": False})
+    assert off.check("pc_withdraw", {"box": 1, "box_slot": 1}, state) is None
+    assert off.check("pc_withdraw", {"box": 1, "box_slot": 3}, state) is None
+    assert off.check("unbench", {"box": 1, "box_slot": 1}, state) is None
+
+
 def test_pc_rules_pass_through_what_the_executor_refuses_and_need_a_readable_pc(env):
     eng = engine(env, pc_storage())
     assert eng.check("pc_deposit", {"slot": 9, "box": 1}, st(party=[mon(100)])) is None
     assert eng.check("pc_withdraw", {"box": 1, "box_slot": 5}, st(party=[mon(100)])) is None
     nope = make_engine(env)
     assert "cannot be read" in nope.check("pc_deposit", {"slot": 1, "box": 1}, st(party=[mon(100), mon(101)]))
+
+
+def test_rules_fail_closed_when_the_party_or_the_box_cannot_be_read(env):
+    bad = {"bad_checksum": True}
+    eng = engine(env, pc_storage(box1=[bad]))
+    calls = [("bury", {"slot": 1}), ("bench", {"slot": 1}), ("pc_deposit", {"slot": 1, "box": 1}),
+             ("use_item", {"item": "Rare Candy", "slot": 1}), ("give_item", {"item": "Potion", "slot": 1}),
+             ("take_item", {"slot": 1})]
+    for tool, args in calls:
+        for state in (None, st(party=[bad, mon(101)])):
+            out = eng.check(tool, args, state)
+            assert out and out.startswith("rule_check_failed"), (tool, state, out)
+    for tool, args in (("pc_withdraw", {"box": 1, "box_slot": 1}), ("unbench", {"box": 1, "box_slot": 1}),
+                       ("pc_move", {"from_box": 1, "from_slot": 1, "to_box": 3})):
+        assert eng.check(tool, args, st(party=[mon(100)])).startswith("rule_check_failed"), tool
+        assert eng.check(tool, args, None).startswith("rule_check_failed"), tool
+    # a readable slot beside a bad one, and tools with no slot, still pass
+    assert eng.check("give_item", {"item": "Potion", "slot": 2}, st(party=[bad, mon(101)])) is None
+    assert eng.check("use_repel", {}, None) is None
 
 
 def test_forced_bench_is_logged_and_a_withdrawal_is_not_a_gift(env):

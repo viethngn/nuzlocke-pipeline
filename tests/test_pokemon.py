@@ -33,6 +33,13 @@ def test_substructure_order_all_24(layout, r):
     assert mon.exp == 500 + r
 
 
+@pytest.mark.parametrize("layout", ["vanilla", "expansion"])
+@pytest.mark.parametrize("r", range(24))
+def test_friendship_is_growth_byte_9(layout, r):
+    raw = build_party_mon(layout=layout, personality=24 * 1000 + r, friendship=200 + r)
+    assert decode_party_mon(raw, layout).friendship == 200 + r
+
+
 def test_checksum_failure_flag():
     raw = bytearray(build_party_mon())
     raw[40] ^= 0x01
@@ -84,3 +91,56 @@ def test_shiny_formula():
     assert shiny.shiny and not plain.shiny
     raw = build_party_mon(personality=(p_hi << 16) | p_lo8, ot_id=ot)
     assert decode_party_mon(raw, "vanilla", shiny_threshold=9).shiny
+
+
+# -- expansion 1.9.3 BoxPokemon: hiddenNatureModifier (0x12 bits 3-7) and shinyModifier (0x1E bit 14) --------
+def test_expansion_mint_nature_and_box_stats():
+    from pipeline.state.storage import calc_stats, decode_box_mon
+    p = 21                                             # personality nature 21 (Gentle); 21 ^ 22 = 3 (Adamant)
+    raw = build_party_mon(layout="expansion", personality=p, hidden_nature_modifier=21 ^ 3)
+    assert decode_party_mon(raw, "expansion").nature == 3
+    base = dict.fromkeys(("hp", "atk", "def", "spe", "spa", "spd"), 100)
+    boxed = decode_box_mon(raw[:80], "expansion", {"280": {"growth_rate": "medium_fast", "base": base}})
+    want = calc_stats(base, boxed.ivs, boxed.evs, boxed.level, 3)
+    assert boxed.nature == 3 and boxed.stats == {k: v for k, v in want.items() if k != "hp"}
+    assert boxed.stats["atk"] > boxed.stats["def"]  # Adamant raises Attack; Gentle would lower Defense only
+
+
+def test_expansion_shiny_modifier_flips_shiny():
+    tid, sid, p_hi = 1234, 5678, 0x1111
+    ot = (sid << 16) | tid
+    plain = (p_hi << 16) | (tid ^ sid ^ p_hi ^ 8)      # shiny value 8: not shiny by personality
+    shiny = (p_hi << 16) | (tid ^ sid ^ p_hi ^ 7)
+    assert decode_party_mon(build_party_mon(layout="expansion", personality=plain, ot_id=ot, shiny_modifier=1),
+                            "expansion").shiny
+    assert not decode_party_mon(build_party_mon(layout="expansion", personality=shiny, ot_id=ot, shiny_modifier=1),
+                                "expansion").shiny   # IS_SHINY = (value < odds) ^ modifier
+    assert not decode_party_mon(build_party_mon(layout="expansion", personality=plain, ot_id=ot), "expansion").shiny
+
+
+def test_vanilla_ignores_the_expansion_modifier_bits():
+    raw = bytearray(build_party_mon(personality=21))
+    raw[0x12] |= 22 << 3                                   # vanilla 0x12 is the whole language byte
+    raw[0x1E:0x20] = (1 << 14).to_bytes(2, "little")
+    mon = decode_party_mon(bytes(raw), "vanilla")
+    assert mon.nature == 21 and not mon.shiny
+
+
+def test_expansion_nickname_has_eleventh_and_twelfth_characters_in_the_growth_substruct():
+    # 1.9.3 PokemonSubstruct0: nickname11 = u32 G+4 bits 21-28 (after experience:21), nickname12 = u16 G+0xA bits 6-13
+    raw = build_party_mon(layout="expansion", nickname="Dudunsparce", exp=0x1FFFFF)    # 'e' + 0xFF
+    m = decode_party_mon(raw, "expansion")
+    assert m.nickname == "Dudunsparce" and m.exp == 0x1FFFFF
+    assert decode_party_mon(build_party_mon(layout="expansion", nickname="Firecracker"), "expansion").nickname == "Firecracker"
+    assert decode_party_mon(build_party_mon(layout="expansion", nickname="Abcdefghijkl"), "expansion").nickname == "Abcdefghijkl"
+
+
+def test_expansion_nickname_both_extra_bytes_zero_is_a_ten_character_name():
+    raw = build_party_mon(layout="expansion", nickname="Abcdefghij", nickname11=0, nickname12=0)
+    assert decode_party_mon(raw, "expansion").nickname == "Abcdefghij"
+
+
+def test_vanilla_nickname_is_ten_characters():
+    raw = build_party_mon(layout="vanilla", nickname="Abcdefghij", exp=0x1FE00000)   # bits 21-28 are experience there
+    m = decode_party_mon(raw, "vanilla")
+    assert m.nickname == "Abcdefghij" and m.exp == 0x1FE00000

@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from pipeline.rom.charmap import REPLACEMENT, decode_text, encode_text
-from pipeline.rom.evo_methods import EVO_NONE
+from pipeline.rom.evo_methods import EVO_LEVEL, EVO_NONE
 from pipeline.rom.profile import Profile
 from pipeline.world.rom_image import ROM_BASE, RomImage
 
@@ -44,12 +44,12 @@ MOVE_EFFECT_OFF = 0x08       # u16
 MOVE_BF1_OFF = 0x0A          # u16: type:5 category:2 power:9
 MOVE_BF2_OFF = 0x0C          # u16: accuracy:7 target:9
 MOVE_PP_OFF = 0x0E           # u8
-MOVE_W1_OFF = 0x14           # u32: priority s4 @0, strikeCount @11-14, crit @15-16, numAdditional @18-19, flags
+MOVE_W1_OFF = 0x14           # u32: priority s4 @0, strikeCount @11-14, crit @15-16, alwaysCrit @17, numAdditional @18-19, flags
 MOVE_W2_OFF = 0x18           # u32: dance @0, wind @1, slicing @2, healing @3, ignoresSubstitute @13
 MOVE_DESC_OFF = 0x04         # MoveInfo.description (const u8 *)
 MOVE_ADDL_PTR_OFF = 0x24     # AdditionalEffect *
 W1_FLAGS = {
-    "contact": 20, "ignores_protect": 21, "magic_coat": 22, "punching": 25,
+    "always_crit": 17, "contact": 20, "ignores_protect": 21, "magic_coat": 22, "punching": 25,
     "biting": 27, "pulse": 28, "sound": 29, "ballistic": 30, "powder": 31,
 }
 W2_FLAGS = {"dance": 0, "wind": 1, "slicing": 2, "healing": 3, "thaws_user": 12,
@@ -573,7 +573,7 @@ def _find_species_fields(rom: RomImage, found: dict) -> dict | None:
         if pairs[:4] == (mv["Scratch"], 1, mv["Growl"], 1) and pairs[4:] == (mv["Ember"], 6):
             learn = off
         e = struct.unpack("<4H", rom.bytes_at(v, 8))
-        if e[0] == 4 and e[1] == 16 and e[2] == tor + 1 and e[3] == 0 \
+        if e[0] == EVO_LEVEL and e[1] == 16 and e[2] == tor + 1 and e[3] == 0 \
                 and rom.u16(v + 8) == 0xFFFF:
             evo = off
     if learn is None or evo is None:

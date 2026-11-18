@@ -38,6 +38,38 @@ def test_cast_follows_evolution():
     assert build_cast(log, SPR)["members"]["00000001"]["sprites"]["front"] is None  # id 2 not in the fake manifest
 
 
+def test_cast_shedinja_copy_gets_its_own_member():
+    log = [ev(1, "gift", {"species": 20, "personality": 7, "nickname": "Bug", "level": 5}),
+           ev(2, "evolution", {"decision": "allow", "from": "Nincada", "to": "Ninjask", "to_species": 22, "personality": 7}),
+           ev(3, "gift", {"species": 21, "personality": 7, "nickname": "SHEDINJA", "level": 20}),
+           ev(4, "nickname", {"personality": 7, "name": "Husk", "species": 21}),
+           ev(5, "death", {"personality": 7, "species": 21, "cause": "x"})]
+    mem = build_cast(log, None, shed=frozenset({21}))["members"]
+    assert len(mem) == 2
+    nin, shed = mem["00000007"], next(v for k, v in mem.items() if k != "00000007")
+    assert nin["species"] == 22 and nin["nickname"] == "Bug" and nin["status"] == "party"
+    assert shed["species"] == 21 and shed["nickname"] == "Husk" and shed["status"] == "dead"
+    assert shed["nature"] == nin["nature"]
+
+
+def test_cast_shedinja_faint_and_ko_key_by_species_id():
+    log = [ev(1, "gift", {"species": 22, "personality": 7, "level": 20}),
+           ev(2, "gift", {"species": 21, "personality": 7, "level": 20}),
+           ev(3, "ko", {"personality": 9, "attacker": {"personality": 7, "species": "Shedinja", "species_id": 21},
+                        "target": {"personality": 9}}),
+           ev(4, "faint", {"personality": 7, "target": {"personality": 7, "species_id": 21}}),
+           ev(5, "death", {"personality": 7, "species": 21, "cause": "x"})]
+    mem = build_cast(log, None, shed=frozenset({21}))["members"]
+    nin, shed = mem["00000007"], next(v for k, v in mem.items() if k != "00000007")
+    assert [x["kind"] for x in nin["moments"]] == ["gift"] and nin["kos"] == 0 and nin["status"] == "party"
+    assert [x["kind"] for x in shed["moments"]] == ["gift", "ko", "faint", "death"] and shed["kos"] == 1
+    # an old-style faint/ko with no species_id still folds to the personality's first member
+    old = build_cast(log[:2] + [ev(6, "faint", {"personality": 7, "target": {"personality": 7}}),
+                                ev(7, "ko", {"attacker": {"personality": 7}, "target": {}})],
+                     None, shed=frozenset({21}))["members"]["00000007"]
+    assert [x["kind"] for x in old["moments"]] == ["gift", "faint", "ko"]
+
+
 def test_write_cast_atomic(tmp_path):
     p = write_cast(tmp_path, [ev(1, "catch", {"species": 1, "personality": 1})], None)
     assert json.loads(p.read_text())["members"] and p.name == "cast.json"
@@ -102,6 +134,20 @@ def test_catch_carries_gender_shiny_and_unknown(tmp_path):
     a, b = [e["data"] for e in events(d) if e["type"] == "catch"]
     assert a["gender"] == "M" and a["shiny"] is True and a["moves"] == ["Tackle"]
     assert b["gender"] is None and b["unknown"] == ["gender", "shiny"]
+
+
+def test_cast_nature_is_the_effective_one(tmp_path):
+    p = mon(255)
+    p.nature = 15                                      # decoded (Mint-aware) nature; 255 % 25 = 5 (Bold)
+    rec, d = make(tmp_path, [st(party=[p]), st(party=[p])])
+    rec.tables = NS(species=lambda i: NS(name="S", gender_ratio=0), move=lambda i: NS(name="Tackle"))
+    rec.emit("gift", {"species": 1, "personality": 255, "level": 5}, state=st(party=[p]))
+    gift = next(e for e in events(d) if e["type"] == "gift")
+    assert gift["data"]["nature"] == "Modest"
+    assert build_cast([gift], None)["members"]["000000ff"]["nature"] == "Modest"
+    assert build_cast([ev(1, "gift", {"species": 1, "personality": 255})], None)["members"]["000000ff"]["nature"] == "Bold"
+    m = build_cast([ev(1, "gift", {"species": 1, "personality": 255, "gender": "F", "shiny": True})], None)["members"]["000000ff"]
+    assert m["gender"] == "F" and m["shiny"] is True   # the member keeps gender and shiny beside the nature
 
 
 def test_first_battle_only_for_mons_that_appeared():

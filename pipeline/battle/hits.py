@@ -52,19 +52,16 @@ class HitTracker:
         self.turn = 1
         self._open: dict | None = None
         self._closed: list[dict] = []
-        self._last: str | None = None
-        self._pre: dict = {}
         self._prev: tuple[dict, str | None] | None = None   # the last closed hit and its target side
 
     def reset(self) -> None:
-        self._open, self._closed, self._last, self._pre, self._prev = None, [], None, {}, None
+        self._open, self._closed, self._prev = None, [], None
 
     # -- public ---------------------------------------------------------------------------------
     def feed(self, text: str, snap: dict | None) -> list[dict]:
         page = " ".join(text.split())
-        if not page or page == self._last:   # the same page seen again on the next call
+        if not page:                         # a page seen again is dropped by the caller (BattleActor._observe)
             return []
-        self._last = page
         snap = snap or {}
         if self._open is not None:           # this page is printed after the open hit's damage: HP has settled
             self._open["after"] = snap
@@ -77,10 +74,6 @@ class HitTracker:
         if self._open is not None:
             self._open["after"] = snap
         return events
-
-    def turn_boundary(self) -> None:
-        """The action menu came back: the next page is new even if its text equals the last one."""
-        self._last = None
 
     def take_hits(self) -> list[dict]:
         if self._open is not None:

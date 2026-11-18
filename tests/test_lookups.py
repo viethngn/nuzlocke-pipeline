@@ -127,6 +127,11 @@ def test_find_item_potion_shop(ex):
     assert any(r.get("taken") for r in flagged["item_balls"])
 
 
+def test_find_item_keeps_gift_quantity(ex):
+    gifts = L.find_item(ex, name="Wishing Star")["gifts"]
+    assert sorted(g.get("quantity") for g in gifts if g.get("quantity")) == [3, 4, 5]
+
+
 def test_item_info_net_ball(ex):
     out = L.item_info(ex, name="Net Ball")
     assert out["ball"]["modifier"] == 1.0 and out["ball"]["modifier_when"] > 1.0

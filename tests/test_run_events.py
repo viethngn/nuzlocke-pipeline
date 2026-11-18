@@ -19,7 +19,7 @@ def test_ids_monotonic_across_reopen(tmp_path):
         ev = log.tail(1)[0]
         assert len(log.tail(10)) == 3
     assert ev["id"] == "e000003" and ev["source"] == "claude" and ev["t"].endswith("Z")
-    assert ev["segment"] == 0 and ev["chapter"] is None and ev["stream_safe"] is True
+    assert ev["segment"] is None and ev["unknown"] == ["segment"] and ev["chapter"] is None and ev["stream_safe"] is True
 
 
 def _writer(path, n, tag):

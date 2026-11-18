@@ -1,8 +1,17 @@
 // Line-delimited JSON damage calc service. One request per stdin line, one response per stdout line.
 import readline from 'node:readline';
 import { calculate, Generations, Pokemon, Move, Field, toID } from '@smogon/calc';
+import mechUtil from '@smogon/calc/dist/mechanics/util.js';
 
 const gen = Generations.get(9);
+
+// The game writes these switch-in raises into statStages (battle_util.c; Wind Rider also when Tailwind starts),
+// and we send the RAM stages as `boosts`, so calculate() must not add them again. Its callers read these through
+// the exports object, so no-ops here remove only the raise: Wind Rider's wind immunity and Tailwind speed stay.
+for (const k of ['checkDownload', 'checkWindRider', 'checkEmbody']) {
+  if (typeof mechUtil[k] !== 'function') throw new Error(`@smogon/calc has no ${k}: re-check the double-count fix`);
+  mechUtil[k] = () => {};
+}
 
 // calc deep-merges overrides (arrays by index), so a 1-type override on a 2-type species would keep
 // the 2nd type, and calculate() clones its inputs through that merge. Pin the types after every clone.

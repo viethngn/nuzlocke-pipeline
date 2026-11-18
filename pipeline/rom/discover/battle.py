@@ -11,9 +11,10 @@ from __future__ import annotations
 import struct
 from dataclasses import dataclass, field
 
-from pipeline.battle.screen import stable_overworld
+from pipeline.battle.screen import is_prompt, stable_overworld
+from pipeline.battle.state import TEXT_BYTES
 from pipeline.emu.client import EmuClient, KeyPress
-from pipeline.rom.charmap import encode_text
+from pipeline.rom.charmap import decode_text, encode_text
 from pipeline.rom.discover.core import (
     EWRAM, IDLE_FRAMES, ROM_RANGE, SETTLE_FRAMES, Ask, Found, Snapshot, _read, _vanilla,
     snapshot,
@@ -510,9 +511,11 @@ _stable_overworld = stable_overworld   # shared with the battle actor (pipeline.
 
 def _finish_battle(c: EmuClient, out: Found, xy: tuple[int, int] | None,
                    ctrl: int | None) -> str | None:
-    """After A on RUN: press A only while the battle shows text (mode battle, neither menu up)
-    until the overworld is stable. Returns why it failed, or None."""
+    """After A on RUN: press A only on a battle text page (mode battle, neither menu up, the text
+    not a question) until the overworld is stable. Anything else, or anything unreadable, stops
+    with nothing pressed. Returns why it failed, or None."""
     gm = out.symbols.get("gMain")
+    text = out.symbols.get("gDisplayedStringBattle")
     over, bat = out.mode_signatures.get("overworld"), out.mode_signatures.get("battle")
     if gm is None or over is None or bat is None:
         return "cannot confirm leaving the battle: needs gMain and overworld/battle mode_signatures"
@@ -523,14 +526,18 @@ def _finish_battle(c: EmuClient, out: Found, xy: tuple[int, int] | None,
             return None
         if i == FINISH_PRESSES:
             break
-        mode = struct.unpack("<I", c.read(cb2, 4))[0]
-        menu = xy is not None and ctrl is not None and \
-            struct.unpack("<I", c.read(ctrl, 4))[0] in xy
-        # Controller resolved: A only with neither menu up. Unresolved: A anyway. After RUN in a
-        # wild battle only the run text can show, or (failed escape) the action menu with the
-        # cursor on RUN, where A just tries RUN again; both are safe.
-        if mode == bat and (xy is None or not menu):
-            c.press([KeyPress(keys=("A",), hold=4, release=20)])   # dismisses the battle text
+        if struct.unpack("<I", c.read(cb2, 4))[0] != bat:
+            continue
+        if xy is None or ctrl is None or text is None:
+            return ("after RUN the battle controller or battle text is unresolved, so nothing was "
+                    "pressed: finish the battle by hand")
+        if struct.unpack("<I", c.read(ctrl, 4))[0] in xy:
+            return ("after RUN a battle menu is back (escape failed?); RUN not pressed again: "
+                    "finish the battle by hand")
+        t = decode_text(c.read(text.addr, TEXT_BYTES))
+        if is_prompt(t):
+            return f"after RUN the battle asks {' '.join(t.split())!r}; not answered: finish the battle by hand"
+        c.press([KeyPress(keys=("A",), hold=4, release=20)])   # dismisses the battle text
     return (f"after RUN the overworld (callback2 0x{over:08X}) was not stable after "
             f"{FINISH_PRESSES} A presses; left as is")
 

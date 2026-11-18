@@ -314,3 +314,25 @@ def test_step_dialogue_never_presses_a_with_menu_open():
     assert out.symbols["gWindows"].addr == WIN
     assert asked == ["Stand facing the PC in your bedroom, then press Enter"]
     assert [p for p in c.presses if p[0] == "A" and p[1] == "menu"] == []
+
+
+class SilentPcClient(PcClient):
+    """A PC whose boot line never matches (another hack's wording, or a different name)."""
+
+    def _sync(self):
+        super()._sync()
+        t = TEXT - EWRAM[0]
+        self.ew[t:t + 0x40] = b"\xff" * 0x40
+
+
+def test_step_dialogue_without_pc_text_presses_a_once_then_only_b():
+    from pipeline.rom.discover import step_dialogue
+    c = SilentPcClient()
+    out = Found()
+    out.symbols["gSaveBlock2Ptr"] = sym(0x03000004)
+    out.symbols["sb2.playerName"] = sym(0, 8)
+    assert step_dialogue(c, lambda q: "", out) is False
+    keys = [k for k, _ in c.presses]
+    assert keys[0] == "A" and keys.count("A") == 1 and set(keys[1:]) == {"B"}
+    assert "booted up the PC" in out.pending["dialogue"]
+    assert "sMenu" not in out.symbols

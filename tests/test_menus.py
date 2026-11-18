@@ -152,6 +152,7 @@ class Game:
                 self.screen, self.pcur = "party", 0
             elif t[self.cur] == "BAG":
                 self.screen = "bag"
+                self.sort_on_open()
             else:
                 self.bad.append(t[self.cur])
 
@@ -194,6 +195,7 @@ class Game:
                 self.sub_ids, self.sub_level, self.cur = ([4, 5, 6] if held else [4, 6]), 2, 0
             elif t == "GIVE":
                 self.screen, self.gives, self.pocket, self.bcur = "bag", True, 1, 0
+                self.sort_on_open()
             elif t == "TAKE":
                 self.party[self.pcur]["held"] = 0
                 self.screen, self.msg = "party", "Received the item."
@@ -201,6 +203,11 @@ class Game:
                 self.on_sub("B")
             else:
                 self.bad.append(t)
+
+    def sort_on_open(self):
+        """The game sorts the TM/HM and Berries pockets by id in RAM when the bag opens (item_menu.c
+        UpdatePocketItemList); pocket 1 stands in for them."""
+        self.bag.get(1, []).sort()
 
     def on_bag(self, k):
         n = len(self.bag.get(self.pocket, []))
@@ -400,6 +407,29 @@ def test_bridge_timeout_mid_goal_backs_out_and_says_what_state_the_game_may_be_i
     assert r2["reason"] == "bridge_error" and "still does not answer" in r2["hint"] and g2.screen == "sub"
 
 
+def test_give_item_reads_the_row_after_the_bag_sorts_the_pocket():
+    berries = {4: {"id": 4, "name": "Pecha Berry", "pocket": "Poké Balls"}, 5: {"id": 5, "name": "Oran Berry", "pocket": "Poké Balls"}}
+    g = Game(held=(0, 0), bag={0: [], 1: [5, 4]})           # RAM order [Oran, Pecha]; GIVE opens it sorted [Pecha, Oran]
+    ex = make_exec(g)
+    ex._items_cache = {**ITEMS, **berries}
+    ex._read_bag = lambda: {"Items": [], "Poké Balls": [{"id": i, "name": berries[i]["name"], "qty": 1} for i in g.bag[1]]}
+    r = ex.give_item(1, "Oran Berry")
+    assert r["status"] == "done" and g.party[0]["held"] == 5 and g.bad == []
+
+
+def test_give_item_refuses_when_the_row_under_the_cursor_is_not_the_item():
+    """bag_to_item re-reads the pocket after moving the cursor: a pocket that changed under it (here the rows swap
+    once the cursor leaves row 0) is menu_desync, and no A is pressed in the bag."""
+    g = Game(held=(0, 0))                                   # Items pocket [Potion, Antidote]; give the Antidote
+    ex = make_exec(g)
+    ex._read_bag = lambda: {"Items": [{"id": i, "name": ITEMS[i]["name"], "qty": 1}
+                                      for i in (g.bag[0] if g.bcur == 0 else g.bag[0][::-1])], "Poké Balls": []}
+    r = ex.give_item(1, "Antidote")
+    assert r["status"] == "interrupted" and r["reason"] == "menu_desync" and "not item 2" in r["hint"]
+    assert g.party[0]["held"] == 0 and g.screen == "over" and g.bad == []
+    assert [k for k, s in g.log if s == "bag"].count("A") == 0
+
+
 def test_give_item_refusals_press_nothing():
     g = Game(held=(0, 0), bag={0: [1], 1: []})
     ex = make_exec(g)
@@ -458,3 +488,11 @@ def test_item_menu_entries_are_cached_and_re_verified_cheaply():
     assert d.context_entries() == ["USE", "GIVE", "TOSS", "CANCEL"] and len(scans) == 1
     g.ew[buf - EW:buf - EW + 4] = bytes((2, 0, 1, 3))
     assert d.context_entries() == ["GIVE", "USE", "TOSS", "CANCEL"] and len(scans) == 2
+
+
+def test_bag_to_reaches_an_item_late_in_a_full_pocket():
+    g = Game(bag={0: [1] * 80, 1: [3]})                 # the Seaglass Items pocket holds 80 slots
+    g.screen = "bag"
+    g.sync()
+    MenuDriver(g, make_profile(), make_rom()).bag_to(0, 70, "find item 70")
+    assert g.bcur == 70

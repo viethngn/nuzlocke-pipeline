@@ -269,10 +269,12 @@ class _Regions:
         return f"{self.src.key}:{idx}"
 
 
-def _dismount_over_bridge(r: "_Regions", start: tuple[int, int], li: int) -> bool:
+def _dismount_over_bridge(r: "_Regions", start: tuple[int, int], li: int, ends: tuple[int, ...] = (0, 3)) -> bool:
     """A surfer stepping from the water onto an elevation-15 tile (a bridge) stays surfing at the water's elevation, so he
     reaches the land region only if, over its 15 tiles, he meets elevation-3 land (CanStopSurfing lets him off there) or a
-    0 tile (it resets his elevation). Else the region (e.g. a bridge end at 4) is not reached from this tile."""
+    0 tile (it resets his elevation). Else the region (e.g. a bridge end at 4) is not reached from this tile.
+    With ends=(3,) it answers the walker's side: a 15 tile keeps the elevation he came with, so Surf is offered from it
+    only if its run of 15 tiles touches elevation-3 land."""
     seen, todo = {start}, [start]
     while todo:
         x, y = todo.pop()
@@ -281,7 +283,7 @@ def _dismount_over_bridge(r: "_Regions", start: tuple[int, int], li: int) -> boo
             if t in seen or r.label.get(t) != li:
                 continue
             elev = r.world.tile(*t)[2]
-            if elev in (0, 3):
+            if elev in ends:
                 return True
             if elev == 15:
                 seen.add(t)
@@ -432,7 +434,7 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
                     continue
                 if B.directionally_blocked(r.beh(x, y), r.beh(*b), bname):
                     continue
-                if elev != 0:
+                if elev == 3 or (elev == 15 and _dismount_over_bridge(r, (x, y), li, (3,))):
                     edges.add(nid(li), nid(lb), "gate", "surf", (x, y), s.key)
                 if r.step_ok(b, _OPP[bname]) and (elev != 15 or _dismount_over_bridge(r, (x, y), li)):
                     edges.add(nid(lb), nid(li), "gate", None, b, s.key)

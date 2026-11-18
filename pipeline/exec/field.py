@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 
-from pipeline.exec.navigator import _DIRS, plan_path
+from pipeline.exec.navigator import _DIRS, OPP, plan_path
 from pipeline.exec.result import goal_result
 from pipeline.world import behaviors as B
 
@@ -20,7 +20,6 @@ SURFING_FLAG = 1 << 3                       # PLAYER_AVATAR_FLAG_SURFING (gPlaye
 HEAL_PROMPT = re.compile(r"\brest\b|\brestore\b|\bheal\b", re.I)
 TILE_CANDIDATES = 12
 PACE_STEPS = 20
-OPP = {"up": "down", "down": "up", "left": "right", "right": "left"}
 
 
 def party_hp(state) -> list[dict]:
@@ -225,6 +224,19 @@ class FieldMixin:
             st = self._state()
             if st.mode == "dialogue":
                 return res("interrupted", end["reason"], st, end.get("hint"))
+        # the Center revives fainted mons too (deaths are tracked by the rules engine), so full HP and no status for all
+        party = st.party or []
+        readable = [m for m in party if hasattr(m, "hp")]
+        hurt = [m for m in readable if not getattr(m, "is_egg", False)
+                and (m.hp != m.max_hp or getattr(m, "status", 0))]
+        if hurt:
+            return res("failed", "not_healed", st,
+                       "the nurse dialogue ended but these are not healed: "
+                       + ", ".join(f"{getattr(m, 'nickname', '') or m.species} {m.hp}/{m.max_hp}" for m in hurt)
+                       + ". Check the prompt with get_state before calling heal_at_center again.")
+        if not readable or len(readable) != len(party):
+            return res("done", "healed_unverified", st,
+                       "the nurse dialogue ended but some party slots could not be read, so the heal is not confirmed")
         return res("done", "healed", st, a.get("hint"), healed=True)
 
     def _nurse_spot(self, world, s, nurse) -> tuple[tuple[int, int], str] | None:

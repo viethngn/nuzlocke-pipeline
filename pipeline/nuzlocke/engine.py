@@ -6,16 +6,19 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-from pipeline.nuzlocke.families import families as build_families
+from pipeline.nuzlocke.families import families as build_families, shedinja_species
 from pipeline.nuzlocke.ledger import RunLedger
 from pipeline.nuzlocke.rules import Rules, level_cap
 from pipeline.run import context
+from pipeline.run.events import EventLog
 
 PLAY_TOOLS = ("walk_to", "travel_to", "interact", "advance_dialog", "press_buttons", "choose",
               "battle_turn", "catch", "learn_move", "answer_prompt", "find_encounter", "heal_at_center",
               "party_order", "give_item", "take_item", "use_item", "use_repel", "fish",
               "pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench", "nickname", "buy", "sell", "grind")
 PC_TOOLS = ("pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench")
+UNREAD = "rule_check_failed: the party could not be read; nothing was pressed"
+BOX_UNREAD = "rule_check_failed: that box slot could not be read; nothing was pressed"
 BATTLE_TOOLS = ("battle_turn", "catch", "learn_move", "answer_prompt")
 CATCHABLE = ("counts", "shiny", "no_area")
 # battle layer outcome (pipeline/battle/actor.py _outcome) -> encounter_end outcome
@@ -57,6 +60,7 @@ class RulesEngine:
         species = _load(self.extracted_dir / "species.json") or {}
         self.species = {int(k): v for k, v in species.items()}
         self.families = self._families()
+        self.shed = shedinja_species(self.species)
         self._ledger: RunLedger | None = None
         self._whiteout_open = False
         self.pc_reader = None          # () -> read_storage's result; the PC rules read the boxes through it
@@ -87,17 +91,8 @@ class RulesEngine:
     @property
     def ledger(self) -> RunLedger:
         if self._ledger is None:
-            events = []
-            f = self.run_dir / "events.jsonl"
-            if f.exists():
-                for ln in f.read_text(encoding="utf-8", errors="replace").splitlines():
-                    try:
-                        e = json.loads(ln)
-                    except ValueError:
-                        continue
-                    if isinstance(e, dict):
-                        events.append(e)
-            self._ledger = RunLedger.from_events(events, self.area_of, self.families)
+            events = EventLog(self.run_dir / "events.jsonl")._events()
+            self._ledger = RunLedger.from_events(events, self.area_of, self.families, self.shed)
         return self._ledger
 
     def _badges_plausible(self, before, after) -> bool:
@@ -166,7 +161,7 @@ class RulesEngine:
             led.apply({"id": eid, "type": type_, "data": data})
             return eid
         # the method of the call that started this battle, when its battle_start was applied; else unknown (every slot)
-        method = (self._battle_method if led.battle_kind is not None else None) or "unknown"
+        method = (self._battle_method if led.battle_open else None) or "unknown"
         self._judge_encounter("catch", args, {"kind": "wild"}, None, state, put, {}, method=method)
         return led.open_encounter or (no + "the encounter could not be judged; nothing was pressed")
 
@@ -181,11 +176,18 @@ class RulesEngine:
             return f"rule_blocked: {args.get('item')} is banned by this run's rules (banned_items)"
         if tool == "use_repel" and self.rules.repel_manipulation == "forbidden":
             return "rule_blocked: repel_manipulation is forbidden in this run's rules"
+        if tool in PC_TOOLS + ("use_item", "give_item", "take_item"):
+            # fail closed: an unread party (or a slot that failed its checksum) never lets a rule check pass
+            slot, party = args.get("slot"), getattr(state, "party", None) or []
+            if state is None or (tool not in ("pc_withdraw", "unbench", "pc_move")       # their slots are box slots
+                                 and isinstance(slot, int) and not isinstance(slot, bool) and 1 <= slot <= len(party)
+                                 and not hasattr(party[slot - 1], "personality")):
+                return UNREAD
         if tool == "use_item" and state is not None:
             slot, party = args.get("slot"), getattr(state, "party", None) or []
             if isinstance(slot, int) and 1 <= slot <= len(party):
                 m = party[slot - 1]
-                if getattr(m, "personality", None) in led.dead or getattr(m, "hp", 1) <= 0:
+                if led.key(m) in led.dead or getattr(m, "hp", 1) <= 0:
                     return (f"rule_blocked: {self._name(m)} is dead (fainted means dead in a Nuzlocke); no item, a "
                             "Revive included, is used on it")
                 if getattr(m, "is_egg", False):
@@ -206,7 +208,7 @@ class RulesEngine:
             slot, party = args.get("slot"), getattr(state, "party", None) or []
             if isinstance(slot, int) and 1 <= slot <= len(party):
                 m = party[slot - 1]
-                if getattr(m, "personality", None) in led.dead:
+                if led.key(m) in led.dead:
                     return f"rule_blocked: {self._name(m)} is dead; items are not given to or taken from a fallen Pokémon"
         if tool == "grind" and self.rules.first_per_area and state is not None:
             map_ = [state.map_group, state.map_num]
@@ -247,7 +249,9 @@ class RulesEngine:
             led.apply({"id": eid, "type": type_, "data": data})
             return eid
 
+        in_battle = lambda s: s is not None and getattr(s, "mode", None) == "battle"  # noqa: E731
         had_battle_end = False
+        late_end = False        # a late battle_end found by a call that began out of battle: that battle ended before it
         for ev in events or []:
             t, d = ev.get("type"), ev.get("data") or {}
             if t == "catch" and rules.nicknames_required and d.get("personality") is not None and not d.get("nickname"):
@@ -256,17 +260,24 @@ class RulesEngine:
                     state=after)
             if t == "battle_start":
                 self._battle_method = self._method(tool, args)
+                led.apply(ev)       # first, as a re-fold of the file does: the encounter written below follows it
                 self._on_battle_start(tool, args, d, before, after, put, res)
-            elif t == "battle_end":
+                continue
+            if t == "battle_end":
+                if not in_battle(after):    # in a battle, the live kind and foe are the next battle's, not this one's
+                    self._judge_late(tool, args, before, after, put)     # last chance before the battle closes
                 self._battle_method = None
                 had_battle_end = True
+                late_end = bool(d.get("late")) and getattr(before, "mode", None) in ("overworld", "dialogue")
                 self._on_battle_end(d, before, after, put)
             led.apply(ev)
+        self._judge_late(tool, args, before, after, put)
 
-        in_battle = lambda s: s is not None and getattr(s, "mode", None) == "battle"  # noqa: E731
-        if (not had_battle_end and not in_battle(before) and not in_battle(after) and led.open_encounter is None
+        # a battle that ended in this call: only a Shedinja-type copy from an evolution can be new (a catch has its own path)
+        shed_only = had_battle_end and not late_end
+        if ((shed_only or not in_battle(before)) and not in_battle(after) and led.open_encounter is None
                 and tool not in PC_TOOLS):          # a Pokémon taken out of a box is not a gift
-            self._on_gifts(before, after, put)
+            self._on_gifts(before, after, put, only=self.shed if shed_only else None)
 
         # deaths, white-out, run end
         party = _mons(after)
@@ -276,8 +287,8 @@ class RulesEngine:
         # a battle that ended in this call: a mon that was at 0 HP when the call began may already be healed
         pool = party + (_mons(before) if had_battle_end else [])
         for m in pool:
-            if m.hp <= 0 and m.personality not in led.dead and not getattr(m, "is_egg", False):
-                cause_event = led.faints.get(m.personality)      # applied above: this call's faints and earlier ones
+            if m.hp <= 0 and led.key(m) not in led.dead and not getattr(m, "is_egg", False):
+                cause_event = led.faints.get(led.key(m))     # applied above: this call's faints and earlier ones
                 if cause_event is None and getattr(after, "mode", None) not in ("overworld", "dialogue") and not (
                         had_battle_end or lost_battle or led.run_over or (whole and not any(x.hp > 0 for x in party))):
                     continue          # the battle goes on and the "fainted!" page is still to come: the death follows the faint
@@ -299,7 +310,7 @@ class RulesEngine:
             put("whiteout", {"why": why}, state=after)
             if rules.whiteout == "run_ends" and not led.run_over:
                 self._end_run(put, f"white-out: {why}")
-        owned = {m.personality for m in party} | set(led.party_mons)
+        owned = {led.key(m) for m in party} | set(led.party_mons)
         if whole and owned and not led.run_over and all(p in led.dead for p in owned):
             self._end_run(put, "all party Pokémon dead")
 
@@ -385,7 +396,8 @@ class RulesEngine:
         return hits[0] if len(hits) == 1 else None
 
     def _is_dead(self, m) -> bool:
-        return getattr(m, "personality", None) in self.ledger.dead or getattr(m, "hp", 1) <= 0
+        hp = getattr(m, "hp", 1)          # a boxed Pokemon of an unknown species has HP None: not a death
+        return self.ledger.key(m) in self.ledger.dead or (hp is not None and hp <= 0)
 
     def _pc_check(self, tool, args, state) -> str | None:
         """The PC's Nuzlocke rules, before any press. Anything the executor refuses on its own (bad slot, bad box,
@@ -414,7 +426,7 @@ class RulesEngine:
             return b, None
 
         def last_living(m):
-            living = [x for x in party if hasattr(x, "personality") and x.hp > 0 and x.personality not in led.dead
+            living = [x for x in party if hasattr(x, "personality") and x.hp > 0 and led.key(x) not in led.dead
                       and not getattr(x, "is_egg", False)]
             return len(living) == 1 and living[0] is m
 
@@ -452,29 +464,37 @@ class RulesEngine:
             return None
         if tool in ("pc_withdraw", "unbench"):
             b, m = box_mon(args.get("box"), args.get("box_slot"))
-            if m is None or not hasattr(m, "personality"):
+            if m is None:
                 return None
+            if not hasattr(m, "personality"):
+                return BOX_UNREAD
             if b == g:
                 return f"rule_blocked: nothing leaves the graveyard box ({gname}): {self._name(m)} stays buried"
-            if m.personality in led.dead:
+            if self._is_dead(m):
                 return f"rule_blocked: {self._name(m)} is dead; a fallen Pokémon is not withdrawn"
-            if tool == "unbench":
-                cap = self.cap(self._badges(state))
-                if cap is None and self.rules.level_cap_enabled:
-                    return ("cap_unknown: the rules have level caps on but the current cap could not be read: "
-                            f"{self._name(m)} stays benched")
-                if cap is not None and m.level > cap:
-                    return (f"rule_blocked: {self._name(m)} is Lv. {m.level}, still over the level cap {cap}: it stays "
-                            "benched until the cap rises")
+            cap = self.cap(self._badges(state))
+            stays = "stays benched" if tool == "unbench" else "stays in the box"
+            # an unread cap blocks unbench only: a failed badge read must not block withdrawing an ordinary Pokémon
+            if tool == "unbench" and cap is None and self.rules.level_cap_enabled:
+                return ("cap_unknown: the rules have level caps on but the current cap could not be read: "
+                        f"{self._name(m)} stays benched")
+            if cap is not None and m.level is None:
+                return (f"cap_unknown: {self._name(m)}'s level could not be worked out (no species record): "
+                        f"it {stays}")
+            if cap is not None and m.level > cap:
+                return (f"rule_blocked: {self._name(m)} is Lv. {m.level}, still over the level cap {cap}: it {stays} "
+                        "until the cap rises")
             return None
         # pc_move
         fb, m = box_mon(args.get("from_box"), args.get("from_slot"))
         tb = self._box_of(st, args.get("to_box"))
-        if m is None or not hasattr(m, "personality") or tb is None:
+        if m is None or tb is None:
             return None
+        if not hasattr(m, "personality"):
+            return BOX_UNREAD
         if fb == g:
             return f"rule_blocked: nothing leaves the graveyard box ({gname}): {self._name(m)} stays buried"
-        dead = m.personality in led.dead
+        dead = self._is_dead(m)
         if tb == g and not dead:
             return f"rule_blocked: {gname} is the graveyard box and takes the dead only; {self._name(m)} is alive"
         if dead and tb != g:
@@ -500,10 +520,26 @@ class RulesEngine:
     def _on_battle_start(self, tool, args, d, before, after, put, res) -> None:
         led = self.ledger
         for m in _mons(after):
-            if m.personality in led.dead and m.hp > 0:
+            if led.key(m) in led.dead and m.hp > 0:
                 put("rule_note", {"note": "dead_pokemon_used", "personality": m.personality,
                                   "species": m.species}, state=after)
         self._judge_encounter(tool, args, d, before, after, put, res)
+
+    def _judge_late(self, tool, args, before, after, put) -> None:
+        """An open battle with no encounter yet (its kind or its foe was unread at battle_start) is judged at the first
+        call that reads both, up to its battle_end. A kind that stays unread never uses the area (catch fails closed)."""
+        led = self.ledger
+        if not led.battle_open or led.open_encounter is not None or led.battle_kind not in (None, "wild") \
+                or getattr(after, "map_group", None) is None or getattr(after, "map_num", None) is None:
+            return
+        kind = led.battle_kind
+        if kind is None and self.battle_kind_reader is not None:
+            try:
+                kind = self.battle_kind_reader()      # gBattleTypeFlags keeps this battle's value until the next one
+            except Exception:  # noqa: BLE001 - unreadable: stays unjudged
+                kind = None
+        if kind == "wild":
+            self._judge_encounter(tool, args, {"kind": "wild"}, before, after, put, {}, method=self._battle_method or "unknown")
 
     def _slot_used(self, map_, method: str) -> bool:
         """Whether the ledger has used the encounter slot `method` on `map_` (its area, or its own map)."""
@@ -529,10 +565,7 @@ class RulesEngine:
         led = self.ledger
         src = after if getattr(after, "enemy_party", None) else before
         enemy = list(getattr(src, "enemy_party", None) or [])
-        kind = d.get("kind")
-        if kind is None:
-            kind = "trainer" if d.get("trainer") or len(enemy) > 1 else "wild"
-        if kind != "wild" or not enemy:
+        if d.get("kind") != "wild" or not enemy:     # an unread kind is never guessed: _judge_late reads it later
             return
         e = enemy[0]
         map_ = [after.map_group, after.map_num] if after is not None else None
@@ -572,9 +605,18 @@ class RulesEngine:
     def _on_battle_end(self, d, before, after, put) -> None:
         led = self.ledger
         oe = led.open_encounter
+        outcome = OUTCOMES.get(d.get("outcome"), "unknown")   # an unmapped outcome is never guessed
+        if outcome == "caught" and (oe or {}).get("verdict") not in CATCHABLE:
+            # only the `catch` tool refuses; a ball thrown through press_buttons is logged as against the rules
+            src = before if getattr(before, "enemy_party", None) else after
+            foe = (getattr(src, "enemy_party", None) or [None])[0]
+            put("rule_note", {"note": "illegal_catch", "verdict": oe["verdict"] if oe else "unjudged",
+                              "encounter": oe["id"] if oe else None,
+                              "species": oe["species"] if oe else getattr(foe, "species", None),
+                              "personality": oe.get("personality") if oe else getattr(foe, "personality", None)},
+                state=after)
         if not oe:
             return
-        outcome = OUTCOMES.get(d.get("outcome"), "ran")
         put("encounter_end", {"encounter": oe["id"], "outcome": outcome}, state=after)
         if outcome == "caught":
             # evidence for the cast: a full party sends the catch to the PC. None = the party was not fully readable
@@ -586,19 +628,19 @@ class RulesEngine:
                           "personality": pers, "nickname": None, "level": oe["level"], "in_party": in_party},
                 state=after, shot=True, milestone="catch")
 
-    def _on_gifts(self, before, after, put) -> None:
+    def _on_gifts(self, before, after, put, only=None) -> None:
         if before is None or after is None:
             return
         led = self.ledger
-        have = {m.personality for m in _mons(before)}
+        have = {led.key(m) for m in _mons(before)}
         starter = not have
         map_ = [after.map_group, after.map_num]
         area = self.area_of(map_)
         for m in _mons(after):
-            if m.personality in have or m.personality in led.party_mons:
+            if led.key(m) in have or led.key(m) in led.party_mons or (only is not None and m.species not in only):
                 continue
             fam = self.families.get(m.species, m.species)
-            key = None if area is None else (f"{area}:static" if self.rules.separate_fishing_surf else area)
+            key = None if area is None else self.area_key(map_, "static")
             if starter:
                 counts, why = False, "starter"
                 starter = False
@@ -606,7 +648,7 @@ class RulesEngine:
                 counts, why = False, "static_and_gift_count is off"
             elif area is None:
                 counts, why = False, "no area"
-            elif key in led.areas_used:
+            elif self._slot_used(map_, "static"):
                 counts, why = False, "area already used"
             else:
                 counts, why = True, "gift uses the area's encounter"

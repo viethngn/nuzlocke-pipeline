@@ -6,6 +6,7 @@ from pipeline.rom.charmap import encode_text
 from pipeline.rom.profile import Profile, ProfileError, Symbol
 from pipeline.state.reader import check_rom, read_state
 from tests.helpers.mon_builder import build_party_mon
+from tests.test_nuzlocke_engine import Sink, env, make_engine, st as est  # noqa: F401
 
 SB1, SB2 = 0x02025000, 0x02028000
 OVER, BATTLE = 0x08001001, 0x08002001
@@ -228,3 +229,23 @@ def test_no_badges():
 def test_badges_money_none_without_profile_symbols():
     st = read_state(Fake(), make_profile())
     assert st.badges is None and st.money is None and st.flag(1) is False
+
+
+def _far_badge_state(badge_flags):
+    p = make_profile(symbols=_flag_profile().symbols, mechanics={"badge_flags": badge_flags})
+    return read_state(_flag_fake({2151, 2152}), p)
+
+
+def test_badge_flag_past_the_bytes_read_makes_badges_unknown():
+    # flag 2400 lies in byte 300, past the 300 bytes read: unknown, never "not owned"
+    assert _far_badge_state([2151, 2152, 2400]).badges is None
+    assert _far_badge_state([2151, 2152, 2153]).badges == [1, 2]       # in range: unchanged
+
+
+def test_engine_with_badges_past_the_read_gives_unknown_cap(env):  # noqa: F811
+    after = est()
+    after.badges = _far_badge_state([2151, 2400]).badges
+    eng, s = make_engine(env), Sink()
+    r = eng.after("walk_to", {}, {}, est(), after, [], s)
+    assert eng._badges(after) is None and eng.cap(eng._badges(after)) is None
+    assert not s.of("badge") and r.get("cap") is None

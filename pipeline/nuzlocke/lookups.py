@@ -11,6 +11,7 @@ import difflib
 import json
 from pathlib import Path
 
+from pipeline.battle.state import decode_status
 from pipeline.nuzlocke.families import families as build_families
 from pipeline.nuzlocke.rules import Rules
 from pipeline.nuzlocke.rules import level_cap as _level_cap
@@ -525,7 +526,7 @@ def find_item(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
                  "hidden": [], "gifts": []}
     dst = {"shop": "shops", "item_ball": "item_balls", "hidden_item": "hidden", "gift_item": "gifts"}
     for s in it.get("sources") or []:
-        row = {k: s.get(k) for k in ("area_id", "map_name", "x", "y", "segment", "flag", "condition", "badge")
+        row = {k: s.get(k) for k in ("area_id", "map_name", "x", "y", "segment", "flag", "condition", "badge", "quantity")
                if s.get(k) is not None}
         if "area_id" in row:
             row["area_name"] = (ex.areas.get(row["area_id"]) or {}).get("name")
@@ -552,9 +553,9 @@ def _ball_rule(it, gen: int) -> dict | None:
         "Net Ball": ("target is Bug or Water type", CatchContext(target_types=["Bug"])),
         "Dusk Ball": ("night or in a cave", CatchContext(is_night=True)),
         "Quick Ball": ("first turn of the battle", CatchContext(turn=1)),
-        "Repeat Ball": ("family already caught", CatchContext(family_caught=True)),
+        "Repeat Ball": ("this species already caught", CatchContext(family_caught=True)),
         "Dive Ball": ("surfing or fishing", CatchContext(surfing_or_fishing=True)),
-        "Lure Ball": ("fishing", CatchContext(surfing_or_fishing=True)),
+        "Lure Ball": ("fishing", CatchContext(fishing=True)),
         "Nest Ball": ("low-level target (level 10: bonus)", CatchContext(target_level=10)),
         "Level Ball": ("your lead is 2x/4x/8x the target's level", CatchContext(player_level=100, target_level=10)),
         "Timer Ball": ("later turns (turn 10)", CatchContext(turn=10)),
@@ -617,13 +618,12 @@ NO_EMULATOR = {"error": "no emulator"}
 
 
 def status_name(status: int) -> str | None:
-    """Gen 3 STATUS1 bitfield: sleep is a 3-bit counter, the rest are single bits."""
-    if status & 7:
-        return "sleep"
-    for bit, name in ((0x80, "bad poison"), (0x08, "poison"), (0x10, "burn"), (0x20, "freeze"), (0x40, "paralysis")):
-        if status & bit:
-            return name
-    return None
+    """STATUS1 in words, decoded by the battle reader's one bit table (frostbite included)."""
+    return _STATUS_WORDS.get(decode_status(status)["name"])
+
+
+_STATUS_WORDS = {"slp": "sleep", "tox": "bad poison", "psn": "poison", "brn": "burn", "frz": "freeze",
+                 "par": "paralysis", "frb": "frostbite"}
 
 
 def _stages(d: dict) -> str:
@@ -757,7 +757,7 @@ def _move_row(tables, mid: int, pp: int | None, bonus: int = 0) -> dict:
     return row
 
 
-def _mon_view(ex, mon, ledger, rules, cap, state, tables, live: bool, detail: bool = True) -> dict:
+def _mon_view(ex, mon, ledger, rules, cap, state, tables, detail: bool = True) -> dict:
     from pipeline.battle.state import NATURES
     from pipeline.state.storage import exp_for_level
 
@@ -768,8 +768,7 @@ def _mon_view(ex, mon, ledger, rules, cap, state, tables, live: bool, detail: bo
                  "species_id": mon.species, "types": _types(rec), "level": mon.level or None}
     if mon.is_egg:
         out["egg"] = True
-    if live:
-        out.update(hp=mon.hp, max_hp=mon.max_hp, status=status_name(mon.status))
+    out.update(hp=mon.hp, max_hp=mon.max_hp, status=status_name(mon.status))
     out["nature"] = NATURES[mon.nature % 25]
     out["ability"] = _ability(rec, mon.ability_slot)
     held = ex.items.get(mon.held_item) if mon.held_item else None
@@ -783,8 +782,8 @@ def _mon_view(ex, mon, ledger, rules, cap, state, tables, live: bool, detail: bo
         out.update(exp=mon.exp, exp_to_next=nxt, stats=mon.stats or None, ivs=mon.ivs, evs=mon.evs, shiny=mon.shiny)
     standing: dict = {}
     if ledger is not None:
-        standing["dead"] = mon.personality in ledger.dead
-        got = ledger.party_mons.get(mon.personality)
+        standing["dead"] = ledger.key(mon) in ledger.dead
+        got = ledger.party_mons.get(ledger.key(mon))
         if got:
             area = got.get("area_key")
             standing["obtained"] = {"via": got.get("via"),
@@ -808,7 +807,7 @@ def team(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, tab
     if state is None or getattr(state, "party", None) is None:
         return dict(NO_EMULATOR)
     cap = _cap(ex, ledger, state, rules)
-    party = [dict(slot=i + 1, **_mon_view(ex, m, ledger, rules, cap, state, tables, live=True))
+    party = [dict(slot=i + 1, **_mon_view(ex, m, ledger, rules, cap, state, tables))
              for i, m in enumerate(state.party)]
     out: dict = {"party": party}
     _put_cap(out, cap, rules, state, ex)
@@ -857,7 +856,7 @@ def pc(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, box=N
     for i, b in enumerate(boxes):
         if pick is not None and i != pick:
             continue
-        mons = [dict(slot=m["slot"] + 1, **_mon_view(ex, m["mon"], ledger, rules, cap, state, tables, live=False,
+        mons = [dict(slot=m["slot"] + 1, **_mon_view(ex, m["mon"], ledger, rules, cap, state, tables,
                                                       detail=pick is not None)) for m in b["mons"]]
         out_boxes.append({"box": i + 1, "name": b["name"], "count": len(mons), "graveyard": i == grave,
                           "mons": mons})
@@ -886,7 +885,7 @@ def team_block(ex: Extracted, state, ledger=None) -> list | None:
             continue
         out.append({"nickname": m.nickname, "species": (ex.species.get(m.species) or {}).get("name"),
                     "level": m.level, "hp": m.hp, "max_hp": m.max_hp, "status": status_name(m.status),
-                    "dead": bool(ledger is not None and m.personality in ledger.dead)})
+                    "dead": bool(ledger is not None and ledger.key(m) in ledger.dead)})
     return out
 
 
