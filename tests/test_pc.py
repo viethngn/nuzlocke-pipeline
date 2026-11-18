@@ -67,12 +67,12 @@ def make_profile():
                    layouts={"PCStorage": lay, "Storage": {"boxes": BOXES, "per_box": 30, "mon_size": 80}})
 
 
-def pm(p, species=261, level=5, hp=20, name=None, dead=False):
-    return {"p": p, "sp": species, "lv": level, "hp": 0 if dead else hp, "nick": name or f"M{p}"}
+def pm(p, species=261, level=5, hp=20, name=None, dead=False, egg=False):
+    return {"p": p, "sp": species, "lv": level, "hp": 0 if dead else hp, "nick": name or f"M{p}", "egg": egg}
 
 
 class PcGame:
-    """screen: over | pcmenu | msg1 | msg2 | main | pss; sub (in pss): browse | menu | chooser | yesno."""
+    """screen: over | pcmenu | msg1 | msg2 | main | pss; sub (in pss): browse | menu | chooser | lastmsg | yesno."""
 
     def __init__(self, party, boxes=None, drop=()):
         self.ew, self.iw = bytearray(0x40000), bytearray(0x8000)
@@ -82,6 +82,7 @@ class PcGame:
         self.screen, self.sub, self.cur, self.area, self.pos = "over", None, 0, 0, 0
         self.menu, self.chooser = [], 0
         self.log, self.bad, self.entries, self.drop = [], [], [], list(drop)
+        self.kill_on_store = None                      # party index that faints the moment STORE is pressed (a race)
         self.sync()
 
     # -- RAM ---------------------------------------------------------------------------
@@ -241,7 +242,13 @@ class PcGame:
             self.entries.append(t)
             self.sub, self.menu = "browse", []
             if t == "STORE":
-                self.sub, self.chooser = "chooser", self.cur_box
+                if self.kill_on_store is not None:
+                    self.party[self.kill_on_store]["hp"] = 0
+                alive = [m for i, m in enumerate(self.party) if i != self.pos and m["hp"] > 0 and not m.get("egg")]
+                if not alive:                          # IsRemovingLastPartyMon: "That's your last POKéMON!"
+                    self.sub = "lastmsg"
+                else:
+                    self.sub = "chooser"               # curBox keeps its last value (sDepositBoxId), not cur_box
             elif t == "WITHDRAW":
                 mon = self.boxes[self.cur_box].pop(self.pos)
                 self.party.append(mon)
@@ -266,6 +273,10 @@ class PcGame:
             box[slot] = self.party.pop(self.pos)
             self.sub = "browse"
 
+    def pss_lastmsg(self, k):
+        if k in ("A", "B", "Up", "Down", "Left", "Right"):
+            self.sub = "browse"
+
     def pss_yesno(self, k):
         if k in ("Down", "Up"):
             self.cur = 1 if k == "Down" else 0
@@ -278,7 +289,7 @@ class PcGame:
     @staticmethod
     def _mon(m):
         return NS(personality=m["p"], species=m["sp"], level=m["lv"], hp=m["hp"], max_hp=20, nickname=m["nick"],
-                  is_egg=False, held_item=0, status=0)
+                  is_egg=m.get("egg", False), held_item=0, status=0)
 
     def storage_view(self):
         names = [f"BOX{i + 1}" for i in range(BOXES)]
@@ -365,6 +376,37 @@ def test_deposit_refuses_a_full_box_and_the_only_pokemon():
     assert make_exec(g).pc_deposit(2, 1)["reason"] == "box_full" and g.log == []
     g1 = PcGame([pm(100)])
     assert make_exec(g1).pc_deposit(1, 1)["reason"] == "last_pokemon" and g1.log == []
+
+
+@pytest.mark.parametrize("party", [[pm(100), pm(101, dead=True)], [pm(100), pm(101, egg=True)],
+                                   [pm(100), pm(101, dead=True), pm(102, egg=True)]])
+def test_deposit_and_bench_refuse_the_last_living_non_egg_before_pressing(party):
+    g = PcGame(party)
+    ex = make_exec(g)
+    for r in (ex.pc_deposit(1, 1), ex.bench(1, box=1)):
+        assert r["status"] == "failed" and r["reason"] == "last_pokemon"
+    assert g.log == [] and len(g.party) == len(party)
+
+
+def test_bury_of_the_dead_one_works_while_a_living_one_stays():
+    g = PcGame([pm(100), pm(101, dead=True)])
+    assert make_exec(g).bury(2)["status"] == "done" and [m["p"] for m in g.party] == [100]
+
+
+def test_bury_refused_when_the_others_are_dead_or_eggs():
+    g = PcGame([pm(100, dead=True), pm(101, dead=True), pm(102, egg=True)])
+    r = make_exec(g).bury(1)
+    assert r["reason"] == "last_pokemon" and g.log == []
+
+
+def test_a_last_pokemon_message_after_store_gets_b_never_a():
+    g = PcGame([pm(100), pm(101)])
+    g.kill_on_store = 1                                          # the game sees no other living member at STORE
+    r = make_exec(g).pc_deposit(1, 1)                           # the stale chooser value already equals box 1
+    assert r["status"] == "failed" and r["reason"] == "last_pokemon"
+    assert not [k for k, sc, sub in g.log if sub in ("lastmsg", "chooser") and k == "A"]
+    assert "B" in [k for k, sc, sub in g.log] and len(g.party) == 2 and all(not b for b in g.boxes)
+    assert g.screen == "over"
 
 
 def test_not_discovered_presses_nothing():
