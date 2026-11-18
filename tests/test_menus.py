@@ -417,6 +417,19 @@ def test_give_item_reads_the_row_after_the_bag_sorts_the_pocket():
     assert r["status"] == "done" and g.party[0]["held"] == 5 and g.bad == []
 
 
+def test_give_item_refuses_when_the_row_under_the_cursor_is_not_the_item():
+    """bag_to_item re-reads the pocket after moving the cursor: a pocket that changed under it (here the rows swap
+    once the cursor leaves row 0) is menu_desync, and no A is pressed in the bag."""
+    g = Game(held=(0, 0))                                   # Items pocket [Potion, Antidote]; give the Antidote
+    ex = make_exec(g)
+    ex._read_bag = lambda: {"Items": [{"id": i, "name": ITEMS[i]["name"], "qty": 1}
+                                      for i in (g.bag[0] if g.bcur == 0 else g.bag[0][::-1])], "Poké Balls": []}
+    r = ex.give_item(1, "Antidote")
+    assert r["status"] == "interrupted" and r["reason"] == "menu_desync" and "not item 2" in r["hint"]
+    assert g.party[0]["held"] == 0 and g.screen == "over" and g.bad == []
+    assert [k for k, s in g.log if s == "bag"].count("A") == 0
+
+
 def test_give_item_refusals_press_nothing():
     g = Game(held=(0, 0), bag={0: [1], 1: []})
     ex = make_exec(g)
