@@ -129,6 +129,15 @@ def cmd_recover(args: argparse.Namespace) -> int:
     return 0
 
 
+def _merge_table(old: dict | None, new: dict) -> dict:
+    if not old:
+        return new
+    merged = {**old, **new}
+    if isinstance(old.get("fields"), dict):
+        merged["fields"] = {**old["fields"], **(new.get("fields") or {})}
+    return merged
+
+
 def cmd_tables(args: argparse.Namespace) -> int:
     from pipeline.rom.profile import load_profile, save_profile
     from pipeline.rom.tables import RomTables, discover_tables
@@ -147,7 +156,8 @@ def cmd_tables(args: argparse.Namespace) -> int:
         return 0
     found = discover_tables(rom)
     missing = [n for n in ("species", "moves", "abilities", "items", "type_chart") if n not in found]
-    prof.rom_tables = {**prof.rom_tables, **found}
+    # keep what `extract` added to a table (items.fields, teachableLearnset, evidence) that a fresh find lacks
+    prof.rom_tables = {**prof.rom_tables, **{n: _merge_table(prof.rom_tables.get(n), t) for n, t in found.items()}}
     save_profile(prof)
     for name, t in found.items():
         named = f" ({t['named']} named)" if "named" in t else ""
@@ -201,7 +211,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("discover", help="guided live RAM discovery; writes the ROM profile")
     p.add_argument("rom_id")
-    p.add_argument("--layout", default="expansion", choices=["vanilla", "expansion"])
+    p.add_argument("--layout", default=None, choices=["vanilla", "expansion"])
     p.add_argument("--only", default=None,
                    help="comma list of steps: position,saveblock,location,saveblock2,party,"
                         "battle,map,objects,dialogue,bag,storage (default: all); plus battle_ram,battle_bag,trainer,"
