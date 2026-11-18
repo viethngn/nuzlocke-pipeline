@@ -249,6 +249,7 @@ class RulesEngine:
             return eid
 
         had_battle_end = False
+        late_end = False        # a late battle_end found by a call that began out of battle: that battle ended before it
         for ev in events or []:
             t, d = ev.get("type"), ev.get("data") or {}
             if t == "catch" and rules.nicknames_required and d.get("personality") is not None and not d.get("nickname"):
@@ -264,12 +265,13 @@ class RulesEngine:
                 self._judge_late(tool, args, before, after, put)     # last chance before the battle closes
                 self._battle_method = None
                 had_battle_end = True
+                late_end = bool(d.get("late")) and getattr(before, "mode", None) in ("overworld", "dialogue")
                 self._on_battle_end(d, before, after, put)
             led.apply(ev)
         self._judge_late(tool, args, before, after, put)
 
         in_battle = lambda s: s is not None and getattr(s, "mode", None) == "battle"  # noqa: E731
-        if (not had_battle_end and not in_battle(before) and not in_battle(after) and led.open_encounter is None
+        if ((not had_battle_end or late_end) and not in_battle(before) and not in_battle(after) and led.open_encounter is None
                 and tool not in PC_TOOLS):          # a Pokémon taken out of a box is not a gift
             self._on_gifts(before, after, put)
 

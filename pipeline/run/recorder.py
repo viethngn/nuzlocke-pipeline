@@ -659,11 +659,13 @@ class Recorder:
         field = ("overworld", "dialogue")
         if not (after.mode in field or (before.mode in field and after.mode == "battle")):
             return False
-        party = _mons(after)
+        # out of battle when the call began: the battle ended before it, so a mon gained during the call is no catch
+        end = before if before.mode in field else after
+        party = _mons(end)
         bd = self._battle_data or {}
         known = {m.get("personality") for m in bd.get("party") or []}
         # an unreadable slot (now, or at the start) may be alive or be the "new" mon: lost/caught need the whole party
-        whole = party_whole(after) and not bd.get("party_unreadable")
+        whole = party_whole(end) and not bd.get("party_unreadable")
         if whole and party and all(m.hp <= 0 for m in party):
             outcome = "lost"
         elif whole and any(m.personality not in known for m in party) and known:
