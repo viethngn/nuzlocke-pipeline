@@ -108,3 +108,59 @@ def test_blocked_edges_and_turn_cost():
     assert p == ["down", "right", "up"]
     p = plan_path(w, (0, 0), 0, (3, 3), [])
     assert sum(a != b for a, b in zip(p, p[1:])) == 1
+
+
+def _sea(land_elev=3, water_elev=1, extra_beh=None):
+    """Columns 0-3 water (elevation `water_elev`), 4-7 land (elevation `land_elev`)."""
+    beh = {(x, y): B.MB_OCEAN_WATER for x in range(4) for y in range(H)}
+    beh.update(extra_beh or {})
+    cells = {(x, y): (0, water_elev if x < 4 else land_elev) for x in range(W) for y in range(H)}
+    return make_world(cells, beh)
+
+
+def test_surfer_gets_ashore_onto_elevation_3():
+    """Surfing, the player stands at the water's elevation (1); the game lets him off only onto elevation-3 land."""
+    assert plan_path(_sea(), (2, 0), 1, (5, 0), [], swim=True) == ["right"] * 3
+    assert plan_path(_sea(land_elev=4), (2, 0), 1, (5, 0), [], swim=True) is None
+
+
+def test_ashore_the_surfer_walks_and_cannot_reenter_water():
+    assert plan_path(_sea(), (5, 0), 3, (2, 0), [], swim=False) is None
+    # water (3, 0) and (3, 5) joined only over the land column 4: landing ends the surf, so no way back on
+    cells = {(x, y): (0, 1 if x < 4 else 3) for x in range(W) for y in range(H)}
+    cells.update({(x, y): (1, 1) for x in range(3) for y in range(H)})
+    cells.update({(3, y): (1, 1) for y in range(1, H - 1)})
+    beh = {(x, y): B.MB_OCEAN_WATER for x in range(4) for y in range(H)}
+    w = make_world(cells, beh)
+    assert plan_path(w, (3, 0), 1, (4, 5), [], swim=True) == ["right"] + ["down"] * 5
+    assert plan_path(w, (3, 0), 1, (3, 5), [], swim=True) is None
+
+
+def test_surfer_passes_a_bridge_without_landing():
+    """Elevation 15 (a bridge) makes no elevation mismatch: the surfer goes on over it, still surfing."""
+    beh = {(x, 0): B.MB_OCEAN_WATER for x in range(W) if x != 3}
+    beh[(3, 0)] = B.MB_BRIDGE_OVER_OCEAN
+    cells = {(x, y): (0 if y == 0 else 1, 15 if x == 3 else 1) for x in range(W) for y in range(H)}
+    assert plan_path(make_world(cells, beh), (1, 0), 1, (5, 0), [], swim=True) == ["right"] * 4
+
+
+def test_current_is_one_way():
+    """A westward current pushes the surfer west: he can ride it west but not cross it east."""
+    beh = {(x, y): B.MB_OCEAN_WATER for x in range(W) for y in range(H)}
+    beh.update({(x, y): B.MB_WESTWARD_CURRENT for x in range(2, 6) for y in range(H)})
+    cells = {(x, y): (0, 1) for x in range(W) for y in range(H)}
+    w = make_world(cells, beh)
+    assert plan_path(w, (0, 2), 1, (7, 2), [], swim=True) is None
+    assert plan_path(w, (7, 2), 1, (0, 2), [], swim=True) == ["left"] * 7
+    # a calm lane through the current is taken going east
+    beh.update({(x, 4): B.MB_OCEAN_WATER for x in range(2, 6)})
+    p = plan_path(make_world(cells, beh), (0, 2), 1, (7, 2), [], swim=True)
+    assert p is not None and p.count("down") == 2 and p.count("up") == 2
+
+
+def test_current_into_a_wall_gives_control_back():
+    beh = {(x, y): B.MB_OCEAN_WATER for x in range(W) for y in range(H)}
+    beh[(3, 2)] = B.MB_WESTWARD_CURRENT
+    cells = {(x, y): (0, 1) for x in range(W) for y in range(H)}
+    cells[(2, 2)] = (1, 1)
+    assert plan_path(make_world(cells, beh), (3, 2), 1, (3, 0), [], swim=True) == ["up", "up"]

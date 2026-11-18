@@ -29,7 +29,8 @@ FIELD_GATES = tuple(GATE_MOVE)
 CLOSED_ALWAYS = {"dive": "dive not supported yet", "strength": "strength puzzles not supported yet"}
 PROMPT_WORDS = {"Surf": r"\bsurf\b", "Cut": r"\bcut\b", "Rock Smash": r"\brock\s*smash\b",
                 "Waterfall": r"\bwaterfall\b"}
-EDGE_COST = {"warp": 1.0, "connection": 1.0, "script_warp": 1.0, "ledge": 2.0, None: 0.5}
+# a current edge is a step inside the water (each current tile is its own node), free like a step in a region
+EDGE_COST = {"warp": 1.0, "connection": 1.0, "script_warp": 1.0, "ledge": 2.0, "current": 0.0, None: 0.5}
 GATE_COST = 3.0
 CROSS_CANDIDATES = 6
 OPP = {"up": "down", "down": "up", "left": "right", "right": "left"}
@@ -68,7 +69,7 @@ class GateView:
         if g.startswith("flag_clear:"):
             n = int(g.split(":")[1])
             return (True, None) if self.flag(n) else (False, f"story flag {n} not set yet (an NPC or object still blocks the way)")
-        if g == "ledge":
+        if g in ("ledge", "current"):
             return True, None
         move = GATE_MOVE.get(g)
         if move is None:
@@ -154,7 +155,7 @@ class Nav:
                     continue
                 if e["kind"] != "gate":
                     w = EDGE_COST[e["kind"]]
-                elif e["gate"] in (None, "ledge"):
+                elif e["gate"] in (None, "ledge", "current"):
                     w = EDGE_COST[e["gate"]]
                 else:
                     w = GATE_COST
@@ -165,10 +166,17 @@ class Nav:
                     heapq.heappush(heap, (nc, next(tie), e["to"]))
         return None
 
+    def check(self, edge: dict, gates: GateView) -> tuple[bool, str | None]:
+        """gates.check, plus: a non-Surf gate from land onto water would be walked into the sea (reach.py adds Surf)."""
+        if edge["kind"] == "gate" and edge["gate"] not in (None, "surf") \
+                and (self.nodes[edge["from"]]["kind"], self.nodes[edge["to"]]["kind"]) == ("land", "water"):
+            return False, "leads onto water: needs Surf after the obstacle, not supported yet"
+        return gates.check(edge)
+
     def plan(self, start: str, goals: set[str], gates: GateView) -> dict:
         """{legs, cost} or {no_path: True, closed: [...], reason}. `closed` names the gates that stand between
         the player and the goal (the cheapest route that would exist with every gate open)."""
-        r = self.search(start, goals, lambda e: gates.check(e)[0])
+        r = self.search(start, goals, lambda e: self.check(e, gates)[0])
         if r is not None:
             return {"cost": r[0], "edges": r[1]}
         free = self.search(start, goals, lambda e: True)
@@ -177,7 +185,7 @@ class Nav:
                     "reason": "no route in the world graph, even with every gate open"}
         closed = []
         for e in free[1]:
-            ok, why = gates.check(e)
+            ok, why = self.check(e, gates)
             if not ok:
                 closed.append({"gate": e["gate"], "map": e["map"], "at": e["at"], "why": why})
         return {"no_path": True, "closed": closed,
@@ -267,15 +275,9 @@ class TravelMixin:
             self._travel_nav = Nav.load(paths.rom_dir(self.profile.rom_id) / "extracted")
         return self._travel_nav
 
-    def _source_for(self, key: str, state, world) -> MapSource:
-        """MapSource of map `key`: from the live world when it is the current map, else from the ROM."""
-        from pipeline.state.reader import MAP_OFFSET
-
-        if state is not None and key == f"{state.map_group}.{state.map_num}":
-            md = world.map
-            grid = [world.grid[(y + MAP_OFFSET) * world.grid_width + x + MAP_OFFSET]
-                    for y in range(md.height) for x in range(md.width)]
-            return MapSource(key, md, grid)
+    def _source_for(self, key: str) -> MapSource:
+        """MapSource of map `key` from the ROM: the grid the world graph was built from, so region numbers match
+        the graph's node ids (the live grid differs once a script sets metatiles). walk_to still steps on the live grid."""
         from pipeline.rom.extract.maps import list_maps
         from pipeline.world.mapdata import MAP_HEADER_SIZE, decode_map_header, read_grid
 
@@ -286,12 +288,12 @@ class TravelMixin:
         return MapSource(key, md, read_grid(self.rom, md))
 
     def _regions(self, key: str, state=None, world=None):
-        """(label {(x, y): region idx}, node id fn) of a map, cached."""
+        """(label {(x, y): region idx}, node id fn) of a map, from the ROM grid, cached."""
         if self._region_cache is None:
             self._region_cache = {}
         if key not in self._region_cache:
             nav = self._nav()
-            self._region_cache[key] = map_regions(self._source_for(key, state, world), nav.obstacles, nav.ignore)
+            self._region_cache[key] = map_regions(self._source_for(key), nav.obstacles, nav.ignore)
         return self._region_cache[key]
 
     def _gate_view(self, state) -> GateView:
@@ -401,6 +403,10 @@ class TravelMixin:
             if plan_only:
                 return self._plan_only(res, nav, here, plan, s, world, avoid_grass, legs, grass)
             edge = plan["edges"][0]
+            for e in plan["edges"][1:]:        # one tile per current node: ride the whole run in one walk
+                if edge["gate"] != "current" or e["gate"] != "current" or e["map"] != edge["map"]:
+                    break
+                edge = e
             if last == (here, edge["to"], edge["at"][0], edge["at"][1], (s.x, s.y)):
                 return res("failed", "stuck", hint=f"made no progress on leg {_label_str(edge)}")
             last = (here, edge["to"], edge["at"][0], edge["at"][1], (s.x, s.y))
@@ -462,6 +468,9 @@ class TravelMixin:
 
         def done(r=None, reason="leg_done"):
             return r if r is not None else {"status": "done", "reason": reason, "steps": steps}
+
+        if edge["gate"] == "current":          # `at` is on the current itself: walk straight for the calm side
+            return self._cross(nav, edge, s, world, avoid_grass, grass, leg, steps)
 
         if (s.x, s.y) != at or edge["kind"] == "warp":
             r = self._walk(at[0], at[1], s, world, avoid_grass, grass, leg, swim)
@@ -585,7 +594,7 @@ class TravelMixin:
             return {"status": "done", "reason": "leg_done", "steps": steps}
         label, node_id = self._regions(key, s, world)
         at = tuple(edge["at"])
-        swim = nav.nodes[to_id]["kind"] == "water"
+        swim = nav.nodes[edge["from"]]["kind"] == "water"     # the player stands on the from side: surfing there
         cands = sorted((t for t, li in label.items() if node_id(li) == to_id),
                        key=lambda t: (abs(t[0] - at[0]) + abs(t[1] - at[1]), t[1], t[0]))[:CROSS_CANDIDATES]
         last = {"status": "failed", "reason": "unreachable", "steps": steps}
