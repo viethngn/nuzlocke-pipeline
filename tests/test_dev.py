@@ -164,3 +164,38 @@ def test_a_failed_verification_is_still_logged(session, monkeypatch):
     assert cli.cmd_dev(argparse.Namespace(rom_id="rom1", dev_cmd="set-money", amount=2)) == 1
     ev = json.loads((d / "events.jsonl").read_text().splitlines()[-1])
     assert ev["type"] == "cheat" and ev["data"]["verified"] is False and "verification failed" in ev["data"]["error"]
+
+
+def _cmd_dev_with_a_bridge_that_breaks_after_one_write(monkeypatch):
+    import argparse
+    from pipeline import cli
+    from pipeline.emu import client as emu
+    c = Client()
+    real_write = c.write
+
+    def write(a, b):
+        if c.writes:
+            raise emu.BridgeError("bridge closed")
+        real_write(a, b)
+    c.write = write
+    monkeypatch.setattr(emu, "EmuClient", lambda: c)
+    monkeypatch.setattr("pipeline.rom.profile.load_profile", lambda r: profile())
+    return c, cli.cmd_dev(argparse.Namespace(rom_id="rom1", dev_cmd="heal-party"))
+
+
+def test_a_bridge_error_after_a_write_is_still_logged(session, monkeypatch):
+    d = session("pipeline-tests", "active")
+    c, code = _cmd_dev_with_a_bridge_that_breaks_after_one_write(monkeypatch)
+    assert code != 0 and len(c.writes) == 1
+    evs = [json.loads(line) for line in (d / "events.jsonl").read_text().splitlines()]
+    cheats = [e for e in evs if e["type"] == "cheat"]
+    assert len(cheats) == 1
+    data = cheats[0]["data"]
+    assert data["what"] == "heal-party" and data["verified"] is False and data["maybe_written"] is True
+    assert data["error"] == "BridgeError: bridge closed"
+
+
+def test_a_real_run_still_refuses_with_no_write_and_no_event(session, monkeypatch):
+    d = session("main-story", "active")
+    c, code = _cmd_dev_with_a_bridge_that_breaks_after_one_write(monkeypatch)
+    assert code == 1 and c.writes == [] and not (d / "events.jsonl").exists()

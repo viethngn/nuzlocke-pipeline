@@ -96,12 +96,21 @@ def cmd_dev(args: argparse.Namespace) -> int:
     try:
         run = dev.require_test_run(args.rom_id)
         c, prof = EmuClient(), load_profile(args.rom_id)
-        if args.dev_cmd == "give-item":
-            out = dev.give_item(c, prof, dev.load_items(args.rom_id), args.item, args.qty)
-        elif args.dev_cmd == "set-money":
-            out = dev.set_money(c, prof, args.amount)
-        else:
-            out = dev.heal_party(c, prof)
+        try:
+            if args.dev_cmd == "give-item":
+                out = dev.give_item(c, prof, dev.load_items(args.rom_id), args.item, args.qty)
+            elif args.dev_cmd == "set-money":
+                out = dev.set_money(c, prof, args.amount)
+            else:
+                out = dev.heal_party(c, prof)
+        except dev.DevError:
+            raise
+        except Exception as e:      # e.g. a bridge failure after a write: the cheat may have landed, so log it
+            dev.log_cheat(run, args.dev_cmd, {
+                **{k: v for k, v in vars(args).items() if k in ("item", "qty", "amount")},
+                "verified": False, "error": f"{type(e).__name__}: {e}", "maybe_written": True})
+            print(f"failed: {type(e).__name__}: {e}")
+            return 1
         out["event"] = dev.log_cheat(run, args.dev_cmd, out)
     except dev.DevError as e:
         if e.data is not None:      # the write happened: it is still on record
