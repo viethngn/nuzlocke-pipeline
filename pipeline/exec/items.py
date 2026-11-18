@@ -187,15 +187,14 @@ class ItemsMixin:
         pidx = ((self.profile.layouts.get("Bag") or {}).get("pockets") or {}).get(pocket, {}).get("index")
         if pidx is None:
             return goal_result("failed", goal, "not_discovered", 0, s, f"the {pocket} pocket has no gBagPockets index")
-        index = next(i for i, r in enumerate(rows) if r["id"] == iid)
-        old = (self._item_table().get(mon.held_item) or {}).get("name") if mon.held_item else None
+        old =(self._item_table().get(mon.held_item) or {}).get("name") if mon.held_item else None
 
         def body(d, res):
             d.open_party()
             d.open_submenu(slot - 1)
             d.select_text("party_submenu", "ITEM", self._in_submenu(d, "SUMMARY"), "choose ITEM")
             d.select_text("party_submenu", "GIVE", lambda: d.screen() in ("bag", "field_bag"), "choose GIVE")
-            d.bag_to(pidx, index, f"find {name}")
+            d.bag_to_item(pidx, lambda: self._read_bag().get(pocket), iid, f"find {name}")
             d.tap("A", 40)                                  # the verified item: give it (or ask to swap)
             answered = False
             for i in range(FINISH_POLLS):
@@ -248,11 +247,10 @@ class ItemsMixin:
         pidx = ((self.profile.layouts.get("Bag") or {}).get("pockets") or {}).get(rec.get("pocket"), {}).get("index")
         if not isinstance(rows, list) or pidx is None:
             raise MenuError("not_discovered", f"the {rec.get('pocket')} pocket is not readable")
-        index = next(i for i, r in enumerate(rows) if r["id"] == rec["id"])
         d.open_start()
         d.select_text("start", "BAG", lambda: d.screen() in ("bag", "field_bag"), "open the bag")
         d.c.advance(90)
-        d.bag_to(pidx, index, f"find {name}")
+        d.bag_to_item(pidx, lambda: self._read_bag().get(rec.get("pocket")), rec["id"], f"find {name}")
         d.tap("A", 60)                                          # the verified item: opens its menu, selects nothing
         texts = d.context_entries()
         cur = d.sel_cursor()
@@ -319,7 +317,7 @@ class ItemsMixin:
         def body(d, res):
             self._open_item_menu(d, rec, name, f"use {name}")
             if tm:
-                self._tm_prompts(d, name)
+                self._tm_prompts(d, rec)
             if not d.wait(lambda: d.screen() == "party_menu", 10):
                 raise MenuError("menu_desync", f"USE did not open the party screen for {name}")
             d.c.advance(90)
@@ -356,15 +354,19 @@ class ItemsMixin:
 
         return self._menu_run(goal, s, body, item=name)
 
-    def _tm_prompts(self, d: MenuDriver, name: str) -> None:
+    def _tm_prompts(self, d: MenuDriver, rec: dict) -> None:
         """USE on a TM plays "Booted up a TM." / "It contained <move>." and asks "Teach <move> to a POKéMON?": A through the
-        plain texts, A on YES only for that question (cursor verified on YES), then the party screen comes up."""
+        plain texts, A on YES only for that question naming ``rec``'s move (cursor verified on YES), then the party screen."""
+        move = " ".join(str(rec.get("tm_move_name") or "").lower().split())
         for _ in range(12):
             if d.screen() == "party_menu":
                 return
             msg = d.message()
             if d.yes_no():
-                if "teach" not in msg or d.sel_cursor() != 0:
+                if "teach" not in msg or not move or move not in msg:
+                    d.tap("B", 60)              # another TM's move (or an unknown one) under the cursor: never YES
+                    raise MenuError("menu_desync", f"the TM question {msg!r} does not name {rec['name']}'s move {move!r}: pressed B")
+                if d.sel_cursor() != 0:
                     d.tap("B", 60)
                     raise MenuError("unexpected_prompt", f"a YES/NO that is not the TM question is open ({msg!r}): pressed B")
                 d.tap("A", 70)

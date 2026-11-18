@@ -347,7 +347,6 @@ class MartMixin:
         pidx = ((self.profile.layouts.get("Bag") or {}).get("pockets") or {}).get(rec.get("pocket"), {}).get("index")
         if not isinstance(rows, list) or pidx is None:
             return goal_result("failed", goal, "not_discovered", 0, s, f"the {rec.get('pocket')} pocket is not readable")
-        index = next(i for i, r in enumerate(rows) if r["id"] == rec["id"])
         money0 = s.money
 
         def body(d, res):
@@ -357,7 +356,7 @@ class MartMixin:
             if not d.wait(lambda: d.mart_screen() == "sell_bag", 30):
                 raise MenuError("menu_desync", "SELL did not open the bag in sell mode")
             d.c.advance(60)
-            d.bag_to(pidx, index, f"find {name}")
+            d.bag_to_item(pidx, lambda: self._read_bag().get(rec.get("pocket")), rec["id"], f"find {name}")
             d.pick_quantity(qty, f"sell {name}")
             offer = None
             for _ in range(6):

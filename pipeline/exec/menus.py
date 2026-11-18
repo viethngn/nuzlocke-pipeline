@@ -375,6 +375,22 @@ class MenuDriver:
                     raise MenuError("menu_desync", f"{what}: bag cursor stuck at {pos}", self.screen())
         raise MenuError("menu_desync", f"{what}: bag cursor never reached item {index}", self.screen())
 
+    def bag_to_item(self, pocket: int, rows, iid: int, what: str) -> None:
+        """``bag_to`` item ``iid`` with the bag screen open. Opening it sorts the TM/HM and Berries pockets by id and
+        compacts the others in place in the save block (item_menu.c UpdatePocketItemList), so ``rows()`` re-reads the
+        pocket now; then the row at scroll + cursor must be ``iid`` before the caller presses A."""
+        def read() -> list:
+            r = rows()
+            return r if isinstance(r, list) else []
+        index = next((i for i, r in enumerate(read()) if r["id"] == iid), None)
+        if index is None:
+            raise MenuError("menu_desync", f"{what}: item {iid} is not in the open bag's pocket; nothing chosen", self.screen())
+        self.bag_to(pocket, index, what)
+        r, pos = read(), self.bag_pos(pocket)[1]
+        if pos >= len(r) or r[pos]["id"] != iid:
+            got = r[pos].get("name") if pos < len(r) else None
+            raise MenuError("menu_desync", f"{what}: the cursor is on {got!r}, not item {iid}; nothing chosen", self.screen())
+
     # -- text ------------------------------------------------------------------------------
     def message(self) -> str:
         """The on-screen message (gStringVar4), flattened and lowercased; '' when the profile has none."""
