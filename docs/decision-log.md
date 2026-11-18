@@ -1551,3 +1551,27 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** third audit findings 6, 15 and 20, and two follow-ups the fixes turned up (check-log's cast, doctor's stale symbol).
 - **Cost if wrong / revisit when:** nothing was run live. Battle and exec code still find a party slot by the first matching personality; with Ninjask and Shedinja both in the party, `items._held`, `_mon_by` and `switch.py` could look at the wrong one. Cast moments from events with no species id (ko attacker, level-up in battle, move learned) go to the personality's first member. A Shedinja faint logged before this change replays under the plain personality.
 - **Refs:** pipeline/nuzlocke/ledger.py, engine.py, families.py, lookups.py; pipeline/run/cast.py, check_log.py, recorder.py, events.py, context.py; pipeline/battle/actor.py, hits.py, screen.py, state.py, preview.py, catch.py; pipeline/exec/mart.py, travel.py, grind.py, pc.py, menus.py; pipeline/rom/extract/story.py, onboard.py, sprites/, doctor.py, evo_methods.py, tables.py
+
+### D-137 · 2026-11-18 · Re-audit after the third audit: 23 more fixes
+- **By:** claude (the user asked: re-audit until nothing more needs fixing; one agent per finding, I review)
+- **Scope:** general, with pokeemerald-expansion facts
+- **Decision:** the re-audit found no breakage from D-134..D-136 in three of four areas, and 22 things to fix plus one follow-up. All are fixed.
+  - **Battle outcome needs evidence.** A wild battle (or one of unread kind) is `won` only on the KO text or the stale foe at 0 HP; otherwise `unknown`. "Wild X fled from battle!" (Teleport) is `foe_fled`; the player's "fled from" / "fled using" (Teleport, Smoke Ball, Run Away) is `ran`. Roar, Whirlwind, Dragon Tail and Circle Throw end a wild battle with no text (`BattleScript_RoarSuccessEndBattle`), so they come out `unknown`. Trainer battles are unchanged. An Egg never blocks `lost`.
+  - **A catch is only "Gotcha! X was caught!"** (`ball_caught`, used by the actor and the recorder). "X was caught in a Sticky Web!" matched the old test.
+  - **Evolution:** a learn-move question inside the scene names the evolving Pokémon from `_evo["personality"]`. An `allow` decision carries into the `learn_move` call that answers it, so the scene finishes with no second "evolution" stop; a cancel never carries.
+  - **A voluntary switch opens its turn only when committed** (or on `switch_unconfirmed`, where A was pressed). A trapped or desynced switch counts no turn.
+  - **Shedinja:** its arrival is logged when the evolution ends in the same call as `battle_end` (the gift path runs for `shed` species only in that case). The cast keys a faint by `target.species_id` and a KO by `attacker.species_id`. The recorder's `party_change` keys by `mon_key`.
+  - **Late judging:** at a `battle_end`, `_judge_late` runs only when the game is no longer in a battle; otherwise the live kind and foe are the next battle's. A gift tests its area through `_slot_used`, so a used `<area>:unknown` blocks it.
+  - **Events carry the guarded badge count as `segment`.** A `badge` event carries its own badge number; events before it in that call carry the old count.
+  - **PC deposit follows the game's rule** (`IsRemovingLastPartyMon`): another living, non-egg member must remain, whatever the stored one's HP. So `bury` is refused when every other member is dead or an Egg. The box chooser is proven open (its index follows an arrow) before A.
+  - **Discovery:** the mart step presses its second A only when the first did not already open the YES/NO price prompt (one held item on SELL, an important item on BUY skip the quantity window). A non-numeric Trainer ID answer counts as blank.
+  - **A badge flag past the bytes read makes `badges` unknown**, and the flags step records a size that covers the badge flags.
+  - **`nuz check-log [rom_id] run_id`:** a run id shared by several ROMs is refused without the ROM id.
+  - **`nuz dev`:** a cheat that fails after a write is still logged, with `verified: false` and `maybe_written: true`.
+  - **`nuz extract --only trainers` also runs `scripts`**, so trainers.json keeps its maps.
+  - **One status decoder:** `status_name` uses the battle decoder; frostbite shows as "frostbite".
+  - **The launcher terminates the mGBA it started** when its bridge never answers.
+  - **Lean:** one `DELTA`/`OPP` table, `_regions` loses two unused parameters, `HitTracker._pre` is gone. A test now fails when `bag_to_item`'s row check is removed.
+- **Why:** each had a concrete wrong result; the two serious ones were a discovery step that could sell or buy an item and a Shedinja that never reached the ledger.
+- **Cost if wrong / revisit when:** nothing was run live. A wild KO whose text is missed and whose stale foe HP cannot be read now ends `unknown`, and `grind` stops on it. Seaglass's catch text is assumed to start with "Gotcha!" as in expansion 1.9.3; if it differs, a catch ends `unknown` (no false catch). A mon holding Mail is refused by the game at STORE; the tool then fails safely with `not_discovered`, not the exact reason.
+- **Refs:** pipeline/battle/actor.py, learn.py, switch.py, hits.py; pipeline/nuzlocke/engine.py, ledger.py, lookups.py; pipeline/run/recorder.py, cast.py; pipeline/exec/pc.py, navigator.py; pipeline/rom/discover/mart.py, m1.py, flags.py; pipeline/rom/extract/__init__.py; pipeline/state/reader.py; pipeline/cli.py; pipeline/launch/launch.py
