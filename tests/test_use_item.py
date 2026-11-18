@@ -582,6 +582,59 @@ def test_rare_candy_learn_then_evolution_that_learns_hands_its_question_to_learn
     assert g.party[0]["moves"] == [7, 45, 10, 52] and g.screen == "over" and g.bad == []
 
 
+def test_rare_candy_used_then_menus_never_close_keeps_its_events():
+    # the candy is used up and the level gained before the closing loop: its events survive the loop's MenuError
+    g = UseGame(bag={0: [102]})
+    g.on_puse = lambda k, on=g.on_puse: None if k == "B" else on(k)     # B never closes the party screen
+    r = make_exec(g).use_item("Rare Candy", 1)
+    assert r["status"] == "failed" and r["reason"] == "not_closed", r
+    assert r["item_event"]["type"] == "item_used" and r["item_event"]["effect"]["level"] == [5, 6]
+    assert [e["type"] for e in r["new_events"]] == ["level_up"] and r["qty"] == {"before": 1, "after": 0}
+    assert "by hand" in r["hint"] and "team" in r["hint"]
+
+
+def test_rare_candy_used_then_a_bridge_error_while_closing_keeps_its_events(monkeypatch):
+    from pipeline.emu.client import BridgeTimeout
+    g = UseGame(bag={0: [102]})
+    ex = make_exec(g)
+
+    def boom(*a, **k):
+        raise BridgeTimeout("timed out")
+    monkeypatch.setattr(ex, "_scenes", boom)
+    n = len(g.log)
+    r = ex.use_item("Rare Candy", 1)
+    assert r["status"] == "failed" and r["reason"] == "bridge_error" and "BridgeTimeout" in r["hint"], r
+    assert r["item_event"]["type"] == "item_used" and [e["type"] for e in r["new_events"]] == ["level_up"]
+    assert keys(g, "puse")[-1] == "A" and len(g.log) > n                 # nothing pressed after the error
+    # the state cannot be read either: the bridge error is handled as before, with no invented events
+    g2 = UseGame(bag={0: [102]})
+    g2.ping = lambda: None
+    ex2 = make_exec(g2)
+    monkeypatch.setattr(ex2, "_scenes", boom)
+    monkeypatch.setattr(ex2, "_bag_qty", lambda rec, q=iter([1, 1]): next(q, None) or boom())
+    r2 = ex2.use_item("Rare Candy", 1)
+    assert r2["reason"] == "bridge_error" and "new_events" not in r2 and "item_event" not in r2, r2
+
+
+def test_field_learn_move_keeps_the_learned_move_when_closing_hits_a_bridge_error(monkeypatch):
+    from pipeline.emu.client import BridgeTimeout
+    g = candy_evo_game()
+    g.cfg["candy_evo"] = False
+    ex = make_exec(g)
+    assert ex.use_item("Rare Candy", 1, allow_evolution=False)["reason"] == "learn_move"
+    adv = g.advance
+
+    def advance(n):
+        if g.party[0]["moves"][0] == 7:                                 # the move is written: the bridge drops
+            raise BridgeTimeout("timed out")
+        return adv(n)
+    g.advance = advance
+    r = _mcp(monkeypatch, g, ex).learn_move(0, "x")
+    assert r.get("status") == "failed" and r["reason"] == "bridge_error", r
+    assert [e["type"] for e in r["new_events"]] == ["move_learned"] and r["notes"] == []
+    assert ex._learn_allow_evo is True
+
+
 def test_pp_item_needs_a_move_and_other_refusals():
     g = UseGame(bag={0: [49]})
     ex = make_exec(g)
