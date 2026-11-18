@@ -339,6 +339,34 @@ def test_late_close_caught_to_the_pc_from_the_ball_text(tmp_path):
             assert not catches
 
 
+def test_late_close_found_by_a_call_that_starts_in_the_overworld_takes_a_gift_as_a_gift(tmp_path):
+    rec, d, eng, cur = _drive(tmp_path)
+    rec._trainer = False
+    rec._screen = lambda c, p: NS(is_trainer=False, text="")
+    _enter_battle(rec, cur)
+    cur["s"] = st(map_=(0, 16))                      # the battle ended between calls, unseen
+
+    def gift():
+        cur["s"] = st(map_=(0, 16), party=[mon(1), mon(5, species=280)])
+        return {"status": "done"}
+    rec.around("interact", {"direction": "up"}, gift)
+    ev = events(d)
+    end = next(e for e in ev if e["type"] == "battle_end")["data"]
+    assert end["outcome"] != "caught" and end["late"] is True
+    assert "catch" not in {e["type"] for e in ev}
+    assert [e["data"]["personality"] for e in ev if e["type"] == "gift"] == [5]
+
+
+def test_late_close_found_while_the_battle_is_still_on_screen_is_caught_from_the_party(tmp_path):
+    rec, d, eng, cur = _drive(tmp_path)
+    rec._trainer = False
+    _enter_battle(rec, cur)
+    end = _finish_in(rec, cur, st(map_=(0, 16), party=[mon(1), mon(77, species=261)]))
+    assert end["outcome"] == "caught"
+    assert [e["data"]["personality"] for e in events(d) if e["type"] == "catch"] == [77]
+    assert "gift" not in {e["type"] for e in events(d)}
+
+
 def test_rules_run_on_events_derived_before_a_log_failure(tmp_path):
     # battle_end "lost" is written, then the next append fails: the engine still decides the white-out from it
     rec, d, eng, cur = _drive(tmp_path)
