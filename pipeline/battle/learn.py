@@ -9,6 +9,7 @@ callback2), a cursor byte for that screen (symbol `gMoveForgetCursor`, +1 per Do
 Key sequences (every cursor press is re-read; a mismatch stops before any A):
   forget N:  A (Yes)  ->  forget screen  ->  Down/Up to slot N  ->  A  -> A through "1, 2, and... Poof!"
   skip:      B (No)   ->  "Stop learning X?"  ->  A (Yes)  ->  A through "did not learn X."
+  skip at an already open "Stop learning X?":  A (Yes)  ->  ...
 The game's own fifth option (the new move) is never selected.
 """
 
@@ -50,6 +51,8 @@ class LearnMixin:
 
     def _on_yes_no(self, scr) -> bool:
         """In battle the controller must be the yes/no box; elsewhere the text alone identifies it."""
+        if scr.cb2 == self.profile.mode_signatures.get("move_forget"):
+            return False                          # the forget screen keeps the question text: A would pick a move
         want = self.profile.battle_signatures.get("yes_no")
         if scr.mode == "battle" and want is not None:
             return scr.ctrl == want
@@ -58,7 +61,10 @@ class LearnMixin:
     def learn_move(self, forget: int | None, reason: str) -> dict:
         call = self._begin({"type": "learn_move", "forget": forget, "reason": reason})
         scr = self._screen()
+        stop = self._prompt_text(scr, "stop learning")
         prompt = self._prompt_text(scr, "delete a move")
+        if stop is not None and (prompt is None or flat(stop) in flat(scr.text)) and self._on_yes_no(scr):
+            return self._stop_learning(call, scr, stop, forget, reason)   # battle text beats a stale gStringVar4
         if prompt is None or not self._on_yes_no(scr):
             return self._res(call, "failed", "not_my_turn", self._basic(None, scr),
                              "learn_move needs the open 'Delete a move to make room for X?' prompt")
@@ -77,6 +83,22 @@ class LearnMixin:
         if forget is None:
             return self._skip(call, new_move, reason)
         return self._forget(call, forget, new_move, reason, pend)
+
+    def _stop_learning(self, call, scr, stop: str, forget, reason: str) -> dict:
+        """'Stop learning X?' is the open question (a slow _skip, or B on the forget screen): None answers Yes."""
+        if forget is not None:
+            return self._res(call, "failed", "not_my_turn", self._basic(None, scr),
+                             "'Stop learning X?' is open: learn_move(None, reason) stops learning; to pick a slot, "
+                             "press_buttons B (No) back to 'Delete a move?' and call learn_move(slot). Nothing was pressed")
+        missing = learn_discovered(self.profile)
+        if missing:
+            return self._res(call, "failed", "not_discovered", self._basic(None, scr),
+                             "not discovered yet: " + ", ".join(missing) + ". Nothing was pressed.")
+        mm = re.search(r"stop learning (.+?)\?", stop, re.I)
+        call.stale.add(stop)
+        self._tap(call, "A")                      # Yes: stop learning
+        call.events.append({"type": "move_skipped", "move": mm.group(1).strip() if mm else None, "reason": reason})
+        return self._drive(call)
 
     def _skip(self, call, new_move: str | None, reason: str) -> dict:
         self._tap(call, "B")                      # No at "Delete a move?"
@@ -119,8 +141,9 @@ class LearnMixin:
         if gone is None:
             self._learn_ctx = None
             return self._res(call, "failed", "forget_refused", self._basic(None, self._screen()),
-                             "the forget screen stayed open after A (an HM move?); pick another slot "
-                             "with learn_move, or stop here", slot=slot)
+                             "the forget screen stayed open after A (an HM move?); press_buttons B leaves it for "
+                             "'Stop learning X?': then learn_move(None, reason) stops learning, or press_buttons B "
+                             "(No) again back to 'Delete a move?' and learn_move(another slot)", slot=slot)
         r = self._drive(call)
         if self._learn_ctx is not None and r["status"] != "failed":   # "learned" text not seen: still committed
             ctx, self._learn_ctx = self._learn_ctx, None

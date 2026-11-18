@@ -17,10 +17,11 @@ import re
 from pipeline.rom.tables import TYPE_NAMES
 
 CATEGORY_NAMES = {0: "physical", 1: "special", 2: "status"}
-MOVE_EFFECT_NAMES = {1: "sleep", 2: "poison", 3: "burn", 5: "paralysis", 6: "toxic",
-                     7: "freeze", 8: "confusion", 9: "flinch"}
+# expansion 1.9.3 MOVE_EFFECT_* ids: FREEZE is 4, FROSTBITE 7 (Seaglass ROM: Ice Beam/Blizzard/Ice Punch carry 4)
+MOVE_EFFECT_NAMES = {1: "sleep", 2: "poison", 3: "burn", 4: "freeze", 5: "paralysis", 6: "toxic",
+                     7: "frostbite", 8: "confusion", 9: "flinch"}
 # secondary MOVE_EFFECT id -> primary status kind it applies (None = not a primary status)
-_SEC_STATUS = {1: "slp", 2: "psn", 3: "brn", 5: "par", 6: "tox", 7: "frz"}
+_SEC_STATUS = {1: "slp", 2: "psn", 3: "brn", 4: "frz", 5: "par", 6: "tox", 7: "frb"}
 _STATUS_WORD = {"slp": "asleep", "psn": "poisoned", "tox": "badly poisoned", "brn": "burned",
                 "par": "paralyzed", "frz": "frozen", "frb": "frostbitten"}
 
@@ -385,6 +386,8 @@ def _status_block(user, target, kind: str, rules: dict, field: dict | None,
         return "Electric-type can't be paralyzed", False
     if kind == "frz" and "Ice" in types:
         return "Ice-type can't be frozen", False
+    if kind == "frb" and "Ice" in types:
+        return "Ice-type can't be frostbitten", False
     if not ignore and ab in _STATUS_ABILITIES.get(kind, ()):
         return f"{target.ability} prevents it", False
     known = bool(field and field.get("known"))

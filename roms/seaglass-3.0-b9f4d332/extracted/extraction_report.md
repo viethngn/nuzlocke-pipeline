@@ -40,6 +40,7 @@
 ## Notes
 
 - wild variants 24.106: map 24.106 (Altering Cave) has 9 encounter headers; all kept under 'variants', index 0 = default
+- hidden_item flags are FLAG_HIDDEN_ITEMS_START (0x1f4, a 1.9.3 prior, not anchored in this ROM) + the bg event's id: marked flag_basis "prior"
 - unplaced: Brendan (Pkmn Trainer) 853 L5, no map
 - unplaced: May (Pkmn Trainer) 854 L5, no map
 - unplaced (rematch): Tabitha (Magma Admin) 514 L40
@@ -58,6 +59,11 @@
 - world graph dropped 30 warp edge(s): bad_warp_dest (e.g. Oldale Town 2.3 at [1, 6] map 2.2 has 2 warps, warp id 2; Dewford Town 3.2 at [1, 6] map 3.1 has 2 warps, warp id 2; Fallarbor Town 5.5 at [1, 6] map 5.4 has 2 warps, warp id 2)
 - world graph dropped 7 warp edge(s): warp tile off the map (e.g. Slateport City 0.1 at [40, 7] ; Slateport City 9.9 at [19, 15] ; Slateport City 9.9 at [20, 15] )
 - areas left on the level basis (no path from the start even with every gate open): jagged-pass, lavaridge-town, mt-chimney, magma-hideout, seafloor-cavern, cave-of-origin, sootopolis-city, underwater-53, underwater-69, sealed-chamber, underwater-79, inside-of-truck, secret-base, marine-cave, trainer-hill
+- ticket-gated area battle-frontier: segment 5; the warp script checks S.S. Ticket, given by object 18 at (42, 10) on Mossdeep City 0.6 (script 0x0827A02A, segment 5)
+- ticket-gated area southern-island: segment 5; the warp script checks one of Aurora Ticket, Eon Ticket, Mystic Ticket, Old Sea Map, S.S. Ticket, given by object 18 at (42, 10) on Mossdeep City 0.6 (script 0x0827A02A, segment 5)
+- ticket-gated area birth-island: segment 5; the warp script checks one of Aurora Ticket, Eon Ticket, Mystic Ticket, Old Sea Map, S.S. Ticket, given by object 18 at (42, 10) on Mossdeep City 0.6 (script 0x0827A02A, segment 5)
+- ticket-gated area faraway-island: segment 5; the warp script checks one of Aurora Ticket, Eon Ticket, Mystic Ticket, Old Sea Map, S.S. Ticket, given by object 18 at (42, 10) on Mossdeep City 0.6 (script 0x0827A02A, segment 5)
+- ticket-gated area navel-rock: segment 5; the warp script checks one of Aurora Ticket, Eon Ticket, Mystic Ticket, Old Sea Map, S.S. Ticket, given by object 18 at (42, 10) on Mossdeep City 0.6 (script 0x0827A02A, segment 5)
 - reach segment = earliest possible (all warps and connections free; boats and story-only blockers are not modelled); area `order` stays the confirmed/level order, `order_reach` is the reach order
 
 ## Tables
@@ -113,7 +119,7 @@
 ### items
 - table size: 828
 - named: 827
-- effects decoded: 105 of 827 items have a non-empty effect; the rest are {} (held items, balls, key items, anything the fields cannot decide)
+- effects decoded: 104 of 827 items have a non-empty effect; the rest are {} (held items, balls, key items, anything the fields cannot decide)
 - effect sources: no per-item effect byte array exists in this ROM: the -0x0c pointer is the shared field-use function. effect = battle_usage (EFFECT_ITEM_*) + hold_param (amounts, X-item stages, 255 = full) + field_use (5 = pick a move) + the item's own description for which status / half or full / which stat; each key's source is in effect_source
 - effect anchors: Potion heals 20 (hold_param, battle_usage 1), Antidote cures poison only (battle_usage 2 + description), Full Heal cures every status (battle_usage 2 + description), Revive is half, Max Revive full (battle_usage 9 + description), X Attack raises Atk (battle_usage 4, hold_param 2, +2 in Gen 7+ else +1), Rare Candy is level_up (description)
 - items.json entries: 827
@@ -168,6 +174,8 @@
 ### species.json
 - species: 502
 - families: 204
+- evidence: growth_rate @+0x15, exp_yield @+0xa: checked against the anchor species above
+- evidence: priors (1.9.3 layout, not anchored): types @+6/+7, catch rate @+8, gender @+0x12, abilities @+0x18/+0x1A/+0x1C
 
 ### level_caps
 - addr: 0x08690D08
@@ -181,22 +189,23 @@
 - bosses: 87
 
 ### world_graph
-- nodes: 3238
+- nodes: 7479
 - nodes land: 2747
-- nodes water: 491
-- edges: 3518
-- edges connection: 326
-- edges gate: 1802
+- nodes water: 4732
+- edges: 8712
+- edges connection: 370
+- edges gate: 6952
 - edges script_warp: 176
 - edges warp: 1214
+- gate current: 4756
 - gate cut: 64
 - gate dive: 116
 - gate flag_clear: 198
-- gate free (water to land): 565
+- gate free (water to land): 621
 - gate ledge: 88
 - gate rock_smash: 30
 - gate strength: 158
-- gate surf: 565
+- gate surf: 903
 - gate waterfall: 18
 - dropped: 67
 - connections with no walkable edge tile pair: 16
@@ -218,6 +227,7 @@
 - marts: 36
 - centers in: ['Battle Frontier 26.53', 'Dewford Town 3.1', 'Ever Grande City 16.10', 'Ever Grande City 16.12', 'Fallarbor Town 5.4', 'Fortree City 12.2', 'Lavaridge Town 4.5', 'Lilycove City 13.6', 'Mauville City 10.5', 'Mossdeep City 14.3', 'Oldale Town 2.2', 'Pacifidlog Town 7.0', 'Petalburg City 8.4', 'Rustboro City 11.5', 'Slateport City 9.11', 'Sootopolis City 15.2', 'Trainer Hill 26.60', 'Verdanturf Town 6.4']
 - nurse call: 0x0830DC85
+- maps skipped (unreadable header): []
 - marts skipped (shop object on an outdoor map): 6
 - evidence: nurse scripts: 18 object scripts call 0x0830DC85 at their start (18 object events); that script starts field effect 25 and awaits it, then calls special 0 (heal) and counts game stat 15
 - evidence: PCs: map tiles whose metatile behaviour is MB_PC (0x83) on the Center maps
@@ -225,25 +235,26 @@
 
 ### reach
 - areas: 99
-- on reach (free pass or earlier story path): 54
+- on reach (free pass or earlier story path): 43
 - on level basis (no path): 15
-- on reach+levels (story edges only): 30
-- first segment changed: 42
-- nodes reached: 489
-- of: 3238
-- moves usable from segment: Cut 1, Dive None, Flash 5, Fly 6, Rock Smash 5, Strength 4, Surf 5, Waterfall 8
+- on reach+levels (story edges only): 36
+- event-only: 0
+- ticket-gated (script warp whose script checks a ticket given somewhere reachable): 5
+- first segment changed: 35
+- nodes reached: 315
+- of: 7479
+- moves usable from segment: Cut 1, Dive None, Flash 5, Fly 6, Rock Smash 5, Strength 4, Surf 5, Waterfall None
 - evidence: start = node 0.16:0 (largest land region, 234 tiles) on map 0.16, the first map of area route-101, the first in the level-based order
 - evidence: two passes: free (script_warp and flag_clear edges closed) and story (open); an area reachable only through story edges gets max(story segment, level estimate) (basis reach+levels); the earlier candidate wins
 - evidence: gates: a move is open from the segment where its badge is owned and its HM item is obtainable on a map reachable by then; ledge, water-to-land and flag_clear edges are open (story flags are not simulated: a flag_clear edge may be a harmless NPC or a story blocker)
 - evidence: HM badges are story.HM_BADGE, the Gen 3 rule (not verified in the ROM)
 
 ### Reach vs levels conflicts
-- count: 54
-- areas: 21
-- methods: 33
+- count: 49
+- areas: 19
+- methods: 30
 - evidence: dewford-town: level 0, reach 5 (no path without Surf)
 - evidence: granite-cave: level 0, reach 5 (no path without Surf)
-- evidence: pacifidlog-town: level 0, reach 5 (no path without Surf)
 - evidence: slateport-city: level 0, reach 5 (no path without Surf)
 - evidence: mauville-city: level 1, reach 5 (no path without Surf)
 - evidence: fiery-path: level 1, reach 5 (no path without Strength, Surf)
@@ -259,15 +270,12 @@
 - evidence: route-106: level 3, reach 5 (no path without Surf)
 - evidence: route-107: level 3, reach 5 (no path without Surf)
 - evidence: route-109: level 3, reach 5 (no path without Surf)
-- evidence: scorched-slab: level 3, reach 5 (no path without Surf)
 - evidence: route-119: level 3, reach 5 (no path without Surf)
 - evidence: altering-cave: level 3, reach 5 (no path without Surf)
 - evidence: dewford-town land: level 0, reach 5 (no path without Surf)
 - evidence: dewford-town old_rod: level 0, reach 5 (no path without Surf)
 - evidence: granite-cave land: level 0, reach 5 (no path without Surf)
 - evidence: granite-cave rock_smash: level 3, reach 5 (no path without Rock Smash, Surf)
-- evidence: pacifidlog-town land: level 0, reach 5 (no path without Surf)
-- evidence: pacifidlog-town old_rod: level 0, reach 5 (no path without Surf)
 - evidence: slateport-city old_rod: level 0, reach 5 (no path without Surf)
 - evidence: fiery-path land: level 1, reach 5 (no path without Strength, Surf)
 - evidence: route-117 land: level 1, reach 5 (no path without Surf)
@@ -290,7 +298,6 @@
 - evidence: route-106 old_rod: level 3, reach 5 (no path without Surf)
 - evidence: route-107 old_rod: level 3, reach 5 (no path without Surf)
 - evidence: route-109 old_rod: level 3, reach 5 (no path without Surf)
-- evidence: scorched-slab land: level 3, reach 5 (no path without Surf)
 - evidence: route-119 land: level 3, reach 5 (no path without Surf)
 - evidence: route-119 hidden: level 3, reach 5 (no path without Surf)
 - evidence: route-119 old_rod: level 3, reach 5 (no path without Surf)

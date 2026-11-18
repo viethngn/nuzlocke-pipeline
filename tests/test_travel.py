@@ -245,12 +245,10 @@ def test_grass_reported():
     assert r["grass"] == {"avoided": True, "needed_legs": [1]}
 
 
-def test_plan_only_presses_nothing():
+def test_plan_crosses_a_connection_then_a_warp():
     sim = Sim()
-    r = sim.travel_to([0, 4, 1, 1], plan_only=True)
-    assert r["status"] == "done" and r["reason"] == "plan_only"
-    assert [l["kind"] for l in r["legs"]] == ["connection", "warp"]
-    assert sim.walks == [] and sim.interacts == []
+    p = sim._nav().plan(sim._locate(sim.s, sim.world), {"0.4:0"}, sim._gate_view(sim.s))
+    assert [e["kind"] for e in p["edges"]] == ["connection", "warp"]
 
 
 def test_not_in_overworld_refuses():
@@ -285,3 +283,59 @@ def test_script_warp_edge_is_planned_around_not_crashed():
     assert n.plan("0.0:0", {"0.6:0"}, GateView())["edges"][0]["kind"] == "warp"
     r = n.plan("0.0:0", {"0.5:0"}, GateView())
     assert r["no_path"] and r["closed"][0]["gate"] == "story"
+
+
+def test_locate_uses_the_rom_grid_like_the_graph(monkeypatch):
+    """The live grid (a script opened the wall) would merge the two regions and renumber them; the graph's node ids
+    come from the ROM grid, so travel locates the player on the ROM grid."""
+    import pipeline.rom.extract.maps as maps_mod
+    import pipeline.world.mapdata as mapdata
+    from tests.test_world_graph import make_map
+
+    rom_map = make_map("0.0", ["..#.."])
+    monkeypatch.setattr(maps_mod, "list_maps", lambda rom, profile: [NS(group=0, num=0, header_addr=0)])
+    monkeypatch.setattr(mapdata, "decode_map_header", lambda rom, raw: rom_map.md)
+    monkeypatch.setattr(mapdata, "read_grid", lambda rom, md: rom_map.grid)
+
+    class T(TravelMixin):
+        rom = NS(bytes_at=lambda a, n: b"")
+        profile = None
+
+    t = T()
+    t._travel_nav = Nav(Graph(nodes=[node("0.0", 0), node("0.0", 1)], edges=[]))
+    live = NS(map=rom_map.md, grid=[0] * (14 * 20), grid_width=20)     # wall gone: one region live
+    s = GameState(frame=0, mode="overworld", map_group=0, map_num=0, x=4, y=0)
+    assert t._locate(s, live) == "0.0:1"
+
+
+def test_getting_ashore_walks_as_a_surfer():
+    """The water -> land leg starts on the water: walk_to must plan it surfing, or the land is never entered."""
+    sim = Sim(pos=(2, 1))
+    r = sim.travel_to([0, 0, 0, 0])
+    assert r["status"] == "done"
+    assert sim.walks[0] == (2, 0, True) and sim.walks[-1] == (0, 0, False)
+
+
+def test_a_run_of_current_edges_is_ridden_in_one_walk():
+    """Every current tile is its own graph node: the run of `current` edges is one walk_to (swimming) to the calm
+    water at its end, which walk_to's planner reaches by riding the current."""
+    row = {(x, 0): i for i, x in enumerate((6, 5, 4, 3))} | {(7, 0): 0, (2, 0): 3, (1, 0): 3}
+    g = Graph(nodes=[node("0.0", i, "water") for i in range(4)],
+              edges=[edge("0.0:0", "0.0:1", "gate", "current", at=(6, 0)),
+                     edge("0.0:1", "0.0:2", "gate", "current", at=(5, 0)),
+                     edge("0.0:2", "0.0:3", "gate", "current", at=(4, 0))])
+    sim = Sim(pos=(7, 0))
+    sim._travel_nav = Nav(g)
+    sim._regions = lambda key, state=None, world=None: (row, lambda i: f"{key}:{i}")
+    r = sim.travel_to([0, 0, 1, 0])
+    assert r["status"] == "done"
+    assert sim.walks == [(3, 0, True), (1, 0, True)] and len(r["legs"]) == 2
+    assert Nav(g).plan("0.0:0", {"0.0:3"}, GateView())["cost"] == 0
+
+
+def test_gate_from_land_onto_water_is_not_walked_without_surf():
+    """A cleared NPC (or a cut tree) between a dock and the sea leads onto water: walking there needs Surf too."""
+    g = Graph(nodes=[node("0.0", 0), node("0.0", 1, "water")],
+              edges=[edge("0.0:0", "0.0:1", "gate", "flag_clear:743"), edge("0.0:0", "0.0:1", "gate", "cut")])
+    r = Nav(g).plan("0.0:0", {"0.0:1"}, GateView(badges={1}, hm={"Cut": True}, flag=lambda n: True))
+    assert r["no_path"] and "Surf" in r["reason"]

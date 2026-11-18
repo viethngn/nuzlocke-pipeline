@@ -46,6 +46,16 @@ def test_answer_appends_wiki(rec, tmp_path):
     assert [e["source"] for e in events(rec.d) if e["type"] == "user_answer"] == ["user", "user"]
 
 
+def test_answer_retry_is_idempotent(rec, tmp_path):
+    q = ask.ask_user(rec, "which statue?", "puzzle")["qid"]
+    a1 = ask.user_answer(rec, q, "the left one")
+    a2 = ask.user_answer(rec, q, "the left one")            # a client-side timeout retry
+    assert a2["status"] == "done" and a2["event_id"] == a1["event_id"] and a2["already"]
+    assert len([e for e in events(rec.d) if e["type"] == "user_answer"]) == 1
+    area = (tmp_path / "roms" / "rom" / "wiki" / "wiki" / "areas" / "home.md").read_text()
+    assert area.count(a1["event_id"]) == 1
+
+
 def test_unknown_qid(rec):
     out = ask.user_answer(rec, "q999", "x")
     assert out["status"] == "failed" and out["reason"] == "unknown_qid"

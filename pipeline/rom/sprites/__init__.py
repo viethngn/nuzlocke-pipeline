@@ -27,6 +27,7 @@ def build_sprites(rom, tables, trainers: list[dict], out: Path) -> dict:
     """Export every sprite kind under `out` and write sheets + sprites.json; returns the manifest."""
     import shutil
 
+    from pipeline.rom.extract import items as item_ext
     from pipeline.rom.sprites.items import export_items
     from pipeline.rom.sprites.pokemon import export_pokemon
     from pipeline.rom.sprites.trainers import export_trainers
@@ -44,9 +45,9 @@ def build_sprites(rom, tables, trainers: list[dict], out: Path) -> dict:
     undecoded += [{"kind": "trainer", "pic_id": i, "reason": "pic or palette did not decode"}
                   for i in tr.pop("_undecoded", [])]
     bad_items = it.pop("_undecoded", [])
-    tm = [i for i in bad_items if 582 <= int(i) <= 689]
+    tm = [i for i in bad_items if item_ext.is_tm(rom, tables, int(i))]       # the TM/HM pocket, read from the item data
     if tm:
-        undecoded.append({"kind": "item", "ids": sorted(tm), "range": [582, 689], "reason": TM_REASON})
+        undecoded.append({"kind": "item", "ids": sorted(tm), "range": [min(tm), max(tm)], "reason": TM_REASON})
     other = [i for i in bad_items if i not in tm]
     if other:
         undecoded.append({"kind": "item", "ids": sorted(other), "reason": "icon did not decode"})

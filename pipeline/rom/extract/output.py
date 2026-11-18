@@ -25,6 +25,10 @@ def write_json(rom_id: str, name: str, data) -> Path:
     return path
 
 
+class AnchorCheckFailed(Exception):
+    """A step's anchor check failed: its json is not written (the old one stays); `nuz extract` exits non-zero."""
+
+
 class Report:
     def __init__(self) -> None:
         self.tables: dict[str, dict] = {}

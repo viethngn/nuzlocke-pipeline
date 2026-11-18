@@ -131,7 +131,7 @@ def test_shiny_overrides_dupes_and_used_area(env):
 
 def test_separate_fishing_surf(env):
     eng, s = make_engine(env, encounters={"separate_fishing_surf": True}), Sink()
-    wild(eng, s, species=10)
+    wild(eng, s, species=10, tool="find_encounter")
     end(eng, s, "won")
     wild(eng, s, species=30, tool="use_item", args={"item": "Old Rod"})
     assert s.of("encounter")[1][1]["method"] == "rod"
@@ -304,12 +304,102 @@ def test_check_catch(env):
     assert "trainer" in eng.check("catch", {}, st("battle"))
 
 
+def test_catch_without_a_verdict_judges_the_encounter_now(env):
+    eng, s = make_engine(env), Sink()
+    eng.battle_kind_reader = lambda: "wild"
+    wild(eng, s)
+    end(eng, s, "caught")                             # route-101 used
+    # a wild battle on the same area whose encounter was never written
+    in_battle = st("battle", (0, 16), PARTY, [mon(501, 30, 3)])
+    assert "rule_check_failed" in eng.check("catch", {}, in_battle)      # no emitter: refuse
+    msg = eng.check("catch", {}, in_battle, s)
+    assert msg and "area_used" in msg
+    enc = s.of("encounter")[-1][1]
+    assert enc["verdict"] == "area_used" and enc["species"] == 30 and eng.ledger.open_encounter["verdict"] == "area_used"
+    # a fresh area: judged, logged, allowed, and the battle end closes it with a catch
+    eng2, s2 = make_engine(env), Sink()
+    eng2.battle_kind_reader = lambda: "wild"
+    assert eng2.check("catch", {}, st("battle", (0, 17), PARTY, [mon(502, 30, 3)]), s2) is None
+    assert s2.of("encounter")[0][1]["verdict"] == "counts"
+    end(eng2, s2, "caught", map_=(0, 17))
+    assert s2.of("catch")[0][1]["species"] == 30
+
+
+def test_late_judge_decides_trainer_or_wild_first(env):
+    """No battle_start was applied: the battle's kind is read before anything is judged. A trainer battle (even with
+    one Pokémon) or an unreadable kind never touches the area."""
+    eng, s = make_engine(env), Sink()
+    one = st("battle", (0, 16), PARTY, [mon(501, 30, 3)])
+    eng.battle_kind_reader = lambda: "trainer"
+    assert "trainer" in eng.check("catch", {}, one, s)
+    eng.battle_kind_reader = lambda: None
+    assert "rule_check_failed" in eng.check("catch", {}, one, s)
+    def boom():
+        raise RuntimeError("no screen")
+    eng.battle_kind_reader = boom
+    assert "rule_check_failed" in eng.check("catch", {}, one, s)
+    assert not s.of("encounter") and not eng.ledger.areas_used
+
+
+def test_late_judge_with_an_unknown_method_blocks_every_slot(env):
+    """separate_fishing_surf: a late verdict whose method is unknown is judged against every slot of the area, and once
+    it uses the area no other slot opens."""
+    eng, s = make_engine(env, encounters={"separate_fishing_surf": True}), Sink()
+    eng.battle_kind_reader = lambda: "wild"
+    wild(eng, s, species=10, tool="find_encounter")                     # route-101 land used
+    end(eng, s, "won")
+    msg = eng.check("catch", {}, st("battle", (0, 16), PARTY, [mon(501, 30, 3)]), s)
+    assert msg and "area_used" in msg
+    end(eng, s, "won")
+    eng2, s2 = make_engine(env, encounters={"separate_fishing_surf": True}), Sink()
+    eng2.battle_kind_reader = lambda: "wild"
+    assert eng2.check("catch", {}, st("battle", (0, 16), PARTY, [mon(502, 30, 3)]), s2) is None   # unused: counts
+    end(eng2, s2, "won")
+    wild(eng2, s2, species=1, tool="use_item", args={"item": "Old Rod"})
+    assert s2.of("encounter")[-1][1]["verdict"] == "area_used"         # the unknown slot blocked the rod slot
+
+
+def test_late_judge_keeps_the_method_of_the_call_that_started_the_battle(env):
+    """static_and_gift_count off: a static battle (interact) whose foe was unread at battle_start is judged late as a
+    static, by the same code as the normal path."""
+    eng, s = make_engine(env, encounters={"static_and_gift_count": False}), Sink()
+    wild(eng, s, tool="find_encounter")
+    end(eng, s, "won")                                                   # route-101 used
+    ev = {"id": "e70", "type": "battle_start", "data": {"kind": "wild", "opponent": [], "party": []}}
+    eng.after("interact", {}, {}, st(party=PARTY), st("battle", (0, 16), PARTY, None), [ev], s)
+    assert eng.check("catch", {}, st("battle", (0, 16), PARTY, [mon(503, 30, 50)]), s) is None
+    enc = s.of("encounter")[-1][1]
+    assert enc["method"] == "static" and enc["verdict"] == "counts" and not enc["uses_area"]
+
+
+def test_catch_without_a_verdict_and_no_readable_area_is_refused(env):
+    eng, s = make_engine(env), Sink()
+    no_map = st("battle", (None, None), PARTY, [mon(501, 30, 3)])
+    assert "area could not be read" in eng.check("catch", {}, no_map, s)
+    assert "could not be read" in eng.check("catch", {}, st("battle", (0, 16), PARTY, None), s)
+    assert not s.calls
+
+
 def test_check_dupe(env):
     eng, s = make_engine(env), Sink()
     wild(eng, s, species=1)
     end(eng, s, "caught")
     wild(eng, s, species=2, map_=(0, 17))
     assert "dupe" in eng.check("catch", {}, st("battle"))
+
+
+def test_badge_missed_on_an_unreadable_call_is_caught_up(env):
+    """The call that earned a badge had its badges unread: the next readable read writes the missing badge event."""
+    eng, s = make_engine(env), Sink()
+    unread = NS(**{**vars(st(party=PARTY)), "badges": None})
+    eng.after("interact", {}, {}, unread, st(party=PARTY, badges=2), [], s)       # `before` unread
+    assert not s.of("badge")                                                    # a 2-badge jump on one read: wait
+    eng.after("walk_to", {}, {}, unread, st(party=PARTY, badges=2), [], s)       # the second read agrees
+    assert [d["badge"] for _, d, _, _ in s.of("badge")] == [1, 2] and eng.ledger.badges == 2
+    eng.after("walk_to", {}, {}, st(party=PARTY, badges=2), st(party=PARTY, badges=2), [], s)
+    assert len(s.of("badge")) == 2                                              # never twice
+    eng.after("walk_to", {}, {}, st(party=PARTY, badges=2), unread, [], s)       # unread: no guess
+    assert len(s.of("badge")) == 2 and eng.ledger.badges == 2
 
 
 def test_badge_rise(env):
@@ -465,3 +555,46 @@ def test_death_of_a_mon_healed_in_the_call_that_closes_the_battle(env):
     eng.after("heal_at_center", {}, {}, st("battle", party=[mon(1, 1, hp=0), mon(2, 10, hp=20)]),
               st("overworld", party=[mon(1, 1, hp=20), mon(2, 10, hp=20)]), ev, s)
     assert [c[1]["personality"] for c in s.of("death")] == [1]
+
+
+def test_false_badge_read_is_not_believed_until_a_second_read_agrees(env):
+    """A stale save-block read can show every badge (0xFF bytes): no permanent badge event from one read."""
+    eng, s = make_engine(env), Sink()
+    eng.after("walk_to", {}, {}, st(party=PARTY, badges=0), st(party=PARTY, badges=8), [], s)
+    assert not s.of("badge") and eng.ledger.badges == 0
+    eng.after("walk_to", {}, {}, st(party=PARTY, badges=0), st(party=PARTY, badges=0), [], s)   # the next read is sane
+    eng.after("walk_to", {}, {}, st(party=PARTY, badges=0), st(party=PARTY, badges=8), [], s)   # garbage again, not in a row
+    assert not s.of("badge")
+
+
+def test_real_badge_out_of_gym_order_is_accepted_one_read_later(env):
+    eng, s = make_engine(env), Sink()
+    gap = NS(**{**vars(st(party=PARTY)), "badges": [2]})              # a hack's second gym done first
+    eng.after("interact", {}, {}, st(party=PARTY, badges=0), gap, [], s)
+    assert not s.of("badge")
+    eng.after("walk_to", {}, {}, gap, gap, [], s)                    # two reads agree: believed
+    assert [d["badge"] for _, d, _, _ in s.of("badge")] == [1]
+
+
+def test_split_slots_checks_use_the_method_of_the_call(env):
+    """separate_fishing_surf: find_encounter / grind look up the slot of their own method, not `<area>:unknown`."""
+    eng, s = make_engine(env, encounters={"separate_fishing_surf": True}), Sink()
+    assert "rule_blocked" in eng.check("grind", {}, st())                # land slot unused: grinding would waste it
+    wild(eng, s, species=10, tool="find_encounter")                      # route-101 land used
+    end(eng, s, "won")
+    msg = eng.check("find_encounter", {"method": "land"}, st())
+    assert msg and msg.startswith("rule_blocked")
+    assert eng.check("grind", {}, st()) is None                          # grind is land: its slot is used
+    assert eng.check("find_encounter", {"method": "old_rod"}, st()) is None   # the rod slot is still open
+    wild(eng, s, species=30, tool="find_encounter", args={"method": "old_rod"})
+    end(eng, s, "won")
+    assert "rule_blocked" in eng.check("find_encounter", {"method": "super_rod"}, st())
+
+
+def test_checks_use_the_guarded_badge_count_not_an_unconfirmed_read(env):
+    """While a badge rise waits for a second read, Rare Candy / unbench checks use the confirmed (ledger) count too."""
+    eng, s = make_engine(env), Sink()
+    eng.after("walk_to", {}, {}, st(party=PARTY, badges=0), st(party=PARTY, badges=8), [], s)     # unconfirmed 8
+    assert eng.ledger.badges == 0
+    capped = eng.check("use_item", {"item": "Rare Candy", "slot": 1}, st(party=[mon(5, 1, 15)], badges=8))
+    assert capped and "level cap 15" in capped

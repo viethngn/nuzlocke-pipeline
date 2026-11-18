@@ -35,6 +35,19 @@ def test_read_item_fields_synthetic():
     assert it.read_item_fields(rom, ROM_BASE + name, None) == {"pocket": 1}   # pocket has a fixed offset
 
 
+def test_tm_moves_read_the_anchored_pocket_offset():
+    """is_tm / tm_moves use the pocket offset extract anchored (fields.pocket), not the D-084 prior, when they differ."""
+    stride, buf = 0x54, bytearray(0x400)
+    for i, (pocket, move) in enumerate(((1, 0), (3, 15), (1, 7))):
+        name = 0x20 + i * stride
+        buf[name + 0x2E] = pocket                     # this ROM keeps the pocket one byte later than the prior
+        struct.pack_into("<H", buf, name + it.ITEM_MOVE_OFF, move)
+    rom = RomImage.from_bytes(bytes(buf))
+    tables = SimpleNamespace(profile=SimpleNamespace(rom_tables={"items": {
+        "addr": ROM_BASE + 0x20, "stride": stride, "count": 3, "fields": {"pocket": 0x2E}}}))
+    assert it.tm_moves(rom, tables) == {1: 15} and it.is_tm(rom, tables, 1) and not it.is_tm(rom, tables, 2)
+
+
 def test_item_entry_and_sources_synthetic():
     raw = {"pocket": 1, "price": 5000, "hold_effect": 43, "hold_param": 10, "battle_usage": 0,
            "field_use": 4, "importance": 0, "fling_power": 10, "field_use_func": ROM_BASE + 0x1234}

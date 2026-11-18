@@ -234,12 +234,13 @@ class ConditionsTracker:
             self._set_vol(who, mv.replace(" ", "_"), Entry(), changes)
 
     def _feed_switches(self, t: str, changes: list[str]) -> None:
-        sides = []
-        if "sent out" in t or "withdrew" in t:
-            sides.append("foe")
-        if t.startswith(("go! ", "do it! ", "go for it,", "get 'em,")) or "come back!" in t:
-            sides.append("you")
-        for side in sides:
+        # one list of switch lines (condition_phrases, checked against the ROM); "in", not startswith: the real
+        # line is "Your foe's weak! Get 'em, X!"; "^" anchors a match to the page start
+        hit = {side for match, side, _ in cph.SWITCH_IN + cph.SWITCH_OUT
+               if (t.startswith(match[1:]) if match.startswith("^") else match in t)}
+        for side in ("foe", "you"):
+            if side not in hit:
+                continue
             self._switch(side)
             changes.append(f"{side} switch")
 

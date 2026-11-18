@@ -33,9 +33,12 @@ def step_reach(ctx) -> None:
     write_json(ctx.rom_id, "areas", doc)
     changed = [a for a in areas if a["segment_basis"] == "reach" and a["first_segment_reach"] != a["first_segment"]]
     ctx.report.table("reach", {
-        "areas": len(areas), "on reach (free pass or earlier story path)": len(areas) - len(out["on_levels"]) - len(out["reach_levels"]),
+        "areas": len(areas), "on reach (free pass or earlier story path)": len(areas) - len(out["on_levels"]) - len(out["reach_levels"])
+        - len(out["event_only"]) - len(out["ticket"]),
         "on level basis (no path)": len(out["on_levels"]),
-        "on reach+levels (story edges only)": len(out["reach_levels"]), "first segment changed": len(changed),
+        "on reach+levels (story edges only)": len(out["reach_levels"]), "event-only": len(out["event_only"]),
+        "ticket-gated (script warp whose script checks a ticket given somewhere reachable)": len(out["ticket"]),
+        "first segment changed": len(changed),
         "nodes reached": len(r.node_seg), "of": len(graph.nodes),
         "moves usable from segment": ", ".join(f"{m} {s}" for m, s in sorted(r.usable_seg.items())),
         "evidence": [evidence,
@@ -51,6 +54,15 @@ def step_reach(ctx) -> None:
     if out["on_levels"]:
         ctx.report.note("areas left on the level basis (no path from the start even with every gate open): "
                         + ", ".join(out["on_levels"]))
+    if out["event_only"]:
+        ctx.report.note("event-only areas (no level evidence, reached only through a script warp whose script checks "
+                        "nothing given in the data): event true, first_segment_reach null: " + ", ".join(out["event_only"]))
+    for aid in out["ticket"]:
+        a = next(x for x in areas if x["id"] == aid)
+        acc, f = a["access"], a["access"]["from"]
+        ctx.report.note(f"ticket-gated area {aid}: segment {a['first_segment_reach']}; the warp script checks "
+                        f"{acc['needs'] or 'one of ' + ', '.join(acc['candidates'])}, given by {f['giver']} on "
+                        f"{f['map_name']} {f['map']} (script {f['script']}, segment {f['segment']})")
     if out["rods_unlocated"]:
         ctx.report.note("rods not located in the scripts, opens_segment_reach null: " + ", ".join(out["rods_unlocated"]))
     conflicts = [f"{a['id']}: level {a['segment_conflict']['level']}, reach {a['segment_conflict']['reach']} "

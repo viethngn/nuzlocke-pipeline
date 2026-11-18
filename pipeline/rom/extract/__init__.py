@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 from pipeline.paths import rom_dir
-from pipeline.rom.extract.output import Report
+from pipeline.rom.extract.output import AnchorCheckFailed, Report  # noqa: F401 - AnchorCheckFailed re-exported
 from pipeline.rom.profile import Profile, load_profile, save_profile
 from pipeline.rom.tables import RomTables
 from pipeline.world.rom_image import RomImage
@@ -32,6 +32,7 @@ class ExtractCtx:
 class Step:
     fn: Callable[[ExtractCtx], None]
     deps: list[str] = field(default_factory=list)
+    writes: list[str] = field(default_factory=list)   # extracted/*.json files besides <step name>.json
 
 
 def _step_maps(ctx: ExtractCtx) -> None:
@@ -65,9 +66,9 @@ STEPS["trainers"] = Step(_step_trainers, deps=["maps"])
 from pipeline.rom.extract.encounters import step_encounters  # noqa: E402
 STEPS["encounters"] = Step(step_encounters, deps=["maps"])
 from pipeline.rom.extract.scan import step_scripts  # noqa: E402
-STEPS["scripts"] = Step(step_scripts, deps=["maps", "trainers"])
+STEPS["scripts"] = Step(step_scripts, deps=["maps", "trainers"], writes=["script_events"])
 from pipeline.rom.extract.story import step_story  # noqa: E402
-STEPS["story"] = Step(step_story, deps=["maps", "trainers", "encounters", "scripts"])
+STEPS["story"] = Step(step_story, deps=["maps", "trainers", "encounters", "scripts"], writes=["areas", "bosses"])
 
 from pipeline.rom.extract.learnsets import step_learnsets  # noqa: E402
 STEPS["learnsets"] = Step(step_learnsets, deps=[])
@@ -88,16 +89,24 @@ def _finders() -> dict[str, Callable]:
             "static_mon_special": find_static_mon_special}
 
 
+def step_writing(output: str) -> str | None:
+    """The step that writes extracted/<output>.json (for `--only`)."""
+    return output if output in STEPS else next((n for n, s in STEPS.items() if output in s.writes), None)
+
+
 def plan(only: list[str] | None) -> list[str]:
     """Steps to run, in ORDER, including the dependencies of the ones asked for."""
     known = [n for n in ORDER if n in STEPS] + [n for n in STEPS if n not in ORDER]
     wanted = set(known if not only else only)
-    stack = list(wanted)
-    while stack:
-        for d in STEPS[stack.pop()].deps:
-            if d not in wanted:
-                wanted.add(d)
-                stack.append(d)
+    for _ in range(2):  # second pass: story (possibly pulled in as a dep) rewrites areas.json, so reach re-adds its fields
+        stack = list(wanted)
+        while stack:
+            for d in STEPS[stack.pop()].deps:
+                if d not in wanted:
+                    wanted.add(d)
+                    stack.append(d)
+        if "story" in wanted and "reach" in STEPS:
+            wanted.add("reach")
     return [n for n in known if n in wanted]
 
 
@@ -153,6 +162,7 @@ def run_extract(rom_id: str, only: list[str] | None) -> int:
         except Exception as e:  # a broken step must not hide the others' results
             failed = True
             report.check(f"step {name} ran", False, f"{type(e).__name__}: {e}")
+            print(f"step {name} failed: {e}", file=sys.stderr)
     path = report.write(rom_id)
     print(f"wrote {path}")
     return 1 if failed else 0

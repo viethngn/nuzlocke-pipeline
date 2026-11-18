@@ -548,8 +548,14 @@ def test_unbench_refused_while_over_the_cap(env):
     state = st(party=[mon(100)])
     assert "over the level cap" in eng.check("unbench", {"box": 1, "box_slot": 1}, state)
     assert eng.check("unbench", {"box": 1, "box_slot": 2}, state) is None
+    ids = iter(range(1, 99))
+    emit = lambda *a, **k: f"e{next(ids):06d}"      # noqa: E731
+    two = st(party=[mon(100)], badges=2)
+    assert "over the level cap" in eng.check("unbench", {"box": 1, "box_slot": 1}, two)   # unconfirmed: still cap 15
+    eng.after("walk_to", {}, {}, st(party=[mon(100)], badges=1), st(party=[mon(100)], badges=1), [], emit)
     assert eng.check("unbench", {"box": 1, "box_slot": 2}, st(party=[mon(100)], badges=1)) is None      # cap 19
-    assert eng.check("unbench", {"box": 1, "box_slot": 1}, st(party=[mon(100)], badges=2)) is None      # cap 24
+    eng.after("walk_to", {}, {}, two, two, [], emit)                                     # the badges are confirmed
+    assert eng.check("unbench", {"box": 1, "box_slot": 1}, two) is None                 # cap 24
 
 
 def test_pc_rules_pass_through_what_the_executor_refuses_and_need_a_readable_pc(env):

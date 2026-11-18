@@ -146,6 +146,13 @@ def test_screens_and_field_through_the_tracker():
     assert "reflect" not in cc["you"]["side"] and "lucky_chant" not in cc["foe"].get("side", {})
 
 
+def test_get_em_send_out_line_is_your_switch():
+    t = tracker()
+    feed(t, "Hotwings\nmade a SUBSTITUTE!")
+    assert "you switch" in t.feed("Your foe's weak!\nGet 'em, PEBBLE!")
+    assert t.export().vol["you"] == {}
+
+
 def test_switch_clears_volatiles():
     t = tracker()
     feed(t, "Foe RATTATA was seeded!", "Foe RATTATA fell for\nthe Taunt!", "Foe RATTATA used Tackle!",
@@ -318,6 +325,16 @@ def test_end_of_turn_line():
     assert end_of_turn("you", lo, foe, tracker().export(), {"terrain": "grassy"}, R9)["hp_after"] == 120
 
 
+def test_end_of_turn_primal_weather():
+    c, foe = tracker().export(), bmon(2, hp=50)
+    sp = bmon(1, ability="Solar Power")
+    sp.max_hp, sp.hp = 160, 100
+    assert end_of_turn("you", sp, foe, c, {"weather": "harsh_sun"}, R9)["hp_after"] == 80
+    rd = bmon(1, ability="Rain Dish")
+    rd.max_hp, rd.hp = 160, 100
+    assert end_of_turn("you", rd, foe, c, {"weather": "heavy_rain"}, R9)["hp_after"] == 110
+
+
 def test_perish_and_yawn_warnings():
     t = tracker()
     feed(t, "Hotwings's PERISH count\nfell to 1!", "Hotwings made\nFoe RATTATA drowsy!")
@@ -488,3 +505,14 @@ def test_confirm_status2_event():
     inferred = NS(symbols={"gBattleMons": NS(evidence=["inferred (zero at discovery): item, status1, status2"])})
     assert not status2_confirmed(inferred)
     assert status2_confirmed(NS(symbols={"gBattleMons": NS(evidence=["found by value"])}))
+
+
+def test_go_and_do_it_switch_lines_only_match_at_the_start_of_the_page():
+    """The game prints "Go! X!" / "Do it! X!" as a page of their own: a nickname ending in "go" or a trainer's
+    in-battle line is not a switch."""
+    t = tracker()
+    feed(t, "Hotwings\nmade a SUBSTITUTE!")
+    for line in ("Mango used Tackle!", "Foe RATTATA's attack hit Mango! Mango is hurt", "Let's go! I can do it! Hah!"):
+        assert "you switch" not in t.feed(line), line
+    assert t.export().has("you", "substitute")
+    assert "you switch" in t.feed("Do it! MANGO!")

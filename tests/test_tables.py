@@ -198,6 +198,22 @@ def test_learnset_and_evolutions_decode():
     assert t.evolutions(2) == []
 
 
+def test_evolutions_skip_evo_none_and_name_late_methods():
+    """Seaglass raw entries: Primeape 47 (Annihilape), Stantler 47, Dunsparce 43/44, Alolan Rattata EVO_NONE."""
+    from pipeline.rom.evo_methods import method_name
+    buf = _img()
+    e = 0x400 + 0xD0
+    struct.pack_into("<I", buf, e + 0x98, ROM_BASE + 0x1100)
+    struct.pack_into("<HHHH", buf, 0x1100, 0xFFFE, 0, 1476, 0)          # Alolan Rattata -> "Raticate"
+    struct.pack_into("<HHHH", buf, 0x1108, 0xFFFF, 0, 0, 0)
+    t = RomTables(RomImage.from_bytes(bytes(buf)), _profile(
+        species={"addr": f"0x{ROM_BASE + 0x400:08X}", "stride": 0xD0, "count": 2, "fields": {"evolutions": 0x98}}))
+    assert t.evolutions(1) == []
+    assert method_name(47) == "USE_MOVE_TWENTY_TIMES"
+    assert (method_name(43), method_name(44)) == ("MOVE_TWO_SEGMENT", "MOVE_THREE_SEGMENT")
+    assert method_name(4) == "LEVEL" and method_name(24) == "FRIENDSHIP_MOVE_TYPE"
+
+
 def test_learnset_needs_recorded_offsets():
     buf = _img()
     t = RomTables(RomImage.from_bytes(bytes(buf)), _profile(

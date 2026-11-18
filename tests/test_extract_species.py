@@ -40,3 +40,54 @@ def test_species_json_growth_rates_on_known_species():
         assert _by_name(data, name)[0][1]["growth_rate"] == rate
     assert all(v["growth_rate"] in {"medium_fast", "erratic", "fluctuating", "medium_slow", "fast", "slow"}
                for v in data.values())
+
+
+def test_failed_anchor_check_does_not_write_species_json(monkeypatch):
+    """growth_rate and exp_yield are read at 1.9.3 offsets: when the anchor species read back wrong, species.json is not
+    written (the old one stays) and the report says why."""
+    from types import SimpleNamespace as NS
+
+    from pipeline.rom.extract import output
+    from pipeline.rom.extract import species as S
+    from pipeline.rom.extract.output import Report
+
+    good = {}
+    for n in {**S.GROWTH_ANCHORS, **S.EXP_YIELD_ANCHORS}:
+        good[n] = {"name": n, "growth_rate": S.GROWTH_ANCHORS.get(n, "fast"), "exp_yield": S.EXP_YIELD_ANCHORS.get(n, 1),
+                   "family": 1}
+    written = []
+    monkeypatch.setattr(output, "write_json", lambda rom_id, name, data: written.append(name))
+    for data, ok in ((good, True), ({**good, "Ralts": {**good["Ralts"], "growth_rate": "erratic"}}, False)):
+        written.clear()
+        monkeypatch.setattr(S, "decode_species", lambda ctx, d=data: d)
+        ctx = NS(rom_id="t", data={}, report=Report())
+        if ok:
+            S.step_species(ctx)
+        else:       # the step fails (run_extract prints it to stderr and exits non-zero), the old json stays
+            with pytest.raises(S.AnchorCheckFailed, match="species.json NOT written"):
+                S.step_species(ctx)
+        assert (written == ["species"]) is ok and ("species" in ctx.data) is ok
+        assert ok or any("NOT written" in n for n in ctx.report.notes)
+
+
+def test_failed_step_is_printed_to_stderr_and_exits_non_zero_while_other_steps_run(tmp_path, monkeypatch, capsys):
+    import pipeline.rom.extract as ex
+    import pipeline.rom.profile as pm
+    from pipeline.rom.extract.output import Report
+    from pipeline.rom.profile import Profile
+
+    monkeypatch.setattr(pm, "rom_dir", lambda i: tmp_path)
+    monkeypatch.setattr(ex, "rom_dir", lambda i: tmp_path)
+    (tmp_path / "rom").mkdir()
+    (tmp_path / "rom" / "x.gba").write_bytes(bytes(0x100))
+    pm.save_profile(Profile("t", "sha", "pokeemerald", "expansion"))
+    ran = []
+
+    def bad(ctx):
+        raise ex.AnchorCheckFailed("species.json NOT written: anchors wrong")
+    monkeypatch.setattr(ex, "_finders", lambda: {})
+    monkeypatch.setattr(ex, "STEPS", {"species": ex.Step(bad), "items": ex.Step(lambda ctx: ran.append("items"))})
+    monkeypatch.setattr(Report, "write", lambda self, rom_id: tmp_path / "report.md")
+    assert ex.run_extract("t", None) == 1
+    assert ran == ["items"]
+    assert "step species failed: species.json NOT written" in capsys.readouterr().err

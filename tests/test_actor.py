@@ -100,11 +100,27 @@ def test_run_refused_in_trainer_battle():
     assert r["status"] == "failed" and r["reason"] == "illegal_action" and f.presses == []
 
 
-def test_run_allowed_while_trainer_flag_unknown():
+def test_no_pp_left_struggles_through_fight_and_one_empty_move_is_refused():
+    n = simple_turn({"act": act(lambda f: {0: "nomoves"}.get(f.vals["act"])),
+                     "nomoves": text("HOTWINGS has no\nmoves left!", "t1")})
+    f, a = mk(n, player=bmon(255, pp=(0, 0, 0, 0)), vals={"act": 1})
+    r = a.battle_turn({"move": 1})
+    assert r["status"] == "done" and r["struggle"] is True, r
+    assert f.keys()[:2] == ["Left", "A"] and "move" not in f.visited      # FIGHT only, no move menu
+    f, a = mk(simple_turn(), player=bmon(255, pp=(0, 5, 0, 0)))
+    r = a.battle_turn({"move": 0})
+    assert r["reason"] == "illegal_action" and "0 PP" in r["hint"] and f.presses == []
+
+
+def test_catch_refused_but_run_allowed_while_trainer_flag_unknown():
+    """A new ROM reads no battle kind until the first trainer battle: catch stays refused (nothing pressed), run is
+    allowed (in a trainer battle the game itself refuses RUN with harmless text)."""
     f, a = mk(simple_turn(), trainer_flags=False, vals={"act": 3})
+    r = a.catch("Poké Ball")
+    assert r["status"] == "failed" and r["reason"] == "illegal_action" and "unknown" in r["hint"], r
+    assert f.presses == []
     r = a.battle_turn({"run": True})
-    assert r["status"] == "done" and r["reason"] == "ran", r
-    assert f.keys() == ["A", "A"]
+    assert r.get("reason") != "illegal_action" and f.presses, r
 
 
 def test_not_my_turn_when_not_at_action_menu():
@@ -243,6 +259,19 @@ def test_evolution_interrupts_then_allow(monkeypatch):
     assert [k for _, k in f.presses[before:]] == ["A", "A"] and "B" not in f.keys()
     ev = [e for e in r2["new_events"] if e["type"] == "evolution"]
     assert ev and ev[0]["decision"] == "allow" and ev[0]["from"] == "Sp255"
+
+
+def test_evolution_allow_stops_at_the_learn_move_question_inside_the_scene():
+    n = win_nodes("evo")
+    n["evo"] = {"cb2": "evo", "vartext": "What?\nHOTWINGS is evolving!", "on": {"A": "evo2"}}
+    n["evo2"] = {"cb2": "evo", "vartext": "HOTWINGS evolved into Sp256!", "on": {"A": "evo3"}}
+    n["evo3"] = {"cb2": "evo", "vartext": "Delete a move to make\nroom for Ember?", "on": {"A": "fade"}}
+    n["fade"], n["over"] = FADE, OVER
+    f, a = mk(n)
+    assert a.battle_turn({"move": 0})["reason"] == "evolution"
+    r = a.battle_turn({"evolution": "allow"})
+    assert r["status"] == "interrupted" and r["reason"] == "choice_prompt" and r["prompt_kind"] == "learn_move", r
+    assert f.cur == "evo3" and f.unexpected == []          # the Yes/No question was never answered
 
 
 def test_evolution_cancel_presses_b_once():
@@ -552,3 +581,23 @@ def test_a_new_battle_drops_what_the_last_one_left_in_the_trackers():
     f2.foe = bmon(263, name="Wurmple", personality=0x2222)  # the battle was closed late; another one began
     r = a2.battle_turn({"advance": True})
     assert not [e for e in r["new_events"] if e["type"] == "hits"], r["new_events"]
+
+
+class DyingBridge(FakeBattle):
+    def press(self, seq):
+        if self.cur == "t3":
+            from pipeline.emu.client import BridgeTimeout
+            raise BridgeTimeout("paused")
+        return super().press(seq)
+
+
+def test_bridge_error_mid_call_keeps_the_events_so_far():
+    n = simple_turn({"t1": text("HOTWINGS used Ember!", "t2"), "t2": text("Wild Wurmple fainted!", "t3"),
+                     "t3": text("HOTWINGS grew to\nLv. 6!", "act2")})
+    f = DyingBridge(n, "act")
+    a = BattleActor(f, make_profile(("over", "battle")), tables(), reader=f.reader)
+    r = a.battle_turn({"move": 0})
+    assert r["status"] == "failed" and r["reason"] == "bridge_error" and "paused" in r["hint"], r
+    types = [e["type"] for e in r["new_events"]]
+    assert "ko" in types, r["new_events"]
+    assert any(h["move"] == "Ember" for e in r["new_events"] if e["type"] == "hits" for h in e["hits"])

@@ -119,3 +119,31 @@ def test_is_crit_raises_damage(svc):
     base = svc.calc(GARCHOMP, HEATRAN, {"name": "Earthquake"})["max"]
     crit = svc.calc(GARCHOMP, HEATRAN, {"name": "Earthquake", "isCrit": True})["max"]
     assert 1.4 <= crit / base <= 1.6
+
+
+def test_multi_hit_moves_sum_every_hit(svc):
+    """Double Kick (2 hits) and Bullet Seed (2-5; the calc assumes 3): min/max cover all hits, like the calc's desc."""
+    machop = {"species": "Machop", "level": 20, "nature": "Hardy"}
+    zig = {"species": "Zigzagoon", "level": 20, "nature": "Hardy"}
+    dk = svc.calc(machop, zig, {"name": "Double Kick"})
+    assert f"{dk['minPct']} - {dk['maxPct']}%" in dk["desc"] and dk["minPct"] > 100, dk
+    assert len(dk["damage"]) == 16 and dk["damage"][0] == dk["min"] and dk["damage"][-1] == dk["max"]
+    seed = svc.calc({"species": "Ludicolo", "level": 20, "nature": "Hardy"}, {**zig, "level": 25},
+                    {"name": "Bullet Seed"})
+    assert f"{seed['minPct']} - {seed['maxPct']}%" in seed["desc"] and seed["maxPct"] > 30, seed
+
+
+def test_skill_link_and_loaded_dice_set_the_hit_count(svc):
+    """A 2-5-hit move: 3 hits by default, 5 with Skill Link, 4 (Loaded Dice's floor) with Loaded Dice."""
+    foe = {"species": "Snorlax", "level": 50, "nature": "Hardy"}
+    base = {"species": "Cloyster", "level": 50, "nature": "Hardy"}
+    three = svc.calc({**base, "ability": "Shell Armor"}, foe, {"name": "Icicle Spear"})
+    five = svc.calc({**base, "ability": "Skill Link"}, foe, {"name": "Icicle Spear"})
+    four = svc.calc({**base, "ability": "Shell Armor", "item": "Loaded Dice"}, foe, {"name": "Icicle Spear"})
+    assert abs(five["max"] / three["max"] - 5 / 3) < 0.05, (three, five)
+    assert abs(four["max"] / three["max"] - 4 / 3) < 0.05, (three, four)
+    # a fixed-count move is untouched by Loaded Dice
+    dk = {"species": "Machop", "level": 20, "nature": "Hardy"}
+    zig = {"species": "Zigzagoon", "level": 20, "nature": "Hardy"}
+    assert svc.calc({**dk, "item": "Loaded Dice"}, zig, {"name": "Double Kick"})["max"] == \
+        svc.calc(dk, zig, {"name": "Double Kick"})["max"]

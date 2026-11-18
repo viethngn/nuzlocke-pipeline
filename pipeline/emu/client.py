@@ -22,6 +22,9 @@ class _ClosedBeforeResponse(BridgeError):
 
 
 SYNC_CMDS = frozenset({"ping", "read_ranges", "screenshot", "save_state"})
+SOFT_RESET = frozenset({"A", "B", "Start", "Select"})      # held together, the game soft-resets (unsaved progress lost)
+MAX_HOLD = 120              # frames a key is held or released in one step (2 s); more wedges the bridge's queue
+MAX_STEPS = 50
 
 
 @dataclass(frozen=True)
@@ -31,11 +34,19 @@ class KeyPress:
     release: int = 6
 
 
-@dataclass(frozen=True)
-class UntilResult:
-    met: bool
-    frames: int
-    value: int
+class PressRefused(BridgeError):
+    """A key sequence the client never sends (nothing was pressed)."""
+
+
+def check_press(seq: list[KeyPress]) -> None:
+    """Refuse the soft-reset combo, a hold or release outside 0..MAX_HOLD frames, and more than MAX_STEPS steps."""
+    if len(seq) > MAX_STEPS:
+        raise PressRefused(f"{len(seq)} steps; at most {MAX_STEPS} per call (nothing pressed)")
+    for s in seq:
+        if SOFT_RESET <= set(s.keys):
+            raise PressRefused("A+B+Start+Select soft-resets the game; refused (nothing pressed)")
+        if not (0 <= s.hold <= MAX_HOLD and 0 <= s.release <= MAX_HOLD):
+            raise PressRefused(f"hold {s.hold} / release {s.release}: each is 0..{MAX_HOLD} frames (nothing pressed)")
 
 
 class EmuClient:
@@ -78,8 +89,6 @@ class EmuClient:
             return sum(s.get("hold", 1) + s.get("release", 1) for s in args.get("seq", []))
         if cmd == "advance":
             return max(int(args.get("frames", 0)), 0)
-        if cmd == "run_until":
-            return max(int(args.get("max_frames", 0)), 0)
         return 0
 
     def _readline(self, sock: socket.socket) -> bytes:
@@ -153,21 +162,13 @@ class EmuClient:
         self._call("write_range", {"addr": addr, "hex": data.hex()})
 
     def press(self, seq: list[KeyPress]) -> int:
+        check_press(seq)
         steps = [{"keys": list(s.keys), "hold": s.hold, "release": s.release} for s in seq]
         frames = sum(s.hold + s.release for s in seq)
         return self._call("press", {"seq": steps}, frames)["frame"]
 
     def advance(self, frames: int) -> int:
         return self._call("advance", {"frames": frames}, frames)["frame"]
-
-    def run_until(
-        self, addr: int, size: int, op: str, value: int | None, max_frames: int
-    ) -> UntilResult:
-        watch: dict = {"addr": addr, "size": size, "op": op}
-        if value is not None:
-            watch["value"] = value
-        r = self._call("run_until", {"watch": watch, "max_frames": max_frames}, max_frames)
-        return UntilResult(bool(r["met"]), int(r["frames"]), int(r["value"]))
 
     def screenshot(self, path: Path) -> Path:
         return Path(self._call("screenshot", {"path": str(path)}))

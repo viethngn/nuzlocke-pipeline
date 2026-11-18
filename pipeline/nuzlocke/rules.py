@@ -1,6 +1,7 @@
 """The run's Nuzlocke rules: rules.yaml with the template's defaults for missing keys."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -34,7 +35,6 @@ class Rules:
     banned_items: tuple = ()
     graveyard_box: object = "last"      # "last", a 1-based box number or a box name
     watchdog_goals: int = 25            # goals without progress before the result says "consider ask_user"
-    raw: dict | None = None
 
     @property
     def shedinja_separate(self) -> bool:
@@ -61,7 +61,6 @@ class Rules:
             banned_items=tuple(str(x).lower() for x in (d.get("banned_items") or [])),
             graveyard_box=(d.get("pc") or {}).get("graveyard_box", "last") or "last",
             watchdog_goals=int((d.get("watchdog") or {}).get("goals_without_progress", 25)),
-            raw=d,
         )
 
 
@@ -69,3 +68,57 @@ def load_rules(run_dir) -> Rules:
     f = Path(run_dir) / "rules.yaml"
     data = yaml.safe_load(f.read_text()) if f.exists() else None
     return Rules.from_dict(data or {})
+
+
+def _beat(boss: dict, trainer: str) -> bool:
+    """The battle's trainer text ("ELITE FOUR SIDNEY") names this boss: every word of its name and class."""
+    words = set(re.findall(r"\w+", trainer.casefold()))
+    return all(w in words for part in (boss.get("name"), boss.get("class_name")) if part
+               for w in re.findall(r"\w+", part.casefold()))
+
+
+def _maybe(boss: dict | None, trainer: str | None, lead: int | None) -> bool:
+    """A trainer battle may have been this boss: its text names it, or (no text) its lead is the boss's lead or unread."""
+    if boss is None:
+        return False
+    if trainer:
+        return _beat(boss, trainer)
+    team = boss.get("team") or []
+    return lead is None or not team or team[0].get("species") == lead
+
+
+def segment_index(segments: list, badges: int | None, bosses=None, battles=None) -> int | None:
+    """The current segment. Up to the last badge it is the badge count; past it (Elite Four, Champion) it moves one
+    segment per later boss the run has beaten, by the run's own won trainer battles (`battles`: the ledger's
+    trainer_battles). None = unknown: badges unreadable, no run evidence, or a battle that may have been an unbeaten
+    league boss (unnamed or unfinished); any other trainer battle changes nothing."""
+    if badges is None or not segments:
+        return None
+    nb = sum(1 for s in segments if s.get("kind", "badge") == "badge")
+    i = min(max(badges, 0), len(segments) - 1)
+    if badges < nb or nb >= len(segments):
+        return i
+    if battles is None:
+        return None
+    by = {b.get("id"): b for b in bosses or []}
+    tail = [(b[1], b[2], b[3] if len(b) > 3 else None) for b in battles if b[0] >= nb]
+    lost = [k for k, (_, o, _) in enumerate(tail) if o == "lost"]
+    tail = tail[lost[-1] + 1:] if lost else tail   # a lost battle sends the run back to the first league boss
+    for i in range(nb, len(segments)):
+        boss = by.get(segments[i].get("boss"))
+        if i == len(segments) - 1 or not (boss and any(t and o == "won" and _beat(boss, t) for t, o, _ in tail)):
+            if i < len(segments) - 1:
+                ahead = [by.get(s.get("boss")) for s in segments[i:-1]]
+                if any((t is None or o != "won") and any(_maybe(b, t, ld) for b in ahead) for t, o, ld in tail):
+                    return None
+            return i
+    return i
+
+
+def level_cap(segments: list, rules: "Rules | None", badges: int | None, bosses=None, battles=None) -> int | None:
+    """The one level-cap computation (engine, state.json and lookups share it). None = no cap, or unknown when the
+    segment cannot be told (see segment_index; never segment 0 by default)."""
+    if rules is not None and not rules.level_cap_enabled:
+        return None
+    i = segment_index(segments, badges, bosses, battles)
+    return None if i is None else segments[i].get("cap")

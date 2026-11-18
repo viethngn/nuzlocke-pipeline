@@ -56,6 +56,12 @@ def test_odds_all_caught(ex):
     assert land["odds_new"] == {} and land["all_caught"] is True
 
 
+def test_hidden_slots_without_chances_say_odds_unknown(ex):
+    out = L.area_info(ex, ledger(ex), None, Rules(), area="route-101")
+    hidden = [m["methods"]["hidden"] for m in out["by_map"] if "hidden" in m["methods"]]
+    assert hidden and all(h["odds_new"] is None and "odds_new" in h["unknown"] and not h["all_caught"] for h in hidden)
+
+
 def test_water_opens_with_badge5(ex):
     before = L.area_info(ex, ledger(ex, badges=4), None, Rules(), area="route-104")["by_map"][0]["methods"]["water"]
     assert before["open"] is False and "Surf" in before["opens"] and "badge 5" in before["opens"]
@@ -107,6 +113,9 @@ def test_boss_info(ex):
     out = L.boss_info(ex, name_or_id="roxanne-265")
     assert out["team"][0]["moves"] and out["cap"] == 15
     assert L.boss_info(ex, name_or_id="Roxanne")["id"] == "roxanne-265"
+    many = L.boss_info(ex, name_or_id="Brendan")           # 16 rival fights: none cut, each with its segment
+    hits = [b for b in ex.bosses if b["name"].lower() == "brendan"]
+    assert len(many["did_you_mean"]) == len(hits) > 12 and all("segment" in m for m in many["matches"])
     bad = L.boss_info(ex, name_or_id="Roxane")
     assert "error" in bad and bad["did_you_mean"]
 
@@ -123,6 +132,12 @@ def test_item_info_net_ball(ex):
     assert out["ball"]["modifier"] == 1.0 and out["ball"]["modifier_when"] > 1.0
     assert "Bug" in out["ball"]["when"]
     assert L.item_info(ex, name="Net Ball", bag={"Net Ball": 3})["in_bag"] == 3
+
+
+def test_held_ball_items_are_not_poke_balls(ex):
+    for name in ("Smoke Ball", "Light Ball", "Iron Ball", "Snowball"):
+        assert "ball" not in L.item_info(ex, name=name), name
+    assert L.item_info(ex, name="Quick Ball")["ball"]
 
 
 def test_item_typo(ex):

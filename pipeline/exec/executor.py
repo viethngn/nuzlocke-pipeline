@@ -173,7 +173,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         warp_tiles = {(w.x, w.y) for w in world.map.warps}
         goal_is_warp = goal in warp_tiles
         blocked: set = set()
-        replans = 0
+        replans = drifts = 0
         retried: set = set()
 
         def after_press(prev: GameState, at_goal_press: bool, remaining: int):
@@ -268,6 +268,15 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                     replans += 1
                     if replans >= MAX_REPLANS:
                         return res("failed", "stuck", s)
+                elif any(world.in_bounds(*p) and B.current_dir(world.behavior(*p))
+                         for p in ((prev.x, prev.y), here, positions[i + 1])):
+                    # a current pushed him off the path: the planner already rides currents their way, so a
+                    # re-plan would only drift again (and burn the step budget). Progress does not reset this count.
+                    drifts += 1
+                    if drifts >= MAX_REPLANS:
+                        return res("failed", "current_drift", s,
+                                   f"a water current pushed you off the path {drifts} times; the current flows the other "
+                                   "way here. Pick a target downstream, or go around it")
                 else:
                     replans = 0  # moved off the path: not a failure
                 replan = True

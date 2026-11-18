@@ -36,6 +36,8 @@ def make_rom(max_chars=12):
             for x, ch in enumerate(row):
                 rom[KB_TBL + off + y * 8 + x] = 0 if ch == " " else encode_text(ch)[0]
     rom[0x300:0x306] = bytes((0, max_chars, 3, 1, 1, 0x23))
+    struct.pack_into("<I", rom, 0x308, ROM_BASE + 0x400)            # the template's title text
+    rom[0x400:0x40B] = encode_text("YOUR NAME?")
     return RomImage.from_bytes(bytes(rom))
 
 
@@ -52,6 +54,8 @@ class Keyboard:
         self.open, self.log, self.bad, self.final = True, [], [], None
         self.glitch, self.drop = list(glitch), list(drop)         # A-press numbers that type a wrong letter / keys dropped once
         self.party, self.a_count = list(party), 0
+        # the struct is a live heap block: a MemBlock header {allocated, magic 0xA3A3, size, prev, next} right before it
+        struct.pack_into("<HHIII", self.ew, STRUCT - EW - 16, 1, 0xA3A3, 0x2000, STRUCT - 16, STRUCT - 16)
         self.sync()
 
     def sync(self):
@@ -311,3 +315,62 @@ def test_guide_has_a_nicknames_topic():
     from pipeline import guide
     t = guide.help_info("nicknames")
     assert "nickname" in t["tools"] and "theme" in t["question"].lower() or "theme" in str(t).lower()
+
+
+def _step_found():
+    from pipeline.rom.discover import Found
+    out = Found()
+    out.symbols["gMain"] = sym(GMAIN, 1084)
+    out.mode_signatures = {"overworld": CB_OVER}
+    return out
+
+
+def test_discovery_step_runs_on_the_keyboard_without_confirming():
+    from pipeline.rom.discover.naming_screen import step_naming_screen
+    kb, out = Keyboard(), _step_found()
+    assert step_naming_screen(kb, out, make_rom()), out.pending
+    assert out.mode_signatures["naming_screen"] == CB_NAMING and kb.open and kb.bad == []
+    assert out.layouts["NamingScreen"]["max_chars"] == 12
+
+
+def test_discovery_step_on_an_unknown_screen_without_a_keyboard_struct_presses_nothing():
+    """An unknown callback2 (the Fly map) with no heap block holding a naming-screen template: no press at all."""
+    from pipeline.rom.discover.naming_screen import step_naming_screen
+    kb, out = Keyboard(), _step_found()
+    kb.sync = lambda: None
+    struct.pack_into("<I", kb.ew, STRUCT - EW + TMPL, 0)
+    assert not step_naming_screen(kb, out, make_rom())
+    assert kb.log == [] and "not the keyboard" in out.pending["naming_screen"]
+
+
+def test_discovery_step_on_a_freed_keyboard_block_presses_nothing():
+    """A stale heap block from an earlier keyboard visit (freed; sNamingScreen nulled, only the heap's own links reach
+    it) on an unknown screen such as the Fly map: no press, and no signature saved."""
+    from pipeline.rom.discover.naming_screen import step_naming_screen
+    kb, out = Keyboard(), _step_found()
+    kb.sync = lambda: None
+    struct.pack_into("<H", kb.ew, STRUCT - EW - 16, 0)                      # freed
+    assert not step_naming_screen(kb, out, make_rom())
+    assert kb.log == [] and "naming_screen" not in out.mode_signatures
+    kb, out = Keyboard(), _step_found()
+    kb.sync = lambda: None
+    struct.pack_into("<I", kb.ew, PTRVAR - EW, 0)                            # still allocated, but no static pointer:
+    struct.pack_into("<HHIII", kb.ew, STRUCT - EW - 0x40, 1, 0xA3A3, 0x20, STRUCT - 16, STRUCT - 16)   # heap links only
+    assert not step_naming_screen(kb, out, make_rom())
+    assert kb.log == [] and "naming_screen" not in out.mode_signatures
+
+
+def test_discovery_step_saves_the_signature_only_after_the_typing_proof():
+    from pipeline.rom.discover.naming_screen import step_naming_screen
+    kb, out = Keyboard(), _step_found()
+    kb.key_A = lambda: None                                                  # A types nothing: not proven a keyboard
+    assert not step_naming_screen(kb, out, make_rom())
+    assert "naming_screen" not in out.mode_signatures and "sNamingScreen" in out.pending
+
+
+def test_discovery_step_presses_nothing_off_the_recorded_keyboard():
+    from pipeline.rom.discover.naming_screen import step_naming_screen
+    kb, out = Keyboard(), _step_found()
+    out.mode_signatures["naming_screen"] = 0x08123457
+    assert not step_naming_screen(kb, out, make_rom())
+    assert kb.log == []

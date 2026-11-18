@@ -88,6 +88,20 @@ def test_find_trainers_synthetic():
     assert found["evidence"]
 
 
+def test_find_trainers_steps_over_a_placeholder_to_the_real_end():
+    """An empty-party entry (id 3) does not end the table: WATTSON after it is counted; the zeros after him do."""
+    buf = build_bytes()
+    buf[TBL + T.T_NAME] = 0xFF
+    entry(buf, 3, "DUMMY", 2, 0, 0)
+    entry(buf, 4, "WATTSON", 2, 0x2100, 1)
+    found = T.find_trainers(RomImage.from_bytes(bytes(buf)))
+    assert found["count"] == 5 and "1 empty placeholder" in found["evidence"][0]
+    ctx = ctx_for(buf)
+    ctx.profile.rom_tables["trainers"]["count"] = 5
+    out = T.decode_trainers(ctx)
+    assert out[3].get("placeholder") and out[3]["party"] == [] and out[4]["name"] == "Wattson"
+
+
 def test_find_trainers_absent():
     assert T.find_trainers(RomImage.from_bytes(bytes(0x1000))) is None
 

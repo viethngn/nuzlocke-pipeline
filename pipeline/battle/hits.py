@@ -69,8 +69,11 @@ class HitTracker:
         if self._open is not None:           # this page is printed after the open hit's damage: HP has settled
             self._open["after"] = snap
         events: list[dict] = []
+        for name in {str(m[k]) for m in (snap.get("you"), snap.get("foe")) if m for k in ("nickname", "species")
+                     if m.get(k) and ". " in str(m[k])}:      # "Mr. Mime" is one name, not two sentences
+            page = re.sub(re.escape(name), lambda m: m.group(0).replace(". ", ".\0"), page, flags=re.I)
         for s in (x for x in SPLIT.split(page) if x):
-            self._sentence(s, snap, events)
+            self._sentence(s.replace("\0", " "), snap, events)
         if self._open is not None:
             self._open["after"] = snap
         return events

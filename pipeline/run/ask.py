@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import datetime
 import subprocess
-from pathlib import Path
 
 HINT = "Stop pressing buttons. Ask the user this question in chat, then call user_answer(qid, answer)."
 KINDS = ("puzzle", "rules", "other")
@@ -65,13 +64,19 @@ def user_answer(rec, qid: str, answer: str) -> dict:
     if rec.run is None:
         return {"status": "failed", "reason": "no_run", "hint": "no active run"}
     rec._open()
-    q = next((e for e in rec.log.tail(10**9) if e["type"] == "user_help" and e["data"].get("qid") == qid), None)
+    evs = rec.log.tail(10**9)
+    q = next((e for e in evs if e["type"] == "user_help" and e["data"].get("qid") == qid), None)
     if q is None:
         return {"status": "failed", "reason": "unknown_qid", "hint": f"no question {qid!r} in this run's log"}
+    # one answer per question: a retry returns the first one (and only fills in a wiki line a crash left out)
+    old = next((e for e in evs if e["type"] == "user_answer" and e["data"].get("qid") == qid), None)
     try:
-        st = rec._read()
-        eid = rec._emit("user_answer", {"qid": qid, "answer": answer}, st, source="user")
-        rec._write_state(st, None, eid)
+        if old is None:
+            st = rec._read()
+            eid = rec._emit("user_answer", {"qid": qid, "answer": answer}, st, source="user")
+            rec._write_state(st, None, eid)
+        else:
+            eid, answer = old["id"], old["data"].get("answer", "")
         from pipeline import paths
 
         wiki = paths.rom_dir(rec.run.rom_id) / "wiki" / "wiki"
@@ -83,8 +88,10 @@ def user_answer(rec, qid: str, answer: str) -> dict:
         d.mkdir(parents=True, exist_ok=True)
         if not page.exists():
             page.write_text(f"# {title}\n\n")
-        with page.open("a", encoding="utf-8") as f:
-            f.write(f"- {datetime.date.today()} {eid}: Q: {_one_line(q['data']['question'])} A: {_one_line(answer)}\n")
-        return {"status": "done", "event_id": eid, "wiki": str(page.relative_to(paths.rom_dir(rec.run.rom_id)))}
+        if f" {eid}: " not in page.read_text(encoding="utf-8"):
+            with page.open("a", encoding="utf-8") as f:
+                f.write(f"- {datetime.date.today()} {eid}: Q: {_one_line(q['data']['question'])} A: {_one_line(answer)}\n")
+        out = {"status": "done", "event_id": eid, "wiki": str(page.relative_to(paths.rom_dir(rec.run.rom_id)))}
+        return out if old is None else {**out, "already": True, "answer": answer}
     except Exception as e:  # noqa: BLE001
         return {"status": "failed", "reason": "record_error", "hint": f"{type(e).__name__}: {e}"}

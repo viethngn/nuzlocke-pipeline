@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import struct
 
-from pipeline.rom.charmap import decode_text
-from pipeline.rom.tables import _display, _occurrences, _rom_bytes, find_name_table
+from pipeline.rom.charmap import decode_text, encode_text
+from pipeline.rom.tables import _decode_name, _display, _occurrences, _rom_bytes, find_name_table
 from pipeline.world.rom_image import ROM_BASE, RomImage
 
 # Trainer entry, 36 bytes. Same field order as 1.9.3 (aiFlags is u32 here, partySize last), but
@@ -22,6 +22,7 @@ M_STRIDE = 32
 M_NICK, M_EVS, M_IVS, M_MOVES, M_SPECIES, M_ITEM, M_ABILITY, M_LEVEL = 0, 4, 8, 12, 20, 22, 24, 26
 M_TAIL = range(27, 32)        # ball, friendship, nature/gender/shiny, dynamax, tera: unused in Seaglass
 MAX_PARTY = 6
+MAX_EMPTY_RUN = 8             # placeholder trainers in a row the forward walk steps over
 CLASS_NAME_LEN = 13           # inline name; the 3 bytes after it in each 16-byte entry are not decoded
 IV_STATS = ("hp", "atk", "def", "spe", "spa", "spd")
 # rival's starter line -> the starter the player took (Mudkip rival = Torchic player, D-067)
@@ -32,10 +33,6 @@ PLAYER_FOR_RIVAL = {"Mudkip": "Torchic", "Torchic": "Treecko", "Treecko": "Mudki
 RIVAL_GENDER = {"may": "male", "brendan": "female"}     # the rival is the opposite gender of the player
 
 
-def _in_rom(rom: RomImage, p: int, n: int = 1) -> bool:
-    return ROM_BASE <= p and p + n <= ROM_BASE + len(rom)
-
-
 def _name_ok(b: bytes) -> bool:
     end = b.find(0xFF)
     return 0 < end < T_NAME_LEN and "�" not in decode_text(b[:end + 1]) and \
@@ -44,12 +41,23 @@ def _name_ok(b: bytes) -> bool:
 
 def _entry_ok(rom: RomImage, a: int, stride: int) -> bool:
     """A trainer entry: a 1..6 mon party at an aligned in-ROM pointer and a clean name."""
-    if not _in_rom(rom, a, stride):
+    if not rom.contains(a, stride):
         return False
     b = rom.bytes_at(a, stride)
     n, ptr = b[T_PARTY_SIZE], struct.unpack_from("<I", b, T_PARTY_PTR)[0]
-    return 1 <= n <= MAX_PARTY and ptr % 4 == 0 and _in_rom(rom, ptr, n * M_STRIDE) \
+    return 1 <= n <= MAX_PARTY and ptr % 4 == 0 and rom.contains(ptr, n * M_STRIDE) \
         and _name_ok(b[T_NAME:T_NAME + T_NAME_LEN])
+
+
+def _empty_ok(rom: RomImage, a: int, stride: int) -> bool:
+    """A placeholder trainer: party size 0, no party pointer or an aligned in-ROM one, an empty or clean name."""
+    if not rom.contains(a, stride):
+        return False
+    b = rom.bytes_at(a, stride)
+    ptr = struct.unpack_from("<I", b, T_PARTY_PTR)[0]
+    name = b[T_NAME:T_NAME + T_NAME_LEN]
+    return b[T_PARTY_SIZE] == 0 and (ptr == 0 or (ptr % 4 == 0 and rom.contains(ptr))) \
+        and (name[0] == 0xFF or _name_ok(name))
 
 
 def _is_id0(rom: RomImage, a: int, stride: int) -> bool:
@@ -73,14 +81,20 @@ def find_trainers(rom: RomImage, tables=None) -> dict | None:
             return None
     if not _is_id0(rom, a, stride):
         return None
-    count, q = 1, a + stride
-    while _entry_ok(rom, q, stride):
-        count += 1
+    count, q, gap, skipped = 1, a + stride, 0, 0
+    while True:
+        if _entry_ok(rom, q, stride):
+            count, skipped, gap = count + 1 + gap, skipped + gap, 0
+        elif gap < MAX_EMPTY_RUN and _empty_ok(rom, q, stride):
+            gap += 1                      # a placeholder (party size 0): kept only when a real entry follows
+        else:
+            break
         q += stride
     return {"addr": a, "stride": stride, "count": count,
             "evidence": [f"ROXANNE@{name_addr:#010x} BRAWLY@+{stride:#x}; entry = name - {T_NAME:#x}; "
                          f"walked back to the all-zero id 0 entry and forward over {count} entries "
-                         "(party pointer in ROM, party size 1..6, clean name)",
+                         "(party pointer in ROM, party size 1..6, clean name; "
+                         f"{skipped} empty placeholder entries inside the table kept, up to {MAX_EMPTY_RUN} in a row)",
                          "layout differs from 1.9.3: aiFlags u32 @0, party ptr @4, items u16[4] @8, "
                          "class @0x10, music/gender @0x11, pic @0x12, name @0x13 (11 bytes), "
                          "flags @0x1E (bit0 doubleBattle), partySize @0x20; "
@@ -110,8 +124,8 @@ def find_trainer_class_names(rom: RomImage, tables=None, trainers: dict | None =
         return None
     data = _rom_bytes(rom)
     cs, cr = classes["SIDNEY"], classes["ROXANNE"]
-    for es in _occurrences(data, _enc("ELITE FOUR")):
-        for lo in _occurrences(data, _enc("LEADER")):
+    for es in _occurrences(data, encode_text("ELITE FOUR")):
+        for lo in _occurrences(data, encode_text("LEADER")):
             d = lo - es
             if d == 0 or d % (cr - cs):
                 continue
@@ -131,24 +145,11 @@ def find_trainer_class_names(rom: RomImage, tables=None, trainers: dict | None =
     return None
 
 
-def _enc(s: str) -> bytes:
-    from pipeline.rom.charmap import encode_text
-    return encode_text(s)
-
-
 def _name_ok_class(b: bytes) -> bool:
     """Inline class name: 0xFF-terminated, only padding after (PKMN glyphs aren't in the charmap)."""
     b = b[:CLASS_NAME_LEN]
     end = b.find(0xFF)
     return 0 < end < len(b) and b[0] != 0 and all(x in (0, 0xFF) for x in b[end + 1:])
-
-
-def _class_text(b: bytes) -> str:
-    """Class name; 0x53/0x54 are the PK/MN glyphs the charmap lacks ("PKMN TRAINER")."""
-    end = b.find(0xFF)
-    b = b[:end] if end >= 0 else b
-    return _display("".join("PK" if x == 0x53 else "MN" if x == 0x54
-                            else decode_text(bytes([x, 0xFF])) for x in b))
 
 
 # -- decoding -------------------------------------------------------------------------------
@@ -249,10 +250,10 @@ def decode_trainers(ctx) -> list[dict]:
         cname = None
         if classes and cls < int(classes["count"]):
             ca, cs = int(str(classes["addr"]), 0), int(classes["stride"])
-            cname = _class_text(rom.bytes_at(ca + cls * cs, min(cs, CLASS_NAME_LEN)))
+            cname = _display(_decode_name(rom.bytes_at(ca + cls * cs, min(cs, CLASS_NAME_LEN))))
         items = [x for x in struct.unpack_from("<4H", b, T_ITEMS) if x]
         party: list[dict] = []
-        if n and (ptr % 4 or not _in_rom(rom, ptr, n * M_STRIDE)):
+        if n and (ptr % 4 or not rom.contains(ptr, n * M_STRIDE)):
             ctx.report.undecoded("trainer_party", a + T_PARTY_PTR,
                                  f"trainer {i}: party pointer {ptr:#010x} (size {n}) is outside the ROM")
         else:
@@ -266,6 +267,8 @@ def decode_trainers(ctx) -> list[dict]:
               "ai_flags": struct.unpack_from("<I", b, T_AI_FLAGS)[0],
               "items": [{"item": x, "item_name": lk.named("item", x)} for x in items],
               "party": party, "party_ptr": f"0x{ptr:08X}" if ptr else None, "maps": []}
+        if i and n == 0:
+            tr["placeholder"] = True          # party size 0: an unused slot inside the table, not a decode failure
         if name.lower() in RIVAL_GENDER:
             tag = _starter_tag(party)
             if tag:
@@ -285,7 +288,10 @@ def run_trainers_step(ctx) -> None:
     leader = next((x for x in trainers if x["name"].lower() == "roxanne"), None)
     ctx.report.check("trainer anchor Roxanne is a Leader with a party",
                      bool(leader and leader["class_name"] == "Leader" and leader["party"]))
-    empty = sum(1 for x in trainers[1:] if not x["party"])
+    empty = sum(1 for x in trainers[1:] if not x["party"] and not x.get("placeholder"))
     ctx.report.check("every trainer after id 0 has a party", empty == 0, f"{empty} without")
+    holes = [x["id"] for x in trainers if x.get("placeholder")]
+    if holes:
+        ctx.report.note(f"placeholder trainers (party size 0) inside the table: {holes}")
     tagged = sum(1 for x in trainers if "variant" in x)
     ctx.report.check("rival starter variants tagged", tagged > 0, f"{tagged} rival trainers tagged")

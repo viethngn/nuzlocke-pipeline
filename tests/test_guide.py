@@ -45,3 +45,11 @@ def test_topics_and_habits_name_real_tools():
         names = re.findall(r"`(\w+)`", h)
         assert names and set(names) <= known | {"reason"}, h
     assert guide.help_info()["groups"] == guide.GROUPS
+
+
+def test_help_tool_registered():
+    # `python -m pipeline.mcp_server` runs the main block at import: it must be the last statement
+    import ast
+    last = ast.parse(open(mcp_server.__file__).read()).body[-1]
+    assert isinstance(last, ast.If) and "__main__" in ast.dump(last.test)
+    assert "help" in _registered()
