@@ -1504,3 +1504,22 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   - **Lean:** dead code is deleted and duplicate helpers are merged (`_in_rom`, `_addr`, the text decoders 3 → 2, one `back_to_overworld`), with behaviour unchanged.
 - **Cost if wrong / revisit when:** a false badge can still get through if the bad read repeats across calls. Not seen live: Struggle, the pid-based stop, the island trips, the HM guard's cursor assumption.
 - **Refs:** pipeline/nuzlocke/engine.py, lookups.py; pipeline/battle/actor.py, catch.py, preview.py; pipeline/calc/service.py; pipeline/run/ask.py; pipeline/exec/items.py, pc.py, mart.py, travel.py; pipeline/world/reach.py; pipeline/rom/extract/; pipeline/launch/launch.py; .gitignore
+
+### D-134 · 2026-11-18 · Third audit, round 1: fail-closed and verify-before-press fixes (findings 1, 2, 4, 8, 10, 11, 12, 16–19)
+- **By:** claude (the user asked: "fix all 20", one agent per finding, I review)
+- **Scope:** general
+- **Decision:**
+  - **Double battles are refused, not played.** `read_screen` carries the double bit of `gBattleTypeFlags`. In a double battle `battle_turn`, `catch`, `answer_prompt` and the battle loop stop with `double_battle_unsupported` and press nothing. The bit is checked only while the game is in battle (it can keep its old value after one). Unknown flags keep the old behaviour.
+  - **Rule checks fail closed on an unreadable party or box slot.** The PC tools, `use_item`, `give_item` and `take_item` return `rule_check_failed` when the state is unread or the named slot failed its checksum. An unreadable box mon gets its own message. Empty and out-of-range slots still go to the executor, which refuses them itself.
+  - **PP items verify the move list.** `use_item` refuses `no_such_move` before any press. In the menu it waits for the game's move list (an sMenu, 8 tiles high, one entry per known move; from party_menu.c of expansion 1.9.3), moves with the verified cursor helper, and confirms only when the cursor reads the move.
+  - **The discovery `dialogue` step presses A at the PC only on proof.** No text after the first A: wait without pressing, then B only, and `pending["dialogue"]`. The "is the menu open?" question to the operator is gone; an answer is not RAM proof.
+  - **`grind` uses the guarded badge count** for its cap, like Rare Candy and bench.
+  - **Surf from a bridge tile:** an elevation-15 tile offers Surf only if its run of 15 tiles touches elevation-3 land (a walker keeps the elevation he came with). The Seaglass graph is regenerated: 8704 edges, the 10 false surf edges are gone.
+  - **A catch sent to the PC is `caught`.** The recorder remembers that a logged turn of the open battle showed "was caught"; the late close then says `caught` even with no new party member. My ruling in review: the agent's second source, the leftover text "transferred to", was removed; it was untested, its wording was from memory, and a stale buffer must not make a catch.
+  - **`walk_to` swims when the player is surfing.** Unknown surfing state keeps the caller's value.
+  - **`heal_at_center` checks the heal.** Any readable non-egg member not at full HP or with a status: `failed/not_healed`. An unreadable slot: `done/healed_unverified` with no `healed` flag, so no heal event is logged.
+  - **The bag cursor loop is bounded by distance**, not 64 presses.
+  - **A boxed Pokémon of unknown species has level, HP and max HP `None`**, never 0. `unbench` with a cap set refuses it with `cap_unknown`.
+- **Why:** third whole-repo audit (four auditors). Each item had a concrete wrong result: blind presses in a double battle, a living Pokémon buried on a failed read, a PP item on the wrong move, a false Surf plan.
+- **Cost if wrong / revisit when:** none of this was run live. Double battles (78 trainers in Seaglass, one gym) now need support before that gym. The dialogue step can still take stale PC text in `gStringVar4` as proof on a quick re-run. Lookups (`species_info`, the state snapshot) still show the cap from the raw badge read; display only.
+- **Refs:** pipeline/battle/screen.py, actor.py, catch.py; pipeline/nuzlocke/engine.py; pipeline/exec/items.py, menus.py, field.py, executor.py; pipeline/rom/discover/dialogue.py; pipeline/mcp_server.py; pipeline/world/graph.py; pipeline/run/recorder.py; pipeline/state/storage.py
