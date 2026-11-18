@@ -70,6 +70,8 @@ class Recorder:
         self.saves = saves
         self._reader = reader or read_state
         self._screen = screen_reader or read_screen
+        if engine is not None and getattr(engine, "battle_kind_reader", 0) is None:
+            engine.battle_kind_reader = self._live_battle_kind     # the late catch judge reads wild or trainer first
         self.extracted = extracted if extracted is not None else (load_extracted(run.rom_id) if run else {})
         self.log = log
         self._visited: set | None = None
@@ -293,12 +295,16 @@ class Recorder:
         except Exception:  # noqa: BLE001
             return None
 
+    def _live_battle_kind(self) -> str | None:
+        """wild | trainer from gBattleTypeFlags; None when it cannot be read."""
+        t = self._screen(self.client, self.profile).is_trainer
+        return None if t is None else ("trainer" if t else "wild")
+
     def _battle_kind(self, out) -> tuple[str | None, str | None]:
         """(kind, trainer) of the battle that just began: kind from gBattleTypeFlags, trainer from the intro text."""
         kind = None
         try:
-            t = self._screen(self.client, self.profile).is_trainer
-            kind = None if t is None else ("trainer" if t else "wild")
+            kind = self._live_battle_kind()
         except Exception:  # noqa: BLE001
             pass
         m = re.search(r"([A-Z][^\n]*?) would like to battle", " ".join(_lines(out.get("text") or out.get("hint"))))

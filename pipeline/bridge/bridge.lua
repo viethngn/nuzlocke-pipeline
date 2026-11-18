@@ -6,7 +6,8 @@
 --
 -- Deferred commands (press, advance, run_until) answer when finished. Only one
 -- runs at a time; every later request queues in arrival order behind it. A job
--- is never restarted: another client's request or disconnect leaves it running.
+-- is never restarted or dropped: another client's request or disconnect (even one
+-- that happens while a reply is sent) leaves it running.
 
 if NUZ_BRIDGE_LOADED then
     print("nuz-bridge already loaded")
@@ -288,8 +289,11 @@ local function pump()
         -- In flight: only the frame callback ticks it. Re-running it here would restart its deferred op
         -- (a press would press again).
         if current.op then return end
-        if not run_job(current) then return end
-        current = nil
+        -- finish() may fail to send and drop this job's client, whose drop_client pumps the next job into
+        -- `current`: clear only this job, never the one that started meanwhile.
+        local job = current
+        if not run_job(job) then return end
+        if current == job then current = nil end
     end
 end
 
@@ -356,8 +360,9 @@ callbacks:add("frame", function()
     if current and current.op then
         local ok, done, res = pcall(current.op.tick)
         if not ok then
-            finish(current, false, tostring(done), current.index - 1)
-            current = nil
+            local job = current   -- see pump(): the send may drop the client and start the next job
+            finish(job, false, tostring(done), job.index - 1)
+            if current == job then current = nil end
         elseif done then
             current.results[current.index] = res
             current.index = current.index + 1

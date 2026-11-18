@@ -181,22 +181,23 @@
 - bosses: 87
 
 ### world_graph
-- nodes: 3238
+- nodes: 7479
 - nodes land: 2747
-- nodes water: 491
-- edges: 3518
-- edges connection: 326
-- edges gate: 1802
+- nodes water: 4732
+- edges: 8720
+- edges connection: 370
+- edges gate: 6960
 - edges script_warp: 176
 - edges warp: 1214
+- gate current: 4756
 - gate cut: 64
 - gate dive: 116
 - gate flag_clear: 198
-- gate free (water to land): 565
+- gate free (water to land): 629
 - gate ledge: 88
 - gate rock_smash: 30
 - gate strength: 158
-- gate surf: 565
+- gate surf: 903
 - gate waterfall: 18
 - dropped: 67
 - connections with no walkable edge tile pair: 16
@@ -225,25 +226,24 @@
 
 ### reach
 - areas: 99
-- on reach (free pass or earlier story path): 54
+- on reach (free pass or earlier story path): 43
 - on level basis (no path): 15
-- on reach+levels (story edges only): 30
-- first segment changed: 42
-- nodes reached: 489
-- of: 3238
-- moves usable from segment: Cut 1, Dive None, Flash 5, Fly 6, Rock Smash 5, Strength 4, Surf 5, Waterfall 8
+- on reach+levels (story edges only): 41
+- first segment changed: 35
+- nodes reached: 315
+- of: 7479
+- moves usable from segment: Cut 1, Dive None, Flash 5, Fly 6, Rock Smash 5, Strength 4, Surf 5, Waterfall None
 - evidence: start = node 0.16:0 (largest land region, 234 tiles) on map 0.16, the first map of area route-101, the first in the level-based order
 - evidence: two passes: free (script_warp and flag_clear edges closed) and story (open); an area reachable only through story edges gets max(story segment, level estimate) (basis reach+levels); the earlier candidate wins
 - evidence: gates: a move is open from the segment where its badge is owned and its HM item is obtainable on a map reachable by then; ledge, water-to-land and flag_clear edges are open (story flags are not simulated: a flag_clear edge may be a harmless NPC or a story blocker)
 - evidence: HM badges are story.HM_BADGE, the Gen 3 rule (not verified in the ROM)
 
 ### Reach vs levels conflicts
-- count: 54
-- areas: 21
-- methods: 33
+- count: 49
+- areas: 19
+- methods: 30
 - evidence: dewford-town: level 0, reach 5 (no path without Surf)
 - evidence: granite-cave: level 0, reach 5 (no path without Surf)
-- evidence: pacifidlog-town: level 0, reach 5 (no path without Surf)
 - evidence: slateport-city: level 0, reach 5 (no path without Surf)
 - evidence: mauville-city: level 1, reach 5 (no path without Surf)
 - evidence: fiery-path: level 1, reach 5 (no path without Strength, Surf)
@@ -259,15 +259,12 @@
 - evidence: route-106: level 3, reach 5 (no path without Surf)
 - evidence: route-107: level 3, reach 5 (no path without Surf)
 - evidence: route-109: level 3, reach 5 (no path without Surf)
-- evidence: scorched-slab: level 3, reach 5 (no path without Surf)
 - evidence: route-119: level 3, reach 5 (no path without Surf)
 - evidence: altering-cave: level 3, reach 5 (no path without Surf)
 - evidence: dewford-town land: level 0, reach 5 (no path without Surf)
 - evidence: dewford-town old_rod: level 0, reach 5 (no path without Surf)
 - evidence: granite-cave land: level 0, reach 5 (no path without Surf)
 - evidence: granite-cave rock_smash: level 3, reach 5 (no path without Rock Smash, Surf)
-- evidence: pacifidlog-town land: level 0, reach 5 (no path without Surf)
-- evidence: pacifidlog-town old_rod: level 0, reach 5 (no path without Surf)
 - evidence: slateport-city old_rod: level 0, reach 5 (no path without Surf)
 - evidence: fiery-path land: level 1, reach 5 (no path without Strength, Surf)
 - evidence: route-117 land: level 1, reach 5 (no path without Surf)
@@ -290,7 +287,6 @@
 - evidence: route-106 old_rod: level 3, reach 5 (no path without Surf)
 - evidence: route-107 old_rod: level 3, reach 5 (no path without Surf)
 - evidence: route-109 old_rod: level 3, reach 5 (no path without Surf)
-- evidence: scorched-slab land: level 3, reach 5 (no path without Surf)
 - evidence: route-119 land: level 3, reach 5 (no path without Surf)
 - evidence: route-119 hidden: level 3, reach 5 (no path without Surf)
 - evidence: route-119 old_rod: level 3, reach 5 (no path without Surf)

@@ -67,8 +67,24 @@ def found():
     return out
 
 
-def test_step_learn_move_records_yes_no_forget_screen_and_cursor():
+def test_step_learn_move_first_sight_of_the_battle_yes_no_records_it_and_presses_nothing():
+    """On a first run the battle yes/no is known only by being an unrecorded controller: record it, press nothing."""
     c, out = PromptSim(), found()
+    assert not step_learn_move(c, lambda q: "", out)
+    assert c.presses == [] and out.battle_signatures["yes_no"] == YESNO
+    assert "recorded" in out.pending["learn_move"] and "move_forget" not in out.mode_signatures
+    assert step_learn_move(c, lambda q: "", out), out.pending                # the next run (recorded value) goes on
+    assert c.presses[:2] == [("Up", "prompt"), ("A", "prompt")]
+
+
+def known():
+    out = found()
+    out.battle_signatures["yes_no"] = YESNO          # recorded earlier (the nickname prompt, or a first sight)
+    return out
+
+
+def test_step_learn_move_records_yes_no_forget_screen_and_cursor():
+    c, out = PromptSim(), known()
     assert step_learn_move(c, lambda q: "", out), out.pending
     assert out.battle_signatures["yes_no"] == YESNO
     assert out.mode_signatures["move_forget"] == CB_FORGET
@@ -89,7 +105,7 @@ def test_step_learn_move_prompt_not_on_screen_presses_nothing():
 
 
 def test_step_learn_move_unmoving_cursor_is_pending_not_guessed():
-    c, out = PromptSim(forget_cursor_moves=False), found()
+    c, out = PromptSim(forget_cursor_moves=False), known()
     assert not step_learn_move(c, lambda q: "", out)
     assert out.battle_signatures["yes_no"] == YESNO and out.mode_signatures["move_forget"] == CB_FORGET
     assert "gMoveForgetCursor" not in out.symbols and "gMoveForgetCursor" in out.pending
@@ -108,7 +124,7 @@ def test_step_learn_move_does_not_overwrite_a_taken_signature():
 def test_run_discovery_only_learn_move():
     from pipeline.rom.discover import EXTRA_STEPS, run_discovery
     assert "learn_move" in EXTRA_STEPS
-    c, out = PromptSim(), found()
+    c, out = PromptSim(), known()
     run_discovery(c, lambda q: "", "expansion", out, only={"learn_move"})
     assert out.battle_signatures["yes_no"] == YESNO and "gMoveForgetCursor" in out.symbols
 

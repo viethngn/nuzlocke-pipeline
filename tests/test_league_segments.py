@@ -22,11 +22,12 @@ def ex(tmp_path):
 
 
 def led_with(*battles):
-    """battles: (trainer text, outcome) of trainer battles fought with 8 badges."""
+    """battles: (trainer text, outcome[, lead species]) of trainer battles fought with 8 badges."""
     led = RunLedger()
     led.apply({"type": "badge", "data": {"badge": 8}})
-    for t, o in battles:
-        led.apply({"type": "battle_start", "data": {"kind": "trainer", **({"trainer": t} if t else {})}})
+    for t, o, *lead in battles:
+        opp = [{"species": lead[0], "level": 40}] if lead else []
+        led.apply({"type": "battle_start", "data": {"kind": "trainer", "opponent": opp, **({"trainer": t} if t else {})}})
         led.apply({"type": "battle_end", "data": {"outcome": o}})
     return led
 
@@ -83,3 +84,16 @@ def test_engine_cap_follows_the_log(tmp_path):
     (run / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in evs))
     eng = RulesEngine(run, load_rules(run), ext)
     assert eng.cap(8) == 51
+
+
+def test_only_battles_that_may_be_a_league_boss_block_the_segment(ex):
+    """An unnamed or unfinished trainer battle blocks the segment only when it may have been an unbeaten league boss
+    (its name, or its lead species with no name); any other trainer battle changes nothing."""
+    segs, bosses = ex.segments, ex.bosses
+    cap = lambda led: level_cap(segs, Rules(), 8, bosses, led.trainer_battles)  # noqa: E731
+    assert cap(led_with((None, "won", 999))) == 49                          # a Victory Road trainer, name unread
+    assert cap(led_with(("COOLTRAINER ALBERT", "unknown"))) == 49           # named, not a boss, outcome unknown
+    assert cap(led_with((None, "unknown", 262))) is None                    # Sidney's lead: may have been Sidney
+    assert cap(led_with(("ELITE FOUR SIDNEY", "won"), (None, "unknown", 262))) == 51   # Sidney is beaten already
+    assert cap(led_with(("ELITE FOUR SIDNEY", "won"), (None, "won", 356))) is None     # may have been Phoebe
+    assert cap(led_with((None, "won"))) is None                             # no name and no team: may be anyone

@@ -15,7 +15,7 @@ needs_rom = pytest.mark.skipif(not ROM_FILE.exists(), reason="Seaglass ROM not p
 
 # Synthetic maps: a tile's metatile id is its behaviour, so the attribute table is the identity.
 ATTRS = b"".join(i.to_bytes(2, "little") for i in range(512))
-CHARS = {".": (B.MB_NORMAL, 0), "#": (B.MB_NORMAL, 1), "~": (B.MB_OCEAN_WATER, 0),
+CHARS = {".": (B.MB_NORMAL, 0, 3), "#": (B.MB_NORMAL, 1), "~": (B.MB_OCEAN_WATER, 0, 1), "o": (B.MB_NORMAL, 0),
          "F": (B.MB_WATERFALL, 0), "v": (B.MB_JUMP_SOUTH, 0), "d": (B.MB_ANIMATED_DOOR, 1),
          "^": (B.MB_NORMAL, 0, 4), "<": (B.MB_WESTWARD_CURRENT, 0)}   # optional third: elevation
 
@@ -220,9 +220,18 @@ def test_script_warp_edge_story_gated():
 
 
 def test_no_surf_or_landing_on_a_cliff_top():
-    """Surf is offered, and the surfer let off, only on elevation-3 land (0/15 inherit it); a 4 cliff top has neither."""
+    """Surf is offered, and the surfer let off, only on elevation-3 land (15 keeps it); a 4 cliff top has neither."""
     g = build_graph_from_sources([make_map("0.0", ["^^~~", "^^~~"])])
     assert not edges_of(g, kind="gate")
+
+
+def test_no_surf_from_an_elevation_0_tile():
+    """Standing on an elevation-0 tile sets the player's elevation to 0, which never mismatches the water: the game
+    offers no Surf there (IsPlayerFacingSurfableFishableWater needs the mismatch)."""
+    g = build_graph_from_sources([make_map("0.0", ["oo~~", "oo~~"])])
+    assert not edges_of(g, kind="gate", gate="surf")
+    (onto,) = edges_of(g, kind="gate", gate=None)          # a surfer still moves onto it (an underwater warp hole)
+    assert onto["at"] == [2, 0]
 
 
 def test_current_is_a_one_way_edge():
