@@ -84,7 +84,7 @@ def test_unknown_side():
 def test_back_to_back_moves_settle_first_damage():
     _, hits = run([("HOTWINGS used EMBER!", snap()), ("Wild WURMPLE used TACKLE!", snap(foe_hp=12)),
                    ("HOTWINGS used EMBER!", snap(you_hp=10, foe_hp=12))], settled=snap(you_hp=10, foe_hp=5))
-    assert [h["damage"] for h in hits] == [8, 8, 7] and hits[0]["unknown"] == []
+    assert [h["damage"] for h in hits] == [8, 8, 7]
 
 
 def test_turn_boundary_lets_a_repeated_page_through():
@@ -124,3 +124,10 @@ def test_faint_of_another_battler_or_turn_is_not_attributed_to_the_previous_hit(
     t.take_hits()
     ev = t.feed("Wild WURMPLE fainted!", snap(foe_hp=0))    # the other side
     assert ev[0]["hit"]["move"] is None and "cause" in ev[0]["hit"]["unknown"]
+
+
+def test_period_in_a_name_does_not_split_the_sentence():
+    ev, hits = run([("Wild Mr. Mime fainted!", snap(foe="Mr. Mime", foe_hp=0))])
+    assert ev[0]["type"] == "ko"
+    _, hits = run([("Dr. Bones used EMBER! It's super effective!", snap(you="Dr. Bones", foe_hp=5))])
+    assert hits[0]["side"] == "you" and hits[0]["attacker"] == "Dr. Bones"

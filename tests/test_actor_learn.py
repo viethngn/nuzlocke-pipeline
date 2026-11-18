@@ -354,3 +354,12 @@ def test_a_new_battle_does_not_inherit_caught():
     assert a._battle_lines == []
     a._observe(a._begin({}), "Wild Wurmple appeared!")
     assert a._outcome(a._begin({})) == "won"
+
+
+def test_learn_move_refused_while_the_forget_screen_is_open():
+    f, a, n0 = at_prompt()
+    f.nodes["forget"]["vartext"] = "Delete a move to make\nroom for Ember?"      # the stale question text
+    f.cur = "forget"
+    r = a.learn_move(2, "x")
+    assert r["status"] == "failed" and r["reason"] == "not_my_turn", r
+    assert len(f.presses) == n0

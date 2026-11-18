@@ -153,6 +153,7 @@ class CatchMixin:
                                           + self._retry_note(retries))
             retries.append("USE A repeated (dropped)")
         call.expect_leave = True
+        self._turn_open = True
         r = self._drive(call)
         r["hint"] = (RULES_NOTE + self._retry_note(retries).replace("; ", "\n", 1)
                      + ("\n" + r["hint"] if r.get("hint") else ""))

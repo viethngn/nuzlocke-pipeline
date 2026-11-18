@@ -50,6 +50,8 @@ class LearnMixin:
 
     def _on_yes_no(self, scr) -> bool:
         """In battle the controller must be the yes/no box; elsewhere the text alone identifies it."""
+        if scr.cb2 == self.profile.mode_signatures.get("move_forget"):
+            return False                          # the forget screen keeps the question text: A would pick a move
         want = self.profile.battle_signatures.get("yes_no")
         if scr.mode == "battle" and want is not None:
             return scr.ctrl == want

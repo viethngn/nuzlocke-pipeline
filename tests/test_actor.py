@@ -245,6 +245,19 @@ def test_evolution_interrupts_then_allow(monkeypatch):
     assert ev and ev[0]["decision"] == "allow" and ev[0]["from"] == "Sp255"
 
 
+def test_evolution_allow_stops_at_the_learn_move_question_inside_the_scene():
+    n = win_nodes("evo")
+    n["evo"] = {"cb2": "evo", "vartext": "What?\nHOTWINGS is evolving!", "on": {"A": "evo2"}}
+    n["evo2"] = {"cb2": "evo", "vartext": "HOTWINGS evolved into Sp256!", "on": {"A": "evo3"}}
+    n["evo3"] = {"cb2": "evo", "vartext": "Delete a move to make\nroom for Ember?", "on": {"A": "fade"}}
+    n["fade"], n["over"] = FADE, OVER
+    f, a = mk(n)
+    assert a.battle_turn({"move": 0})["reason"] == "evolution"
+    r = a.battle_turn({"evolution": "allow"})
+    assert r["status"] == "interrupted" and r["reason"] == "choice_prompt" and r["prompt_kind"] == "learn_move", r
+    assert f.cur == "evo3" and f.unexpected == []          # the Yes/No question was never answered
+
+
 def test_evolution_cancel_presses_b_once():
     n = win_nodes("evo")
     n["evo"] = {"cb2": "evo", "vartext": "What?\nHOTWINGS is evolving!", "on": {"A": "evo2", "B": "evo_x"}}
@@ -552,3 +565,23 @@ def test_a_new_battle_drops_what_the_last_one_left_in_the_trackers():
     f2.foe = bmon(263, name="Wurmple", personality=0x2222)  # the battle was closed late; another one began
     r = a2.battle_turn({"advance": True})
     assert not [e for e in r["new_events"] if e["type"] == "hits"], r["new_events"]
+
+
+class DyingBridge(FakeBattle):
+    def press(self, seq):
+        if self.cur == "t3":
+            from pipeline.emu.client import BridgeTimeout
+            raise BridgeTimeout("paused")
+        return super().press(seq)
+
+
+def test_bridge_error_mid_call_keeps_the_events_so_far():
+    n = simple_turn({"t1": text("HOTWINGS used Ember!", "t2"), "t2": text("Wild Wurmple fainted!", "t3"),
+                     "t3": text("HOTWINGS grew to\nLv. 6!", "act2")})
+    f = DyingBridge(n, "act")
+    a = BattleActor(f, make_profile(("over", "battle")), tables(), reader=f.reader)
+    r = a.battle_turn({"move": 0})
+    assert r["status"] == "failed" and r["reason"] == "bridge_error" and "paused" in r["hint"], r
+    types = [e["type"] for e in r["new_events"]]
+    assert "ko" in types, r["new_events"]
+    assert any(h["move"] == "Ember" for e in r["new_events"] if e["type"] == "hits" for h in e["hits"])
