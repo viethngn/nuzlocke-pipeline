@@ -573,6 +573,25 @@ def test_pc_rules_pass_through_what_the_executor_refuses_and_need_a_readable_pc(
     assert "cannot be read" in nope.check("pc_deposit", {"slot": 1, "box": 1}, st(party=[mon(100), mon(101)]))
 
 
+def test_rules_fail_closed_when_the_party_or_the_box_cannot_be_read(env):
+    bad = {"bad_checksum": True}
+    eng = engine(env, pc_storage(box1=[bad]))
+    calls = [("bury", {"slot": 1}), ("bench", {"slot": 1}), ("pc_deposit", {"slot": 1, "box": 1}),
+             ("use_item", {"item": "Rare Candy", "slot": 1}), ("give_item", {"item": "Potion", "slot": 1}),
+             ("take_item", {"slot": 1})]
+    for tool, args in calls:
+        for state in (None, st(party=[bad, mon(101)])):
+            out = eng.check(tool, args, state)
+            assert out and out.startswith("rule_check_failed"), (tool, state, out)
+    for tool, args in (("pc_withdraw", {"box": 1, "box_slot": 1}), ("unbench", {"box": 1, "box_slot": 1}),
+                       ("pc_move", {"from_box": 1, "from_slot": 1, "to_box": 3})):
+        assert eng.check(tool, args, st(party=[mon(100)])).startswith("rule_check_failed"), tool
+        assert eng.check(tool, args, None).startswith("rule_check_failed"), tool
+    # a readable slot beside a bad one, and tools with no slot, still pass
+    assert eng.check("give_item", {"item": "Potion", "slot": 2}, st(party=[bad, mon(101)])) is None
+    assert eng.check("use_repel", {}, None) is None
+
+
 def test_forced_bench_is_logged_and_a_withdrawal_is_not_a_gift(env):
     eng = engine(env, pc_storage())
     sink = Sink()
