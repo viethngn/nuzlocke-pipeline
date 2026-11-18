@@ -64,12 +64,16 @@ def cmd_new_run(args: argparse.Namespace) -> int:
     return 0
 
 
-def _find_run(run_id: str) -> Path:
-    from pipeline.paths import ROMS
+def _find_run(run_id: str, rom: str | None = None) -> Path:
+    from pipeline import paths
 
-    found = sorted(ROMS.glob(f"*/runs/{run_id}/events.jsonl"))
+    found = sorted(paths.ROMS.glob(f"{rom or '*'}/runs/{run_id}/events.jsonl"))
     if not found:
-        raise SystemExit(f"error: no run {run_id!r} under roms/*/runs/")
+        raise SystemExit(f"error: no run {run_id!r} under roms/{rom or '*'}/runs/")
+    if len(found) > 1:  # run ids are per ROM: never guess which one the operator meant
+        roms = ", ".join(p.parents[2].name for p in found)
+        raise SystemExit(f"error: run {run_id!r} exists for several ROMs ({roms}); "
+                         f"name one: nuz check-log <rom_id> {run_id}")
     return found[0].parent
 
 
@@ -78,7 +82,7 @@ def cmd_check_log(args: argparse.Namespace) -> int:
 
     from pipeline.run.check_log import check_log
 
-    gaps = check_log(_find_run(args.run_id))
+    gaps = check_log(_find_run(args.run_id, args.rom_id))
     if args.json:
         print(json.dumps(gaps, indent=1))
     else:
@@ -275,6 +279,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_recover)
 
     p = sub.add_parser("check-log", help="is the run's event log complete for the comic writer? (exit 1 on gaps)")
+    p.add_argument("rom_id", nargs="?", default=None, help="needed only when several ROMs have this run id")
     p.add_argument("run_id")
     p.add_argument("--json", action="store_true", help="machine-readable output")
     p.set_defaults(func=cmd_check_log)
