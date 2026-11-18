@@ -117,10 +117,21 @@ def _unknown(kind, query, suggestions) -> dict:
 
 
 def badge_count(state, ledger) -> int | None:
-    b = getattr(state, "badges", None)
-    if b is not None:
-        return b if isinstance(b, int) else len(b)
+    """The read state's badges, None when they cannot be read (as the engine has it: no ledger guess, which stays 0
+    when badges are unreadable); the ledger's count only without an emulator."""
+    if state is not None:
+        b = getattr(state, "badges", None)
+        return None if b is None else b if isinstance(b, int) else len(b)
     return ledger.badges if ledger is not None else None
+
+
+def _put_cap(out: dict, cap, rules, state) -> None:
+    """`level_cap` into a lookup answer; null + unknown when caps are on but the state's badges cannot be read."""
+    if cap is not None:
+        out["level_cap"] = cap
+    elif state is not None and badge_count(state, None) is None and (rules is None or rules.level_cap_enabled):
+        out["level_cap"] = None
+        out.setdefault("unknown", []).append("level_cap")
 
 
 def level_cap(ex: Extracted, rules: Rules | None, badges: int | None) -> int | None:
@@ -370,8 +381,7 @@ def species_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = N
     ls = ex.learnsets.get(str(sid)) or {}
     out["level_up"] = [{"level": lv, "move": mv} for lv, _id, mv in ls.get("level_up") or []
                        if cap is None or lv <= cap]
-    if cap is not None:
-        out["level_cap"] = cap
+    _put_cap(out, cap, rules, state)
     out["teachable"] = ls.get("teachable_names") or []
     out["locations"] = _locations(ex, sid)
     out["gifts"], out["statics"] = [], []
@@ -570,7 +580,7 @@ def _owned_badge(state, ledger, need: int) -> bool | None:
     b = getattr(state, "badges", None)
     if isinstance(b, (list, tuple, set)):
         return need in b
-    n = b if isinstance(b, int) else (ledger.badges if ledger is not None else None)
+    n = badge_count(state, ledger)
     return None if n is None else n >= need
 
 
@@ -744,8 +754,7 @@ def team(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, tab
     party = [dict(slot=i + 1, **_mon_view(ex, m, ledger, rules, cap, state, tables, live=True))
              for i, m in enumerate(state.party)]
     out: dict = {"party": party}
-    if cap is not None:
-        out["level_cap"] = cap
+    _put_cap(out, cap, rules, state)
     return out
 
 

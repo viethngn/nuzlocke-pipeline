@@ -125,6 +125,9 @@ class RulesEngine:
                     return "rule_blocked: items are not used on an egg"
                 if str(args.get("item", "")).lower() == "rare candy" and not args.get("allow_over_cap"):
                     cap = self.cap(_badge_count(state))
+                    if cap is None and self.rules.level_cap_enabled:
+                        return ("cap_unknown: the rules have level caps on but the current cap could not be read, so a Rare "
+                                "Candy is not used; pass allow_over_cap=True to use it anyway (logged as a rule_note)")
                     if cap is not None and hasattr(m, "level") and m.level + 1 > cap:
                         return (f"rule_blocked: a Rare Candy would take {self._name(m)} (Lv. {m.level}) over the level cap "
                                 f"{cap}; pass allow_over_cap=True to do it anyway (logged as a rule_note)")
@@ -194,6 +197,8 @@ class RulesEngine:
 
         # deaths, white-out, run end
         party = _mons(after)
+        # an unreadable slot may be alive: nothing that needs the whole party is decided from this read
+        whole = len(party) == len(getattr(after, "party", None) or [])
         lost_battle = any(e.get("type") == "battle_end" and (e.get("data") or {}).get("outcome") == "lost"
                           for e in events or [])
         # a battle that ended in this call: a mon that was at 0 HP when the call began may already be healed
@@ -202,7 +207,7 @@ class RulesEngine:
             if m.hp <= 0 and m.personality not in led.dead and not getattr(m, "is_egg", False):
                 cause_event = led.faints.get(m.personality)      # applied above: this call's faints and earlier ones
                 if cause_event is None and getattr(after, "mode", None) not in ("overworld", "dialogue") and not (
-                        had_battle_end or lost_battle or led.run_over or not any(x.hp > 0 for x in party)):
+                        had_battle_end or lost_battle or led.run_over or (whole and not any(x.hp > 0 for x in party))):
                     continue          # the battle goes on and the "fainted!" page is still to come: the death follows the faint
                 put("death", {"personality": m.personality, "species": m.species, "nickname": m.nickname,
                               "level": m.level, "cause": self._cause(before, after), "cause_event": cause_event,
@@ -211,7 +216,11 @@ class RulesEngine:
         alive = [m for m in party if m.hp > 0]
         if alive:
             self._whiteout_open = False
-        all_hp0 = bool(party) and not alive
+        all_hp0 = bool(party) and not alive and whole
+        if party and not alive and not whole:
+            put("rule_note", {"note": "party_unreadable", "unknown": ["whiteout"],
+                              "why": "every readable party slot is at 0 HP but a slot failed its checksum: no white-out "
+                                     "is decided until a whole read"}, state=after)
         if (all_hp0 or lost_battle) and not self._whiteout_open:
             self._whiteout_open = True
             why = "all party HP 0" if all_hp0 else "battle lost"
@@ -219,7 +228,7 @@ class RulesEngine:
             if rules.whiteout == "run_ends" and not led.run_over:
                 self._end_run(put, f"white-out: {why}")
         owned = {m.personality for m in party} | set(led.party_mons)
-        if owned and not led.run_over and all(p in led.dead for p in owned):
+        if whole and owned and not led.run_over and all(p in led.dead for p in owned):
             self._end_run(put, "all party Pokémon dead")
 
         # badges
@@ -239,8 +248,10 @@ class RulesEngine:
                             for m in party if m.level in (cap - 1, cap)]
         if over and had_battle_end:
             put("rule_note", {"note": "over_cap", "over_cap": over, "cap": cap}, state=after)
-        if tool == "use_item" and args.get("allow_over_cap") and over and (result or {}).get("status") == "done":
-            put("rule_note", {"note": "over_cap", "over_cap": over, "cap": cap, "via": str(args.get("item"))}, state=after)
+        unknown_cap = cap is None and rules.level_cap_enabled and str(args.get("item", "")).lower() == "rare candy"
+        if tool == "use_item" and args.get("allow_over_cap") and (over or unknown_cap) and (result or {}).get("status") == "done":
+            put("rule_note", {"note": "over_cap", "over_cap": over, "cap": cap, "via": str(args.get("item")),
+                              **({"unknown": ["cap"]} if cap is None else {})}, state=after)
         if tool == "bench" and args.get("force") and (result or {}).get("status") == "done":
             ev = (result or {}).get("pc_event") or {}
             put("rule_note", {"note": "bench_forced", "personality": ev.get("personality"),
@@ -355,7 +366,8 @@ class RulesEngine:
                 if not over:
                     if not args.get("force"):
                         return (f"rule_blocked: bench is for a Pokémon over the level cap: {self._name(m)} is Lv. {m.level}"
-                                + (f", the cap is {cap}" if cap is not None else ", and this run has no level cap")
+                                + (f", the cap is {cap}" if cap is not None else ", and the cap could not be read"
+                                   if self.rules.level_cap_enabled else ", and this run has no level cap")
                                 + "; pass force=True with a reason to bench it anyway (logged as a rule_note)")
                     if not str(args.get("reason") or "").strip():
                         return "rule_blocked: bench with force=True needs a reason (it is logged as a rule_note)"
@@ -370,6 +382,9 @@ class RulesEngine:
                 return f"rule_blocked: {self._name(m)} is dead; a fallen Pokémon is not withdrawn"
             if tool == "unbench":
                 cap = self.cap(_badge_count(state))
+                if cap is None and self.rules.level_cap_enabled:
+                    return ("cap_unknown: the rules have level caps on but the current cap could not be read: "
+                            f"{self._name(m)} stays benched")
                 if cap is not None and m.level > cap:
                     return (f"rule_blocked: {self._name(m)} is Lv. {m.level}, still over the level cap {cap}: it stays "
                             "benched until the cap rises")

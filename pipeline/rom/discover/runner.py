@@ -231,11 +231,12 @@ def discover(rom_id: str, layout: str | None = None, ask: Ask = input,
             mechanics=found.mechanics, fingerprint=make_fingerprint(rom_path), verified=False,
         )
         merged = merge_profile(existing, new, keep_verified=True)
-        # `verified` is hand-set after review and covers the discovered data: a run that changed any of it
-        # (or a first run) leaves it for the user to confirm again; a run that found the same keeps it.
+        # `verified` is hand-set after review and covers the discovered data and the ROM build and layout it was
+        # found on: a run that changed any of it (or a first run) leaves it for the user to confirm again.
         if existing is not None and merged.verified and any(
                 getattr(merged, k) != getattr(existing, k)
-                for k in ("symbols", "mode_signatures", "layouts", "battle_signatures", "mechanics")):
+                for k in ("symbols", "mode_signatures", "layouts", "battle_signatures", "mechanics",
+                          "layout", "sha1", "fingerprint")):
             merged.verified = False
         save_profile(merged)
         (rom_dir(rom_id) / "profile_report.md").write_text(render_report(merged))

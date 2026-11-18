@@ -61,7 +61,8 @@ def test_discover_saves_earlier_steps_when_a_later_one_fails(env, monkeypatch):
 
 def test_discover_keeps_layout_base_and_verified(env, monkeypatch):
     save_profile(Profile(verified=True, symbols={"gMain": Symbol(1, 1, ["e"])},
-                         **{**BASE, "layout": "vanilla", "base": "pokeemerald"}))
+                         **{**BASE, "layout": "vanilla", "base": "pokeemerald",
+                            "fingerprint": {"offset": 0x100000, "hex": "00" * 64}}))   # the test ROM's own
     monkeypatch.setattr(runner, "run_discovery", lambda c, ask, layout, out, **kw: out)
     got = _run(env, only={"battle"})
     assert (got.layout, got.base, got.verified) == ("vanilla", "pokeemerald", True)   # nothing new found

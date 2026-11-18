@@ -108,6 +108,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
         self._learn_ctx: dict | None = None
         self._turn_open = False                  # a move/run/switch/ball was committed and its turn not yet counted
         self._enemy_id: int | None = None        # gEnemyParty[0].personality of the battle the trackers belong to
+        self._last_page: str | None = None       # the last battle page observed, across calls
 
     # -- primitives ---------------------------------------------------------------------------
     def _begin(self, goal: dict) -> Call:
@@ -576,8 +577,13 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
         if not raw or (call.lines and call.lines[-1] == raw):
             return
         if raw.lower().startswith("what will"):      # the menu prompt is not battle news
+            self._last_page = raw
             self.hits.turn_boundary()
             return
+        if raw == self._last_page:                    # a later call re-reads a page already observed (a retry after
+            call.lines.append(raw)                    # a bridge error, a stale prompt): shown again, logged once
+            return
+        self._last_page = raw
         self.conditions.feed(raw)
         self._queue_discovery(raw)
         self.hits.turn = self.conditions.turn
@@ -780,6 +786,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
         self._snap_before = None
         self._evo = self._pending_learn = self._learn_ctx = None
         self._turn_open = False
+        self._last_page = None
 
     def _check_new_battle(self) -> None:
         """A different gEnemyParty[0].personality than the last call saw is a new battle: drop what a battle that was
