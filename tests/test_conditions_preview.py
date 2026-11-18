@@ -64,3 +64,16 @@ def test_switch_in_options_and_notes():
     assert any("Ion Deluge" in n for n in p["notes"])
     no_hazard = battle_preview(state(bmon(1), bmon(2)), T, FakeCalc(), bench=bench)
     assert "switch_in" not in no_hazard
+
+
+def test_hazards_never_reach_the_damage_calc():
+    """The calc's KO chance subtracts hazard damage (a switch-in); the battler on the field took it long ago."""
+    s = state(bmon(1, moves=(1,)), bmon(2, moves=(1,)))
+    s.conditions = tracker(["Pointed stones float in the air\naround your team!",
+                            "Pointed stones float in the air\naround the opposing team!"]).export()
+    assert s.conditions.hazards("you") and s.conditions.hazards("foe")
+    calc = FakeCalc()
+    battle_preview(s, T, calc)
+    for *_, field in calc.calls:
+        for side in ("attackerSide", "defenderSide"):
+            assert not {"spikes", "stealth_rock", "steelsurge"} & set(field[side]), field

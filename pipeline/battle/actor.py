@@ -202,10 +202,15 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
                 out["conditions"] = st.conditions.compact()
         return out
 
+    def _preview_of(self, st) -> dict:
+        me = self._mon_by_pers(st.player.personality)      # EVs live only in the party struct
+        return dict(battle_preview(st, self.tables, self.calc, player_evs=me.evs if me else None,
+                                   bench=self._bench(), balls=self._balls(st)))
+
     def _turn_summary(self, st, scr: Screen) -> dict:
         if st is not None and self.calc is not None:
             try:
-                out = dict(battle_preview(st, self.tables, self.calc, bench=self._bench(), balls=self._balls(st)))
+                out = self._preview_of(st)
                 out["phase"] = scr.phase
                 return out
             except Exception as e:  # noqa: BLE001 - a calc failure must not hide the decision point
@@ -324,15 +329,12 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
             scr = self._screen()
             if scr.mode != "battle":
                 return {"error": f"not in a battle (screen: {scr.mode})"}
-            st = read_battle(self.client, self.profile, self.tables, was_in_battle=True)
-            if st is None:
-                return {"error": "no battle state readable"}
             if self.calc is None:
                 return {"error": "the damage calc is not available (is node installed?)"}
-            self.conditions.observe_state(st)
-            st.field = self.field.export()
-            st.conditions = self.conditions.export()
-            out = dict(battle_preview(st, self.tables, self.calc, bench=self._bench(), balls=self._balls(st)))
+            st = self._battle_state()
+            if st is None:
+                return {"error": "no battle state readable"}
+            out = self._preview_of(st)
             out["phase"] = scr.phase
             return out
         except Exception as e:  # noqa: BLE001 - a tool answer, not a crash
@@ -368,7 +370,9 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
         kind = prompt_kind(scr.text)
         if kind in ("learn_move", "stop_learning"):
             return self._res(call, "failed", "wrong_tool", self._basic(None, scr),
-                             "this is a learn-move prompt: use learn_move(forget, reason); nothing was pressed",
+                             ("this is 'Stop learning X?': learn_move(None, reason) stops learning"
+                              if kind == "stop_learning" else
+                              "this is a learn-move prompt: use learn_move(forget, reason)") + "; nothing was pressed",
                              prompt_kind=kind)
         if kind not in ANSWERABLE_PROMPTS:
             return self._res(call, "failed", "unknown_prompt", self._basic(None, scr),
@@ -756,20 +760,24 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
             return "caught"
         if any(p in t for p in LOST_PATTERNS):
             return "lost"
-        party = [m for m in self._party() if m]
-        if party and all(m.hp <= 0 for m in party):
+        party = self._party()
+        unreadable = None in party       # a bad-checksum slot may be alive: HP cannot say "lost", nor "won" alone
+        if party and not unreadable and all(m.hp <= 0 for m in party):
             return "lost"
         if "got away safely" in t:
             return "ran"
         if "fled!" in t and "wild" in t:
             return "foe_fled"
+        if unreadable and not (re.search(r"wild [^!?.]* fainted", t) or "defeated" in t or "for winning" in t):
+            return "unknown"
         return "won"
 
     def _ended(self, call: Call) -> dict:
         outcome = self._outcome(call)
         reason = {"won": "battle_won", "lost": "battle_lost", "ran": "ran", "caught": "caught",
-                  "foe_fled": "foe_fled"}[outcome]
-        call.events.append({"type": "battle_end", "outcome": outcome, "reason": reason})
+                  "foe_fled": "foe_fled", "unknown": "outcome_unknown"}[outcome]
+        call.events.append({"type": "battle_end", "outcome": outcome, "reason": reason}
+                           | ({"unknown": ["outcome"]} if outcome == "unknown" else {}))
         gs = self._reader(self.client, self.profile)
         hint = self._log(call)
         if getattr(gs, "mode", None) == "dialogue":
