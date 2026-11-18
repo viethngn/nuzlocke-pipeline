@@ -127,9 +127,17 @@ def cmd_dev(args: argparse.Namespace) -> int:
 
 def cmd_recover(args: argparse.Namespace) -> int:
     from pipeline.emu.client import EmuClient
-    from pipeline.run.context import run_dir
+    from pipeline.run.context import active_run, run_dir
     from pipeline.run.saves import recover
 
+    # the emulator plays the session's run: loading another run's state would corrupt both logs
+    active = active_run()
+    if active is None or (active.rom_id, active.run_id) != (args.rom_id, args.run_id):
+        playing = f"{active.rom_id}/{active.run_id}" if active else "no run (.nuz/session.json)"
+        print(f"recover: the emulator is playing {playing}, not {args.rom_id}/{args.run_id}; "
+              f"nothing loaded (restart with ./start.sh {args.rom_id} {args.run_id} --recover --reason ...)",
+              file=sys.stderr)
+        return 2
     client = EmuClient()
     try:
         path = recover(client, run_dir(args.rom_id, args.run_id), args.reason, state=args.state)
