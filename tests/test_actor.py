@@ -261,6 +261,31 @@ def test_evolution_interrupts_then_allow(monkeypatch):
     assert ev and ev[0]["decision"] == "allow" and ev[0]["from"] == "Sp255"
 
 
+def test_second_evolution_in_a_row_is_asked_before_any_press_on_its_scene():
+    n = win_nodes("evo")
+    n["evo"] = {"cb2": "evo", "vartext": "What?\nHOTWINGS is evolving!", "on": {"A": "evo2"}}
+    n["evo2"] = {"cb2": "evo", "vartext": "HOTWINGS evolved into Sp256!", "on": {"A": "evo_b"}}
+    n["evo_b"] = {"cb2": "evo", "vartext": "What?\nSIDEKICK is evolving!", "on": {"A": "evo_b2", "B": "evo_bx"}}
+    n["evo_b2"] = {"cb2": "evo", "vartext": "SIDEKICK evolved into Sp257!", "on": {"A": "fade"}}
+    n["evo_bx"] = {"cb2": "evo", "vartext": "Huh? SIDEKICK\nstopped evolving!", "on": {"A": "fade"}}
+    n["fade"], n["over"] = FADE, OVER
+    party = [dict(PARTY4[0], hp=18), dict(PARTY4[1], hp=20)]
+    t = tables()
+    t.evolutions = lambda sid: [{"method": 4, "param": 16, "target": sid + 1}] if sid in (255, 256) else []
+    f = FakeBattle(n, "act", party=party)
+    a = BattleActor(f, make_profile(("over", "battle")), t, reader=f.reader)
+    assert a.battle_turn({"move": 0})["reason"] == "evolution"
+    before = len(f.presses)
+    r2 = a.battle_turn({"evolution": "allow"})
+    assert r2["status"] == "interrupted" and r2["reason"] == "evolution" and r2["mon"] == "SIDEKICK", r2
+    assert f.cur == "evo_b" and [k for _, k in f.presses[before:]] == ["A", "A"]   # nothing pressed on SIDEKICK's
+    assert [e["personality"] for e in r2["new_events"] if e["type"] == "evolution"] == [0x11111111]
+    r3 = a.battle_turn({"evolution": "cancel"})
+    assert r3["status"] == "done" and r3["reason"] == "battle_won", r3
+    ev = [e for e in r3["new_events"] if e["type"] == "evolution"]
+    assert [(e["decision"], e["from"], e["personality"]) for e in ev] == [("cancel", "Sp256", 0x22222222)]
+
+
 def test_evolution_allow_stops_at_the_learn_move_question_inside_the_scene():
     n = win_nodes("evo")
     n["evo"] = {"cb2": "evo", "vartext": "What?\nHOTWINGS is evolving!", "on": {"A": "evo2"}}
