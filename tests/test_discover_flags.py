@@ -76,5 +76,14 @@ def test_step_flags_ambiguous_flags_pending():
     assert "sb1.flags" not in out.symbols and "sb1.flags" in out.pending
 
 
+def test_step_flags_size_covers_the_badge_flags():
+    out = _out()
+    step_flags(Fake(_blob()), lambda q: "3556", out, {**SIG, "badge_flags": [2151, 2400]})
+    assert out.symbols["sb1.flags"].size == 301          # flag 2400 is in byte 300
+    out = _out()
+    step_flags(Fake(_blob()), lambda q: "3556", out, SIG)
+    assert out.symbols["sb1.flags"].size == 300
+
+
 def test_step_flags_without_signature_skips():
     assert step_flags(Fake(_blob()), lambda q: "1", _out(), None) is False

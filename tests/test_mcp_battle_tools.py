@@ -57,7 +57,7 @@ def test_battle_preview_error_without_bridge():
 
 @pytest.mark.parametrize("answer,key", [("yes", "A"), ("no", "B")])
 def test_answer_prompt_yes_no(answer, key):
-    f, _ = install(prompt_nodes("Use next POKéMON?"), "p")
+    f, _ = install(prompt_nodes("Use next POKéMON?"), "p", trainer=True)   # a trainer battle that ends: won
     out = mcp_server.answer_prompt(answer, "keep going")
     assert f.keys()[0] == key, f.keys()
     assert out["status"] == "done" and out["reason"] == "battle_won", out
@@ -93,6 +93,46 @@ def test_walk_to_battle_hint():
     out = mcp_server.walk_to(1, 2)
     assert "battle_turn({'advance': true})" in out["hint"]
     assert "battle_turn" not in mcp_server.interact().get("hint", "")
+
+
+def _routing(monkeypatch, mode, field_calls):
+    """learn_move's MCP routing with read_state pinned to `mode`; field_learn_move is recorded, not run."""
+    from tests.test_actor import PARTY4, mk
+    from tests.test_actor_learn import KNOWN, _evo_learn_nodes
+    f, a = mk(_evo_learn_nodes(), party=PARTY4, known=KNOWN + ("evo",), yes_no=True, forget_cursor=True)
+    ex = Executor(f, a.profile, None, reader=f.reader, battle=a)
+    monkeypatch.setattr(ex, "field_learn_move", lambda forget: field_calls.append(forget) or {"reason": "field"})
+    monkeypatch.setattr(mcp_server, "read_state", lambda c, p: NS(mode=mode))
+    mcp_server._ctx.update(client=f, profile=a.profile, executor=ex)
+    return f, a
+
+
+def test_learn_move_inside_a_post_battle_evolution_reaches_the_actor(monkeypatch):
+    # the scene runs on its own callback after the battle: read_state says "unknown", the actor owns the question
+    field = []
+    f, a = _routing(monkeypatch, "unknown", field)
+    assert mcp_server.battle_turn({"move": 0})["reason"] == "evolution"
+    r = mcp_server.battle_turn({"evolution": "allow"}, "evolve")
+    assert r["prompt_kind"] == "learn_move" and a.in_evolution_scene(), r
+    r = mcp_server.learn_move(3, "Ember over Vine Whip")
+    assert field == [] and r["status"] == "done" and r["reason"] == "battle_won", r
+    assert [(e["mon"], e["forgot"]) for e in r["new_events"] if e["type"] == "move_learned"] == [("HOTWINGS", "Vine Whip")]
+
+
+def test_learn_move_outside_battle_without_a_scene_goes_to_the_field(monkeypatch):
+    # a TM or Rare Candy question: mode "unknown" and no evolution scene open
+    field = []
+    f, a = _routing(monkeypatch, "unknown", field)
+    f.cur = "over"
+    assert not a.in_evolution_scene()
+    assert mcp_server.learn_move(2, "x")["reason"] == "field" and field == [2] and f.keys() == []
+
+
+def test_learn_move_in_battle_goes_to_the_actor(monkeypatch):
+    field = []
+    f, _ = _routing(monkeypatch, "battle", field)
+    r = mcp_server.learn_move(None, "x")             # the action menu, no prompt: the actor refuses
+    assert field == [] and r["reason"] == "not_my_turn" and f.keys() == []
 
 
 def test_get_state_battle_block(monkeypatch):

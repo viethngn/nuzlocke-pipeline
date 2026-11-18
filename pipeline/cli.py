@@ -64,12 +64,16 @@ def cmd_new_run(args: argparse.Namespace) -> int:
     return 0
 
 
-def _find_run(run_id: str) -> Path:
-    from pipeline.paths import ROMS
+def _find_run(run_id: str, rom: str | None = None) -> Path:
+    from pipeline import paths
 
-    found = sorted(ROMS.glob(f"*/runs/{run_id}/events.jsonl"))
+    found = sorted(paths.ROMS.glob(f"{rom or '*'}/runs/{run_id}/events.jsonl"))
     if not found:
-        raise SystemExit(f"error: no run {run_id!r} under roms/*/runs/")
+        raise SystemExit(f"error: no run {run_id!r} under roms/{rom or '*'}/runs/")
+    if len(found) > 1:  # run ids are per ROM: never guess which one the operator meant
+        roms = ", ".join(p.parents[2].name for p in found)
+        raise SystemExit(f"error: run {run_id!r} exists for several ROMs ({roms}); "
+                         f"name one: nuz check-log <rom_id> {run_id}")
     return found[0].parent
 
 
@@ -78,7 +82,7 @@ def cmd_check_log(args: argparse.Namespace) -> int:
 
     from pipeline.run.check_log import check_log
 
-    gaps = check_log(_find_run(args.run_id))
+    gaps = check_log(_find_run(args.run_id, args.rom_id))
     if args.json:
         print(json.dumps(gaps, indent=1))
     else:
@@ -96,12 +100,21 @@ def cmd_dev(args: argparse.Namespace) -> int:
     try:
         run = dev.require_test_run(args.rom_id)
         c, prof = EmuClient(), load_profile(args.rom_id)
-        if args.dev_cmd == "give-item":
-            out = dev.give_item(c, prof, dev.load_items(args.rom_id), args.item, args.qty)
-        elif args.dev_cmd == "set-money":
-            out = dev.set_money(c, prof, args.amount)
-        else:
-            out = dev.heal_party(c, prof)
+        try:
+            if args.dev_cmd == "give-item":
+                out = dev.give_item(c, prof, dev.load_items(args.rom_id), args.item, args.qty)
+            elif args.dev_cmd == "set-money":
+                out = dev.set_money(c, prof, args.amount)
+            else:
+                out = dev.heal_party(c, prof)
+        except dev.DevError:
+            raise
+        except Exception as e:      # e.g. a bridge failure after a write: the cheat may have landed, so log it
+            dev.log_cheat(run, args.dev_cmd, {
+                **{k: v for k, v in vars(args).items() if k in ("item", "qty", "amount")},
+                "verified": False, "error": f"{type(e).__name__}: {e}", "maybe_written": True})
+            print(f"failed: {type(e).__name__}: {e}")
+            return 1
         out["event"] = dev.log_cheat(run, args.dev_cmd, out)
     except dev.DevError as e:
         if e.data is not None:      # the write happened: it is still on record
@@ -114,9 +127,17 @@ def cmd_dev(args: argparse.Namespace) -> int:
 
 def cmd_recover(args: argparse.Namespace) -> int:
     from pipeline.emu.client import EmuClient
-    from pipeline.run.context import run_dir
+    from pipeline.run.context import active_run, run_dir
     from pipeline.run.saves import recover
 
+    # the emulator plays the session's run: loading another run's state would corrupt both logs
+    active = active_run()
+    if active is None or (active.rom_id, active.run_id) != (args.rom_id, args.run_id):
+        playing = f"{active.rom_id}/{active.run_id}" if active else "no run (.nuz/session.json)"
+        print(f"recover: the emulator is playing {playing}, not {args.rom_id}/{args.run_id}; "
+              f"nothing loaded (restart with ./start.sh {args.rom_id} {args.run_id} --recover --reason ...)",
+              file=sys.stderr)
+        return 2
     client = EmuClient()
     try:
         path = recover(client, run_dir(args.rom_id, args.run_id), args.reason, state=args.state)
@@ -209,14 +230,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("rom")
     p.set_defaults(func=cmd_identify)
 
+    from pipeline.rom.discover.core import ALL_STEPS, EXTRA_STEPS
+
     p = sub.add_parser("discover", help="guided live RAM discovery; writes the ROM profile")
     p.add_argument("rom_id")
     p.add_argument("--layout", default=None, choices=["vanilla", "expansion"])
     p.add_argument("--only", default=None,
-                   help="comma list of steps: position,saveblock,location,saveblock2,party,"
-                        "battle,map,objects,dialogue,bag,storage (default: all); plus battle_ram,battle_bag,trainer,"
-                        "learn_move,conditions,flags "
-                        "(only via --only)")
+                   help=f"comma list of steps: {','.join(ALL_STEPS)} (default: all); "
+                        f"plus {','.join(EXTRA_STEPS)} (only via --only)")
     p.set_defaults(func=cmd_discover)
 
     p = sub.add_parser("doctor", help="what each MCP tool needs from the ROM profile, what is missing and "
@@ -236,10 +257,11 @@ def build_parser() -> argparse.ArgumentParser:
                    help="print the decoded tables as JSON (read-only; profile untouched)")
     p.set_defaults(func=cmd_tables)
 
-    p = sub.add_parser("extract", help="decode maps, trainers, encounters, scripts, learnsets, story "
-                                       "from the ROM into roms/<id>/extracted/")
+    p = sub.add_parser("extract", help="decode maps, trainers, encounters, scripts, learnsets, species, items, "
+                                       "world graph, places and reach from the ROM into roms/<id>/extracted/")
     p.add_argument("rom_id")
-    p.add_argument("--only", nargs="+", default=None, metavar="NAME")
+    p.add_argument("--only", nargs="+", default=None, metavar="NAME",
+                   help="steps to run, plus the steps they need (an unknown name lists the choices)")
     p.set_defaults(func=cmd_extract)
 
     p = sub.add_parser("sprites", help="export Pokemon, trainer and item sprites as PNGs "
@@ -266,6 +288,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_recover)
 
     p = sub.add_parser("check-log", help="is the run's event log complete for the comic writer? (exit 1 on gaps)")
+    p.add_argument("rom_id", nargs="?", default=None, help="needed only when several ROMs have this run id")
     p.add_argument("run_id")
     p.add_argument("--json", action="store_true", help="machine-readable output")
     p.set_defaults(func=cmd_check_log)

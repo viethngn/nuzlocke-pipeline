@@ -181,6 +181,7 @@ CENTER_WORLD = {(3, 3): B.MB_COUNTER}
 def center_sim(**kw):
     sim = Sim(make_world(CENTER_WORLD), objects=[Obj(1, 3, 2, 0, 0, False)], party=[mon(3), mon(0)], **kw)
     sim.dialog = ("Welcome! We restore your Pokemon to full health. Would you like to rest your Pokemon?", True)
+    sim.after_choose = lambda: setattr(sim.s, "party", [mon(20), mon(20)])
     return sim
 
 
@@ -197,6 +198,30 @@ def test_heal_travels_walks_across_the_counter_and_says_yes():
     assert [m["hp"] for m in r["party_hp"]["before"]] == [3, 0]
     assert [m["hp"] for m in r["party_hp"]["after"]] == [20, 20]
     assert r["steps"] == 7 + 3 + 2 + 2
+
+
+def test_heal_fails_when_the_party_is_still_hurt_after_the_nurse():
+    sim = center_sim()
+    sim.after_choose = lambda: None
+    r = sim.heal_at_center()
+    assert r["status"] == "failed" and r["reason"] == "not_healed" and "healed" not in r
+    assert "3/20" in r["hint"] and sim.chooses == [0]
+
+
+def test_heal_fails_when_a_status_is_left():
+    sim = center_sim()
+    sim.after_choose = lambda: setattr(sim.s, "party", [mon(20), NS(**{**vars(mon(20)), "status": 8})])
+    assert sim.heal_at_center()["reason"] == "not_healed"
+
+
+def test_heal_ignores_eggs_but_an_unreadable_slot_is_unverified():
+    sim = center_sim()
+    sim.after_choose = lambda: setattr(sim.s, "party", [mon(20), NS(**{**vars(mon(0)), "is_egg": True})])
+    assert sim.heal_at_center()["reason"] == "healed"
+    sim = center_sim()
+    sim.after_choose = lambda: setattr(sim.s, "party", [mon(20), {"bad_checksum": True}])
+    r = sim.heal_at_center()
+    assert r["status"] == "done" and r["reason"] == "healed_unverified" and "healed" not in r
 
 
 def test_heal_does_not_answer_another_prompt():
@@ -237,5 +262,6 @@ def test_heal_nurse_must_be_where_the_extract_says():
 def test_heal_without_counter_stands_next_to_the_nurse():
     sim = Sim(make_world(), key=CENTER, pos=(3, 5), objects=[Obj(1, 3, 2, 0, 0, False)])
     sim.dialog = ("Shall I restore your Pokemon?", True)
+    sim.after_choose = lambda: setattr(sim.s, "party", [mon(20)])
     r = sim.heal_at_center()
     assert r["reason"] == "healed" and sim.walks == [(3, 3, True, False)] and sim.interacts == ["up"]

@@ -122,6 +122,47 @@ def got_away(t, a):
     return ("Oh! A bite!", False) if t < 31 else ("It got away...", False) if not any(x > 31 and x < 40 for x in a) else ("", False)
 
 
+def rounds(n, window=30):
+    """Expansion's GEN_3 cast with n bite rounds: dots, "Oh! A bite!" (A within `window` frames), and after each answered
+    bite the bite text stays ~20 frames, then dots again. Any A outside a bite window cancels: "It got away..."."""
+    def script(t, a):
+        start, lo = 30, 0                                    # bite round r shows from `start`; A's before it cancel
+        for r in range(n):
+            if (bad := [x for x in a if lo <= x < start]):
+                end = bad[0]
+                return ("", False) if any(x > end for x in a) else ("It got away...", False) if t >= end else \
+                    ("Oh! A bite!" if r and t < lo + 20 else "··", False)
+            if t < start:
+                return ("Oh! A bite!" if r and t < lo + 20 else "···", False)
+            ans = next((x for x in a if start <= x < start + window), None)
+            if ans is None:
+                return ("Oh! A bite!", False) if t < start + window else \
+                    ("", False) if any(x >= start + window for x in a) else ("It got away...", False)
+            lo, start = ans + 1, ans + 40
+        if t < lo + 20:
+            return ("Oh! A bite!" if t < lo + 5 else "A POKéMON's on the hook!", False)
+        return "", True
+    return script
+
+
+def test_super_rod_three_bite_rounds_get_one_a_each_and_end_in_battle():
+    c = Cast(rounds(3), rods=("Super Rod",))
+    r = c.fish("super_rod")
+    assert r["status"] == "done" and r["reason"] == "battle", r
+    bites = [t - c.t0 for t in c.a_frames]
+    assert len(bites) >= 3                                         # one per bite (+ A's on the hooked text only)
+    msgs = [rounds(3)(x, [y - c.t0 for y in c.a_frames if y < x])[0] for x in bites]
+    assert msgs[:3] == ["Oh! A bite!"] * 3 and all("hook" in m for m in msgs[3:])   # none in the dots, never 2 per bite
+
+
+def test_one_round_cast_unchanged_and_no_bite_presses_nothing():
+    c = Cast(rounds(1))
+    assert c.fish("old_rod")["reason"] == "battle" and c.a_frames and 30 <= c.a_frames[0] - c.t0 < 60
+    n = Cast(lambda t, a: ("···", False) if t < 40 else ("Not even a nibble...", False) if not a else ("", False))
+    r = n.fish("old_rod")
+    assert r["reason"] == "no_bite" and r["cast"] == "no_nibble" and r["bite"] is False and n.taps == ["A"]   # A only on the end text
+
+
 def test_bite_then_battle_reports_the_rod_as_method():
     c = Cast(bite_then_battle)
     r = c.fish("old_rod")
@@ -228,6 +269,10 @@ def test_the_cast_text_is_the_string_of_the_printer_that_moved_last():
     f._cast_reset()
     assert f._cast_text(None) == ""                                 # stale: nothing has changed yet
     struct.pack_into("<I", ram, PRINTER_SIZE * 3, ROM_BASE + 0x104)  # a new string in printer 3
+    assert "bite" in f._cast_text(None)
+    struct.pack_into("<I", ram, PRINTER_SIZE * 3, 0x02021000)       # the dots: a RAM string, so the bite text is gone
+    assert f._cast_text(None) == ""
+    struct.pack_into("<I", ram, PRINTER_SIZE * 3, ROM_BASE + 0x105)  # the next bite: shown afresh
     assert "bite" in f._cast_text(None)
     struct.pack_into("<I", ram, 0, ROM_BASE + 0x12F)
     assert "nibble" in f._cast_text(None)

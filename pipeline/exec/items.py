@@ -9,14 +9,28 @@ from __future__ import annotations
 
 import difflib
 
+from pipeline.battle.screen import flat, read_screen
 from pipeline.exec.menus import BRIDGE_ERRORS, MenuDriver, MenuError
 from pipeline.exec.result import goal_result
+from pipeline.rom.profile import ProfileError
 
 LEARN_WORDS = ("delete a move", "make room for", "trying to learn", "stop learning", "wants to learn", "should a move be deleted",
                "already knows four", "should be forgotten", "stop trying")
 SWAP_WORDS = ("swap", "switch the two", "already holding", "would you like", "make it hold")
 LEARN_TEXTS = ("poof", "forgot", "learned", "1, 2")  # post-forget lines: "1, 2 and... Poof!", "forgot X", "learned Y"
+SCENE_LEARN_WORDS = ("trying to learn", "delete a move", "make room", "stop learning", "can't learn more")
 FINISH_POLLS = 40
+PAGE_FRAMES = 360   # one message page at slow text: ~45 chars x 8 frames
+SCENE_HINTS = {
+    "evolution_learn_move": "the evolution scene asks to learn a move (`packet`, `move`); nothing was pressed on the "
+                            "question. Call learn_move(slot 0-3, reason) or learn_move(None, reason): it answers inside "
+                            "the scene and closes the menus.",
+    "evolution_learn_refused": "the evolution scene shows its learn-move texts but they could not be taken over for "
+                               "learn_move (`actor` says why); nothing was pressed on its question. Call ask_user.",
+    "evolution_scene_text": "the evolution scene shows a text this tool does not know; nothing was pressed on it. Call ask_user.",
+    "scene_unreadable": "a scene is open but the battle text buffer (gDisplayedStringBattle) is not discovered, so its pages "
+                        "cannot be told apart; nothing was pressed on it. Call ask_user.",
+}
 
 
 def _pers(state) -> list:
@@ -28,6 +42,7 @@ class ItemsMixin:
 
     _items_cache: dict | None = None
     _menus_cache: MenuDriver | None = None
+    _learn_allow_evo: bool = True       # the allow_evolution of the use_item whose learn question is open
 
     @property
     def menus(self) -> MenuDriver:
@@ -64,10 +79,13 @@ class ItemsMixin:
             out.update(kw)
             return out
 
+        self._learn_allow_evo = True            # a new goal: no use_item's learn question is being answered
         try:
             d.check()
             if self._state().mode != "overworld":
                 return res("failed", "not_in_overworld", hint="menus open from the overworld only; nothing pressed")
+            if self._battle is not None:
+                self._battle._evo = None        # in the overworld no evolution scene is pending: a battle's is stale
             return body(d, res)
         except MenuError as e:
             back = d.back_to_overworld() if d.presses > presses0 else True
@@ -187,15 +205,14 @@ class ItemsMixin:
         pidx = ((self.profile.layouts.get("Bag") or {}).get("pockets") or {}).get(pocket, {}).get("index")
         if pidx is None:
             return goal_result("failed", goal, "not_discovered", 0, s, f"the {pocket} pocket has no gBagPockets index")
-        index = next(i for i, r in enumerate(rows) if r["id"] == iid)
-        old = (self._item_table().get(mon.held_item) or {}).get("name") if mon.held_item else None
+        old =(self._item_table().get(mon.held_item) or {}).get("name") if mon.held_item else None
 
         def body(d, res):
             d.open_party()
             d.open_submenu(slot - 1)
             d.select_text("party_submenu", "ITEM", self._in_submenu(d, "SUMMARY"), "choose ITEM")
             d.select_text("party_submenu", "GIVE", lambda: d.screen() in ("bag", "field_bag"), "choose GIVE")
-            d.bag_to(pidx, index, f"find {name}")
+            d.bag_to_item(pidx, lambda: self._read_bag().get(pocket), iid, f"find {name}")
             d.tap("A", 40)                                  # the verified item: give it (or ask to swap)
             answered = False
             for i in range(FINISH_POLLS):
@@ -232,11 +249,13 @@ class ItemsMixin:
         return self._menu_run(goal, s, body, item=name)
 
     # -- use_item / use_repel ------------------------------------------------------------------
-    def _mon_by(self, personality):
-        for m in self._state().party:
-            if getattr(m, "personality", None) == personality:
-                return m
-        return None
+    @staticmethod
+    def _at(party, i: int, personality):
+        """party[i] while it is still the Pokémon with that personality, else None. Keyed by slot, not personality
+        alone: a Ninjask and its Shedinja share one (CreateShedinja is a CopyMon, D-136); party order does not change
+        during a use, a learn or an evolution (a new Shedinja is appended after the scene)."""
+        m = party[i] if 0 <= i < len(party) else None
+        return m if getattr(m, "personality", None) == personality else None
 
     def _bag_qty(self, rec: dict) -> int:
         rows = self._read_bag().get(rec.get("pocket"))
@@ -248,11 +267,10 @@ class ItemsMixin:
         pidx = ((self.profile.layouts.get("Bag") or {}).get("pockets") or {}).get(rec.get("pocket"), {}).get("index")
         if not isinstance(rows, list) or pidx is None:
             raise MenuError("not_discovered", f"the {rec.get('pocket')} pocket is not readable")
-        index = next(i for i, r in enumerate(rows) if r["id"] == rec["id"])
         d.open_start()
         d.select_text("start", "BAG", lambda: d.screen() in ("bag", "field_bag"), "open the bag")
         d.c.advance(90)
-        d.bag_to(pidx, index, f"find {name}")
+        d.bag_to_item(pidx, lambda: self._read_bag().get(rec.get("pocket")), rec["id"], f"find {name}")
         d.tap("A", 60)                                          # the verified item: opens its menu, selects nothing
         texts = d.context_entries()
         cur = d.sel_cursor()
@@ -260,29 +278,99 @@ class ItemsMixin:
             raise MenuError("entry_not_found", f"{name}'s menu {texts} has no USE under the cursor ({cur}): {what} stopped")
         d.press_expect("A", lambda: d.screen() != "field_bag" or d.message() != "", what, retry=False)
 
+    def _battle_text(self, d: MenuDriver) -> str | None:
+        """gDisplayedStringBattle, flattened; None when the profile cannot read it."""
+        try:
+            return flat(read_screen(d.c, self.profile).text)
+        except ProfileError:
+            return None
+
     def _scenes(self, d: MenuDriver, allow_evolution: bool, notes: list, *, limit: int = 80):
         """Leave the menus with B, but watch for the scenes that can follow a use: a learn-move prompt (returned
         as a hand-over, nothing pressed) and an evolution (advanced only at its own text; B only when the tool was
-        told not to allow it). Returns a hand-over text or None."""
+        told not to allow it). Returns (reason, text) for a hand-over, or None.
+
+        The evolution scene writes "Congratulations! ... evolved into" to gStringVar4 but every later page (learned,
+        trying to learn, delete a move?, stop learning?) to gDisplayedStringBattle (expansion evolution_scene.c), so
+        the congratulations text stays in gStringVar4: A goes to it only while the battle buffer still holds what it
+        held when the scene opened (nothing newer is on screen)."""
+        base, tried = None, False                               # the battle buffer before any scene page: stale
         for _ in range(limit):
             d.c.advance(30)
             sc = d.screen()
             msg = d.message()
-            if any(w in msg for w in LEARN_WORDS):
-                return msg
+            if sc != "overworld" and any(w in msg for w in LEARN_WORDS):   # in the overworld gStringVar4 is stale
+                return "learn_move", msg
             if sc == "overworld":
                 d.c.advance(30)
                 if d.screen() == "overworld":
                     return None
             elif sc == "other":
+                bt = self._battle_text(d)
+                if bt is None:
+                    return "scene_unreadable", msg
+                base = bt if base is None else base
+                new = bt if bt != base else ""
+                if any(w in new for w in SCENE_LEARN_WORDS):
+                    return "evolution_learn_move", new
                 if "is evolving" in msg and not allow_evolution:
                     d.tap("B", 40)                              # the one B allowed at an evolution: told not to evolve
-                    notes.append("evolution cancelled (allow_evolution=False)")
+                    tried = True
+                elif new and " learned " in f" {new} ":
+                    d.tap("A", 40)                              # "X learned Y!": the newest page, re-read before each A
+                elif new:
+                    return "evolution_scene_text", new
+                elif "stopped evolving" in msg:
+                    d.tap("A", 40)                              # "Huh? X stopped evolving!" waits for a key
+                    if "evolution cancelled (allow_evolution=False)" not in notes:   # the page may be read twice
+                        notes.append("evolution cancelled (allow_evolution=False)")
                 elif "evolved into" in msg or "congratulations" in msg:
+                    if tried:                                   # a stone's scene ignores B (canStopEvo FALSE)
+                        notes.append("evolution could not be stopped (allow_evolution=False): B does not stop this item's evolution")
+                        tried = False
                     d.tap("A", 40)                              # past the result text only
             else:
                 d.tap("B", 60)
         raise MenuError("menu_desync", "the menus did not close with B")
+
+    def _scenes_handed(self, d: MenuDriver, allow_evolution: bool, notes: list, who):
+        """_scenes, with an evolution's learn-move question handed to the battle actor (as after a battle) for the
+        Pokémon whose personality ``who()`` names (read once the scene stopped there). Returns
+        (hand, extra, steps): hand is (reason, text) or None; extra holds the hint, prompt and packet/move or actor for
+        the result; steps are the actor's presses."""
+        hand = self._scenes(d, allow_evolution, notes)
+        if not hand:
+            return None, {}, 0
+        took = None
+        if hand[0] == "evolution_learn_move":
+            took = self.battle.adopt_field_evolution(who())
+            if took.get("prompt_kind") == "learn_move" and took.get("packet"):
+                hand = (hand[0], took["text"])
+            else:
+                hand = ("evolution_learn_refused", hand[1])
+        kind, htext = hand
+        extra = {"hint": f"{SCENE_HINTS[kind]} Text: {htext!r}" if kind in SCENE_HINTS else htext,
+                 "prompt": {"kind": kind, "text": htext}}
+        if took is not None:
+            if kind == "evolution_learn_move":
+                extra.update(packet=took["packet"], move=took.get("move"))
+            else:
+                extra["actor"] = {k: took.get(k) for k in ("status", "reason", "hint", "packet_note")}
+        return hand, extra, (took or {}).get("steps", 0)
+
+    @staticmethod
+    def _close_error(e: Exception, what: str, read) -> dict:
+        """The closing loop (_scenes_handed) raised ``e`` after the goal changed the game: ``read()`` what it changed
+        so its events are kept, with reason not_closed (MenuError) or bridge_error and a hint. Nothing more is pressed
+        (a B could cancel an evolution). Re-raises ``e`` when the state cannot be read: no event is invented."""
+        try:
+            got = read()
+        except BRIDGE_ERRORS:
+            raise e from None
+        why = (f"the menus did not close: {e.hint}" if isinstance(e, MenuError)
+               else f"the emulator bridge failed while closing the menus ({type(e).__name__}: {e})")
+        return {**got, "reason": "not_closed" if isinstance(e, MenuError) else "bridge_error",
+                "hint": f"{what}, but {why}. Nothing more was pressed: close the menus by hand, then check `team` and `bag`."}
 
     def use_item(self, item: str, slot: int | None = None, move: int | None = None, *,
                  allow_evolution: bool = True, allow_over_cap: bool = False) -> dict:
@@ -306,6 +394,10 @@ class ItemsMixin:
         needs_move = rec.get("field_use") == 5 or name.startswith("PP ")
         if needs_move and not (isinstance(move, int) and 0 <= move <= 3):
             return goal_result("failed", goal, "needs_move", 0, s, f"{name} restores one move's PP: pass move 0-3")
+        n_moves = sum(1 for m in mon.moves if m)
+        if needs_move and not mon.moves[move]:
+            return goal_result("failed", goal, "no_such_move", 0, s,
+                               f"{mon.nickname} has no move in slot {move} (moves 0-{n_moves - 1}); nothing pressed")
         if self._bag_qty(rec) < 1:
             return goal_result("failed", goal, "not_in_bag", 0, s, f"{name} is not in the bag (nothing pressed)")
         before, qty0 = mon, self._bag_qty(rec)
@@ -315,45 +407,70 @@ class ItemsMixin:
         def body(d, res):
             self._open_item_menu(d, rec, name, f"use {name}")
             if tm:
-                self._tm_prompts(d, name)
+                self._tm_prompts(d, rec)
             if not d.wait(lambda: d.screen() == "party_menu", 10):
                 raise MenuError("menu_desync", f"USE did not open the party screen for {name}")
             d.c.advance(90)
             d.party_cursor_to(slot - 1)
             d.tap("A", 60)
             if needs_move:
-                d.c.advance(60)
-                for _ in range(move):
-                    d.tap("Down", 20)
+                # the game's move list: an sMenu with one entry per known move in an 8-tile-high window (party_menu.c)
+                def move_list():
+                    sn = d._snap()
+                    return bool(sn.window_open and sn.window_height == 8 and sn.menu["min"] == 0
+                                and sn.menu["max"] == n_moves - 1)
+                if not d.wait(move_list, 12):
+                    raise MenuError("menu_desync", f"{name}: the move list did not open (nothing chosen)")
+                d.move_cursor(d._addr("sMenu") + 2, move, f"{name} -> move {move}")
+                if not move_list() or d.sel_cursor() != move:
+                    raise MenuError("menu_desync", f"{name}: move cursor not on move {move}")
                 d.tap("A", 60)
-            d.wait(lambda: self._changed(before, self._mon_by(mon.personality)) or self._bag_qty(rec) < qty0
+            d.wait(lambda: self._changed(before, self._at(self._state().party, slot - 1, mon.personality)) or self._bag_qty(rec) < qty0
                              or (not allow_evolution and "is evolving" in d.message()), 14)
             text = d.message()
-            hand = self._scenes(d, allow_evolution, notes)
-            now = self._mon_by(mon.personality) or mon
+
+            def used() -> dict:
+                st = self._state()
+                now = self._at(st.party, slot - 1, mon.personality) or mon
+                q1 = self._bag_qty(rec)
+                ev = self._use_events(before, now, slot, tm, name)
+                return {"st": st, "changed": self._changed(before, now) or q1 < qty0, "new_events": ev["new"],
+                        "item_event": ev["item"], "qty": {"before": qty0, "after": q1}}
+
+            try:
+                hand, extra, steps = self._scenes_handed(d, allow_evolution, notes, lambda: mon.personality)
+            except (MenuError, *BRIDGE_ERRORS) as e:
+                got = self._close_error(e, f"used {name}", used)
+                if not got.pop("changed"):
+                    raise                                       # nothing was used: _menu_run's handling
+                return res("failed", got.pop("reason"), got.pop("st"), got.pop("hint"), notes=notes, **got)
+            got = used()
             if hand:
                 handoff.append(hand)
-            if not hand and not self._changed(before, now) and self._bag_qty(rec) >= qty0:
-                return res("failed", "no_effect", self._state(), f"the game's response: {text!r} (the item was not used up)")
-            ev = self._use_events(before, now, slot, tm, name)
-            out = res("interrupted" if hand else "done", "learn_move" if hand else "used", self._state(),
-                      hand or None, new_events=ev["new"], item_event=ev["item"], notes=notes,
-                      qty={"before": qty0, "after": self._bag_qty(rec)})
-            if hand:
-                out["prompt"] = {"kind": "learn_move", "text": hand}
+                if hand[0] == "learn_move":
+                    self._learn_allow_evo = allow_evolution   # learn_move answers it and plays what follows
+            if not got.pop("changed") and not hand:
+                return res("failed", "no_effect", got["st"], f"the game's response: {text!r} (the item was not used up)")
+            out = res("interrupted" if hand else "done", hand[0] if hand else "used", got.pop("st"), notes=notes,
+                      **got, **extra)
+            out["steps"] += steps
             return out
 
         return self._menu_run(goal, s, body, item=name)
 
-    def _tm_prompts(self, d: MenuDriver, name: str) -> None:
+    def _tm_prompts(self, d: MenuDriver, rec: dict) -> None:
         """USE on a TM plays "Booted up a TM." / "It contained <move>." and asks "Teach <move> to a POKéMON?": A through the
-        plain texts, A on YES only for that question (cursor verified on YES), then the party screen comes up."""
+        plain texts, A on YES only for that question naming ``rec``'s move (cursor verified on YES), then the party screen."""
+        move = " ".join(str(rec.get("tm_move_name") or "").lower().split())
         for _ in range(12):
             if d.screen() == "party_menu":
                 return
             msg = d.message()
             if d.yes_no():
-                if "teach" not in msg or d.sel_cursor() != 0:
+                if "teach" not in msg or not move or move not in msg:
+                    d.tap("B", 60)              # another TM's move (or an unknown one) under the cursor: never YES
+                    raise MenuError("menu_desync", f"the TM question {msg!r} does not name {rec['name']}'s move {move!r}: pressed B")
+                if d.sel_cursor() != 0:
                     d.tap("B", 60)
                     raise MenuError("unexpected_prompt", f"a YES/NO that is not the TM question is open ({msg!r}): pressed B")
                 d.tap("A", 70)
@@ -383,13 +500,68 @@ class ItemsMixin:
             out.update(kw)
             return out
 
+        species0 = [(getattr(m, "personality", None), getattr(m, "species", None)) for m in s.party]
+
+        def evolutions() -> list:
+            party = self._state().party
+            return [{"type": "evolution", "from": sp, "to": m.species, "slot": i + 1, "personality": p}
+                    for i, (p, sp) in enumerate(species0)
+                    if (m := self._at(party, i, p)) is not None and getattr(m, "species", None) != sp]
+
+        def finish(reason: str, what: str, learned) -> dict:
+            """Close the menus, then read ``learned()`` (the move diff): the game writes the move only after the
+            "1, 2, and... Poof!" pages on the party menu are pressed (party_menu.c Task_PartyMenuReplaceMove), and
+            closing the menus is what presses them. A Rare Candy's learn can go on into its evolution (party_menu.c
+            Task_TryLearningNextMove -> PartyMenuTryEvolution): it follows the allow_evolution of the use_item that
+            raised the question (kept for a further level-up question) and hands its learn-move question to the
+            battle actor."""
+            who = lambda: next((e["personality"] for e in evolutions()), -1)   # noqa: E731
+            allow, notes = self._learn_allow_evo, []
+            def read() -> dict:
+                got = learned()
+                got["new_events"] += evolutions()
+                return got
+
+            try:
+                hand, extra, steps = self._scenes_handed(d, allow, notes, who)
+            except (MenuError, *BRIDGE_ERRORS) as e:
+                self._learn_allow_evo = True
+                got = self._close_error(e, what, read)
+                return res("failed", got.pop("reason"), got.pop("hint"), notes=notes, **got)
+            got = learned()
+            if not hand and reason == "replaced" and not got["learned"]:
+                status, reason, what = "failed", "not_verified", ("pressed the forget A and the result pages and closed "
+                                                                  "the menus, but no party Pokémon's moves changed: check `team`")
+            else:
+                status, reason = ("interrupted", hand[0]) if hand else ("done", reason)
+            self._learn_allow_evo = allow if hand and hand[0] == "learn_move" else True
+            out = res(status, reason, new_events=got.pop("new_events") + evolutions(), notes=notes,
+                      **{"hint": what, **got, **extra})
+            out["steps"] += steps
+            return out
+
         try:
             on_forget = d._snap().cb2 == sig
-            if not on_forget and not (d.yes_no() and "should a move be deleted" in d.message()):
+            q = d.message()
+            # the party menu's question is ONE gStringVar4 with two page breaks (expansion strings.c
+            # gText_PkmnNeedsToReplaceMove): use_item hands over on page 1, the YES/NO opens after two more pages
+            paging = not on_forget and not d.yes_no() and d.screen() == "party_menu" and "should a move be deleted" in q
+            if not on_forget and not paging and not (d.yes_no() and "should a move be deleted" in q):
                 return res("failed", "not_my_turn", "the field's 'Should a move be deleted...?' question is not open; nothing pressed")
             hm = self._hm_forget_check(d, forget)
             if hm:
                 return res("failed", "forget_refused", hm)
+            if paging:
+                for _ in range(2):
+                    # shortcut: a fixed wait for the page to finish printing (an A while it prints only speeds it up),
+                    # sized for slow text; read gTextPrinters if a ROM's pages turn out longer
+                    d.c.advance(PAGE_FRAMES)
+                    if d.yes_no() or d.message() != q or d.screen() != "party_menu":
+                        break
+                    d.tap("A", 30)                                      # a page turn of that same question
+                if not d.wait(d.yes_no, 12) or d.message() != q:
+                    return res("interrupted", "menu_desync", "turned the question's pages with A but its YES/NO did not "
+                               f"open (screen shows {d.message()!r}); nothing more pressed")
             if forget is None:
                 # No, or B on the forget screen (twice at most: the first may only close "HM moves can't be
                 # forgotten"): both lead to "Stop trying to teach X?"
@@ -400,9 +572,7 @@ class ItemsMixin:
                 if not d.wait(d.yes_no, 12) or d.sel_cursor() != 0:
                     raise MenuError("menu_desync", "'Stop trying to teach' is not open with the cursor on YES")
                 d.tap("A", 90)
-                if not d.back_to_overworld():
-                    return res("failed", "not_closed", "stopped learning, but the menus did not close with B")
-                return res("done", "skipped", "did not learn the move", learned=False)
+                return finish("skipped", "did not learn the move", lambda: {"learned": False, "new_events": []})
             if not on_forget:
                 if d.sel_cursor() != 0:
                     raise MenuError("menu_desync", "the YES/NO cursor is not on YES")
@@ -411,14 +581,15 @@ class ItemsMixin:
                 if not d.wait(lambda: d._snap().cb2 == sig, 12):
                     raise MenuError("menu_desync", "the forget-move screen did not open")
                 d.c.advance(60)
-            before_all = {m.personality: list(m.moves) for m in self._state().party if hasattr(m, "moves")}
+            before_all = [(getattr(m, "personality", None), list(getattr(m, "moves", None) or [])) for m in self._state().party]
 
             def learned() -> dict:
                 """The party diff against before_all: the moves and the move_learned events (none while RAM is unchanged)."""
                 learner, before, after = None, [], []
-                for i, m in enumerate(self._state().party):
-                    old = before_all.get(getattr(m, "personality", None))
-                    if old is not None and any(x and x not in old for x in m.moves):
+                party = self._state().party
+                for i, (p, old) in enumerate(before_all):
+                    m = self._at(party, i, p)
+                    if m is not None and any(x and x not in old for x in getattr(m, "moves", ())):
                         learner, before, after = (i, m), old, m.moves
                         break
                 new = [m for m in after if m and m not in before]
@@ -441,17 +612,37 @@ class ItemsMixin:
                                f"move slot {forget} is an HM move and can't be forgotten; the forget screen is still open. "
                                "Call learn_move again with another slot, or learn_move(None) to keep the old moves "
                                "(it backs out with B and closes the menus). Do not press A by hand.", **learned())
+                if "is evolving" in msg:                               # the learn started an evolution: finish() plays it
+                    break
                 # the stale "Which move should be forgotten?" (e.g. an HM refused) contains "forgot" but must not earn an A
                 if "forgotten" in msg or not any(w in msg for w in LEARN_TEXTS):
                     return res("interrupted", "unexpected_text", f"after the forget press the screen shows {msg!r}, not the learn texts; nothing more pressed",
                                **learned())
                 d.tap("A", 60)
-            if not d.back_to_overworld():
-                return res("failed", "not_closed", "the move was replaced, but the menus did not close with B")
-            return res("done", "replaced", **learned())
+            return finish("replaced", "the move was replaced", learned)
         except MenuError as e:
             back = d.back_to_overworld() if d.presses > p0 else True
             return res("interrupted", e.reason, e.hint + ("" if back else " (could not close the menus with B)"))
+
+    def scene_learn_move(self, forget: int | None, reason: str) -> dict:
+        """learn_move answered by the battle actor (a battle, or an evolution scene it stopped at or adopted). When
+        an adopted field scene hands back to the party menu or bag, those menus are closed here and the result is
+        done/replaced or done/skipped with the actor's move_learned / move_skipped events (the evolution and the
+        item use were reported by use_item's hand-over)."""
+        r = self.battle.learn_move(forget, reason)
+        if r.get("reason") != "field_scene_closed":
+            return r
+        d = self.menus
+        p0, why = d.presses, "the menus did not close with B"
+        try:
+            closed = d.back_to_overworld()
+        except BRIDGE_ERRORS as e:          # keep the learn's events: they are logged from this result
+            closed, why = False, f"{type(e).__name__}: {e}"
+        out = goal_result("done" if closed else "failed", r["goal"], ("skipped" if forget is None else "replaced")
+                          if closed else "not_closed", r["steps"] + d.presses - p0, self._state(),
+                          None if closed else f"the learn is done, but {why}: close them by hand")
+        out["new_events"] = r["new_events"]
+        return out
 
     def _hm_forget_check(self, d: MenuDriver, forget: int | None) -> str | None:
         """Why move slot ``forget`` can't be forgotten (an HM move: the game refuses it), or None. The learner is the

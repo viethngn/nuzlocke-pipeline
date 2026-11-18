@@ -25,11 +25,25 @@ from pipeline import paths
 from pipeline.exec.menus import BRIDGE_ERRORS, MenuDriver, MenuError
 from pipeline.exec.result import goal_result
 from pipeline.rom.charmap import decode_text
-from pipeline.rom.discover.mart import parse_buy_prompt, parse_sell_prompt
+from pipeline.rom.discover.mart import money, parse_buy_prompt, parse_sell_prompt
 
 MAX_QTY = 99
 GOAL_BACK = 14
 POLLS = 12
+TEXT_POLLS = 48                    # x 15 frames: a shop question printing at slow text speed (8 frames a letter)
+QTY_RE = re.compile(r"^×(\d+)$")
+THATLL_RE = re.compile(r"^you wanted (.+?)\? that'll be\D*([\d,]+)")
+
+
+def buy_prompt(text: str) -> tuple[str, int, int] | None:
+    """parse_buy_prompt, plus the one-unit question of an item with importance (no quantity window):
+    "You wanted <Item>? That'll be ¥T. Will that be okay?" -> (item, 1, T)."""
+    got = parse_buy_prompt(text)
+    if got:
+        return got
+    flat_text = " ".join(text.split())
+    m = THATLL_RE.search(flat_text.lower())
+    return (flat_text[len("you wanted "):len("you wanted ") + len(m.group(1))], 1, money(m.group(2))) if m else None
 
 
 class MartDriver(MenuDriver):
@@ -109,19 +123,33 @@ class MartDriver(MenuDriver):
             raise MenuError("menu_desync", f"the clerk menu cursor is not on {text}")
         self.tap("A", 60)
 
-    def pick_quantity(self, qty: int, what: str) -> None:
-        """A on the chosen item, then the quantity: a stack of one skips the quantity window and goes straight to the
-        YES/NO (only quantity 1 is possible then); otherwise Up to ``qty`` and A. Ends with the YES/NO open."""
+    def shown_qty(self) -> int | None:
+        """The open quantity window's count: both shops write "×NNN" to gStringVar4 when it opens and on every change."""
+        m = QTY_RE.match(self.text())
+        return int(m.group(1)) if m else None
+
+    def pick_quantity(self, qty: int, what: str, priced) -> None:
+        """A on the chosen item, then nothing until the game shows one of two states (its question prints first, and a
+        press while it prints is lost or skips it): the quantity window ("×001": Up to ``qty``, each step read back, A),
+        or the price question already (``priced(text)``: a stack of one on SELL, an item with importance on BUY skip
+        the window, so only 1 is possible). Ends with the YES/NO open; the caller checks the price before YES."""
         self.tap("A", 70)
-        if self.wait(self.yes_no, 3):                      # no quantity window: a single unit
+        if not self.wait(lambda: self.shown_qty() is not None or priced(self.text()), TEXT_POLLS):
+            raise MenuError("menu_desync", f"{what}: neither the quantity window nor the price question showed (the shop "
+                            f"says {self.text()!r}); nothing confirmed")
+        if self.shown_qty() is None:                       # the price question: the quantity window was skipped
             if qty != 1:
+                self.wait(self.yes_no, TEXT_POLLS)
                 self.tap("B", 70)
                 raise MenuError("quantity_unavailable", f"{what}: the shop skipped the quantity window (only 1 is possible); backed out")
-            return
-        for _ in range(qty - 1):
-            self.tap("Up", 25)
-        self.tap("A", 70)
-        if not self.wait(self.yes_no, 6):
+        else:
+            for _ in range(qty - 1):
+                n = self.shown_qty()
+                self.press_expect("Up", lambda: self.shown_qty() == n + 1, f"{what}: quantity {n + 1}")
+            if self.shown_qty() != qty:
+                raise MenuError("menu_desync", f"{what}: the quantity window shows {self.text()!r}, not {qty}; nothing confirmed")
+            self.tap("A", 70)
+        if not self.wait(self.yes_no, TEXT_POLLS):
             raise MenuError("menu_desync", f"{what}: no YES/NO after the quantity (the shop says {self.text()!r}); nothing confirmed")
 
     def confirm_yes(self, what: str) -> None:
@@ -243,10 +271,6 @@ class MartMixin:
             st, hint = d.after_bridge_error(e, d.presses > presses0, self._state)
             return res("interrupted", "bridge_error", st, hint)
 
-    def _have(self, rec: dict) -> int:
-        rows = self._read_bag().get(rec.get("pocket"))
-        return sum(r["qty"] for r in rows if r["id"] == rec["id"]) if isinstance(rows, list) else 0
-
     @staticmethod
     def _qty_ok(qty) -> bool:
         return isinstance(qty, int) and not isinstance(qty, bool) and 1 <= qty <= MAX_QTY
@@ -268,7 +292,7 @@ class MartMixin:
             return goal_result("failed", goal, "not_discovered", 0, s, "money is not readable (sb1.money): nothing pressed")
         if total > s.money:
             return goal_result("failed", goal, "not_enough_money", 0, s, f"{qty} x {rec['name']} costs {total}, you have {s.money}; nothing pressed")
-        iid, name, money0, have0 = rec["id"], rec["name"], s.money, self._have(rec)
+        iid, name, money0, have0 = rec["id"], rec["name"], s.money, self._bag_qty(rec)
 
         def body(d, res):
             d.choose("BUY")
@@ -284,10 +308,10 @@ class MartMixin:
                 for _ in range(abs(target - guess)):
                     d.tap("Down" if target > guess else "Up", 30)
                 guess = target
-                d.pick_quantity(qty, f"buy {name}")
+                d.pick_quantity(qty, f"buy {name}", lambda t: buy_prompt(t) is not None)
                 parsed = None
                 for _ in range(6):
-                    parsed = parse_buy_prompt(d.text())
+                    parsed = buy_prompt(d.text())
                     if parsed:
                         break
                     d.c.advance(20)
@@ -314,7 +338,7 @@ class MartMixin:
                 raise MenuError("menu_desync", f"money is {self._state().money} after YES, expected {money0 - total}")
             if not d.back_to_overworld():
                 return res("failed", "not_closed", hint="bought, but the shop did not close with B")
-            now, have = self._state().money, self._have(rec)
+            now, have = self._state().money, self._bag_qty(rec)
             if now != money0 - total or have < have0 + qty:
                 return res("failed", "not_verified", self._state(), f"money {money0} -> {now} (expected {money0 - total}); {name} in the bag {have0} -> {have} (expected +{qty})")
             ev = {"type": "bought", "item": name, "item_id": iid, "qty": qty, "total": total, "money_before": money0, "money_after": now}
@@ -338,7 +362,7 @@ class MartMixin:
         name = rec["name"]
         if rec.get("importance") or rec.get("pocket") == "Key Items" or name.lower().startswith("hm") or not rec.get("price"):
             return goal_result("failed", goal, "not_sellable", 0, s, f"{name} is a key item, an HM or has no price: it cannot be sold (nothing pressed)")
-        have0 = self._have(rec)
+        have0 = self._bag_qty(rec)
         if have0 < qty:
             return goal_result("failed", goal, "not_in_bag", 0, s, f"the bag holds {have0} {name}, not {qty} (nothing pressed)")
         if s.money is None:
@@ -347,7 +371,6 @@ class MartMixin:
         pidx = ((self.profile.layouts.get("Bag") or {}).get("pockets") or {}).get(rec.get("pocket"), {}).get("index")
         if not isinstance(rows, list) or pidx is None:
             return goal_result("failed", goal, "not_discovered", 0, s, f"the {rec.get('pocket')} pocket is not readable")
-        index = next(i for i, r in enumerate(rows) if r["id"] == rec["id"])
         money0 = s.money
 
         def body(d, res):
@@ -357,8 +380,8 @@ class MartMixin:
             if not d.wait(lambda: d.mart_screen() == "sell_bag", 30):
                 raise MenuError("menu_desync", "SELL did not open the bag in sell mode")
             d.c.advance(60)
-            d.bag_to(pidx, index, f"find {name}")
-            d.pick_quantity(qty, f"sell {name}")
+            d.bag_to_item(pidx, lambda: self._read_bag().get(rec.get("pocket")), rec["id"], f"find {name}")
+            d.pick_quantity(qty, f"sell {name}", lambda t: parse_sell_prompt(t) is not None)
             offer = None
             for _ in range(6):
                 offer = parse_sell_prompt(d.text())
@@ -377,7 +400,7 @@ class MartMixin:
                 raise MenuError("menu_desync", f"money is {self._state().money} after YES, expected {money0 + offer}")
             if not d.back_to_overworld():
                 return res("failed", "not_closed", hint="sold, but the shop did not close with B")
-            now, have = self._state().money, self._have(rec)
+            now, have = self._state().money, self._bag_qty(rec)
             if now != money0 + offer or have != have0 - qty:
                 return res("failed", "not_verified", self._state(), f"money {money0} -> {now} (expected {money0 + offer}); {name} {have0} -> {have} (expected -{qty})")
             ev = {"type": "sold", "item": name, "item_id": rec["id"], "qty": qty, "total": offer, "money_before": money0, "money_after": now}

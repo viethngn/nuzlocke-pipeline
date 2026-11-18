@@ -21,8 +21,10 @@ def _species():
         "1": sp("Bulbasaur", 1, [{"method": 4, "param": 16, "target": 2}]),
         "2": sp("Ivysaur", 1),
         "10": sp("Pidgey", 10),
-        "20": sp("Nincada", 20, [{"method": EVO_LEVEL_SHEDINJA, "param": 20, "target": 21}]),
+        "20": sp("Nincada", 20, [{"method": 13, "param": 20, "target": 22},
+                                 {"method": EVO_LEVEL_SHEDINJA, "param": 20, "target": 21}]),
         "21": sp("Shedinja", 20),
+        "22": sp("Ninjask", 20),
         "30": sp("Rattata", 30),
     }
 
@@ -173,6 +175,27 @@ def test_catch_event_with_milestone(env):
     assert data["family"] == 10 and data["nickname"] is None
 
 
+def test_raw_press_catch_of_a_dupe_is_noted_illegal(env):
+    eng, s = make_engine(env), Sink()
+    wild(eng, s, species=1)
+    end(eng, s, "caught")
+    assert not s.of("rule_note")                      # a counting catch: no note
+    wild(eng, s, species=2, map_=(0, 17), pers=600)   # dupe; caught through press_buttons
+    end(eng, s, "caught", map_=(0, 17))
+    assert len(s.of("catch")) == 2                    # the Pokemon is still owned
+    notes = [c[1] for c in s.of("rule_note")]
+    enc_id = f"e{s.types().index('encounter', 1) + 1:06d}"
+    assert notes == [{"note": "illegal_catch", "verdict": "dupe", "encounter": enc_id,
+                      "species": 2, "personality": 600}]
+
+
+def test_raw_press_catch_with_no_judged_encounter_is_noted_unjudged(env):
+    eng, s = make_engine(env), Sink()
+    end(eng, s, "caught")                             # no battle_start was judged
+    assert [c[1] for c in s.of("rule_note")] == [{"note": "illegal_catch", "verdict": "unjudged", "encounter": None,
+                                                  "species": 10, "personality": 500}]
+
+
 def test_starter_gift_does_not_count_second_does(env):
     eng, s = make_engine(env), Sink()
     eng.after("interact", {}, {}, st(party=[]), st(party=[mon(1, 1)]), [], s)
@@ -195,6 +218,17 @@ def test_gift_in_used_area_and_rule_off(env):
     assert s2.of("gift")[0][1]["counts"] is False
 
 
+def test_gift_after_an_unknown_method_encounter_does_not_count(env):
+    """separate_fishing_surf: a used `<area>:unknown` blocks every slot of the area, the gift's static slot too (D-133)."""
+    eng, s = make_engine(env, encounters={"separate_fishing_surf": True}), Sink()
+    wild(eng, s, species=10, tool="use_item", args={})
+    assert s.of("encounter")[0][1]["area_key"].endswith(":unknown")
+    end(eng, s, "won")
+    eng.after("interact", {}, {}, st(party=PARTY), st(party=PARTY + [mon(2, 10)]), [], s)
+    g = s.of("gift")[0][1]
+    assert g["counts"] is False and g["why"] == "area already used"
+
+
 def test_static_in_used_area(env):
     eng, s = make_engine(env), Sink()
     wild(eng, s)
@@ -212,6 +246,69 @@ def test_shedinja_own_family(env):
     assert eng.families[21] == 21 and eng.families[20] == 20
     eng2 = make_engine(env, encounters={"shedinja": "evolve_only"})
     assert eng2.families[21] == eng2.families[20]
+
+
+def test_shedinja_copy_is_its_own_pokemon(env):
+    """CreateShedinja copies the evolving Nincada: Ninjask and Shedinja share one personality but are two Pokémon."""
+    eng, s = make_engine(env), Sink()
+    eng.after("interact", {}, {}, st(party=[]), st(party=[mon(7, 20, nick="Bug")]), [], s)       # starter Nincada
+    eng.after("interact", {}, {}, st(party=[mon(7, 20, nick="Bug")]),                          # normal evolution
+              st(party=[mon(7, 22, nick="Bug")]), [], s)
+    assert len(s.of("gift")) == 1                       # Nincada -> Ninjask keeps its identity
+    nin, shed = mon(7, 22, nick="Bug"), mon(7, 21, nick="SHEDINJA")
+    eng.after("interact", {}, {}, st(party=[nin]), st(party=[nin, shed]), [], s)
+    g = s.of("gift")[1][1]
+    assert g["species"] == 21 and g["personality"] == 7      # Shedinja's arrival is logged as a new Pokémon
+    assert len(eng.ledger.party_mons) == 2
+    dead_shed = mon(7, 21, hp=0, nick="SHEDINJA")
+    eng.after("battle_turn", {}, {}, st("battle", party=[nin, shed], enemy=[mon(9, 30)]),
+              st("battle", party=[nin, dead_shed], enemy=[mon(9, 30)]),
+              [{"id": "e000900", "type": "faint", "data": {"personality": 7, "target": {"species_id": 21}}},
+               {"id": "e000901", "type": "faint", "data": {"personality": 7, "target": {"species_id": 22}}}], s)
+    d = s.of("death")
+    assert len(d) == 1 and d[0][1]["species"] == 21
+    assert d[0][1]["cause_event"] == "e000900"           # its own faint, not Ninjask's in the same call
+    assert not s.of("run_end")
+    assert not eng._is_dead(nin) and eng._is_dead(dead_shed)
+    assert eng.check("give_item", {"slot": 1, "item": "Potion"}, st(party=[nin, dead_shed])) is None
+    assert eng.check("use_item", {"slot": 2, "item": "Revive"}, st(party=[nin, dead_shed])) is not None
+    # a re-fold from disk gives the same answer
+    events = [{"id": f"x{i}", "type": c[0], "data": c[1]} for i, c in enumerate(s.calls)]
+    led = RunLedger.from_events(events, None, eng.families, eng.shed)
+    assert led.key(nin) not in led.dead and led.key(dead_shed) in led.dead
+
+
+@pytest.mark.parametrize("mode", ["evolution", "battle"])
+def test_shedinja_after_battle_evolution_is_logged(env, mode):
+    """Nincada evolves after a battle: the evolution call also emits battle_end, and Shedinja is still a gift."""
+    eng, s = make_engine(env), Sink()
+    eng.after("interact", {}, {}, st(party=[]), st(party=[mon(7, 20, nick="Bug")]), [], s)       # starter Nincada
+    nin, shed = mon(7, 22, nick="Bug"), mon(7, 21)
+    eng.after("battle_turn", {"evolution": "allow"}, {}, st(mode, party=[mon(7, 20, nick="Bug")], enemy=[mon(9, 30)]),
+              st(party=[nin, shed]), [{"id": "e000500", "type": "battle_end", "data": {"outcome": "won"}}], s)
+    eng.after("walk_to", {}, {}, st(party=[nin, shed]), st(party=[nin, shed]), [], s)
+    g = s.of("gift")
+    assert len(g) == 2 and g[1][1]["species"] == 21 and g[1][1]["personality"] == 7
+    assert eng.ledger.key(shed) in eng.ledger.party_mons and len(eng.ledger.party_mons) == 2
+    events = [{"id": f"x{i}", "type": c[0], "data": c[1]} for i, c in enumerate(s.calls)]
+    assert RunLedger.from_events(events, None, eng.families, eng.shed).party_mons == eng.ledger.party_mons
+
+
+def test_catch_in_battle_end_call_is_not_a_gift(env):
+    eng, s = make_engine(env), Sink()
+    eng.after("interact", {}, {}, st(party=[]), st(party=[mon(1, 1)]), [], s)
+    eng.after("battle_turn", {}, {}, st("battle", party=[mon(1, 1)], enemy=[mon(9, 30)]),
+              st(party=[mon(1, 1), mon(9, 30)]), [{"id": "e000500", "type": "battle_end", "data": {"outcome": "caught"}}], s)
+    assert len(s.of("gift")) == 1
+
+
+def test_old_log_without_shedinja_events_still_folds(env):
+    eng = make_engine(env)
+    events = [{"id": "e1", "type": "gift", "data": {"species": 20, "personality": 7, "nickname": "Bug"}},
+              {"id": "e2", "type": "nickname", "data": {"personality": 7, "name": "Bug"}},
+              {"id": "e3", "type": "death", "data": {"personality": 7}}]
+    led = RunLedger.from_events(events, None, eng.families, eng.shed)
+    assert led.key(mon(7, 22)) in led.dead and led.party_mons[7]["nickname"] == "Bug"
 
 
 def test_death_once_per_personality(env):
@@ -372,6 +469,85 @@ def test_late_judge_keeps_the_method_of_the_call_that_started_the_battle(env):
     assert enc["method"] == "static" and enc["verdict"] == "counts" and not enc["uses_area"]
 
 
+def _unknown_start(eng, s, enemy=None):
+    ev = {"id": "e80", "type": "battle_start", "data": {"kind": None, "opponent": [], "party": []}}
+    return eng.after("travel_to", {}, {}, st(party=PARTY), st("battle", (0, 16), PARTY, enemy or [mon(501, 30, 3)]), [ev], s)
+
+
+def _refold(eng, s, ended=False):
+    """The ledger re-folded from the file: the recorder writes battle_start (and battle_end) before the engine's events."""
+    evs = [{"id": "e80", "type": "battle_start", "data": {"kind": None}}] + \
+          ([{"id": "e9", "type": "battle_end", "data": {"outcome": "won"}}] if ended else []) + \
+          [{"id": f"e{i + 1:06d}", "type": c[0], "data": c[1]} for i, c in enumerate(s.calls)]
+    return RunLedger.from_events(evs, eng.area_of, eng.families)
+
+
+def test_unknown_kind_is_never_guessed_wild_at_battle_start(env):
+    """A one-foe battle of unread kind (started inside travel_to) does not burn the area at battle_start, and the
+    in-memory ledger equals a re-fold of the file."""
+    eng, s = make_engine(env), Sink()
+    eng.battle_kind_reader = lambda: None
+    _unknown_start(eng, s)
+    assert not s.of("encounter") and not eng.ledger.areas_used
+    assert vars(eng.ledger).keys() == vars(_refold(eng, s)).keys()
+    for k in ("battle_kind", "battle_open", "open_encounter", "areas_used", "_trainer", "_lead"):
+        assert getattr(eng.ledger, k) == getattr(_refold(eng, s), k), k
+    # it turns out a trainer: the battle ends and the area is still unused
+    eng.battle_kind_reader = lambda: "trainer"
+    end(eng, s, "won")
+    assert not s.of("encounter") and not eng.ledger.areas_used and not eng.ledger.battle_open
+
+
+def test_unknown_kind_judged_once_the_kind_reads_wild(env):
+    eng, s = make_engine(env), Sink()
+    eng.battle_kind_reader = lambda: None
+    _unknown_start(eng, s)
+    eng.battle_kind_reader = lambda: "wild"
+    end(eng, s, "won")                                  # KO'd: judged at battle_end, then closed
+    enc = s.of("encounter")[0][1]
+    assert enc["verdict"] == "counts" and enc["uses_area"] and enc["method"] == "unknown"
+    assert s.of("encounter_end")[0][1]["outcome"] == "fainted" and "route-101" in eng.ledger.areas_used
+    for k in ("battle_kind", "battle_open", "open_encounter", "areas_used"):
+        assert getattr(eng.ledger, k) == getattr(_refold(eng, s, ended=True), k), k
+    # read wild on a later turn: judged then, and a catch is allowed by that verdict
+    eng2, s2 = make_engine(env), Sink()
+    eng2.battle_kind_reader = lambda: None
+    _unknown_start(eng2, s2, [mon(502, 30, 3)])
+    eng2.battle_kind_reader = lambda: "wild"
+    foe = st("battle", (0, 16), PARTY, [mon(502, 30, 3)])
+    eng2.after("battle_turn", {}, {}, foe, foe, [], s2)
+    assert s2.of("encounter")[0][1]["verdict"] == "counts"
+    assert eng2.check("catch", {}, foe, s2) is None
+    assert len(s2.of("encounter")) == 1
+
+
+def test_late_end_of_unread_kind_is_not_judged_by_the_next_battle(env):
+    """An unread-kind battle ends unseen; the next call starts a wild battle: its live kind and foe belong to the new
+    battle, so the old one is not judged by them, and the new one is the area's first encounter."""
+    eng, s = make_engine(env), Sink()
+    eng.battle_kind_reader = lambda: None
+    _unknown_start(eng, s)
+    eng.battle_kind_reader = lambda: "wild"                 # the new battle's gBattleTypeFlags
+    evs = [{"id": "e81", "type": "battle_end", "data": {"outcome": "won", "late": True}},
+           {"id": "e82", "type": "battle_start", "data": {"kind": "wild", "opponent": [], "party": []}}]
+    new = st("battle", (0, 16), PARTY, [mon(503, 10, 3)])
+    eng.after("find_encounter", {}, {}, st(party=PARTY), new, evs, s)
+    assert [d["verdict"] for _, d, _, _ in s.of("encounter")] == ["counts"]
+    assert s.of("encounter")[0][1]["personality"] == 503
+    assert eng.check("catch", {}, new, s) is None
+
+
+def test_late_end_of_unread_kind_seen_from_the_overworld_is_judged(env):
+    """A late battle_end read from the overworld: gBattleTypeFlags is still that battle's, so it is judged then."""
+    eng, s = make_engine(env), Sink()
+    eng.battle_kind_reader = lambda: None
+    _unknown_start(eng, s)
+    eng.battle_kind_reader = lambda: "wild"
+    ev = {"id": "e81", "type": "battle_end", "data": {"outcome": "won", "late": True}}
+    eng.after("walk_to", {}, {}, st(party=PARTY), st(party=PARTY, enemy=[mon(501, 30, 3)]), [ev], s)
+    assert [d["verdict"] for _, d, _, _ in s.of("encounter")] == ["counts"]
+
+
 def test_catch_without_a_verdict_and_no_readable_area_is_refused(env):
     eng, s = make_engine(env), Sink()
     no_map = st("battle", (None, None), PARTY, [mon(501, 30, 3)])
@@ -407,6 +583,18 @@ def test_badge_rise(env):
     eng.after("interact", {}, {}, st(party=PARTY, badges=0), st(party=PARTY, badges=1), [], s)
     name, data, shot, ms = s.of("badge")[0]
     assert data == {"badge": 1, "new_cap": 19} and ms == "badge" and shot
+
+
+def test_grind_cap_uses_the_guarded_badge_count(env, monkeypatch):
+    """A bad read showing all 8 badges cannot lift grind's cap above the ledger's (1 badge here)."""
+    from pipeline import mcp_server
+    eng, s = make_engine(env), Sink()
+    eng.after("interact", {}, {}, st(party=PARTY, badges=0), st(party=PARTY, badges=1), [], s)
+    assert eng.ledger.badges == 1
+    monkeypatch.setitem(mcp_server._ctx, "recorder", NS(engine=eng))
+    monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, None, None))
+    monkeypatch.setattr(mcp_server, "read_state", lambda c, p: st(party=PARTY, badges=8))
+    assert mcp_server._level_cap_now() == 19
 
 
 def test_over_cap_and_warning(env):
@@ -450,6 +638,14 @@ def test_ledger_from_events_direct():
         {"id": "e2", "type": "encounter_end", "data": {"encounter": "e1", "outcome": "ran"}},
         {"id": "e3", "type": "death", "data": {"personality": 5}}], {}, {})
     assert led.areas_used == {"a": "e1"} and led.open_encounter is None and 5 in led.dead
+
+
+def test_ledger_reads_events_with_line_separator_chars(env):
+    """json.dumps(ensure_ascii=False) writes U+2028 / U+0085 raw; str.splitlines() would split the event in two."""
+    from pipeline.run.events import EventLog
+    ext, run = env
+    EventLog(run / "events.jsonl").append("death", {"personality": 5, "reason": "a b\x85c"})
+    assert 5 in RulesEngine(run, make_engine(env).rules, ext).ledger.dead
 
 
 def test_find_encounter_rule_blocked(env):

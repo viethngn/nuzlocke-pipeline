@@ -133,9 +133,11 @@ class EventLog:
         return f"e{n:06d}" if n else None
 
     def append(self, type, data, *, source="tracker", frame=None, map=None, map_name=None,
-               xy=None, segment=0, shot=None, save=None, note=None, stream_safe=True, shot_error=None,
+               xy=None, segment=None, shot=None, save=None, note=None, stream_safe=True, shot_error=None,
                unknown=None, prepare=None) -> str:
         """`prepare(eid) -> {shot, shot_error, save}` runs under the lock once the id is fixed (files named by id)."""
+        if segment is None and "segment" not in (unknown or []):
+            unknown = [*(unknown or []), "segment"]   # badges unread: null plus unknown, never a made-up 0 (D-133)
         with self._locked():
             last, trunc, need_nl = self._tail_state()
             if trunc is not None or need_nl:

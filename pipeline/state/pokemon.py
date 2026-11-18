@@ -32,6 +32,7 @@ SUBSTRUCT_ORDER = [
 ]
 
 LAYOUTS = ("vanilla", "expansion")
+NICKNAME_MAX = {"vanilla": 10, "expansion": 12}   # characters decode_party_mon reads back per layout
 
 
 @dataclass
@@ -56,6 +57,7 @@ class Mon:
     shiny: bool
     nature: int
     pp_bonuses: list[int] = field(default_factory=lambda: [0, 0, 0, 0])   # PP Ups used per move (0..3)
+    friendship: int | None = None   # None only for a Mon not built by decode_party_mon
 
 
 def _decrypt(raw: bytes, personality: int, ot_id: int) -> bytes:
@@ -82,6 +84,7 @@ def decode_party_mon(
     subs = _substructs(data, personality)
     g, a, e, m = subs["G"], subs["A"], subs["E"], subs["M"]
 
+    name = raw[8:18]
     if layout == "vanilla":
         species, held = struct.unpack_from("<HH", g, 0)
         exp = struct.unpack_from("<I", g, 4)[0]
@@ -89,6 +92,10 @@ def decode_party_mon(
         species = struct.unpack_from("<H", g, 0)[0] & 0x7FF
         held = struct.unpack_from("<H", g, 2)[0] & 0x3FF
         exp = struct.unpack_from("<I", g, 4)[0] & 0x1FFFFF
+        # 1.9.3 GetBoxMonData3: nickname11 (G+4 bits 21-28) and nickname12 (G+0xA bits 6-13); both 0 = a 10-char name
+        n11, n12 = struct.unpack_from("<I", g, 4)[0] >> 21 & 0xFF, struct.unpack_from("<H", g, 10)[0] >> 6 & 0xFF
+        if n11 or n12:
+            name += bytes((n11, n12))
 
     if personality == 0 and species == 0:
         return None
@@ -122,11 +129,15 @@ def decode_party_mon(
 
     tid, sid = ot_id & 0xFFFF, ot_id >> 16
     shiny = (tid ^ sid ^ (personality >> 16) ^ (personality & 0xFFFF)) < shiny_threshold
+    nature = personality % 25
+    if layout == "expansion":  # 1.9.3 BoxPokemon: 0x12 bits 3-7 hiddenNatureModifier (Mints), 0x1E bit 14 shinyModifier
+        nature ^= raw[0x12] >> 3                       # MON_DATA_HIDDEN_NATURE: the nature stats use
+        shiny ^= bool(struct.unpack_from("<H", raw, 0x1E)[0] >> 14 & 1)   # MON_DATA_IS_SHINY
 
     return Mon(
         personality=personality,
         ot_id=ot_id,
-        nickname=decode_text(raw[8:18]),
+        nickname=decode_text(name),
         species=species,
         held_item=held,
         exp=exp,
@@ -142,6 +153,7 @@ def decode_party_mon(
         stats=dict(atk=atk, **{"def": dfn}, spe=spe, spa=spa, spd=spd),
         status=status,
         shiny=shiny,
-        nature=personality % 25,
+        nature=nature,
         pp_bonuses=[(g[8] >> (2 * i)) & 3 for i in range(4)],   # growth substruct ppBonuses
+        friendship=g[9],                                        # growth substruct friendship (both layouts)
     )

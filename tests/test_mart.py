@@ -24,19 +24,20 @@ ITEMS = {28: {"id": 28, "name": "Potion", "pocket": "Items", "price": 200, "impo
          43: {"id": 43, "name": "Antidote", "pocket": "Items", "price": 100, "importance": 0},
          2: {"id": 2, "name": "Great Ball", "pocket": "Poké Balls", "price": 600, "importance": 0},
          709: {"id": 709, "name": "Old Rod", "pocket": "Key Items", "price": 0, "importance": 1},
-         588: {"id": 588, "name": "Hm01", "pocket": "TM/HM", "price": 0, "importance": 1}}
+         588: {"id": 588, "name": "Hm01", "pocket": "TM/HM", "price": 0, "importance": 1},
+         300: {"id": 300, "name": "Go-Goggles", "pocket": "Items", "price": 1000, "importance": 1}}   # importance: no quantity window
 LIST_IDS = [1, 28, 43]
 POCKET_INDEX = {"Items": 0, "Poké Balls": 1}
 
 
-def make_rom():
+def make_rom(ids=LIST_IDS):
     rom, pos = bytearray(0x4000), STRINGS
     for i, t in enumerate(("BUY", "SELL", "QUIT")):
         raw = encode_text(t)
         rom[pos:pos + len(raw)] = raw
         struct.pack_into("<II", rom, MENU_TBL + 8 * i, ROM_BASE + pos, ROM_BASE + 0x100 + 2 * i + 1)
         pos += len(raw) + 2
-    struct.pack_into(f"<{len(LIST_IDS) + 1}H", rom, LIST, *LIST_IDS, 0)
+    struct.pack_into(f"<{len(ids) + 1}H", rom, LIST, *ids, 0)
     return RomImage.from_bytes(bytes(rom))
 
 
@@ -57,15 +58,34 @@ def make_profile():
 
 
 class MartGame:
-    """screen: over | clerk | list | bag; sub: browse | qty | prompt."""
+    """screen: over | clerk | list | bag; sub: browse | msg | qty | prompt. ``slow``: frames a message takes to print
+    (0: at once); while it prints Up/Down/B are lost and A only speeds it up (logged as bad: a blind A)."""
 
-    def __init__(self, money=1000, bag=None, drop=(), surcharge=0, lst=None):
+    def __init__(self, money=1000, bag=None, drop=(), surcharge=0, lst=None, slow=0):
         self.ew, self.iw = bytearray(0x40000), bytearray(0x8000)
         self.money, self.bag = money, {k: dict(v) for k, v in (bag or {1: {1: 5}, 0: {28: 1}}).items()}   # pocket index -> {id: qty}
         self.list = list(lst or LIST_IDS)
         self.screen, self.sub, self.cur, self.pos, self.qty, self.pocket = "over", "browse", 0, 0, 1, 1
         self.msg, self.log, self.bad, self.drop, self.surcharge, self.entry_presses = "", [], [], list(drop), surcharge, []
+        self.slow, self.printing, self.then = slow, 0, None
         self.sync()
+
+    def say(self, msg, then):
+        """gStringVar4 holds the whole message at once; ``then`` (the quantity window, the YES/NO) runs once it printed."""
+        self.msg, self.sub = msg, "msg"
+        self.printing, self.then = self.slow, then
+        if not self.slow:
+            then()
+
+    def printed(self):
+        self.printing = 0
+        self.then()
+
+    def qty_window(self):
+        self.sub, self.qty, self.msg = "qty", 1, "×001"
+
+    def yes_no(self):
+        self.sub, self.cur = "prompt", 0
 
     def sync(self):
         s = self.screen
@@ -90,6 +110,11 @@ class MartGame:
         self.ew[STR4 - EW:STR4 - EW + 160] = encode_text(self.msg).ljust(160, b"\xff")
 
     def advance(self, n):
+        if self.printing:
+            self.printing -= n
+            if self.printing <= 0:
+                self.printed()
+                self.sync()
         return 0
 
     def press(self, seq):
@@ -97,6 +122,12 @@ class MartGame:
         self.log.append((k, self.screen, self.sub))
         if k in self.drop:
             self.drop.remove(k)
+            return 0
+        if self.printing:
+            if k == "A":
+                self.bad.append(f"A while printing {self.msg!r}")
+                self.printed()
+                self.sync()
             return 0
         getattr(self, "on_" + self.screen)(k)
         self.sync()
@@ -123,6 +154,7 @@ class MartGame:
                 self.screen, self.sub, self.pos = "list", "browse", 0
             elif self.cur == 1:
                 self.screen, self.sub, self.pocket, self.pos = "bag", "browse", 1, 0
+                self.bag[1] = dict(sorted(self.bag.get(1, {}).items()))   # pocket 1 stands in for a sorted pocket
             else:
                 self.screen = "over"
 
@@ -137,7 +169,12 @@ class MartGame:
             elif k == "B":
                 self.screen, self.cur = "clerk", 0
             elif k == "A" and self.pos < n:
-                self.sub, self.qty, self.msg = "qty", 1, "×001"
+                it = ITEMS[self.list[self.pos]]
+                self.qty = 1
+                if it["importance"]:
+                    self.say(f"You wanted {it['name']}?\nThat'll be ¥{it['price'] + self.surcharge}. Will that be okay?", self.yes_no)
+                else:
+                    self.say(f"{it['name']}? Certainly.\nHow many would you like?", self.qty_window)
         elif self.sub == "qty":
             if k == "Up":
                 self.qty = min(99, self.qty + 1)
@@ -148,8 +185,8 @@ class MartGame:
                 self.sub = "browse"
             elif k == "A":
                 iid = self.list[self.pos]
-                self.sub, self.cur = "prompt", 0
-                self.msg = f"{ITEMS[iid]['name']}? And you wanted {self.qty}?\nThat will be ¥{ITEMS[iid]['price'] * self.qty + self.surcharge}."
+                self.say(f"{ITEMS[iid]['name']}? And you wanted {self.qty}?\nThat will be ¥{ITEMS[iid]['price'] * self.qty + self.surcharge}.",
+                         self.yes_no)
         elif self.sub == "prompt":
             if k in ("Down", "Up"):
                 self.cur = 1 if k == "Down" else 0
@@ -162,7 +199,7 @@ class MartGame:
                 pk = POCKET_INDEX[ITEMS[iid]["pocket"]]
                 self.bag.setdefault(pk, {})
                 self.bag[pk][iid] = self.bag[pk].get(iid, 0) + self.qty
-                self.sub, self.msg = "browse", "Here you go!"
+                self.say("Here you go!\nThank you very much.", lambda: setattr(self, "sub", "browse"))
 
     def on_bag(self, k):
         rows = self.items_in()
@@ -177,19 +214,18 @@ class MartGame:
                 iid, have = rows[self.pos]
                 self.qty = 1
                 if have > 1:
-                    self.sub, self.msg = "qty", "×001"
+                    self.say(f"{ITEMS[iid]['name']}?\nHow many would you like to sell?", self.qty_window)
                 else:
-                    self.sub, self.cur = "prompt", 0
-                    self.msg = f"I can pay ¥{ITEMS[iid]['price'] // 4 + self.surcharge}.\nWould that be okay?"
+                    self.say(f"I can pay ¥{ITEMS[iid]['price'] // 4 + self.surcharge}.\nWould that be okay?", self.yes_no)
         elif self.sub == "qty":
             if k == "Up":
-                self.qty = min(rows[self.pos][1], self.qty + 1)
+                self.qty = self.qty + 1 if self.qty < rows[self.pos][1] else 1
+                self.msg = f"×{self.qty:03d}"
             elif k == "B":
                 self.sub = "browse"
             elif k == "A":
                 iid = rows[self.pos][0]
-                self.sub, self.cur = "prompt", 0
-                self.msg = f"I can pay ¥{ITEMS[iid]['price'] // 4 * self.qty + self.surcharge}.\nWould that be okay?"
+                self.say(f"I can pay ¥{ITEMS[iid]['price'] // 4 * self.qty + self.surcharge}.\nWould that be okay?", self.yes_no)
         elif self.sub == "prompt":
             if k in ("Down", "Up"):
                 self.cur = 1 if k == "Down" else 0
@@ -201,7 +237,7 @@ class MartGame:
                 self.bag[self.pocket][iid] -= self.qty
                 if not self.bag[self.pocket][iid]:
                     del self.bag[self.pocket][iid]
-                self.sub, self.msg = "browse", "Turned over the item."
+                self.say("Turned over the item.", lambda: setattr(self, "sub", "browse"))
 
     def state(self):
         return GameState(frame=0, mode="overworld" if self.screen == "over" else "dialogue", map_group=8, map_num=6, x=1, y=5,
@@ -209,7 +245,7 @@ class MartGame:
 
 
 def make_exec(g, banned=()):
-    ex = Executor(g, make_profile(), make_rom(), reader=lambda c, p: g.state())
+    ex = Executor(g, make_profile(), make_rom(g.list), reader=lambda c, p: g.state())
     ex._items_cache = ITEMS
     ex._read_bag = lambda: {"Items": [{"id": i, "name": ITEMS[i]["name"], "qty": q} for i, q in g.bag.get(0, {}).items()],
                             "Poké Balls": [{"id": i, "name": ITEMS[i]["name"], "qty": q} for i, q in g.bag.get(1, {}).items()],
@@ -307,11 +343,61 @@ def test_sell_happy_path_checks_the_offer_and_the_bag():
     clean(g)
 
 
+def test_sell_reads_the_row_after_the_bag_sorts_the_pocket(monkeypatch):
+    monkeypatch.setitem(ITEMS, 2, {**ITEMS[2], "price": 200})  # same price: the offer alone cannot tell them apart
+    g = MartGame(money=1000, bag={1: {2: 1, 1: 1}})           # RAM order [Great Ball, Poké Ball]; SELL opens it sorted
+    r = make_exec(g).sell("Great Ball", 1)
+    assert r["status"] == "done" and g.bag[1] == {1: 1} and g.money == 1050
+    clean(g)
+
+
 def test_sell_price_mismatch_backs_out():
     g = MartGame(money=1000, surcharge=7)
     r = make_exec(g).sell("Poké Ball", 1)
     assert r["status"] == "interrupted" and r["reason"] == "price_mismatch" and g.money == 1000 and g.bag[1][1] == 5
     assert g.screen == "over"
+
+
+# -- slow text: nothing is pressed until the quantity window or the price YES/NO is open ---------------------------------
+SLOW = 200                                                     # frames a message takes to print (slow text speed)
+
+
+def test_sell_a_stack_of_one_at_slow_text_presses_no_a_before_the_offer_is_checked():
+    g = MartGame(money=1000, bag={1: {1: 1}}, slow=SLOW)       # one held: no quantity window, the offer at once
+    r = make_exec(g).sell("Poké Ball", 1)
+    assert r["status"] == "done" and g.money == 1050 and g.bag[1] == {}
+    clean(g)                                                   # no A while the offer printed
+    g = MartGame(money=1000, bag={1: {1: 1}}, slow=SLOW, surcharge=7)
+    r = make_exec(g).sell("Poké Ball", 1)
+    assert r["reason"] == "price_mismatch" and g.money == 1000 and g.bag[1] == {1: 1}
+    clean(g)
+
+
+def test_buy_an_important_item_at_slow_text_presses_no_a_before_the_price_is_checked():
+    lst = [*LIST_IDS, 300]
+    g = MartGame(money=5000, lst=lst, slow=SLOW)               # importance: "You wanted X? That'll be ¥Y." and YES/NO
+    r = make_exec(g).buy("Go-Goggles", 1)
+    assert r["status"] == "done" and g.money == 4000 and g.bag[0][300] == 1
+    clean(g)
+    g = MartGame(money=5000, lst=lst, slow=SLOW, surcharge=50)
+    r = make_exec(g).buy("Go-Goggles", 1)
+    assert r["reason"] == "price_mismatch" and g.money == 5000 and 300 not in g.bag[0]
+    clean(g)
+    g = MartGame(money=5000, lst=lst, slow=SLOW)
+    r = make_exec(g).buy("Go-Goggles", 2)                      # only one can be bought this way
+    assert r["status"] == "failed" and r["reason"] == "quantity_unavailable" and g.money == 5000
+    clean(g)
+
+
+def test_quantity_three_at_slow_text_loses_no_up():
+    g = MartGame(money=1000, slow=SLOW)
+    r = make_exec(g).buy("Potion", 3)
+    assert r["status"] == "done" and g.money == 400 and g.bag[0][28] == 4
+    clean(g)
+    g = MartGame(money=1000, slow=SLOW)
+    r = make_exec(g).sell("Poké Ball", 3)
+    assert r["status"] == "done" and g.money == 1150 and g.bag[1][1] == 2
+    clean(g)
 
 
 def test_key_items_hms_and_more_than_held_are_refused_before_pressing():

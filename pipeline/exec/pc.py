@@ -272,7 +272,9 @@ class PcDriver(MenuDriver):
         self.select_entry(texts, text, lambda: True, what)
 
     def chooser_to(self, target: int, what: str) -> None:
-        """The "Deposit in which BOX?" chooser: Right/Left (shorter way) until its index is ``target``, then A."""
+        """The "Deposit in which BOX?" chooser: Right/Left (shorter way) until its index is ``target``, then A. A
+        only after the index followed an arrow: curBox keeps its last value when the chooser is not open (the game
+        answered STORE with a message instead), so a value already on ``target`` is proven with Right, Left."""
         n = self.boxes
         if self.mon_menu() is not None:
             raise MenuError("menu_desync", f"{what}: the Pokémon menu is still open", self.pc_screen())
@@ -280,17 +282,24 @@ class PcDriver(MenuDriver):
         if cur >= n:
             raise MenuError("not_discovered", f"{what}: sChooseBoxMenu.curBox reads {cur}, not a box (the heap address "
                             f"moved): {REDISCOVER}", self.pc_screen())
+
+        def arrow(key: str, nxt: int) -> None:
+            try:
+                self.press_until(key, self.chooser, nxt, f"{what}: chooser arrow")
+            except MenuError as e:
+                raise MenuError("not_discovered", f"sChooseBoxMenu.curBox does not follow {key}: the box chooser is not "
+                                f"open (a message such as \"That's your last POKéMON!\" or mail), or {REDISCOVER} "
+                                f"({e.hint})", self.pc_screen()) from e
+
+        if cur == target:
+            arrow("Right", (cur + 1) % n)
         for _ in range(n):
             cur = self.chooser()
             if cur == target:
                 break
             fwd = (target - cur) % n
             key, nxt = ("Right", (cur + 1) % n) if fwd <= n // 2 else ("Left", (cur - 1) % n)
-            try:
-                self.press_until(key, self.chooser, nxt, f"{what}: chooser arrow")
-            except MenuError as e:
-                raise MenuError("not_discovered", f"sChooseBoxMenu.curBox does not follow {key}: {REDISCOVER} ({e.hint})",
-                                self.pc_screen()) from e
+            arrow(key, nxt)
         if self.chooser() != target:
             raise MenuError("menu_desync", f"{what}: the chooser never reached box {target + 1}")
         self.tap("A", 60)
@@ -304,12 +313,10 @@ class PcDriver(MenuDriver):
 
 
 class PcMixin:
-    """Expects Executor's client, profile, rom, world_cache, _state(), travel_to, interact, walk_to, _nav and
-    _nurse_spot (the stand-in-front-of-it spot works for any tile); the PC has its own driver."""
+    """Expects Executor's client, profile, rom, world_cache, _state(), travel_to, interact, walk_to, _nav,
+    _species (GrindMixin) and _nurse_spot (the stand-in-front-of-it spot works for any tile); the PC has its own driver."""
 
     _pc_driver_cache: PcDriver | None = None
-    _species_cache: dict | None = None
-
     @property
     def pc_driver(self) -> PcDriver:
         if self._pc_driver_cache is None:
@@ -317,16 +324,9 @@ class PcMixin:
         return self._pc_driver_cache
 
     def _read_pc(self) -> dict:
-        from pipeline import paths
         from pipeline.state.storage import read_storage
 
-        if self._species_cache is None:
-            import json
-            try:
-                self._species_cache = json.loads((paths.rom_dir(self.profile.rom_id) / "extracted" / "species.json").read_text())
-            except (OSError, ValueError):
-                self._species_cache = {}
-        return read_storage(self.client, self.profile, self._species_cache)
+        return read_storage(self.client, self.profile, self._species())
 
     # -- helpers ---------------------------------------------------------------------------
     @staticmethod
@@ -340,6 +340,13 @@ class PcMixin:
         want = flat(str(box))
         hits = [b["index"] for b in boxes if flat(b["name"]) == want]
         return hits[0] if len(hits) == 1 else None
+
+    @staticmethod
+    def _others_alive(party: list, slot: int) -> bool:
+        """The game's STORE check (IsRemovingLastPartyMon): some party member other than ``slot`` (1-based) is a
+        living non-egg, whatever the stored one's own HP. An unreadable member counts as not alive."""
+        return any(i != slot - 1 and hasattr(m, "personality") and getattr(m, "is_egg", True) is False
+                   and (getattr(m, "hp", 0) or 0) > 0 for i, m in enumerate(party))
 
     @staticmethod
     def _graveyard(storage: dict, graveyard) -> int:
@@ -429,7 +436,7 @@ class PcMixin:
         except MenuError as e:
             back = d.back_to_overworld() if d.presses > presses0 else True
             st = self._state()
-            status = "failed" if e.reason in ("not_discovered", "bad_slot", "entry_not_found", "not_in_overworld") else "interrupted"
+            status = "failed" if e.reason in ("not_discovered", "bad_slot", "entry_not_found", "not_in_overworld", "last_pokemon") else "interrupted"
             hint = e.hint + ("" if back else " (could not close the PC with B: close it by hand)")
             if held:
                 hint += f" A Pokémon ({held[0]}) may still be in the cursor's hand: check `pc` and the party."
@@ -446,8 +453,9 @@ class PcMixin:
         n = len(s.party)
         if not isinstance(slot, int) or isinstance(slot, bool) or not 1 <= slot <= n or not hasattr(s.party[slot - 1], "personality"):
             return goal_result("failed", goal, "bad_slot", 0, s, f"party slots are 1..{n}")
-        if n < 2:
-            return goal_result("failed", goal, "last_pokemon", 0, s, "the last Pokémon in the party cannot be deposited (the game refuses too)")
+        if not self._others_alive(s.party, slot):
+            return goal_result("failed", goal, "last_pokemon", 0, s, "no other party Pokémon is alive and not an egg: the "
+                               "game refuses STORE (\"That's your last POKéMON!\"); catch or withdraw a living one first")
         mon = s.party[slot - 1]
         try:
             st = self._read_pc()
@@ -470,7 +478,13 @@ class PcMixin:
             d.party_to(slot - 1)
             d.mon_menu_pick("STORE", f"store {mon.nickname}")
             d.c.advance(60)
-            d.chooser_to(b, "box chooser")
+            try:
+                d.chooser_to(b, "box chooser")
+            except MenuError as e:
+                if self._others_alive(self._state().party, slot):
+                    raise
+                raise MenuError("last_pokemon", "the game answered STORE with \"That's your last POKéMON!\": no other "
+                                "party Pokémon is alive and not an egg") from e
             if not d.wait(lambda: self._find_pc(pers) is not None, POLL_STORAGE):
                 raise MenuError("menu_desync", f"{mon.nickname} is not in a box after STORE")
             if not d.back_to_overworld():

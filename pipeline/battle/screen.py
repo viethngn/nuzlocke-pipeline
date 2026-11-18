@@ -10,10 +10,12 @@ from __future__ import annotations
 import struct
 from dataclasses import dataclass
 
-from pipeline.battle.state import BATTLE_TYPE_TRAINER, PROMPT_PATTERNS, TEXT_BYTES
+from pipeline.battle.state import BATTLE_TYPE_TRAINER, TEXT_BYTES
 from pipeline.emu.client import EmuClient
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.profile import Profile, require
+
+BATTLE_TYPE_DOUBLE = 1 << 0
 
 STABLE_FRAMES = 30
 STABLE_STEP = 5
@@ -34,6 +36,8 @@ def flat(text: str) -> str:
     return " ".join(text.lower().split())
 
 
+# Battle prompt texts (vanilla/expansion battle strings), matched on flat text. They are the only prompt test: the
+# yes_no controller signature idles on text pages too.
 PROMPT_KINDS = (("delete a move", "learn_move"), ("make room for", "learn_move"),
                 ("stop learning", "stop_learning"), ("use next pok", "use_next"),
                 ("change pok", "shift"), ("give a nickname", "nickname"),
@@ -48,6 +52,12 @@ def prompt_kind(text: str) -> str:
     return "yes_no"
 
 
+def is_prompt(text: str) -> bool:
+    """A battle question (known prompt, or any '?' line but the action menu's): never answered by a blind A."""
+    t = flat(text)
+    return any(pat in t for pat, _ in PROMPT_KINDS) or (t.endswith("?") and not t.startswith("what will"))
+
+
 @dataclass
 class Screen:
     cb2: int
@@ -59,6 +69,7 @@ class Screen:
     action_cursor: int
     move_cursor: int
     is_trainer: bool | None
+    double: bool | None = None  # BATTLE_TYPE_DOUBLE; None when gBattleTypeFlags is not discovered
 
     @property
     def all_text(self) -> str:
@@ -89,23 +100,23 @@ def read_screen(c: EmuClient, p: Profile) -> Screen:
     if has_var:
         vartext = decode_text(res[i])
         i += 1
-    trainer = None
+    trainer = double = None
     if has_flags:
-        trainer = bool(struct.unpack("<I", res[i])[0] & BATTLE_TYPE_TRAINER)
+        bits = struct.unpack("<I", res[i])[0]
+        trainer, double = bool(bits & BATTLE_TYPE_TRAINER), bool(bits & BATTLE_TYPE_DOUBLE)
     mode = next((n for n, v in p.mode_signatures.items() if v == cb2), None)
     phase = None
     if mode == "battle":
         sigs = p.battle_signatures
-        t = flat(text)
         if ctrl0 == sigs.get("action_menu"):
             phase = "action_menu"
         elif ctrl0 == sigs.get("move_menu"):
             phase = "move_menu"
-        elif any(pat in t for pat in PROMPT_PATTERNS) or (t.endswith("?") and not t.startswith("what will")):
+        elif is_prompt(text):
             # a question is never answered by a blind A: unknown yes/no boxes stop the loop too. The text alone
             # decides: the yes/no controller signature is the idle function between text pages too.
             phase = "prompt"
         else:
             phase = "busy"
     return Screen(cb2=cb2, mode=mode, phase=phase, ctrl=ctrl0, text=text, vartext=vartext,
-                  action_cursor=res[2][0], move_cursor=res[3][0], is_trainer=trainer)
+                  action_cursor=res[2][0], move_cursor=res[3][0], is_trainer=trainer, double=double)

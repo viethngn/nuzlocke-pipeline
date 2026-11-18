@@ -23,7 +23,9 @@ from pipeline.battle.preview_conditions import (bench_options, calc_field, condi
                                                 row_adjust)
 from pipeline.battle.state import NATURES
 from pipeline.calc.service import CalcError
+from pipeline.rom.evo_methods import EVO_METHODS
 from pipeline.rom.tables import CATEGORIES, TYPE_NAMES
+from pipeline.state.storage import calc_stats as storage_calc_stats
 
 NAMES_JSON = Path(__file__).resolve().parent.parent / "calc" / "calc_names.json"
 STAT_KEYS = ("hp", "atk", "def", "spe", "spa", "spd")
@@ -56,27 +58,11 @@ def calc_name(kind: str, name: str, known: dict | None = None) -> str | None:
 
 # -- stats ---------------------------------------------------------------------------------------
 
-def nature_mult(nature: str, stat: str) -> float:
-    if nature not in NATURES:
-        return 1.0
-    i = NATURES.index(nature)
-    plus, minus = divmod(i, 5)
-    order = ("atk", "def", "spe", "spa", "spd")
-    if plus == minus:
-        return 1.0
-    return 1.1 if order[plus] == stat else 0.9 if order[minus] == stat else 1.0
-
-
 def calc_stats(base: dict, level: int, ivs: dict, evs: dict, nature: str) -> dict:
-    """Gen 3+ stat formula; reproduces RAM stats from base, IV, EV and nature."""
-    out = {}
-    for k in STAT_KEYS:
-        core = (2 * base[k] + ivs.get(k, 0) + evs.get(k, 0) // 4) * level // 100
-        if k == "hp":
-            out[k] = core + level + 10
-        else:
-            out[k] = int((core + 5) * nature_mult(nature, k))
-    return out
+    """storage.calc_stats for a nature name (unknown = neutral) and IV/EV dicts that may omit stats (= 0)."""
+    zero = dict.fromkeys(STAT_KEYS, 0)
+    return storage_calc_stats(base, {**zero, **ivs}, {**zero, **evs}, level,
+                              NATURES.index(nature) if nature in NATURES else 0)
 
 
 def _stat_diffs(mon, spec_ivs, evs, tables, nature) -> dict:
@@ -149,14 +135,64 @@ def to_calc_pokemon(mon, tables, *, ivs=None, evs=None, nature=None, known_speci
     return spec
 
 
-def to_calc_move(move: dict, known_moves=None) -> dict:
+# The ROM stores power 1 for moves whose power the game works out at use time (expansion 1.9.3).
+# @smogon/calc works these out by name from inputs we already send (weight, HP, speed, level, item).
+CALC_COMPUTES = {"Low Kick", "Grass Knot", "Heavy Slam", "Heat Crash", "Seismic Toss", "Night Shade",
+                 "Sonic Boom", "Dragon Rage", "Flail", "Reversal", "Gyro Ball", "Electro Ball", "Crush Grip",
+                 "Wring Out", "Hard Press", "Final Gambit", "Nature's Madness", "Fling", "Natural Gift"}
+# what the calc cannot model: the row shows no damage and says why
+NOT_MODELLED = {
+    "EFFECT_OHKO": "one-hit KO if it hits (fails on a higher-level foe)",
+    "EFFECT_COUNTER": "returns 2x the physical damage taken this turn",
+    "EFFECT_MIRROR_COAT": "returns 2x the special damage taken this turn",
+    "EFFECT_METAL_BURST": "returns 1.5x the damage taken this turn",
+    "EFFECT_BIDE": "returns 2x the damage taken over 2 turns",
+    "EFFECT_PSYWAVE": "random damage, 0.5x-1.5x the user's level",
+    "EFFECT_SUPER_FANG": "halves the target's current HP",
+    "EFFECT_ENDEAVOR": "cuts the target's HP down to the user's",
+    "EFFECT_PRESENT": "random: power 40/80/120, or heals the target",
+    "EFFECT_MAGNITUDE": "random power 10-150",
+    "EFFECT_BEAT_UP": "one hit per able party member",
+    "EFFECT_SPIT_UP": "power 100 per Stockpile",
+    "EFFECT_TRUMP_CARD": "power 40-200, rising as its PP runs out",
+}
+_FRIENDSHIP_POWER = {"EFFECT_RETURN": lambda f: f, "EFFECT_FRUSTRATION": lambda f: 255 - f}
+
+
+def hidden_power_type(ivs: dict) -> str:
+    """battle_main.c (1.9.3): the low bit of each IV picks one of the 16 types between Fighting and Dark."""
+    bits = sum((ivs[k] & 1) << i for i, k in enumerate(STAT_KEYS))
+    t = 15 * bits // 63 + 2
+    return TYPE_NAMES[t + 1 if t >= 10 else t]      # skips TYPE_MYSTERY (10)
+
+
+def to_calc_move(move: dict, known_moves=None, *, mon=None, foe: bool = False) -> dict:
     """MoveSpec: calc name plus ROM overrides (base power when the ROM has one, type, category).
-    Unknown to calc -> Tackle with the overrides and fallback true."""
+    Unknown to calc -> Tackle with the overrides and fallback true. `mon` is the user (friendship, IVs);
+    `foe` makes an unreadable friendship count at max power. May carry `note` (for the row) and
+    `unknown: True` (do not calc: the damage is not modelled); the caller pops both."""
     cname = calc_name("moves", move["name"], known_moves)
     ov = {"type": move["type"], "category": move["category"]}
-    if move.get("power"):
-        ov["basePower"] = move["power"]
     spec = {"name": cname or "Tackle", "overrides": ov}
+    eff, power = move.get("effect_name", ""), move.get("power")
+    if eff in _FRIENDSHIP_POWER:
+        f = getattr(mon, "friendship", None)
+        if f is not None:
+            ov["basePower"] = max(1, 10 * _FRIENDSHIP_POWER[eff](f) // 25)   # CalcMoveBasePower; 0 becomes 1
+        elif foe:
+            ov["basePower"] = 102
+            spec["note"] = "friendship unknown: shown at max power 102"
+        else:
+            spec.update(unknown=True, note="friendship unreadable: power unknown")
+    elif power == 1 and cname not in CALC_COMPUTES:      # the ROM's placeholder, never a real power
+        spec.update(unknown=True, note=f"damage not calculated: {NOT_MODELLED.get(eff, 'power set in battle')}")
+    elif power and power != 1:
+        ov["basePower"] = power
+    if eff == "EFFECT_HIDDEN_POWER":
+        if getattr(mon, "ivs", None):
+            ov["type"] = hidden_power_type(mon.ivs)
+        else:
+            spec["note"] = "IVs unknown: Hidden Power's type assumed Normal"
     if not cname:
         spec["fallback"] = True
     return spec
@@ -227,12 +263,11 @@ def _enrich(move: dict, tables) -> dict:
     if move.get("id"):
         m = tables.move(move["id"])
         out.update(priority=m.priority, effect_name=m.effect_name, flags=set(m.flags),
-                   secondary=list(m.secondary))
+                   secondary=list(m.secondary), crit_stage=m.crit_stage)
     return out
 
 
-CATCH_ASSUMES = ("first turn, daytime, outside a cave, not fishing or surfing, no earlier catch of this family; "
-                 "no critical capture")
+CATCH_ASSUMES = "first turn; no critical capture; a ball whose bonus needs a fact not read says so in `note`"
 
 
 def _turn(state) -> int | None:
@@ -240,32 +275,70 @@ def _turn(state) -> int | None:
     return getattr(getattr(state, "conditions", None), "turn", None)
 
 
-def catch_block(state, tables, rules: dict, balls: list) -> list | None:
-    """`[{ball, count, chance}]` for a wild foe, or None (trainer battle, no balls, no catch rate known).
-    `balls` = [(ball name, count)] from the bag. The turn comes from the conditions tracker; time of day and place
-    are not read from the game, so Dusk/Dive/Lure/Repeat balls (and Quick/Timer without a turn) assume
-    `CATCH_ASSUMES`."""
+def _moon_stone_line(tables, species_id: int) -> bool | None:
+    """Whether `species_id` evolves by a Moon Stone (Moon Ball); None when the tables cannot tell."""
+    try:
+        stone = tables.item_id("moon stone")
+        return None if stone is None else any(
+            EVO_METHODS.get(e["method"]) == "ITEM" and e["param"] == stone for e in tables.evolutions(species_id))
+    except Exception:  # noqa: BLE001 - tables without evolutions/items: unknown
+        return None
+
+
+def catch_block(state, tables, rules: dict, balls: list, ledger=None) -> list | None:
+    """`[{ball, count, chance, note?}]` for a wild foe, or None (trainer battle, no balls, no catch rate known).
+    `balls` = [(ball name, count)] from the bag; `ledger` is the run's RunLedger (None outside a run). The turn comes
+    from the conditions tracker; fishing/surfing from the open encounter's method; the Repeat Ball from the species
+    the run caught or was given. Time of day, cave, weight and Ultra Beast are not read: those balls carry a `note`
+    and their base chance."""
     if not balls or getattr(state, "is_trainer", None) is not False:
         return None
     from pipeline.battle.catching import CatchContext, catch_options
-    foe = state.foe
+    foe, me = state.foe, state.player
     try:
         sp = tables.species(foe.species_id)
         rate = int(sp.catch_rate)
     except Exception:  # noqa: BLE001 - a species the tables cannot give: no catch numbers
         return None
-    ctx = CatchContext(target_types=list(foe.types or []), target_level=foe.level,
-                       player_level=getattr(state.player, "level", 1) or 1, turn=_turn(state) or 1)
+    unknown = {"is_night", "in_cave", "target_weight", "ultra_beast"}
+    enc = getattr(ledger, "open_encounter", None) or {}
+    method = enc.get("method") if enc.get("species") == foe.species_id else None
+    if method not in ("land", "rod", "water"):      # static/unknown/no encounter: not known how the battle began
+        unknown |= {"fishing", "surfing_or_fishing"}
+    repeat = False
+    if ledger is None:
+        unknown.add("family_caught")
+    elif any((m or {}).get("species") == foe.species_id for m in ledger.party_mons.values()):
+        repeat = True
+    elif ledger.families.get(foe.species_id, foe.species_id) in ledger.families_caught:
+        unknown.add("family_caught")      # caught as another member: this species' dex flag (evolved into?) unread
+    speed = (getattr(sp, "base", None) or {}).get("spe")
+    if speed is None:
+        unknown.add("target_base_speed")
+    moon = _moon_stone_line(tables, foe.species_id)
+    if moon is None:
+        unknown.add("moon_stone_line")
+    genders = (getattr(foe, "gender", None), getattr(me, "gender", None))
     status = (foe.status or {}).get("name")
+    ctx = CatchContext(target_types=list(foe.types or []), target_level=foe.level,
+                       player_level=getattr(me, "level", 1) or 1, turn=_turn(state) or 1,
+                       fishing=method == "rod", surfing_or_fishing=method in ("rod", "water"), family_caught=repeat,
+                       target_base_speed=speed, moon_stone_line=bool(moon),
+                       opposite_gender_same_species=foe.species_id == getattr(me, "species_id", None)
+                       and None not in genders and genders[0] != genders[1],
+                       target_asleep=str(status or "").lower() in ("slp", "sleep")
+                       or str(getattr(foe, "ability", "") or "").lower() == "comatose",
+                       unknown=unknown)
     return catch_options(balls, catch_rate=rate, max_hp=foe.max_hp, hp=foe.hp, status=status, ctx=ctx,
                          gen=int(rules.get("gen", 9)))
 
 
 def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs: dict | None = None,
-                   player_ivs: dict | None = None, bench: list | None = None, balls: list | None = None) -> dict:
+                   player_ivs: dict | None = None, bench: list | None = None, balls: list | None = None,
+                   ledger=None) -> dict:
     """Numbers for both sides' known moves. `player_evs` come from the party Mon (matched by
     personality); foe EVs are 0 and its IVs/nature come from RAM. `bench` = [(slot, Mon)] of the party's
-    other Pokemon, for switch-in hazard damage."""
+    other Pokemon, for switch-in hazard damage. `ledger` (the run's RunLedger) feeds the catch block."""
     rules = rules or rules_for(getattr(tables, "profile", None))
     cond = getattr(state, "conditions", None) or conditions_from_state(state)
     me, foe = overlay(state.player, cond, "you"), overlay(state.foe, cond, "foe")
@@ -287,10 +360,15 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             why = move_block(side, mons[side], mv, cond, mons[other[side]], fld)
             if why:
                 row["blocked"] = why
-            if norm_move(mv)["category"] == "status":
+            cm = None if norm_move(mv)["category"] == "status" else \
+                to_calc_move(mv, mon=mons[side], foe=side == "foe")
+            if cm and "note" in cm:
+                row["note"] = cm.pop("note")
+            if cm is None:
                 row["status"] = True
+            elif cm.pop("unknown", False):
+                row["damage"] = "unknown"
             else:
-                cm = to_calc_move(raw)
                 try:
                     res = calc.calc(specs[side], specs[other[side]], cm, cfield)
                     row.update(minPct=res["minPct"], maxPct=res["maxPct"], ko=ko_text(res.get("koChance")))
@@ -335,7 +413,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             row["hit"] = round(hit_chance(user, target, mv, fld, rules,
                                           moves_second=(None if moves_first is None else not moves_first)), 3)
             if "critMaxPct" in row:
-                row["crit_chance"] = round(crit_chance(user, target, mv, rules), 3)
+                row["crit_chance"] = round(crit_chance(user, target, mv, rules, fld["side"][other[side]]), 3)
             if "minPct" in row:
                 act = act_chance(user, rules, mv)
                 row["expected_pct"] = round(
@@ -377,11 +455,11 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         out["switch_in"] = bench_options(bench, tables, cond.hazards("you"), chart, fld)
     if notes:
         out["stats_note"] = "; ".join(notes)
-    chances = catch_block(state, tables, rules, balls or [])
+    chances = catch_block(state, tables, rules, balls or [], ledger)
     if chances:
         out["catch"] = chances
         out["catch_assumes"] = CATCH_ASSUMES if _turn(state) is None else \
-            f"turn {_turn(state)}, " + CATCH_ASSUMES.removeprefix("first turn, ")
+            f"turn {_turn(state)}; " + CATCH_ASSUMES.removeprefix("first turn; ")
     return out
 
 
@@ -395,13 +473,6 @@ _SETUP_NAMES = {"EFFECT_BELLY_DRUM", "EFFECT_BULK_UP", "EFFECT_CALM_MIND", "EFFE
                 "EFFECT_GEOMANCY", "EFFECT_NO_RETREAT", "EFFECT_ATTACK_SPATK_UP",
                 "EFFECT_ATTACK_ACCURACY_UP", "EFFECT_CURSE", "EFFECT_SPECIAL_ATTACK_UP_3",
                 "EFFECT_DEFENSE_UP_3"}
-EVO_METHODS_JSON = Path(__file__).resolve().parent.parent / "rom" / "data" / "expansion_1_9_3_evolution_methods.json"
-
-
-@lru_cache(maxsize=1)
-def evo_method_names() -> dict[int, str]:
-    """{method id: 'EVO_LEVEL', ...} from the vendored expansion 1.9.3 #defines."""
-    return {v: k for k, v in json.loads(EVO_METHODS_JSON.read_text())["methods"].items()}
 _RANK = {"immune": 0, "resisted": 1, "neutral": 2, "super_effective": 3}
 
 
@@ -472,7 +543,7 @@ def _is_setup(m) -> bool:
 
 
 def _evo_text(e: dict, tables) -> dict:
-    const = evo_method_names().get(e["method"], f"EVO_{e['method']}")
+    const = f"EVO_{EVO_METHODS.get(e['method'], e['method'])}"
     out = {"to": tables.species(e["target"]).name, "method": const, "param": e["param"]}
     if const.startswith("EVO_LEVEL") or const == "EVO_LEVEL":
         out["level"] = e["param"]

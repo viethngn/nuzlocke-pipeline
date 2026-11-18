@@ -282,3 +282,9 @@ def test_seaglass_availability():
         for k, m in a["encounters"].items():
             if k.endswith("_rod") and m["available_from_segment"] is not None and k == "old_rod":
                 assert m["available_from_segment"] >= dew["first_segment"]
+
+
+def test_slug_folds_accents():
+    assert S.slug("Flabébé") == "flabebe"
+    assert S.slug("Poké Ball") == "poke-ball"
+    assert S.slug("Nidoran♀") == "nidoran"

@@ -81,12 +81,6 @@ def set_status(run: Path, status: str, ended: str | None) -> None:
     _write_run_json(run, data)
 
 
-def set_purpose(run: Path, purpose: str) -> None:
-    data = load_run_json(run)
-    data["purpose"] = purpose
-    _write_run_json(run, data)
-
-
 def rules_hash(run: Path) -> str:
     return hashlib.sha256((Path(run) / "rules.yaml").read_bytes()).hexdigest()
 

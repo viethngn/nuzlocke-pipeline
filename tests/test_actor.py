@@ -82,7 +82,8 @@ def test_zero_pp_refused_no_press():
 
 def test_illegal_actions_refused_before_any_press():
     for action in ({"move": 2}, {"move": 4}, {"switch": 1}, {"switch": 0}, {"switch": 3}, {"switch": 9}, {"bogus": 1}):
-        f, a = mk(simple_turn(), party=PARTY4)      # slot 1 is fainted, 0 is the active mon, 3 and 9 are empty
+        # slot 1 is fainted, 0 is the active mon (by personality), 3 and 9 are empty
+        f, a = mk(simple_turn(), party=PARTY4, player=bmon(255, personality=PARTY4[0]["personality"]))
         r = a.battle_turn(action)
         assert r["status"] == "failed" and r["reason"] in ("illegal_action", "bad_action"), (action, r)
         assert f.presses == [], action
@@ -261,6 +262,31 @@ def test_evolution_interrupts_then_allow(monkeypatch):
     assert ev and ev[0]["decision"] == "allow" and ev[0]["from"] == "Sp255"
 
 
+def test_second_evolution_in_a_row_is_asked_before_any_press_on_its_scene():
+    n = win_nodes("evo")
+    n["evo"] = {"cb2": "evo", "vartext": "What?\nHOTWINGS is evolving!", "on": {"A": "evo2"}}
+    n["evo2"] = {"cb2": "evo", "vartext": "HOTWINGS evolved into Sp256!", "on": {"A": "evo_b"}}
+    n["evo_b"] = {"cb2": "evo", "vartext": "What?\nSIDEKICK is evolving!", "on": {"A": "evo_b2", "B": "evo_bx"}}
+    n["evo_b2"] = {"cb2": "evo", "vartext": "SIDEKICK evolved into Sp257!", "on": {"A": "fade"}}
+    n["evo_bx"] = {"cb2": "evo", "vartext": "Huh? SIDEKICK\nstopped evolving!", "on": {"A": "fade"}}
+    n["fade"], n["over"] = FADE, OVER
+    party = [dict(PARTY4[0], hp=18), dict(PARTY4[1], hp=20)]
+    t = tables()
+    t.evolutions = lambda sid: [{"method": 4, "param": 16, "target": sid + 1}] if sid in (255, 256) else []
+    f = FakeBattle(n, "act", party=party)
+    a = BattleActor(f, make_profile(("over", "battle")), t, reader=f.reader)
+    assert a.battle_turn({"move": 0})["reason"] == "evolution"
+    before = len(f.presses)
+    r2 = a.battle_turn({"evolution": "allow"})
+    assert r2["status"] == "interrupted" and r2["reason"] == "evolution" and r2["mon"] == "SIDEKICK", r2
+    assert f.cur == "evo_b" and [k for _, k in f.presses[before:]] == ["A", "A"]   # nothing pressed on SIDEKICK's
+    assert [e["personality"] for e in r2["new_events"] if e["type"] == "evolution"] == [0x11111111]
+    r3 = a.battle_turn({"evolution": "cancel"})
+    assert r3["status"] == "done" and r3["reason"] == "battle_won", r3
+    ev = [e for e in r3["new_events"] if e["type"] == "evolution"]
+    assert [(e["decision"], e["from"], e["personality"]) for e in ev] == [("cancel", "Sp256", 0x22222222)]
+
+
 def test_evolution_allow_stops_at_the_learn_move_question_inside_the_scene():
     n = win_nodes("evo")
     n["evo"] = {"cb2": "evo", "vartext": "What?\nHOTWINGS is evolving!", "on": {"A": "evo2"}}
@@ -416,6 +442,22 @@ def test_state_summary_uses_preview_when_calc_available(monkeypatch):
     a = BattleActor(f, make_profile(), tables(), calc=NS(), reader=f.reader)
     r = a.battle_turn({"move": 0})
     assert r["state_summary"] == {"preview": True, "weather": None, "phase": "action_menu"}
+
+
+@pytest.mark.parametrize("pers, want", [(PARTY4[0]["personality"], 255), (0x99999999, None)])
+def test_preview_takes_our_friendship_from_the_party_mon_matched_by_personality(monkeypatch, pers, want):
+    """gBattleMons has no friendship in the Seaglass layout: our Return power comes from the party mon."""
+    from pipeline.battle.preview import to_calc_move
+    seen = {}
+    monkeypatch.setattr(actor_mod, "battle_preview", lambda st, tb, calc, **kw: seen.setdefault("st", st))
+    party = [dict(PARTY4[0], friendship=255)] + PARTY4[1:]
+    f, a = mk(simple_turn(), party=party, player=bmon(255, personality=pers))
+    a.calc = NS()
+    a.battle_turn({"move": 0})
+    assert seen["st"].player.friendship == want
+    ret = to_calc_move({"name": "Return", "type": "Normal", "category": "Physical", "power": 1,
+                        "effect_name": "EFFECT_RETURN"}, mon=seen["st"].player)
+    assert ret.get("unknown") if want is None else ret["overrides"]["basePower"] == 102
 
 
 # -- advance (battle intro) ---------------------------------------------------------------------
@@ -601,3 +643,28 @@ def test_bridge_error_mid_call_keeps_the_events_so_far():
     types = [e["type"] for e in r["new_events"]]
     assert "ko" in types, r["new_events"]
     assert any(h["move"] == "Ember" for e in r["new_events"] if e["type"] == "hits" for h in e["hits"])
+
+
+# -- double battles: not supported, never pressed through ----------------------------------
+def test_double_battle_stops_every_entry_point_without_a_press():
+    for start in ("t1", "act"):                                  # a "busy" text page and the action menu
+        f, a = mk(simple_turn(), start=start, trainer=True, double=True)
+        for r in (a.battle_turn({"advance": True}), a.battle_turn({"move": 0}), a.battle_turn({"run": True}),
+                  a.catch("Poké Ball"), a.answer_prompt("yes")):
+            assert r["status"] == "interrupted" and r["reason"] == "double_battle_unsupported", (start, r)
+            assert "nothing was pressed" in r["hint"]
+        assert f.presses == [], start
+
+
+def test_double_battle_found_mid_loop_stops_without_a_press():
+    f, a = mk(simple_turn(), start="t1", trainer=True)
+    f.double = True                    # the loop itself must check, not only the entry
+    call = a._begin({"type": "battle_turn", "advance": True})
+    r = a._drive(call)
+    assert r["reason"] == "double_battle_unsupported" and f.presses == [], r
+
+
+def test_single_battle_advance_unchanged_by_double_check():
+    f, a = mk(simple_turn(), start="t1", trainer=True)
+    r = a.battle_turn({"advance": True})
+    assert r["reason"] == "turn" and f.keys() == ["A", "A"], r

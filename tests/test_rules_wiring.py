@@ -317,3 +317,149 @@ def test_late_close_with_an_unreadable_slot_now_is_not_caught(tmp_path):
     rec._trainer = False
     _enter_battle(rec, cur)
     assert _finish_in(rec, cur, st(map_=(0, 16), party=[mon(1), mon(3), BAD]))["outcome"] == "unknown"
+
+
+def test_late_close_caught_to_the_pc_from_the_ball_text(tmp_path):
+    full = [mon(i) for i in range(1, 7)]
+    for sub, text, want in (("a", "Gotcha!\nPoochyena was caught!", "caught"), ("b", "", "unknown")):
+        (tmp_path / sub).mkdir()
+        rec, d, eng, cur = _drive(tmp_path / sub)
+        rec._trainer = False
+        cur["s"] = st(map_=(0, 16), party=full)
+        _enter_battle(rec, cur, wild_state(party=full))
+        rec.around("catch", {"ball": "Poke Ball"}, lambda: {
+            "status": "interrupted", "reason": "choice_prompt", "prompt_kind": "nickname", "hint": text})
+        end = _finish_in(rec, cur, st(map_=(0, 16), party=full))     # the catch went to the PC: no new party member
+        assert end["outcome"] == want, sub
+        catches = [e for e in events(d) if e["type"] == "catch"]
+        if want == "caught":
+            assert len(catches) == 1 and catches[0]["data"]["personality"] == 77
+            assert catches[0]["data"]["species"] == 261 and catches[0]["data"]["in_party"] is False
+        else:
+            assert not catches
+
+
+def test_late_close_found_by_a_call_that_starts_in_the_overworld_takes_a_gift_as_a_gift(tmp_path):
+    rec, d, eng, cur = _drive(tmp_path)
+    rec._trainer = False
+    rec._screen = lambda c, p: NS(is_trainer=False, text="")
+    _enter_battle(rec, cur)
+    cur["s"] = st(map_=(0, 16))                      # the battle ended between calls, unseen
+
+    def gift():
+        cur["s"] = st(map_=(0, 16), party=[mon(1), mon(5, species=280)])
+        return {"status": "done"}
+    rec.around("interact", {"direction": "up"}, gift)
+    ev = events(d)
+    end = next(e for e in ev if e["type"] == "battle_end")["data"]
+    assert end["outcome"] != "caught" and end["late"] is True
+    assert "catch" not in {e["type"] for e in ev}
+    assert [e["data"]["personality"] for e in ev if e["type"] == "gift"] == [5]
+
+
+def test_late_close_found_while_the_battle_is_still_on_screen_is_caught_from_the_party(tmp_path):
+    rec, d, eng, cur = _drive(tmp_path)
+    rec._trainer = False
+    _enter_battle(rec, cur)
+    end = _finish_in(rec, cur, st(map_=(0, 16), party=[mon(1), mon(77, species=261)]))
+    assert end["outcome"] == "caught"
+    assert [e["data"]["personality"] for e in events(d) if e["type"] == "catch"] == [77]
+    assert "gift" not in {e["type"] for e in events(d)}
+
+
+def test_rules_run_on_events_derived_before_a_log_failure(tmp_path):
+    # battle_end "lost" is written, then the next append fails: the engine still decides the white-out from it
+    rec, d, eng, cur = _drive(tmp_path)
+    _enter_battle(rec, cur)
+    real = rec.log.append
+    seen = []
+
+    def flaky(type, data, **k):
+        if seen == ["battle_end"]:
+            seen.append(type)
+            raise OSError("disk full")
+        if type == "battle_end":
+            seen.append(type)
+        return real(type, data, **k)
+
+    def call():
+        rec.log.append = flaky
+        cur["s"] = st(map_=(0, 16), party=[mon(1), mon(2)])     # the party changed: party_change follows battle_end
+        return {"status": "done", "new_events": [{"type": "battle_end", "outcome": "lost"}]}
+
+    out = rec.around("battle_turn", {"action": {"advance": True}}, call)
+    t = [e["type"] for e in events(d)]
+    assert seen == ["battle_end", "party_change"] and "whiteout" in t and "run_end" in t
+    assert t.index("battle_end") < t.index("whiteout")
+    assert "OSError" in out["record_error"]
+
+
+def test_typeless_actor_event_is_skipped_with_a_note(tmp_path):
+    rec, d, _ = make(tmp_path, [st()] + [st(party=[mon(1), mon(2)])] * 4)
+    out = rec.around("use_item", {"item": "Potion"}, lambda: {"status": "done", "item_event": {"item": "Potion"}})
+    t = [e["type"] for e in events(d)]
+    note = next(e for e in events(d) if e["type"] == "record_error")
+    assert note["data"]["event"] == {"item": "Potion"} and "party_change" in t and t[-1] == "goal_end"
+    assert "record_error" not in out
+
+
+def test_engine_failure_marks_the_ledger_stale(tmp_path):
+    class Once(RulesEngine):
+        boom = True
+
+        def after(self, *a, **k):
+            if Once.boom:
+                Once.boom = False
+                raise RuntimeError("bad")
+            return super().after(*a, **k)
+
+    rec, d, eng = make(tmp_path, [st()] * 8, engine_cls=Once)
+    rec.around("walk_to", {}, lambda: {"status": "done"})
+    reloads = []
+    orig = eng.reload
+    eng.reload = lambda: (reloads.append(1), orig())
+    rec.around("walk_to", {}, lambda: {"status": "done"})
+    assert reloads == [1]
+    rec.around("walk_to", {}, lambda: {"status": "done"})
+    assert reloads == [1]
+
+
+def test_foreign_append_stays_stale_across_later_emits(tmp_path):
+    from pipeline.run.events import EventLog
+    rec, d, eng = make(tmp_path, [st()] * 8)
+    rec.around("walk_to", {}, lambda: {"status": "done"})
+
+    def call():
+        EventLog(d / "events.jsonl").append("narration", {"text": "x"}, source="claude")
+        return {"status": "done"}
+
+    rec.around("press_buttons", {"seq": "A"}, call)     # manual_input, then goal_end: two emits after the gap
+    rebuilt = []
+    orig = rec._rebuild
+    rec._rebuild = lambda: (rebuilt.append(1), orig())
+    rec.around("walk_to", {}, lambda: {"status": "done"})
+    assert rebuilt == [1]
+
+
+def test_party_change_keeps_shedinja_apart_from_its_ninjask(tmp_path):
+    rec, d, eng = make(tmp_path, [st(party=[mon(1, 291)])] + [st(party=[mon(1, 291), mon(1, 292)])] * 4)
+    eng.shed = frozenset({292})
+    rec.around("choose", {"option": 0}, lambda: {"status": "done", "reason": "x"})
+    pc = next(e for e in events(d) if e["type"] == "party_change")["data"]
+    assert [(m["personality"], m["species"]) for m in pc["added"]] == [(1, 292)]
+    assert pc["removed"] == [] and pc["reordered"] is False
+    assert [(m["personality"], m["species"]) for m in pc["party"]] == [(1, 291), (1, 292)]
+
+
+def test_sticky_web_switch_in_text_is_not_a_catch(tmp_path):
+    full = [mon(i) for i in range(1, 7)]
+    for sub, text, want in (("a", "Foe Galvantula was caught in a Sticky Web!", "unknown"),
+                            ("b", "Gotcha! Poochyena was caught!", "caught")):
+        (tmp_path / sub).mkdir()
+        rec, d, eng, cur = _drive(tmp_path / sub)
+        rec._trainer = False
+        cur["s"] = st(map_=(0, 16), party=full)
+        _enter_battle(rec, cur, wild_state(party=full))
+        rec.around("battle_turn", {"action": {"move": 0}}, lambda: {"status": "done", "reason": "turn", "hint": text})
+        assert rec._ball_caught is (want == "caught"), sub
+        assert _finish_in(rec, cur, st(map_=(0, 16), party=full))["outcome"] == want, sub

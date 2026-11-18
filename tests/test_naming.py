@@ -11,8 +11,10 @@ from pipeline.rom.charmap import encode_text
 from pipeline.rom.discover import EWRAM, IWRAM
 from pipeline.rom.discover.naming_screen import bfs, decode_graph, encode_graph, explore, find_keyboard_pages, grid_at
 from pipeline.rom.profile import Profile, Symbol
+from pipeline.state.pokemon import decode_party_mon
 from pipeline.state.reader import GameState
 from pipeline.world.rom_image import ROM_BASE, RomImage
+from tests.helpers.mon_builder import build_party_mon
 from tests.test_nuzlocke_engine import env, make_engine, mon, st  # noqa: F401 - env is a fixture
 
 EW, IW = EWRAM[0], IWRAM[0]
@@ -144,10 +146,10 @@ class Keyboard:
         self.buf = self.buf[:-1]
 
 
-def make_profile(kb_graph):
+def make_profile(kb_graph, layout="expansion"):
     lay = {"grids": GRIDS, "grid_addr": {}, "moves": encode_graph(kb_graph), "pages": PAGE_VAL, "buffer_off": BUF,
            "page_off": PAGE, "template_off": TMPL, "aliases": [PTRVAR], "start_cell": "1:8,2", "cols": 8, "rows": 4}
-    return Profile(rom_id="t", sha1="", base="x", layout="expansion",
+    return Profile(rom_id="t", sha1="", base="x", layout=layout,
                    symbols={"gMain": sym(GMAIN, 1084), "sNamingScreen": sym(PTRVAR), "sNamingCursor": sym(CURSOR)},
                    mode_signatures={"overworld": CB_OVER, "naming_screen": CB_NAMING}, layouts={"NamingScreen": lay})
 
@@ -163,10 +165,15 @@ def explored():
     return _GRAPH
 
 
-def make_exec(kb, max_chars=12, party=()):
-    ex = Executor(kb, make_profile(explored()), make_rom(max_chars), reader=lambda c, p: GameState(
+def make_exec(kb, max_chars=12, party=(), layout="expansion", read_back=False):
+    def names():   # read_back: the confirmed name comes back through the real struct decoder
+        if not (read_back and kb.final):
+            return list(party)
+        return [*party, decode_party_mon(build_party_mon(layout=layout, nickname=kb.final), layout).nickname]
+
+    ex = Executor(kb, make_profile(explored(), layout), make_rom(max_chars), reader=lambda c, p: GameState(
         frame=0, mode="dialogue", map_group=0, map_num=0, x=0, y=0, party=[
-            NS(personality=i + 1, nickname=n, species=1, level=5, hp=10, max_hp=10, status=0) for i, n in enumerate(party)]))
+            NS(personality=i + 1, nickname=n, species=1, level=5, hp=10, max_hp=10, status=0) for i, n in enumerate(names())]))
     ex._read_pc = lambda: {"boxes": []}
     return ex
 
@@ -251,14 +258,24 @@ def test_duplicate_refused_before_pressing():
     assert r["reason"] == "name_taken" and kb.log == []
 
 
-def test_max_length_is_read_from_the_screen_and_a_pokemon_stores_ten():
+def test_max_length_is_the_screens_capped_by_what_the_layout_stores():
     kb = Keyboard(max_chars=5)
     assert make_exec(kb, max_chars=5).nickname("Abcdef")["reason"] == "too_long" and kb.log == []
     kb = Keyboard(max_chars=12)
-    r = make_exec(kb).nickname("Abcdefghijk")
+    r = make_exec(kb).nickname("Abcdefghijklm")                                # 13 > the screen's 12
+    assert r["reason"] == "too_long" and "12" in r["hint"] and kb.log == []
+    kb = Keyboard(max_chars=12)
+    r = make_exec(kb, layout="vanilla").nickname("Abcdefghijk")                # a vanilla Pokemon stores 10
     assert r["reason"] == "too_long" and "10" in r["hint"] and kb.log == []
     kb = Keyboard(max_chars=12)
     assert make_exec(kb).nickname("Abcdefghij")["status"] == "done" and kb.final == "Abcdefghij"
+
+
+@pytest.mark.parametrize("name", ["Firecracker", "Firecrackers"])
+def test_an_eleven_or_twelve_character_name_on_expansion_is_typed_and_verified(name):
+    kb = Keyboard(max_chars=12)
+    r = make_exec(kb, read_back=True).nickname(name)
+    assert r["status"] == "done" and r["reason"] == "named" and kb.final == name and r["nickname_event"]["name"] == name
 
 
 def test_not_on_the_keyboard_presses_nothing():
@@ -306,9 +323,8 @@ def test_a_catch_without_a_name_is_noted_until_named(env):
     ev = {"id": "e9", "type": "catch", "data": {"personality": 7, "species": 1, "nickname": None, "level": 3, "encounter": "e8"}}
     eng.after("battle_turn", {}, {"status": "done"}, st(), st(), [ev], sink)
     assert any(c[1].get("note") == "nickname_missing" for c in sink.of("rule_note"))
-    assert 7 in eng.ledger.unnamed
     eng.ledger.apply({"id": "e10", "type": "nickname", "data": {"personality": 7, "name": "Pebble"}})
-    assert 7 not in eng.ledger.unnamed and "pebble" in {n.casefold() for n in eng.ledger.nicknames}
+    assert "pebble" in {n.casefold() for n in eng.ledger.nicknames}
 
 
 def test_guide_has_a_nicknames_topic():

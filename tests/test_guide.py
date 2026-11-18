@@ -47,6 +47,22 @@ def test_topics_and_habits_name_real_tools():
     assert guide.help_info()["groups"] == guide.GROUPS
 
 
+def test_new_refusals_documented():
+    reg = _registered()
+    want = {"double_battle_unsupported": ("battle_turn", "catch", "answer_prompt", "learn_move"),
+            "not_healed": ("heal_at_center",), "healed_unverified": ("heal_at_center",),
+            "no_such_move": ("use_item",), "last_pokemon": ("pc_deposit",),
+            "menu_desync": ("catch", "give_item", "use_item", "sell"),
+            "battle_lost": ("grind",), "move_unknown": ("grind",), "turn_limit": ("grind",),
+            "max_casts": ("find_encounter",), "no_encounter_tiles": ("find_encounter",),
+            "named_unverified": ("nickname",), "skipped": ("learn_move",), "0 HP": ("pc", "pc_withdraw", "pc_move", "unbench"),
+            "quantity": ("find_item",)}
+    for reason, tools in want.items():
+        for t in tools:
+            assert reason in reg[t].description, (reason, t)
+    assert any("double_battle_unsupported" in h and "`ask_user`" in h for h in guide.HABITS)
+
+
 def test_help_tool_registered():
     # `python -m pipeline.mcp_server` runs the main block at import: it must be the last statement
     import ast

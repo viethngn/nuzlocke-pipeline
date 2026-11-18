@@ -31,7 +31,8 @@ def test_progress_resets(tmp_path):
 def test_budget_from_rules_and_rebuild(tmp_path):
     rec, d = make(tmp_path, [st()])
     rec.engine = type("E", (), {"rules": Rules.from_dict({"watchdog": {"goals_without_progress": 2}}),
-                                "check": lambda *a: None, "after": lambda *a: None, "reload": lambda *a: None})()
+                                "check": lambda *a: None, "after": lambda *a: None, "reload": lambda *a: None,
+                                "_badges": lambda *a: 0})()
     outs = [rec.around("walk_to", {}, OK) for _ in range(3)]
     assert "watchdog" not in outs[1] and outs[2]["watchdog"]["goals_since_progress"] == 3
     assert Rules.from_dict({}).watchdog_goals == 25

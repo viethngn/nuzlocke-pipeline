@@ -3,21 +3,35 @@ from __future__ import annotations
 
 from typing import Callable, Iterable
 
+SHED_BIT = 1 << 32      # personality is a u32: the Shedinja copy's id sits above every real personality
+
+
+def mon_key(personality, species, shed=frozenset()) -> int | None:
+    """The id of an owned Pokémon. CreateShedinja (evolution_scene.c) makes Shedinja as a CopyMon of the evolving
+    Nincada, so Ninjask and Shedinja share a personality: a species in `shed` (an EVO_LEVEL_SHEDINJA target) gets
+    the personality plus SHED_BIT. A normal evolution never makes a `shed` species, so it keeps its id."""
+    if personality is None:
+        return None
+    return personality | SHED_BIT if species in shed else personality
+
 
 class RunLedger:
-    def __init__(self, area_of_map: dict | Callable | None = None, families: dict[int, int] | None = None):
+    def __init__(self, area_of_map: dict | Callable | None = None, families: dict[int, int] | None = None,
+                 shed: frozenset = frozenset()):
         self.area_of_map = area_of_map or {}
         self.families = families or {}
+        self.shed = shed                             # species ids that are Shedinja-type copies (mon_key)
         self.areas_used: dict[str, str] = {}        # area key -> event id that used it
         self.families_caught: set[int] = set()
-        self.party_mons: dict[int, dict] = {}        # personality -> {species, family, nickname, level}
-        self.dead: dict[int, str] = {}               # personality -> death event id
-        self.faints: dict[int, str] = {}             # personality -> its faint event id, until the death is written
+        self.party_mons: dict[int, dict] = {}        # mon_key -> {species, family, nickname, level}
+        self.dead: dict[int, str] = {}               # mon_key -> death event id
+        # mon_key -> its faint event id, until the death is written
+        self.faints: dict[int, str] = {}
         self.nicknames: set[str] = set()
-        self.unnamed: set[int] = set()               # caught, no nickname yet (until a `nickname` event)
         self._enc_area: dict[str, str | None] = {}   # encounter event id -> its area key
         self.run_over = False
         self.badges = 0
+        self.battle_open = False                     # a battle_start with no battle_end yet
         self.battle_kind: str | None = None          # kind of the battle in progress
         self.open_encounter: dict | None = None      # the encounter event's data plus its id
         self._trainer: str | None = None             # the trainer text of the battle in progress
@@ -27,15 +41,22 @@ class RunLedger:
         self.trainer_battles: list[tuple[int, str | None, str | None, int | None]] = []
 
     @classmethod
-    def from_events(cls, events: Iterable[dict], area_of_map=None, families=None) -> "RunLedger":
-        led = cls(area_of_map, families)
+    def from_events(cls, events: Iterable[dict], area_of_map=None, families=None, shed=frozenset()) -> "RunLedger":
+        led = cls(area_of_map, families, shed)
         for e in events:
             led.apply(e)
         return led
 
+    def key(self, m) -> int | None:
+        """mon_key of a party/box mon or of an event's data (old events with no species fold to the personality)."""
+        if isinstance(m, dict):
+            return mon_key(m.get("personality"), m.get("species"), self.shed)
+        return mon_key(getattr(m, "personality", None), getattr(m, "species", None), self.shed)
+
     def apply(self, ev: dict) -> None:
         t, d = ev.get("type"), ev.get("data") or {}
         if t == "battle_start":
+            self.battle_open = True
             self.battle_kind = d.get("kind")
             self._trainer = d.get("trainer")
             opp = d.get("opponent") or []
@@ -43,6 +64,7 @@ class RunLedger:
         elif t == "battle_end":
             if self.battle_kind == "trainer":
                 self.trainer_battles.append((self.badges, self._trainer, d.get("outcome"), self._lead))
+            self.battle_open = False
             self.battle_kind = None
             self.open_encounter = None
         elif t == "encounter":
@@ -56,25 +78,22 @@ class RunLedger:
             self.battle_kind = None
         elif t == "catch":
             self._owned(d, "catch", self._enc_area.get(d.get("encounter")))
-            if d.get("personality") is not None and not d.get("nickname"):
-                self.unnamed.add(d["personality"])
         elif t == "nickname":
-            p = d.get("personality")
+            p = self.key(d)
             if d.get("name"):
                 self.nicknames.add(d["name"])
             if p is not None:
                 self.party_mons.setdefault(p, {})["nickname"] = d.get("name")
-                self.unnamed.discard(p)
         elif t == "gift":
             self._owned(d, "gift", d.get("area_key"))
             if d.get("counts") and d.get("area_key"):
                 self.areas_used[d["area_key"]] = ev.get("id")
         elif t == "faint":
             if d.get("personality") is not None:
-                self.faints[d["personality"]] = ev.get("id")
+                self.faints[mon_key(d["personality"], (d.get("target") or {}).get("species_id"), self.shed)] = ev.get("id")
         elif t == "death":
-            self.dead[d["personality"]] = ev.get("id")
-            self.faints.pop(d["personality"], None)
+            self.dead[self.key(d)] = ev.get("id")
+            self.faints.pop(self.key(d), None)
         elif t == "badge":
             self.badges = max(self.badges, int(d.get("badge") or 0))
         elif t == "run_end":
@@ -87,8 +106,8 @@ class RunLedger:
         if fam is not None:
             self.families_caught.add(fam)
         if d.get("personality") is not None:
-            self.party_mons[d["personality"]] = {k: d.get(k) for k in ("species", "family", "nickname", "level")}
-            self.party_mons[d["personality"]].update(via=via, area_key=area_key)
+            self.party_mons[self.key(d)] = {k: d.get(k) for k in ("species", "family", "nickname", "level")}
+            self.party_mons[self.key(d)].update(via=via, area_key=area_key)
         if d.get("nickname"):
             self.nicknames.add(d["nickname"])
 

@@ -10,6 +10,8 @@ from __future__ import annotations
 import json
 
 from pipeline import paths
+from pipeline.battle.catch import BAG_SYMBOLS
+from pipeline.battle.switch import NEEDS_SYMBOLS as SWITCH_SYMBOLS
 from pipeline.rom.profile import load_profile
 
 CORE = ["symbol:gSaveBlock1Ptr", "symbol:sb1.pos", "symbol:sb1.location", "symbol:gPlayerParty",
@@ -33,7 +35,13 @@ MART_NEED = ["mode:mart_list", "mode:bag", "symbol:sMartInfo.itemList", "layout:
              "symbol:gBagPosition.pocket", "layout:FieldMenus", "layout:Bag", "extracted:items", "extracted:places",
              "symbol:sb1.money", "symbol:sb2.encryptionKey"]
 NAMING_NEED = ["mode:naming_screen", "symbol:sNamingScreen", "symbol:sNamingCursor", "layout:NamingScreen"]
-PC_TOOLS_NEED = (CORE + MAP + DIALOGUE + PC_NEED + ["symbol:gPokemonStoragePtr", "layout:Storage", "extracted:species",
+# fish reads the bite text only from gTextPrinters (D-124: recorded by hand, no discover step yet)
+FISH_NEED = (CORE + MAP + DIALOGUE + MENUS + ["symbol:gStringVar4", "symbol:gBagPosition", "symbol:gBagPosition.pocket",
+                                              "mode:field_bag", "layout:Bag", "extracted:items", "symbol:gSaveBlock2Ptr",
+                                              "symbol:sb2.encryptionKey", "symbol:gTextPrinters"])
+SURF_NEED = ["symbol:gPlayerAvatar", "layout:PlayerAvatar"]    # the surfing flag (water method; fish's ashore check)
+NO_STEP = {"symbol:gTextPrinters"}                              # no discover step fills these: the doctor names them only
+PC_TOOLS_NEED =(CORE + MAP + DIALOGUE + PC_NEED + ["symbol:gPokemonStoragePtr", "layout:Storage", "extracted:species",
                                                     "extracted:world_graph", "extracted:places"])
 
 # tool -> (required, optional). One place; tests/test_doctor.py checks every registered MCP tool has an entry.
@@ -43,7 +51,7 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
     "travel_to": (CORE + MAP + DIALOGUE + ["extracted:world_graph"],
                   CORE_OPT + ["extracted:items", "extracted:areas", "extracted:maps", "extracted:script_events",
                               "symbol:sb1.flags", "mechanics:badge_flags", "layout:Bag", "extracted:places"]),
-    "find_encounter": (CORE + MAP, CORE_OPT + DIALOGUE),
+    "find_encounter": (CORE + MAP, CORE_OPT + DIALOGUE + SURF_NEED + FISH_NEED),     # optional: water, then the rods
     "heal_at_center": (CORE + MAP + DIALOGUE + ["extracted:world_graph", "extracted:places"],
                        CORE_OPT + ["extracted:items", "extracted:areas", "extracted:maps",
                                    "extracted:script_events", "symbol:sb1.flags", "mechanics:badge_flags",
@@ -59,9 +67,7 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
     "use_repel": (CORE + DIALOGUE + MENUS + ["symbol:gStringVar4", "symbol:gBagPosition", "symbol:gBagPosition.pocket",
                                              "mode:field_bag", "layout:Bag", "extracted:items", "symbol:gSaveBlock2Ptr",
                                              "symbol:sb2.encryptionKey"], CORE_OPT),
-    "fish": (CORE + MAP + DIALOGUE + MENUS + ["symbol:gStringVar4", "symbol:gBagPosition", "symbol:gBagPosition.pocket",
-                                              "mode:field_bag", "layout:Bag", "extracted:items", "symbol:gSaveBlock2Ptr",
-                                              "symbol:sb2.encryptionKey"], CORE_OPT),
+    "fish": (FISH_NEED, CORE_OPT + SURF_NEED),
     "grind": (CORE + MAP + BATTLE + DIALOGUE, CORE_OPT + ["extracted:species", "layout:BattlePokemon"]),
     "buy": (CORE + MAP + DIALOGUE + MART_NEED + ["extracted:world_graph", "symbol:gSaveBlock2Ptr"], CORE_OPT + ["extracted:script_events"]),
     "sell": (CORE + MAP + DIALOGUE + MART_NEED + ["extracted:world_graph", "symbol:gSaveBlock2Ptr"], CORE_OPT),
@@ -77,14 +83,12 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
     "choose": (CORE + DIALOGUE, CORE_OPT),
     "press_buttons": (CORE, CORE_OPT),
     "battle_preview": (CORE + BATTLE, CORE_OPT),
-    "battle_turn": (CORE + BATTLE, CORE_OPT + ["mode:party_menu", "symbol:gPartyMenuCursor", "symbol:sPartyMenuInternal",
-                                               "symbol:sMenu", "symbol:gWindows", "layout:PartyMenuInternal",
-                                               "layout:FieldMenus"]),      # the optional ones: {"switch": n}
+    "battle_turn": (CORE + BATTLE, CORE_OPT + [f"symbol:{s}" for s in SWITCH_SYMBOLS]
+                    + ["mode:party_menu", "layout:PartyMenuInternal", "layout:FieldMenus"]),   # the optional ones: {"switch": n}
     "answer_prompt": (CORE + BATTLE, CORE_OPT),
-    "catch": (CORE + BATTLE + ["symbol:sb1.bagPokeBalls", "symbol:sb2.encryptionKey", "symbol:gSaveBlock2Ptr",
-                               "symbol:gBagPosition.pocket", "symbol:gBagPosition.cursor", "mode:bag",
-                               "layout:Bag", "symbol:gBattleTypeFlags"], CORE_OPT),
-    "learn_move": (CORE + BATTLE + ["mode:move_forget", "symbol:gMoveForgetCursor"], CORE_OPT),
+    "catch": (list(dict.fromkeys(CORE + BATTLE + [f"symbol:{s}" for s in BAG_SYMBOLS]
+                                 + ["mode:bag", "layout:Bag", "symbol:gBattleTypeFlags"])), CORE_OPT),
+    "learn_move": (CORE + BATTLE + ["mode:move_forget", "symbol:gMoveForgetCursor", "battle_sig:yes_no"], CORE_OPT),
     "bag": (["symbol:gSaveBlock1Ptr", "symbol:gSaveBlock2Ptr", "symbol:sb2.encryptionKey", "layout:Bag",
              "extracted:items"], ["symbol:gBagPockets"]),
     "team": (CORE + ["table:moves", "extracted:species", "extracted:items"], CORE_OPT),
@@ -149,7 +153,6 @@ PRODUCERS: dict[str, tuple[str, str]] = {
     "symbol:sb1.bagPokeBalls": ("battle_bag", "in a wild battle at the action menu with Poké Balls in the bag"),
     "symbol:sb2.encryptionKey": ("battle_bag", "in a wild battle at the action menu with Poké Balls in the bag"),
     "symbol:gBagPosition.pocket": ("battle_bag", "in a wild battle at the action menu with Poké Balls"),
-    "symbol:gBagPosition.cursor": ("battle_bag", "in a wild battle at the action menu with Poké Balls"),
     "symbol:gBagPosition": ("battle_bag", "in a wild battle at the action menu with Poké Balls"),
     "mode:bag": ("battle_bag", "in a wild battle at the action menu with Poké Balls"),
     "layout:Bag": ("bag", "anytime after battle_bag and `nuz extract` (pure RAM read; put an item in each pocket to verify its name)"),

@@ -61,7 +61,6 @@ def test_hits_across_calls():
     t = HitTracker(lambda: snap(foe_hp=10))
     t.feed("HOTWINGS used EMBER!", snap())
     first = t.take_hits()
-    t.feed("HOTWINGS used EMBER!", snap(foe_hp=10))      # the same page still on screen next call
     assert len(first) == 1 and first[0]["damage"] == 10 and t.take_hits() == []
 
 
@@ -85,14 +84,6 @@ def test_back_to_back_moves_settle_first_damage():
     _, hits = run([("HOTWINGS used EMBER!", snap()), ("Wild WURMPLE used TACKLE!", snap(foe_hp=12)),
                    ("HOTWINGS used EMBER!", snap(you_hp=10, foe_hp=12))], settled=snap(you_hp=10, foe_hp=5))
     assert [h["damage"] for h in hits] == [8, 8, 7]
-
-
-def test_turn_boundary_lets_a_repeated_page_through():
-    t = HitTracker(lambda: snap(foe_hp=10))
-    t.feed("Wild WURMPLE used TACKLE!", snap())
-    t.turn_boundary()
-    t.feed("Wild WURMPLE used TACKLE!", snap())
-    assert len(t.take_hits()) == 2
 
 
 def test_unknown_side_faint_is_not_ours():

@@ -168,11 +168,13 @@ class SwitchMixin:
             if msg:
                 return self._trapped(call, msg)
             if self._active_personality() == pers:
+                self._turn_open = True              # committed; a no-op on a forced switch, whose turn is open
                 return None
             scr = self._screen()
             if scr.mode == "battle" and scr.phase in ("action_menu", "prompt"):
                 break
             self._wait(call, IDLE_STEP)
+        self._turn_open = True                      # A on the entry closed the menu: assume the turn was spent
         return self._res(call, "failed", "switch_unconfirmed", self._basic(None, self._screen()),
                          "the party menu closed but the chosen Pokémon never showed as the active battler; nothing "
                          "further was pressed: check get_state / battle_preview before acting")

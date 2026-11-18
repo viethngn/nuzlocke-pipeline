@@ -119,3 +119,108 @@ def test_hm_slot_refused_before_any_press():
     assert "HM" in r["hint"] and "learn_move(None)" in r["hint"]
     ex.party[1].moves = [1, 2, 3, 4]
     assert ex.field_learn_move(1)["status"] == "done"            # a TM move in that slot: forgotten as usual
+
+
+Q = ("m0 wants to learn the move y. however, m0 already knows four moves. "
+     "should a move be deleted and replaced with y?")
+
+
+class PagedDrv(Drv):
+    """The party menu's real question (expansion 1.9.3 strings.c gText_PkmnNeedsToReplaceMove): ONE gStringVar4 with two
+    page breaks. Each page prints for PRINT frames and an A while it prints only speeds it up; the YES/NO opens after
+    the third page (Task_ReplaceMoveYesNo). YES -> "Which move should be forgotten?" -> A -> the forget screen (cb2 1);
+    B on the YES/NO -> "Stop trying to teach y?" (YES/NO, cursor on YES) -> A -> overworld."""
+    PRINT = 100
+
+    def __init__(self, ex, msg=Q):
+        super().__init__(ex, [])
+        self.msg, self.page, self.t, self.st, self.fcur, self.turns = msg, 0, 0, "question", 0, 0
+        self.learns = True
+        self.c = NS(read=lambda a, n: bytes([self.fcur if self.st == "forget" else 0]), advance=self._adv)
+
+    def _adv(self, n):
+        self.t += n
+
+    def _yes_no_open(self):
+        return self.st == "stop" or (self.st == "question" and self.page == 2 and self.t >= self.PRINT)
+
+    def _snap(self):
+        yn = self._yes_no_open()
+        return NS(cb2=1 if self.st == "forget" else 5, window_open=yn, menu={"min": 0, "max": 1}, window_height=4 if yn else 2)
+
+    def move_cursor(self, sym, target, what):
+        self.fcur = target
+
+    def screen(self):     # the Poof pages print on the party menu (Task_ReturnToPartyMenuWhileLearningMove)
+        return {"forget": "other", "done": "overworld"}.get(self.st, "party_menu")
+
+    def message(self):
+        return self.texts[0] if self.st == "texts" else self.msg
+
+    def wait(self, pred, polls=8):
+        for _ in range(polls):
+            if pred():
+                return True
+            self.t += 15
+        return False
+
+    def tap(self, k, n):
+        self.presses += 1
+        self.log.append(k)
+        self.t += n
+        if self.st == "question" and not self._yes_no_open():
+            assert k == "A" and self.msg == Q, f"{k} pressed on {self.msg!r}"
+            if self.t - n >= self.PRINT:
+                self.page, self.t, self.turns = self.page + 1, 0, self.turns + 1
+            else:
+                self.t = self.PRINT                     # sped up, the page stays
+        elif self.st == "question":
+            self.st, self.msg = ("which", "which move should be forgotten?") if k == "A" else ("stop", "stop trying to teach y?")
+        elif self.st == "which":
+            self.st = "forget"
+        elif self.st == "forget":
+            self.st, self.texts = "texts", ["1, 2 and... poof!", "m0 forgot x.", "and...", "m0 learned y!"]
+        elif self.st == "texts":
+            if self.texts.pop(0) == "and..." and self.learns:   # SetMonMoveSlot only after the Poof text's last page
+                self.ex.party[0].moves = [1, 2, 9, 4]   # slot 1 learned move 9 in place of move 3
+            if not self.texts:
+                self.st = "done"
+        elif self.st == "stop":
+            self.st = "done"
+
+
+def test_handover_on_page_one_turns_two_pages_then_replaces():
+    """use_item hands over as soon as gStringVar4 holds the question (page 1 of 3): learn_move turns exactly the two
+    remaining pages, answers YES, picks the slot and the move is replaced."""
+    ex = Ex([])
+    ex._menus_cache = d = PagedDrv(ex)
+    r = ex.field_learn_move(2)
+    assert r["status"] == "done" and r["reason"] == "replaced" and r["learned"], r
+    assert d.turns == 2 and ex.party[0].moves == [1, 2, 9, 4]
+    assert r["new_events"][0]["forgot"] == 3
+    assert d.log[-4:] == ["B"] * 4              # the four result pages, turned by _scenes after reading each
+
+
+def test_replace_that_changes_no_move_is_not_reported_done():
+    """The pages go by but RAM shows no new move: the result says so instead of done/replaced with learned=False."""
+    ex = Ex([])
+    ex._menus_cache = d = PagedDrv(ex)
+    d.learns = False
+    r = ex.field_learn_move(2)
+    assert r["status"] == "failed" and r["reason"] == "not_verified" and not r["learned"] and r["new_events"] == [], r
+    assert "team" in r["hint"]
+
+
+def test_handover_on_page_one_declines_at_the_yes_no():
+    ex = Ex([])
+    ex._menus_cache = d = PagedDrv(ex)
+    r = ex.field_learn_move(None)
+    assert r["status"] == "done" and r["reason"] == "skipped", r
+    assert d.turns == 2 and d.log[-2:] == ["B", "A"] and ex.party[0].moves == [1, 2, 3, 4]
+
+
+def test_other_party_menu_text_presses_nothing():
+    ex = Ex([])
+    ex._menus_cache = d = PagedDrv(ex, msg="m0 learned y!")
+    r = ex.field_learn_move(0)
+    assert r["status"] == "failed" and r["reason"] == "not_my_turn" and d.log == []

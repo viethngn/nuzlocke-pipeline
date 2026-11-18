@@ -1,8 +1,10 @@
 """learn_move and catch on the scripted fake battle."""
+import pytest
+
 import pipeline.battle.actor as actor_mod
 from pipeline.battle.actor import BattleActor
 from tests.helpers.fake_battle import CB2, FakeBattle, FakeTables, act, bmon, make_profile, move_menu, text
-from tests.test_actor import FADE, NAMES, OVER, PARTY4, FOUR, full_moveset_nodes, mk, simple_turn, tables
+from tests.test_actor import FADE, NAMES, OVER, PARTY4, FOUR, full_moveset_nodes, mk, simple_turn, tables, win_nodes
 
 KNOWN = ("over", "battle", "forget")
 
@@ -136,12 +138,18 @@ def test_stale_prompt_text_after_answering_is_not_reported_again():
 
 
 # -- catch --------------------------------------------------------------------------------------
+def selected(f):
+    """The item menu's "<item> is selected." for the item at scroll + cursor of the ball pocket."""
+    item = BAG[f.vals["bagscroll"] + f.vals["bagcur"]][0]
+    return f"{FakeTables().item(item).name.upper()} is\nselected."
+
+
 def catch_nodes(after_gotcha):
     both = [{"name": "pocket", "kind": "hlist", "max": 4}, {"name": "bagcur", "kind": "list", "max": 5}]
     return {"act": act(lambda f: "bag" if f.vals["act"] == 1 else None),
             "bag": {"cb2": "bag", "cursor": both,
                     "on": {"A": lambda f: "bagsub" if f.vals["pocket"] == 2 else None}},
-            "bagsub": {"cb2": "bag", "vartext": "Poké Ball\nis selected.", "on": {"A": "throw", "B": "bag"}},
+            "bagsub": {"cb2": "bag", "vartext": selected, "on": {"A": "throw", "B": "bag"}},
             "throw": text("You used\nGREAT BALL!", "shake"),
             "shake": text("Shake…", "gotcha"),
             "gotcha": text("Gotcha!\nWurmple was caught!", after_gotcha),
@@ -155,7 +163,7 @@ BAG = [(4, 5), (3, 2), (0, 0)]          # POKé BALL x5 (slot 0), GREAT BALL x2 
 
 
 def mkc(after_gotcha="dex", known=("over", "battle", "bag", "dex"), bag=True, **kw):
-    f = FakeBattle(catch_nodes(after_gotcha), "act", bag=BAG, vals={"act": 0}, **kw)
+    f = FakeBattle(catch_nodes(after_gotcha), "act", bag=BAG, vals={"act": 0, **kw.pop("vals", {})}, **kw)
     return f, BattleActor(f, make_profile(known, yes_no=True, bag=bag), tables(), reader=f.reader)
 
 
@@ -216,18 +224,24 @@ def test_catch_bag_cursor_desync_stops():
     f, a = mkc()
     f.nodes["bag"]["cursor"] = [{"name": "pocket", "kind": "hlist", "max": 0}]
     r = a.catch("Great Ball")
-    assert r["reason"] == "menu_desync" and f.keys()[2:] == ["Right"]
+    assert r["reason"] == "menu_desync" and f.keys()[2:] == ["Right", "Right"]     # one retry (a dropped press), then stop
 
 
-def test_catch_reads_the_bag_pocket_as_one_byte():
+def test_catch_counts_the_ball_pocket_scroll():
+    """The pocket is scrolled by 1: visible row 0 is the Great Ball, so no Down (row 1 would be the next item)."""
+    f, a = mkc(vals={"act": 0, "bagscroll": 1})
+    r = a.catch("Great Ball")
+    assert r["reason"] == "choice_prompt", r
+    assert f.keys()[:5] == ["Right", "A", "Right", "Right", "A"] and f.vals["bagcur"] == 0
+    assert "throw" in f.visited and f.unexpected == []
+
+
+def test_catch_item_menu_naming_another_ball_backs_out():
     f, a = mkc()
-    reads = []
-    orig = f.read
-    f.read = lambda addr, n: (reads.append((addr, n)), orig(addr, n))[1]
-    assert a._bag_value("gBagPosition.pocket") == 0
-    assert reads[-1][1] == 1
-    a._bag_value("gBagPosition.cursor")
-    assert reads[-1][1] == 2
+    f.nodes["bagsub"]["vartext"] = "POKé BALL is\nselected."
+    r = a.catch("Great Ball")
+    assert r["status"] == "failed" and r["reason"] == "menu_desync" and "names another item" in r["hint"], r
+    assert ("bagsub", "A") not in f.presses and f.presses[-1] == ("bagsub", "B") and "throw" not in f.visited
 
 
 def _late_menu(f, frames, use_target="throw"):
@@ -353,7 +367,7 @@ def test_a_new_battle_does_not_inherit_caught():
     assert a.catch("Great Ball")["reason"] == "caught"
     assert a._battle_lines == []
     a._observe(a._begin({}), "Wild Wurmple appeared!")
-    assert a._outcome(a._begin({})) == "won"
+    assert a._outcome(a._begin({})) == "unknown"      # not caught; no KO text and a live foe: not "won" either
 
 
 def test_learn_move_refused_while_the_forget_screen_is_open():
@@ -363,3 +377,123 @@ def test_learn_move_refused_while_the_forget_screen_is_open():
     r = a.learn_move(2, "x")
     assert r["status"] == "failed" and r["reason"] == "not_my_turn", r
     assert len(f.presses) == n0
+
+
+def test_learn_move_inside_the_evolution_scene_names_the_evolving_mon(monkeypatch):
+    # "is trying to learn" is overwritten before the stop and the decision call logs nothing: the scene's mon is used,
+    # not "the only 4-move mon" (here there are two)
+    seen = []
+    monkeypatch.setattr(actor_mod, "move_learn_packet",
+                        lambda mon, mid, tb, rules=None, **kw: seen.append(mon.nickname) or {"packet": "L"})
+    n = win_nodes("evo")
+    n["evo"] = {"cb2": "evo", "vartext": "What?\nHOTWINGS is evolving!", "on": {"A": "evo2"}}
+    n["evo2"] = {"cb2": "evo", "vartext": "HOTWINGS evolved into Sp256!", "on": {"A": "evo3"}}
+    n["evo3"] = {"cb2": "evo", "vartext": "Delete a move to make\nroom for Ember?", "on": {"A": "forget"}}
+    n["forget"] = {"cb2": "forget", "cursor": {"name": "forget", "kind": "list", "max": 4}, "on": {"A": "evo4"}}
+    n["evo4"] = {"cb2": "evo", "vartext": "HOTWINGS learned\nEmber!", "on": {"A": "fade"}}
+    n["fade"], n["over"] = FADE, OVER
+    party = [PARTY4[0], dict(PARTY4[1], moves=(33, 45, 10, 99), pp=(1, 1, 1, 1), hp=20)]
+    f, a = mk(n, party=party, known=KNOWN, yes_no=True, forget_cursor=True)
+    assert a.battle_turn({"move": 0})["reason"] == "evolution"
+    r = a.battle_turn({"evolution": "allow"})
+    assert r["prompt_kind"] == "learn_move" and r["packet"] == {"packet": "L"} and seen == ["HOTWINGS"], r
+    r = a.learn_move(3, "x")
+    ml = [e for e in r["new_events"] if e["type"] == "move_learned"]
+    assert [(e["mon"], e["forgot"]) for e in ml] == [("HOTWINGS", "Vine Whip")], r
+
+
+def _evo_learn_nodes():
+    n = win_nodes("evo")
+    n["evo"] = {"cb2": "evo", "vartext": "What?\nHOTWINGS is evolving!", "on": {"A": "evo2"}}
+    n["evo2"] = {"cb2": "evo", "vartext": "HOTWINGS evolved into Sp256!", "on": {"A": "evo3"}}
+    n["evo3"] = {"cb2": "evo", "vartext": "Delete a move to make\nroom for Ember?", "on": {"A": "forget"}}
+    n["forget"] = {"cb2": "forget", "cursor": {"name": "forget", "kind": "list", "max": 4}, "on": {"A": "evo4"}}
+    n["evo4"] = {"cb2": "evo", "vartext": "HOTWINGS learned\nEmber!", "on": {"A": "fade"}}
+    n["fade"], n["over"] = FADE, OVER
+    return n
+
+
+@pytest.mark.parametrize("known", [KNOWN + ("evo",), KNOWN])
+def test_learn_move_inside_an_allowed_evolution_finishes_the_scene(known):
+    # the agent already allowed HOTWINGS' evolution: learn_move's own call must not ask again (B6)
+    f, a = mk(_evo_learn_nodes(), party=PARTY4, known=known, yes_no=True, forget_cursor=True)
+    assert a.battle_turn({"move": 0})["reason"] == "evolution"
+    r = a.battle_turn({"evolution": "allow"})
+    assert r["prompt_kind"] == "learn_move" and a._evo["personality"] is not None, r
+    r = a.learn_move(3, "x")
+    assert r["status"] == "done" and r["reason"] == "battle_won", r
+    assert f.unexpected == [] and "B" not in f.keys()
+    ml = [e for e in r["new_events"] if e["type"] == "move_learned"]   # kept though the battle end cleared _learn_ctx
+    assert [(e["mon"], e["forgot"]) for e in ml] == [("HOTWINGS", "Vine Whip")], r
+
+
+def test_another_mons_scene_after_a_learn_inside_an_evolution_still_asks():
+    n = _evo_learn_nodes()
+    n["evo4"]["on"] = {"A": "evo_b"}
+    n["evo_b"] = {"cb2": "evo", "vartext": "What?\nSIDEKICK is evolving!", "on": {"A": "fade"}}
+    f, a = mk(n, party=PARTY4, known=KNOWN + ("evo",), yes_no=True, forget_cursor=True)
+    a.battle_turn({"move": 0})
+    a.battle_turn({"evolution": "allow"})
+    r = a.learn_move(3, "x")
+    assert r["status"] == "interrupted" and r["reason"] == "evolution" and r["mon"] == "SIDEKICK", r
+    assert f.cur == "evo_b" and f.presses[-1][0] != "evo_b"       # nothing pressed on SIDEKICK's scene
+
+
+def _field_evo_nodes():
+    """A field evolution scene (stone / Rare Candy) at its learn texts: gStringVar4 keeps the congratulations text,
+    the learn pages go to the battle buffer; afterwards the game returns to the party menu (no battle)."""
+    v = "Congratulations! Your\nHOTWINGS evolved into Sp256!"
+
+    def page(t, nxt, **kw):
+        return {"cb2": "evo", "text": t, "vartext": v, "on": {"A": nxt}, **kw}
+    return {"t1": page("HOTWINGS is trying to\nlearn Ember.", "t2"),
+            "t2": page("But, HOTWINGS can't learn\nmore than four moves.", "q"),
+            "q": page("Delete a move to make\nroom for Ember?", "forget", on={"A": "forget", "B": "stop"}),
+            "stop": page("Stop learning\nEmber?", "didnt", on={"A": "didnt", "B": "q"}),
+            "didnt": page("HOTWINGS did not learn\nEmber.", "party"),
+            "forget": {"cb2": "forget", "cursor": {"name": "forget", "kind": "list", "max": 4}, "on": {"A": "poof"}},
+            "poof": page("1, 2, and… … … Poof!", "forgot"),
+            "forgot": page("HOTWINGS forgot\nVine Whip.", "learned"),
+            "learned": page("And… HOTWINGS learned\nEmber!", "party"),
+            "party": {"cb2": "party"}}
+
+
+def _field_actor(monkeypatch, seen):
+    monkeypatch.setattr(actor_mod, "move_learn_packet",
+                        lambda mon, mid, tb, rules=None, **kw: seen.append(mon.nickname) or {"packet": "L"})
+    party = [PARTY4[0], dict(PARTY4[1], moves=(33, 45, 10, 99), pp=(1, 1, 1, 1), hp=20)]   # two 4-move mons
+    f, a = mk(_field_evo_nodes(), "t1", party=party, known=KNOWN + ("evo", "party"), yes_no=True, forget_cursor=True)
+    a._evo = {"cb2": CB2["evo"], "nick": "SIDEKICK", "from": None, "to": None, "to_species": None,
+              "personality": 0x22222222, "decision": "allow"}          # stale: a battle ended under press_buttons
+    return f, a
+
+
+def test_field_evolution_scene_is_adopted_answered_and_closed_without_a_battle_end(monkeypatch):
+    seen = []
+    f, a = _field_actor(monkeypatch, seen)
+    r = a.adopt_field_evolution(0x11111111)
+    assert r["prompt_kind"] == "learn_move" and r["packet"] == {"packet": "L"} and seen == ["HOTWINGS"], r
+    assert f.cur == "q" and f.keys() == ["A", "A"] and a.in_evolution_scene()      # the two pages, not the question
+    assert a._evo["personality"] == 0x11111111 and a._evo["field"]
+    r = a.learn_move(3, "Ember over Vine Whip")
+    assert r["status"] == "done" and r["reason"] == "field_scene_closed", r
+    assert not any(e["type"] == "battle_end" for e in r["new_events"])
+    ml = [e for e in r["new_events"] if e["type"] == "move_learned"]
+    assert [(e["mon"], e["forgot"], e["learned"]) for e in ml] == [("HOTWINGS", "Vine Whip", "Ember")], r
+    assert f.cur == "party" and f.unexpected == [] and "B" not in f.keys() and a._evo is None
+    assert not a.in_evolution_scene()
+
+
+def test_field_evolution_learn_move_none_keeps_the_moves(monkeypatch):
+    f, a = _field_actor(monkeypatch, [])
+    a.adopt_field_evolution(0x11111111)
+    r = a.learn_move(None, "keep")
+    assert r["status"] == "done" and r["reason"] == "field_scene_closed", r
+    assert [e["type"] for e in r["new_events"]] == ["move_skipped"] and "forget" not in f.visited
+    assert f.cur == "party" and f.unexpected == [] and a._evo is None
+
+
+def test_field_evolution_not_adopted_without_the_mon_presses_nothing(monkeypatch):
+    f, a = _field_actor(monkeypatch, [])
+    r = a.adopt_field_evolution(0x99999999)
+    assert r["status"] == "failed" and r["reason"] == "not_adopted" and f.keys() == [] and a._evo is None, r

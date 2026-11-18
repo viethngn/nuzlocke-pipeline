@@ -44,8 +44,8 @@ def test_submenu_entry_is_chosen_by_its_text():
 
 
 def test_dead_or_missing_slot_refused_before_any_press():
-    for slot in (1, 3, 5, 0, 9):
-        f, a, r = run(pm_nodes(), switch=slot)
+    for slot in (1, 3, 5, 0, 9):                     # the open menu lists the active one (HOT) first
+        f, a, r = run(pm_nodes(), switch=slot, player=bmon(personality=HOT))
         assert r["status"] == "failed" and r["reason"] == "illegal_action", (slot, r)
         assert f.presses == [], slot
 
@@ -177,4 +177,38 @@ def test_turn_counts_once_when_it_ends_through_a_faint_and_a_forced_switch():
     assert r2["status"] == "done" and r2["reason"] == "turn", r2
     assert a.conditions.turn == 2
     a.battle_turn({"advance": True})              # an advance on the same menu is not a turn
+    assert a.conditions.turn == 2
+
+
+def _voluntary(n):
+    n["act"] = act(lambda f: {2: "pm"}.get(f.vals["act"]), text="What will\nHOTWINGS do?")
+    return mk(n, "act", known=KNOWN, party_menu=True, party=PARTY4, player=bmon(personality=HOT), vals={"act": 0})
+
+
+def test_a_failed_voluntary_switch_opens_no_turn():
+    """Trapped, or a desync before the confirming A: no turn was spent, so an advance at the menu counts none."""
+    n = pm_nodes()
+    n["sub"]["on"]["A"] = lambda f: "trap"
+    n["trap"] = {"cb2": "party", "text": "", "vartext": "Pebble can't be switched out!", "on": {"A": "act"}}
+    f, a = _voluntary(n)
+    assert a.battle_turn({"switch": 2})["reason"] == "trapped" and f.cur == "act"
+    a.battle_turn({"advance": True})
+    assert a.conditions.turn == 1
+    f, a = _voluntary(pm_nodes(stuck=True))
+    assert a.battle_turn({"switch": 2})["reason"] == "menu_desync"
+    f.cur = "act"
+    a.battle_turn({"advance": True})
+    assert a.conditions.turn == 1
+
+
+def test_a_voluntary_switch_ends_its_turn_once_and_an_unconfirmed_one_counts_as_spent():
+    f, a = _voluntary(pm_nodes())
+    assert a.battle_turn({"switch": 2})["reason"] == "turn" and a.conditions.turn == 2
+    a.battle_turn({"advance": True})
+    assert a.conditions.turn == 2
+    n = pm_nodes()
+    n["go"] = act(None, on={"A": None})                                    # the action menu, same battler
+    f, a = _voluntary(n)
+    assert a.battle_turn({"switch": 2})["reason"] == "switch_unconfirmed"
+    a.battle_turn({"advance": True})                                       # A was pressed: fail toward a spent turn
     assert a.conditions.turn == 2

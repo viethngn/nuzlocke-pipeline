@@ -81,15 +81,14 @@ class FishingMixin:
         """The message being shown while casting. Fishing prints ROM strings straight through the text printer (they never
         reach gStringVar4): ``gTextPrinters`` (stride 0x24) holds each window's current-character pointer into the string.
         The printers keep their last text after it is gone, so only the pointer(s) that CHANGED since the cast began count:
-        the message is the string of the printer that moved last. gStringVar4 is the fallback (dialogue uses it)."""
+        the message is the string of the printer that moved last. A move to a non-ROM string (the dots, built in RAM)
+        clears it, so each later "Oh! A bite!" reads as new. gStringVar4 is the fallback (dialogue uses it)."""
         cur = self._printer_ptrs()
         if cur is None:
             return d.message()
         prev = getattr(self, "_pp", None) or cur
         if cur != prev:
-            changed = [t for i in range(PRINTERS) if cur[i] != prev[i] and (t := self._rom_string(cur[i]))]
-            if changed:
-                self._pt = " ".join(changed)
+            self._pt = " ".join(t for i in range(PRINTERS) if cur[i] != prev[i] and (t := self._rom_string(cur[i])))
             self._pp = cur
         return getattr(self, "_pt", "")
 
@@ -168,15 +167,18 @@ class FishingMixin:
             return res("interrupted", "bridge_error", st, hint, **extra)
 
     def _watch_cast(self, d, res, extra: dict) -> dict:
-        """After USE: poll every frame. A once on the bite text; the plain end texts advance with A; a battle ends it."""
-        bitten = hooked = False
+        """After USE: poll every frame. A once per bite text (Good/Super Rod print it again after more dots, and an A in
+        the dots cancels the cast); the plain end texts advance with A; a battle ends it."""
+        bitten = hooked = answered = False
         last_a = 0
         self._cast_reset()
         for i in range(CAST_FRAMES):
             msg = self._cast_text(d)
-            if BITE in msg and not bitten:
+            if BITE not in msg:
+                answered = False                        # dots (or nothing): the next bite text is a new bite
+            if BITE in msg and not answered:
                 self._tap("A", 2, 1)                    # inside the bite window
-                bitten = True
+                bitten = answered = True
             elif any(w in msg for w in ON_HOOK):
                 if "on the hook" in msg and (not hooked or i - last_a >= 25):   # this ROM waits for A on "A POKéMON's on the hook!"
                     self._tap("A", 4, 10)                       # (a press while it is still printing only speeds it up)

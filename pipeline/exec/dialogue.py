@@ -5,10 +5,10 @@ Never presses A while a choice prompt (yes/no, multichoice) is open.
 from __future__ import annotations
 
 from pipeline.emu.client import KeyPress
+from pipeline.exec.navigator import DELTA
 from pipeline.exec.result import goal_result
 from pipeline.state.reader import GameState
 
-DELTA = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
 CHUNK = 10
 LOCK_WAIT_FRAMES = 60
 A_HOLD, A_RELEASE = 4, 20

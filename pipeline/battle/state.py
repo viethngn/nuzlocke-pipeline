@@ -10,10 +10,6 @@ from pipeline.rom.charmap import decode_text
 from pipeline.rom.profile import Profile, require
 from pipeline.rom.tables import CATEGORIES, TYPE_NAMES, RomTables
 
-# Battle prompt texts (vanilla/expansion battle strings), matched case-insensitively on text with newlines as
-# spaces. They are the only prompt test: the yes_no controller signature idles on text pages too.
-PROMPT_PATTERNS = ("delete a move", "make room for", "stop learning", "use next pok",
-                   "change pok", "give a nickname", "nickname to the")
 TEXT_BYTES = 0x100
 BATTLE_TYPE_TRAINER = 1 << 3
 
@@ -49,6 +45,7 @@ class BattleMon:
     ivs: dict = field(default_factory=dict)
     nickname: str = ""
     personality: int | None = None
+    friendship: int | None = None       # None when the profile's BattlePokemon layout has no `friendship` offset
 
 
 def _field() -> dict:
@@ -158,9 +155,10 @@ def decode_battle_mon(raw: bytes, lay: dict, tables: RomTables) -> BattleMon | N
         boosts=boosts, moves=moves, volatile=decode_volatile(u32("status2")),
         item=tables.item(item_id).name if item_id else None,
         gender=_gender(personality, sp.gender_ratio),
-        nature=NATURES[personality % 25],
+        nature=NATURES[personality % 25],   # BattlePokemon has no Mint modifier: the actor overlays the party mon's
         ivs={k: (ivs_raw >> (5 * i)) & 31 for i, k in enumerate(IV_KEYS)},
         nickname=decode_text(raw[lay["nickname"] : lay["nickname"] + 12]), personality=personality,
+        friendship=u8("friendship") if "friendship" in lay else None,
     )
 
 
@@ -168,8 +166,9 @@ def read_battle(c: EmuClient, p: Profile, tables: RomTables,
                 *, was_in_battle: bool = False) -> BattleState | None:
     """Current battle state, or None outside battle. The phase, cursors and text come from `screen.read_screen`.
 
-    After a battle the game returns to the overworld callback: with `was_in_battle=True` that still yields the
-    (stale) battlers, otherwise None.
+    After a battle the game returns to the overworld callback: with `was_in_battle=True` that yields the stale
+    battlers on vanilla pokeemerald only. Expansion 1.9.3 sets every `gBattleMons[i].species` to SPECIES_NONE in
+    `HandleEndTurn_FinishBattle` (D-138), so there the overworld read is always None.
     """
     gmain = require(p, "gMain")
     bm = require(p, "gBattleMons")

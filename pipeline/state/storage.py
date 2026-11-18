@@ -22,6 +22,9 @@ BOXES_OFFS = (4, 1, 2, 3)            # byte offset of boxes[0]: u8 currentBox, t
 MAX_PER_BOX = 60
 MAX_DIST = 0x20000                   # storage pointer to its names, at most
 GROWTH = ("medium_fast", "erratic", "fluctuating", "medium_slow", "fast", "slow")
+# expansion 1.9.3 src/pokemon.c sCompressedStatuses, as STATUS1 values: none, sleep 1-5 turns, poison, burn,
+# freeze, paralysis, toxic, frostbite. A nibble past the table is none (UncompressStatus).
+COMPRESSED_STATUS = (0, 1, 2, 3, 4, 5, 1 << 3, 1 << 4, 1 << 5, 1 << 6, 1 << 7, 1 << 12)
 
 
 # -- level and stats ----------------------------------------------------------------------
@@ -84,19 +87,26 @@ def calc_stats(base: dict, ivs: dict, evs: dict, level: int, nature: int) -> dic
 
 # -- boxed Pokemon ------------------------------------------------------------------------
 def decode_box_mon(raw: bytes, layout: str, species: dict | None) -> Mon | dict | None:
-    """A BoxPokemon (>= 80 bytes) as a Mon with level, stats and HP computed (HP full: the game
-    heals a Pokemon on withdrawal). None for an empty slot, ``{"bad_checksum": True}`` for a bad one;
-    a Mon with level 0 and no stats when ``species`` has no record of it."""
+    """A BoxPokemon (>= 80 bytes) as a Mon with level, stats and HP computed. Expansion keeps damage and
+    status in the box (``hpLost``, ``compressedStatus``; BoxMonToMon gives hp = maxHP - hpLost on withdrawal);
+    vanilla heals on deposit, so its boxed Pokemon are full and healthy. None for an empty slot,
+    ``{"bad_checksum": True}`` for a bad one; a Mon with level, HP and max HP None (unknown) and no stats
+    when ``species`` has no record of it."""
     mon = decode_party_mon(raw[:80].ljust(100, b"\0"), layout)
     if not isinstance(mon, Mon):
         return mon
     rec = (species or {}).get(str(mon.species))
+    lost = status = 0
+    if layout == "expansion":   # u16 0x1E: hpLost bits 0-13; byte 0x1B: compressedStatus bits 4-7
+        lost = struct.unpack_from("<H", raw, 0x1E)[0] & 0x3FFF
+        n = raw[0x1B] >> 4
+        status = COMPRESSED_STATUS[n] if n < len(COMPRESSED_STATUS) else 0
     if not rec or "growth_rate" not in rec or "base" not in rec:
-        return replace(mon, level=0, hp=0, max_hp=0, stats={})
+        return replace(mon, level=None, hp=None, max_hp=None, stats={}, status=status)
     level = level_from_exp(mon.exp, rec["growth_rate"])
     s = calc_stats(rec["base"], mon.ivs, mon.evs, level, mon.nature)
     hp = s.pop("hp")
-    return replace(mon, level=level, hp=hp, max_hp=hp, stats=s)
+    return replace(mon, level=level, hp=max(0, hp - lost), max_hp=hp, stats=s, status=status)
 
 
 # -- discovery (pure, on RAM snapshots) -----------------------------------------------------

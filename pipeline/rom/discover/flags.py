@@ -54,7 +54,7 @@ def step_flags(c: EmuClient, ask: Ask, out: Found, signature: dict | None) -> bo
     offs = find_flag_array(blob, sets, clears)
     if len(offs) == 1:
         out.pending.pop("sb1.flags", None)
-        out.add("sb1.flags", offs[0], FLAGS_BYTES,
+        out.add("sb1.flags", offs[0], max([FLAGS_BYTES] + [n // 8 + 1 for n in signature.get("badge_flags") or []]),
                 f"bit signature at SaveBlock1+0x{offs[0]:X}: {len(sets)} set flag(s) {sets} are 1, "
                 f"{len(clears)} clear flag(s) {clears} are 0; the only match in the first "
                 f"0x{SB1_SCAN:X} bytes",
