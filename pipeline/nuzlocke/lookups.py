@@ -526,7 +526,7 @@ def find_item(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
                  "hidden": [], "gifts": []}
     dst = {"shop": "shops", "item_ball": "item_balls", "hidden_item": "hidden", "gift_item": "gifts"}
     for s in it.get("sources") or []:
-        row = {k: s.get(k) for k in ("area_id", "map_name", "x", "y", "segment", "flag", "condition", "badge")
+        row = {k: s.get(k) for k in ("area_id", "map_name", "x", "y", "segment", "flag", "condition", "badge", "quantity")
                if s.get(k) is not None}
         if "area_id" in row:
             row["area_name"] = (ex.areas.get(row["area_id"]) or {}).get("name")
