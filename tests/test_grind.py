@@ -65,6 +65,8 @@ class Sim(GrindMixin):
                 return {"status": "done", "reason": "battle_won", "steps": 2}
             return self.turn()
         if action.get("run"):
+            if getattr(self, "run_fails", False):       # "Can't escape!": the turn is spent, the battle goes on
+                return self.turn() | {"hint": "Can't escape!"}
             self.enemy = None
             return {"status": "done", "reason": "ran", "steps": 1}
         if "switch" in action:
@@ -220,3 +222,21 @@ def test_unknown_projection_runs():
     g = Sim([mon(1, level=9, exp=900)], species={})
     r = g.grind(cap=15, target_level=12)
     assert r["reason"] == "cap_unknown" and "run" in g.names() and "move" not in g.names()
+
+
+def test_a_failed_run_at_the_cap_is_not_reported_as_ran():
+    g = Sim([mon(1, level=9, exp=900)], foe_level=20)
+    g.run_fails = True
+    r = g.grind(target_level=12, cap=10)
+    assert (r["status"], r["reason"]) == ("interrupted", "run_failed") and r["last"] == "turn"
+    assert "over the cap" in r["hint"] and "Can't escape!" in r["hint"] and "still open" in r["hint"]
+    assert r["grind_event"]["stopped"] == "interrupted/run_failed"
+    assert g.names()[-1] == "run" and g.names().count("run") == 1 and "move" not in g.names()
+
+
+def test_a_failed_run_at_low_hp_is_not_reported_as_ran():
+    g = Sim([mon(1, hp=6, mx=30), mon(2, hp=5, mx=30)])
+    g.enemy, g.run_fails = mon(900, species=2), True
+    out = g._grind_battle([g.party[0]], 15, {"steps": 0})
+    assert out[:2] == ("interrupted", "run_failed") and "in danger" in out[2] and out[3]["last"] == "turn"
+    assert g.names()[-1] == "run" and g.names().count("run") == 1 and "switch" not in g.names()

@@ -9,7 +9,8 @@ and the growth-rate table: if any listed member would pass the level cap, it run
 
 Stops (status/reason): done/target_reached, done/cap_limit (the next KO would pass the cap: ran from it),
 done/near_target (no exp data: stopped at target - 1), done/max_battles, interrupted/low_hp (a living member under 40% HP:
-heal first), interrupted/trainer_battle, interrupted/no_damaging_move, and the underlying result for anything
+heal first), interrupted/trainer_battle, interrupted/no_damaging_move,
+interrupted/run_failed (RUN did not end the battle: it is still open and grind presses nothing more), and the underlying result for anything
 unexpected (a move-learn prompt, an evolution, a loss) with nothing answered.
 """
 from __future__ import annotations
@@ -183,11 +184,9 @@ class GrindMixin:
             over, top = self._would_pass([m for m in st.party if hasattr(m, "level") and hasattr(m, "hp") and m.hp > 0
                                           and not getattr(m, "is_egg", False)], foe, cap)
             if over is not False:
-                rr = self.battle_turn({"run": True})
-                state["steps"] += rr.get("steps", 0)
                 if over is None:
-                    return ("done", "cap_unknown", "cannot project the level cap (exp_yield/growth_rate missing): ran")
-                return ("done", "cap_limit", f"a KO would take a party member to Lv. {top}, over the cap {cap}: ran")
+                    return self._run_away(state, "done", "cap_unknown", "cannot project the level cap (exp_yield/growth_rate missing)")
+                return self._run_away(state, "done", "cap_limit", f"a KO would take a party member to Lv. {top}, over the cap {cap}")
             lead = st.party[0]
             if self._frac(lead) < DANGER_HP:
                 alt = next((i for i, m in enumerate(st.party) if i and hasattr(m, "hp") and m.hp > 0 and self._frac(m) >= HEALTHY_HP
@@ -196,21 +195,27 @@ class GrindMixin:
                     r = self.battle_turn({"switch": alt})
                     state["steps"] += r.get("steps", 0)
                     continue
-                rr = self.battle_turn({"run": True})
-                state["steps"] += rr.get("steps", 0)
-                return ("interrupted", "low_hp", f"{lead.nickname} is in danger and nobody healthy can take over: ran")
+                return self._run_away(state, "interrupted", "low_hp", f"{lead.nickname} is in danger and nobody healthy can take over")
             moves = [(i, m) for i, m in enumerate((r.get("state_summary") or {}).get("mine") or [])
                      if isinstance(m, dict) and "expected_pct" in m and m.get("pp", 1) > 0]
             if not moves:
-                rr = self.battle_turn({"run": True})
-                state["steps"] += rr.get("steps", 0)
-                return ("interrupted", "no_damaging_move", f"{lead.nickname} has no damaging move with PP: ran")
+                return self._run_away(state, "interrupted", "no_damaging_move", f"{lead.nickname} has no damaging move with PP")
             best = max(moves, key=lambda im: im[1]["expected_pct"])[1]
             slot = self._move_slot(st.party[0], best.get("move"))
             if slot is None:
-                rr = self.battle_turn({"run": True})
-                state["steps"] += rr.get("steps", 0)
-                return ("interrupted", "move_unknown", f"cannot map {best.get('move')!r} to one of {lead.nickname}'s move slots by id: ran")
+                return self._run_away(state, "interrupted", "move_unknown", f"cannot map {best.get('move')!r} to one of {lead.nickname}'s move slots by id")
             r = self.battle_turn({"move": slot})
             state["steps"] += r.get("steps", 0)
         return ("interrupted", "turn_limit", f"the battle went over {MAX_TURNS} turns")
+
+    def _run_away(self, state, status, reason, cause):
+        """Press RUN once. (status, reason) only when the battle really ended; a failed run (Can't escape!, Arena Trap,
+        a prompt) is interrupted/run_failed: the battle is the agent's to play, grind presses nothing more."""
+        rr = self.battle_turn({"run": True})
+        state["steps"] += rr.get("steps", 0)
+        if rr["status"] == "done" and rr["reason"] in BATTLE_END:
+            return (status, reason, f"{cause}: ran")
+        if rr["status"] == "done" and rr["reason"] == "battle_lost":
+            return ("interrupted", "battle_lost", f"{cause}; tried to run: {rr.get('hint') or 'lost'}", {"battle": rr["reason"]})
+        return ("interrupted", "run_failed", f"{cause}; tried to run: {rr.get('hint') or rr['reason']}. The battle is "
+                "still open: play it yourself (battle_turn)", {"last": rr.get("reason")})
