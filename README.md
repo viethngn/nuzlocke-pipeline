@@ -63,7 +63,7 @@ Battle tools (need the damage calc above and the battle discovery steps below):
   the target's max HP), KO text, crit worst case, hit chance and expected %. It also gives turn
   order, chance to act, stat stages (`boosts`), tracked conditions, field, end-of-turn HP and
   warnings.
-- `battle_turn(action)` takes exactly one of `{"move": 0-3}`, `{"switch": 1-5}`, `{"run": true}`,
+- `battle_turn(action)` takes exactly one of `{"move": 0-3}`, `{"switch": 0-5}`, `{"run": true}`,
   `{"advance": true}` (press through intro text to the action menu) or
   `{"evolution": "allow"|"cancel"}`. It presses through the resulting text and stops at the
   next decision: the next turn's preview, a prompt, an evolution, the party menu, an unknown
