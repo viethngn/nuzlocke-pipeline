@@ -574,3 +574,18 @@ def test_real_badge_out_of_gym_order_is_accepted_one_read_later(env):
     assert not s.of("badge")
     eng.after("walk_to", {}, {}, gap, gap, [], s)                    # two reads agree: believed
     assert [d["badge"] for _, d, _, _ in s.of("badge")] == [1]
+
+
+def test_split_slots_checks_use_the_method_of_the_call(env):
+    """separate_fishing_surf: find_encounter / grind look up the slot of their own method, not `<area>:unknown`."""
+    eng, s = make_engine(env, encounters={"separate_fishing_surf": True}), Sink()
+    assert "rule_blocked" in eng.check("grind", {}, st())                # land slot unused: grinding would waste it
+    wild(eng, s, species=10, tool="find_encounter")                      # route-101 land used
+    end(eng, s, "won")
+    msg = eng.check("find_encounter", {"method": "land"}, st())
+    assert msg and msg.startswith("rule_blocked")
+    assert eng.check("grind", {}, st()) is None                          # grind is land: its slot is used
+    assert eng.check("find_encounter", {"method": "old_rod"}, st()) is None   # the rod slot is still open
+    wild(eng, s, species=30, tool="find_encounter", args={"method": "old_rod"})
+    end(eng, s, "won")
+    assert "rule_blocked" in eng.check("find_encounter", {"method": "super_rod"}, st())

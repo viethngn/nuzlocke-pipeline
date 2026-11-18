@@ -17,6 +17,7 @@ from pipeline.nuzlocke.rules import level_cap as _level_cap
 from pipeline.nuzlocke.rules import segment_index
 from pipeline.rom.extract.story import HM_BADGE, METHOD_HM, METHOD_ROD
 
+EVENT_ONLY = "event-only: not reachable in normal play"
 METHODS = ("land", "water", "hidden", "old_rod", "good_rod", "super_rod", "rock_smash")
 
 
@@ -86,6 +87,20 @@ class Extracted:
 
 
 # -- shared helpers -------------------------------------------------------------------------------
+def _event_only(ex, aid) -> bool:
+    """areas.json marks an area reached only through an event (a ticket, a script warp) with `event: true`."""
+    return bool((ex.areas.get(aid) or {}).get("event"))
+
+
+def _label(ex, rows: list[dict], key: str) -> list[dict]:
+    """Rows in an event-only area get the note and lose any segment; they sort after the reachable ones."""
+    for r in rows:
+        if _event_only(ex, r.get(key)):
+            r.pop("segment", None)
+            r["note"] = EVENT_ONLY
+    return sorted(rows, key=lambda r: "note" in r)
+
+
 def _norm(s) -> str:
     return "".join(ch for ch in str(s).lower().replace("é", "e") if ch.isalnum())
 
@@ -274,6 +289,8 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
     out: dict = {"id": aid, "name": a["name"], "maps": a.get("maps"),
                  "first_segment": a["first_segment_reach"] if by_reach else a.get("first_segment"),
                  "segment_basis": a.get("segment_basis") if by_reach else "levels"}
+    if a.get("event"):
+        out.update(first_segment=None, segment_basis="event", note=EVENT_ONLY)
     if a.get("segment_conflict"):
         out["segment_conflict"] = a["segment_conflict"]
     if run:
@@ -298,6 +315,8 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
             info: dict = {"requires": _requirement_text(reqs) or None,
                           "available_from_segment": reach_seg if reach_seg is not None else enc.get("available_from_segment"),
                           "segment_basis": (enc.get("opens_basis") or "reach") if reach_seg is not None else "levels"}
+            if a.get("event") or enc.get("opens_basis") == "event":
+                info.update(available_from_segment=None, segment_basis="event", note=EVENT_ONLY)
             if enc.get("segment_conflict"):
                 info["segment_conflict"] = enc["segment_conflict"]
             live = run or state is not None
@@ -388,7 +407,7 @@ def species_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = N
                        if cap is None or lv <= cap]
     _put_cap(out, cap, rules, state, ex)
     out["teachable"] = ls.get("teachable_names") or []
-    out["locations"] = _locations(ex, sid)
+    out["locations"] = _label(ex, _locations(ex, sid), "area")
     out["gifts"], out["statics"] = [], []
     for aid, a in ex.areas.items():
         for key, dst in (("gifts", out["gifts"]), ("statics", out["statics"])):
@@ -396,6 +415,7 @@ def species_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = N
                 if g.get("species") in members:
                     dst.append({"area": aid, "area_name": a["name"], "species": g.get("species_name"),
                                 "level": g.get("level")})
+    out["gifts"], out["statics"] = _label(ex, out["gifts"], "area"), _label(ex, out["statics"], "area")
     if ledger is not None:
         dead = [p for p in ledger.dead if (ledger.party_mons.get(p) or {}).get("family") == root]
         out["run"] = {"family_caught": root in ledger.families_caught, "family_dead": bool(dead)}
@@ -495,6 +515,8 @@ def find_item(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
             except Exception:  # noqa: BLE001 - flags unreadable: leave it out
                 pass
         out[dst.get(s.get("type"), "gifts")].append(row)
+    for k in ("shops", "item_balls", "hidden", "gifts"):
+        out[k] = _label(ex, out[k], "area_id")
     if not any(out[k] for k in ("shops", "item_balls", "hidden", "gifts")):
         out["note"] = "no known source in the ROM data"
     if bag is not None:
