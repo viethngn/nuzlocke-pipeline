@@ -39,6 +39,8 @@ def build_party_mon(
     status: int = 0,
     friendship: int = 70,
     checksum_override: int | None = None,
+    hidden_nature_modifier: int = 0,   # expansion BoxPokemon byte 0x12 bits 3-7
+    shiny_modifier: int = 0,           # expansion BoxPokemon u16 0x1E bit 14
 ) -> bytes:
     exp_ = exp
     if layout == "vanilla":
@@ -79,8 +81,8 @@ def build_party_mon(
         struct.pack("<I", w ^ key) for w in struct.unpack("<12I", plain)
     )
     name = encode_text(nickname)[:10].ljust(10, b"\xff")
-    head = struct.pack("<II", personality, ot_id) + name + bytes([2, 2]) + bytes(7) + bytes(1)
-    head += struct.pack("<HH", checksum, 0)
+    head = struct.pack("<II", personality, ot_id) + name + bytes([2 | (hidden_nature_modifier & 31) << 3, 2]) + bytes(7) + bytes(1)
+    head += struct.pack("<HH", checksum, (shiny_modifier & 1) << 14)
     assert len(head) == 32
     tail = struct.pack("<IBBH", status, level, 0, hp) + struct.pack("<H", max_hp)
     tail += struct.pack("<5H", *stats)

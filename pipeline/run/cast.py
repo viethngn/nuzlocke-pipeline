@@ -63,7 +63,7 @@ def fold_cast(members: dict, events: list[dict], sprites: dict | None, move_name
         sp = d.get("species")
         m = members[k] = {
             "nickname": d.get("nickname"), "species": sp, "species_history": [{"species": sp, "event": ev["id"]}],
-            "nature": NATURES[d["personality"] % 25], "gender": d.get("gender"), "shiny": d.get("shiny"),
+            "nature": d.get("nature") or NATURES[d["personality"] % 25],   # older logs carry no nature "gender": d.get("gender"), "shiny": d.get("shiny"),
             "met": {"area": ev.get("map_name") or d.get("area_id"), "level": d.get("level"), "ball": d.get("ball"),
                     "event": ev["id"]},
             "status": _status(ev["type"], d), "level": d.get("level"), "moves": list(d.get("moves") or []), "kos": 0,

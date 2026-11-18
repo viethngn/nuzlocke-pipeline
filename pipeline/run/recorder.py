@@ -235,8 +235,10 @@ class Recorder:
         if mon is None:
             return {**data, "gender": None, "shiny": None, "unknown": [*data.get("unknown", []), "gender", "shiny"]}
         out = {**data, "shiny": getattr(mon, "shiny", None)}
+        from pipeline.battle.state import NATURES, _gender
+        if isinstance(getattr(mon, "nature", None), int):   # the effective nature (a Mint's), not personality % 25
+            out["nature"] = NATURES[mon.nature % 25]
         try:
-            from pipeline.battle.state import _gender
             out["gender"] = _gender(mon.personality, self.tables.species(mon.species).gender_ratio)
         except Exception:  # noqa: BLE001
             out["gender"], out["unknown"] = None, [*data.get("unknown", []), "gender"]
