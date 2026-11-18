@@ -4,7 +4,9 @@ Runs only through ``nuz discover <rom> --only learn_move``, live, at the first r
 prompt ("Delete a move to make room for X?"). In order:
   1. Reads the controller function while the prompt is up and records it as
      ``battle_signatures["yes_no"]`` (D-057). Nothing is pressed before that.
-  2. Presses A (Yes) once, finds the forget screen's callback2 -> ``mode_signatures["move_forget"]``.
+  Nothing is pressed unless the screen backs the text (both buffers keep stale strings): the battle prompt needs
+  callback2 == battle and the yes/no controller; the field one needs a two-option sMenu open with the cursor on YES.
+  2. Presses A (Yes) once (battle: Up first, as its cursor is not a known symbol), finds the forget screen's callback2 -> ``mode_signatures["move_forget"]``.
   3. Presses Down/Up (two cycles) to find the cursor byte -> symbol ``gMoveForgetCursor``. The cursor
      lives in the summary screen's heap struct, so its address is only a candidate until it has
      followed the presses twice; `learn_move` re-checks it before every A.
@@ -44,27 +46,60 @@ def step_learn_move(c: EmuClient, ask: Ask, out: Found) -> bool:
         "(4 moves known), a battle's 'Give a nickname to the captured X?', or the field's 'Should a move be deleted and "
         "replaced with X?' (a TM or Rare Candy on a Pokémon with 4 moves)")
     shown = flat(decode_text(c.read(text.addr, 0x100)))
-    var = out.symbols.get("gStringVar4")
-    shown_var = flat(decode_text(c.read(var.addr, 0x100))) if var is not None else ""
-    field = "should a move be deleted" in shown_var and "delete a move" not in shown
-    if not field and "delete a move" not in shown:
-        if "give a nickname" in shown:
-            return _yes_no_only(c, out, ctrl, shown)
+    shown_var = _var_text(c, out)
+    cb = _u32(c, gm.addr + 4)
+    # both text buffers keep their last string after the prompt closes: the text alone never earns a press
+    if "should a move be deleted" in shown_var and "delete a move" not in shown:
+        if cb in (over, bat) or _field_yes_no(c, out) != 0:
+            out.pending["learn_move"] = (f"field text {shown_var[:50]!r} but no YES/NO menu with the cursor on YES is open "
+                                         f"off the overworld (callback2 0x{cb:08X}); stale text? pressed nothing")
+            return False
+        return _forget_screen(c, out, gm, over, bat, field=True)
+    if "delete a move" not in shown and "give a nickname" not in shown:
         out.pending["learn_move"] = (f"no learn-move or nickname prompt is showing (battle text {shown[:50]!r}, field text "
                                      f"{shown_var[:50]!r}); pressed nothing")
         return False
-    if field:
-        return _forget_screen(c, out, gm, over, bat, field=True)
-    cb2 = gm.addr + 4
+    if cb != bat:
+        out.pending["learn_move"] = (f"battle text {shown[:50]!r} but callback2 0x{cb:08X} is not the battle's: stale text; "
+                                     "pressed nothing")
+        return False
+    yes_no = _record_yes_no(c, out, ctrl)
+    if yes_no is None or "delete a move" not in shown:
+        return yes_no is not None                                   # the nickname prompt stays unanswered
+    _tap(c, "Up", 40)            # the battle YES/NO cursor is not a discovered symbol: Up puts it on YES and never answers
+    if _u32(c, ctrl.addr) != yes_no or _u32(c, gm.addr + 4) != bat:
+        out.pending["learn_move"] = "the YES/NO controller left after Up: not the prompt; nothing more pressed"
+        return False
+    return _forget_screen(c, out, gm, over, bat, field=False)
+
+
+def _field_yes_no(c: EmuClient, out: Found) -> int | None:
+    """The cursor (0 = YES) of an open two-option sMenu, or None when none is open or it cannot be read."""
+    from pipeline.rom.discover.field_menus import read_smenu, window_open
+    sm = out.symbols.get("sMenu")
+    if sm is None:
+        return None
+    m = read_smenu(c, sm.addr)
+    return m["cursor"] if m["max"] - m["min"] == 1 and window_open(c, out, m["window"]) else None
+
+
+def _record_yes_no(c: EmuClient, out: Found, ctrl) -> int | None:
+    """Record the running controller as ``battle_signatures.yes_no``. A verified value that differs is kept, never replaced
+    on this weaker evidence: the conflict goes to pending."""
     yes_no = _u32(c, ctrl.addr)
-    taken = set(out.battle_signatures.values()) - {out.battle_signatures.get("yes_no")}
+    old = out.battle_signatures.get("yes_no")
+    taken = set(out.battle_signatures.values()) - {old}
     if not _is_rom(yes_no) or not yes_no & 1 or yes_no in taken:
         out.pending["yes_no"] = (f"controller 0x{yes_no:08X} is not a Thumb function pointer distinct from "
                                  "the menu signatures; pressed nothing")
-        return False
+        return None
+    if old is not None and old != yes_no:
+        out.pending["yes_no"] = (f"conflict: kept the recorded yes_no 0x{old:08X}; this prompt's controller reads "
+                                 f"0x{yes_no:08X}; pressed nothing")
+        return None
     out.pending.pop("yes_no", None)
     out.battle_signatures["yes_no"] = yes_no                       # recorded before any press (D-057)
-    return _forget_screen(c, out, gm, over, bat, field=False)
+    return yes_no
 
 
 def _ladder(c: EmuClient) -> list[int]:
@@ -98,19 +133,9 @@ def _ladder(c: EmuClient) -> list[int]:
     return out
 
 
-def _yes_no_only(c: EmuClient, out: Found, ctrl, shown: str) -> bool:
-    """A battle yes/no (the nickname question) is up: record its controller as ``battle_signatures.yes_no`` and press
-    nothing (the prompt stays unanswered). The Delete-a-move question is the same kind of yes/no in the same battle
-    menu code; the learn_move tool still checks the screen text before every press."""
-    yes_no = _u32(c, ctrl.addr)
-    taken = set(out.battle_signatures.values()) - {out.battle_signatures.get("yes_no")}
-    if not _is_rom(yes_no) or not yes_no & 1 or yes_no in taken:
-        out.pending["yes_no"] = (f"controller 0x{yes_no:08X} is not a Thumb function pointer distinct from "
-                                 "the menu signatures; pressed nothing")
-        return False
-    out.pending.pop("yes_no", None)
-    out.battle_signatures["yes_no"] = yes_no
-    return True
+def _var_text(c: EmuClient, out: Found) -> str:
+    var = out.symbols.get("gStringVar4")
+    return flat(decode_text(c.read(var.addr, 0x100))) if var is not None else ""
 
 
 def _forget_screen(c: EmuClient, out: Found, gm, over, bat, *, field: bool) -> bool:
@@ -125,8 +150,12 @@ def _forget_screen(c: EmuClient, out: Found, gm, over, bat, *, field: bool) -> b
             forget = v
             break
         if field and not pressed:
-            pressed = True                                         # the field says "Which move should be forgotten?" (a ROM
-            _tap(c, "A", 90)                                       # string, not in gStringVar4) and waits for A: once
+            if "stop" in _var_text(c, out):                        # NO was answered: "Stop trying to teach X?" (YES = give up)
+                out.pending["move_forget"] = "'Stop trying to teach' came up after the first A; nothing more pressed"
+                return False
+            if _field_yes_no(c, out) is None:                      # the YES/NO closed: "Which move should be forgotten?" (a
+                pressed = True                                     # ROM string, not in gStringVar4) waits for A: once
+                _tap(c, "A", 90)
         c.advance(UI_WAIT)
     if forget is None:
         out.pending["move_forget"] = "callback2 did not leave the prompt's screen after Yes; nothing more pressed"
