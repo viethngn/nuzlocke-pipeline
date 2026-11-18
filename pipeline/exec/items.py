@@ -42,6 +42,7 @@ class ItemsMixin:
 
     _items_cache: dict | None = None
     _menus_cache: MenuDriver | None = None
+    _learn_allow_evo: bool = True       # the allow_evolution of the use_item whose learn question is open
 
     @property
     def menus(self) -> MenuDriver:
@@ -78,6 +79,7 @@ class ItemsMixin:
             out.update(kw)
             return out
 
+        self._learn_allow_evo = True            # a new goal: no use_item's learn question is being answered
         try:
             d.check()
             if self._state().mode != "overworld":
@@ -416,6 +418,8 @@ class ItemsMixin:
             now = self._at(self._state().party, slot - 1, mon.personality) or mon
             if hand:
                 handoff.append(hand)
+                if hand[0] == "learn_move":
+                    self._learn_allow_evo = allow_evolution   # learn_move answers it and plays what follows
             if not hand and not self._changed(before, now) and self._bag_qty(rec) >= qty0:
                 return res("failed", "no_effect", self._state(), f"the game's response: {text!r} (the item was not used up)")
             ev = self._use_events(before, now, slot, tm, name)
@@ -481,11 +485,13 @@ class ItemsMixin:
             """Close the menus, then read ``learned()`` (the move diff): the game writes the move only after the
             "1, 2, and... Poof!" pages on the party menu are pressed (party_menu.c Task_PartyMenuReplaceMove), and
             closing the menus is what presses them. A Rare Candy's learn can go on into its evolution (party_menu.c
-            Task_TryLearningNextMove -> PartyMenuTryEvolution): let it through like use_item does (allow_evolution's
-            default; learn_move has no such input) and hand its learn-move question to the battle actor."""
+            Task_TryLearningNextMove -> PartyMenuTryEvolution): it follows the allow_evolution of the use_item that
+            raised the question (kept for a further level-up question) and hands its learn-move question to the
+            battle actor."""
             who = lambda: next((e["personality"] for e in evolutions()), -1)   # noqa: E731
+            allow, notes = self._learn_allow_evo, []
             try:
-                hand, extra, steps = self._scenes_handed(d, True, [], who)
+                hand, extra, steps = self._scenes_handed(d, allow, notes, who)
             except MenuError as e:
                 got = learned()
                 return res("failed", "not_closed", f"{what}, but the menus did not close: {e.hint}",
@@ -496,7 +502,9 @@ class ItemsMixin:
                                                                   "the menus, but no party Pokémon's moves changed: check `team`")
             else:
                 status, reason = ("interrupted", hand[0]) if hand else ("done", reason)
-            out = res(status, reason, new_events=got.pop("new_events") + evolutions(), **{"hint": what, **got, **extra})
+            self._learn_allow_evo = allow if hand and hand[0] == "learn_move" else True
+            out = res(status, reason, new_events=got.pop("new_events") + evolutions(), notes=notes,
+                      **{"hint": what, **got, **extra})
             out["steps"] += steps
             return out
 
