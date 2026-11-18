@@ -123,6 +123,7 @@ class MartGame:
                 self.screen, self.sub, self.pos = "list", "browse", 0
             elif self.cur == 1:
                 self.screen, self.sub, self.pocket, self.pos = "bag", "browse", 1, 0
+                self.bag[1] = dict(sorted(self.bag.get(1, {}).items()))   # pocket 1 stands in for a sorted pocket
             else:
                 self.screen = "over"
 
@@ -304,6 +305,14 @@ def test_sell_happy_path_checks_the_offer_and_the_bag():
     r = make_exec(g).sell("Poké Ball", 2)
     assert r["status"] == "done" and r["reason"] == "sold" and g.money == 1100 and g.bag[1][1] == 3
     assert r["mart_event"]["type"] == "sold" and r["mart_event"]["total"] == 100 and r["qty_in_bag"] == {"before": 5, "after": 3}
+    clean(g)
+
+
+def test_sell_reads_the_row_after_the_bag_sorts_the_pocket(monkeypatch):
+    monkeypatch.setitem(ITEMS, 2, {**ITEMS[2], "price": 200})  # same price: the offer alone cannot tell them apart
+    g = MartGame(money=1000, bag={1: {2: 1, 1: 1}})           # RAM order [Great Ball, Poké Ball]; SELL opens it sorted
+    r = make_exec(g).sell("Great Ball", 1)
+    assert r["status"] == "done" and g.bag[1] == {1: 1} and g.money == 1050
     clean(g)
 
 

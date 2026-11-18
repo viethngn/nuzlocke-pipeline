@@ -20,6 +20,8 @@ ITEMS = {
     211: {"id": 211, "name": "Fire Stone", "pocket": "Items", "field_use": 1, "importance": 0},
     114: {"id": 114, "name": "Repel", "pocket": "Items", "field_use": 4, "importance": 0},
     289: {"id": 289, "name": "TM01", "pocket": "TM/HM", "field_use": 1, "importance": 0},
+    293: {"id": 293, "name": "TM05", "pocket": "TM/HM", "field_use": 1, "importance": 0, "move": 5, "tm_move_name": "Roar"},
+    298: {"id": 298, "name": "TM10", "pocket": "TM/HM", "field_use": 1, "importance": 0, "move": 10, "tm_move_name": "Hidden Power"},
     49: {"id": 49, "name": "Ether", "pocket": "Items", "field_use": 5, "importance": 0},
     33: {"id": 33, "name": "Revive", "pocket": "Items", "field_use": 1, "importance": 0},
     9: {"id": 9, "name": "Orange Mail", "pocket": "Items", "importance": 0},
@@ -144,8 +146,8 @@ class UseGame(Game):
             elif it == "Fire Stone":
                 self.screen, self.evo_t, self.evo_species, self.msg = "evo", 0, 256, "M0 is evolving!"
                 return
-            elif it == "TM01":
-                m["moves"][1] = 7
+            elif ITEMS[self.item]["pocket"] == "TM/HM":
+                m["moves"][1] = ITEMS[self.item].get("move", 7)
                 self.msg = "M0 learned Fire Punch!"
             elif it == "Ether":
                 self.step_pp, self.pp_cursor = True, 0
@@ -239,6 +241,30 @@ def test_tm_teach_event_and_learn_prompt_handover():
     r2 = make_exec(g2).use_item("Rare Candy", 1)
     assert r2["status"] == "interrupted" and r2["reason"] == "learn_move" and "delete a move" in r2["prompt"]["text"].lower()
     assert [k for k, s in g2.log[n:]][-1] == "A" and g2.screen == "puse"      # nothing pressed after the prompt appeared
+
+
+def test_tm_row_is_read_after_the_bag_sorts_the_pocket():
+    g = UseGame(bag={0: [], 1: [298, 293]})                 # RAM order [TM10, TM05]; the bag opens sorted [TM05, TM10]
+    r = make_exec(g).use_item("TM05", 1)
+    assert r["status"] == "done" and g.party[0]["moves"][1] == 5 and g.bag[1] == [298] and g.bad == []
+
+
+def test_tm_question_naming_another_move_is_refused_without_yes():
+    taps = []
+    d = NS(screen=lambda: "bag", message=lambda: "teach hidden power to a pokémon?", yes_no=lambda: True,
+           sel_cursor=lambda: 0, tap=lambda k, n: taps.append(k), c=NS(advance=lambda n: 0))
+    ex = make_exec(UseGame())
+    try:
+        ex._tm_prompts(d, ITEMS[293])
+        raise AssertionError("no refusal")
+    except tm.MenuError as e:
+        assert e.reason == "menu_desync"
+    assert taps == ["B"]
+    taps.clear()
+    d.message = lambda: "teach roar to a pokémon?"
+    d.screen = iter(["bag", "party_menu"]).__next__
+    ex._tm_prompts(d, ITEMS[293])
+    assert taps == ["A"]
 
 
 def test_evolution_is_advanced_and_logged_never_cancelled():
