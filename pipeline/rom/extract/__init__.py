@@ -92,12 +92,15 @@ def plan(only: list[str] | None) -> list[str]:
     """Steps to run, in ORDER, including the dependencies of the ones asked for."""
     known = [n for n in ORDER if n in STEPS] + [n for n in STEPS if n not in ORDER]
     wanted = set(known if not only else only)
-    stack = list(wanted)
-    while stack:
-        for d in STEPS[stack.pop()].deps:
-            if d not in wanted:
-                wanted.add(d)
-                stack.append(d)
+    for _ in range(2):  # second pass: story (possibly pulled in as a dep) rewrites areas.json, so reach re-adds its fields
+        stack = list(wanted)
+        while stack:
+            for d in STEPS[stack.pop()].deps:
+                if d not in wanted:
+                    wanted.add(d)
+                    stack.append(d)
+        if "story" in wanted and "reach" in STEPS:
+            wanted.add("reach")
     return [n for n in known if n in wanted]
 
 

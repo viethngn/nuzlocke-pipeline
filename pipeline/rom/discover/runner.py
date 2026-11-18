@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import types
 from pathlib import Path
@@ -184,7 +185,7 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
     return out
 
 
-def discover(rom_id: str, layout: str = "expansion", ask: Ask = input,
+def discover(rom_id: str, layout: str | None = None, ask: Ask = input,
              client: EmuClient | None = None, rom_path: Path | None = None,
              only: set[str] | None = None, out: Found | None = None) -> Profile:
     from pipeline.launch.launch import find_rom
@@ -206,7 +207,7 @@ def discover(rom_id: str, layout: str = "expansion", ask: Ask = input,
             raise ProfileError(f"--only needs an existing profile for {rom_id}")
         out.symbols = dict(existing.symbols)
         out.mode_signatures = dict(existing.mode_signatures)
-        out.layouts = dict(existing.layouts)
+        out.layouts = copy.deepcopy(existing.layouts)  # steps edit nested dicts; the merge needs the old ones intact
         out.battle_signatures = dict(existing.battle_signatures)
         if "objects" in only and "position" not in only:
             st = read_state(c, existing)
@@ -220,17 +221,32 @@ def discover(rom_id: str, layout: str = "expansion", ask: Ask = input,
     queue_files = sorted(rom_dir(rom_id).glob("runs/*/discovery_queue.jsonl"))
     sig_path = rom_dir(rom_id) / "flag_signature.json"
     flag_signature = json.loads(sig_path.read_text()) if sig_path.exists() else None
-    found = run_discovery(c, ask, layout, out, rom_path=rom_path, only=only, pos=pos,
-                          tables=tables, queue_files=queue_files, flag_signature=flag_signature, items=items,
-                          progress=Progress(rom_dir(rom_id) / "discovery.json", rom_id))
-    new = Profile(
-        rom_id=rom_id, sha1=info.sha1, base="pokeemerald-expansion", layout=layout,
-        symbols=found.symbols, mode_signatures=found.mode_signatures,
-        layouts=found.layouts, battle_signatures=found.battle_signatures,
-        mechanics=found.mechanics, fingerprint=make_fingerprint(rom_path), verified=False,
-    )
-    keep = only is not None and only <= {"map", "objects"}
-    merged = merge_profile(existing, new, keep_verified=keep)
-    save_profile(merged)
-    (rom_dir(rom_id) / "profile_report.md").write_text(render_report(merged))
+    layout = layout or (existing.layout if existing else "expansion")
+
+    def save(found: Found) -> Profile:
+        new = Profile(
+            rom_id=rom_id, sha1=info.sha1, base=existing.base if existing else "pokeemerald-expansion",
+            layout=layout, symbols=found.symbols, mode_signatures=found.mode_signatures,
+            layouts=found.layouts, battle_signatures=found.battle_signatures,
+            mechanics=found.mechanics, fingerprint=make_fingerprint(rom_path), verified=False,
+        )
+        merged = merge_profile(existing, new, keep_verified=True)
+        # `verified` is hand-set after review and covers the discovered data: a run that changed any of it
+        # (or a first run) leaves it for the user to confirm again; a run that found the same keeps it.
+        if existing is not None and merged.verified and any(
+                getattr(merged, k) != getattr(existing, k)
+                for k in ("symbols", "mode_signatures", "layouts", "battle_signatures", "mechanics")):
+            merged.verified = False
+        save_profile(merged)
+        (rom_dir(rom_id) / "profile_report.md").write_text(render_report(merged))
+        return merged
+
+    try:
+        found = run_discovery(c, ask, layout, out, rom_path=rom_path, only=only, pos=pos,
+                              tables=tables, queue_files=queue_files, flag_signature=flag_signature, items=items,
+                              progress=Progress(rom_dir(rom_id) / "discovery.json", rom_id))
+    except BaseException:  # keep what the earlier steps found (the user did them in the game), then re-raise
+        save(out)
+        raise
+    merged = save(found)
     return merged
