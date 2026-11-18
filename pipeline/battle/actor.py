@@ -605,7 +605,6 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
             return
         if raw.lower().startswith("what will"):      # the menu prompt is not battle news
             self._last_page = raw
-            self.hits.turn_boundary()
             return
         if raw == self._last_page:                    # a later call re-reads a page already observed (a retry after
             call.lines.append(raw)                    # a bridge error, a stale prompt): shown again, logged once

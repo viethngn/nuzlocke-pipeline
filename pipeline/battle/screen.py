@@ -10,12 +10,12 @@ from __future__ import annotations
 import struct
 from dataclasses import dataclass
 
-from pipeline.battle.state import BATTLE_TYPE_TRAINER, PROMPT_PATTERNS, TEXT_BYTES
-
-BATTLE_TYPE_DOUBLE = 1 << 0
+from pipeline.battle.state import BATTLE_TYPE_TRAINER, TEXT_BYTES
 from pipeline.emu.client import EmuClient
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.profile import Profile, require
+
+BATTLE_TYPE_DOUBLE = 1 << 0
 
 STABLE_FRAMES = 30
 STABLE_STEP = 5
@@ -36,6 +36,8 @@ def flat(text: str) -> str:
     return " ".join(text.lower().split())
 
 
+# Battle prompt texts (vanilla/expansion battle strings), matched on flat text. They are the only prompt test: the
+# yes_no controller signature idles on text pages too.
 PROMPT_KINDS = (("delete a move", "learn_move"), ("make room for", "learn_move"),
                 ("stop learning", "stop_learning"), ("use next pok", "use_next"),
                 ("change pok", "shift"), ("give a nickname", "nickname"),
@@ -105,7 +107,7 @@ def read_screen(c: EmuClient, p: Profile) -> Screen:
             phase = "action_menu"
         elif ctrl0 == sigs.get("move_menu"):
             phase = "move_menu"
-        elif any(pat in t for pat in PROMPT_PATTERNS) or (t.endswith("?") and not t.startswith("what will")):
+        elif any(pat in t for pat, _ in PROMPT_KINDS) or (t.endswith("?") and not t.startswith("what will")):
             # a question is never answered by a blind A: unknown yes/no boxes stop the loop too. The text alone
             # decides: the yes/no controller signature is the idle function between text pages too.
             phase = "prompt"

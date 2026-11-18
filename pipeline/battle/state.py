@@ -10,10 +10,6 @@ from pipeline.rom.charmap import decode_text
 from pipeline.rom.profile import Profile, require
 from pipeline.rom.tables import CATEGORIES, TYPE_NAMES, RomTables
 
-# Battle prompt texts (vanilla/expansion battle strings), matched case-insensitively on text with newlines as
-# spaces. They are the only prompt test: the yes_no controller signature idles on text pages too.
-PROMPT_PATTERNS = ("delete a move", "make room for", "stop learning", "use next pok",
-                   "change pok", "give a nickname", "nickname to the")
 TEXT_BYTES = 0x100
 BATTLE_TYPE_TRAINER = 1 << 3
 
