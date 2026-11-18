@@ -7,7 +7,7 @@ from pipeline.exec.field import FieldMixin
 from pipeline.exec.fishing import FishingMixin
 from pipeline.exec.grind import GrindMixin
 from pipeline.exec.items import ItemsMixin
-from pipeline.exec.navigator import plan_path
+from pipeline.exec.navigator import DELTA, plan_path
 from pipeline.exec.mart import MartMixin
 from pipeline.exec.naming import NamingMixin
 from pipeline.exec.pc import PcMixin
@@ -19,7 +19,6 @@ from pipeline.world import behaviors as B
 from pipeline.world.rom_image import RomImage
 from pipeline.world.world import World, WorldCache
 
-DELTA = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
 ARROW_TO_KEY = {"north": "up", "south": "down", "east": "right", "west": "left"}
 CHUNK = 10
 MAP_SETTLE_FRAMES = 180
