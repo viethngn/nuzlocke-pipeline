@@ -628,7 +628,7 @@ class RulesEngine:
             if led.key(m) in have or led.key(m) in led.party_mons or (only is not None and m.species not in only):
                 continue
             fam = self.families.get(m.species, m.species)
-            key = None if area is None else (f"{area}:static" if self.rules.separate_fishing_surf else area)
+            key = None if area is None else self.area_key(map_, "static")
             if starter:
                 counts, why = False, "starter"
                 starter = False
@@ -636,7 +636,7 @@ class RulesEngine:
                 counts, why = False, "static_and_gift_count is off"
             elif area is None:
                 counts, why = False, "no area"
-            elif key in led.areas_used:
+            elif self._slot_used(map_, "static"):
                 counts, why = False, "area already used"
             else:
                 counts, why = True, "gift uses the area's encounter"

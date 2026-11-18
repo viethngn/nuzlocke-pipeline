@@ -197,6 +197,17 @@ def test_gift_in_used_area_and_rule_off(env):
     assert s2.of("gift")[0][1]["counts"] is False
 
 
+def test_gift_after_an_unknown_method_encounter_does_not_count(env):
+    """separate_fishing_surf: a used `<area>:unknown` blocks every slot of the area, the gift's static slot too (D-133)."""
+    eng, s = make_engine(env, encounters={"separate_fishing_surf": True}), Sink()
+    wild(eng, s, species=10, tool="use_item", args={})
+    assert s.of("encounter")[0][1]["area_key"].endswith(":unknown")
+    end(eng, s, "won")
+    eng.after("interact", {}, {}, st(party=PARTY), st(party=PARTY + [mon(2, 10)]), [], s)
+    g = s.of("gift")[0][1]
+    assert g["counts"] is False and g["why"] == "area already used"
+
+
 def test_static_in_used_area(env):
     eng, s = make_engine(env), Sink()
     wild(eng, s)
