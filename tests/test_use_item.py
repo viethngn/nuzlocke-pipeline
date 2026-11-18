@@ -544,6 +544,27 @@ def test_rare_candy_learn_then_evolution_is_played_and_logged(monkeypatch):
             {"type": "move_learned", "move": 7, "slot": 1, "personality": 0x1000, "forgot": 33}] if forget == 0 else [])
 
 
+def test_rare_candy_learn_follows_use_items_allow_evolution(monkeypatch):
+    # learn_move answers the question use_item(allow_evolution=False) raised: the evolution after it is stopped too
+    for allow in (False, True):
+        g = candy_evo_game()
+        g.stoppable = True                                  # a Rare Candy's scene can be stopped
+        ex = make_exec(g)
+        assert ex.use_item("Rare Candy", 1, allow_evolution=allow)["reason"] == "learn_move"
+        r = _mcp(monkeypatch, g, ex).learn_move(0, "x")
+        assert r["status"] == "done" and r["reason"] == "replaced" and g.screen == "over" and g.bad == [], r
+        assert [e["type"] for e in r["new_events"]] == (["move_learned"] if not allow else ["move_learned", "evolution"]), r
+        assert g.party[0]["species"] == (255 if not allow else 256)
+        assert r["notes"] == (["evolution cancelled (allow_evolution=False)"] if not allow else [])
+        assert ex._learn_allow_evo is True                  # consumed by the learn it was for
+    # a stale False (its question was left some other way) does not rule a later TM's learn
+    g = UseGame(bag={0: [], 1: [289]})
+    g.learn = True
+    ex = make_exec(g)
+    ex._learn_allow_evo = False
+    assert ex.use_item("TM01", 1)["reason"] == "learn_move" and ex._learn_allow_evo is True
+
+
 def test_rare_candy_learn_then_evolution_that_learns_hands_its_question_to_learn_move(monkeypatch):
     seen = []
     g = candy_evo_game(evo_learn=True)
