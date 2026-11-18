@@ -52,6 +52,24 @@ def test_cast_shedinja_copy_gets_its_own_member():
     assert shed["nature"] == nin["nature"]
 
 
+def test_cast_shedinja_faint_and_ko_key_by_species_id():
+    log = [ev(1, "gift", {"species": 22, "personality": 7, "level": 20}),
+           ev(2, "gift", {"species": 21, "personality": 7, "level": 20}),
+           ev(3, "ko", {"personality": 9, "attacker": {"personality": 7, "species": "Shedinja", "species_id": 21},
+                        "target": {"personality": 9}}),
+           ev(4, "faint", {"personality": 7, "target": {"personality": 7, "species_id": 21}}),
+           ev(5, "death", {"personality": 7, "species": 21, "cause": "x"})]
+    mem = build_cast(log, None, shed=frozenset({21}))["members"]
+    nin, shed = mem["00000007"], next(v for k, v in mem.items() if k != "00000007")
+    assert [x["kind"] for x in nin["moments"]] == ["gift"] and nin["kos"] == 0 and nin["status"] == "party"
+    assert [x["kind"] for x in shed["moments"]] == ["gift", "ko", "faint", "death"] and shed["kos"] == 1
+    # an old-style faint/ko with no species_id still folds to the personality's first member
+    old = build_cast(log[:2] + [ev(6, "faint", {"personality": 7, "target": {"personality": 7}}),
+                                ev(7, "ko", {"attacker": {"personality": 7}, "target": {}})],
+                     None, shed=frozenset({21}))["members"]["00000007"]
+    assert [x["kind"] for x in old["moments"]] == ["gift", "faint", "ko"]
+
+
 def test_write_cast_atomic(tmp_path):
     p = write_cast(tmp_path, [ev(1, "catch", {"species": 1, "personality": 1})], None)
     assert json.loads(p.read_text())["members"] and p.name == "cast.json"
