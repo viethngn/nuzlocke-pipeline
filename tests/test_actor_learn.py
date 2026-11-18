@@ -2,7 +2,7 @@
 import pipeline.battle.actor as actor_mod
 from pipeline.battle.actor import BattleActor
 from tests.helpers.fake_battle import CB2, FakeBattle, FakeTables, act, bmon, make_profile, move_menu, text
-from tests.test_actor import FADE, NAMES, OVER, PARTY4, FOUR, full_moveset_nodes, mk, simple_turn, tables
+from tests.test_actor import FADE, NAMES, OVER, PARTY4, FOUR, full_moveset_nodes, mk, simple_turn, tables, win_nodes
 
 KNOWN = ("over", "battle", "forget")
 
@@ -375,3 +375,26 @@ def test_learn_move_refused_while_the_forget_screen_is_open():
     r = a.learn_move(2, "x")
     assert r["status"] == "failed" and r["reason"] == "not_my_turn", r
     assert len(f.presses) == n0
+
+
+def test_learn_move_inside_the_evolution_scene_names_the_evolving_mon(monkeypatch):
+    # "is trying to learn" is overwritten before the stop and the decision call logs nothing: the scene's mon is used,
+    # not "the only 4-move mon" (here there are two)
+    seen = []
+    monkeypatch.setattr(actor_mod, "move_learn_packet",
+                        lambda mon, mid, tb, rules=None, **kw: seen.append(mon.nickname) or {"packet": "L"})
+    n = win_nodes("evo")
+    n["evo"] = {"cb2": "evo", "vartext": "What?\nHOTWINGS is evolving!", "on": {"A": "evo2"}}
+    n["evo2"] = {"cb2": "evo", "vartext": "HOTWINGS evolved into Sp256!", "on": {"A": "evo3"}}
+    n["evo3"] = {"cb2": "evo", "vartext": "Delete a move to make\nroom for Ember?", "on": {"A": "forget"}}
+    n["forget"] = {"cb2": "forget", "cursor": {"name": "forget", "kind": "list", "max": 4}, "on": {"A": "evo4"}}
+    n["evo4"] = {"cb2": "evo", "vartext": "HOTWINGS learned\nEmber!", "on": {"A": "fade"}}
+    n["fade"], n["over"] = FADE, OVER
+    party = [PARTY4[0], dict(PARTY4[1], moves=(33, 45, 10, 99), pp=(1, 1, 1, 1), hp=20)]
+    f, a = mk(n, party=party, known=KNOWN, yes_no=True, forget_cursor=True)
+    assert a.battle_turn({"move": 0})["reason"] == "evolution"
+    r = a.battle_turn({"evolution": "allow"})
+    assert r["prompt_kind"] == "learn_move" and r["packet"] == {"packet": "L"} and seen == ["HOTWINGS"], r
+    r = a.learn_move(3, "x")
+    ml = [e for e in r["new_events"] if e["type"] == "move_learned"]
+    assert [(e["mon"], e["forgot"]) for e in ml] == [("HOTWINGS", "Vine Whip")], r
