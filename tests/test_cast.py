@@ -38,6 +38,20 @@ def test_cast_follows_evolution():
     assert build_cast(log, SPR)["members"]["00000001"]["sprites"]["front"] is None  # id 2 not in the fake manifest
 
 
+def test_cast_shedinja_copy_gets_its_own_member():
+    log = [ev(1, "gift", {"species": 20, "personality": 7, "nickname": "Bug", "level": 5}),
+           ev(2, "evolution", {"decision": "allow", "from": "Nincada", "to": "Ninjask", "to_species": 22, "personality": 7}),
+           ev(3, "gift", {"species": 21, "personality": 7, "nickname": "SHEDINJA", "level": 20}),
+           ev(4, "nickname", {"personality": 7, "name": "Husk", "species": 21}),
+           ev(5, "death", {"personality": 7, "species": 21, "cause": "x"})]
+    mem = build_cast(log, None, shed=frozenset({21}))["members"]
+    assert len(mem) == 2
+    nin, shed = mem["00000007"], next(v for k, v in mem.items() if k != "00000007")
+    assert nin["species"] == 22 and nin["nickname"] == "Bug" and nin["status"] == "party"
+    assert shed["species"] == 21 and shed["nickname"] == "Husk" and shed["status"] == "dead"
+    assert shed["nature"] == nin["nature"]
+
+
 def test_write_cast_atomic(tmp_path):
     p = write_cast(tmp_path, [ev(1, "catch", {"species": 1, "personality": 1})], None)
     assert json.loads(p.read_text())["members"] and p.name == "cast.json"

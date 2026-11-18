@@ -21,8 +21,10 @@ def _species():
         "1": sp("Bulbasaur", 1, [{"method": 4, "param": 16, "target": 2}]),
         "2": sp("Ivysaur", 1),
         "10": sp("Pidgey", 10),
-        "20": sp("Nincada", 20, [{"method": EVO_LEVEL_SHEDINJA, "param": 20, "target": 21}]),
+        "20": sp("Nincada", 20, [{"method": 13, "param": 20, "target": 22},
+                                 {"method": EVO_LEVEL_SHEDINJA, "param": 20, "target": 21}]),
         "21": sp("Shedinja", 20),
+        "22": sp("Ninjask", 20),
         "30": sp("Rattata", 30),
     }
 
@@ -212,6 +214,43 @@ def test_shedinja_own_family(env):
     assert eng.families[21] == 21 and eng.families[20] == 20
     eng2 = make_engine(env, encounters={"shedinja": "evolve_only"})
     assert eng2.families[21] == eng2.families[20]
+
+
+def test_shedinja_copy_is_its_own_pokemon(env):
+    """CreateShedinja copies the evolving Nincada: Ninjask and Shedinja share one personality but are two Pokémon."""
+    eng, s = make_engine(env), Sink()
+    eng.after("interact", {}, {}, st(party=[]), st(party=[mon(7, 20, nick="Bug")]), [], s)       # starter Nincada
+    eng.after("interact", {}, {}, st(party=[mon(7, 20, nick="Bug")]),                          # normal evolution
+              st(party=[mon(7, 22, nick="Bug")]), [], s)
+    assert len(s.of("gift")) == 1                       # Nincada -> Ninjask keeps its identity
+    nin, shed = mon(7, 22, nick="Bug"), mon(7, 21, nick="SHEDINJA")
+    eng.after("interact", {}, {}, st(party=[nin]), st(party=[nin, shed]), [], s)
+    g = s.of("gift")[1][1]
+    assert g["species"] == 21 and g["personality"] == 7      # Shedinja's arrival is logged as a new Pokémon
+    assert len(eng.ledger.party_mons) == 2
+    dead_shed = mon(7, 21, hp=0, nick="SHEDINJA")
+    eng.after("battle_turn", {}, {}, st("battle", party=[nin, shed], enemy=[mon(9, 30)]),
+              st("battle", party=[nin, dead_shed], enemy=[mon(9, 30)]),
+              [{"id": "e000900", "type": "faint", "data": {"personality": 7}}], s)
+    d = s.of("death")
+    assert len(d) == 1 and d[0][1]["species"] == 21
+    assert not s.of("run_end")
+    assert not eng._is_dead(nin) and eng._is_dead(dead_shed)
+    assert eng.check("give_item", {"slot": 1, "item": "Potion"}, st(party=[nin, dead_shed])) is None
+    assert eng.check("use_item", {"slot": 2, "item": "Revive"}, st(party=[nin, dead_shed])) is not None
+    # a re-fold from disk gives the same answer
+    events = [{"id": f"x{i}", "type": c[0], "data": c[1]} for i, c in enumerate(s.calls)]
+    led = RunLedger.from_events(events, None, eng.families, eng.shed)
+    assert led.key(nin) not in led.dead and led.key(dead_shed) in led.dead
+
+
+def test_old_log_without_shedinja_events_still_folds(env):
+    eng = make_engine(env)
+    events = [{"id": "e1", "type": "gift", "data": {"species": 20, "personality": 7, "nickname": "Bug"}},
+              {"id": "e2", "type": "nickname", "data": {"personality": 7, "name": "Bug"}},
+              {"id": "e3", "type": "death", "data": {"personality": 7}}]
+    led = RunLedger.from_events(events, None, eng.families, eng.shed)
+    assert led.key(mon(7, 22)) in led.dead and led.party_mons[7]["nickname"] == "Bug"
 
 
 def test_death_once_per_personality(env):
