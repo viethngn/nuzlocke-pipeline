@@ -1,0 +1,706 @@
+{
+ "segments": [
+  {
+   "id": "badge-1",
+   "index": 0,
+   "kind": "badge",
+   "badge": 1,
+   "flag": 2151,
+   "cap": 15,
+   "cap_source": "computed",
+   "boss": "roxanne-265",
+   "rom_cap": 15
+  },
+  {
+   "id": "badge-2",
+   "index": 1,
+   "kind": "badge",
+   "badge": 2,
+   "flag": 2152,
+   "cap": 19,
+   "cap_source": "computed",
+   "boss": "brawly-266",
+   "rom_cap": 19
+  },
+  {
+   "id": "badge-3",
+   "index": 2,
+   "kind": "badge",
+   "badge": 3,
+   "flag": 2153,
+   "cap": 24,
+   "cap_source": "computed",
+   "boss": "wattson-267",
+   "rom_cap": 24
+  },
+  {
+   "id": "badge-4",
+   "index": 3,
+   "kind": "badge",
+   "badge": 4,
+   "flag": 2154,
+   "cap": 29,
+   "cap_source": "computed",
+   "boss": "flannery-268",
+   "rom_cap": 29
+  },
+  {
+   "id": "badge-5",
+   "index": 4,
+   "kind": "badge",
+   "badge": 5,
+   "flag": 2155,
+   "cap": 31,
+   "cap_source": "computed",
+   "boss": "norman-269",
+   "rom_cap": 31
+  },
+  {
+   "id": "badge-6",
+   "index": 5,
+   "kind": "badge",
+   "badge": 6,
+   "flag": 2156,
+   "cap": 33,
+   "cap_source": "computed",
+   "boss": "winona-270",
+   "rom_cap": 33
+  },
+  {
+   "id": "badge-7",
+   "index": 6,
+   "kind": "badge",
+   "badge": 7,
+   "flag": 2157,
+   "cap": 42,
+   "cap_source": "computed",
+   "boss": "tate-liza-271",
+   "rom_cap": 42
+  },
+  {
+   "id": "badge-8",
+   "index": 7,
+   "kind": "badge",
+   "badge": 8,
+   "flag": 2158,
+   "cap": 46,
+   "cap_source": "computed",
+   "boss": "juan-272",
+   "rom_cap": 46
+  },
+  {
+   "id": "elite-four-1",
+   "index": 8,
+   "kind": "elite_four",
+   "cap": 49,
+   "cap_source": "computed",
+   "boss": "sidney-261"
+  },
+  {
+   "id": "elite-four-2",
+   "index": 9,
+   "kind": "elite_four",
+   "cap": 51,
+   "cap_source": "computed",
+   "boss": "phoebe-262"
+  },
+  {
+   "id": "elite-four-3",
+   "index": 10,
+   "kind": "elite_four",
+   "cap": 53,
+   "cap_source": "computed",
+   "boss": "glacia-263"
+  },
+  {
+   "id": "elite-four-4",
+   "index": 11,
+   "kind": "elite_four",
+   "cap": 55,
+   "cap_source": "computed",
+   "boss": "drake-264"
+  },
+  {
+   "id": "champion",
+   "index": 12,
+   "kind": "champion",
+   "cap": 58,
+   "cap_source": "computed",
+   "boss": "wallace-335"
+  }
+ ],
+ "bosses": [
+  {
+   "id": "sidney-261",
+   "kind": "elite_four",
+   "trainer": 261,
+   "name": "Sidney",
+   "class_name": "Elite Four",
+   "maps": [
+    "16.0"
+   ],
+   "segment": "elite-four-1",
+   "cap": 49,
+   "team": [
+    {
+     "species": 262,
+     "species_name": "Mightyena",
+     "level": 46,
+     "moves": [
+      46,
+      38,
+      424,
+      242
+     ],
+     "move_names": [
+      "Roar",
+      "Double-Edge",
+      "Fire Fang",
+      "Crunch"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": null,
+     "ability_name": null,
+     "ivs": {
+      "hp": 30,
+      "atk": 30,
+      "def": 30,
+      "spe": 30,
+      "spa": 30,
+      "spd": 30
+     }
+    }
+   ]
+  },
+  {
+   "id": "phoebe-262",
+   "kind": "elite_four",
+   "trainer": 262,
+   "name": "Phoebe",
+   "class_name": "Elite Four",
+   "maps": [
+    "16.1"
+   ],
+   "segment": "elite-four-2",
+   "cap": 51,
+   "team": [
+    {
+     "species": 356,
+     "species_name": "Dusclops",
+     "level": 48,
+     "moves": [
+      325,
+      109,
+      174,
+      182
+     ],
+     "move_names": [
+      "Shadow Punch",
+      "Confuse Ray",
+      "Curse",
+      "Protect"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": null,
+     "ability_name": null,
+     "ivs": {
+      "hp": 30,
+      "atk": 30,
+      "def": 30,
+      "spe": 30,
+      "spa": 30,
+      "spd": 30
+     }
+    }
+   ]
+  },
+  {
+   "id": "glacia-263",
+   "kind": "elite_four",
+   "trainer": 263,
+   "name": "Glacia",
+   "class_name": "Elite Four",
+   "maps": [
+    "16.2"
+   ],
+   "segment": "elite-four-3",
+   "cap": 53,
+   "team": [
+    {
+     "species": 87,
+     "species_name": "Dewgong",
+     "level": 50,
+     "moves": [
+      57,
+      324,
+      258,
+      58
+     ],
+     "move_names": [
+      "Surf",
+      "Signal Beam",
+      "Hail",
+      "Ice Beam"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": null,
+     "ability_name": null,
+     "ivs": {
+      "hp": 30,
+      "atk": 30,
+      "def": 30,
+      "spe": 30,
+      "spa": 30,
+      "spd": 30
+     }
+    }
+   ]
+  },
+  {
+   "id": "drake-264",
+   "kind": "elite_four",
+   "trainer": 264,
+   "name": "Drake",
+   "class_name": "Elite Four",
+   "maps": [
+    "16.3"
+   ],
+   "segment": "elite-four-4",
+   "cap": 55,
+   "team": [
+    {
+     "species": 230,
+     "species_name": "Kingdra",
+     "level": 52,
+     "moves": [
+      56,
+      406,
+      58,
+      349
+     ],
+     "move_names": [
+      "Hydro Pump",
+      "Dragon Pulse",
+      "Ice Beam",
+      "Dragon Dance"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": null,
+     "ability_name": null,
+     "ivs": {
+      "hp": 30,
+      "atk": 30,
+      "def": 30,
+      "spe": 30,
+      "spa": 30,
+      "spd": 30
+     }
+    }
+   ]
+  },
+  {
+   "id": "roxanne-265",
+   "kind": "gym",
+   "trainer": 265,
+   "name": "Roxanne",
+   "class_name": "Leader",
+   "maps": [
+    "11.3"
+   ],
+   "segment": "badge-1",
+   "cap": 15,
+   "team": [
+    {
+     "species": 347,
+     "species_name": "Anorith",
+     "level": 12,
+     "moves": [
+      33,
+      106,
+      145,
+      479
+     ],
+     "move_names": [
+      "Tackle",
+      "Harden",
+      "Bubble",
+      "Smack Down"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": null,
+     "ability_name": null,
+     "ivs": {
+      "hp": 12,
+      "atk": 12,
+      "def": 12,
+      "spe": 12,
+      "spa": 12,
+      "spd": 12
+     }
+    }
+   ]
+  },
+  {
+   "id": "brawly-266",
+   "kind": "gym",
+   "trainer": 266,
+   "name": "Brawly",
+   "class_name": "Leader",
+   "maps": [
+    "3.3"
+   ],
+   "segment": "badge-2",
+   "cap": 19,
+   "team": [
+    {
+     "species": 296,
+     "species_name": "Makuhita",
+     "level": 16,
+     "moves": [
+      292,
+      233,
+      282,
+      339
+     ],
+     "move_names": [
+      "Arm Thrust",
+      "Vital Throw",
+      "Knock Off",
+      "Bulk Up"
+     ],
+     "computed_moves": false,
+     "item": 523,
+     "item_name": "Sitrus Berry",
+     "ability": null,
+     "ability_name": null,
+     "ivs": {
+      "hp": 12,
+      "atk": 12,
+      "def": 12,
+      "spe": 12,
+      "spa": 12,
+      "spd": 12
+     }
+    }
+   ]
+  },
+  {
+   "id": "wattson-267",
+   "kind": "gym",
+   "trainer": 267,
+   "name": "Wattson",
+   "class_name": "Leader",
+   "maps": [
+    "10.0"
+   ],
+   "segment": "badge-3",
+   "cap": 24,
+   "team": [
+    {
+     "species": 313,
+     "species_name": "Volbeat",
+     "level": 20,
+     "moves": [
+      611,
+      84,
+      294,
+      351
+     ],
+     "move_names": [
+      "Infestation",
+      "Thunder Shock",
+      "Tail Glow",
+      "Shock Wave"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": null,
+     "ability_name": null,
+     "ivs": {
+      "hp": 24,
+      "atk": 24,
+      "def": 24,
+      "spe": 24,
+      "spa": 24,
+      "spd": 24
+     }
+    }
+   ]
+  },
+  {
+   "id": "flannery-268",
+   "kind": "gym",
+   "trainer": 268,
+   "name": "Flannery",
+   "class_name": "Leader",
+   "maps": [
+    "4.1"
+   ],
+   "segment": "badge-4",
+   "cap": 29,
+   "team": [
+    {
+     "species": 218,
+     "species_name": "Slugma",
+     "level": 24,
+     "moves": [
+      315,
+      123,
+      113,
+      241
+     ],
+     "move_names": [
+      "Overheat",
+      "Smog",
+      "Light Screen",
+      "Sunny Day"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": null,
+     "ability_name": null,
+     "ivs": {
+      "hp": 24,
+      "atk": 24,
+      "def": 24,
+      "spe": 24,
+      "spa": 24,
+      "spd": 24
+     }
+    }
+   ]
+  },
+  {
+   "id": "norman-269",
+   "kind": "gym",
+   "trainer": 269,
+   "name": "Norman",
+   "class_name": "Leader",
+   "maps": [
+    "8.1"
+   ],
+   "segment": "badge-5",
+   "cap": 31,
+   "team": [
+    {
+     "species": 327,
+     "species_name": "Spinda",
+     "level": 27,
+     "moves": [
+      298,
+      60,
+      263,
+      227
+     ],
+     "move_names": [
+      "Teeter Dance",
+      "Psybeam",
+      "Facade",
+      "Encore"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": null,
+     "ability_name": null,
+     "ivs": {
+      "hp": 24,
+      "atk": 24,
+      "def": 24,
+      "spe": 24,
+      "spa": 24,
+      "spd": 24
+     }
+    }
+   ]
+  },
+  {
+   "id": "winona-270",
+   "kind": "gym",
+   "trainer": 270,
+   "name": "Winona",
+   "class_name": "Leader",
+   "maps": [
+    "12.1"
+   ],
+   "segment": "badge-6",
+   "cap": 33,
+   "team": [
+    {
+     "species": 22,
+     "species_name": "Fearow",
+     "level": 29,
+     "moves": [
+      529,
+      355,
+      98,
+      332
+     ],
+     "move_names": [
+      "Drill Run",
+      "Roost",
+      "Quick Attack",
+      "Aerial Ace"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": null,
+     "ability_name": null,
+     "ivs": {
+      "hp": 25,
+      "atk": 25,
+      "def": 25,
+      "spe": 25,
+      "spa": 25,
+      "spd": 25
+     }
+    }
+   ]
+  },
+  {
+   "id": "tate-liza-271",
+   "kind": "gym",
+   "trainer": 271,
+   "name": "Tate&Liza",
+   "class_name": "Leader",
+   "maps": [
+    "14.0"
+   ],
+   "segment": "badge-7",
+   "cap": 42,
+   "team": [
+    {
+     "species": 344,
+     "species_name": "Claydol",
+     "level": 41,
+     "moves": [
+      89,
+      246,
+      94,
+      113
+     ],
+     "move_names": [
+      "Earthquake",
+      "Ancient Power",
+      "Psychic",
+      "Light Screen"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": null,
+     "ability_name": null,
+     "ivs": {
+      "hp": 30,
+      "atk": 30,
+      "def": 30,
+      "spe": 30,
+      "spa": 30,
+      "spd": 30
+     }
+    }
+   ]
+  },
+  {
+   "id": "juan-272",
+   "kind": "gym",
+   "trainer": 272,
+   "name": "Juan",
+   "class_name": "Leader",
+   "maps": [
+    "15.0"
+   ],
+   "segment": "badge-8",
+   "cap": 46,
+   "team": [
+    {
+     "species": 121,
+     "species_name": "Starmie",
+     "level": 41,
+     "moves": [
+      352,
+      326,
+      85,
+      408
+     ],
+     "move_names": [
+      "Water Pulse",
+      "Extrasensory",
+      "Thunderbolt",
+      "Power Gem"
+     ],
+     "computed_moves": false,
+     "item": 515,
+     "item_name": "Chesto Berry",
+     "ability": null,
+     "ability_name": null,
+     "ivs": {
+      "hp": 24,
+      "atk": 24,
+      "def": 24,
+      "spe": 24,
+      "spa": 24,
+      "spd": 24
+     }
+    }
+   ]
+  },
+  {
+   "id": "wallace-335",
+   "kind": "champion",
+   "trainer": 335,
+   "name": "Wallace",
+   "class_name": "Champion",
+   "maps": [
+    "16.4"
+   ],
+   "segment": "champion",
+   "cap": 58,
+   "team": [
+    {
+     "species": 321,
+     "species_name": "Wailord",
+     "level": 57,
+     "moves": [
+      240,
+      323,
+      38,
+      59
+     ],
+     "move_names": [
+      "Rain Dance",
+      "Water Spout",
+      "Double-Edge",
+      "Blizzard"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": null,
+     "ability_name": null,
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    }
+   ]
+  }
+ ]
+}

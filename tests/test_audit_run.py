@@ -66,8 +66,8 @@ def test_one_level_cap_everywhere():
     assert level_cap(SEGS, Rules(level_cap_enabled=False), 1) is None
     s = snapshot_from(_gs(badges=1), NS(), _Tables(), EXTRACTED, None, None, rules=Rules(level_cap_enabled=False))
     assert s["level_cap"] is None
-    assert lookups.level_cap(NS(segments=SEGS), Rules(), None) is None
-    assert lookups.level_cap(NS(segments=SEGS), Rules(level_cap_enabled=False), 0) is None
+    assert lookups.level_cap(NS(segments=SEGS, bosses=[]), Rules(), None) is None
+    assert lookups.level_cap(NS(segments=SEGS, bosses=[]), Rules(level_cap_enabled=False), 0) is None
 
 
 def test_engine_unreadable_badges_cap_unknown(env):  # noqa: F811

@@ -121,3 +121,15 @@ def test_branching_evolution_reads_species_from_party(tmp_path):
         "status": "done", "new_events": [{"type": "evolution", "decision": "allow", "from": "A", "to": None,
                                            "to_species": None, "personality": 7}]})
     assert next(e for e in events(d) if e["type"] == "evolution")["data"]["to_species"] == 2
+
+
+def test_cast_moves_are_names_and_fold_tm_taught():
+    names = {57: "Surf", 33: "Tackle", 91: "Dig"}
+    log = [ev(1, "catch", {"species": 1, "personality": 1, "moves": ["Tackle", "Growl"]}),
+           ev(2, "move_learned", {"personality": 1, "move": 57, "forgot": 33}),
+           ev(3, "tm_taught", {"personality": 1, "move": 91}),
+           ev(4, "move_learned", {"personality": 1, "learned": "Water Gun", "forgot": "Growl"}),
+           ev(5, "tm_taught", {"personality": 1, "move": 999})]
+    m = build_cast(log, None, move_name=lambda i: names[i])["members"]["00000001"]
+    assert m["moves"] == ["Surf", "Dig", "Water Gun", "999"] and "moves" in m["unknown"]
+    assert "moves" not in build_cast(log[:4], None, move_name=lambda i: names[i])["members"]["00000001"]["unknown"]

@@ -44,7 +44,8 @@ def _mon(m, tables) -> dict:
             "status": m.status, "moves": moves}
 
 
-def snapshot_from(state, profile, tables, extracted, goal, last_event_id, nuzlocke=None, extra=None, rules=None) -> dict:
+def snapshot_from(state, profile, tables, extracted, goal, last_event_id, nuzlocke=None, extra=None, rules=None,
+                  battles=None) -> dict:
     """`extracted` = {"bosses": bosses.json, "areas": areas.json}.
 
     badges and money come from `state.badges` / `state.money` when the reader provides them,
@@ -53,8 +54,9 @@ def snapshot_from(state, profile, tables, extracted, goal, last_event_id, nuzloc
     owned = getattr(state, "badges", None)
     badges = len(owned) if isinstance(owned, (list, tuple)) else owned
     money = getattr(state, "money", None)
-    segs = (extracted.get("bosses") or {}).get("segments") or []
-    cap = level_cap(segs, rules, badges)
+    bosses = extracted.get("bosses") or {}
+    # battles: the ledger's trainer_battles, which move the cap through the league past the last badge
+    cap = level_cap(bosses.get("segments") or [], rules, badges, bosses.get("bosses"), battles)
     key = f"{state.map_group}.{state.map_num}"
     area = next((a for a in (extracted.get("areas") or {}).get("areas") or []
                  if key in a.get("maps", [])), None)
