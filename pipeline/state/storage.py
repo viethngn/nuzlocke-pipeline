@@ -86,13 +86,13 @@ def calc_stats(base: dict, ivs: dict, evs: dict, level: int, nature: int) -> dic
 def decode_box_mon(raw: bytes, layout: str, species: dict | None) -> Mon | dict | None:
     """A BoxPokemon (>= 80 bytes) as a Mon with level, stats and HP computed (HP full: the game
     heals a Pokemon on withdrawal). None for an empty slot, ``{"bad_checksum": True}`` for a bad one;
-    a Mon with level 0 and no stats when ``species`` has no record of it."""
+    a Mon with level, HP and max HP None (unknown) and no stats when ``species`` has no record of it."""
     mon = decode_party_mon(raw[:80].ljust(100, b"\0"), layout)
     if not isinstance(mon, Mon):
         return mon
     rec = (species or {}).get(str(mon.species))
     if not rec or "growth_rate" not in rec or "base" not in rec:
-        return replace(mon, level=0, hp=0, max_hp=0, stats={})
+        return replace(mon, level=None, hp=None, max_hp=None, stats={})
     level = level_from_exp(mon.exp, rec["growth_rate"])
     s = calc_stats(rec["base"], mon.ivs, mon.evs, level, mon.nature)
     hp = s.pop("hp")

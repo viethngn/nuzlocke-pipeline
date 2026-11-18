@@ -114,7 +114,7 @@ def test_bad_checksum_box_slot():
 
 def test_unknown_species_has_no_level():
     m = decode_box_mon(boxed(species=300), "expansion", SPECIES)
-    assert m.species == 300 and m.level == 0 and m.stats == {}
+    assert m.species == 300 and m.level is None and m.hp is None and m.max_hp is None and m.stats == {}
 
 
 def test_not_discovered_without_profile_entry():

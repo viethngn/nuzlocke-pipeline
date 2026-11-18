@@ -543,6 +543,13 @@ def test_bench_needs_over_cap_or_a_forced_reason(env):
     assert "last living" in eng.check("bench", {"slot": 1}, st(party=[mon(100, level=20)]))
 
 
+def test_unbench_refused_when_the_boxed_level_is_unknown(env):
+    """A boxed Pokemon of a species with no record has level None: unbench refuses rather than pass the cap."""
+    eng = engine(env, pc_storage(box1=[mon(200, level=None)]))
+    out = eng.check("unbench", {"box": 1, "box_slot": 1}, st(party=[mon(100)]))
+    assert out and out.startswith("cap_unknown")
+
+
 def test_unbench_refused_while_over_the_cap(env):
     eng = engine(env, pc_storage(box1=[mon(200, level=20), mon(201, level=14)]))
     state = st(party=[mon(100)])
