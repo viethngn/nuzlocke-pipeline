@@ -240,9 +240,8 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     flags = res2[flags_idx] if flags_idx >= 0 else b""
     badges = None
     badge_flags = p.mechanics.get("badge_flags")
-    if flags and badge_flags:
-        badges = [i + 1 for i, n in enumerate(badge_flags)
-                  if (n // 8) < len(flags) and flags[n // 8] >> (n % 8) & 1]
+    if flags and badge_flags and max(badge_flags) // 8 < len(flags):   # a flag past the read: unknown, not unowned
+        badges = [i + 1 for i, n in enumerate(badge_flags) if flags[n // 8] >> (n % 8) & 1]
     money = None
     if money_idx >= 0:
         money = struct.unpack("<I", res2[money_idx])[0] ^ struct.unpack("<I", res2[key_idx])[0]
