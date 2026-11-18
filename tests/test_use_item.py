@@ -57,7 +57,7 @@ class UseGame(Game):
         if not hasattr(self, "item"):
             return
         s = self.screen
-        cb2 = {"ctx": CB_BAG, "puse": CB_PARTY, "evo": CB_EVO}.get(s)
+        cb2 = {"ctx": CB_BAG, "puse": CB_PARTY, "pp": CB_PARTY, "evo": CB_EVO}.get(s)
         if cb2:
             struct.pack_into("<II", self.iw, tm.GMAIN - tm.IW, 0, cb2)
             self.iw[tm.LOCK - tm.IW] = 1
@@ -70,6 +70,10 @@ class UseGame(Game):
             self.ew[GWIN - EW + 12 * 8:GWIN - EW + 12 * 8 + 5] = bytes((2, 1, 17, 21, 2))
             self.ew[tm.SMENU - EW + 2:tm.SMENU - EW + 6] = bytes((0, 0, 1, 8))
             self.ew[tm.PARTY_CUR - EW] = self.pcur
+        elif s == "pp":                                      # the move list: one entry per known move, 8 tiles high
+            n = sum(1 for mv in self.party[self.pcur]["moves"] if mv)
+            self.ew[GWIN - EW + 12 * 9:GWIN - EW + 12 * 9 + 5] = bytes((2, 19, 11, 10, 8))
+            self.ew[tm.SMENU - EW + 2:tm.SMENU - EW + 6] = bytes((self.pp_cursor, 0, n - 1, 9))
         self.ew[VAR4 - EW:VAR4 - EW + 200] = encode_text(self.msg).ljust(200, b"\xff")
         for i, m in enumerate(self.party):
             self.party[i] = m
@@ -144,7 +148,7 @@ class UseGame(Game):
                 m["moves"][1] = 7
                 self.msg = "M0 learned Fire Punch!"
             elif it == "Ether":
-                self.step_pp = True
+                self.step_pp, self.pp_cursor = True, 0
                 self.msg = "Restore PP of which move?"
                 self.screen = "pp"
                 return
@@ -152,11 +156,12 @@ class UseGame(Game):
 
     def on_pp(self, k):
         if k == "A":
-            self.party[self.pcur]["pp"][0] += 10
+            self.party[self.pcur]["pp"][self.pp_cursor] += 10
             self.use_up()
             self.screen, self.msg = "puse", "PP was restored."
-        elif k in ("Down", "Up"):
-            self.pp_cursor = getattr(self, "pp_cursor", 0) + (1 if k == "Down" else -1)
+        elif k in ("Down", "Up"):                            # the game's list wraps
+            n = sum(1 for mv in self.party[self.pcur]["moves"] if mv)
+            self.pp_cursor = (self.pp_cursor + (1 if k == "Down" else -1)) % n
 
     def on_evo(self, k):
         if k == "A" and "evolved into" in self.msg:
@@ -257,6 +262,31 @@ def test_pp_item_needs_a_move_and_other_refusals():
     assert ex.use_item("Nope", 1)["reason"] == "unknown_item"
     assert ex.use_item("Antidote", 1)["reason"] == "not_in_bag"
     assert g.log == []
+
+
+def ether_game(**kw):
+    g = UseGame(bag={0: [49]}, **kw)
+    g.party[0].update(moves=[33, 45, 0, 0], pp=[5, 5, 0, 0])
+    return g
+
+
+def test_pp_item_on_an_empty_move_slot_refused_before_any_press():
+    g = ether_game()
+    r = make_exec(g).use_item("Ether", 1, move=3)
+    assert r["status"] == "failed" and r["reason"] == "no_such_move" and g.log == []
+
+
+def test_pp_item_restores_the_chosen_move():
+    g = ether_game()
+    r = make_exec(g).use_item("Ether", 1, move=1)
+    assert r["status"] == "done" and g.party[0]["pp"] == [5, 15, 0, 0] and g.bad == []
+
+
+def test_pp_item_dropped_down_never_confirms_the_wrong_move():
+    g = ether_game(drop=("Down",))                     # the first Down (on the move list) does not move the cursor
+    r = make_exec(g).use_item("Ether", 1, move=1)
+    assert g.party[0]["pp"][0] == 5                    # move 0 was never restored
+    assert r["status"] == "done" and g.party[0]["pp"] == [5, 15, 0, 0]
 
 
 def test_use_repel_records_qty_and_refuses_without_one():
