@@ -77,6 +77,7 @@ class Recorder:
         self._battle_data: dict | None = None  # data of that battle_start (kind, trainer)
         self._open_battle: str | None = None   # id of the battle_start with no battle_end yet
         self._kos = 0                          # foe `ko` events logged in the open battle
+        self._ball_caught = False              # a logged turn of the open battle showed "was caught"
         self._seeded_start = False             # the log already has a goal_start (its map is in _visited)
         self.last_state = None
         self._seen_id: str | None = None       # last event id this recorder's derived state covers
@@ -182,7 +183,9 @@ class Recorder:
     def _track(self, type, data, eid) -> None:
         """Watchdog counters: progress resets them, every goal_end (failed ones too) counts."""
         if type == "battle_start":
-            self._kos = 0
+            self._kos, self._ball_caught = 0, False
+        elif type == "turn" and "was caught" in str((data or {}).get("text") or "").lower():
+            self._ball_caught = True
         elif type == "ko":
             self._kos += 1
         if type in PROGRESS_TYPES or (type == "map_enter" and (data or {}).get("first_visit")):
@@ -667,6 +670,8 @@ class Recorder:
             outcome = "lost"
         elif whole and any(m.personality not in known for m in party) and known:
             outcome = "caught"
+        elif self._ball_caught or "transferred to" in self._last_text().lower():
+            outcome = "caught"   # the ball worked: a full party sends it to the PC, so no new party member shows it
         elif any(p in self._last_text().lower() for p in LOST_PATTERNS):
             outcome = "lost"
         elif "got away safely" in self._last_text().lower():
