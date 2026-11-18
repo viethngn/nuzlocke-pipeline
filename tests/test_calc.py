@@ -147,3 +147,31 @@ def test_skill_link_and_loaded_dice_set_the_hit_count(svc):
     zig = {"species": "Zigzagoon", "level": 20, "nature": "Hardy"}
     assert svc.calc({**dk, "item": "Loaded Dice"}, zig, {"name": "Double Kick"})["max"] == \
         svc.calc(dk, zig, {"name": "Double Kick"})["max"]
+
+
+def test_switch_in_boosts_already_in_the_ram_stages_are_not_added_again(svc):
+    """Download and Wind Rider raise a stat stage in the game (battle_util.c); the stages we send from RAM already
+    hold it, so the calc gives exactly the damage of those stages, on either side. Intimidate stays a no-op."""
+    foe = {"species": "Geodude", "level": 30, "nature": "Hardy"}  # SpD <= Def: the calc's Download picks SpA
+    pory = {"species": "Porygon", "level": 30, "nature": "Hardy", "boosts": {"spa": 1}}
+    plain = svc.calc({**pory, "ability": "Trace"}, foe, {"name": "Psybeam"})["max"]
+    assert svc.calc({**pory, "ability": "Download"}, foe, {"name": "Psybeam"})["max"] == plain
+    assert plain > svc.calc({**pory, "ability": "Trace", "boosts": {}}, foe, {"name": "Psybeam"})["max"]
+    shif = {"species": "Shiftry", "level": 30, "nature": "Hardy", "boosts": {"atk": 1}}
+    tw = {"attackerSide": {"tailwind": True}}
+    assert svc.calc({**shif, "ability": "Wind Rider"}, foe, {"name": "Razor Leaf"}, tw)["max"] == \
+        svc.calc({**shif, "ability": "Early Bird"}, foe, {"name": "Razor Leaf"}, tw)["max"]
+    # defender side: Foul Play uses the Wind Rider defender's own Attack and stages, under its Tailwind
+    sneasel = {"species": "Sneasel", "level": 30, "nature": "Hardy"}
+    dtw = {"defenderSide": {"tailwind": True}}
+    assert svc.calc(sneasel, {**shif, "ability": "Wind Rider"}, {"name": "Foul Play"}, dtw)["max"] == \
+        svc.calc(sneasel, {**shif, "ability": "Early Bird"}, {"name": "Foul Play"}, dtw)["max"]
+    # Wind Rider keeps its wind-move immunity (the calc errors on a 0-damage hit)
+    assert svc.calc(sneasel, {**shif, "ability": "Early Bird"}, {"name": "Gust"}, dtw)["max"] > 0
+    with pytest.raises(CalcError, match="=== 0"):
+        svc.calc(sneasel, {**shif, "ability": "Wind Rider"}, {"name": "Gust"}, dtw)
+    # an Intimidate foe does not lower the attacker again: the RAM stages are used as sent
+    mach = {"species": "Machop", "level": 30, "nature": "Hardy", "boosts": {"atk": -1}}
+    gyara = {"species": "Gyarados", "level": 30, "nature": "Hardy"}
+    assert svc.calc(mach, {**gyara, "ability": "Intimidate"}, {"name": "Karate Chop"})["max"] == \
+        svc.calc(mach, {**gyara, "ability": "Moxie"}, {"name": "Karate Chop"})["max"]
