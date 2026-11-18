@@ -192,9 +192,9 @@
 - nodes: 7479
 - nodes land: 2747
 - nodes water: 4732
-- edges: 8712
+- edges: 8704
 - edges connection: 370
-- edges gate: 6952
+- edges gate: 6944
 - edges script_warp: 176
 - edges warp: 1214
 - gate current: 4756
@@ -205,7 +205,7 @@
 - gate ledge: 88
 - gate rock_smash: 30
 - gate strength: 158
-- gate surf: 903
+- gate surf: 895
 - gate waterfall: 18
 - dropped: 67
 - connections with no walkable edge tile pair: 16
@@ -241,7 +241,7 @@
 - event-only: 0
 - ticket-gated (script warp whose script checks a ticket given somewhere reachable): 5
 - first segment changed: 35
-- nodes reached: 315
+- nodes reached: 311
 - of: 7479
 - moves usable from segment: Cut 1, Dive None, Flash 5, Fly 6, Rock Smash 5, Strength 4, Surf 5, Waterfall None
 - evidence: start = node 0.16:0 (largest land region, 234 tiles) on map 0.16, the first map of area route-101, the first in the level-based order
