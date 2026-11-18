@@ -21,9 +21,10 @@ What it finds, each from what the screen did:
 from __future__ import annotations
 
 import struct
+from bisect import bisect_left
 
 from pipeline.emu.client import EmuClient, KeyPress
-from pipeline.rom.charmap import decode_text, encode_text
+from pipeline.rom.charmap import REPLACEMENT, decode_text, encode_text
 from pipeline.rom.discover.core import EWRAM, EWRAM_IWRAM, ROM_RANGE, Found, snapshot
 from pipeline.world.rom_image import ROM_BASE, RomImage
 
@@ -189,10 +190,17 @@ def step_naming_screen(c: EmuClient, out: Found, rom: RomImage | None) -> bool:
     cb2 = d.cb2()
     data = rom.bytes_at(ROM_BASE, len(rom))
     pages = find_keyboard_pages(data)
-    if cb2 in known or len(pages) != 3:
+    seen = out.mode_signatures.get("naming_screen")
+    if cb2 in known or (seen is not None and cb2 != seen) or len(pages) != 3:
         out.pending["naming_screen"] = (
-            "the naming keyboard is not open (callback2 is a known screen) or its ROM grids were not found "
-            f"({sorted(pages)}); open it (answer yes to a nickname prompt) and run again; pressed nothing")
+            "the naming keyboard is not open (callback2 is a known screen, or not the recorded keyboard's) or its ROM "
+            f"grids were not found ({sorted(pages)}); open it (answer yes to a nickname prompt) and run again; pressed nothing")
+        return False
+    # positive evidence before any press: an unknown callback2 alone could be the Fly map, where A flies the player
+    if not keyboard_blocks(snapshot(c, EWRAM_IWRAM), data):
+        out.pending["naming_screen"] = (f"callback2 0x{cb2:08X} is unknown but no RAM pointer reaches a heap block holding a "
+                                        "naming-screen template (ROM {copyExisting<=1, maxChars 1-16, initialPage<=2, title "
+                                        "text}): not the keyboard; pressed nothing")
         return False
     out.pending.pop("naming_screen", None)
     notes: dict = {}
@@ -253,6 +261,9 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, pages: dict, lay: dic
         return False
     cur = pairs[0]
     d.cursor = cur
+    if d.xy()[0] >= COLS:                   # the button column (OK/BACK/page): A there could confirm the name
+        out.pending["sNamingCursor"] = f"the cursor reads x={d.xy()[0]} (the button column) before the typing A; not pressed"
+        return False
     out.add("sNamingCursor", cur, 4, f"u16 x at +0, y at +2: follow Right/Left and Down/Up by 1 (2 cycles), steady when idle; "
             f"lowest of {len(pairs)} pair(s)")
     # the name buffer: type the character under the cursor, find the 0xFF -> code byte, delete it
@@ -309,11 +320,9 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, pages: dict, lay: dic
     raw = c.read(p0, BUF_SPAN)
     tmpl = []
     for i in range(0, len(raw) - 3, 4):
-        v = struct.unpack_from("<I", raw, i)[0]
-        if ROM_RANGE[0] <= v < ROM_RANGE[1]:
-            t = rom_bytes(data, v, 6)
-            if t and t[0] <= 1 and 1 <= t[1] <= 16 and t[4] <= 2:
-                tmpl.append((i, t[1]))
+        m = template_max_chars(data, struct.unpack_from("<I", raw, i)[0])
+        if m:
+            tmpl.append((i, m))
     if len(tmpl) != 1:
         out.pending["NamingScreen.max_chars"] = f"{len(tmpl)} ROM template pointers in the struct (need one)"
         return False
@@ -352,6 +361,8 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, pages: dict, lay: dic
             continue
         for k in route:
             d.tap(k, 50)
+        if d.state() != s:                   # a dropped press can leave the cursor on a button (OK): no A there
+            continue
         before = d.c.read(p0 + lay["buffer_off"], 1)[0]
         d.tap("A", 60)
         ch = d.c.read(p0 + lay["buffer_off"], 1)[0]
@@ -374,6 +385,40 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, pages: dict, lay: dic
     notes["max_chars"] = f"ROM template at struct + 0x{lay['template_off']:X}: byte 1 = {max_chars}"
     notes["start"] = f"START moves the cursor to cell {ok_cell} (the OK button); A was never pressed on it"
     return True
+
+
+def template_max_chars(data: bytes, ptr: int) -> int | None:
+    """maxChars when ``ptr`` is a ROM NamingScreenTemplate {copyExisting <= 1, maxChars 1-16, iconFunction, gender,
+    initialPage <= 2, unused, pad, pad, title text pointer}, else None."""
+    if not ROM_RANGE[0] <= ptr < ROM_RANGE[1]:
+        return None
+    t = rom_bytes(data, ptr, 12)
+    if not t or t[0] > 1 or not 1 <= t[1] <= 16 or t[4] > 2:
+        return None
+    title = rom_bytes(data, struct.unpack_from("<I", t, 8)[0], 40)
+    text = decode_text(title) if title and 0xFF in title else ""
+    return t[1] if text.strip() and REPLACEMENT not in text else None
+
+
+def keyboard_blocks(sn: dict, data: bytes) -> list[int]:
+    """EWRAM blocks reached from a RAM pointer variable that hold a ROM naming-screen template pointer within BUF_SPAN:
+    what the keyboard's heap struct looks like, readable before any press."""
+    ew = sn[EWRAM[0]]
+    hits, memo = [], {}
+    for k, (w,) in enumerate(struct.iter_unpack("<I", ew[:len(ew) // 4 * 4])):
+        if ROM_RANGE[0] <= w < ROM_RANGE[1]:
+            if w not in memo:
+                memo[w] = template_max_chars(data, w)
+            if memo[w]:
+                hits.append(EWRAM[0] + 4 * k)
+    out = set()
+    for blob in sn.values():
+        for (v,) in struct.iter_unpack("<I", blob[:len(blob) // 4 * 4]):
+            if v % 4 == 0 and EWRAM[0] <= v < EWRAM[0] + EWRAM[1]:
+                j = bisect_left(hits, v)
+                if j < len(hits) and hits[j] < v + BUF_SPAN:
+                    out.add(v)
+    return sorted(out)
 
 
 def rom_bytes(data: bytes, addr: int, n: int) -> bytes | None:

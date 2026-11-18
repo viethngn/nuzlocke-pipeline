@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from pipeline.rom.charmap import REPLACEMENT, decode_text, encode_text
+from pipeline.rom.evo_methods import EVO_NONE
 from pipeline.rom.profile import Profile
 from pipeline.world.rom_image import ROM_BASE, RomImage
 
@@ -391,7 +392,8 @@ class RomTables:
                 method, param, target = struct.unpack("<HHH", self.rom.bytes_at(p, 6))
                 if method == 0xFFFF:
                     break
-                out.append({"method": method, "param": param, "target": target})
+                if method != EVO_NONE:                         # EVO_NONE marks a form, not an evolution
+                    out.append({"method": method, "param": param, "target": target})
                 p += 8
             return out
         return [dict(e) for e in self._cached(("evolutions", species_id), make)]

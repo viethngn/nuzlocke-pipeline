@@ -35,7 +35,8 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
                   pos: tuple[int, int] | None = None, tables=None,
                   queue_files: list[Path] | None = None,
                   progress: Progress | None = None,
-                  flag_signature: dict | None = None, items: dict | None = None) -> Found:
+                  flag_signature: dict | None = None, items: dict | None = None,
+                  places: list | None = None) -> Found:
     """Run the discovery steps; ``only`` restricts to those names (default: all).
 
     map/objects need ``rom_path``. In a full run they follow the M1 steps and use the
@@ -116,7 +117,7 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
     def s_pc_storage():     # self-driving at a Center PC: A on text-verified entries only, otherwise B
         if only is None:
             return False
-        return step_pc_storage(c, out, RomImage(rom_path) if rom_path is not None else None)
+        return step_pc_storage(c, out, RomImage(rom_path) if rom_path is not None else None, places)
 
     def s_naming_screen():  # run with the keyboard open: moves, SELECT, one typed character per page; never confirms
         if only is None:
@@ -126,7 +127,7 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
     def s_mart():           # self-driving in front of a clerk: A on text-verified entries and the first item, never a YES
         if only is None:
             return False
-        return step_mart(c, out, RomImage(rom_path) if rom_path is not None else None, items)
+        return step_mart(c, out, RomImage(rom_path) if rom_path is not None else None, items, places)
 
     def s_trainer():
         step_trainer(c, ask, out)
@@ -218,6 +219,8 @@ def discover(rom_id: str, layout: str | None = None, ask: Ask = input,
         tables = RomTables(RomImage(rom_path), existing)
     items_path = rom_dir(rom_id) / "extracted" / "items.json"
     items = json.loads(items_path.read_text()) if items_path.exists() else None
+    places_path = rom_dir(rom_id) / "extracted" / "places.json"
+    places = json.loads(places_path.read_text())["places"] if places_path.exists() else None
     queue_files = sorted(rom_dir(rom_id).glob("runs/*/discovery_queue.jsonl"))
     sig_path = rom_dir(rom_id) / "flag_signature.json"
     flag_signature = json.loads(sig_path.read_text()) if sig_path.exists() else None
@@ -244,7 +247,7 @@ def discover(rom_id: str, layout: str | None = None, ask: Ask = input,
 
     try:
         found = run_discovery(c, ask, layout, out, rom_path=rom_path, only=only, pos=pos,
-                              tables=tables, queue_files=queue_files, flag_signature=flag_signature, items=items,
+                              tables=tables, queue_files=queue_files, flag_signature=flag_signature, items=items, places=places,
                               progress=Progress(rom_dir(rom_id) / "discovery.json", rom_id))
     except BaseException:  # keep what the earlier steps found (the user did them in the game), then re-raise
         save(out)

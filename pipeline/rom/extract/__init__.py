@@ -32,6 +32,7 @@ class ExtractCtx:
 class Step:
     fn: Callable[[ExtractCtx], None]
     deps: list[str] = field(default_factory=list)
+    writes: list[str] = field(default_factory=list)   # extracted/*.json files besides <step name>.json
 
 
 def _step_maps(ctx: ExtractCtx) -> None:
@@ -65,9 +66,9 @@ STEPS["trainers"] = Step(_step_trainers, deps=["maps"])
 from pipeline.rom.extract.encounters import step_encounters  # noqa: E402
 STEPS["encounters"] = Step(step_encounters, deps=["maps"])
 from pipeline.rom.extract.scan import step_scripts  # noqa: E402
-STEPS["scripts"] = Step(step_scripts, deps=["maps", "trainers"])
+STEPS["scripts"] = Step(step_scripts, deps=["maps", "trainers"], writes=["script_events"])
 from pipeline.rom.extract.story import step_story  # noqa: E402
-STEPS["story"] = Step(step_story, deps=["maps", "trainers", "encounters", "scripts"])
+STEPS["story"] = Step(step_story, deps=["maps", "trainers", "encounters", "scripts"], writes=["areas", "bosses"])
 
 from pipeline.rom.extract.learnsets import step_learnsets  # noqa: E402
 STEPS["learnsets"] = Step(step_learnsets, deps=[])
@@ -86,6 +87,11 @@ def _finders() -> dict[str, Callable]:
             "std_scripts": find_std, "createmon_native": find_createmon_native,
             "object_item_native": find_object_item_native,
             "static_mon_special": find_static_mon_special}
+
+
+def step_writing(output: str) -> str | None:
+    """The step that writes extracted/<output>.json (for `--only`)."""
+    return output if output in STEPS else next((n for n, s in STEPS.items() if output in s.writes), None)
 
 
 def plan(only: list[str] | None) -> list[str]:
