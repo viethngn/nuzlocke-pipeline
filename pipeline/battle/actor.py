@@ -317,7 +317,6 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
                 return self._res(call, "failed", "not_discovered", self._basic(st, scr),
                                  f"switching needs {', '.join(miss)} in the profile: run `nuz discover <rom> "
                                  "--only field_menus`; nothing was pressed")
-            self._turn_open = True
             return self._switch_from_action_menu(call, action["switch"], st, scr)
         self._observe(call, scr.text)
         struggle = "move" in action and _no_pp_left(st)
