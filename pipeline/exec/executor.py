@@ -164,6 +164,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         s = self._state()
         if s.mode != "overworld":
             return res("failed", "not_in_overworld", s)
+        # A surfer plans over water even when the caller did not say so; unknown (None) keeps the caller's value.
+        swim = swim or bool(self._is_surfing(s))
         world = self.world_cache.get(self.client, self.profile, self.rom, s)
         goal_special = (
             any((w.x, w.y) == goal for w in world.map.warps)
