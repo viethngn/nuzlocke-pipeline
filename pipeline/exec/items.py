@@ -358,6 +358,20 @@ class ItemsMixin:
                 extra["actor"] = {k: took.get(k) for k in ("status", "reason", "hint", "packet_note")}
         return hand, extra, (took or {}).get("steps", 0)
 
+    @staticmethod
+    def _close_error(e: Exception, what: str, read) -> dict:
+        """The closing loop (_scenes_handed) raised ``e`` after the goal changed the game: ``read()`` what it changed
+        so its events are kept, with reason not_closed (MenuError) or bridge_error and a hint. Nothing more is pressed
+        (a B could cancel an evolution). Re-raises ``e`` when the state cannot be read: no event is invented."""
+        try:
+            got = read()
+        except BRIDGE_ERRORS:
+            raise e from None
+        why = (f"the menus did not close: {e.hint}" if isinstance(e, MenuError)
+               else f"the emulator bridge failed while closing the menus ({type(e).__name__}: {e})")
+        return {**got, "reason": "not_closed" if isinstance(e, MenuError) else "bridge_error",
+                "hint": f"{what}, but {why}. Nothing more was pressed: close the menus by hand, then check `team` and `bag`."}
+
     def use_item(self, item: str, slot: int | None = None, move: int | None = None, *,
                  allow_evolution: bool = True, allow_over_cap: bool = False) -> dict:
         goal = {"type": "use_item", "item": item, "slot": slot, "move": move}
@@ -414,18 +428,31 @@ class ItemsMixin:
             d.wait(lambda: self._changed(before, self._at(self._state().party, slot - 1, mon.personality)) or self._bag_qty(rec) < qty0
                              or (not allow_evolution and "is evolving" in d.message()), 14)
             text = d.message()
-            hand, extra, steps = self._scenes_handed(d, allow_evolution, notes, lambda: mon.personality)
-            now = self._at(self._state().party, slot - 1, mon.personality) or mon
+
+            def used() -> dict:
+                st = self._state()
+                now = self._at(st.party, slot - 1, mon.personality) or mon
+                q1 = self._bag_qty(rec)
+                ev = self._use_events(before, now, slot, tm, name)
+                return {"st": st, "changed": self._changed(before, now) or q1 < qty0, "new_events": ev["new"],
+                        "item_event": ev["item"], "qty": {"before": qty0, "after": q1}}
+
+            try:
+                hand, extra, steps = self._scenes_handed(d, allow_evolution, notes, lambda: mon.personality)
+            except (MenuError, *BRIDGE_ERRORS) as e:
+                got = self._close_error(e, f"used {name}", used)
+                if not got.pop("changed"):
+                    raise                                       # nothing was used: _menu_run's handling
+                return res("failed", got.pop("reason"), got.pop("st"), got.pop("hint"), notes=notes, **got)
+            got = used()
             if hand:
                 handoff.append(hand)
                 if hand[0] == "learn_move":
                     self._learn_allow_evo = allow_evolution   # learn_move answers it and plays what follows
-            if not hand and not self._changed(before, now) and self._bag_qty(rec) >= qty0:
-                return res("failed", "no_effect", self._state(), f"the game's response: {text!r} (the item was not used up)")
-            ev = self._use_events(before, now, slot, tm, name)
-            out = res("interrupted" if hand else "done", hand[0] if hand else "used", self._state(),
-                      new_events=ev["new"], item_event=ev["item"], notes=notes,
-                      qty={"before": qty0, "after": self._bag_qty(rec)}, **extra)
+            if not got.pop("changed") and not hand:
+                return res("failed", "no_effect", got["st"], f"the game's response: {text!r} (the item was not used up)")
+            out = res("interrupted" if hand else "done", hand[0] if hand else "used", got.pop("st"), notes=notes,
+                      **got, **extra)
             out["steps"] += steps
             return out
 
@@ -490,12 +517,17 @@ class ItemsMixin:
             battle actor."""
             who = lambda: next((e["personality"] for e in evolutions()), -1)   # noqa: E731
             allow, notes = self._learn_allow_evo, []
+            def read() -> dict:
+                got = learned()
+                got["new_events"] += evolutions()
+                return got
+
             try:
                 hand, extra, steps = self._scenes_handed(d, allow, notes, who)
-            except MenuError as e:
-                got = learned()
-                return res("failed", "not_closed", f"{what}, but the menus did not close: {e.hint}",
-                           new_events=got.pop("new_events") + evolutions(), **got)
+            except (MenuError, *BRIDGE_ERRORS) as e:
+                self._learn_allow_evo = True
+                got = self._close_error(e, what, read)
+                return res("failed", got.pop("reason"), got.pop("hint"), notes=notes, **got)
             got = learned()
             if not hand and reason == "replaced" and not got["learned"]:
                 status, reason, what = "failed", "not_verified", ("pressed the forget A and the result pages and closed "
