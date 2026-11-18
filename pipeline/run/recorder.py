@@ -11,6 +11,7 @@ import json
 import re
 
 from pipeline.nuzlocke.engine import BATTLE_TOOLS, _mons, party_whole
+from pipeline.nuzlocke.ledger import mon_key
 from pipeline.run.cast import CAST_TYPES, write_cast
 from pipeline.run.events import EventLog
 from pipeline.run.state import snapshot_from, write_state
@@ -51,8 +52,9 @@ def _lines(text) -> list[str]:
     return [ln.strip() for ln in (text or "").split("\n") if ln.strip()]
 
 
-def _party_ids(state) -> list:
-    return [m.personality for m in getattr(state, "party", []) or [] if hasattr(m, "personality")]
+def _party_ids(state, shed=frozenset()) -> list:
+    """mon_key per party member: a Shedinja shares its Ninjask's personality, so it keys apart (D-136)."""
+    return [mon_key(m.personality, m.species, shed) for m in getattr(state, "party", []) or [] if hasattr(m, "personality")]
 
 
 class Recorder:
@@ -611,13 +613,15 @@ class Recorder:
         if tool in BATTLE_TOOLS and out.get("reason") == "turn" and isinstance(out.get("state_summary"), dict):
             self._preview = out["state_summary"]
         if before is not None and after is not None:
-            b, a = _party_ids(before), _party_ids(after)
+            shed = getattr(self.engine, "shed", frozenset())
+            b, a = _party_ids(before, shed), _party_ids(after, shed)
             if b != a:
                 added = [p for p in a if p not in b]
                 removed = [p for p in b if p not in a]
-                self._emit("party_change", {"added": self._mons(after, added), "removed": self._mons(before, removed),
+                self._emit("party_change", {"added": self._mons(after, added, shed),
+                                            "removed": self._mons(before, removed, shed),
                                             "reordered": not added and not removed,
-                                            "party": self._mons(after, a)}, after, ids=ids)
+                                            "party": self._mons(after, a, shed)}, after, ids=ids)
 
     def _progress_events(self, before, after, ids) -> None:
         """`flag_set` for story flags newly set across the call, and `badge` when no rules engine writes it (the engine
@@ -756,7 +760,7 @@ class Recorder:
                                        kind="battle_start", battle_kind=bkind)
 
     @staticmethod
-    def _mons(state, pers) -> list[dict]:
-        by = {m.personality: m for m in state.party if hasattr(m, "personality")}
-        return [{"personality": p, "species": by[p].species, "nickname": by[p].nickname, "level": by[p].level}
-                for p in pers if p in by]
+    def _mons(state, keys, shed=frozenset()) -> list[dict]:
+        by = {mon_key(m.personality, m.species, shed): m for m in state.party if hasattr(m, "personality")}
+        return [{"personality": by[k].personality, "species": by[k].species, "nickname": by[k].nickname,
+                 "level": by[k].level} for k in keys if k in by]
