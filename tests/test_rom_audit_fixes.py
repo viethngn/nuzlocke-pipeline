@@ -105,6 +105,12 @@ def test_extract_story_always_runs_reach():
     assert "reach" in p and p.index("story") < p.index("reach") and p.index("world_graph") < p.index("reach")
 
 
+def test_extract_trainers_always_runs_scripts():
+    import pipeline.rom.extract as ex
+    p = ex.plan(["trainers"])  # trainers.json is written with empty maps; only scripts fills them
+    assert p == ["maps", "trainers", "scripts"]
+
+
 def test_save_is_atomic_and_corrupt_profile_is_a_clear_error(tmp_path, monkeypatch):
     monkeypatch.setattr(pm, "rom_dir", lambda i: tmp_path)
     save_profile(Profile(**BASE))
