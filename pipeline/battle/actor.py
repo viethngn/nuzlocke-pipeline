@@ -50,6 +50,11 @@ ANSWERABLE_PROMPTS = ("use_next", "nickname", "shift")
 LOST_PATTERNS = ("is out of usable", "blacked out", "whited out", "panicked and lost")
 
 
+def ball_caught(text: str) -> bool:
+    """The ball worked: "Gotcha!\nX was caught!" (not Sticky Web's "X was caught in a Sticky Web!")."""
+    return re.search(r"gotcha! .{1,40}? was caught!", flat(text)) is not None
+
+
 def grid_path(cur: int, target: int, valid: set[int]) -> list[str] | None:
     """Shortest key list moving a 2x2 cursor from `cur` to `target` over existing slots."""
     if cur == target:
@@ -789,7 +794,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
     # -- end of battle ------------------------------------------------------------------------
     def _outcome(self, call: Call) -> str:
         t = flat(" ".join(self._battle_lines or call.lines))
-        if "was caught" in t:
+        if ball_caught(t):
             return "caught"
         if any(p in t for p in LOST_PATTERNS):
             return "lost"
