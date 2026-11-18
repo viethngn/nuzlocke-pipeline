@@ -22,7 +22,7 @@ import struct
 
 from pipeline.emu.client import EmuClient
 from pipeline.rom.discover.core import EWRAM, Found, ROM_RANGE, snapshot
-from pipeline.rom.discover.pc_storage import _Drv, find_text_table, rom_text
+from pipeline.rom.discover.pc_storage import _Drv, faced_place, find_text_table, rom_text
 from pipeline.world.rom_image import ROM_BASE, RomImage
 
 PRODUCES = ("mode:mart_list", "symbol:sMartInfo.itemList", "layout:Mart")
@@ -99,7 +99,7 @@ class _MartDrv(_Drv):
         return decode_text(self.c.read(self.str4, 200))
 
 
-def step_mart(c: EmuClient, out: Found, rom: RomImage | None, items: dict | None) -> bool:
+def step_mart(c: EmuClient, out: Found, rom: RomImage | None, items: dict | None, places: list | None = None) -> bool:
     missing = [n for n in NEEDS if n not in out.symbols]
     if "overworld" not in out.mode_signatures:
         missing.append("mode_signatures.overworld")
@@ -115,6 +115,10 @@ def step_mart(c: EmuClient, out: Found, rom: RomImage | None, items: dict | None
     d = _MartDrv(c, out)
     if not d.in_overworld():
         out.pending["mart"] = "not standing in the unlocked overworld: stand in front of a clerk, facing them; pressed nothing"
+        return False
+    why = faced_place(c, out, places, "mart")
+    if why:
+        out.pending["mart"] = f"{why}: stand in front of a Mart clerk, facing them; pressed nothing"
         return False
     out.pending.pop("mart", None)
     data = rom.bytes_at(ROM_BASE, len(rom))
