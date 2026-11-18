@@ -168,15 +168,17 @@ for _k in ("symbol:gBattleMons", "layout:BattlePokemon", "symbol:gActionSelectio
            "symbol:gMoveSelectionCursor", "symbol:gDisplayedStringBattle", "symbol:gBattlerControllerFuncs",
            "battle_sig:action_menu", "battle_sig:move_menu"):
     PRODUCERS[_k] = ("battle_ram", "in a wild battle at the FIGHT menu (after `nuz tables`)")
-PCS = "in front of a Pokémon Center PC (facing it) with two or more Pokémon in the party; the step presses A only on text-verified entries, otherwise B (nothing is deposited)"
+PCS = ("in front of a Pokémon Center PC (facing it) with two or more Pokémon in the party; the step first checks in RAM that the "
+       "tile you face is a PC (places.json), then presses A only on it and on text-verified entries, otherwise B (nothing is deposited)")
 for _k in PC_NEED:
     PRODUCERS[_k] = ("pc_storage", PCS)
 for _k in NAMING_NEED:
     PRODUCERS[_k] = ("naming_screen", "with the naming keyboard open (answer yes to a \"give a nickname?\" prompt); the step moves the cursor, "
                                      "presses SELECT, types one character per page and deletes it; it never confirms")
 for _k in ("mode:mart_list", "symbol:sMartInfo.itemList", "layout:Mart"):
-    PRODUCERS[_k] = ("mart", "in front of a Mart clerk, facing them, with an item in the bag; the step presses A only on text-verified "
-                             "entries and the first item, never on a YES (nothing is bought or sold)")
+    PRODUCERS[_k] = ("mart", "in front of a Mart clerk, facing them, with an item in the bag; the step first checks in RAM that you "
+                             "face the clerk (places.json), then presses A only on them, on text-verified entries and the first "
+                             "item, never on a YES (nothing is bought or sold)")
 PRODUCERS["battle_sig:yes_no"] = ("learn_move", "at a learn-move prompt (\"Delete a move?\")")
 
 

@@ -16,6 +16,7 @@ from pipeline.rom.extract.script import FLOW_STOP, Cmd, decode_at, load_cmds, wa
 from pipeline.rom.tables import _addr
 from pipeline.world.behaviors import MB_PC
 from pipeline.world.mapdata import read_grid
+from pipeline.world.rom_image import RomError
 
 ENTRY_CMDS = 6            # commands of an object script scanned for the call to the shared script
 MIN_NURSES = 5
@@ -86,9 +87,14 @@ def find_places(rom, profile, maps, events: list[dict]) -> dict:
     counts: Counter = Counter()
     interior: dict[str, bool] = {}
     mdata: dict[str, object] = {}
+    bad: list[str] = []
     for m in maps:
-        md = decode_map_header(rom, rom.bytes_at(m.header_addr, MAP_HEADER_SIZE))
         key = f"{m.group}.{m.num}"
+        try:
+            md = decode_map_header(rom, rom.bytes_at(m.header_addr, MAP_HEADER_SIZE))
+        except RomError as e:            # one bad map pointer must not drop every other map's places
+            bad.append(f"{key}: {e}")
+            continue
         objs[key] = md.objects
         mdata[key] = md
         interior[key] = not md.connections
@@ -99,7 +105,7 @@ def find_places(rom, profile, maps, events: list[dict]) -> dict:
     calls = {sc: t for sc, t in calls.items() if t}
     found = pick_nurse_call(calls, counts, lambda t: walk(rom, t, cmds, std).cmds)
     places: list[dict] = []
-    info: dict = {"nurse call": None, "evidence": []}
+    info: dict = {"nurse call": None, "evidence": [], "maps skipped (unreadable header)": bad}
     names = {f"{m.group}.{m.num}": m.mapsec_name for m in maps}
     if found is not None:
         target, ev, n = found
@@ -154,6 +160,9 @@ def step_places(ctx) -> None:
                                     "PCs: map tiles whose metatile behaviour is MB_PC (0x83) on the Center maps",
                                     "marts: objects whose script reaches pokemart (script_events shop) on a "
                                     "map with no connections"]})
+    if res["info"]["maps skipped (unreadable header)"]:
+        ctx.report.note("places: maps skipped, their header could not be read: "
+                        + "; ".join(res["info"]["maps skipped (unreadable header)"]))
     ctx.report.check("places: pokemon centers found", len(centers) >= MIN_NURSES, f"{len(centers)} centers")
     ctx.report.check("places: every center has a PC", {p["map"] for p in centers} <= {p["map"] for p in pcs},
                      f"{len(pcs)} PC tiles in {len(centers)} centers")

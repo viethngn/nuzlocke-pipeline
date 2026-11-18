@@ -15,7 +15,7 @@ from __future__ import annotations
 import struct
 from dataclasses import dataclass
 
-from pipeline.emu.client import EmuClient, KeyPress
+from pipeline.emu.client import BridgeError, BridgeTimeout, EmuClient, KeyPress
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.profile import Profile
 from pipeline.world.rom_image import RomImage
@@ -27,9 +27,11 @@ BACK_PRESSES = 7
 ENTRY_SIZE = 8
 MAX_TEXT = 40
 WINDOW_BYTES = 12
-CANCEL_SLOT = 7                 # party cursor value on CANCEL is >= the party size; any such value counts
 TEXT_BYTES = 0x100
 SETTLE_FRAMES = 90
+
+
+BRIDGE_ERRORS = (BridgeError, BridgeTimeout, OSError)
 
 
 class MenuError(Exception):
@@ -61,6 +63,8 @@ class MenuDriver:
         self._reader = reader
         self.presses = 0
         self._rom_data = None
+        self._use_bases = None
+        self._ctx_hits: dict = {}         # item-menu entry count -> (buffer addr, ROM table base, texts, result)
 
     # -- profile ---------------------------------------------------------------------------
     def check(self) -> None:
@@ -239,33 +243,64 @@ class MenuDriver:
         self.party_cursor_to(idx)
         self.press_expect("A", lambda: self.screen() == "party_submenu", "open the slot's submenu", retry=False)
 
+    def yes_no(self) -> bool:
+        """A YES/NO box is open: the sMenu window is up, two entries, 4 tiles high."""
+        sn = self._snap()
+        return bool(sn.window_open and sn.menu["max"] - sn.menu["min"] == 1 and sn.window_height == 4)
+
+    def sel_cursor(self) -> int:
+        return self.c.read(self._addr("sMenu") + 2, 1)[0]
+
+    BACK_LIMIT, BACK_FRAMES = BACK_PRESSES, 60      # B presses at most, frames after each
+
+    def back_screen(self) -> str:
+        """The screen name back_to_overworld reads ("overworld", "other" or a screen B closes)."""
+        return self.screen()
+
     def back_to_overworld(self) -> bool:
         """B (only B) until the overworld is unlocked and stable. B is never pressed on a screen this driver does
         not know (an evolution scene, say: B there cancels it); the loop waits for it to end instead."""
         waited = 0
-        for i in range(BACK_PRESSES + 1 + 40):
+        for i in range(self.BACK_LIMIT + 1 + 40):
             self.c.advance(30)
-            sc = self.screen()
+            sc = self.back_screen()
             if sc == "overworld":
                 self.c.advance(30)
-                if self.screen() == "overworld":
+                if self.back_screen() == "overworld":
                     return True
             elif sc == "other":
                 waited += 1
                 if waited > 40:
                     return False
-            elif i < BACK_PRESSES:
-                self.tap("B", 60)
+            elif i < self.BACK_LIMIT:
+                self.tap("B", self.BACK_FRAMES)
             else:
                 return False
         return False
+
+    def after_bridge_error(self, e: Exception, pressed: bool, state_fn, held: str = "") -> tuple[object | None, str]:
+        """A bridge error (timeout, dropped socket) stopped a goal mid-menu. When the bridge answers again, back out
+        with B (only B, as after a menu error) and read the state. Returns (state or None, a hint that says what
+        state the game may be in)."""
+        what = f"the emulator bridge failed mid-goal ({type(e).__name__}: {e})"
+        try:
+            self.c.ping()
+            back = self.back_to_overworld() if pressed else True
+            st = state_fn()
+        except BRIDGE_ERRORS:
+            return None, (f"{what} and still does not answer: nothing more was pressed. The game may still be on a menu "
+                          f"or box screen{held}. Check get_state once the emulator answers, then close it with B.")
+        if back:
+            return st, f"{what}; backed out to the overworld with B{held}. Check get_state before going on."
+        return st, (f"{what}; could not close the screen with B: it may still be open{held}. Check get_state, "
+                    "then close it by hand.")
 
     # -- bag context menu ------------------------------------------------------------------
     def context_entries(self) -> list[str]:
         """Texts of the open bag item menu (USE / GIVE / TOSS / CANCEL ...): the u8 action-id buffer that is followed
         by its own count, indexing the ROM item-menu action table (found through the pointer to "USE")."""
         from pipeline.rom.discover.core import snapshot
-        from pipeline.rom.discover.field_menus import find_action_lists
+        from pipeline.rom.discover.field_menus import entry_text, find_action_lists, referenced_table_bases
         sn = self._snap()
         n = sn.menu["max"] - sn.menu["min"] + 1
         if not sn.window_open or not 2 <= n <= 8:
@@ -273,20 +308,32 @@ class MenuDriver:
         if self._rom_data is None:
             from pipeline.world.rom_image import ROM_BASE
             self._rom_data = self.rom.bytes_at(ROM_BASE, len(self.rom))
+        if self._use_bases is None:
+            self._use_bases = referenced_table_bases(self._rom_data, "USE")       # ROM-side: fixed for the session
+        hit = self._ctx_hits.get(n)
+        if hit is not None:            # the buffer seen last time, re-read and re-decoded: unchanged -> same menu
+            addr, base, texts, out = hit
+            raw = self.c.read(addr, n + 1)
+            if raw[n] == n and [entry_text(self._rom_data, base, k) for k in raw[:n]] == texts:
+                return out
         ew = snapshot(self.c, ((0x02000000, 0x40000),))[0x02000000]
-        found = find_action_lists(ew, self._rom_data, n, ("USE", "CANCEL"), last="CANCEL", count_after=True)
-        loose = find_action_lists(ew, self._rom_data, n, ("USE", "CANCEL"), count_after=True) if n == 4 else []
+        kw = {"count_after": True, "bases": self._use_bases}
+        found = find_action_lists(ew, self._rom_data, n, ("USE", "CANCEL"), last="CANCEL", **kw)
+        loose = find_action_lists(ew, self._rom_data, n, ("USE", "CANCEL"), **kw) if n == 4 else []
         if len(loose) > 1 and all(f[2][0] == "USE" for f in loose) and len(found) <= 1 and (not found or found[0][2].count("USE") > 1):
             found = loose                                  # the 2 x 2 TM / Key Items menus: ambiguous readings, see below
         if not found:      # the Key Items menu is a 2 x 2 grid (USE, REGISTER / CANCEL, blank): CANCEL is not last there
-            found = find_action_lists(ew, self._rom_data, n, ("USE", "CANCEL"), count_after=True)
+            found = find_action_lists(ew, self._rom_data, n, ("USE", "CANCEL"), **kw)
         if len(found) > 1 and all(f[2][0] == "USE" for f in found):
             # several ROM tables read the same ids differently (the TM menu): every reading agrees that entry 0 is USE,
             # which is all the callers press (the cursor starts there); the other entries are not claimed
-            return ["USE"] + [f"?{i}" for i in range(1, n)]
-        if len(found) != 1:
+            out = ["USE"] + [f"?{i}" for i in range(1, n)]
+        elif len(found) != 1:
             raise MenuError("menu_desync", f"item menu: {len(found)} candidate action lists for {n} entries", self.screen())
-        return found[0][2]
+        else:
+            out = found[0][2]
+        self._ctx_hits[n] = (found[0][0], found[0][1], found[0][2], out)
+        return out
 
     # -- bag -------------------------------------------------------------------------------
     def bag_pos(self, pocket: int) -> tuple[int, int, int]:

@@ -27,19 +27,15 @@ HIDDEN_NOTE = "hidden (DexNav) encounters; slot odds not in the table"
 MAX_SPECIES_FIELD = 2048
 
 
-def _in_rom(rom: RomImage, p: int) -> bool:
-    return ROM_BASE <= p < ROM_BASE + len(rom)
-
-
 def _ptr_ok(rom: RomImage, p: int, size: int = 0) -> bool:
-    return p == 0 or (_in_rom(rom, p) and p + size <= ROM_BASE + len(rom))
+    return p == 0 or rom.contains(p, max(size, 1))
 
 
 def _valid_info(rom: RomImage, ptr: int, slots: int) -> bool:
-    if not _in_rom(rom, ptr) or ptr + 8 > ROM_BASE + len(rom):
+    if not rom.contains(ptr, 8):
         return False
     arr = rom.u32(ptr + 4)
-    if not _in_rom(rom, arr) or arr + 4 * slots > ROM_BASE + len(rom):
+    if not rom.contains(arr, max(4 * slots, 1)):
         return False
     for i in range(slots):
         lo, hi, sp = struct.unpack("<BBH", rom.bytes_at(arr + 4 * i, 4))
@@ -115,7 +111,7 @@ def _read_slots(ctx, info: int, method: str, where: str) -> tuple[int, list[dict
     rate = rom.u8(info)
     arr = rom.u32(info + 4)
     n = SLOT_COUNT[method]
-    if not _in_rom(rom, arr) or arr + 4 * n > ROM_BASE + len(rom):
+    if not rom.contains(arr, max(4 * n, 1)):
         ctx.report.undecoded("wild_slots", info, f"{where} {method}: slot array {arr:#010x} outside the ROM")
         return rate, []
     chances = _slot_chances(method)

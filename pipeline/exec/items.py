@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import difflib
 
-from pipeline.exec.menus import MenuDriver, MenuError
+from pipeline.exec.menus import BRIDGE_ERRORS, MenuDriver, MenuError
 from pipeline.exec.result import goal_result
 
 LEARN_WORDS = ("delete a move", "make room for", "trying to learn", "stop learning", "wants to learn", "should a move be deleted",
@@ -74,6 +74,9 @@ class ItemsMixin:
             st = self._state()
             status = "failed" if e.reason in ("not_discovered", "bad_slot", "entry_not_found", "not_in_overworld") else "interrupted"
             return res(status, e.reason, st, e.hint + ("" if back else " (could not close the menu with B: close it by hand)"))
+        except BRIDGE_ERRORS as e:
+            st, hint = d.after_bridge_error(e, d.presses > presses0, self._state)
+            return res("interrupted", "bridge_error", st, hint)
 
     def _slot(self, s, slot: int):
         if not isinstance(slot, int) or not 1 <= slot <= len(s.party):
@@ -194,7 +197,7 @@ class ItemsMixin:
             d.select_text("party_submenu", "GIVE", lambda: d.screen() in ("bag", "field_bag"), "choose GIVE")
             d.bag_to(pidx, index, f"find {name}")
             d.tap("A", 40)                                  # the verified item: give it (or ask to swap)
-            answered = 0
+            answered = False
             for i in range(FINISH_POLLS):
                 if self._held(mon.personality) == iid:
                     break
@@ -202,14 +205,18 @@ class ItemsMixin:
                 if any(w in msg for w in SWAP_WORDS):
                     # the game's text names only the held item ("X is already holding one Potion. Would you like
                     # to switch the two items?"); the new one is the item whose bag slot we verified before A
-                    if old and old.lower() in msg and answered < 4:
-                        d.tap("A", 40)                      # Yes (or past the text), the prompt names the held item
-                        answered += 1
+                    if not (old and old.lower() in msg):
+                        d.tap("B", 40)
+                        raise MenuError("unexpected_prompt", f"a prompt that does not name the held item {old!r} is open: {msg!r}")
+                    if not answered and d.yes_no():
+                        if d.sel_cursor() != 0:
+                            d.tap("B", 40)                  # B answers No: nothing swapped
+                            raise MenuError("unexpected_prompt", f"the swap YES/NO cursor is not on YES ({msg!r}): pressed B (No)")
+                        d.tap("A", 40)                      # YES, once: the prompt names the held item, cursor read
+                        answered = True
                         d.wait(lambda: self._held(mon.personality) == iid, 6)     # let the swap play out
                         continue
-                    d.tap("B", 40)
-                    raise MenuError("unexpected_prompt", f"a prompt that does not name the held item {old!r} is open: {msg!r}")
-                if i >= 6 and d.screen() in ("bag", "field_bag"):
+                elif i >= 6 and d.screen() in ("bag", "field_bag"):
                     raise MenuError("unknown_screen", "the bag is still open after A (an item menu may be showing); nothing more pressed")
                 d.c.advance(30)
             else:
@@ -248,7 +255,7 @@ class ItemsMixin:
         d.bag_to(pidx, index, f"find {name}")
         d.tap("A", 60)                                          # the verified item: opens its menu, selects nothing
         texts = d.context_entries()
-        cur = d.c.read(d._addr("sMenu") + 2, 1)[0]
+        cur = d.sel_cursor()
         if "USE" not in texts or texts.index("USE") != cur or texts.count("USE") != 1:
             raise MenuError("entry_not_found", f"{name}'s menu {texts} has no USE under the cursor ({cur}): {what} stopped")
         d.press_expect("A", lambda: d.screen() != "field_bag" or d.message() != "", what, retry=False)
@@ -344,11 +351,9 @@ class ItemsMixin:
         for _ in range(12):
             if d.screen() == "party_menu":
                 return
-            sn = d._snap()
-            yes_no = bool(sn.window_open and sn.menu["max"] - sn.menu["min"] == 1 and sn.window_height == 4)
             msg = d.message()
-            if yes_no:
-                if "teach" not in msg or d.c.read(d._addr("sMenu") + 2, 1)[0] != 0:
+            if d.yes_no():
+                if "teach" not in msg or d.sel_cursor() != 0:
                     d.tap("B", 60)
                     raise MenuError("unexpected_prompt", f"a YES/NO that is not the TM question is open ({msg!r}): pressed B")
                 d.tap("A", 70)
@@ -378,14 +383,13 @@ class ItemsMixin:
             out.update(kw)
             return out
 
-        def yes_no():
-            sn = d._snap()
-            return bool(sn.window_open and sn.menu["max"] - sn.menu["min"] == 1 and sn.window_height == 4)
-
         try:
             on_forget = d._snap().cb2 == sig
-            if not on_forget and not (yes_no() and "should a move be deleted" in d.message()):
+            if not on_forget and not (d.yes_no() and "should a move be deleted" in d.message()):
                 return res("failed", "not_my_turn", "the field's 'Should a move be deleted...?' question is not open; nothing pressed")
+            hm = self._hm_forget_check(d, forget)
+            if hm:
+                return res("failed", "forget_refused", hm)
             if forget is None:
                 # No, or B on the forget screen (twice at most: the first may only close "HM moves can't be
                 # forgotten"): both lead to "Stop trying to teach X?"
@@ -393,14 +397,14 @@ class ItemsMixin:
                     d.tap("B", 80)
                     if d.wait(lambda: d._snap().cb2 != sig, 6):
                         break
-                if not d.wait(yes_no, 12) or d.c.read(d._addr("sMenu") + 2, 1)[0] != 0:
+                if not d.wait(d.yes_no, 12) or d.sel_cursor() != 0:
                     raise MenuError("menu_desync", "'Stop trying to teach' is not open with the cursor on YES")
                 d.tap("A", 90)
                 if not d.back_to_overworld():
                     return res("failed", "not_closed", "stopped learning, but the menus did not close with B")
                 return res("done", "skipped", "did not learn the move", learned=False)
             if not on_forget:
-                if d.c.read(d._addr("sMenu") + 2, 1)[0] != 0:
+                if d.sel_cursor() != 0:
                     raise MenuError("menu_desync", "the YES/NO cursor is not on YES")
                 d.tap("A", 90)                                          # YES -> "Which move should be forgotten?"
                 d.tap("A", 90)
@@ -448,6 +452,26 @@ class ItemsMixin:
         except MenuError as e:
             back = d.back_to_overworld() if d.presses > p0 else True
             return res("interrupted", e.reason, e.hint + ("" if back else " (could not close the menus with B)"))
+
+    def _hm_forget_check(self, d: MenuDriver, forget: int | None) -> str | None:
+        """Why move slot ``forget`` can't be forgotten (an HM move: the game refuses it), or None. The learner is the
+        party slot the item was used on (gPartyMenu.slotId, the party cursor byte); unreadable -> None (not checked)."""
+        sym = self.profile.symbols.get("gPartyMenuCursor")
+        if forget is None or sym is None:
+            return None
+        party = self._state().party
+        idx = d.c.read(sym.addr, 1)[0]
+        mon = party[idx] if idx < len(party) else None
+        moves = getattr(mon, "moves", None) or []
+        if forget >= len(moves):
+            return None
+        hms = {v.get("tm_move") for v in self._item_table().values()
+               if str(v.get("name", "")).lower().startswith("hm") and v.get("tm_move")}
+        if moves[forget] not in hms:
+            return None
+        return (f"move slot {forget} of {getattr(mon, 'nickname', None) or f'party slot {idx + 1}'} is an HM move and "
+                "can't be forgotten; nothing pressed. Call learn_move again with another slot, or learn_move(None) to "
+                "keep the old moves.")
 
     def _changed(self, before, now) -> bool:
         if now is None:

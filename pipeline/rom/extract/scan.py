@@ -29,7 +29,7 @@ BG_X, BG_Y, BG_KIND, BG_UNION = 0, 2, 5, 8
 BG_SCRIPT_KINDS = {0, 1, 2, 3, 4}
 BG_HIDDEN_ITEM = 7
 BG_SECRET_BASE = 8
-FLAG_HIDDEN_ITEMS_START = 0x1F4                 # 1.9.3 include/constants/flags.h
+FLAG_HIDDEN_ITEMS_START = 0x1F4                 # PRIOR: 1.9.3 include/constants/flags.h, not anchored in the ROM
 FLAG_BADGE01_GET = 0x867                        # SYSTEM_FLAGS (0x860) + 0x7 .. +0xE
 BADGE_FLAGS = {FLAG_BADGE01_GET + i: i + 1 for i in range(8)}
 # map-script types (1.9.3 constants/map_scripts.h); 2 and 4 are (var u16, value u16, script ptr) tables
@@ -79,7 +79,7 @@ def find_object_item_native(rom: RomImage) -> dict | None:
     data = rom.bytes_at(ROM_BASE, len(rom))
     for m in OBJ_ITEM_NATIVE_RE.finditer(data):
         ptr = struct.unpack("<I", m.group(1))[0]
-        if not _in_rom(rom, ptr - 1, 0x40):
+        if not rom.contains(ptr - 1, 0x40):
             continue
         code = struct.unpack("<32H", rom.bytes_at(ptr - 1, 64))
         if THUMB_LDRH_R2_R3_0E in code and THUMB_LDRB_R3_R3_0A in code:
@@ -124,10 +124,6 @@ def find_static_mon_special(rom: RomImage) -> dict | None:
 def find_std(rom: RomImage) -> dict | None:
     t = find_std_scripts(rom)
     return None if t is None else dict(t, addr=int(t["addr"], 0))
-
-
-def _in_rom(rom: RomImage, p: int, n: int = 1) -> bool:
-    return ROM_BASE <= p and p + n <= ROM_BASE + len(rom)
 
 
 def _s16(v: int) -> int:
@@ -421,7 +417,7 @@ class Scanner:
                            flag=c.args[0])
 
     def _mart(self, m, ptr: int) -> list[int] | None:
-        if not _in_rom(self.rom, ptr, 2):
+        if not self.rom.contains(ptr, 2):
             self._bad(m, "pokemart item list", ptr)
             return None
         items = []
@@ -499,18 +495,18 @@ class Scanner:
     def scan_map(self, m) -> None:
         rom = self.rom
         if m.events_ptr:
-            if not _in_rom(rom, m.events_ptr, 20):
+            if not rom.contains(m.events_ptr, 20):
                 self._bad(m, "events pointer", m.events_ptr)
             else:
                 self._scan_events(m)
         if m.scripts_ptr:
-            if not _in_rom(rom, m.scripts_ptr, 1):
+            if not rom.contains(m.scripts_ptr, 1):
                 self._bad(m, "map scripts pointer", m.scripts_ptr)
             else:
                 self._scan_map_scripts(m)
 
     def _array(self, m, ptr: int, count: int, size: int, what: str) -> bool:
-        if count and not _in_rom(self.rom, ptr, count * size):
+        if count and not self.rom.contains(ptr, count * size):
             self._bad(m, what, ptr)
             return False
         return bool(count)
@@ -550,7 +546,7 @@ class Scanner:
                     item, hid = r.u16(a + BG_UNION), r.u16(a + BG_UNION + 2)
                     org = self._origin(i, "bg", 0, x=x, y=y)
                     self._emit(m, org, "hidden_item", (i,), hidden_item_id=hid,
-                               flag=FLAG_HIDDEN_ITEMS_START + hid, **self._item(item))
+                               flag=FLAG_HIDDEN_ITEMS_START + hid, flag_basis="prior", **self._item(item))
                 elif kind != BG_SECRET_BASE:
                     self._unres(f"{m.group}.{m.num}", a, f"bg event kind {kind}")
 
@@ -558,7 +554,7 @@ class Scanner:
         r = self.rom
         p = m.scripts_ptr
         for i in range(MS_MAX):
-            if not _in_rom(r, p + 5 * i, 5):
+            if not r.contains(p + 5 * i, 5):
                 self._bad(m, "map script table", p + 5 * i)
                 return
             ty, ptr = r.u8(p + 5 * i), r.u32(p + 5 * i + 1)
@@ -566,7 +562,7 @@ class Scanner:
                 return
             if ty in MS_TABLE_TYPES:
                 for j in range(TABLE_MAX):
-                    if not _in_rom(r, ptr + 8 * j, 8):
+                    if not r.contains(ptr + 8 * j, 8):
                         self._bad(m, "map script (var, value, script) table", ptr + 8 * j)
                         break
                     var, _val, sc = r.u16(ptr + 8 * j), r.u16(ptr + 8 * j + 2), r.u32(ptr + 8 * j + 4)
@@ -577,7 +573,7 @@ class Scanner:
                 self._entry(m, self._origin(i, "map_script", ptr, script_type=ty), ptr)
 
     def _entry(self, m, origin: dict, script: int) -> None:
-        if not _in_rom(self.rom, script):
+        if not self.rom.contains(script):
             self._bad(m, f"{origin['source']} script", script)
             return
         self._scan_script(m, origin, script)
@@ -611,6 +607,9 @@ def step_scripts(ctx) -> None:
                                  "evidence": ["objects, coord/bg events and map-script tables walked "
                                               "with the event-script decoder"]})
     r = ctx.report
+    if counts.get("hidden_item"):
+        r.note(f"hidden_item flags are FLAG_HIDDEN_ITEMS_START ({FLAG_HIDDEN_ITEMS_START:#x}, a 1.9.3 prior, not anchored "
+               "in this ROM) + the bg event's id: marked flag_basis \"prior\"")
     for op, (addrs, (mapid, addr)) in sorted(sc.unknown_ops.items()):
         r.undecoded("script opcode", addr, f"opcode {op:#04x}: {len(addrs)} places; first on map {mapid}")
     for nat, (addrs, (mapid, addr)) in sorted(sc.native_calls.items()):
