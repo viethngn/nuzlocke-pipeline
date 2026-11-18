@@ -33,6 +33,8 @@ MOVES = {
     10: Move(10, "Surf", WATER, SPEC, 90, 100, 15, effect_name="EFFECT_HIT"),
     11: Move(11, "Fakemove", NORMAL, PHYS, 50, 100, 10),
     12: Move(12, "Wing Attack", FLYING, PHYS, 60, 100, 35, effect_name="EFFECT_HIT"),
+    13: Move(13, "Slash", NORMAL, PHYS, 70, 100, 20, effect_name="EFFECT_HIT", crit_stage=1),
+    14: Move(14, "Frost Breath", 16, SPEC, 60, 90, 10, effect_name="EFFECT_HIT", flags={"always_crit"}),
 }
 SPECIES = {
     1: Species(1, "Torchic", {"hp": 45, "atk": 60, "def": 40, "spe": 45, "spa": 70, "spd": 50},
@@ -345,6 +347,23 @@ def test_crit_chance_modifiers_and_armor():
     p = battle_preview(state(me, bmon(3, moves=(1,), ability="Battle Armor")), T, calc)
     assert p["mine"][0]["crit_chance"] == 0.0
     assert any(c[2].get("isCrit") for c in calc.calls)
+
+
+def test_crit_chance_reads_the_rom_move_crit_stage():
+    def cc(move, foe=None, field=None, **kw):
+        p = battle_preview(state(bmon(1, moves=(move,), **kw), foe or bmon(3, moves=(1,), ability=""), field),
+                           T, FakeCalc())
+        return p["mine"][0]["crit_chance"]
+    assert cc(13) == 0.125                                   # Slash: ROM crit stage 1
+    assert cc(1) == pytest.approx(1 / 24, abs=1e-3)          # stage 0
+    assert cc(14) == 1.0                                     # Frost Breath: always crits
+    assert cc(13, foe=bmon(3, moves=(1,), ability="Shell Armor")) == 0.0
+    assert cc(14, foe=bmon(3, moves=(1,), ability="Shell Armor")) == 0.0
+    assert cc(13, field=fld(side={"you": {}, "foe": {"lucky_chant": True}})) == 0.0
+    assert cc(13, focus_energy=True) == 1.0                  # stage 3
+    assert cc(13, item="Razor Claw") == 0.5                  # stage 2
+    assert cc(1, laser_focus=True) == 1.0
+    assert cc(1, ability="Merciless", foe=bmon(3, moves=(1,), ability="", status="psn")) == 1.0
 
 
 def test_foe_stats_note_and_ev_inference():

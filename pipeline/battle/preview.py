@@ -213,7 +213,7 @@ def _enrich(move: dict, tables) -> dict:
     if move.get("id"):
         m = tables.move(move["id"])
         out.update(priority=m.priority, effect_name=m.effect_name, flags=set(m.flags),
-                   secondary=list(m.secondary))
+                   secondary=list(m.secondary), crit_stage=m.crit_stage)
     return out
 
 
@@ -321,7 +321,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             row["hit"] = round(hit_chance(user, target, mv, fld, rules,
                                           moves_second=(None if moves_first is None else not moves_first)), 3)
             if "critMaxPct" in row:
-                row["crit_chance"] = round(crit_chance(user, target, mv, rules), 3)
+                row["crit_chance"] = round(crit_chance(user, target, mv, rules, fld["side"][other[side]]), 3)
             if "minPct" in row:
                 act = act_chance(user, rules, mv)
                 row["expected_pct"] = round(

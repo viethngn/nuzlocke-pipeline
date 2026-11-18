@@ -293,19 +293,30 @@ def hit_chance(attacker, defender, move, field: dict, rules: dict,
 
 # -- critical hits ------------------------------------------------------------------------------
 
-def crit_chance(user, target, move, rules: dict) -> float:
-    """Probability of a critical hit: move crit stage + Focus Energy (+2) + Super Luck / Scope Lens /
-    Razor Claw (+1 each); Battle Armor / Shell Armor on the target -> 0 (Mold Breaker ignores)."""
+def crit_chance(user, target, move, rules: dict, target_side: dict | None = None) -> float:
+    """Probability of a critical hit (expansion CalcCritChanceStageArgs): Lucky Chant on the target's side
+    (`target_side`) -> 0; an always-crit move, Laser Focus or Merciless on a poisoned target -> 1; else move
+    crit stage + Focus Energy (+2) + Super Luck / Scope Lens / Razor Claw (+1 each) + Leek on Farfetch'd /
+    Sirfetch'd or Lucky Punch on Chansey (+2). Battle Armor / Shell Armor on the target -> 0 (Mold Breaker
+    ignores)."""
     mv = norm_move(move)
-    if _ab(target) in ("battlearmor", "shellarmor") and _ab(user) not in _MOLD:
+    if (target_side or {}).get("lucky_chant") or (
+            _ab(target) in ("battlearmor", "shellarmor") and _ab(user) not in _MOLD):
         return 0.0
+    if "always_crit" in mv["flags"] or (user.volatile or {}).get("laser_focus") or (
+            _ab(user) == "merciless" and (target.status or {}).get("name") in ("psn", "tox")):
+        return 1.0
     stage = mv["crit_stage"]
     if (user.volatile or {}).get("focus_energy"):
         stage += 2
     if _ab(user) == "superluck":
         stage += 1
-    if _item(user) in ("scopelens", "razorclaw"):
+    item, species = _item(user), _n(getattr(user, "name", ""))
+    if item in ("scopelens", "razorclaw"):
         stage += 1
+    if (item in ("leek", "stick") and species in ("farfetchd", "sirfetchd")) or (
+            item == "luckypunch" and species == "chansey"):
+        stage += 2
     chances = rules["crit_stage_chances"]
     return chances[min(stage, len(chances) - 1)]
 
