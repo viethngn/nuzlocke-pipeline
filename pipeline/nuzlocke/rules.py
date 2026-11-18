@@ -35,7 +35,6 @@ class Rules:
     banned_items: tuple = ()
     graveyard_box: object = "last"      # "last", a 1-based box number or a box name
     watchdog_goals: int = 25            # goals without progress before the result says "consider ask_user"
-    raw: dict | None = None
 
     @property
     def shedinja_separate(self) -> bool:
@@ -62,7 +61,6 @@ class Rules:
             banned_items=tuple(str(x).lower() for x in (d.get("banned_items") or [])),
             graveyard_box=(d.get("pc") or {}).get("graveyard_box", "last") or "last",
             watchdog_goals=int((d.get("watchdog") or {}).get("goals_without_progress", 25)),
-            raw=d,
         )
 
 

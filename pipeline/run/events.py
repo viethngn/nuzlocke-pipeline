@@ -128,16 +128,14 @@ class EventLog:
         evs = self._back(lambda evs: evs and evs[0]["id"] <= eid)
         return [e for e in evs if e["id"] > eid]
 
-    def next_id(self) -> str:
-        """The id the next append will most likely get (used to name a screenshot before its event is written)."""
-        return f"e{self._tail_state()[0] + 1:06d}"
-
     def last_id(self) -> str | None:
         n = self._tail_state()[0]
         return f"e{n:06d}" if n else None
 
     def append(self, type, data, *, source="tracker", frame=None, map=None, map_name=None,
-               xy=None, segment=0, shot=None, save=None, note=None, stream_safe=True, shot_error=None) -> str:
+               xy=None, segment=0, shot=None, save=None, note=None, stream_safe=True, shot_error=None,
+               unknown=None, prepare=None) -> str:
+        """`prepare(eid) -> {shot, shot_error, save}` runs under the lock once the id is fixed (files named by id)."""
         with self._locked():
             last, trunc, need_nl = self._tail_state()
             if trunc is not None or need_nl:
@@ -150,6 +148,10 @@ class EventLog:
                     f.flush()
                     os.fsync(f.fileno())
             eid = f"e{last + 1:06d}"
+            if prepare is not None:
+                got = prepare(eid)
+                shot, shot_error = got.get("shot", shot), got.get("shot_error", shot_error)
+                save = got.get("save", save)
             ev = {
                 "id": eid,
                 "t": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z",
@@ -157,7 +159,7 @@ class EventLog:
                 "map": map, "map_name": map_name, "xy": xy, "data": data,
                 "source": source, "stream_safe": stream_safe,
             }
-            for k, v in (("shot", shot), ("save", save), ("note", note)):
+            for k, v in (("shot", shot), ("save", save), ("note", note), ("unknown", unknown)):
                 if v is not None:
                     ev[k] = v
             if shot_error is not None:  # the shot was asked for and failed: an explicit null, not a missing key

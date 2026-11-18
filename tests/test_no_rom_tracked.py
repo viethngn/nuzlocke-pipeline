@@ -4,7 +4,8 @@ import subprocess
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-FORBIDDEN = re.compile(r"\.(gba|gb|gbc|nds|ips|ups|bps|sav|srm|ss\d|state)$|(^|/)saves/", re.I)
+FORBIDDEN = re.compile(r"\.(gba|gb|gbc|nds|ips|ups|bps|xdelta|ppf|zip|7z|rar|sav|srm|sa1|sgm|ss\d+|state)$"
+                       r"|(^|/)saves/|^roms/[^/]+/rom/", re.I)
 
 
 def test_no_rom_or_save_files_tracked():

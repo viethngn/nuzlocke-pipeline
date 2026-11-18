@@ -62,6 +62,7 @@ class RulesEngine:
         self.pc_reader = None          # () -> read_storage's result; the PC rules read the boxes through it
         self.battle_kind_reader = None  # () -> "wild" | "trainer" | None, from the live battle (gBattleTypeFlags)
         self._battle_method: str | None = None   # encounter method of the open battle, from the call that started it
+        self._badges_seen = None       # an unconfirmed badge read (sorted tuple), waiting for a second read to agree
 
     # -- state ----------------------------------------------------------------------------------
     def _families(self) -> dict[int, int]:
@@ -98,6 +99,24 @@ class RulesEngine:
                         events.append(e)
             self._ledger = RunLedger.from_events(events, self.area_of, self.families)
         return self._ledger
+
+    def _badges_plausible(self, before, after) -> bool:
+        """A rise in the badge count is believed only when it can't be a bad read (e.g. a stale save-block pointer,
+        where 0xFF bytes read as every badge): two reads agree (this call's `before`, or the last call's `after`),
+        or it is exactly the next badge, with badges 1..n all set and none lost since `before`. Gyms done in another
+        order (a gap) or a jump of several badges wait one read, so a real badge is delayed, never refused."""
+        def key(s):
+            b = getattr(s, "badges", None)
+            return None if b is None else (b if isinstance(b, int) else tuple(sorted(b)))
+        kb, ka = key(before), key(after)
+        seen, self._badges_seen = self._badges_seen, ka
+        if ka == kb or ka == seen:
+            return True
+        if isinstance(ka, int):
+            return False
+        n = len(ka)
+        return n == self.ledger.badges + 1 and ka == tuple(range(1, n + 1)) and \
+            (not isinstance(kb, tuple) or set(kb) <= set(ka))
 
     def cap(self, badges: int | None) -> int | None:
         return level_cap(self.segments, self.rules, badges, self.bosses, self.ledger.trainer_battles)
@@ -282,6 +301,10 @@ class RulesEngine:
         # badges
         # from the ledger, not `before`: a badge earned on a call whose badges were unread is caught up on the next read
         nb, na = _badge_count(before), _badge_count(after)
+        if na is not None and na > led.badges and not self._badges_plausible(before, after):
+            na = led.badges        # unconfirmed: no badge event and no raised cap until a second read agrees
+        else:
+            self._badges_seen = None
         if na is not None and na > led.badges:
             for n in range(led.badges + 1, na + 1):
                 put("badge", {"badge": n, "new_cap": self.cap(n), **({"late": True} if nb is None or n <= nb else {})},
@@ -497,7 +520,6 @@ class RulesEngine:
         if kind != "wild" or not enemy:
             return
         e = enemy[0]
-        rules = self.rules
         map_ = [after.map_group, after.map_num] if after is not None else None
         area = self.area_of(map_)
         method = method or self._method(tool, args)

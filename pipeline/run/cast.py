@@ -8,11 +8,10 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
+from pipeline.battle.state import NATURES
+
 CAST_TYPES = ("battle_start", "turn", "catch", "gift", "nickname", "level_up", "move_learned", "evolution", "ko", "faint", "death",
               "pc_deposit", "pc_withdraw", "pc_move", "party_change", "tm_taught")
-NATURES = ["Hardy", "Lonely", "Brave", "Adamant", "Naughty", "Bold", "Docile", "Relaxed", "Impish", "Lax", "Timid",
-           "Hasty", "Serious", "Jolly", "Naive", "Modest", "Mild", "Quiet", "Bashful", "Rash", "Calm", "Gentle",
-           "Sassy", "Careful", "Quirky"]
 
 
 def _key(p) -> str | None:
