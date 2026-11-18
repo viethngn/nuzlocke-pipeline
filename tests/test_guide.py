@@ -52,7 +52,11 @@ def test_new_refusals_documented():
     want = {"double_battle_unsupported": ("battle_turn", "catch", "answer_prompt", "learn_move"),
             "not_healed": ("heal_at_center",), "healed_unverified": ("heal_at_center",),
             "no_such_move": ("use_item",), "last_pokemon": ("pc_deposit",),
-            "menu_desync": ("catch", "give_item", "use_item", "sell")}
+            "menu_desync": ("catch", "give_item", "use_item", "sell"),
+            "battle_lost": ("grind",), "move_unknown": ("grind",), "turn_limit": ("grind",),
+            "max_casts": ("find_encounter",), "no_encounter_tiles": ("find_encounter",),
+            "named_unverified": ("nickname",), "skipped": ("learn_move",), "0 HP": ("pc", "pc_withdraw", "pc_move", "unbench"),
+            "quantity": ("find_item",)}
     for reason, tools in want.items():
         for t in tools:
             assert reason in reg[t].description, (reason, t)
