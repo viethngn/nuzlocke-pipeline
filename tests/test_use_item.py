@@ -147,6 +147,10 @@ class UseGame(Game):
                 self.screen, self.evo_t, self.evo_species, self.msg = "evo", 0, 256, "M0 is evolving!"
                 return
             elif ITEMS[self.item]["pocket"] == "TM/HM":
+                if self.learn:                               # the real 3-page string, all in gStringVar4 on page 1
+                    self.msg = ("M0 wants to learn the move Roar. However, M0 already knows four moves. "
+                                "Should a move be deleted and replaced with Roar?")
+                    return
                 m["moves"][1] = ITEMS[self.item].get("move", 7)
                 self.msg = "M0 learned Fire Punch!"
             elif it == "Ether":
@@ -241,6 +245,14 @@ def test_tm_teach_event_and_learn_prompt_handover():
     r2 = make_exec(g2).use_item("Rare Candy", 1)
     assert r2["status"] == "interrupted" and r2["reason"] == "learn_move" and "delete a move" in r2["prompt"]["text"].lower()
     assert [k for k, s in g2.log[n:]][-1] == "A" and g2.screen == "puse"      # nothing pressed after the prompt appeared
+
+
+def test_tm_on_four_moves_hands_over_on_page_one():
+    g = UseGame(bag={0: [], 1: [289]})
+    g.learn = True
+    r = make_exec(g).use_item("TM01", 1)
+    assert r["status"] == "interrupted" and r["reason"] == "learn_move"
+    assert "should a move be deleted" in r["prompt"]["text"] and g.screen == "puse" and g.log[-1][0] == "A"
 
 
 def test_tm_row_is_read_after_the_bag_sorts_the_pocket():
