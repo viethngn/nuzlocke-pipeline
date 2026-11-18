@@ -80,9 +80,6 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
     def battle_turn(self, action: dict) -> dict:
         return self.battle.battle_turn(action)
 
-    def learn_move(self, forget: int | None, reason: str) -> dict:
-        return self.battle.learn_move(forget, reason)
-
     def catch(self, ball: str) -> dict:
         return self.battle.catch(ball)
 

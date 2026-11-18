@@ -401,7 +401,7 @@ def learn_move(forget: int | None, reason: str) -> dict:
         st = read_state(*_get_ctx()[:2])
         # an evolution scene (after a battle, or a field one use_item handed to the actor) reads as "unknown" but its
         # question is the actor's; otherwise outside a battle it is a TM or Rare Candy: the field's own question.
-        # _battle, not .battle: no actor (and no calc service) is built just to learn there is no scene
+        # _battle, not .battle: never builds the actor here, so an actor that cannot be built does not raise
         if st.mode != "battle" and not (ex._battle is not None and ex._battle.in_evolution_scene()):
             return ex.field_learn_move(forget)
         return ex.scene_learn_move(forget, reason)
