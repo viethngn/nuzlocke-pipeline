@@ -3,7 +3,7 @@
 ## Starting a session
 
 ```
-./start.sh <rom-id> [run-id] [--recover]
+./start.sh <rom-id> [run-id] [--recover --reason "why"]
 ./stop.sh
 ```
 
@@ -44,7 +44,7 @@ for each address. Run rules live in `runs/<run-id>/rules.yaml` and are per run.
 ## MCP server
 
 `.mcp.json` registers the `nuz` server (`python -m pipeline.mcp_server`, `NUZ_ROM_ID` selects
-the ROM profile). Tools: `get_state(detail=False)` (mode, map, position, party, enemy) and
+the ROM profile). Basic tools: `get_state(detail=False)` (mode, map, position, party, enemy) and
 `press_buttons(seq)` (raw keys, returns the new state). It refuses to run if the loaded ROM's
 fingerprint doesn't match the profile.
 
@@ -92,10 +92,10 @@ uv run nuz discover <rom-id> --only conditions              # after battles queu
 
 ```
 uv run nuz tables <rom-id>        # must run first: finds the tables extraction reads
-uv run nuz extract <rom-id> [--only maps|trainers|encounters|scripts|learnsets|story]
+uv run nuz extract <rom-id> [--only maps|trainers|encounters|scripts|learnsets|species|items|story|world_graph|places|reach ...]
 ```
 
-`--only` also runs the steps the chosen step depends on. Extraction is offline (it reads the ROM, no emulator) and never prompts. Output goes to `roms/<rom-id>/extracted/`:
+`--only` also runs the steps the chosen step depends on, plus `scripts` after `trainers` (trainers writes empty maps that scripts fills) and `reach` after `story` (story rewrites `areas.json`). Extraction is offline (it reads the ROM, no emulator) and never prompts. Output goes to `roms/<rom-id>/extracted/`:
 
 - `maps.json`: every map (group, number) with its map section and location name
 - `trainers.json`: trainer parties, classes and AI flags
@@ -157,9 +157,9 @@ Other files the tools write:
 A run is `roms/<rom-id>/runs/<run-id>/`. `uv run nuz new-run <rom-id> <run-id> [--story <id>] [--adopt]` creates it and writes `run.json` (`story`, `attempt`, `status`, `started`, `ended`, `rules_hash`, `nickname_theme`). The story defaults to the run id; a second run in the same story is attempt 2. `roms/<id>/stories.yaml` lists the stories. `--adopt` only adds `run.json` to an existing folder. The active run is the one in `.nuz/session.json` (`./start.sh <rom-id> [run-id]` writes it).
 
 While a run is active, every play tool of the MCP server is recorded (`reason` is an optional argument on the play tools; `narrate(text, mood)` adds a story line):
-- `events.jsonl`: append-only, one JSON object per line: `{id, t, frame, segment, chapter, type, map, map_name, xy, data, source, stream_safe}` plus `shot` (a path under `shots/`) or `save` (a path under `saves/`) when there is one. Ids are `e000001`, ... and increase. `segment` counts recoveries. Types: `goal_start`, `decision` (chosen action, the battle preview when in a battle, the `reason`), `goal_end`, `map_enter` (`first_visit`), `dialogue`, `battle_start` (`kind` wild or trainer), `turn`, `battle_end`, `level_up`, `move_learned`, `evolution`, `party_change`, `manual_input`, `narration`, `recovery`. The recorder is one per MCP server process.
+- `events.jsonl`: append-only, one JSON object per line: `{id, t, frame, segment, chapter, type, map, map_name, xy, data, source, stream_safe}` plus `shot` (a path under `shots/`) or `save` (a path under `saves/`) when there is one. Ids are `e000001`, ... and increase. `segment` is the badge count (the rules' guarded count; a `badge` event carries its own badge number); when the badges cannot be read it is `null` and the event has `unknown: ["segment"]`. A top-level `unknown` lists fields the code could not read. Types: `goal_start`, `decision` (chosen action, the battle preview when in a battle, the `reason`), `goal_end`, `map_enter` (`first_visit`), `dialogue`, `battle_start` (`kind` wild or trainer), `turn`, `battle_end`, `level_up`, `move_learned`, `evolution`, `party_change`, `party_reorder`, `flag_set`, `heal`, `manual_input`, `narration`, `recovery`, and `record_error` (`{tool, key, event, why}`: an actor event without a type, not logged). `battle_end` has `outcome` `won|lost|ran|caught|foe_fled|unknown` (`foe_fled`: the wild Pokémon fled, e.g. Teleport; `unknown` also carries `unknown: ["outcome"]`), and `late: true` when it was written after the battle had already ended. The recorder is one per MCP server process.
 - `state.json`: rewritten after every goal: map, area, position, party with moves, `badges` (count), `badge_numbers`, `money`, `goal`, `level_cap` (from the rules and the badge count) and `last_event_id`.
-- `saves/`: save states. `goal-<event id>.ss0` before each goal (only the newest 5 are kept), `battle-<id>.ss0` at a trainer battle, `milestone-<kind>-<id>.ss0` (never rolled), `stop-*` from `./start.sh`.
+- `saves/`: save states. `goal-<event id>.ss0` before each goal (only the newest 5 are kept), `battle-<id>.ss0` at a trainer battle, `milestone-<kind>-<id>.ss0` (never rolled), `stop-*` from `./stop.sh`.
 - `shots/`: screenshots at the first visit to a map and at battle start and end. They are local only and not committed; neither are `saves/`.
 
 Recovery is for the operator only. No MCP tool loads a state. It works while the MCP server is running (the event log is locked per append, not per process):
@@ -169,25 +169,25 @@ uv run nuz recover <rom-id> <run-id> --reason "why" [--state saves/<file>]   # d
 ./start.sh <rom-id> <run-id> --recover --reason "why"                       # same, once the bridge is up
 ```
 
-It loads the state and appends a `recovery` event (source `user`); later events get the next `segment`.
+It loads the state and appends a `recovery` event (source `user`).
 
 ## Run log for the writer agent
 
 A writer agent that cuts chapters and writes the story reads only these files of `roms/<rom-id>/runs/<run-id>/` (the pipeline does no chapter work; `chapter` stays `null`):
 - `events.jsonl`: the complete record, in the event types of "Runs" and "Rules and lookups" plus:
   - `turn.data.hits`: one record per hit `{turn, side, attacker, move, target, damage, hp_before, hp_after, crit, effectiveness, missed, multi_hit_index, source, text, unknown}`. A field the code could not read is `null` and named in `unknown`.
-  - `ko` (a foe fainted) and `faint` (ours): the closing hit, full state of attacker and target (HP, status, stages, item, ability), `battle_kind`, `trainer`, the preview's `prediction`, the agent's `reason` for that turn, and a `shot`. `death` (rules) carries `cause_event`, the `faint` id.
+  - `ko` (a foe fainted) and `faint` (ours; `faint_unknown` when the side could not be told): the closing hit, full state of attacker and target (`species_id`, HP, status, stages, item, ability), `battle_kind`, `trainer`, the preview's `prediction`, the agent's `reason` for that turn, and a `shot`. `death` (rules) carries `cause_event`, the `faint` id.
   - `screenshot` (tool `screenshot(note)`), `user_help` and `user_answer` (`ask_user` / `user_answer`: the answer is also appended to the ROM's wiki), `watchdog` (budget crossed without a new map, badge, catch or flag), `map_enter` with `first_visit`.
   - Automatic `shot` fields on `battle_start`, `battle_end`, `catch`, `nickname`, `evolution`, `badge`, `ko`, `faint`, `death`, `user_help` and the first `map_enter` of a map.
 - `cast.json`: one entry per owned Pokémon, folded from the log (catch and gift events create it): nickname, species and evolutions, status `party|benched|dead`, level, moves, KO count, sprite references and `moments` (catch, evolution, KOs, faint/death, first battle) with the event ids. A run started from a save with a party already built (the test runs) has no cast entries for those Pokémon.
 - `shots/`: the PNGs the events point at (local only).
-- `state.json`: the latest snapshot; `uv run nuz check-log <run-id> [--json]` lists what is missing (exit 1 on gaps): a `ko`/`faint` without its fields or shot, a `faint` without a `death`, a battle with a faint but no hits, a first map visit without a shot, a Pokémon without a personality, a state.json party that is not in the cast (or the reverse), unreadable lines.
+- `state.json`: the latest snapshot; `uv run nuz check-log [rom-id] <run-id> [--json]` (the ROM id is needed only when several ROMs have this run id) lists what is missing (exit 1 on gaps): a `ko`/`faint` without its fields or shot, a `faint` without a `death`, a shot file that is not on disk, a battle with a faint but no hits, a first map visit without a shot, a Pokémon without a personality, a state.json party that is not in the cast (or the reverse), unreadable lines.
 
 ## Rules and lookups
 
 With an active run the recorder hands every play tool to the rules engine (`pipeline/nuzlocke/`), which reads `rules.yaml` of the run and writes its own events (source `rules`) into the same `events.jsonl`:
 - `encounter` on a wild or static battle start: `{area_id, area_name, area_key, method, species, family, level, shiny, verdict, why, uses_area}`. Verdicts: `counts` (the area's first encounter), `area_used` (the area's encounter is already used), `dupe` (family already caught, dupes clause on), `shiny` (shiny clause: catchable, does not use the area when it is used), `no_area` (the map is in no area; counts as `counts`).
-- `encounter_end` `{encounter, outcome: caught|fled|fainted|ran|lost}`, `catch`, `gift` (`counts` false for the starter or an area already used), `death`, `whiteout`, `badge`, `run_end`, and `rule_note` (`over_cap`, `dead_pokemon_used`), which is logged and never blocks.
+- `encounter_end` `{encounter, outcome: caught|fled|fainted|ran|lost|unknown}` (from the `battle_end` outcome: `foe_fled` is `fled`, `won` is `fainted`; `unknown` when the battle's end could not be read), `catch`, `gift` (`counts` false for the starter or an area already used), `death`, `whiteout`, `badge`, `run_end`, and `rule_note` (`over_cap`, `dead_pokemon_used`, `party_unreadable`, `bench_forced`, `nickname_missing`, `set_status_failed`), which is logged and never blocks.
 - Refusals press nothing and return `failed` with reason `rule_blocked` (`catch` when the encounter's verdict is not catchable or the battle is a trainer's) or `run_over` (any play tool after the run was lost). The refusal still writes `goal_start`/`goal_end`.
 - Every play result gets a `rules` block: `{over_cap, cap, warnings}` and, when the call started an encounter, its `verdict`. `state.json` has a `nuzlocke` block: `{areas_used, families_caught, dead, open_encounter, run_over, over_cap}`.
 - The wild battle preview has `catch`: `[{ball, count, chance}]` for the balls in the bag, plus `catch_assumes`. The chance is the Gen 5+ four-shake formula with the ball's modifier for the ROM's mechanics generation. It assumes the first turn, daytime, outside a cave, not fishing or surfing, no earlier catch of the family, and leaves out critical capture, so a throw can be slightly better than shown.
@@ -234,7 +234,7 @@ answers what. `tests/test_guide.py` fails if a tool is missing from the guide.
 
 **Doctor.** `uv run nuz doctor <rom-id> [--json]` lists, per MCP tool, the profile symbols, layouts, signatures and tables
 it needs, which are missing or unverified, and the `nuz discover <rom-id> --only <step>` that fixes each and the game moment
-to run it at. It always exits 0. `bag` and `storage` are pure RAM reads and run in the default `nuz discover`.
+to run it at. It always exits 0. `bag` and `storage` are pure RAM reads and `field_menus` drives itself, so all three run in the default `nuz discover`.
 
 ## Getting around
 
