@@ -221,9 +221,9 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
         return out
 
     def _preview_of(self, st) -> dict:
-        me = self._mon_by_pers(st.player.personality)      # EVs and a Mint's nature live only in the party struct
+        me = self._mon_by_pers(st.player.personality)      # EVs, a Mint's nature, friendship live only in the party struct
         if me is not None:
-            st = replace(st, player=replace(st.player, nature=NATURES[me.nature]))
+            st = replace(st, player=replace(st.player, nature=NATURES[me.nature], friendship=me.friendship))
         try:
             ledger = self.run_ledger() if self.run_ledger else None
         except Exception:  # noqa: BLE001 - an unreadable run log: the catch rows note what is unknown

@@ -57,6 +57,7 @@ class Mon:
     shiny: bool
     nature: int
     pp_bonuses: list[int] = field(default_factory=lambda: [0, 0, 0, 0])   # PP Ups used per move (0..3)
+    friendship: int | None = None   # None only for a Mon not built by decode_party_mon
 
 
 def _decrypt(raw: bytes, personality: int, ot_id: int) -> bytes:
@@ -154,4 +155,5 @@ def decode_party_mon(
         shiny=shiny,
         nature=nature,
         pp_bonuses=[(g[8] >> (2 * i)) & 3 for i in range(4)],   # growth substruct ppBonuses
+        friendship=g[9],                                        # growth substruct friendship (both layouts)
     )
