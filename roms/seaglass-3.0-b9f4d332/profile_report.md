@@ -47,7 +47,7 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 | sStorage.menuItems | 0x02021720 | | | 5 8-byte entries {ROM text pointer, text id}: ['STORE', 'SUMMARY', 'MARK', 'RELEASE', 'CANCEL'] (ids [1, 6, 8, 7, 0]), found while the menu was open |
 | sChooseBoxMenu.curBox | 0x02022B4C | | | the box chooser's index: follows Right/Left by 1 over 3 cycles, steady when idle: 1 candidate (a heap struct member: re-verified on every use) |
 | sNamingCursor | 0x0203983E | | | u16 x at +0, y at +2: follow Right/Left and Down/Up by 1 (2 cycles), steady when idle; lowest of 2 pair(s) |
-| sNamingScreen | 0x02033718 | | | pointer to the keyboard's heap struct 0x0202E700 (aliases ['0x2033718']): the name buffer +0x7F0 went 0xFF -> character -> 0xFF on A then B; the page byte +0xE12 cycled over Select |
+| sNamingScreen | 0x0200B0E8 | | | pointer to the keyboard's heap block data 0x0202D6F0 (aliases ['0x200b0e8', '0x2018c48', '0x3005a34']; evidence only, the runtime finds the block by its heap header): the name buffer +0x1800 went 0xFF -> character -> 0xFF on A then B; the page byte +0x1E22 cycled over Select |
 | sMartInfo.itemList | 0x0201D284 | | | pointer to the ROM list of 11 item ids [1, 28, 43, 44, 47, 120, 114, 125, 121, 122, 199] at 0x082A1110, followed by the u16 item count (read live: the list changes per clerk and badge count) |
 | gTextPrinters | 0x0203B51C | | | while "A POKéMON's on the hook!" was on screen two EWRAM words, 0x24 apart (the TextPrinter stride), pointed into that ROM string (0x08967AFC and the same string's later character): printer[0].currentChar and printer[1].currentChar. Recorded by hand from that live check (no discovery step yet); static EWRAM, so stable across sessions. The fishing texts ("Oh! A bite!", "Not even a nibble...") are ROM strings printed directly: they never pass through gStringVar4. |
 | gMoveForgetCursor | 0x020218EA | | | forget-move screen (the field's, after TM Facade on a 4-move Pokémon): a stricter ladder than the +1/-1 cycle: the byte reads k, k+1, k+2, k+3 over three Down presses (steady while idle) and is back at k after three Up presses; 1 candidate (the summary screen's animated tiles satisfy the plain cycle 85 times). It sits in the summary screen's heap struct (not a fixed global): learn_move re-reads it before every A |
@@ -155,20 +155,20 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 - rows: +0x4
 - cols: +0x8
 - max_chars: +0xC
-- buffer_off: +0x7F0
-- page_off: +0xE12
-- template_off: +0xE18
-- aliases: 33765144
+- buffer_off: +0x1800
+- page_off: +0x1E22
+- template_off: +0x1E28
+- aliases: 50354772
 - grids.upper: ['ABCDEF .', 'GHIJKL ,', 'MNOPQRS ', 'TUVWXYZ ']
 - grids.lower: ['abcdef .', 'ghijkl ,', 'mnopqrs ', 'tuvwxyz ']
 - grids.symbols: ['01234   ', '56789   ', '!?♂♀/-  ', "…“”‘'   "]
 - grid_addr.upper: 141156212
 - grid_addr.lower: 141156180
 - grid_addr.symbols: 141156244
-- evidence.naming_screen: 'callback2 0x08176881, not a known screen, with the ROM keyboard grids found'
+- evidence.naming_screen: 'callback2 0x08176881, not a known screen, with the ROM keyboard grids found, a live heap block holding a naming template, and A/B typing then deleting one character'
 - evidence.cursor: 'u16 x/y at 0x0203983E; 97 cells explored with Left/Right/Up/Down/Select; the keyboard wraps, the button column (x = 8) is shorter, and a page switch lands on a clamped cell'
-- evidence.buffer: 'name buffer = struct + 0x7F0; page byte = struct + 0xE12; typed 1 char per page then B'
-- evidence.max_chars: 'ROM template at struct + 0xE18: byte 1 = 12'
+- evidence.buffer: 'name buffer = struct + 0x1800; page byte = struct + 0x1E22; typed 1 char per page then B'
+- evidence.max_chars: 'ROM template at struct + 0x1E28: byte 1 = 12'
 - evidence.start: 'START moves the cursor to cell (2, 8, 2) (the OK button); A was never pressed on it'
 - pages.symbols: 0
 - pages.upper: 1
@@ -263,12 +263,12 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 - moves.2:6,1: {'Left': '2:5,1', 'Right': '2:7,1', 'Up': '2:6,0', 'Down': '2:6,2', 'Select': '0:5,1'}
 - moves.2:6,2: {'Left': '2:5,2', 'Right': '2:7,2', 'Up': '2:6,1', 'Down': '2:6,3', 'Select': '0:5,2'}
 - moves.2:6,3: {'Left': '2:5,3', 'Right': '2:7,3', 'Up': '2:6,2', 'Down': '2:6,0', 'Select': '0:5,3'}
-- moves.2:7,0: {'Left': '2:6,0', 'Right': '2:8,0', 'Up': '2:7,3', 'Down': '2:7,1', 'Select': '0:5,0', 'Start': '2:8,2'}
+- moves.2:7,0: {'Left': '2:6,0', 'Right': '2:8,0', 'Up': '2:7,3', 'Down': '2:7,1', 'Select': '0:5,0'}
 - moves.2:7,1: {'Left': '2:6,1', 'Right': '2:8,1', 'Up': '2:7,0', 'Down': '2:7,2', 'Select': '0:5,1'}
 - moves.2:7,2: {'Left': '2:6,2', 'Right': '2:8,1', 'Up': '2:7,1', 'Down': '2:7,3', 'Select': '0:5,2'}
-- moves.2:7,3: {'Left': '2:6,3', 'Right': '2:8,2', 'Up': '2:7,2', 'Down': '2:7,0', 'Select': '0:5,3'}
+- moves.2:7,3: {'Left': '2:6,3', 'Right': '2:8,2', 'Up': '2:7,2', 'Down': '2:7,0', 'Select': '0:5,3', 'Start': '2:8,2'}
 - moves.2:8,0: {'Left': '2:7,0', 'Right': '2:0,0', 'Up': '2:8,2', 'Down': '2:8,1', 'Select': '0:6,0'}
-- moves.2:8,1: {'Left': '2:7,1', 'Right': '2:0,1', 'Up': '2:8,0', 'Down': '2:8,2', 'Select': '0:6,1'}
+- moves.2:8,1: {'Left': '2:7,2', 'Right': '2:0,2', 'Up': '2:8,0', 'Down': '2:8,2', 'Select': '0:6,1'}
 - moves.2:8,2: {'Left': '2:7,3', 'Right': '2:0,3', 'Up': '2:8,1', 'Down': '2:8,0', 'Select': '0:6,2'}
 
 ## Layout Mart

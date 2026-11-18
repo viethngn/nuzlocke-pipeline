@@ -526,18 +526,18 @@
         "symbols": 141156244
       },
       "evidence": {
-        "naming_screen": "callback2 0x08176881, not a known screen, with the ROM keyboard grids found",
+        "naming_screen": "callback2 0x08176881, not a known screen, with the ROM keyboard grids found, a live heap block holding a naming template, and A/B typing then deleting one character",
         "cursor": "u16 x/y at 0x0203983E; 97 cells explored with Left/Right/Up/Down/Select; the keyboard wraps, the button column (x = 8) is shorter, and a page switch lands on a clamped cell",
-        "buffer": "name buffer = struct + 0x7F0; page byte = struct + 0xE12; typed 1 char per page then B",
-        "max_chars": "ROM template at struct + 0xE18: byte 1 = 12",
+        "buffer": "name buffer = struct + 0x1800; page byte = struct + 0x1E22; typed 1 char per page then B",
+        "max_chars": "ROM template at struct + 0x1E28: byte 1 = 12",
         "start": "START moves the cursor to cell (2, 8, 2) (the OK button); A was never pressed on it"
       },
-      "buffer_off": 2032,
-      "page_off": 3602,
+      "buffer_off": 6144,
+      "page_off": 7714,
       "aliases": [
-        33765144
+        50354772
       ],
-      "template_off": 3608,
+      "template_off": 7720,
       "pages": {
         "symbols": 0,
         "upper": 1,
@@ -1180,8 +1180,7 @@
           "Right": "2:8,0",
           "Up": "2:7,3",
           "Down": "2:7,1",
-          "Select": "0:5,0",
-          "Start": "2:8,2"
+          "Select": "0:5,0"
         },
         "2:7,1": {
           "Left": "2:6,1",
@@ -1202,7 +1201,8 @@
           "Right": "2:8,2",
           "Up": "2:7,2",
           "Down": "2:7,0",
-          "Select": "0:5,3"
+          "Select": "0:5,3",
+          "Start": "2:8,2"
         },
         "2:8,0": {
           "Left": "2:7,0",
@@ -1212,8 +1212,8 @@
           "Select": "0:6,0"
         },
         "2:8,1": {
-          "Left": "2:7,1",
-          "Right": "2:0,1",
+          "Left": "2:7,2",
+          "Right": "2:0,2",
           "Up": "2:8,0",
           "Down": "2:8,2",
           "Select": "0:6,1"
@@ -1586,10 +1586,10 @@
       ]
     },
     "sNamingScreen": {
-      "addr": "0x02033718",
+      "addr": "0x0200B0E8",
       "size": 4,
       "evidence": [
-        "pointer to the keyboard's heap struct 0x0202E700 (aliases ['0x2033718']): the name buffer +0x7F0 went 0xFF -> character -> 0xFF on A then B; the page byte +0xE12 cycled over Select"
+        "pointer to the keyboard's heap block data 0x0202D6F0 (aliases ['0x200b0e8', '0x2018c48', '0x3005a34']; evidence only, the runtime finds the block by its heap header): the name buffer +0x1800 went 0xFF -> character -> 0xFF on A then B; the page byte +0x1E22 cycled over Select"
       ]
     },
     "sMartInfo.itemList": {

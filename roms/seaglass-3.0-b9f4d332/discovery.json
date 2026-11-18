@@ -1,19 +1,19 @@
 {
  "rom_id": "seaglass-3.0-b9f4d332",
- "started": "2026-11-17T17:58:46+00:00",
- "updated": "2026-11-17T17:59:44+00:00",
+ "started": "2026-11-18T18:14:14+00:00",
+ "updated": "2026-11-18T18:27:56+00:00",
  "steps": [
   {
-   "name": "field_menus",
+   "name": "naming_screen",
    "status": "done",
    "found": [
-    "sPartyMenuInternal"
+    "sNamingScreen"
    ],
    "evidence": [
-    "sPartyMenuInternal: EWRAM pointer 0x0201D820 at -13 bytes from gPartyMenuCursor; the only one of 64 words that lands 0..64 before sPartySubmenuActions 0x0201D82F (offset 15)"
+    "sNamingScreen: pointer to the keyboard's heap block data 0x0202D6F0 (aliases ['0x200b0e8', '0x2018c48', '0x3005a34']; evidence only, the runtime finds the block by its heap header): the name buffer +0x1800 went 0xFF -> character -> 0xFF on A then B; the page byte +0x1E22 cycled over Select"
    ],
-   "started": "2026-11-17T17:58:46+00:00",
-   "ended": "2026-11-17T17:59:44+00:00"
+   "started": "2026-11-18T18:14:14+00:00",
+   "ended": "2026-11-18T18:27:56+00:00"
   }
  ],
  "question": null
