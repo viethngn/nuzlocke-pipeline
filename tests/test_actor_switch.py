@@ -1,5 +1,5 @@
 """battle_turn({"switch": n}) in a battle: the party menu is driven by its cursor and the submenu entry's text."""
-from tests.helpers.fake_battle import act, bmon, text
+from tests.helpers.fake_battle import act, bmon, move_menu, text
 from tests.test_actor import OVER, PARTY4, mk
 
 KNOWN = ("over", "battle", "party")
@@ -161,3 +161,20 @@ def test_the_slot_must_still_hold_the_chosen_pokemon_when_the_cursor_gets_there(
     r = a.battle_turn({"switch": 2})
     assert r["status"] == "failed" and r["reason"] == "menu_desync", r
     assert "A" not in f.keys()
+
+
+def test_turn_counts_once_when_it_ends_through_a_faint_and_a_forced_switch():
+    n = pm_nodes()
+    n["act"] = act(lambda f: {0: "move"}.get(f.vals["act"]))
+    n["move"] = move_menu(lambda f: "t1", nmoves=2)
+    n["t1"] = text("HOTWINGS used Ember!", "t2")
+    n["t2"] = text("HOTWINGS fainted!", "pm")
+    f, a = mk(n, "act", known=KNOWN, party_menu=True, party=PARTY4, player=bmon(personality=HOT), vals={"act": 0})
+    r1 = a.battle_turn({"move": 0})
+    assert r1["reason"] == "choose_switch", r1
+    f.vals["pcur"] = 0
+    r2 = a.battle_turn({"switch": 2})
+    assert r2["status"] == "done" and r2["reason"] == "turn", r2
+    assert a.conditions.turn == 2
+    a.battle_turn({"advance": True})              # an advance on the same menu is not a turn
+    assert a.conditions.turn == 2
