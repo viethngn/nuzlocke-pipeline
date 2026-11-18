@@ -119,3 +119,15 @@ def test_is_crit_raises_damage(svc):
     base = svc.calc(GARCHOMP, HEATRAN, {"name": "Earthquake"})["max"]
     crit = svc.calc(GARCHOMP, HEATRAN, {"name": "Earthquake", "isCrit": True})["max"]
     assert 1.4 <= crit / base <= 1.6
+
+
+def test_multi_hit_moves_sum_every_hit(svc):
+    """Double Kick (2 hits) and Bullet Seed (2-5; the calc assumes 3): min/max cover all hits, like the calc's desc."""
+    machop = {"species": "Machop", "level": 20, "nature": "Hardy"}
+    zig = {"species": "Zigzagoon", "level": 20, "nature": "Hardy"}
+    dk = svc.calc(machop, zig, {"name": "Double Kick"})
+    assert f"{dk['minPct']} - {dk['maxPct']}%" in dk["desc"] and dk["minPct"] > 100, dk
+    assert len(dk["damage"]) == 16 and dk["damage"][0] == dk["min"] and dk["damage"][-1] == dk["max"]
+    seed = svc.calc({"species": "Ludicolo", "level": 20, "nature": "Hardy"}, {**zig, "level": 25},
+                    {"name": "Bullet Seed"})
+    assert f"{seed['minPct']} - {seed['maxPct']}%" in seed["desc"] and seed["maxPct"] > 30, seed

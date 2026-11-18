@@ -106,10 +106,10 @@ function handle(line) {
     const result = calculate(gen, attacker, defender, move, field);
     let dmg = result.damage;
     if (typeof dmg === 'number') dmg = [dmg];
-    if (Array.isArray(dmg) && Array.isArray(dmg[0])) dmg = dmg[0];
+    // multi-hit / Parental Bond: one sorted 16-roll row per hit; sum them per roll, as result.range() and desc do
+    if (Array.isArray(dmg) && Array.isArray(dmg[0])) dmg = dmg[0].map((_, i) => dmg.reduce((s, row) => s + row[i], 0));
     const damage = Array.from(dmg);
-    const min = Math.min(...damage);
-    const max = Math.max(...damage);
+    const [min, max] = result.range();
     const hp = defender.maxHP();
     let koChance = null;
     try {

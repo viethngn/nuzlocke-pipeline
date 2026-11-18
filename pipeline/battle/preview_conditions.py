@@ -1,6 +1,6 @@
 """Condition effects inside `battle_preview` (split out of preview.py to keep it under ~600 lines).
 
-  calc_field    the calc's Field with Gravity / Magic Room / Wonder Room, hazard layers and per-battler flags
+  calc_field    the calc's Field with Gravity / Magic Room / Wonder Room and per-battler flags (no hazards)
   row_adjust    effects the calc cannot model: Ground immunity changes (Magnet Rise, Telekinesis, Smack Down,
                 Gravity, Ingrain) and Minimize doubling
   bench_options hazard damage for each party Pokemon that could switch in
@@ -31,7 +31,7 @@ def ko_text(ko) -> str | None:
 
 def calc_field(f: dict | None, attacker_side: str, cond=None, mons: dict | None = None) -> dict:
     """The calc's Field: weather, terrain, per-side screens, plus (from `cond`) Gravity, Magic/Wonder Room,
-    hazard layers and the per-battler flags the calc knows (charge, foresight, power trick, salt cure,
+    the per-battler flags the calc knows (charge, foresight, power trick, salt cure,
     nightmare, leech seed). Ion Deluge and the sports have no calc option (see `condition_notes`)."""
     f = f or {}
     side = f.get("side") or {}
@@ -43,10 +43,9 @@ def calc_field(f: dict | None, attacker_side: str, cond=None, mons: dict | None 
         for key, name in (("gravity", "gravity"), ("magicRoom", "magic_room"), ("wonderRoom", "wonder_room")):
             if name in cond.field:
                 out[key] = True
+        # no hazards: the calc's KO chance would subtract entry damage the battler on the field already took
+        # (switch-in hazard damage is bench_options' job)
         for key, who in (("attackerSide", attacker_side), ("defenderSide", other)):
-            for n, cnt in cond.hazards(who).items():
-                if n in ("spikes", "stealth_rock", "steelsurge"):
-                    out[key][n] = cnt if n == "spikes" else True
             vol = (mons[who].volatile or {}) if mons else {}
             for n, k in _SIDE_VOLATILES.items():
                 if vol.get(n) or cond.has(who, n):
