@@ -9,8 +9,9 @@ and the growth-rate table: if any listed member would pass the level cap, it run
 
 Stops (status/reason): done/target_reached, done/cap_limit (the next KO would pass the cap: ran from it),
 done/near_target (no exp data: stopped at target - 1), done/max_battles, interrupted/low_hp (a living member under 40% HP:
-heal first), interrupted/trainer_battle, interrupted/no_damaging_move,
-interrupted/run_failed (RUN did not end the battle: it is still open and grind presses nothing more), and the underlying result for anything
+heal first), interrupted/fainted_member (bury it first), interrupted/party_unreadable, interrupted/trainer_battle,
+interrupted/no_damaging_move, interrupted/run_failed (RUN did not end the battle: it is still open and grind presses
+nothing more), and the underlying result for anything
 unexpected (a move-learn prompt, an evolution, a loss) with nothing answered.
 """
 from __future__ import annotations
@@ -137,7 +138,13 @@ class GrindMixin:
             return finish("done", r0, f"a listed Pokémon is already Lv. {max(m.level for m in listed)} (target {target})")
         for _ in range(max_battles):
             now = listed_now()
-            low = [m for m in self._state().party if hasattr(m, "hp") and 0 < m.hp and self._frac(m) < LOW_HP and not getattr(m, "is_egg", False)]
+            party_now = self._state().party
+            if any(not hasattr(m, "hp") for m in party_now):      # a bad-checksum slot: never battle with a party it cannot read
+                return finish("interrupted", "party_unreadable", "a party slot could not be read: check team, then call grind again")
+            dead = [m for m in party_now if m.hp == 0 and not getattr(m, "is_egg", False)]
+            if dead:   # the game sends out someone else, so party[0] would not be the lead; fainted means dead here
+                return finish("interrupted", "fainted_member", f"{dead[0].nickname} has fainted: bury it, then call grind again")
+            low = [m for m in party_now if hasattr(m, "hp") and 0 < m.hp and self._frac(m) < LOW_HP and not getattr(m, "is_egg", False)]
             if low:
                 return finish("interrupted", "low_hp", f"{low[0].nickname} is at {low[0].hp}/{low[0].max_hp}: heal (heal_at_center or use_item) and call grind again")
             r = self.find_encounter("land", purpose="grind")
@@ -187,9 +194,10 @@ class GrindMixin:
                 if over is None:
                     return self._run_away(state, "done", "cap_unknown", "cannot project the level cap (exp_yield/growth_rate missing)")
                 return self._run_away(state, "done", "cap_limit", f"a KO would take a party member to Lv. {top}, over the cap {cap}")
-            lead = st.party[0]
+            active = getattr(getattr(self, "battle", None), "_active_personality", lambda: None)()   # gBattleMons[0]
+            lead = next((m for m in st.party if getattr(m, "personality", None) == active), st.party[0])
             if self._frac(lead) < DANGER_HP:
-                alt = next((i for i, m in enumerate(st.party) if i and hasattr(m, "hp") and m.hp > 0 and self._frac(m) >= HEALTHY_HP
+                alt = next((i for i, m in enumerate(st.party) if m is not lead and hasattr(m, "hp") and m.hp > 0 and self._frac(m) >= HEALTHY_HP
                             and not getattr(m, "is_egg", False)), None)
                 if alt is not None:
                     r = self.battle_turn({"switch": alt})
@@ -201,7 +209,7 @@ class GrindMixin:
             if not moves:
                 return self._run_away(state, "interrupted", "no_damaging_move", f"{lead.nickname} has no damaging move with PP")
             best = max(moves, key=lambda im: im[1]["expected_pct"])[1]
-            slot = self._move_slot(st.party[0], best.get("move"))
+            slot = self._move_slot(lead, best.get("move"))
             if slot is None:
                 return self._run_away(state, "interrupted", "move_unknown", f"cannot map {best.get('move')!r} to one of {lead.nickname}'s move slots by id")
             r = self.battle_turn({"move": slot})

@@ -119,6 +119,36 @@ def test_low_hp_returns_before_looking_for_a_battle():
     assert r["status"] == "interrupted" and r["reason"] == "low_hp" and "Hurt" in r["hint"] and g.calls == []
 
 
+def test_a_fainted_member_stops_grind_before_walking():
+    # fainted in front, not buried yet: the game would send out slot 2 while grind took slot 1 for the lead
+    g = Sim([mon(1, hp=0, nick="Gone"), mon(2)])
+    r = g.grind(target_level=12, cap=15)
+    assert r["status"] == "interrupted" and r["reason"] == "fainted_member" and "Gone" in r["hint"] and "bury" in r["hint"]
+    assert g.calls == [] and r["steps"] == 0
+
+
+def test_an_egg_at_0_hp_does_not_stop_grind():
+    egg = mon(3, hp=0, mx=0)
+    egg.is_egg = True
+    g = Sim([mon(1, level=9, exp=729), egg])
+    assert g.grind(target_level=10, cap=15)["reason"] == "target_reached"
+
+
+def test_an_unreadable_party_slot_stops_grind_before_walking():
+    g = Sim([mon(1), {"bad_checksum": True}])
+    r = g.grind(target_level=12, cap=15)
+    assert r["status"] == "interrupted" and r["reason"] == "party_unreadable" and g.calls == []
+
+
+def test_the_lead_is_the_active_battler_not_slot_1():
+    # slot 1 is hurt but slot 2 is the one on the field: no switch to the mon already out
+    g = Sim([mon(1, hp=6, mx=30), mon(2)])
+    g.battle = NS(_active_personality=lambda: 2)
+    g.enemy = mon(900, species=2)
+    assert g._grind_battle([g.party[1]], 15, {"steps": 0}) is None
+    assert "switch" not in g.names() and "move" in g.names()
+
+
 def test_low_hp_after_a_battle_stops_the_next_loop():
     g = Sim([mon(1, level=9, exp=729)], gain=10, hurt_per_battle=10)           # 30 -> 20 -> 10 hp
     r = g.grind(target_level=12, cap=15, max_battles=10)
