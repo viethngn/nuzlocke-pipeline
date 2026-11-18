@@ -290,7 +290,7 @@ class ItemsMixin:
         trying to learn, delete a move?, stop learning?) to gDisplayedStringBattle (expansion evolution_scene.c), so
         the congratulations text stays in gStringVar4: A goes to it only while the battle buffer still holds what it
         held when the scene opened (nothing newer is on screen)."""
-        base = None                                             # the battle buffer before any scene page: stale
+        base, tried = None, False                               # the battle buffer before any scene page: stale
         for _ in range(limit):
             d.c.advance(30)
             sc = d.screen()
@@ -311,12 +311,18 @@ class ItemsMixin:
                     return "evolution_learn_move", new
                 if "is evolving" in msg and not allow_evolution:
                     d.tap("B", 40)                              # the one B allowed at an evolution: told not to evolve
-                    notes.append("evolution cancelled (allow_evolution=False)")
+                    tried = True
                 elif new and " learned " in f" {new} ":
                     d.tap("A", 40)                              # "X learned Y!": the newest page, re-read before each A
                 elif new:
                     return "evolution_scene_text", new
+                elif "stopped evolving" in msg:
+                    d.tap("A", 40)                              # "Huh? X stopped evolving!" waits for a key
+                    notes.append("evolution cancelled (allow_evolution=False)")
                 elif "evolved into" in msg or "congratulations" in msg:
+                    if tried:                                   # a stone's scene ignores B (canStopEvo FALSE)
+                        notes.append("evolution could not be stopped (allow_evolution=False): B does not stop this item's evolution")
+                        tried = False
                     d.tap("A", 40)                              # past the result text only
             else:
                 d.tap("B", 60)

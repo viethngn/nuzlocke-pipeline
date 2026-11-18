@@ -61,6 +61,7 @@ class UseGame(Game):
         self.btext = ""                                      # gDisplayedStringBattle (stale from a battle, or the scene's)
         self.fcur = 0                                        # gMoveForgetCursor
         self.fq = None                                       # the party menu's own learn question: its stage
+        self.stoppable = False                               # the evolution scene's canStopEvo (Rare Candy TRUE, stones FALSE)
         self.sync()
 
     def sync(self):
@@ -164,6 +165,11 @@ class UseGame(Game):
                     self.msg = ("M0 wants to learn the move Ember. However, M0 already knows four moves. "
                                 "Should a move be deleted and replaced with Ember?")
                     return
+                if self.cfg.get("candy_evolves"):           # party_menu.c: the candy is used up, then the scene
+                    self.use_up()
+                    self.screen, self.evo_t, self.evo_species, self.msg = "evo", 0, 256, "M0 is evolving!"
+                    self.stoppable = True
+                    return
                 if self.learn:
                     self.msg = "M0 is trying to learn Ember. But M0 can't learn more than four moves. Delete a move to make room for Ember?"
                     return
@@ -259,9 +265,11 @@ class UseGame(Game):
                 return
             self.use_up()
             self.screen, self.msg = "puse", ""
-        elif k == "B" and "is evolving" in self.msg:
-            self.screen, self.msg = "puse", "Huh? stopped evolving."
+        elif k == "B" and "is evolving" in self.msg and self.stoppable:   # a stone's scene ignores B
+            self.msg = "Huh? M0\nstopped evolving!"            # the page waits for a key
             self.cancelled = True
+        elif k == "A" and "stopped evolving" in self.msg:
+            self.screen, self.msg = "puse", ""
 
     def on_forget(self, k):                                  # the forget-move screen: 4 moves + the new one
         if self.fq and k == "A" and self.fcur < 4:           # the party menu's: back to it with the result pages
@@ -391,10 +399,25 @@ def test_evolution_is_advanced_and_logged_never_cancelled():
     assert r["status"] == "done" and g.party[0]["species"] == 256 and not getattr(g, "cancelled", False)
     assert any(e["type"] == "evolution" and e["from"] == 255 and e["to"] == 256 for e in r["new_events"])
     assert keys(g, "evo") == ["A"]                                  # A only at the result text
+    # a stone's scene cannot be stopped (pokemon.c passes canStopEvo FALSE): B does nothing, the evolution is reported
     g2 = UseGame(bag={0: [211]})
     r2 = make_exec(g2).use_item("Fire Stone", 1, allow_evolution=False)
-    assert getattr(g2, "cancelled", False) and g2.party[0]["species"] == 255 and r2["status"] != "done"
-    assert keys(g2, "evo") == ["B"]
+    assert r2["status"] == "done" and g2.party[0]["species"] == 256 and not getattr(g2, "cancelled", False)
+    assert any(e["type"] == "evolution" and e["to"] == 256 for e in r2["new_events"])
+    assert any("could not be stopped" in n for n in r2["notes"]) and not any("cancelled" in n for n in r2["notes"])
+    assert set(keys(g2, "evo")) == {"B", "A"} and keys(g2, "evo")[-1] == "A" and g2.bad == []
+
+
+def test_rare_candy_evolution_stopped_presses_the_stopped_page_and_logs_the_level():
+    # a Rare Candy's scene can be stopped: B, then "Huh? X stopped evolving!" waits for A (evolution_scene.c CANCEL_MSG)
+    g = UseGame(bag={0: [102]})
+    g.cfg["candy_evolves"] = True
+    r = make_exec(g).use_item("Rare Candy", 1, allow_evolution=False)
+    assert r["status"] == "done" and r["reason"] == "used" and g.cancelled and g.party[0]["species"] == 255
+    assert r["item_event"]["type"] == "item_used" and any(e["type"] == "level_up" for e in r["new_events"])
+    assert not any(e["type"] == "evolution" for e in r["new_events"])
+    assert r["notes"] == ["evolution cancelled (allow_evolution=False)"]
+    assert keys(g, "evo")[-1] == "A" and keys(g, "evo").count("A") == 1 and g.screen == "over" and g.bad == []
 
 
 def evo_learn_game(monkeypatch=None, seen=None):
