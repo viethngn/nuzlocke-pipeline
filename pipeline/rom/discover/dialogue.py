@@ -145,28 +145,27 @@ def step_dialogue(c: EmuClient, ask: Ask, out: Found) -> bool:
 
     tap("A", 60)
     s1 = snapshot(c)
-    for _ in range(2):
+    for _ in range(2):          # wait for the message, pressing nothing
         if find_text_buffer(s1[EWRAM[0]], name):
             break
-        tap("A", 60)            # message not up yet; the menu is not open, so A is safe
+        c.advance(60)
         s1 = snapshot(c)
     texts = find_text_buffer(s1[EWRAM[0]], name)
-    # The message is up; one A opens the menu. If cursor detection then fails the menu may
-    # still be closed, so ask before pressing A again, never blindly.
-    cursors: list[int] = []
-    for _ in range(3):
-        tap("A", 30)
-        s2 = snapshot(c)
-        tap("Down", 10)
-        s3 = snapshot(c)
-        tap("Up", 10)
-        s4 = snapshot(c)
-        cursors = [a for a in find_menu_cursor(s2, s3, s4) if menu_struct_ok(s2, a)]
-        if cursors:
-            break
-        reply = ask("Is the PC menu (ITEM STORAGE / MAILBOX / TURN OFF) open right now? [y/n]")
-        if not reply.strip().lower().startswith("n"):
-            break
+    if not texts:               # no proof of the PC message: whatever opened may be a menu, so B only
+        for _ in range(3):
+            tap("B", 30)
+        out.pending["dialogue"] = (f"A at the PC did not show {name!r} + {PC_PHRASE!r} in EWRAM (another "
+                                   "PC line or player name?); B pressed to back out, nothing selected")
+        return False
+    out.pending.pop("dialogue", None)
+    # The message is up (proof above); this one A closes it and opens the menu. No other A.
+    tap("A", 30)
+    s2 = snapshot(c)
+    tap("Down", 10)
+    s3 = snapshot(c)
+    tap("Up", 10)
+    s4 = snapshot(c)
+    cursors = [a for a in find_menu_cursor(s2, s3, s4) if menu_struct_ok(s2, a)]
     s5, locks = s4, []
     for i in range(6):          # B only: cancels the menu, never selects
         tap("B", 30)
