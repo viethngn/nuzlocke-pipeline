@@ -136,6 +136,18 @@ def test_catch_carries_gender_shiny_and_unknown(tmp_path):
     assert b["gender"] is None and b["unknown"] == ["gender", "shiny"]
 
 
+def test_cast_nature_is_the_effective_one(tmp_path):
+    p = mon(255)
+    p.nature = 15                                      # decoded (Mint-aware) nature; 255 % 25 = 5 (Bold)
+    rec, d = make(tmp_path, [st(party=[p]), st(party=[p])])
+    rec.tables = NS(species=lambda i: NS(name="S", gender_ratio=0), move=lambda i: NS(name="Tackle"))
+    rec.emit("gift", {"species": 1, "personality": 255, "level": 5}, state=st(party=[p]))
+    gift = next(e for e in events(d) if e["type"] == "gift")
+    assert gift["data"]["nature"] == "Modest"
+    assert build_cast([gift], None)["members"]["000000ff"]["nature"] == "Modest"
+    assert build_cast([ev(1, "gift", {"species": 1, "personality": 255})], None)["members"]["000000ff"]["nature"] == "Bold"
+
+
 def test_first_battle_only_for_mons_that_appeared():
     log = [ev(1, "catch", {"species": 1, "personality": 1}), ev(2, "catch", {"species": 1, "personality": 2}),
            ev(3, "catch", {"species": 1, "personality": 3}),

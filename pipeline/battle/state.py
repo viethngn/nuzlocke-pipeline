@@ -154,7 +154,7 @@ def decode_battle_mon(raw: bytes, lay: dict, tables: RomTables) -> BattleMon | N
         boosts=boosts, moves=moves, volatile=decode_volatile(u32("status2")),
         item=tables.item(item_id).name if item_id else None,
         gender=_gender(personality, sp.gender_ratio),
-        nature=NATURES[personality % 25],
+        nature=NATURES[personality % 25],   # BattlePokemon has no Mint modifier: the actor overlays the party mon's
         ivs={k: (ivs_raw >> (5 * i)) & 31 for i, k in enumerate(IV_KEYS)},
         nickname=decode_text(raw[lay["nickname"] : lay["nickname"] + 12]), personality=personality,
     )

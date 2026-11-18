@@ -65,6 +65,18 @@ def test_player_evs_reach_the_preview(monkeypatch):
         assert kw["player_evs"] == {"hp": 4, "atk": 200, "def": 0, "spe": 8, "spa": 0, "spd": 0}
 
 
+def test_player_battle_nature_follows_the_mint(monkeypatch):
+    """BattlePokemon has no nature modifier: the player's nature comes from its party mon (expansion 1.9.3)."""
+    seen = []
+    monkeypatch.setattr(actor_mod, "battle_preview", lambda st, tb, calc, **kw: seen.append(st.player.nature) or {})
+    pers = 0x11111111                                  # % 25 == 3 (Adamant); a Modest Mint: 3 ^ 15
+    party = [dict(PARTY4[0], personality=pers, hidden_nature_modifier=3 ^ 15)]
+    f = FakeBattle(simple_turn(), "act", party=party, player=bmon(255, personality=pers))
+    a = BattleActor(f, make_profile(), tables(), calc=NS(), reader=f.reader)
+    a.preview()
+    assert seen == ["Modest"]
+
+
 # -- E: MOVE_EFFECT_FREEZE is 4 in expansion 1.9.3 (Ice Beam's secondary in the Seaglass ROM) -----------
 def test_freeze_secondary_id_4():
     ib = mv("Ice Beam", "Ice", "Special", secondary=[{"effect": 4, "chance": 10, "self": False}])

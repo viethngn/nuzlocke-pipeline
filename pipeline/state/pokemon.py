@@ -122,6 +122,10 @@ def decode_party_mon(
 
     tid, sid = ot_id & 0xFFFF, ot_id >> 16
     shiny = (tid ^ sid ^ (personality >> 16) ^ (personality & 0xFFFF)) < shiny_threshold
+    nature = personality % 25
+    if layout == "expansion":  # 1.9.3 BoxPokemon: 0x12 bits 3-7 hiddenNatureModifier (Mints), 0x1E bit 14 shinyModifier
+        nature ^= raw[0x12] >> 3                       # MON_DATA_HIDDEN_NATURE: the nature stats use
+        shiny ^= bool(struct.unpack_from("<H", raw, 0x1E)[0] >> 14 & 1)   # MON_DATA_IS_SHINY
 
     return Mon(
         personality=personality,
@@ -142,6 +146,6 @@ def decode_party_mon(
         stats=dict(atk=atk, **{"def": dfn}, spe=spe, spa=spa, spd=spd),
         status=status,
         shiny=shiny,
-        nature=personality % 25,
+        nature=nature,
         pp_bonuses=[(g[8] >> (2 * i)) & 3 for i in range(4)],   # growth substruct ppBonuses
     )

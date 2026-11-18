@@ -26,7 +26,7 @@ from pipeline.battle.hits import HitTracker
 from pipeline.battle.learn import LearnMixin
 from pipeline.battle.preview import battle_preview, evolution_packet, move_learn_packet
 from pipeline.battle.screen import STABLE_FRAMES, Screen, flat, prompt_kind, read_screen, stable_overworld
-from pipeline.battle.state import read_battle
+from pipeline.battle.state import NATURES, read_battle
 from pipeline.battle.switch import SwitchMixin
 from pipeline.emu.client import BridgeError, BridgeTimeout, KeyPress
 from pipeline.rom.profile import require
@@ -218,7 +218,9 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
         return out
 
     def _preview_of(self, st) -> dict:
-        me = self._mon_by_pers(st.player.personality)      # EVs live only in the party struct
+        me = self._mon_by_pers(st.player.personality)      # EVs and a Mint's nature live only in the party struct
+        if me is not None:
+            st = replace(st, player=replace(st.player, nature=NATURES[me.nature]))
         return dict(battle_preview(st, self.tables, self.calc, player_evs=me.evs if me else None,
                                    bench=self._bench(), balls=self._balls(st)))
 
