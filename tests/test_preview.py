@@ -91,7 +91,7 @@ def fld(**kw):
 
 
 def state(player, foe, field=None):
-    return BattleState("action_menu", True, player, foe, 0, 0, "", field or fld())
+    return BattleState(True, player, foe, field or fld())
 
 
 class FakeCalc:
@@ -304,6 +304,13 @@ def test_evolution_packet_moves_before_after():
     assert "gained_on_evolving" not in pk["moves"]
     assert all(m["level"] > 0 for m in pk["moves"]["evolved_learns_next"])
     assert pk["moves"]["now"] == ["Tackle", "Ember"]
+
+
+def test_evolution_packet_lists_moves_the_evolved_form_learns_at_a_passed_level():
+    """Vulpix -> Ninetales shape: Torchic learns move 6 at 16, Combusken at 14; evolving at 15 loses it."""
+    pk = evolution_packet(bmon(1, moves=(1, 2), level=15), 1, 2, T)
+    lost = {m["move"]: m["evolved_level"] for m in pk["moves"]["pre_evo_moves_delayed_or_lost"]}
+    assert lost[T.move(6).name] == "never"
 
 
 # -- real calc (optional) ----------------------------------------------------------------------

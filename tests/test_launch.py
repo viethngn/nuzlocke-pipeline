@@ -65,3 +65,26 @@ def test_ensure_calc_deps_warns_without_npm(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(launch.subprocess, "run", lambda *a, **k: pytest.fail("should not run"))
     launch.ensure_calc_deps()
     assert "npm not found" in capsys.readouterr().out
+
+
+def _stop_with(monkeypatch, tmp_path, session_text, ps_out=""):
+    sess = tmp_path / "session.json"
+    sess.write_text(session_text)
+    monkeypatch.setattr(launch, "SESSION", sess)
+    runs, kills = [], []
+    monkeypatch.setattr(launch.subprocess, "run",
+                        lambda cmd, **k: runs.append(cmd) or type("R", (), {"stdout": ps_out})())
+    monkeypatch.setattr(launch.os, "kill", lambda pid, sig: kills.append(pid))
+    launch.stop()
+    return runs, kills, sess
+
+
+def test_stop_survives_a_corrupt_session_and_kills_only_the_bridge_mgba(monkeypatch, tmp_path):
+    runs, kills, sess = _stop_with(monkeypatch, tmp_path, '{"rom_id": "x", "ru')     # half-written
+    assert not kills and not sess.exists()
+    assert runs == [["pkill", "-f", "--", f"--script {launch.BRIDGE_LUA}"]]       # not every mGBA on the machine
+
+
+def test_stop_kills_the_session_pid(monkeypatch, tmp_path):
+    runs, kills, _ = _stop_with(monkeypatch, tmp_path, '{"pid": 4242}', ps_out=launch.mgba_binary() + " --script x")
+    assert kills == [4242] and not any(c[0] == "pkill" for c in runs)

@@ -146,6 +146,13 @@ def test_screens_and_field_through_the_tracker():
     assert "reflect" not in cc["you"]["side"] and "lucky_chant" not in cc["foe"].get("side", {})
 
 
+def test_get_em_send_out_line_is_your_switch():
+    t = tracker()
+    feed(t, "Hotwings\nmade a SUBSTITUTE!")
+    assert "you switch" in t.feed("Your foe's weak!\nGet 'em, PEBBLE!")
+    assert t.export().vol["you"] == {}
+
+
 def test_switch_clears_volatiles():
     t = tracker()
     feed(t, "Foe RATTATA was seeded!", "Foe RATTATA fell for\nthe Taunt!", "Foe RATTATA used Tackle!",
@@ -316,6 +323,16 @@ def test_end_of_turn_line():
     lo = bmon(1, item="Leftovers")
     lo.max_hp, lo.hp = 160, 100
     assert end_of_turn("you", lo, foe, tracker().export(), {"terrain": "grassy"}, R9)["hp_after"] == 120
+
+
+def test_end_of_turn_primal_weather():
+    c, foe = tracker().export(), bmon(2, hp=50)
+    sp = bmon(1, ability="Solar Power")
+    sp.max_hp, sp.hp = 160, 100
+    assert end_of_turn("you", sp, foe, c, {"weather": "harsh_sun"}, R9)["hp_after"] == 80
+    rd = bmon(1, ability="Rain Dish")
+    rd.max_hp, rd.hp = 160, 100
+    assert end_of_turn("you", rd, foe, c, {"weather": "heavy_rain"}, R9)["hp_after"] == 110
 
 
 def test_perish_and_yawn_warnings():

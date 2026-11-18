@@ -12,6 +12,8 @@ import struct
 from pipeline.battle.screen import flat
 from pipeline.rom.profile import Profile
 
+UNKNOWN_KIND = ("wild or trainer battle unknown (gBattleTypeFlags unread): treated as a trainer battle; "
+                "nothing was pressed")
 RULES_NOTE = "the rules engine checks the throw (area, dupes, run state)"
 BAG_OPEN_FRAMES = 120
 ITEM_MENU_FRAMES = 60       # wait for the item action menu (USE/CANCEL) after selecting the ball
@@ -79,9 +81,9 @@ class CatchMixin:
             return self._res(call, "failed", "not_my_turn", self._basic(None, scr),
                              f"catch needs the action menu (screen: {scr.mode}/{scr.phase})")
         st = self._battle_state()
-        if scr.is_trainer:
+        if scr.is_trainer is not False:     # unknown counts as a trainer battle, as in the preview
             return self._res(call, "failed", "illegal_action", self._basic(st, scr),
-                             "no catching a trainer's Pokémon")
+                             "no catching a trainer's Pokémon" if scr.is_trainer else UNKNOWN_KIND)
         missing = bag_discovered(self.profile)
         if missing:
             return self._res(call, "failed", "not_discovered", self._basic(st, scr),

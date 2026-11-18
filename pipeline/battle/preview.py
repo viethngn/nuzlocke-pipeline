@@ -23,7 +23,7 @@ from pipeline.battle.preview_conditions import (bench_options, calc_field, condi
                                                 row_adjust)
 from pipeline.battle.state import NATURES
 from pipeline.calc.service import CalcError
-from pipeline.rom.tables import CATEGORIES, GEN9_TYPE_CHART, TYPE_NAMES
+from pipeline.rom.tables import CATEGORIES, TYPE_NAMES
 
 NAMES_JSON = Path(__file__).resolve().parent.parent / "calc" / "calc_names.json"
 STAT_KEYS = ("hp", "atk", "def", "spe", "spa", "spd")
@@ -231,20 +231,20 @@ def _enrich(move: dict, tables) -> dict:
     return out
 
 
-def _ko_text(ko) -> str | None:
-    if isinstance(ko, dict):
-        return ko.get("text") or None
-    return ko or None
-
-
 CATCH_ASSUMES = ("first turn, daytime, outside a cave, not fishing or surfing, no earlier catch of this family; "
                  "no critical capture")
 
 
+def _turn(state) -> int | None:
+    """The battle's turn from the actor's conditions tracker; None when not tracked (then turn 1 is assumed)."""
+    return getattr(getattr(state, "conditions", None), "turn", None)
+
+
 def catch_block(state, tables, rules: dict, balls: list) -> list | None:
     """`[{ball, count, chance}]` for a wild foe, or None (trainer battle, no balls, no catch rate known).
-    `balls` = [(ball name, count)] from the bag. Turn, time of day and place are not read from the game, so
-    Quick/Timer/Dusk/Dive/Lure/Repeat balls assume `CATCH_ASSUMES`."""
+    `balls` = [(ball name, count)] from the bag. The turn comes from the conditions tracker; time of day and place
+    are not read from the game, so Dusk/Dive/Lure/Repeat balls (and Quick/Timer without a turn) assume
+    `CATCH_ASSUMES`."""
     if not balls or getattr(state, "is_trainer", None) is not False:
         return None
     from pipeline.battle.catching import CatchContext, catch_options
@@ -255,7 +255,7 @@ def catch_block(state, tables, rules: dict, balls: list) -> list | None:
     except Exception:  # noqa: BLE001 - a species the tables cannot give: no catch numbers
         return None
     ctx = CatchContext(target_types=list(foe.types or []), target_level=foe.level,
-                       player_level=getattr(state.player, "level", 1) or 1, turn=1)
+                       player_level=getattr(state.player, "level", 1) or 1, turn=_turn(state) or 1)
     status = (foe.status or {}).get("name")
     return catch_options(balls, catch_rate=rate, max_hp=foe.max_hp, hp=foe.hp, status=status, ctx=ctx,
                          gen=int(rules.get("gen", 9)))
@@ -380,7 +380,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     chances = catch_block(state, tables, rules, balls or [])
     if chances:
         out["catch"] = chances
-        out["catch_assumes"] = CATCH_ASSUMES
+        out["catch_assumes"] = CATCH_ASSUMES if _turn(state) is None else \
+            f"turn {_turn(state)}, " + CATCH_ASSUMES.removeprefix("first turn, ")
     return out
 
 
@@ -549,7 +550,8 @@ def evolution_packet(mon, from_species: int, to_species: int, tables) -> dict:
     post = tables.learnset(to_species)
     post_level = {}
     for lv, mid in post:
-        post_level.setdefault(mid, lv)
+        if lv == 0 or lv >= v.level:    # a level already passed is never reached again by level-up
+            post_level.setdefault(mid, lv)
     delayed = []
     for lv, mid in pre:
         if lv > v.level and (mid not in post_level or post_level[mid] > lv):

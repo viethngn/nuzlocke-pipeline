@@ -33,13 +33,6 @@ class RunLedger:
             led.apply(e)
         return led
 
-    def area_for(self, map_) -> str | None:
-        if map_ is None:
-            return None
-        if callable(self.area_of_map):
-            return self.area_of_map(map_)
-        return self.area_of_map.get(f"{map_[0]}.{map_[1]}")
-
     def apply(self, ev: dict) -> None:
         t, d = ev.get("type"), ev.get("data") or {}
         if t == "battle_start":

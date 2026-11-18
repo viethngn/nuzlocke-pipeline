@@ -4,14 +4,11 @@ from __future__ import annotations
 
 import struct
 from dataclasses import dataclass, field
-from typing import Literal
 
 from pipeline.emu.client import EmuClient
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.profile import Profile, require
 from pipeline.rom.tables import CATEGORIES, TYPE_NAMES, RomTables
-
-Phase = Literal["action_menu", "move_menu", "busy", "prompt", "ended"]
 
 # Battle prompt texts (vanilla/expansion battle strings), matched case-insensitively on text with newlines as
 # spaces. They are the only prompt test: the yes_no controller signature idles on text pages too.
@@ -61,13 +58,9 @@ def _field() -> dict:
 
 @dataclass
 class BattleState:
-    phase: Phase
     is_trainer: bool | None
     player: BattleMon
     foe: BattleMon
-    action_cursor: int
-    move_cursor: int
-    text: str
     field: dict = field(default_factory=_field)
     conditions: object | None = None     # pipeline.battle.conditions.Conditions, set by the actor
 
@@ -173,24 +166,20 @@ def decode_battle_mon(raw: bytes, lay: dict, tables: RomTables) -> BattleMon | N
 
 def read_battle(c: EmuClient, p: Profile, tables: RomTables,
                 *, was_in_battle: bool = False) -> BattleState | None:
-    """Current battle state, or None outside battle.
+    """Current battle state, or None outside battle. The phase, cursors and text come from `screen.read_screen`.
 
-    After a battle the game returns to the overworld callback: with `was_in_battle=True`
-    that yields phase "ended" (from the stale RAM), otherwise None.
+    After a battle the game returns to the overworld callback: with `was_in_battle=True` that still yields the
+    (stale) battlers, otherwise None.
     """
     gmain = require(p, "gMain")
     bm = require(p, "gBattleMons")
-    ctrl = require(p, "gBattlerControllerFuncs")
-    act = require(p, "gActionSelectionCursor")
-    mov = require(p, "gMoveSelectionCursor")
-    text_sym = require(p, "gDisplayedStringBattle")
     flags_sym = p.symbols.get("gBattleTypeFlags")
     lay = p.layouts["BattlePokemon"]
     stride = int(p.layouts["BattlePokemon.stride"])
 
-    ranges = [(gmain.addr, 8), (bm.addr, 2 * stride), (ctrl.addr, 4), (act.addr, 1),
-              (mov.addr, 1), (text_sym.addr, TEXT_BYTES)]
-    if flags_sym and flags_sym.evidence:
+    ranges = [(gmain.addr, 8), (bm.addr, 2 * stride)]
+    has_flags = bool(flags_sym and flags_sym.evidence)
+    if has_flags:
         ranges.append((flags_sym.addr, 4))
     res = c.read_many(ranges)
     callback2 = struct.unpack_from("<I", res[0], 4)[0]
@@ -202,27 +191,5 @@ def read_battle(c: EmuClient, p: Profile, tables: RomTables,
     foe = decode_battle_mon(res[1][stride : 2 * stride], lay, tables)
     if player is None or foe is None:
         return None
-
-    idx = 6
-    is_trainer = None
-    if flags_sym and flags_sym.evidence:
-        is_trainer = bool(struct.unpack("<I", res[idx])[0] & BATTLE_TYPE_TRAINER)
-
-    ctrl0 = struct.unpack("<I", res[2])[0]
-    sigs = p.battle_signatures
-    phase: Phase
-    if ended:
-        phase = "ended"
-    elif ctrl0 == sigs.get("action_menu"):
-        phase = "action_menu"
-    elif ctrl0 == sigs.get("move_menu"):
-        phase = "move_menu"
-    else:
-        text_l = " ".join(decode_text(res[5]).split("\n")).lower()
-        if any(t in text_l for t in PROMPT_PATTERNS) or (text_l.endswith("?") and not text_l.startswith("what will")):
-            phase = "prompt"                                   # a question; same rule as screen.read_screen
-        else:
-            phase = "busy"
-    return BattleState(phase=phase, is_trainer=is_trainer, player=player, foe=foe,
-                       action_cursor=res[3][0], move_cursor=res[4][0],
-                       text=decode_text(res[5]))
+    is_trainer = bool(struct.unpack("<I", res[2])[0] & BATTLE_TYPE_TRAINER) if has_flags else None
+    return BattleState(is_trainer=is_trainer, player=player, foe=foe)

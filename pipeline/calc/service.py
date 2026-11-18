@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import select
 import subprocess
 from pathlib import Path
 
@@ -15,9 +16,11 @@ class CalcError(Exception):
 
 
 class CalcService:
-    def __init__(self, type_chart: dict | None = None) -> None:
+    def __init__(self, type_chart: dict | None = None, timeout: float = 10.0) -> None:
         """`type_chart`: {Attacker: {Defender: mult}} cells to patch over the Gen 9 chart when the
-        ROM's chart differs; sent to every (re)started process."""
+        ROM's chart differs; sent to every (re)started process. `timeout`: seconds to wait for one answer."""
+        self._cmd = ["node", str(CALC_SCRIPT)]
+        self._timeout = timeout
         self._proc: subprocess.Popen | None = None
         self._next_id = 0
         self._type_chart = type_chart or None
@@ -25,7 +28,7 @@ class CalcService:
     def _ensure(self) -> subprocess.Popen:
         if self._proc is None or self._proc.poll() is not None:
             self._proc = subprocess.Popen(
-                ["node", str(CALC_SCRIPT)],
+                self._cmd,
                 cwd=CALC_DIR,
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
@@ -43,6 +46,10 @@ class CalcService:
         try:
             proc.stdin.write(json.dumps(req) + "\n")
             proc.stdin.flush()
+            if not select.select([proc.stdout], [], [], self._timeout)[0]:
+                proc.kill()             # a hung node: the next call starts a fresh process
+                self.close()
+                raise CalcError(f"the damage calc gave no answer in {self._timeout:g}s; it restarts on the next call")
             line = proc.stdout.readline()
         except (BrokenPipeError, OSError):
             line = ""

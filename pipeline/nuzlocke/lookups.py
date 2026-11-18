@@ -315,6 +315,9 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
                 pool = new if rules_.dupes_clause else info["families"]
                 tot = sum(g["chance"] for g in pool)
                 info["odds_new"] = {g["family_name"]: round(100 * g["chance"] / tot, 1) for g in pool} if tot else {}
+                if pool and not tot:      # slots with no chance (`hidden`): new families remain, their odds unknown
+                    info["odds_new"] = None
+                    info["unknown"] = ["odds_new"]
                 info["all_caught"] = not new
             methods[m] = info
         return methods
@@ -424,7 +427,8 @@ def boss_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
         return {**_boss_view(ex, main[0]), "other_ids": [b["id"] for b in hits if b is not main[0]]}
     if len(hits) > 1:
         return {"error": f"{name_or_id!r} matches several bosses; pass an id",
-                "did_you_mean": [b["id"] for b in hits][:12]}
+                "did_you_mean": [b["id"] for b in hits],       # every match: a rival's late fights come last
+                "matches": [{"id": b["id"], "segment": b.get("segment"), "kind": b.get("kind")} for b in hits]}
     ids = {b["id"]: b["name"] for b in bosses}
     pool = list(ids) + [b["name"] for b in bosses]
     return _unknown("boss", name_or_id, difflib.get_close_matches(str(name_or_id).lower(), pool, n=5, cutoff=0.5))
@@ -499,7 +503,7 @@ def find_item(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
 
 
 def _ball_rule(it, gen: int) -> dict | None:
-    if it.get("pocket") not in ("Poké Balls", "Poké Balls") and "ball" not in it["name"].lower():
+    if it.get("pocket") != "Poké Balls":          # by the item data: Smoke/Light/Iron Ball and Snowball are not balls
         return None
     from pipeline.battle.catching import CatchContext, ball_modifier
     triggers = {

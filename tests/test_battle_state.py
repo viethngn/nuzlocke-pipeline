@@ -1,6 +1,7 @@
 import struct
 from types import SimpleNamespace as NS
 
+from pipeline.battle.screen import read_screen
 from pipeline.battle.state import read_battle
 from pipeline.rom.charmap import encode_text
 from pipeline.rom.profile import Profile, Symbol
@@ -113,7 +114,7 @@ def test_battle_mon_decode():
     assert f.species_id == 263 and f.name == "Sp263" and f.gender == "F"  # 0x03 < 127
     assert f.nature == "Naughty"  # 0x12345603 % 25 == 4
     assert st.field["known"] is False and st.is_trainer is None
-    assert (st.action_cursor, st.move_cursor, st.text) == (1, 2, "Hi")
+    assert c.trips == 1
 
 
 def test_gender_male_and_dual_type():
@@ -129,20 +130,17 @@ def test_boosts_centered():
 
 
 def test_phase_from_signatures():
+    """The phase rule lives in screen.read_screen only (read_battle reads the battlers)."""
     pr = profile()
-    assert read_battle(Fake(ctrl=ACT), pr, Tables()).phase == "action_menu"
-    assert read_battle(Fake(ctrl=MOVE), pr, Tables()).phase == "move_menu"
-    assert read_battle(Fake(ctrl=0x080666D1), pr, Tables()).phase == "busy"
+    assert read_screen(Fake(ctrl=ACT), pr).phase == "action_menu"
+    assert read_screen(Fake(ctrl=MOVE), pr).phase == "move_menu"
+    assert read_screen(Fake(ctrl=0x080666D1), pr).phase == "busy"
     busy = Fake(ctrl=0x080666D1, menu_win=3, win_bg=2, text="Hotwings used\nScratch!")
-    assert read_battle(busy, pr, Tables()).phase == "busy" and busy.trips == 1
+    assert read_screen(busy, pr).phase == "busy" and busy.trips == 1
     q = "Hotwings is trying to learn Ember.\nBut Hotwings can't learn more than four moves!\nDelete a move to make room for Ember?"
-    assert read_battle(Fake(ctrl=0x080666D1, text=q), pr, Tables()).phase == "prompt"
-    assert read_battle(Fake(ctrl=ACT, text=q), pr, Tables()).phase == "action_menu"
-    c = Fake(cb2=OVER, ctrl=ACT)
-    assert read_battle(c, pr, Tables(), was_in_battle=True).phase == "ended"
-    c = Fake(ctrl=ACT)
-    read_battle(c, pr, Tables())
-    assert c.trips == 1
+    assert read_screen(Fake(ctrl=0x080666D1, text=q), pr).phase == "prompt"
+    assert read_screen(Fake(ctrl=ACT, text=q), pr).phase == "action_menu"
+    assert read_battle(Fake(cb2=OVER, ctrl=ACT), pr, Tables(), was_in_battle=True) is not None
 
 
 def test_none_outside_battle():
@@ -166,12 +164,12 @@ def test_idle_controller_with_text_is_busy_and_with_question_is_prompt():
     pr.battle_signatures["yes_no"] = 0x0805CC2D
     for t in ("Wild Lotad used\nGrowl!", "Aargh!\nAlmost had it!", "Wild Lotad fainted!", "Can't escape!",
               "Lotad's data was\nadded to the POKéDEX.\n"):
-        assert read_battle(Fake(ctrl=0x0805CC2D, text=t), pr, Tables()).phase == "busy", t
+        assert read_screen(Fake(ctrl=0x0805CC2D, text=t), pr).phase == "busy", t
     q = "Give a nickname to the\ncaptured Lotad?"
-    assert read_battle(Fake(ctrl=0x0805CC2D, text=q), pr, Tables()).phase == "prompt"
+    assert read_screen(Fake(ctrl=0x0805CC2D, text=q), pr).phase == "prompt"
 
 
 def test_unknown_question_text_is_a_prompt_like_the_screen_reader():
     pr = profile()
-    assert read_battle(Fake(ctrl=0x0805CC2D, text="Do you want to\nswap places?"), pr, Tables()).phase == "prompt"
-    assert read_battle(Fake(ctrl=0x0805CC2D, text="What will\nHOTWINGS do?"), pr, Tables()).phase == "busy"
+    assert read_screen(Fake(ctrl=0x0805CC2D, text="Do you want to\nswap places?"), pr).phase == "prompt"
+    assert read_screen(Fake(ctrl=0x0805CC2D, text="What will\nHOTWINGS do?"), pr).phase == "busy"
