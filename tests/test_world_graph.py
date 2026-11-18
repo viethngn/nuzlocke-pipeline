@@ -242,8 +242,10 @@ def test_surfer_onto_a_bridge_reaches_the_land_only_where_he_can_get_off():
     beyond (Route 120 before the Devon Scope) the land is not reached; with 3 land beyond he gets off there."""
     g = build_graph_from_sources([make_map("0.0", ["^=~~", "^=~~"])])
     assert not [e for e in edges_of(g, kind="gate", gate=None) if e["to"].endswith(":0")]
+    assert not edges_of(g, kind="gate", gate="surf")      # the bridge keeps the 4 elevation: Surf is never offered
     g = build_graph_from_sources([make_map("0.0", [".=~~", ".=~~"])])
     assert edges_of(g, kind="gate", gate=None)
+    assert edges_of(g, kind="gate", gate="surf")
 
 
 def test_no_surf_from_an_elevation_0_tile():
