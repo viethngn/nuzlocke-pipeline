@@ -136,12 +136,18 @@ def test_stale_prompt_text_after_answering_is_not_reported_again():
 
 
 # -- catch --------------------------------------------------------------------------------------
+def selected(f):
+    """The item menu's "<item> is selected." for the item at scroll + cursor of the ball pocket."""
+    item = BAG[f.vals["bagscroll"] + f.vals["bagcur"]][0]
+    return f"{FakeTables().item(item).name.upper()} is\nselected."
+
+
 def catch_nodes(after_gotcha):
     both = [{"name": "pocket", "kind": "hlist", "max": 4}, {"name": "bagcur", "kind": "list", "max": 5}]
     return {"act": act(lambda f: "bag" if f.vals["act"] == 1 else None),
             "bag": {"cb2": "bag", "cursor": both,
                     "on": {"A": lambda f: "bagsub" if f.vals["pocket"] == 2 else None}},
-            "bagsub": {"cb2": "bag", "vartext": "Poké Ball\nis selected.", "on": {"A": "throw", "B": "bag"}},
+            "bagsub": {"cb2": "bag", "vartext": selected, "on": {"A": "throw", "B": "bag"}},
             "throw": text("You used\nGREAT BALL!", "shake"),
             "shake": text("Shake…", "gotcha"),
             "gotcha": text("Gotcha!\nWurmple was caught!", after_gotcha),
@@ -155,7 +161,7 @@ BAG = [(4, 5), (3, 2), (0, 0)]          # POKé BALL x5 (slot 0), GREAT BALL x2 
 
 
 def mkc(after_gotcha="dex", known=("over", "battle", "bag", "dex"), bag=True, **kw):
-    f = FakeBattle(catch_nodes(after_gotcha), "act", bag=BAG, vals={"act": 0}, **kw)
+    f = FakeBattle(catch_nodes(after_gotcha), "act", bag=BAG, vals={"act": 0, **kw.pop("vals", {})}, **kw)
     return f, BattleActor(f, make_profile(known, yes_no=True, bag=bag), tables(), reader=f.reader)
 
 
@@ -216,18 +222,24 @@ def test_catch_bag_cursor_desync_stops():
     f, a = mkc()
     f.nodes["bag"]["cursor"] = [{"name": "pocket", "kind": "hlist", "max": 0}]
     r = a.catch("Great Ball")
-    assert r["reason"] == "menu_desync" and f.keys()[2:] == ["Right"]
+    assert r["reason"] == "menu_desync" and f.keys()[2:] == ["Right", "Right"]     # one retry (a dropped press), then stop
 
 
-def test_catch_reads_the_bag_pocket_as_one_byte():
+def test_catch_counts_the_ball_pocket_scroll():
+    """The pocket is scrolled by 1: visible row 0 is the Great Ball, so no Down (row 1 would be the next item)."""
+    f, a = mkc(vals={"act": 0, "bagscroll": 1})
+    r = a.catch("Great Ball")
+    assert r["reason"] == "choice_prompt", r
+    assert f.keys()[:5] == ["Right", "A", "Right", "Right", "A"] and f.vals["bagcur"] == 0
+    assert "throw" in f.visited and f.unexpected == []
+
+
+def test_catch_item_menu_naming_another_ball_backs_out():
     f, a = mkc()
-    reads = []
-    orig = f.read
-    f.read = lambda addr, n: (reads.append((addr, n)), orig(addr, n))[1]
-    assert a._bag_value("gBagPosition.pocket") == 0
-    assert reads[-1][1] == 1
-    a._bag_value("gBagPosition.cursor")
-    assert reads[-1][1] == 2
+    f.nodes["bagsub"]["vartext"] = "POKé BALL is\nselected."
+    r = a.catch("Great Ball")
+    assert r["status"] == "failed" and r["reason"] == "menu_desync" and "names another item" in r["hint"], r
+    assert ("bagsub", "A") not in f.presses and f.presses[-1] == ("bagsub", "B") and "throw" not in f.visited
 
 
 def _late_menu(f, frames, use_target="throw"):
