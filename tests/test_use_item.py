@@ -616,3 +616,30 @@ def test_bag_scroll_offset_with_a_pocket_longer_than_the_visible_rows():
     ex._read_bag = lambda: {"Items": [{"id": i, "name": f"It{i}", "qty": 1} for i in ids], "Poké Balls": []}
     assert ex.give_item(1, "It109")["status"] == "done"             # index 9: scroll 5 + cursor 4
     assert g.party[0]["held"] == 109
+
+
+def _with_shed_pair(g):
+    # Ninjask and its Shedinja share one personality (CreateShedinja is a CopyMon, D-136)
+    for sp in (291, 292):
+        g.party.append(dict(p=0x2000, held=0, hp=10, mx=20, status=0, level=20, species=sp,
+                            moves=[33, 0, 0, 0], pp=[10, 0, 0, 0]))
+    g.sync()
+    return g
+
+
+def test_field_learn_move_with_a_ninjask_shedinja_pair_logs_no_evolution(monkeypatch):
+    g = _with_shed_pair(candy_evo_game())
+    g.cfg["candy_evo"] = False
+    ex = make_exec(g)
+    assert ex.use_item("Rare Candy", 1)["reason"] == "learn_move"
+    r = _mcp(monkeypatch, g, ex).learn_move(0, "x")
+    assert r["status"] == "done" and r["reason"] == "replaced", r
+    assert not any(e["type"] == "evolution" for e in r["new_events"]), r["new_events"]
+
+
+def test_use_item_on_the_second_of_a_same_personality_pair_reads_its_own_slot():
+    g = _with_shed_pair(UseGame())
+    r = make_exec(g).use_item("Potion", 4)                    # the Shedinja, after its Ninjask
+    assert r["status"] == "done" and g.party[3]["hp"] == 20 and g.party[2]["hp"] == 10
+    assert not any(e["type"] == "evolution" for e in r["new_events"]), r["new_events"]
+    assert r["item_event"]["effect"]["hp"] == [10, 20]
