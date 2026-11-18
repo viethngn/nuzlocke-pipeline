@@ -318,7 +318,8 @@ class ItemsMixin:
                     return "evolution_scene_text", new
                 elif "stopped evolving" in msg:
                     d.tap("A", 40)                              # "Huh? X stopped evolving!" waits for a key
-                    notes.append("evolution cancelled (allow_evolution=False)")
+                    if "evolution cancelled (allow_evolution=False)" not in notes:   # the page may be read twice
+                        notes.append("evolution cancelled (allow_evolution=False)")
                 elif "evolved into" in msg or "congratulations" in msg:
                     if tried:                                   # a stone's scene ignores B (canStopEvo FALSE)
                         notes.append("evolution could not be stopped (allow_evolution=False): B does not stop this item's evolution")
