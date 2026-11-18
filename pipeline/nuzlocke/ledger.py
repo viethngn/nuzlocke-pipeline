@@ -25,7 +25,7 @@ class RunLedger:
         self.families_caught: set[int] = set()
         self.party_mons: dict[int, dict] = {}        # mon_key -> {species, family, nickname, level}
         self.dead: dict[int, str] = {}               # mon_key -> death event id
-        # personality -> its faint event id, until the death is written (faint events carry no species id)
+        # mon_key -> its faint event id, until the death is written
         self.faints: dict[int, str] = {}
         self.nicknames: set[str] = set()
         self._enc_area: dict[str, str | None] = {}   # encounter event id -> its area key
