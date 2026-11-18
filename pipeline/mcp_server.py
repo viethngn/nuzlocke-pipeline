@@ -93,7 +93,17 @@ def _recorder():
             engine.pc_reader = lambda: _get_ctx()[2]._read_pc()
         rec = Recorder(c, p, _LazyTables(), run, saves=SavePolicy(c, run.dir) if run else None, engine=engine)
         _ctx["recorder"], _ctx["recorder_key"] = rec, key
+        try:
+            _get_ctx()[2].battle.run_ledger = _run_ledger    # catch facts (encounter method, caught species)
+        except Exception:  # noqa: BLE001 - no battle actor: the catch rows note those facts as unknown
+            pass
     return rec
+
+
+def _run_ledger():
+    """The active run's RunLedger; None outside a run."""
+    eng = getattr(_ctx.get("recorder"), "engine", None)
+    return eng.ledger if eng is not None else None
 
 
 def _theme() -> str | None:

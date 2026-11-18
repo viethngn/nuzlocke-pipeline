@@ -187,3 +187,71 @@ def test_preview_catch_block_uses_the_battle_turn():
         return {r["ball"]: r["chance"] for r in catch_block(st, tables, {"gen": 9}, [("Quick Ball", 1), ("Timer Ball", 1)])}
     first, later = chance(1), chance(11)
     assert first["Quick Ball"] > later["Quick Ball"] and first["Timer Ball"] < later["Timer Ball"]
+
+
+def _catch_rows(method=None, caught=(), fam_caught=(), ledger=True):
+    """Catch rows of a wild Water foe (species 7) at full HP; `method` is the open encounter's method."""
+    from types import SimpleNamespace as NS
+
+    from pipeline.battle.preview import catch_block
+    foe = NS(species_id=7, level=10, hp=20, max_hp=20, status=None, types=["Water"])
+    st = NS(is_trainer=False, foe=foe, player=NS(level=10, species_id=1), conditions=NS(turn=1))
+    led = NS(open_encounter={"method": method, "species": 7} if method else None,
+             party_mons={i: {"species": s} for i, s in enumerate(caught)},
+             families={7: 6, 8: 6}, families_caught=set(fam_caught)) if ledger else None
+    balls = [("Poké Ball", 1), ("Lure Ball", 1), ("Dive Ball", 1), ("Repeat Ball", 1), ("Dusk Ball", 1)]
+    tables = NS(species=lambda i: NS(catch_rate=45))
+    return {r["ball"]: r for r in catch_block(st, tables, {"gen": 9}, balls, ledger=led)}
+
+
+def test_preview_fishing_battle_counts_lure_and_dive_bonus():
+    rows = _catch_rows(method="rod")
+    assert rows["Lure Ball"]["chance"] == round(catch_chance(45, 20, 20, None, 4.0), 3) > rows["Poké Ball"]["chance"]
+    assert rows["Dive Ball"]["chance"] == round(catch_chance(45, 20, 20, None, 3.5), 3)
+    assert "note" not in rows["Lure Ball"] and "note" not in rows["Dive Ball"]
+    surf = _catch_rows(method="water")
+    assert surf["Dive Ball"]["chance"] > surf["Poké Ball"]["chance"] == surf["Lure Ball"]["chance"]
+
+
+def test_preview_land_battle_has_no_water_bonus():
+    rows = _catch_rows(method="land")
+    base = rows["Poké Ball"]["chance"]
+    assert rows["Lure Ball"]["chance"] == rows["Dive Ball"]["chance"] == base
+    assert "note" not in rows["Lure Ball"] and "note" not in rows["Dive Ball"]
+
+
+def test_preview_unknown_encounter_method_is_noted():
+    for rows in (_catch_rows(method=None), _catch_rows(ledger=False), _catch_rows(method="unknown")):
+        assert rows["Lure Ball"]["chance"] == rows["Poké Ball"]["chance"]
+        assert "not counted" in rows["Lure Ball"]["note"] and "not counted" in rows["Dive Ball"]["note"]
+
+
+def test_preview_repeat_ball_counts_a_caught_species():
+    rows = _catch_rows(method="land", caught=[7], fam_caught=[6])
+    assert rows["Repeat Ball"]["chance"] == round(catch_chance(45, 20, 20, None, 3.5), 3)
+    assert "note" not in rows["Repeat Ball"]
+    fresh = _catch_rows(method="land")
+    assert fresh["Repeat Ball"]["chance"] == fresh["Poké Ball"]["chance"] and "note" not in fresh["Repeat Ball"]
+    # the family is caught as another member: the game checks this species' Pokédex flag, which is not read
+    other = _catch_rows(method="land", caught=[8], fam_caught=[6])
+    assert other["Repeat Ball"]["chance"] == other["Poké Ball"]["chance"]
+    assert "not counted" in other["Repeat Ball"]["note"]
+
+
+def test_preview_dusk_ball_without_a_clock_is_noted():
+    rows = _catch_rows(method="land")
+    assert rows["Dusk Ball"]["chance"] == rows["Poké Ball"]["chance"]
+    assert "time of day" in rows["Dusk Ball"]["note"] and "note" not in rows["Poké Ball"]
+
+
+def test_preview_dream_love_fast_balls_read_the_battle():
+    from types import SimpleNamespace as NS
+
+    from pipeline.battle.preview import catch_block
+    foe = NS(species_id=1, level=10, hp=20, max_hp=20, status={"name": "slp"}, types=["Normal"], gender="F")
+    st = NS(is_trainer=False, foe=foe, player=NS(level=10, species_id=1, gender="M"), conditions=NS(turn=1))
+    tables = NS(species=lambda i: NS(catch_rate=3, base={"spe": 120}))
+    rows = {r["ball"]: r["chance"] for r in catch_block(
+        st, tables, {"gen": 9}, [("Poké Ball", 1), ("Dream Ball", 1), ("Love Ball", 1), ("Fast Ball", 1)])}
+    assert rows["Dream Ball"] > rows["Poké Ball"] and rows["Love Ball"] > rows["Dream Ball"]
+    assert rows["Fast Ball"] > rows["Poké Ball"]

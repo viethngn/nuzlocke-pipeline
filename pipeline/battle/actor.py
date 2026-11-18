@@ -97,6 +97,8 @@ def _no_pp_left(st) -> bool:
 
 
 class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
+    run_ledger = None          # () -> the active run's RunLedger or None; the MCP server sets it (catch facts)
+
     def __init__(self, client, profile, tables, calc=None, reader=None, run_dir=None):
         self.client, self.profile, self.tables, self.calc = client, profile, tables, calc
         if reader is None:
@@ -221,8 +223,12 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
         me = self._mon_by_pers(st.player.personality)      # EVs and a Mint's nature live only in the party struct
         if me is not None:
             st = replace(st, player=replace(st.player, nature=NATURES[me.nature]))
+        try:
+            ledger = self.run_ledger() if self.run_ledger else None
+        except Exception:  # noqa: BLE001 - an unreadable run log: the catch rows note what is unknown
+            ledger = None
         return dict(battle_preview(st, self.tables, self.calc, player_evs=me.evs if me else None,
-                                   bench=self._bench(), balls=self._balls(st)))
+                                   bench=self._bench(), balls=self._balls(st), ledger=ledger))
 
     def _turn_summary(self, st, scr: Screen) -> dict:
         if st is not None and self.calc is not None:
