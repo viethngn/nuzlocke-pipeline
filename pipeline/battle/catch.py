@@ -10,6 +10,7 @@ from __future__ import annotations
 import struct
 
 from pipeline.battle.screen import flat
+from pipeline.exec.menus import MenuDriver, MenuError
 from pipeline.rom.profile import Profile
 
 UNKNOWN_KIND = ("wild or trainer battle unknown (gBattleTypeFlags unread): treated as a trainer battle; "
@@ -27,8 +28,9 @@ USE_TRIES = 3
 
 def bag_discovered(p: Profile) -> list[str]:
     miss = []
-    for sym in ("gBagPosition.pocket", "gBagPosition.cursor", "gSaveBlock1Ptr", "gSaveBlock2Ptr",
-                "sb1.bagPokeBalls", "sb2.encryptionKey"):
+    # gBagPosition: the shared MenuDriver.bag_to reads scroll + cursor; sMenu / sLockFieldControls: its desync screen
+    for sym in ("gBagPosition", "gBagPosition.pocket", "gSaveBlock1Ptr", "gSaveBlock2Ptr",
+                "sb1.bagPokeBalls", "sb2.encryptionKey", "sMenu", "sLockFieldControls"):
         s = p.symbols.get(sym)
         if s is None or not s.evidence:
             miss.append(sym)
@@ -56,24 +58,6 @@ class CatchMixin:
                 out.append((item, qty ^ key16))
         return out
 
-    def _bag_value(self, name: str) -> int:
-        addr = self.profile.symbols[name].addr
-        if name == "gBagPosition.pocket":            # u8; the next byte is pocketSwitchArrowPos
-            return self.client.read(addr, 1)[0]
-        return struct.unpack("<H", self.client.read(addr, 2))[0]
-
-    def _bag_to(self, call, name: str, target: int, fwd: str, back: str) -> bool:
-        cur = self._bag_value(name)
-        while cur != target:
-            key = fwd if target > cur else back
-            expect = cur + (1 if key == fwd else -1)
-            self._tap(call, key, 4, 8)
-            self._wait(call, 24)
-            cur = self._bag_value(name)
-            if cur != expect:
-                return False
-        return True
-
     def catch(self, ball: str) -> dict:
         call = self._begin({"type": "catch", "ball": ball})
         scr = self._screen()
@@ -94,8 +78,7 @@ class CatchMixin:
         if item is None:
             return self._res(call, "failed", "illegal_action", self._basic(st, scr), f"unknown item {ball!r}")
         slots = self._ball_slots()
-        idx = next((i for i, (it, q) in enumerate(slots) if it == item and q > 0), None)
-        if idx is None:
+        if not any(it == item and q > 0 for it, q in slots):
             have = ", ".join(f"{self.tables.item(i).name} x{q}" for i, q in slots) or "no balls"
             return self._res(call, "failed", "no_ball", self._basic(st, scr), f"no {ball} in the bag ({have})")
         err = self._grid_to(call, "action", 1, {0, 1, 2, 3})        # BAG
@@ -108,10 +91,17 @@ class CatchMixin:
             return self._catch_desync(call, st, "the bag did not open after A on BAG")
         self._wait(call, BAG_SETTLE)
         balls = int(self.profile.layouts["Bag"]["balls_pocket"])
-        if not self._bag_to(call, "gBagPosition.pocket", balls, "Right", "Left"):
-            return self._catch_desync(call, st, "bag pocket cursor did not follow the press")
-        if not self._bag_to(call, "gBagPosition.cursor", idx, "Down", "Up"):
-            return self._catch_desync(call, st, "bag item cursor did not follow the press")
+        # opening the bag compacts the pocket (empty slots and 0-quantity items go): the index is read now
+        idx = next((i for i, (it, _) in enumerate(self._ball_slots()) if it == item), None)
+        if idx is None:
+            return self._catch_desync(call, st, f"no {ball} in the ball pocket after the bag opened")
+        rd = MenuDriver(self.client, self.profile, self.tables.rom)
+        try:
+            rd.bag_to(balls, idx, ball)
+        except MenuError as e:
+            return self._catch_desync(call, st, e.hint)
+        finally:
+            call.steps += rd.presses
         in_menu = lambda s: s.cb2 == bag_cb2 and "is selected" in flat(s.all_text)
         retries: list[str] = []
         for attempt in range(SELECT_TRIES):
@@ -130,7 +120,7 @@ class CatchMixin:
             if attempt + 1 == SELECT_TRIES:
                 return self._catch_desync(call, st, "the item menu did not open after selecting the ball"
                                           + self._retry_note(retries))
-            if self._bag_value("gBagPosition.pocket") != balls or self._bag_value("gBagPosition.cursor") != idx:
+            if rd.bag_pos(balls)[:2] != (balls, idx):
                 return self._catch_desync(call, st, "the bag cursor changed while selecting the ball")
             retries.append("select A repeated (dropped)")
         self._wait(call, ITEM_MENU_SETTLE)
@@ -140,6 +130,9 @@ class CatchMixin:
                 break                   # a late-opening menu took the last select A as USE: no blind A
             if not in_menu(s):
                 return self._catch_desync(call, st, "unknown bag screen before USE" + self._retry_note(retries))
+            if f"{flat(ball)} is selected" not in flat(s.all_text):
+                self._tap(call, "B")                                  # the item menu names another item: close it
+                return self._catch_desync(call, st, f"the item menu names another item, not {ball}")
             self._tap(call, "A")                                      # USE (first entry of the item menu)
             waited = 0
             while True:

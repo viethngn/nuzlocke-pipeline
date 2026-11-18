@@ -43,6 +43,7 @@ BM, GMAIN, CTRL, ACURS, MCURS, TEXT = 0x02000360, 0x03001000, 0x03002244, 0x0200
 VAR4, FLAGS, PARTY, COUNT, FORGET = 0x02021000, 0x02023364, 0x02024284, 0x02024029, 0x02037000
 BAGPOS, SB1PTR, SB2PTR, SB1, SB2 = 0x02038000, 0x03005D8C, 0x03005D90, 0x02025000, 0x02024F00
 BAG_OFF, KEY_OFF = 0x40, 0xAC
+LOCK = 0x03005644
 ENEMY = 0x02024744
 # party menu: gPartyMenu.slotId (u8, then slotId2) at PCUR, the heap PartyMenuInternal pointer 13 bytes before it
 PCUR, SMENU, GWIN, HEAP, SUB_TBL, STRINGS = 0x02019E6D, 0x02018AD4, 0x0203B9C0, 0x0202D6F0, 0x2200, 0x1000
@@ -82,7 +83,9 @@ def make_profile(known=("over", "battle"), *, yes_no=False, forget_cursor=False,
         layouts["FieldMenus"] = {"party_submenu_items_table": ROM_BASE + SUB_TBL}
         layouts["PartyMenuInternal"] = {"actions": 15}
     if bag:
-        s.update({"gBagPosition.pocket": sym(BAGPOS, 1), "gBagPosition.cursor": sym(BAGPOS + 2, 2),
+        # struct BagPosition: pocket at +5, cursorPosition[5] at +8, scrollPosition[5] at +18
+        s.update({"gBagPosition": sym(BAGPOS, 28), "gBagPosition.pocket": sym(BAGPOS + 5, 1),
+                  "gBagPosition.cursor": sym(BAGPOS + 12, 2), "sMenu": sym(SMENU, 12), "sLockFieldControls": sym(LOCK, 1),
                   "gSaveBlock1Ptr": sym(SB1PTR), "gSaveBlock2Ptr": sym(SB2PTR),
                   "sb1.bagPokeBalls": sym(BAG_OFF), "sb2.encryptionKey": sym(KEY_OFF)})
         layouts["Bag"] = {"balls_pocket": 2, "balls_slots": 8}
@@ -146,7 +149,7 @@ class FakeBattle:
                                                            pp=(32, 40, 0, 0), hp=18, max_hp=20, level=5,
                                                            personality=0x11111111)]
         self.trainer, self.double = trainer, double
-        self.vals = {"act": 0, "move": 0, "forget": 0, "pocket": 0, "bagcur": 0, "pcur": 0, "scur": 0,
+        self.vals = {"act": 0, "move": 0, "forget": 0, "pocket": 0, "bagcur": 0, "bagscroll": 0, "pcur": 0, "scur": 0,
                      **(vals or {})}
         self.bag = bag
         self.frame = 0
@@ -256,13 +259,16 @@ class FakeBattle:
             BM: self.player + self.foe + bytes(2 * STRIDE),
             CTRL: struct.pack("<I", CTRL_VAL[n.get("ctrl", "busy")]) + bytes(12),
             ACURS: bytes([self.vals["act"]]), MCURS: bytes([self.vals["move"]]),
-            TEXT: pad(n.get("text", "")), VAR4: pad(n.get("vartext", "")),
+            TEXT: pad(n.get("text", "")), VAR4: pad(vt(self) if callable(vt := n.get("vartext", "")) else vt),
             FLAGS: struct.pack("<I", (8 if self.trainer else 0) | (1 if self.double else 0)),
             COUNT: bytes([len(self.party)]),
             ENEMY: self.foe[LAY["personality"]:LAY["personality"] + 4],
             PARTY: b"".join(build_party_mon(layout="expansion", **p) for p in self.party).ljust(600, b"\0"),
             FORGET: bytes([self.vals["forget"]]),
-            BAGPOS: struct.pack("<HH", self.vals["pocket"], self.vals["bagcur"]),
+            # bagcur / bagscroll are the ball pocket's (2) cursor row and scroll offset
+            BAGPOS: bytes(5) + bytes([self.vals["pocket"]]) + bytes(6) + struct.pack("<H", self.vals["bagcur"])
+            + bytes(8) + struct.pack("<H", self.vals["bagscroll"]) + bytes(4),
+            LOCK: bytes(1),
             SB1PTR: struct.pack("<I", SB1), SB2PTR: struct.pack("<I", SB2),
         }
         sub = n.get("sub")                       # party submenu action ids, or None for the plain party list
