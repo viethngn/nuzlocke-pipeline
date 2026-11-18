@@ -5,7 +5,8 @@
 -- Response: {"id":1,"ok":true,"result":..}   or  {"id":1,"ok":false,"error":"..","index":i}
 --
 -- Deferred commands (press, advance, run_until) answer when finished. Only one
--- runs at a time; every later request queues in arrival order behind it.
+-- runs at a time; every later request queues in arrival order behind it. A job
+-- is never restarted: another client's request or disconnect leaves it running.
 
 if NUZ_BRIDGE_LOADED then
     print("nuz-bridge already loaded")
@@ -284,6 +285,9 @@ local function pump()
             current = table.remove(queue, 1)
             if not current then return end
         end
+        -- In flight: only the frame callback ticks it. Re-running it here would restart its deferred op
+        -- (a press would press again).
+        if current.op then return end
         if not run_job(current) then return end
         current = nil
     end
@@ -299,8 +303,8 @@ drop_client = function(client)
     queue = kept
     if current and current.client == client then
         current = nil
+        pcall(function() emu:setKeys(0) end)   -- only its own job's keys: another client's press goes on
     end
-    pcall(function() emu:setKeys(0) end)
     print("nuz-bridge client disconnected")
     pump()
 end

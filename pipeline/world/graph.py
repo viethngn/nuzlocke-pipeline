@@ -35,6 +35,7 @@ GATE_BY_MOVE = {"Cut": "cut", "Rock Smash": "rock_smash", "Strength": "strength"
 GATE_PRIORITY = ("strength", "rock_smash", "cut", "waterfall", "flag_clear")
 _BLOCKED_TILE = 1 << 10                      # collision bit: the border around the map is solid
 _OPP = {"north": "south", "south": "north", "east": "west", "west": "east"}
+SIDE_STEP = {"north": (0, -1), "south": (0, 1), "west": (-1, 0), "east": (1, 0)}
 
 
 # -- data ---------------------------------------------------------------------------------
@@ -221,13 +222,27 @@ class _Regions:
     def beh(self, x: int, y: int) -> int:
         return self.world.behavior(x, y)
 
+    def step_ok(self, t: tuple[int, int], d: str) -> bool:
+        """A surfer on t may move `d`: off a current only its way (ForcedMovement), unless that push is blocked."""
+        cd = B.current_dir(self.beh(*t))
+        if cd is None or cd == d:
+            return True
+        dx, dy = SIDE_STEP[cd]
+        n = (t[0] + dx, t[1] + dy)
+        pushed = (self.kind.get(n) == "water" or not (0 <= n[0] < self.w and 0 <= n[1] < self.h)
+                  or (self.kind.get(n) == "land" and self.world.tile(*n)[2] == 3))     # pushed ashore: CanStopSurfing
+        return not pushed or B.directionally_blocked(self.beh(*t), self.beh(*n), cd)
+
     def _linked(self, a: tuple[int, int], b: tuple[int, int], d: str, dx: int, dy: int) -> bool:
-        """Can the player step a -> b (same kind)? The rules are symmetric, so one direction decides."""
+        """Can the player step a -> b and back (same kind)? A one-way current step is not a link: it becomes a
+        `current` gate edge between the two regions."""
         if self.kind[a] == "land":
             _, _, elev = self.world.tile(*a)
             cur = 0 if elev in (0, 15) else elev
             if enter_elevation(self.world, b[0], b[1], cur) is None:
                 return False
+        elif not (self.step_ok(a, d) and self.step_ok(b, _OPP[d])):
+            return False
         return not B.directionally_blocked(self.beh(*a), self.beh(*b), d)
 
     def _flood(self) -> None:
@@ -386,14 +401,29 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
                 la, lb = r.label.get(a), dr.label.get(b)
                 if la is None or lb is None or r.regions[la]["kind"] != dr.regions[lb]["kind"]:
                     continue
+                if r.kind.get(a) == "water" and not r.step_ok(a, c.direction):
+                    continue                     # a current there pushes the surfer back
                 edges.add(nid(la), dr.node_id(lb), "connection", None, a, s.key)
                 n_edges += 1
             if not n_edges:
                 notes["connections with no walkable edge tile pair"] += 1
 
-        # surf: shore tiles between land and water regions
+        # currents: a one-way step between two water regions (riding a current) is a `current` gate edge
         for (x, y), li in sorted(r.label.items(), key=lambda kv: (kv[0][1], kv[0][0])):
-            if r.regions[li]["kind"] != "land":
+            if r.kind.get((x, y)) != "water":
+                continue
+            for dx, dy, bname in _DIRS.values():
+                b = (x + dx, y + dy)
+                lb = r.label.get(b)
+                if lb is not None and lb != li and r.kind.get(b) == "water" and r.step_ok((x, y), bname) \
+                        and not B.directionally_blocked(r.beh(x, y), r.beh(*b), bname):
+                    edges.add(nid(li), nid(lb), "gate", "current", (x, y), s.key)
+
+        # surf: shore tiles between land and water regions. The game offers Surf, and lets the surfer off, only at
+        # player elevation 3: elevation-3 land, or 0/15 that keeps it (IsPlayerFacingSurfableFishableWater,
+        # CanStopSurfing).
+        for (x, y), li in sorted(r.label.items(), key=lambda kv: (kv[0][1], kv[0][0])):
+            if r.regions[li]["kind"] != "land" or r.world.tile(x, y)[2] not in (0, 3, 15):
                 continue
             for dx, dy, bname in _DIRS.values():
                 b = (x + dx, y + dy)
@@ -403,7 +433,8 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
                 if B.directionally_blocked(r.beh(x, y), r.beh(*b), bname):
                     continue
                 edges.add(nid(li), nid(lb), "gate", "surf", (x, y), s.key)
-                edges.add(nid(lb), nid(li), "gate", None, b, s.key)
+                if r.step_ok(b, _OPP[bname]):
+                    edges.add(nid(lb), nid(li), "gate", None, b, s.key)
 
         # ledges: one-way hops between regions
         for y in range(md.height):
