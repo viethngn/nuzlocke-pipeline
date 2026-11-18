@@ -59,3 +59,16 @@ def test_answer_retry_is_idempotent(rec, tmp_path):
 def test_unknown_qid(rec):
     out = ask.user_answer(rec, "q999", "x")
     assert out["status"] == "failed" and out["reason"] == "unknown_qid"
+
+
+def test_answer_not_skipped_by_another_runs_line(rec, tmp_path):
+    # event ids restart per run; the wiki is per ROM, so another run's line with the same id must not count
+    q = ask.ask_user(rec, "which statue?", "puzzle")["qid"]
+    eid = f"e{int(events(rec.d)[-1]['id'][1:]) + 1:06d}"  # the id this answer will get
+    page = tmp_path / "roms" / "rom" / "wiki" / "wiki" / "areas" / "home.md"
+    page.parent.mkdir(parents=True)
+    page.write_text(f"# Home\n\n- 2026-01-01 other-run/{eid}: Q: old A: old\n- 2026-01-01 {eid}: Q: older A: older\n")
+    a = ask.user_answer(rec, q, "the left one")
+    assert a["status"] == "done" and a["event_id"] == eid
+    ask.user_answer(rec, q, "the left one")                 # same run, same question: still one line
+    assert page.read_text().count(f"{rec.run.run_id}/{eid}: Q: which statue? A: the left one") == 1

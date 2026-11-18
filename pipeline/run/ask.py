@@ -88,9 +88,10 @@ def user_answer(rec, qid: str, answer: str) -> dict:
         d.mkdir(parents=True, exist_ok=True)
         if not page.exists():
             page.write_text(f"# {title}\n\n")
-        if f" {eid}: " not in page.read_text(encoding="utf-8"):
+        key = f"{rec.run.run_id}/{eid}"  # event ids restart per run but the wiki is per ROM
+        if f" {key}: " not in page.read_text(encoding="utf-8"):
             with page.open("a", encoding="utf-8") as f:
-                f.write(f"- {datetime.date.today()} {eid}: Q: {_one_line(q['data']['question'])} A: {_one_line(answer)}\n")
+                f.write(f"- {datetime.date.today()} {key}: Q: {_one_line(q['data']['question'])} A: {_one_line(answer)}\n")
         out = {"status": "done", "event_id": eid, "wiki": str(page.relative_to(paths.rom_dir(rec.run.rom_id)))}
         return out if old is None else {**out, "already": True, "answer": answer}
     except Exception as e:  # noqa: BLE001
