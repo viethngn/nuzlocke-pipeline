@@ -775,6 +775,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
         info = self._evo
         call.events.append({"type": "evolution", "decision": choice, "from": info["from"], "to": info["to"],
                             "to_species": info["to_species"], "personality": info["personality"]})
+        info["decision"] = choice                   # learn_move inside this scene carries an "allow" on
         call.evo_mode = "allow"
         if choice == "cancel":
             for _ in range(EVOLVE_B_TRIES):

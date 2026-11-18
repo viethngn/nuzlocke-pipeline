@@ -61,6 +61,9 @@ class LearnMixin:
     def learn_move(self, forget: int | None, reason: str) -> dict:
         call = self._begin({"type": "learn_move", "forget": forget, "reason": reason})
         scr = self._screen()
+        evo = self._evo
+        if evo is not None and evo.get("decision") == "allow" and scr.cb2 == evo["cb2"]:
+            call.evo_mode = "allow"               # the agent allowed this scene: finish it, don't ask again
         stop = self._prompt_text(scr, "stop learning")
         prompt = self._prompt_text(scr, "delete a move")
         if stop is not None and (prompt is None or flat(stop) in flat(scr.text)) and self._on_yes_no(scr):
@@ -144,9 +147,12 @@ class LearnMixin:
                              "the forget screen stayed open after A (an HM move?); press_buttons B leaves it for "
                              "'Stop learning X?': then learn_move(None, reason) stops learning, or press_buttons B "
                              "(No) again back to 'Delete a move?' and learn_move(another slot)", slot=slot)
-        r = self._drive(call)
-        if self._learn_ctx is not None and r["status"] != "failed":   # "learned" text not seen: still committed
-            ctx, self._learn_ctx = self._learn_ctx, None
+        ctx, n = self._learn_ctx, len(call.events)
+        r = self._drive(call)                     # may end the battle, which clears self._learn_ctx
+        if r["status"] == "failed":               # keep ctx for the call that sees "learned"
+            return r
+        self._learn_ctx = None
+        if not any(e["type"] == "move_learned" for e in call.events[n:]):
             r["new_events"].append({"type": "move_learned", "learned": ctx["learned"], "forgot": ctx["forgot"],
-                                    "reason": ctx["reason"], "mon": ctx.get("mon")})
+                                    "reason": ctx["reason"], "mon": ctx.get("mon")})   # "learned" not seen: committed
         return r
