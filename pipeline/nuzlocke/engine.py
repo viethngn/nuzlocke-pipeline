@@ -605,7 +605,7 @@ class RulesEngine:
         oe = led.open_encounter
         if not oe:
             return
-        outcome = OUTCOMES.get(d.get("outcome"), "ran")
+        outcome = OUTCOMES.get(d.get("outcome"), "unknown")   # an unmapped outcome is never guessed
         put("encounter_end", {"encounter": oe["id"], "outcome": outcome}, state=after)
         if outcome == "caught":
             # evidence for the cast: a full party sends the catch to the PC. None = the party was not fully readable
