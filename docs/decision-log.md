@@ -1392,3 +1392,35 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   - **Move press:** a move A that gets no refusal text is retried once while the cursor is still on the move (`retried: true` on the result and the `turn` event). A refusal text gives `failed/move_refused` and is never retried. The root cause of the dropped press is unproven: it could not be reproduced in ~100 live move calls.
 - **Cost if wrong / revisit when:** an unknown hack yes/no prompt that doesn't end in "?" would get an A (YES). The trapped path has not been seen live. A 90-frame wait after the party menu opens is a shortcut, since no input-ready signal was found.
 - **Refs:** pipeline/battle/state.py, screen.py, switch.py, actor.py; pipeline/rom/discover/field_menus.py; pipeline/nuzlocke/engine.py
+
+### D-131 · 2026-11-18 · Whole-repo audit fixes (18 findings + review wave)
+- **By:** user (asked for findings 1–18 fixed; subagents on Opus from the review wave on), claude (rulings below)
+- **Scope:** general
+- **Decision:**
+  - **Battle:**
+    - An allowed evolution stops at a learn-move question instead of pressing A.
+    - `learn_move` refuses on an already-open move-forget screen and never resumes it.
+    - A bridge error returns `failed/bridge_error` carrying the events and hits gathered so far. A failed call with hits writes one `turn`.
+    - Battle pages are deduped per battle, so a retry never logs a level-up or a learned move twice.
+    - Names with a period ("Mr. Mime") are protected from the sentence splitter.
+    - A turn counts once per committed action, at the next action menu.
+  - **Rules and log:**
+    - Party loops use readable Pokémon only. An unreadable slot blocks every whole-party decision (white-out, all-dead run end, the "party at 0 HP" death trigger) for that read, and is logged as a `party_unreadable` rule_note.
+    - A crashed rules check refuses (`rule_check_failed`): the rules fail closed.
+    - Event logs are read tolerantly, bytes per line, so a torn character can't make a run unreadable.
+    - There is one level-cap function, in nuzlocke/rules.py. Unreadable badges give an unknown cap everywhere. With caps on and the cap unknown, `grind`, Rare Candy and unbench refuse with `cap_unknown`; `allow_over_cap` still overrides Rare Candy and is logged.
+    - The catch event carries `in_party` for the cast list.
+    - The cast fold is incremental, and `EventLog.tail`/`since` read from the end of the file.
+    - run.json, stories.yaml and profile.json are written atomically.
+  - **Tools:**
+    - `help` is registered: the main block is now last in mcp_server.py.
+    - `field_learn_move` credits the Pokémon whose moves changed, and presses A only on known post-forget lines.
+  - **ROM setup:**
+    - `discover` saves what succeeded on a failure or Ctrl-C.
+    - `layouts` merge one level deeper and never downgrade a pocket confirmed by its contents.
+    - `--layout` defaults to the existing profile's layout.
+    - `verified` is kept unless discovered data, layout, sha1 or fingerprint changed.
+    - `nuz tables` keeps fields and evidence that a fresh read lacks.
+    - `reach` runs whenever `story` runs.
+- **Cost if wrong / revisit when:** a party slot that stays unreadable for many calls also blocks a real white-out; the rule_note shows it. `LEARN_TEXTS` matching "forgot" also matches the stale "Which move should be forgotten?" page (see the re-review). Not yet seen live: the evolution learn-move stop and the post-forget text list.
+- **Refs:** pipeline/battle/actor.py, learn.py, hits.py; pipeline/nuzlocke/engine.py, rules.py, lookups.py; pipeline/run/events.py, recorder.py, cast.py; pipeline/exec/items.py; pipeline/mcp_server.py; pipeline/rom/discover/core.py, runner.py; pipeline/rom/profile.py
