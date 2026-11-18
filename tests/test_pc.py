@@ -563,6 +563,16 @@ def test_withdraw_dead_and_graveyard_move_out_refused(env):
     assert eng.check("pc_move", {"from_box": 1, "from_slot": 1, "to_box": 3}, state) is None
 
 
+def test_a_boxed_mon_at_zero_hp_is_dead_and_unknown_hp_is_not(env):
+    """Expansion keeps a boxed Pokemon's damage: one at 0 HP is fainted, as in the party; HP None (no species
+    record) never decides a death."""
+    eng = engine(env, pc_storage(box1=[mon(200, hp=0), mon(201, hp=None)]))
+    state = st(party=[mon(100)])
+    assert "dead" in eng.check("pc_withdraw", {"box": 1, "box_slot": 1}, state)
+    assert "dead" in eng.check("unbench", {"box": 1, "box_slot": 1}, state)
+    assert eng.check("pc_withdraw", {"box": 1, "box_slot": 2}, state) is None
+
+
 def test_a_named_graveyard_box_is_honoured(env):
     eng = engine(env, pc_storage(), pc={"graveyard_box": "BOX3"})
     kill(eng, 101)

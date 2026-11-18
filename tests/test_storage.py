@@ -205,3 +205,40 @@ def test_stats_match_a_live_party_pokemon_and_box_decode_agrees():
     assert got.pop("hp") == mon.max_hp == 28 and got == mon.stats
     boxed_mon = decode_box_mon(TORCHIC[:80], "expansion", {str(mon.species): {"base": TORCHIC_BASE, "growth_rate": "medium_slow"}})
     assert (boxed_mon.level, boxed_mon.max_hp, boxed_mon.stats) == (9, 28, mon.stats)
+    assert boxed_mon.hp == mon.hp == 17          # live Seaglass bytes: hpLost 11 at 0x1E = 28 - 17
+
+
+# Expansion keeps damage and status in the box (Gen 8+ PC: no heal on deposit): hpLost is the 14 low bits of the
+# u16 at 0x1E, compressedStatus the high nibble of byte 0x1B (expansion 1.9.3 include/pokemon.h struct BoxPokemon).
+HURT_SPECIES = {"280": {"base": dict(hp=95, atk=25, **{"def": 25}, spe=40, spa=45, spd=35), "growth_rate": "slow"}}
+
+
+def hurt_box(hp_lost=0, nibble=0, layout="expansion", species=280):
+    raw = bytearray(build_party_mon(layout=layout, species=species, exp=1250)[:80])   # Lv. 10, max HP 40
+    struct.pack_into("<H", raw, 0x1E, struct.unpack_from("<H", raw, 0x1E)[0] | hp_lost)
+    raw[0x1B] |= nibble << 4
+    return bytes(raw)
+
+
+def test_box_mon_keeps_damage_and_status():
+    from pipeline.nuzlocke.lookups import status_name
+    m = decode_box_mon(hurt_box(hp_lost=17, nibble=6), "expansion", HURT_SPECIES)
+    assert (m.level, m.max_hp, m.hp) == (10, 40, 23)
+    assert status_name(m.status) == "poison"
+    assert status_name(decode_box_mon(hurt_box(nibble=3), "expansion", HURT_SPECIES).status) == "sleep"
+    assert status_name(decode_box_mon(hurt_box(nibble=10), "expansion", HURT_SPECIES).status) == "bad poison"
+    assert decode_box_mon(hurt_box(nibble=15), "expansion", HURT_SPECIES).status == 0   # past the table: none
+
+
+def test_box_mon_hp_lost_beyond_max_is_zero():
+    assert decode_box_mon(hurt_box(hp_lost=100), "expansion", HURT_SPECIES).hp == 0
+
+
+def test_vanilla_box_mon_is_full_and_healthy():
+    m = decode_box_mon(hurt_box(hp_lost=17, nibble=6, layout="vanilla"), "vanilla", HURT_SPECIES)
+    assert (m.hp, m.max_hp, m.status) == (40, 40, 0)
+
+
+def test_unknown_species_box_mon_hp_stays_unknown():
+    m = decode_box_mon(hurt_box(hp_lost=17, nibble=6, species=300), "expansion", HURT_SPECIES)
+    assert m.hp is None and m.max_hp is None and m.level is None

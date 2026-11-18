@@ -757,7 +757,7 @@ def _move_row(tables, mid: int, pp: int | None, bonus: int = 0) -> dict:
     return row
 
 
-def _mon_view(ex, mon, ledger, rules, cap, state, tables, live: bool, detail: bool = True) -> dict:
+def _mon_view(ex, mon, ledger, rules, cap, state, tables, detail: bool = True) -> dict:
     from pipeline.battle.state import NATURES
     from pipeline.state.storage import exp_for_level
 
@@ -768,8 +768,7 @@ def _mon_view(ex, mon, ledger, rules, cap, state, tables, live: bool, detail: bo
                  "species_id": mon.species, "types": _types(rec), "level": mon.level or None}
     if mon.is_egg:
         out["egg"] = True
-    if live:
-        out.update(hp=mon.hp, max_hp=mon.max_hp, status=status_name(mon.status))
+    out.update(hp=mon.hp, max_hp=mon.max_hp, status=status_name(mon.status))
     out["nature"] = NATURES[mon.nature % 25]
     out["ability"] = _ability(rec, mon.ability_slot)
     held = ex.items.get(mon.held_item) if mon.held_item else None
@@ -808,7 +807,7 @@ def team(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, tab
     if state is None or getattr(state, "party", None) is None:
         return dict(NO_EMULATOR)
     cap = _cap(ex, ledger, state, rules)
-    party = [dict(slot=i + 1, **_mon_view(ex, m, ledger, rules, cap, state, tables, live=True))
+    party = [dict(slot=i + 1, **_mon_view(ex, m, ledger, rules, cap, state, tables))
              for i, m in enumerate(state.party)]
     out: dict = {"party": party}
     _put_cap(out, cap, rules, state, ex)
@@ -857,7 +856,7 @@ def pc(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, box=N
     for i, b in enumerate(boxes):
         if pick is not None and i != pick:
             continue
-        mons = [dict(slot=m["slot"] + 1, **_mon_view(ex, m["mon"], ledger, rules, cap, state, tables, live=False,
+        mons = [dict(slot=m["slot"] + 1, **_mon_view(ex, m["mon"], ledger, rules, cap, state, tables,
                                                       detail=pick is not None)) for m in b["mons"]]
         out_boxes.append({"box": i + 1, "name": b["name"], "count": len(mons), "graveyard": i == grave,
                           "mons": mons})

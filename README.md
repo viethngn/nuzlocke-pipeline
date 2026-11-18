@@ -221,7 +221,7 @@ that flag per pocket. Put an item in it and re-run `nuz discover <rom-id> --only
 **PC storage.** `gPokemonStoragePtr` and the `Storage` layout (boxes, slots per box, slot size) are found by the `storage`
 discovery step from the box names. A boxed Pokémon has no level, HP or stats in RAM, so they are computed from its EXP and
 the species' growth rate (`growth_rate` in `species.json`), base stats, IVs, EVs and nature, and checked against the party.
-Boxed Pokémon are at full HP, as the game heals them on withdrawal.
+On the expansion layout a boxed Pokémon keeps its damage and status (`hpLost`, `compressedStatus`; the Gen 8+ PC does not heal on deposit), so `pc` shows its real HP and status and one at 0 HP is treated as dead; vanilla heals on deposit, so its boxed Pokémon are full and healthy.
 
 **state.json.** After each recorded call the run's `state.json` carries `bag` (pocket to `[name, qty]`), `team` (compact:
 nickname, species, level, HP, status, dead) and `pc` (`current_box`, `counts` per box, `graveyard`). A block that cannot be

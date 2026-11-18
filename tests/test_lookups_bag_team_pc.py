@@ -130,7 +130,8 @@ def test_pc_marks_graveyard_last_by_default(ex):
     assert out["counts"] == {"total": 2, "boxes": 14}
     grave = [b for b in out["boxes"] if b["graveyard"]]
     assert [g["box"] for g in grave] == [14] and grave[0]["mons"][0]["standing"]["dead"] is True
-    assert "hp" not in out["boxes"][0]["mons"][0] and out["boxes"][0]["mons"][0]["slot"] == 4
+    boxed = out["boxes"][0]["mons"][0]       # a boxed Pokemon's HP and status are real (expansion keeps them)
+    assert (boxed["hp"], boxed["max_hp"], boxed["status"], boxed["slot"]) == (30, 40, None, 4)
 
 
 def test_pc_graveyard_from_rules_and_box_detail(ex):
