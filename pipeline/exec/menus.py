@@ -363,7 +363,7 @@ class MenuDriver:
                     raise MenuError("menu_desync", f"{what}: pocket stuck at {cur}", self.screen())
         if self.c.read(pk, 1)[0] != pocket:
             raise MenuError("menu_desync", f"{what}: pocket never reached {pocket}", self.screen())
-        for _ in range(64):
+        for _ in range(abs(index - self.bag_pos(pocket)[1]) + 4):      # pockets run to 80+ slots: bound by distance
             _, pos, _ = self.bag_pos(pocket)
             if pos == index:
                 return
