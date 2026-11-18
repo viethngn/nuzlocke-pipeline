@@ -30,13 +30,9 @@ _LAYOUT = {"frontPic": 0, "frontPicFemale": 4, "backPic": 8, "backPicFemale": 12
            "iconSpriteFemale": 36}
 
 
-def _in_rom(rom, p: int) -> bool:
-    return ROM_BASE <= p < ROM_BASE + len(rom)
-
-
 def _lz(rom, p: int):
     """Decompressed bytes at pointer p, or None."""
-    if not _in_rom(rom, p):
+    if not rom.contains(p):
         return None
     try:
         return gfx.decompress_at(rom, p)
@@ -61,7 +57,7 @@ def find_icon_palettes(rom) -> dict | None:
             j = i - 4
             while j + 8 <= len(data):
                 p, tag = struct.unpack_from("<II", data, j)
-                if tag != ICON_TAG0 + len(ptrs) or not _in_rom(rom, p) or p + 32 > ROM_BASE + len(rom):
+                if tag != ICON_TAG0 + len(ptrs) or not rom.contains(p, 32):
                     break
                 ptrs.append(p)
                 j += 8
@@ -104,7 +100,7 @@ def find_sprite_fields(rom, tables, n_icon_palettes: int | None = None,
         if (front and len(front) >= 2 * FRAME_BYTES and len(front) % FRAME_BYTES == 0
                 and back and len(back) == FRAME_BYTES and pal and len(pal) == 32
                 and shiny and len(shiny) == 32 and pal != shiny
-                and _in_rom(rom, icon) and _lz(rom, icon) is None):
+                and rom.contains(icon) and _lz(rom, icon) is None):
             run = o
             break
     if run is None:
@@ -276,7 +272,7 @@ def export_pokemon(rom, tables, out_dir: Path) -> dict:
             if ipal is None:
                 bad(tag, f"icon palette index {idx} has no palette")
                 continue
-            if not _in_rom(rom, p) or p + 2 * ICON_FRAME_BYTES > ROM_BASE + len(rom):
+            if not rom.contains(p, 2 * ICON_FRAME_BYTES):
                 bad(tag, f"icon pointer 0x{p:08X} outside the ROM")
                 continue
             px = gfx.tiles_to_pixels(rom.bytes_at(p, 2 * ICON_FRAME_BYTES), ICON_W, 2 * ICON_H)

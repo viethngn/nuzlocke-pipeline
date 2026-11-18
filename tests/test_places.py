@@ -37,6 +37,19 @@ def test_pick_nurse_call_needs_enough_nurses():
     assert pick_nurse_call({1: [0x10]}, Counter({1: 2}), lambda a: HEAL) is None
 
 
+def test_a_map_with_a_bad_header_pointer_is_skipped_not_fatal():
+    from types import SimpleNamespace as NS
+
+    from pipeline.rom.extract.places import find_places
+    from pipeline.world.rom_image import RomImage
+
+    rom = RomImage.from_bytes(bytes(0x100))
+    maps = [NS(group=0, num=0, header_addr=0x09F00000, mapsec_name="Nowhere")]
+    events = [{"type": "shop", "source": "object", "map": "0.0", "object_id": 1, "x": 1, "y": 1}]
+    res = find_places(rom, NS(rom_tables={}), maps, events)
+    assert res["places"] == [] and res["info"]["maps skipped (unreadable header)"][0].startswith("0.0:")
+
+
 PLACES = [{"kind": "pokemon_center", "map": "0.1", "town": "Oldale Town", "object": {"x": 3, "y": 2, "local_id": 1}},
           {"kind": "pokemon_center", "map": "0.4", "town": "Cave", "object": {"x": 1, "y": 1, "local_id": 1}},
           {"kind": "mart", "map": "0.4", "town": "Cave", "object": {"x": 2, "y": 1, "local_id": 2}},
@@ -73,9 +86,10 @@ def test_town_names_still_resolve_as_before():
 def test_travel_plans_to_the_nearest_center():
     sim = Sim()
     sim._travel_nav = nav_with_places()
-    r = sim.travel_to("pokemon_center", plan_only=True)
-    assert r["status"] == "done" and r["reason"] == "plan_only"
-    assert r["legs"][0]["kind"] == "warp" and r["legs"][0]["to"] == "0.1:0"
+    nav = sim._nav()
+    goals = {n for m in nav.resolve("pokemon_center")["maps"] for n in nav.by_map[m]}
+    p = nav.plan(sim._locate(sim.s, sim.world), goals, sim._gate_view(sim.s))
+    assert p["edges"][0]["kind"] == "warp" and p["edges"][0]["to"] == "0.1:0"
 
 
 from pathlib import Path  # noqa: E402

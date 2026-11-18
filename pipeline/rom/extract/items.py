@@ -23,7 +23,7 @@ from pipeline.rom.hold_effects import HOLD_EFFECT_IDS, hold_effect_name
 from pipeline.rom.tables import POCKET_NAMES, _addr
 from pipeline.world.rom_image import ROM_BASE
 
-ITEM_POCKET_OFF = 45
+ITEM_POCKET_OFF = 45                # PRIOR (D-084); the anchored `fields["pocket"]` wins when extract found it
 ITEM_NAME_ANCHOR_TO_STRUCT = 0x14   # the ItemInfo struct starts this far before the name
 ITEM_MOVE_OFF = 4 - ITEM_NAME_ANCHOR_TO_STRUCT   # secondaryId u16 @ struct+4 = name-0x10
 POCKET_TM_HM = 3
@@ -35,21 +35,27 @@ def _items(tables) -> tuple[int, int, int]:
     return _addr(t["addr"]), int(t["stride"]), int(t.get("count", 0))
 
 
+def pocket_off(tables) -> int:
+    """The pocket byte's name-relative offset: anchored by `find_item_fields` when known, else the D-084 prior."""
+    return int((tables.profile.rom_tables["items"].get("fields") or {}).get("pocket", ITEM_POCKET_OFF))
+
+
 def is_tm(rom, tables, item_id: int) -> bool:
     """True when `item_id` is in the TM/HM pocket (even if it has no move assigned)."""
     addr, stride, count = _items(tables)
     if item_id < 0 or (count and item_id >= count):
         return False
-    return rom.u8(addr + item_id * stride + ITEM_POCKET_OFF) == POCKET_TM_HM
+    return rom.u8(addr + item_id * stride + pocket_off(tables)) == POCKET_TM_HM
 
 
 def tm_moves(rom, tables) -> dict[int, int]:
     """TM/HM item id -> move id, for every TM/HM-pocket item with a move assigned."""
     addr, stride, count = _items(tables)
+    poff = pocket_off(tables)
     out: dict[int, int] = {}
     for i in range(count):
         a = addr + i * stride
-        if rom.u8(a + ITEM_POCKET_OFF) == POCKET_TM_HM:
+        if rom.u8(a + poff) == POCKET_TM_HM:
             move = rom.u16(a + ITEM_MOVE_OFF)
             if move:
                 out[i] = move
@@ -281,7 +287,7 @@ def decode_effect(e: dict, gen: int) -> tuple[dict, dict]:
     elif bu == 0 and not held:
         if re.search(r"raises the level of a pok.mon by one", desc, re.I):
             put("level_up", True, "description")
-        elif re.search(r"\bevolves?\b", desc, re.I):
+        elif re.search(r"\bevolves?\b", desc, re.I) and not re.search(r"\bmega\s+evolv", desc, re.I):   # Mega Ring
             put("evolution", True, "description")
         else:
             m = re.match(r"(An item that r|R)aises the base " + _STAT_RE, desc)

@@ -24,7 +24,7 @@ from pipeline.rom.extract.script import decode_at, load_cmds, walk
 from pipeline.rom.tables import _addr
 from pipeline.state.reader import MAP_OFFSET
 from pipeline.world import behaviors as B
-from pipeline.world.mapdata import MapData, ObjectEvent, decode_map_header, read_grid
+from pipeline.world.mapdata import MapData, decode_map_header, read_grid
 from pipeline.world.rom_image import RomImage
 from pipeline.world.world import World
 
@@ -84,22 +84,9 @@ def _tm_moves(rom: RomImage, profile) -> dict[int, str]:
     return {i: tables.move(m).name for i, m in tm_moves(rom, tables).items()}
 
 
-def _object_scripts(rom: RomImage, maps) -> Counter:
-    cnt: Counter = Counter()
-    for m in maps:
-        for o in _objects(rom, m):
-            if o.script:
-                cnt[o.script] += 1
-    return cnt
-
-
-def _objects(rom: RomImage, m) -> list[ObjectEvent]:
-    from pipeline.world.mapdata import MAP_HEADER_SIZE
-    return decode_map_header(rom, rom.bytes_at(m.header_addr, MAP_HEADER_SIZE)).objects
-
-
-def obstacle_script_map(rom: RomImage, profile, maps, *, _counts=None, _tm=None) -> tuple[dict[int, str], dict]:
-    """{script address: gate} for the shared field-move object scripts, and the evidence.
+def obstacle_script_map(rom: RomImage, profile, counts: Counter) -> tuple[dict[int, str], dict]:
+    """{script address: gate} for the shared field-move object scripts, and the evidence. `counts`: object script ->
+    number of object events using it.
 
     A script qualifies when it is used by at least two object events and, walked, checks exactly one
     badge flag (`checkflag`), exactly one TM/HM-pocket item (`checkitem`) whose move is Cut, Rock Smash
@@ -110,8 +97,7 @@ def obstacle_script_map(rom: RomImage, profile, maps, *, _counts=None, _tm=None)
 
     cmds = load_cmds()
     std = _addr(profile.rom_tables["std_scripts"]["addr"]) if "std_scripts" in profile.rom_tables else None
-    hm = _tm_moves(rom, profile) if _tm is None else _tm
-    counts = _object_scripts(rom, maps) if _counts is None else _counts
+    hm = _tm_moves(rom, profile)
     found: dict[int, str] = {}
     evidence: dict = {"scripts": []}
     for sc, n in counts.most_common():
@@ -131,17 +117,6 @@ def obstacle_script_map(rom: RomImage, profile, maps, *, _counts=None, _tm=None)
                                     "badge_flag": f"0x{flag:03X}", "badge": BADGE_FLAGS[flag],
                                     "hm_item": item, "move": move})
     return found, evidence
-
-
-def obstacle_scripts(rom: RomImage, profile, maps) -> dict[str, int]:
-    """gate name -> script address (the most used one per gate): cut, rock_smash, strength."""
-    found, ev = obstacle_script_map(rom, profile, maps)
-    used = {e["script"]: e["objects"] for e in ev["scripts"]}
-    out: dict[str, int] = {}
-    for sc, gate in found.items():
-        if gate not in out or used[f"0x{sc:08X}"] > used[f"0x{out[gate]:08X}"]:
-            out[gate] = sc
-    return out
 
 
 def _item_ball_scripts(rom: RomImage, profile, scripts: set[int]) -> set[int]:
@@ -294,6 +269,26 @@ class _Regions:
         return f"{self.src.key}:{idx}"
 
 
+def _dismount_over_bridge(r: "_Regions", start: tuple[int, int], li: int) -> bool:
+    """A surfer stepping from the water onto an elevation-15 tile (a bridge) stays surfing at the water's elevation, so he
+    reaches the land region only if, over its 15 tiles, he meets elevation-3 land (CanStopSurfing lets him off there) or a
+    0 tile (it resets his elevation). Else the region (e.g. a bridge end at 4) is not reached from this tile."""
+    seen, todo = {start}, [start]
+    while todo:
+        x, y = todo.pop()
+        for dx, dy, _ in _DIRS.values():
+            t = (x + dx, y + dy)
+            if t in seen or r.label.get(t) != li:
+                continue
+            elev = r.world.tile(*t)[2]
+            if elev in (0, 3):
+                return True
+            if elev == 15:
+                seen.add(t)
+                todo.append(t)
+    return False
+
+
 def map_regions(src: MapSource, obstacles: dict[int, str] | None = None, ignore: set[int] | None = None):
     """Public view of a map's regions: (label per (x, y), node-id function). For live lookups."""
     r = _Regions(src, obstacles or {}, ignore or set())
@@ -436,7 +431,7 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
                     continue
                 if elev != 0:
                     edges.add(nid(li), nid(lb), "gate", "surf", (x, y), s.key)
-                if r.step_ok(b, _OPP[bname]):
+                if r.step_ok(b, _OPP[bname]) and (elev != 15 or _dismount_over_bridge(r, (x, y), li)):
                     edges.add(nid(lb), nid(li), "gate", None, b, s.key)
 
         # ledges: one-way hops between regions
@@ -552,7 +547,7 @@ def script_warps(rom: RomImage, profile, maps) -> list[dict]:
 
     cmds = load_cmds()
     std = _addr(profile.rom_tables["std_scripts"]["addr"]) if "std_scripts" in profile.rom_tables else None
-    ok = lambda p, n=1: S._in_rom(rom, p, n)
+    ok = rom.contains
     out: list[dict] = []
     seen: set[tuple] = set()
 
@@ -626,7 +621,7 @@ def build_graph(rom: RomImage, profile, maps) -> Graph:
         for o in s.md.objects:
             if o.script:
                 counts[o.script] += 1
-    obstacles, evidence = obstacle_script_map(rom, profile, maps, _counts=counts)
+    obstacles, evidence = obstacle_script_map(rom, profile, counts)
     balls = _item_ball_scripts(rom, profile, {sc for sc in counts})
     sw = script_warps(rom, profile, maps)
     g = build_graph_from_sources(sources, obstacles, balls, sw)

@@ -15,7 +15,7 @@ from __future__ import annotations
 import re
 from types import SimpleNamespace
 
-from pipeline.exec.menus import MenuDriver, MenuError, flat
+from pipeline.exec.menus import BRIDGE_ERRORS, MenuDriver, MenuError, flat
 from pipeline.exec.result import goal_result
 from pipeline.rom.charmap import decode_text
 
@@ -73,9 +73,6 @@ class PcDriver(MenuDriver):
                 return "menu"
             return "dialogue"
         return "other"
-
-    def sel_cursor(self) -> int:
-        return self.c.read(self._addr("sMenu") + 2, 1)[0]
 
     def sel_count(self) -> int:
         m = self._snap().menu
@@ -298,27 +295,12 @@ class PcDriver(MenuDriver):
             raise MenuError("menu_desync", f"{what}: the chooser never reached box {target + 1}")
         self.tap("A", 60)
 
-    # -- leaving ---------------------------------------------------------------------------
-    def back_to_overworld(self) -> bool:
-        """B (only B) out of whatever PC screen is open until the overworld is unlocked and stable. Every PC screen
-        takes B as cancel; an unknown callback2 (a screen change in flight) is waited out, never pressed on."""
-        waited = 0
-        for i in range(GOAL_BACK + 40):
-            self.c.advance(30)
-            sc = self.pc_screen()
-            if sc == "overworld":
-                self.c.advance(30)
-                if self.pc_screen() == "overworld":
-                    return True
-            elif sc == "other":
-                waited += 1
-                if waited > 40:
-                    return False
-            elif i < GOAL_BACK:
-                self.tap("B", 90)
-            else:
-                return False
-        return False
+    # -- leaving: back_to_overworld (MenuDriver) on the PC screens. Every PC screen takes B as cancel; an unknown
+    # callback2 (a screen change in flight) is waited out, never pressed on.
+    BACK_LIMIT, BACK_FRAMES = GOAL_BACK, 90
+
+    def back_screen(self) -> str:
+        return self.pc_screen()
 
 
 class PcMixin:
@@ -452,6 +434,10 @@ class PcMixin:
             if held:
                 hint += f" A Pokémon ({held[0]}) may still be in the cursor's hand: check `pc` and the party."
             return res(status, e.reason, st, hint)
+        except BRIDGE_ERRORS as e:
+            hand = f"; a Pokémon ({held[0]}) may still be in the cursor's hand: check `pc` and the party" if held else ""
+            st, hint = d.after_bridge_error(e, d.presses > presses0, self._state, hand)
+            return res("interrupted", "bridge_error", st, hint)
 
     # -- pc_deposit ---------------------------------------------------------------------------
     def pc_deposit(self, slot: int, box, why: str = "manual") -> dict:

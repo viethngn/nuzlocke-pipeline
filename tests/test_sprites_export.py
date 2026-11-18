@@ -34,7 +34,9 @@ def _fake(monkeypatch, tmp_dir_name="x"):
 
 
 def test_build_sprites_manifest_and_determinism(tmp_path, monkeypatch):
+    from pipeline.rom.extract import items as item_ext
     _fake(monkeypatch)
+    monkeypatch.setattr(item_ext, "is_tm", lambda rom, tables, i: i in (585, 600))     # the item data's TM/HM pocket
     rom, tables, _ = make(["", "Foo"], lambda b: full_species(b, 1))
     out = tmp_path / "sprites"
     m = sprites.build_sprites(rom, tables, [{"id": 1}], out)
@@ -45,7 +47,7 @@ def test_build_sprites_manifest_and_determinism(tmp_path, monkeypatch):
     kinds = {(u["kind"], tuple(u.get("ids", [u.get("pic_id")]))) for u in m["undecoded"]}
     assert ("trainer", (7,)) in kinds and ("item", (585, 600)) in kinds and ("item", (3,)) in kinds
     tm = next(u for u in m["undecoded"] if u.get("range"))
-    assert "tinted by move type" in tm["reason"]
+    assert "tinted by move type" in tm["reason"] and tm["range"] == [585, 600]
     assert m["counts"]["pokemon"] == 1 and m["counts"]["sheets"] == {
         "pokemon-front": 1, "icons": 1, "trainers": 1, "items": 1}
     for s in ("pokemon-front", "icons", "trainers", "items"):

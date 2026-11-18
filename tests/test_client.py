@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from pipeline.emu.client import BridgeError, BridgeTimeout, EmuClient, KeyPress, UntilResult
+from pipeline.emu.client import BridgeError, BridgeTimeout, EmuClient, KeyPress, PressRefused
 
 
 class FakeBridge:
@@ -119,24 +119,25 @@ def test_ids_match_responses(make):
     assert [r["id"] for r in fb.requests] == [1, 2, 3]
 
 
-def test_press_advance_run_until(make):
+def test_press_advance(make):
     def h(r):
-        if r["cmd"] == "press":
-            return ok(r, {"frame": 10})
-        if r["cmd"] == "advance":
-            return ok(r, {"frame": 20})
-        return ok(r, {"met": True, "frames": 3, "value": 7})
+        return ok(r, {"frame": 10 if r["cmd"] == "press" else 20})
 
     fb, c = make(h)
     assert c.press([KeyPress(("A", "B"), hold=2, release=3)]) == 10
     assert fb.requests[0]["args"] == {"seq": [{"keys": ["A", "B"], "hold": 2, "release": 3}]}
     assert c.advance(5) == 20
-    res = c.run_until(0x100, 1, "changed", None, 60)
-    assert res == UntilResult(True, 3, 7)
-    assert fb.requests[2]["args"] == {
-        "watch": {"addr": 0x100, "size": 1, "op": "changed"},
-        "max_frames": 60,
-    }
+
+
+def test_press_refuses_soft_reset_long_holds_and_long_sequences(make):
+    """A+B+Start+Select soft-resets the game; a huge hold wedges the bridge's queue: refused before anything is sent."""
+    fb, c = make(lambda r: ok(r, {"frame": 1}))
+    for seq in ([KeyPress(("A", "B", "Start", "Select"))], [KeyPress(("A",), hold=100000)],
+                [KeyPress(("A",), release=-1)], [KeyPress(("A",))] * 51):
+        with pytest.raises(PressRefused):
+            c.press(seq)
+    assert fb.requests == []
+    assert c.press([KeyPress(("A", "B", "Start"), hold=120, release=120)] * 50) == 1
 
 
 def test_deferred_timeout_extended(make):
