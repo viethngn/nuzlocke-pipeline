@@ -135,14 +135,64 @@ def to_calc_pokemon(mon, tables, *, ivs=None, evs=None, nature=None, known_speci
     return spec
 
 
-def to_calc_move(move: dict, known_moves=None) -> dict:
+# The ROM stores power 1 for moves whose power the game works out at use time (expansion 1.9.3).
+# @smogon/calc works these out by name from inputs we already send (weight, HP, speed, level, item).
+CALC_COMPUTES = {"Low Kick", "Grass Knot", "Heavy Slam", "Heat Crash", "Seismic Toss", "Night Shade",
+                 "Sonic Boom", "Dragon Rage", "Flail", "Reversal", "Gyro Ball", "Electro Ball", "Crush Grip",
+                 "Wring Out", "Hard Press", "Final Gambit", "Nature's Madness", "Fling", "Natural Gift"}
+# what the calc cannot model: the row shows no damage and says why
+NOT_MODELLED = {
+    "EFFECT_OHKO": "one-hit KO if it hits (fails on a higher-level foe)",
+    "EFFECT_COUNTER": "returns 2x the physical damage taken this turn",
+    "EFFECT_MIRROR_COAT": "returns 2x the special damage taken this turn",
+    "EFFECT_METAL_BURST": "returns 1.5x the damage taken this turn",
+    "EFFECT_BIDE": "returns 2x the damage taken over 2 turns",
+    "EFFECT_PSYWAVE": "random damage, 0.5x-1.5x the user's level",
+    "EFFECT_SUPER_FANG": "halves the target's current HP",
+    "EFFECT_ENDEAVOR": "cuts the target's HP down to the user's",
+    "EFFECT_PRESENT": "random: power 40/80/120, or heals the target",
+    "EFFECT_MAGNITUDE": "random power 10-150",
+    "EFFECT_BEAT_UP": "one hit per able party member",
+    "EFFECT_SPIT_UP": "power 100 per Stockpile",
+    "EFFECT_TRUMP_CARD": "power 40-200, rising as its PP runs out",
+}
+_FRIENDSHIP_POWER = {"EFFECT_RETURN": lambda f: f, "EFFECT_FRUSTRATION": lambda f: 255 - f}
+
+
+def hidden_power_type(ivs: dict) -> str:
+    """battle_main.c (1.9.3): the low bit of each IV picks one of the 16 types between Fighting and Dark."""
+    bits = sum((ivs[k] & 1) << i for i, k in enumerate(STAT_KEYS))
+    t = 15 * bits // 63 + 2
+    return TYPE_NAMES[t + 1 if t >= 10 else t]      # skips TYPE_MYSTERY (10)
+
+
+def to_calc_move(move: dict, known_moves=None, *, mon=None, foe: bool = False) -> dict:
     """MoveSpec: calc name plus ROM overrides (base power when the ROM has one, type, category).
-    Unknown to calc -> Tackle with the overrides and fallback true."""
+    Unknown to calc -> Tackle with the overrides and fallback true. `mon` is the user (friendship, IVs);
+    `foe` makes an unreadable friendship count at max power. May carry `note` (for the row) and
+    `unknown: True` (do not calc: the damage is not modelled); the caller pops both."""
     cname = calc_name("moves", move["name"], known_moves)
     ov = {"type": move["type"], "category": move["category"]}
-    if move.get("power"):
-        ov["basePower"] = move["power"]
     spec = {"name": cname or "Tackle", "overrides": ov}
+    eff, power = move.get("effect_name", ""), move.get("power")
+    if eff in _FRIENDSHIP_POWER:
+        f = getattr(mon, "friendship", None)
+        if f is not None:
+            ov["basePower"] = max(1, 10 * _FRIENDSHIP_POWER[eff](f) // 25)   # CalcMoveBasePower; 0 becomes 1
+        elif foe:
+            ov["basePower"] = 102
+            spec["note"] = "friendship unknown: shown at max power 102"
+        else:
+            spec.update(unknown=True, note="friendship unreadable: power unknown")
+    elif power == 1 and cname not in CALC_COMPUTES:      # the ROM's placeholder, never a real power
+        spec.update(unknown=True, note=f"damage not calculated: {NOT_MODELLED.get(eff, 'power set in battle')}")
+    elif power and power != 1:
+        ov["basePower"] = power
+    if eff == "EFFECT_HIDDEN_POWER":
+        if getattr(mon, "ivs", None):
+            ov["type"] = hidden_power_type(mon.ivs)
+        else:
+            spec["note"] = "IVs unknown: Hidden Power's type assumed Normal"
     if not cname:
         spec["fallback"] = True
     return spec
@@ -273,10 +323,15 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             why = move_block(side, mons[side], mv, cond, mons[other[side]], fld)
             if why:
                 row["blocked"] = why
-            if norm_move(mv)["category"] == "status":
+            cm = None if norm_move(mv)["category"] == "status" else \
+                to_calc_move(mv, mon=mons[side], foe=side == "foe")
+            if cm and "note" in cm:
+                row["note"] = cm.pop("note")
+            if cm is None:
                 row["status"] = True
+            elif cm.pop("unknown", False):
+                row["damage"] = "unknown"
             else:
-                cm = to_calc_move(raw)
                 try:
                     res = calc.calc(specs[side], specs[other[side]], cm, cfield)
                     row.update(minPct=res["minPct"], maxPct=res["maxPct"], ko=ko_text(res.get("koChance")))

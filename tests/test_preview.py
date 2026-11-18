@@ -418,3 +418,81 @@ def test_foe_shedinja_hp_1_needs_no_ev_note():
     foe = NS(species_id=292, level=25, ivs=ivs, nature="Hardy", max_hp=1,
              stats={k: v for k, v in stats.items() if k != "hp"})
     assert infer_evs(foe, NS(species=lambda i: NS(base=base))) == (None, None)
+
+
+# -- variable-power moves: the ROM's placeholder power 1 never reaches the calc --------------------
+
+def _mv(name, type_, cat, power, effect):
+    return {"id": 0, "name": name, "type": type_, "category": cat, "power": power, "pp": 10, "accuracy": 100,
+            "effect_name": effect}
+
+
+RETURN = _mv("Return", "Normal", "Physical", 1, "EFFECT_RETURN")
+IV31 = {k: 31 for k in ("hp", "atk", "def", "spe", "spa", "spd")}
+
+
+def test_return_power_from_friendship():
+    assert to_calc_move(RETURN, mon=NS(friendship=255))["overrides"]["basePower"] == 102
+    assert to_calc_move(RETURN, mon=NS(friendship=0))["overrides"]["basePower"] == 1
+    frus = _mv("Frustration", "Normal", "Physical", 1, "EFFECT_FRUSTRATION")
+    assert to_calc_move(frus, mon=NS(friendship=0))["overrides"]["basePower"] == 102
+
+
+def test_return_friendship_unknown_max_for_foe_unknown_for_us():
+    foe = to_calc_move(RETURN, mon=NS(friendship=None), foe=True)
+    assert foe["overrides"]["basePower"] == 102 and "friendship" in foe["note"]
+    mine = to_calc_move(RETURN, mon=NS(friendship=None))
+    assert mine["unknown"] and "basePower" not in mine["overrides"]
+
+
+def test_hidden_power_type_from_ivs():
+    hp = _mv("Hidden Power", "Normal", "Special", 60, "EFFECT_HIDDEN_POWER")
+    assert to_calc_move(hp, mon=NS(ivs=IV31))["overrides"] == {"type": "Dark", "category": "Special",
+                                                                "basePower": 60}
+    # type bits 0b111100 = 60: 15*60//63 + 2 = 16, past Mystery -> 17 Dragon
+    assert to_calc_move(hp, mon=NS(ivs=dict(IV31, hp=30, atk=30)))["overrides"]["type"] == "Dragon"
+
+
+def test_no_placeholder_power_reaches_calc():
+    fixed = to_calc_move({"name": "Flamethrower", "type": "Fire", "category": "Special", "power": 90})
+    assert fixed["overrides"]["basePower"] == 90
+    for name, eff in (("Low Kick", "EFFECT_LOW_KICK"), ("Seismic Toss", "EFFECT_LEVEL_DAMAGE"),
+                      ("Gyro Ball", "EFFECT_GYRO_BALL")):
+        cm = to_calc_move(_mv(name, "Fighting", "Physical", 1, eff))
+        assert "basePower" not in cm["overrides"] and "unknown" not in cm
+    for name, eff in (("Counter", "EFFECT_COUNTER"), ("Super Fang", "EFFECT_SUPER_FANG"),
+                      ("Present", "EFFECT_PRESENT"), ("Zap Thing", "EFFECT_WHATEVER")):
+        cm = to_calc_move(_mv(name, "Normal", "Physical", 1, eff))
+        assert cm["unknown"] and cm["note"] and "basePower" not in cm["overrides"]
+
+
+def test_preview_row_for_unmodelled_move_says_unknown():
+    MOVES[13] = Move(13, "Counter", 2, PHYS, 1, 100, 20, effect_name="EFFECT_COUNTER")
+    calc = FakeCalc()
+    try:
+        p = battle_preview(state(bmon(1, moves=(13, 1)), bmon(3, moves=(1,), ability="")), T, calc)
+    finally:
+        del MOVES[13]
+    row = p["mine"][0]
+    assert row["damage"] == "unknown" and "minPct" not in row and row["note"]
+    assert all(c[2]["name"] != "Counter" for c in calc.calls)
+    assert p["assumed_moves"]["you"] == "Tackle"
+
+
+def test_return_real_calc_range():
+    import shutil
+    from pipeline.calc.service import CALC_DIR
+    if shutil.which("node") is None or not (CALC_DIR / "node_modules").is_dir():
+        pytest.skip("node/calc not installed")
+    MOVES[14] = Move(14, "Return", NORMAL, PHYS, 1, 100, 20, effect_name="EFFECT_RETURN")
+    me, foe = bmon(3, moves=(14, 1), ability=""), bmon(3, moves=(14,), ability="")
+    me.friendship = 255
+    svc = CalcService()
+    try:
+        p = battle_preview(state(me, foe), T, svc)
+    finally:
+        svc.close()
+        del MOVES[14]
+    ret, tackle = p["mine"]
+    assert 2.2 < ret["maxPct"] / tackle["maxPct"] < 2.9      # 102 vs 40 power, not the placeholder 1
+    assert p["theirs"][0]["maxPct"] == ret["maxPct"] and "friendship" in p["theirs"][0]["note"]
