@@ -317,3 +317,23 @@ def test_late_close_with_an_unreadable_slot_now_is_not_caught(tmp_path):
     rec._trainer = False
     _enter_battle(rec, cur)
     assert _finish_in(rec, cur, st(map_=(0, 16), party=[mon(1), mon(3), BAD]))["outcome"] == "unknown"
+
+
+def test_late_close_caught_to_the_pc_from_the_ball_text(tmp_path):
+    full = [mon(i) for i in range(1, 7)]
+    for sub, text, want in (("a", "Gotcha!\nPoochyena was caught!", "caught"), ("b", "", "unknown")):
+        (tmp_path / sub).mkdir()
+        rec, d, eng, cur = _drive(tmp_path / sub)
+        rec._trainer = False
+        cur["s"] = st(map_=(0, 16), party=full)
+        _enter_battle(rec, cur, wild_state(party=full))
+        rec.around("catch", {"ball": "Poke Ball"}, lambda: {
+            "status": "interrupted", "reason": "choice_prompt", "prompt_kind": "nickname", "hint": text})
+        end = _finish_in(rec, cur, st(map_=(0, 16), party=full))     # the catch went to the PC: no new party member
+        assert end["outcome"] == want, sub
+        catches = [e for e in events(d) if e["type"] == "catch"]
+        if want == "caught":
+            assert len(catches) == 1 and catches[0]["data"]["personality"] == 77
+            assert catches[0]["data"]["species"] == 261 and catches[0]["data"]["in_party"] is False
+        else:
+            assert not catches
