@@ -6,7 +6,7 @@ import pytest
 from pipeline import mcp_server
 from pipeline.battle.actor import BattleActor
 from pipeline.exec.executor import Executor
-from tests.helpers.fake_battle import FakeBattle, FakeTables, act, make_profile, text
+from tests.helpers.fake_battle import FakeBattle, FakeTables, act, bmon, make_profile, text
 
 OVER = {"cb2": "over"}
 FADE = {"text": "", "auto": (40, "over")}
@@ -57,7 +57,7 @@ def test_battle_preview_error_without_bridge():
 
 @pytest.mark.parametrize("answer,key", [("yes", "A"), ("no", "B")])
 def test_answer_prompt_yes_no(answer, key):
-    f, _ = install(prompt_nodes("Use next POKéMON?"), "p")
+    f, _ = install(prompt_nodes("Use next POKéMON?"), "p", foe=bmon(263, hp=0))   # the foe down: win evidence
     out = mcp_server.answer_prompt(answer, "keep going")
     assert f.keys()[0] == key, f.keys()
     assert out["status"] == "done" and out["reason"] == "battle_won", out

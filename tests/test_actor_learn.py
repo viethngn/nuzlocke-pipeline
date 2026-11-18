@@ -365,7 +365,7 @@ def test_a_new_battle_does_not_inherit_caught():
     assert a.catch("Great Ball")["reason"] == "caught"
     assert a._battle_lines == []
     a._observe(a._begin({}), "Wild Wurmple appeared!")
-    assert a._outcome(a._begin({})) == "won"
+    assert a._outcome(a._begin({})) == "unknown"      # not caught; no KO text and a live foe: not "won" either
 
 
 def test_learn_move_refused_while_the_forget_screen_is_open():

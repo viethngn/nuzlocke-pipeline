@@ -118,3 +118,43 @@ def test_answer_prompt_at_stop_learning_points_to_learn_move_none():
     f, a, n0 = at_stop()
     r = a.answer_prompt("yes")
     assert r["reason"] == "wrong_tool" and "learn_move(None" in r["hint"] and len(f.presses) == n0
+
+
+# -- B1: a wild battle ends as "won" only on win evidence (Teleport / Roar end it with no KO) ---------
+def wild_outcome(lines, foe_hp=18, trainer=False):
+    f, a = mk(simple_turn(), foe=bmon(63, name="Abra", hp=foe_hp), trainer=trainer)
+    f.cur = "over"                                       # the battle is over: the stale battlers still read
+    a._battle_lines = lines
+    return a._outcome(a._begin({}))
+
+
+def test_wild_foe_teleport_is_foe_fled_not_won():
+    assert wild_outcome(["Wild Abra appeared!", "Wild Abra used\nTeleport!", "Wild Abra fled from\nbattle!"]) \
+        == "foe_fled"
+
+
+def test_player_teleport_or_smoke_ball_is_ran():
+    assert wild_outcome(["Wild Abra appeared!", "HOTWINGS fled from\nbattle!"]) == "ran"
+    assert wild_outcome(["Wild Abra appeared!", "HOTWINGS fled\nusing its Smoke Ball!"]) == "ran"
+
+
+def test_wild_battle_ended_silently_with_a_live_foe_is_unknown():
+    assert wild_outcome(["Wild Abra appeared!", "HOTWINGS used\nRoar!"]) == "unknown"
+
+
+def test_wild_battle_with_the_foe_at_zero_hp_is_won():
+    assert wild_outcome(["Wild Abra appeared!", "HOTWINGS used\nEmber!"], foe_hp=0) == "won"
+
+
+def test_wild_ko_text_and_run_text_unchanged():
+    assert wild_outcome(["Wild Abra appeared!", "Wild Abra fainted!"]) == "won"
+    assert wild_outcome(["Wild Abra appeared!", "Got away safely!"]) == "ran"
+
+
+def test_trainer_battle_without_text_still_won():
+    assert wild_outcome(["HOTWINGS used\nEmber!"], trainer=True) == "won"
+
+
+def test_all_fainted_party_with_an_egg_is_still_lost():
+    a, out = outcome(["HOTWINGS fainted!"], [DEAD_LEAD, dict(PARTY4[2], is_egg=True)])
+    assert a._party()[1].is_egg and out == "lost"
