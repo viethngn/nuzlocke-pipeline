@@ -315,7 +315,15 @@ def _level_cap_now():
 def grind(target_level: int | None = None, slots: list[int] | None = None, max_battles: int = 20, reason: str | None = None) -> dict:
     """[act] Train on a used area: repeat find_encounter("land", purpose="grind") and fight each wild battle with the best damaging move from the preview, never throwing a ball and switching only when the lead is in danger and a healthy member waits (else it runs). `target_level` defaults to the level cap and is never above it; `slots` lists the party members to watch (default all). Stops: done/target_reached; done/cap_limit (the next KO would take any living party member over the cap: it ran); done/cap_unknown (exp data missing for the projection: it ran); done/near_target (no exp data: stops at target - 1); done/max_battles; interrupted/low_hp (a living member under 40% HP: heal, then call again); interrupted/trainer_battle; interrupted/no_damaging_move; or the underlying result for anything unexpected (a learn-move prompt or evolution is NOT answered). Refused (rule_blocked) while the area's encounter is unused, like find_encounter. Returns `battles`, `levels` {before, after} and records a `grind_session` event. Optional `reason` is recorded as a decision event."""
     args = {"target_level": target_level, "slots": slots, "max_battles": max_battles, "reason": reason}
-    return _play("grind", args, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].grind(target_level, _level_cap_now(), slots, max_battles))))
+    def run():
+        cap = _level_cap_now()
+        eng = getattr(_ctx.get("recorder"), "engine", None)
+        if cap is None and eng is not None and eng.rules.level_cap_enabled:
+            return {"status": "failed", "reason": "cap_unknown", "goal": {"type": "grind"},
+                    "hint": "the rules have level caps on but the current cap could not be read; nothing pressed"}
+        return _with_battle_hint(_get_ctx()[2].grind(target_level, cap, slots, max_battles))
+
+    return _play("grind", args, lambda: _guard(run))
 
 
 @mcp.tool()
@@ -584,10 +592,6 @@ def user_answer(qid: str, answer: str) -> dict:
     return _guard(run)
 
 
-if __name__ == "__main__":
-    mcp.run()
-
-
 @mcp.tool()
 def help(topic: str | None = None) -> dict:
     """[look] The playing guide: tools by group (look, act, speak) and the habits. With `topic` (items, team, pc, nicknames, encounters, bosses, rules) it says which tool answers what. Read-only, not recorded."""
@@ -595,3 +599,7 @@ def help(topic: str | None = None) -> dict:
     if topic == "nicknames" and "error" not in out:
         out = {**out, "theme": _theme() or "none set: pick a name that suits the Pokemon", "unique": "no two Pokemon in a run share a name"}
     return out
+
+
+if __name__ == "__main__":
+    mcp.run()
