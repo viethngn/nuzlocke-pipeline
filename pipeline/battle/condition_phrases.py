@@ -211,11 +211,13 @@ BATON_PASSABLE = {"confusion", "leech_seed", "curse", "embargo", "heal_block", "
                   "perish", "power_trick", "substitute", "telekinesis", "aqua_ring", "focus_energy",
                   "gastro_acid", "laser_focus"}
 
-# Switch / faint lines. (match, side, rom) with side "you" | "foe"; the ROM prefixes the team words.
+# Switch / faint lines. (match, side, rom) with side "you" | "foe"; the ROM prefixes the team words. A match starting
+# with "^" counts only at the start of the page (the game prints "Go! X!" as its own page; anywhere else a nickname
+# like "Mango! ..." or a trainer's line would fake a switch).
 SWITCH_IN: tuple[tuple[str, str, str | None], ...] = (
     ("sent out", "foe", "sent\\nout"),
-    ("go! ", "you", None),
-    ("do it! ", "you", None),
+    ("^go! ", "you", None),
+    ("^do it! ", "you", None),
     ("go for it,", "you", "Go for it,"),
     ("get 'em,", "you", "Get 'em,"),
 )

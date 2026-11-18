@@ -229,6 +229,23 @@ def test_overshoot_off_path_replans():
     assert r["status"] == "done" and (sim.s.x, sim.s.y) == (3, 2)
 
 
+def test_current_pushing_off_the_path_stops_instead_of_replanning_forever():
+    """Each step onto the current throws the surfer back east, off the path: three such re-plans end the walk with a
+    clear reason, not 200 presses and step_budget."""
+    sim = Sim(make_world({(x, 2): B.MB_WESTWARD_CURRENT for x in (3, 4, 5)}), pos=(6, 2))
+
+    def hook(sim, key):
+        sim.step(key)
+        if B.current_dir(sim.world.behavior(sim.s.x, sim.s.y)):
+            sim.s.x = 7
+        return True
+
+    sim.hook = hook
+    r = make(sim).walk_to(0, 2, swim=True)
+    assert r["status"] == "failed" and r["reason"] == "current_drift" and "current" in r["hint"]
+    assert r["steps"] <= 6
+
+
 def test_fainted_interrupts():
     sim = Sim(make_world(), party=(5, 8))
 

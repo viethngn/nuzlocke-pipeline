@@ -299,7 +299,8 @@ def build_bosses(trainers: list[dict], events: list[dict], report=None) -> dict:
     for t in gyms:
         if by_trainer[t["id"]]["id"] not in placed_leaders and report:
             report.needs_confirmation(f"gym leader {t['name']} (trainer {t['id']}) has no matching badge event")
-    e4 = sorted((t for t, k in cands if k == "elite_four" and t["maps"]), key=lambda t: (t["maps"], t["id"]))
+    e4 = sorted((t for t, k in cands if k == "elite_four" and t["maps"]),
+                key=lambda t: ([tuple(map(int, m.split("."))) for m in t["maps"]], t["id"]))     # "16.9" before "16.10"
     for i, t in enumerate(e4, 1):
         add_segment(f"elite-four-{i}", "elite_four", t)
     for t, k in cands:

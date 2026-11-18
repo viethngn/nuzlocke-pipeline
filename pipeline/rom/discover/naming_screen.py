@@ -21,9 +21,10 @@ What it finds, each from what the screen did:
 from __future__ import annotations
 
 import struct
+from bisect import bisect_left
 
 from pipeline.emu.client import EmuClient, KeyPress
-from pipeline.rom.charmap import decode_text, encode_text
+from pipeline.rom.charmap import REPLACEMENT, decode_text, encode_text
 from pipeline.rom.discover.core import EWRAM, EWRAM_IWRAM, ROM_RANGE, Found, snapshot
 from pipeline.world.rom_image import ROM_BASE, RomImage
 
@@ -189,10 +190,17 @@ def step_naming_screen(c: EmuClient, out: Found, rom: RomImage | None) -> bool:
     cb2 = d.cb2()
     data = rom.bytes_at(ROM_BASE, len(rom))
     pages = find_keyboard_pages(data)
-    if cb2 in known or len(pages) != 3:
+    seen = out.mode_signatures.get("naming_screen")
+    if cb2 in known or (seen is not None and cb2 != seen) or len(pages) != 3:
         out.pending["naming_screen"] = (
-            "the naming keyboard is not open (callback2 is a known screen) or its ROM grids were not found "
-            f"({sorted(pages)}); open it (answer yes to a nickname prompt) and run again; pressed nothing")
+            "the naming keyboard is not open (callback2 is a known screen, or not the recorded keyboard's) or its ROM "
+            f"grids were not found ({sorted(pages)}); open it (answer yes to a nickname prompt) and run again; pressed nothing")
+        return False
+    # positive evidence before any press: an unknown callback2 alone could be the Fly map, where A flies the player
+    if not keyboard_blocks(snapshot(c, EWRAM_IWRAM), data):
+        out.pending["naming_screen"] = (f"callback2 0x{cb2:08X} is unknown but no static RAM pointer reaches an allocated heap "
+                                        "block holding a naming-screen template (ROM {copyExisting<=1, maxChars 1-16, "
+                                        "initialPage<=2, title text}) inside it (true only while the keyboard is live): not the keyboard; pressed nothing")
         return False
     out.pending.pop("naming_screen", None)
     notes: dict = {}
@@ -233,8 +241,6 @@ def _park(d: _Drv, attempt: int) -> None:
 
 def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, pages: dict, lay: dict, notes: dict) -> bool:
     sig = d.cb2()
-    out.mode_signatures["naming_screen"] = sig
-    notes["naming_screen"] = f"callback2 0x{sig:08X}, not a known screen, with the ROM keyboard grids found"
     grids = {n: grid_at(data, a) for n, a in pages.items()}
     lay["grids"] = {n: ["".join(r) for r in g] for n, g in grids.items()}
     lay["grid_addr"] = pages
@@ -253,6 +259,9 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, pages: dict, lay: dic
         return False
     cur = pairs[0]
     d.cursor = cur
+    if d.xy()[0] >= COLS:                   # the button column (OK/BACK/page): A there could confirm the name
+        out.pending["sNamingCursor"] = f"the cursor reads x={d.xy()[0]} (the button column) before the typing A; not pressed"
+        return False
     out.add("sNamingCursor", cur, 4, f"u16 x at +0, y at +2: follow Right/Left and Down/Up by 1 (2 cycles), steady when idle; "
             f"lowest of {len(pairs)} pair(s)")
     # the name buffer: type the character under the cursor, find the 0xFF -> code byte, delete it
@@ -267,6 +276,10 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, pages: dict, lay: dic
         out.pending["sNamingScreen"] = f"{len(typed)} bytes went 0xFF -> a character -> 0xFF when A then B were pressed under the cursor"
         return False
     buf = _addr(typed[0])
+    # saved only now: the screen typed a character into a name buffer and deleted it (later runs require this value)
+    out.mode_signatures["naming_screen"] = sig
+    notes["naming_screen"] = (f"callback2 0x{sig:08X}, not a known screen, with the ROM keyboard grids found, a live heap block "
+                              "holding a naming template, and A/B typing then deleting one character")
     # the heap struct: pointer variables whose value is a little below the buffer
     ptrs = []
     sn = snapshot(c, EWRAM_IWRAM)
@@ -309,11 +322,9 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, pages: dict, lay: dic
     raw = c.read(p0, BUF_SPAN)
     tmpl = []
     for i in range(0, len(raw) - 3, 4):
-        v = struct.unpack_from("<I", raw, i)[0]
-        if ROM_RANGE[0] <= v < ROM_RANGE[1]:
-            t = rom_bytes(data, v, 6)
-            if t and t[0] <= 1 and 1 <= t[1] <= 16 and t[4] <= 2:
-                tmpl.append((i, t[1]))
+        m = template_max_chars(data, struct.unpack_from("<I", raw, i)[0])
+        if m:
+            tmpl.append((i, m))
     if len(tmpl) != 1:
         out.pending["NamingScreen.max_chars"] = f"{len(tmpl)} ROM template pointers in the struct (need one)"
         return False
@@ -352,6 +363,8 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, pages: dict, lay: dic
             continue
         for k in route:
             d.tap(k, 50)
+        if d.state() != s:                   # a dropped press can leave the cursor on a button (OK): no A there
+            continue
         before = d.c.read(p0 + lay["buffer_off"], 1)[0]
         d.tap("A", 60)
         ch = d.c.read(p0 + lay["buffer_off"], 1)[0]
@@ -374,6 +387,65 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, pages: dict, lay: dic
     notes["max_chars"] = f"ROM template at struct + 0x{lay['template_off']:X}: byte 1 = {max_chars}"
     notes["start"] = f"START moves the cursor to cell {ok_cell} (the OK button); A was never pressed on it"
     return True
+
+
+def template_max_chars(data: bytes, ptr: int) -> int | None:
+    """maxChars when ``ptr`` is a ROM NamingScreenTemplate {copyExisting <= 1, maxChars 1-16, iconFunction, gender,
+    initialPage <= 2, unused, pad, pad, title text pointer}, else None."""
+    if not ROM_RANGE[0] <= ptr < ROM_RANGE[1]:
+        return None
+    t = rom_bytes(data, ptr, 12)
+    if not t or t[0] > 1 or not 1 <= t[1] <= 16 or t[4] > 2:
+        return None
+    title = rom_bytes(data, struct.unpack_from("<I", t, 8)[0], 40)
+    text = decode_text(title) if title and 0xFF in title else ""
+    return t[1] if text.strip() and REPLACEMENT not in text else None
+
+
+MALLOC_MAGIC = 0xA3A3     # gflib malloc: MemBlock {u16 allocated, u16 magic, u32 size, prev, next} before each block
+
+
+def heap_headers(ew: bytes) -> dict[int, tuple[int, int]]:
+    """{header address: (allocated, size)} of the heap's MemBlock headers in the EWRAM image."""
+    lo, n = EWRAM
+    out, i = {}, ew.find(b"\xa3\xa3")
+    while i != -1:
+        k = i - 2
+        if k % 4 == 0 and k + 16 <= len(ew):
+            flag, _, size, prev, nxt = struct.unpack_from("<HHIII", ew, k)
+            if flag <= 1 and size < n and all(lo <= p < lo + n and p % 4 == 0 for p in (prev, nxt)):
+                out[lo + k] = (flag, size)
+        i = ew.find(b"\xa3\xa3", i + 1)
+    return out
+
+
+def keyboard_blocks(sn: dict, data: bytes) -> list[int]:
+    """Allocated heap blocks that hold a ROM naming-screen template pointer inside them and are reached from a static
+    RAM pointer variable (outside the heap): true only while the keyboard is live. A freed block from an earlier visit
+    keeps its template, but sNamingScreen is nulled and only the heap's own links (or heap data) still reach it."""
+    ew = sn[EWRAM[0]]
+    heads = heap_headers(ew)
+    if not heads:
+        return []                 # no heap headers found: a static pointer cannot be told from heap data
+    heap_lo = min(heads)
+    heap_hi = max(h + 16 + size for h, (_, size) in heads.items())
+    hits, memo = [], {}
+    for k, (w,) in enumerate(struct.iter_unpack("<I", ew[:len(ew) // 4 * 4])):
+        if ROM_RANGE[0] <= w < ROM_RANGE[1]:
+            if w not in memo:
+                memo[w] = template_max_chars(data, w)
+            if memo[w]:
+                hits.append(EWRAM[0] + 4 * k)
+    out = set()
+    for base, blob in sn.items():
+        for k, (v,) in enumerate(struct.iter_unpack("<I", blob[:len(blob) // 4 * 4])):
+            if heap_lo <= base + 4 * k < heap_hi or v % 4 or (v - 16) not in heads:
+                continue
+            allocated, size = heads[v - 16]
+            j = bisect_left(hits, v)
+            if allocated and j < len(hits) and hits[j] < v + min(size, BUF_SPAN):
+                out.add(v)
+    return sorted(out)
 
 
 def rom_bytes(data: bytes, addr: int, n: int) -> bytes | None:

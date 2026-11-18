@@ -8,7 +8,7 @@ from pathlib import Path
 
 from pipeline.nuzlocke.families import families as build_families
 from pipeline.nuzlocke.ledger import RunLedger
-from pipeline.nuzlocke.rules import Rules
+from pipeline.nuzlocke.rules import Rules, level_cap
 from pipeline.run import context
 
 PLAY_TOOLS = ("walk_to", "travel_to", "interact", "advance_dialog", "press_buttons", "choose",
@@ -36,19 +36,33 @@ def _badge_count(state) -> int | None:
     return b if isinstance(b, int) else len(b)
 
 
+def _mons(state) -> list:
+    """The party's real Pokémon: a slot that failed its checksum is a dict and has no hp/level."""
+    return [m for m in getattr(state, "party", None) or [] if hasattr(m, "hp") and hasattr(m, "personality")]
+
+
+def party_whole(state) -> bool:
+    """Every party slot read: an unreadable slot may be alive, so nothing that needs the whole party is decided without it."""
+    return len(_mons(state)) == len(getattr(state, "party", None) or [])
+
+
 class RulesEngine:
     def __init__(self, run_dir, rules: Rules, extracted_dir):
         self.run_dir, self.rules, self.extracted_dir = Path(run_dir), rules, Path(extracted_dir)
         areas = (_load(self.extracted_dir / "areas.json") or {}).get("areas") or []
         self.areas = {a["id"]: a for a in areas}
         self.map_area = {m: a["id"] for a in areas for m in a.get("maps") or []}
-        self.segments = (_load(self.extracted_dir / "bosses.json") or {}).get("segments") or []
+        bosses = _load(self.extracted_dir / "bosses.json") or {}
+        self.segments, self.bosses = bosses.get("segments") or [], bosses.get("bosses") or []
         species = _load(self.extracted_dir / "species.json") or {}
         self.species = {int(k): v for k, v in species.items()}
         self.families = self._families()
         self._ledger: RunLedger | None = None
         self._whiteout_open = False
         self.pc_reader = None          # () -> read_storage's result; the PC rules read the boxes through it
+        self.battle_kind_reader = None  # () -> "wild" | "trainer" | None, from the live battle (gBattleTypeFlags)
+        self._battle_method: str | None = None   # encounter method of the open battle, from the call that started it
+        self._badges_seen = None       # an unconfirmed badge read (sorted tuple), waiting for a second read to agree
 
     # -- state ----------------------------------------------------------------------------------
     def _families(self) -> dict[int, int]:
@@ -76,7 +90,7 @@ class RulesEngine:
             events = []
             f = self.run_dir / "events.jsonl"
             if f.exists():
-                for ln in f.read_text().splitlines():
+                for ln in f.read_text(encoding="utf-8", errors="replace").splitlines():
                     try:
                         e = json.loads(ln)
                     except ValueError:
@@ -86,11 +100,31 @@ class RulesEngine:
             self._ledger = RunLedger.from_events(events, self.area_of, self.families)
         return self._ledger
 
+    def _badges_plausible(self, before, after) -> bool:
+        """A rise in the badge count is believed only when it can't be a bad read (e.g. a stale save-block pointer,
+        where 0xFF bytes read as every badge): two reads agree (this call's `before`, or the last call's `after`),
+        or it is exactly the next badge, with badges 1..n all set and none lost since `before`. Gyms done in another
+        order (a gap) or a jump of several badges wait one read, so a real badge is delayed, never refused."""
+        def key(s):
+            b = getattr(s, "badges", None)
+            return None if b is None else (b if isinstance(b, int) else tuple(sorted(b)))
+        kb, ka = key(before), key(after)
+        seen, self._badges_seen = self._badges_seen, ka
+        if ka == kb or ka == seen:
+            return True
+        if isinstance(ka, int):
+            return False
+        n = len(ka)
+        return n == self.ledger.badges + 1 and ka == tuple(range(1, n + 1)) and \
+            (not isinstance(kb, tuple) or set(kb) <= set(ka))
+
+    def _badges(self, state) -> int | None:
+        """The badge count every cap uses: the read, but never above the ledger (a rise counts once `after` confirmed it)."""
+        n = _badge_count(state)
+        return n if n is None else min(n, self.ledger.badges)
+
     def cap(self, badges: int | None) -> int | None:
-        if not self.rules.level_cap_enabled or not self.segments:
-            return None
-        i = min(max(badges or 0, 0), len(self.segments) - 1)
-        return self.segments[i].get("cap")
+        return level_cap(self.segments, self.rules, badges, self.bosses, self.ledger.trainer_battles)
 
     def _name(self, m) -> str:
         sp = self.species.get(getattr(m, "species", None), {})
@@ -100,9 +134,44 @@ class RulesEngine:
         """Drop the cached ledger; it is re-folded from events.jsonl on next use."""
         self._ledger = None
         self._whiteout_open = False
+        self._battle_method = None
 
     # -- before a tool --------------------------------------------------------------------------
-    def check(self, tool: str, args: dict, state) -> str | None:
+    def _judge_now(self, args, state, emit) -> dict | str:
+        """A wild battle with no encounter verdict (its battle_start call failed, or the enemy was not loaded yet):
+        judge it now from the current area, through the same path as a normal encounter, and log it. A refusal
+        string when that cannot be done: the rules fail closed."""
+        no = "rule_check_failed: no encounter verdict for this battle and "
+        if emit is None:
+            return no + "no way to log one; nothing was pressed"
+        if state is None or getattr(state, "map_group", None) is None or getattr(state, "map_num", None) is None:
+            return no + "the current area could not be read; nothing was pressed"
+        if not getattr(state, "enemy_party", None):
+            return no + "the wild Pokémon could not be read; nothing was pressed"
+
+        led = self.ledger
+        kind = led.battle_kind      # trainer or wild first: a trainer battle never touches the area
+        if kind is None and self.battle_kind_reader is not None:
+            try:
+                kind = self.battle_kind_reader()
+            except Exception:  # noqa: BLE001 - unreadable: unknown, refused below
+                kind = None
+        if kind == "trainer":
+            return "rule_blocked: you cannot catch a trainer's Pokémon"
+        if kind != "wild":
+            return no + "whether this is a wild or a trainer battle could not be read; nothing was pressed"
+
+        def put(type_, data, *, state=None, shot=False, milestone=None) -> str:
+            eid = emit(type_, data, state=state, shot=shot, milestone=milestone)
+            led.apply({"id": eid, "type": type_, "data": data})
+            return eid
+        # the method of the call that started this battle, when its battle_start was applied; else unknown (every slot)
+        method = (self._battle_method if led.battle_kind is not None else None) or "unknown"
+        self._judge_encounter("catch", args, {"kind": "wild"}, None, state, put, {}, method=method)
+        return led.open_encounter or (no + "the encounter could not be judged; nothing was pressed")
+
+    def check(self, tool: str, args: dict, state, emit=None) -> str | None:
+        """`emit(type, data, **k) -> event id`: lets a check log the verdict it had to judge late (see _judge_now)."""
         led = self.ledger
         if tool not in PLAY_TOOLS:
             return None
@@ -122,8 +191,11 @@ class RulesEngine:
                 if getattr(m, "is_egg", False):
                     return "rule_blocked: items are not used on an egg"
                 if str(args.get("item", "")).lower() == "rare candy" and not args.get("allow_over_cap"):
-                    cap = self.cap(_badge_count(state))
-                    if cap is not None and m.level + 1 > cap:
+                    cap = self.cap(self._badges(state))
+                    if cap is None and self.rules.level_cap_enabled:
+                        return ("cap_unknown: the rules have level caps on but the current cap could not be read, so a Rare "
+                                "Candy is not used; pass allow_over_cap=True to use it anyway (logged as a rule_note)")
+                    if cap is not None and hasattr(m, "level") and m.level + 1 > cap:
                         return (f"rule_blocked: a Rare Candy would take {self._name(m)} (Lv. {m.level}) over the level cap "
                                 f"{cap}; pass allow_over_cap=True to do it anyway (logged as a rule_note)")
         if tool in PC_TOOLS:
@@ -138,16 +210,16 @@ class RulesEngine:
                     return f"rule_blocked: {self._name(m)} is dead; items are not given to or taken from a fallen Pokémon"
         if tool == "grind" and self.rules.first_per_area and state is not None:
             map_ = [state.map_group, state.map_num]
-            key = self.area_key(map_)
-            if key is not None and key not in led.areas_used:
+            key = self.area_key(map_, "land")       # grind repeats find_encounter("land")
+            if key is not None and not self._slot_used(map_, "land"):
                 name = (self.areas.get(self.area_of(map_)) or {}).get("name") or key
                 return (f"rule_blocked: this area's encounter is still unused ({name}): use it first (find_encounter, then catch "
                         "or fail it); grinding here would waste it")
         if tool == "find_encounter" and args.get("purpose") != "grind" and self.rules.first_per_area \
                 and state is not None:
             map_ = [state.map_group, state.map_num]
-            key = self.area_key(map_)
-            if key is not None and key in led.areas_used:
+            key = self.area_key(map_, self._method(tool, args))
+            if key is not None and self._slot_used(map_, self._method(tool, args)):
                 name = (self.areas.get(self.area_of(map_)) or {}).get("name") or key
                 return (f"rule_blocked: this area's encounter is already used ({name}); a wild battle here cannot "
                         "be caught. Pass purpose=\"grind\" to look for battles for experience")
@@ -155,7 +227,11 @@ class RulesEngine:
             if led.battle_kind == "trainer":
                 return "rule_blocked: you cannot catch a trainer's Pokémon"
             oe = led.open_encounter
-            if oe and oe.get("verdict") not in CATCHABLE:
+            if oe is None:
+                oe = self._judge_now(args, state, emit)
+                if isinstance(oe, str):
+                    return oe
+            if oe.get("verdict") not in CATCHABLE:
                 return f"rule_blocked: {oe.get('verdict')}: {oe.get('why')}"
         return None
 
@@ -179,8 +255,10 @@ class RulesEngine:
                                   "why": "nicknames are required: name it with `nickname` (answer yes to the prompt first)"},
                     state=after)
             if t == "battle_start":
+                self._battle_method = self._method(tool, args)
                 self._on_battle_start(tool, args, d, before, after, put, res)
             elif t == "battle_end":
+                self._battle_method = None
                 had_battle_end = True
                 self._on_battle_end(d, before, after, put)
             led.apply(ev)
@@ -191,16 +269,17 @@ class RulesEngine:
             self._on_gifts(before, after, put)
 
         # deaths, white-out, run end
-        party = list(getattr(after, "party", None) or [])
+        party = _mons(after)
+        whole = party_whole(after)
         lost_battle = any(e.get("type") == "battle_end" and (e.get("data") or {}).get("outcome") == "lost"
                           for e in events or [])
         # a battle that ended in this call: a mon that was at 0 HP when the call began may already be healed
-        pool = party + (list(getattr(before, "party", None) or []) if had_battle_end else [])
+        pool = party + (_mons(before) if had_battle_end else [])
         for m in pool:
-            if hasattr(m, "personality") and m.hp <= 0 and m.personality not in led.dead and not getattr(m, "is_egg", False):
+            if m.hp <= 0 and m.personality not in led.dead and not getattr(m, "is_egg", False):
                 cause_event = led.faints.get(m.personality)      # applied above: this call's faints and earlier ones
                 if cause_event is None and getattr(after, "mode", None) not in ("overworld", "dialogue") and not (
-                        had_battle_end or lost_battle or led.run_over or not any(x.hp > 0 for x in party if hasattr(x, "hp"))):
+                        had_battle_end or lost_battle or led.run_over or (whole and not any(x.hp > 0 for x in party))):
                     continue          # the battle goes on and the "fainted!" page is still to come: the death follows the faint
                 put("death", {"personality": m.personality, "species": m.species, "nickname": m.nickname,
                               "level": m.level, "cause": self._cause(before, after), "cause_event": cause_event,
@@ -209,25 +288,35 @@ class RulesEngine:
         alive = [m for m in party if m.hp > 0]
         if alive:
             self._whiteout_open = False
-        all_hp0 = bool(party) and not alive
+        all_hp0 = bool(party) and not alive and whole
+        if party and not alive and not whole:
+            put("rule_note", {"note": "party_unreadable", "unknown": ["whiteout"],
+                              "why": "every readable party slot is at 0 HP but a slot failed its checksum: no white-out "
+                                     "is decided until a whole read"}, state=after)
         if (all_hp0 or lost_battle) and not self._whiteout_open:
             self._whiteout_open = True
             why = "all party HP 0" if all_hp0 else "battle lost"
             put("whiteout", {"why": why}, state=after)
             if rules.whiteout == "run_ends" and not led.run_over:
                 self._end_run(put, f"white-out: {why}")
-        owned = {m.personality for m in party if hasattr(m, "personality")} | set(led.party_mons)
-        if owned and not led.run_over and all(p in led.dead for p in owned):
+        owned = {m.personality for m in party} | set(led.party_mons)
+        if whole and owned and not led.run_over and all(p in led.dead for p in owned):
             self._end_run(put, "all party Pokémon dead")
 
         # badges
+        # from the ledger, not `before`: a badge earned on a call whose badges were unread is caught up on the next read
         nb, na = _badge_count(before), _badge_count(after)
-        if nb is not None and na is not None and na > nb:
-            for n in range(nb + 1, na + 1):
-                put("badge", {"badge": n, "new_cap": self.cap(n)}, state=after, shot=True, milestone="badge")
+        if na is not None and na > led.badges and not self._badges_plausible(before, after):
+            na = led.badges        # unconfirmed: no badge event and no raised cap until a second read agrees
+        else:
+            self._badges_seen = None
+        if na is not None and na > led.badges:
+            for n in range(led.badges + 1, na + 1):
+                put("badge", {"badge": n, "new_cap": self.cap(n), **({"late": True} if nb is None or n <= nb else {})},
+                    state=after, shot=True, milestone="badge")
 
         # level cap
-        cap = self.cap(na)
+        cap = self.cap(self._badges(after))
         over = []
         warnings = []
         if cap is not None:
@@ -237,8 +326,10 @@ class RulesEngine:
                             for m in party if m.level in (cap - 1, cap)]
         if over and had_battle_end:
             put("rule_note", {"note": "over_cap", "over_cap": over, "cap": cap}, state=after)
-        if tool == "use_item" and args.get("allow_over_cap") and over and (result or {}).get("status") == "done":
-            put("rule_note", {"note": "over_cap", "over_cap": over, "cap": cap, "via": str(args.get("item"))}, state=after)
+        unknown_cap = cap is None and rules.level_cap_enabled and str(args.get("item", "")).lower() == "rare candy"
+        if tool == "use_item" and args.get("allow_over_cap") and (over or unknown_cap) and (result or {}).get("status") == "done":
+            put("rule_note", {"note": "over_cap", "over_cap": over, "cap": cap, "via": str(args.get("item")),
+                              **({"unknown": ["cap"]} if cap is None else {})}, state=after)
         if tool == "bench" and args.get("force") and (result or {}).get("status") == "done":
             ev = (result or {}).get("pc_event") or {}
             put("rule_note", {"note": "bench_forced", "personality": ev.get("personality"),
@@ -348,12 +439,13 @@ class RulesEngine:
                 return (f"rule_blocked: {self._name(m)} is the last living Pokémon in the party and cannot be put in the "
                         "PC (an empty living party is a white-out)")
             if tool == "bench":
-                cap = self.cap(_badge_count(state))
+                cap = self.cap(self._badges(state))
                 over = cap is not None and m.level > cap
                 if not over:
                     if not args.get("force"):
                         return (f"rule_blocked: bench is for a Pokémon over the level cap: {self._name(m)} is Lv. {m.level}"
-                                + (f", the cap is {cap}" if cap is not None else ", and this run has no level cap")
+                                + (f", the cap is {cap}" if cap is not None else ", and the cap could not be read"
+                                   if self.rules.level_cap_enabled else ", and this run has no level cap")
                                 + "; pass force=True with a reason to bench it anyway (logged as a rule_note)")
                     if not str(args.get("reason") or "").strip():
                         return "rule_blocked: bench with force=True needs a reason (it is logged as a rule_note)"
@@ -367,7 +459,10 @@ class RulesEngine:
             if m.personality in led.dead:
                 return f"rule_blocked: {self._name(m)} is dead; a fallen Pokémon is not withdrawn"
             if tool == "unbench":
-                cap = self.cap(_badge_count(state))
+                cap = self.cap(self._badges(state))
+                if cap is None and self.rules.level_cap_enabled:
+                    return ("cap_unknown: the rules have level caps on but the current cap could not be read: "
+                            f"{self._name(m)} stays benched")
                 if cap is not None and m.level > cap:
                     return (f"rule_blocked: {self._name(m)} is Lv. {m.level}, still over the level cap {cap}: it stays "
                             "benched until the cap rises")
@@ -389,7 +484,10 @@ class RulesEngine:
     # -- helpers --------------------------------------------------------------------------------
     def _end_run(self, put, why: str) -> None:
         put("run_end", {"status": "lost", "why": why})
-        context.set_status(self.run_dir, "lost", datetime.now().isoformat(timespec="seconds"))
+        try:
+            context.set_status(self.run_dir, "lost", datetime.now().isoformat(timespec="seconds"))
+        except Exception as e:  # noqa: BLE001 - run_end is logged; run.json can be fixed, the rest of after() must run
+            put("rule_note", {"note": "set_status_failed", "error": f"{type(e).__name__}: {e}"})
 
     def _cause(self, before, after) -> dict:
         src = None
@@ -401,10 +499,34 @@ class RulesEngine:
 
     def _on_battle_start(self, tool, args, d, before, after, put, res) -> None:
         led = self.ledger
-        for m in getattr(after, "party", None) or []:
-            if getattr(m, "personality", None) in led.dead and m.hp > 0:
+        for m in _mons(after):
+            if m.personality in led.dead and m.hp > 0:
                 put("rule_note", {"note": "dead_pokemon_used", "personality": m.personality,
                                   "species": m.species}, state=after)
+        self._judge_encounter(tool, args, d, before, after, put, res)
+
+    def _slot_used(self, map_, method: str) -> bool:
+        """Whether the ledger has used the encounter slot `method` on `map_` (its area, or its own map)."""
+        used_keys, key, area = self.ledger.areas_used, self.area_key(map_, method), self.area_of(map_)
+        used = key is not None and key in used_keys
+        if self.rules.separate_fishing_surf and area is not None:
+            # an unknown method may be any slot: it is judged against every slot, and once used it blocks every slot
+            used = used or f"{area}:unknown" in used_keys or (
+                method == "unknown" and any(k.startswith(f"{area}:") for k in used_keys))
+        return used
+
+    @staticmethod
+    def _method(tool, args) -> str:
+        """The encounter method the tool that started a battle tells."""
+        if tool == "interact":
+            return "static"
+        if tool in ("fish", "find_encounter"):     # the tool says how it found the battle
+            method = str(args.get("rod") or args.get("method") or "land").lower().replace(" ", "_")
+            return "rod" if method in ("old_rod", "good_rod", "super_rod", "fishing", "fish") else method
+        return "rod" if "rod" in str(args.get("item", args.get("name", ""))).lower() else "unknown"
+
+    def _judge_encounter(self, tool, args, d, before, after, put, res, method=None) -> None:
+        led = self.ledger
         src = after if getattr(after, "enemy_party", None) else before
         enemy = list(getattr(src, "enemy_party", None) or [])
         kind = d.get("kind")
@@ -413,20 +535,12 @@ class RulesEngine:
         if kind != "wild" or not enemy:
             return
         e = enemy[0]
-        rules = self.rules
         map_ = [after.map_group, after.map_num] if after is not None else None
         area = self.area_of(map_)
-        if tool == "interact":
-            method = "static"
-        elif tool in ("fish", "find_encounter"):     # the tool says how it found the battle
-            method = str(args.get("rod") or args.get("method") or "land").lower().replace(" ", "_")
-            if method in ("old_rod", "good_rod", "super_rod", "fishing", "fish"):
-                method = "rod"                        # every rod is one fishing method for the rules
-        else:
-            method = "rod" if "rod" in str(args.get("item", args.get("name", ""))).lower() else "unknown"
+        method = method or self._method(tool, args)
         fam = self.families.get(e.species, e.species)
         key = self.area_key(map_, method)
-        used = key is not None and key in led.areas_used
+        used = self._slot_used(map_, method)
         verdict, why, uses = self._verdict(area, used, fam, e.shiny, method)
         data = {"area_id": area, "area_name": (self.areas.get(area) or {}).get("name"), "area_key": key,
                 "method": method, "species": e.species, "species_name": self.species.get(e.species, {}).get("name"),
@@ -463,19 +577,24 @@ class RulesEngine:
         outcome = OUTCOMES.get(d.get("outcome"), "ran")
         put("encounter_end", {"encounter": oe["id"], "outcome": outcome}, state=after)
         if outcome == "caught":
+            # evidence for the cast: a full party sends the catch to the PC. None = the party was not fully readable
+            pers = oe.get("personality")
+            slots = getattr(after, "party", None) if after is not None else None
+            readable = slots is not None and all(hasattr(m, "personality") for m in slots)
+            in_party = (pers in {m.personality for m in slots}) if readable and pers is not None else None
             put("catch", {"encounter": oe["id"], "species": oe["species"], "family": oe["family"],
-                          "personality": oe.get("personality"), "nickname": None, "level": oe["level"]},
+                          "personality": pers, "nickname": None, "level": oe["level"], "in_party": in_party},
                 state=after, shot=True, milestone="catch")
 
     def _on_gifts(self, before, after, put) -> None:
         if before is None or after is None:
             return
         led = self.ledger
-        have = {m.personality for m in getattr(before, "party", None) or []}
+        have = {m.personality for m in _mons(before)}
         starter = not have
         map_ = [after.map_group, after.map_num]
         area = self.area_of(map_)
-        for m in getattr(after, "party", None) or []:
+        for m in _mons(after):
             if m.personality in have or m.personality in led.party_mons:
                 continue
             fam = self.families.get(m.species, m.species)

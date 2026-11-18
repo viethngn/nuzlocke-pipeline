@@ -10,7 +10,7 @@ from __future__ import annotations
 import struct
 from dataclasses import dataclass
 
-from pipeline.battle.state import PROMPT_PATTERNS, TEXT_BYTES
+from pipeline.battle.state import BATTLE_TYPE_TRAINER, PROMPT_PATTERNS, TEXT_BYTES
 from pipeline.emu.client import EmuClient
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.profile import Profile, require
@@ -91,7 +91,7 @@ def read_screen(c: EmuClient, p: Profile) -> Screen:
         i += 1
     trainer = None
     if has_flags:
-        trainer = bool(struct.unpack("<I", res[i])[0] & (1 << 3))
+        trainer = bool(struct.unpack("<I", res[i])[0] & BATTLE_TYPE_TRAINER)
     mode = next((n for n, v in p.mode_signatures.items() if v == cb2), None)
     phase = None
     if mode == "battle":

@@ -4,8 +4,10 @@
 -- Request : {"id":1,"cmd":"ping","args":{}}  or  {"id":1,"batch":[{"cmd":..,"args":..},..]}
 -- Response: {"id":1,"ok":true,"result":..}   or  {"id":1,"ok":false,"error":"..","index":i}
 --
--- Deferred commands (press, advance, run_until) answer when finished. Only one
--- runs at a time; every later request queues in arrival order behind it.
+-- Deferred commands (press, advance) answer when finished. Only one
+-- runs at a time; every later request queues in arrival order behind it. A job
+-- is never restarted or dropped: another client's request or disconnect (even one
+-- that happens while a reply is sent) leaves it running.
 
 if NUZ_BRIDGE_LOADED then
     print("nuz-bridge already loaded")
@@ -60,12 +62,6 @@ local function from_hex(h)
         error("hex must be an even-length hex string")
     end
     return (h:gsub("..", function(x) return string.char(tonumber(x, 16)) end))
-end
-
-local function read_watch(w)
-    if w.size == 1 then return emu:read8(w.addr)
-    elseif w.size == 2 then return emu:read16(w.addr)
-    else return emu:read32(w.addr) end
 end
 
 -- ---------------------------------------------------------------------------
@@ -171,35 +167,6 @@ function DEFERRED.advance(a)
     }
 end
 
-function DEFERRED.run_until(a)
-    local w = a.watch or {}
-    local watch = { addr = int(w.addr, "addr"), size = int(w.size or 1, "size"), op = w.op }
-    if watch.size ~= 1 and watch.size ~= 2 and watch.size ~= 4 then error("size must be 1, 2 or 4") end
-    if watch.op ~= "changed" and watch.op ~= "eq" and watch.op ~= "ne" then
-        error("op must be changed, eq or ne")
-    end
-    local want = watch.op ~= "changed" and int(w.value, "value") or nil
-    local max_frames = int(a.max_frames, "max_frames")
-    local initial = read_watch(watch)
-    local frames = 0
-    local function check(v)
-        if watch.op == "changed" then return v ~= initial
-        elseif watch.op == "eq" then return v == want
-        else return v ~= want end
-    end
-    if check(initial) then return true, { met = true, frames = 0, value = initial } end
-    if max_frames <= 0 then return true, { met = false, frames = 0, value = initial } end
-    return false, nil, {
-        tick = function()
-            frames = frames + 1
-            local v = read_watch(watch)
-            if check(v) then return true, { met = true, frames = frames, value = v } end
-            if frames >= max_frames then return true, { met = false, frames = frames, value = v } end
-            return false
-        end,
-    }
-end
-
 -- ---------------------------------------------------------------------------
 -- Job engine. A job is one request (a single cmd is a batch of one).
 -- ---------------------------------------------------------------------------
@@ -284,8 +251,14 @@ local function pump()
             current = table.remove(queue, 1)
             if not current then return end
         end
-        if not run_job(current) then return end
-        current = nil
+        -- In flight: only the frame callback ticks it. Re-running it here would restart its deferred op
+        -- (a press would press again).
+        if current.op then return end
+        -- finish() may fail to send and drop this job's client, whose drop_client pumps the next job into
+        -- `current`: clear only this job, never the one that started meanwhile.
+        local job = current
+        if not run_job(job) then return end
+        if current == job then current = nil end
     end
 end
 
@@ -299,8 +272,8 @@ drop_client = function(client)
     queue = kept
     if current and current.client == client then
         current = nil
+        pcall(function() emu:setKeys(0) end)   -- only its own job's keys: another client's press goes on
     end
-    pcall(function() emu:setKeys(0) end)
     print("nuz-bridge client disconnected")
     pump()
 end
@@ -352,8 +325,9 @@ callbacks:add("frame", function()
     if current and current.op then
         local ok, done, res = pcall(current.op.tick)
         if not ok then
-            finish(current, false, tostring(done), current.index - 1)
-            current = nil
+            local job = current   -- see pump(): the send may drop the client and start the next job
+            finish(job, false, tostring(done), job.index - 1)
+            if current == job then current = nil end
         elseif done then
             current.results[current.index] = res
             current.index = current.index + 1

@@ -20,7 +20,7 @@ def _present(d: dict, k: str) -> bool:
 def check_log(run_dir) -> list[dict]:
     run_dir = Path(run_dir)
     events, bad = [], []
-    for n, line in enumerate((run_dir / "events.jsonl").read_text(encoding="utf-8").splitlines(), 1):
+    for n, line in enumerate((run_dir / "events.jsonl").read_text(encoding="utf-8", errors="replace").splitlines(), 1):
         try:
             e = json.loads(line)
         except ValueError:

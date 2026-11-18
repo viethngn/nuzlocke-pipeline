@@ -1392,3 +1392,115 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   - **Move press:** a move A that gets no refusal text is retried once while the cursor is still on the move (`retried: true` on the result and the `turn` event). A refusal text gives `failed/move_refused` and is never retried. The root cause of the dropped press is unproven: it could not be reproduced in ~100 live move calls.
 - **Cost if wrong / revisit when:** an unknown hack yes/no prompt that doesn't end in "?" would get an A (YES). The trapped path has not been seen live. A 90-frame wait after the party menu opens is a shortcut, since no input-ready signal was found.
 - **Refs:** pipeline/battle/state.py, screen.py, switch.py, actor.py; pipeline/rom/discover/field_menus.py; pipeline/nuzlocke/engine.py
+
+### D-131 · 2026-11-18 · Whole-repo audit fixes (18 findings + review wave)
+- **By:** user (asked for findings 1–18 fixed; subagents on Opus from the review wave on), claude (rulings below)
+- **Scope:** general
+- **Decision:**
+  - **Battle:**
+    - An allowed evolution stops at a learn-move question instead of pressing A.
+    - `learn_move` refuses on an already-open move-forget screen and never resumes it.
+    - A bridge error returns `failed/bridge_error` carrying the events and hits gathered so far. A failed call with hits writes one `turn`.
+    - Battle pages are deduped per battle, so a retry never logs a level-up or a learned move twice.
+    - Names with a period ("Mr. Mime") are protected from the sentence splitter.
+    - A turn counts once per committed action, at the next action menu.
+  - **Rules and log:**
+    - Party loops use readable Pokémon only. An unreadable slot blocks every whole-party decision (white-out, all-dead run end, the "party at 0 HP" death trigger) for that read, and is logged as a `party_unreadable` rule_note.
+    - A crashed rules check refuses (`rule_check_failed`): the rules fail closed.
+    - Event logs are read tolerantly, bytes per line, so a torn character can't make a run unreadable.
+    - There is one level-cap function, in nuzlocke/rules.py. Unreadable badges give an unknown cap everywhere. With caps on and the cap unknown, `grind`, Rare Candy and unbench refuse with `cap_unknown`; `allow_over_cap` still overrides Rare Candy and is logged.
+    - The catch event carries `in_party` for the cast list.
+    - The cast fold is incremental, and `EventLog.tail`/`since` read from the end of the file.
+    - run.json, stories.yaml and profile.json are written atomically.
+  - **Tools:**
+    - `help` is registered: the main block is now last in mcp_server.py.
+    - `field_learn_move` credits the Pokémon whose moves changed, and presses A only on known post-forget lines.
+  - **ROM setup:**
+    - `discover` saves what succeeded on a failure or Ctrl-C.
+    - `layouts` merge one level deeper and never downgrade a pocket confirmed by its contents.
+    - `--layout` defaults to the existing profile's layout.
+    - `verified` is kept unless discovered data, layout, sha1 or fingerprint changed.
+    - `nuz tables` keeps fields and evidence that a fresh read lacks.
+    - `reach` runs whenever `story` runs.
+- **Cost if wrong / revisit when:** a party slot that stays unreadable for many calls also blocks a real white-out; the rule_note shows it. `LEARN_TEXTS` matching "forgot" also matches the stale "Which move should be forgotten?" page (see the re-review). Not yet seen live: the evolution learn-move stop and the post-forget text list.
+- **Refs:** pipeline/battle/actor.py, learn.py, hits.py; pipeline/nuzlocke/engine.py, rules.py, lookups.py; pipeline/run/events.py, recorder.py, cast.py; pipeline/exec/items.py; pipeline/mcp_server.py; pipeline/rom/discover/core.py, runner.py; pipeline/rom/profile.py
+
+### D-132 · 2026-11-18 · Second whole-repo audit: fixes for findings 1–18 and their review wave
+- **By:** user (asked for findings 1–18 fixed, on Opus agents), claude (rulings below)
+- **Scope:** general; rom:seaglass-3.0-b9f4d332 (values)
+- **Decision:**
+  - **Battle outcome:** an unreadable party slot never decides "lost" or "caught", in the actor (`_outcome`), in the recorder's late battle close and in the engine. Without deciding battle text, the outcome is `unknown` (`reason: outcome_unknown`, `unknown: ["outcome"]`). That closes the encounter and blocks nothing.
+  - **Damage calc:**
+    - Multi-hit moves show the sum of all hits. 2–5-hit moves count 3 hits, 5 with Skill Link and 4–5 with Loaded Dice (ability and item now reach the calc's Move).
+    - Entry hazards are never sent to the damage calc; they show only in the switch-in block.
+    - The player's EVs reach the preview.
+    - MOVE_EFFECT ids in this ROM: FREEZE = 4, FROSTBITE = 7. This supersedes the "FREEZE 7" in the M3 plan.
+  - **Learn-move:** `learn_move(None)` answers an open "Stop learning X?" with one A, gated on its text and the yes/no controller. An HM that can't be forgotten returns `forget_refused` with a working hint.
+  - **Rules and lookups:**
+    - Past the last badge, the boss segment and level cap advance by the run's own won battles against the league bosses, matched by the trainer text. Only evidence about those bosses moves or blocks the segment. Unknown gives an unknown cap, never a wrong boss.
+    - The badge count catches up from the latest readable state.
+    - `catch` with no encounter verdict judges the encounter at check time through the normal path. Trainer versus wild is decided first, an unknown method never opens a second encounter slot, and anything unreadable fails closed.
+    - The cast list resolves move ids to names and folds `tm_taught`.
+  - **Travel:**
+    - A surfer can get off the water only onto elevation-3 land, and 0/15 tiles keep them surfing.
+    - Elevation 0 sets the player's current elevation to 0; only 15 keeps the old one. The navigator now matches graph.py and the game. An earlier ruling of mine set this finding aside from memory and was wrong.
+    - Current tiles are one-way: each is its own graph node, joined by `current` edges, and travel rides a run of them in one walk.
+    - Surf and dismount edges exist only at player elevation 3. Land→water gates that would need Surf after an obstacle are closed in travel.
+    - travel locates the player on the ROM grid, the same one the graph was built from.
+  - **Bridge:** an in-flight job is never re-run. Only its own client's disconnect cancels it. A failed reply send no longer wipes the next client's job.
+  - **ROM setup:**
+    - Discovery steps `learn_move`, `naming_screen`, `pc_storage` and `mart` press only on live proof of the right screen (and facing the PC or clerk); otherwise they return `pending` with nothing pressed. A recorded signature is never replaced; a different live value is reported as a conflict.
+    - Evolution method names come from the vendored expansion 1.9.3 table, and EVO_NONE rows are dropped.
+    - Extract steps declare the files they write, so `nuz doctor` prints real commands.
+    - The reach fallback ignores a level estimate that has no evidence.
+- **Cost if wrong / revisit when:**
+  - Event-only islands (Battle Frontier, Southern Island, Faraway, Birth, Navel Rock) now show reach segment 5, because their ferry and ticket warps carry no gate in the data. They need an event-only tag.
+  - League boss matching assumes the "X would like to battle!" intro shows for the Elite Four and Champion. If it doesn't, the cap says unknown.
+  - Nothing here was run live: the surf, current and elevation rules, the discovery proofs, and the Lua guard (there is no Lua runtime on this machine).
+  - With `separate_fishing_surf: true`, grind and find_encounter still look up `<area>:unknown`. This is an old bug, and the setting is off by default.
+- **Refs:** pipeline/battle/actor.py, learn.py, preview.py; pipeline/calc/calc.mjs; pipeline/run/recorder.py, cast.py; pipeline/nuzlocke/engine.py, rules.py, lookups.py; pipeline/exec/navigator.py, travel.py, items.py; pipeline/world/graph.py, reach.py; pipeline/bridge/bridge.lua; pipeline/rom/discover/learn_move.py, naming_screen.py, pc_storage.py, mart.py; pipeline/rom/extract/evo_methods.py; pipeline/rom/doctor.py
+
+### D-133 · 2026-11-18 · Leftover audit findings fixed (the smaller items from both audits)
+- **By:** user (asked for the leftovers fixed), claude (rulings below)
+- **Scope:** general; rom:seaglass-3.0-b9f4d332 (values)
+- **Decision:**
+  - **Badges:** a new badge is accepted only on a plausible read. A gapped or multi-badge rise waits for one more read, and a real badge is caught up on the next call. Rule checks (Rare Candy, bench, unbench, cap) use the same guarded count.
+  - **Battle:**
+    - `catch` is refused while wild-versus-trainer is unknown. `run` is refused only in a known trainer battle, because the game itself refuses RUN against trainers. This supersedes the first version of this round, which refused both.
+    - With all PP at 0, `battle_turn` can make the FIGHT press that becomes Struggle.
+    - The catch preview uses the real turn number.
+    - The evolution summary lists moves the evolved form can no longer learn.
+    - The bench block leaves out Eggs and shows status.
+    - Primal weather is counted at end of turn.
+    - Switch lines ("Go! X!", "Do it! X!") are matched only at the start of a page.
+    - The calc service has a read timeout and restarts on the next call.
+  - **Run log and lookups:**
+    - `user_answer` is idempotent per question.
+    - `boss_info` no longer cuts its matches silently.
+    - Balls are found from the item data, not the name.
+    - Events carry a null `segment` plus `unknown` when badges can't be read.
+    - `hidden` encounter odds are computed or marked unknown.
+    - With split encounter slots, grind and find_encounter check the real method's slot, and a used `<area>:unknown` blocks every slot of that area.
+  - **Ticket islands:**
+    - A script warp carries its script's item and flag checks. An area reached only by such a warp gets `access` (what it needs and where that comes from) and a reach segment of the later of the port and the gift. `event: true` is kept only when the data shows no source.
+    - In Seaglass, the Battle Frontier needs the S.S. Ticket from the Mossdeep NPC.
+    - Southern, Birth and Faraway Islands and Navel Rock need "a ticket from the Mossdeep NPC (which ticket: unknown)". The Lilycove sailor picks the island in code, so the data can't tie a ticket to an island.
+    - An earlier ruling of mine in this round marked all five event-only. That was wrong for Seaglass.
+  - **Game actions:**
+    - `give_item` reads the yes/no cursor before each A on the swap prompt.
+    - The PC, mart, item and fish tools catch bridge errors and back out with B, only on known screens.
+    - `press_buttons` refuses the soft-reset combo and caps hold length.
+    - `field_learn_move` refuses an HM before any press.
+    - `walk_to` stops with a reason on a current, and `travel_to` names the closed gate.
+  - **ROM setup:**
+    - Elite Four maps sort numerically.
+    - The trainer walk skips empty entries.
+    - Hard-coded offsets are marked as priors.
+    - A failed species anchor check keeps the old file and exits non-zero.
+    - A bad map pointer skips that map.
+    - The sprite TM range comes from the item data.
+    - The Mega Ring is no longer an evolution item.
+  - **Scripts:** `stop.sh` kills only the mGBA this project started. `.gitignore` covers more patch and archive forms and `roms/*/rom/`.
+  - **Lean:** dead code is deleted and duplicate helpers are merged (`_in_rom`, `_addr`, the text decoders 3 → 2, one `back_to_overworld`), with behaviour unchanged.
+- **Cost if wrong / revisit when:** a false badge can still get through if the bad read repeats across calls. Not seen live: Struggle, the pid-based stop, the island trips, the HM guard's cursor assumption.
+- **Refs:** pipeline/nuzlocke/engine.py, lookups.py; pipeline/battle/actor.py, catch.py, preview.py; pipeline/calc/service.py; pipeline/run/ask.py; pipeline/exec/items.py, pc.py, mart.py, travel.py; pipeline/world/reach.py; pipeline/rom/extract/; pipeline/launch/launch.py; .gitignore

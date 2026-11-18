@@ -48,7 +48,7 @@ def enter_elevation(world: World, x: int, y: int, cur_elev: int, *, collision_ok
         return None
     if not (cur_elev == 0 or elev in (0, 15) or elev == cur_elev):
         return None
-    return elev if elev not in (0, 15) else cur_elev
+    return cur_elev if elev == 15 else elev     # ObjectEventUpdateElevation: a 0 tile sets 0, only 15 keeps it
 
 
 def ledge_landing(world: World, nx: int, ny: int, dx: int, dy: int, bname: str, el: int,
@@ -63,12 +63,19 @@ def ledge_landing(world: World, nx: int, ny: int, dx: int, dy: int, bname: str, 
     return lx, ly, nel
 
 
+def _mismatch(cur_elev: int, elev: int) -> bool:
+    """IsElevationMismatchAt: elevation 0 (the object's) or a 0/15 tile never mismatches."""
+    return cur_elev != 0 and elev not in (0, 15) and elev != cur_elev
+
+
 def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple[int, int],
               objects: list[Obj], *, avoid_grass: bool = True,
               blocked_edges: set = frozenset(), swim: bool = False) -> list[str] | None:
     """Directions ("up"/"down"/"left"/"right") from start to goal, or None if unreachable.
 
-    `swim`: the player is surfing, so open water is walkable (land only as the goal, to get ashore)."""
+    `swim`: the player is surfing. Water is open; a step onto land that mismatches his elevation gets him off
+    only onto elevation 3 (CanStopSurfing), and from then on he walks (no way back onto the water). A step
+    that does not mismatch (a 0/15 bridge) keeps him surfing. A water current pushes him its way (one-way)."""
     if start == goal:
         return []
     npcs = {(o.x, o.y) for o in objects if not o.is_follower}
@@ -80,18 +87,25 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
         mb = world.behavior(x, y)
         return B.is_door(mb) or B.arrow_warp_dir(mb) is not None
 
-    def enterable(x: int, y: int, cur_elev: int, is_goal: bool) -> int | None:
-        """New elevation state if (x, y) can be entered, else None."""
-        if swim and world.in_bounds(x, y) and (world.on_map(x, y) or _offmap_ok(world, x, y)) \
-                and world.tile(x, y)[1] == 0 and B.is_water(world.behavior(x, y)):
-            return el
-        return enter_elevation(world, x, y, cur_elev, collision_ok=is_goal and goal_special(x, y))
+    def enterable(x: int, y: int, cur_elev: int, surfing: bool, is_goal: bool) -> tuple[int, bool] | None:
+        """(new elevation, still surfing) if (x, y) can be entered, else None."""
+        if not surfing:
+            nel = enter_elevation(world, x, y, cur_elev, collision_ok=is_goal and goal_special(x, y))
+            return None if nel is None else (nel, False)
+        if not world.in_bounds(x, y) or not (world.on_map(x, y) or _offmap_ok(world, x, y)):
+            return None
+        _, coll, elev = world.tile(x, y)
+        if coll and not (is_goal and goal_special(x, y)):
+            return None
+        if B.is_water(world.behavior(x, y)) or not _mismatch(cur_elev, elev):
+            return (cur_elev if elev == 15 else elev), True
+        return (3, False) if elev == 3 else None
 
     def h(x: int, y: int) -> int:
         return abs(x - goal[0]) + abs(y - goal[1])
 
     tie = count()
-    s0 = (start[0], start[1], start_elev, None)
+    s0 = (start[0], start[1], start_elev, swim, None)
     best = {s0: 0.0}
     parent: dict = {}
     heap = [(h(*start), next(tie), 0.0, s0)]
@@ -99,7 +113,7 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
         _, _, g, st = heapq.heappop(heap)
         if g > best.get(st, float("inf")):
             continue
-        x, y, el, last = st
+        x, y, el, surfing, last = st
         if (x, y) == goal:
             path = []
             while st in parent:
@@ -107,6 +121,7 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
                 path.append(d)
             return path[::-1]
         cur_mb = world.behavior(x, y)
+        succ = []
         for d, (dx, dy, bname) in _DIRS.items():
             if ((x, y), d) in blocked_edges:
                 continue
@@ -115,7 +130,7 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
                 continue
             turn = TURN_COST if last is not None and last != d else 0.0
             tmb = world.behavior(nx, ny)
-            if B.jump_dir(tmb) is not None:
+            if B.jump_dir(tmb) is not None and not surfing:
                 land = ledge_landing(world, nx, ny, dx, dy, bname, el,
                                      collision_ok=lambda lx, ly: (lx, ly) == goal and goal_special(lx, ly))
                 if land is None:
@@ -124,19 +139,23 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
                 cost = LEDGE_COST + turn + (NPC_COST if (lx, ly) in npcs else 0.0)
                 if avoid_grass and B.is_tall_grass(world.behavior(lx, ly)):
                     cost += GRASS_COST
-                nxt = (lx, ly, nel, d)
+                nxt = (lx, ly, nel, False, d)
             else:
                 if B.directionally_blocked(cur_mb, tmb, bname):
                     continue
-                nel = enterable(nx, ny, el, (nx, ny) == goal)
-                if nel is None:
+                ent = enterable(nx, ny, el, surfing, (nx, ny) == goal)
+                if ent is None:
                     continue
                 cost = 1.0 + turn
                 if (nx, ny) in npcs:
                     cost += NPC_COST
                 if avoid_grass and B.is_tall_grass(tmb):
                     cost += GRASS_COST
-                nxt = (nx, ny, nel, d)
+                nxt = (nx, ny, ent[0], ent[1], d)
+            succ.append((bname, cost, nxt, d))
+        # ForcedMovement on a current: the push is the only move, unless it is blocked (then input works again)
+        forced = [t for t in succ if t[0] == B.current_dir(cur_mb)] if surfing else []
+        for _b, cost, nxt, d in forced or succ:
             ng = g + cost
             if ng < best.get(nxt, float("inf")):
                 best[nxt] = ng

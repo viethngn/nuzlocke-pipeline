@@ -13,8 +13,11 @@ from pathlib import Path
 
 from pipeline.nuzlocke.families import families as build_families
 from pipeline.nuzlocke.rules import Rules
+from pipeline.nuzlocke.rules import level_cap as _level_cap
+from pipeline.nuzlocke.rules import segment_index
 from pipeline.rom.extract.story import HM_BADGE, METHOD_HM, METHOD_ROD
 
+EVENT_ONLY = "event-only: not reachable in normal play"
 METHODS = ("land", "water", "hidden", "old_rod", "good_rod", "super_rod", "rock_smash")
 
 
@@ -84,6 +87,35 @@ class Extracted:
 
 
 # -- shared helpers -------------------------------------------------------------------------------
+def _access_note(a: dict) -> str | None:
+    """The note for an area reached only by a ticket ferry (`access`) or only through an event (`event: true`)."""
+    acc = a.get("access")
+    if acc:
+        f = acc.get("from") or {}
+        where = f"{f.get('map_name')} ({f.get('map')}), {f.get('giver')}, segment {f.get('segment')}"
+        if acc.get("needs"):
+            return f"needs the {acc['needs']} (from {where})"
+        return (f"needs a ticket from {where} (which ticket: unknown; one of "
+                f"{', '.join(acc.get('candidates') or [])})")
+    return EVENT_ONLY if a.get("event") else None
+
+
+def _label(ex, rows: list[dict], key: str) -> list[dict]:
+    """Rows in a ticket or event-only area get the note (an event-only one also loses its segment, a ticket one gets
+    the area's reach segment); they sort after the others."""
+    for r in rows:
+        a = ex.areas.get(r.get(key)) or {}
+        note = _access_note(a)
+        if note is None:
+            continue
+        if a.get("event"):
+            r.pop("segment", None)
+        elif "segment" in r:
+            r["segment"] = a.get("first_segment_reach")
+        r["note"] = note
+    return sorted(rows, key=lambda r: "note" in r)
+
+
 def _norm(s) -> str:
     return "".join(ch for ch in str(s).lower().replace("é", "e") if ch.isalnum())
 
@@ -116,17 +148,26 @@ def _unknown(kind, query, suggestions) -> dict:
 
 
 def badge_count(state, ledger) -> int | None:
-    b = getattr(state, "badges", None)
-    if b is not None:
-        return b if isinstance(b, int) else len(b)
+    """The read state's badges, None when they cannot be read (as the engine has it: no ledger guess, which stays 0
+    when badges are unreadable); the ledger's count only without an emulator."""
+    if state is not None:
+        b = getattr(state, "badges", None)
+        return None if b is None else b if isinstance(b, int) else len(b)
     return ledger.badges if ledger is not None else None
 
 
-def level_cap(ex: Extracted, rules: Rules | None, badges: int | None) -> int | None:
-    if (rules is not None and not rules.level_cap_enabled) or not ex.segments:
-        return None
-    i = min(max(badges or 0, 0), len(ex.segments) - 1)
-    return ex.segments[i].get("cap")
+def _put_cap(out: dict, cap, rules, state, ex) -> None:
+    """`level_cap` into a lookup answer; null + unknown when caps are on but the cap cannot be told (badges
+    unreadable, or which league boss is next)."""
+    if cap is not None:
+        out["level_cap"] = cap
+    elif state is not None and ex.segments and (rules is None or rules.level_cap_enabled):
+        out["level_cap"] = None
+        out.setdefault("unknown", []).append("level_cap")
+
+
+def level_cap(ex: Extracted, rules: Rules | None, badges: int | None, ledger=None) -> int | None:
+    return _level_cap(ex.segments, rules, badges, ex.bosses, getattr(ledger, "trainer_battles", None))
 
 
 def _map_key(state) -> str | None:
@@ -259,10 +300,15 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
     badges = badge_count(state, ledger)
     fam = ex.families(rules)
     caught = ledger.families_caught if run else None
-    by_reach = a.get("segment_basis") in ("reach", "reach+levels")
+    by_reach = a.get("segment_basis") in ("reach", "reach+levels", "ticket")
     out: dict = {"id": aid, "name": a["name"], "maps": a.get("maps"),
                  "first_segment": a["first_segment_reach"] if by_reach else a.get("first_segment"),
                  "segment_basis": a.get("segment_basis") if by_reach else "levels"}
+    note = _access_note(a)
+    if a.get("event"):
+        out.update(first_segment=None, segment_basis="event", note=EVENT_ONLY)
+    elif note:
+        out["note"] = note
     if a.get("segment_conflict"):
         out["segment_conflict"] = a["segment_conflict"]
     if run:
@@ -287,6 +333,10 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
             info: dict = {"requires": _requirement_text(reqs) or None,
                           "available_from_segment": reach_seg if reach_seg is not None else enc.get("available_from_segment"),
                           "segment_basis": (enc.get("opens_basis") or "reach") if reach_seg is not None else "levels"}
+            if a.get("event") or enc.get("opens_basis") == "event":
+                info.update(available_from_segment=None, segment_basis="event", note=EVENT_ONLY)
+            elif note:
+                info["note"] = note
             if enc.get("segment_conflict"):
                 info["segment_conflict"] = enc["segment_conflict"]
             live = run or state is not None
@@ -304,6 +354,9 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
                 pool = new if rules_.dupes_clause else info["families"]
                 tot = sum(g["chance"] for g in pool)
                 info["odds_new"] = {g["family_name"]: round(100 * g["chance"] / tot, 1) for g in pool} if tot else {}
+                if pool and not tot:      # slots with no chance (`hidden`): new families remain, their odds unknown
+                    info["odds_new"] = None
+                    info["unknown"] = ["odds_new"]
                 info["all_caught"] = not new
             methods[m] = info
         return methods
@@ -368,14 +421,13 @@ def species_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = N
                                  "target": e.get("target_name") or ex.sname(e.get("target"))}
                                 for e in ex.species[s].get("evolutions") or []]} for s in members]}}
     badges = badge_count(state, ledger)
-    cap = level_cap(ex, rules, badges) if (ledger is not None or state is not None) else None
+    cap = level_cap(ex, rules, badges, ledger) if (ledger is not None or state is not None) else None
     ls = ex.learnsets.get(str(sid)) or {}
     out["level_up"] = [{"level": lv, "move": mv} for lv, _id, mv in ls.get("level_up") or []
                        if cap is None or lv <= cap]
-    if cap is not None:
-        out["level_cap"] = cap
+    _put_cap(out, cap, rules, state, ex)
     out["teachable"] = ls.get("teachable_names") or []
-    out["locations"] = _locations(ex, sid)
+    out["locations"] = _label(ex, _locations(ex, sid), "area")
     out["gifts"], out["statics"] = [], []
     for aid, a in ex.areas.items():
         for key, dst in (("gifts", out["gifts"]), ("statics", out["statics"])):
@@ -383,6 +435,7 @@ def species_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = N
                 if g.get("species") in members:
                     dst.append({"area": aid, "area_name": a["name"], "species": g.get("species_name"),
                                 "level": g.get("level")})
+    out["gifts"], out["statics"] = _label(ex, out["gifts"], "area"), _label(ex, out["statics"], "area")
     if ledger is not None:
         dead = [p for p in ledger.dead if (ledger.party_mons.get(p) or {}).get("family") == root]
         out["run"] = {"family_caught": root in ledger.families_caught, "family_dead": bool(dead)}
@@ -414,7 +467,8 @@ def boss_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
         return {**_boss_view(ex, main[0]), "other_ids": [b["id"] for b in hits if b is not main[0]]}
     if len(hits) > 1:
         return {"error": f"{name_or_id!r} matches several bosses; pass an id",
-                "did_you_mean": [b["id"] for b in hits][:12]}
+                "did_you_mean": [b["id"] for b in hits],       # every match: a rival's late fights come last
+                "matches": [{"id": b["id"], "segment": b.get("segment"), "kind": b.get("kind")} for b in hits]}
     ids = {b["id"]: b["name"] for b in bosses}
     pool = list(ids) + [b["name"] for b in bosses]
     return _unknown("boss", name_or_id, difflib.get_close_matches(str(name_or_id).lower(), pool, n=5, cutoff=0.5))
@@ -422,15 +476,24 @@ def boss_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
 
 def next_boss(ex: Extracted, ledger=None, state=None, rules: Rules | None = None) -> dict:
     badges = badge_count(state, ledger)
+    if badges is None and state is not None:      # read, but the badges cannot be: no guess at the boss
+        return {"badges": None, "segment": None, "cap": None, "unknown": ["badges", "segment", "cap"],
+                "error": "the badges cannot be read, so the next boss is unknown; use boss_info by name"}
     assumed = badges is None
     n = badges or 0
     segs = ex.segments
     if n >= len(segs) or not segs:
         return {"error": "no further boss (all gyms beaten)", "badges": n, "did_you_mean": []}
-    seg = segs[n]
+    battles = getattr(ledger, "trainer_battles", None)
+    i = segment_index(segs, n, ex.bosses, battles)
+    if i is None:       # past the last badge without proof of which league boss was beaten
+        return {"badges": n, "segment": None, "cap": None, "unknown": ["segment", "cap"],
+                "error": "past the last badge the run's log cannot tell which league boss is next; use boss_info "
+                         "by name", "did_you_mean": [s.get("boss") for s in segs[n:] if s.get("boss")]}
+    seg = segs[i]
     by_id = {b["id"]: b for b in ex.bosses}
     boss = by_id.get(seg.get("boss"))
-    out = {"badges": n, "segment": seg.get("id"), "cap": seg.get("cap")}
+    out = {"badges": n, "segment": seg.get("id"), "cap": _level_cap(segs, rules, n, ex.bosses, battles)}
     if assumed:
         out["assumed_badges"] = 0
     if boss is None:
@@ -472,6 +535,8 @@ def find_item(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
             except Exception:  # noqa: BLE001 - flags unreadable: leave it out
                 pass
         out[dst.get(s.get("type"), "gifts")].append(row)
+    for k in ("shops", "item_balls", "hidden", "gifts"):
+        out[k] = _label(ex, out[k], "area_id")
     if not any(out[k] for k in ("shops", "item_balls", "hidden", "gifts")):
         out["note"] = "no known source in the ROM data"
     if bag is not None:
@@ -480,7 +545,7 @@ def find_item(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
 
 
 def _ball_rule(it, gen: int) -> dict | None:
-    if it.get("pocket") not in ("Poké Balls", "Poké Balls") and "ball" not in it["name"].lower():
+    if it.get("pocket") != "Poké Balls":          # by the item data: Smoke/Light/Iron Ball and Snowball are not balls
         return None
     from pipeline.battle.catching import CatchContext, ball_modifier
     triggers = {
@@ -572,7 +637,7 @@ def _owned_badge(state, ledger, need: int) -> bool | None:
     b = getattr(state, "badges", None)
     if isinstance(b, (list, tuple, set)):
         return need in b
-    n = b if isinstance(b, int) else (ledger.badges if ledger is not None else None)
+    n = badge_count(state, ledger)
     return None if n is None else n >= need
 
 
@@ -735,7 +800,7 @@ def _mon_view(ex, mon, ledger, rules, cap, state, tables, live: bool, detail: bo
 def _cap(ex, ledger, state, rules):
     if ledger is None and state is None:
         return None
-    return level_cap(ex, rules, badge_count(state, ledger))
+    return level_cap(ex, rules, badge_count(state, ledger), ledger)
 
 
 def team(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, tables=None) -> dict:
@@ -746,8 +811,7 @@ def team(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, tab
     party = [dict(slot=i + 1, **_mon_view(ex, m, ledger, rules, cap, state, tables, live=True))
              for i, m in enumerate(state.party)]
     out: dict = {"party": party}
-    if cap is not None:
-        out["level_cap"] = cap
+    _put_cap(out, cap, rules, state, ex)
     return out
 
 

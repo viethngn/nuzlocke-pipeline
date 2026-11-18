@@ -7,7 +7,7 @@ Marked live_verified: false in `nuz doctor` until a real rod has been used once 
 """
 from __future__ import annotations
 
-from pipeline.exec.menus import MenuError
+from pipeline.exec.menus import BRIDGE_ERRORS, MenuError
 from pipeline.exec.navigator import _DIRS
 from pipeline.exec.result import goal_result
 from pipeline.world import behaviors as B
@@ -163,6 +163,9 @@ class FishingMixin:
             back = d.back_to_overworld() if d.presses > presses0 else True
             return res("failed" if e.reason in ("not_discovered", "entry_not_found") else "interrupted", e.reason,
                        self._state(), e.hint + ("" if back else " (could not close the menu with B)"), **extra)
+        except BRIDGE_ERRORS as e:
+            st, hint = d.after_bridge_error(e, d.presses > presses0, self._state)
+            return res("interrupted", "bridge_error", st, hint, **extra)
 
     def _watch_cast(self, d, res, extra: dict) -> dict:
         """After USE: poll every frame. A once on the bite text; the plain end texts advance with A; a battle ends it."""

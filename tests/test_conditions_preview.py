@@ -64,3 +64,36 @@ def test_switch_in_options_and_notes():
     assert any("Ion Deluge" in n for n in p["notes"])
     no_hazard = battle_preview(state(bmon(1), bmon(2)), T, FakeCalc(), bench=bench)
     assert "switch_in" not in no_hazard
+
+
+def test_switch_in_shows_bench_status_and_a_statused_mon_is_not_poisoned():
+    from types import SimpleNamespace as NS
+
+    from pipeline.battle.preview_conditions import bench_options
+    asleep = NS(species=1, nickname="SLEEPY", hp=40, max_hp=40, held_item=0, ability_slot=0, status=2)
+    row = bench_options([(1, asleep)], T, {"toxic_spikes": 2}, T.type_chart(), {})[0]
+    assert row["status_now"] == "slp" and row["status"] is None and "no effect" in row["lines"][0]
+
+
+def test_bench_excludes_eggs():
+    from types import SimpleNamespace as NS
+
+    from pipeline.battle.actor import BattleActor
+    a = BattleActor.__new__(BattleActor)
+    egg = NS(hp=10, is_egg=True)
+    mon = NS(hp=10, is_egg=False)
+    a._party = lambda: [mon, egg, mon]
+    assert [i for i, _ in a._bench()] == [2]
+
+
+def test_hazards_never_reach_the_damage_calc():
+    """The calc's KO chance subtracts hazard damage (a switch-in); the battler on the field took it long ago."""
+    s = state(bmon(1, moves=(1,)), bmon(2, moves=(1,)))
+    s.conditions = tracker(["Pointed stones float in the air\naround your team!",
+                            "Pointed stones float in the air\naround the opposing team!"]).export()
+    assert s.conditions.hazards("you") and s.conditions.hazards("foe")
+    calc = FakeCalc()
+    battle_preview(s, T, calc)
+    for *_, field in calc.calls:
+        for side in ("attackerSide", "defenderSide"):
+            assert not {"spikes", "stealth_rock", "steelsurge"} & set(field[side]), field

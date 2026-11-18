@@ -1,6 +1,6 @@
 // Line-delimited JSON damage calc service. One request per stdin line, one response per stdout line.
 import readline from 'node:readline';
-import { calculate, Generations, Pokemon, Move, Field } from '@smogon/calc';
+import { calculate, Generations, Pokemon, Move, Field, toID } from '@smogon/calc';
 
 const gen = Generations.get(9);
 
@@ -31,12 +31,20 @@ function buildPokemon(spec) {
   return mon;
 }
 
-function buildMove(spec) {
+function buildMove(spec, attacker) {
   const o = spec.overrides || {};
   const ov = {};
   for (const k of ['basePower', 'type', 'category']) if (o[k] !== undefined) ov[k] = o[k];
   const opts = Object.keys(ov).length ? { overrides: ov } : {};
   if (spec.isCrit) opts.isCrit = true;
+  // the attacker's ability and item set the hit count of a 2-5-hit move (Skill Link: 5)
+  const a = attacker || {};
+  if (a.ability) opts.ability = a.ability;
+  if (a.item) opts.item = a.item;
+  const data = gen.moves.get(toID(spec.name));
+  // Loaded Dice: 4-5 hits; @smogon/calc has no rule for it, so its floor (4) is shown
+  if (a.item === 'Loaded Dice' && a.ability !== 'Skill Link' && data && Array.isArray(data.multihit)
+      && data.multihit[0] === 2 && data.multihit[1] === 5) opts.hits = 4;
   return new Move(gen, spec.name, opts);
 }
 
@@ -101,15 +109,15 @@ function handle(line) {
   try {
     const attacker = buildPokemon(req.attacker);
     const defender = buildPokemon(req.defender);
-    const move = buildMove(req.move);
+    const move = buildMove(req.move, req.attacker);
     const field = buildField(req.field);
     const result = calculate(gen, attacker, defender, move, field);
     let dmg = result.damage;
     if (typeof dmg === 'number') dmg = [dmg];
-    if (Array.isArray(dmg) && Array.isArray(dmg[0])) dmg = dmg[0];
+    // multi-hit / Parental Bond: one sorted 16-roll row per hit; sum them per roll, as result.range() and desc do
+    if (Array.isArray(dmg) && Array.isArray(dmg[0])) dmg = dmg[0].map((_, i) => dmg.reduce((s, row) => s + row[i], 0));
     const damage = Array.from(dmg);
-    const min = Math.min(...damage);
-    const max = Math.max(...damage);
+    const [min, max] = result.range();
     const hp = defender.maxHP();
     let koChance = null;
     try {

@@ -140,3 +140,17 @@ def test_preview_catch_block_wild_only():
     assert catch_block(trainer, tables, {"gen": 9}, [("Poké Ball", 1)]) is None
     assert catch_block(unknown, tables, {"gen": 9}, [("Poké Ball", 1)]) is None
     assert catch_block(st, tables, {"gen": 9}, []) is None
+
+
+def test_preview_catch_block_uses_the_battle_turn():
+    from types import SimpleNamespace as NS
+
+    from pipeline.battle.preview import catch_block
+    foe = NS(species_id=1, level=5, hp=20, max_hp=20, status=None, types=["Grass"])
+    tables = NS(species=lambda i: NS(catch_rate=45))
+
+    def chance(turn):
+        st = NS(is_trainer=False, foe=foe, player=NS(level=5), conditions=NS(turn=turn))
+        return {r["ball"]: r["chance"] for r in catch_block(st, tables, {"gen": 9}, [("Quick Ball", 1), ("Timer Ball", 1)])}
+    first, later = chance(1), chance(11)
+    assert first["Quick Ball"] > later["Quick Ball"] and first["Timer Ball"] < later["Timer Ball"]

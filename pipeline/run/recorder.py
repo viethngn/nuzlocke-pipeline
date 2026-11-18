@@ -9,16 +9,16 @@ from __future__ import annotations
 
 import json
 import re
-from pathlib import Path
 
+from pipeline.nuzlocke.engine import BATTLE_TOOLS, _mons, party_whole
 from pipeline.run.cast import CAST_TYPES, write_cast
 from pipeline.run.events import EventLog
 from pipeline.run.state import snapshot_from, write_state
+from pipeline.battle.actor import LOST_PATTERNS
 from pipeline.battle.screen import read_screen
 from pipeline.state.reader import read_state
 
 DIALOGUE_TOOLS = ("interact", "advance_dialog", "choose", "walk_to", "travel_to", "find_encounter", "heal_at_center")
-BATTLE_TOOLS = ("battle_turn", "catch", "learn_move", "answer_prompt")
 BATTLE_HINT_PREFIX = "battle started:"
 PC_TOOLS = ("pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench")
 MOVE_EVENTS = ("level_up", "move_learned", "evolution", "tm_taught")
@@ -40,10 +40,10 @@ def load_extracted(rom_id: str) -> dict:
     return out
 
 
-def _segment(state) -> int:
+def _segment(state) -> int | None:
     b = getattr(state, "badges", None)
     if b is None:
-        return 0
+        return None            # badges unread: the event says segment null + unknown, never a made-up 0
     return b if isinstance(b, int) else len(b)
 
 
@@ -68,6 +68,8 @@ class Recorder:
         self.saves = saves
         self._reader = reader or read_state
         self._screen = screen_reader or read_screen
+        if engine is not None and getattr(engine, "battle_kind_reader", 0) is None:
+            engine.battle_kind_reader = self._live_battle_kind     # the late catch judge reads wild or trainer first
         self.extracted = extracted if extracted is not None else (load_extracted(run.rom_id) if run else {})
         self.log = log
         self._visited: set | None = None
@@ -78,6 +80,8 @@ class Recorder:
         self._seeded_start = False             # the log already has a goal_start (its map is in _visited)
         self.last_state = None
         self._seen_id: str | None = None       # last event id this recorder's derived state covers
+        self._cast_members: dict | None = None  # the cast fold so far; None = fold from the whole log
+        self._cast_id: str | None = None       # last event id folded into _cast_members
         self._cast_dirty = False               # a cast-touching event was written since cast.json was last built
         self._sprites = None                   # sprites.json of the run's ROM, loaded once
         self._goals_since = 0                  # goal_end events since the last progress event
@@ -131,28 +135,37 @@ class Recorder:
 
     def _emit(self, type, data, state=None, *, source="tracker", shot=False, kind=None, battle_kind=None, milestone=None, ids=None, **kw) -> str:
         log = self.log
-        eid = log.next_id()
         extra = {}
         if state is not None:
             extra = dict(frame=state.frame, map=[state.map_group, state.map_num],
                          map_name=self._map_name(state.map_group, state.map_num),
                          xy=[state.x, state.y], segment=_segment(state))
+            if extra["segment"] is None:
+                extra["unknown"] = ["segment"]
         extra.update(kw)
         if type in ("catch", "gift"):
             data = self._look_of(data, state)
-        if shot:
-            extra["shot"], extra["shot_error"] = self._shot(eid)
-        if kind and self.saves is not None:
-            try:
-                extra["save"] = self.saves.checkpoint(kind, eid, kind=battle_kind)
-            except Exception:  # noqa: BLE001 - a save failure must not lose the event
-                extra["save"] = None
-        if milestone and self.saves is not None:
-            try:
-                extra["save"] = self.saves.milestone(eid, milestone)
-            except Exception:  # noqa: BLE001
-                extra["save"] = None
-        eid = log.append(type, data, source=source, **{k: v for k, v in extra.items() if v is not None})
+
+        def prepare(eid) -> dict:
+            """Run under the log's lock with the event's real id, so the shot and save files are named after it
+            even when another writer (`nuz recover`, a cheat) appends at the same time."""
+            got = {}
+            if shot:
+                got["shot"], got["shot_error"] = self._shot(eid)
+            if kind and self.saves is not None:
+                try:
+                    got["save"] = self.saves.checkpoint(kind, eid, kind=battle_kind)
+                except Exception:  # noqa: BLE001 - a save failure must not lose the event
+                    got["save"] = None
+            if milestone and self.saves is not None:
+                try:
+                    got["save"] = self.saves.milestone(eid, milestone)
+                except Exception:  # noqa: BLE001
+                    got["save"] = None
+            return got
+
+        eid = log.append(type, data, source=source, prepare=prepare,
+                         **{k: v for k, v in extra.items() if v is not None or k == "segment"})
         if type in CAST_TYPES:
             self._cast_dirty = True
         self._track(type, data, eid)
@@ -227,7 +240,6 @@ class Recorder:
         return out
 
     def _write_cast(self) -> None:
-        # shortcut: re-folds the whole log per cast-touching call, upgrade to an incremental fold past ~50k events
         if not self._cast_dirty:
             return
         if self._sprites is None:
@@ -236,7 +248,16 @@ class Recorder:
                 self._sprites = json.loads((paths.rom_dir(self.run.rom_id) / "extracted" / "sprites" / "sprites.json").read_text())
             except (OSError, ValueError):
                 self._sprites = {}
-        write_cast(self.run.dir, self.log.tail(10**9), self._sprites)
+        try:
+            evs = self.log.since(self._cast_id if self._cast_members is not None else None)
+            if self._cast_members is None:
+                self._cast_members = {}
+            if evs:
+                self._cast_id = evs[-1]["id"]
+            write_cast(self.run.dir, evs, self._sprites, self._cast_members, lambda i: self.tables.move(i).name)
+        except BaseException:
+            self._cast_members = None  # the fold may be half applied: next time rebuild from disk
+            raise
         self._cast_dirty = False
 
     def screenshot(self, note: str = "") -> dict:
@@ -281,12 +302,16 @@ class Recorder:
         except Exception:  # noqa: BLE001
             return None
 
+    def _live_battle_kind(self) -> str | None:
+        """wild | trainer from gBattleTypeFlags; None when it cannot be read."""
+        t = self._screen(self.client, self.profile).is_trainer
+        return None if t is None else ("trainer" if t else "wild")
+
     def _battle_kind(self, out) -> tuple[str | None, str | None]:
         """(kind, trainer) of the battle that just began: kind from gBattleTypeFlags, trainer from the intro text."""
         kind = None
         try:
-            t = self._screen(self.client, self.profile).is_trainer
-            kind = None if t is None else ("trainer" if t else "wild")
+            kind = self._live_battle_kind()
         except Exception:  # noqa: BLE001
             pass
         m = re.search(r"([A-Z][^\n]*?) would like to battle", " ".join(_lines(out.get("text") or out.get("hint"))))
@@ -305,7 +330,15 @@ class Recorder:
             except Exception:  # noqa: BLE001
                 nuz = None
         write_state(self.run.dir, snapshot_from(state, self.profile, self.tables, self.extracted, goal, last_id,
-                                                nuzlocke=nuz, extra=self._lookup_blocks(state)))
+                                                nuzlocke=nuz, extra=self._lookup_blocks(state),
+                                                rules=getattr(self.engine, "rules", None),
+                                                battles=self._trainer_battles()))
+
+    def _trainer_battles(self):
+        try:
+            return self.engine.ledger.trainer_battles if self.engine is not None else None
+        except Exception:  # noqa: BLE001 - no evidence: the cap past the last badge is then unknown
+            return None
 
     def _lookup_blocks(self, state) -> dict:
         """state.json `bag`, `team` and `pc`: a block that cannot be read keeps its previous value, and nothing
@@ -359,9 +392,11 @@ class Recorder:
         refusal = None
         if self.engine is not None:
             try:
-                refusal = self.engine.check(tool, args, before)
-            except Exception as e:  # noqa: BLE001
+                refusal = self.engine.check(tool, args, before,
+                                            lambda t, d, **k: self.emit(t, d, source="rules", ids=ids, **k))
+            except Exception as e:  # noqa: BLE001 - fail closed: rules that cannot be evaluated are not enforced by running
                 err = f"{type(e).__name__}: {e}"
+                refusal = f"rule_check_failed: the rules could not be checked ({err}); nothing was pressed"
         if refusal:
             return self._refuse(tool, args, refusal, before, gid, ids, err)
         try:
@@ -426,7 +461,7 @@ class Recorder:
 
     def _refuse(self, tool, args, refusal, before, gid, ids, err) -> dict:
         head, _, rest = refusal.partition(":")
-        if head.strip() in ("run_over", "rule_blocked"):
+        if head.strip() in ("run_over", "rule_blocked", "rule_check_failed", "cap_unknown"):
             reason, hint = head.strip(), rest.strip()
         else:
             reason, hint = "rule_blocked", refusal
@@ -538,11 +573,13 @@ class Recorder:
         if tool in PC_TOOLS and isinstance(out.get("pc_event"), dict):
             ev = dict(out["pc_event"])
             self._emit(ev.pop("type"), ev, after, ids=ids)
-        if tool in BATTLE_TOOLS and out.get("status") in ("done", "interrupted"):
+        hits = next((e["hits"] for e in out.get("new_events") or [] if e.get("type") == "hits"), [])
+        # a failed call that drained hits (bridge_error) writes them here: they are not handed out again
+        if tool in BATTLE_TOOLS and (out.get("status") in ("done", "interrupted") or hits):
             self._emit("turn", {"tool": tool, "action": args.get("action", {k: v for k, v in args.items() if k != "reason"}),
                                 "preview": self._preview, "text": out.get("hint") or out.get("text"),
                                 "status": out.get("status"), "reason": out.get("reason"), "active": out.get("active"),
-                                "hits": next((e["hits"] for e in out.get("new_events") or [] if e.get("type") == "hits"), [])}
+                                "hits": hits}
                        | ({"retried": True} if out.get("retried") else {})
                        | ({"preview_after": out["state_summary"]} if out.get("reason") == "turn"
                           and isinstance(out.get("state_summary"), dict) else {}), after, ids=ids)
@@ -621,13 +658,17 @@ class Recorder:
         field = ("overworld", "dialogue")
         if not (after.mode in field or (before.mode in field and after.mode == "battle")):
             return False
-        party = [m for m in getattr(after, "party", None) or [] if hasattr(m, "hp")]
+        party = _mons(after)
         bd = self._battle_data or {}
         known = {m.get("personality") for m in bd.get("party") or []}
-        if party and all(m.hp <= 0 for m in party):
+        # an unreadable slot (now, or at the start) may be alive or be the "new" mon: lost/caught need the whole party
+        whole = party_whole(after) and not bd.get("party_unreadable")
+        if whole and party and all(m.hp <= 0 for m in party):
             outcome = "lost"
-        elif any(getattr(m, "personality", None) not in known for m in party) and known:
+        elif whole and any(m.personality not in known for m in party) and known:
             outcome = "caught"
+        elif any(p in self._last_text().lower() for p in LOST_PATTERNS):
+            outcome = "lost"
         elif "got away safely" in self._last_text().lower():
             outcome = "ran"
         elif self._kos and (bd.get("kind") == "wild" or (bd.get("opponent") and self._kos >= len(bd["opponent"]))
@@ -698,6 +739,8 @@ class Recorder:
                      if hasattr(m, "species")] or enemy
         bkind, trainer = self._battle_kind(out)
         data = {"kind": bkind, "opponent": enemy, "party": party}
+        if before is not None and not party_whole(before):
+            data["party_unreadable"] = True
         if trainer:
             data["trainer"] = trainer
         if late:

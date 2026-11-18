@@ -5,10 +5,19 @@
 *.ips
 *.ups
 *.bps
+*.xdelta
+*.ppf
+*.zip
+*.7z
+*.rar
+roms/*/rom/
 
 # Emulator saves and states
 *.sav
 *.ss[0-9]
+*.ss[0-9][0-9]
+*.sgm
+*.sa1
 *.state
 **/runs/*/saves/
 **/runs/*/shots/

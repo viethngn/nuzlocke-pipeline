@@ -22,14 +22,13 @@ import struct
 
 from pipeline.emu.client import EmuClient
 from pipeline.rom.discover.core import EWRAM, Found, ROM_RANGE, snapshot
-from pipeline.rom.discover.pc_storage import _Drv, find_text_table, rom_text
+from pipeline.rom.discover.pc_storage import _Drv, faced_place, find_text_table, rom_text
 from pipeline.world.rom_image import ROM_BASE, RomImage
 
 PRODUCES = ("mode:mart_list", "symbol:sMartInfo.itemList", "layout:Mart")
 NEEDS = ("gMain", "sMenu", "gWindows", "sLockFieldControls", "gStringVar4", "gBagPosition")
 MENU = ("BUY", "SELL", "QUIT")
 MAX_LIST = 60
-QTY_RE = re.compile(r"how many")
 BUY_RE = re.compile(r"^(.+?)\? and you wanted (\d+)\?.*?will be\D*([\d,]+)")
 SELL_RE = re.compile(r"pay\D*([\d,]+)")
 
@@ -55,12 +54,6 @@ def parse_sell_prompt(text: str) -> int | None:
     """The total offered from "I can pay ¥50. Would that be okay?" """
     m = SELL_RE.search(flat(text))
     return money(m.group(1)) if m else None
-
-
-def item_of_prompt(text: str) -> str | None:
-    """The item named at the start of "<Item>? Certainly. How many would you like?" (case kept)."""
-    first = text.replace("\n", " ").split("?")[0].strip()
-    return first or None
 
 
 def find_item_list(ewram: bytes, data: bytes, items: dict) -> list[tuple[int, int, list[int]]]:
@@ -99,7 +92,7 @@ class _MartDrv(_Drv):
         return decode_text(self.c.read(self.str4, 200))
 
 
-def step_mart(c: EmuClient, out: Found, rom: RomImage | None, items: dict | None) -> bool:
+def step_mart(c: EmuClient, out: Found, rom: RomImage | None, items: dict | None, places: list | None = None) -> bool:
     missing = [n for n in NEEDS if n not in out.symbols]
     if "overworld" not in out.mode_signatures:
         missing.append("mode_signatures.overworld")
@@ -115,6 +108,10 @@ def step_mart(c: EmuClient, out: Found, rom: RomImage | None, items: dict | None
     d = _MartDrv(c, out)
     if not d.in_overworld():
         out.pending["mart"] = "not standing in the unlocked overworld: stand in front of a clerk, facing them; pressed nothing"
+        return False
+    why = faced_place(c, out, places, "mart")
+    if why:
+        out.pending["mart"] = f"{why}: stand in front of a Mart clerk, facing them; pressed nothing"
         return False
     out.pending.pop("mart", None)
     data = rom.bytes_at(ROM_BASE, len(rom))

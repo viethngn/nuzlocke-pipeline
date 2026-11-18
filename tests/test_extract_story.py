@@ -102,6 +102,16 @@ def test_rival_takes_segment_cap():
     assert (by[7]["segment"], by[7]["cap"]) == ("elite-four-1", 49) and by[7]["kind"] == "team_admin"
 
 
+def test_elite_four_rooms_sort_by_map_number_not_text():
+    """Rooms 16.9 and 16.10: as strings "16.10" sorts first; the E4 order is by the numeric map id."""
+    trainers, events = world()
+    trainers[2] = tr(3, "Elite Four", "Glacia", [53], ["16.10"])
+    trainers.append(tr(11, "Elite Four", "Sidney", [49], ["16.9"]))
+    segs = S.build_bosses(trainers, events)["segments"]
+    e4 = [s for s in segs if s["kind"] == "elite_four"]
+    assert [(s["id"], s["cap"]) for s in e4] == [("elite-four-1", 49), ("elite-four-2", 53)]
+
+
 def _rom_with(table: bytes):
     return RomImage.from_bytes(b"\xAA" * 64 + table + b"\xAA" * 64)
 

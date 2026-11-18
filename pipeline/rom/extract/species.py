@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from pipeline.nuzlocke.families import families
 from pipeline.rom.evo_methods import method_name
+from pipeline.rom.extract.output import AnchorCheckFailed
 from pipeline.rom.tables import TYPE_NAMES
 
 # SpeciesInfo.growthRate (u8) in expansion 1.9.3, enum order of include/constants/pokemon.h
@@ -58,23 +59,35 @@ def decode_species(ctx) -> dict:
     return out
 
 
+# SpeciesInfo fields read at expansion 1.9.3 offsets with no anchor check here (pipeline/rom/tables.py `species`)
+UNANCHORED = "types @+6/+7, catch rate @+8, gender @+0x12, abilities @+0x18/+0x1A/+0x1C"
+
+
 def step_species(ctx) -> None:
     from pipeline.rom.extract.output import write_json
 
     data = decode_species(ctx)
-    ctx.data["species"] = data
-    write_json(ctx.rom_id, "species", data)
-    ctx.report.table("species.json", {"species": len(data),
-                                      "families": len({v["family"] for v in data.values()})})
     ctx.report.check("species.json non-empty", bool(data))
     by_name = {}
     for v in data.values():
         by_name.setdefault(v["name"], v["growth_rate"])
-    bad = {n: (by_name.get(n), g) for n, g in GROWTH_ANCHORS.items() if by_name.get(n) != g}
-    ctx.report.check(f"growth_rate @+{GROWTH_OFF:#x} matches {len(GROWTH_ANCHORS)} known species", not bad)
+    bad_growth = {n: (by_name.get(n), g) for n, g in GROWTH_ANCHORS.items() if by_name.get(n) != g}
+    ctx.report.check(f"growth_rate @+{GROWTH_OFF:#x} matches {len(GROWTH_ANCHORS)} known species", not bad_growth,
+                     f"{bad_growth}" if bad_growth else "")
     by_exp = {}
     for v in data.values():
         by_exp.setdefault(v["name"], v["exp_yield"])
     bad = {n: (by_exp.get(n), e) for n, e in EXP_YIELD_ANCHORS.items() if by_exp.get(n) != e}
     ctx.report.check(f"exp_yield @+{EXP_YIELD_OFF:#x} matches {len(EXP_YIELD_ANCHORS)} known species", not bad,
                      f"{bad}" if bad else "")
+    ctx.report.table("species.json", {"species": len(data), "families": len({v["family"] for v in data.values()}),
+                                      "evidence": [f"growth_rate @+{GROWTH_OFF:#x}, exp_yield @+{EXP_YIELD_OFF:#x}: "
+                                                   "checked against the anchor species above",
+                                                   f"priors (1.9.3 layout, not anchored): {UNANCHORED}"]})
+    if not data or bad_growth or bad:
+        msg = ("species.json NOT written: an anchor check failed, so the offsets are wrong for this ROM "
+               "(the previous species.json, if any, is kept)")
+        ctx.report.note(msg)
+        raise AnchorCheckFailed(msg)
+    ctx.data["species"] = data
+    write_json(ctx.rom_id, "species", data)

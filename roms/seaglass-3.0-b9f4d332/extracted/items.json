@@ -27367,12 +27367,8 @@
   "fling_power": 0,
   "field_use_func": "0x08154945",
   "sources": [],
-  "effect": {
-   "evolution": true
-  },
-  "effect_source": {
-   "evolution": "description"
-  }
+  "effect": {},
+  "effect_source": {}
  },
  "704": {
   "id": 704,

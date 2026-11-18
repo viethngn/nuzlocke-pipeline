@@ -1657,7 +1657,7 @@
   "evolutions": [
    {
     "method": 47,
-    "method_name": "UNKNOWN_47",
+    "method_name": "USE_MOVE_TWENTY_TIMES",
     "param": 815,
     "target": 1370,
     "target_name": "Annihilape"
@@ -6042,14 +6042,14 @@
   "evolutions": [
    {
     "method": 43,
-    "method_name": "UNKNOWN_43",
+    "method_name": "MOVE_TWO_SEGMENT",
     "param": 813,
     "target": 1373,
     "target_name": "Dudunsparce"
    },
    {
     "method": 44,
-    "method_name": "UNKNOWN_44",
+    "method_name": "MOVE_THREE_SEGMENT",
     "param": 813,
     "target": 1374,
     "target_name": "Dudunsparce"
@@ -6851,7 +6851,7 @@
   "evolutions": [
    {
     "method": 47,
-    "method_name": "UNKNOWN_47",
+    "method_name": "USE_MOVE_TWENTY_TIMES",
     "param": 756,
     "target": 899,
     "target_name": "Wyrdeer"
@@ -12098,13 +12098,6 @@
     "method_name": "LEVEL_NIGHT",
     "param": 20,
     "target": 957,
-    "target_name": "Raticate"
-   },
-   {
-    "method": 65534,
-    "method_name": "UNKNOWN_65534",
-    "param": 0,
-    "target": 1476,
     "target_name": "Raticate"
    }
   ]
