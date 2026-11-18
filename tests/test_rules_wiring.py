@@ -439,3 +439,13 @@ def test_foreign_append_stays_stale_across_later_emits(tmp_path):
     rec._rebuild = lambda: (rebuilt.append(1), orig())
     rec.around("walk_to", {}, lambda: {"status": "done"})
     assert rebuilt == [1]
+
+
+def test_party_change_keeps_shedinja_apart_from_its_ninjask(tmp_path):
+    rec, d, eng = make(tmp_path, [st(party=[mon(1, 291)])] + [st(party=[mon(1, 291), mon(1, 292)])] * 4)
+    eng.shed = frozenset({292})
+    rec.around("choose", {"option": 0}, lambda: {"status": "done", "reason": "x"})
+    pc = next(e for e in events(d) if e["type"] == "party_change")["data"]
+    assert [(m["personality"], m["species"]) for m in pc["added"]] == [(1, 292)]
+    assert pc["removed"] == [] and pc["reordered"] is False
+    assert [(m["personality"], m["species"]) for m in pc["party"]] == [(1, 291), (1, 292)]
