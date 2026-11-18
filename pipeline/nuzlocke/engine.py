@@ -205,16 +205,16 @@ class RulesEngine:
                     return f"rule_blocked: {self._name(m)} is dead; items are not given to or taken from a fallen Pokémon"
         if tool == "grind" and self.rules.first_per_area and state is not None:
             map_ = [state.map_group, state.map_num]
-            key = self.area_key(map_)
-            if key is not None and key not in led.areas_used:
+            key = self.area_key(map_, "land")       # grind repeats find_encounter("land")
+            if key is not None and not self._slot_used(map_, "land"):
                 name = (self.areas.get(self.area_of(map_)) or {}).get("name") or key
                 return (f"rule_blocked: this area's encounter is still unused ({name}): use it first (find_encounter, then catch "
                         "or fail it); grinding here would waste it")
         if tool == "find_encounter" and args.get("purpose") != "grind" and self.rules.first_per_area \
                 and state is not None:
             map_ = [state.map_group, state.map_num]
-            key = self.area_key(map_)
-            if key is not None and key in led.areas_used:
+            key = self.area_key(map_, self._method(tool, args))
+            if key is not None and self._slot_used(map_, self._method(tool, args)):
                 name = (self.areas.get(self.area_of(map_)) or {}).get("name") or key
                 return (f"rule_blocked: this area's encounter is already used ({name}); a wild battle here cannot "
                         "be caught. Pass purpose=\"grind\" to look for battles for experience")
@@ -500,6 +500,16 @@ class RulesEngine:
                                   "species": m.species}, state=after)
         self._judge_encounter(tool, args, d, before, after, put, res)
 
+    def _slot_used(self, map_, method: str) -> bool:
+        """Whether the ledger has used the encounter slot `method` on `map_` (its area, or its own map)."""
+        used_keys, key, area = self.ledger.areas_used, self.area_key(map_, method), self.area_of(map_)
+        used = key is not None and key in used_keys
+        if self.rules.separate_fishing_surf and area is not None:
+            # an unknown method may be any slot: it is judged against every slot, and once used it blocks every slot
+            used = used or f"{area}:unknown" in used_keys or (
+                method == "unknown" and any(k.startswith(f"{area}:") for k in used_keys))
+        return used
+
     @staticmethod
     def _method(tool, args) -> str:
         """The encounter method the tool that started a battle tells."""
@@ -525,11 +535,7 @@ class RulesEngine:
         method = method or self._method(tool, args)
         fam = self.families.get(e.species, e.species)
         key = self.area_key(map_, method)
-        used = key is not None and key in led.areas_used
-        if self.rules.separate_fishing_surf and area is not None:
-            # an unknown method may be any slot: it is judged against every slot, and once used it blocks every slot
-            used = used or f"{area}:unknown" in led.areas_used or (
-                method == "unknown" and any(k.startswith(f"{area}:") for k in led.areas_used))
+        used = self._slot_used(map_, method)
         verdict, why, uses = self._verdict(area, used, fam, e.shiny, method)
         data = {"area_id": area, "area_name": (self.areas.get(area) or {}).get("name"), "area_key": key,
                 "method": method, "species": e.species, "species_name": self.species.get(e.species, {}).get("name"),
