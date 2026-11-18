@@ -175,6 +175,27 @@ def test_catch_event_with_milestone(env):
     assert data["family"] == 10 and data["nickname"] is None
 
 
+def test_raw_press_catch_of_a_dupe_is_noted_illegal(env):
+    eng, s = make_engine(env), Sink()
+    wild(eng, s, species=1)
+    end(eng, s, "caught")
+    assert not s.of("rule_note")                      # a counting catch: no note
+    wild(eng, s, species=2, map_=(0, 17), pers=600)   # dupe; caught through press_buttons
+    end(eng, s, "caught", map_=(0, 17))
+    assert len(s.of("catch")) == 2                    # the Pokemon is still owned
+    notes = [c[1] for c in s.of("rule_note")]
+    enc_id = f"e{s.types().index('encounter', 1) + 1:06d}"
+    assert notes == [{"note": "illegal_catch", "verdict": "dupe", "encounter": enc_id,
+                      "species": 2, "personality": 600}]
+
+
+def test_raw_press_catch_with_no_judged_encounter_is_noted_unjudged(env):
+    eng, s = make_engine(env), Sink()
+    end(eng, s, "caught")                             # no battle_start was judged
+    assert [c[1] for c in s.of("rule_note")] == [{"note": "illegal_catch", "verdict": "unjudged", "encounter": None,
+                                                  "species": 10, "personality": 500}]
+
+
 def test_starter_gift_does_not_count_second_does(env):
     eng, s = make_engine(env), Sink()
     eng.after("interact", {}, {}, st(party=[]), st(party=[mon(1, 1)]), [], s)

@@ -605,9 +605,18 @@ class RulesEngine:
     def _on_battle_end(self, d, before, after, put) -> None:
         led = self.ledger
         oe = led.open_encounter
+        outcome = OUTCOMES.get(d.get("outcome"), "unknown")   # an unmapped outcome is never guessed
+        if outcome == "caught" and (oe or {}).get("verdict") not in CATCHABLE:
+            # only the `catch` tool refuses; a ball thrown through press_buttons is logged as against the rules
+            src = before if getattr(before, "enemy_party", None) else after
+            foe = (getattr(src, "enemy_party", None) or [None])[0]
+            put("rule_note", {"note": "illegal_catch", "verdict": oe["verdict"] if oe else "unjudged",
+                              "encounter": oe["id"] if oe else None,
+                              "species": oe["species"] if oe else getattr(foe, "species", None),
+                              "personality": oe.get("personality") if oe else getattr(foe, "personality", None)},
+                state=after)
         if not oe:
             return
-        outcome = OUTCOMES.get(d.get("outcome"), "unknown")   # an unmapped outcome is never guessed
         put("encounter_end", {"encounter": oe["id"], "outcome": outcome}, state=after)
         if outcome == "caught":
             # evidence for the cast: a full party sends the catch to the PC. None = the party was not fully readable
