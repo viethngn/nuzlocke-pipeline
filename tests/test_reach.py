@@ -196,3 +196,51 @@ def test_area_reached_only_through_a_script_warp_without_level_evidence_is_event
     assert a["event"] is True and (a["first_segment_reach"], a["segment_basis"]) == (None, "event")
     assert (a["encounters"]["land"]["opens_segment_reach"], a["encounters"]["land"]["opens_basis"]) == (None, "event")
     assert "event" not in b and (b["first_segment_reach"], b["segment_basis"]) == (3, "reach+levels")
+
+
+def _ferry(checks, extra_events=()):
+    """town 1.0 -> port 1.7 (behind Surf, segment 5) -ferry script warp-> island 1.8; the ticket is given in the cave
+    1.4 (behind Cut, segment 1)."""
+    g, ev = world()
+    g.nodes += [node("1.7:0"), node("1.8:0")]
+    g.edges += [edge("1.3:0", "1.7:0"), {**edge("1.7:0", "1.8:0", "script_warp", "story"), "checks": checks}]
+    ev = ev + [{"type": "gift_item", "map": "1.4", "map_name": "Cave", "x": 3, "y": 4, "object_id": 2,
+                "script": "0x08000100", "item": 728, "item_name": "Eon Ticket", "flag": 2227},
+               {"type": "gift_item", "map": "1.4", "map_name": "Cave", "x": 3, "y": 4, "object_id": 2,
+                "script": "0x08000100", "item": 727, "item_name": "S.S. Ticket", "flag": 291}, *extra_events]
+    a = area("southern-island", ["1.8"], level_seg=7, methods=["land"])
+    a["first_segment_basis"], a["first_segment_level"] = "none", None
+    return g, ev, a
+
+
+def test_ticket_ferry_island_is_reachable_with_the_ticket_and_its_giver():
+    """The ferry script checks the ticket item: reachable, `access` names the ticket and its giver, the segment is the
+    later of the port (5) and the gift (1)."""
+    g, ev, a = _ferry({"items": [728], "flags": [999]})
+    out = apply_reach([a], g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5})
+    assert "event" not in a and (a["first_segment_reach"], a["segment_basis"]) == (5, "ticket")
+    assert a["access"]["needs"] == "Eon Ticket" and a["access"]["candidates"] == ["Eon Ticket"]
+    assert a["access"]["from"] == {"map": "1.4", "map_name": "Cave", "giver": "object 2 at (3, 4)",
+                                   "script": "0x08000100", "segment": 1}
+    assert (a["encounters"]["land"]["opens_segment_reach"], a["encounters"]["land"]["opens_basis"]) == (5, "ticket")
+    assert out["ticket"] == ["southern-island"] and out["event_only"] == []
+
+
+def test_ticket_tied_by_the_flag_its_gift_sets():
+    """No checkitem, but the script checks the flag the S.S. Ticket's gift sets: that ticket is the gate."""
+    g, ev, a = _ferry({"items": [], "flags": [291]})
+    apply_reach([a], g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5})
+    assert a["access"]["needs"] == "S.S. Ticket" and a["first_segment_reach"] == 5
+
+
+def test_several_tickets_checked_says_which_is_unknown():
+    g, ev, a = _ferry({"items": [728, 727], "flags": []})
+    apply_reach([a], g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5})
+    assert a["access"]["needs"] is None and a["access"]["candidates"] == ["Eon Ticket", "S.S. Ticket"]
+    assert a["access"]["from"]["giver"] == "object 2 at (3, 4)"       # one giver hands out every candidate
+
+
+def test_ferry_with_no_sourced_check_stays_event_only():
+    g, ev, a = _ferry({"items": [555], "flags": [998]})
+    apply_reach([a], g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5})
+    assert a["event"] is True and a["first_segment_reach"] is None and "access" not in a

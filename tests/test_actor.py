@@ -112,13 +112,15 @@ def test_no_pp_left_struggles_through_fight_and_one_empty_move_is_refused():
     assert r["reason"] == "illegal_action" and "0 PP" in r["hint"] and f.presses == []
 
 
-def test_run_and_catch_refused_while_trainer_flag_unknown():
+def test_catch_refused_but_run_allowed_while_trainer_flag_unknown():
+    """A new ROM reads no battle kind until the first trainer battle: catch stays refused (nothing pressed), run is
+    allowed (in a trainer battle the game itself refuses RUN with harmless text)."""
     f, a = mk(simple_turn(), trainer_flags=False, vals={"act": 3})
-    r = a.battle_turn({"run": True})
-    assert r["status"] == "failed" and r["reason"] == "illegal_action" and "unknown" in r["hint"], r
     r = a.catch("Poké Ball")
     assert r["status"] == "failed" and r["reason"] == "illegal_action" and "unknown" in r["hint"], r
     assert f.presses == []
+    r = a.battle_turn({"run": True})
+    assert r.get("reason") != "illegal_action" and f.presses, r
 
 
 def test_not_my_turn_when_not_at_action_menu():

@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 from pipeline.paths import rom_dir
-from pipeline.rom.extract.output import Report
+from pipeline.rom.extract.output import AnchorCheckFailed, Report  # noqa: F401 - AnchorCheckFailed re-exported
 from pipeline.rom.profile import Profile, load_profile, save_profile
 from pipeline.rom.tables import RomTables
 from pipeline.world.rom_image import RomImage
@@ -162,6 +162,7 @@ def run_extract(rom_id: str, only: list[str] | None) -> int:
         except Exception as e:  # a broken step must not hide the others' results
             failed = True
             report.check(f"step {name} ran", False, f"{type(e).__name__}: {e}")
+            print(f"step {name} failed: {e}", file=sys.stderr)
     path = report.write(rom_id)
     print(f"wrote {path}")
     return 1 if failed else 0

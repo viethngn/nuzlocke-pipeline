@@ -505,3 +505,14 @@ def test_confirm_status2_event():
     inferred = NS(symbols={"gBattleMons": NS(evidence=["inferred (zero at discovery): item, status1, status2"])})
     assert not status2_confirmed(inferred)
     assert status2_confirmed(NS(symbols={"gBattleMons": NS(evidence=["found by value"])}))
+
+
+def test_go_and_do_it_switch_lines_only_match_at_the_start_of_the_page():
+    """The game prints "Go! X!" / "Do it! X!" as a page of their own: a nickname ending in "go" or a trainer's
+    in-battle line is not a switch."""
+    t = tracker()
+    feed(t, "Hotwings\nmade a SUBSTITUTE!")
+    for line in ("Mango used Tackle!", "Foe RATTATA's attack hit Mango! Mango is hurt", "Let's go! I can do it! Hah!"):
+        assert "you switch" not in t.feed(line), line
+    assert t.export().has("you", "substitute")
+    assert "you switch" in t.feed("Do it! MANGO!")

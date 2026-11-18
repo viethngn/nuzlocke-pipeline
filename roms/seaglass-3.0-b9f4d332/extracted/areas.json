@@ -22731,7 +22731,7 @@
    "min_wild_level": 5,
    "first_segment_reach": 6,
    "segment_basis": "reach+levels",
-   "order_reach": 57
+   "order_reach": 62
   },
   {
    "id": "route-126",
@@ -23105,7 +23105,7 @@
    "min_wild_level": 5,
    "first_segment_reach": 6,
    "segment_basis": "reach+levels",
-   "order_reach": 58
+   "order_reach": 63
   },
   {
    "id": "route-129",
@@ -23409,7 +23409,7 @@
    "min_wild_level": 5,
    "first_segment_reach": 6,
    "segment_basis": "reach+levels",
-   "order_reach": 59
+   "order_reach": 64
   },
   {
    "id": "route-130",
@@ -23880,7 +23880,7 @@
    "min_wild_level": 5,
    "first_segment_reach": 6,
    "segment_basis": "reach+levels",
-   "order_reach": 60
+   "order_reach": 65
   },
   {
    "id": "route-131",
@@ -24245,7 +24245,7 @@
    "min_wild_level": 5,
    "first_segment_reach": 6,
    "segment_basis": "reach+levels",
-   "order_reach": 61
+   "order_reach": 66
   },
   {
    "id": "route-133",
@@ -24604,7 +24604,7 @@
    "min_wild_level": 5,
    "first_segment_reach": 6,
    "segment_basis": "reach+levels",
-   "order_reach": 62
+   "order_reach": 67
   },
   {
    "id": "route-134",
@@ -25262,7 +25262,7 @@
    "min_wild_level": 5,
    "first_segment_reach": 6,
    "segment_basis": "reach+levels",
-   "order_reach": 63
+   "order_reach": 68
   },
   {
    "id": "route-127",
@@ -25832,7 +25832,7 @@
    "min_wild_level": 5,
    "first_segment_reach": 6,
    "segment_basis": "reach+levels",
-   "order_reach": 64
+   "order_reach": 69
   },
   {
    "id": "route-132",
@@ -26177,7 +26177,7 @@
    "min_wild_level": 5,
    "first_segment_reach": 6,
    "segment_basis": "reach+levels",
-   "order_reach": 65
+   "order_reach": 70
   },
   {
    "id": "lilycove-city",
@@ -26765,7 +26765,7 @@
    "min_wild_level": 5,
    "first_segment_reach": 6,
    "segment_basis": "reach+levels",
-   "order_reach": 66
+   "order_reach": 71
   },
   {
    "id": "route-128",
@@ -27333,7 +27333,7 @@
    "min_wild_level": 5,
    "first_segment_reach": 6,
    "segment_basis": "reach+levels",
-   "order_reach": 67
+   "order_reach": 72
   },
   {
    "id": "seafloor-cavern",
@@ -28799,7 +28799,7 @@
    "min_wild_level": 5,
    "first_segment_reach": null,
    "segment_basis": "levels",
-   "order_reach": 68
+   "order_reach": 73
   },
   {
    "id": "cave-of-origin",
@@ -29367,7 +29367,7 @@
    "min_wild_level": 28,
    "first_segment_reach": null,
    "segment_basis": "levels",
-   "order_reach": 69
+   "order_reach": 74
   },
   {
    "id": "route-111",
@@ -31375,7 +31375,7 @@
    "min_wild_level": 5,
    "first_segment_reach": 6,
    "segment_basis": "reach+levels",
-   "order_reach": 70
+   "order_reach": 75
   },
   {
    "id": "sky-pillar",
@@ -31741,7 +31741,7 @@
    "min_wild_level": 33,
    "first_segment_reach": 7,
    "segment_basis": "reach+levels",
-   "order_reach": 73
+   "order_reach": 78
   },
   {
    "id": "sootopolis-city",
@@ -32315,7 +32315,7 @@
    "min_wild_level": 5,
    "first_segment_reach": null,
    "segment_basis": "levels",
-   "order_reach": 71
+   "order_reach": 76
   },
   {
    "id": "safari-zone",
@@ -34127,7 +34127,7 @@
    "min_wild_level": 5,
    "first_segment_reach": 6,
    "segment_basis": "reach+levels",
-   "order_reach": 72
+   "order_reach": 77
   },
   {
    "id": "mapsec-87",
@@ -34336,7 +34336,7 @@
    "min_wild_level": null,
    "first_segment_reach": 7,
    "segment_basis": "reach+levels",
-   "order_reach": 74
+   "order_reach": 79
   },
   {
    "id": "desert-underpass",
@@ -36393,7 +36393,7 @@
    "min_wild_level": 5,
    "first_segment_reach": 8,
    "segment_basis": "reach+levels",
-   "order_reach": 83
+   "order_reach": 88
   },
   {
    "id": "artisan-cave",
@@ -36706,7 +36706,7 @@
    "min_wild_level": 40,
    "first_segment_reach": 9,
    "segment_basis": "reach+levels",
-   "order_reach": 84
+   "order_reach": 89
   },
   {
    "id": "ever-grande-city",
@@ -37060,7 +37060,7 @@
    "min_wild_level": 5,
    "first_segment_reach": 12,
    "segment_basis": "reach+levels",
-   "order_reach": 85
+   "order_reach": 90
   },
   {
    "id": "meteor-falls",
@@ -39294,7 +39294,7 @@
    "min_wild_level": 20,
    "first_segment_reach": 7,
    "segment_basis": "reach+levels",
-   "order_reach": 75
+   "order_reach": 80
   },
   {
    "id": "underwater-51",
@@ -39521,7 +39521,7 @@
    "min_wild_level": 20,
    "first_segment_reach": 7,
    "segment_basis": "reach+levels",
-   "order_reach": 76
+   "order_reach": 81
   },
   {
    "id": "underwater-52",
@@ -39601,7 +39601,7 @@
    "min_wild_level": null,
    "first_segment_reach": 7,
    "segment_basis": "reach+levels",
-   "order_reach": 77
+   "order_reach": 82
   },
   {
    "id": "underwater-53",
@@ -39653,7 +39653,7 @@
    "min_wild_level": null,
    "first_segment_reach": null,
    "segment_basis": "levels",
-   "order_reach": 86
+   "order_reach": 91
   },
   {
    "id": "underwater-54",
@@ -39676,7 +39676,7 @@
    "min_wild_level": null,
    "first_segment_reach": 7,
    "segment_basis": "reach+levels",
-   "order_reach": 78
+   "order_reach": 83
   },
   {
    "id": "battle-frontier",
@@ -39786,10 +39786,22 @@
     }
    ],
    "min_wild_level": null,
-   "event": true,
-   "first_segment_reach": null,
-   "segment_basis": "event",
-   "order_reach": 87
+   "access": {
+    "needs": "S.S. Ticket",
+    "candidates": [
+     "S.S. Ticket"
+    ],
+    "from": {
+     "map": "0.6",
+     "map_name": "Mossdeep City",
+     "giver": "object 18 at (42, 10)",
+     "script": "0x0827A02A",
+     "segment": 5
+    }
+   },
+   "first_segment_reach": 5,
+   "segment_basis": "ticket",
+   "order_reach": 54
   },
   {
    "id": "underwater-69",
@@ -39812,7 +39824,7 @@
    "min_wild_level": null,
    "first_segment_reach": null,
    "segment_basis": "levels",
-   "order_reach": 88
+   "order_reach": 92
   },
   {
    "id": "southern-island",
@@ -39863,10 +39875,26 @@
    ],
    "items": [],
    "min_wild_level": null,
-   "event": true,
-   "first_segment_reach": null,
-   "segment_basis": "event",
-   "order_reach": 89
+   "access": {
+    "needs": null,
+    "candidates": [
+     "Aurora Ticket",
+     "Eon Ticket",
+     "Mystic Ticket",
+     "Old Sea Map",
+     "S.S. Ticket"
+    ],
+    "from": {
+     "map": "0.6",
+     "map_name": "Mossdeep City",
+     "giver": "object 18 at (42, 10)",
+     "script": "0x0827A02A",
+     "segment": 5
+    }
+   },
+   "first_segment_reach": 5,
+   "segment_basis": "ticket",
+   "order_reach": 55
   },
   {
    "id": "sealed-chamber",
@@ -39890,7 +39918,7 @@
    "min_wild_level": null,
    "first_segment_reach": null,
    "segment_basis": "levels",
-   "order_reach": 90
+   "order_reach": 93
   },
   {
    "id": "underwater-79",
@@ -39914,7 +39942,7 @@
    "min_wild_level": null,
    "first_segment_reach": null,
    "segment_basis": "levels",
-   "order_reach": 91
+   "order_reach": 94
   },
   {
    "id": "island-cave",
@@ -39951,7 +39979,7 @@
    "min_wild_level": null,
    "first_segment_reach": 5,
    "segment_basis": "reach",
-   "order_reach": 54
+   "order_reach": 56
   },
   {
    "id": "desert-ruins",
@@ -39988,7 +40016,7 @@
    "min_wild_level": null,
    "first_segment_reach": 5,
    "segment_basis": "reach",
-   "order_reach": 55
+   "order_reach": 57
   },
   {
    "id": "ancient-tomb",
@@ -40025,7 +40053,7 @@
    "min_wild_level": null,
    "first_segment_reach": 5,
    "segment_basis": "reach+levels",
-   "order_reach": 56
+   "order_reach": 58
   },
   {
    "id": "inside-of-truck",
@@ -40048,7 +40076,7 @@
    "min_wild_level": null,
    "first_segment_reach": null,
    "segment_basis": "levels",
-   "order_reach": 92
+   "order_reach": 95
   },
   {
    "id": "secret-base",
@@ -40094,7 +40122,7 @@
    "min_wild_level": null,
    "first_segment_reach": null,
    "segment_basis": "levels",
-   "order_reach": 93
+   "order_reach": 96
   },
   {
    "id": "birth-island",
@@ -40130,10 +40158,26 @@
    ],
    "items": [],
    "min_wild_level": null,
-   "event": true,
-   "first_segment_reach": null,
-   "segment_basis": "event",
-   "order_reach": 94
+   "access": {
+    "needs": null,
+    "candidates": [
+     "Aurora Ticket",
+     "Eon Ticket",
+     "Mystic Ticket",
+     "Old Sea Map",
+     "S.S. Ticket"
+    ],
+    "from": {
+     "map": "0.6",
+     "map_name": "Mossdeep City",
+     "giver": "object 18 at (42, 10)",
+     "script": "0x0827A02A",
+     "segment": 5
+    }
+   },
+   "first_segment_reach": 5,
+   "segment_basis": "ticket",
+   "order_reach": 59
   },
   {
    "id": "faraway-island",
@@ -40169,10 +40213,26 @@
    ],
    "items": [],
    "min_wild_level": null,
-   "event": true,
-   "first_segment_reach": null,
-   "segment_basis": "event",
-   "order_reach": 95
+   "access": {
+    "needs": null,
+    "candidates": [
+     "Aurora Ticket",
+     "Eon Ticket",
+     "Mystic Ticket",
+     "Old Sea Map",
+     "S.S. Ticket"
+    ],
+    "from": {
+     "map": "0.6",
+     "map_name": "Mossdeep City",
+     "giver": "object 18 at (42, 10)",
+     "script": "0x0827A02A",
+     "segment": 5
+    }
+   },
+   "first_segment_reach": 5,
+   "segment_basis": "ticket",
+   "order_reach": 60
   },
   {
    "id": "marine-cave",
@@ -40209,7 +40269,7 @@
    "min_wild_level": null,
    "first_segment_reach": null,
    "segment_basis": "levels",
-   "order_reach": 96
+   "order_reach": 97
   },
   {
    "id": "underwater-204",
@@ -40232,7 +40292,7 @@
    "min_wild_level": null,
    "first_segment_reach": 7,
    "segment_basis": "reach+levels",
-   "order_reach": 79
+   "order_reach": 84
   },
   {
    "id": "terra-cave",
@@ -40292,7 +40352,7 @@
    "min_wild_level": null,
    "first_segment_reach": 7,
    "segment_basis": "reach+levels",
-   "order_reach": 80
+   "order_reach": 85
   },
   {
    "id": "underwater-207",
@@ -40315,7 +40375,7 @@
    "min_wild_level": null,
    "first_segment_reach": 7,
    "segment_basis": "reach+levels",
-   "order_reach": 81
+   "order_reach": 86
   },
   {
    "id": "underwater-208",
@@ -40338,7 +40398,7 @@
    "min_wild_level": null,
    "first_segment_reach": 7,
    "segment_basis": "reach+levels",
-   "order_reach": 82
+   "order_reach": 87
   },
   {
    "id": "navel-rock",
@@ -40421,10 +40481,26 @@
     }
    ],
    "min_wild_level": null,
-   "event": true,
-   "first_segment_reach": null,
-   "segment_basis": "event",
-   "order_reach": 97
+   "access": {
+    "needs": null,
+    "candidates": [
+     "Aurora Ticket",
+     "Eon Ticket",
+     "Mystic Ticket",
+     "Old Sea Map",
+     "S.S. Ticket"
+    ],
+    "from": {
+     "map": "0.6",
+     "map_name": "Mossdeep City",
+     "giver": "object 18 at (42, 10)",
+     "script": "0x0827A02A",
+     "segment": 5
+    }
+   },
+   "first_segment_reach": 5,
+   "segment_basis": "ticket",
+   "order_reach": 61
   },
   {
    "id": "trainer-hill",

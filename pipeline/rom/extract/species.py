@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from pipeline.nuzlocke.families import families
 from pipeline.rom.evo_methods import method_name
+from pipeline.rom.extract.output import AnchorCheckFailed
 from pipeline.rom.tables import TYPE_NAMES
 
 # SpeciesInfo.growthRate (u8) in expansion 1.9.3, enum order of include/constants/pokemon.h
@@ -84,8 +85,9 @@ def step_species(ctx) -> None:
                                                    "checked against the anchor species above",
                                                    f"priors (1.9.3 layout, not anchored): {UNANCHORED}"]})
     if not data or bad_growth or bad:
-        ctx.report.note("species.json NOT written: an anchor check failed, so the offsets are wrong for this ROM "
-                        "(the previous species.json, if any, is kept)")
-        return
+        msg = ("species.json NOT written: an anchor check failed, so the offsets are wrong for this ROM "
+               "(the previous species.json, if any, is kept)")
+        ctx.report.note(msg)
+        raise AnchorCheckFailed(msg)
     ctx.data["species"] = data
     write_json(ctx.rom_id, "species", data)
