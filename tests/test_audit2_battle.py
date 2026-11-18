@@ -1,0 +1,120 @@
+"""Audit-2 battle findings: outcome with an unreadable party slot, player EVs into the preview, freeze ids,
+answering 'Stop learning X?'."""
+from types import SimpleNamespace as NS
+
+import pipeline.battle.actor as actor_mod
+from pipeline.battle.actor import BattleActor
+from pipeline.battle.mechanics import secondary_summary
+from tests.helpers.fake_battle import FakeBattle, bmon, make_profile
+from tests.test_actor import PARTY4, mk, simple_turn, tables
+from tests.test_actor_learn import at_prompt
+from tests.test_mechanics import R9, mon, mv
+
+BAD = dict(PARTY4[2], checksum_override=0xBEEF)       # a slot whose checksum fails: _party() gives None
+DEAD_LEAD = dict(PARTY4[0], hp=0)
+
+
+# -- A: _outcome never decides "lost" from HP while a slot is unreadable -------------------------------
+def outcome(lines, party):
+    f, a = mk(simple_turn(), party=party)
+    a._battle_lines = lines
+    return a, a._outcome(a._begin({}))
+
+
+def test_unreadable_slot_with_win_text_is_won():
+    a, out = outcome(["HOTWINGS used Double-Edge!", "Wild Wurmple fainted!", "HOTWINGS fainted!"],
+                     [DEAD_LEAD, BAD])
+    assert a._party()[1] is None and out == "won"
+
+
+def test_unreadable_slot_without_win_or_loss_text_is_unknown():
+    _, out = outcome(["Wild Wurmple appeared!", "HOTWINGS fainted!"], [DEAD_LEAD, BAD])
+    assert out == "unknown"
+
+
+def test_unreadable_slot_still_loses_on_the_loss_text():
+    _, out = outcome(["HOTWINGS fainted!", "HOTWINGS is out of usable\nPOKéMON!"], [DEAD_LEAD, BAD])
+    assert out == "lost"
+
+
+def test_readable_all_fainted_party_is_still_lost():
+    _, out = outcome(["HOTWINGS fainted!"], [DEAD_LEAD])
+    assert out == "lost"
+
+
+def test_unknown_outcome_event_names_the_unknown_field():
+    f, a = mk(simple_turn(), party=[DEAD_LEAD, BAD])
+    a._battle_lines = ["HOTWINGS fainted!"]
+    call = a._begin({})
+    a._ended(call)
+    end = next(e for e in call.events if e["type"] == "battle_end")
+    assert end["outcome"] == "unknown" and end["unknown"] == ["outcome"] and end["reason"] == "outcome_unknown"
+
+
+# -- D: the player's EVs reach battle_preview ---------------------------------------------------------
+def test_player_evs_reach_the_preview(monkeypatch):
+    seen = []
+    monkeypatch.setattr(actor_mod, "battle_preview", lambda st, tb, calc, **kw: seen.append(kw) or {})
+    party = [dict(PARTY4[0], evs=(4, 200, 0, 8, 0, 0))]
+    f = FakeBattle(simple_turn(), "act", party=party, player=bmon(255, personality=0x11111111))
+    a = BattleActor(f, make_profile(), tables(), calc=NS(), reader=f.reader)
+    a.battle_turn({"move": 0})
+    a.preview()
+    assert len(seen) == 2
+    for kw in seen:
+        assert kw["player_evs"] == {"hp": 4, "atk": 200, "def": 0, "spe": 8, "spa": 0, "spd": 0}
+
+
+# -- E: MOVE_EFFECT_FREEZE is 4 in expansion 1.9.3 (Ice Beam's secondary in the Seaglass ROM) -----------
+def test_freeze_secondary_id_4():
+    ib = mv("Ice Beam", "Ice", "Special", secondary=[{"effect": 4, "chance": 10, "self": False}])
+    assert secondary_summary(mon(), mon(), ib, R9) == ["10% freeze"]
+    assert secondary_summary(mon(), mon(types=("Ice",)), ib, R9) == []
+    assert secondary_summary(mon(), mon(status="par"), ib, R9) == []
+    fb = mv("X", "Ice", "Special", secondary=[{"effect": 7, "chance": 10, "self": False}])
+    assert secondary_summary(mon(), mon(), fb, R9) == ["10% frostbite"]
+    assert secondary_summary(mon(), mon(types=("Ice",)), fb, R9) == []
+
+
+# -- F: learn_move answers 'Stop learning X?'; hints name tools that work ------------------------------
+def at_stop():
+    f, a, n0 = at_prompt()
+    f.cur = "stop"                       # e.g. after a menu_desync on _skip, or press_buttons B on the forget screen
+    return f, a, len(f.presses)
+
+
+def test_learn_move_none_answers_stop_learning():
+    f, a, n0 = at_stop()
+    r = a.learn_move(None, "keep my moves")
+    assert r["status"] == "done", r
+    assert f.presses[n0] == ("stop", "A") and "B" not in [k for _, k in f.presses[n0:]]
+    assert [e for e in r["new_events"] if e["type"] == "move_skipped"] == [
+        {"type": "move_skipped", "move": "Ember", "reason": "keep my moves"}]
+
+
+def test_learn_move_slot_at_stop_learning_presses_nothing():
+    f, a, n0 = at_stop()
+    r = a.learn_move(1, "x")
+    assert r["status"] == "failed" and r["reason"] == "not_my_turn" and len(f.presses) == n0
+    assert "learn_move(None" in r["hint"]
+
+
+def test_stop_learning_needs_the_yes_no_box():
+    f, a, n0 = at_stop()
+    f.nodes["stop"]["ctrl"] = "busy"
+    r = a.learn_move(None, "x")
+    assert r["status"] == "failed" and len(f.presses) == n0
+
+
+def test_forget_refused_hint_names_a_way_out_that_works():
+    f, a, n0 = at_prompt()
+    f.nodes["forget"]["on"]["A"] = None
+    r = a.learn_move(0, "x")
+    assert r["reason"] == "forget_refused"
+    assert "press_buttons B" in r["hint"] and "learn_move(None" in r["hint"]
+
+
+def test_answer_prompt_at_stop_learning_points_to_learn_move_none():
+    f, a, n0 = at_stop()
+    r = a.answer_prompt("yes")
+    assert r["reason"] == "wrong_tool" and "learn_move(None" in r["hint"] and len(f.presses) == n0
