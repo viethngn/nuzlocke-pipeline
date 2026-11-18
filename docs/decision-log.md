@@ -1459,3 +1459,48 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   - Nothing here was run live: the surf, current and elevation rules, the discovery proofs, and the Lua guard (there is no Lua runtime on this machine).
   - With `separate_fishing_surf: true`, grind and find_encounter still look up `<area>:unknown`. This is an old bug, and the setting is off by default.
 - **Refs:** pipeline/battle/actor.py, learn.py, preview.py; pipeline/calc/calc.mjs; pipeline/run/recorder.py, cast.py; pipeline/nuzlocke/engine.py, rules.py, lookups.py; pipeline/exec/navigator.py, travel.py, items.py; pipeline/world/graph.py, reach.py; pipeline/bridge/bridge.lua; pipeline/rom/discover/learn_move.py, naming_screen.py, pc_storage.py, mart.py; pipeline/rom/extract/evo_methods.py; pipeline/rom/doctor.py
+
+### D-133 · 2026-11-18 · Leftover audit findings fixed (the smaller items from both audits)
+- **By:** user (asked for the leftovers fixed), claude (rulings below)
+- **Scope:** general; rom:seaglass-3.0-b9f4d332 (values)
+- **Decision:**
+  - **Badges:** a new badge is accepted only on a plausible read. A gapped or multi-badge rise waits for one more read, and a real badge is caught up on the next call. Rule checks (Rare Candy, bench, unbench, cap) use the same guarded count.
+  - **Battle:**
+    - `catch` is refused while wild-versus-trainer is unknown. `run` is refused only in a known trainer battle, because the game itself refuses RUN against trainers. This supersedes the first version of this round, which refused both.
+    - With all PP at 0, `battle_turn` can make the FIGHT press that becomes Struggle.
+    - The catch preview uses the real turn number.
+    - The evolution summary lists moves the evolved form can no longer learn.
+    - The bench block leaves out Eggs and shows status.
+    - Primal weather is counted at end of turn.
+    - Switch lines ("Go! X!", "Do it! X!") are matched only at the start of a page.
+    - The calc service has a read timeout and restarts on the next call.
+  - **Run log and lookups:**
+    - `user_answer` is idempotent per question.
+    - `boss_info` no longer cuts its matches silently.
+    - Balls are found from the item data, not the name.
+    - Events carry a null `segment` plus `unknown` when badges can't be read.
+    - `hidden` encounter odds are computed or marked unknown.
+    - With split encounter slots, grind and find_encounter check the real method's slot, and a used `<area>:unknown` blocks every slot of that area.
+  - **Ticket islands:**
+    - A script warp carries its script's item and flag checks. An area reached only by such a warp gets `access` (what it needs and where that comes from) and a reach segment of the later of the port and the gift. `event: true` is kept only when the data shows no source.
+    - In Seaglass, the Battle Frontier needs the S.S. Ticket from the Mossdeep NPC.
+    - Southern, Birth and Faraway Islands and Navel Rock need "a ticket from the Mossdeep NPC (which ticket: unknown)". The Lilycove sailor picks the island in code, so the data can't tie a ticket to an island.
+    - An earlier ruling of mine in this round marked all five event-only. That was wrong for Seaglass.
+  - **Game actions:**
+    - `give_item` reads the yes/no cursor before each A on the swap prompt.
+    - The PC, mart, item and fish tools catch bridge errors and back out with B, only on known screens.
+    - `press_buttons` refuses the soft-reset combo and caps hold length.
+    - `field_learn_move` refuses an HM before any press.
+    - `walk_to` stops with a reason on a current, and `travel_to` names the closed gate.
+  - **ROM setup:**
+    - Elite Four maps sort numerically.
+    - The trainer walk skips empty entries.
+    - Hard-coded offsets are marked as priors.
+    - A failed species anchor check keeps the old file and exits non-zero.
+    - A bad map pointer skips that map.
+    - The sprite TM range comes from the item data.
+    - The Mega Ring is no longer an evolution item.
+  - **Scripts:** `stop.sh` kills only the mGBA this project started. `.gitignore` covers more patch and archive forms and `roms/*/rom/`.
+  - **Lean:** dead code is deleted and duplicate helpers are merged (`_in_rom`, `_addr`, the text decoders 3 → 2, one `back_to_overworld`), with behaviour unchanged.
+- **Cost if wrong / revisit when:** a false badge can still get through if the bad read repeats across calls. Not seen live: Struggle, the pid-based stop, the island trips, the HM guard's cursor assumption.
+- **Refs:** pipeline/nuzlocke/engine.py, lookups.py; pipeline/battle/actor.py, catch.py, preview.py; pipeline/calc/service.py; pipeline/run/ask.py; pipeline/exec/items.py, pc.py, mart.py, travel.py; pipeline/world/reach.py; pipeline/rom/extract/; pipeline/launch/launch.py; .gitignore
