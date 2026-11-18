@@ -22,7 +22,7 @@ import json
 import re
 
 from pipeline import paths
-from pipeline.exec.menus import MenuDriver, MenuError
+from pipeline.exec.menus import BRIDGE_ERRORS, MenuDriver, MenuError
 from pipeline.exec.result import goal_result
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.discover.mart import parse_buy_prompt, parse_sell_prompt
@@ -30,7 +30,6 @@ from pipeline.rom.discover.mart import parse_buy_prompt, parse_sell_prompt
 MAX_QTY = 99
 GOAL_BACK = 14
 POLLS = 12
-STRUCT_ENTRY = 4
 
 
 class MartDriver(MenuDriver):
@@ -72,13 +71,6 @@ class MartDriver(MenuDriver):
     def text(self) -> str:
         """The shop's message (gStringVar4) with its case kept, whitespace collapsed."""
         return " ".join(decode_text(self.c.read(self._addr("gStringVar4"), 0xC0)).split())
-
-    def yes_no(self) -> bool:
-        sn = self._snap()
-        return bool(sn.window_open and sn.menu["max"] - sn.menu["min"] == 1 and sn.window_height == 4)
-
-    def sel_cursor(self) -> int:
-        return self.c.read(self._addr("sMenu") + 2, 1)[0]
 
     def clerk_entries(self) -> list[str]:
         import struct
@@ -140,24 +132,10 @@ class MartDriver(MenuDriver):
             raise MenuError("menu_desync", f"{what}: the YES/NO cursor is not on YES")
         self.tap("A", 60)
 
-    def back_to_overworld(self) -> bool:
-        waited = 0
-        for i in range(GOAL_BACK + 40):
-            self.c.advance(30)
-            sc = self.mart_screen()
-            if sc == "overworld":
-                self.c.advance(30)
-                if self.mart_screen() == "overworld":
-                    return True
-            elif sc == "other":
-                waited += 1
-                if waited > 40:
-                    return False
-            elif i < GOAL_BACK:
-                self.tap("B", 80)
-            else:
-                return False
-        return False
+    BACK_LIMIT, BACK_FRAMES = GOAL_BACK, 80      # back_to_overworld (MenuDriver) on the shop screens
+
+    def back_screen(self) -> str:
+        return self.mart_screen()
 
 
 class MartMixin:
@@ -261,6 +239,9 @@ class MartMixin:
             back = d.back_to_overworld() if d.presses > presses0 else True
             status = "failed" if e.reason in ("not_discovered", "not_sold_here", "entry_not_found", "not_in_overworld", "quantity_unavailable") else "interrupted"
             return res(status, e.reason, self._state(), e.hint + ("" if back else " (could not close the shop with B: close it by hand)"))
+        except BRIDGE_ERRORS as e:
+            st, hint = d.after_bridge_error(e, d.presses > presses0, self._state)
+            return res("interrupted", "bridge_error", st, hint)
 
     def _have(self, rec: dict) -> int:
         rows = self._read_bag().get(rec.get("pocket"))

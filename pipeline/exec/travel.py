@@ -341,7 +341,7 @@ class TravelMixin:
         return None
 
     # -- the tool
-    def travel_to(self, target, avoid_grass: bool = True, max_legs: int = 50, plan_only: bool = False) -> dict:
+    def travel_to(self, target, avoid_grass: bool = True, max_legs: int = 50) -> dict:
         goal = {"type": "travel_to", "target": target, "avoid_grass": avoid_grass}
         legs: list[dict] = []
         total = {"steps": 0}
@@ -385,9 +385,6 @@ class TravelMixin:
                 return res("failed", "not_on_graph", hint="the player's tile belongs to no walkable region")
             if here in goal_nodes or (tile is None and reached(s)):
                 if tile is not None and (s.x, s.y) != tile:
-                    if plan_only:
-                        legs.append({"kind": "walk", "map": f"{s.map_group}.{s.map_num}", "at": list(tile)})
-                        return res("done", "plan_only", hint=f"{len(legs)} leg(s); nothing pressed")
                     r = self.walk_to(*tile, avoid_grass=avoid_grass, swim=nav.nodes[here]["kind"] == "water")
                     total["steps"] += r.get("steps", 0)
                     legs.append({"kind": "walk", "map": f"{s.map_group}.{s.map_num}", "at": list(tile),
@@ -395,13 +392,10 @@ class TravelMixin:
                     if r["status"] != "done":
                         return res(r["status"], r["reason"], self._state(), r.get("hint"))
                     s = self._state()
-                return res("done", "plan_only" if plan_only and not legs else "reached", s,
-                           "already there" if not legs else None)
+                return res("done", "reached", s, "already there" if not legs else None)
             plan = nav.plan(here, goal_nodes, gates)
             if plan.get("no_path"):
                 return res("failed", "no_path", hint=plan["reason"], closed=plan["closed"])
-            if plan_only:
-                return self._plan_only(res, nav, here, plan, s, world, avoid_grass, legs, grass)
             edge = plan["edges"][0]
             for e in plan["edges"][1:]:        # one tile per current node: ride the whole run in one walk
                 if edge["gate"] != "current" or e["gate"] != "current" or e["map"] != edge["map"]:
@@ -426,18 +420,6 @@ class TravelMixin:
                 return res("interrupted", s.mode if s.mode in ("battle", "dialogue") else "script_lock", s)
             world = self.world_cache.get(self.client, self.profile, self.rom, s)
         return res("interrupted", "leg_budget", hint="call travel_to again to continue")
-
-    def _plan_only(self, res, nav, here, plan, s, world, avoid_grass, legs, grass):
-        for i, e in enumerate(plan["edges"], 1):
-            leg = _label(e) | {"leg": i}
-            leg["from_kind"] = nav.nodes[e["from"]]["kind"]
-            legs.append(leg)
-        first = plan["edges"][0] if plan["edges"] else None
-        if first is not None and first["map"] == f"{s.map_group}.{s.map_num}":
-            n = self._grass_tiles(world, s, tuple(first["at"]), avoid_grass)
-            if n:
-                grass["needed_legs"].append(1)
-        return res("done", "plan_only", hint=f"{len(legs)} leg(s), cost {plan['cost']:.1f}; nothing pressed")
 
     def _grass_tiles(self, world, s, goal, avoid_grass) -> int:
         from pipeline.exec.executor import _path_positions

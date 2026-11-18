@@ -29,7 +29,6 @@ PRODUCES = ("mode:mart_list", "symbol:sMartInfo.itemList", "layout:Mart")
 NEEDS = ("gMain", "sMenu", "gWindows", "sLockFieldControls", "gStringVar4", "gBagPosition")
 MENU = ("BUY", "SELL", "QUIT")
 MAX_LIST = 60
-QTY_RE = re.compile(r"how many")
 BUY_RE = re.compile(r"^(.+?)\? and you wanted (\d+)\?.*?will be\D*([\d,]+)")
 SELL_RE = re.compile(r"pay\D*([\d,]+)")
 
@@ -55,12 +54,6 @@ def parse_sell_prompt(text: str) -> int | None:
     """The total offered from "I can pay ¥50. Would that be okay?" """
     m = SELL_RE.search(flat(text))
     return money(m.group(1)) if m else None
-
-
-def item_of_prompt(text: str) -> str | None:
-    """The item named at the start of "<Item>? Certainly. How many would you like?" (case kept)."""
-    first = text.replace("\n", " ").split("?")[0].strip()
-    return first or None
 
 
 def find_item_list(ewram: bytes, data: bytes, items: dict) -> list[tuple[int, int, list[int]]]:

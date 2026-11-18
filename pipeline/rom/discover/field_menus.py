@@ -45,7 +45,6 @@ WINDOW_BYTES, WINDOW_COUNT = 12, 32
 ENTER_POLLS = 12
 BACK_PRESSES = 5
 TURN_SAMPLES = 14
-FACING = {"down": 1, "up": 2, "left": 3, "right": 4}
 FACING_KEY = {1: "Down", 2: "Up", 3: "Left", 4: "Right"}
 PLAYER_FLAG = 1 << 16
 FLAG_ON_FOOT, FLAG_CONTROLLABLE = 0x01, 0x20
@@ -139,15 +138,22 @@ def _literal_refs(data: bytes, value: int) -> bool:
     return False
 
 
+def referenced_table_bases(data: bytes, text: str) -> list[int]:
+    """table_bases of ``text`` that the code refers to by a literal (ROM-only: the same for a whole session)."""
+    return [b for b in table_bases(data, text) if _literal_refs(data, b)]
+
+
 def find_action_lists(ewram: bytes, data: bytes, n: int, required: tuple[str, ...], *,
-                      last: str | None = None, static: bool = False,
-                      count_after: bool = False) -> list[tuple[int, int, list[str]]]:
+                      last: str | None = None, static: bool = False, count_after: bool = False,
+                      bases: list[int] | None = None) -> list[tuple[int, int, list[str]]]:
     """``(address, table base, texts)`` for EWRAM runs of ``n`` distinct action ids that index a
     ROM ``{text, func}`` table (a table the code refers to by a literal) and decode to texts that
     contain every ``required`` one, end with ``last`` if given, and are not part of an ascending
     counter table. With ``static`` the list's own address must be a code literal too (a
-    standalone array, not a struct member): this pins the first entry of the list."""
-    bases = [b for b in table_bases(data, required[0]) if _literal_refs(data, b)]
+    standalone array, not a struct member): this pins the first entry of the list. ``bases``: the
+    referenced_table_bases of ``required[0]``, when the caller cached them."""
+    if bases is None:
+        bases = referenced_table_bases(data, required[0])
     out: list[tuple[int, int, list[str]]] = []
     if n < 2 or not bases:
         return out

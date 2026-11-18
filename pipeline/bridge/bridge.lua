@@ -4,7 +4,7 @@
 -- Request : {"id":1,"cmd":"ping","args":{}}  or  {"id":1,"batch":[{"cmd":..,"args":..},..]}
 -- Response: {"id":1,"ok":true,"result":..}   or  {"id":1,"ok":false,"error":"..","index":i}
 --
--- Deferred commands (press, advance, run_until) answer when finished. Only one
+-- Deferred commands (press, advance) answer when finished. Only one
 -- runs at a time; every later request queues in arrival order behind it. A job
 -- is never restarted or dropped: another client's request or disconnect (even one
 -- that happens while a reply is sent) leaves it running.
@@ -62,12 +62,6 @@ local function from_hex(h)
         error("hex must be an even-length hex string")
     end
     return (h:gsub("..", function(x) return string.char(tonumber(x, 16)) end))
-end
-
-local function read_watch(w)
-    if w.size == 1 then return emu:read8(w.addr)
-    elseif w.size == 2 then return emu:read16(w.addr)
-    else return emu:read32(w.addr) end
 end
 
 -- ---------------------------------------------------------------------------
@@ -168,35 +162,6 @@ function DEFERRED.advance(a)
             count = count + 1
             local f = emu:currentFrame()
             if count >= n and f >= target then return true, { frame = f } end
-            return false
-        end,
-    }
-end
-
-function DEFERRED.run_until(a)
-    local w = a.watch or {}
-    local watch = { addr = int(w.addr, "addr"), size = int(w.size or 1, "size"), op = w.op }
-    if watch.size ~= 1 and watch.size ~= 2 and watch.size ~= 4 then error("size must be 1, 2 or 4") end
-    if watch.op ~= "changed" and watch.op ~= "eq" and watch.op ~= "ne" then
-        error("op must be changed, eq or ne")
-    end
-    local want = watch.op ~= "changed" and int(w.value, "value") or nil
-    local max_frames = int(a.max_frames, "max_frames")
-    local initial = read_watch(watch)
-    local frames = 0
-    local function check(v)
-        if watch.op == "changed" then return v ~= initial
-        elseif watch.op == "eq" then return v == want
-        else return v ~= want end
-    end
-    if check(initial) then return true, { met = true, frames = 0, value = initial } end
-    if max_frames <= 0 then return true, { met = false, frames = 0, value = initial } end
-    return false, nil, {
-        tick = function()
-            frames = frames + 1
-            local v = read_watch(watch)
-            if check(v) then return true, { met = true, frames = frames, value = v } end
-            if frames >= max_frames then return true, { met = false, frames = frames, value = v } end
             return false
         end,
     }

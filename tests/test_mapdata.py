@@ -5,10 +5,15 @@ import pytest
 
 from pipeline.paths import REPO
 from pipeline.world import behaviors as mb
-from pipeline.world.mapdata import (MapData, decode_map_header, map_header_from_groups)
+from pipeline.world.mapdata import MAP_HEADER_SIZE, MapData, decode_map_header
 from pipeline.world.rom_image import RomError, RomImage
 
 BASE = 0x08000000
+
+
+def map_header_from_groups(rom, groups_addr: int, group: int, num: int) -> bytes:
+    """gMapGroups is an array of pointers to arrays of MapHeader pointers."""
+    return rom.bytes_at(rom.u32(rom.u32(groups_addr + 4 * group) + 4 * num), MAP_HEADER_SIZE)
 
 
 def build_rom():

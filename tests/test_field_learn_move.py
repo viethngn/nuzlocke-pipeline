@@ -2,6 +2,7 @@
 from types import SimpleNamespace as NS
 
 from pipeline.exec.items import ItemsMixin
+from pipeline.exec.menus import MenuDriver
 
 
 class Drv:
@@ -10,6 +11,8 @@ class Drv:
     def __init__(self, ex, texts):
         self.ex, self.texts, self.presses, self.log = ex, list(texts), 0, []
         self.c = NS(read=lambda a, n: bytes([0]), advance=lambda n: None)
+
+    yes_no, sel_cursor = MenuDriver.yes_no, MenuDriver.sel_cursor
 
     def _snap(self):
         return NS(cb2=1)
@@ -46,6 +49,7 @@ class Ex(ItemsMixin):
         self.party = [NS(personality=11, moves=[1, 2, 3, 4]), NS(personality=22, moves=[1, 2, 3, 4])]
         self.profile = NS(mode_signatures={"move_forget": 1}, symbols={"gMoveForgetCursor": 1})
         self._menus_cache = Drv(self, texts)
+        self._items_cache = {682: {"id": 682, "name": "Hm01", "tm_move": 15}, 600: {"id": 600, "name": "Tm19", "tm_move": 2}}
 
     def _state(self):
         return NS(party=self.party, summary=lambda: {})
@@ -101,3 +105,17 @@ def test_skip_from_the_forget_screen_backs_out_to_the_overworld():
         ex._menus_cache = OnForgetDrv(ex, closes_after)
         r = ex.field_learn_move(None)
         assert r["status"] == "done" and r["reason"] == "skipped" and ex._menus_cache.log == log
+
+
+def test_hm_slot_refused_before_any_press():
+    """The learner is the party slot the item was used on (gPartyMenu.slotId = the party cursor byte, here slot 2): its
+    move in the chosen slot is Cut, an HM, so forget_refused comes back before anything is pressed."""
+    ex = Ex(["1, 2 and... poof!"])
+    ex.profile.symbols["gPartyMenuCursor"] = NS(addr=0)
+    ex._menus_cache.c = NS(read=lambda a, n: bytes([1]), advance=lambda n: None)
+    ex.party[1].moves = [1, 15, 3, 4]
+    r = ex.field_learn_move(1)
+    assert r["status"] == "failed" and r["reason"] == "forget_refused" and ex._menus_cache.log == []
+    assert "HM" in r["hint"] and "learn_move(None)" in r["hint"]
+    ex.party[1].moves = [1, 2, 3, 4]
+    assert ex.field_learn_move(1)["status"] == "done"            # a TM move in that slot: forgotten as usual

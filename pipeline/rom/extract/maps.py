@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.profile import Profile
-from pipeline.rom.tables import _display, _string_offsets, _valid_name
+from pipeline.rom.tables import _addr, _display, _string_offsets, _valid_name
 from pipeline.world.mapdata import MAP_HEADER_SIZE
 from pipeline.world.rom_image import ROM_BASE, RomImage
 
@@ -21,27 +21,23 @@ REGION_ENTRY_SIZE = 8
 NAME_MAX = 40
 
 
-def _in_rom(rom: RomImage, p: int) -> bool:
-    return ROM_BASE <= p < ROM_BASE + len(rom)
-
-
 def _valid_header(rom: RomImage, ptr: int) -> bool:
-    if not _in_rom(rom, ptr) or ptr + MAP_HEADER_SIZE > ROM_BASE + len(rom) or ptr % 4:
+    if not rom.contains(ptr, MAP_HEADER_SIZE) or ptr % 4:
         return False
     h = rom.bytes_at(ptr, MAP_HEADER_SIZE)
     layout, events = struct.unpack_from("<II", h, 0)
-    if not _in_rom(rom, layout) or layout + 8 > ROM_BASE + len(rom):
+    if not rom.contains(layout, 8):
         return False
     w, hh = struct.unpack("<ii", rom.bytes_at(layout, 8))
     if not (1 <= w <= 1024 and 1 <= hh <= 1024):
         return False
-    return events == 0 or _in_rom(rom, events)
+    return events == 0 or rom.contains(events)
 
 
 def _group_len(rom: RomImage, ptr: int, limit: int) -> int:
     """Number of valid header pointers in the array at `ptr`, reading at most up to `limit`."""
     n = 0
-    while ptr + 4 * n + 4 <= limit and _in_rom(rom, ptr + 4 * n) \
+    while ptr + 4 * n + 4 <= limit and rom.contains(ptr + 4 * n) \
             and _valid_header(rom, rom.u32(ptr + 4 * n)):
         n += 1
     return n
@@ -98,7 +94,7 @@ def find_region_map_names(rom: RomImage) -> dict | None:
     data = rom.bytes_at(ROM_BASE, len(rom))
 
     def name_at(ptr: int, allow_empty: bool = False) -> str | None:
-        if not _in_rom(rom, ptr):
+        if not rom.contains(ptr):
             return None
         b = rom.bytes_at(ptr, min(NAME_MAX, ROM_BASE + len(rom) - ptr))
         if allow_empty and b[:1] == b"\xff":
@@ -157,10 +153,6 @@ class MapInfo:
     mapsec_name: str
     events_ptr: int
     scripts_ptr: int
-
-
-def _addr(v) -> int:
-    return int(v, 0) if isinstance(v, str) else int(v)
 
 
 def list_maps(rom: RomImage, profile: Profile) -> list[MapInfo]:
