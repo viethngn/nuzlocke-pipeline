@@ -214,3 +214,10 @@ def test_pp_bonuses_decoded_and_max_pp(ex):
     m2.pp_bonuses = [3, 0, 0, 0]
     out = L.team(ex, None, NS(party=[m2]), None, tables=Tables())
     assert out["party"][0]["moves"][0]["max_pp"] == 35 * 8 // 5      # 56
+
+
+def test_status_name_shares_the_battle_decoder_and_knows_frostbite():
+    from pipeline.nuzlocke.lookups import status_name
+    assert status_name(1 << 12) == "frostbite"
+    assert [status_name(s) for s in (0, 3, 1 << 3, 1 << 4, 1 << 5, 1 << 6, (1 << 7) | (1 << 3) | (2 << 8))] == \
+        [None, "sleep", "poison", "burn", "freeze", "paralysis", "bad poison"]

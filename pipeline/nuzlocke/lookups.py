@@ -11,6 +11,7 @@ import difflib
 import json
 from pathlib import Path
 
+from pipeline.battle.state import decode_status
 from pipeline.nuzlocke.families import families as build_families
 from pipeline.nuzlocke.rules import Rules
 from pipeline.nuzlocke.rules import level_cap as _level_cap
@@ -617,13 +618,12 @@ NO_EMULATOR = {"error": "no emulator"}
 
 
 def status_name(status: int) -> str | None:
-    """Gen 3 STATUS1 bitfield: sleep is a 3-bit counter, the rest are single bits."""
-    if status & 7:
-        return "sleep"
-    for bit, name in ((0x80, "bad poison"), (0x08, "poison"), (0x10, "burn"), (0x20, "freeze"), (0x40, "paralysis")):
-        if status & bit:
-            return name
-    return None
+    """STATUS1 in words, decoded by the battle reader's one bit table (frostbite included)."""
+    return _STATUS_WORDS.get(decode_status(status)["name"])
+
+
+_STATUS_WORDS = {"slp": "sleep", "tox": "bad poison", "psn": "poison", "brn": "burn", "frz": "freeze",
+                 "par": "paralysis", "frb": "frostbite"}
 
 
 def _stages(d: dict) -> str:
