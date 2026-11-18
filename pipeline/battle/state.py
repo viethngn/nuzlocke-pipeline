@@ -164,8 +164,9 @@ def read_battle(c: EmuClient, p: Profile, tables: RomTables,
                 *, was_in_battle: bool = False) -> BattleState | None:
     """Current battle state, or None outside battle. The phase, cursors and text come from `screen.read_screen`.
 
-    After a battle the game returns to the overworld callback: with `was_in_battle=True` that still yields the
-    (stale) battlers, otherwise None.
+    After a battle the game returns to the overworld callback: with `was_in_battle=True` that yields the stale
+    battlers on vanilla pokeemerald only. Expansion 1.9.3 sets every `gBattleMons[i].species` to SPECIES_NONE in
+    `HandleEndTurn_FinishBattle` (D-138), so there the overworld read is always None.
     """
     gmain = require(p, "gMain")
     bm = require(p, "gBattleMons")
