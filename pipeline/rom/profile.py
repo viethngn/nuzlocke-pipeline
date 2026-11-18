@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -97,14 +98,19 @@ def from_dict(d: dict) -> Profile:
 
 def _write(p: Profile, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(to_dict(p), indent=2) + "\n")
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(to_dict(p), indent=2) + "\n")
+    os.replace(tmp, path)  # a kill mid-write leaves the old profile intact
 
 
 def load_profile(rom_id: str) -> Profile:
     path = rom_dir(rom_id) / "profile.json"
     if not path.exists():
         raise ProfileError(f"no profile for {rom_id} at {path}")
-    return from_dict(json.loads(path.read_text()))
+    try:
+        return from_dict(json.loads(path.read_text()))
+    except (ValueError, KeyError, TypeError) as e:
+        raise ProfileError(f"{path} is corrupt or incomplete ({type(e).__name__}: {e})") from e
 
 
 def save_profile(p: Profile) -> None:

@@ -164,6 +164,10 @@ PENDING_NOTES = {
 }
 
 
+def _confirmed(entry) -> bool:
+    return isinstance(entry, dict) and entry.get("named_by") == "contents"
+
+
 def merge_profile(existing: Profile | None, new: Profile, keep_verified: bool = False) -> Profile:
     """Existing profile plus what this run found. New-side values win for keys on both sides;
     every field discovery does not produce (rom_tables, hack_features, mechanics...) is kept."""
@@ -173,6 +177,24 @@ def merge_profile(existing: Profile | None, new: Profile, keep_verified: bool = 
     def both(a: dict, b: dict) -> dict:
         return {**a, **b}
 
+    def layouts_both(a: dict, b: dict) -> dict:
+        """One level deeper than `both`: a re-run of bag/storage keeps sub-fields it did not find, and a
+        pocket confirmed by contents is never replaced by one that is not."""
+        out = dict(a)
+        for name, nv in b.items():
+            ov = a.get(name)
+            if not (isinstance(ov, dict) and isinstance(nv, dict)):
+                out[name] = nv
+                continue
+            merged = {**ov, **nv}
+            for k, n_sub in nv.items():
+                o_sub = ov.get(k)
+                if isinstance(o_sub, dict) and isinstance(n_sub, dict):  # e.g. Bag.pockets: pocket -> entry
+                    merged[k] = {**o_sub, **{p: (o_sub[p] if p in o_sub and _confirmed(o_sub[p]) and not _confirmed(e)
+                                                 else e) for p, e in n_sub.items()}}
+            out[name] = merged
+        return out
+
     return Profile(
         rom_id=new.rom_id, sha1=new.sha1, base=new.base, layout=new.layout,
         symbols=both(existing.symbols, new.symbols),
@@ -180,7 +202,7 @@ def merge_profile(existing: Profile | None, new: Profile, keep_verified: bool = 
         fingerprint=new.fingerprint,
         hack_features=both(existing.hack_features, new.hack_features),
         rom_tables=both(existing.rom_tables, new.rom_tables),
-        layouts=both(existing.layouts, new.layouts),
+        layouts=layouts_both(existing.layouts, new.layouts),
         battle_signatures=both(existing.battle_signatures, new.battle_signatures),
         mechanics=both(existing.mechanics, new.mechanics),
         verified=existing.verified if keep_verified else False,
