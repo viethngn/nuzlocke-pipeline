@@ -59,3 +59,10 @@ def test_unknown_text_stops_with_nothing_more_pressed():
     ex = Ex(["something odd"])
     r = ex.field_learn_move(0)
     assert r["reason"] == "unexpected_text" and ex._menus_cache.log == ["A"]
+
+
+def test_stale_forget_question_gets_no_a():
+    """The forget screen's own "Which move should be forgotten?" contains "forgot": it must stop, not press A."""
+    ex = Ex(["which move should be forgotten?"])
+    r = ex.field_learn_move(0)
+    assert r["reason"] == "unexpected_text" and ex._menus_cache.log == ["A"]
