@@ -396,7 +396,8 @@ class RulesEngine:
         return hits[0] if len(hits) == 1 else None
 
     def _is_dead(self, m) -> bool:
-        return self.ledger.key(m) in self.ledger.dead or getattr(m, "hp", 1) <= 0
+        hp = getattr(m, "hp", 1)          # a boxed Pokemon of an unknown species has HP None: not a death
+        return self.ledger.key(m) in self.ledger.dead or (hp is not None and hp <= 0)
 
     def _pc_check(self, tool, args, state) -> str | None:
         """The PC's Nuzlocke rules, before any press. Anything the executor refuses on its own (bad slot, bad box,
@@ -469,7 +470,7 @@ class RulesEngine:
                 return BOX_UNREAD
             if b == g:
                 return f"rule_blocked: nothing leaves the graveyard box ({gname}): {self._name(m)} stays buried"
-            if led.key(m) in led.dead:
+            if self._is_dead(m):
                 return f"rule_blocked: {self._name(m)} is dead; a fallen Pokémon is not withdrawn"
             if tool == "unbench":
                 cap = self.cap(self._badges(state))
@@ -492,7 +493,7 @@ class RulesEngine:
             return BOX_UNREAD
         if fb == g:
             return f"rule_blocked: nothing leaves the graveyard box ({gname}): {self._name(m)} stays buried"
-        dead = led.key(m) in led.dead
+        dead = self._is_dead(m)
         if tb == g and not dead:
             return f"rule_blocked: {gname} is the graveyard box and takes the dead only; {self._name(m)} is alive"
         if dead and tb != g:
