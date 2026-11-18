@@ -22,7 +22,7 @@ def test_every_requirement_missing_or_not_has_a_producer_or_command():
     for req, opt in doctor.TOOL_NEEDS.values():
         for k in req + opt:
             kind = k.split(":")[0]
-            assert kind in ("extracted", "table") or k in doctor.PRODUCERS, k
+            assert kind in ("extracted", "table") or k in doctor.PRODUCERS or k in doctor.NO_STEP, k
 
 
 def test_report_json_and_exit_code(capsys):
@@ -68,3 +68,37 @@ def test_catch_needs_what_bag_discovered_checks():
     needs = set(doctor.TOOL_NEEDS["catch"][0])
     assert {f"symbol:{s}" for s in BAG_SYMBOLS} <= needs
     assert "symbol:gBagPosition.cursor" not in needs
+
+
+def _diag_with(monkeypatch, tools, drop_symbols=(), drop_battle_sigs=()):
+    from pipeline.rom.profile import load_profile
+    p = load_profile(ROM)
+    for s in drop_symbols:
+        p.symbols.pop(s, None)
+    for s in drop_battle_sigs:
+        p.battle_signatures.pop(s, None)
+    monkeypatch.setattr(doctor, "load_profile", lambda _id: p)
+    has = doctor._has
+    monkeypatch.setattr(doctor, "_has", lambda prof, key, rom_id: key.startswith("extracted:") or has(prof, key, rom_id))
+    return {t["tool"]: t for t in doctor.diagnose(ROM, tools)["tools"]}
+
+
+def test_fish_needs_gTextPrinters_find_encounter_only_optionally(monkeypatch):
+    by = _diag_with(monkeypatch, ["fish", "find_encounter"])
+    assert by["fish"]["status"] == "ready" and by["find_encounter"]["status"] == "ready"
+    by = _diag_with(monkeypatch, ["fish", "find_encounter"], drop_symbols=["gTextPrinters"])
+    assert by["fish"]["status"] == "missing" and by["fish"]["missing"] == ["symbol:gTextPrinters"]
+    assert by["find_encounter"]["status"] == "ready"
+    assert "symbol:gTextPrinters" in by["find_encounter"]["missing_optional"]
+    out = doctor.render({"rom_id": ROM, "tools": [by["fish"]], "unverified": [], "steps_to_run": []})
+    assert "MISSING fish" in out and "needs symbol:gTextPrinters" in out
+
+
+def test_learn_move_needs_the_yes_no_signature(monkeypatch):
+    by = _diag_with(monkeypatch, ["learn_move"], drop_battle_sigs=["yes_no"])
+    assert by["learn_move"]["status"] == "missing" and "battle_sig:yes_no" in by["learn_move"]["missing"]
+
+
+def test_battle_turn_switch_needs_come_from_the_switch_driver():
+    from pipeline.battle.switch import NEEDS_SYMBOLS
+    assert {f"symbol:{s}" for s in NEEDS_SYMBOLS} <= set(doctor.TOOL_NEEDS["battle_turn"][1])
