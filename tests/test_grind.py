@@ -18,7 +18,7 @@ class Sim(GrindMixin):
     def __init__(self, party, gain=100, foe_level=3, trainer_hint=False, species=SPECIES, hurt_per_battle=0):
         self.party, self.gain, self.foe_level, self.trainer_hint = party, gain, foe_level, trainer_hint
         self.hurt = hurt_per_battle
-        self._grind_species = species
+        self._species_cache = species
         self.calls, self.enemy, self.hits = [], None, 0
         self.profile = NS(rom_id="t")
         self.client = None

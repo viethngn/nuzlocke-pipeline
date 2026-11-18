@@ -304,12 +304,10 @@ class PcDriver(MenuDriver):
 
 
 class PcMixin:
-    """Expects Executor's client, profile, rom, world_cache, _state(), travel_to, interact, walk_to, _nav and
-    _nurse_spot (the stand-in-front-of-it spot works for any tile); the PC has its own driver."""
+    """Expects Executor's client, profile, rom, world_cache, _state(), travel_to, interact, walk_to, _nav,
+    _species (GrindMixin) and _nurse_spot (the stand-in-front-of-it spot works for any tile); the PC has its own driver."""
 
     _pc_driver_cache: PcDriver | None = None
-    _species_cache: dict | None = None
-
     @property
     def pc_driver(self) -> PcDriver:
         if self._pc_driver_cache is None:
@@ -317,16 +315,9 @@ class PcMixin:
         return self._pc_driver_cache
 
     def _read_pc(self) -> dict:
-        from pipeline import paths
         from pipeline.state.storage import read_storage
 
-        if self._species_cache is None:
-            import json
-            try:
-                self._species_cache = json.loads((paths.rom_dir(self.profile.rom_id) / "extracted" / "species.json").read_text())
-            except (OSError, ValueError):
-                self._species_cache = {}
-        return read_storage(self.client, self.profile, self._species_cache)
+        return read_storage(self.client, self.profile, self._species())
 
     # -- helpers ---------------------------------------------------------------------------
     @staticmethod

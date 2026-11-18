@@ -261,7 +261,7 @@ def _label(leg: dict) -> dict:
 
 
 class TravelMixin:
-    """Expects Executor's client, profile, rom, world_cache, walk_to, interact, choose and _state."""
+    """Expects Executor's client, profile, rom, world_cache, walk_to, interact, choose, _state and _item_table (ItemsMixin)."""
 
     _travel_nav: Nav | None = None
     _region_cache: dict | None = None
@@ -300,7 +300,7 @@ class TravelMixin:
         """Badges and HM items right now. A pocket that can not be read makes the HM unknown (None)."""
         badges = set(state.badges) if state.badges is not None else None
         hm: dict[str, bool | None] = {}
-        items = self._extracted_items()
+        items = self._item_table()
         try:
             from pipeline.state.bag import pocket_flags, read_bag
 
@@ -316,15 +316,6 @@ class TravelMixin:
             if mv in HM_BADGE and str(it.get("name", "")).lower().startswith("hm"):
                 hm[mv] = (it["id"] in have) if known else None
         return GateView(badges, hm, state.flag)
-
-    def _extracted_items(self) -> dict:
-        from pipeline import paths
-
-        try:
-            raw = json.loads((paths.rom_dir(self.profile.rom_id) / "extracted" / "items.json").read_text())
-        except (OSError, ValueError):
-            return {}
-        return {int(k): v for k, v in raw.items()}
 
     # -- locating
     def _locate(self, state, world) -> str | None:

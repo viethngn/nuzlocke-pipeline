@@ -14,10 +14,9 @@ unexpected (a move-learn prompt, an evolution, a loss) with nothing answered.
 """
 from __future__ import annotations
 
-import json
-
 from pipeline import paths
 from pipeline.exec.result import goal_result
+from pipeline.nuzlocke.lookups import Extracted
 
 LOW_HP = 0.40
 DANGER_HP = 0.30
@@ -37,15 +36,13 @@ def exp_estimate(base_yield: int, foe_level: int, my_level: int) -> int:
 class GrindMixin:
     """Expects Executor's _state(), find_encounter, battle_turn, battle_preview, profile."""
 
-    _grind_species: dict | None = None
+    _species_cache: dict | None = None
 
     def _species(self) -> dict:
-        if self._grind_species is None:
-            try:
-                self._grind_species = json.loads((paths.rom_dir(self.profile.rom_id) / "extracted" / "species.json").read_text())
-            except (OSError, ValueError):
-                self._grind_species = {}
-        return self._grind_species
+        """extracted/species.json as stored (str keys), {} when absent; also read by PcMixin._read_pc."""
+        if self._species_cache is None:
+            self._species_cache = Extracted(paths.rom_dir(self.profile.rom_id) / "extracted")._load("species") or {}
+        return self._species_cache
 
     @staticmethod
     def _frac(m) -> float:
