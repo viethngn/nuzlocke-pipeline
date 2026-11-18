@@ -306,9 +306,8 @@ def test_a_catch_without_a_name_is_noted_until_named(env):
     ev = {"id": "e9", "type": "catch", "data": {"personality": 7, "species": 1, "nickname": None, "level": 3, "encounter": "e8"}}
     eng.after("battle_turn", {}, {"status": "done"}, st(), st(), [ev], sink)
     assert any(c[1].get("note") == "nickname_missing" for c in sink.of("rule_note"))
-    assert 7 in eng.ledger.unnamed
     eng.ledger.apply({"id": "e10", "type": "nickname", "data": {"personality": 7, "name": "Pebble"}})
-    assert 7 not in eng.ledger.unnamed and "pebble" in {n.casefold() for n in eng.ledger.nicknames}
+    assert "pebble" in {n.casefold() for n in eng.ledger.nicknames}
 
 
 def test_guide_has_a_nicknames_topic():
