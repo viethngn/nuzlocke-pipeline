@@ -155,3 +155,25 @@ def test_line_separator_chars_are_not_unreadable(tmp_path):
     run(tmp_path, good())
     EventLog(tmp_path / "events.jsonl").append("narration", {"text": "a b\x85c"})
     assert "unreadable_event_line" not in kinds(check_log(tmp_path))
+
+
+def test_shedinja_copy_is_its_own_cast_member(tmp_path):
+    """Ninjask lives in the party; its Shedinja copy (same personality) fainted and died. Keyed apart only with species data."""
+    from pipeline.rom.evo_methods import EVO_LEVEL_SHEDINJA
+    run_dir = tmp_path / "roms" / "r" / "runs" / "x"
+    run_dir.mkdir(parents=True)
+    tgt = {"personality": 7, "species": 21, "nickname": "Husk"}
+    log = [ev(1, "gift", {"species": 20, "personality": 7, "nickname": "Bug", "level": 5}),
+           ev(2, "evolution", {"decision": "allow", "from": "Nincada", "to": "Ninjask", "to_species": 22,
+                               "personality": 7}, shot="shots/e000002.png"),
+           ev(3, "gift", {"species": 21, "personality": 7, "nickname": "Husk", "level": 20}),
+           ev(4, "faint", {"hit": HIT, "attacker": FOE, "target": tgt, "turn": 1, "personality": 7,
+                           "battle_kind": "wild", "unknown": []}, shot="shots/e000004.png"),
+           ev(5, "death", {"personality": 7, "species": 21, "cause": "x"}, shot="shots/e000005.png"),
+           ev(6, "record_error", {"tool": "battle_turn", "key": "event", "event": {}, "why": "x"}, segment=None)]
+    state = {"party": [{"species": 22, "nickname": "Bug"}], "last_event_id": "e000006"}
+    assert kinds(run(run_dir, log, state=state)) == ["cast_out_of_step"]  # no species data: today's result
+    ex = tmp_path / "roms" / "r" / "extracted"
+    ex.mkdir()
+    (ex / "species.json").write_text(json.dumps({"20": {"evolutions": [{"method": EVO_LEVEL_SHEDINJA, "target": 21}]}}))
+    assert run(run_dir, log, state=state) == []

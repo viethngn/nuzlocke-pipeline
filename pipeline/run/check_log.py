@@ -5,6 +5,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from pipeline.nuzlocke.engine import _load
+from pipeline.nuzlocke.families import shedinja_species
+from pipeline.nuzlocke.ledger import mon_key
 from pipeline.run.cast import build_cast
 
 PERSONALITY_TYPES = ("catch", "gift", "nickname", "level_up", "move_learned", "evolution", "ko", "faint")
@@ -36,7 +39,10 @@ def check_log(run_dir) -> list[dict]:
     def gap(kind, e, detail):
         gaps.append({"kind": kind, "event": e.get("id") if isinstance(e, dict) else e, "detail": detail})
 
+    # roms/<rom>/runs/<run>: the ROM's species data, as RulesEngine reads it; none -> no Shedinja keys (old behaviour)
+    shed = shedinja_species(_load(run_dir.parent.parent / "extracted" / "species.json") or {})
     deaths = [e for e in events if e["type"] == "death"]
+    dead_keys = {mon_key(x["data"].get("personality"), x["data"].get("species"), shed) for x in deaths} - {None}
     battle = None  # [start event, saw a faint, saw hits]
 
     def close():
@@ -70,9 +76,8 @@ def check_log(run_dir) -> list[dict]:
                     not hit.get("move") or (d.get("attacker") is None and not hit.get("attacker"))):
                 gap("moment_unattributed", e, f"{t} from a move (or an unknown cause) names no "
                                               f"{'move' if not hit.get('move') else 'attacker'}")
-        if t == "faint" and not any(x["data"].get("cause_event") == e["id"] or (
-                x["data"].get("personality") is not None and x["data"]["personality"] == d.get("personality"))
-                for x in deaths):
+        if t == "faint" and mon_key(d.get("personality"), (d.get("target") or {}).get("species"), shed) not in dead_keys \
+                and not any(x["data"].get("cause_event") == e["id"] for x in deaths):
             gap("faint_without_death", e, "no death event follows this faint")
         if t in SHOT_TYPES or e.get("shot") is not None or e.get("shot_error"):
             if e.get("shot_error"):
@@ -96,7 +101,7 @@ def check_log(run_dir) -> list[dict]:
             return gaps
         # shortcut: state.json holds no PC members and no personalities, so only the party is compared, by species+nickname
         party = [dict(m) for m in state.get("party") or [] if isinstance(m, dict)]
-        for k, m in build_cast(events, None)["members"].items():
+        for k, m in build_cast(events, None, shed=shed)["members"].items():
             if m["status"] != "party":
                 continue
             hit = next((p for p in party if p.get("species") == m["species"]
