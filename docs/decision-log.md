@@ -1424,3 +1424,38 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
     - `reach` runs whenever `story` runs.
 - **Cost if wrong / revisit when:** a party slot that stays unreadable for many calls also blocks a real white-out; the rule_note shows it. `LEARN_TEXTS` matching "forgot" also matches the stale "Which move should be forgotten?" page (see the re-review). Not yet seen live: the evolution learn-move stop and the post-forget text list.
 - **Refs:** pipeline/battle/actor.py, learn.py, hits.py; pipeline/nuzlocke/engine.py, rules.py, lookups.py; pipeline/run/events.py, recorder.py, cast.py; pipeline/exec/items.py; pipeline/mcp_server.py; pipeline/rom/discover/core.py, runner.py; pipeline/rom/profile.py
+
+### D-132 · 2026-11-18 · Second whole-repo audit: fixes for findings 1–18 and their review wave
+- **By:** user (asked for findings 1–18 fixed, on Opus agents), claude (rulings below)
+- **Scope:** general; rom:seaglass-3.0-b9f4d332 (values)
+- **Decision:**
+  - **Battle outcome:** an unreadable party slot never decides "lost" or "caught", in the actor (`_outcome`), in the recorder's late battle close and in the engine. Without deciding battle text, the outcome is `unknown` (`reason: outcome_unknown`, `unknown: ["outcome"]`). That closes the encounter and blocks nothing.
+  - **Damage calc:**
+    - Multi-hit moves show the sum of all hits. 2–5-hit moves count 3 hits, 5 with Skill Link and 4–5 with Loaded Dice (ability and item now reach the calc's Move).
+    - Entry hazards are never sent to the damage calc; they show only in the switch-in block.
+    - The player's EVs reach the preview.
+    - MOVE_EFFECT ids in this ROM: FREEZE = 4, FROSTBITE = 7. This supersedes the "FREEZE 7" in the M3 plan.
+  - **Learn-move:** `learn_move(None)` answers an open "Stop learning X?" with one A, gated on its text and the yes/no controller. An HM that can't be forgotten returns `forget_refused` with a working hint.
+  - **Rules and lookups:**
+    - Past the last badge, the boss segment and level cap advance by the run's own won battles against the league bosses, matched by the trainer text. Only evidence about those bosses moves or blocks the segment. Unknown gives an unknown cap, never a wrong boss.
+    - The badge count catches up from the latest readable state.
+    - `catch` with no encounter verdict judges the encounter at check time through the normal path. Trainer versus wild is decided first, an unknown method never opens a second encounter slot, and anything unreadable fails closed.
+    - The cast list resolves move ids to names and folds `tm_taught`.
+  - **Travel:**
+    - A surfer can get off the water only onto elevation-3 land, and 0/15 tiles keep them surfing.
+    - Elevation 0 sets the player's current elevation to 0; only 15 keeps the old one. The navigator now matches graph.py and the game. An earlier ruling of mine set this finding aside from memory and was wrong.
+    - Current tiles are one-way: each is its own graph node, joined by `current` edges, and travel rides a run of them in one walk.
+    - Surf and dismount edges exist only at player elevation 3. Land→water gates that would need Surf after an obstacle are closed in travel.
+    - travel locates the player on the ROM grid, the same one the graph was built from.
+  - **Bridge:** an in-flight job is never re-run. Only its own client's disconnect cancels it. A failed reply send no longer wipes the next client's job.
+  - **ROM setup:**
+    - Discovery steps `learn_move`, `naming_screen`, `pc_storage` and `mart` press only on live proof of the right screen (and facing the PC or clerk); otherwise they return `pending` with nothing pressed. A recorded signature is never replaced; a different live value is reported as a conflict.
+    - Evolution method names come from the vendored expansion 1.9.3 table, and EVO_NONE rows are dropped.
+    - Extract steps declare the files they write, so `nuz doctor` prints real commands.
+    - The reach fallback ignores a level estimate that has no evidence.
+- **Cost if wrong / revisit when:**
+  - Event-only islands (Battle Frontier, Southern Island, Faraway, Birth, Navel Rock) now show reach segment 5, because their ferry and ticket warps carry no gate in the data. They need an event-only tag.
+  - League boss matching assumes the "X would like to battle!" intro shows for the Elite Four and Champion. If it doesn't, the cap says unknown.
+  - Nothing here was run live: the surf, current and elevation rules, the discovery proofs, and the Lua guard (there is no Lua runtime on this machine).
+  - With `separate_fishing_surf: true`, grind and find_encounter still look up `<area>:unknown`. This is an old bug, and the setting is off by default.
+- **Refs:** pipeline/battle/actor.py, learn.py, preview.py; pipeline/calc/calc.mjs; pipeline/run/recorder.py, cast.py; pipeline/nuzlocke/engine.py, rules.py, lookups.py; pipeline/exec/navigator.py, travel.py, items.py; pipeline/world/graph.py, reach.py; pipeline/bridge/bridge.lua; pipeline/rom/discover/learn_move.py, naming_screen.py, pc_storage.py, mart.py; pipeline/rom/extract/evo_methods.py; pipeline/rom/doctor.py
