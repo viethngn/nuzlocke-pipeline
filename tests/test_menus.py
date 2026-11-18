@@ -458,3 +458,11 @@ def test_item_menu_entries_are_cached_and_re_verified_cheaply():
     assert d.context_entries() == ["USE", "GIVE", "TOSS", "CANCEL"] and len(scans) == 1
     g.ew[buf - EW:buf - EW + 4] = bytes((2, 0, 1, 3))
     assert d.context_entries() == ["GIVE", "USE", "TOSS", "CANCEL"] and len(scans) == 2
+
+
+def test_bag_to_reaches_an_item_late_in_a_full_pocket():
+    g = Game(bag={0: [1] * 80, 1: [3]})                 # the Seaglass Items pocket holds 80 slots
+    g.screen = "bag"
+    g.sync()
+    MenuDriver(g, make_profile(), make_rom()).bag_to(0, 70, "find item 70")
+    assert g.bcur == 70
