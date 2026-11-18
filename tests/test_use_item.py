@@ -60,6 +60,7 @@ class UseGame(Game):
         self.cfg = {}                                        # per-test behaviour switches
         self.btext = ""                                      # gDisplayedStringBattle (stale from a battle, or the scene's)
         self.fcur = 0                                        # gMoveForgetCursor
+        self.fq = None                                       # the party menu's own learn question: its stage
         self.sync()
 
     def sync(self):
@@ -67,7 +68,7 @@ class UseGame(Game):
         if not hasattr(self, "item"):
             return
         s = self.screen
-        cb2 = {"ctx": CB_BAG, "puse": CB_PARTY, "pp": CB_PARTY, "evo": CB_EVO, "forget": CB_FORGET}.get(s)
+        cb2 = {"ctx": CB_BAG, "puse": CB_PARTY, "pp": CB_PARTY, "yn": CB_PARTY, "evo": CB_EVO, "forget": CB_FORGET}.get(s)
         if cb2:
             struct.pack_into("<II", self.iw, tm.GMAIN - tm.IW, 0, cb2)
             self.iw[tm.LOCK - tm.IW] = 1
@@ -79,6 +80,10 @@ class UseGame(Game):
         elif s in ("puse", "evo"):
             self.ew[GWIN - EW + 12 * 8:GWIN - EW + 12 * 8 + 5] = bytes((2, 1, 17, 21, 2))
             self.ew[tm.SMENU - EW + 2:tm.SMENU - EW + 6] = bytes((0, 0, 1, 8))
+            self.ew[tm.PARTY_CUR - EW] = self.pcur
+        elif s == "yn":                                      # a YES/NO box over the party screen, cursor on YES
+            self.ew[GWIN - EW + 12 * 10:GWIN - EW + 12 * 10 + 5] = bytes((2, 21, 15, 6, 4))
+            self.ew[tm.SMENU - EW + 2:tm.SMENU - EW + 6] = bytes((0, 0, 1, 10))
             self.ew[tm.PARTY_CUR - EW] = self.pcur
         elif s == "pp":                                      # the move list: one entry per known move, 8 tiles high
             n = sum(1 for mv in self.party[self.pcur]["moves"] if mv)
@@ -133,6 +138,8 @@ class UseGame(Game):
         self.bcur = 0
 
     def on_puse(self, k):
+        if self.fq:
+            return self.field_learn(k)
         slots = list(range(len(self.party))) + [7]
         if k in ("Down", "Up"):
             self.pcur = slots[(slots.index(self.pcur) + (1 if k == "Down" else -1)) % len(slots)]
@@ -152,6 +159,11 @@ class UseGame(Game):
             elif it == "Rare Candy":
                 m["level"] += 1
                 self.msg = "grew to Lv. %d!" % m["level"]
+                if self.learn and self.cfg.get("field_q"):  # the party menu's question, at its YES/NO
+                    self.screen, self.fq = "yn", "q"
+                    self.msg = ("M0 wants to learn the move Ember. However, M0 already knows four moves. "
+                                "Should a move be deleted and replaced with Ember?")
+                    return
                 if self.learn:
                     self.msg = "M0 is trying to learn Ember. But M0 can't learn more than four moves. Delete a move to make room for Ember?"
                     return
@@ -171,6 +183,33 @@ class UseGame(Game):
                 self.screen = "pp"
                 return
             self.use_up()
+
+    def on_yn(self, k):
+        if self.fq == "q" and k == "A":
+            self.screen, self.msg, self.fq = "puse", "Which move should be forgotten?", "which"
+        elif self.fq == "q" and k == "B":
+            self.msg, self.fq = "Stop trying to teach Ember?", "stop"
+        elif self.fq == "stop" and k == "A":
+            self.screen, self.msg, self.fq = "puse", "M0 did not learn Ember.", "texts"
+        else:
+            self.bad.append(f"yn {k}")
+
+    def field_learn(self, k):
+        """The party menu after its learn question: A on "Which move...?" opens the forget screen; A or B turns the
+        result pages; the last one tries the next move, then the evolution (party_menu.c PartyMenuTryEvolution)."""
+        if self.fq == "which" and k == "A":
+            self.screen, self.fcur = "forget", 0
+        elif self.fq == "texts" and k in ("A", "B"):
+            nxt = {"poof": "M0 forgot Tackle.", "forgot": "And... M0 learned Fire Punch!"}
+            self.msg = next((v for w, v in nxt.items() if w in self.msg.lower()), None)
+            if self.msg is None:
+                self.fq = None
+                if self.cfg.get("candy_evo"):
+                    self.screen, self.evo_t, self.evo_species, self.msg = "evo", 0, 256, "M0 is evolving!"
+                else:
+                    self.screen, self.msg = "bag", ""
+        else:
+            self.bad.append(f"party {k} at {self.fq}")
 
     def on_pp(self, k):
         if k == "A":
@@ -225,7 +264,10 @@ class UseGame(Game):
             self.cancelled = True
 
     def on_forget(self, k):                                  # the forget-move screen: 4 moves + the new one
-        if k in ("Down", "Up"):
+        if self.fq and k == "A" and self.fcur < 4:           # the party menu's: back to it with the result pages
+            self.party[self.pcur]["moves"][self.fcur] = 7
+            self.screen, self.msg, self.fq = "puse", "1, 2, and... ... ... Poof!", "texts"
+        elif k in ("Down", "Up"):
             self.fcur = max(0, min(4, self.fcur + (1 if k == "Down" else -1)))
         elif k == "A" and self.fcur < 4:
             self.party[self.pcur]["moves"][self.fcur] = 52
@@ -448,6 +490,46 @@ def test_evolution_that_learns_into_a_free_slot_passes_the_learned_page():
     g.cfg["evo_learned"] = True
     r = make_exec(g).use_item("Fire Stone", 1)
     assert r["status"] == "done" and g.party[0]["moves"][1] == 52 and keys(g, "evo") == ["A", "A"] and g.bad == []
+
+
+def candy_evo_game(evo_learn=False):
+    # a Rare Candy on a Pokémon that knows four moves: the level-up move asks the party menu's question, and the same
+    # level evolves it once the learn is over (party_menu.c Task_TryLearningNextMove -> PartyMenuTryEvolution)
+    g = UseGame(bag={0: [102]})
+    g.party[0].update(moves=[33, 45, 10, 22], pp=[5, 5, 5, 5])
+    g.learn = True
+    g.cfg.update(field_q=True, candy_evo=True, evo_learn=evo_learn, answer=evo_learn)
+    return g
+
+
+def test_rare_candy_learn_then_evolution_is_played_and_logged(monkeypatch):
+    for forget, reason in ((0, "replaced"), (None, "skipped")):
+        g = candy_evo_game()
+        ex = make_exec(g)
+        assert ex.use_item("Rare Candy", 1)["reason"] == "learn_move"
+        r = _mcp(monkeypatch, g, ex).learn_move(forget, "x")
+        assert r["status"] == "done" and r["reason"] == reason, r
+        assert g.party[0]["species"] == 256 and g.screen == "over" and g.bad == [] and keys(g, "evo") == ["A"]
+        assert [e for e in r["new_events"] if e["type"] == "evolution"] == [
+            {"type": "evolution", "from": 255, "to": 256, "slot": 1, "personality": 0x1000}], r
+        assert g.party[0]["moves"] == ([7, 45, 10, 22] if forget == 0 else [33, 45, 10, 22])
+
+
+def test_rare_candy_learn_then_evolution_that_learns_hands_its_question_to_learn_move(monkeypatch):
+    seen = []
+    g = candy_evo_game(evo_learn=True)
+    monkeypatch.setattr(actor_mod, "move_learn_packet",
+                        lambda mon, mid, tb, rules=None, **kw: seen.append((mon.personality, mid)) or {"packet": "L"})
+    ex = make_exec(g)
+    ex.use_item("Rare Candy", 1)
+    mcp = _mcp(monkeypatch, g, ex)
+    r = mcp.learn_move(0, "Fire Punch over Tackle")
+    assert r["status"] == "interrupted" and r["reason"] == "evolution_learn_move", r
+    assert r["packet"] == {"packet": "L"} and r["move"] == "Ember" and seen == [(0x1000, 52)] and "learn_move" in r["hint"]
+    assert any(e["type"] == "evolution" and e["to"] == 256 for e in r["new_events"]) and g.bad == []
+    r2 = mcp.learn_move(3, "Ember over Vine Whip")
+    assert r2["status"] == "done" and r2["reason"] == "replaced", r2
+    assert g.party[0]["moves"] == [7, 45, 10, 52] and g.screen == "over" and g.bad == []
 
 
 def test_pp_item_needs_a_move_and_other_refusals():
