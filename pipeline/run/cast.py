@@ -29,8 +29,16 @@ def _sprites(sprites, species) -> dict:
             "icon": _first(s.get("icon"))}
 
 
-def build_cast(events: list[dict], sprites: dict | None, run: str | None = None) -> dict:
-    members: dict[str, dict] = {}
+def _status(ev_type, d) -> str:
+    """Where a new mon is: a catch carries `in_party` (False = sent to the PC, None = not readable); older logs
+    and gifts, which always land in the party, have no such key."""
+    if ev_type == "catch" and "in_party" in d:
+        return "party" if d["in_party"] else "benched" if d["in_party"] is False else "unknown"
+    return "party"
+
+
+def fold_cast(members: dict, events: list[dict], sprites: dict | None) -> dict:
+    """Apply `events` (in order) to `members` in place; folding the log in pieces equals folding it whole."""
 
     def new(ev, d) -> dict | None:
         k = _key(d.get("personality"))
@@ -42,7 +50,7 @@ def build_cast(events: list[dict], sprites: dict | None, run: str | None = None)
             "nature": NATURES[d["personality"] % 25], "gender": d.get("gender"), "shiny": d.get("shiny"),
             "met": {"area": ev.get("map_name") or d.get("area_id"), "level": d.get("level"), "ball": d.get("ball"),
                     "event": ev["id"]},
-            "status": "party", "level": d.get("level"), "moves": list(d.get("moves") or []), "kos": 0,
+            "status": _status(ev["type"], d), "level": d.get("level"), "moves": list(d.get("moves") or []), "kos": 0,
             "unknown": [*d.get("unknown", []), *(["ball"] if d.get("ball") is None else [])],
             "sprites": _sprites(sprites, sp), "moments": []}
         return m
@@ -119,16 +127,22 @@ def build_cast(events: list[dict], sprites: dict | None, run: str | None = None)
             m["status"] = "benched"
         elif t == "pc_withdraw" and m["status"] != "dead":
             m["status"] = "party"
+    return members
+
+
+def build_cast(events: list[dict], sprites: dict | None, run: str | None = None, members: dict | None = None) -> dict:
+    members = fold_cast({} if members is None else members, events, sprites)
     return {"run": run, "updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "members": members}
 
 
-def write_cast(run_dir, events: list[dict], sprites: dict | None) -> Path:
+def write_cast(run_dir, events: list[dict], sprites: dict | None, members: dict | None = None) -> Path:
+    """`members`: a fold kept by the caller; `events` are then only the ones it has not seen yet."""
     d = Path(run_dir)
     d.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=d, prefix=".cast-", suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(build_cast(events, sprites, d.name), f, indent=1, ensure_ascii=False)
+            json.dump(build_cast(events, sprites, d.name, members), f, indent=1, ensure_ascii=False)
             f.write("\n")
             f.flush()
             os.fsync(f.fileno())
