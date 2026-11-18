@@ -101,7 +101,9 @@ def test_engine_exception_adds_record_error(tmp_path):
 
 
 def test_state_json_nuzlocke_shape_and_over_cap(tmp_path):
-    rec, d, _ = make(tmp_path, [st(party=[mon(1, level=30)])] * 4)
+    s = st(party=[mon(1, level=30)])
+    s.badges = []                      # readable: zero badges (unreadable badges mean an unknown cap)
+    rec, d, _ = make(tmp_path, [s] * 4)
     rec.around("walk_to", {}, lambda: {"status": "done"})
     n = json.loads((d / "state.json").read_text())["nuzlocke"]
     assert set(n) == {"areas_used", "families_caught", "dead", "open_encounter", "run_over", "over_cap"}

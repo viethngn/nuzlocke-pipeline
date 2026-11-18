@@ -78,6 +78,8 @@ class Recorder:
         self._seeded_start = False             # the log already has a goal_start (its map is in _visited)
         self.last_state = None
         self._seen_id: str | None = None       # last event id this recorder's derived state covers
+        self._cast_members: dict | None = None  # the cast fold so far; None = fold from the whole log
+        self._cast_id: str | None = None       # last event id folded into _cast_members
         self._cast_dirty = False               # a cast-touching event was written since cast.json was last built
         self._sprites = None                   # sprites.json of the run's ROM, loaded once
         self._goals_since = 0                  # goal_end events since the last progress event
@@ -227,7 +229,6 @@ class Recorder:
         return out
 
     def _write_cast(self) -> None:
-        # shortcut: re-folds the whole log per cast-touching call, upgrade to an incremental fold past ~50k events
         if not self._cast_dirty:
             return
         if self._sprites is None:
@@ -236,7 +237,16 @@ class Recorder:
                 self._sprites = json.loads((paths.rom_dir(self.run.rom_id) / "extracted" / "sprites" / "sprites.json").read_text())
             except (OSError, ValueError):
                 self._sprites = {}
-        write_cast(self.run.dir, self.log.tail(10**9), self._sprites)
+        try:
+            evs = self.log.since(self._cast_id if self._cast_members is not None else None)
+            if self._cast_members is None:
+                self._cast_members = {}
+            if evs:
+                self._cast_id = evs[-1]["id"]
+            write_cast(self.run.dir, evs, self._sprites, self._cast_members)
+        except BaseException:
+            self._cast_members = None  # the fold may be half applied: next time rebuild from disk
+            raise
         self._cast_dirty = False
 
     def screenshot(self, note: str = "") -> dict:
@@ -305,7 +315,8 @@ class Recorder:
             except Exception:  # noqa: BLE001
                 nuz = None
         write_state(self.run.dir, snapshot_from(state, self.profile, self.tables, self.extracted, goal, last_id,
-                                                nuzlocke=nuz, extra=self._lookup_blocks(state)))
+                                                nuzlocke=nuz, extra=self._lookup_blocks(state),
+                                                rules=getattr(self.engine, "rules", None)))
 
     def _lookup_blocks(self, state) -> dict:
         """state.json `bag`, `team` and `pc`: a block that cannot be read keeps its previous value, and nothing
@@ -360,8 +371,9 @@ class Recorder:
         if self.engine is not None:
             try:
                 refusal = self.engine.check(tool, args, before)
-            except Exception as e:  # noqa: BLE001
+            except Exception as e:  # noqa: BLE001 - fail closed: rules that cannot be evaluated are not enforced by running
                 err = f"{type(e).__name__}: {e}"
+                refusal = f"rule_check_failed: the rules could not be checked ({err}); nothing was pressed"
         if refusal:
             return self._refuse(tool, args, refusal, before, gid, ids, err)
         try:
@@ -426,7 +438,7 @@ class Recorder:
 
     def _refuse(self, tool, args, refusal, before, gid, ids, err) -> dict:
         head, _, rest = refusal.partition(":")
-        if head.strip() in ("run_over", "rule_blocked"):
+        if head.strip() in ("run_over", "rule_blocked", "rule_check_failed"):
             reason, hint = head.strip(), rest.strip()
         else:
             reason, hint = "rule_blocked", refusal

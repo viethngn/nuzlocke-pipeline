@@ -13,6 +13,7 @@ from pathlib import Path
 
 from pipeline.nuzlocke.families import families as build_families
 from pipeline.nuzlocke.rules import Rules
+from pipeline.nuzlocke.rules import level_cap as _level_cap
 from pipeline.rom.extract.story import HM_BADGE, METHOD_HM, METHOD_ROD
 
 METHODS = ("land", "water", "hidden", "old_rod", "good_rod", "super_rod", "rock_smash")
@@ -123,10 +124,7 @@ def badge_count(state, ledger) -> int | None:
 
 
 def level_cap(ex: Extracted, rules: Rules | None, badges: int | None) -> int | None:
-    if (rules is not None and not rules.level_cap_enabled) or not ex.segments:
-        return None
-    i = min(max(badges or 0, 0), len(ex.segments) - 1)
-    return ex.segments[i].get("cap")
+    return _level_cap(ex.segments, rules, badges)
 
 
 def _map_key(state) -> str | None:

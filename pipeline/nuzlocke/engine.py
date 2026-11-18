@@ -8,7 +8,7 @@ from pathlib import Path
 
 from pipeline.nuzlocke.families import families as build_families
 from pipeline.nuzlocke.ledger import RunLedger
-from pipeline.nuzlocke.rules import Rules
+from pipeline.nuzlocke.rules import Rules, level_cap
 from pipeline.run import context
 
 PLAY_TOOLS = ("walk_to", "travel_to", "interact", "advance_dialog", "press_buttons", "choose",
@@ -34,6 +34,11 @@ def _badge_count(state) -> int | None:
     if b is None:
         return None
     return b if isinstance(b, int) else len(b)
+
+
+def _mons(state) -> list:
+    """The party's real Pokémon: a slot that failed its checksum is a dict and has no hp/level."""
+    return [m for m in getattr(state, "party", None) or [] if hasattr(m, "hp") and hasattr(m, "personality")]
 
 
 class RulesEngine:
@@ -76,7 +81,7 @@ class RulesEngine:
             events = []
             f = self.run_dir / "events.jsonl"
             if f.exists():
-                for ln in f.read_text().splitlines():
+                for ln in f.read_text(encoding="utf-8", errors="replace").splitlines():
                     try:
                         e = json.loads(ln)
                     except ValueError:
@@ -87,10 +92,7 @@ class RulesEngine:
         return self._ledger
 
     def cap(self, badges: int | None) -> int | None:
-        if not self.rules.level_cap_enabled or not self.segments:
-            return None
-        i = min(max(badges or 0, 0), len(self.segments) - 1)
-        return self.segments[i].get("cap")
+        return level_cap(self.segments, self.rules, badges)
 
     def _name(self, m) -> str:
         sp = self.species.get(getattr(m, "species", None), {})
@@ -123,7 +125,7 @@ class RulesEngine:
                     return "rule_blocked: items are not used on an egg"
                 if str(args.get("item", "")).lower() == "rare candy" and not args.get("allow_over_cap"):
                     cap = self.cap(_badge_count(state))
-                    if cap is not None and m.level + 1 > cap:
+                    if cap is not None and hasattr(m, "level") and m.level + 1 > cap:
                         return (f"rule_blocked: a Rare Candy would take {self._name(m)} (Lv. {m.level}) over the level cap "
                                 f"{cap}; pass allow_over_cap=True to do it anyway (logged as a rule_note)")
         if tool in PC_TOOLS:
@@ -191,16 +193,16 @@ class RulesEngine:
             self._on_gifts(before, after, put)
 
         # deaths, white-out, run end
-        party = list(getattr(after, "party", None) or [])
+        party = _mons(after)
         lost_battle = any(e.get("type") == "battle_end" and (e.get("data") or {}).get("outcome") == "lost"
                           for e in events or [])
         # a battle that ended in this call: a mon that was at 0 HP when the call began may already be healed
-        pool = party + (list(getattr(before, "party", None) or []) if had_battle_end else [])
+        pool = party + (_mons(before) if had_battle_end else [])
         for m in pool:
-            if hasattr(m, "personality") and m.hp <= 0 and m.personality not in led.dead and not getattr(m, "is_egg", False):
+            if m.hp <= 0 and m.personality not in led.dead and not getattr(m, "is_egg", False):
                 cause_event = led.faints.get(m.personality)      # applied above: this call's faints and earlier ones
                 if cause_event is None and getattr(after, "mode", None) not in ("overworld", "dialogue") and not (
-                        had_battle_end or lost_battle or led.run_over or not any(x.hp > 0 for x in party if hasattr(x, "hp"))):
+                        had_battle_end or lost_battle or led.run_over or not any(x.hp > 0 for x in party)):
                     continue          # the battle goes on and the "fainted!" page is still to come: the death follows the faint
                 put("death", {"personality": m.personality, "species": m.species, "nickname": m.nickname,
                               "level": m.level, "cause": self._cause(before, after), "cause_event": cause_event,
@@ -216,7 +218,7 @@ class RulesEngine:
             put("whiteout", {"why": why}, state=after)
             if rules.whiteout == "run_ends" and not led.run_over:
                 self._end_run(put, f"white-out: {why}")
-        owned = {m.personality for m in party if hasattr(m, "personality")} | set(led.party_mons)
+        owned = {m.personality for m in party} | set(led.party_mons)
         if owned and not led.run_over and all(p in led.dead for p in owned):
             self._end_run(put, "all party Pokémon dead")
 
@@ -389,7 +391,10 @@ class RulesEngine:
     # -- helpers --------------------------------------------------------------------------------
     def _end_run(self, put, why: str) -> None:
         put("run_end", {"status": "lost", "why": why})
-        context.set_status(self.run_dir, "lost", datetime.now().isoformat(timespec="seconds"))
+        try:
+            context.set_status(self.run_dir, "lost", datetime.now().isoformat(timespec="seconds"))
+        except Exception as e:  # noqa: BLE001 - run_end is logged; run.json can be fixed, the rest of after() must run
+            put("rule_note", {"note": "set_status_failed", "error": f"{type(e).__name__}: {e}"})
 
     def _cause(self, before, after) -> dict:
         src = None
@@ -401,8 +406,8 @@ class RulesEngine:
 
     def _on_battle_start(self, tool, args, d, before, after, put, res) -> None:
         led = self.ledger
-        for m in getattr(after, "party", None) or []:
-            if getattr(m, "personality", None) in led.dead and m.hp > 0:
+        for m in _mons(after):
+            if m.personality in led.dead and m.hp > 0:
                 put("rule_note", {"note": "dead_pokemon_used", "personality": m.personality,
                                   "species": m.species}, state=after)
         src = after if getattr(after, "enemy_party", None) else before
@@ -463,19 +468,24 @@ class RulesEngine:
         outcome = OUTCOMES.get(d.get("outcome"), "ran")
         put("encounter_end", {"encounter": oe["id"], "outcome": outcome}, state=after)
         if outcome == "caught":
+            # evidence for the cast: a full party sends the catch to the PC. None = the party was not fully readable
+            pers = oe.get("personality")
+            slots = getattr(after, "party", None) if after is not None else None
+            readable = slots is not None and all(hasattr(m, "personality") for m in slots)
+            in_party = (pers in {m.personality for m in slots}) if readable and pers is not None else None
             put("catch", {"encounter": oe["id"], "species": oe["species"], "family": oe["family"],
-                          "personality": oe.get("personality"), "nickname": None, "level": oe["level"]},
+                          "personality": pers, "nickname": None, "level": oe["level"], "in_party": in_party},
                 state=after, shot=True, milestone="catch")
 
     def _on_gifts(self, before, after, put) -> None:
         if before is None or after is None:
             return
         led = self.ledger
-        have = {m.personality for m in getattr(before, "party", None) or []}
+        have = {m.personality for m in _mons(before)}
         starter = not have
         map_ = [after.map_group, after.map_num]
         area = self.area_of(map_)
-        for m in getattr(after, "party", None) or []:
+        for m in _mons(after):
             if m.personality in have or m.personality in led.party_mons:
                 continue
             fam = self.families.get(m.species, m.species)
