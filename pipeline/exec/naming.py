@@ -19,8 +19,8 @@ from pipeline.exec.menus import MenuDriver, MenuError
 from pipeline.exec.result import goal_result
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.discover.naming_screen import bfs, decode_graph
+from pipeline.state.pokemon import NICKNAME_MAX
 
-STORED_MAX = 10                 # a Pokémon's nickname field (pipeline/state/pokemon.py): longer names are cut
 SELECT, START = "Select", "Start"
 READ_POLLS = 10
 
@@ -180,7 +180,7 @@ class NamingMixin:
         return out
 
     def _find_named(self, name: str):
-        want = name[:STORED_MAX].strip().casefold()
+        want = name.strip().casefold()
         for i, m in enumerate(self._state().party):
             if getattr(m, "nickname", "").strip().casefold() == want:
                 return m, "party", i + 1, None
@@ -214,14 +214,15 @@ class NamingMixin:
                               f"the keyboard has no {bad}: use letters, digits and the symbols it shows; nothing pressed")
             out["keyboard"] = {p: rows for p, rows in d.lay["grids"].items()}
             return out
+        stored = NICKNAME_MAX[self.profile.layout]
         try:
-            limit = min(d.max_chars(), STORED_MAX)
+            limit = min(d.max_chars(), stored)
         except MenuError as e:
             return goal_result("failed", goal, e.reason, 0, s, e.hint)
         if len(name) > limit:
             return goal_result("failed", goal, "too_long", 0, s,
                                f"the name has {len(name)} characters, the limit is {limit} (the screen takes {d.max_chars()}; "
-                               f"a Pokémon stores {STORED_MAX}); nothing pressed")
+                               f"a Pokémon stores {stored} on the {self.profile.layout} layout); nothing pressed")
         if name.strip().casefold() in self.taken_names():
             return goal_result("failed", goal, "name_taken", 0, s, f"{name!r} is already a nickname in the party or the PC; nothing pressed")
         presses0 = d.presses
@@ -251,7 +252,7 @@ class NamingMixin:
             self.client.advance(30)
         if not found:
             return res("done", "named_unverified", self._state(),
-                       f"the keyboard closed after OK but no party/PC Pokémon reads {name[:STORED_MAX]!r} yet")
+                       f"the keyboard closed after OK but no party/PC Pokémon reads {name!r} yet")
         mon, where, a, b = found
         ev = {"type": "nickname", "personality": mon.personality, "name": name, "species": mon.species,
               "where": where, **({"party_slot": a} if where == "party" else {"box": a, "box_slot": b})}

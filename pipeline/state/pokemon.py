@@ -32,6 +32,7 @@ SUBSTRUCT_ORDER = [
 ]
 
 LAYOUTS = ("vanilla", "expansion")
+NICKNAME_MAX = {"vanilla": 10, "expansion": 12}   # characters decode_party_mon reads back per layout
 
 
 @dataclass
@@ -82,6 +83,7 @@ def decode_party_mon(
     subs = _substructs(data, personality)
     g, a, e, m = subs["G"], subs["A"], subs["E"], subs["M"]
 
+    name = raw[8:18]
     if layout == "vanilla":
         species, held = struct.unpack_from("<HH", g, 0)
         exp = struct.unpack_from("<I", g, 4)[0]
@@ -89,6 +91,10 @@ def decode_party_mon(
         species = struct.unpack_from("<H", g, 0)[0] & 0x7FF
         held = struct.unpack_from("<H", g, 2)[0] & 0x3FF
         exp = struct.unpack_from("<I", g, 4)[0] & 0x1FFFFF
+        # 1.9.3 GetBoxMonData3: nickname11 (G+4 bits 21-28) and nickname12 (G+0xA bits 6-13); both 0 = a 10-char name
+        n11, n12 = struct.unpack_from("<I", g, 4)[0] >> 21 & 0xFF, struct.unpack_from("<H", g, 10)[0] >> 6 & 0xFF
+        if n11 or n12:
+            name += bytes((n11, n12))
 
     if personality == 0 and species == 0:
         return None
@@ -130,7 +136,7 @@ def decode_party_mon(
     return Mon(
         personality=personality,
         ot_id=ot_id,
-        nickname=decode_text(raw[8:18]),
+        nickname=decode_text(name),
         species=species,
         held_item=held,
         exp=exp,
