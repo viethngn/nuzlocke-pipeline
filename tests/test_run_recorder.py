@@ -383,6 +383,53 @@ def test_event_segment_is_null_and_unknown_when_badges_are_unread(tmp_path):
     assert b["segment"] == 2 and "unknown" not in b
 
 
+def _with_engine(tmp_path, states):
+    from pipeline.nuzlocke.engine import RulesEngine
+    from pipeline.nuzlocke.rules import load_rules
+    rec, d = make(tmp_path, states)
+    ext = tmp_path / "ext"
+    ext.mkdir()
+    (ext / "bosses.json").write_text(json.dumps(BOSSES))
+    rec._open()
+    rec.engine = RulesEngine(d, load_rules(d), ext)
+    return rec, d
+
+
+def badged(n, **kw):
+    return NS(**{**vars(st(**kw)), "badges": list(range(1, n + 1))})
+
+
+def test_event_segment_uses_the_guarded_badge_count_not_a_bad_read(tmp_path):
+    """A stale read showing all 8 badges (0xFF bytes) must not stamp segment 8 while the ledger has 1 (D-133)."""
+    rec, d = _with_engine(tmp_path, [badged(1)] + [badged(8)] * 4)   # one bad read after the call
+    rec._emit("badge", {"badge": 1}, badged(1))          # the ledger now has 1 badge
+    rec.engine.reload()
+    rec.around("interact", {}, lambda: {"status": "done"})
+    assert {e["segment"] for e in events(d)[1:]} == {1}
+    assert all("unknown" not in e for e in events(d))
+
+
+def test_event_segment_follows_a_real_badge_rise(tmp_path):
+    """The call that earns badge 2: events before the badge event say 1, the badge event and all later ones say 2."""
+    rec, d = _with_engine(tmp_path, [badged(1), badged(2), badged(2), badged(2)])
+    rec._emit("badge", {"badge": 1}, badged(1))
+    rec.engine.reload()
+    rec.around("interact", {}, lambda: {"status": "done"})
+    rec.around("walk_to", {}, lambda: {"status": "done"})
+    evs = events(d)[1:]
+    segs = [e["segment"] for e in evs]
+    b = next(e for e in evs if e["type"] == "badge")
+    assert b["data"]["badge"] == 2 and b["segment"] == 2
+    assert segs == sorted(segs) and segs[0] == 1 and segs[-1] == 2
+
+
+def test_event_segment_without_an_engine_is_the_raw_read(tmp_path):
+    rec, d = make(tmp_path, [st()])
+    rec._open()
+    rec._emit("narration", {"text": "a"}, badged(8))
+    assert events(d)[0]["segment"] == 8
+
+
 def test_shot_is_named_by_the_id_the_event_really_gets(tmp_path):
     rec, d = make(tmp_path, [st()])
     rec._open()
