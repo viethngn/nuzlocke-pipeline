@@ -617,6 +617,26 @@ def test_unbench_refused_while_over_the_cap(env):
     assert eng.check("unbench", {"box": 1, "box_slot": 1}, two) is None                 # cap 24
 
 
+def test_pc_withdraw_honours_the_level_cap_like_unbench(env):
+    """pc_withdraw is no way round unbench's cap check: an over-cap or unknown-level boxed Pokemon stays boxed while
+    the cap is known; caps off, or a cap that could not be read, still let an ordinary withdraw through."""
+    box = pc_storage(box1=[mon(200, level=20), mon(201, level=14), mon(202, level=None)])
+    eng = engine(env, box)                                          # cap 15 at 0 badges
+    state = st(party=[mon(100)])
+    out = eng.check("pc_withdraw", {"box": 1, "box_slot": 1}, state)
+    assert out.startswith("rule_blocked") and "over the level cap 15" in out and "stays in the box" in out
+    assert "stays benched" in eng.check("unbench", {"box": 1, "box_slot": 1}, state)
+    assert eng.check("pc_withdraw", {"box": 1, "box_slot": 2}, state) is None
+    assert eng.check("pc_withdraw", {"box": 1, "box_slot": 3}, state).startswith("cap_unknown")
+    eng.cap = lambda badges: None                                   # caps on, but the cap could not be read
+    assert eng.check("pc_withdraw", {"box": 1, "box_slot": 1}, state) is None
+    assert eng.check("unbench", {"box": 1, "box_slot": 1}, state).startswith("cap_unknown")
+    off = engine(env, box, level_cap={"enabled": False})
+    assert off.check("pc_withdraw", {"box": 1, "box_slot": 1}, state) is None
+    assert off.check("pc_withdraw", {"box": 1, "box_slot": 3}, state) is None
+    assert off.check("unbench", {"box": 1, "box_slot": 1}, state) is None
+
+
 def test_pc_rules_pass_through_what_the_executor_refuses_and_need_a_readable_pc(env):
     eng = engine(env, pc_storage())
     assert eng.check("pc_deposit", {"slot": 9, "box": 1}, st(party=[mon(100)])) is None

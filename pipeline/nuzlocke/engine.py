@@ -472,17 +472,18 @@ class RulesEngine:
                 return f"rule_blocked: nothing leaves the graveyard box ({gname}): {self._name(m)} stays buried"
             if self._is_dead(m):
                 return f"rule_blocked: {self._name(m)} is dead; a fallen Pokémon is not withdrawn"
-            if tool == "unbench":
-                cap = self.cap(self._badges(state))
-                if cap is None and self.rules.level_cap_enabled:
-                    return ("cap_unknown: the rules have level caps on but the current cap could not be read: "
-                            f"{self._name(m)} stays benched")
-                if cap is not None and m.level is None:
-                    return (f"cap_unknown: {self._name(m)}'s level could not be worked out (no species record): "
-                            "it stays benched")
-                if cap is not None and m.level > cap:
-                    return (f"rule_blocked: {self._name(m)} is Lv. {m.level}, still over the level cap {cap}: it stays "
-                            "benched until the cap rises")
+            cap = self.cap(self._badges(state))
+            stays = "stays benched" if tool == "unbench" else "stays in the box"
+            # an unread cap blocks unbench only: a failed badge read must not block withdrawing an ordinary Pokémon
+            if tool == "unbench" and cap is None and self.rules.level_cap_enabled:
+                return ("cap_unknown: the rules have level caps on but the current cap could not be read: "
+                        f"{self._name(m)} stays benched")
+            if cap is not None and m.level is None:
+                return (f"cap_unknown: {self._name(m)}'s level could not be worked out (no species record): "
+                        f"it {stays}")
+            if cap is not None and m.level > cap:
+                return (f"rule_blocked: {self._name(m)} is Lv. {m.level}, still over the level cap {cap}: it {stays} "
+                        "until the cap rises")
             return None
         # pc_move
         fb, m = box_mon(args.get("from_box"), args.get("from_slot"))
