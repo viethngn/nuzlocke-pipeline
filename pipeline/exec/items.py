@@ -9,15 +9,26 @@ from __future__ import annotations
 
 import difflib
 
+from pipeline.battle.screen import flat, read_screen
 from pipeline.exec.menus import BRIDGE_ERRORS, MenuDriver, MenuError
 from pipeline.exec.result import goal_result
+from pipeline.rom.profile import ProfileError
 
 LEARN_WORDS = ("delete a move", "make room for", "trying to learn", "stop learning", "wants to learn", "should a move be deleted",
                "already knows four", "should be forgotten", "stop trying")
 SWAP_WORDS = ("swap", "switch the two", "already holding", "would you like", "make it hold")
 LEARN_TEXTS = ("poof", "forgot", "learned", "1, 2")  # post-forget lines: "1, 2 and... Poof!", "forgot X", "learned Y"
+SCENE_LEARN_WORDS = ("trying to learn", "delete a move", "make room", "stop learning", "can't learn more")
 FINISH_POLLS = 40
 PAGE_FRAMES = 360   # one message page at slow text: ~45 chars x 8 frames
+SCENE_HINTS = {
+    "evolution_learn_move": "the evolution scene shows its learn-move texts (in the battle text buffer; its YES/NO starts "
+                            "on YES); nothing was pressed on them. No tool answers a learn-move question inside a field "
+                            "evolution scene yet: learn_move refuses here. Call ask_user.",
+    "evolution_scene_text": "the evolution scene shows a text this tool does not know; nothing was pressed on it. Call ask_user.",
+    "scene_unreadable": "a scene is open but the battle text buffer (gDisplayedStringBattle) is not discovered, so its pages "
+                        "cannot be told apart; nothing was pressed on it. Call ask_user.",
+}
 
 
 def _pers(state) -> list:
@@ -259,24 +270,48 @@ class ItemsMixin:
             raise MenuError("entry_not_found", f"{name}'s menu {texts} has no USE under the cursor ({cur}): {what} stopped")
         d.press_expect("A", lambda: d.screen() != "field_bag" or d.message() != "", what, retry=False)
 
+    def _battle_text(self, d: MenuDriver) -> str | None:
+        """gDisplayedStringBattle, flattened; None when the profile cannot read it."""
+        try:
+            return flat(read_screen(d.c, self.profile).text)
+        except ProfileError:
+            return None
+
     def _scenes(self, d: MenuDriver, allow_evolution: bool, notes: list, *, limit: int = 80):
         """Leave the menus with B, but watch for the scenes that can follow a use: a learn-move prompt (returned
         as a hand-over, nothing pressed) and an evolution (advanced only at its own text; B only when the tool was
-        told not to allow it). Returns a hand-over text or None."""
+        told not to allow it). Returns (reason, text) for a hand-over, or None.
+
+        The evolution scene writes "Congratulations! ... evolved into" to gStringVar4 but every later page (learned,
+        trying to learn, delete a move?, stop learning?) to gDisplayedStringBattle (expansion evolution_scene.c), so
+        the congratulations text stays in gStringVar4: A goes to it only while the battle buffer still holds what it
+        held when the scene opened (nothing newer is on screen)."""
+        base = None                                             # the battle buffer before any scene page: stale
         for _ in range(limit):
             d.c.advance(30)
             sc = d.screen()
             msg = d.message()
             if any(w in msg for w in LEARN_WORDS):
-                return msg
+                return "learn_move", msg
             if sc == "overworld":
                 d.c.advance(30)
                 if d.screen() == "overworld":
                     return None
             elif sc == "other":
+                bt = self._battle_text(d)
+                if bt is None:
+                    return "scene_unreadable", msg
+                base = bt if base is None else base
+                new = bt if bt != base else ""
+                if any(w in new for w in SCENE_LEARN_WORDS):
+                    return "evolution_learn_move", new
                 if "is evolving" in msg and not allow_evolution:
                     d.tap("B", 40)                              # the one B allowed at an evolution: told not to evolve
                     notes.append("evolution cancelled (allow_evolution=False)")
+                elif new and " learned " in f" {new} ":
+                    d.tap("A", 40)                              # "X learned Y!": the newest page, re-read before each A
+                elif new:
+                    return "evolution_scene_text", new
                 elif "evolved into" in msg or "congratulations" in msg:
                     d.tap("A", 40)                              # past the result text only
             else:
@@ -346,11 +381,13 @@ class ItemsMixin:
             if not hand and not self._changed(before, now) and self._bag_qty(rec) >= qty0:
                 return res("failed", "no_effect", self._state(), f"the game's response: {text!r} (the item was not used up)")
             ev = self._use_events(before, now, slot, tm, name)
-            out = res("interrupted" if hand else "done", "learn_move" if hand else "used", self._state(),
-                      hand or None, new_events=ev["new"], item_event=ev["item"], notes=notes,
+            kind, htext = hand or ("used", None)
+            out = res("interrupted" if hand else "done", kind, self._state(),
+                      f"{SCENE_HINTS[kind]} Text: {htext!r}" if kind in SCENE_HINTS else htext,
+                      new_events=ev["new"], item_event=ev["item"], notes=notes,
                       qty={"before": qty0, "after": self._bag_qty(rec)})
             if hand:
-                out["prompt"] = {"kind": "learn_move", "text": hand}
+                out["prompt"] = {"kind": kind, "text": htext}
             return out
 
         return self._menu_run(goal, s, body, item=name)

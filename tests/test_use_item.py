@@ -13,6 +13,7 @@ from tests.test_menus import (BAGPOS, CB_BAG, CB_OVER, CB_PARTY, EW, GWIN, SMENU
 CTX_TBL, CTX_LIST, LITERALS = 0x2400, EW + 0x1E044, 0x3000
 CTX_TEXTS = ["USE", "TOSS", "REGISTER", "GIVE", "CANCEL"]
 CB_EVO = 0x0807F001
+BTEXT, BCTRL, BACT, BMOV = EW + 0x3D000, EW + 0x3D200, EW + 0x3D210, EW + 0x3D211   # the battle-screen reader's symbols
 ITEMS = {
     28: {"id": 28, "name": "Potion", "pocket": "Items", "field_use": 1, "importance": 0},
     43: {"id": 43, "name": "Antidote", "pocket": "Items", "field_use": 1, "importance": 0},
@@ -52,6 +53,7 @@ class UseGame(Game):
                                    moves=[33, 0, 0, 0], pp=[10, 0, 0, 0]) for i in range(2)]
         self.ctx_ids, self.item, self.evo_t, self.learn = [0, 3, 1, 4], None, 0, False
         self.cfg = {}                                        # per-test behaviour switches
+        self.btext = ""                                      # gDisplayedStringBattle (stale from a battle, or the scene's)
         self.sync()
 
     def sync(self):
@@ -77,6 +79,7 @@ class UseGame(Game):
             self.ew[GWIN - EW + 12 * 9:GWIN - EW + 12 * 9 + 5] = bytes((2, 19, 11, 10, 8))
             self.ew[tm.SMENU - EW + 2:tm.SMENU - EW + 6] = bytes((self.pp_cursor, 0, n - 1, 9))
         self.ew[VAR4 - EW:VAR4 - EW + 200] = encode_text(self.msg).ljust(200, b"\xff")
+        self.ew[BTEXT - EW:BTEXT - EW + 200] = encode_text(self.btext).ljust(200, b"\xff")
         for i, m in enumerate(self.party):
             self.party[i] = m
 
@@ -170,8 +173,27 @@ class UseGame(Game):
             self.pp_cursor = (self.pp_cursor + (1 if k == "Down" else -1)) % n
 
     def on_evo(self, k):
+        if self.btext and self.btext != self.cfg.get("stale_btext"):
+            # the scene's move-learn texts go to the battle buffer; gStringVar4 keeps the congratulations text
+            if k == "A" and "delete a move" in self.btext.lower():
+                self.bad.append("A on the learn question")    # YES (cursor starts on YES): the forget screen
+            elif k == "A" and "learned" in self.btext:
+                self.party[self.pcur]["moves"][1] = 52
+                self.screen, self.msg = "puse", ""
+            elif k == "A":
+                self.btext = {"M0 is trying to learn Ember.": "But, M0 can't learn more than four moves."}.get(
+                    self.btext, "Delete a move to make room for Ember?")
+            return
         if k == "A" and "evolved into" in self.msg:
             self.party[self.pcur]["species"] = self.evo_species
+            if self.cfg.get("evo_learn"):                   # four moves known and the evolution learns one
+                self.use_up()
+                self.btext = "M0 is trying to learn Ember."
+                return
+            if self.cfg.get("evo_learned"):                 # a free move slot: "X learned Y!" in the battle buffer
+                self.use_up()
+                self.btext = "M0 learned Ember!"
+                return
             self.use_up()
             self.screen, self.msg = "puse", ""
         elif k == "B" and "is evolving" in self.msg:
@@ -191,6 +213,8 @@ def make_exec(g):
     prof = make_profile()
     prof.symbols["gBagPosition.cursor"] = sym(BAGPOS + 10, 2)
     prof.layouts["Bag"]["pockets"]["TM/HM"] = {"index": 1, "offset": 0, "slots": 4}
+    prof.symbols.update({"gDisplayedStringBattle": sym(BTEXT, 0x100), "gBattlerControllerFuncs": sym(BCTRL, 16),
+                         "gActionSelectionCursor": sym(BACT, 1), "gMoveSelectionCursor": sym(BMOV, 1)})
     ex = Executor(g, prof, make_rom(), reader=lambda c, p: state(g))
     ex._items_cache = ITEMS
     ex._read_bag = lambda: {"Items": [{"id": i, "name": ITEMS[i]["name"], "qty": 1} for i in g.bag.get(0, [])],
@@ -289,6 +313,53 @@ def test_evolution_is_advanced_and_logged_never_cancelled():
     r2 = make_exec(g2).use_item("Fire Stone", 1, allow_evolution=False)
     assert getattr(g2, "cancelled", False) and g2.party[0]["species"] == 255 and r2["status"] != "done"
     assert keys(g2, "evo") == ["B"]
+
+
+def evo_learn_game():
+    g = UseGame(bag={0: [211]})
+    g.party[0].update(moves=[33, 45, 52, 10], pp=[5, 5, 5, 5])
+    g.cfg["evo_learn"] = True
+    return g
+
+
+def test_evolution_that_learns_a_move_with_four_known_hands_over_without_pressing_the_question():
+    # field evolution: "Congratulations! ... evolved into" stays in gStringVar4 while the learn texts go to the battle
+    # buffer; a stale A there answers YES to "Delete a move...?" and forgets a move nobody chose
+    g = evo_learn_game()
+    r = make_exec(g).use_item("Fire Stone", 1)
+    assert g.bad == [] and g.party[0]["moves"] == [33, 45, 52, 10]
+    assert keys(g, "evo") == ["A"]                                  # the congratulations page once, nothing after
+    assert r["status"] == "interrupted" and r["reason"] == "evolution_learn_move", r
+    assert "trying to learn" in r["prompt"]["text"] and "ask_user" in r["hint"]
+    assert any(e["type"] == "evolution" and e["to"] == 256 for e in r["new_events"])
+
+
+def test_evolution_learn_question_is_not_answered_by_learn_move(monkeypatch):
+    # no tool owns a question inside a field evolution scene yet: the MCP learn_move refuses, nothing pressed
+    from pipeline import mcp_server
+    g = evo_learn_game()
+    g.screen, g.msg = "evo", "Congratulations! Your M0 evolved into Y!"
+    g.btext = "Delete a move to make room for Ember?"
+    g.sync()
+    ex = make_exec(g)
+    monkeypatch.setattr(mcp_server, "_ctx", {"client": g, "profile": ex.profile, "executor": ex})
+    monkeypatch.setattr(mcp_server, "read_state", lambda c, p: state(g))
+    r = mcp_server.learn_move(0, "x")
+    assert r["status"] == "failed" and g.log == [] and g.bad == [] and g.party[0]["moves"] == [33, 45, 52, 10], r
+
+
+def test_evolution_with_a_stale_battle_question_still_completes():
+    g = UseGame(bag={0: [211]})
+    g.btext = g.cfg["stale_btext"] = "Delete a move to make room for Tackle?"   # the last battle's question
+    r = make_exec(g).use_item("Fire Stone", 1)
+    assert r["status"] == "done" and g.party[0]["species"] == 256 and g.bad == [] and keys(g, "evo") == ["A"]
+
+
+def test_evolution_that_learns_into_a_free_slot_passes_the_learned_page():
+    g = UseGame(bag={0: [211]})
+    g.cfg["evo_learned"] = True
+    r = make_exec(g).use_item("Fire Stone", 1)
+    assert r["status"] == "done" and g.party[0]["moves"][1] == 52 and keys(g, "evo") == ["A", "A"] and g.bad == []
 
 
 def test_pp_item_needs_a_move_and_other_refusals():
