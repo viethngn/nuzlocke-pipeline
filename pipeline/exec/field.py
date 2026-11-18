@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 
-from pipeline.exec.navigator import _DIRS, plan_path
+from pipeline.exec.navigator import _DIRS, OPP, plan_path
 from pipeline.exec.result import goal_result
 from pipeline.world import behaviors as B
 
@@ -20,7 +20,6 @@ SURFING_FLAG = 1 << 3                       # PLAYER_AVATAR_FLAG_SURFING (gPlaye
 HEAL_PROMPT = re.compile(r"\brest\b|\brestore\b|\bheal\b", re.I)
 TILE_CANDIDATES = 12
 PACE_STEPS = 20
-OPP = {"up": "down", "down": "up", "left": "right", "right": "left"}
 
 
 def party_hp(state) -> list[dict]:

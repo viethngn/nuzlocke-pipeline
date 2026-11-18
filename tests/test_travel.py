@@ -71,7 +71,7 @@ class Sim(TravelMixin):
 
     client = profile = rom = None
 
-    def _regions(self, key, state=None, world=None):
+    def _regions(self, key):
         return LABELS[key], lambda i: f"{key}:{i}"
 
     def _gate_view(self, state):
@@ -326,7 +326,7 @@ def test_a_run_of_current_edges_is_ridden_in_one_walk():
                      edge("0.0:2", "0.0:3", "gate", "current", at=(4, 0))])
     sim = Sim(pos=(7, 0))
     sim._travel_nav = Nav(g)
-    sim._regions = lambda key, state=None, world=None: (row, lambda i: f"{key}:{i}")
+    sim._regions = lambda key: (row, lambda i: f"{key}:{i}")
     r = sim.travel_to([0, 0, 1, 0])
     assert r["status"] == "done"
     assert sim.walks == [(3, 0, True), (1, 0, True)] and len(r["legs"]) == 2
