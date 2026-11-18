@@ -146,6 +146,8 @@ def test_cast_nature_is_the_effective_one(tmp_path):
     assert gift["data"]["nature"] == "Modest"
     assert build_cast([gift], None)["members"]["000000ff"]["nature"] == "Modest"
     assert build_cast([ev(1, "gift", {"species": 1, "personality": 255})], None)["members"]["000000ff"]["nature"] == "Bold"
+    m = build_cast([ev(1, "gift", {"species": 1, "personality": 255, "gender": "F", "shiny": True})], None)["members"]["000000ff"]
+    assert m["gender"] == "F" and m["shiny"] is True   # the member keeps gender and shiny beside the nature
 
 
 def test_first_battle_only_for_mons_that_appeared():
