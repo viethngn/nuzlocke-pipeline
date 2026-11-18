@@ -160,6 +160,12 @@ def arrow_warp_dir(mb: int) -> str | None:
     return None
 
 
+def current_dir(mb: int) -> str | None:
+    """Direction a water current (MB_*WARD_CURRENT, the ForcedMovement table) pushes a surfer; None off a current."""
+    return {MB_EASTWARD_CURRENT: "east", MB_WESTWARD_CURRENT: "west",
+            MB_NORTHWARD_CURRENT: "north", MB_SOUTHWARD_CURRENT: "south"}.get(mb)
+
+
 def jump_dir(mb: int) -> str | None:
     return {MB_JUMP_EAST: "east", MB_JUMP_WEST: "west",
             MB_JUMP_NORTH: "north", MB_JUMP_SOUTH: "south"}.get(mb)

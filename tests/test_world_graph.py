@@ -16,7 +16,8 @@ needs_rom = pytest.mark.skipif(not ROM_FILE.exists(), reason="Seaglass ROM not p
 # Synthetic maps: a tile's metatile id is its behaviour, so the attribute table is the identity.
 ATTRS = b"".join(i.to_bytes(2, "little") for i in range(512))
 CHARS = {".": (B.MB_NORMAL, 0), "#": (B.MB_NORMAL, 1), "~": (B.MB_OCEAN_WATER, 0),
-         "F": (B.MB_WATERFALL, 0), "v": (B.MB_JUMP_SOUTH, 0), "d": (B.MB_ANIMATED_DOOR, 1)}
+         "F": (B.MB_WATERFALL, 0), "v": (B.MB_JUMP_SOUTH, 0), "d": (B.MB_ANIMATED_DOOR, 1),
+         "^": (B.MB_NORMAL, 0, 4), "<": (B.MB_WESTWARD_CURRENT, 0)}   # optional third: elevation
 
 
 def make_map(key, rows, warps=(), connections=(), objects=()):
@@ -24,8 +25,8 @@ def make_map(key, rows, warps=(), connections=(), objects=()):
     grid = []
     for row in rows:
         for ch in row:
-            beh, coll = CHARS[ch]
-            grid.append(beh | (coll << 10))
+            beh, coll, *el = CHARS[ch]
+            grid.append(beh | (coll << 10) | ((el[0] if el else 0) << 12))
     md = MapData(layout_ptr=0, width=w, height=h, primary_attrs=ATTRS, secondary_attrs=bytes(1024),
                  warps=list(warps), connections=list(connections), objects=list(objects))
     return MapSource(key, md, grid)
@@ -200,7 +201,8 @@ def test_graph_has_cut_gates_and_obstacle_scripts(rom_graph):
 def test_connection_edges_come_in_pairs(rom_graph):
     _rom, _p, _m, g = rom_graph
     pairs = {(e["from"], e["to"]) for e in g.edges if e["kind"] == "connection"}
-    missing = [p for p in pairs if (p[1], p[0]) not in pairs]
+    current = {n for e in g.edges if e["gate"] == "current" for n in (e["from"], e["to"])}   # one-way by design
+    missing = [p for p in pairs if (p[1], p[0]) not in pairs and not current & set(p)]
     assert len(missing) <= 0.02 * len(pairs)
 
 
@@ -215,3 +217,31 @@ def test_script_warp_edge_story_gated():
     es = edges_of(g, kind="script_warp")
     assert {(e["from"], e["to"], e["gate"]) for e in es} == {("0.0:0", "0.2:0", "story"), ("0.1:0", "0.2:0", "story")}
     assert [(d["kind"], d["reason"]) for d in g.dropped] == [("script_warp", "bad_warp_dest")]
+
+
+def test_no_surf_or_landing_on_a_cliff_top():
+    """Surf is offered, and the surfer let off, only on elevation-3 land (0/15 inherit it); a 4 cliff top has neither."""
+    g = build_graph_from_sources([make_map("0.0", ["^^~~", "^^~~"])])
+    assert not edges_of(g, kind="gate")
+
+
+def test_current_is_a_one_way_edge():
+    """Water joined only through a westward current: east -> west rides it, west -> east has no edge."""
+    from pipeline.exec.travel import GateView, Nav
+
+    g = build_graph_from_sources([make_map("0.0", ["~<<~"])])
+    n = Nav(g)
+    label = {tuple(nd["sample_tile"]): nd["id"] for nd in g.nodes}
+    west, east = label[(0, 0)], label[(3, 0)]
+    assert west != east and edges_of(g, gate="current")
+    assert not n.plan(east, {west}, GateView()).get("no_path")
+    assert n.plan(west, {east}, GateView())["no_path"]
+
+
+def test_connection_not_left_from_a_current_pushing_back():
+    """A westward current on a's east edge pushes the surfer back: no a -> b edge there; b -> a still lands on it."""
+    a = make_map("0.0", ["~<"], connections=[Connection("east", 0, 0, 1)])
+    b = make_map("0.1", ["~~"], connections=[Connection("west", 0, 0, 0)])
+    g = build_graph_from_sources([a, b])
+    assert not edges_of(g, kind="connection", map="0.0")
+    assert len(edges_of(g, kind="connection", map="0.1")) == 1

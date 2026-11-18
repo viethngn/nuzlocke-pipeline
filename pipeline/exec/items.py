@@ -384,17 +384,22 @@ class ItemsMixin:
 
         try:
             on_forget = d._snap().cb2 == sig
+            if not on_forget and not (yes_no() and "should a move be deleted" in d.message()):
+                return res("failed", "not_my_turn", "the field's 'Should a move be deleted...?' question is not open; nothing pressed")
+            if forget is None:
+                # No, or B on the forget screen (twice at most: the first may only close "HM moves can't be
+                # forgotten"): both lead to "Stop trying to teach X?"
+                for _ in range(2 if on_forget else 1):
+                    d.tap("B", 80)
+                    if d.wait(lambda: d._snap().cb2 != sig, 6):
+                        break
+                if not d.wait(yes_no, 12) or d.c.read(d._addr("sMenu") + 2, 1)[0] != 0:
+                    raise MenuError("menu_desync", "'Stop trying to teach' is not open with the cursor on YES")
+                d.tap("A", 90)
+                if not d.back_to_overworld():
+                    return res("failed", "not_closed", "stopped learning, but the menus did not close with B")
+                return res("done", "skipped", "did not learn the move", learned=False)
             if not on_forget:
-                if not (yes_no() and "should a move be deleted" in d.message()):
-                    return res("failed", "not_my_turn", "the field's 'Should a move be deleted...?' question is not open; nothing pressed")
-                if forget is None:
-                    d.tap("B", 80)                                     # No -> "Stop trying to teach X?"
-                    if not d.wait(yes_no, 6) or d.c.read(d._addr("sMenu") + 2, 1)[0] != 0:
-                        raise MenuError("menu_desync", "'Stop trying to teach' is not open with the cursor on YES")
-                    d.tap("A", 90)
-                    if not d.back_to_overworld():
-                        return res("failed", "not_closed", "stopped learning, but the menus did not close with B")
-                    return res("done", "skipped", "did not learn the move", learned=False)
                 if d.c.read(d._addr("sMenu") + 2, 1)[0] != 0:
                     raise MenuError("menu_desync", "the YES/NO cursor is not on YES")
                 d.tap("A", 90)                                          # YES -> "Which move should be forgotten?"
@@ -425,6 +430,13 @@ class ItemsMixin:
                 if d.screen() in ("party_menu", "overworld", "field_bag", "bag"):
                     break
                 msg = d.message()
+                if "forgotten" in msg and d._snap().cb2 == sig:      # still on the forget screen: an HM move
+                    if d.wait(lambda: d._snap().cb2 != sig, 4):
+                        continue                                       # it was only slow to close
+                    return res("failed", "forget_refused",
+                               f"move slot {forget} is an HM move and can't be forgotten; the forget screen is still open. "
+                               "Call learn_move again with another slot, or learn_move(None) to keep the old moves "
+                               "(it backs out with B and closes the menus). Do not press A by hand.", **learned())
                 # the stale "Which move should be forgotten?" (e.g. an HM refused) contains "forgot" but must not earn an A
                 if "forgotten" in msg or not any(w in msg for w in LEARN_TEXTS):
                     return res("interrupted", "unexpected_text", f"after the forget press the screen shows {msg!r}, not the learn texts; nothing more pressed",
