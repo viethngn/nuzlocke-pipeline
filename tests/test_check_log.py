@@ -105,12 +105,34 @@ def test_cast_out_of_step(tmp_path):
 
 def test_cli_exit_codes(tmp_path, monkeypatch, capsys):
     run(tmp_path, good())
-    monkeypatch.setattr("pipeline.cli._find_run", lambda r: tmp_path)
+    monkeypatch.setattr("pipeline.cli._find_run", lambda r, rom=None: tmp_path)
     assert main(["check-log", "r"]) == 0
     capsys.readouterr()
     (tmp_path / "shots" / "e000008.png").unlink()
     assert main(["check-log", "r", "--json"]) == 1
     assert json.loads(capsys.readouterr().out)[0]["kind"] == "missing_shot_file"
+
+
+def test_cli_run_id_shared_by_two_roms(tmp_path, monkeypatch, capsys):
+    import pytest
+
+    from pipeline import paths
+
+    monkeypatch.setattr(paths, "ROMS", tmp_path)
+    for rom in ("alpha-rom", "beta-rom"):
+        (tmp_path / rom / "runs" / "run-001").mkdir(parents=True)
+        run(tmp_path / rom / "runs" / "run-001", good())
+    (tmp_path / "alpha-rom" / "runs" / "run-001" / "shots" / "e000008.png").unlink()  # alpha has a gap, beta is clean
+    with pytest.raises(SystemExit) as e:
+        main(["check-log", "run-001"])
+    assert "alpha-rom" in str(e.value) and "beta-rom" in str(e.value)
+    assert main(["check-log", "beta-rom", "run-001"]) == 0
+    assert main(["check-log", "alpha-rom", "run-001"]) == 1
+    capsys.readouterr()
+    with pytest.raises(SystemExit):
+        main(["check-log", "gamma-rom", "run-001"])
+    (tmp_path / "beta-rom" / "runs" / "run-001" / "events.jsonl").unlink()
+    assert main(["check-log", "run-001"]) == 1      # one match left: alpha's, picked without a rom id
 
 
 def test_trainer_required_for_trainer_battle(tmp_path):
