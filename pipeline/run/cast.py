@@ -42,8 +42,8 @@ def fold_cast(members: dict, events: list[dict], sprites: dict | None, move_name
     `move_name(id) -> str` turns the move ids some events carry (field learns, TMs) into names. `shed`: the
     Shedinja-type species (ledger.mon_key); an event with no species id goes to the personality's first member."""
 
-    def key(d) -> str | None:
-        return _key(mon_key(d.get("personality"), d.get("species"), shed))
+    def key(d) -> str | None:  # a battle snapshot (faint target, ko attacker) has its numeric id in species_id
+        return _key(mon_key(d.get("personality"), d.get("species_id", d.get("species")), shed))
 
     def mv_name(v, m):
         """A move as its name; an id that cannot be named stays as the id's string, and the member says moves unknown."""
@@ -98,7 +98,7 @@ def fold_cast(members: dict, events: list[dict], sprites: dict | None, move_name
             appeared({"personality": d.get("active")})
             continue
         if t == "ko":
-            m = members.get(_key((d.get("attacker") or {}).get("personality")))
+            m = members.get(key(d.get("attacker") or {}))
             if m:
                 m["kos"] += 1
                 moment(m, ev, "ko", f"KO'd {(d.get('target') or {}).get('nickname') or (d.get('target') or {}).get('species') or 'a foe'}")
@@ -113,7 +113,7 @@ def fold_cast(members: dict, events: list[dict], sprites: dict | None, move_name
                 if m and m["status"] == "party":
                     m["status"] = "benched"
             continue
-        m = members.get(key(d))
+        m = members.get(key({**(d.get("target") or {}), "personality": d.get("personality")} if t == "faint" else d))
         if m is None:
             continue
         if t == "nickname":
