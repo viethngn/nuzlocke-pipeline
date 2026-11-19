@@ -458,15 +458,16 @@ class TravelMixin:
             leg["result"] = f"{r['status']}/{r['reason']}"
             if r["status"] != "done":
                 if not (r["status"] == "interrupted" and r["reason"] == "map_changed"):
-                    if r.get("double"):     # fight_trainers=True would stop here again
-                        return res(r["status"], r["reason"], self._state(), r.get("hint"), double=True)
+                    if r.get("two_trainers"):     # fight_trainers=True would stop here again
+                        return res(r["status"], r["reason"], self._state(), r.get("hint"), double=True,
+                                   two_trainers=True)
                     if r.get("repeated_stop"):  # a scripted stop: calling again would stop here again
                         return res(r["status"], r["reason"], self._state(), r.get("hint"), repeated_stop=True)
                     return res(r["status"], r["reason"], self._state(), r.get("hint"),
                                resume="call travel_to again with the same target"
                                       + (" and fight_trainers=True" if r["reason"] == "trainer_ahead" else "")
                                       + (" and confirm=True" if r["reason"] == "encounter_at_risk" else "")
-                                      + " to continue from here")
+                                      + " to continue from here", **({"double": True} if r.get("double") else {}))
             s = self._state()
             if s.mode == "battle":
                 return res("interrupted", "battle", s)
@@ -478,7 +479,7 @@ class TravelMixin:
         return res("interrupted", "leg_budget", hint="call travel_to again to continue")
 
     def _routes(self, keys, s, limit: int = ROUTE_CANDIDATES) -> list[dict]:
-        """[{map, steps, trainers_on_path}] for the `limit` maps of `keys` with the cheapest world-graph plans: each
+        """[{map, steps, trainers_on_path, two_trainers?}] for the `limit` maps of `keys` with the cheapest world-graph plans: each
         leg walked tile by tile as walk_to would (around unbeaten trainers' sight; maps ahead from the ROM, their
         trainers and obstacles from the object templates, _template_objs). [] when the player is not on the graph."""
         from pipeline.exec.executor import _path_positions
@@ -494,20 +495,22 @@ class TravelMixin:
         out = []
         for _, k, edges in plans[:limit]:
             key, w, pos, elev, objs = f"{s.map_group}.{s.map_num}", world, (s.x, s.y), s.elevation, s.objects
-            steps, seen = 0, {}
+            steps, seen, two = 0, {}, False
             for e in edges:
                 at = tuple(e["at"])
                 if e["map"] != key:            # shortcut: arrival tile unknown (a warp without a dest): start on the edge
                     key, w, pos, elev = e["map"], self._map_world(e["map"]), at, 0
                     objs = _template_objs(s, w)
                 watchers = self._watchers(s, w, objs)
+                walls = double_walls(watchers)
                 path = plan_path(w, pos, elev, at, objs, swim=nav.nodes[e["from"]]["kind"] == "water",
-                                 sight=set().union(*(t["tiles"] for t in watchers)), walls=double_walls(watchers))
+                                 sight=set().union(*(t["tiles"] for t in watchers)), walls=walls)
                 if path is None:
                     steps += abs(at[0] - pos[0]) + abs(at[1] - pos[1])
                 else:
                     steps += len(path)
                     tiles = set(_path_positions(w, pos, path)[1:])
+                    two = two or bool(walls & tiles)
                     for t in watchers:
                         if (t["tiles"] | {tuple(t["at"])}) & tiles:     # its own tile: the only way may run through it
                             seen.setdefault((key, tuple(t["at"])),
@@ -518,7 +521,8 @@ class TravelMixin:
                     key, w, pos = nxt
                     elev, objs = 0, _template_objs(s, w)
                     steps += e["kind"] == "connection"      # the step off the map edge
-            out.append({"map": k, "steps": steps, "trainers_on_path": list(seen.values())})
+            out.append({"map": k, "steps": steps, "trainers_on_path": list(seen.values()),
+                        **({"two_trainers": True} if two else {})})     # a tile two trainers see: walk_to stops
         return out
 
     def _arrival(self, world, edge, at):

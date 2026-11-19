@@ -442,6 +442,12 @@ def test_routes_count_steps_and_the_trainers_whose_sight_each_way_crosses():
     r = {x["map"]: x for x in sim._routes(["1.3", "1.4"], sim.s)}
     assert [t["trainer"] for t in r["1.3"]["trainers_on_path"]] == ["Youngster Calvin"]
     assert r["1.3"]["trainers_on_path"][0]["map"] == "1.1"
+    assert "two_trainers" not in r["1.3"] and "two_trainers" not in r["1.4"]
+    # a doubleBattle trainer is no wall (D-156); a tile two trainers see at once marks the way (heal ranks it last)
+    sights[id(route)] = [{"tiles": {(8, y) for y in range(5)}, **rick, "double": True}]
+    assert "two_trainers" not in {x["map"]: x for x in sim._routes(["1.4"], sim.s)}["1.4"]
+    sights[id(route)].append({"tiles": {(8, y) for y in range(5)}, "trainer": "Lass Tiana", "at": [8, 4]})
+    assert {x["map"]: x for x in sim._routes(["1.4"], sim.s)}["1.4"]["two_trainers"] is True
 
 
 def test_a_repeated_scripted_stop_has_no_resume():

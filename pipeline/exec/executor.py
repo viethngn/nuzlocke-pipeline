@@ -419,15 +419,25 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                                        + f" at {tuple(w['at'])}" for w in ws)
                     if nxt in walls:
                         out = res("interrupted", "trainer_ahead", s,
-                                  f"{who} would see you at {nxt}: this starts a double battle, and the tools cannot "
-                                  "play one yet. Find another way, or ask_user")
-                        out["double"] = True
+                                  f"{who} would see you at {nxt} at once: two trainers start one double battle "
+                                  "against both, which the tools have not played yet. Find another way, or ask_user")
+                        out["double"] = out["two_trainers"] = True
                         return out
                     party = ", ".join(f"{m.nickname} {m.hp}/{m.max_hp}" for m in s.party if hasattr(m, "hp"))
-                    return res("interrupted", "trainer_ahead", s,
-                               f"{who} would see you at {nxt}; "
-                               f"party: {party}. There is no way around: call again with fight_trainers=True "
-                               "to walk on and fight")
+                    dbl = ""
+                    if any(w.get("double") for w in ws):
+                        dbl = ('. This starts a double battle: play it with battle_turn({"orders": [...]}), '
+                               "one order per Pokémon of yours that can act")
+                        if sum(getattr(m, "hp", 0) > 0 and not getattr(m, "is_egg", False) for m in s.party) < 2:
+                            dbl += (". With fewer than two usable Pokémon the game does not start a double battle "
+                                    "(expansion 1.9.3 GetMonsStateToDoubles; not checked on Seaglass)")
+                    out = res("interrupted", "trainer_ahead", s,
+                              f"{who} would see you at {nxt}; "
+                              f"party: {party}{dbl}. There is no way around: call again with fight_trainers=True "
+                              "to walk on and fight")
+                    if dbl:
+                        out["double"] = True
+                    return out
                 if at_risk and positions[i + 1] in tall:
                     return res("interrupted", "encounter_at_risk", s, at_risk)
                 prev = s
