@@ -360,3 +360,28 @@ reconnect is needed before a player can use it.
 86. `[rough]` The unknown-item hint in a doubles order says "nothing was pressed" twice.
 87. `[check]` Not tried live: two empty positions at once; a battle against two trainers (those tiles stay walls);
     a learn-move or evolution prompt after a double battle; `heal_at_center`'s auto-save; partner battles.
+
+## Run tides-04, stretch 3 (Opus player, server on `live-fixes` f171d8b), 2026-11-20
+The first double battle of a real run: Twins Gina & Mia beaten in five `battle_turn` calls (one advance, four turns
+of two orders), no faint. Then Rustboro City: Chingling (Buoybell) caught as the city's encounter, the team healed
+and the game saved by `heal_at_center` (`saved: true`; the run's own battery file was written at 07:18, the first
+in-game save of the run). Party: Barnacle Lv 10, Driftwood Lv 10, Whirlpool Lv 12, Bowline Lv 15 (cap, 445 exp to
+the next level, Exp. Share on), Buoybell Lv 6. `check-log`: complete.
+
+Seen working live for the first time on a real run: orders with targets; hits by position with rising turn numbers
+(1 to 4); `ko` for the right foes; the preview's damage ranges (7 against a predicted 7 to 9; 9 and 9 against 9 to
+12 and 8 to 10); the wall lift (the walk to Rustboro); the auto-save after a heal.
+
+88. `[rough]` **The player could not find an example of the orders form** and guessed it (rightly). The
+    `battle_turn` docstring has one, far into a long paragraph; the guide has none.
+89. `[rough]` **Bide's "unknown: not known to be safe" warning on every row** (a Lv 6 Seedot), on the field and on
+    each bench Pokémon. True, but noise: a bound (twice the damage it took, capped) would say more.
+90. `[rough]` **A damage row with min equal to max and `ko: null`** at very low damage (Tackle at -1 and -4
+    Attack: 9 to 9 and 4.5 to 4.5). Looks like rounding at one or two HP of damage; the KO line is missing.
+91. `[rough]` **The cap warning does not say how much exp is left** before the capped Pokémon levels (the player
+    had to call `team`: 445), and it is absent from `catch` results.
+92. `[rough]` `find_encounter` inside a building says only that the map has no encounter tiles; it could say the
+    town's outdoor map has grass.
+93. `[check, log]` The `catch` event e000985 has `nickname: null` although the `nickname` event e000976 came before
+    it (the catch was logged late, after the heal). The cast should still fold them; not looked into.
+94. `[check]` Not seen: a second order aimed at a foe that the first order knocked out (the battle ended on it).
