@@ -18,7 +18,8 @@ GROUPS: dict[str, dict[str, str]] = {
         "next_boss": "the next boss for your badge count",
         "find_item": "where to get an item",
         "item_info": "what an item does, its price and pocket",
-        "screenshot": "save a screenshot of the game screen into the run log, with an optional note",
+        "look": "see the game screen now (an image); not recorded",
+        "screenshot": "save a screenshot into the run log for the comic writer, with an optional note (also shows it)",
         "help": "this guide, or which tool answers what for a topic",
     },
     "act": {
@@ -59,6 +60,7 @@ GROUPS: dict[str, dict[str, str]] = {
 }
 
 HABITS: list[str] = [
+    "Call `look` to see the screen before any `press_buttons`; use `screenshot` only for a moment worth keeping for the comic.",
     "Check `team` and `bag` before decisions (what you can field, heal and throw).",
     "Call `area_info` before taking an encounter: the method, the odds of a new family, dupes.",
     "Call `boss_info` or `next_boss` before a boss or a gym.",

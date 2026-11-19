@@ -101,6 +101,7 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
     "item_info": (["extracted:items"], ["layout:Bag"]),
     "narrate": ([], []),
     "screenshot": ([], []),
+    "look": ([], []),
     "ask_user": ([], []),
     "user_answer": ([], []),
     "help": ([], []),
