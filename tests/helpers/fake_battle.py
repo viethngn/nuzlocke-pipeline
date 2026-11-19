@@ -29,9 +29,9 @@ from tests.helpers.mon_builder import build_party_mon
 
 OVER, BATTLE = 0x08001001, 0x08002001
 CB2 = {"over": OVER, "battle": BATTLE, "evo": 0x08004001, "dex": 0x08005001, "party": 0x08006001,
-       "forget": 0x08007001, "bag": 0x08008001, "mystery": 0x0800F001}
+       "forget": 0x08007001, "bag": 0x08008001, "naming": 0x08009001, "mystery": 0x0800F001}
 MODE_NAME = {"over": "overworld", "battle": "battle", "evo": "evolution", "dex": "pokedex",
-             "party": "party_menu", "forget": "move_forget", "bag": "bag"}
+             "party": "party_menu", "forget": "move_forget", "bag": "bag", "naming": "naming_screen"}
 ACT, MOVE, YESNO, BUSY = 0x0805CD35, 0x0805D5CD, 0x0805E001, 0x0805B001
 CTRL_VAL = {"act": ACT, "move": MOVE, "yesno": YESNO, "busy": BUSY}
 LAY = {"species": 0, "attack": 2, "defense": 4, "speed": 6, "spAttack": 8, "spDefense": 10,

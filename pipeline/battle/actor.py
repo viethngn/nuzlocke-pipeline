@@ -796,6 +796,9 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
         if scr.mode == "party_menu":
             return self._res(call, "interrupted", "choose_switch", self._basic(None, scr), self._log(call),
                              observed_callback2=scr.cb2, party=self._party_list())
+        if scr.mode == "naming_screen":    # the expected result of yes to "Give a nickname?"
+            return self._res(call, "interrupted", "naming_keyboard", self._basic(None, scr),
+                             "the naming keyboard is open: call nickname(name)", observed_callback2=scr.cb2)
         if scr.mode is None:
             # Battle end / return-to-field pass through transition callbacks for a few frames: press
             # nothing, and only call it unknown if it stays the same for UNKNOWN_FRAMES.

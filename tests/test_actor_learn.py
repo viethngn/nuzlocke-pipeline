@@ -181,6 +181,16 @@ def test_catch_nickname_prompt_after_dex_page():
     assert "the rules engine checks the throw" in r["hint"]
 
 
+def test_yes_to_the_nickname_prompt_points_at_the_keyboard_not_an_unknown_screen():
+    f, a = mkc(known=("over", "battle", "bag", "dex", "naming"))
+    a.catch("Great Ball")
+    f.nodes["nick"]["on"]["A"] = "kb"
+    f.nodes["kb"] = {"cb2": "naming", "on": {}}
+    r = a.answer_prompt("yes")
+    assert r["status"] == "interrupted" and r["reason"] == "naming_keyboard", r
+    assert "nickname(" in r["hint"] and f.cur == "kb" and f.presses[-1][0] == "nick"
+
+
 def test_catch_unknown_dex_page_stops_without_press():
     f, a = mkc(known=("over", "battle", "bag"))
     r = a.catch("Great Ball")
