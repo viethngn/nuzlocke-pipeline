@@ -183,3 +183,10 @@ def test_switch_in_boosts_already_in_the_ram_stages_are_not_added_again(svc):
     gyara = {"species": "Gyarados", "level": 30, "nature": "Hardy"}
     assert svc.calc(mach, {**gyara, "ability": "Intimidate"}, {"name": "Karate Chop"})["max"] == \
         svc.calc(mach, {**gyara, "ability": "Moxie"}, {"name": "Karate Chop"})["max"]
+
+
+def test_calc_spread_in_doubles(svc):
+    eq = {"name": "Earthquake"}
+    single = svc.calc(GARCHOMP, HEATRAN, eq)["maxPct"]
+    double = svc.calc(GARCHOMP, HEATRAN, eq, {"gameType": "Doubles"})["maxPct"]
+    assert double == pytest.approx(0.75 * single, abs=1)

@@ -76,7 +76,7 @@ function buildSide(s) {
   };
 }
 
-// req.field: {weather, terrain, attackerSide: {reflect, ...}, defenderSide: {...}} (names as above).
+// req.field: {weather, terrain, gameType?, attackerSide: {reflect, ...}, defenderSide: {...}} (names as above).
 function buildField(f) {
   f = f || {};
   const o = {};
@@ -85,6 +85,7 @@ function buildField(f) {
   if (f.gravity) o.isGravity = true;
   if (f.magicRoom) o.isMagicRoom = true;
   if (f.wonderRoom) o.isWonderRoom = true;
+  if (f.gameType) o.gameType = f.gameType;  // 'Doubles': spread moves at 0.75
   o.attackerSide = buildSide(f.attackerSide);
   o.defenderSide = buildSide(f.defenderSide);
   return new Field(o);
