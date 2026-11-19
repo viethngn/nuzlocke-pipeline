@@ -960,12 +960,21 @@ class RulesEngine:
             slots = getattr(after, "party", None) if after is not None else None
             readable = slots is not None and all(hasattr(m, "personality") for m in slots)
             in_party = (pers in {m.personality for m in slots}) if readable and pers is not None else None
-            # the naming keyboard closes the battle: its nickname event is already in the log, before this catch
+            # the naming keyboard closes the battle: its nickname event is already in the log, before this catch;
+            # a battle closed by a later call finds the name on the party Pokémon instead
             name = next(((e.get("data") or {}).get("name") for e in events if e.get("type") == "nickname"
-                         and pers is not None and (e.get("data") or {}).get("personality") == pers), None)
+                         and pers is not None and (e.get("data") or {}).get("personality") == pers), None) \
+                or self._party_nickname(after, pers, oe["species"])
             put("catch", {"encounter": oe["id"], "species": oe["species"], "family": oe["family"],
                           "personality": pers, "nickname": name, "level": oe["level"], "in_party": in_party},
                 state=after, shot=True, milestone="catch")
+
+    def _party_nickname(self, state, pers, species) -> str | None:
+        """The nickname of the party Pokémon with personality `pers`; None when it only carries its species name."""
+        mon = next((m for m in _mons(state) if pers is not None and m.personality == pers), None)
+        nick = (getattr(mon, "nickname", "") or "").strip()
+        sp = str((self.species.get(species) or {}).get("name") or "")
+        return nick if nick and nick.casefold() != sp.casefold() else None
 
     def _on_gifts(self, after, put, only=None) -> None:
         """A party Pokémon the ledger does not own yet (no catch, no gift) is a gift, the first time it is seen."""

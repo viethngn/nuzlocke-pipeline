@@ -511,3 +511,57 @@ def test_catch_then_nickname_keyboard_writes_battle_end_catch_with_the_name(tmp_
     assert [m["nickname"] for m in members.values() if m["species"] == 261] == ["Knot"]
     eng.reload()                                               # a re-fold of the log keeps the name too
     assert eng.ledger.party_mons[eng.ledger.key(mon(77, species=261))]["nickname"] == "Knot"
+
+
+def test_catch_closed_by_the_nickname_call_while_the_battle_screen_fades(tmp_path):
+    """tides-04 e000969..e000985: the `nickname` call ended with the battle screen still up (not overworld), so the
+    battle stayed open and a later heal closed it late with a nameless catch. The call that brings the caught
+    Pokémon into the party closes the battle on time, and the catch carries the name."""
+    for after_mode in ("battle", "unknown"):
+        sub = tmp_path / after_mode
+        sub.mkdir()
+        rec, d, eng, cur = _drive(sub)
+        rec._trainer = False
+        _enter_battle(rec, cur)
+        rec.around("catch", {"ball": "Poke Ball"}, lambda: {
+            "status": "interrupted", "reason": "choice_prompt", "prompt_kind": "nickname",
+            "hint": "Gotcha!\nPoochyena was caught!"})
+
+        def yes():
+            cur["s"] = st("unknown", map_=(0, 16))
+            return {"status": "interrupted", "reason": "naming_keyboard"}
+        rec.around("answer_prompt", {"answer": "yes"}, yes)
+
+        def name():
+            bell = mon(77, species=261)
+            bell.nickname = "Buoybell"
+            cur["s"] = st(after_mode, map_=(0, 16), party=[mon(1), bell])
+            return {"status": "done", "reason": "named", "nickname_event": {
+                "type": "nickname", "personality": 77, "name": "Buoybell", "species": 261, "where": "party",
+                "party_slot": 1}}
+        named = rec.around("nickname", {"name": "Buoybell"}, name)
+        ev = {e["id"]: e for e in events(d)}
+        mine = [ev[i] for i in named["event_ids"]]
+        t = [e["type"] for e in mine]
+        assert "battle_end" in t and "catch" in t, after_mode
+        assert mine[t.index("battle_end")]["data"] == {"outcome": "caught", "reason": "caught"}
+        assert mine[t.index("catch")]["data"]["nickname"] == "Buoybell"
+        assert "battle_start" not in t                             # the fading battle screen is no new battle
+        cur["s"] = st(map_=(0, 16), party=[mon(1), mon(77, species=261)])
+        healed = rec.around("heal_at_center", {}, lambda: {"status": "done", "reason": "healed"})
+        assert not {e["type"] for e in events(d) if e["id"] in healed["event_ids"]} & {"battle_end", "catch"}
+
+
+def test_late_catch_reads_the_nickname_from_the_party(tmp_path):
+    """A catch closed by a later call, its nickname event in an earlier one: the name comes from the party."""
+    rec, d, eng, cur = _drive(tmp_path)
+    rec._trainer = False
+    _enter_battle(rec, cur)
+    bell = mon(77, species=261)
+    bell.nickname = "Buoybell"
+    end = _finish_in(rec, cur, st(map_=(0, 16), party=[mon(1), bell]))
+    assert end["outcome"] == "caught" and end["late"] is True
+    assert [e["data"]["nickname"] for e in events(d) if e["type"] == "catch"] == ["Buoybell"]
+    plain = mon(78, species=261)
+    plain.nickname = "POOCHYENA"                                  # not nicknamed: the game stores the species name
+    assert eng._party_nickname(st(party=[plain]), 78, 261) is None
