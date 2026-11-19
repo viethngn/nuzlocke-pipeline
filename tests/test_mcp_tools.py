@@ -43,7 +43,7 @@ def test_walk_to_error_without_bridge(call):
 def test_grind_refuses_when_caps_on_but_cap_unknown(monkeypatch):
     from types import SimpleNamespace as NS
     called = []
-    ex = NS(grind=lambda *a: called.append(a) or {"status": "done"})
+    ex = NS(grind=lambda *a, **k: called.append(a) or {"status": "done"})
     monkeypatch.setattr(mcp_server, "_level_cap_now", lambda: None)
     monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, None, ex))
     monkeypatch.setattr(mcp_server, "_play", lambda tool, args, fn: fn())

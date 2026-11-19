@@ -12,16 +12,68 @@ def mon(p, level=9, exp=None, hp=30, mx=30, species=1, nick=None, moves=(45, 10,
               nickname=nick or f"M{p}", is_egg=False)
 
 
-class Sim(GrindMixin):
-    """find_encounter starts a battle; two moves win it; a win gives every member `gain` exp (medium fast levels)."""
+CANDY = {"field_use_func": "0x08153B8D", "field_use": 1, "pocket": "Items"}
+ITEMS = {58: {"id": 58, "name": "Rage Candy Bar", "effect": {"cure": ["sleep"]}, "hold_param": 0, "field_use_func": "0x08153A91"},
+         102: {"id": 102, "name": "Rare Candy", "effect": {"level_up": True}, "hold_param": 0, **CANDY},
+         **{103 + i: {"id": 103 + i, "name": f"Exp. Candy {sz}", "effect": {}, "hold_param": i + 1, **CANDY}
+            for i, sz in enumerate(("XS", "S", "M", "L", "XL"))},
+         108: {"id": 108, "name": "Dynamax Candy", "effect": {}, "hold_param": 0, "field_use_func": "0x08153BA9"}}
+CANDY_EXP = {"Exp. Candy XS": 100, "Exp. Candy S": 800, "Exp. Candy M": 3000, "Exp. Candy L": 10000, "Exp. Candy XL": 30000}
 
-    def __init__(self, party, gain=100, foe_level=3, trainer_hint=False, species=SPECIES, hurt_per_battle=0):
+
+class Sim(GrindMixin):
+    """find_encounter starts a battle; two moves win it; a win gives every member `gain` exp (medium fast levels).
+    The overworld has a bag (`bag` {name: qty}) whose candies use_item applies, party_order swaps, and an optional
+    Exp. Share (`share`: what exp_share() returns; the toggle works unless `share_fails`)."""
+
+    def __init__(self, party, gain=100, foe_level=3, trainer_hint=False, species=SPECIES, hurt_per_battle=0,
+                 bag=None, items=ITEMS, share=None, share_fails=False):
         self.party, self.gain, self.foe_level, self.trainer_hint = party, gain, foe_level, trainer_hint
         self.hurt = hurt_per_battle
         self._species_cache = species
         self.calls, self.enemy, self.hits = [], None, 0
         self.profile = NS(rom_id="t")
         self.client = None
+        self.bag, self.items = dict(bag or {}), items
+        self.foe_hits = 10.0                   # the foe's best maxPct against whoever is in front
+        self.frail = set()                     # personalities whose switch_ins row carries a warning
+        if share is not None:
+            self.share, self.share_fails = dict(share), share_fails
+            self.exp_share = lambda: dict(self.share)
+            self.set_exp_share = self._set_share
+
+    def _set_share(self, on):
+        self.calls.append(("set_exp_share", on))
+        if self.share_fails:
+            return {"status": "failed", "reason": "menu_desync"}
+        was, self.share["on"] = self.share["on"], on
+        return {"status": "done", "reason": "already" if was == on else "toggled"}
+
+    def _item_table(self):
+        return self.items
+
+    def _bag_qty(self, rec):
+        return self.bag.get(rec["name"], 0)
+
+    def use_item(self, name, slot):
+        self.calls.append(("use_item", name, slot))
+        m = self.party[slot - 1]
+        m.exp = (m.level + 1) ** 3 if name == "Rare Candy" else m.exp + CANDY_EXP[name]
+        while m.exp >= (m.level + 1) ** 3:
+            m.level += 1
+        self.bag[name] -= 1
+        return {"status": "done", "reason": "used", "steps": 4, "new_events": [{"type": "level_up", "level": m.level}]}
+
+    def party_order(self, a, b):
+        self.calls.append(("party_order", a, b))
+        self.party[a - 1], self.party[b - 1] = self.party[b - 1], self.party[a - 1]
+        return {"status": "done", "reason": "reordered", "steps": 6}
+
+    def battle_preview(self):
+        self.calls.append(("battle_preview",))
+        return {"theirs": [{"move": "Tackle", "maxPct": self.foe_hits, "critMaxPct": self.foe_hits * 1.5}],
+                "switch_ins": [{"slot": i, "name": m.nickname} | ({"warning": "one hit can KO it"} if m.personality in self.frail else {})
+                               for i, m in enumerate(self.party) if i and m.hp > 0]}
 
     def _state(self):
         return NS(mode="battle" if self.enemy else "overworld", party=self.party, enemy_party=[self.enemy] if self.enemy else None,
@@ -38,6 +90,7 @@ class Sim(GrindMixin):
     def find_encounter(self, method, max_steps=200, purpose=None, **kw):
         self.calls.append(("find_encounter", method, purpose))
         self.enemy, self.hits = mon(900, level=self.foe_level, species=2), 0
+        self.fought = {self.party[0].personality}
         return {"status": "done", "reason": "battle", "steps": 5}
 
     def turn(self):
@@ -56,7 +109,10 @@ class Sim(GrindMixin):
             self.hits += 1
             if self.hits >= 2:
                 self.enemy = None
+                share_off = getattr(self, "share", None) and self.share["on"] is False
                 for m in self.party:
+                    if share_off and m.personality not in getattr(self, "fought", ()):
+                        continue                          # Exp. Share off: only the battlers gain
                     m.exp += self.gain
                     while m.exp >= (m.level + 1) ** 3:
                         m.level += 1
@@ -71,6 +127,7 @@ class Sim(GrindMixin):
             return {"status": "done", "reason": "ran", "steps": 1}
         if "switch" in action:
             self.party[0], self.party[action["switch"]] = self.party[action["switch"]], self.party[0]
+            self.fought = getattr(self, "fought", set()) | {self.party[0].personality}
             return self.turn()
         raise AssertionError(action)
 
@@ -213,10 +270,11 @@ def test_exp_estimate_takes_the_larger_formula():
 def test_area_unused_refusal_passes_through_the_engine(env):
     eng = make_engine(env)
     state = st(map_=(0, 16))                                                 # Route 101
-    out = eng.check("grind", {"target_level": 12}, state)
+    out = eng.check("grind_battles", {}, state)
     assert out.startswith("rule_blocked") and "still unused" in out
+    assert eng.check("grind", {"target_level": 12}, state) is None          # candies work anywhere: grind asks before battles
     eng.ledger.areas_used["route-101"] = "e000001"
-    assert eng.check("grind", {"target_level": 12}, state) is None
+    assert eng.check("grind_battles", {}, state) is None
 
 
 def test_the_move_slot_comes_from_the_move_id_not_the_preview_index():
@@ -317,3 +375,127 @@ def test_a_switch_to_party_slot_0_off_the_field_is_accepted_by_the_actor():
     assert ("battle_turn", {"switch": 0}) in g.calls and out is None
     assert BattleActor._check_switch(act, 2, 3)[0] == "illegal_action"        # the active one, by personality
     assert BattleActor._check_switch(act, 0, None)[0] == "illegal_action"     # active unknown: slot 0 by position
+
+
+# -- the owner's method order: Exp. Candies, Rare Candies, Exp. Share on, target in front ----------------------
+
+SHARE_OFF = {"have": True, "on": False, "kind": "party", "source": "test"}
+
+
+def uses(g):
+    return [c[1] for c in g.calls if c[0] == "use_item"]
+
+
+def test_exp_candies_first_and_only_as_many_as_fit_under_the_cap():
+    # Lv. 9 (729 exp), target clamped to the cap 10 (1000), never past 1330: S (800) would pass it, so three XS
+    g = Sim([mon(1, level=9, exp=729)], bag={"Exp. Candy XS": 50, "Exp. Candy S": 3, "Rare Candy": 5})
+    r = g.grind(target_level=12, cap=10)
+    assert (r["status"], r["reason"]) == ("done", "target_reached")
+    assert uses(g) == ["Exp. Candy XS"] * 3 and g.bag["Exp. Candy XS"] == 47 and g.bag["Rare Candy"] == 5
+    assert g.party[0].level == 10 and g.party[0].exp == 1029 and "find_encounter" not in g.names()
+    m = r["members"][0]
+    assert m["used"] == ["exp_candy"] and m["before"] == 9 and m["after"] == 10 and m["gained_exp"] == 300
+    assert r["items_used"] == {"Exp. Candy XS": 3} and r["grind_event"]["items_used"] == {"Exp. Candy XS": 3}
+
+
+def test_the_largest_candy_that_stays_under_the_target_goes_first():
+    g = Sim([mon(1, level=9, exp=729)], bag={"Exp. Candy XS": 20, "Exp. Candy S": 5, "Exp. Candy M": 1})
+    g.grind(target_level=12, cap=12)                       # 999 to go: S, then XS, XS; M (3000) passes the cap
+    assert uses(g) == ["Exp. Candy S", "Exp. Candy XS", "Exp. Candy XS"] and g.party[0].level == 12
+
+
+def test_rare_candy_after_exp_candies_and_only_whole_levels():
+    g = Sim([mon(1, level=9, exp=729)], bag={"Exp. Candy XS": 1, "Rare Candy": 5})
+    r = g.grind(target_level=11, cap=15)
+    assert uses(g) == ["Exp. Candy XS", "Rare Candy", "Rare Candy"] and g.party[0].level == 11
+    assert r["members"][0]["used"] == ["exp_candy", "rare_candy"] and g.bag["Rare Candy"] == 3
+
+
+def test_a_rom_without_exp_candies_says_so():
+    items = {k: v for k, v in ITEMS.items() if not v["name"].startswith("Exp.")}
+    g = Sim([mon(1, level=9, exp=729)], bag={"Rare Candy": 1}, items=items)
+    r = g.grind(target_level=10, cap=15)
+    assert r["members"][0]["skipped"]["exp_candy"] == "no_exp_candy_in_rom" and uses(g) == ["Rare Candy"]
+
+
+def test_a_rules_refusal_of_a_candy_skips_it_and_battles_on_an_unused_area_are_refused():
+    g = Sim([mon(1, level=9, exp=729)], bag={"Rare Candy": 3})
+    asked = []
+
+    def check(tool, args):
+        asked.append(tool)
+        return "rule_blocked: banned" if tool == "use_item" else "rule_blocked: this area's encounter is still unused"
+    r = g.grind(target_level=12, cap=15, check=check)
+    assert (r["status"], r["reason"]) == ("failed", "rule_blocked") and "still unused" in r["hint"]
+    assert asked == ["use_item", "grind_battles"] and uses(g) == [] and "find_encounter" not in g.names()
+    assert r["members"][0]["skipped"]["rare_candy"] == "rule_blocked"
+
+
+def test_no_candies_exp_share_on_strongest_in_front_and_order_restored():
+    weak, strong = mon(1, level=5, exp=125), mon(2, level=14, exp=2744)
+    g = Sim([weak, strong], share=SHARE_OFF)
+    r = g.grind(target_level=6, cap=20)
+    assert (r["status"], r["reason"]) == ("done", "target_reached") and weak.level == 6
+    first = g.names().index("find_encounter")
+    assert g.calls[:first] == [("set_exp_share", True), ("party_order", 1, 2)]   # share on, the strong one leads
+    assert g.calls[-2:] == [("party_order", 1, 2), ("set_exp_share", False)]     # order and share put back
+    assert [m.personality for m in g.party] == [1, 2] and g.share["on"] is False
+    assert r["restored"] == {"party_order": True, "exp_share": True}
+    m = r["members"][0]
+    assert m["used"] == ["exp_share"] and m["skipped"] == {"exp_candy": "none_in_bag", "rare_candy": "none_in_bag"}
+
+
+def test_lead_at_the_cap_goes_to_the_target_in_front_with_the_share_off():
+    weak, strong = mon(1, level=5, exp=125), mon(2, level=10, exp=1320)    # the strong one is 11 exp from Lv. 11
+    g = Sim([strong, weak], share=dict(SHARE_OFF, on=True))
+    r = g.grind(target_level=6, cap=10)
+    assert (r["status"], r["reason"]) == ("done", "target_reached") and weak.level == 6 and strong.level == 10
+    assert g.calls[0] == ("set_exp_share", False) and g.calls[1] == ("party_order", 1, 2)
+    assert g.calls[-1] == ("set_exp_share", True) and [m.personality for m in g.party] == [2, 1]
+    m = r["members"][0]
+    assert m["used"] == ["target_lead"] and m["skipped"]["exp_share"] == "lead_at_cap"
+
+
+def test_a_target_that_can_be_one_shot_leads_and_switches_on_turn_one():
+    weak, strong = mon(1, level=5, exp=125), mon(2, level=14, exp=2744)
+    g = Sim([weak, strong], share=SHARE_OFF)
+    g.foe_hits = 120.0                                                     # one Tackle takes 36 of its 30 HP
+    r = g.grind(target_level=6, cap=14)
+    assert r["reason"] == "target_reached" and weak.level == 6
+    battle = g.names()[g.names().index("find_encounter"):]
+    assert battle[:4] == ["find_encounter", "advance", "battle_preview", "switch"] and "move" in battle
+    assert ("battle_turn", {"switch": 1}) in g.calls and [m.personality for m in g.party] == [1, 2]
+
+
+def test_a_target_that_can_be_one_shot_with_nobody_safe_runs():
+    g = Sim([mon(1, level=5, exp=125), mon(2, level=14, exp=2744)], share=SHARE_OFF)
+    g.foe_hits, g.frail = 120.0, {2}
+    r = g.grind(target_level=6, cap=14)
+    assert (r["status"], r["reason"]) == ("done", "target_can_be_one_shot") and "switch" not in g.names()
+    assert "move" not in g.names() and r["members"][0]["skipped"]["target_lead"] == "target_can_be_one_shot"
+
+
+def test_exp_share_unknown_skips_method_3_and_keeps_the_whole_party_cap_check():
+    weak, strong = mon(1, level=5, exp=125), mon(2, level=10, exp=1320)
+    for share in ({"have": True, "on": None, "kind": "unknown", "source": "test"}, None):
+        g = Sim([weak, strong], share=share)
+        r = g.grind(target_level=6, cap=10)
+        assert (r["status"], r["reason"]) == ("done", "cap_limit") and "move" not in g.names()   # strong could pass
+        assert not any(c[0] == "set_exp_share" for c in g.calls)
+        assert r["members"][0]["skipped"]["exp_share"] == "exp_share_unknown"
+        assert r["members"][0]["skipped"]["target_lead"] == "exp_share_unknown"
+
+
+def test_a_held_exp_share_skips_method_3_with_that_reason():
+    g = Sim([mon(1, level=5, exp=125), mon(2, level=14, exp=2744)], share={"have": True, "on": None, "kind": "held", "source": "t"})
+    r = g.grind(target_level=6, cap=20)
+    assert r["reason"] == "target_reached" and r["members"][0]["skipped"]["exp_share"] == "exp_share_held"
+
+
+def test_one_shot_reads_the_preview_and_never_guesses_safe():
+    from pipeline.exec.grind import one_shot
+    m = mon(1, hp=20, mx=40)
+    assert not one_shot({"theirs": [{"maxPct": 40.0, "critMaxPct": 48.0}]}, m)
+    assert one_shot({"theirs": [{"maxPct": 40.0, "critMaxPct": 50.0}]}, m)        # a crit takes 20
+    assert not one_shot({"theirs": [{"maxPct": 90.0, "blocked": "immune"}]}, m)
+    assert one_shot({"error": "no battle"}, m) and one_shot({"theirs": [{"damage": "unknown"}]}, m)

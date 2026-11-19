@@ -1,30 +1,42 @@
-"""grind: battles for experience on a used area, up to a target level (never above the level cap).
+"""grind: train party members up to a target level (never above the level cap), by the owner's fixed order of methods.
 
-Loop: ``find_encounter("land", purpose="grind")``, then fight the wild battle with the best damaging move from the
-battle preview. It never throws a ball. It switches only when the lead is in danger and a healthy member is waiting
-(else it runs). Before the first attack of each battle the experience the foe would give every listed member
-(Seaglass shares experience with the whole party) is estimated from the species' ``exp_yield`` (extracted/species.json)
-and the growth-rate table: if any listed member would pass the level cap, it runs instead of fighting. Without an
-``exp_yield`` it stops at target - 1.
+1. Exp. Candies (if the ROM has them: in the extracted items an Exp. Candy has Rare Candy's field function and
+   hold_param 1-5) and then 2. Rare Candies: no battle, anywhere. Counted before use from the exp tables: only what
+   keeps the member at or under the cap (a Rare Candy only for a whole level up to the target), each one through
+   ``use_item``.
+3. Exp. Share on, the strongest member in front (a party Exp. Share only): the weak ones level without taking a hit.
+   It ends once a KO would take the lead (or anyone) over the cap.
+4. Exp. Share off, the lowest member to train in front. Each turn it is on the field the battle preview must show that
+   no foe hit (or crit) can KO it; else it switches to a strong member whose ``switch_ins`` row has no warning, or runs.
+
+Battles: ``find_encounter("land", purpose="grind")`` on a used area, the best damaging move from the preview, never a
+ball. It switches when the lead is in danger and a healthy member is waiting (else it runs). Before each attack the
+experience the foe would give is estimated from the species' ``exp_yield`` and the growth-rate table, over every
+living member (only over the battlers when the Exp. Share is known off): if one would pass the cap, it runs. Without
+an ``exp_yield`` it stops at target - 1. The party order and the Exp. Share are put back at the end (overworld only).
 
 Stops (status/reason): done/target_reached, done/cap_limit (the next KO would pass the cap: ran from it),
-done/near_target (no exp data: stopped at target - 1), done/max_battles, interrupted/low_hp (a living member under 40% HP:
-heal first), interrupted/fainted_member (bury it first), interrupted/party_unreadable, interrupted/trainer_battle,
-interrupted/no_damaging_move, interrupted/run_failed (RUN did not end the battle: it is still open and grind presses
-nothing more), and the underlying result for anything
-unexpected (a move-learn prompt, an evolution, a loss) with nothing answered.
+done/near_target (no exp data: stopped at target - 1), done/max_battles, done/target_can_be_one_shot (nobody could
+take the hit for it: ran), interrupted/low_hp (a living member under 40% HP: heal first), interrupted/fainted_member
+(bury it first), interrupted/party_unreadable, interrupted/trainer_battle, interrupted/no_damaging_move,
+interrupted/run_failed (RUN did not end the battle: it is still open and grind presses nothing more), the rules
+engine's refusal of battles on an unused area, and the underlying result for anything unexpected (a move-learn
+prompt, an evolution, a loss, a failed use_item or party_order) with nothing answered.
 """
 from __future__ import annotations
 
 from pipeline import paths
 from pipeline.exec.result import goal_result
 from pipeline.nuzlocke.lookups import Extracted
+from pipeline.state.storage import exp_for_level, level_from_exp
 
 LOW_HP = 0.40
 DANGER_HP = 0.30
 HEALTHY_HP = 0.60
 MAX_TURNS = 30
 BATTLE_END = ("battle_won", "ran", "foe_fled", "caught")
+CANDY_EXP = (100, 800, 3000, 10000, 30000)   # expansion 1.9.3 pokemon.c sExpCandyExperienceTable, by hold_param 1-5
+RESULT_KEYS = ("status", "goal", "reason", "steps", "state_summary", "hint", "new_events")
 
 
 def exp_estimate(base_yield: int, foe_level: int, my_level: int) -> int:
@@ -35,8 +47,25 @@ def exp_estimate(base_yield: int, foe_level: int, my_level: int) -> int:
     return max(g3, g5)
 
 
+def one_shot(preview, mon) -> bool:
+    """True when a foe move in the preview's ``theirs`` can KO ``mon`` at its HP (max roll or crit; the test of
+    preview.switch_ins), or when the preview cannot tell (an error, a move of unknown damage): never guessed safe."""
+    rows = preview.get("theirs") if isinstance(preview, dict) and "error" not in preview else None
+    if not isinstance(rows, list):
+        return True
+    for r in rows:
+        if "blocked" in r:
+            continue
+        if r.get("damage") == "unknown":
+            return True
+        if max(r.get("maxPct") or 0, r.get("critMaxPct") or 0) * mon.max_hp / 100 >= mon.hp - 0.5:
+            return True
+    return False
+
+
 class GrindMixin:
-    """Expects Executor's _state(), find_encounter, battle_turn, battle_preview, profile."""
+    """Expects Executor's _state(), find_encounter, battle_turn, battle_preview, party_order, use_item, _item_table,
+    _bag_qty and profile; exp_share / set_exp_share when present."""
 
     _species_cache: dict | None = None
 
@@ -72,8 +101,6 @@ class GrindMixin:
 
     def _would_pass(self, listed, foe, cap: int | None) -> tuple[bool | None, int | None]:
         """(any listed member would pass ``cap`` on this foe's KO, highest projected level); None when exp is unknown."""
-        from pipeline.state.storage import level_from_exp
-
         sp = self._species()
         fr = sp.get(str(getattr(foe, "species", None))) or {}
         if "exp_yield" not in fr:
@@ -87,94 +114,289 @@ class GrindMixin:
             top = max(top, level_from_exp(m.exp + gain, rate)) if hasattr(m, "exp") else max(top, m.level)
         return (cap is not None and top > cap), top
 
+    def _candies(self) -> tuple[dict | None, list]:
+        """(Rare Candy's item record, [(Exp. Candy record, exp)] smallest first) from the extracted items: an Exp. Candy
+        has Rare Candy's field function and hold_param 1-5 (its row of the exp table). A ROM without them -> []."""
+        items = list((self._item_table() or {}).values())
+        rare = next((v for v in items if (v.get("effect") or {}).get("level_up") and not v.get("hold_param")), None)
+        if rare is None:
+            return None, []
+        exp = [(v, CANDY_EXP[v["hold_param"] - 1]) for v in items
+               if v.get("field_use_func") == rare.get("field_use_func") and 1 <= (v.get("hold_param") or 0) <= len(CANDY_EXP)]
+        return rare, sorted(exp, key=lambda e: e[1])
+
+    @staticmethod
+    def _candy_plan(m, rate: str, sizes: list, have: dict, target: int, cap: int | None) -> list:
+        """The Exp. Candies for ``m``, counted before use: each time the largest that stays within the target's exp,
+        else the smallest that still fits; never one that would take it over ``cap``."""
+        hi = exp_for_level(cap + 1, rate) - 1 if cap is not None and cap < 100 else exp_for_level(100, rate)
+        goal, exp, have, plan = exp_for_level(target, rate), m.exp, dict(have), []
+        while exp < goal:
+            fits = [(rec, amt) for rec, amt in sizes if have.get(rec["name"], 0) > 0 and exp + amt <= hi]
+            if not fits:
+                break
+            under = [f for f in fits if exp + f[1] <= goal]
+            rec, amt = under[-1] if under else fits[0]
+            plan.append(rec)
+            have[rec["name"]] -= 1
+            exp += amt
+        return plan
+
     def grind(self, target_level: int | None = None, cap: int | None = None, slots: list[int] | None = None,
-              max_battles: int = 20) -> dict:
+              max_battles: int = 20, check=None) -> dict:
+        """``check(tool, args) -> refusal | None`` asks the rules engine (each candy as use_item, battles as grind_battles)."""
         goal = {"type": "grind", "target_level": target_level, "slots": slots, "max_battles": max_battles}
         s = self._state()
         party = [m for m in s.party if hasattr(m, "level") and not getattr(m, "is_egg", False)]
-        if slots is not None:
-            if not all(isinstance(i, int) and 1 <= i <= len(s.party) for i in slots):
-                return goal_result("failed", goal, "bad_slots", 0, s, f"slots are 1..{len(s.party)}")
-            listed = [s.party[i - 1] for i in slots if hasattr(s.party[i - 1], "level")]
-        else:
-            listed = party
-        if not listed:
-            return goal_result("failed", goal, "no_party", 0, s, "no Pokémon to train")
+        if slots is not None and not all(isinstance(i, int) and 1 <= i <= len(s.party) for i in slots):
+            return goal_result("failed", goal, "bad_slots", 0, s, f"slots are 1..{len(s.party)}")
         if not isinstance(max_battles, int) or not 1 <= max_battles <= 100:
             return goal_result("failed", goal, "bad_max_battles", 0, s, "max_battles is 1..100")
         limit = cap if cap is not None else 100
         target = min(target_level if target_level is not None else limit, limit)
+        if slots is not None:
+            listed = [s.party[i - 1] for i in slots if hasattr(s.party[i - 1], "level")]
+        else:
+            listed = [m for m in party if getattr(m, "hp", 0) > 0 and m.level < target] or party
+        if not listed:
+            return goal_result("failed", goal, "no_party", 0, s, "no Pokémon to train")
+        order0 = [getattr(m, "personality", None) for m in s.party]
         before = {m.personality: m.level for m in listed}
+        report = {m.personality: {"slot": order0.index(m.personality) + 1, "name": m.nickname, "used": [],
+                                  "skipped": {}, "_exp": getattr(m, "exp", None)} for m in listed}
         state = {"battles": 0, "steps": 0}
+        events: list = []
+        items_used: dict = {}
+        es_fn, set_fn = getattr(self, "exp_share", None), getattr(self, "set_exp_share", None)
+        try:
+            share = es_fn() if callable(es_fn) else None
+        except Exception:  # noqa: BLE001 - unread: never guessed
+            share = None
+        share = share if isinstance(share, dict) else {}
+        share0 = share.get("on") if share.get("kind") == "party" and callable(set_fn) else None   # None: unknown
+        share_now = {"on": share0}
+
+        def pers_now():
+            return [getattr(m, "personality", None) for m in self._state().party]
 
         def listed_now():
             now = {m.personality: m for m in self._state().party if hasattr(m, "personality")}
             return [now[m.personality] for m in listed if m.personality in now]
 
-        def finish(status, reason, hint=None, **extra):
+        def behind():
+            return [m for m in listed_now() if m.level < target]
+
+        def skip(method, why, who=None):
+            for m in behind() if who is None else who:
+                report[m.personality]["skipped"].setdefault(method, why)
+
+        def used(method, who):
+            for m in who:
+                if method not in report[m.personality]["used"]:
+                    report[m.personality]["used"].append(method)
+
+        def set_share(on: bool) -> bool:
+            try:
+                r = set_fn(on)
+            except Exception:  # noqa: BLE001
+                return False
+            if isinstance(r, dict) and r.get("status") == "done":
+                share_now["on"] = on
+                return True
+            return False
+
+        def restore() -> dict:
             st = self._state()
-            now = listed_now()
-            levels_after = {m.personality: m.level for m in now}
+            if getattr(st, "mode", None) != "overworld":
+                return {"party_order": order0 == pers_now(), "exp_share": share_now["on"] == share0,
+                        "why": f"not in the overworld ({getattr(st, 'mode', None)}): put them back yourself"}
+            out = {"party_order": True, "exp_share": True}
+            for i, p in enumerate(order0):
+                cur = pers_now()
+                if i < len(cur) and cur[i] != p and p in cur:
+                    r = self.party_order(i + 1, cur.index(p) + 1)
+                    state["steps"] += r.get("steps", 0)
+                    if r.get("status") != "done":
+                        out.update(party_order=False, why=f"party_order failed ({r.get('reason')}): put the order back yourself")
+                        break
+            if share_now["on"] != share0 and not set_share(share0):
+                out["exp_share"] = False
+            return out
+
+        def finish(status, reason, hint=None, **extra):
+            back = restore()
+            st = self._state()
+            now = {m.personality: m for m in listed_now()}
+            members = []
+            for m in listed:
+                rp = dict(report[m.personality])
+                e0, m1 = rp.pop("_exp"), now.get(m.personality)
+                e1 = getattr(m1, "exp", None)
+                rp.update(before=before[m.personality], after=m1.level if m1 else before[m.personality],
+                          gained_exp=e1 - e0 if isinstance(e0, int) and isinstance(e1, int) else None)
+                members.append(rp)
             out = goal_result(status, goal, reason, state["steps"], st, hint)
-            out.update(battles=state["battles"], target=target, cap=cap,
-                       levels={"before": [before[m.personality] for m in listed],
-                               "after": [levels_after.get(m.personality, before[m.personality]) for m in listed]})
+            out.update(battles=state["battles"], target=target, cap=cap, members=members, restored=back,
+                       exp_share={k: share.get(k) for k in ("have", "on", "kind")} if share else "unknown",
+                       levels={"before": [r["before"] for r in members], "after": [r["after"] for r in members]})
+            if items_used:
+                out["items_used"] = dict(items_used)
+            if events:
+                out["new_events"] = list(events)
             out["grind_event"] = {"type": "grind_session", "battles": state["battles"], "target": target, "cap": cap,
                                   "levels_before": list(out["levels"]["before"]), "levels_after": list(out["levels"]["after"]),
+                                  "items_used": dict(items_used), "methods": {r["name"]: r["used"] for r in members},
                                   "stopped": f"{status}/{reason}"}
             out.update(extra)
             return out
 
         def reached(now) -> str | None:
-            top = max(m.level for m in now) if now else 0
-            if top >= target:
+            low = min(m.level for m in now) if now else target
+            if low >= target:
                 return "target_reached"
-            if not any("exp_yield" in v for v in self._species().values()) and top >= target - 1:
+            if not any("exp_yield" in v for v in self._species().values()) and low >= target - 1:
                 return "near_target"
             return None
 
         r0 = reached(listed)
         if r0:
-            return finish("done", r0, f"a listed Pokémon is already Lv. {max(m.level for m in listed)} (target {target})")
-        for _ in range(max_battles):
-            now = listed_now()
-            party_now = self._state().party
-            if any(not hasattr(m, "hp") for m in party_now):      # a bad-checksum slot: never battle with a party it cannot read
-                return finish("interrupted", "party_unreadable", "a party slot could not be read: check team, then call grind again")
-            dead = [m for m in party_now if m.hp == 0 and not getattr(m, "is_egg", False)]
-            if dead:   # the game sends out someone else, so party[0] would not be the lead; fainted means dead here
-                return finish("interrupted", "fainted_member", f"{dead[0].nickname} has fainted: bury it, then call grind again")
-            low = [m for m in party_now if hasattr(m, "hp") and 0 < m.hp and self._frac(m) < LOW_HP and not getattr(m, "is_egg", False)]
-            if low:
-                return finish("interrupted", "low_hp", f"{low[0].nickname} is at {low[0].hp}/{low[0].max_hp}: heal (heal_at_center or use_item) and call grind again")
-            r = self.find_encounter("land", purpose="grind")
-            state["steps"] += r.get("steps", 0)
-            if not (r["status"] == "done" and r["reason"] == "battle"):
-                if r["reason"] in ("not_in_overworld", "script_lock") and hasattr(self, "_await_battle"):
-                    if self._await_battle(self._state()).mode == "battle":      # the battle intro locked the screen mid-walk
-                        r = {"status": "done", "reason": "battle", "steps": 0}
-                if r["status"] == "done" and r["reason"] == "battle":
-                    pass
-                elif r["reason"] == "step_budget":
-                    continue
-                else:
-                    return finish(r["status"], r["reason"], r.get("hint"), find_encounter=r["reason"])
-            out = self._grind_battle(now, cap, state)
-            if out is not None:
-                return finish(*out[:2], out[2], **(out[3] if len(out) > 3 else {}))
-            state["battles"] += 1
-            reason = reached(listed_now())
-            if reason:
-                return finish("done", reason)
-        return finish("done", "max_battles", f"{state['battles']} battles done, target {target} not reached")
+            return finish("done", r0, f"the Pokémon to train are already Lv. {min(m.level for m in listed)} (target {target})")
 
-    def _grind_battle(self, listed, cap, state):
-        """Play one wild battle. None when it ended normally, else (status, reason, hint[, extra])."""
+        # -- 1, 2: candies, counted before use; no battle, anywhere ---------------------------------------
+        def use(rec, m) -> dict | None:
+            """One candy on ``m`` through use_item: None when used, {"skip": why} on a rules refusal, else its result."""
+            slot = pers_now().index(m.personality) + 1
+            why = check("use_item", {"item": rec["name"], "slot": slot}) if check else None
+            if why:
+                return {"skip": why.partition(":")[0].strip()}
+            r = self.use_item(rec["name"], slot)
+            state["steps"] += r.get("steps", 0)
+            events.extend(r.get("new_events") or [])
+            if r.get("status") != "done":
+                return r
+            items_used[rec["name"]] = items_used.get(rec["name"], 0) + 1
+            return None
+
+        rare, sizes = self._candies()
+        sp = self._species()
+        for method, recs in (("exp_candy", sizes), ("rare_candy", [(rare, 0)] if rare else [])):
+            if not behind():
+                break
+            if not recs:
+                skip(method, "no_exp_candy_in_rom" if method == "exp_candy" else "no_rare_candy_in_rom")
+                continue
+            have = {rec["name"]: self._bag_qty(rec) for rec, _ in recs}
+            if not any(have.values()):
+                skip(method, "none_in_bag")
+                continue
+            for m in sorted(behind(), key=lambda x: x.level):
+                if method == "exp_candy":
+                    rate = (sp.get(str(m.species)) or {}).get("growth_rate")
+                    if rate is None or not isinstance(getattr(m, "exp", None), int):
+                        skip(method, "exp_unknown", [m])
+                        continue
+                    plan = self._candy_plan(m, rate, sizes, have, target, cap)
+                else:
+                    plan = [rare] * min(have[rare["name"]], target - m.level)
+                if not plan:
+                    skip(method, "would_pass_cap" if any(have.values()) else "none_in_bag", [m])
+                for rec in plan:
+                    r = use(rec, m)
+                    if r is None:
+                        have[rec["name"]] -= 1
+                        used(method, [m])
+                    elif "skip" in r:
+                        skip(method, r["skip"], [m])
+                        break
+                    else:       # a move to learn, an evolution, a refusal by the game: the player's, as use_item gives it
+                        return finish(r.get("status", "failed"), r.get("reason", "use_item_failed"), r.get("hint"),
+                                      use_item=r.get("reason"), **{k: v for k, v in r.items() if k not in RESULT_KEYS})
+        if not behind():
+            return finish("done", "target_reached")
+
+        # -- 3, 4: battles, on a used area only -----------------------------------------------------------
+        why = check("grind_battles", {}) if check else None
+        if why:
+            head, _, rest = why.partition(":")
+            return finish("failed", head.strip(), rest.strip() or why)
+
+        def battles(method, pick, share_off, guard):
+            """Battle until a stop: (status, reason, hint[, extra])."""
+            while state["battles"] < max_battles:
+                now = listed_now()
+                reason = reached(now)
+                if reason:
+                    return ("done", reason, None)
+                party_now = self._state().party
+                if any(not hasattr(m, "hp") for m in party_now):      # a bad-checksum slot: never battle with a party it cannot read
+                    return ("interrupted", "party_unreadable", "a party slot could not be read: check team, then call grind again")
+                dead = [m for m in party_now if m.hp == 0 and not getattr(m, "is_egg", False)]
+                if dead:   # the game sends out someone else, so party[0] would not be the lead; fainted means dead here
+                    return ("interrupted", "fainted_member", f"{dead[0].nickname} has fainted: bury it, then call grind again")
+                low = [m for m in party_now if 0 < m.hp and self._frac(m) < LOW_HP and not getattr(m, "is_egg", False)]
+                if low:
+                    return ("interrupted", "low_hp", f"{low[0].nickname} is at {low[0].hp}/{low[0].max_hp}: heal (heal_at_center or use_item) and call grind again")
+                lead = pick()
+                idx = pers_now().index(lead.personality)
+                if idx:
+                    po = self.party_order(1, idx + 1)
+                    state["steps"] += po.get("steps", 0)
+                    if po.get("status") != "done":
+                        return (po.get("status", "failed"), po.get("reason", "party_order_failed"), po.get("hint"),
+                                {"party_order": po.get("reason")})
+                used(method, behind() if method == "exp_share" else [lead])
+                r = self.find_encounter("land", purpose="grind")
+                state["steps"] += r.get("steps", 0)
+                if not (r["status"] == "done" and r["reason"] == "battle"):
+                    if r["reason"] in ("not_in_overworld", "script_lock") and hasattr(self, "_await_battle"):
+                        if self._await_battle(self._state()).mode == "battle":      # the battle intro locked the screen mid-walk
+                            r = {"status": "done", "reason": "battle", "steps": 0}
+                    if r["status"] == "done" and r["reason"] == "battle":
+                        pass
+                    elif r["reason"] == "step_budget":
+                        continue
+                    else:
+                        return (r["status"], r["reason"], r.get("hint"), {"find_encounter": r["reason"]})
+                out = self._grind_battle(now, cap, state, share_off=share_off, guard={m.personality for m in guard()})
+                if out is not None:
+                    return out
+                state["battles"] += 1
+            return ("done", "max_battles", f"{state['battles']} battles done, target {target} not reached")
+
+        living = [m for m in self._state().party if getattr(m, "hp", 0) > 0 and not getattr(m, "is_egg", False)]
+        strong = max(living or listed, key=lambda m: (m.level, m.hp))
+        kind = share.get("kind")
+        why3 = ("exp_share_held" if kind == "held" else "no_exp_share" if kind == "none"
+                else "exp_share_unknown" if share0 is None
+                else "lead_at_cap" if cap is not None and strong.level >= cap else None)
+        if why3 is None and not (share_now["on"] or set_share(True)):
+            why3 = "exp_share_unknown"
+        if why3:
+            skip("exp_share", why3)
+        else:
+            out = battles("exp_share", lambda: strong, False, list)
+            if out[:2] != ("done", "cap_limit"):
+                return finish(*out[:3], **(out[3] if len(out) > 3 else {}))
+            skip("exp_share", "lead_at_cap")      # the lead reached the cap first: the rest go on by method 4
+        # method 4 wants the share off; when it cannot be known off, every living member stays in the cap projection
+        share_off = kind == "none" or (share0 is not None and (not share_now["on"] or set_share(False)))
+        if not share_off:
+            skip("target_lead", "exp_share_unknown" if kind != "held" else "exp_share_held")
+        out = battles("target_lead", lambda: min(behind(), key=lambda m: m.level), share_off, behind)
+        if out[1] == "target_can_be_one_shot":
+            skip("target_lead", "target_can_be_one_shot")
+        return finish(*out[:3], **(out[3] if len(out) > 3 else {}))
+
+    def _grind_battle(self, listed, cap, state, share_off: bool = False, guard=frozenset()):
+        """Play one wild battle. None when it ended normally, else (status, reason, hint[, extra]). ``share_off``: only
+        the battlers gain exp, so the cap projection covers them, not the whole party. ``guard``: personalities that
+        never stay on the field while the preview says one foe hit (or crit) can KO them."""
         r = self.battle_turn({"advance": True})
         state["steps"] += r.get("steps", 0)
         hint = (r.get("hint") or "").lower()
         if "would like to battle" in hint or self._is_trainer():
             return ("interrupted", "trainer_battle", "a trainer battle started: grind stops (the battle is yours to play)")
+        seen: set = set()
         for _ in range(MAX_TURNS):
             if r["status"] == "done" and r["reason"] in BATTLE_END:
                 return None
@@ -187,18 +409,35 @@ class GrindMixin:
             if foe is None:
                 r = self.battle_turn({"advance": True})
                 continue
-            # every living battler can gain EXP (a switch changes who fights), so project over the whole current party each turn
-            over, top = self._would_pass([m for m in st.party if hasattr(m, "level") and hasattr(m, "hp") and m.hp > 0
-                                          and not getattr(m, "is_egg", False)], foe, cap)
+            active = getattr(getattr(self, "battle", None), "_active_personality", lambda: None)()   # gBattleMons[0]
+            lead = next((m for m in st.party if getattr(m, "personality", None) == active), st.party[0])
+            seen.add(lead.personality)
+            living = [m for m in st.party if hasattr(m, "level") and hasattr(m, "hp") and m.hp > 0 and not getattr(m, "is_egg", False)]
+            # every living member can gain EXP (a switch changes who fights, a party Exp. Share feeds all): project over
+            # all of them each turn, or only over this battle's battlers when the Exp. Share is known off
+            over, top = self._would_pass([m for m in living if not share_off or m.personality in seen], foe, cap)
             if over is not False:
                 if over is None:
                     return self._run_away(state, "done", "cap_unknown", "cannot project the level cap (exp_yield/growth_rate missing)")
                 return self._run_away(state, "done", "cap_limit", f"a KO would take a party member to Lv. {top}, over the cap {cap}")
-            active = getattr(getattr(self, "battle", None), "_active_personality", lambda: None)()   # gBattleMons[0]
-            lead = next((m for m in st.party if getattr(m, "personality", None) == active), st.party[0])
+
+            def can_take(m):
+                return (m is not lead and m in living and m.personality not in guard and self._frac(m) >= HEALTHY_HP
+                        and (not share_off or self._would_pass([m], foe, cap)[0] is False))
+            if lead.personality in guard:
+                pv = self.battle_preview()
+                if one_shot(pv, lead):
+                    safe = {row.get("slot") for row in (pv.get("switch_ins") if isinstance(pv, dict) else None) or []
+                            if isinstance(row, dict) and "warning" not in row and "error" not in row}
+                    alts = [(m.level, i) for i, m in enumerate(st.party) if i in safe and can_take(m)]
+                    if not alts:
+                        return self._run_away(state, "done", "target_can_be_one_shot",
+                                              f"one foe hit can KO {lead.nickname} and nobody can take its place safely")
+                    r = self.battle_turn({"switch": max(alts)[1]})
+                    state["steps"] += r.get("steps", 0)
+                    continue
             if self._frac(lead) < DANGER_HP:
-                alt = next((i for i, m in enumerate(st.party) if m is not lead and hasattr(m, "hp") and m.hp > 0 and self._frac(m) >= HEALTHY_HP
-                            and not getattr(m, "is_egg", False)), None)
+                alt = next((i for i, m in enumerate(st.party) if can_take(m)), None)
                 if alt is not None:
                     r = self.battle_turn({"switch": alt})
                     state["steps"] += r.get("steps", 0)
