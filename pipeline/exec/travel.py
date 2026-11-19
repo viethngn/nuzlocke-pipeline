@@ -20,6 +20,7 @@ from itertools import count
 from pipeline.exec.navigator import _DIRS, DELTA, double_walls, plan_path
 from pipeline.exec.result import GRASS_HINT, goal_result
 from pipeline.rom.extract.story import HM_BADGE
+from pipeline.state.reader import Obj
 from pipeline.world import behaviors as B
 from pipeline.world.graph import Graph, MapSource, map_regions
 
@@ -263,6 +264,13 @@ def _label(leg: dict) -> dict:
     return {k: leg[k] for k in ("kind", "gate", "map", "at", "from", "to")}
 
 
+def _template_objs(s, world) -> list[Obj]:
+    """A map ahead's objects from its ROM templates, at their template tiles (a wanderer too): absent when the hide
+    flag is set in the live flags, present when it is clear or unreadable."""
+    return [Obj(t.local_id, t.x, t.y, t.elevation, t.graphics_id, False)
+            for t in world.map.objects if not (t.flag_id and s.flag(t.flag_id))]
+
+
 class TravelMixin:
     """Expects Executor's client, profile, rom, world_cache, walk_to, interact, choose, _state and _item_table (ItemsMixin)."""
 
@@ -472,7 +480,7 @@ class TravelMixin:
     def _routes(self, keys, s, limit: int = ROUTE_CANDIDATES) -> list[dict]:
         """[{map, steps, trainers_on_path}] for the `limit` maps of `keys` with the cheapest world-graph plans: each
         leg walked tile by tile as walk_to would (around unbeaten trainers' sight; maps ahead from the ROM, their
-        trainers from the object templates). [] when the player is not on the graph."""
+        trainers and obstacles from the object templates, _template_objs). [] when the player is not on the graph."""
         from pipeline.exec.executor import _path_positions
 
         nav = self._nav()
@@ -490,7 +498,8 @@ class TravelMixin:
             for e in edges:
                 at = tuple(e["at"])
                 if e["map"] != key:            # shortcut: arrival tile unknown (a warp without a dest): start on the edge
-                    key, w, pos, elev, objs = e["map"], self._map_world(e["map"]), at, 0, []
+                    key, w, pos, elev = e["map"], self._map_world(e["map"]), at, 0
+                    objs = _template_objs(s, w)
                 watchers = self._watchers(s, w, objs)
                 path = plan_path(w, pos, elev, at, objs, swim=nav.nodes[e["from"]]["kind"] == "water",
                                  sight=set().union(*(t["tiles"] for t in watchers)), walls=double_walls(watchers))
@@ -500,14 +509,14 @@ class TravelMixin:
                     steps += len(path)
                     tiles = set(_path_positions(w, pos, path)[1:])
                     for t in watchers:
-                        if t["tiles"] & tiles:
+                        if (t["tiles"] | {tuple(t["at"])}) & tiles:     # its own tile: the only way may run through it
                             seen.setdefault((key, tuple(t["at"])),
                                             {**{n: v for n, v in t.items() if n != "tiles"}, "map": key})
                 pos = at
                 nxt = self._arrival(w, e, at)
                 if nxt is not None:
                     key, w, pos = nxt
-                    elev, objs = 0, []
+                    elev, objs = 0, _template_objs(s, w)
                     steps += e["kind"] == "connection"      # the step off the map edge
             out.append({"map": k, "steps": steps, "trainers_on_path": list(seen.values())})
         return out
