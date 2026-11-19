@@ -76,6 +76,10 @@ class RulesEngine:
         self.exp_share_reader = None   # () -> Executor.exp_share(): {have, on, kind, source}
         self._battle_method: str | None = None   # encounter method of the open battle, from the call that started it
         self._badges_seen = None       # an unconfirmed badge read (sorted tuple), waiting for a second read to agree
+        # shortcut: kept in memory only, so an engine restarted between a partner battle's end and the party's
+        # restore would not know them; fold them from partner events if that window ever shows up live
+        self._partner_keys: set = set()    # keys of a partner's Pokémon seen in our party slots (never ours)
+        self._after_partner_win = False    # a partner battle won with all of ours at 0 HP: no white-out from HP alone
 
     # -- state ----------------------------------------------------------------------------------
     def _families(self) -> dict[int, int]:
@@ -129,6 +133,16 @@ class RulesEngine:
 
     def cap(self, badges: int | None) -> int | None:
         return level_cap(self.segments, self.rules, badges, self.bosses, self.ledger.trainer_battles)
+
+    def _ours(self, state) -> list:
+        """`_mons(state)` without the partner's Pokémon: in a partner battle, a Pokémon in `PARTNER_SLOTS` the run does
+        not own (as `_partner_slot`). Their keys are remembered, so the party still in its battle arrangement after
+        the battle ends (the format then reads None) is read the same way. Identity is the key, never the slot."""
+        led, party = self.ledger, getattr(state, "party", None) or []
+        if getattr(state, "battle_format", None) == "partner":
+            self._partner_keys |= {led.key(party[i]) for i in PARTNER_SLOTS if i < len(party)
+                                   and hasattr(party[i], "personality") and led.key(party[i]) not in led.party_mons}
+        return [m for m in _mons(state) if led.key(m) not in self._partner_keys]
 
     def _name(self, m) -> str:
         sp = self.species.get(getattr(m, "species", None), {})
@@ -457,6 +471,7 @@ class RulesEngine:
         res: dict = {}
         rules = self.rules
         st = after if after is not None else before
+        ours_before = self._ours(before)        # first: learns the partner's keys a partner-battle `before` shows
 
         def put(type_, data, *, state=None, shot=False, milestone=None) -> str:
             eid = emit(type_, data, state=state if state is not None else st, shot=shot, milestone=milestone)
@@ -503,12 +518,12 @@ class RulesEngine:
             self._on_gifts(after, put, only=self.shed if shed_only else None)
 
         # deaths, white-out, run end
-        party = _mons(after)
+        party = self._ours(after)
         whole = party_whole(after)
         lost_battle = any(e.get("type") == "battle_end" and (e.get("data") or {}).get("outcome") == "lost"
                           for e in events or [])
         # a battle that ended in this call: a mon that was at 0 HP when the call began may already be healed
-        pool = party + (_mons(before) if had_battle_end else [])
+        pool = party + (ours_before if had_battle_end else [])
         # a white-out warps to a Center and revives the party before the call returns (tides-03 e000502): this call's
         # faints are deaths whatever HP reads now, and under run_ends a lost battle killed everyone in the party
         fainted = {mon_key(d.get("personality"), (d.get("target") or {}).get("species_id"), led.shed)
@@ -524,11 +539,19 @@ class RulesEngine:
                               "level": m.level, "cause": self._cause(before, after), "cause_event": cause_event,
                               **({"unknown": ["cause_event"]} if cause_event is None else {})},
                     state=after, shot=True, milestone="death")
+        partner = "partner" in (getattr(before, "battle_format", None), getattr(after, "battle_format", None))
+        if partner and any(e.get("type") == "battle_end" and (e.get("data") or {}).get("outcome") == "won"
+                           for e in events or []):
+            self._after_partner_win = True
         alive = [m for m in party if m.hp > 0]
         if alive:
             self._whiteout_open = False
-        all_hp0 = bool(party) and not alive and whole
-        if party and not alive and not whole:
+            self._after_partner_win = False
+        # beside a partner all of ours at 0 HP is no white-out: the partner may still win it (owner's ruling); a lost
+        # battle_end decides, and after a win the restore brings the rest of ours back
+        hold = partner or self._after_partner_win
+        all_hp0 = bool(party) and not alive and whole and not hold
+        if party and not alive and not whole and not hold:
             put("rule_note", {"note": "party_unreadable", "unknown": ["whiteout"],
                               "why": "every readable party slot is at 0 HP but a slot failed its checksum: no white-out "
                                      "is decided until a whole read"}, state=after)
@@ -913,7 +936,7 @@ class RulesEngine:
         starter = not owned
         map_ = [after.map_group, after.map_num]
         area = self.area_of(map_)
-        for m in _mons(after):
+        for m in self._ours(after):
             if led.key(m) in owned or (only is not None and m.species not in only):
                 continue
             fam = self.families.get(m.species, m.species)
