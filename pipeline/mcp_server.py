@@ -16,6 +16,7 @@ except ImportError:  # mcp 2.x renamed FastMCP to MCPServer
 
 from pipeline.guide import help_info, instructions
 from pipeline.emu.client import BridgeError, BridgeTimeout, EmuClient, KeyPress
+from pipeline.paths import rom_dir
 from pipeline.rom.profile import ProfileError, load_profile
 from pipeline.exec.executor import Executor
 from pipeline.launch.launch import find_rom
@@ -28,14 +29,29 @@ mcp = FastMCP("nuz", instructions=instructions())
 _ctx: dict = {}
 
 
+def _profile_stamp(rom_id: str):
+    try:
+        st = (rom_dir(rom_id) / "profile.json").stat()
+    except OSError:
+        return None
+    return st.st_mtime_ns, st.st_size
+
+
 def _get_ctx():
-    """Return (client, profile, executor); builds them once, after check_rom."""
-    if "client" not in _ctx:
-        rom_id = os.environ.get("NUZ_ROM_ID")
+    """Return (client, profile, executor); builds them after check_rom, and again when profile.json changed on disk
+    (`nuz discover` rewrote it), except while a battle is open: the battle actor keeps its turn state until it ends."""
+    rom_id = os.environ.get("NUZ_ROM_ID")
+    if ("stamp" in _ctx and _ctx["stamp"] != _profile_stamp(rom_id)
+            and getattr(_ctx.get("recorder"), "_open_battle", None) is None):
+        _close_ctx()
+        for k in ("profile", "executor", "stamp", "lookup_tables"):   # everything built from the old profile
+            _ctx.pop(k, None)
+    if "executor" not in _ctx:
         if not rom_id:
             raise ProfileError("NUZ_ROM_ID is not set")
+        stamp = _profile_stamp(rom_id)   # taken before the read: a write during it is caught on the next call
         profile = load_profile(rom_id)
-        client = EmuClient()
+        client = _ctx.get("client") or EmuClient()   # the bridge socket does not depend on the profile
         check_rom(client, profile)
         try:
             rom = RomImage(find_rom(rom_id))
@@ -43,18 +59,28 @@ def _get_ctx():
             raise ProfileError(str(e)) from e
         _ctx["profile"], _ctx["client"] = profile, client
         _ctx["executor"] = Executor(client, profile, rom)
-        atexit.register(_close_ctx)
+        _ctx["stamp"] = stamp
+        rec = _ctx.get("recorder")
+        if rec is not None:              # keep the run's recorder (rules engine, ledger, open battle): re-wire it
+            rec.profile = profile
+            try:
+                _ctx["executor"].battle.run_ledger = _run_ledger
+            except Exception:  # noqa: BLE001 - as in _recorder
+                pass
     return _ctx["client"], _ctx["profile"], _ctx["executor"]
 
 
 def _close_ctx() -> None:
-    """Shutdown: stop the calc subprocess the battle actor started (one per server context)."""
+    """Shutdown or profile reload: stop the calc subprocess the battle actor started (one per server context)."""
     ex = _ctx.get("executor")
     if ex is not None:
         try:
             ex.close()
         except Exception:  # noqa: BLE001 - shutting down
             pass
+
+
+atexit.register(_close_ctx)
 
 
 BATTLE_HINT = "battle started: call battle_turn({'advance': true}) to reach the action menu"

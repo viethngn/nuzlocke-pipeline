@@ -142,3 +142,70 @@ def test_get_state_start_menu_is_a_menu_not_dialogue(monkeypatch, detail):
     assert "prompt_open" not in out and "text" not in out
     ex.menus.screen = lambda: "dialogue"
     assert mcp_server.get_state(detail)["mode"] == "dialogue"
+
+
+def _stub_build(monkeypatch, tmp_path):
+    """_get_ctx's collaborators stubbed: the profile is read from tmp_path/<rom>/profile.json."""
+    from types import SimpleNamespace as NS
+
+    closed = []
+
+    class Ex:
+        def __init__(self, client, profile, rom):
+            self.client, self.profile, self.battle = client, profile, NS(run_ledger=None)
+
+        def close(self):
+            closed.append(self)
+
+    monkeypatch.setenv("NUZ_ROM_ID", "r")
+    monkeypatch.setattr(mcp_server, "rom_dir", lambda rid: tmp_path / rid)
+    monkeypatch.setattr(mcp_server, "load_profile", lambda rid: json.loads((tmp_path / rid / "profile.json").read_text()))
+    monkeypatch.setattr(mcp_server, "EmuClient", lambda: NS(close=lambda: None))
+    monkeypatch.setattr(mcp_server, "check_rom", lambda c, p: None)
+    monkeypatch.setattr(mcp_server, "find_rom", lambda rid: "rom.gba")
+    monkeypatch.setattr(mcp_server, "RomImage", lambda path: None)
+    monkeypatch.setattr(mcp_server, "Executor", Ex)
+    (tmp_path / "r").mkdir()
+    return closed
+
+
+def _rewrite_profile(tmp_path, data):
+    import os
+
+    f = tmp_path / "r" / "profile.json"
+    f.write_text(json.dumps(data))
+    st = f.stat()
+    os.utime(f, ns=(st.st_atime_ns, st.st_mtime_ns + 10**9))   # a new mtime even on a coarse clock
+
+
+def test_profile_rewrite_reloads_ctx_and_keeps_recorder(monkeypatch, tmp_path):
+    from types import SimpleNamespace as NS
+
+    closed = _stub_build(monkeypatch, tmp_path)
+    _rewrite_profile(tmp_path, {"v": 1})
+    c1, p1, ex1 = mcp_server._get_ctx()
+    assert mcp_server._get_ctx()[2] is ex1 and not closed          # unchanged file: the same context
+    rec = NS(profile=p1, _open_battle=None, engine="run state")
+    mcp_server._ctx.update(recorder=rec, recorder_key=("r", "run"), lookup_tables="old tables")
+    _rewrite_profile(tmp_path, {"v": 2})
+    c2, p2, ex2 = mcp_server._get_ctx()
+    assert p2 == {"v": 2} and ex2 is not ex1 and ex2.profile == {"v": 2}
+    assert closed == [ex1] and c2 is c1                              # old executor closed once; the bridge socket kept
+    assert mcp_server._ctx["recorder"] is rec and rec.engine == "run state" and rec.profile == p2
+    assert ex2.battle.run_ledger is mcp_server._run_ledger and "lookup_tables" not in mcp_server._ctx
+    mcp_server._get_ctx()
+    assert closed == [ex1]
+
+
+def test_profile_rewrite_mid_battle_waits_for_battle_end(monkeypatch, tmp_path):
+    from types import SimpleNamespace as NS
+
+    closed = _stub_build(monkeypatch, tmp_path)
+    _rewrite_profile(tmp_path, {"v": 1})
+    _, _, ex1 = mcp_server._get_ctx()
+    rec = NS(profile={"v": 1}, _open_battle="e000010")
+    mcp_server._ctx["recorder"] = rec
+    _rewrite_profile(tmp_path, {"v": 2})
+    assert mcp_server._get_ctx()[2] is ex1 and not closed           # the battle actor keeps its battle state
+    rec._open_battle = None
+    assert mcp_server._get_ctx()[1] == {"v": 2} and closed == [ex1]
