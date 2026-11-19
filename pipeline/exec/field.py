@@ -101,8 +101,6 @@ class FieldMixin:
             steps += r.get("steps", 0)
             legs += 1
             st = self._state()
-            if st.mode != "battle" and r["status"] == "interrupted" and r["reason"] == "script_lock":
-                st = self._await_battle(st)          # the battle intro locks the screen before gMain says battle
             if st.mode == "battle" or (r["status"] == "interrupted" and r["reason"] == "battle"):
                 return res("done", "battle", st, hint="a wild battle started", legs=legs, method=m,
                            **({"surf_bit_note": "gPlayerAvatar's surf bit is the expansion prior, not yet confirmed"}
@@ -127,15 +125,6 @@ class FieldMixin:
         out = res("interrupted", "max_casts", self._state(), f"{casts} casts without a battle", casts=casts,
                   method=(last or {}).get("method", m))
         return out
-
-    def _await_battle(self, st, frames: int = 120):
-        """Advance a few frames while the screen is script-locked; return the state once a battle shows."""
-        waited = 0
-        while st.mode != "battle" and waited < frames:
-            self.client.advance(10)
-            waited += 10
-            st = self._state()
-        return st
 
     def _foot_regions(self, s):
         """(region label per tile, labels reachable on foot from the player) from the world graph, or None when this
