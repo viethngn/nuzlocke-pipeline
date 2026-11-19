@@ -128,6 +128,38 @@ def test_land_without_encounter_tiles_fails():
     assert r["status"] == "failed" and r["reason"] == "no_encounter_tiles"
 
 
+def _graph_sim(edges, flags=b""):
+    """GRASS world whose grass (region 1) is cut off from the player's region 0 in the world graph."""
+    sim = Sim(make_world(GRASS))
+    sim.s.flags = flags
+    label = {(x, y): 1 if (x, y) in GRASS else 0 for y in range(H) for x in range(W)}
+    sim._regions = lambda key: (label, lambda i: f"{key}:{i}")
+    out = {}
+    for e in edges:
+        out.setdefault(e["from"], []).append(e)
+    sim._nav = lambda: NS(places=PLACES, out=out)
+    return sim
+
+
+def test_land_grass_behind_a_gate_fails_before_walking():
+    # Littleroot (map 0.9): the grass patch is walled off by a Cut tree; nothing must be pressed
+    cut = {"from": "0.0:0", "to": "0.0:1", "kind": "gate", "gate": "cut", "at": [2, 3], "map": "0.0"}
+    sim = _graph_sim([cut])
+    r = sim.find_encounter("land")
+    assert r["status"] == "failed" and r["reason"] == "no_reachable_encounter_tiles"
+    assert sim.walks == [] and r["steps"] == 0
+    assert "(3, 3)" in r["hint"] and "cut at (2, 3)" in r["hint"]
+
+
+def test_land_grass_behind_a_cleared_flag_is_reachable():
+    flag = {"from": "0.0:0", "to": "0.0:1", "kind": "gate", "gate": "flag_clear:9", "at": [2, 3], "map": "0.0"}
+    sim = _graph_sim([flag], flags=bytes([0, 2]))      # flag 9 set: the blocker is gone
+    sim.battle_after = 1
+    assert sim.find_encounter("land")["reason"] == "battle"
+    sim = _graph_sim([flag], flags=bytes([0, 0]))
+    assert sim.find_encounter("land")["reason"] == "no_reachable_encounter_tiles"
+
+
 def test_step_budget_interrupts():
     sim = Sim(make_world(GRASS))
     r = sim.find_encounter("land", max_steps=7)

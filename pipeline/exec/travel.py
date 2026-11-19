@@ -384,6 +384,15 @@ class TravelMixin:
                 return res("done", "reached", s, "already there" if not legs else None)
             plan = nav.plan(here, goal_nodes, gates)
             if plan.get("no_path"):
+                key = here.split(":")[0]
+                if not any(nav.nodes[e["to"]]["map"] != key for n in nav.by_map.get(key, ()) for e in nav.out.get(n, ())):
+                    # e.g. the moving truck: its exits are warps whose destination a script sets
+                    tiles = ", ".join(str((w.x, w.y)) for w in world.map.warps[:4])
+                    return res("failed", "no_path", closed=plan["closed"],
+                               hint=f"map {key} has no exit in the world graph (scripted or dynamic exits): call "
+                                    "get_state(detail=True) for its exits and walk_to one"
+                                    + (f", e.g. its warp tiles {tiles}" if tiles else "")
+                                    + (f". Also {plan['reason']}" if plan["closed"] else ""))
                 return res("failed", "no_path", hint=plan["reason"], closed=plan["closed"])
             edge = plan["edges"][0]
             for e in plan["edges"][1:]:        # one tile per current node: ride the whole run in one walk
