@@ -101,6 +101,8 @@ def fold_cast(members: dict, events: list[dict], sprites: dict | None, move_name
             continue
         if t == "turn":
             appeared({"personality": d.get("active")})
+            for p in (d.get("actives") or {}).values():     # a double battle: every position of ours
+                appeared({"personality": p})
             continue
         if t == "ko":
             m = members.get(key(d.get("attacker") or {}))

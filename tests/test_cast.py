@@ -160,6 +160,14 @@ def test_first_battle_only_for_mons_that_appeared():
     assert first == {"00000001": ["first_battle"], "00000002": ["first_battle"], "00000003": []}
 
 
+def test_cast_first_battle_for_both_actives():
+    log = [ev(i, "catch", {"species": 1, "personality": i}) for i in (1, 2, 3)] + [
+        ev(4, "turn", {"active": 2, "actives": {"left": 2, "right": 3}})]
+    ms = build_cast(log, None)["members"]
+    first = {k: [x["kind"] for x in v["moments"] if x["kind"] == "first_battle"] for k, v in ms.items()}
+    assert first == {"00000001": [], "00000002": ["first_battle"], "00000003": ["first_battle"]}
+
+
 def test_branching_evolution_reads_species_from_party(tmp_path):
     p = mon(7, species=2)
     rec, d = make(tmp_path, [st(party=[p]), st(party=[p])])
