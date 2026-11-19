@@ -505,19 +505,36 @@ def switch_ins(state, tables, calc, bench, rules, cond) -> list[dict]:
             name = m.nickname or mon.name
             row = {"slot": slot, "name": name, "hp": f"{m.hp}/{m.max_hp}", "theirs": p["theirs"],
                    "first": p["order"]["first"]}
-
-            def kills(r, key):      # % of max HP rounded to 0.1: within half an HP of the current HP is a KO
-                return "blocked" not in r and r.get(key, 0) * m.max_hp / 100 >= m.hp - 0.5
-            ko = next((r["move"] for r in p["theirs"] if kills(r, "maxPct")), None)
-            crit = next((r["move"] for r in p["theirs"] if kills(r, "critMaxPct")), None)
-            if ko:
-                row["warning"] = f"the foe's {ko} can KO {name} in one hit at {row['hp']} HP"
-            elif crit:
-                row["warning"] = f"a critical hit from the foe's {crit} can KO {name} at {row['hp']} HP"
+            warning = switch_warning(p["theirs"], name, m.hp, m.max_hp)
+            if warning:
+                row["warning"] = warning
         except Exception as e:  # noqa: BLE001 - one odd party Pokemon must not hide the rest
             row = {"slot": slot, "error": f"{type(e).__name__}: {e}"}
         out.append(row)
     return out
+
+
+def switch_warning(theirs: list[dict], name: str, hp: int, max_hp: int) -> str | None:
+    """A switch_ins `warning`: a one-hit or crit KO first, then any foe move whose damage is unknown (a calc
+    error, `damage: "unknown"`, no numbers), or unread foe moves. Unknown is never safe; blocked, status and
+    no_effect rows are known."""
+    if not theirs:
+        return f"the foe's moves are unread: nothing is known about what it can do to {name}"
+
+    def kills(r, key):      # % of max HP rounded to 0.1: within half an HP of the current HP is a KO
+        return "blocked" not in r and r.get(key, 0) * max_hp / 100 >= hp - 0.5
+    ko = next((r["move"] for r in theirs if kills(r, "maxPct")), None)
+    crit = next((r["move"] for r in theirs if kills(r, "critMaxPct")), None)
+    unknown = [r["move"] for r in theirs if "blocked" not in r and not r.get("status")
+               and ("error" in r or "maxPct" not in r)]
+    parts = []
+    if ko:
+        parts.append(f"the foe's {ko} can KO {name} in one hit at {hp}/{max_hp} HP")
+    elif crit:
+        parts.append(f"a critical hit from the foe's {crit} can KO {name} at {hp}/{max_hp} HP")
+    if unknown:
+        parts.append(f"damage of the foe's {', '.join(unknown)} against {name} is unknown: not known to be safe")
+    return "; ".join(parts) or None
 
 
 # -- move-learn and evolution packets --------------------------------------------------------------
