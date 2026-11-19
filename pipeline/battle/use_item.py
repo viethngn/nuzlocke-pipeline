@@ -101,35 +101,53 @@ class ItemMixin:
         return sum(r["qty"] for r in rows if r["id"] == info["id"]) if isinstance(rows, list) else None
 
     def _use_item(self, call, action: dict, st, scr) -> dict:
+        fail, info = self._choose_item(call, action, st, scr)
+        if fail:
+            return fail
+        call.expect_leave = True
+        self._turn_open = True
+        out = self._drive(call)
+        if ev := self._item_event(info, action):
+            out["item_event"] = ev
+        return out
+
+    def _choose_item(self, call, action: dict, st, scr) -> tuple[dict | None, dict | None]:
+        """The check, the bag and the target pick: (failed result, None), or (None, info) once the item is chosen
+        and nothing is committed beyond the game's own (the caller drives the turn)."""
         bad, info = self._check_item(action, st)
         if bad:
-            return self._res(call, "failed", bad[0], self._basic(st, scr), bad[1])
+            return self._res(call, "failed", bad[0], self._basic(st, scr), bad[1]), None
         self._observe(call, scr.text)
         rows = lambda: read_bag(self.client, self.profile, {}).get(info["pocket"])   # noqa: E731
         fail, _, s = self._bag_use(call, st, info["name"], int(info["tab"]), rows, info["id"])
         if fail:
-            return fail
+            return fail, None
         bag_cb2 = self.profile.mode_signatures["bag"]
         if s.cb2 == bag_cb2:                                  # the bag shows the game's refusal (X items)
-            return self._no_effect(call, st, " ".join(s.all_text.split()), lambda: NO_EFFECT in flat(self._screen().all_text))
-        mon, hp0, status0 = info["mon"], getattr(info["mon"], "hp", None), getattr(info["mon"], "status", None)
+            return self._no_effect(call, st, " ".join(s.all_text.split()),
+                                   lambda: NO_EFFECT in flat(self._screen().all_text)), None
+        mon = info["mon"]
+        info["hp0"], info["status0"] = getattr(mon, "hp", None), getattr(mon, "status", None)
         if info["party_target"]:
             fail = self._pick_target(call, st, mon.personality)
             if fail:
-                return fail
-        call.expect_leave = True
-        self._turn_open = True
-        out = self._drive(call)
+                return fail, None
+        return None, info
+
+    def _item_event(self, info: dict, action: dict) -> dict | None:
+        """The item_used event when the bag quantity dropped (the game took it), else None."""
         qty = self._bag_qty(info)
-        if qty is not None and qty < info["qty"]:                         # used up: the game took it
-            now = self._mon_by_pers(mon.personality) if mon is not None else None
-            out["item_event"] = {
-                "type": "item_used", "item": info["name"], "item_id": info["id"], "in_battle": True,
-                "target": action.get("target"), "personality": getattr(mon, "personality", None),
-                # HP and status at the end of this call: the foe's move this turn is included (see the turn's hits)
-                "effect": {"hp": [hp0, getattr(now, "hp", None)], "status": [status0, getattr(now, "status", None)]},
-                "qty": {"before": info["qty"], "after": qty}}
-        return out
+        if qty is None or qty >= info["qty"]:
+            return None
+        mon = info["mon"]
+        now = self._mon_by_pers(mon.personality) if mon is not None else None
+        return {
+            "type": "item_used", "item": info["name"], "item_id": info["id"], "in_battle": True,
+            "target": action.get("target"), "personality": getattr(mon, "personality", None),
+            # HP and status at the end of this call: the foe's move this turn is included (see the turn's hits)
+            "effect": {"hp": [info["hp0"], getattr(now, "hp", None)],
+                       "status": [info["status0"], getattr(now, "status", None)]},
+            "qty": {"before": info["qty"], "after": qty}}
 
     def _pick_target(self, call, st, pers: int) -> dict | None:
         """The in-battle party menu opened by USE: A on the slot holding ``pers`` (cursor read back), then either the menu

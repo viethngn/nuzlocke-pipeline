@@ -102,3 +102,23 @@ def test_refusals_before_any_press():
         assert f.presses == [], action
     f, r = run({"item": "Potion", "target": 2}, items=[(121, 1)])
     assert r["reason"] == "not_in_bag" and f.presses == []
+
+
+# -- Task 9: the pick split from the commit (singles presses pinned) -----------------------------
+def test_x_item_keys_unchanged():
+    f, r = run({"item": "X Attack"})
+    assert f.keys() == ["Right", "A", "A", "A", "A", "A"] and not f.unexpected
+
+
+def test_choose_item_then_event():
+    f = FakeBattle(nodes(), "act", party=[dict(m) for m in PARTY4], player=bmon(personality=HOT), items=list(ITEMS))
+    a = BattleActor(f, make_profile(KNOWN, bag=True, items=True, party_menu=True), tables(), reader=f.reader)
+    action = {"item": "Potion", "target": 2}
+    call, scr = a._begin({"type": "battle_turn", **action}), a._screen()
+    fail, info = a._choose_item(call, action, a._battle_state(), scr)
+    assert fail is None and info["name"] == "Potion" and f.cur == "used"
+    assert f.keys() == ["Right", "A", "Down", "A", "A", "Down", "Down", "A"]          # nothing after the target's A
+    ev = a._item_event(info, action)
+    assert ev["type"] == "item_used" and ev["qty"] == {"before": 3, "after": 2} and ev["effect"]["hp"] == [15, 20]
+    f.items[1] = (28, 3)                                                              # quantity back up: no event
+    assert a._item_event(info, action) is None

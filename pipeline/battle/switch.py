@@ -23,7 +23,8 @@ WINDOW_BYTES = 12
 SETTLE_FRAMES = 90
 SENT_OUT_POLLS = 150        # x IDLE_STEP = 1500 frames, a hard cap for the new battler to show in gBattleMons
 IDLE_STEP = 10
-REFUSAL_TEXTS = ("can't be switched out", "prevents switching", "can't switch")
+REFUSAL_TEXTS = ("can't be switched out", "prevents switching", "can't switch",
+                 "already in battle", "already been selected")
 EWRAM_LO, EWRAM_HI = 0x02000000, 0x02040000
 NEEDS_SYMBOLS = ("gPartyMenuCursor", "sPartyMenuInternal", "sMenu", "gWindows")
 
@@ -42,12 +43,14 @@ class SwitchMixin:
             miss.append("rom image")
         return miss
 
-    def _active_personality(self) -> int | None:
-        """Personality of the player's battler 0 (gBattleMons[0]); read straight from RAM, the party menu is not
-        the battle callback."""
+    def _active_personality(self, battler: int = 0) -> int | None:
+        """Personality of gBattleMons[battler] (the player's battler 0 by default); read straight from RAM, the
+        party menu is not the battle callback."""
         try:
             bm, lay = require(self.profile, "gBattleMons"), self.profile.layouts["BattlePokemon"]
-            return struct.unpack("<I", self.client.read(bm.addr + lay["personality"], 4))[0]
+            # battler 0 needs no stride layout: singles reads exactly as before
+            off = battler * int(self.profile.layouts["BattlePokemon.stride"]) if battler else 0
+            return struct.unpack("<I", self.client.read(bm.addr + off + lay["personality"], 4))[0]
         except Exception:  # noqa: BLE001 - unknown: the submenu's own entries are the second check
             return None
 
@@ -115,6 +118,11 @@ class SwitchMixin:
     def _switch_in(self, call, pers: int):
         """From the open party menu: the slot holding `pers`, A, then the SHIFT/SEND OUT entry, A. Returns None when
         the menu closed (the caller continues with the battle text), else a failed result."""
+        return self._pick_switch(call, pers) or self._confirm_switched(call, pers)
+
+    def _pick_switch(self, call, pers: int):
+        """The pick half of `_switch_in`: None once the menu closed after A on SHIFT/SEND OUT, else a failed result
+        (a refusal while the menu is open included)."""
         screen = self._screen()
         # shortcut: fixed settle, no input-ready signal discovered; upgrade if one is found
         self._wait(call, SETTLE_FRAMES)             # callback2 flips before the menu takes input (a first key is lost)
@@ -160,6 +168,10 @@ class SwitchMixin:
             if msg:
                 return self._trapped(call, msg)
             return fail("menu_desync", "the party menu is still open after choosing the entry; nothing further was pressed")
+        return None
+
+    def _confirm_switched(self, call, pers: int, battler: int = 0):
+        """After the menu closed: None once gBattleMons[battler] holds `pers`, else a failed result."""
         # the menu closed: only the battler actually changing confirms the switch (a refusal can show after it closes)
         # nothing is pressed while waiting: until the battler changes, a refusal shows, or an idle decision screen
         # (the action menu, a prompt) appears with no change
@@ -167,7 +179,7 @@ class SwitchMixin:
             msg = self._refusal()
             if msg:
                 return self._trapped(call, msg)
-            if self._active_personality() == pers:
+            if self._active_personality(battler) == pers:
                 self._turn_open = True              # committed; a no-op on a forced switch, whose turn is open
                 return None
             scr = self._screen()
