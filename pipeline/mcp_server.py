@@ -166,6 +166,7 @@ def get_state(detail: bool = False) -> dict:
                 _add_battle_block(ex, out)
             return out
         out = dataclasses.asdict(st)
+        del out["flags"]   # raw SaveBlock1 bytes: not JSON, and no use to the player (badges are decoded already)
         if st.mode == "battle":
             _add_battle_block(ex, out)
         if st.mode in ("overworld", "dialogue"):
