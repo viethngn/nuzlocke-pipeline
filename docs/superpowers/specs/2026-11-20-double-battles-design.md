@@ -1,6 +1,6 @@
 # Double battles: design
 
-Date: 2026-11-20. Status: draft for the owner's approval.
+Date: 2026-11-20. Status: approved by the owner on 2026-11-20 with the answers under "Owner's answers".
 
 ## Intent and why
 
@@ -173,8 +173,11 @@ Turn order is listed for all four. The catch block is absent (trainer battles on
 - The "dead lead" notion becomes "the Pokémon the game will send out": the first two living party members in a
   double battle.
 - `DOUBLE_BATTLES_SUPPORTED` is turned on when the live checks pass; the walking tools then treat a double trainer
-  like any other trainer, and `trainer_ahead` still says `double: true` so the player knows what is coming. A
-  player with a single living Pokémon is warned in that hint that the fight will be two against one.
+  like any other trainer, and `trainer_ahead` still says `double: true` so the player knows what is coming.
+  Owner's ruling for a player with one Pokémon: the walk may proceed (the game does not block it); the hint may
+  warn. The owner's note: a double battle does not start when the party has only one Pokémon. The builder checks
+  from the ROM what the game counts there (party size or usable Pokémon) and what the trainer does instead, and
+  the hint says that.
 
 ### Partner battles
 
@@ -200,9 +203,9 @@ Turn order is listed for all four. The catch block is absent (trainer battles on
   same cursor read-back, refused for a Pokémon dead by the rules. In expansion 1.9.3 it is the choose-three party
   screen, and cancelling it returns to the script's question. Whether Seaglass changed that script must be decoded
   from the ROM and checked live.
-- **Winning and losing.** The engine takes the outcome from the game as today. Whether the game counts the battle
-  as won when all of ours have fainted and the partner wins is not verified; the builder checks the source and the
-  test run, and the log follows what the game does. Our fainted Pokémon are dead either way.
+- **Winning and losing.** Owner's ruling: a partner battle that the partner finishes after all of ours have
+  fainted counts as won. Our fainted Pokémon are dead; the run continues. The builder confirms that the game
+  reports it as a win and, if the game reports otherwise, raises it instead of logging a loss.
 - **After the battle** the party is whole again; the engine must not log the partner's Pokémon leaving as releases,
   nor ours returning as new.
 
@@ -264,11 +267,12 @@ Added to the profile, by decoding the ROM where possible and by discovery on a t
 - The exact field names inside preview rows and hit records, as long as singles keep theirs.
 - Frame waits, which must be measured on the test run and never assumed.
 
-## Open points for the owner
+## Owner's answers (2026-11-20)
 
-- OK to start a test run from a copy of tides-04's save state at the Twins (test run only)?
-- A player with one living Pokémon facing a double trainer: warn only (as designed), or keep that trainer a wall
-  in that situation?
+- A partner battle the partner finishes counts as won.
+- A test run may be started from a copy of tides-04's save state at the Twins; only the test run loads it.
+- One Pokémon and a double trainer: warn if useful, never a wall; a double battle does not start with one Pokémon
+  in the party.
 
 ## Calls made by the author after the builder check (for the owner to correct)
 

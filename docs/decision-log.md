@@ -1760,3 +1760,18 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the user's answers of 2026-11-20.
 - **Cost if wrong / revisit when:** the ability lines are written from standard mechanics, not checked against expansion 1.9.3 or against changes Seaglass may have made to those abilities; replace the table when ability descriptions are extracted. Nothing here has run live.
 - **Refs:** pipeline/exec/status.py, field.py, grind.py, travel.py; pipeline/mcp_server.py; pipeline/guide.py; docs/live-run-notes.md items 68, 74, 75
+
+### D-152 · 2026-11-20 · Double battles get built before the run goes on; the design and the owner's answers
+- **By:** user (choices and rulings, quoted); claude (the design)
+- **Scope:** general; rom:seaglass-3.0-b9f4d332
+- **Decision:** the user chose "Build doubles first" over playing the Twins battle by hand; tides-04 stays paused there. Design: `docs/superpowers/specs/2026-11-20-double-battles-design.md`.
+  - User: "One battle_turn call per turn, carrying both orders". All orders are checked before any press.
+  - User: wild double battles are "not required yet".
+  - User: battles beside an NPC partner must be designed in ("you can only control 1 pokemon... Consider this case, too"). Designed as the same driver with seats (`you`, `partner`, `foe`): one order per seat the player controls; the partner's Pokémon are never ours for the rules or the log; a `choose_party` tool for the pick-three screen.
+  - User: a partner battle the partner finishes after all of ours fainted "count as won".
+  - User: starting a test run from a copy of tides-04's save state at the Twins is "ok" (only the test run loads it).
+  - User: with one Pokémon and a double trainer the tool "can warn, but can proceed as the game won't block it... a double battle won't trigger if you only have 1 pokemon in the party". Never a wall for that reason.
+  - Built beside the singles path (the singles code and its tests keep their shape), in three stages: read a double battle; play ordinary doubles (live on the test copy, then lift `DOUBLE_BATTLES_SUPPORTED` and resume the run); partner battles (unit-tested now, live-checked on a test run near the Space Center before the real run gets there; until then a partner battle keeps the refusal).
+- **Why:** 78 double trainers in Seaglass; Tate & Liza (badge 7) and the Maxie fight beside Steven (badge 8) are on the main path.
+- **Cost if wrong / revisit when:** the game facts in the design were checked against expansion 1.9.3, not against Seaglass's own code (the show-targets setting, the Space Center script). The doubles path duplicates some single-battle logic; fold them together only after doubles have run live.
+- **Refs:** docs/superpowers/specs/2026-11-20-double-battles-design.md
