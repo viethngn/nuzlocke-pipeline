@@ -725,3 +725,79 @@ class ItemsMixin:
                        item_event={"type": "repel_used", "item": name, "item_id": rec["id"], "qty_before": qty0, "qty_after": q1})
 
         return self._menu_run(goal, s, body, item=name)
+
+    # -- Exp. Share ------------------------------------------------------------------------------
+    def _exp_share_rec(self) -> dict | None:
+        iid = ((self.profile.mechanics or {}).get("exp_share") or {}).get("item")
+        return self._item_table().get(iid) if iid is not None else self._find_item("Exp. Share")[0]
+
+    def exp_share(self) -> dict:
+        """{have, on, kind, source}, read-only. kind from profile mechanics.exp_share (`nuz extract --only items`):
+        party (a key item toggling I_EXP_SHARE_FLAG: on is that flag), held (on: a party Pokemon holds it), none,
+        unknown (not extracted). on is None when it cannot be read."""
+        m = (self.profile.mechanics or {}).get("exp_share")
+        kind = (m or {}).get("kind", "unknown")
+        if kind == "none":
+            return {"have": False, "on": None, "kind": "none", "source": "this ROM has no Exp. Share item"}
+        rec = self._exp_share_rec()
+        have = bool(rec) and self._bag_qty(rec) > 0
+        if kind == "held":
+            held = bool(rec) and any(getattr(p, "held_item", None) == rec["id"] for p in self._state().party)
+            return {"have": have or held, "on": held, "kind": "held",
+                    "source": "a held item: on means a party Pokemon holds it (give_item / take_item)"}
+        if kind != "party":
+            return {"have": have, "on": None, "kind": "unknown",
+                    "source": "profile has no mechanics.exp_share: run `nuz extract <rom> --only items`"}
+        flag, s = m.get("flag"), self._state()
+        if flag is None:
+            return {"have": have, "on": None, "kind": "party",
+                    "source": "key item, but its flag did not decode from the ROM: " + "; ".join(m.get("evidence", []))}
+        if not s.flags:
+            return {"have": have, "on": None, "kind": "party", "source": f"flag {flag:#x}, but sb1.flags is not readable"}
+        return {"have": have, "on": s.flag(flag), "kind": "party",
+                "source": f"flag {flag:#x} (I_EXP_SHARE_FLAG, decoded from the item's use function)"}
+
+    def set_exp_share(self, on: bool) -> dict:
+        """Use the key-item Exp. Share from the bag until it is ``on``, read back from its flag; when the flag cannot
+        be read, from the game's "turned on" / "turned off" text (then at most two uses: the first text shows which
+        way it went)."""
+        on = bool(on)
+        goal = {"type": "set_exp_share", "on": on}
+        s, info = self._state(), self.exp_share()
+
+        def refuse(status, reason, hint=None):
+            return {**goal_result(status, goal, reason, 0, s, hint), "exp_share": info}
+
+        if info["kind"] == "held":
+            return refuse("failed", "not_toggleable", "this ROM's Exp. Share is a held item: give_item it to a party "
+                                                      "Pokemon (on) or take_item it back (off)")
+        rec = self._exp_share_rec()
+        if info["kind"] == "none" or rec is None or not info["have"]:
+            return refuse("failed", "no_exp_share", "no Exp. Share in the bag (nothing pressed)")
+        if info["on"] is not None and info["on"] == on:
+            return refuse("done", "already")
+        name, texts = rec["name"], []
+
+        def said() -> bool | None:
+            t = texts[-1] if texts else ""
+            return True if "turned on" in t else False if "turned off" in t else None
+
+        def body(d, res):
+            for _ in range(1 if info["on"] is not None else 2):
+                self._open_item_menu(d, rec, name, f"use {name}")
+                d.wait(lambda: "turned o" in d.message(), 12)
+                texts.append(d.message())
+                if not d.back_to_overworld():
+                    return res("failed", "not_closed", hint=f"used {name}, but the bag did not close with B: close it by hand",
+                               texts=texts)
+                if said() is not (not on):
+                    break                       # used twice only to undo a use whose text went the wrong way
+            now = self.exp_share()
+            got = now["on"] if now["on"] is not None else said()
+            if got is not on:
+                return res("failed", "unverified", self._state(), f"used {name} {len(texts)}x but read back on={now['on']}, "
+                           f"game text {texts!r}: not on={on}", exp_share=now, texts=texts)
+            return res("done", "toggled", self._state(), exp_share=now, texts=texts,
+                       verified_by="flag" if now["on"] is not None else "text")
+
+        return self._menu_run(goal, s, body, item=name)

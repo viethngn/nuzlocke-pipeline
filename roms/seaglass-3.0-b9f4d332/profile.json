@@ -1269,7 +1269,15 @@
       2156,
       2157,
       2158
-    ]
+    ],
+    "exp_share": {
+      "kind": "party",
+      "item": 461,
+      "flag": 32,
+      "evidence": [
+        "Exp. Share (item 461) is a key item; field-use function 0x08152d4d calls 0x080d00d0 (IsGen6ExpShareEnabled = FlagGet(0x20) via 0x0810d35c) and later 0x0810d2ac(0x20) (FlagToggle): I_EXP_SHARE_FLAG = 0x20"
+      ]
+    }
   },
   "symbols": {
     "gSaveBlock1Ptr": {

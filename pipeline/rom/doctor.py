@@ -67,6 +67,9 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
     "use_repel": (CORE + DIALOGUE + MENUS + ["symbol:gStringVar4", "symbol:gBagPosition", "symbol:gBagPosition.pocket",
                                              "mode:field_bag", "layout:Bag", "extracted:items", "symbol:gSaveBlock2Ptr",
                                              "symbol:sb2.encryptionKey"], CORE_OPT),
+    "set_exp_share": (CORE + DIALOGUE + MENUS + ["symbol:gStringVar4", "symbol:gBagPosition", "symbol:gBagPosition.pocket",
+                                                 "mode:field_bag", "layout:Bag", "extracted:items", "symbol:gSaveBlock2Ptr",
+                                                 "symbol:sb2.encryptionKey"], CORE_OPT),
     "fish": (FISH_NEED, CORE_OPT + SURF_NEED),
     "grind": (CORE + MAP + BATTLE + DIALOGUE, CORE_OPT + ["extracted:species", "layout:BattlePokemon"]),
     "buy": (CORE + MAP + DIALOGUE + MART_NEED + ["extracted:world_graph", "symbol:gSaveBlock2Ptr"], CORE_OPT + ["extracted:script_events"]),
@@ -94,6 +97,7 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
     "bag": (["symbol:gSaveBlock1Ptr", "symbol:gSaveBlock2Ptr", "symbol:sb2.encryptionKey", "layout:Bag",
              "extracted:items"], ["symbol:gBagPockets"]),
     "team": (CORE + ["table:moves", "extracted:species", "extracted:items"], CORE_OPT),
+    "exp_share": (CORE + ["layout:Bag", "extracted:items"], CORE_OPT),
     "pc": (["symbol:gPokemonStoragePtr", "layout:Storage", "extracted:species"], ["table:moves"]),
     "area_info": (["extracted:areas"], ["mechanics:badge_flags", "symbol:sb1.flags"]),
     "species_info": (["extracted:species", "extracted:learnsets"], []),
@@ -112,6 +116,8 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
 # tools whose live path has not run against the real game yet (the doctor shows `live_verified: false`)
 LIVE_UNVERIFIED = {
     "find_encounter": "rod methods (and water with an unconfirmed surf bit) are unit-tested only",
+    "exp_share": "flag 0x20 decoded from the ROM (Seaglass 3.0), never read live",
+    "set_exp_share": "unit-tested only: the bag USE path, the game's turned on/off text and the flag read-back",
 }
 
 # live-verified for part of their job: still `live_verified: true`, with the note on what is not

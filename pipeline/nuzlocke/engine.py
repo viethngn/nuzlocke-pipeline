@@ -14,7 +14,7 @@ from pipeline.run.events import EventLog
 
 PLAY_TOOLS = ("walk_to", "travel_to", "interact", "advance_dialog", "press_buttons", "choose",
               "battle_turn", "catch", "learn_move", "answer_prompt", "find_encounter", "heal_at_center",
-              "party_order", "give_item", "take_item", "use_item", "use_repel", "fish",
+              "party_order", "give_item", "take_item", "use_item", "use_repel", "set_exp_share", "fish",
               "pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench", "nickname", "buy", "sell", "grind")
 PC_TOOLS = ("pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench")
 # goals that walk the player (to a tile, a Center, a Mart, a PC): a wild battle they meet was met by a step
