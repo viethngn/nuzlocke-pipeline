@@ -1283,6 +1283,33 @@
       "evidence": [
         "EventScript_FieldPoison at 0x0830faf1 is never loaded by code: OW_POISON_DAMAGE >= GEN_5, no field poison damage"
       ]
+    },
+    "move_targets": {
+      "kind": "expansion",
+      "checked": {
+        "Tackle": 0,
+        "Counter": 1,
+        "Acupressure": 144,
+        "Outrage": 4,
+        "Rock Slide": 8,
+        "Swords Dance": 16,
+        "Earthquake": 32,
+        "Spikes": 64,
+        "Helping Hand": 128,
+        "Haze": 272
+      },
+      "evidence": [
+        "Tackle (move 33) target 0, expected 0",
+        "Counter (move 68) target 1, expected 1",
+        "Acupressure (move 367) target 144, expected 144",
+        "Outrage (move 200) target 4, expected 4",
+        "Rock Slide (move 157) target 8, expected 8",
+        "Swords Dance (move 14) target 16, expected 16",
+        "Earthquake (move 89) target 32, expected 32",
+        "Spikes (move 191) target 64, expected 64",
+        "Helping Hand (move 270) target 128, expected 128",
+        "Haze (move 114) target 272, expected 272"
+      ]
     }
   },
   "symbols": {
