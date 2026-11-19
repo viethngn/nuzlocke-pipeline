@@ -89,7 +89,8 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
     "battle_turn": (CORE + BATTLE, list(dict.fromkeys(
         CORE_OPT + [f"symbol:{s}" for s in SWITCH_SYMBOLS]
         + ["mode:party_menu", "layout:PartyMenuInternal", "layout:FieldMenus"]          # {"switch": n}
-        + [f"symbol:{s}" for s in BAG_SYMBOLS] + ["mode:bag", "layout:Bag", "symbol:gTextPrinters"]))),   # {"item": ...}
+        + [f"symbol:{s}" for s in BAG_SYMBOLS] + ["mode:bag", "layout:Bag", "symbol:gTextPrinters"]   # {"item": ...}
+        + ["symbol:gMultiUsePlayerCursor", "battle_sig:target_picker", "battle_sig:party_select"]))),   # doubles
     "answer_prompt": (CORE + BATTLE, CORE_OPT),
     "catch": (list(dict.fromkeys(CORE + BATTLE + [f"symbol:{s}" for s in BAG_SYMBOLS]
                                  + ["mode:bag", "layout:Bag", "symbol:gBattleTypeFlags"])), CORE_OPT),
@@ -193,6 +194,10 @@ for _k in ("mode:mart_list", "symbol:sMartInfo.itemList", "layout:Mart"):
     PRODUCERS[_k] = ("mart", "in front of a Mart clerk, facing them, with an item in the bag; the step first checks in RAM that you "
                              "face the clerk (places.json), then presses A only on them, on text-verified entries and the first "
                              "item, never on a YES (nothing is bought or sold)")
+for _k in ("symbol:gMultiUsePlayerCursor", "battle_sig:target_picker", "battle_sig:party_select"):
+    PRODUCERS[_k] = ("battle_doubles", "in a trainer double battle at the left Pokémon's action menu, on a test run; the step "
+                                       "opens FIGHT, a move's target picker and the party menu and backs out with B; it "
+                                       "never confirms a move or an item")
 PRODUCERS["battle_sig:yes_no"] = ("learn_move", "at a learn-move prompt (\"Delete a move?\")")
 
 
