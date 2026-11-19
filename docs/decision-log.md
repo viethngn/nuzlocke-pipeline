@@ -1837,3 +1837,16 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** plan Task 16; D-153.
 - **Cost if wrong / revisit when:** the `nuz` server attached to the session still runs the code from before the doubles work until it is reconnected; the first live double battle of the real run is the Twins. Open: notes items 83 to 87.
 - **Refs:** pipeline/exec/navigator.py, executor.py, travel.py, field.py, pc.py, mart.py; pipeline/mcp_server.py; pipeline/guide.py; docs/live-run-notes.md
+
+### D-158 · 2026-11-20 · Stretch 3 findings fixed before Roxanne (notes items 83, 84, 86, 88 to 93)
+- **By:** claude, on the user's instruction "Fix findings first"; one Opus agent per finding, reviewed and cherry-picked by the controller
+- **Scope:** general
+- **Decision:**
+  - 83: a faint with no hit after the Pokémon's own move that can faint its user (Explosion, Memento, Healing Wish, Final Gambit, Mind Blown, Steel Beam, Struggle recoil, crash, Curse) gets a `source: "self"` hit; the faint carries `self: true` and `self_kind`. An unexplained faint stays unknown.
+  - 84: a `death` cause is read from the faint's own hit (attacker, move, wild or trainer, `self`, `lost_battle`); what is not known is listed under `unknown`. It never names the foe party's lead by default. Old `{"opponent": id}` causes still load.
+  - 89: moves the calc cannot compute get numbers when the game's rule fixes or bounds them. Exact: one-hit KO, Super Fang, Psywave. Bound (`bound: true`, `maxPct` only, with `why`): Counter, Mirror Coat, Metal Burst, Bide, Endeavor. Controller's corrections on review, both because a row must never understate: Endeavor is a bound (the user may be hurt before it moves), and Sturdy does not stop a one-hit KO from a Mold Breaker user. Other such moves stay "unknown: not known to be safe".
+  - 90: the KO text past nine hits is computed from the rolls. 91: cap warnings say the exp left and follow every battle. 92: `find_encounter` on a map without encounters names the nearest reachable map that has them. 88 and 86: order examples lead the `battle_turn` docstring, `help("doubles")` exists, the unknown-item hint is said once.
+  - 93: a catch is logged by the call that brings it in, even if the battle screen is still fading; a catch closed late reads its nickname from the party.
+- **Why:** each was seen in tides-04 stretch 3 or the doubles live stage; the player must trust the preview and the log must be right for the comic writer.
+- **Cost if wrong / revisit when:** none of these was checked against the live game after the fix. The Bide bound is too low if the foe heals while storing (marked shortcut in code). Type immunity is not applied to the new rows (they overstate, never understate). Open: items 85, 87, 94. Suite: 1971 passed, 1 failed (the known unrelated wiki test, item 78). The `nuz` server needs a reconnect.
+- **Refs:** pipeline/battle/hits.py, hits_doubles.py, preview.py; pipeline/nuzlocke/engine.py, ledger.py; pipeline/run/recorder.py; pipeline/calc/calc.mjs; pipeline/exec/field.py; pipeline/guide.py; docs/live-run-notes.md
