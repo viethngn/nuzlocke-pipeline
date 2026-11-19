@@ -126,7 +126,8 @@ TOPICS: dict[str, dict] = {
                      "title: Start, Start, A shows the menu; Down, A picks NEW GAME",
                      "intro: A through the speech; A on \"Model 1\"; then the naming keyboard (`nickname` worked)",
                      "wall clock: A presses; at \"Is this the correct time?\" press Up (to YES), then A",
-                     "starter bag: Right, A, then A on YES at \"Do you choose this POKeMON?\""]},
+                     "starter bag: Right, A, then A on YES at \"Do you choose this POKeMON?\"",
+                     "the starter's nickname is not asked at the bag: Birch asks later in his lab (yes, then `nickname`)"]},
 }
 
 
