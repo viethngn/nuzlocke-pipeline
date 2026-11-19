@@ -51,7 +51,7 @@ comic writer and also returns the image. It refuses to run if the loaded ROM's
 fingerprint doesn't match the profile.
 
 Goal tools (each returns `{status, reason, ...}`):
-- `walk_to(x, y, avoid_grass=True)` walks to a tile, re-planning; warp tiles and off-map edge tiles change maps. Grass avoidance is best effort: when grass is the only way it walks through it and reports `grass`.
+- `walk_to(x, y, avoid_grass=True)` walks to a tile, re-planning; warp tiles and off-map edge tiles change maps. Grass avoidance is best effort: when grass is the only way it walks through it and reports `grass`. Trainer sight lines are avoided first: every unbeaten trainer on the map (ROM object template: trainer type, sight range, movement type; beaten = flag `0x500 + trainer id` read from its `trainerbattle` script; an unreadable flag counts as unbeaten) sees along its facing up to its range, stopped by a solid tile, or all four ways when it turns. The planner walks around those tiles; when the only way crosses one, `walk_to` stops on the tile before with `interrupted/trainer_ahead` (trainer, team, party HP in the hint) unless `fight_trainers=True`. The result carries `trainers: {avoided, on_path: [{trainer, at, team}]}` when the map has an unbeaten trainer. `travel_to` and `heal_at_center` take the same `fight_trainers` (default False).
 - `interact(direction=None)` faces a direction, presses A and advances the dialogue.
 - `advance_dialog()` presses through open dialogue until it closes or a prompt opens.
 - `choose(option)` picks a 0-based option in the open prompt menu.

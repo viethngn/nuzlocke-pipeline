@@ -60,7 +60,7 @@ class Sim(FieldMixin):
     def _nav(self):
         return NS(places=PLACES)
 
-    def walk_to(self, x, y, *, avoid_grass=True, max_steps=200, swim=False):
+    def walk_to(self, x, y, *, avoid_grass=True, max_steps=200, swim=False, fight_trainers=False):
         self.walks.append((x, y, avoid_grass, swim))
         if self.battle_after is not None and len(self.walks) >= self.battle_after:
             self.s.mode = "battle"
@@ -68,7 +68,7 @@ class Sim(FieldMixin):
         self.s.x, self.s.y = x, y
         return {"status": "done", "reason": "reached", "steps": 3}
 
-    def travel_to(self, target):
+    def travel_to(self, target, fight_trainers=False):
         self.travels.append(target)
         self.s.map_group, self.s.map_num, self.s.x, self.s.y = 0, 5, 3, 5
         return {"status": "done", "reason": "reached", "steps": 7, "legs": []}
@@ -279,7 +279,7 @@ def test_heal_already_in_a_center_skips_travel():
 
 def test_heal_stops_when_travel_is_interrupted():
     sim = center_sim()
-    sim.travel_to = lambda t: {"status": "interrupted", "reason": "battle", "steps": 4, "legs": []}
+    sim.travel_to = lambda t, fight_trainers=False: {"status": "interrupted", "reason": "battle", "steps": 4, "legs": []}
     r = sim.heal_at_center()
     assert r["status"] == "interrupted" and r["reason"] == "battle" and sim.interacts == []
 
