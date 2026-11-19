@@ -1,0 +1,87 @@
+"""Task 6: get_state's battle block and battle_preview in a double battle (read-only; nothing pressed)."""
+from types import SimpleNamespace as NS
+
+from pipeline.battle.actor import BattleActor
+from pipeline.nuzlocke.ledger import RunLedger
+from tests.helpers.fake_battle import FakeBattle, act, bmon, make_profile, text
+from tests.test_preview import SPECIES, FakeCalc, FakeTables
+from tests.test_preview_doubles import MOVES
+
+PARTY = [dict(nickname="GALE", species=3, moves=(1, 2, 0, 0), pp=(10, 10, 0, 0), hp=18, max_hp=20, level=5,
+              personality=0xA0),
+         dict(nickname="KNOT", species=3, moves=(1, 0, 0, 0), pp=(10, 0, 0, 0), hp=18, max_hp=20, level=5,
+              personality=0xA2),
+         dict(nickname="TIDE", species=3, moves=(1, 0, 0, 0), pp=(10, 0, 0, 0), hp=18, max_hp=20, level=5,
+              personality=0xA4)]
+
+
+class Tables(FakeTables):
+    def species(self, i): return SPECIES[3]
+    def move(self, i): return MOVES[i]
+    def ability(self, i): return NS(name="")
+
+
+def mon(name, pv, moves=(1, 0, 0, 0)):
+    return bmon(3, moves=moves, pp=tuple(10 if m else 0 for m in moves), name=name, types=(1, 1, 10),
+                personality=pv)
+
+
+def mk(nodes, start, *, partner=False, calc=None):
+    f = FakeBattle(nodes, start, trainer=True, double=not partner, partner=partner, party=[dict(p) for p in PARTY],
+                   player=mon("Gale", 0xA0, (1, 2, 0, 0)), foe=mon("FoeA", 0xB0),
+                   ally=mon("Knot", 0xA2), foe2=mon("FoeB", 0xB2))
+    return f, BattleActor(f, make_profile(doubles=True), Tables(), calc=calc, reader=f.reader)
+
+
+def test_battle_block_double():
+    f, a = mk({"n": {"ctrls": {0: "busy", 2: "act"}, "text": "What will\nKNOT do?"}}, "n")
+    block = a.battle_block()
+    assert block["format"] == "double" and block["chooser"] == "right" and block["phase"] == "action_menu"
+    assert [b["pos"] for b in block["battlers"]] == ["left", "foe_left", "right", "foe_right"]
+    assert block["battlers"][2]["party_slot"] == 1 and f.presses == []
+
+
+def test_preview_double_shape():
+    f, a = mk({"n": {"ctrls": {0: "act"}, "text": "What will\nGALE do?"}}, "n", calc=FakeCalc())
+    out = a.preview()
+    assert "error" not in out, out
+    assert {"left", "right"} <= set(out["mine"]) and out["order"] and out["format"] == "double"
+    assert out["phase"] == "action_menu"
+    assert [s["slot"] for s in out["switch_ins"]] == [2]            # TIDE: the only one not on the field
+    assert f.presses == []
+
+
+def test_preview_single_unchanged():
+    f = FakeBattle({"a": act("t"), "t": text("x", "a")}, "a", trainer=True, player=mon("Gale", 0xA0),
+                   foe=mon("FoeA", 0xB0))
+    seen = {}
+
+    class Calc:
+        pass
+    a = BattleActor(f, make_profile(), Tables(), calc=Calc(), reader=f.reader)
+    a._preview_of = lambda st: seen.setdefault("st", {"mine": []})    # the singles path, as it was
+    out = a.preview()
+    assert "format" not in out and "st" in seen
+    block = a.battle_block()
+    assert "format" not in block and set(block) == {"phase", "you", "foe"}
+
+
+def test_orders_still_refused_in_stage_one():
+    f, a = mk({"n": {"ctrls": {0: "act"}, "text": "What will\nGALE do?"}}, "n")
+    r = a.battle_turn({"orders": [{"move": 0, "target": "foe_left"}, {"move": 0, "target": "foe_left"}]})
+    assert r["status"] == "interrupted" and r["reason"] == "double_battle_unsupported", r
+    assert f.presses == []
+
+
+def test_partner_slots_by_ledger():
+    f, a = mk({"n": {"ctrls": {0: "act"}}}, "n", partner=True)
+    led = RunLedger()
+    led.party_mons[led.key({"personality": 0xA4, "species": 3})] = {}
+    a.run_ledger = lambda: led
+    fs = a._field()
+    assert fs.format == "partner" and a._partner_slots(fs) == set()     # slot 2 is not a partner slot
+    f.party.append(dict(PARTY[2], personality=0xC0))                   # slot 3: not in the ledger
+    assert a._partner_slots(fs) == {3}
+    a.run_ledger = None
+    assert a._partner_slots(fs) == {3}
+    assert [s for s, _ in a._field_bench(fs)] == [2]
