@@ -194,6 +194,14 @@ class RulesEngine:
         action = args.get("action") if tool == "battle_turn" else None
         if isinstance(action, dict) and "item" in action:
             return self._battle_item_check(action, state)
+        if isinstance(action, dict) and "switch" in action:
+            # the slot indexes gPlayerParty as read now (the menu's battle order), as the actor's own pick does
+            return self._dead_slot(action["switch"], state, "is never sent out; pick another slot (bury it after the battle)")
+        if tool == "party_order":
+            a, b = args.get("slot_a"), args.get("slot_b")
+            incoming = b if a == 1 else a if b == 1 else None      # what the swap puts in slot 1 (the lead)
+            if isinstance(incoming, int) and not isinstance(incoming, bool):
+                return self._dead_slot(incoming - 1, state, "cannot lead; nothing was pressed: bury it (bury) first")
         if tool == "use_item" and state is not None:
             slot, party = args.get("slot"), getattr(state, "party", None) or []
             if isinstance(slot, int) and 1 <= slot <= len(party):
@@ -254,6 +262,11 @@ class RulesEngine:
                 name = (self.areas.get(self.area_of(map_)) or {}).get("name") or key
                 return (f"rule_blocked: this area's encounter is still unused ({name}): use it first (find_encounter, then catch "
                         "or fail it); grinding here would waste it")
+        # a battle started on purpose sends out a revived dead lead; a walk only warns (walk_encounter), as it cannot refuse
+        if tool in ("find_encounter", "fish") and not args.get("walk") and self._dead_lead(state):
+            m = self._lead(state)
+            return (f"rule_blocked: the lead {self._name(m)} is dead by the rules (HP {m.hp}/{m.max_hp}, healed after it "
+                    "fell) and the game would send it out first; nothing was pressed: bury it (bury), then look again")
         if tool == "find_encounter" and args.get("purpose") != "grind" and self.rules.first_per_area \
                 and state is not None:
             map_ = [state.map_group, state.map_num]
@@ -292,6 +305,21 @@ class RulesEngine:
             return "rule_blocked: items are not used on an egg"
         return None
 
+    def _dead_slot(self, slot, state, then: str) -> str | None:
+        """rule_blocked when party index ``slot`` (0-based) holds a Pokémon dead by the rules, whatever its HP reads;
+        UNREAD when the party or that slot cannot be read. A slot out of range passes: the tool says so itself."""
+        party = getattr(state, "party", None)
+        if state is None or party is None:
+            return UNREAD
+        if not isinstance(slot, int) or isinstance(slot, bool) or not 0 <= slot < len(party):
+            return None
+        m = party[slot]
+        if not hasattr(m, "personality"):
+            return UNREAD
+        if self._is_dead(m):
+            return f"rule_blocked: {self._name(m)} is dead by the rules (HP {m.hp}/{m.max_hp}) and {then}"
+        return None
+
     def _battle_item_check(self, action: dict, state) -> str | None:
         """battle_turn({"item": name, "target": party slot 0-5}): the rules' battle item use, banned items, the target."""
         if not self.rules.battle_items:
@@ -320,14 +348,25 @@ class RulesEngine:
             if self.rules.count_from == "first_balls" and not led.balls_received:
                 return []          # never owned a ball: this encounter does not count, nothing is at stake
             why.append("no Poké Balls in the bag")
-        party = list(getattr(state, "party", None) or [])
-        lead = next((m for m in party if not hasattr(m, "hp") or m.hp > 0), None)   # an unread slot is not guessed
-        if hasattr(lead, "hp") and getattr(lead, "max_hp", None) and lead.hp * 2 < lead.max_hp:
+        lead = self._lead(state)
+        if self._dead_lead(state):
+            why.append(f"the lead {self._name(lead)} is dead by the rules (HP {lead.hp}/{lead.max_hp}, healed after it "
+                       "fell) and the game sends it out first: bury it")
+        elif hasattr(lead, "hp") and getattr(lead, "max_hp", None) and lead.hp * 2 < lead.max_hp:
             why.append(f"the lead {self._name(lead)} is below half HP ({lead.hp}/{lead.max_hp})")
         living = [m for m in _mons(state) if m.hp > 0 and led.key(m) not in led.dead and not getattr(m, "is_egg", False)]
         if party_whole(state) and len(living) == 1 and self._spare_living(state):
             why.append("only one living Pokémon in the party")
         return why
+
+    @staticmethod
+    def _lead(state):
+        """The Pokémon the game sends out first: the first with HP above 0 (an unread slot is not guessed past)."""
+        return next((m for m in getattr(state, "party", None) or [] if not hasattr(m, "hp") or m.hp > 0), None)
+
+    def _dead_lead(self, state) -> bool:
+        lead = self._lead(state)
+        return hasattr(lead, "personality") and not getattr(lead, "is_egg", False) and self._is_dead(lead)
 
     def walk_encounter(self, state, confirm: bool = False) -> str | None:
         """A walk whose only way crosses this map's tall grass: find_encounter's own check, so its encounter_at_risk
@@ -335,7 +374,7 @@ class RulesEngine:
         count; None when it is used, not counted yet (no Poké Ball received) or the rules keep no area encounter."""
         if state is None:
             return None
-        why = self.check("find_encounter", {"method": "land", "confirm": confirm}, state)
+        why = self.check("find_encounter", {"method": "land", "confirm": confirm, "walk": True}, state)
         if why is not None:          # rule_blocked: the area is already used; run_over: nothing left to warn about
             return why.replace("Nothing was pressed", "Stopped before the tall grass") \
                 if why.startswith("encounter_at_risk") else None
