@@ -701,14 +701,17 @@ class Recorder:
         known = {m.get("personality") for m in bd.get("party") or []}
         # an unreadable slot (now, or at the start) may be alive or be the "new" mon: lost/caught need the whole party
         whole = party_whole(end) and not bd.get("party_unreadable")
-        if whole and party and all(m.hp <= 0 for m in party):
+        # beside a partner (owner's ruling): all of ours fainted is no loss, the party the game restores is no catch,
+        # and a loss text is raised (unknown), never logged as lost
+        partner = bd.get("format") == "partner"
+        if not partner and whole and party and all(m.hp <= 0 for m in party):
             outcome = "lost"
-        elif whole and any(m.personality not in known for m in party) and known:
+        elif not partner and whole and any(m.personality not in known for m in party) and known:
             outcome = "caught"
         elif self._ball_caught:
             outcome = "caught"   # the ball worked: a full party sends it to the PC, so no new party member shows it
         elif any(p in self._last_text().lower() for p in LOST_PATTERNS):
-            outcome = "lost"
+            outcome = None if partner else "lost"
         elif "got away safely" in self._last_text().lower():
             outcome = "ran"
         elif self._kos and (bd.get("kind") == "wild" or (bd.get("opponent") and self._kos >= len(bd["opponent"]))
