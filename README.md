@@ -296,7 +296,7 @@ All four are driven on the real game like the field menus: every press is follow
 
 ### Test-run cheats (`nuz dev`)
 
-`nuz dev give-item <rom> <item> [qty]`, `nuz dev set-money <rom> <amount>`, `nuz dev heal-party <rom>` write the bag, money or party HP through the bridge, verify by re-reading and log a `cheat` event. They are a CLI only (never an MCP tool) and refuse unless the active run (`.nuz/session.json`) has story `pipeline-tests` and status active: real runs never cheat.
+`nuz dev give-item <rom> <item> [qty]`, `nuz dev set-money <rom> <amount>`, `nuz dev heal-party <rom>`, `nuz dev set-battle-move <rom> <left|right> <move-slot> <move>` write the bag, money, party HP or (in a battle only, for that battle only) a move with full PP in our battler's `gBattleMons` copy through the bridge, verify by re-reading and log a `cheat` event. They are a CLI only (never an MCP tool) and refuse unless the active run (`.nuz/session.json`) has story `pipeline-tests` and status active: real runs never cheat.
 
 ## Tests
 
