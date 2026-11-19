@@ -581,7 +581,7 @@ class ItemsMixin:
                     d.tap("B", 80)
                     if d.wait(lambda: d._snap().cb2 != sig, 6):
                         break
-                if not d.wait(d.yes_no, 12) or d.sel_cursor() != 0:
+                if not d.wait(d.yes_no, 12) or d.sel_cursor() != 0 or "stop trying to teach" not in d.message():
                     raise MenuError("menu_desync", "'Stop trying to teach' is not open with the cursor on YES")
                 d.tap("A", 90)
                 return finish("skipped", "did not learn the move", lambda: {"learned": False, "new_events": []})
