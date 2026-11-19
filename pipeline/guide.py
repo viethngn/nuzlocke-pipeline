@@ -215,7 +215,7 @@ def rules_briefing(data: dict | None = None, label: str | None = None) -> list[s
         out.append(f"- Level cap: {src} (`next_boss` shows it)."
                    + (" A Pokemon over the cap is benched (`bench`; `unbench` when the cap rises)." if r.over_cap == "bench"
                       else f" Over the cap: {r.over_cap}.")
-                   + (" `grind` and Rare Candy stop at the cap." if r.grinding == "up_to_cap" else ""))
+                   + (" `grind`, Rare Candy and Exp. Candies stop at the cap." if r.grinding == "up_to_cap" else ""))
     else:
         out.append("- No level cap.")
     if r.banned_items:

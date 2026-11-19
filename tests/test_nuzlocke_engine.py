@@ -1104,3 +1104,52 @@ def test_lost_battle_kills_the_party_under_run_ends_and_only_the_fainted_under_p
     assert not s.of("death")
     _, s, _ = _whiteout_call(env, "continue_with_penalty", [2])
     assert [c[1]["personality"] for c in s.of("death")] == [2]
+
+
+# Exp. Candies under the level cap ---------------------------------------------------------------
+def _exp_candy_engine(env, growth=True, **rules):
+    from tests.test_grind import ITEMS
+    ext, _ = env
+    (ext / "items.json").write_text(json.dumps({str(k): v for k, v in ITEMS.items()}))
+    sp = _species()
+    if growth:
+        sp["1"]["growth_rate"] = "medium_fast"
+    (ext / "species.json").write_text(json.dumps(sp))
+    return make_engine(env, **rules)
+
+
+def test_exp_candy_over_the_cap_is_refused_with_what_still_fits(env):
+    eng = _exp_candy_engine(env)                       # cap 15 at 0 badges: 4095 exp at most (medium fast)
+    m = mon(5, 1, 14)
+    m.exp = 3000                                       # 1095 to spare: an M (3000) passes, one S or ten XS fit
+    out = eng.check("use_item", {"item": "Exp. Candy M", "slot": 1}, st(party=[m]))
+    assert out.startswith("rule_blocked") and "1095 exp to spare" in out
+    assert "still fits: 10 Exp. Candy XS or 1 Exp. Candy S" in out
+    assert eng.check("use_item", {"item": "Exp. Candy S", "slot": 1}, st(party=[m])) is None
+    m.exp = 4095 - 100                                 # an XS reaches exactly the last exp of the cap level
+    assert eng.check("use_item", {"item": "Exp. Candy XS", "slot": 1}, st(party=[m])) is None
+    m.exp = 4095
+    assert "no Exp. Candy fits" in eng.check("use_item", {"item": "exp. candy xs", "slot": 1}, st(party=[m]))
+    assert eng.check("use_item", {"item": "Exp. Candy XL", "slot": 1, "allow_over_cap": True}, st(party=[m])) is None
+    assert eng.check("use_item", {"item": "Rare Candy", "slot": 1}, st(party=[mon(5, 1, 14)])) is None   # unchanged
+
+
+def test_exp_candy_is_not_checked_when_caps_are_off(env):
+    eng = _exp_candy_engine(env, level_cap={"enabled": False})
+    m = mon(5, 1, 14)
+    m.exp = 4095
+    assert eng.check("use_item", {"item": "Exp. Candy XL", "slot": 1}, st(party=[m])) is None
+
+
+def test_exp_candy_without_growth_data_or_cap_fails_closed(env):
+    m = mon(5, 1, 14)
+    m.exp = 3000
+    out = _exp_candy_engine(env, growth=False).check("use_item", {"item": "Exp. Candy XS", "slot": 1}, st(party=[m]))
+    assert out.startswith("cap_unknown")
+    unread = st(party=[m])
+    unread.badges = None
+    eng, s = _exp_candy_engine(env), Sink()
+    assert eng.check("use_item", {"item": "Exp. Candy XS", "slot": 1}, unread).startswith("cap_unknown")
+    args = {"item": "Exp. Candy XS", "slot": 1, "allow_over_cap": True}
+    eng.after("use_item", args, {"status": "done"}, unread, unread, [], s)
+    assert s.of("rule_note")[0][1]["unknown"] == ["cap"]

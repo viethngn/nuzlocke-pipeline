@@ -572,10 +572,13 @@ class Recorder:
         if tool == "party_order" and out.get("reordered"):
             self._emit("party_reorder", {"from": out.get("from"), "to": out.get("to"),
                                          "personalities": out.get("personalities")}, after, ids=ids)
-        for key, tools in (("item_event", ("give_item", "take_item", "use_item", "use_repel", "battle_turn")), ("grind_event", ("grind",)),
+        for key, tools in (("item_event", ("give_item", "take_item", "use_item", "use_repel", "battle_turn")),
+                           ("item_events", ("grind",)), ("grind_event", ("grind",)),
                            ("mart_event", ("buy", "sell")), ("nickname_event", ("nickname",)), ("pc_event", PC_TOOLS)):
-            if tool in tools and isinstance(out.get(key), dict):
-                ev = dict(out[key])
+            got = out.get(key) if tool in tools else None
+            # item_events: grind's candies, each the item_event of its use_item, logged as a direct use_item's is
+            for raw in [got] if isinstance(got, dict) else [e for e in got if isinstance(e, dict)] if isinstance(got, list) else []:
+                ev = dict(raw)
                 t = ev.pop("type", None)
                 if isinstance(t, str) and t:
                     self._emit(t, ev, after, shot=key == "nickname_event", ids=ids)

@@ -62,7 +62,8 @@ class Sim(GrindMixin):
         while m.exp >= (m.level + 1) ** 3:
             m.level += 1
         self.bag[name] -= 1
-        return {"status": "done", "reason": "used", "steps": 4, "new_events": [{"type": "level_up", "level": m.level}]}
+        return {"status": "done", "reason": "used", "steps": 4, "new_events": [{"type": "level_up", "level": m.level}],
+                "item_event": {"type": "item_used", "item": name, "slot": slot, "personality": m.personality}}
 
     def party_order(self, a, b):
         self.calls.append(("party_order", a, b))
@@ -396,6 +397,8 @@ def test_exp_candies_first_and_only_as_many_as_fit_under_the_cap():
     m = r["members"][0]
     assert m["used"] == ["exp_candy"] and m["before"] == 9 and m["after"] == 10 and m["gained_exp"] == 300
     assert r["items_used"] == {"Exp. Candy XS": 3} and r["grind_event"]["items_used"] == {"Exp. Candy XS": 3}
+    # each candy is handed to the recorder as its use_item's own item_event (logged as item_used, as a direct use is)
+    assert r["item_events"] == [{"type": "item_used", "item": "Exp. Candy XS", "slot": 1, "personality": 1}] * 3
 
 
 def test_the_largest_candy_that_stays_under_the_target_goes_first():

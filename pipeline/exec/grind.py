@@ -27,6 +27,7 @@ from __future__ import annotations
 
 from pipeline import paths
 from pipeline.exec.result import goal_result
+from pipeline.nuzlocke.candies import candies, exp_ceiling
 from pipeline.nuzlocke.lookups import Extracted
 from pipeline.state.storage import exp_for_level, level_from_exp
 
@@ -35,7 +36,6 @@ DANGER_HP = 0.30
 HEALTHY_HP = 0.60
 MAX_TURNS = 30
 BATTLE_END = ("battle_won", "ran", "foe_fled", "caught")
-CANDY_EXP = (100, 800, 3000, 10000, 30000)   # expansion 1.9.3 pokemon.c sExpCandyExperienceTable, by hold_param 1-5
 RESULT_KEYS = ("status", "goal", "reason", "steps", "state_summary", "hint", "new_events")
 
 
@@ -114,22 +114,11 @@ class GrindMixin:
             top = max(top, level_from_exp(m.exp + gain, rate)) if hasattr(m, "exp") else max(top, m.level)
         return (cap is not None and top > cap), top
 
-    def _candies(self) -> tuple[dict | None, list]:
-        """(Rare Candy's item record, [(Exp. Candy record, exp)] smallest first) from the extracted items: an Exp. Candy
-        has Rare Candy's field function and hold_param 1-5 (its row of the exp table). A ROM without them -> []."""
-        items = list((self._item_table() or {}).values())
-        rare = next((v for v in items if (v.get("effect") or {}).get("level_up") and not v.get("hold_param")), None)
-        if rare is None:
-            return None, []
-        exp = [(v, CANDY_EXP[v["hold_param"] - 1]) for v in items
-               if v.get("field_use_func") == rare.get("field_use_func") and 1 <= (v.get("hold_param") or 0) <= len(CANDY_EXP)]
-        return rare, sorted(exp, key=lambda e: e[1])
-
     @staticmethod
     def _candy_plan(m, rate: str, sizes: list, have: dict, target: int, cap: int | None) -> list:
         """The Exp. Candies for ``m``, counted before use: each time the largest that stays within the target's exp,
         else the smallest that still fits; never one that would take it over ``cap``."""
-        hi = exp_for_level(cap + 1, rate) - 1 if cap is not None and cap < 100 else exp_for_level(100, rate)
+        hi = exp_ceiling(cap, rate)
         goal, exp, have, plan = exp_for_level(target, rate), m.exp, dict(have), []
         while exp < goal:
             fits = [(rec, amt) for rec, amt in sizes if have.get(rec["name"], 0) > 0 and exp + amt <= hi]
@@ -167,6 +156,7 @@ class GrindMixin:
         state = {"battles": 0, "steps": 0}
         events: list = []
         items_used: dict = {}
+        item_events: list = []      # each candy's use_item item_event: logged as item_used, as a direct use_item is
         es_fn, set_fn = getattr(self, "exp_share", None), getattr(self, "set_exp_share", None)
         try:
             share = es_fn() if callable(es_fn) else None
@@ -243,6 +233,8 @@ class GrindMixin:
                 out["items_used"] = dict(items_used)
             if events:
                 out["new_events"] = list(events)
+            if item_events:
+                out["item_events"] = list(item_events)
             out["grind_event"] = {"type": "grind_session", "battles": state["battles"], "target": target, "cap": cap,
                                   "levels_before": list(out["levels"]["before"]), "levels_after": list(out["levels"]["after"]),
                                   "items_used": dict(items_used), "methods": {r["name"]: r["used"] for r in members},
@@ -272,12 +264,14 @@ class GrindMixin:
             r = self.use_item(rec["name"], slot)
             state["steps"] += r.get("steps", 0)
             events.extend(r.get("new_events") or [])
+            if isinstance(r.get("item_event"), dict):
+                item_events.append(r["item_event"])
             if r.get("status") != "done":
                 return r
             items_used[rec["name"]] = items_used.get(rec["name"], 0) + 1
             return None
 
-        rare, sizes = self._candies()
+        rare, sizes = candies((self._item_table() or {}).values())
         sp = self._species()
         for method, recs in (("exp_candy", sizes), ("rare_candy", [(rare, 0)] if rare else [])):
             if not behind():
