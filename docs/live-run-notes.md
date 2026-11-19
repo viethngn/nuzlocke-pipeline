@@ -146,3 +146,37 @@ then press B once (back) and go on".
 39. `[rough]` **Code fixes cannot reach a running game when the operator is remote.** The MCP server reloads a changed
     profile but not changed code, and a project MCP server can only be reconnected from the desktop app. A way for
     the server to pick up new code (or for the controller to restart it) is needed for unattended fix-and-play loops.
+
+### tides-03 stretch 2 result: RUN LOST (white-out on Route 102, 2026-11-19 11:36)
+66 tool uses, 12 minutes, on the old server code. Healed in Oldale, bought 8 balls and 4 Potions, caught Gull
+(Spearow, Route 103) and Kelp (Oddish, Route 102), both with one ball after weakening. Then, hurt, it called
+`heal_at_center` from Route 102; the walk crossed two trainers' sight lines. It won the first fight with Tide at
+3/27 HP, called `heal_at_center` again, was challenged by the second trainer (Wurmple, Ledyba) and lost all four.
+The log has `whiteout` and `run_end: lost` (e000504, e000505); run.json status is `lost`.
+
+40. `[blocker, missing feature]` **No tool can use an item in battle.** `use_item` is field-only (`not_in_overworld`,
+    e000406) and `battle_turn` has no item action, although the rules allow items in battle. The player held 4
+    Potions it could not use at 1 HP. The `use_item` docstring does not say it is field-only in its first words.
+41. `[bug]` **`heal_at_center` walks a hurt team past unbeaten trainers.** From Route 102 it headed for a Center along
+    the route and into two trainers' sight lines (e000379, e000425: `interrupted/dialogue`, then a trainer battle).
+    It gives no warning that the path crosses a trainer, does not prefer a path that avoids sight lines, and may not
+    have picked the Center the player expected (the player thought Oldale was behind it).
+42. `[bug]` **No movement tool knows about trainer sight lines.** `walk_to` / `travel_to` path through an unbeaten
+    trainer's line of sight as if it were empty floor; the player cannot ask for "a path with no trainer battle".
+43. `[rough]` **Nothing tells a hurt player to heal with items before walking.** With Tide at 3/27 and 4 Potions in the
+    bag the player chose the heal walk twice. Model judgement, but the result of `heal_at_center`, the guide and the
+    rules block could say: the party is hurt and you carry Potions; use them here (`use_item` works in the field).
+44. `[bug, old code]` **`battle_turn({"advance": true})` returned `menu_desync` at the start of both trainer battles**
+    and once after a switch; the move menu was open each time and one B fixed it. Expected from the unloaded
+    "What will" page fix (item 33); must be re-checked live after the reconnect.
+45. `[rough]` **`advance_dialog` after a trainer's challenge returns `script_lock`** with the hint about unknown
+    full-screen scenes and `help("new_game")`; the state was a trainer battle starting. The hint should say so.
+46. `[bug, log]` **The last faint before a white-out has no `death` event** (Knot, e000502: `check-log`
+    `faint_without_death`), and after the white-out the game revives the party, so `state.json` shows four living
+    Pokémon the cast lists as dead (`cast_out_of_step` x3).
+47. `[rough]` **A failed `heal_at_center` result carries `party_hp.before/after`** that look like a heal happened.
+48. `[rough]` **The preview does not say that stat stages reset on a switch**, and its KO-chance lines read as
+    survival guarantees ("0.1% chance to 4HKO") that the player over-trusted.
+49. `[player]` **Sonnet's judgement cost the run**: it walked for a heal at 3/27 HP with Potions in the bag, twice,
+    then kept switching fresh low-level Pokémon into a foe that out-sped them. The harness gave it no warning
+    (items 41, 43), but a careful player would not have left the spot.
