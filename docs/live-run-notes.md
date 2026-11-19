@@ -385,3 +385,7 @@ Seen working live for the first time on a real run: orders with targets; hits by
 93. `[check, log]` The `catch` event e000985 has `nickname: null` although the `nickname` event e000976 came before
     it (the catch was logged late, after the heal). The cast should still fold them; not looked into.
 94. `[check]` Not seen: a second order aimed at a foe that the first order knocked out (the battle ended on it).
+
+### After tides-04 stretch 3: fixed on `live-fixes`, waiting for a reconnect (D-158)
+Fixed: 83, 84, 86, 88, 89, 90, 91, 92, 93. Still open: 85 (turn counter in memory), 87 and 94 (not seen live).
+None of the fixes has been seen live yet; the Roxanne stretch is the first chance.
