@@ -17,6 +17,7 @@ from pipeline.run.events import EventLog
 from pipeline.run.state import snapshot_from, write_state
 from pipeline.battle.actor import LOST_PATTERNS, ball_caught
 from pipeline.battle.screen import read_screen
+from pipeline.battle.seats import BATTLER, target_name
 from pipeline.state.reader import read_state
 
 DIALOGUE_TOOLS = ("interact", "advance_dialog", "choose", "walk_to", "travel_to", "find_encounter", "heal_at_center")
@@ -535,7 +536,17 @@ class Recorder:
         preview = self._preview if tool in BATTLE_TOOLS else None
         context = {"preview": preview} if preview else {"state": before.summary() if before else None}
         options = []
-        for m in (preview or {}).get("mine") or []:
+        mine = (preview or {}).get("mine") or []
+        if isinstance(mine, dict):          # a double battle: {pos: rows}; the rows of the seats given an order
+            acting = [o.get("pos") for o in (args.get("action") or {}).get("orders") or [] if isinstance(o, dict)]
+            for pos, rows in mine.items():
+                for m in rows if isinstance(rows, list) and (not acting or pos in acting) else []:
+                    if isinstance(m, dict):
+                        options.append({"label": f"{pos}: {m.get('move')}", "numbers": {
+                            t: {k: v[k] for k in NUMBER_KEYS if k in v}
+                            for t, v in (m.get("vs") or {}).items() if isinstance(v, dict)}})
+            mine = []
+        for m in mine:
             if isinstance(m, dict):
                 options.append({"label": m.get("name") or m.get("move"),
                                 "numbers": {k: m[k] for k in NUMBER_KEYS if k in m}})
@@ -574,7 +585,8 @@ class Recorder:
                                          "personalities": out.get("personalities")}, after, ids=ids)
         for key, tools in (("item_event", ("give_item", "take_item", "use_item", "use_repel", "battle_turn")),
                            ("item_events", ("grind",)), ("grind_event", ("grind",)),
-                           ("mart_event", ("buy", "sell")), ("nickname_event", ("nickname",)), ("pc_event", PC_TOOLS)):
+                           ("mart_event", ("buy", "sell")), ("nickname_event", ("nickname",)), ("pc_event", PC_TOOLS),
+                           ("party_event", ("choose_party",))):
             got = out.get(key) if tool in tools else None
             # item_events: grind's candies, each the item_event of its use_item, logged as a direct use_item's is
             for raw in [got] if isinstance(got, dict) else [e for e in got if isinstance(e, dict)] if isinstance(got, list) else []:
@@ -592,6 +604,7 @@ class Recorder:
                                 "preview": self._preview, "text": out.get("hint") or out.get("text"),
                                 "status": out.get("status"), "reason": out.get("reason"), "active": out.get("active"),
                                 "hits": hits}
+                       | ({"actives": out["actives"]} if out.get("actives") else {})
                        | ({"retried": True} if out.get("retried") else {})
                        | ({"preview_after": out["state_summary"]} if out.get("reason") == "turn"
                           and isinstance(out.get("state_summary"), dict) else {}), after, ids=ids)
@@ -611,7 +624,7 @@ class Recorder:
                         data["unknown"] = ["personality"]
                 self._emit(t, data, after, ids=ids,
                            **({"shot": True, "milestone": "evolution"} if t == "evolution" else {}))
-            elif t in ("ko", "faint", "faint_unknown"):
+            elif t in ("ko", "faint", "faint_unknown", "partner_faint"):
                 self._emit(t, self._shot_data(args, ev), after, shot=True, milestone=t, ids=ids)
             elif t == "battle_end":
                 self._ensure_battle(tool, out, before, after, ids, force=True)
@@ -620,7 +633,9 @@ class Recorder:
                 self._preview = None
         if tool in BATTLE_TOOLS and out.get("reason") == "turn" and isinstance(out.get("state_summary"), dict):
             self._preview = out["state_summary"]
-        if before is not None and after is not None:
+        # beside a partner the game rearranges the party itself: not a change of ours (plan's call)
+        partner = "partner" in (getattr(before, "battle_format", None), getattr(after, "battle_format", None))
+        if before is not None and after is not None and not partner:
             shed = getattr(self.engine, "shed", frozenset())
             b, a = _party_ids(before, shed), _party_ids(after, shed)
             if b != a:
@@ -652,8 +667,15 @@ class Recorder:
         agent's own reason (args["reason"], not the tool's status reason)."""
         hit = ev.get("hit") or {}
         move = (hit.get("move") or "").casefold()
-        row = next((r for r in (self._preview or {}).get("mine") or []
+        mine = (self._preview or {}).get("mine") or []
+        dbl = isinstance(mine, dict)        # a double battle: the attacking seat's rows, then the numbers on the target
+        rows = (mine.get(hit.get("attacker_pos")) or []) if dbl else mine
+        row = next((r for r in rows
                     if isinstance(r, dict) and move and str(r.get("name") or r.get("move") or "").casefold() == move), None)
+        if dbl and row is not None:
+            ap, tp = hit.get("attacker_pos"), hit.get("target_pos")
+            row = (row.get("vs") or {}).get(target_name(BATTLER[tp], BATTLER[ap])) \
+                if tp in BATTLER and ap in BATTLER else None
         sd = self._battle_data or {}
         out = {**{k: v for k, v in ev.items() if k != "type"}, "battle_kind": sd.get("kind"),
                "trainer": sd.get("trainer"), "prediction": row, "reason": args.get("reason")}
@@ -760,6 +782,10 @@ class Recorder:
                      if hasattr(m, "species")] or enemy
         bkind, trainer = self._battle_kind(out)
         data = {"kind": bkind, "opponent": enemy, "party": party}
+        fmt = next((f for s in (after, before) if (f := getattr(s, "battle_format", None)) in ("double", "partner")),
+                   None)
+        if fmt:                             # absent in a single battle (spec issue 1)
+            data["format"] = fmt
         if before is not None and not party_whole(before):
             data["party_unreadable"] = True
         if trainer:

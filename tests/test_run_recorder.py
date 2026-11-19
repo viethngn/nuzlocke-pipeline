@@ -467,3 +467,72 @@ def test_grind_candies_are_logged_as_the_item_used_of_a_direct_use_item(tmp_path
     used = [e["data"] for e in events(d) if e["type"] == "item_used"]
     assert used == [{k: v for k, v in ev.items() if k != "type"}] * 3
     assert types(d).index("grind_session") > max(i for i, t in enumerate(types(d)) if t == "item_used")
+
+
+# -- double battles (Task 13) ---------------------------------------------------------------------------------------
+ORDERS = {"orders": [{"pos": "left", "move": 0, "target": "foe_left"}, {"pos": "right", "move": 1, "target": "foe_right"}]}
+
+
+def dst(mode="battle", fmt="double", **kw):
+    return NS(**{**vars(st(mode, **kw)), "battle_format": fmt})
+
+
+def test_turn_carries_orders_and_actives(tmp_path):
+    rec, d = make(tmp_path, [dst()] * 4)
+    rec.around("battle_turn", {"action": ORDERS}, lambda: {"status": "done", "reason": "turn", "format": "double",
+                                                          "active": 1, "actives": {"left": 1, "right": 2}})
+    turn = next(e for e in events(d) if e["type"] == "turn")
+    assert turn["data"]["action"] == ORDERS and turn["data"]["actives"] == {"left": 1, "right": 2}
+    assert turn["data"]["active"] == 1
+
+
+def test_no_party_change_in_partner_battle(tmp_path):
+    rec, d = make(tmp_path, [dst(fmt="partner", party=[mon(1), mon(2)]),
+                             dst(fmt="partner", party=[mon(1), mon(7), mon(8), mon(2)])])
+    rec.around("battle_turn", {"action": {"advance": True}}, lambda: {"status": "done", "reason": "turn"})
+    assert "party_change" not in types(d)
+
+
+def test_battle_start_has_format(tmp_path):
+    rec, d = make(tmp_path, [st(), dst(enemy=[mon(9, 261)])])
+    rec.around("walk_to", {}, lambda: {"status": "interrupted", "reason": "battle", "hint": "battle started: x"})
+    assert next(e for e in events(d) if e["type"] == "battle_start")["data"]["format"] == "double"
+    rec2, d2 = make(tmp_path / "s", [st(), st("battle", enemy=[mon(9, 261)])])
+    rec2.around("walk_to", {}, lambda: {"status": "interrupted", "reason": "battle", "hint": "battle started: x"})
+    assert "format" not in next(e for e in events(d2) if e["type"] == "battle_start")["data"]   # singles unchanged
+
+
+def test_double_shot_data_and_decision_read_the_seat_rows(tmp_path):
+    rec, d = make(tmp_path, [dst()] * 4)
+    rec._preview = {"format": "double", "mine": {
+        "left": [{"move": "Ember", "vs": {"foe_left": {"minPct": 40, "maxPct": 50}, "foe_right": {"minPct": 90}}}],
+        "right": [{"move": "Ember", "vs": {"foe_left": {"minPct": 1}}}]}}
+    hit = {"move": "Ember", "attacker_pos": "left", "target_pos": "foe_right", "source": "move"}
+    assert rec._shot_data({}, {"type": "ko", "hit": hit})["prediction"] == {"minPct": 90}
+    rec.around("battle_turn", {"action": {"orders": ORDERS["orders"][:1]}, "reason": "burn it"},
+               lambda: {"status": "done", "reason": "turn"})
+    dec = next(e for e in events(d) if e["type"] == "decision")
+    assert dec["data"]["options"] == [{"label": "left: Ember", "numbers": {"foe_left": {"minPct": 40, "maxPct": 50},
+                                                                           "foe_right": {"minPct": 90}}}]
+
+
+def test_partner_faint_logged_like_a_faint(tmp_path):
+    rec, d = make(tmp_path, [dst(fmt="partner")] * 4)
+    rec.around("battle_turn", {"action": {"advance": True}}, lambda: {
+        "status": "done", "reason": "turn", "new_events": [{"type": "partner_faint", "personality": 5, "pos": "right",
+                                                            "hit": {}, "target": {}, "turn": 1}]})
+    pf = next(e for e in events(d) if e["type"] == "partner_faint")
+    assert pf["shot"] and pf["data"]["pos"] == "right"
+
+
+def test_engine_death_from_double_faint(tmp_path):
+    rec, d = _with_engine(tmp_path, [dst(party=[mon(1), mon(2, hp=0)])] * 6)
+    faint = {"type": "faint", "personality": 2, "pos": "right", "target": {"personality": 2, "species_id": 280},
+             "hit": {"move": "Tackle", "source": "move", "attacker_pos": "foe_left", "target_pos": "right"},
+             "attacker": {"personality": 9}, "turn": 1}
+    rec.around("battle_turn", {"action": ORDERS}, lambda: {"status": "done", "reason": "turn", "new_events": [faint]})
+    ev = events(d)
+    f = next(e for e in ev if e["type"] == "faint")
+    death = next(e for e in ev if e["type"] == "death")
+    assert death["data"]["personality"] == 2 and death["data"]["cause_event"] == f["id"]
+    assert not any(e["type"] == "death" and e["data"]["personality"] == 1 for e in ev)

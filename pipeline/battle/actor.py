@@ -27,10 +27,11 @@ from pipeline.battle.conditions import ConditionsTracker, status2_confirmed
 from pipeline.battle.doubles import DoublesMixin
 from pipeline.battle.field import FieldTracker
 from pipeline.battle.hits import HitTracker
+from pipeline.battle.hits_doubles import FieldHitTracker, snap_row
 from pipeline.battle.learn import LearnMixin, learn_discovered
 from pipeline.battle.preview import battle_preview, evolution_packet, move_learn_packet
 from pipeline.battle.screen import STABLE_FRAMES, Screen, flat, prompt_kind, read_screen, stable_overworld
-from pipeline.battle.seats import PARTNER_BATTLES_SUPPORTED
+from pipeline.battle.seats import PARTNER_BATTLES_SUPPORTED, POSITIONS, seat, you_battlers
 from pipeline.battle.state import NATURES, read_battle
 from pipeline.battle.switch import SwitchMixin
 from pipeline.battle.use_item import ItemMixin
@@ -125,6 +126,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._evo: dict | None = None
         self._battle_lines: list[str] = []      # this battle's text across calls (reset where conditions reset)
         self.hits = HitTracker(self._hit_snap)
+        self.field_hits = FieldHitTracker(self._field_snap)   # double and partner battles
         self._pending_learn: dict | None = None
         self._learn_ctx: dict | None = None
         self._turn_open = False                  # a move/run/switch/ball was committed and its turn not yet counted
@@ -199,17 +201,39 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                     "item": m.item, "ability": m.ability or None}
                 for k, m in (("you", st.player), ("foe", st.foe))}
 
+    def _field_snap(self) -> dict | None:
+        """{pos: snap row + battler + seat, or None when empty} for the field hit tracker; None when unreadable."""
+        try:
+            fs = self._field()
+        except Exception:  # noqa: BLE001 - hit records degrade to nulls + unknown
+            return None
+        if fs is None:
+            return None
+        return {POSITIONS[b]: snap_row(m, b, seat(b, fs.format)) if m is not None else None
+                for b, m in enumerate(fs.battlers)}
+
+    def _doubles(self) -> bool:
+        return self._format in ("double", "partner")
+
     # -- results ------------------------------------------------------------------------------
     def _res(self, call: Call, status: str, reason: str, summary: dict, hint: str | None = None, **extra) -> dict:
         played = status != "failed" or reason == "bridge_error" or call.text_after_move   # text paged: the turn's own hits
-        hits = self.hits.take_hits() if played else []   # else they ride on the next call
-        snap = self._hit_snap() if played and reason != "bridge_error" else None
+        dbl = self._doubles()
+        hits = (self.field_hits if dbl else self.hits).take_hits() if played else []   # else they ride on the next call
+        snap = self._hit_snap() if played and reason != "bridge_error" and not dbl else None
         out = {"status": status, "goal": call.goal, "reason": reason, "steps": call.steps,
                "state_summary": summary, "new_events": list(call.events) + ([{"type": "hits", "hits": hits}] if hits else [])}
         if hint:
             out["hint"] = hint
         if snap and (snap.get("you") or {}).get("personality") is not None:
             out["active"] = snap["you"]["personality"]   # who is out now (cast: first battle)
+        if dbl and played and reason != "bridge_error":
+            # gBattleMons directly: read_field reads nothing while the party menu is open
+            actives = {POSITIONS[b]: p for b in you_battlers(self._format) if (p := self._active_personality(b))}
+            if actives:
+                out["actives"] = actives
+            if "left" in actives:
+                out["active"] = actives["left"]
         if call.move_retries:
             out["retried"] = True                    # a dropped move press was pressed once more
         if call.transient:
@@ -746,8 +770,12 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._last_page = raw
         self.conditions.feed(raw)
         self._queue_discovery(raw)
-        self.hits.turn = self.conditions.turn
-        call.events += self.hits.feed(raw, self._hit_snap())
+        if self._doubles():
+            self.field_hits.turn = self.conditions.turn
+            call.events += self.field_hits.feed(raw, self._field_snap())
+        else:
+            self.hits.turn = self.conditions.turn
+            call.events += self.hits.feed(raw, self._hit_snap())
         call.lines.append(raw)
         self._battle_lines.append(raw)
         t = raw.lower()
@@ -1005,6 +1033,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self.conditions.reset()
         self._battle_lines = []
         self.hits.reset()
+        self.field_hits.reset()
+        self._format = None
         self._snap_before = None
         self._evo = self._pending_learn = self._learn_ctx = None
         self._turn_open = False

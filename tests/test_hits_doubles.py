@@ -1,0 +1,112 @@
+"""FieldHitTracker: hits and faints by position and HP change (plan Review Focus 4)."""
+from pipeline.battle.hits_doubles import FieldHitTracker, position_of
+
+SEAT = {"left": "you", "right": "you", "foe_left": "foe", "foe_right": "foe"}
+BATTLER = {"left": 0, "foe_left": 1, "right": 2, "foe_right": 3}
+
+
+def mon(pos, nick, hp, pers, species=None, seat=None):
+    return {"personality": pers, "species": species or nick, "species_id": 1, "nickname": nick, "level": 5, "hp": hp,
+            "max_hp": 20, "status": None, "stages": None, "item": None, "ability": None, "battler": BATTLER[pos],
+            "seat": seat or SEAT[pos]}
+
+
+def field(left=20, right=20, fl=20, fr=20, *, names=("GALE", "KNOT", "LOTAD", "LOTAD"), right_seat=None):
+    return {"left": mon("left", names[0], left, 0xA0), "right": mon("right", names[1], right, 0xA2, seat=right_seat),
+            "foe_left": mon("foe_left", names[2], fl, 0xB0), "foe_right": mon("foe_right", names[3], fr, 0xB2)}
+
+
+def run(pages, settled=None):
+    t = FieldHitTracker(lambda: settled)
+    ev = []
+    for text, s in pages:
+        ev += t.feed(text, s)
+    return ev, t.take_hits()
+
+
+def test_hit_by_position():
+    s = field(names=("GALE", "KNOT", "WURMPLE", "ZUBAT"))
+    _, hits = run([("GALE used Tackle!", s), ("KNOT used Ember!", field(fr=12, names=("GALE", "KNOT", "WURMPLE", "ZUBAT")))],
+                  settled=field(fl=15, fr=12, names=("GALE", "KNOT", "WURMPLE", "ZUBAT")))
+    assert [(h["attacker_pos"], h["target_pos"], h["damage"]) for h in hits] == [("left", "foe_right", 8),
+                                                                               ("right", "foe_left", 5)]
+    assert hits[0]["target"] == "ZUBAT" and hits[0]["side"] == "you" and hits[0]["unknown"] == []
+
+
+def test_spread_one_hit_per_target():
+    _, hits = run([("The opposing LOTAD used Surf!", field()), ("It's super effective!", field(left=8, right=14, fr=17))],
+                  settled=field(left=8, right=14, fr=17))
+    # the attacker is not named apart (two LOTAD at full HP): every other battler that lost HP is a target
+    assert {h["target_pos"]: h["damage"] for h in hits} == {"left": 12, "right": 6, "foe_right": 3}
+    assert all(h["move"] == "Surf" and h["effectiveness"] == "super" for h in hits)
+
+
+def test_same_species_foes():
+    ev, hits = run([("GALE used Tackle!", field()), ("The opposing LOTAD fainted!", field(fr=0))])
+    assert hits[0]["target_pos"] == "foe_right" and hits[0]["damage"] == 20
+    assert ev[0]["type"] == "ko" and ev[0]["pos"] == "foe_right" and ev[0]["personality"] == 0xB2
+    assert ev[0]["hit"]["move"] == "Tackle" and ev[0]["attacker"]["personality"] == 0xA0
+    # both at 0 (Earthquake): each faint page names one, never the same one twice
+    ev, _ = run([("KNOT used Earthquake!", field()), ("The opposing LOTAD fainted!", field(left=10, fl=0, fr=0)),
+                 ("The opposing LOTAD fainted!", field(left=10, fl=0, fr=0))])
+    assert ev[0]["personality"] is None and "personality" in ev[0]["unknown"]      # a tie: not guessed
+    assert ev[0]["type"] == "ko"
+
+
+def test_our_same_species_faint_personality():
+    names = ("LOTAD", "LOTAD", "ZUBAT", "WURMPLE")
+    ev, hits = run([("The opposing ZUBAT used Wing Attack!", field(names=names)),
+                    ("LOTAD fainted!", field(right=0, names=names))])
+    assert ev[0]["type"] == "faint" and ev[0]["pos"] == "right" and ev[0]["personality"] == 0xA2
+    assert ev[0]["target"]["personality"] == 0xA2 and ev[0]["hit"]["move"] == "Wing Attack"
+    assert ev[0]["attacker"]["personality"] == 0xB0 and hits[0]["target_pos"] == "right"
+
+
+def test_retarget_logged_as_actual_target():
+    names = ("GALE", "KNOT", "ZUBAT", "WURMPLE")
+    _, hits = run([("GALE used Tackle!", field(fl=0, names=names))], settled=field(fl=0, fr=11, names=names))
+    assert len(hits) == 1 and hits[0]["target_pos"] == "foe_right" and hits[0]["damage"] == 9
+    assert hits[0]["target"] == "WURMPLE"
+
+
+def test_partner_faint_not_a_faint():
+    ev, _ = run([("The opposing LOTAD used Tackle!", field(right_seat="partner")),
+                 ("KNOT fainted!", field(right=0, right_seat="partner"))])
+    assert ev[0]["type"] == "partner_faint" and ev[0]["personality"] == 0xA2
+
+
+def test_miss_names_the_target_or_says_unknown():
+    names = ("GALE", "KNOT", "ZUBAT", "WURMPLE")
+    _, hits = run([("GALE used Tackle!", field(names=names)), ("The opposing WURMPLE avoided the attack!", field(names=names)),
+                   ("KNOT used Growl!", field(names=names))], settled=field(names=names))
+    assert hits[0]["target_pos"] == "foe_right" and hits[0]["damage"] == 0 and hits[0]["missed"]
+    assert hits[1]["target_pos"] is None and "target" in hits[1]["unknown"]
+
+
+def test_faint_in_the_next_call_keeps_the_move():
+    t = FieldHitTracker(lambda: field(fr=0))
+    t.feed("GALE used Tackle!", field())
+    first = t.take_hits()
+    ev = t.feed("The opposing LOTAD fainted!", field(fr=0))
+    assert first[0]["target_pos"] == "foe_right" and ev[0]["hit"]["move"] == "Tackle" and ev[0]["pos"] == "foe_right"
+    assert t.take_hits() == []                       # the hit already handed out is not reported twice
+
+
+def test_position_of_prefix_and_tie():
+    s = field()
+    assert position_of("The opposing LOTAD", s, "foe") is None
+    assert position_of("The opposing LOTAD", field(fl=0), "foe") == "foe_right"
+    assert position_of("The opposing LOTAD", field(fl=0), "foe", fainted=True) == "foe_left"
+    assert position_of("KNOT", s, "you") == "right"
+
+
+def test_double_turn_feeds_the_field_tracker():
+    """The actor: a double battle's pages go to field_hits; the result carries actives; singles keep `hits`."""
+    from tests.test_doubles_turn import TACKLE_L, TACKLE_R, mk, nodes
+    f, a = mk(nodes())
+    r = a.battle_turn({"orders": [TACKLE_L, TACKLE_R]})
+    hits = next(e["hits"] for e in r["new_events"] if e["type"] == "hits")
+    assert {h["attacker_pos"] for h in hits} == {"left", "right"} and all("target_pos" in h for h in hits)
+    assert r["actives"] == {"left": 0xA0, "right": 0xA2} and r["active"] == 0xA0
+    a._reset_battle()
+    assert a._format is None
