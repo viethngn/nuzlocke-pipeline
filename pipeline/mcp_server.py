@@ -671,7 +671,7 @@ def user_answer(qid: str, answer: str) -> dict:
 
 @mcp.tool()
 def help(topic: str | None = None) -> dict:
-    """[look] The playing guide: tools by group (look, act, speak) and the habits. With `topic` (items, team, pc, nicknames, encounters, bosses, rules) it says which tool answers what. Read-only, not recorded."""
+    """[look] The playing guide: tools by group (look, act, speak) and the habits. With `topic` (items, team, pc, nicknames, encounters, bosses, rules) it says which tool answers what; `rules` adds `briefing`: how this run's Nuzlocke rules work and how to play them, read from the active run's rules.yaml on every call (the defaults when no run is active). Read-only, not recorded."""
     out = help_info(topic)
     if topic == "nicknames" and "error" not in out:
         out = {**out, "theme": _theme() or "none set: pick a name that suits the Pokemon", "unique": "no two Pokemon in a run share a name"}

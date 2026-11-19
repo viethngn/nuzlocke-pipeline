@@ -234,6 +234,14 @@ read keeps its previous value and never adds an error to a tool result.
 `help("items")`, `help("team")`, `help("pc")`, `help("encounters")`, `help("bosses")`, `help("rules")` say which tool
 answers what. `tests/test_guide.py` fails if a tool is missing from the guide.
 
+**The default briefing.** The playing agent's standard Nuzlocke instructions come from the pipeline: the server
+`instructions` open with "How this Nuzlocke run works and how to play it" (permadeath and `bury`, the one encounter per
+area with `count_from`, dupes, shiny and gift clauses, nicknames and the theme, the level cap, banned items, repels,
+battle style, white-out, cheats, and which refusals are rules), worded from the active run's `rules.yaml` (the template's
+defaults when no run is active), and `help("rules")` returns the same `briefing` recomputed on every call (the
+instructions are fixed when the server starts, so they tell the agent to call it first). An operator's prompt only needs
+the goal.
+
 **Doctor.** `uv run nuz doctor <rom-id> [--json]` lists, per MCP tool, the profile symbols, layouts, signatures and tables
 it needs, which are missing or unverified, and the `nuz discover <rom-id> --only <step>` that fixes each and the game moment
 to run it at. It always exits 0. `bag` and `storage` are pure RAM reads and `field_menus` drives itself, so all three run in the default `nuz discover`.

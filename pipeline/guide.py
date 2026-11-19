@@ -70,14 +70,11 @@ HABITS: list[str] = [
     "Use `travel_to` for any trip longer than one map; use `walk_to` inside a map.",
     "Pass `reason` on act tools (`travel_to`, `walk_to`, `find_encounter`, `heal_at_center`, `fish`, `party_order`, `give_item`, `take_item`, `use_item`, `use_repel`, `pc_deposit`, `pc_withdraw`, `pc_move`, `bury`, `bench`, `unbench`, `nickname`, `buy`, `sell`, `grind`, `interact`, `choose`, `battle_turn`, `catch`, `learn_move`) for real decisions.",
     "Call `heal_at_center` when the team is hurt, before a gym or a long route; never walk on with a fainting-low team.",
-    "Heal with `use_item` (a Potion on a hurt Pokemon) instead of walking to a Center when it is cheaper; a fainted Pokemon is dead: never revive it.",
+    "Heal with `use_item` (a Potion on a hurt Pokemon) instead of walking to a Center when it is cheaper.",
     "Set your lead with `party_order` before a boss or a risky route; check `team` after.",
     "Use `find_encounter` to look for the area's first encounter; pass purpose=\"grind\" only to train on a used area.",
-    "Heal and carry Poké Balls before taking an area's first encounter (`heal_at_center`, `buy`): running, a KO or a flee spends it, and a walk-in wild battle on an unused area is that area's encounter too.",
-    "`bury` a Pokemon the moment it dies (it goes in the graveyard box and never comes back); `bench` one that is over the level cap and `unbench` it when the cap rises.",
-    "Every catch and gift gets a unique nickname: answer yes to the game's nickname prompt (`answer_prompt`), then call `nickname`; follow the run's naming theme (`help(\"nicknames\")`).",
     "Shop with `buy` and `sell` at a Mart: the clerk's real list is the truth (it grows with badges); `item_info` has prices and `find_item` says where an item is sold.",
-    "Use `grind` to train up to the level cap on a used area (it stops for low HP, trainers and the cap); heal when it says low_hp.",
+    "`grind` stops for low HP, trainers and the cap; heal when it says low_hp.",
     "Use `narrate` at story moments: plans, reactions, deaths, wins.",
     "When stuck (a puzzle, a rules doubt, a result with a watchdog block), call `ask_user`, stop pressing buttons, ask the user in chat, then `user_answer` with the reply.",
     "Never use `press_buttons` when a goal tool exists.",
@@ -137,8 +134,101 @@ def all_tools() -> set[str]:
     return {t for g in GROUPS.values() for t in g}
 
 
+def _active_rules() -> tuple[dict | None, str]:
+    """(the active run's rules.yaml, label); (None, "default rules; ...") without a run or when it cannot be read."""
+    import yaml
+
+    from pipeline.run.context import active_run
+
+    run = active_run()
+    if run is None:
+        return None, "default rules; no active run"
+    try:
+        return yaml.safe_load((run.dir / "rules.yaml").read_text()) or {}, f"run {run.rom_id}/{run.run_id}"
+    except Exception:  # noqa: BLE001 - unreadable rules: the briefing falls back to the defaults and says so
+        return None, f"default rules; the rules.yaml of run {run.rom_id}/{run.run_id} could not be read"
+
+
+def rules_briefing(data: dict | None = None, label: str | None = None) -> list[str]:
+    """How this Nuzlocke run works and how to play it, worded from the rules (rules.yaml over the template's defaults).
+    No `data`: the active run's rules, or the defaults when there is none."""
+    import yaml
+
+    from pipeline.nuzlocke.rules import TEMPLATE, Rules, _merge
+
+    if data is None and label is None:
+        data, label = _active_rules()
+    d = _merge(yaml.safe_load(TEMPLATE.read_text()) or {}, data or {})
+    r = Rules.from_dict(d)
+    gy = r.graveyard_box
+    gy = "the last PC box" if gy == "last" else f"box {gy}" if isinstance(gy, int) else f"the box {gy!r}"
+    out = [f"How this Nuzlocke run works and how to play it ({label or 'this run'}; help(\"rules\") is always current):",
+           f"- A Pokemon that faints is dead: never revived, healed or used again. `bury` it at once (it goes to {gy}).",
+           "- " + ("Losing a battle or a white-out (every Pokemon fainted) ends the run."
+                   if r.whiteout == "run_ends" else
+                   f"A white-out does not end the run ({r.whiteout}), but every fainted Pokemon stays dead.")]
+    if r.first_per_area:
+        out.append("- " + ("Encounters count only once you have received Poke Balls: wild battles before that are free "
+                           "(results say not_counted)." if r.count_from == "first_balls" else
+                           "Encounters count from the very first wild battle, Poke Balls or not."))
+        out.append("- Then the first wild battle in an area is that area's one chance, whether you looked for it or walked "
+                   "into it: if it faints, flees or you run, the area is spent"
+                   + (" (land, water and each rod are separate chances)." if r.separate_fishing_surf
+                      else " (one chance per area, whatever the method: grass, cave, surf or rod)."))
+        out.append("- So before entering an unused area's grass, cave or water: be healed and carry Poke Balls. In that "
+                   "battle weaken it without a KO (`battle_preview` shows damage ranges: never use a move whose range can "
+                   "KO it), then `catch`.")
+        out.append("- `find_encounter` stops with encounter_at_risk on an unused area (no balls, a hurt lead or one "
+                   "Pokemon left): fix it, or call again with confirm=True. `grind` works only on used areas.")
+        if r.dupes_clause:
+            out.append("- Dupes clause: a Pokemon whose family you already caught does not use the area; keep looking "
+                       "(`area_info` lists dupes).")
+        out.append("- " + ("Static and gift Pokemon use the area's encounter too." if r.static_and_gift_count
+                           else "Static and gift Pokemon are free: they do not use the area."))
+    else:
+        out.append("- No one-per-area limit: any wild Pokemon may be caught.")
+    if r.shiny_clause:
+        out.append("- Shiny clause: a shiny can always be caught and does not use the area.")
+    if r.nicknames_required or r.nicknames_unique:
+        theme = (d.get("nicknames") or {}).get("theme")
+        out.append("- " + " ".join(filter(None, [
+            "Every catch and gift gets a nickname: answer yes at the prompt (`answer_prompt`), then `nickname`."
+            if r.nicknames_required else None,
+            "No two Pokemon in the run share a name (the fallen included)." if r.nicknames_unique else None,
+            f"Naming theme: {str(theme).strip()}" if theme else "No naming theme: pick a name that suits the Pokemon."])))
+    cap = d.get("level_cap") or {}
+    if r.level_cap_enabled:
+        src = cap.get("source")
+        src = ("the next gym leader's highest level, then the Elite Four's and the Champion's"
+               if src == "next_gym_leader_highest" else str(src))
+        out.append(f"- Level cap: {src} (`next_boss` shows it)."
+                   + (" A Pokemon over the cap is benched (`bench`; `unbench` when the cap rises)." if r.over_cap == "bench"
+                      else f" Over the cap: {r.over_cap}.")
+                   + (" `grind` and Rare Candy stop at the cap." if r.grinding == "up_to_cap" else ""))
+    else:
+        out.append("- No level cap.")
+    if r.banned_items:
+        out.append(f"- Banned items (never use, give or buy): {', '.join(map(str, d.get('banned_items')))}.")
+    if r.repel_manipulation == "forbidden":
+        out.append("- Repels are forbidden.")
+    battle = d.get("battle") or {}
+    if battle.get("style") == "set":
+        out.append("- Battle style Set: no free switch when a foe faints (the game option).")
+    if battle.get("items_allowed") is False:
+        out.append("- No items in battle.")
+    if d.get("cheats_and_codes") == "forbidden":
+        out.append("- No cheats or codes.")
+    out.append("- The tools refuse what breaks a rule (rule_blocked, not_counted, encounter_at_risk, cap_unknown): a refusal "
+               "is the rule working, not a bug; never work around it with `press_buttons`. The rest is your judgement: "
+               "when to take an encounter, how to weaken, when to heal; `ask_user` on a rules doubt.")
+    return out
+
+
 def instructions() -> str:
-    lines = ["Nuzlocke playing guide. Tools by group (each docstring starts with its group in brackets):"]
+    """Built when the server starts: its rules briefing is the run of that moment (help("rules") is computed per call)."""
+    lines = ["Nuzlocke playing guide. FIRST call help(\"rules\"): the rules of the active run and how to play them.\n"]
+    lines += rules_briefing()
+    lines.append("\nTools by group (each docstring starts with its group in brackets):")
     for g, tools in GROUPS.items():
         lines.append(f"\n[{g}]")
         lines += [f"- {t}: {d}" for t, d in tools.items()]
@@ -154,4 +244,4 @@ def help_info(topic: str | None = None) -> dict:
     t = TOPICS.get(topic)
     if t is None:
         return {"error": f"unknown topic {topic!r}", "topics": sorted(TOPICS)}
-    return {"topic": topic, **t}
+    return {"topic": topic, **t, **({"briefing": rules_briefing()} if topic == "rules" else {})}
