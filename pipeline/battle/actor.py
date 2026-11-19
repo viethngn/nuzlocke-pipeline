@@ -7,7 +7,8 @@ nickname) is permanent, so every loop iteration re-reads the screen first and pr
 cannot identify (D-058). `learn_move` lives in `learn.py`, `catch` in `catch.py`; they share this loop.
 
 Rules this module keeps:
-  * B is never pressed except as the explicit evolution `cancel` (and the No of a learn prompt).
+  * B is never pressed except as the explicit evolution `cancel`, the No of a learn prompt, and the open move
+    menu's own back to the action menu (the phase is read back after it).
   * `ended` needs a stable overworld (30 frames, R9) and nothing is pressed after it (D-057).
   * Unknown callback2 -> `interrupted/unknown_screen` with `observed_callback2`, no press.
 """
@@ -89,7 +90,7 @@ class Call:
     transient: list = field(default_factory=list)   # every distinct unknown callback2 seen
     move_slot: int | None = None   # the move whose A was pressed (a dropped press is retried once)
     move_retries: int = 0
-    text_after_move: bool = False  # battle text was paged after the move's A: the move was taken, never re-press
+    text_after_move: bool = False  # battle text was paged by A in this call (after the move's A): never re-press it
 
 
 def _no_pp_left(st) -> bool:
@@ -185,8 +186,9 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
 
     # -- results ------------------------------------------------------------------------------
     def _res(self, call: Call, status: str, reason: str, summary: dict, hint: str | None = None, **extra) -> dict:
-        hits = self.hits.take_hits() if status != "failed" or reason == "bridge_error" else []   # else they ride on the next call
-        snap = self._hit_snap() if status != "failed" else None
+        played = status != "failed" or reason == "bridge_error" or call.text_after_move   # text paged: the turn's own hits
+        hits = self.hits.take_hits() if played else []   # else they ride on the next call
+        snap = self._hit_snap() if played and reason != "bridge_error" else None
         out = {"status": status, "goal": call.goal, "reason": reason, "steps": call.steps,
                "state_summary": summary, "new_events": list(call.events) + ([{"type": "hits", "hits": hits}] if hits else [])}
         if hint:
@@ -316,7 +318,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
             return self._advance(call, scr)
         if scr.mode == "party_menu" and list(action) == ["switch"]:
             return self._switch_at_menu(call, action["switch"], scr)
-        if scr.mode != "battle" or scr.phase != "action_menu":
+        at_moves = scr.mode == "battle" and scr.phase == "move_menu"
+        if (scr.mode != "battle" or scr.phase != "action_menu") and not at_moves:
             hint = f"battle_turn needs the action menu (screen: {scr.mode}/{scr.phase})"
             if scr.mode == "battle" and scr.phase == "busy":
                 hint += "; call battle_turn({'advance': true}) first"
@@ -327,6 +330,12 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
         bad = self._check_action(action, st, scr)
         if bad:
             return self._res(call, "failed", bad[0], self._basic(st, scr), bad[1])
+        if at_moves and ("move" not in action or _no_pp_left(st)):   # the move menu is open: back out first
+            scr = self._back_to_actions(call)
+            if scr is None:
+                return self._res(call, "failed", "menu_desync", self._basic(st, self._screen()),
+                                 "B on the open move menu did not bring back the action menu; nothing further was pressed")
+            at_moves = False
         if "switch" in action:
             miss = self._switch_missing()
             if miss:
@@ -342,7 +351,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
                 self._tap(call, "A")
                 call.expect_leave = True
         elif "move" in action:
-            err = self._press_move(call, action["move"], st)
+            err = self._press_move(call, action["move"], st, at_moves)
         else:
             err = self._grid_to(call, "action", 3, {0, 1, 2, 3})
             if err is None:
@@ -524,14 +533,15 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
     def _mon_by_pers(self, pers: int):
         return next((m for m in self._party() if m is not None and m.personality == pers), None)
 
-    def _press_move(self, call: Call, slot: int, st):
-        err = self._grid_to(call, "action", 0, {0, 1, 2, 3})
-        if err:
-            return err
-        self._tap(call, "A")
-        s = self._await(call, lambda s: s.mode == "battle" and s.phase == "move_menu")
-        if s is None:
-            return "menu_desync", "the move menu did not open after A on FIGHT; nothing further was pressed"
+    def _press_move(self, call: Call, slot: int, st, at_moves: bool = False):
+        if not at_moves:
+            err = self._grid_to(call, "action", 0, {0, 1, 2, 3})
+            if err:
+                return err
+            self._tap(call, "A")
+            s = self._await(call, lambda s: s.mode == "battle" and s.phase == "move_menu")
+            if s is None:
+                return "menu_desync", "the move menu did not open after A on FIGHT; nothing further was pressed"
         err = self._grid_to(call, "move", slot, set(range(len(st.player.moves))))
         if err:
             return err
@@ -539,6 +549,11 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
         call.expect_leave = True
         call.move_slot = slot
         return None
+
+    def _back_to_actions(self, call: Call) -> Screen | None:
+        """B on the open move menu (the game's own back), then the action menu read back; None when it is not."""
+        self._tap(call, "B")
+        return self._await(call, lambda s: s.mode == "battle" and s.phase == "action_menu")
 
     def _move_not_taken(self, call: Call, scr: Screen, why: str) -> dict | None:
         """Still (or back) at the move menu after A on a move. A refusal text is reported and never retried; a drop
@@ -548,8 +563,16 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
         if any(p in text for p in MOVE_REFUSALS):
             return self._res(call, "failed", "move_refused", self._basic(None, scr),
                              f"the game refused the move: {' '.join(scr.all_text.split())!r}; nothing was retried")
-        if call.move_slot is None or call.move_retries >= 1 or call.text_after_move or scr.move_cursor != call.move_slot:
-            return self._res(call, "failed", "menu_desync", self._basic(None, scr), why)
+        played = call.text_after_move and (call.move_slot is None or any(" used " in flat(ln) for ln in call.lines))
+        if played:            # the turn played and a stray A on the next FIGHT opened this menu: its B is the back
+            back = self._back_to_actions(call)
+            if back is not None:
+                return self._turn_done(call, back)
+            why = "the turn played (read `hits`), then the move menu was open and B did not bring back the action menu; " \
+                  "nothing further was pressed"
+        if played or call.move_slot is None or call.move_retries >= 1 or call.text_after_move \
+                or scr.move_cursor != call.move_slot:
+            return self._res(call, "failed", "menu_desync", self._basic(self._battle_state(), self._screen()), why)
         call.move_retries += 1
         call.seen_busy, call.leave_polls = False, 0
         self._tap(call, "A")
@@ -610,10 +633,12 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
                 return None
             return self._prompt_stop(call, scr)
         call.seen_busy = True
-        if not raw:
+        # "What will X do?" is printed one controller function before the action menu takes input
+        # (HandleChooseActionAfterDma3): an A there lands on FIGHT and opens the move menu
+        if not raw or raw.lower().startswith("what will"):
             self._wait(call, IDLE_STEP)
             return None
-        call.text_after_move = call.move_slot is not None
+        call.text_after_move = True
         self._tap(call, "A")
         return None
 

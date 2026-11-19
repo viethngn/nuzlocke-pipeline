@@ -599,14 +599,72 @@ def test_back_at_the_move_menu_after_busy_text_is_retried_once():
     assert f.keys().count("A") >= 4 and "B" not in f.keys()     # FIGHT, the move, one retry, then text pages
 
 
-def test_move_menu_after_the_turn_text_is_never_retried():
-    """Live tides-01 e000418: the turn played, then the move menu showed again; one more A played a second turn."""
+def test_move_menu_after_the_turn_text_goes_back_to_the_action_menu():
+    """Live tides-01 e000418 / tides-03 e000209: the turn played, then the next turn's move menu was open (a stray A on
+    FIGHT). Never a second move press: one B (the menu's own back) to the action menu, and the turn is done."""
     n = simple_turn()
     n["t2"] = text("Wild Wurmple used Tackle!", "move")      # a stray A at the next action menu opened FIGHT
     f, a = mk(n)
     r = a.battle_turn({"move": 0})
-    assert r["status"] == "failed" and r["reason"] == "menu_desync" and "retried" not in r, r
-    assert f.keys() == ["A", "A", "A", "A"]                  # FIGHT, the move, two text pages; no second move press
+    assert (r["status"], r["reason"]) == ("done", "turn") and "retried" not in r, r
+    assert f.keys() == ["A", "A", "A", "A", "B"]             # FIGHT, the move, two text pages, back
+    hits = next(e["hits"] for e in r["new_events"] if e["type"] == "hits")
+    assert [h["move"] for h in hits if h["source"] == "move"] == ["Ember", "Tackle"]
+
+
+def test_move_menu_after_the_turn_text_b_not_back_fails_with_the_turns_hits():
+    n = simple_turn()
+    n["t2"] = text("Wild Wurmple used Tackle!", "move")
+    n["move"] = move_menu(lambda f: "t1", nmoves=2, on={"B": None})   # B does nothing
+    f, a = mk(n)
+    r = a.battle_turn({"move": 0})
+    assert (r["status"], r["reason"]) == ("failed", "menu_desync"), r
+    assert f.keys() == ["A", "A", "A", "A", "B"]             # nothing after the one B
+    hits = next(e["hits"] for e in r["new_events"] if e["type"] == "hits")
+    assert [h["move"] for h in hits if h["source"] == "move"] == ["Ember", "Tackle"]
+    assert r["state_summary"]["player"]["hp"] == 18
+
+
+def test_advance_into_a_stray_move_menu_goes_back_to_the_action_menu():
+    n = simple_turn()
+    n["t2"] = text("Wild Wurmple used Tackle!", "move")
+    f, a = mk(n, start="t1")
+    r = a.battle_turn({"advance": True})
+    assert (r["status"], r["reason"]) == ("done", "turn") and f.keys() == ["A", "A", "B"], r
+
+
+def test_no_a_on_the_what_will_page_before_the_action_menu_opens():
+    """The controller prints "What will X do?" one function before the action menu's input handler (expansion
+    PlayerHandleChooseAction -> HandleChooseActionAfterDma3): read as busy text, an A there lands on FIGHT."""
+    n = simple_turn()
+    n["t2"] = text("Wild Wurmple used Tackle!", "prep")
+    n["prep"] = {"text": "What will\nHOTWINGS do?", "auto": (60, "act2")}
+    f, a = mk(n)
+    r = a.battle_turn({"move": 0})
+    assert (r["status"], r["reason"]) == ("done", "turn"), r
+    assert f.keys() == ["A", "A", "A", "A"] and not f.unexpected
+
+
+def test_battle_turn_at_an_open_move_menu_picks_the_move_there():
+    f, a = mk(simple_turn(), start="move")
+    r = a.battle_turn({"move": 1})
+    assert (r["status"], r["reason"]) == ("done", "turn"), r
+    assert f.keys() == ["Right", "A", "A", "A"] and not f.unexpected
+
+
+def test_battle_turn_at_an_open_move_menu_backs_out_for_run():
+    f, a = mk(simple_turn(), start="move")
+    r = a.battle_turn({"run": True})
+    assert r["reason"] == "ran", r
+    assert f.keys()[0] == "B" and "move" not in f.visited[1:] and not f.unexpected
+
+
+def test_battle_turn_at_an_open_move_menu_b_not_back_presses_nothing_more():
+    n = simple_turn()
+    n["move"] = move_menu(lambda f: "t1", nmoves=2, on={"B": None})
+    f, a = mk(n, start="move")
+    r = a.battle_turn({"run": True})
+    assert (r["status"], r["reason"]) == ("failed", "menu_desync") and f.keys() == ["B"], r
 
 
 def test_one_turn_ko_battle_final_turn_keeps_both_hits():
