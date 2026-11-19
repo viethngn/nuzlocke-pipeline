@@ -55,7 +55,8 @@ Routes 101, 102 and 103 are all marked used with nothing caught. 500 events logg
 
 14. `[bug, rules]` **A scripted battle uses up the area's encounter.** The Birch rescue fight (Zigzagoon on Route 101,
     cannot be caught, no balls) was judged `counts: first encounter in the area` (e000192). Route 101 is spent.
-15. `[bug, rules]` **Encounters before the first Poké Balls count.** Route 103's Wingull (e000269) was met while
+15. `[bug, rules; user ruling 2026-11-19: the first encounter counts only after the first Poké Balls are received]`
+    **Encounters before the first Poké Balls count.** Route 103's Wingull (e000269) was met while
     fetching the rival, with no balls in the bag; it spent the area. The usual Nuzlocke rule starts counting once
     the player can catch. Needs the user's ruling, then a rule (`encounters.count_from: first_balls`?).
 16. `[bug, rules]` **Running from the first encounter spends the area** (Route 102 Bellsprout, e000429/e000437).
@@ -65,7 +66,8 @@ Routes 101, 102 and 103 are all marked used with nothing caught. 500 events logg
     `nuz check-log` reports `cast_out_of_step: Tidepool is in state.json's party but not in the cast`.
 18. `[bug]` **`get_state(detail=True)` always fails** in the MCP server ("Error executing tool get_state"): the
     result carries `flags` as raw `bytes`, which cannot be serialised. The player had no detailed view all stretch.
-19. `[bug]` **`travel_to(avoid_grass=True)` walks through grass anyway** when a leg needs it (Route 101 between
+19. `[not a bug: user ruling 2026-11-19]` Avoiding grass is best effort; when the only way is through grass a wild
+    battle is fine and the player decides to fight or run. Original note: **`travel_to(avoid_grass=True)` walks through grass anyway** when a leg needs it (Route 101 between
     Littleroot and Oldale), with no refusal or warning before it starts: three unplanned wild battles, and the
     Route 103 one above.
 20. `[bug]` **Encounter method is `unknown`** for a battle that starts while walking (`travel_to`/`walk_to`):
