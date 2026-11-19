@@ -120,6 +120,26 @@ def test_boss_info(ex):
     assert "error" in bad and bad["did_you_mean"]
 
 
+def test_boss_info_rival_keeps_the_runs_starter_variant(ex):
+    # tides-04: starter Mudkip, the Route 103 rival had Treecko Lv5 (trainer 529, tagged variant starter Mudkip)
+    led = RunLedger.from_events([{"type": "gift", "data": {"species": sid(ex, "Mudkip"), "personality": 1,
+                                                           "why": "starter"}}], families=ex.families(None))
+    assert led.starter == sid(ex, "Mudkip")
+    for name in ("May", "Brendan"):
+        every = L.boss_info(ex, name_or_id=name)              # no run: every variant, as before
+        out = L.boss_info(ex, led, None, Rules(), name_or_id=name)
+        assert out["variants_left_out"] > 0
+        assert len(out["matches"]) + out["variants_left_out"] == len(every["matches"])
+        assert all(m["variant"] in ("yours", "unknown") for m in out["matches"])
+        r103 = [m for m in out["matches"] if "Route 103" in m["maps"]]
+        assert len(r103) == 1 and r103[0]["variant"] == "yours"
+        team = L.boss_info(ex, led, None, Rules(), name_or_id=r103[0]["id"])
+        assert team["variant"] == "yours" and [t["species"] for t in team["team"]] == ["Treecko"]
+    assert L.boss_info(ex, led, None, Rules(), name_or_id="may-535")["variant"] == "not yours (Torchic starter)"
+    assert L.boss_info(ex, led, None, Rules(), name_or_id="may-854")["variant"] == "unknown"
+    assert "variant" not in L.boss_info(ex, name_or_id="may-529")
+
+
 def test_find_item_potion_shop(ex):
     out = L.find_item(ex, name="Potion")
     assert out["shops"] and out["shops"][0]["area_name"]

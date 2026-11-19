@@ -453,32 +453,58 @@ def species_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = N
 
 
 # -- bosses ---------------------------------------------------------------------------------------
-def _boss_view(ex, b, cap_only=False) -> dict:
+def _run_starter(ex, ledger) -> str | None:
+    """The run's starter by name, only when it is one the extracted rival variants are tagged with."""
+    sid = getattr(ledger, "starter", None)
+    name = ex.sname(sid) if sid is not None else None
+    return name if any((b.get("variant") or {}).get("starter") == name for b in ex.bosses) else None
+
+
+def _variant(b, starter) -> str:
+    """A rival fight against the run's starter: its variant tag (trainers.py: the rival's starter line) or unknown."""
+    tag = (b.get("variant") or {}).get("starter")
+    return "unknown" if tag is None else "yours" if tag == starter else f"not yours ({tag} starter)"
+
+
+def _boss_view(ex, b, cap_only=False, starter=None) -> dict:
     mn = _map_names(ex)
     out = {"id": b["id"], "name": b["name"], "class": b.get("class_name"), "kind": b.get("kind"),
            "segment": b.get("segment"), "cap": b.get("cap"),
            "maps": [mn.get(m) or m for m in b.get("maps") or []],
            "team": [{"species": t["species_name"], "level": t["level"], "moves": t.get("move_names"),
                      "item": t.get("item_name"), "ability": t.get("ability_name")} for t in b.get("team") or []]}
+    if starter and b.get("kind") == "rival":
+        out["variant"] = _variant(b, starter)
     return out
 
 
 def boss_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, name_or_id=None) -> dict:
     bosses = ex.bosses
+    starter = _run_starter(ex, ledger)
     by_id = {b["id"]: b for b in bosses}
     if name_or_id in by_id:
-        return _boss_view(ex, by_id[name_or_id])
+        return _boss_view(ex, by_id[name_or_id], starter=starter)
     q = _norm(name_or_id)
     hits = [b for b in bosses if _norm(b["name"]) == q or _norm(b["id"]) == q]
+    left_out = 0
+    if starter and len(hits) > 1:       # a rival's fights for another starter are not this run's: leave them out
+        mine = [b for b in hits if not _variant(b, starter).startswith("not yours")]
+        hits, left_out = mine, len(hits) - len(mine)
+    extra = {"variants_left_out": left_out, "starter": starter} if left_out else {}
     if len(hits) == 1:
-        return _boss_view(ex, hits[0])
+        return {**_boss_view(ex, hits[0], starter=starter), **extra}
     main = [b for b in hits if b.get("segment")]
     if len(hits) > 1 and len(main) == 1:
-        return {**_boss_view(ex, main[0]), "other_ids": [b["id"] for b in hits if b is not main[0]]}
+        return {**_boss_view(ex, main[0], starter=starter), "other_ids": [b["id"] for b in hits if b is not main[0]],
+                **extra}
     if len(hits) > 1:
+        mn = _map_names(ex)
         return {"error": f"{name_or_id!r} matches several bosses; pass an id",
                 "did_you_mean": [b["id"] for b in hits],       # every match: a rival's late fights come last
-                "matches": [{"id": b["id"], "segment": b.get("segment"), "kind": b.get("kind")} for b in hits]}
+                "matches": [{"id": b["id"], "segment": b.get("segment"), "kind": b.get("kind"),
+                             "maps": [mn.get(m) or m for m in b.get("maps") or []],
+                             **({"variant": _variant(b, starter)} if starter and b.get("kind") == "rival" else {})}
+                            for b in hits], **extra}
     ids = {b["id"]: b["name"] for b in bosses}
     pool = list(ids) + [b["name"] for b in bosses]
     return _unknown("boss", name_or_id, difflib.get_close_matches(str(name_or_id).lower(), pool, n=5, cutoff=0.5))
