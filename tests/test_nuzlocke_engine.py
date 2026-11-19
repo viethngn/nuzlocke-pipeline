@@ -256,6 +256,14 @@ def test_starter_given_as_a_scripted_battle_starts_is_a_gift(env):
     assert eng.ledger.party_mons[eng.ledger.key(mudkip)]["via"] == "gift"
 
 
+def test_the_previous_saves_party_on_the_title_screen_is_never_a_gift(env):
+    """tides-02 e000003: before NEW GAME the state still shows the old save's party (mode unknown)."""
+    eng, s = make_engine(env), Sink()
+    old = [mon(3597560236, 1, 9, nick="Hotwings"), mon(3889865419, 2, 2)]
+    eng.after("press_buttons", {}, {}, st("unknown", party=old), st("unknown", party=old), [], s)
+    assert s.of("gift") == [] and s.of("balls_received") == []
+
+
 def test_gift_before_first_balls_does_not_use_the_area(env):
     eng, s = make_engine(env), Sink()
     eng.after("interact", {}, {}, st(party=[]), st(party=[mon(1, 1)]), [], s)       # starter
