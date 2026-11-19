@@ -467,16 +467,68 @@ def test_no_placeholder_power_reaches_calc():
 
 
 def test_preview_row_for_unmodelled_move_says_unknown():
-    MOVES[13] = Move(13, "Counter", 2, PHYS, 1, 100, 20, effect_name="EFFECT_COUNTER")
+    MOVES[13] = Move(13, "Present", NORMAL, PHYS, 1, 90, 15, effect_name="EFFECT_PRESENT")
     calc = FakeCalc()
     try:
         p = battle_preview(state(bmon(1, moves=(13, 1)), bmon(3, moves=(1,), ability="")), T, calc)
     finally:
         del MOVES[13]
     row = p["mine"][0]
-    assert row["damage"] == "unknown" and "minPct" not in row and row["note"]
-    assert all(c[2]["name"] != "Counter" for c in calc.calls)
+    assert row["damage"] == "unknown" and "minPct" not in row and "maxPct" not in row and row["note"]
+    assert all(c[2]["name"] != "Present" for c in calc.calls)
     assert p["assumed_moves"]["you"] == "Tackle"
+
+
+def _theirs(effect, me, foe_kw, cat=PHYS):
+    """The foe's row for a power-1 move of `effect` (id 99) against `me`; `foe_kw` builds the foe (bmon)."""
+    MOVES[99] = Move(99, "Odd Move", NORMAL, cat, 1, 100, 10, effect_name=effect)
+    calc = FakeCalc()
+    try:
+        p = battle_preview(state(me, bmon(3, moves=(99,), ability="", **foe_kw)), T, calc)
+    finally:
+        del MOVES[99]
+    assert all(c[2]["name"] != "Odd Move" for c in calc.calls)
+    return p["theirs"][0]
+
+
+def test_bide_row_is_a_bound_from_the_foes_hp_and_warns_only_when_it_can_ko():
+    from pipeline.battle.preview import switch_warning
+    from pipeline.exec.grind import one_shot
+    me = bmon(1, moves=(1,), hp=40)
+    r = _theirs("EFFECT_BIDE", me, dict(hp=15, level=6))
+    # not storing yet: all it can store is what it takes and survives, 15 - 1 HP; twice that is 28 of our 40 HP
+    assert r["bound"] and r["maxPct"] == 70.0 and "minPct" not in r and "damage" not in r and r["why"]
+    assert "expected_pct" not in r and "note" not in r
+    assert switch_warning([r], "TANK", 40, 40) is None
+    assert not one_shot({"theirs": [r]}, NS(hp=40, max_hp=40))
+    w = switch_warning([r], "TANK", 20, 40)
+    assert "Odd Move can KO TANK" in w and "at most" in w and "unknown" not in w
+    assert one_shot({"theirs": [r]}, NS(hp=20, max_hp=40))
+    # storing already: what it has stored is unread, so the bound is from its max HP: 2 x 39 = 78 HP
+    r = _theirs("EFFECT_BIDE", me, dict(hp=15, level=6, bide_turns=1))
+    assert r["maxPct"] == 195.0
+    assert one_shot({"theirs": [{"move": "Present", "damage": "unknown"}]}, NS(hp=40, max_hp=40))
+
+
+def test_counter_mirror_coat_metal_burst_bound_by_the_users_hp():
+    me = bmon(1, moves=(1,), hp=40)
+    assert _theirs("EFFECT_COUNTER", me, dict(hp=11))["maxPct"] == 55.0
+    assert _theirs("EFFECT_MIRROR_COAT", me, dict(hp=11), cat=SPEC)["maxPct"] == 55.0
+    assert _theirs("EFFECT_METAL_BURST", me, dict(hp=11))["maxPct"] == 40.0  # 16 HP
+
+
+def test_exact_damage_rows_ohko_super_fang_endeavor_psywave():
+    foe = dict(hp=10, level=20)
+    r = _theirs("EFFECT_OHKO", bmon(1, hp=30, level=20), foe)
+    assert r["minPct"] == r["maxPct"] == 75.0 and "bound" not in r
+    assert _theirs("EFFECT_OHKO", bmon(1, hp=30, level=21), foe)["maxPct"] == 0       # fails on a higher level
+    assert _theirs("EFFECT_OHKO", bmon(1, hp=30, ability="Sturdy"), foe)["maxPct"] == 0
+    assert _theirs("EFFECT_OHKO", bmon(1, hp=40, item="Focus Sash"), foe)["maxPct"] == 97.5  # 39 HP
+    assert _theirs("EFFECT_SUPER_FANG", bmon(1, hp=31), foe)["maxPct"] == 37.5       # 15 HP
+    assert _theirs("EFFECT_ENDEAVOR", bmon(1, hp=31), foe)["maxPct"] == 52.5         # 31 - 10 = 21 HP
+    assert _theirs("EFFECT_ENDEAVOR", bmon(1, hp=9), foe)["maxPct"] == 0
+    r = _theirs("EFFECT_PSYWAVE", bmon(1, hp=40), foe)
+    assert (r["minPct"], r["maxPct"]) == (25.0, 75.0) and "expected_pct" in r       # 10..30 HP at Lv 20
 
 
 def test_return_real_calc_range():
