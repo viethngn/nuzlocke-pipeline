@@ -128,3 +128,21 @@ nickname, walk-in battle method `land`, `look`, the `new_game` help topic (clock
 37. `[rough]` **The starter's nickname is asked later, in Birch's lab**, not when it is chosen; nothing says so.
 38. `[check]` The caught battle's `battle_end` is `late: true` and the `catch` event (e000293) has `nickname: None`
     although the `nickname` event (e000290) came first: check the event order and the catch event's nickname field.
+
+### tides-03 stretch 2: started on OLD server code (2026-11-19)
+The user is on Remote Control and the `nuz` MCP server cannot be reconnected from there (`/mcp reconnect nuz`:
+"Reconnect, enable, and disable aren't available in this session"; the controller cannot re-dial a project server
+either). The user chose to continue. The server process is running the code as of commit e7e3acc.
+
+**Loaded:** D-143 fixes (first-balls rule, starter gift, walk-in method, at-risk warning, `look`, `get_state` detail,
+stale-text rule, no double move press, title-screen gift guard).
+**NOT loaded, so not tested by this stretch** (all on branch `live-fixes`, D-144 and D-145):
+the built-in rules briefing and `help("rules")` briefing; battle tools returning to the Fight/Bag menu and the
+"What will" page fix (items 33); `travel_to` town name = outdoor map (35); `walk_to` unreachable reasons (36);
+lone-starter warning (34); catch nickname / `late` (38); the guide line on the starter nickname (37).
+Workarounds given to the player by hand: the rules text; "if a battle tool fails at an open move menu, `look`,
+then press B once (back) and go on".
+
+39. `[rough]` **Code fixes cannot reach a running game when the operator is remote.** The MCP server reloads a changed
+    profile but not changed code, and a project MCP server can only be reconnected from the desktop app. A way for
+    the server to pick up new code (or for the controller to restart it) is needed for unattended fix-and-play loops.
