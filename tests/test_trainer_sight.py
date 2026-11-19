@@ -97,6 +97,26 @@ def test_sight_stops_at_a_solid_tile():
     assert sight_tiles(w, 4, 0, 1, FACE_DOWN, 3) == {(4, 1)}
 
 
+def test_a_two_way_turner_sees_only_its_two_ways():
+    """tides-04: Lass Tiana (FACE_DOWN_AND_RIGHT 0x12, Route 102 (8, 7)) never saw the player stand on (8, 6) above her;
+    Lady Cindy (FACE_UP_AND_RIGHT 0x10) and Bug Catcher James (FACE_DOWN_UP_AND_RIGHT 0x14) turn only their ways."""
+    w = make_world()
+    assert sight_tiles(w, 4, 2, 1, 0x12, 2) == {(4, 3), (4, 4), (5, 2), (6, 2)}
+    assert sight_tiles(w, 4, 2, 1, 0x10, 2) == {(4, 1), (4, 0), (5, 2), (6, 2)}
+    assert sight_tiles(w, 4, 2, 1, 0x14, 2) == {(4, 3), (4, 4), (4, 1), (4, 0), (5, 2), (6, 2)}
+    assert sight_tiles(w, 4, 2, 1, 0x0D, 1) == {(4, 3), (4, 1)}             # FACE_DOWN_AND_UP
+    assert sight_tiles(w, 4, 2, 1, 0x17, 1) == {(4, 3), (4, 1), (3, 2), (5, 2)}  # ROTATE: all four
+    assert sight_tiles(w, 4, 2, 2, 0x12, 1) == {(4, 3), (4, 1), (3, 2), (5, 2)}  # sees all ways whatever it faces
+
+
+def test_sight_stops_at_an_elevation_mismatch():
+    """GetCollisionFlagsAtCoords: a tile of another elevation (not 0/15) blocks the trainer's line, the player's tile too."""
+    w = make_world(cells={(x, y): (0, 3) for x in range(W) for y in range(H)} | {(4, 2): (0, 4), (4, 4): (0, 15)})
+    assert sight_tiles(w, 4, 0, 1, FACE_DOWN, 4, 3) == {(4, 1)}
+    w = make_world(cells={(x, y): (0, 3) for x in range(W) for y in range(H)} | {(4, 2): (0, 0), (4, 3): (0, 15)})
+    assert sight_tiles(w, 4, 0, 1, FACE_DOWN, 4, 3) == {(4, 1), (4, 2), (4, 3), (4, 4)}
+
+
 # -- double battles (tides-04: travel_to(fight_trainers=True) walked into Twins Gina & Mia on Route 104)
 TWINS = {318: {"id": 318, "class_name": "Twins", "name": "Gina & Mia", "double": True, "party": []}}
 
