@@ -5,6 +5,7 @@ include/constants/battle.h (B_POSITION_*, BATTLE_TYPE_*, MOVE_TARGET_*) and
 src/battle_controller_player.c (HandleInputChooseMove, HandleInputChooseTarget).
 """
 
+from pipeline.battle.mechanics import _grounded, _n
 from pipeline.battle.screen import BATTLE_TYPE_DOUBLE
 
 # index = battler id = B_POSITION_* (include/constants/battle.h)
@@ -66,6 +67,30 @@ def target_name(battler: int, user: int) -> str:
 
 def _foes(user: int, alive: set[int]) -> list[int]:
     return sorted(b for b in alive if (b ^ user) & 1)
+
+
+def move_target(move, mon, field: dict | None) -> int | None:
+    """The MOVE_TARGET bits the game uses for `mon`'s `move` (a tables Move): 1.9.3 src/battle_util.c
+    GetBattlerMoveTargetType, which HandleInputChooseMove calls. None when it hangs on a fact not read.
+
+    - Curse by a non-Ghost (any of its three types): user.
+    - EFFECT_EXPANDING_FORCE with the user grounded in Psychic Terrain (IsBattlerTerrainAffected): both. The
+      semi-invulnerable exception is left out: a battler choosing a move is not mid Fly/Dig. Unknown when the field
+      (terrain, Gravity) is not read.
+    - EFFECT_TERA_STARSTORM by SPECIES_TERAPAGOS_STELLAR: both. The ROM's species name does not tell the forms apart,
+      so a Terapagos using it is unknown.
+    """
+    if _n(move.name) == "curse" and "Ghost" not in mon.types:
+        return MOVE_TARGET["user"]
+    if move.effect_name == "EFFECT_EXPANDING_FORCE":
+        f = field or {}
+        if not f.get("known"):
+            return None
+        if "psychic" in _n(f.get("terrain")) and _grounded(mon, f):
+            return MOVE_TARGET["both"]
+    if move.effect_name == "EFFECT_TERA_STARSTORM" and _n(mon.name).startswith("terapagos"):
+        return None
+    return move.target
 
 
 def screen_for(bits: int, user: int, alive: set[int]) -> str | None:

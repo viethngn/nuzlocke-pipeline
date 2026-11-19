@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 from pipeline.battle.condition_rules import move_block
 from pipeline.battle.conditions import conditions_from_state
-from pipeline.battle.seats import (BATTLER, MOVE_TARGET, POSITIONS, hits, reachable, screen_for, seat,
+from pipeline.battle.seats import (BATTLER, MOVE_TARGET, POSITIONS, hits, move_target, reachable, screen_for, seat,
                                    target_battler, target_name, you_battlers)
 
 SINGLES_FORM = "action must be exactly one of {'move': 0-3}, {'switch': 0-5}, {'item': name, 'target': 0-5}"
@@ -101,8 +101,11 @@ def _check_move(o: Order, b: int, fs, screens: set[str], tables) -> str | tuple[
         if why:
             return f"{m['name']}: {why}"
     # all moves at 0 PP: the game uses Struggle, no target screen, its own target
-    bits = MOVE_TARGET["random"] if struggle else tables.move(m["id"]).target
+    bits = MOVE_TARGET["random"] if struggle else move_target(tables.move(m["id"]), mon, fs.field)
     name = "Struggle" if struggle else m["name"]
+    if bits is None:
+        return (f"{name}: which battlers it targets depends on what is not read (Psychic Terrain and whether "
+                f"{mon.nickname or mon.name} is grounded, or a Terapagos form): the target screen cannot be known")
     alive = fs.alive()
     scr = screen_for(bits, b, alive)
     if scr and scr not in screens:

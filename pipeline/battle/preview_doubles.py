@@ -15,8 +15,8 @@ from __future__ import annotations
 from pipeline.battle.conditions import conditions_from_state
 from pipeline.battle.mechanics import effective_speed, rules_for
 from pipeline.battle.preview import battle_preview, mechanics_field, switch_ins, switch_warning
-from pipeline.battle.seats import (MOVE_TARGET, PARTNER_SLOTS, POSITIONS, hits, reachable, screen_for, seat,
-                                   target_name, you_battlers)
+from pipeline.battle.seats import (MOVE_TARGET, PARTNER_SLOTS, POSITIONS, hits, move_target, reachable, screen_for,
+                                   seat, target_name, you_battlers)
 from pipeline.battle.state import BattleState
 
 _SPREAD = MOVE_TARGET["both"] | MOVE_TARGET["foes_and_ally"]
@@ -98,7 +98,11 @@ def doubles_preview(fs, tables, calc, *, screens: set[str], bench: list | None =
     alive = fs.alive()
     ours = [b for b in (0, 2) if b in alive]
     foes = [b for b in (1, 3) if b in alive]
-    bits = {b: [tables.move(m["id"]).target for m in fs.battlers[b].moves] for b in alive}
+    # the game's target type (seats.move_target); where it is unknown, the move data's own, and our row is refused
+    game = {b: [move_target(tables.move(m["id"]), fs.battlers[b], fs.field) for m in fs.battlers[b].moves]
+            for b in alive}
+    bits = {b: [tables.move(m["id"]).target if t is None else t for m, t in zip(fs.battlers[b].moves, game[b])]
+            for b in alive}
 
     def multi(b: int, i: int) -> bool:   # a spread move that hits two or more now (the ROM's target bits)
         return bool(bits[b][i] & _SPREAD) and len(hits(bits[b][i], b, alive)) >= 2
@@ -152,7 +156,10 @@ def doubles_preview(fs, tables, calc, *, screens: set[str], bench: list | None =
             targets = reachable(bits[u][i], u, alive) if scr == "picker" else hits(bits[u][i], u, alive)
             r = {"move": m["name"], "pp": m["pp"], "screen": scr, "needs_target": scr == "picker",
                  "spread": multi(u, i), "vs": {target_name(t, u): row(u, t, i, "mine") for t in sorted(targets)}}
-            if scr and scr not in screens:
+            if game[u][i] is None:
+                r["refused"] = ("which battlers it targets is unknown (Psychic Terrain and grounding, or a Terapagos "
+                                "form, are not read): battle_turn refuses it")
+            elif scr and scr not in screens:
                 r["refused"] = f"not_discovered: the {scr} screen is not discovered for this ROM yet"
             if scr != "picker" and "ally" in r["vs"]:
                 w = _ally_ko(r["vs"]["ally"], label(u), m["name"], label(u ^ 2), fs.battlers[u ^ 2])
