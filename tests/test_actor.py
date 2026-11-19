@@ -599,6 +599,16 @@ def test_back_at_the_move_menu_after_busy_text_is_retried_once():
     assert f.keys().count("A") >= 4 and "B" not in f.keys()     # FIGHT, the move, one retry, then text pages
 
 
+def test_move_menu_after_the_turn_text_is_never_retried():
+    """Live tides-01 e000418: the turn played, then the move menu showed again; one more A played a second turn."""
+    n = simple_turn()
+    n["t2"] = text("Wild Wurmple used Tackle!", "move")      # a stray A at the next action menu opened FIGHT
+    f, a = mk(n)
+    r = a.battle_turn({"move": 0})
+    assert r["status"] == "failed" and r["reason"] == "menu_desync" and "retried" not in r, r
+    assert f.keys() == ["A", "A", "A", "A"]                  # FIGHT, the move, two text pages; no second move press
+
+
 def test_one_turn_ko_battle_final_turn_keeps_both_hits():
     n = simple_turn()
     n["t1"] = text("Wild Wurmple used\nTackle!", "t1b")

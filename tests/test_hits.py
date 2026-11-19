@@ -122,3 +122,10 @@ def test_period_in_a_name_does_not_split_the_sentence():
     assert ev[0]["type"] == "ko"
     _, hits = run([("Dr. Bones used EMBER! It's super effective!", snap(you="Dr. Bones", foe_hp=5))])
     assert hits[0]["side"] == "you" and hits[0]["attacker"] == "Dr. Bones"
+
+
+def test_bag_item_use_is_not_a_move_hit():
+    """Live tides-01: "You used Poké Ball!" (sText_PlayerUsedItem) was logged as a move by "You"."""
+    _, hits = run([("WURMPLE used TACKLE!", snap()), ("You used\nPoké Ball!", snap(you_hp=15)),
+                   ("WALLY used Potion!", snap(you_hp=15))])
+    assert [h["move"] for h in hits] == ["TACKLE"] and hits[0]["damage"] == 3

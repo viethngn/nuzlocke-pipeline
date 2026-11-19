@@ -89,6 +89,7 @@ class Call:
     transient: list = field(default_factory=list)   # every distinct unknown callback2 seen
     move_slot: int | None = None   # the move whose A was pressed (a dropped press is retried once)
     move_retries: int = 0
+    text_after_move: bool = False  # battle text was paged after the move's A: the move was taken, never re-press
 
 
 def _no_pp_left(st) -> bool:
@@ -541,12 +542,13 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
 
     def _move_not_taken(self, call: Call, scr: Screen, why: str) -> dict | None:
         """Still (or back) at the move menu after A on a move. A refusal text is reported and never retried; a drop
-        (nothing changed, no text) gets ONE more A, only with the cursor still on the move; then it stops."""
+        (nothing changed, no text) gets ONE more A, only with the cursor still on the move and no battle text paged since
+        the press (text means the turn played and a later A reopened the menu); then it stops."""
         text = flat(scr.all_text)
         if any(p in text for p in MOVE_REFUSALS):
             return self._res(call, "failed", "move_refused", self._basic(None, scr),
                              f"the game refused the move: {' '.join(scr.all_text.split())!r}; nothing was retried")
-        if call.move_slot is None or call.move_retries >= 1 or scr.move_cursor != call.move_slot:
+        if call.move_slot is None or call.move_retries >= 1 or call.text_after_move or scr.move_cursor != call.move_slot:
             return self._res(call, "failed", "menu_desync", self._basic(None, scr), why)
         call.move_retries += 1
         call.seen_busy, call.leave_polls = False, 0
@@ -597,8 +599,9 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
                 self._wait(call, 20)
                 return None
             if ph == "move_menu":
-                return self._move_not_taken(call, scr, "back at the move menu: the move was not taken after one retry; "
-                                                       "nothing further was pressed")
+                return self._move_not_taken(call, scr, "back at the move menu after battle text (the turn may have "
+                                                       "played: check `hits`) or after one retry; nothing further "
+                                                       "was pressed")
             return self._turn_done(call, scr)
         raw = " ".join(scr.text.split())
         if ph == "prompt":
@@ -610,6 +613,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
         if not raw:
             self._wait(call, IDLE_STEP)
             return None
+        call.text_after_move = call.move_slot is not None
         self._tap(call, "A")
         return None
 
