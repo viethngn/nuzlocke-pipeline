@@ -354,7 +354,7 @@ def test_late_close_found_by_a_call_that_starts_in_the_overworld_takes_a_gift_as
     end = next(e for e in ev if e["type"] == "battle_end")["data"]
     assert end["outcome"] != "caught" and end["late"] is True
     assert "catch" not in {e["type"] for e in ev}
-    assert [e["data"]["personality"] for e in ev if e["type"] == "gift"] == [5]
+    assert [e["data"]["personality"] for e in ev if e["type"] == "gift"] == [1, 5]     # mon(1): the unowned starter
 
 
 def test_late_close_found_while_the_battle_is_still_on_screen_is_caught_from_the_party(tmp_path):
@@ -364,7 +364,7 @@ def test_late_close_found_while_the_battle_is_still_on_screen_is_caught_from_the
     end = _finish_in(rec, cur, st(map_=(0, 16), party=[mon(1), mon(77, species=261)]))
     assert end["outcome"] == "caught"
     assert [e["data"]["personality"] for e in events(d) if e["type"] == "catch"] == [77]
-    assert "gift" not in {e["type"] for e in events(d)}
+    assert [e["data"]["personality"] for e in events(d) if e["type"] == "gift"] == [1]   # the starter, not the catch
 
 
 def test_rules_run_on_events_derived_before_a_log_failure(tmp_path):
