@@ -1169,3 +1169,46 @@ def test_exp_candy_without_growth_data_or_cap_fails_closed(env):
     args = {"item": "Exp. Candy XS", "slot": 1, "allow_over_cap": True}
     eng.after("use_item", args, {"status": "done"}, unread, unread, [], s)
     assert s.of("rule_note")[0][1]["unknown"] == ["cap"]
+
+
+def _revived(eng, pers=100, nick="Spindrift"):
+    """A Pokémon dead by the ledger that a scripted heal brought back to full HP."""
+    eng.ledger.apply({"id": "e1", "type": "death", "data": {"personality": pers}})
+    return mon(pers, 1, 5, hp=20, nick=nick)
+
+
+def test_party_order_never_puts_a_dead_pokemon_in_the_lead(env):
+    eng = make_engine(env)
+    gone, a, b = _revived(eng), mon(101, 10, nick="Lead"), mon(102, 30, nick="Gull")
+    for args in ({"slot_a": 1, "slot_b": 2}, {"slot_a": 2, "slot_b": 1}):
+        msg = eng.check("party_order", args, st(party=[a, gone, b]))
+        assert msg.startswith("rule_blocked") and "Spindrift" in msg and "bury" in msg
+    assert eng.check("party_order", {"slot_a": 1, "slot_b": 3}, st(party=[gone, a, b])) is None   # out of the lead
+    assert eng.check("party_order", {"slot_a": 2, "slot_b": 3}, st(party=[a, gone, b])) is None   # behind the lead
+
+
+def test_battle_switch_to_a_dead_pokemon_is_refused_by_its_menu_slot(env):
+    """The switch slot indexes gPlayerParty as read now (battle order after a switch), not the order before it."""
+    eng = make_engine(env)
+    gone, a, b = _revived(eng), mon(101, 10, nick="Lead"), mon(102, 30, nick="Gull")
+    battle = st("battle", party=[b, a, gone])       # Gull switched in: the order was Lead, Spindrift, Gull
+    msg = eng.check("battle_turn", {"action": {"switch": 2}}, battle)
+    assert msg.startswith("rule_blocked") and "Spindrift" in msg
+    assert eng.check("battle_turn", {"action": {"switch": 1}}, battle) is None   # Lead: menu slot 1, party slot 0 before
+    assert eng.check("battle_turn", {"action": {"switch": 0}}, st("battle", party=[a, gone, b])) is None
+    assert eng.check("battle_turn", {"action": {"switch": 1}}, None).startswith("rule_check_failed")
+
+
+def test_a_dead_lead_is_an_encounter_risk_and_find_encounter_refuses(env):
+    eng = make_engine(env)
+    eng.bag_reader = lambda: BALLS
+    gone, a = _revived(eng), mon(101, 10, nick="Lead")
+    lead_dead = st(party=[gone, a])
+    assert any("Spindrift" in w and "bury" in w for w in eng._encounter_risk(lead_dead))
+    for args in ({}, {"confirm": True}, {"purpose": "grind"}):
+        msg = eng.check("find_encounter", args, lead_dead)
+        assert msg.startswith("rule_blocked") and "Spindrift" in msg and "bury" in msg
+    assert eng.check("fish", {"rod": "Old Rod"}, lead_dead).startswith("rule_blocked")
+    walk = eng.walk_encounter(lead_dead)
+    assert walk.startswith("encounter_at_risk") and "Spindrift" in walk and "bury" in walk
+    assert eng.check("find_encounter", {}, st(party=[a, gone])) is None          # dead but not the lead
