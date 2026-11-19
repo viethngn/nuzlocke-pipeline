@@ -28,6 +28,8 @@ class RunLedger:
         self.dead: dict[int, str] = {}               # mon_key -> death event id
         # mon_key -> its faint event id, until the death is written
         self.faints: dict[int, str] = {}
+        self.faint_data: dict[int, dict] = {}        # mon_key -> that faint event's data (the hit): the death's cause
+        self.last_battle: dict = {}                  # kind and trainer of the latest battle_start, kept past its end
         self.nicknames: set[str] = set()
         self._enc_area: dict[str, str | None] = {}   # encounter event id -> its area key
         self.run_over = False
@@ -62,6 +64,7 @@ class RunLedger:
             self.battle_open = True
             self.battle_kind = d.get("kind")
             self._trainer = d.get("trainer")
+            self.last_battle = {"kind": d.get("kind"), "trainer": d.get("trainer")}
             opp = d.get("opponent") or []
             self._lead = opp[0].get("species") if opp and isinstance(opp[0], dict) else None
         elif t == "battle_end":
@@ -98,10 +101,12 @@ class RunLedger:
                 self.areas_used[d["area_key"]] = ev.get("id")
         elif t == "faint":
             if d.get("personality") is not None:
-                self.faints[mon_key(d["personality"], (d.get("target") or {}).get("species_id"), self.shed)] = ev.get("id")
+                k = mon_key(d["personality"], (d.get("target") or {}).get("species_id"), self.shed)
+                self.faints[k], self.faint_data[k] = ev.get("id"), d
         elif t == "death":
             self.dead[self.key(d)] = ev.get("id")
             self.faints.pop(self.key(d), None)
+            self.faint_data.pop(self.key(d), None)
         elif t == "badge":
             self.badges = max(self.badges, int(d.get("badge") or 0))
         elif t == "run_end":
