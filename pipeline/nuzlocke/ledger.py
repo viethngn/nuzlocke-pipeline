@@ -30,6 +30,7 @@ class RunLedger:
         self.nicknames: set[str] = set()
         self._enc_area: dict[str, str | None] = {}   # encounter event id -> its area key
         self.run_over = False
+        self.balls_received: str | None = None       # event id that first showed the run owns Poké Balls
         self.badges = 0
         self.battle_open = False                     # a battle_start with no battle_end yet
         self.battle_kind: str | None = None          # kind of the battle in progress
@@ -76,7 +77,10 @@ class RunLedger:
         elif t == "encounter_end":
             self.open_encounter = None
             self.battle_kind = None
+        elif t == "balls_received":
+            self.balls_received = self.balls_received or ev.get("id")
         elif t == "catch":
+            self.balls_received = self.balls_received or ev.get("id")     # a catch proves a ball was owned
             self._owned(d, "catch", self._enc_area.get(d.get("encounter")))
         elif t == "nickname":
             p = self.key(d)

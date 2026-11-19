@@ -21,6 +21,7 @@ def _merge(base: dict, over: dict) -> dict:
 class Rules:
     whiteout: str = "run_ends"
     first_per_area: bool = True
+    count_from: str = "first_balls"       # "start": encounters count before the first Poké Balls too
     dupes_clause: bool = True
     shiny_clause: bool = True
     static_and_gift_count: bool = True
@@ -47,6 +48,7 @@ class Rules:
         return cls(
             whiteout=d.get("whiteout", "run_ends"),
             first_per_area=bool(enc.get("first_per_area", True)),
+            count_from=str(enc.get("count_from", "first_balls")),
             dupes_clause=bool(enc.get("dupes_clause", True)),
             shiny_clause=bool(enc.get("shiny_clause", True)),
             static_and_gift_count=bool(enc.get("static_and_gift_count", True)),
