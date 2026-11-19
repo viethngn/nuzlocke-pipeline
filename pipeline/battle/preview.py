@@ -10,6 +10,7 @@ field=None)`.
 from __future__ import annotations
 
 import json
+import math
 import re
 from dataclasses import replace
 from functools import lru_cache
@@ -158,6 +159,54 @@ NOT_MODELLED = {
     "EFFECT_TRUMP_CARD": "power 40-200, rising as its PP runs out",
 }
 _FRIENDSHIP_POWER = {"EFFECT_RETURN": lambda f: f, "EFFECT_FRUSTRATION": lambda f: 255 - f}
+
+
+def damage_bound(mv: dict, user, target) -> dict | None:
+    """Row numbers for a move the calc cannot compute but whose damage the game's rule fixes or bounds
+    (expansion 1.9.3, src/battle_script_commands.c), as % of the target's max HP rounded up. Exact: minPct and
+    maxPct. Bounded (it returns damage taken, which the preview does not know): maxPct only, with `bound: True`
+    (at most). `why` names the rule. None: truly unknown. Type immunity is not applied (numbers stay an upper bound)."""
+    eff, mx = mv.get("effect_name"), target.max_hp
+
+    def pct(hp: int) -> float:
+        return math.ceil(1000 * max(0, hp) / mx) / 10
+
+    def exact(lo: int, hi: int, why: str) -> dict:
+        return {"minPct": pct(lo), "maxPct": pct(hi), "why": why}
+
+    def bound(hp: int, why: str) -> dict:
+        return {"maxPct": pct(hp), "bound": True, "why": why}
+
+    if eff == "EFFECT_OHKO":                          # Cmd_tryKO
+        if user.level < target.level:
+            return exact(0, 0, "fails: the user's level is below the target's")
+        if (getattr(target, "ability", "") or "").lower() == "sturdy":
+            return exact(0, 0, "fails: Sturdy")
+        hp = target.hp - 1 if _id(target.item or "") == "focussash" and target.hp == mx else target.hp
+        return exact(hp, hp, "one-hit KO when it hits (a Focus Sash at full HP leaves 1 HP)")
+    if eff == "EFFECT_SUPER_FANG":                    # Cmd_damagetohalftargethp
+        hp = max(1, target.hp // 2)
+        return exact(hp, hp, "half the target's current HP")
+    if eff == "EFFECT_ENDEAVOR":                      # Cmd_setdamagetohealthdifference
+        hp = max(0, target.hp - user.hp)
+        return exact(hp, hp, "the target's HP down to the user's" if hp else "fails: the target's HP is not above the user's")
+    if eff == "EFFECT_PSYWAVE":                       # Cmd_psywavedamageeffect (B_PSYWAVE_DMG Gen 6+)
+        return exact(user.level * 50 // 100, user.level * 150 // 100, "0.5x to 1.5x the user's level")
+    # Counter / Mirror Coat / Metal Burst return the HP the user lost to the last hit this turn (gHpDealt, never more
+    # than it had: it survived): Cmd_counterdamagecalculator, Cmd_mirrorcoatdamagecalculator, BS_CalcMetalBurstDmg
+    if eff in ("EFFECT_COUNTER", "EFFECT_MIRROR_COAT"):
+        return bound(2 * user.hp, "returns 2x the damage taken this turn: at most 2x the user's current HP")
+    if eff == "EFFECT_METAL_BURST":
+        return bound(user.hp * 3 // 2, "returns 1.5x the damage taken this turn: at most 1.5x the user's current HP")
+    if eff == "EFFECT_BIDE":
+        # 2x gBideDmg (CANCELLER_BIDE), summed in Cmd_datahpupdate over the turns it stores and survives. Not storing
+        # yet: what it can still take, HP - 1. Storing: what it stored is unread, so from full HP, max HP - 1.
+        # shortcut: a heal while it stores lets it store more (2x the HP healed); track gBideDmg if that bites.
+        storing = bool((user.volatile or {}).get("bide_turns"))
+        return bound(2 * ((user.max_hp if storing else user.hp) - 1),
+                     "returns 2x the damage it takes while storing: at most 2x "
+                     + ("its max HP - 1 (already storing)" if storing else "its current HP - 1"))
+    return None
 
 
 def hidden_power_type(ivs: dict) -> str:
@@ -371,7 +420,12 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             if cm is None:
                 row["status"] = True
             elif cm.pop("unknown", False):
-                row["damage"] = "unknown"
+                b = damage_bound(mv, mons[side], mons[other[side]])
+                if b:
+                    row.pop("note", None)
+                    row.update(b)
+                else:
+                    row["damage"] = "unknown"
             else:
                 try:
                     res = calc.calc(specs[side], specs[other[side]], cm, cfield)
@@ -526,13 +580,14 @@ def switch_warning(theirs: list[dict], name: str, hp: int, max_hp: int) -> str |
 
     def kills(r, key):      # % of max HP rounded to 0.1: within half an HP of the current HP is a KO
         return "blocked" not in r and r.get(key, 0) * max_hp / 100 >= hp - 0.5
-    ko = next((r["move"] for r in theirs if kills(r, "maxPct")), None)
+    ko = next((r for r in theirs if kills(r, "maxPct")), None)
     crit = next((r["move"] for r in theirs if kills(r, "critMaxPct")), None)
     unknown = [r["move"] for r in theirs if "blocked" not in r and not r.get("status")
                and ("error" in r or "maxPct" not in r)]
     parts = []
     if ko:
-        parts.append(f"the foe's {ko} can KO {name} in one hit at {hp}/{max_hp} HP")
+        most = f" (at most {ko['maxPct']}% of its max HP: {ko['why']})" if ko.get("bound") else ""
+        parts.append(f"the foe's {ko['move']} can KO {name} in one hit at {hp}/{max_hp} HP{most}")
     elif crit:
         parts.append(f"a critical hit from the foe's {crit} can KO {name} at {hp}/{max_hp} HP")
     if unknown:
