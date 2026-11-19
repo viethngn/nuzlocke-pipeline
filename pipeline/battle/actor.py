@@ -7,8 +7,9 @@ nickname) is permanent, so every loop iteration re-reads the screen first and pr
 cannot identify (D-058). `learn_move` lives in `learn.py`, `catch` in `catch.py`; they share this loop.
 
 Rules this module keeps:
-  * B is never pressed except as the explicit evolution `cancel`, the No of a learn prompt, and the open move
-    menu's own back to the action menu (the phase is read back after it).
+  * B is never pressed except as the explicit evolution `cancel`, the No of a learn prompt, and the own back of a
+    recognised battle sub-menu (the open move menu, the battle bag) to the action menu, read back after each B. The
+    party menu never gets a B: the voluntary one cannot be told from the forced one after a faint or a prompt.
   * `ended` needs a stable overworld (30 frames, R9) and nothing is pressed after it (D-057).
   * Unknown callback2 -> `interrupted/unknown_screen` with `observed_callback2`, no press.
 """
@@ -41,6 +42,8 @@ MENU_LEAVE_POLLS = 6        # after a committing A, how long the old menu may st
 IDLE_STEP = 10
 EVOLVE_B_TRIES = 3
 UNKNOWN_FRAMES = 120        # an unknown callback2 must persist this long before it is a stop
+BACK_FRAMES = 300           # after a sub-menu's B: the bag fades out and the battle screen is redrawn
+BACKS = {"move_menu": 1, "bag": 2}   # Bs per sub-menu: the bag's item menu (USE/CANCEL) is a level inside it
 
 # Grid cursor moves on the 2x2 menus: slot = 2 * row + col.
 GRID_KEYS = (("Right", lambda s: s + 1, lambda s: s % 2 == 0), ("Left", lambda s: s - 1, lambda s: s % 2 == 1),
@@ -314,12 +317,14 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
         scr = self._screen()
         if stop := self._double_stop(call, scr):
             return stop
+        scr = self._to_action_menu(call, scr)
+        if scr is None:
+            return self._back_failed(call)
         if action.get("advance") is True and len(action) == 1:
             return self._advance(call, scr)
         if scr.mode == "party_menu" and list(action) == ["switch"]:
             return self._switch_at_menu(call, action["switch"], scr)
-        at_moves = scr.mode == "battle" and scr.phase == "move_menu"
-        if (scr.mode != "battle" or scr.phase != "action_menu") and not at_moves:
+        if scr.mode != "battle" or scr.phase != "action_menu":
             hint = f"battle_turn needs the action menu (screen: {scr.mode}/{scr.phase})"
             if scr.mode == "battle" and scr.phase == "busy":
                 hint += "; call battle_turn({'advance': true}) first"
@@ -330,12 +335,6 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
         bad = self._check_action(action, st, scr)
         if bad:
             return self._res(call, "failed", bad[0], self._basic(st, scr), bad[1])
-        if at_moves and ("move" not in action or _no_pp_left(st)):   # the move menu is open: back out first
-            scr = self._back_to_actions(call)
-            if scr is None:
-                return self._res(call, "failed", "menu_desync", self._basic(st, self._screen()),
-                                 "B on the open move menu did not bring back the action menu; nothing further was pressed")
-            at_moves = False
         if "switch" in action:
             miss = self._switch_missing()
             if miss:
@@ -351,7 +350,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
                 self._tap(call, "A")
                 call.expect_leave = True
         elif "move" in action:
-            err = self._press_move(call, action["move"], st, at_moves)
+            err = self._press_move(call, action["move"], st)
         else:
             err = self._grid_to(call, "action", 3, {0, 1, 2, 3})
             if err is None:
@@ -533,15 +532,14 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
     def _mon_by_pers(self, pers: int):
         return next((m for m in self._party() if m is not None and m.personality == pers), None)
 
-    def _press_move(self, call: Call, slot: int, st, at_moves: bool = False):
-        if not at_moves:
-            err = self._grid_to(call, "action", 0, {0, 1, 2, 3})
-            if err:
-                return err
-            self._tap(call, "A")
-            s = self._await(call, lambda s: s.mode == "battle" and s.phase == "move_menu")
-            if s is None:
-                return "menu_desync", "the move menu did not open after A on FIGHT; nothing further was pressed"
+    def _press_move(self, call: Call, slot: int, st):
+        err = self._grid_to(call, "action", 0, {0, 1, 2, 3})
+        if err:
+            return err
+        self._tap(call, "A")
+        s = self._await(call, lambda s: s.mode == "battle" and s.phase == "move_menu")
+        if s is None:
+            return "menu_desync", "the move menu did not open after A on FIGHT; nothing further was pressed"
         err = self._grid_to(call, "move", slot, set(range(len(st.player.moves))))
         if err:
             return err
@@ -550,10 +548,50 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
         call.move_slot = slot
         return None
 
-    def _back_to_actions(self, call: Call) -> Screen | None:
-        """B on the open move menu (the game's own back), then the action menu read back; None when it is not."""
-        self._tap(call, "B")
-        return self._await(call, lambda s: s.mode == "battle" and s.phase == "action_menu")
+    def _sub_menu(self, scr: Screen) -> str | None:
+        """The battle sub-menu on screen whose B is the game's own back toward the action menu, else None (a prompt,
+        text, the party menu, an evolution or an unknown screen: B there answers or does something else)."""
+        if scr.double:
+            return None                 # nothing is pressed in a double battle
+        if scr.mode == "battle" and scr.phase == "move_menu":
+            return "move_menu"
+        return "bag" if scr.mode == "bag" and self._battle_bag() else None
+
+    def _battle_bag(self) -> bool:
+        """The open bag is the battle's: not the field bag nor the Mart's SELL bag (by gBagPosition's callback), and
+        gBattleMons holds both battlers (expansion clears them when a battle ends)."""
+        p = self.profile
+        bp, bm = p.symbols.get("gBagPosition"), p.symbols.get("gBattleMons")
+        if bp is None or bm is None:
+            return False
+        stride, sp = int(p.layouts["BattlePokemon.stride"]), int(p.layouts["BattlePokemon"]["species"])
+        cb, mons = self.client.read_many([(bp.addr, 4), (bm.addr, 2 * stride)])
+        not_battle = {(p.layouts.get("FieldMenus") or {}).get("field_bag_callback"),
+                      (p.layouts.get("Mart") or {}).get("sell_bag_callback")}
+        return struct.unpack("<I", cb)[0] not in not_battle and all(
+            struct.unpack_from("<H", mons, i * stride + sp)[0] for i in (0, 1))
+
+    def _to_action_menu(self, call: Call, scr: Screen) -> Screen | None:
+        """Every battle action starts at the action menu: from a recognised sub-menu (`_sub_menu`) press its B, one per
+        level, reading the screen after each. Returns the action menu, or `scr` untouched when it is no sub-menu; None
+        when a B led anywhere but the action menu or a further level of the same menu (nothing more is pressed)."""
+        kind, presses = self._sub_menu(scr), 0
+        while kind is not None:
+            if presses == BACKS[kind]:
+                return None
+            self._tap(call, "B")
+            presses += 1
+            scr = self._await(call, lambda s: s.mode == "battle" and s.phase == "action_menu", BACK_FRAMES)
+            if scr is not None:
+                return scr
+            if self._sub_menu(self._screen()) != kind:
+                return None
+        return scr
+
+    def _back_failed(self, call: Call) -> dict:
+        now = self._screen()
+        return self._res(call, "failed", "menu_desync", self._basic(None, now),
+                         f"B did not bring back the action menu (screen: {now.mode}/{now.phase}); nothing further was pressed")
 
     def _move_not_taken(self, call: Call, scr: Screen, why: str) -> dict | None:
         """Still (or back) at the move menu after A on a move. A refusal text is reported and never retried; a drop
@@ -565,7 +603,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
                              f"the game refused the move: {' '.join(scr.all_text.split())!r}; nothing was retried")
         played = call.text_after_move and (call.move_slot is None or any(" used " in flat(ln) for ln in call.lines))
         if played:            # the turn played and a stray A on the next FIGHT opened this menu: its B is the back
-            back = self._back_to_actions(call)
+            back = self._to_action_menu(call, scr)
             if back is not None:
                 return self._turn_done(call, back)
             why = "the turn played (read `hits`), then the move menu was open and B did not bring back the action menu; " \

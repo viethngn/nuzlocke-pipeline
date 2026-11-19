@@ -66,6 +66,9 @@ class CatchMixin:
         scr = self._screen()
         if stop := self._double_stop(call, scr):
             return stop
+        scr = self._to_action_menu(call, scr)
+        if scr is None:
+            return self._back_failed(call)
         if scr.mode != "battle" or scr.phase != "action_menu":
             return self._res(call, "failed", "not_my_turn", self._basic(None, scr),
                              f"catch needs the action menu (screen: {scr.mode}/{scr.phase})")
