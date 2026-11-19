@@ -7,13 +7,16 @@ from tests.test_nuzlocke_engine import env, make_engine, st  # noqa: F401 - env 
 SPECIES = {"1": {"growth_rate": "medium_fast", "exp_yield": 64}, "2": {"growth_rate": "medium_fast", "exp_yield": 64}}
 
 
-def mon(p, level=9, exp=None, hp=30, mx=30, species=1, nick=None, moves=(45, 10, 52)):
-    return NS(moves=list(moves) + [0], personality=p, species=species, level=level, exp=level ** 3 if exp is None else exp, hp=hp, max_hp=mx,
-              nickname=nick or f"M{p}", is_egg=False)
+def mon(p, level=9, exp=None, hp=30, mx=30, species=1, nick=None, moves=(45, 10, 52), pp=(40, 35, 25), status=0, ability=None):
+    return NS(moves=list(moves) + [0], pp=list(pp) + [0], personality=p, species=species, level=level,
+              exp=level ** 3 if exp is None else exp, hp=hp, max_hp=mx, nickname=nick or f"M{p}", is_egg=False,
+              status=status, ability=ability)
 
 
 CANDY = {"field_use_func": "0x08153B8D", "field_use": 1, "pocket": "Items"}
-ITEMS = {58: {"id": 58, "name": "Rage Candy Bar", "effect": {"cure": ["sleep"]}, "hold_param": 0, "field_use_func": "0x08153A91"},
+ITEMS = {14: {"id": 14, "name": "Antidote", "effect": {"cure": ["poison"]}, "hold_param": 0, "pocket": "Medicine"},
+         21: {"id": 21, "name": "Full Heal", "effect": {"cure": ["poison", "burn", "freeze", "sleep", "paralysis", "confusion"]}, "hold_param": 0},
+         58: {"id": 58, "name": "Rage Candy Bar", "effect": {"cure": ["sleep"]}, "hold_param": 0, "field_use_func": "0x08153A91"},
          102: {"id": 102, "name": "Rare Candy", "effect": {"level_up": True}, "hold_param": 0, **CANDY},
          **{103 + i: {"id": 103 + i, "name": f"Exp. Candy {sz}", "effect": {}, "hold_param": i + 1, **CANDY}
             for i, sz in enumerate(("XS", "S", "M", "L", "XL"))},
@@ -37,6 +40,8 @@ class Sim(GrindMixin):
         self.bag, self.items = dict(bag or {}), items
         self.foe_hits = 10.0                   # the foe's best maxPct against whoever is in front
         self.frail = set()                     # personalities whose switch_ins row carries a warning
+        self.bench_hits = {}                   # personality -> the foe's maxPct against it on its switch_ins row
+        self.status_after_win = None           # (personality, status1) set when a battle is won
         if share is not None:
             self.share, self.share_fails = dict(share), share_fails
             self.exp_share = lambda: dict(self.share)
@@ -72,9 +77,11 @@ class Sim(GrindMixin):
 
     def battle_preview(self):
         self.calls.append(("battle_preview",))
+        act = getattr(getattr(self, "battle", None), "_active_personality", lambda: None)()
         return {"theirs": [{"move": "Tackle", "maxPct": self.foe_hits, "critMaxPct": self.foe_hits * 1.5}],
-                "switch_ins": [{"slot": i, "name": m.nickname} | ({"warning": "one hit can KO it"} if m.personality in self.frail else {})
-                               for i, m in enumerate(self.party) if i and m.hp > 0]}
+                "switch_ins": [{"slot": i, "name": m.nickname, "theirs": [{"move": "Tackle", "maxPct": self.bench_hits.get(m.personality, self.foe_hits)}]}
+                               | ({"warning": "one hit can KO it"} if m.personality in self.frail else {})
+                               for i, m in enumerate(self.party) if m.hp > 0 and (m.personality != act if act is not None else i)]}
 
     def _state(self):
         return NS(mode="battle" if self.enemy else "overworld", party=self.party, enemy_party=[self.enemy] if self.enemy else None,
@@ -84,9 +91,16 @@ class Sim(GrindMixin):
         return False
 
     MOVES = {10: "Scratch", 52: "Ember", 45: "Growl"}
+    CATEGORY = {10: 0, 52: 1, 45: 2}
 
     def _move_name(self, mid):
         return self.MOVES.get(mid)
+
+    def _move_category(self, mid):
+        return self.CATEGORY[mid]
+
+    def _ability(self, m):
+        return m.ability
 
     def find_encounter(self, method, max_steps=200, purpose=None, **kw):
         self.calls.append(("find_encounter", method, purpose))
@@ -96,8 +110,8 @@ class Sim(GrindMixin):
 
     def turn(self):
         return {"status": "done", "reason": "turn", "steps": 1,
-                "state_summary": {"mine": [{"move": "Growl", "status": True}, {"move": "Scratch", "pp": 30, "expected_pct": 40.0},
-                                           {"move": "Ember", "pp": 25, "expected_pct": 120.0}]}}
+                "state_summary": {"mine": [{"move": "Growl", "status": True}, {"move": "Scratch", "pp": 30, "maxPct": 45.0, "expected_pct": 40.0},
+                                           {"move": "Ember", "pp": 25, "maxPct": 130.0, "expected_pct": 120.0}]}}
 
     def battle_turn(self, action):
         self.calls.append(("battle_turn", dict(action)))
@@ -119,6 +133,8 @@ class Sim(GrindMixin):
                         m.level += 1
                 for m in self.party:
                     m.hp = max(1, m.hp - self.hurt)
+                    if self.status_after_win and m.personality == self.status_after_win[0]:
+                        m.status = self.status_after_win[1]
                 return {"status": "done", "reason": "battle_won", "steps": 2}
             return self.turn()
         if action.get("run"):
@@ -282,7 +298,8 @@ def test_the_move_slot_comes_from_the_move_id_not_the_preview_index():
     # the lead's slots are [Ember, Scratch, Growl]; the preview lists them in another order
     g = Sim([mon(1, level=9, exp=729, moves=(52, 10, 45))])
     g.turn = lambda: {"status": "done", "reason": "turn", "steps": 1, "state_summary": {"mine": [
-        {"move": "Growl", "status": True}, {"move": "Scratch", "pp": 30, "expected_pct": 40.0}, {"move": "Ember", "pp": 25, "expected_pct": 120.0}]}}
+        {"move": "Growl", "status": True}, {"move": "Scratch", "pp": 30, "maxPct": 45.0, "expected_pct": 40.0},
+        {"move": "Ember", "pp": 25, "maxPct": 130.0, "expected_pct": 120.0}]}}
     g.grind(target_level=10, cap=15)
     moves = {c[1]["move"] for c in g.calls if c[0] == "battle_turn" and "move" in c[1]}
     assert moves == {0}                                                        # Ember is slot 0 on this Pokémon
@@ -462,7 +479,7 @@ def test_lead_at_the_cap_goes_to_the_target_in_front_with_the_share_off():
 def test_a_target_that_can_be_one_shot_leads_and_switches_on_turn_one():
     weak, strong = mon(1, level=5, exp=125), mon(2, level=14, exp=2744)
     g = Sim([weak, strong], share=SHARE_OFF)
-    g.foe_hits = 120.0                                                     # one Tackle takes 36 of its 30 HP
+    g.foe_hits, g.bench_hits = 120.0, {2: 10.0}                            # one Tackle takes 36 of its 30 HP, 3 of the strong one's
     r = g.grind(target_level=6, cap=14)
     assert r["reason"] == "target_reached" and weak.level == 6
     battle = g.names()[g.names().index("find_encounter"):]
@@ -512,3 +529,91 @@ def test_grind_never_picks_a_move_that_does_nothing():
         {"move": "Scratch", "pp": 30, "expected_pct": 0.0, "no_effect": "type immunity: Normal does not affect Ghost"}]}}
     r = g.grind(target_level=12, cap=15)
     assert r["reason"] == "no_damaging_move" and "move" not in g.names()
+
+
+# -- live-run items 62/63: who may be switched in, no PP, a statused member -----------------------------------
+
+PSN, TOX, BRN, PAR, SLP2 = 1 << 3, 1 << 7, 1 << 4, 1 << 6, 2
+
+
+def test_a_danger_switch_never_takes_a_member_with_a_switch_in_warning():
+    # Exp. Share method (no guard): the lead is low, the bench is a Lv 2 the foe can one-shot -> run, no switch
+    g = Sim([mon(1, level=14, hp=6, mx=30), mon(2, level=2, hp=14, mx=14, nick="Driftwood")])
+    g.enemy, g.frail = mon(900, level=4, species=2), {2}
+    out = g._grind_battle([g.party[1]], 15, {"steps": 0})
+    assert out[:2] == ("interrupted", "low_hp") and "switch" not in g.names() and "run" in g.names()
+
+
+def test_a_danger_switch_never_takes_a_member_the_strongest_hit_would_leave_in_danger():
+    # no warning, but 80% of 14 HP leaves 2.8: under DANGER_HP -> not a safe switch-in
+    g = Sim([mon(1, level=14, hp=6, mx=30), mon(2, level=2, hp=14, mx=14)])
+    g.enemy, g.bench_hits = mon(900, level=4, species=2), {2: 80.0}
+    out = g._grind_battle([g.party[1]], 15, {"steps": 0})
+    assert out[:2] == ("interrupted", "low_hp") and "switch" not in g.names()
+    # the turn-one switch for a guarded target follows the same rule
+    g2 = Sim([mon(1, level=5, exp=125), mon(2, level=14, exp=2744)])
+    g2.enemy, g2.foe_hits, g2.bench_hits = mon(900, level=4, species=2), 120.0, {2: 80.0}
+    out = g2._grind_battle([g2.party[0]], 14, {"steps": 0}, guard={1})
+    assert out[:2] == ("done", "target_can_be_one_shot") and "switch" not in g2.names()
+
+
+def test_a_member_with_no_pp_in_its_damaging_moves_stops_before_walking():
+    g = Sim([mon(1, level=9, exp=729, pp=(40, 0, 0), nick="Bowline")])
+    r = g.grind(target_level=10, cap=15)
+    assert (r["status"], r["reason"]) == ("interrupted", "no_pp") and "Bowline" in r["hint"] and "Center" in r["hint"]
+    assert "find_encounter" not in g.names() and r["restored"] == {"party_order": True, "exp_share": True}
+
+
+def test_no_pp_mid_battle_runs_and_never_struggles():
+    g = Sim([mon(1)])
+    g.turn = lambda: {"status": "done", "reason": "turn", "steps": 1, "state_summary": {"mine": [
+        {"move": "Growl", "status": True}, {"move": "Scratch", "pp": 0, "maxPct": 45.0, "expected_pct": 40.0},
+        {"move": "Ember", "pp": 25, "maxPct": 130.0, "expected_pct": 120.0, "blocked": "Disabled"}]}}
+    g.enemy = mon(900, species=2)
+    out = g._grind_battle([g.party[0]], 15, {"steps": 0})
+    assert out[:2] == ("interrupted", "no_pp") and "move" not in g.names() and "run" in g.names()
+    g.turn = lambda: {"status": "done", "reason": "turn", "steps": 1, "state_summary": {"mine": [
+        {"move": "Scratch", "pp": 30, "maxPct": 0.0, "expected_pct": 0.0}]}}         # no effect on this foe
+    g.calls, g.enemy = [], mon(900, species=2)
+    out = g._grind_battle([g.party[0]], 15, {"steps": 0})
+    assert out[:2] == ("interrupted", "no_damaging_move") and "move" not in g.names()
+
+
+def test_a_poisoned_lead_stops_with_status_and_names_the_cure_in_the_bag():
+    g = Sim([mon(1, level=9, exp=729, status=PSN, nick="Bowline")], bag={"Antidote": 2, "Full Heal": 1})
+    r = g.grind(target_level=10, cap=15)
+    assert (r["status"], r["reason"]) == ("interrupted", "status") and "find_encounter" not in g.names()
+    assert "Bowline" in r["hint"] and "poisoned" in r["hint"] and "Antidote" in r["hint"]
+    g2 = Sim([mon(1, level=9, exp=729, status=SLP2, nick="Bowline")])
+    r2 = g2.grind(target_level=10, cap=15)
+    assert r2["reason"] == "status" and "asleep" in r2["hint"] and "Center" in r2["hint"]
+
+
+def test_a_status_taken_in_battle_finishes_that_battle_then_stops_and_restores():
+    weak, strong = mon(1, level=5, exp=125), mon(2, level=14, exp=2744, nick="Bowline")
+    g = Sim([weak, strong], share=SHARE_OFF, gain=10)
+    g.status_after_win = (2, PAR)
+    r = g.grind(target_level=7, cap=20)
+    assert (r["status"], r["reason"]) == ("interrupted", "status") and r["battles"] == 1 and "paralyzed" in r["hint"]
+    assert [m.personality for m in g.party] == [1, 2] and g.share["on"] is False
+    assert r["restored"] == {"party_order": True, "exp_share": True} and r["members"][0]["used"] == ["exp_share"]
+
+
+def test_poison_heal_and_magic_guard_make_poison_harmless_but_not_paralysis():
+    g = Sim([mon(1, level=9, exp=729, status=TOX, ability="Poison Heal", nick="Barnacle")])
+    assert g.grind(target_level=10, cap=15)["reason"] == "target_reached"
+    g = Sim([mon(1, level=9, exp=729, status=BRN, ability="Magic Guard")])
+    assert g.grind(target_level=10, cap=15)["reason"] == "target_reached"
+    g = Sim([mon(1, level=9, exp=729, status=PAR, ability="Magic Guard")])
+    assert g.grind(target_level=10, cap=15)["reason"] == "status"
+    g = Sim([mon(1, level=9, exp=729, status=BRN, ability="Guts")])           # Guts: the burn still drains HP
+    assert g.grind(target_level=10, cap=15)["reason"] == "status"
+    g = Sim([mon(1, level=9, exp=729, status=PSN, ability=None)])             # ability unread: never guessed harmless
+    assert g.grind(target_level=10, cap=15)["reason"] == "status"
+
+
+def test_a_statused_or_ppless_member_is_never_a_switch_in():
+    g = Sim([mon(1, level=14, hp=6, mx=30), mon(2, status=PSN), mon(3, pp=(40, 0, 0))])
+    g.enemy = mon(900, level=4, species=2)
+    out = g._grind_battle([g.party[0]], 15, {"steps": 0})
+    assert out[:2] == ("interrupted", "low_hp") and "switch" not in g.names()

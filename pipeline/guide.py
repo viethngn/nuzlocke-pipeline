@@ -80,7 +80,7 @@ HABITS: list[str] = [
     "Set your lead with `party_order` before a boss or a risky route; check `team` after.",
     "Use `find_encounter` to look for the area's first encounter; pass purpose=\"grind\" only to train on a used area.",
     "Shop with `buy` and `sell` at a Mart: the clerk's real list is the truth (it grows with badges); `item_info` has prices and `find_item` says where an item is sold.",
-    "`grind` stops for low HP, trainers and the cap; heal when it says low_hp.",
+    "`grind` stops for low HP, status, no PP, trainers and the cap; heal when it says low_hp, status or no_pp.",
     "`grind` trains in a fixed order: Exp. Candies, then Rare Candies (no risk, anywhere, never past the cap); then Exp. Share on with the strongest in front; then Exp. Share off with the weak one in front, only while one foe hit cannot KO it (else it switches on turn one).",
     "`grind` puts the party order and the Exp. Share back when it stops; its members block says which method each one used and why one was skipped.",
     "Use `narrate` at story moments: plans, reactions, deaths, wins.",
