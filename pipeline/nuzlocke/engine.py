@@ -292,6 +292,24 @@ class RulesEngine:
             why.append("only one living Pokémon in the party")
         return why
 
+    def walk_encounter(self, state, confirm: bool = False) -> str | None:
+        """A walk whose only way crosses this map's tall grass: find_encounter's own check, so its encounter_at_risk
+        warning when the unused encounter is at risk; else a note when the area is unused and a wild battle would
+        count; None when it is used, not counted yet (no Poké Ball received) or the rules keep no area encounter."""
+        if state is None:
+            return None
+        why = self.check("find_encounter", {"method": "land", "confirm": confirm}, state)
+        if why is not None:          # rule_blocked: the area is already used; run_over: nothing left to warn about
+            return why.replace("Nothing was pressed", "Stopped before the tall grass") \
+                if why.startswith("encounter_at_risk") else None
+        map_ = [state.map_group, state.map_num]
+        key = self.area_key(map_, "land")
+        if not self.rules.first_per_area or key is None or (
+                self.rules.count_from == "first_balls" and self._balls_received(lambda *a, **k: None, state) is False):
+            return None
+        name = (self.areas.get(self.area_of(map_)) or {}).get("name") or key
+        return f"{name}'s encounter is still unused: a wild battle in this grass will count as its one chance"
+
     def _spare_living(self, state) -> bool:
         """A living Pokémon the run owns outside the party (the ledger, else the PC): travelling alone is then a choice.
         With none known (an unread PC included) it is not a reason: a warning nothing can fix only trains confirm=True."""

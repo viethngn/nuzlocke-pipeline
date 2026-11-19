@@ -59,6 +59,7 @@ def _get_ctx():
             raise ProfileError(str(e)) from e
         _ctx["profile"], _ctx["client"] = profile, client
         _ctx["executor"] = Executor(client, profile, rom)
+        _ctx["executor"].encounter_check = _walk_encounter
         _ctx["stamp"] = stamp
         rec = _ctx.get("recorder")
         if rec is not None:              # keep the run's recorder (rules engine, ledger, open battle): re-wire it
@@ -131,6 +132,12 @@ def _recorder():
         except Exception:  # noqa: BLE001 - no battle actor: the catch rows note those facts as unknown
             pass
     return rec
+
+
+def _walk_encounter(state, confirm):
+    """The rules' verdict on a walk through this map's grass (RulesEngine.walk_encounter); None outside a run."""
+    eng = getattr(_ctx.get("recorder"), "engine", None)
+    return eng.walk_encounter(state, confirm) if eng is not None else None
 
 
 def _run_ledger():
@@ -258,20 +265,23 @@ def press_buttons(seq: list[dict]) -> dict:
 
 
 @mcp.tool()
-def walk_to(x: int, y: int, avoid_grass: bool = True, fight_trainers: bool = False, reason: str | None = None) -> dict:
-    """[act] Walk to map tile (x, y), re-planning around obstacles and stopping early on a battle, dialogue or map change. A warp/door tile, or an off-map tile next to a connection (e.g. y = -1 for north), can be the target to change maps. `avoid_grass` is best effort: when the only way is through tall grass it walks through it and says so (`grass: {avoided: false, needed: true}`; a wild battle may start). Unbeaten trainers' sight lines (facing and range from the ROM; a turning trainer sees all four ways; an unreadable beaten flag counts as unbeaten) are avoided like walls when there is a way around; when the only way crosses one it stops on the tile before with interrupted/trainer_ahead (the trainer, its team and your party in the hint) unless `fight_trainers=True`. `trainers: {avoided, on_path: [{trainer, at, team}]}` is in the result when the map has an unbeaten trainer. Returns {status, reason, ...} with status done/failed/interrupted; failed/unreachable has a hint on what blocks the tile. Optional `reason`: a short note on why, recorded as a decision event."""
-    args = {"x": x, "y": y, "avoid_grass": avoid_grass, "fight_trainers": fight_trainers, "reason": reason}
+def walk_to(x: int, y: int, avoid_grass: bool = True, fight_trainers: bool = False, confirm: bool = False,
+            reason: str | None = None) -> dict:
+    """[act] Walk to map tile (x, y), re-planning around obstacles and stopping early on a battle, dialogue or map change. A warp/door tile, or an off-map tile next to a connection (e.g. y = -1 for north), can be the target to change maps. `avoid_grass` is best effort: when the only way is through tall grass it walks through it and says so (`grass: {avoided: false, needed: true}`; a wild battle may start). Unbeaten trainers' sight lines (facing and range from the ROM; a turning trainer sees all four ways; an unreadable beaten flag counts as unbeaten) are avoided like walls when there is a way around; when the only way crosses one it stops on the tile before with interrupted/trainer_ahead (the trainer, its team and your party in the hint) unless `fight_trainers=True`. `trainers: {avoided, on_path: [{trainer, at, team}]}` is in the result when the map has an unbeaten trainer. When that grass is an unused area's one encounter it stops before the grass with interrupted/encounter_at_risk as find_encounter does (no Poké Balls, a lead below half HP, one Pokémon alive while another waits in the PC) unless `confirm=True`; otherwise `grass.note` says the area is unused and a wild battle there will count. Returns {status, reason, ...} with status done/failed/interrupted; failed/unreachable has a hint on what blocks the tile. Optional `reason`: a short note on why, recorded as a decision event."""
+    args = {"x": x, "y": y, "avoid_grass": avoid_grass, "fight_trainers": fight_trainers, "confirm": confirm,
+            "reason": reason}
     return _play("walk_to", args, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].walk_to(
-        x, y, avoid_grass=avoid_grass, fight_trainers=fight_trainers))))
+        x, y, avoid_grass=avoid_grass, fight_trainers=fight_trainers, confirm=confirm))))
 
 
 @mcp.tool()
-def travel_to(target: str | list[int], avoid_grass: bool = True, fight_trainers: bool = False,
+def travel_to(target: str | list[int], avoid_grass: bool = True, fight_trainers: bool = False, confirm: bool = False,
               reason: str | None = None) -> dict:
-    """[act] Travel across maps to `target`: a place name or area id ("Rustboro City", "route-104"; a town or route name means its outdoor map, not the houses in it), "group.num", [group, num] (arrive on that map) or [group, num, x, y] (that tile); "pokemon_center" / "mart" (the nearest one you can reach) or "Rustboro City Pokemon Center" / "Rustboro City Mart". Plans over the ROM world graph (warps, map connections, ledges and gates) with the gates you can open right now (badge + HM in the bag for Surf, Cut, Rock Smash, Waterfall; story flags), then walks leg by leg with walk_to, using field moves where a gate needs one (it presses yes only when the prompt names the move). Strength puzzles and Dive are not supported yet. Stops early on a battle, dialogue or unexpected prompt: call it again with the same target to resume from where you stand. Returns {status, reason, legs, grass, ...} (done adds `map_name`); failed/no_path names the gates that block the way and why (`closed`), or says this map has no exit in the graph (scripted exits: walk_to one from get_state(detail=True)); `grass` says whether tall grass was needed on a leg. Each leg avoids unbeaten trainers' sight lines as walk_to does: interrupted/trainer_ahead when the only way crosses one, unless `fight_trainers=True`; `trainers` sums the legs. Optional `reason` is recorded as a decision event."""
-    args = {"target": target, "avoid_grass": avoid_grass, "fight_trainers": fight_trainers, "reason": reason}
+    """[act] Travel across maps to `target`: a place name or area id ("Rustboro City", "route-104"; a town or route name means its outdoor map, not the houses in it), "group.num", [group, num] (arrive on that map) or [group, num, x, y] (that tile); "pokemon_center" / "mart" (the nearest one you can reach) or "Rustboro City Pokemon Center" / "Rustboro City Mart". Plans over the ROM world graph (warps, map connections, ledges and gates) with the gates you can open right now (badge + HM in the bag for Surf, Cut, Rock Smash, Waterfall; story flags), then walks leg by leg with walk_to, using field moves where a gate needs one (it presses yes only when the prompt names the move). Strength puzzles and Dive are not supported yet. Stops early on a battle, dialogue or unexpected prompt: call it again with the same target to resume from where you stand. Returns {status, reason, legs, grass, ...} (done adds `map_name`); failed/no_path names the gates that block the way and why (`closed`), or says this map has no exit in the graph (scripted exits: walk_to one from get_state(detail=True)); `grass` says whether tall grass was needed on a leg. Each leg avoids unbeaten trainers' sight lines as walk_to does: interrupted/trainer_ahead when the only way crosses one, unless `fight_trainers=True`; `trainers` sums the legs. Grass that is an unused area's one encounter stops a leg with interrupted/encounter_at_risk as walk_to does, unless `confirm=True` (`grass.note` when nothing is at risk). Optional `reason` is recorded as a decision event."""
+    args = {"target": target, "avoid_grass": avoid_grass, "fight_trainers": fight_trainers, "confirm": confirm,
+            "reason": reason}
     return _play("travel_to", args, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].travel_to(
-        target, avoid_grass=avoid_grass, fight_trainers=fight_trainers))))
+        target, avoid_grass=avoid_grass, fight_trainers=fight_trainers, confirm=confirm))))
 
 
 @mcp.tool()
@@ -291,10 +301,11 @@ def fish(rod: str = "rod", reason: str | None = None) -> dict:
 
 
 @mcp.tool()
-def heal_at_center(fight_trainers: bool = False, reason: str | None = None) -> dict:
-    """[act] Heal the whole team: travel to a Pokemon Center, talk to the nurse across the counter, say yes only to the heal question and press through to the end. The Center is the nearest in steps whose way crosses no unbeaten trainer's sight (else the one crossing the fewest); `center: {town, map, steps, trainers_on_path, why}` says which and why. When every way crosses a trainer's sight it returns interrupted/trainer_ahead at once (nothing pressed; the trainers and their teams in the hint) unless `fight_trainers=True`; a hurt party carrying potions or status cures is told so in the hint (use_item heals where you stand). done/healed records a `heal` event with every party member's HP before and after; done/healed_unverified means some party slots could not be read, so no heal event is written (check `team`); any other result has `healed: false` and `party_hp: {now}` only (failed/not_healed: the dialogue ended but the hint's Pokemon are still hurt). Stops on a battle, dialogue or any prompt it does not know: call it again to resume. Optional `reason` is recorded as a decision event."""
-    return _play("heal_at_center", {"fight_trainers": fight_trainers, "reason": reason},
-                 lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].heal_at_center(fight_trainers=fight_trainers))))
+def heal_at_center(fight_trainers: bool = False, confirm: bool = False, reason: str | None = None) -> dict:
+    """[act] Heal the whole team: travel to a Pokemon Center, talk to the nurse across the counter, say yes only to the heal question and press through to the end. The Center is the nearest in steps whose way crosses no unbeaten trainer's sight (else the one crossing the fewest); `center: {town, map, steps, trainers_on_path, why}` says which and why. When every way crosses a trainer's sight it returns interrupted/trainer_ahead at once (nothing pressed; the trainers and their teams in the hint) unless `fight_trainers=True`; a hurt party carrying potions or status cures is told so in the hint (use_item heals where you stand). done/healed records a `heal` event with every party member's HP before and after; done/healed_unverified means some party slots could not be read, so no heal event is written (check `team`); any other result has `healed: false` and `party_hp: {now}` only (failed/not_healed: the dialogue ended but the hint's Pokemon are still hurt). Stops on a battle, dialogue or any prompt it does not know: call it again to resume. A way through an unused area's grass stops with interrupted/encounter_at_risk as walk_to does, unless `confirm=True`. Optional `reason` is recorded as a decision event."""
+    return _play("heal_at_center", {"fight_trainers": fight_trainers, "confirm": confirm, "reason": reason},
+                 lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].heal_at_center(
+                     fight_trainers=fight_trainers, confirm=confirm))))
 
 
 @mcp.tool()

@@ -87,7 +87,7 @@ def test_answer_prompt_refuses_unknown_prompt():
 
 
 def test_walk_to_battle_hint():
-    ex = NS(walk_to=lambda x, y, avoid_grass=True, fight_trainers=False: {"status": "interrupted", "reason": "battle"},
+    ex = NS(walk_to=lambda x, y, avoid_grass=True, fight_trainers=False, confirm=False: {"status": "interrupted", "reason": "battle"},
             interact=lambda d=None: {"status": "done", "reason": "reached", "hint": "x"})
     mcp_server._ctx.update(client=None, profile=None, executor=ex)
     out = mcp_server.walk_to(1, 2)

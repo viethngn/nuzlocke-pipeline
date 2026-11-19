@@ -43,6 +43,7 @@ class Sim(FieldMixin):
         self.world = world
         self.surfing = surfing
         self.walks, self.interacts, self.chooses, self.travels, self.advances = [], [], [], [], 0
+        self.confirms = []
         self.battle_after = None      # battle on the n-th walk
         self.dialog = ("", False)
         self.after_choose = lambda: None
@@ -68,8 +69,9 @@ class Sim(FieldMixin):
         self.s.x, self.s.y = x, y
         return {"status": "done", "reason": "reached", "steps": 3}
 
-    def travel_to(self, target, fight_trainers=False):
+    def travel_to(self, target, fight_trainers=False, confirm=True):
         self.travels.append(target)
+        self.confirms.append(confirm)
         self.s.map_group, self.s.map_num, self.s.x, self.s.y = 0, 5, 3, 5
         return {"status": "done", "reason": "reached", "steps": 7, "legs": []}
 
@@ -220,6 +222,13 @@ def test_heal_travels_walks_across_the_counter_and_says_yes():
     assert r["steps"] == 7 + 3 + 2 + 2
 
 
+def test_heal_passes_confirm_to_the_walk():
+    for confirm in (False, True):
+        sim = center_sim()
+        sim.heal_at_center(confirm=confirm)
+        assert sim.confirms == [confirm]
+
+
 def test_heal_fails_when_the_party_is_still_hurt_after_the_nurse():
     sim = center_sim()
     sim.after_choose = lambda: None
@@ -267,7 +276,7 @@ def test_heal_already_in_a_center_skips_travel():
 
 def test_heal_stops_when_travel_is_interrupted():
     sim = center_sim()
-    sim.travel_to = lambda t, fight_trainers=False: {"status": "interrupted", "reason": "battle", "steps": 4, "legs": []}
+    sim.travel_to = lambda t, fight_trainers=False, confirm=True: {"status": "interrupted", "reason": "battle", "steps": 4, "legs": []}
     r = sim.heal_at_center()
     assert r["status"] == "interrupted" and r["reason"] == "battle" and sim.interacts == []
 
@@ -301,7 +310,7 @@ def two_center_sim(routes, **kw):
         sim.route_calls.append(sorted(keys))
         return routes
 
-    def travel(target, fight_trainers=False):
+    def travel(target, fight_trainers=False, confirm=True):
         sim.travels.append(target)
         sim.s.map_group, sim.s.map_num, sim.s.x, sim.s.y = target[0], target[1], 3, 5
         return {"status": "done", "reason": "reached", "steps": 30, "legs": []}
@@ -344,14 +353,14 @@ def test_hurt_party_with_potions_is_told_to_use_them_here():
     r = sim.heal_at_center()
     assert r["reason"] == "trainer_ahead"
     assert "Potion x4" in r["hint"] and "Escape Rope" not in r["hint"] and "use_item" in r["hint"]
-    sim.travel_to = lambda t, fight_trainers=False: {"status": "interrupted", "reason": "dialogue", "steps": 11}
+    sim.travel_to = lambda t, fight_trainers=False, confirm=True: {"status": "interrupted", "reason": "dialogue", "steps": 11}
     r = sim.heal_at_center(fight_trainers=True)
     assert r["reason"] == "dialogue" and "Potion x4" in r["hint"]
 
 
 def test_an_interrupted_heal_does_not_look_like_a_heal():
     sim = center_sim()
-    sim.travel_to = lambda t, fight_trainers=False: {"status": "interrupted", "reason": "dialogue", "steps": 11, "legs": []}
+    sim.travel_to = lambda t, fight_trainers=False, confirm=True: {"status": "interrupted", "reason": "dialogue", "steps": 11, "legs": []}
     r = sim.heal_at_center()
     assert r["status"] == "interrupted" and r["healed"] is False
     assert "before" not in r["party_hp"] and "after" not in r["party_hp"]
