@@ -146,3 +146,10 @@ def test_instructions_point_to_help_rules():
     text = guide.instructions()
     assert text.index('help("rules")') < text.index("[look]")
     assert "How this Nuzlocke run works" in text
+
+
+def test_doubles_habit_present():
+    assert any("double battle" in h and "`battle_preview`" in h and "a refused order presses nothing" in h
+               for h in guide.HABITS)
+    line = next(h for h in guide.HABITS if "double_battle_unsupported" in h)
+    assert "wild" in line and "partner" in line and "`ask_user`" in line

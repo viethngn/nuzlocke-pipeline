@@ -71,7 +71,7 @@ HABITS: list[str] = [
     "Call `battle_preview` before each battle turn and pick moves by its numbers.",
     "Before a switch, read switch_ins in `battle_preview`: the foe's moves against each bench Pokemon; never send in one with a warning (one hit can KO it, or a foe move's damage against it is unknown).",
     "Use `travel_to` for any trip longer than one map; use `walk_to` inside a map.",
-    "`walk_to` and `travel_to` go around unbeaten trainers' sight lines; on a trainer_ahead stop, check `team` and heal or pick another way before calling again with fight_trainers=True. A `double: true` stop is a double battle the tools cannot play yet: find another way or `ask_user`.",
+    "`walk_to` and `travel_to` go around unbeaten trainers' sight lines; on a trainer_ahead stop, check `team` and heal or pick another way before calling again with fight_trainers=True. A `double: true` stop is a double-battle trainer the walking tools do not fight yet: find another way or `ask_user`.",
     "Pass `reason` on act tools (`travel_to`, `walk_to`, `find_encounter`, `heal_at_center`, `fish`, `party_order`, `give_item`, `take_item`, `use_item`, `use_repel`, `set_exp_share`, `pc_deposit`, `pc_withdraw`, `pc_move`, `bury`, `bench`, `unbench`, `nickname`, `buy`, `sell`, `grind`, `interact`, `choose`, `battle_turn`, `catch`, `learn_move`) for real decisions.",
     "Call `heal_at_center` when the team is hurt, before a gym or a long route; never walk on with a fainting-low team. Its hint lists every status with what the ability does with it (Poison Heal, Guts...) and the cure: whether to cure is your call.",
     "Heal with `use_item` (a Potion on a hurt Pokemon) instead of walking to a Center when it is cheaper.",
@@ -89,7 +89,8 @@ HABITS: list[str] = [
     "Battle tools return to the Fight/Bag menu themselves from an open move menu or battle bag: never `press_buttons` for that.",
     "The start of a new game (title screen and main menu, intro speech, wall clock, starter bag) has no goal tool: there, and only there, use `press_buttons` one press at a time with `look` before and after (help(\"new_game\")).",
     "A result reason rule_check_failed or cap_unknown means the rules could not be checked (an unreadable read): nothing was pressed; check `get_state` or `team`, then retry or `ask_user`; never work around it with `press_buttons`.",
-    "A result reason double_battle_unsupported means a double battle: nothing was pressed; never use `press_buttons` in it; call `ask_user` (the operator plays or skips that battle).",
+    "A result reason double_battle_unsupported means a wild double battle or a battle beside a partner: nothing was pressed; never use `press_buttons` in it; call `ask_user` (the operator plays or skips that battle).",
+    "In a double battle call `battle_preview` first; one `battle_turn` carries an order for each of your Pokémon that can act; a refused order presses nothing. Give a move's target only when its preview row says needs_target; after a failure read held (what the game still holds) before the next call.",
 ]
 
 TOPICS: dict[str, dict] = {
