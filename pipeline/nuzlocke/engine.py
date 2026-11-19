@@ -7,7 +7,7 @@ from datetime import datetime
 from pathlib import Path
 
 from pipeline.nuzlocke.families import families as build_families, shedinja_species
-from pipeline.nuzlocke.ledger import RunLedger
+from pipeline.nuzlocke.ledger import RUN_OVER, RunLedger, mon_key
 from pipeline.nuzlocke.rules import Rules, level_cap
 from pipeline.run import context
 from pipeline.run.events import EventLog
@@ -175,7 +175,7 @@ class RulesEngine:
         if tool not in PLAY_TOOLS:
             return None
         if led.run_over:
-            return "run_over: the run has ended (lost); no further play"
+            return f"run_over: {RUN_OVER}"
         if tool in ("give_item", "use_item", "use_repel", "buy") and str(args.get("item", "")).lower() in self.rules.banned_items:
             return f"rule_blocked: {args.get('item')} is banned by this run's rules (banned_items)"
         if tool == "use_repel" and self.rules.repel_manipulation == "forbidden":
@@ -340,8 +340,13 @@ class RulesEngine:
                           for e in events or [])
         # a battle that ended in this call: a mon that was at 0 HP when the call began may already be healed
         pool = party + (_mons(before) if had_battle_end else [])
+        # a white-out warps to a Center and revives the party before the call returns (tides-03 e000502): this call's
+        # faints are deaths whatever HP reads now, and under run_ends a lost battle killed everyone in the party
+        fainted = {mon_key(d.get("personality"), (d.get("target") or {}).get("species_id"), led.shed)
+                   for e in events or [] if e.get("type") == "faint" for d in [e.get("data") or {}]}
         for m in pool:
-            if m.hp <= 0 and led.key(m) not in led.dead and not getattr(m, "is_egg", False):
+            if (m.hp <= 0 or led.key(m) in fainted or (lost_battle and rules.whiteout == "run_ends")) \
+                    and led.key(m) not in led.dead and not getattr(m, "is_egg", False):
                 cause_event = led.faints.get(led.key(m))     # applied above: this call's faints and earlier ones
                 if cause_event is None and getattr(after, "mode", None) not in ("overworld", "dialogue") and not (
                         had_battle_end or lost_battle or led.run_over or (whole and not any(x.hp > 0 for x in party))):

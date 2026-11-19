@@ -101,15 +101,20 @@ def check_log(run_dir) -> list[dict]:
             return gaps
         # shortcut: state.json holds no PC members and no personalities, so only the party is compared, by species+nickname
         party = [dict(m) for m in state.get("party") or [] if isinstance(m, dict)]
-        for k, m in build_cast(events, None, shed=shed)["members"].items():
-            if m["status"] != "party":
-                continue
+        members = build_cast(events, None, shed=shed)["members"]
+
+        def take(m):
             hit = next((p for p in party if p.get("species") == m["species"]
                         and (m["nickname"] is None or p.get("nickname") == m["nickname"])), None)
-            if hit is None:
-                gap("cast_out_of_step", m["met"]["event"], f"{m['nickname'] or m['species']} ({k}) is in the party in cast.json but not in state.json")
-            else:
+            if hit is not None:
                 party.remove(hit)
+            return hit
+        for k, m in members.items():
+            if m["status"] == "party" and take(m) is None:
+                gap("cast_out_of_step", m["met"]["event"], f"{m['nickname'] or m['species']} ({k}) is in the party in cast.json but not in state.json")
+        for m in members.values():      # the dead stay in the party until buried (a white-out even revives them)
+            if m["status"] == "dead":
+                take(m)
         for p in party:
             gap("cast_out_of_step", state.get("last_event_id") or "", f"{p.get('nickname') or p.get('species')} is in state.json's party but not in the cast")
     return gaps
