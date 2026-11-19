@@ -1304,3 +1304,119 @@ def test_singles_switch_check_unchanged(env):
         assert eng.check("battle_turn", {"action": {"item": "Potion", "target": 4}}, s) is None
     plain = st("battle", party=[mon(101, 10), mon(300, 30), mon(301, 30), mon(302, 30)])   # no battle_format attribute
     assert eng.check("battle_turn", {"action": {"switch": 3}}, plain) is None
+
+
+# -- partner battles: the partner's Pokémon are not ours (after) ---------------------------------------------------
+OURS4 = (1, 2, 3, 4)       # owned: 1 Bulbasaur, 2-4 Pidgey; 1-3 fight (picked 2, 1, 3), 4 stays out
+PARTNER = (7, 8, 9)        # the partner's three, written to slots 3-5 by the game
+
+
+def _p(fmt, mode="battle", party=(), badges=0):
+    s = st(mode, party=party, enemy=[mon(500, 30)] if mode == "battle" else None, badges=badges)
+    s.battle_format = fmt
+    return s
+
+
+def _ours4(hp=None):
+    hp = hp or {}
+    return [mon(p, 1 if p == 1 else 10, hp=hp.get(p, 20)) for p in OURS4]
+
+
+def _battle_party(hp=None, partner_hp=None, partner_level=5):
+    """The battle arrangement: picked 2, 1, 3 in slots 0-2, the partner's in 3-5."""
+    hp, partner_hp = hp or {}, partner_hp or {}
+    ours = {m.personality: m for m in _ours4(hp)}
+    return [ours[2], ours[1], ours[3]] + [mon(p, 30, partner_level, hp=partner_hp.get(p, 20)) for p in PARTNER]
+
+
+def _partner_engine(env, **rules):
+    eng, s = make_engine(env, **rules), Sink()
+    eng.after("walk_to", {}, {}, st(party=_ours4()), st(party=_ours4()), [], s)     # all four owned (gifts)
+    assert len(s.of("gift")) == 4
+    start = {"id": "e9", "type": "battle_start", "data": {"kind": "trainer", "format": "partner", "opponent": [],
+                                                           "party": []}}
+    s = Sink()
+    eng.after("interact", {}, {}, st(party=_ours4()), _p("partner", party=_battle_party()), [start], s)
+    assert s.types() == []                           # the battle start: the partner's three are no gifts
+    return eng, s
+
+
+def _end(eng, s, before_party, after_party, outcome="won", fmt=None, faint=()):
+    ev = [*faints(*faint), {"id": "e8", "type": "battle_end", "data": {"outcome": outcome}}]
+    return eng.after("battle_turn", {}, {}, _p("partner", party=before_party), _p(fmt, "overworld", after_party), ev, s)
+
+
+def test_partner_mons_no_gift_at_battle_start(env):
+    eng, s = _partner_engine(env)
+    eng.after("battle_turn", {}, {}, _p("partner", party=_battle_party()), _p("partner", party=_battle_party()), [], s)
+    # the battle ended; the party is still in its battle arrangement for a moment (the format reads None)
+    _end(eng, s, _battle_party(), _battle_party())
+    eng.after("walk_to", {}, {}, _p(None, "overworld", _battle_party()), _p(None, "overworld", _battle_party()), [], s)
+    assert not s.of("gift") and not s.of("death") and not s.of("whiteout")
+    assert all(p not in eng.ledger.party_mons for p in PARTNER)
+
+
+def test_partner_mon_faint_no_death(env):
+    eng, s = _partner_engine(env)
+    down = _battle_party(partner_hp={8: 0})
+    pf = {"id": "e7", "type": "partner_faint", "data": {"personality": 8}}
+    eng.after("battle_turn", {}, {}, _p("partner", party=_battle_party()), _p("partner", party=down), [pf], s)
+    _end(eng, s, down, down)
+    eng.after("walk_to", {}, {}, _p(None, "overworld", down), _p(None, "overworld", _ours4()), [], s)
+    assert not s.of("death") and not s.of("whiteout") and not s.of("run_end")
+
+
+def test_our_faint_in_partner_battle_is_death(env):
+    eng, s = _partner_engine(env)
+    down = _battle_party(hp={1: 0})
+    eng.after("battle_turn", {}, {}, _p("partner", party=_battle_party()), _p("partner", party=down), faints(1), s)
+    d = s.of("death")
+    assert len(d) == 1 and d[0][1]["personality"] == 1
+    _end(eng, s, down, down)
+    eng.after("walk_to", {}, {}, _p(None, "overworld", down), _p(None, "overworld", _ours4({1: 0})), [], s)
+    assert len(s.of("death")) == 1 and 1 in eng.ledger.dead and not s.of("whiteout")
+
+
+def test_partner_win_all_ours_fainted_no_whiteout(env):
+    eng, s = _partner_engine(env)
+    hp0 = {1: 0, 2: 0, 3: 0}
+    down = _battle_party(hp=hp0)
+    eng.after("battle_turn", {}, {}, _p("partner", party=_battle_party()), _p("partner", party=down),
+              faints(1, 2, 3), s)
+    assert sorted(d[1]["personality"] for d in s.of("death")) == [1, 2, 3]
+    assert not s.of("whiteout")                       # the partner fights on
+    _end(eng, s, down, down)                          # the partner won it: a win (owner's ruling)
+    assert not s.of("whiteout")
+    eng.after("walk_to", {}, {}, _p(None, "overworld", down), _p(None, "overworld", down), [], s)
+    assert not s.of("whiteout")                       # still the battle arrangement after the win
+    eng.after("walk_to", {}, {}, _p(None, "overworld", down), _p(None, "overworld", _ours4(hp0)), [], s)
+    assert not s.of("whiteout") and not s.of("run_end") and len(s.of("death")) == 3
+    assert eng.check("walk_to", {}, st()) is None     # 4 lives: the run goes on
+
+
+def test_partner_battle_lost_is_whiteout(env):
+    eng, s = _partner_engine(env)
+    down = _battle_party(hp={1: 0, 2: 0, 3: 0}, partner_hp={7: 0, 8: 0, 9: 0})
+    _end(eng, s, down, _ours4({1: 0, 2: 0, 3: 0}), outcome="lost", faint=(1, 2, 3))
+    assert s.of("whiteout") and s.of("run_end")
+    assert sorted(d[1]["personality"] for d in s.of("death")) == [1, 2, 3, 4]   # run_ends: ours only, never the partner's
+
+
+def test_restore_after_battle_no_gift_no_release(env):
+    eng, s = _partner_engine(env)
+    _end(eng, s, _battle_party(), _ours4())           # the restore inside the battle_end call
+    eng.after("walk_to", {}, {}, _p(None, "overworld", _ours4()), _p(None, "overworld", _ours4()), [], s)
+    assert s.types() == []
+    eng2, s2 = _partner_engine(env)                   # the restore one call after the battle_end
+    _end(eng2, s2, _battle_party(), _battle_party())
+    eng2.after("walk_to", {}, {}, _p(None, "overworld", _battle_party()), _p(None, "overworld", _ours4()), [], s2)
+    assert s2.types() == []
+
+
+def test_level_cap_ignores_partner_mons(env):
+    eng, s = _partner_engine(env)
+    big = _battle_party(partner_level=50)             # the cap is 15
+    r = eng.after("battle_turn", {}, {}, _p("partner", party=big), _p("partner", party=big), [], s)
+    assert r["over_cap"] == [] and r["warnings"] == []
+    r = _end(eng, s, big, big)
+    assert r["over_cap"] == [] and not s.of("rule_note")
