@@ -94,7 +94,7 @@ HABITS: list[str] = [
     "A result reason rule_check_failed or cap_unknown means the rules could not be checked (an unreadable read): nothing was pressed; check `get_state` or `team`, then retry or `ask_user`; never work around it with `press_buttons`.",
     "A result reason double_battle_unsupported means a wild double battle or a battle beside a partner: nothing was pressed; never use `press_buttons` in it; call `ask_user` (the operator plays or skips that battle).",
     "Before a battle beside a partner the game opens a party screen with CONFIRM: pick who fights with `choose_party` (1 to 3 slots, the first leads; fewer when fewer can fight), never `press_buttons`; until it is live-checked it refuses on a real run (not_live_checked): call `ask_user`.",
-    "In a double battle call `battle_preview` first; one `battle_turn` carries an order for each of your Pokémon that can act; a refused order presses nothing. Give a move's target only when its preview row says needs_target; after a failure read held (what the game still holds) before the next call.",
+    "In a double battle call `battle_preview` first; one `battle_turn` carries an order for each of your Pokémon that can act; a refused order presses nothing. Give a move's target only when its preview row says needs_target; after a failure read held (what the game still holds) before the next call (help(\"doubles\")).",
 ]
 
 TOPICS: dict[str, dict] = {
@@ -142,6 +142,34 @@ TOPICS: dict[str, dict] = {
                      "wall clock: A presses; at \"Is this the correct time?\" press Up (to YES), then A",
                      "starter bag: Right, A, then A on YES at \"Do you choose this POKeMON?\"",
                      "the starter's nickname is not asked at the bag: Birch asks later in his lab (yes, then `nickname`)"]},
+    "doubles": {"question": "How do I play a double battle?",
+                "tools": {"battle_preview": "the numbers, by position (left, right, foe_left, foe_right)",
+                          "battle_turn": "one order per Pokemon of yours that acts, all in one call",
+                          "ask_user": "a battle the tools refuse"},
+                "steps": [
+                    "Call `battle_preview` first. `mine`: per seat of yours (left, right), one row per move; "
+                    "`needs_target: true` means the move opens the target picker; `vs` is its damage per target "
+                    "(its keys are the targets it can take); a row with `refused` is a move battle_turn refuses. "
+                    "`theirs`: each foe's moves against each of your seats. `switch_ins`: what each foe does to each "
+                    "bench Pokemon as it comes in, with a `warning` when one hit or both foes together can KO it. "
+                    "`order`: by speed (move priority not included; `tie` means the game picks at random).",
+                    "One battle_turn orders every Pokemon of yours that gets a menu this turn: "
+                    "{\"orders\": [{\"pos\": \"left\", \"move\": 1, \"target\": \"foe_right\"}, "
+                    "{\"pos\": \"right\", \"switch\": 4}]}; an item is {\"pos\": \"left\", \"item\": \"Potion\", "
+                    "\"target\": 2} (a party slot). Leave out a position that is empty or gets no menu (recharge, a "
+                    "locked move, Bide).",
+                    "Give a move's `target` (foe_left, foe_right, ally, self) only when its row says needs_target, "
+                    "and then one of its `vs` keys; otherwise leave it out.",
+                    "Every order is checked before any press: a refused order (`refused`, with a hint each) presses "
+                    "nothing. When an order fails after another was entered, the tool backs out: `held` lists the "
+                    "orders the game still holds, `unknown` those it could not tell, `at` where it stopped. A call "
+                    "made at the right's menu while the left can act takes the held left order back first.",
+                    "When one of yours faints: interrupted/choose_switch with `position` (whose party menu is open) "
+                    "and `empty` (positions that stay empty); battle_turn({\"switch\": n}) fills it (with two to "
+                    "fill, another choose_switch follows).",
+                    "Still refused: a wild double battle and a battle beside a partner (double_battle_unsupported, "
+                    "nothing pressed: `ask_user`); a tile two trainers see at once is never crossed (`walk_to` / "
+                    "`travel_to` stop with two_trainers: find another way or `ask_user`)."]},
 }
 
 
@@ -252,7 +280,7 @@ def instructions() -> str:
         lines += [f"- {t}: {d}" for t, d in tools.items()]
     lines.append("\nHabits:")
     lines += [f"- {h}" for h in HABITS]
-    lines.append("\nCall help(topic) (items, team, pc, nicknames, encounters, bosses, rules, ask_user, new_game) to see which tool answers what.")
+    lines.append("\nCall help(topic) (items, team, pc, nicknames, encounters, bosses, rules, ask_user, new_game, doubles) to see which tool answers what.")
     return "\n".join(lines)
 
 
