@@ -179,6 +179,26 @@ def test_interact_turns_then_a_then_advances():
     assert r["hint"] == "Hi"
 
 
+def _unknown(sim):
+    sim.read = lambda c, p: GameState(frame=0, mode="unknown", map_group=0, map_num=0, x=0, y=0)
+    return sim
+
+
+def test_choose_on_unknown_screen_points_to_look():
+    sim = _unknown(Sim([]))
+    r = ex(sim).choose(0)
+    assert r["reason"] == "no_prompt" and sim.presses == []
+    assert "`look`" in r["hint"] and "new_game" in r["hint"]
+    assert "hint" not in ex(Sim(["Hello"])).choose(0)  # a field dialogue without a prompt stays as it was
+
+
+def test_advance_script_lock_on_unknown_screen_points_to_look():
+    sim = _unknown(Sim([]))
+    r = ex(sim).advance_dialog()
+    assert r["reason"] == "script_lock" and sim.presses == []
+    assert "`look`" in r["hint"] and "new_game" in r["hint"]
+
+
 def test_interact_no_dialogue():
     sim = Sim([])
     r = ex(sim).interact()

@@ -16,6 +16,9 @@ CURSOR_HOLD, CURSOR_RELEASE = 4, 8
 TURN_HOLD, TURN_RELEASE = 2, 8
 UNLOCK_GRACE_FRAMES = 20
 MAX_UNKNOWN_POLLS = 6
+# mode unknown: a full-screen scene with its own callback2 (title, intro, wall clock, starter bag), not a field dialogue
+UNKNOWN_SCREEN_HINT = ("the screen is not a field dialogue this tool knows (mode unknown): call `look` to see it; "
+                       "at the start of a new game see help(\"new_game\")")
 
 
 class DialogueMixin:
@@ -68,7 +71,8 @@ class DialogueMixin:
                 graced = False
                 unknown += 1
                 if unknown > MAX_UNKNOWN_POLLS:
-                    return res("interrupted", "script_lock", s)
+                    return goal_result("interrupted", goal, "script_lock", steps + presses, s,
+                                       "\n".join(lines + [UNKNOWN_SCREEN_HINT]))
                 self.client.advance(CHUNK)
 
     def advance_dialog(self, max_presses: int = 40) -> dict:
@@ -103,7 +107,8 @@ class DialogueMixin:
         goal = {"type": "choose", "option": option}
         s = self._state()
         if s.mode != "dialogue" or not s.prompt_open:
-            return goal_result("failed", goal, "no_prompt", 0, s)
+            return goal_result("failed", goal, "no_prompt", 0, s,
+                               UNKNOWN_SCREEN_HINT if s.mode == "unknown" else None)
         if option < 0:
             return goal_result("failed", goal, "bad_option", 0, s)
         steps = 0
