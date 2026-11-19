@@ -379,7 +379,15 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
         by_map.append(entry)
     by_map.sort(key=lambda e: not e.get("current"))
     out["by_map"] = by_map
-    out["gifts"] = [{k: g.get(k) for k in ("species", "species_name", "level", "map")} for g in a.get("gifts") or []]
+    flags = state is not None and bool(getattr(state, "flags", b""))
+    out["gifts"] = []
+    for g in a.get("gifts") or []:
+        row = {k: g[k] for k in ("species", "species_name", "level", "map", "choice", "starter", "flag") if k in g}
+        if "flag" in g:     # an object's hide flag: set = the gift is not there (not yet shown, or already taken)
+            row["note"] = "given by a map object that is there only while its hide flag is clear (the story shows it)"
+            if flags:
+                row["shown"] = not state.flag(g["flag"])
+        out["gifts"].append(row)
     out["statics"] = [{k: g.get(k) for k in ("species", "species_name", "level", "map")} for g in a.get("statics") or []]
     return out
 

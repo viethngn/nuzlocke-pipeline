@@ -2228,7 +2228,8 @@
   "script": "0x08281C87",
   "species": 1023,
   "species_name": "Pichu",
-  "level": 5
+  "level": 5,
+  "flag": 629
  },
  {
   "type": "hidden_item",
@@ -2317,6 +2318,51 @@
   "item": 141,
   "item_name": "Big Pearl",
   "quantity": 1
+ },
+ {
+  "type": "gift_mon",
+  "map": "0.16",
+  "map_name": "Route 101",
+  "x": 7,
+  "y": 14,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x082846D2",
+  "species": 252,
+  "species_name": "Treecko",
+  "level": 5,
+  "choice": true,
+  "starter": true
+ },
+ {
+  "type": "gift_mon",
+  "map": "0.16",
+  "map_name": "Route 101",
+  "x": 7,
+  "y": 14,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x082846D2",
+  "species": 255,
+  "species_name": "Torchic",
+  "level": 5,
+  "choice": true,
+  "starter": true
+ },
+ {
+  "type": "gift_mon",
+  "map": "0.16",
+  "map_name": "Route 101",
+  "x": 7,
+  "y": 14,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x082846D2",
+  "species": 258,
+  "species_name": "Mudkip",
+  "level": 5,
+  "choice": true,
+  "starter": true
  },
  {
   "type": "trainer_battle",
@@ -10381,7 +10427,8 @@
   "script": "0x082932AF",
   "species": 155,
   "species_name": "Cyndaquil",
-  "level": 5
+  "level": 5,
+  "flag": 811
  },
  {
   "type": "gift_item",
@@ -10407,7 +10454,8 @@
   "script": "0x082932E3",
   "species": 158,
   "species_name": "Totodile",
-  "level": 5
+  "level": 5,
+  "flag": 812
  },
  {
   "type": "gift_item",
@@ -10433,7 +10481,8 @@
   "script": "0x08293317",
   "species": 152,
   "species_name": "Chikorita",
-  "level": 5
+  "level": 5,
+  "flag": 838
  },
  {
   "type": "gift_item",
@@ -28627,7 +28676,8 @@
   "script": "0x082BCC04",
   "species": 374,
   "species_name": "Beldum",
-  "level": 5
+  "level": 5,
+  "flag": 968
  },
  {
   "type": "gift_item",
@@ -36425,7 +36475,8 @@
   "species_name": "Castform",
   "level": 25,
   "item": 427,
-  "item_name": "Mystic Water"
+  "item_name": "Mystic Water",
+  "flag": 890
  },
  {
   "type": "trainer_battle",
