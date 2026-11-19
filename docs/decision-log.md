@@ -1775,3 +1775,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** 78 double trainers in Seaglass; Tate & Liza (badge 7) and the Maxie fight beside Steven (badge 8) are on the main path.
 - **Cost if wrong / revisit when:** the game facts in the design were checked against expansion 1.9.3, not against Seaglass's own code (the show-targets setting, the Space Center script). The doubles path duplicates some single-battle logic; fold them together only after doubles have run live.
 - **Refs:** docs/superpowers/specs/2026-11-20-double-battles-design.md
+
+### D-153 · 2026-11-20 · The real run may be stopped and resumed from its own save state for the doubles work
+- **By:** user ("Yes, allowed")
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** tides-04 may be stopped (`./stop.sh` writes its state at the Twins battle) so a test run can be started from a copy, and later resumed with `./start.sh seaglass-3.0-b9f4d332 tides-04 --recover --reason ...` from that same state. This is the operator command, used once, to continue exactly where the run stopped; no tool loads a state, and no other state of the real run is ever loaded.
+- **Why:** the emulator runs one session; the test copy for double battles (D-152) cannot be made without stopping the real run mid-battle, and the game cannot be saved in a battle.
+- **Cost if wrong / revisit when:** if the stop state fails to load, the run falls back to the last in-game save, which is before the Twins; that would be a loss of progress, not an advantage. The implementation plan is `docs/superpowers/plans/2026-11-20-double-battles.md`; the build is paused until 04:52 at the user's request.
+- **Refs:** docs/superpowers/plans/2026-11-20-double-battles.md (Tasks 15, 16)
