@@ -127,6 +127,27 @@ def test_unreachable_presses_nothing():
     assert sim.presses == [] and r["steps"] == 0
 
 
+def test_grass_is_walked_when_it_is_the_only_way():
+    # row 1 is a wall except a tall-grass gap at (2, 1): avoid_grass is best effort (user ruling 2026-11-19)
+    cells = {(x, 1): (1, 0) for x in range(W) if x != 2}
+    sim = Sim(make_world(behaviours={(2, 1): B.MB_TALL_GRASS}, cells=cells), walls=set(cells))
+    r = make(sim).walk_to(2, 3)
+    assert r["status"] == "done" and (sim.s.x, sim.s.y) == (2, 3)
+    assert r["grass"] == {"avoided": False, "needed": True} and "grass" in r["hint"]
+
+
+def test_grass_free_path_says_nothing_about_grass():
+    sim = Sim(make_world(behaviours={(2, 1): B.MB_TALL_GRASS}))
+    r = make(sim).walk_to(4, 0)
+    assert r["status"] == "done" and "grass" not in r
+
+
+def test_unreachable_says_the_target_tile_is_blocked():
+    sim = Sim(make_world(cells={(3, 3): (1, 0)}))
+    r = make(sim).walk_to(3, 3)
+    assert r["reason"] == "unreachable" and "not walkable" in r["hint"] and sim.presses == []
+
+
 def test_walk_onto_warp_reports_new_map():
     world = make_world(warps=[Warp(2, 0, 0, 0, 1, 5)])
     sim = Sim(world)

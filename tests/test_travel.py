@@ -224,7 +224,7 @@ def test_flag_gate_follows_the_flag():
 
 
 @pytest.mark.parametrize("target,maps,tile", [
-    ("oldale-town", {"0.0", "0.1"}, None), ("Oldale Town", {"0.0", "0.1"}, None),
+    ("oldale-town", {"0.0"}, None), ("Oldale Town", {"0.0"}, None), ([0, 1], {"0.1"}, None), ("Cave", {"0.4"}, None),
     ("route 9", {"0.3"}, None), ([0, 3], {"0.3"}, None), ([0, 3, 1, 1], {"0.3"}, (1, 1)), ("0.4", {"0.4"}, None)])
 def test_target_forms(target, maps, tile):
     r = nav().resolve(target)
@@ -260,6 +260,14 @@ def test_not_in_overworld_refuses():
 def test_already_there():
     r = Sim(pos=(1, 1), key="0.1").travel_to([0, 1])
     assert r["status"] == "done" and r["legs"] == []
+
+
+def test_town_name_from_a_house_in_it_walks_outside():
+    sim = Sim(pos=(1, 1), key="0.1")              # a building of Oldale Town
+    sim.on_walk = lambda sim, x, y: warp_to(sim, "0.0", (3, 3)) if (x, y) == (1, 1) else None
+    r = sim.travel_to("Oldale Town")
+    assert r["status"] == "done" and r["state_summary"]["map"] == [0, 0]
+    assert [l["kind"] for l in r["legs"]] == ["warp"] and r["map_name"] == "Oldale Town"
 
 
 def test_swim_walks_on_water_only_when_swimming():
