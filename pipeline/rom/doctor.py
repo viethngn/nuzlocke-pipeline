@@ -92,6 +92,8 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
         + [f"symbol:{s}" for s in BAG_SYMBOLS] + ["mode:bag", "layout:Bag", "symbol:gTextPrinters"]   # {"item": ...}
         + ["symbol:gMultiUsePlayerCursor", "battle_sig:target_picker", "battle_sig:party_select"]))),   # doubles
     "answer_prompt": (CORE + BATTLE, CORE_OPT),
+    "choose_party": (CORE + [f"symbol:{s}" for s in SWITCH_SYMBOLS]
+                     + ["mode:party_menu", "layout:PartyMenuInternal", "layout:FieldMenus"], CORE_OPT),
     "catch": (list(dict.fromkeys(CORE + BATTLE + [f"symbol:{s}" for s in BAG_SYMBOLS]
                                  + ["mode:bag", "layout:Bag", "symbol:gBattleTypeFlags"])), CORE_OPT),
     "learn_move": (CORE + BATTLE + ["mode:move_forget", "symbol:gMoveForgetCursor", "battle_sig:yes_no"], CORE_OPT),
@@ -119,6 +121,8 @@ LIVE_UNVERIFIED = {
     "find_encounter": "rod methods (and water with an unconfirmed surf bit) are unit-tested only",
     "exp_share": "flag 0x20 decoded from the ROM (Seaglass 3.0), never read live",
     "set_exp_share": "unit-tested only: the bag USE path, the game's turned on/off text and the flag read-back",
+    "choose_party": "unit-tested only against expansion 1.9.3's choose-half party menu (CONFIRM in the cursor ring, "
+                    "ENTER / NO ENTRY); refused on a real run until the live partner check (plan Task 20)",
 }
 
 # live-verified for part of their job: still `live_verified: true`, with the note on what is not

@@ -104,6 +104,10 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
     def answer_prompt(self, answer: str, reason: str = "") -> dict:
         return self.battle.answer_prompt(answer, reason)
 
+    def choose_party(self, slots: list[int], reason: str = "") -> dict:
+        from pipeline.battle.choose_party import choose_party
+        return choose_party(self.battle, slots, reason)
+
     def battle_preview(self) -> dict:
         return self.battle.preview()
 
