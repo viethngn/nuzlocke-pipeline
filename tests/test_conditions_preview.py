@@ -135,3 +135,27 @@ def test_switch_ins_leave_dead_members_out_and_a_lone_pokemon_gets_none():
     a._party = lambda: [other, dead, active]
     assert [i for i, _ in a._bench(1)] == [0]          # after a switch the active one can be any slot
     assert battle_preview(state(bmon(1), bmon(2)), T, FakeCalc(), bench=[])["switch_ins"] == []
+
+
+def test_switch_ins_warn_when_a_foe_move_has_unknown_damage():
+    from pipeline.battle.preview import CalcError
+
+    class ErrCalc(FakeCalc):
+        def calc(self, a, d, m, field=None):
+            if m["overrides"]["type"] == "Fire":
+                raise CalcError("calc failed")
+            return super().calc(a, d, m, field)
+    s = state(bmon(1, moves=(1,)), bmon(2, moves=(6, 4)))     # Flamethrower errors; Thunder Wave is status
+    row = battle_preview(s, T, ErrCalc(), bench=[(1, _party_mon("TANK", 40))])["switch_ins"][0]
+    assert row["warning"] == "damage of the foe's Flamethrower against TANK is unknown: not known to be safe"
+
+
+def test_switch_warning_known_rows_are_safe_and_ko_and_unknown_both_show():
+    from pipeline.battle.preview import switch_warning
+    safe = [{"move": "Earthquake", "minPct": 0, "maxPct": 0, "critMaxPct": 0, "no_effect": "type immunity"},
+            {"move": "Bite", "blocked": "Taunt"}, {"move": "Thunder Wave", "status": True}]
+    assert switch_warning(safe, "TANK", 40, 40) is None
+    w = switch_warning([{"move": "Surf", "maxPct": 120, "critMaxPct": 180},
+                        {"move": "Return", "damage": "unknown"}], "TANK", 40, 40)
+    assert "Surf can KO TANK in one hit" in w and "Return against TANK is unknown" in w
+    assert "nothing is known" in switch_warning([], "TANK", 40, 40)

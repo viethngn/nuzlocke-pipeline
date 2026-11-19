@@ -69,7 +69,7 @@ HABITS: list[str] = [
     "Call `item_info` for any item you do not know.",
     "Call `species_info` before catching or evolving decisions.",
     "Call `battle_preview` before each battle turn and pick moves by its numbers.",
-    "Before a switch, read switch_ins in `battle_preview`: the foe's moves against each bench Pokemon; never send in one with a warning (one hit can KO it).",
+    "Before a switch, read switch_ins in `battle_preview`: the foe's moves against each bench Pokemon; never send in one with a warning (one hit can KO it, or a foe move's damage against it is unknown).",
     "Use `travel_to` for any trip longer than one map; use `walk_to` inside a map.",
     "`walk_to` and `travel_to` go around unbeaten trainers' sight lines; on a trainer_ahead stop, check `team` and heal or pick another way before calling again with fight_trainers=True. A `double: true` stop is a double battle the tools cannot play yet: find another way or `ask_user`.",
     "Pass `reason` on act tools (`travel_to`, `walk_to`, `find_encounter`, `heal_at_center`, `fish`, `party_order`, `give_item`, `take_item`, `use_item`, `use_repel`, `set_exp_share`, `pc_deposit`, `pc_withdraw`, `pc_move`, `bury`, `bench`, `unbench`, `nickname`, `buy`, `sell`, `grind`, `interact`, `choose`, `battle_turn`, `catch`, `learn_move`) for real decisions.",
