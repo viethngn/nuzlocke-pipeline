@@ -105,18 +105,6 @@ def test_land_paces_between_grass_tiles_until_battle():
     assert all(not w[2] and not w[3] for w in sim.walks)       # grass is wanted; not swimming
 
 
-def test_battle_intro_script_lock_is_a_battle():
-    sim = Sim(make_world(GRASS))
-    sim.walk_to = lambda x, y, **k: {"status": "interrupted", "reason": "script_lock", "steps": 2}
-
-    def later(st, frames=120):
-        sim.s.mode = "battle"
-        return sim._state()
-    sim._await_battle = later
-    r = sim.find_encounter("land")
-    assert r["status"] == "done" and r["reason"] == "battle"
-
-
 def test_land_cave_tiles_count():
     sim = Sim(make_world({(2, 2): B.MB_CAVE, (3, 2): B.MB_CAVE}))
     sim.battle_after = 1

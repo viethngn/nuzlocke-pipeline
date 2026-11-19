@@ -149,6 +149,16 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             last_map = cur
             s = self._state()
 
+    def _await_battle(self, st: GameState, frames: int = 120) -> GameState:
+        """A wild battle's intro locks the screen longer than _await waits before gMain says battle: advance up to
+        `frames` more while it is not a battle; return the state then."""
+        waited = 0
+        while st.mode != "battle" and waited < frames:
+            self.client.advance(CHUNK)
+            waited += CHUNK
+            st = self._state()
+        return st
+
     def _poll_map_change(self, prev_map: tuple[int, int]) -> GameState:
         """Advance in chunks until the map id changes (or battle), up to 180 frames; then settle."""
         s = self._state()
@@ -261,6 +271,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                     return res("done", "reached", s, "warp did not trigger")
                 if _fainted(prev, s):
                     return res("interrupted", "fainted", s)
+            if s.mode not in ("overworld", "dialogue", "battle"):
+                s = self._await_battle(s)
             if s.mode == "battle":
                 return res("interrupted", "battle", s)
             if (s.map_group, s.map_num) != (prev.map_group, prev.map_num):

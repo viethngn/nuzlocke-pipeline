@@ -200,7 +200,42 @@ def test_script_lock_after_wait():
     sim.hook = hook
     r = make(sim).walk_to(3, 0)
     assert r["status"] == "interrupted" and r["reason"] == "script_lock"
-    assert sim.advances == 60
+    assert sim.advances == 60 + 120       # the lock wait, then the wait for a battle intro
+    assert sim.presses == ["Right"]
+
+
+def _intro_then_battle(sim, key, at_x=2, frames=100):
+    """A wild battle starts on (at_x, *): the screen is script-locked ("unknown") for `frames`, then it reads battle."""
+    sim.step(key)
+    if sim.s.x == at_x:
+        sim.s.mode = "unknown"
+        start = sim.advances
+
+        def later(s):
+            if s.advances - start >= frames:
+                s.s.mode = "battle"
+        sim.after_advance = later
+    return True
+
+
+def test_battle_intro_longer_than_the_lock_wait_is_a_battle():
+    sim = Sim(make_world())
+    sim.hook = _intro_then_battle
+    r = make(sim).walk_to(5, 0)
+    assert r["status"] == "interrupted" and r["reason"] == "battle"
+    assert r["state_summary"]["mode"] == "battle" and sim.presses == ["Right"] * 2
+
+
+def test_heal_walk_meeting_a_wild_battle_is_interrupted_battle():
+    from types import SimpleNamespace as NS
+    sim = Sim(make_world(), pos=(0, 3))
+    sim.hook = _intro_then_battle
+    ex = make(sim)
+    ex._nav = lambda: NS(places=[{"kind": "pokemon_center", "map": "0.0", "town": "T",
+                                  "object": {"x": 5, "y": 0, "local_id": 1}}])
+    r = ex.heal_at_center()
+    assert r["status"] == "interrupted" and r["reason"] == "battle"
+    assert r["state_summary"]["mode"] == "battle" and r["healed"] is False
 
 
 def test_turn_retry_counts_once():
