@@ -22,7 +22,7 @@ UNKNOWN_SCREEN_HINT = ("the screen is not a field dialogue this tool knows (mode
 
 
 class DialogueMixin:
-    """Expects ``self.client`` and ``self._state()`` (see Executor)."""
+    """Expects ``self.client``, ``self.profile``, ``self.naming`` and ``self._state()`` (see Executor)."""
 
     # -- dialogue ---------------------------------------------------------------
     def _tap(self, key: str, hold: int, release: int) -> None:
@@ -68,6 +68,10 @@ class DialogueMixin:
                 graced = True  # a script can re-lock right after a message closes
                 self.client.advance(UNLOCK_GRACE_FRAMES)
             else:
+                if self.profile is not None and "naming_screen" in self.profile.mode_signatures \
+                        and self.naming.on_keyboard():      # yes to "give a nickname?": the expected screen
+                    return goal_result("interrupted", goal, "naming_keyboard", steps + presses, s,
+                                       "the naming keyboard is open: call nickname(name)")
                 graced = False
                 unknown += 1
                 if unknown > MAX_UNKNOWN_POLLS:

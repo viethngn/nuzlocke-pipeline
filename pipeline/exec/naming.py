@@ -25,6 +25,7 @@ from pipeline.state.pokemon import NICKNAME_MAX
 
 SELECT, START = "Select", "Start"
 READ_POLLS = 10
+TEMPLATE_KINDS = {1: "player", 2: "box", 3: "pokemon", 4: "walda"}    # iconFunction -> what is being named
 
 
 def char_cells(layout: dict) -> dict[str, list[tuple[str, int, int]]]:
@@ -104,9 +105,17 @@ class NamingDriver(MenuDriver):
         end = raw.find(b"\xff")
         return decode_text(raw[:end if end >= 0 else len(raw)] + b"\xff")
 
-    def max_chars(self) -> int:
+    def template(self) -> bytes:
+        """The live NamingScreenTemplate {copyExistingString, maxChars, iconFunction, ...} in ROM."""
         tp = struct.unpack("<I", self.c.read(self.struct_ptr() + self.lay["template_off"], 4))[0]
-        return self.rom.bytes_at(tp, 6)[1]
+        return self.rom.bytes_at(tp, 6)
+
+    def max_chars(self) -> int:
+        return self.template()[1]
+
+    def kind(self) -> str | None:
+        """What the keyboard names, from the template's iconFunction (expansion 1.9.3 naming_screen.c sIconFunctions)."""
+        return TEMPLATE_KINDS.get(self.template()[2])
 
     def ok_state(self) -> tuple[int, int, int]:
         p, xy = self.lay["start_cell"].split(":")
@@ -231,14 +240,17 @@ class NamingMixin:
             return out
         stored = NICKNAME_MAX[self.profile.layout]
         try:
-            limit = min(d.max_chars(), stored)
+            what, screen = d.kind(), d.max_chars()
         except MenuError as e:
             return goal_result("failed", goal, e.reason, 0, s, e.hint)
+        mon = what in ("pokemon", None)           # an unreadable kind keeps the Pokémon rules
+        limit = min(screen, stored) if mon else screen
         if len(name) > limit:
             return goal_result("failed", goal, "too_long", 0, s,
-                               f"the name has {len(name)} characters, the limit is {limit} (the screen takes {d.max_chars()}; "
-                               f"a Pokémon stores {stored} on the {self.profile.layout} layout); nothing pressed")
-        if name.strip().casefold() in self.taken_names():
+                               f"the name has {len(name)} characters, the limit is {limit} (the screen takes {screen}"
+                               + (f"; a Pokémon stores {stored} on the {self.profile.layout} layout" if mon else "")
+                               + "); nothing pressed")
+        if mon and name.strip().casefold() in self.taken_names():
             return goal_result("failed", goal, "name_taken", 0, s, f"{name!r} is already a nickname in the party or the PC; nothing pressed")
         presses0 = d.presses
 
@@ -259,6 +271,16 @@ class NamingMixin:
                 return res("failed", e.reason, hint=e.hint)
             return res("interrupted" if d.on_keyboard() else "failed", e.reason, self._state(),
                        e.hint + (" The keyboard is still open: call nickname again or press B to back out." if d.on_keyboard() else ""))
+        if what == "player":
+            for _ in range(READ_POLLS):
+                if self._state().player_name == name:
+                    return res("done", "named", self._state(), name=name, what=what)
+                self.client.advance(30)
+            return res("done", "named_unverified", self._state(), f"the keyboard closed after OK but the player's name "
+                       f"reads {self._state().player_name!r}, not {name!r}", what=what)
+        if not mon:
+            return res("done", "named_unverified", self._state(),
+                       f"this keyboard named the {what}, not a Pokémon: nothing was read back", what=what)
         found = None
         for _ in range(READ_POLLS):
             found = self._find_named(name)
@@ -267,8 +289,10 @@ class NamingMixin:
             self.client.advance(30)
         if not found:
             return res("done", "named_unverified", self._state(),
-                       f"the keyboard closed after OK but no party/PC Pokémon reads {name!r} yet")
-        mon, where, a, b = found
-        ev = {"type": "nickname", "personality": mon.personality, "name": name, "species": mon.species,
+                       f"the keyboard closed after OK but no party/PC Pokémon reads {name!r} yet"
+                       + ("; the keyboard's kind could not be read: this may be the player's or a box's name" if what is None else ""),
+                       what=what)
+        found_mon, where, a, b = found
+        ev = {"type": "nickname", "personality": found_mon.personality, "name": name, "species": found_mon.species,
               "where": where, **({"party_slot": a} if where == "party" else {"box": a, "box_slot": b})}
-        return res("done", "named", self._state(), nickname_event=ev, name=name, where=where)
+        return res("done", "named", self._state(), nickname_event=ev, name=name, where=where, what="pokemon")

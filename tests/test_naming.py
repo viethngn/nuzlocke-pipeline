@@ -31,13 +31,13 @@ BTN_IN, BTN_OUT = {0: 0, 1: 0, 2: 1, 3: 2}, {0: 0, 1: 2, 2: 3}
 KB_TBL = 0x2000
 
 
-def make_rom(max_chars=12):
+def make_rom(max_chars=12, icon=3):
     rom = bytearray(0x4000)
     for p, off in (("lower", 0), ("upper", 0x20), ("symbols", 0x40)):
         for y, row in enumerate(GRIDS[p]):
             for x, ch in enumerate(row):
                 rom[KB_TBL + off + y * 8 + x] = 0 if ch == " " else encode_text(ch)[0]
-    rom[0x300:0x306] = bytes((0, max_chars, 3, 1, 1, 0x23))
+    rom[0x300:0x306] = bytes((0, max_chars, icon, 1, 1, 0x23))      # iconFunction 1 player, 2 box, 3 Pokémon
     struct.pack_into("<I", rom, 0x308, ROM_BASE + 0x400)            # the template's title text
     rom[0x400:0x40B] = encode_text("YOUR NAME?")
     return RomImage.from_bytes(bytes(rom))
@@ -165,14 +165,14 @@ def explored():
     return _GRAPH
 
 
-def make_exec(kb, max_chars=12, party=(), layout="expansion", read_back=False):
+def make_exec(kb, max_chars=12, party=(), layout="expansion", read_back=False, icon=3, player=""):
     def names():   # read_back: the confirmed name comes back through the real struct decoder
         if not (read_back and kb.final):
             return list(party)
         return [*party, decode_party_mon(build_party_mon(layout=layout, nickname=kb.final), layout).nickname]
 
-    ex = Executor(kb, make_profile(explored(), layout), make_rom(max_chars), reader=lambda c, p: GameState(
-        frame=0, mode="dialogue", map_group=0, map_num=0, x=0, y=0, party=[
+    ex = Executor(kb, make_profile(explored(), layout), make_rom(max_chars, icon), reader=lambda c, p: GameState(
+        frame=0, mode="dialogue", map_group=0, map_num=0, x=0, y=0, player_name=player or kb.final or "", party=[
             NS(personality=i + 1, nickname=n, species=1, level=5, hp=10, max_hp=10, status=0) for i, n in enumerate(names())]))
     ex._read_pc = lambda: {"boxes": []}
     return ex
@@ -292,6 +292,51 @@ def test_not_discovered_presses_nothing():
     del ex.profile.layouts["NamingScreen"]["grids"]
     r = ex.nickname("Pebble")
     assert r["reason"] == "not_discovered" and "naming_screen" in r["hint"] and kb.log == []
+
+
+def test_the_player_name_keyboard_is_checked_against_the_player_name_not_the_party():
+    kb = Keyboard(max_chars=7)
+    r = make_exec(kb, max_chars=7, icon=1, party=["Marin"]).nickname("Marin")    # a Pokémon's name is no bar here
+    assert r["status"] == "done" and r["reason"] == "named" and r["what"] == "player" and kb.final == "Marin"
+    assert "nickname_event" not in r
+    kb = Keyboard(max_chars=7)
+    r = make_exec(kb, max_chars=7, icon=1, player="WALKER").nickname("Marin")
+    assert r["reason"] == "named_unverified" and r["what"] == "player" and "WALKER" in r["hint"]
+
+
+def test_a_keyboard_of_unknown_kind_says_it_may_be_the_player_or_a_box():
+    kb = Keyboard()
+    r = make_exec(kb, icon=0).nickname("Marin")
+    assert r["reason"] == "named_unverified" and "player's or a box's" in r["hint"] and "nickname_event" not in r
+
+
+def test_a_pokemon_name_says_what_it_named():
+    kb = Keyboard()
+    r = make_exec(kb, read_back=True).nickname("Pebble")
+    assert r["reason"] == "named" and r["what"] == "pokemon"
+
+
+def test_choose_yes_that_opens_the_keyboard_points_at_nickname():
+    kb = Keyboard()
+    kb.open = False
+    kb.sync()
+    ex = make_exec(kb)
+    asked = [True]
+    real = kb.press
+
+    def press(seq):
+        if asked[0] and seq[0].keys[0] == "A":             # YES on "Give a nickname?": the keyboard opens
+            asked[0], kb.open = False, True
+            kb.sync()
+            return 0
+        return real(seq)
+
+    kb.press = press
+    ex._read = lambda c, p: GameState(frame=0, mode="dialogue" if asked[0] else "unknown", map_group=0, map_num=0,
+                                      x=0, y=0, party=[], text="Give a nickname?", prompt_open=asked[0], cursor=0)
+    r = ex.choose(0)
+    assert r["status"] == "interrupted" and r["reason"] == "naming_keyboard" and "nickname(" in r["hint"]
+    assert kb.log == []                                    # nothing pressed on the keyboard
 
 
 # -- the rules -----------------------------------------------------------------------------------------------------

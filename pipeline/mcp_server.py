@@ -399,7 +399,7 @@ def sell(item: str, qty: int = 1, reason: str | None = None) -> dict:
 
 @mcp.tool()
 def nickname(name: str, reason: str | None = None) -> dict:
-    """[act] Type `name` on the open naming keyboard and confirm it (answer yes to the game's "Give a nickname to the captured X?" prompt with answer_prompt first). The keyboard's character grids come from the ROM; every cursor move is read back from RAM (a dropped press is re-planned), A is pressed only on the target cell, and the name buffer is checked after every letter (a wrong one is deleted and retyped); then START and A on OK. Refuses before pressing: failed/not_on_keyboard, unsupported_character (the result lists the keyboard), too_long (the screen's limit, at most 12 stored on an expansion ROM, 10 on vanilla), name_taken or rule_blocked (nicknames are unique across the ledger, party, PC and the fallen). Done/named records a `nickname` event; done/named_unverified (the keyboard closed but no Pokemon reads the name yet: check `team`) records none; the result carries the run's naming `theme` (guidance, not checked). Optional `reason` is recorded as a decision event."""
+    """[act] Type `name` on the open naming keyboard and confirm it (answer yes to the game's "Give a nickname to the captured X?" prompt with answer_prompt first). The keyboard's character grids come from the ROM; every cursor move is read back from RAM (a dropped press is re-planned), A is pressed only on the target cell, and the name buffer is checked after every letter (a wrong one is deleted and retyped); then START and A on OK. Refuses before pressing: failed/not_on_keyboard, unsupported_character (the result lists the keyboard), too_long (the screen's limit, at most 12 stored on an expansion ROM, 10 on vanilla), name_taken or rule_blocked (nicknames are unique across the ledger, party, PC and the fallen). The result's `what` says what the keyboard named (pokemon, player, box; from the ROM template): the player's own name (new-game intro) skips the Pokemon rules, is checked against the player name and records no `nickname` event. Done/named records a `nickname` event for a Pokemon; done/named_unverified (the keyboard closed but the name does not read back yet: check `team`; the hint says when the kind was unreadable) records none; the result carries the run's naming `theme` (guidance, not checked). Optional `reason` is recorded as a decision event."""
     args = {"name": name, "reason": reason}
     return _play("nickname", args, lambda: _guard(lambda: _with_theme(_get_ctx()[2].nickname(name))))
 
@@ -418,7 +418,7 @@ def advance_dialog() -> dict:
 
 @mcp.tool()
 def choose(option: int, reason: str | None = None) -> dict:
-    """[act] Pick an option in the open prompt menu; option is the 0-based menu index (0 = top entry). Returns {status, reason, ...} after the selection resolves. Optional `reason` is recorded as a decision event."""
+    """[act] Pick an option in the open prompt menu; option is the 0-based menu index (0 = top entry). Returns {status, reason, ...} after the selection resolves; interrupted/naming_keyboard when it opened the naming keyboard (call nickname). Optional `reason` is recorded as a decision event."""
     return _play("choose", {"option": option, "reason": reason}, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].choose(option))))
 
 
@@ -458,7 +458,7 @@ def learn_move(forget: int | None, reason: str) -> dict:
 
 @mcp.tool()
 def answer_prompt(answer: str, reason: str = "") -> dict:
-    """[act] Answer a battle yes/no prompt that has no tool of its own: "Use next POKéMON?" (use_next), "Give a nickname to the captured X?" (nickname), "Do you want to change POKéMON?" (shift). answer is "yes" (A) or "no" (B); `reason` is a short note for the log. Refuses (pressing nothing) when no such prompt is open, and for learn-move prompts, which belong to learn_move. After the answer it continues like battle_turn and stops at the next decision, prompt, party menu (choose_switch) or the end of the battle. interrupted/double_battle_unsupported in a double battle (nothing pressed: call ask_user)."""
+    """[act] Answer a battle yes/no prompt that has no tool of its own: "Use next POKéMON?" (use_next), "Give a nickname to the captured X?" (nickname), "Do you want to change POKéMON?" (shift). answer is "yes" (A) or "no" (B); `reason` is a short note for the log. Refuses (pressing nothing) when no such prompt is open, and for learn-move prompts, which belong to learn_move. After the answer it continues like battle_turn and stops at the next decision, prompt, party menu (choose_switch), the naming keyboard (interrupted/naming_keyboard after yes to the nickname prompt: call nickname) or the end of the battle. interrupted/double_battle_unsupported in a double battle (nothing pressed: call ask_user)."""
     return _play("answer_prompt", {"answer": answer, "reason": reason}, lambda: _guard(lambda: _get_ctx()[2].answer_prompt(answer, reason)))
 
 
