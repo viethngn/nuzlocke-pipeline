@@ -371,7 +371,7 @@ class TravelMixin:
             return out
 
         if s.mode != "overworld":
-            return res("failed", "not_in_overworld")
+            return res(*self._not_walkable(s))
         nav = self._nav()
         tgt = nav.resolve(target)
         if "error" in tgt:

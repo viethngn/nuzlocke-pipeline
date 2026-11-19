@@ -276,6 +276,63 @@ def test_heal_walk_meeting_a_wild_battle_is_interrupted_battle():
     assert r["state_summary"]["mode"] == "battle" and r["healed"] is False
 
 
+def _landing_battle(at, lock_after=10, battle_after=110):
+    """tides-04 e000848: the step onto `at` reads overworld when the press returns; the encounter locks the field
+    `lock_after` frames later (a textless "dialogue"), and the battle shows `battle_after` frames after the step."""
+    def hook(sim, key):
+        sim.step(key)
+        if (sim.s.x, sim.s.y) == at:
+            start = sim.advances
+
+            def later(s):
+                if s.advances - start >= battle_after:
+                    s.s.mode = "battle"
+                elif s.advances - start >= lock_after:
+                    s.s.mode = "dialogue"
+            sim.after_advance = later
+        return True
+    return hook
+
+
+def test_reached_on_grass_waits_for_a_battle_the_last_step_started():
+    sim = Sim(make_world(behaviours={(3, 0): B.MB_TALL_GRASS}))
+    sim.hook = _landing_battle((3, 0))
+    r = make(sim).walk_to(3, 0, avoid_grass=False)
+    assert r["status"] == "interrupted" and r["reason"] == "battle"
+    assert r["state_summary"]["mode"] == "battle" and "done/reached" in r["hint"]
+    assert sim.presses == ["Right"] * 3
+
+
+def test_reached_on_grass_without_a_battle_waits_only_the_step_settle():
+    sim = Sim(make_world(behaviours={(3, 0): B.MB_TALL_GRASS}))
+    r = make(sim).walk_to(3, 0, avoid_grass=False)
+    assert r["status"] == "done" and r["reason"] == "reached" and sim.advances == 20
+
+
+def test_a_stop_off_encounter_tiles_adds_no_wait():
+    sim = Sim(make_world())
+    r = make(sim).walk_to(3, 0)
+    assert r["status"] == "done" and sim.advances == 0
+
+
+def test_called_while_a_battle_starts_is_interrupted_battle():
+    """tides-04 e000853: travel_to 120 frames after the stop found mode unknown and said failed/not_in_overworld."""
+    sim = Sim(make_world())
+    sim.s.mode = "unknown"
+    sim.after_advance = lambda s: setattr(s.s, "mode", "battle") if s.advances >= 30 else None
+    r = make(sim).walk_to(3, 0)
+    assert r["status"] == "interrupted" and r["reason"] == "battle" and r["steps"] == 0
+    assert r["state_summary"]["mode"] == "battle" and sim.presses == []
+
+
+def test_called_in_a_dialogue_is_not_in_overworld_naming_it():
+    sim = Sim(make_world())
+    sim.s.mode, sim.s.text = "dialogue", "Hello there!"
+    r = make(sim).walk_to(3, 0)
+    assert r["status"] == "failed" and r["reason"] == "not_in_overworld" and "Hello there!" in r["hint"]
+    assert sim.advances == 0 and sim.presses == []
+
+
 def test_turn_retry_counts_once():
     sim = Sim(make_world(), facing="down")
     seen = []

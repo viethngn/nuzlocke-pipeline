@@ -227,7 +227,7 @@ class FieldMixin(StatusMixin):
             return out
 
         if s.mode != "overworld":
-            return res("failed", "not_in_overworld")
+            return res(*self._not_walkable(s))
         nav = self._nav()
         centers = {p["map"]: p for p in nav.places if p["kind"] == "pokemon_center"}
         if not centers:
