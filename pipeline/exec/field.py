@@ -11,7 +11,7 @@ import re
 
 from pipeline.exec.navigator import _DIRS, OPP, plan_path
 from pipeline.exec.result import goal_result
-from pipeline.exec.status import BAD_STATUS, StatusMixin, status_word
+from pipeline.exec.status import StatusMixin, status_name, status_word
 from pipeline.world import behaviors as B
 
 LAND_ENCOUNTER = frozenset({B.MB_TALL_GRASS, B.MB_LONG_GRASS, B.MB_CAVE, B.MB_INDOOR_ENCOUNTER})
@@ -325,12 +325,12 @@ class FieldMixin(StatusMixin):
         return res("done", "healed", st, a.get("hint"), healed=True)
 
     def _heal_items_line(self, s) -> str | None:
-        """One line for a hurt party: the HP healers in the bag for a member under half HP, and for each member with a
-        status (one Poison Heal / Magic Guard makes harmless is none) the status, its cure and, for poison, what walking
-        does to it in this game (profile mechanics.field_poison)."""
+        """One line for a hurt party: the HP healers in the bag for a member under half HP, and for every member with a
+        status the status, what its ability does with it (a fact, never a verdict: curing is the player's call), its
+        cure and, for poison, what walking does to it in this game (profile mechanics.field_poison)."""
         alive = [(i, m) for i, m in enumerate(s.party or []) if hasattr(m, "hp") and m.hp > 0 and not getattr(m, "is_egg", False)]
         low = [(i, m) for i, m in alive if m.hp * 2 < m.max_hp]
-        sick = [(i, m, b) for i, m in alive if (b := self._bad_status(m))]
+        sick = [(i, m, b) for i, m in alive if (b := status_name(m))]
         if not low and not sick:
             return None
         name = lambda i, m: f"{getattr(m, 'nickname', '') or m.species} (slot {i + 1})"  # noqa: E731
@@ -347,9 +347,9 @@ class FieldMixin(StatusMixin):
                              f"{', '.join(meds)}: use_item(item, slot) heals right here in the field, with no walk past trainers")
         fp = ((getattr(self.profile, "mechanics", None) or {}).get("field_poison") or {}).get("kind")
         for i, m, b in sick:
-            walk = (f" ({FIELD_POISON.get(fp, 'whether walking hurts it here is unknown')})"
-                    if b in ("psn", "tox") else "")
-            parts.append(f"{name(i, m)} is {BAD_STATUS[b][0]}{walk}: {self._status_cure(b)}")
+            walk = FIELD_POISON.get(fp, "whether walking hurts it here is unknown") if b in ("psn", "tox") else None
+            notes = "; ".join(x for x in (walk, self._ability_clause(m, b)) if x)
+            parts.append(f"{name(i, m)} is {status_word(m)}{f' ({notes})' if notes else ''}: {self._status_cure(b)}")
         return "; ".join(parts) or None
 
     def _nurse_spot(self, world, s, nurse) -> tuple[tuple[int, int], str] | None:
