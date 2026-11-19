@@ -54,7 +54,7 @@ BACKS = {"move_menu": 1, "bag": 2}   # Bs per sub-menu: the bag's item menu (USE
 GRID_KEYS = (("Right", lambda s: s + 1, lambda s: s % 2 == 0), ("Left", lambda s: s - 1, lambda s: s % 2 == 1),
              ("Down", lambda s: s + 2, lambda s: s < 2), ("Up", lambda s: s - 2, lambda s: s >= 2))
 MOVE_REFUSALS = ("no pp", "no move", "disabled", "can't use", "cannot use", "can't select", "taunt", "torment",
-                 "imprison", "encore", "choice")
+                 "imprison", "encore", "choice", "cannot be used")    # "Belch cannot be used!" (Seaglass, live)
 ANSWERABLE_PROMPTS = ("use_next", "nickname", "shift")
 FIELD_SCENE_EXITS = ("party_menu", "bag", "field_bag", "overworld")   # where a field evolution scene hands back
 LOST_PATTERNS = ("is out of usable", "blacked out", "whited out", "panicked and lost")
