@@ -21,6 +21,9 @@ LEDGE_COST = 2.0
 # shortcut: one seen tile outweighs any detour under 1000 steps (walk_to caps at 200), so a single A* pass is
 # "no seen tile if possible, else as few as possible"; upgrade to a lexicographic cost if walks ever get longer.
 SIGHT_COST = 1000.0
+WALL_COST = 1e6                 # a tile that starts a double battle: crossed only when nothing else is left
+# The battle tools stop in a double battle (actor._double_stop); while so, a double trainer's sight is a wall.
+DOUBLE_BATTLES_SUPPORTED = False
 TRAINER_FLAGS_START = 0x500     # 1.9.3 TRAINER_FLAGS_START; Seaglass flag_signature.json: 0x500 + trainer id
 # Movement types that keep one facing (FACE_*, WALK/JOG/RUN_IN_PLACE_*); any other turns, walks or is unknown.
 _FIXED_FACING = {7: "up", 8: "down", 9: "left", 10: "right",
@@ -40,6 +43,20 @@ def sight_tiles(world: World, x: int, y: int, trainer_type: int, movement_type: 
             if not world.in_bounds(*t) or world.tile(*t)[1]:
                 break
             out.add(t)
+    return out
+
+
+def double_walls(watchers: list[dict]) -> set:
+    """Tiles where stepping starts a double battle: seen by a doubleBattle trainer, or by two unbeaten trainers
+    at once (both walk up together). Empty while double battles are supported."""
+    if DOUBLE_BATTLES_SUPPORTED:
+        return set()
+    out, seen = set(), set()
+    for w in watchers:
+        if w.get("double"):
+            out |= w["tiles"]
+        out |= seen & w["tiles"]
+        seen |= w["tiles"]
     return out
 
 
@@ -95,13 +112,15 @@ def _mismatch(cur_elev: int, elev: int) -> bool:
 
 def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple[int, int],
               objects: list[Obj], *, avoid_grass: bool = True,
-              blocked_edges: set = frozenset(), swim: bool = False, sight: set = frozenset()) -> list[str] | None:
+              blocked_edges: set = frozenset(), swim: bool = False, sight: set = frozenset(),
+              walls: set = frozenset()) -> list[str] | None:
     """Directions ("up"/"down"/"left"/"right") from start to goal, or None if unreachable.
 
     `swim`: the player is surfing. Water is open; a step onto land that mismatches his elevation gets him off
     only onto elevation 3 (CanStopSurfing), and from then on he walks (no way back onto the water). A step
     that does not mismatch (a 0/15 bridge) keeps him surfing. A water current pushes him its way (one-way).
-    `sight`: tiles an unbeaten trainer sees; the path avoids them, or crosses as few as it can (SIGHT_COST)."""
+    `sight`: tiles an unbeaten trainer sees; the path avoids them, or crosses as few as it can (SIGHT_COST).
+    `walls`: tiles that start a double battle (double_walls); avoided before any sight tile (WALL_COST)."""
     if start == goal:
         return []
     npcs = {(o.x, o.y) for o in objects if not o.is_follower}
@@ -162,7 +181,8 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
                 if land is None:
                     continue
                 lx, ly, nel = land
-                cost = LEDGE_COST + turn + (NPC_COST if (lx, ly) in npcs else 0.0) + (SIGHT_COST if (lx, ly) in sight else 0.0)
+                cost = LEDGE_COST + turn + (NPC_COST if (lx, ly) in npcs else 0.0) + (SIGHT_COST if (lx, ly) in sight else 0.0) \
+                    + (WALL_COST if (lx, ly) in walls else 0.0)
                 if avoid_grass and B.is_tall_grass(world.behavior(lx, ly)):
                     cost += GRASS_COST
                 nxt = (lx, ly, nel, False, d)
@@ -177,6 +197,8 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
                     cost += NPC_COST
                 if (nx, ny) in sight:
                     cost += SIGHT_COST
+                if (nx, ny) in walls:
+                    cost += WALL_COST
                 if avoid_grass and B.is_tall_grass(tmb):
                     cost += GRASS_COST
                 nxt = (nx, ny, ent[0], ent[1], d)

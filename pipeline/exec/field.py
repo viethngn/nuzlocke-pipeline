@@ -233,7 +233,8 @@ class FieldMixin:
             routes = self._routes(list(centers), s) if hasattr(self, "_routes") else []
             if routes:
                 # fewest trainers whose sight the way crosses (none if any way is safe), then fewest steps
-                pick = min(routes, key=lambda r: (len(r["trainers_on_path"]), r["steps"]))
+                pick = min(routes, key=lambda r: (any(t.get("double") for t in r["trainers_on_path"]),
+                                                  len(r["trainers_on_path"]), r["steps"]))
                 near = min(routes, key=lambda r: r["steps"])
                 seen = "; ".join(f"{t['trainer']}" + (f" ({', '.join(t['team'])})" if t.get("team") else "")
                                  + f" at {tuple(t['at'])} on map {t['map']}" for t in pick["trainers_on_path"])
@@ -255,6 +256,8 @@ class FieldMixin:
             t = self.travel_to(target, fight_trainers=fight_trainers, confirm=confirm)
             steps += t.get("steps", 0)
             if t["status"] != "done":
+                if t.get("double"):
+                    return res(t["status"], t["reason"], self._state(), t.get("hint"), legs=t.get("legs"), double=True)
                 return res(t["status"], t["reason"], self._state(), t.get("hint"), legs=t.get("legs"),
                            resume="call heal_at_center again to continue")
             s = self._state()

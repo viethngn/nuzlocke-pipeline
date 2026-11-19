@@ -7,7 +7,7 @@ from pipeline.exec.field import FieldMixin
 from pipeline.exec.fishing import FishingMixin
 from pipeline.exec.grind import GrindMixin
 from pipeline.exec.items import ItemsMixin
-from pipeline.exec.navigator import DELTA, TRAINER_FLAGS_START, _offmap_ok, plan_path, sight_tiles
+from pipeline.exec.navigator import DELTA, TRAINER_FLAGS_START, _offmap_ok, double_walls, plan_path, sight_tiles
 from pipeline.exec.mart import MartMixin
 from pipeline.exec.naming import NamingMixin
 from pipeline.exec.pc import PcMixin
@@ -194,7 +194,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         if t is None:
             return {"trainer": f"trainer {tid}" if tid is not None else "a trainer"}
         return {"trainer": " ".join(x for x in (t.get("class_name"), t.get("name")) if x),
-                "team": [f"{m['species_name']} Lv{m['level']}" for m in t.get("party", [])]}
+                "team": [f"{m['species_name']} Lv{m['level']}" for m in t.get("party", [])],
+                **({"double": True} if t.get("double") else {})}
 
     def _watchers(self, s: GameState, world: World, objects=None) -> list[dict]:
         """Unbeaten trainers on `world`'s map with the tiles they see. Unknown (no flags, no ROM) counts as unbeaten.
@@ -311,8 +312,9 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         while True:
             watchers = self._watchers(s, world)
             sight = set().union(*(w["tiles"] for w in watchers))
-            path = plan_path(world, (s.x, s.y), s.elevation, goal, s.objects,
-                             avoid_grass=avoid_grass, blocked_edges=frozenset(blocked), swim=swim, sight=sight)
+            walls = double_walls(watchers)
+            path = plan_path(world, (s.x, s.y), s.elevation, goal, s.objects, avoid_grass=avoid_grass,
+                             blocked_edges=frozenset(blocked), swim=swim, sight=sight, walls=walls)
             if path is None:
                 return res("failed", "unreachable", s, _why_unreachable(world, goal, swim, goal_special))
             positions = _path_positions(world, (s.x, s.y), path)
@@ -337,12 +339,20 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             while i < len(path):
                 if steps >= max_steps:
                     return res("interrupted", "step_budget", s)
-                if not fight_trainers and positions[i + 1] in sight:
-                    w = next(w for w in watchers if positions[i + 1] in w["tiles"])
-                    team = f" ({', '.join(w['team'])})" if w.get("team") else ""
+                nxt = positions[i + 1]
+                if nxt in walls or (not fight_trainers and nxt in sight):
+                    ws = [w for w in watchers if nxt in w["tiles"]]
+                    who = " and ".join(f"{w['trainer']}" + (f" ({', '.join(w['team'])})" if w.get("team") else "")
+                                       + f" at {tuple(w['at'])}" for w in ws)
+                    if nxt in walls:
+                        out = res("interrupted", "trainer_ahead", s,
+                                  f"{who} would see you at {nxt}: this starts a double battle, and the tools cannot "
+                                  "play one yet. Find another way, or ask_user")
+                        out["double"] = True
+                        return out
                     party = ", ".join(f"{m.nickname} {m.hp}/{m.max_hp}" for m in s.party if hasattr(m, "hp"))
                     return res("interrupted", "trainer_ahead", s,
-                               f"{w['trainer']}{team} at {tuple(w['at'])} would see you at {positions[i + 1]}; "
+                               f"{who} would see you at {nxt}; "
                                f"party: {party}. There is no way around: call again with fight_trainers=True "
                                "to walk on and fight")
                 if at_risk and positions[i + 1] in tall:
