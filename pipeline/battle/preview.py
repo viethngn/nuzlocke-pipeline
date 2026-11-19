@@ -180,7 +180,8 @@ def damage_bound(mv: dict, user, target) -> dict | None:
     if eff == "EFFECT_OHKO":                          # Cmd_tryKO
         if user.level < target.level:
             return exact(0, 0, "fails: the user's level is below the target's")
-        if (getattr(target, "ability", "") or "").lower() == "sturdy":
+        breaker = (getattr(user, "ability", "") or "").lower() in ("mold breaker", "teravolt", "turboblaze")
+        if (getattr(target, "ability", "") or "").lower() == "sturdy" and not breaker:
             return exact(0, 0, "fails: Sturdy")
         hp = target.hp - 1 if _id(target.item or "") == "focussash" and target.hp == mx else target.hp
         return exact(hp, hp, "one-hit KO when it hits (a Focus Sash at full HP leaves 1 HP)")
@@ -188,8 +189,8 @@ def damage_bound(mv: dict, user, target) -> dict | None:
         hp = max(1, target.hp // 2)
         return exact(hp, hp, "half the target's current HP")
     if eff == "EFFECT_ENDEAVOR":                      # Cmd_setdamagetohealthdifference
-        hp = max(0, target.hp - user.hp)
-        return exact(hp, hp, "the target's HP down to the user's" if hp else "fails: the target's HP is not above the user's")
+        # the user may be hurt before it moves, so its HP now is no floor: all but 1 HP is the most it can take
+        return bound(target.hp - 1, "brings the target's HP down to the user's: never a KO, at most all but 1 HP")
     if eff == "EFFECT_PSYWAVE":                       # Cmd_psywavedamageeffect (B_PSYWAVE_DMG Gen 6+)
         return exact(user.level * 50 // 100, user.level * 150 // 100, "0.5x to 1.5x the user's level")
     # Counter / Mirror Coat / Metal Burst return the HP the user lost to the last hit this turn (gHpDealt, never more

@@ -484,7 +484,7 @@ def _theirs(effect, me, foe_kw, cat=PHYS):
     MOVES[99] = Move(99, "Odd Move", NORMAL, cat, 1, 100, 10, effect_name=effect)
     calc = FakeCalc()
     try:
-        p = battle_preview(state(me, bmon(3, moves=(99,), ability="", **foe_kw)), T, calc)
+        p = battle_preview(state(me, bmon(3, moves=(99,), **{"ability": "", **foe_kw})), T, calc)
     finally:
         del MOVES[99]
     assert all(c[2]["name"] != "Odd Move" for c in calc.calls)
@@ -525,8 +525,9 @@ def test_exact_damage_rows_ohko_super_fang_endeavor_psywave():
     assert _theirs("EFFECT_OHKO", bmon(1, hp=30, ability="Sturdy"), foe)["maxPct"] == 0
     assert _theirs("EFFECT_OHKO", bmon(1, hp=40, item="Focus Sash"), foe)["maxPct"] == 97.5  # 39 HP
     assert _theirs("EFFECT_SUPER_FANG", bmon(1, hp=31), foe)["maxPct"] == 37.5       # 15 HP
-    assert _theirs("EFFECT_ENDEAVOR", bmon(1, hp=31), foe)["maxPct"] == 52.5         # 31 - 10 = 21 HP
-    assert _theirs("EFFECT_ENDEAVOR", bmon(1, hp=9), foe)["maxPct"] == 0
+    assert _theirs("EFFECT_ENDEAVOR", bmon(1, hp=31), foe)["maxPct"] == 75          # at most 30 of 40 HP: the user may be hurt first
+    assert _theirs("EFFECT_ENDEAVOR", bmon(1, hp=9), foe)["bound"] is True
+    assert _theirs("EFFECT_OHKO", bmon(1, hp=30, ability="Sturdy"), dict(foe, ability="Mold Breaker"))["maxPct"] == 75
     r = _theirs("EFFECT_PSYWAVE", bmon(1, hp=40), foe)
     assert (r["minPct"], r["maxPct"]) == (25.0, 75.0) and "expected_pct" in r       # 10..30 HP at Lv 20
 
