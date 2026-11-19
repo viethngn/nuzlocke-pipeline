@@ -347,6 +347,13 @@ def use_repel(item: str | None = None, reason: str | None = None) -> dict:
 
 
 @mcp.tool()
+def set_exp_share(on: bool, reason: str | None = None) -> dict:
+    """[act] Switch the key-item Exp. Share on or off: start menu, BAG, Exp. Share, USE (the game says "turned on" / "turned off"), then B to the overworld. The state is read back after (its flag, else the game's text): done/toggled with `exp_share` and `texts`, done/already when it was already so (nothing pressed), failed/unverified when the read-back did not change. Refuses (nothing pressed) with failed/no_exp_share when there is none in the bag, failed/not_toggleable when this ROM's Exp. Share is a held item (use give_item / take_item). Optional `reason` is recorded as a decision event."""
+    args = {"on": on, "reason": reason}
+    return _play("set_exp_share", args, lambda: _guard(lambda: _get_ctx()[2].set_exp_share(on)))
+
+
+@mcp.tool()
 def pc_deposit(slot: int, box: int | str, reason: str | None = None) -> dict:
     """[act] Put the party Pokemon in `slot` (1-6) into PC box `box` (a 1-based number or a name): travel to the nearest Pokemon Center if needed, stand at the PC, storage PC, DEPOSIT POKéMON, the slot, STORE, the box in the "Deposit in which BOX?" chooser. Every press is checked in RAM (cursor area/position, the Pokemon menu's own entry texts, the chooser's box) and the result is read back from the PC and the party (done/deposited with `box`, `box_slot`; records a `pc_deposit` event). RELEASE is never selected. Refuses before any press (rule_blocked or failed): a dead Pokemon outside the graveyard box (use bury), a living one into it, the last living party member (failed/last_pokemon), the last Pokemon, a full box, a bad slot or box. failed/not_discovered until `nuz discover --only pc_storage` has run at a PC. Optional `reason` is recorded as a decision event."""
     args = {"slot": slot, "box": box, "reason": reason}
@@ -594,6 +601,12 @@ def bag(pocket: str | None = None) -> dict:
 def team() -> dict:
     """[look] Your party in full, slot by slot: nickname, species, types, level, EXP to the next level, HP, status, nature, ability, held item with its effect, moves (type, category, power, accuracy, PP), stats, IVs, EVs, shiny, and the Nuzlocke standing (dead, over the level cap, how and where it was obtained; a white-out's revived party still shows dead). After a lost run it adds `run_over`. Needs the emulator. Read-only, not recorded."""
     return _lookup("team", live="team")
+
+
+@mcp.tool()
+def exp_share() -> dict:
+    """[look] Whether you have the Exp. Share and whether it is on: {have, on, kind, source}. kind is party (a key item switched with set_exp_share: every party Pokemon gets EXP while on), held (the old held item: on means a party Pokemon holds it), none (no such item in this ROM) or unknown (not extracted); on is null when it cannot be read and `source` says why. Needs the emulator. Read-only, not recorded."""
+    return _guard(lambda: _get_ctx()[2].exp_share())
 
 
 @mcp.tool()
