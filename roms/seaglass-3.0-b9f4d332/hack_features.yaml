@@ -22,6 +22,7 @@ level_caps:
     scope: next gym leader's highest level
     toggle: true
     where: options book on the player's desk (Littleroot bedroom); Hard Mode is a separate toggle there
+    rare_candy: refused by the game at or over the cap ("It won't have any effect.", not used up; expansion B_RARE_CANDY_CAP); use_item's allow_over_cap cannot override it (live run, 2026-11-19)
   source: D1 p2 "reach the gym leader's max, then halves exp gain for the next few levels, then cuts it more"; D1 p4; desk book checked 2026-11-16 (Level caps ON)
   confirmed: true
 exp_share:
