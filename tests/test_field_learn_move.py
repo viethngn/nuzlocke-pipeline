@@ -88,6 +88,9 @@ class OnForgetDrv(Drv):
         yes_no = self.cb2 == 2
         return NS(cb2=self.cb2, window_open=yes_no, menu={"min": 0, "max": 1}, window_height=4)
 
+    def message(self):
+        return "stop trying to teach y?" if self.cb2 == 2 else ""
+
     def tap(self, k, n):
         self.presses += 1
         self.log.append(k)

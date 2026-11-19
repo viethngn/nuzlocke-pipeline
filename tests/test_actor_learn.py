@@ -66,6 +66,39 @@ def test_learn_move_skip_says_no_then_yes():
     assert ev == [{"type": "move_skipped", "move": "Ember", "reason": "Ember is worse than what I have"}]
 
 
+def _skipped(r):
+    return [e for e in r["new_events"] if e["type"] == "move_skipped"]
+
+
+def test_learn_move_skip_presses_yes_again_when_the_stop_box_dropped_it():
+    # tides-04 e000649: "Stop learning X?" is printed a few frames before its yes/no box takes input; an A there is lost
+    f, a, n0 = at_prompt()
+    f.nodes["prompt"]["on"]["B"] = "stopgap"
+    f.nodes["stopgap"] = {"ctrl": "yesno", "text": "Stop learning\nEmber?", "on": {"A": None}, "auto": (30, "stop")}
+    r = a.learn_move(None, "keep my moves")
+    assert r["status"] == "done" and r["reason"] == "battle_won", r
+    assert [k for _, k in f.presses[n0:n0 + 3]] == ["B", "A", "A"] and f.presses[n0 + 2][0] == "stop"
+    assert _skipped(r) == [{"type": "move_skipped", "move": "Ember", "reason": "keep my moves"}]
+
+
+def test_learn_move_skip_stops_at_an_unknown_text_without_the_event():
+    f, a, n0 = at_prompt()
+    f.nodes["stop"]["on"]["A"] = "odd"
+    f.nodes["odd"] = text("Something odd\nhappened.", "fade")
+    r = a.learn_move(None, "keep my moves")
+    assert r["status"] == "interrupted" and r["reason"] == "unexpected_text", r
+    assert _skipped(r) == [] and f.cur == "odd" and [k for _, k in f.presses[n0:]] == ["B", "A"]
+
+
+def test_learn_move_skip_finishes_from_an_open_stop_question():
+    f, a, n0 = at_prompt()
+    f.cur = "stop"
+    r = a.learn_move(None, "keep my moves")
+    assert r["status"] == "done" and r["reason"] == "battle_won", r
+    assert f.presses[n0] == ("stop", "A") and "B" not in [k for _, k in f.presses[n0:]]
+    assert _skipped(r) == [{"type": "move_skipped", "move": "Ember", "reason": "keep my moves"}]
+
+
 def test_learn_move_not_discovered():
     for kw in ({"yes_no": False, "forget_cursor": True, "known": KNOWN},
                {"yes_no": True, "forget_cursor": False, "known": KNOWN},
