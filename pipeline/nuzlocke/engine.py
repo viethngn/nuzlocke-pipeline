@@ -311,7 +311,9 @@ class RulesEngine:
         shed_only = had_battle_end and not late_end
         # a battle that began in this call (the starter's scripted rescue): nothing is caught yet, its party is all owned
         began = not had_battle_end and any(e.get("type") == "battle_start" for e in events or [])
+        # mode unknown: the title screen and intro still show the previous save's party (tides-02 e000003): never a gift
         if ((began or (not in_battle(after) and led.open_encounter is None))
+                and getattr(after, "mode", None) != "unknown"
                 and tool not in PC_TOOLS):          # a Pokémon taken out of a box is not a gift
             self._on_gifts(after, put, only=self.shed if shed_only else None)
 

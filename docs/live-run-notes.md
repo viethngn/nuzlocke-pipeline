@@ -93,3 +93,15 @@ Routes 101, 102 and 103 are all marked used with nothing caught. 500 events logg
 30. `[player]` **Sonnet looked for the Route 102 encounter at 15/27 HP with one Pokémon**, then ran because the
     foe 2HKOs it. It did not heal first and did not throw a ball on turn one. Model judgement, not a tool bug; the
     harness could refuse or warn when the only living Pokémon is hurt (see 16).
+
+### Restart for attempt 2 (2026-11-19)
+Verified live after the fix round: `get_state(detail=True)`, dialogue text while a box is open (and empty after),
+the `look` tool.
+
+31. `[bug, fixed]` **The old save's party was logged as gifts in the new run.** At the title screen the state still
+    shows the previous save (mode `unknown`, party Hotwings and Poochyena). The new "a party Pokémon the ledger does
+    not own is a gift" rule (D-143) wrote `gift` Hotwings (as the starter), `balls_received` and `gift` Poochyena
+    into tides-02 (e000003..e000005) on the first button press. Fix: no gift detection while the mode is `unknown`.
+    tides-02 is abandoned for it; the run restarts as tides-03.
+32. `[rough]` **Every code fix needs the operator to reconnect the MCP server by hand** (the server reloads a changed
+    profile now, but not changed code). Five reconnects so far in this session.
