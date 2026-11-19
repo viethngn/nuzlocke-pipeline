@@ -61,8 +61,10 @@ def fold_cast(members: dict, events: list[dict], sprites: dict | None, move_name
         if k is None:
             return None
         sp = d.get("species")
+        # an older log may name the mon before its catch: a catch/gift with no name never erases a known one
+        nick = d.get("nickname") or names.pop(k, None) or (members.get(k) or {}).get("nickname")
         m = members[k] = {
-            "nickname": d.get("nickname"), "species": sp, "species_history": [{"species": sp, "event": ev["id"]}],
+            "nickname": nick, "species": sp, "species_history": [{"species": sp, "event": ev["id"]}],
             "nature": d.get("nature") or NATURES[d["personality"] % 25],   # older logs carry no nature
             "gender": d.get("gender"), "shiny": d.get("shiny"),
             "met": {"area": ev.get("map_name") or d.get("area_id"), "level": d.get("level"), "ball": d.get("ball"),
@@ -76,6 +78,8 @@ def fold_cast(members: dict, events: list[dict], sprites: dict | None, move_name
     def moment(m, ev, kind, line):
         m["moments"].append({"event": ev["id"], "kind": kind, "line": line})
 
+    # shortcut: a name waiting for its member lives for this call only; the recorder folds a goal's events at once
+    names: dict[str, str] = {}  # member key -> a nickname event's name that came before the member existed
     for ev in events:
         t, d = ev.get("type"), ev.get("data") or {}
         if t not in CAST_TYPES:
@@ -116,6 +120,8 @@ def fold_cast(members: dict, events: list[dict], sprites: dict | None, move_name
             continue
         m = members.get(key({**(d.get("target") or {}), "personality": d.get("personality")} if t == "faint" else d))
         if m is None:
+            if t == "nickname" and key(d) is not None and d.get("name"):
+                names[key(d)] = d["name"]
             continue
         if t == "nickname":
             m["nickname"] = d.get("name")

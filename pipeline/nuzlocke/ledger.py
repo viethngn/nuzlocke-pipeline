@@ -110,8 +110,11 @@ class RunLedger:
         if fam is not None:
             self.families_caught.add(fam)
         if d.get("personality") is not None:
-            self.party_mons[self.key(d)] = {k: d.get(k) for k in ("species", "family", "nickname", "level")}
-            self.party_mons[self.key(d)].update(via=via, area_key=area_key)
+            k = self.key(d)
+            # an older log may name the mon before its catch: a catch/gift with no name never erases a known one
+            nick = d.get("nickname") or (self.party_mons.get(k) or {}).get("nickname")
+            self.party_mons[k] = {**{f: d.get(f) for f in ("species", "family", "level")}, "nickname": nick,
+                                  "via": via, "area_key": area_key}
         if d.get("nickname"):
             self.nicknames.add(d["nickname"])
 

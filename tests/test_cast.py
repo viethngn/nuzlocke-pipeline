@@ -179,3 +179,27 @@ def test_cast_moves_are_names_and_fold_tm_taught():
     m = build_cast(log, None, move_name=lambda i: names[i])["members"]["00000001"]
     assert m["moves"] == ["Surf", "Dig", "Water Gun", "999"] and "moves" in m["unknown"]
     assert "moves" not in build_cast(log[:4], None, move_name=lambda i: names[i])["members"]["00000001"]["unknown"]
+
+
+def test_nickname_before_catch_keeps_the_name():
+    """tides-03 e000290/e000293: the nickname event came before the catch, whose nickname was None."""
+    from pipeline.nuzlocke.ledger import RunLedger
+    log = [ev(1, "nickname", {"personality": 7, "name": "Knot", "species": 263}),
+           ev(2, "catch", {"species": 263, "personality": 7, "nickname": None, "level": 2})]
+    m = build_cast(log, None)["members"]["00000007"]
+    assert m["nickname"] == "Knot" and m["moments"][0]["line"] == "Caught Knot at level 2"
+    led = RunLedger.from_events(log)
+    assert led.party_mons[7]["nickname"] == "Knot" and "Knot" in led.nicknames
+    # the normal order, and a later rename still wins
+    log = [log[1], log[0], ev(3, "nickname", {"personality": 7, "name": "Rope", "species": 263})]
+    assert build_cast(log, None)["members"]["00000007"]["nickname"] == "Rope"
+    assert RunLedger.from_events(log).party_mons[7]["nickname"] == "Rope"
+    # a Shedinja copy shares the personality: Ninjask's name does not land on it
+    shed = frozenset({292})
+    log = [ev(1, "nickname", {"personality": 7, "name": "Buzz", "species": 291}),
+           ev(2, "catch", {"species": 291, "personality": 7, "nickname": None, "level": 20}),
+           ev(3, "gift", {"species": 292, "personality": 7, "nickname": None, "level": 20})]
+    c = build_cast(log, None, shed=shed)["members"]
+    assert c["00000007"]["nickname"] == "Buzz" and c[f"{7 | 1 << 32:08x}"]["nickname"] is None
+    led = RunLedger.from_events(log, shed=shed)
+    assert led.party_mons[7]["nickname"] == "Buzz" and led.party_mons[7 | 1 << 32]["nickname"] is None
