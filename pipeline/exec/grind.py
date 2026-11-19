@@ -21,7 +21,7 @@ done/near_target (no exp data: stopped at target - 1), done/max_battles, done/ta
 take the hit for it: ran), interrupted/status (a member that fought is poisoned, burned, asleep, frozen or paralyzed,
 unless Poison Heal / Magic Guard make it harmless: checked between battles), interrupted/no_pp (the lead's damaging
 moves are out of PP: before a battle, or it ran), interrupted/low_hp (a living member under 40% HP: heal first), interrupted/fainted_member
-(bury it first), interrupted/party_unreadable, interrupted/trainer_battle, interrupted/no_damaging_move,
+(0 HP, or dead by the rules engine's check whatever its HP: bury it first), interrupted/party_unreadable, interrupted/trainer_battle, interrupted/no_damaging_move,
 interrupted/run_failed (RUN did not end the battle: it is still open and grind presses nothing more), the rules
 engine's refusal of battles on an unused area, and the underlying result for anything unexpected (a move-learn
 prompt, an evolution, a loss, a failed use_item or party_order) with nothing answered.
@@ -299,6 +299,17 @@ class GrindMixin:
                 return "near_target"
             return None
 
+        def dead_by_rules():
+            """The engine's stop for a party member dead by the rules whatever its HP reads (no engine: None, HP only)."""
+            why = check("grind_party", {}) if check else None
+            if why:
+                head, _, rest = why.partition(":")
+                return ("interrupted" if head.strip() == "fainted_member" else "failed", head.strip(), rest.strip() or why)
+            return None
+
+        stop = dead_by_rules()
+        if stop:
+            return finish(*stop)
         r0 = reached(listed)
         if r0:
             return finish("done", r0, f"the Pokémon to train are already Lv. {min(m.level for m in listed)} (target {target})")
@@ -373,6 +384,9 @@ class GrindMixin:
                 party_now = self._state().party
                 if any(not hasattr(m, "hp") for m in party_now):      # a bad-checksum slot: never battle with a party it cannot read
                     return ("interrupted", "party_unreadable", "a party slot could not be read: check team, then call grind again")
+                stop = dead_by_rules()      # before every pick of lead, target and switch-ins
+                if stop:
+                    return stop
                 dead = [m for m in party_now if m.hp == 0 and not getattr(m, "is_egg", False)]
                 if dead:   # the game sends out someone else, so party[0] would not be the lead; fainted means dead here
                     return ("interrupted", "fainted_member", f"{dead[0].nickname} has fainted: bury it, then call grind again")

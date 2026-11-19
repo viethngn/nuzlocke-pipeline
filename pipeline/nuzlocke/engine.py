@@ -174,7 +174,8 @@ class RulesEngine:
     def check(self, tool: str, args: dict, state, emit=None) -> str | None:
         """`emit(type, data, **k) -> event id`: lets a check log the verdict it had to judge late (see _judge_now)."""
         led = self.ledger
-        if tool not in PLAY_TOOLS + ("grind_battles",):   # grind_battles: grind asks before its battles (candies go anywhere)
+        # grind_battles: grind asks before its battles (candies go anywhere); grind_party: before anything and each battle
+        if tool not in PLAY_TOOLS + ("grind_battles", "grind_party"):
             return None
         if led.run_over:
             return f"run_over: {RUN_OVER}"
@@ -237,6 +238,14 @@ class RulesEngine:
             if dead:
                 return (f"rule_blocked: dead in the party: {', '.join(dead)}; the nurse would revive the dead, so nothing "
                         "was pressed. bury each first (bury walks to a Pokémon Center PC itself), then heal")
+        if tool == "grind_party" and state is not None:
+            # dead by the rules whatever the HP reads (a nurse or a scripted heal revives the fallen: tides-04)
+            dead = [(i, m) for i, m in enumerate(state.party or [], 1) if hasattr(m, "hp") and hasattr(m, "personality")
+                    and not getattr(m, "is_egg", False) and self._is_dead(m)]
+            if dead:
+                i, m = dead[0]
+                return (f"fainted_member: {self._name(m)} (slot {i}) is dead by the rules (HP {m.hp}/{m.max_hp}): "
+                        f"bury it (slot {i}), then call grind again")
         if tool == "grind_battles" and self.rules.first_per_area and state is not None:
             map_ = [state.map_group, state.map_num]
             key = self.area_key(map_, "land")       # grind repeats find_encounter("land")
