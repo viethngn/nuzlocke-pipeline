@@ -284,3 +284,15 @@ Twins; 66–69 are open.
 `grind` with a target (candy count, order restored); a `no_effect` row in a real preview; `learn_move(None)` in one
 call; `heal_at_center` refused with a dead member; plus the earlier open ones (item in battle, `encounter_at_risk` on
 a walk, evolution).
+
+### After the user's rulings on stretch 2 (D-150)
+Items 66 (closed by ruling: `travel_to` is not story-aware; the stop explains itself), 67, 68, 69, 72 and 73 are fixed
+in code (1702 tests pass). Open: 59 (double battles; the run is paused at the Twins).
+
+74. `[rough]` `heal_at_center`'s step estimate for maps ahead plans with no objects and can route through a trainer's
+    own tile; only the estimate, the walk reads live objects.
+75. `[check]` `learn_move` with a slot given has the same dropped-press window on its first A; it fails honestly
+    (`menu_desync`) but cannot retry safely without reading the yes/no cursor.
+
+**Added to the live checks:** a walk ending on grass that starts a battle reports it; 8+ steps with a poisoned member
+(HP must not drop); a `FACE_X_AND_Y` trainer passed from a side it cannot face; a repeated scripted stop says so.
