@@ -536,7 +536,8 @@ class RulesEngine:
                         had_battle_end or lost_battle or led.run_over or (whole and not any(x.hp > 0 for x in party))):
                     continue          # the battle goes on and the "fainted!" page is still to come: the death follows the faint
                 put("death", {"personality": m.personality, "species": m.species, "nickname": m.nickname,
-                              "level": m.level, "cause": self._cause(before, after), "cause_event": cause_event,
+                              "level": m.level, "cause": self._cause(led.faint_data.get(led.key(m)), lost_battle),
+                              "cause_event": cause_event,
                               **({"unknown": ["cause_event"]} if cause_event is None else {})},
                     state=after, shot=True, milestone="death")
         partner = "partner" in (getattr(before, "battle_format", None), getattr(after, "battle_format", None))
@@ -795,13 +796,35 @@ class RulesEngine:
         except Exception as e:  # noqa: BLE001 - run_end is logged; run.json can be fixed, the rest of after() must run
             put("rule_note", {"note": "set_status_failed", "error": f"{type(e).__name__}: {e}"})
 
-    def _cause(self, before, after) -> dict:
-        src = None
-        for s in (after, before):
-            if s is not None and getattr(s, "enemy_party", None):
-                src = s
-                break
-        return {"opponent": src.enemy_party[0].species} if src else {}
+    def _cause(self, faint: dict | None, lost: bool) -> dict:
+        """What killed it, from evidence only: the faint's hit names the attacker (species, personality, position) and
+        the move, the battle names "wild" or the trainer; the rest is listed unknown, never the foe party's lead.
+        `opponent` (a species id) is set only when a foe's hit is known. Old deaths carry {"opponent": id} alone."""
+        f = faint or {}
+        hit = f.get("hit") if isinstance(f.get("hit"), dict) else {}
+        att = f.get("attacker") if isinstance(f.get("attacker"), dict) else {}
+        lb = self.ledger.last_battle
+        c: dict = {"battle": f.get("battle_kind") or lb.get("kind"), "trainer": f.get("trainer") or lb.get("trainer")}
+        # its own move, recoil, a self-KO: whatever field the faint marks it with
+        own = any(x.get(k) for x in (f, hit) for k in ("self", "self_inflicted")) or hit.get("source") == "self"
+        side = hit.get("side")
+        if own:
+            c["self"] = True
+        elif att or hit.get("attacker"):
+            c["attacker"] = {"species_id": att.get("species_id"), "species": att.get("species"),
+                             "personality": att.get("personality"), "name": hit.get("attacker") or att.get("nickname"),
+                             "side": side, "pos": hit.get("attacker_pos") or att.get("pos")}
+            if side != "you" and att.get("species_id") is not None:     # an ally's hit is no opponent
+                c["opponent"] = att["species_id"]
+        move = hit.get("move") or f.get("move")
+        if move:
+            c["move"] = move
+        if lost:
+            c["lost_battle"] = True             # a white-out under run_ends: the lost battle killed it
+        no_foe = own or "opponent" in c or side == "you" and "attacker" in c
+        c["unknown"] = ([] if no_foe else ["opponent"]) + ([] if move else ["move"]) + (
+            [] if c["battle"] else ["battle"]) + (["trainer"] if c["battle"] == "trainer" and not c["trainer"] else [])
+        return c
 
     def _on_battle_start(self, tool, args, d, before, after, put, res) -> None:
         led = self.ledger

@@ -366,7 +366,7 @@ def test_death_once_per_personality(env):
     eng.after("battle_turn", {}, {}, st("battle", party=dead), st("battle", party=dead), [], s)
     d = s.of("death")
     assert len(d) == 1 and d[0][3] == "death" and d[0][1]["personality"] == 1
-    assert d[0][1]["cause"] == {"opponent": 30}
+    assert "opponent" not in d[0][1]["cause"] and "opponent" in d[0][1]["cause"]["unknown"]   # no hit: not the foe's lead
     assert not s.of("run_end")
 
 
@@ -1485,3 +1485,87 @@ def test_level_cap_ignores_partner_mons(env):
     assert r["over_cap"] == [] and r["warnings"] == []
     r = _end(eng, s, big, big)
     assert r["over_cap"] == [] and not s.of("rule_note")
+
+
+# -- the death's cause (item 84): from the faint's hit and the battle, never "the foe's first Pokémon" --------------
+def _start(eng, s, kind="trainer", trainer="YOUNGSTER JOEY", enemy=None):
+    enemy = enemy or [mon(9, 10), mon(8, 30)]
+    party = [mon(1, 1, hp=20), mon(2, 10, hp=20)]
+    eng.after("battle_turn", {}, {}, st(party=party), st("battle", party=party, enemy=enemy),
+              [{"id": "e1", "type": "battle_start", "data": {"kind": kind, "trainer": trainer, "opponent": []}}], s)
+    return party, enemy
+
+
+def _faint(pers, **data):
+    return {"id": "e000077", "type": "faint", "data": {"personality": pers, "turn": 3, "unknown": [], **data}}
+
+
+def test_death_cause_names_the_trainers_second_pokemon_and_its_move(env):
+    eng, s = make_engine(env), Sink()
+    _, enemy = _start(eng, s)
+    hit = {"side": "foe", "attacker": "Foe Rattata", "move": "Tackle", "target": "Leaf", "source": "move", "unknown": []}
+    eng.after("battle_turn", {}, {}, st("battle", party=[mon(1, 1, hp=20), mon(2, 10)], enemy=enemy),
+              st("battle", party=[mon(1, 1, hp=0), mon(2, 10)], enemy=enemy),
+              [_faint(1, hit=hit, attacker={"personality": 8, "species": "Rattata", "species_id": 30},
+                      battle_kind="trainer", trainer="YOUNGSTER JOEY")], s)
+    c = s.of("death")[0][1]["cause"]
+    assert c["opponent"] == 30 and c["move"] == "Tackle" and c["attacker"]["personality"] == 8
+    assert c["battle"] == "trainer" and c["trainer"] == "YOUNGSTER JOEY" and c["unknown"] == []
+
+
+def test_death_cause_in_a_double_battle_is_the_attacker_by_position(env):
+    eng, s = make_engine(env), Sink()
+    _, enemy = _start(eng, s, trainer="TWINS GINA & MIA", enemy=[mon(51, 273), mon(52, 270)])
+    hit = {"side": "foe", "attacker": "Foe Lotad", "move": "Absorb", "source": "move", "unknown": [],
+           "attacker_pos": "foe_right", "target_pos": "right"}
+    eng.after("battle_turn", {}, {}, st("battle", party=[mon(1, 1), mon(2, 10, hp=20)], enemy=enemy),
+              st("battle", party=[mon(1, 1), mon(2, 10, hp=0)], enemy=enemy),
+              [_faint(2, hit=hit, pos="right", attacker={"personality": 52, "species": "Lotad", "species_id": 270,
+                                                         "battler": 3, "seat": "foe"})], s)
+    c = s.of("death")[0][1]["cause"]
+    assert c["opponent"] == 270 and c["attacker"]["pos"] == "foe_right" and c["move"] == "Absorb"
+    assert c["trainer"] == "TWINS GINA & MIA"        # from the battle_start: the faint did not say
+
+
+def test_whiteout_death_with_no_hit_is_the_lost_battle(env):
+    eng, s = make_engine(env), Sink()
+    party, enemy = _start(eng, s)
+    eng.after("battle_turn", {}, {}, st("battle", party=party, enemy=enemy), st(party=party),
+              [{"id": "e2", "type": "battle_end", "data": {"outcome": "lost"}}], s)
+    assert len(s.of("death")) == 2
+    for _, d, *_ in s.of("death"):
+        c = d["cause"]
+        assert c["lost_battle"] is True and c["trainer"] == "YOUNGSTER JOEY" and "opponent" not in c
+        assert "opponent" in c["unknown"] and "move" in c["unknown"]
+
+
+def test_faint_with_no_hit_invents_no_opponent(env):
+    eng, s = make_engine(env), Sink()
+    party, enemy = _start(eng, s, kind="wild", trainer=None, enemy=[mon(9, 30)])
+    hit = {"side": "unknown", "attacker": None, "move": None, "source": "other", "unknown": ["cause"]}
+    eng.after("battle_turn", {}, {}, st("battle", party=party, enemy=enemy),
+              st("battle", party=[mon(1, 1, hp=0), mon(2, 10)], enemy=enemy),
+              [_faint(1, hit=hit, attacker=None, battle_kind="wild", trainer=None)], s)
+    c = s.of("death")[0][1]["cause"]
+    assert "opponent" not in c and "attacker" not in c and c["battle"] == "wild"
+    assert set(c["unknown"]) == {"opponent", "move"}
+    # its own move (a self marker on the faint, whatever its exact field): carried over, still no opponent
+    eng2, s2 = make_engine(env), Sink()
+    _start(eng2, s2, enemy=[mon(9, 30)])
+    eng2.after("battle_turn", {}, {}, st("battle", party=party, enemy=enemy),
+               st("battle", party=[mon(1, 1, hp=0), mon(2, 10)], enemy=enemy),
+               [_faint(1, hit={**hit, "move": "Memento", "self": True}, attacker=None)], s2)
+    c = s2.of("death")[0][1]["cause"]
+    assert c["self"] is True and c["move"] == "Memento" and "opponent" not in c and c["unknown"] == []
+
+
+def test_old_death_cause_shape_still_reads(env):
+    from pipeline.run.cast import build_cast
+    eng = make_engine(env)
+    old = [{"id": "e1", "type": "gift", "data": {"species": 1, "personality": 7, "nickname": "Gull", "level": 2}},
+           {"id": "e2", "type": "death", "data": {"personality": 7, "species": 1, "cause": {"opponent": 69},
+                                                  "cause_event": None}}]
+    led = RunLedger.from_events(old, None, eng.families, eng.shed)
+    assert led.key(mon(7, 1)) in led.dead
+    m = build_cast(old, {"pokemon": {}})["members"]["00000007"]
+    assert m["status"] == "dead" and m["moments"][-1]["kind"] == "death"
