@@ -98,7 +98,8 @@ def cmd_dev(args: argparse.Namespace) -> int:
     from pipeline.rom.profile import load_profile
 
     if not rom_dir(args.rom_id).is_dir():     # a forgotten rom id shifts the arguments: say that, not "wrong run"
-        usage = " ".join(["<rom-id>", {"give-item": "<item> <qty>", "set-money": "<amount>"}.get(args.dev_cmd, "")]).strip()
+        usage = " ".join(["<rom-id>", {"give-item": "<item> <qty>", "set-money": "<amount>",
+                                     "set-battle-move": "<left|right> <move-slot> <move>"}.get(args.dev_cmd, "")]).strip()
         print(f"refused: unknown ROM id {args.rom_id!r} (usage: nuz dev {args.dev_cmd} {usage})")
         return 1
     try:
@@ -109,13 +110,15 @@ def cmd_dev(args: argparse.Namespace) -> int:
                 out = dev.give_item(c, prof, dev.load_items(args.rom_id), args.item, args.qty)
             elif args.dev_cmd == "set-money":
                 out = dev.set_money(c, prof, args.amount)
+            elif args.dev_cmd == "set-battle-move":
+                out = dev.set_battle_move(c, prof, dev.load_tables(args.rom_id, prof), args.pos, args.slot, args.move)
             else:
                 out = dev.heal_party(c, prof)
         except dev.DevError:
             raise
         except Exception as e:      # e.g. a bridge failure after a write: the cheat may have landed, so log it
             dev.log_cheat(run, args.dev_cmd, {
-                **{k: v for k, v in vars(args).items() if k in ("item", "qty", "amount")},
+                **{k: v for k, v in vars(args).items() if k in ("item", "qty", "amount", "pos", "slot", "move")},
                 "verified": False, "error": f"{type(e).__name__}: {e}", "maybe_written": True})
             print(f"failed: {type(e).__name__}: {e}")
             return 1
@@ -297,7 +300,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true", help="machine-readable output")
     p.set_defaults(func=cmd_check_log)
 
-    p = sub.add_parser("dev", help="test-run cheats (only in an active `pipeline-tests` run): give-item, set-money, heal-party")
+    p = sub.add_parser("dev", help="test-run cheats (only in an active `pipeline-tests` run): give-item, set-money, heal-party, set-battle-move")
     dsub = p.add_subparsers(dest="dev_cmd", required=True)
     q = dsub.add_parser("give-item", help="add an item to the bag")
     q.add_argument("rom_id")
@@ -308,6 +311,13 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("amount", type=int)
     q = dsub.add_parser("heal-party", help="full HP and no status for the party")
     q.add_argument("rom_id")
+    q = dsub.add_parser("set-battle-move", help="in a battle, put a move with full PP in our left/right battler's "
+                        "battle copy (gBattleMons); lasts for this battle only and may leave the party's PP odd "
+                        "afterwards (test runs only)")
+    q.add_argument("rom_id")
+    q.add_argument("pos", help="left or right (our battler 0 or 2)")
+    q.add_argument("slot", type=int, help="move slot 0..3")
+    q.add_argument("move", help="move name or id")
     p.set_defaults(func=cmd_dev)
 
     return parser

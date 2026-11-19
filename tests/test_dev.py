@@ -212,3 +212,111 @@ def test_a_real_run_still_refuses_with_no_write_and_no_event(session, monkeypatc
     d = session("main-story", "active")
     c, code = _cmd_dev_with_a_bridge_that_breaks_after_one_write(monkeypatch)
     assert code == 1 and c.writes == [] and not (d / "events.jsonl").exists()
+
+
+# --- set-battle-move: gBattleMons[battler] moves/pp, battle copy only ---
+GMAIN, BMONS, STRIDE, BATTLE_CB, OW_CB = 0x03002000, 0x02024084, 0x60, 0x08038001, 0x08085001
+BLAY = {"species": 0x0, "moves": 0xC, "pp": 0x24}
+
+
+class Tables:
+    MOVES = {1: ("Pound", 35), 33: ("Tackle", 35), 89: ("Earthquake", 10), 57: ("Surf", 15)}
+
+    def __init__(self):
+        self._move_ids = {n.lower(): i for i, (n, _) in self.MOVES.items()}
+
+    def move_id(self, name):
+        return self._move_ids.get(name.lower())
+
+    def move(self, i):
+        from pipeline.rom.tables import Move, TablesError
+        if i not in self.MOVES:
+            raise TablesError(f"moves id {i} out of range")
+        n, pp = self.MOVES[i]
+        return Move(i, n, 0, 0, 0, 0, pp)
+
+
+def battle_client(in_battle=True):
+    c = Client()
+    c.put(GMAIN + 4, struct.pack("<I", BATTLE_CB if in_battle else OW_CB))
+    for b, sp in ((0, 25), (1, 19), (2, 0), (3, 0)):       # right side empty
+        a = BMONS + b * STRIDE
+        c.put(a, struct.pack("<H", sp))
+        if sp:
+            c.put(a + BLAY["moves"], struct.pack("<4H", 33, 1, 0, 0))
+            c.put(a + BLAY["pp"], bytes([20, 30, 0, 0]))
+    c.writes = []
+    return c
+
+
+def battle_profile():
+    p = profile()
+    p.symbols.update(gMain=Symbol(GMAIN, 8, ["t"]), gBattleMons=Symbol(BMONS, 4 * STRIDE, ["t"]))
+    p.mode_signatures.update(battle=BATTLE_CB, overworld=OW_CB)
+    p.layouts.update({"BattlePokemon": BLAY, "BattlePokemon.stride": STRIDE})
+    return p
+
+
+def test_set_battle_move_writes_the_battle_copy_and_reads_back():
+    c, p = battle_client(), battle_profile()
+    r = dev.set_battle_move(c, p, Tables(), "left", 2, "earthquake")
+    assert r == {"pos": "left", "battler": 0, "slot": 2, "old_move": None, "old_pp": 0, "move": "Earthquake",
+                 "move_id": 89, "pp": 10}
+    assert c.read(BMONS + 0xC + 4, 2) == struct.pack("<H", 89) and c.read(BMONS + 0x24 + 2, 1) == bytes([10])
+    r = dev.set_battle_move(c, p, Tables(), "left", 0, "57")          # by id
+    assert (r["old_move"], r["old_pp"], r["move"], r["pp"]) == ("Tackle", 20, "Surf", 15)
+    assert all(BMONS <= a < BMONS + STRIDE for a, _ in c.writes)      # battler 0 only; party untouched
+
+
+def test_set_battle_move_refuses_with_nothing_written():
+    p, t = battle_profile(), Tables()
+    for c, args, msg in ((battle_client(in_battle=False), ("left", 0, "Surf"), "not in a battle"),
+                         (battle_client(), ("right", 0, "Surf"), "empty"),
+                         (battle_client(), ("left", 4, "Surf"), "slot"),
+                         (battle_client(), ("middle", 0, "Surf"), "left or right"),
+                         (battle_client(), ("left", 0, "Earthqake"), "unknown move.*earthquake"),
+                         (battle_client(), ("left", 0, "999"), "unknown move")):
+        with pytest.raises(dev.DevError, match=msg):
+            dev.set_battle_move(c, p, t, *args)
+        assert c.writes == []
+
+
+def test_set_battle_move_verifies_the_write():
+    c, p = battle_client(), battle_profile()
+    c.write = lambda a, b: c.writes.append((a, b))          # the write does not stick
+    with pytest.raises(dev.DevError, match="verification failed") as e:
+        dev.set_battle_move(c, p, Tables(), "left", 1, "Surf")
+    assert e.value.data["move"] == "Surf" and e.value.data["old_move"] == "Pound"
+
+
+def _cmd_set_battle_move(monkeypatch):
+    import argparse
+    from pipeline import cli
+    from pipeline.emu import client as emu
+    c = battle_client()
+    monkeypatch.setattr(emu, "EmuClient", lambda: c)
+    monkeypatch.setattr("pipeline.rom.profile.load_profile", lambda r: battle_profile())
+    monkeypatch.setattr(dev, "load_tables", lambda rom_id, prof: Tables())
+    ns = argparse.Namespace(rom_id="rom1", dev_cmd="set-battle-move", pos="left", slot=3, move="Earthquake")
+    return c, cli.cmd_dev(ns)
+
+
+def test_set_battle_move_on_a_test_run_is_logged_with_old_and_new_move(session, monkeypatch):
+    d = session("pipeline-tests", "active")
+    c, code = _cmd_set_battle_move(monkeypatch)
+    assert code == 0 and c.read(BMONS + 0xC + 6, 2) == struct.pack("<H", 89)
+    ev = json.loads((d / "events.jsonl").read_text().splitlines()[-1])
+    assert ev["type"] == "cheat" and ev["data"]["what"] == "set-battle-move"
+    assert ev["data"]["old_move"] is None and ev["data"]["move"] == "Earthquake" and ev["data"]["slot"] == 3
+
+
+def test_set_battle_move_on_a_real_run_writes_nothing(session, monkeypatch):
+    d = session("main-story", "active")
+    c, code = _cmd_set_battle_move(monkeypatch)
+    assert code == 1 and c.writes == [] and not (d / "events.jsonl").exists()
+
+
+def test_set_battle_move_cli_parses():
+    from pipeline import cli
+    ns = cli.build_parser().parse_args(["dev", "set-battle-move", "rom1", "right", "1", "Surf"])
+    assert (ns.dev_cmd, ns.pos, ns.slot, ns.move) == ("set-battle-move", "right", 1, "Surf")

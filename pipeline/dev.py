@@ -1,4 +1,4 @@
-"""Development cheats for TEST runs only (`nuz dev ...`): give an item, set money, heal the party.
+"""Development cheats for TEST runs only (`nuz dev ...`): give an item, set money, heal the party, set a battle move.
 
 CLI only, never an MCP tool, and never in a real run: every command refuses unless the active run (the one in
 .nuz/session.json) has story ``pipeline-tests`` and status ``active`` in its run.json. Values are written through
@@ -128,6 +128,54 @@ def heal_party(client, profile) -> dict:
     if not all(healed):
         raise DevError("verification failed: some HP did not stick", {"healed": n})
     return {"healed": n}
+
+
+def set_battle_move(client, profile, tables, pos: str, slot: int, move: str) -> dict:
+    """Put ``move`` with its full PP in move ``slot`` of our battler at ``pos`` (left/right) in ``gBattleMons``.
+
+    Only the battle copy: the party data (encrypted) is untouched, so it lasts for this battle only.
+    """
+    from pipeline.battle.seats import BATTLER
+    from pipeline.rom.tables import TablesError
+    if pos not in ("left", "right"):
+        raise DevError(f"position is left or right, not {pos!r}")
+    if not 0 <= slot <= 3:
+        raise DevError("move slot is 0..3")
+    s, lay = profile.symbols, profile.layouts.get("BattlePokemon") or {}
+    if not {"species", "moves", "pp"} <= set(lay) or "gBattleMons" not in s or "gMain" not in s:
+        raise DevError("BattlePokemon moves/pp are not discovered (nuz discover --only battle)")
+    mid = int(move) if move.strip().isdigit() else tables.move_id(move.strip())
+    try:
+        new = tables.move(mid) if mid else None
+    except TablesError:
+        new = None
+    if new is None or not new.name:
+        import difflib
+        close = difflib.get_close_matches(move.strip().lower(), list(getattr(tables, "_move_ids", None) or {}), n=3)
+        raise DevError(f"unknown move {move!r}; close: {close}")
+    if profile.mode_signatures.get("battle") != struct.unpack("<I", client.read(s["gMain"].addr + 4, 4))[0]:
+        raise DevError("not in a battle")
+    b = BATTLER[pos]
+    a = s["gBattleMons"].addr + b * int(profile.layouts["BattlePokemon.stride"])
+    if struct.unpack("<H", client.read(a + lay["species"], 2))[0] == 0:
+        raise DevError(f"no Pokémon at {pos} (battler {b} is empty)")
+    ma, pa = a + lay["moves"] + 2 * slot, a + lay["pp"] + slot
+    old_id, old_pp = struct.unpack("<H", client.read(ma, 2))[0], client.read(pa, 1)[0]
+    out = {"pos": pos, "battler": b, "slot": slot, "old_move": tables.move(old_id).name if old_id else None,
+           "old_pp": old_pp, "move": new.name, "move_id": new.id, "pp": new.pp}
+    client.write(ma, struct.pack("<H", new.id))
+    client.write(pa, bytes([new.pp]))
+    got = (struct.unpack("<H", client.read(ma, 2))[0], client.read(pa, 1)[0])
+    if got != (new.id, new.pp):
+        raise DevError(f"verification failed: slot {slot} reads move {got[0]} pp {got[1]}, wrote {new.id} pp {new.pp}", out)
+    return out
+
+
+def load_tables(rom_id: str, profile):
+    from pipeline.launch.launch import find_rom
+    from pipeline.rom.tables import RomTables
+    from pipeline.world.rom_image import RomImage
+    return RomTables(RomImage(find_rom(rom_id)), profile)
 
 
 def load_items(rom_id: str) -> dict:
