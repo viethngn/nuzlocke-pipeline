@@ -47,6 +47,24 @@ def test_stops_before_the_first_seen_tile_when_there_is_no_way_round():
     assert r["trainers"]["avoided"] is False and r["trainers"]["on_path"][0]["at"] == [4, 1]
 
 
+def test_trainer_ahead_on_grass_waits_for_a_battle_the_last_step_started():
+    """tides-04 e000848: trainer_ahead on a grass tile, then the wild battle the last step had started."""
+    from pipeline.world import behaviors as B
+    from tests.test_executor import _landing_battle
+    world = make_world(behaviours={(3, 2): B.MB_TALL_GRASS},
+                       cells={(x, y): (1, 0) for x in range(W) for y in range(H) if y != 2 and (x, y) != (4, 1)})
+    sim, ex = setup(world, trainer(4, 1))
+    sim.hook = _landing_battle((3, 2))
+    r = ex.walk_to(7, 2, avoid_grass=False)
+    assert r["status"] == "interrupted" and r["reason"] == "battle" and r["steps"] == 3
+    assert r["state_summary"]["mode"] == "battle" and "trainer_ahead" in r["hint"]
+
+
+def test_trainer_ahead_off_grass_adds_no_wait():
+    sim, ex = setup(corridor(), trainer(4, 1))
+    assert ex.walk_to(7, 2)["reason"] == "trainer_ahead" and sim.advances == 0
+
+
 def test_fight_trainers_walks_on():
     sim, ex = setup(corridor(), trainer(4, 1))
     r = ex.walk_to(7, 2, fight_trainers=True)

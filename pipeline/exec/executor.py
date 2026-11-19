@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pipeline.emu.client import EmuClient, KeyPress
 from pipeline.exec.dialogue import DialogueMixin
-from pipeline.exec.field import FieldMixin
+from pipeline.exec.field import LAND_ENCOUNTER, WATER_ENCOUNTER, FieldMixin
 from pipeline.exec.fishing import FishingMixin
 from pipeline.exec.grind import GrindMixin
 from pipeline.exec.items import ItemsMixin
@@ -23,6 +23,9 @@ ARROW_TO_KEY = {"north": "up", "south": "down", "east": "right", "west": "left"}
 CHUNK = 10
 MAP_SETTLE_FRAMES = 180
 LOCK_WAIT_FRAMES = 60
+# A press is 18 frames; a ledge hop (32) or a turn then a step (8 + 16) can still be landing when it returns.
+STEP_SETTLE_FRAMES = 20
+ENCOUNTER_TILES = LAND_ENCOUNTER | WATER_ENCOUNTER
 MAX_REPLANS = 3
 TRAINERBATTLE = 0x5C   # a trainer object's script starts `trainerbattle type, trainer id (u16)`
 
@@ -160,6 +163,40 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             st = self._state()
         return st
 
+    def _locked(self, st: GameState) -> bool:
+        """The field is locked with no message: a wild battle's transition (or a silent script), not a dialogue."""
+        return st.mode == "unknown" or (st.mode == "dialogue" and not st.text)
+
+    def _settle_step(self, st: GameState) -> GameState:
+        """The last step may still be landing when the walk stops: the game checks for a wild encounter on the frame
+        the step ends and locks the field that frame (field_control_avatar.c, battle_setup.c DoStandardWildBattle).
+        Only on an encounter tile: wait out the rest of the step, then a battle intro if the field locked."""
+        world = self.world_cache.get(self.client, self.profile, self.rom, st)
+        if not (world.in_bounds(st.x, st.y) and world.behavior(st.x, st.y) in ENCOUNTER_TILES):
+            return st
+        waited = 0
+        while st.mode == "overworld" and waited < STEP_SETTLE_FRAMES:
+            self.client.advance(CHUNK)
+            waited += CHUNK
+            st = self._state()
+        return self._await_battle(st, LOCK_WAIT_FRAMES + 120) if self._locked(st) else st
+
+    def _not_walkable(self, s: GameState) -> tuple:
+        """(status, reason, state, hint) for a walking tool called off the overworld: a battle open or starting is
+        interrupted/battle; anything else is failed/not_in_overworld saying what the screen is. Nothing is pressed."""
+        if self._locked(s):
+            s = self._await_battle(s, LOCK_WAIT_FRAMES + 120)
+        if s.mode == "battle":
+            return "interrupted", "battle", s, "a battle is open: nothing walked"
+        if s.mode == "dialogue":
+            what = f"a message is open ({s.text!r}): advance_dialog or answer_prompt" if s.text else \
+                "the field is locked by a script with no message (a cutscene): look"
+        elif s.mode == "overworld":
+            what = "the field was locked a moment (a fade or a script) and is free now: call again"
+        else:
+            what = "not the field (a menu, a fade or a cutscene): look"
+        return "failed", "not_in_overworld", s, f"the screen is {what}; nothing pressed"
+
     def _poll_map_change(self, prev_map: tuple[int, int]) -> GameState:
         """Advance in chunks until the map id changes (or battle), up to 180 frames; then settle."""
         s = self._state()
@@ -225,6 +262,14 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         trainers = None
 
         def res(status, reason, st, hint=None):
+            if steps and st.mode == "overworld":
+                settled = self._settle_step(st)
+                if settled.mode == "battle":
+                    status, reason, hint = "interrupted", "battle", (
+                        f"a wild battle started as the last step landed (the walk had stopped with {status}/{reason})")
+                elif settled.mode != "overworld":
+                    status, reason, hint = "interrupted", "dialogue" if settled.text else "script_lock", settled.text or None
+                st = settled
             if grass and hint is None:
                 hint = "no way around the tall grass: walked through it (a wild battle may start)"
             out = goal_result(status, goal_d, reason, steps, st, hint)
@@ -236,7 +281,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
 
         s = self._state()
         if s.mode != "overworld":
-            return res("failed", "not_in_overworld", s)
+            return res(*self._not_walkable(s))
         # A surfer plans over water even when the caller did not say so; unknown (None) keeps the caller's value.
         swim = swim or bool(self._is_surfing(s))
         world = self.world_cache.get(self.client, self.profile, self.rom, s)
@@ -273,7 +318,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                     return res("done", "reached", s, "warp did not trigger")
                 if _fainted(prev, s):
                     return res("interrupted", "fainted", s)
-            if s.mode not in ("overworld", "dialogue", "battle"):
+            if self._locked(s):                 # a battle intro locks the field before gMain says battle
                 s = self._await_battle(s)
             if s.mode == "battle":
                 return res("interrupted", "battle", s)

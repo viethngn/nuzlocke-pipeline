@@ -2,6 +2,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 
+from pipeline.exec.executor import Executor
 from pipeline.exec.travel import GateView, Nav, TravelMixin
 from pipeline.state.reader import GameState, Obj
 from pipeline.world.graph import Graph
@@ -70,6 +71,7 @@ class Sim(TravelMixin):
         return NS(get=lambda c, p, r, s: self.world)
 
     client = profile = rom = None
+    _not_walkable, _locked = Executor._not_walkable, Executor._locked
 
     def _regions(self, key):
         return LABELS[key], lambda i: f"{key}:{i}"
@@ -272,8 +274,16 @@ def test_plan_crosses_a_connection_then_a_warp():
 
 def test_not_in_overworld_refuses():
     sim = Sim()
-    sim.s.mode = "dialogue"
-    assert sim.travel_to([0, 1])["reason"] == "not_in_overworld"
+    sim.s.mode, sim.s.text = "dialogue", "Hi!"
+    r = sim.travel_to([0, 1])
+    assert r["reason"] == "not_in_overworld" and "Hi!" in r["hint"] and sim.walks == []
+
+
+def test_called_in_a_battle_is_interrupted_battle():
+    sim = Sim()
+    sim.s.mode = "battle"
+    r = sim.travel_to([0, 1])
+    assert r["status"] == "interrupted" and r["reason"] == "battle" and sim.walks == []
 
 
 def test_already_there():
