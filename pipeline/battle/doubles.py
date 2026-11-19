@@ -5,6 +5,8 @@ Taken only when the battle screen reads the double bit; single battles never rea
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from pipeline.battle.field_screen import FieldScreen, read_field_screen
 from pipeline.battle.preview_doubles import doubles_preview
 from pipeline.battle.screen import prompt_kind
@@ -64,11 +66,13 @@ class DoublesMixin:
         return out
 
     def _doubles_preview_of(self, fs: FieldState, fscr: FieldScreen) -> dict:
-        evs = {}
-        for b in (0, 2):
-            m = fs.battlers[b] and self._mon_by_pers(fs.battlers[b].personality)
-            if m:
-                evs[b] = m.evs
+        battlers, evs = list(fs.battlers), {}
+        for b in (0, 2):        # the partner's mons are in gPlayerParty too: same facts for them
+            if battlers[b] is not None:
+                battlers[b], e = self._party_facts(battlers[b])
+                if e is not None:
+                    evs[b] = e
+        fs = replace(fs, battlers=battlers)
         out = doubles_preview(fs, self.tables, self.calc, screens=self._screens(), bench=self._field_bench(fs),
                               evs=evs, partner_slots=self._partner_slots(fs))
         out["phase"] = fscr.phase

@@ -3,6 +3,7 @@ from types import SimpleNamespace as NS
 
 from pipeline.battle.actor import BattleActor
 from pipeline.nuzlocke.ledger import RunLedger
+from pipeline.rom.tables import Move
 from tests.helpers.fake_battle import FakeBattle, act, bmon, make_profile, text
 from tests.test_preview import SPECIES, FakeCalc, FakeTables
 from tests.test_preview_doubles import MOVES
@@ -85,3 +86,35 @@ def test_partner_slots_by_ledger():
     a.run_ledger = None
     assert a._partner_slots(fs) == {3}
     assert [s for s, _ in a._field_bench(fs)] == [2]
+
+
+class NatureCalc(FakeCalc):
+    """FakeCalc with an Adamant attacker's +10% Attack showing in the damage."""
+    def calc(self, a, d, m, field=None):
+        r = super().calc(a, d, m, field)
+        k = 1.1 if a["nature"] == "Adamant" else 1.0
+        return {**r, "minPct": r["minPct"] * k, "maxPct": r["maxPct"] * k}
+
+
+def test_preview_double_takes_mint_nature_and_friendship_from_the_party():
+    """The single preview's party facts: a Mint's nature, friendship, EVs (personality 0xA0 is Timid by itself)."""
+    moves = {**MOVES, 14: Move(14, "Return", 1, 0, 1, 100, 20, effect_name="EFFECT_RETURN")}
+
+    class RTables(Tables):
+        def move(self, i): return moves[i]
+    party = [dict(PARTY[0], moves=(1, 14, 0, 0), hidden_nature_modifier=10 ^ 3,   # Mint: Timid -> Adamant
+                  friendship=255, evs=(0, 8, 0, 0, 0, 0))] + PARTY[1:]
+    calc = NatureCalc()
+    f = FakeBattle({"n": {"ctrls": {0: "act"}, "text": "What will\nGALE do?"}}, "n", trainer=True, double=True,
+                   party=party, player=mon("Gale", 0xA0, (1, 14, 0, 0)), foe=mon("FoeA", 0xB0),
+                   ally=mon("Knot", 0xA2), foe2=mon("FoeB", 0xB2))
+    a = BattleActor(f, make_profile(doubles=True), RTables(), calc=calc, reader=f.reader)
+    out = a.preview()
+    assert "error" not in out, out
+    gale = [c for c in calc.calls if c[0]["evs"]["atk"] == 8]          # Gale attacking (its party EVs)
+    assert gale and {c[0]["nature"] for c in gale} == {"Adamant"}
+    tackle, ret = out["mine"]["left"]
+    assert {r["maxPct"] for r in tackle["vs"].values()} == {40 * 2 * 1.1}
+    assert {r["maxPct"] for r in ret["vs"].values()} == {102 * 2 * 1.1}   # Return at friendship 255
+    assert next(o for o in out["order"] if o["pos"] == "left")["speed"] == 12   # RAM speed: a Mint is in it already
+    assert f.presses == []
