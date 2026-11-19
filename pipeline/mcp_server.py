@@ -597,7 +597,7 @@ def species_info(name: str) -> dict:
 
 @mcp.tool()
 def boss_info(name_or_id: str) -> dict:
-    """[look] A boss trainer (gym leader, rival, admin, Elite Four, champion) by name or id: team with levels, moves, items and abilities, the segment, the level cap and where to find them. A name shared by several fights returns {error, did_you_mean: [every id], matches: [{id, segment, kind}]} (none cut): pick the id of the segment you are in. Read-only, not recorded."""
+    """[look] A boss trainer (gym leader, rival, admin, Elite Four, champion) by name or id: team with levels, moves, items and abilities, the segment, the level cap and where to find them. A name shared by several fights returns {error, did_you_mean: [every id], matches: [{id, segment, kind}]} (none cut): pick the id of the segment you are in. Once the run has a starter, a rival's fights for another starter are left out (`variants_left_out`) and each rival fight says `variant`: yours or unknown. Read-only, not recorded."""
     return _lookup("boss_info", name_or_id=name_or_id)
 
 

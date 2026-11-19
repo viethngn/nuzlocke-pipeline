@@ -33,6 +33,7 @@ class RunLedger:
         self.run_over = False
         self.balls_received: str | None = None       # event id that first showed the run owns Poké Balls
         self.badges = 0
+        self.starter: int | None = None              # species id of the `why: starter` gift
         self.battle_open = False                     # a battle_start with no battle_end yet
         self.battle_kind: str | None = None          # kind of the battle in progress
         self.open_encounter: dict | None = None      # the encounter event's data plus its id
@@ -91,6 +92,8 @@ class RunLedger:
                 self.party_mons.setdefault(p, {})["nickname"] = d.get("name")
         elif t == "gift":
             self._owned(d, "gift", d.get("area_key"))
+            if d.get("why") == "starter" and self.starter is None:
+                self.starter = d.get("species")
             if d.get("counts") and d.get("area_key"):
                 self.areas_used[d["area_key"]] = ev.get("id")
         elif t == "faint":
