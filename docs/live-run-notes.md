@@ -296,3 +296,12 @@ in code (1702 tests pass). Open: 59 (double battles; the run is paused at the Tw
 
 **Added to the live checks:** a walk ending on grass that starts a battle reports it; 8+ steps with a poisoned member
 (HP must not drop); a `FACE_X_AND_Y` trainer passed from a side it cannot face; a repeated scripted stop says so.
+
+### After D-151
+68 reworked by ruling (status: inform, the player decides; `grind(allow_status=True)`). 74 fixed (kept; the user
+said it was not needed). 75 closed by ruling. 1708 tests pass. Open: 59 (double battles; run paused at the Twins).
+
+76. `[check]` The ability facts in the heal and grind hints are a hand-written table of ten abilities; Seaglass may
+    have changed some of them. Replace with the ROM's ability descriptions once extracted.
+77. `[check]` How the calc handles Seaglass-only moves, species and abilities is unchecked; the only calc failure
+    ever logged was zero damage.
