@@ -211,3 +211,29 @@ def test_nickname_before_catch_keeps_the_name():
     assert c["00000007"]["nickname"] == "Buzz" and c[f"{7 | 1 << 32:08x}"]["nickname"] is None
     led = RunLedger.from_events(log, shed=shed)
     assert led.party_mons[7]["nickname"] == "Buzz" and led.party_mons[7 | 1 << 32]["nickname"] is None
+
+
+def test_tides04_buoybell_nickname_two_calls_before_its_nameless_catch():
+    """tides-04 as logged: the nickname event (e000976), then a late battle_end, a heal and the catch (e000985,
+    nickname null, written inside the Rustboro Pokémon Center). The cast and the ledger still name it Buoybell."""
+    from pipeline.nuzlocke.ledger import RunLedger
+    rb = {"map_name": "Rustboro City"}
+    log = [ev(929, "encounter", {"area_key": "rustboro-city", "species": 433, "family": 433, "level": 6,
+                                 "personality": 801844756, "verdict": "counts", "uses_area": True}, **rb),
+           ev(976, "nickname", {"personality": 801844756, "name": "Buoybell", "species": 433, "where": "party",
+                                "party_slot": 5}, **rb),
+           ev(977, "party_change", {"added": [{"personality": 801844756, "species": 433, "nickname": "Buoybell",
+                                               "level": 6}], "removed": [], "reordered": False}, **rb),
+           ev(981, "battle_end", {"outcome": "caught", "late": True, "reason": "caught"}, **rb),
+           ev(983, "heal", {"where": "pokemon_center"}, **rb),
+           ev(984, "encounter_end", {"encounter": "e000929", "outcome": "caught"}, **rb),
+           ev(985, "catch", {"encounter": "e000929", "species": 433, "family": 433, "personality": 801844756,
+                             "nickname": None, "level": 6, "in_party": True, "shiny": False, "nature": "Docile",
+                             "gender": "F", "moves": ["Wrap", "Growl"]}, **rb)]
+    m = build_cast(log, None)["members"][f"{801844756:08x}"]
+    assert m["nickname"] == "Buoybell" and m["met"]["area"] == "Rustboro City" and m["status"] == "party"
+    assert m["moments"][0]["line"] == "Caught Buoybell at level 6"
+    led = RunLedger.from_events(log)
+    got = led.party_mons[801844756]
+    assert got["nickname"] == "Buoybell" and got["via"] == "catch" and got["area_key"] == "rustboro-city"
+    assert "Buoybell" in led.nicknames

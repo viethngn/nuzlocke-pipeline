@@ -574,7 +574,8 @@ class Recorder:
         if tool in DIALOGUE_TOOLS and lines and (tool not in ("walk_to", "travel_to", "find_encounter", "heal_at_center")
                                               or out.get("reason") == "dialogue"):
             self._emit("dialogue", {"lines": lines}, after, ids=ids)
-        if not (closed and after.mode != "battle"):     # the battle just closed is over: not a late start
+        # the battle just closed is over (its screen may still be fading): not a late start, unless a new one began
+        if not closed or (before.mode in ("overworld", "dialogue") and after.mode == "battle"):
             self._ensure_battle(tool, out, before, after, ids)
         if tool == "heal_at_center" and out.get("healed"):
             hp = out.get("party_hp") or {}
@@ -692,18 +693,23 @@ class Recorder:
         if any(e.get("type") == "battle_end" for e in out.get("new_events") or []):
             return False
         field = ("overworld", "dialogue")
-        if not (after.mode in field or (before.mode in field and after.mode == "battle")):
+        bd = self._battle_data or {}
+        known = {m.get("personality") for m in bd.get("party") or []}
+        # beside a partner (owner's ruling): all of ours fainted is no loss, the party the game restores is no catch,
+        # and a loss text is raised (unknown), never logged as lost
+        partner = bd.get("format") == "partner"
+        # the ball worked and this call brought the catch in (it joined the party, or was named on its way to the
+        # PC): the catch is certain now, though the battle screen may still be fading out (tides-04 e000976)
+        gained = self._ball_caught and not partner and (isinstance(out.get("nickname_event"), dict) or (
+            known and party_whole(after) and not bd.get("party_unreadable")
+            and any(m.personality not in known for m in _mons(after))))
+        if not (gained or after.mode in field or (before.mode in field and after.mode == "battle")):
             return False
         # out of battle when the call began: the battle ended before it, so a mon gained during the call is no catch
         end = before if before.mode in field else after
         party = _mons(end)
-        bd = self._battle_data or {}
-        known = {m.get("personality") for m in bd.get("party") or []}
         # an unreadable slot (now, or at the start) may be alive or be the "new" mon: lost/caught need the whole party
         whole = party_whole(end) and not bd.get("party_unreadable")
-        # beside a partner (owner's ruling): all of ours fainted is no loss, the party the game restores is no catch,
-        # and a loss text is raised (unknown), never logged as lost
-        partner = bd.get("format") == "partner"
         if not partner and whole and party and all(m.hp <= 0 for m in party):
             outcome = "lost"
         elif not partner and whole and any(m.personality not in known for m in party) and known:
