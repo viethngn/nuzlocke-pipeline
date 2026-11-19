@@ -196,7 +196,7 @@ class FieldMixin:
         return (nearest, None)
 
     # -- heal_at_center
-    def heal_at_center(self, fight_trainers: bool = False) -> dict:
+    def heal_at_center(self, fight_trainers: bool = False, confirm: bool = True) -> dict:
         goal = {"type": "heal_at_center"}
         s = self._state()
         before = party_hp(s)
@@ -252,7 +252,7 @@ class FieldMixin:
                         f"({pick['steps']} steps), passes {seen}. Nothing was pressed: heal here with use_item, or call "
                         "heal_at_center(fight_trainers=True) to go anyway"))
                 target = [int(v) for v in pick["map"].split(".")]
-            t = self.travel_to(target, fight_trainers=fight_trainers)
+            t = self.travel_to(target, fight_trainers=fight_trainers, confirm=confirm)
             steps += t.get("steps", 0)
             if t["status"] != "done":
                 return res(t["status"], t["reason"], self._state(), t.get("hint"), legs=t.get("legs"),

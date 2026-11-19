@@ -978,6 +978,26 @@ def test_find_encounter_at_risk_reasons_then_confirm(env):
     assert msg.startswith("encounter_at_risk") and "no Poké Balls" in msg
 
 
+def test_walk_through_unused_grass_gets_find_encounters_warning(env):
+    """tides-04 e000320: a heal walk crossed Route 101's unused grass with the lead at 10/26 HP, unwarned."""
+    eng = make_engine(env)
+    eng.bag_reader = lambda: BALLS
+    hurt = st(party=[_hurt(1, 9), mon(2, 30)])
+    msg = eng.walk_encounter(hurt)
+    assert msg.startswith("encounter_at_risk") and "below half HP" in msg and "Route 101" in msg
+    assert "confirm=True" in msg and "Stopped before the tall grass" in msg and "Nothing was pressed" not in msg
+    for state, confirm in ((hurt, True), (st(party=[mon(1, 10), mon(2, 30)]), False)):
+        note = eng.walk_encounter(state, confirm)
+        assert note.startswith("Route 101's encounter is still unused") and "will count" in note
+    eng.bag_reader = lambda: NO_BALLS                  # before the first Poké Balls: nothing counts, nothing said
+    assert eng.walk_encounter(hurt) is None
+    eng.bag_reader = lambda: BALLS
+    s = Sink()
+    wild(eng, s)
+    end(eng, s, "won")                                 # the area is used: walking on is not a question
+    assert "route-101" in eng.ledger.areas_used and eng.walk_encounter(hurt) is None
+
+
 def _pc(*mons, graveyard=()):
     return {"boxes": [{"index": 0, "name": "BOX1", "mons": [{"slot": i, "mon": m} for i, m in enumerate(mons)]},
                       {"index": 1, "name": "GRAVEYARD", "mons": [{"slot": i, "mon": m} for i, m in enumerate(graveyard)]}]}

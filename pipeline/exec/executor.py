@@ -72,6 +72,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         self.world_cache = WorldCache()
         self._read = reader or read_state
         self._battle = battle
+        self.encounter_check = None   # (state, confirm) -> RulesEngine.walk_encounter's text, wired by the MCP server
 
     # -- battle goals (pipeline.battle.actor) ---------------------------------------------------
     @property
@@ -215,7 +216,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         return out
 
     def walk_to(self, x: int, y: int, *, avoid_grass: bool = True, max_steps: int = 200,
-                swim: bool = False, fight_trainers: bool = False) -> dict:
+                swim: bool = False, fight_trainers: bool = False, confirm: bool = True) -> dict:
         goal = (x, y)
         goal_d = {"type": "walk_to", "x": x, "y": y}
         steps = 0
@@ -319,8 +320,18 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 on = [w for w in watchers if w["tiles"] & set(positions[1:])]
                 trainers = {"avoided": not on, "on_path": [{k: v for k, v in w.items() if k != "tiles"} for w in on]}
             # avoid_grass is only a cost in the planner: best effort, so a path through grass means there was no other
-            if avoid_grass and any(world.in_bounds(*p) and B.is_tall_grass(world.behavior(*p)) for p in positions[1:]):
+            tall = {p for p in positions[1:] if world.in_bounds(*p) and B.is_tall_grass(world.behavior(*p))}
+            at_risk = None
+            if avoid_grass and tall:
                 grass = {"avoided": False, "needed": True}
+                try:
+                    why = self.encounter_check(s, confirm) if self.encounter_check else None
+                except Exception:  # noqa: BLE001 - an unreadable check leaves the walk as it was
+                    why = None
+                if why and why.startswith("encounter_at_risk"):
+                    at_risk = why.partition(":")[2].strip()
+                elif why:
+                    grass["note"] = why
             i = 0
             replan = False
             while i < len(path):
@@ -334,6 +345,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                                f"{w['trainer']}{team} at {tuple(w['at'])} would see you at {positions[i + 1]}; "
                                f"party: {party}. There is no way around: call again with fight_trainers=True "
                                "to walk on and fight")
+                if at_risk and positions[i + 1] in tall:
+                    return res("interrupted", "encounter_at_risk", s, at_risk)
                 prev = s
                 d = path[i]
                 self._press(d)

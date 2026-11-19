@@ -136,6 +136,44 @@ def test_grass_is_walked_when_it_is_the_only_way():
     assert r["grass"] == {"avoided": False, "needed": True} and "grass" in r["hint"]
 
 
+def _grass_gap():
+    # row 1 is a wall except a tall-grass gap at (2, 1): the only way from (0, 0) to (2, 3) crosses it
+    cells = {(x, 1): (1, 0) for x in range(W) if x != 2}
+    return Sim(make_world(behaviours={(2, 1): B.MB_TALL_GRASS}, cells=cells), walls=set(cells))
+
+
+def test_grass_on_an_unused_area_at_risk_stops_before_it_unless_confirmed():
+    """tides-04 e000320: the walk took Route 101's one encounter with the lead at 10/26 HP and said nothing."""
+    calls = []
+
+    def check(state, confirm):
+        calls.append(((state.x, state.y), confirm))
+        return None if confirm else "encounter_at_risk: this is Route 101's one encounter. At risk: the lead is hurt"
+
+    sim = _grass_gap()
+    ex = make(sim)
+    ex.encounter_check = check
+    r = ex.walk_to(2, 3, confirm=False)
+    assert r["status"] == "interrupted" and r["reason"] == "encounter_at_risk"
+    assert r["hint"].startswith("this is Route 101's one encounter") and r["grass"]["needed"]
+    assert (sim.s.x, sim.s.y) == (2, 0) and sim.presses == ["Right", "Right"]     # stopped on the tile before the grass
+    r = ex.walk_to(2, 3, confirm=True)
+    assert r["status"] == "done" and (sim.s.x, sim.s.y) == (2, 3) and calls[-1] == ((2, 0), True)
+
+
+def test_grass_note_when_nothing_is_at_risk_and_silent_when_not_counted():
+    sim = _grass_gap()
+    ex = make(sim)
+    ex.encounter_check = lambda state, confirm: "Route 101's encounter is still unused: a wild battle will count"
+    r = ex.walk_to(2, 3, confirm=False)
+    assert r["status"] == "done" and r["grass"]["note"].startswith("Route 101's encounter is still unused")
+    sim = _grass_gap()
+    ex = make(sim)
+    ex.encounter_check = lambda state, confirm: None          # used area, before balls, or no run
+    r = ex.walk_to(2, 3, confirm=False)
+    assert r["status"] == "done" and r["grass"] == {"avoided": False, "needed": True}
+
+
 def test_grass_free_path_says_nothing_about_grass():
     sim = Sim(make_world(behaviours={(2, 1): B.MB_TALL_GRASS}))
     r = make(sim).walk_to(4, 0)

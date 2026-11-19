@@ -52,7 +52,7 @@ class Sim(TravelMixin):
                            objects=list(objects), badges=list(badges), flags=b"")
         self.hm = hm if hm is not None else {"Cut": True, "Surf": True}
         self.flagset = set(flags)
-        self.walks, self.interacts, self.chooses = [], [], []
+        self.walks, self.interacts, self.chooses, self.confirms = [], [], [], []
         self.on_walk = None          # (sim, x, y) -> result dict | None
         self.dialog = None           # (text, is_prompt) after interact
         self.travel_calls = 0
@@ -80,8 +80,9 @@ class Sim(TravelMixin):
     def _grass_tiles(self, world, s, goal, avoid):
         return self.grass
 
-    def walk_to(self, x, y, *, avoid_grass=True, max_steps=200, swim=False, fight_trainers=False):
+    def walk_to(self, x, y, *, avoid_grass=True, max_steps=200, swim=False, fight_trainers=False, confirm=True):
         self.walks.append((x, y, swim))
+        self.confirms.append(confirm)
         if self.on_walk:
             r = self.on_walk(self, x, y)
             if r is not None:
@@ -243,6 +244,24 @@ def test_grass_reported():
     sim.on_walk = lambda sim, x, y: warp_to(sim, "0.1", (1, 1)) if (x, y) == (3, 3) else None
     r = sim.travel_to([0, 1], avoid_grass=True)
     assert r["grass"] == {"avoided": True, "needed_legs": [1]}
+
+
+def test_unused_grass_stops_a_leg_until_confirmed_and_its_note_reaches_the_result():
+    sim = Sim()
+    risk = {"status": "interrupted", "reason": "encounter_at_risk", "steps": 2,
+            "hint": "this is Route 101's one encounter. At risk: the lead is hurt"}
+    sim.on_walk = lambda sim, x, y: risk if not sim.confirms[-1] else None
+    r = sim.travel_to([0, 1], confirm=False)
+    assert r["status"] == "interrupted" and r["reason"] == "encounter_at_risk" and "Route 101" in r["hint"]
+    assert "confirm=True" in r["resume"] and sim.confirms == [False]
+
+    def on_walk(sim, x, y):
+        warp_to(sim, "0.1", (1, 1))
+        return {"status": "done", "reason": "reached", "steps": 4, "grass": {"avoided": False, "needed": True,
+                                                                             "note": "Route 101 is unused"}}
+    sim.on_walk = on_walk
+    r = sim.travel_to([0, 1], confirm=True)
+    assert r["status"] == "done" and r["grass"]["note"] == "Route 101 is unused" and sim.confirms[-1] is True
 
 
 def test_plan_crosses_a_connection_then_a_warp():
