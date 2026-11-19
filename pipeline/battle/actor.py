@@ -24,6 +24,7 @@ from dataclasses import dataclass, field, replace
 from pipeline.battle.catch import CatchMixin
 from pipeline.battle.condition_discovery import WINDOW_AFTER, WINDOW_BEFORE, DiscoveryQueue
 from pipeline.battle.conditions import ConditionsTracker, status2_confirmed
+from pipeline.battle.doubles import DoublesMixin
 from pipeline.battle.field import FieldTracker
 from pipeline.battle.hits import HitTracker
 from pipeline.battle.learn import LearnMixin, learn_discovered
@@ -104,7 +105,7 @@ def _no_pp_left(st) -> bool:
     return bool(moves) and all(m["pp"] <= 0 for m in moves)
 
 
-class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin):
+class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
     run_ledger = None          # () -> the active run's RunLedger or None; the MCP server sets it (catch facts)
     catch_refusal = None       # () -> the rules engine's refusal of a catch now, or None; the MCP server sets it
 
@@ -390,6 +391,11 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin):
                 return {"error": f"not in a battle (screen: {scr.mode})"}
             if self.calc is None:
                 return {"error": "the damage calc is not available (is node installed?)"}
+            if scr.double:
+                fs = self._field()
+                if fs is None:
+                    return {"error": "no battle state readable"}
+                return self._doubles_preview_of(fs, self._fscreen())
             st = self._battle_state()
             if st is None:
                 return {"error": "no battle state readable"}
@@ -404,6 +410,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin):
         scr = self._screen()
         if scr.mode != "battle":
             return None
+        if scr.double:
+            return self._doubles_block(scr)
         out: dict = {"phase": scr.phase}
         try:
             st = read_battle(self.client, self.profile, self.tables, was_in_battle=True)
