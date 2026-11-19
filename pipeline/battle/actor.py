@@ -125,8 +125,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self.discovery_error: str | None = None
         self._evo: dict | None = None
         self._battle_lines: list[str] = []      # this battle's text across calls (reset where conditions reset)
-        self.hits = HitTracker(self._hit_snap)
-        self.field_hits = FieldHitTracker(self._field_snap)   # double and partner battles
+        self.hits = HitTracker(self._hit_snap, self._move_effect)
+        self.field_hits = FieldHitTracker(self._field_snap, self._move_effect)   # double and partner battles
         self._pending_learn: dict | None = None
         self._learn_ctx: dict | None = None
         self._turn_open = False                  # a move/run/switch/ball was committed and its turn not yet counted
@@ -187,6 +187,11 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             st.field = self.field.export()
             st.conditions = self.conditions.export()
         return st
+
+    def _move_effect(self, name: str) -> str | None:
+        """The ROM's EFFECT_* name of a move the battle text names (a self-fainting move for the hit trackers)."""
+        mid = self.tables.move_id(name)
+        return self.tables.move(mid).effect_name if mid else None
 
     def _hit_snap(self) -> dict | None:
         """{"you": ..., "foe": ...} for the hit tracker; None when the battle cannot be read (never raises)."""
