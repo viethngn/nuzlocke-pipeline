@@ -336,10 +336,11 @@ def catch_block(state, tables, rules: dict, balls: list, ledger=None) -> list | 
 
 def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs: dict | None = None,
                    player_ivs: dict | None = None, bench: list | None = None, balls: list | None = None,
-                   ledger=None) -> dict:
+                   ledger=None, game_type: str = "Singles") -> dict:
     """Numbers for both sides' known moves. `player_evs` come from the party Mon (matched by
     personality); foe EVs are 0 and its IVs/nature come from RAM. `bench` = [(slot, Mon)] of the party's
-    other Pokemon, for switch-in hazard damage. `ledger` (the run's RunLedger) feeds the catch block."""
+    other Pokemon, for switch-in hazard damage. `ledger` (the run's RunLedger) feeds the catch block.
+    `game_type` other than "Singles" goes to the calc's Field (spread moves at 0.75 in "Doubles")."""
     rules = rules or rules_for(getattr(tables, "profile", None))
     cond = getattr(state, "conditions", None) or conditions_from_state(state)
     me, foe = overlay(state.player, cond, "you"), overlay(state.foe, cond, "foe")
@@ -355,6 +356,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     rows: dict[str, list[dict]] = {"you": [], "foe": []}
     for side in ("you", "foe"):
         cfield = calc_field(state.field, side, cond, mons)
+        if game_type != "Singles":
+            cfield["gameType"] = game_type
         for raw in mons[side].moves:
             mv = _enrich(raw, tables)
             row = {"move": raw["name"], "pp": raw["pp"], "_mv": mv}
