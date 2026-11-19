@@ -948,6 +948,7 @@ def _hurt(pers, hp):
 def test_find_encounter_at_risk_reasons_then_confirm(env):
     eng = make_engine(env)
     eng.bag_reader = lambda: BALLS
+    eng.pc_reader = lambda: _pc(mon(3, 30))        # a living Pokémon left in the PC
     healthy = [mon(1, 10), mon(2, 30)]
     assert eng.check("find_encounter", {}, st(party=healthy)) is None
     cases = {"below half HP": [_hurt(1, 9), mon(2, 30)], "only one living": [mon(1, 10), _hurt(2, 0)]}
@@ -960,6 +961,30 @@ def test_find_encounter_at_risk_reasons_then_confirm(env):
     eng.bag_reader = lambda: NO_BALLS          # every ball thrown since
     msg = eng.check("find_encounter", {}, st(party=healthy))
     assert msg.startswith("encounter_at_risk") and "no Poké Balls" in msg
+
+
+def _pc(*mons, graveyard=()):
+    return {"boxes": [{"index": 0, "name": "BOX1", "mons": [{"slot": i, "mon": m} for i, m in enumerate(mons)]},
+                      {"index": 1, "name": "GRAVEYARD", "mons": [{"slot": i, "mon": m} for i, m in enumerate(graveyard)]}]}
+
+
+def test_find_encounter_one_living_warns_only_when_another_could_come(env):
+    """tides-03 e000266: the starter is the run's only Pokémon: travelling alone is no choice, so no warning."""
+    eng = make_engine(env)
+    eng.bag_reader = lambda: BALLS
+    alone = st(party=[mon(1, 10)])
+    for pc in (None, lambda: _pc(), lambda: _pc(graveyard=[mon(9, 30)]), lambda: _pc(mon(3, 30, hp=0))):
+        eng.pc_reader = pc                         # unread PC, empty, only the buried, only a fainted one
+        assert eng.check("find_encounter", {}, alone) is None
+    eng.pc_reader = lambda: _pc(mon(3, 30))        # a living one in the PC: travelling alone is a choice
+    assert "only one living" in eng.check("find_encounter", {}, alone)
+    eng.pc_reader = None                           # the PC unread, but the ledger owns a living one outside the party
+    eng.ledger.apply({"id": "e1", "type": "gift", "data": {"personality": 3, "species": 30, "family": 30}})
+    assert "only one living" in eng.check("find_encounter", {}, alone)
+    eng.ledger.apply({"id": "e2", "type": "death", "data": {"personality": 3, "species": 30}})
+    assert eng.check("find_encounter", {}, alone) is None
+    msg = eng.check("find_encounter", {}, st(party=[_hurt(1, 9)]))    # other reasons stand alone
+    assert "below half HP" in msg and "only one living" not in msg
 
 
 def test_find_encounter_no_warning_before_first_balls_or_on_used_area(env):

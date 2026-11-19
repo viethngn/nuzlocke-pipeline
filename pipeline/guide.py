@@ -180,7 +180,7 @@ def rules_briefing(data: dict | None = None, label: str | None = None) -> list[s
                    "battle weaken it without a KO (`battle_preview` shows damage ranges: never use a move whose range can "
                    "KO it), then `catch`.")
         out.append("- `find_encounter` stops with encounter_at_risk on an unused area (no balls, a hurt lead or one "
-                   "Pokemon left): fix it, or call again with confirm=True. `grind` works only on used areas.")
+                   "Pokemon alive while another waits in the PC): fix it, or call again with confirm=True. `grind` works only on used areas.")
         if r.dupes_clause:
             out.append("- Dupes clause: a Pokemon whose family you already caught does not use the area; keep looking "
                        "(`area_info` lists dupes).")

@@ -81,6 +81,8 @@ def test_catch_refused_presses_nothing(tmp_path):
 
 def test_find_encounter_at_risk_interrupts_once_then_confirm_goes_ahead(tmp_path):
     rec, d, eng = make(tmp_path, [st(map_=(0, 16))] * 10)          # one living Pokémon on an unused area
+    eng.pc_reader = lambda: {"boxes": [{"index": 0, "name": "BOX1", "mons": [{"slot": 0, "mon": mon(5)}]},   # left one home
+                                       {"index": 1, "name": "GRAVE", "mons": []}]}
     called = []
     out = rec.around("find_encounter", {}, lambda: called.append(1) or {"status": "done"})
     assert not called and out["status"] == "interrupted" and out["reason"] == "encounter_at_risk"
@@ -474,3 +476,38 @@ def test_sticky_web_switch_in_text_is_not_a_catch(tmp_path):
         rec.around("battle_turn", {"action": {"move": 0}}, lambda: {"status": "done", "reason": "turn", "hint": text})
         assert rec._ball_caught is (want == "caught"), sub
         assert _finish_in(rec, cur, st(map_=(0, 16), party=full))["outcome"] == want, sub
+
+
+def test_catch_then_nickname_keyboard_writes_battle_end_catch_with_the_name(tmp_path):
+    """tides-03 e000289..e000293: the battle stays open under the naming keyboard and closes in the `nickname` call.
+    Its battle_end is not late, and the catch carries the name its nickname event (written just before) gave."""
+    from pipeline.run.cast import build_cast
+    rec, d, eng, cur = _drive(tmp_path)
+    rec._trainer = False
+    _enter_battle(rec, cur)
+    rec.around("catch", {"ball": "Poke Ball"}, lambda: {
+        "status": "interrupted", "reason": "choice_prompt", "prompt_kind": "nickname",
+        "hint": "Gotcha!\nPoochyena was caught!"})
+
+    def yes():
+        cur["s"] = st("unknown", map_=(0, 16))                 # the naming keyboard
+        return {"status": "interrupted", "reason": "naming_keyboard"}
+    rec.around("answer_prompt", {"answer": "yes"}, yes)
+
+    def name():
+        knot = mon(77, species=261)
+        knot.nickname = "Knot"
+        cur["s"] = st(map_=(0, 16), party=[mon(1), knot])
+        return {"status": "done", "reason": "named", "nickname_event": {
+            "type": "nickname", "personality": 77, "name": "Knot", "species": 261, "where": "party", "party_slot": 2}}
+    rec.around("nickname", {"name": "Knot"}, name)
+    ev = events(d)
+    t = [e["type"] for e in ev]
+    end, catch = ev[t.index("battle_end")], ev[t.index("catch")]
+    assert end["data"]["outcome"] == "caught" and "late" not in end["data"]
+    assert t.index("battle_end") < t.index("catch") and catch["data"]["nickname"] == "Knot"
+    cast = build_cast(ev, {})
+    members = cast.get("members", cast)
+    assert [m["nickname"] for m in members.values() if m["species"] == 261] == ["Knot"]
+    eng.reload()                                               # a re-fold of the log keeps the name too
+    assert eng.ledger.party_mons[eng.ledger.key(mon(77, species=261))]["nickname"] == "Knot"
