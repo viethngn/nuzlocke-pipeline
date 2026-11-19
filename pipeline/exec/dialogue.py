@@ -19,6 +19,8 @@ MAX_UNKNOWN_POLLS = 6
 # mode unknown: a full-screen scene with its own callback2 (title, intro, wall clock, starter bag), not a field dialogue
 UNKNOWN_SCREEN_HINT = ("the screen is not a field dialogue this tool knows (mode unknown): call `look` to see it; "
                        "at the start of a new game see help(\"new_game\")")
+MAX_PRESSES = 200        # hard cap; a story scene took 47 presses (tides-01 e000361..e000368)
+STALL_PRESSES = 20       # presses with no new text: A is not moving this screen on
 
 
 class DialogueMixin:
@@ -39,8 +41,10 @@ class DialogueMixin:
         return s
 
     def _advance_loop(self, goal: dict, steps: int, lines: list[str], max_presses: int) -> dict:
-        """Press A through dialogue; never while a choice prompt is open."""
+        """Press A through dialogue; never while a choice prompt is open. Goes on while the text keeps changing:
+        stops after max_presses, or after STALL_PRESSES presses that showed no new text."""
         presses = 0
+        stalled = 0
         unknown = 0
         graced = False
 
@@ -56,12 +60,14 @@ class DialogueMixin:
                 unknown, graced = 0, False
                 if s.text and (not lines or lines[-1] != s.text):
                     lines.append(s.text)
+                    stalled = 0
                 if s.prompt_open:
                     return res("interrupted", "choice_prompt", s)
-                if presses >= max_presses:
+                if presses >= max_presses or stalled >= STALL_PRESSES:
                     return res("interrupted", "step_budget", s)
                 self._tap("A", A_HOLD, A_RELEASE)
                 presses += 1
+                stalled += 1
             elif s.mode == "overworld":
                 if graced:
                     return res("done", "closed", s)
@@ -79,7 +85,7 @@ class DialogueMixin:
                                        "\n".join(lines + [UNKNOWN_SCREEN_HINT]))
                 self.client.advance(CHUNK)
 
-    def advance_dialog(self, max_presses: int = 40) -> dict:
+    def advance_dialog(self, max_presses: int = MAX_PRESSES) -> dict:
         goal = {"type": "advance_dialog", "max_presses": max_presses}
         return self._advance_loop(goal, 0, [], max_presses)
 
@@ -89,7 +95,7 @@ class DialogueMixin:
         if s.mode == "battle":
             return goal_result("interrupted", goal, "battle", 0, s)
         if s.mode == "dialogue":
-            return self._advance_loop(goal, 0, [], 40)
+            return self._advance_loop(goal, 0, [], MAX_PRESSES)
         if s.mode != "overworld":
             return goal_result("failed", goal, "not_in_overworld", 0, s)
         steps = 0
@@ -105,7 +111,7 @@ class DialogueMixin:
             return goal_result("interrupted", goal, "battle", steps, s)
         if s.mode != "dialogue":
             return goal_result("done", goal, "no_dialogue", steps, s)
-        return self._advance_loop(goal, steps, [], 40)
+        return self._advance_loop(goal, steps, [], MAX_PRESSES)
 
     def choose(self, option: int) -> dict:
         goal = {"type": "choose", "option": option}
@@ -129,4 +135,4 @@ class DialogueMixin:
                                    "\n".join(lines) or None)
         self._tap("A", A_HOLD, A_RELEASE)
         steps += 1
-        return self._advance_loop(goal, steps, lines, 40)
+        return self._advance_loop(goal, steps, lines, MAX_PRESSES)

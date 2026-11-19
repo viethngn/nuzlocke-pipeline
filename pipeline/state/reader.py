@@ -24,6 +24,7 @@ MENU_BYTES = 12          # struct Menu: cursorPos @2, windowId @5
 WINDOW_BYTES = 12        # struct Window: bg @0 (0xFF = free)
 WINDOW_COUNT = 32
 TEXT_BYTES = 0x100
+BOX_BYTES = 0x1000       # cap on the read of window 0's pixel buffer (Emerald's box: 27x4 tiles = 0xD80)
 
 
 @dataclass
@@ -169,6 +170,7 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     if dialogue_syms:
         ranges.append((lock_sym.addr, 1))
         ranges.append((menu_sym.addr, MENU_BYTES))
+        ranges.append((win_sym.addr, WINDOW_BYTES))   # window 0: the field message box
     res = c.read_many(ranges)
     sb1_base = struct.unpack("<I", res[0])[0]
     sb2_base = struct.unpack("<I", res[1])[0] if sb2_ptr else 0
@@ -182,6 +184,7 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
         idx += 1
     lock = res[idx][0] if dialogue_syms else 0
     menu_raw = res[idx + 1] if dialogue_syms else b""
+    box_win = res[idx + 2] if dialogue_syms else b""
 
     mode: Mode = "unknown"
     for name in ("overworld", "battle"):
@@ -218,10 +221,19 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
         if window_id < WINDOW_COUNT:
             win_idx = len(ranges2)
             ranges2.append((win_sym.addr + window_id * WINDOW_BYTES, WINDOW_BYTES))
-    text_idx = -1
-    if mode == "dialogue":
-        text_idx = len(ranges2)
-        ranges2.append((text_sym.addr, TEXT_BYTES))
+    # gStringVar4 keeps the last message long after its box closed (a trainer walking up showed the nurse's
+    # goodbye). The field message prints it on window 0, and closing the box (HideFieldMessageBox ->
+    # ClearDialogWindowAndFrame) fills that window's pixels with colour 1; a freshly loaded map has them zeroed.
+    # So the text is current only while window 0 holds a glyph pixel (colour >= 2).
+    text_idx = box_idx = -1
+    if mode == "dialogue" and box_win[0] != 0xFF:
+        box_ptr = struct.unpack_from("<I", box_win, 8)[0]
+        box_n = min(box_win[3] * box_win[4] * 32, BOX_BYTES, EWRAM_END - box_ptr)
+        if EWRAM_START <= box_ptr < EWRAM_END and box_n > 0:
+            box_idx = len(ranges2)
+            ranges2.append((box_ptr, box_n))
+            text_idx = len(ranges2)
+            ranges2.append((text_sym.addr, TEXT_BYTES))
     results = c.batch([("ping", {}), ("read_ranges", {"ranges": [[a, n] for a, n in ranges2]})])
     frame = int(results[0]["frame"])
     res2 = [bytes.fromhex(h) for h in results[1]]
@@ -230,7 +242,8 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     player = decode_text(res2[2]) if name_sym else ""
 
     prompt_open = bool(win_idx >= 0 and res2[win_idx][0] != 0xFF)
-    text = decode_text(res2[text_idx]) if text_idx >= 0 else ""
+    shown = box_idx >= 0 and any(b & 0xEE for b in res2[box_idx])   # some 4bpp pixel >= 2
+    text = decode_text(res2[text_idx]) if shown else ""
 
     mons = _decode_slots(party_raw, count, p.layout, stop_at_empty=False)
     enemy_mons = None
