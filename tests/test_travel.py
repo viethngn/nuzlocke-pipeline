@@ -450,3 +450,58 @@ def test_a_repeated_scripted_stop_has_no_resume():
                                      "hint": 'on screen: "Wait!"; twice in a row'}
     r = sim.travel_to([0, 1])
     assert r["reason"] == "dialogue" and r["repeated_stop"] and "resume" not in r and '"Wait!"' in r["hint"]
+
+
+def _ahead_sim():
+    """Route 1.0 (player at (7, 2)) west to 1.1, whose warp at (2, 2) leads into 1.3; arrival on 1.1 is (4, 2)."""
+    worlds = {"1.1": flat_world(5, 5, warps=[(2, 2, 0, 1, 3)]), "1.3": flat_world(3, 3, warps=[(1, 2, 0, 1, 1)])}
+    g = Graph(nodes=[node(k, 0) for k in ("1.0", "1.1", "1.3")],
+              edges=[edge("1.0:0", "1.1:0", "connection", at=(0, 2)), edge("1.1:0", "1.3:0", "warp", at=(2, 2))])
+    sim = Sim(pos=(7, 2), key="1.0")
+    sim._travel_nav = Nav(g)
+    sim.world = flat_world(10, 5, connections=[("west", 1, 1)])
+    sim._regions = lambda key: ({(7, 2): 0}, lambda i: f"{key}:{i}")
+    sim._map_world = lambda key: worlds[key]
+    return sim, worlds
+
+
+def npc(x, y, flag=0, **kw):
+    from pipeline.world.mapdata import ObjectEvent
+    return ObjectEvent(local_id=1, graphics_id=5, x=x, y=y, elevation=0, script=0, flag_id=flag, **kw)
+
+
+def test_routes_on_a_map_ahead_go_around_an_npc_template_and_not_a_hidden_one():
+    """Item 74: maps ahead were planned with no objects, so a route ran through an NPC's (or a trainer's) tile."""
+    sim, worlds = _ahead_sim()
+    sim._watchers = lambda s, w, objects=None: []
+    assert sim._routes(["1.3"], sim.s)[0]["steps"] == 7 + 1 + 2
+    worlds["1.1"].map.objects = [npc(3, 2)]                     # on the straight line (4, 2) -> (2, 2)
+    assert sim._routes(["1.3"], sim.s)[0]["steps"] == 7 + 1 + 4
+    worlds["1.1"].map.objects = [npc(3, 2, flag=0x20)]          # its hide flag is set: not there
+    sim.s.flags = bytes(4) + b"\x01"
+    assert sim._routes(["1.3"], sim.s)[0]["steps"] == 7 + 1 + 2
+
+
+def test_routes_on_the_current_map_use_live_objects_not_templates():
+    sim, _ = _ahead_sim()
+    sim._watchers = lambda s, w, objects=None: []
+    sim.world.map.objects = [npc(6, 2)]                         # a template on the path, not there live
+    assert sim._routes(["1.3"], sim.s)[0]["steps"] == 7 + 1 + 2
+    sim.s.objects = [Obj(1, 5, 2, 0, 5, False)]                 # a live NPC on the path: walk around it
+    assert sim._routes(["1.3"], sim.s)[0]["steps"] == 7 + 2 + 1 + 2
+
+
+def test_a_trainer_in_a_one_tile_corridor_on_a_map_ahead_is_not_a_free_route():
+    """A trainer facing a corridor's wall sees no tile of the path, but the only way runs through its tile."""
+    from pipeline.state.reader import MAP_OFFSET
+    sim, worlds = _ahead_sim()
+    sim._watchers = lambda s, w, objects=None: Executor._watchers(sim, s, w, objects)
+    sim._trainer_id = lambda script: None
+    sim._trainer_info = lambda tid: {"trainer": "Youngster Calvin"}
+    w = worlds["1.1"]
+    for gx in range(w.grid_width):                              # walls on rows 1 and 3: row 2 is a corridor
+        for y in (1, 3):
+            w.grid[(y + MAP_OFFSET) * w.grid_width + gx] = 1 << 10
+    w.map.objects = [npc(3, 2, movement_type=7, trainer_type=1, trainer_range=3)]     # faces up, into the wall
+    r = sim._routes(["1.3"], sim.s)
+    assert [t["trainer"] for t in r[0]["trainers_on_path"]] == ["Youngster Calvin"]
