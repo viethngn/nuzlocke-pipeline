@@ -172,7 +172,7 @@ class RulesEngine:
     def check(self, tool: str, args: dict, state, emit=None) -> str | None:
         """`emit(type, data, **k) -> event id`: lets a check log the verdict it had to judge late (see _judge_now)."""
         led = self.ledger
-        if tool not in PLAY_TOOLS:
+        if tool not in PLAY_TOOLS + ("grind_battles",):   # grind_battles: grind asks before its battles (candies go anywhere)
             return None
         if led.run_over:
             return f"run_over: {RUN_OVER}"
@@ -214,7 +214,7 @@ class RulesEngine:
                 m = party[slot - 1]
                 if led.key(m) in led.dead:
                     return f"rule_blocked: {self._name(m)} is dead; items are not given to or taken from a fallen Pokémon"
-        if tool == "grind" and self.rules.first_per_area and state is not None:
+        if tool == "grind_battles" and self.rules.first_per_area and state is not None:
             map_ = [state.map_group, state.map_num]
             key = self.area_key(map_, "land")       # grind repeats find_encounter("land")
             if key is not None and not self._slot_used(map_, "land"):

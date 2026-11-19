@@ -41,7 +41,7 @@ GROUPS: dict[str, dict[str, str]] = {
         "bury": "put a dead party Pokemon in the graveyard box",
         "bench": "box a Pokemon that is over the level cap",
         "unbench": "take a benched Pokemon back once it is under the cap",
-        "grind": "fight wild battles on a used area for experience, up to a target level under the cap",
+        "grind": "train up to a target level under the cap: candies first, then wild battles on a used area",
         "buy": "buy an item at a Pokemon Mart (travels to the nearest one)",
         "sell": "sell a bag item to a Mart clerk",
         "nickname": "type a name on the game's keyboard (after answering yes to \"give a nickname?\")",
@@ -81,6 +81,8 @@ HABITS: list[str] = [
     "Use `find_encounter` to look for the area's first encounter; pass purpose=\"grind\" only to train on a used area.",
     "Shop with `buy` and `sell` at a Mart: the clerk's real list is the truth (it grows with badges); `item_info` has prices and `find_item` says where an item is sold.",
     "`grind` stops for low HP, trainers and the cap; heal when it says low_hp.",
+    "`grind` trains in a fixed order: Exp. Candies, then Rare Candies (no risk, anywhere, never past the cap); then Exp. Share on with the strongest in front; then Exp. Share off with the weak one in front, only while one foe hit cannot KO it (else it switches on turn one).",
+    "`grind` puts the party order and the Exp. Share back when it stops; its members block says which method each one used and why one was skipped.",
     "Use `narrate` at story moments: plans, reactions, deaths, wins.",
     "When stuck (a puzzle, a rules doubt, a result with a watchdog block), call `ask_user`, stop pressing buttons, ask the user in chat, then `user_answer` with the reply.",
     "Never use `press_buttons` when a goal tool exists.",
@@ -188,7 +190,7 @@ def rules_briefing(data: dict | None = None, label: str | None = None) -> list[s
                    "KO it), then `catch`.")
         out.append("- `find_encounter`, and `walk_to` / `travel_to` / `heal_at_center` when their only way crosses an "
                    "unused area's grass, stop with encounter_at_risk (no balls, a hurt lead or one "
-                   "Pokemon alive while another waits in the PC): fix it, or call again with confirm=True. `grind` works only on used areas.")
+                   "Pokemon alive while another waits in the PC): fix it, or call again with confirm=True. `grind` battles only on used areas (its candies work anywhere).")
         if r.dupes_clause:
             out.append("- Dupes clause: a Pokemon whose family you already caught does not use the area; keep looking "
                        "(`area_info` lists dupes).")
