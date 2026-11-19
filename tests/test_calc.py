@@ -190,3 +190,24 @@ def test_calc_spread_in_doubles(svc):
     single = svc.calc(GARCHOMP, HEATRAN, eq)["maxPct"]
     double = svc.calc(GARCHOMP, HEATRAN, eq, {"gameType": "Doubles"})["maxPct"]
     assert double == pytest.approx(0.75 * single, abs=1)
+
+
+def test_calc_target_override_pins_spread(svc):
+    """The doubles preview decides spread from the ROM's target bits, so the calc's own move target is
+    overridden: "normal" is full damage in Doubles, "allAdjacentFoes" is x0.75 for a single-target move."""
+    dbl = {"gameType": "Doubles"}
+    single = svc.calc(GARCHOMP, HEATRAN, {"name": "Earthquake"})["maxPct"]
+    pinned = svc.calc(GARCHOMP, HEATRAN, {"name": "Earthquake", "overrides": {"target": "normal"}}, dbl)["maxPct"]
+    assert pinned == single
+    tackle = svc.calc(GARCHOMP, HEATRAN, {"name": "Tackle"}, dbl)["maxPct"]
+    spread = svc.calc(GARCHOMP, HEATRAN, {"name": "Tackle", "overrides": {"target": "allAdjacentFoes"}},
+                      dbl)["maxPct"]
+    assert spread == pytest.approx(0.75 * tackle, abs=1)
+
+
+def test_calc_reflect_two_thirds_in_doubles(svc):
+    """expansion 1.9.3 GetScreensModifier: 0.667 in a double battle, 0.5 in a single."""
+    eq = {"name": "Earthquake", "overrides": {"target": "normal"}}
+    bare = svc.calc(GARCHOMP, HEATRAN, eq, {"gameType": "Doubles"})["maxPct"]
+    refl = svc.calc(GARCHOMP, HEATRAN, eq, {"gameType": "Doubles", "defenderSide": {"reflect": True}})["maxPct"]
+    assert refl == pytest.approx(bare * 2732 / 4096, abs=1)

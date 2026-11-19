@@ -2,6 +2,7 @@ from dataclasses import replace
 from types import SimpleNamespace as NS
 
 from pipeline.battle.preview_doubles import doubles_preview
+from pipeline.calc.service import CalcError
 from pipeline.battle.seats import MOVE_TARGET as T
 from pipeline.battle.state import BattleMon, FieldState
 from pipeline.rom.tables import TYPE_NAMES, Move
@@ -15,6 +16,7 @@ MOVES = {
     3: Move(3, "Rock Slide", ROCK, PHYS, 75, 90, 10, effect_name="EFFECT_HIT", target=T["both"]),
     4: Move(4, "Swords Dance", NORMAL, STAT, 0, 0, 20, effect_name="EFFECT_ATTACK_UP_2", target=T["user"]),
     5: Move(5, "Pound", NORMAL, PHYS, 30, 100, 35, effect_name="EFFECT_HIT", target=T["selected"]),
+    6: Move(6, "Scratch", NORMAL, PHYS, 22, 100, 35, effect_name="EFFECT_HIT", target=T["selected"]),
 }
 
 
@@ -68,12 +70,24 @@ def test_spread_row_hits_ally():
     assert "ally" in eq["vs"] and set(eq["vs"]) == {"foe_left", "foe_right", "ally"}
 
 
+CALC_SPREAD = {"Earthquake", "Rock Slide", "Pound"}   # the fake calc's own move data: Pound spread on purpose
+
+
 class SpreadCalc(FakeCalc):
+    """Like @smogon/calc: in Doubles a move whose target (the override, else the calc's own data) is spread
+    is x0.75; Reflect is 2/3 in Doubles, 1/2 in Singles."""
     def calc(self, a, d, m, field=None):
-        r = super().calc(a, d, m, field)
-        if (field or {}).get("gameType") == "Doubles" and m["name"] == "Earthquake":
-            r = {**r, "maxPct": r["maxPct"] * 0.75}
-        return r
+        f = field or {}
+        dbl = f.get("gameType") == "Doubles"
+        r = super().calc(a, d, m, {**f, "defenderSide": {}})
+        k = 1.0
+        tgt = m["overrides"].get("target") or ("allAdjacentFoes" if m["name"] in CALC_SPREAD else "normal")
+        if dbl and tgt in ("allAdjacent", "allAdjacentFoes"):
+            k *= 0.75
+        if (m["overrides"]["category"] == "Physical" and (f.get("defenderSide") or {}).get("reflect")
+                and not m.get("isCrit")):
+            k *= 2 / 3 if dbl else 0.5
+        return {**r, "minPct": r["minPct"] * k, "maxPct": r["maxPct"] * k}
 
 
 def test_spread_damage_only_when_two_are_hit():
@@ -152,3 +166,104 @@ def test_empty_position_has_no_rows():
     assert set(out["theirs"]["foe_left"][0]["vs"]) == {"left"}
     assert {o["pos"] for o in out["order"]} == {"left", "foe_left"}
     assert any("RAM only" in n for n in out["notes"])
+
+
+def _vs(out, foe, move, pos):
+    return next(r for r in out["theirs"][foe] if r["move"] == move)["vs"][pos]
+
+
+def test_foe_spread_vs_ours_full_number_with_spread_extra():
+    fs = field_state(foe_left=mon("FoeA", (3,)))
+    out = doubles_preview(fs, TB, SpreadCalc(), screens={"picker"})
+    for pos in ("left", "right"):
+        r = _vs(out, "foe_left", "Rock Slide", pos)
+        assert r["maxPct"] == 150 and r["spreadPct"][1] == 112.5
+    # our right fainted: Rock Slide hits the survivor at full damage, no spread number
+    one = doubles_preview(replace(fs, battlers=[fs.battlers[0], fs.battlers[1], mon("Knot", hp=0), fs.battlers[3]]),
+                          TB, SpreadCalc(), screens={"picker"})
+    r = _vs(one, "foe_left", "Rock Slide", "left")
+    assert r["maxPct"] == 150 and "spreadPct" not in r
+
+
+def test_rom_single_target_not_reduced_even_if_calc_thinks_spread():
+    out = doubles_preview(field_state(left=mon("Gale", (5,)), foe_left=mon("FoeA", (5,))), TB, SpreadCalc(),
+                          screens={"picker"})
+    assert _vs(out, "foe_left", "Pound", "left")["maxPct"] == 60
+    assert _row(out, "left", "Pound")["vs"]["foe_left"]["maxPct"] == 60
+    assert _row(out, "left", "Pound")["vs"]["ally"]["maxPct"] == 60
+
+
+def test_our_spread_reduced_vs_foes_full_vs_ally():
+    out = doubles_preview(field_state(), TB, SpreadCalc(), screens={"picker"})
+    rs = _row(out, "left", "Rock Slide")["vs"]["foe_left"]
+    assert rs["maxPct"] == 112.5 and rs["fullPct"][1] == 150
+    ally = _row(out, "left", "Earthquake")["vs"]["ally"]
+    assert ally["maxPct"] == 200 and ally["spreadPct"][1] == 150
+
+
+def test_screens_against_us_at_doubles_value():
+    fs = replace(field_state(foe_left=mon("FoeA", (3,))), field=fld(side={"you": {"reflect": True}, "foe": {}}))
+    out = doubles_preview(fs, TB, SpreadCalc(), screens={"picker"}, bench=[(2, _party(2, "Tide"))])
+    assert abs(_vs(out, "foe_left", "Rock Slide", "left")["maxPct"] - 100) < 1e-6        # 150 x 2/3, not x 1/2
+    tackle = next(r for r in out["switch_ins"][0]["theirs"]["foe_right"] if r["move"] == "Tackle")
+    assert abs(tackle["maxPct"] - 80 * 2 / 3) < 1e-6
+
+
+class ErrCalc(SpreadCalc):
+    def calc(self, a, d, m, field=None):
+        if m["name"] == "Pound":
+            raise CalcError("no such move")
+        return super().calc(a, d, m, field)
+
+
+def test_together_warning_when_damage_unknown():
+    out = preview(field_state(foe_left=mon("FoeA", (6,)), foe_right=mon("FoeB", ())))
+    w = " ".join(out["warnings"])
+    assert "together" in w and "not known to be safe" in w and "Gale" in w
+    assert "foe_right: the foe's moves are unread" in w
+    err = doubles_preview(field_state(foe_left=mon("FoeA", (6,)), foe_right=mon("FoeB", (5,))), TB, ErrCalc(),
+                          screens={"picker"})
+    assert any("together" in x and "not known to be safe" in x for x in err["warnings"])
+
+
+def test_together_warning_crit_case():
+    out = preview(field_state(foe_left=mon("FoeA", (6,)), foe_right=mon("FoeB", (6,))))   # 44% + 44%; crits 66%
+    w = [x for x in out["warnings"] if "together" in x and "Gale" in x]
+    assert w and all("critical" in x for x in w)
+
+
+def test_partner_move_that_hits_us():
+    out = preview(field_state(fmt="partner", right=mon("Ally", (2,))))
+    eq = out["partner"]["moves"][0]
+    assert eq["vs"]["left"]["maxPct"] == 200
+    assert any("Earthquake" in w and "Gale" in w and "KO" in w for w in out["warnings"])
+
+
+def test_order_marks_speed_ties():
+    out = preview(field_state(right=mon("Knot", spe=90)))
+    tie = {o["pos"]: o.get("tie", False) for o in out["order"]}
+    assert tie == {"right": False, "left": True, "foe_left": True, "foe_right": True}
+    assert any("tie" in n for n in out["notes"])
+
+
+class BenchErrCalc(SpreadCalc):
+    def calc(self, a, d, m, field=None):
+        if a["level"] == 30 and d["level"] == 25:
+            raise RuntimeError("boom")
+        return super().calc(a, d, m, field)
+
+
+def test_switch_in_error_kept_per_foe():
+    p = _party(2, "Tide")
+    p.level = 25
+    fs = field_state(foe_right=replace(mon("FoeB"), level=30))
+    s = doubles_preview(fs, TB, BenchErrCalc(), screens={"picker"}, bench=[(2, p)])["switch_ins"][0]
+    assert s["slot"] == 2 and s["name"] == "Tide"
+    assert isinstance(s["theirs"]["foe_left"], list) and "error" in s["theirs"]["foe_right"]
+    assert "not known to be safe" in s["warning"]
+
+
+def test_partner_slots_default_in_partner_format():
+    bench = [(2, _party(2, "Tide")), (3, _party(3, "Borrowed"))]
+    assert [s["slot"] for s in preview(field_state(fmt="partner"), bench=bench)["switch_ins"]] == [2]
+    assert [s["slot"] for s in preview(field_state(), bench=bench)["switch_ins"]] == [2, 3]
