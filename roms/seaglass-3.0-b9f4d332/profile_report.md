@@ -24,8 +24,8 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 | sLockFieldControls | 0x03005644 | | | live: 0 when free and while walking, 1 during the PC message+menu and the TV message, 0 after close (2 independent scripts); 4 candidates behaved identically: 0x02005671 (inside gObjectEvents: follower frozen flag, excluded), 0x0201F3D0, 0x0201F510 (EWRAM alternates), 0x03005644 (IWRAM, chosen: vanilla keeps it in IWRAM) |
 | gDisplayedStringBattle | 0x020000CC | | | EWRAM buffer holds the encoded battle text (1 candidate(s): 0x020000CC); 'What will' prompt starts here |
 | gBattleMons | 0x02000360 | | | u16 species 255 + level/hp/maxHP/stats/moves/pp/nickname/personality matched the lead mon at +0x0..; entry 1 at +0x60 holds gEnemyParty[0] (species 263, level 2); layout discovered by value, not from the 1.9.3 header: species@0x0, attack@0x2, stats@0x2, defense@0x4, speed@0x6, spAttack@0x8, spDefense@0xA, moves@0xC, ivs@0x14, statStages@0x18, ability@0x20, types@0x22, pp@0x25, hp@0x2A, level@0x2C, maxHP@0x2E, item@0x30, nickname@0x32, personality@0x4C, status1@0x50, status2@0x54, otId@0x58; inferred (zero at discovery): item, status1, status2 |
-| gActionSelectionCursor | 0x02000834 | | | u8 0 at the FIGHT menu, +1 after Right, back to 0 after Left (2 cycles); 1 candidate(s): 0x02000834 |
-| gMoveSelectionCursor | 0x02000838 | | | u8 0 in the move menu, +1 after Right, back to 0 after Left (2 cycles); lead has 2 move(s) (fewer than 3, so Right/Left used instead of Down/Up); 1 candidate(s): 0x02000838 |
+| gActionSelectionCursor | 0x02000834 | | | u8 0 at the FIGHT menu, +1 after Right, back to 0 after Left (2 cycles); 1 candidate(s): 0x02000834; widened to u8[4]: 1.9.3 u8[MAX_BATTLERS_COUNT]; entry 0 discovered earlier; every use is read back |
+| gMoveSelectionCursor | 0x02000838 | | | u8 0 in the move menu, +1 after Right, back to 0 after Left (2 cycles); lead has 2 move(s) (fewer than 3, so Right/Left used instead of Down/Up); 1 candidate(s): 0x02000838; widened to u8[4]: 1.9.3 u8[MAX_BATTLERS_COUNT]; entry 0 discovered earlier; every use is read back |
 | gBattlerControllerFuncs | 0x03002244 | | | u32 [0] is ROM pointer 0x0805CD35 in the action menu (also after B from the move menu) and 0x0805D5CD in the move menu, constant across 4 / 3 snapshots over 30 frames; [1] is a ROM pointer throughout; constant 0x080666D1 during the RUN text; 1 candidate(s) after narrowing |
 | sb1.bagPokeBalls | 0x00000740 | | | u16 item id 1 (POKé BALL) at SaveBlock1+0x740; quantity XOR key16 0xC110 == 5 (the in-game count); 2 candidate(s) |
 | sb2.encryptionKey | 0x000000AC | | | u32 at SaveBlock2+0xAC has low 16 bits 0xC110, the key that makes the ball quantity read 5; vanilla offset |
@@ -52,6 +52,7 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 | gTextPrinters | 0x0203B51C | | | while "A POKéMON's on the hook!" was on screen two EWRAM words, 0x24 apart (the TextPrinter stride), pointed into that ROM string (0x08967AFC and the same string's later character): printer[0].currentChar and printer[1].currentChar. Recorded by hand from that live check (no discovery step yet); static EWRAM, so stable across sessions. The fishing texts ("Oh! A bite!", "Not even a nibble...") are ROM strings printed directly: they never pass through gStringVar4. |
 | gMoveForgetCursor | 0x020218EA | | | forget-move screen (the field's, after TM Facade on a 4-move Pokémon): a stricter ladder than the +1/-1 cycle: the byte reads k, k+1, k+2, k+3 over three Down presses (steady while idle) and is back at k after three Up presses; 1 candidate (the summary screen's animated tiles satisfy the plain cycle 85 times). It sits in the summary screen's heap struct (not a fixed global): learn_move re-reads it before every A |
 | sPartyMenuInternal | 0x02019960 | | | EWRAM pointer 0x0201D820 at -13 bytes from gPartyMenuCursor; the only one of 64 words that lands 0..64 before sPartySubmenuActions 0x0201D82F (offset 15) |
+| gMultiUsePlayerCursor | 0x030022E4 | | | u8 battler ids [1, 2, 3] over Right, Right (Right steps forward) in the target picker of Absorb (controller 0x0805CF85); 1.9.3 cursor order (0, 2, 3, 1) over the reachable battlers [2, 3, 1], starting on battler 1; 1 candidate(s): 0x030022E4 |
 
 ## Mode signatures (callback2)
 
@@ -72,6 +73,10 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 - action_menu: 0x0805CD35
 - move_menu: 0x0805D5CD
 - yes_no: 0x0805CC2D
+- target_picker: 0x0805CF85
+- show_targets: 0x0805D4AD
+- show_field: 0x0805D3D5
+- party_select: 0x0805F34D
 
 ## Layout BattlePokemon
 

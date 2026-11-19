@@ -1252,7 +1252,11 @@
   "battle_signatures": {
     "action_menu": 134597941,
     "move_menu": 134600141,
-    "yes_no": 134597677
+    "yes_no": 134597677,
+    "target_picker": 134598533,
+    "show_targets": 134599853,
+    "show_field": 134599637,
+    "party_select": 134607693
   },
   "mechanics": {
     "gen": 9,
@@ -1459,16 +1463,18 @@
     },
     "gActionSelectionCursor": {
       "addr": "0x02000834",
-      "size": 1,
+      "size": 4,
       "evidence": [
-        "u8 0 at the FIGHT menu, +1 after Right, back to 0 after Left (2 cycles); 1 candidate(s): 0x02000834"
+        "u8 0 at the FIGHT menu, +1 after Right, back to 0 after Left (2 cycles); 1 candidate(s): 0x02000834",
+        "widened to u8[4]: 1.9.3 u8[MAX_BATTLERS_COUNT]; entry 0 discovered earlier; every use is read back"
       ]
     },
     "gMoveSelectionCursor": {
       "addr": "0x02000838",
-      "size": 1,
+      "size": 4,
       "evidence": [
-        "u8 0 in the move menu, +1 after Right, back to 0 after Left (2 cycles); lead has 2 move(s) (fewer than 3, so Right/Left used instead of Down/Up); 1 candidate(s): 0x02000838"
+        "u8 0 in the move menu, +1 after Right, back to 0 after Left (2 cycles); lead has 2 move(s) (fewer than 3, so Right/Left used instead of Down/Up); 1 candidate(s): 0x02000838",
+        "widened to u8[4]: 1.9.3 u8[MAX_BATTLERS_COUNT]; entry 0 discovered earlier; every use is read back"
       ]
     },
     "gBattlerControllerFuncs": {
@@ -1659,6 +1665,13 @@
       "size": 4,
       "evidence": [
         "EWRAM pointer 0x0201D820 at -13 bytes from gPartyMenuCursor; the only one of 64 words that lands 0..64 before sPartySubmenuActions 0x0201D82F (offset 15)"
+      ]
+    },
+    "gMultiUsePlayerCursor": {
+      "addr": "0x030022E4",
+      "size": 1,
+      "evidence": [
+        "u8 battler ids [1, 2, 3] over Right, Right (Right steps forward) in the target picker of Absorb (controller 0x0805CF85); 1.9.3 cursor order (0, 2, 3, 1) over the reachable battlers [2, 3, 1], starting on battler 1; 1 candidate(s): 0x030022E4"
       ]
     }
   },
