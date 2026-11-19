@@ -11,7 +11,7 @@ from pipeline.exec.navigator import DELTA, TRAINER_FLAGS_START, _offmap_ok, doub
 from pipeline.exec.mart import MartMixin
 from pipeline.exec.naming import NamingMixin
 from pipeline.exec.pc import PcMixin
-from pipeline.exec.result import goal_result
+from pipeline.exec.result import GRASS_HINT, goal_result
 from pipeline.exec.travel import TravelMixin
 from pipeline.rom.profile import Profile
 from pipeline.state.reader import GameState, read_state
@@ -68,6 +68,7 @@ def _why_unreachable(world: World, goal: tuple[int, int], swim: bool, goal_speci
 
 
 class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin, PcMixin, NamingMixin, MartMixin, GrindMixin):
+    _last_stop = None   # (reason, map, tile) of the last walk interrupted by dialogue or a script lock
     def __init__(self, client: EmuClient, profile: Profile, rom: RomImage, reader=None, battle=None):
         self.client = client
         self.profile = profile
@@ -253,6 +254,23 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                         "at": list(at), **self._trainer_info(tid)})
         return out
 
+    def _stop_hint(self, s: GameState, reason: str, goal, prev: GameState | None = None, path=()) -> tuple[str, bool]:
+        """(hint, repeated) for a walk stopped by dialogue or a script lock: the text on screen, where it stopped and
+        where it was heading, a script that moved the player off `path`, and a second dialogue stop here in a row."""
+        here = (s.x, s.y)
+        parts = [f'on screen: "{s.text}"' if s.text else "no text on screen yet (advance_dialog reads it)",
+                 f"the walk stopped at {here} on its way to {tuple(goal)}"]
+        if prev is not None and path and (s.map_group, s.map_num) == (prev.map_group, prev.map_num) \
+                and here not in path:
+            parts.append(f"a script moved you off the planned path, from {(prev.x, prev.y)} to {here}")
+        key = (reason, s.map_group, s.map_num, here)
+        repeated = reason == "dialogue" and self._last_stop == key
+        if repeated:
+            parts.append("dialogue stopped this walk here twice in a row: this looks like a scripted stop (an NPC or "
+                         "event blocks this way until something else is done); repeating the same call will repeat it")
+        self._last_stop = key
+        return "; ".join(parts), repeated
+
     def walk_to(self, x: int, y: int, *, avoid_grass: bool = True, max_steps: int = 200,
                 swim: bool = False, fight_trainers: bool = False, confirm: bool = True) -> dict:
         goal = (x, y)
@@ -271,7 +289,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                     status, reason, hint = "interrupted", "dialogue" if settled.text else "script_lock", settled.text or None
                 st = settled
             if grass and hint is None:
-                hint = "no way around the tall grass: walked through it (a wild battle may start)"
+                hint = GRASS_HINT
             out = goal_result(status, goal_d, reason, steps, st, hint)
             if grass:
                 out["grass"] = grass
@@ -295,6 +313,14 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         blocked: set = set()
         replans = drifts = 0
         retried: set = set()
+        positions = [(s.x, s.y)]
+
+        def stopped(reason, prev):
+            hint, repeated = self._stop_hint(s, reason, goal, prev, positions)
+            out = res("interrupted", reason, s, hint)
+            if repeated:
+                out["repeated_stop"] = True
+            return out
 
         def after_press(prev: GameState, at_goal_press: bool, remaining: int):
             """Classify the state after a press. Returns a result dict, or None to continue."""
@@ -323,18 +349,14 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             if s.mode == "battle":
                 return res("interrupted", "battle", s)
             if (s.map_group, s.map_num) != (prev.map_group, prev.map_num):
-                if s.mode == "dialogue":
-                    return res("interrupted", "dialogue", s, s.text or None)
                 if s.mode != "overworld":
-                    return res("interrupted", "script_lock", s)
+                    return stopped("dialogue" if s.mode == "dialogue" else "script_lock", prev)
                 hint = f"entered map {s.map_group}.{s.map_num} at ({s.x},{s.y})"
                 if goal_is_warp or (goal_special and (at_goal_press or remaining <= 2)):
                     return res("done", "reached", s, hint)
                 return res("interrupted", "map_changed", s, hint)
-            if s.mode == "dialogue":
-                return res("interrupted", "dialogue", s, s.text or None)
             if s.mode != "overworld":
-                return res("interrupted", "script_lock", s)
+                return stopped("dialogue" if s.mode == "dialogue" else "script_lock", prev)
             return None
 
         def arrived():

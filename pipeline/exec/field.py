@@ -263,6 +263,9 @@ class FieldMixin(StatusMixin):
             if t["status"] != "done":
                 if t.get("double"):
                     return res(t["status"], t["reason"], self._state(), t.get("hint"), legs=t.get("legs"), double=True)
+                if t.get("repeated_stop"):      # a scripted stop: calling again would stop here again
+                    return res(t["status"], t["reason"], self._state(), t.get("hint"), legs=t.get("legs"),
+                               repeated_stop=True)
                 return res(t["status"], t["reason"], self._state(), t.get("hint"), legs=t.get("legs"),
                            resume="call heal_at_center again to continue")
             s = self._state()
