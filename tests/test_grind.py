@@ -601,17 +601,35 @@ def test_a_status_taken_in_battle_finishes_that_battle_then_stops_and_restores()
     assert r["restored"] == {"party_order": True, "exp_share": True} and r["members"][0]["used"] == ["exp_share"]
 
 
-def test_poison_heal_and_magic_guard_make_poison_harmless_but_not_paralysis():
-    g = Sim([mon(1, level=9, exp=729, status=TOX, ability="Poison Heal", nick="Barnacle")])
-    assert g.grind(target_level=10, cap=15)["reason"] == "target_reached"
-    g = Sim([mon(1, level=9, exp=729, status=BRN, ability="Magic Guard")])
-    assert g.grind(target_level=10, cap=15)["reason"] == "target_reached"
-    g = Sim([mon(1, level=9, exp=729, status=PAR, ability="Magic Guard")])
-    assert g.grind(target_level=10, cap=15)["reason"] == "status"
-    g = Sim([mon(1, level=9, exp=729, status=BRN, ability="Guts")])           # Guts: the burn still drains HP
-    assert g.grind(target_level=10, cap=15)["reason"] == "status"
-    g = Sim([mon(1, level=9, exp=729, status=PSN, ability=None)])             # ability unread: never guessed harmless
-    assert g.grind(target_level=10, cap=15)["reason"] == "status"
+def test_status_stops_by_default_with_the_ability_fact_and_the_allow_status_advice():
+    # the owner's ruling: the tool states what the ability does, the player decides (no built-in Poison Heal exception)
+    g = Sim([mon(1, level=9, exp=729, status=TOX, ability="Poison Heal", nick="Barnacle")], bag={"Antidote": 1})
+    r = g.grind(target_level=10, cap=15)
+    assert (r["status"], r["reason"]) == ("interrupted", "status") and "find_encounter" not in g.names()
+    assert "Poison Heal: heals 1/8 of its max HP" in r["hint"] and "Antidote" in r["hint"] and "allow_status=True" in r["hint"]
+    r = Sim([mon(1, level=9, exp=729, status=BRN, ability="Guts")]).grind(target_level=10, cap=15)
+    assert "Guts: Attack x1.5" in r["hint"] and "the burn still costs HP each turn" in r["hint"]
+    r = Sim([mon(1, level=9, exp=729, status=PAR, ability="Magic Guard")]).grind(target_level=10, cap=15)
+    assert r["reason"] == "status" and "Magic Guard" not in r["hint"]          # Magic Guard does nothing with paralysis
+
+
+def test_allow_status_trains_with_a_poison_it_had_and_stops_on_a_new_burn():
+    g = Sim([mon(1, level=9, exp=729, status=PSN, ability="Poison Heal")])
+    r = g.grind(target_level=10, cap=15, allow_status=True)
+    assert (r["status"], r["reason"]) == ("done", "target_reached") and r["goal"]["allow_status"] is True
+    weak, strong = mon(1, level=5, exp=125, status=PSN), mon(2, level=14, exp=2744, nick="Bowline")
+    g = Sim([weak, strong], share=SHARE_OFF, gain=10)
+    g.status_after_win = (2, BRN)
+    r = g.grind(target_level=7, cap=20, allow_status=True)
+    assert (r["status"], r["reason"]) == ("interrupted", "status") and r["battles"] == 1
+    assert "Bowline is burned" in r["hint"] and "allow_status=True" in r["hint"]
+
+
+def test_an_asleep_lead_stops_even_with_allow_status():
+    g = Sim([mon(1, level=9, exp=729, status=SLP2, nick="Bowline")])
+    r = g.grind(target_level=10, cap=15, allow_status=True)
+    assert (r["status"], r["reason"]) == ("interrupted", "status") and "find_encounter" not in g.names()
+    assert "asleep" in r["hint"] and "allow_status=True does not apply" in r["hint"] and "cannot act" in r["hint"]
 
 
 def test_a_statused_or_ppless_member_is_never_a_switch_in():

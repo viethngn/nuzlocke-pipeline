@@ -18,8 +18,9 @@ an ``exp_yield`` it stops at target - 1. The party order and the Exp. Share are 
 
 Stops (status/reason): done/target_reached, done/cap_limit (the next KO would pass the cap: ran from it),
 done/near_target (no exp data: stopped at target - 1), done/max_battles, done/target_can_be_one_shot (nobody could
-take the hit for it: ran), interrupted/status (a member that fought is poisoned, burned, asleep, frozen or paralyzed,
-unless Poison Heal / Magic Guard make it harmless: checked between battles), interrupted/no_pp (the lead's damaging
+take the hit for it: ran), interrupted/status (a member that fought is poisoned, burned, asleep, frozen or paralyzed:
+checked between battles; with ``allow_status`` only a status gained during the call, or a lead that is asleep or
+frozen; the hint says what its ability does with it), interrupted/no_pp (the lead's damaging
 moves are out of PP: before a battle, or it ran), interrupted/low_hp (a living member under 40% HP: heal first), interrupted/fainted_member
 (0 HP, or dead by the rules engine's check whatever its HP: bury it first), interrupted/party_unreadable, interrupted/trainer_battle, interrupted/no_damaging_move,
 interrupted/run_failed (RUN did not end the battle: it is still open and grind presses nothing more), the rules
@@ -30,7 +31,7 @@ from __future__ import annotations
 
 from pipeline import paths
 from pipeline.exec.result import goal_result
-from pipeline.exec.status import BAD_STATUS, StatusMixin
+from pipeline.exec.status import CANNOT_ACT, StatusMixin, status_name
 from pipeline.nuzlocke.candies import candies, exp_ceiling
 from pipeline.nuzlocke.lookups import Extracted
 from pipeline.state.storage import exp_for_level, level_from_exp
@@ -99,8 +100,12 @@ class GrindMixin(StatusMixin):
         except Exception:  # noqa: BLE001 - the per-turn preview check still applies
             return None
 
-    def _status_hint(self, m, name: str) -> str:
-        return f"{m.nickname} is {BAD_STATUS[name][0]}: {self._status_cure(name)}, then call grind again"
+    def _status_hint(self, m, name: str, lead_cannot_act: bool = False) -> str:
+        how = (f"{self._status_cure(name)}, then call grind again; allow_status=True does not apply: grind never starts a "
+               "battle with a lead that is asleep or frozen, since it cannot act" if lead_cannot_act else
+               f"{self._status_cure(name)}, then call grind again; or call grind again with allow_status=True to train "
+               "with the statuses the party has now (a status gained during that call still stops it)")
+        return f"{m.nickname} is {self._status_facts(m, name)}: {how}"
 
     def _move_slot(self, lead, name: str | None) -> int | None:
         """The slot (0-3) of the lead's move called ``name``, by move id against the live party moves; None if unknown."""
@@ -149,9 +154,11 @@ class GrindMixin(StatusMixin):
         return plan
 
     def grind(self, target_level: int | None = None, cap: int | None = None, slots: list[int] | None = None,
-              max_battles: int = 20, check=None) -> dict:
-        """``check(tool, args) -> refusal | None`` asks the rules engine (each candy as use_item, battles as grind_battles)."""
-        goal = {"type": "grind", "target_level": target_level, "slots": slots, "max_battles": max_battles}
+              max_battles: int = 20, check=None, allow_status: bool = False) -> dict:
+        """``check(tool, args) -> refusal | None`` asks the rules engine (each candy as use_item, battles as grind_battles).
+        ``allow_status``: the statuses the party has at the call do not stop it (a new one does; never a lead that cannot act)."""
+        goal = {"type": "grind", "target_level": target_level, "slots": slots, "max_battles": max_battles,
+                "allow_status": allow_status}
         s = self._state()
         party = [m for m in s.party if hasattr(m, "level") and not getattr(m, "is_egg", False)]
         if slots is not None and not all(isinstance(i, int) and 1 <= i <= len(s.party) for i in slots):
@@ -170,7 +177,8 @@ class GrindMixin(StatusMixin):
         before = {m.personality: m.level for m in listed}
         report = {m.personality: {"slot": order0.index(m.personality) + 1, "name": m.nickname, "used": [],
                                   "skipped": {}, "_exp": getattr(m, "exp", None)} for m in listed}
-        state = {"battles": 0, "steps": 0}
+        state = {"battles": 0, "steps": 0, "allow_status": allow_status}
+        status0 = {getattr(m, "personality", None): status_name(m) for m in s.party}     # allow_status lets these be
         events: list = []
         items_used: dict = {}
         item_events: list = []      # each candy's use_item item_event: logged as item_used, as a direct use_item is
@@ -360,9 +368,13 @@ class GrindMixin(StatusMixin):
                     return ("interrupted", "fainted_member", f"{dead[0].nickname} has fainted: bury it, then call grind again")
                 lead = pick()
                 fought = state.setdefault("fought", set()) | {lead.personality}
-                sick = [(m, b) for m in party_now if m.hp > 0 and m.personality in fought and (b := self._bad_status(m))]
-                if sick:      # checked between battles: a status taken in one ends grind after that battle
-                    return ("interrupted", "status", self._status_hint(*sick[0]))
+                for m in party_now:     # checked between battles: a status taken in one ends grind after that battle
+                    b = status_name(m) if m.hp > 0 and m.personality in fought else None
+                    if not b:
+                        continue
+                    stuck = m is lead and b in CANNOT_ACT
+                    if stuck or not allow_status or status0.get(m.personality) != b:
+                        return ("interrupted", "status", self._status_hint(m, b, stuck))
                 low = [m for m in party_now if 0 < m.hp and self._frac(m) < LOW_HP and not getattr(m, "is_egg", False)]
                 if low:
                     return ("interrupted", "low_hp", f"{low[0].nickname} is at {low[0].hp}/{low[0].max_hp}: heal (heal_at_center or use_item) and call grind again")
@@ -459,7 +471,9 @@ class GrindMixin(StatusMixin):
 
             def can_take(m):
                 return (m is not lead and m in living and m.personality not in guard and self._frac(m) >= HEALTHY_HP
-                        and not self._bad_status(m) and (pp := self._damaging_pp(m)) != [] and (pp is None or any(pp))
+                        # a statused member only with allow_status, and never one that cannot act
+                        and (not (b := status_name(m)) or state.get("allow_status") and b not in CANNOT_ACT)
+                        and (pp := self._damaging_pp(m)) != [] and (pp is None or any(pp))
                         and (not share_off or self._would_pass([m], foe, cap)[0] is False))
 
             def switch_to(pv) -> int | None:

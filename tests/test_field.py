@@ -413,6 +413,15 @@ def test_heal_hint_cure_falls_back_to_full_heal_then_the_center_and_a_mart():
     assert "unknown" in poisoned_sim({}, field_poison=None).heal_at_center()["hint"]
 
 
-def test_heal_hint_leaves_out_a_poison_heal_member():
+def test_heal_hint_lists_a_poison_heal_member_with_the_ability_fact_and_the_antidote():
     hint = poisoned_sim({"Antidote": 1}, ability="Poison Heal").heal_at_center()["hint"]
-    assert "poisoned" not in hint and "Antidote" not in hint
+    assert "Bowline (slot 1) is poisoned (poison does not hurt it outside battle here; Poison Heal: heals 1/8" in hint
+    assert "use_item Antidote (in the bag)" in hint and "do not" not in hint and "harmless" not in hint
+
+
+def test_heal_hint_lists_a_burned_guts_member_with_the_drain_fact():
+    sim = poisoned_sim({"Full Heal": 1}, ability="Guts")
+    sim.s.party[0].status = 1 << 4
+    hint = sim.heal_at_center()["hint"]
+    assert ("Bowline (slot 1) is burned (Guts: Attack x1.5 while it has a status (a burn does not halve it); "
+            "the burn still costs HP each turn): use_item Full Heal") in hint
