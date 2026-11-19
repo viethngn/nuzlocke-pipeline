@@ -65,6 +65,7 @@ def _get_ctx():
             rec.profile = profile
             try:
                 _ctx["executor"].battle.run_ledger = _run_ledger
+                _ctx["executor"].battle.catch_refusal = _catch_refusal
             except Exception:  # noqa: BLE001 - as in _recorder
                 pass
     return _ctx["client"], _ctx["profile"], _ctx["executor"]
@@ -126,6 +127,7 @@ def _recorder():
         _ctx["recorder"], _ctx["recorder_key"] = rec, key
         try:
             _get_ctx()[2].battle.run_ledger = _run_ledger    # catch facts (encounter method, caught species)
+            _get_ctx()[2].battle.catch_refusal = _catch_refusal
         except Exception:  # noqa: BLE001 - no battle actor: the catch rows note those facts as unknown
             pass
     return rec
@@ -135,6 +137,12 @@ def _run_ledger():
     """The active run's RunLedger; None outside a run."""
     eng = getattr(_ctx.get("recorder"), "engine", None)
     return eng.ledger if eng is not None else None
+
+
+def _catch_refusal():
+    """The rules engine's refusal of a `catch` now (the check `catch` itself gets), or None; read-only (no emit)."""
+    eng = getattr(_ctx.get("recorder"), "engine", None)
+    return eng.check("catch", {}, None) if eng is not None else None
 
 
 def _theme() -> str | None:
@@ -437,7 +445,7 @@ def choose(option: int, reason: str | None = None) -> dict:
 
 @mcp.tool()
 def battle_preview() -> dict:
-    """[look] Damage numbers for the current battle, read-only (presses nothing; refuses with {"error": ...} outside a battle). `mine` and `theirs` list each side's known moves: minPct/maxPct as % of the target's max HP (`ko` accounts for its current HP), `expected_pct` (average roll x hit chance x chance to act, the number to compare moves by), ko text, hit and crit_chance, `critMaxPct` (max roll on a crit) and secondary `effects`; blocked or useless moves say why. A move row or a catch row may carry a `note`, and a move whose power cannot be known has `damage: "unknown"` and no numbers. `order` says who moves first and why (speed, priority, Trick Room); `speed` is the plain speed comparison. `act` is each side's chance to act this turn (sleep, paralysis, confusion, flinch). `boosts` are the non-zero stat stages per side ({"you": {"atk": -1}, ...}; absent when none). `conditions` are the statuses, screens, hazards and locks the tracker inferred from battle text and RAM; `field` is weather and terrain. `end_of_turn` is the residual damage and healing expected after the moves. `warnings` flags things that change the call (a foe about to heal, a move lock, uncertain stats). The foe's moves come from RAM and its EVs are inferred, so treat its numbers as estimates. Choose moves from these numbers, then call battle_turn."""
+    """[look] Damage numbers for the current battle, read-only (presses nothing; refuses with {"error": ...} outside a battle). `mine` and `theirs` list each side's known moves: minPct/maxPct as % of the target's max HP (`ko` accounts for its current HP), `expected_pct` (average roll x hit chance x chance to act, the number to compare moves by), ko text, hit and crit_chance, `critMaxPct` (max roll on a crit) and secondary `effects`; blocked or useless moves say why. In a wild battle `catch` lists each ball's odds, or is {"refused": ...} with the rules engine's own refusal when `catch` would be refused (area used, dupe, not counted, run over). A move row or a catch row may carry a `note`, and a move whose power cannot be known has `damage: "unknown"` and no numbers. `order` says who moves first and why (speed, priority, Trick Room); `speed` is the plain speed comparison. `act` is each side's chance to act this turn (sleep, paralysis, confusion, flinch). `boosts` are the non-zero stat stages per side ({"you": {"atk": -1}, ...}; absent when none). `conditions` are the statuses, screens, hazards and locks the tracker inferred from battle text and RAM; `field` is weather and terrain. `end_of_turn` is the residual damage and healing expected after the moves. `warnings` flags things that change the call (a foe about to heal, a move lock, uncertain stats). The foe's moves come from RAM and its EVs are inferred, so treat its numbers as estimates. Choose moves from these numbers, then call battle_turn."""
     return _guard(lambda: _get_ctx()[2].battle_preview())
 
 
