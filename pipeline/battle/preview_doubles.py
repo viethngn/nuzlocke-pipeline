@@ -1,57 +1,113 @@
 """Double and partner battle preview: the single-battle `battle_preview` run per pair of battlers, laid out by
-position (left, right, foe_left, foe_right). Numbers only, never a recommendation."""
+position (left, right, foe_left, foe_right). Numbers only, never a recommendation.
+
+Damage rule (pokeemerald-expansion 1.9.3, src/battle_util.c): the spread x0.75 is GetTargetDamageModifier, applied
+when GetMoveTargetCount >= 2 for MOVE_TARGET_BOTH / FOES_AND_ALLY; that count is taken per hit, as the move runs,
+from gAbsentBattlerFlags (a battler that fainted earlier in the turn is absent by then, HandleFaintedMonActions; an
+immune target is not absent and counts). So a spread move whose other targets faint first hits at full damage:
+rows against our side are full damage (the spread number is an extra `spreadPct`), our rows against the foes are
+the spread number when two or more are hit now (`fullPct` extra). GetScreensModifier: Reflect / Light Screen /
+Aurora Veil are 0.667 whenever BATTLE_TYPE_DOUBLE (any alive count), not crits; the calc in Doubles mode uses the
+same 2732/4096, so every run here is in Doubles mode with the move's target pinned by `_Pinned`."""
 
 from __future__ import annotations
 
 from pipeline.battle.conditions import conditions_from_state
 from pipeline.battle.mechanics import effective_speed, rules_for
-from pipeline.battle.preview import battle_preview, mechanics_field, switch_ins
-from pipeline.battle.seats import (MOVE_TARGET, POSITIONS, hits, reachable, screen_for, seat, target_name,
-                                   you_battlers)
+from pipeline.battle.preview import battle_preview, mechanics_field, switch_ins, switch_warning
+from pipeline.battle.seats import (MOVE_TARGET, PARTNER_SLOTS, POSITIONS, hits, reachable, screen_for, seat,
+                                   target_name, you_battlers)
 from pipeline.battle.state import BattleState
 
 _SPREAD = MOVE_TARGET["both"] | MOVE_TARGET["foes_and_ally"]
 NOTES = ["per-battler conditions in a double battle are read from RAM only (the battle-text tracker is side-level)",
          "order is by effective speed only: move priority is not included"]
+TIE_NOTE = "battlers marked tie have the same speed: the game orders them at random"
+
+
+class _Pinned:
+    """The calc in Doubles mode with every move's target pinned: "normal" (no spread x0.75, whatever the calc's
+    own move data says) or "allAdjacentFoes" (x0.75). Which applies is decided from the ROM's target bits."""
+    def __init__(self, calc, target: str):
+        self._calc, self._target = calc, target
+
+    def calc(self, a, d, m, field=None):
+        m = {**m, "overrides": {**(m.get("overrides") or {}), "target": self._target}}
+        return self._calc.calc(a, d, m, {**(field or {}), "gameType": "Doubles"})
+
+    def __getattr__(self, k):
+        return getattr(self._calc, k)
 
 
 def _name(m) -> str:
     return getattr(m, "nickname", "") or m.name
 
 
+def _unknown(rows) -> bool:
+    """Unread moves, a per-foe error, or a damaging row with no number (switch_warning's rule)."""
+    return not isinstance(rows, list) or not rows or any(
+        "blocked" not in r and not r.get("status") and ("error" in r or "maxPct" not in r) for r in rows)
+
+
 def _together(theirs: dict, foe_names: dict, label: str, hp: int, max_hp: int) -> str | None:
-    """`theirs` = {foe_pos: rows vs one Pokemon}: a warning when the two foes' best hits together reach its HP."""
-    best = {}
-    for pos, rows in theirs.items():
-        dmg = [r for r in rows if "blocked" not in r and "maxPct" in r]
-        if dmg:
-            best[pos] = max(dmg, key=lambda r: r["maxPct"])
-    if len(best) < 2 or sum(r["maxPct"] for r in best.values()) * max_hp / 100 < hp - 0.5:
+    """`theirs` = {foe_pos: rows vs one Pokemon}: a warning when the two foes' best hits together reach its HP,
+    or when either foe's damage is unknown (never read as safe)."""
+    if len(theirs) < 2:
         return None
-    a, b = (f"{foe_names[p]} ({r['move']})" for p, r in best.items())
-    return f"the foe's {a} and {b} together can KO {label} at {hp}/{max_hp} HP"
+    names = " and ".join(foe_names[p] for p in theirs)
+    unknown = [foe_names[p] for p, rs in theirs.items() if _unknown(rs)]
+    if unknown:
+        return (f"what the foe's {names} can do together to {label} is unknown ({', '.join(unknown)}: damage "
+                f"unknown or moves unread): not known to be safe")
+
+    def best(key):
+        out = {}
+        for p, rs in theirs.items():
+            dmg = [r for r in rs if "blocked" not in r and "maxPct" in r]
+            out[p] = max(dmg, key=lambda r: r.get(key, r["maxPct"])) if dmg else None
+        total = sum(r.get(key, r["maxPct"]) for r in out.values() if r)
+        return out, total * max_hp / 100 >= hp - 0.5     # within half an HP is a KO, as switch_warning
+
+    for key, lead in (("maxPct", "the foe's"), ("critMaxPct", "with critical hits, the foe's")):
+        rows, ko = best(key)
+        if ko:
+            a, b = (f"{foe_names[p]} ({r['move'] if r else 'no damage'})" for p, r in rows.items())
+            return f"{lead} {a} and {b} together can KO {label} at {hp}/{max_hp} HP"
+    return None
+
+
+def _ally_ko(r: dict, user: str, move: str, label: str, m) -> str | None:
+    """A move that hits our own battler without being aimed (a spread move): a KO warning."""
+    for key, lead in (("maxPct", ""), ("critMaxPct", "with a critical hit, ")):
+        if "blocked" not in r and r.get(key, 0) * m.max_hp / 100 >= m.hp - 0.5:
+            return f"{lead}{user}'s {move} hits {label} too and can KO it at {m.hp}/{m.max_hp} HP"
+    return None
 
 
 def doubles_preview(fs, tables, calc, *, screens: set[str], bench: list | None = None,
-                    evs: dict[int, dict] | None = None, partner_slots: set[int] = frozenset(),
+                    evs: dict[int, dict] | None = None, partner_slots: set[int] | None = None,
                     rules: dict | None = None) -> dict:
     """`fs`: a FieldState. `screens`: the target screens discovered for this ROM (picker, show_targets,
     show_field); a move that opens another one is marked `refused`. `bench` = [(slot, Mon)] of the party
-    (partner slots dropped here). `evs` = {battler id: EVs} of our battlers."""
+    (partner slots dropped here; in `partner` they default to PARTNER_SLOTS). `evs` = {battler id: EVs} of our
+    battlers."""
     rules = rules or rules_for(getattr(tables, "profile", None))
     evs = evs or {}
+    if partner_slots is None:
+        partner_slots = set(PARTNER_SLOTS) if fs.format == "partner" else set()
     alive = fs.alive()
     ours = [b for b in (0, 2) if b in alive]
     foes = [b for b in (1, 3) if b in alive]
     bits = {b: [tables.move(m["id"]).target for m in fs.battlers[b].moves] for b in alive}
 
-    def multi(b: int, i: int) -> bool:   # a spread move that hits two or more now: spread damage in the game
+    def multi(b: int, i: int) -> bool:   # a spread move that hits two or more now (the ROM's target bits)
         return bool(bits[b][i] & _SPREAD) and len(hits(bits[b][i], b, alive)) >= 2
 
     cache: dict = {}
 
     def pair(u: int, t: int) -> dict:
-        """battle_preview with battler u as "you" and t as "foe". A target on our side gets our side's screens."""
+        """battle_preview with battler u as "you" and t as "foe", at full and (when needed) spread damage. A
+        target on our side gets our side's screens."""
         if (u, t) not in cache:
             f = fs.field or {}
             if not t & 1:
@@ -59,63 +115,98 @@ def doubles_preview(fs, tables, calc, *, screens: set[str], bench: list | None =
                 f = {**f, "side": {**side, "foe": side.get("you") or {}}}
             st = BattleState(fs.is_trainer, fs.battlers[u], fs.battlers[t], f)
 
-            def run(gt):
-                return battle_preview(st, tables, calc, rules=rules, player_evs=evs.get(u), game_type=gt)
-            p = run("Doubles")
-            single = {k: [i for i in range(len(bits[b])) if bits[b][i] & _SPREAD and not multi(b, i)]
-                      for k, b in (("mine", u), ("theirs", t))}
-            if any(single.values()):   # the calc's 0.75 needs two targets in the game: one target is full damage
-                s = run("Singles")
-                for k, idx in single.items():
-                    for i in idx:
-                        p[k][i] = s[k][i]
-            cache[(u, t)] = p
+            def run(target):
+                return battle_preview(st, tables, _Pinned(calc, target), rules=rules, player_evs=evs.get(u),
+                                      game_type="Doubles")
+            need = any(multi(b, i) for b in (u, t) for i in range(len(bits[b])))
+            cache[(u, t)] = {"full": run("normal"), "spread": run("allAdjacentFoes") if need else None}
         return cache[(u, t)]
 
+    def row(u: int, t: int, i: int, k: str) -> dict:
+        """Move i of u ("mine") or of t ("theirs") in pair(u, t). Against our side: full damage, `spreadPct`
+        extra; against a foe: spread damage when two or more are hit now, `fullPct` extra."""
+        a, d = (u, t) if k == "mine" else (t, u)
+        p = pair(u, t)
+        r = dict(p["full"][k][i])
+        if not multi(a, i):
+            return r
+        s = dict(p["spread"][k][i])
+        if d & 1:
+            r, s = s, r
+            if "maxPct" in s:
+                r["fullPct"] = [s["minPct"], s["maxPct"]]
+        elif "maxPct" in s:
+            r["spreadPct"] = [s["minPct"], s["maxPct"]]
+        return r
+
+    def label(b: int) -> str:
+        whose = "your" if seat(b, fs.format) == "you" else "the partner's"
+        return f"{whose} {_name(fs.battlers[b])}"
+
+    warns: list[str] = []
     mine = {}
     for u in (b for b in you_battlers(fs.format) if b in alive):
         rows = []
         for i, m in enumerate(fs.battlers[u].moves):
             scr = screen_for(bits[u][i], u, alive)
             targets = reachable(bits[u][i], u, alive) if scr == "picker" else hits(bits[u][i], u, alive)
-            row = {"move": m["name"], "pp": m["pp"], "screen": scr, "needs_target": scr == "picker",
-                   "spread": multi(u, i), "vs": {target_name(t, u): pair(u, t)["mine"][i] for t in sorted(targets)}}
+            r = {"move": m["name"], "pp": m["pp"], "screen": scr, "needs_target": scr == "picker",
+                 "spread": multi(u, i), "vs": {target_name(t, u): row(u, t, i, "mine") for t in sorted(targets)}}
             if scr and scr not in screens:
-                row["refused"] = f"not_discovered: the {scr} screen is not discovered for this ROM yet"
-            rows.append(row)
+                r["refused"] = f"not_discovered: the {scr} screen is not discovered for this ROM yet"
+            if scr != "picker" and "ally" in r["vs"]:
+                w = _ally_ko(r["vs"]["ally"], label(u), m["name"], label(u ^ 2), fs.battlers[u ^ 2])
+                if w:
+                    warns.append(w)
+            rows.append(r)
         mine[POSITIONS[u]] = rows
 
     theirs = {POSITIONS[f]: [{"move": m["name"], "pp": m["pp"],
-                              "vs": {POSITIONS[o]: pair(o, f)["theirs"][i] for o in ours}}
+                              "vs": {POSITIONS[o]: row(o, f, i, "theirs") for o in ours}}
                              for i, m in enumerate(fs.battlers[f].moves)] for f in foes}
 
     mf = mechanics_field(fs.field)
     speeds = [(b, effective_speed(fs.battlers[b], "foe" if b & 1 else "you", mf, rules)) for b in alive]
     speeds.sort(key=lambda x: x[1], reverse=not mf.get("trick_room"))
     order = [{"pos": POSITIONS[b], "name": _name(fs.battlers[b]), "speed": round(s)} for b, s in speeds]
+    for o, (_, s) in zip(order, speeds):
+        if sum(x == s for _, x in speeds) > 1:   # as `speed: "tie"` in singles: the game picks at random
+            o["tie"] = True
 
     foe_names = {POSITIONS[f]: _name(fs.battlers[f]) for f in foes}
-    warns = list(dict.fromkeys(w for o in ours for f in foes for w in pair(o, f)["warnings"]))
+    warns[:0] = dict.fromkeys(w for o in ours for f in foes for w in pair(o, f)["full"]["warnings"])
     for o in ours:
         m = fs.battlers[o]
-        label = "your" if seat(o, fs.format) == "you" else "the partner's"
-        w = _together({p: [r["vs"][POSITIONS[o]] for r in rs] for p, rs in theirs.items()}, foe_names,
-                      f"{label} {_name(m)}", m.hp, m.max_hp)
+        vs = {p: [r["vs"][POSITIONS[o]] for r in rs] for p, rs in theirs.items()}
+        for p, rs in vs.items():
+            w = switch_warning(rs, label(o), m.hp, m.max_hp)
+            if w:
+                warns.append(f"{p}: {w}")
+        w = _together(vs, foe_names, label(o), m.hp, m.max_hp)
         if w:
             warns.append(w)
 
     out = {"format": fs.format, "seats": fs.rows(), "mine": mine, "theirs": theirs, "order": order,
            "warnings": warns, "notes": list(NOTES)}
+    if any(o.get("tie") for o in order):
+        out["notes"].append(TIE_NOTE)
     mt = (getattr(getattr(tables, "profile", None), "mechanics", None) or {}).get("move_targets") or {}
     if mt.get("kind") != "expansion":
         out["notes"].append("MOVE_TARGET bits are not checked on this ROM (`--only battle_facts`): screens and "
                             "targets assume expansion 1.9.3")
     if fs.format == "partner":
         p = fs.battlers[2]
-        out["partner"] = {"pos": "right", "name": _name(p) if p else None, "not_ours": True,
-                          "moves": [{"move": m["name"], "pp": m["pp"],
-                                     "vs": {POSITIONS[f]: pair(2, f)["mine"][i] for f in foes}}
-                                    for i, m in enumerate(p.moves)] if 2 in alive else []}
+        moves = []
+        if 2 in alive:
+            for i, m in enumerate(p.moves):
+                vs = {POSITIONS[f]: row(2, f, i, "mine") for f in foes}
+                if 0 in alive and 0 in hits(bits[2][i], 2, alive) and screen_for(bits[2][i], 2, alive) != "picker":
+                    vs["left"] = row(2, 0, i, "mine")
+                    w = _ally_ko(vs["left"], label(2), m["name"], label(0), fs.battlers[0])
+                    if w:
+                        warns.append(w)
+                moves.append({"move": m["name"], "pp": m["pp"], "vs": vs})
+        out["partner"] = {"pos": "right", "name": _name(p) if p else None, "not_ours": True, "moves": moves}
     if bench is not None:
         out["switch_ins"] = _switch_ins(fs, tables, calc, [(s, m) for s, m in bench if s not in partner_slots],
                                         rules, foes, foe_names)
@@ -123,25 +214,27 @@ def doubles_preview(fs, tables, calc, *, screens: set[str], bench: list | None =
 
 
 def _switch_ins(fs, tables, calc, bench, rules, foes, foe_names) -> list[dict]:
-    """Per benched Pokemon: each foe's known moves against it as it comes in, one-hit warnings per foe and the two
-    foes together. shortcut: rows are at single-battle damage (spread moves overstated, the safe side); per-target
-    spread counts if switch-in numbers need to be exact."""
+    """Per benched Pokemon: each foe's known moves against it as it comes in (full damage, doubles screens), one-hit
+    warnings per foe and the two foes together. A foe whose rows failed keeps its error under its key."""
     per_foe = {}
     for f in foes:
         st = BattleState(fs.is_trainer, fs.battlers[f], fs.battlers[f], fs.field)   # "you" is replaced per mon
-        per_foe[POSITIONS[f]] = switch_ins(st, tables, calc, bench, rules, conditions_from_state(st))
+        per_foe[POSITIONS[f]] = switch_ins(st, tables, _Pinned(calc, "normal"), bench, rules,
+                                           conditions_from_state(st))
     out = []
     for k, (slot, m) in enumerate(bench):
         rows = {p: r[k] for p, r in per_foe.items()}
-        err = next((r for r in rows.values() if "error" in r), None)
-        if err:
-            out.append(err)
-            continue
-        name = m.nickname or next(iter(rows.values()), {}).get("name") or str(slot)
-        row = {"slot": slot, "name": name, "hp": f"{m.hp}/{m.max_hp}",
-               "theirs": {p: r["theirs"] for p, r in rows.items()}}
-        parts = [f"{p}: {r['warning']}" for p, r in rows.items() if r.get("warning")]
-        both = _together(row["theirs"], foe_names, name, m.hp, m.max_hp)
+        name = m.nickname or next((r["name"] for r in rows.values() if "name" in r), None) or str(slot)
+        theirs = {p: ({"error": r["error"]} if "error" in r else r["theirs"]) for p, r in rows.items()}
+        row = {"slot": slot, "name": name, "hp": f"{m.hp}/{m.max_hp}", "theirs": theirs}
+        parts = []
+        for p, r in rows.items():
+            if "error" in r:
+                parts.append(f"{p}: damage against {name} could not be computed ({r['error']}): "
+                             "not known to be safe")
+            elif r.get("warning"):
+                parts.append(f"{p}: {r['warning']}")
+        both = _together(theirs, foe_names, name, m.hp, m.max_hp)
         if both:
             parts.append(both)
         if parts:

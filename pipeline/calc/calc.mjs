@@ -43,7 +43,8 @@ function buildPokemon(spec) {
 function buildMove(spec, attacker) {
   const o = spec.overrides || {};
   const ov = {};
-  for (const k of ['basePower', 'type', 'category']) if (o[k] !== undefined) ov[k] = o[k];
+  // target: the doubles preview pins spread (x0.75 in Doubles) from the ROM's target bits, not the calc's data
+  for (const k of ['basePower', 'type', 'category', 'target']) if (o[k] !== undefined) ov[k] = o[k];
   const opts = Object.keys(ov).length ? { overrides: ov } : {};
   if (spec.isCrit) opts.isCrit = true;
   // the attacker's ability and item set the hit count of a 2-5-hit move (Skill Link: 5)
