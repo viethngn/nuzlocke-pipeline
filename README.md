@@ -66,8 +66,14 @@ Battle tools (need the damage calc above and the battle discovery steps below):
   order, chance to act, stat stages (`boosts`), tracked conditions, field, end-of-turn HP and
   warnings.
 - `battle_turn(action)` takes exactly one of `{"move": 0-3}`, `{"switch": 0-5}`, `{"run": true}`,
-  `{"advance": true}` (press through intro text to the action menu) or
-  `{"evolution": "allow"|"cancel"}`. It presses through the resulting text and stops at the
+  `{"item": name, "target": 0-5}`, `{"advance": true}` (press through intro text to the action menu) or
+  `{"evolution": "allow"|"cancel"}`. The item action uses a bag item when `battle.items_allowed`
+  is true: medicine on party slot `target` (numbered as for `switch`; the in-battle party menu
+  is matched by personality, its cursor read back), X items, Guard Spec. or Poké Doll on the
+  active Pokémon with no target. It spends the turn. Dead targets, banned items and items not in
+  the bag are refused before any press; "It won't have any effect." comes back as
+  `failed/no_effect` at the action menu with the turn not spent. A used item is logged as
+  `item_used` (`in_battle: true`). Ether-type items (pick a move) are not supported in battle. It presses through the resulting text and stops at the
   next decision: the next turn's preview, a prompt, an evolution, the party menu, an unknown
   screen (nothing pressed) or the battle's end. A battle only counts as over once the overworld
   has been stable for 30 frames.
@@ -273,7 +279,7 @@ Three goal tools (group `[act]`, recorded) move the player across maps and find 
 Act tools (group `[act]`, recorded, slots are 1-6), all driven by `pipeline/exec/menus.py` (every press is followed by a read, one retry on a dropped press, entries chosen by text, only B to back out):
 - `party_order(slot_a, slot_b)`: SWITCH in the party menu, order read back from RAM; event `party_reorder`.
 - `give_item(slot, item)` / `take_item(slot)`: party submenu ITEM, GIVE or TAKE; held item verified in RAM; events `item_given` / `item_taken`. A swap prompt is answered yes only when it names the held item and asks to switch the two. Not holdable items (importance above 0, Mail) are refused before any press; `holdable` / `holdable_basis` are in `item_info` and `bag`.
-- `use_item(item, slot, move=None, allow_evolution=True, allow_over_cap=False)`: medicine, Rare Candy, stones, PP items, TMs/HMs through BAG, the item, USE. A move-learn prompt returns `interrupted/learn_move` unanswered; an evolution is let through. An evolution that then asks to learn a move returns `interrupted/evolution_learn_move` with `packet` and `move`: call `learn_move`, which answers inside the scene and closes the menus; `interrupted/evolution_learn_refused` when the scene could not be handed over: call `ask_user`. `use_repel(item=None)`.
+- `use_item(item, slot, move=None, allow_evolution=True, allow_over_cap=False)` (field only; in a battle use `battle_turn({"item": ...})`): medicine, Rare Candy, stones, PP items, TMs/HMs through BAG, the item, USE. A move-learn prompt returns `interrupted/learn_move` unanswered; an evolution is let through. An evolution that then asks to learn a move returns `interrupted/evolution_learn_move` with `packet` and `move`: call `learn_move`, which answers inside the scene and closes the menus; `interrupted/evolution_learn_refused` when the scene could not be handed over: call `ask_user`. `use_repel(item=None)`.
 - `fish(rod)` and `find_encounter("old_rod" | "good_rod" | "super_rod" | "rod", max_casts=20)`: the rod comes from the Key Items pocket (no registered-item shortcut), after turning to adjacent water; A is pressed at "Oh! A bite!". The encounter's `method` (land, water, rod) reaches the rules engine. A wild battle met while walking (`walk_to`, `travel_to`, `heal_at_center`, `buy`, `sell`, the PC tools) is `land`, or `water` when the surf bit reads set, and `unknown` when the bit cannot be read; `grind` is `land`, `interact` is `static`, `press_buttons` stays `unknown`. `find_encounter("water")` needs the surf bit: it is refused as `not_discovered` while the bit is unconfirmed and reads not surfing.
 - Rules: dead (0 HP) targets are refused for give, take and use (a Revive too); `banned_items` in `rules.yaml`; `encounters.repel_manipulation: forbidden` refuses `use_repel`; a Rare Candy over the level cap is `rule_blocked` unless `allow_over_cap=True`, which lifts only that pipeline refusal: a game with its own Rare Candy cap (Seaglass) still refuses, `failed/no_effect` with the game's text in the hint.
 

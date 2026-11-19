@@ -4,7 +4,8 @@ The LLM is never in the button loop. `battle_turn` moves the menu cursors by RAM
 nothing it cannot identify, and after the decision presses A only through screens it recognises. In
 a Nuzlocke a wrong press (answering a learn-move prompt, cancelling an evolution with B, skipping a
 nickname) is permanent, so every loop iteration re-reads the screen first and presses nothing on one it
-cannot identify (D-058). `learn_move` lives in `learn.py`, `catch` in `catch.py`; they share this loop.
+cannot identify (D-058). `learn_move` lives in `learn.py`, `catch` in `catch.py`, the item action in `use_item.py`; they
+share this loop.
 
 Rules this module keeps:
   * B is never pressed except as the explicit evolution `cancel`, the No of a learn prompt, and the own back of a
@@ -30,6 +31,7 @@ from pipeline.battle.preview import battle_preview, evolution_packet, move_learn
 from pipeline.battle.screen import STABLE_FRAMES, Screen, flat, prompt_kind, read_screen, stable_overworld
 from pipeline.battle.state import NATURES, read_battle
 from pipeline.battle.switch import SwitchMixin
+from pipeline.battle.use_item import ItemMixin
 from pipeline.emu.client import BridgeError, BridgeTimeout, KeyPress
 from pipeline.rom.profile import require
 from pipeline.state.pokemon import PARTY_MON_SIZE, Mon, decode_party_mon
@@ -102,7 +104,7 @@ def _no_pp_left(st) -> bool:
     return bool(moves) and all(m["pp"] <= 0 for m in moves)
 
 
-class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
+class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin):
     run_ledger = None          # () -> the active run's RunLedger or None; the MCP server sets it (catch facts)
 
     def __init__(self, client, profile, tables, calc=None, reader=None, run_dir=None):
@@ -342,6 +344,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
                                  f"switching needs {', '.join(miss)} in the profile: run `nuz discover <rom> "
                                  "--only field_menus`; nothing was pressed")
             return self._switch_from_action_menu(call, action["switch"], st, scr)
+        if "item" in action:
+            return self._use_item(call, action, st, scr)
         self._observe(call, scr.text)
         struggle = "move" in action and _no_pp_left(st)
         if struggle:               # FIGHT with no PP left: the game picks Struggle itself, no move menu opens
@@ -440,10 +444,10 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
         return self._drive(call)
 
     def _check_action(self, action: dict, st, scr: Screen):
-        keys = [k for k in ("move", "switch", "run") if k in action]
-        if len(keys) != 1 or len(action) != 1:
+        keys = [k for k in ("move", "switch", "run", "item") if k in action]
+        if len(keys) != 1 or len(action) != 1 + (keys == ["item"] and "target" in action):
             return "bad_action", "action must be exactly one of {'move': 0-3}, {'switch': 0-5}, {'run': true}, " \
-                                 "{'evolution': 'allow'|'cancel'}"
+                                 "{'item': name, 'target': 0-5}, {'evolution': 'allow'|'cancel'}"
         if st is None:
             return "not_my_turn", "no battle state readable"
         if "move" in action:
@@ -456,6 +460,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin):
                 return "illegal_action", f"{st.player.moves[slot]['name']} has 0 PP"
         elif "switch" in action:
             return self._check_switch(action["switch"], st.player.personality)
+        elif "item" in action:
+            return None                 # the item's own checks (_check_item) read the bag: they run in _use_item
         else:
             if not action["run"]:
                 return "bad_action", "'run' must be true"

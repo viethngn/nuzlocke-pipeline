@@ -14,6 +14,7 @@ Node fields (all optional except `on`-less nodes just ignore keys into `unexpect
   cursor  {"name": "act"|"move"|"forget"|"pocket"|"bagcur", "kind": "grid"|"list"|"hlist",
            "valid": [...], "min": 0, "max": 4}  - directional keys move the named value
   set     {name: value} applied on entry
+  printer ROM offset in gTextPrinters[0].currentChar while at the node (the party menu's refusal text)
   gmode / gtext  what the (injected) overworld reader reports once the overworld is stable
 """
 
@@ -48,6 +49,11 @@ ENEMY = 0x02024744
 # party menu: gPartyMenu.slotId (u8, then slotId2) at PCUR, the heap PartyMenuInternal pointer 13 bytes before it
 PCUR, SMENU, GWIN, HEAP, SUB_TBL, STRINGS = 0x02019E6D, 0x02018AD4, 0x0203B9C0, 0x0202D6F0, 0x2200, 0x1000
 SUB_TEXTS = {0: "SUMMARY", 1: "SWITCH", 7: "CANCEL", 8: "ITEM", 14: "CANCEL", 15: "SHIFT", 16: "SEND OUT"}
+# the battle bag's Items pocket (tab 0) in SaveBlock1, gTextPrinters, and "It won't have any effect." in the fake ROM
+ITEMS_OFF, PRINTERS, WONT = 0x200, 0x02020000, 0x3001
+# id: (name, pocket, battle_usage, field_use = ItemInfo.type)
+ITEMS = {4: ("Poké Ball", 2, 8, 4), 3: ("Great Ball", 2, 8, 4), 28: ("Potion", 1, 1, 1), 33: ("Revive", 1, 9, 1),
+         121: ("X Attack", 1, 4, 4), 49: ("Ether", 1, 10, 5), 95: ("Nugget", 1, 0, 0)}
 
 
 def sym(a, n=4):
@@ -63,11 +69,14 @@ def make_pm_rom() -> RomImage:
         rom[pos:pos + len(raw)] = raw
         struct.pack_into("<II", rom, SUB_TBL + 8 * i, ROM_BASE + pos, ROM_BASE + 0x100 + 2 * i + 1)
         pos += len(raw)
+    raw = encode_text("It won't have any effect.")
+    rom[WONT - 1] = 0xFF
+    rom[WONT:WONT + len(raw)] = raw
     return RomImage.from_bytes(bytes(rom))
 
 
 def make_profile(known=("over", "battle"), *, yes_no=False, forget_cursor=False, bag=False,
-                 trainer_flags=True, party_menu=False, **kw) -> Profile:
+                 trainer_flags=True, party_menu=False, items=False, **kw) -> Profile:
     s = {"gBattleMons": sym(BM, 384), "gMain": sym(GMAIN, 1084), "gBattlerControllerFuncs": sym(CTRL, 16),
          "gActionSelectionCursor": sym(ACURS, 1), "gMoveSelectionCursor": sym(MCURS, 1),
          "gDisplayedStringBattle": sym(TEXT, 400), "gStringVar4": sym(VAR4, 400),
@@ -89,6 +98,9 @@ def make_profile(known=("over", "battle"), *, yes_no=False, forget_cursor=False,
                   "gSaveBlock1Ptr": sym(SB1PTR), "gSaveBlock2Ptr": sym(SB2PTR),
                   "sb1.bagPokeBalls": sym(BAG_OFF), "sb2.encryptionKey": sym(KEY_OFF)})
         layouts["Bag"] = {"balls_pocket": 2, "balls_slots": 8}
+    if items:
+        s["gTextPrinters"] = sym(PRINTERS, 32 * 0x24)
+        layouts["Bag"]["pockets"] = {"Items": {"index": 0, "offset": ITEMS_OFF, "slots": 8}}
     sigs = {"act": ACT, "move": MOVE}
     battle_sigs = {"action_menu": ACT, "move_menu": MOVE}
     if yes_no:
@@ -126,8 +138,11 @@ class FakeTables:
     def species(self, i): return NS(name=f"Sp{i}", gender_ratio=255)
     def move(self, i): return NS(name=self.move_names.get(i, f"Mv{i}"), type=11, category=1, power=40, accuracy=100)
     def ability(self, i): return NS(name=f"Ab{i}")
-    def item(self, i): return NS(name={4: "Poké Ball", 3: "Great Ball"}.get(i, f"It{i}"))
-    def item_id(self, name): return {"poké ball": 4, "great ball": 3}.get(name.lower())
+    def item(self, i):
+        name, pocket, usage, ftype = ITEMS.get(i, (f"It{i}", 1, 0, 0))
+        return NS(name=name, pocket=pocket, battle_usage=usage, field_use=ftype)
+
+    def item_id(self, name): return next((i for i, v in ITEMS.items() if v[0].lower() == name.lower()), None)
 
     def move_id(self, name):
         return next((i for i, n in self.move_names.items() if n.lower() == name.lower()), None)
@@ -141,7 +156,7 @@ def pad(text: str, n: int = 400) -> bytes:
 
 class FakeBattle:
     def __init__(self, nodes: dict, start: str, *, party=None, player=None, foe=None, trainer=False,
-                 vals=None, bag=None, double=False):
+                 vals=None, bag=None, double=False, items=None):
         self.nodes, self.cur = nodes, start
         self.player = player if player is not None else bmon(255)
         self.foe = foe if foe is not None else bmon(263, name="Wurmple")
@@ -150,8 +165,9 @@ class FakeBattle:
                                                            personality=0x11111111)]
         self.trainer, self.double = trainer, double
         self.vals = {"act": 0, "move": 0, "forget": 0, "pocket": 0, "bagcur": 0, "bagscroll": 0, "pcur": 0, "scur": 0,
-                     **(vals or {})}
+                     "icur": 0, **(vals or {})}
         self.bag = bag
+        self.items = items              # [(item id, qty)]: the Items pocket
         self.frame = 0
         self.timer = 0
         self.presses: list[tuple[str, str]] = []
@@ -266,8 +282,9 @@ class FakeBattle:
             ENEMY: self.foe[LAY["personality"]:LAY["personality"] + 4],
             PARTY: b"".join(build_party_mon(layout="expansion", **p) for p in self.party).ljust(600, b"\0"),
             FORGET: bytes([self.vals["forget"]]),
-            # bagcur / bagscroll are the ball pocket's (2) cursor row and scroll offset
-            BAGPOS: bytes(5) + bytes([self.vals["pocket"]]) + bytes(6) + struct.pack("<H", self.vals["bagcur"])
+            # bagcur / bagscroll are the ball pocket's (2) cursor row and scroll offset; icur the Items pocket's (0) row
+            BAGPOS: bytes(5) + bytes([self.vals["pocket"]]) + bytes(2) + struct.pack("<H", self.vals["icur"]) + bytes(2)
+            + struct.pack("<H", self.vals["bagcur"])
             + bytes(8) + struct.pack("<H", self.vals["bagscroll"]) + bytes(4),
             LOCK: bytes(1),
             SB1PTR: struct.pack("<I", SB1), SB2PTR: struct.pack("<I", SB2),
@@ -289,7 +306,12 @@ class FakeBattle:
         struct.pack_into("<I", sb2, KEY_OFF, 0x1234ABCD)
         for i, (item, qty) in enumerate(self.bag or []):
             struct.pack_into("<HH", sb1, BAG_OFF + 4 * i, item, qty ^ 0xABCD)
+        for i in range(8):
+            item, qty = self.items[i] if i < len(self.items or []) else (0, 0)
+            struct.pack_into("<HH", sb1, ITEMS_OFF + 4 * i, item, qty ^ 0xABCD)
         mem[SB1], mem[SB2] = bytes(sb1), bytes(sb2)
+        ptr = ROM_BASE + n["printer"] if n.get("printer") else 0x02010000
+        mem[PRINTERS] = struct.pack("<I", ptr) + bytes(32 * 0x24 - 4)
         return mem
 
     def read_many(self, ranges):
