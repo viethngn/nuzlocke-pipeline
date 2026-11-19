@@ -7,7 +7,7 @@ from pipeline.exec.field import FieldMixin
 from pipeline.exec.fishing import FishingMixin
 from pipeline.exec.grind import GrindMixin
 from pipeline.exec.items import ItemsMixin
-from pipeline.exec.navigator import DELTA, plan_path
+from pipeline.exec.navigator import DELTA, _offmap_ok, plan_path
 from pipeline.exec.mart import MartMixin
 from pipeline.exec.naming import NamingMixin
 from pipeline.exec.pc import PcMixin
@@ -49,6 +49,18 @@ def _path_positions(world: World, start: tuple[int, int], path: list[str]) -> li
         x, y = x + dx, y + dy
         pos.append((x, y))
     return pos
+
+
+def _why_unreachable(world: World, goal: tuple[int, int], swim: bool, goal_special: bool) -> str:
+    x, y = goal
+    if not world.in_bounds(x, y) or not (world.on_map(x, y) or _offmap_ok(world, x, y)):
+        return f"{goal} is off this map and not next to a map connection"
+    if world.tile(x, y)[1] and not goal_special:
+        return f"the target tile {goal} is not walkable (a wall, tree, rock or other solid tile): pick a tile next to it"
+    if B.is_water(world.behavior(x, y)) and not swim:
+        return f"the target tile {goal} is water: it needs Surf"
+    return (f"no walkable way from here to {goal}: walls, water or one-way ledges cut it off "
+            "(call get_state(detail=True), or travel_to for a way round through other maps)")
 
 
 class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin, PcMixin, NamingMixin, MartMixin, GrindMixin):
@@ -153,9 +165,15 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         goal = (x, y)
         goal_d = {"type": "walk_to", "x": x, "y": y}
         steps = 0
+        grass = None
 
         def res(status, reason, st, hint=None):
-            return goal_result(status, goal_d, reason, steps, st, hint)
+            if grass and hint is None:
+                hint = "no way around the tall grass: walked through it (a wild battle may start)"
+            out = goal_result(status, goal_d, reason, steps, st, hint)
+            if grass:
+                out["grass"] = grass
+            return out
 
         s = self._state()
         if s.mode != "overworld":
@@ -234,8 +252,11 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             path = plan_path(world, (s.x, s.y), s.elevation, goal, s.objects,
                              avoid_grass=avoid_grass, blocked_edges=frozenset(blocked), swim=swim)
             if path is None:
-                return res("failed", "unreachable", s)
+                return res("failed", "unreachable", s, _why_unreachable(world, goal, swim, goal_special))
             positions = _path_positions(world, (s.x, s.y), path)
+            # avoid_grass is only a cost in the planner: best effort, so a path through grass means there was no other
+            if avoid_grass and any(world.in_bounds(*p) and B.is_tall_grass(world.behavior(*p)) for p in positions[1:]):
+                grass = {"avoided": False, "needed": True}
             i = 0
             replan = False
             while i < len(path):

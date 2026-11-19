@@ -107,6 +107,8 @@ class Nav:
         self.by_map: dict[str, list[str]] = {}
         for n in graph.nodes:
             self.by_map.setdefault(n["map"], []).append(n["id"])
+        # outdoor maps (towns, cities, routes) are the ones joined by map connections; interiors only by warps
+        self.outdoor = {e[k].split(":")[0] for e in graph.edges if e["kind"] == "connection" for k in ("from", "to")}
 
     @classmethod
     def load(cls, extracted_dir) -> "Nav":
@@ -247,7 +249,8 @@ class Nav:
             if nm and key in self.by_map:
                 cands.setdefault(_norm(nm), set()).add(key)
         if want in cands:
-            return {"maps": cands[want], "tile": None, "label": name}
+            # a town or route name means its outdoor map, not the houses that share its name (a cave keeps all floors)
+            return {"maps": (cands[want] & self.outdoor) or cands[want], "tile": None, "label": name}
         return {"error": f"unknown place {name!r}",
                 "did_you_mean": difflib.get_close_matches(want, list(cands), n=5, cutoff=0.5)}
 
@@ -339,9 +342,12 @@ class TravelMixin:
         s = self._state()
 
         def res(status, reason, st=None, hint=None, **extra):
-            out = goal_result(status, goal, reason, total["steps"], st or s, hint)
+            st = st or s
+            out = goal_result(status, goal, reason, total["steps"], st, hint)
             out["legs"] = legs
             out["grass"] = grass
+            if status == "done":
+                out["map_name"] = self._nav().map_names.get(f"{st.map_group}.{st.map_num}")
             out.update(extra)
             return out
 

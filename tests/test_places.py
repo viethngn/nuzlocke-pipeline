@@ -79,8 +79,9 @@ def test_no_places_says_so():
     assert "error" in r and "places.json" in r["error"]
 
 
-def test_town_names_still_resolve_as_before():
-    assert nav_with_places().resolve("Oldale Town")["maps"] == {"0.0", "0.1"}
+def test_town_name_means_its_outdoor_map_and_its_center_the_center():
+    assert nav_with_places().resolve("Oldale Town")["maps"] == {"0.0"}
+    assert nav_with_places().resolve("Oldale Town Pokemon Center")["maps"] == {"0.1"}
 
 
 def test_travel_plans_to_the_nearest_center():
