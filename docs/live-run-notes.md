@@ -34,3 +34,17 @@ replace (move_learned logged), `find_encounter`, `battle_preview` catch row, `ca
    for <rom>, not Rare Candy" instead of a usage error.
 
 Not checked live yet: an evolution scene (no party member evolves under the cap), a stone, a shop purchase, a rod.
+
+## Real run `tides-01` (story `tides`, started 2026-11-19; player: Sonnet 5.5 subagent, controller watching)
+
+Setup by the controller (raw presses and screenshots): NEW GAME, model 1, player name Marin. The game's default
+options are already Battle Style SET and Text Speed FAST, so nothing had to be changed.
+
+10. `[rough]` **`nickname` on the player's own name** (intro keyboard) types it correctly but returns
+    `done/named_unverified` "no party/PC Pokémon reads 'Marin' yet" and looks for a Pokémon; it works by accident.
+11. `[rough]` **Until the new game's save block loads, `get_state` shows the old save's party and map** (title screen
+    and the whole intro: mode `unknown`, party Hotwings/Poochyena, player Berlioz then Marin).
+12. `[rough]` **The start menu reads as `mode: dialogue` with `text: "2:36"`** (the clock window) and `prompt_open: true`.
+13. `[fixed, D-142]` The naming keyboard pointer (finding 1) is fixed and verified live with a 12-character name.
+
+Still unverified live: an evolution scene, a stone, a rod, heal_at_center, the PC tools, held items, party order.
