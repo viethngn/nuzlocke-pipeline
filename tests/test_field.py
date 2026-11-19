@@ -351,6 +351,18 @@ def test_heal_refuses_at_once_when_every_way_crosses_a_trainers_sight():
     assert sim.heal_at_center(fight_trainers=True)["reason"] == "healed" and sim.travels == [[0, 5]]
 
 
+def test_heal_ranks_a_double_trainer_like_any_and_a_two_trainer_tile_last():
+    """D-156: a doubleBattle trainer is one trainer like any; a way across a tile two trainers see ranks last."""
+    twins = {**RICK, "trainer": "Twins Gina & Mia", "double": True}
+    rival = {**RICK, "trainer": "Youngster Calvin", "team": ["Zigzagoon Lv5"]}
+    sim = two_center_sim([{"map": "0.5", "steps": 12, "trainers_on_path": [twins]},
+                          {"map": "0.6", "steps": 30, "trainers_on_path": [RICK, rival]}])
+    assert sim.heal_at_center(fight_trainers=True)["reason"] == "healed" and sim.travels == [[0, 5]]
+    sim = two_center_sim([{"map": "0.5", "steps": 12, "trainers_on_path": [RICK, rival], "two_trainers": True},
+                          {"map": "0.6", "steps": 30, "trainers_on_path": [RICK, rival, twins]}])
+    assert sim.heal_at_center(fight_trainers=True)["reason"] == "healed" and sim.travels == [[0, 6]]
+
+
 def test_hurt_party_with_potions_is_told_to_use_them_here():
     sim = two_center_sim([{"map": "0.5", "steps": 12, "trainers_on_path": [RICK]}])
     sim._read_bag = lambda: {"Items": [{"id": 28, "name": "Potion", "qty": 4}, {"id": 99, "name": "Escape Rope", "qty": 1}],

@@ -238,11 +238,12 @@ class FieldMixin(StatusMixin):
             routes = self._routes(list(centers), s) if hasattr(self, "_routes") else []
             if routes:
                 # fewest trainers whose sight the way crosses (none if any way is safe), then fewest steps
-                pick = min(routes, key=lambda r: (any(t.get("double") for t in r["trainers_on_path"]),
-                                                  len(r["trainers_on_path"]), r["steps"]))
+                pick = min(routes, key=lambda r: (bool(r.get("two_trainers")), len(r["trainers_on_path"]), r["steps"]))
                 near = min(routes, key=lambda r: r["steps"])
                 seen = "; ".join(f"{t['trainer']}" + (f" ({', '.join(t['team'])})" if t.get("team") else "")
-                                 + f" at {tuple(t['at'])} on map {t['map']}" for t in pick["trainers_on_path"])
+                                 + f" at {tuple(t['at'])} on map {t['map']}"
+                                 + (' (a double battle: battle_turn({"orders": [...]}))' if t.get("double") else "")
+                                 for t in pick["trainers_on_path"])
                 if pick["trainers_on_path"]:
                     why = "every way to a Pokémon Center crosses an unbeaten trainer's sight; this one crosses the fewest"
                 elif near is not pick:
@@ -261,13 +262,14 @@ class FieldMixin(StatusMixin):
             t = self.travel_to(target, fight_trainers=fight_trainers, confirm=confirm)
             steps += t.get("steps", 0)
             if t["status"] != "done":
-                if t.get("double"):
-                    return res(t["status"], t["reason"], self._state(), t.get("hint"), legs=t.get("legs"), double=True)
+                if t.get("two_trainers"):
+                    return res(t["status"], t["reason"], self._state(), t.get("hint"), legs=t.get("legs"), double=True,
+                               two_trainers=True)
                 if t.get("repeated_stop"):      # a scripted stop: calling again would stop here again
                     return res(t["status"], t["reason"], self._state(), t.get("hint"), legs=t.get("legs"),
                                repeated_stop=True)
                 return res(t["status"], t["reason"], self._state(), t.get("hint"), legs=t.get("legs"),
-                           resume="call heal_at_center again to continue")
+                           resume="call heal_at_center again to continue", **({"double": True} if t.get("double") else {}))
             s = self._state()
             key = f"{s.map_group}.{s.map_num}"
             if key not in centers:

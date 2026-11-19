@@ -3,7 +3,7 @@ from pipeline.exec.navigator import TRAINER_FLAGS_START, sight_tiles
 from pipeline.state.reader import Obj
 from pipeline.world.mapdata import ObjectEvent
 from pipeline.world.rom_image import RomImage
-from tests.test_executor import H, W, Sim, make, make_world
+from tests.test_executor import H, W, Sim, make, make_world, mon
 
 SCRIPT = 0x08000000
 ROM = RomImage.from_bytes(bytes([0x5C, 0x00, 0x3E, 0x01]) + bytes(60))     # trainerbattle 0, trainer 318
@@ -128,13 +128,42 @@ def two_rows():
     return make_world(cells=cells)
 
 
-def test_a_double_trainer_on_the_only_way_stops_even_with_fight_trainers():
+def test_double_trainer_fought_when_supported():
+    """D-156: a doubleBattle trainer on the only way stops like any trainer (double: true), then is fought."""
     sim, ex = setup(corridor(), trainer(4, 1), rom=ROM)
+    sim.s.party.append(mon(10))
     ex._trainers = TWINS
-    r = ex.walk_to(7, 2, fight_trainers=True)
+    r = ex.walk_to(7, 2)
     assert r["status"] == "interrupted" and r["reason"] == "trainer_ahead" and r["double"] is True
-    assert (sim.s.x, sim.s.y) == (3, 2) and "double battle" in r["hint"] and "ask_user" in r["hint"]
-    assert r["trainers"]["on_path"][0]["double"] is True
+    assert (sim.s.x, sim.s.y) == (3, 2) and "double battle" in r["hint"]
+    assert 'battle_turn({"orders": [...]})' in r["hint"] and "fight_trainers=True" in r["hint"]
+    assert "GetMonsStateToDoubles" not in r["hint"] and r["trainers"]["on_path"][0]["double"] is True
+    r = ex.walk_to(7, 2, fight_trainers=True)
+    assert r["status"] == "done" and (sim.s.x, sim.s.y) == (7, 2)
+
+
+def test_two_trainer_tile_still_wall():
+    """Spec issue 10: a tile two unbeaten trainers see at once starts a battle against both; not checked live."""
+    cells = {(x, y): (1, 0) for x in range(W) for y in range(H) if y != 2 and (x, y) not in ((4, 1), (4, 3))}
+    world = make_world(cells=cells)
+    world.map.objects = [trainer(4, 1), ObjectEvent(local_id=2, graphics_id=0, x=4, y=3, elevation=0, script=SCRIPT,
+                                                    flag_id=0, movement_type=7, trainer_type=1, trainer_range=3)]
+    sim = Sim(world, pos=(0, 2))
+    sim.s.objects = [Obj(1, 4, 1, 0, 0, False), Obj(2, 4, 3, 0, 0, False)]
+    r = make(sim).walk_to(7, 2, fight_trainers=True)
+    assert r["status"] == "interrupted" and r["reason"] == "trainer_ahead" and (sim.s.x, sim.s.y) == (3, 2)
+    assert r["double"] is True and r["two_trainers"] is True and "ask_user" in r["hint"]
+
+
+def test_one_living_pokemon_double_hint():
+    """D-152: one usable Pokémon is a warning in the hint, never a wall (expansion 1.9.3 GetMonsStateToDoubles)."""
+    sim, ex = setup(corridor(), trainer(4, 1), rom=ROM)
+    sim.s.party.append(mon(0))          # a fainted second member: one usable
+    ex._trainers = TWINS
+    r = ex.walk_to(7, 2)
+    assert r["reason"] == "trainer_ahead" and r["double"] is True and "two_trainers" not in r
+    assert "GetMonsStateToDoubles" in r["hint"] and "not checked on Seaglass" in r["hint"]
+    assert ex.walk_to(7, 2, fight_trainers=True)["status"] == "done"
 
 
 def test_a_double_trainer_is_walked_around_when_fighting():
@@ -156,7 +185,7 @@ def test_a_tile_two_trainers_see_is_a_wall():
     from pipeline.exec.navigator import double_walls
     a, b = {"tiles": {(1, 1), (2, 2)}}, {"tiles": {(2, 2), (3, 3)}}
     assert double_walls([a, b]) == {(2, 2)}
-    assert double_walls([a, {**b, "double": True}]) == {(2, 2), (3, 3)}
+    assert double_walls([a, {**b, "double": True}]) == {(2, 2)}     # a doubleBattle trainer alone: no wall (D-156)
 
 
 def test_twins_gina_and_mia_on_route_104_are_double():
