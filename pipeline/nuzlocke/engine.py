@@ -262,9 +262,25 @@ class RulesEngine:
         if hasattr(lead, "hp") and getattr(lead, "max_hp", None) and lead.hp * 2 < lead.max_hp:
             why.append(f"the lead {self._name(lead)} is below half HP ({lead.hp}/{lead.max_hp})")
         living = [m for m in _mons(state) if m.hp > 0 and led.key(m) not in led.dead and not getattr(m, "is_egg", False)]
-        if party_whole(state) and len(living) == 1:
+        if party_whole(state) and len(living) == 1 and self._spare_living(state):
             why.append("only one living Pokémon in the party")
         return why
+
+    def _spare_living(self, state) -> bool:
+        """A living Pokémon the run owns outside the party (the ledger, else the PC): travelling alone is then a choice.
+        With none known (an unread PC included) it is not a reason: a warning nothing can fix only trains confirm=True."""
+        from pipeline.nuzlocke.lookups import graveyard_index
+
+        led = self.ledger
+        party = {led.key(m) for m in _mons(state)}
+        if any("via" in v and k not in party and k not in led.dead for k, v in led.party_mons.items()):
+            return True
+        st = self._pc_storage()
+        if st is None:
+            return False
+        g = graveyard_index(self.rules, [b["name"] for b in st["boxes"]])
+        return any(hasattr(x["mon"], "personality") and not self._is_dead(x["mon"]) and not getattr(x["mon"], "is_egg", False)
+                   for i, b in enumerate(st["boxes"]) if i != g for x in b["mons"])
 
     # -- after a tool ---------------------------------------------------------------------------
     def after(self, tool, args, result, before, after, events, emit) -> dict:
@@ -299,7 +315,7 @@ class RulesEngine:
                 had_battle_end = True
                 late_end = bool(d.get("late")) and getattr(before, "mode", None) in ("overworld", "dialogue")
                 spent = led.open_encounter
-                self._on_battle_end(d, before, after, put)
+                self._on_battle_end(d, before, after, put, events)
                 outcome = OUTCOMES.get(d.get("outcome"), "unknown")
                 if spent and spent.get("uses_area") and outcome != "caught":
                     res["note"] = (f"{spent.get('area_name') or spent.get('area_key')}'s encounter is now spent "
@@ -670,7 +686,7 @@ class RulesEngine:
             return "counts", "static Pokémon do not use the area's encounter", False
         return "counts", "first encounter in the area", True
 
-    def _on_battle_end(self, d, before, after, put) -> None:
+    def _on_battle_end(self, d, before, after, put, events=()) -> None:
         led = self.ledger
         oe = led.open_encounter
         outcome = OUTCOMES.get(d.get("outcome"), "unknown")   # an unmapped outcome is never guessed
@@ -692,8 +708,11 @@ class RulesEngine:
             slots = getattr(after, "party", None) if after is not None else None
             readable = slots is not None and all(hasattr(m, "personality") for m in slots)
             in_party = (pers in {m.personality for m in slots}) if readable and pers is not None else None
+            # the naming keyboard closes the battle: its nickname event is already in the log, before this catch
+            name = next(((e.get("data") or {}).get("name") for e in events if e.get("type") == "nickname"
+                         and pers is not None and (e.get("data") or {}).get("personality") == pers), None)
             put("catch", {"encounter": oe["id"], "species": oe["species"], "family": oe["family"],
-                          "personality": pers, "nickname": None, "level": oe["level"], "in_party": in_party},
+                          "personality": pers, "nickname": name, "level": oe["level"], "in_party": in_party},
                 state=after, shot=True, milestone="catch")
 
     def _on_gifts(self, after, put, only=None) -> None:

@@ -691,7 +691,10 @@ class Recorder:
             outcome = "won"      # a trainer's side needs all its Pokémon down (or the win text): one ko may precede an unseen white-out
         else:
             outcome = None
-        data = {"outcome": outcome or "unknown", "late": True}
+        # late: this call did not end it (it was over already, or the call failed); one this call ended (the naming
+        # keyboard or the nickname prompt closing a catch) is on time
+        late = end is before or out.get("status") == "failed"
+        data = {"outcome": outcome or "unknown", **({"late": True} if late else {})}
         if outcome:
             data["reason"] = {"won": "battle_won", "lost": "battle_lost", "caught": "caught", "ran": "ran"}[outcome]
         else:
