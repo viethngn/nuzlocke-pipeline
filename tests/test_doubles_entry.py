@@ -263,8 +263,10 @@ def test_refused_move_not_reported_committed():
         assert f.keys() == ["A", "A"] and f.cur == "move"
 
 
-def test_refusal_text_without_the_menu_back_is_unknown():
-    n = seat(0, on_move=lambda f: "ref", ref={"text": "GALE can't use\nTackle after the taunt!"})
+@pytest.mark.parametrize("said", ["GALE can't use\nTackle after the taunt!",
+                                  "Belch cannot be used!"])     # Seaglass, live: the text waits for A
+def test_refusal_text_without_the_menu_back_is_unknown(said):
+    n = seat(0, on_move=lambda f: "ref", ref={"text": said})
     f, a = mk(n, ally=False, foe2=False)
     r = a._enter_move(call(), Order("left", "move", move=0), 0, a._field())
     assert r[0] == "move_refused" and r[2] == "unknown", r       # turn text can read so too: never "not held"
