@@ -106,6 +106,9 @@ def test_team_names_everything_and_marks_dead(ex):
     assert b["standing"]["obtained"]["via"] == "catch" and b["standing"]["obtained"]["area"]
     assert b["standing"]["over_cap"] is True and out["level_cap"] == b["standing"]["level_cap"]
     assert b["ability"] == ex.species[m2.species]["abilities"][1]
+    assert "run_over" not in out
+    led.run_over = True                         # a lost run: team still answers, and says the run is over
+    assert "run has ended" in L.team(ex, led, st, Rules(), tables=Tables())["run_over"]
 
 
 def test_team_held_item_effect(ex):

@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Callable, Iterable
 
 SHED_BIT = 1 << 32      # personality is a u32: the Shedinja copy's id sits above every real personality
+RUN_OVER = "the run has ended (lost); no further play"
 
 
 def mon_key(personality, species, shed=frozenset()) -> int | None:

@@ -309,11 +309,10 @@ def test_shedinja_copy_is_its_own_pokemon(env):
     dead_shed = mon(7, 21, hp=0, nick="SHEDINJA")
     eng.after("battle_turn", {}, {}, st("battle", party=[nin, shed], enemy=[mon(9, 30)]),
               st("battle", party=[nin, dead_shed], enemy=[mon(9, 30)]),
-              [{"id": "e000900", "type": "faint", "data": {"personality": 7, "target": {"species_id": 21}}},
-               {"id": "e000901", "type": "faint", "data": {"personality": 7, "target": {"species_id": 22}}}], s)
+              [{"id": "e000900", "type": "faint", "data": {"personality": 7, "target": {"species_id": 21}}}], s)
     d = s.of("death")
-    assert len(d) == 1 and d[0][1]["species"] == 21
-    assert d[0][1]["cause_event"] == "e000900"           # its own faint, not Ninjask's in the same call
+    assert len(d) == 1 and d[0][1]["species"] == 21      # Shedinja's faint (same personality) never kills Ninjask
+    assert d[0][1]["cause_event"] == "e000900"
     assert not s.of("run_end")
     assert not eng._is_dead(nin) and eng._is_dead(dead_shed)
     assert eng.check("give_item", {"slot": 1, "item": "Potion"}, st(party=[nin, dead_shed])) is None
@@ -1007,3 +1006,49 @@ def test_counting_battle_notes_the_one_chance_and_run_spends_it(env):
     eng2.ledger.apply({"id": "e1", "type": "gift", "data": {"species": 10, "family": 10, "personality": 1}})
     assert "note" not in wild(eng2, s2, species=10)     # a dupe: the area is not at stake
     assert "note" not in end(eng2, s2, "ran")
+
+
+def _whiteout_call(env, whiteout, faint_of):
+    """tides-03 e000498..e000505: the last faint, the battle lost, and the game's revived party read after the warp."""
+    eng, s = make_engine(env, whiteout=whiteout), Sink()
+    for p in (1, 3, 4):     # fainted and died earlier in the battle
+        eng.ledger.apply({"id": f"d{p}", "type": "death", "data": {"personality": p}})
+    before = st("battle", party=[mon(1, hp=0), mon(2, 10, hp=3), mon(3, 30, hp=0), mon(4, 2, hp=0)], enemy=[mon(9, 30)])
+    after = st("overworld", party=[mon(1), mon(2, 10), mon(3, 30), mon(4, 2)])   # healed at the Center
+    ev = [{"id": f"e{p}", "type": "faint", "data": {"personality": p, "target": {"species_id": 10}}} for p in faint_of]
+    eng.after("battle_turn", {}, {}, before, after, ev + [{"id": "e9", "type": "battle_end", "data": {"outcome": "lost"}}], s)
+    return eng, s, after
+
+
+def test_last_faint_before_a_whiteout_is_a_death_though_the_party_is_revived(env, tmp_path):
+    from pipeline.nuzlocke.lookups import team_block
+    from pipeline.run.check_log import check_log
+    eng, s, after = _whiteout_call(env, "run_ends", [2])
+    assert s.types() == ["death", "whiteout", "run_end"]
+    assert s.of("death")[0][1]["personality"] == 2 and s.of("death")[0][1]["cause_event"] == "e2"
+    for m in after.party:
+        m.status = 0
+    assert all(m["dead"] for m in team_block(NS(species={}), after, eng.ledger))     # state.json's team
+    from pipeline.nuzlocke.engine import PLAY_TOOLS
+    assert all(eng.check(t, {}, after).startswith("run_over") for t in PLAY_TOOLS)
+    assert eng.check("team", {}, after) is None and eng.check("get_state", {}, after) is None
+    # check-log on that record: the revived party in state.json is the dead party, not members missing from the cast
+    run = tmp_path / "log"
+    run.mkdir()
+    named = ((1, 1, "Tide"), (2, 10, "Knot"), (3, 30, "Gull"), (4, 2, "Kelp"))
+    log = [{"id": f"g{p}", "type": "gift", "data": {"personality": p, "species": sp, "nickname": n}} for p, sp, n in named]
+    log += [{"id": f"x{p}", "type": "death", "data": {"personality": p, "species": sp}} for p, sp, _ in named if p != 2]
+    log += [{"id": "e2", "type": "faint", "data": {"personality": 2, "target": {"species_id": 10}}}]
+    log += [{"id": f"y{i}", "type": c[0], "data": c[1]} for i, c in enumerate(s.calls)]
+    (run / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in log))
+    (run / "state.json").write_text(json.dumps({"party": [{"species": sp, "nickname": n, "hp": 20} for _, sp, n in named]}))
+    assert [g for g in check_log(run) if g["kind"] in ("faint_without_death", "cast_out_of_step")] == []
+
+
+def test_lost_battle_kills_the_party_under_run_ends_and_only_the_fainted_under_penalty(env):
+    _, s, _ = _whiteout_call(env, "run_ends", [])      # the last faint's text was missed: the loss still kills it
+    assert [c[1]["personality"] for c in s.of("death")] == [2] and s.types()[-2:] == ["whiteout", "run_end"]
+    _, s, _ = _whiteout_call(env, "continue_with_penalty", [])
+    assert not s.of("death")
+    _, s, _ = _whiteout_call(env, "continue_with_penalty", [2])
+    assert [c[1]["personality"] for c in s.of("death")] == [2]

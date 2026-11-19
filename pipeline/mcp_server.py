@@ -201,7 +201,7 @@ def _start_menu(ex, out: dict) -> dict:
 @mcp.tool()
 def get_state(detail: bool = False) -> dict:
     """[look] Current game state: mode, map, position, party. With the start menu open, mode is `menu` and `menu` is `start`. In a battle it also has `battle`: {phase, you: {name, hp, status}, foe: {...}, prompt_kind (when a yes/no prompt is open)}. detail=True adds objects, on-screen text,
-    the map's exits (warps and connections) and the nearest walkable tall-grass tiles."""
+    the map's exits (warps and connections) and the nearest walkable tall-grass tiles. After a lost run it adds `run_over` (every play tool then refuses)."""
 
     def run():
         c, p, ex = _get_ctx()
@@ -210,7 +210,7 @@ def get_state(detail: bool = False) -> dict:
             out = st.summary()
             if st.mode == "battle":
                 _add_battle_block(ex, out)
-            return _start_menu(ex, out)
+            return _run_over(_start_menu(ex, out))
         out = dataclasses.asdict(st)
         del out["flags"]   # raw SaveBlock1 bytes: not JSON, and no use to the player (badges are decoded already)
         if st.mode == "battle":
@@ -219,9 +219,18 @@ def get_state(detail: bool = False) -> dict:
             world = ex.world_cache.get(c, p, ex.rom, st)
             out["exits"] = exits(world)
             out["tall_grass"] = nearest_tiles(world, (st.x, st.y), is_tall_grass)
-        return _start_menu(ex, out)
+        return _run_over(_start_menu(ex, out))
 
     return _guard(run)
+
+
+def _run_over(out: dict) -> dict:
+    """A lost run says so in get_state: the play tools refuse with run_over from here on."""
+    eng = _recorder().engine
+    if eng is not None and eng.ledger.run_over:
+        from pipeline.nuzlocke.ledger import RUN_OVER
+        out["run_over"] = RUN_OVER
+    return out
 
 
 @mcp.tool()
@@ -560,7 +569,7 @@ def bag(pocket: str | None = None) -> dict:
 
 @mcp.tool()
 def team() -> dict:
-    """[look] Your party in full, slot by slot: nickname, species, types, level, EXP to the next level, HP, status, nature, ability, held item with its effect, moves (type, category, power, accuracy, PP), stats, IVs, EVs, shiny, and the Nuzlocke standing (dead, over the level cap, how and where it was obtained). Needs the emulator. Read-only, not recorded."""
+    """[look] Your party in full, slot by slot: nickname, species, types, level, EXP to the next level, HP, status, nature, ability, held item with its effect, moves (type, category, power, accuracy, PP), stats, IVs, EVs, shiny, and the Nuzlocke standing (dead, over the level cap, how and where it was obtained; a white-out's revived party still shows dead). After a lost run it adds `run_over`. Needs the emulator. Read-only, not recorded."""
     return _lookup("team", live="team")
 
 

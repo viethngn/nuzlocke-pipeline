@@ -16,6 +16,9 @@ CURSOR_HOLD, CURSOR_RELEASE = 4, 8
 TURN_HOLD, TURN_RELEASE = 2, 8
 UNLOCK_GRACE_FRAMES = 20
 MAX_UNKNOWN_POLLS = 6
+# after text, a trainer battle's intro reads `unknown` for longer than one scene poll (tides-03 e000427):
+# wait it out (bounded, nothing pressed) before calling it an unknown scene
+MAX_UNKNOWN_POLLS_AFTER_TEXT = 60
 # mode unknown: a full-screen scene with its own callback2 (title, intro, wall clock, starter bag), not a field dialogue
 UNKNOWN_SCREEN_HINT = ("the screen is not a field dialogue this tool knows (mode unknown): call `look` to see it; "
                        "at the start of a new game see help(\"new_game\")")
@@ -55,7 +58,7 @@ class DialogueMixin:
         while True:
             s = self._state()
             if s.mode == "battle":
-                return res("interrupted", "battle", s)
+                return res("interrupted", "battle", s)     # the MCP layer adds the battle_turn hint
             if s.mode == "dialogue":
                 unknown, graced = 0, False
                 if s.text and (not lines or lines[-1] != s.text):
@@ -80,7 +83,7 @@ class DialogueMixin:
                                        "the naming keyboard is open: call nickname(name)")
                 graced = False
                 unknown += 1
-                if unknown > MAX_UNKNOWN_POLLS:
+                if unknown > (MAX_UNKNOWN_POLLS_AFTER_TEXT if lines else MAX_UNKNOWN_POLLS):
                     return goal_result("interrupted", goal, "script_lock", steps + presses, s,
                                        "\n".join(lines + [UNKNOWN_SCREEN_HINT]))
                 self.client.advance(CHUNK)

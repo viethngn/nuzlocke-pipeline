@@ -13,6 +13,7 @@ from pathlib import Path
 
 from pipeline.battle.state import decode_status
 from pipeline.nuzlocke.families import families as build_families
+from pipeline.nuzlocke.ledger import RUN_OVER
 from pipeline.nuzlocke.rules import Rules
 from pipeline.nuzlocke.rules import level_cap as _level_cap
 from pipeline.nuzlocke.rules import segment_index
@@ -818,6 +819,8 @@ def team(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, tab
     party = [dict(slot=i + 1, **_mon_view(ex, m, ledger, rules, cap, state, tables))
              for i, m in enumerate(state.party)]
     out: dict = {"party": party}
+    if getattr(ledger, "run_over", False):
+        out["run_over"] = RUN_OVER
     _put_cap(out, cap, rules, state, ex)
     return out
 

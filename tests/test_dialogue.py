@@ -231,6 +231,25 @@ def test_advance_script_lock_on_unknown_screen_points_to_look():
     assert "`look`" in r["hint"] and "new_game" in r["hint"]
 
 
+def test_advance_into_a_trainer_battle_says_battle_not_unknown_scene():
+    """tides-03 e000427: the trainer's text, then the battle intro reads `unknown` for longer than a plain scene poll."""
+    for unknown_polls, reason in ((15, "battle"), (10_000, "script_lock")):
+        sim = Sim(["Hahah! Our eyes met!"])
+        sim.polls = 0
+        def read(c, p, sim=sim, n=unknown_polls):
+            if sim.i < 1:
+                return Sim.read(sim, c, p)
+            sim.polls += 1
+            return GameState(frame=0, mode="unknown" if sim.polls <= n else "battle", map_group=0, map_num=0, x=0, y=0)
+        sim.read = read
+        r = ex(sim).advance_dialog()
+        assert r["reason"] == reason and sim.presses == ["A"], r
+        if reason == "battle":
+            assert "new_game" not in (r.get("hint") or "")      # mcp_server._with_battle_hint adds battle_turn
+        else:       # bounded: a real unknown scene after text still ends with the look hint
+            assert "new_game" in r["hint"] and sim.polls < 100
+
+
 def test_interact_no_dialogue():
     sim = Sim([])
     r = ex(sim).interact()

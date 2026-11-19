@@ -99,8 +99,10 @@ def test_missing_personality(tmp_path):
 
 
 def test_cast_out_of_step(tmp_path):
-    g = run(tmp_path, good(), state={"party": [{"species": 255, "nickname": "Hot", "hp": 10}], "last_event_id": "e000008"})
+    g = run(tmp_path, good(), state={"party": [{"species": 77, "nickname": "Stray", "hp": 10}], "last_event_id": "e000008"})
     assert kinds(g) == ["cast_out_of_step"]
+    # Hot died: still carried in the party (with HP after a white-out's revive) it is the dead member, not a stranger
+    assert run(tmp_path, good(), state={"party": [{"species": 255, "nickname": "Hot", "hp": 10}]}) == []
 
 
 def test_cli_exit_codes(tmp_path, monkeypatch, capsys):
