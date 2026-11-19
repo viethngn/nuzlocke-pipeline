@@ -146,3 +146,9 @@ def test_get_state_battle_block(monkeypatch):
     assert b["you"]["hp"] == "18/20"
     assert "prompt_kind" not in b
     f.cur = "a"
+
+
+def test_orders_form_documented():
+    doc = mcp_server.battle_turn.__doc__
+    for word in ("orders", "needs_target", "held", "position", "refused", "empty", "foe_left", "ally"):
+        assert word in doc, word
