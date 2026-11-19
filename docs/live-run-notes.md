@@ -305,3 +305,25 @@ said it was not needed). 75 closed by ruling. 1708 tests pass. Open: 59 (double 
     have changed some of them. Replace with the ROM's ability descriptions once extracted.
 77. `[check]` How the calc handles Seaglass-only moves, species and abilities is unchecked; the only calc failure
     ever logged was zero damage.
+
+## Double battles build (D-152, D-154), 2026-11-20
+Tasks 1 to 14 of `docs/superpowers/plans/2026-11-20-double-battles.md` are merged on `live-fixes` (1890 tests pass;
+one unrelated failure, item 78). tides-04 is paused at the Twins and untouched; the `nuz` server still runs the old
+code.
+
+78. `[env]` `tests/test_wiki_layout.py::test_wikirc_loads_with_plugin_config` fails since 03:51 on 2026-11-20: it
+    loads `config.py` from the user's other project `berlioz-claude-code-skill`, which no longer has
+    `nano_banana_key`. Not caused by this repo.
+79. `[limit]` An Encored Pokémon cannot be ordered to fight in a double battle: the game skips its move menu, the
+    driver reports the order as possibly held and backs out. Encore, Disable, Taunt and Torment are not read from
+    RAM (the game's refusal text stops the tool).
+80. `[limit]` Spread moves are refused (`not_discovered`) until the show-targets screen has been seen once by the
+    discovery step, which needs a party Pokémon that knows such a move.
+81. `[limit]` Expanding Force by a grounded user is refused in doubles (terrain is not read there).
+
+**Live task (Task 15), to run on a test copy of the Twins battle with the user at the desktop:** discovery step
+`battle_doubles`; frame waits measured (each cap set to twice the largest of three runs; the 120-frame poll after a
+move commit checked); the picker's direction and start; what B does on the right battler's menu with a left item
+order; a refused move; a switch order; an item order; a forced replacement; hits and faints in the log against HP
+changes; `check-log` on the test run. Then Task 16 lifts the wall and tides-04 resumes from its own stop state
+(D-153).
