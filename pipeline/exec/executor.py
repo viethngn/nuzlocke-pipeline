@@ -185,9 +185,10 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         return {"trainer": " ".join(x for x in (t.get("class_name"), t.get("name")) if x),
                 "team": [f"{m['species_name']} Lv{m['level']}" for m in t.get("party", [])]}
 
-    def _watchers(self, s: GameState, world: World) -> list[dict]:
-        """Unbeaten trainers on this map with the tiles they see. Unknown (no flags, no ROM) counts as unbeaten."""
-        live = {o.local_id: o for o in s.objects if not o.is_follower}
+    def _watchers(self, s: GameState, world: World, objects=None) -> list[dict]:
+        """Unbeaten trainers on `world`'s map with the tiles they see. Unknown (no flags, no ROM) counts as unbeaten.
+        `objects`: the map's live objects (default the player's map; [] for a map ahead: templates only)."""
+        live = {o.local_id: o for o in (s.objects if objects is None else objects) if not o.is_follower}
         out = []
         for t in world.map.objects:
             if not t.trainer_type or not t.trainer_range:

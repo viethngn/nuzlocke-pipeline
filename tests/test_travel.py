@@ -359,3 +359,38 @@ def test_no_path_from_a_map_with_no_graph_exit_says_so():
     assert r["status"] == "failed" and r["reason"] == "no_path" and sim.walks == []
     assert "no exit in the world graph" in r["hint"] and "get_state(detail=True)" in r["hint"]
     assert "(4, 1)" in r["hint"]
+
+
+def flat_world(w, h, warps=(), connections=()):
+    from pipeline.world.mapdata import MapData, Warp
+    from pipeline.world.world import World
+    md = MapData(0, w, h, bytes(1024), bytes(1024), warps=[Warp(x, y, 0, i, g, n) for x, y, i, g, n in warps],
+                 connections=[NS(direction=d, offset=0, group=g, num=n) for d, g, n in connections])
+    return World(0, 0, w, h, [0] * ((w + 15) * (h + 14)), md, {d for d, _, _ in connections})
+
+
+def test_routes_count_steps_and_the_trainers_whose_sight_each_way_crosses():
+    """tides-03: on Route 102 near Oldale the graph called Petalburg's Center (west, past the trainers) as near as
+    Oldale's; in steps the east one is nearer, so the choice needs real steps and the sight lines on each way."""
+    route = flat_world(10, 5, connections=[("west", 1, 1), ("east", 1, 2)])
+    worlds = {"1.1": flat_world(5, 5, warps=[(2, 2, 0, 1, 3)]), "1.2": flat_world(5, 5, warps=[(2, 2, 0, 1, 4)]),
+              "1.3": flat_world(3, 3, warps=[(1, 2, 0, 1, 1)]), "1.4": flat_world(3, 3, warps=[(1, 2, 0, 1, 2)])}
+    g = Graph(nodes=[node(k, 0) for k in ("1.0", "1.1", "1.2", "1.3", "1.4")],
+              edges=[edge("1.0:0", "1.1:0", "connection", at=(0, 2)), edge("1.0:0", "1.2:0", "connection", at=(9, 2)),
+                     edge("1.1:0", "1.3:0", "warp", at=(2, 2)), edge("1.2:0", "1.4:0", "warp", at=(2, 2))])
+    sim = Sim(pos=(7, 2), key="1.0")
+    sim._travel_nav = Nav(g)
+    sim.world = route
+    sim._regions = lambda key: ({(7, 2): 0}, lambda i: f"{key}:{i}")
+    sim._map_world = lambda key: worlds[key]
+    rick = {"trainer": "Bug Catcher Rick", "at": [8, 0], "team": ["Wurmple Lv4"]}
+    sights = {id(route): [{"tiles": {(8, y) for y in range(5)}, **rick}]}
+    sim._watchers = lambda s, w, objects=None: sights.get(id(w), [])
+    r = {x["map"]: x for x in sim._routes(["1.3", "1.4"], sim.s)}
+    assert r["1.4"]["steps"] == 2 + 1 + 2 and r["1.4"]["trainers_on_path"] == [{**rick, "map": "1.0"}]
+    assert r["1.3"]["steps"] == 7 + 1 + 2 and r["1.3"]["trainers_on_path"] == []
+    # a trainer on a map ahead (from the ROM templates, no live objects) counts too
+    sights[id(worlds["1.1"])] = [{"tiles": {(3, y) for y in range(5)}, "trainer": "Youngster Calvin", "at": [3, 0]}]
+    r = {x["map"]: x for x in sim._routes(["1.3", "1.4"], sim.s)}
+    assert [t["trainer"] for t in r["1.3"]["trainers_on_path"]] == ["Youngster Calvin"]
+    assert r["1.3"]["trainers_on_path"][0]["map"] == "1.1"

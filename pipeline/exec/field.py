@@ -20,6 +20,7 @@ SURFING_FLAG = 1 << 3                       # PLAYER_AVATAR_FLAG_SURFING (gPlaye
 HEAL_PROMPT = re.compile(r"\brest\b|\brestore\b|\bheal\b", re.I)
 TILE_CANDIDATES = 12
 PACE_STEPS = 20
+HEAL_EFFECTS = {"heal_hp", "heal_percent", "heal_full", "cure"}     # items.json effects: potions and status cures
 
 
 def party_hp(state) -> list[dict]:
@@ -184,13 +185,16 @@ class FieldMixin:
                 gate = next((f"{e['gate']} at {tuple(e['at'])}" for n, i in ids.items() if i in seen
                              for e in out.get(n, ()) if ids.get(e["to"]) == label.get(nearest)), None)
                 return (nearest, gate)
+        # out of unbeaten trainers' sight first: a tile they see comes only when no other pair is found
+        sight = set().union(*(w["tiles"] for w in self._watchers(s, world))) if hasattr(self, "_watchers") else set()
+        cands = [t for t in cands if t not in sight] + [t for t in cands if t in sight]
         for a in cands[:TILE_CANDIDATES]:
             if a != here and plan_path(world, here, s.elevation, a, s.objects, avoid_grass=False, swim=swim) is None:
                 continue
             best = None
             for dx, dy, _ in _DIRS.values():
                 b = (a[0] + dx, a[1] + dy)
-                if not world.on_map(*b):
+                if not world.on_map(*b) or (b in sight and a not in sight):
                     continue
                 p = plan_path(world, a, s.elevation, b, s.objects, avoid_grass=False, swim=swim)
                 if p is None or len(p) != 1:
@@ -208,10 +212,23 @@ class FieldMixin:
         s = self._state()
         before = party_hp(s)
         steps = 0
+        center: dict = {}
+        items = self._heal_items_line(s)
 
         def res(status, reason, st=None, hint=None, **extra):
-            out = goal_result(status, goal, reason, steps, st or s, hint)
-            out["party_hp"] = {"before": before, "after": party_hp(st or s)}
+            st = st or s
+            if status == "done":
+                out = goal_result(status, goal, reason, steps, st, hint)
+                out["party_hp"] = {"before": before, "after": party_hp(st)}
+            else:                               # no heal happened: only the HP as it is now
+                hurt = ", ".join(f"{m['nickname'] or m['species']} {m['hp']}/{m['max_hp']}"
+                                 for m in party_hp(st) if m["hp"] < m["max_hp"])
+                note = "no heal happened" + (f", the party is still hurt: {hurt}" if hurt else "")
+                out = goal_result(status, goal, reason, steps, st, "; ".join(x for x in (hint, note, items) if x))
+                out["party_hp"] = {"now": party_hp(st)}
+                out["healed"] = False
+            if center:
+                out["center"] = center
             out.update(extra)
             return out
 
@@ -223,7 +240,30 @@ class FieldMixin:
             return res("failed", "no_places", hint="extracted/places.json has no Pokémon Center (run nuz extract --only places)")
         key = f"{s.map_group}.{s.map_num}"
         if key not in centers:
-            t = self.travel_to("pokemon_center", fight_trainers=fight_trainers)
+            target = "pokemon_center"
+            routes = self._routes(list(centers), s) if hasattr(self, "_routes") else []
+            if routes:
+                # fewest trainers whose sight the way crosses (none if any way is safe), then fewest steps
+                pick = min(routes, key=lambda r: (len(r["trainers_on_path"]), r["steps"]))
+                near = min(routes, key=lambda r: r["steps"])
+                seen = "; ".join(f"{t['trainer']}" + (f" ({', '.join(t['team'])})" if t.get("team") else "")
+                                 + f" at {tuple(t['at'])} on map {t['map']}" for t in pick["trainers_on_path"])
+                if pick["trainers_on_path"]:
+                    why = "every way to a Pokémon Center crosses an unbeaten trainer's sight; this one crosses the fewest"
+                elif near is not pick:
+                    why = (f"{centers[near['map']].get('town')} is nearer ({near['steps']} steps) but its way crosses the "
+                           f"sight of {', '.join(t['trainer'] for t in near['trainers_on_path'])}; this is the nearest safe one")
+                else:
+                    why = "the nearest in steps; no unbeaten trainer sees the way"
+                center.update(town=centers[pick["map"]].get("town"), map=pick["map"], steps=pick["steps"],
+                              trainers_on_path=pick["trainers_on_path"], why=why)
+                if pick["trainers_on_path"] and not fight_trainers:
+                    return res("interrupted", "trainer_ahead", hint=(
+                        f"every way to a Pokémon Center crosses an unbeaten trainer's sight; the best, {center['town']} "
+                        f"({pick['steps']} steps), passes {seen}. Nothing was pressed: heal here with use_item, or call "
+                        "heal_at_center(fight_trainers=True) to go anyway"))
+                target = [int(v) for v in pick["map"].split(".")]
+            t = self.travel_to(target, fight_trainers=fight_trainers)
             steps += t.get("steps", 0)
             if t["status"] != "done":
                 return res(t["status"], t["reason"], self._state(), t.get("hint"), legs=t.get("legs"),
@@ -283,6 +323,24 @@ class FieldMixin:
             return res("done", "healed_unverified", st,
                        "the nurse dialogue ended but some party slots could not be read, so the heal is not confirmed")
         return res("done", "healed", st, a.get("hint"), healed=True)
+
+    def _heal_items_line(self, s) -> str | None:
+        """One line for a hurt party (a member under half HP or with a status) on the healing items in the bag."""
+        hurt = [(i, m) for i, m in enumerate(s.party or []) if hasattr(m, "hp") and m.hp > 0
+                and not getattr(m, "is_egg", False) and (m.hp * 2 < m.max_hp or getattr(m, "status", 0))]
+        if not hurt:
+            return None
+        try:
+            table = self._item_table()
+            rows = [r for v in self._read_bag().values() if isinstance(v, list) for r in v]
+        except Exception:  # noqa: BLE001 - no bag reader: no advice
+            return None
+        meds = [f"{r['name']} x{r['qty']}" for r in rows if HEAL_EFFECTS & set((table.get(r["id"]) or {}).get("effect") or {})]
+        if not meds:
+            return None
+        who = ", ".join(f"{getattr(m, 'nickname', '') or m.species} (slot {i + 1}) {m.hp}/{m.max_hp}" for i, m in hurt)
+        return (f"hurt: {who}; the bag has {', '.join(meds)}: use_item(item, slot) heals right here in the field, "
+                "with no walk past trainers")
 
     def _nurse_spot(self, world, s, nurse) -> tuple[tuple[int, int], str] | None:
         """(tile to stand on, direction to face the nurse): the tile on the player's side of the counter
