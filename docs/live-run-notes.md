@@ -193,3 +193,39 @@ Items 40, 41, 42, 43, 45, 46, 47 are fixed in code (1613 tests pass). 44 is expe
 5. `help("rules")` and the server instructions carry the rules briefing.
 6. `travel_to("<town>")` from inside a building walks outside.
 7. An evolution scene (still never seen live).
+
+## Run tides-04, stretch 1 (Opus player, server on `live-fixes` 6846051)
+Truck to Route 102. Starter Mudkip (Bowline), Zigzagoon (Driftwood) on Route 101, Wingull (Spindrift) on Route 103,
+May beaten. Spindrift died on Route 102 and the area was spent (the player ran). The player stopped there.
+
+Live checks from the list above: 1 passed (39 turns, no `menu_desync`); 5 passed (`help("rules")` carries the
+briefing; see item 55); 4 passed in part (`heal_at_center` from Littleroot and Route 101 chose Oldale). 2, 3, 6 and 7
+did not come up. The D-143 gift guard held: the old save's party on the title screen was not logged.
+
+50. `[player]` **Spindrift's death was a type mistake by the player.** It switched a Lv 2 Wingull (9/14) into
+    Bellsprout's Vine Whip believing Water/Flying takes Grass at 1/4. It takes it at 1x (Water 2x, Flying 1/2), with
+    Adaptability STAB on top. The log's `effectiveness: normal` is right; the player's report blamed the tool.
+51. `[rough]` **Nothing shows what the foe does to a benched Pokémon before a switch.** `battle_preview` covers only
+    the active one. The calc had every number needed to show "Vine Whip kills Spindrift" (item 50).
+52. `[bug]` **`heal_at_center` reports a wild battle as `interrupted/script_lock`, mode `unknown`** (e000219, e000235,
+    e000321, e000347; Route 101 grass). `find_encounter` reports the same thing as a battle.
+53. `[rough]` **A heal walk took Route 101's one encounter without a word.** The only way from Littleroot to Oldale
+    crosses grass; with balls received and the area unused, the walk started the counted encounter with the lead at
+    10/26. `find_encounter` would have stopped with `encounter_at_risk`; the walking tools say nothing.
+54. `[rough]` **`battle_preview` shows catch odds on an encounter `catch` will refuse** (`area_used`, Sentret e000346).
+55. `[rough]` **The server instructions name the run the server started on** (`tides-03`) after the session moved to
+    `tides-04`; `help("rules")` is right.
+56. `[rough]` **`boss_info("May")` lists 16 teams** and does not say which one matches the player's starter.
+57. `[rough]` **`step_budget` as a reason mid-dialogue** (`interact` e000093 after 28 steps, `advance_dialog` e000152
+    after 33 of 200): both went on fine on the next call, but the reason reads like a limit was hit.
+58. `[check]` `area_info` hidden slots show `chance: 0.0`, `odds_new: null`; DexNav is now on. Not looked into.
+
+### After tides-04 stretch 1: fixed on `live-fixes`, waiting for a reconnect (D-147)
+Items 51–56 are fixed in code (1626 tests pass). Item 52 turned out wider than noted: `walk_to` and `travel_to` had
+the same fault. 57 and 58 are open. Game state left by the player: Route 102 (39,6), Bowline 14/26, Driftwood 14/14,
+Spindrift dead and not yet buried, 8 Poké Balls, 5 Potions.
+
+**To check live after the reconnect:** `switch_ins` in a real preview (real party fields into the calc); a walk that
+meets a wild battle returns `interrupted/battle`; a walk toward unused grass with a hurt lead stops with
+`encounter_at_risk`; `boss_info("May")` returns 6 entries; and the three still open from the earlier list (item in
+battle, walk past a trainer, evolution).
