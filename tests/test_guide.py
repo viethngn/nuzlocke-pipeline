@@ -22,7 +22,7 @@ def test_guide_covers_every_tool():
 
 
 def test_instructions_wired_into_server():
-    # the rules briefing is the run of server start (tests may switch the session since); the rest is fixed
+    # the rules briefing is the rules as of server start (tests may switch the session since); the rest is fixed
     tail = lambda s: s[s.index("\nTools by group"):]  # noqa: E731
     assert tail(mcp_server.mcp.instructions) == tail(guide.instructions())
     assert "How this Nuzlocke run works" in mcp_server.mcp.instructions
@@ -130,6 +130,16 @@ def test_briefing_reads_the_active_run(monkeypatch, tmp_path):
     out = mcp_server.help("rules")
     assert "run rom/r1" in out["briefing"][0] and any("Naming theme: Storms" in x for x in out["briefing"])
     assert "Naming theme: Storms" in guide.instructions()
+
+
+def test_instructions_do_not_name_the_run_as_current(monkeypatch, tmp_path):
+    # the instructions are fixed at the handshake; the session may switch runs since (live-run note 55)
+    from pipeline.run import context
+    (tmp_path / "rules.yaml").write_text("")
+    monkeypatch.setattr(context, "active_run", lambda: context.RunRef("rom", "tides-03", tmp_path))
+    text = guide.instructions()
+    assert "tides-03" not in text and "rom/" not in text
+    assert "as of server start" in text and 'help("rules") is always current' in text
 
 
 def test_instructions_point_to_help_rules():
