@@ -412,7 +412,7 @@ def interact(direction: str | None = None, reason: str | None = None) -> dict:
 
 @mcp.tool()
 def advance_dialog() -> dict:
-    """[act] Press A through the open dialogue until it closes or a choice prompt opens. Returns {status, reason, ...} with the text seen."""
+    """[act] Press A through the open dialogue until it closes or a choice prompt opens; stops (step_budget) after 20 presses with no new text. Returns {status, reason, ...} with the text seen."""
     return _play("advance_dialog", {}, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].advance_dialog())))
 
 

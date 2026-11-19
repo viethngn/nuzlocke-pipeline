@@ -12,6 +12,9 @@ from pipeline.state.reader import GameState, read_state
 OVER = 0x08001001
 LOCK, MENU, TEXT, WIN = 0x03000F2C, 0x02000800, 0x02000A00, 0x02000200
 SB1, SB2 = 0x02005000, 0x02006000
+BOX = 0x02008000                    # window 0's pixel buffer (27x4 tiles, 4bpp)
+BOX_BYTES = 27 * 4 * 32
+GLYPHS = b"\x11" * 40 + b"\x21\x32" + b"\x11" * (BOX_BYTES - 42)   # dark-gray and shadow pixels on white
 
 
 def sym(a, n=4):
@@ -32,7 +35,7 @@ def profile():
 
 
 class Mem:
-    def __init__(self, lock=0, cursor=1, wid=3, bg=0, text="Hi there", cb2=OVER):
+    def __init__(self, lock=0, cursor=1, wid=3, bg=0, text="Hi there", cb2=OVER, box=GLYPHS):
         m = self.mem = {}
         m[0x03000000] = struct.pack("<I", SB1)
         m[0x03000004] = struct.pack("<I", SB2)
@@ -47,6 +50,9 @@ class Mem:
         m[TEXT] = encode_text(text).ljust(0x100, b"\xff")
         wins = bytearray(b"\xff" * 12 * 32)
         wins[wid * 12] = bg if bg != 0 else 0xFF
+        if box is not None:      # the field message box: window 0 on bg 0, its pixels at BOX
+            wins[0:12] = bytes([0, 2, 15, 27, 4, 15, 1, 0]) + struct.pack("<I", BOX)
+            m[BOX] = box
         m[WIN] = bytes(wins)
         self.trips = 0
 
@@ -72,6 +78,16 @@ def test_mode_dialogue_when_locked():
     assert st.mode == "dialogue" and st.text == "Hello\nthere" and not st.prompt_open
     assert m.trips == 2
     assert st.summary()["text"] == "Hello\nthere"
+
+
+def test_closed_box_text_is_stale():
+    """The nurse's "We hope to see you again!" stayed in gStringVar4 while a trainer walked up (tides-01 e000442):
+    once the box is closed (window 0 cleared to PIXEL_FILL(1), or freshly zeroed after a battle) no text is current."""
+    for box in (b"\x11" * BOX_BYTES, bytes(BOX_BYTES)):
+        st = read_state(Mem(lock=1, text="We hope to see you again!", box=box), profile())
+        assert st.mode == "dialogue" and st.text == ""
+        assert st.summary()["text"] == ""
+    assert read_state(Mem(lock=1, text="Berlioz used the\nPoké Ball.", box=None), profile()).text == ""
 
 
 def test_mode_overworld_unlocked_and_prompt_flag():
@@ -150,6 +166,22 @@ def test_advance_stops_at_prompt_without_pressing_a():
 def test_advance_budget():
     r = ex(Sim(["x"] * 10)).advance_dialog(max_presses=3)
     assert r["reason"] == "step_budget"
+
+
+def test_advance_runs_through_long_story_scene():
+    """Mom's scene (tides-01 e000361..e000368) took 47 presses: a scene whose text keeps changing is not cut at 40."""
+    pages = [f"page {i // 2}" for i in range(60)]          # two presses per message, 30 messages
+    sim = Sim(pages)
+    r = ex(sim).advance_dialog()
+    assert r["status"] == "done" and len(sim.presses) == 60
+
+
+def test_advance_stops_when_text_stops_changing():
+    """No new text for STALL_PRESSES presses (a screen A does not close): stop instead of pressing on."""
+    from pipeline.exec.dialogue import STALL_PRESSES
+    sim = Sim(["same"] * 100)
+    r = ex(sim).advance_dialog()
+    assert r["reason"] == "step_budget" and len(sim.presses) == STALL_PRESSES
 
 
 def test_choose_moves_cursor_then_a():
