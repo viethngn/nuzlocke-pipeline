@@ -44,8 +44,10 @@ for each address. Run rules live in `runs/<run-id>/rules.yaml` and are per run.
 ## MCP server
 
 `.mcp.json` registers the `nuz` server (`python -m pipeline.mcp_server`, `NUZ_ROM_ID` selects
-the ROM profile). Basic tools: `get_state(detail=False)` (mode, map, position, party, enemy) and
-`press_buttons(seq)` (raw keys, returns the new state). It refuses to run if the loaded ROM's
+the ROM profile). Basic tools: `get_state(detail=False)` (mode, map, position, party, enemy; the open start
+menu reads as `mode: "menu"`, `menu: "start"`), `look()` (the current screen as an image, not recorded) and
+`press_buttons(seq)` (raw keys, returns the new state). `screenshot(note)` logs a `screenshot` event for the
+comic writer and also returns the image. It refuses to run if the loaded ROM's
 fingerprint doesn't match the profile.
 
 Goal tools (each returns `{status, reason, ...}`):

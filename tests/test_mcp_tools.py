@@ -94,3 +94,51 @@ def test_get_state_result_serialises(monkeypatch, mode, detail):
     out = _wire("get_state", {"detail": detail})
     assert out["mode"] == mode and "flags" not in out
     assert ("objects" in out) == detail
+
+PNG = b"\x89PNG\r\n\x1a\nfake"
+
+
+def test_look_returns_the_screen_and_records_nothing(monkeypatch):
+    from types import SimpleNamespace as NS
+    seen = []
+
+    def shot(path):
+        seen.append(path)
+        path.write_bytes(PNG)
+        return path
+
+    monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (NS(screenshot=shot), None, None))
+    monkeypatch.setattr(mcp_server, "_recorder", lambda: pytest.fail("look must not touch the run log"))
+    out = mcp_server.look()
+    assert isinstance(out, mcp_server.Image) and out.data == PNG
+    assert not seen[0].exists()       # the temp file is gone
+
+
+def test_screenshot_returns_the_image_with_the_event(monkeypatch, tmp_path):
+    from types import SimpleNamespace as NS
+    (tmp_path / "shots").mkdir()
+    (tmp_path / "shots" / "e000001.png").write_bytes(PNG)
+    rec = NS(run=NS(dir=tmp_path), screenshot=lambda note: {"status": "done", "event_id": "e000001", "shot": "shots/e000001.png"})
+    monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, None, None))
+    monkeypatch.setattr(mcp_server, "_recorder", lambda: rec)
+    out, img = mcp_server.screenshot("door")
+    assert out["event_id"] == "e000001" and img.data == PNG
+    rec.screenshot = lambda note: {"status": "failed", "reason": "no_run"}
+    assert mcp_server.screenshot("")["reason"] == "no_run"
+
+
+@pytest.mark.parametrize("detail", [False, True])
+def test_get_state_start_menu_is_a_menu_not_dialogue(monkeypatch, detail):
+    from types import SimpleNamespace as NS
+    from pipeline.state.reader import GameState
+    st = GameState(frame=1, mode="dialogue", map_group=0, map_num=1, x=2, y=3, party=[], text="2:36", prompt_open=True)
+    ex = NS(menus=NS(screen=lambda: "start_menu"), world_cache=NS(get=lambda *a: None), rom=None)
+    monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, None, ex))
+    monkeypatch.setattr(mcp_server, "read_state", lambda c, p: st)
+    monkeypatch.setattr(mcp_server, "exits", lambda w: [])
+    monkeypatch.setattr(mcp_server, "nearest_tiles", lambda *a: [])
+    out = mcp_server.get_state(detail)
+    assert out["mode"] == "menu" and out["menu"] == "start"
+    assert "prompt_open" not in out and "text" not in out
+    ex.menus.screen = lambda: "dialogue"
+    assert mcp_server.get_state(detail)["mode"] == "dialogue"

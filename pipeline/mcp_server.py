@@ -6,10 +6,13 @@ import atexit
 import dataclasses
 import os
 
+import tempfile
+from pathlib import Path
+
 try:
-    from mcp.server.fastmcp import FastMCP
+    from mcp.server.fastmcp import FastMCP, Image
 except ImportError:  # mcp 2.x renamed FastMCP to MCPServer
-    from mcp.server.mcpserver import MCPServer as FastMCP
+    from mcp.server.mcpserver import Image, MCPServer as FastMCP
 
 from pipeline.guide import help_info, instructions
 from pipeline.emu.client import BridgeError, BridgeTimeout, EmuClient, KeyPress
@@ -153,9 +156,24 @@ def _add_battle_block(ex, out: dict) -> None:
         out["battle"] = block
 
 
+def _start_menu(ex, out: dict) -> dict:
+    """The start menu locks the field like a text box (its clock window reads as `text`): name it as a menu."""
+    if out.get("mode") != "dialogue":
+        return out
+    try:
+        if ex.menus.screen() != "start_menu":
+            return out
+    except Exception:  # noqa: BLE001 - menus not discovered or unreadable: keep the plain dialogue read
+        return out
+    for k in ("text", "prompt_open", "cursor"):
+        out.pop(k, None)
+    out.update(mode="menu", menu="start")
+    return out
+
+
 @mcp.tool()
 def get_state(detail: bool = False) -> dict:
-    """[look] Current game state: mode, map, position, party. In a battle it also has `battle`: {phase, you: {name, hp, status}, foe: {...}, prompt_kind (when a yes/no prompt is open)}. detail=True adds objects, on-screen text,
+    """[look] Current game state: mode, map, position, party. With the start menu open, mode is `menu` and `menu` is `start`. In a battle it also has `battle`: {phase, you: {name, hp, status}, foe: {...}, prompt_kind (when a yes/no prompt is open)}. detail=True adds objects, on-screen text,
     the map's exits (warps and connections) and the nearest walkable tall-grass tiles."""
 
     def run():
@@ -165,7 +183,7 @@ def get_state(detail: bool = False) -> dict:
             out = st.summary()
             if st.mode == "battle":
                 _add_battle_block(ex, out)
-            return out
+            return _start_menu(ex, out)
         out = dataclasses.asdict(st)
         del out["flags"]   # raw SaveBlock1 bytes: not JSON, and no use to the player (badges are decoded already)
         if st.mode == "battle":
@@ -174,7 +192,7 @@ def get_state(detail: bool = False) -> dict:
             world = ex.world_cache.get(c, p, ex.rom, st)
             out["exits"] = exits(world)
             out["tall_grass"] = nearest_tiles(world, (st.x, st.y), is_tall_grass)
-        return out
+        return _start_menu(ex, out)
 
     return _guard(run)
 
@@ -561,12 +579,29 @@ def item_info(name: str) -> dict:
 
 
 @mcp.tool()
-def screenshot(note: str = "") -> dict:
-    """[look] Save a screenshot of the game screen into the run log (a `screenshot` event with an optional `note`) for the comic writer. Presses nothing. Needs an active run."""
+def look():
+    """[look] See the game screen now: returns the current 240x160 screen as an image. Presses nothing. Read-only, not recorded (no event, no file in the run); call it before any `press_buttons`."""
+
+    def run():
+        c, _, _ = _get_ctx()
+        with tempfile.TemporaryDirectory() as d:   # the bridge only writes shots to a path
+            p = c.screenshot(Path(d) / "screen.png")
+            return Image(data=Path(p).read_bytes(), format="png")
+
+    return _guard(run)
+
+
+@mcp.tool()
+def screenshot(note: str = ""):
+    """[look] Save a screenshot of the game screen into the run log (a `screenshot` event with an optional `note`) for the comic writer, and return it as an image too. To just look, use `look`. Presses nothing. Needs an active run."""
 
     def run():
         _get_ctx()
-        return _recorder().screenshot(note)
+        rec = _recorder()
+        out = rec.screenshot(note)
+        if not out.get("shot"):
+            return out
+        return [out, Image(data=(rec.run.dir / out["shot"]).read_bytes(), format="png")]
 
     return _guard(run)
 
