@@ -21,6 +21,7 @@ HURT_RE = re.compile(r"^(.+?) (?:was|is) (?:hurt|damaged) by (.+?)[!.]|^(.+?) is
                      r"|^(.+?) is hit with recoil")
 SAPPED_RE = re.compile(r"^(.+?)'s health is sapped by ")
 MULTI_RE = re.compile(r"hit (\d+) time", re.I)
+ITEM_USERS = ("You", "WALLY")      # "You used X!" / "WALLY used X!": a bag item or ball, not a move (battle_message.c)
 ITEMS = ("life orb", "rocky helmet", "sticky barb", "black sludge", "jaboca", "rowap")
 
 
@@ -97,6 +98,10 @@ class HitTracker:
         elif (m := MOVE_RE.match(s)) and " to get pumped" not in low and "instructed" not in low:
             self._close()
             side = side_of(m.group(1), snap)
+            # shortcut: only the player's and Wally's item texts are known; a trainer's "<CLASS> <NAME> used X!"
+            # still logs an unknown-side hit, upgrade when the opposing trainer's name reaches the tracker
+            if side == "unknown" and m.group(1) in ITEM_USERS:
+                return
             self._begin(snap, s, side=side, attacker=m.group(1), move=m.group(2).strip(), source="move",
                         tside=_other(side), unknown=[] if side != "unknown" else ["side"])
         elif (r := self._residual(s)):
