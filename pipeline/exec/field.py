@@ -7,6 +7,7 @@ to her and answers the yes/no only when its text is the heal question. Neither p
 """
 from __future__ import annotations
 
+import dataclasses
 import re
 
 from pipeline.exec.navigator import _DIRS, OPP, plan_path
@@ -90,12 +91,13 @@ class FieldMixin(StatusMixin):
         pair = self._pace_pair(world, s, kinds, swim)
         if not isinstance(pair, list):
             what = "surfable water" if swim else "tall grass or cave encounter tiles"
+            near = self._encounter_elsewhere(s, m)
             if pair is None:
-                return res("failed", "no_encounter_tiles", hint=f"no {what} on this map by tile behaviour")
+                return res("failed", "no_encounter_tiles", hint=f"no {what} on this map by tile behaviour" + near)
             return res("failed", "no_reachable_encounter_tiles",
                        hint=f"this map has {what}, but the nearest, {pair[0]}, can not be reached on foot from here"
                             + (f" (the way is closed by {pair[1]})" if pair[1] else "")
-                            + "; try another area")
+                            + (near or "; try another area"))
         legs = 0
         while True:
             if steps >= max_steps:
@@ -114,6 +116,35 @@ class FieldMixin(StatusMixin):
                 continue
             if r["status"] != "done":
                 return res(r["status"], r["reason"], st, r.get("hint"), legs=legs)
+
+    def _encounter_elsewhere(self, s, method: str) -> str:
+        """"; the nearest map with <method> encounters is ..." from the extracted areas (by_map) and the world graph
+        (_routes, nothing walked), plus whether its area is still unused when encounter_check can tell; "" when no
+        other map with them can be reached."""
+        here = f"{s.map_group}.{s.map_num}"
+        try:
+            nav = self._nav()
+            area_of = {k: a for a in (getattr(nav, "areas", None) or {}).values()
+                       for k, tabs in (a.get("by_map") or {}).items() if method in tabs and k != here}
+            routes = self._routes(set(area_of), s) if area_of and hasattr(self, "_routes") else []
+        except Exception:  # noqa: BLE001 - a missing extract or graph leaves today's hint
+            return ""
+        if not routes:
+            return ""
+        best = min(routes, key=lambda r: r["steps"])
+        k, area = best["map"], area_of[best["map"]]
+        name = area.get("name") or k
+        target = name if k in (nav.resolve(name).get("maps") or ()) else k    # the area name may mean another map
+        g, n = map(int, k.split("."))
+        try:
+            check = getattr(self, "encounter_check", None)
+            # confirm=True: only "unused" (or None for used / not counted yet), not this party's at-risk warning
+            unused = check(dataclasses.replace(s, map_group=g, map_num=n), True) if check else None
+        except Exception:  # noqa: BLE001 - an unreadable check only drops the clause
+            unused = None
+        return (f"; the nearest map with {method} encounters is {name} (map {k}, about {best['steps']} steps): "
+                f'travel_to("{target}") there, then call find_encounter again'
+                + (f"; {name}'s encounter is still unused" if unused else ""))
 
     def _find_rod(self, m: str, max_casts: int, goal: dict, res) -> dict:
         """Loop `fish` until a battle, a stop that is not a plain no-bite, or max_casts casts."""

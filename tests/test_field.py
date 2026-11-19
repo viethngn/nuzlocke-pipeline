@@ -125,6 +125,54 @@ def test_land_without_encounter_tiles_fails():
     assert r["status"] == "failed" and r["reason"] == "no_encounter_tiles"
 
 
+TOWN = {"id": "town", "name": "Town", "maps": ["0.0", "0.7"], "by_map": {"0.0": {"land": {"slots": []}}}}
+
+
+def _building_sim(routes, check=None):
+    """Inside a house (map 0.7, no grass) of Town, whose outdoor map 0.0 has land encounters."""
+    sim = Sim(make_world(), key="0.7")
+    sim._nav = lambda: NS(places=PLACES, areas={"town": TOWN}, map_names={"0.0": "TOWN"},
+                          resolve=lambda t: {"maps": {"0.0"}} if t == "Town" else {"error": "unknown"})
+    sim.route_calls = []
+
+    def routes_fn(keys, s):
+        sim.route_calls.append(sorted(keys))
+        return routes
+    sim._routes = routes_fn
+    if check is not None:
+        sim.encounter_check = check
+    return sim
+
+
+def test_no_encounter_tiles_in_a_building_names_the_towns_grass_and_travel_to():
+    seen = []
+
+    def check(state, confirm):
+        seen.append((f"{state.map_group}.{state.map_num}", confirm))
+        return "Town's encounter is still unused: a wild battle in this grass will count as its one chance"
+    sim = _building_sim([{"map": "0.0", "steps": 6, "trainers_on_path": []}], check)
+    r = sim.find_encounter("land")
+    assert r["status"] == "failed" and r["reason"] == "no_encounter_tiles"
+    assert sim.route_calls == [["0.0"]] and sim.walks == [] and sim.travels == []
+    assert 'travel_to("Town")' in r["hint"] and "Town" in r["hint"] and "6 steps" in r["hint"]
+    assert "still unused" in r["hint"]
+    assert seen == [("0.0", True)] and (sim.s.map_group, sim.s.map_num) == (0, 7)   # the player's state untouched
+
+
+def test_no_encounter_tiles_used_area_leaves_out_the_unused_clause():
+    sim = _building_sim([{"map": "0.0", "steps": 6, "trainers_on_path": []}], lambda state, confirm: None)
+    r = sim.find_encounter("land")
+    assert 'travel_to("Town")' in r["hint"] and "unused" not in r["hint"]
+
+
+def test_no_encounter_tiles_without_a_reachable_encounter_map_keeps_the_hint():
+    r = _building_sim([]).find_encounter("land")          # the graph finds no way to one
+    assert r["status"] == "failed" and r["reason"] == "no_encounter_tiles"
+    assert r["hint"] == "no tall grass or cave encounter tiles on this map by tile behaviour"
+    r = Sim(make_world()).find_encounter("land")          # no world graph at all
+    assert r["hint"] == "no tall grass or cave encounter tiles on this map by tile behaviour"
+
+
 def _graph_sim(edges, flags=b""):
     """GRASS world whose grass (region 1) is cut off from the player's region 0 in the world graph."""
     sim = Sim(make_world(GRASS))
