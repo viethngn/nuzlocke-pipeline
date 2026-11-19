@@ -213,7 +213,9 @@ class MartMixin:
         if key not in marts:
             t = self.travel_to("mart")
             if t["status"] != "done":
-                return res(t["status"], t["reason"], self._state(), t.get("hint"), legs=t.get("legs"),
+                return res(t["status"], t["reason"], self._state(), t.get("hint") if t["reason"] != "trainer_ahead" else
+                           f"{t.get('hint')}. buy and sell take no fight_trainers: walk there first with "
+                           'travel_to("mart", fight_trainers=True)', legs=t.get("legs"),
                            resume="call the tool again to continue")
             s = self._state()
             key = f"{s.map_group}.{s.map_num}"

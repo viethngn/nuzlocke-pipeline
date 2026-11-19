@@ -33,6 +33,8 @@ PROMPT_WORDS = {"Surf": r"\bsurf\b", "Cut": r"\bcut\b", "Rock Smash": r"\brock\s
 EDGE_COST = {"warp": 1.0, "connection": 1.0, "script_warp": 1.0, "ledge": 2.0, "current": 0.0, None: 0.5}
 GATE_COST = 3.0
 CROSS_CANDIDATES = 6
+# shortcut: only the graph-cheapest few targets are walked out in steps; raise it if a farther-by-graph Center is ever nearer
+ROUTE_CANDIDATES = 4
 CENTER_WORDS = r"(?P<center>(?:pokemon|poke) ?cent(?:er|re))"
 MART_WORDS = r"(?P<mart>(?:poke ?)?mart)"
 PLACE_RE = re.compile(rf"(?:(?P<town>.+?) )?(?:{CENTER_WORDS}|{MART_WORDS})")
@@ -288,6 +290,12 @@ class TravelMixin:
         md = decode_map_header(self.rom, self.rom.bytes_at(info.header_addr, MAP_HEADER_SIZE))
         return MapSource(key, md, read_grid(self.rom, md))
 
+    def _map_world(self, key: str):
+        """World of map `key` from the ROM grid: for planning walks on a map the player is not on."""
+        from pipeline.world.graph import _make_world
+
+        return _make_world(self._source_for(key))
+
     def _regions(self, key: str):
         """(label {(x, y): region idx}, node id fn) of a map, from the ROM grid, cached."""
         if self._region_cache is None:
@@ -437,6 +445,69 @@ class TravelMixin:
                 return res("interrupted", s.mode if s.mode in ("battle", "dialogue") else "script_lock", s)
             world = self.world_cache.get(self.client, self.profile, self.rom, s)
         return res("interrupted", "leg_budget", hint="call travel_to again to continue")
+
+    def _routes(self, keys, s, limit: int = ROUTE_CANDIDATES) -> list[dict]:
+        """[{map, steps, trainers_on_path}] for the `limit` maps of `keys` with the cheapest world-graph plans: each
+        leg walked tile by tile as walk_to would (around unbeaten trainers' sight; maps ahead from the ROM, their
+        trainers from the object templates). [] when the player is not on the graph."""
+        from pipeline.exec.executor import _path_positions
+
+        nav = self._nav()
+        world = self.world_cache.get(self.client, self.profile, self.rom, s)
+        here = self._locate(s, world)
+        if here is None:
+            return []
+        gates = self._gate_view(s)
+        plans = sorted((p["cost"], k, p["edges"]) for k in keys
+                       for p in [nav.plan(here, set(nav.by_map.get(k, ())), gates)] if not p.get("no_path"))
+        out = []
+        for _, k, edges in plans[:limit]:
+            key, w, pos, elev, objs = f"{s.map_group}.{s.map_num}", world, (s.x, s.y), s.elevation, s.objects
+            steps, seen = 0, {}
+            for e in edges:
+                at = tuple(e["at"])
+                if e["map"] != key:            # shortcut: arrival tile unknown (a warp without a dest): start on the edge
+                    key, w, pos, elev, objs = e["map"], self._map_world(e["map"]), at, 0, []
+                watchers = self._watchers(s, w, objs)
+                path = plan_path(w, pos, elev, at, objs, swim=nav.nodes[e["from"]]["kind"] == "water",
+                                 sight=set().union(*(t["tiles"] for t in watchers)))
+                if path is None:
+                    steps += abs(at[0] - pos[0]) + abs(at[1] - pos[1])
+                else:
+                    steps += len(path)
+                    tiles = set(_path_positions(w, pos, path)[1:])
+                    for t in watchers:
+                        if t["tiles"] & tiles:
+                            seen.setdefault((key, tuple(t["at"])),
+                                            {**{n: v for n, v in t.items() if n != "tiles"}, "map": key})
+                pos = at
+                nxt = self._arrival(w, e, at)
+                if nxt is not None:
+                    key, w, pos = nxt
+                    elev, objs = 0, []
+                    steps += e["kind"] == "connection"      # the step off the map edge
+            out.append({"map": k, "steps": steps, "trainers_on_path": list(seen.values())})
+        return out
+
+    def _arrival(self, world, edge, at):
+        """(map key, World, tile) where a warp or connection edge lands; None for a step inside the map or unknown."""
+        to = edge["to"].split(":")[0]
+        if edge["kind"] == "warp":
+            wp = next((w for w in world.map.warps if (w.x, w.y) == at), None)
+            dst = self._map_world(to) if wp is not None else None
+            if dst is None or wp.warp_id >= len(dst.map.warps):
+                return None
+            d = dst.map.warps[wp.warp_id]
+            return to, dst, (d.x, d.y)
+        if edge["kind"] == "connection":
+            c = next((c for c in world.map.connections if f"{c.group}.{c.num}" == to and c.direction in SIDE_OFF), None)
+            if c is None:
+                return None
+            dst = self._map_world(to)
+            x, y = at
+            return to, dst, {"north": (x - c.offset, dst.height - 1), "south": (x - c.offset, 0),
+                             "west": (dst.width - 1, y - c.offset), "east": (0, y - c.offset)}[c.direction]
+        return None
 
     def _grass_tiles(self, world, s, goal, avoid_grass) -> int:
         from pipeline.exec.executor import _path_positions

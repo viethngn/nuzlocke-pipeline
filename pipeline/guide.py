@@ -72,6 +72,7 @@ HABITS: list[str] = [
     "Pass `reason` on act tools (`travel_to`, `walk_to`, `find_encounter`, `heal_at_center`, `fish`, `party_order`, `give_item`, `take_item`, `use_item`, `use_repel`, `pc_deposit`, `pc_withdraw`, `pc_move`, `bury`, `bench`, `unbench`, `nickname`, `buy`, `sell`, `grind`, `interact`, `choose`, `battle_turn`, `catch`, `learn_move`) for real decisions.",
     "Call `heal_at_center` when the team is hurt, before a gym or a long route; never walk on with a fainting-low team.",
     "Heal with `use_item` (a Potion on a hurt Pokemon) instead of walking to a Center when it is cheaper.",
+    "Hurt and carrying Potions: heal with `use_item` where you stand; do not walk past trainers hurt.",
     "In battle, heal with `battle_turn({\"item\": \"Potion\", \"target\": slot})` (`use_item` is field only); it spends the turn.",
     "Set your lead with `party_order` before a boss or a risky route; check `team` after.",
     "Use `find_encounter` to look for the area's first encounter; pass purpose=\"grind\" only to train on a used area.",

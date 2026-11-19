@@ -236,7 +236,7 @@ def test_heal_fails_when_the_party_is_still_hurt_after_the_nurse():
     sim = center_sim()
     sim.after_choose = lambda: None
     r = sim.heal_at_center()
-    assert r["status"] == "failed" and r["reason"] == "not_healed" and "healed" not in r
+    assert r["status"] == "failed" and r["reason"] == "not_healed" and r["healed"] is False
     assert "3/20" in r["hint"] and sim.chooses == [0]
 
 
@@ -261,7 +261,7 @@ def test_heal_does_not_answer_another_prompt():
     sim.dialog = ("Would you like to buy a Potion?", True)
     r = sim.heal_at_center()
     assert r["status"] == "interrupted" and r["reason"] == "unexpected_prompt" and sim.chooses == []
-    assert "healed" not in r
+    assert r["healed"] is False
 
 
 def test_heal_without_a_prompt_fails_and_presses_nothing_more():
@@ -297,3 +297,81 @@ def test_heal_without_counter_stands_next_to_the_nurse():
     sim.after_choose = lambda: setattr(sim.s, "party", [mon(20)])
     r = sim.heal_at_center()
     assert r["reason"] == "healed" and sim.walks == [(3, 3, True, False)] and sim.interacts == ["up"]
+
+
+# -- heal_at_center: which Center, and never a silent walk past trainers (tides-03: Route 102 wipe)
+TWO = PLACES + [{"kind": "pokemon_center", "map": "0.6", "town": "Far Town", "object": {"x": 3, "y": 2, "local_id": 1}}]
+RICK = {"trainer": "Bug Catcher Rick", "at": [5, 3], "team": ["Wurmple Lv4", "Ledyba Lv4"], "map": "0.0"}
+
+
+def two_center_sim(routes, **kw):
+    sim = center_sim(**kw)
+    sim._nav = lambda: NS(places=TWO)
+    sim.route_calls = []
+
+    def routes_fn(keys, s):
+        sim.route_calls.append(sorted(keys))
+        return routes
+
+    def travel(target, fight_trainers=False):
+        sim.travels.append(target)
+        sim.s.map_group, sim.s.map_num, sim.s.x, sim.s.y = target[0], target[1], 3, 5
+        return {"status": "done", "reason": "reached", "steps": 30, "legs": []}
+    sim._routes = routes_fn
+    sim.travel_to = travel
+    return sim
+
+
+def test_heal_goes_to_the_nearest_center_whose_way_no_trainer_sees():
+    sim = two_center_sim([{"map": "0.5", "steps": 12, "trainers_on_path": [RICK]},
+                          {"map": "0.6", "steps": 30, "trainers_on_path": []}])
+    r = sim.heal_at_center()
+    assert sim.route_calls == [["0.5", "0.6"]] and sim.travels == [[0, 6]]
+    assert r["reason"] == "healed"
+    assert r["center"]["town"] == "Far Town" and r["center"]["steps"] == 30 and r["center"]["trainers_on_path"] == []
+    assert "Town" in r["center"]["why"] and "Bug Catcher Rick" in r["center"]["why"]
+
+
+def test_heal_refuses_at_once_when_every_way_crosses_a_trainers_sight():
+    rival = {**RICK, "trainer": "Youngster Calvin", "team": ["Zigzagoon Lv5"]}
+    routes = [{"map": "0.5", "steps": 12, "trainers_on_path": [RICK]},
+              {"map": "0.6", "steps": 30, "trainers_on_path": [RICK, rival]}]
+    sim = two_center_sim(routes)
+    r = sim.heal_at_center()
+    assert r["status"] == "interrupted" and r["reason"] == "trainer_ahead" and r["steps"] == 0
+    assert sim.travels == [] and sim.walks == [] and sim.interacts == []
+    assert r["center"]["town"] == "Town" and r["center"]["trainers_on_path"] == [RICK]
+    assert "Bug Catcher Rick" in r["hint"] and "Wurmple Lv4" in r["hint"]
+    assert "use_item" in r["hint"] and "fight_trainers=True" in r["hint"]
+    sim = two_center_sim(routes)
+    assert sim.heal_at_center(fight_trainers=True)["reason"] == "healed" and sim.travels == [[0, 5]]
+
+
+def test_hurt_party_with_potions_is_told_to_use_them_here():
+    sim = two_center_sim([{"map": "0.5", "steps": 12, "trainers_on_path": [RICK]}])
+    sim._read_bag = lambda: {"Items": [{"id": 28, "name": "Potion", "qty": 4}, {"id": 99, "name": "Escape Rope", "qty": 1}],
+                             "Poke Balls": [{"id": 4, "name": "Poke Ball", "qty": 5}], "Berries": "not_discovered"}
+    sim._item_table = lambda: {28: {"name": "Potion", "effect": {"heal_hp": 20}}, 99: {"name": "Escape Rope"},
+                               4: {"name": "Poke Ball"}}
+    r = sim.heal_at_center()
+    assert r["reason"] == "trainer_ahead"
+    assert "Potion x4" in r["hint"] and "Escape Rope" not in r["hint"] and "use_item" in r["hint"]
+    sim.travel_to = lambda t, fight_trainers=False: {"status": "interrupted", "reason": "dialogue", "steps": 11}
+    r = sim.heal_at_center(fight_trainers=True)
+    assert r["reason"] == "dialogue" and "Potion x4" in r["hint"]
+
+
+def test_an_interrupted_heal_does_not_look_like_a_heal():
+    sim = center_sim()
+    sim.travel_to = lambda t, fight_trainers=False: {"status": "interrupted", "reason": "dialogue", "steps": 11, "legs": []}
+    r = sim.heal_at_center()
+    assert r["status"] == "interrupted" and r["healed"] is False
+    assert "before" not in r["party_hp"] and "after" not in r["party_hp"]
+    assert [m["hp"] for m in r["party_hp"]["now"]] == [3, 0]
+    assert "still hurt" in r["hint"]
+
+
+def test_pacing_pair_keeps_out_of_an_unbeaten_trainers_sight():
+    sim = Sim(make_world(GRASS), pos=(4, 5))
+    sim._watchers = lambda s, w, objects=None: [{"tiles": {(3, 3), (4, 3)}, "at": [3, 1], "trainer": "Bug Catcher"}]
+    assert sim._pace_pair(sim.world, sim.s, frozenset({B.MB_TALL_GRASS}), False)[0] == (6, 5)
