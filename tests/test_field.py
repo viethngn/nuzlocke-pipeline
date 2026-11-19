@@ -372,3 +372,47 @@ def test_pacing_pair_keeps_out_of_an_unbeaten_trainers_sight():
     sim = Sim(make_world(GRASS), pos=(4, 5))
     sim._watchers = lambda s, w, objects=None: [{"tiles": {(3, 3), (4, 3)}, "at": [3, 1], "trainer": "Bug Catcher"}]
     assert sim._pace_pair(sim.world, sim.s, frozenset({B.MB_TALL_GRASS}), False)[0] == (6, 5)
+
+
+# -- the heal hint names a status and its cure (tides-04 item 68: a poisoned lead was offered Potions)
+PSN = 1 << 3
+CURES = {43: {"id": 43, "name": "Antidote", "effect": {"cure": ["poison"]}, "sources": [{"type": "shop"}]},
+         48: {"id": 48, "name": "Full Heal", "effect": {"cure": ["poison", "burn", "freeze", "sleep", "paralysis"]},
+              "sources": [{"type": "shop"}]},
+         28: {"id": 28, "name": "Potion", "effect": {"heal_hp": 20}}}
+
+
+def poisoned_sim(bag, ability=None, field_poison="none", hp=18):
+    ids = {v["name"]: k for k, v in CURES.items()}
+    sim = two_center_sim([{"map": "0.5", "steps": 12, "trainers_on_path": [RICK]}])
+    sim.s.party = [NS(species=285, nickname="Bowline", hp=hp, max_hp=20, level=9, status=PSN)]
+    sim.profile = NS(mechanics={"field_poison": {"kind": field_poison}})
+    sim._item_table = lambda: CURES
+    sim._read_bag = lambda: {"Medicine": [{"id": ids[n], "name": n, "qty": q} for n, q in bag.items()]}
+    sim._bag_qty = lambda rec: bag.get(rec["name"], 0)
+    sim._ability = lambda m: ability
+    return sim
+
+
+def test_heal_hint_names_the_poison_and_the_antidote_in_the_bag():
+    r = poisoned_sim({"Antidote": 1, "Full Heal": 1, "Potion": 3}).heal_at_center()
+    assert r["reason"] == "trainer_ahead"
+    assert "Bowline (slot 1) is poisoned" in r["hint"] and "use_item Antidote (in the bag)" in r["hint"]
+    assert "Full Heal" not in r["hint"] and "Potion" not in r["hint"]       # 18/20: not hurt by HP
+    assert "poison does not hurt it outside battle here" in r["hint"]
+    assert r["party_hp"]["now"][0]["status"] == "poisoned"
+    low = poisoned_sim({"Antidote": 1, "Potion": 3}, hp=6).heal_at_center()["hint"]
+    assert "Potion x3" in low and "use_item Antidote" in low and "Antidote x1" not in low
+
+
+def test_heal_hint_cure_falls_back_to_full_heal_then_the_center_and_a_mart():
+    assert "use_item Full Heal (in the bag)" in poisoned_sim({"Full Heal": 2}).heal_at_center()["hint"]
+    hint = poisoned_sim({}).heal_at_center()["hint"]
+    assert "no cure in the bag" in hint and "Pokémon Center" in hint and "buy Antidote at a Mart" in hint
+    assert "1 HP every 4 steps" in poisoned_sim({}, field_poison="steps").heal_at_center()["hint"]
+    assert "unknown" in poisoned_sim({}, field_poison=None).heal_at_center()["hint"]
+
+
+def test_heal_hint_leaves_out_a_poison_heal_member():
+    hint = poisoned_sim({"Antidote": 1}, ability="Poison Heal").heal_at_center()["hint"]
+    assert "poisoned" not in hint and "Antidote" not in hint

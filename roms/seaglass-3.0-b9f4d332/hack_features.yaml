@@ -29,6 +29,10 @@ exp_share:
   value: party-wide EXP Share, given by Scott in Petalburg right after Wally's catching tutorial (not active before that)
   source: D1 p2
   confirmed: false
+field_poison:
+  value: none     # walking does not hurt a poisoned Pokémon (expansion OW_POISON_DAMAGE >= GEN_5); profile mechanics.field_poison
+  source: ROM decode 2026-11-20 (find_field_poison) - EventScript_FieldPoison at 0x0830faf1 is never loaded by code; vanilla Emerald loads it from 0x0809ca44
+  confirmed: false
 tms_reusable:
   value: true
   source: S2 "Reusable TMs"

@@ -216,6 +216,35 @@ def find_exp_share(rom, tables) -> dict:
     return out
 
 
+# -- field poison ------------------------------------------------------------------------
+
+# data/scripts/field_poison.inc EventScript_FieldPoison: lockall; special TryFieldPoisonWhiteOut; waitstate;
+# goto_if_eq VAR_RESULT, x, ptr (twice); releaseall; end
+_FIELD_POISON_SCRIPT = re.compile(rb"\x69\x25..\x27\x21\x0d\x80..\x06\x01...\x08\x21\x0d\x80..\x06\x01...\x08\x6b\x02", re.S)
+
+
+def find_field_poison(rom) -> dict:
+    """``profile.mechanics["field_poison"]``: does walking hurt a poisoned Pokémon? Only the step code
+    (field_control_avatar.c, compiled when expansion OW_POISON_DAMAGE < GEN_5) loads EventScript_FieldPoison, so a
+    code literal holding the script's address means steps hurt (1 HP every 4 steps; faint at 0 in Gen 3, 1 HP left in
+    Gen 4: not told apart here); no literal means none. kind: none, steps or unknown (script not found)."""
+    data = rom.bytes_at(ROM_BASE, len(rom))
+    hits = [m.start() for m in _FIELD_POISON_SCRIPT.finditer(data)]
+    if len(hits) != 1:
+        return {"kind": "unknown", "evidence": [f"EventScript_FieldPoison matched {len(hits)} times, not once"]}
+    addr = ROM_BASE + hits[0]
+    word, i, refs = addr.to_bytes(4, "little"), data.find(addr.to_bytes(4, "little")), []
+    while i != -1:
+        if i % 4 == 0:
+            refs.append(ROM_BASE + i)
+        i = data.find(word, i + 1)
+    if refs:
+        return {"kind": "steps", "evidence": [f"EventScript_FieldPoison at {addr:#010x} is loaded from {refs[0]:#010x}: "
+                                              "the step code is compiled (OW_POISON_DAMAGE < GEN_5)"]}
+    return {"kind": "none", "evidence": [f"EventScript_FieldPoison at {addr:#010x} is never loaded by code: "
+                                         "OW_POISON_DAMAGE >= GEN_5, no field poison damage"]}
+
+
 # -- sources -----------------------------------------------------------------------------
 
 SOURCE_TYPES = ("shop", "item_ball", "hidden_item", "gift_item")
@@ -407,6 +436,8 @@ def step_items(ctx) -> None:
     ctx.profile.mechanics["exp_share"] = exp = find_exp_share(ctx.rom, ctx.tables)
     rep.check("Exp. Share kind decoded (flag found for a key item)", exp["kind"] != "party" or exp["flag"] is not None,
               "; ".join(exp["evidence"]))
+    ctx.profile.mechanics["field_poison"] = fp = find_field_poison(ctx.rom)
+    rep.check("field poison decoded", fp["kind"] != "unknown", "; ".join(fp["evidence"]))
     save_profile(ctx.profile)
     areas = ctx.data.get("areas")
     if areas is None:
