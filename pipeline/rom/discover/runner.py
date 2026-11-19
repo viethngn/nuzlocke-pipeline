@@ -14,6 +14,7 @@ from pipeline.rom.discover.storage import step_storage
 from pipeline.rom.discover.battle import step_bag, step_battle_ram, step_trainer
 from pipeline.rom.discover.core import ALL_STEPS, Ask, Found, merge_profile, render_report
 from pipeline.rom.discover.dialogue import step_dialogue
+from pipeline.rom.discover.doubles import step_battle_doubles
 from pipeline.rom.discover.field_menus import step_field_menus
 from pipeline.rom.discover.flags import step_flags
 from pipeline.rom.discover.learn_move import step_learn_move
@@ -105,6 +106,12 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
             return False
         step_bag(c, ask, tables, out)
 
+    def s_battle_doubles():   # test run, trainer double battle: A on FIGHT / POKéMON / a move only, never confirms
+        if tables is None:
+            out.pending["battle_doubles"] = no_tables
+            return False
+        return step_battle_doubles(c, ask, out, tables)
+
     def s_bag():            # pure RAM reads: never presses a button, never asks
         return step_bag_pockets(c, out, items)
 
@@ -150,7 +157,7 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
     plan = [("position", s_position), ("saveblock", s_saveblock), ("location", s_location),
             ("saveblock2", s_saveblock2), ("party", s_party), ("battle", s_battle),
             ("map", s_map), ("objects", s_objects), ("dialogue", s_dialogue),
-            ("battle_ram", s_battle_ram), ("battle_bag", s_battle_bag), ("bag", s_bag), ("storage", s_storage),
+            ("battle_ram", s_battle_ram), ("battle_bag", s_battle_bag), ("battle_doubles", s_battle_doubles), ("bag", s_bag), ("storage", s_storage),
             ("field_menus", s_field_menus), ("trainer", s_trainer),
             ("learn_move", s_learn_move), ("conditions", s_conditions),
             ("flags", s_flags), ("pc_storage", s_pc_storage), ("naming_screen", s_naming_screen), ("mart", s_mart)]
@@ -214,7 +221,7 @@ def discover(rom_id: str, layout: str | None = None, ask: Ask = input,
             st = read_state(c, existing)
             pos = (st.x, st.y)
     tables = None
-    if only and only & {"battle_ram", "battle_bag"}:
+    if only and only & {"battle_ram", "battle_bag", "battle_doubles"}:
         from pipeline.rom.tables import RomTables
         tables = RomTables(RomImage(rom_path), existing)
     items_path = rom_dir(rom_id) / "extracted" / "items.json"
