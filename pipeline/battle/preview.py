@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
 from types import SimpleNamespace
@@ -21,7 +22,7 @@ from pipeline.battle.mechanics import (MOVE_EFFECT_NAMES, act_chance, crit_chanc
                                        norm_move, rules_for, secondary_summary, status_move_check, turn_order)
 from pipeline.battle.preview_conditions import (bench_options, calc_field, condition_notes, ko_text,  # noqa: F401
                                                 row_adjust)
-from pipeline.battle.state import NATURES
+from pipeline.battle.state import BOOST_KEYS, NATURES, BattleMon, _gender, decode_status
 from pipeline.calc.service import CalcError
 from pipeline.rom.evo_methods import EVO_METHODS
 from pipeline.rom.tables import CATEGORIES, TYPE_NAMES
@@ -453,6 +454,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         out["notes"] = cnotes
     if bench and cond.hazards("you"):
         out["switch_in"] = bench_options(bench, tables, cond.hazards("you"), chart, fld)
+    if bench is not None:
+        out["switch_ins"] = switch_ins(state, tables, calc, bench, rules, cond)
     if notes:
         out["stats_note"] = "; ".join(notes)
     chances = catch_block(state, tables, rules, balls or [], ledger)
@@ -460,6 +463,58 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         out["catch"] = chances
         out["catch_assumes"] = CATCH_ASSUMES if _turn(state) is None else \
             f"turn {_turn(state)}; " + CATCH_ASSUMES.removeprefix("first turn; ")
+    return out
+
+
+def _incoming(m, tables) -> BattleMon:
+    """A party Mon as it would come in: stat stages zero, no volatiles."""
+    sp = tables.species(m.species)
+    ab = sp.abilities[m.ability_slot] if m.ability_slot < len(sp.abilities) else 0
+    moves = []
+    for mid, pp in zip(m.moves, m.pp):
+        if mid:
+            mv = tables.move(mid)
+            moves.append({"id": mid, "name": mv.name, "pp": pp, "type": TYPE_NAMES.get(mv.type, "???"),
+                          "category": CATEGORIES.get(mv.category, "Status"), "power": mv.power,
+                          "accuracy": mv.accuracy})
+    return BattleMon(
+        species_id=m.species, name=sp.name, level=m.level, hp=m.hp, max_hp=m.max_hp,
+        status=decode_status(getattr(m, "status", 0) or 0),
+        types=[TYPE_NAMES[t] for t in dict.fromkeys(sp.types) if t in TYPE_NAMES and t != 10],
+        ability=tables.ability(ab).name if ab else "", stats=dict(m.stats),
+        boosts={k: 0 for k in BOOST_KEYS}, moves=moves, item=tables.item(m.held_item).name if m.held_item else None,
+        gender=_gender(m.personality, sp.gender_ratio), nature=NATURES[m.nature], ivs=dict(m.ivs),
+        nickname=m.nickname, personality=m.personality, friendship=m.friendship)
+
+
+def switch_ins(state, tables, calc, bench, rules, cond) -> list[dict]:
+    """For each [(slot, Mon)] of the bench: the foe's known moves against it as it comes in (the same rows as
+    `theirs`), who moves first on the turn after, and a `warning` when one foe hit can KO it at its current HP.
+    shortcut: HP is before entry hazards (the `switch_in` block has those); subtract them if hazards get common."""
+    # a switch clears the outgoing side's volatiles and move memory; screens, hazards and the foe's stages stay
+    cond = replace(cond, vol={**cond.vol, "you": {}}, last_move={**cond.last_move, "you": None},
+                   first_move={**cond.first_move, "you": None})
+    out = []
+    for slot, m in bench:
+        try:
+            mon = _incoming(m, tables)
+            p = battle_preview(replace(state, player=mon, conditions=cond), tables, calc, rules=rules,
+                               player_evs=m.evs)
+            name = m.nickname or mon.name
+            row = {"slot": slot, "name": name, "hp": f"{m.hp}/{m.max_hp}", "theirs": p["theirs"],
+                   "first": p["order"]["first"]}
+
+            def kills(r, key):      # % of max HP rounded to 0.1: within half an HP of the current HP is a KO
+                return "blocked" not in r and r.get(key, 0) * m.max_hp / 100 >= m.hp - 0.5
+            ko = next((r["move"] for r in p["theirs"] if kills(r, "maxPct")), None)
+            crit = next((r["move"] for r in p["theirs"] if kills(r, "critMaxPct")), None)
+            if ko:
+                row["warning"] = f"the foe's {ko} can KO {name} in one hit at {row['hp']} HP"
+            elif crit:
+                row["warning"] = f"a critical hit from the foe's {crit} can KO {name} at {row['hp']} HP"
+        except Exception as e:  # noqa: BLE001 - one odd party Pokemon must not hide the rest
+            row = {"slot": slot, "error": f"{type(e).__name__}: {e}"}
+        out.append(row)
     return out
 
 
