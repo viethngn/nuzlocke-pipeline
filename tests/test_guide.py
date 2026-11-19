@@ -22,7 +22,10 @@ def test_guide_covers_every_tool():
 
 
 def test_instructions_wired_into_server():
-    assert mcp_server.mcp.instructions == guide.instructions()
+    # the rules briefing is the run of server start (tests may switch the session since); the rest is fixed
+    tail = lambda s: s[s.index("\nTools by group"):]  # noqa: E731
+    assert tail(mcp_server.mcp.instructions) == tail(guide.instructions())
+    assert "How this Nuzlocke run works" in mcp_server.mcp.instructions
 
 
 def test_docstrings_name_group():
@@ -79,3 +82,57 @@ def test_help_tool_registered():
     last = ast.parse(open(mcp_server.__file__).read()).body[-1]
     assert isinstance(last, ast.If) and "__main__" in ast.dump(last.test)
     assert "help" in _registered()
+
+
+def _text(data=None):
+    return "\n".join(guide.rules_briefing(data, "test"))
+
+
+def test_briefing_default_rules_lines():
+    t = _text()
+    for want in ("faints is dead", "`bury`", "last PC box", "ends the run", "received Poke Balls", "not_counted",
+                 "walked into it", "flees or you run", "one chance per area", "be healed and carry Poke Balls",
+                 "damage ranges", "encounter_at_risk", "confirm=True", "Dupes clause", "Static and gift Pokemon use",
+                 "Shiny clause", "gets a nickname", "share a name", "No naming theme", "Level cap", "`bench`",
+                 "Rare Candy", "Battle style Set", "No cheats", "rule_blocked", "judgement"):
+        assert want in t, want
+    assert "Banned" not in t and "Repels" not in t and "No items in battle" not in t
+    assert len(guide.rules_briefing(None, "test")) <= 40
+
+
+def test_briefing_follows_the_options():
+    t = _text({"encounters": {"count_from": "start", "dupes_clause": False, "separate_fishing_surf": True,
+                              "repel_manipulation": "forbidden", "static_and_gift_count": False},
+               "nicknames": {"theme": "Sea birds"}, "level_cap": {"enabled": False},
+               "banned_items": ["Revive", "Max Revive"], "battle": {"items_allowed": False},
+               "whiteout": "continue_with_penalty", "pc": {"graveyard_box": 14}})
+    assert "very first wild battle" in t and "received Poke Balls" not in t
+    assert "Dupes clause" not in t and "separate chances" in t and "Repels are forbidden" in t
+    assert "Naming theme: Sea birds" in t and "No naming theme" not in t
+    assert "No level cap" in t and "`bench`" not in t
+    assert "Banned items (never use, give or buy): Revive, Max Revive." in t
+    assert "No items in battle" in t and "does not end the run" in t and "box 14" in t
+    assert "Static and gift Pokemon are free" in t
+    assert "one chance" not in _text({"encounters": {"first_per_area": False}})
+
+
+def test_briefing_without_a_run_uses_the_defaults(monkeypatch):
+    from pipeline.run import context
+    monkeypatch.setattr(context, "active_run", lambda: None)
+    b = guide.rules_briefing()
+    assert "default rules; no active run" in b[0] and b[1:] == guide.rules_briefing(None, "x")[1:]
+
+
+def test_briefing_reads_the_active_run(monkeypatch, tmp_path):
+    from pipeline.run import context
+    (tmp_path / "rules.yaml").write_text("nicknames:\n  theme: Storms\n")
+    monkeypatch.setattr(context, "active_run", lambda: context.RunRef("rom", "r1", tmp_path))
+    out = mcp_server.help("rules")
+    assert "run rom/r1" in out["briefing"][0] and any("Naming theme: Storms" in x for x in out["briefing"])
+    assert "Naming theme: Storms" in guide.instructions()
+
+
+def test_instructions_point_to_help_rules():
+    text = guide.instructions()
+    assert text.index('help("rules")') < text.index("[look]")
+    assert "How this Nuzlocke run works" in text
