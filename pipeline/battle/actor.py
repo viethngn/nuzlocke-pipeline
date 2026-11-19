@@ -230,15 +230,22 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                 out["conditions"] = st.conditions.compact()
         return out
 
+    def _party_facts(self, bm):
+        """(battler, EVs): a Mint's nature and friendship from the party mon matched by personality, and its EVs;
+        (bm, None) when no party mon matches."""
+        me = self._mon_by_pers(bm.personality)      # EVs, a Mint's nature, friendship live only in the party struct
+        if me is None:
+            return bm, None
+        return replace(bm, nature=NATURES[me.nature], friendship=me.friendship), me.evs
+
     def _preview_of(self, st) -> dict:
-        me = self._mon_by_pers(st.player.personality)      # EVs, a Mint's nature, friendship live only in the party struct
-        if me is not None:
-            st = replace(st, player=replace(st.player, nature=NATURES[me.nature], friendship=me.friendship))
+        player, evs = self._party_facts(st.player)
+        st = replace(st, player=player)
         try:
             ledger = self.run_ledger() if self.run_ledger else None
         except Exception:  # noqa: BLE001 - an unreadable run log: the catch rows note what is unknown
             ledger = None
-        out = dict(battle_preview(st, self.tables, self.calc, player_evs=me.evs if me else None,
+        out = dict(battle_preview(st, self.tables, self.calc, player_evs=evs,
                                   bench=self._bench(st.player.personality), balls=self._balls(st), ledger=ledger))
         if "catch" in out and self.catch_refusal:
             try:
