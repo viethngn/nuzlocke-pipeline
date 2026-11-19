@@ -65,7 +65,8 @@ def test_partner_turn_one_order_no_back_out():
     f, a = mk(n)
     r = a.battle_turn({"orders": [TACKLE_L]})
     assert (r["status"], r["reason"]) == ("failed", "menu_desync"), r
-    assert r["entered"] == ["left"] and "B" not in f.keys() and f.cur == "pmenu"
+    assert r["entered"] == ["left"] and r["held"] == ["left"] and "unknown" not in r
+    assert "B" not in f.keys() and f.cur == "pmenu"
     # an order for the partner's position is refused before any press
     f, a = mk(nodes())
     r = a.battle_turn({"orders": [TACKLE_L, {"pos": "right", "move": 0, "target": "foe_left"}]})

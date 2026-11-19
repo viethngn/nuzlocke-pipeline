@@ -452,6 +452,21 @@ class DoublesMixin:
                            entered=[o.pos for o in entered], held=held, at=at,
                            **({"unknown": unknown} if unknown else {}))
 
+    def _holds(self, call, out: dict, entered: list) -> dict:
+        """{held, unknown?} for a drive stop once every order was entered (none backed out): none held once turn text
+        was paged (the game played them); all unknown after a bridge error; a menu of one of our seats open again puts
+        that seat's order and later ones in doubt (unknown); else the game holds them all."""
+        if call.text_after_move:
+            return {"held": []}
+        if out.get("reason") == "bridge_error":
+            return {"held": [], "unknown": [o.pos for o in entered]}
+        f = self._fscreen()
+        who = f.chooser if f.chooser is not None else f.selecting
+        mine = who in you_battlers(self._format)
+        held = [o.pos for o in entered if not mine or BATTLER[o.pos] < who]
+        unknown = [o.pos for o in entered if o.pos not in held]
+        return {"held": held, **({"unknown": unknown} if unknown else {})}
+
     def _doubles_turn(self, call, action: dict, scr) -> dict:
         """battle_turn in a double battle: advance, a forced replacement, or one order per acting seat of ours."""
         fscr = self._fscreen()
@@ -519,6 +534,8 @@ class DoublesMixin:
             out["held"] = [o.pos for o in entered[:-1]]
             out["unknown"] = [entered[-1].pos]
             entered = entered[:-1]
+        elif out.get("status") in ("failed", "interrupted") and "held" not in out:
+            out.update(self._holds(call, out, entered))
         out.update(format=fmt, entered=[o.pos for o in entered],
                    item_events=[ev for o, info in items if (ev := self._item_event(info, {"target": o.item_target}))])
         if out.get("status") != "failed":
