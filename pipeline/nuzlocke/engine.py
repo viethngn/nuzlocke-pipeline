@@ -6,6 +6,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
+from pipeline.nuzlocke.candies import candies, exp_ceiling
 from pipeline.nuzlocke.families import families as build_families, shedinja_species
 from pipeline.nuzlocke.ledger import RUN_OVER, RunLedger, mon_key
 from pipeline.nuzlocke.rules import Rules, level_cap
@@ -63,6 +64,7 @@ class RulesEngine:
         self.species = {int(k): v for k, v in species.items()}
         self.families = self._families()
         self.shed = shedinja_species(self.species)
+        self._exp_candies = candies((_load(self.extracted_dir / "items.json") or {}).values())[1]
         self._ledger: RunLedger | None = None
         self._whiteout_open = False
         self.pc_reader = None          # () -> read_storage's result; the PC rules read the boxes through it
@@ -196,14 +198,29 @@ class RulesEngine:
                 m = party[slot - 1]
                 if why := self._item_target_refusal(m):
                     return why
-                if str(args.get("item", "")).lower() == "rare candy" and not args.get("allow_over_cap"):
+                item, exp = str(args.get("item", "")), self._candy_exp(args.get("item"))
+                if (item.lower() == "rare candy" or exp) and not args.get("allow_over_cap"):
+                    a = f"an {item}" if exp else "a Rare Candy"
                     cap = self.cap(self._badges(state))
                     if cap is None and self.rules.level_cap_enabled:
-                        return ("cap_unknown: the rules have level caps on but the current cap could not be read, so a Rare "
-                                "Candy is not used; pass allow_over_cap=True to use it anyway (logged as a rule_note)")
-                    if cap is not None and hasattr(m, "level") and m.level + 1 > cap:
+                        return (f"cap_unknown: the rules have level caps on but the current cap could not be read, so {a} "
+                                "is not used; pass allow_over_cap=True to use it anyway (logged as a rule_note)")
+                    if cap is not None and not exp and hasattr(m, "level") and m.level + 1 > cap:
                         return (f"rule_blocked: a Rare Candy would take {self._name(m)} (Lv. {m.level}) over the level cap "
                                 f"{cap}; pass allow_over_cap=True to do it anyway (logged as a rule_note)")
+                    if cap is not None and exp:
+                        rate = (self.species.get(getattr(m, "species", None)) or {}).get("growth_rate")
+                        if rate is None or not isinstance(getattr(m, "exp", None), int):
+                            return (f"cap_unknown: {self._name(m)}'s growth rate or exp could not be read, so whether {a} "
+                                    "stays under the level cap is unknown and it is not used; pass allow_over_cap=True to use "
+                                    "it anyway (logged as a rule_note)")
+                        room = exp_ceiling(cap, rate) - m.exp
+                        if exp > room:
+                            fit = [f"{room // n} {r['name']}" for r, n in self._exp_candies if room // n > 0]
+                            return (f"rule_blocked: {a} (+{exp} exp) would take {self._name(m)} (Lv. {m.level}, {m.exp} exp) "
+                                    f"over the level cap {cap} ({room} exp to spare); "
+                                    + (f"still fits: {' or '.join(fit)}" if fit else "no Exp. Candy fits")
+                                    + "; pass allow_over_cap=True to do it anyway (logged as a rule_note)")
         if tool in PC_TOOLS:
             return self._pc_check(tool, args, state)
         if tool == "nickname":
@@ -251,6 +268,10 @@ class RulesEngine:
             if oe.get("verdict") not in CATCHABLE:
                 return f"rule_blocked: {oe.get('verdict')}: {oe.get('why')}"
         return None
+
+    def _candy_exp(self, name) -> int | None:
+        """The exp an Exp. Candy called ``name`` gives, else None (not an Exp. Candy)."""
+        return next((n for r, n in self._exp_candies if r.get("name", "").lower() == str(name or "").lower()), None)
 
     def _item_target_refusal(self, m) -> str | None:
         """Why no item is used on party Pokémon ``m`` (field use_item and battle_turn item alike), else None."""
@@ -448,7 +469,8 @@ class RulesEngine:
                      for m in party if m.hp > 0 and led.key(m) in led.dead]
         if over and had_battle_end:
             put("rule_note", {"note": "over_cap", "over_cap": over, "cap": cap}, state=after)
-        unknown_cap = cap is None and rules.level_cap_enabled and str(args.get("item", "")).lower() == "rare candy"
+        unknown_cap = cap is None and rules.level_cap_enabled and (str(args.get("item", "")).lower() == "rare candy"
+                                                                   or bool(self._candy_exp(args.get("item"))))
         if tool == "use_item" and args.get("allow_over_cap") and (over or unknown_cap) and (result or {}).get("status") == "done":
             put("rule_note", {"note": "over_cap", "over_cap": over, "cap": cap, "via": str(args.get("item")),
                               **({"unknown": ["cap"]} if cap is None else {})}, state=after)
