@@ -8,11 +8,13 @@ counts any key that a node does not handle in `unexpected` (tests assert it stay
 Node fields (all optional except `on`-less nodes just ignore keys into `unexpected`):
   cb2     "battle" | "over" | "evo" | "dex" | "party" | "forget" | "bag" | "mystery"   (default battle)
   ctrl    "busy" | "act" | "move" | "yesno"                                             (default busy)
+  ctrls   {battler: ctrl kind}: per-battler controllers (doubles); kinds add "tgt" | "show" | "showf" | "psel"
   text    battle text buffer; vartext = gStringVar4
   on      {key: node name | callable(fake) -> node name | None}
   auto    (frames, node): move on after that many frames at the node
-  cursor  {"name": "act"|"move"|"forget"|"pocket"|"bagcur", "kind": "grid"|"list"|"hlist",
-           "valid": [...], "min": 0, "max": 4}  - directional keys move the named value
+  cursor  {"name": "act"|"move"|"forget"|"pocket"|"bagcur"|"act2"|"move2"|"tgt",
+           "kind": "grid"|"list"|"hlist"|"ring"|"battler", "valid": [...], "min": 0, "max": 4, "ring": [...]}
+          - directional keys move the named value; "battler" cycles over `ring` (battler ids) on all four arrows
   set     {name: value} applied on entry
   printer ROM offset in gTextPrinters[0].currentChar while at the node (the party menu's refusal text)
   gmode / gtext  what the (injected) overworld reader reports once the overworld is stable
@@ -23,6 +25,7 @@ from __future__ import annotations
 import struct
 from types import SimpleNamespace as NS
 
+from pipeline.battle.seats import BATTLE_TYPE_INGAME_PARTNER, BATTLE_TYPE_MULTI
 from pipeline.rom.charmap import encode_text
 from pipeline.rom.profile import Profile, Symbol
 from pipeline.world.rom_image import ROM_BASE, RomImage
@@ -34,7 +37,9 @@ CB2 = {"over": OVER, "battle": BATTLE, "evo": 0x08004001, "dex": 0x08005001, "pa
 MODE_NAME = {"over": "overworld", "battle": "battle", "evo": "evolution", "dex": "pokedex",
              "party": "party_menu", "forget": "move_forget", "bag": "bag", "naming": "naming_screen"}
 ACT, MOVE, YESNO, BUSY = 0x0805CD35, 0x0805D5CD, 0x0805E001, 0x0805B001
-CTRL_VAL = {"act": ACT, "move": MOVE, "yesno": YESNO, "busy": BUSY}
+TGT, SHOW, SHOWF, PSEL = 0x0805F001, 0x08060001, 0x08061001, 0x08062001
+CTRL_VAL = {"act": ACT, "move": MOVE, "yesno": YESNO, "busy": BUSY, "tgt": TGT, "show": SHOW, "showf": SHOWF,
+            "psel": PSEL}
 LAY = {"species": 0, "attack": 2, "defense": 4, "speed": 6, "spAttack": 8, "spDefense": 10,
        "moves": 12, "ivs": 20, "statStages": 24, "ability": 32, "types": 34, "pp": 37,
        "hp": 42, "level": 44, "maxHP": 46, "item": 48, "nickname": 50, "personality": 76,
@@ -45,10 +50,12 @@ VAR4, FLAGS, PARTY, COUNT, FORGET = 0x02021000, 0x02023364, 0x02024284, 0x020240
 BAGPOS, SB1PTR, SB2PTR, SB1, SB2 = 0x02038000, 0x03005D8C, 0x03005D90, 0x02025000, 0x02024F00
 BAG_OFF, KEY_OFF = 0x40, 0xAC
 LOCK = 0x03005644
+TCUR = 0x02000840  # gMultiUsePlayerCursor (doubles profiles only)
 ENEMY = 0x02024744
 # party menu: gPartyMenu.slotId (u8, then slotId2) at PCUR, the heap PartyMenuInternal pointer 13 bytes before it
 PCUR, SMENU, GWIN, HEAP, SUB_TBL, STRINGS = 0x02019E6D, 0x02018AD4, 0x0203B9C0, 0x0202D6F0, 0x2200, 0x1000
-SUB_TEXTS = {0: "SUMMARY", 1: "SWITCH", 7: "CANCEL", 8: "ITEM", 14: "CANCEL", 15: "SHIFT", 16: "SEND OUT"}
+SUB_TEXTS = {0: "SUMMARY", 1: "SWITCH", 7: "CANCEL", 8: "ITEM", 12: "ENTER", 13: "NO ENTRY", 14: "CANCEL",
+             15: "SHIFT", 16: "SEND OUT"}
 # the battle bag's Items pocket (tab 0) in SaveBlock1, gTextPrinters, and "It won't have any effect." in the fake ROM
 ITEMS_OFF, PRINTERS, WONT = 0x200, 0x02020000, 0x3001
 # id: (name, pocket, battle_usage, field_use = ItemInfo.type)
@@ -76,9 +83,11 @@ def make_pm_rom() -> RomImage:
 
 
 def make_profile(known=("over", "battle"), *, yes_no=False, forget_cursor=False, bag=False,
-                 trainer_flags=True, party_menu=False, items=False, **kw) -> Profile:
+                 trainer_flags=True, party_menu=False, items=False, doubles=False, show=False, partner_menu=False,
+                 **kw) -> Profile:
+    ncur = 4 if doubles else 1
     s = {"gBattleMons": sym(BM, 384), "gMain": sym(GMAIN, 1084), "gBattlerControllerFuncs": sym(CTRL, 16),
-         "gActionSelectionCursor": sym(ACURS, 1), "gMoveSelectionCursor": sym(MCURS, 1),
+         "gActionSelectionCursor": sym(ACURS, ncur), "gMoveSelectionCursor": sym(MCURS, ncur),
          "gDisplayedStringBattle": sym(TEXT, 400), "gStringVar4": sym(VAR4, 400),
          "gPlayerParty": sym(PARTY, 600), "gPlayerPartyCount": sym(COUNT, 1), "gEnemyParty": sym(ENEMY, 4)}
     if trainer_flags:
@@ -86,7 +95,9 @@ def make_profile(known=("over", "battle"), *, yes_no=False, forget_cursor=False,
     if forget_cursor:
         s["gMoveForgetCursor"] = sym(FORGET, 1)
     layouts = {"BattlePokemon": dict(LAY), "BattlePokemon.stride": STRIDE}
-    if party_menu:
+    if doubles:
+        s["gMultiUsePlayerCursor"] = sym(TCUR, 1)
+    if party_menu or partner_menu:  # partner_menu: the party menu a partner battle opens to choose three
         s.update({"gPartyMenuCursor": sym(PCUR, 1), "sMenu": sym(SMENU, 12), "gWindows": sym(GWIN, 384),
                   "sPartyMenuInternal": sym(PCUR - 13, 4)})
         layouts["FieldMenus"] = {"party_submenu_items_table": ROM_BASE + SUB_TBL}
@@ -105,6 +116,10 @@ def make_profile(known=("over", "battle"), *, yes_no=False, forget_cursor=False,
     battle_sigs = {"action_menu": ACT, "move_menu": MOVE}
     if yes_no:
         battle_sigs["yes_no"] = YESNO
+    if doubles:
+        battle_sigs.update(target_picker=TGT, party_select=PSEL)
+    if show:
+        battle_sigs.update(show_targets=SHOW, show_field=SHOWF)
     return Profile(rom_id="t", sha1="", base="x", layout="expansion", symbols=s,
                    mode_signatures={MODE_NAME[k]: CB2[k] for k in known},
                    layouts=layouts, battle_signatures=battle_sigs, **kw)
@@ -156,16 +171,17 @@ def pad(text: str, n: int = 400) -> bytes:
 
 class FakeBattle:
     def __init__(self, nodes: dict, start: str, *, party=None, player=None, foe=None, trainer=False,
-                 vals=None, bag=None, double=False, items=None):
+                 vals=None, bag=None, double=False, items=None, ally=None, foe2=None, partner=False):
         self.nodes, self.cur = nodes, start
         self.player = player if player is not None else bmon(255)
         self.foe = foe if foe is not None else bmon(263, name="Wurmple")
         self.party = party if party is not None else [dict(nickname="HOTWINGS", species=255, moves=(10, 45, 0, 0),
                                                            pp=(32, 40, 0, 0), hp=18, max_hp=20, level=5,
                                                            personality=0x11111111)]
-        self.trainer, self.double = trainer, double
+        self.ally, self.foe2 = ally, foe2      # battlers 2 and 3 (bmon bytes); None = empty position
+        self.trainer, self.double, self.partner = trainer, double, partner
         self.vals = {"act": 0, "move": 0, "forget": 0, "pocket": 0, "bagcur": 0, "bagscroll": 0, "pcur": 0, "scur": 0,
-                     "icur": 0, **(vals or {})}
+                     "icur": 0, "act2": 0, "move2": 0, "tgt": 0, **(vals or {})}
         self.bag = bag
         self.items = items              # [(item id, qty)]: the Items pocket
         self.frame = 0
@@ -211,10 +227,11 @@ class FakeBattle:
                 return False
             self.vals[name] = nv
             return True
-        if kind == "ring":                      # wraps; the party menu: slots 0..n-1 then CANCEL (7)
+        if kind in ("ring", "battler"):         # wraps; the party menu: slots 0..n-1 [CONFIRM (6)] then CANCEL (7)
             ring = cur["ring"]
-            if key in ("Down", "Up"):
-                self.vals[name] = ring[(ring.index(v) + (1 if key == "Down" else -1)) % len(ring)]
+            fwd, back = ("Down", "Right"), ("Up", "Left")
+            if key in (fwd + back if kind == "battler" else ("Down", "Up")):
+                self.vals[name] = ring[(ring.index(v) + (1 if key in fwd else -1)) % len(ring)]
                 return True
             return False
         pos, neg = ("Right", "Left") if kind == "hlist" else ("Down", "Up")
@@ -270,14 +287,22 @@ class FakeBattle:
     def _mem(self) -> dict[int, bytes]:
         n = self.node
         cb2 = CB2[n.get("cb2", "battle")]
+        ctrls = [CTRL_VAL[n.get("ctrl", "busy")], 0, 0, 0]
+        for b, k in n.get("ctrls", {}).items():
+            ctrls[b] = CTRL_VAL[k]
         mem = {
             GMAIN: struct.pack("<II", 0, cb2) + bytes(1076),
             # HandleEndTurn_FinishBattle zeroes gBattleMons[].species before the overworld callback returns
-            BM: bytes(4 * STRIDE) if cb2 == OVER else self.player + self.foe + bytes(2 * STRIDE),
-            CTRL: struct.pack("<I", CTRL_VAL[n.get("ctrl", "busy")]) + bytes(12),
-            ACURS: bytes([self.vals["act"]]), MCURS: bytes([self.vals["move"]]),
+            BM: bytes(4 * STRIDE) if cb2 == OVER else
+            self.player + self.foe + (self.ally or bytes(STRIDE)) + (self.foe2 or bytes(STRIDE)),
+            CTRL: struct.pack("<4I", *ctrls),
+            # u8[4] per battler; a size-1 (singles) read sees battler 0 only, as before
+            ACURS: bytes([self.vals["act"], 0, self.vals["act2"], 0]),
+            MCURS: bytes([self.vals["move"], 0, self.vals["move2"], 0]),
+            TCUR: bytes([self.vals["tgt"]]),
             TEXT: pad(n.get("text", "")), VAR4: pad(vt(self) if callable(vt := n.get("vartext", "")) else vt),
-            FLAGS: struct.pack("<I", (8 if self.trainer else 0) | (1 if self.double else 0)),
+            FLAGS: struct.pack("<I", (8 if self.trainer else 0) | (1 if self.double or self.partner else 0)
+                               | (BATTLE_TYPE_INGAME_PARTNER | BATTLE_TYPE_MULTI if self.partner else 0)),
             COUNT: bytes([len(self.party)]),
             ENEMY: self.foe[LAY["personality"]:LAY["personality"] + 4],
             PARTY: b"".join(build_party_mon(layout="expansion", **p) for p in self.party).ljust(600, b"\0"),
