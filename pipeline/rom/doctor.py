@@ -70,6 +70,7 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
     "set_exp_share": (CORE + DIALOGUE + MENUS + ["symbol:gStringVar4", "symbol:gBagPosition", "symbol:gBagPosition.pocket",
                                                  "mode:field_bag", "layout:Bag", "extracted:items", "symbol:gSaveBlock2Ptr",
                                                  "symbol:sb2.encryptionKey"], CORE_OPT),
+    "save_game": (CORE + DIALOGUE + MENUS + ["symbol:gStringVar4"], CORE_OPT),
     "fish": (FISH_NEED, CORE_OPT + SURF_NEED),
     "grind": (CORE + MAP + BATTLE + DIALOGUE, CORE_OPT + ["extracted:species", "layout:BattlePokemon"]),
     "buy": (CORE + MAP + DIALOGUE + MART_NEED + ["extracted:world_graph", "symbol:gSaveBlock2Ptr"], CORE_OPT + ["extracted:script_events"]),
@@ -121,6 +122,8 @@ LIVE_UNVERIFIED = {
     "find_encounter": "rod methods (and water with an unconfirmed surf bit) are unit-tested only",
     "exp_share": "flag 0x20 decoded from the ROM (Seaglass 3.0), never read live",
     "set_exp_share": "unit-tested only: the bag USE path, the game's turned on/off text and the flag read-back",
+    "save_game": "unit-tested only against expansion 1.9.3's save dialog texts (start_menu.c); Seaglass's texts, the "
+                 "YES/NO read and mGBA's savegamePath (the run's own battery file) are not live-checked",
     "choose_party": "unit-tested only against expansion 1.9.3's choose-half party menu (CONFIRM in the cursor ring, "
                     "ENTER / NO ENTRY); refused on a real run until the live partner check (plan Task 20)",
 }

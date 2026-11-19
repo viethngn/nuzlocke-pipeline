@@ -82,6 +82,27 @@ def ensure_calc_deps() -> None:
         print("warning: npm ci failed; the damage calculator will be unavailable")
 
 
+def run_battery(rom: Path, rom_id: str, run_id: str) -> Path:
+    """The run's own battery save: the game's in-game SAVE lands here, in the run's git-ignored saves/ folder.
+    The file next to the ROM is shared by every run of the ROM, so no run writes it (item 82)."""
+    shared = rom.with_suffix(".sav")
+    battery = rom_dir(rom_id) / "runs" / run_id / "saves" / shared.name
+    if not battery.exists() and shared.exists():    # first start of this run: begin from a copy of what is there
+        battery.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            with open(battery, "xb") as f:          # x: never overwrites a run's file
+                f.write(shared.read_bytes())
+        except FileExistsError:
+            pass
+    return battery
+
+
+def battery_save() -> Path | None:
+    """The battery save file of the running session's run (set by start), or None (no run id: the shared file)."""
+    path = _read_session().get("battery_save")
+    return Path(path) if path else None
+
+
 def start(rom_id: str, run_id: str | None, recover: bool, reason: str | None = None) -> None:
     port = bridge_port()
     if port_in_use(port):
@@ -94,7 +115,10 @@ def start(rom_id: str, run_id: str | None, recover: bool, reason: str | None = N
     SESSION.parent.mkdir(parents=True, exist_ok=True)
     mgba = mgba_binary()
     auto = supports_script_flag(mgba)
-    cmd = [mgba, "--script", str(BRIDGE_LUA), str(rom)] if auto else [mgba, str(rom)]
+    battery = run_battery(rom, rom_id, run_id) if run_id else None
+    # mGBA's savegamePath option: the battery save is read from and written to the run's own saves/ folder
+    opts = ["-C", f"savegamePath={battery.parent}"] if battery else []
+    cmd = [mgba, *opts, "--script", str(BRIDGE_LUA), str(rom)] if auto else [mgba, *opts, str(rom)]
     with open(LOG, "ab") as log:
         proc = subprocess.Popen(cmd, stdout=log, stderr=log, start_new_session=True)
     if not auto:
@@ -115,6 +139,7 @@ def start(rom_id: str, run_id: str | None, recover: bool, reason: str | None = N
         "run_id": run_id,
         "pid": proc.pid,          # stop kills this mGBA only, never another one on the machine
         "started_at": datetime.now().isoformat(timespec="seconds"),
+        **({"battery_save": str(battery)} if battery else {}),
     }))
     os.replace(tmp, SESSION)
     print(f"bridge up: {info['title']} {info['code']} frame={info['frame']}")

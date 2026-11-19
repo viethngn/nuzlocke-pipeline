@@ -16,7 +16,7 @@ from pipeline.run.events import EventLog
 
 PLAY_TOOLS = ("walk_to", "travel_to", "interact", "advance_dialog", "press_buttons", "choose",
               "battle_turn", "catch", "learn_move", "answer_prompt", "find_encounter", "heal_at_center",
-              "party_order", "give_item", "take_item", "use_item", "use_repel", "set_exp_share", "fish",
+              "party_order", "give_item", "take_item", "use_item", "use_repel", "set_exp_share", "save_game", "fish",
               "pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench", "nickname", "buy", "sell", "grind",
               "choose_party")
 PC_TOOLS = ("pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench")

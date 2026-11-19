@@ -379,6 +379,7 @@ def test_whiteout_ends_run(env):
     assert json.loads((env[1] / "run.json").read_text())["status"] == "lost"
     assert "run_over" in eng.check("walk_to", {}, st())
     assert "run_over" in eng.check("travel_to", {}, st())
+    assert "run_over" in eng.check("save_game", {}, st())
     assert eng.check("get_state", {}, st()) is None
 
 
