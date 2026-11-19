@@ -931,3 +931,46 @@ def test_tool_stated_methods_ignore_the_surf_bit(env):
     end(eng, s, "won")
     wild(eng, s, tool="fish", args={"rod": "old_rod"}, map_=(0, 17))
     assert s.of("encounter")[1][1]["method"] == "rod"
+
+# -- the area's one encounter at stake: warn before walking, note it in battle ---------------------------
+def _hurt(pers, hp):
+    return NS(personality=pers, species=10, level=5, hp=hp, max_hp=20, nickname="", shiny=False, is_egg=False)
+
+
+def test_find_encounter_at_risk_reasons_then_confirm(env):
+    eng = make_engine(env)
+    eng.bag_reader = lambda: BALLS
+    healthy = [mon(1, 10), mon(2, 30)]
+    assert eng.check("find_encounter", {}, st(party=healthy)) is None
+    cases = {"below half HP": [_hurt(1, 9), mon(2, 30)], "only one living": [mon(1, 10), _hurt(2, 0)]}
+    for why, party in cases.items():
+        msg = eng.check("find_encounter", {"method": "land"}, st(party=party))
+        assert msg.startswith("encounter_at_risk") and why in msg and "Route 101" in msg and "confirm=True" in msg
+        assert eng.check("find_encounter", {"confirm": True}, st(party=party)) is None
+        assert eng.check("find_encounter", {"purpose": "grind"}, st(party=party)) is None
+    eng.ledger.apply({"id": "e1", "type": "balls_received", "data": {}})
+    eng.bag_reader = lambda: NO_BALLS          # every ball thrown since
+    msg = eng.check("find_encounter", {}, st(party=healthy))
+    assert msg.startswith("encounter_at_risk") and "no Poké Balls" in msg
+
+
+def test_find_encounter_no_warning_before_first_balls_or_on_used_area(env):
+    eng, s = make_engine(env), Sink()
+    eng.bag_reader = lambda: NO_BALLS          # never owned a ball: the encounter does not count, nothing is at stake
+    assert eng.check("find_encounter", {}, st(party=[mon(1, 10)])) is None
+    eng.bag_reader = lambda: BALLS
+    wild(eng, s)
+    end(eng, s, "won")
+    assert eng.check("find_encounter", {}, st(party=[mon(1, 10)])).startswith("rule_blocked")   # used: no at-risk
+
+
+def test_counting_battle_notes_the_one_chance_and_run_spends_it(env):
+    eng, s = make_engine(env), Sink()
+    r = wild(eng, s)
+    assert r["verdict"] == "counts" and "Route 101's one encounter" in r["note"] and "catching is allowed" in r["note"]
+    r = end(eng, s, "ran")
+    assert "Route 101" in r["note"] and "spent" in r["note"]
+    eng2, s2 = make_engine(env), Sink()
+    eng2.ledger.apply({"id": "e1", "type": "gift", "data": {"species": 10, "family": 10, "personality": 1}})
+    assert "note" not in wild(eng2, s2, species=10)     # a dupe: the area is not at stake
+    assert "note" not in end(eng2, s2, "ran")

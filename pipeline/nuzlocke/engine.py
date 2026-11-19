@@ -225,10 +225,15 @@ class RulesEngine:
                 and state is not None:
             map_ = [state.map_group, state.map_num]
             key = self.area_key(map_, self._method(tool, args))
+            name = (self.areas.get(self.area_of(map_)) or {}).get("name") or key
             if key is not None and self._slot_used(map_, self._method(tool, args)):
-                name = (self.areas.get(self.area_of(map_)) or {}).get("name") or key
                 return (f"rule_blocked: this area's encounter is already used ({name}); a wild battle here cannot "
                         "be caught. Pass purpose=\"grind\" to look for battles for experience")
+            risk = [] if key is None or args.get("confirm") else self._encounter_risk(state)
+            if risk:
+                return (f"encounter_at_risk: this is {name}'s one encounter: if it faints, flees or you run, the area "
+                        f"is spent. At risk: {'; '.join(risk)}. Nothing was pressed: heal or get Poké Balls first, "
+                        "or call again with confirm=True to go ahead")
         if tool == "catch":
             if led.battle_kind == "trainer":
                 return "rule_blocked: you cannot catch a trainer's Pokémon"
@@ -240,6 +245,26 @@ class RulesEngine:
             if oe.get("verdict") not in CATCHABLE:
                 return f"rule_blocked: {oe.get('verdict')}: {oe.get('why')}"
         return None
+
+    def _encounter_risk(self, state) -> list[str]:
+        """Why taking an unused area's one encounter now is risky: a warning the player can confirm past, never a refusal."""
+        led, why = self.ledger, []
+        try:
+            balls = self.bag_reader().get("Poké Balls") if self.bag_reader is not None else None
+        except Exception:  # noqa: BLE001 - unread bag: no ball warning
+            balls = None
+        if balls == []:
+            if self.rules.count_from == "first_balls" and not led.balls_received:
+                return []          # never owned a ball: this encounter does not count, nothing is at stake
+            why.append("no Poké Balls in the bag")
+        party = list(getattr(state, "party", None) or [])
+        lead = next((m for m in party if not hasattr(m, "hp") or m.hp > 0), None)   # an unread slot is not guessed
+        if hasattr(lead, "hp") and getattr(lead, "max_hp", None) and lead.hp * 2 < lead.max_hp:
+            why.append(f"the lead {self._name(lead)} is below half HP ({lead.hp}/{lead.max_hp})")
+        living = [m for m in _mons(state) if m.hp > 0 and led.key(m) not in led.dead and not getattr(m, "is_egg", False)]
+        if party_whole(state) and len(living) == 1:
+            why.append("only one living Pokémon in the party")
+        return why
 
     # -- after a tool ---------------------------------------------------------------------------
     def after(self, tool, args, result, before, after, events, emit) -> dict:
@@ -273,7 +298,12 @@ class RulesEngine:
                 self._battle_method = None
                 had_battle_end = True
                 late_end = bool(d.get("late")) and getattr(before, "mode", None) in ("overworld", "dialogue")
+                spent = led.open_encounter
                 self._on_battle_end(d, before, after, put)
+                outcome = OUTCOMES.get(d.get("outcome"), "unknown")
+                if spent and spent.get("uses_area") and outcome != "caught":
+                    res["note"] = (f"{spent.get('area_name') or spent.get('area_key')}'s encounter is now spent "
+                                   f"({outcome}): nothing more can be caught there")
             led.apply(ev)
         self._judge_late(tool, args, before, after, put)
 
@@ -356,6 +386,9 @@ class RulesEngine:
         if oe:  # the encounter may have been written by an earlier call
             res.setdefault("verdict", oe.get("verdict"))
             res.setdefault("species", oe.get("species"))
+            if oe.get("uses_area"):
+                res["note"] = (f"this is {oe.get('area_name') or oe.get('area_key')}'s one encounter: catching is allowed "
+                               "and this is its only chance; if it faints, flees or you run, the area is spent")
         return res
 
     def _nickname_check(self, args, state) -> str | None:
