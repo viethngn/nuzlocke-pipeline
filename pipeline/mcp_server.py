@@ -121,6 +121,7 @@ def _recorder():
             engine = RulesEngine(run.dir, load_rules(run.dir), paths.rom_dir(run.rom_id) / "extracted")
             engine.pc_reader = lambda: _get_ctx()[2]._read_pc()
             engine.bag_reader = lambda: _get_ctx()[2]._read_bag()
+            engine.surf_reader = lambda: _get_ctx()[2]._is_surfing(None)   # a walk-started wild battle: land or water
         rec = Recorder(c, p, _LazyTables(), run, saves=SavePolicy(c, run.dir) if run else None, engine=engine)
         _ctx["recorder"], _ctx["recorder_key"] = rec, key
         try:
