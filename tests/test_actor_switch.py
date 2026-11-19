@@ -212,3 +212,33 @@ def test_a_voluntary_switch_ends_its_turn_once_and_an_unconfirmed_one_counts_as_
     assert a.battle_turn({"switch": 2})["reason"] == "switch_unconfirmed"
     a.battle_turn({"advance": True})                                       # A was pressed: fail toward a spent turn
     assert a.conditions.turn == 2
+
+
+# -- Task 9: the pick split from the confirmation (singles presses pinned) ----------------------
+def test_open_submenu_at_call_start_keeps_its_presses():
+    f, a, r = run(pm_nodes(), start="sub", player=bmon(hp=0, personality=HOT), vals={"pcur": 2})
+    assert (r["status"], r["reason"]) == ("done", "turn"), r
+    assert f.keys() == ["A", "A"] and not f.unexpected
+
+
+def test_pick_switch_stops_when_menu_closes():
+    f, a = mk(pm_nodes(), "pm", known=KNOWN, party_menu=True, party=PARTY4, player=bmon(hp=0, personality=HOT))
+    call = a._begin({"type": "battle_turn", "switch": 2})
+    assert a._pick_switch(call, 0x33333333) is None
+    assert f.keys() == ["Down", "Down", "A", "A"] and f.cur == "go"     # the confirm half has not run
+    assert a._confirm_switched(call, 0x33333333) is None and f.keys() == ["Down", "Down", "A", "A"]
+
+
+def test_confirm_switched_watches_battler_2():
+    ally = 0x33333333
+    f, a = mk({"act2": act(None, on={"A": None}), "over": OVER}, "act2", known=KNOWN, party_menu=True,
+              party=PARTY4, player=bmon(personality=HOT), ally=bmon(personality=ally), double=True)
+    assert a._active_personality(2) == ally and a._active_personality() == HOT
+    assert a._confirm_switched(a._begin({}), ally, battler=2) is None and f.presses == []
+    r = a._confirm_switched(a._begin({}), ally)                       # battler 0 is not the ally: unconfirmed
+    assert r["reason"] == "switch_unconfirmed" and f.presses == []
+
+
+def test_refusal_texts_cover_doubles():
+    from pipeline.battle.switch import REFUSAL_TEXTS
+    assert "already in battle" in REFUSAL_TEXTS and "already been selected" in REFUSAL_TEXTS
