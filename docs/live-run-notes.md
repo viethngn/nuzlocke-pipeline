@@ -180,3 +180,16 @@ The log has `whiteout` and `run_end: lost` (e000504, e000505); run.json status i
 49. `[player]` **Sonnet's judgement cost the run**: it walked for a heal at 3/27 HP with Potions in the bag, twice,
     then kept switching fresh low-level Pokémon into a foe that out-sped them. The harness gave it no warning
     (items 41, 43), but a careful player would not have left the spot.
+
+### After tides-03: fixed on `live-fixes`, waiting for a reconnect (D-146)
+Items 40, 41, 42, 43, 45, 46, 47 are fixed in code (1613 tests pass). 44 is expected fixed by the unloaded D-145 batch.
+48 (preview wording on stat stages and KO chances) and 49 (player judgement) are open.
+
+**First things to check live after the `nuz` server is reconnected** (nothing from D-144, D-145 or D-146 has run):
+1. `battle_turn({"advance": true})` at a battle start and after a turn: no `menu_desync`, no open move menu.
+2. A Potion in battle: `battle_turn({"item": "Potion", "target": n})`: the battle bag's Items pocket, the party cursor, the waits.
+3. `walk_to` / `travel_to` toward an unbeaten trainer: goes around, or stops one tile short with `trainer_ahead`.
+4. `heal_at_center`: names the Center it chose; from Route 102 east it should be Oldale.
+5. `help("rules")` and the server instructions carry the rules briefing.
+6. `travel_to("<town>")` from inside a building walks outside.
+7. An evolution scene (still never seen live).
