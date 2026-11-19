@@ -64,6 +64,7 @@ class RulesEngine:
         self._ledger: RunLedger | None = None
         self._whiteout_open = False
         self.pc_reader = None          # () -> read_storage's result; the PC rules read the boxes through it
+        self.bag_reader = None         # () -> read_bag's result; count_from first_balls reads the Poké Balls pocket
         self.battle_kind_reader = None  # () -> "wild" | "trainer" | None, from the live battle (gBattleTypeFlags)
         self._battle_method: str | None = None   # encounter method of the open battle, from the call that started it
         self._badges_seen = None       # an unconfirmed badge read (sorted tuple), waiting for a second read to agree
@@ -574,18 +575,39 @@ class RulesEngine:
         fam = self.families.get(e.species, e.species)
         key = self.area_key(map_, method)
         used = self._slot_used(map_, method)
-        verdict, why, uses = self._verdict(area, used, fam, e.shiny, method)
+        balls = self._balls_received(put, after) if self.rules.count_from == "first_balls" else True
+        verdict, why, uses = self._verdict(area, used, fam, e.shiny, method, balls)
         data = {"area_id": area, "area_name": (self.areas.get(area) or {}).get("name"), "area_key": key,
                 "method": method, "species": e.species, "species_name": self.species.get(e.species, {}).get("name"),
                 "family": fam, "level": e.level, "shiny": bool(e.shiny), "personality": e.personality,
                 "verdict": verdict, "why": why, "uses_area": uses}
+        if balls is None:      # fail closed: an unread bag never spares the area
+            data.update(why=why + "; whether Poké Balls were received could not be read, so it is judged as if they were",
+                        unknown=["balls"])
         put("encounter", data, state=after)
         res["verdict"] = verdict
 
-    def _verdict(self, area, used, fam, shiny, method) -> tuple[str, str, bool]:
+    def _balls_received(self, put, state) -> bool | None:
+        """Whether the run has ever owned a Poké Ball: the ledger's fact, else the Balls pocket now (non-empty logs
+        `balls_received`, so the fact outlives the balls and a re-fold). None = the pocket could not be read."""
+        if self.ledger.balls_received:
+            return True
+        try:
+            balls = self.bag_reader().get("Poké Balls") if self.bag_reader is not None else None
+        except Exception:  # noqa: BLE001 - bridge error or undiscovered bag: unknown
+            balls = None
+        if not isinstance(balls, list):
+            return None
+        if balls:
+            put("balls_received", {"balls": [{"name": b.get("name"), "qty": b.get("qty")} for b in balls]}, state=state)
+        return bool(balls)
+
+    def _verdict(self, area, used, fam, shiny, method, balls=True) -> tuple[str, str, bool]:
         r, led = self.rules, self.ledger
         if shiny and r.shiny_clause:
             return "shiny", "shiny clause: always catchable, does not use the area", False
+        if balls is False:
+            return "not_counted", "no Poké Balls received yet: the encounter does not count and the area stays unused", False
         if area is None:
             if used:
                 return "area_used", "this map has no area in areas.json and its encounter is already used", False

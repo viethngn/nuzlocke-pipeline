@@ -794,3 +794,67 @@ def test_checks_use_the_guarded_badge_count_not_an_unconfirmed_read(env):
     assert eng.ledger.badges == 0
     capped = eng.check("use_item", {"item": "Rare Candy", "slot": 1}, st(party=[mon(5, 1, 15)], badges=8))
     assert capped and "level cap 15" in capped
+
+
+# -- encounters.count_from: first_balls (the default) -------------------------------------------
+NO_BALLS = {"Items": [], "Poké Balls": [], "TM/HM": [], "Berries": [], "Key Items": []}
+BALLS = {**NO_BALLS, "Poké Balls": [{"id": 4, "name": "Poké Ball", "qty": 5}]}
+
+
+def test_wild_before_balls_not_counted_area_unused(env):
+    eng, s = make_engine(env), Sink()
+    eng.bag_reader = lambda: NO_BALLS
+    r = wild(eng, s)                    # the scripted Birch-rescue battle
+    enc = s.of("encounter")[0][1]
+    assert enc["verdict"] == "not_counted" and not enc["uses_area"] and "Poké Balls" in enc["why"]
+    assert r["verdict"] == "not_counted" and "route-101" not in eng.ledger.areas_used
+    assert eng.check("catch", {}, st("battle")).startswith("rule_blocked: not_counted")
+    end(eng, s, "won")
+    assert eng.check("find_encounter", {}, st()) is None
+    eng.bag_reader = lambda: BALLS
+    wild(eng, s, species=30)            # first encounter after balls
+    assert s.of("encounter")[1][1]["verdict"] == "counts" and "route-101" in eng.ledger.areas_used
+    assert s.types().count("balls_received") == 1
+
+
+def test_not_counted_before_dupes_clause(env):
+    eng, s = make_engine(env), Sink()
+    eng.ledger.apply({"id": "e1", "type": "gift", "data": {"species": 1, "family": 1, "personality": 100}})  # starter
+    eng.bag_reader = lambda: NO_BALLS
+    wild(eng, s, species=2)
+    assert s.of("encounter")[0][1]["verdict"] == "not_counted"
+
+
+def test_balls_used_up_still_count_and_survive_rebuild(env):
+    eng, s = make_engine(env), Sink()
+    eng.bag_reader = lambda: BALLS
+    wild(eng, s)
+    end(eng, s, "won")
+    eng.bag_reader = lambda: NO_BALLS      # every ball thrown or sold since
+    wild(eng, s, map_=(0, 17))
+    assert s.of("encounter")[1][1]["verdict"] == "counts"
+    events = [{"id": f"e{i + 1:06d}", "type": t, "data": d} for i, (t, d, _, _) in enumerate(s.calls)]
+    led = RunLedger.from_events(events, eng.area_of, eng.families)
+    assert led.balls_received and set(led.areas_used) == {"route-101", "route-102"}
+
+
+def test_balls_unreadable_counts_with_unknown(env):
+    eng, s = make_engine(env), Sink()
+    eng.bag_reader = lambda: {**NO_BALLS, "Poké Balls": "not_discovered"}
+    wild(eng, s)
+    enc = s.of("encounter")[0][1]
+    assert enc["verdict"] == "counts" and enc["uses_area"] and enc["unknown"] == ["balls"]
+
+    def boom():
+        raise RuntimeError("bridge")
+    eng.bag_reader = boom
+    wild(eng, s, map_=(0, 17))
+    assert s.of("encounter")[1][1]["verdict"] == "counts"
+
+
+def test_count_from_start_keeps_old_behaviour(env):
+    eng, s = make_engine(env, encounters={"count_from": "start"}), Sink()
+    eng.bag_reader = lambda: NO_BALLS
+    wild(eng, s)
+    enc = s.of("encounter")[0][1]
+    assert enc["verdict"] == "counts" and "unknown" not in enc

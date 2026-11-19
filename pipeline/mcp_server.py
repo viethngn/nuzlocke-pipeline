@@ -91,6 +91,7 @@ def _recorder():
 
             engine = RulesEngine(run.dir, load_rules(run.dir), paths.rom_dir(run.rom_id) / "extracted")
             engine.pc_reader = lambda: _get_ctx()[2]._read_pc()
+            engine.bag_reader = lambda: _get_ctx()[2]._read_bag()
         rec = Recorder(c, p, _LazyTables(), run, saves=SavePolicy(c, run.dir) if run else None, engine=engine)
         _ctx["recorder"], _ctx["recorder_key"] = rec, key
         try:
@@ -390,7 +391,7 @@ def battle_turn(action: dict, reason: str | None = None) -> dict:
 
 @mcp.tool()
 def catch(ball: str, reason: str | None = None) -> dict:
-    """[act] Throw a ball at the wild Pokemon: opens the bag, goes to the Poke Balls pocket, selects `ball` by its in-game name (e.g. "Poké Ball") and uses it. Needs the action menu of a wild battle and that ball in the bag; refuses trainer battles, and battles whose kind cannot be read (illegal_action, nothing pressed). Stops like battle_turn: done/turn if it broke free (next preview), done/caught when caught, interrupted/choice_prompt for the nickname prompt (answer with answer_prompt), failed/not_discovered if the bag is not yet discovered for this ROM (nothing pressed); failed/menu_desync when the bag cursor did not land on that ball (nothing thrown; the bag may still be open: check get_state); interrupted/double_battle_unsupported in a double battle (nothing pressed: call ask_user). The Nuzlocke rules engine refuses the throw (rule_blocked, nothing pressed) when the encounter's area is used, it is a dupe, or the run is over, and with rule_check_failed when the rules cannot be checked (e.g. no encounter verdict for this battle): fail closed, nothing pressed; the result's `rules` block says what it decided. Optional `reason` is recorded as a decision event."""
+    """[act] Throw a ball at the wild Pokemon: opens the bag, goes to the Poke Balls pocket, selects `ball` by its in-game name (e.g. "Poké Ball") and uses it. Needs the action menu of a wild battle and that ball in the bag; refuses trainer battles, and battles whose kind cannot be read (illegal_action, nothing pressed). Stops like battle_turn: done/turn if it broke free (next preview), done/caught when caught, interrupted/choice_prompt for the nickname prompt (answer with answer_prompt), failed/not_discovered if the bag is not yet discovered for this ROM (nothing pressed); failed/menu_desync when the bag cursor did not land on that ball (nothing thrown; the bag may still be open: check get_state); interrupted/double_battle_unsupported in a double battle (nothing pressed: call ask_user). The Nuzlocke rules engine refuses the throw (rule_blocked, nothing pressed) when the encounter's area is used, it is a dupe, it does not count (not_counted: no Poké Balls received yet), or the run is over, and with rule_check_failed when the rules cannot be checked (e.g. no encounter verdict for this battle): fail closed, nothing pressed; the result's `rules` block says what it decided. Optional `reason` is recorded as a decision event."""
     return _play("catch", {"ball": ball, "reason": reason}, lambda: _guard(lambda: _get_ctx()[2].catch(ball)))
 
 

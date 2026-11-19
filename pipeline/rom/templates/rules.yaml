@@ -1,6 +1,7 @@
 whiteout: run_ends              # or: continue_with_penalty
 encounters:
   first_per_area: true
+  count_from: first_balls       # a wild encounter uses the area only once the run has had Poké Balls; "start": from the first battle
   dupes_clause: true
   shiny_clause: true
   static_and_gift_count: true   # static/gift Pokémon use up the area's encounter
