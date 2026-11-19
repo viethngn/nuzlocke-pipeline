@@ -9,6 +9,7 @@ from pipeline.emu.client import EmuClient
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.profile import Profile, require
 from pipeline.rom.tables import CATEGORIES, TYPE_NAMES, RomTables
+from pipeline.state.pokemon import PARTY_MON_SIZE as PARTY_MON_BYTES   # personality is a mon's first u32
 
 TEXT_BYTES = 0x100
 BATTLE_TYPE_TRAINER = 1 << 3
@@ -192,3 +193,77 @@ def read_battle(c: EmuClient, p: Profile, tables: RomTables,
         return None
     is_trainer = bool(struct.unpack("<I", res[2])[0] & BATTLE_TYPE_TRAINER) if has_flags else None
     return BattleState(is_trainer=is_trainer, player=player, foe=foe)
+
+
+
+@dataclass
+class FieldState:
+    """All four battlers of a double or partner battle (index = battler id = B_POSITION_*)."""
+    format: str
+    is_trainer: bool | None
+    battlers: list            # BattleMon | None per battler
+    party_slots: list         # live gPlayerParty index of battlers 0 and 2 (by personality); None otherwise
+    two_opponents: bool
+    field: dict = field(default_factory=_field)
+    conditions: object | None = None
+
+    def empty(self, b: int) -> bool:
+        m = self.battlers[b]
+        return m is None or m.hp == 0
+
+    def alive(self) -> set[int]:
+        return {b for b in range(4) if not self.empty(b)}
+
+    def pair(self, you: int, foe: int) -> BattleState:
+        return BattleState(is_trainer=self.is_trainer, player=self.battlers[you], foe=self.battlers[foe],
+                           field=self.field, conditions=None)
+
+    def rows(self) -> list[dict]:
+        from pipeline.battle.seats import POSITIONS, seat   # seats -> screen -> state: import here
+        out = []
+        for b, m in enumerate(self.battlers):
+            row = {"pos": POSITIONS[b], "seat": seat(b, self.format)}
+            if m is not None:
+                row.update(name=m.nickname, species=m.name, level=m.level, hp=f"{m.hp}/{m.max_hp}",
+                           status=m.status["name"])
+            if not b & 1:
+                row["party_slot"] = self.party_slots[b]
+            if self.empty(b):
+                row["empty"] = True
+            out.append(row)
+        return out
+
+
+def read_field(c: EmuClient, p: Profile, tables: RomTables,
+               *, was_in_battle: bool = False) -> FieldState | None:
+    """All four battlers in one read; None outside battle, in a single battle, or when the flags are unread."""
+    from pipeline.battle.seats import BATTLE_TYPE_TWO_OPPONENTS, battle_format   # see FieldState.rows
+    gmain = require(p, "gMain")
+    bm = require(p, "gBattleMons")
+    flags_sym = p.symbols.get("gBattleTypeFlags")
+    if not (flags_sym and flags_sym.evidence):
+        return None
+    count_sym = require(p, "gPlayerPartyCount")
+    party_sym = require(p, "gPlayerParty")
+    lay = p.layouts["BattlePokemon"]
+    stride = int(p.layouts["BattlePokemon.stride"])
+
+    res = c.read_many([(gmain.addr, 8), (bm.addr, 4 * stride), (flags_sym.addr, 4),
+                       (count_sym.addr, 1), (party_sym.addr, 6 * PARTY_MON_BYTES)])
+    callback2 = struct.unpack_from("<I", res[0], 4)[0]
+    in_battle = p.mode_signatures.get("battle") == callback2
+    ended = p.mode_signatures.get("overworld") == callback2
+    if not in_battle and not (ended and was_in_battle):
+        return None
+    flags = struct.unpack("<I", res[2])[0]
+    fmt = battle_format(flags)
+    if fmt == "single":
+        return None
+    battlers = [decode_battle_mon(res[1][i * stride:(i + 1) * stride], lay, tables) for i in range(4)]
+    party_pv = [struct.unpack_from("<I", res[4], i * PARTY_MON_BYTES)[0] for i in range(min(res[3][0], 6))]
+    slots: list[int | None] = []
+    for b, m in enumerate(battlers):
+        hit = None if b & 1 or m is None or m.personality not in party_pv else party_pv.index(m.personality)
+        slots.append(hit)
+    return FieldState(format=fmt, is_trainer=bool(flags & BATTLE_TYPE_TRAINER), battlers=battlers,
+                      party_slots=slots, two_opponents=bool(flags & BATTLE_TYPE_TWO_OPPONENTS))

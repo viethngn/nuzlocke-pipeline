@@ -242,6 +242,29 @@ def test_badge_flag_past_the_bytes_read_makes_badges_unknown():
     assert _far_badge_state([2151, 2152, 2153]).badges == [1, 2]       # in range: unchanged
 
 
+def test_game_state_battle_format():
+    flags_at = 0x02000900
+
+    class Rec(Fake):
+        def _read(self, a, n):
+            self.seen.append(a)
+            return super()._read(a, n)
+
+    def run(cb2):
+        f = Rec(cb2=cb2)
+        f.seen = []
+        f.mem[flags_at] = struct.pack("<I", 0x9)
+        st = read_state(f, make_profile(symbols={"gBattleTypeFlags": sym(flags_at)}))
+        return st, f
+
+    st, f = run(BATTLE)
+    assert st.battle_format == "double" and flags_at in f.seen and f.trips <= 2
+    assert "battle_format" not in st.summary()
+    st, f = run(OVER)
+    assert st.battle_format is None and flags_at not in f.seen
+    assert read_state(Fake(cb2=BATTLE), make_profile()).battle_format is None   # no flags symbol: unknown
+
+
 def test_engine_with_badges_past_the_read_gives_unknown_cap(env):  # noqa: F811
     after = est()
     after.badges = _far_badge_state([2151, 2400]).badges
