@@ -10,6 +10,9 @@ from tests.test_preview_doubles import MOVES, TB, field_state, mon
 MOVES.setdefault(106, Move(106, "Acupressure", 1, 2, 0, 0, 30, effect_name="EFFECT_ACUPRESSURE",
                          target=T["user"] | T["ally"]))
 MOVES.setdefault(107, Move(107, "Haze", 1, 2, 0, 0, 30, effect_name="EFFECT_HAZE", target=T["all_battlers"]))
+MOVES.setdefault(108, Move(108, "Curse", 8, 2, 0, 0, 10, effect_name="EFFECT_CURSE", target=T["selected"]))
+MOVES.setdefault(109, Move(109, "Expanding Force", 14, 0, 80, 100, 10, effect_name="EFFECT_EXPANDING_FORCE",
+                           target=T["selected"]))
 ALL_SCREENS = {"picker", "show_targets", "show_field"}
 
 
@@ -179,7 +182,40 @@ def test_disabled_move_refused(monkeypatch):
     assert [x["pos"] for x in r] == ["left"] and "Disabled" in r[0]["hint"]
 
 
+def test_encore_other_move_refused(monkeypatch):
+    def cond(state):
+        c = Conditions()
+        if state.player.nickname == "Gale":
+            c.vol["you"]["encore"] = Entry(turns=3, move="Tackle")
+        return c
+    monkeypatch.setattr(orders_mod, "conditions_from_state", cond)
+    left = mon("Gale", (1, 5), pv=0)
+    r = check(o(mv("left", 1, "foe_left"), mv("right", 0, "foe_left")), fs_(left=left))
+    assert [x["pos"] for x in r] == ["left"] and "Encore" in r[0]["hint"]
+    assert check(o(mv("left", 0, "foe_left"), mv("right", 0, "foe_left")), fs_(left=left)) == []
+
+
 # -- targets -------------------------------------------------------------------------------------------------
+
+def test_curse_by_non_ghost_takes_no_target():
+    fs = fs_(left=mon("Gale", (1, 108), pv=0))          # the move data says selected; the game says user
+    assert check(o(mv("left", 1), mv("right", 0, "foe_left")), fs) == []
+    r = check(o(mv("left", 1, "foe_left"), mv("right", 0, "foe_left")), fs)
+    assert [x["pos"] for x in r] == ["left"] and "no target picker" in r[0]["hint"]
+    ghost = mon("Gale", (1, 108), pv=0)
+    ghost.types = ["Ghost"]
+    r = check(o(mv("left", 1), mv("right", 0, "foe_left")), fs_(left=ghost))
+    assert [x["pos"] for x in r] == ["left"] and "give 'target'" in r[0]["hint"]
+
+
+def test_expanding_force_unknown_terrain_refused():
+    fs = fs_(left=mon("Gale", (1, 109), pv=0))           # field not read: picker or both foes is unknown
+    fs.field = {**fs.field, "known": False}
+    r = check(o(mv("left", 1, "foe_left"), mv("right", 0, "foe_left")), fs)
+    assert [x["pos"] for x in r] == ["left"] and "Psychic Terrain" in r[0]["hint"]
+    fs.field = {**fs.field, "known": True, "terrain": "psychic"}
+    assert check(o(mv("left", 1), mv("right", 0, "foe_left")), fs) == []    # both foes: no picker
+
 
 def test_target_required_when_picker_opens():
     r = check(o(mv("left", 0), mv("right", 0, "foe_left")))

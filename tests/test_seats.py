@@ -76,3 +76,30 @@ def test_source_rules_beyond_the_plan():
     assert reachable(16 | 128, 0, ALL) == {0, 2}
     assert screen_for(16 | 128, 0, {0, 1, 3}) is None
     assert hits(4, 0, {0, 1, 2}) == [1]
+
+
+def test_move_target_overrides_as_get_battler_move_target_type():
+    from types import SimpleNamespace as NS
+
+    from pipeline.battle.seats import move_target
+    T = MOVE_TARGET
+
+    def mv(name, effect="EFFECT_HIT", target=T["selected"]):
+        return NS(name=name, effect_name=effect, target=target)
+
+    def mon(types=("Normal",), name="Fakemon"):
+        return NS(types=list(types), name=name, item=None, ability="", volatile={})
+    curse = mv("Curse", "EFFECT_CURSE")
+    assert move_target(curse, mon(), None) == T["user"]
+    assert move_target(curse, mon(("Normal", "Ghost")), None) == T["selected"]
+    ef = mv("Expanding Force", "EFFECT_EXPANDING_FORCE")
+    psychic = {"known": True, "terrain": "psychic"}
+    assert move_target(ef, mon(), None) is None                         # terrain not read: unknown
+    assert move_target(ef, mon(), {"known": False, "terrain": None}) is None
+    assert move_target(ef, mon(), psychic) == T["both"]
+    assert move_target(ef, mon(("Flying",)), psychic) == T["selected"]  # not grounded
+    assert move_target(ef, mon(), {"known": True, "terrain": None}) == T["selected"]
+    ts = mv("Tera Starstorm", "EFFECT_TERA_STARSTORM")
+    assert move_target(ts, mon(name="Terapagos"), None) is None         # the Stellar form is not told apart
+    assert move_target(ts, mon(), None) == T["selected"]
+    assert move_target(mv("Tackle"), mon(), None) == T["selected"]

@@ -105,6 +105,19 @@ def test_screen_not_discovered_marked():
     assert "refused" not in _row(out, "left", "Swords Dance")
 
 
+def test_target_overrides_follow_the_game():
+    MOVES.setdefault(108, Move(108, "Curse", 8, STAT, 0, 0, 10, effect_name="EFFECT_CURSE", target=T["selected"]))
+    MOVES.setdefault(109, Move(109, "Expanding Force", 14, PHYS, 80, 100, 10,
+                               effect_name="EFFECT_EXPANDING_FORCE", target=T["selected"]))
+    fs = field_state(left=mon("Gale", (1, 108, 109)))
+    out = preview(replace(fs, field=fld(terrain="psychic")))
+    curse, ef = _row(out, "left", "Curse"), _row(out, "left", "Expanding Force")
+    assert curse["screen"] is None and curse["needs_target"] is False and set(curse["vs"]) == {"self"}
+    assert ef["screen"] == "show_targets" and ef["spread"] is True and set(ef["vs"]) == {"foe_left", "foe_right"}
+    ef = _row(preview(replace(fs, field=fld(known=False))), "left", "Expanding Force")
+    assert "unknown" in ef["refused"] and ef["needs_target"] is True     # the move data's own target, refused
+
+
 def test_theirs_cover_both_of_ours():
     out = preview(field_state())
     assert set(out["theirs"]) == {"foe_left", "foe_right"}

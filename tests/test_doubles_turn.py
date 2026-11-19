@@ -146,6 +146,38 @@ def test_refusal_text_between_seats_stops_without_a_press():
     assert r["entered"] == [] and r["held"] == [] and f.presses[-1] == ("tgt", "A")
 
 
+def test_advance_first_call_sets_format_and_feeds_field_tracker():
+    n = nodes(f1=text("Foe FOEB\nfainted!", "nxt"))
+    f, a = mk(n, start="f1")
+    f.foe2 = bmon(3, moves=(1, 0, 0, 0), pp=(10, 0, 0, 0), hp=0, name="FoeB", types=(1, 1, 10), personality=0xB2)
+    assert a._format is None
+    r = a.battle_turn({"advance": True})
+    assert a._format == "double" and (r["status"], r["reason"]) == ("done", "turn"), r
+    ko = [e for e in r["new_events"] if e["type"] == "ko"]
+    assert ko and ko[0]["pos"] == "foe_right" and ko[0]["personality"] == 0xB2, r["new_events"]
+
+
+def test_struggle_text_between_seats_keeps_the_order_held():
+    n = nodes()
+    n["act"]["on"]["A"] = lambda f: "nomoves" if f.vals["act"] == 0 else None
+    n["nomoves"] = {"text": "GALE has no\nmoves left!", "auto": (40, "w2")}
+    left = bmon(3, moves=(1, 3, 0, 0), pp=(0, 0, 0, 0), name="Gale", types=(1, 1, 10), personality=0xA0)
+    f, a = mk(n, player=left)
+    r = a.battle_turn({"orders": [{"pos": "left", "move": 0}, TACKLE_R]})
+    assert (r["status"], r["reason"]) == ("done", "turn") and r["entered"] == ["left", "right"], r
+
+
+def test_encore_hold_unknown_in_the_turn_result():
+    n = nodes()
+    n["act"]["on"]["A"] = lambda f: "w2" if f.vals["act"] == 0 else None     # FIGHT: no move menu (Encore)
+    n["act2"]["on"]["B"] = "limbo"                                          # B taken, nothing read back
+    n["limbo"] = {"text": ""}
+    f, a = mk(n)
+    r = a.battle_turn({"orders": [TACKLE_L, TACKLE_R]})
+    assert r["status"] == "failed" and r["held"] == [] and r["unknown"] == ["left"] and r["entered"] == [], r
+    assert "unknown" in r["hint"]
+
+
 # -- forced replacements ----------------------------------------------------------------------------------------
 
 FOUR = PARTY + [dict(nickname="SHELL", species=3, moves=(1, 0, 0, 0), pp=(10, 0, 0, 0), hp=20, max_hp=20, level=5,
