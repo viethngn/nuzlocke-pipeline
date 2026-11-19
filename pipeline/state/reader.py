@@ -6,6 +6,7 @@ import struct
 from dataclasses import dataclass, field
 from typing import Literal
 
+from pipeline.battle.seats import battle_format
 from pipeline.emu.client import EmuClient
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.profile import Profile, ProfileError, require
@@ -79,6 +80,7 @@ class GameState:
     badges: list | None = None     # badge numbers owned (1..8); None when the profile lacks the flags
     money: int | None = None
     flags: bytes = b""             # the SaveBlock1 flags array, b"" when unknown
+    battle_format: str | None = None   # single/double/partner in battle; None elsewhere or when the flags are unread
 
     def flag(self, n: int) -> bool:
         i = n // 8
@@ -215,6 +217,11 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
         ranges2.append((sb1_base + money_sym.addr, 4))
         key_idx = len(ranges2)
         ranges2.append((sb2_base + key_sym.addr, 4))
+    btype_sym = _optional(p, "gBattleTypeFlags") if mode == "battle" else None
+    btype_idx = -1
+    if btype_sym:
+        btype_idx = len(ranges2)
+        ranges2.append((btype_sym.addr, 4))
     cursor, window_id, win_idx = 0, 0, -1
     if mode == "dialogue" or (dialogue_syms and lock == 1):
         cursor, window_id = menu_raw[2], menu_raw[5]
@@ -267,6 +274,7 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
         party=mons, enemy_party=enemy_mons, player_name=player,
         text=text, prompt_open=prompt_open, cursor=cursor,
         badges=badges, money=money, flags=flags,
+        battle_format=battle_format(struct.unpack("<I", res2[btype_idx])[0]) if btype_idx >= 0 else None,
     )
 
 

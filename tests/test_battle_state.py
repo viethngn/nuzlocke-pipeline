@@ -2,7 +2,8 @@ import struct
 from types import SimpleNamespace as NS
 
 from pipeline.battle.screen import read_screen
-from pipeline.battle.state import read_battle
+from pipeline.battle.seats import BATTLE_TYPE_INGAME_PARTNER
+from pipeline.battle.state import read_battle, read_field
 from pipeline.rom.charmap import encode_text
 from pipeline.rom.profile import Profile, Symbol
 
@@ -173,3 +174,63 @@ def test_unknown_question_text_is_a_prompt_like_the_screen_reader():
     pr = profile()
     assert read_screen(Fake(ctrl=0x0805CC2D, text="Do you want to\nswap places?"), pr).phase == "prompt"
     assert read_screen(Fake(ctrl=0x0805CC2D, text="What will\nHOTWINGS do?"), pr).phase == "busy"
+
+
+FLAGS, PCOUNT, PARTY = 0x02000900, 0x02000A00, 0x02000B00
+
+
+def field_fake(flags=0x9, b3_hp=18, party=(0xB2, 0xB0)):
+    """Four battlers (personality 0xB0..0xB3); the live party lists `party` personalities in order."""
+    c = Fake()
+    c.mem[BM] = b"".join(mon(species=300 + i, personality=0xB0 + i, hp=b3_hp if i == 3 else 18)
+                         for i in range(4))
+    c.mem[FLAGS] = struct.pack("<I", flags)
+    c.mem[PCOUNT] = bytes([len(party)])
+    c.mem[PARTY] = b"".join(struct.pack("<I", pv).ljust(100, b"\0") for pv in party).ljust(600, b"\0")
+    return c
+
+
+def field_profile():
+    pr = profile()
+    pr.symbols.update({"gBattleTypeFlags": sym(FLAGS), "gPlayerPartyCount": sym(PCOUNT, 1),
+                       "gPlayerParty": sym(PARTY, 600)})
+    return pr
+
+
+def test_read_field_four_battlers():
+    c = field_fake()
+    fs = read_field(c, field_profile(), Tables())
+    assert [b.name for b in fs.battlers] == ["Sp300", "Sp301", "Sp302", "Sp303"]
+    assert fs.format == "double" and fs.is_trainer is True and fs.two_opponents is False
+    assert fs.party_slots == [1, None, 0, None]
+    rows = fs.rows()
+    assert rows[2]["seat"] == "you" and rows[2]["pos"] == "right" and rows[2]["party_slot"] == 0
+    assert rows[0] == {"pos": "left", "seat": "you", "name": "Hotwings", "species": "Sp300", "level": 5,
+                       "hp": "18/20", "status": None, "party_slot": 1}
+    assert "party_slot" not in rows[1] and rows[1]["seat"] == "foe"
+    assert fs.alive() == {0, 1, 2, 3}
+    pair = fs.pair(2, 3)
+    assert (pair.player.name, pair.foe.name, pair.is_trainer, pair.conditions) == ("Sp302", "Sp303", True, None)
+    assert pair.field is fs.field
+    assert c.trips == 1
+
+
+def test_read_field_marks_empty():
+    fs = read_field(field_fake(b3_hp=0), field_profile(), Tables())
+    assert fs.rows()[3]["empty"] is True and "empty" not in fs.rows()[1]
+    assert 3 not in fs.alive() and fs.empty(3) and not fs.empty(1)
+
+
+def test_read_field_none_in_single():
+    assert read_field(field_fake(flags=0x8), field_profile(), Tables()) is None
+    pr = field_profile()
+    del pr.symbols["gBattleTypeFlags"]
+    assert read_field(field_fake(), pr, Tables()) is None
+    over = field_fake()
+    over.mem[GMAIN] = struct.pack("<II", 0, OVER)
+    assert read_field(over, field_profile(), Tables()) is None
+
+
+def test_read_field_partner_seat():
+    fs = read_field(field_fake(flags=0x9 | BATTLE_TYPE_INGAME_PARTNER), field_profile(), Tables())
+    assert fs.format == "partner" and fs.rows()[2]["seat"] == "partner"
