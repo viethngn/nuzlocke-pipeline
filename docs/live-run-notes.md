@@ -338,3 +338,25 @@ the right party.
     save states (the pipeline never uses the in-game SAVE). If the stop state could not be loaded the whole run
     would be gone, not just the progress since a save. The state did load on the test run. Worth a rule: save in
     the game at every Pokémon Center, or at least before `./stop.sh`.
+
+### Live stage done on the test copy, 2026-11-20 (D-156)
+`run-doubles-test` (abandoned afterwards) played the Twins battle through the pipeline, in-process: the driver, then
+the same tool functions the MCP server exposes, with the recorder and the rules engine. Passed: reading, discovery,
+orders with targets, refusals with nothing pressed, back-out, switch, item, spread and whole-field moves, forced
+replacement, the refusal text paged with one A, the win, the event log (`battle_start` with `format`, one `turn`
+per call with orders and `actives`, hits by position agreeing with HP, `ko` naming the right foe, `faint` then
+`death` for ours, the dead refused as a switch-in), `save_game` (the "different game file" warning, "saved the
+game", only the run's own battery file changed).
+
+tides-04 was resumed from its own stop state at 07:03 (`recovery` e000885): battle, format `double`, the right party,
+at "TWINS GINA & MIA would like to battle!". The `nuz` server attached to the session still runs old code: a
+reconnect is needed before a player can use it.
+
+83. `[bug, log]` A faint caused by the Pokémon's own move (Memento; Explosion would be the same, in singles too) is
+    not tied to that move: `check-log` reports `moment_unattributed`.
+84. `[rough, log]` A `death` event's cause names the first Pokémon of the foe's party, not the one that dealt the
+    blow, in both formats.
+85. `[rough]` The battle code's turn counter lives in memory: it restarts at 1 if the server restarts mid-battle.
+86. `[rough]` The unknown-item hint in a doubles order says "nothing was pressed" twice.
+87. `[check]` Not tried live: two empty positions at once; a battle against two trainers (those tiles stay walls);
+    a learn-move or evolution prompt after a double battle; `heal_at_center`'s auto-save; partner battles.
