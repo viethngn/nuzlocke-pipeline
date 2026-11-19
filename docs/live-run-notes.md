@@ -272,3 +272,15 @@ evolution.
 70. `[gap]` No way to switch the Exp. Share off, so a capped lead keeps gaining. Built in D-148 (not live yet).
 71. `[gap, from the grind agent]` A direct `use_item` of an Exp. Candy is not checked against the level cap by the
     rules engine (only Rare Candy is); candies used inside `grind` are not logged as `item_used` events.
+
+### After tides-04 stretch 2: fixed on `live-fixes`, waiting for a reconnect (D-148, D-149)
+Items 60–65, 70 and 71 are fixed in code (1674 tests pass). 59 (double battles) is open and blocks the run at the
+Twins; 66–69 are open.
+
+72. `[check]` `grind`'s `fainted_member` stop reads HP: a dead Pokémon the nurse already revived may not stop it.
+73. `[rough]` The `switch_ins` warning treats a real calc `error` row as "no KO" instead of unknown.
+
+**To check live after the reconnect:** `exp_share()` against what the game shows, `set_exp_share` through the bag;
+`grind` with a target (candy count, order restored); a `no_effect` row in a real preview; `learn_move(None)` in one
+call; `heal_at_center` refused with a dead member; plus the earlier open ones (item in battle, `encounter_at_risk` on
+a walk, evolution).
