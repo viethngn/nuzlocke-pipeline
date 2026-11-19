@@ -169,14 +169,76 @@ def test_bridge_error_after_the_orders_leaves_them_unknown(monkeypatch):
     assert r["held"] == [] and r["unknown"] == ["left", "right"], r
 
 
-def test_refusal_text_between_seats_stops_without_a_press():
-    n = nodes()
+# Seaglass, live (Task 15): the refusal text waits for A; one A brings the seat's move menu back
+BELCH = "Belch cannot\nbe used!"
+
+
+def refused_right(**extra):
+    n = nodes(ref2=text(BELCH, "move2"), **extra)
+    n["tgt2"]["on"]["A"] = "ref2"
+    return n
+
+
+def late_refused_right():
+    n = refused_right(late={"text": "", "auto": (70, "ref2")})    # after _after_move's poll: the drive reads it
+    n["tgt2"]["on"]["A"] = "late"
+    return n
+
+
+def test_right_refused_one_a_then_backs_out_to_the_left():
+    for n in (refused_right(), late_refused_right()):
+        f, a = mk(n)
+        r = a.battle_turn({"orders": [TACKLE_L, TACKLE_R]})
+        assert (r["status"], r["reason"]) == ("failed", "move_refused"), r
+        assert r["entered"] == ["left"] and r["held"] == [] and "unknown" not in r, r
+        assert r["at"] == {"pos": "left", "phase": "action_menu"} and f.cur == "act", r
+        assert "right" in r["hint"] and "Belch cannot be used!" in r["hint"] and "Tackle" in r["hint"], r
+        assert f.presses.count(("ref2", "A")) == 1
+        assert f.presses[f.presses.index(("ref2", "A")) + 1:] == [("move2", "B"), ("act2", "B")], f.presses
+
+
+def test_left_refused_one_a_then_its_menu():
+    n = nodes(ref=text("GALE can't use\nTackle after the taunt!", "move"))
     n["tgt"]["on"]["A"] = "ref"
-    n["ref"] = {"text": "GALE can't use\nTackle after the taunt!", "on": {}}
     f, a = mk(n)
     r = a.battle_turn({"orders": [TACKLE_L, TACKLE_R]})
     assert (r["status"], r["reason"]) == ("failed", "move_refused"), r
-    assert r["entered"] == [] and r["held"] == [] and f.presses[-1] == ("tgt", "A")
+    assert r["entered"] == [] and r["held"] == [] and "unknown" not in r and f.cur == "act", r
+    assert f.presses[f.presses.index(("ref", "A")):] == [("ref", "A"), ("move", "B")], f.presses
+
+
+def test_text_not_a_refusal_gets_no_a():
+    n = nodes(odd={"text": "Something\nhappened!", "on": {}})
+    n["tgt"]["on"]["A"] = "odd"
+    f, a = mk(n)
+    r = a.battle_turn({"orders": [TACKLE_L, TACKLE_R]})
+    assert (r["status"], r["reason"]) == ("failed", "menu_desync"), r
+    assert f.presses[-1] == ("tgt", "A") and ("odd", "A") not in f.presses
+
+
+def test_refusal_a_without_a_menu_back_says_what_is_unknown():
+    n = refused_right(limbo={"text": ""})
+    n["ref2"] = text(BELCH, "limbo")
+    f, a = mk(n)
+    r = a.battle_turn({"orders": [TACKLE_L, TACKLE_R]})
+    assert (r["status"], r["reason"]) == ("failed", "move_refused"), r
+    assert r["held"] == ["left"] and r["unknown"] == ["right"], r
+    assert f.presses[-1] == ("ref2", "A") and f.presses.count(("ref2", "A")) == 1 and "B" not in f.keys()
+
+
+def test_advance_on_a_leftover_refusal_text_is_not_a_turn():
+    f, a = mk(refused_right(), start="ref2")
+    r = a.battle_turn({"advance": True})
+    assert (r["status"], r["reason"]) == ("failed", "move_refused"), r
+    assert r["held"] == [] and r["at"] == {"pos": "left", "phase": "action_menu"} and f.cur == "act", r
+    assert f.presses == [("ref2", "A"), ("move2", "B"), ("act2", "B")], f.presses
+
+
+def test_advance_on_turn_text_that_reads_like_a_refusal_is_a_turn():
+    n = nodes(tt={"text": "FOEA fell for\nthe taunt!", "auto": (30, "nxt")})    # turn text: it does not wait
+    f, a = mk(n, start="tt")
+    r = a.battle_turn({"advance": True})
+    assert (r["status"], r["reason"]) == ("done", "turn") and f.presses == [], r
 
 
 def test_advance_first_call_sets_format_and_feeds_field_tracker():
