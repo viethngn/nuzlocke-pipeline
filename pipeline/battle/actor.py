@@ -106,6 +106,7 @@ def _no_pp_left(st) -> bool:
 
 class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin):
     run_ledger = None          # () -> the active run's RunLedger or None; the MCP server sets it (catch facts)
+    catch_refusal = None       # () -> the rules engine's refusal of a catch now, or None; the MCP server sets it
 
     def __init__(self, client, profile, tables, calc=None, reader=None, run_dir=None):
         self.client, self.profile, self.tables, self.calc = client, profile, tables, calc
@@ -236,8 +237,18 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin):
             ledger = self.run_ledger() if self.run_ledger else None
         except Exception:  # noqa: BLE001 - an unreadable run log: the catch rows note what is unknown
             ledger = None
-        return dict(battle_preview(st, self.tables, self.calc, player_evs=me.evs if me else None,
-                                   bench=self._bench(), balls=self._balls(st), ledger=ledger))
+        out = dict(battle_preview(st, self.tables, self.calc, player_evs=me.evs if me else None,
+                                  bench=self._bench(), balls=self._balls(st), ledger=ledger))
+        if "catch" in out and self.catch_refusal:
+            try:
+                why = self.catch_refusal()
+            except Exception:  # noqa: BLE001 - an unreadable run log: odds as before; catch still checks the throw
+                why = None
+            # rule_check_failed here only means no verdict is logged yet (the preview logs none): catch judges it then
+            if why and not why.startswith("rule_check_failed"):
+                out["catch"] = {"refused": why}
+                out.pop("catch_assumes", None)
+        return out
 
     def _turn_summary(self, st, scr: Screen) -> dict:
         if st is not None and self.calc is not None:
