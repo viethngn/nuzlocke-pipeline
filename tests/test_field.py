@@ -47,6 +47,13 @@ class Sim(FieldMixin):
         self.battle_after = None      # battle on the n-th walk
         self.dialog = ("", False)
         self.after_choose = lambda: None
+        self.saves, self.save_result = 0, {"status": "done", "reason": "saved", "saved": True}
+
+    def save_game(self):
+        self.saves += 1
+        if isinstance(self.save_result, Exception):
+            raise self.save_result
+        return self.save_result
 
     def _state(self):
         return copy.deepcopy(self.s)

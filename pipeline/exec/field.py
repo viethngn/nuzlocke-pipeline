@@ -322,7 +322,17 @@ class FieldMixin(StatusMixin):
         if not readable or len(readable) != len(party):
             return res("done", "healed_unverified", st,
                        "the nurse dialogue ended but some party slots could not be read, so the heal is not confirmed")
-        return res("done", "healed", st, a.get("hint"), healed=True)
+        return res("done", "healed", st, a.get("hint"), healed=True, **self._save_after_heal())
+
+    def _save_after_heal(self) -> dict:
+        """The game is saved at every Center heal (item 82); a failed save never undoes the heal's done."""
+        try:
+            r = self.save_game()
+        except Exception as e:  # noqa: BLE001 - the heal happened whatever the save did
+            return {"saved": False, "save": {"status": "failed", "reason": "error", "hint": f"{type(e).__name__}: {e}"}}
+        if r.get("saved"):
+            return {"saved": True}
+        return {"saved": False, "save": {k: r.get(k) for k in ("status", "reason", "hint")}}
 
     def _heal_items_line(self, s) -> str | None:
         """One line for a hurt party: the HP healers in the bag for a member under half HP, and for every member with a

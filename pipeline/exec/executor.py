@@ -12,6 +12,7 @@ from pipeline.exec.mart import MartMixin
 from pipeline.exec.naming import NamingMixin
 from pipeline.exec.pc import PcMixin
 from pipeline.exec.result import GRASS_HINT, goal_result
+from pipeline.exec.save import SaveMixin
 from pipeline.exec.travel import TravelMixin
 from pipeline.rom.profile import Profile
 from pipeline.state.reader import GameState, read_state
@@ -67,7 +68,8 @@ def _why_unreachable(world: World, goal: tuple[int, int], swim: bool, goal_speci
             "(call get_state(detail=True), or travel_to for a way round through other maps)")
 
 
-class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin, PcMixin, NamingMixin, MartMixin, GrindMixin):
+class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin, PcMixin, NamingMixin, MartMixin, GrindMixin,
+               SaveMixin):
     _last_stop = None   # (reason, map, tile) of the last walk interrupted by dialogue or a script lock
     def __init__(self, client: EmuClient, profile: Profile, rom: RomImage, reader=None, battle=None):
         self.client = client
