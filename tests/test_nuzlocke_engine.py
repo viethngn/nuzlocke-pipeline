@@ -755,6 +755,22 @@ def test_battle_item_rules_items_allowed_banned_and_dead_target(env):
     assert off.check("battle_turn", {"action": {"move": 0}}, state) is None
 
 
+def test_heal_at_center_refused_while_a_dead_pokemon_is_in_the_party(env):
+    """tides-04: the nurse revived a dead Wingull. Refused before any press until it is buried; revives stay refused."""
+    eng, s = make_engine(env), Sink()
+    eng.ledger.apply({"id": "e1", "type": "death", "data": {"personality": 100}})
+    lead, gone = mon(101, 10, 5, nick="Lead"), mon(100, 1, 5, hp=14, nick="Spindrift")   # healed after it fell
+    msg = eng.check("heal_at_center", {}, st(party=[lead, gone]))
+    assert msg.startswith("rule_blocked") and "Spindrift" in msg and "bury" in msg
+    assert "Zero" in eng.check("heal_at_center", {}, st(party=[lead, mon(102, 10, 5, hp=0, nick="Zero")]))
+    assert eng.check("heal_at_center", {}, st(party=[lead])) is None                      # buried: the heal runs
+    assert "dead" in eng.check("use_item", {"item": "Revive", "slot": 2}, st(party=[lead, gone]))
+    assert "dead" in eng.check("battle_turn", {"action": {"item": "Max Revive", "target": 1}},
+                               st("battle", party=[lead, gone]))
+    r = eng.after("walk_to", {}, {}, st(party=[lead, gone]), st(party=[lead, gone]), [], s)
+    assert any("Spindrift" in w and "14 HP" in w for w in r["warnings"]) and not any("Lead" in w for w in r["warnings"])
+
+
 def test_death_cause_event_is_the_faint_id(env):
     eng, s = make_engine(env), Sink()
     party, dead = [mon(1, 1, hp=20), mon(2, 10, hp=20)], [mon(1, 1, hp=0), mon(2, 10, hp=20)]
