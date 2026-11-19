@@ -10,14 +10,17 @@
    no foe hit (or crit) can KO it; else it switches to a strong member whose ``switch_ins`` row has no warning, or runs.
 
 Battles: ``find_encounter("land", purpose="grind")`` on a used area, the best damaging move from the preview, never a
-ball. It switches when the lead is in danger and a healthy member is waiting (else it runs). Before each attack the
+ball. It switches when the lead is in danger only to a member whose ``switch_ins`` row has no warning and whom the
+foe's strongest hit leaves at 30% HP or more (healthy, no status, damaging PP left), else it runs. Before each attack the
 experience the foe would give is estimated from the species' ``exp_yield`` and the growth-rate table, over every
 living member (only over the battlers when the Exp. Share is known off): if one would pass the cap, it runs. Without
 an ``exp_yield`` it stops at target - 1. The party order and the Exp. Share are put back at the end (overworld only).
 
 Stops (status/reason): done/target_reached, done/cap_limit (the next KO would pass the cap: ran from it),
 done/near_target (no exp data: stopped at target - 1), done/max_battles, done/target_can_be_one_shot (nobody could
-take the hit for it: ran), interrupted/low_hp (a living member under 40% HP: heal first), interrupted/fainted_member
+take the hit for it: ran), interrupted/status (a member that fought is poisoned, burned, asleep, frozen or paralyzed,
+unless Poison Heal / Magic Guard make it harmless: checked between battles), interrupted/no_pp (the lead's damaging
+moves are out of PP: before a battle, or it ran), interrupted/low_hp (a living member under 40% HP: heal first), interrupted/fainted_member
 (bury it first), interrupted/party_unreadable, interrupted/trainer_battle, interrupted/no_damaging_move,
 interrupted/run_failed (RUN did not end the battle: it is still open and grind presses nothing more), the rules
 engine's refusal of battles on an unused area, and the underlying result for anything unexpected (a move-learn
@@ -26,6 +29,7 @@ prompt, an evolution, a loss, a failed use_item or party_order) with nothing ans
 from __future__ import annotations
 
 from pipeline import paths
+from pipeline.battle.state import decode_status
 from pipeline.exec.result import goal_result
 from pipeline.nuzlocke.candies import candies, exp_ceiling
 from pipeline.nuzlocke.lookups import Extracted
@@ -37,6 +41,10 @@ HEALTHY_HP = 0.60
 MAX_TURNS = 30
 BATTLE_END = ("battle_won", "ran", "foe_fled", "caught")
 RESULT_KEYS = ("status", "goal", "reason", "steps", "state_summary", "hint", "new_events")
+# decode_status name -> (how the hint says it, the items.json cure word, drains HP)
+BAD_STATUS = {"psn": ("poisoned", "poison", True), "tox": ("badly poisoned", "poison", True),
+              "brn": ("burned", "burn", True), "frb": ("frostbitten", "freeze", True),
+              "slp": ("asleep", "sleep", False), "frz": ("frozen", "freeze", False), "par": ("paralyzed", "paralysis", False)}
 
 
 def exp_estimate(base_yield: int, foe_level: int, my_level: int) -> int:
@@ -84,6 +92,47 @@ class GrindMixin:
             return self.battle.tables.move(move_id).name
         except Exception:  # noqa: BLE001
             return None
+
+    def _move_category(self, move_id: int) -> int:
+        return self.battle.tables.move(move_id).category       # 2: Status
+
+    def _ability(self, m) -> str | None:
+        try:
+            t = self.battle.tables
+            ab = t.species(m.species).abilities[m.ability_slot]
+            return t.ability(ab).name if ab else None
+        except Exception:  # noqa: BLE001 - unread: never taken as harmless
+            return None
+
+    def _damaging_pp(self, m) -> list | None:
+        """The PP left in each of ``m``'s damaging moves; None when the move data cannot be read."""
+        try:
+            return [pp for mid, pp in zip(m.moves, m.pp) if mid and self._move_category(mid) != 2]
+        except Exception:  # noqa: BLE001 - the per-turn preview check still applies
+            return None
+
+    def _bad_status(self, m) -> str | None:
+        """``m``'s status when it drains HP or stops it acting reliably, unless its ability makes it harmless
+        (Poison Heal on poison; Magic Guard on poison, burn, frostbite). Other abilities are not modelled (Guts:
+        the burn still drains)."""
+        name = decode_status(getattr(m, "status", 0) or 0)["name"]
+        if name not in BAD_STATUS:
+            return None
+        ab = "".join(c for c in (self._ability(m) or "").lower() if c.isalnum())
+        if (ab == "poisonheal" and name in ("psn", "tox")) or (ab == "magicguard" and BAD_STATUS[name][2]):
+            return None
+        return name
+
+    def _status_hint(self, m, name: str) -> str:
+        said, cure, _ = BAD_STATUS[name]
+        try:
+            fits = [v for v in (self._item_table() or {}).values()
+                    if cure in ((v.get("effect") or {}).get("cure") or []) and self._bag_qty(v) > 0]
+        except Exception:  # noqa: BLE001 - an unread bag: the Center still works
+            fits = []
+        rec = min(fits, key=lambda v: len(v["effect"]["cure"]), default=None)     # the narrowest cure: Antidote before Full Heal
+        how = f"use_item {rec['name']} (in the bag) or heal at a Pokémon Center" if rec else "heal at a Pokémon Center"
+        return f"{m.nickname} is {said}: {how}, then call grind again"
 
     def _move_slot(self, lead, name: str | None) -> int | None:
         """The slot (0-3) of the lead's move called ``name``, by move id against the live party moves; None if unknown."""
@@ -327,10 +376,20 @@ class GrindMixin:
                 dead = [m for m in party_now if m.hp == 0 and not getattr(m, "is_egg", False)]
                 if dead:   # the game sends out someone else, so party[0] would not be the lead; fainted means dead here
                     return ("interrupted", "fainted_member", f"{dead[0].nickname} has fainted: bury it, then call grind again")
+                lead = pick()
+                fought = state.setdefault("fought", set()) | {lead.personality}
+                sick = [(m, b) for m in party_now if m.hp > 0 and m.personality in fought and (b := self._bad_status(m))]
+                if sick:      # checked between battles: a status taken in one ends grind after that battle
+                    return ("interrupted", "status", self._status_hint(*sick[0]))
                 low = [m for m in party_now if 0 < m.hp and self._frac(m) < LOW_HP and not getattr(m, "is_egg", False)]
                 if low:
                     return ("interrupted", "low_hp", f"{low[0].nickname} is at {low[0].hp}/{low[0].max_hp}: heal (heal_at_center or use_item) and call grind again")
-                lead = pick()
+                pp = self._damaging_pp(lead)
+                if pp == []:
+                    return ("interrupted", "no_damaging_move", f"{lead.nickname} knows no damaging move")
+                if pp is not None and not any(pp):
+                    return ("interrupted", "no_pp", f"{lead.nickname} has no PP left in its damaging moves: heal at a "
+                            "Pokémon Center (heal_at_center restores PP) or use an Ether, then call grind again")
                 idx = pers_now().index(lead.personality)
                 if idx:
                     po = self.party_order(1, idx + 1)
@@ -406,6 +465,7 @@ class GrindMixin:
             active = getattr(getattr(self, "battle", None), "_active_personality", lambda: None)()   # gBattleMons[0]
             lead = next((m for m in st.party if getattr(m, "personality", None) == active), st.party[0])
             seen.add(lead.personality)
+            state.setdefault("fought", set()).add(lead.personality)
             living = [m for m in st.party if hasattr(m, "level") and hasattr(m, "hp") and m.hp > 0 and not getattr(m, "is_egg", False)]
             # every living member can gain EXP (a switch changes who fights, a party Exp. Share feeds all): project over
             # all of them each turn, or only over this battle's battlers when the Exp. Share is known off
@@ -417,29 +477,49 @@ class GrindMixin:
 
             def can_take(m):
                 return (m is not lead and m in living and m.personality not in guard and self._frac(m) >= HEALTHY_HP
+                        and not self._bad_status(m) and (pp := self._damaging_pp(m)) != [] and (pp is None or any(pp))
                         and (not share_off or self._would_pass([m], foe, cap)[0] is False))
+
+            def switch_to(pv) -> int | None:
+                """The strongest member to switch in: its switch_ins row has no warning and the foe's strongest
+                hit leaves it at DANGER_HP or more. None when nobody is safe."""
+                alts = []
+                for row in (pv.get("switch_ins") if isinstance(pv, dict) else None) or []:
+                    i = row.get("slot") if isinstance(row, dict) else None
+                    if "warning" in row or "error" in row or not isinstance(i, int) or not 0 <= i < len(st.party):
+                        continue
+                    m = st.party[i]
+                    hits = [r for r in row.get("theirs") or [] if "blocked" not in r]
+                    if not can_take(m) or any(r.get("damage") == "unknown" for r in hits):
+                        continue
+                    worst = max([r.get("maxPct") or 0 for r in hits], default=0) * m.max_hp / 100
+                    if (m.hp - worst) / m.max_hp >= DANGER_HP:
+                        alts.append((m.level, i))
+                return max(alts)[1] if alts else None
             if lead.personality in guard:
                 pv = self.battle_preview()
                 if one_shot(pv, lead):
-                    safe = {row.get("slot") for row in (pv.get("switch_ins") if isinstance(pv, dict) else None) or []
-                            if isinstance(row, dict) and "warning" not in row and "error" not in row}
-                    alts = [(m.level, i) for i, m in enumerate(st.party) if i in safe and can_take(m)]
-                    if not alts:
+                    alt = switch_to(pv)
+                    if alt is None:
                         return self._run_away(state, "done", "target_can_be_one_shot",
                                               f"one foe hit can KO {lead.nickname} and nobody can take its place safely")
-                    r = self.battle_turn({"switch": max(alts)[1]})
+                    r = self.battle_turn({"switch": alt})
                     state["steps"] += r.get("steps", 0)
                     continue
             if self._frac(lead) < DANGER_HP:
-                alt = next((i for i, m in enumerate(st.party) if can_take(m)), None)
+                alt = switch_to(self.battle_preview()) if any(can_take(m) for m in st.party) else None
                 if alt is not None:
                     r = self.battle_turn({"switch": alt})
                     state["steps"] += r.get("steps", 0)
                     continue
                 return self._run_away(state, "interrupted", "low_hp", f"{lead.nickname} is in danger and nobody healthy can take over")
-            moves = [(i, m) for i, m in enumerate((r.get("state_summary") or {}).get("mine") or [])
-                     if isinstance(m, dict) and "expected_pct" in m and "no_effect" not in m and m.get("pp", 1) > 0]
+            rows = [m for m in (r.get("state_summary") or {}).get("mine") or [] if isinstance(m, dict) and not m.get("status")]
+            moves = [(i, m) for i, m in enumerate(rows)       # damaging, with PP, not blocked, not of no effect
+                     if "expected_pct" in m and m.get("pp", 1) > 0 and "blocked" not in m and (m.get("maxPct") or 0) > 0]
             if not moves:
+                if rows and all(m.get("pp", 1) == 0 or "blocked" in m for m in rows) and any(m.get("pp", 1) == 0 for m in rows):
+                    return self._run_away(state, "interrupted", "no_pp", f"{lead.nickname} has no PP left in a damaging "
+                                          "move it can use: heal at a Pokémon Center (heal_at_center restores PP)")
                 return self._run_away(state, "interrupted", "no_damaging_move", f"{lead.nickname} has no damaging move with PP")
             best = max(moves, key=lambda im: im[1]["expected_pct"])[1]
             slot = self._move_slot(lead, best.get("move"))
