@@ -225,7 +225,7 @@ def get_state(detail: bool = False) -> dict:
 
 @mcp.tool()
 def press_buttons(seq: list[dict]) -> dict:
-    """[act] Raw escape hatch: [{"keys": ["A"], "hold": 6, "release": 6}, ...]. Returns frame and state. Recorded as a manual_input event."""
+    """[act] Raw escape hatch: [{"keys": ["A"], "hold": 6, "release": 6}, ...]. Keys: A, B, Select, Start, Right, Left, Up, Down, R, L (any case); hold and release are 0..120 frames each, at most 50 steps. A bad step (or A+B+Start+Select, a soft reset) refuses the whole sequence with nothing pressed. Returns frame and state. Recorded as a manual_input event."""
 
     def run():
         c, p, _ = _get_ctx()
