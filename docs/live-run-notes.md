@@ -327,3 +327,14 @@ move commit checked); the picker's direction and start; what B does on the right
 order; a refused move; a switch order; an item order; a forced replacement; hits and faints in the log against HP
 changes; `check-log` on the test run. Then Task 16 lifts the wall and tides-04 resumes from its own stop state
 (D-153).
+
+### Live stage started, 2026-11-20 06:15
+tides-04 was stopped with `./stop.sh` (state `stop-20261120-061527.ss0`, a spare copy in `saves/keep/`); the test run
+`run-doubles-test` (story `pipeline-tests`) was created from a copy and loads it correctly: battle, format `double`,
+the right party.
+
+82. `[risk]` **The real run has never been saved in the game.** The battery save file next to the ROM was last
+    written on 2026-11-17 and still holds the old test save; tides-04 exists only as the emulator's memory and its
+    save states (the pipeline never uses the in-game SAVE). If the stop state could not be loaded the whole run
+    would be gone, not just the progress since a save. The state did load on the test run. Worth a rule: save in
+    the game at every Pokémon Center, or at least before `./stop.sh`.
