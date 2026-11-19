@@ -1824,3 +1824,16 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** plan Task 15; notes items 80 and 82.
 - **Cost if wrong / revisit when:** the in-process checks bypass the recorder, so the event log of a double battle, turn numbering and `check-log` are still unchecked (they need the `nuz` server on the new code). Two empty positions at once and a battle against two trainers were not tried. The save feature has not run live: whether mGBA honours `savegamePath`, Seaglass's save texts, and which question the first save asks (probably the "different game file" warning). `tests/live/test_doubles_live.py` was not written; the measurements were taken with scratch scripts.
 - **Refs:** pipeline/battle/doubles.py; pipeline/exec/save.py, field.py; pipeline/launch/launch.py; pipeline/dev.py; roms/seaglass-3.0-b9f4d332/profile.json; docs/live-run-notes.md
+
+### D-157 · 2026-11-20 · Double-battle trainers are no longer walls; tides-04 resumed at the Twins
+- **By:** claude (plan Task 16, after the live checks of D-156); the resume under the user's permission of D-153
+- **Scope:** general; rom:seaglass-3.0-b9f4d332
+- **Decision:**
+  - `DOUBLE_BATTLES_SUPPORTED = True`: a trainer with the ROM's `doubleBattle` flag is treated like any unbeaten trainer by `walk_to`, `travel_to` and `heal_at_center` (avoided when there is a way around; `trainer_ahead` before its sight; walked into with `fight_trainers=True`). The stop and `trainers.on_path` keep `double: true` and the hint names `battle_turn({"orders": [...]})`. Supersedes the wall of D-149.
+  - A tile two unbeaten trainers see at once stays a wall (`TWO_TRAINER_BATTLES_SUPPORTED = False`; result key `two_trainers: true`): a battle against two trainers was not part of the live check.
+  - With fewer than two usable Pokémon the hint says the game does not start a double battle (expansion 1.9.3 `GetMonsStateToDoubles`; unchecked on Seaglass). The walk still stops before the trainer's sight like before any unbeaten trainer and goes on with `fight_trainers=True`: never a wall for that reason (the user's ruling in D-152).
+  - The live check through the recorder (the MCP tool functions called in-process on the test run) passed: `battle_start` with `format`, one `turn` per call with orders and `actives`, hits by position agreeing with HP, `ko` for the right foe, `faint` then `death` for ours, the dead refused as a switch-in, `battle_end` won, `check-log` with one gap (a faint by the Pokémon's own move has no cause). `save_game` passed live: the "different game file" warning, "saved the game", only the run's own battery file changed (mGBA honours `savegamePath`).
+  - The test run `run-doubles-test` is abandoned. tides-04 was restarted with `--recover` from `stop-20261120-061527.ss0`, its own stop state (`recovery` e000885): battle, format `double`, the party as it was.
+- **Why:** plan Task 16; D-153.
+- **Cost if wrong / revisit when:** the `nuz` server attached to the session still runs the code from before the doubles work until it is reconnected; the first live double battle of the real run is the Twins. Open: notes items 83 to 87.
+- **Refs:** pipeline/exec/navigator.py, executor.py, travel.py, field.py, pc.py, mart.py; pipeline/mcp_server.py; pipeline/guide.py; docs/live-run-notes.md
