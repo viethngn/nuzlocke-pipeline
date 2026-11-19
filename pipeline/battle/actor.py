@@ -992,13 +992,15 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
     def _outcome(self, call: Call) -> str:
         lines = self._battle_lines or call.lines
         t = flat(" ".join(lines))
+        partner = self._format == "partner"
         if ball_caught(t):
             return "caught"
         if any(p in t for p in LOST_PATTERNS):
-            return "lost"
+            return "unknown" if partner else "lost"     # owner's ruling: a loss beside a partner is raised, not logged
         party = self._party()
         unreadable = None in party       # a bad-checksum slot may be alive: HP cannot say "lost", nor "won" alone
-        if party and not unreadable and all(m.hp <= 0 for m in party if not m.is_egg):   # an Egg never battles
+        # beside a partner, all of ours fainted is no loss: the partner may finish the battle (owner's ruling: won)
+        if not partner and party and not unreadable and all(m.hp <= 0 for m in party if not m.is_egg):   # an Egg never battles
             return "lost"
         if "got away safely" in t:
             return "ran"
@@ -1018,14 +1020,19 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         outcome = self._outcome(call)
         reason = {"won": "battle_won", "lost": "battle_lost", "ran": "ran", "caught": "caught",
                   "foe_fled": "foe_fled", "unknown": "outcome_unknown"}[outcome]
+        loss = (self._format == "partner" and outcome == "unknown"
+                and any(p in flat(" ".join(self._battle_lines or call.lines)) for p in LOST_PATTERNS))
+        extra = {"partner_loss_text": True} if loss else {}
         call.events.append({"type": "battle_end", "outcome": outcome, "reason": reason}
-                           | ({"unknown": ["outcome"]} if outcome == "unknown" else {}))
+                           | ({"unknown": ["outcome"]} if outcome == "unknown" else {}) | extra)
         gs = self._reader(self.client, self.profile)
         hint = self._log(call)
+        if loss:
+            hint = "the game printed a loss in a partner battle: call ask_user" + (f"\n{hint}" if hint else "")
         if getattr(gs, "mode", None) == "dialogue":
             hint = "dialogue open: advance_dialog to continue" + (f"\n{gs.text}" if gs.text else "") \
                    + (f"\n{hint}" if hint else "")
-        out = self._res(call, "done", reason, gs.summary(), hint)     # takes the last turn's hits: reset after it
+        out = self._res(call, "done", reason, gs.summary(), hint, **extra)     # takes the last turn's hits: reset after it
         self._reset_battle()
         return out
 
