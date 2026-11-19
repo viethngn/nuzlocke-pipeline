@@ -46,6 +46,9 @@ class ObjectEvent:
     elevation: int
     script: int
     flag_id: int
+    movement_type: int = 0        # +9
+    trainer_type: int = 0         # +12: 0 none, 1 normal (sees its facing), 2 see all directions, 3 buried
+    trainer_range: int = 0        # +14 trainerRange_berryTreeId: sight in tiles for a trainer
 
 
 OBJECT_EVENT_SIZE = 24
@@ -114,7 +117,9 @@ def decode_map_header(rom: RomImage, header: bytes) -> MapData:
             a = objs_ptr + OBJECT_EVENT_SIZE * i
             objects.append(ObjectEvent(local_id=rom.u8(a), graphics_id=rom.u8(a + 1),
                                        x=rom.s16(a + 4), y=rom.s16(a + 6), elevation=rom.u8(a + 8),
-                                       script=rom.u32(a + 16), flag_id=rom.u16(a + 20)))
+                                       script=rom.u32(a + 16), flag_id=rom.u16(a + 20),
+                                       movement_type=rom.u8(a + 9), trainer_type=rom.u16(a + 12),
+                                       trainer_range=rom.u16(a + 14)))
 
     connections: list[Connection] = []
     if conns_ptr:

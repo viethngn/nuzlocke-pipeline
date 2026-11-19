@@ -196,7 +196,7 @@ def test_mcp_tools_wired(monkeypatch, tmp_path):
     from pipeline.run import context
 
     mcp_server._ctx.clear()
-    ex = NS(walk_to=lambda x, y, avoid_grass=True: {"status": "done", "reason": "reached"})
+    ex = NS(walk_to=lambda x, y, avoid_grass=True, fight_trainers=False: {"status": "done", "reason": "reached"})
     mcp_server._ctx.update(client=Client(), profile=None, executor=ex)
     out = mcp_server.walk_to(1, 2, reason="because")
     assert out["status"] == "done" and out["event_ids"]

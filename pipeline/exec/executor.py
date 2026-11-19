@@ -7,7 +7,7 @@ from pipeline.exec.field import FieldMixin
 from pipeline.exec.fishing import FishingMixin
 from pipeline.exec.grind import GrindMixin
 from pipeline.exec.items import ItemsMixin
-from pipeline.exec.navigator import DELTA, _offmap_ok, plan_path
+from pipeline.exec.navigator import DELTA, TRAINER_FLAGS_START, _offmap_ok, plan_path, sight_tiles
 from pipeline.exec.mart import MartMixin
 from pipeline.exec.naming import NamingMixin
 from pipeline.exec.pc import PcMixin
@@ -24,6 +24,7 @@ CHUNK = 10
 MAP_SETTLE_FRAMES = 180
 LOCK_WAIT_FRAMES = 60
 MAX_REPLANS = 3
+TRAINERBATTLE = 0x5C   # a trainer object's script starts `trainerbattle type, trainer id (u16)`
 
 
 def _hp(m) -> int | None:
@@ -160,12 +161,55 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             s = self._await(prev_map)
         return s
 
+    def _trainer_id(self, script: int) -> int | None:
+        """GetTrainerFlagFromScriptPointer: the trainer id in the object's `trainerbattle`; None when unreadable."""
+        try:
+            return self.rom.u16(script + 2) if self.rom.u8(script) == TRAINERBATTLE else None
+        except Exception:  # noqa: BLE001 - no ROM or a bad pointer: the trainer counts as unbeaten
+            return None
+
+    def _trainer_info(self, tid: int | None) -> dict:
+        """{"trainer": class and name, "team": ["Species Lv"]} from extracted/trainers.json, when known."""
+        if getattr(self, "_trainers", None) is None:
+            import json
+
+            from pipeline import paths
+            try:
+                rows = json.loads((paths.rom_dir(self.profile.rom_id) / "extracted" / "trainers.json").read_text())
+                self._trainers = {t["id"]: t for t in rows}
+            except (OSError, ValueError, KeyError, TypeError):
+                self._trainers = {}
+        t = self._trainers.get(tid)
+        if t is None:
+            return {"trainer": f"trainer {tid}" if tid is not None else "a trainer"}
+        return {"trainer": " ".join(x for x in (t.get("class_name"), t.get("name")) if x),
+                "team": [f"{m['species_name']} Lv{m['level']}" for m in t.get("party", [])]}
+
+    def _watchers(self, s: GameState, world: World) -> list[dict]:
+        """Unbeaten trainers on this map with the tiles they see. Unknown (no flags, no ROM) counts as unbeaten."""
+        live = {o.local_id: o for o in s.objects if not o.is_follower}
+        out = []
+        for t in world.map.objects:
+            if not t.trainer_type or not t.trainer_range:
+                continue
+            o = live.get(t.local_id)
+            if o is None and t.flag_id and s.flag(t.flag_id):
+                continue                       # hidden by its flag (an off-screen trainer is not live either)
+            tid = self._trainer_id(t.script)
+            if tid is not None and s.flag(TRAINER_FLAGS_START + tid):
+                continue                       # beaten
+            at = (o.x, o.y) if o else (t.x, t.y)
+            out.append({"tiles": sight_tiles(world, *at, t.trainer_type, t.movement_type, t.trainer_range),
+                        "at": list(at), **self._trainer_info(tid)})
+        return out
+
     def walk_to(self, x: int, y: int, *, avoid_grass: bool = True, max_steps: int = 200,
-                swim: bool = False) -> dict:
+                swim: bool = False, fight_trainers: bool = False) -> dict:
         goal = (x, y)
         goal_d = {"type": "walk_to", "x": x, "y": y}
         steps = 0
         grass = None
+        trainers = None
 
         def res(status, reason, st, hint=None):
             if grass and hint is None:
@@ -173,6 +217,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             out = goal_result(status, goal_d, reason, steps, st, hint)
             if grass:
                 out["grass"] = grass
+            if trainers:
+                out["trainers"] = trainers
             return out
 
         s = self._state()
@@ -249,11 +295,16 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             return arrived()
 
         while True:
+            watchers = self._watchers(s, world)
+            sight = set().union(*(w["tiles"] for w in watchers))
             path = plan_path(world, (s.x, s.y), s.elevation, goal, s.objects,
-                             avoid_grass=avoid_grass, blocked_edges=frozenset(blocked), swim=swim)
+                             avoid_grass=avoid_grass, blocked_edges=frozenset(blocked), swim=swim, sight=sight)
             if path is None:
                 return res("failed", "unreachable", s, _why_unreachable(world, goal, swim, goal_special))
             positions = _path_positions(world, (s.x, s.y), path)
+            if watchers:
+                on = [w for w in watchers if w["tiles"] & set(positions[1:])]
+                trainers = {"avoided": not on, "on_path": [{k: v for k, v in w.items() if k != "tiles"} for w in on]}
             # avoid_grass is only a cost in the planner: best effort, so a path through grass means there was no other
             if avoid_grass and any(world.in_bounds(*p) and B.is_tall_grass(world.behavior(*p)) for p in positions[1:]):
                 grass = {"avoided": False, "needed": True}
@@ -262,6 +313,14 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             while i < len(path):
                 if steps >= max_steps:
                     return res("interrupted", "step_budget", s)
+                if not fight_trainers and positions[i + 1] in sight:
+                    w = next(w for w in watchers if positions[i + 1] in w["tiles"])
+                    team = f" ({', '.join(w['team'])})" if w.get("team") else ""
+                    party = ", ".join(f"{m.nickname} {m.hp}/{m.max_hp}" for m in s.party if hasattr(m, "hp"))
+                    return res("interrupted", "trainer_ahead", s,
+                               f"{w['trainer']}{team} at {tuple(w['at'])} would see you at {positions[i + 1]}; "
+                               f"party: {party}. There is no way around: call again with fight_trainers=True "
+                               "to walk on and fight")
                 prev = s
                 d = path[i]
                 self._press(d)

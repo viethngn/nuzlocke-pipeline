@@ -80,7 +80,7 @@ class Sim(TravelMixin):
     def _grass_tiles(self, world, s, goal, avoid):
         return self.grass
 
-    def walk_to(self, x, y, *, avoid_grass=True, max_steps=200, swim=False):
+    def walk_to(self, x, y, *, avoid_grass=True, max_steps=200, swim=False, fight_trainers=False):
         self.walks.append((x, y, swim))
         if self.on_walk:
             r = self.on_walk(self, x, y)

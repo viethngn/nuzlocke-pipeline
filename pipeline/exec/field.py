@@ -203,7 +203,7 @@ class FieldMixin:
         return (nearest, None)
 
     # -- heal_at_center
-    def heal_at_center(self) -> dict:
+    def heal_at_center(self, fight_trainers: bool = False) -> dict:
         goal = {"type": "heal_at_center"}
         s = self._state()
         before = party_hp(s)
@@ -223,7 +223,7 @@ class FieldMixin:
             return res("failed", "no_places", hint="extracted/places.json has no Pokémon Center (run nuz extract --only places)")
         key = f"{s.map_group}.{s.map_num}"
         if key not in centers:
-            t = self.travel_to("pokemon_center")
+            t = self.travel_to("pokemon_center", fight_trainers=fight_trainers)
             steps += t.get("steps", 0)
             if t["status"] != "done":
                 return res(t["status"], t["reason"], self._state(), t.get("hint"), legs=t.get("legs"),
@@ -241,7 +241,7 @@ class FieldMixin:
             return res("failed", "no_access_to_nurse", s, hint="no reachable tile in front of the nurse")
         stand, face = spot
         if (s.x, s.y) != stand:
-            w = self.walk_to(*stand)
+            w = self.walk_to(*stand, fight_trainers=fight_trainers)
             steps += w.get("steps", 0)
             if w["status"] != "done":
                 return res(w["status"], w["reason"], self._state(), w.get("hint"))
