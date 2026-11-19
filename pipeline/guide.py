@@ -78,6 +78,7 @@ HABITS: list[str] = [
     "Use `narrate` at story moments: plans, reactions, deaths, wins.",
     "When stuck (a puzzle, a rules doubt, a result with a watchdog block), call `ask_user`, stop pressing buttons, ask the user in chat, then `user_answer` with the reply.",
     "Never use `press_buttons` when a goal tool exists.",
+    "Battle tools return to the Fight/Bag menu themselves from an open move menu or battle bag: never `press_buttons` for that.",
     "The start of a new game (title screen and main menu, intro speech, wall clock, starter bag) has no goal tool: there, and only there, use `press_buttons` one press at a time with `look` before and after (help(\"new_game\")).",
     "A result reason rule_check_failed or cap_unknown means the rules could not be checked (an unreadable read): nothing was pressed; check `get_state` or `team`, then retry or `ask_user`; never work around it with `press_buttons`.",
     "A result reason double_battle_unsupported means a double battle: nothing was pressed; never use `press_buttons` in it; call `ask_user` (the operator plays or skips that battle).",

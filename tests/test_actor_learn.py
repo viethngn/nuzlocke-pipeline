@@ -191,6 +191,17 @@ def test_yes_to_the_nickname_prompt_points_at_the_keyboard_not_an_unknown_screen
     assert "nickname(" in r["hint"] and f.cur == "kb" and f.presses[-1][0] == "nick"
 
 
+@pytest.mark.parametrize("start", ["move", "bag"])
+def test_catch_from_an_open_move_menu_or_bag_goes_back_then_throws(start):
+    f, a = mkc(after_gotcha="fade")
+    f.nodes["move"] = move_menu(None)
+    f.nodes["bag"]["on"]["B"] = "act"
+    f.cur = start
+    r = a.catch("Poké Ball")
+    assert (r["status"], r["reason"]) == ("done", "caught"), r
+    assert f.keys()[:3] == ["B", "Right", "A"] and f.unexpected == []
+
+
 def test_catch_unknown_dex_page_stops_without_press():
     f, a = mkc(known=("over", "battle", "bag"))
     r = a.catch("Great Ball")

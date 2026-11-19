@@ -493,8 +493,9 @@ def test_advance_stops_at_prompt():
     r = a.battle_turn({"advance": True})
     assert r["status"] == "interrupted" and r["prompt_kind"] == "use_next"
     assert f.keys() == ["A", "A"] and "B" not in f.keys()
-    f, a = mk(simple_turn(), start="move")
-    assert a.battle_turn({"advance": True})["reason"] == "not_my_turn" and f.presses == []
+    f, a = mk(simple_turn(), start="move")                    # an open move menu: its B, then the action menu
+    r = a.battle_turn({"advance": True})
+    assert (r["status"], r["reason"]) == ("done", "turn") and f.keys() == ["B"], r
 
 
 # -- transient callbacks ------------------------------------------------------------------------
@@ -645,11 +646,59 @@ def test_no_a_on_the_what_will_page_before_the_action_menu_opens():
     assert f.keys() == ["A", "A", "A", "A"] and not f.unexpected
 
 
-def test_battle_turn_at_an_open_move_menu_picks_the_move_there():
+def test_battle_turn_at_an_open_move_menu_goes_back_then_moves_as_usual():
     f, a = mk(simple_turn(), start="move")
     r = a.battle_turn({"move": 1})
     assert (r["status"], r["reason"]) == ("done", "turn"), r
-    assert f.keys() == ["Right", "A", "A", "A"] and not f.unexpected
+    assert f.keys() == ["B", "A", "Right", "A", "A", "A"] and not f.unexpected
+
+
+def bag_turn(**bag_nodes):
+    """simple_turn with the battle bag open over it: B fades it out, then the action menu is redrawn."""
+    return simple_turn({"bag": {"cb2": "bag", "on": {"B": "bagfade"}}, "bagfade": {"cb2": "mystery", "auto": (40, "act")},
+                        **bag_nodes})
+
+
+@pytest.mark.parametrize("start,backs", [("bag", ["B"]), ("bagsub", ["B", "B"])])
+def test_battle_turn_in_the_battle_bag_goes_back_then_acts(start, backs):
+    f, a = mk(bag_turn(bagsub={"cb2": "bag", "on": {"B": "bag"}}), start=start, known=("over", "battle", "bag"), bag=True)
+    r = a.battle_turn({"run": True})
+    assert r["reason"] == "ran", r
+    assert f.keys()[:len(backs) + 1] == [*backs, "Right"] and not f.unexpected
+
+
+@pytest.mark.parametrize("after_b", [None, "t1"])
+def test_bag_b_not_leading_to_the_action_menu_is_a_desync(after_b):
+    """B that leaves the bag open twice (its two levels) or opens anything else: menu_desync, nothing more pressed."""
+    f, a = mk(bag_turn(bag={"cb2": "bag", "on": {"B": after_b}}), start="bag", known=("over", "battle", "bag"), bag=True)
+    r = a.battle_turn({"run": True})
+    assert (r["status"], r["reason"]) == ("failed", "menu_desync"), r
+    assert f.keys() == (["B", "B"] if after_b is None else ["B"])
+
+
+def test_a_bag_outside_battle_gets_no_b():
+    f, a = mk(bag_turn(), start="bag", known=("over", "battle", "bag"), bag=True)
+    a.profile.layouts["FieldMenus"] = {"field_bag_callback": 0}     # the fake bag's callback: the field bag's
+    r = a.battle_turn({"run": True})
+    assert (r["status"], r["reason"]) == ("failed", "not_my_turn") and f.presses == [], r
+
+
+@pytest.mark.parametrize("node", [
+    {"cb2": "party", "on": {}},                                          # forced or voluntary: cannot be told apart
+    {"ctrl": "yesno", "text": "Use next POKéMON?", "on": {}},
+    {"ctrl": "yesno", "text": "Give a nickname to the\ncaptured Wurmple?", "on": {}},
+    {"ctrl": "yesno", "text": "Will TRAINER change POKéMON?\nChange POKéMON?", "on": {}},
+    {"ctrl": "yesno", "text": "Delete a move to make\nroom for Ember?", "on": {}},
+    {"cb2": "evo", "text": "What? HOTWINGS is evolving!", "on": {}},
+    {"cb2": "mystery", "on": {}},
+    {"text": "Wild Wurmple used Tackle!", "on": {}},
+])
+def test_no_b_outside_a_recognised_sub_menu(node):
+    f, a = mk(simple_turn({"here": node}), start="here", known=("over", "battle", "bag", "party", "evo"), bag=True,
+              yes_no=True)
+    for r in (a.battle_turn({"run": True}), a.catch("Poké Ball")):
+        assert r["status"] == "failed" and r["reason"] == "not_my_turn", r
+    assert f.presses == []
 
 
 def test_battle_turn_at_an_open_move_menu_backs_out_for_run():
