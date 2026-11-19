@@ -1,4 +1,5 @@
-"""Double and partner battles on `BattleActor`: read-only views (get_state's battle block, battle_preview).
+"""Double and partner battles on `BattleActor`: read-only views (get_state's battle block, battle_preview), the seat
+primitives, and the turn (`_doubles_turn`), its drive-loop screen (`_on_double`) and forced replacements.
 
 Taken only when the battle screen reads the double bit; single battles never reach this code.
 """
@@ -7,11 +8,15 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from pipeline.battle.field_screen import FieldScreen, read_field_screen
+from pipeline.battle.catch import NO_EFFECT
+from pipeline.battle.field_screen import CHOOSING, FieldScreen, read_field_screen
+from pipeline.battle.orders import Order, _check_slot, acting_battlers, check_orders, parse_orders
 from pipeline.battle.preview_doubles import doubles_preview
-from pipeline.battle.screen import prompt_kind
-from pipeline.battle.seats import BATTLER, PARTNER_SLOTS, POSITIONS, can_back_out, screen_for, target_battler
+from pipeline.battle.screen import flat, prompt_kind
+from pipeline.battle.seats import (BATTLER, PARTNER_SLOTS, POSITIONS, can_back_out, screen_for, target_battler,
+                                   you_battlers)
 from pipeline.battle.state import FieldState, read_field
+from pipeline.battle.switch import REFUSAL_TEXTS
 from pipeline.state.pokemon import Mon
 
 # Polling caps only (plan's call); Task 15 replaces them with measured values.
@@ -28,6 +33,7 @@ BACK_TO = {"target_picker": "move_menu", "show_targets": "move_menu", "show_fiel
 
 class DoublesMixin:
     _format = None      # the format of the battle in progress (set by the doubles turn, reset at its end)
+    _replaced: dict = {}   # pos -> personality chosen at a forced replacement not yet in gBattleMons (reassigned only)
 
     def _field(self) -> FieldState | None:
         return read_field(self.client, self.profile, self.tables, was_in_battle=True)
@@ -287,3 +293,291 @@ class DoublesMixin:
                 return out(True, back)
             now = self._fscreen()
             return out(self._at_seat(now, b, ("action_menu",)), now)
+
+    # -- the turn: validate every order, enter them seat by seat, then the drive loop ----------------------------
+    def _dfail(self, call, reason: str, hint: str, **extra) -> dict:
+        return self._res(call, "failed", reason, self._basic(None, self._screen()), hint, format=self._format, **extra)
+
+    def _dead(self, party) -> set[int]:
+        """Personalities in `party` dead by the rules; none when the run ledger cannot be read (the rules engine
+        checked the call before it ran)."""
+        try:
+            led = self.run_ledger() if self.run_ledger else None
+        except Exception:  # noqa: BLE001
+            led = None
+        return {m.personality for m in party if m is not None and led is not None and led.key(m) in led.dead}
+
+    def _refused_orders(self, orders: list, fs: FieldState) -> tuple[list[dict], list]:
+        """(every refusal {pos, reason, hint}, the party read for them): check_orders, then the item checks."""
+        party = self._party()
+        out = check_orders(orders, fs, party, screens=self._screens(), dead=self._dead(party),
+                           partner_slots=self._partner_slots(fs), tables=self.tables)
+        bad = {r["pos"] for r in out}
+        for o in orders:
+            if o.kind == "item" and o.pos not in bad:
+                b = BATTLER[o.pos]
+                why, _ = self._check_item({"item": o.item, "target": o.item_target}, fs.pair(b, b ^ 1))
+                if why:
+                    out.append({"pos": o.pos, "reason": why[0], "hint": why[1]})
+        return out, party
+
+    @staticmethod
+    def _select_refused(text: str) -> bool:
+        """The game's refusal of an order (a disabled or taunted move, a Pokémon already in battle), not turn text."""
+        from pipeline.battle.actor import MOVE_REFUSALS
+        t = flat(text)
+        return " used " not in f" {t} " and any(p in t for p in MOVE_REFUSALS + REFUSAL_TEXTS)
+
+    def _next_seat(self, call, battler: int) -> tuple[str, str] | None:
+        """After the previous seat's commit: poll (never press) until `battler`'s action menu shows. The game prints a
+        refusal of the previous order before the next seat's menu (1.9.3 HandleTurnActionSelectionState): stop on it."""
+        for _ in range(SEAT_FRAMES // D_IDLE + 1):
+            f = self._fscreen()
+            if self._at_seat(f, battler, ("action_menu",)):
+                return None
+            if self._select_refused(f.text):
+                return "move_refused", f"the game refused the order: {' '.join(f.text.split())!r}; nothing was retried"
+            self._wait(call, D_IDLE)
+        return self._seat_fail(battler, "its action menu did not open after the previous order")
+
+    def _bag_back(self, call, battler: int) -> bool:
+        """After the game's "It won't have any effect." the battle bag is open again (the singles path presses no B in a
+        double battle): B per bag level, until this seat's action menu reads back."""
+        from pipeline.battle.actor import BACKS
+        for _ in range(BACKS["bag"]):
+            if self._screen().mode != "bag" or not self._battle_bag():
+                return False
+            self._tap(call, "B")
+            if self._await_seat(call, battler, ("action_menu",), BACK_FRAMES_D) is not None:
+                return True
+        return False
+
+    def _entry_failed(self, call, err: tuple[str, str], entered: list) -> dict:
+        """Back out through identified screens only, then say which orders the game still holds and where it is."""
+        bo = self._back_out(call, entered, self._fscreen())
+        held, at = bo["held"], bo["at"]
+        if at["phase"] == "action_menu" and at["pos"] in BATTLER:     # a seat's menu is open: only earlier seats hold
+            held = [p for p in held if BATTLER[p] < BATTLER[at["pos"]]]
+        note = f"the game holds the order for {', '.join(held)}" if held else "the game holds no order of this turn"
+        if held and at["phase"] == "action_menu":
+            note += " (the game kept it: B on the right's action menu did not take it back)"
+        if not bo["backed_out"]:
+            note += "; nothing was pressed after the failure (no back-out from a screen not identified)"
+        return self._dfail(call, err[0], f"{err[1]}; {note}; now at {at['pos']} {at['phase']}",
+                           entered=[o.pos for o in entered], held=held, at=at)
+
+    def _doubles_turn(self, call, action: dict, scr) -> dict:
+        """battle_turn in a double battle: advance, a forced replacement, or one order per acting seat of ours."""
+        if action.get("advance") is True and len(action) == 1:
+            return self._drive(call)
+        fscr = self._fscreen()
+        self._format = fmt = fscr.format or "double"
+        you = you_battlers(fmt)
+        if list(action) == ["switch"]:
+            if fscr.mode == "party_menu":
+                return self._doubles_replacement(call, action["switch"], scr)
+            if not (fscr.mode == "battle" and fscr.phase == "action_menu"):
+                return self._dfail(call, "not_my_turn", f"no party menu and no action menu is open (screen: "
+                                                        f"{self._where(fscr)}); nothing was pressed")
+        orders, bad = parse_orders(action, fmt)
+        if bad:
+            return self._dfail(call, *bad)
+        if fscr.mode != "battle" or fscr.phase != "action_menu" or fscr.chooser not in you:
+            hint = f"battle_turn needs one of your action menus (screen: {self._where(fscr)}); nothing was pressed"
+            if fscr.mode == "battle" and fscr.phase == "busy":
+                hint += "; call battle_turn({'advance': true}) first"
+            if fscr.mode == "party_menu":
+                hint += "; the party menu is open: battle_turn({'switch': n}) picks a slot"
+            return self._dfail(call, "not_my_turn", hint)
+        fs = self._field()
+        if fs is None:
+            return self._dfail(call, "not_my_turn", "no battle state readable; nothing was pressed")
+        refused, party = self._refused_orders(orders, fs)
+        if refused:
+            return self._dfail(call, "illegal_action", "; ".join(f"{r['pos']}: {r['hint']}" for r in refused)
+                               + "; nothing was pressed", refused=refused)
+        self._replaced = {}
+        first = POSITIONS[you[0]]
+        if fscr.chooser != you[0] and you[0] in acting_battlers(fs):
+            # the right's menu while the left can act: the game holds a left order from before this call; B takes it back
+            bo = self._back_out(call, [Order(first, "move")], fscr)
+            if bo["held"] or bo["at"] != {"pos": first, "phase": "action_menu"}:
+                return self._dfail(call, "menu_desync", f"the {first} order held from before was not taken back; "
+                                   "nothing further was pressed", entered=[], held=bo["held"], at=bo["at"])
+        by_pos = {o.pos: o for o in orders}
+        entered, items = [], []
+        for b in you:
+            o = by_pos.get(POSITIONS[b])
+            if o is None:                       # no menu this turn (empty, recharging): check_orders allowed it
+                continue
+            if entered and (err := self._next_seat(call, b)):
+                if err[0] == "move_refused":    # the refused order is not held: the game reopens its seat
+                    entered.pop()
+                return self._entry_failed(call, err, entered)
+            if o.kind == "move":
+                err = self._enter_move(call, o, b, fs)
+            elif o.kind == "switch":
+                err = self._enter_switch(call, o, b, fs)
+            else:
+                err, info = self._enter_item(call, o, b, fs)
+                if err is None:
+                    items.append((o, info))
+                elif NO_EFFECT in flat(err[1]) and self._bag_back(call, b):
+                    err = ("no_effect", err[1].split("; the action menu did not come back")[0])
+            if err:
+                return self._entry_failed(call, err, entered)
+            entered.append(o)
+        self._turn_open = True
+        call.expect_leave = True
+        out = self._drive(call)
+        if out.get("reason") == "move_refused":     # the last order was refused before the turn played
+            entered = entered[:-1]
+            out["held"] = [o.pos for o in entered]
+        out.update(format=fmt, entered=[o.pos for o in entered],
+                   item_events=[ev for o, info in items if (ev := self._item_event(info, {"target": o.item_target}))])
+        if out.get("status") != "failed":
+            out["switched_in"] = {o.pos: {"nickname": party[o.switch].nickname,
+                                          "personality": party[o.switch].personality}
+                                  for o in entered if o.kind == "switch"}
+        return out
+
+    def _on_double(self, call, scr) -> dict | None:
+        """The drive loop on a battle screen of a double battle (after the evolution check)."""
+        from pipeline.battle.actor import IDLE_STEP, MENU_LEAVE_POLLS
+        f = self._fscreen()
+        if f.mode != "battle":                  # the screen changed between the two reads: read it again
+            self._wait(call, IDLE_STEP)
+            return None
+        ph = f.phase
+        if ph in CHOOSING:
+            if f.chooser not in you_battlers(f.format or "double"):
+                return self._dfail(call, "menu_desync", f"{self._where(f)} is not a seat of yours; nothing was pressed")
+            if call.expect_leave and not call.seen_busy:      # orders committed, no turn text seen yet
+                if call.leave_polls < MENU_LEAVE_POLLS:
+                    call.leave_polls += 1
+                    self._wait(call, 20)
+                    return None
+                return self._dfail(call, "menu_desync", f"{self._where(f)} is open and no turn text was seen after "
+                                   "the orders: the game did not take the turn; nothing further was pressed")
+            if ph == "action_menu":
+                return self._doubles_turn_done(call, f)
+            if call.text_after_move:            # the turn played; an A on its last page opened this screen
+                bo = self._back_out(call, [], f)
+                if bo["backed_out"] and bo["at"]["phase"] == "action_menu":
+                    return self._doubles_turn_done(call, self._fscreen())
+            return self._dfail(call, "menu_desync", f"{self._where(self._fscreen())} is open with no order of this "
+                                                    "call to finish; nothing further was pressed")
+        raw = " ".join(f.text.split())
+        if ph == "prompt":
+            if raw in call.stale:
+                self._wait(call, IDLE_STEP)     # the buffer still holds the question just answered
+                return None
+            return self._prompt_stop(call, scr)
+        if not raw or raw.lower().startswith("what will"):
+            self._wait(call, IDLE_STEP)         # between seats or before a menu takes input: never an A here
+            return None
+        if call.expect_leave and not call.text_after_move and self._select_refused(raw):
+            return self._dfail(call, "move_refused", f"the game refused the order: {raw!r}; nothing was retried")
+        call.seen_busy = call.text_after_move = True
+        self._tap(call, "A")
+        return None
+
+    def _doubles_turn_done(self, call, fscr: FieldScreen) -> dict:
+        if self._turn_open:                     # once per committed turn, however many calls it took
+            self._turn_open = False
+            self.conditions.end_turn()
+        self._replaced = {}
+        fs = self._field()
+        summary = {"phase": fscr.phase, "format": fscr.format, "battlers": fs.rows() if fs is not None else []}
+        if fs is not None and self.calc is not None:
+            try:
+                summary = self._doubles_preview_of(fs, fscr)
+            except Exception as e:  # noqa: BLE001 - a calc failure must not hide the decision point
+                summary["preview_error"] = f"{type(e).__name__}: {e}"
+        return self._res(call, "done", "turn", summary, self._log(call), format=fscr.format)
+
+    # -- forced replacements -----------------------------------------------------------------------------------
+    def _seated(self, fmt: str) -> tuple[list, dict[int, int]]:
+        """(party, {our battler: personality} for the living ones), from gBattleMons and gPlayerParty directly:
+        read_field reads nothing while the party menu is open."""
+        party = self._party()
+        hp = {m.personality: m.hp for m in party if m is not None}
+        on = {}
+        for b in you_battlers(fmt):
+            p = self._active_personality(b)
+            if hp.get(p, 0) > 0:
+                on[b] = p
+        return party, on
+
+    def _choose_switch_stop(self, call, scr) -> dict:
+        """The party menu is open in a double battle: which position it fills and which stay empty (no bench left)."""
+        f = self._fscreen()
+        fmt = f.format or "double"
+        party, on = self._seated(fmt)
+        partner, sent = self._partner_slots(f), set(self._replaced.values())
+        bench = [m for i, m in enumerate(party) if m is not None and m.hp > 0 and not m.is_egg and i not in partner
+                 and m.personality not in on.values() and m.personality not in sent]
+        sel = f.selecting
+        gaps = ([sel] if sel is not None else []) + [b for b in you_battlers(fmt) if b != sel and b not in on
+                                                     and POSITIONS[b] not in self._replaced]
+        rows = [{**r, "partner": True} if r["slot"] in partner else r for r in self._party_list()]
+        return self._res(call, "interrupted", "choose_switch", self._basic(None, scr), self._log(call),
+                         observed_callback2=scr.cb2, party=rows, format=fmt,
+                         position=POSITIONS[sel] if sel is not None else None,
+                         empty=[POSITIONS[b] for b in gaps[len(bench):]])
+
+    def _other_menu_opens(self, call, battler: int, pers: int, fmt: str) -> bool:
+        """After a pick: True when the game opens the party menu for our other position first (two empty positions:
+        both are chosen, then both go in); False once `pers` is in `battler`'s place, or after SEAT_FRAMES."""
+        others = [b for b in you_battlers(fmt) if b != battler]
+        for _ in range(SEAT_FRAMES // D_IDLE):
+            if self._active_personality(battler) == pers:
+                return False
+            f = self._fscreen()
+            if any(self._at_seat(f, b, ("party_select",)) for b in others):
+                return True
+            self._wait(call, D_IDLE)
+        return False
+
+    def _doubles_replacement(self, call, slot, scr) -> dict:
+        """battle_turn({"switch": n}) at the party menu of a double battle: fills the position whose menu is open."""
+        f = self._fscreen()
+        self._format = fmt = f.format or "double"
+        miss = self._switch_missing() + ([] if self.profile.battle_signatures.get("party_select") is not None
+                                         else ["battle_signatures.party_select"])
+        if miss:
+            return self._dfail(call, "not_discovered", f"a replacement in a double battle needs {', '.join(miss)} in "
+                                                       "the profile; nothing was pressed")
+        sel = f.selecting
+        if f.mode != "party_menu" or sel not in you_battlers(fmt):
+            return self._dfail(call, "menu_desync", f"the party menu is not open for one of your positions "
+                                                    f"({self._where(f)}); nothing was pressed")
+        pos = POSITIONS[sel]
+        party, on = self._seated(fmt)
+        why = _check_slot(slot, party, self._dead(party), self._partner_slots(f), "switch:")
+        if why is None:
+            m = party[slot]
+            other = next((q for q, p in self._replaced.items() if p == m.personality and q != pos), None)
+            if m.personality in on.values():
+                why = f"{m.nickname} is already on the field"
+            elif other:
+                why = f"{m.nickname} is already sent to the {other} position this turn"
+        if why:
+            reason, hint = why if isinstance(why, tuple) else ("illegal_action", why)
+            return self._dfail(call, reason, f"{pos}: {hint}; nothing was pressed", party=self._party_list(),
+                               position=pos)
+        mon = party[slot]
+        fail = self._pick_switch(call, mon.personality)
+        if fail:
+            return {**fail, "format": fmt, "position": pos}
+        self._replaced = {**self._replaced, pos: mon.personality}
+        if not self._other_menu_opens(call, sel, mon.personality, fmt):
+            fail = self._confirm_switched(call, mon.personality, battler=sel)
+            if fail:
+                return {**fail, "format": fmt, "position": pos}
+        out = self._drive(call)
+        out.setdefault("position", pos)
+        out["format"] = fmt
+        if out.get("status") != "failed":
+            out["switched_in"] = {pos: {"nickname": mon.nickname, "personality": mon.personality}}
+        return out

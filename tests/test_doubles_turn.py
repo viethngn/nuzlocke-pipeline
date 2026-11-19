@@ -1,0 +1,281 @@
+"""Task 12: a whole double-battle turn (orders, back-out, forced replacements) on the four-battler fake.
+
+A or B only on a screen, seat and cursor just read and recognised; anything else stops and says what the game holds.
+"""
+from pipeline.battle.actor import BattleActor
+from tests.helpers.fake_battle import WONT, FakeBattle, bmon, make_profile, text
+from tests.test_doubles_entry import KNOWN, PARTY, Tables, mon
+
+TACKLE_L = {"pos": "left", "move": 0, "target": "foe_right"}
+TACKLE_R = {"pos": "right", "move": 0, "target": "foe_left"}
+POTION_L = {"pos": "left", "item": "Potion", "target": 2}
+
+
+def nodes(**extra):
+    """Left: FIGHT -> Tackle -> picker (Right to foe_right) -> right: FIGHT -> Tackle -> picker -> two pages."""
+    n = {"act": {"ctrls": {0: "act"}, "text": "What will\nGALE do?", "cursor": {"name": "act", "kind": "grid"},
+                 "on": {"A": lambda f: {0: "move", 1: "bag"}.get(f.vals["act"]), "B": "act"}},
+         "move": {"ctrls": {0: "move"}, "cursor": {"name": "move", "kind": "grid"}, "on": {"A": "tgt", "B": "act"}},
+         "tgt": {"ctrls": {0: "tgt"}, "cursor": {"name": "tgt", "kind": "battler", "ring": [1, 3, 2]},
+                 "set": {"tgt": 1}, "on": {"A": "w2", "B": "move"}},
+         "w2": {"text": "What will\nKNOT do?", "auto": (20, "act2")},
+         "act2": {"ctrls": {2: "act"}, "text": "What will\nKNOT do?", "cursor": {"name": "act2", "kind": "grid"},
+                  "on": {"A": lambda f: {0: "move2", 2: "pm2"}.get(f.vals["act2"]), "B": "act"}},
+         "move2": {"ctrls": {2: "move"}, "cursor": {"name": "move2", "kind": "grid"}, "on": {"A": "tgt2", "B": "act2"}},
+         "tgt2": {"ctrls": {2: "tgt"}, "cursor": {"name": "tgt", "kind": "battler", "ring": [1, 3, 0]},
+                  "set": {"tgt": 1}, "on": {"A": "t1", "B": "move2"}},
+         "t1": text("GALE used\nTackle!", "t2"),
+         "t2": text("KNOT used\nTackle!", "nxt"),
+         "nxt": {"ctrls": {0: "act"}, "text": "What will\nGALE do?", "on": {}},
+         # the left's Potion: BAG -> Items -> USE -> party menu (A on TIDE, slot 2)
+         "bag": {"cb2": "bag", "cursor": [{"name": "pocket", "kind": "hlist", "max": 4},
+                                          {"name": "icur", "kind": "list", "max": 0}], "on": {"A": "bagsub", "B": "act"}},
+         "bagsub": {"cb2": "bag", "vartext": "POTION is\nselected.", "on": {"A": "pmi", "B": "bag"}},
+         "pmi": {"cb2": "party", "text": "", "cursor": {"name": "pcur", "kind": "ring", "ring": [0, 1, 2, 7]},
+                 "on": {"A": lambda f: "w2" if f.vals["pcur"] == 2 else "bad"}},
+         "pmno": {"cb2": "party", "text": "", "printer": WONT + 25, "on": {"A": "bag"}},
+         # the right's switch: POKéMON -> party menu for battler 2 -> SEND OUT
+         "pm2": {"cb2": "party", "ctrls": {2: "psel"}, "cursor": {"name": "pcur", "kind": "ring", "ring": [0, 1, 2, 7]},
+                 "on": {"A": lambda f: "sub2" if f.vals["pcur"] == 2 else "bad"}},
+         "sub2": {"cb2": "party", "ctrls": {2: "psel"}, "sub": [16, 0, 7], "set": {"scur": 0},
+                  "cursor": {"name": "scur", "kind": "list", "max": 2}, "on": {"A": "t1"}},
+         "bad": {"cb2": "party", "on": {}},
+         "over": {"cb2": "over"}}
+    n.update(extra)
+    return n
+
+
+def mk(n, start="act", *, party=None, player=None, ally=None, items=None, profile=None, **kw):
+    f = FakeBattle(n, start, trainer=kw.pop("trainer", True), double=True,
+                   party=[dict(p) for p in (party or PARTY)],
+                   player=player or mon("Gale", 0xA0, (1, 3, 4, 107)), foe=mon("FoeA", 0xB0),
+                   ally=ally or mon("Knot", 0xA2), foe2=mon("FoeB", 0xB2), items=items, **kw)
+    p = profile or make_profile(KNOWN, doubles=True, show=True, party_menu=True, bag=True, items=True)
+    return f, BattleActor(f, p, Tables(), reader=f.reader)
+
+
+def test_full_turn_two_moves():
+    f, a = mk(nodes())
+    r = a.battle_turn({"orders": [TACKLE_L, TACKLE_R]})
+    assert (r["status"], r["reason"]) == ("done", "turn"), r
+    assert r["entered"] == ["left", "right"] and r["format"] == "double"
+    assert f.keys() == ["A", "A", "Right", "A", "A", "A", "A", "A", "A"] and not f.unexpected
+    assert ("tgt", "A") in f.presses and ("tgt2", "A") in f.presses and f.cur == "nxt"
+    assert "GALE used Tackle!" in r["hint"] and "KNOT used Tackle!" in r["hint"]      # the turn's pages were paged
+
+
+def test_refusals_press_nothing():
+    f, a = mk(nodes())
+    for action, reason in (({"move": 0}, "bad_action"), ({"run": True}, "bad_action"),
+                           ({"orders": [TACKLE_L]}, "illegal_action"),                       # no order for right
+                           ({"orders": [TACKLE_L, {"pos": "right", "move": 1}]}, "illegal_action"),   # empty slot
+                           ({"orders": [POTION_L, TACKLE_R]}, "illegal_action")):            # no Potion in the bag
+        r = a.battle_turn(action)
+        assert (r["status"], r["reason"]) == ("failed", reason), (action, r)
+        if reason == "illegal_action":
+            assert r["refused"] and "nothing was pressed" in r["hint"], r
+    assert f.presses == []
+
+
+def test_second_order_fails_backs_out_to_left_menu():
+    n = nodes()
+    n["tgt2"]["cursor"]["ring"] = [1, 0]                    # the right's picker never reaches foe_right
+    f, a = mk(n)
+    r = a.battle_turn({"orders": [TACKLE_L, {"pos": "right", "move": 0, "target": "foe_right"}]})
+    assert (r["status"], r["reason"]) == ("failed", "menu_desync"), r
+    assert r["entered"] == ["left"] and r["held"] == [] and r["at"] == {"pos": "left", "phase": "action_menu"}
+    assert ("tgt2", "A") not in f.presses and f.presses[-3:] == [("tgt2", "B"), ("move2", "B"), ("act2", "B")]
+    assert f.cur == "act"
+
+
+def test_left_item_held_when_b_is_ignored():
+    n = nodes()
+    n["tgt2"]["cursor"]["ring"] = [1, 0]
+    n["act2"]["on"]["B"] = "act2"                           # the game keeps the left's item: B does nothing
+    f, a = mk(n, vals={"act": 0}, items=[(28, 3)])
+    r = a.battle_turn({"orders": [POTION_L, {"pos": "right", "move": 0, "target": "foe_right"}]})
+    assert (r["status"], r["reason"]) == ("failed", "menu_desync"), r
+    assert r["entered"] == ["left"] and r["held"] == ["left"] and r["at"] == {"pos": "right", "phase": "action_menu"}
+    assert "kept" in r["hint"] and f.presses[-1] == ("act2", "B") and f.cur == "act2"
+
+
+def test_unidentified_screen_gets_no_b():
+    n = nodes()
+    n["move2"]["on"]["A"] = "mystery"
+    n["mystery"] = {"cb2": "mystery"}
+    f, a = mk(n)
+    r = a.battle_turn({"orders": [TACKLE_L, TACKLE_R]})
+    assert (r["status"], r["reason"]) == ("failed", "menu_desync"), r
+    assert r["held"] == ["left"] and "B" not in f.keys() and f.cur == "mystery"
+
+
+def test_right_menu_at_call_start_backs_out_then_enters():
+    f, a = mk(nodes(), start="act2")                        # a held left order from earlier: B cancels it first
+    r = a.battle_turn({"orders": [TACKLE_L, TACKLE_R]})
+    assert (r["status"], r["reason"]) == ("done", "turn"), r
+    assert f.presses[0] == ("act2", "B") and f.keys()[1:] == ["A", "A", "Right", "A", "A", "A", "A", "A", "A"]
+
+
+def test_turn_done_at_either_seat_menu():
+    f, a = mk(nodes(), start="act2")
+    r = a.battle_turn({"advance": True})
+    assert (r["status"], r["reason"]) == ("done", "turn") and f.presses == [], r
+    n = nodes()
+    n["nxt"]["ctrls"] = {2: "act"}                          # next turn starts at the right's menu (left recharging)
+    f, a = mk(n)
+    r = a.battle_turn({"orders": [TACKLE_L, TACKLE_R]})
+    assert (r["status"], r["reason"]) == ("done", "turn") and f.cur == "nxt", r
+
+
+def test_menu_reopened_with_no_turn_text_is_a_desync():
+    n = nodes()
+    n["tgt2"]["on"]["A"] = "nxt"                            # the left's menu again, no turn played
+    f, a = mk(n)
+    r = a.battle_turn({"orders": [TACKLE_L, TACKLE_R]})
+    assert (r["status"], r["reason"]) == ("failed", "menu_desync"), r
+    assert f.presses[-1] == ("tgt2", "A")
+
+
+def test_refusal_text_between_seats_stops_without_a_press():
+    n = nodes()
+    n["tgt"]["on"]["A"] = "ref"
+    n["ref"] = {"text": "GALE can't use\nTackle after the taunt!", "on": {}}
+    f, a = mk(n)
+    r = a.battle_turn({"orders": [TACKLE_L, TACKLE_R]})
+    assert (r["status"], r["reason"]) == ("failed", "move_refused"), r
+    assert r["entered"] == [] and r["held"] == [] and f.presses[-1] == ("tgt", "A")
+
+
+# -- forced replacements ----------------------------------------------------------------------------------------
+
+FOUR = PARTY + [dict(nickname="SHELL", species=3, moves=(1, 0, 0, 0), pp=(10, 0, 0, 0), hp=20, max_hp=20, level=5,
+                     personality=0xA6)]
+
+
+def fainted(party):
+    return [dict(p, hp=0) if p["personality"] in (0xA0, 0xA2) else dict(p) for p in party]
+
+
+def pm(b, slot, on_a):
+    return {f"pm{b}": {"cb2": "party", "ctrls": {b: "psel"}, "set": {"pcur": 0},
+                       "cursor": {"name": "pcur", "kind": "ring", "ring": [0, 1, 2, 3, 7]},
+                       "on": {"A": lambda f: f"sub{b}" if f.vals["pcur"] == slot else "bad"}},
+            f"sub{b}": {"cb2": "party", "ctrls": {b: "psel"}, "sub": [16, 0, 7], "set": {"scur": 0},
+                        "cursor": {"name": "scur", "kind": "list", "max": 2}, "on": {"A": on_a}}}
+
+
+def bm(pv, hp=18):
+    return bmon(3, moves=(1, 0, 0, 0), pp=(10, 0, 0, 0), hp=hp, types=(1, 1, 10), personality=pv)
+
+
+def sent(**who):
+    def go(f):
+        for attr, pv in who.items():
+            setattr(f, attr, bm(pv))
+        return "go"
+    return go
+
+
+def test_two_replacements_in_order():
+    n = nodes(f1=text("KNOT fainted!", "pm0"), gap={"text": "", "auto": (30, "pm2")},
+              go=text("Go! TIDE and SHELL!", "nxt"))
+    n.update(pm(0, 2, "gap"))                               # the game asks left, then right; both go in together
+    n.update(pm(2, 3, sent(player=0xA4, ally=0xA6)))
+    f, a = mk(n, start="f1", party=fainted(FOUR), player=bm(0xA0, hp=0),
+              ally=bm(0xA2, hp=0))
+    r = a.battle_turn({"advance": True})
+    assert (r["status"], r["reason"]) == ("interrupted", "choose_switch"), r
+    assert r["position"] == "left" and r["empty"] == []
+    r = a.battle_turn({"switch": 2})
+    assert (r["status"], r["reason"]) == ("interrupted", "choose_switch"), r
+    assert r["position"] == "right" and r["switched_in"] == {"left": {"nickname": "TIDE", "personality": 0xA4}}
+    r = a.battle_turn({"switch": 3})
+    assert (r["status"], r["reason"]) == ("done", "turn"), r
+    assert r["position"] == "right" and r["switched_in"] == {"right": {"nickname": "SHELL", "personality": 0xA6}}
+    assert not f.unexpected and f.cur == "nxt"
+
+
+def test_second_replacement_cannot_reuse_first():
+    n = nodes(gap={"text": "", "auto": (30, "pm2")})
+    n.update(pm(0, 2, "gap"))
+    n.update(pm(2, 3, "go"))
+    f, a = mk(n, start="pm0", party=fainted(FOUR), player=bm(0xA0, hp=0),
+              ally=bm(0xA2, hp=0))
+    r = a.battle_turn({"switch": 2})
+    assert r["position"] == "right", r
+    k = len(f.presses)
+    r = a.battle_turn({"switch": 2})
+    assert (r["status"], r["reason"]) == ("failed", "illegal_action") and "left" in r["hint"], r
+    assert len(f.presses) == k
+
+
+def test_one_left_for_two_empty():
+    n = nodes(f1=text("KNOT fainted!", "pm0"), go=text("Go! TIDE!", "nxt"))
+    n.update(pm(0, 2, sent(player=0xA4)))
+    f, a = mk(n, start="f1", party=fainted(PARTY), player=bm(0xA0, hp=0),
+              ally=bm(0xA2, hp=0))
+    r = a.battle_turn({"advance": True})
+    assert (r["status"], r["reason"]) == ("interrupted", "choose_switch"), r
+    assert r["position"] == "left" and r["empty"] == ["right"]
+    r = a.battle_turn({"switch": 2})
+    assert (r["status"], r["reason"]) == ("done", "turn"), r
+    assert r["position"] == "left" and r["switched_in"]["left"]["personality"] == 0xA4
+
+
+def test_switch_order_switched_in_per_pos():
+    f, a = mk(nodes())
+    r = a.battle_turn({"orders": [TACKLE_L, {"pos": "right", "switch": 2}]})
+    assert (r["status"], r["reason"]) == ("done", "turn"), r
+    assert r["switched_in"] == {"right": {"nickname": "TIDE", "personality": 0xA4}} and not f.unexpected
+
+
+def test_item_order_event():
+    n = nodes()
+    n["pmi"]["on"]["A"] = lambda f: (setattr(f, "items", [(28, 2)]), "w2")[1] if f.vals["pcur"] == 2 else "bad"
+    f, a = mk(n, items=[(28, 3)])
+    r = a.battle_turn({"orders": [POTION_L, TACKLE_R]})
+    assert (r["status"], r["reason"]) == ("done", "turn"), r
+    [ev] = r["item_events"]
+    assert ev["item"] == "Potion" and ev["personality"] == 0xA4 and ev["qty"] == {"before": 3, "after": 2}
+
+
+def test_item_no_effect_backs_out_of_the_bag():
+    n = nodes()
+    n["pmi"]["on"]["A"] = "pmno"
+    f, a = mk(n, items=[(28, 3)])
+    r = a.battle_turn({"orders": [POTION_L, TACKLE_R]})
+    assert (r["status"], r["reason"]) == ("failed", "no_effect"), r
+    assert f.presses[-2:] == [("pmno", "A"), ("bag", "B")] and f.cur == "act" and r["held"] == []
+
+
+# -- what stays refused ------------------------------------------------------------------------------------------
+
+def test_partner_refused_while_unsupported():
+    f, a = mk(nodes(), partner=True)
+    r = a.battle_turn({"orders": [TACKLE_L]})
+    assert (r["status"], r["reason"]) == ("interrupted", "double_battle_unsupported"), r
+    assert "partner" in r["hint"] and f.presses == []
+
+
+def test_wild_double_still_unsupported():
+    f, a = mk(nodes(), trainer=False)
+    r = a.battle_turn({"orders": [TACKLE_L, TACKLE_R]})
+    assert (r["status"], r["reason"]) == ("interrupted", "double_battle_unsupported"), r
+    assert "wild" in r["hint"] and f.presses == []
+
+
+def test_learn_prompt_after_double_battle():
+    n = nodes(t2=text("KNOT used\nTackle!", "f1"), f1=text("FOEB fainted!", "lv"),
+              lv=text("GALE grew to\nLv. 6!", "try"), **{"try": text("GALE is trying to\nlearn Ember.", "prompt")})
+    n["prompt"] = {"ctrl": "yesno", "text": "Delete a move to make\nroom for Ember?", "on": {"A": None, "B": "stop"}}
+    n["stop"] = {"ctrl": "yesno", "text": "Stop learning\nEmber?", "on": {"A": "didnt", "B": "prompt"}}
+    n["didnt"] = text("GALE did not learn\nEmber.", "fade")
+    n["fade"] = {"text": "", "auto": (40, "over")}
+    p = make_profile(KNOWN + ("forget",), doubles=True, show=True, party_menu=True, bag=True, items=True,
+                     yes_no=True, forget_cursor=True)
+    f, a = mk(n, profile=p)
+    r = a.battle_turn({"orders": [TACKLE_L, TACKLE_R]})
+    assert (r["reason"], r["prompt_kind"]) == ("choice_prompt", "learn_move"), r
+    r = a.learn_move(None, "keep my moves")
+    assert r["status"] == "done" and r["reason"] == "battle_won", r
+    assert [e for e in r["new_events"] if e["type"] == "move_skipped"]
