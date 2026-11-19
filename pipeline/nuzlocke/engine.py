@@ -17,6 +17,8 @@ PLAY_TOOLS = ("walk_to", "travel_to", "interact", "advance_dialog", "press_butto
               "party_order", "give_item", "take_item", "use_item", "use_repel", "fish",
               "pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench", "nickname", "buy", "sell", "grind")
 PC_TOOLS = ("pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench")
+# goals that walk the player (to a tile, a Center, a Mart, a PC): a wild battle they meet was met by a step
+WALK_TOOLS = ("walk_to", "travel_to", "heal_at_center", "buy", "sell", *PC_TOOLS)
 UNREAD = "rule_check_failed: the party could not be read; nothing was pressed"
 BOX_UNREAD = "rule_check_failed: that box slot could not be read; nothing was pressed"
 BATTLE_TOOLS = ("battle_turn", "catch", "learn_move", "answer_prompt")
@@ -66,6 +68,7 @@ class RulesEngine:
         self.pc_reader = None          # () -> read_storage's result; the PC rules read the boxes through it
         self.bag_reader = None         # () -> read_bag's result; count_from first_balls reads the Poké Balls pocket
         self.battle_kind_reader = None  # () -> "wild" | "trainer" | None, from the live battle (gBattleTypeFlags)
+        self.surf_reader = None        # () -> True | False | None, the gPlayerAvatar surf bit (None: not readable)
         self._battle_method: str | None = None   # encounter method of the open battle, from the call that started it
         self._badges_seen = None       # an unconfirmed badge read (sorted tuple), waiting for a second read to agree
 
@@ -552,14 +555,20 @@ class RulesEngine:
                 method == "unknown" and any(k.startswith(f"{area}:") for k in used_keys))
         return used
 
-    @staticmethod
-    def _method(tool, args) -> str:
-        """The encounter method the tool that started a battle tells."""
+    def _method(self, tool, args) -> str:
+        """The encounter method the tool that started a battle tells; a battle met while walking is land, or water
+        when the surf bit reads set (unknown when it cannot be read)."""
         if tool == "interact":
             return "static"
-        if tool in ("fish", "find_encounter"):     # the tool says how it found the battle
+        if tool in ("fish", "find_encounter", "grind"):     # the tool says how it found the battle (grind: land)
             method = str(args.get("rod") or args.get("method") or "land").lower().replace(" ", "_")
             return "rod" if method in ("old_rod", "good_rod", "super_rod", "fishing", "fish") else method
+        if tool in WALK_TOOLS:
+            try:
+                surfing = self.surf_reader() if self.surf_reader is not None else None
+            except Exception:  # noqa: BLE001 - unreadable: the method stays unknown
+                surfing = None
+            return "unknown" if surfing is None else ("water" if surfing else "land")
         return "rod" if "rod" in str(args.get("item", args.get("name", ""))).lower() else "unknown"
 
     def _judge_encounter(self, tool, args, d, before, after, put, res, method=None) -> None:

@@ -858,3 +858,38 @@ def test_count_from_start_keeps_old_behaviour(env):
     wild(eng, s)
     enc = s.of("encounter")[0][1]
     assert enc["verdict"] == "counts" and "unknown" not in enc
+
+
+@pytest.mark.parametrize("tool,surfing,method", [
+    ("walk_to", False, "land"), ("travel_to", False, "land"), ("heal_at_center", False, "land"),
+    ("buy", False, "land"), ("pc_deposit", False, "land"), ("grind", False, "land"),
+    ("walk_to", True, "water"),
+    ("walk_to", None, "unknown"),                       # the surf bit cannot be read
+    ("press_buttons", False, "unknown"),                # raw keys may start a script, not a step
+    ("interact", True, "static"),
+])
+def test_walk_started_battle_method_from_the_surf_bit(env, tool, surfing, method):
+    eng, s = make_engine(env), Sink()
+    eng.surf_reader = lambda: surfing
+    wild(eng, s, tool=tool)
+    assert s.of("encounter")[0][1]["method"] == method
+
+
+def test_walk_started_battle_unknown_without_a_surf_reader_or_when_it_throws(env):
+    eng, s = make_engine(env), Sink()
+    wild(eng, s)
+    assert s.of("encounter")[0][1]["method"] == "unknown"
+    end(eng, s, "won")
+    eng.surf_reader = lambda: 1 / 0
+    wild(eng, s, map_=(0, 17))
+    assert s.of("encounter")[1][1]["method"] == "unknown"
+
+
+def test_tool_stated_methods_ignore_the_surf_bit(env):
+    eng, s = make_engine(env), Sink()
+    eng.surf_reader = lambda: True
+    wild(eng, s, tool="find_encounter", args={"method": "land"})
+    assert s.of("encounter")[0][1]["method"] == "land"
+    end(eng, s, "won")
+    wild(eng, s, tool="fish", args={"rod": "old_rod"}, map_=(0, 17))
+    assert s.of("encounter")[1][1]["method"] == "rod"
