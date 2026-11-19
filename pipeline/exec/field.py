@@ -11,6 +11,7 @@ import re
 
 from pipeline.exec.navigator import _DIRS, OPP, plan_path
 from pipeline.exec.result import goal_result
+from pipeline.exec.status import BAD_STATUS, StatusMixin, status_word
 from pipeline.world import behaviors as B
 
 LAND_ENCOUNTER = frozenset({B.MB_TALL_GRASS, B.MB_LONG_GRASS, B.MB_CAVE, B.MB_INDOOR_ENCOUNTER})
@@ -20,15 +21,19 @@ SURFING_FLAG = 1 << 3                       # PLAYER_AVATAR_FLAG_SURFING (gPlaye
 HEAL_PROMPT = re.compile(r"\brest\b|\brestore\b|\bheal\b", re.I)
 TILE_CANDIDATES = 12
 PACE_STEPS = 20
-HEAL_EFFECTS = {"heal_hp", "heal_percent", "heal_full", "cure"}     # items.json effects: potions and status cures
+HEAL_EFFECTS = {"heal_hp", "heal_percent", "heal_full"}     # items.json effects that restore HP
+# profile mechanics.field_poison kind -> what walking does to a poisoned Pokémon (pipeline.rom.extract.items.find_field_poison)
+FIELD_POISON = {"none": "poison does not hurt it outside battle here",
+                "steps": "walking costs it 1 HP every 4 steps here (it can faint)"}
 
 
 def party_hp(state) -> list[dict]:
-    return [{"species": m.species, "nickname": getattr(m, "nickname", ""), "hp": m.hp, "max_hp": m.max_hp}
+    return [{"species": m.species, "nickname": getattr(m, "nickname", ""), "hp": m.hp, "max_hp": m.max_hp,
+             "status": status_word(m)}
             for m in (getattr(state, "party", None) or []) if hasattr(m, "hp")]
 
 
-class FieldMixin:
+class FieldMixin(StatusMixin):
     """Expects Executor's client, profile, rom, world_cache, walk_to, travel_to, interact, choose, _state."""
 
     # -- environment (tests replace these)
@@ -317,22 +322,32 @@ class FieldMixin:
         return res("done", "healed", st, a.get("hint"), healed=True)
 
     def _heal_items_line(self, s) -> str | None:
-        """One line for a hurt party (a member under half HP or with a status) on the healing items in the bag."""
-        hurt = [(i, m) for i, m in enumerate(s.party or []) if hasattr(m, "hp") and m.hp > 0
-                and not getattr(m, "is_egg", False) and (m.hp * 2 < m.max_hp or getattr(m, "status", 0))]
-        if not hurt:
+        """One line for a hurt party: the HP healers in the bag for a member under half HP, and for each member with a
+        status (one Poison Heal / Magic Guard makes harmless is none) the status, its cure and, for poison, what walking
+        does to it in this game (profile mechanics.field_poison)."""
+        alive = [(i, m) for i, m in enumerate(s.party or []) if hasattr(m, "hp") and m.hp > 0 and not getattr(m, "is_egg", False)]
+        low = [(i, m) for i, m in alive if m.hp * 2 < m.max_hp]
+        sick = [(i, m, b) for i, m in alive if (b := self._bad_status(m))]
+        if not low and not sick:
             return None
-        try:
-            table = self._item_table()
-            rows = [r for v in self._read_bag().values() if isinstance(v, list) for r in v]
-        except Exception:  # noqa: BLE001 - no bag reader: no advice
-            return None
-        meds = [f"{r['name']} x{r['qty']}" for r in rows if HEAL_EFFECTS & set((table.get(r["id"]) or {}).get("effect") or {})]
-        if not meds:
-            return None
-        who = ", ".join(f"{getattr(m, 'nickname', '') or m.species} (slot {i + 1}) {m.hp}/{m.max_hp}" for i, m in hurt)
-        return (f"hurt: {who}; the bag has {', '.join(meds)}: use_item(item, slot) heals right here in the field, "
-                "with no walk past trainers")
+        name = lambda i, m: f"{getattr(m, 'nickname', '') or m.species} (slot {i + 1})"  # noqa: E731
+        parts = []
+        if low:
+            try:
+                table = self._item_table()
+                rows = [r for v in self._read_bag().values() if isinstance(v, list) for r in v]
+                meds = [f"{r['name']} x{r['qty']}" for r in rows if HEAL_EFFECTS & set((table.get(r["id"]) or {}).get("effect") or {})]
+            except Exception:  # noqa: BLE001 - no bag reader: no advice
+                meds = []
+            if meds:
+                parts.append(f"hurt: {', '.join(f'{name(i, m)} {m.hp}/{m.max_hp}' for i, m in low)}; the bag has "
+                             f"{', '.join(meds)}: use_item(item, slot) heals right here in the field, with no walk past trainers")
+        fp = ((getattr(self.profile, "mechanics", None) or {}).get("field_poison") or {}).get("kind")
+        for i, m, b in sick:
+            walk = (f" ({FIELD_POISON.get(fp, 'whether walking hurts it here is unknown')})"
+                    if b in ("psn", "tox") else "")
+            parts.append(f"{name(i, m)} is {BAD_STATUS[b][0]}{walk}: {self._status_cure(b)}")
+        return "; ".join(parts) or None
 
     def _nurse_spot(self, world, s, nurse) -> tuple[tuple[int, int], str] | None:
         """(tile to stand on, direction to face the nurse): the tile on the player's side of the counter
