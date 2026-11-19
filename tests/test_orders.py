@@ -7,9 +7,9 @@ from pipeline.battle.seats import MOVE_TARGET as T
 from pipeline.rom.tables import Move
 from tests.test_preview_doubles import MOVES, TB, field_state, mon
 
-MOVES.setdefault(6, Move(6, "Acupressure", 1, 2, 0, 0, 30, effect_name="EFFECT_ACUPRESSURE",
+MOVES.setdefault(106, Move(106, "Acupressure", 1, 2, 0, 0, 30, effect_name="EFFECT_ACUPRESSURE",
                          target=T["user"] | T["ally"]))
-MOVES.setdefault(7, Move(7, "Haze", 1, 2, 0, 0, 30, effect_name="EFFECT_HAZE", target=T["all_battlers"]))
+MOVES.setdefault(107, Move(107, "Haze", 1, 2, 0, 0, 30, effect_name="EFFECT_HAZE", target=T["all_battlers"]))
 ALL_SCREENS = {"picker", "show_targets", "show_field"}
 
 
@@ -190,7 +190,7 @@ def test_target_unreachable():
     # Tackle cannot target its user; Acupressure (user|ally) reaches only the user and the ally
     r = check(o(mv("left", 0, "self"), mv("right", 0, "foe_left")))
     assert [x["pos"] for x in r] == ["left"]
-    fs = fs_(left=mon("Gale", (6,), pv=0))
+    fs = fs_(left=mon("Gale", (106,), pv=0))
     assert check(o(mv("left", 0, "ally"), mv("right", 0, "foe_left")), fs) == []
     r = check(o(mv("left", 0, "foe_left"), mv("right", 0, "foe_left")), fs)
     assert [x["pos"] for x in r] == ["left"]
@@ -219,7 +219,7 @@ def test_target_empty_position_refused():
 
 
 def test_spread_needs_discovered_screen():
-    fs = fs_(left=mon("Gale", (3,), pv=0), right=mon("Knot", (7,), pv=1))   # Rock Slide, Haze
+    fs = fs_(left=mon("Gale", (3,), pv=0), right=mon("Knot", (107,), pv=1))   # Rock Slide, Haze
     r = by_pos(check(o(mv("left", 0), mv("right", 0)), fs, screens={"picker"}))
     assert r["left"]["reason"] == "not_discovered" and "show_targets" in r["left"]["hint"]
     assert r["right"]["reason"] == "not_discovered" and "show_field" in r["right"]["hint"]
