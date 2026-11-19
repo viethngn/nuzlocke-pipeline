@@ -80,6 +80,7 @@ HABITS: list[str] = [
     "Use `narrate` at story moments: plans, reactions, deaths, wins.",
     "When stuck (a puzzle, a rules doubt, a result with a watchdog block), call `ask_user`, stop pressing buttons, ask the user in chat, then `user_answer` with the reply.",
     "Never use `press_buttons` when a goal tool exists.",
+    "The start of a new game (title screen and main menu, intro speech, wall clock, starter bag) has no goal tool: there, and only there, use `press_buttons` one press at a time with `look` before and after (help(\"new_game\")).",
     "A result reason rule_check_failed or cap_unknown means the rules could not be checked (an unreadable read): nothing was pressed; check `get_state` or `team`, then retry or `ask_user`; never work around it with `press_buttons`.",
     "A result reason double_battle_unsupported means a double battle: nothing was pressed; never use `press_buttons` in it; call `ask_user` (the operator plays or skips that battle).",
 ]
@@ -114,6 +115,20 @@ TOPICS: dict[str, dict] = {
                         "get_state": "run state",
                         "team": "each Pokemon's standing: dead, over the level cap, how and where it was obtained",
                         "pc": "which box is the graveyard for fallen Pokemon"}},
+    "new_game": {"question": "The game just started: how do I get through the scenes no tool knows?",
+                 "tools": {"look": "see the screen before and after every press (get_state says mode unknown here)",
+                           "press_buttons": "one press at a time, only in these scenes",
+                           "nickname": "the naming keyboard for your own name",
+                           "ask_user": "a screen you do not recognise"},
+                 "scenes": ["title screen and main menu (CONTINUE / NEW GAME / OPTION)",
+                            "intro speech (the professor, the player model, the name)",
+                            "wall clock in the bedroom (its yes/no starts on NO)",
+                            "starter bag on Route 101 (a full-screen chooser; `choose` does not see it)"],
+                 "observed_on_seaglass": [  # one run (tides-01), not verified drivers
+                     "title: Start, Start, A shows the menu; Down, A picks NEW GAME",
+                     "intro: A through the speech; A on \"Model 1\"; then the naming keyboard (`nickname` worked)",
+                     "wall clock: A presses; at \"Is this the correct time?\" press Up (to YES), then A",
+                     "starter bag: Right, A, then A on YES at \"Do you choose this POKeMON?\""]},
 }
 
 
@@ -128,7 +143,7 @@ def instructions() -> str:
         lines += [f"- {t}: {d}" for t, d in tools.items()]
     lines.append("\nHabits:")
     lines += [f"- {h}" for h in HABITS]
-    lines.append("\nCall help(topic) (items, team, pc, nicknames, encounters, bosses, rules, ask_user) to see which tool answers what.")
+    lines.append("\nCall help(topic) (items, team, pc, nicknames, encounters, bosses, rules, ask_user, new_game) to see which tool answers what.")
     return "\n".join(lines)
 
 

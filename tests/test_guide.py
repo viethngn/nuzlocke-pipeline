@@ -63,6 +63,16 @@ def test_new_refusals_documented():
     assert any("double_battle_unsupported" in h and "`ask_user`" in h for h in guide.HABITS)
 
 
+def test_new_game_topic_names_the_scenes_without_a_tool():
+    t = guide.help_info("new_game")
+    text = str(t).lower()
+    for scene in ("title screen", "intro", "wall clock", "starter bag"):
+        assert scene in text, scene
+    assert {"look", "press_buttons"} <= set(t["tools"])
+    assert "new_game" in guide.instructions()
+    assert any('help("new_game")' in h and "`press_buttons`" in h for h in guide.HABITS)
+
+
 def test_help_tool_registered():
     # `python -m pipeline.mcp_server` runs the main block at import: it must be the last statement
     import ast
