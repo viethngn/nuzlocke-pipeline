@@ -238,7 +238,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin):
         except Exception:  # noqa: BLE001 - an unreadable run log: the catch rows note what is unknown
             ledger = None
         out = dict(battle_preview(st, self.tables, self.calc, player_evs=me.evs if me else None,
-                                  bench=self._bench(), balls=self._balls(st), ledger=ledger))
+                                  bench=self._bench(st.player.personality), balls=self._balls(st), ledger=ledger))
         if "catch" in out and self.catch_refusal:
             try:
                 why = self.catch_refusal()
@@ -272,11 +272,13 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin):
         except Exception:  # noqa: BLE001 - bag layout not discovered yet, or a read failed
             return []
 
-    def _bench(self) -> list:
-        """[(slot, Mon)] of the living party members behind the active one (hazard damage on switch-in); no Eggs."""
+    def _bench(self, active: int | None = None) -> list:
+        """[(slot, Mon)] of the living party members not on the field (switch-in damage); no Eggs. `active` is the
+        field Pokemon's personality (after a switch it can be any slot); unread, slot 0 is taken as the active one."""
         try:
             return [(i, m) for i, m in enumerate(self._party())
-                    if i > 0 and m is not None and m.hp > 0 and not m.is_egg]
+                    if m is not None and m.hp > 0 and not m.is_egg
+                    and (m.personality != active if active is not None else i > 0)]
         except Exception:  # noqa: BLE001 - the preview works without the bench
             return []
 

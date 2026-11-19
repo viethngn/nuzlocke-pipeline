@@ -97,3 +97,41 @@ def test_hazards_never_reach_the_damage_calc():
     for *_, field in calc.calls:
         for side in ("attackerSide", "defenderSide"):
             assert not {"spikes", "stealth_rock", "steelsurge"} & set(field[side]), field
+
+
+def _party_mon(nick, hp, max_hp=40, personality=7):
+    from types import SimpleNamespace as NS
+    return NS(species=1, nickname=nick, hp=hp, max_hp=max_hp, held_item=0, ability_slot=0, status=0, level=5,
+              moves=[1], pp=[10], evs=None, ivs={k: 31 for k in ("hp", "atk", "def", "spe", "spa", "spd")},
+              stats={"atk": 10, "def": 10, "spe": 99, "spa": 10, "spd": 10}, nature=0, personality=personality,
+              friendship=70, is_egg=False)
+
+
+def test_switch_ins_mark_a_bench_member_the_foe_one_shots():
+    s = state(bmon(1, moves=(1,)), bmon(2, moves=(6, 1)))      # FakeCalc: Flamethrower 180%, Tackle 80% of max HP
+    bench = [(1, _party_mon("GULL", 9, 14)), (2, _party_mon("TANK", 40, personality=8))]
+    p = battle_preview(s, T, FakeCalc(), bench=bench)
+    gull, tank = p["switch_ins"]
+    assert gull["slot"] == 1 and gull["hp"] == "9/14" and "Flamethrower" in gull["warning"]
+    assert [r["move"] for r in gull["theirs"]] == ["Flamethrower", "Tackle"] and gull["first"] == "you"
+    assert "Flamethrower" in tank["warning"] and set(tank["theirs"][0]) <= set(p["theirs"][0])
+
+
+def test_switch_ins_take_zero_stages_and_warn_of_a_crit_ko():
+    calc = FakeCalc()
+    s = state(bmon(1, moves=(1,), boosts={"def": -6}), bmon(2, moves=(1,)))
+    row = battle_preview(s, T, calc, bench=[(1, _party_mon("TANK", 40))])["switch_ins"][0]
+    assert row["theirs"][0]["maxPct"] == 80 and "crit" in row["warning"]          # 80% plain, 120% on a crit
+    assert any(d["boosts"]["def"] == 0 and d["curHP"] == 40 and a["species"] == "Combusken" for a, d, _, _ in calc.calls)
+
+
+def test_switch_ins_leave_dead_members_out_and_a_lone_pokemon_gets_none():
+    from types import SimpleNamespace as NS
+
+    from pipeline.battle.actor import BattleActor
+    a = BattleActor.__new__(BattleActor)
+    active, dead, other = (NS(hp=10, is_egg=False, personality=p) for p in (1, 2, 3))
+    dead.hp = 0
+    a._party = lambda: [other, dead, active]
+    assert [i for i, _ in a._bench(1)] == [0]          # after a switch the active one can be any slot
+    assert battle_preview(state(bmon(1), bmon(2)), T, FakeCalc(), bench=[])["switch_ins"] == []
