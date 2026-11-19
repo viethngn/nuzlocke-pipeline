@@ -214,6 +214,12 @@ class RulesEngine:
                 m = party[slot - 1]
                 if led.key(m) in led.dead:
                     return f"rule_blocked: {self._name(m)} is dead; items are not given to or taken from a fallen Pokémon"
+        if tool == "heal_at_center" and state is not None:
+            # the nurse revives everyone in the party (tides-04: a dead Wingull came back 14/14)
+            dead = [self._name(m) for m in _mons(state) if self._is_dead(m)]
+            if dead:
+                return (f"rule_blocked: dead in the party: {', '.join(dead)}; the nurse would revive the dead, so nothing "
+                        "was pressed. bury each first (bury walks to a Pokémon Center PC itself), then heal")
         if tool == "grind_battles" and self.rules.first_per_area and state is not None:
             map_ = [state.map_group, state.map_num]
             key = self.area_key(map_, "land")       # grind repeats find_encounter("land")
@@ -438,6 +444,8 @@ class RulesEngine:
             if tool == "battle_turn":
                 warnings = [f"{self._name(m)} is within one level of the cap ({cap})"
                             for m in party if m.level in (cap - 1, cap)]
+        warnings += [f"{self._name(m)} is dead but shows {m.hp} HP (healed after it fell): it stays dead; bury it"
+                     for m in party if m.hp > 0 and led.key(m) in led.dead]
         if over and had_battle_end:
             put("rule_note", {"note": "over_cap", "over_cap": over, "cap": cap}, state=after)
         unknown_cap = cap is None and rules.level_cap_enabled and str(args.get("item", "")).lower() == "rare candy"
