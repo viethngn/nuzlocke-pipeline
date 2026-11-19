@@ -134,6 +134,39 @@ def test_menu_reopened_with_no_turn_text_is_a_desync():
     r = a.battle_turn({"orders": [TACKLE_L, TACKLE_R]})
     assert (r["status"], r["reason"]) == ("failed", "menu_desync"), r
     assert f.presses[-1] == ("tgt2", "A")
+    assert r["held"] == [] and r["unknown"] == ["left", "right"], r       # the left's menu again: neither is sure
+
+
+def test_right_menu_reopened_after_the_orders_holds_the_left_only():
+    n = nodes()
+    n["tgt2"]["on"]["A"] = "again"
+    n["again"] = {"ctrls": {2: "act"}, "text": "What will\nKNOT do?", "on": {}}
+    f, a = mk(n)
+    r = a.battle_turn({"orders": [TACKLE_L, TACKLE_R]})
+    assert (r["status"], r["reason"]) == ("failed", "menu_desync"), r
+    assert r["entered"] == ["left", "right"] and r["held"] == ["left"] and r["unknown"] == ["right"], r
+
+
+def test_desync_after_the_turn_played_holds_nothing():
+    n = nodes()
+    n["t2"] = text("KNOT used\nTackle!", "mm")
+    n["mm"] = {"ctrls": {0: "move"}, "on": {}}               # a move menu after the turn that B does not leave
+    f, a = mk(n)
+    r = a.battle_turn({"orders": [TACKLE_L, TACKLE_R]})
+    assert (r["status"], r["reason"]) == ("failed", "menu_desync"), r
+    assert r["held"] == [] and "unknown" not in r, r
+
+
+def test_bridge_error_after_the_orders_leaves_them_unknown(monkeypatch):
+    from pipeline.emu.client import BridgeTimeout
+    f, a = mk(nodes())
+
+    def dead(call, scr):
+        raise BridgeTimeout("paused")
+    monkeypatch.setattr(a, "_on_double", dead)
+    r = a.battle_turn({"orders": [TACKLE_L, TACKLE_R]})
+    assert (r["status"], r["reason"]) == ("failed", "bridge_error"), r
+    assert r["held"] == [] and r["unknown"] == ["left", "right"], r
 
 
 def test_refusal_text_between_seats_stops_without_a_press():
