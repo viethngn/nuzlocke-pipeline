@@ -232,9 +232,9 @@ def rules_briefing(data: dict | None = None, label: str | None = None) -> list[s
 
 
 def instructions() -> str:
-    """Built when the server starts: its rules briefing is the run of that moment (help("rules") is computed per call)."""
+    """Built once at server start and fixed for the session, so it names no run: the session may switch runs since."""
     lines = ["Nuzlocke playing guide. FIRST call help(\"rules\"): the rules of the active run and how to play them.\n"]
-    lines += rules_briefing()
+    lines += rules_briefing(_active_rules()[0], "the rules as of server start, maybe not the current run's")
     lines.append("\nTools by group (each docstring starts with its group in brackets):")
     for g, tools in GROUPS.items():
         lines.append(f"\n[{g}]")
