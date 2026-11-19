@@ -24,6 +24,7 @@ POLL = 4
 BAG_SETTLE = 30             # after the bag opens, before any bag press
 SELECT_TRIES = 3
 USE_TRIES = 3
+NO_EFFECT = "have any effect"   # gText_WontHaveEffect, "It won't have any effect." (flat; any apostrophe)
 
 
 # gBagPosition: the shared MenuDriver.bag_to reads scroll + cursor; sMenu / sLockFieldControls: its desync screen
@@ -87,47 +88,58 @@ class CatchMixin:
         if not any(it == item and q > 0 for it, q in slots):
             have = ", ".join(f"{self.tables.item(i).name} x{q}" for i, q in slots) or "no balls"
             return self._res(call, "failed", "no_ball", self._basic(st, scr), f"no {ball} in the bag ({have})")
+        rows = lambda: [{"id": i, "name": self.tables.item(i).name} for i, _ in self._ball_slots()]   # noqa: E731
+        fail, retries, _ = self._bag_use(call, st, ball, int(self.profile.layouts["Bag"]["balls_pocket"]), rows, item)
+        if fail:
+            return fail
+        call.expect_leave = True
+        self._turn_open = True
+        r = self._drive(call)
+        r["hint"] = (RULES_NOTE + self._retry_note(retries).replace("; ", "\n", 1)
+                     + ("\n" + r["hint"] if r.get("hint") else ""))
+        return r
+
+    def _bag_use(self, call, st, name: str, pocket: int, rows, iid: int):
+        """From the action menu: BAG, item ``iid``'s row in bag tab ``pocket`` (found in ``rows()`` after the bag opened,
+        the row read back: MenuDriver.bag_to_item), A, then USE on the item menu that names ``name``. Returns (failed
+        result or None, retries, the last screen read): None once callback2 left the bag after USE, or while the bag
+        shows the game's refusal (ItemUseInBattle_BagMenu: "It won't have any effect."), which the caller handles."""
         err = self._grid_to(call, "action", 1, {0, 1, 2, 3})        # BAG
         if err:
-            return self._catch_desync(call, st)
+            return self._catch_desync(call, st), [], None
         self._tap(call, "A")
         bag_cb2 = self.profile.mode_signatures["bag"]
-        s = self._await(call, lambda s: s.cb2 == bag_cb2, BAG_OPEN_FRAMES)
-        if s is None:
-            return self._catch_desync(call, st, "the bag did not open after A on BAG")
+        if self._await(call, lambda s: s.cb2 == bag_cb2, BAG_OPEN_FRAMES) is None:
+            return self._catch_desync(call, st, "the bag did not open after A on BAG"), [], None
         self._wait(call, BAG_SETTLE)
-        balls = int(self.profile.layouts["Bag"]["balls_pocket"])
-        # opening the bag compacts the pocket (empty slots and 0-quantity items go): the index is read now
-        idx = next((i for i, (it, _) in enumerate(self._ball_slots()) if it == item), None)
-        if idx is None:
-            return self._catch_desync(call, st, f"no {ball} in the ball pocket after the bag opened")
         rd = MenuDriver(self.client, self.profile, self.tables.rom)
         try:
-            rd.bag_to(balls, idx, ball)
+            rd.bag_to_item(pocket, rows, iid, name)       # opening the bag compacts the pocket: its rows are read now
+            at = rd.bag_pos(pocket)[:2]
         except MenuError as e:
-            return self._catch_desync(call, st, e.hint)
+            return self._catch_desync(call, st, e.hint), [], None
         finally:
             call.steps += rd.presses
-        in_menu = lambda s: s.cb2 == bag_cb2 and "is selected" in flat(s.all_text)
+        in_menu = lambda s: s.cb2 == bag_cb2 and "is selected" in flat(s.all_text)   # noqa: E731
         retries: list[str] = []
         for attempt in range(SELECT_TRIES):
-            self._tap(call, "A")                                      # select the ball
+            self._tap(call, "A")                                      # select the item
             waited = 0
             while True:
                 self._wait(call, POLL)
                 waited += POLL
                 s = self._screen()
                 if s.cb2 != bag_cb2:
-                    return self._catch_desync(call, st, "left the bag after selecting the ball")
+                    return self._catch_desync(call, st, f"left the bag after selecting {name}"), retries, s
                 if in_menu(s) or waited >= ITEM_MENU_FRAMES:
                     break
             if in_menu(s):
                 break
             if attempt + 1 == SELECT_TRIES:
-                return self._catch_desync(call, st, "the item menu did not open after selecting the ball"
-                                          + self._retry_note(retries))
-            if rd.bag_pos(balls)[:2] != (balls, idx):
-                return self._catch_desync(call, st, "the bag cursor changed while selecting the ball")
+                return self._catch_desync(call, st, f"the item menu did not open after selecting {name}"
+                                          + self._retry_note(retries)), retries, s
+            if rd.bag_pos(pocket)[:2] != at:
+                return self._catch_desync(call, st, f"the bag cursor changed while selecting {name}"), retries, s
             retries.append("select A repeated (dropped)")
         self._wait(call, ITEM_MENU_SETTLE)
         for attempt in range(USE_TRIES):
@@ -135,32 +147,27 @@ class CatchMixin:
             if s.cb2 != bag_cb2:
                 break                   # a late-opening menu took the last select A as USE: no blind A
             if not in_menu(s):
-                return self._catch_desync(call, st, "unknown bag screen before USE" + self._retry_note(retries))
-            if f"{flat(ball)} is selected" not in flat(s.all_text):
+                return self._catch_desync(call, st, "unknown bag screen before USE" + self._retry_note(retries)), retries, s
+            if f"{flat(name)} is selected" not in flat(s.all_text):
                 self._tap(call, "B")                                  # the item menu names another item: close it
-                return self._catch_desync(call, st, f"the item menu names another item, not {ball}")
+                return self._catch_desync(call, st, f"the item menu names another item, not {name}"), retries, s
             self._tap(call, "A")                                      # USE (first entry of the item menu)
             waited = 0
             while True:
                 self._wait(call, POLL)
                 waited += POLL
                 s = self._screen()
-                if s.cb2 != bag_cb2 or waited >= USE_LEAVE_FRAMES:
+                if s.cb2 != bag_cb2 or waited >= USE_LEAVE_FRAMES or NO_EFFECT in flat(s.all_text):
                     break
-            if s.cb2 != bag_cb2:
+            if s.cb2 != bag_cb2 or NO_EFFECT in flat(s.all_text):
                 break
             if not in_menu(s):
-                return self._catch_desync(call, st, "unknown bag screen after USE" + self._retry_note(retries))
+                return self._catch_desync(call, st, "unknown bag screen after USE" + self._retry_note(retries)), retries, s
             if attempt + 1 == USE_TRIES:
                 return self._catch_desync(call, st, "USE did not register; the item menu (USE/CANCEL) is still open"
-                                          + self._retry_note(retries))
+                                          + self._retry_note(retries)), retries, s
             retries.append("USE A repeated (dropped)")
-        call.expect_leave = True
-        self._turn_open = True
-        r = self._drive(call)
-        r["hint"] = (RULES_NOTE + self._retry_note(retries).replace("; ", "\n", 1)
-                     + ("\n" + r["hint"] if r.get("hint") else ""))
-        return r
+        return None, retries, s
 
     def _catch_desync(self, call, st, why: str = "cursor did not match after a press") -> dict:
         return self._res(call, "failed", "menu_desync", self._basic(st, self._screen()),

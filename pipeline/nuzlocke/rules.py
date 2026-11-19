@@ -34,6 +34,7 @@ class Rules:
     nicknames_unique: bool = True
     repel_manipulation: str = "allowed"   # "forbidden" refuses use_repel
     banned_items: tuple = ()
+    battle_items: bool = True           # battle.items_allowed: False refuses battle_turn({"item": ...})
     graveyard_box: object = "last"      # "last", a 1-based box number or a box name
     watchdog_goals: int = 25            # goals without progress before the result says "consider ask_user"
 
@@ -61,6 +62,7 @@ class Rules:
             nicknames_unique=bool(nick.get("unique", True)),
             repel_manipulation=str(enc.get("repel_manipulation", "allowed")),
             banned_items=tuple(str(x).lower() for x in (d.get("banned_items") or [])),
+            battle_items=bool((d.get("battle") or {}).get("items_allowed", True)),
             graveyard_box=(d.get("pc") or {}).get("graveyard_box", "last") or "last",
             watchdog_goals=int((d.get("watchdog") or {}).get("goals_without_progress", 25)),
         )

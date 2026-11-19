@@ -31,7 +31,7 @@ GROUPS: dict[str, dict[str, str]] = {
         "party_order": "swap two party slots (set your lead before a boss)",
         "give_item": "give a bag item to a party Pokemon to hold",
         "take_item": "take a Pokemon's held item back into the bag",
-        "use_item": "use a bag item on a party Pokemon: medicine, Rare Candy, stones, PP items, TMs",
+        "use_item": "field only: use a bag item on a party Pokemon: medicine, Rare Candy, stones, PP items, TMs",
         "use_repel": "use a Repel from the bag (unless the rules forbid it)",
         "pc_deposit": "put a party Pokemon in a PC box (at a Pokemon Center PC)",
         "pc_withdraw": "take a boxed Pokemon into the party (never a dead one)",
@@ -46,7 +46,7 @@ GROUPS: dict[str, dict[str, str]] = {
         "interact": "face a direction and press A on what is there",
         "advance_dialog": "press through open dialogue",
         "choose": "pick an option in an open prompt menu",
-        "battle_turn": "make one battle decision: move, switch, run, advance",
+        "battle_turn": "make one battle decision: move, switch, item, run, advance",
         "catch": "throw a ball at the wild Pokemon",
         "learn_move": "answer the learn-a-move prompt",
         "answer_prompt": "answer a battle yes/no prompt (use next, nickname, shift)",
@@ -71,6 +71,7 @@ HABITS: list[str] = [
     "Pass `reason` on act tools (`travel_to`, `walk_to`, `find_encounter`, `heal_at_center`, `fish`, `party_order`, `give_item`, `take_item`, `use_item`, `use_repel`, `pc_deposit`, `pc_withdraw`, `pc_move`, `bury`, `bench`, `unbench`, `nickname`, `buy`, `sell`, `grind`, `interact`, `choose`, `battle_turn`, `catch`, `learn_move`) for real decisions.",
     "Call `heal_at_center` when the team is hurt, before a gym or a long route; never walk on with a fainting-low team.",
     "Heal with `use_item` (a Potion on a hurt Pokemon) instead of walking to a Center when it is cheaper.",
+    "In battle, heal with `battle_turn({\"item\": \"Potion\", \"target\": slot})` (`use_item` is field only); it spends the turn.",
     "Set your lead with `party_order` before a boss or a risky route; check `team` after.",
     "Use `find_encounter` to look for the area's first encounter; pass purpose=\"grind\" only to train on a used area.",
     "Shop with `buy` and `sell` at a Mart: the clerk's real list is the truth (it grows with badges); `item_info` has prices and `find_item` says where an item is sold.",
@@ -218,6 +219,8 @@ def rules_briefing(data: dict | None = None, label: str | None = None) -> list[s
         out.append("- Battle style Set: no free switch when a foe faints (the game option).")
     if battle.get("items_allowed") is False:
         out.append("- No items in battle.")
+    else:
+        out.append("- Items are allowed in battle: `battle_turn({\"item\": name, \"target\": slot})` (it spends the turn).")
     if d.get("cheats_and_codes") == "forbidden":
         out.append("- No cheats or codes.")
     out.append("- The tools refuse what breaks a rule (rule_blocked, not_counted, encounter_at_risk, cap_unknown): a refusal "

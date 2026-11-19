@@ -83,8 +83,10 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
     "choose": (CORE + DIALOGUE, CORE_OPT),
     "press_buttons": (CORE, CORE_OPT),
     "battle_preview": (CORE + BATTLE, CORE_OPT),
-    "battle_turn": (CORE + BATTLE, CORE_OPT + [f"symbol:{s}" for s in SWITCH_SYMBOLS]
-                    + ["mode:party_menu", "layout:PartyMenuInternal", "layout:FieldMenus"]),   # the optional ones: {"switch": n}
+    "battle_turn": (CORE + BATTLE, list(dict.fromkeys(
+        CORE_OPT + [f"symbol:{s}" for s in SWITCH_SYMBOLS]
+        + ["mode:party_menu", "layout:PartyMenuInternal", "layout:FieldMenus"]          # {"switch": n}
+        + [f"symbol:{s}" for s in BAG_SYMBOLS] + ["mode:bag", "layout:Bag", "symbol:gTextPrinters"]))),   # {"item": ...}
     "answer_prompt": (CORE + BATTLE, CORE_OPT),
     "catch": (list(dict.fromkeys(CORE + BATTLE + [f"symbol:{s}" for s in BAG_SYMBOLS]
                                  + ["mode:bag", "layout:Bag", "symbol:gBattleTypeFlags"])), CORE_OPT),
@@ -114,6 +116,8 @@ LIVE_UNVERIFIED = {
 
 # live-verified for part of their job: still `live_verified: true`, with the note on what is not
 LIVE_PARTIAL = {
+    "battle_turn": "moves, switches, run and advance verified live; {\"item\": ...} (bag, in-battle party menu, the refusal "
+                   "text via gTextPrinters) is unit-tested only",
     "fish": "verified live with an Old Rod at the Route 102 pond (no_bite twice, a bite -> A on 'A POKéMON's on the hook!' -> wild Magikarp/Goldeen "
             "with the encounter method 'rod'); the text comes from the text printers (gTextPrinters), recorded by hand; Good/Super Rod untested",
     "use_repel": "verified live (Repel: bag 1 -> 0, repel_used event); the repel step counter in RAM was not located",

@@ -340,6 +340,17 @@ def test_party_order_and_item_events(tmp_path):
     assert types(d).count("item_taken") == 1
 
 
+def test_battle_turn_item_event_is_recorded_once(tmp_path):
+    rec, d = make(tmp_path, [st("battle")] * 6)
+    ev = {"type": "item_used", "item": "Potion", "in_battle": True, "target": 0, "personality": 1,
+          "effect": {"hp": [3, 20], "status": [0, 0]}}
+    rec.around("battle_turn", {"action": {"item": "Potion", "target": 0}}, lambda: {
+        "status": "done", "reason": "turn", "state_summary": {}, "item_event": ev})
+    rec.around("battle_turn", {"action": {"move": 0}}, lambda: {"status": "done", "reason": "turn", "state_summary": {}})
+    used = [e for e in events(d) if e["type"] == "item_used"]
+    assert len(used) == 1 and used[0]["data"]["effect"]["hp"] == [3, 20] and used[0]["data"]["in_battle"]
+
+
 def test_ko_and_faint_events(tmp_path):
     rec, d = make(tmp_path, [st(), st("battle", enemy=[mon(9, 261, level=3)]), st("battle"), st("battle")])
     rec.around("walk_to", {}, lambda: {"status": "interrupted", "reason": "battle", "hint": "battle started: x"})

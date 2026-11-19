@@ -739,6 +739,22 @@ def test_use_item_rules_dead_banned_repel_and_rare_candy_cap(env):
     assert make_engine(env).check("use_repel", {}, state) is None
 
 
+def test_battle_item_rules_items_allowed_banned_and_dead_target(env):
+    """battle_turn({"item": ..., "target": 0-5}) gets the field use_item's refusals; target is the 0-based party slot."""
+    eng = make_engine(env, banned_items=["Revive"])
+    eng.ledger.apply({"id": "e1", "type": "death", "data": {"personality": 100}})
+    state = st("battle", party=[mon(101, 10, 5, nick="Lead"), mon(100, 1, 5, nick="Gone"), mon(102, 10, 5, hp=0)])
+    turn = lambda **a: eng.check("battle_turn", {"action": a}, state)   # noqa: E731
+    assert turn(item="Potion", target=0) is None and turn(item="X Attack") is None
+    assert "Gone" in turn(item="Potion", target=1) and "dead" in turn(item="Potion", target=2)
+    assert "banned" in turn(item="Revive", target=0)
+    assert turn(move=0) is None
+    off = make_engine(env, battle={"items_allowed": False})
+    msg = off.check("battle_turn", {"action": {"item": "Potion", "target": 0}}, state)
+    assert msg.startswith("rule_blocked") and "items_allowed" in msg
+    assert off.check("battle_turn", {"action": {"move": 0}}, state) is None
+
+
 def test_death_cause_event_is_the_faint_id(env):
     eng, s = make_engine(env), Sink()
     party, dead = [mon(1, 1, hp=20), mon(2, 10, hp=20)], [mon(1, 1, hp=0), mon(2, 10, hp=20)]

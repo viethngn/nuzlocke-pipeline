@@ -187,15 +187,15 @@ class RulesEngine:
                                  and isinstance(slot, int) and not isinstance(slot, bool) and 1 <= slot <= len(party)
                                  and not hasattr(party[slot - 1], "personality")):
                 return UNREAD
+        action = args.get("action") if tool == "battle_turn" else None
+        if isinstance(action, dict) and "item" in action:
+            return self._battle_item_check(action, state)
         if tool == "use_item" and state is not None:
             slot, party = args.get("slot"), getattr(state, "party", None) or []
             if isinstance(slot, int) and 1 <= slot <= len(party):
                 m = party[slot - 1]
-                if led.key(m) in led.dead or getattr(m, "hp", 1) <= 0:
-                    return (f"rule_blocked: {self._name(m)} is dead (fainted means dead in a Nuzlocke); no item, a "
-                            "Revive included, is used on it")
-                if getattr(m, "is_egg", False):
-                    return "rule_blocked: items are not used on an egg"
+                if why := self._item_target_refusal(m):
+                    return why
                 if str(args.get("item", "")).lower() == "rare candy" and not args.get("allow_over_cap"):
                     cap = self.cap(self._badges(state))
                     if cap is None and self.rules.level_cap_enabled:
@@ -244,6 +244,32 @@ class RulesEngine:
                     return oe
             if oe.get("verdict") not in CATCHABLE:
                 return f"rule_blocked: {oe.get('verdict')}: {oe.get('why')}"
+        return None
+
+    def _item_target_refusal(self, m) -> str | None:
+        """Why no item is used on party Pokémon ``m`` (field use_item and battle_turn item alike), else None."""
+        if self.ledger.key(m) in self.ledger.dead or getattr(m, "hp", 1) <= 0:
+            return (f"rule_blocked: {self._name(m)} is dead (fainted means dead in a Nuzlocke); no item, a "
+                    "Revive included, is used on it")
+        if getattr(m, "is_egg", False):
+            return "rule_blocked: items are not used on an egg"
+        return None
+
+    def _battle_item_check(self, action: dict, state) -> str | None:
+        """battle_turn({"item": name, "target": party slot 0-5}): the rules' battle item use, banned items, the target."""
+        if not self.rules.battle_items:
+            return "rule_blocked: this run's rules allow no items in battle (battle.items_allowed: false)"
+        if str(action.get("item", "")).lower() in self.rules.banned_items:
+            return f"rule_blocked: {action.get('item')} is banned by this run's rules (banned_items)"
+        slot = action.get("target")
+        if slot is None:
+            return None                      # an item with no target (X items) or a missing one: the actor says which
+        party = getattr(state, "party", None) or []
+        if state is None or (isinstance(slot, int) and not isinstance(slot, bool) and 0 <= slot < len(party)
+                             and not hasattr(party[slot], "personality")):
+            return UNREAD
+        if isinstance(slot, int) and not isinstance(slot, bool) and 0 <= slot < len(party):
+            return self._item_target_refusal(party[slot])
         return None
 
     def _encounter_risk(self, state) -> list[str]:
