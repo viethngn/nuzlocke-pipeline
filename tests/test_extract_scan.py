@@ -179,6 +179,48 @@ def test_scan_gift_mon_through_createmon():
     assert [(e["species"], e["species_name"], e["level"], e["item"]) for e in ev] == [(25, "Mon25", 7, 4)]
 
 
+def test_scan_object_gift_mon_carries_its_hide_flag():
+    b = B()
+    b.put(0x300, b"\x23" + struct.pack("<I", CREATEMON) + bytes([0, 6]) + struct.pack("<HHI", 155, 5, 0) + b"\x02")
+    b.events(objs=[obj(4, 6, 8, 0x300, flag=0x2B), obj(5, 7, 8, 0x300)])
+    ev = of(ctx_for(b, [mi(events=EV)], createmon=CREATEMON), "gift_mon")
+    assert [(e["object_id"], e.get("flag")) for e in ev] == [(4, 0x2B)]      # one event per script command
+    b.events(objs=[obj(5, 7, 8, 0x300)])
+    assert "flag" not in of(ctx_for(b, [mi(events=EV)], createmon=CREATEMON), "gift_mon")[0]   # flag 0: always shown
+
+
+STARTER_AT = 0x6000
+
+
+def put_starters(b, species=(252, 255, 258)):
+    # sPokeballCoords, pad, sStarterLabelCoords, pad, sStarterMon (1.9.3 starter_choose.c rodata)
+    b.put(STARTER_AT, bytes([60, 64, 120, 88, 180, 64, 0, 0, 0, 9, 16, 10, 8, 4, 0, 0])
+          + struct.pack("<3H", *species))
+
+
+def test_find_starter_mon_by_shape():
+    b = B()
+    assert S.find_starter_mon(b.rom()) is None
+    put_starters(b)
+    t = S.find_starter_mon(b.rom())
+    assert t["addr"] == a(STARTER_AT + 16) and t["species"] == [252, 255, 258]
+
+
+def test_scan_starter_choice_where_the_first_pokemon_is_got():
+    b = B()
+    put_starters(b)
+    # setflag FLAG_SYS_POKEMON_GET; special 0x9f (ChooseStarter); waitstate; end
+    b.put(0x300, b"\x29" + struct.pack("<H", 0x860) + b"\x25" + struct.pack("<H", 0x9F) + b"\x27\x02")
+    b.events(objs=[obj(2, 7, 14, 0x300)])
+    ev = of(ctx_for(b, [mi(events=EV)]), "gift_mon")
+    assert [(e["species"], e["level"], e["choice"], e["starter"]) for e in ev] == \
+        [(252, 5, True, True), (255, 5, True, True), (258, 5, True, True)]
+    b2 = B()
+    b2.put(0x300, b"\x29" + struct.pack("<H", 0x860) + b"\x02")
+    b2.events(objs=[obj(2, 7, 14, 0x300)])
+    assert of(ctx_for(b2, [mi(events=EV)]), "gift_mon") == []        # no starter table found: nothing guessed
+
+
 def test_scan_static_mon_setwildbattle():
     b = B()
     b.put(0x300, b"\xb6" + struct.pack("<HBHHBH", 150, 70, 0, 0, 0, 0) + b"\x02")
@@ -390,3 +432,9 @@ def test_seaglass_scan():
     assert {e["map_name"] for e in forb} == {"Littleroot Town"}
     free = {e["species_name"] for e in ev if e["type"] == "gift_mon" and not e.get("forbidden")}
     assert {"Castform", "Pichu", "Beldum", "Anorith", "Lileep"} <= free
+    starters = [e for e in ev if e.get("starter")]
+    assert {(e["map_name"], e["species_name"]) for e in starters} == \
+        {("Route 101", "Treecko"), ("Route 101", "Torchic"), ("Route 101", "Mudkip")}
+    johto = [e for e in ev if e["type"] == "gift_mon" and e["species_name"] in ("Cyndaquil", "Totodile", "Chikorita")
+             and not e.get("forbidden")]
+    assert len(johto) == 3 and all(e.get("flag") for e in johto)      # hidden lab balls (post-game in 1.9.3)

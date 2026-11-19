@@ -13,6 +13,7 @@
 - PASS rival starter variants tagged: 30 rival trainers tagged
 - PASS Route 101 land has Zigzagoon and Wurmple: Hoothoot, Poochyena, Sentret, Wurmple, Zigzagoon
 - PASS Route 101 land chances sum to 100: 100
+- PASS starter table found: sStarterMon at 0x089606c8: species [252, 255, 258], level 5 (prior); gift_mon choices emitted where a script sets FLAG_SYS_POKEMON_GET (0x860); three u16 species after the ball / label coordinate tables of starter_choose.c at 0x089606b8
 - PASS map scan covered every map: 0 maps failed
 - PASS Torchic level-up has Scratch and Growl
 - PASS Torchic has TM/HM moves
@@ -149,10 +150,10 @@
 - decoded: 129
 
 ### scripts
-- events: 1466
+- events: 1469
 - events badge: 8
 - events gift_item: 283
-- events gift_mon: 42
+- events gift_mon: 45
 - events hidden_item: 111
 - events item_ball: 191
 - events shop: 141

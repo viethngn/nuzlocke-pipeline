@@ -260,3 +260,17 @@ def test_area_info_shows_the_conflict_next_to_the_segment(ex):
     assert c["reach"] == out["first_segment"] and c["level"] == 0 and "no path without" in c["why"]
     assert out["by_map"][0]["methods"]["land"]["segment_conflict"]["reach"] == out["first_segment"]
     assert "segment_conflict" not in L.area_info(ex, area="route-102")
+
+
+def test_area_info_gifts_say_starter_choice_and_hidden_lab_balls(ex):
+    starters = L.area_info(ex, area="route-101")["gifts"]
+    assert {(g["species_name"], g["choice"], g["starter"]) for g in starters} == \
+        {("Treecko", True, True), ("Torchic", True, True), ("Mudkip", True, True)}
+    lab = [g for g in L.area_info(ex, area="littleroot-town")["gifts"] if g["map"] == "1.4"]
+    assert {g["species_name"] for g in lab} == {"Cyndaquil", "Totodile", "Chikorita"}
+    assert all(g["flag"] and "hide flag" in g["note"] and "shown" not in g for g in lab)
+    flag = lab[0]["flag"]
+    st = NS(map_group=0, map_num=0, flags=bytes(256), flag=lambda n: n == flag)   # this ball's hide flag is set
+    shown = {g["species_name"]: g["shown"] for g in L.area_info(ex, state=st, area="littleroot-town")["gifts"]
+             if g["map"] == "1.4"}
+    assert shown[lab[0]["species_name"]] is False and sum(shown.values()) == 2
