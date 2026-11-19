@@ -652,6 +652,22 @@ def test_over_cap_and_warning(env):
     assert r2["warnings"] == []
 
 
+def test_cap_warning_says_at_the_cap_and_names_a_party_exp_share(env):
+    eng, s = make_engine(env), Sink()
+    party = [mon(1, 1, level=15, nick="Capped"), mon(2, 10, level=14, nick="Near")]
+    r = eng.after("battle_turn", {}, {}, st("battle", party=party), st("battle", party=party), [], s)
+    assert "Capped is at the level cap (15): it must not gain a level" in r["warnings"]
+    assert "Near is within one level of the cap (15)" in r["warnings"]
+    eng.exp_share_reader = lambda: {"have": True, "on": True, "kind": "party"}
+    r = eng.after("battle_turn", {}, {}, st("battle", party=party), st("battle", party=party), [], s)
+    capped = next(w for w in r["warnings"] if w.startswith("Capped"))
+    assert "Exp. Share is on" in capped and "set_exp_share" in capped
+    assert not any("Exp. Share" in w for w in r["warnings"] if w.startswith("Near"))
+    eng.exp_share_reader = lambda: {"have": True, "on": True, "kind": "held"}
+    r = eng.after("battle_turn", {}, {}, st("battle", party=party), st("battle", party=party), [], s)
+    assert not any("Exp. Share" in w for w in r["warnings"])
+
+
 def test_ledger_rebuild_matches_live(env):
     ext, run = env
     eng, s = make_engine(env), Sink()

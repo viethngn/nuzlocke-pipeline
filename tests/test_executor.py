@@ -242,6 +242,42 @@ def test_script_lock_after_wait():
     assert sim.presses == ["Right"]
 
 
+def test_dialogue_stop_carries_the_text_the_tiles_and_a_repeat_note():
+    sim = Sim(make_world())
+
+    def hook(sim, key):
+        sim.step(key)
+        if sim.s.x == 2:
+            sim.s.mode, sim.s.text = "dialogue", "Wait! Come see the Gym first."
+        return True
+
+    sim.hook = hook
+    ex = make(sim)
+    r = ex.walk_to(4, 0)
+    assert r["status"] == "interrupted" and r["reason"] == "dialogue"
+    assert '"Wait! Come see the Gym first."' in r["hint"] and "(2, 0)" in r["hint"] and "(4, 0)" in r["hint"]
+    assert "moved" not in r["hint"] and "scripted stop" not in r["hint"] and not r.get("repeated_stop")
+    sim.s.mode, sim.s.text, sim.s.x = "overworld", "", 0
+    r = ex.walk_to(4, 0)
+    assert r["reason"] == "dialogue" and r["repeated_stop"]
+    assert "scripted stop" in r["hint"] and "repeat" in r["hint"]
+
+
+def test_dialogue_that_moved_the_player_off_the_path_says_so():
+    sim = Sim(make_world())
+
+    def hook(sim, key):
+        sim.step(key)
+        sim.s.mode, sim.s.x, sim.s.y = "dialogue", 3, 4   # a script walked him away
+        return True
+
+    sim.hook = hook
+    r = make(sim).walk_to(4, 0)
+    assert r["reason"] == "dialogue"
+    assert "no text on screen" in r["hint"] and "moved you off the planned path" in r["hint"]
+    assert "(0, 0)" in r["hint"] and "(3, 4)" in r["hint"]
+
+
 def _intro_then_battle(sim, key, at_x=2, frames=100):
     """A wild battle starts on (at_x, *): the screen is script-locked ("unknown") for `frames`, then it reads battle."""
     sim.step(key)

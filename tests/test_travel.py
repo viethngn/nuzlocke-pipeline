@@ -245,7 +245,26 @@ def test_grass_reported():
     sim.grass = 2
     sim.on_walk = lambda sim, x, y: warp_to(sim, "0.1", (1, 1)) if (x, y) == (3, 3) else None
     r = sim.travel_to([0, 1], avoid_grass=True)
-    assert r["grass"] == {"avoided": True, "needed_legs": [1]}
+    assert r["grass"] == {"avoided": False, "needed": True, "needed_legs": [1]}
+    assert "leg 1" in r["hint"] and "0.0" in r["hint"]
+
+
+def test_grass_a_leg_walked_makes_the_whole_trip_not_avoided_and_the_hint_names_the_leg():
+    from pipeline.exec.executor import GRASS_HINT
+    sim = Sim()                  # the estimate saw no grass; the walk itself did and met a wild battle
+    sim.on_walk = lambda sim, x, y: {"status": "interrupted", "reason": "battle", "steps": 2, "hint": GRASS_HINT,
+                                     "grass": {"avoided": False, "needed": True}}
+    r = sim.travel_to([0, 1], avoid_grass=True)
+    assert r["reason"] == "battle"
+    assert r["grass"] == {"avoided": False, "needed": True, "needed_legs": [1]}
+    assert r["hint"] != GRASS_HINT and "leg 1" in r["hint"] and "Oldale Town" in r["hint"]
+
+
+def test_no_grass_on_the_way_is_avoided_with_no_hint():
+    sim = Sim()
+    sim.on_walk = lambda sim, x, y: warp_to(sim, "0.1", (1, 1)) if (x, y) == (3, 3) else None
+    r = sim.travel_to([0, 1], avoid_grass=True)
+    assert r["grass"] == {"avoided": True, "needed_legs": []} and "hint" not in r
 
 
 def test_unused_grass_stops_a_leg_until_confirmed_and_its_note_reaches_the_result():
@@ -423,3 +442,11 @@ def test_routes_count_steps_and_the_trainers_whose_sight_each_way_crosses():
     r = {x["map"]: x for x in sim._routes(["1.3", "1.4"], sim.s)}
     assert [t["trainer"] for t in r["1.3"]["trainers_on_path"]] == ["Youngster Calvin"]
     assert r["1.3"]["trainers_on_path"][0]["map"] == "1.1"
+
+
+def test_a_repeated_scripted_stop_has_no_resume():
+    sim = Sim()
+    sim.on_walk = lambda sim, x, y: {"status": "interrupted", "reason": "dialogue", "steps": 1, "repeated_stop": True,
+                                     "hint": 'on screen: "Wait!"; twice in a row'}
+    r = sim.travel_to([0, 1])
+    assert r["reason"] == "dialogue" and r["repeated_stop"] and "resume" not in r and '"Wait!"' in r["hint"]

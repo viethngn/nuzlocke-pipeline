@@ -71,6 +71,7 @@ class RulesEngine:
         self.bag_reader = None         # () -> read_bag's result; count_from first_balls reads the Poké Balls pocket
         self.battle_kind_reader = None  # () -> "wild" | "trainer" | None, from the live battle (gBattleTypeFlags)
         self.surf_reader = None        # () -> True | False | None, the gPlayerAvatar surf bit (None: not readable)
+        self.exp_share_reader = None   # () -> Executor.exp_share(): {have, on, kind, source}
         self._battle_method: str | None = None   # encounter method of the open battle, from the call that started it
         self._badges_seen = None       # an unconfirmed badge read (sorted tuple), waiting for a second read to agree
 
@@ -473,7 +474,19 @@ class RulesEngine:
             over = [self._name(m) for m in party if m.level > cap]
             if tool == "battle_turn":
                 warnings = [f"{self._name(m)} is within one level of the cap ({cap})"
-                            for m in party if m.level in (cap - 1, cap)]
+                            for m in party if m.level == cap - 1]
+                at_cap = [m for m in party if m.level == cap]
+                share = ""
+                if at_cap and self.exp_share_reader:
+                    try:
+                        es = self.exp_share_reader() or {}
+                    except Exception:  # noqa: BLE001 - an unreadable Exp. Share leaves the clause out
+                        es = {}
+                    if es.get("kind") == "party" and es.get("on") is True:
+                        share = ("; the Exp. Share is on, so it still gains exp from every battle "
+                                 "(set_exp_share switches it off)")
+                warnings += [f"{self._name(m)} is at the level cap ({cap}): it must not gain a level{share}"
+                             for m in at_cap]
         warnings += [f"{self._name(m)} is dead but shows {m.hp} HP (healed after it fell): it stays dead; bury it"
                      for m in party if m.hp > 0 and led.key(m) in led.dead]
         if over and had_battle_end:

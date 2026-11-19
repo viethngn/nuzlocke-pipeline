@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from itertools import count
 
 from pipeline.exec.navigator import _DIRS, DELTA, double_walls, plan_path
-from pipeline.exec.result import goal_result
+from pipeline.exec.result import GRASS_HINT, goal_result
 from pipeline.rom.extract.story import HM_BADGE
 from pipeline.world import behaviors as B
 from pipeline.world.graph import Graph, MapSource, map_regions
@@ -349,7 +349,9 @@ class TravelMixin:
         grass = {"avoided": bool(avoid_grass), "needed_legs": []}
         trainers: dict = {}
 
-        def seen(r):
+        def seen(r, n):
+            if (r.get("grass") or {}).get("needed") and n not in grass["needed_legs"]:
+                grass["needed_legs"].append(n)
             if "trainers" in r:
                 trainers["avoided"] = trainers.get("avoided", True) and r["trainers"]["avoided"]
                 trainers.setdefault("on_path", []).extend(r["trainers"]["on_path"])
@@ -360,6 +362,15 @@ class TravelMixin:
 
         def res(status, reason, st=None, hint=None, **extra):
             st = st or s
+            # one grass block for the whole trip, and the grass hint names the legs that needed it
+            grass["avoided"] = bool(avoid_grass) and not grass["needed_legs"]
+            if avoid_grass and grass["needed_legs"]:
+                grass["needed"] = True
+                if hint is None or hint == GRASS_HINT:
+                    maps, names = {lg.get("leg"): lg["map"] for lg in legs}, self._nav().map_names
+                    where = ", ".join(f"leg {n} (map " + ", ".join(x for x in (maps.get(n), names.get(maps.get(n))) if x)
+                                      + ")" for n in grass["needed_legs"])
+                    hint = f"no way around the tall grass on {where}: walked through it (a wild battle may start)"
             out = goal_result(status, goal, reason, total["steps"], st, hint)
             out["legs"] = legs
             out["grass"] = grass
@@ -401,10 +412,10 @@ class TravelMixin:
                 if tile is not None and (s.x, s.y) != tile:
                     r = self.walk_to(*tile, avoid_grass=avoid_grass, swim=nav.nodes[here]["kind"] == "water",
                                      fight_trainers=fight_trainers, confirm=confirm)
-                    seen(r)
-                    total["steps"] += r.get("steps", 0)
                     legs.append({"kind": "walk", "map": f"{s.map_group}.{s.map_num}", "at": list(tile),
-                                 "result": f"{r['status']}/{r['reason']}"})
+                                 "leg": len(legs) + 1, "result": f"{r['status']}/{r['reason']}"})
+                    seen(r, len(legs))
+                    total["steps"] += r.get("steps", 0)
                     if r["status"] != "done":
                         return res(r["status"], r["reason"], self._state(), r.get("hint"))
                     s = self._state()
@@ -434,21 +445,27 @@ class TravelMixin:
             leg = dict(_label(edge) | {"leg": len(legs) + 1})
             legs.append(leg)
             r = self._do_edge(nav, edge, s, world, avoid_grass, grass, leg, fight_trainers, confirm)
-            seen(r)
+            seen(r, leg["leg"])
             total["steps"] += r.get("steps", 0)
             leg["result"] = f"{r['status']}/{r['reason']}"
             if r["status"] != "done":
                 if not (r["status"] == "interrupted" and r["reason"] == "map_changed"):
                     if r.get("double"):     # fight_trainers=True would stop here again
                         return res(r["status"], r["reason"], self._state(), r.get("hint"), double=True)
+                    if r.get("repeated_stop"):  # a scripted stop: calling again would stop here again
+                        return res(r["status"], r["reason"], self._state(), r.get("hint"), repeated_stop=True)
                     return res(r["status"], r["reason"], self._state(), r.get("hint"),
                                resume="call travel_to again with the same target"
                                       + (" and fight_trainers=True" if r["reason"] == "trainer_ahead" else "")
                                       + (" and confirm=True" if r["reason"] == "encounter_at_risk" else "")
                                       + " to continue from here")
             s = self._state()
+            if s.mode == "battle":
+                return res("interrupted", "battle", s)
             if s.mode != "overworld":
-                return res("interrupted", s.mode if s.mode in ("battle", "dialogue") else "script_lock", s)
+                why = "dialogue" if s.mode == "dialogue" else "script_lock"
+                hint, repeated = self._stop_hint(s, why, edge["at"])
+                return res("interrupted", why, s, hint, **({"repeated_stop": True} if repeated else {}))
             world = self.world_cache.get(self.client, self.profile, self.rom, s)
         return res("interrupted", "leg_budget", hint="call travel_to again to continue")
 
