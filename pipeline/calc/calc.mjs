@@ -156,6 +156,14 @@ function handle(line) {
     try {
       koChance = result.kochance();
     } catch (_) {}
+    // the library writes no text past 9 hits: count the hits from the rolls and the target's current HP
+    // shortcut: ignores end-of-turn damage and healing, which the library counts within 9 hits
+    if (!koChance || !koChance.text) {
+      const cur = defender.curHP();
+      const fast = Math.ceil(cur / max), slow = min > 0 ? Math.ceil(cur / min) : null;
+      koChance = { n: fast, text: fast === slow ? `guaranteed ${fast}HKO`
+                                 : `possible ${fast}HKO` + (slow ? ` (guaranteed ${slow}HKO)` : '') };
+    }
     return {
       id, ok: true, damage, min, max,
       minPct: Math.floor((min * 1000) / hp) / 10,

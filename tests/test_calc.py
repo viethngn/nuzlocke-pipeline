@@ -211,3 +211,17 @@ def test_calc_reflect_two_thirds_in_doubles(svc):
     bare = svc.calc(GARCHOMP, HEATRAN, eq, {"gameType": "Doubles"})["maxPct"]
     refl = svc.calc(GARCHOMP, HEATRAN, eq, {"gameType": "Doubles", "defenderSide": {"reflect": True}})["maxPct"]
     assert refl == pytest.approx(bare * 2732 / 4096, abs=1)
+
+
+def test_ko_text_past_nine_hits_is_worked_out_from_the_rolls(svc):
+    """Live item 90: the calc library writes no KO text past 9 hits; the service works it out from the rolls and
+    the target's current HP. All sixteen rolls equal: one value and a guaranteed NHKO."""
+    chingling = {"species": "Chingling", "level": 6}                       # 23 HP
+    burned = svc.calc({"species": "Shroomish", "level": 2, "status": "brn"}, chingling, {"name": "Tackle"})
+    assert set(burned["damage"]) == {1} and burned["minPct"] == burned["maxPct"] == 4.3
+    assert burned["koChance"]["text"] == "guaranteed 23HKO"
+    ranged = svc.calc({"species": "Magikarp", "level": 1}, chingling, {"name": "Tackle"})
+    assert (ranged["min"], ranged["max"]) == (1, 2)
+    assert ranged["koChance"]["text"] == "possible 12HKO (guaranteed 23HKO)"
+    hurt = svc.calc({"species": "Magikarp", "level": 1}, {**chingling, "curHP": 21}, {"name": "Tackle"})
+    assert hurt["koChance"]["text"] == "possible 11HKO (guaranteed 21HKO)"
