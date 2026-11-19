@@ -77,3 +77,53 @@ def test_a_turning_trainer_sees_four_ways():
 def test_sight_stops_at_a_solid_tile():
     w = make_world(cells={(4, 2): (1, 0)})
     assert sight_tiles(w, 4, 0, 1, FACE_DOWN, 3) == {(4, 1)}
+
+
+# -- double battles (tides-04: travel_to(fight_trainers=True) walked into Twins Gina & Mia on Route 104)
+TWINS = {318: {"id": 318, "class_name": "Twins", "name": "Gina & Mia", "double": True, "party": []}}
+
+
+def two_rows():
+    """Rows 2 and 4 are open, joined at both ends; the trainer at (4, 1) sees 1 tile down, onto row 2 only."""
+    cells = {(x, y): (1, 0) for x in range(W) for y in range(H)
+             if y not in (2, 4) and (x, y) != (4, 1) and not (x in (0, 7) and y == 3)}
+    return make_world(cells=cells)
+
+
+def test_a_double_trainer_on_the_only_way_stops_even_with_fight_trainers():
+    sim, ex = setup(corridor(), trainer(4, 1), rom=ROM)
+    ex._trainers = TWINS
+    r = ex.walk_to(7, 2, fight_trainers=True)
+    assert r["status"] == "interrupted" and r["reason"] == "trainer_ahead" and r["double"] is True
+    assert (sim.s.x, sim.s.y) == (3, 2) and "double battle" in r["hint"] and "ask_user" in r["hint"]
+    assert r["trainers"]["on_path"][0]["double"] is True
+
+
+def test_a_double_trainer_is_walked_around_when_fighting():
+    sim, ex = setup(two_rows(), trainer(4, 1, rng=1), rom=ROM)
+    ex._trainers = TWINS
+    r = ex.walk_to(7, 2, fight_trainers=True)
+    assert r["status"] == "done" and (sim.s.x, sim.s.y) == (7, 2)
+    assert r["trainers"] == {"avoided": True, "on_path": []}
+
+
+def test_a_single_trainer_is_fought_through_as_before():
+    sim, ex = setup(corridor(), trainer(4, 1), rom=ROM)
+    ex._trainers = {318: {**TWINS[318], "double": False}}
+    r = ex.walk_to(7, 2, fight_trainers=True)
+    assert r["status"] == "done" and (sim.s.x, sim.s.y) == (7, 2) and "double" not in r
+
+
+def test_a_tile_two_trainers_see_is_a_wall():
+    from pipeline.exec.navigator import double_walls
+    a, b = {"tiles": {(1, 1), (2, 2)}}, {"tiles": {(2, 2), (3, 3)}}
+    assert double_walls([a, b]) == {(2, 2)}
+    assert double_walls([a, {**b, "double": True}]) == {(2, 2), (3, 3)}
+
+
+def test_twins_gina_and_mia_on_route_104_are_double():
+    import json
+
+    from pipeline import paths
+    rows = json.loads((paths.rom_dir("seaglass-3.0-b9f4d332") / "extracted" / "trainers.json").read_text())
+    assert any(t["name"] == "Gina & Mia" and "0.19" in t["maps"] and t["double"] for t in rows)

@@ -17,7 +17,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from itertools import count
 
-from pipeline.exec.navigator import _DIRS, DELTA, plan_path
+from pipeline.exec.navigator import _DIRS, DELTA, double_walls, plan_path
 from pipeline.exec.result import goal_result
 from pipeline.rom.extract.story import HM_BADGE
 from pipeline.world import behaviors as B
@@ -439,6 +439,8 @@ class TravelMixin:
             leg["result"] = f"{r['status']}/{r['reason']}"
             if r["status"] != "done":
                 if not (r["status"] == "interrupted" and r["reason"] == "map_changed"):
+                    if r.get("double"):     # fight_trainers=True would stop here again
+                        return res(r["status"], r["reason"], self._state(), r.get("hint"), double=True)
                     return res(r["status"], r["reason"], self._state(), r.get("hint"),
                                resume="call travel_to again with the same target"
                                       + (" and fight_trainers=True" if r["reason"] == "trainer_ahead" else "")
@@ -474,7 +476,7 @@ class TravelMixin:
                     key, w, pos, elev, objs = e["map"], self._map_world(e["map"]), at, 0, []
                 watchers = self._watchers(s, w, objs)
                 path = plan_path(w, pos, elev, at, objs, swim=nav.nodes[e["from"]]["kind"] == "water",
-                                 sight=set().union(*(t["tiles"] for t in watchers)))
+                                 sight=set().union(*(t["tiles"] for t in watchers)), walls=double_walls(watchers))
                 if path is None:
                     steps += abs(at[0] - pos[0]) + abs(at[1] - pos[1])
                 else:
