@@ -583,21 +583,38 @@ class RulesEngine:
         warnings = []
         if cap is not None:
             over = [self._name(m) for m in party if m.level > cap]
-            if tool == "battle_turn":
-                warnings = [f"{self._name(m)} is within one level of the cap ({cap})"
+            # wherever exp could be gained: in or around a battle, or a battle that ended in the call (a walk's);
+            # a call with no battle in it would only repeat the last warning
+            if tool in BATTLE_TOOLS or tool == "grind" or had_battle_end or in_battle(before) or in_battle(after):
+                from pipeline.exec.grind import exp_estimate
+                from pipeline.state.storage import exp_to_next
+
+                def left(m) -> str:
+                    rate = (self.species.get(m.species) or {}).get("growth_rate")
+                    exp = getattr(m, "exp", None)
+                    return f" ({exp_to_next(m.level, exp, rate)} exp to the next)" if rate and isinstance(exp, int) else ""
+
+                warnings = [f"{self._name(m)} is within one level of the cap ({cap}){left(m)}"
                             for m in party if m.level == cap - 1]
                 at_cap = [m for m in party if m.level == cap]
-                share = ""
+                share = False
                 if at_cap and self.exp_share_reader:
                     try:
                         es = self.exp_share_reader() or {}
                     except Exception:  # noqa: BLE001 - an unreadable Exp. Share leaves the clause out
                         es = {}
-                    if es.get("kind") == "party" and es.get("on") is True:
-                        share = ("; the Exp. Share is on, so it still gains exp from every battle "
-                                 "(set_exp_share switches it off)")
-                warnings += [f"{self._name(m)} is at the level cap ({cap}): it must not gain a level{share}"
-                             for m in at_cap]
+                    share = es.get("kind") == "party" and es.get("on") is True
+                # grind's estimate is for a live wild foe; anywhere else there is none and it is left out
+                foe = (getattr(after, "enemy_party", None) or [None])[0] \
+                    if share and in_battle(after) and led.battle_kind == "wild" else None
+                fy = (self.species.get(getattr(foe, "species", None)) or {}).get("exp_yield")
+                for m in at_cap:
+                    w = f"{self._name(m)} is at the level cap ({cap}): it must not gain a level{left(m)}"
+                    if share:
+                        w += "; the Exp. Share is on, so it still gains exp from every battle (set_exp_share switches it off)"
+                        if fy and isinstance(getattr(foe, "level", None), int):
+                            w += f"; KO-ing this foe is expected to give it up to {exp_estimate(fy, foe.level, m.level)} exp"
+                    warnings.append(w)
         warnings += [f"{self._name(m)} is dead but shows {m.hp} HP (healed after it fell): it stays dead; bury it"
                      for m in party if m.hp > 0 and led.key(m) in led.dead]
         if over and had_battle_end:

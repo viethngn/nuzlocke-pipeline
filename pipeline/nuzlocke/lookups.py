@@ -794,7 +794,7 @@ def _move_row(tables, mid: int, pp: int | None, bonus: int = 0) -> dict:
 
 def _mon_view(ex, mon, ledger, rules, cap, state, tables, detail: bool = True) -> dict:
     from pipeline.battle.state import NATURES
-    from pipeline.state.storage import exp_for_level
+    from pipeline.state.storage import exp_to_next
 
     if isinstance(mon, dict):
         return {"bad_checksum": True}
@@ -813,7 +813,7 @@ def _mon_view(ex, mon, ledger, rules, cap, state, tables, detail: bool = True) -
     if detail:
         nxt = None
         if mon.level and mon.level < 100 and rec.get("growth_rate"):
-            nxt = max(0, exp_for_level(mon.level + 1, rec["growth_rate"]) - mon.exp)
+            nxt = exp_to_next(mon.level, mon.exp, rec["growth_rate"])
         out.update(exp=mon.exp, exp_to_next=nxt, stats=mon.stats or None, ivs=mon.ivs, evs=mon.evs, shiny=mon.shiny)
     standing: dict = {}
     if ledger is not None:
