@@ -99,6 +99,25 @@ function applyInit(init) {
   }
 }
 
+// Why a 0-damage move does nothing: a type immunity (the calc's own chart), else the defender's ability when the
+// same calc with a no-effect ability (Ball Fetch) does damage, else plain "no effect".
+function noEffectReason(attacker, defender, move, field) {
+  const types = defender.types.filter(Boolean);
+  const ring = defender.hasItem('Ring Target');
+  const isForesight = !!(field.defenderSide && field.defenderSide.isForesight);
+  if (types.some((t) => mechUtil.getMoveEffectiveness(gen, move, t, isForesight, field.isGravity, ring) === 0)) {
+    return `type immunity: ${move.type} does not affect ${types.join('/')}`;
+  }
+  if (defender.ability && defender.ability !== 'Ball Fetch') {
+    const d = defender.clone();
+    d.ability = 'Ball Fetch';
+    try {
+      if (calculate(gen, attacker, d, move, field).range()[1] > 0) return `ability: ${defender.ability}`;
+    } catch (_) {}
+  }
+  return 'no effect';
+}
+
 function handle(line) {
   let req;
   try {
@@ -128,6 +147,9 @@ function handle(line) {
     const damage = Array.from(dmg);
     const [min, max] = result.range();
     const hp = defender.maxHP();
+    // desc() and kochance() throw on zero damage: a move that does nothing is a normal 0% row with the reason
+    if (max === 0) return { id, ok: true, damage, min, max, minPct: 0, maxPct: 0, desc: '', koChance: null,
+                            noEffect: noEffectReason(attacker, defender, move, field) };
     let koChance = null;
     try {
       koChance = result.kochance();

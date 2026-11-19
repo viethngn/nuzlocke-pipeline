@@ -51,8 +51,7 @@ def test_conditions_field_options(svc):
     """Task 8: Gravity grounds a Flying target (Earthquake lands), Charge doubles Electric, Magic Room is accepted."""
     flier = {"species": "Corviknight", "level": 100, "ability": "Pressure", "nature": "Hardy"}
     eq = {"name": "Earthquake"}
-    with pytest.raises(CalcError):          # the calc refuses a 0-damage result (immune)
-        svc.calc(GARCHOMP, flier, eq)
+    assert svc.calc(GARCHOMP, flier, eq)["noEffect"] == "type immunity: Ground does not affect Flying/Steel"
     assert svc.calc(GARCHOMP, flier, eq, {"gravity": True})["max"] > 0
     zap = {"species": "Raichu", "level": 100, "ability": "Static", "nature": "Hardy"}
     bolt = {"name": "Thunderbolt"}
@@ -74,6 +73,16 @@ def test_stab_applied(svc):
     with_stab = svc.calc({**GARCHOMP, "overrides": {"types": ["Ground"]}}, HEATRAN, {"name": "Earthquake"})
     no_stab = svc.calc({**GARCHOMP, "overrides": {"types": ["Normal"]}}, HEATRAN, {"name": "Earthquake"})
     assert 1.45 <= with_stab["max"] / no_stab["max"] <= 1.55
+
+
+def test_a_move_that_does_nothing_is_a_zero_row_with_the_reason(svc):
+    wooper = {"species": "Wooper", "level": 10}
+    immune = svc.calc(wooper, {"species": "Hoothoot", "level": 10}, {"name": "Mud-Slap"})
+    assert (immune["minPct"], immune["maxPct"]) == (0, 0) and "error" not in immune
+    assert immune["noEffect"] == "type immunity: Ground does not affect Normal/Flying"
+    absorb = svc.calc(wooper, {"species": "Poliwag", "level": 10, "ability": "Water Absorb"}, {"name": "Water Gun"})
+    assert (absorb["minPct"], absorb["maxPct"]) == (0, 0) and absorb["noEffect"] == "ability: Water Absorb"
+    assert "noEffect" not in svc.calc(GARCHOMP, HEATRAN, {"name": "Earthquake"})
 
 
 def test_bad_species_error(svc):
@@ -166,10 +175,9 @@ def test_switch_in_boosts_already_in_the_ram_stages_are_not_added_again(svc):
     dtw = {"defenderSide": {"tailwind": True}}
     assert svc.calc(sneasel, {**shif, "ability": "Wind Rider"}, {"name": "Foul Play"}, dtw)["max"] == \
         svc.calc(sneasel, {**shif, "ability": "Early Bird"}, {"name": "Foul Play"}, dtw)["max"]
-    # Wind Rider keeps its wind-move immunity (the calc errors on a 0-damage hit)
+    # Wind Rider keeps its wind-move immunity
     assert svc.calc(sneasel, {**shif, "ability": "Early Bird"}, {"name": "Gust"}, dtw)["max"] > 0
-    with pytest.raises(CalcError, match="=== 0"):
-        svc.calc(sneasel, {**shif, "ability": "Wind Rider"}, {"name": "Gust"}, dtw)
+    assert svc.calc(sneasel, {**shif, "ability": "Wind Rider"}, {"name": "Gust"}, dtw)["noEffect"] == "ability: Wind Rider"
     # an Intimidate foe does not lower the attacker again: the RAM stages are used as sent
     mach = {"species": "Machop", "level": 30, "nature": "Hardy", "boosts": {"atk": -1}}
     gyara = {"species": "Gyarados", "level": 30, "nature": "Hardy"}

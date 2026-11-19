@@ -57,7 +57,7 @@ def calc_field(f: dict | None, attacker_side: str, cond=None, mons: dict | None 
 def row_adjust(row: dict, side: str, target, mv: dict, cm: dict, specs: dict, other: str, calc, cfield,
                fld: dict, errored: bool = False) -> None:
     """Condition effects the calc does not model, applied to one damage row. `errored`: the calc refused
-    the move (it raises on 0 damage, i.e. an immunity)."""
+    the move."""
     mtype, name = norm_move(mv)["type"], _n(mv["name"])
     if mtype == "Ground" and ("minPct" in row or errored):
         immune, gone = ground_changes(target, fld)
@@ -79,6 +79,7 @@ def row_adjust(row: dict, side: str, target, mv: dict, cm: dict, specs: dict, ot
                 res = calc.calc(specs[side], spec, cm, cfield)
                 crit = calc.calc(specs[side], spec, {**cm, "isCrit": True}, cfield)
                 row.pop("error", None)
+                row.pop("no_effect", None)
                 row.update(minPct=res["minPct"], maxPct=res["maxPct"], ko=ko_text(res.get("koChance")),
                            critMaxPct=crit["maxPct"], grounded=f"grounded by {', '.join(gone)}: Ground hits")
             except CalcError:

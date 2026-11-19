@@ -49,14 +49,14 @@ def exp_estimate(base_yield: int, foe_level: int, my_level: int) -> int:
 
 def one_shot(preview, mon) -> bool:
     """True when a foe move in the preview's ``theirs`` can KO ``mon`` at its HP (max roll or crit; the test of
-    preview.switch_ins), or when the preview cannot tell (an error, a move of unknown damage): never guessed safe."""
+    preview.switch_ins), or when the preview cannot tell (an error, a calc error on a move, a move of unknown damage): never guessed safe."""
     rows = preview.get("theirs") if isinstance(preview, dict) and "error" not in preview else None
     if not isinstance(rows, list):
         return True
     for r in rows:
         if "blocked" in r:
             continue
-        if r.get("damage") == "unknown":
+        if r.get("damage") == "unknown" or "error" in r:
             return True
         if max(r.get("maxPct") or 0, r.get("critMaxPct") or 0) * mon.max_hp / 100 >= mon.hp - 0.5:
             return True
@@ -444,7 +444,7 @@ class GrindMixin:
                     continue
                 return self._run_away(state, "interrupted", "low_hp", f"{lead.nickname} is in danger and nobody healthy can take over")
             moves = [(i, m) for i, m in enumerate((r.get("state_summary") or {}).get("mine") or [])
-                     if isinstance(m, dict) and "expected_pct" in m and m.get("pp", 1) > 0]
+                     if isinstance(m, dict) and "expected_pct" in m and "no_effect" not in m and m.get("pp", 1) > 0]
             if not moves:
                 return self._run_away(state, "interrupted", "no_damaging_move", f"{lead.nickname} has no damaging move with PP")
             best = max(moves, key=lambda im: im[1]["expected_pct"])[1]
