@@ -669,6 +669,70 @@ def test_cap_warning_says_at_the_cap_and_names_a_party_exp_share(env):
     assert not any("Exp. Share" in w for w in r["warnings"])
 
 
+def _growth_engine(env):
+    ext, _ = env
+    sp = _species()
+    sp["1"]["growth_rate"] = "medium_fast"
+    sp["30"]["exp_yield"] = 51
+    (ext / "species.json").write_text(json.dumps(sp))
+    return make_engine(env)
+
+
+def test_cap_warnings_say_the_exp_left_to_the_next_level(env):
+    """Item 91: the player had to call `team` to learn how far its capped Pokémon was from a level."""
+    eng, s = _growth_engine(env), Sink()
+    capped, near = mon(1, 1, level=15, nick="Capped"), mon(2, 1, level=14, nick="Near")
+    capped.exp, near.exp = 15 ** 3 + 10, 14 ** 3        # medium fast: level n starts at n**3
+    party = [capped, near]
+    r = eng.after("battle_turn", {}, {}, st("battle", party=party), st("battle", party=party), [], s)
+    assert f"Capped is at the level cap (15): it must not gain a level ({16 ** 3 - 15 ** 3 - 10} exp to the next)" \
+        in r["warnings"]
+    assert f"Near is within one level of the cap (15) ({15 ** 3 - 14 ** 3} exp to the next)" in r["warnings"]
+
+
+def test_cap_warning_leaves_the_exp_out_without_growth_data(env):
+    eng, s = make_engine(env), Sink()                   # species 1 has no growth_rate here
+    capped = mon(1, 1, level=15, nick="Capped")
+    capped.exp = 4000
+    r = eng.after("battle_turn", {}, {}, st("battle", party=[capped]), st("battle", party=[capped]), [], s)
+    assert r["warnings"] == ["Capped is at the level cap (15): it must not gain a level"]
+
+
+def test_cap_warning_with_a_party_exp_share_gives_this_foes_estimate(env):
+    from pipeline.exec.grind import exp_estimate
+    eng, s = _growth_engine(env), Sink()
+    eng.exp_share_reader = lambda: {"have": True, "on": True, "kind": "party"}
+    eng.ledger.battle_kind = "wild"
+    capped = mon(1, 1, level=15, nick="Capped")
+    capped.exp = 15 ** 3
+    b = st("battle", party=[capped], enemy=[mon(9, 30, level=4)])
+    w = eng.after("battle_turn", {}, {}, b, b, [], s)["warnings"][0]
+    assert "Exp. Share is on" in w and f"KO-ing this foe is expected to give it up to {exp_estimate(51, 4, 15)} exp" in w
+    eng.ledger.battle_kind = "trainer"                  # the estimate is grind's, for a wild foe only
+    assert "KO-ing" not in eng.after("battle_turn", {}, {}, b, b, [], s)["warnings"][0]
+
+
+def test_cap_warning_is_on_a_catch_result_after_the_battle(env):
+    eng, s = _growth_engine(env), Sink()
+    capped = mon(1, 1, level=15, nick="Capped")
+    capped.exp = 15 ** 3
+    events = [{"type": "battle_end", "data": {"outcome": "caught"}}]
+    r = eng.after("catch", {}, {}, st("battle", party=[capped]), st(party=[capped]), events, s)
+    assert any(w.startswith("Capped is at the level cap (15)") and "exp to the next" in w for w in r["warnings"])
+    # a walk whose battle ended in the call carries it too; a plain walk does not
+    r = eng.after("walk_to", {}, {}, st("battle", party=[capped]), st(party=[capped]), events, s)
+    assert any(w.startswith("Capped") for w in r["warnings"])
+    assert eng.after("walk_to", {}, {}, st(party=[capped]), st(party=[capped]), [], s)["warnings"] == []
+
+
+def test_no_cap_warning_far_from_the_cap(env):
+    eng, s = _growth_engine(env), Sink()
+    low = mon(1, 1, level=10, nick="Low")
+    low.exp = 1000
+    events = [{"type": "battle_end", "data": {"outcome": "caught"}}]
+    assert eng.after("catch", {}, {}, st("battle", party=[low]), st(party=[low]), events, s)["warnings"] == []
+
+
 def test_ledger_rebuild_matches_live(env):
     ext, run = env
     eng, s = make_engine(env), Sink()

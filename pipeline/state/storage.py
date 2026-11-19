@@ -60,6 +60,11 @@ def exp_for_level(n: int, rate: str) -> int:
     return max(v, 0) if n > 1 else 0
 
 
+def exp_to_next(level: int, exp: int, rate: str) -> int:
+    """Experience a Pokémon at ``level`` with ``exp`` still needs for the next level (the EXP shown by `team`)."""
+    return max(0, exp_for_level(level + 1, rate) - exp)
+
+
 def level_from_exp(exp: int, rate: str) -> int:
     lv = 1
     for n in range(2, 101):
