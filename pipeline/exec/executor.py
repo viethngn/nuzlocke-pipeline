@@ -250,7 +250,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             if tid is not None and s.flag(TRAINER_FLAGS_START + tid):
                 continue                       # beaten
             at = (o.x, o.y) if o else (t.x, t.y)
-            out.append({"tiles": sight_tiles(world, *at, t.trainer_type, t.movement_type, t.trainer_range),
+            out.append({"tiles": sight_tiles(world, *at, t.trainer_type, t.movement_type, t.trainer_range, t.elevation),
                         "at": list(at), **self._trainer_info(tid)})
         return out
 

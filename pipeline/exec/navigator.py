@@ -25,22 +25,30 @@ WALL_COST = 1e6                 # a tile that starts a double battle: crossed on
 # The battle tools stop in a double battle (actor._double_stop); while so, a double trainer's sight is a wall.
 DOUBLE_BATTLES_SUPPORTED = False
 TRAINER_FLAGS_START = 0x500     # 1.9.3 TRAINER_FLAGS_START; Seaglass flag_signature.json: 0x500 + trainer id
-# Movement types that keep one facing (FACE_*, WALK/JOG/RUN_IN_PLACE_*); any other turns, walks or is unknown.
-_FIXED_FACING = {7: "up", 8: "down", 9: "left", 10: "right",
-                 **{0x40 + 4 * k + i: d for k in range(3) for i, d in enumerate(("down", "up", "left", "right"))}}
+# Facings a movement type can take (1.9.3 event_object_movement: FACE_*, the FACE_X_AND_Y turners, which only ever
+# turn their listed ways, even towards the player, and WALK/JOG/RUN_IN_PLACE_*); any other turns all ways, walks or is unknown.
+_FACINGS = {7: ("up",), 8: ("down",), 9: ("left",), 10: ("right",),
+            0x0D: ("down", "up"), 0x0E: ("left", "right"), 0x0F: ("up", "left"), 0x10: ("up", "right"),
+            0x11: ("down", "left"), 0x12: ("down", "right"), 0x13: ("down", "up", "left"),
+            0x14: ("down", "up", "right"), 0x15: ("up", "left", "right"), 0x16: ("down", "left", "right"),
+            **{0x40 + 4 * k + i: (d,) for k in range(3) for i, d in enumerate(("down", "up", "left", "right"))}}
 
 
-def sight_tiles(world: World, x: int, y: int, trainer_type: int, movement_type: int, rng: int) -> set:
-    """Tiles a trainer at (x, y) sees (trainer_see.c GetTrainerApproachDistance): along its facing up to `rng`,
-    stopped by a solid tile. A trainer that turns (or sees all ways, or is buried) sees all four directions.
-    Objects and elevation also block its sight in the game; ignoring them only makes the area larger (safe)."""
-    face = _FIXED_FACING.get(movement_type) if trainer_type == 1 else None
+def sight_tiles(world: World, x: int, y: int, trainer_type: int, movement_type: int, rng: int,
+                elevation: int = 0) -> set:
+    """Tiles a trainer at (x, y) sees (trainer_see.c GetTrainerApproachDistance): each way it can face, up to `rng`,
+    stopped by a solid tile or one of another elevation than its own (`elevation`, its template's; or its tile's).
+    A turner sees only the way it faces at the moment, so a seen tile may still be passed unchallenged.
+    Objects also block its sight in the game; ignoring them (they may move) only makes the area larger (safe)."""
+    faces = _FACINGS.get(movement_type, tuple(DELTA)) if trainer_type == 1 else tuple(DELTA)
+    own = world.tile(x, y)[2] if world.in_bounds(x, y) else 0
+    elevs = {elevation} | ({own} if own != 15 else set())      # ObjectEventUpdateElevation: its tile unless 15
     out = set()
-    for d in (face,) if face else DELTA:
+    for d in faces:
         dx, dy = DELTA[d]
         for k in range(1, rng + 1):
             t = (x + dx * k, y + dy * k)
-            if not world.in_bounds(*t) or world.tile(*t)[1]:
+            if not world.in_bounds(*t) or world.tile(*t)[1] or all(_mismatch(e, world.tile(*t)[2]) for e in elevs):
                 break
             out.add(t)
     return out
