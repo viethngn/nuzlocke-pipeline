@@ -444,10 +444,12 @@ def test_a_rules_refusal_of_a_candy_skips_it_and_battles_on_an_unused_area_are_r
 
     def check(tool, args):
         asked.append(tool)
+        if tool == "grind_party":
+            return None
         return "rule_blocked: banned" if tool == "use_item" else "rule_blocked: this area's encounter is still unused"
     r = g.grind(target_level=12, cap=15, check=check)
     assert (r["status"], r["reason"]) == ("failed", "rule_blocked") and "still unused" in r["hint"]
-    assert asked == ["use_item", "grind_battles"] and uses(g) == [] and "find_encounter" not in g.names()
+    assert asked == ["grind_party", "use_item", "grind_battles"] and uses(g) == [] and "find_encounter" not in g.names()
     assert r["members"][0]["skipped"]["rare_candy"] == "rule_blocked"
 
 
@@ -617,3 +619,41 @@ def test_a_statused_or_ppless_member_is_never_a_switch_in():
     g.enemy = mon(900, level=4, species=2)
     out = g._grind_battle([g.party[0]], 15, {"steps": 0})
     assert out[:2] == ("interrupted", "low_hp") and "switch" not in g.names()
+
+
+def _engine_check(eng, g):
+    """grind's check as the MCP wrapper builds it: the engine judging the Sim's current party."""
+    return lambda tool, a: eng.check(tool, a, st(map_=(0, 16), party=g.party))
+
+
+def test_a_dead_by_the_rules_member_at_full_hp_stops_grind_before_any_press(env):
+    # tides-04: a nurse revived a dead Wingull to full HP; grind must not train it, lead with it or switch it in
+    eng = make_engine(env)
+    eng.ledger.areas_used["route-101"] = "e000001"
+    eng.ledger.dead[2] = "e000009"
+    g = Sim([mon(1, level=9, exp=729), mon(2, level=12, nick="Wingull")], bag={"Rare Candy": 3})
+    r = g.grind(target_level=12, cap=15, check=_engine_check(eng, g))
+    assert (r["status"], r["reason"]) == ("interrupted", "fainted_member") and g.calls == [] and r["steps"] == 0
+    assert "Wingull (slot 2)" in r["hint"] and "bury it (slot 2), then call grind again" in r["hint"]
+    g.party.pop()                                                            # buried: grind runs
+    r = g.grind(target_level=12, cap=15, check=_engine_check(eng, g))
+    assert r["reason"] == "target_reached" and "use_item" in g.names()
+
+
+def test_the_engine_is_asked_again_before_every_battle(env):
+    eng = make_engine(env)
+    eng.ledger.areas_used["route-101"] = "e000001"
+    g = Sim([mon(1, level=9, exp=729), mon(2, level=9, exp=729, nick="Wingull")], gain=10)
+    real = _engine_check(eng, g)
+
+    def check(tool, a):
+        if g.names().count("find_encounter") == 1:
+            eng.ledger.dead[2] = "e000009"                                 # dead by the rules, HP still read above 0
+        return real(tool, a)
+    r = g.grind(target_level=12, cap=15, check=check)
+    assert r["reason"] == "fainted_member" and r["battles"] == 1 and "Wingull (slot 2)" in r["hint"]
+
+
+def test_without_an_engine_a_member_with_hp_is_trained():
+    g = Sim([mon(1, level=9, exp=729), mon(2, level=9, exp=729)])
+    assert g.grind(target_level=10, cap=15)["reason"] == "target_reached"
