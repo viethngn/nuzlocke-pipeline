@@ -58,7 +58,7 @@ class Sim(TravelMixin):
         self.travel_calls = 0
         self._travel_nav = nav()
         self.grass = 0
-        self.world = NS(map=NS(objects=[NS(x=6, y=5, script=0xAB)], connections=[NS(direction="east", group=0,
+        self.world = NS(map=NS(objects=[NS(x=6, y=5, script=0xAB)], warps=[], connections=[NS(direction="east", group=0,
                         num=3, offset=0)]), width=8, height=8)
 
     def _state(self):
@@ -339,3 +339,15 @@ def test_gate_from_land_onto_water_is_not_walked_without_surf():
               edges=[edge("0.0:0", "0.0:1", "gate", "flag_clear:743"), edge("0.0:0", "0.0:1", "gate", "cut")])
     r = Nav(g).plan("0.0:0", {"0.0:1"}, GateView(badges={1}, hm={"Cut": True}, flag=lambda n: True))
     assert r["no_path"] and "Surf" in r["reason"]
+
+
+def test_no_path_from_a_map_with_no_graph_exit_says_so():
+    # the moving truck (25.40): its exits are warps to MAP_DYNAMIC that a coord script sets, so no graph edge
+    sim = Sim(pos=(0, 0), key="0.5")
+    sim._travel_nav = Nav(Graph(nodes=GRAPH.nodes + [node("0.5", 0)], edges=GRAPH.edges), map_names=NAMES, areas=AREAS)
+    sim._regions = lambda key: ({(0, 0): 0, (4, 2): 0} if key == "0.5" else LABELS[key], lambda i: f"{key}:{i}")
+    sim.world.map.warps = [NS(x=4, y=1), NS(x=4, y=2)]
+    r = sim.travel_to([0, 0])
+    assert r["status"] == "failed" and r["reason"] == "no_path" and sim.walks == []
+    assert "no exit in the world graph" in r["hint"] and "get_state(detail=True)" in r["hint"]
+    assert "(4, 1)" in r["hint"]

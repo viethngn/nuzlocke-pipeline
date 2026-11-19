@@ -82,10 +82,14 @@ class FieldMixin:
         kinds = WATER_ENCOUNTER if swim else LAND_ENCOUNTER
         world = self.world_cache.get(self.client, self.profile, self.rom, s)
         pair = self._pace_pair(world, s, kinds, swim)
-        if pair is None:
+        if not isinstance(pair, list):
             what = "surfable water" if swim else "tall grass or cave encounter tiles"
-            return res("failed", "no_encounter_tiles",
-                       hint=f"no reachable {what} on this map by tile behaviour; walk_to there yourself")
+            if pair is None:
+                return res("failed", "no_encounter_tiles", hint=f"no {what} on this map by tile behaviour")
+            return res("failed", "no_reachable_encounter_tiles",
+                       hint=f"this map has {what}, but the nearest, {pair[0]}, can not be reached on foot from here"
+                            + (f" (the way is closed by {pair[1]})" if pair[1] else "")
+                            + "; try another area")
         legs = 0
         while True:
             if steps >= max_steps:
@@ -132,13 +136,54 @@ class FieldMixin:
             st = self._state()
         return st
 
-    def _pace_pair(self, world, s, kinds, swim) -> list[tuple[int, int]] | None:
+    def _foot_regions(self, s):
+        """(region label per tile, labels reachable on foot from the player) from the world graph, or None when this
+        map has no graph regions. On foot: free steps, ledges, currents, and flag_clear gates whose flag is set or
+        unread; no field move (walk_to can not use one)."""
+        if not hasattr(self, "_regions"):
+            return None
+        key = f"{s.map_group}.{s.map_num}"
+        label, node_id = self._regions(key)
+        start = label.get((s.x, s.y))
+        if start is None:
+            return None
+        out = getattr(self._nav(), "out", {})
+
+        def walkable(e):
+            g = e["gate"] or ""
+            if e["kind"] != "gate" or g in ("", "ledge", "current"):
+                return e["kind"] == "gate"
+            return g.startswith("flag_clear:") and (not s.flags or s.flag(int(g.split(":")[1])))
+
+        ids = {node_id(i): i for i in set(label.values())}
+        seen, todo = {start}, [start]
+        while todo:
+            for e in out.get(node_id(todo.pop()), ()):
+                j = ids.get(e["to"])
+                if j is not None and j not in seen and walkable(e):
+                    seen.add(j)
+                    todo.append(j)
+        return label, seen, ids, out
+
+    def _pace_pair(self, world, s, kinds, swim):
         """Two tiles to pace between: the nearest reachable encounter tile and a neighbour of it that is
-        one step away (an encounter tile if possible, else any walkable one)."""
+        one step away (an encounter tile if possible, else any walkable one). None when the map has no encounter
+        tile; (nearest tile, the closed gate in the way or None) when it has some but none is reachable on foot."""
         here = (s.x, s.y)
         cands = sorted(((x, y) for y in range(world.height) for x in range(world.width)
                         if world.behavior(x, y) in kinds),
                        key=lambda t: (abs(t[0] - here[0]) + abs(t[1] - here[1]), t[1], t[0]))
+        if not cands:
+            return None
+        nearest = cands[0]
+        foot = self._foot_regions(s)
+        if foot is not None:
+            label, seen, ids, out = foot
+            cands = [t for t in cands if label.get(t) in seen]
+            if not cands:          # name the gate into the nearest tile's region (the world graph's static view)
+                gate = next((f"{e['gate']} at {tuple(e['at'])}" for n, i in ids.items() if i in seen
+                             for e in out.get(n, ()) if ids.get(e["to"]) == label.get(nearest)), None)
+                return (nearest, gate)
         for a in cands[:TILE_CANDIDATES]:
             if a != here and plan_path(world, here, s.elevation, a, s.objects, avoid_grass=False, swim=swim) is None:
                 continue
@@ -155,7 +200,7 @@ class FieldMixin:
                 best = best or [a, b]
             if best:
                 return best
-        return None
+        return (nearest, None)
 
     # -- heal_at_center
     def heal_at_center(self) -> dict:
