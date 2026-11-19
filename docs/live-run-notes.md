@@ -229,3 +229,46 @@ Spindrift dead and not yet buried, 8 Poké Balls, 5 Potions.
 meets a wild battle returns `interrupted/battle`; a walk toward unused grass with a hurt lead stops with
 `encounter_at_risk`; `boss_info("May")` returns 6 entries; and the three still open from the earlier list (item in
 battle, walk past a trainer, evolution).
+
+## Run tides-04, stretch 2 (Opus player, server on `live-fixes` 36a0ec0)
+Route 102 to Route 104 north. Poliwag (Whirlpool) caught on Route 104, Shroomish (Barnacle) in Petalburg Woods,
+Spindrift buried, four trainers and the Aqua grunt beaten, Exp. Share received. No death. The stretch stopped at
+e000884: the Twins on Route 104 north are a double battle and `battle_turn` refuses it
+(`interrupted/double_battle_unsupported`, nothing pressed). Party: Barnacle Lv 9, Driftwood Lv 10, Whirlpool Lv 12,
+Bowline Lv 15 (at the cap).
+
+Seen working live for the first time: `trainer_ahead` stops (5), a wild battle met on a walk reported as a battle
+(2), `bury`, `pc_deposit`/`pc_withdraw`, `party_order`, `buy`, `grind` (7 sessions), `use_item` Potion in the field,
+`boss_info` by starter. Not seen: an item used in battle, `encounter_at_risk` on a walk, `switch_ins` acted on, an
+evolution.
+
+59. `[blocker]` **Double battles cannot be played.** `battle_turn` refuses them; Hoenn has unavoidable ones (the
+    Mossdeep gym) and optional ones on routes. Needs its own design.
+60. `[bug]` **Movement walks into a double-battle trainer without a word.** `travel_to(fight_trainers=True)` listed
+    "Twins Gina & Mia" on the path like any trainer. Until 59 exists a double trainer must be a wall with a clear
+    reason.
+61. `[bug, rules]` **`heal_at_center` heals a dead Pokémon.** Spindrift (dead, still in the party) came back 14/14;
+    the result showed it without a warning. The rule is that the dead are never healed: refuse until it is buried,
+    as `grind` does (`fainted_member`).
+62. `[bug]` **`grind` switched a Lv 2 bench Pokémon into the fight** (`slots=[1]`; Driftwood ended at 2/14). The
+    danger switch took any "healthy" member. The new grind (D-148) switches only to a member the preview says the
+    foe cannot one-shot; to check that this covers every method.
+63. `[bug]` **`grind` goes on with no damaging PP left** (Bowline: Tackle 0, Water Gun 0) and **with a poisoned
+    lead**; its stop hint speaks of HP only.
+64. `[rough]` **The preview shows the calc's raw error for an immune or absorbed move**
+    (`"error": "damage[damage.length - 1] === 0."`: Mud-Slap on Hoothoot, Water Gun into Water Absorb). The data is
+    right; it should say no effect and why.
+65. `[bug]` **`learn_move(None)` needs two calls to skip a move** (first: `failed/timeout` at "Stop learning
+    Foresight?") and logs `move_skipped` twice.
+66. `[rough]` **`travel_to("route-104")` from Petalburg loops on the gym-sign NPC**: the story gate (visit Norman
+    first) is not in the graph, and the result does not say a script turned the player back.
+67. `[bug]` **`travel_to` returned `trainer_ahead` while a wild battle was starting**; the next call failed with
+    `not_in_overworld`.
+68. `[rough]` **The heal hint ignores status.** A poisoned Pokémon is "hurt" and the hint offers Potions, not the
+    Antidote; field poison was not checked for this ROM.
+69. `[rough]` Small: `travel_to`'s hint says "walked through the grass" while `grass.avoided` is true;
+    `trainers.on_path` keeps trainers the walk never met; the cap warning says "within one level of the cap" for a
+    Pokémon at the cap.
+70. `[gap]` No way to switch the Exp. Share off, so a capped lead keeps gaining. Built in D-148 (not live yet).
+71. `[gap, from the grind agent]` A direct `use_item` of an Exp. Candy is not checked against the level cap by the
+    rules engine (only Rare Candy is); candies used inside `grind` are not logged as `item_used` events.
