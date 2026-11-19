@@ -23,6 +23,36 @@ SAPPED_RE = re.compile(r"^(.+?)'s health is sapped by ")
 MULTI_RE = re.compile(r"hit (\d+) time", re.I)
 ITEM_USERS = ("You", "WALLY")      # "You used X!" / "WALLY used X!": a bag item or ball, not a move (battle_message.c)
 ITEMS = ("life orb", "rocky helmet", "sticky barb", "black sludge", "jaboca", "rowap")
+# A faint its user's own move caused (item 83), by the move's effect (expansion 1.9.3 src/data/moves_info.h:
+# Self-Destruct, Explosion and Misty Explosion are EFFECT_EXPLOSION, Lunar Dance is EFFECT_HEALING_WISH, Steel Beam and
+# Chloroblast EFFECT_MAX_HP_50_RECOIL, Struggle EFFECT_RECOIL_HP_25) or by text (src/battle_message.c): sText_PkmnCrashed
+# "kept going and crashed!" (a missed High Jump Kick), sText_PkmnLaidCurse "cut its own HP and laid a CURSE" (a Ghost's
+# Curse; Belly Drum's "cut its own HP and maximized" cannot faint), sText_PkmnHitWithRecoil "is hit with recoil!" (HURT_RE).
+SELF_EFFECTS = {"EFFECT_EXPLOSION": "sacrifice", "EFFECT_MEMENTO": "sacrifice", "EFFECT_HEALING_WISH": "sacrifice",
+                "EFFECT_FINAL_GAMBIT": "sacrifice", "EFFECT_MIND_BLOWN": "hp_cost", "EFFECT_MAX_HP_50_RECOIL": "hp_cost",
+                "EFFECT_RECOIL_HP_25": "recoil"}
+SELF_TEXT = (("kept going and crashed", "crash"), ("cut its own hp and laid a curse", "hp_cost"))
+
+
+def said_self(low: str) -> str | None:
+    """The kind of self-inflicted damage a lower-cased follow-up line of a move tells, or None."""
+    return next((k for t, k in SELF_TEXT if t in low), None)
+
+
+def self_kind(effect, move: str | None, said: str | None) -> str | None:
+    """How a move can faint its own user: "sacrifice" | "hp_cost" | "recoil" | "crash", or None (it cannot)."""
+    if said:
+        return said
+    try:
+        return SELF_EFFECTS.get(effect(move)) if effect and move else None
+    except Exception:  # noqa: BLE001 - a failed effect lookup leaves the faint as it was, never breaks a battle
+        return None
+
+
+def by_own_move(hit: dict, move_hit: dict) -> None:
+    """Name the user's move as the cause of `hit` (a recoil residual or a self faint): the user is the attacker."""
+    hit.update({k: move_hit[k] for k in ("side", "attacker", "move", "attacker_pos") if k in move_hit})
+    hit["unknown"] = [k for k in hit["unknown"] if k not in ("cause", "side")]
 
 
 def _names(m: dict | None) -> set[str]:
@@ -48,15 +78,17 @@ def _other(s: str) -> str | None:
 
 
 class HitTracker:
-    def __init__(self, sides=None):
+    def __init__(self, sides=None, effect=None):
         self._sides = sides                  # () -> snap: the settled state, read when a call ends
+        self._effect = effect                # move name -> its EFFECT_* name (ROM data), or None
         self.turn = 1
         self._open: dict | None = None
         self._closed: list[dict] = []
         self._prev: tuple[dict, str | None] | None = None   # the last closed hit and its target side
+        self._own: tuple[dict, str | None, int | None] | None = None  # the last closed move: hit, self kind, user's HP
 
     def reset(self) -> None:
-        self._open, self._closed, self._prev = None, [], None
+        self._open, self._closed, self._prev, self._own = None, [], None, None
 
     # -- public ---------------------------------------------------------------------------------
     def feed(self, text: str, snap: dict | None) -> list[dict]:
@@ -123,6 +155,8 @@ class HitTracker:
                 o["hit"]["missed"] = True
             elif (m := MULTI_RE.search(s)):
                 o["multi"] = int(m.group(1))
+            elif (k := said_self(low)):
+                o["said"] = k
             else:
                 return
             o["hit"]["text"] += " " + s
@@ -152,7 +186,8 @@ class HitTracker:
                "target": target, "damage": None, "hp_before": hp, "hp_after": None, "crit": False,
                "effectiveness": "normal", "missed": False, "multi_hit_index": None, "source": kw.pop("source"),
                "text": text, "unknown": list(unknown)}
-        self._open = {"hit": hit, "tside": tside, "after": snap, "multi": None}
+        self._open = {"hit": hit, "tside": tside, "after": snap, "multi": None, "said": None,
+                      "ahp": (snap.get(hit["side"]) or {}).get("hp") if hit["side"] in ("you", "foe") else None}
 
     def _close(self) -> dict | None:
         o, self._open = self._open, None
@@ -170,8 +205,15 @@ class HitTracker:
         else:
             h["unknown"].append("hp")
         self._closed.append(h)
-        self._prev = (h, o["tside"])
+        if h["source"] != "self":            # a foe the user's Explosion KOs after the user's faint is still its hit
+            self._prev = (h, o["tside"])
+        self._own = (h, self_kind(self._effect, h["move"], o["said"]), o["ahp"]) if h["source"] == "move" else None
         return h
+
+    def _own_move(self, side: str) -> tuple[dict, str | None, int | None] | None:
+        """The last closed move, when `side` used it this turn and nothing closed after it."""
+        own = self._own
+        return own if own and side != "unknown" and own[0]["side"] == side and own[0]["turn"] == self.turn else None
 
     def _carried(self, side: str, snap: dict, text: str) -> dict | None:
         """The hit closed at the end of an earlier call, when it targeted `side` in this turn: a call can end between
@@ -191,7 +233,7 @@ class HitTracker:
 
     def _faint(self, side: str, snap: dict, text: str) -> dict:
         o = self._open
-        carried = None
+        carried = kind = None
         if o is None and side != "unknown":
             carried = self._carried(side, snap, text)
         if carried is not None:
@@ -199,11 +241,21 @@ class HitTracker:
         elif o is None or o["tside"] != side:
             self._close()
             tgt = snap.get(side) or {}
-            self._begin(snap, text, tside=side if side != "unknown" else None,
-                        unknown=["cause"] + (["side"] if side == "unknown" else []), side="unknown", attacker=None,
-                        move=None, source="other", target=tgt.get("nickname") or tgt.get("species"))
+            own = self._own_move(side)
+            if own and own[1]:               # its own move, the last thing that happened, can faint it
+                kind = own[1]
+                self._begin(snap, text, tside=side, unknown=[], side=side, attacker=own[0]["attacker"],
+                            move=own[0]["move"], source="self", target=tgt.get("nickname") or tgt.get("species"))
+                self._open["hit"]["hp_before"] = own[2]
+            else:
+                self._begin(snap, text, tside=side if side != "unknown" else None,
+                            unknown=["cause"] + (["side"] if side == "unknown" else []), side="unknown",
+                            attacker=None, move=None, source="other", target=tgt.get("nickname") or tgt.get("species"))
         else:
             o["hit"]["text"] += " " + text
+            if o["hit"]["source"] == "recoil" and (own := self._own_move(side)):
+                by_own_move(o["hit"], own[0])
+                kind = "recoil"
         if carried is None:
             o = self._open
             o["after"] = snap
@@ -216,4 +268,6 @@ class HitTracker:
         ev["unknown"] = [k for k in ("personality", "target") if ev[k] is None] + (
             ["attacker"] if ev["attacker"] is None and att in ("you", "foe") else []) + (
             ["side"] if side == "unknown" else [])
+        if kind:
+            ev["self"], ev["self_kind"] = True, kind
         return ev
