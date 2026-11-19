@@ -48,3 +48,46 @@ options are already Battle Style SET and Text Speed FAST, so nothing had to be c
 13. `[fixed, D-142]` The naming keyboard pointer (finding 1) is fixed and verified live with a 12-character name.
 
 Still unverified live: an evolution scene, a stone, a rod, heal_at_center, the PC tools, held items, party order.
+
+### Stretch 1 (Sonnet player, 149 tool uses, about 17 minutes): truck to Route 102
+Result: starter Mudkip "Tidepool" lv 8, Pokédex, 5 Poké Balls, two trainers and the rival beaten, no deaths, **no catch**.
+Routes 101, 102 and 103 are all marked used with nothing caught. 500 events logged; 19 raw button presses.
+
+14. `[bug, rules]` **A scripted battle uses up the area's encounter.** The Birch rescue fight (Zigzagoon on Route 101,
+    cannot be caught, no balls) was judged `counts: first encounter in the area` (e000192). Route 101 is spent.
+15. `[bug, rules]` **Encounters before the first Poké Balls count.** Route 103's Wingull (e000269) was met while
+    fetching the rival, with no balls in the bag; it spent the area. The usual Nuzlocke rule starts counting once
+    the player can catch. Needs the user's ruling, then a rule (`encounters.count_from: first_balls`?).
+16. `[bug, rules]` **Running from the first encounter spends the area** (Route 102 Bellsprout, e000429/e000437).
+    This is the standard rule, but nothing warns the player: the preview and `find_encounter` do not say "this is
+    the area's one encounter; running or fainting it loses it".
+17. `[bug]` **The starter is not in the ledger or the cast.** No `gift` event was written for Mudkip;
+    `nuz check-log` reports `cast_out_of_step: Tidepool is in state.json's party but not in the cast`.
+18. `[bug]` **`get_state(detail=True)` always fails** in the MCP server ("Error executing tool get_state"): the
+    result carries `flags` as raw `bytes`, which cannot be serialised. The player had no detailed view all stretch.
+19. `[bug]` **`travel_to(avoid_grass=True)` walks through grass anyway** when a leg needs it (Route 101 between
+    Littleroot and Oldale), with no refusal or warning before it starts: three unplanned wild battles, and the
+    Route 103 one above.
+20. `[bug]` **Encounter method is `unknown`** for a battle that starts while walking (`travel_to`/`walk_to`):
+    e000192..e000411 all say `method: unknown`; only `find_encounter` sets `land`.
+21. `[bug, data]` **`area_info` gift list for Littleroot is wrong**: it lists Cyndaquil, Totodile, Chikorita; the
+    game offered Treecko, Torchic, Mudkip.
+22. `[bug]` **`find_encounter` / `walk_to` say `unreachable`** for Littleroot's grass although `area_info` lists
+    land encounters there; no "no reachable grass tiles" message.
+23. `[rough]` **No tool handles the starter bag, its yes/no, or the wall clock.** `choose(0)` returned `no_prompt`
+    with "Do you choose this POKéMON?" YES/NO on screen; `interact`/`advance_dialog` reported `script_lock` /
+    mode `unknown`. Raw presses were needed (6 by the player).
+24. `[rough]` **`travel_to("Littleroot Town")` from the truck returns `no_path`**; the truck's exit tile is not a
+    known warp. `walk_to(4,2)` worked.
+25. `[rough]` **`heal_at_center` needed three calls** (interrupted by wild battles on the way and by a dialogue).
+26. `[rough]` **Stale dialogue in hints**: a nearby trainer's old line ("We hope to see you again!") appeared in a
+    result as if it were current text.
+27. `[check]` **`battle_turn` returned `retried: true`** in the Sentret fight and the log shows Water Gun twice in
+    one call: confirm that a "dropped press" retry cannot make two moves happen.
+28. `[check]` **Preview said "guaranteed OHKO" for a foe at 1 HP where the hit did 5**: the `ko` line may be built
+    from a different HP than the one shown.
+29. `[rough]` **The player cannot see the screen** except by taking a `screenshot` event and opening the file:
+    12 screenshots were used for that.
+30. `[player]` **Sonnet looked for the Route 102 encounter at 15/27 HP with one Pokémon**, then ran because the
+    foe 2HKOs it. It did not heal first and did not throw a ball on turn one. Model judgement, not a tool bug; the
+    harness could refuse or warn when the only living Pokémon is hurt (see 16).
