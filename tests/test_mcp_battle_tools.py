@@ -152,3 +152,11 @@ def test_orders_form_documented():
     doc = mcp_server.battle_turn.__doc__
     for word in ("orders", "needs_target", "held", "position", "refused", "empty", "foe_left", "ally"):
         assert word in doc, word
+
+
+def test_battle_turn_examples_come_first():
+    # live-run note 88: the player guessed the orders shape; both forms stand right after the summary line
+    head = mcp_server.battle_turn.__doc__[:500]
+    assert '{"move": 0}' in head
+    assert '{"orders": [{"pos": "left", "move": 1, "target": "foe_right"}, {"pos": "right", "switch": 4}]}' in head
+    assert '{"pos": "left", "item": "Potion", "target": 2}' in head

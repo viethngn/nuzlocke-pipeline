@@ -77,6 +77,14 @@ def test_refusals_press_nothing():
     assert f.presses == []
 
 
+def test_unknown_item_order_says_nothing_was_pressed_once():
+    f, a = mk(nodes())
+    r = a.battle_turn({"orders": [{"pos": "left", "item": "Moon Dust", "target": 2}, TACKLE_R]})
+    assert (r["status"], r["reason"]) == ("failed", "illegal_action"), r
+    assert r["refused"][0]["reason"] == "unknown_item" and r["hint"].count("nothing was pressed") == 1, r["hint"]
+    assert f.presses == []
+
+
 def test_second_order_fails_backs_out_to_left_menu():
     n = nodes()
     n["tgt2"]["cursor"]["ring"] = [1, 0]                    # the right's picker never reaches foe_right

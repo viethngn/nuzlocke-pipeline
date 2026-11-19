@@ -148,6 +148,18 @@ def test_instructions_point_to_help_rules():
     assert "How this Nuzlocke run works" in text
 
 
+def test_doubles_topic_answers_how_to_play_a_double_battle():
+    t = guide.help_info("doubles")
+    text = str(t)
+    for word in ("`mine`", "needs_target", "`theirs`", "`switch_ins`", "`order`", '"orders"', '"pos": "left"',
+                 "foe_right", '"switch"', '"item"', "`held`", "`unknown`", "choose_switch", "wild",
+                 "partner", "two_trainers", "double_battle_unsupported"):
+        assert word in text, word
+    assert {"battle_preview", "battle_turn", "ask_user"} <= set(t["tools"])
+    assert "doubles" in guide.instructions().split("Call help(topic)")[1]
+    assert "doubles" in mcp_server.help.__doc__
+
+
 def test_doubles_habit_present():
     assert any("double battle" in h and "`battle_preview`" in h and "a refused order presses nothing" in h
                for h in guide.HABITS)

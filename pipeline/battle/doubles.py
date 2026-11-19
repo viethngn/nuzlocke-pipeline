@@ -391,7 +391,7 @@ class DoublesMixin:
                 b = BATTLER[o.pos]
                 why, _ = self._check_item({"item": o.item, "target": o.item_target}, fs.pair(b, b ^ 1))
                 if why:
-                    out.append({"pos": o.pos, "reason": why[0], "hint": why[1]})
+                    out.append({"pos": o.pos, "reason": why[0], "hint": why[1].removesuffix("; nothing was pressed")})
         return out, party
 
     @staticmethod
