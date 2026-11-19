@@ -140,6 +140,18 @@ def test_press_refuses_soft_reset_long_holds_and_long_sequences(make):
     assert c.press([KeyPress(("A", "B", "Start"), hold=120, release=120)] * 50) == 1
 
 
+def test_press_refuses_unknown_keys_and_normalises_case(make):
+    """START reaches the bridge as Start; a bad key anywhere refuses the whole sequence before anything is sent."""
+    fb, c = make(lambda r: ok(r, {"frame": 1}))
+    with pytest.raises(PressRefused, match="unknown key 'Jump'.*A, B, Select, Start, Right, Left, Up, Down, R, L"):
+        c.press([KeyPress(("A",)), KeyPress(("Jump",))])
+    with pytest.raises(PressRefused, match="soft-resets"):
+        c.press([KeyPress(("a", "b", "START", "select"))])
+    assert fb.requests == []
+    c.press([KeyPress(("START",)), KeyPress(("select", "up"))])
+    assert [s["keys"] for s in fb.requests[0]["args"]["seq"]] == [["Start"], ["Select", "Up"]]
+
+
 def test_deferred_timeout_extended(make):
     def h(r):
         time.sleep(0.5)

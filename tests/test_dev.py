@@ -123,6 +123,19 @@ def test_cheats_only_in_an_active_pipeline_tests_run(session):
         dev.require_test_run("other")
 
 
+def test_an_unknown_rom_id_says_so_not_wrong_run(session, capsys):
+    """`nuz dev give-item "Rare Candy" 8` (rom id forgotten) names the bad ROM id and the usage."""
+    import argparse
+    from pipeline import cli
+    session("pipeline-tests", "active")
+    for ns, usage in ((argparse.Namespace(rom_id="Rare Candy", dev_cmd="give-item", item="8", qty=1), "<rom-id> <item> <qty>"),
+                      (argparse.Namespace(rom_id="5000", dev_cmd="set-money", amount=1), "<rom-id> <amount>"),
+                      (argparse.Namespace(rom_id="x", dev_cmd="heal-party"), "<rom-id>)")):
+        assert cli.cmd_dev(ns) == 1
+        out = capsys.readouterr().out
+        assert f"unknown ROM id {ns.rom_id!r} (usage: nuz dev {ns.dev_cmd} {usage}" in out
+
+
 def test_no_session_refuses(tmp_path, monkeypatch):
     monkeypatch.setattr(launch, "SESSION", tmp_path / "none.json")
     with pytest.raises(dev.DevError, match="no active run"):

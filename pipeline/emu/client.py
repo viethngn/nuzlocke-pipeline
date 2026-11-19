@@ -25,6 +25,8 @@ SYNC_CMDS = frozenset({"ping", "read_ranges", "screenshot", "save_state"})
 SOFT_RESET = frozenset({"A", "B", "Start", "Select"})      # held together, the game soft-resets (unsaved progress lost)
 MAX_HOLD = 120              # frames a key is held or released in one step (2 s); more wedges the bridge's queue
 MAX_STEPS = 50
+KEYS = ("A", "B", "Select", "Start", "Right", "Left", "Up", "Down", "R", "L")    # bridge.lua KEY_BIT names
+_KEY_NAMES = {k.lower(): k for k in KEYS}
 
 
 @dataclass(frozen=True)
@@ -38,15 +40,23 @@ class PressRefused(BridgeError):
     """A key sequence the client never sends (nothing was pressed)."""
 
 
-def check_press(seq: list[KeyPress]) -> None:
-    """Refuse the soft-reset combo, a hold or release outside 0..MAX_HOLD frames, and more than MAX_STEPS steps."""
+def check_press(seq: list[KeyPress]) -> list[KeyPress]:
+    """The whole sequence with key names in the bridge's spelling (any case accepted), or PressRefused before anything
+    is sent: an unknown key, the soft-reset combo, a hold or release outside 0..MAX_HOLD frames, more than MAX_STEPS steps."""
     if len(seq) > MAX_STEPS:
         raise PressRefused(f"{len(seq)} steps; at most {MAX_STEPS} per call (nothing pressed)")
+    out = []
     for s in seq:
+        bad = [k for k in s.keys if str(k).lower() not in _KEY_NAMES]
+        if bad:
+            raise PressRefused(f"unknown key {bad[0]!r}; keys are {', '.join(KEYS)} (nothing pressed)")
+        s = KeyPress(tuple(_KEY_NAMES[k.lower()] for k in s.keys), s.hold, s.release)
         if SOFT_RESET <= set(s.keys):
             raise PressRefused("A+B+Start+Select soft-resets the game; refused (nothing pressed)")
         if not (0 <= s.hold <= MAX_HOLD and 0 <= s.release <= MAX_HOLD):
             raise PressRefused(f"hold {s.hold} / release {s.release}: each is 0..{MAX_HOLD} frames (nothing pressed)")
+        out.append(s)
+    return out
 
 
 class EmuClient:
@@ -162,7 +172,7 @@ class EmuClient:
         self._call("write_range", {"addr": addr, "hex": data.hex()})
 
     def press(self, seq: list[KeyPress]) -> int:
-        check_press(seq)
+        seq = check_press(seq)
         steps = [{"keys": list(s.keys), "hold": s.hold, "release": s.release} for s in seq]
         frames = sum(s.hold + s.release for s in seq)
         return self._call("press", {"seq": steps}, frames)["frame"]

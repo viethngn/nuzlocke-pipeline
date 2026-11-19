@@ -97,6 +97,10 @@ def cmd_dev(args: argparse.Namespace) -> int:
     from pipeline.emu.client import EmuClient
     from pipeline.rom.profile import load_profile
 
+    if not rom_dir(args.rom_id).is_dir():     # a forgotten rom id shifts the arguments: say that, not "wrong run"
+        usage = " ".join(["<rom-id>", {"give-item": "<item> <qty>", "set-money": "<amount>"}.get(args.dev_cmd, "")]).strip()
+        print(f"refused: unknown ROM id {args.rom_id!r} (usage: nuz dev {args.dev_cmd} {usage})")
+        return 1
     try:
         run = dev.require_test_run(args.rom_id)
         c, prof = EmuClient(), load_profile(args.rom_id)
