@@ -1212,3 +1212,95 @@ def test_a_dead_lead_is_an_encounter_risk_and_find_encounter_refuses(env):
     walk = eng.walk_encounter(lead_dead)
     assert walk.startswith("encounter_at_risk") and "Spindrift" in walk and "bury" in walk
     assert eng.check("find_encounter", {}, st(party=[a, gone])) is None          # dead but not the lead
+
+
+# -- double and partner battles: battle_turn({"orders": [...]}), partner slots, choose_party ---------------------
+def _orders_state(fmt="double"):
+    """Party (0-based): 0 Lead, 1 Gone (dead by the rules, healed to 20 HP), 2 Mate, 3-5 not owned (a partner's)."""
+    s = st("battle", party=[mon(101, 10, nick="Lead"), mon(100, 1, nick="Gone"), mon(102, 10, nick="Mate"),
+                            mon(300, 30, nick="Pal"), mon(301, 30), mon(302, 30)])
+    s.battle_format = fmt
+    return s
+
+
+def _orders_engine(env, **rules):
+    eng = make_engine(env, **rules)
+    for p in (101, 100, 102):
+        eng.ledger.apply({"id": f"g{p}", "type": "gift", "data": {"personality": p, "species": 10}})
+    eng.ledger.apply({"id": "e1", "type": "death", "data": {"personality": 100}})
+    return eng
+
+
+def orders(eng, state, *o):
+    return eng.check("battle_turn", {"action": {"orders": list(o)}}, state)
+
+
+def test_orders_dead_switch_refused(env):
+    eng, s = _orders_engine(env), _orders_state()
+    msg = orders(eng, s, {"pos": "left", "move": 0, "target": "foe_left"}, {"pos": "right", "switch": 1})
+    assert msg.startswith("rule_blocked") and "Gone" in msg and msg.endswith(" (order for right)")
+    assert orders(eng, s, {"pos": "left", "move": 0}, {"pos": "right", "switch": 2}) is None
+
+
+def test_orders_banned_item_refused(env):
+    eng, s = _orders_engine(env, banned_items=["Revive"]), _orders_state()
+    msg = orders(eng, s, {"pos": "left", "item": "Revive", "target": 2}, {"pos": "right", "move": 1})
+    assert msg.startswith("rule_blocked") and "banned" in msg and msg.endswith(" (order for left)")
+    assert orders(eng, s, {"pos": "left", "item": "Potion", "target": 2}, {"pos": "right", "move": 1}) is None
+    off = _orders_engine(env, battle={"items_allowed": False})
+    assert "items_allowed" in orders(off, s, {"pos": "right", "item": "Potion", "target": 0})
+
+
+def test_orders_item_on_dead_target_refused(env):
+    eng, s = _orders_engine(env), _orders_state()
+    msg = orders(eng, s, {"pos": "left", "move": 0}, {"pos": "right", "item": "Max Revive", "target": 1})
+    assert msg.startswith("rule_blocked") and "dead" in msg and msg.endswith(" (order for right)")
+
+
+def test_orders_unread_party_fails_closed(env):
+    eng = _orders_engine(env)
+    assert orders(eng, None, {"pos": "left", "switch": 2}).startswith("rule_check_failed")
+    broken = _orders_state()
+    broken.party[2] = {"raw": "bad checksum"}
+    assert orders(eng, broken, {"pos": "left", "move": 0}, {"pos": "right", "switch": 2}).startswith("rule_check_failed")
+    assert orders(eng, broken, {"pos": "left", "item": "Potion", "target": 2}).startswith("rule_check_failed")
+
+
+def test_partner_slot_refused_in_partner_battle(env):
+    eng, s = _orders_engine(env), _orders_state("partner")
+    msg = orders(eng, s, {"pos": "left", "switch": 3})
+    assert msg.startswith("rule_blocked") and "partner" in msg and msg.endswith(" (order for left)")
+    assert orders(eng, s, {"pos": "left", "item": "Potion", "target": 4}).startswith("rule_blocked")
+    # the singles form (a forced replacement in a partner battle) is refused the same way
+    assert eng.check("battle_turn", {"action": {"switch": 5}}, s).startswith("rule_blocked")
+    assert eng.check("battle_turn", {"action": {"item": "Potion", "target": 3}}, s).startswith("rule_blocked")
+    assert eng.check("battle_turn", {"action": {"switch": 2}}, s) is None
+    eng.ledger.apply({"id": "c1", "type": "catch", "data": {"personality": 300, "species": 30}})
+    assert orders(eng, s, {"pos": "left", "switch": 3}) is None      # one of ours that sits in slot 3
+
+
+def test_partner_slot_allowed_in_double(env):
+    eng, s = _orders_engine(env), _orders_state("double")
+    assert orders(eng, s, {"pos": "left", "switch": 3}, {"pos": "right", "item": "Potion", "target": 4}) is None
+    assert eng.check("battle_turn", {"action": {"switch": 5}}, s) is None
+
+
+def test_choose_party_dead_slot_refused(env):
+    eng, s = _orders_engine(env), _orders_state(None)
+    msg = eng.check("choose_party", {"slots": [1, 2, 3]}, s)        # 1-based: slot 2 is Gone
+    assert msg.startswith("rule_blocked") and "Gone" in msg and "cannot fight" in msg
+    assert eng.check("choose_party", {"slots": [3, 1, 4]}, s) is None
+    assert eng.check("choose_party", {"slots": [1, 3, 4]}, None).startswith("rule_check_failed")
+
+
+def test_singles_switch_check_unchanged(env):
+    """A single battle (or a state with no battle_format): the singles switch and item checks are as before."""
+    eng = _orders_engine(env)
+    for fmt in ("single", None):
+        s = _orders_state(fmt)
+        msg = eng.check("battle_turn", {"action": {"switch": 1}}, s)
+        assert msg.startswith("rule_blocked") and "Gone" in msg and "(order for" not in msg
+        assert eng.check("battle_turn", {"action": {"switch": 3}}, s) is None
+        assert eng.check("battle_turn", {"action": {"item": "Potion", "target": 4}}, s) is None
+    plain = st("battle", party=[mon(101, 10), mon(300, 30), mon(301, 30), mon(302, 30)])   # no battle_format attribute
+    assert eng.check("battle_turn", {"action": {"switch": 3}}, plain) is None

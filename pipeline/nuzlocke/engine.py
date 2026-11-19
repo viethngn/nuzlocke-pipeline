@@ -6,6 +6,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
+from pipeline.battle.seats import PARTNER_SLOTS
 from pipeline.nuzlocke.candies import candies, exp_ceiling
 from pipeline.nuzlocke.families import families as build_families, shedinja_species
 from pipeline.nuzlocke.ledger import RUN_OVER, RunLedger, mon_key
@@ -16,7 +17,8 @@ from pipeline.run.events import EventLog
 PLAY_TOOLS = ("walk_to", "travel_to", "interact", "advance_dialog", "press_buttons", "choose",
               "battle_turn", "catch", "learn_move", "answer_prompt", "find_encounter", "heal_at_center",
               "party_order", "give_item", "take_item", "use_item", "use_repel", "set_exp_share", "fish",
-              "pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench", "nickname", "buy", "sell", "grind")
+              "pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench", "nickname", "buy", "sell", "grind",
+              "choose_party")
 PC_TOOLS = ("pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench")
 # goals that walk the player (to a tile, a Center, a Mart, a PC): a wild battle they meet was met by a step
 WALK_TOOLS = ("walk_to", "travel_to", "heal_at_center", "buy", "sell", *PC_TOOLS)
@@ -192,11 +194,16 @@ class RulesEngine:
                                  and not hasattr(party[slot - 1], "personality")):
                 return UNREAD
         action = args.get("action") if tool == "battle_turn" else None
+        if isinstance(action, dict) and "orders" in action:
+            return self._battle_orders_check(action["orders"], state)
         if isinstance(action, dict) and "item" in action:
-            return self._battle_item_check(action, state)
+            return self._battle_item_check(action, state) or self._partner_slot(action.get("target"), state)
         if isinstance(action, dict) and "switch" in action:
             # the slot indexes gPlayerParty as read now (the menu's battle order), as the actor's own pick does
-            return self._dead_slot(action["switch"], state, "is never sent out; pick another slot (bury it after the battle)")
+            return (self._dead_slot(action["switch"], state, "is never sent out; pick another slot (bury it after the battle)")
+                    or self._partner_slot(action["switch"], state))
+        if tool == "choose_party":
+            return self._choose_party_check(args, state)
         if tool == "party_order":
             a, b = args.get("slot_a"), args.get("slot_b")
             incoming = b if a == 1 else a if b == 1 else None      # what the swap puts in slot 1 (the lead)
@@ -335,6 +342,48 @@ class RulesEngine:
             return UNREAD
         if isinstance(slot, int) and not isinstance(slot, bool) and 0 <= slot < len(party):
             return self._item_target_refusal(party[slot])
+        return None
+
+    def _battle_orders_check(self, orders: list, state) -> str | None:
+        """battle_turn({"orders": [...]}) in a double or partner battle: each order gets the singles item and switch
+        checks (party slots 0-5, as in singles); the first refusal names its position. Malformed orders pass: the
+        tool's own order checks refuse them."""
+        for o in orders if isinstance(orders, list) else []:
+            if not isinstance(o, dict):
+                continue
+            why = None
+            if "item" in o:
+                why = self._battle_item_check(o, state) or self._partner_slot(o.get("target"), state)
+            elif "switch" in o:
+                why = (self._dead_slot(o["switch"], state, "is never sent out; pick another slot (bury it after the battle)")
+                       or self._partner_slot(o["switch"], state))
+            if why:
+                return f"{why} (order for {o.get('pos')})"
+        return None
+
+    def _partner_slot(self, slot, state) -> str | None:
+        """rule_blocked when, in a partner battle, party index ``slot`` (0-based) is one of the partner's slots and
+        holds a Pokémon the run does not own: the partner's Pokémon are never ordered. Passes in any other format."""
+        if getattr(state, "battle_format", None) != "partner" or slot not in PARTNER_SLOTS or isinstance(slot, bool):
+            return None
+        party = getattr(state, "party", None) or []
+        if slot >= len(party):
+            return None
+        m = party[slot]
+        if not hasattr(m, "personality"):
+            return UNREAD
+        if self.ledger.key(m) not in self.ledger.party_mons:
+            return (f"rule_blocked: {self._name(m)} (slot {slot}) is your partner's Pokémon, not yours; it is never "
+                    "sent out or given an item by you")
+        return None
+
+    def _choose_party_check(self, args, state) -> str | None:
+        """choose_party(slots): ``slots`` are 1-based like the field tools; a Pokémon dead by the rules never fights."""
+        slots = args.get("slots")
+        for s in slots if isinstance(slots, list) else []:
+            if isinstance(s, int) and not isinstance(s, bool):
+                if why := self._dead_slot(s - 1, state, "cannot fight; nothing was pressed: pick another slot (bury it)"):
+                    return why
         return None
 
     def _encounter_risk(self, state) -> list[str]:
