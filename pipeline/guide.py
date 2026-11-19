@@ -52,7 +52,7 @@ GROUPS: dict[str, dict[str, str]] = {
         "catch": "throw a ball at the wild Pokemon",
         "learn_move": "answer the learn-a-move prompt",
         "answer_prompt": "answer a battle yes/no prompt (use next, nickname, shift)",
-        "choose_party": "pick the 3 Pokemon that fight beside a partner, in order (not live-checked yet: test runs only)",
+        "choose_party": "pick the 1 to 3 Pokemon that fight beside a partner, in order (not live-checked yet: test runs only)",
         "press_buttons": "raw key escape hatch, only when no goal tool fits",
     },
     "speak": {
@@ -91,7 +91,7 @@ HABITS: list[str] = [
     "The start of a new game (title screen and main menu, intro speech, wall clock, starter bag) has no goal tool: there, and only there, use `press_buttons` one press at a time with `look` before and after (help(\"new_game\")).",
     "A result reason rule_check_failed or cap_unknown means the rules could not be checked (an unreadable read): nothing was pressed; check `get_state` or `team`, then retry or `ask_user`; never work around it with `press_buttons`.",
     "A result reason double_battle_unsupported means a wild double battle or a battle beside a partner: nothing was pressed; never use `press_buttons` in it; call `ask_user` (the operator plays or skips that battle).",
-    "Before a battle beside a partner the game opens a party screen with CONFIRM: pick who fights with `choose_party` (3 slots, the first leads), never `press_buttons`; until it is live-checked it refuses on a real run (not_live_checked): call `ask_user`.",
+    "Before a battle beside a partner the game opens a party screen with CONFIRM: pick who fights with `choose_party` (1 to 3 slots, the first leads; fewer when fewer can fight), never `press_buttons`; until it is live-checked it refuses on a real run (not_live_checked): call `ask_user`.",
     "In a double battle call `battle_preview` first; one `battle_turn` carries an order for each of your Pokémon that can act; a refused order presses nothing. Give a move's target only when its preview row says needs_target; after a failure read held (what the game still holds) before the next call.",
 ]
 

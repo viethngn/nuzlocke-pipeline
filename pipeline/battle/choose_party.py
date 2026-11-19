@@ -24,7 +24,7 @@ from pipeline.battle.switch import SETTLE_FRAMES
 from pipeline.dev import DevError, require_test_run
 
 CONFIRM, CANCEL = 6, 7
-PICKS = 3                   # plan's call: the 1.9.3 pick-three screen (the game itself accepts 1 to 3)
+PICKS = 3                   # 1.9.3 GetMaxBattleEntries for this screen; CONFIRM accepts 1 to PICKS
 
 
 def _res(call: Call, actor, status: str, reason: str, hint: str | None = None, **extra) -> dict:
@@ -63,7 +63,7 @@ def _poll(actor, call: Call, pred, tries: int = 12):
 
 
 def choose_party(actor, slots: list[int], reason: str = "") -> dict:
-    """Pick `slots` (1-based party slots, in order: the first leads) on the choose-half party screen, then CONFIRM."""
+    """Pick `slots` (1 to 3 1-based party slots, in order: the first leads) on the choose-half party screen, then CONFIRM."""
     call = Call(goal={"type": "choose_party", "slots": slots, "reason": reason})
     chosen: list[dict] = []
 
@@ -76,9 +76,9 @@ def choose_party(actor, slots: list[int], reason: str = "") -> dict:
         except DevError as e:
             return fail("not_live_checked", f"choose_party is not live-checked yet, so it only runs on a test run "
                                             f"({e}); nothing was pressed: call ask_user")
-    if (not isinstance(slots, list) or len(slots) != PICKS or len(set(slots)) != PICKS
+    if (not isinstance(slots, list) or not 1 <= len(slots) <= PICKS or len(set(slots)) != len(slots)
             or not all(isinstance(s, int) and not isinstance(s, bool) for s in slots)):
-        return fail("bad_action", f"slots must be {PICKS} different party slots (1-6), in the order they fight; "
+        return fail("bad_action", f"slots must be 1 to {PICKS} different party slots (1-6), in the order they fight; "
                                   "nothing was pressed")
     if miss := actor._switch_missing():
         return fail("not_discovered", f"the party menu is not discovered for this ROM ({', '.join(miss)}); "
@@ -135,6 +135,7 @@ def choose_party(actor, slots: list[int], reason: str = "") -> dict:
                                     "call); nothing further was pressed: call ask_user")
         chosen.append({"slot": s, "nickname": m.nickname, "personality": m.personality})
 
+    # after the third pick the game already moved the cursor to CONFIRM; with fewer it stays on the last pick
     if not _cursor_to(actor, call, CONFIRM, ring):
         return fail("menu_desync", "the cursor did not reach CONFIRM; A was not pressed")
     actor._tap(call, "A")

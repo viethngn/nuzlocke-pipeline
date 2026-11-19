@@ -1,4 +1,4 @@
-"""choose_party: the pick-three party screen before a battle beside a partner (ChooseHalfPartyForBattle)."""
+"""choose_party: the pick-one-to-three party screen before a battle beside a partner (ChooseHalfPartyForBattle)."""
 from types import SimpleNamespace as NS
 
 import pipeline.mcp_server as mcp_server
@@ -66,6 +66,15 @@ def test_picks_three_in_order_and_confirms(monkeypatch):
                                 "personalities": [0x33333333, 0x11111111, 0x44444444]}
 
 
+def test_picks_one_or_two_and_walks_to_confirm(monkeypatch):
+    for slots in ([2], [4, 1]):
+        picks, f, r = run(monkeypatch, slots)
+        assert r["status"] == "done" and r["reason"] == "chosen", (slots, r)
+        assert picks == [s - 1 for s in slots] and f.cur == "over" and not f.unexpected and "B" not in f.keys()
+        assert [c["slot"] for c in r["chosen"]] == slots and r["party_event"]["slots"] == slots
+        assert f.keys()[-1] == "A" and f.keys()[-2] in ("Up", "Down")   # walked from the last pick to CONFIRM
+
+
 def test_not_choose_screen_detected_by_ring(monkeypatch):
     picks, f, r = run(monkeypatch, [1, 2, 3], nd=nodes(choose=False))
     assert r["status"] == "failed" and r["reason"] == "not_choose_screen", r
@@ -90,7 +99,8 @@ def test_dropped_enter_a_stops(monkeypatch):
 
 def test_bad_slots_refused_before_any_press(monkeypatch):
     fainted = [dict(PARTY[0], hp=0), *PARTY[1:]]
-    for slots, party, why in (([1, 2], PARTY, "bad_action"), ([1, 1, 2], PARTY, "bad_action"),
+    for slots, party, why in (([], PARTY, "bad_action"), ([1, 2, 3, 4], PARTY, "bad_action"),
+                              ([1, 1, 2], PARTY, "bad_action"),
                               ([1, 2, 5], PARTY, "illegal_action"), ([1, 2, 3], fainted, "illegal_action")):
         _, f, r = run(monkeypatch, slots, party=party)
         assert r["status"] == "failed" and r["reason"] == why and f.presses == [], (slots, r)
