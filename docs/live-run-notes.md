@@ -105,3 +105,26 @@ the `look` tool.
     tides-02 is abandoned for it; the run restarts as tides-03.
 32. `[rough]` **Every code fix needs the operator to reconnect the MCP server by hand** (the server reloads a changed
     profile now, but not changed code). Five reconnects so far in this session.
+
+## Run `tides-03` (attempt 3 of `tides`), stretch 1 (Sonnet player, 98 tool uses, 13 minutes)
+Result: goal met. Tide (Mudkip, lv 6) and Knot (Zigzagoon, lv 2, caught on Route 101 with the first ball), Pokédex,
+4 balls, rival beaten, no deaths. Route 103 still unused. `nuz check-log`: "log is complete". 13 raw presses.
+
+Worked live for the first time: `not_counted` before the first balls (e000123, e000179), the starter `gift`
+(e000124, `why: starter`), `balls_received` (e000270), `encounter_at_risk` then `confirm`, the catch and its
+nickname, walk-in battle method `land`, `look`, the `new_game` help topic (clock and starter bag sequences were right).
+
+33. `[bug]` **`battle_turn` desyncs after a turn whose text ends on the next move menu** (rival fight, e000209:
+    `failed/menu_desync` "back at the move menu after battle text (the turn may have played)"; then e000212
+    `failed/not_my_turn` "needs the action menu (screen: battle/move_menu)"). The turn had played. The player
+    had to press A with `press_buttons` in a battle to get out. The double press is gone (D-143) but the tool
+    cannot recover, and the failed result carries no HP or hits.
+34. `[rough]` **`encounter_at_risk` fires for "only one Pokémon alive" when the starter is the only Pokémon the
+    run owns**: nothing can fix that on the first route, so the first catch always needs `confirm=True`.
+35. `[bug]` **`travel_to("Littleroot Town")` from inside a house in that town says `already there`** (0 steps): a
+    place name matches its interiors. The player had to pass the map `[0, 9]`.
+36. `[rough]` **`walk_to(avoid_grass=True)` returns a bare `unreachable`** when the only way is through grass
+    (e000173, Route 103); the player guessed `avoid_grass=False`. By the user's ruling grass avoidance is best effort.
+37. `[rough]` **The starter's nickname is asked later, in Birch's lab**, not when it is chosen; nothing says so.
+38. `[check]` The caught battle's `battle_end` is `late: true` and the `catch` event (e000293) has `nickname: None`
+    although the `nickname` event (e000290) came first: check the event order and the catch event's nickname field.
