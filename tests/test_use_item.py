@@ -345,6 +345,37 @@ def test_no_effect_is_reported_and_nothing_used_up():
     assert g.bag[0] == [28]
 
 
+def test_game_refusal_printed_straight_from_rom_is_the_hint():
+    # party_menu.c: gText_WontHaveEffect ("...{PAUSE_UNTIL_PRESS}") goes straight to the text printer (never gStringVar4,
+    # which keeps "Use on which Pokémon?"); a key dismisses it and the party prompt returns (live, a capped Rare Candy)
+    printers, refusal = EW + 0x3E000, 0x3800
+    g = UseGame(bag={0: [102]})
+    g.party[0]["level"] = 15
+    ex = make_exec(g)
+    ex.profile.symbols["gTextPrinters"] = sym(printers, 32 * 0x24)
+    rom = bytearray(ex.rom.bytes_at(ROM_BASE, len(ex.rom)))
+    rom[refusal - 1] = 0xFF
+    raw = encode_text("It won't have any effect.")
+    rom[refusal:refusal + len(raw)] = raw + b"\xff"
+    ex.rom = RomImage.from_bytes(bytes(rom))
+    orig = g.on_puse
+
+    def on_puse(k):
+        if getattr(g, "refusing", False):                    # the paused refusal page eats one key
+            g.refusing = False
+            return
+        if k == "A":
+            g.refusing = True
+            struct.pack_into("<I", g.ew, printers - EW, ROM_BASE + refusal + 5)   # the printer mid-string
+            return
+        orig(k)
+    g.on_puse = on_puse
+    r = ex.use_item("Rare Candy", 1, allow_over_cap=True)
+    assert r["status"] == "failed" and r["reason"] == "no_effect", r
+    assert "it won't have any effect." in r["hint"] and "not used up" in r["hint"], r["hint"]
+    assert "allow_over_cap" in r["hint"] and "game" in r["hint"] and g.screen == "over" and g.bag[0] == [102]
+
+
 def test_dead_target_refused_before_any_press():
     g = UseGame(bag={0: [33]})
     g.party[0]["hp"] = 0

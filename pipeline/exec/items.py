@@ -412,6 +412,7 @@ class ItemsMixin:
                 raise MenuError("menu_desync", f"USE did not open the party screen for {name}")
             d.c.advance(90)
             d.party_cursor_to(slot - 1)
+            self._cast_reset()                                  # the refusal is printed straight from ROM (gTextPrinters)
             d.tap("A", 60)
             if needs_move:
                 # the game's move list: an sMenu with one entry per known move in an 8-tile-high window (party_menu.c)
@@ -425,9 +426,17 @@ class ItemsMixin:
                 if not move_list() or d.sel_cursor() != move:
                     raise MenuError("menu_desync", f"{name}: move cursor not on move {move}")
                 d.tap("A", 60)
-            d.wait(lambda: self._changed(before, self._at(self._state().party, slot - 1, mon.personality)) or self._bag_qty(rec) < qty0
-                             or (not allow_evolution and "is evolving" in d.message()), 14)
-            text = d.message()
+            # "It won't have any effect." never reaches gStringVar4 (party_menu.c prints gText_WontHaveEffect directly and
+            # gStringVar4 keeps "Use on which POKéMON?"): keep the first new printer text seen while waiting
+            first: list = []
+
+            def settled() -> bool:
+                if not first and (t := self._cast_text(d)):
+                    first.append(t)
+                return (self._changed(before, self._at(self._state().party, slot - 1, mon.personality))
+                        or self._bag_qty(rec) < qty0 or (not allow_evolution and "is evolving" in d.message()))
+            d.wait(settled, 14)
+            text = first[0] if first else d.message()
 
             def used() -> dict:
                 st = self._state()
@@ -450,7 +459,10 @@ class ItemsMixin:
                 if hand[0] == "learn_move":
                     self._learn_allow_evo = allow_evolution   # learn_move answers it and plays what follows
             if not got.pop("changed") and not hand:
-                return res("failed", "no_effect", got["st"], f"the game's response: {text!r} (the item was not used up)")
+                cap = (" The game has its own level cap on Rare Candy (expansion B_RARE_CANDY_CAP): at or over it the game "
+                       "refuses, and allow_over_cap only lifts the pipeline's own refusal, it cannot override the game."
+                       if name == "Rare Candy" else "")
+                return res("failed", "no_effect", got["st"], f"the game's response: {text!r} (the item was not used up).{cap}")
             out = res("interrupted" if hand else "done", hand[0] if hand else "used", got.pop("st"), notes=notes,
                       **got, **extra)
             out["steps"] += steps
