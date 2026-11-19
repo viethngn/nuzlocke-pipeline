@@ -30,6 +30,7 @@ from pipeline.battle.hits import HitTracker
 from pipeline.battle.learn import LearnMixin, learn_discovered
 from pipeline.battle.preview import battle_preview, evolution_packet, move_learn_packet
 from pipeline.battle.screen import STABLE_FRAMES, Screen, flat, prompt_kind, read_screen, stable_overworld
+from pipeline.battle.seats import PARTNER_BATTLES_SUPPORTED
 from pipeline.battle.state import NATURES, read_battle
 from pipeline.battle.switch import SwitchMixin
 from pipeline.battle.use_item import ItemMixin
@@ -149,10 +150,17 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         return read_screen(self.client, self.profile)
 
     def _double_stop(self, call: Call, scr: Screen) -> dict | None:
-        """Stop before any press in a double battle: the target picker and the partner's menu read as busy text."""
-        if scr.mode == "battle" and scr.double:
+        """Stop before any press in a double battle the tools do not play: a wild one, or one beside a partner while
+        PARTNER_BATTLES_SUPPORTED is False (the singles reads take the picker and the partner's menu for busy text)."""
+        if scr.mode in ("battle", "party_menu") and scr.double:
+            if scr.is_trainer is not True:
+                why = "wild double battles are not supported"
+            elif not PARTNER_BATTLES_SUPPORTED and self._fscreen().format == "partner":
+                why = "battles beside a partner are not supported yet"
+            else:
+                return None
             return self._res(call, "interrupted", "double_battle_unsupported", self._basic(None, scr),
-                             "double battles are not supported; nothing was pressed")
+                             why + "; nothing was pressed")
         return None
 
     def _party(self) -> list[Mon | None]:
@@ -340,6 +348,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         scr = self._screen()
         if stop := self._double_stop(call, scr):
             return stop
+        if scr.double and scr.mode in ("battle", "party_menu"):
+            return self._doubles_turn(call, action, scr)
         scr = self._to_action_menu(call, scr)
         if scr is None:
             return self._back_failed(call)
@@ -683,6 +693,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._observe(call, scr.text)
         if "is evolving" in flat(scr.text) and call.evo_mode != "allow":
             return self._evolution_stop(call, scr)
+        if scr.double:
+            return self._on_double(call, scr)
         ph = scr.phase
         if ph in ("action_menu", "move_menu"):
             if call.expect_leave and not call.seen_busy:
@@ -891,6 +903,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             self._tap(call, "A")           # the registration page: A only
             return None
         if scr.mode == "party_menu":
+            if scr.double:
+                return self._choose_switch_stop(call, scr)
             return self._res(call, "interrupted", "choose_switch", self._basic(None, scr), self._log(call),
                              observed_callback2=scr.cb2, party=self._party_list())
         if scr.mode == "naming_screen":    # the expected result of yes to "Give a nickname?"

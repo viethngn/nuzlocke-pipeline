@@ -70,7 +70,8 @@ def test_preview_single_unchanged():
 def test_orders_still_refused_in_stage_one():
     f, a = mk({"n": {"ctrls": {0: "act"}, "text": "What will\nGALE do?"}}, "n")
     r = a.battle_turn({"orders": [{"move": 0, "target": "foe_left"}, {"move": 0, "target": "foe_left"}]})
-    assert r["status"] == "interrupted" and r["reason"] == "double_battle_unsupported", r
+    # Task 12 plays trainer doubles: these orders (no 'pos') are refused by parse_orders, still before any press
+    assert r["status"] == "failed" and r["reason"] == "bad_action", r
     assert f.presses == []
 
 
