@@ -73,6 +73,7 @@ HABITS: list[str] = [
     "Heal with `use_item` (a Potion on a hurt Pokemon) instead of walking to a Center when it is cheaper; a fainted Pokemon is dead: never revive it.",
     "Set your lead with `party_order` before a boss or a risky route; check `team` after.",
     "Use `find_encounter` to look for the area's first encounter; pass purpose=\"grind\" only to train on a used area.",
+    "Heal and carry Poké Balls before taking an area's first encounter (`heal_at_center`, `buy`): running, a KO or a flee spends it, and a walk-in wild battle on an unused area is that area's encounter too.",
     "`bury` a Pokemon the moment it dies (it goes in the graveyard box and never comes back); `bench` one that is over the level cap and `unbench` it when the cap rises.",
     "Every catch and gift gets a unique nickname: answer yes to the game's nickname prompt (`answer_prompt`), then call `nickname`; follow the run's naming theme (`help(\"nicknames\")`).",
     "Shop with `buy` and `sell` at a Mart: the clerk's real list is the truth (it grows with badges); `item_info` has prices and `find_item` says where an item is sold.",

@@ -474,19 +474,20 @@ class Recorder:
 
     def _refuse(self, tool, args, refusal, before, gid, ids, err) -> dict:
         head, _, rest = refusal.partition(":")
-        if head.strip() in ("run_over", "rule_blocked", "rule_check_failed", "cap_unknown"):
+        if head.strip() in ("run_over", "rule_blocked", "rule_check_failed", "cap_unknown", "encounter_at_risk"):
             reason, hint = head.strip(), rest.strip()
         else:
             reason, hint = "rule_blocked", refusal
-        out = {"status": "failed", "reason": reason, "hint": hint}
+        status = "interrupted" if reason == "encounter_at_risk" else "failed"     # a warning to confirm past, not a refusal
+        out = {"status": status, "reason": reason, "hint": hint}
         try:
-            end = {"tool": tool, "args": args, "status": "failed", "reason": reason, "steps": None, "hint": hint}
+            end = {"tool": tool, "args": args, "status": status, "reason": reason, "steps": None, "hint": hint}
             if self._drop_goal_save(gid):
                 end["save_dropped"] = True
             last = self._emit("goal_end", end, before, ids=ids)
             out.update(self._watchdog_out(before, ids))
             last = self._seen_id or last
-            self._write_state(before, {"tool": tool, "args": args, "status": "failed"}, last)
+            self._write_state(before, {"tool": tool, "args": args, "status": status}, last)
         except Exception as e:  # noqa: BLE001
             err = f"{type(e).__name__}: {e}"
         if ids:

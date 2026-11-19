@@ -79,6 +79,17 @@ def test_catch_refused_presses_nothing(tmp_path):
     assert ev[-1]["type"] == "goal_end" and ev[-1]["data"]["reason"] == "rule_blocked"
 
 
+def test_find_encounter_at_risk_interrupts_once_then_confirm_goes_ahead(tmp_path):
+    rec, d, eng = make(tmp_path, [st(map_=(0, 16))] * 10)          # one living Pokémon on an unused area
+    called = []
+    out = rec.around("find_encounter", {}, lambda: called.append(1) or {"status": "done"})
+    assert not called and out["status"] == "interrupted" and out["reason"] == "encounter_at_risk"
+    assert "R101's one encounter" in out["hint"] and "confirm=True" in out["hint"]
+    assert events(d)[-1]["data"]["status"] == "interrupted"
+    rec.around("find_encounter", {"confirm": True}, lambda: called.append(1) or {"status": "done"})
+    assert called
+
+
 def test_run_over_refuses_play(tmp_path):
     rec, d, eng = make(tmp_path, [st()] * 6)
     from pipeline.run.events import EventLog
