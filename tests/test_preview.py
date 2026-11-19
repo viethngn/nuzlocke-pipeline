@@ -496,3 +496,21 @@ def test_return_real_calc_range():
     ret, tackle = p["mine"]
     assert 2.2 < ret["maxPct"] / tackle["maxPct"] < 2.9      # 102 vs 40 power, not the placeholder 1
     assert p["theirs"][0]["maxPct"] == ret["maxPct"] and "friendship" in p["theirs"][0]["note"]
+
+
+def test_no_effect_row_and_a_real_calc_error_stay_apart():
+    from pipeline.calc.service import CalcError
+
+    class Calc(FakeCalc):
+        def calc(self, a, d, m, field=None):
+            if m["overrides"]["type"] == "Water":
+                return {"minPct": 0, "maxPct": 0, "koChance": None, "noEffect": "ability: Water Absorb"}
+            if m["overrides"]["type"] == "Fire":
+                raise CalcError("boom")
+            return super().calc(a, d, m, field)
+    p = battle_preview(state(bmon(1, moves=(3, 2, 1)), bmon(2)), T, Calc())
+    wg, ember, tackle = p["mine"]
+    assert (wg["minPct"], wg["maxPct"], wg["expected_pct"]) == (0, 0, 0) and "error" not in wg
+    assert wg["no_effect"] == "ability: Water Absorb"
+    assert ember["error"] == "boom" and "no_effect" not in ember and "minPct" not in ember
+    assert "no_effect" not in tackle and tackle["maxPct"] > 0

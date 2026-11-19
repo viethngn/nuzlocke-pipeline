@@ -499,3 +499,13 @@ def test_one_shot_reads_the_preview_and_never_guesses_safe():
     assert one_shot({"theirs": [{"maxPct": 40.0, "critMaxPct": 50.0}]}, m)        # a crit takes 20
     assert not one_shot({"theirs": [{"maxPct": 90.0, "blocked": "immune"}]}, m)
     assert one_shot({"error": "no battle"}, m) and one_shot({"theirs": [{"damage": "unknown"}]}, m)
+    assert one_shot({"theirs": [{"move": "Ember", "error": "calc failed"}]}, m)                # unknown, not safe
+    assert not one_shot({"theirs": [{"maxPct": 0, "critMaxPct": 0, "no_effect": "ability: Water Absorb"}]}, m)
+
+
+def test_grind_never_picks_a_move_that_does_nothing():
+    g = Sim([mon(1)])
+    g.turn = lambda: {"status": "done", "reason": "turn", "steps": 1, "state_summary": {"mine": [
+        {"move": "Scratch", "pp": 30, "expected_pct": 0.0, "no_effect": "type immunity: Normal does not affect Ghost"}]}}
+    r = g.grind(target_level=12, cap=15)
+    assert r["reason"] == "no_damaging_move" and "move" not in g.names()

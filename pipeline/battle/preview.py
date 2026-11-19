@@ -373,6 +373,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                 try:
                     res = calc.calc(specs[side], specs[other[side]], cm, cfield)
                     row.update(minPct=res["minPct"], maxPct=res["maxPct"], ko=ko_text(res.get("koChance")))
+                    if res.get("noEffect"):
+                        row["no_effect"] = res["noEffect"]
                     crit = calc.calc(specs[side], specs[other[side]], {**cm, "isCrit": True}, cfield)
                     row["critMaxPct"] = crit["maxPct"]
                     row_adjust(row, side, mons[other[side]], mv, cm, specs, other[side], calc, cfield, fld)

@@ -1,15 +1,14 @@
-"""Preview with conditions where the real calc raises on a 0-damage (immune) result."""
+"""Preview with conditions where the real calc gives a 0-damage (immune) result."""
 from pipeline.battle.conditions import ConditionsTracker
 from pipeline.battle.preview import battle_preview
-from pipeline.calc.service import CalcError
 from tests.test_preview import FakeCalc, T, bmon, state
 
 
 class StrictCalc(FakeCalc):
-    """Like CalcService: Ground vs a Flying type raises instead of returning 0."""
+    """Like CalcService: Ground vs a Flying type is a 0% row with the reason in noEffect."""
     def calc(self, a, d, m, field=None):
         if m["overrides"]["type"] == "Ground" and "Flying" in d["overrides"]["types"] and not (field or {}).get("gravity"):
-            raise CalcError("damage[damage.length - 1] === 0.")
+            return {"minPct": 0, "maxPct": 0, "koChance": None, "noEffect": "type immunity: Ground does not affect Flying"}
         return super().calc(a, d, m, field)
 
 
@@ -21,13 +20,14 @@ def tracker(lines, you="Torchic", foe="Combusken"):
     return t
 
 
-def test_ground_move_into_flying_after_smack_down_when_the_calc_raises():
+def test_ground_move_into_flying_after_smack_down_when_the_calc_gives_no_effect():
     s = state(bmon(1, moves=(8,)), bmon(2, moves=(1,), types=["Flying"]))
     plain = battle_preview(s, T, StrictCalc())
-    assert "error" in plain["mine"][0] and "grounded" not in plain["mine"][0]
+    r0 = plain["mine"][0]
+    assert "error" not in r0 and r0["maxPct"] == 0 and "Flying" in r0["no_effect"] and "grounded" not in r0
     s.conditions = tracker(["Foe COMBUSKEN fell\nstraight down!"]).export()
     row = battle_preview(s, T, StrictCalc())["mine"][0]
-    assert "error" not in row and row["maxPct"] > 0 and "Smack Down" in row["grounded"]
+    assert "error" not in row and "no_effect" not in row and row["maxPct"] > 0 and "Smack Down" in row["grounded"]
 
 
 def test_magnet_rise_row_replaces_the_error_with_an_immunity():
