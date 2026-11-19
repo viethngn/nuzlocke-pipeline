@@ -21,7 +21,7 @@ from pipeline.state.pokemon import Mon
 
 # Polling caps: twice the largest of 3 live measures on Seaglass (Twins test copy, plan Task 15), frames from the press, or what the unit fakes need when larger
 PICKER_FRAMES = 60          # a committing A: controller leaves its screen <=5, refusal text <=4, turn text <=7 (2x = 14); 60 for the fakes' late menu (test_refused_move_not_reported_committed)
-SEAT_FRAMES = 80            # FIGHT -> move menu 5, POKéMON -> party menu 18, left commit -> right's action menu 5 (2x = 36); 80 for the fakes' late refusal
+SEAT_FRAMES = 100           # FIGHT -> move menu 5, POKéMON -> party menu 18, left commit -> right's menu 5, replacement pick -> in gBattleMons 50 (2x = 100)
 BACK_FRAMES_D = 60          # B: picker/show -> move menu 4, move -> action 5, right -> left menu 5, party/bag -> action 30
 AIM_KEYS = 4                # Right presses at most in the target picker
 D_IDLE, D_CURSOR_WAIT = 10, 24
