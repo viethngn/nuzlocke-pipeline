@@ -279,9 +279,11 @@ class RulesEngine:
 
         # a battle that ended in this call: only a Shedinja-type copy from an evolution can be new (a catch has its own path)
         shed_only = had_battle_end and not late_end
-        if ((shed_only or not in_battle(before)) and not in_battle(after) and led.open_encounter is None
+        # a battle that began in this call (the starter's scripted rescue): nothing is caught yet, its party is all owned
+        began = not had_battle_end and any(e.get("type") == "battle_start" for e in events or [])
+        if ((began or (not in_battle(after) and led.open_encounter is None))
                 and tool not in PC_TOOLS):          # a Pokémon taken out of a box is not a gift
-            self._on_gifts(before, after, put, only=self.shed if shed_only else None)
+            self._on_gifts(after, put, only=self.shed if shed_only else None)
 
         # deaths, white-out, run end
         party = _mons(after)
@@ -659,16 +661,17 @@ class RulesEngine:
                           "personality": pers, "nickname": None, "level": oe["level"], "in_party": in_party},
                 state=after, shot=True, milestone="catch")
 
-    def _on_gifts(self, before, after, put, only=None) -> None:
-        if before is None or after is None:
+    def _on_gifts(self, after, put, only=None) -> None:
+        """A party Pokémon the ledger does not own yet (no catch, no gift) is a gift, the first time it is seen."""
+        if after is None:
             return
         led = self.ledger
-        have = {led.key(m) for m in _mons(before)}
-        starter = not have
+        owned = {k for k, v in led.party_mons.items() if "via" in v}     # a nickname event alone does not own a mon
+        starter = not owned
         map_ = [after.map_group, after.map_num]
         area = self.area_of(map_)
         for m in _mons(after):
-            if led.key(m) in have or led.key(m) in led.party_mons or (only is not None and m.species not in only):
+            if led.key(m) in owned or (only is not None and m.species not in only):
                 continue
             fam = self.families.get(m.species, m.species)
             key = None if area is None else self.area_key(map_, "static")
@@ -681,7 +684,9 @@ class RulesEngine:
                 counts, why = False, "no area"
             elif self._slot_used(map_, "static"):
                 counts, why = False, "area already used"
-            else:
+            elif self.rules.count_from == "first_balls" and self._balls_received(put, after) is False:
+                counts, why = False, "no Poké Balls received yet: the gift does not use the area"
+            else:     # an unread bag (None) fails closed: the gift uses the area
                 counts, why = True, "gift uses the area's encounter"
             put("gift", {"area_id": area, "area_key": key, "species": m.species, "family": fam,
                          "personality": m.personality, "nickname": m.nickname, "level": m.level,

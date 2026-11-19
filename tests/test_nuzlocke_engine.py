@@ -211,11 +211,11 @@ def test_gift_in_used_area_and_rule_off(env):
     wild(eng, s)
     end(eng, s, "won")
     eng.after("interact", {}, {}, st(party=PARTY), st(party=PARTY + [mon(2, 10)]), [], s)
-    g = s.of("gift")[0][1]
+    g = s.of("gift")[-1][1]                      # [0] is PARTY's starter, first seen at the battle start
     assert g["counts"] is False and g["why"] == "area already used"
     eng2, s2 = make_engine(env, encounters={"static_and_gift_count": False}), Sink()
     eng2.after("interact", {}, {}, st(party=PARTY), st(party=PARTY + [mon(3, 10)]), [], s2)
-    assert s2.of("gift")[0][1]["counts"] is False
+    assert s2.of("gift")[-1][1]["counts"] is False and s2.of("gift")[-1][1]["why"] == "static_and_gift_count is off"
 
 
 def test_gift_after_an_unknown_method_encounter_does_not_count(env):
@@ -225,8 +225,46 @@ def test_gift_after_an_unknown_method_encounter_does_not_count(env):
     assert s.of("encounter")[0][1]["area_key"].endswith(":unknown")
     end(eng, s, "won")
     eng.after("interact", {}, {}, st(party=PARTY), st(party=PARTY + [mon(2, 10)]), [], s)
-    g = s.of("gift")[0][1]
+    g = s.of("gift")[-1][1]
     assert g["counts"] is False and g["why"] == "area already used"
+
+
+def test_starter_given_as_a_scripted_battle_starts_is_a_gift(env):
+    """tides-01 e000185..e000224: Birch's bag puts Mudkip in an empty party and the rescue battle starts in the same
+    call; the starter is a gift once (not Route 101's encounter), the cast shows it under its nickname."""
+    from pipeline.run.cast import build_cast
+    eng, s = make_engine(env), Sink()
+    eng.bag_reader = lambda: {"Poké Balls": []}          # no balls yet (count_from: first_balls)
+    mudkip, foe = mon(2062802779, 1, 5, nick="Mudkip"), [mon(4226039139, 30, 2)]
+    eng.after("choose", {"option": 0}, {}, st("unknown", party=[]), st("unknown", party=[]), [], s)
+    eng.after("press_buttons", {}, {}, st("unknown", party=[]), st("battle", party=[mudkip], enemy=foe),
+              [{"id": "e000190", "type": "battle_start", "data": {"kind": "wild", "party": []}}], s)
+    eng.after("battle_turn", {}, {}, st("battle", party=[mudkip], enemy=foe), st("battle", party=[mudkip], enemy=foe),
+              [], s)
+    end(eng, s, "won", party=[mudkip])
+    eng.after("advance_dialog", {}, {}, st(party=[mudkip]), st("dialogue", (1, 4), [mudkip]), [], s)
+    gifts = s.of("gift")
+    assert len(gifts) == 1 and gifts[0][1]["personality"] == 2062802779
+    assert gifts[0][1]["counts"] is False and gifts[0][1]["why"] == "starter"
+    assert "route-101" not in {g[1]["area_key"] for g in gifts if g[1]["counts"]}
+    log = [{"id": f"e{i:06d}", "type": c[0], "data": c[1]} for i, c in enumerate(s.calls, 1)]
+    log.append({"id": "e000999", "type": "nickname", "data": {"personality": 2062802779, "name": "Tidepool",
+                                                               "species": 1}})
+    eng.ledger.apply(log[-1])
+    members = build_cast(log, None)["members"]
+    assert [(m["nickname"], m["status"]) for m in members.values()] == [("Tidepool", "party")]
+    assert eng.ledger.party_mons[eng.ledger.key(mudkip)]["via"] == "gift"
+
+
+def test_gift_before_first_balls_does_not_use_the_area(env):
+    eng, s = make_engine(env), Sink()
+    eng.after("interact", {}, {}, st(party=[]), st(party=[mon(1, 1)]), [], s)       # starter
+    eng.bag_reader = lambda: {"Poké Balls": []}
+    eng.after("interact", {}, {}, st(party=[mon(1)]), st(party=[mon(1), mon(2, 10)]), [], s)
+    assert s.of("gift")[1][1]["counts"] is False and "Poké Balls" in s.of("gift")[1][1]["why"]
+    eng.bag_reader = lambda: {"Poké Balls": [{"name": "Poké Ball", "qty": 5}]}
+    eng.after("interact", {}, {}, st(party=[mon(1), mon(2, 10)]), st(party=[mon(1), mon(2, 10), mon(3, 30)]), [], s)
+    assert s.of("gift")[2][1]["counts"] is True and s.of("balls_received")
 
 
 def test_static_in_used_area(env):
