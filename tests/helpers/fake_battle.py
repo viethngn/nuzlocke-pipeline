@@ -21,9 +21,10 @@ Node fields (all optional except `on`-less nodes just ignore keys into `unexpect
   gmode / gtext  what the (injected) overworld reader reports once the overworld is stable
   deaf    frames after entry during which keys are recorded but do nothing (a screen still fading in)
   party   the party (list of mon dicts) from entry on (the game wrote a learned move)
-The forget screen ("forget" cb2) is the summary screen's struct: sMonSummaryScreen (SUMPTR) points at SUMBLK while it
-is open, with the shown moves (`summary_moves`, default the first 4-move party mon's) and the cursor ("forget").
-`stale_forget=True` makes the field-learned gMoveForgetCursor address read 0 whatever the screen shows (tides-04).
+The forget screen's cursor ("forget") is one EWRAM byte: at FORGET, or, with `stale_forget=True`, at SUMBLK while the
+field-learned FORGET address reads 0 whatever the screen shows (tides-04: the summary struct moves with the heap).
+ANIM is a byte that changes by itself every 30 frames (an animated tile). A read of a whole EWRAM chunk (a snapshot)
+is composed from every mapped block, zeros elsewhere (on the forget screen only).
 """
 
 from __future__ import annotations
@@ -56,8 +57,7 @@ VAR4, FLAGS, PARTY, COUNT, FORGET = 0x02021000, 0x02023364, 0x02024284, 0x020240
 BAGPOS, SB1PTR, SB2PTR, SB1, SB2 = 0x02038000, 0x03005D8C, 0x03005D90, 0x02025000, 0x02024F00
 BAG_OFF, KEY_OFF = 0x40, 0xAC
 LOCK = 0x03005644
-SUMPTR, SUMBLK = 0x0200B200, 0x02030000          # sMonSummaryScreen and its heap block
-SUM_LAY = {"firstMoveIndex": 0x40C, "moves": 0x24}
+SUMBLK, ANIM = 0x0203040C, 0x0200B300             # the summary struct's cursor in battle; an animated byte
 TCUR = 0x02000840  # gMultiUsePlayerCursor (doubles profiles only)
 ENEMY = 0x02024744
 # party menu: gPartyMenu.slotId (u8, then slotId2) at PCUR, the heap PartyMenuInternal pointer 13 bytes before it
@@ -102,10 +102,7 @@ def make_profile(known=("over", "battle"), *, yes_no=False, forget_cursor=False,
         s["gBattleTypeFlags"] = sym(FLAGS, 4)
     if forget_cursor:
         s["gMoveForgetCursor"] = sym(FORGET, 1)
-        s["sMonSummaryScreen"] = sym(SUMPTR, 4)
     layouts = {"BattlePokemon": dict(LAY), "BattlePokemon.stride": STRIDE}
-    if forget_cursor:
-        layouts["SummaryScreen"] = dict(SUM_LAY)
     if doubles:
         s["gMultiUsePlayerCursor"] = sym(TCUR, 1)
     if party_menu or partner_menu:  # partner_menu: the party menu a partner battle opens to choose three
@@ -197,8 +194,6 @@ class FakeBattle:
                      "icur": 0, "act2": 0, "move2": 0, "tgt": 0, **(vals or {})}
         self.bag = bag
         self.items = items              # [(item id, qty)]: the Items pocket
-        full = [p for p in self.party if all(p["moves"])]
-        self.summary_moves = tuple((full or self.party)[0]["moves"])
         self.stale_forget = False
         self.frame = 0
         self.timer = 0
@@ -327,9 +322,8 @@ class FakeBattle:
             ENEMY: self.foe[LAY["personality"]:LAY["personality"] + 4],
             PARTY: b"".join(build_party_mon(layout="expansion", **p) for p in self.party).ljust(600, b"\0"),
             FORGET: bytes([0 if self.stale_forget else self.vals["forget"]]),
-            SUMPTR: struct.pack("<I", SUMBLK if cb2 == CB2["forget"] else 0),
-            SUMBLK: bytes(SUM_LAY["moves"]) + struct.pack("<4H", *self.summary_moves)
-            + bytes(SUM_LAY["firstMoveIndex"] - SUM_LAY["moves"] - 8) + bytes([self.vals["forget"]]) + bytes(0xF3),
+            SUMBLK: bytes([self.vals["forget"] if self.stale_forget else 0]),
+            ANIM: bytes([self.frame // 30 % 5]),
             # bagcur / bagscroll are the ball pocket's (2) cursor row and scroll offset; icur the Items pocket's (0) row
             BAGPOS: bytes(5) + bytes([self.vals["pocket"]]) + bytes(2) + struct.pack("<H", self.vals["icur"]) + bytes(2)
             + struct.pack("<H", self.vals["bagcur"])
@@ -373,7 +367,15 @@ class FakeBattle:
                     out.append(d[a - base:a - base + n])
                     break
             else:
-                raise AssertionError(f"unmapped {a:#x}+{n}")
+                # only the forget screen serves snapshots (other tests rely on a snapshot elsewhere failing)
+                if not (self.node.get("cb2") == "forget" and 0x02000000 <= a and a + n <= 0x02040000 and n >= 0x1000):
+                    raise AssertionError(f"unmapped {a:#x}+{n}")
+                buf = bytearray(n)                 # a snapshot chunk: every mapped block that overlaps it
+                for base, d in mem.items():
+                    lo, hi = max(a, base), min(a + n, base + len(d))
+                    if lo < hi:
+                        buf[lo - a:hi - a] = d[lo - base:hi - base]
+                out.append(bytes(buf))
         return out
 
     # -- helpers for tests

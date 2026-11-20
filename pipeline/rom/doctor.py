@@ -34,7 +34,7 @@ MENUS = ["mode:start_menu", "mode:party_menu", "mode:party_submenu", "symbol:gSt
 # no pointer is known (then the reader re-verifies what it reads and refuses as not_discovered).
 HEAP_FIELDS: dict[str, tuple[str, str] | None] = {
     "sPartySubmenuActions": ("sPartyMenuInternal", "PartyMenuInternal"),
-    "gMoveForgetCursor": ("sMonSummaryScreen", "SummaryScreen"),
+    "gMoveForgetCursor": None,          # learn_move calibrates the summary screen's cursor on the screen every time
     "sStorage.menuItems": None,         # sStorage (pokemon_storage_system.c) is Alloc'd
     "sChooseBoxMenu.curBox": None,      # sChooseBoxMenu points into sStorage
 }
@@ -109,8 +109,7 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
                      + ["mode:party_menu", "layout:PartyMenuInternal", "layout:FieldMenus"], CORE_OPT),
     "catch": (list(dict.fromkeys(CORE + BATTLE + [f"symbol:{s}" for s in BAG_SYMBOLS]
                                  + ["mode:bag", "layout:Bag", "symbol:gBattleTypeFlags"])), CORE_OPT),
-    "learn_move": (CORE + BATTLE + ["mode:move_forget", "symbol:sMonSummaryScreen", "layout:SummaryScreen",
-                                    "battle_sig:yes_no"], CORE_OPT),
+    "learn_move": (CORE + BATTLE + ["mode:move_forget", "battle_sig:yes_no"], CORE_OPT),
     "bag": (["symbol:gSaveBlock1Ptr", "symbol:gSaveBlock2Ptr", "symbol:sb2.encryptionKey", "layout:Bag",
              "extracted:items"], ["symbol:gBagPockets"]),
     "team": (CORE + ["table:moves", "extracted:species", "extracted:items"], CORE_OPT),
@@ -197,8 +196,6 @@ PRODUCERS: dict[str, tuple[str, str]] = {
     "symbol:gPokemonStoragePtr": ("storage", M), "layout:Storage": ("storage", M),
     "mode:move_forget": ("learn_move", "at a learn-move prompt (\"Delete a move?\")"),
     "symbol:gMoveForgetCursor": ("learn_move", "at a learn-move prompt (\"Delete a move?\")"),
-    "symbol:sMonSummaryScreen": ("learn_move", "at a learn-move prompt (\"Delete a move?\"), a party Pokémon with four moves"),
-    "layout:SummaryScreen": ("learn_move", "at a learn-move prompt (\"Delete a move?\"), a party Pokémon with four moves"),
 }
 FIELD = "in the overworld, nothing open (the step presses START, then B back out)"
 for _k in ("mode:start_menu", "mode:party_menu", "mode:party_submenu", "mode:field_bag", "symbol:gStartMenuCursor",

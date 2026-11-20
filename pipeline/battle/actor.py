@@ -999,8 +999,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                 mon = full[0] if len(full) == 1 else None
             mid = self.tables.move_id(move_name) if move_name else None
             self._pending_learn = {"mon": mon.nickname if mon else mon_name, "move": move_name,
-                                   "moves": [self.tables.move(i).name for i in (mon.moves if mon else []) if i],
-                                   "ids": list(mon.moves)[:4] if mon else None}
+                                   "moves": [self.tables.move(i).name for i in (mon.moves if mon else []) if i]}
             if mon is None or mid is None:
                 out["packet_note"] = (f"no packet: mon {mon_name!r} / move {move_name!r} not resolved "
                                       f"(mon found: {mon is not None}, move id: {mid})")

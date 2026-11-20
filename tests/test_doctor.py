@@ -111,7 +111,7 @@ def test_heap_field_without_its_pointer_is_flagged(monkeypatch):
     p = load_profile(ROM)
     flagged = {u["what"] for u in doctor.unverified(p)}
     assert "symbol:sPartySubmenuActions" not in flagged
-    # no pointer known yet (sMonSummaryScreen: learn_move's discovery has not run on Seaglass)
+    # no pointer: learn_move calibrates the forget cursor on the screen every time
     assert {"symbol:sStorage.menuItems", "symbol:sChooseBoxMenu.curBox", "symbol:gMoveForgetCursor"} <= flagged
     p.symbols.pop("sPartyMenuInternal")
     monkeypatch.setattr(doctor, "load_profile", lambda _id: p)

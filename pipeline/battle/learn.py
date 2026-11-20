@@ -3,18 +3,21 @@
 Works from the prompt text and the callback, not from battle state, so it serves the evolution scene,
 Rare Candy and later TMs as well. It needs from the profile, learned live the first time by
 `nuz discover <rom> --only learn_move`: `mode_signatures["move_forget"]` (the forget screen's callback2) and
-`battle_signatures["yes_no"]`; forgetting a slot also needs the summary screen's struct: the static pointer
-`sMonSummaryScreen` and `layouts.SummaryScreen` {firstMoveIndex, moves}. Until then it returns
-`failed/not_discovered` and presses nothing.
+`battle_signatures["yes_no"]`. Until then it returns `failed/not_discovered` and presses nothing.
 
-The forget screen is the summary screen's move page, a heap block: its cursor has no fixed address (tides-04: the
-address learned in the field after a TM read 0 in battle while the screen moved), so it is read through the pointer
-every time, and the struct's own move list must be the learner's (party RAM): the cursor index then names the
-highlighted move. The screen fades in after its callback2 is set and drops keys meanwhile (tides-04: the first Down
-or A was lost every time), so the driver waits for it and presses a key that changed nothing once more.
+The forget screen is the summary screen's move page, a heap struct: its cursor has no fixed address (tides-04: the
+address learned in the field after a TM read 0 in battle while the screen moved; the summary struct has no malloc
+header of its own and no verified pointer). So the screen calibrates the cursor itself every time: EWRAM is
+snapshotted idle, after Down and after Up (Down/Up on that list change nothing); the cursor is the one steady byte
+that went v, v+1, v. Assumption (seen live, field TM): the rows are the learner's four moves in party order, then the
+new move, so row == move slot; the party's moves before and after (move_learned) catch a wrong forget, and a
+mismatch is reported in `warning`. The screen fades in after its callback2 is set and drops keys meanwhile
+(tides-04: the first Down or A was lost every time), so the driver waits for it and presses a key that changed
+nothing once more.
 
 Key sequences (every cursor press is re-read; a mismatch stops before any A):
-  forget N:  A (Yes)  ->  forget screen, faded in  ->  Down/Up to slot N  ->  A  -> A through "1, 2, and... Poof!"
+  forget N:  A (Yes)  ->  forget screen, faded in  ->  Down, Up (calibrate)  ->  Down/Up to slot N  ->  A  -> A
+             through "1, 2, and... Poof!"
   forget N at an already open forget screen (an earlier call stopped there):  Down/Up to slot N  ->  A  ->  ...
   skip:      B (No)   ->  "Stop learning X?"  ->  A (Yes)  ->  "did not learn X." (move_skipped)  ->  A through
   skip at an already open "Stop learning X?":  A (Yes)  ->  ...
@@ -26,13 +29,11 @@ The game's own fifth option (the new move) is never selected.
 from __future__ import annotations
 
 import re
-import struct
 
 from pipeline.battle.screen import flat
+from pipeline.rom.discover.core import EWRAM, snapshot
 from pipeline.rom.profile import Profile
 
-SUMMARY_PTR = "sMonSummaryScreen"
-SUMMARY_LAYOUT = "SummaryScreen"
 FORGET_ENTER_FRAMES = 120
 FORGET_SETTLE_FRAMES = 60    # the summary screen's fade-in after its callback2 is set: keys pressed meanwhile are lost
 STOP_PROMPT_FRAMES = 60
@@ -40,35 +41,43 @@ HM_REFUSED_FRAMES = 90
 PRESS_TRIES = 3              # a yes/no press dropped before the box takes input is pressed again
 
 
+IDLE_FRAMES = 30            # between the two no-press snapshots that drop bytes changing by themselves
+
+
 def learn_discovered(p: Profile, slot: bool = False) -> list[str]:
-    """Names of the profile entries `learn_move` still lacks (``slot``: also those forgetting a move needs)."""
+    """Names of the profile entries `learn_move` still lacks (a slot needs nothing more: its cursor is calibrated)."""
     miss = []
     if "move_forget" not in p.mode_signatures:
         miss.append("mode_signatures.move_forget")
     if "yes_no" not in p.battle_signatures:
         miss.append("battle_signatures.yes_no")
-    if slot:
-        if SUMMARY_PTR not in p.symbols:
-            miss.append(SUMMARY_PTR)
-        if not {"firstMoveIndex", "moves"} <= set(p.layouts.get(SUMMARY_LAYOUT) or {}):
-            miss.append(f"layouts.{SUMMARY_LAYOUT}")
     return miss
 
 
-def forget_cursor(client, p: Profile, move_ids=None) -> tuple[int | None, list[int], str]:
-    """(address of the forget screen's cursor byte, the move ids the screen lists, "") or (None, ids, why). Read
-    through the static pointer `sMonSummaryScreen` every time (the struct is a heap block); with ``move_ids`` (the
-    learner's four moves, party RAM) the struct must list exactly those."""
-    sym, lay = p.symbols.get(SUMMARY_PTR), p.layouts.get(SUMMARY_LAYOUT) or {}
-    if sym is None or not {"firstMoveIndex", "moves"} <= set(lay):
-        return None, [], f"not discovered: {SUMMARY_PTR} and layouts.{SUMMARY_LAYOUT}"
-    base = struct.unpack("<I", client.read(sym.addr, 4))[0]
-    if not 0x02000000 <= base < 0x02040000:
-        return None, [], f"{SUMMARY_PTR} reads 0x{base:08X}: no summary screen is open"
-    shown = list(struct.unpack("<4H", client.read(base + lay["moves"], 8)))
-    if move_ids is not None and shown != list(move_ids):
-        return None, shown, f"the summary screen lists move ids {shown}, not the learner's {list(move_ids)}"
-    return base + lay["firstMoveIndex"], shown, ""
+def calibrate_cursor(client, tap) -> tuple[int | None, str]:
+    """(address, "") of the open forget screen's cursor byte, or (None, why). ``tap(key)`` presses a key and lets the
+    screen settle. Down then Up (then Up, Down when no byte followed: the bottom row; the cursor may then end a row up,
+    it is read after). The byte must be steady while idle, step by one with the press, come back, and read 0-4; exactly one must."""
+    def snap() -> bytes:
+        return snapshot(client, (EWRAM,))[EWRAM[0]]
+
+    a = snap()
+    client.advance(IDLE_FRAMES)
+    b = snap()
+    seen = []
+    for first, back, d in (("Down", "Up", 1), ("Up", "Down", -1)):
+        x0 = b if d == 1 else snap()
+        tap(first)
+        x1 = snap()
+        tap(back)
+        x2 = snap()
+        cands = [i for i in range(len(x0)) if x1[i] - x0[i] == d and x2[i] == x0[i] <= 4 and a[i] == b[i]]
+        if len(cands) == 1:
+            return EWRAM[0] + cands[0], ""
+        seen.append(f"{first}/{back}: {len(cands)} bytes")
+        if cands:
+            break
+    return None, "no single byte followed the cursor presses (" + "; ".join(seen) + ")"
 
 
 def forget_by_hand(name: str | None, slot: int) -> str:
@@ -215,12 +224,18 @@ class LearnMixin:
                 return self._res(call, "failed", "menu_desync", self._basic(None, self._screen()),
                                  "the forget-move screen did not open after Yes (A); nothing further was pressed")
         self._wait(call, FORGET_SETTLE_FRAMES)
-        addr, shown, why = forget_cursor(self.client, p, pend.get("ids"))
+
+        def calib_tap(key: str) -> None:
+            self._tap(call, key, 4, 8)
+            pressed.append(key)
+            self._wait(call, 24)
+
+        addr, why = calibrate_cursor(self.client, calib_tap)
         if addr is None:
-            return stop(f"the forget screen's cursor cannot be read: {why}")
+            return stop(f"the forget screen's cursor could not be found: {why}")
         cur = self.client.read(addr, 1)[0]
-        if cur > 3:
-            return stop(f"the forget cursor reads {cur}, not 0-3")
+        if cur > 4:
+            return stop(f"the forget cursor reads {cur}, not 0-4")
         while cur != slot:
             key, want = ("Down", cur + 1) if slot > cur else ("Up", cur - 1)
             for _ in range(2):                    # a key the screen dropped (still fading in) is pressed once more
@@ -233,12 +248,9 @@ class LearnMixin:
             if now != want:
                 return stop(f"the forget cursor is {now}, expected {want} after {key}")
             cur = now
-        again, shown, why = forget_cursor(self.client, p, pend.get("ids"))
-        if again != addr or self.client.read(addr, 1)[0] != slot:
-            return stop(f"the forget screen changed before A ({why or 'cursor moved'})")
-        mid = shown[slot]
-        self._learn_ctx = {"forgot": name if name is not None else (self.tables.move(mid).name if mid else None),
-                           "reason": reason, "learned": new_move, "mon": pend.get("mon")}
+        if self._screen().cb2 != sig or self.client.read(addr, 1)[0] != slot:
+            return stop("the forget screen changed before A")
+        self._learn_ctx = {"forgot": name, "reason": reason, "learned": new_move, "mon": pend.get("mon")}
         ctx, n = self._learn_ctx, len(call.events)    # before the A: the screens read after it observe "learned"
         gone = None
         for _ in range(2):                        # an A the screen dropped is pressed once more (an HM: it shows
@@ -261,4 +273,8 @@ class LearnMixin:
         if not any(e["type"] == "move_learned" for e in call.events[n:]):
             r["new_events"].append({"type": "move_learned", "learned": ctx["learned"], "forgot": ctx["forgot"],
                                     "reason": ctx["reason"], "mon": ctx.get("mon")})   # "learned" not seen: committed
+        got = next((e.get("forgot") for e in r["new_events"] if e["type"] == "move_learned"), None)
+        if name and got and got != name:          # row == slot is an assumption: the party's moves are the proof
+            r["warning"] = (f"asked to forget slot {slot} ({name}) but the party's moves say {got} was forgotten: the "
+                            "forget screen's rows are not in party order here; check `team`")
         return r

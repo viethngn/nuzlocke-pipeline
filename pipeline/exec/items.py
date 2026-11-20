@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import difflib
 
-from pipeline.battle.learn import forget_cursor, learn_discovered
+from pipeline.battle.learn import calibrate_cursor, learn_discovered
 from pipeline.battle.screen import flat, read_screen
 from pipeline.exec.menus import BRIDGE_ERRORS, MenuDriver, MenuError
 from pipeline.exec.result import goal_result
@@ -516,8 +516,8 @@ class ItemsMixin:
     def field_learn_move(self, forget: int | None) -> dict:
         """The field's learn-a-move question (a TM or Rare Candy on a Pokémon that knows four moves): "Should a move be deleted
         and replaced with X?" is open (use_item hands it over). ``forget`` 0-3 answers YES, goes through "Which move should be
-        forgotten?" to the forget screen, puts the cursor (the summary screen's, read through ``sMonSummaryScreen`` after every
-        press) on that move and presses A; ``None`` answers No and then YES to "Stop trying to teach X?". Presses nothing when
+        forgotten?" to the forget screen, puts the cursor (the summary screen's byte, calibrated with Down, Up and read back
+        after every press) on that move and presses A; ``None`` answers No and then YES to "Stop trying to teach X?". Presses nothing when
         that question is not open."""
         goal = {"type": "learn_move", "forget": forget, "field": True}
         s = self._state()
@@ -633,11 +633,12 @@ class ItemsMixin:
                            "forgot": next((b for b in before if b not in after), None)} for m in new]
                 return {"moves": {"before": before, "after": list(after)}, "learned": bool(new), "new_events": events}
 
-            # shortcut: the struct's move list is not checked against the learner here (party moves are names in this
-            # state); pass the learner's ids to forget_cursor if a field forget ever lands on the wrong Pokémon
-            addr, _, why = forget_cursor(d.c, self.profile)
-            if addr is None:
-                raise MenuError("menu_desync", f"the forget screen's cursor cannot be read: {why}")
+            # the cursor byte is calibrated on the screen (Down, Up): no address of the summary struct is fixed
+            addr, why = calibrate_cursor(d.c, lambda k: d.tap(k, 30))
+            if addr is None:          # no B: on this screen B starts "Stop trying to teach?"
+                return res("failed", "menu_desync", f"the forget screen's cursor could not be found ({why}); pressed "
+                           "Down and Up there (the cursor is back where it was), no A on a move. By hand: press_buttons "
+                           "Up/Down one row at a time (`look` after each) to the move, A, then advance_dialog")
             d.move_cursor(addr, forget, "forget screen cursor")
             if d.c.read(addr, 1)[0] != forget:
                 raise MenuError("menu_desync", "the forget cursor is not on the chosen move")
