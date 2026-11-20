@@ -40,6 +40,7 @@ FISH_NEED = (CORE + MAP + DIALOGUE + MENUS + ["symbol:gStringVar4", "symbol:gBag
                                               "mode:field_bag", "layout:Bag", "extracted:items", "symbol:gSaveBlock2Ptr",
                                               "symbol:sb2.encryptionKey", "symbol:gTextPrinters"])
 SURF_NEED = ["symbol:gPlayerAvatar", "layout:PlayerAvatar"]    # the surfing flag (water method; fish's ashore check)
+RUN_OPT = ["symbol:gPlayerAvatar", "symbol:autoRun", "layout:AutoRun"]   # step timing, the auto-run byte (run_state)
 NO_STEP = {"symbol:gTextPrinters"}                              # no discover step fills these: the doctor names them only
 PC_TOOLS_NEED =(CORE + MAP + DIALOGUE + PC_NEED + ["symbol:gPokemonStoragePtr", "layout:Storage", "extracted:species",
                                                     "extracted:world_graph", "extracted:places"])
@@ -70,6 +71,7 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
     "set_exp_share": (CORE + DIALOGUE + MENUS + ["symbol:gStringVar4", "symbol:gBagPosition", "symbol:gBagPosition.pocket",
                                                  "mode:field_bag", "layout:Bag", "extracted:items", "symbol:gSaveBlock2Ptr",
                                                  "symbol:sb2.encryptionKey"], CORE_OPT),
+    "set_running": (CORE, CORE_OPT + RUN_OPT),
     "save_game": (CORE + DIALOGUE + MENUS + ["symbol:gStringVar4"], CORE_OPT),
     "fish": (FISH_NEED, CORE_OPT + SURF_NEED),
     "grind": (CORE + MAP + BATTLE + DIALOGUE, CORE_OPT + ["extracted:species", "layout:BattlePokemon"]),
@@ -103,6 +105,7 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
              "extracted:items"], ["symbol:gBagPockets"]),
     "team": (CORE + ["table:moves", "extracted:species", "extracted:items"], CORE_OPT),
     "exp_share": (CORE + ["layout:Bag", "extracted:items"], CORE_OPT),
+    "running": (CORE, CORE_OPT + RUN_OPT),
     "pc": (["symbol:gPokemonStoragePtr", "layout:Storage", "extracted:species"], ["table:moves"]),
     "area_info": (["extracted:areas"], ["mechanics:badge_flags", "symbol:sb1.flags"]),
     "species_info": (["extracted:species", "extracted:learnsets"], []),
@@ -123,6 +126,9 @@ LIVE_UNVERIFIED = {
     "find_encounter": "rod methods (and water with an unconfirmed surf bit) are unit-tested only",
     "exp_share": "flag 0x20 decoded from the ROM (Seaglass 3.0), never read live",
     "set_exp_share": "unit-tested only: the bag USE path, the game's turned on/off text and the flag read-back",
+    "running": "unit-tested only: the step timing (tile-transition byte) and the auto-run byte come from `nuz discover "
+               "--only run_state`, never run (running spec 2026-11-20, live checks)",
+    "set_running": "unit-tested only: R as Seaglass's auto-run toggle is from its docs (D-026), never pressed by a tool",
     "save_game": "unit-tested only against expansion 1.9.3's save dialog texts (start_menu.c); Seaglass's texts, the "
                  "YES/NO read and mGBA's savegamePath (the run's own battery file) are not live-checked",
     "choose_party": "unit-tested only against expansion 1.9.3's choose-half party menu (CONFIRM in the cursor ring, "
@@ -211,6 +217,9 @@ for _k in ("symbol:gMultiUsePlayerCursor", "battle_sig:target_picker", "battle_s
 PRODUCERS["mode:egg_hatch"] = ("egg_hatch", "on a test run, at an Egg's hatch stopped on 'Would you like to nickname the newly "
                                             "hatched X?' with YES/NO showing; the step presses nothing")
 PRODUCERS["battle_sig:yes_no"] = ("learn_move", "at a learn-move prompt (\"Delete a move?\")")
+for _k in ("symbol:autoRun", "layout:AutoRun"):
+    PRODUCERS[_k] = ("run_state", "test run only, in the overworld on an open outdoor tile with no grass or trainer around; "
+                                  "the step takes a few one-tile steps out and back and taps the run key twice (left as found)")
 
 
 def _has(profile, key: str, rom_id: str) -> bool:

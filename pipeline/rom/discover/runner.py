@@ -22,6 +22,7 @@ from pipeline.rom.discover.learn_move import step_learn_move
 from pipeline.rom.discover.mart import step_mart
 from pipeline.rom.discover.naming_screen import step_naming_screen
 from pipeline.rom.discover.pc_storage import step_pc_storage
+from pipeline.rom.discover.run_state import step_run_state
 from pipeline.rom.discover.text_wait import step_battle_text_wait
 from pipeline.rom.discover.m1 import (
     step_battle, step_location, step_party, step_position, step_saveblock1, step_saveblock2,
@@ -143,10 +144,17 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
             return False
         return step_battle_text_wait(c, ask, out, RomImage(rom_path) if rom_path is not None else None)
 
+<<<<<<< HEAD
     def s_egg_hatch():          # presses nothing: reads the hatch scene at its nickname question
         if only is None:
             return False
         return step_egg_hatch(c, ask, out)
+=======
+    def s_run_state():      # test runs only (discover checks): steps out and back on an open tile, taps R twice
+        if only is None:
+            return False
+        return step_run_state(c, out)
+>>>>>>> ffd7e61 (feat(exec): running is the player's choice; the walker is exact whatever the run state)
 
     def s_trainer():
         step_trainer(c, ask, out)
@@ -173,7 +181,11 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
             ("field_menus", s_field_menus), ("trainer", s_trainer),
             ("learn_move", s_learn_move), ("conditions", s_conditions),
             ("flags", s_flags), ("pc_storage", s_pc_storage), ("naming_screen", s_naming_screen), ("mart", s_mart),
+<<<<<<< HEAD
             ("battle_text_wait", s_battle_text_wait), ("egg_hatch", s_egg_hatch)]
+=======
+            ("battle_text_wait", s_battle_text_wait), ("run_state", s_run_state)]
+>>>>>>> ffd7e61 (feat(exec): running is the player's choice; the walker is exact whatever the run state)
     plan = [(n, f) for n, f in plan if n in want]
     current = [""]
     if progress is not None:
@@ -213,6 +225,9 @@ def discover(rom_id: str, layout: str | None = None, ask: Ask = input,
     from pipeline.rom.profile import ProfileError, load_profile
     from pipeline.state.reader import read_state
 
+    if only and "run_state" in only:          # it walks the player and taps the run key: never on a real run
+        from pipeline.dev import require_test_run
+        require_test_run(rom_id)
     rom_path = rom_path or find_rom(rom_id)
     info = identify(rom_path)
     c = client or EmuClient()

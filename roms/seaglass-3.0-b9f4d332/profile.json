@@ -1301,6 +1301,13 @@
         "EventScript_FieldPoison at 0x0830faf1 is never loaded by code: OW_POISON_DAMAGE >= GEN_5, no field poison damage"
       ]
     },
+    "run": {
+      "kind": "auto_run_toggle",
+      "key": "R",
+      "evidence": [
+        "developer docs (D-026): auto-run is toggled with R; not yet pressed by a tool (running spec 2026-11-20, live checks)"
+      ]
+    },
     "move_targets": {
       "kind": "expansion",
       "checked": {
