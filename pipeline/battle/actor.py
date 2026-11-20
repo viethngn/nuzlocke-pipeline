@@ -22,6 +22,7 @@ import struct
 from dataclasses import dataclass, field, replace
 
 from pipeline.battle.catch import CatchMixin
+from pipeline.battle.condition_rules import choice_lock
 from pipeline.battle.condition_discovery import WINDOW_AFTER, WINDOW_BEFORE, DiscoveryQueue
 from pipeline.battle.conditions import RESTORE_NOTE, ConditionsTracker, status2_confirmed
 from pipeline.battle.doubles import DoublesMixin
@@ -155,12 +156,15 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._last_page: str | None = None       # the last battle page observed, across calls
         self._trainer = False                    # a battle screen of this battle read BATTLE_TYPE_TRAINER
         self._turn_restored = False              # the log's turn count was taken (once per actor)
+        self._call: Call | None = None           # the call in progress: every turn page it reads is observed
+        self._pp_base: dict = {}                 # side -> (personality, {move: PP}) read at the last action menu
 
     # -- primitives ---------------------------------------------------------------------------
     def _begin(self, goal: dict) -> Call:
         self._check_new_battle()
         self._restore_turn()
-        return Call(goal=goal)
+        self._call = Call(goal=goal)
+        return self._call
 
     def _restore_turn(self) -> None:
         """Once per actor (a server start): a battle already open in the run's log is replayed into the conditions
@@ -202,7 +206,10 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         call.frames += frames
 
     def _screen(self) -> Screen:
-        return read_screen(self.client, self.profile)
+        s = read_screen(self.client, self.profile)
+        if self._call is not None and s.mode == "battle" and not s.double and _turn_text(s):
+            self._observe(self._call, s.text)   # every turn page a call reads, even one it then fails on (D-160)
+        return s
 
     def _double_stop(self, call: Call, scr: Screen) -> dict | None:
         """Stop before any press in a double battle the tools do not play: a wild one, or one beside a partner while
@@ -282,6 +289,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
 
     # -- results ------------------------------------------------------------------------------
     def _res(self, call: Call, status: str, reason: str, summary: dict, hint: str | None = None, **extra) -> dict:
+        self._call = None
         played = status != "failed" or reason == "bridge_error" or call.text_after_move   # text paged: the turn's own hits
         dbl = self._doubles()
         hits = (self.field_hits if dbl else self.hits).take_hits() if played else []   # else they ride on the next call
@@ -290,6 +298,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                "state_summary": summary, "new_events": list(call.events) + ([{"type": "hits", "hits": hits}] if hits else [])}
         if hint:
             out["hint"] = hint
+        if call.lines and hint != self._log(call):
+            out["lines"] = list(call.lines)          # the pages read, when the hint is not them: the log keeps them
         if snap and (snap.get("you") or {}).get("personality") is not None:
             out["active"] = snap["you"]["personality"]   # who is out now (cast: first battle)
         if dbl and played and reason != "bridge_error":
@@ -463,6 +473,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                 hint += "; the party menu is open: battle_turn({'switch': n}) picks a slot"
             return self._res(call, "failed", "not_my_turn", self._basic(None, scr), hint)
         st = self._battle_state()
+        self._pp_mark(st)
         bad = self._check_action(action, st, scr)
         if bad:
             return self._res(call, "failed", bad[0], self._basic(st, scr), bad[1])
@@ -843,6 +854,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             self._turn_open = False
             self.conditions.end_turn()
         st = self._battle_state()
+        self._pp_mark(st)
         return self._res(call, "done", "turn", self._turn_summary(st, scr), self._log(call))
 
     def _observe(self, call: Call, text: str) -> None:
@@ -863,7 +875,12 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             call.events += self.field_hits.feed(raw, self._field_snap())
         else:
             self.hits.turn = self.conditions.turn
-            call.events += self.hits.feed(raw, self._hit_snap())
+            snap = self._hit_snap()
+            evs = self.hits.feed(raw, snap)
+            for ev in evs:
+                if ev["type"] in ("ko", "faint") and "cause" in ev["hit"]["unknown"]:
+                    self._name_unread_move(ev, snap or {})
+            call.events += evs
         call.lines.append(raw)
         self._battle_lines.append(raw)
         t = raw.lower()
@@ -876,6 +893,43 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             mon, learned = m.group(1).strip(), m.group(2).strip()
             forgot, why = self._forgot(mon, learned, ctx)
             call.events.append({"type": "move_learned", "mon": mon, "learned": learned, "forgot": forgot, "reason": why})
+
+    def _pp_mark(self, st) -> None:
+        """Both battlers' PP at the action menu, the baseline `_name_unread_move` compares with."""
+        self._pp_base = {} if st is None else {
+            k: (m.personality, {mv["name"]: mv["pp"] for mv in m.moves}) for k, m in (("you", st.player), ("foe", st.foe))}
+
+    def _name_unread_move(self, ev: dict, snap: dict) -> None:
+        """A KO (or faint) whose move text was never read: the other side's move from the best evidence left, said in
+        `move_source`: "pp" (the one move whose PP went down since the action menu: RAM, exact), "lock" (Encore or a
+        Choice lock: the only move it could use), "text" (its last move the text named); else unknown: ["move"]."""
+        hit, side = ev["hit"], {"ko": "foe", "faint": "you"}[ev["type"]]
+        att = "you" if side == "foe" else "foe"
+        try:
+            st = read_battle(self.client, self.profile, self.tables, was_in_battle=True)
+        except Exception:  # noqa: BLE001 - no RAM: the lock and the text are still evidence
+            st = None
+        mon = (st.player if att == "you" else st.foe) if st is not None else None
+        move = source = None
+        base = self._pp_base.get(att)
+        if mon is not None and base and base[0] == mon.personality:
+            dropped = [mv["name"] for mv in mon.moves if mv["pp"] < base[1].get(mv["name"], mv["pp"])]
+            if len(dropped) == 1:
+                move, source = dropped[0], "pp"
+        if move is None:
+            enc = self.conditions.vol[att].get("encore")
+            lock = (enc.move if enc else None) or (choice_lock(mon, self.conditions, att) if mon else None)
+            move, source = (lock, "lock") if lock else (self.conditions.last_move[att], "text")
+        if not move:
+            hit["unknown"] = [*hit["unknown"], "move"]
+            return
+        if mon is not None:              # the text trackers keep names lower-cased: the ROM's spelling
+            move = next((mv["name"] for mv in mon.moves if mv["name"].casefold() == move.casefold()), move)
+        who = snap.get(att) or {}
+        hit.update(side=att, attacker=who.get("nickname") or who.get("species"), move=move, source="move",
+                   move_source=source, unknown=[k for k in hit["unknown"] if k not in ("cause", "side")])
+        ev["attacker"] = snap.get(att)
+        ev["unknown"] = [k for k in ev["unknown"] if k != "attacker"] + (["attacker"] if not snap.get(att) else [])
 
     def _forgot(self, mon: str, learned: str, ctx: dict | None) -> tuple[str | None, str]:
         """(the move this learn replaced, reason) from evidence, whoever pressed the buttons: the learner's moves at
