@@ -442,3 +442,11 @@ Fixed: 96, 97, 98 (needs discovery), 99, 100, 102, 104, 105, 107, 108, the KO wi
 103 was not a fault. 95 only narrowed (diagnostics added). Running: reworked, held on its branch until checked live.
 Owed on a test run: running checks (spec), `party_order` in a Pokémon Center, `nuz discover --only learn_move`,
 `--only run_state`, `--only egg_hatch`, an Encore turn.
+
+### Live checks on `run-live-checks` (a copy of tides-04's state), 2026-11-20 (D-167)
+110. `[bug]` A TM could not be used through `use_item` ("item menu: 0 candidate action lists for 4 entries"): fixed,
+     confirmed live up to the learn question.
+111. `[bug]` `use_item` reports the learn-move prompt while the screen is still one text page before the YES/NO box;
+     the `learn_move` discovery pressed A on that page as if it were Yes. Being fixed with the cursor redesign.
+112. `[rough]` The `run_state` discovery cannot single out the auto-run flag by itself (found by hand: sb2 + 0xF2C bit 0).
+Item 95 fixed and confirmed live. Running merged after its live checks.
