@@ -268,7 +268,8 @@ def build_parser() -> argparse.ArgumentParser:
                                        "world graph, places and reach from the ROM into roms/<id>/extracted/")
     p.add_argument("rom_id")
     p.add_argument("--only", nargs="+", default=None, metavar="NAME",
-                   help="steps to run, plus the steps they need (an unknown name lists the choices)")
+                   help="steps to run, plus every step built from their output and the steps they need "
+                        "(an unknown name lists the choices)")
     p.set_defaults(func=cmd_extract)
 
     p = sub.add_parser("sprites", help="export Pokemon, trainer and item sprites as PNGs "

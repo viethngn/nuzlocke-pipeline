@@ -1,7 +1,7 @@
 """`nuz extract`: decode game data from the ROM into roms/<id>/extracted/.
 
-Each step registers in STEPS with the steps it depends on; `--only X` runs X's
-dependencies first. Undecodable things go to `Report.undecoded`, never guessed.
+Each step registers in STEPS with the steps whose output it reads; `--only X` runs X's
+dependencies first and every step downstream of X after it. Undecodable things go to `Report.undecoded`, never guessed.
 """
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ class ExtractCtx:
 @dataclass
 class Step:
     fn: Callable[[ExtractCtx], None]
-    deps: list[str] = field(default_factory=list)
+    deps: list[str] = field(default_factory=list)     # steps whose output this step reads (plan() walks both ways)
     writes: list[str] = field(default_factory=list)   # extracted/*.json files besides <step name>.json
 
 
@@ -66,7 +66,7 @@ STEPS["trainers"] = Step(_step_trainers, deps=["maps"])
 from pipeline.rom.extract.encounters import step_encounters  # noqa: E402
 STEPS["encounters"] = Step(step_encounters, deps=["maps"])
 from pipeline.rom.extract.scan import step_scripts  # noqa: E402
-STEPS["scripts"] = Step(step_scripts, deps=["maps", "trainers"], writes=["script_events"])
+STEPS["scripts"] = Step(step_scripts, deps=["maps", "trainers"], writes=["script_events", "trainers"])
 from pipeline.rom.extract.story import step_story  # noqa: E402
 STEPS["story"] = Step(step_story, deps=["maps", "trainers", "encounters", "scripts"], writes=["areas", "bosses"])
 
@@ -96,21 +96,30 @@ def step_writing(output: str) -> str | None:
     return output if output in STEPS else next((n for n, s in STEPS.items() if output in s.writes), None)
 
 
+def _outputs(name: str) -> set[str]:
+    return {name, *STEPS[name].writes}
+
+
 def plan(only: list[str] | None) -> list[str]:
-    """Steps to run, in ORDER, including the dependencies of the ones asked for."""
+    """Steps to run, in ORDER: the ones asked for and every step reading their output (its file would go
+    stale), then the inputs of those, and every step sharing a file with one that runs (trainers.json gets
+    its maps from scripts, areas.json its reach fields from reach: a lone rewrite would drop them)."""
     known = [n for n in ORDER if n in STEPS] + [n for n in STEPS if n not in ORDER]
-    wanted = set(known if not only else only)
-    for _ in range(2):  # second pass: walk the deps of reach and scripts, added below
-        stack = list(wanted)
-        while stack:
-            for d in STEPS[stack.pop()].deps:
-                if d not in wanted:
-                    wanted.add(d)
-                    stack.append(d)
-        if "story" in wanted and "reach" in STEPS:  # story rewrites areas.json, so reach re-adds its fields
-            wanted.add("reach")
-        if "trainers" in wanted and "scripts" in STEPS:  # trainers writes empty maps; scripts fills them
-            wanted.add("scripts")
+    if not only:
+        return known
+    wanted = set(only)
+    grew = True
+    while grew:  # downstream: a re-run step's readers re-run too
+        more = {n for n, s in STEPS.items() if wanted & set(s.deps)} - wanted
+        wanted |= more
+        grew = bool(more)
+    grew = True
+    while grew:  # inputs and co-writers only re-make what they made before (same ROM), so not their readers
+        more = {d for n in wanted for d in STEPS[n].deps}
+        more |= {m for n in wanted for m in STEPS if _outputs(m) & _outputs(n)}
+        more -= wanted
+        wanted |= more
+        grew = bool(more)
     return [n for n in known if n in wanted]
 
 
@@ -175,4 +184,4 @@ STEPS["world_graph"] = Step(step_world_graph, deps=["maps"])
 from pipeline.rom.extract.places import step_places  # noqa: E402
 STEPS["places"] = Step(step_places, deps=["maps", "scripts"])
 from pipeline.rom.extract.reach import step_reach  # noqa: E402
-STEPS["reach"] = Step(step_reach, deps=["world_graph", "story"])
+STEPS["reach"] = Step(step_reach, deps=["world_graph", "story"], writes=["areas"])

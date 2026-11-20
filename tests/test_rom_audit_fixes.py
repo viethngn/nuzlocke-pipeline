@@ -108,7 +108,67 @@ def test_extract_story_always_runs_reach():
 def test_extract_trainers_always_runs_scripts():
     import pipeline.rom.extract as ex
     p = ex.plan(["trainers"])  # trainers.json is written with empty maps; only scripts fills them
-    assert p == ["maps", "trainers", "scripts"]
+    assert p.index("trainers") < p.index("scripts")
+
+
+def test_extract_rerunning_trainers_or_encounters_rebuilds_story():
+    import pipeline.rom.extract as ex
+    assert "story" in ex.plan(["trainers"]) and "story" in ex.plan(["encounters"])
+    assert "story" in ex.plan(["scripts"])
+
+
+def test_extract_plan_reruns_every_step_reading_a_rerun_output():
+    import pipeline.rom.extract as ex
+    for name in ex.STEPS:
+        p = ex.plan([name])
+        for other, s in ex.STEPS.items():
+            if name in s.deps:
+                assert other in p, (name, other)
+                assert p.index(name) < p.index(other), (name, other)
+
+
+def test_extract_step_deps_cover_the_outputs_their_code_reads():
+    import inspect
+    import re
+    import importlib
+    import sys
+    import pipeline.rom.extract as ex
+
+    def closure(n, seen=None):
+        seen = seen if seen is not None else set()
+        for d in ex.STEPS[n].deps:
+            if d not in seen:
+                seen.add(d)
+                closure(d, seen)
+        return seen
+
+    pat = re.compile(r'ctx\.data(?:\[|\.get\()\s*"(\w+)"|"(\w+)\.json"')
+    for name, s in ex.STEPS.items():
+        mod = sys.modules[s.fn.__module__]
+        if mod is ex:  # maps and trainers live in the package: maps reads nothing, trainers.py is below
+            mod = importlib.import_module("pipeline.rom.extract.trainers") if name == "trainers" else None
+        if mod is None:
+            continue
+        for m in pat.finditer(inspect.getsource(mod)):
+            key = m.group(1) or m.group(2)
+            producer = ex.step_writing(key)
+            if key.startswith("_") or producer is None:
+                continue
+            assert producer == name or producer in closure(name), (name, key, producer)
+        # every file the step's code writes is declared, so plan() sees shared files (trainers.json, areas.json)
+        for w in re.findall(r'write_json\(ctx\.rom_id,\s*"(\w+)"', inspect.getsource(mod)):
+            assert w in {name, *s.writes}, (name, w)
+
+
+def test_extract_plan_runs_every_writer_of_a_shared_file_together():
+    import pipeline.rom.extract as ex
+    for name in ex.STEPS:
+        p = ex.plan([name])
+        for n in p:
+            for other, s in ex.STEPS.items():
+                if {n, *ex.STEPS[n].writes} & {other, *s.writes}:
+                    assert other in p, (name, n, other)
+    assert ex.plan(["items"])[-1] == "reach"
 
 
 def test_save_is_atomic_and_corrupt_profile_is_a_clear_error(tmp_path, monkeypatch):
