@@ -389,3 +389,39 @@ Seen working live for the first time on a real run: orders with targets; hits by
 ### After tides-04 stretch 3: fixed on `live-fixes`, waiting for a reconnect (D-158)
 Fixed: 83, 84, 86, 88, 89, 90, 91, 92, 93, and 85 (D-159). Still open: 87 and 94 (not seen live).
 None of the fixes has been seen live yet; the Roxanne stretch is the first chance.
+
+## Run tides-04, stretch 4 (Opus player, server on `live-fixes` be5d2e5), 2026-11-20
+Result: **Roxanne beaten, Stone Badge, nobody died.** Cap now 19. Healed and saved in the Rustboro Center. Team:
+Bowline (Mudkip 15), Barnacle (Shroomish 14), Driftwood (Zigzagoon 12), Whirlpool (Poliwag 14), Buoybell (Chingling 11),
+Harpoon (Nidoran♂ 13, caught on Route 116). `check-log`: 1 gap (e001025, a ko that names no move). The player used
+`press_buttons` five times, for menu cursors and text only. During the stretch a whole-repo audit ran (20 findings,
+reported to the user); the player was warned mid-stretch about grind's unguarded lead and the 3-hit multi-hit numbers.
+
+95. `[bug]` `grind` and `party_order` fail with menu_desync inside the Rustboro Pokémon Center ("open the slot's
+    submenu: pressed A 1x and the expected state never showed"); the same `party_order` call works outside and in the gym.
+96. `[bug]` An Encore-locked lead: `grind` and then `battle_turn {"move":1}` say "the move menu did not open after A on
+    FIGHT; nothing further was pressed", but the game used the locked move and a turn passed. The hint is false.
+    (Known limit: Encore is not read from RAM.)
+97. `[rough]` `grind` result: every member shows `skipped.exp_share: "lead_at_cap"` with a Lv 12 lead; one run said
+    `restored.exp_share: false` while `exp_share.on` was true; one run left the Exp. Share off and the party order
+    changed. 7 battles on Lv 5 wilds gave one level: slower than hand-fought battles with the Exp. Share on.
+98. `[bug]` `learn_move` with a slot failed 4 of 4: slot 0 gives forget_refused ("an HM move?" for Absorb, Tackle);
+    slots 1, 2 give menu_desync ("forget cursor is 0, expected 1 after Down"). The screen cursor had moved in one case
+    while RAM read 0. Each `move_learned` event then says `forgot: null, reason: "free slot"`: wrong in the log.
+99. `[bug]` A trainer's after-battle line ("I'm in shock--I lost?") read as `prompt_kind: yes_no`; `battle_turn advance`
+    and `advance_dialog` refuse or loop; needed `press_buttons` A.
+100. `[bug, preview]` Sturdy ignored: Water Gun on a full-HP Geodude shows "guaranteed OHKO"; it lived at 1 HP twice.
+101. `[bug, preview]` Damage against Roxanne's Lileep overstated by 30 to 40% (Double Kick predicted 16-20, dealt 12;
+    Confusion predicted 7-9, dealt 5). Other rows in the same fight matched. Cause unknown (its stats, an item, a
+    Seaglass change?). Overstating our damage is the unsafe direction for planning a KO.
+102. `[bug]` `battle_turn` item `target` is 0-based and the docstring does not say so: `target: 5` healed slot 6.
+    `use_item` is 1-based. Cost a Potion and a turn with a Pokémon at 7 HP.
+103. `[rough, preview]` Ingrain's heal in `end_of_turn` often did not happen.
+104. `[bug, preview]` Leech Seed shown as "works" against a Grass type.
+105. `[bug, preview]` Fake Out not flagged on turn 1 (order "you first", act 1.0); ours flinched.
+106. `[rough]` The cap warning said "up to 61 exp" for a KO that gave 12.
+107. `[rough]` The watchdog's `goals_since_progress` climbed to 38 through won battles and a catch.
+108. `[rough]` `travel_to` knows no building names ("Rustboro City Gym": bad_target); `[11, 3]` works but the result
+    says `map_name: "Rustboro City"` inside the gym.
+109. `[rough]` Two trainers (Johnson, Clark) stood so that walking between them starts a two-trainer battle; the player
+    went round and fought each alone. The wall worked as designed.
