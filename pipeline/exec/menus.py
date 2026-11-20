@@ -19,7 +19,7 @@ from pipeline.battle.screen import flat
 from pipeline.emu.client import BridgeError, BridgeTimeout, EmuClient, KeyPress
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.profile import Profile
-from pipeline.world.rom_image import RomImage
+from pipeline.world.rom_image import ROM_BASE, RomImage
 
 TAP_HOLD, TAP_RELEASE = 4, 20
 POLLS = 8
@@ -77,7 +77,7 @@ class MenuDriver:
         self.presses = 0
         self._rom_data = None
         self._use_bases = None
-        self._ctx_hits: dict = {}         # item-menu entry count -> (buffer addr, ROM table base, texts, result)
+        self._ctx_at: tuple | None = None  # (EWRAM address of the bag's context-menu fields, ROM action table base)
 
     # -- profile ---------------------------------------------------------------------------
     def check(self) -> None:
@@ -335,44 +335,111 @@ class MenuDriver:
                     "then close it by hand.")
 
     # -- bag context menu ------------------------------------------------------------------
+    def _ctx_text(self, base: int, k: int) -> str | None:
+        """entry_text, plus "" for ACTION_DUMMY ({gText_EmptyString2, NULL}): the blank cell of a 2 x 2 item menu."""
+        from pipeline.rom.discover.field_menus import entry_text
+        t = entry_text(self._rom_data, base, k)
+        o = base - ROM_BASE + k * ENTRY_SIZE
+        if t is None and 0 <= o <= len(self._rom_data) - ENTRY_SIZE:
+            tp, fp = struct.unpack_from("<II", self._rom_data, o)
+            if fp == 0 and ROM_BASE <= tp < ROM_BASE + len(self._rom_data) and self._rom_data[tp - ROM_BASE] == 0xFF:
+                return ""
+        return t
+
+    def _ctx_readings(self, a: int, raw: bytes, n: int, bases) -> list[tuple[int, list[str]]]:
+        """(table base, texts) for the BagMenu fields at EWRAM ``a`` (``raw``: its 9 bytes): ``const u8
+        *contextMenuItemsPtr; u8 contextMenuItemsBuffer[4]; u8 contextMenuNumItems`` (item_menu.c OpenContextMenu).
+        The pointer is that buffer (Items, Key Items: copied and patched there) or a const ROM list the code names by a
+        literal (TM/HM, Poké Balls, Berries). Every list ends with CANCEL; a blank cell reads "" and its other texts
+        are distinct."""
+        from pipeline.rom.discover.field_menus import MAX_INDEX, _literal_refs
+        ptr = struct.unpack_from("<I", raw)[0]
+        data = self._rom_data
+        if raw[8] != n:
+            return []
+        if ptr == a + 4 and n <= 4:
+            ids = raw[4:4 + n]
+        elif ROM_BASE <= ptr < ROM_BASE + len(data) - n:
+            ids = data[ptr - ROM_BASE:ptr - ROM_BASE + n]
+        else:
+            return []
+        if max(ids) >= MAX_INDEX or len(set(ids)) != n:
+            return []
+        out = []
+        for base in bases:
+            texts = [self._ctx_text(base, k) for k in ids]
+            named = [t for t in texts if t]
+            if None not in texts and texts[-1] == "CANCEL" and len(set(named)) == len(named):
+                out.append((base, texts))
+        if out and ptr != a + 4 and not _literal_refs(data, ptr):
+            return []
+        return out
+
     def context_entries(self) -> list[str]:
-        """Texts of the open bag item menu (USE / GIVE / TOSS / CANCEL ...): the u8 action-id buffer that is followed
-        by its own count, indexing the ROM item-menu action table (found through the pointer to "USE")."""
+        """Texts of the open bag item menu, in grid order ("" for a blank cell): e.g. Items [USE, GIVE, TOSS, CANCEL],
+        TM/HM [USE, GIVE, "", CANCEL], read through the bag's own pointer to its action ids (found once by a scan of
+        EWRAM, then re-read at that address)."""
         from pipeline.rom.discover.core import snapshot
-        from pipeline.rom.discover.field_menus import entry_text, find_action_lists, referenced_table_bases
+        from pipeline.rom.discover.field_menus import referenced_table_bases
         sn = self._snap()
         n = sn.menu["max"] - sn.menu["min"] + 1
-        if not sn.window_open or not 2 <= n <= 8:
+        if not sn.window_open or not 1 <= n <= 8:
             raise MenuError("menu_desync", f"no item menu is open (sMenu count {n})", self.screen())
         if self._rom_data is None:
-            from pipeline.world.rom_image import ROM_BASE
             self._rom_data = self.rom.bytes_at(ROM_BASE, len(self.rom))
         if self._use_bases is None:
             self._use_bases = referenced_table_bases(self._rom_data, "USE")       # ROM-side: fixed for the session
-        hit = self._ctx_hits.get(n)
-        if hit is not None:            # the buffer seen last time, re-read and re-decoded: unchanged -> same menu
-            addr, base, texts, out = hit
-            raw = self.c.read(addr, n + 1)
-            if raw[n] == n and [entry_text(self._rom_data, base, k) for k in raw[:n]] == texts:
-                return out
-        ew = snapshot(self.c, ((0x02000000, 0x40000),))[0x02000000]
-        kw = {"count_after": True, "bases": self._use_bases}
-        found = find_action_lists(ew, self._rom_data, n, ("USE", "CANCEL"), last="CANCEL", **kw)
-        loose = find_action_lists(ew, self._rom_data, n, ("USE", "CANCEL"), **kw) if n == 4 else []
-        if len(loose) > 1 and all(f[2][0] == "USE" for f in loose) and len(found) <= 1 and (not found or found[0][2].count("USE") > 1):
-            found = loose                                  # the 2 x 2 TM / Key Items menus: ambiguous readings, see below
-        if not found:      # the Key Items menu is a 2 x 2 grid (USE, REGISTER / CANCEL, blank): CANCEL is not last there
-            found = find_action_lists(ew, self._rom_data, n, ("USE", "CANCEL"), **kw)
-        if len(found) > 1 and all(f[2][0] == "USE" for f in found):
-            # several ROM tables read the same ids differently (the TM menu): every reading agrees that entry 0 is USE,
-            # which is all the callers press (the cursor starts there); the other entries are not claimed
-            out = ["USE"] + [f"?{i}" for i in range(1, n)]
-        elif len(found) != 1:
-            raise MenuError("menu_desync", f"item menu: {len(found)} candidate action lists for {n} entries", self.screen())
-        else:
-            out = found[0][2]
-        self._ctx_hits[n] = (found[0][0], found[0][1], found[0][2], out)
-        return out
+        if self._ctx_at is not None:      # the fields seen last time, re-read: still a valid list -> this menu
+            a, base = self._ctx_at
+            got = self._ctx_readings(a, self.c.read(a, 9), n, [base])
+            if got:
+                return got[0][1]
+        ew = snapshot(self.c, ((EWRAM_LO, 0x40000),))[EWRAM_LO]
+        found = [(EWRAM_LO + i, base, texts) for i in range(0, len(ew) - 9, 4) if ew[i + 8] == n
+                 for base, texts in self._ctx_readings(EWRAM_LO + i, ew[i:i + 9], n, self._use_bases)]
+        if len({tuple(t) for _, _, t in found}) != 1:
+            f = self.facts()
+            f["candidates"] = [t for _, _, t in found]
+            raise MenuError("menu_desync", f"item menu: {len(found)} candidate action lists for {n} entries "
+                            f"{f['candidates']}; read {f['screen']} (sMenu {f['sMenu']}, window open={f['window_open']} "
+                            f"height={f['window_height']})", f["screen"], f)
+        self._ctx_at = found[0][:2]
+        return found[0][2]
+
+    def ctx_select(self, want: str, what: str) -> int:
+        """Cursor of the open item menu onto its one entry reading ``want``, moved as the game moves it (item_menu.c
+        Task_ItemContext_MultipleRows: a 2-column grid, Up/Down by a row, Left/Right within a row, never into a blank
+        cell; a 1-2 entry menu is one column), every press read back from sMenu.cursor. Returns the entry's index;
+        the caller presses A."""
+        texts = self.context_entries()
+        if not want or texts.count(want) != 1:
+            raise MenuError("entry_not_found", f"{what}: the item menu has {texts}: no single {want!r} entry; nothing chosen")
+        n, target = len(texts), texts.index(want)
+
+        def steps(p):
+            if n <= 2:
+                return {"Up": p - 1, "Down": p + 1}
+            return {"Up": p - 2, "Down": p + 2 if p < n - 2 else -1,
+                    "Left": p - 1 if p & 1 else -1, "Right": p + 1 if not p & 1 else -1}
+        cur = self.sel_cursor()
+        prev, queue = {cur: None}, [cur]
+        for p in queue:                                   # breadth-first over the cells the game lets the cursor enter
+            for key, q in steps(p).items():
+                if 0 <= q < n and texts[q] and q not in prev:
+                    prev[q] = (p, key)
+                    queue.append(q)
+        if target not in prev:
+            raise MenuError("menu_desync", f"{what}: {want} cannot be reached from cursor {cur} in {texts}", self.screen())
+        path, q = [], target
+        while prev[q] is not None:
+            p, key = prev[q]
+            path.append((key, q))
+            q = p
+        for key, q in reversed(path):
+            self.press_expect(key, lambda q=q: self.sel_cursor() == q, f"{what}: {key} to {texts[q] or 'a blank cell'}")
+        if self.sel_cursor() != target or self.context_entries()[target] != want:
+            raise MenuError("menu_desync", f"{what}: the cursor is not on {want}", self.screen())
+        return target
 
     # -- bag -------------------------------------------------------------------------------
     def bag_pos(self, pocket: int) -> tuple[int, int, int]:

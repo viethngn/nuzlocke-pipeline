@@ -18,6 +18,9 @@ class EsGame(tu.UseGame):
         super().__init__(bag={0: [ES]}, **kw)
         self.es_on, self.sticks, self.uses = on, sticks, 0
 
+    def ctx_pocket(self):
+        return "Key Items"                  # its menu: USE REGISTER / (blank) CANCEL, in the bag's buffer
+
     def on_ctx(self, k):
         if k == "A" and self.cur == 0 and self.item == ES:
             self.msg = f"The Exp. Share has been turned {'off' if self.es_on else 'on'}."

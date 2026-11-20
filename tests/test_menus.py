@@ -530,8 +530,8 @@ def test_holdable_info_values():
 
 
 def test_item_menu_entries_are_cached_and_re_verified_cheaply():
-    """context_entries scans 256 KB of EWRAM once; the next open re-reads only that buffer (same ids and texts -> same
-    menu). A changed buffer (another item's menu) is scanned again."""
+    """context_entries scans 256 KB of EWRAM once for the bag's {list pointer, buffer, count} fields; the next open
+    re-reads only those 9 bytes, so another item's list in that buffer is read without a scan."""
     rom, pos = bytearray(0x4000), 0x1000
     for i, t in enumerate(("USE", "TOSS", "GIVE", "CANCEL")):
         raw = encode_text(t)
@@ -544,6 +544,7 @@ def test_item_menu_entries_are_cached_and_re_verified_cheaply():
     g.screen = "bag"
     g.sync()
     buf = EW + 0x5000
+    struct.pack_into("<I", g.ew, buf - 4 - EW, buf)                # contextMenuItemsPtr -> its own buffer
     g.ew[buf - EW:buf - EW + 5] = bytes((0, 2, 1, 3, 4))           # USE GIVE TOSS CANCEL, then its count
     g.ew[GWIN - EW + 12 * 3] = 0
     g.ew[SMENU - EW + 2:SMENU - EW + 6] = bytes((0, 0, 3, 3))
@@ -554,7 +555,11 @@ def test_item_menu_entries_are_cached_and_re_verified_cheaply():
     assert d.context_entries() == ["USE", "GIVE", "TOSS", "CANCEL"] and len(scans) == 1
     assert d.context_entries() == ["USE", "GIVE", "TOSS", "CANCEL"] and len(scans) == 1
     g.ew[buf - EW:buf - EW + 4] = bytes((2, 0, 1, 3))
-    assert d.context_entries() == ["GIVE", "USE", "TOSS", "CANCEL"] and len(scans) == 2
+    assert d.context_entries() == ["GIVE", "USE", "TOSS", "CANCEL"] and len(scans) == 1
+    g.ew[buf - EW + 4] = 2                                         # the fields no longer hold a 4-entry list: scan
+    with pytest.raises(MenuError):
+        d.context_entries()
+    assert len(scans) == 2
 
 
 def test_bag_to_reaches_an_item_late_in_a_full_pocket():
