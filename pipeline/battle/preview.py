@@ -222,6 +222,19 @@ def hidden_power_type(ivs: dict) -> str:
     return TYPE_NAMES[t + 1 if t >= 10 else t]      # skips TYPE_MYSTERY (10)
 
 
+UNVERIFIED_MOVES = "move data not verified on this ROM (`nuz extract --only battle_facts`): damage unknown"
+
+
+def move_fields_verified(tables) -> bool:
+    """The profile says the MoveInfo power/type/category/PP/priority offsets passed their anchor check (battle_facts).
+    shortcut: tables with no profile (test fakes, never RomTables) count as verified; give them a profile if one
+    ever reads a ROM."""
+    prof = getattr(tables, "profile", None)
+    if prof is None:
+        return True
+    return ((getattr(prof, "mechanics", None) or {}).get("move_fields") or {}).get("kind") == "verified"
+
+
 def to_calc_move(move: dict, known_moves=None, *, mon=None, foe: bool = False) -> dict:
     """MoveSpec: calc name plus ROM overrides (base power when the ROM has one, type, category).
     Unknown to calc -> Tackle with the overrides and fallback true. `mon` is the user (friendship, IVs);
@@ -424,6 +437,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     ability_specs(specs, mons, allies, cond, tables)
 
     rows: dict[str, list[dict]] = {"you": [], "foe": []}
+    fields_ok = move_fields_verified(tables)
     for side in ("you", "foe"):
         cfield = calc_field(state.field, side, cond, mons, allies)
         sp = gendered(specs, side)
@@ -439,7 +453,9 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                 to_calc_move(mv, mon=mons[side], foe=side == "foe")
             if cm and "note" in cm:
                 row["note"] = cm.pop("note")
-            if cm is None:
+            if not fields_ok:      # power/type/category may be garbage: no numbers, not even "status"
+                row.update(damage="unknown", note=UNVERIFIED_MOVES)
+            elif cm is None:
                 row["status"] = True
             elif cm.pop("unknown", False):
                 b = damage_bound(mv, mons[side], mons[other[side]])

@@ -1327,6 +1327,13 @@
         "Helping Hand (move 270) target 128, expected 128",
         "Haze (move 114) target 272, expected 272"
       ]
+    },
+    "move_fields": {
+      "kind": "verified",
+      "comment": "added by hand (2026-11-20), not by an extract run: the emulator was live. Evidence: tests/test_tables.py::test_seaglass_tables_anchor and test_seaglass_move_extras pass on this ROM, the live runs so far used these values, and battle_facts.find_move_fields read all 12 MOVE_FIELD_ANCHORS as expected from the ROM file (read-only). The next `nuz extract --only battle_facts` replaces this entry.",
+      "evidence": [
+        "12 of 12 anchor moves match (read-only check of the ROM file, 2026-11-20)"
+      ]
     }
   },
   "symbols": {

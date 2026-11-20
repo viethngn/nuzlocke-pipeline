@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pipeline.battle.seats import MOVE_TARGET
+from pipeline.rom.extract.output import AnchorCheckFailed
 
 _T = MOVE_TARGET
 # Anchor moves and their `.target` in expansion 1.9.3 src/data/moves_info.h.
@@ -37,10 +38,48 @@ def find_move_target_bits(tables) -> dict:
     return {"kind": kind, "checked": checked, "evidence": evidence}
 
 
+# Anchor moves for the MoveInfo field offsets (tables.MOVE_*): (power, type id, category, pp, priority), the same in
+# every Gen 6+ mainline game and read so in Seaglass. A hack may rebalance one or two, so a majority must match.
+MOVE_FIELD_ANCHORS = {
+    "Pound": (40, 1, 0, 35, 0), "Ember": (40, 11, 1, 25, 0), "Thunderbolt": (90, 14, 1, 15, 0),
+    "Quick Attack": (40, 1, 0, 30, 1), "Water Gun": (40, 12, 1, 25, 0), "Surf": (90, 12, 1, 15, 0),
+    "Flamethrower": (90, 11, 1, 15, 0), "Ice Beam": (90, 16, 1, 10, 0), "Earthquake": (100, 5, 0, 10, 0),
+    "Psychic": (90, 15, 1, 10, 0), "Extreme Speed": (80, 1, 0, 5, 2), "Swords Dance": (0, 1, 2, 20, 0),
+}
+
+
+def find_move_fields(tables) -> dict:
+    """``profile.mechanics["move_fields"]``: kind verified when more than half of MOVE_FIELD_ANCHORS are in the move
+    table and decode to their known power, type, category, PP and priority, else unknown (the calc must not use them)."""
+    checked, evidence, bad = {}, [], []
+    for name, want in MOVE_FIELD_ANCHORS.items():
+        mid = tables.move_id(name)
+        if mid is None:
+            evidence.append(f"{name}: not in the move table")
+            continue
+        m = tables.move(mid)
+        got = (m.power, m.type, m.category, m.pp, m.priority)
+        checked[name] = list(got)
+        if got != want:
+            bad.append(name)
+            evidence.append(f"{name} (move {mid}) power/type/category/pp/priority {got}, expected {want}")
+    good = len(checked) - len(bad)
+    evidence.append(f"{good} of {len(MOVE_FIELD_ANCHORS)} anchor moves match (need more than half)")
+    kind = "verified" if good * 2 > len(MOVE_FIELD_ANCHORS) else "unknown"
+    return {"kind": kind, "checked": checked, "evidence": evidence}
+
+
 def step_battle_facts(ctx) -> None:
     from pipeline.rom.profile import save_profile
 
     ctx.profile.mechanics["move_targets"] = mt = find_move_target_bits(ctx.tables)
+    ctx.profile.mechanics["move_fields"] = mf = find_move_fields(ctx.tables)
     ctx.report.check("MOVE_TARGET bits match expansion 1.9.3 (anchor moves)", mt["kind"] == "expansion",
                      "; ".join(mt["evidence"]))
-    save_profile(ctx.profile)
+    ctx.report.check("MoveInfo power/type/category/pp/priority offsets (anchor moves)", mf["kind"] == "verified",
+                     "; ".join(mf["evidence"]))
+    save_profile(ctx.profile)       # the unknown marks are kept: the preview then refuses ROM move data
+    if mt["kind"] != "expansion" or mf["kind"] != "verified":
+        msg = "battle_facts: an anchor check on the ROM's move table failed (see the checks above)"
+        ctx.report.note(msg)
+        raise AnchorCheckFailed(msg)
