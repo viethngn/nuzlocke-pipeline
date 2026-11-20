@@ -148,11 +148,34 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             calc.close()
 
     def _state(self) -> GameState:
-        return self._read(self.client, self.profile)
+        s = self._read(self.client, self.profile)
+        self.note_text(s)
+        return s
 
     def _run_facts(self) -> dict:
-        """Profile `mechanics.run`: {kind: hold_b | auto_run_toggle | none, key}, what running this ROM has."""
+        """Profile `mechanics.run`: {kind: hold_b | auto_run_toggle | none, key, messages: {on, off}}, what running
+        this ROM has (messages: the text the toggle key shows, e.g. Seaglass "Auto Run Enabled.")."""
         return (getattr(self.profile, "mechanics", None) or {}).get("run") or {}
+
+    def run_message(self, text) -> bool | None:
+        """True / False when `text` is this ROM's auto-run on / off message, else None."""
+        msgs = self._run_facts().get("messages") or {}
+        t = " ".join(str(text or "").split())
+        for on, key in ((True, "on"), (False, "off")):
+            m = " ".join(str(msgs.get(key) or "").split())
+            if m and m in t:
+                return on
+        return None
+
+    def note_text(self, s) -> None:
+        """Every state read: the toggle's own message on screen sets the tracked run state (this process's memory:
+        a server restart forgets it until the next message, RAM or timed step)."""
+        text = getattr(s, "text", None)
+        got = self.run_message(text) if text else None
+        if got is not None:
+            self.run_seen = {"on": got, "by": "message",
+                             "source": f"the game's message {' '.join(text.split())!r} when the toggle key was last "
+                                       "pressed (kept in this server's memory: a restart forgets it)"}
 
     def _press(self, direction: str) -> None:
         """One walking press, then wait for what it began to land (`_land`)."""
@@ -181,10 +204,10 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
     def _observe_step(self, s: GameState) -> None:
         """A one-tile step on foot was timed: note whether it ran, for running() when RAM has no run state."""
         f = self._step_frames
-        if f is None:
-            return
+        if f is None or (self.run_seen or {}).get("by") == "message":
+            return                             # the toggle's own message beats a step on a tile where running is refused
         ran = f <= RUN_FRAMES_MAX
-        self.run_seen = {"on": ran, "source": (
+        self.run_seen = {"on": ran, "by": "timing", "source": (
             f"the last walked step, to ({s.x},{s.y}) on map {s.map_group}.{s.map_num}, landed {f} frames after its "
             "press: " + ("it ran" if ran else "it walked (running off, or not allowed on that tile or map)"))}
 
@@ -209,16 +232,19 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             v = self.client.read(sym.addr, 1)[0]
             return {**out, "on": (v & lay["mask"]) == lay["on"],
                     "source": f"RAM {sym.addr:#x} & {lay['mask']:#x} (nuz discover --only run_state)"}
+        if self.run_seen is None:
+            self._state()                      # its message may be on screen now (note_text)
         if self.run_seen is not None:
-            return {**out, **self.run_seen}
+            return {**out, **{k: v for k, v in self.run_seen.items() if k != "by"}}
         return {**out, "on": None, "source": "unknown: no RAM address for it (`nuz discover --only run_state`, test runs "
-                                             f"only) and no walked step timed since the server started or {key} "
-                                             "was pressed"}
+                                             f"only), and this server process has seen no {key} message and timed no "
+                                             "step (the step timing needs layouts.PlayerAvatar.tile_transition_off "
+                                             "from the same discovery; a server restart forgets what was seen)"}
 
     def set_running(self, on: bool) -> dict:
-        """hold_b: remember the choice (nothing pressed). auto_run_toggle: tap the key once when the state is known
-        and differs, then read it back from RAM, or (state known only from a step's timing) expect it until the next
-        walked step confirms it."""
+        """hold_b: remember the choice (nothing pressed). auto_run_toggle with messages (Seaglass): tap the key, read
+        its message as the proof, close it with A; tap again once if it gave the other state. Without messages (a
+        silent toggle): tap once only when RAM knows the state, and read RAM back."""
         on = bool(on)
         goal = {"type": "set_running", "on": on}
         s, info = self._state(), self.running()
@@ -236,31 +262,62 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             return res("done", "set", s)
         if info["on"] is on:
             return res("done", "already", s)
-        if info["on"] is None:
+        msgs = self._run_facts().get("messages") or {}
+        ram = info["source"].startswith("RAM")
+        if info["on"] is None and not msgs:
             return res("failed", "state_unknown", s, f"{info['source']}; pressing {info['key']} blind could turn it the "
-                                                     "wrong way (nothing pressed). Walk one tile first: its timing "
-                                                     "shows the state")
+                                                     "wrong way (nothing pressed)")
         if s.mode != "overworld":
             status, reason, s, hint = self._not_walkable(s)
             return res(status, reason, s, hint)
-        ram = info["source"].startswith("RAM")
         key = info["key"]
-        self.client.press([KeyPress(keys=(key,), hold=2, release=8)])
-        after = self._state()
-        if ram:
+        if not msgs:                           # a silent toggle: RAM reads it back
+            self.client.press([KeyPress(keys=(key,), hold=2, release=8)])
+            after = self._state()
             info = self.running()
             if info["on"] is not on:
                 return res("failed", "unverified", after, f"pressed {key} once but RAM still reads on={info['on']}",
                            steps=1)
             return res("done", "toggled", after, steps=1, verified_by="ram")
-        self.run_seen = {"on": on, "source": f"expected: {key} pressed to turn it {'on' if on else 'off'} (the last "
-                                             "timed step showed the other way); the next walked step confirms it"}
+        # The toggle shows its message ("Auto Run Enabled."): the text is the proof; one A closes it. A second press
+        # only when the first gave the other state (it was unknown, or the tracked state was wrong).
+        texts, presses = [], 0
+        for _ in range(2):
+            self.client.press([KeyPress(keys=(key,), hold=2, release=8)])
+            presses += 1
+            st = self._state()
+            waited = 0
+            while not (st.mode == "dialogue" and st.text) and waited < LOCK_WAIT_FRAMES:
+                self.client.advance(CHUNK)
+                waited += CHUNK
+                st = self._state()
+            texts.append(st.text)
+            got = self.run_message(st.text) if st.mode == "dialogue" else None
+            if got is None:
+                return res("failed", "unexpected_text", st,
+                           f"pressed {key} {presses}x; expected {msgs.get('on')!r} or {msgs.get('off')!r}, the screen "
+                           f"shows {st.text!r} (mode {st.mode}); nothing more pressed: look", steps=presses, texts=texts)
+            self.client.press([KeyPress(keys=("A",), hold=4, release=20)])
+            presses += 1
+            st = self._state()
+            waited = 0
+            while st.mode != "overworld" and waited < LOCK_WAIT_FRAMES:
+                self.client.advance(CHUNK)
+                waited += CHUNK
+                st = self._state()
+            if st.mode != "overworld":
+                return res("failed", "not_closed", st, f"A did not close {texts[-1]!r} (mode {st.mode}): advance_dialog",
+                           steps=presses, texts=texts)
+            if got is on:
+                info = self.running()
+                return res("done", "toggled", st, steps=presses, texts=texts, verified_by="message")
         info = self.running()
-        return res("done", "pressed", after, "not read back: the next walked step's timing confirms it", steps=1,
-                   verified_by=None)
+        return res("failed", "unverified", st, f"pressed {key} twice and the game said {texts!r}", steps=presses,
+                   texts=texts)
 
     def keys_pressed(self, keys) -> None:
-        """press_buttons pressed `keys`: the auto-run key pressed outside set_running makes a timed state stale."""
+        """press_buttons pressed `keys`: the auto-run key pressed outside set_running makes the tracked state stale
+        (press_buttons then reads the state: its message, when still open, sets it again through note_text)."""
         m = self._run_facts()
         key = (m.get("key") or "R").upper()
         if m.get("kind") == "auto_run_toggle" and any(str(k).upper() == key for k in keys):
@@ -415,6 +472,9 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         parts = [HATCH_STOP_HINT + self._hatch_tail()] if reason == "egg_hatching" else []
         parts += [f'on screen: "{s.text}"' if s.text else "no text on screen yet (advance_dialog reads it)",
                  f"the walk stopped at {here} on its way to {tuple(goal)}"]
+        if s.text and self.run_message(s.text) is not None:
+            parts.append("this is the auto-run toggle's message (its key was pressed; movement waits until it closes): "
+                         "advance_dialog closes it, then call again")
         if prev is not None and path and (s.map_group, s.map_num) == (prev.map_group, prev.map_num) \
                 and here not in path:
             parts.append(f"a script moved you off the planned path, from {(prev.x, prev.y)} to {here}")

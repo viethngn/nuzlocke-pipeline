@@ -9,25 +9,34 @@ from pipeline.world import behaviors as B
 from tests.test_executor import DELTA, H, W, FakeCache, Sim, make_world
 
 AVATAR, AUTORUN = 0x0200588C, 0x02001234
+MSGS = {"on": "Auto Run Enabled.", "off": "Auto Run Disabled."}     # measured on Seaglass (profile mechanics.run)
 
 
 class GameSim(Sim):
     """The base game's press model as far as known (expansion 1.9.3, not checked on Seaglass): a tap under 8 frames
     in a direction the player is not facing only turns him; otherwise a step starts on the press's first frame and
     lasts 8 frames running (auto-run on, or B held), 16 walking; a direction still held when a step lands chains the
-    next. A press released before the current step lands is lost. R toggles auto-run (Seaglass)."""
+    next. A press released before the current step lands is lost. R toggles auto-run and (Seaglass, measured live,
+    `box`) opens "Auto Run Enabled." / "Auto Run Disabled.": nothing moves until A closes it."""
 
-    def __init__(self, *a, auto=False, r_works=True, **kw):
+    def __init__(self, *a, auto=False, r_works=True, box=True, other_text=None, **kw):
         super().__init__(*a, **kw)
-        self.auto, self.r_works = auto, r_works
+        self.auto, self.r_works, self.box, self.other_text = auto, r_works, box, other_text
         self.landing = 0                       # frames until the current step lands
         self.seqs, self.visited = [], []
 
     def press(self, seq):
         k = seq[0]
         self.seqs.append((k.keys, k.hold, k.release))
+        if self.s.mode == "dialogue":          # the box blocks everything; A closes it
+            if k.keys[0] == "A":
+                self.s.mode, self.s.text = "overworld", None
+            return
         if k.keys[0] == "R":
             self.auto = self.auto != self.r_works
+            if self.box:
+                self.s.mode = "dialogue"
+                self.s.text = self.other_text or MSGS["on" if self.auto else "off"]
             return
         key, hold = k.keys[0], k.hold
         self.presses.append(key)
@@ -183,42 +192,64 @@ def test_running_is_unknown_without_ram_or_timing():
     ex = make(sim, profile(TOGGLE))
     ex.walk_to(2, 0)
     assert ex.running()["on"] is None
+    assert "this server process" in ex.running()["source"]       # in memory only: a restart forgets it
 
 
-def test_set_running_toggle_confirmed_by_ram():
-    sim = corridor(auto=False)
+# -- set_running on Seaglass: R shows a message, which is the proof ------------------------------------------------
+
+SEAGLASS = {**TOGGLE, "messages": MSGS}
+
+
+@pytest.mark.parametrize("auto,want", [(False, True), (True, False)])
+def test_set_running_reads_the_message_closes_it_and_ends_in_the_overworld(auto, want):
+    sim = corridor(auto=auto)
+    ex = make(sim, profile(SEAGLASS))
+    r = ex.set_running(want)                         # state unknown before: one R, and it happened to be right
+    assert r["status"] == "done" and r["reason"] == "toggled" and r["verified_by"] == "message"
+    assert r["texts"] == [MSGS["on" if want else "off"]] and r["running"]["on"] is want
+    assert sim.auto is want and sim.s.mode == "overworld"
+    assert [k for k, _, _ in sim.seqs] == [("R",), ("A",)]
+    assert make(sim, profile(SEAGLASS)).set_running(want)["reason"] != "already"   # a new process forgets
+    assert ex.set_running(want)["reason"] == "already"
+
+
+def test_set_running_presses_again_when_the_first_message_is_the_other_state():
+    sim = corridor(auto=True)                        # unknown to the tools; the player wants it on
+    r = make(sim, profile(SEAGLASS)).set_running(True)
+    assert r["reason"] == "toggled" and r["texts"] == [MSGS["off"], MSGS["on"]] and sim.auto
+    assert [k for k, _, _ in sim.seqs] == [("R",), ("A",), ("R",), ("A",)] and sim.s.mode == "overworld"
+
+
+def test_set_running_stops_on_any_other_text_pressing_nothing_more():
+    sim = corridor(auto=False, other_text="Something else.")
+    r = make(sim, profile(SEAGLASS)).set_running(True)
+    assert r["status"] == "failed" and r["reason"] == "unexpected_text" and "Something else." in r["hint"]
+    assert sim.seqs == [(("R",), 2, 8)]
+
+
+def test_set_running_silent_toggle_confirmed_by_ram():
+    sim = corridor(auto=False, box=False)
     r = make(sim, profile(TOGGLE, ram=True)).set_running(True)
     assert r["status"] == "done" and r["reason"] == "toggled" and r["verified_by"] == "ram"
     assert r["running"]["on"] is True and sim.auto and sim.seqs == [(("R",), 2, 8)]
 
 
 def test_set_running_reports_a_press_that_did_not_change_ram():
-    sim = corridor(auto=False, r_works=False)
+    sim = corridor(auto=False, r_works=False, box=False)
     r = make(sim, profile(TOGGLE, ram=True)).set_running(True)
     assert r["status"] == "failed" and r["reason"] == "unverified" and r["running"]["on"] is False
 
 
-def test_set_running_already_and_unknown_press_nothing():
-    sim = corridor(auto=True)
+def test_set_running_already_and_a_silent_unknown_press_nothing():
+    sim = corridor(auto=True, box=False)
     assert make(sim, profile(TOGGLE, ram=True)).set_running(True)["reason"] == "already"
     r = make(sim, profile(TOGGLE)).set_running(False)
     assert r["status"] == "failed" and r["reason"] == "state_unknown" and sim.seqs == [] and sim.auto
 
 
-def test_set_running_from_timing_expects_it_then_the_next_step_confirms():
-    sim = corridor(auto=False)
-    ex = make(sim, profile(TOGGLE, timing=True))
-    ex.walk_to(1, 0)
-    r = ex.set_running(True)
-    assert r["reason"] == "pressed" and r["verified_by"] is None and r["running"]["on"] is True
-    assert "expected" in r["running"]["source"]
-    ex.walk_to(2, 0)
-    assert ex.running()["on"] is True and "ran" in ex.running()["source"]
-
-
 def test_set_running_refuses_off_the_overworld():
     sim = corridor(auto=False)
-    ex = make(sim, profile(TOGGLE, ram=True))
+    ex = make(sim, profile(SEAGLASS))
     sim.s.mode, sim.s.text = "dialogue", "Hi!"
     r = ex.set_running(True)
     assert r["status"] == "failed" and r["reason"] == "not_in_overworld" and sim.seqs == []
@@ -232,10 +263,51 @@ def test_hold_b_choice_adds_b_to_every_walking_press():
     assert sim.seqs == [(("Right", "B"), 6, 3)] * 2 and sim.visited == [(1, 0), (2, 0)]
 
 
-def test_r_through_press_buttons_makes_a_timed_state_stale():
+# -- R pressed by the player (press_buttons): its message sets the tracked state -----------------------------------
+
+def test_r_through_press_buttons_message_sets_the_state():
+    sim = corridor(auto=False)
+    ex = make(sim, profile(SEAGLASS))
+    sim.press([KeyPress(("R",), 6, 6)])              # what press_buttons does, then it reads the state
+    ex.keys_pressed(["r"])
+    ex.note_text(sim.read(None, None))
+    info = ex.running()
+    assert info["on"] is True and "Auto Run Enabled." in info["source"] and "restart" in info["source"]
+
+
+def test_r_closed_in_the_same_press_buttons_call_makes_the_state_unknown():
     sim = corridor(auto=True)
-    ex = make(sim, profile(TOGGLE, timing=True))
+    ex = make(sim, profile(SEAGLASS, timing=True))
     ex.walk_to(1, 0)
     assert ex.running()["on"] is True
-    ex.keys_pressed(["r"])
+    sim.press([KeyPress(("R",), 6, 6)])
+    sim.press([KeyPress(("A",), 6, 6)])
+    ex.keys_pressed(["R", "A"])
+    ex.note_text(sim.read(None, None))
     assert ex.running()["on"] is None
+
+
+def test_a_walk_that_meets_the_message_says_what_it_is_and_advance_dialog_closes_it():
+    sim = corridor(auto=False)
+    ex = make(sim, profile(SEAGLASS))
+    sim.press([KeyPress(("R",), 6, 6)])              # the player pressed R and left the box open
+    r = ex.walk_to(3, 0)
+    assert r["status"] == "failed" and r["reason"] == "not_in_overworld"      # nothing pressed in the box
+    sim.s.mode = "overworld"
+    sim.hook = lambda sim, key: (setattr(sim.s, "mode", "dialogue"), setattr(sim.s, "text", MSGS["on"]), True)[2] \
+        if (sim.s.x, sim.s.y) == (1, 0) else False                    # the box opens during the walk
+    r = ex.walk_to(3, 0)
+    assert r["reason"] == "dialogue" and "auto-run toggle's message" in r["hint"] and "advance_dialog" in r["hint"]
+    sim.hook = None
+    assert ex.advance_dialog()["status"] == "done" and sim.s.mode == "overworld"
+    assert ex.running()["on"] is True and "message" in ex.running()["source"]
+    assert ex.walk_to(3, 0)["status"] == "done"
+
+
+def test_a_message_beats_a_timed_walk_step():
+    sim = corridor(auto=True)
+    ex = make(sim, profile(SEAGLASS, timing=True))
+    assert ex.set_running(True)["reason"] == "toggled" and sim.seqs[-2][0] == ("R",)
+    sim.auto = False                                 # e.g. a map where running is refused: steps walk
+    ex.walk_to(2, 0)
+    assert ex.running()["on"] is True and "message" in ex.running()["source"]

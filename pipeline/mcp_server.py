@@ -408,8 +408,10 @@ def press_buttons(seq: list[dict]) -> dict:
             for s in seq
         ]
         frame = c.press(steps)
-        ex.keys_pressed([k for s in steps for k in s.keys])   # an auto-run key pressed here: a timed run state is stale
-        return {"frame": frame, "state": read_state(c, p).summary()}
+        ex.keys_pressed([k for s in steps for k in s.keys])   # an auto-run key pressed here: the tracked state is stale
+        st = read_state(c, p)
+        ex.note_text(st)                                       # ...unless its message ("Auto Run Enabled.") is on screen
+        return {"frame": frame, "state": st.summary()}
 
     return _play("press_buttons", {"seq": seq}, lambda: _guard(run))
 
@@ -528,7 +530,7 @@ def set_exp_share(on: bool, reason: str | None = None) -> dict:
 
 @mcp.tool()
 def set_running(on: bool, reason: str | None = None) -> dict:
-    """[act] Run or walk: your choice; the walk tools stay exact either way (one tile per press, every stop on its tile). A held-B ROM (kind hold_b): done/set, nothing pressed, every later walked step holds B while on. An auto-run toggle (kind auto_run_toggle, Seaglass: R): taps the key once only when the state is known and differs, then reads it back: done/toggled (verified_by ram), failed/unverified (RAM did not change), or done/pressed when the state is known only from a step's timing (the next walked step confirms it). done/already when it is already so; refuses with nothing pressed: failed/state_unknown (walk one tile first), failed/no_running, failed/unknown_kind, failed/not_in_overworld. Returns `running` as the `running` tool gives it. Optional `reason` is recorded as a decision event."""
+    """[act] Run or walk: your choice; the walk tools stay exact either way (one tile per press, every stop on its tile). A held-B ROM (kind hold_b): done/set, nothing pressed, every later walked step holds B while on. An auto-run toggle (kind auto_run_toggle, Seaglass: R, which shows "Auto Run Enabled." / "Auto Run Disabled."): taps the key, reads that message as the proof, closes it with A and ends in the overworld; when the first tap gave the other state it taps once more: done/toggled (verified_by message, `texts`), failed/unexpected_text (any other text: nothing more pressed), failed/not_closed, failed/unverified. A ROM whose toggle shows no message is tapped only when RAM knows the state (verified_by ram). done/already when it is already so; refuses with nothing pressed: failed/state_unknown, failed/no_running, failed/unknown_kind, failed/not_in_overworld. Returns `running` as the `running` tool gives it. Optional `reason` is recorded as a decision event."""
     args = {"on": on, "reason": reason}
     return _play("set_running", args, lambda: _guard(lambda: _get_ctx()[2].set_running(on)))
 
@@ -857,7 +859,7 @@ def exp_share() -> dict:
 
 @mcp.tool()
 def running() -> dict:
-    """[look] Whether this ROM can run and whether running is on: {available, kind, key, on, source}. kind is hold_b (on is your set_running choice), auto_run_toggle (a key toggles it; on is read from RAM when discovered, else from how fast the last walked step went: a step on a tile or map where running is not allowed reads as walking), none, or unknown (the profile does not say). on is null when it cannot be known and `source` says why. Running does not change the walk tools' stops. Needs the emulator. Read-only, not recorded."""
+    """[look] Whether this ROM can run and whether running is on: {available, kind, key, on, source}. kind is hold_b (on is your set_running choice), auto_run_toggle (a key toggles it; on is read from RAM when discovered, else from the game's own message the last time the key was pressed (set_running, press_buttons or a walk that met it), else from how fast the last walked step went; the message and the timing live in this server's memory, so a restart forgets them), none, or unknown (the profile does not say). on is null when it cannot be known and `source` says why. Running does not change the walk tools' stops. Needs the emulator. Read-only, not recorded."""
     return _guard(lambda: _get_ctx()[2].running())
 
 

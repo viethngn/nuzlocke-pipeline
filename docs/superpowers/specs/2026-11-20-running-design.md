@@ -55,57 +55,73 @@ auto run is on or off for move tracking." `press_buttons` keeps allowing R (a gu
 ### Running is the player's choice; the profile holds only facts
 - `profile.mechanics.run = {kind: hold_b | auto_run_toggle | none, key, evidence}`: what running the ROM has, never
   an on/off. Seaglass: `{kind: auto_run_toggle, key: R}` from its docs (D-026).
+- **Measured live (test run, Rustboro):** Seaglass's R is not silent: it opens a message box "Auto Run Enabled." /
+  "Auto Run Disabled." and nothing moves until it is closed (A closed it). The two strings are ROM facts:
+  `mechanics.run.messages {on, off}`.
 - Look tool `running()` -> `{available, kind, key, on, source}`, like `exp_share()`:
   - hold_b: `on` is the player's `set_running` choice (every walked step then holds B with the direction).
-  - auto_run_toggle: from RAM when `symbol autoRun` + `layouts.AutoRun {mask, on}` are discovered; else from the last
-    timed one-tile step on foot (landed within 12 frames of the press start: ran; else walked: off, or not allowed
-    there); else `on: null` with why. A key press of the toggle through `press_buttons` makes a timed state stale.
-- Act tool `set_running(on)`, like `set_exp_share`: hold_b: done/set, nothing pressed. auto_run_toggle: done/already;
-  refuses with nothing pressed when the state is unknown (`state_unknown`: a blind tap could turn it the wrong way),
-  off the overworld, kind none or unknown; else taps the key once and reads back: done/toggled (RAM), failed/unverified
-  (RAM unchanged), or done/pressed (timing only: expected until the next walked step confirms it).
+  - auto_run_toggle, in this order: RAM when `symbol autoRun` + `layouts.AutoRun {mask, on}` are discovered; else the
+    toggle's own message, seen by any state read of the executor (set_running, a walk that met the box,
+    advance_dialog closing it) or by `press_buttons` reading the state after its keys; else the last timed one-tile step
+    on foot (needs `tile_transition_off`; a message beats it, since a no-run tile walks with auto-run on); else
+    `on: null` with why. The message and the timing live in the MCP server's memory: a server restart (or any fresh
+    process) forgets them, which is why the live check after 63 walked steps still read unknown (no RAM address, no
+    `tile_transition_off`, no message seen by that process). `press_buttons` pressing R and closing the box in the
+    same call leaves the state unknown.
+- Act tool `set_running(on)`, like `set_exp_share`: hold_b: done/set, nothing pressed. auto_run_toggle with messages:
+  done/already when known; else (known or not) taps the key, waits for the message, reads it (the proof:
+  `verified_by: "message"`, `texts`), closes it with one A and checks the overworld is back; if it said the other
+  state it taps once more. failed/unexpected_text on any other text (nothing more pressed), failed/not_closed,
+  failed/unverified. Without messages (a silent toggle) it taps only when RAM knows the state and reads RAM back. A
+  walk that stops on the message says what it is and that advance_dialog closes it.
 - The guide says running is the player's choice, does not change encounters or trainer sight as far as known, and the
   walk tools stay exact either way.
 
 ### Discovery (test runs only)
 `nuz discover <rom> --only run_state` (`pipeline/rom/discover/run_state.py`; `discover` calls `require_test_run`):
-stand on an open outdoor tile with no grass or trainer in reach. It steps one tile out and back, timing the step with
-avatar byte +3, taps R, records snapshots, steps out and back again, taps R again: the byte that changed with the first
-tap, stayed put while idle and walking, and came back with the second, is `autoRun`; the faster steps say which value is
-on. It writes `layouts.PlayerAvatar.tile_transition_off` and `symbol autoRun` + `layouts.AutoRun`. Not run yet.
+stand on an open outdoor tile with no grass or trainer in reach. It taps R four times; after each tap it reads the
+message (which labels the sample on or off: no order assumed), closes it with A, checks the overworld, then snapshots
+RAM idle, steps one tile out and back (timed with avatar byte +3) and snapshots again. `autoRun` is the one byte steady
+inside every sample, one value per label, different between labels (the first live attempt sampled with the box
+open: 10 window / text-printer / script-lock bytes flipped). Steps faster under "Enabled" write
+`tile_transition_off`. An even number of taps leaves auto-run as found; any other text stops it with nothing more
+pressed. A step that found nothing is recorded `pending` with its reason (it said `skipped` before).
 
 ### Rejected
 - Holding a direction over a checked straight stretch: the hold can't be exact (run or walk speed, turns, a frame
   either way) so it can overshoot into a sight tile.
 - A profile on/off switch (the first design): overruled by the owner.
 
-## 3. Live checks on a TEST run before the real run relies on this
-Until they pass, the real run walks with the short press and a fixed landing wait (exact by the base game's rules
-above, but those rules are unconfirmed on Seaglass), `running()` reads `on: null`, and `set_running` refuses.
+## 3. Live checks on a TEST run
 
-1. **The short press moves one tile.** Auto-run OFF, on an open straight route, facing right: `press_buttons`
-   `[{"keys": ["Right"], "hold": 6, "release": 3}]` ten times with `get_state` after each. Safe: x grows by exactly 1
-   per press. Then press R and repeat: still exactly 1 per press, never 2.
-2. **A tap facing another way only turns.** Facing down, one `Right` hold 6 / release 3: safe if position is unchanged
-   and facing reads right; the next press moves one tile.
-3. **The walker with auto-run ON and OFF.** For each state (toggle with R via `press_buttons`): `walk_to` a tile 6
-   tiles away on a route: done, `steps` = tiles + turns, never `overshot`. `walk_to` past an unbeaten trainer's sight
-   line with no way round: `interrupted/trainer_ahead` with the player on the tile before the sight tile (read
-   `get_state` pos), no battle. `walk_to` across an unused area's grass with no Poké Balls (or a hurt lead):
-   `interrupted/encounter_at_risk` on the tile before the grass. Then `find_encounter` still starts a battle, and
-   `interact` right after a walk works.
-4. **Indoors and on no-run tiles.** Same as 1 inside a building and on a no-run metatile with auto-run ON: still one
-   tile per press; note whether steps are walk speed there (then the timed state reads "walked" there: expected).
-5. **Ledge.** `walk_to` down across a ledge with auto-run ON: done, the hop counted as one step, no `stuck`.
-6. **Discovery.** `nuz discover seaglass-3.0-b9f4d332 --only run_state` on the open route. Safe: it reports `autoRun`
-   with one candidate, `tile_transition_off` written, steps ~8 vs ~16 frames, and the player back on the start tile
-   with auto-run as it was (check with `running()` and by eye).
-7. **The tools.** `running()` after discovery reads the same on/off as the screen (run speed). `set_running(true)`
-   then `set_running(false)`: done/toggled each time, verified_by ram, and the next walk is visibly running / walking.
-   Does auto-run stay on after a map change, a battle, save + reload? (`running()` before and after each.)
-8. Then log the decision (D-NNN) with the results; the real run may then use `set_running`.
+Passed (2026-11-20, Rustboro Center, Rustboro City, Route 116):
+- hold 6 / release 3: a tap facing another way only turns; each further press moves exactly 1 tile, auto-run off and
+  on, indoors too. With auto-run on the old hold 16 moved 2 tiles, hold 10 and 12 moved 2, hold 8 after a facing
+  change only turned: anything >= 10 frames can start two run steps; 6 is safe.
+- `travel_to` with auto-run on: 49 then 14 steps across the Center, the city and Route 116, a correct stop on a story
+  dialogue, never `overshot`.
+- R opens "Auto Run Enabled." / "Auto Run Disabled." (now in the profile); A closes it.
 
-Code: `pipeline/exec/executor.py` (`_press`, `_land`, `_observe_step`, `running`, `set_running`, `keys_pressed`, the
-walk loop), `pipeline/mcp_server.py` (`running`, `set_running`, `press_buttons`), `pipeline/guide.py`,
-`pipeline/rom/doctor.py`, `pipeline/rom/discover/run_state.py`; tests in `tests/test_running.py`,
-`tests/test_discover_run_state.py`, `tests/test_executor.py`.
+Still to measure:
+1. **B closes the auto-run box?** (only A was tried). Not needed by the tools, which use A.
+2. **Discovery.** `nuz discover seaglass-3.0-b9f4d332 --only run_state` on an open route tile, auto-run in either
+   state. Safe: done with one `autoRun` candidate, `tile_transition_off` written (steps ~8 vs ~16 frames), the player
+   on the start tile, in the overworld, auto-run as before (by eye: walk a tile). If pending, send its reason.
+3. **set_running.** In one server session: `set_running(true)` with the state unknown, then `set_running(false)`,
+   then `set_running(false)` again. Safe: done/toggled with `texts` and verified_by message (a second R only when the
+   first message was the other state), the screen in the overworld after each, then done/already; the next walk
+   visibly runs / walks. After discovery: `running()` source reads RAM and agrees with the screen.
+4. **press_buttons R.** `press_buttons([{"keys": ["R"]}])` alone, then `running()`: on matches the message;
+   `advance_dialog` closes it; a `walk_to` called with the box open fails not_in_overworld, nothing pressed.
+5. **Trainer sight and grass with auto-run on** (not yet seen live): `walk_to` past an unbeaten trainer's sight line
+   with no way round stops with trainer_ahead on the tile before; across an unused area's grass without Poké Balls it
+   stops with encounter_at_risk on the tile before. Same with auto-run off.
+6. **Ledge** with auto-run on: done, the hop one step, no `stuck`.
+7. **Persistence** (with RAM discovered): does auto-run stay on across a map change, a battle, save + reload?
+8. Then log the decision (D-NNN); the real run may then use `set_running`.
+
+Code: `pipeline/exec/executor.py` (`_press`, `_land`, `_observe_step`, `run_message`, `note_text`, `running`,
+`set_running`, `keys_pressed`, the walk loop), `pipeline/mcp_server.py` (`running`, `set_running`, `press_buttons`),
+`pipeline/guide.py`, `pipeline/rom/doctor.py`, `pipeline/rom/discover/run_state.py`, `progress.py`; tests in
+`tests/test_running.py`, `tests/test_discover_run_state.py`, `tests/test_executor.py`.
+
