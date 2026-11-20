@@ -45,6 +45,9 @@ def load_extracted(rom_id: str) -> dict:
             out[name] = json.loads((paths.rom_dir(rom_id) / "extracted" / f"{name}.json").read_text())
         except (OSError, ValueError):
             out[name] = None
+    from pipeline.world.place_names import load as load_names
+
+    out["map_names"] = load_names(paths.rom_dir(rom_id) / "extracted")
     return out
 
 
@@ -189,10 +192,18 @@ class Recorder:
             self._preview = preview
 
     def _map_name(self, g, n):
+        named = (self.extracted.get("map_names") or {}).get(f"{g}.{n}")
+        if named:                        # an indoor map's own name ("Rustboro City: Gym"); `_town` keeps the town
+            return named["name"]
         for m in (self.extracted.get("maps") or []):
             if m.get("group") == g and m.get("num") == n:
                 return m.get("mapsec_name")
         return None
+
+    def _town(self, g, n):
+        """The town (region-map section) of a map: what map_name was before indoor maps got their own names."""
+        named = (self.extracted.get("map_names") or {}).get(f"{g}.{n}")
+        return named["town"] if named else self._map_name(g, n)
 
     def _emit(self, type, data, state=None, *, source="tracker", shot=False, kind=None, battle_kind=None, milestone=None, ids=None, **kw) -> str:
         log = self.log
@@ -200,6 +211,7 @@ class Recorder:
         if state is not None:
             extra = dict(frame=state.frame, map=[state.map_group, state.map_num],
                          map_name=self._map_name(state.map_group, state.map_num),
+                         town=self._town(state.map_group, state.map_num),
                          xy=[state.x, state.y],
                          # the rules' guarded count (D-133): a bad read of 8 badges never stamps segment 8; a badge
                          # event opens its own segment, as the ledger only rises once it is applied

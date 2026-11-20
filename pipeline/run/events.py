@@ -134,7 +134,7 @@ class EventLog:
 
     def append(self, type, data, *, source="tracker", frame=None, map=None, map_name=None,
                xy=None, segment=None, shot=None, save=None, note=None, stream_safe=True, shot_error=None,
-               unknown=None, prepare=None) -> str:
+               unknown=None, prepare=None, town=None) -> str:
         """`prepare(eid) -> {shot, shot_error, save}` runs under the lock once the id is fixed (files named by id)."""
         if segment is None and "segment" not in (unknown or []):
             unknown = [*(unknown or []), "segment"]   # badges unread: null plus unknown, never a made-up 0 (D-133)
@@ -161,7 +161,7 @@ class EventLog:
                 "map": map, "map_name": map_name, "xy": xy, "data": data,
                 "source": source, "stream_safe": stream_safe,
             }
-            for k, v in (("shot", shot), ("save", save), ("note", note), ("unknown", unknown)):
+            for k, v in (("town", town), ("shot", shot), ("save", save), ("note", note), ("unknown", unknown)):
                 if v is not None:
                     ev[k] = v
             if shot_error is not None:  # the shot was asked for and failed: an explicit null, not a missing key
