@@ -29,6 +29,31 @@ MAX_PRESSES = 200        # hard cap; a story scene took 47 presses (tides-01 e00
 STALL_PRESSES = 20       # presses with no new text: A is not moving this screen on
 
 
+def close_message(client, screen, ours, max_presses: int = 4) -> tuple[bool, str, str | None, int]:
+    """Close one identified message box as advance_dialog does: A only while `ours(text)` is on screen, then wait
+    (bounded) for the field or a change; an A while the text prints only finishes it, so a still-open box gets another
+    A. Any other screen or text: stop, pressing nothing more. `screen(client)` -> (mode, text).
+    Returns (closed, mode, text, presses)."""
+    presses = 0
+    mode, text = screen(client)
+    while True:
+        if mode == "overworld":
+            client.advance(UNLOCK_GRACE_FRAMES)       # a script can re-lock right after a message closes
+            mode, text = screen(client)
+            if mode == "overworld":
+                return True, mode, text, presses
+        if not (mode == "dialogue" and text and ours(text)) or presses >= max_presses:
+            return False, mode, text, presses
+        client.press([KeyPress(keys=("A",), hold=A_HOLD, release=A_RELEASE)])
+        presses += 1
+        shown, waited = text, 0
+        mode, text = screen(client)
+        while mode == "dialogue" and text in (shown, None, "") and waited < LOCK_WAIT_FRAMES:
+            client.advance(CHUNK)
+            waited += CHUNK
+            mode, text = screen(client)
+
+
 class DialogueMixin:
     """Expects ``self.client``, ``self.profile``, ``self.naming`` and ``self._state()`` (see Executor)."""
 

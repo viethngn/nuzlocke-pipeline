@@ -19,22 +19,27 @@ class GameSim(Sim):
     next. A press released before the current step lands is lost. R toggles auto-run and (Seaglass, measured live,
     `box`) opens "Auto Run Enabled." / "Auto Run Disabled.": nothing moves until A closes it."""
 
-    def __init__(self, *a, auto=False, r_works=True, box=True, other_text=None, **kw):
+    def __init__(self, *a, auto=False, r_works=True, box=True, other_text=None, print_frames=30, a_closes=True, **kw):
         super().__init__(*a, **kw)
         self.auto, self.r_works, self.box, self.other_text = auto, r_works, box, other_text
+        self.print_frames, self.printing, self.a_closes = print_frames, 0, a_closes
         self.landing = 0                       # frames until the current step lands
         self.seqs, self.visited = [], []
 
     def press(self, seq):
         k = seq[0]
         self.seqs.append((k.keys, k.hold, k.release))
-        if self.s.mode == "dialogue":          # the box blocks everything; A closes it
+        if self.s.mode == "dialogue":          # the box blocks everything; A finishes the text, then closes it
             if k.keys[0] == "A":
-                self.s.mode, self.s.text = "overworld", None
+                if self.printing:
+                    self.printing = 0
+                elif self.a_closes:
+                    self.s.mode, self.s.text = "overworld", None
             return
         if k.keys[0] == "R":
             self.auto = self.auto != self.r_works
             if self.box:
+                self.printing = self.print_frames
                 self.s.mode = "dialogue"
                 self.s.text = self.other_text or MSGS["on" if self.auto else "off"]
             return
@@ -66,6 +71,7 @@ class GameSim(Sim):
 
     def advance(self, n):
         self.landing = max(0, self.landing - n)
+        self.printing = max(0, self.printing - n)
         super().advance(n)
 
     def read(self, a, b=None):
@@ -208,7 +214,7 @@ def test_set_running_reads_the_message_closes_it_and_ends_in_the_overworld(auto,
     assert r["status"] == "done" and r["reason"] == "toggled" and r["verified_by"] == "message"
     assert r["texts"] == [MSGS["on" if want else "off"]] and r["running"]["on"] is want
     assert sim.auto is want and sim.s.mode == "overworld"
-    assert [k for k, _, _ in sim.seqs] == [("R",), ("A",)]
+    assert [k for k, _, _ in sim.seqs] == [("R",), ("A",), ("A",)]   # the first A only finished the printing text
     assert make(sim, profile(SEAGLASS)).set_running(want)["reason"] != "already"   # a new process forgets
     assert ex.set_running(want)["reason"] == "already"
 
@@ -217,7 +223,36 @@ def test_set_running_presses_again_when_the_first_message_is_the_other_state():
     sim = corridor(auto=True)                        # unknown to the tools; the player wants it on
     r = make(sim, profile(SEAGLASS)).set_running(True)
     assert r["reason"] == "toggled" and r["texts"] == [MSGS["off"], MSGS["on"]] and sim.auto
-    assert [k for k, _, _ in sim.seqs] == [("R",), ("A",), ("R",), ("A",)] and sim.s.mode == "overworld"
+    assert [k for k, _, _ in sim.seqs] == [("R",), ("A",), ("A",), ("R",), ("A",), ("A",)] and sim.s.mode == "overworld"
+
+
+def test_a_box_whose_text_has_finished_closes_with_one_a():
+    sim = corridor(auto=False, print_frames=0)
+    r = make(sim, profile(SEAGLASS)).set_running(True)
+    assert r["reason"] == "toggled" and [k for k, _, _ in sim.seqs] == [("R",), ("A",)]
+
+
+def test_a_box_that_will_not_close_still_returns_the_state_the_message_gave():
+    """Live 8fdb2ed: auto-run on, state unknown, R said "Auto Run Disabled." and the box stayed open."""
+    sim = corridor(auto=True, a_closes=False)
+    r = make(sim, profile(SEAGLASS)).set_running(True)
+    assert r["status"] == "failed" and r["reason"] == "not_closed" and r["running"]["on"] is False
+    assert "Auto Run Disabled." in r["hint"] and sum(k == ("A",) for k, _, _ in sim.seqs) == 4   # bounded
+
+
+def test_closing_stops_if_the_text_turns_into_something_else():
+    sim = corridor(auto=False)
+    ex = make(sim, profile(SEAGLASS))
+    orig = sim.press
+
+    def press(seq):
+        orig(seq)
+        if seq[0].keys[0] == "A":
+            sim.s.mode, sim.s.text = "dialogue", "Hey, you!"     # another message took the box's place
+    sim.press = press
+    r = ex.set_running(True)
+    assert r["reason"] == "not_closed" and "Hey, you!" in r["hint"]
+    assert sum(k == ("A",) for k, _, _ in sim.seqs) == 1                  # nothing more pressed on another text
 
 
 def test_set_running_stops_on_any_other_text_pressing_nothing_more():
@@ -276,7 +311,7 @@ def test_r_through_press_buttons_message_sets_the_state():
 
 
 def test_r_closed_in_the_same_press_buttons_call_makes_the_state_unknown():
-    sim = corridor(auto=True)
+    sim = corridor(auto=True, print_frames=0)            # the text had finished: the one A closed it
     ex = make(sim, profile(SEAGLASS, timing=True))
     ex.walk_to(1, 0)
     assert ex.running()["on"] is True
@@ -307,7 +342,7 @@ def test_a_walk_that_meets_the_message_says_what_it_is_and_advance_dialog_closes
 def test_a_message_beats_a_timed_walk_step():
     sim = corridor(auto=True)
     ex = make(sim, profile(SEAGLASS, timing=True))
-    assert ex.set_running(True)["reason"] == "toggled" and sim.seqs[-2][0] == ("R",)
+    assert ex.set_running(True)["reason"] == "toggled" and sim.s.mode == "overworld"
     sim.auto = False                                 # e.g. a map where running is refused: steps walk
     ex.walk_to(2, 0)
     assert ex.running()["on"] is True and "message" in ex.running()["source"]
