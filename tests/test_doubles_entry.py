@@ -294,9 +294,19 @@ def test_expected_picker_never_opens_hold_unknown():
     assert f.keys() == ["A", "A"]
 
 
-def test_encore_skips_move_menu_hold_unknown():
+def test_encore_skips_move_menu_the_order_is_held_once_the_next_seat_opens():
     n = seat(0)
     n["act"]["on"]["A"] = lambda f: "next" if f.vals["act"] == 0 else None    # FIGHT is the whole order
+    f, a = mk(n)
+    c = call()
+    r = a._enter_move(c, Order("left", "move", move=0, target="foe_right"), 0, a._field())
+    assert r is None and c.forced == ["left"], r
+    assert f.keys() == ["A"]
+
+
+def test_no_move_menu_and_no_next_seat_hold_unknown():
+    n = seat(0, limbo={"text": ""})
+    n["act"]["on"]["A"] = lambda f: "limbo" if f.vals["act"] == 0 else None
     f, a = mk(n)
     r = a._enter_move(call(), Order("left", "move", move=0, target="foe_right"), 0, a._field())
     assert r is not None and r[2] == "unknown" and "Encore" in r[1], r
