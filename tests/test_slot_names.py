@@ -1,5 +1,7 @@
 """Live-run note 102: battle_turn({"item": "Potion", "target": 5}) meant party slot 5 and healed slot 6 (the battle
-tools count from 0, use_item from 1). Every slot argument also takes the nickname, and a number is named back."""
+tools counted from 0, use_item from 1). The owner's ruling (D-166 follow-up): every index the player sends or reads
+counts from 0, like an array index. Every slot argument also takes the nickname, a number is named back, and an index
+past the end (the old count-from-1 last slot) is refused with the list."""
 from types import SimpleNamespace as NS
 
 import pytest
@@ -26,13 +28,17 @@ def _clean(monkeypatch):
 
 def test_resolver():
     assert resolve_slot(" buoybell ", TEAM, 0, "target") == (4, None)
-    assert resolve_slot("BUOYBELL", TEAM, 1, "slot") == (5, None)
-    assert resolve_slot(5, TEAM, 0, "target") == (5, None)          # a number keeps its meaning
+    assert resolve_slot("BUOYBELL", TEAM, 1, "slot") == (5, None)       # the field tools' own number inside
+    assert resolve_slot(0, TEAM, 1, "slot") == (1, None)                # index 0 is the first Pokémon
+    assert resolve_slot(5, TEAM, 0, "target") == (5, None)
     n, why = resolve_slot("Buoy", TEAM, 0, "target")
-    assert n is None and "Buoybell" in why and "Harpoon" in why and "nothing was pressed" in why
-    assert describe(5, TEAM, 0, "target") == "Harpoon (party slot 6; `target` counts from 0)"
-    assert describe(5, TEAM, 1, "slot") == "Buoybell (party slot 5; `slot` counts from 1)"
-    assert describe(9, TEAM, 0, "target") is None
+    assert n is None and "4 Buoybell" in why and "5 Harpoon" in why and "nothing was pressed" in why
+    n, why = resolve_slot(6, TEAM, 1, "slot")                           # the old count-from-1 last slot
+    assert n is None and "count from 0" in why and "0 Tidewind" in why and "5 Harpoon" in why
+    assert resolve_slot(-1, TEAM, 1, "slot")[0] is None
+    assert describe(5, TEAM, 0) == "Harpoon (party slot 5)"
+    assert describe(5, TEAM, 1) == "Buoybell (party slot 4)"
+    assert describe(9, TEAM, 0) is None
 
 
 def _battle(monkeypatch):
@@ -50,13 +56,20 @@ def test_potion_by_name_heals_the_named_pokemon(monkeypatch):
     r = mcp_server.battle_turn({"item": "Potion", "target": "benched"})
     assert (r["status"], r["reason"]) == ("done", "turn"), r
     assert f.party[2]["hp"] == 20 and r["item_event"]["target"] == 2
-    assert r["resolved"] == ["Potion on BENCHED (party slot 3; `target` counts from 0)"]
+    assert r["resolved"] == ["Potion on BENCHED (party slot 2)"]
 
 
 def test_a_number_is_named_back(monkeypatch):
     _battle(monkeypatch)
     r = mcp_server.battle_turn({"item": "Potion", "target": 2})
-    assert r["resolved"] == ["Potion on BENCHED (party slot 3; `target` counts from 0)"], r
+    assert r["resolved"] == ["Potion on BENCHED (party slot 2)"], r
+
+
+def test_battle_index_past_the_party_is_refused_with_the_list(monkeypatch):
+    f = _battle(monkeypatch)
+    r = mcp_server.battle_turn({"item": "Potion", "target": len(PARTY4)})
+    assert (r["status"], r["reason"]) == ("failed", "bad_slot") and f.presses == [], r
+    assert "count from 0" in r["hint"] and "2 BENCHED" in r["hint"]
 
 
 def test_unknown_name_refused_with_nothing_pressed(monkeypatch):
@@ -73,47 +86,164 @@ def test_doubles_orders_resolve_switch_and_item_target_not_move_target(monkeypat
     r = mcp_server.battle_turn({"orders": [{"pos": "left", "move": 1, "target": "foe_right"},
                                            {"pos": "right", "switch": "harpoon"}]})
     assert seen[-1]["orders"] == [{"pos": "left", "move": 1, "target": "foe_right"}, {"pos": "right", "switch": 5}]
-    assert r["resolved"] == ["right: switch to Harpoon (party slot 6; `switch` counts from 0)"]
+    assert r["resolved"] == ["right: switch to Harpoon (party slot 5)"]
     mcp_server.battle_turn({"orders": [{"pos": "left", "item": "Potion", "target": "Buoybell"}]})
     assert seen[-1]["orders"][0]["target"] == 4
 
 
+PC = {"boxes": [{"index": 0, "name": "Box 1", "mons": [{"slot": 2, "mon": NS(nickname="Cowrie")}]},
+                {"index": 1, "name": "Box 2", "mons": []}]}
+
+# (tool, call by name, call by index (counted from 0), what the executor must get: its own 1-based numbers)
 FIELD = [
-    ("use_item", lambda: mcp_server.use_item("Potion", "Buoybell"), lambda a: a[1] == 5),
-    ("give_item", lambda: mcp_server.give_item("Buoybell", "Oran Berry"), lambda a: a[0] == 5),
-    ("take_item", lambda: mcp_server.take_item("Buoybell"), lambda a: a[0] == 5),
-    ("party_order", lambda: mcp_server.party_order("Tidewind", "Buoybell"), lambda a: a == (1, 5)),
-    ("pc_deposit", lambda: mcp_server.pc_deposit("Buoybell", 2), lambda a: a == (5, 2)),
-    ("bury", lambda: mcp_server.bury("Buoybell"), lambda a: a[0] == 5),
-    ("bench", lambda: mcp_server.bench("Buoybell"), lambda a: a[0] == 5),
-    ("choose_party", lambda: mcp_server.choose_party(["Buoybell", 1]), lambda a: a[0] == [5, 1]),
-    ("grind", lambda: mcp_server.grind(slots=["Buoybell"]), lambda a: a[2] == [5]),
-    ("pc_withdraw", lambda: mcp_server.pc_withdraw(1, "Cowrie"), lambda a: a == (1, 3)),
-    ("unbench", lambda: mcp_server.unbench("Box 1", "cowrie"), lambda a: a == ("Box 1", 3)),
-    ("pc_move", lambda: mcp_server.pc_move(1, "Cowrie", 2), lambda a: a == (1, 3, 2)),
+    ("use_item", lambda: mcp_server.use_item("Potion", "Buoybell"), lambda: mcp_server.use_item("Potion", 4),
+     lambda a: a[1] == 5),
+    ("give_item", lambda: mcp_server.give_item("Buoybell", "Oran Berry"), lambda: mcp_server.give_item(4, "Oran Berry"),
+     lambda a: a[0] == 5),
+    ("take_item", lambda: mcp_server.take_item("Buoybell"), lambda: mcp_server.take_item(4), lambda a: a[0] == 5),
+    ("party_order", lambda: mcp_server.party_order("Tidewind", "Buoybell"), lambda: mcp_server.party_order(0, 4),
+     lambda a: a == (1, 5)),
+    ("pc_deposit", lambda: mcp_server.pc_deposit("Buoybell", 1), lambda: mcp_server.pc_deposit(4, 1),
+     lambda a: a == (5, 2)),
+    ("bury", lambda: mcp_server.bury("Buoybell"), lambda: mcp_server.bury(4), lambda a: a[0] == 5),
+    ("bench", lambda: mcp_server.bench("Buoybell", 0), lambda: mcp_server.bench(4, 0), lambda a: a[:2] == (5, 1)),
+    ("choose_party", lambda: mcp_server.choose_party(["Buoybell", 0]), lambda: mcp_server.choose_party([4, 0]),
+     lambda a: a[0] == [5, 1]),
+    ("grind", lambda: mcp_server.grind(slots=["Buoybell"]), lambda: mcp_server.grind(slots=[4]), lambda a: a[2] == [5]),
+    ("pc_withdraw", lambda: mcp_server.pc_withdraw(0, "Cowrie"), lambda: mcp_server.pc_withdraw(0, 2),
+     lambda a: a == (1, 3)),
+    ("unbench", lambda: mcp_server.unbench("Box 1", "cowrie"), lambda: mcp_server.unbench("Box 1", 2),
+     lambda a: a == ("Box 1", 3)),
+    ("pc_move", lambda: mcp_server.pc_move(0, "Cowrie", 1), lambda: mcp_server.pc_move(0, 2, 1),
+     lambda a: a == (1, 3, 2)),
 ]
 
 
-@pytest.mark.parametrize("tool,call,ok", FIELD, ids=[t for t, _, _ in FIELD])
-def test_each_field_tool_accepts_a_name(monkeypatch, tool, call, ok):
+def _field(monkeypatch, tool, result=None):
     seen = []
-    pc = {"boxes": [{"index": 0, "name": "Box 1", "mons": [{"slot": 2, "mon": NS(nickname="Cowrie")}]},
-                    {"index": 1, "name": "Box 2", "mons": []}]}
-    ex = NS(_read_pc=lambda: pc, **{tool: lambda *a, **k: seen.append(a) or {"status": "done"}})
+    ex = NS(_read_pc=lambda: PC, **{tool: lambda *a, **k: seen.append(a) or dict(result or {"status": "done"})})
     monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, None, ex))
     monkeypatch.setattr(mcp_server, "read_state", lambda c, p: NS(party=TEAM))
     monkeypatch.setattr(mcp_server, "_level_cap_now", lambda: 20)
-    r = call()
+    return seen
+
+
+@pytest.mark.parametrize("tool,by_name,by_index,ok", FIELD, ids=[t for t, *_ in FIELD])
+def test_each_field_tool_takes_a_name_or_an_index_from_0(monkeypatch, tool, by_name, by_index, ok):
+    seen = _field(monkeypatch, tool)
+    r = by_name()
     assert seen and ok(seen[0]), seen
-    assert any("counts from 1" in n for n in r["resolved"]), r
+    rn = by_index()
+    assert len(seen) == 2 and ok(seen[1]), seen
+    assert r["resolved"] == rn["resolved"] and any(("slot 4)" in n or "slot 2)" in n) for n in r["resolved"]), r
 
 
-def test_docstrings_say_where_slots_count_from_and_recommend_the_nickname():
+PARTY_CALLS = [
+    ("use_item", lambda i: mcp_server.use_item("Potion", i)), ("give_item", lambda i: mcp_server.give_item(i, "Potion")),
+    ("take_item", lambda i: mcp_server.take_item(i)), ("party_order", lambda i: mcp_server.party_order(0, i)),
+    ("pc_deposit", lambda i: mcp_server.pc_deposit(i, 0)), ("bury", lambda i: mcp_server.bury(i)),
+    ("bench", lambda i: mcp_server.bench(i)), ("choose_party", lambda i: mcp_server.choose_party([i])),
+    ("grind", lambda i: mcp_server.grind(slots=[i])),
+]
+
+
+@pytest.mark.parametrize("tool,call", PARTY_CALLS, ids=[t for t, _ in PARTY_CALLS])
+def test_the_old_last_slot_is_refused_with_the_party_by_index(monkeypatch, tool, call):
+    seen = _field(monkeypatch, tool)
+    r = call(len(TEAM))
+    assert not seen and (r["status"], r["reason"]) == ("failed", "bad_slot"), r
+    assert "count from 0" in r["hint"] and "0 Tidewind" in r["hint"] and "5 Harpoon" in r["hint"]
+
+
+@pytest.mark.parametrize("call", [lambda: mcp_server.pc_withdraw(0, 30), lambda: mcp_server.unbench(0, 30),
+                                  lambda: mcp_server.pc_move(0, 30, 1)])
+def test_a_box_slot_past_29_is_refused_with_the_box(monkeypatch, call):
+    seen = _field(monkeypatch, "pc_withdraw")
+    for t in ("unbench", "pc_move"):
+        setattr(mcp_server._get_ctx()[2], t, lambda *a, **k: seen.append(a))
+    r = call()
+    assert not seen and r["reason"] == "bad_slot" and "2 Cowrie" in r["hint"], r
+
+
+def test_rules_engine_and_executor_get_the_same_number(monkeypatch):
+    """The conversion happens once: the args the recorder checks (RulesEngine.check) and logs are the executor's."""
+    seen = _field(monkeypatch, "use_item")
+    logged = []
+    monkeypatch.setattr(mcp_server, "_play", lambda tool, args, fn: logged.append(args) or fn())
+    mcp_server.use_item("Potion", 4)
+    assert logged[0]["slot"] == seen[0][1] == 5
+    seen = _field(monkeypatch, "pc_move")
+    logged.clear()
+    mcp_server.pc_move("1", 2, 0)
+    assert (logged[0]["from_box"], logged[0]["from_slot"], logged[0]["to_box"]) == seen[0] == (2, 3, 1)
+
+
+def test_results_show_indices_from_0_and_the_log_keeps_its_meaning(monkeypatch):
+    """The executor's result (and the events the recorder writes from it) keeps the 1-based numbers; the copy the
+    player reads counts from 0, so a shown number goes straight back into another tool."""
+    ev = {"type": "pc_deposit", "box": 2, "slot": 1, "party_slot": 5, "box_name": "Box 2"}
+    out = {"status": "done", "reason": "deposited", "box": 2, "box_slot": 1, "pc_event": ev,
+           "goal": {"type": "pc_deposit", "slot": 5, "box": 2}}
+    _field(monkeypatch, "pc_deposit", out)
+    played = []
+    monkeypatch.setattr(mcp_server, "_play", lambda tool, args, fn: played.append(fn()) or played[-1])
+    r = mcp_server.pc_deposit("Buoybell", 1)
+    assert (r["box"], r["box_slot"]) == (1, 0) and r["goal"] == {"type": "pc_deposit", "slot": 4, "box": 1}
+    assert r["pc_event"] == {"type": "pc_deposit", "box": 1, "slot": 0, "party_slot": 4, "box_name": "Box 2"}
+    assert played[0]["pc_event"] == ev and played[0]["box"] == 2             # what the recorder logged from
+
+    PC["boxes"][1]["mons"].append({"slot": 0, "mon": NS(nickname="Buoybell")})
+    try:
+        seen = _field(monkeypatch, "pc_withdraw")
+        w = mcp_server.pc_withdraw(r["box"], r["box_slot"])                  # the shown numbers, as they are
+        assert seen[0] == (2, 1) and w["resolved"] == ["Buoybell (box slot 0)"]
+    finally:
+        PC["boxes"][1]["mons"].pop()
+
+
+def test_party_order_from_to_and_grind_members_are_shown_from_0(monkeypatch):
+    _field(monkeypatch, "party_order", {"status": "done", "reordered": True, "from": 1, "to": 5,
+                                        "goal": {"type": "party_order", "slot_a": 1, "slot_b": 5}})
+    r = mcp_server.party_order(0, 4)
+    assert (r["from"], r["to"], r["goal"]["slot_a"], r["goal"]["slot_b"]) == (0, 4, 0, 4)
+    _field(monkeypatch, "grind", {"status": "done", "members": [{"slot": 5, "name": "Buoybell"}],
+                                  "goal": {"type": "grind", "slots": [5]},
+                                  "item_events": [{"type": "item_used", "slot": 5}]})
+    g = mcp_server.grind(slots=[4])
+    assert g["members"][0]["slot"] == 4 and g["goal"]["slots"] == [4] and g["item_events"][0]["slot"] == 4
+
+
+def test_team_and_pc_numbers_round_trip_into_the_tools(monkeypatch):
+    import dataclasses
+
+    from pipeline.nuzlocke import lookups as L
+    from pipeline.nuzlocke.rules import Rules
+    from tests.test_lookups_bag_team_pc import EXT, Tables, mon, storage
+    ex = L.Extracted(EXT)
+    party = [dataclasses.replace(mon(ex, personality=i + 1), nickname=t.nickname) for i, t in enumerate(TEAM)]
+    rows = L.team(ex, None, NS(party=party, badges=[], map_group=0, map_num=0), Rules(), tables=Tables())["party"]
+    buoy = next(r for r in rows if r["nickname"] == "Buoybell")
+    seen = _field(monkeypatch, "use_item")
+    monkeypatch.setattr(mcp_server, "read_state", lambda c, p: NS(party=party))
+    r = mcp_server.use_item("Potion", buoy["slot"])
+    assert seen[0][1] == 5 and r["resolved"] == ["Potion on Buoybell (party slot 4)"]
+
+    st = storage(ex)
+    box = L.pc(ex, None, None, Rules(), storage=st, tables=Tables())["boxes"][0]
+    seen = _field(monkeypatch, "pc_withdraw")
+    monkeypatch.setattr(mcp_server._get_ctx()[2], "_read_pc", lambda: st)
+    w = mcp_server.pc_withdraw(box["box"], box["mons"][0]["slot"])
+    assert seen[0] == (1, 4) and w["resolved"] == ["Squirt (box slot 3)"]      # BOX1, the game's 4th slot
+
+
+def test_docstrings_say_indices_count_from_0_and_recommend_the_nickname():
     for t in ("battle_turn", "use_item", "give_item", "take_item", "party_order", "pc_deposit", "pc_withdraw",
-              "pc_move", "bury", "bench", "unbench", "grind", "choose_party"):
+              "pc_move", "bury", "bench", "unbench", "grind", "choose_party", "learn_move", "choose", "team", "pc"):
         doc = getattr(mcp_server, t).__doc__
-        assert "counts from 0" in doc or "counted from 1" in doc, t
-        assert "nickname" in doc, t
+        assert "counted from 0" in doc or "counts from 0" in doc, t
+        assert "from 1" not in doc and "1-6" not in doc and "1-30" not in doc and "1-based" not in doc, t
+        if t not in ("learn_move", "choose", "team", "pc"):
+            assert "nickname" in doc, t
     assert "counts from 0" in mcp_server.battle_turn.__doc__[:900]
 
 

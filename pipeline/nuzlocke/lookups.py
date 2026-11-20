@@ -839,7 +839,7 @@ def team(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, tab
     if state is None or getattr(state, "party", None) is None:
         return dict(NO_EMULATOR)
     cap = _cap(ex, ledger, state, rules)
-    party = [dict(slot=i + 1, **_mon_view(ex, m, ledger, rules, cap, state, tables))
+    party = [dict(slot=i, **_mon_view(ex, m, ledger, rules, cap, state, tables))
              for i, m in enumerate(state.party)]
     out: dict = {"party": party}
     if getattr(ledger, "run_over", False):
@@ -865,7 +865,8 @@ def graveyard_index(rules: Rules | None, names: list[str]) -> int | None:
 
 def pc(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, box=None, storage=None,
        tables=None) -> dict:
-    """PC boxes. `storage` is `read_storage`'s result. `box` (1-based number or name) gives that box in full."""
+    """PC boxes, every box and slot number counted from 0 (the index the PC tools take). `storage` is `read_storage`'s
+    result. `box` (a number counted from 0, or a name) gives that box in full."""
     if storage is None:
         return dict(NO_EMULATOR)
     boxes = storage.get("boxes")
@@ -878,9 +879,9 @@ def pc(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, box=N
     pick = None
     if box is not None:
         if isinstance(box, int) or str(box).strip().isdigit():
-            pick = int(box) - 1
+            pick = int(box)
             if not 0 <= pick < len(boxes):
-                return _unknown("box", box, [f"1..{len(boxes)}"])
+                return _unknown("box", box, [f"0..{len(boxes) - 1} (counted from 0)"])
         else:
             key, sugg = _find(box, {i: n for i, n in enumerate(names)})
             if key is None:
@@ -890,12 +891,12 @@ def pc(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, box=N
     for i, b in enumerate(boxes):
         if pick is not None and i != pick:
             continue
-        mons = [dict(slot=m["slot"] + 1, **_mon_view(ex, m["mon"], ledger, rules, cap, state, tables,
+        mons = [dict(slot=m["slot"], **_mon_view(ex, m["mon"], ledger, rules, cap, state, tables,
                                                       detail=pick is not None)) for m in b["mons"]]
-        out_boxes.append({"box": i + 1, "name": b["name"], "count": len(mons), "graveyard": i == grave,
+        out_boxes.append({"box": i, "name": b["name"], "count": len(mons), "graveyard": i == grave,
                           "mons": mons})
-    return {"current_box": cur + 1 if isinstance(cur, int) else cur,
-            "graveyard_box": None if grave is None else {"box": grave + 1, "name": names[grave]},
+    return {"current_box": cur,
+            "graveyard_box": None if grave is None else {"box": grave, "name": names[grave]},
             "counts": {"total": sum(len(b["mons"]) for b in boxes), "boxes": len(boxes)},
             "boxes": out_boxes}
 

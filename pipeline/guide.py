@@ -81,7 +81,7 @@ HABITS: list[str] = [
     "Heal with `use_item` (a Potion on a hurt Pokemon) instead of walking to a Center when it is cheaper.",
     "Hurt and carrying Potions: heal with `use_item` where you stand; do not walk past trainers hurt.",
     "In battle, heal with `battle_turn({\"item\": \"Potion\", \"target\": nickname})` (`use_item` is field only); it spends the turn.",
-    "Name the Pokémon by nickname in every slot argument (target, switch, slot, slots, box_slot) of `battle_turn`, `use_item`, `party_order`, `pc_deposit` and the rest: battle slots count from 0, field and PC slots from 1; a result's resolved names who a slot went to.",
+    "Name the Pokémon by nickname in every slot argument (target, switch, slot, slots, box_slot) of `battle_turn`, `use_item`, `party_order`, `pc_deposit` and the rest: every index counts from 0 (party slots, box slots, box numbers, move slots, menu options), as `team`, `pc` and get_state show them; a result's resolved names who a slot went to.",
     "Set your lead with `party_order` before a boss or a risky route; check `team` after.",
     "Use `find_encounter` to look for the area's first encounter; pass purpose=\"grind\" only to train on a used area.",
     "Shop with `buy` and `sell` at a Mart: the clerk's real list is the truth (it grows with badges); `item_info` has prices and `find_item` says where an item is sold.",
@@ -96,7 +96,7 @@ HABITS: list[str] = [
     "The start of a new game (title screen and main menu, intro speech, wall clock, starter bag) has no goal tool: there, and only there, use `press_buttons` one press at a time with `look` before and after (help(\"new_game\")).",
     "A result reason rule_check_failed or cap_unknown means the rules could not be checked (an unreadable read): nothing was pressed; check `get_state` or `team`, then retry or `ask_user`; never work around it with `press_buttons`. heal_at_center, find_encounter, fish and grind go ahead on an unreadable read instead, and their `rules.warnings` says checks_not_run with the checks that did not run (e.g. a dead Pokémon the nurse would revive): `get_state` and act on it (bury the dead).",
     "A result reason double_battle_unsupported means a wild double battle or a battle beside a partner: nothing was pressed; never use `press_buttons` in it; call `ask_user` (the operator plays or skips that battle).",
-    "Before a battle beside a partner the game opens a party screen with CONFIRM: pick who fights with `choose_party` (1 to 3 slots, the first leads; fewer when fewer can fight), never `press_buttons`; until it is live-checked it refuses on a real run (not_live_checked): call `ask_user`.",
+    "Before a battle beside a partner the game opens a party screen with CONFIRM: pick who fights with `choose_party` (1 to 3 nicknames or party slots counted from 0, the first leads; fewer when fewer can fight), never `press_buttons`; until it is live-checked it refuses on a real run (not_live_checked): call `ask_user`.",
     "In a double battle call `battle_preview` first; one `battle_turn` carries an order for each of your Pokémon that can act; a refused order presses nothing. Give a move's target only when its preview row says needs_target; after a failure read held (what the game still holds) before the next call (help(\"doubles\")).",
 ]
 
@@ -210,7 +210,8 @@ def rules_briefing(data: dict | None = None, label: str | None = None) -> list[s
     d = _merge(yaml.safe_load(TEMPLATE.read_text()) or {}, data or {})
     r = Rules.from_dict(d)
     gy = r.graveyard_box
-    gy = "the last PC box" if gy == "last" else f"box {gy}" if isinstance(gy, int) else f"the box {gy!r}"
+    # rules.yaml numbers the box from 1 (the owner's config); the player counts from 0
+    gy = "the last PC box" if gy == "last" else f"box {gy - 1}" if isinstance(gy, int) else f"the box {gy!r}"
     out = [f"How this Nuzlocke run works and how to play it ({label or 'this run'}; help(\"rules\") is always current):",
            f"- A Pokemon that faints is dead: never revived, healed or used again. `bury` it at once (it goes to {gy}).",
            "- " + ("Losing a battle or a white-out (every Pokemon fainted) ends the run."

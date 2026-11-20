@@ -97,7 +97,7 @@ def test_team_names_everything_and_marks_dead(ex):
     st = NS(party=[m1, m2], badges=[1], map_group=0, map_num=0)
     out = L.team(ex, led, st, Rules(), tables=Tables())
     a, b = out["party"]
-    assert a["slot"] == 1 and a["species"] == "Mudkip" and a["nature"] == "Adamant"
+    assert (a["slot"], b["slot"]) == (0, 1) and a["species"] == "Mudkip" and a["nature"] == "Adamant"
     assert a["ability"] in ex.species[m1.species]["abilities"] and a["status"] is None
     assert a["moves"][0] == {"id": 33, "pp": 25, "name": "Tackle", "type": "Normal", "category": "Physical",
                              "power": 40, "accuracy": 100, "max_pp": 35}
@@ -136,21 +136,22 @@ def test_pc_marks_graveyard_last_by_default(ex):
     led = RunLedger()
     led.dead[8] = "ev1"
     out = L.pc(ex, led, None, Rules(), storage=storage(ex), tables=Tables())
-    assert out["graveyard_box"] == {"box": 14, "name": "BOX14"} and out["current_box"] == 1
+    assert out["graveyard_box"] == {"box": 13, "name": "BOX14"} and out["current_box"] == 0
     assert out["counts"] == {"total": 2, "boxes": 14}
     grave = [b for b in out["boxes"] if b["graveyard"]]
-    assert [g["box"] for g in grave] == [14] and grave[0]["mons"][0]["standing"]["dead"] is True
+    assert [g["box"] for g in grave] == [13] and grave[0]["mons"][0]["standing"]["dead"] is True
     boxed = out["boxes"][0]["mons"][0]       # a boxed Pokemon's HP and status are real (expansion keeps them)
-    assert (boxed["hp"], boxed["max_hp"], boxed["status"], boxed["slot"]) == (30, 40, None, 4)
+    assert (boxed["hp"], boxed["max_hp"], boxed["status"], boxed["slot"]) == (30, 40, None, 3)
 
 
 def test_pc_graveyard_from_rules_and_box_detail(ex):
     rules = Rules.from_dict({"pc": {"graveyard_box": "box3"}})
-    out = L.pc(ex, None, None, rules, box=1, storage=storage(ex))
-    assert out["graveyard_box"]["box"] == 3 and len(out["boxes"]) == 1
+    out = L.pc(ex, None, None, rules, box=0, storage=storage(ex))
+    assert out["graveyard_box"]["box"] == 2 and len(out["boxes"]) == 1
     assert "exp_to_next" in out["boxes"][0]["mons"][0]
-    assert L.pc(ex, None, None, Rules.from_dict({"pc": {"graveyard_box": 2}}), storage=storage(ex))["graveyard_box"]["box"] == 2
-    assert L.pc(ex, None, None, rules, box="BOX14", storage=storage(ex))["boxes"][0]["box"] == 14
+    assert L.pc(ex, None, None, Rules.from_dict({"pc": {"graveyard_box": 2}}), storage=storage(ex))["graveyard_box"]["box"] == 1   # rules.yaml counts from 1
+    assert L.pc(ex, None, None, rules, box="BOX14", storage=storage(ex))["boxes"][0]["box"] == 13
+    assert "error" in L.pc(ex, None, None, rules, box=14, storage=storage(ex))     # the old count-from-1 last box
     assert "error" in L.pc(ex, None, None, rules, box=99, storage=storage(ex))
     assert "error" in L.pc(ex, None, None, rules, storage={"current_box": "not_discovered", "boxes": "not_discovered"})
 

@@ -115,6 +115,8 @@ class ItemsMixin:
         return self._goal_run(self.menus, goal, s, body, **extra)
 
     def _slot(self, s, slot: int):
+        # ``slot`` is the executor's 1-based party slot (the game's screen); the MCP boundary converts the player's
+        # index (counted from 0) to it, and every hint prints slot - 1
         if not isinstance(slot, int) or not 1 <= slot <= len(s.party):
             return None
         m = s.party[slot - 1]
@@ -140,7 +142,7 @@ class ItemsMixin:
         s = self._state()
         n = len(s.party)
         if not (isinstance(slot_a, int) and isinstance(slot_b, int) and 1 <= slot_a <= n and 1 <= slot_b <= n):
-            return goal_result("failed", goal, "bad_slot", 0, s, f"slots are 1..{n}")
+            return goal_result("failed", goal, "bad_slot", 0, s, f"party slots count from 0: 0..{n - 1}")
         if slot_a == slot_b:
             return goal_result("failed", goal, "same_slot", 0, s, "pick two different slots")
         before = _pers(s)
@@ -171,7 +173,7 @@ class ItemsMixin:
         s = self._state()
         mon = self._slot(s, slot)
         if mon is None:
-            return goal_result("failed", goal, "bad_slot", 0, s, f"slots are 1..{len(s.party)}")
+            return goal_result("failed", goal, "bad_slot", 0, s, f"party slots count from 0: 0..{len(s.party) - 1}")
         if not mon.held_item:
             return goal_result("failed", goal, "holding_nothing", 0, s, f"{mon.nickname} holds no item; nothing pressed")
         items = self._item_table()
@@ -203,7 +205,7 @@ class ItemsMixin:
         s = self._state()
         mon = self._slot(s, slot)
         if mon is None:
-            return goal_result("failed", goal, "bad_slot", 0, s, f"slots are 1..{len(s.party)}")
+            return goal_result("failed", goal, "bad_slot", 0, s, f"party slots count from 0: 0..{len(s.party) - 1}")
         rec, near = self._find_item(item)
         if rec is None:
             return goal_result("failed", goal, "unknown_item", 0, s, f"no item {item!r}" + (f"; did you mean {near}" if near else ""))
@@ -406,7 +408,7 @@ class ItemsMixin:
         mon = self._slot(s, slot) if slot is not None else None
         if mon is None:
             return goal_result("failed", goal, "needs_slot" if slot is None else "bad_slot", 0, s,
-                               f"{name} is used on a party Pokémon: slot 1..{len(s.party)}")
+                               f"{name} is used on a party Pokémon: slot 0..{len(s.party) - 1} (counted from 0) or its nickname")
         if mon.hp <= 0:
             return goal_result("failed", goal, "dead", 0, s, f"{mon.nickname} has 0 HP (dead): no item is used on it")
         needs_move = rec.get("field_use") == 5 or name.startswith("PP ")
@@ -697,7 +699,7 @@ class ItemsMixin:
                if str(v.get("name", "")).lower().startswith("hm") and v.get("tm_move")}
         if moves[forget] not in hms:
             return None
-        return (f"move slot {forget} of {getattr(mon, 'nickname', None) or f'party slot {idx + 1}'} is an HM move and "
+        return (f"move slot {forget} of {getattr(mon, 'nickname', None) or f'party slot {idx}'} is an HM move and "
                 "can't be forgotten; nothing pressed. Call learn_move again with another slot, or learn_move(None) to "
                 "keep the old moves.")
 
@@ -717,6 +719,7 @@ class ItemsMixin:
         learned = [m for m in now.moves if m and m not in before.moves]
         for m in learned:
             new.append({"type": "tm_taught" if tm else "move_learned", "move": m, "slot": slot, "personality": p, "item": name})
+        # field item/level/move events log `slot` counted from 1, as since the first run; the MCP shows them from 0
         item = {"type": "item_used", "item": name, "slot": slot, "personality": p,
                 "effect": {"hp": [before.hp, now.hp], "level": [before.level, now.level],
                            "status": [before.status, now.status], "pp": [list(before.pp), list(now.pp)]}}

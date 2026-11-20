@@ -301,7 +301,7 @@ class GrindMixin(StatusMixin):
         s = self._state()
         party = [m for m in s.party if hasattr(m, "level") and not getattr(m, "is_egg", False)]
         if slots is not None and not all(isinstance(i, int) and 1 <= i <= len(s.party) for i in slots):
-            return goal_result("failed", goal, "bad_slots", 0, s, f"slots are 1..{len(s.party)}")
+            return goal_result("failed", goal, "bad_slots", 0, s, f"party slots count from 0: 0..{len(s.party) - 1}")
         if not isinstance(max_battles, int) or not 1 <= max_battles <= 100:
             return goal_result("failed", goal, "bad_max_battles", 0, s, "max_battles is 1..100")
         limit = cap if cap is not None else 100
@@ -398,7 +398,7 @@ class GrindMixin(StatusMixin):
             share1 = share_read() if share0 is not None else None
             out = {"party_order": order1 == order0, "exp_share": share0 is None or share1 == share0}
             if not all(out.values()):
-                fix = [f"party_order({a}, {b})" for a, b in swaps(order1)]
+                fix = [f"party_order({a - 1}, {b - 1})" for a, b in swaps(order1)]   # the player counts from 0
                 if not out["exp_share"]:
                     fix.append(f"set_exp_share({share0})")
                 out.update(found={"party_order": [names0.get(k) for k in order0], "exp_share": share0},

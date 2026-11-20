@@ -63,7 +63,7 @@ def _poll(actor, call: Call, pred, tries: int = 12):
 
 
 def choose_party(actor, slots: list[int], reason: str = "") -> dict:
-    """Pick `slots` (1 to 3 1-based party slots, in order: the first leads) on the choose-half party screen, then CONFIRM."""
+    """Pick `slots` (1 to 3 party slots counted from 1 here, the MCP converting the player's index counted from 0; in order: the first leads) on the choose-half party screen, then CONFIRM."""
     call = Call(goal={"type": "choose_party", "slots": slots, "reason": reason})
     chosen: list[dict] = []
 
@@ -78,7 +78,7 @@ def choose_party(actor, slots: list[int], reason: str = "") -> dict:
                                             f"({e}); nothing was pressed: call ask_user")
     if (not isinstance(slots, list) or not 1 <= len(slots) <= PICKS or len(set(slots)) != len(slots)
             or not all(isinstance(s, int) and not isinstance(s, bool) for s in slots)):
-        return fail("bad_action", f"slots must be 1 to {PICKS} different party slots (1-6), in the order they fight; "
+        return fail("bad_action", f"slots must be 1 to {PICKS} different party slots (counted from 0, 0-5, or nicknames), in the order they fight; "
                                   "nothing was pressed")
     if miss := actor._switch_missing():
         return fail("not_discovered", f"the party menu is not discovered for this ROM ({', '.join(miss)}); "
@@ -89,7 +89,7 @@ def choose_party(actor, slots: list[int], reason: str = "") -> dict:
     for s in slots:
         m = party[s - 1] if 1 <= s <= len(party) else None
         if m is None or m.is_egg or m.hp <= 0:
-            return fail("illegal_action", f"slot {s} cannot fight (empty, unreadable, an Egg or 0 HP); nothing was pressed")
+            return fail("illegal_action", f"slot {s - 1} cannot fight (empty, unreadable, an Egg or 0 HP); nothing was pressed")
     n = len(party)
     ring = [*range(n), CONFIRM, CANCEL]
     # shortcut: fixed settle, no input-ready signal discovered; upgrade if one is found
@@ -114,24 +114,24 @@ def choose_party(actor, slots: list[int], reason: str = "") -> dict:
     for s in slots:
         idx, m = s - 1, party[s - 1]
         if not _cursor_to(actor, call, idx, ring) or not actor._cursor_is(m.personality, idx):
-            return fail("menu_desync", f"the cursor is not on slot {s} ({m.nickname}, checked by personality); "
+            return fail("menu_desync", f"the cursor is not on slot {s - 1} ({m.nickname}, checked by personality); "
                                        "A was not pressed")
         actor._tap(call, "A")
         v = _poll(actor, call, lambda v: v.sub)
         if v is None:
-            return fail("menu_desync", f"no submenu after A on slot {s}; nothing further was pressed")
+            return fail("menu_desync", f"no submenu after A on slot {s - 1}; nothing further was pressed")
         if "ENTER" not in v.texts:
-            return fail("no_enter", f"slot {s}'s submenu is {v.texts}, without ENTER (NO ENTRY means the game already "
+            return fail("no_enter", f"slot {s - 1}'s submenu is {v.texts}, without ENTER (NO ENTRY means the game already "
                                     "holds it as picked, e.g. from an earlier call); the submenu is still open, nothing "
                                     "further was pressed: call ask_user")
         if not actor._cursor_is(m.personality, idx) or actor._sub_cursor_to(call, v.texts.index("ENTER"), len(v.texts)):
-            return fail("menu_desync", f"the submenu cursor did not reach ENTER for slot {s}; A was not pressed")
+            return fail("menu_desync", f"the submenu cursor did not reach ENTER for slot {s - 1}; A was not pressed")
         actor._tap(call, "A")
         if _poll(actor, call, lambda v: not v.sub) is None:
-            return fail("menu_desync", f"the submenu is still open after A on ENTER for slot {s}; nothing further "
+            return fail("menu_desync", f"the submenu is still open after A on ENTER for slot {s - 1}; nothing further "
                                        "was pressed")
         if "no more than" in actor._screen().vartext.lower():
-            return fail("too_many", f"the game refused slot {s}: it already holds {PICKS} picks (from an earlier "
+            return fail("too_many", f"the game refused slot {s - 1}: it already holds {PICKS} picks (from an earlier "
                                     "call); nothing further was pressed: call ask_user")
         chosen.append({"slot": s, "nickname": m.nickname, "personality": m.personality})
 

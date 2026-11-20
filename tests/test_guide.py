@@ -111,7 +111,7 @@ def test_briefing_follows_the_options():
     assert "Naming theme: Sea birds" in t and "No naming theme" not in t
     assert "No level cap" in t and "`bench`" not in t
     assert "Banned items (never use, give or buy): Revive, Max Revive." in t
-    assert "No items in battle" in t and "does not end the run" in t and "box 14" in t
+    assert "No items in battle" in t and "does not end the run" in t and "box 13" in t
     assert "Static and gift Pokemon are free" in t
     assert "one chance" not in _text({"encounters": {"first_per_area": False}})
 
