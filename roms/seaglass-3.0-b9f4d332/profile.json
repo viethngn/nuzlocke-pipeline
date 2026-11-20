@@ -423,6 +423,10 @@
         "1 boxed Pokemon decode with a valid checksum at that size, 0 fail"
       ]
     },
+    "AutoRun": {
+      "mask": 1,
+      "on": 1
+    },
     "PlayerAvatar": {
       "flags_off": 0,
       "running_state_off": 2,
@@ -1540,6 +1544,13 @@
       "size": 4,
       "evidence": [
         "u32 at SaveBlock2+0xAC has low 16 bits 0xC110, the key that makes the ball quantity read 5; vanilla offset"
+      ]
+    },
+    "sb2.autoRun": {
+      "addr": "0x00000F2C",
+      "size": 1,
+      "evidence": [
+        "measured live on a test run, 2026-11-20 (Route 116), five toggles labelled by the game's message: bit 0 of 0x0200C8D8 read 1 after every \"Auto Run Enabled.\" and 0 after every \"Auto Run Disabled.\", and stayed 1 through a 5-step walk; gSaveBlock2Ptr read 0x0200B9AC then, so SaveBlock2+0xF2C (vanilla sizeof(SaveBlock2) is 0xF2C: Seaglass appended it); read through the pointer, the save blocks relocate"
       ]
     },
     "gBattleTypeFlags": {

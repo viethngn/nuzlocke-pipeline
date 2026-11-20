@@ -33,7 +33,6 @@ STEP_HOLD, STEP_RELEASE = 6, 3
 # Without the avatar's tile-transition byte: wait after a press until a walk-speed step (16 frames) begun in it has landed.
 LAND_WAIT = 8
 LAND_POLL = 2
-RUN_FRAMES_MAX = 12        # a step landed this soon after its press began ran (8-frame step); a walked one takes 16
 RUN_KINDS = ("hold_b", "auto_run_toggle")   # profile mechanics.run.kind: a fact about the ROM, never an on/off
 ENCOUNTER_TILES = LAND_ENCOUNTER | WATER_ENCOUNTER
 MAX_REPLANS = 3
@@ -96,8 +95,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         self.catch_refusal = None     # () -> the rules' refusal of a catch now, wired by the MCP server (likewise)
         self.catch_cap = None         # (battler personality) -> RulesEngine.catch_cap_note, wired by the MCP server (likewise)
         self.hold_run = False         # hold_b ROMs: the player's set_running choice, honoured by every walked step
-        self.run_seen = None          # {"on", "source"}: the run state seen on the last timed step (no RAM address)
-        self._step_frames = None      # frames from the last walking press to its landing (None: not timed)
+        self.run_seen = None          # {"on", "source"}: the toggle's last message seen by this process (no RAM address)
 
     # -- battle goals (pipeline.battle.actor) ---------------------------------------------------
     @property
@@ -169,11 +167,11 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
 
     def note_text(self, s) -> None:
         """Every state read: the toggle's own message on screen sets the tracked run state (this process's memory:
-        a server restart forgets it until the next message, RAM or timed step)."""
+        a server restart forgets it until the next message; RAM, when known, is read instead)."""
         text = getattr(s, "text", None)
         got = self.run_message(text) if text else None
         if got is not None:
-            self.run_seen = {"on": got, "by": "message",
+            self.run_seen = {"on": got,
                              "source": f"the game's message {' '.join(text.split())!r} when the toggle key was last "
                                        "pressed (kept in this server's memory: a restart forgets it)"}
 
@@ -184,37 +182,48 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         if self.hold_run and run.get("kind") == "hold_b":
             keys += (run.get("key") or "B",)
         self.client.press([KeyPress(keys=keys, hold=STEP_HOLD, release=STEP_RELEASE)])
-        self._step_frames = self._land()
+        self._land()
 
-    def _land(self) -> int | None:
-        """Wait until the step a press began has landed, so the next press is not lost in it. With
-        layouts.PlayerAvatar.tile_transition_off (`nuz discover --only run_state`): poll it to 0 and return the frames
-        from the press start (the step's timing); otherwise a fixed wait and None."""
+    def _land(self) -> None:
+        """Wait until the step a press began has landed, so the next press is not lost in it: poll
+        layouts.PlayerAvatar.tile_transition_off to 0 (`nuz discover --only run_state`), else a fixed wait. Not a run
+        reading: on Seaglass both a run and a walk step land within the press (measured 5 and 8 busy frames)."""
         sym = (getattr(self.profile, "symbols", None) or {}).get("gPlayerAvatar")
         off = ((getattr(self.profile, "layouts", None) or {}).get("PlayerAvatar") or {}).get("tile_transition_off")
         if sym is None or off is None:
             self.client.advance(LAND_WAIT)
-            return None
-        frames, end = STEP_HOLD + STEP_RELEASE, STEP_HOLD + STEP_RELEASE + LAND_WAIT + 2 * LAND_POLL
-        while frames < end and self.client.read(sym.addr + off, 1)[0]:
+            return
+        waited = 0
+        while waited < LAND_WAIT + 2 * LAND_POLL and self.client.read(sym.addr + off, 1)[0]:
             self.client.advance(LAND_POLL)
-            frames += LAND_POLL
-        return frames
+            waited += LAND_POLL
 
-    def _observe_step(self, s: GameState) -> None:
-        """A one-tile step on foot was timed: note whether it ran, for running() when RAM has no run state."""
-        f = self._step_frames
-        if f is None or (self.run_seen or {}).get("by") == "message":
-            return                             # the toggle's own message beats a step on a tile where running is refused
-        ran = f <= RUN_FRAMES_MAX
-        self.run_seen = {"on": ran, "by": "timing", "source": (
-            f"the last walked step, to ({s.x},{s.y}) on map {s.map_group}.{s.map_num}, landed {f} frames after its "
-            "press: " + ("it ran" if ran else "it walked (running off, or not allowed on that tile or map)"))}
+    def _auto_run_ram(self) -> tuple[bool, str] | None:
+        """(on, where) from the auto-run byte: `sb2.autoRun` / `sb1.autoRun` (an offset into the save block, read
+        through its pointer every time: the game relocates the save blocks) or a fixed `autoRun`; None when unknown."""
+        syms, lay = self.profile.symbols, self.profile.layouts.get("AutoRun")
+        if not lay:
+            return None
+        for name, ptr in (("sb2.autoRun", "gSaveBlock2Ptr"), ("sb1.autoRun", "gSaveBlock1Ptr"), ("autoRun", None)):
+            sym = syms.get(name)
+            if sym is None:
+                continue
+            if ptr is None:
+                addr, where = sym.addr, f"{sym.addr:#x}"
+            else:
+                if ptr not in syms:
+                    return None
+                base = int.from_bytes(self.client.read(syms[ptr].addr, 4), "little")
+                addr, where = base + sym.addr, f"{ptr} ({base:#x}) + {sym.addr:#x}"
+            v = self.client.read(addr, 1)[0]
+            return (v & lay["mask"]) == lay["on"], f"RAM {where} & {lay['mask']:#x}"
+        return None
 
     def running(self) -> dict:
         """{available, kind, key, on, source}, read-only. kind from profile mechanics.run (a ROM fact): hold_b (on is
-        the set_running choice), auto_run_toggle (on from RAM when discovered, else from the last timed step), none;
-        unknown when the profile does not say. on is None when it cannot be known and `source` says why."""
+        the set_running choice), auto_run_toggle (on from RAM when known, else from the toggle's last message seen by
+        this process), none; unknown when the profile does not say. on is None when it cannot be known and `source`
+        says why."""
         m = self._run_facts()
         kind = m.get("kind")
         if kind == "none":
@@ -227,19 +236,16 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         if kind == "hold_b":
             return {**out, "on": self.hold_run,
                     "source": f"your set_running choice: the walk tools hold {key} on each step while on"}
-        sym, lay = self.profile.symbols.get("autoRun"), self.profile.layouts.get("AutoRun")
-        if sym is not None and lay:
-            v = self.client.read(sym.addr, 1)[0]
-            return {**out, "on": (v & lay["mask"]) == lay["on"],
-                    "source": f"RAM {sym.addr:#x} & {lay['mask']:#x} (nuz discover --only run_state)"}
+        ram = self._auto_run_ram()
+        if ram is not None:
+            return {**out, "on": ram[0], "source": ram[1]}
         if self.run_seen is None:
             self._state()                      # its message may be on screen now (note_text)
         if self.run_seen is not None:
-            return {**out, **{k: v for k, v in self.run_seen.items() if k != "by"}}
+            return {**out, **self.run_seen}
         return {**out, "on": None, "source": "unknown: no RAM address for it (`nuz discover --only run_state`, test runs "
-                                             f"only), and this server process has seen no {key} message and timed no "
-                                             "step (the step timing needs layouts.PlayerAvatar.tile_transition_off "
-                                             "from the same discovery; a server restart forgets what was seen)"}
+                                             f"only), and this server process has seen no {key} message (a server "
+                                             "restart forgets what was seen)"}
 
     def set_running(self, on: bool) -> dict:
         """hold_b: remember the choice (nothing pressed). auto_run_toggle with messages (Seaglass): tap the key, read
@@ -679,8 +685,6 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                                f"one press moved you from {(prev.x, prev.y)} to {here}, past {positions[i + 1]}: the "
                                "tiles in between were not checked before; look, then call again to go on")
                 if ahead is not None:
-                    if ahead == i + 1 and not swim and abs(here[0] - prev.x) + abs(here[1] - prev.y) == 1:
-                        self._observe_step(s)
                     i = ahead
                     replans = 0
                     retried.clear()

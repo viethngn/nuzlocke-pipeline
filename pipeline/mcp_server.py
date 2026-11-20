@@ -859,7 +859,7 @@ def exp_share() -> dict:
 
 @mcp.tool()
 def running() -> dict:
-    """[look] Whether this ROM can run and whether running is on: {available, kind, key, on, source}. kind is hold_b (on is your set_running choice), auto_run_toggle (a key toggles it; on is read from RAM when discovered, else from the game's own message the last time the key was pressed (set_running, press_buttons or a walk that met it), else from how fast the last walked step went; the message and the timing live in this server's memory, so a restart forgets them), none, or unknown (the profile does not say). on is null when it cannot be known and `source` says why. Running does not change the walk tools' stops. Needs the emulator. Read-only, not recorded."""
+    """[look] Whether this ROM can run and whether running is on: {available, kind, key, on, source}. kind is hold_b (on is your set_running choice), auto_run_toggle (a key toggles it; on is read from RAM when known (Seaglass: a save-block flag), else from the game's own message the last time the key was pressed (set_running, press_buttons or a walk that met it), which lives in this server's memory, so a restart forgets it), none, or unknown (the profile does not say). on is null when it cannot be known and `source` says why. Running does not change the walk tools' stops. Needs the emulator. Read-only, not recorded."""
     return _guard(lambda: _get_ctx()[2].running())
 
 
