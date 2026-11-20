@@ -1,4 +1,4 @@
-"""``run_state`` discovery (test runs only: `discover` checks `require_test_run`): the RAM byte an auto-run toggle
+"""``run_state`` discovery (never on a real run: `discover` checks `require_test_run`): the RAM byte an auto-run toggle
 key flips, and the player avatar's tile-transition byte, which times a step (8 frames running, 16 walking).
 Self-driving from the overworld on an open outdoor tile with no grass or trainer in reach.
 

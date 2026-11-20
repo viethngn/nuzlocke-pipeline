@@ -12,7 +12,7 @@ from pipeline.battle.condition_discovery import step_conditions
 from pipeline.rom.discover.bag import step_bag_pockets
 from pipeline.rom.discover.storage import step_storage
 from pipeline.rom.discover.battle import step_bag, step_battle_ram, step_trainer
-from pipeline.rom.discover.core import ALL_STEPS, Ask, Found, merge_profile, render_report
+from pipeline.rom.discover.core import ALL_STEPS, PRESSING_STEPS, Ask, Found, merge_profile, render_report
 from pipeline.rom.discover.dialogue import step_dialogue
 from pipeline.rom.discover.doubles import step_battle_doubles
 from pipeline.rom.discover.egg_hatch import step_egg_hatch
@@ -109,7 +109,7 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
             return False
         step_bag(c, ask, tables, out)
 
-    def s_battle_doubles():   # test run, trainer double battle: A on FIGHT / POKéMON / a move only, never confirms
+    def s_battle_doubles():   # test run or no run, trainer double battle: A on FIGHT / POKéMON / a move only, never confirms
         if tables is None:
             out.pending["battle_doubles"] = no_tables
             return False
@@ -149,7 +149,7 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
             return False
         return step_egg_hatch(c, ask, out)
 
-    def s_run_state():      # test runs only (discover checks): steps out and back on an open tile, taps R (even times)
+    def s_run_state():      # never on a real run (discover checks): steps out and back on an open tile, taps R (even times)
         if only is None:
             return False
         if profile is None:
@@ -231,9 +231,9 @@ def discover(rom_id: str, layout: str | None = None, ask: Ask = input,
     from pipeline.rom.profile import ProfileError, load_profile
     from pipeline.state.reader import read_state
 
-    if only and "run_state" in only:          # it walks the player and taps the run key: never on a real run
+    if (set(ALL_STEPS) if only is None else only) & PRESSING_STEPS:    # never press keys in a real run
         from pipeline.dev import require_test_run
-        require_test_run(rom_id)
+        require_test_run(rom_id, allow_no_run=True)                   # no run at all: onboarding a new ROM
     rom_path = rom_path or find_rom(rom_id)
     info = identify(rom_path)
     c = client or EmuClient()

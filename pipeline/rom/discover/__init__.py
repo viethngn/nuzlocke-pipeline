@@ -3,7 +3,7 @@ keep working after the split into core / m1 / map / dialogue / runner."""
 
 from pipeline.rom.discover.core import (  # noqa: F401
     ALL_STEPS, CHUNK, EXTRA_STEPS, EWRAM, EWRAM_IWRAM, IDLE_FRAMES, IWRAM, M1_STEPS, PENDING_M2,
-    PENDING_NOTES, ROM_RANGE, SETTLE_FRAMES, Ask, Found, Snapshot, _read, _u32, _vanilla,
+    PENDING_NOTES, PRESSING_STEPS, ROM_RANGE, SETTLE_FRAMES, Ask, Found, Snapshot, _read, _u32, _vanilla,
     diff_candidates, find_party, find_pointers_to, merge_profile, render_report, snapshot,
     step_dir, _valid_mon, _fmt,
 )

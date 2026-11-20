@@ -1,4 +1,4 @@
-"""Double-battle discovery: ``battle_doubles`` (``nuz discover --only battle_doubles``, on a test run only).
+"""Double-battle discovery: ``battle_doubles`` (``nuz discover --only battle_doubles``; refused on a real run).
 
 At the left Pokemon's action menu of a trainer double battle it finds the target picker's controller signature and
 its cursor byte (gMultiUsePlayerCursor), the show-targets / show-field signatures when the left knows such a move,
