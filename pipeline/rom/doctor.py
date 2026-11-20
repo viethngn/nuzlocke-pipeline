@@ -27,7 +27,17 @@ BATTLE = ["symbol:gBattleMons", "layout:BattlePokemon", "symbol:gActionSelection
 
 MENUS = ["mode:start_menu", "mode:party_menu", "mode:party_submenu", "symbol:gStartMenuCursor",
          "symbol:gPartyMenuCursor", "symbol:gPartySubmenuCursor", "symbol:sStartMenuActions",
-         "symbol:sPartySubmenuActions", "layout:FieldMenus"]       # (the field menus; not the battle switch's needs)
+         "symbol:sPartyMenuInternal", "layout:PartyMenuInternal", "layout:FieldMenus"]   # (the field menus)
+
+# Fields of a heap block (the game's Alloc'd structs): their address differs per map and per screen, so a fixed
+# address is evidence only. symbol -> (static pointer symbol, layout naming the offset) that reads it, or None while
+# no pointer is known (then the reader re-verifies what it reads and refuses as not_discovered).
+HEAP_FIELDS: dict[str, tuple[str, str] | None] = {
+    "sPartySubmenuActions": ("sPartyMenuInternal", "PartyMenuInternal"),
+    "gMoveForgetCursor": ("sMonSummaryScreen", "SummaryScreen"),
+    "sStorage.menuItems": None,         # sStorage (pokemon_storage_system.c) is Alloc'd
+    "sChooseBoxMenu.curBox": None,      # sChooseBoxMenu points into sStorage
+}
 
 PC_NEED = ["mode:pc_storage", "symbol:sBoxCursorArea", "symbol:sBoxCursorPosition", "symbol:sStorage.menuItems",
            "symbol:sChooseBoxMenu.curBox", "layout:PCStorage"]
@@ -253,6 +263,11 @@ def unverified(profile) -> list[dict]:
     if st and any("not a checksum" in e for e in st.get("evidence") or []):
         out.append({"what": "layout:Storage", "why": "slot size not confirmed by a boxed Pokémon's checksum",
                     "fix": ("storage", "after depositing a Pokémon in a box")})
+    for name, via in HEAP_FIELDS.items():
+        if name in profile.symbols and (via is None or via[0] not in profile.symbols or not profile.layouts.get(via[1])):
+            out.append({"what": f"symbol:{name}", "why": "a heap field stored as a fixed address with no pointer + offset "
+                        + (f"(symbol:{via[0]}, layout:{via[1]})" if via else "known yet (readers re-verify and refuse)")
+                        + ": it moves with the heap per map", "fix": PRODUCERS.get(f"symbol:{via[0]}") if via else None})
     if not profile.verified:
         out.append({"what": "profile", "why": "profile.verified is false", "fix": None})
     return out

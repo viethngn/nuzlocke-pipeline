@@ -33,12 +33,28 @@ SETTLE_FRAMES = 90
 
 
 BRIDGE_ERRORS = (BridgeError, BridgeTimeout, OSError)
+EWRAM_LO, EWRAM_HI = 0x02000000, 0x02040000
+PARTY_INTERNAL = "sPartyMenuInternal"     # static pointer to the heap struct whose actions[] lists the slot submenu
 
 
 class MenuError(Exception):
     def __init__(self, reason: str, hint: str, screen: str | None = None, facts: dict | None = None):
         super().__init__(f"{reason}: {hint}")
         self.reason, self.hint, self.screen, self.facts = reason, hint, screen, facts
+
+
+def party_actions_addr(client, p: Profile) -> int:
+    """Address of the party submenu's action ids, read now: *sPartyMenuInternal + layouts.PartyMenuInternal.actions.
+    The struct is a heap block that sits elsewhere per map (tides-04 item 95: 0x0201D820 on the field, 0x0201DA9C in
+    a Pokémon Center), so the field address sPartySubmenuActions is evidence only and never read."""
+    sym, off = p.symbols.get(PARTY_INTERNAL), (p.layouts.get("PartyMenuInternal") or {}).get("actions")
+    if sym is None or off is None:
+        raise MenuError("not_discovered", f"needs {PARTY_INTERNAL} and layouts.PartyMenuInternal.actions in the "
+                        "profile: run `nuz discover <rom> --only field_menus` (nothing was pressed)")
+    ptr = struct.unpack("<I", client.read(sym.addr, 4))[0]
+    if not EWRAM_LO <= ptr < EWRAM_HI - off - 8:
+        raise MenuError("menu_desync", f"{PARTY_INTERNAL} reads 0x{ptr:08X}: no party menu is open")
+    return ptr + off
 
 
 @dataclass
@@ -53,7 +69,7 @@ class Snap:
 
 class MenuDriver:
     NEEDS = ("gMain", "sMenu", "sLockFieldControls", "gStartMenuCursor", "gPartyMenuCursor",
-             "gPartySubmenuCursor", "sStartMenuActions", "sPartySubmenuActions", "gPlayerPartyCount")
+             "gPartySubmenuCursor", "sStartMenuActions", PARTY_INTERNAL, "gPlayerPartyCount")
 
     def __init__(self, client: EmuClient, profile: Profile, rom: RomImage, reader=None):
         self.c, self.p, self.rom = client, profile, rom
@@ -69,6 +85,8 @@ class MenuDriver:
         miss += [f"mode_signatures.{n}" for n in ("overworld", "party_menu") if n not in self.p.mode_signatures]
         if not self.p.layouts.get("FieldMenus"):
             miss.append("layouts.FieldMenus")
+        if "actions" not in (self.p.layouts.get("PartyMenuInternal") or {}):
+            miss.append("layouts.PartyMenuInternal.actions")
         if miss:
             raise MenuError("not_discovered", f"needs {', '.join(miss)} in the profile: run "
                             "`nuz discover <rom> --only field_menus` (nothing was pressed)")
@@ -104,17 +122,19 @@ class MenuDriver:
 
     def entries(self, kind: str, count: int | None = None) -> list[str]:
         """The open menu's entry texts, read now: ``start`` or ``party_submenu``."""
-        arr, tbl = {"start": ("sStartMenuActions", "start_menu_items_table"),
-                    "party_submenu": ("sPartySubmenuActions", "party_submenu_items_table")}[kind]
+        tbl = {"start": "start_menu_items_table", "party_submenu": "party_submenu_items_table"}[kind]
         fm = self.p.layouts["FieldMenus"]
         n = count if count is not None else (lambda m: m["max"] - m["min"] + 1)(self._snap().menu)
         if not 1 <= n <= 12 or tbl not in fm:
             raise MenuError("menu_desync", f"{kind} menu entry count {n} is not plausible")
-        ids = self.c.read(self._addr(arr), n)
+        ids = self.c.read(self._actions_addr(kind), n)
         texts = [self.text_at(fm[tbl], i) for i in ids]
         if None in texts:
             raise MenuError("menu_desync", f"{kind} menu action ids {list(ids)} do not index the ROM table")
         return texts
+
+    def _actions_addr(self, kind: str) -> int:
+        return self._addr("sStartMenuActions") if kind == "start" else party_actions_addr(self.c, self.p)
 
     def screen(self) -> str:
         """overworld | dialogue | start_menu | party_menu | party_submenu | field_bag | bag | other."""
@@ -150,13 +170,12 @@ class MenuDriver:
                 self.p.mode_signatures.get("party_menu"): "party_submenu"}.get(sn.cb2)
         if kind and sn.window_open:
             n = sn.menu["max"] - sn.menu["min"] + 1
-            arr = "sStartMenuActions" if kind == "start" else "sPartySubmenuActions"
             try:
                 try:
                     out["entries"] = self.entries(kind, n)
                 except MenuError:
-                    out["ids"] = list(self.c.read(self._addr(arr), n)) if 1 <= n <= 12 else []
-            except KeyError:        # a profile without the field-menu symbols or tables: the rest still stands
+                    out["ids"] = list(self.c.read(self._actions_addr(kind), n)) if 1 <= n <= 12 else []
+            except (KeyError, MenuError):   # a profile without the field-menu symbols or tables: the rest still stands
                 pass
         return out
 

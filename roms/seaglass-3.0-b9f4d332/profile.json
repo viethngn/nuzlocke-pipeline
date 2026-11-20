@@ -1285,7 +1285,9 @@
     "exp_cap": {
       "kind": "soft",
       "at_cap_divisor": 2,
-      "proven_caps": [15],
+      "proven_caps": [
+        15
+      ],
       "below_cap_boost": false,
       "evidence": [
         "Seaglass doc D1 p2: at the gym leader's max level exp gain is halved for a few levels, then cut further (hack_features level_cap kind soft)",
@@ -1624,7 +1626,8 @@
       "addr": "0x0201D82F",
       "size": 6,
       "evidence": [
-        "party submenu: 6 (sMenu entry count) distinct u8 action ids at 0x0201D82F, each indexing the ROM table of {text, func} entries at 0x0869ECF0; texts ['SUMMARY', 'SWITCH', 'FOLLOWER', 'ITEM', 'POK\u00e9DEX', 'CANCEL']; 1 candidate"
+        "party submenu: 6 (sMenu entry count) distinct u8 action ids at 0x0201D82F, each indexing the ROM table of {text, func} entries at 0x0869ECF0; texts ['SUMMARY', 'SWITCH', 'FOLLOWER', 'ITEM', 'POK\u00e9DEX', 'CANCEL']; 1 candidate",
+        "a heap field (PartyMenuInternal.actions = *sPartyMenuInternal + 15; the heap runs 0x0201D810-0x02039810, D-142): evidence only, never read. Live 2026-11-20 in the Rustboro Pok\u00e9mon Center this address held [2, 0, 0, 0, 0, 3] (decoded FOLLOWER, SUMMARY x4, SET) while the submenu showed six entries at pointer 0x0201DA9C + 15"
       ]
     },
     "gPartySubmenuCursor": {
@@ -1701,7 +1704,8 @@
       "addr": "0x02019960",
       "size": 4,
       "evidence": [
-        "EWRAM pointer 0x0201D820 at -13 bytes from gPartyMenuCursor; the only one of 64 words that lands 0..64 before sPartySubmenuActions 0x0201D82F (offset 15)"
+        "EWRAM pointer 0x0201D820 at -13 bytes from gPartyMenuCursor; the only one of 64 words that lands 0..64 before sPartySubmenuActions 0x0201D82F (offset 15)",
+        "live 2026-11-20 (test run, Rustboro Pok\u00e9mon Center, slot submenu open with SUMMARY, SWITCH, FOLLOWER, ITEM, POK\u00e9DEX, CANCEL): the pointer read 0x0201DA9C, not the field's 0x0201D820 (the heap is laid out differently there); pointer + 15 (layouts.PartyMenuInternal.actions) held [0, 1, 2, 8, 32, 7], the six entries on screen"
       ]
     },
     "gMultiUsePlayerCursor": {
