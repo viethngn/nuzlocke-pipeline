@@ -552,7 +552,8 @@ def test_exact_damage_rows_ohko_super_fang_endeavor_psywave():
     r = _theirs("EFFECT_OHKO", bmon(1, hp=30, level=20), foe)
     assert r["minPct"] == r["maxPct"] == 75.0 and "bound" not in r
     assert _theirs("EFFECT_OHKO", bmon(1, hp=30, level=21), foe)["maxPct"] == 0       # fails on a higher level
-    assert _theirs("EFFECT_OHKO", bmon(1, hp=30, ability="Sturdy"), foe)["maxPct"] == 0
+    assert _theirs("EFFECT_OHKO", bmon(1, hp=30, ability="Sturdy"), dict(foe, ability="Keen Eye"))["maxPct"] == 0
+    assert _theirs("EFFECT_OHKO", bmon(1, hp=30, ability="Sturdy"), foe)["maxPct"] == 75   # its ability unread: it may break Sturdy
     assert _theirs("EFFECT_OHKO", bmon(1, hp=40, item="Focus Sash"), foe)["maxPct"] == 97.5  # 39 HP
     assert _theirs("EFFECT_SUPER_FANG", bmon(1, hp=31), foe)["maxPct"] == 37.5       # 15 HP
     assert _theirs("EFFECT_ENDEAVOR", bmon(1, hp=31), foe)["maxPct"] == 75          # at most 30 of 40 HP: the user may be hurt first
