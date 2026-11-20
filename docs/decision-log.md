@@ -1931,3 +1931,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** D-163.
 - **Cost if wrong / revisit when:** nothing here ran in the live game. Open: (1) if auto-run is ON while `mechanics.run` is unset, one normal press moves two tiles and the second skips the sight and encounter checks; `press_buttons` accepts R (a guard was proposed to the user). (2) The hatch scene and its yes/no nickname prompt are not handled by `advance_dialog` / `answer_prompt`; a gift without a nickname gets no `nickname_missing` note. (3) The game-side running facts (16 vs 8 frames, no change to encounters or sight) are from knowledge of the base, not confirmed on the ROM. Suite: 2054 passed, 0 failed.
 - **Refs:** pipeline/nuzlocke/engine.py, lookups.py; pipeline/run/recorder.py; pipeline/exec/executor.py, grind.py; pipeline/battle/actor.py, catch.py; pipeline/guide.py; pipeline/mcp_server.py
+
+### D-165 · 2026-11-20 · Running is the player's choice, not a profile switch; the stretch-4 faults are to be fixed
+- **By:** user
+- **Scope:** general
+- **Decision:** "running shouldn't be a hard config. It should be the player agent to decide to toggle or hold run or not. Just need to keep track whether auto run is on or off for move tracking." Supersedes the on/off meaning of `mechanics.run` in D-164: the profile keeps only facts about the ROM's running (kind, key). `press_buttons` keeps accepting R (the proposed refusal is declined). The walker must be exact whatever the run state is, and the tools track and show that state. Also: "yes, fix the roxanne-stretch faults" (notes items 95 to 108).
+- **Why:** the owner's standing principle (D-151, D-161): the tool informs and stays correct, the player decides.
+- **Cost if wrong / revisit when:** the reworked walker needs live checks on a test run before the real run relies on it; until it is merged and checked, auto-run switched on by a raw R press makes one press move two tiles.
+- **Refs:** docs/superpowers/specs/2026-11-20-running-design.md
