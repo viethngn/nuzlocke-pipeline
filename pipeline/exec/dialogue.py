@@ -5,6 +5,7 @@ Never presses A while a choice prompt (yes/no, multichoice) is open.
 from __future__ import annotations
 
 from pipeline.emu.client import KeyPress
+from pipeline.exec import hatch
 from pipeline.exec.navigator import DELTA
 from pipeline.exec.result import goal_result
 from pipeline.state.reader import GameState
@@ -22,6 +23,8 @@ MAX_UNKNOWN_POLLS_AFTER_TEXT = 60
 # mode unknown: a full-screen scene with its own callback2 (title, intro, wall clock, starter bag), not a field dialogue
 UNKNOWN_SCREEN_HINT = ("the screen is not a field dialogue this tool knows (mode unknown): call `look` to see it; "
                        "at the start of a new game see help(\"new_game\")")
+HATCH_PROMPT_HINT = ("an Egg hatched and the game asks to nickname it (YES/NO): answer_prompt(\"yes\") opens the naming "
+                     "keyboard, then nickname(name); the run's rules require a nickname")
 MAX_PRESSES = 200        # hard cap; a story scene took 47 presses (tides-01 e000361..e000368)
 STALL_PRESSES = 20       # presses with no new text: A is not moving this screen on
 
@@ -50,6 +53,8 @@ class DialogueMixin:
         stalled = 0
         unknown = 0
         graced = False
+        start = None            # the first state read: an Egg due then, or hatched since, makes an unknown screen a hatch
+        in_scene = 0
 
         def res(status, reason, st):
             return goal_result(status, goal, reason, steps + presses, st,
@@ -57,6 +62,7 @@ class DialogueMixin:
 
         while True:
             s = self._state()
+            start = start or s
             if s.mode == "battle":
                 return res("interrupted", "battle", s)     # the MCP layer adds the battle_turn hint
             if s.mode == "dialogue":
@@ -64,6 +70,12 @@ class DialogueMixin:
                 if s.text and (not lines or lines[-1] != s.text):
                     lines.append(s.text)
                     stalled = 0
+                if not s.text and lines and hatch.looks_like_hatch(lines[-1], start.party, s.party):
+                    in_scene += CHUNK               # "Oh?" closed: the fade into the hatch scene, no A on it
+                    if in_scene > hatch.HATCH_WAIT_FRAMES:
+                        return res("interrupted", "egg_hatching", s)
+                    self.client.advance(CHUNK)
+                    continue
                 if s.prompt_open:
                     return res("interrupted", "choice_prompt", s)
                 if presses >= max_presses or stalled >= STALL_PRESSES:
@@ -82,11 +94,68 @@ class DialogueMixin:
                     return goal_result("interrupted", goal, "naming_keyboard", steps + presses, s,
                                        "the naming keyboard is open: call nickname(name)")
                 graced = False
+                sc = hatch.scene(self.client, self.profile)
+                if sc is not None and sc["on"]:            # the hatch scene plays by itself: wait, press nothing
+                    if sc["prompt"]:
+                        return goal_result("interrupted", goal, "hatch_nickname_prompt", steps + presses, s,
+                                           "\n".join(lines + [" ".join(sc["text"].split()),
+                                                               HATCH_PROMPT_HINT]))
+                    in_scene += CHUNK
+                    if in_scene > hatch.HATCH_WAIT_FRAMES:
+                        return goal_result("interrupted", goal, "egg_hatching", steps + presses, s,
+                                           "\n".join(lines + [f"the hatch scene did not reach its nickname question in "
+                                                              f"{hatch.HATCH_WAIT_FRAMES} frames (nothing was pressed in "
+                                                              "it): call `look`"]))
+                    self.client.advance(CHUNK)
+                    continue
+                if sc is None and hatch.looks_like_hatch(lines[-1] if lines else "", start.party, s.party):
+                    return goal_result("interrupted", goal, "egg_hatching", steps + presses, s,
+                                       "\n".join(lines + ["this looks like an Egg hatching (an Egg at 0 egg cycles, or one "
+                                                          "that just hatched): " + hatch.HAND_STEPS]))
                 unknown += 1
                 if unknown > (MAX_UNKNOWN_POLLS_AFTER_TEXT if lines else MAX_UNKNOWN_POLLS):
                     return goal_result("interrupted", goal, "script_lock", steps + presses, s,
                                        "\n".join(lines + [UNKNOWN_SCREEN_HINT]))
                 self.client.advance(CHUNK)
+
+    def hatch_answer(self, answer: str, s: GameState) -> dict:
+        """YES (A) or NO (B) at the hatch scene's "nickname the newly hatched X?" question, only once it is identified
+        (the scene's callback2, the nickname text and an open two-option sMenu). YES with the cursor on NO moves it Up
+        first and reads it back. Nothing is pressed on any other screen."""
+        goal = {"type": "answer_prompt", "answer": answer}
+        if answer not in ("yes", "no"):
+            return goal_result("failed", goal, "bad_action", 0, s, "answer must be 'yes' or 'no'; nothing was pressed")
+        sc = hatch.scene(self.client, self.profile)
+        if sc is None:
+            return goal_result("failed", goal, "not_discovered", 0, s,
+                               "no battle prompt is open and the screen is not the field; if this is an Egg's hatch "
+                               "scene, " + hatch.HAND_STEPS + "; nothing was pressed")
+        if not sc["prompt"]:
+            return goal_result("failed", goal, "no_prompt", 0, s,
+                               ("the hatch scene is still playing: call advance_dialog (it waits for the question)"
+                                if sc["on"] else UNKNOWN_SCREEN_HINT) + "; nothing was pressed")
+        steps = 0
+        if answer == "yes" and sc["cursor"] != 0:
+            self._tap("Up", CURSOR_HOLD, CURSOR_RELEASE)
+            steps += 1
+            sc = hatch.scene(self.client, self.profile)
+            if not sc["prompt"] or sc["cursor"] != 0:
+                return goal_result("failed", goal, "cursor_mismatch", steps, self._state(),
+                                   "the YES/NO cursor did not reach YES after Up; nothing answered")
+        self._tap("A" if answer == "yes" else "B", A_HOLD, A_RELEASE)        # B answers NO wherever the cursor is
+        steps += 1
+        for _ in range(MAX_UNKNOWN_POLLS_AFTER_TEXT):
+            self.client.advance(CHUNK)
+            if answer == "yes" and "naming_screen" in self.profile.mode_signatures and self.naming.on_keyboard():
+                return goal_result("interrupted", goal, "naming_keyboard", steps, self._state(),
+                                   "the naming keyboard is open: call nickname(name)")
+            st = self._state()
+            if st.mode == "overworld":
+                return goal_result("done", goal, "answered", steps, st,
+                                   "the hatchling was not nicknamed: the run's rules require one (noted)"
+                                   if answer == "no" else None)
+        return goal_result("interrupted", goal, "script_lock", steps, self._state(),
+                           f"answered {answer}; the next screen is not one this tool knows: call `look`")
 
     def advance_dialog(self, max_presses: int = MAX_PRESSES) -> dict:
         goal = {"type": "advance_dialog", "max_presses": max_presses}

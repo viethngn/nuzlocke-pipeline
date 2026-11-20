@@ -494,7 +494,7 @@ class TravelMixin:
             if s.mode == "battle":
                 return res("interrupted", "battle", s)
             if s.mode != "overworld":
-                why = "dialogue" if s.mode == "dialogue" else "script_lock"
+                why = self._stop_reason(s)
                 hint, repeated = self._stop_hint(s, why, edge["at"])
                 return res("interrupted", why, s, hint, **({"repeated_stop": True} if repeated else {}))
             world = self.world_cache.get(self.client, self.profile, self.rom, s)

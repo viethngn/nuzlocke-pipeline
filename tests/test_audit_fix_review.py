@@ -126,7 +126,7 @@ def test_rare_candy_refused_when_the_cap_is_unknown(env):  # noqa: F811
     args = {"item": "Rare Candy", "slot": 1, "allow_over_cap": True}
     assert eng.check("use_item", args, unread) is None                    # the explicit override, logged
     eng.after("use_item", args, {"status": "done"}, unread, unread, [], s)
-    assert s.of("rule_note")[0][1]["unknown"] == ["cap"]
+    assert [c for c in s.of("rule_note") if c[1]["note"] == "over_cap"][0][1]["unknown"] == ["cap"]
     off = make_engine(env, level_cap={"enabled": False})
     assert off.check("use_item", {"item": "Rare Candy", "slot": 1}, unread) is None
 

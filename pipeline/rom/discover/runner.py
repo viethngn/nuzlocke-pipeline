@@ -15,6 +15,7 @@ from pipeline.rom.discover.battle import step_bag, step_battle_ram, step_trainer
 from pipeline.rom.discover.core import ALL_STEPS, Ask, Found, merge_profile, render_report
 from pipeline.rom.discover.dialogue import step_dialogue
 from pipeline.rom.discover.doubles import step_battle_doubles
+from pipeline.rom.discover.egg_hatch import step_egg_hatch
 from pipeline.rom.discover.field_menus import step_field_menus
 from pipeline.rom.discover.flags import step_flags
 from pipeline.rom.discover.learn_move import step_learn_move
@@ -142,6 +143,11 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
             return False
         return step_battle_text_wait(c, ask, out, RomImage(rom_path) if rom_path is not None else None)
 
+    def s_egg_hatch():          # presses nothing: reads the hatch scene at its nickname question
+        if only is None:
+            return False
+        return step_egg_hatch(c, ask, out)
+
     def s_trainer():
         step_trainer(c, ask, out)
 
@@ -167,7 +173,7 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
             ("field_menus", s_field_menus), ("trainer", s_trainer),
             ("learn_move", s_learn_move), ("conditions", s_conditions),
             ("flags", s_flags), ("pc_storage", s_pc_storage), ("naming_screen", s_naming_screen), ("mart", s_mart),
-            ("battle_text_wait", s_battle_text_wait)]
+            ("battle_text_wait", s_battle_text_wait), ("egg_hatch", s_egg_hatch)]
     plan = [(n, f) for n, f in plan if n in want]
     current = [""]
     if progress is not None:

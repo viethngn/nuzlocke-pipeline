@@ -179,11 +179,12 @@ def test_raw_press_catch_of_a_dupe_is_noted_illegal(env):
     eng, s = make_engine(env), Sink()
     wild(eng, s, species=1)
     end(eng, s, "caught")
-    assert not s.of("rule_note")                      # a counting catch: no note
+    # a counting catch: no note (the unnamed starter's nickname_missing aside)
+    assert not [c for c in s.of("rule_note") if c[1]["note"] != "nickname_missing"]
     wild(eng, s, species=2, map_=(0, 17), pers=600)   # dupe; caught through press_buttons
     end(eng, s, "caught", map_=(0, 17))
     assert len(s.of("catch")) == 2                    # the Pokemon is still owned
-    notes = [c[1] for c in s.of("rule_note")]
+    notes = [c[1] for c in s.of("rule_note") if c[1]["note"] != "nickname_missing"]
     enc_id = f"e{s.types().index('encounter', 1) + 1:06d}"
     assert notes == [{"note": "illegal_catch", "verdict": "dupe", "encounter": enc_id,
                       "species": 2, "personality": 600}]
@@ -1315,7 +1316,7 @@ def test_exp_candy_without_growth_data_or_cap_fails_closed(env):
     assert eng.check("use_item", {"item": "Exp. Candy XS", "slot": 1}, unread).startswith("cap_unknown")
     args = {"item": "Exp. Candy XS", "slot": 1, "allow_over_cap": True}
     eng.after("use_item", args, {"status": "done"}, unread, unread, [], s)
-    assert s.of("rule_note")[0][1]["unknown"] == ["cap"]
+    assert [c for c in s.of("rule_note") if c[1]["note"] == "over_cap"][0][1]["unknown"] == ["cap"]
 
 
 def _revived(eng, pers=100, nick="Spindrift"):

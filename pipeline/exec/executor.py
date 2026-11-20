@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pipeline.emu.client import EmuClient, KeyPress
+from pipeline.exec import hatch
 from pipeline.exec.dialogue import DialogueMixin
 from pipeline.exec.field import LAND_ENCOUNTER, WATER_ENCOUNTER, FieldMixin
 from pipeline.exec.fishing import FishingMixin
@@ -31,6 +32,9 @@ RUN_HOLD, RUN_RELEASE = 6, 3
 RUN_KINDS = ("hold_b", "auto_run_toggle")
 ENCOUNTER_TILES = LAND_ENCOUNTER | WATER_ENCOUNTER
 MAX_REPLANS = 3
+HATCH_STOP_HINT = ("an Egg is hatching (\"Oh?\"): nothing more was pressed. Call advance_dialog: it pages \"Oh?\" and waits, "
+                   "pressing nothing, through the hatch scene to its YES/NO nickname question; then answer_prompt(\"yes\") "
+                   "and nickname(name)")
 TRAINERBATTLE = 0x5C   # a trainer object's script starts `trainerbattle type, trainer id (u16)`
 
 
@@ -114,6 +118,9 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         return self.battle.catch(ball)
 
     def answer_prompt(self, answer: str, reason: str = "") -> dict:
+        s = self._state()
+        if s.mode == "unknown":           # off the field and out of battle: an Egg's hatch scene, or a screen not known
+            return self.hatch_answer(answer, s)
         return self.battle.answer_prompt(answer, reason)
 
     def choose_party(self, slots: list[int], reason: str = "") -> dict:
@@ -284,11 +291,22 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                         "at": list(at), **self._trainer_info(tid)})
         return out
 
+    def _stop_reason(self, s: GameState, prev: GameState | None = None) -> str:
+        """Why a walk stopped off the field: egg_hatching ("Oh?" with an Egg due, or an Egg that just hatched),
+        dialogue (a message) or script_lock (a lock with no message)."""
+        if s.mode != "battle" and hatch.looks_like_hatch(s.text, getattr(prev, "party", None) or [], s.party):
+            return "egg_hatching"
+        return "dialogue" if s.mode == "dialogue" else "script_lock"
+
+    def _hatch_tail(self) -> str:
+        return "" if hatch.SIGNATURE in (getattr(self.profile, "mode_signatures", None) or {}) else "; " + hatch.HAND_STEPS
+
     def _stop_hint(self, s: GameState, reason: str, goal, prev: GameState | None = None, path=()) -> tuple[str, bool]:
         """(hint, repeated) for a walk stopped by dialogue or a script lock: the text on screen, where it stopped and
         where it was heading, a script that moved the player off `path`, and a second dialogue stop here in a row."""
         here = (s.x, s.y)
-        parts = [f'on screen: "{s.text}"' if s.text else "no text on screen yet (advance_dialog reads it)",
+        parts = [HATCH_STOP_HINT + self._hatch_tail()] if reason == "egg_hatching" else []
+        parts += [f'on screen: "{s.text}"' if s.text else "no text on screen yet (advance_dialog reads it)",
                  f"the walk stopped at {here} on its way to {tuple(goal)}"]
         if prev is not None and path and (s.map_group, s.map_num) == (prev.map_group, prev.map_num) \
                 and here not in path:
@@ -317,6 +335,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                         f"a wild battle started as the last step landed (the walk had stopped with {status}/{reason})")
                 elif settled.mode != "overworld":
                     status, reason, hint = "interrupted", "dialogue" if settled.text else "script_lock", settled.text or None
+                    if self._stop_reason(settled, st) == "egg_hatching":
+                        reason, hint = "egg_hatching", HATCH_STOP_HINT + self._hatch_tail()
                 st = settled
             if grass and grass.get("needed") and hint is None:
                 hint = GRASS_HINT
@@ -380,13 +400,13 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 return res("interrupted", "battle", s)
             if (s.map_group, s.map_num) != (prev.map_group, prev.map_num):
                 if s.mode != "overworld":
-                    return stopped("dialogue" if s.mode == "dialogue" else "script_lock", prev)
+                    return stopped(self._stop_reason(s, prev), prev)
                 hint = f"entered map {s.map_group}.{s.map_num} at ({s.x},{s.y})"
                 if goal_is_warp or (goal_special and (at_goal_press or remaining <= 2)):
                     return res("done", "reached", s, hint)
                 return res("interrupted", "map_changed", s, hint)
             if s.mode != "overworld":
-                return stopped("dialogue" if s.mode == "dialogue" else "script_lock", prev)
+                return stopped(self._stop_reason(s, prev), prev)
             return None
 
         def arrived():
