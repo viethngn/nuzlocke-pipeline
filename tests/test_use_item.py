@@ -15,7 +15,13 @@ from tests.test_menus import (BAGPOS, CB_BAG, CB_OVER, CB_PARTY, EW, GWIN, SMENU
                               Game, make_profile, sym)
 
 CTX_TBL, CTX_LIST, LITERALS = 0x2400, EW + 0x1E044, 0x3000
-CTX_TEXTS = ["USE", "TOSS", "REGISTER", "GIVE", "CANCEL"]
+CTX_TEXTS = ["USE", "TOSS", "REGISTER", "GIVE", "CANCEL", "", "CHECK TAG"]     # 5: ACTION_DUMMY {"", NULL}
+DUMMY = 5
+# item_menu.c OpenContextMenu: Items / Key Items copy their list into the bag's buffer (after its pointer); TM/HM, Poké
+# Balls and Berries point at a const ROM list, the buffer untouched
+CTX_LISTS = {"Items": [0, 3, 1, 4], "Key Items": [0, 2, DUMMY, 4], "TM/HM": [0, 3, DUMMY, 4],
+             "Poké Balls": [3, DUMMY, 1, 4], "Berries": [6, DUMMY, 0, 3, 1, 4]}
+CTX_ROM = {"TM/HM": 0x2500, "Poké Balls": 0x2508, "Berries": 0x2510}
 CB_EVO, CB_FORGET = 0x0807F001, 0x0807F101
 BTEXT, BCTRL, BACT, BMOV = EW + 0x3D000, EW + 0x3D200, EW + 0x3D210, EW + 0x3D211   # the battle-screen reader's symbols
 PARTY, BMONS, FORGET = EW + 0x24000, EW + 0x25000, EW + 0x26000                     # what the battle actor reads
@@ -43,9 +49,12 @@ def make_rom() -> RomImage:
         raw = encode_text(t)
         pos += 4
         rom[pos:pos + len(raw)] = raw
-        struct.pack_into("<II", rom, CTX_TBL + 8 * i, ROM_BASE + pos, ROM_BASE + 0x100 + 2 * i + 1)
+        struct.pack_into("<II", rom, CTX_TBL + 8 * i, ROM_BASE + pos, 0 if i == DUMMY else ROM_BASE + 0x100 + 2 * i + 1)
         pos += len(raw)
-    struct.pack_into("<III", rom, LITERALS, ROM_BASE + START_TBL, ROM_BASE + SUB_TBL, ROM_BASE + CTX_TBL)
+    for pocket, at in CTX_ROM.items():
+        rom[at:at + len(CTX_LISTS[pocket])] = bytes(CTX_LISTS[pocket])
+    struct.pack_into("<6I", rom, LITERALS, ROM_BASE + START_TBL, ROM_BASE + SUB_TBL, ROM_BASE + CTX_TBL,
+                     *(ROM_BASE + a for a in CTX_ROM.values()))
     return RomImage.from_bytes(bytes(rom))
 
 
@@ -75,10 +84,16 @@ class UseGame(Game):
             struct.pack_into("<II", self.iw, tm.GMAIN - tm.IW, 0, cb2)
             self.iw[tm.LOCK - tm.IW] = 1
         if s == "ctx":
+            ids, pocket = self.ctx_list(), self.ctx_pocket()
             self.ew[GWIN - EW + 12 * 6] = 0
             self.ew[GWIN - EW + 12 * 6 + 4] = 4
-            self.ew[SMENU - EW + 2:SMENU - EW + 6] = bytes((self.cur, 0, 3, 6))
-            self.ew[CTX_LIST - EW:CTX_LIST - EW + 5] = bytes(self.ctx_ids + [4])
+            self.ew[SMENU - EW + 2:SMENU - EW + 6] = bytes((self.cur, 0, len(ids) - 1, 6))
+            if pocket in CTX_ROM:
+                struct.pack_into("<I", self.ew, CTX_LIST - 4 - EW, ROM_BASE + CTX_ROM[pocket])
+            else:
+                struct.pack_into("<I", self.ew, CTX_LIST - 4 - EW, CTX_LIST)
+                self.ew[CTX_LIST - EW:CTX_LIST - EW + 4] = bytes(ids)
+            self.ew[CTX_LIST + 4 - EW] = len(ids)
         elif s in ("puse", "evo"):
             self.ew[GWIN - EW + 12 * 8:GWIN - EW + 12 * 8 + 5] = bytes((2, 1, 17, 21, 2))
             self.ew[tm.SMENU - EW + 2:tm.SMENU - EW + 6] = bytes((0, 0, 1, 8))
@@ -121,15 +136,25 @@ class UseGame(Game):
         else:
             super().on_bag(k)
 
+    def ctx_pocket(self):
+        return ITEMS[self.item]["pocket"]
+
+    def ctx_list(self):
+        pocket = self.ctx_pocket()
+        return self.ctx_ids if pocket == "Items" else CTX_LISTS[pocket]
+
     def on_ctx(self, k):
+        ids = self.ctx_list()
+        n, c = len(ids), self.cur
+        # item_menu.c Task_ItemContext_MultipleRows: a 2-column grid; a press toward a blank cell does nothing
+        to = {"Up": c - 2, "Down": c + 2 if c < n - 2 else -1, "Left": c - 1 if c & 1 else -1,
+              "Right": c + 1 if not c & 1 else -1}.get(k)
         if k == "B":
             self.screen = "bag"
-        elif k in ("Right", "Down"):
-            self.cur = min(3, self.cur + 1)
-        elif k == "Left" or k == "Up":
-            self.cur = max(0, self.cur - 1)
+        elif to is not None:
+            self.cur = to if 0 <= to < n and ids[to] != DUMMY else c
         elif k == "A":
-            if self.cur != 0:
+            if CTX_TEXTS[ids[self.cur]] != "USE":
                 self.bad.append(f"ctx {self.cur}")
                 return
             rec = ITEMS[self.item]
@@ -419,6 +444,75 @@ def test_tm_on_four_moves_hands_over_on_page_one():
     r = make_exec(g).use_item("TM01", 1)
     assert r["status"] == "interrupted" and r["reason"] == "learn_move"
     assert "should a move be deleted" in r["prompt"]["text"] and g.screen == "puse" and g.log[-1][0] == "A"
+
+
+def ctx_game(pocket, cur=0):
+    """The bag with ``pocket``'s item menu open (item 28 stands in for the item; its list is the pocket's)."""
+    g = UseGame()
+    g.ctx_pocket = lambda: pocket
+    g.screen, g.item, g.cur = "ctx", 28, cur
+    g.sync()
+    return g, make_exec(g).menus
+
+
+def test_tm_menu_with_a_blank_cell_is_read_from_its_rom_list_and_use_chosen():
+    """item 110: the TM/HM menu is a const ROM list {USE, GIVE, DUMMY, CANCEL} (the bag's buffer stays zero), and the
+    DUMMY entry has no function: it was no candidate at all ("0 candidate action lists for 4 entries")."""
+    g, d = ctx_game("TM/HM")
+    assert d.context_entries() == ["USE", "GIVE", "", "CANCEL"]
+    assert d.ctx_select("USE", "t") == 0 and g.log == []
+    g.on_ctx("A")
+    assert g.screen == "puse" and g.bad == []
+
+
+def test_each_pocket_menu_is_read_and_every_entry_reached_through_the_grid_never_the_blank():
+    want = {"Items": ["USE", "GIVE", "TOSS", "CANCEL"], "Key Items": ["USE", "REGISTER", "", "CANCEL"],
+            "TM/HM": ["USE", "GIVE", "", "CANCEL"], "Poké Balls": ["GIVE", "", "TOSS", "CANCEL"],
+            "Berries": ["CHECK TAG", "", "USE", "GIVE", "TOSS", "CANCEL"]}
+    for pocket, texts in want.items():
+        for target in [t for t in texts if t]:
+            g, d = ctx_game(pocket)
+            assert d.context_entries() == texts, pocket
+            i = d.ctx_select(target, "t")
+            assert texts[i] == target and g.cur == i and g.bad == [], (pocket, target)
+            assert all(k in ("Up", "Down", "Left", "Right") for k, _ in g.log)
+    g, d = ctx_game("TM/HM")
+    d.ctx_select("CANCEL", "t")
+    assert [k for k, _ in g.log] == ["Right", "Down"]            # USE -> GIVE -> CANCEL: Down from USE is the blank
+    g, d = ctx_game("Items")
+    try:
+        d.ctx_select("", "t")
+        raise AssertionError("a blank cell was selectable")
+    except tm.MenuError as e:
+        assert e.reason == "entry_not_found" and g.log == []
+
+
+def test_an_item_menu_of_unknown_shape_is_menu_desync_with_the_facts():
+    g, d = ctx_game("Items")
+    g.ctx_ids = [0, 3, 4, 1]                                     # CANCEL not last: no item_menu.c list looks so
+    g.sync()
+    try:
+        d.context_entries()
+        raise AssertionError("an unknown list was read")
+    except tm.MenuError as e:
+        assert e.reason == "menu_desync" and "0 candidate action lists for 4 entries" in e.hint
+        assert "sMenu" in e.hint and e.facts["screen"] == "field_bag" and e.facts["candidates"] == []
+    assert g.log == []
+
+
+def test_tm_that_cannot_be_learned_is_failed_with_the_games_text():
+    g = UseGame(bag={0: [], 1: [289]})
+    orig = g.on_puse
+
+    def on_puse(k):
+        if k == "A" and g.pcur != 7:
+            g.msg = "M0 and Fire Punch are not compatible. Fire Punch can't be learned."
+            return
+        orig(k)
+    g.on_puse = on_puse
+    r = make_exec(g).use_item("TM01", 1)
+    assert (r["status"], r["reason"]) == ("failed", "cannot_learn") and "not compatible" in r["hint"]
+    assert g.party[0]["moves"] == [33, 0, 0, 0] and g.bag[1] == [289] and g.bad == []
 
 
 def test_tm_row_is_read_after_the_bag_sorts_the_pocket():

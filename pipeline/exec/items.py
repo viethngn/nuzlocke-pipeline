@@ -282,7 +282,8 @@ class ItemsMixin:
         return sum(r["qty"] for r in rows if r["id"] == rec["id"]) if isinstance(rows, list) else 0
 
     def _open_item_menu(self, d: MenuDriver, rec: dict, name: str, what: str) -> None:
-        """Start menu -> BAG -> the item's pocket and position (verified) -> A -> its menu with the cursor on USE -> A."""
+        """Start menu -> BAG -> the item's pocket and position (verified) -> A -> its menu (2 x 2 with a blank cell for
+        TMs and Key Items) -> the cursor onto USE, read back -> A."""
         rows = self._read_bag().get(rec.get("pocket"))
         pidx = ((self.profile.layouts.get("Bag") or {}).get("pockets") or {}).get(rec.get("pocket"), {}).get("index")
         if not isinstance(rows, list) or pidx is None:
@@ -292,10 +293,7 @@ class ItemsMixin:
         d.c.advance(90)
         d.bag_to_item(pidx, lambda: self._read_bag().get(rec.get("pocket")), rec["id"], f"find {name}")
         d.tap("A", 60)                                          # the verified item: opens its menu, selects nothing
-        texts = d.context_entries()
-        cur = d.sel_cursor()
-        if "USE" not in texts or texts.index("USE") != cur or texts.count("USE") != 1:
-            raise MenuError("entry_not_found", f"{name}'s menu {texts} has no USE under the cursor ({cur}): {what} stopped")
+        d.ctx_select("USE", f"{name}'s menu ({what})")
         d.press_expect("A", lambda: d.screen() != "field_bag" or d.message() != "", what, retry=False)
 
     def _battle_text(self, d: MenuDriver) -> str | None:
@@ -479,7 +477,11 @@ class ItemsMixin:
                 if hand[0] == "learn_move":
                     self._learn_allow_evo = allow_evolution   # learn_move answers it and plays what follows
             if not got.pop("changed") and not hand:
-                cap = (" The game has its own level cap on Rare Candy (expansion B_RARE_CANDY_CAP): at or over it the game "
+                # party_menu.c ItemUseCB_TMHM: gText_PkmnCantLearnMove / gText_PkmnAlreadyKnows, then the menu closes
+                why = tm and ("cannot_learn" if "not compatible" in text else "already_knows" if "already knows" in text else None)
+                if why:
+                    return res("failed", why, got["st"], f"the game's response: {text!r} (the TM was not used up)")
+                cap =(" The game has its own level cap on Rare Candy (expansion B_RARE_CANDY_CAP): at or over it the game "
                        "refuses, and allow_over_cap only lifts the pipeline's own refusal, it cannot override the game."
                        if name == "Rare Candy" else "")
                 return res("failed", "no_effect", got["st"], f"the game's response: {text!r} (the item was not used up).{cap}")
