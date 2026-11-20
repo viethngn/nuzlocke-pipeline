@@ -19,6 +19,11 @@ Node fields (all optional except `on`-less nodes just ignore keys into `unexpect
   printer ROM offset in gTextPrinters[0].currentChar while at the node (the party menu's refusal text)
   pwait   the message window's printer (the entry after sTempTextPrinter at PRINTERS) is active and waiting for A
   gmode / gtext  what the (injected) overworld reader reports once the overworld is stable
+  deaf    frames after entry during which keys are recorded but do nothing (a screen still fading in)
+  party   the party (list of mon dicts) from entry on (the game wrote a learned move)
+The forget screen ("forget" cb2) is the summary screen's struct: sMonSummaryScreen (SUMPTR) points at SUMBLK while it
+is open, with the shown moves (`summary_moves`, default the first 4-move party mon's) and the cursor ("forget").
+`stale_forget=True` makes the field-learned gMoveForgetCursor address read 0 whatever the screen shows (tides-04).
 """
 
 from __future__ import annotations
@@ -51,6 +56,8 @@ VAR4, FLAGS, PARTY, COUNT, FORGET = 0x02021000, 0x02023364, 0x02024284, 0x020240
 BAGPOS, SB1PTR, SB2PTR, SB1, SB2 = 0x02038000, 0x03005D8C, 0x03005D90, 0x02025000, 0x02024F00
 BAG_OFF, KEY_OFF = 0x40, 0xAC
 LOCK = 0x03005644
+SUMPTR, SUMBLK = 0x0200B200, 0x02030000          # sMonSummaryScreen and its heap block
+SUM_LAY = {"firstMoveIndex": 0x40C, "moves": 0x24}
 TCUR = 0x02000840  # gMultiUsePlayerCursor (doubles profiles only)
 ENEMY = 0x02024744
 # party menu: gPartyMenu.slotId (u8, then slotId2) at PCUR, the heap PartyMenuInternal pointer 13 bytes before it
@@ -95,7 +102,10 @@ def make_profile(known=("over", "battle"), *, yes_no=False, forget_cursor=False,
         s["gBattleTypeFlags"] = sym(FLAGS, 4)
     if forget_cursor:
         s["gMoveForgetCursor"] = sym(FORGET, 1)
+        s["sMonSummaryScreen"] = sym(SUMPTR, 4)
     layouts = {"BattlePokemon": dict(LAY), "BattlePokemon.stride": STRIDE}
+    if forget_cursor:
+        layouts["SummaryScreen"] = dict(SUM_LAY)
     if doubles:
         s["gMultiUsePlayerCursor"] = sym(TCUR, 1)
     if party_menu or partner_menu:  # partner_menu: the party menu a partner battle opens to choose three
@@ -187,6 +197,9 @@ class FakeBattle:
                      "icur": 0, "act2": 0, "move2": 0, "tgt": 0, **(vals or {})}
         self.bag = bag
         self.items = items              # [(item id, qty)]: the Items pocket
+        full = [p for p in self.party if all(p["moves"])]
+        self.summary_moves = tuple((full or self.party)[0]["moves"])
+        self.stale_forget = False
         self.frame = 0
         self.timer = 0
         self.presses: list[tuple[str, str]] = []
@@ -206,6 +219,8 @@ class FakeBattle:
 
     def _enter(self, name: str):
         self.cur, self.timer = name, 0
+        if "party" in self.nodes[name]:
+            self.party = self.nodes[name]["party"]
         if self.nodes[name].get("active"):            # a switch took effect: battler 0 is now this personality
             self.player = bmon(personality=self.nodes[name]["active"])
         self.visited.append(name)
@@ -249,6 +264,8 @@ class FakeBattle:
     def _key(self, key: str):
         node = self.node
         self.presses.append((self.cur, key))
+        if self.timer < node.get("deaf", 0):
+            return                                     # still fading in: the key is lost
         cur = node.get("cursor")
         for c in ([cur] if isinstance(cur, dict) else cur or []):
             if self._move_cursor(key, c):
@@ -309,7 +326,10 @@ class FakeBattle:
             COUNT: bytes([len(self.party)]),
             ENEMY: self.foe[LAY["personality"]:LAY["personality"] + 4],
             PARTY: b"".join(build_party_mon(layout="expansion", **p) for p in self.party).ljust(600, b"\0"),
-            FORGET: bytes([self.vals["forget"]]),
+            FORGET: bytes([0 if self.stale_forget else self.vals["forget"]]),
+            SUMPTR: struct.pack("<I", SUMBLK if cb2 == CB2["forget"] else 0),
+            SUMBLK: bytes(SUM_LAY["moves"]) + struct.pack("<4H", *self.summary_moves)
+            + bytes(SUM_LAY["firstMoveIndex"] - SUM_LAY["moves"] - 8) + bytes([self.vals["forget"]]) + bytes(0xF3),
             # bagcur / bagscroll are the ball pocket's (2) cursor row and scroll offset; icur the Items pocket's (0) row
             BAGPOS: bytes(5) + bytes([self.vals["pocket"]]) + bytes(2) + struct.pack("<H", self.vals["icur"]) + bytes(2)
             + struct.pack("<H", self.vals["bagcur"])

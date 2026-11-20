@@ -19,6 +19,7 @@ CTX_TEXTS = ["USE", "TOSS", "REGISTER", "GIVE", "CANCEL"]
 CB_EVO, CB_FORGET = 0x0807F001, 0x0807F101
 BTEXT, BCTRL, BACT, BMOV = EW + 0x3D000, EW + 0x3D200, EW + 0x3D210, EW + 0x3D211   # the battle-screen reader's symbols
 PARTY, BMONS, FORGET = EW + 0x24000, EW + 0x25000, EW + 0x26000                     # what the battle actor reads
+SUMPTR, SUMBLK = EW + 0x26100, EW + 0x27000                                         # sMonSummaryScreen, its block
 ITEMS = {
     28: {"id": 28, "name": "Potion", "pocket": "Items", "field_use": 1, "importance": 0},
     43: {"id": 43, "name": "Antidote", "pocket": "Items", "field_use": 1, "importance": 0},
@@ -93,6 +94,10 @@ class UseGame(Game):
         self.ew[VAR4 - EW:VAR4 - EW + 200] = encode_text(self.msg).ljust(200, b"\xff")
         self.ew[BTEXT - EW:BTEXT - EW + 200] = encode_text(self.btext).ljust(200, b"\xff")
         self.ew[FORGET - EW] = self.fcur
+        # sMonSummaryScreen -> the summary struct (cursor at +0, the learner's moves at +8) while the forget screen is up
+        struct.pack_into("<I", self.ew, SUMPTR - EW, SUMBLK if s == "forget" else 0)
+        self.ew[SUMBLK - EW] = self.fcur
+        struct.pack_into("<4H", self.ew, SUMBLK + 8 - EW, *self.party[self.pcur]["moves"])
         raw = b"".join(build_party_mon(layout="expansion", personality=m["p"], nickname=f"M{i}", species=m["species"],
                                        moves=m["moves"], pp=m["pp"], hp=m["hp"], max_hp=m["mx"], level=m["level"])
                        for i, m in enumerate(self.party))
@@ -301,8 +306,10 @@ def make_exec(g):
     prof.layouts["Bag"]["pockets"]["TM/HM"] = {"index": 1, "offset": 0, "slots": 4}
     prof.symbols.update({"gDisplayedStringBattle": sym(BTEXT, 0x100), "gBattlerControllerFuncs": sym(BCTRL, 16),
                          "gActionSelectionCursor": sym(BACT, 1), "gMoveSelectionCursor": sym(BMOV, 1),
-                         "gPlayerParty": sym(PARTY, 600), "gBattleMons": sym(BMONS, 384), "gMoveForgetCursor": sym(FORGET, 1)})
-    prof.layouts.update({"BattlePokemon": dict(fb.LAY), "BattlePokemon.stride": fb.STRIDE})
+                         "gPlayerParty": sym(PARTY, 600), "gBattleMons": sym(BMONS, 384), "gMoveForgetCursor": sym(FORGET, 1),
+                         "sMonSummaryScreen": sym(SUMPTR, 4)})
+    prof.layouts.update({"BattlePokemon": dict(fb.LAY), "BattlePokemon.stride": fb.STRIDE,
+                         "SummaryScreen": {"firstMoveIndex": 0, "moves": 8}})
     prof.mode_signatures["move_forget"] = CB_FORGET
     prof.battle_signatures["yes_no"] = fb.YESNO
     tables = fb.FakeTables()

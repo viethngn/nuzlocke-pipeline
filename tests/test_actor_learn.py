@@ -3,6 +3,7 @@ import pytest
 
 import pipeline.battle.actor as actor_mod
 from pipeline.battle.actor import BattleActor
+from pipeline.emu.client import KeyPress
 from tests.helpers.fake_battle import CB2, FakeBattle, FakeTables, act, bmon, make_profile, move_menu, text
 from tests.test_actor import FADE, NAMES, OVER, PARTY4, FOUR, full_moveset_nodes, mk, simple_turn, tables, win_nodes
 
@@ -124,7 +125,8 @@ def test_learn_move_forget_cursor_desync_presses_no_a():
     f.nodes["forget"]["cursor"] = {"name": "forget", "kind": "list", "max": 0}   # the byte never moves
     r = a.learn_move(2, "x")
     assert r["status"] == "failed" and r["reason"] == "menu_desync"
-    assert [k for _, k in f.presses[n0:]] == ["A", "Down"] and f.cur == "forget"
+    assert [k for _, k in f.presses[n0:]] == ["A", "Down", "Down"] and f.cur == "forget"   # a dropped Down: once more
+    assert "Pressed: A (Yes), Down, Down; no A on a move" in r["hint"] and "Scratch is highlighted" in r["hint"]
 
 
 def test_learn_move_bad_cursor_symbol_presses_no_a_on_the_forget_screen():
@@ -424,13 +426,97 @@ def test_a_new_battle_does_not_inherit_caught():
     assert a._outcome(a._begin({})) == "unknown"      # not caught; no KO text and a live foe: not "won" either
 
 
-def test_learn_move_refused_while_the_forget_screen_is_open():
+def test_learn_move_none_refused_while_the_forget_screen_is_open():
     f, a, n0 = at_prompt()
     f.nodes["forget"]["vartext"] = "Delete a move to make\nroom for Ember?"      # the stale question text
     f.cur = "forget"
-    r = a.learn_move(2, "x")
+    r = a.learn_move(None, "x")
     assert r["status"] == "failed" and r["reason"] == "not_my_turn", r
     assert len(f.presses) == n0
+
+
+# -- tides-04 stretch 4 (notes item 98): the forget screen is the summary screen's heap struct, it fades in -------------
+LEARNED = [dict(PARTY4[0], moves=m) for m in ((52, 45, 10, 22), (33, 52, 10, 22), (33, 45, 52, 22))]
+
+
+def live_like(slot=None):
+    """The battle's forget screen as tides-04 met it: keys are lost for 40 frames after its callback2 is set, the
+    field-learned gMoveForgetCursor address reads 0 whatever the screen shows, and the game writes the learned move
+    into the party before "X forgot Y."."""
+    f, a, n0 = at_prompt()
+    f.nodes["forget"]["deaf"] = 40
+    f.stale_forget = True
+    f.nodes["forgot"]["party"] = [LEARNED[slot]] + PARTY4[1:] if slot is not None else PARTY4
+    return f, a, n0
+
+
+def _learned(r):
+    return [e for e in r["new_events"] if e["type"] == "move_learned"]
+
+
+@pytest.mark.parametrize("slot,keys,forgot", [(0, ["A", "A"], "Tackle"),                 # e001112 / e001123
+                                              (1, ["A", "Down", "A"], "Growl"),          # e001347
+                                              (2, ["A", "Down", "Down", "A"], "Scratch")])   # e001523
+def test_tides04_forget_waits_for_the_fade_in_and_reads_the_summary_struct(slot, keys, forgot):
+    f, a, n0 = live_like(slot)
+    r = a.learn_move(slot, "a better move")
+    assert r["status"] == "done" and r["reason"] == "battle_won", r
+    assert [k for _, k in f.presses[n0:]][:len(keys)] == keys and f.unexpected == []
+    assert f.presses[n0 + len(keys) - 1] == ("forget", "A") and f.vals["forget"] == slot
+    assert _learned(r) == [{"type": "move_learned", "mon": "HOTWINGS", "learned": "Ember", "forgot": forgot,
+                            "reason": "a better move"}]
+
+
+def test_tides04_e001350_a_second_call_finishes_from_the_open_forget_screen():
+    # e001349 left the forget screen open (its Down was lost in the fade-in); the next learn_move(1) went to the field
+    # path and stuck on the stale address. Now the actor owns that screen and goes on from where the cursor is.
+    f, a, n0 = live_like(1)
+    f.cur = "forget"
+    assert a.owns_forget_screen()
+    r = a.learn_move(1, "Baby-Doll Eyes does Growl's job")
+    assert r["status"] == "done", r
+    assert [k for _, k in f.presses[n0:]][:2] == ["Down", "A"] and f.presses[n0 + 1] == ("forget", "A")
+    assert _learned(r)[0]["forgot"] == "Growl"
+
+
+def test_forget_presses_no_a_when_the_summary_struct_is_not_the_learners():
+    f, a, n0 = live_like(1)
+    f.summary_moves = (1, 2, 3, 4)
+    r = a.learn_move(1, "x")
+    assert r["status"] == "failed" and r["reason"] == "menu_desync", r
+    assert [k for _, k in f.presses[n0:]] == ["A"] and f.cur == "forget"
+    assert "Pressed: A (Yes); no A on a move" in r["hint"] and "Growl is highlighted" in r["hint"]
+
+
+def test_forget_without_the_summary_struct_presses_nothing_and_gives_the_hand_steps():
+    f, a, n0 = live_like(1)
+    del a.profile.symbols["sMonSummaryScreen"]
+    r = a.learn_move(1, "x")
+    assert (r["status"], r["reason"]) == ("failed", "not_discovered") and len(f.presses) == n0
+    assert "sMonSummaryScreen" in r["hint"] and "press_buttons A (Yes)" in r["hint"] and "Growl" in r["hint"]
+
+
+def test_a_learn_finished_by_raw_presses_logs_the_forgotten_move():
+    # tides-04: after each failed learn_move the player pressed A / Down / A with press_buttons, then battle_turn
+    # advance; move_learned said forgot null, "free slot". The party's moves before and after say what went.
+    f, a, n0 = live_like(2)
+    del a.profile.symbols["sMonSummaryScreen"]
+    assert a.learn_move(2, "Poison Sting over Focus Energy")["reason"] == "not_discovered"
+    f.press([KeyPress(keys=("A",), hold=6, release=20)])                 # press_buttons: Yes
+    f.advance(60)
+    for k in ("Down", "Down", "A"):
+        f.press([KeyPress(keys=(k,), hold=6, release=15)])
+    r = a.battle_turn({"advance": True})
+    assert _learned(r) == [{"type": "move_learned", "mon": "HOTWINGS", "learned": "Ember", "forgot": "Scratch",
+                            "reason": "Poison Sting over Focus Energy"}], r
+
+
+def test_a_free_slot_learn_is_still_logged_as_one():
+    n = win_nodes("fade")
+    n["learn1"] = text("HOTWINGS learned\nEmber!", "fade")
+    f, a = mk(n, known=KNOWN, yes_no=True, forget_cursor=True)
+    r = a.battle_turn({"move": 0})
+    assert [(e["forgot"], e["reason"]) for e in _learned(r)] == [(None, "free slot")], r
 
 
 def test_learn_move_inside_the_evolution_scene_names_the_evolving_mon(monkeypatch):

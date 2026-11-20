@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import difflib
 
+from pipeline.battle.learn import forget_cursor, learn_discovered
 from pipeline.battle.screen import flat, read_screen
 from pipeline.exec.menus import BRIDGE_ERRORS, MenuDriver, MenuError
 from pipeline.exec.result import goal_result
@@ -511,15 +512,17 @@ class ItemsMixin:
     def field_learn_move(self, forget: int | None) -> dict:
         """The field's learn-a-move question (a TM or Rare Candy on a Pokémon that knows four moves): "Should a move be deleted
         and replaced with X?" is open (use_item hands it over). ``forget`` 0-3 answers YES, goes through "Which move should be
-        forgotten?" to the forget screen, puts the cursor (``gMoveForgetCursor``, read back after every press) on that move and
-        presses A; ``None`` answers No and then YES to "Stop trying to teach X?". Presses nothing when that question is not open."""
+        forgotten?" to the forget screen, puts the cursor (the summary screen's, read through ``sMonSummaryScreen`` after every
+        press) on that move and presses A; ``None`` answers No and then YES to "Stop trying to teach X?". Presses nothing when
+        that question is not open."""
         goal = {"type": "learn_move", "forget": forget, "field": True}
         s = self._state()
         d = self.menus
         sig = self.profile.mode_signatures.get("move_forget")
-        cur_sym = self.profile.symbols.get("gMoveForgetCursor")
-        if sig is None or cur_sym is None:
-            return goal_result("failed", goal, "not_discovered", 0, s, "needs mode:move_forget and gMoveForgetCursor: run `nuz discover <rom> --only learn_move` at this prompt")
+        miss = [m for m in learn_discovered(self.profile, slot=forget is not None) if m != "battle_signatures.yes_no"]
+        if miss:
+            return goal_result("failed", goal, "not_discovered", 0, s, f"needs {', '.join(miss)}: run `nuz discover <rom> "
+                               "--only learn_move` at this prompt (test run); nothing pressed")
         if forget is not None and not (isinstance(forget, int) and 0 <= forget <= 3):
             return goal_result("failed", goal, "bad_slot", 0, s, "forget is a move slot 0-3, or None to skip")
         p0 = d.presses
@@ -626,8 +629,13 @@ class ItemsMixin:
                            "forgot": next((b for b in before if b not in after), None)} for m in new]
                 return {"moves": {"before": before, "after": list(after)}, "learned": bool(new), "new_events": events}
 
-            d.move_cursor("gMoveForgetCursor", forget, "forget screen cursor")
-            if d.c.read(d._addr("gMoveForgetCursor"), 1)[0] != forget:
+            # shortcut: the struct's move list is not checked against the learner here (party moves are names in this
+            # state); pass the learner's ids to forget_cursor if a field forget ever lands on the wrong Pokémon
+            addr, _, why = forget_cursor(d.c, self.profile)
+            if addr is None:
+                raise MenuError("menu_desync", f"the forget screen's cursor cannot be read: {why}")
+            d.move_cursor(addr, forget, "forget screen cursor")
+            if d.c.read(addr, 1)[0] != forget:
                 raise MenuError("menu_desync", "the forget cursor is not on the chosen move")
             d.tap("A", 90)
             for _ in range(30):

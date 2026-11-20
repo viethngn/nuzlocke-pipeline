@@ -873,9 +873,32 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         m = re.search(r"([^.!?…]+?) learned (.+?)!", raw)
         if m and "trying to learn" not in t and "did not learn" not in t:
             ctx, self._learn_ctx = self._learn_ctx, None
-            call.events.append({"type": "move_learned", "mon": m.group(1).strip(), "learned": m.group(2).strip(),
-                                "forgot": ctx["forgot"] if ctx else None,
-                                "reason": ctx["reason"] if ctx else "free slot"})
+            mon, learned = m.group(1).strip(), m.group(2).strip()
+            forgot, why = self._forgot(mon, learned, ctx)
+            call.events.append({"type": "move_learned", "mon": mon, "learned": learned, "forgot": forgot, "reason": why})
+
+    def _forgot(self, mon: str, learned: str, ctx: dict | None) -> tuple[str | None, str]:
+        """(the move this learn replaced, reason) from evidence, whoever pressed the buttons: the learner's moves at
+        its "Delete a move?" prompt against its moves now (party RAM), else the game's "X forgot Y." line, else what
+        learn_move chose. "free slot" only when no prompt was raised for this learn (the game asks only at four)."""
+        pend = self._pending_learn
+        if not pend or (pend.get("move") or "").casefold() != learned.casefold() \
+                or (pend.get("mon") or "").strip().casefold() != mon.casefold():
+            return (ctx["forgot"], ctx["reason"]) if ctx else (None, "free slot")
+        self._pending_learn = None
+        why = ctx["reason"] if ctx else pend.get("reason") or "answered by hand (press_buttons)"
+        try:
+            now = self._mon_named(mon)
+        except Exception:  # noqa: BLE001 - the text and learn_move's choice remain as evidence
+            now = None
+        if now is not None:
+            names = {self.tables.move(i).name for i in now.moves if i}
+            gone = [x for x in pend.get("moves") or [] if x not in names]
+            if len(gone) == 1:
+                return gone[0], why
+        said = next((f.group(1).strip() for line in reversed(self._battle_lines)
+                     if (f := re.search(rf"{re.escape(mon)} forgot (.+?)\.", line, re.I))), None)
+        return said or (ctx["forgot"] if ctx else None), why
 
     def _queue_discovery(self, raw: str) -> None:
         """Pair the snapshot before this text with the one now when the text announced a condition whose RAM
@@ -922,7 +945,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                 mon = full[0] if len(full) == 1 else None
             mid = self.tables.move_id(move_name) if move_name else None
             self._pending_learn = {"mon": mon.nickname if mon else mon_name, "move": move_name,
-                                   "moves": [self.tables.move(i).name for i in (mon.moves if mon else []) if i]}
+                                   "moves": [self.tables.move(i).name for i in (mon.moves if mon else []) if i],
+                                   "ids": list(mon.moves)[:4] if mon else None}
             if mon is None or mid is None:
                 out["packet_note"] = (f"no packet: mon {mon_name!r} / move {move_name!r} not resolved "
                                       f"(mon found: {mon is not None}, move id: {mid})")
