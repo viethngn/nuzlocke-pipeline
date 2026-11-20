@@ -79,6 +79,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         self._read = reader or read_state
         self._battle = battle
         self.encounter_check = None   # (state, confirm) -> RulesEngine.walk_encounter's text, wired by the MCP server
+        self.log_turn = None          # () -> the open battle's turn from the run's log, wired by the MCP server
 
     # -- battle goals (pipeline.battle.actor) ---------------------------------------------------
     @property
@@ -95,6 +96,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             except Exception:  # noqa: BLE001 - previews degrade to a plain summary without the calc
                 calc = None
             self._battle = BattleActor(self.client, self.profile, tables, calc, reader=self._read)
+            self._battle.log_turn = self.log_turn
         return self._battle
 
     def battle_turn(self, action: dict) -> dict:

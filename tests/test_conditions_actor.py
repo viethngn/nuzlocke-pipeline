@@ -72,3 +72,25 @@ def test_actor_resets_conditions_when_battle_ends():
     assert a.conditions.export().has("foe", "leech_seed")
     a._ended(a._begin({"type": "battle_turn"}))
     assert a.conditions.export().turn == 1 and not a.conditions.export().vol["foe"]
+
+
+def test_restart_mid_battle_resumes_the_logged_turn():
+    """A server restart mid-battle (notes 85): the next turn is the log's count, read once per actor."""
+    reads = []
+    f = FakeBattle(seed_turn(), "act")
+    a = BattleActor(f, make_profile(("over", "battle")), actor_tables(), reader=f.reader)
+    a.log_turn = lambda: reads.append(1) or 4
+    r = a.battle_turn({"move": 0})
+    hits = next(e["hits"] for e in r["new_events"] if e["type"] == "hits")
+    assert hits and {h["turn"] for h in hits} == {4} and a.conditions.turn == 5
+    a._reset_battle()                       # the battle ends: a new one starts at 1, the log is not read again
+    a._begin({"type": "battle_turn"})
+    assert a.conditions.turn == 1 and reads == [1]
+
+
+def test_restart_with_no_open_battle_starts_at_one():
+    f = FakeBattle(seed_turn(), "act")
+    a = BattleActor(f, make_profile(("over", "battle")), actor_tables(), reader=f.reader)
+    a.log_turn = lambda: None
+    a.battle_turn({"move": 0})
+    assert a.conditions.turn == 2

@@ -42,6 +42,29 @@ def load_extracted(rom_id: str) -> dict:
     return out
 
 
+def open_battle_turn(events) -> int | None:
+    """The turn the battle open at the end of `events` (a battle_start with no battle_end after it) is on, or None:
+    the battle actor's count rebuilt after a server restart. A done/turn ends a turn when something was committed since
+    the last one (a move, switch, item, ball or run, or hits were dealt; an advance or a prompt answer commits
+    nothing); a hit carries the actor's count at the time, so the highest one seen is a floor."""
+    turn, committed = None, False
+    for e in events:
+        t, d = e.get("type"), e.get("data") or {}
+        if t == "battle_start":
+            turn, committed = 1, False
+        elif t == "battle_end":
+            turn = None
+        elif t == "turn" and turn is not None:
+            hit_turns = [h["turn"] for h in d.get("hits") or [] if isinstance(h, dict) and isinstance(h.get("turn"), int)]
+            turn = max([turn, *hit_turns])
+            action = d.get("action") if isinstance(d.get("action"), dict) else {}
+            committed = committed or bool(hit_turns) or d.get("tool") == "catch" or (
+                d.get("tool") == "battle_turn" and not action.get("advance"))
+            if committed and d.get("reason") == "turn":
+                turn, committed = turn + 1, False
+    return turn
+
+
 def _segment(state) -> int | None:
     b = getattr(state, "badges", None)
     if b is None:

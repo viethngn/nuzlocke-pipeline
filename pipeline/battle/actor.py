@@ -110,6 +110,7 @@ def _no_pp_left(st) -> bool:
 class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
     run_ledger = None          # () -> the active run's RunLedger or None; the MCP server sets it (catch facts)
     catch_refusal = None       # () -> the rules engine's refusal of a catch now, or None; the MCP server sets it
+    log_turn = None            # () -> the turn of the battle open in the run's log (recorder.open_battle_turn) or None
 
     def __init__(self, client, profile, tables, calc=None, reader=None, run_dir=None):
         self.client, self.profile, self.tables, self.calc = client, profile, tables, calc
@@ -133,11 +134,25 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._enemy_id: int | None = None        # gEnemyParty[0].personality of the battle the trackers belong to
         self._last_page: str | None = None       # the last battle page observed, across calls
         self._trainer = False                    # a battle screen of this battle read BATTLE_TYPE_TRAINER
+        self._turn_restored = False              # the log's turn count was taken (once per actor)
 
     # -- primitives ---------------------------------------------------------------------------
     def _begin(self, goal: dict) -> Call:
         self._check_new_battle()
+        self._restore_turn()
         return Call(goal=goal)
+
+    def _restore_turn(self) -> None:
+        """Once per actor (a server start): a battle already open in the run's log resumes its turn count."""
+        if self._turn_restored:
+            return
+        self._turn_restored = True
+        try:
+            turn = self.log_turn() if self.log_turn else None
+        except Exception:  # noqa: BLE001 - an unreadable log leaves the count at 1, as before
+            turn = None
+        if turn:
+            self.conditions.turn = turn
 
     def _tap(self, call: Call, key: str, hold: int = A_HOLD, release: int = A_RELEASE) -> None:
         self.client.press([KeyPress(keys=(key,), hold=hold, release=release)])
@@ -437,6 +452,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                 return {"error": f"not in a battle (screen: {scr.mode})"}
             if self.calc is None:
                 return {"error": "the damage calc is not available (is node installed?)"}
+            self._restore_turn()
             if scr.double:
                 fs = self._field()
                 if fs is None:
