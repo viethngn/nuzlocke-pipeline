@@ -450,3 +450,25 @@ Owed on a test run: running checks (spec), `party_order` in a Pokémon Center, `
      the `learn_move` discovery pressed A on that page as if it were Yes. Being fixed with the cursor redesign.
 112. `[rough]` The `run_state` discovery cannot single out the auto-run flag by itself (found by hand: sb2 + 0xF2C bit 0).
 Item 95 fixed and confirmed live. Running merged after its live checks.
+
+## Run tides-04, stretch 5 (Opus player, server on `live-fixes` 70ad874), 2026-11-20
+97 tool uses, 16 minutes. Devon errand done: theft scene, Rusturf Tunnel (Aqua Grunt beaten, Devon Parts back), Letter
+and PokéNav from Mr. Stone. Caught Snubbull "Bollard" (Rusturf Tunnel, to BOX1). Bowline evolved to Marshtomp (16).
+Nobody died. Healed and saved in the Rustboro Pokémon Center. Next: Mr. Briney on Route 104, then Dewford.
+
+113. `[bug]` `nickname` after a catch with a full party: returned interrupted/menu_desync ("the keyboard is still open
+     after OK") though the name was taken and the game showed "Bollard was transferred to SOMEONE'S PC."; then
+     `advance_dialog` refused with naming_keyboard. The player needed two `press_buttons` A (with `look`).
+114. `[bug, risk]` `battle_preview` does not grow Rollout: shown 8.6 to 10.8% each turn, real hits 4, 8, 13 HP (about
+     28% on the third). The preview showed LESS than the game dealt. Same class to check: Fury Cutter, Ice Ball, Echoed Voice.
+115. `[bug]` Evolution after a trainer win: `packet: null`, `packet_note` "no party Pokémon named 'Marin got ¥220 for
+     winning! What? Bowline'" (name parsed from joined pages). The learn prompt after it also had no packet, and the
+     `move_learned` event has `mon: null`, `forgot: null`.
+116. `[bug]` `pc(box="1")` returned BOX2; the docstring says the box counts from 1 (missed by the 0-based change, D-167).
+117. `[rough]` The forced Match Call tutorial (start menu, POKéNAV, MATCH CALL, call Mr. Stone) has no goal tool: about
+     18 calls, 8 of them `press_buttons` after a `look`.
+118. `[rough]` `travel_to("Devon Corporation")`: unknown place, empty `did_you_mean`; `travel_to([0,3,30,10])` said not
+     walkable, so the scene tile (30,9) was guessed.
+119. `[rough]` `interact("right")` beside the grunt: no_dialogue and one tile moved; the object had moved after its
+     line and the positions were stale. A second `interact` worked.
+120. `[rough]` Learn-move packets show `upcoming.level_cap: null` while the cap is known (19).
