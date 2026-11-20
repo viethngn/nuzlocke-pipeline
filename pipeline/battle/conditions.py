@@ -48,6 +48,9 @@ DISCOVERABLE_VOL = {"leech_seed", "taunt", "encore", "disable", "drowsy", "peris
                     "gastro_acid", "smack_down", "imprison", "salt_cure", "syrup_bomb", "octolock",
                     "throat_chop", "power_trick", "tar_shot", "no_retreat", "miracle_eye", "minimize"}
 
+RESTORE_NOTE = ("the server restarted mid-battle and the log misses some of the battle's text: weather, terrain, "
+                "screens, hazards and volatiles from before the restart may be missing (unknown, not absent)")
+
 MOVE_RE = re.compile(r"^(.*?) used (.+?)!")
 DISABLE_RE = re.compile(r"'s (.+?) was disabled!")
 PERISH_RE = re.compile(r"perish count fell to (\d)")
@@ -157,6 +160,7 @@ class ConditionsTracker:
         self._confirmed_seen: set = set()
         self.start_events: list[dict] = []     # start lines whose RAM home is unknown (discovery hook)
         self.unmatched: list[str] = []
+        self.restore_note: str | None = None   # RESTORE_NOTE after a replay of an incomplete log (BattleActor)
         self.field.reset()
 
     # -- identity ------------------------------------------------------------------------
@@ -384,7 +388,7 @@ class ConditionsTracker:
         c = Conditions(turn=self.turn, weather=fe["weather"], terrain=fe["terrain"],
                        trick_room=fe["trick_room"])
         c.last_move, c.first_move = dict(self.last_move), dict(self.first_move)
-        c.notes = sorted(self._disagree.values())
+        c.notes = sorted(self._disagree.values()) + ([self.restore_note] if self.restore_note else [])
         for s in SIDES:
             c.vol[s] = {n: Entry(**vars(e)) for n, e in self.vol[s].items()}
             c.side[s] = {n: Entry(**vars(e)) for n, e in self.side[s].items()}

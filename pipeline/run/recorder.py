@@ -42,27 +42,65 @@ def load_extracted(rom_id: str) -> dict:
     return out
 
 
-def open_battle_turn(events) -> int | None:
-    """The turn the battle open at the end of `events` (a battle_start with no battle_end after it) is on, or None:
-    the battle actor's count rebuilt after a server restart. A done/turn ends a turn when something was committed since
-    the last one (a move, switch, item, ball or run, or hits were dealt; an advance or a prompt answer commits
-    nothing); a hit carries the actor's count at the time, so the highest one seen is a floor."""
-    turn, committed = None, False
+NO_PRESS_FAILS = ("bad_action", "bad_target", "illegal_action", "not_my_turn", "no_ball", "rule_blocked")
+
+
+def open_battle_log(events) -> dict | None:
+    """The battle open at the end of `events` (a battle_start with no battle_end after it), or None: what the battle
+    actor needs to rebuild its trackers after a server restart.
+    {"turn": the turn it is on, "steps": [{"lines", "ended"}] one per logged battle call, in order,
+     "complete": False when a battle call that may have shown text did not log it (it failed after pressing, raised,
+     or never ended: the server died inside it)}.
+    `lines` are the pages the actor fed its trackers (a page shown again at the start of the next call, with no action
+    menu between, was not fed again: dropped); `ended` is a turn end (`end_turn`).
+    A done/turn ends a turn when something was committed since the last one (a move, switch, item, ball or run, or hits
+    were dealt; an advance or a prompt answer commits nothing); a hit carries the actor's count at the time, so the
+    highest one seen is a floor (a floor above the count means a turn went unlogged)."""
+    turn, committed, steps, complete, prev = None, False, [], True, None
+    pending, logged = None, False          # a battle call's goal_start not closed yet; it wrote its turn event
     for e in events:
         t, d = e.get("type"), e.get("data") or {}
         if t == "battle_start":
-            turn, committed = 1, False
+            turn, committed, steps, complete, prev = 1, False, [], True, None
+            pending = None
         elif t == "battle_end":
             turn = None
-        elif t == "turn" and turn is not None:
+        elif turn is None:
+            continue
+        elif t == "goal_start":
+            if pending is not None:
+                complete = False           # a battle call with no goal_end: the server died inside it
+            pending, logged = d.get("tool") if d.get("tool") in BATTLE_TOOLS else None, False
+        elif t == "goal_end" and d.get("tool") in BATTLE_TOOLS:
+            if not logged and d.get("status") not in ("done", "interrupted") and d.get("reason") not in NO_PRESS_FAILS:
+                complete = False           # failed (or raised) after pressing: its text was never logged
+            pending = None
+        elif t == "turn":
+            logged = True
             hit_turns = [h["turn"] for h in d.get("hits") or [] if isinstance(h, dict) and isinstance(h.get("turn"), int)]
+            if max(hit_turns, default=turn) > turn:
+                complete = False
             turn = max([turn, *hit_turns])
             action = d.get("action") if isinstance(d.get("action"), dict) else {}
             committed = committed or bool(hit_turns) or d.get("tool") == "catch" or (
                 d.get("tool") == "battle_turn" and not action.get("advance"))
-            if committed and d.get("reason") == "turn":
+            failed = d.get("status") == "failed"   # its text is the failure's hint, not the pages it fed
+            complete = complete and not failed
+            lines = [] if failed else _lines(d.get("text"))
+            if lines and prev is not None and lines[0] == prev:
+                lines = lines[1:]          # BattleActor._observe: the last page re-read by the next call
+            ended = committed and d.get("reason") == "turn"
+            if ended:
                 turn, committed = turn + 1, False
-    return turn
+            steps.append({"lines": lines, "ended": ended})
+            prev = None if ended else (lines[-1] if lines else prev)   # the action menu's prompt resets the page
+    return None if turn is None else {"turn": turn, "steps": steps, "complete": complete}
+
+
+def open_battle_turn(events) -> int | None:
+    """The turn the battle open at the end of `events` is on, or None (see `open_battle_log`)."""
+    log = open_battle_log(events)
+    return log["turn"] if log else None
 
 
 def _segment(state) -> int | None:
