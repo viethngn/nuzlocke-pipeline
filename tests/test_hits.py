@@ -129,3 +129,40 @@ def test_bag_item_use_is_not_a_move_hit():
     _, hits = run([("WURMPLE used TACKLE!", snap()), ("You used\nPoké Ball!", snap(you_hp=15)),
                    ("WALLY used Potion!", snap(you_hp=15))])
     assert [h["move"] for h in hits] == ["TACKLE"] and hits[0]["damage"] == 3
+
+
+def _lileep(hp):
+    return {"you": mon("Buoybell", 24, 1, max_hp=31), "foe": mon("Lileep", hp, 2, max_hp=40)}
+
+
+def test_residual_heal_after_a_move_is_its_own_record():
+    """Live tides-04 turn 7: Confusion took 7 (40 -> 33), then Ingrain healed 2; the hit said 5 (40 -> 35)."""
+    _, hits = run([("Foe Lileep used Rock Tomb!", _lileep(40)), ("Foe Lileep's attack missed!", _lileep(40)),
+                   ("Buoybell used Confusion!", _lileep(40)), ("Lileep♀", _lileep(33)),
+                   ("Foe Lileep absorbed nutrients with its roots!", _lileep(33))], settled=_lileep(35))
+    conf, root = hits[1], hits[2]
+    assert (conf["move"], conf["damage"], conf["hp_after"], conf["unknown"]) == ("Confusion", 7, 33, [])
+    assert (root["source"], root["target"], root["damage"], root["hp_before"], root["hp_after"], root["unknown"]) == (
+        "other", "Foe Lileep", -2, 33, 35, [])
+
+
+def test_residual_page_read_after_its_change_splits_by_the_known_amount():
+    """The heal's own page already shows 35: 1/16 of 40 = 2 is given back to the move, both marked inferred."""
+    _, hits = run([("Buoybell used Confusion!", _lileep(40)),
+                   ("Foe Lileep absorbed nutrients with its roots!", _lileep(35))], settled=_lileep(35))
+    conf, root = hits
+    assert (conf["damage"], conf["hp_after"], conf["unknown"]) == (7, 33, ["damage"])
+    assert (root["damage"], root["hp_before"], root["hp_after"], root["unknown"]) == (-2, 33, 35, ["damage"])
+    # no read after the heal's page (the settled read failed): nothing says it was late, so no split
+    _, hits = run([("Buoybell used Confusion!", _lileep(40)),
+                   ("Foe Lileep absorbed nutrients with its roots!", _lileep(33))])
+    assert (hits[0]["damage"], hits[0]["unknown"], hits[1]["damage"], hits[1]["unknown"]) == (7, [], None, ["hp"])
+
+
+def test_unaffected_and_protect_lines():
+    """ROM text: "<X> was unaffected." / "<X> is unaffected!" are no effect; "<X> protected itself!" is the miss
+    message of a move Protect blocked (MOVE_RESULT_MISSED, B_MSG_PROTECTED)."""
+    _, hits = run([("HOTWINGS used EMBER!", snap()), ("Wild WURMPLE was unaffected.", snap()),
+                   ("HOTWINGS used TACKLE!", snap()), ("Wild WURMPLE protected itself!", snap())])
+    assert hits[0]["effectiveness"] == "immune" and hits[0]["damage"] == 0
+    assert hits[1]["missed"] is True and hits[1]["damage"] == 0 and "protected itself" in hits[1]["text"]
