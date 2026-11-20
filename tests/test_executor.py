@@ -146,7 +146,7 @@ def test_grass_on_an_unused_area_at_risk_stops_before_it_unless_confirmed():
     """tides-04 e000320: the walk took Route 101's one encounter with the lead at 10/26 HP and said nothing."""
     calls = []
 
-    def check(state, confirm):
+    def check(state, confirm, method="land"):
         calls.append(((state.x, state.y), confirm))
         return None if confirm else "encounter_at_risk: this is Route 101's one encounter. At risk: the lead is hurt"
 
@@ -164,14 +164,88 @@ def test_grass_on_an_unused_area_at_risk_stops_before_it_unless_confirmed():
 def test_grass_note_when_nothing_is_at_risk_and_silent_when_not_counted():
     sim = _grass_gap()
     ex = make(sim)
-    ex.encounter_check = lambda state, confirm: "Route 101's encounter is still unused: a wild battle will count"
+    ex.encounter_check = lambda state, confirm, method="land": "Route 101's encounter is still unused: a wild battle will count"
     r = ex.walk_to(2, 3, confirm=False)
     assert r["status"] == "done" and r["grass"]["note"].startswith("Route 101's encounter is still unused")
     sim = _grass_gap()
     ex = make(sim)
-    ex.encounter_check = lambda state, confirm: None          # used area, before balls, or no run
+    ex.encounter_check = lambda state, confirm, method="land": None  # used area, before balls, or no run
     r = ex.walk_to(2, 3, confirm=False)
     assert r["status"] == "done" and r["grass"] == {"avoided": False, "needed": True}
+
+
+def _risk_check(calls):
+    def check(state, confirm, method="land"):
+        calls.append((confirm, method))
+        if confirm:
+            return "Granite Cave's encounter is still unused: a wild battle on this way will count as its one chance"
+        return "encounter_at_risk: this is Granite Cave's one encounter. At risk: no Poké Balls in the bag"
+    return check
+
+
+def _cave():
+    return Sim(make_world(behaviours={(x, y): B.MB_CAVE for x in range(W) for y in range(H)}))
+
+
+def test_cave_floor_of_an_unused_area_stops_once_then_goes_on_confirm():
+    """Audit A4: a cave's floor is all encounter tiles (find_encounter's LAND_ENCOUNTER), so there is no way around."""
+    calls = []
+    sim = _cave()
+    ex = make(sim)
+    ex.encounter_check = _risk_check(calls)
+    r = ex.walk_to(3, 0, confirm=False)
+    assert r["status"] == "interrupted" and r["reason"] == "encounter_at_risk" and "no Poké Balls" in r["hint"]
+    assert sim.presses == [] and calls == [(False, "land")]
+    calls.clear()
+    r = ex.walk_to(3, 0, confirm=True)
+    assert r["status"] == "done" and (sim.s.x, sim.s.y) == (3, 0) and sim.presses == ["Right"] * 3
+    assert list(r["grass"]) == ["note"] and r["grass"]["note"].startswith("Granite Cave's encounter is still unused")
+    assert calls == [(True, "land")] and not r.get("hint")      # one check, no tall-grass hint
+
+
+def test_avoid_grass_false_still_stops_before_unused_grass():
+    calls = []
+    sim = _grass_gap()
+    ex = make(sim)
+    ex.encounter_check = _risk_check(calls)
+    r = ex.walk_to(2, 3, avoid_grass=False, confirm=False)
+    assert r["status"] == "interrupted" and r["reason"] == "encounter_at_risk" and (sim.s.x, sim.s.y) == (2, 0)
+    assert "grass" not in r                     # avoid_grass is only the planner's cost: no avoided/needed report
+
+
+def test_used_cave_gives_no_stop_and_no_note():
+    sim = _cave()
+    ex = make(sim)
+    ex.encounter_check = lambda state, confirm, method="land": None
+    r = ex.walk_to(3, 0, confirm=False)
+    assert r["status"] == "done" and "grass" not in r
+
+
+def test_surfed_water_is_judged_as_the_water_encounter():
+    calls = []
+    sim = Sim(make_world(behaviours={(x, y): B.MB_DEEP_WATER for x in range(W) for y in range(H)}))
+    ex = make(sim)
+    ex.encounter_check = _risk_check(calls)
+    r = ex.walk_to(3, 0, swim=True, confirm=False)
+    assert r["reason"] == "encounter_at_risk" and sim.presses == [] and calls == [(False, "water")]
+
+
+def test_find_encounter_pacing_in_a_cave_only_gets_the_note():
+    calls = []
+    sim = _cave()
+
+    def hook(sim, key):
+        sim.step(key)
+        if len(sim.presses) == 3:
+            sim.s.mode = "battle"
+        return True
+    sim.hook = hook
+    ex = make(sim)
+    ex.encounter_check = _risk_check(calls)
+    ex._foot_regions = lambda s: None           # no world graph in this sim
+    r = ex.find_encounter("land")
+    assert r["status"] == "done" and r["reason"] == "battle"
+    assert calls and all(c == (True, "land") for c in calls)
 
 
 def test_grass_free_path_says_nothing_about_grass():
