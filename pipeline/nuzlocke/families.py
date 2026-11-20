@@ -1,9 +1,6 @@
 """Evolution families: every species maps to the root of its evolution component."""
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
 from pipeline.rom.evo_methods import EVO_LEVEL_SHEDINJA
 
 
@@ -63,9 +60,3 @@ def shedinja_species(species: dict) -> frozenset[int]:
     the evolving mon (same personality), so it needs its own id (see ledger.mon_key)."""
     return frozenset(e["target"] for v in species.values() for e in v.get("evolutions") or []
                      if e.get("method") == EVO_LEVEL_SHEDINJA)
-
-
-def load_families(extracted_dir) -> dict[int, int]:
-    """species id -> family id, read from extracted/species.json."""
-    data = json.loads((Path(extracted_dir) / "species.json").read_text())
-    return {int(k): int(v["family"]) for k, v in data.items()}

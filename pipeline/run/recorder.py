@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import re
 
-from pipeline.nuzlocke.engine import BATTLE_TOOLS, _mons, party_whole
+from pipeline.nuzlocke.engine import BATTLE_TOOLS, PC_TOOLS, _mons, party_whole
 from pipeline.nuzlocke.ledger import mon_key
 from pipeline.nuzlocke.rules import badge_count
 from pipeline.run.cast import CAST_TYPES, write_cast
@@ -23,7 +23,6 @@ from pipeline.state.reader import read_state
 
 DIALOGUE_TOOLS = ("interact", "advance_dialog", "choose", "walk_to", "travel_to", "find_encounter", "heal_at_center")
 BATTLE_HINT_PREFIX = "battle started:"
-PC_TOOLS = ("pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench")
 MOVE_EVENTS = ("level_up", "move_learned", "evolution", "tm_taught")
 NUMBER_KEYS = ("minPct", "maxPct", "expected_pct", "ko", "hit")
 PROGRESS_TYPES = ("badge", "catch", "gift", "flag_set")  # plus the first map_enter to a map
@@ -96,12 +95,6 @@ def open_battle_log(events) -> dict | None:
             steps.append({"lines": lines, "ended": ended})
             prev = None if ended else (lines[-1] if lines else prev)   # the action menu's prompt resets the page
     return None if turn is None else {"turn": turn, "steps": steps, "complete": complete}
-
-
-def open_battle_turn(events) -> int | None:
-    """The turn the battle open at the end of `events` is on, or None (see `open_battle_log`)."""
-    log = open_battle_log(events)
-    return log["turn"] if log else None
 
 
 def _lines(text) -> list[str]:

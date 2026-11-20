@@ -416,7 +416,7 @@ class GrindMixin(StatusMixin):
                         continue
                     else:
                         return (r["status"], r["reason"], r.get("hint"), {"find_encounter": r["reason"]})
-                out = self._grind_battle(now, cap, state, share_off=share_off, guard={key(m) for m in guard()})
+                out = self._grind_battle(cap, state, share_off=share_off, guard={key(m) for m in guard()})
                 if out is not None:
                     return out
                 state["battles"] += 1
@@ -446,7 +446,7 @@ class GrindMixin(StatusMixin):
             skip("target_lead", "target_can_be_one_shot")
         return finish(*out[:3], **(out[3] if len(out) > 3 else {}))
 
-    def _grind_battle(self, listed, cap, state, share_off: bool = False, guard=frozenset()):
+    def _grind_battle(self, cap, state, share_off: bool = False, guard=frozenset()):
         """Play one wild battle. None when it ended normally, else (status, reason, hint[, extra]). ``share_off``: only
         the battlers gain exp, so the cap projection covers them, not the whole party. No lead stays on the field while the
         preview says one foe hit (or crit) can KO it. ``guard``: mon keys (_mon_key) never switched in (the training targets);

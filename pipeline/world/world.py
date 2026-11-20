@@ -24,10 +24,6 @@ class World:
     def grid_width(self) -> int:
         return self.width + 2 * MAP_OFFSET + 1
 
-    @property
-    def grid_height(self) -> int:
-        return self.height + 2 * MAP_OFFSET
-
     def in_bounds(self, x: int, y: int) -> bool:
         """Inside the full backup grid (includes the connected maps' edge tiles)."""
         return -MAP_OFFSET <= x < self.width + MAP_OFFSET + 1 and -MAP_OFFSET <= y < self.height + MAP_OFFSET
