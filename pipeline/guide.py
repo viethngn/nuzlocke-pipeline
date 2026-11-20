@@ -77,7 +77,8 @@ HABITS: list[str] = [
     "The game is saved at every `heal_at_center` heal; call `save_game` at other moments (before a boss, before stopping). A save is a safety copy if the emulator's states are lost, not an undo: no tool loads it.",
     "Heal with `use_item` (a Potion on a hurt Pokemon) instead of walking to a Center when it is cheaper.",
     "Hurt and carrying Potions: heal with `use_item` where you stand; do not walk past trainers hurt.",
-    "In battle, heal with `battle_turn({\"item\": \"Potion\", \"target\": slot})` (`use_item` is field only); it spends the turn.",
+    "In battle, heal with `battle_turn({\"item\": \"Potion\", \"target\": nickname})` (`use_item` is field only); it spends the turn.",
+    "Name the Pokémon by nickname in every slot argument (target, switch, slot, slots, box_slot) of `battle_turn`, `use_item`, `party_order`, `pc_deposit` and the rest: battle slots count from 0, field and PC slots from 1; a result's resolved names who a slot went to.",
     "Set your lead with `party_order` before a boss or a risky route; check `team` after.",
     "Use `find_encounter` to look for the area's first encounter; pass purpose=\"grind\" only to train on a used area.",
     "Shop with `buy` and `sell` at a Mart: the clerk's real list is the truth (it grows with badges); `item_info` has prices and `find_item` says where an item is sold.",
@@ -154,7 +155,9 @@ TOPICS: dict[str, dict] = {
                     "One battle_turn orders every Pokemon of yours that gets a menu this turn: "
                     "{\"orders\": [{\"pos\": \"left\", \"move\": 1, \"target\": \"foe_right\"}, "
                     "{\"pos\": \"right\", \"switch\": 4}]}; an item is {\"pos\": \"left\", \"item\": \"Potion\", "
-                    "\"target\": 2} (a party slot). Leave out a position that is empty or gets no menu (recharge, a "
+                    "\"target\": 2} (a party slot, counted from 0). A slot can be the Pokémon's nickname instead, "
+                    "which is safer: {\"pos\": \"right\", \"switch\": \"Harpoon\"}, {\"pos\": \"left\", \"item\": "
+                    "\"Potion\", \"target\": \"Buoybell\"}; the result's `resolved` names who each slot went to. Leave out a position that is empty or gets no menu (recharge, a "
                     "locked move, Bide).",
                     "Give a move's `target` (foe_left, foe_right, ally, self) only when its row says needs_target, "
                     "and then one of its `vs` keys; otherwise leave it out.",
@@ -260,7 +263,7 @@ def rules_briefing(data: dict | None = None, label: str | None = None) -> list[s
     if battle.get("items_allowed") is False:
         out.append("- No items in battle.")
     else:
-        out.append("- Items are allowed in battle: `battle_turn({\"item\": name, \"target\": slot})` (it spends the turn).")
+        out.append("- Items are allowed in battle: `battle_turn({\"item\": name, \"target\": nickname})` (it spends the turn).")
     if d.get("cheats_and_codes") == "forbidden":
         out.append("- No cheats or codes.")
     out.append("- An Egg in the party: hatch it as soon as possible by walking back and forth where no encounter is at "
