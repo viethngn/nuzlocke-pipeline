@@ -33,6 +33,8 @@ from pipeline import paths
 from pipeline.exec.result import goal_result
 from pipeline.exec.status import CANNOT_ACT, StatusMixin, status_name
 from pipeline.nuzlocke.candies import candies, exp_ceiling
+from pipeline.nuzlocke.families import shedinja_species
+from pipeline.nuzlocke.ledger import mon_key
 from pipeline.nuzlocke.lookups import Extracted
 from pipeline.state.storage import exp_for_level, level_from_exp
 
@@ -73,12 +75,20 @@ class GrindMixin(StatusMixin):
     _bag_qty and profile; exp_share / set_exp_share when present."""
 
     _species_cache: dict | None = None
+    _shed_cache: frozenset | None = None
 
     def _species(self) -> dict:
         """extracted/species.json as stored (str keys), {} when absent; also read by PcMixin._read_pc."""
         if self._species_cache is None:
             self._species_cache = Extracted(paths.rom_dir(self.profile.rom_id) / "extracted")._load("species") or {}
         return self._species_cache
+
+    def _mon_key(self, m) -> int | None:
+        """Which owned Pokémon ``m`` is (ledger.mon_key: personality + species, so Ninjask and Shedinja differ). Every
+        state read builds new objects: never match by ``is``, nor by personality alone. Also used by PcMixin."""
+        if self._shed_cache is None:
+            self._shed_cache = shedinja_species(self._species())
+        return mon_key(getattr(m, "personality", None), getattr(m, "species", None), self._shed_cache)
 
     @staticmethod
     def _frac(m) -> float:
@@ -173,12 +183,13 @@ class GrindMixin(StatusMixin):
             listed = [m for m in party if getattr(m, "hp", 0) > 0 and m.level < target] or party
         if not listed:
             return goal_result("failed", goal, "no_party", 0, s, "no Pokémon to train")
-        order0 = [getattr(m, "personality", None) for m in s.party]
-        before = {m.personality: m.level for m in listed}
-        report = {m.personality: {"slot": order0.index(m.personality) + 1, "name": m.nickname, "used": [],
-                                  "skipped": {}, "_exp": getattr(m, "exp", None)} for m in listed}
+        key = self._mon_key
+        order0 = [key(m) for m in s.party]
+        before = {key(m): m.level for m in listed}
+        report = {key(m): {"slot": order0.index(key(m)) + 1, "name": m.nickname, "used": [],
+                           "skipped": {}, "_exp": getattr(m, "exp", None)} for m in listed}
         state = {"battles": 0, "steps": 0, "allow_status": allow_status}
-        status0 = {getattr(m, "personality", None): status_name(m) for m in s.party}     # allow_status lets these be
+        status0 = {key(m): status_name(m) for m in s.party}     # allow_status lets these be
         events: list = []
         items_used: dict = {}
         item_events: list = []      # each candy's use_item item_event: logged as item_used, as a direct use_item is
@@ -192,23 +203,23 @@ class GrindMixin(StatusMixin):
         share_now = {"on": share0}
 
         def pers_now():
-            return [getattr(m, "personality", None) for m in self._state().party]
+            return [key(m) for m in self._state().party]
 
         def listed_now():
-            now = {m.personality: m for m in self._state().party if hasattr(m, "personality")}
-            return [now[m.personality] for m in listed if m.personality in now]
+            now = {key(m): m for m in self._state().party if hasattr(m, "personality")}
+            return [now[key(m)] for m in listed if key(m) in now]
 
         def behind():
             return [m for m in listed_now() if m.level < target]
 
         def skip(method, why, who=None):
             for m in behind() if who is None else who:
-                report[m.personality]["skipped"].setdefault(method, why)
+                report[key(m)]["skipped"].setdefault(method, why)
 
         def used(method, who):
             for m in who:
-                if method not in report[m.personality]["used"]:
-                    report[m.personality]["used"].append(method)
+                if method not in report[key(m)]["used"]:
+                    report[key(m)]["used"].append(method)
 
         def set_share(on: bool) -> bool:
             try:
@@ -241,13 +252,13 @@ class GrindMixin(StatusMixin):
         def finish(status, reason, hint=None, **extra):
             back = restore()
             st = self._state()
-            now = {m.personality: m for m in listed_now()}
+            now = {key(m): m for m in listed_now()}
             members = []
             for m in listed:
-                rp = dict(report[m.personality])
-                e0, m1 = rp.pop("_exp"), now.get(m.personality)
+                rp = dict(report[key(m)])
+                e0, m1 = rp.pop("_exp"), now.get(key(m))
                 e1 = getattr(m1, "exp", None)
-                rp.update(before=before[m.personality], after=m1.level if m1 else before[m.personality],
+                rp.update(before=before[key(m)], after=m1.level if m1 else before[key(m)],
                           gained_exp=e1 - e0 if isinstance(e0, int) and isinstance(e1, int) else None)
                 members.append(rp)
             out = goal_result(status, goal, reason, state["steps"], st, hint)
@@ -293,7 +304,7 @@ class GrindMixin(StatusMixin):
         # -- 1, 2: candies, counted before use; no battle, anywhere ---------------------------------------
         def use(rec, m) -> dict | None:
             """One candy on ``m`` through use_item: None when used, {"skip": why} on a rules refusal, else its result."""
-            slot = pers_now().index(m.personality) + 1
+            slot = pers_now().index(key(m)) + 1
             why = check("use_item", {"item": rec["name"], "slot": slot}) if check else None
             if why:
                 return {"skip": why.partition(":")[0].strip()}
@@ -366,14 +377,15 @@ class GrindMixin(StatusMixin):
                 dead = [m for m in party_now if m.hp == 0 and not getattr(m, "is_egg", False)]
                 if dead:   # the game sends out someone else, so party[0] would not be the lead; fainted means dead here
                     return ("interrupted", "fainted_member", f"{dead[0].nickname} has fainted: bury it, then call grind again")
-                lead = pick()
-                fought = state.setdefault("fought", set()) | {lead.personality}
+                k = key(pick())     # the lead as read now (its PP, status, HP), never an earlier snapshot
+                lead = next(m for m in party_now if key(m) == k)
+                fought = state.setdefault("fought", set()) | {k}
                 for m in party_now:     # checked between battles: a status taken in one ends grind after that battle
-                    b = status_name(m) if m.hp > 0 and m.personality in fought else None
+                    b = status_name(m) if m.hp > 0 and key(m) in fought else None
                     if not b:
                         continue
-                    stuck = m is lead and b in CANNOT_ACT
-                    if stuck or not allow_status or status0.get(m.personality) != b:
+                    stuck = key(m) == k and b in CANNOT_ACT
+                    if stuck or not allow_status or status0.get(key(m)) != b:
                         return ("interrupted", "status", self._status_hint(m, b, stuck))
                 low = [m for m in party_now if 0 < m.hp and self._frac(m) < LOW_HP and not getattr(m, "is_egg", False)]
                 if low:
@@ -384,7 +396,7 @@ class GrindMixin(StatusMixin):
                 if pp is not None and not any(pp):
                     return ("interrupted", "no_pp", f"{lead.nickname} has no PP left in its damaging moves: heal at a "
                             "Pokémon Center (heal_at_center restores PP) or use an Ether, then call grind again")
-                idx = pers_now().index(lead.personality)
+                idx = pers_now().index(k)
                 if idx:
                     po = self.party_order(1, idx + 1)
                     state["steps"] += po.get("steps", 0)
@@ -404,7 +416,7 @@ class GrindMixin(StatusMixin):
                         continue
                     else:
                         return (r["status"], r["reason"], r.get("hint"), {"find_encounter": r["reason"]})
-                out = self._grind_battle(now, cap, state, share_off=share_off, guard={m.personality for m in guard()})
+                out = self._grind_battle(now, cap, state, share_off=share_off, guard={key(m) for m in guard()})
                 if out is not None:
                     return out
                 state["battles"] += 1
@@ -437,7 +449,7 @@ class GrindMixin(StatusMixin):
     def _grind_battle(self, listed, cap, state, share_off: bool = False, guard=frozenset()):
         """Play one wild battle. None when it ended normally, else (status, reason, hint[, extra]). ``share_off``: only
         the battlers gain exp, so the cap projection covers them, not the whole party. No lead stays on the field while the
-        preview says one foe hit (or crit) can KO it. ``guard``: personalities never switched in (the training targets);
+        preview says one foe hit (or crit) can KO it. ``guard``: mon keys (_mon_key) never switched in (the training targets);
         a guarded lead with nobody to take over ends target_can_be_one_shot, any other low_hp."""
         r = self.battle_turn({"advance": True})
         state["steps"] += r.get("steps", 0)
@@ -459,19 +471,19 @@ class GrindMixin(StatusMixin):
                 continue
             active = getattr(getattr(self, "battle", None), "_active_personality", lambda: None)()   # gBattleMons[0]
             lead = next((m for m in st.party if getattr(m, "personality", None) == active), st.party[0])
-            seen.add(lead.personality)
-            state.setdefault("fought", set()).add(lead.personality)
+            seen.add(self._mon_key(lead))
+            state.setdefault("fought", set()).add(self._mon_key(lead))
             living = [m for m in st.party if hasattr(m, "level") and hasattr(m, "hp") and m.hp > 0 and not getattr(m, "is_egg", False)]
             # every living member can gain EXP (a switch changes who fights, a party Exp. Share feeds all): project over
             # all of them each turn, or only over this battle's battlers when the Exp. Share is known off
-            over, top = self._would_pass([m for m in living if not share_off or m.personality in seen], foe, cap)
+            over, top = self._would_pass([m for m in living if not share_off or self._mon_key(m) in seen], foe, cap)
             if over is not False:
                 if over is None:
                     return self._run_away(state, "done", "cap_unknown", "cannot project the level cap (exp_yield/growth_rate missing)")
                 return self._run_away(state, "done", "cap_limit", f"a KO would take a party member to Lv. {top}, over the cap {cap}")
 
             def can_take(m):
-                return (m is not lead and m in living and m.personality not in guard and self._frac(m) >= HEALTHY_HP
+                return (self._mon_key(m) != self._mon_key(lead) and m in living and self._mon_key(m) not in guard and self._frac(m) >= HEALTHY_HP
                         # a statused member only with allow_status, and never one that cannot act
                         and (not (b := status_name(m)) or state.get("allow_status") and b not in CANNOT_ACT)
                         and (pp := self._damaging_pp(m)) != [] and (pp is None or any(pp))
@@ -497,7 +509,7 @@ class GrindMixin(StatusMixin):
             if one_shot(pv, lead):
                 alt = switch_to(pv)
                 if alt is None:
-                    if lead.personality in guard:
+                    if self._mon_key(lead) in guard:
                         return self._run_away(state, "done", "target_can_be_one_shot",
                                               f"one foe hit can KO {lead.nickname} and nobody can take its place safely")
                     return self._run_away(state, "interrupted", "low_hp", f"{lead.nickname} is in danger (one foe hit can "

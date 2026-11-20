@@ -366,11 +366,12 @@ class PcMixin:
         per = max([m["slot"] for b in storage["boxes"] for m in b["mons"]] + [29]) + 1
         return next((s for s in range(per) if s not in used), None)
 
-    def _find_pc(self, personality: int, storage: dict | None = None):
+    def _find_pc(self, key: int, storage: dict | None = None):
+        """(box, slot) of the boxed Pokémon whose _mon_key is ``key`` (not personality alone: Ninjask/Shedinja share one)."""
         st = storage if storage is not None else self._read_pc()
         for b in st["boxes"]:
             for m in b["mons"]:
-                if getattr(m["mon"], "personality", None) == personality:
+                if self._mon_key(m["mon"]) == key:
                     return b["index"], m["slot"]
         return None
 
@@ -471,7 +472,7 @@ class PcMixin:
         free = self._free_slot(st, b)
         if free is None:
             return goal_result("failed", goal, "box_full", 0, s, f"box {b + 1} ({st['boxes'][b]['name']}) is full: pick another")
-        pers = mon.personality
+        pers, k = mon.personality, self._mon_key(mon)
         event = {"type": "pc_deposit", "personality": pers, "species": mon.species, "nickname": mon.nickname,
                  "box": b + 1, "box_name": st["boxes"][b]["name"], "slot": free + 1, "party_slot": slot, "why": why}
 
@@ -487,14 +488,14 @@ class PcMixin:
                     raise
                 raise MenuError("last_pokemon", "the game answered STORE with \"That's your last POKéMON!\": no other "
                                 "party Pokémon is alive and not an egg") from e
-            if not d.wait(lambda: self._find_pc(pers) is not None, POLL_STORAGE):
+            if not d.wait(lambda: self._find_pc(k) is not None, POLL_STORAGE):
                 raise MenuError("menu_desync", f"{mon.nickname} is not in a box after STORE")
             if not d.back_to_overworld():
                 return res("failed", "not_closed", hint="deposited, but the PC did not close with B")
-            now = self._find_pc(pers)
-            party = [getattr(m, "personality", None) for m in self._state().party]
-            if now is None or pers in party:
-                return res("failed", "not_deposited", hint=f"after the goal {mon.nickname} is {'still in the party' if pers in party else 'nowhere'}")
+            now = self._find_pc(k)
+            party = [self._mon_key(m) for m in self._state().party]
+            if now is None or k in party:
+                return res("failed", "not_deposited", hint=f"after the goal {mon.nickname} is {'still in the party' if k in party else 'nowhere'}")
             event.update(box=now[0] + 1, slot=now[1] + 1, box_name=st["boxes"][now[0]]["name"])
             return res("done", "deposited", self._state(), pc_event=event, box=now[0] + 1, box_slot=now[1] + 1)
 
@@ -520,7 +521,7 @@ class PcMixin:
             return goal_result("failed", goal, "empty_slot", 0, s, f"box {b + 1} slot {box_slot} holds no Pokémon")
         if len(s.party) >= PARTY_SLOTS:
             return goal_result("failed", goal, "party_full", 0, s, "the party has 6 Pokémon: deposit one first")
-        pers = mon.personality
+        pers, k = mon.personality, self._mon_key(mon)
         name = mon.nickname or str(mon.species)
         event = {"type": "pc_withdraw", "personality": pers, "species": mon.species, "nickname": mon.nickname,
                  "box": b + 1, "box_name": st["boxes"][b]["name"], "slot": box_slot, "why": why}
@@ -533,17 +534,17 @@ class PcMixin:
             if d.pc_cursor() != (d.lay["areas"]["box"], box_slot - 1) or d.cur_box() != b:
                 raise MenuError("menu_desync", "the cursor is not on the Pokémon to withdraw")
             now = self._box_mon(self._read_pc(), b, box_slot - 1)
-            if now is None or now.personality != pers:
+            if now is None or self._mon_key(now) != k:
                 raise MenuError("menu_desync", f"box {b + 1} slot {box_slot} no longer holds {name}")
             d.mon_menu_pick("WITHDRAW", f"withdraw {name}")
-            if not d.wait(lambda: self._find_pc(pers) is None, POLL_STORAGE):
+            if not d.wait(lambda: self._find_pc(k) is None, POLL_STORAGE):
                 raise MenuError("menu_desync", f"{name} is still in the box after WITHDRAW")
             if not d.back_to_overworld():
                 return res("failed", "not_closed", hint="withdrawn, but the PC did not close with B")
-            party = [getattr(m, "personality", None) for m in self._state().party]
-            if pers not in party:
+            party = [self._mon_key(m) for m in self._state().party]
+            if k not in party:
                 return res("failed", "not_withdrawn", hint=f"{name} left the box but is not in the party")
-            event["party_slot"] = party.index(pers) + 1
+            event["party_slot"] = party.index(k) + 1
             return res("done", "withdrawn", self._state(), pc_event=event, party_slot=event["party_slot"])
 
         return self._pc_run(goal, s, body)
@@ -571,7 +572,7 @@ class PcMixin:
         free = self._free_slot(st, tb)
         if free is None:
             return goal_result("failed", goal, "box_full", 0, s, f"box {tb + 1} ({st['boxes'][tb]['name']}) is full")
-        pers = mon.personality
+        pers, k = mon.personality, self._mon_key(mon)
         name = mon.nickname or str(mon.species)
         event = {"type": "pc_move", "personality": pers, "species": mon.species, "nickname": mon.nickname,
                  "from_box": fb + 1, "from_slot": from_slot, "box": tb + 1, "box_name": st["boxes"][tb]["name"],
@@ -583,11 +584,11 @@ class PcMixin:
             d.set_box(fb)
             d.box_goto(from_slot - 1)
             now = self._box_mon(self._read_pc(), fb, from_slot - 1)
-            if d.cur_box() != fb or now is None or now.personality != pers:
+            if d.cur_box() != fb or now is None or self._mon_key(now) != k:
                 raise MenuError("menu_desync", f"box {fb + 1} slot {from_slot} no longer holds {name}")
             d.mon_menu_pick("MOVE", f"pick up {name}")
             held.append(name)
-            if not d.wait(lambda: self._find_pc(pers) is None, POLL_STORAGE):
+            if not d.wait(lambda: self._find_pc(k) is None, POLL_STORAGE):
                 raise MenuError("menu_desync", f"{name} was not picked up")
             d.to_title()
             d.set_box(tb)
@@ -595,12 +596,12 @@ class PcMixin:
             if d.cur_box() != tb or d.pc_cursor() != (d.lay["areas"]["box"], free):
                 raise MenuError("menu_desync", f"the cursor is not on the free slot {free + 1} of box {tb + 1}")
             d.mon_menu_pick("PLACE", f"place {name}")
-            if not d.wait(lambda: self._find_pc(pers) is not None, POLL_STORAGE):
+            if not d.wait(lambda: self._find_pc(k) is not None, POLL_STORAGE):
                 raise MenuError("menu_desync", f"{name} is not in a box after PLACE")
             held.clear()
             if not d.back_to_overworld():
                 return res("failed", "not_closed", hint="moved, but the PC did not close with B")
-            got = self._find_pc(pers)
+            got = self._find_pc(k)
             if got is None:
                 return res("failed", "not_moved", hint=f"{name} is nowhere after the move")
             event.update(box=got[0] + 1, slot=got[1] + 1)
