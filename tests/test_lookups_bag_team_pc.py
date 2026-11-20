@@ -111,6 +111,13 @@ def test_team_names_everything_and_marks_dead(ex):
     assert "run has ended" in L.team(ex, led, st, Rules(), tables=Tables())["run_over"]
 
 
+def test_team_shows_an_eggs_steps_to_hatch(ex):
+    egg = mon(ex, level=1)
+    egg.is_egg, egg.friendship = True, 19
+    v = L.team(ex, None, NS(party=[egg], badges=[1], map_group=0, map_num=0), Rules(), tables=Tables())["party"][0]
+    assert v["egg"] is True and v["hatch"] == "egg, about 5100 steps to hatch" and "over_cap" not in v.get("standing", {})
+
+
 def test_team_held_item_effect(ex):
     m = mon(ex, held=iid(ex, "Potion"))
     out = L.team(ex, None, NS(party=[m]), None)

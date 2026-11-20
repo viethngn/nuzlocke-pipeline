@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 
 from pipeline.battle.seats import PARTNER_SLOTS
 from pipeline.nuzlocke.candies import candies, exp_ceiling
@@ -279,9 +280,19 @@ class RulesEngine:
             return self._choose_party_check(args, state)
         if tool == "party_order":
             a, b = args.get("slot_a"), args.get("slot_b")
-            incoming = b if a == 1 else a if b == 1 else None      # what the swap puts in slot 1 (the lead)
-            if isinstance(incoming, int) and not isinstance(incoming, bool):
-                return self._dead_slot(incoming - 1, state, "cannot lead; nothing was pressed: bury it (bury) first")
+            incoming = b if a == 1 else a if b == 1 else None      # what the swap puts in slot 1
+            then = "cannot lead; nothing was pressed: bury it (bury) first"
+            why = self._dead_slot(incoming - 1, state, then) \
+                if isinstance(incoming, int) and not isinstance(incoming, bool) else None
+            party = getattr(state, "party", None) or []
+            if not why and all(isinstance(x, int) and not isinstance(x, bool) and 1 <= x <= len(party) for x in (a, b)):
+                new = list(party)
+                new[a - 1], new[b - 1] = new[b - 1], new[a - 1]
+                lead = self._lead(SimpleNamespace(party=new))      # behind an Egg, slot 1 is not the lead
+                if hasattr(lead, "personality"):
+                    why = self._dead_slot(next(i for i, m in enumerate(party) if m is lead), state, then)
+            if why or incoming is not None:
+                return why
         if tool == "use_item" and state is not None:
             slot, party = args.get("slot"), getattr(state, "party", None) or []
             if isinstance(slot, int) and 1 <= slot <= len(party):
@@ -485,12 +496,13 @@ class RulesEngine:
 
     @staticmethod
     def _lead(state):
-        """The Pokémon the game sends out first: the first with HP above 0 (an unread slot is not guessed past)."""
-        return next((m for m in getattr(state, "party", None) or [] if not hasattr(m, "hp") or m.hp > 0), None)
+        """The Pokémon the game sends out first: the first non-Egg with HP above 0 (an unread slot is not guessed past)."""
+        return next((m for m in getattr(state, "party", None) or []
+                     if not hasattr(m, "hp") or (m.hp > 0 and not getattr(m, "is_egg", False))), None)
 
     def _dead_lead(self, state) -> bool:
         lead = self._lead(state)
-        return hasattr(lead, "personality") and not getattr(lead, "is_egg", False) and self._is_dead(lead)
+        return hasattr(lead, "personality") and self._is_dead(lead)
 
     def walk_encounter(self, state, confirm: bool = False, method: str = "land") -> str | None:
         """A walk whose way crosses this map's encounter tiles (grass, cave floor; surfed water for "water"):
@@ -595,7 +607,7 @@ class RulesEngine:
                     and led.key(m) not in led.dead and not getattr(m, "is_egg", False):
                 cause_event = led.faints.get(led.key(m))     # applied above: this call's faints and earlier ones
                 if cause_event is None and getattr(after, "mode", None) not in ("overworld", "dialogue") and not (
-                        had_battle_end or lost_battle or led.run_over or (whole and not any(x.hp > 0 for x in party))):
+                        had_battle_end or lost_battle or led.run_over or (whole and not any(x.hp > 0 and not getattr(x, "is_egg", False) for x in party))):
                     continue          # the battle goes on and the "fainted!" page is still to come: the death follows the faint
                 put("death", {"personality": m.personality, "species": m.species, "nickname": m.nickname,
                               "level": m.level, "cause": self._cause(led.faint_data.get(led.key(m)), lost_battle),
@@ -606,7 +618,7 @@ class RulesEngine:
         if partner and any(e.get("type") == "battle_end" and (e.get("data") or {}).get("outcome") == "won"
                            for e in events or []):
             self._after_partner_win = True
-        alive = [m for m in party if m.hp > 0]
+        alive = [m for m in party if m.hp > 0 and not getattr(m, "is_egg", False)]     # an Egg never holds off a white-out
         if alive:
             self._whiteout_open = False
             self._after_partner_win = False

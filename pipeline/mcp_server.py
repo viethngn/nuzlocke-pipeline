@@ -637,7 +637,7 @@ def bag(pocket: str | None = None) -> dict:
 
 @mcp.tool()
 def team() -> dict:
-    """[look] Your party in full, slot by slot: nickname, species, types, level, EXP to the next level, HP, status, nature, ability, held item with its effect, moves (type, category, power, accuracy, PP), stats, IVs, EVs, shiny, and the Nuzlocke standing (dead, over the level cap, how and where it was obtained; a white-out's revived party still shows dead). After a lost run it adds `run_over`. Needs the emulator. Read-only, not recorded."""
+    """[look] Your party in full, slot by slot: nickname, species, types, level, EXP to the next level, HP, status, nature, ability, held item with its effect, moves (type, category, power, accuracy, PP), stats, IVs, EVs, shiny, and the Nuzlocke standing (dead, over the level cap, how and where it was obtained; a white-out's revived party still shows dead). An Egg shows `egg` and `hatch` (about how many steps it still needs). After a lost run it adds `run_over`. Needs the emulator. Read-only, not recorded."""
     return _lookup("team", live="team")
 
 

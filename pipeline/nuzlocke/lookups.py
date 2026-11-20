@@ -794,6 +794,9 @@ def _mon_view(ex, mon, ledger, rules, cap, state, tables, detail: bool = True) -
                  "species_id": mon.species, "types": _types(rec), "level": mon.level or None}
     if mon.is_egg:
         out["egg"] = True
+        if isinstance(getattr(mon, "friendship", None), int):     # an Egg's friendship byte is its egg cycles left
+            # shortcut: 255 steps a cycle (daycare.c, Gen 3 and expansion 1.9.3), not read from the ROM; Flame Body halves it
+            out["hatch"] = f"egg, about {(mon.friendship + 1) * 255} steps to hatch"
     out.update(hp=mon.hp, max_hp=mon.max_hp, status=status_name(mon.status))
     out["nature"] = NATURES[mon.nature % 25]
     out["ability"] = _ability(rec, mon.ability_slot)
@@ -814,7 +817,7 @@ def _mon_view(ex, mon, ledger, rules, cap, state, tables, detail: bool = True) -
             area = got.get("area_key")
             standing["obtained"] = {"via": got.get("via"),
                                     "area": (ex.areas.get(area) or {}).get("name", area) if area else None}
-    if cap is not None and mon.level:
+    if cap is not None and mon.level and not mon.is_egg:
         standing["over_cap"] = mon.level > cap
         standing["level_cap"] = cap
     if standing:

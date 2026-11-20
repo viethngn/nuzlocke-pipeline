@@ -598,6 +598,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         party = self._party()
         if slot >= len(party) or party[slot] is None:
             return "illegal_action", f"party slot {slot} is empty"
+        if getattr(party[slot], "is_egg", False):
+            return "illegal_action", f"party slot {slot} is an Egg: an Egg never battles"
         if party[slot].hp <= 0:
             return "illegal_action", f"{party[slot].nickname} has fainted"
         if active is not None and party[slot].personality == active:

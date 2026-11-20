@@ -263,6 +263,9 @@ def rules_briefing(data: dict | None = None, label: str | None = None) -> list[s
         out.append("- Items are allowed in battle: `battle_turn({\"item\": name, \"target\": slot})` (it spends the turn).")
     if d.get("cheats_and_codes") == "forbidden":
         out.append("- No cheats or codes.")
+    out.append("- An Egg in the party: hatch it as soon as possible by walking back and forth where no encounter is at "
+               "stake (a town or a used area; `team` shows about how many steps are left). Until it hatches it takes a "
+               "party slot and never fights (it is never the lead); when it hatches, nickname it like any gift.")
     out.append("- The tools refuse what breaks a rule (rule_blocked, not_counted, encounter_at_risk, cap_unknown): a refusal "
                "is the rule working, not a bug; never work around it with `press_buttons`. The rest is your judgement: "
                "when to take an encounter, how to weaken, when to heal; `ask_user` on a rules doubt.")

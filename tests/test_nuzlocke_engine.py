@@ -383,6 +383,15 @@ def test_whiteout_ends_run(env):
     assert eng.check("get_state", {}, st()) is None
 
 
+def test_an_egg_does_not_hold_off_a_whiteout(env):
+    """Audit A11: the game whites out when every Pokémon but an Egg has fainted."""
+    eng, s = make_engine(env), Sink()
+    egg = NS(personality=9, species=10, level=1, hp=15, max_hp=15, nickname="EGG", shiny=False, is_egg=True)
+    eng.after("battle_turn", {}, {}, st("battle", party=[mon(1, 1, hp=20), egg]),
+              st("battle", party=[mon(1, 1, hp=0), egg]), [], s)
+    assert "whiteout" in s.types() and s.of("run_end")[0][1]["status"] == "lost"
+
+
 def faints(*pers):
     return [{"id": f"e9{p:05d}", "type": "faint", "data": {"personality": p}} for p in pers]
 
@@ -1350,6 +1359,33 @@ def test_a_dead_lead_is_an_encounter_risk_and_find_encounter_refuses(env):
     walk = eng.walk_encounter(lead_dead)
     assert walk.startswith("encounter_at_risk") and "Spindrift" in walk and "bury" in walk
     assert eng.check("find_encounter", {}, st(party=[a, gone])) is None          # dead but not the lead
+
+
+def _egg(pers=900):
+    return NS(personality=pers, species=10, level=1, hp=15, max_hp=15, nickname="EGG", shiny=False, is_egg=True)
+
+
+def test_an_egg_in_slot_1_is_never_the_lead(env):
+    """Audit A11: the game skips an Egg when it sends out its first Pokémon; so do the lead checks."""
+    eng = make_engine(env)
+    eng.bag_reader = lambda: BALLS
+    eng.pc_reader = lambda: _pc(mon(3, 30))        # a living one in the PC
+    behind_egg = st(party=[_egg(), _revived(eng)])
+    msg = eng.check("find_encounter", {}, behind_egg)
+    assert msg.startswith("rule_blocked") and "Spindrift" in msg and "bury" in msg
+    walk = eng.walk_encounter(behind_egg)
+    assert walk.startswith("encounter_at_risk") and "Spindrift" in walk
+    low = NS(personality=101, species=10, level=5, hp=1, max_hp=30, nickname="Tide", shiny=False, is_egg=False)
+    for warn in (eng.check("find_encounter", {}, st(party=[_egg(), low, mon(102, 30)])),
+                 eng.walk_encounter(st(party=[_egg(), low, mon(102, 30)]))):
+        assert warn.startswith("encounter_at_risk") and "Tide is below half HP" in warn.replace("lead ", "")
+    msg = eng.check("find_encounter", {}, st(party=[_egg(), mon(102, 30)]))        # an Egg is not a living Pokémon
+    assert msg.startswith("encounter_at_risk") and "only one living" in msg and "below half" not in msg
+    gone, a = _revived(eng), mon(101, 10, nick="Lead")
+    for party, swap in (([_egg(), a, gone], (2, 3)), ([a, gone, _egg()], (1, 3))):   # the swap leaves the dead one first
+        msg = eng.check("party_order", {"slot_a": swap[0], "slot_b": swap[1]}, st(party=party))
+        assert msg.startswith("rule_blocked") and "Spindrift" in msg
+    assert eng.check("party_order", {"slot_a": 1, "slot_b": 2}, st(party=[_egg(), a, gone])) is None
 
 
 # -- double and partner battles: battle_turn({"orders": [...]}), partner slots, choose_party ---------------------
