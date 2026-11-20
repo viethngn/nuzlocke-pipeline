@@ -555,3 +555,33 @@ def test_open_battle_turn_rebuilds_the_count_from_the_log():
     assert open_battle_turn([start, turn("battle_turn", {"orders": [{"pos": "left", "move": 0}]}, "turn", [1])]) == 2
     assert open_battle_turn([]) is None and open_battle_turn(played + [end]) is None
     assert open_battle_turn(played + [end, start]) == 1
+
+
+def test_open_battle_log_holds_the_fed_pages_and_says_when_some_are_missing():
+    """The pages each logged call fed the trackers, turn ends between them; a page re-read by the next call (no action
+    menu between) was fed once; a battle call that failed after pressing, raised or never ended makes it incomplete."""
+    from pipeline.run.recorder import open_battle_log
+
+    def call(tool, action, reason, text, status="done", hits=()):
+        return [{"type": "goal_start", "data": {"tool": tool}},
+                {"type": "turn", "data": {"tool": tool, "action": action, "reason": reason, "text": text,
+                                          "status": status, "hits": [{"turn": h} for h in hits]}},
+                {"type": "goal_end", "data": {"tool": tool, "status": status, "reason": reason}}]
+
+    def unlogged(status, reason):
+        return [{"type": "goal_start", "data": {"tool": "battle_turn"}},
+                {"type": "goal_end", "data": {"tool": "battle_turn", "status": status, "reason": reason}}]
+    start = {"type": "battle_start", "data": {}}
+    ev = [start, *call("battle_turn", {"move": 0}, "choice_prompt", "A used Rain Dance!\nIt started to rain!"),
+          *call("answer_prompt", {}, "turn", "It started to rain!\nB used Tackle!"),
+          *call("battle_turn", {"move": 0}, "turn", "A used Rain Dance!")]
+    log = open_battle_log(ev)
+    assert log == {"turn": 3, "complete": True, "steps": [
+        {"lines": ["A used Rain Dance!", "It started to rain!"], "ended": False},
+        {"lines": ["B used Tackle!"], "ended": True}, {"lines": ["A used Rain Dance!"], "ended": True}]}
+    assert open_battle_log(ev + unlogged("failed", "not_my_turn"))["complete"]          # refused: nothing pressed
+    for gap in (unlogged("failed", "timeout"), unlogged("error", "BridgeError: closed"),
+                unlogged("failed", "menu_desync")[:1] + [{"type": "goal_start", "data": {"tool": "team"}}],
+                call("battle_turn", {"move": 0}, "bridge_error", "bridge timeout", "failed", [3])):
+        assert not open_battle_log(ev + gap)["complete"], gap
+    assert open_battle_log(ev + [{"type": "battle_end", "data": {}}]) is None

@@ -419,7 +419,7 @@ def test_learn_prompt_after_double_battle():
 def test_restart_mid_battle_resumes_the_logged_turn():
     """notes 85: a double battle open in the log after a server restart keeps its turn count."""
     f, a = mk(nodes())
-    a.log_turn = lambda: 3
+    a.log_battle = lambda: {"turn": 3, "steps": [], "complete": True}
     r = a.battle_turn({"orders": [TACKLE_L, TACKLE_R]})
     assert (r["status"], r["reason"]) == ("done", "turn"), r
     hits = next(e["hits"] for e in r["new_events"] if e["type"] == "hits")

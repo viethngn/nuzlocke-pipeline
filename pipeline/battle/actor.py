@@ -23,7 +23,7 @@ from dataclasses import dataclass, field, replace
 
 from pipeline.battle.catch import CatchMixin
 from pipeline.battle.condition_discovery import WINDOW_AFTER, WINDOW_BEFORE, DiscoveryQueue
-from pipeline.battle.conditions import ConditionsTracker, status2_confirmed
+from pipeline.battle.conditions import RESTORE_NOTE, ConditionsTracker, status2_confirmed
 from pipeline.battle.doubles import DoublesMixin
 from pipeline.battle.field import FieldTracker
 from pipeline.battle.hits import HitTracker
@@ -110,7 +110,7 @@ def _no_pp_left(st) -> bool:
 class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
     run_ledger = None          # () -> the active run's RunLedger or None; the MCP server sets it (catch facts)
     catch_refusal = None       # () -> the rules engine's refusal of a catch now, or None; the MCP server sets it
-    log_turn = None            # () -> the turn of the battle open in the run's log (recorder.open_battle_turn) or None
+    log_battle = None          # () -> the battle open in the run's log (recorder.open_battle_log) or None
 
     def __init__(self, client, profile, tables, calc=None, reader=None, run_dir=None):
         self.client, self.profile, self.tables, self.calc = client, profile, tables, calc
@@ -143,16 +143,33 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         return Call(goal=goal)
 
     def _restore_turn(self) -> None:
-        """Once per actor (a server start): a battle already open in the run's log resumes its turn count."""
+        """Once per actor (a server start): a battle already open in the run's log is replayed into the conditions
+        tracker (its logged text and turn ends: weather, screens, hazards, volatiles, last moves, the turn count). The
+        RAM tier still applies on the next state read, over it."""
         if self._turn_restored:
             return
         self._turn_restored = True
         try:
-            turn = self.log_turn() if self.log_turn else None
-        except Exception:  # noqa: BLE001 - an unreadable log leaves the count at 1, as before
-            turn = None
-        if turn:
-            self.conditions.turn = turn
+            log = self.log_battle() if self.log_battle else None
+        except Exception:  # noqa: BLE001 - an unreadable log leaves the trackers fresh, as before
+            log = None
+        if not log:
+            return
+        c = self.conditions
+        c.reset()
+        try:
+            self._battle_state()       # the battlers' names first: a line naming neither side ("You used ...") is no one's
+        except Exception:  # noqa: BLE001 - unnamed, an unprefixed line reads as ours (Gen 3 prefixes only the foe)
+            pass
+        for step in log["steps"]:
+            for line in step["lines"]:
+                c.feed(line)
+                self._battle_lines.append(line)
+            if step["ended"]:
+                c.end_turn()
+        c.turn = log["turn"]           # the log's count (D-159), hit turns included
+        if not log["complete"]:
+            c.restore_note = RESTORE_NOTE
 
     def _tap(self, call: Call, key: str, hold: int = A_HOLD, release: int = A_RELEASE) -> None:
         self.client.press([KeyPress(keys=(key,), hold=hold, release=release)])

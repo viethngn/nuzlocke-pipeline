@@ -60,7 +60,7 @@ def _get_ctx():
         _ctx["profile"], _ctx["client"] = profile, client
         _ctx["executor"] = Executor(client, profile, rom)
         _ctx["executor"].encounter_check = _walk_encounter
-        _ctx["executor"].log_turn = _log_turn
+        _ctx["executor"].log_battle = _log_battle
         _ctx["stamp"] = stamp
         rec = _ctx.get("recorder")
         if rec is not None:              # keep the run's recorder (rules engine, ledger, open battle): re-wire it
@@ -142,14 +142,14 @@ def _walk_encounter(state, confirm):
     return eng.walk_encounter(state, confirm) if eng is not None else None
 
 
-def _log_turn():
-    """The turn of the battle left open in the active run's log (a restart mid-battle), or None."""
+def _log_battle():
+    """The battle left open in the active run's log (a restart mid-battle: recorder.open_battle_log), or None."""
     from pipeline.run.context import active_run
     from pipeline.run.events import EventLog
-    from pipeline.run.recorder import open_battle_turn
+    from pipeline.run.recorder import open_battle_log
 
     run = active_run()
-    return open_battle_turn(EventLog(run.dir / "events.jsonl").since(None)) if run else None
+    return open_battle_log(EventLog(run.dir / "events.jsonl").since(None)) if run else None
 
 
 def _run_ledger():
