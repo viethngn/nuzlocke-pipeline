@@ -1282,6 +1282,15 @@
         "Exp. Share (item 461) is a key item; field-use function 0x08152d4d calls 0x080d00d0 (IsGen6ExpShareEnabled = FlagGet(0x20) via 0x0810d35c) and later 0x0810d2ac(0x20) (FlagToggle): I_EXP_SHARE_FLAG = 0x20"
       ]
     },
+    "exp_cap": {
+      "kind": "soft",
+      "at_cap_divisor": 2,
+      "evidence": [
+        "Seaglass doc D1 p2: at the gym leader's max level exp gain is halved for a few levels, then cut further (hack_features level_cap kind soft)",
+        "tides-04: Bowline (Mudkip Lv 15, at cap 15, Exp. Share on, never sent in) got 12 exp from a wild Taillow Lv 8 (yield 54): 86 // 2 = 43, scaled to 24, // 2 = 12",
+        "below the cap B_LEVEL_CAP_EXP_UP is not known: the estimate assumes it on"
+      ]
+    },
     "field_poison": {
       "kind": "none",
       "evidence": [

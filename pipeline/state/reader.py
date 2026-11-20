@@ -81,6 +81,7 @@ class GameState:
     money: int | None = None
     flags: bytes = b""             # the SaveBlock1 flags array, b"" when unknown
     battle_format: str | None = None   # single/double/partner in battle; None elsewhere or when the flags are unread
+    player_id: int | None = None   # SaveBlock2 playerTrainerId (TID | SID << 16, as a Mon's ot_id); None when unread
 
     def flag(self, n: int) -> bool:
         i = n // 8
@@ -155,6 +156,7 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     flags_sym = _optional(p, "sb1.flags")
     money_sym = _optional(p, "sb1.money")
     key_sym = _optional(p, "sb2.encryptionKey") if sb2_ptr else None
+    tid_sym = _optional(p, "sb2.playerTrainerId") if sb2_ptr else None
     dialogue_syms = bool(lock_sym and menu_sym and text_sym and win_sym)
 
     # Round trip 1: all fixed addresses.
@@ -217,6 +219,10 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
         ranges2.append((sb1_base + money_sym.addr, 4))
         key_idx = len(ranges2)
         ranges2.append((sb2_base + key_sym.addr, 4))
+    tid_idx = -1
+    if tid_sym:
+        tid_idx = len(ranges2)
+        ranges2.append((sb2_base + tid_sym.addr, 4))
     btype_sym = _optional(p, "gBattleTypeFlags") if mode == "battle" else None
     btype_idx = -1
     if btype_sym:
@@ -274,6 +280,7 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
         party=mons, enemy_party=enemy_mons, player_name=player,
         text=text, prompt_open=prompt_open, cursor=cursor,
         badges=badges, money=money, flags=flags,
+        player_id=struct.unpack("<I", res2[tid_idx])[0] if tid_idx >= 0 else None,
         battle_format=battle_format(struct.unpack("<I", res2[btype_idx])[0]) if btype_idx >= 0 else None,
     )
 

@@ -1,8 +1,9 @@
 """grind against a scripted battle game: stop conditions, the cap estimate, low HP, trainers, switching only in danger."""
 from copy import deepcopy
+from fractions import Fraction
 from types import SimpleNamespace as NS
 
-from pipeline.exec.grind import GrindMixin, exp_estimate
+from pipeline.exec.grind import GrindMixin, exp_bonus, exp_estimate
 from tests.test_nuzlocke_engine import env, make_engine, st  # noqa: F401 - env is a fixture
 
 SPECIES = {"1": {"growth_rate": "medium_fast", "exp_yield": 64}, "2": {"growth_rate": "medium_fast", "exp_yield": 64}}
@@ -287,6 +288,46 @@ def test_bad_arguments_press_nothing():
 def test_exp_estimate_takes_the_larger_formula():
     assert exp_estimate(64, 3, 9) >= 64 * 3 // 7
     assert exp_estimate(64, 20, 9) > exp_estimate(64, 3, 9)
+
+
+LUCKY = {470: {"id": 470, "name": "Lucky Egg", "pocket": "Items", "hold_effect_name": "LUCKY_EGG", "hold_param": 0, "effect": {}}}
+
+
+def test_lucky_egg_and_a_trade_raise_the_estimate():
+    """A14: a held Lucky Egg is 1.5x, an OT id other than the player's 1.5x (Gen 3) or 1.7x (expansion: the
+    foreign-language bonus is assumed, the language is not read); an unreadable fact counts as present."""
+    m = NS(level=10, held_item=0, ot_id=7, friendship=70)
+    sp = {"evolutions": []}
+    base = exp_bonus(m, sp, gen=9, items=LUCKY, player_id=7, bag={})
+    assert base == 1
+    assert exp_bonus(NS(**{**vars(m), "held_item": 470}), sp, gen=9, items=LUCKY, player_id=7, bag={}) == base * 3 / 2
+    assert exp_bonus(m, sp, gen=3, items=LUCKY, player_id=8, bag={}) == base * 3 / 2
+    assert exp_bonus(m, sp, gen=9, items=LUCKY, player_id=8, bag={}) == base * 17 / 10
+    assert exp_bonus(NS(level=10), sp, gen=9, items=LUCKY, player_id=None, bag={}) > 3   # nothing readable: all assumed
+    # the bonus multiplies the exp before the level scaling, exactly as the game does
+    assert exp_estimate(54, 8, 15, gen=9, bonus=Fraction(3, 2)) == 72 and exp_estimate(54, 8, 15, gen=9) == 48
+
+
+def test_exp_estimate_matches_the_live_benched_holder():
+    """Item 106: a benched Exp. Share holder at the cap got 12 from a Lv 8 Taillow (yield 54); the old bound said 61."""
+    soft = {"kind": "soft", "at_cap_divisor": 2}
+    assert exp_estimate(54, 8, 15, gen=9, shared=True, cap=15, exp_cap=soft) == 12
+    assert exp_estimate(54, 8, 15, gen=9, cap=15, exp_cap=soft) == 24           # sent in: the full share
+    assert exp_estimate(54, 8, 14, gen=9, cap=15) > exp_estimate(54, 8, 14, gen=9)   # under the cap: the boost assumed
+
+
+def test_grind_stops_before_a_lucky_egg_ko_passes_the_cap():
+    def run(held):
+        g = Sim([mon(1, level=9, exp=750)], gain=300, foe_level=20, species={"1": {**SPECIES["1"], "evolutions": []},
+                                                                             "2": SPECIES["2"]}, items={**ITEMS, **LUCKY})
+        g.profile = NS(rom_id="t", layout="expansion", mechanics={"gen": 9})
+        g.party[0].held_item, g.party[0].ot_id, g.party[0].friendship = held, 7, 70
+        read = g._state
+        g._state = lambda: NS(**{**vars(read()), "player_id": 7})
+        return g.grind(target_level=10, cap=10)
+    assert run(0)["reason"] == "target_reached"          # 750 + 536 at most: Lv 10, not over the cap
+    r = run(470)                                         # with the egg up to 804: Lv 11
+    assert (r["status"], r["reason"], r["battles"]) == ("done", "cap_limit", 0)
 
 
 def test_area_unused_refusal_passes_through_the_engine(env):
