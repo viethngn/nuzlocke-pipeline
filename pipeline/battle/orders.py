@@ -8,7 +8,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from pipeline.battle.condition_rules import move_block
-from pipeline.battle.conditions import conditions_from_state
 from pipeline.battle.seats import (BATTLER, MOVE_TARGET, POSITIONS, hits, move_target, reachable, screen_for, seat,
                                    target_battler, target_name, you_battlers)
 
@@ -97,7 +96,7 @@ def _check_move(o: Order, b: int, fs, screens: set[str], tables) -> str | tuple[
     if m["pp"] <= 0 and not struggle:
         return f"{m['name']} has 0 PP"
     if not struggle:
-        why = move_block("you", mon, m, conditions_from_state(fs.pair(b, b ^ 1)))
+        why = move_block("you", mon, m, fs.pair(b, b ^ 1).conditions)
         if why:
             return f"{m['name']}: {why}"
     # all moves at 0 PP: the game uses Struggle, no target screen, its own target

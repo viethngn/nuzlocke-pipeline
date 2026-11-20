@@ -210,8 +210,9 @@ def test_read_field_four_battlers():
     assert "party_slot" not in rows[1] and rows[1]["seat"] == "foe"
     assert fs.alive() == {0, 1, 2, 3}
     pair = fs.pair(2, 3)
-    assert (pair.player.name, pair.foe.name, pair.is_trainer, pair.conditions) == ("Sp302", "Sp303", True, None)
-    assert pair.field is fs.field
+    assert (pair.player.name, pair.foe.name, pair.is_trainer) == ("Sp302", "Sp303", True)
+    assert pair.conditions.vol == {"you": {}, "foe": {}}      # RAM tier only: no tracker attached
+    assert pair.field == fs.field     # a copy: its sides are the pair's own (test_pair_sides_follow_each_battler)
     assert c.trips == 1
 
 

@@ -40,7 +40,7 @@ class DoublesMixin:
     _replaced: dict = {}   # pos -> personality chosen at a forced replacement not yet in gBattleMons (reassigned only)
 
     def _field(self) -> FieldState | None:
-        return read_field(self.client, self.profile, self.tables, was_in_battle=True)
+        return self._tracked(read_field(self.client, self.profile, self.tables, was_in_battle=True))
 
     def _fscreen(self) -> FieldScreen:
         return read_field_screen(self.client, self.profile)
