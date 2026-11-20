@@ -43,7 +43,12 @@ class DoublesMixin:
         return self._tracked(read_field(self.client, self.profile, self.tables, was_in_battle=True))
 
     def _fscreen(self) -> FieldScreen:
-        return read_field_screen(self.client, self.profile)
+        f = read_field_screen(self.client, self.profile)
+        raw = " ".join(f.text.split())
+        if self._call is not None and self._doubles() and f.mode == "battle" and f.phase == "busy" and raw \
+                and not raw.lower().startswith("what will"):
+            self._observe(self._call, f.text)   # every turn page a call reads, even one it then fails on (D-160)
+        return f
 
     def _set_format(self, fscr: FieldScreen) -> str:
         """`self._format` from this fresh read (only double-battle code calls it); the format."""

@@ -239,6 +239,7 @@ class LearnMixin:
         mid = shown[slot]
         self._learn_ctx = {"forgot": name if name is not None else (self.tables.move(mid).name if mid else None),
                            "reason": reason, "learned": new_move, "mon": pend.get("mon")}
+        ctx, n = self._learn_ctx, len(call.events)    # before the A: the screens read after it observe "learned"
         gone = None
         for _ in range(2):                        # an A the screen dropped is pressed once more (an HM: it shows
             self._tap(call, "A")                  # "can't be forgotten" and the second A only closes that)
@@ -253,7 +254,6 @@ class LearnMixin:
                              f"{name or f'slot {slot}'} (an HM move can't be forgotten); press_buttons B leaves it for "
                              "'Stop learning X?': then learn_move(None, reason) stops learning, or press_buttons B "
                              "(No) again back to 'Delete a move?' and learn_move(another slot)", slot=slot)
-        ctx, n = self._learn_ctx, len(call.events)
         r = self._drive(call)                     # may end the battle, which clears self._learn_ctx
         if r["status"] == "failed":               # keep ctx for the call that sees "learned"
             return r

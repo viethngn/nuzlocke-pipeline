@@ -58,8 +58,8 @@ def open_battle_log(events) -> dict | None:
     """The battle open at the end of `events` (a battle_start with no battle_end after it), or None: what the battle
     actor needs to rebuild its trackers after a server restart.
     {"turn": the turn it is on, "steps": [{"lines", "ended"}] one per logged battle call, in order,
-     "complete": False when a battle call that may have shown text did not log it (it failed after pressing, raised,
-     or never ended: the server died inside it)}.
+     "complete": False when a battle call that may have shown text did not log it (it failed after pressing with no
+     `lines` logged, raised, or never ended: the server died inside it)}.
     `lines` are the pages the actor fed its trackers (a page shown again at the start of the next call, with no action
     menu between, was not fed again: dropped); `ended` is a turn end (`end_turn`).
     A done/turn ends a turn when something was committed since the last one (a move, switch, item, ball or run, or hits
@@ -93,9 +93,10 @@ def open_battle_log(events) -> dict | None:
             action = d.get("action") if isinstance(d.get("action"), dict) else {}
             committed = committed or bool(hit_turns) or d.get("tool") == "catch" or (
                 d.get("tool") == "battle_turn" and not action.get("advance"))
-            failed = d.get("status") == "failed"   # its text is the failure's hint, not the pages it fed
+            # `lines`: the pages fed when the text is a hint; a failed call without them (logged before) fed unlogged pages
+            failed = d.get("status") == "failed" and "lines" not in d
             complete = complete and not failed
-            lines = [] if failed else _lines(d.get("text"))
+            lines = list(d["lines"]) if "lines" in d else [] if failed else _lines(d.get("text"))
             if lines and prev is not None and lines[0] == prev:
                 lines = lines[1:]          # BattleActor._observe: the last page re-read by the next call
             ended = committed and d.get("reason") == "turn"
@@ -682,14 +683,15 @@ class Recorder:
                     self._emit("record_error", {"tool": tool, "key": key, "event": ev,
                                                 "why": "actor event without a type: not logged"}, after, ids=ids)
         hits = next((e["hits"] for e in out.get("new_events") or [] if e.get("type") == "hits"), [])
-        # a failed call that drained hits (bridge_error) writes them here: they are not handed out again
-        if tool in BATTLE_TOOLS and (out.get("status") in ("done", "interrupted") or hits):
+        # a failed call that drained hits (bridge_error) or read pages writes them here: they are not handed out again
+        if tool in BATTLE_TOOLS and (out.get("status") in ("done", "interrupted") or hits or out.get("lines")):
             self._emit("turn", {"tool": tool, "action": args.get("action", {k: v for k, v in args.items() if k != "reason"}),
                                 "preview": self._preview, "text": out.get("hint") or out.get("text"),
                                 "status": out.get("status"), "reason": out.get("reason"), "active": out.get("active"),
                                 "hits": hits}
                        | ({"actives": out["actives"]} if out.get("actives") else {})
                        | ({"retried": True} if out.get("retried") else {})
+                       | ({"lines": out["lines"]} if out.get("lines") else {})
                        | ({"preview_after": out["state_summary"]} if out.get("reason") == "turn"
                           and isinstance(out.get("state_summary"), dict) else {}), after, ids=ids)
         for ev in out.get("new_events") or []:
