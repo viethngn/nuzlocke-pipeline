@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-# tools the guide lists before they are registered (none left: bag/team/pc landed with the M5c-1 lookups).
-PLANNED: set[str] = set()
 
 GROUPS: dict[str, dict[str, str]] = {
     "look": {

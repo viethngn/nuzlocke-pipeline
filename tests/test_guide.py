@@ -16,7 +16,7 @@ def test_guide_covers_every_tool():
     in_guide = [t for g in guide.GROUPS.values() for t in g]
     assert len(in_guide) == len(set(in_guide)), "a tool is in two groups"
     assert set(reg) <= set(in_guide), set(reg) - set(in_guide)
-    assert set(in_guide) - set(reg) <= guide.PLANNED
+    assert set(in_guide) <= set(reg)
     text = guide.instructions()
     assert all(t in text for t in in_guide)
 

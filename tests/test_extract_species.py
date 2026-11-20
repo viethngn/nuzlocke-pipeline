@@ -2,7 +2,6 @@ import json
 
 import pytest
 
-from pipeline.nuzlocke.families import load_families
 from pipeline.paths import rom_dir
 
 SEAGLASS = "seaglass-3.0-b9f4d332"
@@ -24,11 +23,10 @@ def test_species_json_bulbasaur_and_pikachu():
     pid, pika = next((k, v) for k, v in _by_name(data, "pikachu") if v["evolutions"])
     pichu_id, pichu = _by_name(data, "pichu")[0]
     assert any(e["target"] == int(pid) for e in pichu["evolutions"])
-    assert pika["family"] == int(pichu_id) == load_families(EXTRACTED)[int(pid)]
-    fam = load_families(EXTRACTED)
+    assert pika["family"] == int(pichu_id)
     for n in ("pikachu", "raichu", "pichu"):
         for k, _ in _by_name(data, n):
-            assert fam[int(k)] == int(pichu_id)
+            assert data[k]["family"] == int(pichu_id)
 
 
 @needs_rom

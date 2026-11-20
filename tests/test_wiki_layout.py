@@ -1,11 +1,4 @@
-import importlib.util
 import json
-from pathlib import Path
-
-PLUGIN_CONFIG = Path(
-    "/Users/viethnguyen/Documents/pet_projects/berlioz-claude-code-skill/plugins/llm-wiki/"
-    "skills/ingest/scripts/config.py"
-)
 
 from pipeline.rom.wiki import ensure_layout
 
@@ -46,23 +39,6 @@ def test_wikirc_content(tmp_path):
     assert cfg["auto_push"] is False
     assert json.loads((root / ".wikirc.example.json").read_text()) == cfg
     assert "pat" not in json.dumps(cfg).lower() and "token" not in json.dumps(cfg).lower()
-
-
-def test_wikirc_loads_with_plugin_config(tmp_path):
-    import pytest
-    if not PLUGIN_CONFIG.exists():
-        pytest.skip("llm-wiki plugin not installed")
-    spec = importlib.util.spec_from_file_location("wiki_config", PLUGIN_CONFIG)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    root = tmp_path / "wiki"
-    ensure_layout(root)
-    cfg = mod.load_config(root)
-    assert cfg.wiki_root == root.resolve()
-    assert cfg.raw_dir == root.resolve() / "raw"
-    assert cfg.wiki_dir == root.resolve() / "wiki"
-    assert cfg.auto_push is False
-    assert cfg.confluence_pat() == "" and cfg.nano_banana_key() == ""
 
 
 def test_cli_wiki(tmp_path, monkeypatch, capsys):
