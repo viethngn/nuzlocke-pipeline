@@ -431,6 +431,25 @@ def test_withdraw_walks_to_the_box_and_slot_by_readbacks():
     clean(g)
 
 
+def shed_exec(g):
+    """make_exec with Nincada (290) -> Shedinja (292) by EVO_LEVEL_SHEDINJA: Ninjask (291) and Shedinja share a personality."""
+    from pipeline.rom.evo_methods import EVO_LEVEL_SHEDINJA
+    ex = make_exec(g)
+    ex._species_cache = {"290": {"evolutions": [{"method": EVO_LEVEL_SHEDINJA, "target": 292}]}}
+    return ex
+
+
+def test_deposit_and_withdraw_tell_ninjask_and_shedinja_apart_by_species():
+    g = PcGame([pm(100), pm(7, species=291, name="Gale"), pm(7, species=292, name="Husk")])
+    r = shed_exec(g).pc_deposit(3, 1)             # Gale, same personality, stays in the party
+    assert (r["status"], r["reason"]) == ("done", "deposited") and g.boxes[0][0]["sp"] == 292
+    boxes = [{} for _ in range(BOXES)]
+    boxes[4] = {0: pm(7, species=291, name="Gale"), 1: pm(7, species=292, name="Husk")}
+    g = PcGame([pm(100)], boxes=boxes)
+    r = shed_exec(g).pc_withdraw(5, 2)            # Gale, same personality, stays in the box
+    assert (r["status"], r["reason"], r["party_slot"]) == ("done", "withdrawn", 2) and g.party[1]["sp"] == 292
+
+
 def test_withdraw_refuses_before_pressing():
     boxes = [{} for _ in range(BOXES)]
     boxes[0] = {0: pm(200)}

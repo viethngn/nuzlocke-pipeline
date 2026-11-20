@@ -1,4 +1,5 @@
 """grind against a scripted battle game: stop conditions, the cap estimate, low HP, trainers, switching only in danger."""
+from copy import deepcopy
 from types import SimpleNamespace as NS
 
 from pipeline.exec.grind import GrindMixin, exp_estimate
@@ -85,7 +86,8 @@ class Sim(GrindMixin):
                                for i, m in enumerate(self.party) if m.hp > 0 and (m.personality != act if act is not None else i)]}
 
     def _state(self):
-        return NS(mode="battle" if self.enemy else "overworld", party=self.party, enemy_party=[self.enemy] if self.enemy else None,
+        # fresh objects on every read, as the real state reader builds them: identity (`is`) never matches across reads
+        return NS(mode="battle" if self.enemy else "overworld", party=deepcopy(self.party), enemy_party=[self.enemy] if self.enemy else None,
                   summary=lambda: {"mode": "battle" if self.enemy else "overworld"})
 
     def _is_trainer(self):
@@ -716,3 +718,30 @@ def test_a_switch_in_left_low_by_a_hit_is_checked_again_next_turn():
     out = g._grind_battle([g.party[0]], 15, {"steps": 0})
     assert ("battle_turn", {"switch": 1}) in g.calls and "move" not in g.names()
     assert out[:2] == ("interrupted", "low_hp") and g.names()[-1] == "run"
+
+
+def test_method_3_reads_the_lead_fresh_each_battle_so_pp_spent_stops_it():
+    # the strong lead's PP runs out in the first battle: the next pre-battle check must see it, not a snapshot
+    weak, strong = mon(1, level=5, exp=125), mon(2, level=14, exp=2744, nick="Bowline")
+    g = Sim([weak, strong], share=SHARE_OFF, gain=10)
+    win = g.battle_turn
+
+    def battle_turn(action):
+        r = win(action)
+        if r.get("reason") == "battle_won":
+            next(m for m in g.party if m.personality == 2).pp = [40, 0, 0, 0]
+        return r
+    g.battle_turn = battle_turn
+    r = g.grind(target_level=7, cap=20)
+    assert (r["status"], r["reason"]) == ("interrupted", "no_pp") and r["battles"] == 1 and "Bowline" in r["hint"]
+
+
+def test_ninjask_and_shedinja_share_a_personality_and_are_told_apart_by_species():
+    from pipeline.rom.evo_methods import EVO_LEVEL_SHEDINJA
+    sp = {"290": {"growth_rate": "erratic", "evolutions": [{"method": EVO_LEVEL_SHEDINJA, "target": 292}]},
+          "291": {"growth_rate": "medium_fast", "exp_yield": 64}, "292": {"growth_rate": "medium_fast", "exp_yield": 64},
+          "2": {"growth_rate": "medium_fast", "exp_yield": 64}}
+    g = Sim([mon(7, level=9, species=291, nick="Gale"), mon(7, level=6, species=292, nick="Husk")], species=sp, gain=60)
+    r = g.grind(target_level=7, cap=15)
+    assert r["reason"] == "target_reached" and [(m["name"], m["slot"]) for m in r["members"]] == [("Husk", 2)]
+    assert ("party_order", 1, 2) in g.calls and [m.species for m in g.party] == [291, 292]   # Husk led, order put back
