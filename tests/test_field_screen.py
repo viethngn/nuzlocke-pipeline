@@ -50,6 +50,17 @@ def test_partner_flags():
     assert read_field_screen(fb, make_profile(doubles=True)).format == "partner"
 
 
+def test_double_battle_question_mark_page_waiting_for_a_is_busy():
+    """Same rule as read_screen: an unknown '?' line is text when gTextPrinters[0] waits for A, a prompt otherwise."""
+    node = {"ctrls": {0: "yesno"}, "text": "I'm in shock--I lost?", "pwait": True}
+    fb = FakeBattle({"n": node}, "n", double=True, trainer=True)
+    s = read_field_screen(fb, make_profile(doubles=True, printers=True))
+    assert s.phase == "busy" and s.paging is True
+    assert read_field_screen(fb, make_profile(doubles=True)).phase == "prompt"         # unreadable printer
+    node["pwait"] = False
+    assert read_field_screen(fb, make_profile(doubles=True, printers=True)).phase == "prompt"
+
+
 def test_singles_fake_unchanged():
     nodes = {"a": act("t", text="What will\nHOTWINGS do?"), "t": text("Hotwings used Tackle!", "a")}
     fb = FakeBattle(nodes, "a", trainer=True, vals={"act": 2, "move": 1})

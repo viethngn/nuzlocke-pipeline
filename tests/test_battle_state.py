@@ -176,6 +176,45 @@ def test_unknown_question_text_is_a_prompt_like_the_screen_reader():
     assert read_screen(Fake(ctrl=0x0805CC2D, text="What will\nHOTWINGS do?"), pr).phase == "busy"
 
 
+PRINTERS = 0x0203B51C
+
+
+def test_question_mark_text_waiting_for_a_press_is_text_not_a_prompt():
+    """A trailing "?" is not a yes/no box: when the message printer (B_WIN_MSG) is active and waiting for A/B
+    (RENDER_STATE_WAIT / CLEAR / SCROLL_START), the page is paged by A. Known prompts stay prompts; without the
+    verified `mechanics.battle_text_wait` mark nothing changes (an unknown '?' line is an unknown prompt)."""
+    msg = PRINTERS + 0x24
+    pr = profile()
+    pr.symbols["gTextPrinters"] = sym(PRINTERS, 32 * 0x24)
+    pr.mechanics["battle_text_wait"] = {"kind": "verified", "printer": f"0x{msg:08X}", "evidence": ["t"]}
+
+    def scr(text, active, state, p=pr):
+        c = Fake(ctrl=0x0805CC2D, text=text)
+        c.mem[msg] = bytes(0x1B) + bytes([active, state]) + bytes(0x24 - 0x1D)
+        return read_screen(c, p)
+
+    karen = "I'm in shock--I lost?"
+    for state in (1, 2, 3):
+        s = scr(karen, 1, state)
+        assert s.phase == "busy" and s.paging is True, state
+    assert scr(karen, 1, 0).phase == "prompt"                      # still printing: not waiting for A
+    assert scr(karen, 0, 1).phase == "prompt"                      # printer done: a yes/no box may be up
+    for q in ("Give a nickname to the\ncaptured Lotad?", "Use next POKéMON?", "Will you change\nPOKéMON?",
+              "Delete a move to make\nroom for Ember?", "Stop learning\nEmber?"):
+        assert scr(q, 0, 0).phase == "prompt", q                   # every real prompt kind stays a prompt
+        assert scr(q, 1, 1).phase == "prompt", q                   # known prompt texts never need the printer
+    s = read_screen(Fake(ctrl=0x0805CC2D, text=karen), profile())
+    assert s.phase == "prompt" and s.paging is None                # unreadable: an unknown prompt, as before
+    for mark in (None, {"kind": "candidate", "printer": f"0x{msg:08X}", "evidence": ["t"]},
+                 {"kind": "verified", "printer": f"0x{msg:08X}", "evidence": []}):
+        unproven = profile()
+        unproven.symbols["gTextPrinters"] = sym(PRINTERS, 32 * 0x24)   # the symbol alone proves nothing
+        if mark:
+            unproven.mechanics["battle_text_wait"] = mark
+        s = scr(karen, 1, 1, unproven)
+        assert s.phase == "prompt" and s.paging is None, mark
+
+
 FLAGS, PCOUNT, PARTY = 0x02000900, 0x02000A00, 0x02000B00
 
 

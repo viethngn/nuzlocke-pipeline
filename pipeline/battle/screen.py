@@ -52,10 +52,35 @@ def prompt_kind(text: str) -> str:
     return "yes_no"
 
 
-def is_prompt(text: str) -> bool:
-    """A battle question (known prompt, or any '?' line but the action menu's): never answered by a blind A."""
+# The battle message window's (B_WIN_MSG) text printer: `active` at +0x1B, `state` at +0x1C. States RENDER_STATE_WAIT /
+# CLEAR / SCROLL_START (1, 2, 3) wait for A/B: a PAUSE_UNTIL_PRESS or \p page. A yes/no box is drawn only after its
+# question has finished printing, so a printer that waits for a press is never at one. Read only where the profile's
+# `mechanics.battle_text_wait` proves it on this ROM (kind verified, `printer` address, evidence):
+# `nuz discover --only battle_text_wait`.
+PRINTER_SIZE, PRINTER_WINDOW, PRINTER_ACTIVE, PRINTER_STATE, PRINTER_WAITS = 0x24, 4, 0x1B, 0x1C, (1, 2, 3)
+TEXT_WAIT = "battle_text_wait"
+
+
+def text_wait_printer(p: Profile) -> int | None:
+    """The message printer's address when `mechanics.battle_text_wait` is verified on this ROM, else None."""
+    m = p.mechanics.get(TEXT_WAIT)
+    if not (isinstance(m, dict) and m.get("kind") == "verified" and m.get("evidence") and m.get("printer")):
+        return None
+    return int(m["printer"], 16)
+
+
+def is_prompt(text: str, paging: bool | None = None) -> bool:
+    """A battle question (known prompt, or any '?' line but the action menu's): never answered by a blind A.
+    `paging` (the message printer waits for A; None when unreadable) makes an unknown '?' line plain text: a trainer's
+    "I'm in shock--I lost?" is not a yes/no box."""
     t = flat(text)
-    return any(pat in t for pat, _ in PROMPT_KINDS) or (t.endswith("?") and not t.startswith("what will"))
+    return any(pat in t for pat, _ in PROMPT_KINDS) or (t.endswith("?") and not t.startswith("what will")
+                                                        and paging is not True)
+
+
+def printer_paging(raw: bytes) -> bool:
+    """The message printer's bytes -> it is active and waiting for a press."""
+    return bool(raw[PRINTER_ACTIVE]) and raw[PRINTER_STATE] in PRINTER_WAITS
 
 
 @dataclass
@@ -70,6 +95,7 @@ class Screen:
     move_cursor: int
     is_trainer: bool | None
     double: bool | None = None  # BATTLE_TYPE_DOUBLE; None when gBattleTypeFlags is not discovered
+    paging: bool | None = None  # the message printer waits for A; None unless battle_text_wait is verified
 
     @property
     def all_text(self) -> str:
@@ -84,6 +110,7 @@ def read_screen(c: EmuClient, p: Profile) -> Screen:
     text_s = require(p, "gDisplayedStringBattle")
     var = p.symbols.get("gStringVar4")
     flags = p.symbols.get("gBattleTypeFlags")
+    printer = text_wait_printer(p)
     ranges = [(gmain.addr, 8), (ctrl_s.addr, 4), (act.addr, 1), (mov.addr, 1), (text_s.addr, TEXT_BYTES)]
     has_var = bool(var and var.evidence)
     has_flags = bool(flags and flags.evidence)
@@ -91,6 +118,8 @@ def read_screen(c: EmuClient, p: Profile) -> Screen:
         ranges.append((var.addr, TEXT_BYTES))
     if has_flags:
         ranges.append((flags.addr, 4))
+    if printer is not None:
+        ranges.append((printer, PRINTER_SIZE))
     res = c.read_many(ranges)
     cb2 = struct.unpack_from("<I", res[0], 4)[0]
     ctrl0 = struct.unpack("<I", res[1])[0]
@@ -104,6 +133,8 @@ def read_screen(c: EmuClient, p: Profile) -> Screen:
     if has_flags:
         bits = struct.unpack("<I", res[i])[0]
         trainer, double = bool(bits & BATTLE_TYPE_TRAINER), bool(bits & BATTLE_TYPE_DOUBLE)
+        i += 1
+    paging = printer_paging(res[i]) if printer is not None else None
     mode = next((n for n, v in p.mode_signatures.items() if v == cb2), None)
     phase = None
     if mode == "battle":
@@ -112,11 +143,13 @@ def read_screen(c: EmuClient, p: Profile) -> Screen:
             phase = "action_menu"
         elif ctrl0 == sigs.get("move_menu"):
             phase = "move_menu"
-        elif is_prompt(text):
-            # a question is never answered by a blind A: unknown yes/no boxes stop the loop too. The text alone
-            # decides: the yes/no controller signature is the idle function between text pages too.
+        elif is_prompt(text, paging):
+            # a question is never answered by a blind A: unknown yes/no boxes stop the loop too. The text decides,
+            # with the message printer's wait-for-A state for an unknown '?' line: the yes/no controller signature
+            # is the idle function between text pages too.
             phase = "prompt"
         else:
             phase = "busy"
     return Screen(cb2=cb2, mode=mode, phase=phase, ctrl=ctrl0, text=text, vartext=vartext,
-                  action_cursor=res[2][0], move_cursor=res[3][0], is_trainer=trainer, double=double)
+                  action_cursor=res[2][0], move_cursor=res[3][0], is_trainer=trainer, double=double,
+                  paging=paging)

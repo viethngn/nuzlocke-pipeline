@@ -25,7 +25,7 @@ def tables():
 
 
 def mk(nodes, start="act", known=("over", "battle"), **kw):
-    pk = {k: kw.pop(k) for k in ("yes_no", "forget_cursor", "bag", "trainer_flags", "party_menu") if k in kw}
+    pk = {k: kw.pop(k) for k in ("yes_no", "forget_cursor", "bag", "trainer_flags", "party_menu", "printers") if k in kw}
     f = FakeBattle(nodes, start, **kw)
     return f, BattleActor(f, make_profile(known, **pk), tables(), reader=f.reader)
 
@@ -587,6 +587,28 @@ def test_text_pages_on_the_idle_controller_are_not_prompts():
     r = a.battle_turn({"move": 0})
     assert (r["status"], r["reason"]) == ("done", "turn"), r
     assert f.keys()[-3:] == ["A", "A", "A"] and "B" not in f.keys() and not f.unexpected
+
+
+def test_trainer_lose_text_ending_in_a_question_mark_pages_with_advance():
+    """Live (tides-04, School Kid Karen): her defeat line "I'm in shock--I lost?" ends in "?" but is plain text the game
+    pages with A (the lose text carries PAUSE_UNTIL_PRESS: gTextPrinters[0] active, waiting for a press)."""
+    n = simple_turn()
+    n["lose"] = {"ctrl": "yesno", "text": "I'm in shock--I lost?", "pwait": True, "on": {"A": "fade"}}
+    n["fade"], n["over"] = FADE, OVER
+    f, a = mk(n, start="lose", yes_no=True, printers=True, trainer=True)
+    r = a.battle_turn({"advance": True})
+    assert r["status"] == "done" and r["reason"] == "battle_won", r
+    assert f.keys() == ["A"] and not f.unexpected
+    # the same question with the text printer finished (a yes/no box can be up) is a prompt: nothing pressed
+    n["lose"]["pwait"] = False
+    f, a = mk(n, start="lose", yes_no=True, printers=True, trainer=True)
+    r = a.battle_turn({"advance": True})
+    assert (r["status"], r["reason"], r["prompt_kind"]) == ("interrupted", "choice_prompt", "yes_no") and f.keys() == []
+    # no verified battle_text_wait mark in the profile: unproven, so still an unknown prompt and nothing pressed
+    n["lose"]["pwait"] = True
+    f, a = mk(n, start="lose", yes_no=True, trainer=True)
+    r = a.battle_turn({"advance": True})
+    assert (r["status"], r["reason"], r["prompt_kind"]) == ("interrupted", "choice_prompt", "yes_no") and f.keys() == []
 
 
 def _move_node(on_a):
