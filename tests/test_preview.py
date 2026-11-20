@@ -600,3 +600,20 @@ def test_no_effect_row_and_a_real_calc_error_stay_apart():
     assert wg["no_effect"] == "ability: Water Absorb"
     assert ember["error"] == "boom" and "no_effect" not in ember and "minPct" not in ember
     assert "no_effect" not in tackle and tackle["maxPct"] > 0
+
+
+def test_unverified_move_fields_give_unknown_damage():
+    """A ROM profile whose MoveInfo offsets did not pass battle_facts: no damage numbers, every move unknown."""
+    class Unverified(FakeTables):
+        profile = NS(mechanics={"gen": 9})
+    calc = FakeCalc()
+    p = battle_preview(state(bmon(1, moves=(6, 4)), bmon(2, moves=(1,))), Unverified(), calc, rules=R9)
+    for row in p["mine"] + p["theirs"]:
+        assert row["damage"] == "unknown" and "minPct" not in row and "not verified" in row["note"]
+        assert not row.get("status")
+    assert calc.calls == []
+
+    class Verified(FakeTables):
+        profile = NS(mechanics={"gen": 9, "move_fields": {"kind": "verified"}})
+    assert "minPct" in battle_preview(state(bmon(1, moves=(6,)), bmon(2, moves=(1,))), Verified(), FakeCalc(),
+                                      rules=R9)["mine"][0]
