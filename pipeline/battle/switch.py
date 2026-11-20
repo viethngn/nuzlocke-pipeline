@@ -14,7 +14,7 @@ from __future__ import annotations
 import struct
 from types import SimpleNamespace as NS
 
-from pipeline.exec.menus import MenuDriver
+from pipeline.exec.menus import MenuDriver, MenuError, party_actions_addr
 from pipeline.rom.profile import require
 
 CANCEL_SLOT = 7
@@ -25,7 +25,6 @@ SENT_OUT_POLLS = 150        # x IDLE_STEP = 1500 frames, a hard cap for the new 
 IDLE_STEP = 10
 REFUSAL_TEXTS = ("can't be switched out", "prevents switching", "can't switch",
                  "already in battle", "already been selected")
-EWRAM_LO, EWRAM_HI = 0x02000000, 0x02040000
 NEEDS_SYMBOLS = ("gPartyMenuCursor", "sPartyMenuInternal", "sMenu", "gWindows")
 
 
@@ -59,14 +58,16 @@ class SwitchMixin:
         """cursor (gPartyMenu.slotId), sub (the slot submenu is open), texts (its decoded entries), sub_cursor."""
         s = self.profile.symbols
         cur_a, menu_a, win_a = s["gPartyMenuCursor"].addr, s["sMenu"].addr, s["gWindows"].addr
-        actions_off = self.profile.layouts["PartyMenuInternal"]["actions"]
-        ptr_b, cur_b, menu_b = self.client.read_many([(s["sPartyMenuInternal"].addr, 4), (cur_a, 1), (menu_a, 12)])
-        ptr = struct.unpack("<I", ptr_b)[0]
+        cur_b, menu_b = self.client.read_many([(cur_a, 1), (menu_a, 12)])
         n = menu_b[4] - menu_b[3] + 1
         v = NS(cursor=cur_b[0], sub=False, texts=None, sub_cursor=menu_b[2])
-        if not (EWRAM_LO <= ptr < EWRAM_HI - actions_off - 8 and 1 <= n <= 8 and menu_b[5] < 32):
+        if not (1 <= n <= 8 and menu_b[5] < 32):
             return v
-        win, struct_b = self.client.read_many([(win_a + menu_b[5] * WINDOW_BYTES, 5), (ptr + actions_off, 8)])
+        try:
+            actions = party_actions_addr(self.client, self.profile)
+        except MenuError:
+            return v
+        win, struct_b = self.client.read_many([(win_a + menu_b[5] * WINDOW_BYTES, 5), (actions, 8)])
         # the submenu is a list window (2 tiles per entry) with as many actions as sMenu has entries (numActions
         # in the struct reads 0 live, so it is not used)
         if win[0] == 0xFF or win[4] != 2 * n:

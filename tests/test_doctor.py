@@ -102,3 +102,20 @@ def test_learn_move_needs_the_yes_no_signature(monkeypatch):
 def test_battle_turn_switch_needs_come_from_the_switch_driver():
     from pipeline.battle.switch import NEEDS_SYMBOLS
     assert {f"symbol:{s}" for s in NEEDS_SYMBOLS} <= set(doctor.TOOL_NEEDS["battle_turn"][1])
+
+
+def test_heap_field_without_its_pointer_is_flagged(monkeypatch):
+    """tides-04 item 95: sPartySubmenuActions is a heap field; a profile holding it without sPartyMenuInternal +
+    layouts.PartyMenuInternal is flagged, and party_order then needs the pointer."""
+    from pipeline.rom.profile import load_profile
+    p = load_profile(ROM)
+    flagged = {u["what"] for u in doctor.unverified(p)}
+    assert "symbol:sPartySubmenuActions" not in flagged
+    # no pointer known yet (sMonSummaryScreen: learn_move's discovery has not run on Seaglass)
+    assert {"symbol:sStorage.menuItems", "symbol:sChooseBoxMenu.curBox", "symbol:gMoveForgetCursor"} <= flagged
+    p.symbols.pop("sPartyMenuInternal")
+    monkeypatch.setattr(doctor, "load_profile", lambda _id: p)
+    rep = doctor.diagnose(ROM, ["party_order"])
+    row = next(u for u in rep["unverified"] if u["what"] == "symbol:sPartySubmenuActions")
+    assert "heap field" in row["why"] and row["fix"][0] == "field_menus"
+    assert "symbol:sPartyMenuInternal" in rep["tools"][0]["missing"]
