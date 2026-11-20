@@ -15,9 +15,10 @@ from __future__ import annotations
 import re
 from types import SimpleNamespace
 
-from pipeline.exec.menus import BRIDGE_ERRORS, MenuDriver, MenuError, flat
+from pipeline.exec.menus import MenuDriver, MenuError
 from pipeline.exec.result import goal_result
 from pipeline.rom.charmap import decode_text
+from pipeline.state.storage import box_index
 
 ALLOWED_ENTRIES = ("STORE", "WITHDRAW", "MOVE", "PLACE")   # the only Pokémon-menu entries A is ever pressed on
 PARTY_SLOTS = 6
@@ -330,18 +331,6 @@ class PcMixin:
 
     # -- helpers ---------------------------------------------------------------------------
     @staticmethod
-    def _box_index(storage: dict, box) -> int | None:
-        boxes = storage["boxes"]
-        if isinstance(box, bool):
-            return None
-        if isinstance(box, int) or (isinstance(box, str) and box.strip().isdigit()):
-            i = int(box) - 1
-            return i if 0 <= i < len(boxes) else None
-        want = flat(str(box))
-        hits = [b["index"] for b in boxes if flat(b["name"]) == want]
-        return hits[0] if len(hits) == 1 else None
-
-    @staticmethod
     def _others_alive(party: list, slot: int) -> bool:
         """The game's STORE check (IsRemovingLastPartyMon): some party member other than ``slot`` (1-based) is a
         living non-egg, whatever the stored one's own HP. An unreadable member counts as not alive."""
@@ -418,36 +407,10 @@ class PcMixin:
     # -- the shared shell -----------------------------------------------------------------------
     def _pc_run(self, goal: dict, s, body, **extra) -> dict:
         d = self.pc_driver
-        presses0 = d.presses
         held: list = []                                # a Pokémon taken out of a box by this goal, not yet placed
-
-        def res(status, reason, st=None, hint=None, **kw):
-            out = goal_result(status, goal, reason, d.presses - presses0, st or s, hint)
-            out.update(extra)
-            out.update(kw)
-            return out
-
-        try:
-            d.check()
-            if self._state().mode != "overworld":
-                return res("failed", "not_in_overworld", hint="the PC opens from the overworld only; nothing pressed")
-            r = self._reach_pc(goal, s, res)
-            if r is not None:
-                return r
-            d.open_storage()
-            return body(d, res, held)
-        except MenuError as e:
-            back = d.back_to_overworld() if d.presses > presses0 else True
-            st = self._state()
-            status = "failed" if e.reason in ("not_discovered", "bad_slot", "entry_not_found", "not_in_overworld", "last_pokemon") else "interrupted"
-            hint = e.hint + ("" if back else " (could not close the PC with B: close it by hand)")
-            if held:
-                hint += f" A Pokémon ({held[0]}) may still be in the cursor's hand: check `pc` and the party."
-            return res(status, e.reason, st, hint)
-        except BRIDGE_ERRORS as e:
-            hand = f"; a Pokémon ({held[0]}) may still be in the cursor's hand: check `pc` and the party" if held else ""
-            st, hint = d.after_bridge_error(e, d.presses > presses0, self._state, hand)
-            return res("interrupted", "bridge_error", st, hint)
+        return self._goal_run(d, goal, s, lambda d, res: body(d, res, held),
+                              reach=lambda res: self._reach_pc(goal, s, res) or d.open_storage(),
+                              failed=("bad_slot", "last_pokemon"), opens="the PC opens", noun="the PC", held=held, **extra)
 
     # -- pc_deposit ---------------------------------------------------------------------------
     def pc_deposit(self, slot: int, box, why: str = "manual") -> dict:
@@ -466,7 +429,7 @@ class PcMixin:
             return goal_result("failed", goal, "not_discovered", 0, s, f"the PC cannot be read: {e}")
         if not isinstance(st.get("boxes"), list):
             return goal_result("failed", goal, "not_discovered", 0, s, "PC storage is not discovered (nuz discover --only storage)")
-        b = self._box_index(st, box)
+        b = box_index(st, box)
         if b is None:
             return goal_result("failed", goal, "bad_box", 0, s, f"boxes are 1..{len(st['boxes'])} or a box name")
         free = self._free_slot(st, b)
@@ -511,7 +474,7 @@ class PcMixin:
             return goal_result("failed", goal, "not_discovered", 0, s, f"the PC cannot be read: {e}")
         if not isinstance(st.get("boxes"), list):
             return goal_result("failed", goal, "not_discovered", 0, s, "PC storage is not discovered (nuz discover --only storage)")
-        b = self._box_index(st, box)
+        b = box_index(st, box)
         if b is None:
             return goal_result("failed", goal, "bad_box", 0, s, f"boxes are 1..{len(st['boxes'])} or a box name")
         if not isinstance(box_slot, int) or isinstance(box_slot, bool) or not 1 <= box_slot <= 30:
@@ -559,7 +522,7 @@ class PcMixin:
             return goal_result("failed", goal, "not_discovered", 0, s, f"the PC cannot be read: {e}")
         if not isinstance(st.get("boxes"), list):
             return goal_result("failed", goal, "not_discovered", 0, s, "PC storage is not discovered (nuz discover --only storage)")
-        fb, tb = self._box_index(st, from_box), self._box_index(st, to_box)
+        fb, tb = box_index(st, from_box), box_index(st, to_box)
         if fb is None or tb is None:
             return goal_result("failed", goal, "bad_box", 0, s, f"boxes are 1..{len(st['boxes'])} or a box name")
         if fb == tb:
@@ -636,7 +599,7 @@ class PcMixin:
             if pick is None:
                 return goal_result("failed", goal, "box_full", 0, s, "every box but the graveyard is full")
             box = pick + 1
-        elif self._box_index(st, box) == g:
+        elif box_index(st, box) == g:
             return goal_result("failed", goal, "graveyard_box", 0, s, "the graveyard box takes the dead only (use bury)")
         out = self.pc_deposit(slot, box, why="bench")
         out["goal"] = goal

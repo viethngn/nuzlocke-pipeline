@@ -422,3 +422,12 @@ def test_banned_items_cannot_be_bought(env):
     assert "banned" in eng.check("buy", {"item": "Great Ball", "qty": 1}, st())
     assert eng.check("buy", {"item": "Potion", "qty": 1}, st()) is None
     assert eng.check("sell", {"item": "Great Ball", "qty": 1}, st()) is None
+
+
+def test_a_shop_goal_clears_stale_evolution_answers_like_every_field_goal():
+    g = MartGame(money=1000)
+    ex = make_exec(g)
+    ex._battle = NS(_evo={"cb2": 1, "nick": "M1"})
+    ex._learn_allow_evo = False
+    assert ex.buy("Potion", 1)["status"] == "done"
+    assert ex._battle._evo is None and ex._learn_allow_evo is True

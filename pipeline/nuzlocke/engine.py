@@ -13,6 +13,7 @@ from pipeline.nuzlocke.ledger import RUN_OVER, RunLedger, mon_key
 from pipeline.nuzlocke.rules import Rules, badge_count, level_cap
 from pipeline.run import context
 from pipeline.run.events import EventLog
+from pipeline.state.storage import box_index
 
 PLAY_TOOLS = ("walk_to", "travel_to", "interact", "advance_dialog", "press_buttons", "choose",
               "battle_turn", "catch", "learn_move", "answer_prompt", "find_encounter", "heal_at_center",
@@ -731,18 +732,6 @@ class RulesEngine:
             return None
         return st if isinstance(st, dict) and isinstance(st.get("boxes"), list) else None
 
-    @staticmethod
-    def _box_of(st: dict, box) -> int | None:
-        boxes = st["boxes"]
-        if isinstance(box, bool):
-            return None
-        if isinstance(box, int) or (isinstance(box, str) and box.strip().isdigit()):
-            i = int(box) - 1
-            return i if 0 <= i < len(boxes) else None
-        want = " ".join(str(box).lower().split())
-        hits = [b["index"] for b in boxes if " ".join(b["name"].lower().split()) == want]
-        return hits[0] if len(hits) == 1 else None
-
     def _is_dead(self, m) -> bool:
         hp = getattr(m, "hp", 1)          # a boxed Pokemon of an unknown species has HP None: not a death
         return self.ledger.key(m) in self.ledger.dead or (hp is not None and hp <= 0)
@@ -765,7 +754,7 @@ class RulesEngine:
                 and hasattr(party[slot - 1], "personality") else None
 
         def box_mon(box, slot):
-            b = self._box_of(st, box)
+            b = box_index(st, box)
             if b is None or not isinstance(slot, int) or isinstance(slot, bool):
                 return None, None
             for m in st["boxes"][b]["mons"]:
@@ -783,7 +772,7 @@ class RulesEngine:
             if m is None:
                 return None
             dead = self._is_dead(m)
-            b = g if tool == "bury" else self._box_of(st, args.get("box")) if args.get("box") is not None else None
+            b = g if tool == "bury" else box_index(st, args.get("box")) if args.get("box") is not None else None
             if tool == "bury" and not dead:
                 return f"rule_blocked: bury is for a dead Pokémon: {self._name(m)} is alive (use bench or pc_deposit)"
             if tool == "bench" and dead:
@@ -835,7 +824,7 @@ class RulesEngine:
             return None
         # pc_move
         fb, m = box_mon(args.get("from_box"), args.get("from_slot"))
-        tb = self._box_of(st, args.get("to_box"))
+        tb = box_index(st, args.get("to_box"))
         if m is None or tb is None:
             return None
         if not hasattr(m, "personality"):

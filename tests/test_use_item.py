@@ -765,3 +765,15 @@ def test_use_item_on_the_second_of_a_same_personality_pair_reads_its_own_slot():
     assert r["status"] == "done" and g.party[3]["hp"] == 20 and g.party[2]["hp"] == 10
     assert not any(e["type"] == "evolution" for e in r["new_events"]), r["new_events"]
     assert r["item_event"]["effect"]["hp"] == [10, 20]
+
+
+def test_a_goal_refused_outside_the_overworld_keeps_the_open_learn_questions_allow_evolution(monkeypatch):
+    # use_item(allow_evolution=False) leaves the learn question open; a field goal refused meanwhile (not_in_overworld,
+    # nothing pressed) must not turn that False into True: learn_move still stops the evolution
+    g = candy_evo_game()
+    g.stoppable = True
+    ex = make_exec(g)
+    assert ex.use_item("Rare Candy", 1, allow_evolution=False)["reason"] == "learn_move"
+    assert ex.party_order(1, 2)["reason"] == "not_in_overworld"
+    r = _mcp(monkeypatch, g, ex).learn_move(0, "x")
+    assert r["status"] == "done" and g.party[0]["species"] == 255, r

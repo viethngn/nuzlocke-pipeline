@@ -69,9 +69,13 @@ class ItemsMixin:
         return read_bag(self.client, self.profile, self._item_table())
 
     # -- shared plumbing ---------------------------------------------------------------------
-    def _menu_run(self, goal: dict, s, body, **extra) -> dict:
-        d = self.menus
+    def _goal_run(self, d: MenuDriver, goal: dict, s, body, *, reach=None, failed=("bad_slot",), opens="menus open",
+                  noun="the menu", held: list | None = None, **extra) -> dict:
+        """The one runner of every field-menu goal (menus, mart, PC): refuse outside the overworld, clear stale evolution
+        answers, ``reach(res)`` (None when there), ``body(d, res)``; a MenuError or bridge error B's out and is a result.
+        ``held`` names a Pokémon the goal took out of a box and has not placed yet (the PC's cursor hand)."""
         presses0 = d.presses
+        held = held if held is not None else []
 
         def res(status, reason, st=None, hint=None, **kw):
             out = goal_result(status, goal, reason, d.presses - presses0, st or s, hint)
@@ -79,22 +83,34 @@ class ItemsMixin:
             out.update(kw)
             return out
 
-        self._learn_allow_evo = True            # a new goal: no use_item's learn question is being answered
         try:
             d.check()
             if self._state().mode != "overworld":
-                return res("failed", "not_in_overworld", hint="menus open from the overworld only; nothing pressed")
+                return res("failed", "not_in_overworld", hint=f"{opens} from the overworld only; nothing pressed")
+            # a new goal from the overworld: no learn question or evolution scene is open, so a use_item's
+            # allow_evolution and a battle's evolution scene are stale (cleared only here: a refused call keeps them)
+            self._learn_allow_evo = True
             if self._battle is not None:
-                self._battle._evo = None        # in the overworld no evolution scene is pending: a battle's is stale
+                self._battle._evo = None
+            r = reach(res) if reach is not None else None
+            if r is not None:
+                return r
             return body(d, res)
         except MenuError as e:
             back = d.back_to_overworld() if d.presses > presses0 else True
             st = self._state()
-            status = "failed" if e.reason in ("not_discovered", "bad_slot", "entry_not_found", "not_in_overworld") else "interrupted"
-            return res(status, e.reason, st, e.hint + ("" if back else " (could not close the menu with B: close it by hand)"))
+            ok = ("not_discovered", "entry_not_found", "not_in_overworld", *failed)
+            hint = e.hint + ("" if back else f" (could not close {noun} with B: close it by hand)")
+            if held:
+                hint += f" A Pokémon ({held[0]}) may still be in the cursor's hand: check `pc` and the party."
+            return res("failed" if e.reason in ok else "interrupted", e.reason, st, hint)
         except BRIDGE_ERRORS as e:
-            st, hint = d.after_bridge_error(e, d.presses > presses0, self._state)
+            hand = f"; a Pokémon ({held[0]}) may still be in the cursor's hand: check `pc` and the party" if held else ""
+            st, hint = d.after_bridge_error(e, d.presses > presses0, self._state, hand)
             return res("interrupted", "bridge_error", st, hint)
+
+    def _menu_run(self, goal: dict, s, body, **extra) -> dict:
+        return self._goal_run(self.menus, goal, s, body, **extra)
 
     def _slot(self, s, slot: int):
         if not isinstance(slot, int) or not 1 <= slot <= len(s.party):
