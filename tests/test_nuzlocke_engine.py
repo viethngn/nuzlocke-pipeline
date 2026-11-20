@@ -1068,7 +1068,7 @@ def test_find_encounter_at_risk_reasons_then_confirm(env):
         msg = eng.check("find_encounter", {"method": "land"}, st(party=party))
         assert msg.startswith("encounter_at_risk") and why in msg and "Route 101" in msg and "confirm=True" in msg
         assert eng.check("find_encounter", {"confirm": True}, st(party=party)) is None
-        assert eng.check("find_encounter", {"purpose": "grind"}, st(party=party)) is None
+        assert "still unused" in eng.check("find_encounter", {"purpose": "grind"}, st(party=party))   # audit A7
     eng.ledger.apply({"id": "e1", "type": "balls_received", "data": {}})
     eng.bag_reader = lambda: NO_BALLS          # every ball thrown since
     msg = eng.check("find_encounter", {}, st(party=healthy))
@@ -1569,3 +1569,21 @@ def test_old_death_cause_shape_still_reads(env):
     assert led.key(mon(7, 1)) in led.dead
     m = build_cast(old, {"pokemon": {}})["members"]["00000007"]
     assert m["status"] == "dead" and m["moments"][-1]["kind"] == "death"
+
+
+def test_grind_and_fish_cannot_slip_past_the_unused_area_gate(env):
+    """audit A7: purpose="grind" and fish skipped the used-area refusal and the encounter_at_risk stop."""
+    eng = make_engine(env)
+    eng.ledger.apply({"id": "e1", "type": "balls_received", "data": {}})
+    eng.bag_reader = lambda: NO_BALLS
+    hurt = st(party=[_hurt(1, 3), mon(2, 30)])                    # no balls, lead at 3/20, Route 101 unused
+    assert eng.check("find_encounter", {"method": "land"}, hurt).startswith("encounter_at_risk")
+    grind = eng.check("find_encounter", {"method": "land", "purpose": "grind"}, hurt)
+    assert grind == eng.check("grind_battles", {}, hurt) and "still unused" in grind
+    fish = eng.check("fish", {"rod": "old_rod"}, hurt)
+    assert fish.startswith("encounter_at_risk") and "Route 101" in fish
+    assert eng.check("fish", {"rod": "old_rod", "confirm": True}, hurt) is None
+    eng.ledger.areas_used["route-101"] = "e000001"                # the area spent: grinding is what is left
+    assert eng.check("find_encounter", {"method": "land", "purpose": "grind"}, hurt) is None
+    used = eng.check("fish", {"rod": "old_rod", "confirm": True}, hurt)
+    assert used.startswith("rule_blocked") and "already used" in used and "purpose=\"grind\"" in used
