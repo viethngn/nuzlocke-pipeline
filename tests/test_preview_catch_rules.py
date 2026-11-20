@@ -36,3 +36,15 @@ def test_allowed_encounter_keeps_the_odds(monkeypatch, env):  # noqa: F811
     wild(eng, s)                                    # the area's first: counts
     out = preview(monkeypatch, eng)
     assert out["catch"] == ODDS["catch"] and out["catch_assumes"] == ODDS["catch_assumes"]
+
+
+def test_a_catch_that_can_pass_the_cap_adds_the_note_beside_the_odds(monkeypatch, env):  # noqa: F811
+    eng, s = make_engine(env), Sink()
+    wild(eng, s)
+    note = {"members": [{"name": "Capped", "level": 15, "cap": 15, "exp_to_next": 10, "gain_up_to": 24}], "note": "n"}
+    seen = []
+    monkeypatch.setattr(actor_mod.BattleActor, "catch_cap", lambda self, b: seen.append(b) or note, raising=False)
+    out = preview(monkeypatch, eng)
+    assert out["catch"] == ODDS["catch"] and out["catch_level_cap"] == note and len(seen) == 1 and isinstance(seen[0], int)   # the battler
+    monkeypatch.setattr(actor_mod.BattleActor, "catch_cap", lambda self, b: None, raising=False)
+    assert "catch_level_cap" not in preview(monkeypatch, eng)
