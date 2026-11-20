@@ -565,3 +565,12 @@ def test_late_catch_reads_the_nickname_from_the_party(tmp_path):
     plain = mon(78, species=261)
     plain.nickname = "POOCHYENA"                                  # not nicknamed: the game stores the species name
     assert eng._party_nickname(st(party=[plain]), 78, 261) is None
+
+
+def test_unread_state_before_heal_goes_ahead_and_the_result_says_what_was_not_checked(tmp_path):
+    rec, d, eng = make(tmp_path, [None] + [st(map_=(0, 16))] * 6)
+    called = []
+    out = rec.around("heal_at_center", {}, lambda: called.append(1) or {"status": "done"})
+    assert called and out["status"] == "done"
+    assert any(w.startswith("checks_not_run") and "nurse" in w for w in out["rules"]["warnings"])
+    assert any(e["type"] == "rule_note" and e["data"]["note"] == "checks_not_run" for e in events(d))
