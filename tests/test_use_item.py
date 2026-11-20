@@ -376,6 +376,17 @@ def test_game_refusal_printed_straight_from_rom_is_the_hint():
     assert "allow_over_cap" in r["hint"] and "game" in r["hint"] and g.screen == "over" and g.bag[0] == [102]
 
 
+def test_padded_item_name_is_unknown_and_nothing_is_used():
+    """A5: the rules engine matches item names exactly (lowercased), so "Rare Candy " slipped past the level cap and
+    " Revive" past banned_items while the executor stripped and used them. The executor now fails closed too."""
+    for name, bag in (("Rare Candy ", {0: [102]}), (" Revive", {0: [33]}), ("Rare  Candy", {0: [102]})):
+        g = UseGame(bag=bag)
+        ex = make_exec(g)
+        for r in (ex.use_item(name, 1), ex.give_item(1, name)):
+            assert r["status"] == "failed" and r["reason"] == "unknown_item", (name, r)
+        assert g.log == [] and g.bag == bag
+
+
 def test_dead_target_refused_before_any_press():
     g = UseGame(bag={0: [33]})
     g.party[0]["hp"] = 0
