@@ -1334,6 +1334,16 @@
       "evidence": [
         "12 of 12 anchor moves match (read-only check of the ROM file, 2026-11-20)"
       ]
+    },
+    "battle_text_wait": {
+      "kind": "verified",
+      "printer": "0x0203B540",
+      "comment": "added by hand (2026-11-20), not by a discover run: the emulator was live. It is what pipeline/rom/discover/text_wait.py step_battle_text_wait wrote when run read-only on two tides-04 save states (decoded, never loaded). The recorded gTextPrinters (0x0203B51C) is sTempTextPrinter: its windowId follows every print (28, 12, 13, 3, 1, 0 across the states); the entry 0x24 later reads windowId 0 in every tides-04 save state. The next `nuz discover --only battle_text_wait` on a test run replaces this entry.",
+      "evidence": [
+        "saves/stop-20261120-061527.ss0, text page 'TWINS GINA & MIA would like to battle!' (callback2 battle, controller 0x080666D1): printer 0x0203B540 currentChar 0x020000F3 windowId 0 active 1 state 2 (RENDER_STATE_CLEAR: waits for A)",
+        "saves/milestone-faint-e000418.ss0 and milestone-death-e000419.ss0, yes/no box 'Use next POK\u00e9MON?' (controller battle_signatures.yes_no; sTempTextPrinter windowId 12 with currentChar 0x084CA8EF right after the ROM string 'Yes\\nNo'): printer 0x0203B540 currentChar 0x020000DE windowId 0 active 0 state 0 (not waiting)",
+        "learn-move states e001109/e001343/e001519 ('Delete a move...?' still printing, controller 0x080666D1): active 1 state 0, not waiting; goal-e001534 ('Poof!' mid-print pause): state 6, not waiting"
+      ]
     }
   },
   "symbols": {

@@ -17,6 +17,7 @@ Node fields (all optional except `on`-less nodes just ignore keys into `unexpect
           - directional keys move the named value; "battler" cycles over `ring` (battler ids) on all four arrows
   set     {name: value} applied on entry
   printer ROM offset in gTextPrinters[0].currentChar while at the node (the party menu's refusal text)
+  pwait   the message window's printer (the entry after sTempTextPrinter at PRINTERS) is active and waiting for A
   gmode / gtext  what the (injected) overworld reader reports once the overworld is stable
 """
 
@@ -84,7 +85,7 @@ def make_pm_rom() -> RomImage:
 
 def make_profile(known=("over", "battle"), *, yes_no=False, forget_cursor=False, bag=False,
                  trainer_flags=True, party_menu=False, items=False, doubles=False, show=False, partner_menu=False,
-                 **kw) -> Profile:
+                 printers=False, **kw) -> Profile:
     ncur = 4 if doubles else 1
     s = {"gBattleMons": sym(BM, 384), "gMain": sym(GMAIN, 1084), "gBattlerControllerFuncs": sym(CTRL, 16),
          "gActionSelectionCursor": sym(ACURS, ncur), "gMoveSelectionCursor": sym(MCURS, ncur),
@@ -122,7 +123,9 @@ def make_profile(known=("over", "battle"), *, yes_no=False, forget_cursor=False,
         battle_sigs.update(show_targets=SHOW, show_field=SHOWF)
     return Profile(rom_id="t", sha1="", base="x", layout="expansion", symbols=s,
                    mode_signatures={MODE_NAME[k]: CB2[k] for k in known},
-                   layouts=layouts, battle_signatures=battle_sigs, **kw)
+                   layouts=layouts, battle_signatures=battle_sigs,
+                   mechanics={"battle_text_wait": {"kind": "verified", "printer": f"0x{PRINTERS + 0x24:08X}",
+                                                   "evidence": ["t"]}} if printers else {}, **kw)
 
 
 def bmon(species=255, level=5, hp=18, max_hp=20, moves=(10, 45, 0, 0), pp=(32, 40, 0, 0), name="Hotwings",
@@ -336,7 +339,8 @@ class FakeBattle:
             struct.pack_into("<HH", sb1, ITEMS_OFF + 4 * i, item, qty ^ 0xABCD)
         mem[SB1], mem[SB2] = bytes(sb1), bytes(sb2)
         ptr = ROM_BASE + n["printer"] if n.get("printer") else 0x02010000
-        mem[PRINTERS] = struct.pack("<I", ptr) + bytes(32 * 0x24 - 4)
+        msg = bytes(0x1B) + (b"\x01\x01" if n.get("pwait") else bytes(2)) + bytes(0x24 - 0x1D)
+        mem[PRINTERS] = struct.pack("<I", ptr) + bytes(0x20) + msg + bytes(30 * 0x24)
         return mem
 
     def read_many(self, ranges):

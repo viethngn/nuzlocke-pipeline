@@ -9,7 +9,7 @@ from __future__ import annotations
 import struct
 from dataclasses import dataclass
 
-from pipeline.battle.screen import is_prompt
+from pipeline.battle.screen import PRINTER_SIZE, is_prompt, printer_paging, text_wait_printer
 from pipeline.battle.seats import battle_format
 from pipeline.battle.state import TEXT_BYTES
 from pipeline.emu.client import EmuClient
@@ -35,6 +35,7 @@ class FieldScreen:
     target_cursor: int | None           # gMultiUsePlayerCursor, None when the profile lacks it
     text: str
     vartext: str
+    paging: bool | None = None          # the message printer waits for A; None unless battle_text_wait is verified
 
     @property
     def all_text(self) -> str:
@@ -53,16 +54,18 @@ def read_field_screen(c: EmuClient, p: Profile) -> FieldScreen:
     mov = require(p, "gMoveSelectionCursor")
     text_s = require(p, "gDisplayedStringBattle")
     var, flags_s, tcur = _known(p, "gStringVar4"), _known(p, "gBattleTypeFlags"), _known(p, "gMultiUsePlayerCursor")
+    prn = text_wait_printer(p)
     nact, nmov = max(1, act.size), max(1, mov.size)
     ranges = [(gmain.addr, 8), (ctrl_s.addr, 16), (act.addr, nact), (mov.addr, nmov), (text_s.addr, TEXT_BYTES)]
     opt = [(s, n) for s, n in ((var, TEXT_BYTES), (flags_s, 4), (tcur, 1)) if s]
-    res = c.read_many(ranges + [(s.addr, n) for s, n in opt])
+    res = c.read_many(ranges + [(s.addr, n) for s, n in opt] + ([(prn, PRINTER_SIZE)] if prn is not None else []))
     got = {s.addr: raw for (s, _), raw in zip(opt, res[5:])}
     cb2 = struct.unpack_from("<I", res[0], 4)[0]
     ctrls = struct.unpack("<4I", res[1])
     text = decode_text(res[4])
     vartext = decode_text(got[var.addr]) if var else ""
     flags = struct.unpack("<I", got[flags_s.addr])[0] if flags_s else None
+    paging = printer_paging(res[-1]) if prn is not None else None
     mode = next((n for n, v in p.mode_signatures.items() if v == cb2), None)
     sigs = p.battle_signatures
     kind = {sigs[k]: k for k in CHOOSING if sigs.get(k) is not None}
@@ -72,7 +75,7 @@ def read_field_screen(c: EmuClient, p: Profile) -> FieldScreen:
     phase = None
     if mode == "battle":
         # a choosing controller wins over the text; a question is never answered by a blind A
-        phase = kind[ctrls[chooser]] if chooser is not None else "prompt" if is_prompt(text) else "busy"
+        phase = kind[ctrls[chooser]] if chooser is not None else "prompt" if is_prompt(text, paging) else "busy"
 
     def cursors(raw: bytes) -> tuple:
         return tuple(raw[b] if b < len(raw) else None for b in range(4))
@@ -80,4 +83,4 @@ def read_field_screen(c: EmuClient, p: Profile) -> FieldScreen:
     return FieldScreen(cb2=cb2, mode=mode, format=battle_format(flags), flags=flags, ctrls=ctrls, phase=phase,
                        chooser=chooser, selecting=selecting, action_cursors=cursors(res[2]),
                        move_cursors=cursors(res[3]), target_cursor=got[tcur.addr][0] if tcur else None,
-                       text=text, vartext=vartext)
+                       text=text, vartext=vartext, paging=paging)

@@ -29,6 +29,13 @@ def cmd_discover(args: argparse.Namespace) -> int:
         if bad:
             print(f"unknown step(s) {sorted(bad)}; choose from {', '.join(ALL_STEPS + EXTRA_STEPS)}", file=sys.stderr)
             return 2
+        if "battle_text_wait" in only:      # it decides when a battle "?" line gets an A: proven on test runs only
+            from pipeline.dev import DevError, require_test_run
+            try:
+                require_test_run(args.rom_id)
+            except DevError as e:
+                print(f"refused: battle_text_wait runs only on a test run ({e})", file=sys.stderr)
+                return 1
     found = Found()
     prof = discover(args.rom_id, layout=args.layout, ask=lambda q: input(q + " > "),
                     only=only, out=found)

@@ -21,6 +21,7 @@ from pipeline.rom.discover.learn_move import step_learn_move
 from pipeline.rom.discover.mart import step_mart
 from pipeline.rom.discover.naming_screen import step_naming_screen
 from pipeline.rom.discover.pc_storage import step_pc_storage
+from pipeline.rom.discover.text_wait import step_battle_text_wait
 from pipeline.rom.discover.m1 import (
     step_battle, step_location, step_party, step_position, step_saveblock1, step_saveblock2,
 )
@@ -136,6 +137,11 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
             return False
         return step_mart(c, out, RomImage(rom_path) if rom_path is not None else None, items, places)
 
+    def s_battle_text_wait():   # presses nothing: reads a text page, then an open yes/no box
+        if only is None:
+            return False
+        return step_battle_text_wait(c, ask, out, RomImage(rom_path) if rom_path is not None else None)
+
     def s_trainer():
         step_trainer(c, ask, out)
 
@@ -160,7 +166,8 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
             ("battle_ram", s_battle_ram), ("battle_bag", s_battle_bag), ("battle_doubles", s_battle_doubles), ("bag", s_bag), ("storage", s_storage),
             ("field_menus", s_field_menus), ("trainer", s_trainer),
             ("learn_move", s_learn_move), ("conditions", s_conditions),
-            ("flags", s_flags), ("pc_storage", s_pc_storage), ("naming_screen", s_naming_screen), ("mart", s_mart)]
+            ("flags", s_flags), ("pc_storage", s_pc_storage), ("naming_screen", s_naming_screen), ("mart", s_mart),
+            ("battle_text_wait", s_battle_text_wait)]
     plan = [(n, f) for n, f in plan if n in want]
     current = [""]
     if progress is not None:
