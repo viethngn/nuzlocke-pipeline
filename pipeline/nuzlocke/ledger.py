@@ -31,6 +31,7 @@ class RunLedger:
         self.faint_data: dict[int, dict] = {}        # mon_key -> that faint event's data (the hit): the death's cause
         self.last_battle: dict = {}                  # kind and trainer of the latest battle_start, kept past its end
         self.nicknames: set[str] = set()
+        self.unnamed: dict[int, int | None] = {}     # mon_key -> species: a nickname_missing note no nickname cleared yet
         self._enc_area: dict[str, str | None] = {}   # encounter event id -> its area key
         self.run_over = False
         self.balls_received: str | None = None       # event id that first showed the run owns Poké Balls
@@ -104,8 +105,15 @@ class RunLedger:
                 self.nicknames.add(d["name"])
             if p is not None:
                 self.party_mons.setdefault(p, {})["nickname"] = d.get("name")
+                self.unnamed.pop(p, None)
+        elif t == "rule_note" and d.get("note") == "nickname_missing" and self.key(d) is not None:
+            self.unnamed[self.key(d)] = d.get("species")
+        elif t == "hatch" and self.key(d) in self.party_mons:   # the gift record (where the Egg came from) stays
+            self.party_mons[self.key(d)]["egg"] = False
         elif t == "gift":
             self._owned(d, "gift", d.get("area_key"))
+            if d.get("egg") and self.key(d) in self.party_mons:
+                self.party_mons[self.key(d)]["egg"] = True
             if d.get("why") == "starter" and self.starter is None:
                 self.starter = d.get("species")
             if d.get("counts") and d.get("area_key"):
@@ -144,4 +152,5 @@ class RunLedger:
         return {"areas_used": len(self.areas_used), "families_caught": len(self.families_caught),
                 "dead": [self.party_mons.get(p, {}).get("nickname") or str(p) for p in self.dead],
                 "open_encounter": None if not oe else {"verdict": oe.get("verdict"), "species": oe.get("species")},
-                "run_over": self.run_over}
+                "run_over": self.run_over,
+                **({"unnamed": sorted(self.unnamed.values(), key=str)} if self.unnamed else {})}

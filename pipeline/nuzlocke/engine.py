@@ -590,6 +590,8 @@ class RulesEngine:
                 and getattr(after, "mode", None) != "unknown"
                 and tool not in PC_TOOLS):          # a Pokémon taken out of a box is not a gift
             self._on_gifts(after, put, only=self.shed if shed_only else None)
+        if not in_battle(after):
+            self._on_hatch(after, put)
 
         # deaths, white-out, run end
         party = self._ours(after)
@@ -1153,7 +1155,29 @@ class RulesEngine:
                 counts, why = False, "no Poké Balls received yet: the gift does not use the area"
             else:     # an unread bag (None) fails closed: the gift uses the area
                 counts, why = True, "gift uses the area's encounter"
+            egg = bool(getattr(m, "is_egg", False))
             put("gift", {"area_id": area, "area_key": key, "species": m.species, "family": fam,
                          "personality": m.personality, "nickname": m.nickname, "level": m.level,
-                         "counts": counts, "why": why}, state=after)
+                         "counts": counts, "why": why, **({"egg": True} if egg else {})}, state=after)
+            if not egg:                 # an Egg cannot be named: its hatch asks
+                self._nickname_note(after, m, put)
+
+    def _nickname_note(self, after, m, put) -> None:
+        """A `nickname_missing` rule_note for a gift or a hatchling that carries only its species name; the ledger keeps
+        it open until a `nickname` event names that Pokémon."""
+        if self.rules.nicknames_required and self._party_nickname(after, m.personality, m.species) is None:
+            put("rule_note", {"note": "nickname_missing", "personality": m.personality, "species": m.species,
+                              "why": "nicknames are required: answer yes to the game's nickname question, then `nickname`"},
+                state=after)
+
+    def _on_hatch(self, after, put) -> None:
+        """An Egg the ledger holds (a gift received as an Egg) that reads as no Egg now has hatched: a `hatch` event
+        (same personality, so the same key; its gift and area record stay as received), then the nickname rule."""
+        led = self.ledger
+        for m in self._ours(after):
+            rec = led.party_mons.get(led.key(m)) or {}
+            if rec.get("egg") and getattr(m, "is_egg", None) is False:
+                put("hatch", {"personality": m.personality, "species": m.species, "level": m.level,
+                              "nickname": m.nickname, "area_key": rec.get("area_key")}, state=after, shot=True)
+                self._nickname_note(after, m, put)
 

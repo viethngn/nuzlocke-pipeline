@@ -83,7 +83,7 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
     "bench": (PC_TOOLS_NEED, CORE_OPT),
     "unbench": (PC_TOOLS_NEED, CORE_OPT),
     "interact": (CORE + MAP + DIALOGUE, CORE_OPT),
-    "advance_dialog": (CORE + DIALOGUE, CORE_OPT),
+    "advance_dialog": (CORE + DIALOGUE, CORE_OPT + ["mode:egg_hatch"]),
     "choose": (CORE + DIALOGUE, CORE_OPT),
     "press_buttons": (CORE, CORE_OPT),
     "battle_preview": (CORE + BATTLE, CORE_OPT),
@@ -92,7 +92,7 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
         + ["mode:party_menu", "layout:PartyMenuInternal", "layout:FieldMenus"]          # {"switch": n}
         + [f"symbol:{s}" for s in BAG_SYMBOLS] + ["mode:bag", "layout:Bag", "symbol:gTextPrinters"]   # {"item": ...}
         + ["symbol:gMultiUsePlayerCursor", "battle_sig:target_picker", "battle_sig:party_select"]))),   # doubles
-    "answer_prompt": (CORE + BATTLE, CORE_OPT),
+    "answer_prompt": (CORE + BATTLE, CORE_OPT + ["mode:egg_hatch"]),
     "choose_party": (CORE + [f"symbol:{s}" for s in SWITCH_SYMBOLS]
                      + ["mode:party_menu", "layout:PartyMenuInternal", "layout:FieldMenus"], CORE_OPT),
     "catch": (list(dict.fromkeys(CORE + BATTLE + [f"symbol:{s}" for s in BAG_SYMBOLS]
@@ -208,6 +208,8 @@ for _k in ("symbol:gMultiUsePlayerCursor", "battle_sig:target_picker", "battle_s
     PRODUCERS[_k] = ("battle_doubles", "in a trainer double battle at the left Pokémon's action menu, on a test run; the step "
                                        "opens FIGHT, a move's target picker and the party menu and backs out with B; it "
                                        "never confirms a move or an item")
+PRODUCERS["mode:egg_hatch"] = ("egg_hatch", "on a test run, at an Egg's hatch stopped on 'Would you like to nickname the newly "
+                                            "hatched X?' with YES/NO showing; the step presses nothing")
 PRODUCERS["battle_sig:yes_no"] = ("learn_move", "at a learn-move prompt (\"Delete a move?\")")
 
 

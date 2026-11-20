@@ -12,7 +12,7 @@ from pipeline.battle.state import NATURES
 from pipeline.nuzlocke.ledger import mon_key
 
 CAST_TYPES = ("battle_start", "turn", "catch", "gift", "nickname", "level_up", "move_learned", "evolution", "ko", "faint", "death",
-              "pc_deposit", "pc_withdraw", "pc_move", "party_change", "tm_taught")
+              "pc_deposit", "pc_withdraw", "pc_move", "party_change", "tm_taught", "hatch")
 
 
 def _key(p) -> str | None:
@@ -144,6 +144,8 @@ def fold_cast(members: dict, events: list[dict], sprites: dict | None, move_name
                 m["species_history"].append({"species": to, "event": ev["id"]})
                 m["sprites"] = _sprites(sprites, to)
             moment(m, ev, "evolution", f"Evolved from {d.get('from')} into {d.get('to')}")
+        elif t == "hatch":
+            moment(m, ev, "hatch", "Hatched from its Egg")
         elif t == "faint":
             moment(m, ev, "faint", "Fainted")
         elif t == "death":
