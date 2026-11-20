@@ -25,8 +25,14 @@ DIALOGUE_TOOLS = ("interact", "advance_dialog", "choose", "walk_to", "travel_to"
 BATTLE_HINT_PREFIX = "battle started:"
 MOVE_EVENTS = ("level_up", "move_learned", "evolution", "tm_taught")
 NUMBER_KEYS = ("minPct", "maxPct", "expected_pct", "ko", "hit")
-PROGRESS_TYPES = ("badge", "catch", "gift", "flag_set")  # plus the first map_enter to a map
+# The watchdog notices a stuck player, so progress is any fact in the log that something changed (live-run note 107):
+# story and places, battles won, exp, the bag and money moved on purpose, a heal, an answer, even a death. Plus a first
+# map_enter, a battle_end won or caught, and a save_game that saved (see _progress_kind). Not progress: failed or
+# look-only calls, revisits, battles run from, party shuffles.
+PROGRESS_TYPES = ("badge", "catch", "gift", "flag_set", *MOVE_EVENTS, "grind_session", "heal", "bought", "sold",
+                  "item_used", "repel_used", "balls_received", "user_answer", "death", "whiteout", "run_end")
 WATCHDOG_DEFAULT = 25
+WATCHDOG_RECENT = 5   # goals the watchdog block names back to the player
 TEMP_FLAGS = 0x20  # flags below this are temporary (cleared on map change)
 
 
@@ -139,6 +145,8 @@ class Recorder:
         self._sprites = None                   # sprites.json of the run's ROM, loaded once
         self._goals_since = 0                  # goal_end events since the last progress event
         self._last_progress: str | None = None
+        self._last_kind: str | None = None     # what that progress was (event type)
+        self._recent: list[str] = []           # the last WATCHDOG_RECENT goals since it, "tool status/reason"
 
     # -- plumbing -------------------------------------------------------------------------------
     def _open(self) -> EventLog:
@@ -157,7 +165,7 @@ class Recorder:
         open_battle = None
         preview = None
         seeded = False
-        self._goals_since, self._last_progress = 0, None
+        self._goals_since, self._last_progress, self._last_kind, self._recent = 0, None, None, []
         for e in self.log.tail(10**9):
             t, data = e.get("type"), e.get("data") or {}
             self._track(t, data, e["id"])
@@ -241,10 +249,15 @@ class Recorder:
             self._ball_caught = True
         elif type == "ko":
             self._kos += 1
-        if type in PROGRESS_TYPES or (type == "map_enter" and (data or {}).get("first_visit")):
-            self._goals_since, self._last_progress = 0, eid
+        d = data or {}
+        if (type in PROGRESS_TYPES or (type == "map_enter" and d.get("first_visit"))
+                or (type == "battle_end" and d.get("outcome") in ("won", "caught"))
+                or (type == "goal_end" and d.get("tool") == "save_game" and d.get("status") == "done")):
+            self._goals_since, self._last_progress, self._last_kind, self._recent = 0, eid, type, []
         elif type == "goal_end":
             self._goals_since += 1
+            why = "/".join(str(x) for x in (d.get("status"), d.get("reason")) if x)
+            self._recent = [*self._recent, f"{d.get('tool')} {why or 'no status'}"][-WATCHDOG_RECENT:]
 
     def _watchdog(self, state, ids) -> dict | None:
         """Called after a goal_end: the block for the tool result once over budget, one `watchdog` event per crossing."""
@@ -252,8 +265,13 @@ class Recorder:
         budget = getattr(rules, "watchdog_goals", WATCHDOG_DEFAULT)
         if self._goals_since <= budget:
             return None
+        since = f"{self._last_kind} {self._last_progress}" if self._last_progress else "the run's start"
+        hint = (f"{self._goals_since} calls since the last progress ({since}): none won a battle, gained exp or a "
+                f"move, caught, got, bought or used an item, healed, saved, set a story flag or reached a new map. "
+                f"Last {len(self._recent)}: {'; '.join(self._recent)}. If the same call keeps failing, read its hint "
+                "and change approach; call ask_user only for a rules doubt or a wall no tool gets past.")
         block = {"goals_since_progress": self._goals_since, "last_progress_event": self._last_progress,
-                 "hint": "consider ask_user"}
+                 "last_progress_kind": self._last_kind, "recent": list(self._recent), "hint": hint}
         if self._goals_since == budget + 1:
             self._emit("watchdog", dict(block, budget=budget), state, ids=ids)
         return block

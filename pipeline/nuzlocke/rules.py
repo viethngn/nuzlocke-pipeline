@@ -36,7 +36,7 @@ class Rules:
     banned_items: tuple = ()
     battle_items: bool = True           # battle.items_allowed: False refuses battle_turn({"item": ...})
     graveyard_box: object = "last"      # "last", a 1-based box number or a box name
-    watchdog_goals: int = 25            # goals without progress before the result says "consider ask_user"
+    watchdog_goals: int = 25            # goals without progress before the result carries a watchdog block
 
     @property
     def shedinja_separate(self) -> bool:
