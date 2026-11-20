@@ -1082,7 +1082,7 @@ def test_walk_through_unused_grass_gets_find_encounters_warning(env):
     hurt = st(party=[_hurt(1, 9), mon(2, 30)])
     msg = eng.walk_encounter(hurt)
     assert msg.startswith("encounter_at_risk") and "below half HP" in msg and "Route 101" in msg
-    assert "confirm=True" in msg and "Stopped before the tall grass" in msg and "Nothing was pressed" not in msg
+    assert "confirm=True" in msg and "Stopped before the encounter tiles" in msg and "Nothing was pressed" not in msg
     for state, confirm in ((hurt, True), (st(party=[mon(1, 10), mon(2, 30)]), False)):
         note = eng.walk_encounter(state, confirm)
         assert note.startswith("Route 101's encounter is still unused") and "will count" in note

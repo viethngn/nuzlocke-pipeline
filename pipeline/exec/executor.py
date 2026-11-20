@@ -78,7 +78,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         self.world_cache = WorldCache()
         self._read = reader or read_state
         self._battle = battle
-        self.encounter_check = None   # (state, confirm) -> RulesEngine.walk_encounter's text, wired by the MCP server
+        self.encounter_check = None   # (state, confirm, method) -> RulesEngine.walk_encounter's text, wired by the MCP server
         self.log_battle = None        # () -> the battle open in the run's log (open_battle_log), wired by the MCP server
 
     # -- battle goals (pipeline.battle.actor) ---------------------------------------------------
@@ -296,7 +296,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 elif settled.mode != "overworld":
                     status, reason, hint = "interrupted", "dialogue" if settled.text else "script_lock", settled.text or None
                 st = settled
-            if grass and hint is None:
+            if grass and grass.get("needed") and hint is None:
                 hint = GRASS_HINT
             out = goal_result(status, goal_d, reason, steps, st, hint)
             if grass:
@@ -396,19 +396,23 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             if watchers:
                 on = [w for w in watchers if w["tiles"] & set(positions[1:])]
                 trainers = {"avoided": not on, "on_path": [{k: v for k, v in w.items() if k != "tiles"} for w in on]}
-            # avoid_grass is only a cost in the planner: best effort, so a path through grass means there was no other
-            tall = {p for p in positions[1:] if world.in_bounds(*p) and B.is_tall_grass(world.behavior(*p))}
+            # avoid_grass is only a cost in the planner: best effort, so a path through grass means there was no other.
+            # The encounter stop does not depend on it: find_encounter's own tiles (grass, cave floor; water surfing).
+            # shortcut: a surfer's path is judged as water only (not land it reaches after), refine if that matters
+            method, kinds = ("water", WATER_ENCOUNTER) if swim else ("land", LAND_ENCOUNTER)
+            tall = {p for p in positions[1:] if world.in_bounds(*p) and world.behavior(*p) in kinds}
             at_risk = None
-            if avoid_grass and tall:
+            if avoid_grass and any(B.is_tall_grass(world.behavior(*p)) for p in tall):
                 grass = {"avoided": False, "needed": True}
+            if tall:
                 try:
-                    why = self.encounter_check(s, confirm) if self.encounter_check else None
+                    why = self.encounter_check(s, confirm, method) if self.encounter_check else None
                 except Exception:  # noqa: BLE001 - an unreadable check leaves the walk as it was
                     why = None
                 if why and why.startswith("encounter_at_risk"):
                     at_risk = why.partition(":")[2].strip()
                 elif why:
-                    grass["note"] = why
+                    grass = {**(grass or {}), "note": why}
             i = 0
             replan = False
             while i < len(path):

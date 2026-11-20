@@ -430,23 +430,24 @@ class RulesEngine:
         lead = self._lead(state)
         return hasattr(lead, "personality") and not getattr(lead, "is_egg", False) and self._is_dead(lead)
 
-    def walk_encounter(self, state, confirm: bool = False) -> str | None:
-        """A walk whose only way crosses this map's tall grass: find_encounter's own check, so its encounter_at_risk
-        warning when the unused encounter is at risk; else a note when the area is unused and a wild battle would
-        count; None when it is used, not counted yet (no Poké Ball received) or the rules keep no area encounter."""
+    def walk_encounter(self, state, confirm: bool = False, method: str = "land") -> str | None:
+        """A walk whose way crosses this map's encounter tiles (grass, cave floor; surfed water for "water"):
+        find_encounter's own check, so its encounter_at_risk warning when the unused encounter is at risk; else a note
+        when the area is unused and a wild battle would count; None when it is used, not counted yet (no Poké Ball
+        received) or the rules keep no area encounter."""
         if state is None:
             return None
-        why = self.check("find_encounter", {"method": "land", "confirm": confirm, "walk": True}, state)
+        why = self.check("find_encounter", {"method": method, "confirm": confirm, "walk": True}, state)
         if why is not None:          # rule_blocked: the area is already used; run_over: nothing left to warn about
-            return why.replace("Nothing was pressed", "Stopped before the tall grass") \
+            return why.replace("Nothing was pressed", "Stopped before the encounter tiles (grass, cave or water)") \
                 if why.startswith("encounter_at_risk") else None
         map_ = [state.map_group, state.map_num]
-        key = self.area_key(map_, "land")
+        key = self.area_key(map_, method)
         if not self.rules.first_per_area or key is None or (
                 self.rules.count_from == "first_balls" and self._balls_received(lambda *a, **k: None, state) is False):
             return None
         name = (self.areas.get(self.area_of(map_)) or {}).get("name") or key
-        return f"{name}'s encounter is still unused: a wild battle in this grass will count as its one chance"
+        return f"{name}'s encounter is still unused: a wild battle on this way will count as its one chance"
 
     def _spare_living(self, state) -> bool:
         """A living Pokémon the run owns outside the party (the ledger, else the PC): travelling alone is then a choice.

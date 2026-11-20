@@ -592,7 +592,7 @@ class TravelMixin:
             world = self.world_cache.get(self.client, self.profile, self.rom, s)
         kind, gate = edge["kind"], edge["gate"]
         if kind == "warp":
-            return self._nudge_warp(edge, s, world, key, steps, fight)
+            return self._nudge_warp(edge, s, world, key, steps, fight, confirm)
         if kind == "connection":
             off = self._offmap_tile(world, edge, at)
             if off is None:
@@ -621,7 +621,7 @@ class TravelMixin:
             world = self.world_cache.get(self.client, self.profile, self.rom, s)
         return self._cross(nav, edge, s, world, avoid_grass, grass, leg, steps, fight, confirm)
 
-    def _nudge_warp(self, edge, s, world, key, steps, fight=False) -> dict:
+    def _nudge_warp(self, edge, s, world, key, steps, fight=False, confirm=True) -> dict:
         """Walking onto the warp tile did not change the map (standing on it already): step off and on."""
         if f"{s.map_group}.{s.map_num}" != key:
             return {"status": "done", "reason": "warped", "steps": steps}
@@ -629,11 +629,11 @@ class TravelMixin:
         for d, (dx, dy) in DELTA.items():
             nx, ny = at[0] + dx, at[1] + dy
             if world.on_map(nx, ny) and plan_path(world, at, s.elevation, (nx, ny), s.objects):
-                r = self.walk_to(nx, ny, fight_trainers=fight)
+                r = self.walk_to(nx, ny, fight_trainers=fight, confirm=confirm)
                 steps += r.get("steps", 0)
                 if r["status"] != "done":
                     return r
-                r = self.walk_to(*at, fight_trainers=fight)
+                r = self.walk_to(*at, fight_trainers=fight, confirm=confirm)
                 r["steps"] = r.get("steps", 0) + steps
                 if r["status"] == "done" and f"{self._state().map_group}.{self._state().map_num}" == key:
                     return {"status": "failed", "reason": "warp_did_not_fire", "steps": r["steps"]}
