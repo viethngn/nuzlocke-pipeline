@@ -239,7 +239,7 @@ def damage_bound(mv: dict, user, target) -> dict | None:
     if eff == "EFFECT_OHKO":                          # Cmd_tryKO
         if user.level < target.level:
             return exact(0, 0, "fails: the user's level is below the target's")
-        if _ab(target) == "sturdy" and not breaks_abilities(user, mv):
+        if _ab(target) == "sturdy" and breaks_abilities(user, mv) is False:   # unread ability: it may break Sturdy
             return exact(0, 0, "fails: Sturdy")
         hp = target.hp - 1 if _item(target) == "focussash" and target.hp == mx else target.hp
         return exact(hp, hp, "one-hit KO when it hits (a Focus Sash at full HP leaves 1 HP)")
