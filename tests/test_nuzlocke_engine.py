@@ -1595,3 +1595,93 @@ def test_grind_and_fish_cannot_slip_past_the_unused_area_gate(env):
     assert eng.check("find_encounter", {"method": "land", "purpose": "grind"}, hurt) is None
     used = eng.check("fish", {"rod": "old_rod", "confirm": True}, hurt)
     assert used.startswith("rule_blocked") and "already used" in used and "purpose=\"grind\"" in used
+
+
+# A12: a battle_end in the log that was never judged (the process died, or after() raised, before the rules' events) ----
+def _unjudged(env, whiteout="run_ends", outcome="lost", encounter=False):
+    """A log that ends at a battle_end the rules never judged; a fresh engine re-folds it."""
+    ext, run = env
+    log = [{"id": "g1", "type": "gift", "data": {"personality": 1, "species": 1, "nickname": "Tide"}},
+           {"id": "g2", "type": "gift", "data": {"personality": 2, "species": 10, "nickname": "Knot"}},
+           {"id": "b1", "type": "battle_start", "data": {"kind": "wild", "opponent": [{"species": 30}], "party": []}}]
+    if encounter:
+        log.append({"id": "n1", "type": "encounter", "data": {
+            "species": 30, "family": 30, "level": 3, "personality": 500, "verdict": "counts", "uses_area": True,
+            "area_key": "route-101", "area_name": "Route 101"}})
+    else:
+        log.append({"id": "f2", "type": "faint", "data": {"personality": 2, "target": {
+            "species_id": 10, "nickname": "Knot", "level": 5}, "battle_kind": "wild"}})
+    log.append({"id": "x1", "type": "battle_end", "data": {"outcome": outcome}})
+    (run / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in log))
+    return make_engine(env, whiteout=whiteout), log
+
+
+def _refold_judged(env, eng, log, s):
+    """The judged events written to the log, then folded again by a fresh engine."""
+    log = log + [{"id": f"j{i}", "type": c[0], "data": c[1]} for i, c in enumerate(s.calls)]
+    (env[1] / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in log))
+    return RulesEngine(env[1], eng.rules, env[0])
+
+
+def test_unjudged_lost_battle_ends_the_run_on_refold(env):
+    from pipeline.nuzlocke.engine import PLAY_TOOLS
+    eng, log = _unjudged(env)
+    revived = st(party=[mon(1), mon(2, 10)])          # the white-out healed everyone at a Center
+    assert not eng.ledger.run_over                     # the fold alone only closes the battle
+    s = Sink()
+    eng.judge_tail(revived, s)
+    assert s.types() == ["death", "death", "whiteout", "run_end"]
+    assert eng.ledger.run_over and all(eng.check(t, {}, revived).startswith("run_over") for t in PLAY_TOOLS)
+    again, s2 = _refold_judged(env, eng, log, s), Sink()
+    again.judge_tail(revived, s2)
+    assert s2.calls == [] and again.ledger.run_over
+
+
+def test_unjudged_lost_battle_under_penalty_kills_the_fainted(env):
+    eng, log = _unjudged(env, "continue_with_penalty")
+    s = Sink()
+    eng.judge_tail(st(party=[mon(1), mon(2, 10)]), s)
+    assert [c[1]["personality"] for c in s.of("death")] == [2] and s.of("death")[0][1]["cause_event"] == "f2"
+    assert s.of("whiteout") and not s.of("run_end")
+    # gone from the party read now (boxed): its faint still names it
+    eng, log = _unjudged(env, "continue_with_penalty")
+    s = Sink()
+    eng.judge_tail(st(party=[mon(1)]), s)
+    d = s.of("death")[0][1]
+    assert (d["personality"], d["species"], d["nickname"], d["level"]) == (2, 10, "Knot", 5)
+    again, s2 = _refold_judged(env, eng, log, s), Sink()
+    again.judge_tail(st(party=[mon(1)]), s2)
+    assert s2.calls == []
+
+
+def test_unjudged_catch_is_a_catch_not_a_gift(env):
+    eng, log = _unjudged(env, outcome="caught", encounter=True)
+    s = Sink()
+    party = st(party=[mon(1), mon(2, 10), mon(500, 30, 3)])
+    eng.judge_tail(party, s)
+    assert s.types() == ["encounter_end", "catch"] and s.of("catch")[0][1]["in_party"] is True
+    eng.after("walk_to", {}, {}, party, party, [], s)
+    assert not s.of("gift")
+    again, s2 = _refold_judged(env, eng, log, s), Sink()
+    again.judge_tail(party, s2)
+    assert s2.calls == []
+
+
+def test_unjudged_loss_with_no_readable_party_says_the_deaths_are_unknown(env):
+    eng, _ = _unjudged(env)
+    s = Sink()
+    eng.judge_tail(None, s)
+    assert s.of("rule_note")[0][1]["note"] == "outcome_unknown" and s.of("run_end")
+    assert [c[1]["personality"] for c in s.of("death")] == [2]     # the logged faint is a death all the same
+
+
+def test_judged_log_is_left_alone_on_refold(env):
+    eng, s, after = _whiteout_call(env, "continue_with_penalty", [2])     # the live engine judged it
+    log = [{"id": f"g{p}", "type": "gift", "data": {"personality": p, "species": 1}} for p in (1, 2, 3, 4)]
+    log += [{"id": f"d{p}", "type": "death", "data": {"personality": p}} for p in (1, 3, 4)]
+    log += [{"id": "b", "type": "battle_start", "data": {"kind": "trainer"}},
+            {"id": "e2", "type": "faint", "data": {"personality": 2, "target": {"species_id": 10}}},
+            {"id": "e9", "type": "battle_end", "data": {"outcome": "lost"}}]
+    again, s2 = _refold_judged(env, eng, log, s), Sink()
+    again.judge_tail(after, s2)
+    assert s2.calls == []
