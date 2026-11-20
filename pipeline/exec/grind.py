@@ -4,8 +4,10 @@
    hold_param 1-5) and then 2. Rare Candies: no battle, anywhere. Counted before use from the exp tables: only what
    keeps the member at or under the cap (a Rare Candy only for a whole level up to the target), each one through
    ``use_item``.
-3. Exp. Share on, the strongest member in front (a party Exp. Share only): the weak ones level without taking a hit.
-   It ends once a KO would take the lead (or anyone) over the cap.
+3. Exp. Share on, the strongest living member under the cap in front, other than the one method 4 would lead with
+   (a party Exp. Share only): the weak ones level without taking a hit. A member at the cap stays in the party and
+   gains through the share. It ends once a KO would take anyone over the cap, or nobody else is under the cap to lead.
+   The skip reason names who is at the cap and that method 4 was used instead.
 4. Exp. Share off, the lowest member to train in front. Each turn it is on the field the battle preview must show that
    no foe hit (or crit) can KO it; else it switches to a strong member whose ``switch_ins`` row has no warning, or runs.
 
@@ -15,7 +17,9 @@ foe's strongest hit leaves at 30% HP or more (healthy, no status, damaging PP le
 experience the foe would give is bounded from the species' ``exp_yield`` and the growth-rate table (exp_estimate, with
 every bonus of exp_bonus: Lucky Egg, trade, Exp. Charm...), over every
 living member (only over the battlers when the Exp. Share is known off): if one would pass the cap, it runs. Without
-an ``exp_yield`` it stops at target - 1. The party order and the Exp. Share are put back at the end (overworld only).
+an ``exp_yield`` it stops at target - 1. The party order and the Exp. Share are put back at the end (overworld only);
+``restored`` is read back after, and what is not restored comes with found, now and the exact calls (``fix``): grind
+never does them later by itself (a party order changed by a later call would surprise the player).
 
 Stops (status/reason): done/target_reached, done/cap_limit (the next KO would pass the cap: ran from it),
 done/near_target (no exp data: stopped at target - 1), done/max_battles, done/target_can_be_one_shot (nobody could
@@ -192,29 +196,32 @@ class GrindMixin(StatusMixin):
             return False
 
     def _would_pass(self, listed, foe, cap: int | None, shared=frozenset(), player_id: int | None = None
-                    ) -> tuple[bool | None, int | None]:
-        """(any listed member would pass ``cap`` on this foe's KO, highest projected level); None when exp is unknown.
-        ``shared``: mon keys never sent in (they gain only through the Exp. Share); ``player_id``: the state's."""
+                    ) -> tuple[bool | None, int | None, str | None]:
+        """(any listed member would pass ``cap`` on this foe's KO, highest projected level, who: "name (Lv. n)");
+        None when exp is unknown. ``shared``: mon keys never sent in (they gain only through the Exp. Share);
+        ``player_id``: the state's."""
         sp = self._species()
         fr = sp.get(str(getattr(foe, "species", None))) or {}
         if "exp_yield" not in fr:
-            return None, None
+            return None, None, None
         mech = getattr(self.profile, "mechanics", None) or {}
         gen, items = exp_gen(self.profile), self._item_table()
         try:
             bag = self._read_bag()
         except Exception:  # noqa: BLE001 - unreadable: the Exp. Charm is assumed in it
             bag = None
-        top = 0
+        top, who = 0, None
         for m in listed:
             rate = (sp.get(str(m.species)) or {}).get("growth_rate")
             if rate is None:
-                return None, None
+                return None, None, None
             bonus = exp_bonus(m, sp.get(str(m.species)) or {}, gen=gen, items=items, player_id=player_id, bag=bag)
             gain = exp_estimate(fr["exp_yield"], foe.level, m.level, gen=gen, shared=self._mon_key(m) in shared,
                                 bonus=bonus, cap=cap, exp_cap=mech.get("exp_cap"))
-            top = max(top, level_from_exp(m.exp + gain, rate)) if hasattr(m, "exp") else max(top, m.level)
-        return (cap is not None and top > cap), top
+            lv = level_from_exp(m.exp + gain, rate) if hasattr(m, "exp") else m.level
+            if lv > top:
+                top, who = lv, f"{getattr(m, 'nickname', None)} (Lv. {m.level})"
+        return (cap is not None and top > cap), top, who
 
     @staticmethod
     def _candy_plan(m, rate: str, sizes: list, have: dict, target: int, cap: int | None) -> list:
@@ -301,22 +308,50 @@ class GrindMixin(StatusMixin):
                 return True
             return False
 
-        def restore() -> dict:
-            st = self._state()
-            if getattr(st, "mode", None) != "overworld":
-                return {"party_order": order0 == pers_now(), "exp_share": share_now["on"] == share0,
-                        "why": f"not in the overworld ({getattr(st, 'mode', None)}): put them back yourself"}
-            out = {"party_order": True, "exp_share": True}
+        names0 = {key(m): getattr(m, "nickname", None) for m in s.party}
+
+        def swaps(cur) -> list:
+            """The party_order(a, b) swaps that put ``cur`` (mon keys) back in the order found."""
+            cur, out = list(cur), []
             for i, p in enumerate(order0):
-                cur = pers_now()
                 if i < len(cur) and cur[i] != p and p in cur:
-                    r = self.party_order(i + 1, cur.index(p) + 1)
+                    j = cur.index(p)
+                    out.append((i + 1, j + 1))
+                    cur[i], cur[j] = cur[j], cur[i]
+            return out
+
+        def share_read():
+            try:
+                return (es_fn() or {}).get("on")
+            except Exception:  # noqa: BLE001 - unread: reported as unknown, never guessed
+                return None
+
+        def restore() -> dict:
+            """Puts the order and the Exp. Share back (overworld only), then reports what it reads, never what it meant
+            to do. Nothing is left pending for a later call: what is not restored is the player's, with the exact calls."""
+            st = self._state()
+            why = None
+            if getattr(st, "mode", None) != "overworld":
+                why = f"not in the overworld ({getattr(st, 'mode', None)}): once back in the overworld, make the calls in fix"
+            else:
+                for a, b in swaps(pers_now()):
+                    r = self.party_order(a, b)
                     state["steps"] += r.get("steps", 0)
                     if r.get("status") != "done":
-                        out.update(party_order=False, why=f"party_order failed ({r.get('reason')}): put the order back yourself")
+                        why = f"party_order failed ({r.get('reason')}): make the calls in fix"
                         break
-            if share_now["on"] != share0 and not set_share(share0):
-                out["exp_share"] = False
+                if share0 is not None and share_read() != share0 and not set_share(share0):
+                    why = why or "set_exp_share failed: make the calls in fix"
+            order1 = pers_now()
+            share1 = share_read() if share0 is not None else None
+            out = {"party_order": order1 == order0, "exp_share": share0 is None or share1 == share0}
+            if not all(out.values()):
+                fix = [f"party_order({a}, {b})" for a, b in swaps(order1)]
+                if not out["exp_share"]:
+                    fix.append(f"set_exp_share({share0})")
+                out.update(found={"party_order": [names0.get(k) for k in order0], "exp_share": share0},
+                           now={"party_order": [names0.get(k) for k in order1], "exp_share": share1},
+                           fix=fix, why=why or "read back after the stop")
             return out
 
         def finish(status, reason, hint=None, **extra):
@@ -326,13 +361,20 @@ class GrindMixin(StatusMixin):
             members = []
             for m in listed:
                 rp = dict(report[key(m)])
-                e0, m1 = rp.pop("_exp"), now.get(key(m))
+                e0, eb, m1 = rp.pop("_exp"), rp.pop("_exp_b", None), now.get(key(m))
                 e1 = getattr(m1, "exp", None)
                 rp.update(before=before[key(m)], after=m1.level if m1 else before[key(m)],
                           gained_exp=e1 - e0 if isinstance(e0, int) and isinstance(e1, int) else None)
+                if state["battles"] and isinstance(eb, int) and isinstance(e1, int):   # the battles' pace, candies apart
+                    per = (e1 - eb) / state["battles"]
+                    rate = (self._species().get(str(m1.species)) or {}).get("growth_rate")
+                    rp["exp_per_battle"] = round(per, 1)
+                    if rate and m1.level < target:
+                        rp["battles_to_target"] = int(-(-(exp_for_level(target, rate) - e1) // per)) if per > 0 else None
                 members.append(rp)
             out = goal_result(status, goal, reason, state["steps"], st, hint)
-            out.update(battles=state["battles"], target=target, cap=cap, members=members, restored=back,
+            out.update(battles=state["battles"], turns=state.get("turns", 0), switches=state.get("switches", 0),
+                       target=target, cap=cap, members=members, restored=back,
                        exp_share={k: share.get(k) for k in ("have", "on", "kind")} if share else "unknown",
                        levels={"before": [r["before"] for r in members], "after": [r["after"] for r in members]})
             if items_used:
@@ -344,6 +386,9 @@ class GrindMixin(StatusMixin):
             out["grind_event"] = {"type": "grind_session", "battles": state["battles"], "target": target, "cap": cap,
                                   "levels_before": list(out["levels"]["before"]), "levels_after": list(out["levels"]["after"]),
                                   "items_used": dict(items_used), "methods": {r["name"]: r["used"] for r in members},
+                                  "turns": state.get("turns", 0), "switches": state.get("switches", 0),
+                                  "exp_per_battle": {r["name"]: r.get("exp_per_battle") for r in members},
+                                  "skipped": {r["name"]: r["skipped"] for r in members},
                                   "stopped": f"{status}/{reason}"}
             out.update(extra)
             return out
@@ -426,6 +471,8 @@ class GrindMixin(StatusMixin):
             return finish("done", "target_reached")
 
         # -- 3, 4: battles, on a used area only -----------------------------------------------------------
+        for m in listed_now():
+            report[key(m)]["_exp_b"] = getattr(m, "exp", None)
         why = check("grind_battles", {}) if check else None
         if why:
             head, _, rest = why.partition(":")
@@ -447,7 +494,10 @@ class GrindMixin(StatusMixin):
                 dead = [m for m in party_now if m.hp == 0 and not getattr(m, "is_egg", False)]
                 if dead:   # the game sends out someone else, so party[0] would not be the lead; fainted means dead here
                     return ("interrupted", "fainted_member", f"{dead[0].nickname} has fainted: bury it, then call grind again")
-                k = key(pick())     # the lead as read now (its PP, status, HP), never an earlier snapshot
+                p = pick()
+                if p is None:
+                    return ("done", "no_share_lead", None)
+                k = key(p)          # the lead as read now (its PP, status, HP), never an earlier snapshot
                 lead = next(m for m in party_now if key(m) == k)
                 fought = state.setdefault("fought", set()) | {k}
                 for m in party_now:     # checked between battles: a status taken in one ends grind after that battle
@@ -492,26 +542,45 @@ class GrindMixin(StatusMixin):
                 state["battles"] += 1
             return ("done", "max_battles", f"{state['battles']} battles done, target {target} not reached")
 
-        living = [m for m in self._state().party if getattr(m, "hp", 0) > 0 and not getattr(m, "is_egg", False)]
-        strong = max(living or listed, key=lambda m: (m.level, m.hp))
+        def trainee():
+            return min(behind(), key=lambda m: m.level)
+
+        def strongest():
+            """Method 3's lead, read now: the strongest living member under the cap other than the one method 4 would
+            put in front. A member at the cap stays in the party and gains through the Exp. Share; the per-turn cap
+            projection keeps it from passing the cap. None when nobody else is under the cap."""
+            low = key(trainee())
+            under = [m for m in self._state().party if getattr(m, "hp", 0) > 0 and not getattr(m, "is_egg", False)
+                     and hasattr(m, "level") and (cap is None or m.level < cap) and key(m) != low]
+            return max(under, key=lambda m: (m.level, m.hp)) if under else None
+
+        def no_lead() -> str:
+            at = [f"{m.nickname} (Lv. {m.level})" for m in self._state().party if getattr(m, "hp", 0) > 0
+                  and not getattr(m, "is_egg", False) and hasattr(m, "level") and cap is not None and m.level >= cap]
+            return (f"skipped: nobody but {trainee().nickname} is under the cap {cap} to lead with the Exp. Share on "
+                    f"({', '.join(at) or 'nobody'} at the cap); method 4 (Exp. Share off, the member to train in front) "
+                    "was used instead")
         kind = share.get("kind")
         why3 = ("exp_share_held" if kind == "held" else "no_exp_share" if kind == "none"
-                else "exp_share_unknown" if share0 is None
-                else "lead_at_cap" if cap is not None and strong.level >= cap else None)
+                else "exp_share_unknown" if share0 is None else no_lead() if strongest() is None else None)
         if why3 is None and not (share_now["on"] or set_share(True)):
             why3 = "exp_share_unknown"
         if why3:
             skip("exp_share", why3)
         else:
-            out = battles("exp_share", lambda: strong, False, list)
-            if out[:2] != ("done", "cap_limit"):
+            out = battles("exp_share", strongest, False, list)
+            if out[1] == "no_share_lead":       # the lead reached the cap: the rest go on by method 4
+                skip("exp_share", no_lead())
+            elif out[:2] == ("done", "cap_limit"):
+                skip("exp_share", f"stopped: with the Exp. Share on, {out[2]}; method 4 (Exp. Share off, the member "
+                     "to train in front) was used instead")
+            else:
                 return finish(*out[:3], **(out[3] if len(out) > 3 else {}))
-            skip("exp_share", "lead_at_cap")      # the lead reached the cap first: the rest go on by method 4
         # method 4 wants the share off; when it cannot be known off, every living member stays in the cap projection
         share_off = kind == "none" or (share0 is not None and (not share_now["on"] or set_share(False)))
         if not share_off:
             skip("target_lead", "exp_share_unknown" if kind != "held" else "exp_share_held")
-        out = battles("target_lead", lambda: min(behind(), key=lambda m: m.level), share_off, behind)
+        out = battles("target_lead", trainee, share_off, behind)
         if out[1] == "target_can_be_one_shot":
             skip("target_lead", "target_can_be_one_shot")
         return finish(*out[:3], **(out[3] if len(out) > 3 else {}))
@@ -548,12 +617,12 @@ class GrindMixin(StatusMixin):
             # every living member can gain EXP (a switch changes who fights, a party Exp. Share feeds all): project over
             # all of them each turn, or only over this battle's battlers when the Exp. Share is known off
             pid = getattr(st, "player_id", None)
-            over, top = self._would_pass([m for m in living if not share_off or self._mon_key(m) in seen], foe, cap,
+            over, top, who = self._would_pass([m for m in living if not share_off or self._mon_key(m) in seen], foe, cap,
                                          {self._mon_key(m) for m in living} - seen, pid)
             if over is not False:
                 if over is None:
                     return self._run_away(state, "done", "cap_unknown", "cannot project the level cap (exp_yield/growth_rate missing)")
-                return self._run_away(state, "done", "cap_limit", f"a KO would take a party member to Lv. {top}, over the cap {cap}")
+                return self._run_away(state, "done", "cap_limit", f"a KO would take {who} to Lv. {top}, over the cap {cap}")
 
             def can_take(m):
                 return (self._mon_key(m) != self._mon_key(lead) and m in living and self._mon_key(m) not in guard and self._frac(m) >= HEALTHY_HP
@@ -579,6 +648,7 @@ class GrindMixin(StatusMixin):
                         alts.append((m.level, i))
                 return max(alts)[1] if alts else None
             pv = self.battle_preview()      # every lead, every turn: no lead stays in where one foe hit can KO it
+            state["turns"] = state.get("turns", 0) + 1
             if one_shot(pv, lead):
                 alt = switch_to(pv)
                 if alt is None:
@@ -588,6 +658,7 @@ class GrindMixin(StatusMixin):
                     return self._run_away(state, "interrupted", "low_hp", f"{lead.nickname} is in danger (one foe hit can "
                                           "KO it) and nobody healthy can take over")
                 r = self.battle_turn({"switch": alt})
+                state["switches"] = state.get("switches", 0) + 1
                 state["steps"] += r.get("steps", 0)
                 continue
             rows = [m for m in (r.get("state_summary") or {}).get("mine") or [] if isinstance(m, dict) and not m.get("status")]

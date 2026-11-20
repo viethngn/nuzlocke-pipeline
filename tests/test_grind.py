@@ -544,15 +544,72 @@ def test_no_candies_exp_share_on_strongest_in_front_and_order_restored():
     assert m["used"] == ["exp_share"] and m["skipped"] == {"exp_candy": "none_in_bag", "rare_candy": "none_in_bag"}
 
 
-def test_lead_at_the_cap_goes_to_the_target_in_front_with_the_share_off():
-    weak, strong = mon(1, level=5, exp=125), mon(2, level=10, exp=1320)    # the strong one is 11 exp from Lv. 11
+def test_with_nobody_else_under_the_cap_method_3_is_skipped_saying_who_is_at_the_cap():
+    weak, strong = mon(1, level=5, exp=125, nick="Buoybell"), mon(2, level=10, exp=1320, nick="Bowline")
     g = Sim([strong, weak], share=dict(SHARE_OFF, on=True))
     r = g.grind(target_level=6, cap=10)
     assert (r["status"], r["reason"]) == ("done", "target_reached") and weak.level == 6 and strong.level == 10
     assert g.calls[0] == ("set_exp_share", False) and g.calls[1] == ("party_order", 1, 2)
     assert g.calls[-1] == ("set_exp_share", True) and [m.personality for m in g.party] == [2, 1]
     m = r["members"][0]
-    assert m["used"] == ["target_lead"] and m["skipped"]["exp_share"] == "lead_at_cap"
+    assert m["used"] == ["target_lead"]
+    assert m["skipped"]["exp_share"] == ("skipped: nobody but Buoybell is under the cap 10 to lead with the Exp. Share "
+                                         "on (Bowline (Lv. 10) at the cap); method 4 (Exp. Share off, the member to "
+                                         "train in front) was used instead")
+
+
+def test_a_capped_member_that_a_shared_ko_would_pass_ends_method_3_and_the_reason_names_it():
+    weak, mid = mon(1, level=5, exp=125, nick="Buoybell"), mon(3, level=8, exp=512, nick="Whirlpool")
+    capped = mon(2, level=10, exp=1320, nick="Bowline")                    # 11 exp from Lv. 11
+    g = Sim([capped, mid, weak], share=dict(SHARE_OFF, on=True))
+    r = g.grind(slots=[3], target_level=6, cap=10)
+    assert (r["status"], r["reason"]) == ("done", "target_reached") and weak.level == 6 and capped.level == 10
+    # method 3: Whirlpool leads with the share on; the projection sees Bowline pass the cap: ran, then method 4
+    assert g.calls[0] == ("party_order", 1, 2) and g.names()[1:4] == ["find_encounter", "advance", "run"]
+    assert ("set_exp_share", False) in g.calls and g.calls[-1] == ("set_exp_share", True)
+    m = r["members"][0]
+    assert m["used"] == ["exp_share", "target_lead"]
+    assert m["skipped"]["exp_share"] == ("stopped: with the Exp. Share on, a KO would take Bowline (Lv. 10) to Lv. 11, "
+                                         "over the cap 10: ran; method 4 (Exp. Share off, the member to train in "
+                                         "front) was used instead")
+
+
+def test_a_member_at_the_cap_never_skips_method_3_for_the_others():
+    # tides-04: Bowline at the cap 15, Whirlpool Lv. 12 and Barnacle Lv. 10 to train: Whirlpool leads with the share on
+    capped = mon(3, level=20, exp=8000, nick="Bowline")                 # 1261 exp of room at its cap level
+    whirl, barn = mon(1, level=9, exp=729, nick="Whirlpool"), mon(2, level=6, exp=216, nick="Barnacle")
+    g = Sim([whirl, barn, capped], share=dict(SHARE_OFF, on=True), gain=60)
+    r = g.grind(slots=[1, 2], target_level=10, cap=20)
+    assert (r["status"], r["reason"]) == ("done", "target_reached") and capped.level == 20 and capped.exp == 8840
+    assert not any(c[0] in ("set_exp_share", "party_order") for c in g.calls)     # Whirlpool already leads
+    assert [m["used"] for m in r["members"]] == [["exp_share"], ["exp_share"]]
+    assert "exp_share" not in r["members"][1]["skipped"] and r["battles"] == 14
+    assert r["members"][1]["exp_per_battle"] == 60.0 and r["grind_event"]["exp_per_battle"]["Barnacle"] == 60.0
+
+
+def test_restored_reports_what_it_reads_and_the_calls_that_fix_it_outside_the_overworld():
+    weak, strong = mon(1, level=5, exp=125, nick="Buoybell"), mon(2, level=14, exp=2744, nick="Bowline")
+    g = Sim([weak, strong], share=SHARE_OFF, trainer_hint=True)       # the stop leaves grind in a battle
+    r = g.grind(target_level=6, cap=20)
+    assert r["reason"] == "trainer_battle" and "party_order" not in [c[0] for c in g.calls[2:]]
+    assert r["restored"] == {
+        "party_order": False, "exp_share": False,
+        "found": {"party_order": ["Buoybell", "Bowline"], "exp_share": False},
+        "now": {"party_order": ["Bowline", "Buoybell"], "exp_share": True},
+        "fix": ["party_order(1, 2)", "set_exp_share(False)"], "why": r["restored"]["why"]}
+    assert "not in the overworld (battle)" in r["restored"]["why"]
+
+
+def test_restored_exp_share_is_read_back_not_taken_from_the_toggle_result():
+    g = Sim([mon(1, level=5, exp=125), mon(2, level=14, exp=2744)], share=SHARE_OFF)
+    toggle = g.set_exp_share
+
+    def flaky(on):                       # the game turns it off but the read-back step reports a failure
+        toggle(on)
+        return {"status": "failed", "reason": "unverified"} if on is False else {"status": "done", "reason": "toggled"}
+    g.set_exp_share = flaky
+    r = g.grind(target_level=6, cap=20)
+    assert g.share["on"] is False and r["restored"] == {"party_order": True, "exp_share": True}
 
 
 def test_a_target_that_can_be_one_shot_leads_and_switches_on_turn_one():
