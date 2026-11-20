@@ -1,6 +1,6 @@
 """Per-hit records in a double or partner battle: hits and faints by position and HP change, never by name alone.
 
-`FieldHitTracker` has the `HitTracker` surface (`feed`, `take_hits`, `reset`, `turn`). Its snap is
+`FieldHitTracker` is `HitTracker` (feed, take_hits, the text parsing) with the field's format hooks. Its snap is
 {"left", "foe_left", "right", "foe_right"}: each the singles snap fields + `battler` + `seat` (None = empty).
 A move's targets are the battlers (other than the attacker) whose HP dropped between its "used" page and the next
 move: one record per battler (spread). The text names a side and a name; two battlers of one name on a side are told
@@ -11,10 +11,9 @@ from __future__ import annotations
 
 import re
 
-from pipeline.battle.conditions import FOE_PREFIXES, MOVE_RE, YOU_PREFIXES
+from pipeline.battle.conditions import FOE_PREFIXES, YOU_PREFIXES
 from pipeline.battle.field import normalize
-from pipeline.battle.hits import (FAINT_RE, ITEM_USERS, MULTI_RE, SPLIT, HitMemory, HitTracker, _names, by_own_move,
-                                  said_self, self_kind)
+from pipeline.battle.hits import HitTracker, _names, by_own_move, self_kind, side_of
 from pipeline.battle.seats import BATTLER
 
 SIDE_POS = {"you": ("left", "right"), "foe": ("foe_left", "foe_right")}
@@ -39,20 +38,6 @@ def _strip(name: str) -> str:
     return t
 
 
-def side_of(name: str, snap: dict) -> str:
-    """"you" | "foe" | "unknown": the prefix decides; else a name on our side, then on theirs."""
-    t = normalize(name) + " "
-    if t.startswith(FOE_PREFIXES):
-        return "foe"
-    if t.startswith(YOU_PREFIXES):
-        return "you"
-    n = normalize(name)
-    for s in ("you", "foe"):
-        if any(n in _names(snap.get(p)) for p in SIDE_POS[s]):
-            return s
-    return "unknown"
-
-
 def position_of(name: str, snap: dict, side: str, *, fainted: bool = False) -> str | None:
     """The position on `side` a text name means; a tie is broken by HP (at 0 for a faint, above 0 otherwise)."""
     if side not in SIDE_POS:
@@ -71,108 +56,39 @@ def _hp(snap: dict, pos: str | None, pers=None):
     return m.get("hp")
 
 
-class FieldHitTracker:
-    _residual = staticmethod(HitTracker._residual)
-
-    def __init__(self, sides=None, effect=None):
-        self._sides = sides                    # () -> snap: the settled field, read when a call ends
-        self._effect = effect                  # move name -> its EFFECT_* name (ROM data), or None
-        self.turn = 1
-        self.memory = HitMemory()
-        self.reset()
-
+class FieldHitTracker(HitTracker):
     def reset(self) -> None:
-        self.memory.reset()
-        self._open: dict | None = None
-        self._closed: list[dict] = []
+        super().reset()
         self._last: dict[str, dict] = {}       # pos -> the last record that targeted it
         self._own: dict[str, tuple] = {}       # pos -> its last move: (hit, self kind, its HP, personality)
         self._fainted: set[int] = set()        # personalities whose faint was logged
 
-    # -- public ---------------------------------------------------------------------------------
-    def feed(self, text: str, snap: dict | None) -> list[dict]:
-        page = " ".join(text.split())
-        if not page:
-            return []
-        snap = snap or {}
-        if snap:
-            self.memory.seen([("you" if p in SIDE_POS["you"] else "foe", m["personality"]) for p, m in snap.items()
-                              if m and m.get("personality") is not None], self.turn)
-        if self._open is not None:
-            self._open["after"] = snap
-        events: list[dict] = []
-        for name in {str(m[k]) for m in snap.values() if m for k in ("nickname", "species")
-                     if m.get(k) and ". " in str(m[k])}:      # "Mr. Mime" is one name, not two sentences
-            page = re.sub(re.escape(name), lambda m: m.group(0).replace(". ", ".\0"), page, flags=re.I)
-        for s in (x for x in SPLIT.split(page) if x):
-            self._sentence(s.replace("\0", " "), snap, events)
-        if self._open is not None:
-            self._open["after"] = snap
-        return events
+    # -- format hooks ---------------------------------------------------------------------------
+    @staticmethod
+    def _on_field(snap: dict) -> list[tuple[str, int]] | None:
+        return [("you" if p in SIDE_POS["you"] else "foe", m["personality"]) for p, m in snap.items()
+                if m and m.get("personality") is not None] if snap else None
 
-    def take_hits(self) -> list[dict]:
-        if self._open is not None:
-            settled = None
-            try:
-                settled = self._sides() if self._sides else None
-            except Exception:  # noqa: BLE001 - a failed read leaves the last page's snapshot
-                pass
-            if settled:
-                self._open["after"] = settled
-            self._close()
-        out, self._closed = self._closed, []
-        return out
+    @staticmethod
+    def _seats(snap: dict, name: str, side: str, residual: bool) -> dict:
+        if residual:
+            return {"apos": None, "fixed": position_of(name, snap, side)}
+        return {"apos": position_of(name, snap, side), "fixed": None}
 
-    # -- parsing --------------------------------------------------------------------------------
-    def _sentence(self, s: str, snap: dict, events: list) -> None:
-        low = s.lower()
-        o = self._open
-        if (m := FAINT_RE.match(s)):
-            events.append(self._faint(m.group(1), snap, s))
-        elif (m := MOVE_RE.match(s)) and " to get pumped" not in low and "instructed" not in low:
-            self._close()
-            side = side_of(m.group(1), snap)
-            if side == "unknown" and m.group(1) in ITEM_USERS:
-                return
-            self._begin(snap, s, side=side, attacker=m.group(1), move=m.group(2).strip(), source="move",
-                        apos=position_of(m.group(1), snap, side), fixed=None,
-                        unknown=[] if side != "unknown" else ["side"])
-        elif (r := self._residual(s)):
-            self._close()
-            name, source = r
-            tside = side_of(name, snap)
-            self._begin(snap, s, side="unknown", attacker=None, move=None, source=source, apos=None,
-                        fixed=position_of(name, snap, tside), target=name,
-                        unknown=[] if tside != "unknown" else ["side"])
-        elif o is not None:
-            if "critical hit" in low:
-                o["hit"]["crit"] = True
-            elif "super effective" in low:
-                o["hit"]["effectiveness"] = "super"
-            elif "not very effective" in low:
-                o["hit"]["effectiveness"] = "not_very"
-            elif "doesn't affect" in low or "had no effect" in low or "unaffected" in low:
-                o["hit"]["effectiveness"] = "immune"
-            elif "missed" in low or "avoided" in low:
-                o["hit"]["missed"] = True
-            elif (m := MULTI_RE.search(s)):
-                o["multi"] = int(m.group(1))
-            elif (k := said_self(low)):
-                o["said"] = k
-            elif "protected itself" not in low:
-                return
-            for rx in TARGET_TEXT:          # the line that names who was not hurt (miss / immune / Protect)
-                if (t := rx.search(s)) and o["text_pos"] is None:
-                    o["text_pos"] = position_of(t.group(1), snap, side_of(t.group(1), snap))
-            o["hit"]["text"] += " " + s
+    def _named(self, o: dict, s: str, snap: dict) -> None:
+        for rx in TARGET_TEXT:          # the line that names who was not hurt (miss / immune / Protect)
+            if (t := rx.search(s)) and o["text_pos"] is None:
+                o["text_pos"] = position_of(t.group(1), snap, side_of(t.group(1), snap))
 
-    def _begin(self, snap: dict, text: str, *, apos, fixed, unknown, target=None, **kw) -> None:
+    def _begin(self, snap: dict, text: str, *, apos, fixed, unknown, target=None, heal=False, d=None, **kw) -> None:
         hit = {"turn": self.turn, "side": kw.pop("side"), "attacker": kw.pop("attacker"), "move": kw.pop("move"),
                "target": target, "damage": None, "hp_before": None, "hp_after": None, "crit": False,
                "effectiveness": "normal", "missed": False, "multi_hit_index": None, "source": kw.pop("source"),
                "text": text, "unknown": list(unknown), "attacker_pos": apos, "target_pos": None}
+        prev = self._last.get(fixed) if fixed else None
         self._open = {"hit": hit, "before": snap, "after": snap, "multi": None, "fixed": fixed,
-                      "residual": hit["source"] != "move", "text_pos": None, "said": None}
+                      "residual": hit["source"] != "move", "text_pos": None, "said": None, "heal": heal, "d": d,
+                      "prev": prev if prev and prev["turn"] == self.turn else None}
 
     def _close(self) -> list[dict]:
         o, self._open = self._open, None
@@ -202,7 +118,7 @@ class FieldHitTracker:
             r["hp_after"] = _hp(a, tp, (m or {}).get("personality"))
             if o["multi"]:
                 r["unknown"].append("multi_hit_split")
-            self._settle(r)
+            self._settle_open(r, o, m)
             if not o["residual"] and not r["missed"] and r["effectiveness"] != "immune":
                 self.memory.hit(h["move"], h["side"], m.get("personality") if m else None)
             out.append(r)
@@ -210,17 +126,6 @@ class FieldHitTracker:
                 self._last[tp] = r
         self._closed += out
         return out
-
-    @staticmethod
-    def _settle(r: dict) -> None:
-        r["unknown"] = [k for k in r["unknown"] if k != "hp"]
-        if r["missed"] or r["effectiveness"] == "immune":
-            r["damage"] = 0
-        elif r["hp_before"] is not None and r["hp_after"] is not None and r["hp_before"] > r["hp_after"]:
-            r["damage"] = r["hp_before"] - r["hp_after"]
-        else:
-            r["damage"] = None
-            r["unknown"].append("hp")
 
     def _faint(self, name: str, snap: dict, text: str) -> dict:
         side = side_of(name, snap)

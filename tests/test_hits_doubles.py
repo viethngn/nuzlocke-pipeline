@@ -110,3 +110,18 @@ def test_double_turn_feeds_the_field_tracker():
     assert r["actives"] == {"left": 0xA0, "right": 0xA2} and r["active"] == 0xA0
     a._reset_battle()
     assert a._format is None
+
+
+def test_protected_itself_is_a_miss_on_that_target():
+    _, hits = run([("GALE used Tackle!", field()), ("The opposing LOTAD protected itself!", field())],
+                  settled=field())
+    assert hits[0]["missed"] is True and hits[0]["damage"] == 0 and "protected itself" in hits[0]["text"]
+
+
+def test_residual_heal_after_a_move_is_its_own_record():
+    names = ("GALE", "KNOT", "LILEEP", "ZUBAT")
+    _, hits = run([("GALE used Confusion!", field(names=names)),
+                   ("The opposing LILEEP absorbed nutrients with its roots!", field(fl=13, names=names))],
+                  settled=field(fl=14, names=names))
+    assert [(h["source"], h["target_pos"], h["damage"], h["unknown"]) for h in hits] == [
+        ("move", "foe_left", 7, []), ("other", "foe_left", -1, [])]
