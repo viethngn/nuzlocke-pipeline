@@ -26,6 +26,9 @@ MAP_SETTLE_FRAMES = 180
 LOCK_WAIT_FRAMES = 60
 # A press is 18 frames; a ledge hop (32) or a turn then a step (8 + 16) can still be landing when it returns.
 STEP_SETTLE_FRAMES = 20
+# Running (profile mechanics.run): a run step is 8 frames, so a hold under 8 starts at most one step, never two tiles.
+RUN_HOLD, RUN_RELEASE = 6, 3
+RUN_KINDS = ("hold_b", "auto_run_toggle")
 ENCOUNTER_TILES = LAND_ENCOUNTER | WATER_ENCOUNTER
 MAX_REPLANS = 3
 TRAINERBATTLE = 0x5C   # a trainer object's script starts `trainerbattle type, trainer id (u16)`
@@ -130,8 +133,19 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
     def _state(self) -> GameState:
         return self._read(self.client, self.profile)
 
+    def _run(self) -> dict | None:
+        """The profile's `mechanics.run` when it turns running on (kind hold_b or auto_run_toggle), else None.
+        Unset (the default) keeps the one-tile walking press. The executor never toggles auto-run itself."""
+        run = (getattr(self.profile, "mechanics", None) or {}).get("run") or {}
+        return run if run.get("kind") in RUN_KINDS else None
+
     def _press(self, direction: str) -> None:
-        self.client.press([KeyPress(keys=(direction.capitalize(),), hold=16, release=2)])
+        run = self._run()
+        if run is None:
+            self.client.press([KeyPress(keys=(direction.capitalize(),), hold=16, release=2)])
+            return
+        extra = (run.get("key", "B"),) if run["kind"] == "hold_b" else ()
+        self.client.press([KeyPress(keys=(direction.capitalize(), *extra), hold=RUN_HOLD, release=RUN_RELEASE)])
 
     def _await(self, prev_map: tuple[int, int]) -> GameState:
         """Read state after a press, advancing until a map change / script lock has settled."""
@@ -185,6 +199,9 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         Only on an encounter tile: wait out the rest of the step, then a battle intro if the field locked."""
         world = self.world_cache.get(self.client, self.profile, self.rom, st)
         if not (world.in_bounds(st.x, st.y) and world.behavior(st.x, st.y) in ENCOUNTER_TILES):
+            if self._run():                    # a walk-speed step (16 frames) outlasts a short run press: let it land
+                self.client.advance(CHUNK)
+                return self._state()
             return st
         waited = 0
         while st.mode == "overworld" and waited < STEP_SETTLE_FRAMES:
@@ -467,7 +484,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                     continue
                 if here == positions[i]:
                     key = (here, d)
-                    if s.facing != prev.facing and key not in retried:
+                    # run presses are shorter than a walk-speed step: one made while the last step was landing is lost
+                    if (s.facing != prev.facing or self._run()) and key not in retried:
                         retried.add(key)
                         continue
                     blocked.add((here, d))
