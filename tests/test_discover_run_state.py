@@ -25,7 +25,7 @@ class Game:
         self.mem = {EWRAM[0]: bytearray(EWRAM[1]), IWRAM[0]: bytearray(IWRAM[1])}
         self.auto, self.no_run, self.walls, self.other_text = auto, no_run, set(walls), text
         self.x, self.y, self.facing, self.busy = 5, 5, "Down", 0
-        self.r_taps, self.box, self.windows = 0, None, 0
+        self.r_taps, self.box, self.windows, self.printing, self.a_presses = 0, None, 0, 0, 0
         self.sync()
 
     def _buf(self, addr):
@@ -62,11 +62,16 @@ class Game:
         key = k.keys[0]
         if self.box:
             if key == "A":
-                self.box = None
+                self.a_presses += 1
+                if self.printing:              # an A while the text prints only finishes it
+                    self.printing = 0
+                else:
+                    self.box = None
         elif key == "R":
             self.r_taps += 1
             self.auto = not self.auto
             self.windows += 1
+            self.printing = 40
             self.box = self.other_text or FACTS["messages"]["on" if self.auto else "off"]
         elif key in DELTA and key != self.facing:
             self.facing = key
@@ -82,6 +87,7 @@ class Game:
     def advance(self, n):
         for _ in range(n):
             self.busy = max(0, self.busy - 1)
+            self.printing = max(0, self.printing - 1)
             b, i = self._buf(CLOCK)
             b[i] = (b[i] + 1) & 0xFF                        # a frame counter: noise while idle
         self.sync()
@@ -101,6 +107,7 @@ def test_finds_the_auto_run_byte_labelled_by_the_messages(auto):
     assert out.symbols["autoRun"].addr == AUTORUN and out.layouts["AutoRun"] == {"mask": 0x01, "on": 0x01}
     assert out.layouts["PlayerAvatar"]["tile_transition_off"] == 3
     assert (g.x, g.y, g.auto, g.r_taps, g.box) == (5, 5, auto, 4, None)    # in the overworld, as found
+    assert g.a_presses == 8                       # each box: one A finishes the printing text, one closes it
 
 
 def test_no_speed_difference_still_finds_the_byte_but_writes_no_timing():

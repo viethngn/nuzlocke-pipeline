@@ -15,6 +15,7 @@ from __future__ import annotations
 from typing import Callable
 
 from pipeline.emu.client import EmuClient, KeyPress
+from pipeline.exec.dialogue import close_message
 from pipeline.rom.discover.core import IDLE_FRAMES, Found, Snapshot, snapshot
 from pipeline.rom.discover.field_menus import _player_object
 
@@ -112,9 +113,8 @@ def step_run_state(c: EmuClient, out: Found, facts: dict, screen: Screen) -> boo
         if label is None:
             return pending(f"tap {n} of {key} showed {text!r} (mode {mode}), not {msgs['on']!r} / {msgs['off']!r}; "
                            f"nothing more pressed: the game is left as it is (auto-run toggled {n}x)")
-        c.press([KeyPress(keys=("A",), hold=4, release=20)])
-        mode, text = _wait(c, screen, lambda m, t: m == "overworld")
-        if mode != "overworld":
+        closed, mode, text, _ = close_message(c, screen, lambda t: flat in " ".join(t.split()))
+        if not closed:
             return pending(f"A did not close {flat!r} (mode {mode}, text {text!r}); left there (auto-run toggled {n}x)")
         if n == 1:
             samples.append((not label, first))  # before the first tap: the other state

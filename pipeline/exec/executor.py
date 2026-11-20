@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pipeline.emu.client import EmuClient, KeyPress
 from pipeline.exec import hatch
-from pipeline.exec.dialogue import DialogueMixin
+from pipeline.exec.dialogue import DialogueMixin, close_message
 from pipeline.exec.field import LAND_ENCOUNTER, WATER_ENCOUNTER, FieldMixin
 from pipeline.exec.fishing import FishingMixin
 from pipeline.exec.grind import GrindMixin
@@ -294,20 +294,22 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             texts.append(st.text)
             got = self.run_message(st.text) if st.mode == "dialogue" else None
             if got is None:
+                info = self.running()
                 return res("failed", "unexpected_text", st,
                            f"pressed {key} {presses}x; expected {msgs.get('on')!r} or {msgs.get('off')!r}, the screen "
                            f"shows {st.text!r} (mode {st.mode}); nothing more pressed: look", steps=presses, texts=texts)
-            self.client.press([KeyPress(keys=("A",), hold=4, release=20)])
-            presses += 1
-            st = self._state()
-            waited = 0
-            while st.mode != "overworld" and waited < LOCK_WAIT_FRAMES:
-                self.client.advance(CHUNK)
-                waited += CHUNK
-                st = self._state()
-            if st.mode != "overworld":
-                return res("failed", "not_closed", st, f"A did not close {texts[-1]!r} (mode {st.mode}): advance_dialog",
+
+            def screen(_c):
+                s2 = self._state()
+                return s2.mode, s2.text
+            closed, mode, text, n = close_message(self.client, screen, lambda t: self.run_message(t) is not None)
+            presses += n
+            if not closed:
+                info = self.running()             # the message already told the state
+                return res("failed", "not_closed", self._state(),
+                           f"{n} A press(es) did not close {texts[-1]!r}; the screen is {mode} {text!r}: advance_dialog",
                            steps=presses, texts=texts)
+            st = self._state()
             if got is on:
                 info = self.running()
                 return res("done", "toggled", st, steps=presses, texts=texts, verified_by="message")
