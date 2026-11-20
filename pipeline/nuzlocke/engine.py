@@ -25,6 +25,13 @@ PC_TOOLS = ("pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench")
 WALK_TOOLS = ("walk_to", "travel_to", "heal_at_center", "buy", "sell", *PC_TOOLS)
 UNREAD = "rule_check_failed: the party could not be read; nothing was pressed"
 BOX_UNREAD = "rule_check_failed: that box slot could not be read; nothing was pressed"
+# D-161: these go ahead on an unread state (the player decides), and their result names the checks that did not run
+_ENCOUNTER_UNCHECKED = ("area encounter already used, encounter at risk (no Poké Balls, a hurt or dead lead, one "
+                        "Pokémon alive), dead lead sent out first")
+UNCHECKED = {"heal_at_center": "a dead Pokémon in the party would be revived by the nurse",
+             "find_encounter": _ENCOUNTER_UNCHECKED, "fish": _ENCOUNTER_UNCHECKED,
+             "grind_party": "a dead Pokémon in the party (dead by the rules whatever its HP reads)",
+             "grind_battles": "area encounter already used (grind battles only on used areas)"}
 BATTLE_TOOLS = ("battle_turn", "catch", "learn_move", "answer_prompt")
 CATCHABLE = ("counts", "shiny", "no_area")
 # battle layer outcome (pipeline/battle/actor.py _outcome) -> encounter_end outcome
@@ -73,6 +80,8 @@ class RulesEngine:
         self.exp_share_reader = None   # () -> Executor.exp_share(): {have, on, kind, source}
         self._battle_method: str | None = None   # encounter method of the open battle, from the call that started it
         self._badges_seen = None       # an unconfirmed badge read (sorted tuple), waiting for a second read to agree
+        # tool -> checks skipped on an unread state in this call; after() reports them, the recorder clears it per call
+        self.unchecked: dict[str, str] = {}
         # shortcut: kept in memory only, so an engine restarted between a partner battle's end and the party's
         # restore would not know them; fold them from partner events if that window ever shows up live
         self._partner_keys: set = set()    # keys of a partner's Pokémon seen in our party slots (never ours)
@@ -312,6 +321,9 @@ class RulesEngine:
                 m = party[slot - 1]
                 if led.key(m) in led.dead:
                     return f"rule_blocked: {self._name(m)} is dead; items are not given to or taken from a fallen Pokémon"
+        if state is None and tool in UNCHECKED:
+            self.unchecked[tool] = UNCHECKED[tool]      # neither refuse nor guess: the result says what was not checked
+            return None
         if tool == "heal_at_center" and state is not None:
             # the nurse revives everyone in the party (tides-04: a dead Wingull came back 14/14)
             dead = [self._name(m) for m in _mons(state) if self._is_dead(m)]
@@ -691,6 +703,12 @@ class RulesEngine:
             ev = (result or {}).get("pc_event") or {}
             put("rule_note", {"note": "bench_forced", "personality": ev.get("personality"),
                               "species": ev.get("species"), "reason": args.get("reason"), "cap": cap}, state=after)
+        for t, skipped in self.unchecked.items():
+            put("rule_note", {"note": "checks_not_run", "tool": t, "unchecked": skipped,
+                              "why": "the state before the call could not be read"}, state=after)
+            warnings.append(f"checks_not_run: the state before {t} could not be read, so these rule checks did not run: "
+                            f"{skipped}. Check with get_state (bury the dead) before you go on")
+        self.unchecked = {}
         res.update({"over_cap": over, "cap": cap, "warnings": warnings})
         oe = led.open_encounter
         if oe:  # the encounter may have been written by an earlier call

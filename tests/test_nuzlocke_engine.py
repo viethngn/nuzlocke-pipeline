@@ -1704,3 +1704,28 @@ def test_judged_log_is_left_alone_on_refold(env):
     again, s2 = _refold_judged(env, eng, log, s), Sink()
     again.judge_tail(after, s2)
     assert s2.calls == []
+
+
+def test_unread_state_lets_the_five_gated_tools_go_with_a_checks_not_run_note(env):
+    """D-161 / A6: an unread state never refuses these, and never passes silently: after() names the skipped checks."""
+    eng = make_engine(env)
+    for tool, words in (("heal_at_center", "revived by the nurse"), ("find_encounter", "dead lead"),
+                        ("fish", "encounter at risk"), ("grind_party", "dead"), ("grind_battles", "already used")):
+        assert eng.check(tool, {}, None) is None, tool
+        s = Sink()
+        res = eng.after(tool, {}, {"status": "done"}, None, None, [], s)
+        note = next(w for w in res["warnings"] if w.startswith("checks_not_run"))
+        assert words in note and "get_state" in note, (tool, note)
+        assert [c[1]["note"] for c in s.of("rule_note")] == ["checks_not_run"], tool
+        assert not eng.after(tool, {}, {"status": "done"}, None, None, [], Sink())["warnings"]   # said once
+
+
+def test_readable_state_keeps_the_gates_and_adds_no_note(env):
+    eng = make_engine(env)
+    dead = mon(100, hp=20)
+    eng.ledger.dead[eng.ledger.key(dead)] = "e1"
+    assert eng.check("heal_at_center", {}, st(party=[dead, mon(101)])).startswith("rule_blocked")
+    assert eng.check("find_encounter", {}, st(party=[dead])).startswith("rule_blocked")
+    assert eng.check("heal_at_center", {}, st(party=[mon(101)])) is None
+    res = eng.after("heal_at_center", {}, {"status": "done"}, st(party=[mon(101)]), st(party=[mon(101)]), [], Sink())
+    assert not any(w.startswith("checks_not_run") for w in res["warnings"])
