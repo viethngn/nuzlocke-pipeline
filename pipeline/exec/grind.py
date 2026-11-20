@@ -248,7 +248,7 @@ class GrindMixin(StatusMixin):
         limit = cap if cap is not None else 100
         target = min(target_level if target_level is not None else limit, limit)
         if slots is not None:
-            listed = [s.party[i - 1] for i in slots if hasattr(s.party[i - 1], "level")]
+            listed = [s.party[i - 1] for i in slots if s.party[i - 1] in party]      # an Egg is never trained
         else:
             listed = [m for m in party if getattr(m, "hp", 0) > 0 and m.level < target] or party
         if not listed:
@@ -540,7 +540,8 @@ class GrindMixin(StatusMixin):
                 r = self.battle_turn({"advance": True})
                 continue
             active = getattr(getattr(self, "battle", None), "_active_personality", lambda: None)()   # gBattleMons[0]
-            lead = next((m for m in st.party if getattr(m, "personality", None) == active), st.party[0])
+            lead = next((m for m in st.party if getattr(m, "personality", None) == active),
+                        next((m for m in st.party if getattr(m, "hp", 0) > 0 and not getattr(m, "is_egg", False)), st.party[0]))
             seen.add(self._mon_key(lead))
             state.setdefault("fought", set()).add(self._mon_key(lead))
             living = [m for m in st.party if hasattr(m, "level") and hasattr(m, "hp") and m.hp > 0 and not getattr(m, "is_egg", False)]

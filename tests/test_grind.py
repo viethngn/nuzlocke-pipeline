@@ -212,6 +212,20 @@ def test_an_egg_at_0_hp_does_not_stop_grind():
     assert g.grind(target_level=10, cap=15)["reason"] == "target_reached"
 
 
+def test_grind_never_leads_or_trains_an_egg():
+    """Audit A11: an Egg named in `slots` is not trained, and never put in front as the lead."""
+    egg = mon(3, level=1, exp=1, nick="EGG")
+    egg.is_egg = True
+    g = Sim([egg, mon(1, level=9, exp=729)])
+    r = g.grind(target_level=10, cap=15, slots=[1, 2])
+    assert r["reason"] == "target_reached" and [m["name"] for m in r["members"]] == ["M1"]
+    assert g.calls[0] == ("party_order", 1, 2)                          # M1 put in front, never the Egg
+    assert Sim([egg]).grind(slots=[1])["reason"] == "no_party"
+    from pipeline.battle.actor import BattleActor
+    bad = BattleActor._check_switch(NS(_party=lambda: [egg, mon(1)]), 0, 1)       # nor switched in
+    assert bad[0] == "illegal_action" and "Egg" in bad[1]
+
+
 def test_an_unreadable_party_slot_stops_grind_before_walking():
     g = Sim([mon(1), {"bad_checksum": True}])
     r = g.grind(target_level=12, cap=15)
