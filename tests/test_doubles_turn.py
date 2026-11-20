@@ -414,3 +414,13 @@ def test_learn_prompt_after_double_battle():
     r = a.learn_move(None, "keep my moves")
     assert r["status"] == "done" and r["reason"] == "battle_won", r
     assert [e for e in r["new_events"] if e["type"] == "move_skipped"]
+
+
+def test_restart_mid_battle_resumes_the_logged_turn():
+    """notes 85: a double battle open in the log after a server restart keeps its turn count."""
+    f, a = mk(nodes())
+    a.log_turn = lambda: 3
+    r = a.battle_turn({"orders": [TACKLE_L, TACKLE_R]})
+    assert (r["status"], r["reason"]) == ("done", "turn"), r
+    hits = next(e["hits"] for e in r["new_events"] if e["type"] == "hits")
+    assert hits and {h["turn"] for h in hits} == {3} and a.conditions.turn == 4

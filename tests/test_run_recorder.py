@@ -536,3 +536,22 @@ def test_engine_death_from_double_faint(tmp_path):
     death = next(e for e in ev if e["type"] == "death")
     assert death["data"]["personality"] == 2 and death["data"]["cause_event"] == f["id"]
     assert not any(e["type"] == "death" and e["data"]["personality"] == 1 for e in ev)
+
+
+def test_open_battle_turn_rebuilds_the_count_from_the_log():
+    """notes 85: a restart mid-battle resumes at the log's turn; advances commit nothing; a closed battle gives None."""
+    from pipeline.run.recorder import open_battle_turn
+
+    def turn(tool, action, reason, hits=()):
+        return {"type": "turn", "data": {"tool": tool, "action": action, "reason": reason,
+                                         "hits": [{"turn": h} for h in hits]}}
+    start, end = {"type": "battle_start", "data": {}}, {"type": "battle_end", "data": {}}
+    played = [start, turn("battle_turn", {"advance": True}, "turn"),                 # intro: no turn spent
+              turn("battle_turn", {"move": 0}, "turn", [1]),
+              turn("battle_turn", {"move": 0}, "choose_switch", [2]), turn("battle_turn", {"switch": 2}, "turn"),
+              turn("catch", {"ball": "Poke Ball"}, "turn", [3]),
+              turn("battle_turn", {"advance": True}, "turn", [4])]                   # a failed call committed turn 4
+    assert open_battle_turn(played) == 5
+    assert open_battle_turn([start, turn("battle_turn", {"orders": [{"pos": "left", "move": 0}]}, "turn", [1])]) == 2
+    assert open_battle_turn([]) is None and open_battle_turn(played + [end]) is None
+    assert open_battle_turn(played + [end, start]) == 1
