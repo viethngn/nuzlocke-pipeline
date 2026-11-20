@@ -447,6 +447,14 @@ def test_check_catch(env):
     assert "trainer" in eng.check("catch", {}, st("battle"))
 
 
+def test_catch_with_a_banned_ball_is_refused(env):
+    eng, s = make_engine(env, banned_items=["Master Ball"]), Sink()
+    wild(eng, s)
+    assert eng.check("catch", {"ball": "Master Ball"}, st("battle")) == (
+        "rule_blocked: Master Ball is banned by this run's rules (banned_items)")
+    assert eng.check("catch", {"ball": "Poké Ball"}, st("battle")) is None
+
+
 def test_catch_without_a_verdict_judges_the_encounter_now(env):
     eng, s = make_engine(env), Sink()
     eng.battle_kind_reader = lambda: "wild"

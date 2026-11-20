@@ -190,6 +190,8 @@ class RulesEngine:
             return f"run_over: {RUN_OVER}"
         if tool in ("give_item", "use_item", "use_repel", "buy") and str(args.get("item", "")).lower() in self.rules.banned_items:
             return f"rule_blocked: {args.get('item')} is banned by this run's rules (banned_items)"
+        if tool == "catch" and str(args.get("ball", "")).lower() in self.rules.banned_items:
+            return f"rule_blocked: {args.get('ball')} is banned by this run's rules (banned_items)"
         if tool == "use_repel" and self.rules.repel_manipulation == "forbidden":
             return "rule_blocked: repel_manipulation is forbidden in this run's rules"
         if tool in PC_TOOLS + ("use_item", "give_item", "take_item"):

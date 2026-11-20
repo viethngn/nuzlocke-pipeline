@@ -59,17 +59,14 @@ def _get_ctx():
             raise ProfileError(str(e)) from e
         _ctx["profile"], _ctx["client"] = profile, client
         _ctx["executor"] = Executor(client, profile, rom)
-        _ctx["executor"].encounter_check = _walk_encounter
-        _ctx["executor"].log_battle = _log_battle
+        ex = _ctx["executor"]
+        # the one place the rules hooks are wired: whichever tool runs first, the battle actor gets them when built
+        ex.encounter_check, ex.log_battle = _walk_encounter, _log_battle
+        ex.run_ledger, ex.catch_refusal = _run_ledger, _catch_refusal
         _ctx["stamp"] = stamp
         rec = _ctx.get("recorder")
-        if rec is not None:              # keep the run's recorder (rules engine, ledger, open battle): re-wire it
+        if rec is not None:              # keep the run's recorder (rules engine, ledger, open battle)
             rec.profile = profile
-            try:
-                _ctx["executor"].battle.run_ledger = _run_ledger
-                _ctx["executor"].battle.catch_refusal = _catch_refusal
-            except Exception:  # noqa: BLE001 - as in _recorder
-                pass
     return _ctx["client"], _ctx["profile"], _ctx["executor"]
 
 
@@ -128,11 +125,6 @@ def _recorder():
             engine.exp_share_reader = lambda: _get_ctx()[2].exp_share()
         rec = Recorder(c, p, _LazyTables(), run, saves=SavePolicy(c, run.dir) if run else None, engine=engine)
         _ctx["recorder"], _ctx["recorder_key"] = rec, key
-        try:
-            _get_ctx()[2].battle.run_ledger = _run_ledger    # catch facts (encounter method, caught species)
-            _get_ctx()[2].battle.catch_refusal = _catch_refusal
-        except Exception:  # noqa: BLE001 - no battle actor: the catch rows note those facts as unknown
-            pass
     return rec
 
 
@@ -153,14 +145,14 @@ def _log_battle():
 
 
 def _run_ledger():
-    """The active run's RunLedger; None outside a run."""
-    eng = getattr(_ctx.get("recorder"), "engine", None)
+    """The active run's RunLedger (building the recorder if no play tool has yet); None outside a run."""
+    eng = _recorder().engine
     return eng.ledger if eng is not None else None
 
 
 def _catch_refusal():
     """The rules engine's refusal of a `catch` now (the check `catch` itself gets), or None; read-only (no emit)."""
-    eng = getattr(_ctx.get("recorder"), "engine", None)
+    eng = _recorder().engine
     return eng.check("catch", {}, None) if eng is not None else None
 
 
@@ -507,7 +499,7 @@ def battle_turn(action: dict, reason: str | None = None) -> dict:
 
 @mcp.tool()
 def catch(ball: str, reason: str | None = None) -> dict:
-    """[act] Throw a ball at the wild Pokemon: opens the bag, goes to the Poke Balls pocket, selects `ball` by its in-game name (e.g. "Poké Ball") and uses it. Needs the action menu of a wild battle and that ball in the bag; from an open move menu or battle bag it returns to the Fight/Bag menu itself first (one B per menu level, read back after each; failed/menu_desync if it does not appear), so never press_buttons for that; refuses trainer battles, and battles whose kind cannot be read (illegal_action, nothing pressed). Stops like battle_turn: done/turn if it broke free (next preview), done/caught when caught, interrupted/choice_prompt for the nickname prompt (answer with answer_prompt), failed/not_discovered if the bag is not yet discovered for this ROM (nothing pressed); failed/menu_desync when the bag cursor did not land on that ball (nothing thrown; the bag may still be open: check get_state); interrupted/double_battle_unsupported in a wild double battle or one beside a partner (nothing pressed: call ask_user); a trainer double battle is refused like any trainer battle (illegal_action, nothing pressed). The Nuzlocke rules engine refuses the throw (rule_blocked, nothing pressed) when the encounter's area is used, it is a dupe, it does not count (not_counted: no Poké Balls received yet), or the run is over, and with rule_check_failed when the rules cannot be checked (e.g. no encounter verdict for this battle): fail closed, nothing pressed; the result's `rules` block says what it decided. Optional `reason` is recorded as a decision event."""
+    """[act] Throw a ball at the wild Pokemon: opens the bag, goes to the Poke Balls pocket, selects `ball` by its in-game name (e.g. "Poké Ball") and uses it. Needs the action menu of a wild battle and that ball in the bag; from an open move menu or battle bag it returns to the Fight/Bag menu itself first (one B per menu level, read back after each; failed/menu_desync if it does not appear), so never press_buttons for that; refuses trainer battles, and battles whose kind cannot be read (illegal_action, nothing pressed). Stops like battle_turn: done/turn if it broke free (next preview), done/caught when caught, interrupted/choice_prompt for the nickname prompt (answer with answer_prompt), failed/not_discovered if the bag is not yet discovered for this ROM (nothing pressed); failed/menu_desync when the bag cursor did not land on that ball (nothing thrown; the bag may still be open: check get_state); interrupted/double_battle_unsupported in a wild double battle or one beside a partner (nothing pressed: call ask_user); a trainer double battle is refused like any trainer battle (illegal_action, nothing pressed). The Nuzlocke rules engine refuses the throw (rule_blocked, nothing pressed) when the encounter's area is used, it is a dupe, it does not count (not_counted: no Poké Balls received yet), the ball is in the rules' banned_items, or the run is over, and with rule_check_failed when the rules cannot be checked (e.g. no encounter verdict for this battle): fail closed, nothing pressed; the result's `rules` block says what it decided. Optional `reason` is recorded as a decision event."""
     return _play("catch", {"ball": ball, "reason": reason}, lambda: _guard(lambda: _get_ctx()[2].catch(ball)))
 
 
@@ -560,9 +552,11 @@ def _lookup_env(need_bag: bool = False):
         from pipeline.nuzlocke.engine import RulesEngine
         from pipeline.nuzlocke.rules import load_rules
 
-        rec = _ctx.get("recorder")
-        engine = getattr(rec, "engine", None) if rec is not None and _ctx.get("recorder_key") == (run.rom_id, run.run_id) else None
-        if engine is None:       # no live recorder (no emulator yet): fold the events fresh
+        try:
+            engine = _recorder().engine     # the run's one engine, the one the play tools use
+        except Exception:  # noqa: BLE001 - no emulator: no recorder can be built
+            engine = None
+        if engine is None:       # fold the events fresh
             engine = RulesEngine(run.dir, load_rules(run.dir), ext_dir)
         ledger, rules = engine.ledger, engine.rules
     state = bag = None
