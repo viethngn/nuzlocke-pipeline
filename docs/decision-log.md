@@ -1866,3 +1866,18 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** a forgotten rain, screen or hazard makes the preview understate damage against us, which it must never do. Silence must not read as "no weather, no hazards".
 - **Cost if wrong / revisit when:** not run live. Checked on tides-01..04: the replay equals the live tracker at all 114 logged checkpoints; those logs have no weather or hazards (tested with made-up turns only). The note is conservative: it would show at 14 of the 114, from 6 failed calls. Not rebuilt: hit-tracker memory for a recoil or self-faint line right after the restart, the doubles `_fainted` and `_replaced` sets. No guard if the logged battle ended while the server was down and the game is now in another battle (the game does not move without the server unless someone plays by hand).
 - **Refs:** pipeline/run/recorder.py, pipeline/battle/actor.py, pipeline/battle/conditions.py, pipeline/exec/executor.py, pipeline/mcp_server.py
+
+### D-161 · 2026-11-20 · Third whole-repo audit: the user's rulings on findings 1 to 20
+- **By:** user (rulings, quoted where they change the fix), claude (the audit: five read-only Opus auditors; the must-fix claims checked by the controller)
+- **Scope:** general
+- **Decision:** all 20 findings are to be fixed, one Opus agent per finding. Rulings that shape a fix:
+  - 2 (multi-hit moves): "Show the range from min to max. If not possible then show max only. We are risk averse." Supersedes the "count 3 hits" choice of D-132.
+  - 3 (doubles never get the field): "This is VERY important. Reuse if possible as the field tracker is common for all battles. A change here should be applicable to everywhere this is used." One shared path for every battle format, no doubles-only copy.
+  - 4 (walk gate): caves count; "Cave is like water tile where everywhere can be an encounter".
+  - 6 (gates pass when the state is unread): "The tool should not be directly dependent on the state. The state check is the player agent responsibility ... the player agent should be the one to reason when and how to use the tool ... The player agent can send the state as input to tool is fine." Not acted on yet: the reach of this (only the unread-state case, or the engine's state-based gates in general) is to be settled with the user before any code changes.
+  - 8 (identity): "Personality is not unique per pokemon ... Use personality + species (since in a nuzlocke, we can't have dupes)". The existing `mon_key(personality, species, shed)` is that key.
+  - 10 (boosts that need a flag): "Instead of track text, check the foes ability and the last turn move used that hit that foe and track that. Same for our pokemon with those abilities."
+  - 11 (an Egg in slot 1): "Egg should be hatched as soon as possible by traveling back and forth constantly." Read by the controller as a playing habit for the guide; whether `_lead` should also skip Eggs is asked back.
+- **Why:** the audit report of 2026-11-20 (in the session; findings 1 to 7 must-fix).
+- **Cost if wrong / revisit when:** fixes land in waves on `live-fixes`; none is live until the `nuz` server is reconnected. Findings 3, 4, 9, 10, 12, 13 were traced by reading, not reproduced.
+- **Refs:** docs/live-run-notes.md (stretch 4), the fix commits that follow
