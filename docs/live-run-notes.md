@@ -472,3 +472,5 @@ Nobody died. Healed and saved in the Rustboro Pokémon Center. Next: Mr. Briney 
 119. `[rough]` `interact("right")` beside the grunt: no_dialogue and one tile moved; the object had moved after its
      line and the positions were stale. A second `interact` worked.
 120. `[rough]` Learn-move packets show `upcoming.level_cap: null` while the cap is known (19).
+121. `[bug]` `check-log` now shows 4 gaps (was 1): the evolution event e001677 has no personality, so the cast lost
+     Bowline (cast_out_of_step at e000131 and e001819). Follows from 115; the comic writer's cast is wrong until fixed.
