@@ -41,6 +41,7 @@ def env(tmp_path, monkeypatch):
     rom.write_bytes(bytes(0x100200))
     monkeypatch.setattr(runner, "identify", lambda p: types.SimpleNamespace(sha1="s"))
     monkeypatch.setattr("pipeline.launch.launch.find_rom", lambda i: rom)
+    monkeypatch.setattr("pipeline.launch.launch.SESSION", tmp_path / "session.json")   # never this machine's live session
     return tmp_path, rom, types.SimpleNamespace(ping=lambda: None)
 
 
