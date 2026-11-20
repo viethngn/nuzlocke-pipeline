@@ -14,7 +14,7 @@ from pathlib import Path
 from pipeline.battle.state import decode_status
 from pipeline.nuzlocke.families import families as build_families
 from pipeline.nuzlocke.ledger import RUN_OVER
-from pipeline.nuzlocke.rules import Rules
+from pipeline.nuzlocke.rules import Rules, badge_count
 from pipeline.nuzlocke.rules import level_cap as _level_cap
 from pipeline.nuzlocke.rules import segment_index
 from pipeline.rom.extract.story import HM_BADGE, METHOD_HM, METHOD_ROD
@@ -147,15 +147,6 @@ def _find(query, names: dict) -> tuple[object | None, list[str]]:
 
 def _unknown(kind, query, suggestions) -> dict:
     return {"error": f"unknown {kind}: {query!r}", "did_you_mean": suggestions}
-
-
-def badge_count(state, ledger) -> int | None:
-    """The read state's badges, None when they cannot be read (as the engine has it: no ledger guess, which stays 0
-    when badges are unreadable); the ledger's count only without an emulator."""
-    if state is not None:
-        b = getattr(state, "badges", None)
-        return None if b is None else b if isinstance(b, int) else len(b)
-    return ledger.badges if ledger is not None else None
 
 
 def _put_cap(out: dict, cap, rules, state, ex) -> None:

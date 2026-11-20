@@ -119,9 +119,24 @@ def segment_index(segments: list, badges: int | None, bosses=None, battles=None)
     return i
 
 
+def badge_count(state, ledger=None) -> int | None:
+    """The one badge count every level cap uses (engine, look-ups and state.json; D-133): the read, never above the
+    ledger's count, since a stale save-block pointer reads as every badge (a real rise reaches the ledger once the
+    engine confirms it). None when the badges cannot be read: no guess from the ledger. No state (no emulator): the
+    ledger's count. No ledger (no run yet, or the raw read the engine checks a rise with): the read as is, as there
+    is no confirmed count to guard with and no rule (bench, Rare Candy) is enforced without a run."""
+    if state is None:
+        return getattr(ledger, "badges", None)
+    b = getattr(state, "badges", None)
+    if b is None:
+        return None
+    n = b if isinstance(b, int) else len(b)
+    return n if ledger is None else min(n, ledger.badges)
+
+
 def level_cap(segments: list, rules: "Rules | None", badges: int | None, bosses=None, battles=None) -> int | None:
-    """The one level-cap computation (engine, state.json and lookups share it). None = no cap, or unknown when the
-    segment cannot be told (see segment_index; never segment 0 by default)."""
+    """The one level-cap computation (engine, state.json and lookups share it, all with `badge_count`'s guarded
+    count). None = no cap, or unknown when the segment cannot be told (see segment_index; never segment 0 by default)."""
     if rules is not None and not rules.level_cap_enabled:
         return None
     i = segment_index(segments, badges, bosses, battles)
