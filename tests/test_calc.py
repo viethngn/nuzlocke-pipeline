@@ -131,26 +131,33 @@ def test_is_crit_raises_damage(svc):
 
 
 def test_multi_hit_moves_sum_every_hit(svc):
-    """Double Kick (2 hits) and Bullet Seed (2-5; the calc assumes 3): min/max cover all hits, like the calc's desc."""
+    """Double Kick (2 hits): min/max cover both hits, like the calc's desc; a fixed count has no `hits`."""
     machop = {"species": "Machop", "level": 20, "nature": "Hardy"}
     zig = {"species": "Zigzagoon", "level": 20, "nature": "Hardy"}
     dk = svc.calc(machop, zig, {"name": "Double Kick"})
     assert f"{dk['minPct']} - {dk['maxPct']}%" in dk["desc"] and dk["minPct"] > 100, dk
     assert len(dk["damage"]) == 16 and dk["damage"][0] == dk["min"] and dk["damage"][-1] == dk["max"]
-    seed = svc.calc({"species": "Ludicolo", "level": 20, "nature": "Hardy"}, {**zig, "level": 25},
-                    {"name": "Bullet Seed"})
-    assert f"{seed['minPct']} - {seed['maxPct']}%" in seed["desc"] and seed["maxPct"] > 30, seed
+    assert "hits" not in dk
 
 
-def test_skill_link_and_loaded_dice_set_the_hit_count(svc):
-    """A 2-5-hit move: 3 hits by default, 5 with Skill Link, 4 (Loaded Dice's floor) with Loaded Dice."""
+def test_a_rolled_hit_count_shows_fewest_hits_min_and_most_hits_max(svc):
+    """Audit A2: a 2-5-hit move was shown at the calc's default 3 hits; the game can roll 5. min is 2 hits at the
+    lowest roll, max (and the KO text) 5 hits at the highest; Skill Link 5-5, Loaded Dice 4-5."""
     foe = {"species": "Snorlax", "level": 50, "nature": "Hardy"}
     base = {"species": "Cloyster", "level": 50, "nature": "Hardy"}
-    three = svc.calc({**base, "ability": "Shell Armor"}, foe, {"name": "Icicle Spear"})
+    plain = svc.calc({**base, "ability": "Shell Armor"}, foe, {"name": "Icicle Spear"})
     five = svc.calc({**base, "ability": "Skill Link"}, foe, {"name": "Icicle Spear"})
-    four = svc.calc({**base, "ability": "Shell Armor", "item": "Loaded Dice"}, foe, {"name": "Icicle Spear"})
-    assert abs(five["max"] / three["max"] - 5 / 3) < 0.05, (three, five)
-    assert abs(four["max"] / three["max"] - 4 / 3) < 0.05, (three, four)
+    dice = svc.calc({**base, "ability": "Shell Armor", "item": "Loaded Dice"}, foe, {"name": "Icicle Spear"})
+    assert plain["hits"] == [2, 5] and five["hits"] == [5, 5] and dice["hits"] == [4, 5]
+    assert plain["max"] == five["max"] == dice["max"], (plain, five, dice)
+    assert abs(plain["min"] / five["min"] - 2 / 5) < 0.05 and abs(dice["min"] / five["min"] - 4 / 5) < 0.05
+    assert plain["koChance"] == five["koChance"]
+    # the auditor's case: Bullet Seed's max is 5 hits, not 3
+    lud = {"species": "Ludicolo", "level": 20, "nature": "Hardy"}
+    zig25 = {"species": "Zigzagoon", "level": 25, "nature": "Hardy"}
+    seed = svc.calc(lud, zig25, {"name": "Bullet Seed"})
+    assert seed["hits"] == [2, 5]
+    assert seed["max"] == svc.calc({**lud, "ability": "Skill Link"}, zig25, {"name": "Bullet Seed"})["max"]
     # a fixed-count move is untouched by Loaded Dice
     dk = {"species": "Machop", "level": 20, "nature": "Hardy"}
     zig = {"species": "Zigzagoon", "level": 20, "nature": "Hardy"}

@@ -82,6 +82,8 @@ def row_adjust(row: dict, side: str, target, mv: dict, cm: dict, specs: dict, ot
                 row.pop("no_effect", None)
                 row.update(minPct=res["minPct"], maxPct=res["maxPct"], ko=ko_text(res.get("koChance")),
                            critMaxPct=crit["maxPct"], grounded=f"grounded by {', '.join(gone)}: Ground hits")
+                if res.get("hits"):
+                    row["hit_count"] = res["hits"]
             except CalcError:
                 pass
     if (target.volatile or {}).get("minimize") and name in MINIMIZE_MOVES and "minPct" in row:

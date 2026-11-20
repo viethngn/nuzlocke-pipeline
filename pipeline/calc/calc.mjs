@@ -40,22 +40,30 @@ function buildPokemon(spec) {
   return mon;
 }
 
-function buildMove(spec, attacker) {
+function buildMove(spec, attacker, hits) {
   const o = spec.overrides || {};
   const ov = {};
   // target: the doubles preview pins spread (x0.75 in Doubles) from the ROM's target bits, not the calc's data
   for (const k of ['basePower', 'type', 'category', 'target']) if (o[k] !== undefined) ov[k] = o[k];
   const opts = Object.keys(ov).length ? { overrides: ov } : {};
   if (spec.isCrit) opts.isCrit = true;
-  // the attacker's ability and item set the hit count of a 2-5-hit move (Skill Link: 5)
   const a = attacker || {};
   if (a.ability) opts.ability = a.ability;
   if (a.item) opts.item = a.item;
-  const data = gen.moves.get(toID(spec.name));
-  // Loaded Dice: 4-5 hits; @smogon/calc has no rule for it, so its floor (4) is shown
-  if (a.item === 'Loaded Dice' && a.ability !== 'Skill Link' && data && Array.isArray(data.multihit)
-      && data.multihit[0] === 2 && data.multihit[1] === 5) opts.hits = 4;
+  if (hits) opts.hits = hits;
   return new Move(gen, spec.name, opts);
+}
+
+// [fewest, most] hits of a move whose count the game rolls (only [2, 5] in the data), else null. Skill Link: 5;
+// Loaded Dice: 4-5 (expansion 1.9.3). The row takes its min from the fewest and everything else from the most.
+function hitRange(spec, attacker) {
+  const data = gen.moves.get(toID(spec.name));
+  if (!data || !Array.isArray(data.multihit)) return null;
+  const [lo, hi] = data.multihit;
+  const a = attacker || {};
+  if (a.ability === 'Skill Link') return [hi, hi];
+  if (a.item === 'Loaded Dice') return [Math.max(lo, 4), hi];
+  return [lo, hi];
 }
 
 // Battle-state field names -> @smogon/calc names.
@@ -139,18 +147,23 @@ function handle(line) {
   try {
     const attacker = buildPokemon(req.attacker);
     const defender = buildPokemon(req.defender);
-    const move = buildMove(req.move, req.attacker);
+    const hits = hitRange(req.move, req.attacker);
+    const move = buildMove(req.move, req.attacker, hits && hits[1]);
     const field = buildField(req.field);
     const result = calculate(gen, attacker, defender, move, field);
+    // a rolled hit count: min from the fewest hits; max, damage, desc and KO from the most (risk averse)
+    const fewest = hits && hits[0] !== hits[1]
+      ? calculate(gen, attacker, defender, buildMove(req.move, req.attacker, hits[0]), field) : result;
     let dmg = result.damage;
     if (typeof dmg === 'number') dmg = [dmg];
     // multi-hit / Parental Bond: one sorted 16-roll row per hit; sum them per roll, as result.range() and desc do
     if (Array.isArray(dmg) && Array.isArray(dmg[0])) dmg = dmg[0].map((_, i) => dmg.reduce((s, row) => s + row[i], 0));
     const damage = Array.from(dmg);
-    const [min, max] = result.range();
+    const min = fewest.range()[0], max = result.range()[1];
     const hp = defender.maxHP();
     // desc() and kochance() throw on zero damage: a move that does nothing is a normal 0% row with the reason
-    if (max === 0) return { id, ok: true, damage, min, max, minPct: 0, maxPct: 0, desc: '', koChance: null,
+    const extra = hits ? { hits } : {};
+    if (max === 0) return { id, ok: true, damage, min, max, minPct: 0, maxPct: 0, desc: '', koChance: null, ...extra,
                             noEffect: noEffectReason(attacker, defender, move, field) };
     let koChance = null;
     try {
@@ -170,6 +183,7 @@ function handle(line) {
       maxPct: Math.floor((max * 1000) / hp) / 10,
       desc: result.desc(),
       koChance,
+      ...extra,
     };
   } catch (e) {
     return { id, ok: false, error: String((e && e.message) || e) };
