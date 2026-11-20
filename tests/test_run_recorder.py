@@ -259,6 +259,18 @@ def test_failed_goal_without_change_drops_save(tmp_path):
     assert "no" not in dropped and "save_dropped" not in events(d2)[-1]["data"]
 
 
+def test_failed_goal_end_keeps_hint_and_menu_facts(tmp_path):
+    """tides-04 e000994: the goal_end of a menu_desync had no hint and no screen read, so the cause was not in the log."""
+    rec, d = make(tmp_path, [st(), st()])
+    facts = {"screen": "party_menu", "entries": ["SUMMARY", "CANCEL", "EDIT STATS"]}
+    rec.around("party_order", {}, lambda: {"status": "interrupted", "reason": "menu_desync", "steps": 7,
+                                           "hint": "open the slot's submenu: ...", "menu": facts})
+    rec.around("walk_to", {}, lambda: {"status": "done", "reason": "reached", "steps": 1, "hint": "x"})
+    ends = [e["data"] for e in events(d) if e["type"] == "goal_end"]
+    assert ends[0]["hint"].startswith("open the slot's submenu") and ends[0]["menu"] == facts
+    assert "hint" not in ends[1] and "menu" not in ends[1]
+
+
 def test_savepolicy_drop_goal_only_goal(tmp_path):
     from pipeline.run.saves import SavePolicy
     sp = SavePolicy(NS(save_state=lambda p: open(p, "wb").write(b"s")), tmp_path)

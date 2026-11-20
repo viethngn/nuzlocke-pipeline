@@ -404,6 +404,7 @@ def party_order(slot_a: int | str, slot_b: int | str, reason: str | None = None)
     if bad:
         return bad
     slot_a, slot_b = vals
+    """[act] Swap two party slots (1-6) from the overworld: start menu, POKéMON, slot A, SWITCH, slot B. Entries are chosen by their on-screen text, every press is checked in RAM, and the party's order is read back after (done/reordered with `from`, `to`, `personalities`). Use it to put the Pokemon you want in slot 1 (the lead) before a boss or a risky route. Refused (rule_blocked, nothing pressed) when the swap would put a Pokemon dead by the rules in slot 1, whatever its HP reads: bury it. Presses B back to the overworld at the end or on any failure; when a press did not reach the expected screen, the result's `menu` says what was read instead (interrupted/menu_desync); failed/not_discovered when the field menus are not discovered for this ROM (nothing pressed). Optional `reason` is recorded as a decision event."""
     args = {"slot_a": slot_a, "slot_b": slot_b, "reason": reason}
     return _noted(_play("party_order", args, lambda: _guard(lambda: _get_ctx()[2].party_order(slot_a, slot_b))), notes)
 

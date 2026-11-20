@@ -103,7 +103,8 @@ class ItemsMixin:
             hint = e.hint + ("" if back else f" (could not close {noun} with B: close it by hand)")
             if held:
                 hint += f" A Pokémon ({held[0]}) may still be in the cursor's hand: check `pc` and the party."
-            return res("failed" if e.reason in ok else "interrupted", e.reason, st, hint)
+            return res("failed" if e.reason in ok else "interrupted", e.reason, st, hint,
+                       **({"menu": e.facts} if e.facts else {}))
         except BRIDGE_ERRORS as e:
             hand = f"; a Pokémon ({held[0]}) may still be in the cursor's hand: check `pc` and the party" if held else ""
             st, hint = d.after_bridge_error(e, d.presses > presses0, self._state, hand)
