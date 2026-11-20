@@ -707,17 +707,36 @@ def test_cap_warning_leaves_the_exp_out_without_growth_data(env):
 
 
 def test_cap_warning_with_a_party_exp_share_gives_this_foes_estimate(env):
-    from pipeline.exec.grind import exp_estimate
-    eng, s = _growth_engine(env), Sink()
+    """Item 106 / A14: Seaglass (gen 9, soft cap halving at the cap). A Mudkip-like Lv 15 at cap 15 vs a wild Lv 8 foe
+    (yield 54): the live run saw 12 exp as a benched holder; the engine cannot tell who was sent in, so it bounds the
+    sent-in case, 24 (was 61). A Lucky Egg raises it 1.5x, a foreign OT id 1.7x more (language not read)."""
+    ext, _ = env
+    sp = _species()
+    sp["1"]["growth_rate"] = "medium_fast"
+    sp["30"]["exp_yield"] = 54
+    (ext / "species.json").write_text(json.dumps(sp))
+    (ext / "items.json").write_text(json.dumps({"470": {"id": 470, "name": "Lucky Egg", "pocket": "Items",
+                                                        "hold_effect_name": "LUCKY_EGG"}}))
+    (ext.parent / "profile.json").write_text(json.dumps({"layout": "expansion", "mechanics": {
+        "gen": 9, "exp_cap": {"kind": "soft", "at_cap_divisor": 2}}}))
+    eng, s = make_engine(env), Sink()
     eng.exp_share_reader = lambda: {"have": True, "on": True, "kind": "party"}
     eng.ledger.battle_kind = "wild"
     capped = mon(1, 1, level=15, nick="Capped")
-    capped.exp = 15 ** 3
-    b = st("battle", party=[capped], enemy=[mon(9, 30, level=4)])
-    w = eng.after("battle_turn", {}, {}, b, b, [], s)["warnings"][0]
-    assert "Exp. Share is on" in w and f"KO-ing this foe is expected to give it up to {exp_estimate(51, 4, 15)} exp" in w
+    capped.exp, capped.held_item, capped.ot_id, capped.friendship = 15 ** 3, 0, 7, 70
+    b = st("battle", party=[capped], enemy=[mon(9, 30, level=8)])
+    b.player_id = 7
+
+    def says():
+        return eng.after("battle_turn", {}, {}, b, b, [], s)["warnings"][0]
+    w = says()
+    assert "Exp. Share is on" in w and "KO-ing this foe is expected to give it up to 24 exp" in w
+    capped.held_item = 470
+    assert "up to 36 exp" in says()                     # (86 * 3/2) scaled to 72, halved at the cap
+    capped.held_item, capped.ot_id = 0, 8
+    assert "up to 40 exp" in says()                     # traded: 86 * 17/10 = 146, scaled to 81, halved
     eng.ledger.battle_kind = "trainer"                  # the estimate is grind's, for a wild foe only
-    assert "KO-ing" not in eng.after("battle_turn", {}, {}, b, b, [], s)["warnings"][0]
+    assert "KO-ing" not in says()
 
 
 def test_cap_warning_is_on_a_catch_result_after_the_battle(env):

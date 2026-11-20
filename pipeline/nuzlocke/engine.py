@@ -59,7 +59,9 @@ class RulesEngine:
         self.species = {int(k): v for k, v in species.items()}
         self.families = self._families()
         self.shed = shedinja_species(self.species)
-        self._exp_candies = candies((_load(self.extracted_dir / "items.json") or {}).values())[1]
+        self._items = {int(k): v for k, v in (_load(self.extracted_dir / "items.json") or {}).items()}
+        self._exp_candies = candies(self._items.values())[1]
+        self._profile = _load(self.extracted_dir.parent / "profile.json") or {}   # the exp estimate's gen and exp_cap
         self._ledger: RunLedger | None = None
         self._tail_due = False         # the ledger was just folded from the log: judge_tail has its last battle to check
         self._whiteout_open = False
@@ -634,7 +636,7 @@ class RulesEngine:
             # wherever exp could be gained: in or around a battle, or a battle that ended in the call (a walk's);
             # a call with no battle in it would only repeat the last warning
             if tool in BATTLE_TOOLS or tool == "grind" or had_battle_end or in_battle(before) or in_battle(after):
-                from pipeline.exec.grind import exp_estimate
+                from pipeline.exec.grind import exp_bonus, exp_estimate, exp_gen
                 from pipeline.state.storage import exp_to_next
 
                 def left(m) -> str:
@@ -656,12 +658,24 @@ class RulesEngine:
                 foe = (getattr(after, "enemy_party", None) or [None])[0] \
                     if share and in_battle(after) and led.battle_kind == "wild" else None
                 fy = (self.species.get(getattr(foe, "species", None)) or {}).get("exp_yield")
+
+                def upto(m) -> int:
+                    """grind's bound; who was sent in is not known here, so as if ``m`` fought."""
+                    try:
+                        bag = self.bag_reader() if self.bag_reader is not None else None
+                    except Exception:  # noqa: BLE001 - unreadable: the Exp. Charm is assumed in it
+                        bag = None
+                    gen = exp_gen(self._profile)
+                    bonus = exp_bonus(m, self.species.get(m.species) or {}, gen=gen, items=self._items,
+                                      player_id=getattr(after, "player_id", None), bag=bag)
+                    return exp_estimate(fy, foe.level, m.level, gen=gen, bonus=bonus, cap=cap,
+                                        exp_cap=(self._profile.get("mechanics") or {}).get("exp_cap"))
                 for m in at_cap:
                     w = f"{self._name(m)} is at the level cap ({cap}): it must not gain a level{left(m)}"
                     if share:
                         w += "; the Exp. Share is on, so it still gains exp from every battle (set_exp_share switches it off)"
                         if fy and isinstance(getattr(foe, "level", None), int):
-                            w += f"; KO-ing this foe is expected to give it up to {exp_estimate(fy, foe.level, m.level)} exp"
+                            w += f"; KO-ing this foe is expected to give it up to {upto(m)} exp"
                     warnings.append(w)
         warnings += [f"{self._name(m)} is dead but shows {m.hp} HP (healed after it fell): it stays dead; bury it"
                      for m in party if m.hp > 0 and led.key(m) in led.dead]

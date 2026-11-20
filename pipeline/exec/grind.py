@@ -12,7 +12,8 @@
 Battles: ``find_encounter("land", purpose="grind")`` on a used area, the best damaging move from the preview, never a
 ball. It switches when the lead is in danger only to a member whose ``switch_ins`` row has no warning and whom the
 foe's strongest hit leaves at 30% HP or more (healthy, no status, damaging PP left), else it runs. Before each attack the
-experience the foe would give is estimated from the species' ``exp_yield`` and the growth-rate table, over every
+experience the foe would give is bounded from the species' ``exp_yield`` and the growth-rate table (exp_estimate, with
+every bonus of exp_bonus: Lucky Egg, trade, Exp. Charm...), over every
 living member (only over the battlers when the Exp. Share is known off): if one would pass the cap, it runs. Without
 an ``exp_yield`` it stops at target - 1. The party order and the Exp. Share are put back at the end (overworld only).
 
@@ -28,6 +29,9 @@ engine's refusal of battles on an unused area, and the underlying result for any
 prompt, an evolution, a loss, a failed use_item or party_order) with nothing answered.
 """
 from __future__ import annotations
+
+from fractions import Fraction
+from math import isqrt
 
 from pipeline import paths
 from pipeline.exec.result import goal_result
@@ -46,12 +50,65 @@ BATTLE_END = ("battle_won", "ran", "foe_fled", "caught")
 RESULT_KEYS = ("status", "goal", "reason", "steps", "state_summary", "hint", "new_events")
 
 
-def exp_estimate(base_yield: int, foe_level: int, my_level: int) -> int:
-    """An upper estimate of the experience a wild foe gives one member: the larger of the Gen 3 formula and the
-    Gen 5+ scaled one (expansion can use either)."""
-    g3 = base_yield * foe_level // 7
-    g5 = int(base_yield * foe_level / 5 * ((2 * foe_level + 10) / (foe_level + my_level + 10)) ** 2.5) + 1
-    return max(g3, g5)
+def exp_gen(profile) -> int | None:
+    """The exp formula's generation: the profile's mechanics gen, 3 for a vanilla layout, None when unknown (both
+    formulas and every expansion bonus are then assumed). ``profile`` is a Profile or its profile.json dict."""
+    get = profile.get if isinstance(profile, dict) else lambda k: getattr(profile, k, None)
+    gen = (get("mechanics") or {}).get("gen")
+    return int(gen) if gen is not None else 3 if get("layout") == "vanilla" else None
+
+
+def exp_bonus(m, sp: dict, *, gen: int | None, items: dict | None, player_id: int | None, bag: dict | None) -> Fraction:
+    """ApplyExperienceMultipliers' factors for party member ``m`` (expansion 1.9.3; Gen 3 has only the first two).
+    ``sp``: its species record, ``items``: the extracted items {id: rec}, ``bag``: read_bag's result. A fact that cannot
+    be read counts as present: this number guards the level cap."""
+    items = items or {}
+    b = Fraction(1)
+    held = getattr(m, "held_item", None)
+    if held is None or held in {int(k) for k, v in items.items() if v.get("hold_effect_name") == "LUCKY_EGG"} \
+            or (held and not items):
+        b *= Fraction(3, 2)                                     # Lucky Egg
+    ot = getattr(m, "ot_id", None)
+    if ot is None or player_id is None or ot != player_id:
+        b *= Fraction(3, 2) if gen == 3 else Fraction(17, 10)   # traded; the foreign-language 1.7 (language not read)
+    if gen == 3:
+        return b
+    if gen is None or gen >= 6:
+        evos = sp.get("evolutions")
+        if evos is None or any(str(e.get("method_name", "LEVEL")).startswith("LEVEL") and e.get("param", 0) <= m.level
+                               for e in evos):
+            b *= Fraction(4915, 4096)                           # B_UNEVOLVED_EXP_MULTIPLIER: past its evolution level
+        if getattr(m, "friendship", None) is None or m.friendship >= 200:
+            b *= Fraction(4915, 4096)                           # affection 4+ hearts (B_AFFECTION_MECHANICS not known off)
+    for rec in (v for v in items.values() if v.get("name") == "Exp. Charm"):
+        rows = (bag or {}).get(rec.get("pocket"))
+        if not isinstance(rows, list) or any(r.get("id") == rec["id"] for r in rows):
+            b *= Fraction(3, 2)                                 # Exp. Charm in the bag
+            break
+    return b
+
+
+def exp_estimate(base_yield: int, foe_level: int, my_level: int, *, gen: int | None = None, shared: bool = False,
+                 bonus: Fraction | float = 1, cap: int | None = None, exp_cap: dict | None = None) -> int:
+    """An upper bound of the exp one KO of a wild foe gives one member (expansion 1.9.3 Cmd_getexp, at GEN_LATEST
+    configs: no trainer x1.5, no split between battlers): yield x foe level / 5 with the Gen 5 level scaling (gen >= 5),
+    or / 7 (gen 3); the larger of both when ``gen`` is None. ``shared``: a member that was never sent in and gains
+    only through the Exp. Share gets half. ``bonus``: exp_bonus(). ``cap``/``exp_cap`` (profile mechanics.exp_cap):
+    a soft cap divides at or over the cap; under it, B_LEVEL_CAP_EXP_UP (not known off) is assumed on."""
+    outs = []
+    for scaled in ((True, False) if gen is None else (gen >= 5,)):
+        exp = base_yield * foe_level // (5 if scaled else 7)
+        if shared:
+            exp = max(exp // 2, 1)
+        exp = int(exp * Fraction(bonus))
+        if scaled:   # sExperienceScalingFactors[i] = floor(i ** 2.5)
+            exp = exp * isqrt((2 * foe_level + 10) ** 5) // isqrt((foe_level + my_level + 10) ** 5) + 1
+        outs.append(exp)
+    exp = max(outs)
+    if cap is not None and gen != 3 and (exp_cap or {}).get("kind") != "none":
+        exp = (exp // int((exp_cap or {}).get("at_cap_divisor") or 1) if my_level >= cap
+               else exp + exp // (16, 8, 4, 2, 1)[min(cap - my_level, 4)])
+    return exp
 
 
 def one_shot(preview, mon) -> bool:
@@ -131,18 +188,28 @@ class GrindMixin(StatusMixin):
         except Exception:  # noqa: BLE001 - not discoverable: the intro text check below still applies
             return False
 
-    def _would_pass(self, listed, foe, cap: int | None) -> tuple[bool | None, int | None]:
-        """(any listed member would pass ``cap`` on this foe's KO, highest projected level); None when exp is unknown."""
+    def _would_pass(self, listed, foe, cap: int | None, shared=frozenset(), player_id: int | None = None
+                    ) -> tuple[bool | None, int | None]:
+        """(any listed member would pass ``cap`` on this foe's KO, highest projected level); None when exp is unknown.
+        ``shared``: mon keys never sent in (they gain only through the Exp. Share); ``player_id``: the state's."""
         sp = self._species()
         fr = sp.get(str(getattr(foe, "species", None))) or {}
         if "exp_yield" not in fr:
             return None, None
+        mech = getattr(self.profile, "mechanics", None) or {}
+        gen, items = exp_gen(self.profile), self._item_table()
+        try:
+            bag = self._read_bag()
+        except Exception:  # noqa: BLE001 - unreadable: the Exp. Charm is assumed in it
+            bag = None
         top = 0
         for m in listed:
             rate = (sp.get(str(m.species)) or {}).get("growth_rate")
             if rate is None:
                 return None, None
-            gain = exp_estimate(fr["exp_yield"], foe.level, m.level)
+            bonus = exp_bonus(m, sp.get(str(m.species)) or {}, gen=gen, items=items, player_id=player_id, bag=bag)
+            gain = exp_estimate(fr["exp_yield"], foe.level, m.level, gen=gen, shared=self._mon_key(m) in shared,
+                                bonus=bonus, cap=cap, exp_cap=mech.get("exp_cap"))
             top = max(top, level_from_exp(m.exp + gain, rate)) if hasattr(m, "exp") else max(top, m.level)
         return (cap is not None and top > cap), top
 
@@ -476,7 +543,9 @@ class GrindMixin(StatusMixin):
             living = [m for m in st.party if hasattr(m, "level") and hasattr(m, "hp") and m.hp > 0 and not getattr(m, "is_egg", False)]
             # every living member can gain EXP (a switch changes who fights, a party Exp. Share feeds all): project over
             # all of them each turn, or only over this battle's battlers when the Exp. Share is known off
-            over, top = self._would_pass([m for m in living if not share_off or self._mon_key(m) in seen], foe, cap)
+            pid = getattr(st, "player_id", None)
+            over, top = self._would_pass([m for m in living if not share_off or self._mon_key(m) in seen], foe, cap,
+                                         {self._mon_key(m) for m in living} - seen, pid)
             if over is not False:
                 if over is None:
                     return self._run_away(state, "done", "cap_unknown", "cannot project the level cap (exp_yield/growth_rate missing)")
@@ -487,7 +556,7 @@ class GrindMixin(StatusMixin):
                         # a statused member only with allow_status, and never one that cannot act
                         and (not (b := status_name(m)) or state.get("allow_status") and b not in CANNOT_ACT)
                         and (pp := self._damaging_pp(m)) != [] and (pp is None or any(pp))
-                        and (not share_off or self._would_pass([m], foe, cap)[0] is False))
+                        and (not share_off or self._would_pass([m], foe, cap, player_id=pid)[0] is False))
 
             def switch_to(pv) -> int | None:
                 """The strongest member to switch in: its switch_ins row has no warning and the foe's strongest
