@@ -36,9 +36,9 @@ BRIDGE_ERRORS = (BridgeError, BridgeTimeout, OSError)
 
 
 class MenuError(Exception):
-    def __init__(self, reason: str, hint: str, screen: str | None = None):
+    def __init__(self, reason: str, hint: str, screen: str | None = None, facts: dict | None = None):
         super().__init__(f"{reason}: {hint}")
-        self.reason, self.hint, self.screen = reason, hint, screen
+        self.reason, self.hint, self.screen, self.facts = reason, hint, screen, facts
 
 
 @dataclass
@@ -140,6 +140,26 @@ class MenuDriver:
             return "field_bag" if fb is not None and sn.bag_callback == fb else "bag"
         return "other"
 
+    def facts(self) -> dict:
+        """What screen() read, raw, for a failure's result and the event log: its verdict, callback2, the field lock,
+        the sMenu bytes, its window, and the open list's decoded entries (action ids when they do not decode)."""
+        sn = self._snap()
+        out = {"screen": self.screen(), "cb2": hex(sn.cb2), "lock": sn.lock, "sMenu": sn.menu,
+               "window_open": sn.window_open, "window_height": sn.window_height}
+        kind = {self.p.mode_signatures.get("overworld"): "start",
+                self.p.mode_signatures.get("party_menu"): "party_submenu"}.get(sn.cb2)
+        if kind and sn.window_open:
+            n = sn.menu["max"] - sn.menu["min"] + 1
+            arr = "sStartMenuActions" if kind == "start" else "sPartySubmenuActions"
+            try:
+                try:
+                    out["entries"] = self.entries(kind, n)
+                except MenuError:
+                    out["ids"] = list(self.c.read(self._addr(arr), n)) if 1 <= n <= 12 else []
+            except KeyError:        # a profile without the field-menu symbols or tables: the rest still stands
+                pass
+        return out
+
     def _lists_as(self, sn: Snap, kind: str, need: tuple[str, ...], last: bool = False) -> bool:
         try:
             texts = self.entries(kind, sn.menu["max"] - sn.menu["min"] + 1)
@@ -167,8 +187,11 @@ class MenuDriver:
             self.tap(key)
             if self.wait(pred):
                 return
-        raise MenuError("menu_desync", f"{what}: pressed {key} {2 if retry else 1}x and the expected state never showed",
-                        self.screen())
+        f = self.facts()
+        seen = f"read {f['screen']} (sMenu {f['sMenu']}, window open={f['window_open']} height={f['window_height']}" + (
+            f", entries {f['entries']})" if "entries" in f else f", ids {f['ids']})" if "ids" in f else ")")
+        raise MenuError("menu_desync", f"{what}: pressed {key} {2 if retry else 1}x and the expected state never showed; "
+                        f"{seen}", f["screen"], f)
 
     def move_cursor(self, sym: str | int, target: int, what: str) -> None:
         """Down/Up until the u8 at ``sym`` (a symbol or an address) is ``target``; every press must change it (retry once)."""

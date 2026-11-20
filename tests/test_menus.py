@@ -324,6 +324,27 @@ def test_returns_to_overworld_after_a_mid_menu_failure():
     assert a_presses(g) == ["start", "party"]
 
 
+def test_unrecognised_submenu_reports_what_was_read_and_presses_nothing_on_it():
+    """tides-04 e000994 (Rustboro Pokémon Center, item 95): the start cursor sat on BAG (grind's Exp. Share toggle),
+    A on slot 1 opened a submenu that screen() read as party_menu; 7 presses: Start, Up, A, A, then B x3 (submenu,
+    party, start menu), so a menu did open. The result must say what was read, and log it."""
+    g = Game(held=(0, 0, 0))
+    g.on_over = lambda k: setattr(g, "screen", "start") or setattr(g, "cur", 2) if k == "Start" else None
+    g.on_party_orig = g.on_party
+
+    def party(k, g=g):
+        g.on_party_orig(k)
+        if g.screen == "sub":
+            g.sub_ids = [0, 1, 2, 3, 6, 5]          # a list the classifier does not take (CANCEL not last)
+    g.on_party = party
+    r = make_exec(g).party_order(1, 3)
+    assert r["status"] == "interrupted" and r["reason"] == "menu_desync" and r["steps"] == 7
+    assert [k for k, s in g.log] == ["Start", "Up", "A", "A", "B", "B", "B"] and g.screen == "over" and g.bad == []
+    assert r["menu"]["screen"] == "party_menu"
+    assert r["menu"]["entries"] == ["SUMMARY", "SWITCH", "FOLLOWER", "ITEM", "CANCEL", "TAKE"]
+    assert "read party_menu" in r["hint"] and "TAKE" in r["hint"]
+
+
 def test_not_discovered_presses_nothing():
     g = Game(held=(0, 0))
     ex = make_exec(g)
