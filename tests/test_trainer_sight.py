@@ -1,4 +1,5 @@
 """walk_to and trainer sight lines (tides-03: a hurt party walked into two trainers on Route 102)."""
+from pipeline.exec.executor import LAND_WAIT
 from pipeline.exec.navigator import TRAINER_FLAGS_START, sight_tiles
 from pipeline.state.reader import Obj
 from pipeline.world.mapdata import ObjectEvent
@@ -62,7 +63,7 @@ def test_trainer_ahead_on_grass_waits_for_a_battle_the_last_step_started():
 
 def test_trainer_ahead_off_grass_adds_no_wait():
     sim, ex = setup(corridor(), trainer(4, 1))
-    assert ex.walk_to(7, 2)["reason"] == "trainer_ahead" and sim.advances == 0
+    assert ex.walk_to(7, 2)["reason"] == "trainer_ahead" and sim.advances == LAND_WAIT * len(sim.presses)
 
 
 def test_fight_trainers_walks_on():

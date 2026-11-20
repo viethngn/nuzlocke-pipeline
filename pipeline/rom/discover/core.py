@@ -157,7 +157,7 @@ M1_STEPS = ("position", "saveblock", "location", "saveblock2", "party", "battle"
 ALL_STEPS = M1_STEPS + ("map", "objects", "dialogue", "bag", "storage", "field_menus")
 # Run only through ``--only``; never part of a default full run.
 EXTRA_STEPS = ("battle_ram", "battle_bag", "battle_doubles", "trainer", "learn_move", "conditions", "flags", "pc_storage", "naming_screen", "mart",
-               "battle_text_wait", "egg_hatch")
+               "battle_text_wait", "egg_hatch", "run_state")
 PENDING_M2 = ["gObjectEvents", "gMapHeader", "gBackupMapLayout"]
 PENDING_NOTES = {
     "gBattleTypeFlags": "pending \u2014 discover during first trainer battle "

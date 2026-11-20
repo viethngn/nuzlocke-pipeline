@@ -25,11 +25,16 @@ ARROW_TO_KEY = {"north": "up", "south": "down", "east": "right", "west": "left"}
 CHUNK = 10
 MAP_SETTLE_FRAMES = 180
 LOCK_WAIT_FRAMES = 60
-# A press is 18 frames; a ledge hop (32) or a turn then a step (8 + 16) can still be landing when it returns.
+# A ledge hop (32 frames) can still be landing when a press has landed a walk step.
 STEP_SETTLE_FRAMES = 20
-# Running (profile mechanics.run): a run step is 8 frames, so a hold under 8 starts at most one step, never two tiles.
-RUN_HOLD, RUN_RELEASE = 6, 3
-RUN_KINDS = ("hold_b", "auto_run_toggle")
+# One press per tile, held less than a run step (8 frames) and a turn in place (8): a press starts at most one step or
+# one turn whatever the run state (auto-run on or off, B held or not), so every per-tile check before it stays exact.
+STEP_HOLD, STEP_RELEASE = 6, 3
+# Without the avatar's tile-transition byte: wait after a press until a walk-speed step (16 frames) begun in it has landed.
+LAND_WAIT = 8
+LAND_POLL = 2
+RUN_FRAMES_MAX = 12        # a step landed this soon after its press began ran (8-frame step); a walked one takes 16
+RUN_KINDS = ("hold_b", "auto_run_toggle")   # profile mechanics.run.kind: a fact about the ROM, never an on/off
 ENCOUNTER_TILES = LAND_ENCOUNTER | WATER_ENCOUNTER
 MAX_REPLANS = 3
 HATCH_STOP_HINT = ("an Egg is hatching (\"Oh?\"): nothing more was pressed. Call advance_dialog: it pages \"Oh?\" and waits, "
@@ -90,6 +95,9 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         self.run_ledger = None        # () -> the run's RunLedger, wired by the MCP server (handed to the battle actor)
         self.catch_refusal = None     # () -> the rules' refusal of a catch now, wired by the MCP server (likewise)
         self.catch_cap = None         # (battler personality) -> RulesEngine.catch_cap_note, wired by the MCP server (likewise)
+        self.hold_run = False         # hold_b ROMs: the player's set_running choice, honoured by every walked step
+        self.run_seen = None          # {"on", "source"}: the run state seen on the last timed step (no RAM address)
+        self._step_frames = None      # frames from the last walking press to its landing (None: not timed)
 
     # -- battle goals (pipeline.battle.actor) ---------------------------------------------------
     @property
@@ -142,19 +150,121 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
     def _state(self) -> GameState:
         return self._read(self.client, self.profile)
 
-    def _run(self) -> dict | None:
-        """The profile's `mechanics.run` when it turns running on (kind hold_b or auto_run_toggle), else None.
-        Unset (the default) keeps the one-tile walking press. The executor never toggles auto-run itself."""
-        run = (getattr(self.profile, "mechanics", None) or {}).get("run") or {}
-        return run if run.get("kind") in RUN_KINDS else None
+    def _run_facts(self) -> dict:
+        """Profile `mechanics.run`: {kind: hold_b | auto_run_toggle | none, key}, what running this ROM has."""
+        return (getattr(self.profile, "mechanics", None) or {}).get("run") or {}
 
     def _press(self, direction: str) -> None:
-        run = self._run()
-        if run is None:
-            self.client.press([KeyPress(keys=(direction.capitalize(),), hold=16, release=2)])
+        """One walking press, then wait for what it began to land (`_land`)."""
+        keys = (direction.capitalize(),)
+        run = self._run_facts()
+        if self.hold_run and run.get("kind") == "hold_b":
+            keys += (run.get("key") or "B",)
+        self.client.press([KeyPress(keys=keys, hold=STEP_HOLD, release=STEP_RELEASE)])
+        self._step_frames = self._land()
+
+    def _land(self) -> int | None:
+        """Wait until the step a press began has landed, so the next press is not lost in it. With
+        layouts.PlayerAvatar.tile_transition_off (`nuz discover --only run_state`): poll it to 0 and return the frames
+        from the press start (the step's timing); otherwise a fixed wait and None."""
+        sym = (getattr(self.profile, "symbols", None) or {}).get("gPlayerAvatar")
+        off = ((getattr(self.profile, "layouts", None) or {}).get("PlayerAvatar") or {}).get("tile_transition_off")
+        if sym is None or off is None:
+            self.client.advance(LAND_WAIT)
+            return None
+        frames, end = STEP_HOLD + STEP_RELEASE, STEP_HOLD + STEP_RELEASE + LAND_WAIT + 2 * LAND_POLL
+        while frames < end and self.client.read(sym.addr + off, 1)[0]:
+            self.client.advance(LAND_POLL)
+            frames += LAND_POLL
+        return frames
+
+    def _observe_step(self, s: GameState) -> None:
+        """A one-tile step on foot was timed: note whether it ran, for running() when RAM has no run state."""
+        f = self._step_frames
+        if f is None:
             return
-        extra = (run.get("key", "B"),) if run["kind"] == "hold_b" else ()
-        self.client.press([KeyPress(keys=(direction.capitalize(), *extra), hold=RUN_HOLD, release=RUN_RELEASE)])
+        ran = f <= RUN_FRAMES_MAX
+        self.run_seen = {"on": ran, "source": (
+            f"the last walked step, to ({s.x},{s.y}) on map {s.map_group}.{s.map_num}, landed {f} frames after its "
+            "press: " + ("it ran" if ran else "it walked (running off, or not allowed on that tile or map)"))}
+
+    def running(self) -> dict:
+        """{available, kind, key, on, source}, read-only. kind from profile mechanics.run (a ROM fact): hold_b (on is
+        the set_running choice), auto_run_toggle (on from RAM when discovered, else from the last timed step), none;
+        unknown when the profile does not say. on is None when it cannot be known and `source` says why."""
+        m = self._run_facts()
+        kind = m.get("kind")
+        if kind == "none":
+            return {"available": False, "kind": "none", "key": None, "on": False, "source": "this ROM has no running"}
+        if kind not in RUN_KINDS:
+            return {"available": None, "kind": "unknown", "key": None, "on": None,
+                    "source": "profile has no mechanics.run {kind: hold_b | auto_run_toggle | none, key}"}
+        key = m.get("key") or ("B" if kind == "hold_b" else "R")
+        out = {"available": True, "kind": kind, "key": key}
+        if kind == "hold_b":
+            return {**out, "on": self.hold_run,
+                    "source": f"your set_running choice: the walk tools hold {key} on each step while on"}
+        sym, lay = self.profile.symbols.get("autoRun"), self.profile.layouts.get("AutoRun")
+        if sym is not None and lay:
+            v = self.client.read(sym.addr, 1)[0]
+            return {**out, "on": (v & lay["mask"]) == lay["on"],
+                    "source": f"RAM {sym.addr:#x} & {lay['mask']:#x} (nuz discover --only run_state)"}
+        if self.run_seen is not None:
+            return {**out, **self.run_seen}
+        return {**out, "on": None, "source": "unknown: no RAM address for it (`nuz discover --only run_state`, test runs "
+                                             f"only) and no walked step timed since the server started or {key} "
+                                             "was pressed"}
+
+    def set_running(self, on: bool) -> dict:
+        """hold_b: remember the choice (nothing pressed). auto_run_toggle: tap the key once when the state is known
+        and differs, then read it back from RAM, or (state known only from a step's timing) expect it until the next
+        walked step confirms it."""
+        on = bool(on)
+        goal = {"type": "set_running", "on": on}
+        s, info = self._state(), self.running()
+
+        def res(status, reason, st, hint=None, steps=0, **kw):
+            return {**goal_result(status, goal, reason, steps, st, hint), "running": info, **kw}
+
+        if info["kind"] == "none":
+            return res("failed", "no_running", s, "this ROM has no running (nothing pressed)")
+        if info["kind"] == "unknown":
+            return res("failed", "unknown_kind", s, info["source"] + " (nothing pressed)")
+        if info["kind"] == "hold_b":
+            self.hold_run = on
+            info = self.running()
+            return res("done", "set", s)
+        if info["on"] is on:
+            return res("done", "already", s)
+        if info["on"] is None:
+            return res("failed", "state_unknown", s, f"{info['source']}; pressing {info['key']} blind could turn it the "
+                                                     "wrong way (nothing pressed). Walk one tile first: its timing "
+                                                     "shows the state")
+        if s.mode != "overworld":
+            status, reason, s, hint = self._not_walkable(s)
+            return res(status, reason, s, hint)
+        ram = info["source"].startswith("RAM")
+        key = info["key"]
+        self.client.press([KeyPress(keys=(key,), hold=2, release=8)])
+        after = self._state()
+        if ram:
+            info = self.running()
+            if info["on"] is not on:
+                return res("failed", "unverified", after, f"pressed {key} once but RAM still reads on={info['on']}",
+                           steps=1)
+            return res("done", "toggled", after, steps=1, verified_by="ram")
+        self.run_seen = {"on": on, "source": f"expected: {key} pressed to turn it {'on' if on else 'off'} (the last "
+                                             "timed step showed the other way); the next walked step confirms it"}
+        info = self.running()
+        return res("done", "pressed", after, "not read back: the next walked step's timing confirms it", steps=1,
+                   verified_by=None)
+
+    def keys_pressed(self, keys) -> None:
+        """press_buttons pressed `keys`: the auto-run key pressed outside set_running makes a timed state stale."""
+        m = self._run_facts()
+        key = (m.get("key") or "R").upper()
+        if m.get("kind") == "auto_run_toggle" and any(str(k).upper() == key for k in keys):
+            self.run_seen = None
 
     def _await(self, prev_map: tuple[int, int]) -> GameState:
         """Read state after a press, advancing until a map change / script lock has settled."""
@@ -208,9 +318,6 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         Only on an encounter tile: wait out the rest of the step, then a battle intro if the field locked."""
         world = self.world_cache.get(self.client, self.profile, self.rom, st)
         if not (world.in_bounds(st.x, st.y) and world.behavior(st.x, st.y) in ENCOUNTER_TILES):
-            if self._run():                    # a walk-speed step (16 frames) outlasts a short run press: let it land
-                self.client.advance(CHUNK)
-                return self._state()
             return st
         waited = 0
         while st.mode == "overworld" and waited < STEP_SETTLE_FRAMES:
@@ -460,7 +567,14 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             while i < len(path):
                 if steps >= max_steps:
                     return res("interrupted", "step_budget", s)
-                nxt = positions[i + 1]
+                # A press moves one planned step (a ledge hop is one); a current then carries a surfer on by itself, so
+                # every tile it can carry him to is checked before the press.
+                last = i + 1
+                while last < len(path) and world.in_bounds(*positions[last]) \
+                        and B.current_dir(world.behavior(*positions[last])):
+                    last += 1
+                chain = positions[i + 1:last + 1]
+                nxt = next((p for p in chain if p in walls or (not fight_trainers and p in sight)), chain[0])
                 if nxt in walls or (not fight_trainers and nxt in sight):
                     ws = [w for w in watchers if nxt in w["tiles"]]
                     who = " and ".join(f"{w['trainer']}" + (f" ({', '.join(w['team'])})" if w.get("team") else "")
@@ -486,7 +600,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                     if dbl:
                         out["double"] = True
                     return out
-                if at_risk and positions[i + 1] in tall:
+                if at_risk and any(p in tall for p in chain):
                     return res("interrupted", "encounter_at_risk", s, at_risk)
                 prev = s
                 d = path[i]
@@ -496,8 +610,15 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 if r is not None:
                     return r
                 here = (s.x, s.y)
-                ahead = next((j for j in range(i + 1, len(positions)) if positions[j] == here), None)
+                ahead = next((j for j in range(i + 1, last + 1) if positions[j] == here), None)
+                if ahead is None and here in positions[last + 1:]:
+                    # never on a planned press: those tiles were crossed unchecked for trainer sight and encounters
+                    return res("interrupted", "overshot", s,
+                               f"one press moved you from {(prev.x, prev.y)} to {here}, past {positions[i + 1]}: the "
+                               "tiles in between were not checked before; look, then call again to go on")
                 if ahead is not None:
+                    if ahead == i + 1 and not swim and abs(here[0] - prev.x) + abs(here[1] - prev.y) == 1:
+                        self._observe_step(s)
                     i = ahead
                     replans = 0
                     retried.clear()
@@ -506,8 +627,9 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                     continue
                 if here == positions[i]:
                     key = (here, d)
-                    # run presses are shorter than a walk-speed step: one made while the last step was landing is lost
-                    if (s.facing != prev.facing or self._run()) and key not in retried:
+                    # once: a tap facing another way only turns (then the next press moves), and a press made while a
+                    # step was still landing (a 32-frame ledge hop outlasts the landing wait) is lost
+                    if key not in retried:
                         retried.add(key)
                         continue
                     blocked.add((here, d))

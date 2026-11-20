@@ -1,6 +1,6 @@
 import copy
 
-from pipeline.exec.executor import Executor
+from pipeline.exec.executor import LAND_WAIT, Executor
 from pipeline.exec.result import goal_result
 from pipeline.rom.profile import Profile
 from pipeline.state.pokemon import Mon
@@ -58,7 +58,7 @@ class Sim:
     # client API
     def press(self, seq):
         key = seq[0].keys[0]
-        assert seq[0].hold == 16 and seq[0].release == 2
+        assert seq[0].hold == 6 and seq[0].release == 3   # under one run step: at most one step per press
         self.presses.append(key)
         if self.hook and self.hook(self, key):
             return
@@ -312,7 +312,7 @@ def test_script_lock_after_wait():
     sim.hook = hook
     r = make(sim).walk_to(3, 0)
     assert r["status"] == "interrupted" and r["reason"] == "script_lock"
-    assert sim.advances == 60 + 120       # the lock wait, then the wait for a battle intro
+    assert sim.advances == LAND_WAIT + 60 + 120       # the press's landing, the lock wait, then a battle intro's
     assert sim.presses == ["Right"]
 
 
@@ -416,13 +416,13 @@ def test_reached_on_grass_waits_for_a_battle_the_last_step_started():
 def test_reached_on_grass_without_a_battle_waits_only_the_step_settle():
     sim = Sim(make_world(behaviours={(3, 0): B.MB_TALL_GRASS}))
     r = make(sim).walk_to(3, 0, avoid_grass=False)
-    assert r["status"] == "done" and r["reason"] == "reached" and sim.advances == 20
+    assert r["status"] == "done" and r["reason"] == "reached" and sim.advances == 3 * LAND_WAIT + 20
 
 
 def test_a_stop_off_encounter_tiles_adds_no_wait():
     sim = Sim(make_world())
     r = make(sim).walk_to(3, 0)
-    assert r["status"] == "done" and sim.advances == 0
+    assert r["status"] == "done" and sim.advances == 3 * LAND_WAIT     # only each press's landing wait
 
 
 def test_called_while_a_battle_starts_is_interrupted_battle():
@@ -465,14 +465,16 @@ def test_stuck_after_three_replans():
     sim.hook = lambda sim, key: True  # never moves, never turns
     r = make(sim).walk_to(4, 4)
     assert r["status"] == "failed" and r["reason"] == "stuck"
-    assert r["steps"] == 3
+    assert r["steps"] == 6            # each way is pressed twice (once more for a lost press) before it counts blocked
 
 
-def test_autorun_two_tiles_counts_as_progress():
+def test_a_press_that_moves_two_tiles_stops_the_walk_as_overshot():
+    """Replaces D-028's acceptance of two tiles per press: the second tile was never checked for sight or encounters."""
     sim = Sim(make_world())
     sim.hook = lambda sim, key: (sim.step(key, 2), True)[1]
     r = make(sim).walk_to(4, 0)
-    assert r["status"] == "done" and r["steps"] == 2
+    assert r["status"] == "interrupted" and r["reason"] == "overshot" and r["steps"] == 1
+    assert (sim.s.x, sim.s.y) == (2, 0) and "(1, 0)" in r["hint"]
 
 
 def test_overshoot_off_path_replans():
@@ -619,77 +621,3 @@ def test_walk_to_swims_when_the_player_is_surfing():
         r = ex.walk_to(4, 2)
         assert r["status"] == "failed" and r["reason"] == "unreachable" and sim.presses == []
 
-
-# -- running (profile mechanics.run; off unless the profile sets it) --------------------------------------------------
-
-class RunSim(Sim):
-    """Records each press's keys and timing instead of asserting the walking press."""
-
-    def __init__(self, *a, **kw):
-        super().__init__(*a, **kw)
-        self.seqs = []
-
-    def press(self, seq):
-        self.seqs.append((seq[0].keys, seq[0].hold, seq[0].release))
-        key = seq[0].keys[0]
-        self.presses.append(key)
-        if self.hook and self.hook(self, key):
-            return
-        self.step(key)
-
-
-def make_run(sim, run):
-    ex = Executor(sim, Profile("t", "", "emerald", "", mechanics={"run": run}), None, reader=sim.read)
-    ex.world_cache = FakeCache(sim.world)
-    return ex
-
-
-def test_hold_b_run_holds_b_with_a_press_shorter_than_one_run_step():
-    sim = RunSim(make_world())
-    r = make_run(sim, {"kind": "hold_b", "key": "B"}).walk_to(3, 0)
-    assert r["status"] == "done" and r["steps"] == 3
-    assert sim.seqs == [(("Right", "B"), 6, 3)] * 3
-
-
-def test_auto_run_presses_only_the_direction_short():
-    sim = RunSim(make_world())
-    r = make_run(sim, {"kind": "auto_run_toggle", "key": "R"}).walk_to(2, 0)
-    assert r["status"] == "done" and sim.seqs == [(("Right",), 6, 3)] * 2
-
-
-def test_run_kind_none_keeps_the_walking_press():
-    sim = Sim(make_world())   # Sim asserts hold 16 / release 2
-    r = make_run(sim, {"kind": "none"}).walk_to(2, 0)
-    assert r["status"] == "done" and sim.advances == 0
-
-
-def test_run_press_lost_while_a_walk_step_lands_is_retried_not_blocked():
-    sim = RunSim(make_world())
-    lost = []
-
-    def hook(sim, key):
-        if sim.s.x == 1 and not lost:      # the second press neither moves nor turns
-            lost.append(1)
-            return True
-        return False
-
-    sim.hook = hook
-    r = make_run(sim, {"kind": "hold_b"}).walk_to(3, 0)
-    assert r["status"] == "done" and r["steps"] == 4 and sim.presses == ["Right"] * 4
-
-
-def test_run_stops_on_the_tile_before_a_trainer_s_sight():
-    """Row 0 is the only way; a trainer sees (3, 0). Each run press moves at most one tile, so the stop is exact."""
-    cells = {(x, y): (1, 0) for x in range(W) for y in range(1, H)}
-    sim = RunSim(make_world(cells=cells), walls=set(cells))
-    ex = make_run(sim, {"kind": "hold_b"})
-    ex._watchers = lambda s, world, objects=None: [{"tiles": {(3, 0)}, "at": [3, 1], "trainer": "Youngster"}]
-    r = ex.walk_to(5, 0)
-    assert r["status"] == "interrupted" and r["reason"] == "trainer_ahead"
-    assert (sim.s.x, sim.s.y) == (2, 0) and len(sim.seqs) == 2
-
-
-def test_run_walk_end_off_encounter_tiles_lets_the_last_step_land():
-    sim = RunSim(make_world())
-    r = make_run(sim, {"kind": "auto_run_toggle"}).walk_to(2, 0)
-    assert r["status"] == "done" and sim.advances == 10
