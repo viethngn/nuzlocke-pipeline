@@ -2000,3 +2000,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** nothing presses buttons on a real run outside the tools, which log and check every press.
 - **Cost if wrong / revisit when:** not tried against the live real run on purpose (if the gate failed, the step would press keys in it); covered by tests with a fake client. One existing test read this machine's live session file and failed once tides-04 was active: its fixture now points the session at a temp file. The operator must still not pass a foreign state to `nuz recover`.
 - **Refs:** pipeline/rom/discover/core.py, pipeline/dev.py, tests/test_discover_gate.py, tests/test_rom_audit_fixes.py
+
+### D-170 · 2026-11-21 · tides-04 plays on to Dewford with the stretch-5 faults open
+- **By:** user ("Play on")
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** the real run continues (Mr. Briney, Dewford, Brawly's area) before items 113 to 121 are fixed. The player is told the run-specific facts it needs to stay safe: the preview understates moves that grow each turn (Rollout, Fury Cutter, Ice Ball, Echoed Voice), and boxes count from 0.
+- **Why:** the user's choice; the faults are noted and none blocks play.
+- **Cost if wrong / revisit when:** a growing move can deal more than the preview shows (item 114); each evolution adds log gaps and puts the cast out of step (115, 121) until fixed.
+- **Refs:** docs/live-run-notes.md (stretch 5)
