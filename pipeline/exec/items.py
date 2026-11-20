@@ -61,7 +61,7 @@ class ItemsMixin:
     def _find_item(self, name: str) -> tuple[dict | None, list[str]]:
         items = self._item_table()
         by = {v["name"].lower(): v for v in items.values() if v.get("name")}
-        rec = by.get((name or "").strip().lower())
+        rec = by.get((name or "").lower())      # exact, as the rules engine and RomTables.item_id match: a padded name fails closed
         return rec, ([] if rec else difflib.get_close_matches((name or "").lower(), list(by), n=3))
 
     def _read_bag(self):
