@@ -3,7 +3,7 @@ from types import SimpleNamespace as NS
 import pytest
 
 from pipeline.battle.mechanics import rules_for
-from pipeline.battle.preview import (battle_preview, calc_stats, evolution_packet, infer_evs,
+from pipeline.battle.preview import (STAT_KEYS, battle_preview, calc_stats, evolution_packet, infer_evs,
                                      move_learn_packet, to_calc_move, to_calc_pokemon, type_chart_patch)
 from pipeline.battle.state import BattleMon, BattleState
 from pipeline.calc.service import CalcService
@@ -393,12 +393,31 @@ def test_foe_stats_note_and_ev_inference():
     foe_spec = next(c[0] for c in calc.calls if c[0]["species"] == "Combusken")
     assert calc_stats(base, 20, ivs, foe_spec["evs"], "Hardy")["atk"] == ram["atk"]
     assert 0 < foe_spec["evs"]["atk"] <= 252
-    # unsolvable stat: EVs stay 0, note says so
+    # one unsolvable stat keeps the solved Attack; one above what 252 EVs give takes 252, the safe side
     foe.stats["spe"] += 50
     calc = FakeCalc()
     p = battle_preview(state(me, foe), T, calc)
-    assert "no EV solves spe" in p["stats_note"]
-    assert next(c[0] for c in calc.calls if c[0]["species"] == "Combusken")["evs"]["atk"] == 0
+    assert "no EV solves spe" in p["stats_note"] and "assumed EV 252" in p["stats_note"]
+    evs = next(c[0] for c in calc.calls if c[0]["species"] == "Combusken")["evs"]
+    assert calc_stats(base, 20, ivs, evs, "Hardy")["atk"] == ram["atk"]
+    assert evs["spe"] == 252
+
+
+def test_unsolvable_foe_stat_takes_the_higher_side():
+    base = SPECIES[2].base
+    ivs = {k: 31 for k in STAT_KEYS}
+    zero = dict.fromkeys(STAT_KEYS, 0)
+    stat = lambda k, ev: calc_stats(base, 20, ivs, {**zero, k: ev}, "Hardy")[k]  # noqa: E731
+    # an EV step never adds 2 points below level 100, so a stat fails to solve only past either end:
+    # Defense below EV 0's keeps EV 0 (higher: our damage not overstated), Sp. Atk above 252's takes 252
+    stats = {k: stat(k, 0) for k in ("atk", "def", "spe", "spa", "spd")}
+    stats["def"] -= 3
+    stats["spa"] = stat("spa", 252) + 5
+    stats["atk"] = stat("atk", 100)
+    foe = NS(species_id=2, level=20, ivs=ivs, nature="Hardy", max_hp=stat("hp", 0), stats=stats)
+    evs, note = infer_evs(foe, NS(species=lambda i: NS(base=base)))
+    assert evs["def"] == 0 and evs["spa"] == 252 and stat("atk", evs["atk"]) == stats["atk"]
+    assert "no EV solves def" in note and "spa (RAM" in note
 
 
 def test_on_evolution_labelled_not_level_zero():
@@ -551,6 +570,9 @@ def test_return_real_calc_range():
     MOVES[14] = Move(14, "Return", NORMAL, PHYS, 1, 100, 20, effect_name="EFFECT_RETURN")
     me, foe = bmon(3, moves=(14, 1), ability=""), bmon(3, moves=(14,), ability="")
     me.friendship = 255
+    for m in (me, foe):  # RAM stats = EV 0 stats, so no EVs are inferred and both sides mirror
+        st = calc_stats(SPECIES[3].base, 20, m.ivs, {}, "Hardy")
+        m.max_hp, m.hp, m.stats = st["hp"], st["hp"], {k: v for k, v in st.items() if k != "hp"}
     svc = CalcService()
     try:
         p = battle_preview(state(me, foe), T, svc)

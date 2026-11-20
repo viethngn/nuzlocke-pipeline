@@ -76,7 +76,8 @@ def _stat_diffs(mon, spec_ivs, evs, tables, nature) -> dict:
 
 def infer_evs(mon, tables) -> tuple[dict | None, str | None]:
     """Foe EVs are not in RAM. With EVs 0 the calc stats may differ from the RAM stats; solve each
-    stat's smallest EV (steps of 4, 0-252) that reproduces it. Returns (evs or None, note)."""
+    stat's smallest EV (steps of 4, 0-252) that reproduces it. A stat no EV reproduces takes the smallest
+    EV whose stat is at least the RAM one (252 when none is); solved stats keep theirs. Returns (evs, note)."""
     ivs = mon.ivs or {k: 31 for k in STAT_KEYS}
     zero = {k: 0 for k in STAT_KEYS}
     diff = _stat_diffs(mon, ivs, zero, tables, mon.nature)
@@ -86,18 +87,19 @@ def infer_evs(mon, tables) -> tuple[dict | None, str | None]:
     ram = {**mon.stats, "hp": mon.max_hp}
     solved, bad = dict(zero), []
     for k in diff:
-        for ev in range(0, 253, 4):
-            if calc_stats(base, mon.level, ivs, {**zero, k: ev}, mon.nature)[k] == ram[k]:
-                solved[k] = ev
-                break
-        else:
-            bad.append(k)
+        stat = lambda ev: calc_stats(base, mon.level, ivs, {**zero, k: ev}, mon.nature)[k]  # noqa: E731
+        # higher is the safe side for every stat: foe atk/spa never understate its damage to us,
+        # def/spd/hp never overstate ours to it, spe never wrongly puts us first
+        solved[k] = next((ev for ev in range(0, 253, 4) if stat(ev) >= ram[k]), 252)
+        if stat(solved[k]) != ram[k]:
+            bad.append(f"{k} (RAM {ram[k]}, assumed EV {solved[k]} = {stat(solved[k])})")
     txt = ", ".join(f"{k} {c} vs {r}" for k, (c, r) in diff.items())
-    if bad:
-        return None, (f"foe stats differ from RAM (EVs?): {txt}; no EV solves {', '.join(bad)}, "
-                      "EVs left 0")
     inferred = ", ".join(f"{k} {solved[k]}" for k in diff)
-    return solved, f"foe stats differ from RAM at EV 0 ({txt}); inferred EVs: {inferred}"
+    note = f"foe stats differ from RAM at EV 0 ({txt}); inferred EVs: {inferred}"
+    if bad:
+        note += (f"; no EV solves {', '.join(bad)}: the nearest higher-or-equal EV is assumed, so the preview "
+                 "shows no less foe damage, no more of ours and no slower foe than the game")
+    return solved, note
 
 
 def stats_note(side: str, mon, spec: dict, tables) -> str | None:
@@ -401,8 +403,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                    player_ivs: dict | None = None, bench: list | None = None, balls: list | None = None,
                    ledger=None, game_type: str = "Singles") -> dict:
     """Numbers for both sides' known moves. `player_evs` come from the party Mon (matched by
-    personality); foe EVs are 0 and its IVs/nature come from RAM. `bench` = [(slot, Mon)] of the party's
-    other Pokemon, for switch-in hazard damage. `ledger` (the run's RunLedger) feeds the catch block.
+    personality); foe EVs are inferred from its RAM stats (infer_evs), its IVs/nature come from RAM.
+    `bench` = [(slot, Mon)] of the party's other Pokemon, for switch-in hazard damage. `ledger` (the run's RunLedger) feeds the catch block.
     `game_type` other than "Singles" goes to the calc's Field (spread moves at 0.75 in "Doubles")."""
     rules = rules or rules_for(getattr(tables, "profile", None))
     cond = getattr(state, "conditions", None) or conditions_from_state(state)
