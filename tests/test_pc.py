@@ -713,3 +713,24 @@ def test_a_moved_chooser_byte_stops_not_discovered():
     r = ex.pc_deposit(2, 3)
     assert r["status"] == "failed" and r["reason"] == "not_discovered" and "--only pc_storage" in r["hint"]
     assert g.screen == "over" and len(g.party) == 3 and all(not b for b in g.boxes)
+
+
+def test_a_pc_goal_clears_stale_evolution_answers_like_every_field_goal():
+    # one goal runner for menus, mart and PC: a goal from the overworld drops a battle's stale evolution scene and an
+    # abandoned use_item's allow_evolution, so neither can answer a later learn-move or evolution prompt
+    g = PcGame(party3())
+    ex = make_exec(g)
+    ex._battle = NS(_evo={"cb2": 1, "nick": "M1"})
+    ex._learn_allow_evo = False
+    assert ex.pc_deposit(2, 1)["status"] == "done"
+    assert ex._battle._evo is None and ex._learn_allow_evo is True
+
+
+def test_engine_and_pc_share_one_box_look_up():
+    from pipeline.exec import pc as pc_mod
+    from pipeline.nuzlocke import engine as eng_mod
+    from pipeline.state.storage import box_index
+    assert eng_mod.box_index is box_index and pc_mod.box_index is box_index
+    st = {"boxes": [{"index": 0, "name": "BOX 1"}, {"index": 1, "name": "Graves"}, {"index": 2, "name": "graves "}]}
+    assert box_index(st, 2) == 1 and box_index(st, " 3") == 2 and box_index(st, "box  1") == 0
+    assert box_index(st, "graves") is None and box_index(st, True) is None and box_index(st, 4) is None

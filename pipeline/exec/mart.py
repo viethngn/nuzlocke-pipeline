@@ -22,7 +22,7 @@ import json
 import re
 
 from pipeline import paths
-from pipeline.exec.menus import BRIDGE_ERRORS, MenuDriver, MenuError
+from pipeline.exec.menus import MenuDriver, MenuError
 from pipeline.exec.result import goal_result
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.discover.mart import money, parse_buy_prompt, parse_sell_prompt
@@ -248,30 +248,8 @@ class MartMixin:
         return None
 
     def _mart_run(self, goal: dict, s, body, iid: int | None, **extra) -> dict:
-        d = self.mart_driver
-        presses0 = d.presses
-
-        def res(status, reason, st=None, hint=None, **kw):
-            out = goal_result(status, goal, reason, d.presses - presses0, st or s, hint)
-            out.update(extra)
-            out.update(kw)
-            return out
-
-        try:
-            d.check()
-            if self._state().mode != "overworld":
-                return res("failed", "not_in_overworld", hint="shops open from the overworld only; nothing pressed")
-            r = self._reach_clerk(goal, s, res, iid)
-            if r is not None:
-                return r
-            return body(d, res)
-        except MenuError as e:
-            back = d.back_to_overworld() if d.presses > presses0 else True
-            status = "failed" if e.reason in ("not_discovered", "not_sold_here", "entry_not_found", "not_in_overworld", "quantity_unavailable") else "interrupted"
-            return res(status, e.reason, self._state(), e.hint + ("" if back else " (could not close the shop with B: close it by hand)"))
-        except BRIDGE_ERRORS as e:
-            st, hint = d.after_bridge_error(e, d.presses > presses0, self._state)
-            return res("interrupted", "bridge_error", st, hint)
+        return self._goal_run(self.mart_driver, goal, s, body, reach=lambda res: self._reach_clerk(goal, s, res, iid),
+                              failed=("not_sold_here", "quantity_unavailable"), opens="shops open", noun="the shop", **extra)
 
     @staticmethod
     def _qty_ok(qty) -> bool:
