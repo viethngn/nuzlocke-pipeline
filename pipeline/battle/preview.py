@@ -19,8 +19,9 @@ from types import SimpleNamespace
 
 from pipeline.battle.condition_rules import choice_lock, end_of_turn, field_overlay, move_block, overlay, warnings
 from pipeline.battle.conditions import SIDES, conditions_from_state
-from pipeline.battle.mechanics import (MOVE_EFFECT_NAMES, act_chance, crit_chance, effective_speed, hit_chance,
-                                       norm_move, rules_for, secondary_summary, status_move_check, turn_order)
+from pipeline.battle.mechanics import (_MOLD, MOVE_EFFECT_NAMES, _ab, _item, act_chance, crit_chance, effective_speed,
+                                       hit_chance, norm_move, rules_for, secondary_summary, status_move_check,
+                                       turn_order)
 from pipeline.battle.preview_conditions import (ability_specs, bench_options, calc_field,  # noqa: F401
                                                 condition_notes, gendered, ko_text, row_adjust)
 from pipeline.battle.state import BOOST_KEYS, NATURES, BattleMon, _gender, decode_status
@@ -166,6 +167,59 @@ NOT_MODELLED = {
 _FRIENDSHIP_POWER = {"EFFECT_RETURN": lambda f: f, "EFFECT_FRUSTRATION": lambda f: 255 - f}
 
 
+# moves that ignore the target's ability as Mold Breaker does (expansion 1.9.3 ignoresTargetAbility)
+_IGNORES_ABILITY = {"sunsteelstrike", "moongeistbeam", "photongeyser", "searingsunrazesmash",
+                    "menacingmoonrazemaelstrom", "lightthatburnsthesky"}
+
+
+def breaks_abilities(user, mv: dict) -> bool | None:
+    """True: the hit ignores the target's ability (Mold Breaker, Teravolt, Turboblaze, or a move such as Sunsteel
+    Strike); None: the attacker's ability is unread, so it may."""
+    if _id(mv.get("name") or "") in _IGNORES_ABILITY:
+        return True
+    return _ab(user) in _MOLD if _ab(user) else None
+
+
+def one_hit_floor(mv: dict, user, target, hits=None) -> tuple[str, bool] | None:
+    """What leaves `target` at 1 HP after one hit that would KO it (expansion 1.9.3): (why, sure). Sturdy (not past a
+    breaker) and a Focus Sash only from full HP and only for a single hit (a second hit of a multi-hit move or
+    Parental Bond KOs); a Focus Band at any HP, 10% chance. `sure` only when every fact is read; never for the Band.
+    shortcut: Klutz, Embargo, Magic Room, Gastro Acid and Neutralizing Gas are not read; add them if they show up."""
+    full_single = (target.hp == target.max_hp and not (hits and hits[0] > 1)
+                   and (mv.get("strike_count") or 1) <= 1 and _ab(user) != "parentalbond")
+    brk = breaks_abilities(user, mv)
+    if full_single and _ab(target) == "sturdy" and brk is False:
+        return "Sturdy", True
+    if full_single and _item(target) == "focussash":
+        return "Focus Sash", True
+    if full_single and _ab(target) == "sturdy" and brk is None:
+        return "Sturdy, unless the attacker's unread ability is Mold Breaker, Teravolt or Turboblaze", False
+    if _item(target) == "focusband":
+        return "Focus Band (10% chance)", False
+    return None
+
+
+def floor_ko(row: dict, mv: dict, user, target) -> None:
+    """A damage row whose hit (or crit) can KO `target` but `one_hit_floor` leaves it at 1 HP: `survives_at_1` (sure:
+    this hit cannot KO, and the ko text says so) or `may_survive_at_1` (the ko text adds "unless"; still a KO for
+    every can-it-KO check)."""
+    if "maxPct" not in row or row.get("bound"):
+        return
+
+    def kills(key):     # as switch_warning: within half an HP of the current HP is a KO
+        return row.get(key, 0) * target.max_hp / 100 >= target.hp - 0.5
+    f = one_hit_floor(mv, user, target, row.get("hit_count"))
+    if not f or not (kills("maxPct") or kills("critMaxPct")):
+        return
+    why, sure = f
+    row["survives_at_1" if sure else "may_survive_at_1"] = why
+    if kills("maxPct") and sure:
+        two = "guaranteed" if row.get("minPct", 0) >= 50 else "possible"
+        row["ko"] = f"no OHKO: {why} leaves it at 1 HP; {two} 2HKO"
+    elif kills("maxPct"):
+        row["ko"] = f"{row.get('ko') or 'possible OHKO'}, unless {why} leaves it at 1 HP"
+
+
 def damage_bound(mv: dict, user, target) -> dict | None:
     """Row numbers for a move the calc cannot compute but whose damage the game's rule fixes or bounds
     (expansion 1.9.3, src/battle_script_commands.c), as % of the target's max HP rounded up. Exact: minPct and
@@ -185,10 +239,9 @@ def damage_bound(mv: dict, user, target) -> dict | None:
     if eff == "EFFECT_OHKO":                          # Cmd_tryKO
         if user.level < target.level:
             return exact(0, 0, "fails: the user's level is below the target's")
-        breaker = (getattr(user, "ability", "") or "").lower() in ("mold breaker", "teravolt", "turboblaze")
-        if (getattr(target, "ability", "") or "").lower() == "sturdy" and not breaker:
+        if _ab(target) == "sturdy" and not breaks_abilities(user, mv):
             return exact(0, 0, "fails: Sturdy")
-        hp = target.hp - 1 if _id(target.item or "") == "focussash" and target.hp == mx else target.hp
+        hp = target.hp - 1 if _item(target) == "focussash" and target.hp == mx else target.hp
         return exact(hp, hp, "one-hit KO when it hits (a Focus Sash at full HP leaves 1 HP)")
     if eff == "EFFECT_SUPER_FANG":                    # Cmd_damagetohalftargethp
         hp = max(1, target.hp // 2)
@@ -332,7 +385,7 @@ def _enrich(move: dict, tables) -> dict:
     if move.get("id"):
         m = tables.move(move["id"])
         out.update(priority=m.priority, effect_name=m.effect_name, flags=set(m.flags),
-                   secondary=list(m.secondary), crit_stage=m.crit_stage)
+                   secondary=list(m.secondary), crit_stage=m.crit_stage, strike_count=m.strike_count)
     return out
 
 
@@ -517,6 +570,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             if "minPct" in row:
                 act = act_chance(user, rules, mv)
                 row["expected_pct"] = round(mean_pct(row) * row["hit"] * act["p"], 1)
+            floor_ko(row, mv, user, target)
             if row.get("status"):
                 chk = status_move_check(user, target, mv, fld, rules, target_side=other[side], chart=chart)
                 row["works"], row["why"] = chk["works"], chk["why"]
@@ -618,7 +672,7 @@ def switch_warning(theirs: list[dict], name: str, hp: int, max_hp: int) -> str |
         return f"the foe's moves are unread: nothing is known about what it can do to {name}"
 
     def kills(r, key):      # % of max HP rounded to 0.1: within half an HP of the current HP is a KO
-        return "blocked" not in r and r.get(key, 0) * max_hp / 100 >= hp - 0.5
+        return "blocked" not in r and "survives_at_1" not in r and r.get(key, 0) * max_hp / 100 >= hp - 0.5
     ko = next((r for r in theirs if kills(r, "maxPct")), None)
     crit = next((r["move"] for r in theirs if kills(r, "critMaxPct")), None)
     unknown = [r["move"] for r in theirs if "blocked" not in r and not r.get("status")

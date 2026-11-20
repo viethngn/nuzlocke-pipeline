@@ -64,7 +64,9 @@ def _together(theirs: dict, foe_names: dict, label: str, hp: int, max_hp: int) -
         for p, rs in theirs.items():
             dmg = [r for r in rs if "blocked" not in r and "maxPct" in r]
             out[p] = max(dmg, key=lambda r: r.get(key, r["maxPct"])) if dmg else None
-        total = sum(r.get(key, r["maxPct"]) for r in out.values() if r)
+        floor = (hp - 1) * 100 / max_hp       # a `survives_at_1` hit leaves 1 HP: the other hit must do the rest
+        total = sum(min(r.get(key, r["maxPct"]), floor) if "survives_at_1" in r else r.get(key, r["maxPct"])
+                    for r in out.values() if r)
         return out, total * max_hp / 100 >= hp - 0.5     # within half an HP is a KO, as switch_warning
 
     for key, lead in (("maxPct", "the foe's"), ("critMaxPct", "with critical hits, the foe's")):
@@ -78,7 +80,7 @@ def _together(theirs: dict, foe_names: dict, label: str, hp: int, max_hp: int) -
 def _ally_ko(r: dict, user: str, move: str, label: str, m) -> str | None:
     """A move that hits our own battler without being aimed (a spread move): a KO warning."""
     for key, lead in (("maxPct", ""), ("critMaxPct", "with a critical hit, ")):
-        if "blocked" not in r and r.get(key, 0) * m.max_hp / 100 >= m.hp - 0.5:
+        if "blocked" not in r and "survives_at_1" not in r and r.get(key, 0) * m.max_hp / 100 >= m.hp - 0.5:
             return f"{lead}{user}'s {move} hits {label} too and can KO it at {m.hp}/{m.max_hp} HP"
     return None
 

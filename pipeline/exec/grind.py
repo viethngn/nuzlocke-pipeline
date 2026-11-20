@@ -121,7 +121,7 @@ def one_shot(preview, mon) -> bool:
     if not isinstance(rows, list):
         return True
     for r in rows:
-        if "blocked" in r:
+        if "blocked" in r or "survives_at_1" in r:      # Sturdy / Focus Sash, every fact read: one hit leaves 1 HP
             continue
         if r.get("damage") == "unknown" or "error" in r:
             return True
