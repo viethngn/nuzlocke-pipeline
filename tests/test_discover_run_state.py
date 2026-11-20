@@ -184,7 +184,7 @@ def test_a_step_that_found_nothing_is_pending_with_its_reason(tmp_path):
 def test_discover_refuses_run_state_outside_a_test_run(monkeypatch):
     from pipeline.rom.discover import runner
 
-    def no(_rom):
+    def no(_rom, **_):
         raise dev.DevError("real runs never")
     monkeypatch.setattr(dev, "require_test_run", no)
     with pytest.raises(dev.DevError):

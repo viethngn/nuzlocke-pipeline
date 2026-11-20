@@ -20,7 +20,7 @@ def cmd_identify(args: argparse.Namespace) -> int:
 
 
 def cmd_discover(args: argparse.Namespace) -> int:
-    from pipeline.rom.discover import ALL_STEPS, EXTRA_STEPS, PENDING_M2, Found, discover
+    from pipeline.rom.discover import ALL_STEPS, EXTRA_STEPS, PENDING_M2, PRESSING_STEPS, Found, discover
 
     only = None
     if args.only:
@@ -38,8 +38,14 @@ def cmd_discover(args: argparse.Namespace) -> int:
                 print(f"refused: {step} runs only on a test run ({e})", file=sys.stderr)
                 return 1
     found = Found()
-    prof = discover(args.rom_id, layout=args.layout, ask=lambda q: input(q + " > "),
-                    only=only, out=found)
+    from pipeline.dev import DevError
+    try:
+        prof = discover(args.rom_id, layout=args.layout, ask=lambda q: input(q + " > "),
+                        only=only, out=found)
+    except DevError as e:
+        steps = sorted((only or set(ALL_STEPS)) & PRESSING_STEPS)
+        print(f"refused: {', '.join(steps)} presses keys: never on a real run ({e})", file=sys.stderr)
+        return 1
     left = [n for n in PENDING_M2 + ["gPlayerAvatar"] if n not in prof.symbols]
     print(f"wrote profile with {len(prof.symbols)} symbols; deferred: {', '.join(left) or 'none'}")
     for name, why in found.pending.items():

@@ -25,10 +25,13 @@ class DevError(Exception):
         self.data = data          # set when the write already happened: the caller still logs it (verified: false)
 
 
-def require_test_run(rom_id: str):
-    """The active run when it is an active `pipeline-tests` run of ``rom_id``, else DevError."""
+def require_test_run(rom_id: str, allow_no_run: bool = False):
+    """The active run when it is an active `pipeline-tests` run of ``rom_id``, else DevError. With ``allow_no_run``
+    no active run at all passes too (returns None): discovery while onboarding a ROM, before any run exists."""
     run = active_run()
     if run is None:
+        if allow_no_run:
+            return None
         raise DevError("no active run (.nuz/session.json); start a test run first")
     if run.rom_id != rom_id:
         raise DevError(f"the active run is for {run.rom_id}, not {rom_id}")

@@ -158,6 +158,9 @@ ALL_STEPS = M1_STEPS + ("map", "objects", "dialogue", "bag", "storage", "field_m
 # Run only through ``--only``; never part of a default full run.
 EXTRA_STEPS = ("battle_ram", "battle_bag", "battle_doubles", "trainer", "learn_move", "conditions", "flags", "pc_storage", "naming_screen", "mart",
                "battle_text_wait", "egg_hatch", "run_state")
+# Steps that press keys or walk the player: refused while a real run is active (`discover` checks).
+PRESSING_STEPS = frozenset({"position", "dialogue", "field_menus", "battle_ram", "battle_bag", "battle_doubles",
+                            "learn_move", "pc_storage", "naming_screen", "mart", "run_state"})
 PENDING_M2 = ["gObjectEvents", "gMapHeader", "gBackupMapLayout"]
 PENDING_NOTES = {
     "gBattleTypeFlags": "pending \u2014 discover during first trainer battle "
