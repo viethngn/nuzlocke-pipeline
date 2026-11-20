@@ -1881,3 +1881,28 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the audit report of 2026-11-20 (in the session; findings 1 to 7 must-fix).
 - **Cost if wrong / revisit when:** fixes land in waves on `live-fixes`; none is live until the `nuz` server is reconnected. Findings 3, 4, 9, 10, 12, 13 were traced by reading, not reproduced.
 - **Refs:** docs/live-run-notes.md (stretch 4), the fix commits that follow
+
+### D-162 · 2026-11-20 · Third audit: findings 1 to 5, 7 to 10, 12 to 20 fixed (6 and 11 wait for the user)
+- **By:** claude (one Opus agent per finding, each diff reviewed and cherry-picked by the controller), under the user's rulings of D-161
+- **Scope:** general; rom:seaglass-3.0-b9f4d332 (profile values)
+- **Decision:**
+  - 1: `grind` asks for a preview every turn for every lead; a lead one foe hit can KO is switched out (or grind runs). The 30% rule is gone.
+  - 2: a 2-to-5-hit move shows min from 2 hits and max from 5 (`hit_count` on the row); every KO check reads the 5-hit number; `expected_pct` uses the average 3.1 hits. Supersedes D-132's "count 3 hits".
+  - 3: one hook, `BattleActor._tracked`, attaches the text-tracked field and conditions to every battle read; doubles read each pair through `FieldState.pair` (the ally and the partner seat are our side).
+  - 4: the walking tools' `encounter_at_risk` stop uses `find_encounter`'s own tile set (grass, cave floor, indoor; surfed water as "water"), does not depend on `avoid_grass`, stops once.
+  - 5: a padded item name is an unknown item. Added: `catch` with a banned ball is refused.
+  - 7: `find_encounter(purpose="grind")` on an unused area is refused as `grind` is; `fish` has the same gates and `confirm`.
+  - 8: `grind` and the PC code identify a Pokémon by `mon_key` (personality and species); the lead is re-read each battle; the test Sim returns copies.
+  - 9: solved foe EVs are kept; an unsolved stat takes the higher value (the safe side for every stat).
+  - 10: the calc is told ability facts from the ability read from RAM and the hits a battler took since it came in (hit memory in the tracker), not from battle text: Flash Fire, Stakeout (foe only; switch-in rows doubled), partner abilities, Supreme Overlord, gender (Rivalry). Uncertain: the foe's boost on, ours off. Tar Shot doubles Fire rows.
+  - 12: a logged `battle_end` whose judgement is missing is judged when the log is next folded (`judge_tail`, reusing `after`).
+  - 13: one `rules.badge_count(state, ledger)` everywhere.
+  - 14: the exp bound follows the game's order of operations and its multipliers. Checked against 83 logged gains of tides-01, 03, 04 (exp decoded from the runs' save-state files, read-only, and the "gained N EXP" lines): exact in all, never below. Proven for Seaglass: a benched Exp. Share holder gets half; exp is halved at the cap, proven at cap 15 only (`mechanics.exp_cap.proven_caps`), so later caps get no halving until a log proves it; no catch-up boost; no trainer bonus. Lucky Egg, traded, Exp. Charm rest on the source only.
+  - 15: `_get_ctx` is the one place that wires the executor, so no tool gets a half-wired one.
+  - 16: extraction checks 12 anchor moves and fails on a mismatch (`mechanics.move_fields`); the preview shows no numbers for a ROM without the mark. Seaglass is marked by hand (12 of 12 read from the ROM file; no extract run, the emulator was live). The emerald-us profile has no mark until its `battle_facts` step is re-run.
+  - 17: `plan()` adds every step downstream of a wanted step.
+  - 18, 20: the test of another project's file and the dead code are deleted; the suite has no known failure.
+  - 19: one hit tracker (`FieldHitTracker` subclasses `HitTracker`); "unaffected" and "protected itself" read the same in both formats. One goal runner (`_goal_run`) and one `box_index`. Found and fixed on the way: a refused menu call reset `allow_evolution`, so `learn_move` could evolve a Pokémon against the player's choice; and a hit's damage was read after an end-of-turn heal (Ingrain): heals are their own records now, an inferred split is marked `unknown: ["damage"]`.
+- **Why:** D-161. Two causes of the Roxanne-fight numbers (notes item 101) were found this way: gender never reached the calc (Rivalry), and the hit record, not the preview, was 2 HP low.
+- **Cost if wrong / revisit when:** none of this ran in the live game; the `nuz` server needs a reconnect. Open from the fixes: catching gives exp at gen 9 and no check covers a catch by a Pokémon at the cap (asked back to the user); a crash between `encounter_end` and `catch` is still missed; Tar Shot in doubles; abilities with no readable fact (Electromorphosis, Wind Power, a spent Booster Energy); the multi-hit odds (35/35/15/15) were not checked against the source. Not fixed: the audit's smaller findings (recover accepts a state from another run's folder, extract takes the first .gba, discover's "test run only" is not checked) and notes items 95 to 109 except 101. Suite: 2037 passed, 0 failed.
+- **Refs:** pipeline/exec/grind.py, executor.py, travel.py, items.py, mart.py, pc.py; pipeline/battle/actor.py, state.py, hits.py, hits_doubles.py, preview.py, preview_conditions.py, preview_doubles.py; pipeline/calc/calc.mjs; pipeline/nuzlocke/engine.py, ledger.py, rules.py, lookups.py; pipeline/run/recorder.py, state.py; pipeline/rom/extract/; pipeline/mcp_server.py; roms/seaglass-3.0-b9f4d332/profile.json

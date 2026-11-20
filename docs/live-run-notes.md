@@ -425,3 +425,8 @@ reported to the user); the player was warned mid-stretch about grind's unguarded
     says `map_name: "Rustboro City"` inside the gym.
 109. `[rough]` Two trainers (Johnson, Clark) stood so that walking between them starts a two-trainer battle; the player
     went round and fought each alone. The wall worked as designed.
+
+### After the third audit (D-161, D-162): fixed on `live-fixes`, waiting for a reconnect
+Audit findings 1 to 5, 7 to 10, 12 to 20 fixed; 6 and 11 wait for the user's answer. From stretch 4: item 101 explained
+and fixed (gender for Rivalry; the hit record read HP after Ingrain's heal), item 106 fixed (the exp bound is exact on
+the logs). Still open from stretch 4: 95 to 100, 102 to 105, 107 to 109. Suite 2037 passed, 0 failed.
