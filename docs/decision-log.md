@@ -1906,3 +1906,16 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** D-161. Two causes of the Roxanne-fight numbers (notes item 101) were found this way: gender never reached the calc (Rivalry), and the hit record, not the preview, was 2 HP low.
 - **Cost if wrong / revisit when:** none of this ran in the live game; the `nuz` server needs a reconnect. Open from the fixes: catching gives exp at gen 9 and no check covers a catch by a Pokémon at the cap (asked back to the user); a crash between `encounter_end` and `catch` is still missed; Tar Shot in doubles; abilities with no readable fact (Electromorphosis, Wind Power, a spent Booster Energy); the multi-hit odds (35/35/15/15) were not checked against the source. Not fixed: the audit's smaller findings (recover accepts a state from another run's folder, extract takes the first .gba, discover's "test run only" is not checked) and notes items 95 to 109 except 101. Suite: 2037 passed, 0 failed.
 - **Refs:** pipeline/exec/grind.py, executor.py, travel.py, items.py, mart.py, pc.py; pipeline/battle/actor.py, state.py, hits.py, hits_doubles.py, preview.py, preview_conditions.py, preview_doubles.py; pipeline/calc/calc.mjs; pipeline/nuzlocke/engine.py, ledger.py, rules.py, lookups.py; pipeline/run/recorder.py, state.py; pipeline/rom/extract/; pipeline/mcp_server.py; roms/seaglass-3.0-b9f4d332/profile.json
+
+### D-163 · 2026-11-20 · The user's rulings on findings 6 and 11, catch exp, running and Fly
+- **By:** user
+- **Scope:** general
+- **Decision:**
+  - Finding 6: "Narrow". The existing rule gates stay. When the state before a call cannot be read, `heal_at_center`, `find_encounter`, `fish` and the grind checks do not refuse and do not pass silently: the call goes ahead and its result says which rule checks could not run. This narrows the principle quoted in D-161 to the unread-state case.
+  - Finding 11: the lead check skips Eggs, and the guide tells the player to hatch an Egg as soon as possible by walking back and forth.
+  - A catch gives exp in this game (D-162): it is added to the cap warning and to the preview's catch block. It informs; a catch is never refused for it.
+  - Running: "there's a run mechanic to go faster. Consider to use it, too?" To be designed first (a spec under docs/superpowers/specs/), behind a per-ROM profile mechanic that stays off until checked live on a test run.
+  - Fly: "you will need to add a flying mechanic (HM Fly) later." Future work, not started: the run has no Fly yet.
+- **Why:** answers to the questions left open by D-161 and D-162.
+- **Cost if wrong / revisit when:** Fly needs its own design before the run obtains the HM: the Fly map menu is an undiscovered screen, `travel_to` needs fly edges (only to places already visited, only outdoors, only with the badge), and a field-move user in the party.
+- **Refs:** docs/live-run-notes.md
