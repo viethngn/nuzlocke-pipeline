@@ -13,7 +13,7 @@ ODDS = {"catch": [{"ball": "Poké Ball", "count": 5, "chance": 0.4}], "catch_ass
 
 def preview(monkeypatch, eng):
     monkeypatch.setattr(actor_mod, "battle_preview", lambda st, tb, calc, **kw: dict(ODDS))
-    monkeypatch.setitem(mcp_server._ctx, "recorder", NS(engine=eng))
+    monkeypatch.setattr(mcp_server, "_recorder", lambda: NS(engine=eng))   # the run's recorder, as _recorder gives it
     f = FakeBattle(simple_turn(), "act", party=[PARTY4[0]], player=bmon(255))
     a = BattleActor(f, make_profile(), tables(), calc=NS(), reader=f.reader)
     a.catch_refusal = mcp_server._catch_refusal

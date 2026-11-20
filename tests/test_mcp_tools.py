@@ -192,8 +192,8 @@ def test_profile_rewrite_reloads_ctx_and_keeps_recorder(monkeypatch, tmp_path):
     assert p2 == {"v": 2} and ex2 is not ex1 and ex2.profile == {"v": 2}
     assert closed == [ex1] and c2 is c1                              # old executor closed once; the bridge socket kept
     assert mcp_server._ctx["recorder"] is rec and rec.engine == "run state" and rec.profile == p2
-    assert ex2.battle.run_ledger is mcp_server._run_ledger and "lookup_tables" not in mcp_server._ctx
-    assert ex2.battle.catch_refusal is mcp_server._catch_refusal
+    assert ex2.run_ledger is mcp_server._run_ledger and "lookup_tables" not in mcp_server._ctx
+    assert ex2.catch_refusal is mcp_server._catch_refusal
     mcp_server._get_ctx()
     assert closed == [ex1]
 
@@ -210,3 +210,55 @@ def test_profile_rewrite_mid_battle_waits_for_battle_end(monkeypatch, tmp_path):
     assert mcp_server._get_ctx()[2] is ex1 and not closed           # the battle actor keeps its battle state
     rec._open_battle = None
     assert mcp_server._get_ctx()[1] == {"v": 2} and closed == [ex1]
+
+
+def test_battle_preview_first_after_restart_gets_the_rules_hooks(monkeypatch, tmp_path):
+    """A fresh server whose first call is battle_preview: the battle actor reads the run's engine (catch refusal,
+    ledger), building the recorder on demand, not ball odds from a half-wired executor."""
+    from types import SimpleNamespace as NS
+
+    from pipeline.exec.executor import Executor
+
+    _stub_build(monkeypatch, tmp_path)
+    _rewrite_profile(tmp_path, {"v": 1})
+    seen = {}
+
+    class Actor:
+        def __init__(self, *a, **kw):
+            pass
+
+        def battle_preview(self):
+            seen.update(ledger=self.run_ledger(), refusal=self.catch_refusal(), log=self.log_battle)
+            return {}
+
+    monkeypatch.setattr("pipeline.battle.actor.BattleActor", Actor)
+    monkeypatch.setattr("pipeline.rom.tables.RomTables", lambda rom, p: None)
+    monkeypatch.setattr("pipeline.calc.service.CalcService", lambda **kw: None)
+    monkeypatch.setattr("pipeline.battle.preview.type_chart_patch", lambda t: None)
+
+    class Ex(Executor):
+        def battle_preview(self):
+            return self.battle.battle_preview()
+
+    monkeypatch.setattr(mcp_server, "Executor", lambda c, p, rom: Ex(c, p, rom))
+    engine = NS(ledger="the run's ledger", check=lambda tool, args, st: "rule_blocked: dupe")
+    monkeypatch.setattr(mcp_server, "_recorder", lambda: NS(engine=engine))
+    assert mcp_server._ctx == {}
+    assert mcp_server.battle_preview() == {}
+    assert seen == {"ledger": "the run's ledger", "refusal": "rule_blocked: dupe", "log": mcp_server._log_battle}
+
+
+def test_lookups_use_the_shared_rules_engine(monkeypatch, tmp_path):
+    """area_info and the other lookups read the recorder's engine, never a fresh fold of the event log."""
+    from types import SimpleNamespace as NS
+
+    from pipeline.nuzlocke import engine as engine_mod
+    from pipeline.run import context
+
+    monkeypatch.setattr(context, "active_run", lambda: NS(rom_id="r", run_id="run", dir=tmp_path))
+    monkeypatch.setattr("pipeline.paths.rom_dir", lambda rid: tmp_path / rid)
+    monkeypatch.setattr(engine_mod, "RulesEngine", lambda *a: pytest.fail("folded the event log afresh"))
+    shared = NS(ledger="L", rules="R")
+    monkeypatch.setattr(mcp_server, "_recorder", lambda: NS(engine=shared))
+    _, ledger, state, rules, _, _ = mcp_server._lookup_env()
+    assert (ledger, rules, state) == ("L", "R", None)

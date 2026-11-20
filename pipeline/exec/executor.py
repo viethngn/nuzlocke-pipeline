@@ -80,6 +80,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         self._battle = battle
         self.encounter_check = None   # (state, confirm, method) -> RulesEngine.walk_encounter's text, wired by the MCP server
         self.log_battle = None        # () -> the battle open in the run's log (open_battle_log), wired by the MCP server
+        self.run_ledger = None        # () -> the run's RunLedger, wired by the MCP server (handed to the battle actor)
+        self.catch_refusal = None     # () -> the rules' refusal of a catch now, wired by the MCP server (likewise)
 
     # -- battle goals (pipeline.battle.actor) ---------------------------------------------------
     @property
@@ -97,6 +99,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 calc = None
             self._battle = BattleActor(self.client, self.profile, tables, calc, reader=self._read)
             self._battle.log_battle = self.log_battle
+            self._battle.run_ledger, self._battle.catch_refusal = self.run_ledger, self.catch_refusal
         return self._battle
 
     def battle_turn(self, action: dict) -> dict:
