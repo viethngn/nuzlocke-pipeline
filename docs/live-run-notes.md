@@ -504,3 +504,35 @@ the Dewford Pokémon Center. Faults 113 to 121 stayed open by the user's choice 
 132. `[rough]` `battle_turn({"run": true})` right after a battle started from `travel_to` returns not_my_turn: one
      extra advance each time.
 133. `[check]` `pc` shows boxed Pokémon at their capture HP (Dune 18/28, Bollard 7/22): confirm against the game.
+
+## Run tides-04, stretch 7 (Opus player, server on `live-fixes` 70ad874), 2026-11-21
+102 tool uses. Caught Nincada "Sandpiper" (Dewford Town, to BOX1); Harpoon evolved to Nidorino; three gym trainers
+beaten; Bowline at the cap (19). **Stopped inside the Brawly battle, turn 5, at the action menu** (`ask_user` q002
+open): Makuhita down; Heracross 19 at 49/65 with +1 Atk/+1 Def and a Sitrus Berry, faster than all but Whirlpool, one
+move away from a KO on every party member; Meditite 16 behind. Harpoon out at 33/50. The player judged the fight from
+types before entering; the numbers exist only inside the battle. Waiting for the user's decision.
+
+134. `[gap, cost the run this position]` No damage numbers against a boss before the battle starts: `boss_info` lists
+     the team, `battle_preview` works only in battle. The player entered on a type estimate and underrated Heracross.
+135. `[bug, risk]` Bulk Up: "works: unknown, EFFECT_BULK_UP is not modelled". Brawly's whole team carries it and uses it
+     on turn 1; no warning that the next hit would jump (Knock Off on Harpoon 44-52% became 64-76%).
+136. `[bug]` 125 again: `find_encounter` and `grind` return no_encounter_tiles in Dewford Town and on Route 106, hints
+     pointing at each other (Center says Dewford, Dewford says Route 106, Route 106 says Dewford).
+137. `[bug]` `walk_to(17,21)` returned done/reached while a wild battle had started; only `rules` showed it (see 126).
+138. `[bug]` `species_info("Nidoran♂")`: unknown species, with "Nidoran♂" in its own did_you_mean; id 32 worked.
+139. `[bug]` `grind(slots=["Harpoon"])` never put Harpoon in front with the Exp. Share off; it led with Bowline, about
+     27 exp per battle, estimate 84 to 149 battles.
+140. `[bug]` 115 again: the evolution event after `battle_turn({"evolution": "allow"})` has from, to, to_species and
+     personality null.
+141. `[bug]` 127 again at the gym entrance: `walk_to` off the arrival tile went back to Dewford Town.
+142. `[rough]` `walk_to` unreachable 7 times on tiles beside gym trainers, with no reachable neighbour named.
+143. `[bug]` Laura battle: the KO event says effectiveness "normal" while the text said "It's super effective!"
+     (Double Kick on Sneasel).
+144. `[bug]` Makuhita: the hits record shows Peck as 18 damage (36%), under the preview's 52-64%: it is net of the
+     Sitrus heal (real hit about 30).
+145. `[rough]` Makuhita preview: "speed: you first" beside order "foe first" (Fake Out), and Fake Out still assumed on
+     later turns.
+146. `[rough]` `boss_info` gives no tile for the leader; in the dark gym objects show only when near.
+147. `[check]` Controller's read of the open battle: Bullet Seed on Harpoon (33/50) shows min 24%, max 80% and
+     "approx. 95.7% chance to OHKO"; a KO needs 66%, so only 5 hits can do it. The KO chance looks overstated.
+148. `[rough]` Two gym trainers (Lilith, Brenden) with overlapping sight were skipped: two-trainer battles unsupported.
