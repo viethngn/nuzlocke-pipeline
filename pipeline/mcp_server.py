@@ -199,6 +199,85 @@ def _guard(fn):
         return {"error": str(e) or type(e).__name__}
 
 
+# -- slot arguments by nickname (live-run note 102) -------------------------------------------------------
+def _party_mons():
+    """The party as read_state reads it (gPlayerParty now: every party slot argument numbers it); None when unread."""
+    try:
+        c, p, _ = _get_ctx()
+        return list(read_state(c, p).party)
+    except Exception:  # noqa: BLE001 - unread: a name is refused, a number goes on unnamed
+        return None
+
+
+def _box_mons(box):
+    """The 30 slots of PC box `box` (number or name) as the box tools number them; None when unread."""
+    from pipeline.state.storage import box_index
+    try:
+        st = _get_ctx()[2]._read_pc()
+        b = box_index(st, box)
+        if b is None:
+            return None
+        mons = [None] * 30
+        for m in st["boxes"][b]["mons"]:
+            if 0 <= m["slot"] < 30:
+                mons[m["slot"]] = m["mon"]
+        return mons
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _by_name(pairs, read, where="party slot"):
+    """pairs [(arg, value, base, prefix)] -> (values, notes, None) or (None, None, refusal before any press): a nickname
+    becomes the number the tool already uses (resolve_slot); every number is named in `notes`, the result's
+    `resolved`, so a slot that is not the one meant shows at once."""
+    from pipeline.state.slots import describe, resolve_slot
+    mons = read() if pairs else None
+    vals, notes = [], []
+    for arg, v, base, prefix in pairs:
+        if mons is None:
+            if isinstance(v, str):
+                return None, None, {"status": "failed", "reason": "unknown_name",
+                                    "hint": f"the {where}s could not be read to find {v!r}; nothing was pressed"}
+            vals.append(v)
+            continue
+        v, bad = resolve_slot(v, mons, base, arg)
+        if bad:
+            return None, None, {"status": "failed", "reason": "unknown_name", "hint": bad}
+        if d := describe(v, mons, base, arg, where):
+            notes.append(prefix + d)
+        vals.append(v)
+    return vals, notes, None
+
+
+def _noted(out, notes):
+    return {**out, "resolved": notes} if isinstance(out, dict) and notes else out
+
+
+def _battle_names(action):
+    """battle_turn's action with every slot argument (switch, an item's target, the same in doubles orders; never a
+    move's target, which is a position) resolved: (action, notes, refusal or None)."""
+    if not isinstance(action, dict):
+        return action, [], None
+    act = dict(action)
+    orders = act.get("orders")
+    if isinstance(orders, list):
+        act["orders"] = orders = [dict(o) if isinstance(o, dict) else o for o in orders]
+    many = isinstance(orders, list)
+    refs = []
+    for d in ([o for o in orders if isinstance(o, dict)] if many else [act]):
+        pos = f"{d.get('pos')}: " if many else ""
+        if "switch" in d:
+            refs.append((d, "switch", f"{pos}switch to "))
+        if "item" in d and "target" in d:
+            refs.append((d, "target", f"{pos}{d['item']} on "))
+    vals, notes, bad = _by_name([(k, d[k], 0, pre) for d, k, pre in refs], _party_mons)
+    if bad:
+        return action, [], bad
+    for (d, k, _), v in zip(refs, vals):
+        d[k] = v
+    return act, notes, None
+
+
 def _add_battle_block(ex, out: dict) -> None:
     try:
         block = ex.battle_block()
@@ -319,34 +398,50 @@ def heal_at_center(fight_trainers: bool = False, confirm: bool = False, reason: 
 
 
 @mcp.tool()
-def party_order(slot_a: int, slot_b: int, reason: str | None = None) -> dict:
-    """[act] Swap two party slots (1-6) from the overworld: start menu, POKéMON, slot A, SWITCH, slot B. Entries are chosen by their on-screen text, every press is checked in RAM, and the party's order is read back after (done/reordered with `from`, `to`, `personalities`). Use it to put the Pokemon you want in slot 1 (the lead) before a boss or a risky route. Refused (rule_blocked, nothing pressed) when the swap would put a Pokemon dead by the rules in slot 1, whatever its HP reads: bury it. Presses B back to the overworld at the end or on any failure; failed/not_discovered when the field menus are not discovered for this ROM (nothing pressed). Optional `reason` is recorded as a decision event."""
+def party_order(slot_a: int | str, slot_b: int | str, reason: str | None = None) -> dict:
+    """[act] Swap two party slots (`slot_a`, `slot_b`: counted from 1, 1-6, or the Pokemon's nickname) from the overworld: start menu, POKéMON, slot A, SWITCH, slot B. Entries are chosen by their on-screen text, every press is checked in RAM, and the party's order is read back after (done/reordered with `from`, `to`, `personalities`). Use it to put the Pokemon you want in slot 1 (the lead) before a boss or a risky route. Refused (rule_blocked, nothing pressed) when the swap would put a Pokemon dead by the rules in slot 1, whatever its HP reads: bury it. Presses B back to the overworld at the end or on any failure; failed/not_discovered when the field menus are not discovered for this ROM (nothing pressed). Optional `reason` is recorded as a decision event. Name the Pokemon by its nickname (a string, matched ignoring case) rather than a number; the result's `resolved` names who each slot resolved to; an unknown name is refused (unknown_name, the names in the hint, nothing pressed)."""
+    vals, notes, bad = _by_name([("slot_a", slot_a, 1, ""), ("slot_b", slot_b, 1, "")], _party_mons)
+    if bad:
+        return bad
+    slot_a, slot_b = vals
     args = {"slot_a": slot_a, "slot_b": slot_b, "reason": reason}
-    return _play("party_order", args, lambda: _guard(lambda: _get_ctx()[2].party_order(slot_a, slot_b)))
+    return _noted(_play("party_order", args, lambda: _guard(lambda: _get_ctx()[2].party_order(slot_a, slot_b))), notes)
 
 
 @mcp.tool()
-def give_item(slot: int, item: str, reason: str | None = None) -> dict:
-    """[act] Give a bag item to the party Pokemon in `slot` (1-6) to hold: party menu, ITEM, GIVE, the item in its pocket. A "swap items?" prompt is answered yes only when its text names both the held item and the new one; any other prompt stops the goal (interrupted/unexpected_prompt) and presses No. The held item is verified in RAM after (done/given). Refuses (nothing pressed) for a dead Pokemon (rule_blocked), an item not in the bag (not_in_bag), a name it does not know (unknown_item) or one already held. interrupted/menu_desync when the bag cursor is not on that item (nothing given, menus closed with B): check `bag`, then call again. Optional `reason` is recorded as a decision event."""
+def give_item(slot: int | str, item: str, reason: str | None = None) -> dict:
+    """[act] Give a bag item to the party Pokemon in `slot` (counted from 1, 1-6, or its nickname) to hold: party menu, ITEM, GIVE, the item in its pocket. A "swap items?" prompt is answered yes only when its text names both the held item and the new one; any other prompt stops the goal (interrupted/unexpected_prompt) and presses No. The held item is verified in RAM after (done/given). Refuses (nothing pressed) for a dead Pokemon (rule_blocked), an item not in the bag (not_in_bag), a name it does not know (unknown_item) or one already held. interrupted/menu_desync when the bag cursor is not on that item (nothing given, menus closed with B): check `bag`, then call again. Optional `reason` is recorded as a decision event. Name the Pokemon by its nickname (a string, matched ignoring case) rather than a number; the result's `resolved` names who each slot resolved to; an unknown name is refused (unknown_name, the names in the hint, nothing pressed)."""
+    vals, notes, bad = _by_name([("slot", slot, 1, f"{item} to ")], _party_mons)
+    if bad:
+        return bad
+    slot, = vals
     args = {"slot": slot, "item": item, "reason": reason}
-    return _play("give_item", args, lambda: _guard(lambda: _get_ctx()[2].give_item(slot, item)))
+    return _noted(_play("give_item", args, lambda: _guard(lambda: _get_ctx()[2].give_item(slot, item))), notes)
 
 
 @mcp.tool()
-def take_item(slot: int, reason: str | None = None) -> dict:
-    """[act] Take the held item from the party Pokemon in `slot` (1-6) back into the bag: party menu, ITEM, TAKE. The held item is verified empty in RAM after (done/taken). Refuses (nothing pressed) for a dead Pokemon (rule_blocked) or one holding nothing (holding_nothing). Optional `reason` is recorded as a decision event."""
+def take_item(slot: int | str, reason: str | None = None) -> dict:
+    """[act] Take the held item from the party Pokemon in `slot` (counted from 1, 1-6, or its nickname) back into the bag: party menu, ITEM, TAKE. The held item is verified empty in RAM after (done/taken). Refuses (nothing pressed) for a dead Pokemon (rule_blocked) or one holding nothing (holding_nothing). Optional `reason` is recorded as a decision event. Name the Pokemon by its nickname (a string, matched ignoring case) rather than a number; the result's `resolved` names who each slot resolved to; an unknown name is refused (unknown_name, the names in the hint, nothing pressed)."""
+    vals, notes, bad = _by_name([("slot", slot, 1, "")], _party_mons)
+    if bad:
+        return bad
+    slot, = vals
     args = {"slot": slot, "reason": reason}
-    return _play("take_item", args, lambda: _guard(lambda: _get_ctx()[2].take_item(slot)))
+    return _noted(_play("take_item", args, lambda: _guard(lambda: _get_ctx()[2].take_item(slot))), notes)
 
 
 @mcp.tool()
-def use_item(item: str, slot: int | None = None, move: int | None = None, allow_evolution: bool = True,
+def use_item(item: str, slot: int | str | None = None, move: int | None = None, allow_evolution: bool = True,
              allow_over_cap: bool = False, reason: str | None = None) -> dict:
-    """[act] Field only: outside a battle (in a battle, heal or boost with battle_turn({"item": name, "target": 0-5})). Uses a bag item through the start menu, BAG, the item, USE, then the party slot (1-6) it applies to. Medicine (potions, status cures, revives), Rare Candy, evolution stones, PP items (`move` 0-3 picks the move) and TMs/HMs (teaches the move). The result is checked in RAM (HP, level, species, moves, PP, bag count); done/used lists `new_events` (level_up, evolution, tm_taught) and `qty`. failed/no_effect when the game used nothing up (its refusal text, e.g. "It won't have any effect.", is in the hint). failed/no_such_move when `move` names an empty move slot (nothing pressed). interrupted/menu_desync when the bag row, move row or TM question was not the expected one (nothing chosen, menus closed with B): check `bag` and `team`, then call again. A move-learn prompt (Rare Candy level-up, TM with four moves) is NOT answered: it returns interrupted/learn_move with the prompt text. An evolution that then asks to learn a move returns interrupted/evolution_learn_move with `packet` and `move` (call learn_move), or interrupted/evolution_learn_refused when the scene could not be handed over (call ask_user). An evolution is let through (B is never pressed on an evolution scene unless allow_evolution=False, which stops a Rare Candy's evolution; a stone's cannot be stopped: it evolves and the notes say so; the learn_move that answers its interrupted/learn_move follows the same allow_evolution). Refuses (nothing pressed) for a dead or 0-HP Pokemon (revives included), an egg, a banned item, an item not in the bag, and a Rare Candy or Exp. Candy that would pass the level cap (rule_blocked; for an Exp. Candy the hint says how many of each size still fit) or while caps are on but the cap (or, for an Exp. Candy, the Pokemon's growth rate or exp) cannot be read (cap_unknown), unless allow_over_cap=True (logged as a rule_note); allow_over_cap only lifts this pipeline refusal: a game with its own Rare Candy cap (Seaglass) still refuses with failed/no_effect. Repels use use_repel. Optional `reason` is recorded as a decision event."""
+    """[act] Field only: outside a battle (in a battle, heal or boost with battle_turn({"item": name, "target": nickname}), whose number counts from 0). Uses a bag item through the start menu, BAG, the item, USE, then `slot`, the party Pokemon it applies to: counted from 1 (1-6), or its nickname (recommended). Medicine (potions, status cures, revives), Rare Candy, evolution stones, PP items (`move` 0-3, counted from 0, picks the move) and TMs/HMs (teaches the move). The result is checked in RAM (HP, level, species, moves, PP, bag count); done/used lists `new_events` (level_up, evolution, tm_taught) and `qty`. failed/no_effect when the game used nothing up (its refusal text, e.g. "It won't have any effect.", is in the hint). failed/no_such_move when `move` names an empty move slot (nothing pressed). interrupted/menu_desync when the bag row, move row or TM question was not the expected one (nothing chosen, menus closed with B): check `bag` and `team`, then call again. A move-learn prompt (Rare Candy level-up, TM with four moves) is NOT answered: it returns interrupted/learn_move with the prompt text. An evolution that then asks to learn a move returns interrupted/evolution_learn_move with `packet` and `move` (call learn_move), or interrupted/evolution_learn_refused when the scene could not be handed over (call ask_user). An evolution is let through (B is never pressed on an evolution scene unless allow_evolution=False, which stops a Rare Candy's evolution; a stone's cannot be stopped: it evolves and the notes say so; the learn_move that answers its interrupted/learn_move follows the same allow_evolution). Refuses (nothing pressed) for a dead or 0-HP Pokemon (revives included), an egg, a banned item, an item not in the bag, and a Rare Candy or Exp. Candy that would pass the level cap (rule_blocked; for an Exp. Candy the hint says how many of each size still fit) or while caps are on but the cap (or, for an Exp. Candy, the Pokemon's growth rate or exp) cannot be read (cap_unknown), unless allow_over_cap=True (logged as a rule_note); allow_over_cap only lifts this pipeline refusal: a game with its own Rare Candy cap (Seaglass) still refuses with failed/no_effect. Repels use use_repel. Optional `reason` is recorded as a decision event. Name the Pokemon by its nickname (a string, matched ignoring case) rather than a number; the result's `resolved` names who each slot resolved to; an unknown name is refused (unknown_name, the names in the hint, nothing pressed)."""
+    vals, notes, bad = _by_name([("slot", slot, 1, f"{item} on ")] if slot is not None else [], _party_mons)
+    if bad:
+        return bad
+    slot = vals[0] if vals else slot
     args = {"item": item, "slot": slot, "move": move, "allow_evolution": allow_evolution,
             "allow_over_cap": allow_over_cap, "reason": reason}
-    return _play("use_item", args, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].use_item(
-        item, slot, move, allow_evolution=allow_evolution, allow_over_cap=allow_over_cap))))
+    return _noted(_play("use_item", args, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].use_item(
+        item, slot, move, allow_evolution=allow_evolution, allow_over_cap=allow_over_cap)))), notes)
 
 
 @mcp.tool()
@@ -370,45 +465,69 @@ def set_exp_share(on: bool, reason: str | None = None) -> dict:
 
 
 @mcp.tool()
-def pc_deposit(slot: int, box: int | str, reason: str | None = None) -> dict:
-    """[act] Put the party Pokemon in `slot` (1-6) into PC box `box` (a 1-based number or a name): travel to the nearest Pokemon Center if needed, stand at the PC, storage PC, DEPOSIT POKéMON, the slot, STORE, the box in the "Deposit in which BOX?" chooser. Every press is checked in RAM (cursor area/position, the Pokemon menu's own entry texts, the chooser's box) and the result is read back from the PC and the party (done/deposited with `box`, `box_slot`; records a `pc_deposit` event). RELEASE is never selected. Refuses before any press (rule_blocked or failed): a dead Pokemon outside the graveyard box (use bury), a living one into it, the last living party member (failed/last_pokemon), the last Pokemon, a full box, a bad slot or box. failed/not_discovered until `nuz discover --only pc_storage` has run at a PC. Optional `reason` is recorded as a decision event."""
+def pc_deposit(slot: int | str, box: int | str, reason: str | None = None) -> dict:
+    """[act] Put the party Pokemon in `slot` (counted from 1, 1-6, or its nickname) into PC box `box` (a 1-based number or a name): travel to the nearest Pokemon Center if needed, stand at the PC, storage PC, DEPOSIT POKéMON, the slot, STORE, the box in the "Deposit in which BOX?" chooser. Every press is checked in RAM (cursor area/position, the Pokemon menu's own entry texts, the chooser's box) and the result is read back from the PC and the party (done/deposited with `box`, `box_slot`; records a `pc_deposit` event). RELEASE is never selected. Refuses before any press (rule_blocked or failed): a dead Pokemon outside the graveyard box (use bury), a living one into it, the last living party member (failed/last_pokemon), the last Pokemon, a full box, a bad slot or box. failed/not_discovered until `nuz discover --only pc_storage` has run at a PC. Optional `reason` is recorded as a decision event. Name the Pokemon by its nickname (a string, matched ignoring case) rather than a number; the result's `resolved` names who each slot resolved to; an unknown name is refused (unknown_name, the names in the hint, nothing pressed)."""
+    vals, notes, bad = _by_name([("slot", slot, 1, "")], _party_mons)
+    if bad:
+        return bad
+    slot, = vals
     args = {"slot": slot, "box": box, "reason": reason}
-    return _play("pc_deposit", args, lambda: _guard(lambda: _get_ctx()[2].pc_deposit(slot, box)))
+    return _noted(_play("pc_deposit", args, lambda: _guard(lambda: _get_ctx()[2].pc_deposit(slot, box))), notes)
 
 
 @mcp.tool()
-def pc_withdraw(box: int | str, box_slot: int, reason: str | None = None) -> dict:
-    """[act] Take the Pokemon in PC box `box` (1-based number or name), slot `box_slot` (1-30, row by row, 6 across) into the party: at a Pokemon Center PC, storage PC, WITHDRAW POKéMON, the box title arrows, the slot, WITHDRAW. Verified by the PC contents and the party (done/withdrawn, records a `pc_withdraw` event). Refuses before any press: a dead Pokemon (one at 0 HP in the box included), anything in the graveyard box (nothing leaves it), a full party, an empty slot, a bad box or slot. Optional `reason` is recorded as a decision event."""
+def pc_withdraw(box: int | str, box_slot: int | str, reason: str | None = None) -> dict:
+    """[act] Take the Pokemon in PC box `box` (1-based number or name), slot `box_slot` (counted from 1, 1-30, row by row, 6 across; or the boxed Pokemon's nickname) into the party: at a Pokemon Center PC, storage PC, WITHDRAW POKéMON, the box title arrows, the slot, WITHDRAW. Verified by the PC contents and the party (done/withdrawn, records a `pc_withdraw` event). Refuses before any press: a dead Pokemon (one at 0 HP in the box included), anything in the graveyard box (nothing leaves it), a full party, an empty slot, a bad box or slot. Optional `reason` is recorded as a decision event. Name the Pokemon by its nickname (a string, matched ignoring case) rather than a number; the result's `resolved` names who each slot resolved to; an unknown name is refused (unknown_name, the names in the hint, nothing pressed)."""
+    vals, notes, bad = _by_name([("box_slot", box_slot, 1, "")], lambda: _box_mons(box), "box slot")
+    if bad:
+        return bad
+    box_slot, = vals
     args = {"box": box, "box_slot": box_slot, "reason": reason}
-    return _play("pc_withdraw", args, lambda: _guard(lambda: _get_ctx()[2].pc_withdraw(box, box_slot)))
+    return _noted(_play("pc_withdraw", args, lambda: _guard(lambda: _get_ctx()[2].pc_withdraw(box, box_slot))), notes)
 
 
 @mcp.tool()
-def pc_move(from_box: int | str, from_slot: int, to_box: int | str, reason: str | None = None) -> dict:
-    """[act] Move the boxed Pokemon at `from_box` / `from_slot` to the first free slot of `to_box` (boxes: 1-based number or name; slots 1-30): MOVE POKéMON, pick it up (MOVE), carry it across the box arrows, PLACE. Verified by the PC contents (done/moved with `box`, `box_slot`; records a `pc_move` event). Refuses before any press: moving out of the graveyard box, a living Pokemon into it, a dead one (0 HP included) anywhere else, the same box, a full target box, an empty slot. If a step fails while the Pokemon is in the cursor's hand the result says so: check `pc`. Optional `reason` is recorded as a decision event."""
+def pc_move(from_box: int | str, from_slot: int | str, to_box: int | str, reason: str | None = None) -> dict:
+    """[act] Move the boxed Pokemon at `from_box` / `from_slot` to the first free slot of `to_box` (boxes: 1-based number or name; `from_slot` counted from 1, 1-30, or the boxed Pokemon's nickname): MOVE POKéMON, pick it up (MOVE), carry it across the box arrows, PLACE. Verified by the PC contents (done/moved with `box`, `box_slot`; records a `pc_move` event). Refuses before any press: moving out of the graveyard box, a living Pokemon into it, a dead one (0 HP included) anywhere else, the same box, a full target box, an empty slot. If a step fails while the Pokemon is in the cursor's hand the result says so: check `pc`. Optional `reason` is recorded as a decision event. Name the Pokemon by its nickname (a string, matched ignoring case) rather than a number; the result's `resolved` names who each slot resolved to; an unknown name is refused (unknown_name, the names in the hint, nothing pressed)."""
+    vals, notes, bad = _by_name([("from_slot", from_slot, 1, "")], lambda: _box_mons(from_box), "box slot")
+    if bad:
+        return bad
+    from_slot, = vals
     args = {"from_box": from_box, "from_slot": from_slot, "to_box": to_box, "reason": reason}
-    return _play("pc_move", args, lambda: _guard(lambda: _get_ctx()[2].pc_move(from_box, from_slot, to_box)))
+    return _noted(_play("pc_move", args, lambda: _guard(lambda: _get_ctx()[2].pc_move(from_box, from_slot, to_box))), notes)
 
 
 @mcp.tool()
-def bury(slot: int, reason: str | None = None) -> dict:
-    """[act] Put the dead party Pokemon in `slot` (1-6) into the graveyard box (rules `pc.graveyard_box`, default the last box) at a Pokemon Center PC; a `pc_deposit` event with why=bury. Refused (rule_blocked) for a Pokemon that is not dead. Same checks and presses as pc_deposit. Optional `reason` is recorded as a decision event."""
+def bury(slot: int | str, reason: str | None = None) -> dict:
+    """[act] Put the dead party Pokemon in `slot` (counted from 1, 1-6, or its nickname) into the graveyard box (rules `pc.graveyard_box`, default the last box) at a Pokemon Center PC; a `pc_deposit` event with why=bury. Refused (rule_blocked) for a Pokemon that is not dead. Same checks and presses as pc_deposit. Optional `reason` is recorded as a decision event. Name the Pokemon by its nickname (a string, matched ignoring case) rather than a number; the result's `resolved` names who each slot resolved to; an unknown name is refused (unknown_name, the names in the hint, nothing pressed)."""
+    vals, notes, bad = _by_name([("slot", slot, 1, "")], _party_mons)
+    if bad:
+        return bad
+    slot, = vals
     args = {"slot": slot, "reason": reason}
-    return _play("bury", args, lambda: _guard(lambda: _get_ctx()[2].bury(slot, _graveyard_ref())))
+    return _noted(_play("bury", args, lambda: _guard(lambda: _get_ctx()[2].bury(slot, _graveyard_ref()))), notes)
 
 
 @mcp.tool()
-def bench(slot: int, box: int | str | None = None, force: bool = False, reason: str | None = None) -> dict:
-    """[act] Box the party Pokemon in `slot` (1-6) because it is over the level cap: into `box`, else the first box with room that is not the graveyard; a `pc_deposit` event with why=bench. Refused (rule_blocked) unless the Pokemon is above the current cap, unless `force=True` with a `reason` (logged as a rule_note); never a dead Pokemon (bury) or the last living one. Same presses as pc_deposit."""
+def bench(slot: int | str, box: int | str | None = None, force: bool = False, reason: str | None = None) -> dict:
+    """[act] Box the party Pokemon in `slot` (counted from 1, 1-6, or its nickname) because it is over the level cap: into `box`, else the first box with room that is not the graveyard; a `pc_deposit` event with why=bench. Refused (rule_blocked) unless the Pokemon is above the current cap, unless `force=True` with a `reason` (logged as a rule_note); never a dead Pokemon (bury) or the last living one. Same presses as pc_deposit. Name the Pokemon by its nickname (a string, matched ignoring case) rather than a number; the result's `resolved` names who each slot resolved to; an unknown name is refused (unknown_name, the names in the hint, nothing pressed)."""
+    vals, notes, bad = _by_name([("slot", slot, 1, "")], _party_mons)
+    if bad:
+        return bad
+    slot, = vals
     args = {"slot": slot, "box": box, "force": force, "reason": reason}
-    return _play("bench", args, lambda: _guard(lambda: _get_ctx()[2].bench(slot, box, _graveyard_ref())))
+    return _noted(_play("bench", args, lambda: _guard(lambda: _get_ctx()[2].bench(slot, box, _graveyard_ref()))), notes)
 
 
 @mcp.tool()
-def unbench(box: int | str, box_slot: int, reason: str | None = None) -> dict:
-    """[act] Take a benched Pokemon (PC `box`, slot `box_slot`) back into the party once the level cap has risen to or above its level; a `pc_withdraw` event with why=unbench. Refused (rule_blocked) while it is still over the cap, for a dead one (0 HP in the box included) or anything in the graveyard box; refused (cap_unknown) while caps are on but the cap cannot be read. Same presses as pc_withdraw."""
+def unbench(box: int | str, box_slot: int | str, reason: str | None = None) -> dict:
+    """[act] Take a benched Pokemon (PC `box`, slot `box_slot`: counted from 1, 1-30, or its nickname) back into the party once the level cap has risen to or above its level; a `pc_withdraw` event with why=unbench. Refused (rule_blocked) while it is still over the cap, for a dead one (0 HP in the box included) or anything in the graveyard box; refused (cap_unknown) while caps are on but the cap cannot be read. Same presses as pc_withdraw. Name the Pokemon by its nickname (a string, matched ignoring case) rather than a number; the result's `resolved` names who each slot resolved to; an unknown name is refused (unknown_name, the names in the hint, nothing pressed)."""
+    vals, notes, bad = _by_name([("box_slot", box_slot, 1, "")], lambda: _box_mons(box), "box slot")
+    if bad:
+        return bad
+    box_slot, = vals
     args = {"box": box, "box_slot": box_slot, "reason": reason}
-    return _play("unbench", args, lambda: _guard(lambda: _get_ctx()[2].unbench(box, box_slot)))
+    return _noted(_play("unbench", args, lambda: _guard(lambda: _get_ctx()[2].unbench(box, box_slot))), notes)
 
 
 def _level_cap_now():
@@ -424,9 +543,13 @@ def _level_cap_now():
 
 
 @mcp.tool()
-def grind(target_level: int | None = None, slots: list[int] | None = None, max_battles: int = 20, allow_status: bool = False,
+def grind(target_level: int | None = None, slots: list[int | str] | None = None, max_battles: int = 20, allow_status: bool = False,
           reason: str | None = None) -> dict:
-    """[act] Train party members up to `target_level` (default and maximum: the level cap), in this fixed order: 1. Exp. Candies, if the ROM has them and the bag holds any; 2. Rare Candies (both through use_item, anywhere, counted before use so nobody passes the cap; a Rare Candy only for a whole level); 3. Exp. Share on with the strongest living member under the cap in front (not the one method 4 would lead with; a member at the cap stays in the party and gains, never past the cap), until a KO would take anyone over the cap or nobody else is under the cap to lead; 4. Exp. Share off with the member to train in front, only while the battle preview shows no foe hit (or crit) can KO it, else it switches on that turn to a strong member whose switch_ins row has no warning (or runs). Battles (3, 4) repeat find_encounter("land", purpose="grind") on a used area, use the best damaging move, never throw a ball; every turn, whenever the battle preview shows one foe hit (or crit, or a move of unknown damage) can KO the lead, it switches, only to a member whose switch_ins row has no warning and whom the foe's strongest hit leaves at 30% HP or more, else run. `slots` lists the party members to train (default: every living member under the target). Stops: done/target_reached; done/cap_limit (the next KO would take a living member over the cap, or only a battler when the Exp. Share is known off: it ran); done/cap_unknown (exp data missing for the projection: it ran); done/near_target (no exp data: stops at target - 1); done/max_battles; done/target_can_be_one_shot (nobody could take its place safely: it ran); interrupted/status (a member that fought is poisoned, burned, asleep, frozen or paralyzed; the hint says what its ability does with the status, e.g. Poison Heal or Guts, and names a cure in the bag or the Center; whether to cure is yours: `allow_status=True` keeps training with the statuses the party has at the call and stops only for one gained during it, never with an asleep or frozen lead); interrupted/no_pp (the lead's damaging moves are out of PP: before a battle, or it ran; heal at a Center); interrupted/low_hp (a living member under 40% HP, or one foe hit can KO the lead and nobody healthy can switch in: it ran; heal, then call again); interrupted/fainted_member (a member at 0 HP or dead by the rules whatever its HP reads, slot in the hint: bury it first; checked before anything and before each battle); interrupted/party_unreadable (nothing pressed); interrupted/battle_lost; interrupted/trainer_battle; interrupted/no_damaging_move and interrupted/move_unknown: it ran; interrupted/turn_limit (the battle is still open: play it with battle_turn); interrupted/run_failed (RUN did not end the battle: it is still open; play it with battle_turn); failed/rule_blocked (battles on an area whose encounter is unused; candies were still used); failed/cap_unknown (caps on but the cap cannot be read; nothing pressed); failed/bad_slots, no_party, bad_max_battles (nothing pressed); or the use_item, party_order or battle result for anything unexpected (a learn-move prompt or evolution is NOT answered: answer it, then call grind again). Returns `members` (per member: `used` methods, `skipped` {method: why, e.g. no_exp_candy_in_rom, none_in_bag, exp_share_unknown, exp_share_held, no_exp_share, target_can_be_one_shot, or for exp_share a sentence naming who is at or would pass the cap and that method 4 was used instead}, before/after level, gained_exp, and after battles exp_per_battle and battles_to_target at that pace: fight by hand if that is too slow), `items_used`, `battles`, `turns`, `switches`, `levels` {before, after}, `restored` ({party_order, exp_share}: true when read back as found; else also `found`, `now`, `fix` (the exact calls to make, e.g. party_order(1, 3), set_exp_share(True); grind never makes them later) and `why`, e.g. the stop left you in a battle) and records each candy as an `item_used` event (as use_item does) and a `grind_session` event. Optional `reason` is recorded as a decision event."""
+    """[act] Train party members up to `target_level` (default and maximum: the level cap), in this fixed order: 1. Exp. Candies, if the ROM has them and the bag holds any; 2. Rare Candies (both through use_item, anywhere, counted before use so nobody passes the cap; a Rare Candy only for a whole level); 3. Exp. Share on with the strongest living member under the cap in front (not the one method 4 would lead with; a member at the cap stays in the party and gains, never past the cap), until a KO would take anyone over the cap or nobody else is under the cap to lead; 4. Exp. Share off with the member to train in front, only while the battle preview shows no foe hit (or crit) can KO it, else it switches on that turn to a strong member whose switch_ins row has no warning (or runs). Battles (3, 4) repeat find_encounter("land", purpose="grind") on a used area, use the best damaging move, never throw a ball; every turn, whenever the battle preview shows one foe hit (or crit, or a move of unknown damage) can KO the lead, it switches, only to a member whose switch_ins row has no warning and whom the foe's strongest hit leaves at 30% HP or more, else run. `slots` lists the party members to train, each a party slot counted from 1 (1-6) or a nickname (default: every living member under the target). Stops: done/target_reached; done/cap_limit (the next KO would take a living member over the cap, or only a battler when the Exp. Share is known off: it ran); done/cap_unknown (exp data missing for the projection: it ran); done/near_target (no exp data: stops at target - 1); done/max_battles; done/target_can_be_one_shot (nobody could take its place safely: it ran); interrupted/status (a member that fought is poisoned, burned, asleep, frozen or paralyzed; the hint says what its ability does with the status, e.g. Poison Heal or Guts, and names a cure in the bag or the Center; whether to cure is yours: `allow_status=True` keeps training with the statuses the party has at the call and stops only for one gained during it, never with an asleep or frozen lead); interrupted/no_pp (the lead's damaging moves are out of PP: before a battle, or it ran; heal at a Center); interrupted/low_hp (a living member under 40% HP, or one foe hit can KO the lead and nobody healthy can switch in: it ran; heal, then call again); interrupted/fainted_member (a member at 0 HP or dead by the rules whatever its HP reads, slot in the hint: bury it first; checked before anything and before each battle); interrupted/party_unreadable (nothing pressed); interrupted/battle_lost; interrupted/trainer_battle; interrupted/no_damaging_move and interrupted/move_unknown: it ran; interrupted/turn_limit (the battle is still open: play it with battle_turn); interrupted/run_failed (RUN did not end the battle: it is still open; play it with battle_turn); failed/rule_blocked (battles on an area whose encounter is unused; candies were still used); failed/cap_unknown (caps on but the cap cannot be read; nothing pressed); failed/bad_slots, no_party, bad_max_battles (nothing pressed); or the use_item, party_order or battle result for anything unexpected (a learn-move prompt or evolution is NOT answered: answer it, then call grind again). Returns `members` (per member: `used` methods, `skipped` {method: why, e.g. no_exp_candy_in_rom, none_in_bag, exp_share_unknown, exp_share_held, no_exp_share, target_can_be_one_shot, or for exp_share a sentence naming who is at or would pass the cap and that method 4 was used instead}, before/after level, gained_exp, and after battles exp_per_battle and battles_to_target at that pace: fight by hand if that is too slow), `items_used`, `battles`, `turns`, `switches`, `levels` {before, after}, `restored` ({party_order, exp_share}: true when read back as found; else also `found`, `now`, `fix` (the exact calls to make, e.g. party_order(1, 3), set_exp_share(True); grind never makes them later) and `why`, e.g. the stop left you in a battle) and records each candy as an `item_used` event (as use_item does) and a `grind_session` event. Optional `reason` is recorded as a decision event. Name the Pokemon by its nickname (a string, matched ignoring case) rather than a number; the result's `resolved` names who each slot resolved to; an unknown name is refused (unknown_name, the names in the hint, nothing pressed)."""
+    vals, notes, bad = _by_name([("slots", v, 1, "") for v in slots] if isinstance(slots, list) else [], _party_mons)
+    if bad:
+        return bad
+    slots = vals if isinstance(slots, list) else slots
     args = {"target_level": target_level, "slots": slots, "max_battles": max_battles, "allow_status": allow_status, "reason": reason}
     def run():
         cap = _level_cap_now()
@@ -445,7 +568,7 @@ def grind(target_level: int | None = None, slots: list[int] | None = None, max_b
                 return f"rule_check_failed: the rules could not be checked ({type(e).__name__}: {e}); nothing was pressed"
         return _with_battle_hint(_get_ctx()[2].grind(target_level, cap, slots, max_battles, check=check, allow_status=allow_status))
 
-    return _play("grind", args, lambda: _guard(run))
+    return _noted(_play("grind", args, lambda: _guard(run)), notes)
 
 
 @mcp.tool()
@@ -496,11 +619,14 @@ def battle_preview() -> dict:
 @mcp.tool()
 def battle_turn(action: dict, reason: str | None = None) -> dict:
     """[act] Make one battle decision and press through the resulting text.
-    Single battle: {"move": 0}. Double battle: {"orders": [{"pos": "left", "move": 1, "target": "foe_right"}, {"pos": "right", "switch": 4}]} (an item order: {"pos": "left", "item": "Potion", "target": 2}).
-    action is exactly one of: {"move": 0-3} (a slot of your active Pokemon), {"switch": 0-5} (a party slot from the `party` list, never the one on the field: from the action menu it switches voluntarily; at the party menu that "Use next POKéMON?" or a faint opens (interrupted/choose_switch) it sends that slot out; slots then follow the menu's order, which can differ from the party order after a switch, so take the slot from the `party` list in the choose_switch result, never from an earlier get_state or preview. Never a fainted or active slot; a slot dead by the rules is refused (rule_blocked) whatever its HP reads; nothing is pressed if the menu is not as expected; read the preview's `switch_ins` first: the foe hits the incoming Pokemon this turn), {"run": true} (wild battles; refused with nothing pressed in a known trainer battle; allowed while the battle kind cannot be read, where in a trainer battle the game itself says no), {"advance": true} (press A through battle text, e.g. the intro after a battle starts, up to the action menu), {"item": name, "target": 0-5} (use a bag item, by its in-game name, if the rules allow items in battle: medicine (potions, status cures) on the party slot `target` (numbered as for switch: 0 is the first `party` slot; the in-battle menu's own order is matched by personality), or an X item / Guard Spec. / Poké Doll on the active Pokemon with no target; it spends the turn and the foe moves. Refused with nothing pressed: unknown_item, not_in_bag, needs_target, bad_slot, dead (0 HP: no Revive either), not_usable (no battle use, a ball: use catch, or an Ether-type item that asks for a move), bad_action (a target for an item that takes none), and rule_blocked when the rules ban it or allow no items in battle. failed/no_effect when the game says it won't have any effect: back at the action menu, the item kept and the turn not spent. A used item comes back as `item_event` (item_used, HP before and at the end of the call)), or {"evolution": "allow"|"cancel"} (answer an evolution scene it stopped at: allow lets it evolve, cancel presses B to stop it; the scene's packet shows the stats and moves before and after, and cancelling is permanent for that level-up).
+    Single battle: {"move": 0}. Double battle: {"orders": [{"pos": "left", "move": 1, "target": "foe_right"}, {"pos": "right", "switch": 4}]} (an item order: {"pos": "left", "item": "Potion", "target": 2}). In battle a party slot (`switch`, an item's `target`) counts from 0, unlike the field tools' 1-6: name the Pokemon by nickname instead ({"switch": "Harpoon"}, {"item": "Potion", "target": "Buoybell"}); the result's `resolved` names who each slot resolved to, and an unknown name is refused (unknown_name, the party's names in the hint, nothing pressed).
+    action is exactly one of: {"move": 0-3} (a slot of your active Pokemon), {"switch": 0-5 or nickname} (a party slot from the `party` list, counted from 0, never the one on the field: from the action menu it switches voluntarily; at the party menu that "Use next POKéMON?" or a faint opens (interrupted/choose_switch) it sends that slot out; slots then follow the menu's order, which can differ from the party order after a switch, so take the slot from the `party` list in the choose_switch result, never from an earlier get_state or preview. Never a fainted or active slot; a slot dead by the rules is refused (rule_blocked) whatever its HP reads; nothing is pressed if the menu is not as expected; read the preview's `switch_ins` first: the foe hits the incoming Pokemon this turn), {"run": true} (wild battles; refused with nothing pressed in a known trainer battle; allowed while the battle kind cannot be read, where in a trainer battle the game itself says no), {"advance": true} (press A through battle text, e.g. the intro after a battle starts, up to the action menu), {"item": name, "target": 0-5 or nickname} (use a bag item, by its in-game name, if the rules allow items in battle: medicine (potions, status cures) on the party slot `target` (counted from 0 as for switch: 0 is the first `party` slot, so the 6th Pokemon is 5; or its nickname; the in-battle menu's own order is matched by personality), or an X item / Guard Spec. / Poké Doll on the active Pokemon with no target; it spends the turn and the foe moves. Refused with nothing pressed: unknown_item, not_in_bag, needs_target, bad_slot, dead (0 HP: no Revive either), not_usable (no battle use, a ball: use catch, or an Ether-type item that asks for a move), bad_action (a target for an item that takes none), and rule_blocked when the rules ban it or allow no items in battle. failed/no_effect when the game says it won't have any effect: back at the action menu, the item kept and the turn not spent. A used item comes back as `item_event` (item_used, HP before and at the end of the call)), or {"evolution": "allow"|"cancel"} (answer an evolution scene it stopped at: allow lets it evolve, cancel presses B to stop it; the scene's packet shows the stats and moves before and after, and cancelling is permanent for that level-up).
     Stops at the next decision: done/turn with the next preview as state_summary (same fields as battle_preview, including `boosts`: non-zero stat stages per side; minPct/maxPct are % of the target's max HP, `ko` accounts for its current HP) when the action menu is back; done/battle_won|battle_lost|ran|caught|foe_fled when the battle ends (state_summary is the overworld state), or done/outcome_unknown when it ended but how could not be read (logged as unknown, never as a loss); interrupted/choice_prompt with prompt_kind and text for a prompt (learn_move: call learn_move; use_next, nickname, shift: call answer_prompt); interrupted/evolution with a packet; interrupted/choose_switch at the party menu; interrupted/unknown_screen when the screen is not recognised (nothing is pressed); interrupted/double_battle_unsupported in a wild double battle or one beside a partner (nothing pressed: call ask_user, never press_buttons); failed with a reason (not_my_turn, illegal_action, bad_action, menu_desync, not_discovered, timeout) when nothing or only the cursor moved; failed/move_refused when the game refused the move (its text is in the hint; never retried); failed/trapped when the game refused a switch (a trapping move or ability); failed/switch_unconfirmed when the party menu closed but the chosen Pokemon never showed as active (check get_state before acting). `retried: true` means a dropped move press (no battle text after it) was pressed once more; when the turn played and the next turn's move menu ended up open, one B (the menu's own back) gives done/turn at the action menu; if B does not bring it back, failed/menu_desync still carries the turn's `hits` and HP and nothing more is pressed. Battle tools return to the Fight/Bag menu themselves from an open move menu or battle bag (one B per menu level, read back after each; failed/menu_desync if it does not appear), so never use press_buttons for that; the party menu, prompts and text get no B. With every move at 0 PP, {"move": any slot} presses FIGHT and the game uses Struggle (`struggle: true`). Under Encore (battle_preview warns: must use X) FIGHT opens no move menu: {"move": any slot} plays the turn with the locked move, done/turn with `forced` {move, asked, note}; in a double battle order the locked move's slot (others are refused when the lock is known) and done/turn has `forced` {positions, note}. new_events lists level-ups, learned moves, evolutions and battle_end. Optional `reason` (1-3 sentences: why this move over the others, from the preview numbers) is recorded as a decision event with the preview.
-    Trainer double battles (get_state's `battle.format` is "double"; a walking tool's trainer_ahead stop with `double: true` says one is coming): call battle_preview first. One call carries one order for each of your Pokemon that gets an action menu this turn (the form at the top). Each order is {"pos": "left"|"right"} plus exactly one of "move": 0-3 (+ "target"), "switch": 0-5, or "item": name (+ "target": party slot 0-5); slots are 0-based party slots as above. A move's `target` ("foe_left", "foe_right", "ally" or "self") is required exactly when its preview row has `needs_target: true` (the game opens the target picker this turn) and must be one of the row's `vs` keys; otherwise leave it out (if given, it must be the one Pokemon the move will hit). Leave out a position that is empty or gets no menu (recharge, a locked move, Bide). The single forms ({"move": n} and the rest) are refused in a double battle (bad_action) and `orders` in a single battle; {"advance": true} works in both. Every order is checked before any press: failed/illegal_action with `refused` [{pos, reason, hint}] (bad_action, illegal_action, rule_blocked or not_discovered: a missing or extra order, a foe's position, an empty move slot, 0 PP, a move blocked by Disable, Taunt, Encore or a Choice lock, a move whose target screen is not discovered, a wrong or missing target, a fainted, Egg or on-field switch slot, a slot ordered twice, a Pokemon dead by the rules on the field, whose only order is a switch) and nothing pressed; the rules engine refuses the same way (rule_blocked, naming the order's position). Orders are entered left, then right. If one fails after another was entered, the tool backs out with B through screens it has identified (read back after each) and the result has `entered`, `held` (the orders the game still holds), `unknown` (those it could not tell; only when any) and `at` ({pos, phase} now); every other failed or interrupted result after orders were entered also has `held` and, when any, `unknown` (none held once the turn's text was paged). A call made at the right's action menu while the left can act first takes the left's held order back with B; failed/menu_desync if the game keeps it (call ask_user). failed/move_refused: the game refused an order (the position, the move and the game's text in the hint); the tool pages that text with one A, reads the seat's menu back and backs out to your first action menu, so the refused order is not held and `held` is normally []; if no menu came back, `held` and `unknown` say what the game may still hold. failed/no_effect: an item would have no effect (the item kept, the turn not spent). done/turn adds `format`, `entered`, `item_events`, `switched_in` {pos: {nickname, personality}} and `actives` {pos: personality}; `hits` carry `attacker_pos` and `target_pos` (one hit per target of a spread move), faint events carry `pos`. No B is pressed to leave a move menu or bag in a double battle: battle_turn needs one of your action menus (else not_my_turn, nothing pressed). When one of yours faints: interrupted/choose_switch with `position` (the position whose party menu is open) and `empty` (positions that will stay empty: no Pokemon left to send); {"switch": n} fills that position (with two empty positions the game asks for the other next: another choose_switch); a Pokemon already on the field or already sent to the other position is refused, nothing pressed."""
-    return _play("battle_turn", {"action": action, "reason": reason}, lambda: _guard(lambda: _get_ctx()[2].battle_turn(action)))
+    Trainer double battles (get_state's `battle.format` is "double"; a walking tool's trainer_ahead stop with `double: true` says one is coming): call battle_preview first. One call carries one order for each of your Pokemon that gets an action menu this turn (the form at the top). Each order is {"pos": "left"|"right"} plus exactly one of "move": 0-3 (+ "target"), "switch": 0-5, or "item": name (+ "target": party slot 0-5); slots count from 0 as above, or are the Pokemon's nickname ({"pos": "right", "switch": "Harpoon"}). A move's `target` ("foe_left", "foe_right", "ally" or "self") is required exactly when its preview row has `needs_target: true` (the game opens the target picker this turn) and must be one of the row's `vs` keys; otherwise leave it out (if given, it must be the one Pokemon the move will hit). Leave out a position that is empty or gets no menu (recharge, a locked move, Bide). The single forms ({"move": n} and the rest) are refused in a double battle (bad_action) and `orders` in a single battle; {"advance": true} works in both. Every order is checked before any press: failed/illegal_action with `refused` [{pos, reason, hint}] (bad_action, illegal_action, rule_blocked or not_discovered: a missing or extra order, a foe's position, an empty move slot, 0 PP, a move blocked by Disable, Taunt, Encore or a Choice lock, a move whose target screen is not discovered, a wrong or missing target, a fainted, Egg or on-field switch slot, a slot ordered twice, a Pokemon dead by the rules on the field, whose only order is a switch) and nothing pressed; the rules engine refuses the same way (rule_blocked, naming the order's position). Orders are entered left, then right. If one fails after another was entered, the tool backs out with B through screens it has identified (read back after each) and the result has `entered`, `held` (the orders the game still holds), `unknown` (those it could not tell; only when any) and `at` ({pos, phase} now); every other failed or interrupted result after orders were entered also has `held` and, when any, `unknown` (none held once the turn's text was paged). A call made at the right's action menu while the left can act first takes the left's held order back with B; failed/menu_desync if the game keeps it (call ask_user). failed/move_refused: the game refused an order (the position, the move and the game's text in the hint); the tool pages that text with one A, reads the seat's menu back and backs out to your first action menu, so the refused order is not held and `held` is normally []; if no menu came back, `held` and `unknown` say what the game may still hold. failed/no_effect: an item would have no effect (the item kept, the turn not spent). done/turn adds `format`, `entered`, `item_events`, `switched_in` {pos: {nickname, personality}} and `actives` {pos: personality}; `hits` carry `attacker_pos` and `target_pos` (one hit per target of a spread move), faint events carry `pos`. No B is pressed to leave a move menu or bag in a double battle: battle_turn needs one of your action menus (else not_my_turn, nothing pressed). When one of yours faints: interrupted/choose_switch with `position` (the position whose party menu is open) and `empty` (positions that will stay empty: no Pokemon left to send); {"switch": n} fills that position (with two empty positions the game asks for the other next: another choose_switch); a Pokemon already on the field or already sent to the other position is refused, nothing pressed."""
+    act, notes, bad = _battle_names(action)
+    if bad:
+        return bad
+    return _noted(_play("battle_turn", {"action": act, "reason": reason}, lambda: _guard(lambda: _get_ctx()[2].battle_turn(act))), notes)
 
 
 @mcp.tool()
@@ -531,10 +657,14 @@ def answer_prompt(answer: str, reason: str = "") -> dict:
 
 
 @mcp.tool()
-def choose_party(slots: list[int], reason: str | None = None) -> dict:
-    """[act] Pick who fights on the party screen a battle beside a partner opens first (it shows CONFIRM under the party; the Mossdeep Space Center battle with Steven): `slots` are 1 to 3 different party slots (1-6) in fighting order, the first leads; pick fewer than 3 when fewer can fight. Each is chosen by ENTER in its submenu, read back in RAM, then CONFIRM (done/chosen with `chosen` [{slot, nickname, personality}]). Never presses B or CANCEL. Refused with nothing pressed: not_live_checked (battles beside a partner are not live-checked yet: only a test run may use it; call ask_user), bad_action (not 1 to 3 different slots), illegal_action (an empty slot, an Egg or 0 HP), not_choose_screen (that party screen is not open), not_discovered, and rule_blocked for a Pokemon dead by the rules. Any unexpected screen stops with nothing more pressed (failed/menu_desync, no_enter: the submenu shows NO ENTRY, too_many), with `chosen` so far: call ask_user, never press_buttons. Optional `reason` is recorded as a decision event."""
+def choose_party(slots: list[int | str], reason: str | None = None) -> dict:
+    """[act] Pick who fights on the party screen a battle beside a partner opens first (it shows CONFIRM under the party; the Mossdeep Space Center battle with Steven): `slots` are 1 to 3 different party slots (counted from 1, 1-6, or nicknames) in fighting order, the first leads; pick fewer than 3 when fewer can fight. Each is chosen by ENTER in its submenu, read back in RAM, then CONFIRM (done/chosen with `chosen` [{slot, nickname, personality}]). Never presses B or CANCEL. Refused with nothing pressed: not_live_checked (battles beside a partner are not live-checked yet: only a test run may use it; call ask_user), bad_action (not 1 to 3 different slots), illegal_action (an empty slot, an Egg or 0 HP), not_choose_screen (that party screen is not open), not_discovered, and rule_blocked for a Pokemon dead by the rules. Any unexpected screen stops with nothing more pressed (failed/menu_desync, no_enter: the submenu shows NO ENTRY, too_many), with `chosen` so far: call ask_user, never press_buttons. Optional `reason` is recorded as a decision event. Name the Pokemon by its nickname (a string, matched ignoring case) rather than a number; the result's `resolved` names who each slot resolved to; an unknown name is refused (unknown_name, the names in the hint, nothing pressed)."""
+    vals, notes, bad = _by_name([("slots", v, 1, "") for v in slots] if isinstance(slots, list) else [], _party_mons)
+    if bad:
+        return bad
+    slots = vals if isinstance(slots, list) else slots
     args = {"slots": slots, "reason": reason}
-    return _play("choose_party", args, lambda: _guard(lambda: _get_ctx()[2].choose_party(slots, reason or "")))
+    return _noted(_play("choose_party", args, lambda: _guard(lambda: _get_ctx()[2].choose_party(slots, reason or ""))), notes)
 
 
 # -- read-only lookups (not recorded, work without an active run or emulator) ---------------------------

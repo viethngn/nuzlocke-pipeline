@@ -60,8 +60,8 @@ class ItemMixin:
                                   "nothing was pressed"), None
         party_target = it.field_use == PARTY_TARGET
         if party_target and target is None:
-            return ("needs_target", f"{it.name} is used on a party Pokémon: pass target, a party slot 0-5 (as for "
-                                    "switch); nothing was pressed"), None
+            return ("needs_target", f"{it.name} is used on a party Pokémon: pass target, the Pokémon's nickname or "
+                                    "a party slot counted from 0 (as for switch); nothing was pressed"), None
         if not party_target and target is not None:
             return ("bad_action", f"{it.name} acts on the Pokémon in battle and takes no target; nothing was pressed"), None
         miss = self._item_missing(party_target)
