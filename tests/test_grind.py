@@ -78,7 +78,8 @@ class Sim(GrindMixin):
     def battle_preview(self):
         self.calls.append(("battle_preview",))
         act = getattr(getattr(self, "battle", None), "_active_personality", lambda: None)()
-        return {"theirs": [{"move": "Tackle", "maxPct": self.foe_hits, "critMaxPct": self.foe_hits * 1.5}],
+        front = self.bench_hits.get(act if act is not None else self.party[0].personality, self.foe_hits)
+        return {"theirs": [{"move": "Tackle", "maxPct": front, "critMaxPct": front * 1.5}],
                 "switch_ins": [{"slot": i, "name": m.nickname, "theirs": [{"move": "Tackle", "maxPct": self.bench_hits.get(m.personality, self.foe_hits)}]}
                                | ({"warning": "one hit can KO it"} if m.personality in self.frail else {})
                                for i, m in enumerate(self.party) if m.hp > 0 and (m.personality != act if act is not None else i)]}
@@ -238,10 +239,12 @@ def test_a_trainer_battle_stops_the_grind():
 def test_switch_only_when_the_lead_is_in_danger_and_someone_is_healthy():
     g = Sim([mon(1, hp=6, mx=30), mon(2)])
     g.enemy = mon(900, species=2)
+    g.foe_hits = 30.0                                  # one hit (a crit: 45%) can KO the lead at 6/30
     r = g._grind_battle([g.party[0]], 15, {"steps": 0})
     assert ("battle_turn", {"switch": 1}) in g.calls
     g2 = Sim([mon(1, hp=6, mx=30), mon(2, hp=5, mx=30)])
     g2.enemy = mon(900, species=2)
+    g2.foe_hits = 30.0                                  # one hit (a crit: 45%) can KO the lead at 6/30
     out = g2._grind_battle([g2.party[0]], 15, {"steps": 0})
     assert out[:2] == ("interrupted", "low_hp") and "run" in g2.names() and "switch" not in g2.names()
 
@@ -343,6 +346,7 @@ def test_a_failed_run_at_the_cap_is_not_reported_as_ran():
 def test_a_failed_run_at_low_hp_is_not_reported_as_ran():
     g = Sim([mon(1, hp=6, mx=30), mon(2, hp=5, mx=30)])
     g.enemy, g.run_fails = mon(900, species=2), True
+    g.foe_hits = 30.0                                  # one hit (a crit: 45%) can KO the lead at 6/30
     out = g._grind_battle([g.party[0]], 15, {"steps": 0})
     assert out[:2] == ("interrupted", "run_failed") and "in danger" in out[2] and out[3]["last"] == "turn"
     assert g.names()[-1] == "run" and g.names().count("run") == 1 and "switch" not in g.names()
@@ -352,6 +356,7 @@ def test_a_run_that_ends_with_an_unread_outcome_is_not_reported_as_still_open():
     # the battle ended but its text was missed ("Got away safely!" not captured): done/outcome_unknown
     g = Sim([mon(1, hp=6, mx=30), mon(2, hp=5, mx=30)])
     g.enemy = mon(900, species=2)
+    g.foe_hits = 30.0                                  # one hit (a crit: 45%) can KO the lead at 6/30
     real = g.battle_turn
     g.battle_turn = lambda a: {"status": "done", "reason": "outcome_unknown", "steps": 1} if a.get("run") else real(a)
     out = g._grind_battle([g.party[0]], 15, {"steps": 0})
@@ -362,6 +367,7 @@ def test_a_run_that_ends_with_an_unread_outcome_is_not_reported_as_still_open():
 def test_a_run_with_an_unknown_battle_state_does_not_claim_the_battle_is_open():
     g = Sim([mon(1, hp=6, mx=30), mon(2, hp=5, mx=30)])
     g.enemy = mon(900, species=2)
+    g.foe_hits = 30.0                                  # one hit (a crit: 45%) can KO the lead at 6/30
     real = g.battle_turn
     g.battle_turn = lambda a: {"status": "failed", "reason": "timeout", "steps": 1} if a.get("run") else real(a)
     out = g._grind_battle([g.party[0]], 15, {"steps": 0})
@@ -376,6 +382,7 @@ def test_a_switch_to_party_slot_0_off_the_field_is_accepted_by_the_actor():
     g.active = 3
     g.battle = NS(_active_personality=lambda: g.active)
     g.enemy = mon(900, species=2)
+    g.foe_hits = 30.0                                  # one hit (a crit: 45%) can KO the lead at 6/30
     act = NS(_party=lambda: g.party)
     real = g.battle_turn
 
@@ -542,6 +549,7 @@ def test_a_danger_switch_never_takes_a_member_with_a_switch_in_warning():
     # Exp. Share method (no guard): the lead is low, the bench is a Lv 2 the foe can one-shot -> run, no switch
     g = Sim([mon(1, level=14, hp=6, mx=30), mon(2, level=2, hp=14, mx=14, nick="Driftwood")])
     g.enemy, g.frail = mon(900, level=4, species=2), {2}
+    g.foe_hits = 30.0                                  # one hit (a crit: 45%) can KO the lead at 6/30
     out = g._grind_battle([g.party[1]], 15, {"steps": 0})
     assert out[:2] == ("interrupted", "low_hp") and "switch" not in g.names() and "run" in g.names()
 
@@ -550,6 +558,7 @@ def test_a_danger_switch_never_takes_a_member_the_strongest_hit_would_leave_in_d
     # no warning, but 80% of 14 HP leaves 2.8: under DANGER_HP -> not a safe switch-in
     g = Sim([mon(1, level=14, hp=6, mx=30), mon(2, level=2, hp=14, mx=14)])
     g.enemy, g.bench_hits = mon(900, level=4, species=2), {2: 80.0}
+    g.foe_hits = 30.0                                  # one hit (a crit: 45%) can KO the lead at 6/30
     out = g._grind_battle([g.party[1]], 15, {"steps": 0})
     assert out[:2] == ("interrupted", "low_hp") and "switch" not in g.names()
     # the turn-one switch for a guarded target follows the same rule
@@ -635,6 +644,7 @@ def test_an_asleep_lead_stops_even_with_allow_status():
 def test_a_statused_or_ppless_member_is_never_a_switch_in():
     g = Sim([mon(1, level=14, hp=6, mx=30), mon(2, status=PSN), mon(3, pp=(40, 0, 0))])
     g.enemy = mon(900, level=4, species=2)
+    g.foe_hits = 30.0                                  # one hit (a crit: 45%) can KO the lead at 6/30
     out = g._grind_battle([g.party[0]], 15, {"steps": 0})
     assert out[:2] == ("interrupted", "low_hp") and "switch" not in g.names()
 
@@ -675,3 +685,34 @@ def test_the_engine_is_asked_again_before_every_battle(env):
 def test_without_an_engine_a_member_with_hp_is_trained():
     g = Sim([mon(1, level=9, exp=729), mon(2, level=9, exp=729)])
     assert g.grind(target_level=10, cap=15)["reason"] == "target_reached"
+
+
+# -- audit A1: every lead, every turn, is checked against a one-hit KO --------------------------------------------
+
+def test_an_exp_share_lead_a_foe_hit_can_ko_is_never_left_in():
+    # method 3 (no guard): a lead at 12/30 against a 60% hit; grind used to attack twice without a preview
+    g = Sim([mon(1, level=14, hp=12, mx=30), mon(2, level=12)])
+    g.enemy, g.foe_hits, g.bench_hits = mon(900, level=4, species=2), 60.0, {2: 10.0}
+    g._grind_battle([g.party[0]], 15, {"steps": 0})
+    assert g.names()[1:3] == ["battle_preview", "switch"]
+    g2 = Sim([mon(1, level=14, hp=12, mx=30)])
+    g2.enemy, g2.foe_hits = mon(900, level=4, species=2), 60.0
+    out = g2._grind_battle([g2.party[0]], 15, {"steps": 0})
+    assert out[:2] == ("interrupted", "low_hp") and "move" not in g2.names() and g2.names()[-1] == "run"
+
+
+def test_a_switch_in_left_low_by_a_hit_is_checked_again_next_turn():
+    # switched in at 65% against a 34% max hit (65 - 34 = 31 >= 30: accepted); hit to 31%, the next hit can KO it
+    g = Sim([mon(1, level=14, hp=6, mx=30), mon(2, level=12, hp=65, mx=100)])
+    g.enemy, g.foe_hits, g.bench_hits = mon(900, level=4, species=2), 34.0, {2: 34.0}
+    real = g.battle_turn
+
+    def bt(a):
+        r = real(a)
+        if "switch" in a:
+            g.party[0].hp = 31                                 # the switch-in takes the 34% hit
+        return r
+    g.battle_turn = bt
+    out = g._grind_battle([g.party[0]], 15, {"steps": 0})
+    assert ("battle_turn", {"switch": 1}) in g.calls and "move" not in g.names()
+    assert out[:2] == ("interrupted", "low_hp") and g.names()[-1] == "run"

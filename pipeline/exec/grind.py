@@ -436,8 +436,9 @@ class GrindMixin(StatusMixin):
 
     def _grind_battle(self, listed, cap, state, share_off: bool = False, guard=frozenset()):
         """Play one wild battle. None when it ended normally, else (status, reason, hint[, extra]). ``share_off``: only
-        the battlers gain exp, so the cap projection covers them, not the whole party. ``guard``: personalities that
-        never stay on the field while the preview says one foe hit (or crit) can KO them."""
+        the battlers gain exp, so the cap projection covers them, not the whole party. No lead stays on the field while the
+        preview says one foe hit (or crit) can KO it. ``guard``: personalities never switched in (the training targets);
+        a guarded lead with nobody to take over ends target_can_be_one_shot, any other low_hp."""
         r = self.battle_turn({"advance": True})
         state["steps"] += r.get("steps", 0)
         hint = (r.get("hint") or "").lower()
@@ -492,23 +493,18 @@ class GrindMixin(StatusMixin):
                     if (m.hp - worst) / m.max_hp >= DANGER_HP:
                         alts.append((m.level, i))
                 return max(alts)[1] if alts else None
-            if lead.personality in guard:
-                pv = self.battle_preview()
-                if one_shot(pv, lead):
-                    alt = switch_to(pv)
-                    if alt is None:
+            pv = self.battle_preview()      # every lead, every turn: no lead stays in where one foe hit can KO it
+            if one_shot(pv, lead):
+                alt = switch_to(pv)
+                if alt is None:
+                    if lead.personality in guard:
                         return self._run_away(state, "done", "target_can_be_one_shot",
                                               f"one foe hit can KO {lead.nickname} and nobody can take its place safely")
-                    r = self.battle_turn({"switch": alt})
-                    state["steps"] += r.get("steps", 0)
-                    continue
-            if self._frac(lead) < DANGER_HP:
-                alt = switch_to(self.battle_preview()) if any(can_take(m) for m in st.party) else None
-                if alt is not None:
-                    r = self.battle_turn({"switch": alt})
-                    state["steps"] += r.get("steps", 0)
-                    continue
-                return self._run_away(state, "interrupted", "low_hp", f"{lead.nickname} is in danger and nobody healthy can take over")
+                    return self._run_away(state, "interrupted", "low_hp", f"{lead.nickname} is in danger (one foe hit can "
+                                          "KO it) and nobody healthy can take over")
+                r = self.battle_turn({"switch": alt})
+                state["steps"] += r.get("steps", 0)
+                continue
             rows = [m for m in (r.get("state_summary") or {}).get("mine") or [] if isinstance(m, dict) and not m.get("status")]
             moves = [(i, m) for i, m in enumerate(rows)       # damaging, with PP, not blocked, not of no effect
                      if "expected_pct" in m and m.get("pp", 1) > 0 and "blocked" not in m and (m.get("maxPct") or 0) > 0]
