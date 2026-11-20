@@ -5,9 +5,15 @@
    keeps the member at or under the cap (a Rare Candy only for a whole level up to the target), each one through
    ``use_item``.
 3. Exp. Share on, the strongest living member under the cap in front, other than the one method 4 would lead with
-   (a party Exp. Share only): the weak ones level without taking a hit. A member at the cap stays in the party and
-   gains through the share. It ends once a KO would take anyone over the cap, or nobody else is under the cap to lead.
-   The skip reason names who is at the cap and that method 4 was used instead.
+   (a party Exp. Share only): the weak ones level without taking a hit. It ends once a KO would take anyone over the
+   cap, or nobody else is under the cap to lead. The skip reason names who is at the cap and that method 4 was used
+   instead.
+
+Before 3 and 4, a living member at the cap that the battles would give exp (through a party Exp. Share that will be on,
+one of unknown kind, or a held one it holds) stops grind: interrupted/capped_in_party, the hint names it and says to
+pc_deposit it, call grind again, then pc_withdraw it before the gym (owner's ruling: its exp share ends grind early at
+the cap). ``keep_capped=True`` keeps it in the party (it gains, never past the cap). With the share off it is never a
+lead, only the switch-in that saves a lead in danger, so it does not stop grind.
 4. Exp. Share off, the lowest member to train in front. Each turn it is on the field the battle preview must show that
    no foe hit (or crit) can KO it; else it switches to a strong member whose ``switch_ins`` row has no warning, or runs.
 
@@ -27,7 +33,8 @@ take the hit for it: ran), interrupted/status (a member that fought is poisoned,
 checked between battles; with ``allow_status`` only a status gained during the call, or a lead that is asleep or
 frozen; the hint says what its ability does with it), interrupted/no_pp (the lead's damaging
 moves are out of PP: before a battle, or it ran), interrupted/low_hp (a living member under 40% HP: heal first), interrupted/fainted_member
-(0 HP, or dead by the rules engine's check whatever its HP: bury it first), interrupted/party_unreadable, interrupted/trainer_battle, interrupted/no_damaging_move,
+(0 HP, or dead by the rules engine's check whatever its HP: bury it first), interrupted/capped_in_party (before any
+battle: put the member at the cap in the PC, or keep_capped=True), interrupted/party_unreadable,interrupted/trainer_battle, interrupted/no_damaging_move,
 interrupted/run_failed (RUN did not end the battle: it is still open and grind presses nothing more), the rules
 engine's refusal of battles on an unused area, and the underlying result for anything unexpected (a move-learn
 prompt, an evolution, a loss, a failed use_item or party_order) with nothing answered.
@@ -223,6 +230,50 @@ class GrindMixin(StatusMixin):
                 top, who = lv, f"{getattr(m, 'nickname', None)} (Lv. {m.level})"
         return (cap is not None and top > cap), top, who
 
+    def _nearest_pc(self) -> str | None:
+        """'the PC here' or '<town> (<n> steps)': heal_at_center's look-up, over the places' PCs; None when unknown."""
+        try:
+            s = self._state()
+            pcs = {p["map"]: p for p in self._nav().places if p["kind"] == "pc"}
+            if f"{s.map_group}.{s.map_num}" in pcs:
+                return "this Pokémon Center"
+            near = min(self._routes(list(pcs), s), key=lambda r: r["steps"])
+            return f"{pcs[near['map']].get('town')}'s Pokémon Center ({near['steps']} steps)"
+        except Exception:  # noqa: BLE001 - only a hint: no map data, not on the graph, no route
+            return None
+
+    def _capped_stop(self, cap: int, kind, share_on: bool) -> tuple[list, str] | None:
+        """(names, hint) when a living member at the cap would gain exp in grind's battles, which ends them early at the
+        cap: a party Exp. Share that will be on (``share_on``: method 3 runs, or it cannot be turned off), an Exp. Share
+        of unknown kind, or a held one it holds. None with no share, or a party share method 4 turns off (it then gains
+        only as the switch-in that saves a lead in danger), or when nobody alive is under the cap (nothing to deposit for)."""
+        if kind == "none" or (kind == "party" and not share_on):
+            return None
+        party = [m for m in self._state().party if hasattr(m, "level") and getattr(m, "hp", 0) > 0 and not getattr(m, "is_egg", False)]
+        item = ((getattr(self.profile, "mechanics", None) or {}).get("exp_share") or {}).get("item")
+        held = kind == "held"
+        capped = [m for m in party if m.level == cap and (not held or getattr(m, "held_item", None) in (None, item))]
+        if not capped or not any(m.level < cap for m in party):
+            return None
+        names = [m.nickname for m in capped]
+        it = "it" if len(names) == 1 else "them"
+        pc = self._nearest_pc()
+        hint = (f"{', '.join(names)} {'is' if it == 'it' else 'are'} at the level cap {cap} and would take exp in these "
+                f"battles ({'holding' if held else 'through'} the Exp. Share), so grind would stop early at the cap "
+                "(cap_limit). No battle started (candies were used as usual). Put " + it + " in the PC first: "
+                + ", ".join(f'pc_deposit("{n}", box)' for n in names)
+                + " into any box but the graveyard (`pc` lists them; `bench` is only for a Pokémon over the cap; "
+                "pc_deposit walks to the nearest Pokémon Center itself"
+                + (f": {pc}" if pc else "") + "). "
+                + (f"Take the Exp. Share off first (take_item) and give it to one that stays (give_item), or it goes into "
+                   "the PC too. " if held else "")
+                + f"Then call grind again, and take {it} back before the gym: "
+                + ", ".join(f'pc_withdraw(box, "{n}")' for n in names)
+                + ". If grind then stops with target_can_be_one_shot (nobody left can take a hit for the weak ones), or to "
+                "keep " + it + " in the party anyway, call grind with keep_capped=True (it stops before a KO takes "
+                + it + " over the cap).")
+        return names, hint
+
     @staticmethod
     def _candy_plan(m, rate: str, sizes: list, have: dict, target: int, cap: int | None) -> list:
         """The Exp. Candies for ``m``, counted before use: each time the largest that stays within the target's exp,
@@ -241,11 +292,12 @@ class GrindMixin(StatusMixin):
         return plan
 
     def grind(self, target_level: int | None = None, cap: int | None = None, slots: list[int] | None = None,
-              max_battles: int = 20, check=None, allow_status: bool = False) -> dict:
+              max_battles: int = 20, check=None, allow_status: bool = False, keep_capped: bool = False) -> dict:
         """``check(tool, args) -> refusal | None`` asks the rules engine (each candy as use_item, battles as grind_battles).
-        ``allow_status``: the statuses the party has at the call do not stop it (a new one does; never a lead that cannot act)."""
+        ``allow_status``: the statuses the party has at the call do not stop it (a new one does; never a lead that cannot act).
+        ``keep_capped``: battle with a member at the cap in the party (else interrupted/capped_in_party before battles)."""
         goal = {"type": "grind", "target_level": target_level, "slots": slots, "max_battles": max_battles,
-                "allow_status": allow_status}
+                "allow_status": allow_status, "keep_capped": keep_capped}
         s = self._state()
         party = [m for m in s.party if hasattr(m, "level") and not getattr(m, "is_egg", False)]
         if slots is not None and not all(isinstance(i, int) and 1 <= i <= len(s.party) for i in slots):
@@ -547,7 +599,7 @@ class GrindMixin(StatusMixin):
 
         def strongest():
             """Method 3's lead, read now: the strongest living member under the cap other than the one method 4 would
-            put in front. A member at the cap stays in the party and gains through the Exp. Share; the per-turn cap
+            put in front. A member at the cap (only with keep_capped) gains through the Exp. Share; the per-turn cap
             projection keeps it from passing the cap. None when nobody else is under the cap."""
             low = key(trainee())
             under = [m for m in self._state().party if getattr(m, "hp", 0) > 0 and not getattr(m, "is_egg", False)
@@ -561,7 +613,11 @@ class GrindMixin(StatusMixin):
                     f"({', '.join(at) or 'nobody'} at the cap); method 4 (Exp. Share off, the member to train in front) "
                     "was used instead")
         kind = share.get("kind")
-        why3 = ("exp_share_held" if kind == "held" else "no_exp_share" if kind == "none"
+        if not keep_capped and cap is not None:
+            stop = self._capped_stop(cap, kind, share0 is None or strongest() is not None)
+            if stop:
+                return finish("interrupted", "capped_in_party", stop[1], capped=stop[0])
+        why3 =("exp_share_held" if kind == "held" else "no_exp_share" if kind == "none"
                 else "exp_share_unknown" if share0 is None else no_lead() if strongest() is None else None)
         if why3 is None and not (share_now["on"] or set_share(True)):
             why3 = "exp_share_unknown"

@@ -562,7 +562,7 @@ def test_a_capped_member_that_a_shared_ko_would_pass_ends_method_3_and_the_reaso
     weak, mid = mon(1, level=5, exp=125, nick="Buoybell"), mon(3, level=8, exp=512, nick="Whirlpool")
     capped = mon(2, level=10, exp=1320, nick="Bowline")                    # 11 exp from Lv. 11
     g = Sim([capped, mid, weak], share=dict(SHARE_OFF, on=True))
-    r = g.grind(slots=[3], target_level=6, cap=10)
+    r = g.grind(slots=[3], target_level=6, cap=10, keep_capped=True)
     assert (r["status"], r["reason"]) == ("done", "target_reached") and weak.level == 6 and capped.level == 10
     # method 3: Whirlpool leads with the share on; the projection sees Bowline pass the cap: ran, then method 4
     assert g.calls[0] == ("party_order", 1, 2) and g.names()[1:4] == ["find_encounter", "advance", "run"]
@@ -574,12 +574,12 @@ def test_a_capped_member_that_a_shared_ko_would_pass_ends_method_3_and_the_reaso
                                          "front) was used instead")
 
 
-def test_a_member_at_the_cap_never_skips_method_3_for_the_others():
+def test_keep_capped_a_member_at_the_cap_never_skips_method_3_for_the_others():
     # tides-04: Bowline at the cap 15, Whirlpool Lv. 12 and Barnacle Lv. 10 to train: Whirlpool leads with the share on
     capped = mon(3, level=20, exp=8000, nick="Bowline")                 # 1261 exp of room at its cap level
     whirl, barn = mon(1, level=9, exp=729, nick="Whirlpool"), mon(2, level=6, exp=216, nick="Barnacle")
     g = Sim([whirl, barn, capped], share=dict(SHARE_OFF, on=True), gain=60)
-    r = g.grind(slots=[1, 2], target_level=10, cap=20)
+    r = g.grind(slots=[1, 2], target_level=10, cap=20, keep_capped=True)
     assert (r["status"], r["reason"]) == ("done", "target_reached") and capped.level == 20 and capped.exp == 8840
     assert not any(c[0] in ("set_exp_share", "party_order") for c in g.calls)     # Whirlpool already leads
     assert [m["used"] for m in r["members"]] == [["exp_share"], ["exp_share"]]
@@ -635,7 +635,7 @@ def test_exp_share_unknown_skips_method_3_and_keeps_the_whole_party_cap_check():
     weak, strong = mon(1, level=5, exp=125), mon(2, level=10, exp=1320)
     for share in ({"have": True, "on": None, "kind": "unknown", "source": "test"}, None):
         g = Sim([weak, strong], share=share)
-        r = g.grind(target_level=6, cap=10)
+        r = g.grind(target_level=6, cap=10, keep_capped=True)
         assert (r["status"], r["reason"]) == ("done", "cap_limit") and "move" not in g.names()   # strong could pass
         assert not any(c[0] == "set_exp_share" for c in g.calls)
         assert r["members"][0]["skipped"]["exp_share"] == "exp_share_unknown"
@@ -870,3 +870,60 @@ def test_ninjask_and_shedinja_share_a_personality_and_are_told_apart_by_species(
     r = g.grind(target_level=7, cap=15)
     assert r["reason"] == "target_reached" and [(m["name"], m["slot"]) for m in r["members"]] == [("Husk", 2)]
     assert ("party_order", 1, 2) in g.calls and [m.species for m in g.party] == [291, 292]   # Husk led, order put back
+
+
+# -- owner's ruling (after D-166 item 97): a member at the cap goes in the PC before the battles --------------------
+
+def test_a_member_at_the_cap_stops_grind_before_the_battles_naming_it():
+    # tides-04: Bowline at the cap with the share on would soak exp and end grind early: stop, nothing pressed
+    capped = mon(3, level=20, exp=8000, nick="Bowline")
+    whirl, barn = mon(1, level=9, exp=729, nick="Whirlpool"), mon(2, level=6, exp=216, nick="Barnacle")
+    g = Sim([whirl, barn, capped], share=dict(SHARE_OFF, on=True), bag={"Rare Candy": 1})
+    r = g.grind(target_level=10, cap=20)
+    assert (r["status"], r["reason"]) == ("interrupted", "capped_in_party") and r["capped"] == ["Bowline"]
+    assert g.names() == ["use_item"] and r["battles"] == 0 and r["items_used"] == {"Rare Candy": 1}   # candies still run
+    h = r["hint"]
+    assert 'pc_deposit("Bowline"' in h and 'pc_withdraw' in h and "keep_capped=True" in h and "slot" not in h
+
+
+def test_the_capped_hint_names_the_nearest_pc():
+    g = Sim([mon(1, level=5, exp=125), mon(2, level=10, exp=1320, nick="Bowline")], share=None)
+    g._nav = lambda: NS(places=[{"kind": "pc", "map": "2.2", "town": "Oldale Town"}, {"kind": "pc", "map": "3.1", "town": "Dewford Town"}])
+    g._routes = lambda keys, s: [{"map": "3.1", "steps": 90}, {"map": "2.2", "steps": 40}]
+    st = g._state
+    g._state = lambda: NS(**{**vars(st()), "map_group": 0, "map_num": 9})
+    assert "Oldale Town's Pokémon Center (40 steps)" in g.grind(target_level=6, cap=10)["hint"]
+
+
+def test_a_capped_member_that_would_not_gain_does_not_stop_grind():
+    # nobody else under the cap to lead: method 4 with the share off, the capped one only a safety switch-in
+    weak, strong = mon(1, level=5, exp=125), mon(2, level=10, exp=1320)
+    r = Sim([strong, weak], share=dict(SHARE_OFF, on=True)).grind(target_level=6, cap=10)
+    assert r["reason"] == "target_reached"
+    # no Exp. Share in the ROM: it gains only if it fights
+    g = Sim([mon(2, level=10, exp=1320), mon(1, level=5, exp=125), mon(3, level=7, exp=343)],
+            share={"have": False, "on": None, "kind": "none"})
+    assert g.grind(target_level=8, cap=10)["reason"] != "capped_in_party"
+
+
+def test_an_unknown_exp_share_counts_as_on_for_a_capped_member():
+    g = Sim([mon(1, level=5, exp=125), mon(2, level=10, exp=1320, nick="Bowline")], share=None)
+    r = g.grind(target_level=6, cap=10)
+    assert r["reason"] == "capped_in_party" and "find_encounter" not in g.names()
+
+
+def test_a_held_exp_share_stops_only_when_the_capped_member_holds_it():
+    capped = mon(2, level=10, exp=1320, nick="Bowline")
+    capped.held_item = 461
+    g = Sim([mon(1, level=5, exp=125), capped], share={"have": True, "on": None, "kind": "held", "source": "t"})
+    g.profile.mechanics = {"exp_share": {"kind": "held", "item": 461}}
+    r = g.grind(target_level=6, cap=10)
+    assert r["reason"] == "capped_in_party" and "take_item" in r["hint"]
+    capped.held_item = 0
+    assert g.grind(target_level=6, cap=10)["reason"] != "capped_in_party"
+
+
+def test_every_living_member_at_the_cap_is_target_reached():
+    g = Sim([mon(1, level=10, exp=1000), mon(2, level=10, exp=1320)], share=dict(SHARE_OFF, on=True))
+    r = g.grind(cap=10)
+    assert (r["status"], r["reason"]) == ("done", "target_reached") and g.calls == []
