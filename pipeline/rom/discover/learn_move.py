@@ -8,9 +8,12 @@ prompt ("Delete a move to make room for X?"). In order:
   callback2 == battle and the yes/no controller; the field one needs a two-option sMenu open with the cursor on YES.
   2. Presses A (Yes) once (battle: Up first, as its cursor is not a known symbol; only when the yes/no controller was
      recorded on an earlier run or prompt, and the live one equals it: a first sight records it and stops), finds the forget screen's callback2 -> ``mode_signatures["move_forget"]``.
-  3. Presses Down/Up (two cycles) to find the cursor byte -> symbol ``gMoveForgetCursor``. The cursor
-     lives in the summary screen's heap struct, so its address is only a candidate until it has
-     followed the presses twice; `learn_move` re-checks it before every A.
+  3. Presses Down/Up (two cycles) to find the cursor byte -> symbol ``gMoveForgetCursor`` (evidence only: it
+     lives in the summary screen's heap struct, whose address differs between the field and a battle; tides-04).
+     Then, pressing nothing, finds that struct: the allocated heap block holding the cursor (malloc header), the one
+     static EWRAM word pointing at its data -> symbol ``sMonSummaryScreen``, and where in it the shown Pokémon's four
+     move ids sit (a party Pokémon's, found once) -> ``layouts.SummaryScreen`` {firstMoveIndex, moves}. `learn_move`
+     reads the cursor through that pointer and checks the move list against the learner before any press counts.
   4. STOPS on the forget screen. It never presses A there (that would forget a move), and it does not
      press B: whether B on that screen returns to "Stop learning X?" is not confirmed from the
      expansion source, so the controller backs out by hand and reports what B did.
@@ -24,10 +27,13 @@ from pipeline.battle.screen import flat
 from pipeline.emu.client import EmuClient
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.discover.battle import UI_WAIT, _byte, _cands, _cycle, _is_rom, _tap
-from pipeline.rom.discover.core import Ask, Found
+from pipeline.rom.discover.core import EWRAM, Ask, Found, snapshot
+from pipeline.state.pokemon import LAYOUTS, PARTY_MON_SIZE, Mon, decode_party_mon
 
 ENTER_POLLS = 12
 FORGET_SYMBOL = "gMoveForgetCursor"
+SUMMARY_PTR, SUMMARY_LAYOUT = "sMonSummaryScreen", "SummaryScreen"
+SUMMARY_SPAN = 0x8000        # bytes of the struct searched for the move list
 
 
 def _u32(c: EmuClient, addr: int) -> int:
@@ -180,6 +186,8 @@ def _forget_screen(c: EmuClient, out: Found, gm, over, bat, *, field: bool) -> b
             out.pending[FORGET_SYMBOL] = f"candidate reads {_byte(c, cands[0])} after the cycles, not 0-4"
             del out.symbols[FORGET_SYMBOL]
             ok = False
+        else:
+            ok = _summary_struct(c, out, cands[0])
     else:
         out.pending[FORGET_SYMBOL] = "forget cursor byte +/-1 on Down/Up; " + _cands(cands)
         ok = False
@@ -188,3 +196,60 @@ def _forget_screen(c: EmuClient, out: Found, gm, over, bat, *, field: bool) -> b
         "returns to 'Stop learning X?' (then answer as you like); learn_move's skip path relies on No at "
         "'Delete a move?' instead, so B here is not needed by the code")
     return ok
+
+
+def _party_moves(c: EmuClient, out: Found) -> list[tuple[int, ...]]:
+    """The four move ids of each party Pokémon that knows four moves (any layout that decodes it)."""
+    party, cnt = out.symbols.get("gPlayerParty"), out.symbols.get("gPlayerPartyCount")
+    if party is None or cnt is None:
+        return []
+    n = min(_byte(c, cnt.addr), 6)
+    raw = c.read(party.addr, 6 * PARTY_MON_SIZE)
+    found = []
+    for i in range(n):
+        for lay in LAYOUTS:
+            m = decode_party_mon(raw[i * PARTY_MON_SIZE:(i + 1) * PARTY_MON_SIZE], lay)
+            if isinstance(m, Mon) and m.species and all(m.moves):
+                found.append(tuple(m.moves[:4]))
+                break
+    return found
+
+
+def _summary_struct(c: EmuClient, out: Found, cursor: int) -> bool:
+    """``sMonSummaryScreen`` and ``layouts.SummaryScreen``, pressing nothing: the allocated heap block that holds the
+    cursor byte, the one static EWRAM word pointing at its data, and the offset of the shown Pokémon's move ids in it."""
+    from pipeline.rom.discover.naming_screen import heap_headers
+    sn = snapshot(c)
+    heads = heap_headers(sn[EWRAM[0]])
+    block = next(((h + 16, size) for h, (alloc, size) in heads.items() if alloc and h + 16 <= cursor < h + 16 + size), None)
+    if block is None:
+        out.pending[SUMMARY_PTR] = f"no allocated heap block (malloc header) holds the forget cursor 0x{cursor:08X}"
+        return False
+    data, size = block
+    lo, hi = min(heads), max(h + 16 + s for h, (_, s) in heads.items())
+    blob = sn[EWRAM[0]]
+    ptrs = [EWRAM[0] + 4 * k for k, (v,) in enumerate(struct.iter_unpack("<I", blob[:len(blob) // 4 * 4]))
+            if v == data and not lo <= EWRAM[0] + 4 * k < hi]
+    if len(ptrs) != 1:
+        out.pending[SUMMARY_PTR] = (f"heap block 0x{data:08X} holds the forget cursor (+0x{cursor - data:X}); static EWRAM "
+                                    f"words pointing at it: {_cands(ptrs)} (need one)")
+        return False
+    raw = c.read(data, min(size, SUMMARY_SPAN))
+    offs = set()
+    for moves in _party_moves(c, out):
+        pat, i = struct.pack("<4H", *moves), -1
+        while (i := raw.find(pat, i + 1)) != -1:
+            if i % 2 == 0:
+                offs.add(i)
+    if len(offs) != 1:
+        out.pending[SUMMARY_LAYOUT] = (f"the party's four-move lists sit at {len(offs)} offsets of the summary block "
+                                       f"0x{data:08X} (need one; a party Pokémon with four moves must be shown)")
+        return False
+    out.pending.pop(SUMMARY_PTR, None)
+    out.pending.pop(SUMMARY_LAYOUT, None)
+    out.add(SUMMARY_PTR, ptrs[0], 4,
+            f"the only static EWRAM pointer to the allocated heap block 0x{data:08X} (size 0x{size:X}) holding the forget "
+            f"cursor at +0x{cursor - data:X} (Down/Up ladder) and the shown Pokémon's move ids at +0x{min(offs):X}; "
+            "learn_move reads the cursor through it every time (the block moves with the heap)")
+    out.layouts[SUMMARY_LAYOUT] = {"firstMoveIndex": cursor - data, "moves": min(offs)}
+    return True

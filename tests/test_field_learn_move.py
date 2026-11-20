@@ -4,13 +4,15 @@ from types import SimpleNamespace as NS
 from pipeline.exec.items import ItemsMixin
 from pipeline.exec.menus import MenuDriver
 
+SUM = (0x02030000).to_bytes(4, "little")      # sMonSummaryScreen's value: the summary struct (cursor at +0)
+
 
 class Drv:
     """Cursor on the forget screen already; after the forget A the screen shows `texts` one by one, then the overworld."""
 
     def __init__(self, ex, texts):
         self.ex, self.texts, self.presses, self.log = ex, list(texts), 0, []
-        self.c = NS(read=lambda a, n: bytes([0]), advance=lambda n: None)
+        self.c = NS(read=lambda a, n: SUM if n == 4 else bytes(n), advance=lambda n: None)
 
     yes_no, sel_cursor = MenuDriver.yes_no, MenuDriver.sel_cursor
 
@@ -47,7 +49,8 @@ class Drv:
 class Ex(ItemsMixin):
     def __init__(self, texts):
         self.party = [NS(personality=11, moves=[1, 2, 3, 4]), NS(personality=22, moves=[1, 2, 3, 4])]
-        self.profile = NS(mode_signatures={"move_forget": 1}, symbols={"gMoveForgetCursor": 1})
+        self.profile = NS(mode_signatures={"move_forget": 1}, symbols={"sMonSummaryScreen": NS(addr=4)}, battle_signatures={},
+                          layouts={"SummaryScreen": {"firstMoveIndex": 0, "moves": 8}})
         self._menus_cache = Drv(self, texts)
         self._items_cache = {682: {"id": 682, "name": "Hm01", "tm_move": 15}, 600: {"id": 600, "name": "Tm19", "tm_move": 2}}
 
@@ -115,7 +118,7 @@ def test_hm_slot_refused_before_any_press():
     move in the chosen slot is Cut, an HM, so forget_refused comes back before anything is pressed."""
     ex = Ex(["1, 2 and... poof!"])
     ex.profile.symbols["gPartyMenuCursor"] = NS(addr=0)
-    ex._menus_cache.c = NS(read=lambda a, n: bytes([1]), advance=lambda n: None)
+    ex._menus_cache.c = NS(read=lambda a, n: SUM if n == 4 else bytes([1]) * n, advance=lambda n: None)
     ex.party[1].moves = [1, 15, 3, 4]
     r = ex.field_learn_move(1)
     assert r["status"] == "failed" and r["reason"] == "forget_refused" and ex._menus_cache.log == []
@@ -139,7 +142,8 @@ class PagedDrv(Drv):
         super().__init__(ex, [])
         self.msg, self.page, self.t, self.st, self.fcur, self.turns = msg, 0, 0, "question", 0, 0
         self.learns = True
-        self.c = NS(read=lambda a, n: bytes([self.fcur if self.st == "forget" else 0]), advance=self._adv)
+        self.c = NS(read=lambda a, n: SUM if n == 4 else bytes([self.fcur if self.st == "forget" else 0]) * n,
+                    advance=self._adv)
 
     def _adv(self, n):
         self.t += n
