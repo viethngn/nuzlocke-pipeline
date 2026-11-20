@@ -151,7 +151,8 @@ TOPICS: dict[str, dict] = {
                     "(its keys are the targets it can take); a row with `refused` is a move battle_turn refuses. "
                     "`theirs`: each foe's moves against each of your seats. `switch_ins`: what each foe does to each "
                     "bench Pokemon as it comes in, with a `warning` when one hit or both foes together can KO it. "
-                    "`order`: by speed (move priority not included; `tie` means the game picks at random).",
+                    "`order`: by speed (`tie` means the game picks at random); `priority` lists a battler's moves outside "
+                    "priority 0: they go before every lower priority, whatever the speed.",
                     "One battle_turn orders every Pokemon of yours that gets a menu this turn: "
                     "{\"orders\": [{\"pos\": \"left\", \"move\": 1, \"target\": \"foe_right\"}, "
                     "{\"pos\": \"right\", \"switch\": 4}]}; an item is {\"pos\": \"left\", \"item\": \"Potion\", "
