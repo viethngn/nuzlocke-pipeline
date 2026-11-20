@@ -1980,3 +1980,15 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** D-165, D-166; the user's answers of 2026-11-20.
 - **Cost if wrong / revisit when:** not checked live: the trainer-sight stop with auto-run on (no unbeaten trainer was reachable in sight), a ledge hop, an Encore turn, an Egg hatch, whether auto-run survives a save and reload. Suite: 2269 passed, 0 failed.
 - **Refs:** pipeline/mcp_server.py, pipeline/state/slots.py, pipeline/exec/ (executor, grind, menus, items, dialogue), pipeline/rom/discover/run_state.py, roms/seaglass-3.0-b9f4d332/profile.json, docs/superpowers/specs/2026-11-20-running-design.md
+
+### D-168 · 2026-11-20 · learn_move's forget cursor calibrates itself; tides-04 resumed after the live checks
+- **By:** claude (one Opus agent, live checks by the controller on the test run `run-live-checks`)
+- **Scope:** general; rom:seaglass-3.0-b9f4d332
+- **Decision:**
+  - `learn_move` with a slot no longer needs a discovered address. On the forget screen it presses Down, Down, Up, Up (or Up, Up, Down, Down from the lower rows) between EWRAM snapshots and takes the one byte that reads v, v+1, v+2, v+1, v and is steady while idle; exactly one, or it stops with no A on a move. Rows are the learner's moves in party order, then the new move; the party's moves before and after are the proof. Supersedes the `sMonSummaryScreen` pointer path of D-166 item 98 (removed). Measured live: one step each way leaves 96 bytes (screen buffers that redraw with the row), two steps leave one (0x020218EA in the field).
+  - Live on the test run: `use_item("Tm39", Bowline)` reached the question, `learn_move(2)` replaced Water Gun with Rock Tomb, and `move_learned` logged move 317, forgot 55. TMs are single-use in Seaglass (the TM left the bag).
+  - The field question's YES/NO is answered only when its two-option window is open; a paging question earns no press (notes item 111).
+  - The test run was stopped. tides-04 was restarted with `--recover` from `stop-20261120-222052.ss0`, its own stop state (`recovery` e001559): Rustboro Pokémon Center (7,4), the party as it was, auto-run off, its battery save untouched.
+- **Why:** D-167; the user's permission for the test run.
+- **Cost if wrong / revisit when:** the battle path of `learn_move` uses the same calibration but was not run live (no level-up prompt could be staged). The result of `learn_move` shows `forgot: null` although the event has the move. `run-live-checks` is left with status active in its run.json. The `nuz` server must be reconnected before the real run plays on the new code. Suite: 2273 passed, 0 failed.
+- **Refs:** pipeline/battle/learn.py, pipeline/exec/items.py, pipeline/rom/discover/learn_move.py, docs/live-run-notes.md
