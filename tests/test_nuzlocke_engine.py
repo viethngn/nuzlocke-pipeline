@@ -718,7 +718,7 @@ def test_cap_warning_with_a_party_exp_share_gives_this_foes_estimate(env):
     (ext / "items.json").write_text(json.dumps({"470": {"id": 470, "name": "Lucky Egg", "pocket": "Items",
                                                         "hold_effect_name": "LUCKY_EGG"}}))
     (ext.parent / "profile.json").write_text(json.dumps({"layout": "expansion", "mechanics": {
-        "gen": 9, "exp_cap": {"kind": "soft", "at_cap_divisor": 2}}}))
+        "gen": 9, "exp_cap": {"kind": "soft", "at_cap_divisor": 2, "proven_caps": [15], "below_cap_boost": False}}}))
     eng, s = make_engine(env), Sink()
     eng.exp_share_reader = lambda: {"have": True, "on": True, "kind": "party"}
     eng.ledger.battle_kind = "wild"
@@ -732,9 +732,9 @@ def test_cap_warning_with_a_party_exp_share_gives_this_foes_estimate(env):
     w = says()
     assert "Exp. Share is on" in w and "KO-ing this foe is expected to give it up to 24 exp" in w
     capped.held_item = 470
-    assert "up to 36 exp" in says()                     # (86 * 3/2) scaled to 72, halved at the cap
+    assert "up to 36 exp" in says()                     # 86 halved at the cap, x 3/2 = 64, scaled to 36
     capped.held_item, capped.ot_id = 0, 8
-    assert "up to 40 exp" in says()                     # traded: 86 * 17/10 = 146, scaled to 81, halved
+    assert "up to 41 exp" in says()                     # traded: 43 x 17/10 = 73, scaled to 41
     eng.ledger.battle_kind = "trainer"                  # the estimate is grind's, for a wild foe only
     assert "KO-ing" not in says()
 
