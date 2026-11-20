@@ -5,13 +5,10 @@ from pipeline.rom.charmap import encode_text
 from pipeline.rom.discover import EWRAM, IWRAM, Found
 from pipeline.rom.discover.learn_move import step_learn_move
 from pipeline.rom.profile import Symbol
-from tests.helpers.mon_builder import build_party_mon
 
 EW, IW = EWRAM[0], IWRAM[0]
 GMAIN, CTRL, TEXT = IW + 0x1000, IW + 0x2244, EW + 0x00CC
 HEAP_CURSOR = EW + 0x30410           # a byte inside a heap struct, not a fixed global
-HEAP_HDR, SUM_PTR, MOVES_OFF, MOVES = EW + 0x30000, EW + 0x0B200, 0x24, (33, 45, 10, 22)
-PARTY, COUNT = EW + 0x24284, EW + 0x24029
 CB_OVER, CB_BATTLE, CB_FORGET = 0x08001001, 0x08002001, 0x08007001
 ACT, MOVE, YESNO = 0x0805CD35, 0x0805D5CD, 0x0805E001
 
@@ -24,14 +21,6 @@ class PromptSim:
         self.presses = []
         # unrelated bytes that happen to toggle must not be picked
         self.noise = 0
-        # the summary screen's heap block (malloc header before its data), the static sMonSummaryScreen pointing at it,
-        # the shown Pokémon's moves inside it, and a party whose lead knows those four moves
-        struct.pack_into("<HHIII", self.ew, HEAP_HDR - EW, 1, 0xA3A3, 0x1000, HEAP_HDR, HEAP_HDR)
-        struct.pack_into("<I", self.ew, SUM_PTR - EW, HEAP_HDR + 16)
-        struct.pack_into("<4H", self.ew, HEAP_HDR + 16 + MOVES_OFF - EW, *MOVES)
-        raw = build_party_mon(layout="expansion", moves=MOVES, pp=(35, 40, 25, 25))
-        self.ew[PARTY - EW:PARTY - EW + len(raw)] = raw
-        self.ew[COUNT - EW] = 1
         self._sync()
 
     def _sync(self):
@@ -73,8 +62,6 @@ def found():
     out.symbols["gMain"] = Symbol(GMAIN, 1084, ["t"])
     out.symbols["gBattlerControllerFuncs"] = Symbol(CTRL, 16, ["t"])
     out.symbols["gDisplayedStringBattle"] = Symbol(TEXT, 400, ["t"])
-    out.symbols["gPlayerParty"] = Symbol(PARTY, 600, ["t"])
-    out.symbols["gPlayerPartyCount"] = Symbol(COUNT, 1, ["t"])
     out.mode_signatures = {"overworld": CB_OVER, "battle": CB_BATTLE}
     out.battle_signatures = {"action_menu": ACT, "move_menu": MOVE}
     return out
@@ -103,26 +90,12 @@ def test_step_learn_move_records_yes_no_forget_screen_and_cursor():
     assert out.mode_signatures["move_forget"] == CB_FORGET
     assert out.symbols["gMoveForgetCursor"].addr == HEAP_CURSOR
     assert "heap" in " ".join(out.symbols["gMoveForgetCursor"].evidence)
-    # the struct the runtime reads through (the cursor's address moves with the heap: tides-04)
-    assert out.symbols["sMonSummaryScreen"].addr == SUM_PTR
-    assert out.layouts["SummaryScreen"] == {"firstMoveIndex": HEAP_CURSOR - HEAP_HDR - 16, "moves": MOVES_OFF}
+    assert "sMonSummaryScreen" not in out.symbols       # the runtime calibrates the cursor on the screen instead
     # A (Yes) once, then only Down/Up: never A on the forget screen, never B (unconfirmed), no forgetting
     assert c.presses[:2] == [("Up", "prompt"), ("A", "prompt")]     # Up puts the YES/NO cursor on YES first
     assert all(k in ("Down", "Up") for k, ph in c.presses[1:] if ph == "forget")
     assert "B" not in [k for k, _ in c.presses] and c.phase == "forget" and c.cur == 0
     assert "forget" in out.pending["learn_move.forget_screen"].lower()
-
-
-def test_step_learn_move_summary_struct_not_guessed():
-    c, out = PromptSim(), known()
-    struct.pack_into("<I", c.ew, 0x0B300, HEAP_HDR + 16)      # a second static pointer: which one is it?
-    assert not step_learn_move(c, lambda q: "", out)
-    assert "gMoveForgetCursor" in out.symbols and "sMonSummaryScreen" not in out.symbols
-    assert "need one" in out.pending["sMonSummaryScreen"] and "SummaryScreen" not in out.layouts
-    c, out = PromptSim(), known()
-    c.ew[COUNT - EW] = 0                                              # no party Pokémon's moves to find
-    assert not step_learn_move(c, lambda q: "", out)
-    assert "sMonSummaryScreen" not in out.symbols and "SummaryScreen" in out.pending
 
 
 def test_step_learn_move_prompt_not_on_screen_presses_nothing():
@@ -182,8 +155,9 @@ class FieldSim(PromptSim):
     """The party menu's "Should a move be deleted...?" YES/NO (sMenu, window 3); A on YES closes it and prints the
     forget question, the next A opens the forget screen. A on NO opens "Stop trying to teach X?" with the cursor on YES."""
 
-    def __init__(self, cursor=0, cb2=CB_PARTY, menu_open=True):
+    def __init__(self, cursor=0, cb2=CB_PARTY, menu_open=True, height=4):
         self.fcur, self.fcb2, self.menu_open, self.var = cursor, cb2, menu_open, "Should a move be deleted and replaced with Ember?"
+        self.height = height                  # the sMenu window's height in tiles: 4 is the YES/NO box
         super().__init__(text="Wild TORCHIC appeared!")
         self.phase = "fprompt"
         self._sync()
@@ -195,6 +169,7 @@ class FieldSim(PromptSim):
             self.ew[VAR4 - EW:VAR4 - EW + 80] = encode_text(self.var).ljust(80, b"\xff")
             self.ew[SMENU - EW:SMENU - EW + 6] = bytes([0, 0, self.fcur, 0, 1, 3])
             self.ew[WINDOWS - EW + 3 * 12] = 0 if self.menu_open and self.phase != "fwhich" else 0xFF
+            self.ew[WINDOWS - EW + 3 * 12 + 4] = self.height
         else:
             super()._sync()
 
@@ -235,6 +210,14 @@ def test_field_stale_text_in_the_overworld_presses_nothing():
     c, out = FieldSim(cb2=CB_OVER, menu_open=False), field_found()
     assert not step_learn_move(c, lambda q: "", out)
     assert c.presses == [] and "stale" in out.pending["learn_move"]
+
+
+def test_field_question_still_paging_presses_nothing():
+    # live (field TM): gStringVar4 holds the whole question while the party menu still pages "X wants to learn..." /
+    # "However..."; an sMenu with two entries and an open window that is not the 4-tile YES/NO box earns no A
+    c, out = FieldSim(height=2), field_found()
+    assert not step_learn_move(c, lambda q: "", out)
+    assert c.presses == [] and "paging" in out.pending["learn_move"]
 
 
 def test_field_cursor_on_no_presses_nothing():

@@ -2,6 +2,7 @@
 import pytest
 
 import pipeline.battle.actor as actor_mod
+import pipeline.battle.learn as learn_mod
 from pipeline.battle.actor import BattleActor
 from pipeline.emu.client import KeyPress
 from tests.helpers.fake_battle import CB2, FakeBattle, FakeTables, act, bmon, make_profile, move_menu, text
@@ -39,9 +40,9 @@ def test_learn_move_forget_slot_navigates():
     r = a.learn_move(3, "keep the coverage")
     assert r["status"] == "done" and r["reason"] == "battle_won", r
     keys = [k for _, k in f.presses[n0:]]
-    assert keys[:5] == ["A", "Down", "Down", "Down", "A"]
-    assert f.presses[n0 + 4][0] == "forget" and f.vals["forget"] == 3
-    assert set(keys[5:]) == {"A"} and "B" not in keys and f.unexpected == []
+    assert keys[:7] == ["A", "Down", "Up", "Down", "Down", "Down", "A"]      # Down, Up: the cursor is calibrated
+    assert f.presses[n0 + 6][0] == "forget" and f.vals["forget"] == 3
+    assert set(keys[7:]) == {"A"} and "B" not in keys and f.unexpected == []
     ml = [e for e in r["new_events"] if e["type"] == "move_learned"]
     assert len(ml) == 1 and ml[0]["learned"] == "Ember" and ml[0]["forgot"] == "Vine Whip"
     assert ml[0]["reason"] == "keep the coverage"
@@ -53,7 +54,7 @@ def test_learn_move_forget_moves_cursor_up_from_where_it_is():
     f.vals["forget"] = 3
     r = a.learn_move(1, "x")
     assert r["status"] == "done"
-    assert [k for _, k in f.presses[n0:]][:4] == ["A", "Up", "Up", "A"]
+    assert [k for _, k in f.presses[n0:]][:6] == ["A", "Down", "Up", "Up", "Up", "A"]
 
 
 def test_learn_move_skip_says_no_then_yes():
@@ -102,7 +103,6 @@ def test_learn_move_skip_finishes_from_an_open_stop_question():
 
 def test_learn_move_not_discovered():
     for kw in ({"yes_no": False, "forget_cursor": True, "known": KNOWN},
-               {"yes_no": True, "forget_cursor": False, "known": KNOWN},
                {"yes_no": True, "forget_cursor": True, "known": ("over", "battle")}):
         f, a, n0 = at_prompt(**kw)
         r = a.learn_move(1, "x")
@@ -125,15 +125,9 @@ def test_learn_move_forget_cursor_desync_presses_no_a():
     f.nodes["forget"]["cursor"] = {"name": "forget", "kind": "list", "max": 0}   # the byte never moves
     r = a.learn_move(2, "x")
     assert r["status"] == "failed" and r["reason"] == "menu_desync"
-    assert [k for _, k in f.presses[n0:]] == ["A", "Down", "Down"] and f.cur == "forget"   # a dropped Down: once more
-    assert "Pressed: A (Yes), Down, Down; no A on a move" in r["hint"] and "Scratch is highlighted" in r["hint"]
-
-
-def test_learn_move_bad_cursor_symbol_presses_no_a_on_the_forget_screen():
-    f, a, n0 = at_prompt()
-    f.vals["forget"] = 77
-    r = a.learn_move(2, "x")
-    assert r["reason"] == "menu_desync" and [k for _, k in f.presses[n0:]] == ["A"]
+    assert [k for _, k in f.presses[n0:]] == ["A", "Down", "Up", "Up", "Down"] and f.cur == "forget"
+    assert "could not be found" in r["hint"] and "Pressed: A (Yes), Down, Up, Up, Down; no A on a move" in r["hint"]
+    assert "Scratch is highlighted" in r["hint"]
 
 
 def test_learn_move_forget_screen_never_opens():
@@ -454,10 +448,10 @@ def _learned(r):
     return [e for e in r["new_events"] if e["type"] == "move_learned"]
 
 
-@pytest.mark.parametrize("slot,keys,forgot", [(0, ["A", "A"], "Tackle"),                 # e001112 / e001123
-                                              (1, ["A", "Down", "A"], "Growl"),          # e001347
-                                              (2, ["A", "Down", "Down", "A"], "Scratch")])   # e001523
-def test_tides04_forget_waits_for_the_fade_in_and_reads_the_summary_struct(slot, keys, forgot):
+@pytest.mark.parametrize("slot,keys,forgot", [(0, ["A", "Down", "Up", "A"], "Tackle"),              # e001112/e001123
+                                              (1, ["A", "Down", "Up", "Down", "A"], "Growl"),       # e001347
+                                              (2, ["A", "Down", "Up", "Down", "Down", "A"], "Scratch")])   # e001523
+def test_tides04_forget_waits_for_the_fade_in_and_calibrates_the_cursor(slot, keys, forgot):
     f, a, n0 = live_like(slot)
     r = a.learn_move(slot, "a better move")
     assert r["status"] == "done" and r["reason"] == "battle_won", r
@@ -475,40 +469,39 @@ def test_tides04_e001350_a_second_call_finishes_from_the_open_forget_screen():
     assert a.owns_forget_screen()
     r = a.learn_move(1, "Baby-Doll Eyes does Growl's job")
     assert r["status"] == "done", r
-    assert [k for _, k in f.presses[n0:]][:2] == ["Down", "A"] and f.presses[n0 + 1] == ("forget", "A")
+    assert [k for _, k in f.presses[n0:]][:4] == ["Down", "Up", "Down", "A"] and f.presses[n0 + 3] == ("forget", "A")
     assert _learned(r)[0]["forgot"] == "Growl"
 
 
-def test_forget_presses_no_a_when_the_summary_struct_is_not_the_learners():
+def test_a_forget_that_took_another_row_is_reported_from_the_party():
+    # row == slot is an assumption (seen live in the field): the party's moves after the learn are the proof
     f, a, n0 = live_like(1)
-    f.summary_moves = (1, 2, 3, 4)
+    f.nodes["forgot"]["party"] = [LEARNED[2]] + PARTY4[1:]       # the game forgot Scratch, not Growl
     r = a.learn_move(1, "x")
-    assert r["status"] == "failed" and r["reason"] == "menu_desync", r
-    assert [k for _, k in f.presses[n0:]] == ["A"] and f.cur == "forget"
-    assert "Pressed: A (Yes); no A on a move" in r["hint"] and "Growl is highlighted" in r["hint"]
+    assert _learned(r)[0]["forgot"] == "Scratch" and "Growl" in r["warning"] and "Scratch" in r["warning"]
 
 
-def test_forget_without_the_summary_struct_presses_nothing_and_gives_the_hand_steps():
-    f, a, n0 = live_like(1)
-    del a.profile.symbols["sMonSummaryScreen"]
-    r = a.learn_move(1, "x")
-    assert (r["status"], r["reason"]) == ("failed", "not_discovered") and len(f.presses) == n0
-    assert "sMonSummaryScreen" in r["hint"] and "press_buttons A (Yes)" in r["hint"] and "Growl" in r["hint"]
-
-
-def test_a_learn_finished_by_raw_presses_logs_the_forgotten_move():
-    # tides-04: after each failed learn_move the player pressed A / Down / A with press_buttons, then battle_turn
+def test_a_learn_finished_by_raw_presses_logs_the_forgotten_move(monkeypatch):
+    # tides-04: after each failed learn_move the player pressed Down / A with press_buttons, then battle_turn
     # advance; move_learned said forgot null, "free slot". The party's moves before and after say what went.
     f, a, n0 = live_like(2)
-    del a.profile.symbols["sMonSummaryScreen"]
-    assert a.learn_move(2, "Poison Sting over Focus Energy")["reason"] == "not_discovered"
-    f.press([KeyPress(keys=("A",), hold=6, release=20)])                 # press_buttons: Yes
-    f.advance(60)
-    for k in ("Down", "Down", "A"):
+    monkeypatch.setattr(learn_mod, "calibrate_cursor", lambda c, tap: (None, "no single byte"))
+    r = a.learn_move(2, "Poison Sting over Focus Energy")
+    assert r["reason"] == "menu_desync" and "Pressed: A (Yes); no A on a move" in r["hint"]
+    for k in ("Down", "Down", "A"):                                    # press_buttons
         f.press([KeyPress(keys=(k,), hold=6, release=15)])
     r = a.battle_turn({"advance": True})
     assert _learned(r) == [{"type": "move_learned", "mon": "HOTWINGS", "learned": "Ember", "forgot": "Scratch",
                             "reason": "Poison Sting over Focus Energy"}], r
+
+
+def test_a_learn_answered_only_by_hand_still_logs_the_forgotten_move():
+    f, a, n0 = live_like(1)
+    f.advance(60)
+    for k in ("A", "Down", "A"):
+        f.press([KeyPress(keys=(k,), hold=6, release=50)])
+    r = a.battle_turn({"advance": True})
+    assert [(e["forgot"], e["reason"]) for e in _learned(r)] == [("Growl", "answered by hand (press_buttons)")], r
 
 
 def test_a_free_slot_learn_is_still_logged_as_one():
@@ -637,3 +630,43 @@ def test_field_evolution_not_adopted_without_the_mon_presses_nothing(monkeypatch
     f, a = _field_actor(monkeypatch, [])
     r = a.adopt_field_evolution(0x99999999)
     assert r["status"] == "failed" and r["reason"] == "not_adopted" and f.keys() == [] and a._evo is None, r
+
+
+class Ewram:
+    """EWRAM with a cursor byte (Down/Up) and a tile byte that animates in step with every press and also on its own."""
+    CUR, TILE = 0x218EA, 0x5530
+
+    def __init__(self, twin=False, cur=0):
+        self.m = bytearray(0x40000)
+        self.m[self.CUR], self.twin = cur, twin
+
+    def tap(self, k):
+        d = 1 if k == "Down" else -1
+        if 0 <= self.m[self.CUR] + d <= 4:
+            self.m[self.CUR] += d
+            self.m[self.TILE] = (self.m[self.TILE] + d) % 256
+            if self.twin:
+                self.m[0x100] = self.m[self.CUR]          # a second steady byte that follows the cursor
+
+    def advance(self, n):
+        self.m[self.TILE] = (self.m[self.TILE] + 7) % 256
+
+    def read_many(self, rs):
+        return [bytes(self.m[a - 0x02000000:a - 0x02000000 + n]) for a, n in rs]
+
+
+def test_calibrate_cursor_drops_bytes_that_change_by_themselves():
+    e = Ewram()
+    assert learn_mod.calibrate_cursor(e, e.tap) == (0x02000000 + Ewram.CUR, "")
+    assert e.m[Ewram.CUR] == 0
+
+
+def test_calibrate_cursor_at_the_bottom_row_goes_up_first():
+    e = Ewram(cur=4)
+    assert learn_mod.calibrate_cursor(e, e.tap)[0] == 0x02000000 + Ewram.CUR and e.m[Ewram.CUR] == 3   # one row up
+
+
+def test_calibrate_cursor_refuses_two_candidates():
+    e = Ewram(twin=True)
+    addr, why = learn_mod.calibrate_cursor(e, e.tap)
+    assert addr is None and "2 bytes" in why and e.m[Ewram.CUR] == 0
