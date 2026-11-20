@@ -384,6 +384,19 @@ def catch_block(state, tables, rules: dict, balls: list, ledger=None) -> list | 
                          gen=int(rules.get("gen", 9)))
 
 
+# expansion 1.9.3, Gen 5+ rule: a 2-5-hit move hits 2 or 3 times 35% each, 4 or 5 times 15% each; Loaded Dice 4 or 5
+AVG_HITS = {(2, 5): 3.1, (4, 5): 4.5}
+
+
+def mean_pct(row: dict) -> float:
+    """A damage row's average %: the middle roll, at the average hit count when the game rolls it (`hit_count`:
+    minPct assumes the fewest hits, maxPct the most)."""
+    lo, hi = row.get("hit_count") or (1, 1)
+    if lo == hi:
+        return (row["minPct"] + row["maxPct"]) / 2
+    return (row["minPct"] / lo + row["maxPct"] / hi) / 2 * AVG_HITS.get((lo, hi), (lo + hi) / 2)
+
+
 def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs: dict | None = None,
                    player_ivs: dict | None = None, bench: list | None = None, balls: list | None = None,
                    ledger=None, game_type: str = "Singles") -> dict:
@@ -431,6 +444,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                 try:
                     res = calc.calc(specs[side], specs[other[side]], cm, cfield)
                     row.update(minPct=res["minPct"], maxPct=res["maxPct"], ko=ko_text(res.get("koChance")))
+                    if res.get("hits"):
+                        row["hit_count"] = res["hits"]
                     if res.get("noEffect"):
                         row["no_effect"] = res["noEffect"]
                     crit = calc.calc(specs[side], specs[other[side]], {**cm, "isCrit": True}, cfield)
@@ -446,7 +461,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             act = act_chance(mons[side], rules, mv)
             row["hit"] = round(hit, 3)
             if "minPct" in row:
-                row["expected_pct"] = round((row["minPct"] + row["maxPct"]) / 2 * hit * act["p"], 1)
+                row["expected_pct"] = round(mean_pct(row) * hit * act["p"], 1)
             rows[side].append(row)
 
     def assumed(side: str):
@@ -477,8 +492,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                 row["crit_chance"] = round(crit_chance(user, target, mv, rules, fld["side"][other[side]]), 3)
             if "minPct" in row:
                 act = act_chance(user, rules, mv)
-                row["expected_pct"] = round(
-                    (row["minPct"] + row["maxPct"]) / 2 * row["hit"] * act["p"], 1)
+                row["expected_pct"] = round(mean_pct(row) * row["hit"] * act["p"], 1)
             if row.get("status"):
                 chk = status_move_check(user, target, mv, fld, rules, target_side=other[side], chart=chart)
                 row["works"], row["why"] = chk["works"], chk["why"]

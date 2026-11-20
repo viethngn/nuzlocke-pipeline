@@ -177,6 +177,17 @@ def test_preview_rows_have_hit_and_effects():
     assert p["hp"] == {"you": "40/40", "foe": "40/40"}
 
 
+def test_rolled_hit_count_row_says_its_hits_and_averages_them():
+    """Audit A2: a 2-5-hit move's row says min is 2 hits and max 5 (`hit_count`); expected_pct uses the game's
+    average count (3.1: 2 and 3 hits 35% each, 4 and 5 hits 15% each), not the middle of 2 and 5 hits."""
+    class MultiCalc(FakeCalc):
+        def calc(self, a, d, m, field=None):
+            return {"minPct": 10.0 * 2, "maxPct": 12.0 * 5, "koChance": {"text": "2HKO"}, "hits": [2, 5]}
+    r = battle_preview(state(bmon(1, moves=(1,)), bmon(3, moves=(1,), ability="")), T, MultiCalc())["mine"][0]
+    assert r["hit_count"] == [2, 5] and (r["minPct"], r["maxPct"], r["critMaxPct"]) == (20.0, 60.0, 60.0)
+    assert r["expected_pct"] == round((10.0 + 12.0) / 2 * 3.1, 1)
+
+
 def test_status_move_row_reports_why():
     foe = bmon(2, moves=(1,), types=["Ground"])
     row = battle_preview(state(bmon(1, moves=(4,)), foe), T, FakeCalc())["mine"][0]
