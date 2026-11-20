@@ -12,6 +12,7 @@ import re
 
 from pipeline.nuzlocke.engine import BATTLE_TOOLS, _mons, party_whole
 from pipeline.nuzlocke.ledger import mon_key
+from pipeline.nuzlocke.rules import badge_count
 from pipeline.run.cast import CAST_TYPES, write_cast
 from pipeline.run.events import EventLog
 from pipeline.run.state import snapshot_from, write_state
@@ -101,13 +102,6 @@ def open_battle_turn(events) -> int | None:
     """The turn the battle open at the end of `events` is on, or None (see `open_battle_log`)."""
     log = open_battle_log(events)
     return log["turn"] if log else None
-
-
-def _segment(state) -> int | None:
-    b = getattr(state, "badges", None)
-    if b is None:
-        return None            # badges unread: the event says segment null + unknown, never a made-up 0
-    return b if isinstance(b, int) else len(b)
 
 
 def _lines(text) -> list[str]:
@@ -209,7 +203,7 @@ class Recorder:
                          # the rules' guarded count (D-133): a bad read of 8 badges never stamps segment 8; a badge
                          # event opens its own segment, as the ledger only rises once it is applied
                          segment=(data or {}).get("badge") if type == "badge" else
-                         _segment(state) if self.engine is None else self.engine._badges(state))
+                         badge_count(state) if self.engine is None else self.engine._badges(state))
         extra.update(kw)
         if type in ("catch", "gift"):
             data = self._look_of(data, state)
@@ -404,12 +398,12 @@ class Recorder:
         write_state(self.run.dir, snapshot_from(state, self.profile, self.tables, self.extracted, goal, last_id,
                                                 nuzlocke=nuz, extra=self._lookup_blocks(state),
                                                 rules=getattr(self.engine, "rules", None),
-                                                battles=self._trainer_battles()))
+                                                ledger=self._ledger()))
 
-    def _trainer_battles(self):
+    def _ledger(self):
         try:
-            return self.engine.ledger.trainer_battles if self.engine is not None else None
-        except Exception:  # noqa: BLE001 - no evidence: the cap past the last badge is then unknown
+            return self.engine.ledger if self.engine is not None else None
+        except Exception:  # noqa: BLE001 - no evidence: the plain read, and the cap past the last badge is unknown
             return None
 
     def _lookup_blocks(self, state) -> dict:

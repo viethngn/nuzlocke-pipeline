@@ -10,7 +10,7 @@ from pipeline.battle.seats import PARTNER_SLOTS
 from pipeline.nuzlocke.candies import candies, exp_ceiling
 from pipeline.nuzlocke.families import families as build_families, shedinja_species
 from pipeline.nuzlocke.ledger import RUN_OVER, RunLedger, mon_key
-from pipeline.nuzlocke.rules import Rules, level_cap
+from pipeline.nuzlocke.rules import Rules, badge_count, level_cap
 from pipeline.run import context
 from pipeline.run.events import EventLog
 
@@ -35,13 +35,6 @@ def _load(path: Path):
         return json.loads(path.read_text())
     except (OSError, ValueError):
         return None
-
-
-def _badge_count(state) -> int | None:
-    b = getattr(state, "badges", None)
-    if b is None:
-        return None
-    return b if isinstance(b, int) else len(b)
 
 
 def _mons(state) -> list:
@@ -128,8 +121,7 @@ class RulesEngine:
 
     def _badges(self, state) -> int | None:
         """The badge count every cap uses: the read, but never above the ledger (a rise counts once `after` confirmed it)."""
-        n = _badge_count(state)
-        return n if n is None else min(n, self.ledger.badges)
+        return badge_count(state, self.ledger)
 
     def cap(self, badges: int | None) -> int | None:
         return level_cap(self.segments, self.rules, badges, self.bosses, self.ledger.trainer_battles)
@@ -568,7 +560,7 @@ class RulesEngine:
 
         # badges
         # from the ledger, not `before`: a badge earned on a call whose badges were unread is caught up on the next read
-        nb, na = _badge_count(before), _badge_count(after)
+        nb, na = badge_count(before), badge_count(after)   # the raw reads
         if na is not None and na > led.badges and not self._badges_plausible(before, after):
             na = led.badges        # unconfirmed: no badge event and no raised cap until a second read agrees
         else:
