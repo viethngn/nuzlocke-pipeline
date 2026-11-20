@@ -8,7 +8,7 @@ from pipeline.rom.profile import Profile, Symbol
 from pipeline.world import behaviors as B
 from tests.test_executor import DELTA, H, W, FakeCache, Sim, make_world
 
-AVATAR, AUTORUN = 0x0200588C, 0x02001234
+AVATAR, AUTORUN, SB2_PTR = 0x0200588C, 0x02001234, 0x030051BC
 MSGS = {"on": "Auto Run Enabled.", "off": "Auto Run Disabled."}     # measured on Seaglass (profile mechanics.run)
 
 
@@ -24,6 +24,7 @@ class GameSim(Sim):
         self.auto, self.r_works, self.box, self.other_text = auto, r_works, box, other_text
         self.print_frames, self.printing, self.a_closes = print_frames, 0, a_closes
         self.landing = 0                       # frames until the current step lands
+        self.sb2 = 0x0200B9AC                  # gSaveBlock2Ptr's value (the game relocates it)
         self.seqs, self.visited = [], []
 
     def press(self, seq):
@@ -80,6 +81,10 @@ class GameSim(Sim):
                 return bytes([1 if self.landing else 0])
             if a == AUTORUN:
                 return bytes([0x01 if self.auto else 0x00])
+            if a == SB2_PTR:
+                return self.sb2.to_bytes(4, "little")
+            if a == self.sb2 + 0xF2C:
+                return bytes([0x40 | (0x01 if self.auto else 0x00)])
             return bytes(b)
         return super().read(a, b)
 
@@ -183,14 +188,17 @@ def test_running_reads_ram_when_discovered(auto):
 
 
 @pytest.mark.parametrize("auto", [True, False])
-def test_running_from_the_last_timed_step(auto):
+def test_running_reads_the_save_block_flag_through_its_pointer_after_a_restart(auto):
+    """Seaglass, measured: SaveBlock2 + 0xF2C bit 0; the save blocks relocate, so the pointer is read every time."""
     sim = corridor(auto=auto)
-    ex = make(sim, profile(TOGGLE, timing=True))
-    assert ex.running()["on"] is None and ex.running()["source"].startswith("unknown")
-    assert ex.walk_to(2, 0)["status"] == "done"
-    info = ex.running()
-    assert info["on"] is auto and ("ran" if auto else "walked") in info["source"]
-    assert sim.visited == [(1, 0), (2, 0)]
+    prof = profile(TOGGLE)
+    prof.symbols.update({"gSaveBlock2Ptr": Symbol(SB2_PTR, 4), "sb2.autoRun": Symbol(0xF2C, 1)})
+    prof.layouts["AutoRun"] = {"mask": 0x01, "on": 0x01}
+    for base in (0x0200B9AC, 0x0200B984):              # relocated across a warp
+        sim.sb2 = base
+        info = make(sim, prof).running()                 # a fresh executor: nothing remembered
+        assert info["on"] is auto and info["source"] == f"RAM gSaveBlock2Ptr ({base:#x}) + 0xf2c & 0x1"
+    assert make(sim, prof).walk_to(2, 0)["status"] == "done" and sim.visited == [(1, 0), (2, 0)]
 
 
 def test_running_is_unknown_without_ram_or_timing():
@@ -311,10 +319,9 @@ def test_r_through_press_buttons_message_sets_the_state():
 
 
 def test_r_closed_in_the_same_press_buttons_call_makes_the_state_unknown():
-    sim = corridor(auto=True, print_frames=0)            # the text had finished: the one A closed it
-    ex = make(sim, profile(SEAGLASS, timing=True))
-    ex.walk_to(1, 0)
-    assert ex.running()["on"] is True
+    sim = corridor(auto=False, print_frames=0)           # the text had finished: the one A closed it
+    ex = make(sim, profile(SEAGLASS))
+    assert ex.set_running(True)["reason"] == "toggled" and ex.running()["on"] is True
     sim.press([KeyPress(("R",), 6, 6)])
     sim.press([KeyPress(("A",), 6, 6)])
     ex.keys_pressed(["R", "A"])
@@ -339,7 +346,9 @@ def test_a_walk_that_meets_the_message_says_what_it_is_and_advance_dialog_closes
     assert ex.walk_to(3, 0)["status"] == "done"
 
 
-def test_a_message_beats_a_timed_walk_step():
+def test_a_walk_never_changes_the_tracked_state():
+    """Step timing is no run reading (Seaglass: run and walk steps both land within one press): only RAM or the
+    message say the state."""
     sim = corridor(auto=True)
     ex = make(sim, profile(SEAGLASS, timing=True))
     assert ex.set_running(True)["reason"] == "toggled" and sim.s.mode == "overworld"

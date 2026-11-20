@@ -5,13 +5,16 @@ import struct
 import pytest
 
 from pipeline import dev
+from pipeline.rom.charmap import encode_text
 from pipeline.rom.discover.core import EWRAM, IWRAM, Found
 from pipeline.rom.discover.progress import Progress
 from pipeline.rom.discover.run_state import labelled_bytes, step_run_state
 from pipeline.rom.profile import Symbol
 
-OBJS, AVATAR, AUTORUN, CLOCK, STEPS, WINDOW, LOCK = (0x02005000, 0x0200588C, 0x0203AD21, 0x03000100, 0x02002000,
-                                                    0x030068B0, 0x0201D350)
+OBJS, AVATAR, CLOCK, STEPS, WINDOW, LOCK = 0x02005000, 0x0200588C, 0x03000100, 0x02002000, 0x030068B0, 0x0201D350
+SB2_PTR, SB2 = 0x030051BC, 0x0200B9AC          # measured on Seaglass: the flag is SaveBlock2 + 0xF2C, bit 0
+AUTORUN = SB2 + 0xF2C
+STRBUF = 0x0203B12F                            # the message's own string buffer: it keeps the last text
 DELTA = {"Up": (0, -1), "Down": (0, 1), "Left": (-1, 0), "Right": (1, 0)}
 FACE = {"Down": 1, "Up": 2, "Left": 3, "Right": 4}
 FACTS = {"kind": "auto_run_toggle", "key": "R", "messages": {"on": "Auto Run Enabled.", "off": "Auto Run Disabled."}}
@@ -26,6 +29,7 @@ class Game:
         self.auto, self.no_run, self.walls, self.other_text = auto, no_run, set(walls), text
         self.x, self.y, self.facing, self.busy = 5, 5, "Down", 0
         self.r_taps, self.box, self.windows, self.printing, self.a_presses = 0, None, 0, 0, 0
+        self.last_msg = None
         self.sync()
 
     def _buf(self, addr):
@@ -44,6 +48,12 @@ class Game:
         self.poke(AVATAR, 0x21)
         self.poke(AVATAR + 3, 1 if self.busy else 0)
         self.poke(AUTORUN, 0x40 | (0x01 if self.auto else 0))
+        b, i = self._buf(SB2_PTR)
+        struct.pack_into("<I", b, i, SB2)
+        if self.last_msg:                                    # 0x06 then the word, as seen live
+            word = encode_text(self.last_msg.split()[-1].strip("."))
+            b, i = self._buf(STRBUF)
+            b[i:i + 12] = (bytes([0x06]) + word + bytes(12))[:12]
         self.poke(LOCK, 0x80 if self.box else 0)            # the open box's own bytes
         self.poke(WINDOW, self.windows)                      # a window id that changes each time a box opens
 
@@ -73,13 +83,14 @@ class Game:
             self.windows += 1
             self.printing = 40
             self.box = self.other_text or FACTS["messages"]["on" if self.auto else "off"]
+            self.last_msg = self.box
         elif key in DELTA and key != self.facing:
             self.facing = key
         elif key in DELTA:
             dx, dy = DELTA[key]
             if (self.x + dx, self.y + dy) not in self.walls:
                 self.x, self.y = self.x + dx, self.y + dy
-                self.busy = 8 if (self.auto and not self.no_run) else 16
+                self.busy = 5 if (self.auto and not self.no_run) else 8     # busy frames read live
                 b, i = self._buf(STEPS)
                 b[i] = (b[i] + 1) & 0xFF                    # a step counter: noise across steps
         self.advance(k.hold + k.release)
@@ -95,17 +106,22 @@ class Game:
 
 def found():
     out = Found()
-    out.symbols = {"gPlayerAvatar": Symbol(AVATAR, 8), "gObjectEvents": Symbol(OBJS, 0x240)}
+    out.symbols = {"gPlayerAvatar": Symbol(AVATAR, 8), "gObjectEvents": Symbol(OBJS, 0x240),
+                   "gSaveBlock2Ptr": Symbol(SB2_PTR, 4)}
     out.layouts = {"PlayerAvatar": {"flags_off": 0, "running_state_off": 2}}
     return out
 
 
 @pytest.mark.parametrize("auto", [False, True])
-def test_finds_the_auto_run_byte_labelled_by_the_messages(auto):
+def test_finds_the_flag_as_a_save_block_offset_and_drops_the_message_buffer(auto):
+    """Live 7e0e6ce: 16 candidates, the flag (SaveBlock2+0xF2C) and the message's own string buffer."""
     g, out = Game(auto=auto), found()
     assert step_run_state(g, out, FACTS, g.screen) is True, out.pending
-    assert out.symbols["autoRun"].addr == AUTORUN and out.layouts["AutoRun"] == {"mask": 0x01, "on": 0x01}
+    assert "autoRun" not in out.symbols and out.symbols["sb2.autoRun"].addr == 0xF2C
+    assert out.layouts["AutoRun"] == {"mask": 0x01, "on": 0x01}
+    assert "gSaveBlock2Ptr" in out.symbols["sb2.autoRun"].evidence[0]
     assert out.layouts["PlayerAvatar"]["tile_transition_off"] == 3
+    assert "[5, 5" in out.layouts["PlayerAvatar.evidence"]["tile_transition_off"]
     assert (g.x, g.y, g.auto, g.r_taps, g.box) == (5, 5, auto, 4, None)    # in the overworld, as found
     assert g.a_presses == 8                       # each box: one A finishes the printing text, one closes it
 
@@ -113,8 +129,22 @@ def test_finds_the_auto_run_byte_labelled_by_the_messages(auto):
 def test_no_speed_difference_still_finds_the_byte_but_writes_no_timing():
     g, out = Game(no_run=True), found()
     assert step_run_state(g, out, FACTS, g.screen) is True
-    assert "tile_transition_off" not in out.layouts["PlayerAvatar"] and "not faster" in out.symbols["autoRun"].evidence[0]
+    assert "tile_transition_off" not in out.layouts["PlayerAvatar"]
+    assert "do not separate" in out.symbols["sb2.autoRun"].evidence[0]
     assert g.box is None and g.auto is False
+
+
+def test_a_flag_outside_the_save_blocks_is_a_fixed_address():
+    g, out = Game(), found()
+    del out.symbols["gSaveBlock2Ptr"]
+    assert step_run_state(g, out, FACTS, g.screen) is True
+    assert out.symbols["autoRun"].addr == AUTORUN
+
+
+def test_separates_uses_the_measured_ratio():
+    from pipeline.rom.discover.run_state import separates
+    assert separates([5, 5], [8, 8]) and separates([7, 8], [15, 16])
+    assert not separates([5, 8], [8, 9]) and not separates([5, 7], [8, 8]) and not separates([], [8])
 
 
 def test_another_text_stops_with_nothing_more_pressed():

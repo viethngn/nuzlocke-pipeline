@@ -50,7 +50,7 @@ FISH_NEED = (CORE + MAP + DIALOGUE + MENUS + ["symbol:gStringVar4", "symbol:gBag
                                               "mode:field_bag", "layout:Bag", "extracted:items", "symbol:gSaveBlock2Ptr",
                                               "symbol:sb2.encryptionKey", "symbol:gTextPrinters"])
 SURF_NEED = ["symbol:gPlayerAvatar", "layout:PlayerAvatar"]    # the surfing flag (water method; fish's ashore check)
-RUN_OPT = ["symbol:gPlayerAvatar", "symbol:autoRun", "layout:AutoRun"]   # step timing, the auto-run byte (run_state)
+RUN_OPT = ["symbol:gPlayerAvatar", "layout:AutoRun"]   # the landing wait, the auto-run byte (run_state)
 NO_STEP = {"symbol:gTextPrinters"}                              # no discover step fills these: the doctor names them only
 PC_TOOLS_NEED =(CORE + MAP + DIALOGUE + PC_NEED + ["symbol:gPokemonStoragePtr", "layout:Storage", "extracted:species",
                                                     "extracted:world_graph", "extracted:places"])
@@ -136,8 +136,8 @@ LIVE_UNVERIFIED = {
     "find_encounter": "rod methods (and water with an unconfirmed surf bit) are unit-tested only",
     "exp_share": "flag 0x20 decoded from the ROM (Seaglass 3.0), never read live",
     "set_exp_share": "unit-tested only: the bag USE path, the game's turned on/off text and the flag read-back",
-    "running": "unit-tested only: the step timing (tile-transition byte) and the auto-run byte come from `nuz discover "
-               "--only run_state`, never run (running spec 2026-11-20, live checks)",
+    "running": "the message tracking verified live; the Seaglass flag SaveBlock2+0xF2C bit 0 was measured by hand on a "
+               "test run, its read through gSaveBlock2Ptr is unit-tested only",
     "set_running": "unit-tested only: R and its \"Auto Run Enabled.\" / \"Auto Run Disabled.\" box were seen live "
                    "through press_buttons (A closed it); the tool's own read-and-close path never ran live",
     "save_game": "unit-tested only against expansion 1.9.3's save dialog texts (start_menu.c); Seaglass's texts, the "
@@ -228,8 +228,8 @@ for _k in ("symbol:gMultiUsePlayerCursor", "battle_sig:target_picker", "battle_s
 PRODUCERS["mode:egg_hatch"] = ("egg_hatch", "on a test run, at an Egg's hatch stopped on 'Would you like to nickname the newly "
                                             "hatched X?' with YES/NO showing; the step presses nothing")
 PRODUCERS["battle_sig:yes_no"] = ("learn_move", "at a learn-move prompt (\"Delete a move?\")")
-for _k in ("symbol:autoRun", "layout:AutoRun"):
-    PRODUCERS[_k] = ("run_state", "test run only, in the overworld on an open outdoor tile with no grass or trainer around; "
+for _k in ("layout:AutoRun",):         # the byte itself: symbol sb2.autoRun / sb1.autoRun / autoRun
+    PRODUCERS[_k] =("run_state", "test run only, in the overworld on an open outdoor tile with no grass or trainer around; "
                                   "the step takes one-tile steps out and back and taps the run key four times, reading and "
                                   "closing its message each time (left in the overworld as found)")
 

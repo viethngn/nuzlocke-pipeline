@@ -60,14 +60,18 @@ auto run is on or off for move tracking." `press_buttons` keeps allowing R (a gu
   `mechanics.run.messages {on, off}`.
 - Look tool `running()` -> `{available, kind, key, on, source}`, like `exp_share()`:
   - hold_b: `on` is the player's `set_running` choice (every walked step then holds B with the direction).
-  - auto_run_toggle, in this order: RAM when `symbol autoRun` + `layouts.AutoRun {mask, on}` are discovered; else the
-    toggle's own message, seen by any state read of the executor (set_running, a walk that met the box,
-    advance_dialog closing it) or by `press_buttons` reading the state after its keys; else the last timed one-tile step
-    on foot (needs `tile_transition_off`; a message beats it, since a no-run tile walks with auto-run on); else
-    `on: null` with why. The message and the timing live in the MCP server's memory: a server restart (or any fresh
-    process) forgets them, which is why the live check after 63 walked steps still read unknown (no RAM address, no
-    `tile_transition_off`, no message seen by that process). `press_buttons` pressing R and closing the box in the
-    same call leaves the state unknown.
+  - auto_run_toggle, in this order: RAM when `layouts.AutoRun {mask, on}` and the byte are known (`sb2.autoRun` /
+    `sb1.autoRun`: an offset read through the save-block pointer every time, the blocks relocate; or a fixed
+    `autoRun`); else the toggle's own message, seen by any state read of the executor (set_running, a walk that met
+    the box, advance_dialog closing it) or by `press_buttons` reading the state after its keys; else `on: null` with
+    why. The message lives in the MCP server's memory (a restart forgets it); RAM answers after a restart.
+    `press_buttons` pressing R and closing the box in the same call leaves the state unknown until RAM or the next
+    message.
+  - **Seaglass, measured by hand on a test run (2026-11-20, five toggles labelled by the message):** SaveBlock2 +
+    0xF2C, bit 0 (1 = on), right after vanilla's sizeof(SaveBlock2); recorded in the profile as `sb2.autoRun`.
+  - Step timing is NOT a run reading any more: on Seaglass a run step and a walk step both finish within the 9-frame
+    press (5 and 8 busy frames of `tileTransitionState`), so the executor cannot tell them apart. The transition byte
+    only tells `_land` when a step has landed.
 - Act tool `set_running(on)`, like `set_exp_share`: hold_b: done/set, nothing pressed. auto_run_toggle with messages:
   done/already when known; else (known or not) taps the key, waits for the message, reads it (the proof:
   `verified_by: "message"`, `texts`), closes it with one A and checks the overworld is back; if it said the other
@@ -81,9 +85,12 @@ auto run is on or off for move tracking." `press_buttons` keeps allowing R (a gu
 `nuz discover <rom> --only run_state` (`pipeline/rom/discover/run_state.py`; `discover` calls `require_test_run`):
 stand on an open outdoor tile with no grass or trainer in reach. It taps R four times; after each tap it reads the
 message (which labels the sample on or off: no order assumed), closes it with A, checks the overworld, then snapshots
-RAM idle, steps one tile out and back (timed with avatar byte +3) and snapshots again. `autoRun` is the one byte steady
-inside every sample, one value per label, different between labels (the first live attempt sampled with the box
-open: 10 window / text-printer / script-lock bytes flipped). Steps faster under "Enabled" write
+RAM idle, steps one tile out and back (timed with avatar byte +3) and snapshots again. The flag is the one byte steady
+inside every sample, one value per label, different between labels, outside the text buffers (gStringVar*,
+gTextPrinters, and +-0x40 around every copy of the words that tell the two messages apart: the live run found the
+message's own string buffer at 0x0203B12F among 16 candidates). Inside a save block it is recorded as an offset
+(`sb2.autoRun` / `sb1.autoRun`), else as `autoRun`. When the busy frames under "Enabled" are all below those under
+"Disabled" with a gap wider than either side's spread (measured 5 vs 8; no base-game numbers assumed) it writes
 `tile_transition_off`. An even number of taps leaves auto-run as found; any other text stops it with nothing more
 pressed. A step that found nothing is recorded `pending` with its reason (it said `skipped` before).
 
