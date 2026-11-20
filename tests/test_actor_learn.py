@@ -40,9 +40,9 @@ def test_learn_move_forget_slot_navigates():
     r = a.learn_move(3, "keep the coverage")
     assert r["status"] == "done" and r["reason"] == "battle_won", r
     keys = [k for _, k in f.presses[n0:]]
-    assert keys[:7] == ["A", "Down", "Up", "Down", "Down", "Down", "A"]      # Down, Up: the cursor is calibrated
-    assert f.presses[n0 + 6][0] == "forget" and f.vals["forget"] == 3
-    assert set(keys[7:]) == {"A"} and "B" not in keys and f.unexpected == []
+    assert keys[:9] == ["A", "Down", "Down", "Up", "Up", "Down", "Down", "Down", "A"]   # Down x2, Up x2: calibrated
+    assert f.presses[n0 + 8][0] == "forget" and f.vals["forget"] == 3
+    assert set(keys[9:]) == {"A"} and "B" not in keys and f.unexpected == []
     ml = [e for e in r["new_events"] if e["type"] == "move_learned"]
     assert len(ml) == 1 and ml[0]["learned"] == "Ember" and ml[0]["forgot"] == "Vine Whip"
     assert ml[0]["reason"] == "keep the coverage"
@@ -54,7 +54,8 @@ def test_learn_move_forget_moves_cursor_up_from_where_it_is():
     f.vals["forget"] = 3
     r = a.learn_move(1, "x")
     assert r["status"] == "done"
-    assert [k for _, k in f.presses[n0:]][:6] == ["A", "Down", "Up", "Up", "Up", "A"]
+    # from row 3 the down-first pattern cannot fit (Down, Down stops at 4, Up, Up lands on 2); up-first then does
+    assert [k for _, k in f.presses[n0:]][:11] == ["A", "Down", "Down", "Up", "Up", "Up", "Up", "Down", "Down", "Up", "A"]
 
 
 def test_learn_move_skip_says_no_then_yes():
@@ -125,8 +126,9 @@ def test_learn_move_forget_cursor_desync_presses_no_a():
     f.nodes["forget"]["cursor"] = {"name": "forget", "kind": "list", "max": 0}   # the byte never moves
     r = a.learn_move(2, "x")
     assert r["status"] == "failed" and r["reason"] == "menu_desync"
-    assert [k for _, k in f.presses[n0:]] == ["A", "Down", "Up", "Up", "Down"] and f.cur == "forget"
-    assert "could not be found" in r["hint"] and "Pressed: A (Yes), Down, Up, Up, Down; no A on a move" in r["hint"]
+    assert [k for _, k in f.presses[n0:]] == ["A"] + ["Down", "Down", "Up", "Up", "Up", "Up", "Down", "Down"]
+    assert f.cur == "forget" and "could not be found" in r["hint"]
+    assert "Pressed: A (Yes), Down, Down, Up, Up, Up, Up, Down, Down; no A on a move" in r["hint"]
     assert "Scratch is highlighted" in r["hint"]
 
 
@@ -448,9 +450,12 @@ def _learned(r):
     return [e for e in r["new_events"] if e["type"] == "move_learned"]
 
 
-@pytest.mark.parametrize("slot,keys,forgot", [(0, ["A", "Down", "Up", "A"], "Tackle"),              # e001112/e001123
-                                              (1, ["A", "Down", "Up", "Down", "A"], "Growl"),       # e001347
-                                              (2, ["A", "Down", "Up", "Down", "Down", "A"], "Scratch")])   # e001523
+CAL = ["Down", "Down", "Up", "Up"]
+
+
+@pytest.mark.parametrize("slot,keys,forgot", [(0, ["A", *CAL, "A"], "Tackle"),                       # e001112/e001123
+                                              (1, ["A", *CAL, "Down", "A"], "Growl"),                # e001347
+                                              (2, ["A", *CAL, "Down", "Down", "A"], "Scratch")])     # e001523
 def test_tides04_forget_waits_for_the_fade_in_and_calibrates_the_cursor(slot, keys, forgot):
     f, a, n0 = live_like(slot)
     r = a.learn_move(slot, "a better move")
@@ -469,7 +474,7 @@ def test_tides04_e001350_a_second_call_finishes_from_the_open_forget_screen():
     assert a.owns_forget_screen()
     r = a.learn_move(1, "Baby-Doll Eyes does Growl's job")
     assert r["status"] == "done", r
-    assert [k for _, k in f.presses[n0:]][:4] == ["Down", "Up", "Down", "A"] and f.presses[n0 + 3] == ("forget", "A")
+    assert [k for _, k in f.presses[n0:]][:6] == [*CAL, "Down", "A"] and f.presses[n0 + 5] == ("forget", "A")
     assert _learned(r)[0]["forgot"] == "Growl"
 
 
@@ -633,7 +638,8 @@ def test_field_evolution_not_adopted_without_the_mon_presses_nothing(monkeypatch
 
 
 class Ewram:
-    """EWRAM with a cursor byte (Down/Up) and a tile byte that animates in step with every press and also on its own."""
+    """EWRAM with a cursor byte (Down/Up), a tile byte that animates in step with every press and also on its own, and
+    bytes redrawn with the row (row % 2, min(row, 1), row % 2 + 3) that pass a one-step test (live: 81 of them)."""
     CUR, TILE = 0x218EA, 0x5530
 
     def __init__(self, twin=False, cur=0):
@@ -645,8 +651,10 @@ class Ewram:
         if 0 <= self.m[self.CUR] + d <= 4:
             self.m[self.CUR] += d
             self.m[self.TILE] = (self.m[self.TILE] + d) % 256
+            r = self.m[self.CUR]
+            self.m[0x2AF5D:0x2AF60] = bytes([r % 2, min(r, 1), r % 2 + 3])
             if self.twin:
-                self.m[0x100] = self.m[self.CUR]          # a second steady byte that follows the cursor
+                self.m[0x100] = r                         # a second steady byte that follows the cursor
 
     def advance(self, n):
         self.m[self.TILE] = (self.m[self.TILE] + 7) % 256
@@ -661,9 +669,20 @@ def test_calibrate_cursor_drops_bytes_that_change_by_themselves():
     assert e.m[Ewram.CUR] == 0
 
 
-def test_calibrate_cursor_at_the_bottom_row_goes_up_first():
-    e = Ewram(cur=4)
-    assert learn_mod.calibrate_cursor(e, e.tap)[0] == 0x02000000 + Ewram.CUR and e.m[Ewram.CUR] == 3   # one row up
+@pytest.mark.parametrize("row", [3, 4])
+def test_calibrate_cursor_on_the_bottom_rows_goes_up_first(row):
+    e = Ewram(cur=row)
+    assert learn_mod.calibrate_cursor(e, e.tap)[0] == 0x02000000 + Ewram.CUR and e.m[Ewram.CUR] <= 4
+
+
+def test_a_one_step_test_would_take_the_redraw_bytes():
+    e = Ewram()
+    x0 = bytes(e.m)
+    e.tap("Down")
+    x1 = bytes(e.m)
+    e.tap("Up")
+    one = [i for i in range(len(x0)) if x1[i] - x0[i] == 1 and e.m[i] == x0[i] and i != Ewram.TILE]
+    assert len(one) > 1 and learn_mod.calibrate_cursor(e, e.tap)[0] == 0x02000000 + Ewram.CUR
 
 
 def test_calibrate_cursor_refuses_two_candidates():

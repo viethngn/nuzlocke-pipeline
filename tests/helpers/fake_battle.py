@@ -23,7 +23,8 @@ Node fields (all optional except `on`-less nodes just ignore keys into `unexpect
   party   the party (list of mon dicts) from entry on (the game wrote a learned move)
 The forget screen's cursor ("forget") is one EWRAM byte: at FORGET, or, with `stale_forget=True`, at SUMBLK while the
 field-learned FORGET address reads 0 whatever the screen shows (tides-04: the summary struct moves with the heap).
-ANIM is a byte that changes by itself every 30 frames (an animated tile). A read of a whole EWRAM chunk (a snapshot)
+ANIM is a byte that changes by itself every 30 frames (an animated tile). REDRAW holds tile/window bytes redrawn with
+the highlighted row (row % 2, min(row, 1), row % 2 + 3): each follows a single Down/Up, none two steps. A read of a whole EWRAM chunk (a snapshot)
 is composed from every mapped block, zeros elsewhere (on the forget screen only).
 """
 
@@ -57,7 +58,7 @@ VAR4, FLAGS, PARTY, COUNT, FORGET = 0x02021000, 0x02023364, 0x02024284, 0x020240
 BAGPOS, SB1PTR, SB2PTR, SB1, SB2 = 0x02038000, 0x03005D8C, 0x03005D90, 0x02025000, 0x02024F00
 BAG_OFF, KEY_OFF = 0x40, 0xAC
 LOCK = 0x03005644
-SUMBLK, ANIM = 0x0203040C, 0x0200B300             # the summary struct's cursor in battle; an animated byte
+SUMBLK, ANIM, REDRAW = 0x0203040C, 0x0200B300, 0x0202AF5D   # battle cursor; animated byte; row redraw
 TCUR = 0x02000840  # gMultiUsePlayerCursor (doubles profiles only)
 ENEMY = 0x02024744
 # party menu: gPartyMenu.slotId (u8, then slotId2) at PCUR, the heap PartyMenuInternal pointer 13 bytes before it
@@ -324,6 +325,7 @@ class FakeBattle:
             FORGET: bytes([0 if self.stale_forget else self.vals["forget"]]),
             SUMBLK: bytes([self.vals["forget"] if self.stale_forget else 0]),
             ANIM: bytes([self.frame // 30 % 5]),
+            REDRAW: bytes([(r := self.vals["forget"]) % 2, min(r, 1), r % 2 + 3]),
             # bagcur / bagscroll are the ball pocket's (2) cursor row and scroll offset; icur the Items pocket's (0) row
             BAGPOS: bytes(5) + bytes([self.vals["pocket"]]) + bytes(2) + struct.pack("<H", self.vals["icur"]) + bytes(2)
             + struct.pack("<H", self.vals["bagcur"])

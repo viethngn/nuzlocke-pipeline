@@ -8,15 +8,15 @@ Rare Candy and later TMs as well. It needs from the profile, learned live the fi
 The forget screen is the summary screen's move page, a heap struct: its cursor has no fixed address (tides-04: the
 address learned in the field after a TM read 0 in battle while the screen moved; the summary struct has no malloc
 header of its own and no verified pointer). So the screen calibrates the cursor itself every time: EWRAM is
-snapshotted idle, after Down and after Up (Down/Up on that list change nothing); the cursor is the one steady byte
-that went v, v+1, v. Assumption (seen live, field TM): the rows are the learner's four moves in party order, then the
+snapshotted idle and after each of Down, Down, Up, Up (Down/Up on that list change nothing); the cursor is the one
+steady byte that went v, v+1, v+2, v+1, v (or the mirror from the bottom rows). Assumption (seen live, field TM): the rows are the learner's four moves in party order, then the
 new move, so row == move slot; the party's moves before and after (move_learned) catch a wrong forget, and a
 mismatch is reported in `warning`. The screen fades in after its callback2 is set and drops keys meanwhile
 (tides-04: the first Down or A was lost every time), so the driver waits for it and presses a key that changed
 nothing once more.
 
 Key sequences (every cursor press is re-read; a mismatch stops before any A):
-  forget N:  A (Yes)  ->  forget screen, faded in  ->  Down, Up (calibrate)  ->  Down/Up to slot N  ->  A  -> A
+  forget N:  A (Yes)  ->  forget screen, faded in  ->  Down, Down, Up, Up (calibrate)  ->  Down/Up to slot N  ->  A  -> A
              through "1, 2, and... Poof!"
   forget N at an already open forget screen (an earlier call stopped there):  Down/Up to slot N  ->  A  ->  ...
   skip:      B (No)   ->  "Stop learning X?"  ->  A (Yes)  ->  "did not learn X." (move_skipped)  ->  A through
@@ -56,8 +56,11 @@ def learn_discovered(p: Profile, slot: bool = False) -> list[str]:
 
 def calibrate_cursor(client, tap) -> tuple[int | None, str]:
     """(address, "") of the open forget screen's cursor byte, or (None, why). ``tap(key)`` presses a key and lets the
-    screen settle. Down then Up (then Up, Down when no byte followed: the bottom row; the cursor may then end a row up,
-    it is read after). The byte must be steady while idle, step by one with the press, come back, and read 0-4; exactly one must."""
+    screen settle. Two steps each way: Down, Down, Up, Up, the byte reading v, v+1, v+2, v+1, v (one step is not
+    enough: live, 81 tile/window bytes redraw with the highlighted row and pass a single Down/Up); when no byte does
+    (the cursor on one of the two bottom rows) Up, Up, Down, Down from where it then is, v, v-1, v-2, v-1, v. The list
+    has 5 rows, so one of the two always fits. The byte must also be steady while idle and stay within 0-4; exactly
+    one must, else (None, why). The cursor may end away from where it began: it is read after."""
     def snap() -> bytes:
         return snapshot(client, (EWRAM,))[EWRAM[0]]
 
@@ -66,15 +69,16 @@ def calibrate_cursor(client, tap) -> tuple[int | None, str]:
     b = snap()
     seen = []
     for first, back, d in (("Down", "Up", 1), ("Up", "Down", -1)):
-        x0 = b if d == 1 else snap()
-        tap(first)
-        x1 = snap()
-        tap(back)
-        x2 = snap()
-        cands = [i for i in range(len(x0)) if x1[i] - x0[i] == d and x2[i] == x0[i] <= 4 and a[i] == b[i]]
+        xs = [b if d == 1 else snap()]
+        for k in (first, first, back, back):
+            tap(k)
+            xs.append(snap())
+        x0 = xs[0]
+        cands = [i for i in range(len(x0)) if a[i] == b[i] and xs[1][i] - x0[i] == d and xs[2][i] - x0[i] == 2 * d
+                 and xs[3][i] == xs[1][i] and xs[4][i] == x0[i] and 0 <= x0[i] + 2 * d <= 4 and x0[i] <= 4]
         if len(cands) == 1:
             return EWRAM[0] + cands[0], ""
-        seen.append(f"{first}/{back}: {len(cands)} bytes")
+        seen.append(f"{first}x2/{back}x2: {len(cands)} bytes")
         if cands:
             break
     return None, "no single byte followed the cursor presses (" + "; ".join(seen) + ")"
