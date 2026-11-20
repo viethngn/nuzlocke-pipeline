@@ -1306,8 +1306,13 @@
     "run": {
       "kind": "auto_run_toggle",
       "key": "R",
+      "messages": {
+        "on": "Auto Run Enabled.",
+        "off": "Auto Run Disabled."
+      },
       "evidence": [
-        "developer docs (D-026): auto-run is toggled with R; not yet pressed by a tool (running spec 2026-11-20, live checks)"
+        "developer docs (D-026): auto-run is toggled with R",
+        "test run 2026-11-20 (Rustboro): R opens a message box \"Auto Run Enabled.\" / \"Auto Run Disabled.\"; movement waits until it is closed (A closed it)"
       ]
     },
     "move_targets": {

@@ -40,7 +40,7 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
                   queue_files: list[Path] | None = None,
                   progress: Progress | None = None,
                   flag_signature: dict | None = None, items: dict | None = None,
-                  places: list | None = None) -> Found:
+                  places: list | None = None, profile: Profile | None = None) -> Found:
     """Run the discovery steps; ``only`` restricts to those names (default: all).
 
     map/objects need ``rom_path``. In a full run they follow the M1 steps and use the
@@ -149,10 +149,20 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
             return False
         return step_egg_hatch(c, ask, out)
 
-    def s_run_state():      # test runs only (discover checks): steps out and back on an open tile, taps R twice
+    def s_run_state():      # test runs only (discover checks): steps out and back on an open tile, taps R (even times)
         if only is None:
             return False
-        return step_run_state(c, out)
+        if profile is None:
+            out.pending["autoRun"] = "needs the ROM's profile (mechanics.run, dialogue symbols)"
+        else:
+            from pipeline.state.reader import read_state
+
+            def screen(cl):
+                st = read_state(cl, profile)
+                return st.mode, st.text
+            if step_run_state(c, out, (profile.mechanics or {}).get("run") or {}, screen):
+                return True
+        return ("pending", out.pending["autoRun"])      # it ran (or could not start) and found nothing: say why
 
     def s_trainer():
         step_trainer(c, ask, out)
@@ -207,6 +217,8 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
         if progress is not None:
             if ran is False:
                 progress.skipped(name)
+            elif isinstance(ran, tuple) and ran[0] == "pending":
+                progress.pending(name, ran[1])
             else:
                 progress.done(name, before, out)
     return out
@@ -276,7 +288,7 @@ def discover(rom_id: str, layout: str | None = None, ask: Ask = input,
 
     try:
         found = run_discovery(c, ask, layout, out, rom_path=rom_path, only=only, pos=pos,
-                              tables=tables, queue_files=queue_files, flag_signature=flag_signature, items=items, places=places,
+                              tables=tables, queue_files=queue_files, flag_signature=flag_signature, items=items, places=places, profile=existing,
                               progress=Progress(rom_dir(rom_id) / "discovery.json", rom_id))
     except BaseException:  # keep what the earlier steps found (the user did them in the game), then re-raise
         save(out)

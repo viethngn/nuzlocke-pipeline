@@ -138,7 +138,8 @@ LIVE_UNVERIFIED = {
     "set_exp_share": "unit-tested only: the bag USE path, the game's turned on/off text and the flag read-back",
     "running": "unit-tested only: the step timing (tile-transition byte) and the auto-run byte come from `nuz discover "
                "--only run_state`, never run (running spec 2026-11-20, live checks)",
-    "set_running": "unit-tested only: R as Seaglass's auto-run toggle is from its docs (D-026), never pressed by a tool",
+    "set_running": "unit-tested only: R and its \"Auto Run Enabled.\" / \"Auto Run Disabled.\" box were seen live "
+                   "through press_buttons (A closed it); the tool's own read-and-close path never ran live",
     "save_game": "unit-tested only against expansion 1.9.3's save dialog texts (start_menu.c); Seaglass's texts, the "
                  "YES/NO read and mGBA's savegamePath (the run's own battery file) are not live-checked",
     "choose_party": "unit-tested only against expansion 1.9.3's choose-half party menu (CONFIRM in the cursor ring, "
@@ -229,7 +230,8 @@ PRODUCERS["mode:egg_hatch"] = ("egg_hatch", "on a test run, at an Egg's hatch st
 PRODUCERS["battle_sig:yes_no"] = ("learn_move", "at a learn-move prompt (\"Delete a move?\")")
 for _k in ("symbol:autoRun", "layout:AutoRun"):
     PRODUCERS[_k] = ("run_state", "test run only, in the overworld on an open outdoor tile with no grass or trainer around; "
-                                  "the step takes a few one-tile steps out and back and taps the run key twice (left as found)")
+                                  "the step takes one-tile steps out and back and taps the run key four times, reading and "
+                                  "closing its message each time (left in the overworld as found)")
 
 
 def _has(profile, key: str, rom_id: str) -> bool:
