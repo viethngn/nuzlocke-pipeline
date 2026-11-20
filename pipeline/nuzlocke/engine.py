@@ -61,6 +61,7 @@ class RulesEngine:
         self.shed = shedinja_species(self.species)
         self._exp_candies = candies((_load(self.extracted_dir / "items.json") or {}).values())[1]
         self._ledger: RunLedger | None = None
+        self._tail_due = False         # the ledger was just folded from the log: judge_tail has its last battle to check
         self._whiteout_open = False
         self.pc_reader = None          # () -> read_storage's result; the PC rules read the boxes through it
         self.bag_reader = None         # () -> read_bag's result; count_from first_balls reads the Poké Balls pocket
@@ -99,6 +100,7 @@ class RulesEngine:
         if self._ledger is None:
             events = EventLog(self.run_dir / "events.jsonl")._events()
             self._ledger = RunLedger.from_events(events, self.area_of, self.families, self.shed)
+            self._tail_due = True       # a re-folded log may end in a battle its writer never judged
         return self._ledger
 
     def _badges_plausible(self, before, after) -> bool:
@@ -145,6 +147,57 @@ class RulesEngine:
         self._ledger = None
         self._whiteout_open = False
         self._battle_method = None
+
+    def judge_tail(self, state, emit) -> None:
+        """After a re-fold: the log's last battle_end whose judgement is missing (the process died, or `after` raised,
+        between the battle_end and the rules' events) is judged now through `after`, as live: its encounter_end and
+        catch, the deaths of its fainted, the white-out and run_end. A fainted Pokémon no longer in the readable party
+        dies from its faint's data; what the log and the state cannot tell is logged as outcome_unknown."""
+        led = self.ledger
+        if not self._tail_due:
+            return
+        self._tail_due = False
+        tail, rules = led.tail, self.rules
+        if tail is None or led.run_over:
+            return
+
+        def put(type_, data, **k) -> str:
+            eid = emit(type_, data, state=state, **k)
+            led.apply({"id": eid, "type": type_, "data": data})
+            return eid
+
+        lost = (tail["end"].get("data") or {}).get("outcome") == "lost"
+        if lost and tail["whiteout"]:       # the white-out was written, the run_end was not
+            if rules.whiteout == "run_ends":
+                self._end_run(put, "white-out: battle lost")
+            return
+
+        def pending() -> list[dict]:        # the battle's faints of our own Pokémon with no death yet
+            out = []
+            for f in tail["faints"]:
+                d = f.get("data") or {}
+                k = mon_key(d.get("personality"), (d.get("target") or {}).get("species_id"), led.shed)
+                if k in led.party_mons and k not in led.dead:
+                    out.append(f)
+            return out
+
+        if not (tail["encounter"] or lost or pending()):
+            return
+        whole = state is not None and party_whole(state) and getattr(state, "mode", None) in ("overworld", "dialogue")
+        if lost and rules.whiteout == "run_ends" and not whole:
+            put("rule_note", {"note": "outcome_unknown", "unknown": ["deaths"], "battle_end": tail["end"].get("id"),
+                              "why": "a logged lost battle was never judged and the party is not readable now: who "
+                                     "died with it is unknown"})
+        led.open_encounter = tail["encounter"]
+        self.after("judge_tail", {}, {}, state if whole else None, state if whole else None,
+                   tail["faints"] + [tail["end"]], emit)
+        for f in pending():         # fainted in that battle, gone from the party read now: its faint names it
+            d = f.get("data") or {}
+            tg = d.get("target") or {}
+            put("death", {"personality": d.get("personality"), "species": tg.get("species_id"),
+                          "nickname": tg.get("nickname"), "level": tg.get("level"),
+                          "cause": self._cause(d, lost and rules.whiteout == "run_ends"), "cause_event": f.get("id")},
+                shot=True, milestone="death")
 
     # -- before a tool --------------------------------------------------------------------------
     def _judge_now(self, args, state, emit) -> dict | str:

@@ -44,6 +44,9 @@ class RunLedger:
         # (badges, trainer text or None, outcome, lead species or None) of each trainer battle's end: the evidence
         # past the last badge
         self.trainer_battles: list[tuple[int, str | None, str | None, int | None]] = []
+        self._battle_faints: list[dict] = []         # faint events of the latest battle
+        # the latest battle_end and the judgement it may still lack: {end, encounter, faints, whiteout}
+        self.tail: dict | None = None
 
     @classmethod
     def from_events(cls, events: Iterable[dict], area_of_map=None, families=None, shed=frozenset()) -> "RunLedger":
@@ -67,9 +70,12 @@ class RunLedger:
             self.last_battle = {"kind": d.get("kind"), "trainer": d.get("trainer")}
             opp = d.get("opponent") or []
             self._lead = opp[0].get("species") if opp and isinstance(opp[0], dict) else None
+            self._battle_faints, self.tail = [], None
         elif t == "battle_end":
             if self.battle_kind == "trainer":
                 self.trainer_battles.append((self.badges, self._trainer, d.get("outcome"), self._lead))
+            self.tail = {"end": ev, "encounter": self.open_encounter, "faints": list(self._battle_faints),
+                         "whiteout": False}
             self.battle_open = False
             self.battle_kind = None
             self.open_encounter = None
@@ -82,6 +88,11 @@ class RunLedger:
         elif t == "encounter_end":
             self.open_encounter = None
             self.battle_kind = None
+            if self.tail and (self.tail["encounter"] or {}).get("id") == d.get("encounter"):
+                self.tail["encounter"] = None
+        elif t == "whiteout":
+            if self.tail:
+                self.tail["whiteout"] = True
         elif t == "balls_received":
             self.balls_received = self.balls_received or ev.get("id")
         elif t == "catch":
@@ -103,6 +114,7 @@ class RunLedger:
             if d.get("personality") is not None:
                 k = mon_key(d["personality"], (d.get("target") or {}).get("species_id"), self.shed)
                 self.faints[k], self.faint_data[k] = ev.get("id"), d
+                self._battle_faints.append(ev)
         elif t == "death":
             self.dead[self.key(d)] = ev.get("id")
             self.faints.pop(self.key(d), None)

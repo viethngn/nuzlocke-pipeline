@@ -458,6 +458,8 @@ class Recorder:
         refusal = None
         if self.engine is not None:
             try:
+                # a re-folded log's last battle that was never judged (a crash or an error in after) is judged first
+                self.engine.judge_tail(before, lambda t, d, **k: self.emit(t, d, source="rules", ids=ids, **k))
                 refusal = self.engine.check(tool, args, before,
                                             lambda t, d, **k: self.emit(t, d, source="rules", ids=ids, **k))
             except Exception as e:  # noqa: BLE001 - fail closed: rules that cannot be evaluated are not enforced by running
