@@ -74,7 +74,8 @@ def test_trick_room_reverses_and_unknown_foe_move():
 
 def test_uncertain_speed_modifiers():
     t = turn_order(mon(item="Quick Claw"), mv(), mon(ability="Stall"), mv(), KNOWN, R9)
-    assert any("Quick Claw" in u for u in t["uncertain"]) and any("Stall" in u for u in t["uncertain"])
+    assert any("Quick Claw" in u for u in t["uncertain"])
+    assert t["first"] == "you" and "Stall moves last" in t["why"]      # applied, not only listed (note 105)
 
 
 def test_hit_chance_stages():

@@ -184,7 +184,7 @@ def effective_speed(mon, side: str, field: dict, rules: dict) -> float:
     return spd
 
 
-def _priority(mon, mv: dict, rules: dict) -> int:
+def _priority(mon, mv: dict, rules: dict, field: dict | None = None) -> int:
     p, ab = mv["priority"], _ab(mon)
     if ab == "prankster" and mv["category"] == "status":
         p += 1
@@ -193,7 +193,24 @@ def _priority(mon, mv: dict, rules: dict) -> int:
         p += 1
     if ab == "triage" and "healing" in mv["flags"]:
         p += 3
+    if (mv["effect"] == "EFFECT_GRASSY_GLIDE" or _n(mv["name"]) == "grassyglide") and "grassy" in _n((field or {}).get("terrain") or "") \
+            and _grounded(mon, field):
+        p += 1
     return p
+
+
+def move_priority(mon, move, rules: dict, field: dict | None = None) -> int:
+    """The move's priority bracket for this user: the ROM's priority plus Prankster, Gale Wings, Triage and
+    Grassy Glide on Grassy Terrain."""
+    return _priority(mon, norm_move(move), rules, field)
+
+
+_LAST = {"stall": "Stall", "laggingtail": "Lagging Tail", "fullincense": "Full Incense"}
+
+
+def _moves_last(mon) -> str | None:
+    """Stall / Lagging Tail / Full Incense: last in its priority bracket (Trick Room or not)."""
+    return _LAST.get(_ab(mon)) or _LAST.get(_item(mon))
 
 
 def turn_order(me, my_move, foe, foe_move, field: dict, rules: dict) -> dict:
@@ -201,12 +218,12 @@ def turn_order(me, my_move, foe, foe_move, field: dict, rules: dict) -> dict:
     unc: list[str] = []
     mm = norm_move(my_move)
     fm = norm_move(foe_move) if foe_move is not None else None
-    pm = _priority(me, mm, rules)
+    pm = _priority(me, mm, rules, field)
     if fm is None:
         unc.append("foe: unknown move")
         pf = 0
     else:
-        pf = _priority(foe, fm, rules)
+        pf = _priority(foe, fm, rules, field)
     if pm != pf:
         return {"first": "you" if pm > pf else "foe",
                 "why": f"priority {pm:+d} vs {pf:+d}", "uncertain": unc}
@@ -215,13 +232,13 @@ def turn_order(me, my_move, foe, foe_move, field: dict, rules: dict) -> dict:
         for cond, label in ((item == "quickclaw", "Quick Claw (20% to move first)"),
                             (ab == "quickdraw", "Quick Draw (30% to move first)"),
                             (item == "custapberry", "Custap Berry (may move first at low HP)"),
-                            (ab == "stall", "Stall (moves last)"),
-                            (item == "laggingtail", "Lagging Tail (moves last)"),
-                            (item == "fullincense", "Full Incense (moves last)"),
                             (ab == "slowstart", "Slow Start (speed halved for 5 turns)"),
                             (ab == "unburden", "Unburden (speed doubles once item is gone)")):
             if cond:
                 unc.append(f"{who}: {label}")
+    ly, lf = _moves_last(me), _moves_last(foe)
+    if bool(ly) != bool(lf):
+        return {"first": "foe" if ly else "you", "why": f"same priority; {ly or lf} moves last", "uncertain": unc}
     sy = effective_speed(me, "you", field, rules)
     sf = effective_speed(foe, "foe", field, rules)
     tr = bool((field or {}).get("trick_room"))
@@ -231,6 +248,66 @@ def turn_order(me, my_move, foe, foe_move, field: dict, rules: dict) -> dict:
     note = " (Trick Room: slower first)" if tr else ""
     return {"first": "you" if you_first else "foe",
             "why": f"same priority; speed {sy:g} vs {sf:g}{note}", "uncertain": unc}
+
+
+def _quick(mon, mv: dict) -> float:
+    """Chance an item or ability moves `mon` to the front of its priority bracket this turn."""
+    ab, item = _ab(mon), _item(mon)
+    custap = item == "custapberry" and mon.hp * (2 if ab == "gluttony" else 4) <= mon.max_hp
+    return max(0.2 if item == "quickclaw" else 0.0, 0.3 if ab == "quickdraw" and mv["category"] != "status" else 0.0,
+               1.0 if custap else 0.0)
+
+
+def first_chance(user, user_move, user_side: str, other, other_move, field: dict, rules: dict) -> float:
+    """Chance `user_move` goes before `other_move`: priority brackets (turn_order), then Stall / Lagging Tail, speed
+    and Trick Room (a tie is 0.5), with Quick Claw (20%), Quick Draw (30%) and a Custap Berry at 1/4 HP of either
+    side inside one bracket."""
+    me, my, foe, fm = (user, user_move, other, other_move) if user_side == "you" else \
+        (other, other_move, user, user_move)
+    o = turn_order(me, my, foe, fm, field, rules)
+    p = 0.5 if o["first"] == "tie" else float(o["first"] == user_side)
+    if o["why"].startswith("priority"):
+        return p
+    qu, qo = _quick(user, norm_move(user_move)), _quick(other, norm_move(other_move))
+    return qu * (1 - qo) + (qu * qo + (1 - qu) * (1 - qo)) * p
+
+
+FIRST_TURN_ONLY = "EFFECT_FIRST_TURN_ONLY"      # Fake Out, First Impression (expansion 1.9.3)
+_PRIORITY_GUARD = {"queenlymajesty": "Queenly Majesty", "dazzling": "Dazzling", "armortail": "Armor Tail"}
+
+
+def priority_blocked(user, move, target, field: dict, rules: dict) -> str | None:
+    """Why `user`'s priority move fails against `target` (the other side): Psychic Terrain and a grounded target,
+    or Queenly Majesty / Dazzling / Armor Tail (Mold Breaker ignores them).
+    shortcut: status moves are left out (the target bits are not read here: Protect and the like target the user)."""
+    mv = norm_move(move)
+    if mv["category"] == "status" or _priority(user, mv, rules, field) <= 0:
+        return None
+    if "psychic" in _n((field or {}).get("terrain") or "") and _grounded(target, field):
+        return "Psychic Terrain protects a grounded target from priority moves"
+    guard = _PRIORITY_GUARD.get(_ab(target))
+    if guard and _ab(user) not in _MOLD:
+        return f"{guard} blocks priority moves"
+    return None
+
+
+def flinch_chance(user, move, target) -> float:
+    """Chance the move flinches `target` when it hits first: its own flinch chance (Fake Out 100%, Bite 30%), doubled
+    by Serene Grace, none through Inner Focus, Shield Dust or a Covert Cloak (Fake Out's flinch is a secondary effect
+    in expansion 1.9.3: chance 100, not 0) or under Sheer Force; else 10% from King's Rock / Razor Fang / Stench on a
+    damaging move. shortcut: Serene Grace is not applied to King's Rock and Shield Dust does not stop it."""
+    mv = norm_move(move)
+    ua, ta = _ab(user), _ab(target)
+    if mv["category"] == "status" or (ta == "innerfocus" and ua not in _MOLD):
+        return 0.0
+    own = [s.get("chance", 0) or 100 for s in mv["secondary"] if s.get("effect") == 9 and not s.get("self")]
+    if own:
+        if ua == "sheerforce" or (ta == "shielddust" and ua not in _MOLD) or _item(target) == "covertcloak":
+            return 0.0
+        return min(100, max(own) * (2 if ua == "serenegrace" else 1)) / 100
+    if _item(user) in ("kingsrock", "razorfang") or ua == "stench":
+        return 0.0 if ua == "sheerforce" and mv["secondary"] else 0.1
+    return 0.0
 
 
 # Moves that always hit a Minimized target and deal double damage to it (condition: minimize).

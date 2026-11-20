@@ -12,7 +12,7 @@ same 2732/4096, so every run here is in Doubles mode with the move's target pinn
 
 from __future__ import annotations
 
-from pipeline.battle.mechanics import effective_speed, rules_for
+from pipeline.battle.mechanics import effective_speed, move_priority, rules_for
 from pipeline.battle.preview import (_field_summary, battle_preview, field_source, mechanics_field, switch_ins,
                                      switch_warning)
 from pipeline.battle.seats import (MOVE_TARGET, PARTNER_SLOTS, POSITIONS, hits, move_target, reachable, screen_for,
@@ -20,7 +20,9 @@ from pipeline.battle.seats import (MOVE_TARGET, PARTNER_SLOTS, POSITIONS, hits, 
 
 _SPREAD = MOVE_TARGET["both"] | MOVE_TARGET["foes_and_ally"]
 NOTES = ["per-battler conditions in a double battle are read from RAM only (the battle-text tracker is side-level)",
-         "order is by effective speed only: move priority is not included"]
+         "order is by effective speed; `priority` lists a battler's moves outside priority 0 (Prankster, Gale Wings, "
+         "Triage, Grassy Glide included): a higher priority goes before every lower one whatever the speed, and "
+         "`warnings` name a foe priority move that goes first and flinches or can KO"]
 TIE_NOTE = "battlers marked tie have the same speed: the game orders them at random"
 
 
@@ -173,9 +175,13 @@ def doubles_preview(fs, tables, calc, *, screens: set[str], bench: list | None =
     speeds = [(b, effective_speed(fs.battlers[b], "foe" if b & 1 else "you", mf, rules)) for b in alive]
     speeds.sort(key=lambda x: x[1], reverse=not mf.get("trick_room"))
     order = [{"pos": POSITIONS[b], "name": _name(fs.battlers[b]), "speed": round(s)} for b, s in speeds]
-    for o, (_, s) in zip(order, speeds):
+    for o, (b, s) in zip(order, speeds):
         if sum(x == s for _, x in speeds) > 1:   # as `speed: "tie"` in singles: the game picks at random
             o["tie"] = True
+        pr = [f"{m['name']} {p:+d}" for m in fs.battlers[b].moves
+              if (p := move_priority(fs.battlers[b], tables.move(m["id"]), rules, mf))]
+        if pr:
+            o["priority"] = pr
 
     foe_names = {POSITIONS[f]: _name(fs.battlers[f]) for f in foes}
     warns[:0] = dict.fromkeys(w for o in ours for f in foes for w in pair(o, f)["full"]["warnings"])

@@ -19,10 +19,11 @@ from types import SimpleNamespace
 
 from pipeline.battle.condition_rules import choice_lock, end_of_turn, field_overlay, move_block, overlay, warnings
 from pipeline.battle.conditions import SIDES, conditions_from_state
-from pipeline.battle.mechanics import (_MOLD, MOVE_EFFECT_NAMES, _ab, _item, act_chance, crit_chance, effective_speed,
-                                       hit_chance, norm_move, rules_for, secondary_summary, status_move_check,
+from pipeline.battle.mechanics import (_MOLD, FIRST_TURN_ONLY, MOVE_EFFECT_NAMES, _ab, _item, act_chance, crit_chance,
+                                       effective_speed, first_chance, flinch_chance, hit_chance, move_priority,
+                                       norm_move, priority_blocked, rules_for, secondary_summary, status_move_check,
                                        turn_order)
-from pipeline.battle.preview_conditions import (ability_specs, bench_options, calc_field,  # noqa: F401
+from pipeline.battle.preview_conditions import (_mem, ability_specs, bench_options, calc_field,  # noqa: F401
                                                 condition_notes, gendered, ko_text, row_adjust)
 from pipeline.battle.state import BOOST_KEYS, NATURES, BattleMon, _gender, decode_status
 from pipeline.calc.service import CalcError
@@ -469,6 +470,84 @@ def mean_pct(row: dict) -> float:
     return (row["minPct"] / lo + row["maxPct"] / hi) / 2 * AVG_HITS.get((lo, hi), (lo + hi) / 2)
 
 
+_PLAIN = {"name": "", "category": "physical"}       # a priority-0 move, for a side with no move to assume
+GOES_FIRST_KO = " goes first and can KO "           # the priority warnings switch_ins repeats
+
+
+def _kills(r: dict, key: str, hp: int, max_hp: int) -> bool:
+    """% of max HP rounded to 0.1: within half an HP of the current HP is a KO."""
+    return "blocked" not in r and "survives_at_1" not in r and r.get(key, 0) * max_hp / 100 >= hp - 0.5
+
+
+def _first_turn(cond, side: str, mon, singles: bool) -> bool:
+    """Whether `mon` may be on its first turn out (Fake Out and First Impression work only then): in singles no move
+    used since it came in (the tracker is side-level), and the hit memory saw it come in this turn or the last one (a
+    switch or replacement during the last turn). Unknown counts as yes."""
+    if singles and (cond.first_move or {}).get(side):
+        return False
+    b = _mem(cond, mon)
+    return b is None or b["since"] is None or b["since"] >= (cond.turn or 1) - 1
+
+
+def priority_facts(mons, rows, mvs, mv_of, labels, fld, rules, cond, singles: bool) -> dict:
+    """Turn order per move. `lines` (order.priority): each move of either side outside priority 0 (Prankster, Gale
+    Wings, Triage, Grassy Glide included), with the other side's moves it goes before and after, or why it fails
+    (Psychic Terrain, Queenly Majesty and the like, Fake Out after its user's first turn); such a row gets `priority`.
+    `flinch` {side: [(chance, reason)]}: the other side's moves that go before this side's assumed move and can
+    flinch it. `warnings`: a foe priority move that goes first and flinches us or can KO us."""
+    other = {"you": "foe", "foe": "you"}
+    out = {"lines": [], "warnings": [], "flinch": {"you": [], "foe": []}}
+    for side in SIDES:
+        o = other[side]
+        user, target = mons[side], mons[o]
+        for mv, row in zip(mvs[side], rows[side]):
+            pr = move_priority(user, mv, rules, fld)
+            if pr:
+                row["priority"] = pr
+            if "blocked" in row:
+                continue
+            name = f"{labels[side]}'s {row['move']}"
+            why = priority_blocked(user, mv, target, fld, rules)
+            if why is None and norm_move(mv)["effect"] == FIRST_TURN_ONLY and not _first_turn(cond, side, user,
+                                                                                              singles):
+                why = "it works only on its user's first turn out"
+            if pr and why:
+                out["lines"].append(f"{name} (priority {pr:+d}) fails: {why}")
+            elif pr:
+                fc = [(r["move"], first_chance(user, mv, side, target, m, fld, rules)) for m, r in zip(mvs[o], rows[o])]
+                before = [n for n, c in fc if c == 1]
+                after = [n for n, c in fc if c == 0]
+                parts = [f"before {labels[o]}'s {', '.join(before)}" if before else "",
+                         f"after {labels[o]}'s {', '.join(after)}" if after else ""]
+                out["lines"].append(f"{name} (priority {pr:+d}) goes " + "; ".join(p for p in parts if p)
+                                    if before or after else f"{name} (priority {pr:+d}): {labels[o]}'s moves unread")
+            if why:
+                continue
+            first = first_chance(user, mv, side, target, mv_of[o] or _PLAIN, fld, rules)
+            fl = flinch_chance(user, mv, target) * first
+            if fl:
+                you = side == "foe"
+                out["flinch"][o].append((fl, (
+                    f"{name} goes first and flinches: you will not act this turn if it uses it" if fl == 1 and you
+                    else f"{name} may go first and flinch ({fl:.0%}) if it uses it" if you
+                    else f"{name} goes first and flinches it: it will not act if you use it" if fl == 1
+                    else f"{name} may go first and flinch it ({fl:.0%}) if you use it")))
+            if side != "foe" or pr <= 0 or not first:
+                continue
+            head = f"{name} (priority {pr:+d}) goes first and"
+            if fl:
+                out["warnings"].append(f"{head} flinches: you will not act this turn if it uses it" if fl == 1 else
+                                       f"{head} flinches {fl:.0%} of the time: you may not act this turn")
+            hp, max_hp = target.hp, target.max_hp
+            if _kills(row, "maxPct", hp, max_hp):
+                out["warnings"].append(f"{name} (priority {pr:+d}){GOES_FIRST_KO}{labels[o]} at {hp}/{max_hp} HP "
+                                       "before it acts")
+            elif _kills(row, "critMaxPct", hp, max_hp):
+                out["warnings"].append(f"{name} (priority {pr:+d}){GOES_FIRST_KO}{labels[o]} at {hp}/{max_hp} HP "
+                                       "with a critical hit, before it acts")
+    return out
+
+
 def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs: dict | None = None,
                    player_ivs: dict | None = None, bench: list | None = None, balls: list | None = None,
                    ledger=None, game_type: str = "Singles") -> dict:
@@ -553,17 +632,20 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     pick = {s: assumed(s) for s in ("you", "foe")}
     order = turn_order(me, pick["you"]["_mv"] if pick["you"] else None,
                        foe, pick["foe"]["_mv"] if pick["foe"] else None, fld, rules)
-    first = order["first"]
     sy, sf = effective_speed(me, "you", fld, rules), effective_speed(foe, "foe", fld, rules)
     tr = bool(fld.get("trick_room"))
     speed = "tie" if sy == sf else ("you first" if (sy > sf) != tr else "foe first")
 
     mv_of = {s: (pick[s]["_mv"] if pick[s] else None) for s in ("you", "foe")}
+    labels = {"you": f"your {getattr(state.player, 'nickname', '') or state.player.name}",
+              "foe": f"the foe's {getattr(state.foe, 'nickname', '') or state.foe.name}"}
+    mvs = {s: [r["_mv"] for r in rows[s]] for s in SIDES}
     for side in ("you", "foe"):
         user, target = mons[side], mons[other[side]]
-        moves_first = None if first == "tie" else first == side
         for row in rows[side]:
             mv = row.pop("_mv")
+            fc = first_chance(user, mv, side, target, mv_of[other[side]] or _PLAIN, fld, rules)
+            moves_first = True if fc == 1 else False if fc == 0 else None
             row["hit"] = round(hit_chance(user, target, mv, fld, rules,
                                           moves_second=(None if moves_first is None else not moves_first)), 3)
             if "critMaxPct" in row:
@@ -579,18 +661,23 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                                     target_side=other[side])
             if eff:
                 row["effects"] = eff
+    prio = priority_facts(mons, rows, mvs, mv_of, labels, fld, rules, cond, game_type == "Singles")
 
     eot = {s: end_of_turn(s, mons[s], mons[other[s]], cond, fld, rules) for s in SIDES}
-    labels = {"you": f"your {getattr(state.player, 'nickname', '') or state.player.name}",
-              "foe": f"the foe's {getattr(state.foe, 'nickname', '') or state.foe.name}"}
     lock = {s: choice_lock(mons[s], cond, s) for s in SIDES}
+    if prio["lines"]:
+        order["priority"] = prio["lines"]
+    act = {s: act_chance(mons[s], rules, mv_of[s]) for s in ("you", "foe")}
+    for s in SIDES:
+        act[s]["reasons"] += [reason for _, reason in prio["flinch"][s]]
+        if s == "you" and prio["flinch"][s]:    # the foe's choice is unknown: the worst of its moves
+            act[s]["p"] *= 1 - max(c for c, _ in prio["flinch"][s])
     out = {
         "mine": rows["you"], "theirs": rows["foe"], "speed": speed,
         "hp": {"you": f"{me.hp}/{me.max_hp}", "foe": f"{foe.hp}/{foe.max_hp}"},
         "order": order,
         "assumed_moves": {s: (pick[s]["move"] if pick[s] else None) for s in ("you", "foe")},
-        "act": {s: act_chance(mons[s], rules, mv_of[s])
-                for s in ("you", "foe")},
+        "act": act,
         "status": {"you": status_text(me), "foe": status_text(foe)},
         "field": _field_summary(state.field),
         "field_known": field_source(state.field) != "none",
@@ -602,6 +689,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                                "max_hp": mons[s].max_hp} for s in SIDES}},
         "warnings": warnings(cond, labels, eot),
     }
+    out["warnings"] += prio["warnings"]
     cnotes = condition_notes(cond)
     if cnotes:
         out["notes"] = cnotes
@@ -656,7 +744,8 @@ def switch_ins(state, tables, calc, bench, rules, cond) -> list[dict]:
             name = m.nickname or mon.name
             row = {"slot": slot, "name": name, "hp": f"{m.hp}/{m.max_hp}", "theirs": p["theirs"],
                    "first": p["order"]["first"]}
-            warning = switch_warning(p["theirs"], name, m.hp, m.max_hp)
+            warning = "; ".join([w for w in [switch_warning(p["theirs"], name, m.hp, m.max_hp)] if w]
+                                + [w for w in p["warnings"] if GOES_FIRST_KO in w])
             if warning:
                 row["warning"] = warning
         except Exception as e:  # noqa: BLE001 - one odd party Pokemon must not hide the rest
@@ -672,8 +761,8 @@ def switch_warning(theirs: list[dict], name: str, hp: int, max_hp: int) -> str |
     if not theirs:
         return f"the foe's moves are unread: nothing is known about what it can do to {name}"
 
-    def kills(r, key):      # % of max HP rounded to 0.1: within half an HP of the current HP is a KO
-        return "blocked" not in r and "survives_at_1" not in r and r.get(key, 0) * max_hp / 100 >= hp - 0.5
+    def kills(r, key):
+        return _kills(r, key, hp, max_hp)
     ko = next((r for r in theirs if kills(r, "maxPct")), None)
     crit = next((r["move"] for r in theirs if kills(r, "critMaxPct")), None)
     unknown = [r["move"] for r in theirs if "blocked" not in r and not r.get("status")
