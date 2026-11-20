@@ -215,8 +215,24 @@ class FieldState:
         return {b for b in range(4) if not self.empty(b)}
 
     def pair(self, you: int, foe: int) -> BattleState:
-        return BattleState(is_trainer=self.is_trainer, player=self.battlers[you], foe=self.battlers[foe],
-                           field=self.field, conditions=None)
+        """Battlers `you` and `foe` as a single battle. The field's (and tracked conditions') "you"/"foe" sides are
+        each battler's own side (both ours when `foe` is our ally). Per-battler volatiles come from RAM only: the
+        battle text names a side, not a battler. `conditions` is always set."""
+        from dataclasses import replace
+
+        from pipeline.battle.conditions import conditions_from_state   # conditions -> field; state stays a leaf
+        def sides(d: dict) -> dict:
+            return {"you": d.get("foe" if you & 1 else "you") or {}, "foe": d.get("foe" if foe & 1 else "you") or {}}
+        f = dict(self.field or {})
+        f["side"] = sides(f.get("side") or {})
+        st = BattleState(is_trainer=self.is_trainer, player=self.battlers[you], foe=self.battlers[foe], field=f)
+        st.conditions = conditions_from_state(st)
+        tc = self.conditions
+        if tc is not None:
+            st.conditions = replace(st.conditions, turn=tc.turn, side=sides(tc.side), field=dict(tc.field),
+                                    weather=tc.weather, terrain=tc.terrain, trick_room=tc.trick_room,
+                                    notes=list(tc.notes))
+        return st
 
     def rows(self) -> list[dict]:
         from pipeline.battle.seats import POSITIONS, seat   # seats -> screen -> state: import here

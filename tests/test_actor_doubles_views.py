@@ -27,9 +27,9 @@ def mon(name, pv, moves=(1, 0, 0, 0)):
                 personality=pv)
 
 
-def mk(nodes, start, *, partner=False, calc=None):
+def mk(nodes, start, *, partner=False, calc=None, foe=None):
     f = FakeBattle(nodes, start, trainer=True, double=not partner, partner=partner, party=[dict(p) for p in PARTY],
-                   player=mon("Gale", 0xA0, (1, 2, 0, 0)), foe=mon("FoeA", 0xB0),
+                   player=mon("Gale", 0xA0, (1, 2, 0, 0)), foe=foe or mon("FoeA", 0xB0),
                    ally=mon("Knot", 0xA2), foe2=mon("FoeB", 0xB2))
     return f, BattleActor(f, make_profile(doubles=True), Tables(), calc=calc, reader=f.reader)
 
@@ -118,4 +118,28 @@ def test_preview_double_takes_mint_nature_and_friendship_from_the_party():
     assert {r["maxPct"] for r in tackle["vs"].values()} == {40 * 2 * 1.1}
     assert {r["maxPct"] for r in ret["vs"].values()} == {102 * 2 * 1.1}   # Return at friendship 255
     assert next(o for o in out["order"] if o["pos"] == "left")["speed"] == 12   # RAM speed: a Mint is in it already
+    assert f.presses == []
+
+
+def test_preview_double_gets_the_text_tracked_field():
+    """A3: the field tracker fed in a double battle reaches the calc (weather, our side's screens) and the output."""
+    MOVES.setdefault(7, Move(7, "Water Gun", 12, 1, 40, 100, 25, effect_name="EFFECT_HIT", target=0))
+    f, a = mk({"n": {"ctrls": {0: "act"}, "text": "What will\nGALE do?"}}, "n", calc=FakeCalc(),
+              foe=mon("FoeA", 0xB0, (7, 1, 0, 0)))
+
+    def theirs(out, move):
+        return next(r for r in out["theirs"]["foe_left"] if r["move"] == move)["vs"]["left"]["maxPct"]
+    dry = a.preview()
+    assert dry["field_known"] is False and dry["field"]["note"] == "field unknown"
+    a.field.feed("It started to rain!")
+    a.field.feed("Ally's Reflect\nraised DEFENSE!")
+    a.field.feed("The dimensions were\ntwisted!")
+    wet = a.preview()
+    assert "error" not in wet, wet
+    assert wet["field"]["weather"] == "rain" and wet["field"]["screens"]["you"] == ["reflect"]
+    assert wet["field_known"] is True and wet["field"]["trick_room"] is True
+    assert theirs(wet, "Water Gun") == 1.5 * theirs(dry, "Water Gun")
+    assert theirs(wet, "Tackle") == theirs(dry, "Tackle") / 2          # Reflect on our side
+    fs = a._field()
+    assert fs.field["trick_room"] is True and fs.conditions.field.get("trick_room") is not None
     assert f.presses == []

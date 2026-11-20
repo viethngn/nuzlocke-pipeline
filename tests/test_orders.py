@@ -1,6 +1,6 @@
 from types import SimpleNamespace as NS
 
-import pipeline.battle.orders as orders_mod
+import pipeline.battle.conditions as conditions_mod   # FieldState.pair's RAM tier
 from pipeline.battle.conditions import Conditions, Entry
 from pipeline.battle.orders import Order, acting_battlers, check_orders, parse_orders
 from pipeline.battle.seats import MOVE_TARGET as T
@@ -177,7 +177,7 @@ def test_disabled_move_refused(monkeypatch):
         if state.player.nickname == "Gale":
             c.vol["you"]["disable"] = Entry(turns=3, move="Tackle")
         return c
-    monkeypatch.setattr(orders_mod, "conditions_from_state", cond)
+    monkeypatch.setattr(conditions_mod, "conditions_from_state", cond)
     r = check(o(mv("left", 0, "foe_left"), mv("right", 0, "foe_left")))
     assert [x["pos"] for x in r] == ["left"] and "Disabled" in r[0]["hint"]
 
@@ -188,7 +188,7 @@ def test_encore_other_move_refused(monkeypatch):
         if state.player.nickname == "Gale":
             c.vol["you"]["encore"] = Entry(turns=3, move="Tackle")
         return c
-    monkeypatch.setattr(orders_mod, "conditions_from_state", cond)
+    monkeypatch.setattr(conditions_mod, "conditions_from_state", cond)
     left = mon("Gale", (1, 5), pv=0)
     r = check(o(mv("left", 1, "foe_left"), mv("right", 0, "foe_left")), fs_(left=left))
     assert [x["pos"] for x in r] == ["left"] and "Encore" in r[0]["hint"]

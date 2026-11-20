@@ -280,3 +280,28 @@ def test_partner_slots_default_in_partner_format():
     bench = [(2, _party(2, "Tide")), (3, _party(3, "Borrowed"))]
     assert [s["slot"] for s in preview(field_state(fmt="partner"), bench=bench)["switch_ins"]] == [2]
     assert [s["slot"] for s in preview(field_state(), bench=bench)["switch_ins"]] == [2, 3]
+
+
+def test_trick_room_flips_order():
+    fs = field_state(right=mon("Knot", spe=90), foe_right=mon("FoeB", spe=10))
+    tr = preview(replace(fs, field=fld(trick_room=True)))
+    assert [o["pos"] for o in tr["order"]][0] == "foe_right" and [o["pos"] for o in tr["order"]][-1] == "right"
+
+
+def test_tailwind_on_our_side_doubles_both_of_ours():
+    fs = field_state(left=mon("Gale", spe=30), right=mon("Knot", spe=30), foe_left=mon("FoeA", spe=50),
+                     foe_right=mon("FoeB", spe=50))
+    out = preview(replace(fs, field=fld(side={"you": {"tailwind": True}, "foe": {}})))
+    assert {o["pos"] for o in out["order"][:2]} == {"left", "right"}
+
+
+def test_pair_sides_follow_each_battler():
+    fs = replace(field_state(), field=fld(side={"you": {"reflect": True}, "foe": {"light_screen": True}}))
+    assert fs.pair(0, 1).field["side"] == {"you": {"reflect": True}, "foe": {"light_screen": True}}
+    assert fs.pair(0, 2).field["side"] == {"you": {"reflect": True}, "foe": {"reflect": True}}   # the ally
+    assert fs.pair(1, 0).field["side"] == {"you": {"light_screen": True}, "foe": {"reflect": True}}
+
+
+def test_field_unknown_said_in_doubles():
+    out = preview(replace(field_state(), field=fld(source="none", known=False)))
+    assert out["field_known"] is False and out["field"]["note"] == "field unknown"

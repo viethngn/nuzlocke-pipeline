@@ -216,6 +216,12 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         st = read_battle(self.client, self.profile, self.tables, was_in_battle=True)
         if st is not None:
             self.conditions.observe_state(st)
+        return self._tracked(st)
+
+    def _tracked(self, st):
+        """A fresh read (single BattleState or doubles FieldState) with the text trackers' field and conditions:
+        every battle format reads them through here."""
+        if st is not None:
             st.field = self.field.export()
             st.conditions = self.conditions.export()
         return st

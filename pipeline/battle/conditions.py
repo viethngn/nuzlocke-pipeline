@@ -422,8 +422,8 @@ def _field_entry(counter: dict) -> Entry:
 def conditions_from_state(state) -> Conditions:
     """The tracker-less fallback: only what `status2` shows (source "ram")."""
     t = ConditionsTracker()
-    t.apply_ram("you", state.player.volatile or {})
-    t.apply_ram("foe", state.foe.volatile or {})
+    t.apply_ram("you", getattr(state.player, "volatile", None) or {})   # an empty seat in doubles is None
+    t.apply_ram("foe", getattr(state.foe, "volatile", None) or {})
     return t.export()
 
 

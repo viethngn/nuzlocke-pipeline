@@ -12,12 +12,11 @@ same 2732/4096, so every run here is in Doubles mode with the move's target pinn
 
 from __future__ import annotations
 
-from pipeline.battle.conditions import conditions_from_state
 from pipeline.battle.mechanics import effective_speed, rules_for
-from pipeline.battle.preview import battle_preview, mechanics_field, switch_ins, switch_warning
+from pipeline.battle.preview import (_field_summary, battle_preview, field_source, mechanics_field, switch_ins,
+                                     switch_warning)
 from pipeline.battle.seats import (MOVE_TARGET, PARTNER_SLOTS, POSITIONS, hits, move_target, reachable, screen_for,
                                    seat, target_name, you_battlers)
-from pipeline.battle.state import BattleState
 
 _SPREAD = MOVE_TARGET["both"] | MOVE_TARGET["foes_and_ally"]
 NOTES = ["per-battler conditions in a double battle are read from RAM only (the battle-text tracker is side-level)",
@@ -113,11 +112,7 @@ def doubles_preview(fs, tables, calc, *, screens: set[str], bench: list | None =
         """battle_preview with battler u as "you" and t as "foe", at full and (when needed) spread damage. A
         target on our side gets our side's screens."""
         if (u, t) not in cache:
-            f = fs.field or {}
-            if not t & 1:
-                side = f.get("side") or {}
-                f = {**f, "side": {**side, "foe": side.get("you") or {}}}
-            st = BattleState(fs.is_trainer, fs.battlers[u], fs.battlers[t], f)
+            st = fs.pair(u, t)
 
             def run(target):
                 return battle_preview(st, tables, _Pinned(calc, target), rules=rules, player_evs=evs.get(u),
@@ -194,6 +189,7 @@ def doubles_preview(fs, tables, calc, *, screens: set[str], bench: list | None =
             warns.append(w)
 
     out = {"format": fs.format, "seats": fs.rows(), "mine": mine, "theirs": theirs, "order": order,
+           "field": _field_summary(fs.field), "field_known": field_source(fs.field) != "none",
            "warnings": warns, "notes": list(NOTES)}
     if any(o.get("tie") for o in order):
         out["notes"].append(TIE_NOTE)
@@ -225,9 +221,8 @@ def _switch_ins(fs, tables, calc, bench, rules, foes, foe_names) -> list[dict]:
     warnings per foe and the two foes together. A foe whose rows failed keeps its error under its key."""
     per_foe = {}
     for f in foes:
-        st = BattleState(fs.is_trainer, fs.battlers[f], fs.battlers[f], fs.field)   # "you" is replaced per mon
-        per_foe[POSITIONS[f]] = switch_ins(st, tables, _Pinned(calc, "normal"), bench, rules,
-                                           conditions_from_state(st))
+        st = fs.pair(f ^ 1, f)   # "you" (our side) is replaced per mon
+        per_foe[POSITIONS[f]] = switch_ins(st, tables, _Pinned(calc, "normal"), bench, rules, st.conditions)
     out = []
     for k, (slot, m) in enumerate(bench):
         rows = {p: r[k] for p, r in per_foe.items()}
