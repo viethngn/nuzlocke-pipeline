@@ -596,7 +596,7 @@ def test_restored_reports_what_it_reads_and_the_calls_that_fix_it_outside_the_ov
         "party_order": False, "exp_share": False,
         "found": {"party_order": ["Buoybell", "Bowline"], "exp_share": False},
         "now": {"party_order": ["Bowline", "Buoybell"], "exp_share": True},
-        "fix": ["party_order(1, 2)", "set_exp_share(False)"], "why": r["restored"]["why"]}
+        "fix": ["party_order(0, 1)", "set_exp_share(False)"], "why": r["restored"]["why"]}
     assert "not in the overworld (battle)" in r["restored"]["why"]
 
 
@@ -789,7 +789,7 @@ def test_a_dead_by_the_rules_member_at_full_hp_stops_grind_before_any_press(env)
     g = Sim([mon(1, level=9, exp=729), mon(2, level=12, nick="Wingull")], bag={"Rare Candy": 3})
     r = g.grind(target_level=12, cap=15, check=_engine_check(eng, g))
     assert (r["status"], r["reason"]) == ("interrupted", "fainted_member") and g.calls == [] and r["steps"] == 0
-    assert "Wingull (slot 2)" in r["hint"] and "bury it (slot 2), then call grind again" in r["hint"]
+    assert "Wingull (slot 1)" in r["hint"] and "bury it (slot 1), then call grind again" in r["hint"]
     g.party.pop()                                                            # buried: grind runs
     r = g.grind(target_level=12, cap=15, check=_engine_check(eng, g))
     assert r["reason"] == "target_reached" and "use_item" in g.names()
@@ -806,7 +806,7 @@ def test_the_engine_is_asked_again_before_every_battle(env):
             eng.ledger.dead[2] = "e000009"                                 # dead by the rules, HP still read above 0
         return real(tool, a)
     r = g.grind(target_level=12, cap=15, check=check)
-    assert r["reason"] == "fainted_member" and r["battles"] == 1 and "Wingull (slot 2)" in r["hint"]
+    assert r["reason"] == "fainted_member" and r["battles"] == 1 and "Wingull (slot 1)" in r["hint"]
 
 
 def test_without_an_engine_a_member_with_hp_is_trained():

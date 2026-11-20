@@ -280,7 +280,7 @@ class RulesEngine:
             return self._choose_party_check(args, state)
         if tool == "party_order":
             a, b = args.get("slot_a"), args.get("slot_b")
-            incoming = b if a == 1 else a if b == 1 else None      # what the swap puts in slot 1
+            incoming = b if a == 1 else a if b == 1 else None      # what the swap puts in the lead slot (args count from 1 here)
             then = "cannot lead; nothing was pressed: bury it (bury) first"
             why = self._dead_slot(incoming - 1, state, then) \
                 if isinstance(incoming, int) and not isinstance(incoming, bool) else None
@@ -343,7 +343,7 @@ class RulesEngine:
                         "was pressed. bury each first (bury walks to a Pokémon Center PC itself), then heal")
         if tool == "grind_party" and state is not None:
             # dead by the rules whatever the HP reads (a nurse or a scripted heal revives the fallen: tides-04)
-            dead = [(i, m) for i, m in enumerate(state.party or [], 1) if hasattr(m, "hp") and hasattr(m, "personality")
+            dead = [(i, m) for i, m in enumerate(state.party or []) if hasattr(m, "hp") and hasattr(m, "personality")
                     and not getattr(m, "is_egg", False) and self._is_dead(m)]
             if dead:
                 i, m = dead[0]
@@ -464,7 +464,8 @@ class RulesEngine:
         return None
 
     def _choose_party_check(self, args, state) -> str | None:
-        """choose_party(slots): ``slots`` are 1-based like the field tools; a Pokémon dead by the rules never fights."""
+        """choose_party(slots): ``slots`` are the tool's 1-based party slots (the MCP boundary converts the player's index,
+        counted from 0, before this check and the executor); a Pokémon dead by the rules never fights."""
         slots = args.get("slots")
         for s in slots if isinstance(slots, list) else []:
             if isinstance(s, int) and not isinstance(s, bool):

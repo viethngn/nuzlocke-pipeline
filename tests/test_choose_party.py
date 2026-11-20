@@ -120,7 +120,7 @@ def test_dead_slot_refused_by_engine(tmp_path, monkeypatch):
     called = []
     monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, None, NS(choose_party=lambda *a: called.append(a))))
     monkeypatch.setattr(mcp_server, "_recorder", lambda: rec)
-    out = mcp_server.choose_party([1, 2, 3])
+    out = mcp_server.choose_party([0, 1, 2])          # counted from 0: index 1 is the dead personality 2
     assert out["status"] == "failed" and out["reason"] == "rule_blocked" and "cannot fight" in out["hint"], out
     assert not called
 

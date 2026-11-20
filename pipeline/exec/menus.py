@@ -261,7 +261,7 @@ class MenuDriver:
         after gPartyMenuCursor (slotId2, seen live: slotId keeps the slot being moved); ``second`` selects it."""
         n = self.party_count()
         if not 0 <= idx < n:
-            raise MenuError("bad_slot", f"party slot {idx + 1} of {n}")
+            raise MenuError("bad_slot", f"party slot {idx} (counted from 0) of 0..{n - 1}")
         addr = self._addr("gPartyMenuCursor") + (1 if second else 0)
         cur = self.c.read(addr, 1)[0]
         for _ in range(n + 3):
@@ -275,7 +275,7 @@ class MenuDriver:
                 cur = self.c.read(addr, 1)[0]
                 if cur == before:
                     raise MenuError("menu_desync", f"party cursor stuck at {cur}", self.screen())
-        raise MenuError("menu_desync", f"party cursor never reached slot {idx + 1} (at {cur})", self.screen())
+        raise MenuError("menu_desync", f"party cursor never reached slot {idx} (counted from 0; at {cur})", self.screen())
 
     def open_submenu(self, idx: int) -> None:
         """From the party menu: cursor on slot ``idx`` (verified), A, wait for the submenu."""

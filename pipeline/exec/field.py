@@ -376,7 +376,7 @@ class FieldMixin(StatusMixin):
         sick = [(i, m, b) for i, m in alive if (b := status_name(m))]
         if not low and not sick:
             return None
-        name = lambda i, m: f"{getattr(m, 'nickname', '') or m.species} (slot {i + 1})"  # noqa: E731
+        name = lambda i, m: f"{getattr(m, 'nickname', '') or m.species} (slot {i})"  # noqa: E731
         parts = []
         if low:
             try:

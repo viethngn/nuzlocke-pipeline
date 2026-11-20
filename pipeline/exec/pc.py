@@ -203,7 +203,7 @@ class PcDriver(MenuDriver):
             if pos == idx:
                 return
             self.press_until("Down", lambda: self.pc_cursor()[1], (pos + 1) % (PARTY_SLOTS + 1), "party cursor")
-        raise MenuError("menu_desync", f"the party cursor never reached slot {idx + 1}", self.pc_screen())
+        raise MenuError("menu_desync", f"the party cursor never reached party slot {idx}", self.pc_screen())
 
     def to_title(self) -> None:
         """Up until the cursor is on the box title (area 2): the row above the first box row."""
@@ -234,7 +234,7 @@ class PcDriver(MenuDriver):
             key, nxt = ("Right", (cur + 1) % n) if fwd <= n // 2 else ("Left", (cur - 1) % n)
             self.press_until(key, self.cur_box, nxt, "box arrow")
         if self.cur_box() != target:
-            raise MenuError("menu_desync", f"the displayed box never reached box {target + 1}", self.pc_screen())
+            raise MenuError("menu_desync", f"the displayed box never reached box {target}", self.pc_screen())
 
     def box_goto(self, slot: int) -> None:
         """Box area: the cursor onto box slot ``slot`` (0-based): off the title with Down, then Left/Right, then
@@ -257,7 +257,7 @@ class PcDriver(MenuDriver):
             else:
                 key, nxt = ("Down", pos + cols) if r < rt else ("Up", pos - cols)
             self.press_until(key, lambda: self.pc_cursor()[1], nxt, "box cursor")
-        raise MenuError("menu_desync", f"the box cursor never reached slot {slot + 1}", self.pc_screen())
+        raise MenuError("menu_desync", f"the box cursor never reached box slot {slot}", self.pc_screen())
 
     def mon_menu_pick(self, text: str, what: str) -> None:
         """A on the Pokémon under the cursor, wait for its menu, pick ``text`` (only STORE/WITHDRAW/MOVE/PLACE)."""
@@ -302,7 +302,7 @@ class PcDriver(MenuDriver):
             key, nxt = ("Right", (cur + 1) % n) if fwd <= n // 2 else ("Left", (cur - 1) % n)
             arrow(key, nxt)
         if self.chooser() != target:
-            raise MenuError("menu_desync", f"{what}: the chooser never reached box {target + 1}")
+            raise MenuError("menu_desync", f"{what}: the chooser never reached box {target}")
         self.tap("A", 60)
 
     # -- leaving: back_to_overworld (MenuDriver) on the PC screens. Every PC screen takes B as cancel; an unknown
@@ -418,7 +418,7 @@ class PcMixin:
         s = self._state()
         n = len(s.party)
         if not isinstance(slot, int) or isinstance(slot, bool) or not 1 <= slot <= n or not hasattr(s.party[slot - 1], "personality"):
-            return goal_result("failed", goal, "bad_slot", 0, s, f"party slots are 1..{n}")
+            return goal_result("failed", goal, "bad_slot", 0, s, f"party slots count from 0: 0..{n - 1}")
         if not self._others_alive(s.party, slot):
             return goal_result("failed", goal, "last_pokemon", 0, s, "no other party Pokémon is alive and not an egg: the "
                                "game refuses STORE (\"That's your last POKéMON!\"); catch or withdraw a living one first")
@@ -431,11 +431,13 @@ class PcMixin:
             return goal_result("failed", goal, "not_discovered", 0, s, "PC storage is not discovered (nuz discover --only storage)")
         b = box_index(st, box)
         if b is None:
-            return goal_result("failed", goal, "bad_box", 0, s, f"boxes are 1..{len(st['boxes'])} or a box name")
+            return goal_result("failed", goal, "bad_box", 0, s, f"boxes count from 0: 0..{len(st['boxes']) - 1}, or a box name")
         free = self._free_slot(st, b)
         if free is None:
-            return goal_result("failed", goal, "box_full", 0, s, f"box {b + 1} ({st['boxes'][b]['name']}) is full: pick another")
+            return goal_result("failed", goal, "box_full", 0, s, f"box {b} ({st['boxes'][b]['name']}) is full: pick another")
         pers, k = mon.personality, self._mon_key(mon)
+        # pc_* event data (box, slot, party_slot, from_box, from_slot) count from 1, as logged since the first run; the MCP
+        # boundary shows the player its copy counted from 0
         event = {"type": "pc_deposit", "personality": pers, "species": mon.species, "nickname": mon.nickname,
                  "box": b + 1, "box_name": st["boxes"][b]["name"], "slot": free + 1, "party_slot": slot, "why": why}
 
@@ -476,12 +478,12 @@ class PcMixin:
             return goal_result("failed", goal, "not_discovered", 0, s, "PC storage is not discovered (nuz discover --only storage)")
         b = box_index(st, box)
         if b is None:
-            return goal_result("failed", goal, "bad_box", 0, s, f"boxes are 1..{len(st['boxes'])} or a box name")
+            return goal_result("failed", goal, "bad_box", 0, s, f"boxes count from 0: 0..{len(st['boxes']) - 1}, or a box name")
         if not isinstance(box_slot, int) or isinstance(box_slot, bool) or not 1 <= box_slot <= 30:
-            return goal_result("failed", goal, "bad_slot", 0, s, "box slots are 1..30 (row by row, 6 across)")
+            return goal_result("failed", goal, "bad_slot", 0, s, "box slots count from 0: 0..29 (row by row, 6 across)")
         mon = self._box_mon(st, b, box_slot - 1)
         if mon is None or not hasattr(mon, "personality"):
-            return goal_result("failed", goal, "empty_slot", 0, s, f"box {b + 1} slot {box_slot} holds no Pokémon")
+            return goal_result("failed", goal, "empty_slot", 0, s, f"box {b} slot {box_slot - 1} holds no Pokémon")
         if len(s.party) >= PARTY_SLOTS:
             return goal_result("failed", goal, "party_full", 0, s, "the party has 6 Pokémon: deposit one first")
         pers, k = mon.personality, self._mon_key(mon)
@@ -498,7 +500,7 @@ class PcMixin:
                 raise MenuError("menu_desync", "the cursor is not on the Pokémon to withdraw")
             now = self._box_mon(self._read_pc(), b, box_slot - 1)
             if now is None or self._mon_key(now) != k:
-                raise MenuError("menu_desync", f"box {b + 1} slot {box_slot} no longer holds {name}")
+                raise MenuError("menu_desync", f"box {b} slot {box_slot - 1} no longer holds {name}")
             d.mon_menu_pick("WITHDRAW", f"withdraw {name}")
             if not d.wait(lambda: self._find_pc(k) is None, POLL_STORAGE):
                 raise MenuError("menu_desync", f"{name} is still in the box after WITHDRAW")
@@ -524,17 +526,17 @@ class PcMixin:
             return goal_result("failed", goal, "not_discovered", 0, s, "PC storage is not discovered (nuz discover --only storage)")
         fb, tb = box_index(st, from_box), box_index(st, to_box)
         if fb is None or tb is None:
-            return goal_result("failed", goal, "bad_box", 0, s, f"boxes are 1..{len(st['boxes'])} or a box name")
+            return goal_result("failed", goal, "bad_box", 0, s, f"boxes count from 0: 0..{len(st['boxes']) - 1}, or a box name")
         if fb == tb:
             return goal_result("failed", goal, "same_box", 0, s, "pick a different box: moving inside a box is not supported")
         if not isinstance(from_slot, int) or isinstance(from_slot, bool) or not 1 <= from_slot <= 30:
-            return goal_result("failed", goal, "bad_slot", 0, s, "box slots are 1..30 (row by row, 6 across)")
+            return goal_result("failed", goal, "bad_slot", 0, s, "box slots count from 0: 0..29 (row by row, 6 across)")
         mon = self._box_mon(st, fb, from_slot - 1)
         if mon is None or not hasattr(mon, "personality"):
-            return goal_result("failed", goal, "empty_slot", 0, s, f"box {fb + 1} slot {from_slot} holds no Pokémon")
+            return goal_result("failed", goal, "empty_slot", 0, s, f"box {fb} slot {from_slot - 1} holds no Pokémon")
         free = self._free_slot(st, tb)
         if free is None:
-            return goal_result("failed", goal, "box_full", 0, s, f"box {tb + 1} ({st['boxes'][tb]['name']}) is full")
+            return goal_result("failed", goal, "box_full", 0, s, f"box {tb} ({st['boxes'][tb]['name']}) is full")
         pers, k = mon.personality, self._mon_key(mon)
         name = mon.nickname or str(mon.species)
         event = {"type": "pc_move", "personality": pers, "species": mon.species, "nickname": mon.nickname,
@@ -548,7 +550,7 @@ class PcMixin:
             d.box_goto(from_slot - 1)
             now = self._box_mon(self._read_pc(), fb, from_slot - 1)
             if d.cur_box() != fb or now is None or self._mon_key(now) != k:
-                raise MenuError("menu_desync", f"box {fb + 1} slot {from_slot} no longer holds {name}")
+                raise MenuError("menu_desync", f"box {fb} slot {from_slot - 1} no longer holds {name}")
             d.mon_menu_pick("MOVE", f"pick up {name}")
             held.append(name)
             if not d.wait(lambda: self._find_pc(k) is None, POLL_STORAGE):
@@ -557,7 +559,7 @@ class PcMixin:
             d.set_box(tb)
             d.box_goto(free)
             if d.cur_box() != tb or d.pc_cursor() != (d.lay["areas"]["box"], free):
-                raise MenuError("menu_desync", f"the cursor is not on the free slot {free + 1} of box {tb + 1}")
+                raise MenuError("menu_desync", f"the cursor is not on the free slot {free} of box {tb}")
             d.mon_menu_pick("PLACE", f"place {name}")
             if not d.wait(lambda: self._find_pc(k) is not None, POLL_STORAGE):
                 raise MenuError("menu_desync", f"{name} is not in a box after PLACE")

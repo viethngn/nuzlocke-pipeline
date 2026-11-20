@@ -464,7 +464,7 @@ def poisoned_sim(bag, ability=None, field_poison="none", hp=18):
 def test_heal_hint_names_the_poison_and_the_antidote_in_the_bag():
     r = poisoned_sim({"Antidote": 1, "Full Heal": 1, "Potion": 3}).heal_at_center()
     assert r["reason"] == "trainer_ahead"
-    assert "Bowline (slot 1) is poisoned" in r["hint"] and "use_item Antidote (in the bag)" in r["hint"]
+    assert "Bowline (slot 0) is poisoned" in r["hint"] and "use_item Antidote (in the bag)" in r["hint"]
     assert "Full Heal" not in r["hint"] and "Potion" not in r["hint"]       # 18/20: not hurt by HP
     assert "poison does not hurt it outside battle here" in r["hint"]
     assert r["party_hp"]["now"][0]["status"] == "poisoned"
@@ -482,7 +482,7 @@ def test_heal_hint_cure_falls_back_to_full_heal_then_the_center_and_a_mart():
 
 def test_heal_hint_lists_a_poison_heal_member_with_the_ability_fact_and_the_antidote():
     hint = poisoned_sim({"Antidote": 1}, ability="Poison Heal").heal_at_center()["hint"]
-    assert "Bowline (slot 1) is poisoned (poison does not hurt it outside battle here; Poison Heal: heals 1/8" in hint
+    assert "Bowline (slot 0) is poisoned (poison does not hurt it outside battle here; Poison Heal: heals 1/8" in hint
     assert "use_item Antidote (in the bag)" in hint and "do not" not in hint and "harmless" not in hint
 
 
@@ -490,5 +490,5 @@ def test_heal_hint_lists_a_burned_guts_member_with_the_drain_fact():
     sim = poisoned_sim({"Full Heal": 1}, ability="Guts")
     sim.s.party[0].status = 1 << 4
     hint = sim.heal_at_center()["hint"]
-    assert ("Bowline (slot 1) is burned (Guts: Attack x1.5 while it has a status (a burn does not halve it); "
+    assert ("Bowline (slot 0) is burned (Guts: Attack x1.5 while it has a status (a burn does not halve it); "
             "the burn still costs HP each turn): use_item Full Heal") in hint
