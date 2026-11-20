@@ -1850,3 +1850,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** each was seen in tides-04 stretch 3 or the doubles live stage; the player must trust the preview and the log must be right for the comic writer.
 - **Cost if wrong / revisit when:** none of these was checked against the live game after the fix. The Bide bound is too low if the foe heals while storing (marked shortcut in code). Type immunity is not applied to the new rows (they overstate, never understate). Open: items 85, 87, 94. Suite: 1971 passed, 1 failed (the known unrelated wiki test, item 78). The `nuz` server needs a reconnect.
 - **Refs:** pipeline/battle/hits.py, hits_doubles.py, preview.py; pipeline/nuzlocke/engine.py, ledger.py; pipeline/run/recorder.py; pipeline/calc/calc.mjs; pipeline/exec/field.py; pipeline/guide.py; docs/live-run-notes.md
+
+### D-159 · 2026-11-20 · The battle turn count is rebuilt from the run's log after a server restart (notes item 85)
+- **By:** claude, on the user's "ok do it"; one Opus agent, reviewed and cherry-picked by the controller
+- **Scope:** general
+- **Decision:** a new battle actor reads the run's event log once (`recorder.open_battle_turn`): if a battle is open there, its turn count resumes. A turn is counted at a `turn` event with reason `turn` only when something was committed since the last one (a non-advance `battle_turn`, a catch, or hits), because every battle tool call logs a `turn` event; the highest logged hit turn is a floor. This departs from the first idea (count `turn` events), which would overcount.
+- **Why:** the count lived only in `ConditionsTracker.turn`. Beyond the log's turn numbers it feeds the catch odds shown in the preview (Timer Ball, Quick Ball on turn 1), so a restart made a Quick Ball look good mid-battle.
+- **Cost if wrong / revisit when:** not tried with a live restart; the wiring in `mcp_server._log_turn` has no test. Still lost on a restart: volatiles, effect durations, last move, choice lock. A battle left open in the log but ended outside the tools gives a stale count until the actor sees a new foe. The rule matched all 108 hit-bearing turn events of tides-01..04.
+- **Refs:** pipeline/run/recorder.py, pipeline/battle/actor.py, pipeline/exec/executor.py, pipeline/mcp_server.py
