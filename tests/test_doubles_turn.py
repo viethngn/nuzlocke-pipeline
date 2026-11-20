@@ -270,14 +270,22 @@ def test_struggle_text_between_seats_keeps_the_order_held():
     assert (r["status"], r["reason"]) == ("done", "turn") and r["entered"] == ["left", "right"], r
 
 
-def test_encore_hold_unknown_in_the_turn_result():
+def test_encore_the_left_order_is_forced_and_the_turn_plays():
     n = nodes()
     n["act"]["on"]["A"] = lambda f: "w2" if f.vals["act"] == 0 else None     # FIGHT: no move menu (Encore)
-    n["act2"]["on"]["B"] = "limbo"                                          # B taken, nothing read back
-    n["limbo"] = {"text": ""}
     f, a = mk(n)
     r = a.battle_turn({"orders": [TACKLE_L, TACKLE_R]})
-    assert r["status"] == "failed" and r["held"] == [] and r["unknown"] == ["left"] and r["entered"] == [], r
+    assert (r["status"], r["reason"]) == ("done", "turn") and r["entered"] == ["left", "right"], r
+    assert r["forced"]["positions"] == ["left"] and "move" not in f.visited, r
+
+
+def test_no_move_menu_and_nothing_after_it_hold_unknown_in_the_turn_result():
+    n = nodes()
+    n["act"]["on"]["A"] = lambda f: "limbo" if f.vals["act"] == 0 else None
+    n["limbo"] = {"text": "", "on": {"B": "limbo"}}
+    f, a = mk(n)
+    r = a.battle_turn({"orders": [TACKLE_L, TACKLE_R]})
+    assert r["status"] == "failed" and r["unknown"] == ["left"] and r["entered"] == [], r
     assert "unknown" in r["hint"]
 
 

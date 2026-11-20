@@ -43,6 +43,7 @@ A_HOLD, A_RELEASE = 4, 20
 CURSOR_HOLD, CURSOR_RELEASE = 4, 8
 CURSOR_WAIT = 24            # frames to let a cursor redraw before it is re-read
 MAX_FRAMES = 3000
+FORCED_FRAMES = 240         # after A on FIGHT: the move menu, or (Encore) the turn's first text
 MENU_LEAVE_POLLS = 6        # after a committing A, how long the old menu may still show
 IDLE_STEP = 10
 EVOLVE_B_TRIES = 3
@@ -99,6 +100,24 @@ class Call:
     move_slot: int | None = None   # the move whose A was pressed (a dropped press is retried once)
     move_retries: int = 0
     text_after_move: bool = False  # battle text was paged by A in this call (after the move's A): never re-press it
+    forced: str | list | None = None   # FIGHT opened no move menu, the game took it (Encore): the move asked (singles)
+                                       # or the positions (doubles)
+
+
+def _turn_text(s: Screen) -> bool:
+    """Battle text that is turn news (not the action menu's "What will X do?")."""
+    raw = " ".join(s.text.split())
+    return s.phase == "busy" and bool(raw) and not raw.lower().startswith("what will")
+
+
+def _forced_note(call: Call, mon) -> dict:
+    """{move, asked, note} for a turn whose move the game chose: the move from "<our mon> used X!" in the turn text."""
+    names = {n.casefold() for n in (getattr(mon, "nickname", None), getattr(mon, "name", None)) if n}
+    used = next((m.group(2) for ln in call.lines if (m := re.match(r"(.+?) used (.+?)!", ln))
+                 and m.group(1).strip().casefold() in names), None)
+    return {"move": used, "asked": call.forced,
+            "note": "FIGHT opened no move menu: the game chose the move itself (Encore, or another lock) and the turn "
+                    "played as a normal turn" + ("" if used else "; which move it used was not read (see `hits`)")}
 
 
 def _no_pp_left(st) -> bool:
@@ -476,6 +495,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                              "cursor did not match after a press; nothing further was pressed")
         self._turn_open = True
         out = self._drive(call)
+        if call.forced:
+            out["forced"] = _forced_note(call, st.player)
         return {**out, "struggle": True} if struggle else out
 
     # -- read-only views (MCP: battle_preview, get_state) ---------------------------------------
@@ -663,9 +684,18 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         if err:
             return err
         self._tap(call, "A")
-        s = self._await(call, lambda s: s.mode == "battle" and s.phase == "move_menu")
+        s = self._await(call, lambda s: s.mode == "battle" and (s.phase == "move_menu" or _turn_text(s)),
+                        FORCED_FRAMES)
         if s is None:
-            return "menu_desync", "the move menu did not open after A on FIGHT; nothing further was pressed"
+            now = self._screen()
+            return "menu_desync", (f"A on FIGHT was pressed; the move menu did not open and no battle text ran within "
+                                   f"{FORCED_FRAMES} frames (screen: {now.mode}/{now.phase}); nothing further was "
+                                   "pressed. If the game runs a turn (a forced move), battle_turn({'advance': true}) "
+                                   "plays it")
+        if s.phase != "move_menu":
+            # 1.9.3 HandleTurnActionSelectionState: under Encore FIGHT is the whole order, no move menu; the turn runs
+            call.expect_leave, call.forced = True, st.player.moves[slot]["name"]
+            return None
         err = self._grid_to(call, "move", slot, set(range(len(st.player.moves))))
         if err:
             return err

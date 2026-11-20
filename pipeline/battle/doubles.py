@@ -228,7 +228,13 @@ class DoublesMixin:
             return None
         if self._await_seat(call, battler, ("move_menu",), SEAT_FRAMES) is None:
             # 1.9.3 HandleTurnActionSelectionState (STATE_WAIT_ACTION_CHOSEN): under Encore, or with every move
-            # unusable, FIGHT is the whole order and no move menu opens
+            # unusable, FIGHT is the whole order and no move menu opens. The game moved on (another seat's menu, or
+            # turn text) only once it holds that order.
+            f = self._fscreen()
+            if f.mode == "battle" and ((f.phase in CHOOSING and f.chooser != battler) or (
+                    f.phase == "busy" and (raw := " ".join(f.text.split())) and not raw.lower().startswith("what will"))):
+                call.forced = [*(call.forced or []), order.pos]
+                return None
             return (*self._seat_fail(battler, "the move menu did not open after A on FIGHT: under Encore, or with "
                                               "every move unusable, the game skips it and holds the order itself, "
                                               "so whether it holds one is unknown"), UNKNOWN)
@@ -573,6 +579,9 @@ class DoublesMixin:
             return self._entry_failed(call, err, entered[:-1], last if len(err) > 2 else None)
         if out.get("status") in ("failed", "interrupted") and "held" not in out:
             out.update(self._holds(call, out, entered))
+        if call.forced:
+            out["forced"] = {"positions": call.forced, "note": "FIGHT opened no move menu for these positions: the game "
+                             "chose the move itself (Encore, or another lock) and took the order; read `hits` for it"}
         out.update(format=fmt, entered=[o.pos for o in entered],
                    item_events=[ev for o, info in items if (ev := self._item_event(info, {"target": o.item_target}))])
         if out.get("status") != "failed":

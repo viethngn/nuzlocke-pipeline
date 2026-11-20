@@ -113,6 +113,38 @@ def test_no_pp_left_struggles_through_fight_and_one_empty_move_is_refused():
     assert r["reason"] == "illegal_action" and "0 PP" in r["hint"] and f.presses == []
 
 
+def test_encore_fight_runs_the_turn_with_no_move_menu_and_reports_it():
+    """Notes item 96 (tides-04 e001014-e001024): Encore-locked, A on FIGHT opened no move menu, the game used the
+    locked move and the turn played; grind and battle_turn said "nothing further was pressed"."""
+    n = simple_turn({"act": act(lambda f: {0: "enc"}.get(f.vals["act"])),
+                     "enc": text("HOTWINGS used\nTackle!", "t2")})
+    f, a = mk(n, player=bmon(255, moves=FOUR, pp=(10, 10, 10, 10)), vals={"act": 0})
+    turn = a.conditions.turn
+    r = a.battle_turn({"move": 1})                       # grind's call: Growl asked, Tackle forced
+    assert (r["status"], r["reason"]) == ("done", "turn"), r
+    assert "move" not in f.visited and f.keys()[0] == "A"
+    assert r["forced"]["move"] == "Tackle" and r["forced"]["asked"] == "Growl", r
+    assert "used Tackle" in r["hint"] and a.conditions.turn == turn + 1
+
+
+def test_fight_with_no_move_menu_and_no_turn_text_says_what_was_pressed():
+    n = simple_turn({"act": act(lambda f: {0: "limbo"}.get(f.vals["act"])),
+                     "limbo": {"text": "What will\nHOTWINGS do?"}})
+    f, a = mk(n, vals={"act": 0})
+    r = a.battle_turn({"move": 0})
+    assert (r["status"], r["reason"]) == ("failed", "menu_desync"), r
+    assert "A on FIGHT was pressed" in r["hint"] and "advance" in r["hint"] and f.keys() == ["A"]
+
+
+def test_preview_warns_of_an_encore_lock():
+    from pipeline.battle.condition_rules import warnings
+    from pipeline.battle.conditions import Conditions, Entry
+    c = Conditions()
+    c.vol["you"]["encore"] = Entry(turns=2, move="Tackle")
+    w = warnings(c, {"you": "your Barnacle"})
+    assert any("Encore" in x and "Tackle" in x and "FIGHT" in x for x in w), w
+
+
 def test_catch_refused_but_run_allowed_while_trainer_flag_unknown():
     """A new ROM reads no battle kind until the first trainer battle: catch stays refused (nothing pressed), run is
     allowed (in a trainer battle the game itself refuses RUN with harmless text)."""
