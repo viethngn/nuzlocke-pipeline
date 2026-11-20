@@ -13,8 +13,8 @@ import re
 
 from pipeline.battle.conditions import FOE_PREFIXES, MOVE_RE, YOU_PREFIXES
 from pipeline.battle.field import normalize
-from pipeline.battle.hits import (FAINT_RE, ITEM_USERS, MULTI_RE, SPLIT, HitTracker, _names, by_own_move, said_self,
-                                  self_kind)
+from pipeline.battle.hits import (FAINT_RE, ITEM_USERS, MULTI_RE, SPLIT, HitMemory, HitTracker, _names, by_own_move,
+                                  said_self, self_kind)
 from pipeline.battle.seats import BATTLER
 
 SIDE_POS = {"you": ("left", "right"), "foe": ("foe_left", "foe_right")}
@@ -78,9 +78,11 @@ class FieldHitTracker:
         self._sides = sides                    # () -> snap: the settled field, read when a call ends
         self._effect = effect                  # move name -> its EFFECT_* name (ROM data), or None
         self.turn = 1
+        self.memory = HitMemory()
         self.reset()
 
     def reset(self) -> None:
+        self.memory.reset()
         self._open: dict | None = None
         self._closed: list[dict] = []
         self._last: dict[str, dict] = {}       # pos -> the last record that targeted it
@@ -93,6 +95,9 @@ class FieldHitTracker:
         if not page:
             return []
         snap = snap or {}
+        if snap:
+            self.memory.seen([("you" if p in SIDE_POS["you"] else "foe", m["personality"]) for p, m in snap.items()
+                              if m and m.get("personality") is not None], self.turn)
         if self._open is not None:
             self._open["after"] = snap
         events: list[dict] = []
@@ -198,6 +203,8 @@ class FieldHitTracker:
             if o["multi"]:
                 r["unknown"].append("multi_hit_split")
             self._settle(r)
+            if not o["residual"] and not r["missed"] and r["effectiveness"] != "immune":
+                self.memory.hit(h["move"], h["side"], m.get("personality") if m else None)
             out.append(r)
             if tp:
                 self._last[tp] = r
@@ -258,6 +265,7 @@ class FieldHitTracker:
               "turn": self.turn, "personality": (target or {}).get("personality"), "pos": pos}
         if ev["personality"] is not None:
             self._fainted.add(ev["personality"])
+        self.memory.faint(side)
         ev["unknown"] = [k for k in ("personality", "target", "pos") if ev[k] is None] + (
             ["attacker"] if att is None and hit["side"] in ("you", "foe") else []) + (
             ["side"] if side == "unknown" else [])

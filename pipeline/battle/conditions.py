@@ -98,6 +98,7 @@ class Conditions:
     terrain: str | None = None
     trick_room: bool | None = None
     notes: list = dfield(default_factory=list)
+    hits: dict | None = None       # HitMemory.export() of the hit tracker (set by the actor); None = no memory
 
     def has(self, side: str, name: str) -> bool:
         return name in self.vol[side]

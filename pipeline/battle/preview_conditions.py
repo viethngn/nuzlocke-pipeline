@@ -2,7 +2,8 @@
 
   calc_field    the calc's Field with Gravity / Magic Room / Wonder Room and per-battler flags (no hazards)
   row_adjust    effects the calc cannot model: Ground immunity changes (Magnet Rise, Telekinesis, Smack Down,
-                Gravity, Ingrain) and Minimize doubling
+                Gravity, Ingrain), Minimize and Tar Shot doubling
+  ability_specs / gendered  the calc's told-only ability facts and an unread gender, risk-averse
   bench_options hazard damage for each party Pokemon that could switch in
   condition_notes  active conditions the calc does not model at all (they go to the preview `notes`)
 """
@@ -30,16 +31,92 @@ def ko_text(ko) -> str | None:
     return ko or None
 
 
-def calc_field(f: dict | None, attacker_side: str, cond=None, mons: dict | None = None) -> dict:
+def _mem(cond, mon) -> dict | None:
+    """`mon`'s hit memory (HitMemory: since, hit_by, overlord), or None when it is not in it."""
+    return ((getattr(cond, "hits", None) or {}).get("battlers") or {}).get(getattr(mon, "personality", None))
+
+
+def _move_type(tables, name: str) -> str | None:
+    try:
+        mid = tables.move_id(name)
+        return TYPE_NAMES.get(tables.move(mid).type) if mid else None
+    except Exception:  # noqa: BLE001 - an unknown move counts as no type
+        return None
+
+
+def ability_specs(specs: dict, mons: dict, allies: dict, cond, tables) -> None:
+    """The calc's told-only ability facts on each side's spec (expansion 1.9.3 battle_util.c), from the battlers'
+    RAM abilities and the hit memory. Unsure (memory missing, target unknown): a foe's boost is on, ours off."""
+    turn = getattr(cond, "turn", 1) or 1
+    for side, other in (("you", "foe"), ("foe", "you")):
+        spec, ab, foe = specs[side], _n(mons[side].ability or ""), side == "foe"
+        b, tb = _mem(cond, mons[side]), _mem(cond, mons[other])
+        known = b is not None and b["since"] is not None
+        on = False
+        if ab == "flashfire":      # a Fire move hit it since it came in
+            fire = [sure for mv, sure in (b or {}).get("hit_by", []) if _move_type(tables, mv) == "Fire"]
+            on = any(fire) or (foe and (bool(fire) or not known))
+        elif ab == "stakeout":     # x2 vs a target on its switch-in turn: before the turn never sure, so a foe's only
+            on = foe and (tb is None or tb["since"] is None or tb["since"] >= turn - 1)
+        elif ab == "slowstart":    # halves Attack for 5 turns from its switch-in: a foe's only when sure, ours unless
+            fresh = known and turn - b["since"] < 5
+            on = fresh if foe else (fresh or not known)
+        elif ab in ("plus", "minus"):
+            on = _n(getattr(allies.get(side), "ability", "") or "") in ("plus", "minus")
+        if on:
+            spec["abilityOn"] = True
+        if ab == "supremeoverlord":  # its side's faints when it came in, at most 5
+            n = b["overlord"] if known else (5 if foe else 0)
+            if n:
+                spec["alliesFainted"] = n
+        if ab in ("protosynthesis", "quarkdrive"):
+            spec["boostedStat"] = "auto"   # the calc then boosts in sun / Electric Terrain / with Booster Energy
+
+
+# partner abilities (doubles) the calc takes as side flags; field abilities it takes as Field flags
+ALLY_ATTACK = {"battery": "battery", "powerspot": "power_spot", "steelyspirit": "steely_spirit",
+               "flowergift": "flower_gift"}
+ALLY_DEFENSE = {"friendguard": "friend_guard", "flowergift": "flower_gift"}
+FIELD_ABILITIES = {"fairyaura": "isFairyAura", "darkaura": "isDarkAura", "aurabreak": "isAuraBreak",
+                   "swordofruin": "isSwordOfRuin", "beadsofruin": "isBeadsOfRuin", "tabletsofruin": "isTabletsOfRuin",
+                   "vesselofruin": "isVesselOfRuin"}
+
+
+def gendered(specs: dict, side: str) -> dict:
+    """`specs` for `side` attacking. An unread gender (no "gender" key) takes the Rivalry risk-averse value: the
+    foe's attack sees the same gender as ours (x1.25), ours sees the opposite (x0.75)."""
+    other = "foe" if side == "you" else "you"
+    a, d = specs[side], specs[other]
+    if a.get("gender") and d.get("gender"):
+        return specs
+    flip = {"M": "F", "F": "M"}
+    ga = a.get("gender") or (d.get("gender") if side == "foe" else flip.get(d.get("gender"), "M"))
+    gd = d.get("gender") or (ga if side == "foe" else flip.get(ga, "F"))
+    return {side: {**a, "gender": ga}, other: {**d, "gender": gd}}
+
+
+def calc_field(f: dict | None, attacker_side: str, cond=None, mons: dict | None = None,
+               allies: dict | None = None) -> dict:
     """The calc's Field: weather, terrain, per-side screens, plus (from `cond`) Gravity, Magic/Wonder Room,
     the per-battler flags the calc knows (charge, foresight, power trick, salt cure,
-    nightmare, leech seed). Ion Deluge and the sports have no calc option (see `condition_notes`)."""
+    nightmare, leech seed). Ion Deluge and the sports have no calc option (see `condition_notes`). `allies`
+    (doubles) = {side: its partner or None}: partner abilities and field abilities (auras, Ruin)."""
     f = f or {}
     side = f.get("side") or {}
     other = "foe" if attacker_side == "you" else "you"
     out = {"weather": f.get("weather"), "terrain": f.get("terrain"),
            "attackerSide": dict(side.get(attacker_side) or {}),
            "defenderSide": dict(side.get(other) or {})}
+    aa, da = (allies or {}).get(attacker_side), (allies or {}).get(other)
+    for key, m, table in (("attackerSide", aa, ALLY_ATTACK), ("defenderSide", da, ALLY_DEFENSE)):
+        if m is not None and (flag := table.get(_n(m.ability or ""))):
+            out[key][flag] = True
+    for m in (aa, da):
+        if m is not None and (flag := FIELD_ABILITIES.get(_n(m.ability or ""))):
+            out[flag] = True
+    # a partner's Helping Hand is chosen this turn, never sure: the foe's is assumed, ours is not
+    if attacker_side == "foe" and aa is not None and any(_n(mv["name"]) == "helpinghand" for mv in aa.moves):
+        out["attackerSide"]["helping_hand"] = True
     if cond is not None:
         for key, name in (("gravity", "gravity"), ("magicRoom", "magic_room"), ("wonderRoom", "wonder_room")):
             if name in cond.field:
@@ -92,6 +169,11 @@ def row_adjust(row: dict, side: str, target, mv: dict, cm: dict, specs: dict, ot
                 row[k] = round(row[k] * 2, 2)
         row["ko"] = None
         row["minimize"] = "Minimize: double damage, never misses"
+    if (target.volatile or {}).get("tar_shot") and mtype == "Fire" and "minPct" in row:
+        for k in ("minPct", "maxPct", "critMaxPct"):
+            if k in row:
+                row[k] = round(row[k] * 2, 2)
+        row["ko"] = None
 
 
 def bench_options(bench, tables, hazards: dict, chart: dict, fld: dict) -> list[dict]:
@@ -123,5 +205,5 @@ def condition_notes(cond) -> list[str]:
             if n in cond.side[s]:
                 notes.append(f"{s} side {n.replace('_', ' ')} is active; the calc does not model it")
         if cond.has(s, "tar_shot"):
-            notes.append(f"{s} Tar Shot: Fire moves hit it for double (not in the calc)")
+            notes.append(f"{s} Tar Shot: Fire moves hit it for double (the Fire rows count it)")
     return notes

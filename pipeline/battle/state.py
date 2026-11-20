@@ -61,6 +61,7 @@ class BattleState:
     foe: BattleMon
     field: dict = field(default_factory=_field)
     conditions: object | None = None     # pipeline.battle.conditions.Conditions, set by the actor
+    allies: dict | None = None           # doubles: {"you": player's partner, "foe": foe's partner} (alive or None)
 
 
 def decode_status(status1: int) -> dict:
@@ -225,13 +226,15 @@ class FieldState:
             return {"you": d.get("foe" if you & 1 else "you") or {}, "foe": d.get("foe" if foe & 1 else "you") or {}}
         f = dict(self.field or {})
         f["side"] = sides(f.get("side") or {})
-        st = BattleState(is_trainer=self.is_trainer, player=self.battlers[you], foe=self.battlers[foe], field=f)
+        st = BattleState(is_trainer=self.is_trainer, player=self.battlers[you], foe=self.battlers[foe], field=f,
+                         allies={k: None if self.empty(b ^ 2) else self.battlers[b ^ 2]
+                                 for k, b in (("you", you), ("foe", foe))})
         st.conditions = conditions_from_state(st)
         tc = self.conditions
         if tc is not None:
             st.conditions = replace(st.conditions, turn=tc.turn, side=sides(tc.side), field=dict(tc.field),
                                     weather=tc.weather, terrain=tc.terrain, trick_room=tc.trick_room,
-                                    notes=list(tc.notes))
+                                    notes=list(tc.notes), hits=getattr(tc, "hits", None))
         return st
 
     def rows(self) -> list[dict]:
