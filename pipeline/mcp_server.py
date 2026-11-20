@@ -304,18 +304,18 @@ def _start_menu(ex, out: dict) -> dict:
 
 @mcp.tool()
 def get_state(detail: bool = False) -> dict:
-    """[look] Current game state: mode, map, position, party. With the start menu open, mode is `menu` and `menu` is `start`. In a battle it also has `battle`: {phase, you: {name, hp, status}, foe: {...}, prompt_kind (when a yes/no prompt is open)}. In a double battle `battle` has `format` (double|partner), `chooser` and `battlers` [{pos, seat, name, species, level, hp, status, party_slot, empty?}]. detail=True adds objects, on-screen text,
+    """[look] Current game state: mode, map, position, party; `map_name` is the map's own name (indoors: "Rustboro City: Gym", "Rustboro City: building (door at 34,40)") and `town` its town. With the start menu open, mode is `menu` and `menu` is `start`. In a battle it also has `battle`: {phase, you: {name, hp, status}, foe: {...}, prompt_kind (when a yes/no prompt is open)}. In a double battle `battle` has `format` (double|partner), `chooser` and `battlers` [{pos, seat, name, species, level, hp, status, party_slot, empty?}]. detail=True adds objects, on-screen text,
     the map's exits (warps and connections) and the nearest walkable tall-grass tiles. After a lost run it adds `run_over` (every play tool then refuses)."""
 
     def run():
         c, p, ex = _get_ctx()
         st = read_state(c, p)
         if not detail:
-            out = st.summary()
+            out = _map_place(p, st, st.summary())
             if st.mode == "battle":
                 _add_battle_block(ex, out)
             return _run_over(_start_menu(ex, out))
-        out = dataclasses.asdict(st)
+        out = _map_place(p, st, dataclasses.asdict(st))
         del out["flags"]   # raw SaveBlock1 bytes: not JSON, and no use to the player (badges are decoded already)
         if st.mode == "battle":
             _add_battle_block(ex, out)
@@ -326,6 +326,20 @@ def get_state(detail: bool = False) -> dict:
         return _run_over(_start_menu(ex, out))
 
     return _guard(run)
+
+
+def _map_place(p, st, out: dict) -> dict:
+    """`map_name` (an indoor map's own name, e.g. "Rustboro City: Gym") and `town` of the map the player is on."""
+    try:
+        from pipeline import paths
+        from pipeline.world.place_names import load
+
+        named = load(paths.rom_dir(p.rom_id) / "extracted").get(f"{st.map_group}.{st.map_num}")
+    except Exception:  # noqa: BLE001 - no extracted names: the state without them
+        named = None
+    if named:
+        out["map_name"], out["town"] = named["name"], named["town"]
+    return out
 
 
 def _run_over(out: dict) -> dict:
@@ -366,7 +380,7 @@ def walk_to(x: int, y: int, avoid_grass: bool = True, fight_trainers: bool = Fal
 @mcp.tool()
 def travel_to(target: str | list[int], avoid_grass: bool = True, fight_trainers: bool = False, confirm: bool = False,
               reason: str | None = None) -> dict:
-    """[act] Travel across maps to `target`: a place name or area id ("Rustboro City", "route-104"; a town or route name means its outdoor map, not the houses in it), "group.num", [group, num] (arrive on that map) or [group, num, x, y] (that tile); "pokemon_center" / "mart" (the nearest one you can reach) or "Rustboro City Pokemon Center" / "Rustboro City Mart". Plans over the ROM world graph (warps, map connections, ledges and gates) with the gates you can open right now (badge + HM in the bag for Surf, Cut, Rock Smash, Waterfall; story flags), then walks leg by leg with walk_to, using field moves where a gate needs one (it presses yes only when the prompt names the move). Strength puzzles and Dive are not supported yet. Stops early on a battle (interrupted/battle, also when called while one is open or starting), dialogue or unexpected prompt: call it again with the same target to resume from where you stand. Returns {status, reason, legs, grass, ...} (done adds `map_name`); failed/no_path names the gates that block the way and why (`closed`), or says this map has no exit in the graph (scripted exits: walk_to one from get_state(detail=True)); `grass` is for the whole trip: avoided false and `needed_legs` when a leg needed tall grass, and the hint names those legs and maps. A dialogue or script lock stops it as walk_to does (text, tiles, a moved player, `repeated_stop`; no `resume` then). Each leg avoids unbeaten trainers' sight lines as walk_to does: interrupted/trainer_ahead when the only way crosses one, unless `fight_trainers=True`; a double-battle trainer is fought like any (`double: true` on the stop), a tile two trainers see at once is never crossed (`double: true`, `two_trainers: true`: find another way or ask_user); `trainers` sums the legs. Tall grass, cave floor or surfed water that is an unused area's one encounter stops a leg with interrupted/encounter_at_risk as walk_to does, unless `confirm=True` (`grass.note` when nothing is at risk). Optional `reason` is recorded as a decision event."""
+    """[act] Travel across maps to `target`: a place name or area id ("Rustboro City", "route-104"; a town or route name means its outdoor map, not the houses in it), "group.num", [group, num] (arrive on that map) or [group, num, x, y] (that tile); "pokemon_center" / "mart" (the nearest one you can reach) or "Rustboro City Pokemon Center" / "Rustboro City Mart"; a building by its name as map_name / boss_info give it ("Rustboro City: Gym", also "Rustboro Gym"; a house is "<town>: building (door at x,y)"); a name that fits several places fails with `candidates`. Plans over the ROM world graph (warps, map connections, ledges and gates) with the gates you can open right now (badge + HM in the bag for Surf, Cut, Rock Smash, Waterfall; story flags), then walks leg by leg with walk_to, using field moves where a gate needs one (it presses yes only when the prompt names the move). Strength puzzles and Dive are not supported yet. Stops early on a battle (interrupted/battle, also when called while one is open or starting), dialogue or unexpected prompt: call it again with the same target to resume from where you stand. Returns {status, reason, legs, grass, ...} (done adds `map_name` and `town`); failed/no_path names the gates that block the way and why (`closed`), or says this map has no exit in the graph (scripted exits: walk_to one from get_state(detail=True)); `grass` is for the whole trip: avoided false and `needed_legs` when a leg needed tall grass, and the hint names those legs and maps. A dialogue or script lock stops it as walk_to does (text, tiles, a moved player, `repeated_stop`; no `resume` then). Each leg avoids unbeaten trainers' sight lines as walk_to does: interrupted/trainer_ahead when the only way crosses one, unless `fight_trainers=True`; a double-battle trainer is fought like any (`double: true` on the stop), a tile two trainers see at once is never crossed (`double: true`, `two_trainers: true`: find another way or ask_user); `trainers` sums the legs. Tall grass, cave floor or surfed water that is an unused area's one encounter stops a leg with interrupted/encounter_at_risk as walk_to does, unless `confirm=True` (`grass.note` when nothing is at risk). Optional `reason` is recorded as a decision event."""
     args = {"target": target, "avoid_grass": avoid_grass, "fight_trainers": fight_trainers, "confirm": confirm,
             "reason": reason}
     return _play("travel_to", args, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].travel_to(

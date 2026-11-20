@@ -56,7 +56,7 @@ def _area_page(rec, ev) -> tuple[str, str]:
             return aid, ex.areas[aid]["name"]
     except Exception:  # noqa: BLE001
         pass
-    name = ev.get("map_name") or "unsorted"
+    name = ev.get("town") or ev.get("map_name") or "unsorted"     # a page per town, not per building
     return slug(name) or "unsorted", name
 
 

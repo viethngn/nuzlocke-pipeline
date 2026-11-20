@@ -169,10 +169,10 @@ def _map_key(state) -> str | None:
 
 
 def _map_names(ex: Extracted) -> dict[str, str]:
-    out = {}
-    for m in ex._load("maps") or []:
-        out[f"{m['group']}.{m['num']}"] = m.get("mapsec_name")
-    return out
+    """Map -> the name travel_to takes: an indoor map's derived name ("Rustboro City: Gym"), else its section name."""
+    from pipeline.world.place_names import load
+
+    return {k: v["name"] for k, v in load(ex.dir).items()}
 
 
 def _requirement_text(reqs) -> str:
@@ -551,9 +551,12 @@ def find_item(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
     out: dict = {"id": iid, "name": it["name"], "price": it.get("price"), "shops": [], "item_balls": [],
                  "hidden": [], "gifts": []}
     dst = {"shop": "shops", "item_ball": "item_balls", "hidden_item": "hidden", "gift_item": "gifts"}
+    mn = _map_names(ex)
     for s in it.get("sources") or []:
         row = {k: s.get(k) for k in ("area_id", "map_name", "x", "y", "segment", "flag", "condition", "badge", "quantity")
                if s.get(k) is not None}
+        if mn.get(s.get("map")):        # the name travel_to takes ("Rustboro City: Mart"), not only the town's
+            row["map_name"] = mn[s["map"]]
         if "area_id" in row:
             row["area_name"] = (ex.areas.get(row["area_id"]) or {}).get("name")
         if flag_set is not None and s.get("flag") is not None:

@@ -102,6 +102,7 @@ class Nav:
         self.obstacles = obstacles or {}
         self.ignore = ignore or set()
         self.map_names = map_names or {}
+        self.towns: dict[str, str] = {}     # map -> its town (section name), when the names were derived
         self.areas = areas or {}
         self.nodes = {n["id"]: n for n in graph.nodes}
         self.out: dict[str, list[dict]] = {}
@@ -129,10 +130,14 @@ class Nav:
 
         ignore = {int(e["script"], 16) for e in load("script_events", [])
                   if e.get("type") == "item_ball" and e.get("script")}
-        names = {f"{m['group']}.{m['num']}": m.get("mapsec_name", "") for m in load("maps", [])}
+        from pipeline.world.place_names import load as load_names
+
+        named = load_names(d)       # an indoor map's derived name ("Rustboro City: Gym"), else its section name
         areas = (load("areas", {}) or {}).get("areas", [])
         places = (load("places", {}) or {}).get("places", [])
-        return cls(g, obstacles, ignore, names, {a["id"]: a for a in areas}, places)
+        nav = cls(g, obstacles, ignore, {k: v["name"] for k, v in named.items()}, {a["id"]: a for a in areas}, places)
+        nav.towns = {k: v["town"] for k, v in named.items()}
+        return nav
 
     # -- planning
     def search(self, start: str, goals: set[str], is_open) -> tuple[float, list[dict]] | None:
@@ -240,20 +245,34 @@ class Nav:
     def _resolve_name(self, name: str) -> dict:
         want = _norm(name)
         placed = self._resolve_place(want)
-        if placed is not None:
+        if placed is not None and "error" not in placed:
             return placed
         cands: dict[str, set[str]] = {}
+        shown: dict[str, str] = {}
         for a in self.areas.values():
             maps = {m for m in a.get("maps", []) if m in self.by_map}
             if maps:
                 cands.setdefault(_norm(a["id"]), set()).update(maps)
                 cands.setdefault(_norm(a["name"]), set()).update(maps)
+                shown.setdefault(_norm(a["name"]), a["name"])
         for key, nm in self.map_names.items():
             if nm and key in self.by_map:
                 cands.setdefault(_norm(nm), set()).add(key)
+                shown.setdefault(_norm(nm), nm)
         if want in cands:
             # a town or route name means its outdoor map, not the houses that share its name (a cave keeps all floors)
             return {"maps": (cands[want] & self.outdoor) or cands[want], "tile": None, "label": name}
+        # forgiving: every word given is in one name ("Rustboro Gym" -> "Rustboro City: Gym")
+        words = set(want.split())
+        hits = {k: frozenset(v) for k, v in cands.items() if words and words <= set(k.split())}
+        if len(set(hits.values())) == 1:
+            k, maps = next(iter(hits.items()))
+            return {"maps": (set(maps) & self.outdoor) or set(maps), "tile": None, "label": shown.get(k, name)}
+        if hits:
+            return {"error": f"{name!r} matches several places: pass one of `candidates`",
+                    "candidates": sorted({shown.get(k, k) for k in hits})[:10]}
+        if placed is not None:
+            return placed
         return {"error": f"unknown place {name!r}",
                 "did_you_mean": difflib.get_close_matches(want, list(cands), n=5, cutoff=0.5)}
 
@@ -385,7 +404,10 @@ class TravelMixin:
             if trainers:
                 out["trainers"] = trainers
             if status == "done":
-                out["map_name"] = self._nav().map_names.get(f"{st.map_group}.{st.map_num}")
+                key = f"{st.map_group}.{st.map_num}"
+                out["map_name"] = self._nav().map_names.get(key)
+                if getattr(self._nav(), "towns", {}).get(key):      # an indoor map's own name, and its town
+                    out["town"] = self._nav().towns[key]
             out.update(extra)
             return out
 
