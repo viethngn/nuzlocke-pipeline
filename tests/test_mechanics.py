@@ -202,6 +202,56 @@ def test_substitute_blocks_non_sound():
     assert not status_move_check(mon(), mon(ability="Magic Bounce"), TWAVE, KNOWN, R9)["works"]
 
 
+LEECH = mv("Leech Seed", "Grass", "Status", accuracy=90, effect="EFFECT_LEECH_SEED")
+
+
+def test_leech_seed_fails_on_grass_and_seeded():
+    # live tides-04: Leech Seed vs Shroomish showed "works: true"; the game said "It doesn't affect" it
+    r = status_move_check(mon(), mon(types=("Grass", "Fighting")), LEECH, KNOWN, R9)
+    assert r["works"] is False and "Grass" in r["why"]
+    r = status_move_check(mon(), mon(leech_seed=True), LEECH, KNOWN, R9)
+    assert r["works"] is False and "already seeded" in r["why"]
+    assert status_move_check(mon(), mon(substitute=True), LEECH, KNOWN, R9)["works"] is False
+    assert status_move_check(mon(), mon(ability="Magic Bounce"), LEECH, KNOWN, R9)["works"] is False
+    # Safeguard and Misty Terrain do not stop it, and the field does not matter
+    f = dict(KNOWN, known=False, terrain="Misty Terrain", side={"you": {}, "foe": {"safeguard": True}})
+    assert status_move_check(mon(), mon(), LEECH, f, R9) == {"works": True, "why": "works"}
+
+
+def test_unmodelled_status_move_is_unknown_not_works():
+    taunt = mv("Taunt", "Dark", "Status", effect="EFFECT_TAUNT")
+    r = status_move_check(mon(), mon(), taunt, KNOWN, R9)
+    assert r["works"] == "unknown" and "EFFECT_TAUNT" in r["why"]
+
+
+def test_self_targeting_move_ignores_the_targets_blockers():
+    # MOVE_TARGET_USER (16): the foe's Substitute, Magic Bounce or Good as Gold have no say over Recover
+    rec = dict(mv("Recover", "Normal", "Status", effect="EFFECT_RESTORE_HP"), target=16)
+    for foe in (mon(substitute=True), mon(ability="Magic Bounce"), mon(ability="Good as Gold"),
+                mon(types=("Dark",))):
+        assert status_move_check(mon(ability="Prankster"), foe, rec, KNOWN, R9)["works"] == "unknown"
+
+
+@pytest.mark.parametrize("user,target,move,field,word", [
+    (mon(), mon(types=("Grass",)), mv("Stun Spore", "Grass", "Status", flags={"powder"}, effect="EFFECT_PARALYZE"),
+     KNOWN, "powder"),
+    (mon(), mon(ability="Overcoat"), mv("Spore", "Grass", "Status", flags={"powder"}, effect="EFFECT_SLEEP"),
+     KNOWN, "Overcoat"),
+    (mon(), mon(types=("Poison",)), mv("Poison Gas", "Poison", "Status", effect="EFFECT_POISON"), KNOWN, "Poison"),
+    (mon(), mon(types=("Electric",)), mv("Glare", "Normal", "Status", effect="EFFECT_PARALYZE"), KNOWN, "Electric"),
+    (mon(), mon(ability="Vital Spirit"), mv("Hypnosis", "Psychic", "Status", effect="EFFECT_SLEEP"), KNOWN, "Vital"),
+    (mon(), mon(ability="Sweet Veil"), mv("Yawn", "Normal", "Status", effect="EFFECT_YAWN"), KNOWN, "Sweet"),
+    (mon(), mon(), mv("Toxic", "Poison", "Status", effect="EFFECT_TOXIC"), dict(KNOWN, terrain="Misty Terrain"),
+     "Misty"),
+    (mon(), mon(ability="Good as Gold"), mv("Toxic", "Poison", "Status", effect="EFFECT_TOXIC"), KNOWN, "Gold"),
+    (mon(ability="Prankster"), mon(types=("Dark",)), LEECH, KNOWN, "Prankster"),
+    (mon(), mon(status="slp"), mv("Toxic", "Poison", "Status", effect="EFFECT_TOXIC"), KNOWN, "already"),
+])
+def test_status_immunities(user, target, move, field, word):
+    r = status_move_check(user, target, move, field, R9)
+    assert r["works"] is False and word in r["why"]
+
+
 def test_secondary_serene_grace_shield_dust():
     m = mv("Flamethrower", "Fire", "Special", secondary=[{"effect": 3, "chance": 10, "self": False}])
     assert secondary_summary(mon(), mon(), m, R9) == ["10% burn"]
@@ -224,7 +274,7 @@ def test_unknown_field_says_probably():
     assert r["works"] and r["why"].startswith("probably")
     assert status_move_check(mon(), mon(), sleep, KNOWN, R9)["why"].startswith("works")
     r = status_move_check(mon(), mon(), mv("Odd", category="Status", effect="EFFECT_FOO"), KNOWN, R9)
-    assert r["works"] and r["why"].startswith("probably")
+    assert r["works"] == "unknown" and r["why"].startswith("unknown")
 
 
 def test_rules_for_profile_overrides():
