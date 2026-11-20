@@ -1992,3 +1992,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** D-167; the user's permission for the test run.
 - **Cost if wrong / revisit when:** the battle path of `learn_move` uses the same calibration but was not run live (no level-up prompt could be staged). The result of `learn_move` shows `forgot: null` although the event has the move. `run-live-checks` is left with status active in its run.json. The `nuz` server must be reconnected before the real run plays on the new code. Suite: 2273 passed, 0 failed.
 - **Refs:** pipeline/battle/learn.py, pipeline/exec/items.py, pipeline/rom/discover/learn_move.py, docs/live-run-notes.md
+
+### D-169 · 2026-11-20 · Discovery steps that press keys are refused while a real run is active
+- **By:** user ("Do 3 only. 1 is ok to not do."), claude (one Opus agent)
+- **Scope:** general
+- **Decision:** `discover()` refuses every step that presses keys or walks (position, dialogue, field_menus, battle_ram, battle_bag, battle_doubles, learn_move, pc_storage, naming_screen, mart, run_state) and a full discover run while the active run is a real run, or a run of another ROM; they run on a test run or with no run at all (first onboarding of a ROM). One gate: `require_test_run(rom_id, allow_no_run=True)`. Read-only steps stay open. Not fixed, by the user's choice: `nuz recover` accepting a state file outside the run's own saves folder, and extract taking the first `.gba` in the folder.
+- **Why:** nothing presses buttons on a real run outside the tools, which log and check every press.
+- **Cost if wrong / revisit when:** not tried against the live real run on purpose (if the gate failed, the step would press keys in it); covered by tests with a fake client. One existing test read this machine's live session file and failed once tides-04 was active: its fixture now points the session at a temp file. The operator must still not pass a foreign state to `nuz recover`.
+- **Refs:** pipeline/rom/discover/core.py, pipeline/dev.py, tests/test_discover_gate.py, tests/test_rom_audit_fixes.py
