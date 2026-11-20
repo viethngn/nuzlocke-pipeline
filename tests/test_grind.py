@@ -308,12 +308,16 @@ def test_lucky_egg_and_a_trade_raise_the_estimate():
     assert exp_estimate(54, 8, 15, gen=9, bonus=Fraction(3, 2)) == 72 and exp_estimate(54, 8, 15, gen=9) == 48
 
 
-def test_exp_estimate_matches_the_live_benched_holder():
-    """Item 106: a benched Exp. Share holder at the cap got 12 from a Lv 8 Taillow (yield 54); the old bound said 61."""
-    soft = {"kind": "soft", "at_cap_divisor": 2}
-    assert exp_estimate(54, 8, 15, gen=9, shared=True, cap=15, exp_cap=soft) == 12
-    assert exp_estimate(54, 8, 15, gen=9, cap=15, exp_cap=soft) == 24           # sent in: the full share
-    assert exp_estimate(54, 8, 14, gen=9, cap=15) > exp_estimate(54, 8, 14, gen=9)   # under the cap: the boost assumed
+def test_exp_estimate_matches_the_logged_gains():
+    """Item 106 / A14: gains read from the tides-04 save states and battle text (Seaglass, cap 15 at 0 badges)."""
+    sea = {"kind": "soft", "at_cap_divisor": 2, "proven_caps": [15], "below_cap_boost": False}
+    assert exp_estimate(54, 8, 15, gen=9, shared=True, cap=15, exp_cap=sea) == 12   # Bowline benched, Taillow Lv 8 (was 61)
+    assert exp_estimate(60, 8, 15, gen=9, shared=True, cap=15, exp_cap=sea) == 14   # Geodude Lv 8: halved before the scaling
+    assert exp_estimate(71, 12, 15, gen=9, cap=15, exp_cap=sea) == 69                # sent in at the cap, Lileep Lv 12
+    assert exp_estimate(39, 3, 10, gen=9, shared=True, cap=15, exp_cap=sea) == 5     # benched 5 under the cap: no boost
+    # a cap not proven in the logs, or no exp_cap record: no halving, and the boost under the cap is assumed
+    assert exp_estimate(54, 8, 19, gen=9, cap=19, exp_cap=sea) == 36      # halved it would be 18
+    assert exp_estimate(39, 3, 10, gen=9, shared=True, cap=15) == 10
 
 
 def test_grind_stops_before_a_lucky_egg_ko_passes_the_cap():

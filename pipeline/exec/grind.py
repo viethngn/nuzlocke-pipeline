@@ -94,20 +94,23 @@ def exp_estimate(base_yield: int, foe_level: int, my_level: int, *, gen: int | N
     configs: no trainer x1.5, no split between battlers): yield x foe level / 5 with the Gen 5 level scaling (gen >= 5),
     or / 7 (gen 3); the larger of both when ``gen`` is None. ``shared``: a member that was never sent in and gains
     only through the Exp. Share gets half. ``bonus``: exp_bonus(). ``cap``/``exp_cap`` (profile mechanics.exp_cap):
-    a soft cap divides at or over the cap; under it, B_LEVEL_CAP_EXP_UP (not known off) is assumed on."""
+    the soft cap divides by ``at_cap_divisor`` (before the scaling, as the logs show) only at a level that equals the
+    cap and is one of ``proven_caps`` (the game's own cap is not read); under the cap B_LEVEL_CAP_EXP_UP is assumed on
+    unless ``below_cap_boost`` is false."""
+    ec = exp_cap or {}
+    div = int(ec.get("at_cap_divisor") or 1) if cap is not None and my_level == cap and cap in (ec.get("proven_caps") or ()) else 1
     outs = []
     for scaled in ((True, False) if gen is None else (gen >= 5,)):
         exp = base_yield * foe_level // (5 if scaled else 7)
         if shared:
             exp = max(exp // 2, 1)
-        exp = int(exp * Fraction(bonus))
+        exp = int(exp // div * Fraction(bonus))
         if scaled:   # sExperienceScalingFactors[i] = floor(i ** 2.5)
             exp = exp * isqrt((2 * foe_level + 10) ** 5) // isqrt((foe_level + my_level + 10) ** 5) + 1
         outs.append(exp)
     exp = max(outs)
-    if cap is not None and gen != 3 and (exp_cap or {}).get("kind") != "none":
-        exp = (exp // int((exp_cap or {}).get("at_cap_divisor") or 1) if my_level >= cap
-               else exp + exp // (16, 8, 4, 2, 1)[min(cap - my_level, 4)])
+    if cap is not None and my_level < cap and gen != 3 and ec.get("kind") != "none" and ec.get("below_cap_boost") is not False:
+        exp += exp // (16, 8, 4, 2, 1)[min(cap - my_level, 4)]
     return exp
 
 
