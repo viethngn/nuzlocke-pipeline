@@ -277,25 +277,24 @@ class RulesEngine:
                 return (f"fainted_member: {self._name(m)} (slot {i}) is dead by the rules (HP {m.hp}/{m.max_hp}): "
                         f"bury it (slot {i}), then call grind again")
         if tool == "grind_battles" and self.rules.first_per_area and state is not None:
-            map_ = [state.map_group, state.map_num]
-            key = self.area_key(map_, "land")       # grind repeats find_encounter("land")
-            if key is not None and not self._slot_used(map_, "land"):
-                name = (self.areas.get(self.area_of(map_)) or {}).get("name") or key
-                return (f"rule_blocked: this area's encounter is still unused ({name}): use it first (find_encounter, then catch "
-                        "or fail it); grinding here would waste it")
+            if why := self._grind_unused([state.map_group, state.map_num], "land"):   # grind repeats find_encounter("land")
+                return why
         # a battle started on purpose sends out a revived dead lead; a walk only warns (walk_encounter), as it cannot refuse
         if tool in ("find_encounter", "fish") and not args.get("walk") and self._dead_lead(state):
             m = self._lead(state)
             return (f"rule_blocked: the lead {self._name(m)} is dead by the rules (HP {m.hp}/{m.max_hp}, healed after it "
                     "fell) and the game would send it out first; nothing was pressed: bury it (bury), then look again")
-        if tool == "find_encounter" and args.get("purpose") != "grind" and self.rules.first_per_area \
-                and state is not None:
+        if tool in ("find_encounter", "fish") and self.rules.first_per_area and state is not None:
             map_ = [state.map_group, state.map_num]
+            if tool == "find_encounter" and args.get("purpose") == "grind":
+                return self._grind_unused(map_, self._method(tool, args))
             key = self.area_key(map_, self._method(tool, args))
             name = (self.areas.get(self.area_of(map_)) or {}).get("name") or key
             if key is not None and self._slot_used(map_, self._method(tool, args)):
+                grind = ("Use find_encounter(method=\"rod\", purpose=\"grind\")" if tool == "fish"
+                         else "Pass purpose=\"grind\"")
                 return (f"rule_blocked: this area's encounter is already used ({name}); a wild battle here cannot "
-                        "be caught. Pass purpose=\"grind\" to look for battles for experience")
+                        f"be caught. {grind} to look for battles for experience")
             risk = [] if key is None or args.get("confirm") else self._encounter_risk(state)
             if risk:
                 return (f"encounter_at_risk: this is {name}'s one encounter: if it faints, flees or you run, the area "
@@ -859,6 +858,16 @@ class RulesEngine:
             used = used or f"{area}:unknown" in used_keys or (
                 method == "unknown" and any(k.startswith(f"{area}:") for k in used_keys))
         return used
+
+    def _grind_unused(self, map_, method: str) -> str | None:
+        """rule_blocked when the encounter slot `method` on `map_` is still unused: a battle for experience there
+        would spend it (grind_battles and find_encounter(purpose="grind") alike)."""
+        key = self.area_key(map_, method)
+        if key is None or self._slot_used(map_, method):
+            return None
+        name = (self.areas.get(self.area_of(map_)) or {}).get("name") or key
+        return (f"rule_blocked: this area's encounter is still unused ({name}): use it first (find_encounter, then catch "
+                "or fail it); grinding here would waste it")
 
     def _method(self, tool, args) -> str:
         """The encounter method the tool that started a battle tells; a battle met while walking is land, or water
