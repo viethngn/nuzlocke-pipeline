@@ -325,6 +325,20 @@ def test_end_of_turn_line():
     assert end_of_turn("you", lo, foe, tracker().export(), {"terrain": "grassy"}, R9)["hp_after"] == 120
 
 
+@pytest.mark.parametrize("hp,healed", [(23, 25), (18, 20), (39, 40), (40, None)])
+def test_ingrain_heal_tides04_roxanne_lileep(hp, healed):
+    """Live tides-04 Roxanne: Lileep (40 max HP) with Ingrain healed 2 (1/16) every turn it ended below full
+    (e.g. 23 -> 16 by Confusion -> 18), and nothing at 40/40; ours is projected the same way."""
+    for side, name, text in (("foe", "Lileep", "Foe Lileep planted its roots!"),
+                             ("you", "Buoybell", "Buoybell planted its roots!")):
+        cs = feed(tracker(you="Buoybell", foe="Lileep"), text)
+        m = bmon(1, hp=hp)
+        m.max_hp, m.hp = 40, hp
+        r = end_of_turn(side, overlay(m, cs, side), bmon(2), cs, {}, R9)
+        lines = [ln for ln in r["lines"] if ln["effect"].startswith("Ingrain")]
+        assert r["hp_after"] == (healed or hp) and len(lines) == (0 if healed is None else 1), name
+
+
 def test_end_of_turn_primal_weather():
     c, foe = tracker().export(), bmon(2, hp=50)
     sp = bmon(1, ability="Solar Power")

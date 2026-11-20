@@ -32,8 +32,10 @@ EFFECT_MAP: dict[str, tuple] = {
     "EFFECT_SLEEP": ("status", "slp"), "EFFECT_YAWN": ("status", "slp"),
     "EFFECT_PARALYZE": ("status", "par"), "EFFECT_POISON": ("status", "psn"),
     "EFFECT_TOXIC": ("status", "tox"), "EFFECT_WILL_O_WISP": ("status", "brn"),
-    "EFFECT_CONFUSE": ("confuse",), "EFFECT_ATTRACT": ("attract",),
+    "EFFECT_CONFUSE": ("confuse",), "EFFECT_ATTRACT": ("attract",), "EFFECT_LEECH_SEED": ("seed",),
 }
+# MOVE_TARGET_* bits (expansion 1.9.3) of moves aimed at a Pokemon: selected (0), depends, random, both, foes_and_ally
+_AT_TARGET = 1 | 4 | 8 | 32
 for _k, _s in _STATS.items():
     EFFECT_MAP[f"EFFECT_{_k}_DOWN"] = ("drop", _s, 1)
     EFFECT_MAP[f"EFFECT_{_k}_DOWN_2"] = ("drop", _s, 2)
@@ -112,7 +114,7 @@ def norm_move(m) -> dict:
     return {"name": g("name", "") or "", "type": t or "", "category": (c or "status").lower(),
             "power": g("power", 0) or 0, "accuracy": g("accuracy", 0) or 0,
             "priority": g("priority", 0) or 0, "effect": g("effect_name", "") or g("effect", "") or "",
-            "crit_stage": g("crit_stage", 0) or 0,
+            "crit_stage": g("crit_stage", 0) or 0, "target": g("target", 0) or 0,
             "flags": set(g("flags") or ()), "secondary": list(g("secondary") or [])}
 
 
@@ -420,7 +422,8 @@ def _status_block(user, target, kind: str, rules: dict, field: dict | None,
 
 def status_move_check(user, target, move, field: dict, rules: dict,
                       target_side: str = "foe", chart: dict | None = None) -> dict:
-    """Would this status (or effect-only) move work? -> {"works": bool, "why": str}.
+    """Would this status (or effect-only) move work? -> {"works": bool | "unknown", "why": str};
+    "unknown" for an effect with no modelled check.
     `chart` (the ROM type chart) enables the move-type immunity check, applied to paralysis moves
     of Electric type only (Thunder Wave on Ground); other status moves ignore the chart in-game
     (Glare hits Ghost, Toxic on Steel is a status immunity, not a type one).
@@ -439,6 +442,9 @@ def status_move_check(user, target, move, field: dict, rules: dict,
             return no(f"{spec[1]} is already at +6")
         return {"works": True, "why": f"raises {spec[1]} ({stage:+d} now)"}
 
+    unmodelled = {"works": "unknown", "why": f"unknown: {mv['effect'] or 'its effect'} is not modelled"}
+    if spec is None and mv["target"] and not mv["target"] & _AT_TARGET:
+        return unmodelled    # on the user, its side or the field: the target's Substitute, abilities and type don't apply
     if "sound" not in mv["flags"] and (target.volatile or {}).get("substitute") \
             and "ignores_substitute" not in mv["flags"] and _ab(user) != "infiltrator":
         return no("blocked by Substitute")
@@ -465,11 +471,16 @@ def status_move_check(user, target, move, field: dict, rules: dict,
     notes: list[str] = []
     if spec is None:
         if mv["category"] == "status":
-            return {"works": True, "why": f"probably works ({mv['effect'] or 'unknown effect'} "
-                                          "has no modelled check)"}
+            return unmodelled
         return {"works": True, "why": "damaging move; no status effect to check"}
 
     kind = spec[0]
+    if kind == "seed":
+        if "Grass" in target.types:
+            return no("Grass-type can't be seeded")
+        if (target.volatile or {}).get("leech_seed"):
+            return no("already seeded")
+        return {"works": True, "why": "works"}   # Safeguard, Misty Terrain and weather don't stop it
     if kind == "status":
         s = spec[1]
         cur = (target.status or {}).get("name")

@@ -385,7 +385,8 @@ def _enrich(move: dict, tables) -> dict:
     if move.get("id"):
         m = tables.move(move["id"])
         out.update(priority=m.priority, effect_name=m.effect_name, flags=set(m.flags),
-                   secondary=list(m.secondary), crit_stage=m.crit_stage, strike_count=m.strike_count)
+                   secondary=list(m.secondary), crit_stage=m.crit_stage, strike_count=m.strike_count,
+                   target=m.target)
     return out
 
 
