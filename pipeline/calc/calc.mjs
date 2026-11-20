@@ -29,7 +29,9 @@ function pinTypes(mon, types) {
 function buildPokemon(spec) {
   const o = spec.overrides || {};
   const opts = { level: spec.level };
-  for (const k of ['ability', 'item', 'nature', 'ivs', 'evs', 'boosts', 'status', 'curHP']) {
+  // abilityOn / alliesFainted / boostedStat: ability facts the calc applies only when told (preview ability_specs)
+  for (const k of ['ability', 'item', 'nature', 'ivs', 'evs', 'boosts', 'status', 'curHP', 'gender',
+                   'abilityOn', 'alliesFainted', 'boostedStat']) {
     if (spec[k] !== undefined && spec[k] !== null) opts[k] = spec[k];
   }
   const ov = {};
@@ -82,6 +84,9 @@ function buildSide(s) {
     spikes: Number(s.spikes) || 0, isSR: !!s.stealth_rock, steelsurge: !!s.steelsurge,
     isSeeded: !!s.seeded, isSaltCured: !!s.salt_cure, isNightmared: !!s.nightmare,
     isForesight: !!s.foresight, isCharge: !!s.charge, isPowerTrick: !!s.power_trick,
+    // doubles partner abilities and Helping Hand (preview calc_field)
+    isBattery: !!s.battery, isPowerSpot: !!s.power_spot, isSteelySpirit: !!s.steely_spirit,
+    isFlowerGift: !!s.flower_gift, isFriendGuard: !!s.friend_guard, isHelpingHand: !!s.helping_hand,
   };
 }
 
@@ -95,6 +100,9 @@ function buildField(f) {
   if (f.magicRoom) o.isMagicRoom = true;
   if (f.wonderRoom) o.isWonderRoom = true;
   if (f.gameType) o.gameType = f.gameType;  // 'Doubles': spread moves at 0.75
+  // a partner's aura or Ruin ability (the calc sees the attacker's and defender's own)
+  for (const k of ['isFairyAura', 'isDarkAura', 'isAuraBreak', 'isSwordOfRuin', 'isBeadsOfRuin', 'isTabletsOfRuin',
+                   'isVesselOfRuin']) if (f[k]) o[k] = true;
   o.attackerSide = buildSide(f.attackerSide);
   o.defenderSide = buildSide(f.defenderSide);
   return new Field(o);

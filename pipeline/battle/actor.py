@@ -157,6 +157,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             return
         c = self.conditions
         c.reset()
+        self.hits.memory.restored = self.field_hits.memory.restored = True   # earlier hits are not replayed
         try:
             self._battle_state()       # the battlers' names first: a line naming neither side ("You used ...") is no one's
         except Exception:  # noqa: BLE001 - unnamed, an unprefixed line reads as ours (Gen 3 prefixes only the foe)
@@ -224,6 +225,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         if st is not None:
             st.field = self.field.export()
             st.conditions = self.conditions.export()
+            st.conditions.hits = (self.field_hits if hasattr(st, "battlers") else self.hits).memory.export()
         return st
 
     def _move_effect(self, name: str) -> str | None:

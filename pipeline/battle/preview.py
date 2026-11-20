@@ -21,8 +21,8 @@ from pipeline.battle.condition_rules import choice_lock, end_of_turn, field_over
 from pipeline.battle.conditions import SIDES, conditions_from_state
 from pipeline.battle.mechanics import (MOVE_EFFECT_NAMES, act_chance, crit_chance, effective_speed, hit_chance,
                                        norm_move, rules_for, secondary_summary, status_move_check, turn_order)
-from pipeline.battle.preview_conditions import (bench_options, calc_field, condition_notes, ko_text,  # noqa: F401
-                                                row_adjust)
+from pipeline.battle.preview_conditions import (ability_specs, bench_options, calc_field,  # noqa: F401
+                                                condition_notes, gendered, ko_text, row_adjust)
 from pipeline.battle.state import BOOST_KEYS, NATURES, BattleMon, _gender, decode_status
 from pipeline.calc.service import CalcError
 from pipeline.rom.evo_methods import EVO_METHODS
@@ -134,6 +134,9 @@ def to_calc_pokemon(mon, tables, *, ivs=None, evs=None, nature=None, known_speci
     st = (mon.status or {}).get("name")
     if st in _CALC_STATUS:
         spec["status"] = st
+    gender = getattr(mon, "gender", None) or ("N" if getattr(sp, "gender_ratio", None) == 255 else None)
+    if gender:               # the calc's default is "M"; an unread one is set per attack by `gendered`
+        spec["gender"] = gender
     if not cname:
         spec["fallback"] = True
     return spec
@@ -417,10 +420,13 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     notes = [n for n in (foe_note, stats_note("you", me, specs["you"], tables)) if n]
     mons = {"you": me, "foe": foe}
     other = {"you": "foe", "foe": "you"}
+    allies = getattr(state, "allies", None) or {}
+    ability_specs(specs, mons, allies, cond, tables)
 
     rows: dict[str, list[dict]] = {"you": [], "foe": []}
     for side in ("you", "foe"):
-        cfield = calc_field(state.field, side, cond, mons)
+        cfield = calc_field(state.field, side, cond, mons, allies)
+        sp = gendered(specs, side)
         if game_type != "Singles":
             cfield["gameType"] = game_type
         for raw in mons[side].moves:
@@ -444,20 +450,20 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                     row["damage"] = "unknown"
             else:
                 try:
-                    res = calc.calc(specs[side], specs[other[side]], cm, cfield)
+                    res = calc.calc(sp[side], sp[other[side]], cm, cfield)
                     row.update(minPct=res["minPct"], maxPct=res["maxPct"], ko=ko_text(res.get("koChance")))
                     if res.get("hits"):
                         row["hit_count"] = res["hits"]
                     if res.get("noEffect"):
                         row["no_effect"] = res["noEffect"]
-                    crit = calc.calc(specs[side], specs[other[side]], {**cm, "isCrit": True}, cfield)
+                    crit = calc.calc(sp[side], sp[other[side]], {**cm, "isCrit": True}, cfield)
                     row["critMaxPct"] = crit["maxPct"]
-                    row_adjust(row, side, mons[other[side]], mv, cm, specs, other[side], calc, cfield, fld)
+                    row_adjust(row, side, mons[other[side]], mv, cm, sp, other[side], calc, cfield, fld)
                 except CalcError as e:
                     row["error"] = str(e)
-                    row_adjust(row, side, mons[other[side]], mv, cm, specs, other[side], calc, cfield, fld,
+                    row_adjust(row, side, mons[other[side]], mv, cm, sp, other[side], calc, cfield, fld,
                                errored=True)
-                if "fallback" in cm or "fallback" in specs[side] or "fallback" in specs[other[side]]:
+                if "fallback" in cm or "fallback" in sp[side] or "fallback" in sp[other[side]]:
                     row["fallback"] = True
             hit = hit_chance(mons[side], mons[other[side]], mv, fld, rules)
             act = act_chance(mons[side], rules, mv)
