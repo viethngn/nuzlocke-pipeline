@@ -730,7 +730,7 @@ def test_cap_warning_with_a_party_exp_share_gives_this_foes_estimate(env):
     def says():
         return eng.after("battle_turn", {}, {}, b, b, [], s)["warnings"][0]
     w = says()
-    assert "Exp. Share is on" in w and "KO-ing this foe is expected to give it up to 24 exp" in w
+    assert "Exp. Share is on" in w and "KO-ing or catching this foe is expected to give it up to 24 exp" in w
     capped.held_item = 470
     assert "up to 36 exp" in says()                     # 86 halved at the cap, x 3/2 = 64, scaled to 36
     capped.held_item, capped.ot_id = 0, 8
@@ -750,6 +750,52 @@ def test_cap_warning_is_on_a_catch_result_after_the_battle(env):
     r = eng.after("walk_to", {}, {}, st("battle", party=[capped]), st(party=[capped]), events, s)
     assert any(w.startswith("Capped") for w in r["warnings"])
     assert eng.after("walk_to", {}, {}, st(party=[capped]), st(party=[capped]), [], s)["warnings"] == []
+
+
+def _seaglass_catch(env, exp, share_on=False):
+    """Seaglass rules (gen 9, halving at cap 15): Capped Lv 15 at the cap, Low Lv 5, a wild Lv 8 foe (yield 54)."""
+    ext, _ = env
+    sp = _species()
+    sp["1"]["growth_rate"] = "medium_fast"
+    sp["30"]["exp_yield"] = 54
+    (ext / "species.json").write_text(json.dumps(sp))
+    (ext.parent / "profile.json").write_text(json.dumps({"layout": "expansion", "mechanics": {
+        "gen": 9, "exp_cap": {"kind": "soft", "at_cap_divisor": 2, "proven_caps": [15], "below_cap_boost": False}}}))
+    eng = make_engine(env)
+    eng.exp_share_reader = lambda: {"have": True, "on": share_on, "kind": "party"}
+    eng.bag_reader = lambda: {}
+    eng.ledger.battle_kind = "wild"
+    capped, low = mon(1, 1, level=15, nick="Capped"), mon(2, 1, level=5, nick="Low")
+    capped.exp, low.exp = exp, 125
+    for m in (capped, low):
+        m.held_item, m.ot_id, m.friendship = 0, 7, 70
+    b = st("battle", party=[capped, low], enemy=[mon(9, 30, level=8)])
+    b.player_id = 7
+    return eng, b
+
+
+def test_a_catch_that_can_pass_the_cap_is_named_with_its_numbers(env):
+    """A catch gives exp as a KO does (gen 9): Capped, 10 exp short of Lv 16, can gain up to 24 from this foe."""
+    eng, b = _seaglass_catch(env, 16 ** 3 - 10)
+    note = eng.catch_cap_note(b, battler=1)
+    assert note["members"] == [{"name": "Capped", "level": 15, "cap": 15, "exp_to_next": 10, "gain_up_to": 24}]
+    assert "a catch gives exp as a KO does" in note["note"] and "catching is still allowed" in note["note"]
+    assert "Switching it out now does not help" in note["note"]
+    w = eng.after("battle_turn", {}, {}, b, b, [], Sink())["warnings"]
+    assert eng.catch_cap_note(b)["note"] in w                  # the warning after a turn: battler unknown
+    # with the Exp. Share on a member not in front gains too: it is named, and the note says to switch the share off
+    on = _seaglass_catch(env, 16 ** 3 - 10, share_on=True)[0].catch_cap_note(b, battler=2)
+    assert on["members"][0]["name"] == "Capped" and "set_exp_share" in on["note"]
+
+
+def test_a_catch_that_cannot_pass_the_cap_says_nothing(env):
+    eng, b = _seaglass_catch(env, 15 ** 3)                  # 721 exp to Lv 16: 24 cannot reach it
+    assert eng.catch_cap_note(b, battler=1) is None
+    assert not any("a catch gives exp" in w for w in eng.after("battle_turn", {}, {}, b, b, [], Sink())["warnings"])
+    eng, b = _seaglass_catch(env, 16 ** 3 - 10)             # the Exp. Share off and Low in front: Capped gains nothing
+    assert eng.catch_cap_note(b, battler=2) is None
+    eng.ledger.battle_kind = "trainer"                      # no catching a trainer's Pokémon
+    assert eng.catch_cap_note(b, battler=1) is None
 
 
 def test_no_cap_warning_far_from_the_cap(env):

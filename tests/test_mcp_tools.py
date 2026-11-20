@@ -193,7 +193,7 @@ def test_profile_rewrite_reloads_ctx_and_keeps_recorder(monkeypatch, tmp_path):
     assert closed == [ex1] and c2 is c1                              # old executor closed once; the bridge socket kept
     assert mcp_server._ctx["recorder"] is rec and rec.engine == "run state" and rec.profile == p2
     assert ex2.run_ledger is mcp_server._run_ledger and "lookup_tables" not in mcp_server._ctx
-    assert ex2.catch_refusal is mcp_server._catch_refusal
+    assert ex2.catch_refusal is mcp_server._catch_refusal and ex2.catch_cap is mcp_server._catch_cap
     mcp_server._get_ctx()
     assert closed == [ex1]
 

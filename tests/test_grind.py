@@ -320,6 +320,15 @@ def test_exp_estimate_matches_the_logged_gains():
     assert exp_estimate(39, 3, 10, gen=9, shared=True, cap=15) == 10
 
 
+def test_exp_estimate_matches_every_logged_catch():
+    """A catch gives exp as a KO does (gen 9): the 9 catches of tides-03/04, gains from the battle text, levels from
+    the battle_start events. tides-03 e000328: Tide Lv 6 caught Spearow Lv 3, gained 21 and grew to Lv 7."""
+    sea = {"kind": "soft", "at_cap_divisor": 2, "proven_caps": [15], "below_cap_boost": False}
+    for yield_, foe, me, got in [(56, 2, 6, 12), (52, 3, 6, 21), (64, 4, 7, 35), (56, 2, 7, 11), (54, 2, 7, 10),
+                                 (60, 4, 11, 22), (59, 5, 9, 38), (57, 6, 10, 45), (55, 6, 10, 44)]:
+        assert exp_estimate(yield_, foe, me, gen=9, cap=15, exp_cap=sea) == got
+
+
 def test_grind_stops_before_a_lucky_egg_ko_passes_the_cap():
     def run(held):
         g = Sim([mon(1, level=9, exp=750)], gain=300, foe_level=20, species={"1": {**SPECIES["1"], "evolutions": []},
