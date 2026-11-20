@@ -436,3 +436,9 @@ the logs). Still open from stretch 4: 95 to 100, 102 to 105, 107 to 109. Suite 2
   outdoors only, badge held, a party member that knows the move); the rule that a tool never presses on an unknown
   screen applies to the Fly map too. Design before the run gets the HM.
 - **Running** (Seaglass: auto-run toggled with R, D-026). Design in progress; off until checked live on a test run.
+
+### After D-166: stretch-4 faults fixed on `live-fixes`, waiting for a reconnect
+Fixed: 96, 97, 98 (needs discovery), 99, 100, 102, 104, 105, 107, 108, the KO with no move, the hatch scene.
+103 was not a fault. 95 only narrowed (diagnostics added). Running: reworked, held on its branch until checked live.
+Owed on a test run: running checks (spec), `party_order` in a Pokémon Center, `nuz discover --only learn_move`,
+`--only run_state`, `--only egg_hatch`, an Encore turn.
