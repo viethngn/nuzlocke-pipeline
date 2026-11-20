@@ -144,17 +144,15 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
             return False
         return step_battle_text_wait(c, ask, out, RomImage(rom_path) if rom_path is not None else None)
 
-<<<<<<< HEAD
     def s_egg_hatch():          # presses nothing: reads the hatch scene at its nickname question
         if only is None:
             return False
         return step_egg_hatch(c, ask, out)
-=======
+
     def s_run_state():      # test runs only (discover checks): steps out and back on an open tile, taps R twice
         if only is None:
             return False
         return step_run_state(c, out)
->>>>>>> ffd7e61 (feat(exec): running is the player's choice; the walker is exact whatever the run state)
 
     def s_trainer():
         step_trainer(c, ask, out)
@@ -181,11 +179,7 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
             ("field_menus", s_field_menus), ("trainer", s_trainer),
             ("learn_move", s_learn_move), ("conditions", s_conditions),
             ("flags", s_flags), ("pc_storage", s_pc_storage), ("naming_screen", s_naming_screen), ("mart", s_mart),
-<<<<<<< HEAD
-            ("battle_text_wait", s_battle_text_wait), ("egg_hatch", s_egg_hatch)]
-=======
-            ("battle_text_wait", s_battle_text_wait), ("run_state", s_run_state)]
->>>>>>> ffd7e61 (feat(exec): running is the player's choice; the walker is exact whatever the run state)
+            ("battle_text_wait", s_battle_text_wait), ("egg_hatch", s_egg_hatch), ("run_state", s_run_state)]
     plan = [(n, f) for n, f in plan if n in want]
     current = [""]
     if progress is not None:
