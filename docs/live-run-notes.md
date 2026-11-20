@@ -474,3 +474,33 @@ Nobody died. Healed and saved in the Rustboro Pokémon Center. Next: Mr. Briney 
 120. `[rough]` Learn-move packets show `upcoming.level_cap: null` while the cap is known (19).
 121. `[bug]` `check-log` now shows 4 gaps (was 1): the evolution event e001677 has no personality, so the cast lost
      Bowline (cast_out_of_step at e000131 and e001819). Follows from 115; the comic writer's cast is wrong until fixed.
+
+## Run tides-04, stretch 6 (Opus player, server on `live-fixes` 70ad874), 2026-11-21
+About 200 tool calls. Rival May beaten on Route 104; Briney's boat to Dewford; Letter delivered to Steven (TM47);
+caught Sandshrew "Dune" (Route 106) and Zubat "Squall" (Granite Cave), both to BOX1. Nobody died. Healed and saved in
+the Dewford Pokémon Center. Faults 113 to 121 stayed open by the user's choice (D-170: play on, log everything).
+
+122. `[bug]` `buy("Poké Ball", 6)` from the Rustboro Center: twice interrupted/map_changed at the Center's door with 0
+     steps, no progress on a repeat; inside the Mart on the entrance warp (3,7) it walked back out. Worked only after a
+     hand `walk_to(3,5)`.
+123. `[bug]` Briney's boat ride: `get_state` / `advance_dialog` report `prompt_open: true` with empty text and no prompt
+     on screen; `advance_dialog` returns choice_prompt, 0 steps.
+124. `[rough]` A PokéNav Match Call box (Dad's call: icon plus text) is not recognised by `advance_dialog`: about 9
+     single A presses with a `look` each (same family as 117).
+125. `[bug]` `find_encounter` on Route 106 and Dewford Town: no_encounter_tiles, each hint pointing at the other map.
+     Route 106's light sand patches do give encounters (a wild Sandshrew started there): the tile detection misses the
+     sand behaviour. Dewford Town's own encounter is unused and may be reachable the same way.
+126. `[bug]` `walk_to(55,14)` on Route 106 returned interrupted/trainer_ahead (Fisherman Elliot) while a wild battle
+     had started (mode battle, rules.species 27). Expected reason battle.
+127. `[bug, worst]` Ladder warp loop: arriving on Granite Cave 1F (24.7) at (5,10) from Steven's room (24.10) leaves the
+     player on the warp tile; every `walk_to` / `travel_to` / `heal_at_center` leg re-entered the warp. `heal_at_center`
+     and `travel_to` each burned 50 legs (leg_budget). One Right press by hand got out.
+128. `[bug]` 113 again on both catches (Dune, Squall): `nickname` menu_desync, two hand A presses each.
+129. `[rough]` Briney's cottage (17.0): `walk_to` took 7 to 11 steps for 1 to 3 tiles; object list stale (Briney shown
+     at (6,3), was at (6,6)), `interact` no_dialogue. Same family as 119.
+130. `[rough]` `area_info` puts Dewford, Route 106 and Granite Cave in segment 5 ("no path without Surf") with a
+     segment_conflict; they are reached by Briney's boat at 1 badge.
+131. `[rough]` `travel_to("Mr. Briney's Cottage")`: bad_target, suggests "marine cave" (same family as 108, 118).
+132. `[rough]` `battle_turn({"run": true})` right after a battle started from `travel_to` returns not_my_turn: one
+     extra advance each time.
+133. `[check]` `pc` shows boxed Pokémon at their capture HP (Dune 18/28, Bollard 7/22): confirm against the game.
