@@ -565,3 +565,16 @@ shipyard NPCs gave only generic lines. Devon Parts not delivered.
 159. `[bug]` `walk_to` to the museum door tiles walked 63, 31, 28 steps away and said unreachable; the blocker (a queue
      NPC) was not named.
 160. `[rough]` 108 again: `travel_to("Slateport City: Stern's Shipyard")` bad_target.
+
+## Run tides-04, stretch 9 (Opus player, 52 tool uses), 2026-11-21: museum puzzle, hint not found
+The player talked to every NPC it could see in the shipyard, the queue and nearby; nothing set flag 882. It saw ONE
+object on shipyard 1F (local id 2 at (10,7)) and no Dock. The controller then read the ROM: the only `setflag 882` is in
+Dock's script (0x082A12C4, text "Hi, I'm DOCK ... Are they DEVON GOODS?"), and the shipyard 1F object list has four
+objects: Dock local id 1 at (5,5) with no hide flag, id 2 at (10,7), id 3 at (18,8), id 4 at (12,11) (flag 869).
+
+161. `[bug, cost a whole stretch]` `get_state(detail=True)` on shipyard 1F listed one object of four; Dock at (5,5)
+     (no hide flag) was not listed, so the player concluded he does not exist. To confirm live.
+162. `[gap]` A closed story gate names only the flag ("flag_clear:882"); the ROM knows which script sets it and which
+     object runs that script. `travel_to` could name it ("set by the NPC at 9.0 (5,5)").
+163. `[bug]` 119 again: `interact("right")` toward a wandering NPC returned no_dialogue and walked one tile, twice.
+164. `[rough]` An object behind a fence (shipyard 2F (10,7)) carries no mark that no tile beside it is walkable.
