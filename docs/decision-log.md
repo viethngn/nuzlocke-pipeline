@@ -2008,3 +2008,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the user's choice; the faults are noted and none blocks play.
 - **Cost if wrong / revisit when:** a growing move can deal more than the preview shows (item 114); each evolution adds log gaps and puts the cast out of step (115, 121) until fixed.
 - **Refs:** docs/live-run-notes.md (stretch 5)
+
+### D-171 · 2026-11-21 · The player agent takes every gameplay decision; the user is asked only on puzzles
+- **By:** user ("Let the player agent take decision. Only need me on the puzzle stuffs")
+- **Scope:** general
+- **Decision:** the player agent decides all play itself, a boss battle with no safe line included (tides-04, Brawly, turn 5: Heracross +1/+1 with a one-hit KO on every party member). The controller does not pause a run for such decisions. `ask_user` is for puzzles (how to get on where the tools cannot work it out); the rules stay as they are (no save reload, no cheats). q002 was answered with the user's words.
+- **Why:** the user's choice; it matches the standing principle that the tool informs and the player decides.
+- **Cost if wrong / revisit when:** deaths, or a wipe that ends a run, happen without the user being asked first.
+- **Refs:** docs/live-run-notes.md (stretch 7)
