@@ -647,3 +647,29 @@ Dune (Sandslash) beat all four of Wattson's with Magnitude. Healed and saved in 
 195. `[rough]` `walk_to` to one adjacent tile reports 2 to 4 steps (turns counted as steps).
 196. `[note]` The controller's resume note guessed the wrong screen (a nickname screen; it was a move-learn prompt):
      a resume message should tell the player to look, not say where it is.
+
+## Run tides-04, stretch 12 (Opus player), 2026-11-22
+HM06 Rock Smash got and used on Route 111 (through `interact`); caught Bonsly "Breakwater" (Route 112), Growlithe
+"Lantern" (Fiery Path), Spinda "Eddy" (Route 113), all to the PC; Squall evolved to Golbat, Sandpiper to Ninjask; four
+trainers beaten. No deaths. Healed and saved in Fallarbor's Pokémon Center. 3 badges, cap 29. Route 111's own
+encounter (desert) waits for the Go-Goggles.
+
+197. `[bug]` `travel_to` / `walk_to` do not know the Route 111 sandstorm: routes into "The sandstorm is vicious" at
+     (0,28) and three times at (16,40) (repeated_stop). A trainer's sight line (Wilton at (9,27)) is treated as a
+     wall, so the planner chose the desert instead of naming the trainer in the way. `travel_to("Lavaridge Town")`:
+     no_path "even with every gate open".
+198. `[bug]` `party_order` failed twice on the first try: menu_desync "open the slot's submenu: pressed A 1x and the
+     expected state never showed" (sMenu ids [0,35,1,2,8,32,7]); the same swap with slots in the other order worked once.
+199. `[bug]` 113 again, three times (Breakwater, Lantern, Eddy).
+200. `[bug]` `nickname("Beacon Fire")`: unsupported_character, "the keyboard has no [' ']", while the printed grid
+     shows spaces.
+201. `[bug]` 125 again: `find_encounter` sees neither the desert sand nor Route 113's ash grass.
+202. `[gap, risk]` Nature Power: "works: unknown", no damage, no unsafe mark on switch-ins, though it can be a 4x STAB hit.
+203. `[bug]` At -2 Sp. Atk Bowline's Water Gun still showed 22.8 to 34.2%, the same as at -1 (real about 23%): a
+     stat stage not applied to OUR damage (overstated). Check the same on the foe's side.
+204. `[gap]` Choice lock / Gorilla Tactics (Mankey): nothing shown before the lock was inferred.
+205. `[bug]` 115 again twice (Squall, Sandpiper): packet null, money text glued to the name, learn packets null.
+206. `[bug]` 124 again (Wally's Match Call): stale prompt_open, four hand A presses.
+207. `[bug]` `pc_deposit` in Fallarbor's Center: unreachable "no walkable way to (10,2): walls, water or one-way
+     ledges"; an NPC stands on the PC-front tile. Misleading hint, and the PC could not be used.
+208. `[bug]` `get_state` read mode "battle" (enemy [] once, a bad_checksum party slot once) for a moment after catches.
