@@ -633,3 +633,17 @@ reach for now.
 189. `[bug]` 154 again: `grind` left the order changed (it named the fix).
 190. `[bug]` 161 again: `get_state(detail=True)` listed 3 of the gym's visible trainers.
 191. `[rough]` `advance_dialog` after Wally's battle stopped on step_budget mid-scene.
+
+### Stretch 11, second part: Wattson beaten, 3 badges, cap 29, no deaths
+The gym was passed by single-tile hops (controller's guidance; q004 never answered by the user): (3,9) switch, round to
+(8,9) switch, then `walk_to(5,3)`. Switches at (4,12), (3,9), (8,9) and one near (0,15); each sets a configuration.
+Dune (Sandslash) beat all four of Wattson's with Magnitude. Healed and saved in Mauville's Center. Exp. Share still off.
+
+192. `[bug]` 188 detail: with "Delete a move to make room for Crush Claw?" (Yes/No) on screen, `learn_move(1)` says
+     not_my_turn ("the field's question is not open") until one hand A opens the forget screen.
+193. `[bug]` 179 again: `heal_at_center` no_path from Wattson's tile after the badge; `walk_to(4,19)` worked.
+194. `[bug]` 144 again: the hit log shows the net HP change when a Sitrus Berry heals in the same turn (Magnitude 5:
+     24 damage, logged 6).
+195. `[rough]` `walk_to` to one adjacent tile reports 2 to 4 steps (turns counted as steps).
+196. `[note]` The controller's resume note guessed the wrong screen (a nickname screen; it was a move-learn prompt):
+     a resume message should tell the player to look, not say where it is.
