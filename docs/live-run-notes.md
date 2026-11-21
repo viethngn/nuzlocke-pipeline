@@ -536,3 +536,32 @@ types before entering; the numbers exist only inside the battle. Waiting for the
 147. `[check]` Controller's read of the open battle: Bullet Seed on Harpoon (33/50) shows min 24%, max 80% and
      "approx. 95.7% chance to OHKO"; a KO needs 66%, so only 5 hits can do it. The KO chance looks overstated.
 148. `[rough]` Two gym trainers (Lilith, Brenden) with overlapping sight were skipped: two-trainer battles unsupported.
+
+## Run tides-04, stretch 8 (Opus player, server on `live-fixes` 70ad874), 2026-11-21
+About 180 tool calls. The user's ruling (D-171): the player decides. **Brawly beaten, 2 badges, cap 24, but four died**
+in the Heracross fight: Harpoon (crit Knock Off), Whirlpool (Hypnosis missed, Knock Off), Buoybell (Knock Off before
+acting), Barnacle (crit Arm Thrust, after its Stun Spore and Leech Seed turned the fight). Driftwood (Sand Attack,
+Headbutt) and Bowline finished it. All four buried (BOX14). Box Pokémon raised in Granite Cave; party now Bowline 23,
+Driftwood 19, Sandpiper 15, Squall 15, Dune 16, Bollard 16. Boat to Slateport, healed and saved. **Stopped on a
+puzzle (`ask_user` q003):** Aqua grunts queue at the Oceanic Museum door (story flag 882, object at 0.1 (28,28)); the
+shipyard NPCs gave only generic lines. Devon Parts not delivered.
+
+149. `[rough]` `user_answer` for q002 (a battle ruling) wrote its wiki line to the Dewford Town area page as a puzzle.
+150. `[bug]` 147 confirmed: multi-hit KO chance overstated. Arm Thrust on Barnacle at +2: "guaranteed OHKO" with a
+     minimum of 56.6%; real 3 hits, 45 damage, Barnacle left at 8/53. Overstating is the safe side, but it made a
+     survivable switch look impossible.
+151. `[bug]` Sitrus Berry not in `end_of_turn`: foe at 29/65 predicted 21 at turn end; the berry fired next turn before
+     its move (to 42). The hit event on Driftwood's Headbutt has `hp_before` 7 / `hp_after` 8, damage null.
+152. `[gap]` Trainer items are not foreseen: Brawly's two Super Potions came after "guaranteed OHKO" rows.
+153. `[bug]` `assumed_moves` picks 0-PP moves; `battle_turn {"move": 2}` then fails illegal_action (0 PP).
+154. `[bug]` `grind` drained Bowline's PP (never stops for no PP), asked for `party_order(0,1)` after a stop inside a
+     battle, then reported `restored: true` against the changed order: the original lead was never put back.
+155. `[rough]` `heal_at_center` / `travel_to` interrupted 5 times by wild battles on used areas (advance plus a move each).
+156. `[bug]` `interact("up")` below the Dewford Center door pressed Up and walked through the warp.
+157. `[bug]` 123 again on the boat to Slateport: `choose(1)` interrupted/choice_prompt mid-cutscene, stale
+     `prompt_open`, once `mode: menu, menu: start` while the boat sailed; the stale prompt then blocked
+     `advance_dialog` on Roxanne's Match Call (8 hand A presses).
+158. `[bug]` 127 again: `travel_to 9.1` from the shipyard door warp (2,14) looped 50 legs, each "done/reached".
+159. `[bug]` `walk_to` to the museum door tiles walked 63, 31, 28 steps away and said unreachable; the blocker (a queue
+     NPC) was not named.
+160. `[rough]` 108 again: `travel_to("Slateport City: Stern's Shipyard")` bad_target.
