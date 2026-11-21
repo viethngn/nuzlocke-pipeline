@@ -578,3 +578,29 @@ objects: Dock local id 1 at (5,5) with no hide flag, id 2 at (10,7), id 3 at (18
      object runs that script. `travel_to` could name it ("set by the NPC at 9.0 (5,5)").
 163. `[bug]` 119 again: `interact("right")` toward a wandering NPC returned no_dialogue and walked one tile, twice.
 164. `[rough]` An object behind a fence (shipyard 2F (10,7)) carries no mark that no tile beside it is walkable.
+
+## Run tides-04, stretch 10 (Opus player, about 120 tool calls), 2026-11-21
+Dock was at shipyard 1F (5,5) as the ROM said; talking to him opened the museum. Two Aqua grunts beaten, Devon Parts
+delivered. Route 110: caught Ekans "Hawser" (to BOX1), rival May and five trainers beaten, Driftwood evolved to Linoone.
+No deaths. Healed and saved in Mauville's Pokémon Center. Party: Bowline 24 (at the cap, Exp. Share on), Driftwood 21,
+Dune 19, Bollard 19, Squall 18, Sandpiper 17. q003 was solved by the controller from the ROM, not answered by the user.
+
+165. `[bug]` 161 confirmed live: `get_state(detail=True)` on 9.0 lists only object id 2 and the follower; Dock (id 1 at
+     (5,5)) is on screen (`look`) and talks (`interact`). `walk_to(5,6)` there says not walkable.
+166. `[bug]` `catch("Poké Ball")`: the ball was thrown and broke free, result interrupted/unknown_screen with mode
+     "bag" (the Balls pocket still open). A second `catch` worked.
+167. `[check]` Catch odds 33.7% at full HP, 78.5% at half HP for the same ball: the jump looks too large.
+168. `[bug]` 113 again (Hawser).
+169. `[gap, risk]` `battle_preview` gave no warning of Rough Skin (Carvanha) on contact moves; the hit's HP was logged
+     unknown. Damage to OUR Pokémon that the preview did not show.
+170. `[gap]` Held Oran Berries (Plusle, Minun) not warned (same family as 151).
+171. `[gap]` Magnitude always "damage unknown", no range across its power roll.
+172. `[bug]` 150 again: Pin Missile "guaranteed OHKO" with minPct 53.8%.
+173. `[bug]` After a trainer's last Pokémon fainted, `battle_turn` returned prompt_kind yes_no on plain text ("Have you
+     no compassion or pity?"); `advance_dialog` then said "battle started".
+174. `[bug]` 115 again: Driftwood's evolution packet null, money line read as a name; the next learn prompt too.
+175. `[rough]` two_trainers stop for Isabel/Kaleb and Edward/Alyssa: each was an ordinary single battle when talked to.
+176. `[rough]` `heal_at_center` from Route 110 chose Slateport (116 steps); the way back cost 5 forced wild battles.
+177. `[bug]` `walk_to(6,39)` on Route 110: 22 steps to (5,38), then "unreachable" (see 159).
+178. `[gap]` 162 again: `travel_to` Mauville no_path on flag_clear:837 at (9,80); walking there fired the Birch scene
+     that sets it. The hint could say a scene at that tile opens it.
