@@ -604,3 +604,32 @@ Dune 19, Bollard 19, Squall 18, Sandpiper 17. q003 was solved by the controller 
 177. `[bug]` `walk_to(6,39)` on Route 110: 22 steps to (5,38), then "unreachable" (see 159).
 178. `[gap]` 162 again: `travel_to` Mauville no_path on flag_clear:837 at (9,80); walking there fired the Birch scene
      that sets it. The hint could say a scene at that tile opens it.
+
+## Run tides-04, stretch 11 (Opus player; cut once by the usage limit, resumed), 2026-11-22
+Caught Volbeat "Beacon" (Route 117, to the PC); Dune evolved to Sandslash (22); Wally, Breeder Isaac and three gym
+trainers beaten; Exp. Share off (Bowline at the cap). No deaths. **Stopped on the Mauville Gym barrier puzzle
+(`ask_user` q004)**, standing in the gym (10.0) at (7,12), saved. Wattson not fought. Routes 111 and 118: grass out of
+reach for now.
+
+179. `[bug, blocks the gym]` `walk_to` in the Mauville Gym does not treat floor-switch tiles as special: the route to
+     (8,9) steps on the switch at (4,12), flips the barriers and ends stuck at (7,12), three times; often 13 to 26
+     steps of wandering, then unreachable. `heal_at_center` inside: no_path "even with every gate open" (the world
+     graph does not know the barriers).
+180. `[bug]` `find_encounter` contradicts itself: Route 111 no_encounter_tiles, then from Route 118 "Route 111 has land
+     encounters 35 steps away".
+181. `[bug]` `find_encounter` / `grind` on Route 117 from (47,5) keep choosing the fenced day-care grass at (52,1):
+     unreachable. Worked after a hand walk to (31,14).
+182. `[bug]` 127 again: `pc_deposit(Bowline)` failed twice with map_changed, 0 steps, from the Center's door warp.
+183. `[bug]` 150 again, and worse: Fury Swipes "guaranteed OHKO" on a 22/35 Whismur (did 21; its min 34%); Double Kick
+     shown 228 to 271% on Poochyena, hit once for 16.
+184. `[bug]` `battle_turn` with Rollout returned failed/timeout though it played the whole lock, knocked out both foes
+     and reached the battle's end.
+185. `[bug]` 113 again (Beacon), 4 extra calls.
+186. `[gap]` `boss_info("Wally")`: unknown boss; rival battles are not in the boss data.
+187. `[gap]` 178 again: gym closed by flag_clear:804 until Wally and his uncle were talked to.
+188. `[bug]` Evolution, then "Delete a move to make room for Crush Claw?": packet null; `learn_move(1)` refused
+     not_my_turn with the prompt on screen; after a hand A it worked but stopped on unexpected_text; `advance_dialog`
+     script_lock; 4 hand A presses.
+189. `[bug]` 154 again: `grind` left the order changed (it named the fix).
+190. `[bug]` 161 again: `get_state(detail=True)` listed 3 of the gym's visible trainers.
+191. `[rough]` `advance_dialog` after Wally's battle stopped on step_budget mid-scene.
