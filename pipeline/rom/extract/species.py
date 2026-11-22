@@ -42,11 +42,15 @@ def decode_species(ctx) -> dict:
     for i, s in named.items():
         types = [TYPE_NAMES.get(x, f"type{x}") for x in dict.fromkeys(s.types)]
         abilities = [t.ability(a).name for a in dict.fromkeys(s.abilities) if a]
+        # abilities[2] is the hidden slot (+0x1C): a trainer mon with no set ability never has it.
+        # null when it is empty or repeats slot 0/1, so readers may drop `hidden_ability` from `abilities`.
+        hid = s.abilities[2] if len(s.abilities) > 2 and s.abilities[2] not in s.abilities[:2] else 0
         out[str(i)] = {
             "name": s.name,
             "types": types,
             "base": {k: s.base[k] for k in ("hp", "atk", "def", "spa", "spd", "spe")},
             "abilities": abilities,
+            "hidden_ability": t.ability(hid).name or None if hid else None,
             "catch_rate": s.catch_rate,
             "growth_rate": growth_rate(ctx, i),
             "exp_yield": exp_yield(ctx, i),
