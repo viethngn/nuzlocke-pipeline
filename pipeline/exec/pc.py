@@ -377,14 +377,26 @@ class PcMixin:
             t = self.travel_to("pokemon_center", confirm=confirm)
             steps += t.get("steps", 0)
             if t["status"] != "done":
-                return res(t["status"], t["reason"], self._state(), t.get("hint") if t["reason"] != "trainer_ahead" else
-                           f"{t.get('hint')}. The PC tools take no fight_trainers or detour_limit: walk there first "
-                           'with travel_to("pokemon_center", fight_trainers=True) (or travel_to("pokemon_center", '
-                           "detour_limit=None) to walk around), then call the tool again", legs=t.get("legs"),
-                           **{k: t[k] for k in ("trainers", "grass") if t.get(k)},
+                now = self._state()
+                kw = {k: t[k] for k in ("trainers", "grass", "blocked", "repeated_stop") if t.get(k)}
+                if steps:       # the walk stopped part-way: the player is no longer where the call began
+                    kw["moved"] = {"from": {"map": key, "at": [s.x, s.y]}, "steps": steps,
+                                   "to": {"map": f"{now.map_group}.{now.map_num}", "at": [now.x, now.y]}}
+                # a block or a failed plan is met again by the same call: the travel replans the same way
+                stuck = t["status"] == "failed" or t["reason"] == "blocked"
+                hint = t.get("hint")
+                if t["reason"] == "trainer_ahead":
+                    hint = (f"{t.get('hint')}. The PC tools take no fight_trainers or detour_limit: walk there first "
+                            'with travel_to("pokemon_center", fight_trainers=True) (or travel_to("pokemon_center", '
+                            "detour_limit=None) to walk around), then call the tool again")
+                elif stuck:
+                    hint = (f"{hint or t['reason']}. Calling the tool again meets the same stop until the way is clear; "
+                            "or walk to another Center with travel_to first, then call the tool again")
+                return res(t["status"], t["reason"], now, hint, legs=t.get("legs"), steps=steps, **kw,
                            resume="walk there with travel_to first (see hint), then call the tool again"
                            if t["reason"] == "trainer_ahead" else "call the tool again with confirm=True to go ahead"
-                           if t["reason"] == "encounter_at_risk" else "call the tool again to continue")
+                           if t["reason"] == "encounter_at_risk" else "the same call meets the same stop until the "
+                           "way is clear (see hint)" if stuck else "call the tool again to continue")
             s = self._state()
             key = f"{s.map_group}.{s.map_num}"
             if key not in pcs:
@@ -399,7 +411,7 @@ class PcMixin:
             # the PC tools take no detour_limit: inside a Center a way around is never long enough to ask about
             w = self.walk_to(*stand, confirm=True, detour_limit=None)
             if w["status"] != "done":
-                return res(w["status"], w["reason"], self._state(), w.get("hint"))
+                return res(w["status"], w["reason"], self._state(), w.get("hint"), steps=steps + w.get("steps", 0))
         r = self.interact(face)
         st = self._state()
         text = " ".join(x for x in (r.get("hint"), st.text) if x)
