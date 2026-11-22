@@ -1608,6 +1608,18 @@ def test_preview_run_odds_in_wild_battles_only():
     assert battle_preview(unread, T, FakeCalc())["run"] == {"unknown": "battle type unread"}
     locked = BattleState(False, me, foe, fld(fairy_lock=True))     # memory (the actor's read) holds it
     assert battle_preview(locked, T, FakeCalc())["run"]["blocked"] == "you are trapped by Fairy Lock"
+    from pipeline.battle.conditions import ConditionsTracker
+    from pipeline.battle.field import FieldTracker
+    from pipeline.battle.preview import wild_run
+    ct = ConditionsTracker(FieldTracker())
+    ct.feed("No one will be able to run away during the next turn!")
+    assert "fairy_lock" in ct.fld                                   # the text says Fairy Lock
+    text_says = BattleState(False, me, foe, fld(), conditions=ct.export())
+    assert wild_run(text_says, R9, 0)["blocked"] == "you are trapped by Fairy Lock"
+    for mem, want in ((False, 64 / 256), (None, None)):            # memory wins; unread is unknown, not a chance
+        st = BattleState(False, me, foe, fld(fairy_lock=mem), conditions=ct.export())
+        r = wild_run(st, R9, 0)
+        assert r["chance"] == want and (mem is not None or "Fairy Lock" in r["unknown"])
 
 
 # -- the foe trainer's bag items (task 8) ------------------------------------------------------

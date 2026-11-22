@@ -182,6 +182,32 @@ def test_run_tries_count_only_runs_that_played_a_turn():
     assert a._run_tries == 0
 
 
+def test_a_refused_run_does_not_end_the_turn_and_no_page_makes_tries_unknown():
+    a = _run_actor(["Can't escape!"])
+    a.battle_turn({"run": True})
+    assert a.conditions.turn == 1                        # no turn played: weather, screens, the count stay
+    a = _run_actor(["Can't escape!", "Wild Wurmple used Tackle!"])
+    a.battle_turn({"run": True})
+    assert a.conditions.turn == 2
+    a._run_try(actor_mod.Call(goal={"run": True}), {"status": "done", "reason": "turn"})   # every page missed
+    assert a._run_tries is None
+
+
+def test_battle_state_reads_memory_traps_and_the_first_battle_flag(monkeypatch):
+    from pipeline.rom.profile import Symbol
+    from tests.helpers.fake_battle import FLAGS
+    seen = []
+    monkeypatch.setattr(actor_mod, "battle_preview", lambda st, tb, calc, **kw: seen.append(st) or {})
+    f, a = mk(simple_turn())
+    a.calc = NS()
+    a.profile.symbols["gStatuses3"] = Symbol(0x100, 16, ["t"])
+    read = a.client.read
+    a.client.read = lambda addr, n: ((1 << 10).to_bytes(4, "little") if addr == 0x100 else
+                                     (1 << 4).to_bytes(4, "little") if addr == FLAGS else read(addr, n))
+    a.preview()
+    assert seen[-1].player.volatile["ingrain"] is True and seen[-1].field["first_battle"] is True
+
+
 def test_run_tries_unknown_at_a_restart():
     f, a = mk(simple_turn(), vals={"act": 3})            # an open battle at a restart, no log
     a.log_battle = lambda: None

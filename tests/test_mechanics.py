@@ -481,3 +481,9 @@ def test_run_odds_engine_order_traps_and_ties():
     unread = run_odds(mon(**slow, ability="Blaze", ingrain=None), fast, 0, r9, {"fairy_lock": None})
     assert unread["chance"] is None and "Ingrain or Fairy Lock" in unread["unknown"]
     assert run_odds(mon(spe=80, ability="Blaze"), fast, 0, r9)["chance"] == 1.0      # equal Speed: sure
+
+
+def test_run_odds_first_battle_blocks_before_smoke_ball():
+    r = run_odds(mon(spe=200, item="Smoke Ball"), mon(spe=80, ability="Keen Eye"), 0, GEN_RULES[9],
+                 {"first_battle": True})
+    assert r["blocked"] == "the game's first battle: no running" and r["chance"] == 0.0

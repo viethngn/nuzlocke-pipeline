@@ -475,7 +475,7 @@ _TRAPS = {"cant_escape": "Mean Look or a move like it", "wrapped": "a binding mo
 def run_odds(me, foe, tries: int | None, rules: dict, field: dict | None = None) -> dict:
     """The chance that RUN works now in a wild single battle, in the engine's order (expansion 1.9.3
     src/battle_main.c IsRunningFromBattleImpossible, src/battle_util.c TryRunFromBattle, IsAbilityPreventingEscape,
-    CanBattlerEscape): sure for a Smoke Ball, a Ghost (rules) or Run Away, whatever traps it; then blocked by the
+    CanBattlerEscape): blocked in the game's first battle (`field["first_battle"]`); sure for a Smoke Ball, a Ghost (rules) or Run Away, whatever traps it; then blocked by the
     foe's Shadow Tag, its Arena Trap on a grounded runner, its Magnet Pull on a Steel runner, or a trap on us
     (`me.volatile`: Mean Look, binding, Ingrain, Sky Drop; Fairy Lock in `field`; a Shed Shell frees from those; a
     trap whose value is None is unread: unknown); else odds = (our Speed x 128 / foe Speed + 30 x tries) mod 256 (a
@@ -487,6 +487,8 @@ def run_odds(me, foe, tries: int | None, rules: dict, field: dict | None = None)
 
     def unknown(why: str) -> dict:
         return {**out, "chance": None, "next_chance": None, "unknown": why}
+    if fld.get("first_battle"):      # BATTLE_TYPE_FIRST_BATTLE: checked before anything else
+        return {**out, "chance": 0.0, "next_chance": 0.0, "blocked": "the game's first battle: no running"}
     if _item(me) == "smokeball":
         return {**out, "chance": 1.0, "next_chance": 1.0, "sure": "Smoke Ball"}
     if "Ghost" in (me.types or []) and rules.get("ghost_escapes"):
