@@ -120,6 +120,32 @@ def test_boss_info(ex):
     assert "error" in bad and bad["did_you_mean"]
 
 
+def test_boss_info_shows_bag_ivs_possible_abilities_and_tile(tmp_path):
+    import json
+    ivs = {"hp": 31, "atk": 31, "def": 31, "spe": 31, "spa": 31, "spd": 31}
+    mon = {"species": 327, "species_name": "Spinda", "level": 20, "move_names": ["Tackle"], "item_name": None,
+           "ability_name": None, "ivs": ivs}
+    files = {
+        "species": {"327": {"name": "Spinda", "abilities": ["Own Tempo", "Tangled Feet", "Contrary"]}},
+        "trainers": [{"id": 270, "name": "Winona", "items": [{"item": 21, "item_name": "Hyper Potion"},
+                                                              {"item": 21, "item_name": "Hyper Potion"}]}],
+        "bosses": {"bosses": [{"id": "winona-270", "trainer": 270, "name": "Winona", "maps": ["12.1"],
+                               "team": [mon, {**mon, "ability_name": "Contrary"}]}], "segments": []},
+        "script_events": [{"type": "trainer_battle", "map": "12.1", "map_name": "Fortree City", "x": 15, "y": 2,
+                           "trainer": 270}, {"type": "trainer_battle", "map": "12.1", "x": 15, "y": 2, "trainer": 270}],
+    }
+    for k, v in files.items():
+        (tmp_path / f"{k}.json").write_text(json.dumps(v))
+    v = L.boss_info(L.Extracted(tmp_path), name_or_id="winona-270")
+    assert v["items"] == ["Hyper Potion", "Hyper Potion"]
+    spinda, known = v["team"]
+    assert spinda["ability_one_of"] == ["Own Tempo", "Tangled Feet", "Contrary"] and "ability" not in spinda
+    assert known["ability"] == "Contrary" and "ability_one_of" not in known and spinda["ivs"] == ivs
+    assert v["at"]["x"] == 15 and v["at"]["y"] == 2 and v["at"]["map"] == "12.1" and v["at"]["map_name"]
+    (tmp_path / "script_events.json").write_text("[]")      # no event: the tile is unknown, never guessed
+    assert L.boss_info(L.Extracted(tmp_path), name_or_id="winona-270")["at"] == "unknown"
+
+
 def test_boss_info_rival_keeps_the_runs_starter_variant(ex):
     # tides-04: starter Mudkip, the Route 103 rival had Treecko Lv5 (trainer 529, tagged variant starter Mudkip)
     led = RunLedger.from_events([{"type": "gift", "data": {"species": sid(ex, "Mudkip"), "personality": 1,
