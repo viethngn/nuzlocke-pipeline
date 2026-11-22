@@ -60,7 +60,7 @@ class Sim(GrindMixin):
     def _state(self):
         # fresh objects on every read, as the real state reader builds them: identity (`is`) never matches across reads
         return NS(mode="battle" if self.enemy else "overworld", party=deepcopy(self.party), enemy_party=[self.enemy] if self.enemy else None,
-                  summary=lambda: {"mode": "battle" if self.enemy else "overworld"})
+                  battle_format=getattr(self, "fmt", None), summary=lambda: {"mode": "battle" if self.enemy else "overworld"})
 
     MOVES = {10: "Scratch", 52: "Ember", 45: "Growl"}
     CATEGORY = {10: 0, 52: 1, 45: 2}
@@ -235,6 +235,14 @@ def test_a_shiny_foe_is_handed_back_before_any_move():
     g.shiny = True
     r = g.grind(move=2, cap=15)
     assert (r["status"], r["reason"]) == ("interrupted", "shiny") and "preview" in r and g.actions() == [{"advance": True}]
+
+
+def test_a_wild_double_battle_is_named_and_handed_back_before_any_move():
+    g = Sim([mon(1)])
+    g.fmt = "double"
+    r = g.grind(move=2, cap=15)
+    assert (r["status"], r["reason"]) == ("interrupted", "double_battle") and "double" in r["hint"]
+    assert "preview" in r and g.actions() == [{"advance": True}]
 
 
 def test_a_foe_immune_to_the_move_hands_back():
