@@ -1810,6 +1810,19 @@ def test_faint_with_no_hit_invents_no_opponent(env):
     assert c["self"] is True and c["move"] == "Memento" and "opponent" not in c and c["unknown"] == []
 
 
+def test_death_cause_of_a_confusion_self_hit_is_self_inflicted(env):
+    """Confused, hurt itself, fainted: the hit's attacker is the Pokémon itself, never an ally or a foe."""
+    eng, s = make_engine(env), Sink()
+    party, enemy = _start(eng, s)
+    hit = {"side": "you", "attacker": "Leaf", "move": None, "target": "Leaf", "source": "confusion", "unknown": []}
+    eng.after("battle_turn", {}, {}, st("battle", party=party, enemy=enemy),
+              st("battle", party=[mon(1, 1, hp=0), mon(2, 10)], enemy=enemy),
+              [_faint(1, hit=hit, attacker={"personality": 1, "species": "Leaf", "species_id": 1})], s)
+    c = s.of("death")[0][1]["cause"]
+    assert c["self"] is True and c["self_kind"] == "confusion" and "attacker" not in c and "opponent" not in c
+    assert c["unknown"] == []
+
+
 def test_old_death_cause_shape_still_reads(env):
     from pipeline.run.cast import build_cast
     eng = make_engine(env)

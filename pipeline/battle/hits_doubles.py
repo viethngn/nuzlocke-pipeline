@@ -141,6 +141,9 @@ class FieldHitTracker(HitTracker):
         side = side_of(name, snap)
         live = {p: m for p, m in snap.items() if m and m.get("personality") not in self._fainted}
         pos = position_of(name, live, side, fainted=True)
+        if self._unnamed_confusion(self._open) and pos:
+            self._name_confusion(self._open["hit"], name, side)
+            self._open["fixed"] = pos
         if self._open is not None:
             self._open["after"] = snap
             self._close()

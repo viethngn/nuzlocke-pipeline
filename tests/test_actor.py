@@ -1138,6 +1138,7 @@ def test_advance_on_the_battle_bag_with_no_text_paged_gets_no_b(kw):
     f, a = mk(bag_turn(), start="bag", known=("over", "battle", "bag"), bag=True, **kw)
     r = a.battle_turn({"advance": True})
     assert (r["status"], r["reason"]) == ("interrupted", "unknown_screen") and f.presses == [], r
+    assert r["hint"] == "the battle bag is open; a move, item or run action closes it with B; advance does not", r
 
 
 def test_preview_bench_skips_a_member_dead_by_the_rules(monkeypatch):

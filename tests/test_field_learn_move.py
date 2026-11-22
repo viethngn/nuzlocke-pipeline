@@ -296,3 +296,19 @@ def test_a_stale_tm_never_turns_a_later_learn_into_tm_taught():
     r = ex.field_learn_move(2)
     assert r["status"] == "done" and r["new_events"][0]["type"] == "move_learned", r
     assert "item_event" not in r and "qty" not in r and ex._tm_pending is None
+
+
+def test_a_tm_learn_that_failed_leaves_no_tm_for_a_later_forget_screen():
+    """The TM's question was seen, then a MenuError closed the menus: a later learn on the forget screen (reached
+    another way) is a move_learned, with no item_used of the TM."""
+    ex = Ex([])
+    ex._items_cache[600]["pocket"] = "TM/HM"
+    ex._read_bag = lambda: {"TM/HM": [{"id": 600, "qty": 1}]}
+    ex._tm_pending = {"item": "Tm19", "item_id": 600, "qty_before": 1, "move": "Y"}
+    ex._menus_cache = d = PagedDrv(ex)
+    d.sel_cursor = lambda: 1                    # the YES/NO cursor is not on YES
+    r = ex.field_learn_move(2)
+    assert (r["status"], r["reason"]) == ("interrupted", "menu_desync") and ex._tm_pending is None, r
+    ex._menus_cache = Drv(ex, ["1, 2 and... poof!", "forgot x.", "learned y!"])
+    r = ex.field_learn_move(0)
+    assert r["new_events"][0]["type"] == "move_learned" and "item_event" not in r and "qty" not in r, r

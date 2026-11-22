@@ -640,8 +640,11 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
 
     def _advance(self, call: Call, scr: Screen) -> dict:
         """A through battle text (intro, "appeared!") up to the next decision; never B."""
-        if scr.mode == "bag":
-            return self._drive(call)        # no text paged yet: the bag gate (_on_other) stops on unknown_screen
+        if scr.mode == "bag":               # no text paged yet: nothing is pressed on a bag
+            hint = ("the battle bag is open; a move, item or run action closes it with B; advance does not"
+                    if self._battle_bag() else None)
+            return self._res(call, "interrupted", "unknown_screen", self._basic(None, scr), hint,
+                             observed_callback2=scr.cb2, screen=scr.mode, text=scr.all_text.strip())
         if scr.mode != "battle" or scr.phase not in ("action_menu", "busy", "printing", "prompt"):
             return self._res(call, "failed", "not_my_turn", self._basic(None, scr),
                              f"advance needs battle text or the action menu (screen: {scr.mode}/{scr.phase})")
