@@ -8,6 +8,10 @@ from pipeline.rom.tables import CATEGORIES, TYPE_NAMES
 
 _FASTER = {"you first": "you", "tie": "tie", "foe first": "foe"}
 _WORST_FIRST = ("you", "tie", "foe")       # faster: the worst for us is the last
+# an unknown foe nature: one run raising each stat that makes a number worse for us (its Attack, Sp. Atk and Speed
+# raise its hits and order, its Defense and Sp. Def lower ours); each lowers Attack or Sp. Atk, whose loss another
+# run covers
+_WORST_NATURES = ("Adamant", "Modest", "Jolly", "Impish", "Careful")
 # a foe row's keys kept in foe_best: the unmodelled-ability bound and `bound` survive as the preview shows them
 _FOE_KEYS = ("move", "maxPct", "critMaxPct", "ko", "bound", "could_be_up_to", "crit_could_be_up_to",
              "ability_unmodelled")
@@ -21,12 +25,12 @@ def _species_ids(tables) -> dict[str, list[int]]:
     return ids
 
 
-def _foe(t: dict, sid: int, ability: str, tables) -> tuple[BattleMon, list[str]]:
-    """(the boss foe at full HP: its IVs (31 when unread: the foe's safe side), EVs 0, neutral nature, no stages;
+def _foe(t: dict, sid: int, ability: str, nature: str, tables) -> tuple[BattleMon, list[str]]:
+    """(the boss foe at full HP: its IVs (31 when unread: the foe's safe side), EVs 0, `nature`, no stages;
     its move names the tables do not know)."""
     sp = tables.species(sid)
     ivs = t.get("ivs") or {k: 31 for k in ("hp", "atk", "def", "spe", "spa", "spd")}
-    st = calc_stats(sp.base, t["level"], ivs, {}, "Hardy")
+    st = calc_stats(sp.base, t["level"], ivs, {}, nature)
     moves, unread = [], []
     for name in t.get("moves") or []:
         mid = tables.move_id(name)
@@ -40,13 +44,13 @@ def _foe(t: dict, sid: int, ability: str, tables) -> tuple[BattleMon, list[str]]
                     status={"name": None, "sleep_turns": 0, "toxic_counter": 0},
                     types=[TYPE_NAMES[x] for x in dict.fromkeys(sp.types) if x in TYPE_NAMES and x != 10],
                     ability=ability, stats={k: v for k, v in st.items() if k != "hp"},
-                    boosts={k: 0 for k in BOOST_KEYS}, moves=moves, item=t.get("item"), nature="Hardy", ivs=ivs)
+                    boosts={k: 0 for k in BOOST_KEYS}, moves=moves, item=t.get("item"), nature=nature, ivs=ivs)
     return mon, unread
 
 
 def _vs(previews: list[dict], name: str, unread: list[str], moves_known: bool) -> dict:
-    """One member's numbers, the worst over the foe's possible abilities (one preview each): the foe's highest hit,
-    our lowest."""
+    """One member's numbers, the worst over the foe's possible abilities and natures (one preview each): the foe's
+    highest hit, our lowest."""
     foe_rows = [r for p in previews for r in p["theirs"] if "blocked" not in r and not r.get("status")]
     known = [r for r in foe_rows if "maxPct" in r and "error" not in r]
     # unknown is never safe: a move with no numbers is named, never taken as 0
@@ -76,9 +80,10 @@ def boss_matchup(boss: dict, party: list, tables, calc, rules: dict) -> list[dic
     """Per boss foe {foe, level, item, ability or ability_one_of, vs}: for each party member in `party`, the foe's
     best hit on it and its best hit on the foe, and who is faster. The caller passes only the living members (dead
     by the rules: the run ledger); eggs are skipped. `boss` is boss_info's dict. Each foe is built from the ROM
-    tables (base stats, its IVs, EVs 0, a neutral nature, its level, moves and item) and battle_preview runs on a
-    fresh state: no weather, no conditions, turn 1, singles. A foe without a set ability runs once per possible
-    ability and every number is the worst over them. Numbers only: it ranks no one."""
+    tables (base stats, its IVs, EVs 0, its level, moves and item) and battle_preview runs on a fresh state: no
+    weather, no conditions, turn 1, as a single battle (in a double battle spread moves do less: the numbers do not
+    show it). A foe without a set ability runs once per possible ability, and without a known nature once per
+    _WORST_NATURES; every number is the worst for us over them. Numbers only: it ranks no one."""
     names = None
     mons = [(m.nickname or tables.species(m.species).name, _incoming(m, tables), m) for m in party
             if not m.is_egg]
@@ -86,7 +91,8 @@ def boss_matchup(boss: dict, party: list, tables, calc, rules: dict) -> list[dic
     for t in boss.get("team") or []:
         row = {"foe": t["species"], "level": t["level"], "item": t.get("item"),
                **({"ability": t["ability"]} if "ability" in t else
-                  {k: t[k] for k in ("ability_one_of", "may_include_hidden") if k in t})}
+                  {k: t[k] for k in ("ability_one_of", "may_include_hidden") if k in t}),
+               "nature": t.get("nature") or "unknown: worst case shown"}
         out.append(row)
         sid = t.get("species_id")
         if sid is None:
@@ -97,7 +103,8 @@ def boss_matchup(boss: dict, party: list, tables, calc, rules: dict) -> list[dic
                 continue
             sid = ids[0]
         abilities = [t["ability"]] if "ability" in t else (t.get("ability_one_of") or [""])
-        foes = [_foe(t, sid, a, tables) for a in abilities]
+        natures = [t["nature"]] if t.get("nature") else _WORST_NATURES
+        foes = [_foe(t, sid, a, n, tables) for a in abilities for n in natures]
         row["vs"] = [_vs([battle_preview(BattleState(True, me, f), tables, calc, rules=rules, player_evs=m.evs)
                           for f, _ in foes], name, foes[0][1], t.get("moves") is not None)
                      for name, me, m in mons]

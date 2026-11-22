@@ -102,3 +102,28 @@ def test_three_foes_against_six_fit_the_size_target():
     out = boss_matchup({"team": team}, party, Tables(), FakeCalc(), R9)
     assert all(len(r["vs"]) == 6 for r in out)
     assert len(json.dumps(out)) <= 6000
+
+
+class NatureCalc(FakeCalc):
+    """FakeCalc, x1.1 for an Adamant physical attacker, x0.9 into an Impish physical defender (made up)."""
+    def calc(self, a, d, m, field=None):
+        res = dict(super().calc(a, d, m, field))
+        phys = m["overrides"]["category"] == "Physical"
+        k = (1.1 if phys and a["nature"] == "Adamant" else 1) * (0.9 if phys and d["nature"] == "Impish" else 1)
+        return {**res, "minPct": res["minPct"] * k, "maxPct": res["maxPct"] * k}
+
+
+def test_unknown_nature_takes_the_worst_per_number_and_a_known_one_alone():
+    gull = member(51, "Tern", [12], spe=18)       # Makuhita Lv 16 speed: 17 neutral, 18 Jolly
+    out = boss_matchup({"team": [foe("Makuhita", ["Vital Throw"], ability="Thick Fat")]}, [gull], Tables(),
+                       NatureCalc(), R9)
+    vs = out[0]["vs"][0]
+    assert out[0]["nature"] == "unknown: worst case shown"
+    assert round(vs["foe_best"]["maxPct"], 1) == 154.0      # Adamant: the foe's highest
+    assert round(vs["my_best"]["maxPct"], 1) == 108.0       # into Impish: ours the lowest
+    assert vs["faster"] == "tie"                            # Jolly: the foe's best case
+    known = boss_matchup({"team": [foe("Makuhita", ["Vital Throw"], ability="Thick Fat", nature="Hardy")]},
+                         [gull], Tables(), NatureCalc(), R9)
+    assert known[0]["nature"] == "Hardy"
+    vs = known[0]["vs"][0]
+    assert vs["foe_best"]["maxPct"] == 140 and vs["my_best"]["maxPct"] == 120 and vs["faster"] == "you"
