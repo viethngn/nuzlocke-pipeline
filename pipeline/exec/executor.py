@@ -641,8 +641,18 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 reason, hint = "egg_hatching", HATCH_STOP_HINT + self._hatch_tail()
         return status, reason, hint, settled
 
+    def _encounter_why(self, s: GameState, confirm: bool, method: str) -> str | None:
+        """encounter_check's text for a way over `method`'s tiles; an unreadable check is not safe: it stops unless
+        confirmed."""
+        if not self.encounter_check:
+            return None
+        try:
+            return self.encounter_check(s, confirm, method)
+        except Exception as e:  # noqa: BLE001 - any failure of the check is reported, not raised
+            return None if confirm else f"encounter_at_risk: the encounter rules could not be checked: {e}"
+
     def walk_to(self, x: int, y: int, *, avoid_grass: bool = True, max_steps: int = 200,
-                swim: bool = False, fight_trainers: bool = False, confirm: bool = True,
+                swim: bool = False, fight_trainers: bool = False, confirm: bool = False,
                 detour_limit: float | None = 1.5) -> dict:
         goal = (x, y)
         goal_d = {"type": "walk_to", "x": x, "y": y}
@@ -798,19 +808,17 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 return out
             # avoid_grass is only a cost in the planner: best effort, so a path through grass means there was no other.
             # The encounter stop does not depend on it: find_encounter's own tiles (grass, cave floor; water surfing).
-            # shortcut: a surfer's path is judged as water only (not land it reaches after), refine if that matters
-            method, kinds = ("water", WATER_ENCOUNTER) if swim else ("land", LAND_ENCOUNTER)
-            tall = {p for p in positions[1:] if world.in_bounds(*p) and world.behavior(*p) in kinds}
-            at_risk = None
-            if avoid_grass and any(B.is_tall_grass(world.behavior(*p)) for p in tall):
+            # A surfer may get off and walk on: his water tiles are judged as "water", his land tiles as "land".
+            kinds = {"land": LAND_ENCOUNTER, **({"water": WATER_ENCOUNTER} if swim else {})}
+            by_method = {m: {p for p in positions[1:] if world.in_bounds(*p) and world.behavior(*p) in k}
+                         for m, k in kinds.items()}
+            at_risk = {}        # tile -> the encounter_at_risk reason of its method
+            if avoid_grass and any(B.is_tall_grass(world.behavior(*p)) for p in by_method["land"]):
                 grass = {"avoided": False, "needed": True}
-            if tall:
-                try:
-                    why = self.encounter_check(s, confirm, method) if self.encounter_check else None
-                except Exception:  # noqa: BLE001 - an unreadable check leaves the walk as it was
-                    why = None
+            for method, tiles in by_method.items():
+                why = self._encounter_why(s, confirm, method) if tiles else None
                 if why and why.startswith("encounter_at_risk"):
-                    at_risk = why.partition(":")[2].strip()
+                    at_risk.update(dict.fromkeys(tiles, why.partition(":")[2].strip()))
                 elif why:
                     grass = {**(grass or {}), "note": why}
             i = 0
@@ -832,8 +840,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                               "fight_trainers=True to walk on and fight")
                     out.update(flags)
                     return out
-                if at_risk and any(p in tall for p in chain):
-                    return res("interrupted", "encounter_at_risk", s, at_risk)
+                if (risky := next((p for p in chain if p in at_risk), None)) is not None:
+                    return res("interrupted", "encounter_at_risk", s, at_risk[risky])
                 prev = s
                 d = path[i]
                 self._press(d)
@@ -956,15 +964,14 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
 
             if (stop := sight_stop(s)) is not None:
                 return stop
-            method, kinds = ("water", WATER_ENCOUNTER) if self._is_surfing(s) else ("land", LAND_ENCOUNTER)
-            if self.encounter_check and any(world.in_bounds(*p) and world.behavior(*p) in kinds for p in chain):
-                try:
-                    why = self.encounter_check(s, confirm, method)
-                except Exception:  # noqa: BLE001 - an unreadable check leaves the step as it was
-                    why = None
-                if why and why.startswith("encounter_at_risk"):
-                    return res("interrupted", "encounter_at_risk", s, why.partition(":")[2].strip())
-                note = why or note
+            # a surfer's press may land him on the shore: land tiles are judged as "land", water as "water"
+            kinds = {"land": LAND_ENCOUNTER, **({"water": WATER_ENCOUNTER} if self._is_surfing(s) else {})}
+            for method, k in kinds.items():
+                if any(world.in_bounds(*p) and world.behavior(*p) in k for p in chain):
+                    why = self._encounter_why(s, confirm, method)
+                    if why and why.startswith("encounter_at_risk"):
+                        return res("interrupted", "encounter_at_risk", s, why.partition(":")[2].strip())
+                    note = why or note
             prev, pm = s, (s.map_group, s.map_num)
             for _try in range(2):      # once more: the first tap of a new direction only turns (or a press is lost)
                 if _try and (stop := sight_stop(s)) is not None:

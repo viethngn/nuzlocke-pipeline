@@ -112,7 +112,7 @@ class FieldMixin(StatusMixin):
                 return res("interrupted", "step_budget", self._state(), legs=legs)
             cur = self._state()
             tx, ty = pair[0] if (cur.x, cur.y) != pair[0] else pair[1]
-            r = self.walk_to(tx, ty, avoid_grass=False, max_steps=min(PACE_STEPS, max_steps - steps), swim=swim)
+            r = self.walk_to(tx, ty, avoid_grass=False, max_steps=min(PACE_STEPS, max_steps - steps), swim=swim, confirm=True)
             steps += r.get("steps", 0)
             legs += 1
             st = self._state()
@@ -244,7 +244,7 @@ class FieldMixin(StatusMixin):
         return (boxed, None, "no_free_neighbour") if boxed else (nearest, None)
 
     # -- heal_at_center
-    def heal_at_center(self, fight_trainers: bool = False, confirm: bool = True,
+    def heal_at_center(self, fight_trainers: bool = False, confirm: bool = False,
                        detour_limit: float | None = 1.5, town: str | None = None) -> dict:
         goal = {"type": "heal_at_center", **({"town": town} if town else {})}
         s = self._state()
@@ -363,7 +363,7 @@ class FieldMixin(StatusMixin):
             return res("failed", "no_access_to_nurse", s, hint="no reachable tile in front of the nurse")
         stand, face = spot
         if (s.x, s.y) != stand:
-            w = self.walk_to(*stand, fight_trainers=fight_trainers, detour_limit=detour_limit)
+            w = self.walk_to(*stand, fight_trainers=fight_trainers, confirm=True, detour_limit=detour_limit)
             steps += w.get("steps", 0)
             if w["status"] != "done":
                 return stopped(w)

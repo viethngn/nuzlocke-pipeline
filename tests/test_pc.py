@@ -436,7 +436,7 @@ def test_the_walk_to_the_pc_takes_no_detour_limit():
     calls = []
     ex.walk_to = lambda *a, **kw: calls.append((a, kw)) or {"status": "done", "reason": "arrived"}
     assert ex.pc_deposit(2, 1)["status"] == "done"
-    assert calls == [((10, 3), {"detour_limit": None})]
+    assert calls == [((10, 3), {"confirm": True, "detour_limit": None})]
 
 
 def test_someone_elses_prompt_at_the_pc_is_left_alone():
