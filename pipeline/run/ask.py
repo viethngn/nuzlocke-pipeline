@@ -6,6 +6,7 @@ import subprocess
 
 HINT = "Stop pressing buttons. Ask the user this question in chat, then call user_answer(qid, answer)."
 KINDS = ("puzzle", "rules", "other")
+TEST_TAG = "(test run)"  # after the key of a wiki note a test run wrote: readers may show or skip it
 _run = subprocess.run  # tests replace this: they must never call osascript
 
 
@@ -62,9 +63,11 @@ def _area_page(rec, ev) -> tuple[str, str]:
 
 def append_wiki_line(rec, ev, text: str, key: str) -> str:
     """Append `- <date> <key>: <text>` to the ROM wiki page of `ev` (rulings for a rules question, else its area's page).
-    Skipped when the page has `key` already, or, for a tagged key (`run/eid [topic]`), the same text under the same tag.
-    Returns the page's path relative to the ROM folder."""
+    Skipped when the page has `key` already, or, for a tagged key (`run/eid [topic]`, maybe ending in TEST_TAG), a
+    line with the same tag and text (a test-run note also counts a real run's line). Returns the page's path relative
+    to the ROM folder."""
     from pipeline import paths
+    from pipeline.run.events import EventLog
 
     root = paths.rom_dir(rec.run.rom_id)
     wiki = root / "wiki" / "wiki"
@@ -74,13 +77,16 @@ def append_wiki_line(rec, ev, text: str, key: str) -> str:
         stem, title = _area_page(rec, ev)
         page = wiki / "areas" / f"{stem}.md"
     page.parent.mkdir(parents=True, exist_ok=True)
-    if not page.exists():
-        page.write_text(f"# {title}\n\n")
-    body, tag = page.read_text(encoding="utf-8"), key.partition(" ")[2]
-    same = tag and any(ln.endswith(f" {tag}: {text}") for ln in body.splitlines())
-    if f" {key}: " not in body and not same:
-        with page.open("a", encoding="utf-8") as f:
-            f.write(f"- {datetime.date.today()} {key}: {text}\n")
+    tag = key.partition(" ")[2]
+    wanted = {f"{tag}: {text}", f"{tag.removesuffix(' ' + TEST_TAG)}: {text}"} if tag else set()
+    with EventLog(wiki)._locked():  # one lock (<rom>/wiki/wiki.lock) for every page: runs share the wiki
+        if not page.exists():
+            page.write_text(f"# {title}\n\n")
+        body = page.read_text(encoding="utf-8")
+        same = any(ln.split(" ", 3)[3:] and ln.split(" ", 3)[3] in wanted for ln in body.splitlines())
+        if f" {key}: " not in body and not same:
+            with page.open("a", encoding="utf-8") as f:
+                f.write(f"- {datetime.date.today()} {key}: {text}\n")
     return str(page.relative_to(root))
 
 
