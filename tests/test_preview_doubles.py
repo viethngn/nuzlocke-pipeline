@@ -435,7 +435,8 @@ def test_full_pct_carries_the_x2_when_the_order_is_uncertain():
 def test_a_foe_bound_that_can_ko_one_of_ours_is_warned_in_doubles():
     foe = replace(mon("FoeA", (5,)), ability="Water Power")          # Pound 60%, bound 90%
     out = preview(field_state(left=mon("Gale", hp=30), foe_left=foe))
-    assert any("Pound can KO your Gale" in w and "Water Power" in w for w in out["warnings"])
+    hits = [w for w in out["warnings"] if "Pound can KO your Gale" in w and "Water Power" in w]
+    assert len(hits) == 1 and hits[0].startswith("foe_left: ")        # once, by switch_warning (no singles repeat)
     assert "Water Power" in _vs(out, "foe_left", "Pound", "left")["ko"]
 
 

@@ -1052,7 +1052,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                                "max_hp": mons[s].max_hp} for s in SIDES}},
         "warnings": warnings(cond, labels, eot),
     }
-    out["warnings"] += prio["warnings"] + setup_warns + bound_warns
+    # doubles warns a bound KO per foe itself (switch_warning reads the bound), so only singles adds it here
+    out["warnings"] += prio["warnings"] + setup_warns + (bound_warns if game_type == "Singles" else [])
     if len(flds) > 1:
         out["warnings"].append(f"{fld['weather']} is up but its effects may be off (Cloud Nine / Air Lock): the "
                                "numbers show the worse case of with and without it")
