@@ -397,13 +397,15 @@ def test_area_info_trainers_name_the_map_and_only_this_runs_rival(tmp_path):
     files = {
         "areas": {"areas": [{"id": "mt-ash", "name": "Mt. Ash", "maps": ["5.1", "5.2", "5.3"], "encounters": {}}]},
         "species": {"1": {"name": "Treecko"}, "2": {"name": "Mudkip"}},
-        "trainers": [{"id": i, "class_name": "Rival", "name": "Kai", "party": []} for i in (20, 21, 22)],
+        "trainers": [{"id": i, "class_name": "Rival", "name": "Kai", "party": []} for i in (20, 21, 22, 23)],
         "bosses": {"bosses": [{"id": f"kai-{i}", "trainer": i, "name": "Kai", "kind": "rival",
                                "variant": {"starter": st, "player_gender": g}}
                               for i, st, g in ((20, "Treecko", "male"), (21, "Mudkip", "male"),
-                                               (22, "Mudkip", "female"))], "segments": []},
+                                               (22, "Mudkip", "female"), (23, "Treecko", "male"))], "segments": []},
         "script_events": [ev("5.1", 2, 20), ev("5.1", 2, 21), ev("5.1", 2, 22),
-                          ev("5.2", 4, None), ev("5.2", 6, None), {**ev("5.3", 1, None), "map_name": "Ash Hut"}],
+                          ev("5.2", 4, None), ev("5.2", 6, None), {**ev("5.3", 1, None), "map_name": "Ash Hut"},
+                          ev("5.1", 9, 23),     # a fight tagged for one starter only
+                          *({**ev("5.2", None, None), "y": None, "script": sc} for sc in ("0x1", "0x2"))],
     }
     for k, v in files.items():
         (tmp_path / f"{k}.json").write_text(json.dumps(v))
@@ -411,9 +413,13 @@ def test_area_info_trainers_name_the_map_and_only_this_runs_rival(tmp_path):
     out = L.area_info(ex, area="mt-ash")["trainers"]
     # two maps share the name: each key carries the "group.num" travel_to takes; a unique name stays bare
     assert sorted(out) == ["Ash Hut", "Mt. Ash (5.1)", "Mt. Ash (5.2)"]
-    assert [r["at"] for r in out["Mt. Ash (5.2)"]] == [[[4, 1]], [[6, 1]]]     # no trainer id: one row per tile
-    assert len(out["Mt. Ash (5.1)"]) == 3 and all(r["variant_unknown"] for r in out["Mt. Ash (5.1)"])  # no starter
+    # no trainer id: one row per tile, and per script when there is no tile
+    assert [r["at"] for r in out["Mt. Ash (5.2)"]] == [[], [], [[4, 1]], [[6, 1]]]
+    assert len(out["Mt. Ash (5.1)"]) == 4 and all(r["variant_unknown"] for r in out["Mt. Ash (5.1)"])  # no starter
     led = RunLedger()
     led.starter = 2
     mine = L.area_info(ex, led, area="mt-ash")["trainers"]["Mt. Ash (5.1)"]
-    assert [r["player_gender"] for r in mine] == ["male", "female"] and not any("variant_unknown" in r for r in mine)
+    assert [r["at"] for r in mine] == [[[2, 1]], [[2, 1]], [[9, 1]]]       # the Treecko row on (2,1) is dropped
+    assert [r["player_gender"] for r in mine[:2]] == ["male", "female"]
+    assert not any("variant_unknown" in r for r in mine[:2])
+    assert mine[2]["variant_unknown"] is True       # its only row is another starter's: kept, never guessed away
