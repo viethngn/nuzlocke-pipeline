@@ -135,15 +135,20 @@ def doubles_preview(fs, tables, calc, *, screens: set[str], bench: list | None =
         a, d = (u, t) if k == "mine" else (t, u)
         p = pair(u, t)
         r = dict(p["full"][k][i])
-        if not multi(a, i):
-            return r
-        s = dict(p["spread"][k][i])
-        if d & 1:
-            r, s = s, r
-            if "maxPct" in s:
-                r["fullPct"] = [s["minPct"], s["maxPct"]]
-        elif "maxPct" in s:
-            r["spreadPct"] = [s["minPct"], s["maxPct"]]
+        if multi(a, i):
+            s = dict(p["spread"][k][i])
+            if d & 1:
+                r, s = s, r
+                if "maxPct" in s:
+                    r["fullPct"] = [s["minPct"], s["maxPct"]]
+                    if x2 := s.get("x2_if_you_move_first"):
+                        r["fullPct_x2_if_you_move_first"] = [x2["minPct"], x2["maxPct"]]
+            elif "maxPct" in s:
+                r["spreadPct"] = [s["minPct"], s["maxPct"]]
+        if k == "mine" and not d & 1 and (x2 := r.pop("x2_if_you_move_first", None)):
+            # our hit on our own hidden ally is damage to our Pokemon: never less, so doubled unless it surely
+            # surfaced first (then the row has no x2)
+            r.update(x2, hidden_x2="x2: the ally may still be hidden when this hits")
         return r
 
     def label(b: int) -> str:

@@ -20,8 +20,8 @@ from types import SimpleNamespace
 from pipeline.battle.condition_rules import (choice_lock, end_of_turn, field_overlay, hazard_entry, move_block, overlay,
                                              warnings)
 from pipeline.battle.conditions import SIDES, conditions_from_state
-from pipeline.battle.mechanics import (_MOLD, FIRST_TURN_ONLY, FOE_WORST_RAISE, MOVE_EFFECT_NAMES, SETUP_STAGES, _ab, _item,
-                                       act_chance, crit_chance, effective_speed, first_chance, flinch_chance,
+from pipeline.battle.mechanics import (_MOLD, FIRST_TURN_ONLY, FOE_WORST_RAISE, MOVE_EFFECT_NAMES, SETUP_STAGES, _ab,
+                                       _item, act_chance, crit_chance, effective_speed, first_chance, flinch_chance,
                                        hidden_reach, hit_chance, misses_hidden, move_priority, norm_move,
                                        priority_blocked, raised, rules_for,
                                        secondary_summary, status_move_check, turn_order)
@@ -131,6 +131,14 @@ UNMODELLED_ABILITY_BOUND = 1.5
 def _scale(x: float, k: float, foe: bool) -> float:
     """A foe's number rounds up, ours to nearest: neither shows less of theirs."""
     return math.ceil(round(x * k * 10, 6)) / 10 if foe else round(x * k, 1)
+
+
+def _ohko(nums: dict, target) -> str | None:
+    """The one-hit KO judgement of {minPct, maxPct, critMaxPct} against `target`'s current HP (`_kills`' rule)."""
+    def kills(k):
+        return nums.get(k, 0) * target.max_hp / 100 >= target.hp - 0.5
+    return ("guaranteed OHKO" if kills("minPct") else "possible OHKO" if kills("maxPct")
+            else "OHKO only with a critical hit" if kills("critMaxPct") else None)
 
 
 def hidden_x2(row: dict, foe: bool, why: str) -> None:
@@ -961,14 +969,24 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             if "critMaxPct" in row:
                 row["crit_chance"] = round(crit_chance(user, target, mv, rules, fld["side"][other[side]]), 3)
             recoil = row.pop("_recoil", None)
-            if side == "you" and "maxPct" in row and hidden_reach(mv, st := hidden["foe"]) == 2:
-                if moves_first:       # on the merged numbers (worse_row), before expected_pct, KO text and recoil
+            if (side == "you" and "maxPct" in row and moves_first is not False
+                    and hidden_reach(mv, st := hidden["foe"]) == 2):
+                # on the merged numbers (worse_row), before expected_pct, the KO text and floor_ko
+                if moves_first:
                     hidden_x2(row, False, f"x2: the target is {_where(st)} and you move first")
-                    if recoil:
-                        self_damage(row, [2 * x for x in recoil], mv, user, target, rules)
-                elif moves_first is None:
-                    row["x2_if_you_move_first"] = [_scale(row.get("minPct", 0), 2, False),
-                                                   _scale(row["maxPct"], 2, False)]
+                else:
+                    x2 = {k: _scale(row[k], 2, False) for k in ("minPct", "maxPct", "critMaxPct") if k in row}
+                    row["x2_if_you_move_first"] = x2
+                    if (ko := _ohko(x2, target)) != _ohko(row, target):
+                        row["ko"] = f"{row.get('ko') or 'no OHKO'}; if you move first it is doubled: {ko or 'no OHKO'}"
+                # self-damage against us is never understated: at the doubled hit, the larger kept
+                more = {"maxPct": row.get("x2_if_you_move_first", row)["maxPct"]}
+                self_damage(more, recoil and [2 * x for x in recoil], mv, user, target, rules)
+                for k, why in (("self_damage_pct", "self_damage_why"), ("self_damage_on_miss_pct", None)):
+                    if (more.get(k) or 0) > (row.get(k) or 0):
+                        row[k] = more[k]
+                        if why:
+                            row[why] = more[why]
             if "minPct" in row:
                 act = act_chance(user, rules, mv)
                 row["expected_pct"] = round(mean_pct(row) * row["hit"] * act["p"], 1)
