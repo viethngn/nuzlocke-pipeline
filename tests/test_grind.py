@@ -35,7 +35,7 @@ class Sim(GrindMixin):
         self.party, self.gain, self.foe_level, self.trainer_hint = party, gain, foe_level, trainer_hint
         self._species_cache, self.profile, self.client, self.bag = species, NS(rom_id="t"), None, dict(bag or {})
         self.calls, self.enemy, self.hits = [], None, 0
-        self.foe_hits, self.theirs, self.mine_extra = 10.0, None, {}
+        self.foe_hits, self.theirs, self.mine_extra, self.pv_extra, self.shiny, self.pp_used = 10.0, None, {}, {}, False, 0
         self.status_after_win = None           # (personality, status1) set when a battle is won
         if share is not None:
             self.share = dict(share)
@@ -53,8 +53,9 @@ class Sim(GrindMixin):
 
     def battle_preview(self):
         self.calls.append(("battle_preview",))
-        return {"mine": [{"move": self.MOVES[m], **self.mine_extra.get(self.MOVES[m], {})} for m in self.lead().moves if m],
-                "theirs": self.theirs or [{"move": "Tackle", "maxPct": self.foe_hits, "critMaxPct": self.foe_hits * 1.5}]}
+        lead = self.lead()
+        return {"mine": [{"move": self.MOVES[m], "pp": pp, **self.mine_extra.get(self.MOVES[m], {})} for m, pp in zip(lead.moves, lead.pp) if m],
+                "theirs": self.theirs or [{"move": "Tackle", "maxPct": self.foe_hits, "critMaxPct": self.foe_hits * 1.5}], **self.pv_extra}
 
     def _state(self):
         # fresh objects on every read, as the real state reader builds them: identity (`is`) never matches across reads
@@ -76,6 +77,7 @@ class Sim(GrindMixin):
     def find_encounter(self, method, max_steps=200, purpose=None, **kw):
         self.calls.append(("find_encounter", method, purpose))
         self.enemy, self.hits = mon(900, level=self.foe_level, species=2), 0
+        self.enemy.shiny = self.shiny
         return {"status": "done", "reason": "battle", "steps": 5}
 
     def battle_turn(self, action):
@@ -85,6 +87,7 @@ class Sim(GrindMixin):
             return turn | ({"hint": "Trainer Joey would like to battle!"} if self.trainer_hint else {})
         assert "move" in action, action         # grind never switches, runs or uses an item
         self.hits += 1
+        self.lead().pp[action["move"]] -= self.pp_used
         if self.hits < 2:
             return turn
         self.enemy = None
@@ -178,6 +181,55 @@ def test_grind_stops_before_a_lucky_egg_ko_passes_the_cap():
         return g.grind(move=2, target_level=10, cap=10)
     assert run(0)["reason"] == "target_reached"          # 750 + 536 at most: Lv 10, not over the cap
     assert (run(470)["reason"], run(470)["battles"]) == ("cap_limit", 0)       # with the egg up to 804: Lv 11
+
+
+def test_recoil_poison_and_confusion_count_with_the_foe_hit():
+    # lead at 8/40, the foe's max hit 15% (6 HP): alone it leaves 2 HP, with our recoil (5% = 2 HP) it kills
+    g = Sim([mon(1, hp=8, mx=40)])
+    g.foe_hits, g.mine_extra = 15.0, {"Ember": {"self_damage_pct": 5.0}}
+    r = g.grind(move=2, cap=15)
+    assert r["reason"] == "danger" and "Tackle" in r["hint"] and g.actions() == [{"advance": True}]
+    g = Sim([mon(1, hp=8, mx=40, status=PSN)])                      # poisoned: 5 HP at the end of the turn
+    g.foe_hits, g.pv_extra = 10.0, {"end_of_turn": {"you": {"hp_after": 3, "max_hp": 40}}}
+    assert g.grind(move=2, cap=15)["reason"] == "danger" and "move" not in g.names()
+    g = Sim([mon(1, hp=8, mx=40)])                                  # confused: a self-hit of up to 15%
+    g.foe_hits, g.pv_extra = 10.0, {"confusion_self_hit": {"chance": 0.33, "maxPct": 15.0}}
+    assert g.grind(move=2, cap=15)["reason"] == "danger"
+    g = Sim([mon(1, hp=8, mx=40)])                                  # Sturdy-like 1 HP left, then a poison tick
+    g.theirs = [{"move": "Rock Slide", "maxPct": 90.0, "critMaxPct": 99.0, "survives_at_1": "Focus Sash"}]
+    g.pv_extra = {"end_of_turn": {"you": {"hp_after": 6, "max_hp": 40}}}
+    assert g.grind(move=2, cap=15)["reason"] == "danger"
+    g = Sim([mon(1, hp=8, mx=40)])
+    g.foe_hits = 10.0                                               # 4 HP and nothing else: it attacks
+    assert g.grind(move=2, target_level=10, cap=15)["reason"] == "target_reached"
+
+
+def test_a_shiny_foe_is_handed_back_before_any_move():
+    g = Sim([mon(1)])
+    g.shiny = True
+    r = g.grind(move=2, cap=15)
+    assert (r["status"], r["reason"]) == ("interrupted", "shiny") and "preview" in r and g.actions() == [{"advance": True}]
+
+
+def test_a_foe_immune_to_the_move_hands_back():
+    g = Sim([mon(1)])
+    g.mine_extra = {"Ember": {"maxPct": 0, "no_effect": "type immunity: Fire does not affect Flash Fire"}}
+    r = g.grind(move=2, cap=15)
+    assert r["reason"] == "no_effect" and "Flash Fire" in r["hint"] and "move" not in g.names()
+
+
+def test_pp_is_read_live_before_every_press_and_never_reaches_struggle():
+    g = Sim([mon(1, level=9, exp=729, pp=(40, 35, 1))])
+    g.pp_used = 1                                                   # the battle spends the last PP on the first hit
+    r = g.grind(move=2, target_level=12, cap=15)
+    assert (r["status"], r["reason"]) == ("interrupted", "no_pp") and g.names().count("move") == 1 and g.enemy is not None and "yours" in r["hint"]
+
+
+def test_an_endless_step_budget_stops_after_three():
+    g = Sim([mon(1)])
+    g.find_encounter = lambda *a, **k: g.calls.append(("find_encounter",)) or {"status": "done", "reason": "step_budget", "steps": 200}
+    r = g.grind(move=2, cap=15)
+    assert (r["status"], r["reason"], r["steps"]) == ("interrupted", "step_budget", 600) and len(g.calls) == 3
 
 
 def test_a_blocked_or_failing_move_hands_back():
