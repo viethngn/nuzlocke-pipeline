@@ -762,9 +762,9 @@ class RulesEngine:
         ``battlers`` (the personalities on the field: one in singles, both in doubles; None: every member).
         members: [{name, level, cap, exp_to_next, gain_up_to, from, passes_cap}] per member that gains. The bound
         covers one turn: ``gain_up_to`` is the largest _exp_up_to over the living foes (an upper bound, no
-        double-battle split), and in a double or partner battle the sum of the two largest (a spread move or both of
-        ours can KO two foes in one turn; which foes are on the field is not in the state, so the two largest living
-        ones). ``from`` names that foe or those two. Read-only; the preview, `catch` and the warnings share it."""
+        double-battle split), and in a double or partner battle, or one whose format is unread, the sum of the two
+        largest (a spread move or both of ours can KO two foes in one turn; which foes are on the field is not in the
+        state, so the two largest living ones). ``from`` names that foe or those two. Read-only; the preview, `catch` and the warnings share it."""
         from pipeline.state.storage import exp_to_next, level_from_exp
 
         cap = self.cap(self._badges(state)) if cap is None else cap
@@ -777,7 +777,7 @@ class RulesEngine:
             es = {}
         share_off = es.get("have") is False or (es.get("kind") == "party" and es.get("on") is False)
         bag = self._bag()
-        two_kos = getattr(state, "battle_format", None) in ("double", "partner")
+        two_kos = getattr(state, "battle_format", None) != "single"
         rows = []
         # shortcut: with the share off, a member sent out earlier in this battle and switched back is not tracked;
         # the note names that case
