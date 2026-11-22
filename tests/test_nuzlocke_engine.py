@@ -840,6 +840,27 @@ def test_exp_over_cap_in_a_double_battle_lists_both_battlers(env):
     assert [r["name"] for r in eng.exp_cap_note(b, battlers=[1])["members"]] == ["Capped"]
 
 
+def test_boss_exp_bounds_the_whole_team_for_every_member(env):
+    """Cap 33, a boss team of two Lv 33 foes bounded at 900 each: every member at or under the cap gets a row."""
+    eng, _ = _seaglass_catch(env, 0)
+    eng.ledger.battle_kind = None                                     # before the boss battle
+    eng._exp_up_to = lambda m, f, state, cap, bag: 900
+    eng.cap = lambda badges: 33
+    near, at, over, dead = (mon(1, 1, level=32, nick="Near"), mon(2, 1, level=33, nick="At"),
+                            mon(3, 1, level=34, nick="Over"), mon(4, 1, level=20, hp=0, nick="Dead"))
+    near.exp, at.exp, over.exp, dead.exp = 33 ** 3 - 100, 34 ** 3 - 100, 34 ** 3, 20 ** 3
+    s = st(party=[near, at, over, dead])
+    foes = [mon(9, 30, level=33), mon(10, 30, level=33)]
+    r = eng.boss_exp(s, foes, double=False)
+    assert r["members"] == [
+        {"name": "Near", "level": 32, "cap": 33, "exp_to_next": 100, "gain_up_to": 1800, "passes_cap": False},
+        {"name": "At", "level": 33, "cap": 33, "exp_to_next": 100, "gain_up_to": 1800, "passes_cap": True}]
+    assert "upper bound" in r["note"] and "At" in r["note"] and "Near" not in r["note"]
+    assert "both" in eng.boss_exp(s, foes, double=True)["note"]
+    eng.cap = lambda badges: None
+    assert eng.boss_exp(s, foes, double=False) is None
+
+
 def test_a_double_battle_bounds_two_kos_in_one_turn(env):
     """30 exp to the next level, 24 per KO: one KO cannot pass the cap, a spread move's two KOs (48) can."""
     eng, b = _seaglass_catch(env, 16 ** 3 - 30)
