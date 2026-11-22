@@ -1,4 +1,5 @@
-from pipeline.battle.power_rules import CHAIN, DOUBLES, shown_power
+from pipeline.battle import power_rules
+from pipeline.battle.power_rules import chain_power, shown_power
 
 
 def test_foe_chain_uses_the_next_step_when_the_streak_is_known():
@@ -37,16 +38,19 @@ def test_effect_names_exist_in_the_expansion_list():
     import json
     from pathlib import Path
     src = Path(__file__).parents[1] / "pipeline/rom/data/expansion_1_9_3_move_effects.json"
-    known = json.loads(src.read_text())["effects"]
-    assert set(CHAIN) | set(DOUBLES) <= set(known)
+    known = set(json.loads(src.read_text())["effects"])
+    tables = [v for k, v in vars(power_rules).items() if k.isupper() and isinstance(v, (dict, set, frozenset))]
+    assert len(tables) >= 8                                          # every effect-keyed table, new ones included
+    for t in tables:
+        assert set(t) <= known, set(t) - known
 
 
-def test_echoed_voice_counts_both_sides_uses():
+def test_foe_echoed_voice_is_always_at_its_top_step():
     mv = {"name": "Echoed Voice", "effect_name": "EFFECT_ECHOED_VOICE", "power": 40}
-    assert shown_power(mv, "foe", ("Tackle", 1), other=("Echoed Voice", 1))[0] == 80   # we used it last turn
-    assert shown_power(mv, "foe", ("Echoed Voice", 1), other=("Echoed Voice", 1))[0] == 120
-    assert shown_power(mv, "foe", ("Echoed Voice", 1), other=None)[0] == 200          # other side unknown: top
-    assert shown_power(mv, "foe", ("Echoed Voice", 1))[0] == 200
+    for streak in (("", 0), ("Echoed Voice", 1), ("Tackle", 1), None):
+        power, keys = shown_power(mv, "foe", streak)
+        assert power == 200 and "any battler" in keys["power_assumed"]
+    assert chain_power(mv, ("Echoed Voice", 1)) == (None, 200)     # ours: next step not known, top known
 
 
 def test_fury_cutter_uses_the_longest_table_while_the_cap_is_unverified():
