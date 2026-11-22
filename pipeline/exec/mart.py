@@ -214,9 +214,11 @@ class MartMixin:
             t = self.travel_to("mart")
             if t["status"] != "done":
                 return res(t["status"], t["reason"], self._state(), t.get("hint") if t["reason"] != "trainer_ahead" else
-                           f"{t.get('hint')}. buy and sell take no fight_trainers: walk there first with "
-                           'travel_to("mart", fight_trainers=True)', legs=t.get("legs"),
-                           resume="call the tool again to continue")
+                           f"{t.get('hint')}. buy and sell take no fight_trainers or detour_limit: walk there first "
+                           'with travel_to("mart", fight_trainers=True) (or travel_to("mart", detour_limit=None) to walk '
+                           "around), then call the tool again", legs=t.get("legs"),
+                           resume="call the tool again to continue" if t["reason"] != "trainer_ahead" else
+                           "walk there with travel_to first (see hint), then call the tool again")
             s = self._state()
             key = f"{s.map_group}.{s.map_num}"
             if key not in marts:

@@ -240,7 +240,8 @@ class FieldMixin(StatusMixin):
         return (boxed, None, "no_free_neighbour") if boxed else (nearest, None)
 
     # -- heal_at_center
-    def heal_at_center(self, fight_trainers: bool = False, confirm: bool = True) -> dict:
+    def heal_at_center(self, fight_trainers: bool = False, confirm: bool = True,
+                       detour_limit: float | None = 1.5) -> dict:
         goal = {"type": "heal_at_center"}
         s = self._state()
         before = party_hp(s)
@@ -298,7 +299,7 @@ class FieldMixin(StatusMixin):
                         f"({pick['steps']} steps), passes {seen}. Nothing was pressed: heal here with use_item, or call "
                         "heal_at_center(fight_trainers=True) to go anyway"))
                 target = [int(v) for v in pick["map"].split(".")]
-            t = self.travel_to(target, fight_trainers=fight_trainers, confirm=confirm)
+            t = self.travel_to(target, fight_trainers=fight_trainers, confirm=confirm, detour_limit=detour_limit)
             steps += t.get("steps", 0)
             if t["status"] != "done":
                 if t.get("repeated_stop"):      # a scripted stop: calling again would stop here again
@@ -306,9 +307,10 @@ class FieldMixin(StatusMixin):
                                repeated_stop=True)
                 return res(t["status"], t["reason"], self._state(), t.get("hint"), legs=t.get("legs"),
                            resume="call heal_at_center again"
-                                  + (" with fight_trainers=True" if t["reason"] == "trainer_ahead" else "")
+                                  + (" with fight_trainers=True (or detour_limit=None to walk around)" if t.get("detour")
+                                     else " with fight_trainers=True" if t["reason"] == "trainer_ahead" else "")
                                   + " to continue",
-                           **{k: True for k in ("double", "two_trainers") if t.get(k)})
+                           **{k: True for k in ("double", "two_trainers", "detour") if t.get(k)})
             s = self._state()
             key = f"{s.map_group}.{s.map_num}"
             if key not in centers:

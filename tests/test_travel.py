@@ -82,7 +82,7 @@ class Sim(TravelMixin):
     def _grass_tiles(self, world, s, goal, avoid):
         return self.grass
 
-    def walk_to(self, x, y, *, avoid_grass=True, max_steps=200, swim=False, fight_trainers=False, confirm=True):
+    def walk_to(self, x, y, *, avoid_grass=True, max_steps=200, swim=False, fight_trainers=False, confirm=True, detour_limit=1.5):
         self.walks.append((x, y, swim))
         self.confirms.append(confirm)
         if self.on_walk:
@@ -595,3 +595,27 @@ def test_nudge_never_steps_onto_the_other_tile_of_a_two_wide_door():
     s = GameState(frame=0, mode="overworld", map_group=0, map_num=0, x=3, y=3, objects=[])
     r = TravelMixin._nudge_warp(fake, {"at": [3, 3]}, s, world, "0.0", 0)
     assert r["reason"] == "warp_did_not_fire" and walks == []
+
+
+def test_detour_limit_reaches_each_leg_and_the_detours_add_up():
+    sim = Sim()
+    seen = []
+
+    def walk(x, y, *, avoid_grass=True, max_steps=200, swim=False, fight_trainers=False, confirm=True, detour_limit=1.5):
+        seen.append(detour_limit)
+        r = warp_to(sim, "0.1", (1, 1)) if (x, y) == (3, 3) else {"status": "done", "reason": "reached", "steps": 3}
+        if (x, y) == (2, 2):
+            sim.s.x, sim.s.y = x, y
+        return {**r, "trainers": {"avoided": True, "on_path": [], "detour_steps": 4, "short_way": ["Youngster A"]}}
+    sim.walk_to = walk
+    r = sim.travel_to([0, 1, 2, 2], detour_limit=None)
+    assert r["status"] == "done" and seen == [None, None]
+    assert r["trainers"]["detour_steps"] == 8 and r["trainers"]["short_way"] == ["Youngster A"] * 2
+
+
+def test_a_detour_stop_resumes_with_either_choice():
+    sim = Sim()
+    sim.on_walk = lambda sim, x, y: {"status": "interrupted", "reason": "trainer_ahead", "steps": 0, "hint": "around",
+                                     "detour": True}
+    r = sim.travel_to([0, 1])
+    assert r["detour"] is True and "fight_trainers=True" in r["resume"] and "detour_limit=None" in r["resume"]

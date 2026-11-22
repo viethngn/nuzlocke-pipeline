@@ -369,7 +369,7 @@ class TravelMixin:
 
     # -- the tool
     def travel_to(self, target, avoid_grass: bool = True, max_legs: int = 50, fight_trainers: bool = False,
-                  confirm: bool = True) -> dict:
+                  confirm: bool = True, detour_limit: float | None = 1.5) -> dict:
         goal = {"type": "travel_to", "target": target, "avoid_grass": avoid_grass}
         legs: list[dict] = []
         total = {"steps": 0}
@@ -382,6 +382,9 @@ class TravelMixin:
             if "trainers" in r:
                 trainers["avoided"] = trainers.get("avoided", True) and r["trainers"]["avoided"]
                 trainers.setdefault("on_path", []).extend(r["trainers"]["on_path"])
+                if "detour_steps" in r["trainers"]:
+                    trainers["detour_steps"] = trainers.get("detour_steps", 0) + r["trainers"]["detour_steps"]
+                    trainers.setdefault("short_way", []).extend(r["trainers"]["short_way"])
             if (r.get("grass") or {}).get("note"):
                 grass["note"] = r["grass"]["note"]
 
@@ -441,7 +444,7 @@ class TravelMixin:
             if here in goal_nodes or (tile is None and reached(s)):
                 if tile is not None and (s.x, s.y) != tile:
                     r = self.walk_to(*tile, avoid_grass=avoid_grass, swim=nav.nodes[here]["kind"] == "water",
-                                     fight_trainers=fight_trainers, confirm=confirm)
+                                     fight_trainers=fight_trainers, confirm=confirm, detour_limit=detour_limit)
                     legs.append({"kind": "walk", "map": f"{s.map_group}.{s.map_num}", "at": list(tile),
                                  "leg": len(legs) + 1, "result": f"{r['status']}/{r['reason']}"})
                     seen(r, len(legs))
@@ -476,7 +479,7 @@ class TravelMixin:
                 return res("interrupted", "leg_budget", hint="call travel_to again to continue")
             leg = dict(_label(edge) | {"leg": len(legs) + 1})
             legs.append(leg)
-            r = self._do_edge(nav, edge, s, world, avoid_grass, grass, leg, fight_trainers, confirm)
+            r = self._do_edge(nav, edge, s, world, avoid_grass, grass, leg, fight_trainers, confirm, detour_limit)
             seen(r, leg["leg"])
             total["steps"] += r.get("steps", 0)
             leg["result"] = f"{r['status']}/{r['reason']}"
@@ -490,9 +493,10 @@ class TravelMixin:
                                    **{k: r[k] for k in ("from_tile", "blocked", "moved") if k in r})
                     return res(r["status"], r["reason"], self._state(), r.get("hint"),
                                resume="call travel_to again with the same target"
-                                      + (" and fight_trainers=True" if r["reason"] == "trainer_ahead" else "")
+                                      + (" and fight_trainers=True (or detour_limit=None to walk around)" if r.get("detour")
+                                         else " and fight_trainers=True" if r["reason"] == "trainer_ahead" else "")
                                       + (" and confirm=True" if r["reason"] == "encounter_at_risk" else "")
-                                      + " to continue from here", **{k: True for k in ("double", "two_trainers") if r.get(k)})
+                                      + " to continue from here", **{k: True for k in ("double", "two_trainers", "detour") if r.get(k)})
             s = self._state()
             if s.mode == "battle":
                 return res("interrupted", "battle", s)
@@ -580,7 +584,7 @@ class TravelMixin:
                    if world.in_bounds(x, y))
 
     # -- one edge
-    def _walk(self, x, y, s, world, avoid_grass, grass, leg, swim=False, fight=False, confirm=True) -> dict:
+    def _walk(self, x, y, s, world, avoid_grass, grass, leg, swim=False, fight=False, confirm=True, detour=1.5) -> dict:
         n = 0
         try:
             n = self._grass_tiles(world, s, (x, y), avoid_grass)
@@ -588,12 +592,14 @@ class TravelMixin:
             pass
         if n and leg["leg"] not in grass["needed_legs"]:
             grass["needed_legs"].append(leg["leg"])
-        r = self.walk_to(x, y, avoid_grass=avoid_grass, swim=swim, fight_trainers=fight, confirm=confirm)
+        r = self.walk_to(x, y, avoid_grass=avoid_grass, swim=swim, fight_trainers=fight, confirm=confirm,
+                         detour_limit=detour)
         if (r.get("grass") or {}).get("note"):
             grass["note"] = r["grass"]["note"]
         return r
 
-    def _do_edge(self, nav: Nav, edge: dict, s, world, avoid_grass, grass, leg, fight=False, confirm=True) -> dict:
+    def _do_edge(self, nav: Nav, edge: dict, s, world, avoid_grass, grass, leg, fight=False, confirm=True,
+                 detour=1.5) -> dict:
         key = edge["map"]
         at = tuple(edge["at"])
         frm = nav.nodes[edge["from"]]
@@ -604,10 +610,10 @@ class TravelMixin:
             return r if r is not None else {"status": "done", "reason": reason, "steps": steps}
 
         if edge["gate"] == "current":          # `at` is on the current itself: walk straight for the calm side
-            return self._cross(nav, edge, s, world, avoid_grass, grass, leg, steps, fight, confirm)
+            return self._cross(nav, edge, s, world, avoid_grass, grass, leg, steps, fight, confirm, detour)
 
         if (s.x, s.y) != at or edge["kind"] == "warp":
-            r = self._walk(at[0], at[1], s, world, avoid_grass, grass, leg, swim, fight, confirm)
+            r = self._walk(at[0], at[1], s, world, avoid_grass, grass, leg, swim, fight, confirm, detour)
             steps += r.get("steps", 0)
             if r["status"] != "done":
                 return r
@@ -622,11 +628,12 @@ class TravelMixin:
             off = self._offmap_tile(world, edge, at)
             if off is None:
                 return {"status": "failed", "reason": "no_connection_side", "steps": steps}
-            r = self.walk_to(off[0], off[1], avoid_grass=avoid_grass, swim=swim, fight_trainers=fight, confirm=confirm)
+            r = self.walk_to(off[0], off[1], avoid_grass=avoid_grass, swim=swim, fight_trainers=fight, confirm=confirm,
+                             detour_limit=detour)
             r["steps"] = r.get("steps", 0) + steps
             return r
         if gate == "ledge":
-            return self._cross(nav, edge, s, world, avoid_grass, grass, leg, steps, fight, confirm)
+            return self._cross(nav, edge, s, world, avoid_grass, grass, leg, steps, fight, confirm, detour)
         if gate in FIELD_GATES:
             d = self._obstacle_dir(nav, edge, s, world, at)
             if d is None:
@@ -644,7 +651,7 @@ class TravelMixin:
             if gate == "waterfall":
                 return {"status": "done", "reason": "waterfall", "steps": steps}
             world = self.world_cache.get(self.client, self.profile, self.rom, s)
-        return self._cross(nav, edge, s, world, avoid_grass, grass, leg, steps, fight, confirm)
+        return self._cross(nav, edge, s, world, avoid_grass, grass, leg, steps, fight, confirm, detour)
 
     def _nudge_warp(self, edge, s, world, key, steps, fight=False, confirm=True) -> dict:
         """Walking onto the warp tile did not change the map (standing on it already): step off and on."""
@@ -721,7 +728,7 @@ class TravelMixin:
         return {"status": "failed", "reason": "field_move_refused", "steps": r.get("steps", 0),
                 "hint": f"no {move} prompt appeared: {text}" if text else f"no {move} prompt appeared"}
 
-    def _cross(self, nav, edge, s, world, avoid_grass, grass, leg, steps, fight=False, confirm=True) -> dict:
+    def _cross(self, nav, edge, s, world, avoid_grass, grass, leg, steps, fight=False, confirm=True, detour=1.5) -> dict:
         """Walk onto the far side of a gate edge: the nearest tiles of the `to` node, nearest first."""
         key = edge["map"]
         to_id = edge["to"]
@@ -734,7 +741,7 @@ class TravelMixin:
                        key=lambda t: (abs(t[0] - at[0]) + abs(t[1] - at[1]), t[1], t[0]))[:CROSS_CANDIDATES]
         last = {"status": "failed", "reason": "unreachable", "steps": steps}
         for t in cands:
-            r = self._walk(t[0], t[1], s, world, avoid_grass, grass, leg, swim, fight, confirm)
+            r = self._walk(t[0], t[1], s, world, avoid_grass, grass, leg, swim, fight, confirm, detour)
             r["steps"] = r.get("steps", 0) + steps
             if r["status"] == "failed" and r["reason"] == "unreachable":
                 last = r

@@ -529,12 +529,14 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         return "; ".join(parts), repeated
 
     def walk_to(self, x: int, y: int, *, avoid_grass: bool = True, max_steps: int = 200,
-                swim: bool = False, fight_trainers: bool = False, confirm: bool = True) -> dict:
+                swim: bool = False, fight_trainers: bool = False, confirm: bool = True,
+                detour_limit: float | None = 1.5) -> dict:
         goal = (x, y)
         goal_d = {"type": "walk_to", "x": x, "y": y}
         steps = 0
         grass = None
         trainers = None
+        detour: dict = {}
 
         def res(status, reason, st, hint=None):
             if steps and st.mode == "overworld":
@@ -644,11 +646,12 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             watchers = self._watchers(s, world)
             sight = set().union(*(w["tiles"] for w in watchers))
             # planned around a tile two trainers see even with fight_trainers (crossed only when no other way is
-            # left: WALL_COST); the stop before it is only without the flag
+            # left: WALL_COST); the stop before it is only without the flag. fight_trainers takes the short way.
             walls = double_walls(watchers, fight_trainers)
+            plan_walls = double_walls(watchers, False)
             path = plan_path(world, (s.x, s.y), s.elevation, goal, s.objects, avoid_grass=avoid_grass,
-                             blocked_edges=frozenset(blocked), swim=swim, sight=sight,
-                             walls=double_walls(watchers, False))
+                             blocked_edges=frozenset(blocked), swim=swim,
+                             sight=frozenset() if fight_trainers else sight, walls=plan_walls)
             if path is None:
                 # the last press was refused: the bumps tell what stopped the walk; else the map is all there is
                 bumped = bool(bumps) and bumps[-1][4] == steps
@@ -665,9 +668,27 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 out["moved"] = {"from": list(start), "steps": abs(s.x - start[0]) + abs(s.y - start[1])}
                 return out
             positions = _path_positions(world, (s.x, s.y), path)
+            short = None
+            if not steps and watchers and not fight_trainers:
+                # the way fight_trainers=True would walk, shown before the first press (a replan never stops for it)
+                short = plan_path(world, (s.x, s.y), s.elevation, goal, s.objects, avoid_grass=avoid_grass,
+                                  blocked_edges=frozenset(blocked), swim=swim, walls=plan_walls)
+                seen_short = set(_path_positions(world, (s.x, s.y), short)[1:]) if short is not None else set()
+                on_short = [w for w in watchers if w["tiles"] & seen_short]
+                if short is not None and len(path) > len(short) and on_short:
+                    detour = {"detour_steps": len(path) - len(short), "short_way": [w["trainer"] for w in on_short]}
             if watchers:
                 on = [w for w in watchers if w["tiles"] & set(positions[1:])]
-                trainers = {"avoided": not on, "on_path": [{k: v for k, v in w.items() if k != "tiles"} for w in on]}
+                trainers = {"avoided": not on, "on_path": [{k: v for k, v in w.items() if k != "tiles"} for w in on],
+                            **detour}
+            if short is not None and detour and detour_limit is not None and len(path) > detour_limit * len(short):
+                who = " and ".join(f"{w['trainer']} at {tuple(w['at'])}" for w in on_short)
+                out = res("interrupted", "trainer_ahead", s,
+                          f"the way around is {len(path)} steps, {detour['detour_steps']} more than the short way "
+                          f"({len(short)} steps), where {who} would see you. Nothing was pressed: call again with "
+                          "fight_trainers=True to take the short way and fight, or with detour_limit=None to walk around")
+                out["detour"] = True
+                return out
             # avoid_grass is only a cost in the planner: best effort, so a path through grass means there was no other.
             # The encounter stop does not depend on it: find_encounter's own tiles (grass, cave floor; water surfing).
             # shortcut: a surfer's path is judged as water only (not land it reaches after), refine if that matters
@@ -706,7 +727,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                     few = ""
                     if sum(getattr(m, "hp", 0) > 0 and not getattr(m, "is_egg", False) for m in s.party) < 2:
                         few = (". With fewer than two usable Pokémon the game does not start a double battle "
-                               "(expansion 1.9.3 GetMonsStateToDoubles; not checked on Seaglass)")
+                               "(expansion 1.9.3 GetMonsStateToDoubles)")
                     if nxt in walls:
                         out = res("interrupted", "trainer_ahead", s,
                                   f"{who} would see you at {nxt} at once; party: {party}. With two usable Pokémon "
