@@ -1878,3 +1878,19 @@ def test_readable_state_keeps_the_gates_and_adds_no_note(env):
     assert eng.check("heal_at_center", {}, st(party=[mon(101)])) is None
     res = eng.after("heal_at_center", {}, {"status": "done"}, st(party=[mon(101)]), st(party=[mon(101)]), [], Sink())
     assert not any(w.startswith("checks_not_run") for w in res["warnings"])
+
+
+def test_a_map_with_no_wild_table_for_the_method_is_never_unused(env):
+    """audit r2 #9: grind in a town with no wild encounters was refused as "area unused" (Lavaridge, item 235)."""
+    ext, _ = env
+    (ext / "areas.json").write_text(json.dumps({"areas": [
+        {"id": "route-101", "name": "Route 101", "maps": ["0.16"], "by_map": {"0.16": ["land", "old_rod"]}},
+        {"id": "town", "name": "Town", "maps": ["0.12", "4.0"], "by_map": {"0.12": ["water"]}}]}))
+    eng = make_engine(env)
+    for map_ in ((4, 0), (0, 12), (9, 9)):                   # no table at all, a water-only map, a map in no area
+        assert eng.check("grind_battles", {}, st(map_=map_)) is None
+        assert eng.check("find_encounter", {"method": "land", "purpose": "grind"}, st(map_=map_)) is None
+    assert eng.check("find_encounter", {"method": "rod", "purpose": "grind"}, st(map_=(0, 12))) is None
+    assert "still unused" in eng.check("find_encounter", {"method": "water", "purpose": "grind"}, st(map_=(0, 12)))
+    assert "still unused" in eng.check("grind_battles", {}, st())                # a land table, unused: refused as before
+    assert "still unused" in eng.check("find_encounter", {"method": "rod", "purpose": "grind"}, st())
