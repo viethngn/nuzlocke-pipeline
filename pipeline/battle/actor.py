@@ -167,8 +167,9 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self.discovery_error: str | None = None
         self._evo: dict | None = None
         self._battle_lines: list[str] = []      # this battle's text across calls (reset where conditions reset)
-        self.hits = HitTracker(self._hit_snap, self._move_effect)
-        self.field_hits = FieldHitTracker(self._field_snap, self._move_effect)   # double and partner battles
+        is_item = lambda n: self.tables.move_id(n) is None and self.tables.item_id(n) is not None  # noqa: E731
+        self.hits = HitTracker(self._hit_snap, self._move_effect, is_item)
+        self.field_hits = FieldHitTracker(self._field_snap, self._move_effect, is_item)   # double and partner battles
         self._pending_learn: dict | None = None
         self._learn_ctx: dict | None = None
         self._turn_open = False                  # a move/run/switch/ball was committed and its turn not yet counted
@@ -1290,8 +1291,13 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         # gBattleMons is cleared before the overworld returns, so only the kind seen during the battle is left: no
         # running from or Roar out of a trainer battle, so one ending without loss text and with a live party was won.
         # A wild battle ended by Roar/Whirlwind/Dragon Tail/Circle Throw prints no end text: the last move line tells.
+        # shortcut: a forced-switch move that failed and was the last move line reads as an end; read gBattleOutcome once the profile has it
         used = [m for p in lines if (m := MOVE_RE.match(" ".join(p.split())))]
-        if not self._trainer and used and self._move_effect(used[-1].group(2)) in FORCE_OUT_EFFECTS:
+        try:
+            forced = not self._trainer and used and self._move_effect(used[-1].group(2)) in FORCE_OUT_EFFECTS
+        except Exception:  # noqa: BLE001 - a bad table read leaves the end unknown, never loses it
+            forced = False
+        if forced:
             self._ended_by = used[-1].group(2)
             return "foe_fled" if (used[-1].group(1).lower() + " ").startswith(FOE_PREFIXES) else "ran"
         return "won" if self._trainer and party and not unreadable else "unknown"

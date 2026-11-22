@@ -25,11 +25,10 @@ FAINT_RE = re.compile(r"^(.+?) fainted!")
 HURT_RE = re.compile(r"^(.+?) (?:was|is) (?:hurt|damaged) by (.+?)[!.]|^(.+?) is (buffeted|pelted) by (.+?)[!.]"
                      r"|^(.+?) is hit with recoil")
 SAPPED_RE = re.compile(r"^(.+?)'s health is sapped by ")
-# ROM heal texts (Seaglass 3.0): Ingrain, Aqua Ring, an item's or ability's 1/16 (Leftovers, Black Sludge, Rain Dish), a berry
+# The engine's heal texts: Ingrain, Aqua Ring, an item's or ability's 1/16 (Leftovers, Black Sludge, Rain Dish), a berry
 HEAL_RE = re.compile(r"^(.+?) absorbed nutrients with its roots|^aqua ring restored (.+?)'s hp"
-                     r"|^(.+?)'s (.+?) restored its hp a little|^(.+?) restored hp using its |^(.+?)'s (.+?) restored health", re.I)
+                     r"|^(.+)'s (.+?) restored its hp a little|^(.+?) restored hp using its |^(.+)'s (.+?) restored health", re.I)
 MULTI_RE = re.compile(r"hit (\d+) time", re.I)
-ITEM_USERS = ("You", "WALLY")      # "You used X!" / "WALLY used X!": a bag item or ball, not a move (battle_message.c)
 ITEMS = ("life orb", "rocky helmet", "sticky barb", "black sludge", "jaboca", "rowap")
 # A faint its user's own move caused (item 83), by the move's effect (expansion 1.9.3 src/data/moves_info.h:
 # Self-Destruct, Explosion and Misty Explosion are EFFECT_EXPLOSION, Lunar Dance is EFFECT_HEALING_WISH, Steel Beam and
@@ -137,9 +136,10 @@ class HitMemory:
 
 
 class HitTracker:
-    def __init__(self, sides=None, effect=None):
+    def __init__(self, sides=None, effect=None, is_item=None):
         self._sides = sides                  # () -> snap: the settled state, read when a call ends
         self._effect = effect                # move name -> its EFFECT_* name (ROM data), or None
+        self._is_item = is_item              # name -> True for an item, not a move (ROM tables)
         self.turn = 1
         self.memory = HitMemory()
         self.reset()
@@ -209,9 +209,9 @@ class HitTracker:
         elif (m := MOVE_RE.match(s)) and " to get pumped" not in low and "instructed" not in low:
             self._close()
             side = side_of(m.group(1), snap)
-            # shortcut: only the player's and Wally's item texts are known; a trainer's "<CLASS> <NAME> used X!"
-            # still logs an unknown-side hit, upgrade when the opposing trainer's name reaches the tracker
-            if side == "unknown" and m.group(1) in ITEM_USERS:
+            # "<user> used <item>!" (sText_PlayerUsedItem / sText_TrainerUsedItem): a bag item or ball, not a move
+            if side == "unknown" and self._is_item and self._is_item(m.group(2).strip()):
+                events.append({"type": "battle_item", "user": m.group(1), "item": m.group(2).strip(), "turn": self.turn})
                 return
             self._begin(snap, s, side=side, attacker=m.group(1), move=m.group(2).strip(), source="move",
                         unknown=[] if side != "unknown" else ["side"], **self._seats(snap, m.group(1), side, False))
