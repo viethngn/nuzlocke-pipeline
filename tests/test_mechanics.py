@@ -178,6 +178,23 @@ def test_truant_phase_from_the_last_turn():
     assert act_chance(slaking, R9)["p"] == 1
 
 
+def test_truant_dragged_in_acts_on_its_first_turn():
+    slaking = mon(ability="Truant")
+    roared = _truant_cond(["Foe ZIGZAGOON used Tackle!", "Torchic used Roar!", "Foe SLAKING was dragged out!"])
+    assert act_chance(slaking, R9, None, roared, "foe")["p"] == 1
+
+
+def test_truant_unread_loaf_wording_keeps_the_foe_acting(monkeypatch):
+    from pipeline.battle import condition_phrases as cph
+    # a folded turn (we recharge): the foe moved, then loafed; the loaf line is worded differently in this hack
+    fold = [["Foe SLAKING used Slack Off!"],
+            ["Torchic used Hyper Beam!", "Foe SLAKING used Slack Off!", "Torchic must recharge!",
+             "Foe SLAKING is loafing around!"]]
+    assert act_chance(mon(ability="Truant"), R9, None, _truant_cond(*fold), "foe")["p"] == 1
+    monkeypatch.setattr(cph, "LOAF", ("is lazing about", None))
+    assert act_chance(mon(ability="Truant"), R9, None, _truant_cond(*fold), "foe")["p"] == 1
+
+
 def test_preview_truant_foe_loafs_after_a_move():
     from pipeline.battle.preview import battle_preview
     from tests.test_preview import FakeCalc, T, bmon, state

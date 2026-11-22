@@ -222,11 +222,12 @@ class ConditionsTracker:
         self._feed_miss(t, self._mover or mover)      # a page may hold the "used" line and the miss
         self._feed_switches(t, changes)
         first = self._first_side(t)
-        if first and "is loafing around" in t:
+        if first and cph.LOAF[0] in t:
             self.acted[first] = (self.turn, False, False)
-        # shortcut: English "must recharge"; a hack's own wording leaves only the RAM recharging flag and the
-        # two-moves-in-one-turn count to mark the turn; read the battle strings if a foe shows loafing wrongly
-        if "must recharge" in t.casefold() or any(n in self.vol[s] for s in SIDES for n in TURN_LOCKS):
+        # shortcut: the phrases are checked against the Seaglass ROM only (test_condition_phrases_rom); a hack
+        # that words both differently leaves only the RAM recharging flag and the two-moves count to mark a
+        # folded turn; read the battle strings if a foe shows loafing wrongly
+        if cph.RECHARGE[0] in t or any(n in self.vol[s] for s in SIDES for n in TURN_LOCKS):
             self._odd = True
         for p in cph.ALL:
             if p.match not in t or not all(a in t for a in p.also) or any(n in t for n in p.not_):
@@ -295,6 +296,8 @@ class ConditionsTracker:
         # line is "Your foe's weak! Get 'em, X!"; "^" anchors a match to the page start
         hit = {side for match, side, _ in cph.SWITCH_IN + cph.SWITCH_OUT
                if (t.startswith(match[1:]) if match.startswith("^") else match in t)}
+        if cph.DRAGGED_IN[0] in t:      # only the opponent's name carries a prefix
+            hit.add("foe" if t.startswith(FOE_PREFIXES) else "you")
         for side in ("foe", "you"):
             if side not in hit:
                 continue

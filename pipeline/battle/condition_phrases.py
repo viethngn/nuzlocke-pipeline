@@ -235,3 +235,9 @@ SWITCH_OUT: tuple[tuple[str, str, str | None], ...] = (
     ("withdrew", "foe", "withdrew"),
     ("come back!", "you", "come back!"),
 )
+# Roar / Whirlwind / Dragon Tail / Red Card: a switch-in of the side the line names ("Foe X" or our X).
+DRAGGED_IN = ("was dragged out", "was\\ndragged out!")
+# Truant's phase lines (match, rom). A hack that words them differently leaves the turn unread: a loaf line
+# missed while "must recharge" is read keeps the foe's phase unknown (it keeps its move).
+LOAF = ("is loafing around", "is\\nloafing around!")
+RECHARGE = ("must recharge", "must\\nrecharge!")
