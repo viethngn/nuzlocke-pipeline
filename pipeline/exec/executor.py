@@ -8,7 +8,8 @@ from pipeline.exec.field import LAND_ENCOUNTER, WATER_ENCOUNTER, FieldMixin
 from pipeline.exec.fishing import FishingMixin
 from pipeline.exec.grind import GrindMixin
 from pipeline.exec.items import ItemsMixin
-from pipeline.exec.navigator import DELTA, TRAINER_FLAGS_START, _offmap_ok, double_walls, plan_path, sight_tiles
+from pipeline.exec.navigator import (DELTA, TRAINER_FLAGS_START, _offmap_ok, double_walls, ledge_landing, plan_path,
+                                     sight_tiles)
 from pipeline.exec.mart import MartMixin
 from pipeline.exec.naming import NamingMixin
 from pipeline.exec.pc import PcMixin
@@ -23,6 +24,8 @@ from pipeline.world.rom_image import RomImage
 from pipeline.world.world import World, WorldCache
 
 ARROW_TO_KEY = {"north": "up", "south": "down", "east": "right", "west": "left"}
+KEY_TO_ARROW = {v: k for k, v in ARROW_TO_KEY.items()}
+MAX_STEP_COUNT = 20
 CHUNK = 10
 MAP_SETTLE_FRAMES = 180
 LOCK_WAIT_FRAMES = 60
@@ -532,6 +535,41 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         self._last_stop = key
         return "; ".join(parts), repeated
 
+    def _sight_stop(self, s: GameState, nxt, watchers: list[dict], walls: set) -> tuple[str, dict]:
+        """(hint, flags) for a stop before `nxt`, a tile an unbeaten trainer sees: who (team), the party, a double
+        battle; flags `double` / `two_trainers`. The caller adds what to call next."""
+        ws = [w for w in watchers if nxt in w["tiles"]]
+        who = " and ".join(f"{w['trainer']}" + (f" ({', '.join(w['team'])})" if w.get("team") else "")
+                           + f" at {tuple(w['at'])}" for w in ws)
+        party = ", ".join(f"{m.nickname} {m.hp}/{m.max_hp}" for m in s.party if hasattr(m, "hp"))
+        few = ""
+        if sum(getattr(m, "hp", 0) > 0 and not getattr(m, "is_egg", False) for m in s.party) < 2:
+            few = (". With fewer than two usable Pokémon the game does not start a double battle "
+                   "(expansion 1.9.3 GetMonsStateToDoubles)")
+        if nxt in walls:
+            return (f"{who} would see you at {nxt} at once; party: {party}. With two usable Pokémon "
+                    'that starts one double battle against both (play it with battle_turn({"orders": '
+                    "[...]}))" + (f"{few}: as far as that rule goes, the two then challenge you one "
+                                  "after the other" if few else ""), {"double": True, "two_trainers": True})
+        dbl = ""
+        if any(w.get("double") for w in ws):
+            dbl = ('. This starts a double battle: play it with battle_turn({"orders": [...]}), '
+                   "one order per Pokémon of yours that can act") + few
+        return f"{who} would see you at {nxt}; party: {party}{dbl}", {"double": True} if dbl else {}
+
+    def _settled(self, st: GameState, status: str, reason: str, hint) -> tuple:
+        """(status, reason, hint, state) once the last step has landed: a wild battle, a message or a hatch it started
+        replaces the stop the walk had."""
+        settled = self._settle_step(st)
+        if settled.mode == "battle":
+            status, reason, hint = "interrupted", "battle", (
+                f"a wild battle started as the last step landed (the walk had stopped with {status}/{reason})")
+        elif settled.mode != "overworld":
+            status, reason, hint = "interrupted", "dialogue" if settled.text else "script_lock", settled.text or None
+            if self._stop_reason(settled, st) == "egg_hatching":
+                reason, hint = "egg_hatching", HATCH_STOP_HINT + self._hatch_tail()
+        return status, reason, hint, settled
+
     def walk_to(self, x: int, y: int, *, avoid_grass: bool = True, max_steps: int = 200,
                 swim: bool = False, fight_trainers: bool = False, confirm: bool = True,
                 detour_limit: float | None = 1.5) -> dict:
@@ -543,15 +581,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
 
         def res(status, reason, st, hint=None):
             if steps and st.mode == "overworld":
-                settled = self._settle_step(st)
-                if settled.mode == "battle":
-                    status, reason, hint = "interrupted", "battle", (
-                        f"a wild battle started as the last step landed (the walk had stopped with {status}/{reason})")
-                elif settled.mode != "overworld":
-                    status, reason, hint = "interrupted", "dialogue" if settled.text else "script_lock", settled.text or None
-                    if self._stop_reason(settled, st) == "egg_hatching":
-                        reason, hint = "egg_hatching", HATCH_STOP_HINT + self._hatch_tail()
-                st = settled
+                status, reason, hint, st = self._settled(st, status, reason, hint)
             if grass and grass.get("needed") and hint is None:
                 hint = GRASS_HINT
             out = goal_result(status, goal_d, reason, steps, st, hint)
@@ -726,33 +756,10 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 chain = positions[i + 1:last + 1]
                 nxt = next((p for p in chain if p in walls or (not fight_trainers and p in sight)), chain[0])
                 if nxt in walls or (not fight_trainers and nxt in sight):
-                    ws = [w for w in watchers if nxt in w["tiles"]]
-                    who = " and ".join(f"{w['trainer']}" + (f" ({', '.join(w['team'])})" if w.get("team") else "")
-                                       + f" at {tuple(w['at'])}" for w in ws)
-                    party = ", ".join(f"{m.nickname} {m.hp}/{m.max_hp}" for m in s.party if hasattr(m, "hp"))
-                    few = ""
-                    if sum(getattr(m, "hp", 0) > 0 and not getattr(m, "is_egg", False) for m in s.party) < 2:
-                        few = (". With fewer than two usable Pokémon the game does not start a double battle "
-                               "(expansion 1.9.3 GetMonsStateToDoubles)")
-                    if nxt in walls:
-                        out = res("interrupted", "trainer_ahead", s,
-                                  f"{who} would see you at {nxt} at once; party: {party}. With two usable Pokémon "
-                                  'that starts one double battle against both (play it with battle_turn({"orders": '
-                                  "[...]}))" + (f"{few}: as far as that rule goes, the two then challenge you one "
-                                                "after the other" if few else "")
-                                  + ". There is no way around: call again with fight_trainers=True to walk on and fight")
-                        out["double"] = out["two_trainers"] = True
-                        return out
-                    dbl = ""
-                    if any(w.get("double") for w in ws):
-                        dbl = ('. This starts a double battle: play it with battle_turn({"orders": [...]}), '
-                               "one order per Pokémon of yours that can act") + few
-                    out = res("interrupted", "trainer_ahead", s,
-                              f"{who} would see you at {nxt}; "
-                              f"party: {party}{dbl}. There is no way around: call again with fight_trainers=True "
-                              "to walk on and fight")
-                    if dbl:
-                        out["double"] = True
+                    hint, flags = self._sight_stop(s, nxt, watchers, walls)
+                    out = res("interrupted", "trainer_ahead", s, hint + ". There is no way around: call again with "
+                              "fight_trainers=True to walk on and fight")
+                    out.update(flags)
                     return out
                 if at_risk and any(p in tall for p in chain):
                     return res("interrupted", "encounter_at_risk", s, at_risk)
@@ -807,3 +814,109 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 break
             if not replan:
                 return res("failed", "stuck", s)  # path ended without reaching goal
+
+    def step(self, direction: str, count: int = 1, *, fight_trainers: bool = False, confirm: bool = True) -> dict:
+        """Move exactly `count` tiles `direction`, no planning. Per tile: the same stops as walk_to before the press
+        (a trainer's sight, an encounter at risk, a warp), one more press when the first only turned (or was lost),
+        then the same checks after it. `steps` counts tiles moved, `presses` the presses."""
+        d = str(direction).lower()
+        goal_d = {"type": "step", "direction": d, "count": count}
+        steps = presses = 0
+        note = None
+        s = self._state()
+
+        def res(status, reason, st, hint=None, **kw):
+            if presses and st.mode == "overworld":
+                status, reason, hint, st = self._settled(st, status, reason, hint)
+            out = {**goal_result(status, goal_d, reason, steps, st, hint), "presses": presses, **kw}
+            if note:
+                out["grass"] = {"note": note}
+            return out
+
+        if d not in DELTA:
+            return res("failed", "bad_direction", s, f"direction is up, down, left or right, not {direction!r}; "
+                       "nothing pressed")
+        if not isinstance(count, int) or not 1 <= count <= MAX_STEP_COUNT:
+            return res("failed", "bad_count", s, f"count is 1 to {MAX_STEP_COUNT}, not {count!r}; nothing pressed")
+        if s.mode != "overworld":
+            return res(*self._not_walkable(s))
+        dx, dy = DELTA[d]
+        goal = (s.x + dx * count, s.y + dy * count)
+        for _ in range(count):
+            world = self.world_cache.get(self.client, self.profile, self.rom, s)
+            here, nxt = (s.x, s.y), (s.x + dx, s.y + dy)
+            warps = {(w.x, w.y): w for w in world.map.warps}
+            arrow = here in warps and world.in_bounds(*here) and B.arrow_warp_dir(world.behavior(*here)) == KEY_TO_ARROW[d]
+            if nxt in warps or arrow:
+                at = here if arrow else nxt
+                w = warps[at]
+                return res("interrupted", "warp_ahead", s,
+                           f"{'this press' if arrow else f'the step onto {nxt}'} takes the warp at {at} to map "
+                           f"{w.dest_group}.{w.dest_num}; nothing pressed for it: walk_to({at[0]}, {at[1]}) takes it")
+            # every tile this press can carry you to: a ledge's landing, then ice or a current pushing on
+            chain = [nxt]
+            land = ledge_landing(world, *nxt, dx, dy, KEY_TO_ARROW[d], s.elevation) if world.in_bounds(*nxt) else None
+            if land:
+                chain.append(land[:2])
+            while len(chain) < MAX_STEP_COUNT and world.in_bounds(*chain[-1]):
+                b = world.behavior(*chain[-1])
+                push = B.current_dir(b) or (KEY_TO_ARROW[d] if b == B.MB_ICE else None)
+                if push is None:
+                    break
+                px, py = DELTA[ARROW_TO_KEY[push]]
+                chain.append((chain[-1][0] + px, chain[-1][1] + py))
+            watchers = self._watchers(s, world)
+            sight = set().union(*(w["tiles"] for w in watchers))
+            walls = double_walls(watchers, fight_trainers)
+            seen = next((p for p in chain if p in walls or (not fight_trainers and p in sight)), None)
+            if seen is not None:
+                hint, flags = self._sight_stop(s, seen, watchers, walls)
+                on = [{k: v for k, v in w.items() if k != "tiles"} for w in watchers if seen in w["tiles"]]
+                return res("interrupted", "trainer_ahead", s, hint + ". Nothing was pressed for this step: call again "
+                           "with fight_trainers=True to step on and fight", trainers={"avoided": False, "on_path": on},
+                           **flags)
+            method, kinds = ("water", WATER_ENCOUNTER) if self._is_surfing(s) else ("land", LAND_ENCOUNTER)
+            if self.encounter_check and any(world.in_bounds(*p) and world.behavior(*p) in kinds for p in chain):
+                try:
+                    why = self.encounter_check(s, confirm, method)
+                except Exception:  # noqa: BLE001 - an unreadable check leaves the step as it was
+                    why = None
+                if why and why.startswith("encounter_at_risk"):
+                    return res("interrupted", "encounter_at_risk", s, why.partition(":")[2].strip())
+                note = why or note
+            prev, pm = s, (s.map_group, s.map_num)
+            for _try in range(2):      # once more: the first tap of a new direction only turns (or a press is lost)
+                self._press(d)
+                presses += 1
+                s = self._await(pm)
+                if (s.x, s.y) != here or (s.map_group, s.map_num) != pm or s.mode != "overworld":
+                    break
+            same_map = (s.map_group, s.map_num) == pm
+            if same_map and s.mode == "overworld" and (s.x, s.y) in warps:
+                s = self._poll_map_change(pm)
+            moved = abs(s.x - here[0]) + abs(s.y - here[1]) if same_map else 1
+            steps += moved
+            if _fainted(prev, s):
+                return res("interrupted", "fainted", s)
+            if self._locked(s):
+                s = self._await_battle(s)
+            if s.mode == "battle":
+                return res("interrupted", "battle", s)
+            if (s.map_group, s.map_num) != pm or s.mode != "overworld":
+                if s.mode == "overworld":
+                    return res("interrupted", "map_changed", s,
+                               f"the step from {here} entered map {s.map_group}.{s.map_num} at ({s.x},{s.y})")
+                reason = self._stop_reason(s, prev)
+                hint, repeated = self._stop_hint(s, reason, goal, prev, chain)
+                return res("interrupted", reason, s, hint, **({"repeated_stop": True} if repeated else {}))
+            if (s.x, s.y) == here:
+                oid = next((o.local_id for o in s.objects if not o.is_follower and (o.x, o.y) == nxt), None)
+                return res("failed", "blocked", s,
+                           f"{nxt} did not let you through after 2 presses: "
+                           + (f"object local id {oid} was in the way" if oid is not None else
+                              "a wall, a ledge's wrong side or something not in the map data"), blocked=[*here, d])
+            if (s.x, s.y) != nxt:
+                return res("interrupted", "overshot", s,
+                           f"one press moved you from {here} to {(s.x, s.y)}, not one tile to {nxt}: a ledge, ice or a "
+                           "current carried you; look, then step again", moved={"from": list(here), "to": [s.x, s.y]})
+        return res("done", "stepped", s)
