@@ -22,7 +22,10 @@ def _death(ex, ev, faints) -> str:
     hit = (faints.get(d.get("cause_event")) or {}).get("hit") or {}    # older deaths keep the hit only there
     att = (c.get("attacker") or {}).get("species") or hit.get("attacker")
     move = c.get("move") or hit.get("move")
-    how = f"{att or 'unknown attacker'}'s {move or 'unknown move'}" if att or move else "cause unknown"
+    if c.get("self"):     # engine _cause: it hurt itself; self_kind "confusion" is the only kind with no move
+        how = "hurt itself in its confusion" if c.get("self_kind") == "confusion" else f"its own {move or 'unknown move'}"
+    else:
+        how = f"{att or 'unknown attacker'}'s {move or 'unknown move'}" if att or move else "cause unknown"
     by = "wild" if c.get("battle") == "wild" else (c.get("trainer") or "trainer") if c.get("battle") else "unknown battle"
     sp = (ex.species.get(d.get("species")) or {}).get("name") or "unknown species"
     return f"{d.get('nickname') or 'unnamed'} ({sp} Lv {d.get('level')}): {how}, {by} at {ev.get('map_name') or 'unknown'}"
@@ -86,11 +89,12 @@ def recap(run_dir: Path, ex: lookups.Extracted, ledger: RunLedger, narrations: i
         "areas_used": [_area(ex, k) for k in ledger.areas_used],
         "families_caught": len(ledger.families_caught),
         "trainers_beaten": {"count": len(won), "names": names[-TRAINER_NAMES:],
-                            **({"names_left_out": len(names) - TRAINER_NAMES} if len(names) > TRAINER_NAMES else {})},
+                            **({"names_left_out": len(names) - TRAINER_NAMES} if len(names) > TRAINER_NAMES else {}),
+                            # battles won whose trainer name the log does not hold
+                            **({"names_unknown": len(won) - len(names)} if len(won) > len(names) else {})},
         "open_questions": [{"qid": e["data"].get("qid"), "kind": e["data"].get("kind"),
                             **_cut(e["data"].get("question") or "", "question", CUT)} for e in asked[-QUESTIONS:]],
         "notes": kept,
-        "loose_notes": [{"text": e["data"].get("text")} for e in notes if not e["data"].get("topic")][-10:],
         "narrations": [{"id": e["id"], **_cut(e["data"]["text"], "text", CUT)}
                        for e in (stories[-narrations:] if narrations > 0 else [])],
     }
