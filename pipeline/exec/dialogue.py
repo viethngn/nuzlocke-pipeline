@@ -196,11 +196,17 @@ class DialogueMixin:
         if s.mode != "overworld":
             return goal_result("failed", goal, "not_in_overworld", 0, s)
         steps = 0
-        if direction is not None:
-            if direction not in DELTA:
-                return goal_result("failed", goal, "bad_direction", 0, s)
+        if direction is not None and direction not in DELTA:
+            return goal_result("failed", goal, "bad_direction", 0, s)
+        if direction is not None and s.facing != direction:
+            # a tap only turns when facing another way; facing it already, it would step
             self._tap(direction.capitalize(), TURN_HOLD, TURN_RELEASE)
             steps += 1
+            t = self._state()
+            if (t.x, t.y) != (s.x, s.y):
+                return goal_result("interrupted", goal, "moved", steps, t,
+                                   f"the turn tap moved the player from ({s.x}, {s.y}) to ({t.x}, {t.y}); "
+                                   "nothing was pressed after it")
         self._tap("A", A_HOLD, A_RELEASE)
         steps += 1
         s = self._wait_dialogue()

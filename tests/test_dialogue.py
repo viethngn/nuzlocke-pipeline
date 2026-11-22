@@ -211,6 +211,24 @@ def test_interact_turns_then_a_then_advances():
     assert r["hint"] == "Hi"
 
 
+def test_interact_already_facing_presses_no_direction():
+    sim = Sim([])
+    sim.read = lambda c, p: GameState(
+        frame=0, mode="dialogue" if 1 <= sim.presses.count("A") < 2 else "overworld",
+        map_group=0, map_num=0, x=0, y=0, facing="up", text="Hi")
+    r = ex(sim).interact("up")
+    assert sim.presses == ["A", "A"] and r["status"] == "done"
+
+
+def test_interact_stops_when_the_tap_moved_the_player():
+    sim = Sim([])
+    sim.read = lambda c, p: GameState(frame=0, mode="overworld", map_group=0, map_num=0,
+                                      x=0, y=-sim.presses.count("Up"), facing="down")
+    r = ex(sim).interact("up")
+    assert r["status"] == "interrupted" and r["reason"] == "moved"
+    assert "A" not in sim.presses and "(0, 0)" in r["hint"] and "(0, -1)" in r["hint"]
+
+
 def _unknown(sim):
     sim.read = lambda c, p: GameState(frame=0, mode="unknown", map_group=0, map_num=0, x=0, y=0)
     return sim
