@@ -27,7 +27,7 @@ HURT_RE = re.compile(r"^(.+?) (?:was|is) (?:hurt|damaged) by (.+?)[!.]|^(.+?) is
 SAPPED_RE = re.compile(r"^(.+?)'s health is sapped by ")
 # ROM heal texts (Seaglass 3.0): Ingrain, Aqua Ring, an item's or ability's 1/16 (Leftovers, Black Sludge, Rain Dish), a berry
 HEAL_RE = re.compile(r"^(.+?) absorbed nutrients with its roots|^aqua ring restored (.+?)'s hp"
-                     r"|^(.+?)'s (.+?) restored its hp a little|^(.+?) restored hp using its ", re.I)
+                     r"|^(.+?)'s (.+?) restored its hp a little|^(.+?) restored hp using its |^(.+?)'s (.+?) restored health", re.I)
 MULTI_RE = re.compile(r"hit (\d+) time", re.I)
 ITEM_USERS = ("You", "WALLY")      # "You used X!" / "WALLY used X!": a bag item or ball, not a move (battle_message.c)
 ITEMS = ("life orb", "rocky helmet", "sticky barb", "black sludge", "jaboca", "rowap")
@@ -249,8 +249,8 @@ class HitTracker:
         if (m := SAPPED_RE.match(s)):
             return m.group(1), "other", False, 8
         if (m := HEAL_RE.match(s)):
-            if m.group(5):
-                return m.group(5), "item", True, None          # a berry: its amount depends on the berry
+            if m.group(5) or m.group(6):
+                return m.group(5) or m.group(6), "item", True, None   # a berry: its amount depends on the berry
             item = (m.group(4) or "").lower() in ("leftovers", "black sludge")
             return m.group(1) or m.group(2) or m.group(3), "item" if item else "other", True, 16
         m = HURT_RE.match(s)
