@@ -5,9 +5,10 @@ from pipeline.exec.navigator import _offmap_ok
 from pipeline.world import behaviors as B
 from pipeline.world.world import World
 
-LEGEND = ('@ you, # not walkable, . floor, " tall grass, ~ water, v^<> ledge (jump way), D warp, '
-          'T unbeaten trainer, t beaten, i item ball, o other object, ! seen by an unbeaten trainer, '
-          '? walkable, effect not drawn (ice, slide, hole, one-way edge, unnamed), blank off the map')
+LEGEND = ('@ you, # wall, . floor, " tall/long grass (other encounter tiles unmarked), ~ water, '
+          'v^<> ledge (jump way), D warp (way not shown), ? effect not drawn (current, ice, slide, hole, one-way), '
+          '! floor in unbeaten sight, blank off map. Upper live, lower ROM spot (stale?): T trainer, '
+          'B beaten, I item, O other, U unknown. Heights not drawn: bridges, raised floors may not connect')
 _LEDGE = {"south": "v", "north": "^", "west": "<", "east": ">"}
 # Walkable behaviours that move or stop the player in a way the grid does not draw.
 _SPECIAL = {B.MB_ICE, B.MB_THIN_ICE, B.MB_CRACKED_ICE, B.MB_CRACKED_FLOOR, B.MB_CRACKED_FLOOR_HOLE, B.MB_MT_PYRE_HOLE,
@@ -26,6 +27,8 @@ def _terrain(world: World, x: int, y: int, warps: set) -> str:
         return _LEDGE[B.jump_dir(mb)]
     if world.tile(x, y)[1]:
         return "#"
+    if B.current_dir(mb):
+        return "?"                                   # one-way like a ledge
     if B.is_water(mb):
         return "~"
     if B.is_tall_grass(mb):
@@ -36,20 +39,24 @@ def _terrain(world: World, x: int, y: int, warps: set) -> str:
 def text_grid(world: World, at: tuple[int, int], objects: list[dict], sight: set,
               half_w: int = 7, half_h: int = 5) -> list[str]:
     """One string per row, (2*half_w+1) x (2*half_h+1) cells centred on `at` (origin at[0]-half_w, at[1]-half_h);
-    LEGEND names the marks. `objects`: room_objects rows; `sight`: tiles unbeaten trainers see. It suggests no route."""
+    LEGEND names the marks. `objects`: room_objects rows (`live`, `kind`, `beaten`, `taken`); `sight`: tiles unbeaten
+    trainers see. It suggests no route."""
     warps = {(w.x, w.y) for w in world.map.warps}
     marks = {}
     for o in objects:
+        if o.get("taken") is True:
+            continue                                                           # a taken item or gift is gone
         if o["kind"] == "trainer":
-            marks[tuple(o["at"])] = "t" if o.get("beaten") is True else "T"     # unknown counts as unbeaten
+            c = "B" if o.get("beaten") is True else "T"                       # unknown counts as unbeaten
         else:
-            marks[tuple(o["at"])] = "i" if o["kind"] == "item" else "o"
+            c = {"item": "I", "unknown": "U"}.get(o["kind"], "O")
+        marks[tuple(o["at"])] = c if o["live"] else c.lower()
     marks[tuple(at)] = "@"
     rows = []
     for y in range(at[1] - half_h, at[1] + half_h + 1):
         row = ""
         for x in range(at[0] - half_w, at[0] + half_w + 1):
             c = marks.get((x, y)) or _terrain(world, x, y, warps)
-            row += "!" if (x, y) in sight and c not in "@TtioD " else c
+            row += "!" if c == "." and (x, y) in sight else c      # never hides grass, a ledge or an object
         rows.append(row)
     return rows

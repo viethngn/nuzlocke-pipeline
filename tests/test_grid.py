@@ -17,24 +17,55 @@ def _fixture():
 
 
 def test_a_5x5_room_with_a_wall_column_a_ledge_grass_a_trainer_and_its_sight():
-    objects = [{"at": [4, 0], "kind": "trainer", "beaten": False}, {"at": [0, 4], "kind": "item"},
-               {"at": [2, 4], "kind": "trainer", "beaten": True}, {"at": [1, 1], "kind": "npc"}]
+    objects = [{"at": [4, 0], "kind": "trainer", "beaten": False, "live": True},
+               {"at": [0, 4], "kind": "item", "live": True},
+               {"at": [2, 4], "kind": "trainer", "beaten": True, "live": True},
+               {"at": [1, 1], "kind": "npc", "live": True}]
     rows = text_grid(_fixture(), (2, 2), objects, {(4, 1), (4, 2), (4, 3)}, half_w=2, half_h=2)
     assert rows == ['"".#T',
-                    '.o.#!',
+                    '.O.#!',
                     '?.@#!',
                     '.v.#!',
-                    'i.t.D']
+                    'I.B.D']
 
 
-def test_off_the_map_is_blank_and_unknown_beaten_is_unbeaten():
-    rows = text_grid(_fixture(), (0, 0), [{"at": [1, 0], "kind": "trainer", "beaten": None}], set(),
-                     half_w=2, half_h=1)
-    assert rows == ['     ', '  @T.', '  ...']
+def test_sight_is_drawn_only_over_plain_floor():
+    sight = {(0, 0), (1, 3), (0, 2), (2, 1), (4, 4), (3, 0)}            # grass, ledge, ice, floor, warp, wall
+    rows = text_grid(_fixture(), (2, 2), [], sight, half_w=2, half_h=2)
+    assert rows == ['"".#.', '..!#.', '?.@#.', '.v.#.', '....D']
 
 
-def test_room_grid_on_a_full_15x11_window_stays_under_700_characters():
-    grass = {(x, y): B.MB_TALL_GRASS for x in range(8) for y in range(6)}   # every cell escaped in JSON
+def test_not_live_objects_are_lower_case_unknown_has_its_own_mark_and_taken_ones_are_gone():
+    objects = [{"at": [0, 1], "kind": "trainer", "beaten": None, "live": False},   # unknown beaten counts unbeaten
+               {"at": [1, 1], "kind": "trainer", "beaten": True, "live": False},
+               {"at": [2, 1], "kind": "item", "live": False},
+               {"at": [0, 3], "kind": "gift", "live": False},
+               {"at": [2, 3], "kind": "unknown", "live": True},
+               {"at": [4, 1], "kind": "item", "live": False, "taken": True},
+               {"at": [4, 3], "kind": "gift", "live": True, "taken": True}]
+    rows = text_grid(_fixture(), (2, 2), objects, set(), half_w=2, half_h=2)
+    assert rows[1] == 'tbi#.' and rows[3] == 'ovU#.'
+
+
+def test_a_current_is_one_way_so_it_is_drawn_as_an_undrawn_effect():
+    world = make_world(behaviours={(1, 0): B.MB_EASTWARD_CURRENT, (2, 0): B.MB_DEEP_WATER})
+    assert text_grid(world, (0, 0), [], set(), half_w=2, half_h=0) == ['  @?~']
+
+
+def test_a_map_smaller_than_the_window_has_a_blank_border():
+    rows = text_grid(_fixture(), (2, 2), [], set())                      # 15 x 11 around an 8 x 6 map
+    assert rows[:3] == [' ' * 15] * 3 and rows[9:] == [' ' * 15] * 2
+    assert all(r[:5] == ' ' * 5 and r[13:] == '  ' for r in rows)
+    assert rows[5] == '     ?.@#....  '
+
+
+def test_the_legend_says_what_the_grid_does_not_draw():
+    for words in ("Heights not drawn", "encounter tiles unmarked", "way not shown", "current", "lower ROM spot"):
+        assert words in LEGEND
+
+
+def test_room_grid_on_a_full_15x11_window_stays_under_800_characters():
+    grass = {(x, y): B.MB_TALL_GRASS for x in range(8) for y in range(6)}
     world = make_world(behaviours=grass)
     world.map.objects = [ObjectEvent(local_id=1, graphics_id=7, x=5, y=1, elevation=0, script=0x08000000, flag_id=0,
                                      movement_type=8, trainer_type=1, trainer_range=3)]
@@ -44,7 +75,7 @@ def test_room_grid_on_a_full_15x11_window_stays_under_700_characters():
     ex._script_events = []
     r = ex.room_grid(sim.read(None, None))
     assert r["origin"] == [-4, -3] and len(r["rows"]) == 11 and all(len(row) == 15 for row in r["rows"])
-    assert r["rows"][5][7] == "@" and r["rows"][4][9] == "T" and r["rows"][5][9] == "!"
-    assert len(json.dumps(r)) <= 700
-    worst = {"origin": [-1000, -1000], "rows": ['"' * 15] * 11, "legend": LEGEND}   # all grass: each cell escaped
-    assert len(json.dumps(worst)) <= 700
+    assert r["rows"][5][7] == "@" and r["rows"][4][9] == "T" and r["rows"][5][9] == '"'   # sight never hides grass
+    assert len(json.dumps(r)) <= 800
+    for origin in ([-7, -5], [999, 999]):                                 # all grass: each cell escaped in JSON
+        assert len(json.dumps({"origin": origin, "rows": ['"' * 15] * 11, "legend": LEGEND})) <= 800
