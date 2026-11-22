@@ -126,6 +126,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         self.run_ledger = None        # () -> the run's RunLedger, wired by the MCP server (handed to the battle actor)
         self.catch_refusal = None     # () -> the rules' refusal of a catch now, wired by the MCP server (likewise)
         self.exp_cap_note = None      # (battler personalities) -> RulesEngine.exp_cap_note, wired by the MCP server (likewise)
+        self.run_dir = None           # the active run's folder, wired by the MCP server (the battle actor's discovery queue)
         self.hold_run = False         # hold_b ROMs: the player's set_running choice, honoured by every walked step
         self.run_seen = None          # {"on", "source"}: the toggle's last message seen by this process (no RAM address)
 
@@ -143,7 +144,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 calc = CalcService(type_chart=type_chart_patch(tables))
             except Exception:  # noqa: BLE001 - previews degrade to a plain summary without the calc
                 calc = None
-            self._battle = BattleActor(self.client, self.profile, tables, calc, reader=self._read)
+            self._battle = BattleActor(self.client, self.profile, tables, calc, reader=self._read,
+                                       run_dir=self.run_dir)
             self._battle.log_battle = self.log_battle
             self._battle.run_ledger, self._battle.catch_refusal = self.run_ledger, self.catch_refusal
             self._battle.exp_cap_note = self.exp_cap_note
