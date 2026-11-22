@@ -390,7 +390,8 @@ def _area_trainers(ex, a, state, mn, starter=None) -> dict[str, list[dict]]:
     """The trainer_battle events on the area's maps (script_events.json) joined with trainers.json, by map name
     ("Name (group.num)" when several maps share that name). `beaten` is the game's trainer flag
     (absent with no state, null when the flags are not read); a beaten trainer's team is left out to keep a busy
-    route short. A rival's fights for another starter are left out (bosses.json variants, as boss_info does)."""
+    route short. A rival's fight for another starter is left out where this run's fight stands on the same tile
+    (bosses.json variants, as boss_info does); any other variant stays with variant_unknown."""
     ev = ex._load("script_events") or []
     ev = ev if isinstance(ev, list) else ev.get("events", [])
     maps = set(a.get("maps") or [])
@@ -398,14 +399,17 @@ def _area_trainers(ex, a, state, mn, starter=None) -> dict[str, list[dict]]:
     for e in ev:
         if e.get("type") == "trainer_battle" and e.get("map") in maps:
             tid = e.get("trainer")      # no id: each tile is its own trainer
-            key = (tid, e["map"]) if tid is not None else (None, e["map"], e.get("x"), e.get("y"))
+            key = (tid, e["map"]) if tid is not None else (None, e["map"], e.get("x"), e.get("y"), e.get("script"))
             tiles = seen.setdefault(key, (e, []))[1]
             if e.get("x") is not None and e.get("y") is not None and [e["x"], e["y"]] not in tiles:
                 tiles.append([e["x"], e["y"]])
     trs = {t.get("id"): t for t in ex._load("trainers") or []}
     tags = {b.get("trainer"): b["variant"] for b in ex.bosses if b.get("variant")}
-    if starter:
-        seen = {k: v for k, v in seen.items() if tags.get(k[0], {}).get("starter", starter) == starter}
+    mine = lambda tid: tid in tags and tags[tid].get("starter") == starter     # noqa: E731
+    ours = {(k[1], *xy) for k, (_, tiles) in seen.items() if starter and mine(k[0]) for xy in tiles}
+    # another starter's fight goes only where this run's fight stands on the same tile; else it may be the only one
+    seen = {k: v for k, v in seen.items()
+            if not (k[0] in tags and not mine(k[0]) and any((k[1], *xy) in ours for xy in v[1]))}
     name_of = {m: mn.get(m) or e.get("map_name") or m for (_, m, *_), (e, _) in seen.items()}
     shared = {n for n in name_of.values() if sum(v == n for v in name_of.values()) > 1}
     out: dict = {}
@@ -417,7 +421,7 @@ def _area_trainers(ex, a, state, mn, starter=None) -> dict[str, list[dict]]:
             row["at_unknown"] = True
         if t and t.get("double"):
             row["double"] = True
-        if tid in tags and not starter:     # one row per rival variant: which is this run's is not known
+        if tid in tags and not mine(tid):   # a rival variant not known to be this run's
             row["variant_unknown"] = True
         if tid in tags and tags[tid].get("player_gender"):  # the player's gender is not read: both stay
             row["player_gender"] = tags[tid]["player_gender"]
