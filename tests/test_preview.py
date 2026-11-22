@@ -3,8 +3,9 @@ from types import SimpleNamespace as NS
 import pytest
 
 from pipeline.battle.mechanics import rules_for
-from pipeline.battle.preview import (STAT_KEYS, battle_preview, calc_stats, evolution_packet, infer_evs,
-                                     move_learn_packet, to_calc_move, to_calc_pokemon, type_chart_patch)
+from pipeline.battle.preview import (STAT_KEYS, _kills, battle_preview, calc_stats, evolution_packet, infer_evs,
+                                     move_learn_packet, switch_warning, to_calc_move, to_calc_pokemon,
+                                     type_chart_patch)
 from pipeline.battle.state import BattleMon, BattleState
 from pipeline.calc.service import CalcService
 from pipeline.rom.tables import GEN9_TYPE_CHART, Move, Species, TYPE_NAMES
@@ -618,3 +619,76 @@ def test_unverified_move_fields_give_unknown_damage():
         profile = NS(mechanics={"gen": 9, "move_fields": {"kind": "verified"}})
     assert "minPct" in battle_preview(state(bmon(1, moves=(6,)), bmon(2, moves=(1,))), Verified(), FakeCalc(),
                                       rules=R9)["mine"][0]
+
+
+# -- abilities the calc does not know --------------------------------------------------------------
+
+def test_unknown_foe_ability_is_flagged_and_bounded():
+    p = battle_preview(state(bmon(), bmon(ability="Water Power")), T, FakeCalc())
+    row = next(r for r in p["theirs"] if "maxPct" in r)
+    assert row["ability_unmodelled"] == "Water Power"
+    assert row["could_be_up_to"] == round(row["maxPct"] * 1.5, 1)
+    assert row["crit_could_be_up_to"] == round(row["critMaxPct"] * 1.5, 1)
+    assert all("could_be_up_to" not in r for r in p["mine"])          # our rows are never raised
+
+
+def test_our_unknown_ability_is_flagged_not_bounded():
+    p = battle_preview(state(bmon(ability="Water Power"), bmon()), T, FakeCalc())
+    row = p["mine"][0]
+    assert row["ability_unmodelled"] == "Water Power" and "could_be_up_to" not in row
+    assert all("ability_unmodelled" not in r for r in p["theirs"])
+
+
+def test_unread_ability_is_not_flagged():
+    p = battle_preview(state(bmon(), bmon(ability="")), T, FakeCalc())
+    assert all("ability_unmodelled" not in r for r in p["theirs"])
+
+
+def test_kills_and_switch_warning_use_the_bound():
+    r = {"move": "Bubble Beam", "maxPct": 70.0, "critMaxPct": 80.0, "could_be_up_to": 105.0}
+    assert _kills(r, "maxPct", 100, 100)
+    assert "can KO" in switch_warning([r], "Lighthouse", 100, 100)
+    assert not _kills({"move": "Bubble Beam", "maxPct": 70.0}, "maxPct", 100, 100)
+    assert _kills({"critMaxPct": 80.0, "crit_could_be_up_to": 120.0}, "critMaxPct", 100, 100)
+
+
+def _profiled(effects):
+    class Profiled(FakeTables):
+        profile = NS(mechanics={"move_fields": {"kind": "verified"}, "ability_effects": effects})
+    return Profiled()
+
+
+def test_profile_type_boost_replaces_the_flag():
+    foe = bmon(2, moves=(3, 1), ability="Water Power")
+    plain = battle_preview(state(bmon(), foe), T, FakeCalc())["theirs"]
+    boosted = battle_preview(state(bmon(), foe), _profiled({"Water Power": {"type_boost": {"Water": 1.5}}}),
+                             FakeCalc())["theirs"]
+    water, tackle = boosted
+    assert water["maxPct"] == plain[0]["maxPct"] * 1.5 and water["critMaxPct"] == plain[0]["critMaxPct"] * 1.5
+    assert water["minPct"] == plain[0]["minPct"] * 1.5
+    assert water["ability_applied"] == "Water Power"
+    assert tackle["maxPct"] == plain[1]["maxPct"]              # another type is not boosted
+    for r in boosted:
+        assert "ability_unmodelled" not in r and "could_be_up_to" not in r
+
+
+def test_profile_as_sends_that_ability_to_the_calc():
+    t = _profiled({"Water Power": {"as": "Torrent"}})
+    spec = to_calc_pokemon(bmon(ability="Water Power"), t)
+    assert spec["ability"] == "Torrent" and "ability_unmodelled" not in spec
+    assert to_calc_pokemon(bmon(ability="Water Power"), T)["ability_unmodelled"] == "Water Power"
+    assert "ability" not in to_calc_pokemon(bmon(ability="Water Power"), T)    # nothing unknown goes to the calc
+
+
+def test_profile_without_mechanics_does_not_raise():
+    foe = bmon(2, moves=(3,), ability="Water Power")
+    base = battle_preview(state(bmon(), foe), T, FakeCalc())                   # profile = None
+    bare = NS(species=T.species, move=T.move, ability=T.ability, item=T.item, type_chart=T.type_chart,
+              type_chart_diff_vs_gen9=T.type_chart_diff_vs_gen9)              # no profile attribute
+    assert battle_preview(state(bmon(), foe), bare, FakeCalc())["theirs"] == base["theirs"]
+    assert base["theirs"][0]["ability_unmodelled"] == "Water Power" and "could_be_up_to" in base["theirs"][0]
+
+    class NoMechanics(FakeTables):
+        profile = NS(mechanics=None)
+    row = battle_preview(state(bmon(), foe), NoMechanics(), FakeCalc())["theirs"][0]
+    assert row["ability_unmodelled"] == "Water Power"            # move data unverified: no numbers, still flagged
