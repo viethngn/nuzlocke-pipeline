@@ -2091,3 +2091,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** Water Power was dropped silently and killed Lighthouse (item 283). 1.5 is the largest single-ability damage boost in the engine's own abilities of this kind; a hack could exceed it, so the row says "not modelled", not "safe".
 - **Cost if wrong / revisit when:** more warnings than needed against unknown abilities; a hack ability stronger than 1.5 times still gets past the number, though not past the flag.
 - **Refs:** docs/audits/2026-11-22/3-preview.md finding 1
+
+### D-181 · 2026-11-22 · Every live check builds its scenario with dev cheats
+- **By:** user ("for all tests, use cheat to create the necessary scenarios for tests. applicable to all rounds and also moving forward")
+- **Scope:** general
+- **Decision:** a live check is never reached by playing, and never by copying a real run's state. Its scenario is set up on a test run (story `pipeline-tests`) with `nuz dev` cheats: party, levels and exp, moves, abilities, items, battle weather, position, flags. A cheat a check needs and `nuz dev` lacks is built as part of that round. The limits of the first cheats ruling stay: test runs only (`require_test_run`), each cheat logged as an event, never an MCP tool the player can call, and written from profile layouts so they work on any ROM. Real runs never cheat.
+- **Why:** playing to a scenario wastes hours and tokens, and a real run's state cannot be loaded for tests without the user's OK each time.
+- **Cost if wrong / revisit when:** a cheat-built state the game would never produce can hide or invent a fault; a check that looks odd is repeated once on a played state.
+- **Refs:** pipeline/dev.py; docs/superpowers/specs/2026-11-22-fix-round-design.md
