@@ -440,7 +440,7 @@ def test_heal_lists_every_center_and_offers_a_far_pick_without_a_town():
     r = sim.heal_at_center()
     assert r["reason"] == "choose_center" and sim.travels == [] and r["center"]["town"] == "Fallarbor Town"
     assert "Lavaridge Town, 20 steps" in r["hint"] and "town=" in r["hint"]
-    assert r["centers"] == [{"town": "Lavaridge Town", "map": "0.5", "steps": 20, "trainers_on_path": ["Bug Catcher Rick"]},
+    assert r["centers"] == [{"town": "Lavaridge Town", "map": "0.5", "steps": 20, "trainers_on_path": [RICK]},
                             {"town": "Fallarbor Town", "map": "0.6", "steps": 300, "trainers_on_path": []}]
     assert "town=" in r["center"]["why"]
 
@@ -618,3 +618,12 @@ def test_heal_detour_stop_on_the_walk_to_the_nurse_resumes():
     sim.walk_to = lambda x, y, **kw: {"status": "interrupted", "reason": "trainer_ahead", "steps": 0, "detour": True}
     r = sim.heal_at_center()
     assert r["detour"] is True and "detour_limit=None" in r["resume"]
+
+
+def test_heal_trainer_stop_carries_the_trainers_bag():
+    """Task 20 review: the stop before the walk keeps the whole trainer (team, bag), in `center` and in `centers`."""
+    ed = {**RICK, "items": ["Hyper Potion"]}
+    r = two_center_sim([{"map": "0.5", "steps": 12, "trainers_on_path": [ed]}]).heal_at_center()
+    assert r["reason"] == "trainer_ahead"
+    assert r["center"]["trainers_on_path"][0]["items"] == ["Hyper Potion"]
+    assert r["centers"][0]["trainers_on_path"][0]["items"] == ["Hyper Potion"]

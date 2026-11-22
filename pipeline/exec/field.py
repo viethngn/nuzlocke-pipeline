@@ -303,7 +303,7 @@ class FieldMixin(StatusMixin):
             target = "pokemon_center" if not town else [int(v) for v in sorted(wanted)[0].split(".")]
             routes = self._routes(list(centers), s, limit=CENTERS_LISTED) if hasattr(self, "_routes") else []
             listing[:] = [{"town": centers[r["map"]].get("town"), "map": r["map"], "steps": r["steps"],
-                           "trainers_on_path": [t["trainer"] for t in r["trainers_on_path"]],
+                           "trainers_on_path": r["trainers_on_path"],
                            **({"two_trainers": True} if r.get("two_trainers") else {})}
                           for r in sorted(routes, key=lambda r: r["steps"])]
             if town:

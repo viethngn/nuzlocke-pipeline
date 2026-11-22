@@ -295,4 +295,8 @@ def test_trainer_ahead_shows_its_held_items_and_bag():
                                     {"species_name": "Geodude", "level": 21, "item_name": None}]}}
     seen = ex.walk_to(7, 2)["trainers"]["on_path"][0]
     assert seen["items"] == ["Hyper Potion"]
-    assert seen["team"] == ["Vigoroth Lv23 (Sitrus Berry)", "Geodude Lv21"]
+    r = ex.walk_to(7, 2)
+    seen = r["trainers"]["on_path"][0]
+    assert seen["items"] == ["Hyper Potion"]
+    assert seen["team"] == ["Vigoroth Lv23 @ Sitrus Berry", "Geodude Lv21"]
+    assert "Hiker Ed (Vigoroth Lv23 @ Sitrus Berry, Geodude Lv21)" in r["hint"]
