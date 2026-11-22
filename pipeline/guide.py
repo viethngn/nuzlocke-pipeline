@@ -294,8 +294,11 @@ TOPICS: dict[str, dict] = {
                        " A done walk that detoured reports `trainers.detour_steps`; a replan after a bump never stops"
                        " for a detour. Encounter tiles: when the way crosses an unused area's tall grass, cave floor "
                        "or water while surfing (whatever avoid_grass says; in a cave there is no way around) it stops"
-                       " before the first one with interrupted/encounter_at_risk (no Poke Balls, a lead below half "
-                       "HP, or one Pokemon alive while another waits in the PC) unless confirm=True. "
+                       " before the first one with interrupted/encounter_at_risk only when that encounter is at risk (no "
+                       "Poke Balls, a dead lead or one below half HP, or one Pokemon alive while another waits in the"
+                       " PC) unless confirm=True; otherwise it walks in and `grass.note` says the encounter counts. "
+                       "failed/current_drift: a water current pushed you off the path again and again (pick a target "
+                       "downstream or go around). "
                        "failed/unreachable (nothing pressed): the hint says what blocks the tile (the nearest tile "
                        "you can reach, or walls, water, ledges). failed/blocked after the walk has moved: `blocked: "
                        "[[x, y, dir], ...]` (the steps that did not move you, in order: the last one stopped the "
@@ -341,10 +344,16 @@ TOPICS: dict[str, dict] = {
                          "`needed_legs` when a leg needed tall grass, and the hint names those legs and maps. Each "
                          "leg avoids unbeaten trainers' sight and stops as walk_to does (trainer_ahead with `double`,"
                          " `two_trainers`, `detour`; encounter_at_risk unless confirm=True); `trainers` sums the legs"
-                         " and `trainers.detour_steps` sums their detours.",
+                         " and `trainers.detour_steps` sums their detours. `avoid_grass` keeps each leg out of tall grass "
+                         "when it can. interrupted/leg_budget: 50 legs in one call (call again to continue); "
+                         "failed/not_on_graph: your tile is in no walkable region of the world graph; "
+                         "failed/warp_did_not_fire: a door or warp tile was reached but the map did not change; "
+                         "failed/field_move_refused: no prompt for the gate's field move appeared.",
             "find_encounter": "Ends done/battle when one begins; interrupted on a stop while pacing (dialogue, a map "
                               "change, step_budget after max_steps; rods: max_casts). failed with nothing pressed: "
                               "bad_method, not_in_overworld, not_surfing, no_encounter_tiles (none on this map) or "
+                              "no_free_tile_to_pace (tiles can be reached but no tile next to one is free to pace onto: a "
+                              "wall, a warp or a trainer's sight on every side) or "
                               "no_reachable_encounter_tiles (the hint names the nearest tile and the gate, e.g. a Cut"
                               " tree, that walls it off); both hints name the nearest map you can reach with "
                               "encounters of that method, the travel_to to get there and whether its area is still "
@@ -389,7 +398,9 @@ TOPICS: dict[str, dict] = {
                               "`status`. done/healed records a `heal` event with every member's HP before and after; "
                               "done/healed_unverified: some party slots could not be read, so no heal event is "
                               "written (check `team`); failed/not_healed: the dialogue ended but the hint's Pokemon "
-                              "are still hurt. Refused (rule_blocked, nothing pressed) while a dead Pokemon is in the"
+                              "are still hurt; failed/nurse_not_found: no one at the nurse's tile; failed/no_access_to_nurse: no "
+                              "reachable tile in front of her; failed/no_heal_prompt: talking to her opened no choice "
+                              "prompt (`text_seen`). Refused (rule_blocked, nothing pressed) while a dead Pokemon is in the"
                               " party, since the nurse would revive it. After done/healed it saves: `saved: true`, or"
                               " `saved: false` with `save: {status, reason, hint}` (a failed save never fails the "
                               "heal)."}},
@@ -631,7 +642,8 @@ TOPICS: dict[str, dict] = {
                      "yet), the ball is in the rules' banned_items, or the run is over; rule_check_failed when the "
                      "rules cannot be checked (e.g. no encounter verdict for this battle): fail closed, nothing "
                      "pressed. A catch gives exp as a KO does: `level_cap` (the preview's `catch_level_cap`, read "
-                     "before the throw) is a note, never a refusal.",
+                     "before the throw) is a note, never a refusal. failed/no_ball (nothing pressed): that ball is not "
+                     "in the bag.",
             "learn_move": "The previous result's prompt packet has the new move and the current ones. A slot answer "
                           "to an open \"Stop learning X?\" is refused with nothing pressed. In a battle: done/turn or "
                           "the battle's end after the text, or interrupted/choice_prompt if another prompt follows; "
@@ -660,7 +672,9 @@ TOPICS: dict[str, dict] = {
                              "hatch scene is not discovered. It works the same in a trainer double battle (a party "
                              "menu then stops as battle_turn's choose_switch, with `position`); "
                              "interrupted/double_battle_unsupported in a wild double battle or one beside a partner "
-                             "(nothing pressed: call ask_user).",
+                             "(nothing pressed: call ask_user). Refused with nothing pressed: failed/wrong_tool on a learn-move "
+                             "or \"Stop learning X?\" prompt (use learn_move), failed/unknown_prompt on a prompt it does "
+                             "not handle (`text` in the result).",
             "choose_party": "Each pick is chosen by ENTER in its submenu and read back in RAM, then CONFIRM: "
                             "done/chosen with `chosen` [{slot (from 0), nickname, personality}]. Pick fewer than 3 "
                             "when fewer can fight. Refused with nothing pressed: not_live_checked (until battles "
@@ -774,8 +788,7 @@ TOPICS: dict[str, dict] = {
                           "selected. Refused before any press: rule_blocked (a dead Pokemon outside the graveyard "
                           "box: use bury; a living one into it), failed/last_pokemon (the last living party member), "
                           "bad_box, box_full, bad_slot. failed/not_deposited when the read-back disagrees. Every PC "
-                          "tool travels to the nearest Pokemon Center first when you are not in one, with travel_to's"
-                          " stops (call again to resume); it takes no fight_trainers or detour_limit: on a "
+                          "tool travels to the nearest Pokemon Center first when you are not in one; it takes no fight_trainers or detour_limit: on a "
                           "trainer_ahead stop, travel_to(\"pokemon_center\", fight_trainers=True) (or "
                           "detour_limit=None) first, then call it again. Other failures: no_places, not_in_center, "
                           "no_access_to_pc, no_pc_menu, not_closed, menu_desync, not_discovered (the PC storage is "
@@ -787,8 +800,7 @@ TOPICS: dict[str, dict] = {
                            "a `pc_withdraw` event. Refused before any press: a dead Pokemon (one at 0 HP in the box "
                            "included), anything in the graveyard box (nothing leaves it), a full party, an empty "
                            "slot, a bad box or slot. failed/not_withdrawn when the read-back disagrees. Every PC tool"
-                           " travels to the nearest Pokemon Center first when you are not in one, with travel_to's "
-                           "stops (call again to resume); it takes no fight_trainers or detour_limit: on a "
+                           " travels to the nearest Pokemon Center first when you are not in one; it takes no fight_trainers or detour_limit: on a "
                            "trainer_ahead stop, travel_to(\"pokemon_center\", fight_trainers=True) (or "
                            "detour_limit=None) first, then call it again. Other failures: no_places, not_in_center, "
                            "no_access_to_pc, no_pc_menu, not_closed, menu_desync, not_discovered (the PC storage is "
@@ -802,7 +814,7 @@ TOPICS: dict[str, dict] = {
                        "included) anywhere else, the same box, a full target box, an empty slot. If a step fails "
                        "while the Pokemon is in the cursor's hand the result says so: check `pc`. failed/not_moved "
                        "when the read-back disagrees. Every PC tool travels to the nearest Pokemon Center first when "
-                       "you are not in one, with travel_to's stops (call again to resume); it takes no fight_trainers"
+                       "you are not in one; it takes no fight_trainers"
                        " or detour_limit: on a trainer_ahead stop, travel_to(\"pokemon_center\", fight_trainers=True) "
                        "(or detour_limit=None) first, then call it again. Other failures: no_places, not_in_center, "
                        "no_access_to_pc, no_pc_menu, not_closed, menu_desync, not_discovered (the PC storage is not "
@@ -870,7 +882,9 @@ TOPICS: dict[str, dict] = {
             "set_exp_share": "who shares the exp",
             "battle_turn": "play a battle grind handed back"},
         "details": {
-            "grind": "Refused with nothing pressed: failed/bad_move (not a damaging move of the lead, by slot or "
+            "grind": "It searches only a used area's land encounter tiles (tall grass, cave floor). "
+                     "`target_level` defaults to the level cap, or 100 with caps off. "
+                     "Refused with nothing pressed: failed/bad_move (not a damaging move of the lead, by slot or "
                      "name), failed/bad_max_battles (1..100), failed/no_party, failed/cap_unknown (caps on but "
                      "unreadable), failed/rule_blocked (the area's encounter is unused) or rule_check_failed, "
                      "interrupted/party_unreadable. Between battles: done/target_reached, done/max_battles, "
@@ -926,7 +940,11 @@ TOPICS: dict[str, dict] = {
                      "tell. Without an active run: {error}.",
             "user_answer": "The wiki line goes on the area's page for puzzle and other questions, on rulings for "
                            "rules ones. In a test run it is tagged \"(test run)\". A retry for an answered qid writes "
-                           "nothing new: it returns the first answer with `already: true`."}},
+                           "nothing new: it returns the first answer with `already: true`. failed/unknown_qid: no such "
+                           "question in this run's log; failed/record_error: the log or wiki write failed (the hint "
+                           "names the error).",
+            "ask_user": "failed/record_error: the question could not be logged (the hint names the error); "
+                        "a failed notification still returns waiting_for_user with `notify_error`."}},
 }
 
 
@@ -980,7 +998,7 @@ def rules_briefing(data: dict | None = None, label: str | None = None) -> list[s
                    "battle weaken it without a KO (`battle_preview` shows damage ranges: never use a move whose range can "
                    "KO it), then `catch`.")
         out.append("- `find_encounter`, `fish`, and `walk_to` / `travel_to` / `heal_at_center` when their way crosses an "
-                   "unused area's grass, cave floor or surfed water (even with avoid_grass=False), stop once with encounter_at_risk (no balls, a hurt or dead lead or one "
+                   "unused area's grass, cave floor or surfed water (even with avoid_grass=False), stop once with encounter_at_risk (no balls, a dead lead or one below half HP, or one "
                    "Pokemon alive while another waits in the PC): fix it, or call again with confirm=True. `grind` battles only on used areas, never past the cap.")
         if r.dupes_clause:
             out.append("- Dupes clause: a Pokemon whose family you already caught does not use the area; keep looking "
@@ -1055,6 +1073,9 @@ def help_info(topic: str | None = None, rom_notes: dict | None = None) -> dict:
     if topic is None:
         return {"groups": GROUPS, "habits": HABITS, "topics": sorted(TOPICS)}
     t = TOPICS.get(topic)
+    if t is None and topic in all_tools():      # a tool name: its details and the topic that holds them
+        home = next((n for n, x in TOPICS.items() if topic in x.get("details", {})), None)
+        return {"tool": topic, "topic": home, "details": TOPICS[home]["details"][topic] if home else None}
     if t is None:
         return {"error": f"unknown topic {topic!r}", "topics": sorted(TOPICS)}
     notes = (rom_notes or {}).get(topic)
