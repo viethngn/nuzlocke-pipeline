@@ -1,3 +1,4 @@
+import math
 from types import SimpleNamespace as NS
 
 import pytest
@@ -627,8 +628,8 @@ def test_unknown_foe_ability_is_flagged_and_bounded():
     p = battle_preview(state(bmon(), bmon(ability="Water Power")), T, FakeCalc())
     row = next(r for r in p["theirs"] if "maxPct" in r)
     assert row["ability_unmodelled"] == "Water Power"
-    assert row["could_be_up_to"] == round(row["maxPct"] * 1.5, 1)
-    assert row["crit_could_be_up_to"] == round(row["critMaxPct"] * 1.5, 1)
+    assert row["could_be_up_to"] == math.ceil(round(row["maxPct"] * 15, 6)) / 10       # rounded up: never less
+    assert row["crit_could_be_up_to"] == math.ceil(round(row["critMaxPct"] * 15, 6)) / 10
     assert all("could_be_up_to" not in r for r in p["mine"])          # our rows are never raised
 
 
@@ -667,6 +668,8 @@ def test_profile_type_boost_replaces_the_flag():
     assert water["maxPct"] == plain[0]["maxPct"] * 1.5 and water["critMaxPct"] == plain[0]["critMaxPct"] * 1.5
     assert water["minPct"] == plain[0]["minPct"] * 1.5
     assert water["ability_applied"] == "Water Power"
+    assert water["ko"] != plain[0]["ko"] and "not recomputed" in water["ko"]   # the calc's text was for unboosted
+    assert tackle["ko"] == plain[1]["ko"]
     assert tackle["maxPct"] == plain[1]["maxPct"]              # another type is not boosted
     for r in boosted:
         assert "ability_unmodelled" not in r and "could_be_up_to" not in r
@@ -678,6 +681,19 @@ def test_profile_as_sends_that_ability_to_the_calc():
     assert spec["ability"] == "Torrent" and "ability_unmodelled" not in spec
     assert to_calc_pokemon(bmon(ability="Water Power"), T)["ability_unmodelled"] == "Water Power"
     assert "ability" not in to_calc_pokemon(bmon(ability="Water Power"), T)    # nothing unknown goes to the calc
+    bad = to_calc_pokemon(bmon(ability="Water Power"), _profiled({"Water Power": {"as": "Not An Ability"}}))
+    assert "ability" not in bad and bad["ability_unmodelled"] == "Water Power"
+
+
+def test_foe_boost_and_bound_round_up():
+    class Calc(FakeCalc):
+        def calc(self, a, d, m, field=None):
+            return {"minPct": 10.1, "maxPct": 10.1, "koChance": None}     # 10.1 * 1.5 = 15.15
+    t = _profiled({"Water Power": {"type_boost": {"Water": 1.5}}})
+    foe, me = bmon(2, moves=(3,), ability="Water Power"), bmon(moves=(3,), ability="Water Power")
+    p = battle_preview(state(me, foe), t, Calc())
+    assert p["theirs"][0]["maxPct"] == 15.2 and p["mine"][0]["maxPct"] == round(10.1 * 1.5, 1)
+    assert battle_preview(state(bmon(), bmon(ability="Water Power")), T, Calc())["theirs"][0]["could_be_up_to"] == 15.2
 
 
 def test_profile_without_mechanics_does_not_raise():
