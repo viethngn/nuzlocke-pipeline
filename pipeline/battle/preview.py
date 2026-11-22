@@ -1490,3 +1490,23 @@ def evolution_packet(mon, from_species: int, to_species: int, tables) -> dict:
                                     for lv, mid in post if lv > v.level][:6],
         },
     }
+
+
+def trainer_items(enemy_party, trainers: list[dict], used: list[str], used_unknown: bool = False) -> dict | None:
+    """The foe trainer's bag items (extracted/trainers.json), matched by its party (species and level per slot: RAM
+    holds no trainer id), minus one per item in `used` (this battle's item lines naming someone other than the player). Several
+    matches with different items: {"items_unknown": [names]}. None: no match, or no items. `used_unknown`: an item
+    line's owner or some of this battle's lines are unread: `items` is then an upper bound (never fewer than it has)."""
+    party = [(m.species, m.level) for m in enemy_party or []]
+    hits = [t for t in trainers if party and [(m.get("species"), m.get("level")) for m in t.get("party") or []] == party]
+    lists = [[i["item_name"] for i in t.get("items") or [] if i.get("item_name")] for t in hits]
+    if not any(lists):
+        return None
+    names = list(dict.fromkeys(" ".join(x for x in (t.get("class_name"), t.get("name")) if x) for t in hits))
+    if any(x != lists[0] for x in lists):
+        return {"items_unknown": names}
+    left = list(lists[0])
+    for u in used:
+        if (k := next((i for i, x in enumerate(left) if x.casefold() == u.casefold()), None)) is not None:
+            left.pop(k)
+    return {"trainer": " or ".join(names), "items": left} | ({"used_unknown": True} if used_unknown else {})
