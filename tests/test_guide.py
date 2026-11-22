@@ -267,3 +267,10 @@ def test_guide_names_no_one_hack():
     text = (guide.instructions() + str(guide.TOPICS)).lower()
     for word in ("seaglass", "mossdeep", "steven", "littleroot", "petalburg", "model 1"):
         assert word not in text, word
+
+
+def test_help_for_one_tool_gives_its_details():
+    out = mcp_server.help("walk_to")
+    assert out["tool"] == "walk_to" and out["topic"] == "walking"
+    assert out["details"] == guide.TOPICS["walking"]["details"]["walk_to"]
+    assert mcp_server.help("grind")["topic"] == "grind" and "question" in mcp_server.help("grind")   # a topic wins

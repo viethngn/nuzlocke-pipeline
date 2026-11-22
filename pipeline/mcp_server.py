@@ -352,7 +352,7 @@ def _start_menu(ex, out: dict) -> dict:
 
 @mcp.tool()
 def get_state(detail: bool | str = False) -> dict:
-    """[look] Current game state: mode, map, position, party; `map_name` (the map's own name) and `town`. In a battle it adds `battle`; after a lost run `run_over`. `detail`: False, True (adds `objects`: every object of the map with its kind, `exits` and the nearest `tall_grass`; outside the overworld `objects_unavailable`) or "grid" (adds `grid`: a text picture of the room). Read-only. Details: help("walking")"""
+    """[look] Current game state: mode, map, position, party; `map_name` (the map's own name) and `town`. In a battle it adds `battle`; after a lost run `run_over`. `detail`: False, True (adds `objects`: every object of the map with its kind, `exits` and the nearest `tall_grass`; outside the overworld and dialogue `objects_unavailable`) or "grid" (adds `grid`: a text picture of the room). Read-only. Details: help("walking")"""
     if detail not in (True, False, "grid"):
         return {"error": 'detail is true, false or "grid"'}
 
@@ -429,7 +429,7 @@ def press_buttons(seq: list[dict]) -> dict:
 @mcp.tool()
 def walk_to(x: int, y: int, avoid_grass: bool = True, fight_trainers: bool = False, confirm: bool = False,
             reason: str | None = None, detour_limit: float | None = 1.5) -> dict:
-    """[act] Walk to tile (x, y) of this map, re-planning around obstacles; a warp or door tile, or an off-map tile next to a connection, changes maps. It avoids tall grass when it can (`avoid_grass`) and unbeaten trainers' sight lines. Stops early: interrupted/battle, trainer_ahead (the only way crosses a trainer's sight; `fight_trainers=True` takes the short way and fights, a two-trainer tile only as the last way), encounter_at_risk (an unused area's encounter tiles; `confirm=True` goes ahead), dialogue, script_lock, egg_hatching, wrong_warp, map_changed, overshot, fainted; failed/unreachable or failed/blocked. `detour_limit` (default 1.5; None: any detour): when the way around trainers is longer than that times the short way it stops before the first step (trainer_ahead, `detour: true`). Returns {status, reason, hint, grass, trainers, ...}. `reason` is logged. Details: help("walking")"""
+    """[act] Walk to tile (x, y) of this map, re-planning around obstacles; a warp or door tile, or an off-map tile next to a connection, changes maps. It avoids tall grass when it can (`avoid_grass`) and unbeaten trainers' sight lines. Stops early: interrupted/battle, trainer_ahead (the only way crosses a trainer's sight; `fight_trainers=True` takes the short way and fights, a two-trainer tile only as the last way), encounter_at_risk (an unused area's encounter at risk; `confirm=True` goes ahead), dialogue, script_lock, egg_hatching, wrong_warp, map_changed, overshot, fainted; failed/unreachable or failed/blocked. `detour_limit` (default 1.5; None: any detour): when the way around trainers is longer than that times the short way it stops before the first step (trainer_ahead, `detour: true`). `reason` is logged. Details: help("walking")"""
     args = {"x": x, "y": y, "avoid_grass": avoid_grass, "fight_trainers": fight_trainers, "confirm": confirm,
             "reason": reason, "detour_limit": detour_limit}
     return _play("walk_to", args, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].walk_to(
@@ -439,7 +439,7 @@ def walk_to(x: int, y: int, avoid_grass: bool = True, fight_trainers: bool = Fal
 @mcp.tool()
 def travel_to(target: str | list[int], avoid_grass: bool = True, fight_trainers: bool = False, confirm: bool = False,
               reason: str | None = None, detour_limit: float | None = 1.5) -> dict:
-    """[act] Travel across maps to `target`: a place name or area id, "group.num", [group, num], [group, num, x, y], "pokemon_center" / "mart" (the nearest) or "<town> Pokemon Center" / "<town> Mart", or a building as map_name gives it; an ambiguous name fails with `candidates`. Plans over the ROM world graph with the gates you can open now (badges, HMs, story flags) and walks leg by leg as walk_to does, with the same stops, `fight_trainers`, `confirm` and `detour_limit` (per leg). Call again with the same target to resume. Returns {status, reason, legs, grass, trainers, ...} (done adds `map_name`, `town`); failed/no_path names the closed gates (`closed`). `reason` is logged. Details: help("walking")"""
+    """[act] Travel across maps to `target`: a place name or area id, "group.num", [group, num], [group, num, x, y], "pokemon_center" / "mart" (the nearest) or "<town> Pokemon Center" / "<town> Mart", or a building as map_name gives it; an ambiguous name fails with `candidates`. Plans over the ROM world graph with the gates you can open now (badges, HMs, story flags) and walks leg by leg as walk_to does, with the same stops, `avoid_grass`, `fight_trainers`, `confirm` and `detour_limit` (per leg). Call again with the same target to resume. Returns {status, reason, legs, grass, trainers, ...} (done adds `map_name`, `town`); failed/no_path names the closed gates (`closed`). `reason` is logged. Details: help("walking")"""
     args = {"target": target, "avoid_grass": avoid_grass, "fight_trainers": fight_trainers, "confirm": confirm,
             "reason": reason, "detour_limit": detour_limit}
     return _play("travel_to", args, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].travel_to(
@@ -459,7 +459,7 @@ def step(direction: str, count: int = 1, fight_trainers: bool = False, confirm: 
 @mcp.tool()
 def find_encounter(method: str = "land", max_steps: int = 200, purpose: str | None = None, max_casts: int = 20,
                    reason: str | None = None, confirm: bool = False) -> dict:
-    """[act] Look for a wild battle: pace on this map's encounter tiles (`method="land"`: tall grass or cave floor; `"water"`: while surfing) or cast a rod (`old_rod`, `good_rod`, `super_rod`, or `rod` for your best) up to `max_casts` times, until a battle starts (done/battle: then battle_turn). On an unused area (its one encounter) it stops first with interrupted/encounter_at_risk (no Poké Balls, a hurt lead, one Pokémon alive while another waits in the PC) unless `confirm=True`. On a used area it is refused (rule_blocked) unless `purpose="grind"`, which only works on a used area. It never leaves the map or uses a repel. `reason` is logged. Details: help("walking")"""
+    """[act] Look for a wild battle: pace on this map's encounter tiles (`method="land"`: tall grass or cave floor; `"water"`: while surfing; at most `max_steps` steps) or cast a rod (`old_rod`, `good_rod`, `super_rod`, or `rod` for your best) up to `max_casts` times, until a battle starts (done/battle: then battle_turn). On an unused area (its one encounter) it stops first with interrupted/encounter_at_risk (no Poké Balls, a lead below half HP, one Pokémon alive while another waits in the PC) unless `confirm=True`. On a used area it is refused (rule_blocked) unless `purpose="grind"`, which only works on a used area. It never leaves the map or uses a repel. `reason` is logged. Details: help("walking")"""
     args = {"method": method, "max_steps": max_steps, "purpose": purpose, "max_casts": max_casts, "reason": reason,
             "confirm": confirm}
     return _play("find_encounter", args, lambda: _guard(lambda: _with_battle_hint(
@@ -475,7 +475,7 @@ def fish(rod: str = "rod", reason: str | None = None, confirm: bool = False) -> 
 @mcp.tool()
 def heal_at_center(fight_trainers: bool = False, confirm: bool = False, town: str | None = None,
                    reason: str | None = None, detour_limit: float | None = 1.5) -> dict:
-    """[act] Heal the whole team at a Pokémon Center's nurse, then save the game (`saved`). `town` picks the Center (a town, "<town> Pokémon Center" or its map "g.n"); without it, the one whose way crosses the fewest unbeaten trainers' sight, then the nearest; when that pick is not the nearest Center it stops (interrupted/choose_center, nothing pressed). `center` says which and why; `centers` lists the reachable ones. Walks with travel_to's stops, `fight_trainers`, `confirm` and `detour_limit`. done/healed records a `heal` event with `party_hp` before and after; other results have `healed: false`. Refused (rule_blocked) while a dead Pokémon is in the party: bury it first. `reason` is logged. Details: help("walking")"""
+    """[act] Heal the whole team at a Pokémon Center's nurse, then save the game (`saved`). `town` picks the Center (a town, "<town> Pokémon Center" or its map "g.n"); without it, the one whose way crosses the fewest unbeaten trainers' sight, then the nearest; when that pick is not the nearest Center it stops (interrupted/choose_center, nothing pressed). `center` says which and why; `centers` lists the reachable ones. Walks with travel_to's stops, `fight_trainers`, `confirm` and `detour_limit`. Refused (rule_blocked) while a dead Pokémon is in the party: bury it first. `reason` is logged. Details: help("walking")"""
     args = {"fight_trainers": fight_trainers, "confirm": confirm, "town": town, "reason": reason,
             "detour_limit": detour_limit}
     return _play("heal_at_center", args, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].heal_at_center(
@@ -643,7 +643,7 @@ def _level_cap_now():
 
 @mcp.tool()
 def grind(move: int | str, target_level: int | None = None, max_battles: int = 20, reason: str | None = None) -> dict:
-    """[act] Fight wild battles on a used area with your lead (the first party member that is not an Egg) and the one damaging move you name (`move`: its slot counted from 0 or its name), up to `target_level` (default and maximum: the level cap), at most `max_battles`. It never reorders, switches, runs, heals, uses items or sets the Exp. Share. Ends done/target_reached or max_battles; stops between battles on a fainted member, a status, no PP or a find_encounter stop. Inside a battle it hands the open battle back with the `preview` that caused it, nothing more pressed (interrupted/danger, cap_limit, shiny, trainer_battle and more): play it with battle_turn. Returns `battles`, `turns`, `target`, `cap`, `lead` and `exp_share`, and records a `grind_session` event. `reason` is logged. Details: help("grind")"""
+    """[act] Fight wild battles on a used area's land tiles (grass, cave floor) with your lead (the first party member that is not an Egg) and the one damaging move you name (`move`: its slot counted from 0 or its name), up to `target_level` (default and maximum: the level cap; 100 with caps off), at most `max_battles`. It never reorders, switches, runs, heals, uses items or sets the Exp. Share. Ends done/target_reached or max_battles; stops between battles on a fainted member, a status, no PP or a find_encounter stop. Inside a battle it hands the open battle back with the `preview` that caused it, nothing more pressed (interrupted/danger, cap_limit, shiny, trainer_battle and more): play it with battle_turn. Returns `battles`, `turns`, `target`, `cap`, `lead` and `exp_share`, and records a `grind_session` event. `reason` is logged. Details: help("grind")"""
     args = {"move": move, "target_level": target_level, "max_battles": max_battles, "reason": reason}
     def run():
         cap = _level_cap_now()
@@ -1035,7 +1035,7 @@ def user_answer(qid: str, answer: str) -> dict:
 
 @mcp.tool()
 def help(topic: str | None = None) -> dict:
-    """[look] The playing guide: tools by group (look, act, speak) and the habits. With `topic` (items, team, pc, nicknames, encounters, bosses, rules, ask_user, new_game, doubles, walking, battle, field, grind, notes) it says which tool answers what; most hold `details` per tool (every stop, refusal and result key); `rules` adds `briefing`: this run's Nuzlocke rules, read on every call; `rom_notes`: the active ROM's play notes for the topic (hack_features.yaml guide_notes). Read-only."""
+    """[look] The playing guide: tools by group (look, act, speak) and the habits. With `topic` (items, team, pc, nicknames, encounters, bosses, rules, ask_user, new_game, doubles, walking, battle, field, grind, notes) it says which tool answers what; most hold `details` per tool (every stop, refusal and result key); `rules` adds `briefing`: this run's Nuzlocke rules, read on every call; `rom_notes`: the active ROM's notes. A tool name gives that tool's details. Read-only."""
     import yaml
 
     from pipeline.run.context import active_run
