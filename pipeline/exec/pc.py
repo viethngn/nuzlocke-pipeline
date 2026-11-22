@@ -393,7 +393,8 @@ class PcMixin:
             return res("failed", "no_access_to_pc", s, hint="no reachable tile in front of the PC")
         stand, face = spot
         if (s.x, s.y) != stand:
-            w = self.walk_to(*stand)
+            # the PC tools take no detour_limit: inside a Center a way around is never long enough to ask about
+            w = self.walk_to(*stand, detour_limit=None)
             if w["status"] != "done":
                 return res(w["status"], w["reason"], self._state(), w.get("hint"))
         r = self.interact(face)
@@ -592,6 +593,12 @@ class PcMixin:
             return goal_result("failed", {"type": "bury", "slot": slot}, "not_discovered", 0, s, f"the PC cannot be read: {e}")
         out = self.pc_deposit(slot, g + 1, why="bury")
         out["goal"] = {"type": "bury", "slot": slot}
+        mon = s.party[slot - 1] if isinstance(slot, int) and 1 <= slot <= len(s.party) else None
+        if held := getattr(mon, "held_item", 0):
+            out["held_item"] = (self._item_table().get(held) or {}).get("name") or f"item {held}"
+            note = (f"{mon.nickname} holds {out['held_item']}: it goes to the graveyard box with it unless you "
+                    "take_item first")
+            out["hint"] = f"{note}; {out['hint']}" if out.get("hint") else note
         return out
 
     def bench(self, slot: int, box=None, graveyard="last") -> dict:

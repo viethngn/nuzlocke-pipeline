@@ -326,12 +326,13 @@ class RulesEngine:
             return self._pc_check(tool, args, state)
         if tool == "nickname":
             return self._nickname_check(args, state)
-        if tool in ("give_item", "take_item") and state is not None:
+        # take_item stays open: a fallen Pokémon's held item comes back before the burial
+        if tool == "give_item" and state is not None:
             slot, party = args.get("slot"), getattr(state, "party", None) or []
             if isinstance(slot, int) and 1 <= slot <= len(party):
                 m = party[slot - 1]
                 if led.key(m) in led.dead:
-                    return f"rule_blocked: {self._name(m)} is dead; items are not given to or taken from a fallen Pokémon"
+                    return f"rule_blocked: {self._name(m)} is dead; items are not given to a fallen Pokémon"
         if state is None and tool in UNCHECKED:
             self.unchecked[tool] = UNCHECKED[tool]      # neither refuse nor guess: the result says what was not checked
             return None
