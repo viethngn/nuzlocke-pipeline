@@ -616,18 +616,37 @@ class Recorder:
         if isinstance(pv, dict) and "error" not in pv:
             self._preview = pv
 
-    def narrate(self, text: str, mood: str | None = None) -> dict:
+    def narrate(self, text: str, mood: str | None = None, kind: str = "story", topic: str | None = None,
+                rom: bool = False) -> dict:
+        """A `narration` event: a story line, or a note (`kind="note"`, a `topic` key, at most 400 characters) that
+        a fresh player reads back from the log; `rom=True` also puts a note on the area's page of the ROM's wiki."""
         if self.run is None:
             return {"status": "failed", "reason": "no_run", "hint": "no active run"}
+        if kind not in ("story", "note") or (rom and kind != "note"):
+            return {"status": "failed", "reason": "bad_kind",
+                    "hint": "kind is story or note; only a note goes to the wiki (rom=True)"}
+        if not str(text).strip() or (kind == "note" and len(text) > 400):
+            return {"status": "failed", "reason": "bad_text", "hint": "text is not empty; a note is at most 400 characters"}
+        if (kind == "note") != (topic is not None) or (topic is not None and not re.fullmatch(r"[a-z0-9-]{1,40}", topic)):
+            return {"status": "failed", "reason": "bad_topic",
+                    "hint": "a note needs a topic of a-z, 0-9 and '-' (at most 40 characters); a story has none"}
         self._open()
         try:
             st = self._read()
             data = {"text": text}
             if mood:
                 data["mood"] = mood
+            if kind == "note":       # a story carries no kind: old logs read as story
+                data |= {"kind": "note", "topic": topic}
             eid = self._emit("narration", data, st, source="claude")
             self._write_state(st, None, eid)
-            return {"status": "done", "event_id": eid}
+            out = {"status": "done", "event_id": eid}
+            if rom:
+                from pipeline.run import ask
+
+                ev = next(e for e in reversed(self.log.tail(50)) if e["id"] == eid)
+                out["wiki"] = ask.append_wiki_line(self, ev, ask._one_line(text), f"{self.run.run_id}/{eid} [{topic}]")
+            return out
         except Exception as e:  # noqa: BLE001
             return {"status": "failed", "reason": "record_error", "hint": f"{type(e).__name__}: {e}"}
 
@@ -686,11 +705,11 @@ class Recorder:
                                          "personalities": out.get("personalities")}, after, ids=ids)
         logged = []    # items this call logged its own use event for (casefolded): the player's "used X!" is that use
         for key, tools in (("item_event", ("give_item", "take_item", "use_item", "use_repel", "battle_turn", "learn_move")),
-                           ("item_events", ("grind", "battle_turn")), ("grind_event", ("grind",)),
+                           ("item_events", ("battle_turn",)), ("grind_event", ("grind",)),
                            ("mart_event", ("buy", "sell")), ("nickname_event", ("nickname",)), ("pc_event", PC_TOOLS),
                            ("party_event", ("choose_party",))):
             got = out.get(key) if tool in tools else None
-            # item_events: grind's candies, each the item_event of its use_item, logged as a direct use_item's is
+            # item_events: a double battle's items, one per order, each logged as a single battle's item_event is
             for raw in [got] if isinstance(got, dict) else [e for e in got if isinstance(e, dict)] if isinstance(got, list) else []:
                 ev = dict(raw)
                 t = ev.pop("type", None)
