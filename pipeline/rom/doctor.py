@@ -155,7 +155,8 @@ LIVE_PARTIAL = {
     "learn_move": "the field's TM / Rare Candy question verified live (Facade replaced Growl via field_learn_move, forget cursor read back); "
                   "the battle's 'Delete a move?' path is unit-tested only",
     "answer_prompt": "verified live for the nickname question (answer no); use_next and shift prompts are unit-tested only",
-    "grind": "verified live on Route 102 (7 battles, lead Lv. 10 -> 11); low HP, trainer, cap-limit and switch paths are unit-tested only",
+    "grind": "the cut grind of D-175 (the lead's chosen move, hand-back on danger, cap, blocked move or trainer) is unit-tested "
+             "only; the older grind was verified live on Route 102 (7 battles, lead Lv. 10 -> 11)",
     "buy": "verified live at Petalburg's Mart (Potion x2, X Speed, Orange Mail; a missing Great Ball refused from the live list); "
            "the price-mismatch back-out and the wrong-item correction are unit-tested only",
     "sell": "verified live (Poké Ball x1, a single Orange Mail with no quantity window); the offer-mismatch back-out is unit-tested only",
