@@ -673,3 +673,30 @@ encounter (desert) waits for the Go-Goggles.
 207. `[bug]` `pc_deposit` in Fallarbor's Center: unreachable "no walkable way to (10,2): walls, water or one-way
      ledges"; an NPC stands on the PC-front tile. Misleading hint, and the PC could not be used.
 208. `[bug]` `get_state` read mode "battle" (enemy [] once, a bad_checksum party slot once) for a moment after catches.
+
+## Run tides-04, stretch 13 (Opus player, about 265 tool calls), 2026-11-22
+Caught Nidorina "Cowrie" (Meteor Falls) and Lotad "Kelp" (Route 114), both to the PC; Bollard evolved to Granbull
+(Fairy/Fighting here); six trainers beaten. No deaths. Healed and saved in Fallarbor, then **stopped on a route block
+(`ask_user` q005)** on Route 113 (0,6): the cable car is closed by story flag 819 and no Magma scene fired in Meteor
+Falls. The controller read the ROM: flag 819 is set by the Meteor Falls Magma/Aqua scene (script 0x082C6FD0), fired by
+ONE coordinate trigger at (14,18), elevation 4, on the map whose Route 114 warp is at (27,18), while var 0x40BF is 0.
+
+209. `[bug, major]` `travel_to` east over Route 113 from Fallarbor looped 50 legs between 0.13 (43,6) and 0.28 (0,6),
+     about five times (leg_budget, no progress); `walk_to` from Route 113's west end walked back into Fallarbor. The
+     beaten Picnicker Sophie stands on (7,6) and blocks row 6; the planner does not see her.
+210. `[bug]` 197 again: every route south (`travel_to` Fiery Path, Mauville, `heal_at_center`) goes through the desert
+     tile (12,44): repeated_stop. `walk_to(11,40)` unreachable though one Up press from (11,44) moved freely.
+211. `[bug]` 127 again in Meteor Falls: `travel_to [0,30]` looped 50 legs Meteor Falls / Route 114 from the warp tile
+     (27,18), every leg "done/reached"; after stepping off, `walk_to(6,39)` left through Route 114 and said "reached".
+212. `[bug]` Trainers hidden in Route 113's ash (Sophie, Coby) are in no trainers / on_path list and not in the sight
+     model; three beaten trainers (Lung, Wyatt, Lawrence) read as unbeaten ("three trainers see (71,3)").
+213. `[bug]` 125 again: Route 114's brown fields and Route 113's ash start wild battles while results say grass
+     avoided; `find_encounter` no_reachable_encounter_tiles.
+214. `[rough]` Unreachable hints blame "walls, water or one-way ledges" when the cause is an object (item ball on
+     (79,5)) or elevation (the smash rock at (22,69) is reached only from (22,68)).
+215. `[bug]` 115 again (Bollard's evolution; Rage Fist learned with `forgot` null though Bite was forgotten).
+216. `[bug]` 113 again twice (Cowrie, Kelp); `get_state` briefly "battle" after the catch (208).
+217. `[gap]` 162 again: flag 819 named with no hint; the ROM names the scene and its trigger tile.
+218. `[rough]` `heal_at_center` picks Centers behind the sandstorm, or says "Rustboro City is nearer (143 steps)" over
+     a path the walk tools cannot take; `area_info` says Fiery Path needs Strength though the player walked through it.
+219. `[rough]` `stats_note` "hp 88 vs 87" right after a level-up (stale read).
