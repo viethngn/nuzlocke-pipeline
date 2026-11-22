@@ -20,6 +20,13 @@ CATEGORY_NAMES = {0: "physical", 1: "special", 2: "status"}
 # expansion 1.9.3 MOVE_EFFECT_* ids: FREEZE is 4, FROSTBITE 7 (Seaglass ROM: Ice Beam/Blizzard/Ice Punch carry 4)
 MOVE_EFFECT_NAMES = {1: "sleep", 2: "poison", 3: "burn", 4: "freeze", 5: "paralysis", 6: "toxic",
                      7: "frostbite", 8: "confusion", 9: "flinch"}
+# stat-change MOVE_EFFECT ids of the same version (include/constants/battle.h): +1 from 15, -1 from 22,
+# +2 from 39, -2 from 46, each in this stat order
+_STAT_WORDS = ("Attack", "Defense", "Speed", "Sp. Atk", "Sp. Def", "Accuracy", "Evasion")
+_STAT_EFFECTS = {**{base + i: f"{w} {d}" for base, d in ((15, "+1"), (22, "-1"), (39, "+2"), (46, "-2"))
+                    for i, w in enumerate(_STAT_WORDS)},
+                 35: "all stats +1", 38: "Attack -1, Defense -1", 56: "Defense -1, Sp. Def -1"}
+MOVE_EFFECT_NAMES.update(_STAT_EFFECTS)
 # secondary MOVE_EFFECT id -> primary status kind it applies (None = not a primary status)
 _SEC_STATUS = {1: "slp", 2: "psn", 3: "brn", 4: "frz", 5: "par", 6: "tox", 7: "frb"}
 _STATUS_WORD = {"slp": "asleep", "psn": "poisoned", "tox": "badly poisoned", "brn": "burned",
@@ -749,8 +756,16 @@ def secondary_summary(user, target, move, rules: dict, field: dict | None = None
         eff, chance = s["effect"], s.get("chance", 0) or 100
         if ua == "serenegrace":
             chance = min(100, chance * 2)
+        name = MOVE_EFFECT_NAMES.get(eff) or f"effect {eff}"
+        if eff in _STAT_EFFECTS:
+            # the stat changes land on the user for a self effect; Mold Breaker ignores the target's ability
+            ab = ua if s.get("self") else ta if ua not in _MOLD else ""
+            if ab == "contrary":
+                name += " (Contrary: lowers it)" if "+" in name else " (Contrary: raises it)"
+            elif ab == "simple":
+                name += " (Simple: doubled)"
         if s.get("self"):
-            out.append(f"{chance}% self effect {eff}")
+            out.append(f"{chance}% self {name}")
             continue
         if eff == 9:
             if user_first is False or ta == "innerfocus":
@@ -767,6 +782,5 @@ def secondary_summary(user, target, move, rules: dict, field: dict | None = None
         elif eff == 8:
             if ta == "owntempo" or (target.volatile or {}).get("confusion_turns", 0) > 0:
                 continue
-        name = MOVE_EFFECT_NAMES.get(eff)
-        out.append(f"{chance}% {name}" if name else f"{chance}% effect {eff}")
+        out.append(f"{chance}% {name}")
     return out
