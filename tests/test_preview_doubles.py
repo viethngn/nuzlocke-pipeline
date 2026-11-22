@@ -393,3 +393,13 @@ def test_suppressed_weather_takes_the_larger_foe_number_in_doubles():
     r = out["theirs"]["foe_left"][0]["vs"]["left"]
     assert r["maxPct"] == 150 and "suppressed" in r["weather_uncertain"]       # not the halved 75
     assert any("effects may be off" in w for w in out["warnings"])
+
+
+def test_together_ko_counts_a_row_with_numbers_and_an_error():
+    from pipeline.battle.preview_doubles import _together
+    theirs = {"foe_left": [{"move": "Ember", "maxPct": 60, "critMaxPct": 90, "error": "with the weather: boom"}],
+              "foe_right": [{"move": "Tackle", "maxPct": 50, "critMaxPct": 75}]}
+    w = _together(theirs, {"foe_left": "FoeA", "foe_right": "FoeB"}, "Gale", 40, 40)
+    assert "together can KO" in w and "Ember" in w
+    theirs["foe_right"][0].update(maxPct=5, critMaxPct=7)     # no KO: the error row is still unknown
+    assert "not known to be safe" in _together(theirs, {"foe_left": "FoeA", "foe_right": "FoeB"}, "Gale", 40, 40)

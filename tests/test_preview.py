@@ -1266,6 +1266,34 @@ def test_suppressed_weather_one_failed_run_keeps_the_numbers_and_the_error(rain,
     assert any("Ember" in w and "unknown" in w for w in p["warnings"])
 
 
+def _dd_ember(rain: bool, hp: int, moves=(19, 2, 22)):
+    """The foe's Dragon Dance, Ember (and Pound, 60%) with rain suppressed; one run of Ember fails: Ember keeps 80%
+    (crit 120%) without rain, 40% (crit 60%) in it."""
+    out = battle_preview(state(bmon(1, hp=hp, ability=""), bmon(3, moves=moves, ability=""), _sup()), T,
+                         _ErrIn(rain), rules=R9)
+    iu = next(r for r in out["theirs"] if r["move"] == "Dragon Dance")["if_used"]
+    return iu, [w for w in out["warnings"] if "after Dragon Dance" in w]
+
+
+def test_suppressed_weather_setup_best_keeps_a_row_with_numbers_and_an_error():
+    iu, _ = _dd_ember(True, 40)
+    assert iu["best"]["move"] == "Ember" and iu["best"]["maxPct"] == 80       # above Pound's 60%
+    assert "Ember" in iu["error"]
+
+
+def test_suppressed_weather_setup_ko_seen_through_a_row_with_an_error():
+    _, warns = _dd_ember(True, 30)
+    assert any("the foe's Ember can KO" in w and "critical" not in w for w in warns)
+    assert not any("unknown" in w for w in warns)
+
+
+def test_suppressed_weather_setup_no_ko_still_calls_the_error_row_unknown():
+    iu, warns = _dd_ember(False, 40, moves=(19, 2))
+    assert iu["best"]["move"] == "Ember" and iu["best"]["maxPct"] == 40
+    assert not any("can KO" in w for w in warns)
+    assert any("Ember" in w and "unknown: not known to be safe" in w for w in warns)
+
+
 def test_suppressed_weather_landing_order_is_the_worse_one():
     st = state(bmon(1, moves=(17,), spe=40, ability="Swift Swim"), bmon(3, moves=(DIG, 1), ability="", spe=60),
                _sup())

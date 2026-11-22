@@ -60,9 +60,6 @@ def _together(theirs: dict, foe_names: dict, label: str, hp: int, max_hp: int) -
         return None
     names = " and ".join(foe_names[p] for p in theirs)
     unknown = [foe_names[p] for p, rs in theirs.items() if _unknown(rs)]
-    if unknown:
-        return (f"what the foe's {names} can do together to {label} is unknown ({', '.join(unknown)}: damage "
-                f"unknown or moves unread): not known to be safe")
 
     def best(key):
         out = {}
@@ -74,11 +71,15 @@ def _together(theirs: dict, foe_names: dict, label: str, hp: int, max_hp: int) -
                     upper_pct(r, key, r["maxPct"]) for r in out.values() if r)
         return out, total * max_hp / 100 >= hp - 0.5     # within half an HP is a KO, as switch_warning
 
+    # a KO by the known numbers (a row with an error counts) wins over unknown; unread moves give nothing to add
     for key, lead in (("maxPct", "the foe's"), ("critMaxPct", "with critical hits, the foe's")):
-        rows, ko = best(key)
+        rows, ko = best(key) if all(isinstance(rs, list) and rs for rs in theirs.values()) else ({}, False)
         if ko:
             a, b = (f"{foe_names[p]} ({r['move'] if r else 'no damage'})" for p, r in rows.items())
             return f"{lead} {a} and {b} together can KO {label} at {hp}/{max_hp} HP"
+    if unknown:
+        return (f"what the foe's {names} can do together to {label} is unknown ({', '.join(unknown)}: damage "
+                f"unknown or moves unread): not known to be safe")
     return None
 
 
