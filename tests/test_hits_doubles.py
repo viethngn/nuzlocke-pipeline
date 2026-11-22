@@ -172,3 +172,12 @@ def test_confusion_self_hit_is_its_own_record_on_the_confused_position():
     conf = hits[1]
     assert (conf["source"], conf["target_pos"], conf["damage"], conf["side"]) == ("confusion", "right", 6, "you"), hits
     assert hits[0]["move"] == "Supersonic" and hits[0]["damage"] in (None, 0) and hits[0]["target_pos"] != "right"
+
+
+def test_an_unnamed_confusion_self_hit_then_a_faint_is_that_positions():
+    names = ("GALE", "KNOT", "WURMPLE", "ZUBAT")
+    ev, hits = run([("It hurt itself in its confusion!", field(right=4, names=names)),
+                    ("KNOT fainted!", field(right=0, names=names))])
+    conf = ev[0]["hit"]
+    assert (conf["source"], conf["target_pos"], conf["side"], conf["damage"]) == ("confusion", "right", "you", 4), ev
+    assert ev[0]["pos"] == "right" and len(hits) == 1

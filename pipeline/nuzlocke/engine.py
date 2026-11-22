@@ -1015,10 +1015,12 @@ class RulesEngine:
         lb = self.ledger.last_battle
         c: dict = {"battle": f.get("battle_kind") or lb.get("kind"), "trainer": f.get("trainer") or lb.get("trainer")}
         # its own move, recoil, a self-KO: whatever field the faint marks it with
-        own = any(x.get(k) for x in (f, hit) for k in ("self", "self_inflicted")) or hit.get("source") == "self"
+        own = any(x.get(k) for x in (f, hit) for k in ("self", "self_inflicted")) or hit.get("source") in ("self", "confusion")
         side = hit.get("side")
         if own:
             c["self"] = True
+            if hit.get("source") == "confusion":
+                c["self_kind"] = "confusion"    # it hurt itself in its confusion: no move, and none is missing
         elif att or hit.get("attacker"):
             c["attacker"] = {"species_id": att.get("species_id"), "species": att.get("species"),
                              "personality": att.get("personality"), "name": hit.get("attacker") or att.get("nickname"),
@@ -1031,7 +1033,7 @@ class RulesEngine:
         if lost:
             c["lost_battle"] = True             # a white-out under run_ends: the lost battle killed it
         no_foe = own or "opponent" in c or side == "you" and "attacker" in c
-        c["unknown"] = ([] if no_foe else ["opponent"]) + ([] if move else ["move"]) + (
+        c["unknown"] = ([] if no_foe else ["opponent"]) + ([] if move or c.get("self_kind") else ["move"]) + (
             [] if c["battle"] else ["battle"]) + (["trainer"] if c["battle"] == "trainer" and not c["trainer"] else [])
         return c
 

@@ -600,6 +600,7 @@ class ItemsMixin:
             # gText_PkmnNeedsToReplaceMove): use_item hands over on page 1, the YES/NO opens after two more pages
             paging = not on_forget and not d.yes_no() and d.screen() == "party_menu" and "should a move be deleted" in q
             if not on_forget and not paging and not (d.yes_no() and "should a move be deleted" in q):
+                self._tm_pending = None             # its question is not open: the TM's learn is over
                 return res("failed", "not_my_turn", "the field's 'Should a move be deleted...?' question is not open; nothing pressed")
             hm = self._hm_forget_check(d, forget)
             if hm:
@@ -687,6 +688,7 @@ class ItemsMixin:
                 d.tap("A", 60)
             return finish("replaced", "the move was replaced", learned)
         except MenuError as e:
+            self._tm_pending = None                 # the menus are closed (or left as they are): the TM's learn is over
             back = d.back_to_overworld() if d.presses > p0 else True
             return res("interrupted", e.reason, e.hint + ("" if back else " (could not close the menus with B)"))
 

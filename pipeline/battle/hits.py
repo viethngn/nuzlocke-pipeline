@@ -371,9 +371,25 @@ class HitTracker:
             h["damage"], h["unknown"] = None, [*h["unknown"], "hp"]
         return h
 
+    @staticmethod
+    def _unnamed_confusion(o: dict | None) -> bool:
+        """The open hit is a confusion self-hit whose battler was not named (its "is confused!" page was missed)."""
+        return o is not None and o["hit"]["source"] == "confusion" and o["hit"]["target"] is None
+
+    @staticmethod
+    def _name_confusion(hit: dict, name: str, side: str) -> None:
+        """The faint right after an unnamed self-hit is that battler's: it hurt itself."""
+        hit.update(side=side, attacker=name, target=name)
+        hit["unknown"] = [k for k in hit["unknown"] if k not in ("side", "target")]
+
     def _faint(self, name: str, snap: dict, text: str) -> dict:
         side = side_of(name, snap)
         o = self._open
+        if self._unnamed_confusion(o) and side != "unknown":
+            self._name_confusion(o["hit"], name, side)
+            tgt = o["before"].get(side) or {}
+            o.update(tside=side, tpid=tgt.get("personality"))
+            o["hit"]["hp_before"] = tgt.get("hp")
         carried = kind = None
         if o is None and side != "unknown":
             carried = self._carried(side, snap, text)

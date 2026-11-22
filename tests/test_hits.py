@@ -252,3 +252,13 @@ def test_item_line_by_a_trainer_named_like_a_battler_is_an_item_line():
     """A trainer whose name equals a nickname on the field: "WALLY used Potion!" is still an item line."""
     ev, hits = run([("WALLY used Potion!", snap(you="WALLY"))])
     assert hits == [] and ev == [{"type": "battle_item", "user": "WALLY", "item": "Potion", "turn": 1}]
+
+
+def test_an_unnamed_confusion_self_hit_then_a_faint_is_that_battlers():
+    """The "is confused!" page was missed: the faint that follows names the battler; the foe's move is not blamed."""
+    ev, hits = run([("Wild WURMPLE used TACKLE!", snap(you_hp=5)), ("It hurt itself in its confusion!", snap(you_hp=3)),
+                    ("HOTWINGS fainted!", snap(you_hp=0))])
+    tackle, conf = hits
+    assert tackle["damage"] == 2 and (conf["source"], conf["side"], conf["target"], conf["damage"]) == (
+        "confusion", "you", "HOTWINGS", 3)
+    assert ev[0]["hit"] is conf and "side" not in conf["unknown"] and "target" not in conf["unknown"]
