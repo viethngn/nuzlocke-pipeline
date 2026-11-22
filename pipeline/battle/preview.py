@@ -904,7 +904,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             out["error"] = "; ".join(errs)
         if unknown := [r["move"] for r in rs if "maxPct" not in r and "error" not in r]:
             out["unknown"] = unknown        # damage not modelled: the best below may not be the foe's strongest
-        known = sorted((r for r in rs if "maxPct" in r and "error" not in r), reverse=True,
+        # a row with numbers counts even with an error (one suppressed-weather run failed): it is still unknown below
+        known = sorted((r for r in rs if "maxPct" in r), reverse=True,
                        key=lambda r: (upper_pct(r, "maxPct"), upper_pct(r, "critMaxPct")))
         if known:
             out["best"] = {k: known[0][k] for k in ("move", "maxPct", "critMaxPct", "could_be_up_to",
