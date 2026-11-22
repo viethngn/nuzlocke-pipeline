@@ -530,13 +530,18 @@ def act_chance(mon, rules: dict, move=None, cond=None, side=None) -> dict:
         else:
             p *= 1 - rules["infatuation"]
             reasons.append(f"infatuated: {rules['infatuation']:.0%} immobilised")
-    if ab == "truant":
-        last = cond.acted.get(side) if cond is not None and side else None
+    tracked = cond is not None and side is not None
+    if ab == "truant" and not (vol.get("gastro_acid") or tracked and cond.has(side, "gastro_acid")):
+        # shortcut: doubles (FieldState.pair) drops `acted` and `came_in`, so a Truant there stays unknown
+        # (ours 0); carry them through the pair when doubles shows Truant
+        last = cond.acted.get(side) if tracked else None
+        came = cond.came_in.get(side) if tracked else None
         ago = cond.turn - last[0] if last else 0
-        if last and last[1] and ago == 1:
+        # the foe is shown loafing only on firm evidence (a plain turn count); ours on any, the safe side
+        if last and last[1] and ago == 1 and (side == "you" or last[2]):
             return {"p": 0.0, "reasons": ["Truant: loafs this turn"]}
-        if last and (ago == 2 if last[1] else ago == 1):
-            reasons.append("Truant: acts this turn, loafs next")
+        if last and (ago == 2 if last[1] else ago == 1) or not last and came is not None and cond.turn - came == 1:
+            reasons.append("Truant: acts this turn, loafs next")     # a Truant acts on its first turn in
         elif side == "you":     # phase unknown: never count on our move, always on theirs
             return {"p": 0.0, "reasons": ["Truant: loafs every other turn (phase unknown, assumed to loaf)"]}
         else:
