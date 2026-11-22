@@ -12,6 +12,7 @@ import re
 
 from pipeline.exec.navigator import _DIRS, OPP, plan_path
 from pipeline.exec.result import goal_result
+from pipeline.exec.travel import PLACE_RE, _norm
 from pipeline.exec.status import StatusMixin, status_name, status_word
 from pipeline.world import behaviors as B
 
@@ -22,6 +23,7 @@ SURFING_FLAG = 1 << 3                       # PLAYER_AVATAR_FLAG_SURFING (gPlaye
 HEAL_PROMPT = re.compile(r"\brest\b|\brestore\b|\bheal\b", re.I)
 TILE_CANDIDATES = 12
 PACE_STEPS = 20
+CENTERS_LISTED = 6                           # the Centers heal_at_center lists for the player to pick from
 HEAL_EFFECTS = {"heal_hp", "heal_percent", "heal_full"}     # items.json effects that restore HP
 # profile mechanics.field_poison kind -> what walking does to a poisoned Pokémon (pipeline.rom.extract.items.find_field_poison)
 FIELD_POISON = {"none": "poison does not hurt it outside battle here",
@@ -241,12 +243,13 @@ class FieldMixin(StatusMixin):
 
     # -- heal_at_center
     def heal_at_center(self, fight_trainers: bool = False, confirm: bool = True,
-                       detour_limit: float | None = 1.5) -> dict:
-        goal = {"type": "heal_at_center"}
+                       detour_limit: float | None = 1.5, town: str | None = None) -> dict:
+        goal = {"type": "heal_at_center", **({"town": town} if town else {})}
         s = self._state()
         before = party_hp(s)
         steps = 0
         center: dict = {}
+        listing: list = []
         items = self._heal_items_line(s)
 
         def res(status, reason, st=None, hint=None, **extra):
@@ -263,6 +266,8 @@ class FieldMixin(StatusMixin):
                 out["healed"] = False
             if center:
                 out["center"] = center
+            if listing:
+                out["centers"] = listing
             out.update(extra)
             return out
 
@@ -272,10 +277,25 @@ class FieldMixin(StatusMixin):
         centers = {p["map"]: p for p in nav.places if p["kind"] == "pokemon_center"}
         if not centers:
             return res("failed", "no_places", hint="extracted/places.json has no Pokémon Center (run nuz extract --only places)")
+        wanted = set(centers)
+        if town:                                # a town, "<town> pokemon center" or the Center's map "g.n"
+            want = _norm(town)
+            m = PLACE_RE.fullmatch(want)
+            want = (m.group("town") or "") if m and m.group("center") else want
+            wanted = {k for k, p in centers.items() if want in (k, _norm(p.get("town") or ""))}
+            if not wanted:
+                return res("failed", "bad_target", hint=f"no Pokémon Center in {town!r}; nothing was pressed",
+                           towns=sorted({p.get("town") for p in centers.values() if p.get("town")}))
         key = f"{s.map_group}.{s.map_num}"
-        if key not in centers:
-            target = "pokemon_center"
-            routes = self._routes(list(centers), s) if hasattr(self, "_routes") else []
+        if key not in wanted:
+            target = "pokemon_center" if not town else [int(v) for v in sorted(wanted)[0].split(".")]
+            routes = self._routes(list(centers), s, limit=CENTERS_LISTED) if hasattr(self, "_routes") else []
+            listing[:] = [{"town": centers[r["map"]].get("town"), "map": r["map"], "steps": r["steps"],
+                           "trainers_on_path": [t["trainer"] for t in r["trainers_on_path"]],
+                           **({"two_trainers": True} if r.get("two_trainers") else {})}
+                          for r in sorted(routes, key=lambda r: r["steps"])]
+            if town:
+                routes = [r for r in routes if r["map"] in wanted] or self._routes(sorted(wanted), s)
             if routes:
                 # fewest trainers whose sight the way crosses (none if any way is safe), then fewest steps
                 pick = min(routes, key=lambda r: (bool(r.get("two_trainers")), len(r["trainers_on_path"]), r["steps"]))
@@ -284,20 +304,26 @@ class FieldMixin(StatusMixin):
                                  + f" at {tuple(t['at'])} on map {t['map']}"
                                  + (' (a double battle: battle_turn({"orders": [...]}))' if t.get("double") else "")
                                  for t in pick["trainers_on_path"])
-                if pick["trainers_on_path"]:
+                if town:
+                    why = f"the town you named ({town})"
+                elif pick["trainers_on_path"]:
                     why = "every way to a Pokémon Center crosses an unbeaten trainer's sight; this one crosses the fewest"
                 elif near is not pick:
                     why = (f"{centers[near['map']].get('town')} is nearer ({near['steps']} steps) but its way crosses the "
                            f"sight of {', '.join(t['trainer'] for t in near['trainers_on_path'])}; this is the nearest safe one")
                 else:
                     why = "the nearest in steps; no unbeaten trainer sees the way"
+                if not town:
+                    why += "; heal_at_center(town=...) goes to another Center of `centers`"
                 center.update(town=centers[pick["map"]].get("town"), map=pick["map"], steps=pick["steps"],
                               trainers_on_path=pick["trainers_on_path"], why=why)
                 if pick["trainers_on_path"] and not fight_trainers:
+                    lead = (f"the way to {center['town']} ({pick['steps']} steps) passes" if town else
+                            "every way to a Pokémon Center crosses an unbeaten trainer's sight; the best, "
+                            f"{center['town']} ({pick['steps']} steps), passes")
                     return res("interrupted", "trainer_ahead", hint=(
-                        f"every way to a Pokémon Center crosses an unbeaten trainer's sight; the best, {center['town']} "
-                        f"({pick['steps']} steps), passes {seen}. Nothing was pressed: heal here with use_item, or call "
-                        "heal_at_center(fight_trainers=True) to go anyway"))
+                        f"{lead} {seen}. Nothing was pressed: heal here with use_item, pick another of `centers` with "
+                        "town=, or call heal_at_center(fight_trainers=True) to go anyway"))
                 target = [int(v) for v in pick["map"].split(".")]
             t = self.travel_to(target, fight_trainers=fight_trainers, confirm=confirm, detour_limit=detour_limit)
             steps += t.get("steps", 0)

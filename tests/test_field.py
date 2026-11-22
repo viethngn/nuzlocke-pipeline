@@ -135,7 +135,7 @@ def _building_sim(routes, check=None):
                           resolve=lambda t: {"maps": {"0.0"}} if t == "Town" else {"error": "unknown"})
     sim.route_calls = []
 
-    def routes_fn(keys, s):
+    def routes_fn(keys, s, limit=4):
         sim.route_calls.append(sorted(keys))
         return routes
     sim._routes = routes_fn
@@ -361,7 +361,7 @@ def two_center_sim(routes, **kw):
     sim._nav = lambda: NS(places=TWO)
     sim.route_calls = []
 
-    def routes_fn(keys, s):
+    def routes_fn(keys, s, limit=4):
         sim.route_calls.append(sorted(keys))
         return routes
 
@@ -418,6 +418,52 @@ def test_heal_two_trainer_stop_resumes():
                                                                    "double": True, "two_trainers": True}
     r = sim.heal_at_center(fight_trainers=True)
     assert r["two_trainers"] is True and r["double"] is True and "again with fight_trainers=True" in r["resume"]
+
+
+HOENN = [{"kind": "pokemon_center", "map": "0.5", "town": "Lavaridge Town", "object": {"x": 3, "y": 2, "local_id": 1}},
+         {"kind": "pokemon_center", "map": "0.6", "town": "Fallarbor Town", "object": {"x": 3, "y": 2, "local_id": 1}}]
+HOENN_ROUTES = [{"map": "0.5", "steps": 20, "trainers_on_path": [RICK]},
+                {"map": "0.6", "steps": 300, "trainers_on_path": []}]
+
+
+def test_heal_lists_every_center_and_keeps_todays_pick_without_a_town():
+    """audit r6 #8: the tool lists the Centers so the player picks; without town the pick stays no-trainer-first."""
+    sim = two_center_sim(HOENN_ROUTES)
+    sim._nav = lambda: NS(places=HOENN)
+    r = sim.heal_at_center()
+    assert r["reason"] == "healed" and sim.travels == [[0, 6]] and r["center"]["town"] == "Fallarbor Town"
+    assert r["centers"] == [{"town": "Lavaridge Town", "map": "0.5", "steps": 20, "trainers_on_path": ["Bug Catcher Rick"]},
+                            {"town": "Fallarbor Town", "map": "0.6", "steps": 300, "trainers_on_path": []}]
+    assert "town=" in r["center"]["why"]
+
+
+def test_heal_goes_to_the_named_town():
+    sim = two_center_sim(HOENN_ROUTES)
+    sim._nav = lambda: NS(places=HOENN)
+    r = sim.heal_at_center(fight_trainers=True, town="Lavaridge Town")
+    assert r["reason"] == "healed" and sim.travels == [[0, 5]] and r["center"]["town"] == "Lavaridge Town"
+    assert len(r["centers"]) == 2
+    sim = two_center_sim(HOENN_ROUTES)
+    sim._nav = lambda: NS(places=HOENN)
+    r = sim.heal_at_center(town="Lavaridge Town Pokémon Center")
+    assert r["reason"] == "trainer_ahead" and sim.travels == [] and "Bug Catcher Rick" in r["hint"]
+    assert len(r["centers"]) == 2
+
+
+def test_heal_unknown_town_is_a_bad_target_and_presses_nothing():
+    sim = two_center_sim(HOENN_ROUTES)
+    sim._nav = lambda: NS(places=HOENN)
+    r = sim.heal_at_center(town="Nowhere")
+    assert r["status"] == "failed" and r["reason"] == "bad_target"
+    assert r["towns"] == ["Fallarbor Town", "Lavaridge Town"]
+    assert sim.travels == [] and sim.walks == [] and sim.interacts == [] and sim.route_calls == []
+
+
+def test_heal_in_another_center_travels_to_the_named_town():
+    sim = two_center_sim(HOENN_ROUTES, key="0.6", pos=(3, 4))
+    sim._nav = lambda: NS(places=HOENN)
+    r = sim.heal_at_center(fight_trainers=True, town="Lavaridge Town")
+    assert r["reason"] == "healed" and sim.travels == [[0, 5]]
 
 
 def test_hurt_party_with_potions_is_told_to_use_them_here():
