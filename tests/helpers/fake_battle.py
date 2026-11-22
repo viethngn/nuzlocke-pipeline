@@ -17,7 +17,8 @@ Node fields (all optional except `on`-less nodes just ignore keys into `unexpect
           - directional keys move the named value; "battler" cycles over `ring` (battler ids) on all four arrows
   set     {name: value} applied on entry
   printer ROM offset in gTextPrinters[0].currentChar while at the node (the party menu's refusal text)
-  pwait   the message window's printer (the entry after sTempTextPrinter at PRINTERS) is active and waiting for A
+  pwait   the message window's printer (the entry after sTempTextPrinter at PRINTERS) is active and waiting for A;
+          or its (active, state) bytes, e.g. b"\x01\x00" while it prints
   gmode / gtext  what the (injected) overworld reader reports once the overworld is stable
   deaf    frames after entry during which keys are recorded but do nothing (a screen still fading in)
   party   the party (list of mon dicts) from entry on (the game wrote a learned move)
@@ -355,7 +356,8 @@ class FakeBattle:
             struct.pack_into("<HH", sb1, ITEMS_OFF + 4 * i, item, qty ^ 0xABCD)
         mem[SB1], mem[SB2] = bytes(sb1), bytes(sb2)
         ptr = ROM_BASE + n["printer"] if n.get("printer") else 0x02010000
-        msg = bytes(0x1B) + (b"\x01\x01" if n.get("pwait") else bytes(2)) + bytes(0x24 - 0x1D)
+        pw = n.get("pwait")
+        msg = bytes(0x1B) + (b"\x01\x01" if pw is True else pw or bytes(2)) + bytes(0x24 - 0x1D)
         mem[PRINTERS] = struct.pack("<I", ptr) + bytes(0x20) + msg + bytes(30 * 0x24)
         return mem
 
