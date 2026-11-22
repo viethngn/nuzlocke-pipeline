@@ -16,14 +16,14 @@ from pipeline.run import context
 from pipeline.run.events import EventLog
 from pipeline.state.storage import box_index
 
-PLAY_TOOLS = ("walk_to", "travel_to", "interact", "advance_dialog", "press_buttons", "choose",
+PLAY_TOOLS = ("walk_to", "step", "travel_to", "interact", "advance_dialog", "press_buttons", "choose",
               "battle_turn", "catch", "learn_move", "answer_prompt", "find_encounter", "heal_at_center",
               "party_order", "give_item", "take_item", "use_item", "use_repel", "set_exp_share", "set_running", "save_game", "fish",
               "pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench", "nickname", "buy", "sell", "grind",
               "choose_party")
 PC_TOOLS = ("pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench")
 # goals that walk the player (to a tile, a Center, a Mart, a PC): a wild battle they meet was met by a step
-WALK_TOOLS = ("walk_to", "travel_to", "heal_at_center", "buy", "sell", *PC_TOOLS)
+WALK_TOOLS = ("walk_to", "step", "travel_to", "heal_at_center", "buy", "sell", *PC_TOOLS)
 UNREAD = "rule_check_failed: the party could not be read; nothing was pressed"
 BOX_UNREAD = "rule_check_failed: that box slot could not be read; nothing was pressed"
 # D-161: these go ahead on an unread state (the player decides), and their result names the checks that did not run

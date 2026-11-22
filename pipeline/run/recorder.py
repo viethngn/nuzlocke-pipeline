@@ -21,7 +21,7 @@ from pipeline.battle.screen import read_screen
 from pipeline.battle.seats import BATTLER, target_name
 from pipeline.state.reader import read_state
 
-DIALOGUE_TOOLS = ("interact", "advance_dialog", "choose", "walk_to", "travel_to", "find_encounter", "heal_at_center")
+DIALOGUE_TOOLS = ("interact", "advance_dialog", "choose", "walk_to", "step", "travel_to", "find_encounter", "heal_at_center")
 BATTLE_HINT_PREFIX = "battle started:"
 MOVE_EVENTS = ("level_up", "move_learned", "evolution", "tm_taught")
 NUMBER_KEYS = ("minPct", "maxPct", "expected_pct", "ko", "hit")
@@ -702,7 +702,7 @@ class Recorder:
         self._progress_events(before, after, ids)
         lines = [ln for ln in _lines(out.get("text") or out.get("hint"))
                  if not ln.startswith(BATTLE_HINT_PREFIX) and not ln.startswith("entered map")]
-        if tool in DIALOGUE_TOOLS and lines and (tool not in ("walk_to", "travel_to", "find_encounter", "heal_at_center")
+        if tool in DIALOGUE_TOOLS and lines and (tool not in ("walk_to", "step", "travel_to", "find_encounter", "heal_at_center")
                                               or out.get("reason") == "dialogue"):
             self._emit("dialogue", {"lines": lines}, after, ids=ids)
         # the battle just closed is over (its screen may still be fading): not a late start, unless a new one began
