@@ -594,7 +594,7 @@ def _boss_view(ex, b, cap_only=False, starter=None) -> dict:
            "maps": [mn.get(m) or m for m in b.get("maps") or []],
            "at": (at := _boss_at(ex, b.get("trainer"), mn)), **({} if at else {"at_unknown": True}),
            "items": [i["item_name"] for i in tr.get("items") or [] if i.get("item_name")] if tr else "unknown",
-           "team": [{"species": t["species_name"], "level": t["level"], "moves": t.get("move_names"),
+           "team": [{"species": t["species_name"], "species_id": t.get("species"), "level": t["level"], "moves": t.get("move_names"),
                      "item": t.get("item_name"),
                      **({"ability": t["ability_name"]} if t.get("ability_name")
                         else ability_one_of(ex, t.get("species"))),

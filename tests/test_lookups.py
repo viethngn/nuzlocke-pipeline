@@ -139,6 +139,7 @@ def test_boss_info_shows_bag_ivs_possible_abilities_and_tile(tmp_path):
     v = L.boss_info(L.Extracted(tmp_path), name_or_id="winona-270")
     assert v["items"] == ["Hyper Potion", "Hyper Potion"]
     spinda, known = v["team"]
+    assert spinda["species_id"] == 327        # forms share a name: the id says which Pokemon it is
     # a species.json from before hidden_ability: the old list, flagged
     assert spinda["ability_one_of"] == ["Own Tempo", "Tangled Feet", "Contrary"] and spinda["may_include_hidden"]
     assert known["ability"] == "Contrary" and "ability_one_of" not in known and spinda["ivs"] == ivs
