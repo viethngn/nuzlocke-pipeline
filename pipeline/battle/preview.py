@@ -129,21 +129,24 @@ def ability_rows(row: dict, spec: dict, move_type: str | None, foe: bool) -> Non
     """Apply the user's ability that the calc does not model to one row: the profile's `type_boost` multiplies a damage
     row of that type (`ability_applied`); otherwise every row says `ability_unmodelled`, and a foe damage row gets
     `could_be_up_to` / `crit_could_be_up_to` at UNMODELLED_ABILITY_BOUND times its max (our rows are never raised)."""
+    def scale(x: float, k: float) -> float:   # a foe's number rounds up, ours to nearest: neither shows less of theirs
+        return math.ceil(round(x * k * 10, 6)) / 10 if foe else round(x * k, 1)
     boost = spec.get("ability_boost")
     if boost:
         k = boost["type_boost"].get(move_type)
         if k and "critMaxPct" in row:
             for key in ("minPct", "maxPct", "critMaxPct"):
-                row[key] = round(row[key] * k, 1)
+                row[key] = scale(row[key], k)
             row["ability_applied"] = boost["name"]
+            row["ko"] = f"not recomputed for {boost['name']}'s boost: judge by minPct/maxPct"
         return
     name = spec.get("ability_unmodelled")
     if not name:
         return
     row["ability_unmodelled"] = name
     if foe and "critMaxPct" in row:
-        row["could_be_up_to"] = round(row["maxPct"] * UNMODELLED_ABILITY_BOUND, 1)
-        row["crit_could_be_up_to"] = round(row["critMaxPct"] * UNMODELLED_ABILITY_BOUND, 1)
+        row["could_be_up_to"] = scale(row["maxPct"], UNMODELLED_ABILITY_BOUND)
+        row["crit_could_be_up_to"] = scale(row["critMaxPct"], UNMODELLED_ABILITY_BOUND)
 
 
 def to_calc_pokemon(mon, tables, *, ivs=None, evs=None, nature=None, known_species=None,
@@ -163,9 +166,12 @@ def to_calc_pokemon(mon, tables, *, ivs=None, evs=None, nature=None, known_speci
         "overrides": {"types": types, "baseStats": dict(sp.base)},
     }
     if mon.ability:
-        cab, eff = calc_name("abilities", mon.ability, known_abilities), ability_effect(mon.ability, tables) or {}
-        if cab or "as" in eff:     # an ability the calc has no name for is never sent: it would be ignored
-            spec["ability"] = cab or calc_name("abilities", eff["as"], known_abilities) or eff["as"]
+        eff = ability_effect(mon.ability, tables) or {}
+        # a name the calc does not know is never sent (it would be ignored): neither the ROM's nor the profile's "as"
+        cab = calc_name("abilities", mon.ability, known_abilities) or \
+            ("as" in eff and calc_name("abilities", eff["as"], known_abilities))
+        if cab:
+            spec["ability"] = cab
         elif "type_boost" in eff:
             spec["ability_boost"] = {"name": mon.ability, "type_boost": eff["type_boost"]}
         else:
