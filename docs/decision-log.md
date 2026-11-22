@@ -2016,3 +2016,12 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the user's choice; it matches the standing principle that the tool informs and the player decides.
 - **Cost if wrong / revisit when:** deaths, or a wipe that ends a run, happen without the user being asked first.
 - **Refs:** docs/live-run-notes.md (stretch 7)
+
+### D-172 · 2026-11-22 · tides-04: the Castform gift stays boxed and unused
+- **By:** claude (the player's call in play, confirmed by the controller; not yet seen by the user)
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** Doldrums (Castform), handed over inside the Weather Institute dialogue with no way to refuse, is named and kept in the box and never fights. Route 119's one encounter was already used on Monsoon (Tropius), and gifts use the area's encounter.
+- **Why:** the strict reading of the rule; the gift could not be declined, so boxing it for good is the only way to keep the rule.
+- **Alternatives:** count the Weather Institute as its own area and use Castform (rejected without the user's say).
+- **Cost if wrong / revisit when:** the run plays without a Pokémon the user would have allowed; the user can release it for use at any time.
+- **Refs:** docs/live-run-notes.md (stretch 19, item 273)
