@@ -756,11 +756,20 @@ class Recorder:
         move = (hit.get("move") or "").casefold()
         pv = self._preview or {}
         ap, tp = hit.get("attacker_pos"), hit.get("target_pos")
-        foe = hit.get("side") == "foe"
+        side = hit.get("side")
+        foe = side == "foe"
         target = str(hit.get("target") or "").casefold()
-        inc = next((s for s in pv.get("switch_ins") or [] if foe and target and isinstance(s, dict)
+        bench = pv.get("switch_ins")
+        # shortcut: two bench members with the same displayed name collide; rows carry only `slot`, so there is no
+        # stabler key without changing the preview
+        inc = next((s for s in bench or [] if foe and target and isinstance(s, dict)
                     and str(s.get("name") or "").casefold() == target), None)
-        rows = inc.get("theirs") if inc else pv.get("theirs" if foe else "mine")
+        # the singles preview does not name the active Pokémon; `switch_ins` has a row for every bench member, so a
+        # target with no named row is the active one only when the list is there and no row failed (an error row has
+        # no name and could be the target)
+        active = isinstance(bench, list) and all(isinstance(s, dict) and s.get("name") for s in bench)
+        rows = (inc.get("theirs") if inc else pv.get("theirs") if active else None) if foe \
+            else pv.get("mine") if side == "you" else None
         dbl = isinstance(rows, dict)        # a double battle: the attacking seat's rows, then the numbers on the target
         rows = (rows.get(ap) or []) if dbl else rows or []
         row = next((r for r in rows

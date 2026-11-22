@@ -83,7 +83,8 @@ def check_log(run_dir) -> list[dict]:
             top = next((pred[k] for k in keys if isinstance(pred, dict) and isinstance(pred.get(k), (int, float))), None)
             dmg = hit.get("damage")
             if top is not None and isinstance(max_hp, int) and isinstance(dmg, int) and dmg > top * max_hp / 100 + 1:
-                gap("hit_above_preview", e, f"{hit.get('move')} hit for {dmg} HP; the preview's top was {top}% "
+                whose = {"you": "our", "foe": "the foe's"}.get(hit.get("side"), "an unknown side's")
+                gap("hit_above_preview", e, f"{whose} {hit.get('move')} hit for {dmg} HP; the preview's top was {top}% "
                                             f"of {max_hp} HP ({top * max_hp / 100:.0f} HP)")
         if t == "faint" and mon_key(d.get("personality"), (d.get("target") or {}).get("species_id"), shed) not in dead_keys \
                 and not any(x["data"].get("cause_event") == e["id"] for x in deaths):
