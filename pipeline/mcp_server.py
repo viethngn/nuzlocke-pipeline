@@ -63,6 +63,8 @@ def _get_ctx():
         # the one place the rules hooks are wired: whichever tool runs first, the battle actor gets them when built
         ex.encounter_check, ex.log_battle = _walk_encounter, _log_battle
         ex.run_ledger, ex.catch_refusal, ex.exp_cap_note = _run_ledger, _catch_refusal, _exp_cap_note
+        from pipeline.run.context import active_run
+        ex.run_dir = getattr(active_run(), "dir", None)
         _ctx["stamp"] = stamp
         rec = _ctx.get("recorder")
         if rec is not None:              # keep the run's recorder (rules engine, ledger, open battle)

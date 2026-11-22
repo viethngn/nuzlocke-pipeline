@@ -219,13 +219,16 @@ def test_battle_preview_first_after_restart_gets_the_rules_hooks(monkeypatch, tm
 
     from pipeline.exec.executor import Executor
 
+    from pipeline.run import context
+
     _stub_build(monkeypatch, tmp_path)
     _rewrite_profile(tmp_path, {"v": 1})
+    monkeypatch.setattr(context, "active_run", lambda: NS(dir=tmp_path / "run"))
     seen = {}
 
     class Actor:
-        def __init__(self, *a, **kw):
-            pass
+        def __init__(self, *a, run_dir=None, **kw):
+            seen["run_dir"] = run_dir       # its discovery queue writes the snapshot pairs there
 
         def battle_preview(self):
             seen.update(ledger=self.run_ledger(), refusal=self.catch_refusal(), log=self.log_battle)
@@ -246,7 +249,7 @@ def test_battle_preview_first_after_restart_gets_the_rules_hooks(monkeypatch, tm
     assert mcp_server._ctx == {}
     assert mcp_server.battle_preview() == {}
     assert seen == {"ledger": "the run's ledger", "refusal": "rule_blocked: dupe", "log": mcp_server._log_battle,
-                    "saw": {}}                  # the recorder keeps it as the prediction for a first-turn KO
+                    "saw": {}, "run_dir": tmp_path / "run"}                  # the recorder keeps it as the prediction for a first-turn KO
 
 
 def test_lookups_use_the_shared_rules_engine(monkeypatch, tmp_path):
