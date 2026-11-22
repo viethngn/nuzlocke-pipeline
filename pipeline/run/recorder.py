@@ -750,17 +750,24 @@ class Recorder:
 
     def _shot_data(self, args, ev) -> dict:
         """Data of a ko/faint event: the actor's record plus the battle, the preview row for the move and the
-        agent's own reason (args["reason"], not the tool's status reason)."""
+        agent's own reason (args["reason"], not the tool's status reason). A foe hit on ours reads `theirs`, or the
+        target's `switch_ins` row when it was on the bench in that preview (it came in this turn)."""
         hit = ev.get("hit") or {}
         move = (hit.get("move") or "").casefold()
-        mine = (self._preview or {}).get("mine") or []
-        dbl = isinstance(mine, dict)        # a double battle: the attacking seat's rows, then the numbers on the target
-        rows = (mine.get(hit.get("attacker_pos")) or []) if dbl else mine
+        pv = self._preview or {}
+        ap, tp = hit.get("attacker_pos"), hit.get("target_pos")
+        foe = hit.get("side") == "foe"
+        target = str(hit.get("target") or "").casefold()
+        inc = next((s for s in pv.get("switch_ins") or [] if foe and target and isinstance(s, dict)
+                    and str(s.get("name") or "").casefold() == target), None)
+        rows = inc.get("theirs") if inc else pv.get("theirs" if foe else "mine")
+        dbl = isinstance(rows, dict)        # a double battle: the attacking seat's rows, then the numbers on the target
+        rows = (rows.get(ap) or []) if dbl else rows or []
         row = next((r for r in rows
                     if isinstance(r, dict) and move and str(r.get("name") or r.get("move") or "").casefold() == move), None)
-        if dbl and row is not None:
-            ap, tp = hit.get("attacker_pos"), hit.get("target_pos")
-            row = (row.get("vs") or {}).get(target_name(BATTLER[tp], BATTLER[ap])) \
+        if dbl and row is not None and not inc:     # a switch_ins row is already against the incoming mon
+            vs = row.get("vs") or {}
+            row = vs.get(tp) if foe else vs.get(target_name(BATTLER[tp], BATTLER[ap])) \
                 if tp in BATTLER and ap in BATTLER else None
         sd = self._battle_data or {}
         out = {**{k: v for k, v in ev.items() if k != "type"}, "battle_kind": sd.get("kind"),

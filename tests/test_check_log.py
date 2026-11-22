@@ -201,3 +201,23 @@ def test_shedinja_copy_is_its_own_cast_member(tmp_path):
     ex.mkdir()
     (ex / "species.json").write_text(json.dumps({"20": {"evolutions": [{"method": EVO_LEVEL_SHEDINJA, "target": 21}]}}))
     assert run(run_dir, log, state=state) == []
+
+
+def test_hit_above_preview(tmp_path):
+    log = good()
+    d = log[5]["data"]
+    d["hit"] = {**HIT, "side": "foe", "move": "Bubble Beam", "damage": 73, "crit": False}
+    d["target"] = {**MINE, "max_hp": 98}
+    d["prediction"] = {"move": "Bubble Beam", "minPct": 40, "maxPct": 50, "critMaxPct": 75}
+    g = run(tmp_path, log)
+    assert kinds(g) == ["hit_above_preview"] and g[0]["event"] == "e000006"
+    assert "Bubble Beam" in g[0]["detail"] and "73" in g[0]["detail"] and "49" in g[0]["detail"]
+    d["hit"]["crit"] = True                       # a crit is held to critMaxPct: 73 <= 73.5
+    assert run(tmp_path, log) == []
+    d["hit"]["crit"] = False
+    d["prediction"]["could_be_up_to"] = 80        # an unmodelled ability's bound is the top shown
+    assert run(tmp_path, log) == []
+    d["prediction"] = {"move": "Bubble Beam", "minPct": 40, "maxPct": 75}
+    assert run(tmp_path, log) == []
+    d["prediction"] = None                        # old logs: nothing to compare
+    assert run(tmp_path, log) == []
