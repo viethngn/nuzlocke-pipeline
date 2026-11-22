@@ -8,7 +8,7 @@ from pipeline.exec.field import LAND_ENCOUNTER, WATER_ENCOUNTER, FieldMixin
 from pipeline.exec.fishing import FishingMixin
 from pipeline.exec.grind import GrindMixin
 from pipeline.exec.items import ItemsMixin
-from pipeline.exec.navigator import (DELTA, TRAINER_FLAGS_START, _offmap_ok, double_walls, ledge_landing, plan_path,
+from pipeline.exec.navigator import (_FACINGS, DELTA, TRAINER_FLAGS_START, _offmap_ok, double_walls, ledge_landing, plan_path,
                                      sight_tiles)
 from pipeline.exec.mart import MartMixin
 from pipeline.exec.naming import NamingMixin
@@ -502,6 +502,56 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             at = (o.x, o.y) if o else (t.x, t.y)
             out.append({"tiles": sight_tiles(world, *at, t.trainer_type, t.movement_type, t.trainer_range, t.elevation),
                         "at": list(at), **self._trainer_info(tid)})
+        return out
+
+    def room_objects(self, s: GameState) -> list[dict]:
+        """The map's objects: every ROM template not hidden by its set flag, joined with the live ones by local id,
+        then live objects no template names. Kind from the template's trainer type and extracted/script_events.json
+        (trainer, static, gift, item; else npc), never from graphics. Followers are left out."""
+        if getattr(self, "_script_events", None) is None:
+            import json
+
+            from pipeline import paths
+            try:
+                ev = json.loads((paths.rom_dir(self.profile.rom_id) / "extracted" / "script_events.json").read_text())
+            except (OSError, ValueError):
+                ev = []
+            self._script_events = ev if isinstance(ev, list) else ev.get("events", [])
+        key = f"{s.map_group}.{s.map_num}"
+        events: dict[int, dict] = {}
+        rank = ("trainer_battle", "static_mon", "gift_mon", "gift_item", "item_ball")   # an object's main event first
+        for e in self._script_events:
+            if e.get("source") == "object" and e.get("map") == key and e.get("type") in rank:
+                old = events.get(e["object_id"])
+                if old is None or rank.index(e["type"]) < rank.index(old["type"]):
+                    events[e["object_id"]] = e
+        live = {o.local_id: o for o in s.objects if not o.is_follower}
+        world = self.world_cache.get(self.client, self.profile, self.rom, s)
+        out = []
+        for t in world.map.objects:
+            o = live.pop(t.local_id, None)
+            if o is None and t.flag_id and s.flag(t.flag_id):
+                continue                       # hidden by its flag (a taken item ball, a gone NPC)
+            e = events.get(t.local_id, {})
+            row = {"id": t.local_id, "at": [o.x, o.y] if o else [t.x, t.y], "live": o is not None}
+            if t.trainer_type or e.get("type") == "trainer_battle":
+                tid = self._trainer_id(t.script)
+                tid = e.get("trainer") if tid is None else tid
+                row |= {"kind": "trainer", "trainer": self._trainer_info(tid)["trainer"],
+                        "beaten": s.flag(TRAINER_FLAGS_START + tid) if s.flags and tid is not None else None}
+                if t.trainer_type:                 # a trainer without one (a leader) battles only when talked to
+                    row |= {"sight": t.trainer_range, "facing": list(_FACINGS.get(t.movement_type, DELTA))
+                            if t.trainer_type == 1 else list(DELTA)}
+            elif e.get("type") in ("static_mon", "gift_mon"):
+                row |= {"kind": "static" if e["type"] == "static_mon" else "gift", "species": e.get("species_name")}
+            elif e.get("type") == "gift_item":
+                row["kind"] = "gift"
+            elif e.get("type") == "item_ball":
+                row |= {"kind": "item", "item": e.get("item_name")}
+            else:
+                row["kind"] = "npc"
+            out.append(row)
+        out += [{"id": o.local_id, "at": [o.x, o.y], "live": True, "kind": "npc"} for o in live.values()]
         return out
 
     def _stop_reason(self, s: GameState, prev: GameState | None = None) -> str:

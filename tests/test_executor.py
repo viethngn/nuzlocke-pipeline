@@ -863,3 +863,58 @@ def test_step_stops_before_unused_grass_at_risk_and_before_a_trainers_sight():
     assert r["reason"] == "trainer_ahead" and "Hiker Ed" in r["hint"] and sim.presses == ["Right"]
     assert r["trainers"]["on_path"][0]["items"] == ["Potion"]
     assert ex.step("right", fight_trainers=True)["status"] == "done" and sim.s.x == 2
+
+
+# -- room_objects: the map's templates joined with the live objects (audit r6 #11, r1 #20; items 161, 165, 190, 226)
+def _room(flags=b"", live=None):
+    from pipeline.world.mapdata import ObjectEvent
+    from pipeline.world.rom_image import RomImage
+    world = make_world()
+
+    def t(lid, x, y, flag=0, ttype=0, rng=0, mt=0):
+        return ObjectEvent(local_id=lid, graphics_id=7, x=x, y=y, elevation=0, script=0x08000000, flag_id=flag,
+                           movement_type=mt, trainer_type=ttype, trainer_range=rng)
+    # shipyard 1F as seen live: four templates, one of them (the sailor at 5,5) live
+    world.map.objects = [t(1, 5, 5, ttype=1, rng=3, mt=8), t(2, 1, 1, flag=40), t(3, 2, 4), t(4, 6, 2)]
+    sim = Sim(world)
+    sim.s.flags = flags
+    sim.s.objects = [Obj(1, 5, 4, 0, 7, False), Obj(0xFE, 0, 1, 0, 9, True)] if live is None else live
+    ex = make(sim)
+    ex.rom = RomImage.from_bytes(bytes([0x5C, 0x00, 0x3E, 0x01]) + bytes(60))   # trainerbattle 0, trainer 318
+    ex._trainers = {318: {"id": 318, "class_name": "Sailor", "name": "Dock", "party": []}}
+    ex._script_events = [
+        {"type": "item_ball", "map": "0.0", "object_id": 2, "source": "object", "item_name": "Potion"},
+        {"type": "gift_item", "map": "0.0", "object_id": 3, "source": "object", "item_name": "Ether"},
+        {"type": "gift_mon", "map": "0.0", "object_id": 3, "source": "object", "species_name": "Lotad"},
+        {"type": "item_ball", "map": "9.9", "object_id": 4, "source": "object", "item_name": "Elixir"}]
+    return sim, ex
+
+
+def test_room_objects_lists_every_template_with_its_kind():
+    import json
+    sim, ex = _room(bytes(400))
+    rows = ex.room_objects(sim.read(None, None))
+    assert rows == [
+        {"id": 1, "at": [5, 4], "live": True, "kind": "trainer", "trainer": "Sailor Dock", "beaten": False,
+         "sight": 3, "facing": ["down"]},
+        {"id": 2, "at": [1, 1], "live": False, "kind": "item", "item": "Potion"},
+        {"id": 3, "at": [2, 4], "live": False, "kind": "gift", "species": "Lotad"},
+        {"id": 4, "at": [6, 2], "live": False, "kind": "npc"}]      # another map's item ball is not this one
+    assert all(len(json.dumps(r)) <= 160 for r in rows)
+
+
+def test_room_objects_beaten_trainer_hidden_template_and_untemplated_live_object():
+    from pipeline.exec.navigator import TRAINER_FLAGS_START
+    flags = bytearray(400)
+    for n in (TRAINER_FLAGS_START + 318, 40):
+        flags[n // 8] |= 1 << (n % 8)
+    sim, ex = _room(bytes(flags), live=[Obj(9, 3, 3, 0, 7, False)])
+    rows = ex.room_objects(sim.read(None, None))
+    assert rows[0]["beaten"] is True and rows[0]["live"] is False
+    assert 2 not in [r["id"] for r in rows]                              # the taken item ball's flag hides it
+    assert rows[-1] == {"id": 9, "at": [3, 3], "live": True, "kind": "npc"}
+
+
+def test_room_objects_beaten_unknown_without_flags():
+    sim, ex = _room()                                                    # flags unread: beaten is not guessed
+    assert ex.room_objects(sim.read(None, None))[0]["beaten"] is None
