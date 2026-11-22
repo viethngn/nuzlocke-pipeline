@@ -8,7 +8,7 @@ from fractions import Fraction
 from math import isqrt
 
 from pipeline import paths
-from pipeline.battle.preview import _kills
+from pipeline.battle.preview import upper_pct
 from pipeline.exec.result import goal_result
 from pipeline.exec.status import CANNOT_ACT, StatusMixin, status_name
 from pipeline.nuzlocke.families import shedinja_species
@@ -86,18 +86,33 @@ def exp_estimate(base_yield: int, foe_level: int, my_level: int, *, gen: int | N
     return exp
 
 
-def one_shot(preview, mon) -> bool:
-    """True when a foe move in the preview's ``theirs`` can KO ``mon`` at its HP (max roll or crit; the test of
-    preview.switch_ins), or when the preview cannot tell (an error, a calc error on a move, a move of unknown damage): never guessed safe."""
+def one_shot(preview, mon, move: str | None = None) -> bool:
+    """True when a foe move in the preview's ``theirs`` (max roll or crit, at its upper bound) plus all else ``mon`` can
+    lose this turn can KO it at its HP: our ``move``'s recoil or crash (its ``mine`` row), a confusion self-hit, the
+    end-of-turn damage (a hit that leaves 1 HP then counts). Also True when the preview cannot tell: never guessed safe."""
     rows = preview.get("theirs") if isinstance(preview, dict) and "error" not in preview else None
     if not isinstance(rows, list):
         return True
+    mine = next((r for r in preview.get("mine") or [] if r.get("move") == move), {}) if move else {}
+    conf = preview.get("confusion_self_hit") or {}
+    if "error" in conf or ("self_damage_on_miss_pct" in mine and mine["self_damage_on_miss_pct"] is None):
+        return True
+    # a confused lead hits itself instead of using its move: the worse of the two, never both
+    own = max(mine.get("self_damage_pct") or 0, mine.get("self_damage_on_miss_pct") or 0, conf.get("maxPct") or 0)
+    eot = ((preview.get("end_of_turn") or {}).get("you") or {}).get("hp_after")
+    extra = own * mon.max_hp / 100 + (max(0, mon.hp - eot) if isinstance(eot, (int, float)) else 0)
+    if extra >= mon.hp - 0.5:
+        return True
     for r in rows:
-        if "blocked" in r or "survives_at_1" in r:      # Sturdy / Focus Sash, every fact read: one hit leaves 1 HP
+        if "blocked" in r:
+            continue
+        if "survives_at_1" in r:       # Sturdy / Focus Sash, every fact read: one hit leaves 1 HP, then anything else KOs
+            if extra > 0:
+                return True
             continue
         if r.get("damage") == "unknown" or "error" in r:
             return True
-        if _kills(r, "maxPct", mon.hp, mon.max_hp) or _kills(r, "critMaxPct", mon.hp, mon.max_hp):   # bound counts
+        if max(upper_pct(r, "maxPct"), upper_pct(r, "critMaxPct")) * mon.max_hp / 100 + extra >= mon.hp - 0.5:   # bound counts
             return True
     return False
 
@@ -205,7 +220,7 @@ class GrindMixin(StatusMixin):
             share = None
         share = share if isinstance(share, dict) else {}
         share_off = share.get("kind") == "none" or share.get("on") is False
-        n = {"battles": 0, "turns": 0, "steps": 0}
+        n, budget = {"battles": 0, "turns": 0, "steps": 0}, 0
 
         def finish(status, reason, hint=None, **extra):
             st = self._state()
@@ -250,8 +265,12 @@ class GrindMixin(StatusMixin):
                 return finish("interrupted", "no_pp", f"{lead.nickname}'s {name} has no PP left: heal_at_center or an Ether, then call grind again")
             r = self.find_encounter("land", purpose="grind")
             n["steps"] += r.get("steps", 0)
-            if r["reason"] == "step_budget":
-                continue
+            if r["reason"] == "step_budget":     # grass but no land table never finds a battle: not forever
+                budget += 1
+                if budget < 3:
+                    continue
+                return finish("interrupted", "step_budget", f"{budget} searches in a row found no battle here: grind elsewhere")
+            budget = 0
             if not (r["status"] == "done" and r["reason"] == "battle") and not (   # the battle intro locked the screen mid-walk
                     r["reason"] in ("not_in_overworld", "script_lock") and hasattr(self, "_await_battle")
                     and self._await_battle(self._state()).mode == "battle"):
@@ -277,15 +296,18 @@ class GrindMixin(StatusMixin):
             back = {"preview": pv}
             if turn == 0 and ("would like to battle" in (r.get("hint") or "").lower() or self._is_trainer()):
                 return ("interrupted", "trainer_battle", "a trainer battle started" + YOURS, back)
+            if turn == 0 and getattr((getattr(st, "enemy_party", None) or [None])[0], "shiny", False):
+                return ("interrupted", "shiny", "the foe is shiny: the shiny clause lets you catch it, even here" + YOURS, back)
             if turn == MAX_TURNS:
                 return ("interrupted", "turn_limit", f"the battle went over {MAX_TURNS} turns" + YOURS, back)
             n["turns"] += 1
             lead = next((m for m in st.party if self._mon_key(m) == k), None) or next(m for m in st.party if not getattr(m, "is_egg", False))
-            if one_shot(pv, lead):
+            if one_shot(pv, lead, name):
                 rows = pv.get("theirs") if isinstance(pv, dict) and isinstance(pv.get("theirs"), list) else []
-                moves = [str(x.get("move")) for x in rows if one_shot({"theirs": [x]}, lead)]
-                return ("interrupted", "danger", (f"the foe's {', '.join(moves)} can KO {lead.nickname} at {lead.hp}/{lead.max_hp} HP (a hit or a crit "
-                        "at the preview's upper bound, or a damage it cannot tell)" if moves else f"the preview cannot tell what the foe can do to {lead.nickname}") + YOURS, back)
+                moves = [str(x.get("move")) for x in rows if one_shot({**pv, "theirs": [x]}, lead, name)]
+                return ("interrupted", "danger", (f"the foe's {', '.join(moves)} can KO {lead.nickname} at {lead.hp}/{lead.max_hp} HP (a hit or a crit at "
+                        f"the preview's upper bound, with {name}'s recoil, a confusion self-hit and the end-of-turn damage, or a damage it cannot tell)"
+                        if moves else f"the preview cannot tell what {lead.nickname} can lose this turn") + YOURS, back)
             if cap is not None:
                 living = [m for m in st.party if hasattr(m, "level") and m.hp > 0 and not getattr(m, "is_egg", False)]
                 over, top, who = self._would_pass([lead] if share_off else living, (getattr(st, "enemy_party", None) or [None])[0],
@@ -295,6 +317,11 @@ class GrindMixin(StatusMixin):
                 if over:
                     return ("interrupted", "cap_limit", f"a KO would take {who} to Lv. {top}, over the cap {cap}" + YOURS, back)
             row = next((x for x in pv.get("mine") or [] if isinstance(x, dict) and x.get("move") == name), {}) if isinstance(pv, dict) else {}
+            if row.get("pp") == 0 or not row:   # gBattleMons' live PP (the party copy is stale mid-battle): never Struggle
+                return ("interrupted", "no_pp", (f"{lead.nickname}'s {name} has no PP left" if row else
+                        f"the preview has no row for {lead.nickname}'s {name}: its PP is unread") + YOURS, back)
+            if "no_effect" in row:
+                return ("interrupted", "no_effect", f"{name} has no effect on this foe ({row['no_effect']})" + YOURS, back)
             if "blocked" in row or "fails" in row:
                 return ("interrupted", "move_blocked", f"{lead.nickname}'s {name} cannot be used now ({row.get('blocked') or row.get('fails')})" + YOURS, back)
             r = self.battle_turn({"move": slot})
