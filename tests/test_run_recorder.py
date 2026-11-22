@@ -120,6 +120,13 @@ def test_dialogue_lines(tmp_path):
     assert dl["data"]["lines"] == ["Hi!", "Bye."]
 
 
+def test_step_stopped_by_dialogue_logs_it_and_a_hint_is_not_dialogue(tmp_path):
+    rec, d = make(tmp_path, [st(), st(), st(), st()])
+    rec.around("step", {}, lambda: {"status": "interrupted", "reason": "trainer_ahead", "hint": "a trainer sees x"})
+    rec.around("step", {}, lambda: {"status": "interrupted", "reason": "dialogue", "hint": "Wait up!"})
+    assert [e["data"]["lines"] for e in events(d) if e["type"] == "dialogue"] == [["Wait up!"]]
+
+
 def test_battle_flow(tmp_path):
     rec, d = make(tmp_path, [st(), st("battle", enemy=[mon(9, 261, level=3)]),
                              st("battle"), st("battle"), st(), st()])

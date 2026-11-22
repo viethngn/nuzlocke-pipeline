@@ -378,6 +378,9 @@ def get_state(detail: bool | str = False) -> dict:
             out["exits"] = exits(world)
             out["tall_grass"] = nearest_tiles(world, (st.x, st.y), is_tall_grass)
             out["objects"] = ex.room_objects(st)
+        else:      # room_objects needs the map's world, built only on the field: no raw rows that read like them
+            del out["objects"]
+            out["objects_unavailable"] = "not in the overworld"
         return _run_over(_start_menu(ex, out))
 
     return _guard(run)
@@ -914,6 +917,7 @@ def _vs_party(view: dict) -> dict:
 
     from pipeline.battle import matchup
     from pipeline.battle.mechanics import rules_for
+    from pipeline.nuzlocke.engine import _mons
 
     try:
         c, p, exe = _get_ctx()
@@ -922,9 +926,12 @@ def _vs_party(view: dict) -> dict:
         return {"matchup": {"error": f"no emulator: {e or type(e).__name__}"}}
     try:
         eng = _recorder().engine
-        party = [m for m in st.party if eng is None or not eng._is_dead(m)]   # dead by the rules: the run ledger
+        # our own (no partner's) readable members, dead by the rules (the run ledger) left out
+        party = [m for m in (eng._ours(st) if eng else _mons(st)) if not (eng and eng._is_dead(m))]
         out = {"matchup": matchup.boss_matchup(view, party, exe.battle.tables, exe.battle.calc, rules_for(p))}
-        if eng is not None:
+        if eng is None:
+            out["exp"] = {"error": "no active run: no level cap"}
+        else:
             ex = _lookup_env()[0]
             b = next((b for b in ex.bosses if b["id"] == view.get("id")), {})
             tr = next((t for t in ex._load("trainers") or [] if t.get("id") == b.get("trainer")), {})

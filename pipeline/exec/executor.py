@@ -886,7 +886,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             if not replan:
                 return res("failed", "stuck", s)  # path ended without reaching goal
 
-    def step(self, direction: str, count: int = 1, *, fight_trainers: bool = False, confirm: bool = True) -> dict:
+    def step(self, direction: str, count: int = 1, *, fight_trainers: bool = False, confirm: bool = False) -> dict:
         """Move exactly `count` tiles `direction`, no planning. Per tile: the same stops as walk_to before the press
         (a trainer's sight, an encounter at risk, a warp), one more press when the first only turned (or was lost),
         then the same checks after it. `steps` counts tiles moved, `presses` the presses."""
