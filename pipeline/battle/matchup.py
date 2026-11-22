@@ -16,8 +16,8 @@ _WORST_FIRST = ("you", "tie", "foe")       # faster: the worst for us is the las
 _WORST_NATURES = ("Adamant", "Modest", "Jolly", "Impish", "Careful")
 # a foe row's keys kept in foe_best: the unmodelled-ability bound and `bound` survive as the preview shows them
 _FOE_KEYS = ("move", "maxPct", "critMaxPct", "ko", "kills_on_rolls", "why", "could_be_up_to", "crit_could_be_up_to",
-             "ability_unmodelled")
-_SURVIVES = ("survives_at_1", "may_survive_at_1")
+             "ability_unmodelled", "survives_at_1", "may_survive_at_1")
+_SURVIVES = {"survives_at_1", "may_survive_at_1"}
 # shortcut: the standard abilities that set weather or terrain on entry, by name (the repo has no such map); a hack's
 # own entry ability is missed: add it here or to the profile when one shows up. Snow Warning sets hail or snow by
 # the game's config: both are run
@@ -69,7 +69,8 @@ def _vs(previews: list[dict], name: str, unread: list[str], moves_known: bool) -
     hits = [r for r in known if not r.get("bound")]     # a bound (Counter, Bide) is not a hit: it would hide the real one
     foe_best: dict = {"move": None}
     if hits:
-        top = max(hits, key=lambda r: (upper_pct(r, "maxPct"), upper_pct(r, "critMaxPct")))
+        # on a tie, a row no 1-HP survival holds (Mold Breaker past our Sturdy) is the worse for us
+        top = max(hits, key=lambda r: (upper_pct(r, "maxPct"), upper_pct(r, "critMaxPct"), not r.keys() & _SURVIVES))
         foe_best = {k: top[k] for k in _FOE_KEYS if k in top}
         foe_best["goes_first"] = max(r["goes_first"] for r in hits if r["move"] == top["move"])
     bounds: dict[str, dict] = {}
@@ -80,17 +81,23 @@ def _vs(previews: list[dict], name: str, unread: list[str], moves_known: bool) -
         foe_best["bounds"] = list(bounds.values())
     if unknown or not moves_known:
         foe_best["unknown"] = unknown or "the foe's moves are not known"
-    mine: dict[str, dict] = {}      # our move -> its row from the run worst for us (on a tie, the one Sturdy holds)
+    rows: dict[str, list[dict]] = {}      # our move -> its rows over the runs
     for p in previews:
         for r in p["mine"]:
             if "maxPct" in r and "error" not in r and not r.get("bound") \
-                    and not r.keys() & {"blocked", "fails", "status"} \
-                    and (r["move"] not in mine or _ours_worse(r, mine[r["move"]])):
-                mine[r["move"]] = r
+                    and not r.keys() & {"blocked", "fails", "status"}:
+                rows.setdefault(r["move"], []).append(r)
+    mine = {m: min(rs, key=_ours_key) for m, rs in rows.items()}     # the run worst for us
     my_best = {"move": None}
     if mine:
         r = max(mine.values(), key=lambda r: r["maxPct"])
         my_best = {"move": r["move"], "maxPct": r["maxPct"], "ko": r.get("ko")}
+        if not r.keys() & _SURVIVES and (held := next((x for x in rows[r["move"]] if x.keys() & _SURVIVES), None)):
+            # another run's 1-HP survival (Sturdy) holds against this hit too: never a sure KO next to it
+            why = held.get("survives_at_1") or held["may_survive_at_1"]
+            my_best["may_survive_at_1"] = why
+            if my_best["ko"]:
+                my_best["ko"] += f", unless {why} leaves it at 1 HP"
     faster = max((_FASTER[p["speed"]] for p in previews), key=_WORST_FIRST.index)
     out = {"name": name, "foe_best": foe_best, "my_best": my_best, "faster": faster}
     if warns := _warnings(previews):
@@ -110,9 +117,9 @@ def _runs(me: BattleMon, foe: BattleMon) -> list[tuple[BattleMon, dict]]:
     return out
 
 
-def _ours_worse(a: dict, b: dict) -> bool:
-    """Whether our row `a` is worse for us than `b`: a lower top, or the same top with a 1-HP survival `b` lacks."""
-    return (a["maxPct"], not a.keys() & set(_SURVIVES)) < (b["maxPct"], not b.keys() & set(_SURVIVES))
+def _ours_key(r: dict) -> tuple:
+    """Our row's order, the lowest the worst for us: a lower top, then one a 1-HP survival holds."""
+    return r["maxPct"], not r.keys() & _SURVIVES
 
 
 def _warnings(previews: list[dict]) -> list[str]:
