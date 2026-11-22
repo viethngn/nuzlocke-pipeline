@@ -279,6 +279,30 @@ def test_walk_onto_warp_reports_new_map():
     assert sim.advances >= 10
 
 
+def _goal_warp_lands_on_1_6(dest):
+    sim = Sim(make_world(warps=[Warp(2, 0, 0, 0, *dest)]))
+
+    def hook(sim, key):
+        sim.step(key)
+        if (sim.s.x, sim.s.y) == (2, 0):
+            sim.s.map_group, sim.s.map_num, sim.s.x, sim.s.y = 1, 6, 4, 4
+        return True
+
+    sim.hook = hook
+    return make(sim).walk_to(2, 0)
+
+
+def test_goal_warp_landing_on_another_map_is_a_wrong_warp():
+    r = _goal_warp_lands_on_1_6((1, 5))
+    assert r["status"] == "interrupted" and r["reason"] == "wrong_warp"
+    assert r["from_tile"] == [1, 0] and "1.6" in r["hint"]
+
+
+def test_goal_warp_with_a_dynamic_destination_is_reached_on_any_map():
+    r = _goal_warp_lands_on_1_6((0x7F, 0x7F))
+    assert r["status"] == "done" and r["reason"] == "reached"
+
+
 def test_unexpected_map_change_is_interrupted():
     sim = Sim(make_world())
 

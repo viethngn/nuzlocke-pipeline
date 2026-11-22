@@ -18,6 +18,7 @@ from pipeline.exec.travel import TravelMixin
 from pipeline.rom.profile import Profile
 from pipeline.state.reader import GameState, read_state
 from pipeline.world import behaviors as B
+from pipeline.world.graph import DYNAMIC_MAP, WARP_ID_NONE
 from pipeline.world.rom_image import RomImage
 from pipeline.world.world import World, WorldCache
 
@@ -535,6 +536,10 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             or not world.on_map(x, y))
         warp_tiles = {(w.x, w.y) for w in world.map.warps}
         goal_is_warp = goal in warp_tiles
+        # the map a goal warp leads to; None when a script sets it (no map to check the arrival against)
+        goal_dest = next(((w.dest_group, w.dest_num) for w in world.map.warps if (w.x, w.y) == goal
+                          and w.warp_id != WARP_ID_NONE and (w.dest_group, w.dest_num) != (DYNAMIC_MAP, DYNAMIC_MAP)),
+                         None)
         goal_arrow = B.arrow_warp_dir(world.behavior(x, y)) if world.in_bounds(x, y) else None
         blocked: set = set()
         replans = drifts = 0
@@ -572,6 +577,11 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 if s.mode != "overworld":
                     return stopped(self._stop_reason(s, prev), prev)
                 hint = f"entered map {s.map_group}.{s.map_num} at ({s.x},{s.y})"
+                if goal_dest is not None and (s.map_group, s.map_num) != goal_dest:
+                    out = res("interrupted", "wrong_warp", s, f"{hint}, not map {goal_dest[0]}.{goal_dest[1]} where "
+                              f"the goal warp ({x},{y}) leads: a warp fired on the press from ({prev.x},{prev.y})")
+                    out["from_tile"] = [prev.x, prev.y]
+                    return out
                 if goal_is_warp or (goal_special and (at_goal_press or remaining <= 2)):
                     return res("done", "reached", s, hint)
                 return res("interrupted", "map_changed", s, hint)
