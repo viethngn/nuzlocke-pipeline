@@ -885,3 +885,28 @@ def test_an_evolution_the_party_cannot_name_is_not_pressed_through():
     r = a.battle_turn({"evolution": "allow"})
     assert r["status"] == "interrupted" and r["reason"] == "evolution", r
     assert f.cur == "evo_b" and [k for _, k in f.presses[before:]] == ["A", "A"]   # nothing pressed on the unnamed one
+
+
+def _unnamed_evo_nodes(then):
+    n = win_nodes("evo")
+    n["evo"] = {"cb2": "evo", "vartext": "What?\nSTRANGER is evolving!", "on": {"A": "evo2"}}
+    n["evo2"] = {"cb2": "evo", "vartext": "STRANGER evolved into Sp256!", "on": {"A": then}}
+    n["evo_b"] = {"cb2": "evo", "vartext": "What?\nOUTSIDER is evolving!", "on": {"A": "fade", "B": "fade"}}
+    n["fade"], n["over"] = FADE, OVER
+    return n
+
+
+def test_a_second_unnamed_evolution_is_not_pressed_through():
+    f, a = mk(_unnamed_evo_nodes("evo_b"), party=PARTY4)
+    assert a.battle_turn({"move": 0})["reason"] == "evolution"
+    before = len(f.presses)
+    r = a.battle_turn({"evolution": "allow"})
+    assert r["status"] == "interrupted" and r["reason"] == "evolution", r
+    assert f.cur == "evo_b" and [k for _, k in f.presses[before:]] == ["A", "A"]
+
+
+def test_one_unnamed_evolution_completes_after_one_allow():
+    f, a = mk(_unnamed_evo_nodes("fade"), party=PARTY4)
+    assert a.battle_turn({"move": 0})["reason"] == "evolution"
+    r = a.battle_turn({"evolution": "allow"})
+    assert r["status"] == "done" and r["reason"] == "battle_won", r
