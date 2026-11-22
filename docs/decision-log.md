@@ -2033,3 +2033,61 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** 190-odd open items; three deaths and the loss trace to tool gaps (switch-in damage without weather, exp over the cap in doubles, `grind` leading with a hurt Pokémon).
 - **Cost if wrong / revisit when:** no live evidence is gathered while fixing; fixes are proven on test runs first.
 - **Refs:** docs/live-run-notes.md (stretches 5 to 22)
+
+### D-174 · 2026-11-22 · The fix round goes by harm, in five rounds, each proven on a test run
+- **By:** user (chose approach A of three and "Yes, write the plan")
+- **Scope:** general
+- **Decision:** the open live-run items (113 to 306) are fixed in five rounds: (1) preview safety and the cap warning; (2) the small walking, menu and packet fixes; (3) tools stay tools, notes and recap, hidden knowledge shown; (4) the run record and the world-graph extraction; (5) rotating gates and ROM independence. Each round has its own plan, written when its turn comes, and ends with checks on a test run before the next starts. No real run starts before round 2 is proven.
+- **Why:** rounds 1 and 2 remove what killed Pokémon and most of the hand work; small rounds can be reviewed.
+- **Alternatives:** all areas at once with six implementers (nothing proven until the end); rounds 1 and 2 only (leaves `grind`, the record and the notes as they are).
+- **Cost if wrong / revisit when:** later rounds wait; reorder if a test run shows a later item blocks play.
+- **Refs:** docs/audits/2026-11-22/README.md, docs/superpowers/specs/2026-11-22-fix-round-design.md
+
+### D-175 · 2026-11-22 · `grind` is cut down to a tool (supersedes D-148's fixed order and auto switching)
+- **By:** user (accepted the audit's recommendation)
+- **Scope:** general
+- **Decision:** `grind` keeps only: find a wild battle on a used area, fight with the current lead, enforce the level cap, report, and hand back on any danger. Who leads, the Exp. Share, switching, HP thresholds, when to run and when to heal are the player's. The Exp. Share read and toggle tools of D-148 stay.
+- **Why:** it led a hurt Pokémon into a battle that killed it (item 271), leaves the party order changed, and each repair added more play logic to a tool.
+- **Cost if wrong / revisit when:** training costs the player more calls; revisit if a compact battle result (round 3) does not make hand training affordable.
+- **Refs:** audit findings 6; docs/audits/2026-11-22/2-menus.md finding 5
+
+### D-176 · 2026-11-22 · The player's scratch board: notes in the log, one recap tool, lessons on the ROM wiki
+- **By:** user (accepted the audit's recommendation)
+- **Scope:** general
+- **Decision:** no new store. `narrate` gains a "note" kind with a topic; reading back shows the newest note per topic. One read tool, `recap`, gives a fresh player the run so far (party and box, the dead with cause, used areas, badges and cap, beaten trainers, open questions, notes, the last narrations). Lessons true for every run of a ROM go on that ROM's wiki pages, and `area_info` and `boss_info` return them.
+- **Why:** the log already holds the facts; nothing read them back, so the controller hand-wrote them into prompts, with errors (items 196, 222).
+- **Alternatives:** a separate notes file with its own write and read tools (a second store that still would not show the log's facts).
+- **Cost if wrong / revisit when:** notes mixed into the comic writer's input; they carry a kind tag so it can filter them.
+- **Refs:** audit finding 15
+
+### D-177 · 2026-11-22 · A gift whose area is already used is unusable, in every run (generalises D-172)
+- **By:** user (accepted the recommendation)
+- **Scope:** general
+- **Decision:** a gift or static Pokémon that arrives after its area's encounter was used is logged, named, marked unusable, and the tools refuse to field it (PC withdraw into the party for battle, unbench, choose_party). This is a rule the engine enforces, not a choice per run.
+- **Why:** a gift that cannot be declined must not become a second encounter for its area.
+- **Cost if wrong / revisit when:** a hack that hands over a story Pokémon the game then requires in battle; the refusal names the rule so the user can override per run in rules.yaml.
+- **Refs:** D-172; audit finding 12
+
+### D-178 · 2026-11-22 · A wild foe that ends the battle with Roar or Whirlwind spends the area
+- **By:** user (accepted the recommendation)
+- **Scope:** general
+- **Decision:** a wild battle ended by a forced-out move counts as the foe fleeing (`foe_fled`) when the foe used it and as running (`ran`) when we did. Either way the area's encounter is spent, as for any other flee or run.
+- **Why:** the first wild battle is the area's one chance however it ends; today the outcome is "unknown" (item 281).
+- **Cost if wrong / revisit when:** none seen.
+- **Refs:** docs/audits/2026-11-22/4-actor.md finding 6
+
+### D-179 · 2026-11-22 · Tiles watched by two trainers are no longer walls
+- **By:** user (accepted the recommendation; replaces "spec issue 10")
+- **Scope:** general
+- **Decision:** with `fight_trainers=True` the walk tools may enter a tile that two trainers watch; the stop names both trainers before the step so the player can decide. Without it the tile stays avoided.
+- **Why:** the live run showed the double battle starts and plays normally (items 278, 289).
+- **Cost if wrong / revisit when:** a two-trainer battle the doubles code cannot play; it then stops as any unknown screen does.
+- **Refs:** docs/audits/2026-11-22/1-walking.md finding 13
+
+### D-180 · 2026-11-22 · An effect the preview cannot model is shown as an upper bound, never left out
+- **By:** claude (controller's call inside the approved plan; the user has not seen the detail)
+- **Scope:** general
+- **Decision:** when the calculator does not know a battler's ability, the foe's rows carry `ability_unmodelled` and `could_be_up_to` (1.5 times the top roll and the top crit), and the KO warnings use that bound. The real effect, once known, is written per ROM in `profile.json` under `mechanics.ability_effects` and the preview applies it; `hack_features.yaml` keeps the source note. The same pattern (model it, else show a bound and say why) holds for every effect in round 1.
+- **Why:** Water Power was dropped silently and killed Lighthouse (item 283). 1.5 is the largest single-ability damage boost in the engine's own abilities of this kind; a hack could exceed it, so the row says "not modelled", not "safe".
+- **Cost if wrong / revisit when:** more warnings than needed against unknown abilities; a hack ability stronger than 1.5 times still gets past the number, though not past the flag.
+- **Refs:** docs/audits/2026-11-22/3-preview.md finding 1
