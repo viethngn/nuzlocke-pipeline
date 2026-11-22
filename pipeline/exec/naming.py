@@ -186,13 +186,15 @@ class NamingDriver(MenuDriver):
         """A caught Pokémon named with a full party: the game shows "sent to the PC" inside the naming screen
         (naming_screen.c MainState_WaitSentToPCMessage) and closes the keyboard only after A. True when it closed."""
         before = self.message()
-        for _ in range(READ_POLLS):            # the text is printed in full before A
+        for _ in range(READ_POLLS):            # only that the message string is set; the printer may still be typing it
             self.c.advance(30)
             now = self.message()
             if now == before:
                 break
             before = now
         for _ in range(2):
+            if not self.on_keyboard():         # it closed by itself: an A now would land on the next screen
+                return True
             self.tap("A", 30)
             if self.wait(lambda: not self.on_keyboard(), 12):
                 return True
@@ -273,7 +275,7 @@ class NamingMixin:
         def res(status, reason, st=None, hint=None, **kw):
             out = goal_result(status, goal, reason, d.presses - presses0, st or s, hint)
             out.update(kw)
-            if sent:
+            if sent and kw.get("where") == "box":     # nothing on screen proves the message: the box readback does
                 out["sent_to_pc"] = True
             return out
 

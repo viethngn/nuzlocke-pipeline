@@ -344,6 +344,38 @@ def test_a_keyboard_still_open_after_ok_without_a_full_party_presses_no_a():
     assert [k for k, *_ in kb.log[ok + 1:]] == []
 
 
+def test_a_keyboard_that_closes_while_the_message_settles_gets_no_a():
+    kb, ex = _full_party_catch(6)
+
+    def late_close():                              # it was only slow: it closes during the settle wait
+        kb.open = kb.pc_wait = False
+        kb.sync()
+        return ""
+
+    ex.naming.message = late_close
+    r = ex.nickname("Pebble")
+    assert r["reason"] == "named" and r["where"] == "box"
+    ok = min(i for i, (k, p, x, y) in enumerate(kb.log) if k == "A" and x == 8)
+    assert kb.log[ok + 1:] == []
+
+
+def test_a_dropped_ok_with_a_full_party_confirms_but_claims_no_pc():
+    kb = Keyboard()                                # a gift: no sent-to-PC message, the OK press is dropped once
+    ex = make_exec(kb, party=[f"Mate{c}" for c in "abcdef"], read_back=True)
+    real, dropped = kb.press, []
+
+    def press(seq):
+        if seq[0].keys[0] == "A" and (kb.x, kb.y) == (8, 2) and not dropped:
+            dropped.append(1)
+            kb.log.append(("A", kb.page, kb.x, kb.y))
+            return 0
+        return real(seq)
+
+    kb.press = press
+    r = ex.nickname("Pebble")
+    assert r["status"] == "done" and r["where"] == "party" and kb.final == "Pebble" and "sent_to_pc" not in r
+
+
 def test_choose_yes_that_opens_the_keyboard_points_at_nickname():
     kb = Keyboard()
     kb.open = False
