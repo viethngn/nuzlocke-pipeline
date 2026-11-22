@@ -1004,8 +1004,13 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                 mon_name = m.group(1).strip()
                 break
         if mon_name is None and self._evo is None:   # a call that ended before the question; in a scene they are stale
-            mon_name = next((m.group(1).strip() for line in reversed(self._battle_lines)
-                             if (m := re.search(r"([^.!?…]+?) is trying to learn", line))), None)
+            for line in reversed(self._battle_lines):
+                t = flat(line)
+                if "did not learn" in t or ("trying to learn" not in t and re.search(r"[^.!?…]+? learned .+?!", line)):
+                    break                              # an answered question: the name before it is someone else's
+                if m := re.search(r"([^.!?…]+?) is trying to learn", line):
+                    mon_name = m.group(1).strip()
+                    break
         out: dict = {"packet": None, "move": move_name}
         try:
             mon = self._mon_named(mon_name)
@@ -1032,13 +1037,17 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         """The party nickname X of "X is evolving" on screen (the longest when several match), or None. The party,
         not the text, names it: the pages before the line are glued to it and a name may hold a "."."""
         text = flat(scr.all_text)
+        if "is evolving" not in text:
+            return None
         names = [m.nickname.strip() for m in self._party() if m and m.nickname.strip()
                  and re.search(rf"(?:^|\W){re.escape(flat(m.nickname))} is evolving", text)]
         return max(names, key=len, default=None)
 
     def _other_evolving(self, scr: Screen) -> bool:
-        """The screen opens the evolution scene of a Pokémon other than the one the agent decided for."""
-        return self._evo is not None and self._evolving_name(scr) not in (None, self._evo["nick"])
+        """The screen opens the evolution scene of a Pokémon other than the one the agent decided for. A name the party
+        does not confirm counts as another's (the player decides it), unless the decided one was unnamed too."""
+        return (self._evo is not None and "is evolving" in flat(scr.all_text)
+                and (self._evolving_name(scr) or "").casefold() != (self._evo["nick"] or "").strip().casefold())
 
     def in_evolution_scene(self) -> bool:
         """The evolution scene this actor stopped at is still on screen (read_state calls it "unknown"), so its

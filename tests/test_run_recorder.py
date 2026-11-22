@@ -663,3 +663,31 @@ def test_evolution_without_identity_is_filled_from_the_party_diff(tmp_path):
     evo = ev["evolution"]
     assert (evo["personality"], evo["from"], evo["to_species"], evo["to"]) == (7, "S258", 259, "S259"), evo
     assert ev["move_learned"]["personality"] == 7, ev
+
+
+def _bug_party(third_species):
+    # Ninjask (291) and Shedinja (292) share personality 5; 7 is the third member
+    return [mon(5, 291), mon(5, 292), mon(7, third_species)]
+
+
+def _evo_call(rec, decision, extra=()):
+    rec.around("battle_turn", {"evolution": decision}, lambda: {"status": "done", "reason": "battle_won", "new_events": [
+        {"type": "evolution", "decision": decision, "from": None, "to": None, "to_species": None, "personality": None},
+        *extra]})
+
+
+def test_the_party_diff_keeps_ninjask_and_shedinja_apart(tmp_path):
+    rec, d = _with_engine(tmp_path, [st(party=_bug_party(258)), st(party=_bug_party(259))])
+    rec.engine.shed = frozenset({292})
+    _evo_call(rec, "allow")
+    evo = next(e["data"] for e in events(d) if e["type"] == "evolution")
+    assert (evo["personality"], evo["from"], evo["to_species"]) == (7, "S258", 259), evo
+
+
+def test_a_cancelled_unnamed_evolution_beside_the_pair_stays_unknown(tmp_path):
+    rec, d = _with_engine(tmp_path, [st(party=_bug_party(258)), st(party=_bug_party(258))])
+    rec.engine.shed = frozenset({292})
+    _evo_call(rec, "cancel", [{"type": "move_learned", "mon": None, "move": "M5", "forgot": None}])
+    ev = {e["type"]: e["data"] for e in events(d)}
+    assert ev["evolution"]["personality"] is None and ev["evolution"]["to_species"] is None, ev
+    assert ev["move_learned"]["personality"] is None, ev
