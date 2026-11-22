@@ -832,6 +832,17 @@ def test_exp_over_cap_in_a_double_battle_lists_both_battlers(env):
     assert [r["name"] for r in eng.exp_cap_note(b, battlers=[1])["members"]] == ["Capped"]
 
 
+def test_a_double_battle_bounds_two_kos_in_one_turn(env):
+    """30 exp to the next level, 24 per KO: one KO cannot pass the cap, a spread move's two KOs (48) can."""
+    eng, b = _seaglass_catch(env, 16 ** 3 - 30)
+    eng.ledger.battle_kind = "trainer"
+    b.enemy_party = [mon(9, 30, level=8), mon(10, 30, level=8), mon(11, 30, level=3)]
+    assert eng.exp_cap_note(b, battlers=[1]) is None           # singles: one KO, unchanged
+    b.battle_format = "double"
+    row = eng.exp_cap_note(b, battlers=[1])["members"][0]
+    assert row["gain_up_to"] == 48 and row["from"] == "Rattata and Rattata" and row["passes_cap"]
+
+
 def test_a_trainer_battle_before_gen_7_bounds_with_the_x1_5(env):
     eng, b = _seaglass_catch(env, 16 ** 3 - 10)
     eng._profile["mechanics"]["gen"] = 5
