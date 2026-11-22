@@ -20,9 +20,10 @@ from types import SimpleNamespace
 from pipeline.battle.condition_rules import (choice_lock, end_of_turn, field_overlay, hazard_entry, move_block, overlay,
                                              warnings)
 from pipeline.battle.conditions import SIDES, conditions_from_state
-from pipeline.battle.mechanics import (_MOLD, FIRST_TURN_ONLY, FOE_WORST_RAISE, MOVE_EFFECT_NAMES, SETUP_STAGES, _ab, _item, act_chance,
-                                       crit_chance, effective_speed, first_chance, flinch_chance, hit_chance,
-                                       move_priority, norm_move, priority_blocked, raised, rules_for,
+from pipeline.battle.mechanics import (_MOLD, FIRST_TURN_ONLY, FOE_WORST_RAISE, MOVE_EFFECT_NAMES, SETUP_STAGES, _ab, _item,
+                                       act_chance, crit_chance, effective_speed, first_chance, flinch_chance,
+                                       hidden_reach, hit_chance, misses_hidden, move_priority, norm_move,
+                                       priority_blocked, raised, rules_for,
                                        secondary_summary, status_move_check, turn_order)
 from pipeline.battle.power_rules import CALC_SELF_DOUBLES, CALLS_A_MOVE, POWER_RANGE, chain_power, shown_power
 from pipeline.battle.preview_conditions import (_mem, ability_specs, calc_field,  # noqa: F401
@@ -127,12 +128,29 @@ def ability_effect(name: str, tables) -> dict | None:
 UNMODELLED_ABILITY_BOUND = 1.5
 
 
+def _scale(x: float, k: float, foe: bool) -> float:
+    """A foe's number rounds up, ours to nearest: neither shows less of theirs."""
+    return math.ceil(round(x * k * 10, 6)) / 10 if foe else round(x * k, 1)
+
+
+def hidden_x2(row: dict, foe: bool, why: str) -> None:
+    """A damage row whose move hits a semi-invulnerable target for double (`hidden_reach` 2): every number x2."""
+    for key in ("minPct", "maxPct", "critMaxPct", "grows_to"):
+        if key in row:
+            row[key] = _scale(row[key], 2, foe)
+    if "next_hit" in row:
+        row["next_hit"] = [_scale(x, 2, foe) for x in row["next_hit"]]
+    if row.get("ko"):
+        row["ko"] = "not recomputed for the x2: judge by minPct/maxPct"
+    row["hidden_x2"] = why
+
+
 def ability_rows(row: dict, spec: dict, move_type: str | None, foe: bool) -> None:
     """Apply the user's ability that the calc does not model to one row: the profile's `type_boost` multiplies a damage
     row of that type (`ability_applied`); otherwise every row says `ability_unmodelled`, and a foe damage row gets
     `could_be_up_to` / `crit_could_be_up_to` at UNMODELLED_ABILITY_BOUND times its max (our rows are never raised)."""
-    def scale(x: float, k: float) -> float:   # a foe's number rounds up, ours to nearest: neither shows less of theirs
-        return math.ceil(round(x * k * 10, 6)) / 10 if foe else round(x * k, 1)
+    def scale(x: float, k: float) -> float:
+        return _scale(x, k, foe)
     boost = spec.get("ability_boost")
     if boost:
         k = boost["type_boost"].get(move_type)
@@ -732,9 +750,9 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     other = {"you": "foe", "foe": "you"}
     allies = getattr(state, "allies", None) or {}
     ability_specs(specs, mons, allies, cond, tables)
-    # which foe moves still reach us underground or in the air (Earthquake vs Dig: x2) is not read from the tables,
-    # so our hidden state is left out of its rows rather than show them missing
-    hidden = me.volatile.pop("semi_invulnerable", None)
+    # each side's semi-invulnerable state. Ours is taken off our overlay: a foe move that cannot reach us is shown
+    # hitting (the safe side; a note says so), one that can is doubled where its flag says (hidden_x2)
+    hidden = {"you": me.volatile.pop("semi_invulnerable", None), "foe": (foe.volatile or {}).get("semi_invulnerable")}
 
     rows: dict[str, list[dict]] = {"you": [], "foe": []}
     fields_ok = move_fields_verified(tables)
@@ -808,6 +826,9 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                     row[key] = res["maxPct"] if key == "grows_to" else [res["minPct"], res["maxPct"]]
                 if side == "foe" and "grows_to" in row:   # the extra calc skips row_adjust: never below the row
                     row["grows_to"] = max(row["grows_to"], row["maxPct"])
+                if hidden_reach(mv, st := hidden[other[side]]) == 2:
+                    hidden_x2(row, side == "foe", f"x2: your Pokemon is {_where(st)}" if side == "foe" else
+                              f"x2 while the target is {_where(st)} (if you move first)")
             except CalcError as e:
                 row["error"] = str(e)
                 row_adjust(row, side, mons[other[side]], mv, cm, sp, other[side], calc, cfield, f,
@@ -841,6 +862,13 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
 
     for side in ("you", "foe"):
         rows[side] = [move_row(side, raw, *side_ctx(side), mons) for raw in mons[side].moves]
+    unreached = [r["move"] for r in rows["foe"] if not hidden_reach(r["_mv"], hidden["you"])] if hidden["you"] else []
+    struggling = bool(rows["foe"]) and all(r.get("no_pp") for r in rows["foe"])
+    if struggling and (sid := getattr(tables, "move_id", lambda _: None)("struggle")):
+        m = tables.move(sid)        # the move the game uses with no PP left: the same row code
+        raw = {"id": sid, "name": m.name, "pp": None, "type": TYPE_NAMES.get(m.type, "???"),
+               "category": CATEGORIES.get(m.category, "Status"), "power": m.power, "accuracy": m.accuracy}
+        rows["foe"].append({**move_row("foe", raw, *side_ctx("foe"), mons), "struggle": True})
 
     setup_warns: list[str] = []
     me_name = getattr(state.player, "nickname", "") or state.player.name
@@ -897,6 +925,9 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                 row["fails"] = why
 
     def assumed(side: str):
+        if (e := cond.get(side, "semi_invulnerable")) and (r := next(
+                (r for r in rows[side] if _id(r["move"]) == _id(e.move or "")), None)):
+            return r      # hidden: its move is locked in and lands this turn
         rs = [r for r in rows[side] if not r.keys() & {"blocked", "no_pp", "fails"}]
         dmg = [r for r in rs if "expected_pct" in r]
         return max(dmg, key=lambda r: r["expected_pct"]) if dmg else (rs or [None])[0]
@@ -926,9 +957,9 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                 act = act_chance(user, rules, mv)
                 row["expected_pct"] = round(mean_pct(row) * row["hit"] * act["p"], 1)
             floor_ko(row, mv, user, target)
-            if side == "you" and row["hit"] == 0 and (st := (target.volatile or {}).get("semi_invulnerable")):
-                row["misses"] = f"the target is {_where(st)}"
-                if row.get("ko"):
+            if side == "you" and moves_first is not False and (st := misses_hidden(user, target, mv, rules)):
+                row["misses"] = f"the target is {_where(st)}" + ("" if moves_first else " if you move first")
+                if moves_first and row.get("ko"):
                     row["ko"] = None
             if row.get("status"):
                 chks = [status_move_check(user, target, mv, f, rules, target_side=other[side], chart=chart)
@@ -973,8 +1004,11 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     if len(flds) > 1:
         out["warnings"].append(f"{fld['weather']} is up but its effects may be off (Cloud Nine / Air Lock): the "
                                "numbers show the worse case of with and without it")
-    if rows["foe"] and all(r.get("no_pp") for r in rows["foe"]):
+    if struggling:
         out["foe_struggle"] = True
+        if not any(r.get("struggle") for r in rows["foe"]):
+            out["warnings"].append("the foe has no PP left and will use Struggle: its damage is not shown (the "
+                                   "tables do not give the move)")
     if e := cond.get("foe", "semi_invulnerable"):
         out["warnings"].append(landing_line(e.move or "move", rows["foe"], mvs["foe"], foe, me, labels["you"], fld,
                                             rules))
@@ -984,8 +1018,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     if (me.volatile or {}).get("confusion_turns", 0) > 0:
         out["confusion_self_hit"] = confusion_self_hit(specs["you"], me, calc, rules)
     cnotes = condition_notes(cond) + ([f"your {getattr(state.player, 'nickname', '') or state.player.name} is "
-                                       f"{_where(hidden)}: the foe's rows ignore it (which of its moves still reach "
-                                       "it is not read from the ROM)"] if hidden else [])
+                                       f"{_where(hidden['you'])}: the foe's {', '.join(unreached)} cannot reach it "
+                                       "before it lands but is shown hitting (the safe side)"] if unreached else [])
     if cnotes:
         out["notes"] = cnotes
     if bench is not None:

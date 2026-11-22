@@ -968,31 +968,53 @@ def test_foe_setup_if_used_names_unknown_damage_moves():
 
 
 # -- semi-invulnerable turns (audit 3-preview #9) ----------------------------------------------------------------
-DIG, BULK_UP = 60, 61
+DIG, BULK_UP, QUAKE, MAGNITUDE, GUSTY, SKYHIT, STRUGGLE = 60, 61, 62, 63, 64, 65, 66
 MOVES.setdefault(DIG, Move(DIG, "Dig", GROUND, PHYS, 80, 100, 10, effect_name="EFFECT_SEMI_INVULNERABLE",
                            flags={"contact"}))
 MOVES.setdefault(BULK_UP, Move(BULK_UP, "Bulk Up", 2, STAT, 0, 0, 20, effect_name="EFFECT_BULK_UP", target=16))
+MOVES.setdefault(QUAKE, Move(QUAKE, "Quake", GROUND, PHYS, 100, 100, 10, effect_name="EFFECT_EARTHQUAKE",
+                             flags={"damages_underground"}))
+MOVES.setdefault(MAGNITUDE, Move(MAGNITUDE, "Magnitude", GROUND, PHYS, 1, 100, 30, effect_name="EFFECT_MAGNITUDE",
+                                 flags={"damages_underground"}))
+MOVES.setdefault(GUSTY, Move(GUSTY, "Gusty", FLYING, SPEC, 40, 100, 35, effect_name="EFFECT_HIT",
+                             flags={"wind", "damages_airborne_double"}))
+MOVES.setdefault(SKYHIT, Move(SKYHIT, "Skyhit", 2, PHYS, 85, 90, 15, effect_name="EFFECT_HIT",
+                              flags={"damages_airborne"}))
+MOVES.setdefault(STRUGGLE, Move(STRUGGLE, "Struggle", NORMAL, PHYS, 50, 0, 1, effect_name="EFFECT_RECOIL_HP_25",
+                                flags={"contact"}))
 
 
-def _hidden(side, me_moves=(17, BULK_UP), foe_moves=(DIG, 1), me_hp=40, spe=50):
+def _hidden(side, me_moves=(17, BULK_UP), foe_moves=(DIG, 1), me_hp=40, spe=50, where="underground", move="dig"):
     st = state(bmon(1, moves=me_moves, hp=me_hp, spe=spe), bmon(3, moves=foe_moves, ability="", spe=60))
     c = Conditions()
-    c.vol[side]["semi_invulnerable"] = Entry(move="dig", state="underground")
+    c.vol[side]["semi_invulnerable"] = Entry(move=move, state=where)
     st.conditions = c
     return st
 
 
-def test_our_moves_miss_a_foe_underground_and_its_dig_landing_is_warned():
+def test_our_moves_miss_a_foe_underground_when_we_move_first():
     """Item 254: a wild foe underground kept our normal hit chance and OHKO text, and our move missed."""
-    p = battle_preview(_hidden("foe"), T, FakeCalc())
+    p = battle_preview(_hidden("foe", spe=200), T, FakeCalc())
     de = p["mine"][0]
     assert de["hit"] == 0.0 and de["misses"] == "the target is underground" and de["expected_pct"] == 0
     assert not de["ko"] and de["maxPct"] == 240                     # the numbers stay for the next turn
     assert "misses" not in p["mine"][1] and p["mine"][1]["hit"] == 1.0  # Bulk Up is not aimed at it
+
+
+def test_when_the_hidden_foe_lands_first_our_move_hits_it_normally():
+    p = battle_preview(_hidden("foe", spe=50), T, FakeCalc())
+    de = p["mine"][0]
+    assert de["hit"] == 1.0 and "misses" not in de and de["ko"] == "3HKO" and de["expected_pct"] > 0
     dig = p["theirs"][0]
     assert dig["maxPct"] == 160 and dig["hit"] == 1.0              # its own row: full damage on the turn it lands
     w = [x for x in p["warnings"] if "lands this turn" in x]
     assert w == ["the foe's Dig lands this turn: 136.0-160.0% (it goes first) and can KO your Torchic at 40/40 HP"]
+
+
+def test_a_speed_tie_against_a_hidden_foe_keeps_the_numbers_and_says_when_it_misses():
+    de = battle_preview(_hidden("foe", spe=60), T, FakeCalc())["mine"][0]
+    assert de["hit"] == 1.0 and de["ko"] == "3HKO"
+    assert de["misses"] == "the target is underground if you move first"
 
 
 def test_dig_landing_without_a_ko_and_going_second():
@@ -1002,12 +1024,41 @@ def test_dig_landing_without_a_ko_and_going_second():
     assert "the foe's Dig lands this turn: 10.0-12.0% (it goes second)" in p["warnings"]
 
 
-def test_our_own_hidden_state_is_not_applied_to_the_foes_rows_and_says_so():
-    """The tables do not say which foe moves still reach us underground (Earthquake hits for double): its rows stay."""
-    p = battle_preview(_hidden("you"), T, FakeCalc())
-    assert [r["hit"] for r in p["theirs"]] == [1.0, 1.0] and not any("misses" in r for r in p["theirs"])
-    assert any("underground" in n and "foe's rows" in n for n in p["notes"])
-    assert not any("lands this turn" in x for x in p["warnings"])
+def test_the_move_a_hidden_battler_is_locked_into_is_the_pick():
+    p = battle_preview(_hidden("foe", foe_moves=(6, DIG)), T, FakeCalc())     # Flamethrower would out-damage Dig
+    assert p["assumed_moves"]["foe"] == "Dig"
+    p = battle_preview(_hidden("you", me_moves=(17, DIG)), T, FakeCalc())
+    assert p["assumed_moves"]["you"] == "Dig"
+
+
+def test_a_foe_move_that_reaches_our_hidden_pokemon_is_doubled_and_the_others_are_noted():
+    plain = battle_preview(state(bmon(1, moves=(17,)), bmon(3, moves=(QUAKE, 1), ability="", spe=60)), T,
+                           FakeCalc())["theirs"][0]
+    p = battle_preview(_hidden("you", me_moves=(17,), foe_moves=(QUAKE, 1)), T, FakeCalc())
+    q, tackle = p["theirs"]
+    assert (q["minPct"], q["maxPct"], q["critMaxPct"]) == (plain["minPct"] * 2, plain["maxPct"] * 2,
+                                                         plain["critMaxPct"] * 2)
+    assert q["hit"] == 1.0 and "underground" in q["hidden_x2"]
+    assert tackle["maxPct"] == 80 and "hidden_x2" not in tackle and tackle["hit"] == 1.0   # shown hitting: safe side
+    assert any("Tackle" in n and "Quake" not in n and "underground" in n for n in p["notes"])
+
+
+def test_airborne_flags_double_or_reach_by_their_bit():
+    p = battle_preview(_hidden("you", me_moves=(17,), foe_moves=(GUSTY, SKYHIT), where="air", move="fly"), T,
+                       FakeCalc())
+    gust, sky = p["theirs"]
+    assert gust["maxPct"] == 160 and "in the air" in gust["hidden_x2"]
+    assert sky["maxPct"] == 170 and "hidden_x2" not in sky
+    assert not any("Gusty" in n or "Skyhit" in n for n in p.get("notes", []))
+
+
+def test_our_moves_that_reach_a_hidden_foe_hit_it_for_double_magnitude_too():
+    plain = battle_preview(state(bmon(1, moves=(QUAKE, MAGNITUDE), spe=200), bmon(3, moves=(DIG,), ability="")),
+                           T, FakeCalc())["mine"]
+    mine = battle_preview(_hidden("foe", me_moves=(QUAKE, MAGNITUDE), spe=200), T, FakeCalc())["mine"]
+    for r, base in zip(mine, plain):
+        assert r["hit"] == 1.0 and "misses" not in r and "hidden_x2" in r
+        assert (r["minPct"], r["maxPct"]) == (round(base["minPct"] * 2, 1), round(base["maxPct"] * 2, 1))
 
 
 # -- 0 PP (audit 3-preview #13) ----------------------------------------------------------------------------------
@@ -1035,6 +1086,7 @@ def test_a_foe_move_with_no_pp_keeps_its_numbers_and_is_never_assumed():
 def test_a_foe_with_no_pp_left_struggles_and_a_foe_with_no_moves_read_does_not_raise():
     p = battle_preview(state(bmon(1), _pp(bmon(3, moves=(6, 1), ability=""), 0, 0)), T, FakeCalc())
     assert p["foe_struggle"] is True and p["assumed_moves"]["foe"] is None
+    assert any("Struggle" in w and "not shown" in w for w in p["warnings"])     # these tables give no Struggle
     p = battle_preview(state(bmon(1), bmon(3, moves=(), ability="")), T, FakeCalc())
     assert p["theirs"] == [] and "foe_struggle" not in p and p["assumed_moves"]["foe"] is None
 
@@ -1149,3 +1201,12 @@ def test_suppressed_weather_speed_accuracy_and_end_of_turn_take_the_worse_side()
         assert p["theirs"][0]["hit"] == 1.0 and p["mine"][0]["hit"] == 0.7     # rain: always hits
     finally:
         del MOVES[99]
+
+
+def test_a_foe_with_no_pp_left_gets_a_struggle_row():
+    class WithStruggle(FakeTables):
+        def move_id(self, name): return STRUGGLE if name.lower() == "struggle" else None
+    p = battle_preview(state(bmon(1), _pp(bmon(3, moves=(6, 1), ability=""), 0, 0)), WithStruggle(), FakeCalc())
+    st = p["theirs"][-1]
+    assert st["struggle"] is True and st["move"] == "Struggle" and st["maxPct"] == 100
+    assert p["foe_struggle"] is True and p["assumed_moves"]["foe"] == "Struggle"
