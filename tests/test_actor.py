@@ -187,6 +187,7 @@ def test_timeout_after_3000_frames():
     r = a.battle_turn({"move": 0})
     assert r["status"] == "failed" and r["reason"] == "timeout"
     assert f.frame >= 3000 and f.frame < 3200 and "B" not in f.keys()
+    assert "no new battle text for" in r["hint"] and r["state_summary"]["quiet_frames"] >= 3000, r
 
 
 def test_locked_move_turns_past_3000_frames_do_not_time_out():
@@ -209,6 +210,7 @@ def test_text_that_alternates_forever_hits_the_hard_cap():
     r = a.battle_turn({"move": 0})
     assert (r["status"], r["reason"]) == ("failed", "timeout"), r
     assert actor_mod.MAX_CALL_FRAMES <= f.frame < actor_mod.MAX_CALL_FRAMES + 200 and "kept changing" in r["hint"]
+    assert "Page one." not in r["hint"] and r["lines"], r          # the pages ride in `lines`, not the hint
     assert "B" not in f.keys()
 
 
@@ -857,6 +859,7 @@ def test_a_bag_a_stray_a_opened_after_a_ball_is_closed_and_the_turn_is_done():
     r = a.battle_turn({"advance": True})
     assert (r["status"], r["reason"]) == ("done", "turn"), r
     assert f.keys() == ["A", "A", "B"] and f.cur == "act" and not f.unexpected
+    assert "battle bag" in r["hint"] and "B closed it" in r["hint"] and r["lines"], r
 
 
 @pytest.mark.parametrize("after_b", [None, "t1"])
@@ -1127,3 +1130,11 @@ def test_cancel_presses_b_only_inside_the_decided_scene():
     r = a.battle_turn({"evolution": "cancel"})
     assert r["reason"] == "evolution" and f.cur == "evo_o", r
     assert [k for _, k in f.presses[before:]] == ["B", "B"]
+
+
+@pytest.mark.parametrize("kw", [{}, {"trainer": True, "double": True}])
+def test_advance_on_the_battle_bag_with_no_text_paged_gets_no_b(kw):
+    """The bag back-out's gate: only a bag opened after this call paged the turn's text is closed with B."""
+    f, a = mk(bag_turn(), start="bag", known=("over", "battle", "bag"), bag=True, **kw)
+    r = a.battle_turn({"advance": True})
+    assert (r["status"], r["reason"]) == ("interrupted", "unknown_screen") and f.presses == [], r
