@@ -145,7 +145,8 @@ def test_a_failed_replan_after_moving_is_blocked_not_unreachable():
     r = make(sim).walk_to(5, 0)
     assert r["status"] == "failed" and r["reason"] == "blocked"
     assert r["moved"] == {"from": [0, 0], "steps": 2} and r["blocked"] == [[2, 0, "right"]]
-    assert r["hint"] == "the step from (2,0) right into (3,0) did not move you: something not in the map data is there"
+    assert r["hint"] == ("what stopped the walk: the step from (2,0) right into (3,0) did not move you: something not "
+                         "in the map data is there")
 
 
 def test_a_blocked_hint_names_only_what_the_bumps_found():
@@ -154,8 +155,49 @@ def test_a_blocked_hint_names_only_what_the_bumps_found():
     sim = Sim(make_world(cells=cells), walls=set(cells) | {(5, 0), (5, 1), (6, 0)})
     sim.s.objects = [Obj(7, 6, 0, 0, 0, False)]
     r = make(sim).walk_to(7, 0)
-    assert r["reason"] == "blocked" and r["blocked"] == [[4, 0, "right"], [4, 1, "right"]]
-    assert "object local id" not in r["hint"] and "(4,1) right into (5,1)" in r["hint"]
+    assert r["reason"] == "blocked" and r["blocked"] == [[4, 1, "right"], [4, 0, "right"]]
+    assert "object local id" not in r["hint"]
+    # in the order they happened; the last one is what stopped the walk, the earlier one was gone around
+    assert r["hint"].startswith("what stopped the walk: the step from (4,0) right into (5,0)")
+    assert r["hint"].index("earlier steps that did not move") < r["hint"].index("(4,1) right into (5,1)")
+
+
+def test_an_npc_on_a_bump_tile_is_named_after_it_walked_away():
+    # rows 0-1 open, row 2 solid; unseen barriers at (5,0), (5,1). An NPC steps onto (3,0) after the path was planned,
+    # refuses (2,0) right, and walks off once the walk has gone around it
+    cells = {(x, 2): (1, 0) for x in range(W)}
+    sim = Sim(make_world(cells=cells), walls=set(cells) | {(5, 0), (5, 1)})
+
+    def hook(sim, key):
+        sim.step(key)
+        if (sim.s.x, sim.s.y) == (1, 0):
+            sim.s.objects = [Obj(4, 3, 0, 0, 0, False)]
+            sim.walls.add((3, 0))
+        if (sim.s.x, sim.s.y) == (2, 1):
+            sim.s.objects = []
+            sim.walls.discard((3, 0))
+        return True
+    sim.hook = hook
+    r = make(sim).walk_to(7, 0)
+    assert r["reason"] == "blocked" and r["blocked"][0] == [2, 0, "right"]
+    assert "object local id 4 at (3,0) was in the way" in r["hint"]
+    assert r["hint"].startswith("what stopped the walk: the step from")
+
+
+def test_a_walk_that_moved_and_lost_its_way_without_a_bump():
+    # a pocket at (6,4) walled in on all four sides; a script moves the player there on the second step
+    cells = {(5, 4): (1, 0), (7, 4): (1, 0), (6, 3): (1, 0), (6, 5): (1, 0)}
+    sim = Sim(make_world(cells=cells), walls=set(cells))
+
+    def hook(sim, key):
+        sim.step(key)
+        if len(sim.presses) == 2:
+            sim.s.x, sim.s.y = 6, 4
+        return True
+    sim.hook = hook
+    r = make(sim).walk_to(5, 0)
+    assert r["reason"] == "blocked" and r["blocked"] == []
+    assert r["hint"].startswith("no step was refused; the way closed after the walk started: ")
 
 
 def test_an_object_on_the_only_way_is_named():
@@ -164,7 +206,7 @@ def test_an_object_on_the_only_way_is_named():
     sim.walls.add((3, 0))                          # the object does not move
     r = make(sim).walk_to(5, 0)
     assert r["status"] == "failed" and r["reason"] == "blocked"
-    assert "object local id 4 at (3,0) is in the way" in r["hint"]
+    assert "object local id 4 at (3,0) was in the way" in r["hint"]
 
 
 def test_why_unreachable_names_an_object_and_the_nearest_tile():
