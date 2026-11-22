@@ -91,7 +91,8 @@ function weightedOHKO(ko, req, attacker, defender, field, hits) {
   }
   if (chance >= 0.9999) return ko;
   const list = on.length > 1 ? `${on.slice(0, -1).join(', ')} or ${on[on.length - 1]}` : `${on[0]}`;
-  return { ...ko, chance, text: `OHKO on ${list} hits (${Math.round(chance * 1000) / 10}%)` };
+  const pct = Math.round(chance * 1000) / 10;
+  return { ...ko, chance, text: `OHKO on ${list} hits (${pct > 0 ? `${pct}%` : '<0.1%'})` };
 }
 
 // [min, max] HP the attacker loses to its own hit (expansion 1.9.3): recoil of the damage dealt (Rock Head: none),
@@ -229,6 +230,21 @@ function handle(line) {
     } catch (_) {}
     if (koChance && koChance.n === 1 && hits && hits[0] !== hits[1]) koChance = weightedOHKO(koChance, req, attacker,
                                                                                          defender, field, hits);
+    // a 2HKO or slower at the most hits: name the fewest-hits case too (our rows must not read the best case only);
+    // chance and n are the fewest-hits ones, the safe side for a reader of our odds
+    // shortcut: the two ends only, not the turn-by-turn mix of re-rolled counts; weight it if the ends are too far apart
+    else if (koChance && koChance.text && koChance.n > 1 && hits && hits[0] !== hits[1]) {
+      let few = null;
+      try {
+        few = fewest.kochance();
+      } catch (_) {}
+      if (!few || !few.text) {
+        const fmax = fewest.range()[1], t = Math.ceil(defender.curHP() / fmax), slow = Math.ceil(defender.curHP() / min);
+        few = { n: slow, text: t === slow ? `guaranteed ${t}HKO` : `possible ${t}HKO (guaranteed ${slow}HKO)` };
+      }
+      koChance = { chance: few.chance, n: few.n,
+                   text: `${koChance.text} at ${hits[1]} hits; ${few.text} at ${hits[0]} hits` };
+    }
     // the library writes no text past 9 hits: count the hits from the rolls and the target's current HP
     // shortcut: ignores end-of-turn damage and healing, which the library counts within 9 hits
     if (!koChance || !koChance.text) {

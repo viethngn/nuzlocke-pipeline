@@ -151,7 +151,7 @@ def test_a_rolled_hit_count_shows_fewest_hits_min_and_most_hits_max(svc):
     assert plain["hits"] == [2, 5] and five["hits"] == [5, 5] and dice["hits"] == [4, 5]
     assert plain["max"] == five["max"] == dice["max"], (plain, five, dice)
     assert abs(plain["min"] / five["min"] - 2 / 5) < 0.05 and abs(dice["min"] / five["min"] - 4 / 5) < 0.05
-    assert plain["koChance"] == five["koChance"]
+    assert plain["koChance"]["text"].startswith(f"{five['koChance']['text']} at 5 hits; "), (plain, five)
     # the auditor's case: Bullet Seed's max is 5 hits, not 3
     lud = {"species": "Ludicolo", "level": 20, "nature": "Hardy"}
     zig25 = {"species": "Zigzagoon", "level": 25, "nature": "Hardy"}
@@ -178,6 +178,24 @@ def test_a_rolled_hit_count_weights_the_ko_chance_by_the_hit_odds(svc):
     linked = svc.calc({**att, "ability": "Skill Link"}, foe, arm)
     assert linked["koChance"]["chance"] == 1 and linked["max"] == r["max"]
     assert svc.calc({**att, "item": "Loaded Dice"}, foe, arm)["koChance"]["chance"] == 1
+    # a partial count: 3 hits (30-39) KO 36 HP on some rolls only, so its share is under its 35%
+    part = svc.calc(att, {**foe, "curHP": 36}, arm)["koChance"]
+    assert part["text"].startswith("OHKO on 3, 4 or 5 hits (") and 0.3 < part["chance"] < 0.65, part
+    # a crit row: 15-19 per hit, so 2 hits never KO 40 HP and 3 always do
+    crit = svc.calc(att, foe, {**arm, "isCrit": True})
+    assert crit["koChance"]["text"] == "OHKO on 3, 4 or 5 hits (65%)" and crit["max"] > r["max"]
+
+
+def test_a_rolled_hit_count_2hko_names_the_fewest_hits_case_too(svc):
+    """Review r3 task 11: a 2HKO-or-slower text at the most hits read like Skill Link's; at 2 hits a turn it is far
+    slower. The text names both ends and the chance and n are the fewest-hits ones; the numbers stay as they were."""
+    att = {"species": "Hariyama", "level": 22, "nature": "Hardy", "ability": "Thick Fat"}
+    lax = {"species": "Snorlax", "level": 30, "nature": "Hardy"}
+    r = svc.calc(att, lax, {"name": "Arm Thrust"})
+    assert r["koChance"]["text"] == "guaranteed 3HKO at 5 hits; possible 6HKO at 2 hits", r
+    assert r["koChance"]["n"] == 6 and (r["min"], r["max"]) == (24, 70)
+    assert svc.calc({**att, "ability": "Skill Link"}, lax, {"name": "Arm Thrust"})["koChance"]["text"] == \
+        "guaranteed 3HKO"
 
 
 def test_switch_in_boosts_already_in_the_ram_stages_are_not_added_again(svc):
