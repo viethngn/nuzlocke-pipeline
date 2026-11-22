@@ -56,6 +56,7 @@ class Keyboard:
         self.open, self.log, self.bad, self.final = True, [], [], None
         self.glitch, self.drop = list(glitch), list(drop)         # A-press numbers that type a wrong letter / keys dropped once
         self.party, self.a_count = list(party), 0
+        self.pc_message = self.pc_wait = False    # pc_message: OK shows "sent to the PC" inside the keyboard, A closes it
         # the struct is a live heap block: a MemBlock header {allocated, magic 0xA3A3, size, prev, next} right before it
         struct.pack_into("<HHIII", self.ew, STRUCT - EW - 16, 1, 0xA3A3, 0x2000, STRUCT - 16, STRUCT - 16)
         self.sync()
@@ -124,9 +125,12 @@ class Keyboard:
 
     def key_A(self):
         self.a_count += 1
+        if self.pc_wait:
+            self.open = self.pc_wait = False
+            return
         if self.x == 8:
             if self.y == 2:
-                self.open, self.final = False, self.buf
+                self.open, self.final, self.pc_wait = self.pc_message, self.buf, self.pc_message
             else:
                 self.bad.append(f"A on button {self.y}")
             return
@@ -314,6 +318,30 @@ def test_a_pokemon_name_says_what_it_named():
     kb = Keyboard()
     r = make_exec(kb, read_back=True).nickname("Pebble")
     assert r["reason"] == "named" and r["what"] == "pokemon"
+
+
+def _full_party_catch(n_party):
+    kb = Keyboard()
+    kb.pc_message = True
+    ex = make_exec(kb, party=[f"Mate{c}" for c in "abcdef"[:n_party]])
+    ex._read_pc = lambda: {"boxes": [{"index": 0, "mons": [{"slot": 0, "mon": NS(
+        personality=99, nickname=kb.final, species=1)}] if kb.final and not kb.open else []}]}
+    return kb, ex
+
+
+def test_a_catch_named_with_a_full_party_presses_through_the_sent_to_pc_message():
+    kb, ex = _full_party_catch(6)
+    r = ex.nickname("Pebble")
+    assert r["status"] == "done" and r["reason"] == "named" and r["where"] == "box" and r["sent_to_pc"] is True
+    assert not kb.open and kb.log[-1][0] == "A" and kb.bad == []
+
+
+def test_a_keyboard_still_open_after_ok_without_a_full_party_presses_no_a():
+    kb, ex = _full_party_catch(5)
+    r = ex.nickname("Pebble")
+    assert r["reason"] == "menu_desync" and kb.open and "sent_to_pc" not in r
+    ok = max(i for i, (k, p, x, y) in enumerate(kb.log) if k == "A" and x == 8)
+    assert [k for k, *_ in kb.log[ok + 1:]] == []
 
 
 def test_choose_yes_that_opens_the_keyboard_points_at_nickname():
