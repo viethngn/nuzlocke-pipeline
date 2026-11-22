@@ -1056,8 +1056,10 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                 act = act_chance(user, rules, mv, cond, side)
                 row["expected_pct"] = round(mean_pct(row) * row["hit"] * act["p"], 1)
             if side == "you" and "maxPct" in row and (cat := norm_move(mv)["category"]) != "status":
-                # our top hit in HP (the calc floors its %, so ceil restores it), never more than the foe has left
-                dealt = min(math.ceil(round(row["maxPct"] * target.max_hp / 100, 6)), target.hp)
+                # our top hit in HP, a critical hit counted (the calc floors its %, so ceil restores it), never more
+                # than the foe has left
+                top = row.get("critMaxPct", row["maxPct"])
+                dealt = min(math.ceil(round(top * target.max_hp / 100, 6)), target.hp)
                 back = [(norm_move(m)["name"], _RETURNS[e][1]) for m in mvs["foe"]
                         if (e := m.get("effect_name")) in _RETURNS and _RETURNS[e][0] in (None, cat)]
                 if back and dealt > 0:
