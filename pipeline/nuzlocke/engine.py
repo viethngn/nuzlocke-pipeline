@@ -760,9 +760,11 @@ class RulesEngine:
         1.9.3 at Gen 9; all 9 catches of tides-03/04 match exp_estimate). Who can gain: every living member while the
         Exp. Share is on or unread (as if it fought: the bound for one that was never sent in is half), else
         ``battlers`` (the personalities on the field: one in singles, both in doubles; None: every member).
-        members: [{name, level, cap, exp_to_next, gain_up_to, from, passes_cap}] per member that gains, ``gain_up_to``
-        the largest bound over the living foes (_exp_up_to: an upper bound, no double-battle split) and ``from`` that
-        foe's species. Read-only; the preview, `catch` and the warnings share it."""
+        members: [{name, level, cap, exp_to_next, gain_up_to, from, passes_cap}] per member that gains. The bound
+        covers one turn: ``gain_up_to`` is the largest _exp_up_to over the living foes (an upper bound, no
+        double-battle split), and in a double or partner battle the sum of the two largest (a spread move or both of
+        ours can KO two foes in one turn; which foes are on the field is not in the state, so the two largest living
+        ones). ``from`` names that foe or those two. Read-only; the preview, `catch` and the warnings share it."""
         from pipeline.state.storage import exp_to_next, level_from_exp
 
         cap = self.cap(self._badges(state)) if cap is None else cap
@@ -775,6 +777,7 @@ class RulesEngine:
             es = {}
         share_off = es.get("have") is False or (es.get("kind") == "party" and es.get("on") is False)
         bag = self._bag()
+        two_kos = getattr(state, "battle_format", None) in ("double", "partner")
         rows = []
         # shortcut: with the share off, a member sent out earlier in this battle and switched back is not tracked;
         # the note names that case
@@ -782,24 +785,26 @@ class RulesEngine:
             if (getattr(m, "is_egg", False) or self._is_dead(m) or m.level > cap
                     or (share_off and battlers is not None and m.personality not in battlers)):
                 continue
-            gain, foe = max(((g, f) for f in foes if (g := self._exp_up_to(m, f, state, cap, bag)) is not None),
-                            default=(None, None), key=lambda gf: gf[0])
-            if gain is None:
+            gains = sorted(((g, f) for f in foes if (g := self._exp_up_to(m, f, state, cap, bag)) is not None),
+                           key=lambda gf: gf[0], reverse=True)[:2 if two_kos else 1]
+            if not gains:
                 continue
+            gain = sum(g for g, _ in gains)
             rate = (self.species.get(getattr(m, "species", None)) or {}).get("growth_rate")
             known = rate and isinstance(getattr(m, "exp", None), int)
             # exp unreadable: a member at or one under the cap is taken to pass
             passes = level_from_exp(m.exp + gain, rate) > cap if known else m.level >= cap - 1
             rows.append({"name": self._name(m), "level": m.level, "cap": cap,
                          "exp_to_next": exp_to_next(m.level, m.exp, rate) if known else None, "gain_up_to": gain,
-                         "from": (self.species.get(foe.species) or {}).get("name") or str(foe.species),
+                         "from": " and ".join((self.species.get(f.species) or {}).get("name") or str(f.species)
+                                              for _, f in gains),
                          "passes_cap": passes})
         if not any(r["passes_cap"] for r in rows):
             return None
         wild = self.ledger.battle_kind == "wild"
         who = " ".join(f"{r['name']} (Lv. {r['level']}, cap {cap}, "
                        + (f"{r['exp_to_next']} exp to the next level" if r["exp_to_next"] is not None else "exp unread")
-                       + f") can gain up to {r['gain_up_to']} exp from a KO of {r['from']}"
+                       + f") can gain up to {r['gain_up_to']} exp in one turn from a KO of {r['from']}"
                        + (" or its catch" if wild else "") + ", which can take it past the level cap (then it is benched)."
                        for r in rows if r["passes_cap"])
         return {"members": rows, "note": (
