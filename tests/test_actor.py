@@ -156,6 +156,26 @@ def test_catch_refused_but_run_allowed_while_trainer_flag_unknown():
     assert r.get("reason") != "illegal_action" and f.presses, r
 
 
+def test_run_tries_count_runs_that_reach_the_formula(monkeypatch):
+    f, a = mk(simple_turn(), vals={"act": 3})
+    a.log_battle = lambda: {"turn": 1, "steps": [], "complete": True}     # this battle began under this server
+    seen, run_try = [], a._run_try
+    a._run_try = lambda st: (run_try(st), seen.append(a._run_tries))
+    a.battle_turn({"run": True})                        # equal Speeds: it reaches the formula (and ends the battle)
+    assert seen == [1] and a._run_tries == 0
+    del a._run_try
+    for r, want in (({"blocked": "x"}, 0), ({"chance": 0.5}, 1), ({"unknown": "x"}, None), ({"chance": 0.5}, None)):
+        monkeypatch.setattr(actor_mod, "wild_run", lambda st, rules, t, r=r: r)
+        a._run_try(None)
+        assert a._run_tries == want
+    a._reset_battle()
+    assert a._run_tries == 0
+    f, a = mk(simple_turn(), vals={"act": 3})            # an open battle at a restart, no log: earlier tries unknown
+    a.log_battle = lambda: None
+    a._restore_turn()
+    assert a._run_tries is None
+
+
 def test_not_my_turn_when_not_at_action_menu():
     f, a = mk(simple_turn(), start="t1")
     r = a.battle_turn({"move": 0})
