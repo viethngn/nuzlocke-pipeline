@@ -24,7 +24,7 @@ from dataclasses import dataclass, field, replace
 from pipeline.battle.catch import CatchMixin
 from pipeline.battle.condition_rules import choice_lock
 from pipeline.battle.condition_discovery import WINDOW_AFTER, WINDOW_BEFORE, DiscoveryQueue
-from pipeline.battle.conditions import RESTORE_NOTE, ConditionsTracker, status2_confirmed
+from pipeline.battle.conditions import FOE_PREFIXES, MOVE_RE, RESTORE_NOTE, ConditionsTracker, status2_confirmed
 from pipeline.battle.doubles import DoublesMixin
 from pipeline.battle.field import FieldTracker, weather_from_ram
 from pipeline.battle.hits import HitTracker
@@ -58,6 +58,7 @@ GRID_KEYS = (("Right", lambda s: s + 1, lambda s: s % 2 == 0), ("Left", lambda s
              ("Down", lambda s: s + 2, lambda s: s < 2), ("Up", lambda s: s - 2, lambda s: s >= 2))
 MOVE_REFUSALS = ("no pp", "no move", "disabled", "can't use", "cannot use", "can't select", "taunt", "torment",
                  "imprison", "encore", "choice", "cannot be used")    # "Belch cannot be used!" (Seaglass, live)
+FORCE_OUT_EFFECTS = frozenset({"EFFECT_ROAR", "EFFECT_HIT_SWITCH_TARGET"})   # in a wild battle they end it (D-178)
 ANSWERABLE_PROMPTS = ("use_next", "nickname", "shift")
 FIELD_SCENE_EXITS = ("party_menu", "bag", "field_bag", "overworld")   # where a field evolution scene hands back
 LOST_PATTERNS = ("is out of usable", "blacked out", "whited out", "panicked and lost")
@@ -291,7 +292,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
     def _move_effect(self, name: str) -> str | None:
         """The ROM's EFFECT_* name of a move the battle text names (a self-fainting move for the hit trackers)."""
         mid = self.tables.move_id(name)
-        return self.tables.move(mid).effect_name if mid else None
+        return getattr(self.tables.move(mid), "effect_name", None) if mid else None
 
     def _hit_snap(self) -> dict | None:
         """{"you": ..., "foe": ...} for the hit tracker; None when the battle cannot be read (never raises)."""
@@ -1267,6 +1268,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         lines = self._battle_lines or call.lines
         t = flat(" ".join(lines))
         partner = self._format == "partner"
+        self._ended_by = None
         if ball_caught(t):
             return "caught"
         if any(p in t for p in LOST_PATTERNS):
@@ -1287,7 +1289,11 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             return "won"
         # gBattleMons is cleared before the overworld returns, so only the kind seen during the battle is left: no
         # running from or Roar out of a trainer battle, so one ending without loss text and with a live party was won.
-        # A wild battle (or one of unknown kind) ended by Roar/Whirlwind/Dragon Tail/Circle Throw prints nothing.
+        # A wild battle ended by Roar/Whirlwind/Dragon Tail/Circle Throw prints no end text: the last move line tells.
+        used = [m for p in lines if (m := MOVE_RE.match(" ".join(p.split())))]
+        if not self._trainer and used and self._move_effect(used[-1].group(2)) in FORCE_OUT_EFFECTS:
+            self._ended_by = used[-1].group(2)
+            return "foe_fled" if (used[-1].group(1).lower() + " ").startswith(FOE_PREFIXES) else "ran"
         return "won" if self._trainer and party and not unreadable else "unknown"
 
     def _ended(self, call: Call) -> dict:
@@ -1296,7 +1302,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                   "foe_fled": "foe_fled", "unknown": "outcome_unknown"}[outcome]
         loss = (self._format == "partner" and outcome == "unknown"
                 and any(p in flat(" ".join(self._battle_lines or call.lines)) for p in LOST_PATTERNS))
-        extra = {"partner_loss_text": True} if loss else {}
+        extra = ({"partner_loss_text": True} if loss else {}) | ({"ended_by": self._ended_by} if self._ended_by else {})
         call.events.append({"type": "battle_end", "outcome": outcome, "reason": reason}
                            | ({"unknown": ["outcome"]} if outcome == "unknown" else {}) | extra)
         gs = self._reader(self.client, self.profile)

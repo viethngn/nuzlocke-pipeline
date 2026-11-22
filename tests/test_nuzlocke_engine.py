@@ -166,6 +166,14 @@ def test_encounter_end_outcome_mapped(env, raw, mapped):
     assert s.of("encounter_end")[0][1] == {"encounter": "e000001", "outcome": mapped}
 
 
+def test_wild_foe_fled_spends_the_area(env):
+    eng, s = make_engine(env), Sink()
+    wild(eng, s)
+    end(eng, s, "foe_fled")                  # D-178: a wild Roar or Whirlwind ends the area's one chance
+    wild(eng, s, pers=600)
+    assert s.of("encounter")[1][1]["verdict"] == "area_used"
+
+
 def test_catch_event_with_milestone(env):
     eng, s = make_engine(env), Sink()
     wild(eng, s, species=10, pers=777)
