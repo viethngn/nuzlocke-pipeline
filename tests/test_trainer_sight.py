@@ -34,9 +34,9 @@ def corridor():
 
 def test_goes_around_a_sight_line_when_it_can():
     sim, ex = setup(make_world(), trainer(4, 0))
-    r = ex.walk_to(7, 2)
+    r = ex.walk_to(7, 2, detour_limit=None)
     assert r["status"] == "done" and (sim.s.x, sim.s.y) == (7, 2)
-    assert r["trainers"] == {"avoided": True, "on_path": []}
+    assert r["trainers"]["avoided"] is True and r["trainers"]["on_path"] == []
 
 
 def test_stops_before_the_first_seen_tile_when_there_is_no_way_round():
@@ -191,16 +191,17 @@ def test_one_living_pokemon_double_hint():
     ex._trainers = TWINS
     r = ex.walk_to(7, 2)
     assert r["reason"] == "trainer_ahead" and r["double"] is True and "two_trainers" not in r
-    assert "GetMonsStateToDoubles" in r["hint"] and "not checked on Seaglass" in r["hint"]
+    assert "GetMonsStateToDoubles" in r["hint"] and "Seaglass" not in r["hint"]
     assert ex.walk_to(7, 2, fight_trainers=True)["status"] == "done"
 
 
-def test_a_double_trainer_is_walked_around_when_fighting():
+def test_a_double_trainer_is_fought_on_the_short_way_when_fighting():
+    """Audit r1 #14: fight_trainers takes the short way, fighting who sees it (a double trainer is no wall, D-156)."""
     sim, ex = setup(two_rows(), trainer(4, 1, rng=1), rom=ROM)
     ex._trainers = TWINS
     r = ex.walk_to(7, 2, fight_trainers=True)
-    assert r["status"] == "done" and (sim.s.x, sim.s.y) == (7, 2)
-    assert r["trainers"] == {"avoided": True, "on_path": []}
+    assert r["status"] == "done" and (sim.s.x, sim.s.y) == (7, 2) and r["steps"] == 7
+    assert r["trainers"]["avoided"] is False
 
 
 def test_a_single_trainer_is_fought_through_as_before():
@@ -224,3 +225,45 @@ def test_twins_gina_and_mia_on_route_104_are_double():
     from pipeline import paths
     rows = json.loads((paths.rom_dir("seaglass-3.0-b9f4d332") / "extracted" / "trainers.json").read_text())
     assert any(t["name"] == "Gina & Mia" and "0.19" in t["maps"] and t["double"] for t in rows)
+
+
+# -- a long detour is shown before it is walked (audit r1 #14, r6 #9, items 197, 290)
+def detour_world(extra=()):
+    """Row 1 from (0,1) to (6,1) is the 6-step short way, (3,1) seen by a trainer at (3,0); row 5 with the columns
+    x=0 and x=6 is the 14-step way around."""
+    open_ = {(x, 1) for x in range(7)} | {(x, 5) for x in range(7)} | {(x, y) for x in (0, 6) for y in range(1, 6)}
+    open_ |= {(3, 0)} | set(extra)
+    return make_world(cells={(x, y): (1, 0) for x in range(W) for y in range(H) if (x, y) not in open_})
+
+
+def test_a_long_detour_stops_before_any_press_and_names_the_short_way():
+    sim, ex = setup(detour_world(), trainer(3, 0, rng=1), pos=(0, 1))
+    r = ex.walk_to(6, 1)
+    assert r["status"] == "interrupted" and r["reason"] == "trainer_ahead" and r["detour"] is True
+    assert sim.presses == [] and r["steps"] == 0
+    assert r["trainers"]["detour_steps"] == 8 and len(r["trainers"]["short_way"]) == 1
+    assert "fight_trainers=True" in r["hint"] and "detour_limit=None" in r["hint"] and "14 steps" in r["hint"]
+
+
+def test_detour_limit_none_walks_around_and_reports_the_detour():
+    sim, ex = setup(detour_world(), trainer(3, 0, rng=1), pos=(0, 1))
+    r = ex.walk_to(6, 1, detour_limit=None)
+    assert r["status"] == "done" and (sim.s.x, sim.s.y) == (6, 1) and r["steps"] == 14
+    assert r["trainers"]["detour_steps"] == 8 and r["trainers"]["avoided"] is True
+
+
+def test_fight_trainers_takes_the_short_way():
+    sim, ex = setup(detour_world(), trainer(3, 0, rng=1), pos=(0, 1))
+    r = ex.walk_to(6, 1, fight_trainers=True)
+    assert r["status"] == "done" and r["steps"] == 6 and "detour_steps" not in r["trainers"]
+
+
+def test_a_replan_after_a_bump_never_stops_for_a_detour():
+    """Review Focus 6: the first plan's 2-step detour (row 2) is within the limit; a bump at (2,1) leaves only the long
+    way around, and the replan walks it without a stop."""
+    world = detour_world(extra={(2, 2), (3, 2), (4, 2)})
+    sim, ex = setup(world, trainer(3, 0, rng=1), pos=(0, 1))
+    sim.walls = {(2, 2)}
+    r = ex.walk_to(6, 1)
+    assert r["status"] == "done" and (sim.s.x, sim.s.y) == (6, 1)
+    assert r["trainers"]["detour_steps"] == 2 and r["trainers"]["avoided"] is True
