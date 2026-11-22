@@ -608,7 +608,7 @@ class PcMixin:
         if item:
             out["held_item"] = item
             note = (f"{mon.nickname} held {item}: the item went to the graveyard box with it" if out.get("status") == "done"
-                    else f"{mon.nickname} holds {item}: take_item before you bury it, or bury with keep_item=True")
+                    else f"{mon.nickname} holds {item}")
             out["hint"] = f"{note}; {out['hint']}" if out.get("hint") else note
         return out
 

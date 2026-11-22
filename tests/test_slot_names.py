@@ -137,6 +137,16 @@ def test_each_field_tool_takes_a_name_or_an_index_from_0(monkeypatch, tool, by_n
     assert r["resolved"] == rn["resolved"] and any(("slot 4)" in n or "slot 2)" in n) for n in r["resolved"]), r
 
 
+def test_bury_passes_keep_item_through(monkeypatch):
+    kw = []
+    ex = NS(_read_pc=lambda: PC, bury=lambda *a, **k: kw.append(k) or {"status": "done"})
+    monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, None, ex))
+    monkeypatch.setattr(mcp_server, "read_state", lambda c, p: NS(party=TEAM))
+    mcp_server.bury("Buoybell")
+    mcp_server.bury("Buoybell", keep_item=True)
+    assert [k.get("keep_item") for k in kw] == [False, True]
+
+
 PARTY_CALLS = [
     ("use_item", lambda i: mcp_server.use_item("Potion", i)), ("give_item", lambda i: mcp_server.give_item(i, "Potion")),
     ("take_item", lambda i: mcp_server.take_item(i)), ("party_order", lambda i: mcp_server.party_order(0, i)),
