@@ -48,10 +48,12 @@ MAX_CALL_FRAMES = 10 * MAX_FRAMES   # hard cap: text that never stops changing (
 FORCED_FRAMES = 240         # after A on FIGHT: the move menu, or (Encore) the turn's first text
 MENU_LEAVE_POLLS = 6        # after a committing A, how long the old menu may still show
 IDLE_STEP = 10
-# shortcut: a page whose printer is idle advances by itself; one held idle this long waits on the joypad, not the
-# printer (the level-up stats box takes 2 As, D-057), so it gets an A. Over the longest idle page measured with an
-# animation under it (393 frames, a ball's shakes, fix round 2 Task 1); read that box's own state if it misfires.
-IDLE_A_FRAMES = 600
+# A page whose printer is idle advances by itself and gets no A, but for the level-up stats box: it waits on the
+# joypad, not the printer (2 As, D-057), under the "grew to Lv." line. Its A comes after this many idle frames.
+# shortcut: unmeasured; chosen well over the box's slide-in and stat print (a press before its wait state is dropped
+# and simply comes again after another bound); read the box's own state if a live check shows a miss.
+LEVEL_BOX_FRAMES = 120
+LEVEL_UP = re.compile(r"(.+?) grew to lv\. ?(\d+)", re.I)
 EVOLVE_B_TRIES = 3
 UNKNOWN_FRAMES = 120        # an unknown callback2 must persist this long before it is a stop
 BACK_FRAMES = 300           # after a sub-menu's B: the bag fades out and the battle screen is redrawn
@@ -95,7 +97,7 @@ class Call:
     steps: int = 0
     frames: int = 0
     quiet_frames: int = 0          # frames since the last new text page: the timeout (a locked move's turns run long)
-    idle_frames: int = 0           # frames waited on an idle-printer page since the last new page or A
+    idle_frames: int = 0           # frames waited on an idle-printer page since the last new page or A (level-up box)
     lines: list = field(default_factory=list)
     events: list = field(default_factory=list)
     expect_leave: bool = False     # a committing A was pressed: the old menu is still showing for a moment
@@ -899,11 +901,12 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             return None
         call.text_after_move = True
         # an A only on a page the printer holds for it (unread printer: every page, as before): an A on a page that
-        # prints or advances by itself can land on the next menu (the action menu, then the bag after a ball)
+        # prints or advances by itself can land on the next menu (the action menu, then the bag after a ball). Of idle
+        # pages only the level-up box takes an A; any other one that never moves ends in the quiet-frames timeout
         if scr.printer == "printing":
             self._wait(call, IDLE_STEP)
             return None
-        if scr.printer == "idle" and call.idle_frames < IDLE_A_FRAMES:
+        if scr.printer == "idle" and (call.idle_frames < LEVEL_BOX_FRAMES or not LEVEL_UP.match(raw)):
             self._wait(call, IDLE_STEP)
             call.idle_frames += IDLE_STEP
             return None
@@ -947,7 +950,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         call.lines.append(raw)
         self._battle_lines.append(raw)
         t = raw.lower()
-        m = re.match(r"(.+?) grew to lv\. ?(\d+)", raw, re.I)
+        m = LEVEL_UP.match(raw)
         if m:
             call.events.append({"type": "level_up", "mon": m.group(1), "level": int(m.group(2))})
         m = re.search(r"([^.!?…]+?) learned (.+?)!", raw)

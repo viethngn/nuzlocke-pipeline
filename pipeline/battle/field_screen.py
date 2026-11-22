@@ -76,7 +76,8 @@ def read_field_screen(c: EmuClient, p: Profile) -> FieldScreen:
     phase = None
     if mode == "battle":
         # a choosing controller wins over the text; a question is never answered by a blind A
-        phase = kind[ctrls[chooser]] if chooser is not None else "prompt" if is_prompt(text, pstate) else "busy"
+        phase = kind[ctrls[chooser]] if chooser is not None else "prompt" if is_prompt(
+            text, "idle" if pstate == "printing" else pstate) else "busy"   # doubles has no printing wait: as before
 
     def cursors(raw: bytes) -> tuple:
         return tuple(raw[b] if b < len(raw) else None for b in range(4))

@@ -704,7 +704,19 @@ def test_an_idle_page_held_past_its_time_gets_an_a():
     r = a.battle_turn({"move": 0})
     assert (r["status"], r["reason"]) == ("done", "turn"), r
     assert f.keys() == ["A"] * 5 and not f.unexpected
-    assert f.frame >= 2 * actor_mod.IDLE_A_FRAMES
+    assert f.frame >= 2 * actor_mod.LEVEL_BOX_FRAMES
+
+
+def test_an_idle_page_that_is_not_the_level_up_box_never_gets_an_a():
+    """A yes/no box whose line has no "?" (or an endless animation) under an idle printer: nothing is pressed, and the
+    call ends in the honest timeout."""
+    n = simple_turn()
+    n["t1"] = text("HOTWINGS used Ember!", "t2", pwait=True)
+    n["t2"] = text("Wild Wurmple is\nwatching closely.", "act2")
+    f, a = mk(n, printers=True)
+    r = a.battle_turn({"move": 0})
+    assert (r["status"], r["reason"]) == ("failed", "timeout"), r
+    assert f.keys() == ["A", "A", "A"] and not f.unexpected       # FIGHT, the move, t1; none on t2
 
 
 def _move_node(on_a):

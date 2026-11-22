@@ -59,6 +59,8 @@ def test_double_battle_question_mark_page_waiting_for_a_is_busy():
     assert read_field_screen(fb, make_profile(doubles=True)).phase == "prompt"         # unreadable printer
     node["pwait"] = False
     assert read_field_screen(fb, make_profile(doubles=True, printers=True)).phase == "prompt"
+    node["pwait"] = b"\x01\x00"                    # still printing: doubles has no printing wait, a stop as before
+    assert read_field_screen(fb, make_profile(doubles=True, printers=True)).phase == "prompt"
 
 
 def test_singles_fake_unchanged():
