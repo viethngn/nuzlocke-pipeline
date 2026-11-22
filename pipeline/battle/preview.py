@@ -710,6 +710,11 @@ def worse_row(side: str, a: dict, b: dict, weather: str) -> dict:
     """One damage row from its run with the weather (`a`) and without (`b`): a foe row takes the larger of each
     number, ours the smaller (our self-damage the larger); the rest (`ko`, `why`...) comes from the run whose maxPct
     was kept."""
+    note = (f"{weather} is up but suppressed (Cloud Nine / Air Lock): shown as the worse of with and without it")
+    if "maxPct" not in a or "maxPct" not in b:     # one run's calc failed: its numbers, the failure kept (unknown)
+        good, bad = (a, b) if "maxPct" in a else (b, a)
+        err = {"error": f"{'with' if bad is a else 'without'} the weather: {bad['error']}"} if "error" in bad else {}
+        return {**good, **err, "weather_uncertain": note}
     foe = side == "foe"
     pick = max if foe else min
     out = dict(a if (a["maxPct"] >= b["maxPct"]) == foe else b)
@@ -722,8 +727,7 @@ def worse_row(side: str, a: dict, b: dict, weather: str) -> dict:
     for k in ("self_damage_pct", "self_damage_on_miss_pct"):
         if vals := [r[k] for r in (a, b) if r.get(k) is not None]:
             out[k] = max(vals)
-    out["weather_uncertain"] = (f"{weather} is up but suppressed (Cloud Nine / Air Lock): shown as the worse of "
-                                "with and without it")
+    out["weather_uncertain"] = note
     return out
 
 
@@ -848,7 +852,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     def move_row(side: str, raw: dict, sp: dict, cfield: dict, mons: dict, curl: bool = False) -> dict:
         """`one_row`; while the weather is suppressed, the worse of its run with the weather and without it."""
         row = one_row(side, raw, sp, cfield, mons, curl, fld)
-        if len(flds) == 1 or "maxPct" not in row or "blocked" in row:
+        if len(flds) == 1 or "blocked" in row or not row.keys() & {"maxPct", "error"}:
             return row
         return worse_row(side, row, one_row(side, raw, sp, {**cfield, "weather": None}, mons, curl, flds[1]),
                          fld["weather"])
@@ -966,8 +970,9 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                         for f in flds]   # a foe's works if it works in either, ours only if in both
                 chk = next((c for c in chks if bool(c["works"]) == (side == "foe")), chks[0])
                 row["works"], row["why"] = chk["works"], chk["why"]
-            eff = secondary_summary(user, target, mv, rules, fld, user_first=moves_first,
-                                    target_side=other[side])
+            # the weather only ever protects the target (no freeze in sun, Leaf Guard): the foe's without it
+            eff = secondary_summary(user, target, mv, rules, flds[-1] if side == "foe" else fld,
+                                    user_first=moves_first, target_side=other[side])
             if eff:
                 row["effects"] = eff
     prio = priority_facts(mons, rows, mvs, mv_of, labels, sfld, rules)
@@ -1010,7 +1015,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             out["warnings"].append("the foe has no PP left and will use Struggle: its damage is not shown (the "
                                    "tables do not give the move)")
     if e := cond.get("foe", "semi_invulnerable"):
-        out["warnings"].append(landing_line(e.move or "move", rows["foe"], mvs["foe"], foe, me, labels["you"], fld,
+        out["warnings"].append(landing_line(e.move or "move", rows["foe"], mvs["foe"], foe, me, labels["you"], sfld,
                                             rules))
     # doubles names unknown foe damage per foe itself (switch_warning), so only singles adds it here
     if game_type == "Singles" and (line := unknown_damage_line(rows["foe"], labels["you"])):

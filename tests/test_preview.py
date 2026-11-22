@@ -1210,3 +1210,48 @@ def test_a_foe_with_no_pp_left_gets_a_struggle_row():
     st = p["theirs"][-1]
     assert st["struggle"] is True and st["move"] == "Struggle" and st["maxPct"] == 100
     assert p["foe_struggle"] is True and p["assumed_moves"]["foe"] == "Struggle"
+
+
+def test_suppressed_sun_still_shows_a_foe_freeze_chance():
+    MOVES[99] = Move(99, "Ice Beam", 16, SPEC, 90, 100, 10, effect_name="EFFECT_HIT",
+                     secondary=[{"effect": 4, "chance": 10, "self": False}])
+    try:
+        def beam(field):
+            return battle_preview(state(bmon(1, ability=""), bmon(2, moves=(99,), ability=""), field), T,
+                                  FakeCalc(), rules=R9)["theirs"][0].get("effects")
+        sup = beam(_sup("sun"))
+        assert sup and sup == beam(fld())                 # as with no weather: the freeze chance is shown
+        assert sup != beam(fld(weather="sun"))            # real sun: can't freeze
+    finally:
+        del MOVES[99]
+
+
+class _ErrIn(FakeCalc):
+    def __init__(self, rain: bool):
+        super().__init__()
+        self.rain = rain
+
+    def calc(self, a, d, m, field=None):
+        if ((field or {}).get("weather") == "rain") == self.rain:
+            raise CalcError("boom")
+        return super().calc(a, d, m, field)
+
+
+@pytest.mark.parametrize("rain, run", [(False, "without"), (True, "with")])
+def test_suppressed_weather_one_failed_run_keeps_the_numbers_and_the_error(rain, run):
+    p = battle_preview(state(bmon(1, moves=(3,), ability=""), bmon(2, moves=(2,), ability=""), _sup()), T,
+                       _ErrIn(rain), rules=R9)
+    ember, gun = p["theirs"][0], p["mine"][0]
+    assert ember["maxPct"] == (40 if not rain else 80) and ember["error"] == f"{run} the weather: boom"
+    assert gun["maxPct"] == (120 if not rain else 80) and "weather_uncertain" in gun
+    assert any("Ember" in w and "unknown" in w for w in p["warnings"])
+
+
+def test_suppressed_weather_landing_order_is_the_worse_one():
+    st = state(bmon(1, moves=(17,), spe=40, ability="Swift Swim"), bmon(3, moves=(DIG, 1), ability="", spe=60),
+               _sup())
+    c = Conditions()
+    c.vol["foe"]["semi_invulnerable"] = Entry(move="dig", state="underground")
+    st.conditions = c
+    land = [w for w in battle_preview(st, T, FakeCalc(), rules=R9)["warnings"] if "lands this turn" in w]
+    assert land and "(it goes first)" in land[0]
