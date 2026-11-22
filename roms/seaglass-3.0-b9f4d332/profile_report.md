@@ -54,6 +54,8 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 | gMoveForgetCursor | 0x020218EA | | | forget-move screen (the field's, after TM Facade on a 4-move Pokémon): a stricter ladder than the +1/-1 cycle: the byte reads k, k+1, k+2, k+3 over three Down presses (steady while idle) and is back at k after three Up presses; 1 candidate (the summary screen's animated tiles satisfy the plain cycle 85 times). It sits in the summary screen's heap struct (not a fixed global): learn_move re-reads it before every A |
 | sPartyMenuInternal | 0x02019960 | | | EWRAM pointer 0x0201D820 at -13 bytes from gPartyMenuCursor; the only one of 64 words that lands 0..64 before sPartySubmenuActions 0x0201D82F (offset 15); live 2026-11-20 (test run, Rustboro Pokémon Center, slot submenu open with SUMMARY, SWITCH, FOLLOWER, ITEM, POKéDEX, CANCEL): the pointer read 0x0201DA9C, not the field's 0x0201D820 (the heap is laid out differently there); pointer + 15 (layouts.PartyMenuInternal.actions) held [0, 1, 2, 8, 32, 7], the six entries on screen |
 | gMultiUsePlayerCursor | 0x030022E4 | | | u8 battler ids [1, 2, 3] over Right, Right (Right steps forward) in the target picker of Absorb (controller 0x0805CF85); 1.9.3 cursor order (0, 2, 3, 1) over the reachable battlers [2, 3, 1], starting on battler 1; 1 candidate(s): 0x030022E4 |
+| gStatuses3 | 0x0200068C | | | 1 queued pair(s): exactly bit(s) ['leech_seed'] flipped on at the implied index |
+| gBattleWeather | 0x0200074C | | | 4 queued pair(s): ['weather_rain', 'weather_sand', 'weather_sun'] set exactly one of its B_WEATHER_* bits in this u16 (expansion layout, mechanics.WEATHER_BITS); unchanged in 1 other pair(s) |
 
 ## Mode signatures (callback2)
 
