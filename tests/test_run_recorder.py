@@ -597,3 +597,27 @@ def test_open_battle_log_holds_the_fed_pages_and_says_when_some_are_missing():
                 call("battle_turn", {"move": 0}, "bridge_error", "bridge timeout", "failed", [3])):
         assert not open_battle_log(ev + gap)["complete"], gap
     assert open_battle_log(ev + [{"type": "battle_end", "data": {}}]) is None
+
+
+def test_shot_data_records_the_foe_row_that_killed_ours(tmp_path):
+    rec, _ = make(tmp_path, [st()])
+    rec._preview = {"mine": [{"move": "Bubble Beam", "maxPct": 1}],
+                    "theirs": [{"move": "Gust", "maxPct": 9}, {"move": "Bubble Beam", "minPct": 12.8, "maxPct": 16}],
+                    "switch_ins": [{"slot": 4, "name": "Lighthouse", "theirs": [{"move": "Bubble Beam", "maxPct": 50}]}]}
+    hit = {"move": "Bubble Beam", "side": "foe", "target": "Monsoon", "source": "move"}
+    assert rec._shot_data({}, {"type": "faint", "hit": hit})["prediction"] == {"move": "Bubble Beam", "minPct": 12.8, "maxPct": 16}
+    # the switch-in that died: its own switch_ins row, not the active's
+    hit = {**hit, "target": "Lighthouse"}
+    assert rec._shot_data({}, {"type": "faint", "hit": hit})["prediction"] == {"move": "Bubble Beam", "maxPct": 50}
+
+
+def test_double_shot_data_reads_the_foe_seat_rows(tmp_path):
+    rec, _ = make(tmp_path, [dst()])
+    rec._preview = {"format": "double", "mine": {},
+                    "theirs": {"foe_right": [{"move": "Ember", "vs": {"left": {"maxPct": 30}, "right": {"maxPct": 60}}}]},
+                    "switch_ins": [{"slot": 3, "name": "Buoy", "theirs": {"foe_right": [{"move": "Ember", "maxPct": 70}]}}]}
+    hit = {"move": "Ember", "side": "foe", "attacker_pos": "foe_right", "target_pos": "right", "target": "Kelp",
+           "source": "move"}
+    assert rec._shot_data({}, {"type": "faint", "hit": hit})["prediction"] == {"maxPct": 60}
+    assert rec._shot_data({}, {"type": "faint", "hit": {**hit, "target": "Buoy"}})["prediction"] == \
+        {"move": "Ember", "maxPct": 70}

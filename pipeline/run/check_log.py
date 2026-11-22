@@ -76,6 +76,15 @@ def check_log(run_dir) -> list[dict]:
                     not hit.get("move") or (d.get("attacker") is None and not hit.get("attacker"))):
                 gap("moment_unattributed", e, f"{t} from a move (or an unknown cause) names no "
                                               f"{'move' if not hit.get('move') else 'attacker'}")
+            # shortcut: only fatal hits carry a prediction; record it on every hit if a non-fatal miss ever matters.
+            pred, max_hp = d.get("prediction"), (d.get("target") or {}).get("max_hp")
+            keys = ("crit_could_be_up_to", "critMaxPct", "could_be_up_to", "maxPct") if hit.get("crit") \
+                else ("could_be_up_to", "maxPct")
+            top = next((pred[k] for k in keys if isinstance(pred, dict) and isinstance(pred.get(k), (int, float))), None)
+            dmg = hit.get("damage")
+            if top is not None and isinstance(max_hp, int) and isinstance(dmg, int) and dmg > top * max_hp / 100 + 1:
+                gap("hit_above_preview", e, f"{hit.get('move')} hit for {dmg} HP; the preview's top was {top}% "
+                                            f"of {max_hp} HP ({top * max_hp / 100:.0f} HP)")
         if t == "faint" and mon_key(d.get("personality"), (d.get("target") or {}).get("species_id"), shed) not in dead_keys \
                 and not any(x["data"].get("cause_event") == e["id"] for x in deaths):
             gap("faint_without_death", e, "no death event follows this faint")
