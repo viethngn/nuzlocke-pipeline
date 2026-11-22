@@ -519,7 +519,7 @@ def test_double_shot_data_and_decision_read_the_seat_rows(tmp_path):
     rec._preview = {"format": "double", "mine": {
         "left": [{"move": "Ember", "vs": {"foe_left": {"minPct": 40, "maxPct": 50}, "foe_right": {"minPct": 90}}}],
         "right": [{"move": "Ember", "vs": {"foe_left": {"minPct": 1}}}]}}
-    hit = {"move": "Ember", "attacker_pos": "left", "target_pos": "foe_right", "source": "move"}
+    hit = {"move": "Ember", "side": "you", "attacker_pos": "left", "target_pos": "foe_right", "source": "move"}
     assert rec._shot_data({}, {"type": "ko", "hit": hit})["prediction"] == {"minPct": 90}
     rec.around("battle_turn", {"action": {"orders": ORDERS["orders"][:1]}, "reason": "burn it"},
                lambda: {"status": "done", "reason": "turn"})
@@ -621,3 +621,20 @@ def test_double_shot_data_reads_the_foe_seat_rows(tmp_path):
     assert rec._shot_data({}, {"type": "faint", "hit": hit})["prediction"] == {"maxPct": 60}
     assert rec._shot_data({}, {"type": "faint", "hit": {**hit, "target": "Buoy"}})["prediction"] == \
         {"move": "Ember", "maxPct": 70}
+
+
+def test_shot_data_no_prediction_when_the_row_cannot_be_identified(tmp_path):
+    rec, _ = make(tmp_path, [st()])
+    theirs = [{"move": "Bubble Beam", "maxPct": 16}]
+    hit = {"move": "Bubble Beam", "side": "foe", "target": "Lighthouse", "source": "move"}
+    # the target's switch_ins row failed to build: it may be the target, so the active's rows are not recorded
+    rec._preview = {"mine": [], "theirs": theirs, "switch_ins": [{"slot": 1, "name": "Buoy", "theirs": []},
+                                                                 {"slot": 4, "error": "KeyError: 1"}]}
+    assert rec._shot_data({}, {"type": "faint", "hit": hit})["prediction"] is None
+    rec._preview = {"mine": [], "theirs": theirs}          # no bench list: the active cannot be told apart
+    assert rec._shot_data({}, {"type": "faint", "hit": hit})["prediction"] is None
+    rec._preview = {"mine": [], "theirs": theirs, "switch_ins": []}   # no bench: the target is the active
+    assert rec._shot_data({}, {"type": "faint", "hit": hit})["prediction"] == theirs[0]
+    # a hit whose side is unknown reads neither side's rows
+    rec._preview = {"mine": [{"move": "Bubble Beam", "maxPct": 1}], "theirs": theirs, "switch_ins": []}
+    assert rec._shot_data({}, {"type": "faint", "hit": {**hit, "side": "unknown"}})["prediction"] is None

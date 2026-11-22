@@ -211,7 +211,7 @@ def test_hit_above_preview(tmp_path):
     d["prediction"] = {"move": "Bubble Beam", "minPct": 40, "maxPct": 50, "critMaxPct": 75}
     g = run(tmp_path, log)
     assert kinds(g) == ["hit_above_preview"] and g[0]["event"] == "e000006"
-    assert "Bubble Beam" in g[0]["detail"] and "73" in g[0]["detail"] and "49" in g[0]["detail"]
+    assert "the foe's Bubble Beam" in g[0]["detail"] and "73" in g[0]["detail"] and "49" in g[0]["detail"]
     d["hit"]["crit"] = True                       # a crit is held to critMaxPct: 73 <= 73.5
     assert run(tmp_path, log) == []
     d["hit"]["crit"] = False
@@ -221,3 +221,13 @@ def test_hit_above_preview(tmp_path):
     assert run(tmp_path, log) == []
     d["prediction"] = None                        # old logs: nothing to compare
     assert run(tmp_path, log) == []
+
+
+def test_hit_above_preview_names_our_move(tmp_path):
+    log = good()
+    d = log[4]["data"]
+    d["hit"] = {**HIT, "damage": 30}
+    d["target"] = {**FOE, "max_hp": 20}
+    d["prediction"] = {"move": "Ember", "maxPct": 100}
+    g = run(tmp_path, log)
+    assert kinds(g) == ["hit_above_preview"] and g[0]["detail"].startswith("our Ember hit for 30 HP")
