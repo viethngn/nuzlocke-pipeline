@@ -900,3 +900,23 @@ Sandpiper 31. No healing potions in the bag; no Surf user in the party (Tidewrac
 292. `[process]` The player's context was cut mid-stretch and the final report lost the first half (the fight that
      killed Kelp and Undertow, the Devon Scope scene). 450 calls with 10 to 15k-token battle turns is too long for
      one agent: stretches from now on are capped at about 250 calls.
+
+## Run tides-04, stretch 21 (Opus player, about 50 tool calls), 2026-11-22
+Bought 6 Hyper Potions and 5 Super Potions (¥16,290 left). Devon Scope used in front of the gym: the Kecleon fled
+with no battle (Fortree's encounter still unused). **Stopped on the gym's turnstile gates** (q007), saved inside the
+gym at (14,18). No fights, no deaths.
+
+293. `[gap, blocks play]` Rotating gates (Fortree Gym; the Trick House uses the same code): the pathfinder treats the
+     room as plain walls and floor, so `walk_to`/`travel_to` return unreachable. The gates are fully in the ROM:
+     puzzle table at 0x955D3C (8 bytes per gate: s16 x, s16 y, u8 shape, u8 orientation; 8 Fortree gates then 11
+     Trick House ones, same as vanilla), arm layout at 0x959504, the four push tables at 0x959484 (indexed by the
+     DESTINATION tile minus gate plus 2; high nibble 2 = clockwise, 1 = anticlockwise; low nibble arm*2+long), and
+     the swept-tile tables at 0x9594C4 (clockwise) and 0x9594E4. A gate sits on the top-left corner of its tile;
+     orientations reset on map load. A BFS over (tile, 8 orientations, trainer positions) finds a 99-step route from
+     the door to the leader (controller's scratch script; the route is in the stretch 22 prompt).
+294. `[bug]` `walk_to` returning failed/unreachable still walked 7 to 23 steps, once back through a gate, undoing
+     hand-made progress. Unreachable should mean no movement.
+295. `[rough]` `interact("down")` outside the gym moved the player one tile (no_dialogue) before the second call
+     opened the prompt (270 again). `travel_to` to the tile of an unseen blocker says "not walkable" with no hint.
+296. `[gap]` No way for the player to see wall and gate layout as text: it read arms from 240x160 screenshots and
+     misplaced them. A text grid of the room (walls, gates and their arms, trainers with facing and range) is needed.
