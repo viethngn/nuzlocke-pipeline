@@ -25,7 +25,8 @@ MOVE_EFFECT_NAMES = {1: "sleep", 2: "poison", 3: "burn", 4: "freeze", 5: "paraly
 _STAT_WORDS = ("Attack", "Defense", "Speed", "Sp. Atk", "Sp. Def", "Accuracy", "Evasion")
 _STAT_EFFECTS = {**{base + i: f"{w} {d}" for base, d in ((15, "+1"), (22, "-1"), (39, "+2"), (46, "-2"))
                     for i, w in enumerate(_STAT_WORDS)},
-                 35: "all stats +1", 38: "Attack -1, Defense -1", 56: "Defense -1, Sp. Def -1"}
+                 35: "all stats +1", 38: "Attack -1, Defense -1", 56: "Defense -1, Sp. Def -1",
+                 62: "Defense -1, Sp. Def -1, Speed -1"}     # 62 V_CREATE (BattleScript_VCreateStatLoss)
 MOVE_EFFECT_NAMES.update(_STAT_EFFECTS)
 # secondary MOVE_EFFECT id -> primary status kind it applies (None = not a primary status)
 _SEC_STATUS = {1: "slp", 2: "psn", 3: "brn", 4: "frz", 5: "par", 6: "tox", 7: "frb"}
@@ -747,12 +748,12 @@ def secondary_summary(user, target, move, rules: dict, field: dict | None = None
     """Readable secondary effects, e.g. ["10% burn"], after ability/item/status immunities."""
     mv = norm_move(move)
     ua, ta = _ab(user), _ab(target)
-    if ua == "sheerforce" or not mv["secondary"]:
-        return []
-    if ta == "shielddust" and _ab(user) not in _MOLD or _item(target) == "covertcloak":
-        return []
+    shielded = ta == "shielddust" and ua not in _MOLD or _item(target) == "covertcloak"
     out = []
     for s in mv["secondary"]:
+        # Sheer Force drops chance effects only (Close Combat's sure drop stays); the target's shield, its own only
+        if ua == "sheerforce" and s.get("chance") or shielded and not s.get("self"):
+            continue
         eff, chance = s["effect"], s.get("chance", 0) or 100
         if ua == "serenegrace":
             chance = min(100, chance * 2)
