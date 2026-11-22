@@ -231,3 +231,19 @@ def test_hit_above_preview_names_our_move(tmp_path):
     d["prediction"] = {"move": "Ember", "maxPct": 100}
     g = run(tmp_path, log)
     assert kinds(g) == ["hit_above_preview"] and g[0]["detail"].startswith("our Ember hit for 30 HP")
+
+
+def test_our_doubled_or_growing_hit_the_preview_showed_is_not_a_miss(tmp_path):
+    log = good()
+    d = log[4]["data"]
+    d["hit"] = {**HIT, "damage": 30}
+    d["target"] = {**FOE, "max_hp": 20}
+    for shown in ({"x2_if_you_move_first": {"minPct": 170, "maxPct": 200, "critMaxPct": 300}}, {"grows_to": 160},
+                  {"fullPct": [130, 155]}):
+        d["prediction"] = {"move": "Ember", "maxPct": 100, **shown}
+        assert run(tmp_path, log) == [], shown
+    d["hit"]["crit"] = True
+    d["hit"]["damage"] = 50
+    d["prediction"] = {"move": "Ember", "maxPct": 100, "critMaxPct": 150,
+                       "x2_if_you_move_first": {"maxPct": 200, "critMaxPct": 300}}
+    assert run(tmp_path, log) == []

@@ -599,6 +599,20 @@ def test_open_battle_log_holds_the_fed_pages_and_says_when_some_are_missing():
     assert open_battle_log(ev + [{"type": "battle_end", "data": {}}]) is None
 
 
+def test_a_ko_on_the_first_turn_gets_the_battle_preview_prediction(tmp_path):
+    rec, d = make(tmp_path, [st(), st("battle", enemy=[mon(9, 261, level=3)]), st("battle"), st("battle")])
+    rec.around("walk_to", {}, lambda: {"status": "interrupted", "reason": "battle", "hint": "battle started: x"})
+    rec.saw_preview({"error": "not in a battle"})                  # an error is no preview
+    assert rec._preview is None
+    rec.saw_preview({"mine": [{"move": "Ember", "minPct": 50, "maxPct": 100}], "theirs": []})
+    hit = {"move": "Ember", "damage": 20, "side": "you"}
+    rec.around("battle_turn", {"action": {"move": 0}}, lambda: {
+        "status": "done", "reason": "turn", "state_summary": {},
+        "new_events": [{"type": "ko", "hit": hit, "attacker": {}, "target": {}, "turn": 1, "personality": 9}]})
+    ko = next(e for e in events(d) if e["type"] == "ko")
+    assert ko["data"]["prediction"] == {"move": "Ember", "minPct": 50, "maxPct": 100}
+
+
 def test_shot_data_records_the_foe_row_that_killed_ours(tmp_path):
     rec, _ = make(tmp_path, [st()])
     rec._preview = {"mine": [{"move": "Bubble Beam", "maxPct": 1}],
