@@ -221,3 +221,18 @@ def test_another_runs_sturdy_caveat_stays_on_our_lower_row():
     best = boss_matchup(boss, [member(51, "Tern", [17])], Tables(), SolidCalc(), R9)[0]["vs"][0]["my_best"]
     assert best["maxPct"] == 180                   # Double-Edge into Solid Rock: ours the lowest
     assert "Sturdy" in best["may_survive_at_1"] and "unless" in best["ko"]
+
+
+def test_a_growing_move_ranks_by_its_top_and_keeps_its_highest_top(monkeypatch):
+    # a Rollout at 18% now growing to 250% beats Stomp's 30%; the merge over natures keeps the highest top
+    def preview(state, *a, **kw):
+        top = 250.0 if state.foe.nature == "Adamant" else 200.0
+        return {"speed": "you first", "mine": [], "theirs": [
+            {"move": "Stomp", "maxPct": 30.0, "critMaxPct": 45.0, "goes_first": 0.0},
+            {"move": "Rollout", "maxPct": 18.0 if top == 250 else 20.0, "critMaxPct": 27.0, "goes_first": 0.0,
+             "grows_to": top, "power_assumed": "x1: its next use in a row", "fallback": True}]}
+    monkeypatch.setattr("pipeline.battle.matchup.battle_preview", preview)
+    boss = {"team": [foe("Makuhita", ["Rollout", "Tackle"], ability="Thick Fat")]}
+    best = boss_matchup(boss, [member(51, "Tern", [12])], Tables(), FakeCalc(), R9)[0]["vs"][0]["foe_best"]
+    assert best["move"] == "Rollout" and best["maxPct"] == 18.0 and best["grows_to"] == 250.0
+    assert best["power_assumed"] and best["fallback"] is True

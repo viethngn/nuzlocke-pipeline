@@ -915,7 +915,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             self_damage(row, recoil, mv, mons[side], mons[other[side]], rules)
             row["_recoil"] = recoil     # for the order loop, should the hit be doubled
         ability_rows(row, specs[side], cm["overrides"]["type"] if cm else None, side == "foe")
-        if plain and "could_be_up_to" not in row:      # a foe's unmodelled ability may add rolls
+        # a foe's unmodelled ability may add rolls to its hit, or cut ours
+        if plain and "could_be_up_to" not in row and not (side == "you" and specs["foe"].get("ability_unmodelled")):
             rolls_ko(row, plain, mons[other[side]].hp)
         hit = hit_chance(mons[side], mons[other[side]], mv, f, rules)
         act = act_chance(mons[side], rules, mv, cond, side)
@@ -1082,10 +1083,13 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             if (side == "you" and ("maxPct" in row or row.get("damage") == "unknown" or "error" in row)
                     and (cat := norm_move(mv)["category"]) != "status"):
                 # our top hit in HP, a critical hit counted (the calc floors its %, so ceil restores it), never more
-                # than the foe has left; all it has left when our hit is unknown (or its calc failed) or our ability
-                # is not modelled
+                # than the foe has left; all it has left when our hit is unknown (or its calc failed), our ability
+                # is not modelled, or our row was lowered on purpose (suppressed weather, an unsure ability fact, an
+                # unread gender under Rivalry)
                 top = row.get("critMaxPct", row.get("maxPct"))
-                dealt = target.hp if top is None or row.get("ability_unmodelled") else \
+                lowered = row.get("weather_uncertain") or specs["you"].get("_lowered") or (
+                    _ab(user) == "rivalry" and not (specs["you"].get("gender") and specs["foe"].get("gender")))
+                dealt = target.hp if top is None or row.get("ability_unmodelled") or lowered else \
                     min(math.ceil(round(top * target.max_hp / 100, 6)), target.hp)
                 cats = ("physical", "special") if mv.get("effect_name") in _EITHER_CATEGORY else (cat,)
                 back = [(norm_move(m)["name"], _RETURNS[e][1]) for m in mvs["foe"]
@@ -1300,7 +1304,7 @@ def compact_row(r: dict) -> dict:
     Flame Charge's Speed, can make it outspeed the incoming Pokemon), and its `crit_chance` when 0.5 or more."""
     c = {k: r[k] for k in PREDICTION_KEYS + DANGER_KEYS if k in r}
     if eff := [e for e in r.get("effects") or []
-               if not (_SELF_EFFECT.match(e) and "+" not in e and "raises" not in e)]:
+               if not (_SELF_EFFECT.match(e) and " -" in e and "+" not in e and "raises" not in e)]:
         c["effects"] = eff
     if (r.get("crit_chance") or 0) >= 0.5:
         c["crit_chance"] = r["crit_chance"]
