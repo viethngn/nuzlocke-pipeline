@@ -16,8 +16,9 @@
 - **Tools inform:** no fix picks a move, a lead or a switch. Rows, bounds, warnings only.
 - Find code with `codegraph explore "<names>"` first. Before changing a function, grep every caller (singles AND `preview_doubles.py`).
 - Every task: failing test first, then the fix, then `uv run pytest` green for the files named, then commit on branch `live-fixes` with trailer `Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>`. Never push, never merge.
-- No task presses a button or starts the game. ROMs, saves and states are never committed.
-- A ruling you make on the way goes to your report; the controller writes it to `docs/decision-log.md` (next free: D-181).
+- No implementer task presses a button or starts the game (Task 13 is the controller's). ROMs, saves and states are never committed.
+- Live checks build their scenario with `nuz dev` cheats on a test run, never by playing to it (D-181).
+- A ruling you make on the way goes to your report; the controller writes it to `docs/decision-log.md` (next free: D-182).
 - Test helpers already exist in `tests/test_preview.py`: `bmon(...)`, `state(player, foe, field)`, `fld(...)`, `FakeCalc`, `FakeTables` (`T`). Reuse them; extend `FakeCalc` only where a task says so.
 
 ## Review Focus
@@ -27,6 +28,30 @@ The inputs no single task's main test covers, most likely first. Each has its te
 3. **A profile with no `mechanics`** (or no `ability_effects`, no weather symbol): every new read falls back without raising. Tests in Tasks 1 and 2.
 4. **A calc error on a row** (`row["error"]`): bounds and `if_used` must not raise or hide the row. Test in Task 8.
 5. **A foe at 0 PP on every move, or with no moves read:** the preview still returns, with Struggle named or "moves unread". Test in Task 10.
+
+---
+
+### Task 0: The dev cheats round 1's checks need
+
+**Files:**
+- Modify: `pipeline/dev.py`, `pipeline/cli.py` (the `nuz dev` subcommands)
+- Test: `tests/test_dev.py`
+
+**Interfaces:**
+- Consumes: `require_test_run(rom_id)`, `log_cheat(run, what, data)`, and the existing `set_battle_move(client, profile, tables, pos, slot, move)` as the pattern: every cheat refuses outside a test run, logs itself, reads its addresses and layouts from the profile, and returns `{"before": ..., "after": ...}` read back from the game.
+- Produces (each a function in `dev.py` and a `nuz dev <name>` subcommand):
+  - `set_battler(client, profile, tables, pos: str, *, ability: str | None, item: str | None, hp: int | None, status: str | None, stages: dict | None) -> dict`: a battler on the field (`pos` as `set_battle_move` takes it).
+  - `set_weather(client, profile, weather: str | None) -> dict`: the battle weather word (needs the `gBattleWeather` symbol of Task 2; refuses with a clear message when the profile lacks it).
+  - `set_party_mon(client, profile, tables, slot: int, *, level: int | None, exp: int | None, exp_to_next: int | None, hp: int | None, status: str | None, moves: list[str] | None, held_item: str | None) -> dict`: a party member, with the stats and checksum the game expects rewritten.
+  - `warp(client, profile, map_group: int, map_num: int, x: int, y: int) -> dict`: put the player on a tile (through the game's own warp path, not by poking coordinates, so the map loads properly).
+  - `set_flag(client, profile, flag: int, on: bool) -> dict` and `set_badges(client, profile, count: int) -> dict`.
+- No Seaglass value in the code: names resolve through `tables`, addresses through the profile.
+
+- [ ] **Step 1: Failing tests** in `tests/test_dev.py`, on the fake client the file already uses: each cheat refuses on a non-test run; writes the expected bytes at the profile's address; logs one cheat event; `set_party_mon` leaves a checksum the reader accepts (read the member back with the state reader and compare); `set_weather` refuses without the symbol.
+- [ ] **Step 2:** `uv run pytest tests/test_dev.py -q`. Expected: FAIL.
+- [ ] **Step 3:** Implement. If a write cannot be made safe from the profile (for example no known warp entry point), stop and report it; do not guess an address.
+- [ ] **Step 4:** Full suite. Expected: PASS.
+- [ ] **Step 5:** Commit: `feat(dev): scenario cheats for battlers, weather, party, position and flags`
 
 ---
 
@@ -297,12 +322,15 @@ In `tests/test_preview.py`: a foe Rollout with streak 2 sends `basePower == 120`
 
 ### Task 13: Test-run checks (controller, with a player agent on a test run)
 
-Not an implementer task. Run on a test run (story `pipeline-tests`, `nuz dev` cheats allowed). A test run started from a copy of tides-04's state needs the user's OK first.
+Not an implementer task. Run on a fresh test run (story `pipeline-tests`). **Every scenario is built with the `nuz dev` cheats of Task 0 (D-181): nothing is played to, and no real run's state is copied.** Each check: set the scenario, read the preview, play the one turn, compare with the log.
 
-- [ ] Discovery finds `gBattleWeather`; in a rain or sandstorm battle the preview shows the weather on turn 1 with `source` RAM.
-- [ ] A wild battle against a Pokémon with an ability the calc lacks: rows show `ability_unmodelled` and `could_be_up_to`; log one real hit and compare. If the document gave no number in Task 1, write the measured multiplier to `profile.json` `mechanics.ability_effects`.
-- [ ] A foe uses a setup move: `if_used.best` matches the next real hit within the range.
-- [ ] A foe uses a two-turn move: our rows say `misses`; the warning's numbers hold.
-- [ ] A trainer double battle with two members one KO from a level: `exp_over_cap` lists both before the first KO; compare `gain_up_to` with the exp really gained (the double-battle split).
+- [ ] **Weather:** in any wild battle, `nuz dev set-weather rain` (then `sand`). The preview shows the weather at once with `source` RAM; discovery found `gBattleWeather`.
+- [ ] **Unknown ability:** `nuz dev set-battler foe --ability "<an ability the calc lacks>"` and give the foe a move of the boosted type with `set-battle-move`. Rows show `ability_unmodelled` and `could_be_up_to`. Take the hit on a member at full HP, compare the real damage with the plain top roll, and write the measured multiplier to `profile.json` `mechanics.ability_effects` if Task 1 found no number in the document. Repeat for each such ability.
+- [ ] **Setup move:** give the foe a setup move and a damaging move; let it set up; `if_used.best` holds the next real hit.
+- [ ] **Two-turn move:** give the foe Dig or Fly; our rows say `misses` and the warning's numbers hold when it lands.
+- [ ] **Growing move:** give the foe Rollout; each turn's row matches the real hit as the chain grows.
+- [ ] **Recoil and confusion:** give our lead a recoil move; `self_damage_pct` holds. Set our lead confused; `confusion_self_hit` holds on a self-hit.
+- [ ] **Hazards:** with Stealth Rock on our side (a foe move set by cheat), a switch-in row's `hp` matches the HP after the real switch.
+- [ ] **Exp over the cap:** `set-party-mon` two members to the cap level with `exp_to_next` of 1, `warp` next to a two-trainer tile (or any trainer for the singles case), step in. `exp_over_cap` lists both before the first KO; compare `gain_up_to` with the exp really gained in the double battle.
 - [ ] `nuz check-log` on the test run reports no `hit_above_preview`.
 - [ ] Add a section to `docs/live-run-notes.md` naming the items round 1 closed (114, 135, 145, 153, 171, 202, 245, 251 part, 253, 254, 280, 283, 300, 306) and any new fault seen.
