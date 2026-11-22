@@ -546,6 +546,36 @@ def test_arrow_warp_presses_direction():
     assert r["status"] == "done" and "0.7" in r["hint"]
 
 
+def _doormat_sim(pos, facing):
+    """(3,5) is a warp event and MB_SOUTH_ARROW_WARP: Down on it leaves the map; the first press only turns."""
+    world = make_world({(3, 5): B.MB_SOUTH_ARROW_WARP}, warps=[Warp(3, 5, 0, 0, 1, 5)])
+    sim = Sim(world, pos=pos, facing=facing)
+
+    def hook(sim, key):
+        if len(sim.presses) == 1:
+            sim.s.facing = key.lower()
+        elif key == "Down" and (sim.s.x, sim.s.y) == (3, 5):
+            sim.s.map_group, sim.s.map_num = 1, 5
+        else:
+            sim.step(key)
+        return True
+
+    sim.hook = hook
+    return sim
+
+
+def test_first_press_from_a_doormat_that_only_turns_never_presses_the_arrow():
+    sim = _doormat_sim((3, 5), "up")
+    r = make(sim).walk_to(1, 5)
+    assert "Down" not in sim.presses and r["status"] == "done" and (sim.s.map_group, sim.s.map_num) == (0, 0)
+
+
+def test_goal_doormat_with_a_warp_event_still_gets_its_arrow():
+    sim = _doormat_sim((1, 5), "right")
+    r = make(sim).walk_to(3, 5)
+    assert sim.presses[-1] == "Down" and r["status"] == "done"
+
+
 def test_goal_result_shape():
     s = GameState(frame=1, mode="overworld", map_group=0, map_num=0, x=1, y=2)
     r = goal_result("done", {"type": "walk_to"}, "reached", 4, s, hint="h")
