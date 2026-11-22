@@ -88,6 +88,7 @@ class Call:
     goal: dict
     steps: int = 0
     frames: int = 0
+    quiet_frames: int = 0          # frames since the last new text page: the timeout (a locked move's turns run long)
     lines: list = field(default_factory=list)
     events: list = field(default_factory=list)
     expect_leave: bool = False     # a committing A was pressed: the old menu is still showing for a moment
@@ -223,10 +224,12 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self.client.press([KeyPress(keys=(key,), hold=hold, release=release)])
         call.steps += 1
         call.frames += hold + release
+        call.quiet_frames += hold + release
 
     def _wait(self, call: Call, frames: int) -> None:
         self.client.advance(frames)
         call.frames += frames
+        call.quiet_frames += frames
 
     def _screen(self) -> Screen:
         s = read_screen(self.client, self.profile)
@@ -825,13 +828,14 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         """Press A through recognised battle text until the next decision. Never presses on an
         unknown screen, never presses after the overworld is stable."""
         while True:
-            if call.frames >= MAX_FRAMES:
+            if call.quiet_frames >= MAX_FRAMES:
                 return self._res(call, "failed", "timeout", {"frames": call.frames}, self._log(call))
             scr = self._screen()
             if self._evo is not None and self._evo.get("field") and scr.mode in FIELD_SCENE_EXITS:
                 return self._field_scene_end(call, scr)
             if scr.mode == "overworld":
                 call.frames += STABLE_FRAMES
+                call.quiet_frames += STABLE_FRAMES
                 if stable_overworld(self.client, require(self.profile, "gMain").addr + 4, scr.cb2):
                     return self._ended(call)
                 self._wait(call, 5)
@@ -895,6 +899,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         if raw.lower().startswith("what will"):      # the menu prompt is not battle news
             self._last_page = raw
             return
+        call.quiet_frames = 0                         # past the dedup above: a new line is appended below
         if raw == self._last_page:                    # a later call re-reads a page already observed (a retry after
             call.lines.append(raw)                    # a bridge error, a stale prompt): shown again, logged once
             return

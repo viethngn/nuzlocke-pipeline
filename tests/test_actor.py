@@ -189,6 +189,18 @@ def test_timeout_after_3000_frames():
     assert f.frame >= 3000 and f.frame < 3200 and "B" not in f.keys()
 
 
+def test_locked_move_turns_past_3000_frames_do_not_time_out():
+    """Audit r4 #12, notes item 184: a Rollout lock plays turns with no action menu; new pages keep the call alive."""
+    n = simple_turn()
+    n["t1"] = text("HOTWINGS used Ember!", "r0")
+    for i in range(25):                                   # a new page every 200 frames, 5000 frames in all
+        n[f"r{i}"] = {"text": f"Rollout page {i}.", "on": {"A": None}, "auto": (200, f"r{i + 1}" if i < 24 else "act2")}
+    f, a = mk(n)
+    r = a.battle_turn({"move": 0})
+    assert (r["status"], r["reason"]) == ("done", "turn"), r
+    assert f.frame >= 5000 and "B" not in f.keys()
+
+
 def test_action_still_at_menu_after_a_waits_then_fails_instead_of_claiming_a_turn():
     n = simple_turn()
     n["move"] = move_menu(lambda f: "act")                    # A returns to the action menu, nothing happened
