@@ -295,3 +295,11 @@ def test_confusion_self_hit_skips_our_own_defensive_ability_and_item(svc):
     plain = confusion_self_hit(mon, NS(max_hp=100), svc, r9)
     for guard in ({"ability": "Fluffy"}, {"ability": "Fur Coat"}, {"item": "Eviolite"}):
         assert confusion_self_hit({**mon, **guard}, NS(max_hp=100), svc, r9) == plain
+
+
+def test_a_one_hit_move_returns_its_16_rolls_a_multi_hit_move_none(svc):
+    eq = svc.calc(GARCHOMP, HEATRAN, {"name": "Earthquake"})
+    assert eq["rolls"] == eq["damage"] and len(eq["rolls"]) == 16
+    machop, zig = {"species": "Machop", "level": 20, "nature": "Hardy"}, {"species": "Zigzagoon", "level": 20}
+    assert "rolls" not in svc.calc(machop, zig, {"name": "Double Kick"})
+    assert "rolls" not in svc.calc(machop, zig, {"name": "Bullet Seed"})

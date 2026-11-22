@@ -1513,3 +1513,41 @@ def test_our_rows_show_what_a_foe_counter_would_return():
     # our critical hit counts: Rock Smash crit 57 HP of the foe's 100 -> 114 back of our 90; Ember's 120 capped at 100
     assert _countered((21, METAL_BURST), foe_hp=100, calc=FakeCalc()) == {
         "Rock Smash": {"move": "Counter", "maxPct": 126.7}, "Ember": {"move": "Metal Burst", "maxPct": 166.7}}
+
+
+# -- how many of the 16 rolls KO (audit r3 #20, items 203, 230) -------------------------------------------------------
+
+class _Rolls(FakeCalc):
+    """One hit: 15 rolls of 28 HP and one of 36 (70-90% of 40 HP); `ko` the library's text for `rolls`."""
+    def __init__(self, rolls=(28,) * 15 + (36,), ko="6.3% chance to OHKO"):
+        super().__init__()
+        self.rolls, self.ko = list(rolls), ko
+
+    def calc(self, a, d, m, field=None):
+        k = 1.5 if m.get("isCrit") else 1
+        return {"minPct": 70.0 * k, "maxPct": 90.0 * k, "koChance": {"text": self.ko}, "rolls": self.rolls,
+                "recoil": [0, 0]}
+
+
+def test_a_ko_chance_says_how_many_of_the_16_rolls_ko():
+    for side, st in (("mine", state(bmon(1), bmon(2, hp=30))), ("theirs", state(bmon(1, hp=30), bmon(2)))):
+        r = battle_preview(st, T, _Rolls())[side][0]
+        assert r["ko"] == "6.3% chance to OHKO" and r["kills_on_rolls"] == "1 of 16", (side, r)
+
+
+def test_no_rolls_key_on_a_sure_ko_no_ko_or_a_multi_hit_move():
+    sure = battle_preview(state(bmon(1), bmon(2, hp=20)), T, _Rolls(ko="guaranteed OHKO"))["mine"][0]
+    none = battle_preview(state(bmon(1), bmon(2, hp=40)), T, _Rolls(ko="possible 2HKO"))["mine"][0]
+    multi = battle_preview(state(bmon(1), bmon(2, hp=30)), T, FakeCalc())["mine"][0]    # no `rolls`: not one hit
+    assert not any("kills_on_rolls" in r for r in (sure, none, multi))
+
+
+def test_no_rolls_key_once_the_row_numbers_are_not_the_rolls_any_more():
+    """A doubled hit on a hidden foe is judged again on the doubled numbers: the plain rolls no longer apply."""
+    class Calc(_Rolls):
+        def calc(self, a, d, m, field=None):
+            return {**super().calc(a, d, m, field), "minPct": 35.0, "maxPct": 45.0}
+    st = _hidden("foe", me_moves=(QUAKE,), spe=200)
+    st.foe.hp = 30
+    r = battle_preview(st, T, Calc())["mine"][0]
+    assert "hidden_x2" in r and "kills_on_rolls" not in r

@@ -260,6 +260,8 @@ function handle(line) {
       desc: result.desc(),
       koChance,
       recoil: recoilHP(attacker, defender, move, min, max),
+      // the 16 rolls of a one-hit move; a multi-hit sum per roll index is not the game's roll spread
+      ...(Array.isArray(result.damage) && !Array.isArray(result.damage[0]) ? { rolls: damage } : {}),
       ...extra,
     };
   } catch (e) {
