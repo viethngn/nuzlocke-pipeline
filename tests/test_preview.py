@@ -23,7 +23,7 @@ def _chart():
 
 
 MOVES = {
-    1: Move(1, "Tackle", NORMAL, PHYS, 40, 100, 35, effect_name="EFFECT_HIT"),
+    1: Move(1, "Tackle", NORMAL, PHYS, 40, 100, 35, effect_name="EFFECT_HIT", flags={"contact"}),
     2: Move(2, "Ember", FIRE, SPEC, 40, 100, 25, effect_name="EFFECT_HIT",
             secondary=[{"effect": 3, "chance": 10, "self": False}]),
     3: Move(3, "Water Gun", WATER, SPEC, 40, 100, 25, effect_name="EFFECT_HIT"),
@@ -40,6 +40,8 @@ MOVES = {
     14: Move(14, "Frost Breath", 16, SPEC, 60, 90, 10, effect_name="EFFECT_HIT", flags={"always_crit"}),
     15: Move(15, "Rollout", NORMAL, PHYS, 30, 90, 20, effect_name="EFFECT_ROLLOUT"),
     16: Move(16, "Payback", NORMAL, PHYS, 50, 100, 10, effect_name="EFFECT_PAYBACK"),
+    17: Move(17, "Double-Edge", NORMAL, PHYS, 120, 100, 15, effect_name="EFFECT_HIT", flags={"contact"}),
+    18: Move(18, "High Jump Kick", 2, PHYS, 130, 90, 10, effect_name="EFFECT_RECOIL_IF_MISS", flags={"contact"}),
 }
 SPECIES = {
     1: Species(1, "Torchic", {"hp": 45, "atk": 60, "def": 40, "spe": 45, "spa": 70, "spd": 50},
@@ -116,7 +118,8 @@ class FakeCalc:
             p /= 2
         if m.get("isCrit"):
             p *= 1.5
-        return {"minPct": p * 0.85, "maxPct": p, "koChance": {"text": "3HKO"}}
+        return {"minPct": p * 0.85, "maxPct": p, "min": int(p * 0.34), "max": int(p * 0.4),
+                "koChance": {"text": "3HKO"}, "recoil": [3, 6] if m["name"] == "Double-Edge" else [0, 0]}
 
 
 # -- bridge ----------------------------------------------------------------------------------
@@ -757,3 +760,40 @@ def test_profile_without_mechanics_does_not_raise():
         profile = NS(mechanics=None)
     row = battle_preview(state(bmon(), foe), NoMechanics(), FakeCalc())["theirs"][0]
     assert row["ability_unmodelled"] == "Water Power"            # move data unverified: no numbers, still flagged
+
+
+# -- damage our Pokemon does to itself (fix round 1, task 5) ----------------------------------------
+
+def test_our_recoil_row_shows_self_damage_and_a_foe_row_never_does():
+    p = battle_preview(state(bmon(1, moves=(17, 1)), bmon(2, moves=(17,))), T, FakeCalc())
+    de, tackle = p["mine"]
+    assert de["self_damage_pct"] == 15.0 and "recoil" in de["self_damage_why"]      # 6 of our 40 HP
+    assert "self_damage_pct" not in tackle
+    assert all("self_damage_pct" not in r for r in p["theirs"])
+
+
+def test_contact_into_rough_skin_adds_the_chip_and_an_unread_ability_adds_nothing():
+    rough = battle_preview(state(bmon(1, moves=(17, 1, 2)), bmon(2, ability="Rough Skin")), T, FakeCalc())
+    de, tackle, ember = rough["mine"]
+    assert tackle["self_damage_pct"] == 12.5 and "Rough Skin" in tackle["self_damage_why"]   # 5 of 40 HP
+    assert de["self_damage_pct"] == 27.5                     # recoil 6 + chip 5: both happen on the same hit
+    assert "self_damage_pct" not in ember                    # no contact
+    helmet = battle_preview(state(bmon(1), bmon(2, ability="", item="Rocky Helmet")), T, FakeCalc())
+    assert helmet["mine"][0]["self_damage_pct"] == 15.0      # 40 // 6 = 6 HP
+    unread = battle_preview(state(bmon(1), bmon(2, ability="")), T, FakeCalc())
+    assert "self_damage_pct" not in unread["mine"][0]
+
+
+def test_crash_on_a_miss_is_half_our_max_hp():
+    row = battle_preview(state(bmon(1, moves=(18,)), bmon(2)), T, FakeCalc())["mine"][0]
+    assert row["self_damage_on_miss_pct"] == 50.0
+
+
+def test_confused_active_pokemon_gets_its_self_hit():
+    calc = FakeCalc()
+    p = battle_preview(state(bmon(1, confusion_turns=2), bmon(2)), T, calc)
+    hit = p["confusion_self_hit"]
+    assert hit["chance"] == R9["confusion_self_hit"] and hit["maxPct"] > 0
+    a, d, m, _ = calc.calls[-1]
+    assert a == d and m["overrides"] == {"basePower": 40, "type": "???", "category": "Physical"}
+    assert "confusion_self_hit" not in battle_preview(state(bmon(1), bmon(2)), T, FakeCalc())

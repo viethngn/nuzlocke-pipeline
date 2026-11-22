@@ -232,3 +232,20 @@ def test_ko_text_past_nine_hits_is_worked_out_from_the_rolls(svc):
     assert ranged["koChance"]["text"] == "possible 12HKO (guaranteed 23HKO)"
     hurt = svc.calc({"species": "Magikarp", "level": 1}, {**chingling, "curHP": 21}, {"name": "Tackle"})
     assert hurt["koChance"]["text"] == "possible 11HKO (guaranteed 21HKO)"
+
+
+def test_recoil_in_hp_of_the_attacker(svc):
+    """Task 5: [min, max] HP the attacker loses to its own hit; [0, 0] for a plain move or with Rock Head."""
+    r = svc.calc(GARCHOMP, HEATRAN, {"name": "Double-Edge"})
+    assert 0 < r["recoil"][0] <= r["recoil"][1] == max(1, r["max"] * 33 // 100)
+    assert svc.calc(GARCHOMP, HEATRAN, {"name": "Earthquake"})["recoil"] == [0, 0]
+    rock = {**GARCHOMP, "ability": "Rock Head"}
+    assert svc.calc(rock, HEATRAN, {"name": "Double-Edge"})["recoil"] == [0, 0]
+    orb = svc.calc({**GARCHOMP, "item": "Life Orb"}, HEATRAN, {"name": "Earthquake"})
+    assert orb["recoil"][0] == orb["recoil"][1] > 0
+
+
+def test_confusion_self_hit_is_typeless_so_a_ghost_takes_it(svc):
+    from pipeline.battle.preview import _CONFUSION_HIT
+    gengar = {"species": "Gengar", "level": 50, "nature": "Hardy"}
+    assert svc.calc(gengar, gengar, _CONFUSION_HIT)["max"] > 0
