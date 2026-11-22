@@ -760,6 +760,35 @@ def test_a_bag_outside_battle_gets_no_b():
     assert (r["status"], r["reason"]) == ("failed", "not_my_turn") and f.presses == [], r
 
 
+def ball_turn(**bag_nodes):
+    """A broke-free ball's text, whose last A lands on the next action menu (cursor still on BAG) and opens the bag."""
+    return bag_turn(throw=text("You used\nPOKé BALL!", "free"), free=text("Oh no!\nThe POKéMON broke free!", "bag"),
+                    **bag_nodes)
+
+
+def test_a_bag_a_stray_a_opened_after_a_ball_is_closed_and_the_turn_is_done():
+    """Audit r4 #5b, notes item 166: the stray A on the next BAG opened the battle bag; one B (its own back) closes it."""
+    f, a = mk(ball_turn(), start="throw", known=("over", "battle", "bag"), bag=True)
+    r = a.battle_turn({"advance": True})
+    assert (r["status"], r["reason"]) == ("done", "turn"), r
+    assert f.keys() == ["A", "A", "B"] and f.cur == "act" and not f.unexpected
+
+
+@pytest.mark.parametrize("after_b", [None, "t1"])
+def test_a_stray_bag_whose_b_does_not_reach_the_action_menu_is_a_desync(after_b):
+    f, a = mk(ball_turn(bag={"cb2": "bag", "on": {"B": after_b}}), start="throw", known=("over", "battle", "bag"), bag=True)
+    r = a.battle_turn({"advance": True})
+    assert (r["status"], r["reason"]) == ("failed", "menu_desync"), r
+    assert f.keys() == (["A", "A", "B", "B"] if after_b is None else ["A", "A", "B"])
+
+
+def test_a_field_bag_after_battle_text_gets_no_b():
+    f, a = mk(ball_turn(), start="throw", known=("over", "battle", "bag"), bag=True)
+    a.profile.layouts["FieldMenus"] = {"field_bag_callback": 0}     # the fake bag's callback: the field bag's
+    r = a.battle_turn({"advance": True})
+    assert (r["status"], r["reason"]) == ("interrupted", "unknown_screen") and f.keys() == ["A", "A"], r
+
+
 @pytest.mark.parametrize("node", [
     {"cb2": "party", "on": {}},                                          # forced or voluntary: cannot be told apart
     {"ctrl": "yesno", "text": "Use next POKéMON?", "on": {}},
