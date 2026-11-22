@@ -365,7 +365,7 @@ def two_center_sim(routes, **kw):
 
     def routes_fn(keys, s, limit=4):
         sim.route_calls.append(sorted(keys))
-        return routes
+        return [r for r in routes if r["map"] in keys][:limit]
 
     def travel(target, fight_trainers=False, confirm=True, detour_limit=1.5):
         sim.travels.append(target)
@@ -376,14 +376,17 @@ def two_center_sim(routes, **kw):
     return sim
 
 
-def test_heal_goes_to_the_nearest_center_whose_way_no_trainer_sees():
+def test_heal_offers_a_far_center_whose_way_no_trainer_sees_and_walks_nothing():
+    """Task 18 review: a default pick that is not the nearest Center is offered (choose_center), never walked."""
     sim = two_center_sim([{"map": "0.5", "steps": 12, "trainers_on_path": [RICK]},
                           {"map": "0.6", "steps": 30, "trainers_on_path": []}])
     r = sim.heal_at_center()
-    assert sim.route_calls == [["0.5", "0.6"]] and sim.travels == [[0, 6]]
-    assert r["reason"] == "healed"
+    assert sim.route_calls == [["0.5", "0.6"]] and sim.travels == [] and sim.walks == [] and r["steps"] == 0
+    assert (r["status"], r["reason"]) == ("interrupted", "choose_center") and "town=" in r["hint"]
     assert r["center"]["town"] == "Far Town" and r["center"]["steps"] == 30 and r["center"]["trainers_on_path"] == []
     assert "Town" in r["center"]["why"] and "Bug Catcher Rick" in r["center"]["why"]
+    assert [c["steps"] for c in r["centers"]] == [12, 30] and "scripted blocks" in r["steps_note"]
+    assert sim.heal_at_center(town="Far Town")["reason"] == "healed" and sim.travels == [[0, 6]]
 
 
 def test_heal_refuses_at_once_when_every_way_crosses_a_trainers_sight():
@@ -410,7 +413,8 @@ def test_heal_ranks_a_double_trainer_like_any_and_a_two_trainer_tile_last():
     assert sim.heal_at_center(fight_trainers=True)["reason"] == "healed" and sim.travels == [[0, 5]]
     sim = two_center_sim([{"map": "0.5", "steps": 12, "trainers_on_path": [RICK, rival], "two_trainers": True},
                           {"map": "0.6", "steps": 30, "trainers_on_path": [RICK, rival, twins]}])
-    assert sim.heal_at_center(fight_trainers=True)["reason"] == "healed" and sim.travels == [[0, 6]]
+    r = sim.heal_at_center(fight_trainers=True)       # the pick (0.6) is not the nearest: offered, not walked
+    assert r["reason"] == "choose_center" and r["center"]["map"] == "0.6" and sim.travels == []
 
 
 def test_heal_two_trainer_stop_resumes():
@@ -428,12 +432,14 @@ HOENN_ROUTES = [{"map": "0.5", "steps": 20, "trainers_on_path": [RICK]},
                 {"map": "0.6", "steps": 300, "trainers_on_path": []}]
 
 
-def test_heal_lists_every_center_and_keeps_todays_pick_without_a_town():
-    """audit r6 #8: the tool lists the Centers so the player picks; without town the pick stays no-trainer-first."""
+def test_heal_lists_every_center_and_offers_a_far_pick_without_a_town():
+    """audit r6 #8: the tool lists the Centers so the player picks; without town the pick stays no-trainer-first, and
+    a pick 300 steps away over a Center 20 steps away is offered, not walked (Task 18 review)."""
     sim = two_center_sim(HOENN_ROUTES)
     sim._nav = lambda: NS(places=HOENN)
     r = sim.heal_at_center()
-    assert r["reason"] == "healed" and sim.travels == [[0, 6]] and r["center"]["town"] == "Fallarbor Town"
+    assert r["reason"] == "choose_center" and sim.travels == [] and r["center"]["town"] == "Fallarbor Town"
+    assert "Lavaridge Town, 20 steps" in r["hint"] and "town=" in r["hint"]
     assert r["centers"] == [{"town": "Lavaridge Town", "map": "0.5", "steps": 20, "trainers_on_path": ["Bug Catcher Rick"]},
                             {"town": "Fallarbor Town", "map": "0.6", "steps": 300, "trainers_on_path": []}]
     assert "town=" in r["center"]["why"]
@@ -579,3 +585,36 @@ def test_heal_detour_stop_resumes_with_either_choice():
         "status": "interrupted", "reason": "trainer_ahead", "steps": 0, "detour": True}
     r = sim.heal_at_center()
     assert r["detour"] is True and "fight_trainers=True" in r["resume"] and "detour_limit=None" in r["resume"]
+
+
+def test_heal_town_takes_the_centers_map_id():
+    sim = two_center_sim(HOENN_ROUTES)
+    sim._nav = lambda: NS(places=HOENN)
+    r = sim.heal_at_center(town=" 0.6")
+    assert r["reason"] == "healed" and sim.travels == [[0, 6]]
+
+
+def test_heal_named_town_beyond_the_listed_routes_is_routed_on_its_own():
+    """The listing routes CENTERS_LISTED Centers; a named town outside them gets its own _routes call."""
+    places = [{"kind": "pokemon_center", "map": f"0.{i}", "town": f"Town {i}", "object": {"x": 3, "y": 2, "local_id": 1}}
+              for i in range(1, 8)]
+    routes = [{"map": f"0.{i}", "steps": 10 * i, "trainers_on_path": []} for i in range(1, 8)]
+    sim = two_center_sim(routes)
+    sim._nav = lambda: NS(places=places)
+    r = sim.heal_at_center(town="Town 7")
+    assert sim.route_calls == [[f"0.{i}" for i in range(1, 8)], ["0.7"]]
+    assert len(r["centers"]) == 6 and r["reason"] == "healed" and sim.travels == [[0, 7]]
+
+
+def test_heal_named_town_without_a_route_travels_to_its_center():
+    sim = two_center_sim([])
+    sim._nav = lambda: NS(places=HOENN)
+    r = sim.heal_at_center(town="Fallarbor Town")
+    assert r["reason"] == "healed" and sim.travels == [[0, 6]] and "centers" not in r
+
+
+def test_heal_detour_stop_on_the_walk_to_the_nurse_resumes():
+    sim = center_sim(key=CENTER, pos=(3, 5))
+    sim.walk_to = lambda x, y, **kw: {"status": "interrupted", "reason": "trainer_ahead", "steps": 0, "detour": True}
+    r = sim.heal_at_center()
+    assert r["detour"] is True and "detour_limit=None" in r["resume"]
