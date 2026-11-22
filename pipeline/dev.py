@@ -1,6 +1,6 @@
 """Development cheats for TEST runs only (`nuz dev ...`): give an item, set money, heal the party, rewrite a party
-member, set flags or badges, warp. Never inside a battle: no cheat may change a battle (D-182), and every one refuses
-there before any write.
+member or copy one into an empty slot, set flags or badges, warp. Never inside a battle: no cheat may change a battle
+(D-182), and every one refuses there before any write.
 
 CLI only, never an MCP tool, and never in a real run: every command refuses unless the active run (the one in
 .nuz/session.json) has story ``pipeline-tests`` and status ``active`` in its run.json. Values are written through
@@ -293,6 +293,74 @@ def set_party_mon(client, profile, tables, slot: int, *, level: int | None = Non
     bad = {k: (out["after"][k], v) for k, v in want.items() if out["after"][k] != v}
     if bad:
         raise DevError(f"verification failed (read, wanted): {bad}", out)
+    return out
+
+
+def add_party_mon(client, profile, tables, from_slot: int, *, personality: int | None = None) -> dict:
+    """Copy party member ``from_slot`` (0-based) into the first empty party slot outside a battle: same species, level,
+    moves and OT; a new personality (random with the same nature, or ``personality``; never one already in the party
+    or the PC), the substructs re-encrypted in its order and key, the checksum rewritten, the nickname set to the
+    species name; then gPlayerPartyCount is raised by one and the copy decoded back to verify."""
+    import random
+    from pipeline.rom.charmap import encode_text
+    from pipeline.state.pokemon import NICKNAME_MAX, PARTY_MON_SIZE, SUBSTRUCT_ORDER, Mon, decode_party_mon
+    from pipeline.state.storage import read_storage
+    s = profile.symbols
+    if "gPlayerParty" not in s or "gPlayerPartyCount" not in s:
+        raise DevError("the party is not discovered (nuz discover)")
+    _outside_battle(client, profile)
+    n = client.read(s["gPlayerPartyCount"].addr, 1)[0]
+    if n >= 6:
+        raise DevError("the party is already full")
+    if not 0 <= from_slot < n:
+        raise DevError(f"party slot is 0..{n - 1}")
+    base = s["gPlayerParty"].addr
+    party = [client.read(base + i * PARTY_STRIDE, PARTY_MON_SIZE) for i in range(n)]
+    raw = bytearray(party[from_slot])
+    mon = decode_party_mon(bytes(raw), profile.layout)
+    if not isinstance(mon, Mon):
+        raise DevError(f"party slot {from_slot} is empty or fails its checksum")
+    used = {struct.unpack_from("<I", r)[0] for r in party}
+    boxes = read_storage(client, profile, None)["boxes"]
+    if isinstance(boxes, list):        # an undiscovered PC cannot be checked; a random 32-bit value will not collide
+        used |= {b["mon"].personality for box in boxes for b in box["mons"] if isinstance(b["mon"], Mon)}
+    if personality is None:
+        p = mon.personality
+        while p in used or p % 25 != mon.personality % 25:     # same nature: the copied stats stay right
+            p = random.getrandbits(32)
+    elif not 0 <= personality <= 0xFFFFFFFF or personality in used:
+        raise DevError(f"personality {personality:#x} is not a u32 or is already in the party or the PC")
+    else:
+        p = personality
+    try:
+        name = encode_text(tables.species(mon.species).name)[:-1][:NICKNAME_MAX[profile.layout]]
+    except ValueError as e:
+        raise DevError(f"the species name cannot be a nickname: {e}")
+
+    old = struct.unpack("<12I", raw[32:80])
+    data = struct.pack("<12I", *[w ^ mon.personality ^ mon.ot_id for w in old])
+    subs = {c: data[12 * i:12 * i + 12] for i, c in enumerate(SUBSTRUCT_ORDER[mon.personality % 24])}
+    order = SUBSTRUCT_ORDER[p % 24]
+    data = bytearray(b"".join(subs[c] for c in order))
+    if profile.layout == "expansion":   # 1.9.3 nickname11 (G+4 bits 21-28) and nickname12 (G+0xA bits 6-13)
+        g = 12 * order.index("G")
+        n11, n12 = (name[10], name[11] if len(name) > 11 else 0xFF) if len(name) > 10 else (0, 0)
+        struct.pack_into("<I", data, g + 4, struct.unpack_from("<I", data, g + 4)[0] & ~(0xFF << 21) | n11 << 21)
+        struct.pack_into("<H", data, g + 10, struct.unpack_from("<H", data, g + 10)[0] & ~(0xFF << 6) | n12 << 6)
+    struct.pack_into("<I", raw, 0, p)
+    raw[8:18] = name[:10].ljust(10, b"\xff")
+    struct.pack_into("<H", raw, 0x1C, sum(struct.unpack("<24H", data)) & 0xFFFF)
+    raw[32:80] = struct.pack("<12I", *[w ^ p ^ mon.ot_id for w in struct.unpack("<12I", data)])
+    a = base + n * PARTY_STRIDE
+    client.write(a, bytes(raw))
+    client.write(s["gPlayerPartyCount"].addr, bytes([n + 1]))
+    got = decode_party_mon(client.read(a, PARTY_MON_SIZE), profile.layout)
+    out = {"slot": n, "copy_of": from_slot, "personality": p,
+           "note": "a test-run copy: the rules engine may log it as a gift; checks ignore that"}
+    if not isinstance(got, Mon) or (got.species, got.level, got.personality) != (mon.species, mon.level, p) \
+            or client.read(s["gPlayerPartyCount"].addr, 1)[0] != n + 1:
+        raise DevError(f"verification failed: slot {n} reads {got}", out)
+    out["after"] = {"species": tables.species(got.species).name, "nickname": got.nickname, **_mon_view(got, tables)}
     return out
 
 

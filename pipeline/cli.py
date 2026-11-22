@@ -114,7 +114,7 @@ def cmd_dev(args: argparse.Namespace) -> int:
     if not rom_dir(args.rom_id).is_dir():     # a forgotten rom id shifts the arguments: say that, not "wrong run"
         usage = " ".join(["<rom-id>", {"give-item": "<item> <qty>", "set-money": "<amount>",
                                      "set-party-mon": "<party-slot> [--level ...]", "set-flag": "<flag> <on|off>",
-                                     "set-badges": "<count>", "warp": "<map-group> <map-num> <x> <y>"
+                                     "set-badges": "<count>", "add-party-mon": "<party-slot>", "warp": "<map-group> <map-num> <x> <y>"
                                      }.get(args.dev_cmd, "")]).strip()
         print(f"refused: unknown ROM id {args.rom_id!r} (usage: nuz dev {args.dev_cmd} {usage})")
         return 1
@@ -130,6 +130,9 @@ def cmd_dev(args: argparse.Namespace) -> int:
                 out = dev.set_party_mon(c, prof, dev.load_tables(args.rom_id, prof), args.slot, level=args.level,
                                         exp=args.exp, exp_to_next=args.exp_to_next, hp=args.hp, status=args.status,
                                         moves=args.move, held_item=args.item, species=dev.load_species(args.rom_id))
+            elif args.dev_cmd == "add-party-mon":
+                out = dev.add_party_mon(c, prof, dev.load_tables(args.rom_id, prof), args.from_slot,
+                                        personality=args.personality)
             elif args.dev_cmd == "set-flag":
                 out = dev.set_flag(c, prof, args.flag, args.on == "on")
             elif args.dev_cmd == "set-badges":
@@ -147,7 +150,8 @@ def cmd_dev(args: argparse.Namespace) -> int:
             dev.log_cheat(run, args.dev_cmd, {
                 **{k: v for k, v in vars(args).items() if k in ("item", "qty", "amount", "slot", "move", "level", "exp",
                                                               "exp_to_next", "hp", "status", "flag", "on", "count",
-                                                              "map_group", "map_num", "x", "y")},
+                                                              "map_group", "map_num", "x", "y", "from_slot",
+                                                              "personality")},
                 "verified": False, "error": f"{type(e).__name__}: {e}", "maybe_written": True})
             print(f"failed: {type(e).__name__}: {e}")
             return 1
@@ -330,7 +334,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true", help="machine-readable output")
     p.set_defaults(func=cmd_check_log)
 
-    p = sub.add_parser("dev", help="test-run cheats (only in an active `pipeline-tests` run): give-item, set-money, heal-party, set-party-mon, set-flag, set-badges, warp; never inside a battle")
+    p = sub.add_parser("dev", help="test-run cheats (only in an active `pipeline-tests` run): give-item, set-money, heal-party, set-party-mon, add-party-mon, set-flag, set-badges, warp; never inside a battle")
     dsub = p.add_subparsers(dest="dev_cmd", required=True)
     q = dsub.add_parser("give-item", help="add an item to the bag")
     q.add_argument("rom_id")
@@ -352,6 +356,11 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--status", help="none, slp, psn, brn, frz, par, tox or frb")
     q.add_argument("--move", action="append", help="a move name or id, repeat for up to 4 (replaces all moves, full PP)")
     q.add_argument("--item", help="held item name or id, or none")
+    q = dsub.add_parser("add-party-mon", help="outside a battle, copy a party member into the first empty party slot "
+                        "(new personality, nickname = species name)")
+    q.add_argument("rom_id")
+    q.add_argument("from_slot", type=int, help="party slot 0..5 to copy")
+    q.add_argument("--personality", type=lambda v: int(v, 0), help="the copy's personality (0x.. for hex); default random")
     q = dsub.add_parser("set-flag", help="set or clear one event flag")
     q.add_argument("rom_id")
     q.add_argument("flag", type=lambda v: int(v, 0), help="flag number (0x.. for hex)")

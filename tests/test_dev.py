@@ -314,6 +314,10 @@ class PartyTables(Tables):
         from types import SimpleNamespace
         return SimpleNamespace(id=i, name=self.ITEMS.get(i, ""))
 
+    def species(self, i):
+        from types import SimpleNamespace
+        return SimpleNamespace(id=i, name={280: "Ralts"}[i])
+
 
 def party_client(layout="expansion", in_battle=False):
     c = battle_client(in_battle)
@@ -516,3 +520,63 @@ def test_new_cheats_refuse_on_a_real_run(session, monkeypatch, name, argv, make_
     d = session("main-story", "active")
     c, code = _cmd(monkeypatch, name, argv, make_client, make_profile)
     assert code == 1 and c.writes == [] and not (d / "events.jsonl").exists()
+
+
+# --- add-party-mon: a copy of a member in the first empty slot, new personality, checksum the reader accepts ---
+def one_member_client(layout="expansion", in_battle=False):
+    c = party_client(layout, in_battle)
+    c.put(COUNT, bytes([1]))
+    c.writes = []
+    return c
+
+
+@pytest.mark.parametrize("layout", ["expansion", "vanilla"])
+def test_add_party_mon_copies_a_member_into_the_next_slot(layout):
+    from pipeline.state.pokemon import decode_party_mon
+    c, p = one_member_client(layout), party_profile(layout)
+    old = decode_party_mon(c.read(PARTY, 100), layout)
+    r = dev.add_party_mon(c, p, PartyTables(), 0)
+    m = decode_party_mon(c.read(PARTY + 100, 100), layout)
+    assert c.read(COUNT, 1) == bytes([2]) and r["slot"] == 1 and r["copy_of"] == 0
+    assert (m.species, m.level, m.moves, m.ot_id, m.ivs, m.nature) == (old.species, old.level, old.moves, old.ot_id,
+                                                                        old.ivs, old.nature)
+    assert m.personality == r["personality"] != old.personality and m.nickname == "Ralts"
+    assert r["after"]["level"] == 5 and "gift" in r["note"]
+    assert decode_party_mon(c.read(PARTY, 100), layout) == old                # the source is untouched
+
+
+def test_add_party_mon_takes_a_given_personality_but_never_one_in_the_party():
+    c, p = one_member_client(), party_profile()
+    assert dev.add_party_mon(c, p, PartyTables(), 0, personality=0x1234_5678)["personality"] == 0x1234_5678
+    c = one_member_client()
+    with pytest.raises(dev.DevError, match="personality"):
+        dev.add_party_mon(c, p, PartyTables(), 0, personality=0x0BADF00D)
+    assert c.writes == []
+
+
+def test_add_party_mon_refuses_with_nothing_written():
+    def full():
+        c = one_member_client()
+        c.put(COUNT, bytes([6]))
+        c.writes = []
+        return c
+    for c, slot, msg in ((full(), 0, "full"), (one_member_client(), 1, "party slot"),
+                         (one_member_client(in_battle=True), 0, "outside a battle")):
+        with pytest.raises(dev.DevError, match=msg):
+            dev.add_party_mon(c, party_profile(), PartyTables(), slot)
+        assert c.writes == []
+    p = party_profile()
+    del p.symbols["gPlayerPartyCount"]
+    with pytest.raises(dev.DevError, match="not discovered"):
+        dev.add_party_mon(one_member_client(), p, PartyTables(), 0)
+
+
+def test_add_party_mon_through_nuz_dev_only_on_a_test_run(session, monkeypatch):
+    d = session("main-story", "active")
+    c, code = _cmd(monkeypatch, "add-party-mon", ["0"], one_member_client, party_profile)
+    assert code == 1 and c.writes == [] and not (d / "events.jsonl").exists()
+    d = session("pipeline-tests", "active")
+    c, code = _cmd(monkeypatch, "add-party-mon", ["0"], one_member_client, party_profile)
+    assert code == 0 and c.read(COUNT, 1) == bytes([2])
+    ev = json.loads((d / "events.jsonl").read_text().splitlines()[-1])
+    assert ev["type"] == "cheat" and ev["data"]["what"] == "add-party-mon" and ev["data"]["slot"] == 1
