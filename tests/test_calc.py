@@ -249,3 +249,16 @@ def test_confusion_self_hit_is_typeless_so_a_ghost_takes_it(svc):
     from pipeline.battle.preview import _CONFUSION_HIT
     gengar = {"species": "Gengar", "level": 50, "nature": "Hardy"}
     assert svc.calc(gengar, gengar, _CONFUSION_HIT)["max"] > 0
+
+
+def test_confusion_self_hit_skips_our_own_defensive_ability_and_item(svc):
+    from types import SimpleNamespace as NS
+    from pipeline.battle.mechanics import rules_for
+    from pipeline.battle.preview import confusion_self_hit
+    r9 = rules_for({"gen": 9})
+    shedinja = {"species": "Shedinja", "level": 50, "nature": "Hardy", "ability": "Wonder Guard"}
+    assert confusion_self_hit(shedinja, NS(max_hp=1), svc, r9)["maxPct"] > 0
+    mon = {"species": "Dusclops", "level": 50, "nature": "Hardy", "ability": "Frisk"}
+    plain = confusion_self_hit(mon, NS(max_hp=100), svc, r9)
+    for guard in ({"ability": "Fluffy"}, {"ability": "Fur Coat"}, {"item": "Eviolite"}):
+        assert confusion_self_hit({**mon, **guard}, NS(max_hp=100), svc, r9) == plain
