@@ -781,3 +781,40 @@ Lavaridge. Party of four: Dune 28, Squall 27, Bollard 27, Sandpiper 23; eight wa
      damage after Sunny Day should also be checked against the rows.
 247. `[rough]` `bury` does not warn that the dead Pokémon holds an item; `take_item` refuses on the dead, so
      Driftwood's Potion was buried with him.
+
+## Run tides-04, stretch 17 (Opus player, about 260 tool calls), 2026-11-22
+Rebuild stretch, no deaths. Party back to six: Breakwater withdrawn (evolved to Sudowoodo at 17), **Buoy** (Baltoy,
+Route 111 desert) caught; **Undertow** (Trapinch, Mirage Tower) caught and boxed. Exp. Share on. Dune learned Rock
+Smash (HM06), Bollard Bulk Up (TM08). Travelled Lavaridge, Route 113, Meteor Falls, Route 115, Rustboro side to
+**Petalburg**; healed and saved in its Center. Norman studied, not challenged. Party: Dune 30, Squall 28, Bollard 28,
+Sandpiper 24, Buoy 23, Breakwater 20 (cap 31). About ¥13,800.
+
+248. `[bug]` 127 family: in Meteor Falls `travel_to` Petalburg "reached" the Route 115 exit (6,39) 50 legs in a row,
+     twice, while each leg walked out through the entrance door (27,18) onto Route 114. `walk_to` from the arrival
+     tile (27,17) also stepped onto the door. Worked: press Left by hand off the arrival tile, then `walk_to`.
+249. `[bug, cause of 209/221]` Route 113 eastbound: a beaten, sleeping trainer stands on the only eastbound tile
+     (7,6). The graph treats the route as open, so `travel_to` Verdanturf and `walk_to` east ran 50 legs between
+     Fallarbor and Route 113, each "reached" or "map_changed", and walked WEST into Fallarbor instead of `unreachable`.
+250. `[bug]` `travel_to` Mirage Tower: failed/no_obstacle_found at (19,102), twice; the breakable rock was at (19,100)
+     (`interact` up from (19,101) smashed it).
+251. `[bug]` 154/234 again: `grind` at Mirage Tower stopped "low_hp: Dune is in danger (one foe hit can KO it)" at
+     94/99 and 99/99 (Magnitude's unknown power), and ended the session instead of going on. It also reported
+     `battles: 0` after a won battle that ended on a move-learn prompt. Desert: `no_encounter_tiles` (125).
+252. `[bug]` 198/241 again, with a likely cause: `party_order` menu_desync on every pair once Dune knew Rock Smash
+     (a field move adds a submenu entry; ids seen [0,35,1,2,8,32,7]). The party could not be reordered at all.
+253. `[bug]` `battle_preview` turn 1 in the desert sandstorm: `weather: null`, speeds without Sand Rush, though the
+     text said the sandstorm raged. Right from turn 2.
+254. `[gap]` Semi-invulnerable foe (Dig): our moves kept normal hit chance and OHKO text; the move missed.
+255. `[check]` Catch odds: Great Ball 1.0 at 34/58 HP (Baltoy) and 36/55 (Trapinch). Both caught, but check the formula.
+256. `[bug]` 115 again: evolution packet null ("no party Pokémon named 'Breakwater grew to LV. 17! What?
+     Breakwater'"); the next learn prompt: "mon None / move 'Slam' not resolved".
+257. `[bug]` `move_learned` event slot field wrong: HM06 replaced Dune's slot 0, event said 1; TM08 replaced
+     Bollard's slot 2, event said 4. The before/after `moves` arrays were right.
+258. `[bug]` 113 again (`nickname` menu_desync after a full-party catch; name taken).
+259. `[bug]` Match Calls again: `travel_to` stops with "dialogue", empty text, `prompt_open: true`; each call cost
+     about 5 single A presses with a `look` before each (about 20 calls in the stretch).
+260. `[bug]` A trainer's closing line came back as a `yes_no` choice_prompt though it was plain text.
+261. `[note]` The `two_trainers` stop on Route 115 worked; `interact` on each trainer gave two single battles.
+262. `[check]` `buy("Full Heal")` at the Mauville Mart: not_sold_here (may be right for this shop).
+263. `[cost]` Every `battle_turn` repeats the full `switch_ins` for all five bench members, about 8 to 10k tokens a
+     turn; hand-played wild battles are very dear in context.
