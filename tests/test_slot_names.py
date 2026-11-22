@@ -109,7 +109,6 @@ FIELD = [
     ("bench", lambda: mcp_server.bench("Buoybell", 0), lambda: mcp_server.bench(4, 0), lambda a: a[:2] == (5, 1)),
     ("choose_party", lambda: mcp_server.choose_party(["Buoybell", 0]), lambda: mcp_server.choose_party([4, 0]),
      lambda a: a[0] == [5, 1]),
-    ("grind", lambda: mcp_server.grind(slots=["Buoybell"]), lambda: mcp_server.grind(slots=[4]), lambda a: a[2] == [5]),
     ("pc_withdraw", lambda: mcp_server.pc_withdraw(0, "Cowrie"), lambda: mcp_server.pc_withdraw(0, 2),
      lambda a: a == (1, 3)),
     ("unbench", lambda: mcp_server.unbench("Box 1", "cowrie"), lambda: mcp_server.unbench("Box 1", 2),
@@ -143,7 +142,6 @@ PARTY_CALLS = [
     ("take_item", lambda i: mcp_server.take_item(i)), ("party_order", lambda i: mcp_server.party_order(0, i)),
     ("pc_deposit", lambda i: mcp_server.pc_deposit(i, 0)), ("bury", lambda i: mcp_server.bury(i)),
     ("bench", lambda i: mcp_server.bench(i)), ("choose_party", lambda i: mcp_server.choose_party([i])),
-    ("grind", lambda i: mcp_server.grind(slots=[i])),
 ]
 
 
@@ -201,16 +199,11 @@ def test_results_show_indices_from_0_and_the_log_keeps_its_meaning(monkeypatch):
         PC["boxes"][1]["mons"].pop()
 
 
-def test_party_order_from_to_and_grind_members_are_shown_from_0(monkeypatch):
+def test_party_order_from_to_are_shown_from_0(monkeypatch):
     _field(monkeypatch, "party_order", {"status": "done", "reordered": True, "from": 1, "to": 5,
                                         "goal": {"type": "party_order", "slot_a": 1, "slot_b": 5}})
     r = mcp_server.party_order(0, 4)
     assert (r["from"], r["to"], r["goal"]["slot_a"], r["goal"]["slot_b"]) == (0, 4, 0, 4)
-    _field(monkeypatch, "grind", {"status": "done", "members": [{"slot": 5, "name": "Buoybell"}],
-                                  "goal": {"type": "grind", "slots": [5]},
-                                  "item_events": [{"type": "item_used", "slot": 5}]})
-    g = mcp_server.grind(slots=[4])
-    assert g["members"][0]["slot"] == 4 and g["goal"]["slots"] == [4] and g["item_events"][0]["slot"] == 4
 
 
 def test_team_and_pc_numbers_round_trip_into_the_tools(monkeypatch):
@@ -242,7 +235,7 @@ def test_docstrings_say_indices_count_from_0_and_recommend_the_nickname():
         doc = getattr(mcp_server, t).__doc__
         assert "counted from 0" in doc or "counts from 0" in doc, t
         assert "from 1" not in doc and "1-6" not in doc and "1-30" not in doc and "1-based" not in doc, t
-        if t not in ("learn_move", "choose", "team", "pc"):
+        if t not in ("learn_move", "choose", "team", "pc", "grind"):      # grind takes a move slot, no party slot
             assert "nickname" in doc, t
     assert "counts from 0" in mcp_server.battle_turn.__doc__[:900]
 
