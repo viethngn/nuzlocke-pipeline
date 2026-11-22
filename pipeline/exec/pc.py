@@ -583,21 +583,32 @@ class PcMixin:
         return self._pc_run(goal, s, body)
 
     # -- bury / bench / unbench ------------------------------------------------------------------
-    def bury(self, slot: int, graveyard="last") -> dict:
-        """Deposit the dead party Pokémon in ``slot`` into the graveyard box."""
+    def bury(self, slot: int, graveyard="last", keep_item: bool = False) -> dict:
+        """Deposit the dead party Pokémon in ``slot`` into the graveyard box. One holding an item is refused
+        (holds_item, nothing pressed) unless ``keep_item``: no tool reaches an item in the graveyard box."""
+        goal = {"type": "bury", "slot": slot}
         s = self._state()
         try:
             st = self._read_pc()
             g = self._graveyard(st, graveyard)
         except Exception as e:  # noqa: BLE001
-            return goal_result("failed", {"type": "bury", "slot": slot}, "not_discovered", 0, s, f"the PC cannot be read: {e}")
+            return goal_result("failed", goal, "not_discovered", 0, s, f"the PC cannot be read: {e}")
+        mon = s.party[slot - 1] if isinstance(slot, int) and not isinstance(slot, bool) and 1 <= slot <= len(s.party) else None
+        held = getattr(mon, "held_item", 0)
+        item = ((self._item_table().get(held) or {}).get("name") or f"item {held}") if held else None
+        # a last_pokemon refusal comes from pc_deposit, which presses nothing either; it still names the item below
+        if item and not keep_item and self._others_alive(s.party, slot):
+            out = goal_result("failed", goal, "holds_item", 0, s,
+                              f"{mon.nickname} holds {item}: take_item first, or bury(..., keep_item=True) to bury it "
+                              "with the item (it is then out of reach in the graveyard box)")
+            out["held_item"] = item
+            return out
         out = self.pc_deposit(slot, g + 1, why="bury")
-        out["goal"] = {"type": "bury", "slot": slot}
-        mon = s.party[slot - 1] if isinstance(slot, int) and 1 <= slot <= len(s.party) else None
-        if held := getattr(mon, "held_item", 0):
-            out["held_item"] = (self._item_table().get(held) or {}).get("name") or f"item {held}"
-            note = (f"{mon.nickname} holds {out['held_item']}: it goes to the graveyard box with it unless you "
-                    "take_item first")
+        out["goal"] = goal
+        if item:
+            out["held_item"] = item
+            note = (f"{mon.nickname} held {item}: the item went to the graveyard box with it" if out.get("status") == "done"
+                    else f"{mon.nickname} holds {item}: take_item before you bury it, or bury with keep_item=True")
             out["hint"] = f"{note}; {out['hint']}" if out.get("hint") else note
         return out
 
