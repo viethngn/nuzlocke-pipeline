@@ -1052,13 +1052,32 @@ def test_airborne_flags_double_or_reach_by_their_bit():
     assert not any("Gusty" in n or "Skyhit" in n for n in p.get("notes", []))
 
 
-def test_our_moves_that_reach_a_hidden_foe_hit_it_for_double_magnitude_too():
+def test_our_moves_that_reach_a_hidden_foe_double_only_when_we_move_first_magnitude_too():
+    """We move first: x2 (the foe is still hidden). Second: it has surfaced, normal numbers. A tie: normal numbers
+    plus the x2 range, so a possible KO on a catch target stays visible."""
     plain = battle_preview(state(bmon(1, moves=(QUAKE, MAGNITUDE), spe=200), bmon(3, moves=(DIG,), ability="")),
                            T, FakeCalc())["mine"]
-    mine = battle_preview(_hidden("foe", me_moves=(QUAKE, MAGNITUDE), spe=200), T, FakeCalc())["mine"]
-    for r, base in zip(mine, plain):
-        assert r["hit"] == 1.0 and "misses" not in r and "hidden_x2" in r
-        assert (r["minPct"], r["maxPct"]) == (round(base["minPct"] * 2, 1), round(base["maxPct"] * 2, 1))
+    for spe in (200, 50, 60):
+        mine = battle_preview(_hidden("foe", me_moves=(QUAKE, MAGNITUDE), spe=spe), T, FakeCalc())["mine"]
+        for r, base in zip(mine, plain):
+            assert r["hit"] == 1.0 and "misses" not in r
+            x2 = [round(base["minPct"] * 2, 1), round(base["maxPct"] * 2, 1)]
+            if spe == 200:
+                assert [r["minPct"], r["maxPct"]] == x2 and "hidden_x2" in r and "x2_if_you_move_first" not in r
+                assert r["expected_pct"] > base["expected_pct"]
+            else:
+                assert (r["minPct"], r["maxPct"]) == (base["minPct"], base["maxPct"]) and "hidden_x2" not in r
+                assert r.get("x2_if_you_move_first") == (x2 if spe == 60 else None)
+
+
+def test_our_recoil_follows_the_doubled_hit():
+    plain = battle_preview(state(bmon(1, moves=(QUAKE,), spe=200), bmon(3, moves=(DIG,), ability="")), T,
+                           type("Recoil", (FakeCalc,), {"calc": lambda self, a, d, m, f=None: {
+                               **FakeCalc.calc(self, a, d, m, f), "recoil": [4, 4]}})())["mine"][0]
+    r = battle_preview(_hidden("foe", me_moves=(QUAKE,), spe=200), T,
+                       type("Recoil", (FakeCalc,), {"calc": lambda self, a, d, m, f=None: {
+                           **FakeCalc.calc(self, a, d, m, f), "recoil": [4, 4]}})())["mine"][0]
+    assert plain["self_damage_pct"] == 10.0 and r["self_damage_pct"] == 20.0 and "_recoil" not in r
 
 
 # -- 0 PP (audit 3-preview #13) ----------------------------------------------------------------------------------
@@ -1255,3 +1274,35 @@ def test_suppressed_weather_landing_order_is_the_worse_one():
     st.conditions = c
     land = [w for w in battle_preview(st, T, FakeCalc(), rules=R9)["warnings"] if "lands this turn" in w]
     assert land and "(it goes first)" in land[0]
+
+
+def test_struggle_is_typeless_through_the_real_calc():
+    """Struggle hits a Ghost and is not resisted by Rock: the row must not take the ROM's Normal type, even when the
+    calc does not know the move by its ROM name."""
+    import shutil
+    from pipeline.calc.service import CALC_DIR
+    if shutil.which("node") is None or not (CALC_DIR / "node_modules").is_dir():
+        pytest.skip("node/calc not installed")
+    renamed = 67
+    MOVES.setdefault(renamed, Move(renamed, "Last Resortz", NORMAL, PHYS, 50, 0, 1, effect_name="EFFECT_RECOIL_HP_25"))
+
+    class WithStruggle(FakeTables):
+        def move_id(self, name): return renamed if name.lower() == "struggle" else None
+    svc = CalcService()
+    try:
+        got = {t: battle_preview(state(bmon(1, types=[t]), _pp(bmon(3, moves=(6,), ability=""), 0)), WithStruggle(),
+                                 svc)["theirs"][-1] for t in ("Ghost", "Rock", "Psychic")}
+    finally:
+        svc.close()
+    assert all(r["struggle"] for r in got.values())
+    assert got["Ghost"]["maxPct"] > 0 and "no_effect" not in got["Ghost"]
+    assert got["Rock"]["maxPct"] == got["Psychic"]["maxPct"] == got["Ghost"]["maxPct"]
+
+
+def test_the_note_names_struggle_when_our_hidden_pokemon_faces_it():
+    class WithStruggle(FakeTables):
+        def move_id(self, name): return STRUGGLE if name.lower() == "struggle" else None
+    st = _hidden("you", me_moves=(17,), foe_moves=(6, 1))
+    _pp(st.foe, 0, 0)
+    p = battle_preview(st, WithStruggle(), FakeCalc())
+    assert any("Struggle" in n for n in p["notes"])
