@@ -660,8 +660,10 @@ class Recorder:
         try:
             ev = next(e for e in reversed(self.log.tail(50)) if e["id"] == eid)
             key = f"{self.run.run_id}/{eid} [{topic}]" + (f" {ask.TEST_TAG}" if test else "")
-            out = {"wiki": ask.append_wiki_line(self, ev, ask._one_line(text), key)}
-            return out | {"wiki_tagged": "test run"} if test else out
+            page, wrote = ask.append_wiki_line(self, ev, ask._one_line(text), key)
+            if not wrote:
+                return {"wiki": page, "wiki_skipped": "same note on the page"}
+            return {"wiki": page} | ({"wiki_tagged": "test run"} if test else {})
         except Exception as e:  # noqa: BLE001
             return {"wiki_error": f"{type(e).__name__}: {e}"}
 

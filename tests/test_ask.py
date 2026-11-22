@@ -100,6 +100,8 @@ def test_rom_note_goes_to_the_area_page_once(tmp_path, monkeypatch):
     assert a["wiki"] == b["wiki"] == "wiki/wiki/areas/route-119.md" and body.startswith("# Route 119\n")
     assert f" run-001/{a['event_id']} [winona-plan]: Winona: stop Dragon Dance first\n" in body
     assert body.count("[winona-plan]") == 1 and "wiki_tagged" not in a and "(test run)" not in body
+    assert b["wiki_skipped"] == "same note on the page" and "wiki_skipped" not in a
+    assert (tmp_path / "roms" / "rom" / "wiki" / "wiki.lock").exists()
 
 
 def test_rom_note_in_a_building_goes_to_the_town_page(tmp_path, monkeypatch):
@@ -160,3 +162,12 @@ def test_wiki_dedupe_matches_the_whole_text_after_the_key(tmp_path, monkeypatch)
     rec.narrate("x [t]: y", kind="note", topic="u", rom=True)
     out = rec.narrate("y", kind="note", topic="t", rom=True)
     assert f" run-001/{out['event_id']} [t]: y\n" in (tmp_path / "roms" / "rom" / out["wiki"]).read_text()
+
+
+def test_real_run_note_is_written_beside_the_same_test_run_line(tmp_path, monkeypatch):
+    rec, d = _note_rec(tmp_path, monkeypatch, (0, 34))
+    page = tmp_path / "roms" / "rom" / "wiki" / "wiki" / "areas" / "route-119.md"
+    page.parent.mkdir(parents=True)
+    page.write_text("# Route 119\n\n- 2026-01-01 other-run/e000001 [t] (test run): a note\n")
+    out = rec.narrate("a note", kind="note", topic="t", rom=True)
+    assert "wiki_skipped" not in out and f" run-001/{out['event_id']} [t]: a note\n" in page.read_text()
