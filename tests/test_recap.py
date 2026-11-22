@@ -1,0 +1,153 @@
+"""recap: the run so far read back from events.jsonl, the ledger and state.json (synthetic logs only)."""
+import json
+
+import pytest
+
+from pipeline.nuzlocke.ledger import RunLedger
+from pipeline.nuzlocke.lookups import Extracted
+from pipeline.run.events import EventLog
+from pipeline.run.recap import recap
+
+
+@pytest.fixture
+def ex(tmp_path):
+    d = tmp_path / "extracted"
+    d.mkdir()
+    areas = [{"id": f"route-{i}", "name": f"Route {i}", "maps": [f"0.{i}"]} for i in range(100, 150)]
+    (d / "areas.json").write_text(json.dumps({"areas": areas}))
+    (d / "species.json").write_text(json.dumps({"1": {"name": "Wingull", "family": 1},
+                                                "2": {"name": "Heracross", "family": 2}}))
+    (d / "bosses.json").write_text(json.dumps({
+        "segments": [{"id": "badge-1", "kind": "badge", "cap": 15, "boss": "roxanne-1"},
+                     {"id": "badge-2", "kind": "badge", "cap": 20, "boss": "brawly-2"}],
+        "bosses": [{"id": "roxanne-1", "name": "Roxanne", "trainer": 1},
+                   {"id": "brawly-2", "name": "Brawly", "trainer": 2}]}))
+    return Extracted(d)
+
+
+def write(run_dir, events, state=True):
+    log = EventLog(run_dir / "events.jsonl").open()
+    for t, data, kw in events:
+        log.append(t, data, **kw)
+    if state:
+        (run_dir / "state.json").write_text(json.dumps({
+            "mode": "overworld", "map": [0, 104], "area": "route-104", "area_name": "Route 104", "pos": [3, 4],
+            "party": [{"species": 1, "species_name": "Wingull", "nickname": "Gale", "level": 12, "hp": 30,
+                       "max_hp": 34}],
+            "pc": {"current_box": 0, "counts": {"BOX1": 2, "BOX2": 0, "BOX14": 1},
+                   "graveyard": {"box": 14, "name": "BOX14", "count": 1}}}))
+    return RunLedger.from_events(EventLog(run_dir / "events.jsonl").since(None))
+
+
+def note(topic, text):
+    return ("narration", {"text": text, "kind": "note", "topic": topic}, {"source": "claude"})
+
+
+def story(text):
+    return ("narration", {"text": text}, {"source": "claude"})
+
+
+def death(name, cause, map_name="Dewford Town: Gym"):
+    return ("death", {"personality": hash(name) & 0xFFFF, "species": 1, "nickname": name, "level": 17,
+                      "cause": cause}, {"source": "rules", "map": [3, 3], "map_name": map_name})
+
+
+HERA = {"battle": "trainer", "trainer": None, "attacker": {"species": "Heracross", "name": "Foe Heracross"},
+        "move": "Knock Off"}
+
+
+def test_newest_note_per_topic_answered_questions_and_the_death_line(tmp_path, ex):
+    run = tmp_path / "run"
+    led = write(run, [
+        note("winona-plan", "lead with Gale"),
+        ("user_help", {"qid": "q001", "question": "which ladder?", "kind": "puzzle"}, {"source": "claude"}),
+        ("user_help", {"qid": "q002", "question": "is a gift a catch?", "kind": "rules"}, {"source": "claude"}),
+        ("user_answer", {"qid": "q001", "answer": "the left one"}, {"source": "user"}),
+        note("shops", "Lilycove sells Ultra Balls"),
+        note("winona-plan", "lead with Gale, then Bollard"),
+        death("Harpoon", HERA),
+        ("encounter", {"area_key": "route-101", "uses_area": True, "family": 1}, {"source": "rules"}),
+        ("encounter", {"area_key": "route-102:old_rod", "uses_area": True, "family": 2}, {"source": "rules"}),
+        ("encounter", {"area_key": "map:9.9", "uses_area": True, "family": 2}, {"source": "rules"}),
+        ("catch", {"species": 1, "family": 1, "personality": 7, "nickname": "Gale"}, {"source": "rules"}),
+        ("badge", {"badge": 1}, {"source": "tracker"}),
+        ("battle_start", {"kind": "trainer", "trainer": "LEADER BRAWLY"}, {}),
+        ("battle_end", {"outcome": "won"}, {}),
+        ("battle_start", {"kind": "trainer"}, {}),
+        ("battle_end", {"outcome": "won"}, {}),
+    ])
+    out = recap(run, ex, led)
+    assert out["notes"] == [{"topic": "winona-plan", "text": "lead with Gale, then Bollard"},
+                            {"topic": "shops", "text": "Lilycove sells Ultra Balls"}]
+    assert out["open_questions"] == [{"qid": "q002", "kind": "rules", "question": "is a gift a catch?"}]
+    assert out["dead"] == ["Harpoon (Wingull Lv 17): Heracross's Knock Off, trainer at Dewford Town: Gym"]
+    assert out["as_of"] == "e000016" and out["badges"] == 1 and out["level_cap"] == 20
+    assert out["next_boss"] == {"id": "brawly-2", "name": "Brawly"}
+    assert out["areas_used"] == ["Route 101", "Route 102 (old_rod)", "map:9.9"] and out["families_caught"] == 1
+    assert out["trainers_beaten"] == {"count": 2, "names": ["LEADER BRAWLY"]}
+    assert out["where"] == {"area": "Route 104", "map": [0, 104], "pos": [3, 4], "mode": "overworld"}
+    assert out["party"] == [{"slot": 0, "name": "Gale", "species": "Wingull", "level": 12, "hp": "30/34"}]
+    assert out["pc"] == {"boxes": {"BOX1": 2, "BOX14": 1}, "graveyard": 1}
+
+
+def test_a_death_without_its_cause_says_unknown_and_a_wild_one_says_wild(tmp_path, ex):
+    run = tmp_path / "run"
+    led = write(run, [death("Kelp", {"battle": "wild", "trainer": None, "unknown": ["opponent", "move"]}, "Route 119"),
+                      death("Buoy", {"battle": "trainer", "trainer": "LEADER WINONA", "attacker": {"species": "Altaria"},
+                                     "move": "Aerial Ace"})])
+    assert recap(run, ex, led)["dead"] == ["Kelp (Wingull Lv 17): cause unknown, wild at Route 119",
+                                           "Buoy (Wingull Lv 17): Altaria's Aerial Ace, LEADER WINONA at Dewford Town: Gym"]
+
+
+def test_an_older_death_reads_its_cause_from_the_faint_event(tmp_path, ex):
+    run = tmp_path / "run"
+    hit = {"hit": {"attacker": "Wild Heracross", "move": "Vine Whip"}}
+    led = write(run, [("faint", hit, {"source": "tracker"}),
+                      ("death", {"species": 1, "nickname": "Spray", "level": 2, "cause": {"opponent": 2},
+                                 "cause_event": "e000001"}, {"source": "rules", "map_name": "Route 102"})])
+    assert recap(run, ex, led)["dead"] == ["Spray (Wingull Lv 2): Wild Heracross's Vine Whip, unknown battle at Route 102"]
+
+
+def test_no_state_json_yet_leaves_party_and_where_null_and_fills_the_rest(tmp_path, ex):
+    run = tmp_path / "run"
+    led = write(run, [note("plan", "go north"), story("We set out.")], state=False)
+    out = recap(run, ex, led)
+    assert out["party"] is None and out["where"] is None and out["pc"] is None
+    assert out["as_of"] == "e000002" and out["notes"][0]["text"] == "go north"
+    assert out["narrations"] == [{"id": "e000002", "text": "We set out."}]
+    assert out["badges"] == 0 and out["next_boss"] == {"id": "roxanne-1", "name": "Roxanne"}
+
+
+def test_last_stories_are_cut_at_300_and_loose_notes_kept(tmp_path, ex):
+    run = tmp_path / "run"
+    led = write(run, [story("x" * 500), story("short"),
+                      ("narration", {"text": "old note", "kind": "note"}, {"source": "claude"})], state=False)
+    out = recap(run, ex, led, narrations=1)
+    assert out["narrations"] == [{"id": "e000002", "text": "short"}]
+    assert recap(run, ex, led, narrations=2)["narrations"][0] == {"id": "e000001", "text": "x" * 300, "cut": True}
+    q = write(tmp_path / "r2", [("user_help", {"qid": "q001", "question": "y" * 400, "kind": "other"}, {})], state=False)
+    assert recap(tmp_path / "r2", ex, q)["open_questions"] == [{"qid": "q001", "kind": "other", "question": "y" * 300,
+                                                                "cut": True}]
+    assert out["loose_notes"] == [{"text": "old note"}] and out["notes"] == []
+
+
+def test_size_bound_on_a_long_run(tmp_path, ex):
+    run = tmp_path / "run"
+    evs = []
+    for i in range(40):
+        evs.append(("encounter", {"area_key": f"route-{100 + i}", "uses_area": True, "family": 1}, {"source": "rules"}))
+    for i in range(30):
+        evs.append(death(f"Mon{i:02d}", HERA))
+    for i in range(60):     # 25 topics, notes of about 100 characters (a note may hold 400)
+        evs.append(note(f"topic-{i % 25:02d}", f"note {i}: " + "plan " * 18))
+    for i in range(100):
+        evs.append(story(f"story {i}: " + "word " * 100))
+    for i in range(10):
+        evs.append(("user_help", {"qid": f"q{i:03d}", "question": "how? " * 30, "kind": "puzzle"},
+                    {"source": "claude"}))
+    evs += [("turn", {"n": i}, {}) for i in range(9000 - len(evs))]
+    led = write(run, evs)
+    out = recap(run, ex, led)
+    assert len(out["dead"]) == 30 and len(out["areas_used"]) == 40 and len(out["notes"]) == 20
+    assert len(out["open_questions"]) == 10 and len(out["narrations"]) == 5
+    assert len(json.dumps(out)) <= 10_000, str({k: len(json.dumps(v)) for k, v in out.items()})
