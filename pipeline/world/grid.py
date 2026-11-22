@@ -5,10 +5,11 @@ from pipeline.exec.navigator import _offmap_ok
 from pipeline.world import behaviors as B
 from pipeline.world.world import World
 
-LEGEND = ('@ you, # wall, . floor, " tall/long grass (other encounter tiles unmarked), ~ water, '
-          'v^<> ledge (jump way), D warp (way not shown), ? effect not drawn (current, ice, slide, hole, one-way), '
-          '! floor in unbeaten sight, blank off map. Upper live, lower ROM spot (stale?): T trainer, '
-          'B beaten, I item, O other, U unknown. Heights not drawn: bridges, raised floors may not connect')
+LEGEND = ('@ you, # wall, . floor, " tall grass (cave etc. unmarked), ~ water, v^<> ledge, D warp (way not shown), '
+          '? special (current, ice, slide, hole, one-way), ! floor in unbeaten sight (else: sight_unmarked), blank off '
+          'map. Caps: seen now; lower: ROM spot, may be gone. T trainer, B beaten, I item, O other, U unknown. Heights '
+          'not drawn: bridges/raised floors may not connect')
+SIGHT_LIST_MAX = 3      # shortcut: nearest 3 only so the result stays small; raise it if players miss watched tiles
 _LEDGE = {"south": "v", "north": "^", "west": "<", "east": ">"}
 # Walkable behaviours that move or stop the player in a way the grid does not draw.
 _SPECIAL = {B.MB_ICE, B.MB_THIN_ICE, B.MB_CRACKED_ICE, B.MB_CRACKED_FLOOR, B.MB_CRACKED_FLOOR_HOLE, B.MB_MT_PYRE_HOLE,
@@ -42,7 +43,7 @@ def text_grid(world: World, at: tuple[int, int], objects: list[dict], sight: set
     LEGEND names the marks. `objects`: room_objects rows (`live`, `kind`, `beaten`, `taken`); `sight`: tiles unbeaten
     trainers see. It suggests no route."""
     warps = {(w.x, w.y) for w in world.map.warps}
-    marks = {}
+    marks, rank = {}, {}
     for o in objects:
         if o.get("taken") is True:
             continue                                                           # a taken item or gift is gone
@@ -50,7 +51,9 @@ def text_grid(world: World, at: tuple[int, int], objects: list[dict], sight: set
             c = "B" if o.get("beaten") is True else "T"                       # unknown counts as unbeaten
         else:
             c = {"item": "I", "unknown": "U"}.get(o["kind"], "O")
-        marks[tuple(o["at"])] = c if o["live"] else c.lower()
+        r, at_o = (bool(o["live"]), o["kind"] == "trainer"), tuple(o["at"])
+        if at_o not in rank or r > rank[at_o]:                                 # live first, then a trainer
+            marks[at_o], rank[at_o] = c if o["live"] else c.lower(), r
     marks[tuple(at)] = "@"
     rows = []
     for y in range(at[1] - half_h, at[1] + half_h + 1):
@@ -60,3 +63,13 @@ def text_grid(world: World, at: tuple[int, int], objects: list[dict], sight: set
             row += "!" if c == "." and (x, y) in sight else c      # never hides grass, a ledge or an object
         rows.append(row)
     return rows
+
+
+def sight_unmarked(rows: list[str], origin: tuple[int, int], sight: set) -> list[list[int]]:
+    """Tiles in the window a trainer sees that carry no `!` (grass, a ledge, water, an object, you), nearest the
+    window's centre first, at most SIGHT_LIST_MAX, as [x, y]."""
+    cx, cy = origin[0] + len(rows[0]) // 2, origin[1] + len(rows) // 2
+    hits = sorted((abs(x - cx) + abs(y - cy), y, x) for x, y in sight
+                  if 0 <= y - origin[1] < len(rows) and 0 <= x - origin[0] < len(rows[0])
+                  and rows[y - origin[1]][x - origin[0]] != "!")
+    return [[x, y] for _, y, x in hits[:SIGHT_LIST_MAX]]
