@@ -26,7 +26,7 @@ from pipeline.battle.condition_rules import choice_lock
 from pipeline.battle.condition_discovery import WINDOW_AFTER, WINDOW_BEFORE, DiscoveryQueue
 from pipeline.battle.conditions import RESTORE_NOTE, ConditionsTracker, status2_confirmed
 from pipeline.battle.doubles import DoublesMixin
-from pipeline.battle.field import FieldTracker
+from pipeline.battle.field import FieldTracker, weather_from_ram
 from pipeline.battle.hits import HitTracker
 from pipeline.battle.hits_doubles import FieldHitTracker, snap_row
 from pipeline.battle.learn import LearnMixin, learn_discovered
@@ -143,7 +143,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self.conditions = ConditionsTracker(self.field, ram_confirmed=status2_confirmed(profile))
         self.discovery = DiscoveryQueue(run_dir)              # snapshot pairs for `--only conditions`
         self._snap_before: bytes | None = None
-        self._snap_ok = "gStatuses3" not in profile.symbols and "gBattleMons" in profile.symbols
+        self._snap_ok = (not {"gStatuses3", "gBattleWeather"} <= set(profile.symbols)
+                         and "gBattleMons" in profile.symbols)
         self.discovery_error: str | None = None
         self._evo: dict | None = None
         self._battle_lines: list[str] = []      # this battle's text across calls (reset where conditions reset)
@@ -250,6 +251,12 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         """A fresh read (single BattleState or doubles FieldState) with the text trackers' field and conditions:
         every battle format reads them through here."""
         if st is not None:
+            try:
+                w = weather_from_ram(self.client, self.profile)
+            except Exception:  # noqa: BLE001 - the text tracker stays the fallback
+                w = None
+            if w is not None:
+                self.field.ram_weather(w)
             st.field = self.field.export()
             st.conditions = self.conditions.export()
             st.conditions.hits = (self.field_hits if hasattr(st, "battlers") else self.hits).memory.export()

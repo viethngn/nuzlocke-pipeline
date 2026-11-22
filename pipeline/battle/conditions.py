@@ -192,7 +192,11 @@ class ConditionsTracker:
         changes: list[str] = []
         if not t:
             return changes
+        had = self.field.weather
         changes += self.field.feed(text)
+        w, wc = self.field.weather, self.field.counters["weather"]
+        if w and w != had and wc and wc["elapsed"] == 0:      # a start line, not "already up"
+            self.start_events.append({"name": f"weather_{w}", "side": None, "kind": "weather"})
         self._feed_moves(t, changes)
         self._feed_switches(t, changes)
         first = self._first_side(t)

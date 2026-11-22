@@ -34,6 +34,11 @@ EFFECT_MAP: dict[str, tuple] = {
     "EFFECT_TOXIC": ("status", "tox"), "EFFECT_WILL_O_WISP": ("status", "brn"),
     "EFFECT_CONFUSE": ("confuse",), "EFFECT_ATTRACT": ("attract",), "EFFECT_LEECH_SEED": ("seed",),
 }
+# B_WEATHER_* bit -> FieldTracker weather name, of gBattleWeather (expansion 1.9.x; fog bits 14-15 have no name).
+# profile.mechanics["weather_bits"] ({"bit": name}) overrides it.
+# shortcut: quoted from the expansion headers, not in the repo; the fix round 1 live check (Task 13) confirms it.
+WEATHER_BITS = {0: "rain", 1: "rain", 2: "rain", 3: "heavy_rain", 4: "sand", 5: "sand", 6: "sun", 7: "sun",
+                8: "harsh_sun", 9: "hail", 10: "hail", 11: "strong_winds", 12: "snow", 13: "snow"}
 # MOVE_TARGET_* bits (expansion 1.9.3) of moves aimed at a Pokemon: selected (0), depends, random, both, foes_and_ally
 _AT_TARGET = 1 | 4 | 8 | 32
 for _k, _s in _STATS.items():
