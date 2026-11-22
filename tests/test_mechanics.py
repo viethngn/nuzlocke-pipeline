@@ -361,6 +361,17 @@ def test_secondary_stat_changes_by_name_and_contrary_simple():
     ups = mv("Ancient Power", "Rock", secondary=[{"effect": 35, "chance": 10, "self": True}])
     assert secondary_summary(mon(ability="Contrary"), mon(), ups, R9) == [
         "10% self all stats +1 (Contrary: lowers it)"]
+    # the target's Shield Dust / Covert Cloak stop only effects on the target, never the user's own
+    assert secondary_summary(mon(ability="Contrary"), mon(ability="Shield Dust"), sp, R9) == [
+        "100% self Attack -1, Defense -1 (Contrary: raises it)"]
+    assert secondary_summary(mon(), mon(item="Covert Cloak"), sp, R9) == ["100% self Attack -1, Defense -1"]
+    # Sheer Force removes chance effects only: a sure self drop (chance 0) stays
+    cc = mv("Close Combat", "Fighting", secondary=[{"effect": 56, "chance": 0, "self": True}])
+    assert secondary_summary(mon(ability="Sheer Force"), mon(), cc, R9) == ["100% self Defense -1, Sp. Def -1"]
+    assert secondary_summary(mon(ability="Sheer Force"), mon(), smash, R9) == []
+    # V-create (MOVE_EFFECT_V_CREATE 62)
+    vc = mv("V-create", "Fire", secondary=[{"effect": 62, "chance": 0, "self": True}])
+    assert secondary_summary(mon(), mon(), vc, R9) == ["100% self Defense -1, Sp. Def -1, Speed -1"]
 
 
 def test_unknown_field_says_probably():
