@@ -17,13 +17,14 @@ from functools import lru_cache
 from pathlib import Path
 from types import SimpleNamespace
 
-from pipeline.battle.condition_rules import choice_lock, end_of_turn, field_overlay, move_block, overlay, warnings
+from pipeline.battle.condition_rules import (choice_lock, end_of_turn, field_overlay, hazard_entry, move_block, overlay,
+                                             warnings)
 from pipeline.battle.conditions import SIDES, conditions_from_state
 from pipeline.battle.mechanics import (_MOLD, FIRST_TURN_ONLY, MOVE_EFFECT_NAMES, _ab, _item, act_chance, crit_chance,
                                        effective_speed, first_chance, flinch_chance, hit_chance, move_priority,
                                        norm_move, priority_blocked, rules_for, secondary_summary, status_move_check,
                                        turn_order)
-from pipeline.battle.preview_conditions import (_mem, ability_specs, bench_options, calc_field,  # noqa: F401
+from pipeline.battle.preview_conditions import (_mem, ability_specs, calc_field,  # noqa: F401
                                                 condition_notes, gendered, ko_text, row_adjust)
 from pipeline.battle.state import BOOST_KEYS, NATURES, BattleMon, _gender, decode_status
 from pipeline.calc.service import CalcError
@@ -607,7 +608,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                    ledger=None, game_type: str = "Singles") -> dict:
     """Numbers for both sides' known moves. `player_evs` come from the party Mon (matched by
     personality); foe EVs are inferred from its RAM stats (infer_evs), its IVs/nature come from RAM.
-    `bench` = [(slot, Mon)] of the party's other Pokemon, for switch-in hazard damage. `ledger` (the run's RunLedger) feeds the catch block.
+    `bench` = [(slot, Mon)] of the party's other Pokemon, for the `switch_ins` rows. `ledger` (the run's RunLedger) feeds the catch block.
     `game_type` other than "Singles" goes to the calc's Field (spread moves at 0.75 in "Doubles")."""
     rules = rules or rules_for(getattr(tables, "profile", None))
     cond = getattr(state, "conditions", None) or conditions_from_state(state)
@@ -748,8 +749,6 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     cnotes = condition_notes(cond)
     if cnotes:
         out["notes"] = cnotes
-    if bench and cond.hazards("you"):
-        out["switch_in"] = bench_options(bench, tables, cond.hazards("you"), chart, fld)
     if bench is not None:
         out["switch_ins"] = switch_ins(state, tables, calc, bench, rules, cond)
     if notes:
@@ -785,21 +784,34 @@ def _incoming(m, tables) -> BattleMon:
 
 def switch_ins(state, tables, calc, bench, rules, cond) -> list[dict]:
     """For each [(slot, Mon)] of the bench: the foe's known moves against it as it comes in (the same rows as
-    `theirs`), who moves first on the turn after, and a `warning` when one foe hit can KO it at its current HP.
-    shortcut: HP is before entry hazards (the `switch_in` block has those); subtract them if hazards get common."""
+    `theirs`), who moves first on the turn after, and a `warning` when one foe hit can KO it. With hazards on our
+    side `entry` is what coming in costs it and `hp`, the rows and the warning are after it (HP, poison, Speed -1)."""
     # a switch clears the outgoing side's volatiles and move memory; screens, hazards and the foe's stages stay
     cond = replace(cond, vol={**cond.vol, "you": {}}, last_move={**cond.last_move, "you": None},
                    first_move={**cond.first_move, "you": None})
+    fld = field_overlay(mechanics_field(state.field), cond)
     out = []
     for slot, m in bench:
         try:
             mon = _incoming(m, tables)
+            name = m.nickname or mon.name
+            e = hazard_entry(mon, cond.hazards("you"), tables.type_chart(), terrain=fld.get("terrain"),
+                             gravity=bool(fld.get("gravity")))
+            mon.hp -= e["damage"]
+            if e["status"]:
+                mon.status = {"name": e["status"], "sleep_turns": 0, "toxic_counter": 0}
+            mon.boosts["spe"] += e["speed"]
+            row = {"slot": slot, "name": name, "hp": f"{mon.hp}/{m.max_hp}"}
+            if e["lines"]:
+                row["entry"] = {k: e[k] for k in ("damage", "lines", "status", "speed")}
+            if mon.hp <= 0:
+                row.update(theirs=[], first=None, warning=f"{name} faints on entry: {'; '.join(e['lines'])}")
+                out.append(row)
+                continue
             p = battle_preview(replace(state, player=mon, conditions=cond), tables, calc, rules=rules,
                                player_evs=m.evs)
-            name = m.nickname or mon.name
-            row = {"slot": slot, "name": name, "hp": f"{m.hp}/{m.max_hp}", "theirs": p["theirs"],
-                   "first": p["order"]["first"]}
-            warning = "; ".join([w for w in [switch_warning(p["theirs"], name, m.hp, m.max_hp)] if w]
+            row.update(theirs=p["theirs"], first=p["order"]["first"])
+            warning = "; ".join([w for w in [switch_warning(p["theirs"], name, mon.hp, m.max_hp)] if w]
                                 + [w for w in p["warnings"] if GOES_FIRST_KO in w])
             if warning:
                 row["warning"] = warning

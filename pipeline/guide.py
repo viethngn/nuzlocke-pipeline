@@ -71,7 +71,7 @@ HABITS: list[str] = [
     "Call `item_info` for any item you do not know.",
     "Call `species_info` before catching or evolving decisions.",
     "Call `battle_preview` before each battle turn and pick moves by its numbers.",
-    "Before a switch, read switch_ins in `battle_preview`: the foe's moves against each bench Pokemon; never send in one with a warning (one hit can KO it, or a foe move's damage against it is unknown).",
+    "Before a switch, read switch_ins in `battle_preview`: the foe's moves against each bench Pokemon; its hp is after entry hazards (entry says what they cost); never send in one with a warning (it faints on entry, one hit can KO it, or a foe move's damage against it is unknown).",
     "Use `travel_to` for any trip longer than one map; use `walk_to` inside a map.",
     "Running is your choice (`running`, `set_running`): as far as known it does not change wild encounters or trainer sight, and the walk tools stay exact either way (one tile per press, every stop on its tile).",
     "`walk_to` and `travel_to` go around unbeaten trainers' sight lines; on a trainer_ahead stop, check `team` and heal or pick another way before calling again with fight_trainers=True. A `double: true` stop is a double-battle trainer: check both lead Pokémon, and play it with battle_turn({\"orders\": [...]}). A `two_trainers: true` stop is a tile two trainers see at once, which the walking tools do not cross yet: find another way or `ask_user`.",

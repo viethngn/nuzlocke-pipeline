@@ -4,17 +4,13 @@
   row_adjust    effects the calc cannot model: Ground immunity changes (Magnet Rise, Telekinesis, Smack Down,
                 Gravity, Ingrain), Minimize and Tar Shot doubling
   ability_specs / gendered  the calc's told-only ability facts and an unread gender, risk-averse
-  bench_options hazard damage for each party Pokemon that could switch in
   condition_notes  active conditions the calc does not model at all (they go to the preview `notes`)
 """
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-
-from pipeline.battle.condition_rules import ground_changes, hazard_entry
+from pipeline.battle.condition_rules import ground_changes
 from pipeline.battle.mechanics import MINIMIZE_MOVES, _n, norm_move
-from pipeline.battle.state import decode_status
 from pipeline.calc.service import CalcError
 from pipeline.rom.tables import TYPE_NAMES
 
@@ -122,7 +118,7 @@ def calc_field(f: dict | None, attacker_side: str, cond=None, mons: dict | None 
             if name in cond.field:
                 out[key] = True
         # no hazards: the calc's KO chance would subtract entry damage the battler on the field already took
-        # (switch-in hazard damage is bench_options' job)
+        # (switch-in hazard damage is preview.switch_ins' job)
         for key, who in (("attackerSide", attacker_side), ("defenderSide", other)):
             vol = (mons[who].volatile or {}) if mons else {}
             for n, k in _SIDE_VOLATILES.items():
@@ -174,27 +170,6 @@ def row_adjust(row: dict, side: str, target, mv: dict, cm: dict, specs: dict, ot
             if k in row:
                 row[k] = round(row[k] * 2, 2)
         row["ko"] = None
-
-
-def bench_options(bench, tables, hazards: dict, chart: dict, fld: dict) -> list[dict]:
-    """[(slot, Mon)] -> what each would take on switching in under `hazards` (your side's)."""
-    out = []
-    for slot, m in bench:
-        try:
-            sp = tables.species(m.species)
-            ab_id = sp.abilities[m.ability_slot] if m.ability_slot < len(sp.abilities) else 0
-            view = SimpleNamespace(
-                types=[TYPE_NAMES[t] for t in dict.fromkeys(sp.types) if t in TYPE_NAMES and t != 10],
-                hp=m.hp, max_hp=m.max_hp, item=tables.item(m.held_item).name if m.held_item else None,
-                ability=tables.ability(ab_id).name if ab_id else "", status=decode_status(getattr(m, "status", 0) or 0))
-            r = hazard_entry(view, hazards, chart, terrain=fld.get("terrain"), gravity=bool(fld.get("gravity")))
-            out.append({"slot": slot, "name": m.nickname or sp.name, "hp": f"{m.hp}/{m.max_hp}",
-                        "status_now": view.status["name"],
-                        "entry_damage": r["damage"], "entry_pct": r["pct"], "status": r["status"],
-                        "speed": r["speed"], "lines": r["lines"]})
-        except Exception as e:  # noqa: BLE001 - one odd party Pokemon must not hide the rest
-            out.append({"slot": slot, "error": f"{type(e).__name__}: {e}"})
-    return out
 
 
 def condition_notes(cond) -> list[str]:
