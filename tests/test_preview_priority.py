@@ -139,6 +139,14 @@ def test_every_row_says_whether_it_goes_first_and_no_move_is_assumed():
         assert "first" not in row and all("goes_first" in r for r in row["theirs"])
 
 
+def test_a_foe_move_shown_at_0_pp_still_counts_for_our_goes_first():
+    """The foe's PP read may be stale: its 0-PP Quick Attack can still go before our Water Gun."""
+    foe = bmon(2, moves=(QUICK_ATTACK, BITE), spe=10)
+    foe.moves[0]["pp"] = 0
+    p = _preview(state(bmon(1, moves=(3,), spe=90), foe))
+    assert "no_pp" in p["theirs"][0] and p["mine"][0]["goes_first"] == 0
+
+
 def test_a_foe_row_goes_first_against_any_of_our_moves_not_only_our_basis():
     """Our basis is a priority move; we also have Tackle, which the faster foe outspeeds."""
     p = _preview(state(bmon(1, moves=(EXTREME_SPEED, 1), spe=10), bmon(2, moves=(1,), spe=90)))

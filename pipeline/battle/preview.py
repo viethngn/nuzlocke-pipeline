@@ -965,11 +965,12 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
 
     def usable(side: str) -> list:
         """The moves `side` can use this turn: only its locked move when it is locked (hidden or Choice), else
-        every row not blocked, at 0 PP or failing; [] when none is known."""
+        every row not blocked, failing or (ours only: the foe's PP read may be stale) at 0 PP; [] when none is known."""
         lk = (e.move if (e := cond.get(side, "semi_invulnerable")) else None) or choice_lock(mons[side], cond, side)
         if lk and (m := [mv for mv, r in zip(mvs[side], rows[side]) if _id(r["move"]) == _id(lk)]):
             return m
-        return [mv for mv, r in zip(mvs[side], rows[side]) if not r.keys() & {"blocked", "no_pp", "fails"}]
+        out = {"blocked", "fails"} | ({"no_pp"} if side == "you" else set())
+        return [mv for mv, r in zip(mvs[side], rows[side]) if not r.keys() & out]
     can = {s: usable(s) for s in SIDES}
     bound_warns: list[str] = []      # a foe hit the plain numbers say cannot KO us, its unmodelled ability's bound can
     for side in ("you", "foe"):
