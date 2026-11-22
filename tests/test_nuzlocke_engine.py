@@ -840,6 +840,19 @@ def test_exp_over_cap_in_a_double_battle_lists_both_battlers(env):
     assert [r["name"] for r in eng.exp_cap_note(b, battlers=[1])["members"]] == ["Capped"]
 
 
+def test_exp_over_cap_in_a_two_trainer_double_names_the_foes_on_the_field(env):
+    """D-191 fault 10: Flint's Pidgeot and Edwardo's Aerodactyl on the field, not Flint's own two."""
+    eng, b = _seaglass_catch(env, 16 ** 3 - 10)
+    eng.ledger.battle_kind = "trainer"
+    b.battle_format = "double"
+    gains = {21: 20, 22: 15, 23: 5, 24: 1}
+    eng._exp_up_to = lambda m, f, state, cap, bag, trainer=False: gains[f.personality]
+    b.enemy_party = [mon(21, 10), mon(22, 20), mon(23, 30), mon(24, 22)]      # trainer A: 21, 22; trainer B: 23, 24
+    row = eng.exp_cap_note(b, battlers=[1, 21, 23])["members"][0]
+    assert (row["from"], row["gain_up_to"]) == ("Pidgey and Rattata", 25)
+    assert eng.exp_cap_note(b, battlers=[1])["members"][0]["from"] == "Pidgey and Nincada"   # field unread: top two
+
+
 def test_boss_exp_bounds_the_whole_team_for_every_member(env):
     """Cap 33, a boss team of two Lv 33 foes bounded at 900 each: every member at or under the cap gets a row."""
     eng, _ = _seaglass_catch(env, 0)

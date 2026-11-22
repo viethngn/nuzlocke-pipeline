@@ -804,16 +804,19 @@ class RulesEngine:
         Information only: it refuses, switches and picks nothing. A catch gives exp exactly as a KO does (expansion
         1.9.3 at Gen 9; all 9 catches of tides-03/04 match exp_estimate). Who can gain: every living member while the
         Exp. Share is on or unread (as if it fought: the bound for one that was never sent in is half), else
-        ``battlers`` (the personalities on the field: one in singles, both in doubles; None: every member).
+        ``battlers`` (the personalities on the field: one in singles, both in doubles; None: every member; a foe's
+        personality in it marks that foe as on the field).
         members: [{name, level, cap, exp_to_next, gain_up_to, from, passes_cap}] per member that gains. The bound
         covers one turn: ``gain_up_to`` is the largest _exp_up_to over the living foes (an upper bound, no
         double-battle split), and in a double or partner battle, or one whose format is unread, the sum of the two
-        largest (a spread move or both of ours can KO two foes in one turn; which foes are on the field is not in the
-        state, so the two largest living ones). ``from`` names that foe or those two. Read-only; the preview, `catch` and the warnings share it."""
+        largest (a spread move or both of ours can KO two foes in one turn): of the foes on the field when ``battlers``
+        names any (a two-trainer double holds both parties), else of every living one. ``from`` names that foe or those
+        two. Read-only; the preview, `catch` and the warnings share it."""
         cap = self.cap(self._badges(state)) if cap is None else cap
         foes = [f for f in getattr(state, "enemy_party", None) or [] if (getattr(f, "hp", 1) or 0) > 0]
         if cap is None or getattr(state, "mode", None) != "battle" or not foes:
             return None
+        foes = [f for f in foes if f.personality in (battlers or ())] or foes
         try:
             es = (self.exp_share_reader() if self.exp_share_reader else None) or {}
         except Exception:  # noqa: BLE001 - unreadable: counted as on
