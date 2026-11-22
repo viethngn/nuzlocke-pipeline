@@ -60,6 +60,30 @@ def _area_page(rec, ev) -> tuple[str, str]:
     return slug(name) or "unsorted", name
 
 
+def append_wiki_line(rec, ev, text: str, key: str) -> str:
+    """Append `- <date> <key>: <text>` to the ROM wiki page of `ev` (rulings for a rules question, else its area's page).
+    Skipped when the page has `key` already, or, for a tagged key (`run/eid [topic]`), the same text under the same tag.
+    Returns the page's path relative to the ROM folder."""
+    from pipeline import paths
+
+    root = paths.rom_dir(rec.run.rom_id)
+    wiki = root / "wiki" / "wiki"
+    if ev["data"].get("kind") == "rules":
+        page, title = wiki / "rulings.md", "Rulings"
+    else:
+        stem, title = _area_page(rec, ev)
+        page = wiki / "areas" / f"{stem}.md"
+    page.parent.mkdir(parents=True, exist_ok=True)
+    if not page.exists():
+        page.write_text(f"# {title}\n\n")
+    body, tag = page.read_text(encoding="utf-8"), key.partition(" ")[2]
+    same = tag and any(ln.endswith(f" {tag}: {text}") for ln in body.splitlines())
+    if f" {key}: " not in body and not same:
+        with page.open("a", encoding="utf-8") as f:
+            f.write(f"- {datetime.date.today()} {key}: {text}\n")
+    return str(page.relative_to(root))
+
+
 def user_answer(rec, qid: str, answer: str) -> dict:
     if rec.run is None:
         return {"status": "failed", "reason": "no_run", "hint": "no active run"}
@@ -77,22 +101,9 @@ def user_answer(rec, qid: str, answer: str) -> dict:
             rec._write_state(st, None, eid)
         else:
             eid, answer = old["id"], old["data"].get("answer", "")
-        from pipeline import paths
-
-        wiki = paths.rom_dir(rec.run.rom_id) / "wiki" / "wiki"
-        if q["data"].get("kind") == "rules":
-            page, title, d = wiki / "rulings.md", "Rulings", wiki
-        else:
-            stem, title = _area_page(rec, q)
-            page, d = wiki / "areas" / f"{stem}.md", wiki / "areas"
-        d.mkdir(parents=True, exist_ok=True)
-        if not page.exists():
-            page.write_text(f"# {title}\n\n")
-        key = f"{rec.run.run_id}/{eid}"  # event ids restart per run but the wiki is per ROM
-        if f" {key}: " not in page.read_text(encoding="utf-8"):
-            with page.open("a", encoding="utf-8") as f:
-                f.write(f"- {datetime.date.today()} {key}: Q: {_one_line(q['data']['question'])} A: {_one_line(answer)}\n")
-        out = {"status": "done", "event_id": eid, "wiki": str(page.relative_to(paths.rom_dir(rec.run.rom_id)))}
+        page = append_wiki_line(rec, q, f"Q: {_one_line(q['data']['question'])} A: {_one_line(answer)}",
+                                f"{rec.run.run_id}/{eid}")  # event ids restart per run but the wiki is per ROM
+        out = {"status": "done", "event_id": eid, "wiki": page}
         return out if old is None else {**out, "already": True, "answer": answer}
     except Exception as e:  # noqa: BLE001
         return {"status": "failed", "reason": "record_error", "hint": f"{type(e).__name__}: {e}"}

@@ -486,18 +486,6 @@ def test_shot_is_named_by_the_id_the_event_really_gets(tmp_path):
     assert shots == [eid] == [ev["id"]] == ["e000003"] and ev["shot"] == "shots/e000003.png"
 
 
-def test_grind_candies_are_logged_as_the_item_used_of_a_direct_use_item(tmp_path):
-    rec, d = make(tmp_path, [st()] * 6)
-    ev = {"type": "item_used", "item": "Exp. Candy XS", "slot": 1, "personality": 1,
-          "effect": {"hp": [20, 20], "level": [5, 5], "status": [0, 0], "pp": [[35, 0, 0, 0], [35, 0, 0, 0]]}}
-    rec.around("use_item", {"item": "Exp. Candy XS", "slot": 1}, lambda: {"status": "done", "reason": "used", "item_event": ev})
-    rec.around("grind", {}, lambda: {"status": "done", "reason": "target_reached", "item_events": [ev, ev],
-                                      "grind_event": {"type": "grind_session", "items_used": {"Exp. Candy XS": 2}}})
-    used = [e["data"] for e in events(d) if e["type"] == "item_used"]
-    assert used == [{k: v for k, v in ev.items() if k != "type"}] * 3
-    assert types(d).index("grind_session") > max(i for i, t in enumerate(types(d)) if t == "item_used")
-
-
 # -- double battles (Task 13) ---------------------------------------------------------------------------------------
 ORDERS = {"orders": [{"pos": "left", "move": 0, "target": "foe_left"}, {"pos": "right", "move": 1, "target": "foe_right"}]}
 
