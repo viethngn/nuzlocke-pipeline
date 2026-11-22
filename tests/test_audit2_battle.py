@@ -220,3 +220,10 @@ def test_sticky_web_switch_in_is_not_a_catch():
     web = "Foe Galvantula was\ncaught in a Sticky Web!"
     assert trainer_end(web)["reason"] == "battle_won"
     assert wild_outcome(["Wild Abra appeared!", "Gotcha!\nAbra was caught!"]) == "caught"
+
+
+def test_the_actor_hands_the_trackers_an_item_lookup_that_never_raises():
+    f, a = mk(simple_turn())
+    assert a.hits._is_item("Potion") and a.field_hits._is_item("Potion") and not a.hits._is_item("Tackle")
+    a.tables.item_id = lambda n: 1 / 0                     # a profile with no items table
+    assert a.hits._is_item("Potion") is False

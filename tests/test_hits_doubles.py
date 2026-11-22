@@ -154,3 +154,11 @@ def test_a_seat_refilled_after_a_faint_is_not_a_target():
     after = {**field(right=12, names=names), "foe_left": mon("foe_left", "NEWMON", 20, 0xC0)}
     _, hits = run([("The opposing ZUBAT used Tackle!", before), ("Trainer sent out NEWMON!", after)], settled=after)
     assert [(h["target_pos"], h["damage"], h.get("target_left")) for h in hits] == [("right", 8, None)]
+
+
+def test_the_attackers_own_seat_changing_is_not_a_target():
+    """U-turn in doubles: GALE leaves its seat; only the foe it hit is a target, with its damage."""
+    names = ("GALE", "KNOT", "LOTAD", "ZUBAT")
+    after = {**field(fl=12, names=names), "left": mon("left", "BUOY", 20, 0xA4)}
+    _, hits = run([("GALE used U-turn!", field(names=names)), ("GALE went back to you!", after)], settled=after)
+    assert [(h["target_pos"], h["damage"], h.get("target_left")) for h in hits] == [("foe_left", 8, None)]

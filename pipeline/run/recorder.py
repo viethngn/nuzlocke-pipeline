@@ -710,9 +710,21 @@ class Recorder:
                        | ({"lines": out["lines"]} if out.get("lines") else {})
                        | ({"preview_after": out["state_summary"]} if out.get("reason") == "turn"
                           and isinstance(out.get("state_summary"), dict) else {}), after, ids=ids)
+        # our own bag item or ball is logged by its item_event or the catch: its "You used X!" line is not logged again
+        mine = [str(n).casefold() for n in ((args.get("action") or {}).get("item") if tool == "battle_turn" else None,
+                                            args.get("ball") if tool == "catch" else None) if isinstance(n, str)]
         for ev in out.get("new_events") or []:
             t = ev.get("type")
-            if t in MOVE_EVENTS:
+            if t == "battle_item":
+                if (item := str(ev.get("item") or "").casefold()) in mine:
+                    mine.remove(item)
+                    continue
+                sd = self._battle_data or {}
+                partner = "partner" in (getattr(before, "battle_format", None), getattr(after, "battle_format", None))
+                self._emit("battle_item", {k: v for k, v in ev.items() if k != "type"}
+                           | {"side": "unknown" if partner else "foe", "battle_kind": sd.get("kind"),
+                              "trainer": sd.get("trainer")}, after, ids=ids)
+            elif t in MOVE_EVENTS:
                 data = {k: v for k, v in ev.items() if k != "type"}
                 if t == "evolution" and data.get("to_species") is None and data.get("decision") != "cancel":
                     mon = next((m for m in getattr(after, "party", None) or []
