@@ -1737,6 +1737,20 @@
       "evidence": [
         "u8 battler ids [1, 2, 3] over Right, Right (Right steps forward) in the target picker of Absorb (controller 0x0805CF85); 1.9.3 cursor order (0, 2, 3, 1) over the reachable battlers [2, 3, 1], starting on battler 1; 1 candidate(s): 0x030022E4"
       ]
+    },
+    "gStatuses3": {
+      "addr": "0x0200068C",
+      "size": 16,
+      "evidence": [
+        "1 queued pair(s): exactly bit(s) ['leech_seed'] flipped on at the implied index"
+      ]
+    },
+    "gBattleWeather": {
+      "addr": "0x0200074C",
+      "size": 2,
+      "evidence": [
+        "4 queued pair(s): ['weather_rain', 'weather_sand', 'weather_sun'] set exactly one of its B_WEATHER_* bits in this u16 (expansion layout, mechanics.WEATHER_BITS); unchanged in 1 other pair(s)"
+      ]
     }
   },
   "area_order": {
