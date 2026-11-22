@@ -312,7 +312,7 @@ def make_exec(g):
     ex = Executor(g, make_profile(), ROM, reader=lambda c, p: g.state())
     ex._read_pc = g.storage_view
 
-    def reach(goal, s, res):
+    def reach(goal, s, res, confirm=False):
         g.screen, g.cur = "pcmenu", 0                           # travel, stand in front, interact: tested live
         g.sync()
         return None
@@ -364,13 +364,68 @@ def test_a_trainer_stop_on_the_way_to_the_pc_names_the_travel_to_call_first(stop
     g = PcGame(party3())
     ex = real_reach_exec(g, "pcmenu")
     ex._nav = lambda: NS(places=[{"map": "9.9", "kind": "pc", "tile": (1, 1)}])
-    ex.travel_to = lambda target: {"status": "interrupted", "reason": "trainer_ahead",
+    ex.travel_to = lambda target, **kw: {"status": "interrupted", "reason": "trainer_ahead",
                                    "hint": "call again with fight_trainers=True", **stop}
     r = ex.pc_deposit(2, 1)
     assert r["reason"] == "trainer_ahead" and "take no fight_trainers or detour_limit" in r["hint"]
     assert 'travel_to("pokemon_center", fight_trainers=True)' in r["hint"]
     assert 'travel_to("pokemon_center", detour_limit=None)' in r["hint"]
     assert r["resume"] == "walk there with travel_to first (see hint), then call the tool again"
+
+
+def _away_from_the_center(g, ex, travel):
+    """The player starts on map 9.9; the PC is on 8.4. ``travel(kw)`` answers the travel_to("pokemon_center") call."""
+    from dataclasses import replace
+    here = g.state
+    g.state = lambda: replace(here(), map_group=9, map_num=9)
+    ex._nav = lambda: NS(places=[{"map": "8.4", "kind": "pc", "tile": (10, 1)}])
+
+    def travel_to(target, **kw):
+        out = travel(kw)
+        if out["status"] == "done":
+            g.state = here
+        return out
+    ex.travel_to = travel_to
+
+
+RISK = {"status": "interrupted", "reason": "encounter_at_risk", "steps": 0, "legs": [{"leg": 1}],
+        "grass": {"note": "route-104 is unused"}, "hint": "no Poké Balls; call again with confirm=True"}
+
+
+def test_an_encounter_at_risk_on_the_way_to_the_pc_is_handed_back():
+    g = PcGame(party3())
+    ex = real_reach_exec(g, "pcmenu")
+    calls = []
+    _away_from_the_center(g, ex, lambda kw: calls.append(kw) or dict(RISK))
+    r = ex.pc_deposit(2, 1)
+    assert calls == [{"confirm": False}]
+    assert (r["status"], r["reason"], r["hint"], r["grass"], r["legs"]) == \
+        ("interrupted", "encounter_at_risk", RISK["hint"], RISK["grass"], RISK["legs"])
+    assert r["resume"] == "call the tool again with confirm=True to go ahead"
+    assert g.screen == "over" and g.entries == []                 # nothing pressed after the stop
+
+
+def test_confirm_true_goes_on_to_the_pc():
+    g = PcGame(party3())
+    ex = real_reach_exec(g, "pcmenu")
+    calls = []
+    _away_from_the_center(g, ex, lambda kw: calls.append(kw) or {"status": "done", "reason": "arrived", "steps": 5})
+    r = ex.pc_deposit(2, 1, confirm=True)
+    assert calls == [{"confirm": True}] and r["status"] == "done" and r["reason"] == "deposited"
+    clean(g)
+
+
+def test_bury_bench_unbench_pass_confirm_to_the_pc_tool():
+    g = PcGame(party3())
+    ex = make_exec(g)
+    seen = []
+    ex.pc_deposit = lambda *a, **kw: seen.append(kw.get("confirm")) or {"status": "done"}
+    ex.pc_withdraw = lambda *a, **kw: seen.append(kw.get("confirm")) or {"status": "done"}
+    ex.bury(1, keep_item=True, confirm=True)
+    ex.bench(2, confirm=True)
+    ex.unbench(1, 1, confirm=True)
+    ex.bury(1, keep_item=True)
+    assert seen == [True, True, True, False]
 
 
 def test_the_walk_to_the_pc_takes_no_detour_limit():

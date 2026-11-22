@@ -364,8 +364,9 @@ class PcMixin:
         return None
 
     # -- reaching the PC --------------------------------------------------------------------
-    def _reach_pc(self, goal: dict, s, res):
-        """Stand in front of a Center PC and open its menu. Returns None when the PC menu is open, else a result."""
+    def _reach_pc(self, goal: dict, s, res, confirm: bool = False):
+        """Stand in front of a Center PC and open its menu. Returns None when the PC menu is open, else a result.
+        ``confirm`` goes to the travel (its encounter_at_risk stop is handed back)."""
         nav = self._nav()
         pcs = {p["map"]: p for p in nav.places if p["kind"] == "pc"}
         if not pcs:
@@ -373,15 +374,17 @@ class PcMixin:
         key = f"{s.map_group}.{s.map_num}"
         steps = 0
         if key not in pcs:
-            t = self.travel_to("pokemon_center")
+            t = self.travel_to("pokemon_center", confirm=confirm)
             steps += t.get("steps", 0)
             if t["status"] != "done":
                 return res(t["status"], t["reason"], self._state(), t.get("hint") if t["reason"] != "trainer_ahead" else
                            f"{t.get('hint')}. The PC tools take no fight_trainers or detour_limit: walk there first "
                            'with travel_to("pokemon_center", fight_trainers=True) (or travel_to("pokemon_center", '
                            "detour_limit=None) to walk around), then call the tool again", legs=t.get("legs"),
-                           resume="call the tool again to continue" if t["reason"] != "trainer_ahead" else
-                           "walk there with travel_to first (see hint), then call the tool again")
+                           **{k: t[k] for k in ("trainers", "grass") if t.get(k)},
+                           resume="walk there with travel_to first (see hint), then call the tool again"
+                           if t["reason"] == "trainer_ahead" else "call the tool again with confirm=True to go ahead"
+                           if t["reason"] == "encounter_at_risk" else "call the tool again to continue")
             s = self._state()
             key = f"{s.map_group}.{s.map_num}"
             if key not in pcs:
@@ -413,15 +416,15 @@ class PcMixin:
         return None
 
     # -- the shared shell -----------------------------------------------------------------------
-    def _pc_run(self, goal: dict, s, body, **extra) -> dict:
+    def _pc_run(self, goal: dict, s, body, confirm: bool = False, **extra) -> dict:
         d = self.pc_driver
         held: list = []                                # a Pokémon taken out of a box by this goal, not yet placed
         return self._goal_run(d, goal, s, lambda d, res: body(d, res, held),
-                              reach=lambda res: self._reach_pc(goal, s, res) or d.open_storage(),
+                              reach=lambda res: self._reach_pc(goal, s, res, confirm) or d.open_storage(),
                               failed=("bad_slot", "last_pokemon"), opens="the PC opens", noun="the PC", held=held, **extra)
 
     # -- pc_deposit ---------------------------------------------------------------------------
-    def pc_deposit(self, slot: int, box, why: str = "manual") -> dict:
+    def pc_deposit(self, slot: int, box, why: str = "manual", confirm: bool = False) -> dict:
         goal = {"type": "pc_deposit", "slot": slot, "box": box}
         s = self._state()
         n = len(s.party)
@@ -472,10 +475,10 @@ class PcMixin:
             event.update(box=now[0] + 1, slot=now[1] + 1, box_name=st["boxes"][now[0]]["name"])
             return res("done", "deposited", self._state(), pc_event=event, box=now[0] + 1, box_slot=now[1] + 1)
 
-        return self._pc_run(goal, s, body)
+        return self._pc_run(goal, s, body, confirm=confirm)
 
     # -- pc_withdraw -----------------------------------------------------------------------------
-    def pc_withdraw(self, box, box_slot: int, why: str = "manual") -> dict:
+    def pc_withdraw(self, box, box_slot: int, why: str = "manual", confirm: bool = False) -> dict:
         goal = {"type": "pc_withdraw", "box": box, "box_slot": box_slot}
         s = self._state()
         try:
@@ -520,10 +523,10 @@ class PcMixin:
             event["party_slot"] = party.index(k) + 1
             return res("done", "withdrawn", self._state(), pc_event=event, party_slot=event["party_slot"])
 
-        return self._pc_run(goal, s, body)
+        return self._pc_run(goal, s, body, confirm=confirm)
 
     # -- pc_move -------------------------------------------------------------------------------
-    def pc_move(self, from_box, from_slot: int, to_box, why: str = "manual") -> dict:
+    def pc_move(self, from_box, from_slot: int, to_box, why: str = "manual", confirm: bool = False) -> dict:
         goal = {"type": "pc_move", "from_box": from_box, "from_slot": from_slot, "to_box": to_box}
         s = self._state()
         try:
@@ -580,10 +583,10 @@ class PcMixin:
             event.update(box=got[0] + 1, slot=got[1] + 1)
             return res("done", "moved", self._state(), pc_event=event, box=got[0] + 1, box_slot=got[1] + 1)
 
-        return self._pc_run(goal, s, body)
+        return self._pc_run(goal, s, body, confirm=confirm)
 
     # -- bury / bench / unbench ------------------------------------------------------------------
-    def bury(self, slot: int, graveyard="last", keep_item: bool = False) -> dict:
+    def bury(self, slot: int, graveyard="last", keep_item: bool = False, confirm: bool = False) -> dict:
         """Deposit the dead party Pokémon in ``slot`` into the graveyard box. One holding an item is refused
         (holds_item, nothing pressed) unless ``keep_item``: no tool reaches an item in the graveyard box."""
         goal = {"type": "bury", "slot": slot}
@@ -603,7 +606,7 @@ class PcMixin:
                               "with the item (it is then out of reach in the graveyard box)")
             out["held_item"] = item
             return out
-        out = self.pc_deposit(slot, g + 1, why="bury")
+        out = self.pc_deposit(slot, g + 1, why="bury", confirm=confirm)
         out["goal"] = goal
         if item:
             out["held_item"] = item
@@ -612,7 +615,7 @@ class PcMixin:
             out["hint"] = f"{note}; {out['hint']}" if out.get("hint") else note
         return out
 
-    def bench(self, slot: int, box=None, graveyard="last") -> dict:
+    def bench(self, slot: int, box=None, graveyard="last", confirm: bool = False) -> dict:
         """Deposit the party Pokémon in ``slot`` into a non-graveyard box: ``box``, else the first with room."""
         goal = {"type": "bench", "slot": slot, "box": box}
         s = self._state()
@@ -628,11 +631,11 @@ class PcMixin:
             box = pick + 1
         elif box_index(st, box) == g:
             return goal_result("failed", goal, "graveyard_box", 0, s, "the graveyard box takes the dead only (use bury)")
-        out = self.pc_deposit(slot, box, why="bench")
+        out = self.pc_deposit(slot, box, why="bench", confirm=confirm)
         out["goal"] = goal
         return out
 
-    def unbench(self, box, box_slot: int) -> dict:
-        out = self.pc_withdraw(box, box_slot, why="unbench")
+    def unbench(self, box, box_slot: int, confirm: bool = False) -> dict:
+        out = self.pc_withdraw(box, box_slot, why="unbench", confirm=confirm)
         out["goal"] = {"type": "unbench", "box": box, "box_slot": box_slot}
         return out

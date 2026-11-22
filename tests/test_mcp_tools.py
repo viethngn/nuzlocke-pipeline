@@ -86,6 +86,33 @@ def test_new_arguments_reach_the_executor_unchanged(monkeypatch):
     assert dict(played)["step"] == {"direction": "up", "count": 3, "fight_trainers": True, "confirm": True, "reason": None}
 
 
+def test_pc_tools_pass_confirm(monkeypatch):
+    seen, played = _passthrough(monkeypatch, pc_deposit=1, pc_withdraw=1, pc_move=1, bury=1, bench=1, unbench=1)
+    mcp_server.pc_deposit(0, 0, confirm=True)
+    mcp_server.pc_withdraw(0, 0, confirm=True)
+    mcp_server.pc_move(0, 0, 1, confirm=True)
+    mcp_server.bury(0, confirm=True)
+    mcp_server.bench(0, confirm=True)
+    mcp_server.unbench(0, 0)
+    assert {t: kw["confirm"] for t, (_, kw) in seen.items()} == {
+        "pc_deposit": True, "pc_withdraw": True, "pc_move": True, "bury": True, "bench": True, "unbench": False}
+    assert all("confirm" in args for _, args in played)
+
+
+@pytest.mark.parametrize("mode,after", [("battle", None), ("overworld", 2)])
+def test_press_buttons_in_battle_makes_the_run_count_unknown(monkeypatch, mode, after):
+    from types import SimpleNamespace as NS
+
+    from pipeline.state.reader import GameState
+    actor = NS(_run_tries=2)
+    ex = NS(keys_pressed=lambda keys: None, note_text=lambda st: None, _battle=actor)
+    monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (NS(press=lambda steps: 7), None, ex))
+    monkeypatch.setattr(mcp_server, "read_state", lambda c, p: GameState(frame=1, mode=mode, map_group=0, map_num=1, x=2, y=3))
+    monkeypatch.setattr(mcp_server, "_play", lambda tool, args, fn: fn())
+    assert mcp_server.press_buttons([{"keys": ["Right"]}])["frame"] == 7
+    assert actor._run_tries == after
+
+
 def test_narrate_passes_note_arguments(monkeypatch):
     from types import SimpleNamespace as NS
     got = []
