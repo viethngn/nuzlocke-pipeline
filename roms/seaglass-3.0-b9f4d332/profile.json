@@ -1369,6 +1369,13 @@
       "evidence": [
         "across a warp callback2 read 0x08179791 -> 0x08179991 -> 0x0813DF8D -> 0x081799C1 -> 0x08179791; the first new function's literal pool (0x08179990+0x40) holds the next two (CB2_DoChangeMap, CB2_LoadMap2) and gMain 0x030014B4"
       ]
+    },
+    "ability_effects": {
+      "Water Power": {
+        "type_boost": {
+          "Water": 2.0
+        }
+      }
     }
   },
   "symbols": {

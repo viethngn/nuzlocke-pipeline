@@ -123,9 +123,10 @@ def ability_effect(name: str, tables) -> dict | None:
     return ((getattr(prof, "mechanics", None) or {}).get("ability_effects") or {}).get(name)
 
 
-# shortcut: an ability the calc does not know is assumed to boost a foe's hit by at most 1.5x (D-180); a hack ability
-# stronger than that, or one that acts another way (multi-hit, crit, priority), slips past; describe it in the profile
-UNMODELLED_ABILITY_BOUND = 1.5
+# shortcut: an ability the calc does not know is assumed to boost a foe's hit by at most 2x (D-180, D-191: a hack's
+# Water Power measured 2x); a stronger one, or one that acts another way (multi-hit, crit, priority), slips past;
+# describe it in the profile
+UNMODELLED_ABILITY_BOUND = 2.0
 
 
 def _scale(x: float, k: float, foe: bool) -> float:
