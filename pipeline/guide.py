@@ -879,7 +879,12 @@ TOPICS: dict[str, dict] = {
                         "the kind was unreadable) records none. The run's naming `theme` is guidance, not checked.",
             "advance_dialog": "An Egg's hatch: it pages \"Oh?\", then waits through the hatch scene pressing nothing "
                               "and stops at interrupted/hatch_nickname_prompt; on a ROM where that scene is not "
-                              "discovered yet it stops at interrupted/egg_hatching with the steps to do by hand."}},
+                              "discovered yet it stops at interrupted/egg_hatching with the steps to do by hand.",
+            "interact": "Turns with one tap only when not facing that way already (facing it, it presses A only), so it "
+                        "never walks. Refused with nothing pressed: failed/door_ahead (the tap would take a door or "
+                        "warp ahead, or an arrow warp underfoot: walk_to it to go through), failed/facing_unknown, "
+                        "failed/tiles_unread. If a press still moved the player: interrupted/moved with `map_changed` "
+                        "(true when it went through a warp), nothing pressed after it."}},
     "grind": {"question": "How does grind train, and why did it stop?",
         "tools": {
             "grind": "wild battles with one move up to a level",
