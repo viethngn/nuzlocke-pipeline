@@ -684,8 +684,9 @@ class Recorder:
         if tool == "party_order" and out.get("reordered"):
             self._emit("party_reorder", {"from": out.get("from"), "to": out.get("to"),
                                          "personalities": out.get("personalities")}, after, ids=ids)
+        logged = []    # items this call logged its own use event for (casefolded): the player's "used X!" is that use
         for key, tools in (("item_event", ("give_item", "take_item", "use_item", "use_repel", "battle_turn", "learn_move")),
-                           ("item_events", ("grind",)), ("grind_event", ("grind",)),
+                           ("item_events", ("grind", "battle_turn")), ("grind_event", ("grind",)),
                            ("mart_event", ("buy", "sell")), ("nickname_event", ("nickname",)), ("pc_event", PC_TOOLS),
                            ("party_event", ("choose_party",))):
             got = out.get(key) if tool in tools else None
@@ -695,6 +696,8 @@ class Recorder:
                 t = ev.pop("type", None)
                 if isinstance(t, str) and t:
                     self._emit(t, ev, after, shot=key == "nickname_event", ids=ids)
+                    if key in ("item_event", "item_events") and ev.get("item"):
+                        logged.append(str(ev["item"]).casefold())
                 else:  # a malformed actor event: note it and keep deriving the rest of the call
                     self._emit("record_error", {"tool": tool, "key": key, "event": ev,
                                                 "why": "actor event without a type: not logged"}, after, ids=ids)
@@ -710,20 +713,24 @@ class Recorder:
                        | ({"lines": out["lines"]} if out.get("lines") else {})
                        | ({"preview_after": out["state_summary"]} if out.get("reason") == "turn"
                           and isinstance(out.get("state_summary"), dict) else {}), after, ids=ids)
-        # our own bag item or ball is logged by its item_event or the catch: its "You used X!" line is not logged again
-        mine = [str(n).casefold() for n in ((args.get("action") or {}).get("item") if tool == "battle_turn" else None,
-                                            args.get("ball") if tool == "catch" else None) if isinstance(n, str)]
+        if tool == "catch" and isinstance(args.get("ball"), str):
+            logged.append(args["ball"].casefold())   # the ball's throw is the catch's own record
+        player = {"you", str(getattr(before or after, "player_name", "") or "").strip().casefold()} - {""}
         for ev in out.get("new_events") or []:
             t = ev.get("type")
             if t == "battle_item":
-                if (item := str(ev.get("item") or "").casefold()) in mine:
-                    mine.remove(item)
+                # whose use it is comes from the user the line names: the player's ("You" or the player's name) is ours
+                ours = str(ev.get("user") or "").strip().casefold() in player
+                if ours and (item := str(ev.get("item") or "").casefold()) in logged:
+                    logged.remove(item)          # already logged by its own event (item_used, the catch)
                     continue
                 sd = self._battle_data or {}
                 partner = "partner" in (getattr(before, "battle_format", None), getattr(after, "battle_format", None))
+                wild = sd.get("kind") == "wild"  # a wild Pokémon uses no items: no owner is invented
+                side = "you" if ours else "unknown" if partner or wild else "foe"
                 self._emit("battle_item", {k: v for k, v in ev.items() if k != "type"}
-                           | {"side": "unknown" if partner else "foe", "battle_kind": sd.get("kind"),
-                              "trainer": sd.get("trainer")}, after, ids=ids)
+                           | {"side": side, "battle_kind": sd.get("kind")}
+                           | ({} if wild else {"trainer": sd.get("trainer")}), after, ids=ids)
             elif t in MOVE_EVENTS:
                 data = {k: v for k, v in ev.items() if k != "type"}
                 if t == "evolution" and data.get("to_species") is None and data.get("decision") != "cancel":

@@ -723,3 +723,49 @@ def test_a_trainers_battle_item_is_logged_once_and_our_own_use_not_twice(tmp_pat
     assert len(got) == 1 and (got[0]["user"], got[0]["item"], got[0]["side"], got[0]["turn"]) == (
         "LEADER BRAWLY", "Super Potion", "foe", 2)
     assert types(d).count("item_used") == 1
+
+
+def _item_line(user, item="Potion", turn=1):
+    return {"type": "battle_item", "user": user, "item": item, "turn": turn}
+
+
+def _used(item="Potion"):
+    return {"type": "item_used", "item": item, "in_battle": True, "target": 0, "personality": 1}
+
+
+def test_our_doubles_item_order_is_logged_once_and_never_as_a_foe(tmp_path):
+    rec, d = make(tmp_path, [st("battle")] * 4)
+    rec.around("battle_turn", {"action": {"orders": [{"pos": "left", "item": "Potion", "target": 0}]}}, lambda: {
+        "status": "done", "reason": "turn", "state_summary": {}, "item_events": [_used()],
+        "new_events": [_item_line("You")]})
+    assert types(d).count("item_used") == 1 and types(d).count("battle_item") == 0
+
+
+def test_foe_and_we_use_the_same_item_in_one_call(tmp_path):
+    rec, d = make(tmp_path, [st("battle")] * 4)
+    rec._screen = lambda c, p: NS(is_trainer=True, mode="battle")
+    rec.around("battle_turn", {"action": {"item": "Potion", "target": 0}}, lambda: {
+        "status": "done", "reason": "turn", "state_summary": {}, "item_event": _used(),
+        "new_events": [_item_line("LEADER BRAWLY"), _item_line("You")]})
+    got = [e["data"] for e in events(d) if e["type"] == "battle_item"]
+    assert [(g["user"], g["side"], g["battle_kind"]) for g in got] == [("LEADER BRAWLY", "foe", "trainer")]
+    assert types(d).count("item_used") == 1
+
+
+def test_a_player_named_item_line_with_no_item_in_the_call_is_logged_as_ours(tmp_path):
+    s = st("battle")
+    s.player_name = "MAY"
+    rec, d = make(tmp_path, [s] * 4)
+    rec.around("battle_turn", {"action": {"move": 0}}, lambda: {
+        "status": "done", "reason": "turn", "state_summary": {}, "new_events": [_item_line("MAY")]})
+    got = [e["data"] for e in events(d) if e["type"] == "battle_item"]
+    assert len(got) == 1 and got[0]["side"] == "you"
+
+
+def test_a_wild_battle_item_line_has_no_invented_owner(tmp_path):
+    rec, d = make(tmp_path, [st("battle")] * 4)
+    rec._screen = lambda c, p: NS(is_trainer=False, mode="battle")
+    rec.around("battle_turn", {"action": {"move": 0}}, lambda: {
+        "status": "done", "reason": "turn", "state_summary": {}, "new_events": [_item_line("WALLY")]})
+    got = [e["data"] for e in events(d) if e["type"] == "battle_item"]
+    assert len(got) == 1 and got[0]["side"] == "unknown" and "trainer" not in got[0]
