@@ -575,17 +575,40 @@ def test_bury_goes_to_the_last_box_and_names_the_graveyard():
     clean(g)
 
 
-def test_bury_names_the_held_item_and_takes_nothing():
+def _holder(*others):
     dead = pm(101, dead=True, name="Gone")
     dead["item"] = 13
-    g = PcGame([pm(100), dead])
+    g = PcGame([*others, dead])
     ex = make_exec(g)
     ex._items_cache = {13: {"name": "Potion"}}
+    return g, ex
+
+
+def test_bury_refuses_a_holder_before_any_press():
+    g, ex = _holder(pm(100))
     r = ex.bury(2)
+    assert r["status"] == "failed" and r["reason"] == "holds_item" and r["held_item"] == "Potion"
+    assert "take_item" in r["hint"] and "keep_item=True" in r["hint"]
+    assert g.log == [] and [m["p"] for m in g.party] == [100, 101]
+
+
+def test_bury_with_keep_item_buries_it_with_the_item():
+    g, ex = _holder(pm(100))
+    r = ex.bury(2, keep_item=True)
     assert r["status"] == "done" and r["held_item"] == "Potion"
-    assert r["hint"].startswith("Gone holds Potion: it goes to the graveyard box with it unless you take_item first")
+    assert r["hint"].startswith("Gone held Potion: the item went to the graveyard box with it")
     assert g.boxes[13][0]["item"] == 13
-    assert "held_item" not in make_exec(PcGame([pm(100), pm(102, dead=True)])).bury(2)
+
+
+def test_bury_of_a_holder_refused_for_another_reason_still_names_the_item():
+    g, ex = _holder(pm(100, dead=True))
+    r = ex.bury(2)
+    assert r["reason"] == "last_pokemon" and r["held_item"] == "Potion" and "take_item" in r["hint"] and g.log == []
+
+
+def test_bury_of_one_holding_nothing_is_unchanged():
+    r = make_exec(PcGame([pm(100), pm(102, dead=True)])).bury(2)
+    assert r["status"] == "done" and "held_item" not in r
 
 
 def test_bury_honours_a_named_graveyard_and_bench_skips_it():
