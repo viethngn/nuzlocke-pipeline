@@ -7,6 +7,7 @@ from __future__ import annotations
 from pipeline.emu.client import KeyPress
 from pipeline.exec import hatch
 from pipeline.exec.navigator import DELTA
+from pipeline.world import behaviors as B
 from pipeline.exec.result import goal_result
 from pipeline.state.reader import GameState
 
@@ -16,6 +17,7 @@ A_HOLD, A_RELEASE = 4, 20
 CURSOR_HOLD, CURSOR_RELEASE = 4, 8
 TURN_HOLD, TURN_RELEASE = 2, 8
 UNLOCK_GRACE_FRAMES = 20
+SETTLE_FRAMES = 120       # after a press moved the player: a door warp changes the map ~50 frames after the step (live)
 MAX_UNKNOWN_POLLS = 6
 # after text, a trainer battle's intro reads `unknown` for longer than one scene poll (tides-03 e000427):
 # wait it out (bounded, nothing pressed) before calling it an unknown scene
@@ -204,23 +206,69 @@ class DialogueMixin:
         steps = 0
         if direction is not None and direction not in DELTA:
             return goal_result("failed", goal, "bad_direction", 0, s)
+        if direction is not None and s.facing is None:
+            s = self._state()                        # facing unread: once more, then never a blind tap
+            if s.mode != "overworld" or s.facing is None:
+                return goal_result("failed", goal, "facing_unknown", 0, s,
+                                   "the player's facing could not be read; a direction tap facing that way already "
+                                   "would step; nothing was pressed")
         if direction is not None and s.facing != direction:
+            # a direction press toward a door, or along an arrow warp, warps whatever the facing: never pressed here
+            door = self._warp_ahead(s, direction)
+            if door:
+                return goal_result("failed", goal, door[0], 0, s, door[1])
             # a tap only turns when facing another way; facing it already, it would step
             self._tap(direction.capitalize(), TURN_HOLD, TURN_RELEASE)
             steps += 1
-            t = self._state()
-            if (t.x, t.y) != (s.x, s.y):
-                return goal_result("interrupted", goal, "moved", steps, t,
-                                   f"the turn tap moved the player from ({s.x}, {s.y}) to ({t.x}, {t.y}); "
-                                   "nothing was pressed after it")
+            if moved := self._moved(goal, s, steps, "the turn tap"):
+                return moved
         self._tap("A", A_HOLD, A_RELEASE)
         steps += 1
-        s = self._wait_dialogue()
-        if s.mode == "battle":
-            return goal_result("interrupted", goal, "battle", steps, s)
-        if s.mode != "dialogue":
-            return goal_result("done", goal, "no_dialogue", steps, s)
+        t = self._wait_dialogue()
+        if t.mode == "battle":
+            return goal_result("interrupted", goal, "battle", steps, t)
+        if t.mode != "dialogue":
+            return self._moved(goal, s, steps, "A") or goal_result("done", goal, "no_dialogue", steps, t)
         return self._advance_loop(goal, steps, [], MAX_PRESSES)
+
+    def _warp_ahead(self, s: GameState, direction: str) -> tuple[str, str] | None:
+        """(reason, hint) when a `direction` press would take a warp: a door or warp tile ahead, or an arrow warp
+        underfoot pointing that way; or when the tiles cannot be read. None when the press can only turn."""
+        dx, dy = DELTA[direction]
+        x, y = s.x + dx, s.y + dy
+        try:
+            world = self.world_cache.get(self.client, self.profile, self.rom, s)
+            warp = (x, y) in {(w.x, w.y) for w in world.map.warps} \
+                or (world.in_bounds(x, y) and B.is_door(world.behavior(x, y)))
+            arrow = world.in_bounds(s.x, s.y) and B.arrow_warp_dir(world.behavior(s.x, s.y)) == \
+                {"up": "north", "down": "south", "left": "west", "right": "east"}[direction]
+        except Exception as e:  # noqa: BLE001 - unread tiles: a turn tap could warp, so none is pressed
+            return "tiles_unread", (f"the tiles around the player could not be read ({type(e).__name__}); a {direction} "
+                                    "tap could take a door or warp; nothing was pressed")
+        if warp or arrow:
+            where = f"the door or warp at ({x}, {y})" if warp else f"the arrow warp under the player at ({s.x}, {s.y})"
+            return "door_ahead", (f"pressing {direction} would go through {where}; nothing was pressed. To go through, "
+                                  "walk_to it; to press A on something else, face it from another tile")
+        return None
+
+    def _moved(self, goal: dict, s: GameState, steps: int, what: str) -> dict | None:
+        """interrupted/moved when the position or the map changed since `s` (waiting out a warp the step started,
+        pressing nothing), with `map_changed`; None when the player is where it was."""
+        t = self._state()
+        if (t.x, t.y, t.map_group, t.map_num) == (s.x, s.y, s.map_group, s.map_num):
+            return None
+        waited = 0
+        while (t.map_group, t.map_num) == (s.map_group, s.map_num) and waited < SETTLE_FRAMES:
+            self.client.advance(CHUNK)
+            waited += CHUNK
+            t = self._state()
+        changed = (t.map_group, t.map_num) != (s.map_group, s.map_num)
+        where = f"map {t.map_group}.{t.map_num} at ({t.x}, {t.y})" if changed else f"({t.x}, {t.y})"
+        out = goal_result("interrupted", goal, "moved", steps, t,
+                          f"{what} moved the player from ({s.x}, {s.y}) on map {s.map_group}.{s.map_num} to {where}"
+                          f"{' (the map changed)' if changed else ''}; nothing was pressed after it")
+        out["map_changed"] = changed
+        return out
 
     def choose(self, option: int) -> dict:
         goal = {"type": "choose", "option": option}

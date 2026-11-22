@@ -241,12 +241,31 @@ def test_choose_requires_prompt():
     assert r["status"] == "failed" and r["reason"] == "no_prompt" and sim.presses == []
 
 
+def _world(warps=(), doors=(), arrow=None):
+    """A WorldCache stand-in: warp events at `warps`, door behaviours at `doors`, an arrow warp `arrow` = (x, y, mb)."""
+    from types import SimpleNamespace as NS
+    from pipeline.world import behaviors as B
+
+    def behavior(x, y):
+        if arrow and (x, y) == arrow[:2]:
+            return arrow[2]
+        return B.MB_NON_ANIMATED_DOOR if (x, y) in doors else 0
+    world = NS(map=NS(warps=[NS(x=x, y=y) for x, y in warps]), in_bounds=lambda x, y: True, behavior=behavior)
+    return NS(get=lambda *a: world)
+
+
+def exw(sim, **kw):
+    e = ex(sim)
+    e.world_cache = _world(**kw)
+    return e
+
+
 def test_interact_turns_then_a_then_advances():
     sim = Sim([])
     sim.read = lambda c, p: GameState(
         frame=0, mode="dialogue" if 1 <= sim.presses.count("A") < 2 else "overworld",
-        map_group=0, map_num=0, x=0, y=0, text="Hi")
-    r = ex(sim).interact("up")
+        map_group=0, map_num=0, x=0, y=0, facing="down", text="Hi")
+    r = exw(sim).interact("up")
     assert sim.presses == ["Up", "A", "A"] and r["status"] == "done"
     assert r["hint"] == "Hi"
 
@@ -264,9 +283,63 @@ def test_interact_stops_when_the_tap_moved_the_player():
     sim = Sim([])
     sim.read = lambda c, p: GameState(frame=0, mode="overworld", map_group=0, map_num=0,
                                       x=0, y=-sim.presses.count("Up"), facing="down")
-    r = ex(sim).interact("up")
-    assert r["status"] == "interrupted" and r["reason"] == "moved"
+    r = exw(sim).interact("up")
+    assert r["status"] == "interrupted" and r["reason"] == "moved" and r["map_changed"] is False
     assert "A" not in sim.presses and "(0, 0)" in r["hint"] and "(0, -1)" in r["hint"]
+
+
+def test_interact_says_when_the_tap_changed_the_map():
+    """Live (task 24 check 1f): the step landed on a warp ~50 frames before the map changed; the result named the old
+    map and did not say the map changed."""
+    sim = Sim([])
+    sim.waited = 0
+    sim.advance = lambda n: setattr(sim, "waited", sim.waited + n)
+    sim.read = lambda c, p: GameState(frame=0, mode="overworld", map_group=0, map_num=11 if sim.waited < 50 else 3,
+                                      x=2, y=11 - sim.presses.count("Up"), facing="down")
+    r = exw(sim).interact("up")
+    assert (r["status"], r["reason"], r["map_changed"]) == ("interrupted", "moved", True), r
+    assert "the map changed" in r["hint"] and sim.presses == ["Up"]
+
+
+def test_interact_never_presses_toward_a_door():
+    """Live (task 24 check 1f, item 156): facing down below the Dewford Center door, interact("up") tapped Up and the
+    door warp took the player inside. Up toward a door warps whatever the facing."""
+    for kw in ({"warps": [(0, -1)]}, {"doors": [(0, -1)]}):
+        sim = Sim([])
+        sim.read = lambda c, p: GameState(frame=0, mode="overworld", map_group=0, map_num=0, x=0, y=0, facing="down")
+        r = exw(sim, **kw).interact("up")
+        assert (r["status"], r["reason"]) == ("failed", "door_ahead") and sim.presses == [], (kw, r)
+        assert "(0, -1)" in r["hint"] and "walk_to" in r["hint"]
+
+
+def test_interact_never_presses_along_an_arrow_warp_underfoot():
+    from pipeline.world import behaviors as B
+    sim = Sim([])
+    sim.read = lambda c, p: GameState(frame=0, mode="overworld", map_group=0, map_num=0, x=0, y=0, facing="up")
+    r = exw(sim, arrow=(0, 0, B.MB_SOUTH_ARROW_WARP)).interact("down")
+    assert (r["status"], r["reason"]) == ("failed", "door_ahead") and sim.presses == [], r
+
+
+def test_interact_already_facing_a_door_presses_only_a():
+    sim = Sim([])
+    sim.read = lambda c, p: GameState(frame=0, mode="overworld", map_group=0, map_num=0, x=0, y=0, facing="up")
+    r = exw(sim, doors=[(0, -1)]).interact("up")
+    assert sim.presses == ["A"] and (r["status"], r["reason"]) == ("done", "no_dialogue"), r
+
+
+def test_interact_with_unread_tiles_presses_nothing():
+    sim = Sim([])
+    sim.read = lambda c, p: GameState(frame=0, mode="overworld", map_group=0, map_num=0, x=0, y=0, facing="down")
+    r = ex(sim).interact("up")                    # no profile: the world cannot be read
+    assert (r["status"], r["reason"]) == ("failed", "tiles_unread") and sim.presses == [], r
+
+
+def test_interact_says_when_the_a_press_moved_the_player():
+    sim = Sim([])
+    sim.read = lambda c, p: GameState(frame=0, mode="overworld", map_group=0, map_num=0,
+                                      x=sim.presses.count("A"), y=0, facing="up")
+    r = ex(sim).interact("up")
+    assert (r["status"], r["reason"], r["map_changed"]) == ("interrupted", "moved", False), r
 
 
 def _unknown(sim):
@@ -467,10 +540,17 @@ def test_step_dialogue_without_pc_text_presses_a_once_then_only_b():
     assert "sMenu" not in out.symbols
 
 
-def test_interact_with_an_unread_facing_turns_first():
+def test_interact_with_an_unread_facing_reads_again_then_refuses():
+    """Review: facing None and already facing that way, a tap would step with no sight, warp or encounter check."""
     sim = Sim([])
-    sim.read = lambda c, p: GameState(
-        frame=0, mode="dialogue" if 1 <= sim.presses.count("A") < 2 else "overworld",
-        map_group=0, map_num=0, x=0, y=0, facing=None, text="Hi")
-    r = ex(sim).interact("down")
-    assert sim.presses == ["Down", "A", "A"] and r["status"] == "done"
+    reads = []
+    sim.read = lambda c, p: reads.append(1) or GameState(frame=0, mode="overworld", map_group=0, map_num=0, x=0, y=0,
+                                                          facing=None if len(reads) < 3 else "up")
+    r = exw(sim).interact("down")
+    assert (r["status"], r["reason"]) == ("failed", "facing_unknown") and sim.presses == [], r
+    reads.clear()                                  # read once more: the second read has it
+    sim.read = lambda c, p: reads.append(1) or GameState(
+        frame=0, mode="dialogue" if 1 <= sim.presses.count("A") < 2 else "overworld", map_group=0, map_num=0,
+        x=0, y=0, facing=None if len(reads) < 2 else "up", text="Hi")
+    r = exw(sim).interact("down")
+    assert sim.presses == ["Down", "A", "A"] and r["status"] == "done", r
