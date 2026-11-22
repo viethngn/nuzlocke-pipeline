@@ -43,6 +43,16 @@ class MenuError(Exception):
         self.reason, self.hint, self.screen, self.facts = reason, hint, screen, facts
 
 
+def not_ours_hint(reason: str, screen: str, text: str, menu: str) -> str:
+    """A reach that met something other than ``menu`` presses nothing on it (B could answer NO to a gift): say what
+    is open and what the player calls next."""
+    what = ("nobody answered: nothing is open" if screen == "overworld" else
+            f"a prompt that is not {menu} is open: answer it with answer_prompt" if reason == "choice_prompt" else
+            f"text that is not {menu} is still open: call advance_dialog" if screen == "dialogue" else
+            f"an unknown screen ({screen}) is open: look with screenshot")
+    return f"{what}; nothing was pressed after the interact" + (f" (text: {text})" if text else "")
+
+
 def party_actions_addr(client, p: Profile) -> int:
     """Address of the party submenu's action ids, read now: *sPartyMenuInternal + layouts.PartyMenuInternal.actions.
     The struct is a heap block that sits elsewhere per map (tides-04 item 95: 0x0201D820 on the field, 0x0201DA9C in

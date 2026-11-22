@@ -269,7 +269,7 @@ def clean(g):
     assert g.bad == [] and g.screen == "over"
 
 
-def real_reach_exec(g, opens, greeting):
+def real_reach_exec(g, opens, greeting, reason="choice_prompt", sub="browse", status="interrupted"):
     """An executor whose _reach_clerk runs for real: in the mart, in front of the clerk; interact opens ``opens``."""
     ex = make_exec(g)
     del ex._reach_clerk
@@ -279,9 +279,9 @@ def real_reach_exec(g, opens, greeting):
     ex._nurse_spot = lambda world, s, o: ((1, 5), "up")
 
     def interact(face):
-        g.screen, g.cur, g.msg = opens, 0, greeting
+        g.screen, g.sub, g.cur, g.msg = opens, sub, 0, greeting
         g.sync()
-        return {"status": "interrupted", "reason": "choice_prompt", "hint": greeting}
+        return {"status": status, "reason": reason, "hint": greeting or None}
     ex.interact = interact
     return ex
 
@@ -293,12 +293,36 @@ def test_the_clerk_menu_is_recognised_by_its_screen_not_its_greeting():
     clean(g)
 
 
-def test_a_reach_that_opens_no_clerk_menu_closes_it_with_b():
+def test_someone_elses_yes_no_is_left_alone():
     g = MartGame(money=1000)
-    r = real_reach_exec(g, "talk", "Can I help you? Nice weather.").buy("Potion", 1)
-    assert r["status"] == "failed" and r["reason"] == "no_clerk_menu" and r["closed"] is True
-    assert [k for k, *_ in g.log] == ["B"]
+    r = real_reach_exec(g, "talk", "Take this Pokémon?", sub="prompt").buy("Potion", 1)
+    assert r["status"] == "failed" and r["reason"] == "no_clerk_menu" and r["closed"] is False
+    assert "answer_prompt" in r["hint"] and g.log == []
+
+
+def test_a_script_still_running_is_left_alone():
+    g = MartGame(money=1000)
+    r = real_reach_exec(g, "talk", "Long ago, the sea...", reason="step_budget").buy("Potion", 1)
+    assert r["reason"] == "no_clerk_menu" and r["closed"] is False and "advance_dialog" in r["hint"] and g.log == []
+
+
+def test_nobody_there_closes_nothing():
+    g = MartGame(money=1000)
+    r = real_reach_exec(g, "over", "", reason="no_dialogue", status="done").buy("Potion", 1)
+    assert r["reason"] == "no_clerk_menu" and r["closed"] is False and g.log == []
+
+
+def test_a_shop_screen_the_reach_landed_on_is_closed_with_b():
+    g = MartGame(money=1000)
+    r = real_reach_exec(g, "list", "").buy("Potion", 1)
+    assert r["reason"] == "no_clerk_menu" and r["closed"] is True
+    assert {k for k, *_ in g.log} == {"B"}
     clean(g)
+
+
+def test_a_battle_from_the_interact_passes_through():
+    g = MartGame(money=1000)
+    assert real_reach_exec(g, "over", "", reason="battle").buy("Potion", 1)["reason"] == "battle" and g.log == []
 
 
 # -- pure parsing ------------------------------------------------------------------------------------------------

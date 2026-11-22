@@ -22,7 +22,7 @@ import json
 import re
 
 from pipeline import paths
-from pipeline.exec.menus import MenuDriver, MenuError
+from pipeline.exec.menus import MenuDriver, MenuError, not_ours_hint
 from pipeline.exec.result import goal_result
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.discover.mart import money, parse_buy_prompt, parse_sell_prompt
@@ -243,9 +243,14 @@ class MartMixin:
         text = " ".join(x for x in (r.get("hint"), st.text) if x)
         if r["status"] == "interrupted" and r["reason"] in ("battle", "moved"):
             return res(r["status"], r["reason"], st, r.get("hint"))
-        if self.mart_driver.mart_screen() != "clerk_menu":
-            closed = self.mart_driver.back_to_overworld()      # B only: whatever the interact opened stays shut
+        sc = self.mart_driver.mart_screen()
+        if sc == "clerk_menu":
+            return None
+        if sc in ("mart_list", "sell_bag"):  # our own screen: B (only B) closes it
+            closed = self.mart_driver.back_to_overworld()
             return res("failed", "no_clerk_menu", self._state(), text or None, text_seen=text or None, closed=closed)
+        return res("failed", "no_clerk_menu", st, not_ours_hint(r["reason"], sc, text, "the clerk menu"), text_seen=text or None,
+                   closed=False)
         return None
 
     def _mart_run(self, goal: dict, s, body, iid: int | None, **extra) -> dict:
