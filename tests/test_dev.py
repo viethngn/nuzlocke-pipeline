@@ -13,6 +13,7 @@ KEY, TBL, PARTY, COUNT = 0xC110_BEEF, 0x02030000, 0x02024000, 0x02023FFD
 ITEMS = {"1": {"id": 1, "name": "Poké Ball", "pocket": "Poké Balls"}, "13": {"id": 13, "name": "Potion", "pocket": "Items"},
          "200": {"id": 200, "name": "Old Rod", "pocket": "Key Items"}}
 POCKETS = {"Items": 0x10, "Poké Balls": 0x50, "Key Items": 0x90}     # SaveBlock1 offsets; 4 slots each in the fake
+GMAIN, BMONS, STRIDE, BATTLE_CB, OW_CB = 0x03002000, 0x02024084, 0x60, 0x08038001, 0x08085001
 
 
 class Client:
@@ -27,6 +28,7 @@ class Client:
             for s in range(4):
                 self.put(SB1 + off + 4 * s, struct.pack("<HH", 0, KEY & 0xFFFF))      # empty slots: id 0, qty field = key
         self.put(COUNT, bytes([2]))
+        self.put(GMAIN + 4, struct.pack("<I", OW_CB))                 # on the overworld: not in a battle
         for i, (hp, mx) in enumerate(((5, 20), (1, 12))):
             self.put(PARTY + 100 * i + 0x56, struct.pack("<HH", hp, mx))
             self.put(PARTY + 100 * i + 0x50, struct.pack("<I", 7))
@@ -51,9 +53,10 @@ def profile():
     s = {"gSaveBlock1Ptr": Symbol(PTR1, 4, ["t"]), "gSaveBlock2Ptr": Symbol(PTR2, 4, ["t"]),
          "sb2.encryptionKey": Symbol(KEY_OFF, 4, ["t"]), "sb1.money": Symbol(MONEY_OFF, 4, ["t"]),
          "gBagPockets": Symbol(TBL, 24, ["t"]), "gPlayerParty": Symbol(PARTY, 600, ["t"]),
-         "gPlayerPartyCount": Symbol(COUNT, 1, ["t"])}
+         "gPlayerPartyCount": Symbol(COUNT, 1, ["t"]), "gMain": Symbol(GMAIN, 8, ["t"])}
     pk = {n: {"index": i, "offset": off, "slots": 4} for i, (n, off) in enumerate(POCKETS.items())}
-    return Profile(rom_id="t", sha1="", base="x", layout="expansion", symbols=s, mode_signatures={}, layouts={"Bag": {"pockets": pk}})
+    return Profile(rom_id="t", sha1="", base="x", layout="expansion", symbols=s,
+                   mode_signatures={"battle": BATTLE_CB, "overworld": OW_CB}, layouts={"Bag": {"pockets": pk}})
 
 
 def test_give_item_uses_an_empty_slot_then_grows_the_stack_and_verifies():
@@ -214,8 +217,7 @@ def test_a_real_run_still_refuses_with_no_write_and_no_event(session, monkeypatc
     assert code == 1 and c.writes == [] and not (d / "events.jsonl").exists()
 
 
-# --- set-battle-move: gBattleMons[battler] moves/pp, battle copy only ---
-GMAIN, BMONS, STRIDE, BATTLE_CB, OW_CB = 0x03002000, 0x02024084, 0x60, 0x08038001, 0x08085001
+# --- battle fixtures: gBattleMons, the game in a battle or on the overworld ---
 BLAY = {"species": 0x0, "moves": 0xC, "pp": 0x24}
 
 
@@ -257,69 +259,43 @@ def battle_profile():
     return p
 
 
-def test_set_battle_move_writes_the_battle_copy_and_reads_back():
-    c, p = battle_client(), battle_profile()
-    r = dev.set_battle_move(c, p, Tables(), "left", 2, "earthquake")
-    assert r == {"pos": "left", "battler": 0, "slot": 2, "old_move": None, "old_pp": 0, "move": "Earthquake",
-                 "move_id": 89, "pp": 10}
-    assert c.read(BMONS + 0xC + 4, 2) == struct.pack("<H", 89) and c.read(BMONS + 0x24 + 2, 1) == bytes([10])
-    r = dev.set_battle_move(c, p, Tables(), "left", 0, "57")          # by id
-    assert (r["old_move"], r["old_pp"], r["move"], r["pp"]) == ("Tackle", 20, "Surf", 15)
-    assert all(BMONS <= a < BMONS + STRIDE for a, _ in c.writes)      # battler 0 only; party untouched
+def test_every_cheat_refuses_in_a_battle_with_nothing_written():
+    """D-182: no cheat may change a battle; the refusal comes before any write."""
+    calls = {"give-item": lambda c, p: dev.give_item(c, p, ITEMS, "Potion", 1),
+             "set-money": lambda c, p: dev.set_money(c, p, 5),
+             "heal-party": lambda c, p: dev.heal_party(c, p),
+             "set-party-mon": lambda c, p: dev.set_party_mon(c, p, PartyTables(), 0, hp=1),
+             "set-flag": lambda c, p: dev.set_flag(c, p, 1001, True),
+             "set-badges": lambda c, p: dev.set_badges(c, p, 1)}
+    for name, call in calls.items():
+        c, p = (party_client(in_battle=True), party_profile()) if name == "set-party-mon" else (battle_client(), flags_profile())
+        with pytest.raises(dev.DevError, match="outside a battle"):
+            call(c, p)
+        assert c.writes == [], name
+    c = WarpClient()
+    c.put(GMAIN + 4, struct.pack("<I", BATTLE_CB))
+    c.writes = []
+    with pytest.raises(dev.DevError, match="outside a battle"):
+        dev.warp(c, warp_profile(), 1, 3, 1, 1)
+    assert c.writes == []
 
 
-def test_set_battle_move_refuses_with_nothing_written():
-    p, t = battle_profile(), Tables()
-    for c, args, msg in ((battle_client(in_battle=False), ("left", 0, "Surf"), "not in a battle"),
-                         (battle_client(), ("right", 0, "Surf"), "empty"),
-                         (battle_client(), ("left", 4, "Surf"), "slot"),
-                         (battle_client(), ("middle", 0, "Surf"), "left or right"),
-                         (battle_client(), ("left", 0, "Earthqake"), "unknown move.*earthquake"),
-                         (battle_client(), ("left", 0, "999"), "unknown move")):
-        with pytest.raises(dev.DevError, match=msg):
-            dev.set_battle_move(c, p, t, *args)
-        assert c.writes == []
+def test_a_profile_without_a_battle_signature_refuses_every_cheat():
+    p = profile()
+    del p.mode_signatures["battle"]
+    c = Client()
+    for call in (lambda: dev.give_item(c, p, ITEMS, "Potion", 1), lambda: dev.set_money(c, p, 5),
+                 lambda: dev.heal_party(c, p)):
+        with pytest.raises(dev.DevError, match="cannot tell whether a battle is on"):
+            call()
+    assert c.writes == []
 
 
-def test_set_battle_move_verifies_the_write():
-    c, p = battle_client(), battle_profile()
-    c.write = lambda a, b: c.writes.append((a, b))          # the write does not stick
-    with pytest.raises(dev.DevError, match="verification failed") as e:
-        dev.set_battle_move(c, p, Tables(), "left", 1, "Surf")
-    assert e.value.data["move"] == "Surf" and e.value.data["old_move"] == "Pound"
-
-
-def _cmd_set_battle_move(monkeypatch):
-    import argparse
+def test_set_battle_move_is_gone():
     from pipeline import cli
-    from pipeline.emu import client as emu
-    c = battle_client()
-    monkeypatch.setattr(emu, "EmuClient", lambda: c)
-    monkeypatch.setattr("pipeline.rom.profile.load_profile", lambda r: battle_profile())
-    monkeypatch.setattr(dev, "load_tables", lambda rom_id, prof: Tables())
-    ns = argparse.Namespace(rom_id="rom1", dev_cmd="set-battle-move", pos="left", slot=3, move="Earthquake")
-    return c, cli.cmd_dev(ns)
-
-
-def test_set_battle_move_on_a_test_run_is_logged_with_old_and_new_move(session, monkeypatch):
-    d = session("pipeline-tests", "active")
-    c, code = _cmd_set_battle_move(monkeypatch)
-    assert code == 0 and c.read(BMONS + 0xC + 6, 2) == struct.pack("<H", 89)
-    ev = json.loads((d / "events.jsonl").read_text().splitlines()[-1])
-    assert ev["type"] == "cheat" and ev["data"]["what"] == "set-battle-move"
-    assert ev["data"]["old_move"] is None and ev["data"]["move"] == "Earthquake" and ev["data"]["slot"] == 3
-
-
-def test_set_battle_move_on_a_real_run_writes_nothing(session, monkeypatch):
-    d = session("main-story", "active")
-    c, code = _cmd_set_battle_move(monkeypatch)
-    assert code == 1 and c.writes == [] and not (d / "events.jsonl").exists()
-
-
-def test_set_battle_move_cli_parses():
-    from pipeline import cli
-    ns = cli.build_parser().parse_args(["dev", "set-battle-move", "rom1", "right", "1", "Surf"])
-    assert (ns.dev_cmd, ns.pos, ns.slot, ns.move) == ("set-battle-move", "right", 1, "Surf")
+    assert not hasattr(dev, "set_battle_move")
+    with pytest.raises(SystemExit):
+        cli.build_parser().parse_args(["dev", "set-battle-move", "rom1", "right", "1", "Surf"])
 
 
 # --- set-party-mon: encrypted substructs, checksum and stats rewritten; decoded back by the state reader ---
@@ -487,7 +463,7 @@ def test_warp_refuses_with_nothing_written():
                             (WarpClient(), warp_profile(), (1, 5, 1, 1, None), "no map 1.5"),
                             (WarpClient(), warp_profile(), (1, 3, 20, 1, (20, 20)), "off map"),
                             (locked(), warp_profile(), (1, 3, 1, 1, None), "locked"),
-                            (in_battle(), warp_profile(), (1, 3, 1, 1, None), "not on the overworld")):
+                            (in_battle(), warp_profile(), (1, 3, 1, 1, None), "outside a battle")):
         with pytest.raises(dev.DevError, match=msg):
             dev.warp(c, p, *args)
         assert c.writes == []
