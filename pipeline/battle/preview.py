@@ -654,12 +654,12 @@ def move_fails(user, mv: dict, target, fld: dict, rules: dict, cond, side: str, 
     return why
 
 
-def priority_facts(mons, rows, mvs, mv_of, labels, fld, rules) -> dict:
+def priority_facts(mons, rows, mvs, mv_of, labels, fld, rules, ours=()) -> dict:
     """Turn order per move. `lines` (order.priority): each move of either side outside priority 0 (Prankster, Gale
     Wings, Triage, Grassy Glide included), with the other side's moves it goes before and after, or why it fails
     (Psychic Terrain, Queenly Majesty and the like, Fake Out after its user's first turn); such a row gets `priority`.
-    `flinch` {side: [(chance, reason)]}: the other side's moves that go before this side's assumed move and can
-    flinch it. `warnings`: a foe priority move that goes first and flinches us or can KO us."""
+    `flinch` {side: [(chance, reason)]}: the other side's moves that go before this side's assumed move (the foe's:
+    before any of `ours`, our usable moves) and can flinch it. `warnings`: a foe priority move that goes first and flinches us or can KO us."""
     other = {"you": "foe", "foe": "you"}
     out = {"lines": [], "warnings": [], "flinch": {"you": [], "foe": []}}
     for side in SIDES:
@@ -686,6 +686,8 @@ def priority_facts(mons, rows, mvs, mv_of, labels, fld, rules) -> dict:
             if why:
                 continue
             first = first_chance(user, mv, side, target, mv_of[o] or _PLAIN, fld, rules)
+            if side == "foe" and ours:     # we may pick any usable move: the foe's best chance to go first
+                first = max(first_chance(user, mv, side, target, m, fld, rules) for m in ours)
             fl = flinch_chance(user, mv, target) * first
             if fl:
                 you = side == "foe"
@@ -960,6 +962,15 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     labels = {"you": f"your {getattr(state.player, 'nickname', '') or state.player.name}",
               "foe": f"the foe's {getattr(state.foe, 'nickname', '') or state.foe.name}"}
     mvs = {s: [r["_mv"] for r in rows[s]] for s in SIDES}
+
+    def usable(side: str) -> list:
+        """The moves `side` can use this turn: only its locked move when it is locked (hidden or Choice), else
+        every row not blocked, at 0 PP or failing; [] when none is known."""
+        lk = (e.move if (e := cond.get(side, "semi_invulnerable")) else None) or choice_lock(mons[side], cond, side)
+        if lk and (m := [mv for mv, r in zip(mvs[side], rows[side]) if _id(r["move"]) == _id(lk)]):
+            return m
+        return [mv for mv, r in zip(mvs[side], rows[side]) if not r.keys() & {"blocked", "no_pp", "fails"}]
+    can = {s: usable(s) for s in SIDES}
     bound_warns: list[str] = []      # a foe hit the plain numbers say cannot KO us, its unmodelled ability's bound can
     for side in ("you", "foe"):
         user, target = mons[side], mons[other[side]]
@@ -967,7 +978,11 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             mv = row.pop("_mv")
             fc = first_chance(user, mv, side, target, mv_of[other[side]] or _PLAIN, sfld, rules)
             moves_first = True if fc == 1 else False if fc == 0 else None
-            row["goes_first"] = round(fc, 3)
+            # ours the worst over the foe's usable moves, the foe's the best over ours; the basis when none is known
+            ends = sorted({first_chance(user, mv, side, target, m, sfld, rules) for m in can[other[side]]} or {fc})
+            row["goes_first"] = round(ends[0] if side == "you" else ends[-1], 3)
+            if len(ends) > 1:
+                row["goes_first_range"] = [round(ends[0], 3), round(ends[-1], 3)]
             row["hit"] = round((max if side == "foe" else min)(
                 hit_chance(user, target, mv, f, rules, moves_second=(None if moves_first is None else not moves_first))
                 for f in flds), 3)
@@ -1025,7 +1040,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                                     user_first=moves_first, target_side=other[side])
             if eff:
                 row["effects"] = eff
-    prio = priority_facts(mons, rows, mvs, mv_of, labels, sfld, rules)
+    prio = priority_facts(mons, rows, mvs, mv_of, labels, sfld, rules, can["you"])
 
     # ours: the lower HP after (weather damage happens, its heal does not); the foe's: the higher
     eot = {s: (min if s == "you" else max)((end_of_turn(s, mons[s], mons[other[s]], cond, f, rules) for f in flds),
