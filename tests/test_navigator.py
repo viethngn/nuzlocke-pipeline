@@ -257,3 +257,18 @@ def test_ledge_onto_a_non_goal_warp_takes_the_detour():
     w = make_world(behaviours={(2, 2): B.MB_JUMP_SOUTH}, warps=[Warp(2, 3, 0, 0, 1, 1)])
     path = plan_path(w, (2, 1), 0, (2, 4), [])
     assert path is not None and (2, 3) not in _visits((2, 1), path)
+
+
+def test_a_current_into_the_border_strip_ends_the_plan():
+    beh = {(x, y): B.MB_OCEAN_WATER for x in range(-7, W) for y in range(H)}
+    beh[(0, 2)] = B.MB_WESTWARD_CURRENT
+    w = make_world(behaviours=beh, sides={"west"})
+    assert plan_path(w, (0, 2), 0, (0, 0), [], swim=True) is None
+    path = plan_path(w, (1, 2), 0, (0, 0), [], swim=True)
+    assert path is not None and (0, 2) not in _visits((1, 2), path)
+
+
+def test_a_ledge_into_the_border_strip_only_as_the_goal():
+    w = make_world(behaviours={(0, 2): B.MB_JUMP_WEST}, sides={"west"})
+    assert plan_path(w, (1, 2), 0, (-1, 2), []) == ["left"]
+    assert plan_path(w, (1, 2), 0, (-2, 2), []) is None
