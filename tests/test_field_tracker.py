@@ -113,3 +113,77 @@ def test_field_tracker_unmatched_field_text_is_kept():
     t.feed("The weather is strange today.")
     assert t.unmatched and "weather" in t.unmatched[0]
     assert all(p.match == p.match.lower() for p in PHRASES)
+
+
+# -- weather on turn 1 (audit 2026-11-22 finding 2) ---------------------------------------------
+def test_battle_start_weather_lines_set_weather_on_turn_1():
+    for line, want in (("It is raining.", "rain"), ("A sandstorm is raging.", "sand"),
+                       ("It is hailing.", "hail"), ("It is snowing.", "snow")):
+        f = feed(FieldTracker(), "BIRD KEEPER COLIN sent out Lickitung!", line)
+        assert f["weather"] == want and f["known"], line
+
+
+class _Mem:
+    def __init__(self, mem): self.mem = mem
+    def read(self, addr, n): return self.mem.get(addr, b"\0" * n)[:n]
+    def read_many(self, ranges): return [self.read(a, n) for a, n in ranges]
+
+
+WX = 0x02001000
+
+
+def _wx_profile(**mech):
+    from pipeline.rom.profile import Profile, Symbol
+    return Profile(rom_id="t", sha1="", base="x", layout="expansion",
+                   symbols={"gBattleWeather": Symbol(WX, 2, ["t"])}, mechanics=mech)
+
+
+def test_weather_from_ram():
+    from pipeline.battle.field import weather_from_ram
+    from pipeline.rom.profile import Profile
+    bare = Profile(rom_id="t", sha1="", base="x", layout="expansion")
+    assert weather_from_ram(_Mem({WX: (1).to_bytes(2, "little")}), bare) is None       # no symbol
+    assert weather_from_ram(_Mem({WX: b"\0\0"}), _wx_profile()) is None                 # word 0
+    assert weather_from_ram(_Mem({WX: (1).to_bytes(2, "little")}), _wx_profile()) == "rain"
+    assert weather_from_ram(_Mem({WX: (1 << 4).to_bytes(2, "little")}), _wx_profile()) == "sand"
+    over = _wx_profile(weather_bits={"0": "sun"})
+    assert weather_from_ram(_Mem({WX: (1).to_bytes(2, "little")}), over) == "sun"
+
+
+def test_preview_field_has_ram_weather_without_text():
+    from types import SimpleNamespace
+
+    from pipeline.battle.actor import BattleActor
+    a = BattleActor(_Mem({WX: (1).to_bytes(2, "little")}), _wx_profile(), None, reader=lambda *x: None)
+    st = a._tracked(SimpleNamespace())
+    assert st.field["weather"] == "rain" and st.field["source"] == "ram" and st.conditions.weather == "rain"
+    a.field.feed("The sunlight got bright!")       # RAM wins over text
+    assert a._tracked(SimpleNamespace()).field["weather"] == "rain"
+    a.client = _Mem({})                             # word 0: the text is the fallback
+    a.field.feed("The sunlight got bright!")
+    assert a._tracked(SimpleNamespace()).field["weather"] == "sun"
+
+
+def test_weather_start_queues_a_discovery_pair_and_resolves():
+    from pipeline.battle.condition_discovery import resolve_pairs
+    from pipeline.battle.conditions import ConditionsTracker
+    t = ConditionsTracker()
+    t.feed("It started to rain!")
+    assert {"name": "weather_rain", "side": None, "kind": "weather"} in t.start_events
+    t.start_events.clear()
+    t.feed("Rain continues to fall.")
+    assert t.start_events == []
+    base = 0x02000400
+    pair = lambda name, before, after: {"item": name, "side": None, "base": base, "text": "x",   # noqa: E731
+                                        "before": bytes(before).hex(), "after": bytes(after).hex()}
+    w = bytearray(64)
+    w[0x22:0x24] = (1).to_bytes(2, "little")
+    r = resolve_pairs([pair("weather_rain", bytes(64), w)])
+    assert r["gBattleWeather"]["addr"] == base + 0x22 and r["gBattleWeather"]["size"] == 2
+    # sand replaces rain at the same word: still that word
+    s = bytearray(64)
+    s[0x22:0x24] = (1 << 4).to_bytes(2, "little")
+    r = resolve_pairs([pair("weather_rain", bytes(64), w), pair("weather_sand", w, s)])
+    assert r["gBattleWeather"]["addr"] == base + 0x22
+    # no pair: pending, never guessed
+    assert "gBattleWeather" in resolve_pairs([])["pending"]

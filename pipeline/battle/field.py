@@ -1,7 +1,8 @@
 """FieldTracker: weather, terrain, screens and Trick Room from battle text (D-061).
 
-Until the field RAM discovery step exists, the only source is the battle text, which announces
-every start and end. `FieldTracker.feed(text)` updates the field from one text line;
+The weather comes from `gBattleWeather` once discovery found it (`weather_from_ram`, it wins); otherwise,
+and for the rest of the field, the source is the battle text, which announces every start and end.
+`FieldTracker.feed(text)` updates the field from one text line;
 `end_turn()` advances the turn counters; `export()` gives the dict `BattleState.field` expects
 (`source: "text"`). Every phrase carries the ROM fragment it was confirmed against
 (`rom`, the longest placeholder-free piece of the string as stored in Seaglass 3.0, with `\\n` for
@@ -13,6 +14,8 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+
+from pipeline.battle.mechanics import WEATHER_BITS
 
 # Side words in the rendered text. The ROM builds side names from placeholders ("Ally"/"Foe",
 # "Your team"/"The foe's"), so both wordings are accepted.
@@ -63,7 +66,10 @@ PHRASES: tuple[Phrase, ...] = (
     P("weather_continue", "the downpour continues", "rain", None, "The downpour continues."),
     P("weather_continue", "the sunlight is strong", "sun", None, "The sunlight is strong."),
     P("weather_continue", "the sandstorm rages", "sand", None, "The sandstorm rages."),
-    P("weather_continue", "the sandstorm is raging", "sand", None, None),
+    P("weather_continue", "it is raining", "rain", None, "It is raining."),
+    P("weather_continue", "sandstorm is raging", "sand", None, "A sandstorm is raging."),
+    P("weather_continue", "it is hailing", "hail", None, None),     # expansion wording; not in Seaglass 3.0
+    P("weather_continue", "it is snowing", "snow", None, None),
     P("weather_continue", "hail continues to fall", "hail", None, "Hail continues to fall."),
     P("weather_continue", "snow continues to fall", "snow", None, "Snow continues to fall."),
     # -- weather end
@@ -146,6 +152,7 @@ class FieldTracker:
         self.counters: dict = {"weather": None, "terrain": None, "trick_room": None,
                                "side": {"you": {}, "foe": {}}}
         self.seen = False          # any battle line fed since reset
+        self.ram = False           # the weather was read from gBattleWeather since reset
         self.unmatched: list[str] = []   # lines with field-ish words but no phrase (for the log)
 
     # -- counters
@@ -164,6 +171,13 @@ class FieldTracker:
         for s in ("you", "foe"):
             for c in self.counters["side"][s].values():
                 bump(c)
+
+    def ram_weather(self, w: str) -> None:
+        """gBattleWeather's weather wins over the text; the counter is the text's while they agree."""
+        self.ram = True
+        if self.weather != w:
+            self.weather = w
+            self.counters["weather"] = self._counter(None, None)
 
     # -- feed
     def feed(self, text: str) -> list[str]:
@@ -255,5 +269,18 @@ class FieldTracker:
         }
         return {"weather": self.weather, "terrain": self.terrain, "trick_room": self.trick_room,
                 "side": {"you": dict(self.side["you"]), "foe": dict(self.side["foe"])},
-                "known": self.seen, "source": "text" if self.seen else "none",
+                "known": self.seen or self.ram,
+                "source": "text" if self.seen else "ram" if self.ram else "none",
                 "counters": counters}
+
+
+def weather_from_ram(client, profile) -> str | None:
+    """The battle weather in gBattleWeather, by the profile's `weather_bits` or the expansion's layout; None when
+    the profile has no such symbol or the word is 0 (the text is the fallback)."""
+    sym = profile.symbols.get("gBattleWeather") if profile is not None else None
+    if sym is None or not sym.evidence:
+        return None
+    word = int.from_bytes(client.read(sym.addr, sym.size), "little")
+    bits = profile.mechanics.get("weather_bits")
+    names = {int(b): n for b, n in bits.items()} if bits else WEATHER_BITS
+    return next((names[b] for b in sorted(names) if word >> b & 1), None)

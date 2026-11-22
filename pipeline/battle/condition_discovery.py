@@ -9,8 +9,9 @@ in `runs/<run-id>/discovery_queue.jsonl` when the actor knows a run directory.
 and records a symbol when exactly one candidate fits: an aligned word in which the one bit the text
 implies flipped on and nothing else in that word changed. Per-battler arrays (`gStatuses3`) are
 checked at base + 4 * battler (you = 0, foe = 1), so the candidate array is the same for every pair.
-Timers and counters (`gDisableStructs`, `gSideTimers`, `gFieldTimers`, `gBattleWeather`) need value
-pairs that a text line does not pin down; they stay pending.
+`gBattleWeather` is found from weather start lines ("It started to rain!"): the one u16 that took exactly one
+bit of that weather (`mechanics.WEATHER_BITS`). Timers and counters (`gDisableStructs`, `gSideTimers`,
+`gFieldTimers`) need value pairs that a text line does not pin down; they stay pending.
 
 The bit values are priors from the expansion headers (1.9.x, quoted from memory, not verified against
 this ROM): a wrong prior gives no unique candidate and the item stays pending, never a wrong symbol.
@@ -21,6 +22,8 @@ from __future__ import annotations
 import json
 import struct
 from pathlib import Path
+
+from pipeline.battle.mechanics import WEATHER_BITS
 
 QUEUE_NAME = "discovery_queue.jsonl"
 PER_ITEM_CAP = 3
@@ -38,7 +41,7 @@ SIDE_PRIORS = {"spikes": 1 << 2}
 # STATUS_FIELD_* bits of gFieldStatuses (one u32).
 FIELD_PRIORS = {"magic_room": 1 << 0, "wonder_room": 1 << 2, "mud_sport": 1 << 3, "water_sport": 1 << 4,
                 "gravity": 1 << 5, "ion_deluge": 1 << 6, "fairy_lock": 1 << 7}
-PENDING_TIMERS = ("gDisableStructs", "gSideTimers", "gFieldTimers", "gBattleWeather")
+PENDING_TIMERS = ("gDisableStructs", "gSideTimers", "gFieldTimers")
 
 
 class DiscoveryQueue:
@@ -99,6 +102,32 @@ def _array_candidates(pairs: list[dict], priors: dict, sizes: tuple, per: str) -
     return common or set(), None
 
 
+def _weather(pairs: list[dict], pending: dict) -> dict:
+    """gBattleWeather from weather start lines: the one aligned u16 that went from no weather (or another weather)
+    to exactly one bit of the announced weather, in every pair."""
+    mine = [p for p in pairs if p["item"].startswith("weather_")]
+    if not mine:
+        pending["gBattleWeather"] = "no queued pair for it yet (play a battle where a move or ability starts weather)"
+        return {}
+    any_w = sum(1 << b for b in WEATHER_BITS)
+    common: set | None = None
+    for p in mine:
+        want = sum(1 << b for b, n in WEATHER_BITS.items() if f"weather_{n}" == p["item"])
+        before, after = bytes.fromhex(p["before"]), bytes.fromhex(p["after"])
+        n = min(len(before), len(after)) // 2
+        b, a = struct.unpack_from(f"<{n}H", before), struct.unpack_from(f"<{n}H", after)
+        found = {p["base"] + 2 * i for i in range(n)
+                 if a[i] & want and a[i] & (a[i] - 1) == 0 and a[i] & ~want == 0
+                 and b[i] & want == 0 and b[i] & ~any_w == 0}
+        common = found if common is None else common & found
+    if common and len(common) == 1:
+        return {"gBattleWeather": {"addr": next(iter(common)), "size": 2, "evidence": [
+            f"{len(mine)} queued pair(s): {sorted({p['item'] for p in mine})} set exactly one of its B_WEATHER_* "
+            f"bits in this u16 (expansion layout, mechanics.WEATHER_BITS)"]}}
+    pending["gBattleWeather"] = f"{len(common or ())} candidates from {len(mine)} weather pair(s)"
+    return {}
+
+
 def resolve_pairs(pairs: list[dict]) -> dict:
     """Symbols that the queued pairs pin down: {"gStatuses3": {"addr", "size", "evidence"}, ...,
     "pending": {symbol: why}}. Ambiguous or unsupported items stay in `pending`."""
@@ -120,6 +149,7 @@ def resolve_pairs(pairs: list[dict]) -> dict:
         else:
             out["pending"][sym] = (f"{len(cands)} candidates from {len(mine)} pair(s)"
                                    + (f": {', '.join(f'0x{a:08X}/{s}' for a, s in sorted(cands)[:4])}" if cands else ""))
+    out.update(_weather(pairs, out["pending"]))
     for sym in PENDING_TIMERS:
         out["pending"][sym] = "timers/counters: a text line does not pin their value; needs value pairs"
     return out
