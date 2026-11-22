@@ -1231,6 +1231,57 @@ def test_preview_trainer_items_after_a_restart_mid_battle(monkeypatch):
         assert a.preview()["trainer_items"] == want
 
 
+def test_preview_trainer_items_reset_with_a_new_battle_or_a_rematch(monkeypatch):
+    """Battle A's uses never come off battle B's list: another foe, or the same team after a trainer battle closed."""
+    from pipeline.nuzlocke.ledger import RunLedger
+    a = _items_actor(monkeypatch, "LEADER NORMAN used Hyper Potion!")
+    assert a.preview()["trainer_items"]["items"] == ["Hyper Potion"]
+    a.client.foe = bmon(263, name="Wurmple", personality=0x2222)          # the next trainer of a double gym
+    assert a.preview()["trainer_items"]["items"] == ["Hyper Potion", "Hyper Potion"]
+    led = RunLedger()
+    a = _items_actor(monkeypatch, "LEADER NORMAN used Hyper Potion!")
+    a.run_ledger = lambda: led
+    assert a.preview()["trainer_items"]["items"] == ["Hyper Potion"]
+    led.trainer_battles.append((0, "Norman", "won", 327))                  # closed in the log; a rematch, same foe ids
+    assert a.preview()["trainer_items"]["items"] == ["Hyper Potion", "Hyper Potion"]
+
+
+def test_preview_trainer_items_unknown_when_unmatched_or_unread(monkeypatch):
+    a = _items_actor(monkeypatch, "LEADER NORMAN used Hyper Potion!")
+    a._items_ctx = None
+    a._reader = lambda c, p: NS(enemy_party=[NS(species=1, level=5)], player_name="MAY")
+    assert a.preview()["trainer_items"] == {"unknown": "no trainer in the ROM's data has this party"}
+
+    def broken(c, p):
+        raise OSError("bridge")
+    a._reader = broken
+    assert "unknown" in a.preview()["trainer_items"]
+
+
+def test_preview_reads_the_trainer_once_per_battle(monkeypatch):
+    a = _items_actor(monkeypatch, "LEADER NORMAN used Hyper Potion!")
+    reads, inner = [], a._reader
+    a._reader = lambda c, p: reads.append(1) or inner(c, p)
+    a._items_ctx = None                                  # as at the battle's first preview
+    a.preview()
+    a.preview()
+    assert len(reads) == 1
+
+
+def test_restart_replay_does_not_count_an_item_line_still_on_screen(monkeypatch):
+    monkeypatch.setattr(actor_mod, "battle_preview", lambda st, tb, calc, **kw: {"mine": []})
+    line = "LEADER NORMAN used Hyper Potion!"
+    f = FakeBattle(simple_turn({"t1": text(line, "act")}), "t1", trainer=True, player=bmon(255, personality=0x11111111))
+    t = tables()
+    t.item_id = lambda name: 26 if name.lower().endswith("potion") else None
+    a = BattleActor(f, make_profile(), t, calc=NS(), reader=f.reader)
+    a._trainers = NORMAN_ROWS
+    a.log_battle = lambda: {"turn": 1, "steps": [{"lines": [line], "ended": False}], "complete": True}
+    a._reader = lambda c, p: NS(enemy_party=[NS(species=327, level=27), NS(species=289, level=29)], player_name="MAY")
+    a.battle_turn({"advance": True})                     # the restart's first call re-reads the page on screen
+    assert a.preview()["trainer_items"] == {"trainer": "Leader Norman", "items": ["Hyper Potion"]}
+
+
 def test_preview_has_no_trainer_items_in_a_wild_battle(monkeypatch):
     a = _items_actor(monkeypatch, "Wild Wurmple used Tackle!", trainer=False)
     assert "trainer_items" not in a.preview()
