@@ -153,10 +153,23 @@ def test_truant_phase_from_the_last_turn():
                  _truant_cond(["Foe SLAKING used Slack Off!"], [])):
         r = act_chance(slaking, R9, None, cond, "foe")
         assert r["p"] == 1 and r["reasons"] == ["Truant: acts this turn, loafs next"]
-    # a switch-in with no turn tracked: the foe is assumed to act, we are not
+    # a Truant acts on its first turn in: the battle start, or the turn after its switch-in
     fresh = _truant_cond()
-    assert act_chance(slaking, R9, None, fresh, "foe")["p"] == 1
-    assert act_chance(slaking, R9, None, fresh, "you")["p"] == 0
+    assert act_chance(slaking, R9, None, fresh, "you")["reasons"] == ["Truant: acts this turn, loafs next"]
+    switched = _truant_cond(["Torchic used Tackle!"], ["Go! TORCHIC!"])
+    assert act_chance(slaking, R9, None, switched, "you")["p"] == 1
+    # no action tracked after its first turn: the foe is assumed to act, we are not
+    quiet = _truant_cond([])
+    assert act_chance(slaking, R9, None, quiet, "foe")["p"] == 1
+    assert act_chance(slaking, R9, None, quiet, "you")["p"] == 0
+    # a suppressed Truant (Gastro Acid) acts every turn
+    supp = _truant_cond(["Foe SLAKING used Slack Off!", "Foe SLAKING's ability was suppressed!"])
+    assert act_chance(slaking, R9, None, supp, "foe") == {"p": 1.0, "reasons": []}
+    assert act_chance(mon(ability="Truant", gastro_acid=True), R9, None, moved, "foe")["p"] == 1
+    # a skipped menu (we recharged) folds two game turns into one: the foe's loaf is not firm, ours still counts
+    odd = _truant_cond(["Torchic used Hyper Beam!", "Foe SLAKING used Slack Off!", "Torchic must recharge!"])
+    assert act_chance(slaking, R9, None, odd, "foe")["reasons"] == ["Truant: loafs every other turn (phase unknown)"]
+    assert act_chance(slaking, R9, None, odd, "you")["p"] == 0
     assert act_chance(slaking, R9)["reasons"] == ["Truant: loafs every other turn (phase unknown)"]
     assert act_chance(slaking, R9)["p"] == 1
 

@@ -99,8 +99,12 @@ class Conditions:
     first_move: dict = dfield(default_factory=lambda: {s: None for s in SIDES})
     # (move, landed uses in a row) per side, ("", 0) before any move; None = unknown (no tracker or missing text)
     streak: dict = dfield(default_factory=lambda: {s: None for s in SIDES})
-    # (turn, used a move: True / loafed: False) of the side's last tracked action since it came in; None = none
+    # (turn, used a move: True / loafed: False, firm) of the side's last tracked action since it came in; None = none.
+    # firm: that turn and the current one are plain (no lock, no skipped menu), so its turn number is the game's
     acted: dict = dfield(default_factory=lambda: {s: None for s in SIDES})
+    # the turn the side came in (0 at the battle start), so its first turn is came_in + 1; None = unknown (no tracker,
+    # or a restart with no log)
+    came_in: dict = dfield(default_factory=lambda: {s: None for s in SIDES})
     weather: str | None = None
     terrain: str | None = None
     trick_room: bool | None = None
@@ -139,6 +143,8 @@ class Conditions:
         return out
 
 
+# volatiles under which a side skips its action menu or is locked into its move: the turn count can drift from the game's
+TURN_LOCKS = {"recharging", "thrashing", "bide", "uproar", "semi_invulnerable"}
 HAZARD_NAMES = {"spikes", "toxic_spikes", "stealth_rock", "sticky_web", "steelsurge"}
 
 
@@ -164,7 +170,10 @@ class ConditionsTracker:
         self.first_move: dict[str, str | None] = {s: None for s in SIDES}
         # None = unknown (a restart with no log to replay) until that side switches
         self.streak: dict[str, tuple[str, int] | None] = {s: ("", 0) for s in SIDES}
-        self.acted: dict[str, tuple[int, bool] | None] = {s: None for s in SIDES}
+        self.acted: dict[str, tuple[int, bool, bool] | None] = {s: None for s in SIDES}
+        self.came_in: dict[str, int] = {s: 0 for s in SIDES}   # in before turn 1; a switch-in on turn T acts first on T+1
+        self._odd = False                      # this turn was not plain (a lock, a recharge, two moves of one side)
+        self._used: dict[str, int] = {s: 0 for s in SIDES}
         self._mover: str | None = None         # the side whose "used" line was the line before, which a miss line ends
         self.names = {"you": None, "foe": None}
         self.max_hp = {"you": None, "foe": None}
@@ -214,7 +223,11 @@ class ConditionsTracker:
         self._feed_switches(t, changes)
         first = self._first_side(t)
         if first and "is loafing around" in t:
-            self.acted[first] = (self.turn, False)
+            self.acted[first] = (self.turn, False, False)
+        # shortcut: English "must recharge"; a hack's own wording leaves only the RAM recharging flag and the
+        # two-moves-in-one-turn count to mark the turn; read the battle strings if a foe shows loafing wrongly
+        if "must recharge" in t.casefold() or any(n in self.vol[s] for s in SIDES for n in TURN_LOCKS):
+            self._odd = True
         for p in cph.ALL:
             if p.match not in t or not all(a in t for a in p.also) or any(n in t for n in p.not_):
                 continue
@@ -249,7 +262,9 @@ class ConditionsTracker:
         if who is None or not move:
             return
         self.last_move[who] = move
-        self.acted[who] = (self.turn, True)
+        self.acted[who] = (self.turn, True, False)
+        self._used[who] += 1
+        self._odd |= self._used[who] > 1      # a skipped menu folds two game turns into one tracked turn
         if self.streak[who] is not None:
             prev, n = self.streak[who]
             self.streak[who] = (move, n + 1 if prev == move else 1)
@@ -295,6 +310,7 @@ class ConditionsTracker:
         self.first_move[side] = None
         self.streak[side] = ("", 0)
         self.acted[side] = None
+        self.came_in[side] = self.turn
         self._mover = None
 
     def _set_vol(self, side: str, name: str, e: Entry, changes: list[str]) -> bool:
@@ -381,6 +397,9 @@ class ConditionsTracker:
     # -- the turn clock ------------------------------------------------------------------
     def end_turn(self) -> None:
         """One full turn passed (the action menu came back): count it down."""
+        odd = self._odd or any(n in self.vol[s] for s in SIDES for n in TURN_LOCKS)
+        self.acted = {s: a and (a if a[0] != self.turn else (a[0], a[1], not odd)) for s, a in self.acted.items()}
+        self._odd, self._used = False, {s: 0 for s in SIDES}
         self.turn += 1
         self._mover = None
         self.field.end_turn()
@@ -439,7 +458,11 @@ class ConditionsTracker:
                        trick_room=fe["trick_room"])
         c.last_move, c.first_move = dict(self.last_move), dict(self.first_move)
         if not self.restore_note:      # a replay that misses text cannot count a chain
-            c.streak, c.acted = dict(self.streak), dict(self.acted)
+            c.streak = dict(self.streak)
+            now_odd = any(n in self.vol[s] for s in SIDES for n in TURN_LOCKS)
+            c.acted = {s: a and (a[0], a[1], a[2] and not now_odd) for s, a in self.acted.items()}
+            # a side's streak is None after a restart with no log: when it came in is unknown too
+            c.came_in = {s: self.came_in[s] if self.streak[s] is not None else None for s in SIDES}
         c.notes = sorted(self._disagree.values()) + ([self.restore_note] if self.restore_note else [])
         for s in SIDES:
             c.vol[s] = {n: Entry(**vars(e)) for n, e in self.vol[s].items()}
