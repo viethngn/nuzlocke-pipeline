@@ -2107,3 +2107,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** an invented battle can pass while the real one still fails; the exact battle is the proof.
 - **Cost if wrong / revisit when:** a fault with no battle in the game that shows it cannot be checked live; it is then covered by unit tests only, and the round's notes say so.
 - **Refs:** docs/superpowers/plans/2026-11-22-fix-round-1-preview-safety.md (Tasks 0 and 13)
+
+### D-183 · 2026-11-22 · How the dev cheats reach a real battle (round 1, Task 0)
+- **By:** claude (implementer's rulings, accepted by the controller after review; the user has not seen the detail)
+- **Scope:** general
+- **Decision:** (1) `nuz dev warp` writes the destination into SaveBlock1 the way the game's own `WarpIntoMap` does and then makes the game run its own map load (callback2 = CB2_LoadMap), with every refusal before the first write; it never pokes coordinates on a loaded map. (2) The address of CB2_LoadMap comes from a new discovery step, `nuz discover <rom> --only load_map`, which presses nothing: it watches callback2 while the user walks through a door and records the value only when the ROM's own literal pool confirms it. The plan said "stop and report if no warp entry point is known"; building the step instead is accepted, because it guesses nothing and without it no test run can reach a battle (D-182). (3) `set-party-mon` takes the ROM's extracted species data for growth rate and base stats, never changes the species, and refuses during a battle (the battle's own copy would overwrite it). (4) `set_battler` and `set_weather` were not built (D-182).
+- **Why:** live checks must replay real battles; position, party state, flags and badges are the least that gets a test run there.
+- **Cost if wrong / revisit when:** `warp` and the discovery step are proven on fakes only until Task 13 runs them live. Parked from the review (minor): the warp's three writes should go in one bridge batch; refuse `set-party-mon` when the profile has no battle signature; offer the frostbite status only on the expansion layout; two untested argument paths.
+- **Refs:** commit d4dc202; pipeline/dev.py; pipeline/rom/discover/load_map.py
