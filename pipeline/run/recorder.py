@@ -116,6 +116,15 @@ def _party_ids(state, shed=frozenset()) -> list:
     return [mon_key(m.personality, m.species, shed) for m in getattr(state, "party", []) or [] if hasattr(m, "personality")]
 
 
+def _evolved(before, after) -> tuple | None:
+    """(personality, species before, species after) of the one party member, matched by personality, whose species
+    changed between the two states; None when none or several did."""
+    was = {m.personality: m.species for m in getattr(before, "party", None) or [] if hasattr(m, "personality")}
+    hit = {(m.personality, was[m.personality], m.species) for m in getattr(after, "party", None) or []
+           if hasattr(m, "personality") and m.personality in was and was[m.personality] != m.species}
+    return next(iter(hit)) if len(hit) == 1 else None
+
+
 class Recorder:
     TRANSITION_POLL = (20, 24)  # (reads, emulator frames between): the battle intro keeps cb2 unknown for a moment
 
@@ -708,7 +717,15 @@ class Recorder:
                                 if data.get("personality") is not None and getattr(m, "personality", None) == data["personality"]), None)
                     if mon is not None:
                         data["to_species"] = mon.species  # branching evolution: read the result from the party
-                if "personality" not in data:
+                # identity from RAM, not text: the one member whose species changed in this call
+                evo = _evolved(before, after) if data.get("personality") is None else None
+                if evo and t == "evolution":
+                    data["personality"], was, now = evo
+                    data |= {"from": self.tables.species(was).name, "to_species": now,
+                             "to": self.tables.species(now).name}
+                elif evo and t == "move_learned" and data.get("mon") is None:
+                    data["personality"] = evo[0]
+                if data.get("personality") is None:
                     p = self._resolve(data.get("mon") or data.get("to"), after)
                     data["personality"] = p
                     if p is None:

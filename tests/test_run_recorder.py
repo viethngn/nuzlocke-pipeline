@@ -652,3 +652,14 @@ def test_shot_data_no_prediction_when_the_row_cannot_be_identified(tmp_path):
     # a hit whose side is unknown reads neither side's rows
     rec._preview = {"mine": [{"move": "Bubble Beam", "maxPct": 1}], "theirs": theirs, "switch_ins": []}
     assert rec._shot_data({}, {"type": "faint", "hit": {**hit, "side": "unknown"}})["prediction"] is None
+
+
+def test_evolution_without_identity_is_filled_from_the_party_diff(tmp_path):
+    rec, d = make(tmp_path, [st(party=[mon(7, 258)]), st(party=[mon(7, 259)])])
+    rec.around("battle_turn", {"evolution": "allow"}, lambda: {"status": "done", "reason": "battle_won", "new_events": [
+        {"type": "evolution", "decision": "allow", "from": None, "to": None, "to_species": None, "personality": None},
+        {"type": "move_learned", "mon": None, "move": "M5", "forgot": None}]})
+    ev = {e["type"]: e["data"] for e in events(d)}
+    evo = ev["evolution"]
+    assert (evo["personality"], evo["from"], evo["to_species"], evo["to"]) == (7, "S258", 259, "S259"), evo
+    assert ev["move_learned"]["personality"] == 7, ev
