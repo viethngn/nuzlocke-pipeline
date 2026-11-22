@@ -147,6 +147,12 @@ class PcGame:
     def on_over(self, k):
         self.bad.append(f"over {k}")
 
+    def on_talk(self, k):                                       # dialogue that is not the PC menu
+        if k == "B":
+            self.screen = "over"
+        else:
+            self.bad.append(f"talk {k}")
+
     def on_pcmenu(self, k):
         if k in ("Down", "Up"):
             self.cur = max(0, min(2, self.cur + (1 if k == "Down" else -1)))
@@ -314,6 +320,22 @@ def make_exec(g):
     return ex
 
 
+def real_reach_exec(g, opens):
+    """An executor whose _reach_pc runs for real: in the Center, in front of the PC; interact opens ``opens``."""
+    ex = make_exec(g)
+    del ex._reach_pc
+    ex._nav = lambda: NS(places=[{"map": "8.4", "kind": "pc", "tile": (10, 1)}])
+    ex.world_cache = NS(get=lambda *a: None)
+    ex._nurse_spot = lambda world, s, tile: ((10, 2), "up")
+
+    def interact(face):
+        g.screen, g.cur = opens, 0
+        g.sync()
+        return {"status": "interrupted", "reason": "choice_prompt", "hint": "Which one will you access?"}
+    ex.interact = interact
+    return ex
+
+
 def party3():
     return [pm(100, name="Hotwings"), pm(101, name="Poochyena"), pm(102, name="Wurmple")]
 
@@ -325,6 +347,22 @@ def a_entries(g):
 def clean(g):
     assert g.bad == [] and "RELEASE" not in g.entries and "SUMMARY" not in g.entries and "MARK" not in g.entries
     assert g.screen == "over"
+
+
+# -- reaching the PC -------------------------------------------------------------------------------
+def test_the_pc_menu_is_recognised_by_its_screen_not_its_text():
+    g = PcGame(party3())
+    r = real_reach_exec(g, "pcmenu").pc_deposit(2, 1)
+    assert r["status"] == "done" and r["reason"] == "deposited"
+    clean(g)
+
+
+def test_a_reach_that_opens_no_pc_menu_closes_it_with_b():
+    g = PcGame(party3())
+    r = real_reach_exec(g, "talk").pc_deposit(2, 1)
+    assert r["status"] == "failed" and r["reason"] == "no_pc_menu" and r["closed"] is True
+    assert [k for k, *_ in g.log] == ["B"]
+    clean(g)
 
 
 # -- pc_deposit ------------------------------------------------------------------------------------

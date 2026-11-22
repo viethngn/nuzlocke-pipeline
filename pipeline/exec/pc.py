@@ -12,7 +12,6 @@ failed/interrupted with the reason. Nothing writes memory.
 """
 from __future__ import annotations
 
-import re
 from types import SimpleNamespace
 
 from pipeline.exec.menus import MenuDriver, MenuError
@@ -398,10 +397,11 @@ class PcMixin:
         r = self.interact(face)
         st = self._state()
         text = " ".join(x for x in (r.get("hint"), st.text) if x)
-        if r["status"] == "interrupted" and r["reason"] == "battle":
-            return res("interrupted", "battle", st)
-        if r["reason"] != "choice_prompt" or not re.search(r"\bpc\b", text, re.I):
-            return res("failed", "no_pc_menu", st, text or None, text_seen=text or None)
+        if r["status"] == "interrupted" and r["reason"] in ("battle", "moved"):
+            return res(r["status"], r["reason"], st, r.get("hint"))
+        if self.pc_driver.pc_screen() not in ("pc_menu", "pc_main"):
+            closed = self.pc_driver.back_to_overworld()        # B only: whatever the interact opened stays shut
+            return res("failed", "no_pc_menu", self._state(), text or None, text_seen=text or None, closed=closed)
         return None
 
     # -- the shared shell -----------------------------------------------------------------------

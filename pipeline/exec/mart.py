@@ -241,10 +241,11 @@ class MartMixin:
         r = self.interact(face)
         st = self._state()
         text = " ".join(x for x in (r.get("hint"), st.text) if x)
-        if r["status"] == "interrupted" and r["reason"] == "battle":
-            return res("interrupted", "battle", st)
-        if r["reason"] != "choice_prompt" or not re.search(r"serve|help you", text, re.I):
-            return res("failed", "no_clerk_menu", st, text or None, text_seen=text or None)
+        if r["status"] == "interrupted" and r["reason"] in ("battle", "moved"):
+            return res(r["status"], r["reason"], st, r.get("hint"))
+        if self.mart_driver.mart_screen() != "clerk_menu":
+            closed = self.mart_driver.back_to_overworld()      # B only: whatever the interact opened stays shut
+            return res("failed", "no_clerk_menu", self._state(), text or None, text_seen=text or None, closed=closed)
         return None
 
     def _mart_run(self, goal: dict, s, body, iid: int | None, **extra) -> dict:

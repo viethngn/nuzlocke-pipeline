@@ -144,6 +144,12 @@ class MartGame:
     def on_over(self, k):
         self.bad.append(f"over {k}")
 
+    def on_talk(self, k):                                       # a person's dialogue that is not the clerk menu
+        if k == "B":
+            self.screen = "over"
+        else:
+            self.bad.append(f"talk {k}")
+
     def on_clerk(self, k):
         if k in ("Down", "Up"):
             self.cur = max(0, min(2, self.cur + (1 if k == "Down" else -1)))
@@ -261,6 +267,38 @@ def make_exec(g, banned=()):
 
 def clean(g):
     assert g.bad == [] and g.screen == "over"
+
+
+def real_reach_exec(g, opens, greeting):
+    """An executor whose _reach_clerk runs for real: in the mart, in front of the clerk; interact opens ``opens``."""
+    ex = make_exec(g)
+    del ex._reach_clerk
+    ex._nav = lambda: NS(places=[{"map": "8.6", "kind": "mart"}])
+    ex._clerks = lambda key, iid: [NS()]
+    ex.world_cache = NS(get=lambda *a: None)
+    ex._nurse_spot = lambda world, s, o: ((1, 5), "up")
+
+    def interact(face):
+        g.screen, g.cur, g.msg = opens, 0, greeting
+        g.sync()
+        return {"status": "interrupted", "reason": "choice_prompt", "hint": greeting}
+    ex.interact = interact
+    return ex
+
+
+def test_the_clerk_menu_is_recognised_by_its_screen_not_its_greeting():
+    g = MartGame(money=1000)
+    r = real_reach_exec(g, "clerk", "Welcome to the herb shop!").buy("Potion", 1)
+    assert r["status"] == "done" and r["reason"] == "bought"
+    clean(g)
+
+
+def test_a_reach_that_opens_no_clerk_menu_closes_it_with_b():
+    g = MartGame(money=1000)
+    r = real_reach_exec(g, "talk", "Can I help you? Nice weather.").buy("Potion", 1)
+    assert r["status"] == "failed" and r["reason"] == "no_clerk_menu" and r["closed"] is True
+    assert [k for k, *_ in g.log] == ["B"]
+    clean(g)
 
 
 # -- pure parsing ------------------------------------------------------------------------------------------------
@@ -431,3 +469,12 @@ def test_a_shop_goal_clears_stale_evolution_answers_like_every_field_goal():
     ex._learn_allow_evo = False
     assert ex.buy("Potion", 1)["status"] == "done"
     assert ex._battle._evo is None and ex._learn_allow_evo is True
+
+
+def test_a_turn_tap_that_moved_the_player_passes_through_unchanged():
+    g = MartGame(money=1000)
+    ex = real_reach_exec(g, "over", "")
+    ex.interact = lambda face: {"status": "interrupted", "reason": "moved", "hint": "the turn tap moved the player"}
+    r = ex.buy("Potion", 1)
+    assert (r["status"], r["reason"], r["hint"]) == ("interrupted", "moved", "the turn tap moved the player")
+    assert "closed" not in r and g.log == []
