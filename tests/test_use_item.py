@@ -634,7 +634,9 @@ def test_stale_battle_evolution_does_not_capture_a_later_field_tm_question(monke
     g.learn = True
     ex = make_exec(g)
     ex._battle._evo = {"cb2": CB_PARTY, "nick": "M1", "personality": 0x1001, "decision": "allow"}   # stale
-    assert ex.use_item("TM01", 1)["reason"] == "learn_move"
+    r = ex.use_item("TM01", 1)
+    assert r["reason"] == "learn_move" and "item_event" not in r          # the learn writes the TM's one item_used
+    assert ex._tm_pending["item"] == "TM01"
     calls = []
     monkeypatch.setattr(ex, "field_learn_move", lambda forget: calls.append(forget) or {"reason": "field"})
     assert _mcp(monkeypatch, g, ex).learn_move(2, "x")["reason"] == "field" and calls == [2]

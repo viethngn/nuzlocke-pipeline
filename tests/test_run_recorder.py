@@ -363,6 +363,23 @@ def test_battle_turn_item_event_is_recorded_once(tmp_path):
     assert len(used) == 1 and used[0]["data"]["effect"]["hp"] == [3, 20] and used[0]["data"]["in_battle"]
 
 
+def test_a_handed_over_tm_logs_one_item_used_when_the_move_is_learned(tmp_path):
+    rec, d = make(tmp_path, [st()] * 12)
+    hand = {"status": "interrupted", "reason": "learn_move", "qty": {"before": 1, "after": 1}}   # no item_event
+    used = {"type": "item_used", "item": "TM39", "slot": 1, "personality": 1, "effect": {"hp": [20, 20]}}
+    taught = {"type": "tm_taught", "move": 9, "slot": 1, "personality": 1, "move_slot": 2, "forgot": 3, "item": "TM39"}
+    rec.around("use_item", {"item": "TM39", "slot": 1}, lambda: hand)
+    rec.around("learn_move", {"forget": 2}, lambda: {"status": "done", "reason": "replaced", "item_event": used,
+                                                      "new_events": [taught], "qty": {"before": 1, "after": 0}})
+    got = [e["data"] for e in events(d) if e["type"] == "item_used"]
+    assert len(got) == 1 and got[0]["item"] == "TM39" and got[0]["effect"] == {"hp": [20, 20]}
+    assert [e["data"]["move_slot"] for e in events(d) if e["type"] == "tm_taught"] == [2]
+    rec.around("use_item", {"item": "TM39", "slot": 1}, lambda: hand)              # declined: nothing spent, nothing logged
+    rec.around("learn_move", {"forget": None}, lambda: {"status": "done", "reason": "skipped", "new_events": [],
+                                                         "qty": {"before": 1, "after": 1}})
+    assert types(d).count("item_used") == 1
+
+
 def test_ko_and_faint_events(tmp_path):
     rec, d = make(tmp_path, [st(), st("battle", enemy=[mon(9, 261, level=3)]), st("battle"), st("battle")])
     rec.around("walk_to", {}, lambda: {"status": "interrupted", "reason": "battle", "hint": "battle started: x"})

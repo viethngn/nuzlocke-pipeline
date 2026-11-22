@@ -268,3 +268,15 @@ def test_a_plain_learn_has_move_slot_and_no_item():
     r = ex.field_learn_move(0)
     ev = r["new_events"][0]
     assert ev["type"] == "move_learned" and ev["move_slot"] == 0 and "item" not in ev and "qty" not in r
+
+
+def test_a_declined_tm_learn_spends_nothing_and_logs_no_item():
+    ex = Ex([])
+    ex._menus_cache = PagedDrv(ex)
+    ex._items_cache[600]["pocket"] = "TM/HM"
+    ex._read_bag = lambda: {"TM/HM": [{"id": 600, "qty": 1}]}
+    ex._tm_pending = {"item": "Tm19", "item_id": 600, "qty_before": 1}
+    r = ex.field_learn_move(None)
+    assert r["status"] == "done" and r["reason"] == "skipped" and r["qty"] == {"before": 1, "after": 1}, r
+    assert not any(e["type"] == "tm_taught" for e in r["new_events"]) and "item_event" not in r
+    assert ex._tm_pending is None
