@@ -754,6 +754,40 @@ class RulesEngine:
         return exp_estimate(fy, foe.level, m.level, gen=gen, bonus=bonus, cap=cap,
                             exp_cap=(self._profile.get("mechanics") or {}).get("exp_cap"))
 
+    def _passes_cap(self, m, gain: int, cap: int) -> tuple[int | None, bool]:
+        """(exp to the next level or None when unread, whether ``gain`` exp takes ``m`` past ``cap``)."""
+        from pipeline.state.storage import exp_to_next, level_from_exp
+
+        rate = (self.species.get(getattr(m, "species", None)) or {}).get("growth_rate")
+        if rate and isinstance(getattr(m, "exp", None), int):
+            return exp_to_next(m.level, m.exp, rate), level_from_exp(m.exp + gain, rate) > cap
+        return None, m.level >= cap - 1      # exp unreadable: a member at or one under the cap is taken to pass
+
+    def boss_exp(self, state, foes: list, double: bool) -> dict | None:
+        """{members, note}: the exp a boss's whole team (``foes``: species and level) can give each living party
+        member at or under the cap, before the battle. Every member gets a row: any one can be sent in, the Exp.
+        Share feeds all, and in a double battle both seats gain. ``gain_up_to`` sums _exp_up_to over every foe, as if
+        that member took every KO: an upper bound. ``double`` only changes the note. None without a cap. Read-only:
+        it picks no one."""
+        cap = self.cap(self._badges(state))
+        if cap is None:
+            return None
+        bag = self._bag()
+        rows = []
+        for m in self._ours(state):
+            if getattr(m, "is_egg", False) or self._is_dead(m) or m.level > cap:
+                continue
+            gain = sum(g for f in foes if (g := self._exp_up_to(m, f, state, cap, bag)) is not None)
+            to_next, passes = self._passes_cap(m, gain, cap)
+            rows.append({"name": self._name(m), "level": m.level, "cap": cap, "exp_to_next": to_next,
+                         "gain_up_to": gain, "passes_cap": passes})
+        over = ", ".join(r["name"] for r in rows if r["passes_cap"])
+        return {"members": rows, "note": (
+            f"gain_up_to is an upper bound: the exp of every foe of this boss as if that one Pokémon took every KO "
+            f"(level cap {cap})" + (", and in this double battle both Pokémon on the field gain" if double else "")
+            + (f". It can take past the cap (then it is benched): {over}" if over else
+               ". It takes no one past the cap") + ".")}
+
     def exp_cap_note(self, state, battlers: list[int] | None = None, cap: int | None = None) -> dict | None:
         """{members, note} when one KO of a living foe in ``state``'s battle (wild or trainer) could take a living party
         member past the level cap, else None (also outside a battle, with no cap, or when no foe's exp yield is known).
@@ -766,8 +800,6 @@ class RulesEngine:
         double-battle split), and in a double or partner battle, or one whose format is unread, the sum of the two
         largest (a spread move or both of ours can KO two foes in one turn; which foes are on the field is not in the
         state, so the two largest living ones). ``from`` names that foe or those two. Read-only; the preview, `catch` and the warnings share it."""
-        from pipeline.state.storage import exp_to_next, level_from_exp
-
         cap = self.cap(self._badges(state)) if cap is None else cap
         foes = [f for f in getattr(state, "enemy_party", None) or [] if (getattr(f, "hp", 1) or 0) > 0]
         if cap is None or getattr(state, "mode", None) != "battle" or not foes:
@@ -791,12 +823,9 @@ class RulesEngine:
             if not gains:
                 continue
             gain = sum(g for g, _ in gains)
-            rate = (self.species.get(getattr(m, "species", None)) or {}).get("growth_rate")
-            known = rate and isinstance(getattr(m, "exp", None), int)
-            # exp unreadable: a member at or one under the cap is taken to pass
-            passes = level_from_exp(m.exp + gain, rate) > cap if known else m.level >= cap - 1
-            rows.append({"name": self._name(m), "level": m.level, "cap": cap,
-                         "exp_to_next": exp_to_next(m.level, m.exp, rate) if known else None, "gain_up_to": gain,
+            to_next, passes = self._passes_cap(m, gain, cap)
+            rows.append({"name": self._name(m), "level": m.level, "cap": cap, "exp_to_next": to_next,
+                         "gain_up_to": gain,
                          "from": " and ".join((self.species.get(f.species) or {}).get("name") or str(f.species)
                                               for _, f in gains),
                          "passes_cap": passes})
