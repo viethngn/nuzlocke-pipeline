@@ -24,7 +24,7 @@ FOLLOWER_LOCAL_ID = 0xFE
 MENU_BYTES = 12          # struct Menu: cursorPos @2, windowId @5
 WINDOW_BYTES = 12        # struct Window: bg @0 (0xFF = free)
 WINDOW_COUNT = 32
-TEXT_BYTES = 0x100
+TEXT_BYTES = 1000         # gStringVar4's size: a long speech is one string over many pages
 BOX_BYTES = 0x1000       # cap on the read of window 0's pixel buffer (Emerald's box: 27x4 tiles = 0xD80)
 
 
@@ -82,6 +82,7 @@ class GameState:
     flags: bytes = b""             # the SaveBlock1 flags array, b"" when unknown
     battle_format: str | None = None   # single/double/partner in battle; None elsewhere or when the flags are unread
     player_id: int | None = None   # SaveBlock2 playerTrainerId (TID | SID << 16, as a Mon's ot_id); None when unread
+    box_sig: int | None = None     # hash of window 0's pixels (a new page of the message changes it); None when unread
 
     def flag(self, n: int) -> bool:
         i = n // 8
@@ -281,6 +282,7 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
         text=text, prompt_open=prompt_open, cursor=cursor,
         badges=badges, money=money, flags=flags,
         player_id=struct.unpack("<I", res2[tid_idx])[0] if tid_idx >= 0 else None,
+        box_sig=hash(res2[box_idx]) if box_idx >= 0 else None,
         battle_format=battle_format(struct.unpack("<I", res2[btype_idx])[0]) if btype_idx >= 0 else None,
     )
 

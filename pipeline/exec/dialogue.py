@@ -73,9 +73,10 @@ class DialogueMixin:
 
     def _advance_loop(self, goal: dict, steps: int, lines: list[str], max_presses: int) -> dict:
         """Press A through dialogue; never while a choice prompt is open. Goes on while the text keeps changing:
-        stops after max_presses, or after STALL_PRESSES presses that showed no new text."""
+        stops after max_presses, or after STALL_PRESSES presses that showed no new text and no new page."""
         presses = 0
         stalled = 0
+        sig = None              # window 0's pixels at the last read: a new page of one long message changes them
         unknown = 0
         graced = False
         start = None            # the first state read: an Egg due then, or hatched since, makes an unknown screen a hatch
@@ -95,6 +96,9 @@ class DialogueMixin:
                 if s.text and (not lines or lines[-1] != s.text):
                     lines.append(s.text)
                     stalled = 0
+                elif s.box_sig is not None and s.box_sig != sig:
+                    stalled = 0
+                sig = s.box_sig
                 if not s.text and lines and hatch.looks_like_hatch(lines[-1], start.party, s.party):
                     in_scene += CHUNK               # "Oh?" closed: the fade into the hatch scene, no A on it
                     if in_scene > hatch.HATCH_WAIT_FRAMES:

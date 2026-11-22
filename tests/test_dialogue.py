@@ -47,7 +47,7 @@ class Mem:
         m[SB2] = encode_text("ABC").ljust(8, b"\xff")
         m[LOCK] = bytes([lock])
         m[MENU] = bytes([0, 0, cursor, 0, 2, wid, 0, 0, 0, 0, 0, 0])
-        m[TEXT] = encode_text(text).ljust(0x100, b"\xff")
+        m[TEXT] = encode_text(text).ljust(1000, b"\xff")
         wins = bytearray(b"\xff" * 12 * 32)
         wins[wid * 12] = bg if bg != 0 else 0xFF
         if box is not None:      # the field message box: window 0 on bg 0, its pixels at BOX
@@ -90,6 +90,13 @@ def test_closed_box_text_is_stale():
     assert read_state(Mem(lock=1, text="Berlioz used the\nPoké Ball.", box=None), profile()).text == ""
 
 
+def test_long_message_reads_whole():
+    """The Gym Guide's speech was cut at 256 bytes (audit r2 #16): gStringVar4 holds up to 1000."""
+    text = "The door at the left leads on. " * 20       # 620 characters
+    st = read_state(Mem(lock=1, text=text), profile())
+    assert st.text == text and st.box_sig is not None
+
+
 def test_mode_overworld_unlocked_and_prompt_flag():
     st = read_state(Mem(lock=0, bg=1), profile())
     assert st.mode == "overworld" and st.text == "" and not st.prompt_open
@@ -107,8 +114,9 @@ def test_mode_needs_overworld_callback_and_symbols():
 
 # -- executor ----------------------------------------------------------------
 class Sim:
-    def __init__(self, texts, prompt_at=None, cursor=0):
+    def __init__(self, texts, prompt_at=None, cursor=0, paging=False):
         self.texts = texts          # one dialogue page per A press
+        self.paging = paging        # window 0's pixels change on every press (a new page of one long message)
         self.i = 0
         self.prompt_at = prompt_at
         self.cursor = cursor
@@ -139,7 +147,8 @@ class Sim:
         locked = self.i < len(self.texts)
         return GameState(frame=0, mode="dialogue" if locked else "overworld", map_group=0,
                          map_num=0, x=0, y=0, text=self.texts[self.i] if locked else "",
-                         prompt_open=locked and self.prompt_open(), cursor=self.cursor)
+                         prompt_open=locked and self.prompt_open(), cursor=self.cursor,
+                         box_sig=self.i if self.paging else 7)
 
 
 def ex(sim):
@@ -182,6 +191,14 @@ def test_advance_stops_when_text_stops_changing():
     sim = Sim(["same"] * 100)
     r = ex(sim).advance_dialog()
     assert r["reason"] == "step_budget" and len(sim.presses) == STALL_PRESSES
+
+
+def test_advance_pages_one_long_message():
+    """One long message is one gStringVar4 string over many pages: a new page (window 0 redrawn) is progress."""
+    from pipeline.exec.dialogue import STALL_PRESSES
+    sim = Sim(["one long speech"] * (STALL_PRESSES + 5), paging=True)
+    r = ex(sim).advance_dialog()
+    assert r["status"] == "done" and r["reason"] == "closed" and len(sim.presses) == STALL_PRESSES + 5
 
 
 def test_choose_moves_cursor_then_a():
