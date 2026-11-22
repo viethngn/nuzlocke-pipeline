@@ -154,6 +154,18 @@ def hidden_x2(row: dict, foe: bool, why: str, target) -> None:
     if "ko" in row:
         row["ko"] = _ohko(row, target)
     row["hidden_x2"] = why
+    row.pop("kills_on_rolls", None)     # the rolls are the plain hit's
+
+
+def rolls_ko(row: dict, res: dict, hp: int) -> None:
+    """`kills_on_rolls` "n of 16" on a row whose `ko` is a chance: the calc's one-hit `rolls` (`res`) at or above the
+    target's current `hp`. Only while the row still shows `res`'s numbers (nothing scaled it) and n is not 0."""
+    rolls, ko = res.get("rolls"), row.get("ko")
+    if not rolls or not ko or ko.startswith("guaranteed") or (row["minPct"], row["maxPct"]) != (res["minPct"],
+                                                                                                 res["maxPct"]):
+        return
+    if n := sum(r >= hp for r in rolls):
+        row["kills_on_rolls"] = f"{n} of {len(rolls)}"
 
 
 def ability_rows(row: dict, spec: dict, move_type: str | None, foe: bool) -> None:
@@ -340,6 +352,7 @@ def floor_ko(row: dict, mv: dict, user, target) -> None:
     if kills("maxPct") and sure:
         two = "guaranteed" if row.get("minPct", 0) >= 50 else "possible"
         row["ko"] = f"no OHKO: {why} leaves it at 1 HP; {two} 2HKO"
+        row.pop("kills_on_rolls", None)
     elif kills("maxPct"):
         row["ko"] = f"{row.get('ko') or 'possible OHKO'}, unless {why} leaves it at 1 HP"
 
@@ -835,7 +848,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         if cm and "note" in cm:
             row["note"] = cm.pop("note")
         rng = cm.pop("power_range", None) if cm else None
-        recoil = None
+        recoil = plain = None
         streak, curled = cond.streak.get(side), curl or cond.has(side, "defense_curl")
         rule = shown_power(mv, side, streak, curled=curled) if cm and "basePower" in cm["overrides"] else None
         grows = {}         # {row key: power} to fill with one more calc each: how far a chain grows
@@ -863,7 +876,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                 row["damage"] = "unknown"
         else:
             try:
-                res = calc.calc(sp[side], sp[other[side]], cm, cfield)
+                res = plain = calc.calc(sp[side], sp[other[side]], cm, cfield)
                 recoil = res.get("recoil")
                 row.update(minPct=res["minPct"], maxPct=res["maxPct"], ko=ko_text(res.get("koChance")))
                 if rng:      # the true range on either side: min at the low power, max and crit at the high
@@ -901,6 +914,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             self_damage(row, recoil, mv, mons[side], mons[other[side]], rules)
             row["_recoil"] = recoil     # for the order loop, should the hit be doubled
         ability_rows(row, specs[side], cm["overrides"]["type"] if cm else None, side == "foe")
+        if plain and "could_be_up_to" not in row:      # a foe's unmodelled ability may add rolls
+            rolls_ko(row, plain, mons[other[side]].hp)
         hit = hit_chance(mons[side], mons[other[side]], mv, f, rules)
         act = act_chance(mons[side], rules, mv, cond, side)
         row["hit"] = round(hit, 3)
@@ -1091,6 +1106,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                 row["misses"] = f"the target is {_where(st)}" + ("" if moves_first else " if you move first")
                 if moves_first and row.get("ko"):
                     row["ko"] = None
+                    row.pop("kills_on_rolls", None)
             if row.get("status"):
                 chks = [status_move_check(user, target, mv, f, rules, target_side=other[side], chart=chart)
                         for f in flds]   # a foe's works if it works in either, ours only if in both
