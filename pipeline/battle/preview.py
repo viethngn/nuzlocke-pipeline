@@ -1078,19 +1078,21 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                 act = act_chance(user, rules, mv, cond, side)
                 row["expected_pct"] = round(mean_pct(row) * row["hit"] * act["p"], 1)
             floor_ko(row, mv, user, target)
-            if (side == "you" and ("maxPct" in row or row.get("damage") == "unknown")
+            if (side == "you" and ("maxPct" in row or row.get("damage") == "unknown" or "error" in row)
                     and (cat := norm_move(mv)["category"]) != "status"):
                 # our top hit in HP, a critical hit counted (the calc floors its %, so ceil restores it), never more
-                # than the foe has left; all it has left when our hit is unknown or our ability is not modelled
+                # than the foe has left; all it has left when our hit is unknown (or its calc failed) or our ability
+                # is not modelled
                 top = row.get("critMaxPct", row.get("maxPct"))
                 dealt = target.hp if top is None or row.get("ability_unmodelled") else \
                     min(math.ceil(round(top * target.max_hp / 100, 6)), target.hp)
                 cats = ("physical", "special") if mv.get("effect_name") in _EITHER_CATEGORY else (cat,)
                 back = [(norm_move(m)["name"], _RETURNS[e][1]) for m in mvs["foe"]
                         if (e := m.get("effect_name")) in _RETURNS and _RETURNS[e][0] in (None, *cats)]
-                # a sure KO the foe cannot survive returns nothing
+                # a sure KO the foe cannot survive returns nothing; an unmodelled ability on either side may let it
                 sure = (row.get("minPct", 0) * target.max_hp / 100 >= target.hp - 0.5
-                        and not row.keys() & {"survives_at_1", "may_survive_at_1"})
+                        and not row.keys() & {"survives_at_1", "may_survive_at_1", "ability_unmodelled"}
+                        and not specs[other[side]].get("ability_unmodelled"))
                 if back and dealt > 0 and not sure:
                     name, k = max(back, key=lambda b: b[1])
                     row["countered"] = {"move": name, "maxPct": _pct_up(math.floor(k * dealt), user.max_hp)}

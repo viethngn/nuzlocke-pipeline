@@ -156,9 +156,11 @@ def doubles_preview(fs, tables, calc, *, screens: set[str], bench: list | None =
             # our hit on our own hidden ally is damage to our Pokemon: never less, so doubled unless it surely
             # surfaced first (then the row has no x2)
             r.update(x2, hidden_x2="x2: the ally may still be hidden when this hits")
+            r.pop("kills_on_rolls", None)       # the rolls are the plain hit's
         if k == "mine" and not d & 1 and r.get("ability_unmodelled"):
             # our hit on our own ally is damage to our Pokemon: bounded as a foe's row is (never less)
             ability_rows(r, {"ability_unmodelled": r["ability_unmodelled"]}, None, True)
+            r.pop("kills_on_rolls", None)       # the raised numbers are no longer the rolls
         return {k2: v for k2, v in r.items() if k2 not in _SINGLES_ORDER}
 
     def label(b: int) -> str:

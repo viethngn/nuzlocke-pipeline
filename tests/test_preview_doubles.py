@@ -494,3 +494,28 @@ def test_our_spread_row_counter_bound_is_the_full_hit():
     v = _row(out, "left", "Snarl Slide")["vs"]["foe_left"]
     # full crit 60% of 40 = 24 HP, doubled 48 of our 40; the spread crit would give 18 -> 36 (90%)
     assert v["maxPct"] == 30.0 and v["countered"] == {"move": "Counter", "maxPct": 120.0}
+
+
+# -- kills_on_rolls never sits next to a raised number (review fix) ----------------------------------------------
+
+class _RollsCalc(FakeCalc):
+    """FakeCalc's numbers plus one-hit `rolls` in HP (one of 16 reaches 16 HP) and a KO-chance text."""
+    def calc(self, a, d, m, field=None):
+        return {**super().calc(a, d, m, field), "rolls": [14] * 15 + [16], "koChance": {"text": "6.3% chance to OHKO"}}
+
+
+def _ally_row(gale, knot):
+    out = doubles_preview(field_state(left=gale, right=knot), TB, _RollsCalc(),
+                          screens={"picker", "show_targets", "show_field"})
+    return _row(out, "left", "Quakelet")["vs"]["ally"]
+
+
+def test_our_hit_on_our_ally_drops_the_rolls_once_its_numbers_are_raised():
+    """Quakelet 40% of 40 = 16 HP on Knot at 16 HP: 1 of 16 plain; none once the bound or the x2 raises the hit."""
+    assert _ally_row(mon("Gale", (QUAKELET,)), mon("Knot", hp=16))["kills_on_rolls"] == "1 of 16"
+    bounded = _ally_row(replace(mon("Gale", (QUAKELET,)), ability="Water Power"), mon("Knot", hp=16))
+    assert bounded["could_be_up_to"] == 80.0 and "kills_on_rolls" not in bounded
+    ally = mon("Knot", hp=16)
+    ally.volatile = {"semi_invulnerable": "underground"}
+    hidden = _ally_row(mon("Gale", (QUAKELET,)), ally)
+    assert "hidden_x2" in hidden and "kills_on_rolls" not in hidden
