@@ -220,11 +220,19 @@ def test_weather_start_queues_a_discovery_pair_and_resolves():
     assert "gBattleWeather" not in r and "2 candidates" in r["pending"]["gBattleWeather"]
     # the second word also changed in a non-weather pair: rejected, the true word remains
     busy = bytearray(64)
-    busy[0x30:0x32] = (7).to_bytes(2, "little")
+    busy[0x30:0x32] = (1 << 14).to_bytes(2, "little")      # not a weather word: bit 14 is unmapped (fog)
     r = resolve_pairs([pair("weather_rain", bytes(64), two), pair("leech_seed", bytes(64), busy)])
     assert r["gBattleWeather"]["addr"] == base + 0x22
     # the only candidate changed in a non-weather pair: pending
-    r = resolve_pairs([pair("weather_rain", bytes(64), w), pair("leech_seed", bytes(64), w)])
+    junk = bytearray(64)
+    junk[0x22:0x24] = (1 << 15).to_bytes(2, "little")
+    r = resolve_pairs([pair("weather_rain", bytes(64), w), pair("leech_seed", bytes(64), junk)])
     assert "gBattleWeather" not in r
+    # the rain ends inside a non-weather pair: the true word (rain -> 0) is no evidence, the coincidental word
+    # stays calm; both remain, so pending (never the wrong word)
+    ended = bytearray(two)
+    ended[0x22:0x24] = bytes(2)
+    r = resolve_pairs([pair("weather_rain", bytes(64), two), pair("leech_seed", two, ended)])
+    assert "gBattleWeather" not in r and "2 candidates" in r["pending"]["gBattleWeather"]
     # no pair: pending, never guessed
     assert "gBattleWeather" in resolve_pairs([])["pending"]

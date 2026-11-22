@@ -130,11 +130,13 @@ def _weather(pairs: list[dict], pending: dict) -> dict:
         b, a = _u16s(p)
         for addr in set(common):
             i = (addr - p["base"]) // 2
-            if 0 <= i < len(a):
-                if a[i] != b[i]:
-                    common.discard(addr)
-                else:
-                    calm[addr] = calm.get(addr, 0) + 1
+            if not 0 <= i < len(a):
+                continue
+            if a[i] == b[i]:
+                calm[addr] = calm.get(addr, 0) + 1
+            elif (a[i] | b[i]) & ~any_w:
+                common.discard(addr)
+            # else weather word to weather word (a weather end, say): no evidence either way
     if common and len(common) == 1 and calm.get(addr := next(iter(common))):
         return {"gBattleWeather": {"addr": addr, "size": 2, "evidence": [
             f"{len(mine)} queued pair(s): {sorted({p['item'] for p in mine})} set exactly one of its B_WEATHER_* "
