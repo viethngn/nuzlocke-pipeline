@@ -558,7 +558,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             else:
                 row["kind"] = "npc" if self._script_events else "unknown"     # no events data: never a guessed npc
             out.append(row)
-        out += [{"id": o.local_id, "at": [o.x, o.y], "live": True, "kind": "npc"} for o in live.values()]
+        out += [{"id": o.local_id, "at": [o.x, o.y], "live": True, "kind": "unknown"} for o in live.values()]   # no template, no event: not a guessed npc
         return out
 
     def room_grid(self, s: GameState) -> dict:

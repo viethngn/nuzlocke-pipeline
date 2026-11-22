@@ -1007,7 +1007,7 @@ def test_room_objects_beaten_trainer_hidden_template_and_untemplated_live_object
     assert rows[0]["beaten"] is True and rows[0]["live"] is False
     assert 2 not in [r["id"] for r in rows]                              # the taken item ball's flag hides it
     assert rows[1]["taken"] is True                    # the gift was received: its NPC stays, its event flag is set
-    assert rows[-1] == {"id": 9, "at": [3, 3], "live": True, "kind": "npc"}
+    assert rows[-1] == {"id": 9, "at": [3, 3], "live": True, "kind": "unknown"}
 
 
 def test_room_objects_beaten_unknown_without_flags():
