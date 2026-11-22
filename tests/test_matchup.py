@@ -1,5 +1,7 @@
 import json
 
+from types import SimpleNamespace as NS
+
 from pipeline.battle.matchup import boss_matchup
 from pipeline.battle.mechanics import rules_for
 from pipeline.rom.tables import Move, Species
@@ -13,6 +15,8 @@ MORE_SPECIES = {
                 (FIGHTING, FIGHTING), (0, 0, 0), 180),
     51: Species(51, "Wingull", {"hp": 40, "atk": 30, "def": 30, "spe": 85, "spa": 55, "spd": 30},
                 (WATER, FLYING), (0, 0, 0), 190),
+    53: Species(53, "Sturdymon", {"hp": 40, "atk": 30, "def": 30, "spe": 85, "spa": 55, "spd": 30},
+                (NORMAL, NORMAL), (5, 0, 0), 190),
     52: Species(52, "Spinda", {"hp": 60, "atk": 60, "def": 60, "spe": 60, "spa": 60, "spd": 60},
                 (NORMAL, NORMAL), (0, 0, 0), 255),
 }
@@ -24,6 +28,7 @@ MORE_MOVES = {
 
 
 class Tables(FakeTables):
+    def ability(self, i): return NS(name="Sturdy") if i == 5 else super().ability(i)
     def species(self, i):
         return MORE_SPECIES.get(i) or SPECIES.get(i) or Species(i, "", SPECIES[3].base, (NORMAL, NORMAL), (0, 0, 0), 0)
     def move(self, i): return MORE_MOVES.get(i) or MOVES[i]
@@ -192,3 +197,27 @@ def test_setup_numbers_stand_alone_and_a_crit_ko_next_to_the_plain_one_is_droppe
                 {"warnings": [ko + " with a critical hit"], "theirs": [
                     {"move": "Growl", "if_used": {"best": {"move": "Tackle", "maxPct": 50.0}}}]}]
     assert _warnings(previews) == [ko, "after Growl: Tackle up to 50.0%"]
+
+
+def test_a_foe_tie_takes_the_run_our_sturdy_does_not_hold_in_either_order():
+    rock = member(53, "Rock", [12])               # Sturdy at full HP; Vital Throw does 140%
+    for order in (["Own Tempo", "Mold Breaker"], ["Mold Breaker", "Own Tempo"]):
+        boss = {"team": [foe("Makuhita", ["Vital Throw"], ability_one_of=order, nature="Hardy")]}
+        best = boss_matchup(boss, [rock], Tables(), FakeCalc(), R9)[0]["vs"][0]["foe_best"]
+        assert best["move"] == "Vital Throw" and not best.keys() & {"survives_at_1", "may_survive_at_1"}
+        assert "Sturdy" not in (best["ko"] or "")
+
+
+class SolidCalc(FakeCalc):
+    """FakeCalc, x0.75 into a Solid Rock defender (made up)."""
+    def calc(self, a, d, m, field=None):
+        res = dict(super().calc(a, d, m, field))
+        k = 0.75 if d.get("ability") == "Solid Rock" else 1
+        return {**res, "minPct": res["minPct"] * k, "maxPct": res["maxPct"] * k}
+
+
+def test_another_runs_sturdy_caveat_stays_on_our_lower_row():
+    boss = {"team": [foe("Spinda", ["Tackle"], ability_one_of=["Solid Rock", "Sturdy"], nature="Hardy")]}
+    best = boss_matchup(boss, [member(51, "Tern", [17])], Tables(), SolidCalc(), R9)[0]["vs"][0]["my_best"]
+    assert best["maxPct"] == 180                   # Double-Edge into Solid Rock: ours the lowest
+    assert "Sturdy" in best["may_survive_at_1"] and "unless" in best["ko"]
