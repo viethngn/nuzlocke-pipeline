@@ -55,6 +55,9 @@ IDLE_STEP = 10
 # and simply comes again after another bound); read the box's own state if a live check shows a miss.
 LEVEL_BOX_FRAMES = 120
 LEVEL_UP = re.compile(r"(.+?) grew to lv\. ?(\d+)", re.I)
+# idle pages that wait on the joypad: the level-up box, and the Pokédex page a first catch opens over the battle
+# (live, task 24: callback2 stays the battle's, the text stays "X's data was added to the POKéDEX.", one A closes it)
+JOYPAD_PAGE = re.compile(rf"{LEVEL_UP.pattern}|.+? data was added to the pok[eé]dex", re.I)
 # the scene stops only while B is HELD during its sprite cycle (pokeemerald Task_EvolutionScene checks heldKeys ==
 # B_BUTTON each frame), never on a tap before it: B is held in steps of this many frames, the screen read between
 EVO_HOLD_STEP = 30
@@ -1004,11 +1007,11 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         call.text_after_move = True
         # an A only on a page the printer holds for it (unread printer: every page, as before): an A on a page that
         # prints or advances by itself can land on the next menu (the action menu, then the bag after a ball). Of idle
-        # pages only the level-up box takes an A; any other one that never moves ends in the quiet-frames timeout
+        # pages only the level-up box and the Pokédex page take an A; any other one that never moves ends in the quiet-frames timeout
         if scr.printer == "printing":
             self._wait(call, IDLE_STEP)
             return None
-        if scr.printer == "idle" and (call.idle_frames < LEVEL_BOX_FRAMES or not LEVEL_UP.match(raw)):
+        if scr.printer == "idle" and (call.idle_frames < LEVEL_BOX_FRAMES or not JOYPAD_PAGE.match(raw)):
             self._wait(call, IDLE_STEP)
             call.idle_frames += IDLE_STEP
             return None

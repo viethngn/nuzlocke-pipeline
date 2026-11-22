@@ -838,6 +838,21 @@ def test_an_idle_page_held_past_its_time_gets_an_a():
     assert f.frame >= 2 * actor_mod.LEVEL_BOX_FRAMES
 
 
+def test_the_pokedex_page_of_a_first_catch_gets_an_a_then_the_nickname_question_stops():
+    """Live (task 24 check 5): after "X's data was added to the POKéDEX." the dex page opens over the battle
+    (callback2 the battle's, the same text, an idle printer) and waits for A: catch and advance timed out (72 s)."""
+    n = simple_turn()
+    n["got"] = text("Gotcha!\nWild Wurmple was caught!", "dex1", pwait=True)
+    n["dex1"] = text("Wurmple's data was\nadded to the POKéDEX.", "dexpage", pwait=True)
+    n["dexpage"] = {"text": "Wurmple's data was\nadded to the POKéDEX.", "on": {"A": "fadeback"}}
+    n["fadeback"] = {"text": "Wurmple's data was\nadded to the POKéDEX.", "auto": (50, "nick")}
+    n["nick"] = {"text": "Give a nickname to the\ncaptured Wurmple?", "on": {}}
+    f, a = mk(n, start="got", printers=True)
+    r = a.battle_turn({"advance": True})
+    assert (r["status"], r["reason"]) == ("interrupted", "choice_prompt"), r
+    assert f.keys() == ["A", "A", "A"] and not f.unexpected and f.cur == "nick"   # 2 pages, 1 dex page; none on the question
+
+
 def test_an_idle_page_that_is_not_the_level_up_box_never_gets_an_a():
     """A yes/no box whose line has no "?" (or an endless animation) under an idle printer: nothing is pressed, and the
     call ends in the honest timeout."""
