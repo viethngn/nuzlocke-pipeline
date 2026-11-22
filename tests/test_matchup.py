@@ -19,6 +19,7 @@ MORE_SPECIES = {
 MORE_MOVES = {
     30: Move(30, "Vital Throw", FIGHTING, 0, 70, 100, 10, effect_name="EFFECT_HIT"),
     31: Move(31, "Metronome", NORMAL, 2, 0, 0, 10, effect_name="EFFECT_METRONOME"),
+    32: Move(32, "Counter", FIGHTING, 0, 1, 100, 20, effect_name="EFFECT_COUNTER"),
 }
 
 
@@ -127,3 +128,67 @@ def test_unknown_nature_takes_the_worst_per_number_and_a_known_one_alone():
     assert known[0]["nature"] == "Hardy"
     vs = known[0]["vs"][0]
     assert vs["foe_best"]["maxPct"] == 140 and vs["my_best"]["maxPct"] == 120 and vs["faster"] == "you"
+
+
+def test_a_tie_across_abilities_keeps_the_sturdy_row_whole():
+    boss = {"team": [foe("Spinda", ["Tackle"], ability_one_of=["Own Tempo", "Sturdy"], nature="Hardy")]}
+    vs = boss_matchup(boss, [member(51, "Tern", [17])], Tables(), FakeCalc(), R9)[0]["vs"][0]
+    assert vs["my_best"]["move"] == "Double-Edge" and "Sturdy" in vs["my_best"]["ko"]
+
+
+def test_bounds_are_not_hits():
+    boss = {"team": [foe("Makuhita", ["Tackle", "Counter"], ability="Thick Fat", nature="Hardy")]}
+    vs = boss_matchup(boss, [member(51, "Tern", [12, 32])], Tables(), FakeCalc(), R9)[0]["vs"][0]
+    assert vs["my_best"]["move"] == "Wing Attack"            # our Counter's bound never raises ours
+    assert vs["foe_best"]["move"] == "Tackle"                # the foe's Counter does not hide its real hit
+    assert [b["move"] for b in vs["foe_best"]["bounds"]] == ["Counter"]
+    assert vs["foe_best"]["bounds"][0]["up_to"] > 0 and vs["foe_best"]["bounds"][0]["why"]
+
+
+def test_warnings_name_a_priority_ko_and_a_setup_move():
+    gull = member(51, "Tern", [12])
+    gull.hp = 20
+    boss = {"team": [foe("Makuhita", ["Quick Attack", "Vital Throw", "Swords Dance"], ability="Thick Fat",
+                         nature="Hardy")]}
+    vs = boss_matchup(boss, [gull], Tables(), FakeCalc(), R9)[0]["vs"][0]
+    assert vs["foe_best"]["move"] == "Vital Throw"
+    assert any("Quick Attack" in w and "goes first" in w for w in vs["warnings"])
+    assert any(w.startswith("after Swords Dance") and "Vital Throw" in w and "up to" in w for w in vs["warnings"])
+    boss["team"][0]["moves"] = ["Tackle", "Swords Dance"]       # the preview's line gets the number, once
+    vs = boss_matchup(boss, [member(51, "Tern", [12])], Tables(), FakeCalc(), R9)[0]["vs"][0]
+    assert vs["warnings"] == ["after Swords Dance (setup move), the foe's Tackle can KO Tern with a critical hit "
+                              "(up to 80.0%)"]
+
+
+class FieldCalc(FakeCalc):
+    """FakeCalc, plus sun (Fire x1.5, Water x0.5) and an attacker's Attack stage -1 (physical x2/3), made up."""
+    def calc(self, a, d, m, field=None):
+        res = dict(super().calc(a, d, m, field))
+        t, phys = m["overrides"]["type"], m["overrides"]["category"] == "Physical"
+        k = {"Fire": 1.5, "Water": 0.5}.get(t, 1) if (field or {}).get("weather") == "sun" else 1
+        k *= 2 / 3 if phys and a["boosts"].get("atk") == -1 else 1
+        return {**res, "minPct": res["minPct"] * k, "maxPct": res["maxPct"] * k}
+
+
+def test_a_foe_intimidate_lowers_our_attack():
+    boss = {"team": [foe("Makuhita", ["Tackle"], ability_one_of=["Thick Fat", "Intimidate"], nature="Hardy")]}
+    vs = boss_matchup(boss, [member(51, "Tern", [12])], Tables(), FieldCalc(), R9)[0]["vs"][0]
+    assert vs["my_best"]["maxPct"] == 80                     # Wing Attack 120 at Attack -1
+
+
+def test_a_drought_foe_is_taken_with_and_without_sun():
+    boss = {"team": [foe("Spinda", ["Ember", "Tackle"], ability_one_of=["Own Tempo", "Drought"], nature="Hardy")]}
+    out = boss_matchup(boss, [member(51, "Tern", [3])], Tables(), FieldCalc(), R9)
+    vs = out[0]["vs"][0]
+    assert out[0]["field"] == "sun may be up (foe's Drought)"
+    assert vs["foe_best"]["move"] == "Ember" and vs["foe_best"]["maxPct"] == 120     # in sun: the foe's highest
+    assert vs["my_best"]["maxPct"] == 40                     # Water Gun in sun: ours the lowest
+
+
+def test_setup_numbers_stand_alone_and_a_crit_ko_next_to_the_plain_one_is_dropped():
+    from pipeline.battle.matchup import _warnings
+    ko = "after Swords Dance (setup move), the foe's Tackle can KO Tern"
+    previews = [{"warnings": [ko], "theirs": []},
+                {"warnings": [ko + " with a critical hit"], "theirs": [
+                    {"move": "Growl", "if_used": {"best": {"move": "Tackle", "maxPct": 50.0}}}]}]
+    assert _warnings(previews) == [ko, "after Growl: Tackle up to 50.0%"]
