@@ -723,3 +723,34 @@ through Fiery Path.
      "battle started" with an empty action; three hand A presses, then the next trainer's battle opened.
 224. `[rough]` A first direction tap that only turns the player looks like a blocked tile to the player; `walk_to`
      of one tile should be used, or `press_buttons` should say "turned, not moved".
+
+## Run tides-04, stretch 15 (Opus player, 287 tool uses), 2026-11-22
+Out of the sandy corner by the stairs at (13,39) (not ledges; the (17,37) way did not move in the live game though the
+grid says walkable). Fiery Path, cable car (open), Mt. Chimney: Tabitha and Maxie beaten with no losses. Squall
+evolved to Crobat. Caught Spoink "Spring" (Jagged Pass). Healed and saved in Lavaridge. **Stopped at the Lavaridge
+Gym puzzle (`ask_user` q006)**: steam floor with hidden holes to the basement (4.2). The controller computed a route
+from the ROM's warp table and tile behaviours (0x68 hole on 1F, 0x29 geyser on B1F, 0x3B south ledge).
+
+225. `[bug]` `walk_to(17,37)` from (17,38) on Route 111 said "reached" in 2 steps; the screen did not move. Farther
+     targets walked 43 and 181 steps across the sandstorm triggers (220).
+226. `[rough]` Mt. Chimney: a dozen screen-picked targets came back "not walkable"; `get_state(detail)` gives no
+     layout and does not say which object is a trainer or the boss (about 15 calls of probing).
+227. `[bug]` 127 variant: on Fiery Path's arrival warp one Down press warps straight back out.
+228. `[rough]` `heal_at_center` at Route 112 (11,37) chose Fallarbor (332 steps); Lavaridge is next door behind a ledge.
+229. `[bug]` 113 again (Spring).
+230. `[bug, risk]` `battle_preview` `ko` text against a damaged foe is wrong both ways: Camerupt at 30/82 with Water
+     Gun 34.1 to 43.9%: "6.3% chance to OHKO" (most rolls KO); Gligar at 42/74 with max 51.3%: "guaranteed 2HKO"
+     (true, but read as a finish). Check that `ko` uses current HP.
+231. `[gap]` 152 again: Maxie's two Super Potions.
+232. `[check]` Tyrogue's typing unclear from the preview ("TYPE/Poison" in the text; Mud Bomb neutral).
+233. `[bug]` `use_item(TM39)` reported qty before 1 / after 1 though the TM was consumed (second use: not_in_bag).
+234. `[bug]` `grind` on Route 112 stopped "low_hp: Dune is in danger" at 93/93, jumped a one-way ledge that cut the
+     player off from Lavaridge, and its own `party_order` fix failed with menu_desync (198).
+235. `[bug]` `grind` in Lavaridge: refused "area unused" though the town has no encounter method at all. Its estimates
+     (36 to 200 battles per member to the cap) make grinding useless at this level.
+236. `[bug]` `pc_deposit` from Route 112 routed away from Lavaridge; from Mt. Chimney's summit it looped 50 legs at
+     the Jagged Pass mouth, each "reached" (127).
+237. `[bug]` `buy("Super Potion")` in Lavaridge walked into the Herb shop: not_sold_here; `buy("Energy Root")`:
+     no_clerk_menu and the BUY menu left open.
+238. `[gap]` 179 family: the Lavaridge Gym's holes, geysers and ledges are all in the ROM (warp table plus tile
+     behaviours); the walk tools could plan this room themselves.
