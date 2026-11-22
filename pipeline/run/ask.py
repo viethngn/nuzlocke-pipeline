@@ -61,11 +61,11 @@ def _area_page(rec, ev) -> tuple[str, str]:
     return slug(name) or "unsorted", name
 
 
-def append_wiki_line(rec, ev, text: str, key: str) -> str:
+def append_wiki_line(rec, ev, text: str, key: str) -> tuple[str, bool]:
     """Append `- <date> <key>: <text>` to the ROM wiki page of `ev` (rulings for a rules question, else its area's page).
     Skipped when the page has `key` already, or, for a tagged key (`run/eid [topic]`, maybe ending in TEST_TAG), a
-    line with the same tag and text (a test-run note also counts a real run's line). Returns the page's path relative
-    to the ROM folder."""
+    line with the same tag and text (a test-run note also counts a real run's line). Returns (the page's path relative
+    to the ROM folder, whether the line was written)."""
     from pipeline import paths
     from pipeline.run.events import EventLog
 
@@ -84,10 +84,11 @@ def append_wiki_line(rec, ev, text: str, key: str) -> str:
             page.write_text(f"# {title}\n\n")
         body = page.read_text(encoding="utf-8")
         same = any(ln.split(" ", 3)[3:] and ln.split(" ", 3)[3] in wanted for ln in body.splitlines())
-        if f" {key}: " not in body and not same:
+        write = f" {key}: " not in body and not same
+        if write:
             with page.open("a", encoding="utf-8") as f:
                 f.write(f"- {datetime.date.today()} {key}: {text}\n")
-    return str(page.relative_to(root))
+    return str(page.relative_to(root)), write
 
 
 def user_answer(rec, qid: str, answer: str) -> dict:
@@ -107,7 +108,7 @@ def user_answer(rec, qid: str, answer: str) -> dict:
             rec._write_state(st, None, eid)
         else:
             eid, answer = old["id"], old["data"].get("answer", "")
-        page = append_wiki_line(rec, q, f"Q: {_one_line(q['data']['question'])} A: {_one_line(answer)}",
+        page, _ = append_wiki_line(rec, q, f"Q: {_one_line(q['data']['question'])} A: {_one_line(answer)}",
                                 f"{rec.run.run_id}/{eid}")  # event ids restart per run but the wiki is per ROM
         out = {"status": "done", "event_id": eid, "wiki": page}
         return out if old is None else {**out, "already": True, "answer": answer}
