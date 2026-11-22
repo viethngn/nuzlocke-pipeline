@@ -13,8 +13,8 @@ same 2732/4096, so every run here is in Doubles mode with the move's target pinn
 from __future__ import annotations
 
 from pipeline.battle.mechanics import effective_speed, move_priority, rules_for
-from pipeline.battle.preview import (_field_summary, _kills, ability_rows, battle_preview, field_source,
-                                     mechanics_field, switch_ins, switch_warning, upper_pct)
+from pipeline.battle.preview import (_field_summary, _kills, ability_rows, battle_preview, facts, field_source,
+                                     item_notes, mechanics_field, switch_ins, switch_warning, upper_pct)
 from pipeline.battle.seats import (MOVE_TARGET, PARTNER_SLOTS, POSITIONS, hits, move_target, reachable, screen_for,
                                    seat, target_name, you_battlers)
 
@@ -215,7 +215,9 @@ def doubles_preview(fs, tables, calc, *, screens: set[str], bench: list | None =
 
     out = {"format": fs.format, "seats": fs.rows(), "mine": mine, "theirs": theirs, "order": order,
            "field": _field_summary(fs.field), "field_known": field_source(fs.field) != "none",
-           "warnings": warns, "notes": list(NOTES)}
+           "warnings": warns, "notes": list(NOTES), "facts": {POSITIONS[b]: facts(fs.battlers[b]) for b in alive}}
+    if inotes := {p: n for p, f in out["facts"].items() if (n := item_notes(f, tables))}:
+        out["item_notes"] = inotes
     if any(o.get("tie") for o in order):
         out["notes"].append(TIE_NOTE)
     mt = (getattr(getattr(tables, "profile", None), "mechanics", None) or {}).get("move_targets") or {}
@@ -259,6 +261,8 @@ def _switch_ins(fs, tables, calc, bench, rules, foes, foe_names) -> list[dict]:
         entry = next((r["entry"] for r in rows.values() if "entry" in r), None)
         hp = m.hp - (entry["damage"] if entry else 0)
         row = {"slot": slot, "name": name, "hp": f"{hp}/{m.max_hp}", "theirs": theirs}
+        if f := next((r["facts"] for r in rows.values() if "facts" in r), None):
+            row["facts"] = f
         if entry:
             row["entry"] = entry
         if hp <= 0:

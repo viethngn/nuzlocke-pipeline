@@ -1435,3 +1435,40 @@ def test_struggle_when_every_foe_move_is_at_zero_pp_even_a_disabled_one():
 def test_our_doubled_hit_on_a_hidden_foe_gets_a_recomputed_ko_text():
     r = battle_preview(_hidden("foe", me_moves=(QUAKE,), spe=200), T, FakeCalc())["mine"][0]
     assert "hidden_x2" in r and r["ko"] == "guaranteed OHKO"
+
+
+# -- facts: both sides' types, ability and item (audit r3 #11) ------------------------------------
+
+SPECIES.setdefault(5, Species(5, "Volbeat", {"hp": 65, "atk": 73, "def": 75, "spe": 85, "spa": 47, "spd": 85},
+                              (7, 7), (0, 0, 0), 45))
+
+
+class _BerryTables(FakeTables):
+    """Oran Berry is item 1 with the RESTORE_HP hold effect (1), 10 HP; Sitrus Berry RESTORE_PCT_HP (100), 25%."""
+    _ITEMS = {1: ("Oran Berry", 1, 10), 2: ("Sitrus Berry", 100, 25), 3: ("Charcoal", 0, 0)}
+
+    def item_id(self, name):
+        return next((i for i, (n, _, _) in self._ITEMS.items() if n.lower() == name.lower()), None)
+
+    def item(self, i):
+        n, eff, param = self._ITEMS[i]
+        return NS(name=n, hold_effect=eff, hold_param=param)
+
+
+def test_facts_show_both_sides_types_ability_and_item_with_a_berry_note():
+    from tests.test_conditions_preview import _party_mon
+    foe = bmon(2, moves=(1,), types=["Water", "Dark"], ability="Rough Skin", item="Oran Berry")
+    p = battle_preview(state(bmon(1), foe), _BerryTables(), FakeCalc(),
+                       bench=[(1, _party_mon("LANTERN", 40, species=5))])
+    assert p["facts"]["foe"] == {"types": ["Water", "Dark"], "ability": "Rough Skin", "item": "Oran Berry"}
+    assert p["facts"]["you"] == {"types": ["Fire"], "ability": "Blaze", "item": None}
+    assert p["item_notes"] == {"foe": ["Oran Berry: heals 10 HP when its holder falls to half HP or less"]}
+    assert p["switch_ins"][0]["facts"]["types"] == ["Bug"]
+    assert p["field"]["source"] == "text"
+
+
+def test_item_notes_name_stat_turning_abilities_and_stay_out_when_empty():
+    p = battle_preview(state(bmon(1, item="Sitrus Berry"), bmon(2, ability="Contrary")), _BerryTables(), FakeCalc())
+    assert p["item_notes"]["foe"][0].startswith("Contrary")
+    assert p["item_notes"]["you"] == ["Sitrus Berry: heals 25% of max HP when its holder falls to half HP or less"]
+    assert "item_notes" not in battle_preview(state(bmon(1, item="Charcoal"), bmon(2)), _BerryTables(), FakeCalc())
