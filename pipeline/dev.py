@@ -298,7 +298,7 @@ def set_party_mon(client, profile, tables, slot: int, *, level: int | None = Non
 
 def add_party_mon(client, profile, tables, from_slot: int, *, personality: int | None = None) -> dict:
     """Copy party member ``from_slot`` (0-based) into the first empty party slot outside a battle: same species, level,
-    moves and OT; a new personality (random with the same nature, or ``personality``; never one already in the party
+    moves and OT; a new personality (random with the same nature, or ``personality`` of that nature; never one already in the party
     or the PC), the substructs re-encrypted in its order and key, the checksum rewritten, the nickname set to the
     species name; then gPlayerPartyCount is raised by one and the copy decoded back to verify."""
     import random
@@ -320,6 +320,8 @@ def add_party_mon(client, profile, tables, from_slot: int, *, personality: int |
     mon = decode_party_mon(bytes(raw), profile.layout)
     if not isinstance(mon, Mon):
         raise DevError(f"party slot {from_slot} is empty or fails its checksum")
+    if mon.held_item and str(getattr(tables.item(mon.held_item), "name", "")).endswith(" Mail"):
+        raise DevError(f"party slot {from_slot} holds Mail: the copy would share its mail slot; take the Mail first")
     used = {struct.unpack_from("<I", r)[0] for r in party}
     boxes = read_storage(client, profile, None)["boxes"]
     if isinstance(boxes, list):        # an undiscovered PC cannot be checked; a random 32-bit value will not collide
@@ -330,6 +332,9 @@ def add_party_mon(client, profile, tables, from_slot: int, *, personality: int |
             p = random.getrandbits(32)
     elif not 0 <= personality <= 0xFFFFFFFF or personality in used:
         raise DevError(f"personality {personality:#x} is not a u32 or is already in the party or the PC")
+    elif personality % 25 != mon.personality % 25:     # the copied stats are the source nature's
+        raise DevError(f"personality {personality:#x} has nature {personality % 25}, the source's is "
+                       f"{mon.personality % 25}: give one with the same personality % 25")
     else:
         p = personality
     try:
