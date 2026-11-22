@@ -946,3 +946,14 @@ The run ended after stretch 22; the user had already ordered a pause for a fix r
 306. `[process]` The run was lost with the two best Pokémon alive on the bench and the potions spent on gym
      trainers. The player chose to fight with four; that is its call (D-171), but the tools gave it no clear view of
      "exp this battle would put X over the cap" before the battle.
+
+## Corrections after the audit of 2026-11-22 (docs/audits/2026-11-22/README.md)
+Old entries are not edited; these supersede them.
+- 283: the cause was the foe's Water Power ability, dropped silently by the preview (`preview.py:132`); the rain WAS in
+  the switch-in row. The prompt advice "multiply by 1.5 in weather" given to stretches 21 and 22 was wrong.
+- 203 and 230: not faults (re-run against the calc and the event log).
+- 291: Spindrift was caught after the Poké Balls and counts as a death. tides-04 ended with 16 dead, not 15.
+- 305: not a fault; the four that fell to Altaria are logged with cause and dead in the ledger.
+- New, found by the audit in the tides-04 files: no trainer name recorded in any of 89 trainer battles; 17 of 27 cast
+  members without a nickname; Castform's gift not logged; Wally's tutorial Zigzagoon counted as a gift, which spent
+  Petalburg City's encounter.
