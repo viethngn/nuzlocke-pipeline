@@ -179,6 +179,12 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         except Exception:  # noqa: BLE001 - an unreadable log leaves the trackers fresh, as before
             log = None
         if not log:
+            try:
+                in_battle = self._screen().mode == "battle"
+            except Exception:  # noqa: BLE001 - unreadable: assume a battle may be open
+                in_battle = True
+            if in_battle:      # an open battle and nothing to replay: a chain under way cannot be counted
+                self.conditions.streak = {s: None for s in self.conditions.streak}
             return
         c = self.conditions
         c.reset()

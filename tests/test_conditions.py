@@ -219,6 +219,28 @@ def test_streak_is_unknown_without_the_full_text():
     assert t.export().streak == {"you": None, "foe": None}
 
 
+def test_unknown_streak_stays_unknown_until_that_side_switches():
+    t = tracker()
+    t.streak = {"you": None, "foe": None}                                  # a restart with nothing to replay
+    feed(t, "Foe RATTATA used Rollout!", "Foe RATTATA used Rollout!", "Foe RATTATA's attack missed!")
+    assert t.export().streak["foe"] is None
+    feed(t, "YOUNGSTER JOEY sent out RATTATA!", "Foe RATTATA used Rollout!")
+    assert t.export().streak == {"you": None, "foe": ("rollout", 1)}
+
+
+def test_a_miss_line_only_ends_the_chain_of_the_move_just_used():
+    t = tracker()
+    feed(t, "Foe RATTATA used Rollout!", "Foe RATTATA used Rollout!", "The wild RATTATA's ATTACK fell!")
+    feed(t, "Hotwings avoided the attack!")                               # not right after a "used" line
+    assert t.export().streak["foe"] == ("rollout", 2)
+    feed(t, "Foe RATTATA used Rollout!")
+    t.end_turn()
+    feed(t, "But it failed!")                                             # a new turn: not about Rollout
+    assert t.export().streak["foe"] == ("rollout", 3)
+    feed(t, "Foe RATTATA used Rollout!\nFoe RATTATA's attack missed!")    # one page with both lines
+    assert t.export().streak["foe"] == ("rollout", 0)
+
+
 # -- RAM tier ----------------------------------------------------------------------------------
 def test_ram_beats_text():
     t = tracker()
