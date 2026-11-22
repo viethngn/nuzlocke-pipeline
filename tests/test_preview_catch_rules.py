@@ -43,8 +43,9 @@ def test_a_catch_that_can_pass_the_cap_adds_the_note_beside_the_odds(monkeypatch
     wild(eng, s)
     note = {"members": [{"name": "Capped", "level": 15, "cap": 15, "exp_to_next": 10, "gain_up_to": 24}], "note": "n"}
     seen = []
-    monkeypatch.setattr(actor_mod.BattleActor, "catch_cap", lambda self, b: seen.append(b) or note, raising=False)
+    monkeypatch.setattr(actor_mod.BattleActor, "exp_cap_note", lambda self, b: seen.append(b) or note, raising=False)
     out = preview(monkeypatch, eng)
-    assert out["catch"] == ODDS["catch"] and out["catch_level_cap"] == note and len(seen) == 1 and isinstance(seen[0], int)   # the battler
-    monkeypatch.setattr(actor_mod.BattleActor, "catch_cap", lambda self, b: None, raising=False)
+    assert out["catch"] == ODDS["catch"] and out["catch_level_cap"] == note == out["exp_over_cap"]
+    assert len(seen) == 1 and [type(p) for p in seen[0]] == [int]   # the battler in front
+    monkeypatch.setattr(actor_mod.BattleActor, "exp_cap_note", lambda self, b: None, raising=False)
     assert "catch_level_cap" not in preview(monkeypatch, eng)

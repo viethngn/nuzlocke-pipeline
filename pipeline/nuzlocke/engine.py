@@ -660,11 +660,10 @@ class RulesEngine:
         over = []
         warnings = []
         if cap is not None:
-            over = [self._name(m) for m in party if m.level > cap]
+            over = [] if led.run_over else [self._name(m) for m in party if m.level > cap and not self._is_dead(m)]
             # wherever exp could be gained: in or around a battle, or a battle that ended in the call (a walk's);
             # a call with no battle in it would only repeat the last warning
             if tool in BATTLE_TOOLS or tool == "grind" or had_battle_end or in_battle(before) or in_battle(after):
-                from pipeline.exec.grind import exp_bonus, exp_estimate, exp_gen
                 from pipeline.state.storage import exp_to_next
 
                 def left(m) -> str:
@@ -685,28 +684,18 @@ class RulesEngine:
                 # grind's estimate is for a live wild foe; anywhere else there is none and it is left out
                 foe = (getattr(after, "enemy_party", None) or [None])[0] \
                     if share and in_battle(after) and led.battle_kind == "wild" else None
-                fy = (self.species.get(getattr(foe, "species", None)) or {}).get("exp_yield")
-
-                def upto(m) -> int:
-                    """grind's bound; who was sent in is not known here, so as if ``m`` fought."""
-                    try:
-                        bag = self.bag_reader() if self.bag_reader is not None else None
-                    except Exception:  # noqa: BLE001 - unreadable: the Exp. Charm is assumed in it
-                        bag = None
-                    gen = exp_gen(self._profile)
-                    bonus = exp_bonus(m, self.species.get(m.species) or {}, gen=gen, items=self._items,
-                                      player_id=getattr(after, "player_id", None), bag=bag)
-                    return exp_estimate(fy, foe.level, m.level, gen=gen, bonus=bonus, cap=cap,
-                                        exp_cap=(self._profile.get("mechanics") or {}).get("exp_cap"))
+                bag = self._bag() if foe is not None else None
                 for m in at_cap:
                     w = f"{self._name(m)} is at the level cap ({cap}): it must not gain a level{left(m)}"
                     if share:
                         w += "; the Exp. Share is on, so it still gains exp from every battle (set_exp_share switches it off)"
-                        if fy and isinstance(getattr(foe, "level", None), int):
-                            w += f"; KO-ing or catching this foe is expected to give it up to {upto(m)} exp"
+                        # grind's bound; who was sent in is not known here, so as if ``m`` fought
+                        if (upto := self._exp_up_to(m, foe, after, cap, bag)) is not None:
+                            w += f"; KO-ing or catching this foe is expected to give it up to {upto} exp"
                     warnings.append(w)
-                # the battler is not known here: every living member counts as if it fought (the note says so)
-                passing = self.catch_cap_note(after, cap=cap) if in_battle(after) else None
+                # every call that ends in a battle (the one it starts in included) carries it, as long as a KO can
+                # pass the cap; the battlers are not known here: every living member counts as if it fought
+                passing = self.exp_cap_note(after, cap=cap) if in_battle(after) else None
                 if passing:
                     warnings.append(passing["note"])
         warnings += [f"{self._name(m)} is dead but shows {m.hp} HP (healed after it fell): it stays dead; bury it"
@@ -738,59 +727,88 @@ class RulesEngine:
                                "and this is its only chance; if it faints, flees or you run, the area is spent")
         return res
 
-    def catch_cap_note(self, state, battler: int | None = None, cap: int | None = None) -> dict | None:
-        """{members, note} when a KO or a catch of the wild foe in ``state`` could take a living party member past the
-        level cap, else None (also outside a wild battle, with no cap, or when the foe's exp yield is unknown). A catch
-        gives exp exactly as a KO does (expansion 1.9.3 at Gen 9; all 9 catches of tides-03/04 match exp_estimate).
-        Who can gain: every living member while the Exp. Share is on or unread (as if it fought: the bound for one
-        that was never sent in is half), else ``battler`` (the personality in front; None: every member).
-        members: [{name, level, cap, exp_to_next, gain_up_to}]. Read-only; the preview, `catch` and the warnings share it."""
+    def _bag(self):
+        try:
+            return self.bag_reader() if self.bag_reader is not None else None
+        except Exception:  # noqa: BLE001 - unreadable: the Exp. Charm is assumed in it
+            return None
+
+    def _exp_up_to(self, m, foe, state, cap, bag) -> int | None:
+        """exp_estimate's upper bound for one KO of ``foe`` by member ``m``, every exp_bonus counted; None when the
+        foe's exp yield or level is unknown. A battle not known to be wild is bounded as a trainer's: x1.5 unless the
+        exp formula's gen is 7 or later (expansion B_TRAINER_EXP_MULTIPLIER: Gen 7 dropped it). No split between
+        battlers is applied (expansion B_SPLIT_EXP at Gen 6+ splits none; older ones split it): an upper bound."""
+        from fractions import Fraction
+
         from pipeline.exec.grind import exp_bonus, exp_estimate, exp_gen
+
+        fy = (self.species.get(getattr(foe, "species", None)) or {}).get("exp_yield")
+        if not fy or not isinstance(getattr(foe, "level", None), int):
+            return None
+        gen = exp_gen(self._profile)
+        bonus = exp_bonus(m, self.species.get(m.species) or {}, gen=gen, items=self._items,
+                          player_id=getattr(state, "player_id", None), bag=bag)
+        if self.ledger.battle_kind != "wild" and (gen is None or gen < 7):
+            bonus *= Fraction(3, 2)
+        return exp_estimate(fy, foe.level, m.level, gen=gen, bonus=bonus, cap=cap,
+                            exp_cap=(self._profile.get("mechanics") or {}).get("exp_cap"))
+
+    def exp_cap_note(self, state, battlers: list[int] | None = None, cap: int | None = None) -> dict | None:
+        """{members, note} when one KO of a living foe in ``state``'s battle (wild or trainer) could take a living party
+        member past the level cap, else None (also outside a battle, with no cap, or when no foe's exp yield is known).
+        Information only: it refuses, switches and picks nothing. A catch gives exp exactly as a KO does (expansion
+        1.9.3 at Gen 9; all 9 catches of tides-03/04 match exp_estimate). Who can gain: every living member while the
+        Exp. Share is on or unread (as if it fought: the bound for one that was never sent in is half), else
+        ``battlers`` (the personalities on the field: one in singles, both in doubles; None: every member).
+        members: [{name, level, cap, exp_to_next, gain_up_to, from, passes_cap}] per member that gains, ``gain_up_to``
+        the largest bound over the living foes (_exp_up_to: an upper bound, no double-battle split) and ``from`` that
+        foe's species. Read-only; the preview, `catch` and the warnings share it."""
         from pipeline.state.storage import exp_to_next, level_from_exp
 
         cap = self.cap(self._badges(state)) if cap is None else cap
-        foe = (getattr(state, "enemy_party", None) or [None])[0]
-        fy = (self.species.get(getattr(foe, "species", None)) or {}).get("exp_yield")
-        if cap is None or self.ledger.battle_kind != "wild" or not fy or not isinstance(getattr(foe, "level", None), int):
+        foes = [f for f in getattr(state, "enemy_party", None) or [] if (getattr(f, "hp", 1) or 0) > 0]
+        if cap is None or getattr(state, "mode", None) != "battle" or not foes:
             return None
         try:
             es = (self.exp_share_reader() if self.exp_share_reader else None) or {}
         except Exception:  # noqa: BLE001 - unreadable: counted as on
             es = {}
         share_off = es.get("have") is False or (es.get("kind") == "party" and es.get("on") is False)
-        try:
-            bag = self.bag_reader() if self.bag_reader is not None else None
-        except Exception:  # noqa: BLE001 - unreadable: the Exp. Charm is assumed in it
-            bag = None
-        gen, ec = exp_gen(self._profile), (self._profile.get("mechanics") or {}).get("exp_cap")
+        bag = self._bag()
         rows = []
         # shortcut: with the share off, a member sent out earlier in this battle and switched back is not tracked;
         # the note names that case
-        for m in getattr(state, "party", None) or []:
-            rate = (self.species.get(getattr(m, "species", None)) or {}).get("growth_rate")
+        for m in self._ours(state):
             if (getattr(m, "is_egg", False) or self._is_dead(m) or m.level > cap
-                    or (share_off and battler is not None and m.personality != battler)):
+                    or (share_off and battlers is not None and m.personality not in battlers)):
                 continue
-            gain = exp_estimate(fy, foe.level, m.level, gen=gen, cap=cap, exp_cap=ec,
-                                bonus=exp_bonus(m, self.species.get(m.species) or {}, gen=gen, items=self._items,
-                                                player_id=getattr(state, "player_id", None), bag=bag))
+            gain, foe = max(((g, f) for f in foes if (g := self._exp_up_to(m, f, state, cap, bag)) is not None),
+                            default=(None, None), key=lambda gf: gf[0])
+            if gain is None:
+                continue
+            rate = (self.species.get(getattr(m, "species", None)) or {}).get("growth_rate")
             known = rate and isinstance(getattr(m, "exp", None), int)
-            if known and level_from_exp(m.exp + gain, rate) <= cap:
-                continue
-            if known or m.level >= cap - 1:     # exp unreadable: only a member at or one under the cap is named
-                rows.append({"name": self._name(m), "level": m.level, "cap": cap,
-                             "exp_to_next": exp_to_next(m.level, m.exp, rate) if known else None, "gain_up_to": gain})
-        if not rows:
+            # exp unreadable: a member at or one under the cap is taken to pass
+            passes = level_from_exp(m.exp + gain, rate) > cap if known else m.level >= cap - 1
+            rows.append({"name": self._name(m), "level": m.level, "cap": cap,
+                         "exp_to_next": exp_to_next(m.level, m.exp, rate) if known else None, "gain_up_to": gain,
+                         "from": (self.species.get(foe.species) or {}).get("name") or str(foe.species),
+                         "passes_cap": passes})
+        if not any(r["passes_cap"] for r in rows):
             return None
-        who = "; ".join(f"{r['name']} (Lv. {r['level']}, cap {cap}, "
-                        + (f"{r['exp_to_next']} exp to the next level" if r["exp_to_next"] is not None else "exp unread")
-                        + f") can gain up to {r['gain_up_to']}" for r in rows)
+        wild = self.ledger.battle_kind == "wild"
+        who = " ".join(f"{r['name']} (Lv. {r['level']}, cap {cap}, "
+                       + (f"{r['exp_to_next']} exp to the next level" if r["exp_to_next"] is not None else "exp unread")
+                       + f") can gain up to {r['gain_up_to']} exp from a KO of {r['from']}"
+                       + (" or its catch" if wild else "") + ", which can take it past the level cap (then it is benched)."
+                       for r in rows if r["passes_cap"])
         return {"members": rows, "note": (
-            f"a catch gives exp as a KO does, to the Pokémon that fought this foe"
+            ("a catch gives exp as a KO does, to" if wild else "a KO gives exp to")
+            + " the Pokémon that fought the foe"
             + ("" if share_off else " and, with the Exp. Share on, half to the rest of the party")
-            + f": {who}, which can take it past the level cap (then it is benched). Your call: catching is still "
-            "allowed. Switching it out now does not help: a Pokémon sent out against this foe keeps its share"
-            + ((" (one sent out earlier in this battle gains too and is not listed)" if battler is not None else "")
+            + f": {who} Your call" + (": catching is still allowed" if wild else "")
+            + ". Switching it out now does not help: a Pokémon sent out against this foe keeps its share"
+            + ((" (one sent out earlier in this battle gains too and is not listed)" if battlers is not None else "")
                if share_off else
                "; the Exp. Share switches off only outside battle (set_exp_share before the next one)") + ".")}
 

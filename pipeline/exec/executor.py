@@ -93,7 +93,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         self.log_battle = None        # () -> the battle open in the run's log (open_battle_log), wired by the MCP server
         self.run_ledger = None        # () -> the run's RunLedger, wired by the MCP server (handed to the battle actor)
         self.catch_refusal = None     # () -> the rules' refusal of a catch now, wired by the MCP server (likewise)
-        self.catch_cap = None         # (battler personality) -> RulesEngine.catch_cap_note, wired by the MCP server (likewise)
+        self.exp_cap_note = None      # (battler personalities) -> RulesEngine.exp_cap_note, wired by the MCP server (likewise)
         self.hold_run = False         # hold_b ROMs: the player's set_running choice, honoured by every walked step
         self.run_seen = None          # {"on", "source"}: the toggle's last message seen by this process (no RAM address)
 
@@ -114,7 +114,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             self._battle = BattleActor(self.client, self.profile, tables, calc, reader=self._read)
             self._battle.log_battle = self.log_battle
             self._battle.run_ledger, self._battle.catch_refusal = self.run_ledger, self.catch_refusal
-            self._battle.catch_cap = self.catch_cap
+            self._battle.exp_cap_note = self.exp_cap_note
         return self._battle
 
     def battle_turn(self, action: dict) -> dict:

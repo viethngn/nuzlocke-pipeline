@@ -88,7 +88,7 @@ class CatchMixin:
         if not any(it == item and q > 0 for it, q in slots):
             have = ", ".join(f"{self.tables.item(i).name} x{q}" for i, q in slots) or "no balls"
             return self._res(call, "failed", "no_ball", self._basic(st, scr), f"no {ball} in the bag ({have})")
-        cap = self._catch_cap(st)          # before the throw: the exp it gives changes the party
+        cap = self._exp_cap_note([st.player.personality])   # before the throw: the exp it gives changes the party
         rows = lambda: [{"id": i, "name": self.tables.item(i).name} for i, _ in self._ball_slots()]   # noqa: E731
         fail, retries, _ = self._bag_use(call, st, ball, int(self.profile.layouts["Bag"]["balls_pocket"]), rows, item)
         if fail:

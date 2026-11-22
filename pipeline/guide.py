@@ -255,7 +255,8 @@ def rules_briefing(data: dict | None = None, label: str | None = None) -> list[s
         out.append(f"- Level cap: {src} (`next_boss` shows it)."
                    + (" A Pokemon over the cap is benched (`bench`; `unbench` when the cap rises)." if r.over_cap == "bench"
                       else f" Over the cap: {r.over_cap}.")
-                   + " A catch gives exp as a KO does (`battle_preview`'s `catch_level_cap` names who it could take over)."
+                   + " A catch gives exp as a KO does (`battle_preview`'s `catch_level_cap` names who it could take over;"
+                   " its `exp_over_cap` names who one KO could take over in any battle, trainers' and doubles' included)."
                    + (" `grind`, Rare Candy and Exp. Candies stop at the cap." if r.grinding == "up_to_cap" else ""))
     else:
         out.append("- No level cap.")
