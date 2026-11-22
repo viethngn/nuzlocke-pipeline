@@ -682,6 +682,33 @@ def priority_facts(mons, rows, mvs, mv_of, labels, fld, rules) -> dict:
     return out
 
 
+_FIRST_RANK = {"foe first": 0, "tie": 1, "you first": 2}     # worst for us first
+# the numbers a suppressed weather can move: a foe's take the larger run, ours the smaller
+_WEATHER_KEYS = ("minPct", "maxPct", "critMaxPct", "could_be_up_to", "crit_could_be_up_to", "grows_to", "next_hit",
+                 "expected_pct", "hit")
+
+
+def worse_row(side: str, a: dict, b: dict, weather: str) -> dict:
+    """One damage row from its run with the weather (`a`) and without (`b`): a foe row takes the larger of each
+    number, ours the smaller (our self-damage the larger); the rest (`ko`, `why`...) comes from the run whose maxPct
+    was kept."""
+    foe = side == "foe"
+    pick = max if foe else min
+    out = dict(a if (a["maxPct"] >= b["maxPct"]) == foe else b)
+    for k in _WEATHER_KEYS:
+        vals = [r[k] for r in (a, b) if r.get(k) is not None]
+        if len(vals) == 2:
+            out[k] = [pick(x, y) for x, y in zip(*vals)] if k == "next_hit" else pick(vals)
+        elif foe and vals:      # a bound only one run has still bounds the foe
+            out[k] = vals[0]
+    for k in ("self_damage_pct", "self_damage_on_miss_pct"):
+        if vals := [r[k] for r in (a, b) if r.get(k) is not None]:
+            out[k] = max(vals)
+    out["weather_uncertain"] = (f"{weather} is up but suppressed (Cloud Nine / Air Lock): shown as the worse of "
+                                "with and without it")
+    return out
+
+
 def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs: dict | None = None,
                    player_ivs: dict | None = None, bench: list | None = None, balls: list | None = None,
                    ledger=None, game_type: str = "Singles") -> dict:
@@ -693,6 +720,9 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     cond = getattr(state, "conditions", None) or conditions_from_state(state)
     me, foe = overlay(state.player, cond, "you"), overlay(state.foe, cond, "foe")
     fld = field_overlay(mechanics_field(state.field), cond)
+    # Cloud Nine / Air Lock: the weather is up with its effects off until the holder leaves; each number that depends
+    # on it is taken from whichever of these two is worse for us
+    flds = [fld, {**fld, "weather": None}] if fld.get("weather_suppressed") and fld.get("weather") else [fld]
     chart = tables.type_chart()
     foe_evs, foe_note = infer_evs(foe, tables)
     specs = {"you": to_calc_pokemon(me, tables, ivs=player_ivs, evs=player_evs),
@@ -709,12 +739,13 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     rows: dict[str, list[dict]] = {"you": [], "foe": []}
     fields_ok = move_fields_verified(tables)
 
-    def move_row(side: str, raw: dict, sp: dict, cfield: dict, mons: dict, curl: bool = False) -> dict:
+    def one_row(side: str, raw: dict, sp: dict, cfield: dict, mons: dict, curl: bool, f: dict) -> dict:
         """One row of `side`'s move `raw` (with `_mv`, the enriched move). `sp` / `mons` are the calc specs and the
-        battlers; the foe-setup pass passes them with the foe's stages raised (and `curl` after Defense Curl)."""
+        battlers; the foe-setup pass passes them with the foe's stages raised (and `curl` after Defense Curl). `f` is the
+        mechanics field of this run (`cfield` its calc field)."""
         mv = _enrich(raw, tables)
         row = {"move": raw["name"], "pp": raw["pp"], "_mv": mv}
-        why = move_block(side, mons[side], mv, cond, mons[other[side]], fld)
+        why = move_block(side, mons[side], mv, cond, mons[other[side]], f)
         if why or (side == "you" and raw["pp"] == 0):
             row["blocked"] = why or "no PP left"
         elif raw["pp"] == 0:
@@ -770,7 +801,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                     row["no_effect"] = res["noEffect"]
                 crit = calc.calc(sp[side], sp[other[side]], {**cm, "isCrit": True}, cfield)
                 row["critMaxPct"] = crit["maxPct"]
-                row_adjust(row, side, mons[other[side]], mv, cm, sp, other[side], calc, cfield, fld)
+                row_adjust(row, side, mons[other[side]], mv, cm, sp, other[side], calc, cfield, f)
                 for key, power in grows.items():
                     res = calc.calc(sp[side], sp[other[side]],
                                     {**cm, "overrides": {**cm["overrides"], "basePower": power}}, cfield)
@@ -779,19 +810,27 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                     row["grows_to"] = max(row["grows_to"], row["maxPct"])
             except CalcError as e:
                 row["error"] = str(e)
-                row_adjust(row, side, mons[other[side]], mv, cm, sp, other[side], calc, cfield, fld,
+                row_adjust(row, side, mons[other[side]], mv, cm, sp, other[side], calc, cfield, f,
                            errored=True)
             if "fallback" in cm or "fallback" in sp[side] or "fallback" in sp[other[side]]:
                 row["fallback"] = True
         if side == "you" and cm is not None and fields_ok and mv.get("effect_name") not in CALLS_A_MOVE:
             self_damage(row, recoil, mv, mons[side], mons[other[side]], rules)
         ability_rows(row, specs[side], cm["overrides"]["type"] if cm else None, side == "foe")
-        hit = hit_chance(mons[side], mons[other[side]], mv, fld, rules)
+        hit = hit_chance(mons[side], mons[other[side]], mv, f, rules)
         act = act_chance(mons[side], rules, mv)
         row["hit"] = round(hit, 3)
         if "minPct" in row:
             row["expected_pct"] = round(mean_pct(row) * hit * act["p"], 1)
         return row
+
+    def move_row(side: str, raw: dict, sp: dict, cfield: dict, mons: dict, curl: bool = False) -> dict:
+        """`one_row`; while the weather is suppressed, the worse of its run with the weather and without it."""
+        row = one_row(side, raw, sp, cfield, mons, curl, fld)
+        if len(flds) == 1 or "maxPct" not in row or "blocked" in row:
+            return row
+        return worse_row(side, row, one_row(side, raw, sp, {**cfield, "weather": None}, mons, curl, flds[1]),
+                         fld["weather"])
 
     def side_ctx(side: str) -> tuple[dict, dict]:
         """(calc specs, calc field) with `side` attacking."""
@@ -806,6 +845,10 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     setup_warns: list[str] = []
     me_name = getattr(state.player, "nickname", "") or state.player.name
 
+    def who_first(a, b, f: dict) -> str:
+        sa, sb = effective_speed(a, "you", f, rules), effective_speed(b, "foe", f, rules)
+        return "tie" if sa == sb else ("you first" if (sa > sb) != bool(f.get("trick_room")) else "foe first")
+
     def if_used(setup: str, eff: str) -> dict:
         """The foe's damaging rows against us after its setup move `eff` (the same row code at the raised stages, and
         curled after Defense Curl, charged after Charge): `best` by its top, the speed order then, and a warning when
@@ -819,9 +862,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         rs = [r for raw in foe.moves
               if not (r := move_row("foe", raw, spu, cfield, {**mons, "foe": up},
                                     curl=eff == "EFFECT_DEFENSE_CURL")).get("status") and "blocked" not in r]
-        sy, su = effective_speed(me, "you", fld, rules), effective_speed(up, "foe", fld, rules)
         out = {"boosts": {k: v for k, v in b.items() if v},
-               "speed": "tie" if sy == su else ("you first" if (sy > su) != bool(fld.get("trick_room")) else "foe first")}
+               "speed": min((who_first(me, up, f) for f in flds), key=_FIRST_RANK.get)}
         if eff in FOE_WORST_RAISE:
             out["assumed"] = FOE_WORST_RAISE[eff][1]
         if errs := [f"{r['move']}: {r['error']}" for r in rs if "error" in r]:
@@ -860,11 +902,10 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         return max(dmg, key=lambda r: r["expected_pct"]) if dmg else (rs or [None])[0]
 
     pick = {s: assumed(s) for s in ("you", "foe")}
+    sfld = min(flds, key=lambda f: _FIRST_RANK[who_first(me, foe, f)])     # the field the foe is fastest in
     order = turn_order(me, pick["you"]["_mv"] if pick["you"] else None,
-                       foe, pick["foe"]["_mv"] if pick["foe"] else None, fld, rules)
-    sy, sf = effective_speed(me, "you", fld, rules), effective_speed(foe, "foe", fld, rules)
-    tr = bool(fld.get("trick_room"))
-    speed = "tie" if sy == sf else ("you first" if (sy > sf) != tr else "foe first")
+                       foe, pick["foe"]["_mv"] if pick["foe"] else None, sfld, rules)
+    speed = who_first(me, foe, sfld)
 
     mv_of = {s: (pick[s]["_mv"] if pick[s] else None) for s in ("you", "foe")}
     labels = {"you": f"your {getattr(state.player, 'nickname', '') or state.player.name}",
@@ -874,10 +915,11 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         user, target = mons[side], mons[other[side]]
         for row in rows[side]:
             mv = row.pop("_mv")
-            fc = first_chance(user, mv, side, target, mv_of[other[side]] or _PLAIN, fld, rules)
+            fc = first_chance(user, mv, side, target, mv_of[other[side]] or _PLAIN, sfld, rules)
             moves_first = True if fc == 1 else False if fc == 0 else None
-            row["hit"] = round(hit_chance(user, target, mv, fld, rules,
-                                          moves_second=(None if moves_first is None else not moves_first)), 3)
+            row["hit"] = round((max if side == "foe" else min)(
+                hit_chance(user, target, mv, f, rules, moves_second=(None if moves_first is None else not moves_first))
+                for f in flds), 3)
             if "critMaxPct" in row:
                 row["crit_chance"] = round(crit_chance(user, target, mv, rules, fld["side"][other[side]]), 3)
             if "minPct" in row:
@@ -889,15 +931,19 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                 if row.get("ko"):
                     row["ko"] = None
             if row.get("status"):
-                chk = status_move_check(user, target, mv, fld, rules, target_side=other[side], chart=chart)
+                chks = [status_move_check(user, target, mv, f, rules, target_side=other[side], chart=chart)
+                        for f in flds]   # a foe's works if it works in either, ours only if in both
+                chk = next((c for c in chks if bool(c["works"]) == (side == "foe")), chks[0])
                 row["works"], row["why"] = chk["works"], chk["why"]
             eff = secondary_summary(user, target, mv, rules, fld, user_first=moves_first,
                                     target_side=other[side])
             if eff:
                 row["effects"] = eff
-    prio = priority_facts(mons, rows, mvs, mv_of, labels, fld, rules)
+    prio = priority_facts(mons, rows, mvs, mv_of, labels, sfld, rules)
 
-    eot = {s: end_of_turn(s, mons[s], mons[other[s]], cond, fld, rules) for s in SIDES}
+    # ours: the lower HP after (weather damage happens, its heal does not); the foe's: the higher
+    eot = {s: (min if s == "you" else max)((end_of_turn(s, mons[s], mons[other[s]], cond, f, rules) for f in flds),
+                                           key=lambda e: e["hp_after"]) for s in SIDES}
     lock = {s: choice_lock(mons[s], cond, s) for s in SIDES}
     if prio["lines"]:
         order["priority"] = prio["lines"]
@@ -924,6 +970,9 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         "warnings": warnings(cond, labels, eot),
     }
     out["warnings"] += prio["warnings"] + setup_warns
+    if len(flds) > 1:
+        out["warnings"].append(f"{fld['weather']} is up but its effects may be off (Cloud Nine / Air Lock): the "
+                               "numbers show the worse case of with and without it")
     if rows["foe"] and all(r.get("no_pp") for r in rows["foe"]):
         out["foe_struggle"] = True
     if e := cond.get("foe", "semi_invulnerable"):

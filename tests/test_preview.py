@@ -1080,3 +1080,72 @@ def test_switch_ins_keep_the_after_setup_ko_warning():
                        bench=[(1, _party_mon("BUOY", 40))])   # 80% plain, 120% at +1
     row = p["switch_ins"][0]
     assert "after Dragon Dance (setup move), the foe's Tackle can KO BUOY" in row["warning"]
+
+
+# -- suppressed weather (Cloud Nine / Air Lock): the worse of with and without it ---------------
+
+def _sup(weather="rain", **kw):
+    return fld(weather=weather, weather_suppressed=True, **kw)
+
+
+def test_suppressed_weather_foe_rows_take_the_larger_ours_the_smaller():
+    me, foe = bmon(1, moves=(3, 2), ability=""), bmon(2, moves=(2, 3), ability="")
+    p = battle_preview(state(me, foe, _sup()), T, FakeCalc())
+    ember, gun = p["theirs"]
+    assert ember["maxPct"] == 80 and ember["critMaxPct"] == 120 and ember["minPct"] == 68   # not the halved 40
+    assert gun["maxPct"] == 120                                                              # the in-rain number
+    mgun, member = p["mine"]
+    assert mgun["maxPct"] == 80 and member["maxPct"] == 40                                   # ours: the smaller
+    assert all("suppressed" in r["weather_uncertain"] for r in p["theirs"] + p["mine"])
+    assert any("rain is up but its effects may be off" in w for w in p["warnings"])
+
+
+def test_unsuppressed_weather_runs_one_calc_per_row_as_before():
+    me, foe = bmon(1, moves=(3, 2), ability=""), bmon(2, moves=(2, 3), ability="")
+    calc, dry = FakeCalc(), FakeCalc()
+    p = battle_preview(state(me, foe, fld(weather="rain")), T, calc)
+    battle_preview(state(bmon(1, moves=(3, 2), ability=""), bmon(2, moves=(2, 3), ability="")), T, dry)
+    assert len(calc.calls) == len(dry.calls)
+    assert p["theirs"][0]["maxPct"] == 40 and p["theirs"][1]["maxPct"] == 120
+    assert not any("weather_uncertain" in r for r in p["theirs"] + p["mine"])
+    assert not any("effects may be off" in w for w in p["warnings"])
+    battle_preview(state(bmon(1, moves=(3, 2), ability=""), bmon(2, moves=(2, 3), ability=""),
+                         fld(weather=None, weather_suppressed=True)), T, nothing := FakeCalc())
+    assert len(nothing.calls) == len(dry.calls)          # no weather up: nothing to doubt
+
+
+def test_suppressed_weather_ko_judged_at_the_larger_number():
+    from tests.test_conditions_preview import _party_mon
+    bench = [(1, _party_mon("BUOY", 30))]                # Ember: 80% without rain kills 30/40, 40% (60% crit) in it does not
+    plain = battle_preview(state(bmon(1, ability=""), bmon(2, moves=(2,), ability=""), fld(weather="rain")), T,
+                           FakeCalc(), bench=bench)
+    assert "warning" not in plain["switch_ins"][0]
+    sup = battle_preview(state(bmon(1, ability=""), bmon(2, moves=(2,), ability=""), _sup()), T, FakeCalc(),
+                         bench=bench)
+    assert "Ember" in sup["switch_ins"][0]["warning"]
+    assert sup["switch_ins"][0]["theirs"][0]["weather_uncertain"]
+
+
+def test_suppressed_weather_speed_accuracy_and_end_of_turn_take_the_worse_side():
+    # Swift Swim: rain would double ours; suppressed, the foe is assumed to go first
+    p = battle_preview(state(bmon(1, spe=40, ability="Swift Swim"), bmon(2, spe=50, ability=""), _sup()), T,
+                       FakeCalc(), rules=R9)
+    assert p["speed"] == "foe first" and p["order"]["first"] == "foe"
+    # the foe's Swift Swim: assumed to have the boost
+    p = battle_preview(state(bmon(1, spe=50, ability=""), bmon(2, spe=40, ability="Swift Swim"), _sup()), T,
+                       FakeCalc(), rules=R9)
+    assert p["speed"] == "foe first"
+    # Rain Dish: our heal is not assumed
+    p = battle_preview(state(bmon(1, hp=20, ability="Rain Dish"), bmon(2, ability=""), _sup()), T, FakeCalc(),
+                       rules=R9)
+    assert p["end_of_turn"]["you"]["hp_after"] == 20
+    MOVES[99] = Move(99, "Thunder", ELEC, SPEC, 110, 70, 10, effect_name="EFFECT_THUNDER")
+    try:
+        p = battle_preview(state(bmon(1, moves=(99,), ability=""), bmon(2, moves=(99,), ability=""), _sup("sun")),
+                           T, FakeCalc(), rules=R9)
+        assert p["theirs"][0]["hit"] == 0.7 and p["mine"][0]["hit"] == 0.5     # sun: 50%, none: 70%
+        p = battle_preview(state(bmon(1, moves=(99,), ability=""), bmon(2, moves=(99,), ability=""), _sup()),
+                           T, FakeCalc(), rules=R9)
+        assert p["theirs"][0]["hit"] == 1.0 and p["mine"][0]["hit"] == 0.7     # rain: always hits
+    finally:
+        del MOVES[99]
