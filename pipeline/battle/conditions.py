@@ -157,8 +157,9 @@ class ConditionsTracker:
         self.fld: dict[str, Entry] = {}
         self.last_move: dict[str, str | None] = {s: None for s in SIDES}
         self.first_move: dict[str, str | None] = {s: None for s in SIDES}
-        self.streak: dict[str, tuple[str, int]] = {s: ("", 0) for s in SIDES}
-        self._mover: str | None = None         # the side of the last "used" line, whose move a miss line ends
+        # None = unknown (a restart with no log to replay) until that side switches
+        self.streak: dict[str, tuple[str, int] | None] = {s: ("", 0) for s in SIDES}
+        self._mover: str | None = None         # the side whose "used" line was the line before, which a miss line ends
         self.names = {"you": None, "foe": None}
         self.max_hp = {"you": None, "foe": None}
         self._disagree: dict[tuple, str] = {}
@@ -201,8 +202,9 @@ class ConditionsTracker:
         w, wc = self.field.weather, self.field.counters["weather"]
         if w and w != had and wc and wc["elapsed"] == 0:      # a start line, not "already up"
             self.start_events.append({"name": f"weather_{w}", "side": None, "kind": "weather"})
+        mover, self._mover = self._mover, None
         self._feed_moves(t, changes)
-        self._feed_miss(t)
+        self._feed_miss(t, self._mover or mover)      # a page may hold the "used" line and the miss
         self._feed_switches(t, changes)
         first = self._first_side(t)
         for p in cph.ALL:
@@ -239,8 +241,9 @@ class ConditionsTracker:
         if who is None or not move:
             return
         self.last_move[who] = move
-        prev, n = self.streak[who]
-        self.streak[who] = (move, n + 1 if prev == move else 1)
+        if self.streak[who] is not None:
+            prev, n = self.streak[who]
+            self.streak[who] = (move, n + 1 if prev == move else 1)
         self._mover = who
         if self.first_move[who] is None:
             self.first_move[who] = move
@@ -250,14 +253,17 @@ class ConditionsTracker:
         if mv in ("minimize", "defense curl", "dragon cheer"):
             self._set_vol(who, mv.replace(" ", "_"), Entry(), changes)
 
-    def _feed_miss(self, t: str) -> None:
-        # the lines hits.py reads as a miss or no effect, plus a failure: each ends a growing chain (Rollout)
+    def _feed_miss(self, t: str, mover: str | None) -> None:
+        # the lines hits.py reads as a miss or no effect, plus a failure, read only right after the mover's "used"
+        # line (the game prints them there): each ends a growing chain (Rollout)
         # shortcut: English words, not the ROM's string table; a hack's own miss wording keeps the chain counting
-        # up (the preview then shows more, never less), read the battle strings if that misleads
+        # up (shows more, never less); a matching line right after a "used" line that is not about that move
+        # would end the chain early (shows less); read the battle strings if either misleads
         low = t.casefold()
-        if self._mover and any(w in low for w in ("missed", "avoided", "protected itself", "doesn't affect",
-                                                  "unaffected", "had no effect", "but it failed")):
-            self.streak[self._mover] = (self.streak[self._mover][0], 0)
+        if mover and self.streak[mover] is not None and any(
+                w in low for w in ("missed", "avoided", "protected itself", "doesn't affect", "unaffected",
+                                   "had no effect", "but it failed")):
+            self.streak[mover] = (self.streak[mover][0], 0)
 
     def _feed_switches(self, t: str, changes: list[str]) -> None:
         # one list of switch lines (condition_phrases, checked against the ROM); "in", not startswith: the real
@@ -278,6 +284,7 @@ class ConditionsTracker:
         self.last_move[side] = None
         self.first_move[side] = None
         self.streak[side] = ("", 0)
+        self._mover = None
 
     def _set_vol(self, side: str, name: str, e: Entry, changes: list[str]) -> bool:
         cur = self.vol[side].get(name)
@@ -356,6 +363,7 @@ class ConditionsTracker:
     def end_turn(self) -> None:
         """One full turn passed (the action menu came back): count it down."""
         self.turn += 1
+        self._mover = None
         self.field.end_turn()
         for group in (*self.vol.values(), *self.side.values(), self.fld):
             for name in [n for n, e in group.items() if e.turns is not None and e.autodec]:

@@ -96,6 +96,14 @@ def test_restart_with_no_open_battle_starts_at_one():
     assert a.conditions.turn == 2
 
 
+def test_restart_with_no_log_in_an_open_battle_leaves_chains_unknown():
+    f = FakeBattle(seed_turn(), "act")
+    a = BattleActor(f, make_profile(("over", "battle")), actor_tables(), reader=f.reader)
+    a.log_battle = lambda: None
+    a._begin({"type": "battle_turn"})
+    assert a.conditions.export().streak == {"you": None, "foe": None}
+
+
 def field_turn():
     """One turn that leaves rain, a foe screen, Stealth Rock on our side and our first move (a Choice lock's source)."""
     return {"act": act(lambda f: {0: "move"}.get(f.vals["act"])), "move": move_menu(lambda f: "t1", nmoves=2),

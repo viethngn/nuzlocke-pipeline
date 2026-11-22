@@ -39,3 +39,31 @@ def test_effect_names_exist_in_the_expansion_list():
     src = Path(__file__).parents[1] / "pipeline/rom/data/expansion_1_9_3_move_effects.json"
     known = json.loads(src.read_text())["effects"]
     assert set(CHAIN) | set(DOUBLES) <= set(known)
+
+
+def test_echoed_voice_counts_both_sides_uses():
+    mv = {"name": "Echoed Voice", "effect_name": "EFFECT_ECHOED_VOICE", "power": 40}
+    assert shown_power(mv, "foe", ("Tackle", 1), other=("Echoed Voice", 1))[0] == 80   # we used it last turn
+    assert shown_power(mv, "foe", ("Echoed Voice", 1), other=("Echoed Voice", 1))[0] == 120
+    assert shown_power(mv, "foe", ("Echoed Voice", 1), other=None)[0] == 200          # other side unknown: top
+    assert shown_power(mv, "foe", ("Echoed Voice", 1))[0] == 200
+
+
+def test_fury_cutter_uses_the_longest_table_while_the_cap_is_unverified():
+    mv = {"name": "Fury Cutter", "effect_name": "EFFECT_FURY_CUTTER", "power": 40}
+    assert shown_power(mv, "foe", None)[0] == 640
+    assert shown_power(mv, "foe", ("Fury Cutter", 3))[0] == 320
+
+
+def test_rage_fist_is_shown_at_its_top_power_for_a_foe():
+    mv = {"name": "Rage Fist", "effect_name": "EFFECT_RAGE_FIST", "power": 50}
+    power, keys = shown_power(mv, "foe", ("", 0))
+    assert power == 350 and "hit the user has taken" in keys["power_assumed"]
+    power, keys = shown_power(mv, "you", ("", 0))
+    assert power == 50 and set(keys) == {"grows"}
+
+
+def test_unknown_rollout_streak_warns_of_an_unseen_defense_curl():
+    mv = {"name": "Rollout", "effect_name": "EFFECT_ROLLOUT", "power": 30}
+    assert "Defense Curl" in shown_power(mv, "foe", None)[1]["power_assumed"]
+    assert "Defense Curl" not in shown_power(mv, "foe", ("", 0))[1]["power_assumed"]
