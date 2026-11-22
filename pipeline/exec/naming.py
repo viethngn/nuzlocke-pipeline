@@ -182,6 +182,22 @@ class NamingDriver(MenuDriver):
             raise MenuError("menu_desync", f"START did not put the cursor on OK {ok} (at {self.state()}): nothing confirmed")
         self.tap("A", 60)
 
+    def finish_sent_to_pc(self) -> bool:
+        """A caught Pokémon named with a full party: the game shows "sent to the PC" inside the naming screen
+        (naming_screen.c MainState_WaitSentToPCMessage) and closes the keyboard only after A. True when it closed."""
+        before = self.message()
+        for _ in range(READ_POLLS):            # the text is printed in full before A
+            self.c.advance(30)
+            now = self.message()
+            if now == before:
+                break
+            before = now
+        for _ in range(2):
+            self.tap("A", 30)
+            if self.wait(lambda: not self.on_keyboard(), 12):
+                return True
+        return False
+
 
 class NamingMixin:
     """Expects Executor's client, profile, rom, _state(), _read_pc()."""
@@ -252,11 +268,13 @@ class NamingMixin:
                                + "); nothing pressed")
         if mon and name.strip().casefold() in self.taken_names():
             return goal_result("failed", goal, "name_taken", 0, s, f"{name!r} is already a nickname in the party or the PC; nothing pressed")
-        presses0 = d.presses
+        presses0, full, sent = d.presses, len(s.party) == 6, False
 
         def res(status, reason, st=None, hint=None, **kw):
             out = goal_result(status, goal, reason, d.presses - presses0, st or s, hint)
             out.update(kw)
+            if sent:
+                out["sent_to_pc"] = True
             return out
 
         try:
@@ -265,7 +283,9 @@ class NamingMixin:
                 d.type_char(ch, name[:i + 1])
             d.confirm(name)
             if not d.wait(lambda: not d.on_keyboard(), 12):
-                raise MenuError("menu_desync", "the keyboard is still open after OK")
+                if not (what == "pokemon" and full and d.finish_sent_to_pc()):
+                    raise MenuError("menu_desync", "the keyboard is still open after OK")
+                sent = True
         except MenuError as e:
             if e.reason == "bad_char":
                 return res("failed", e.reason, hint=e.hint)
