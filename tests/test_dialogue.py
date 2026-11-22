@@ -196,9 +196,18 @@ def test_advance_stops_when_text_stops_changing():
 def test_advance_pages_one_long_message():
     """One long message is one gStringVar4 string over many pages: a new page (window 0 redrawn) is progress."""
     from pipeline.exec.dialogue import STALL_PRESSES
-    sim = Sim(["one long speech"] * (STALL_PRESSES + 5), paging=True)
+    sim = Sim(["one long\nspeech\n" * 15] * (STALL_PRESSES + 5), paging=True)
     r = ex(sim).advance_dialog()
     assert r["status"] == "done" and r["reason"] == "closed" and len(sim.presses) == STALL_PRESSES + 5
+
+
+def test_redraws_count_as_pages_only_as_often_as_the_message_breaks():
+    """The blinking arrow redraws window 0 on almost every press: on a screen A does not move on, a message with one
+    break earns one extra press, not MAX_PRESSES."""
+    from pipeline.exec.dialogue import STALL_PRESSES
+    sim = Sim(["Stuck here\nfor good"] * 300, paging=True)
+    r = ex(sim).advance_dialog()
+    assert r["reason"] == "step_budget" and len(sim.presses) == STALL_PRESSES + 1
 
 
 def test_choose_moves_cursor_then_a():
