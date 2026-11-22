@@ -488,9 +488,9 @@ def crit_chance(user, target, move, rules: dict, target_side: dict | None = None
 
 # -- chance to act -------------------------------------------------------------------------------
 
-def act_chance(mon, rules: dict, move=None) -> dict:
+def act_chance(mon, rules: dict, move=None, cond=None, side=None) -> dict:
     """Probability the mon uses its chosen move this turn. `move` (optional) enables the
-    Sleep Talk / Snore / thawing-move exceptions."""
+    Sleep Talk / Snore / thawing-move exceptions; `cond` and `side` give Truant's phase."""
     mv = norm_move(move) if move is not None else None
     mname = _n(mv["name"]) if mv else ""
     ab = _ab(mon)
@@ -531,7 +531,16 @@ def act_chance(mon, rules: dict, move=None) -> dict:
             p *= 1 - rules["infatuation"]
             reasons.append(f"infatuated: {rules['infatuation']:.0%} immobilised")
     if ab == "truant":
-        reasons.append("Truant: loafs every other turn (phase unknown)")
+        last = cond.acted.get(side) if cond is not None and side else None
+        ago = cond.turn - last[0] if last else 0
+        if last and last[1] and ago == 1:
+            return {"p": 0.0, "reasons": ["Truant: loafs this turn"]}
+        if last and (ago == 2 if last[1] else ago == 1):
+            reasons.append("Truant: acts this turn, loafs next")
+        elif side == "you":     # phase unknown: never count on our move, always on theirs
+            return {"p": 0.0, "reasons": ["Truant: loafs every other turn (phase unknown, assumed to loaf)"]}
+        else:
+            reasons.append("Truant: loafs every other turn (phase unknown)")
     return {"p": p, "reasons": reasons}
 
 
