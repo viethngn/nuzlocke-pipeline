@@ -150,6 +150,38 @@ def test_weather_from_ram():
     assert weather_from_ram(_Mem({WX: (1).to_bytes(2, "little")}), over) == "sun"
 
 
+def test_map_sandstorm_word_reads_as_sand():
+    """D-191: a map's own sandstorm at battle start is 0x30 (bits 4 and 5) in gBattleWeather."""
+    from pipeline.battle.field import weather_from_ram
+    sand = _Mem({WX: (0x30).to_bytes(2, "little")})
+    assert weather_from_ram(sand, _wx_profile()) == "sand"
+    assert weather_from_ram(sand, _wx_profile(weather_bits={"4": "sand", "5": "sand"})) == "sand"
+
+
+def test_a_weather_bit_the_profile_does_not_list_is_left_to_the_text():
+    from types import SimpleNamespace
+
+    from pipeline.battle.actor import BattleActor
+    from pipeline.battle.field import weather_from_ram
+    verified = {"0": "rain", "4": "sand", "6": "sun"}
+    hail = _Mem({WX: (1 << 9).to_bytes(2, "little")})
+    assert weather_from_ram(hail, _wx_profile(weather_bits=verified)) is None        # not "no weather" set: unread
+    assert weather_from_ram(_Mem({WX: (1 << 6).to_bytes(2, "little")}), _wx_profile(weather_bits=verified)) == "sun"
+    a = BattleActor(hail, _wx_profile(weather_bits=verified), None, reader=lambda *x: None)
+    a.field.feed("It started to hail!")
+    assert a._tracked(SimpleNamespace()).field["weather"] == "hail"                 # the text keeps winning
+    a = BattleActor(hail, _wx_profile(weather_bits=verified), None, reader=lambda *x: None)
+    a.field.feed("It started to rain!")
+    assert a._tracked(SimpleNamespace()).field["weather"] == "rain"                 # never cleared by an unlisted bit
+
+
+def test_seaglass_profile_weather_bits_are_the_three_verified_weathers():
+    from pipeline.battle.mechanics import WEATHER_BITS
+    from pipeline.rom.profile import load_profile
+    bits = load_profile("seaglass-3.0-b9f4d332").mechanics["weather_bits"]
+    assert {int(b): n for b, n in bits.items()} == {b: n for b, n in WEATHER_BITS.items() if n in ("rain", "sand", "sun")}
+
+
 def test_unverified_ram_weather_only_fills_and_verified_ram_wins():
     from types import SimpleNamespace
 

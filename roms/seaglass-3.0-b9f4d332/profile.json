@@ -1376,6 +1376,15 @@
           "Water": 2.0
         }
       }
+    },
+    "weather_bits": {
+      "0": "rain",
+      "1": "rain",
+      "2": "rain",
+      "4": "sand",
+      "5": "sand",
+      "6": "sun",
+      "7": "sun"
     }
   },
   "symbols": {

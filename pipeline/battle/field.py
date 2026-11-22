@@ -290,8 +290,9 @@ class FieldTracker:
 
 
 def weather_from_ram(client, profile) -> str | None:
-    """The battle weather in gBattleWeather, by the profile's `weather_bits` or the expansion's layout; None when
-    the profile has no such symbol or the word is 0 (the text is the fallback)."""
+    """The battle weather in gBattleWeather, by the profile's `weather_bits` (only the weathers verified on that ROM)
+    or the expansion's layout; None when the profile has no such symbol, the word is 0 or its set bit is not in the
+    profile's map: None leaves the text's weather as it is, never "no weather"."""
     sym = profile.symbols.get("gBattleWeather") if profile is not None else None
     if sym is None or not sym.evidence:
         return None
