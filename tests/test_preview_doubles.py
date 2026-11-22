@@ -480,3 +480,17 @@ def test_facts_per_position_with_item_notes_and_on_switch_ins():
     assert out["item_notes"] == {"foe_left": ["Simple: stat changes doubled"]}
     assert out["switch_ins"][0]["facts"]["types"] == ["Fire"]      # species 1, Torchic
     assert out["field"]["source"] == "text"
+
+
+def test_our_spread_row_counter_bound_is_the_full_hit():
+    """The other foe may faint first: the Counter holder then takes our full hit, so `countered` is from it."""
+    MOVES[7] = Move(7, "Snarl Slide", ROCK, PHYS, 20, 100, 10, effect_name="EFFECT_HIT", target=T["both"])
+    MOVES[8] = Move(8, "Counter", NORMAL, PHYS, 1, 100, 20, effect_name="EFFECT_COUNTER", target=T["depends"])
+    try:
+        out = doubles_preview(field_state(left=mon("Gale", (7,)), foe_left=mon("FoeA", (8,))), TB, SpreadCalc(),
+                              screens={"picker"})
+    finally:
+        del MOVES[7], MOVES[8]
+    v = _row(out, "left", "Snarl Slide")["vs"]["foe_left"]
+    # full crit 60% of 40 = 24 HP, doubled 48 of our 40; the spread crit would give 18 -> 36 (90%)
+    assert v["maxPct"] == 30.0 and v["countered"] == {"move": "Counter", "maxPct": 120.0}

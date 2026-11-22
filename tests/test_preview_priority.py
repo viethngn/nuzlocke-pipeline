@@ -170,6 +170,10 @@ def test_doubles_rows_carry_no_singles_goes_first():
     rows += [v for rs in out["theirs"].values() for r in rs for v in r["vs"].values()]
     rows += [x for s in out["switch_ins"] for rs in s["theirs"].values() for x in rs]
     assert rows and not any(r.keys() & {"goes_first", "goes_first_range", "goes_first_unknown"} for r in rows)
+    # the foe's moves unread: the singles pass marks ours goes_first_unknown, doubles strips it too
+    out = d.preview(d.field_state(foe_left=d.mon("FoeA", moves=())))
+    rows = [v for rs in out["mine"].values() for r in rs for v in r["vs"].values()]
+    assert rows and not any(r.keys() & {"goes_first", "goes_first_range", "goes_first_unknown"} for r in rows)
 
 
 def test_doubles_rows_carry_no_pp_and_blocked():

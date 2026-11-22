@@ -1505,14 +1505,48 @@ def _countered(foe_moves, foe_hp=50, calc=None):
 def test_our_rows_show_what_a_foe_counter_would_return():
     # Rock Smash 38% of the foe's 100 HP = 38 HP, doubled = 76 of our 90 HP; Ember is special
     assert _countered((21,)) == {"Rock Smash": {"move": "Counter", "maxPct": 84.5}, "Ember": None}
-    # our 80 HP Ember is capped at the foe's 50 HP: 100 back, more than our 90
-    assert _countered((MIRROR_COAT,)) == {"Rock Smash": None, "Ember": {"move": "Mirror Coat", "maxPct": 111.2}}
-    assert _countered((METAL_BURST,)) == {"Rock Smash": {"move": "Metal Burst", "maxPct": 63.4},     # 57 of 90
-                                          "Ember": {"move": "Metal Burst", "maxPct": 83.4}}         # 75 of 90
+    # our 68-80 HP Ember is capped at the foe's 75 HP: 150 back, more than our 90
+    assert _countered((MIRROR_COAT,), foe_hp=75) == {"Rock Smash": None,
+                                                     "Ember": {"move": "Mirror Coat", "maxPct": 166.7}}
+    assert _countered((METAL_BURST,), foe_hp=75) == {"Rock Smash": {"move": "Metal Burst", "maxPct": 63.4},  # 57/90
+                                                     "Ember": {"move": "Metal Burst", "maxPct": 124.5}}   # 112/90
     assert _countered((1,)) == {"Rock Smash": None, "Ember": None}
     # our critical hit counts: Rock Smash crit 57 HP of the foe's 100 -> 114 back of our 90; Ember's 120 capped at 100
     assert _countered((21, METAL_BURST), foe_hp=100, calc=FakeCalc()) == {
         "Rock Smash": {"move": "Counter", "maxPct": 126.7}, "Ember": {"move": "Metal Burst", "maxPct": 166.7}}
+
+
+def test_no_counter_bound_when_our_lowest_hit_surely_kos():
+    # Ember 68-80 HP against 50 HP: the foe cannot survive to return it; Sturdy-like survival keeps the bound
+    assert _countered((MIRROR_COAT,)) == {"Rock Smash": None, "Ember": None}
+
+
+def test_the_counter_bound_is_all_the_foe_has_left_when_our_hit_is_not_fully_known():
+    from dataclasses import replace
+    foe = replace(bmon(3, moves=(21,), hp=50, ability=""), max_hp=100)
+    me = replace(bmon(1, moves=(ROCK_SMASH,), hp=90, ability="Water Power"), max_hp=90)   # unmodelled: 50 HP x2
+    assert battle_preview(state(me, foe), T, _NoCritCalc())["mine"][0]["countered"] == {"move": "Counter",
+                                                                                         "maxPct": 111.2}
+
+    MOVES[154] = Move(154, "Beat Up", NORMAL, PHYS, 1, 100, 10, effect_name="EFFECT_BEAT_UP")   # no calc numbers
+    try:
+        r = battle_preview(state(replace(me, ability="Blaze", moves=bmon(1, moves=(154,)).moves), foe), T,
+                           _NoCritCalc())["mine"][0]
+    finally:
+        del MOVES[154]
+    assert r["damage"] == "unknown" and r["countered"] == {"move": "Counter", "maxPct": 111.2}
+
+
+SHELL_SIDE_ARM = 153
+MOVES.setdefault(SHELL_SIDE_ARM, Move(SHELL_SIDE_ARM, "Shell Side Arm", 3, SPEC, 45, 100, 10,
+                                      effect_name="EFFECT_SHELL_SIDE_ARM"))
+
+
+def test_a_move_whose_category_is_picked_in_battle_is_countered_as_either():
+    from dataclasses import replace
+    me = replace(bmon(1, moves=(SHELL_SIDE_ARM,), hp=90), max_hp=90)
+    foe = replace(bmon(3, moves=(21,), hp=100, ability=""), max_hp=100)
+    assert battle_preview(state(me, foe), T, _NoCritCalc())["mine"][0]["countered"]["move"] == "Counter"
 
 
 # -- how many of the 16 rolls KO (audit r3 #20, items 203, 230) -------------------------------------------------------
