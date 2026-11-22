@@ -372,14 +372,20 @@ def hit_chance(attacker, defender, move, field: dict, rules: dict,
     w = _weather(field)
     name = _n(mv["name"])
     acc = mv["accuracy"]
-    if acc == 0 or a_ab == "noguard" or d_ab == "noguard":
+    if a_ab == "noguard" or d_ab == "noguard":
         return 1.0
     dvol = defender.volatile or {}
+    if name == "toxic" and "Poison" in attacker.types and rules["toxic_poison_user_never_misses"]:
+        return 1.0
+    if dvol.get("semi_invulnerable") and not (mv["target"] and not mv["target"] & _AT_TARGET):
+        # shortcut: the tables do not read MoveInfo's damagesUnderground / Airborne / Underwater bits, so a move that
+        # still reaches it (Earthquake vs Dig, Thunder vs Fly) shows a miss too; read those bits to show them
+        return 0.0
+    if acc == 0:
+        return 1.0
     if dvol.get("telekinesis") and "OHKO" not in mv["effect"].upper():
         return 1.0                      # Telekinesis: every move but OHKO moves always hits
     if dvol.get("minimize") and name in MINIMIZE_MOVES:
-        return 1.0
-    if name == "toxic" and "Poison" in attacker.types and rules["toxic_poison_user_never_misses"]:
         return 1.0
     if name == "blizzard" and w == "hail":
         return 1.0

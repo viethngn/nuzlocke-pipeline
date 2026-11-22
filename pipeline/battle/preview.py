@@ -594,6 +594,28 @@ def _first_turn(cond, side: str, mon, singles: bool) -> bool:
     return b is None or b["since"] is None or b["since"] >= (cond.turn or 1) - 1
 
 
+def _where(state: str) -> str:
+    return "in the air" if state == "air" else state
+
+
+def landing_line(move: str, rows: list, mvs: list, foe, me, label: str, fld: dict, rules: dict) -> str:
+    """The hidden foe's move (`move`, as the tracker read it) lands this turn: its own row's numbers, whether it goes
+    before a priority-0 move of ours, and a KO by `_kills`."""
+    i = next((i for i, r in enumerate(rows) if _id(r["move"]) == _id(move)), None)
+    if i is None:
+        return f"the foe's {move} lands this turn: damage unknown (move unread)"
+    r = rows[i]
+    fc = first_chance(foe, mvs[i], "foe", me, _PLAIN, fld, rules)
+    when = "first" if fc == 1 else "second" if fc == 0 else f"first {fc:.0%} of the time"
+    top = upper_pct(r, "maxPct", None)
+    dmg = (f"{r['minPct']}-{top}%" if "minPct" in r else f"up to {top}%" if top is not None else "damage unknown")
+    line = f"the foe's {r['move']} lands this turn: {dmg} (it goes {when})"
+    for key, tail in (("maxPct", ""), ("critMaxPct", " with a critical hit")):
+        if _kills(r, key, me.hp, me.max_hp):
+            return f"{line} and can KO {label} at {me.hp}/{me.max_hp} HP{tail}"
+    return line
+
+
 def priority_facts(mons, rows, mvs, mv_of, labels, fld, rules, cond, singles: bool) -> dict:
     """Turn order per move. `lines` (order.priority): each move of either side outside priority 0 (Prankster, Gale
     Wings, Triage, Grassy Glide included), with the other side's moves it goes before and after, or why it fails
@@ -673,6 +695,9 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     other = {"you": "foe", "foe": "you"}
     allies = getattr(state, "allies", None) or {}
     ability_specs(specs, mons, allies, cond, tables)
+    # which foe moves still reach us underground or in the air (Earthquake vs Dig: x2) is not read from the tables,
+    # so our hidden state is left out of its rows rather than show them missing
+    hidden = me.volatile.pop("semi_invulnerable", None)
 
     rows: dict[str, list[dict]] = {"you": [], "foe": []}
     fields_ok = move_fields_verified(tables)
@@ -835,6 +860,10 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                 act = act_chance(user, rules, mv)
                 row["expected_pct"] = round(mean_pct(row) * row["hit"] * act["p"], 1)
             floor_ko(row, mv, user, target)
+            if side == "you" and row["hit"] == 0 and (st := (target.volatile or {}).get("semi_invulnerable")):
+                row["misses"] = f"the target is {_where(st)}"
+                if row.get("ko"):
+                    row["ko"] = None
             if row.get("status"):
                 chk = status_move_check(user, target, mv, fld, rules, target_side=other[side], chart=chart)
                 row["works"], row["why"] = chk["works"], chk["why"]
@@ -871,12 +900,17 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         "warnings": warnings(cond, labels, eot),
     }
     out["warnings"] += prio["warnings"] + setup_warns
+    if e := cond.get("foe", "semi_invulnerable"):
+        out["warnings"].append(landing_line(e.move or "move", rows["foe"], mvs["foe"], foe, me, labels["you"], fld,
+                                            rules))
     # doubles names unknown foe damage per foe itself (switch_warning), so only singles adds it here
     if game_type == "Singles" and (line := unknown_damage_line(rows["foe"], labels["you"])):
         out["warnings"].append(line)
     if (me.volatile or {}).get("confusion_turns", 0) > 0:
         out["confusion_self_hit"] = confusion_self_hit(specs["you"], me, calc, rules)
-    cnotes = condition_notes(cond)
+    cnotes = condition_notes(cond) + ([f"your {getattr(state.player, 'nickname', '') or state.player.name} is "
+                                       f"{_where(hidden)}: the foe's rows ignore it (which of its moves still reach "
+                                       "it is not read from the ROM)"] if hidden else [])
     if cnotes:
         out["notes"] = cnotes
     if bench is not None:

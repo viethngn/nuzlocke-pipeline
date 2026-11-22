@@ -19,6 +19,9 @@ from pipeline.battle.seats import (MOVE_TARGET, PARTNER_SLOTS, POSITIONS, hits, 
                                    seat, target_name, you_battlers)
 
 _SPREAD = MOVE_TARGET["both"] | MOVE_TARGET["foes_and_ally"]
+# shortcut: a battler underground or in the air (Dig, Fly) is read from side-level battle text, which a double battle
+# does not use (fs.pair: RAM only), so rows against it keep their hit chance and its landing is not warned; read
+# STATUS3 per battler to show them
 NOTES = ["per-battler conditions in a double battle are read from RAM only (the battle-text tracker is side-level)",
          "order is by effective speed; `priority` lists a battler's moves outside priority 0 (Prankster, Gale Wings, "
          "Triage, Grassy Glide included): a higher priority goes before every lower one whatever the speed, and "

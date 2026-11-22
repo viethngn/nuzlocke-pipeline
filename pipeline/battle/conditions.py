@@ -66,6 +66,7 @@ class Entry:
     move: str | None = None        # Encore / Disable target move
     hp: int | None = None          # Substitute HP at creation (damage taken is not shown by the text)
     autodec: bool = True
+    state: str | None = None       # semi_invulnerable: "underground" | "air" | "underwater" | "vanished"
 
     def compact(self, name: str):
         extra = {}
@@ -73,6 +74,8 @@ class Entry:
             extra["move"] = self.move
         if self.hp is not None:
             extra["hp_at_start"] = self.hp
+        if self.state:
+            extra["state"] = self.state
         left = None
         if self.turns is not None:
             left = f"≈{self.turns}" if self.approx else self.turns
@@ -247,6 +250,7 @@ class ConditionsTracker:
         self._mover = who
         if self.first_move[who] is None:
             self.first_move[who] = move
+        self.vol[who].pop("semi_invulnerable", None)     # the landing turn prints its move line again
         mv = move.casefold()
         if mv != "destiny bond":
             self.vol[who].pop("destiny_bond", None)
@@ -319,6 +323,14 @@ class ConditionsTracker:
             if name == "substitute" and self.max_hp[who]:
                 e.hp = max(1, self.max_hp[who] // 4)
             return f"{who} {name}" if self._set_vol(who, name, e, []) else None
+        if k == "hidden":
+            # shortcut: set from this line only; a tracker restarted mid-battle with no log to replay leaves it unset
+            # (our rows then show the normal hit chance), and a turn the user cannot move (full paralysis) ends it in
+            # the game with no move line, so it stays until that side's next move line; read STATUS3 if either bites
+            if who is None:
+                return None
+            self.vol[who]["semi_invulnerable"] = Entry(move=self.last_move[who], state=name)
+            return f"{who} {name}"
         if k == "vol_end":
             if who is None:
                 return None

@@ -311,3 +311,13 @@ def test_setup_moves_are_modelled_in_the_status_check():
     bd = mv("Belly Drum", "Normal", "Status", effect="EFFECT_BELLY_DRUM")
     assert status_move_check(mon(hp=50), mon(), bd, KNOWN, R9)["works"] is False
     assert status_move_check(mon(hp=51), mon(), bd, KNOWN, R9)["works"] is True
+
+
+def test_a_semi_invulnerable_target_is_never_hit_except_through_no_guard_or_by_a_move_not_aimed_at_it():
+    """Audit 3-preview #9: a foe underground kept its normal hit chance. The ROM tables do not read which moves still
+    reach it (Earthquake vs Dig), so every move aimed at it misses here: the safe side for our own rows."""
+    hidden = mon(semi_invulnerable="underground")
+    assert hit_chance(mon(), hidden, mv(accuracy=100), KNOWN, R9) == 0.0
+    assert hit_chance(mon(), hidden, mv(accuracy=0), KNOWN, R9) == 0.0           # a sure-hit move (Swift) too
+    assert hit_chance(mon(ability="No Guard"), hidden, mv(), KNOWN, R9) == 1.0
+    assert hit_chance(mon(), hidden, {**mv(accuracy=0, category="Status"), "target": 16}, KNOWN, R9) == 1.0  # on itself

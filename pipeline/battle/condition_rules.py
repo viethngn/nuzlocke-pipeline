@@ -32,8 +32,8 @@ def pretty(name: str) -> str:
 def merged_volatile(mon, cond: Conditions | None, side: str) -> dict:
     vol = dict(mon.volatile or {})
     if cond is not None:
-        for n in cond.vol[side]:
-            vol.setdefault(n, True)
+        for n, e in cond.vol[side].items():
+            vol.setdefault(n, e.state or True)
         if "defense_curl" not in vol and "defense_curl" in cond.vol[side]:
             vol["defense_curl"] = True
     return vol
