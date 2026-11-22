@@ -2099,3 +2099,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** playing to a scenario wastes hours and tokens, and a real run's state cannot be loaded for tests without the user's OK each time.
 - **Cost if wrong / revisit when:** a cheat-built state the game would never produce can hide or invent a fault; a check that looks odd is repeated once on a played state.
 - **Refs:** pipeline/dev.py; docs/superpowers/specs/2026-11-22-fix-round-design.md
+
+### D-182 · 2026-11-22 · Live checks replay battles that exist in the game, with as few cheats as possible (refines D-181)
+- **By:** user ("for tests, ideally reusing the battle that exists in the game, and change with minmal cheats so we can replicate the exact battle that it occurs")
+- **Scope:** general
+- **Decision:** a live check does not build an artificial battle. It replays a battle the game really has, the one where the fault happened when there is one (the wild Masquerain in Route 119's rain, Brawly, Winona, the Fortree Gym doubles), changed as little as possible. Cheats only bring a test run to that battle with the party as it was: position, badges and flags, a party member's level, HP and moves. Nothing inside a battle is cheated (no battler's ability, item or stages, no weather). The cheats `set_battler` and `set_weather` planned under D-181 are not built.
+- **Why:** an invented battle can pass while the real one still fails; the exact battle is the proof.
+- **Cost if wrong / revisit when:** a fault with no battle in the game that shows it cannot be checked live; it is then covered by unit tests only, and the round's notes say so.
+- **Refs:** docs/superpowers/plans/2026-11-22-fix-round-1-preview-safety.md (Tasks 0 and 13)

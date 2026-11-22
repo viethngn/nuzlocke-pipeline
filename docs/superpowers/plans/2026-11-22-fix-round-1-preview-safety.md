@@ -17,8 +17,8 @@
 - Find code with `codegraph explore "<names>"` first. Before changing a function, grep every caller (singles AND `preview_doubles.py`).
 - Every task: failing test first, then the fix, then `uv run pytest` green for the files named, then commit on branch `live-fixes` with trailer `Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>`. Never push, never merge.
 - No implementer task presses a button or starts the game (Task 13 is the controller's). ROMs, saves and states are never committed.
-- Live checks build their scenario with `nuz dev` cheats on a test run, never by playing to it (D-181).
-- A ruling you make on the way goes to your report; the controller writes it to `docs/decision-log.md` (next free: D-182).
+- Live checks replay a battle that exists in the game, reached with as few `nuz dev` cheats as possible, on a test run (D-181, D-182).
+- A ruling you make on the way goes to your report; the controller writes it to `docs/decision-log.md` (next free: D-183).
 - Test helpers already exist in `tests/test_preview.py`: `bmon(...)`, `state(player, foe, field)`, `fld(...)`, `FakeCalc`, `FakeTables` (`T`). Reuse them; extend `FakeCalc` only where a task says so.
 
 ## Review Focus
@@ -33,25 +33,25 @@ The inputs no single task's main test covers, most likely first. Each has its te
 
 ### Task 0: The dev cheats round 1's checks need
 
+Live checks reuse battles that exist in the game and replicate the battle in which each fault happened, with as few cheats as possible (D-182). So the cheats are only for getting a test run to that battle with the right party; none changes a battler, the weather or anything else inside a battle.
+
 **Files:**
 - Modify: `pipeline/dev.py`, `pipeline/cli.py` (the `nuz dev` subcommands)
 - Test: `tests/test_dev.py`
 
 **Interfaces:**
-- Consumes: `require_test_run(rom_id)`, `log_cheat(run, what, data)`, and the existing `set_battle_move(client, profile, tables, pos, slot, move)` as the pattern: every cheat refuses outside a test run, logs itself, reads its addresses and layouts from the profile, and returns `{"before": ..., "after": ...}` read back from the game.
+- Consumes: `require_test_run(rom_id)`, `log_cheat(run, what, data)`, and the existing cheats as the pattern: every cheat refuses outside a test run, logs itself, reads its addresses and layouts from the profile, and returns `{"before": ..., "after": ...}` read back from the game.
 - Produces (each a function in `dev.py` and a `nuz dev <name>` subcommand):
-  - `set_battler(client, profile, tables, pos: str, *, ability: str | None, item: str | None, hp: int | None, status: str | None, stages: dict | None) -> dict`: a battler on the field (`pos` as `set_battle_move` takes it).
-  - `set_weather(client, profile, weather: str | None) -> dict`: the battle weather word (needs the `gBattleWeather` symbol of Task 2; refuses with a clear message when the profile lacks it).
-  - `set_party_mon(client, profile, tables, slot: int, *, level: int | None, exp: int | None, exp_to_next: int | None, hp: int | None, status: str | None, moves: list[str] | None, held_item: str | None) -> dict`: a party member, with the stats and checksum the game expects rewritten.
-  - `warp(client, profile, map_group: int, map_num: int, x: int, y: int) -> dict`: put the player on a tile (through the game's own warp path, not by poking coordinates, so the map loads properly).
+  - `warp(client, profile, map_group: int, map_num: int, x: int, y: int) -> dict`: put the player on a tile through the game's own warp path, not by poking coordinates, so the map loads properly. The most important one: it is how a test run reaches a real battle.
+  - `set_party_mon(client, profile, tables, slot: int, *, level: int | None, exp: int | None, exp_to_next: int | None, hp: int | None, status: str | None, moves: list[str] | None, held_item: str | None) -> dict`: a party member, with the stats and checksum the game expects rewritten. No species change.
   - `set_flag(client, profile, flag: int, on: bool) -> dict` and `set_badges(client, profile, count: int) -> dict`.
 - No Seaglass value in the code: names resolve through `tables`, addresses through the profile.
 
-- [ ] **Step 1: Failing tests** in `tests/test_dev.py`, on the fake client the file already uses: each cheat refuses on a non-test run; writes the expected bytes at the profile's address; logs one cheat event; `set_party_mon` leaves a checksum the reader accepts (read the member back with the state reader and compare); `set_weather` refuses without the symbol.
+- [ ] **Step 1: Failing tests** in `tests/test_dev.py`, on the fake client the file already uses: each cheat refuses on a non-test run; writes the expected bytes at the profile's address; logs one cheat event; `set_party_mon` leaves a checksum the reader accepts (read the member back with the state reader and compare).
 - [ ] **Step 2:** `uv run pytest tests/test_dev.py -q`. Expected: FAIL.
 - [ ] **Step 3:** Implement. If a write cannot be made safe from the profile (for example no known warp entry point), stop and report it; do not guess an address.
 - [ ] **Step 4:** Full suite. Expected: PASS.
-- [ ] **Step 5:** Commit: `feat(dev): scenario cheats for battlers, weather, party, position and flags`
+- [ ] **Step 5:** Commit: `feat(dev): cheats to reach a real battle: warp, party member, flags and badges`
 
 ---
 
@@ -322,15 +322,15 @@ In `tests/test_preview.py`: a foe Rollout with streak 2 sends `basePower == 120`
 
 ### Task 13: Test-run checks (controller, with a player agent on a test run)
 
-Not an implementer task. Run on a fresh test run (story `pipeline-tests`). **Every scenario is built with the `nuz dev` cheats of Task 0 (D-181): nothing is played to, and no real run's state is copied.** Each check: set the scenario, read the preview, play the one turn, compare with the log.
+Not an implementer task. Run on a fresh test run (story `pipeline-tests`). **Each check replays a battle that exists in the game, the one where the fault happened in tides-04 where there is one, changed as little as possible (D-182).** Cheats (Task 0) only bring the test run there: `warp` to the place, `set-badges`/`set-flag` so the game lets the battle happen, `set-party-mon` so the party is as it was (levels, HP, moves). Nothing inside the battle is cheated. For each check: read the original battle in `roms/<rom>/runs/tides-04/events.jsonl` (read-only; never copy or load that run's state), note the place, the foe and our Pokémon's state, bring the test run there, read the preview, play the same turns, compare with the log.
 
-- [ ] **Weather:** in any wild battle, `nuz dev set-weather rain` (then `sand`). The preview shows the weather at once with `source` RAM; discovery found `gBattleWeather`.
-- [ ] **Unknown ability:** `nuz dev set-battler foe --ability "<an ability the calc lacks>"` and give the foe a move of the boosted type with `set-battle-move`. Rows show `ability_unmodelled` and `could_be_up_to`. Take the hit on a member at full HP, compare the real damage with the plain top roll, and write the measured multiplier to `profile.json` `mechanics.ability_effects` if Task 1 found no number in the document. Repeat for each such ability.
-- [ ] **Setup move:** give the foe a setup move and a damaging move; let it set up; `if_used.best` holds the next real hit.
-- [ ] **Two-turn move:** give the foe Dig or Fly; our rows say `misses` and the warning's numbers hold when it lands.
-- [ ] **Growing move:** give the foe Rollout; each turn's row matches the real hit as the chain grows.
-- [ ] **Recoil and confusion:** give our lead a recoil move; `self_damage_pct` holds. Set our lead confused; `confusion_self_hit` holds on a self-hit.
-- [ ] **Hazards:** with Stealth Rock on our side (a foe move set by cheat), a switch-in row's `hp` matches the HP after the real switch.
-- [ ] **Exp over the cap:** `set-party-mon` two members to the cap level with `exp_to_next` of 1, `warp` next to a two-trainer tile (or any trainer for the singles case), step in. `exp_over_cap` lists both before the first KO; compare `gain_up_to` with the exp really gained in the double battle.
+- [ ] **Unknown ability, weather on turn 1, switch-in (item 283):** Route 119 in its own rain, a wild Masquerain (walk the grass until one appears), our switch-in at about three quarters HP as Lighthouse was. Turn 1 shows the rain with `source` RAM; the rows show `ability_unmodelled` and `could_be_up_to`; the real Bubble Beam stays under the bound. Write the measured multiplier to `profile.json` `mechanics.ability_effects` if Task 1 found no number in the document.
+- [ ] **Weather on turn 1, sandstorm (item 253):** a wild battle in the Route 111 desert.
+- [ ] **Setup move (items 135 and the Winona loss):** Brawly's gym battle (Bulk Up) and Winona's Altaria (Dragon Dance), with a party at the levels tides-04 had. `if_used.best` holds the next real hit; the speed order after the dance is right.
+- [ ] **Two-turn move (item 254):** a wild Trapinch at Mirage Tower using Dig. Our rows say `misses`; the warning's numbers hold when it lands.
+- [ ] **Growing move, power range, calling move, Assurance after confusion (items 114, 171, 202, 280):** the battles those items came from, found in the tides-04 log by the move name (Rollout; Magnitude; Nature Power; Shelly's Mightyena with Swagger and Assurance at the Weather Institute). Each row matches the real hits.
+- [ ] **Recoil and confusion self-hit:** in any of the battles above where our Pokémon has a recoil move or gets confused (Norman's Spinda with Teeter Dance is a sure one).
+- [ ] **Entry hazards:** a trainer whose team sets a hazard, found in `extracted/trainers.json`; a switch-in row's `hp` matches the HP after the real switch.
+- [ ] **Exp over the cap (items 300, 306):** the Fortree Gym's double battles with two members at the cap, as Dune and Squall were. `exp_over_cap` lists both before the first KO; compare `gain_up_to` with the exp really gained.
 - [ ] `nuz check-log` on the test run reports no `hit_above_preview`.
 - [ ] Add a section to `docs/live-run-notes.md` naming the items round 1 closed (114, 135, 145, 153, 171, 202, 245, 251 part, 253, 254, 280, 283, 300, 306) and any new fault seen.
