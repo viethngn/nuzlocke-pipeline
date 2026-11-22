@@ -242,10 +242,11 @@ def test_battle_preview_first_after_restart_gets_the_rules_hooks(monkeypatch, tm
 
     monkeypatch.setattr(mcp_server, "Executor", lambda c, p, rom: Ex(c, p, rom))
     engine = NS(ledger="the run's ledger", check=lambda tool, args, st: "rule_blocked: dupe")
-    monkeypatch.setattr(mcp_server, "_recorder", lambda: NS(engine=engine))
+    monkeypatch.setattr(mcp_server, "_recorder", lambda: NS(engine=engine, saw_preview=lambda pv: seen.update(saw=pv)))
     assert mcp_server._ctx == {}
     assert mcp_server.battle_preview() == {}
-    assert seen == {"ledger": "the run's ledger", "refusal": "rule_blocked: dupe", "log": mcp_server._log_battle}
+    assert seen == {"ledger": "the run's ledger", "refusal": "rule_blocked: dupe", "log": mcp_server._log_battle,
+                    "saw": {}}                  # the recorder keeps it as the prediction for a first-turn KO
 
 
 def test_lookups_use_the_shared_rules_engine(monkeypatch, tmp_path):

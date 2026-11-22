@@ -600,6 +600,11 @@ class Recorder:
         key = lambda s: (s.map_group, s.map_num, s.x, s.y, s.mode, _party_ids(s))  # noqa: E731
         return key(before) == key(after)
 
+    def saw_preview(self, pv) -> None:
+        """A battle_preview result (that tool is not recorded): the prediction a KO before any done/turn reads."""
+        if isinstance(pv, dict) and "error" not in pv:
+            self._preview = pv
+
     def narrate(self, text: str, mood: str | None = None) -> dict:
         if self.run is None:
             return {"status": "failed", "reason": "no_run", "hint": "no active run"}
