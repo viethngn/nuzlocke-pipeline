@@ -708,3 +708,18 @@ def test_a_cancelled_unnamed_evolution_beside_the_pair_stays_unknown(tmp_path):
     ev = {e["type"]: e["data"] for e in events(d)}
     assert ev["evolution"]["personality"] is None and ev["evolution"]["to_species"] is None, ev
     assert ev["move_learned"]["personality"] is None, ev
+
+
+def test_a_trainers_battle_item_is_logged_once_and_our_own_use_not_twice(tmp_path):
+    rec, d = make(tmp_path, [st("battle")] * 6)
+    brawly = {"type": "battle_item", "user": "LEADER BRAWLY", "item": "Super Potion", "turn": 2}
+    rec.around("battle_turn", {"action": {"move": 0}}, lambda: {
+        "status": "done", "reason": "turn", "state_summary": {}, "new_events": [brawly]})
+    ours = {"type": "item_used", "item": "Potion", "in_battle": True, "target": 0, "personality": 1}
+    rec.around("battle_turn", {"action": {"item": "Potion", "target": 0}}, lambda: {
+        "status": "done", "reason": "turn", "state_summary": {}, "item_event": ours,
+        "new_events": [{"type": "battle_item", "user": "You", "item": "Potion", "turn": 3}]})
+    got = [e["data"] for e in events(d) if e["type"] == "battle_item"]
+    assert len(got) == 1 and (got[0]["user"], got[0]["item"], got[0]["side"], got[0]["turn"]) == (
+        "LEADER BRAWLY", "Super Potion", "foe", 2)
+    assert types(d).count("item_used") == 1
