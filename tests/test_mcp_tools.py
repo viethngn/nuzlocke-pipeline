@@ -128,26 +128,51 @@ def test_boss_info_vs_party_without_the_emulator_keeps_the_view(monkeypatch):
     assert "matchup" not in mcp_server.boss_info("x")
 
 
-def test_boss_info_vs_party_leaves_the_dead_out(monkeypatch):
+def _vs_party_env(monkeypatch, st, eng):
     from types import SimpleNamespace as NS
 
     from pipeline.battle import matchup
-    alive, dead = NS(hp=10, name="alive"), NS(hp=10, name="dead")
-    st = NS(party=[alive, dead])
     seen = {}
-    eng = NS(_is_dead=lambda m: m is dead, boss_exp=lambda s, foes, double: seen.update(foes=foes, double=double) or {"members": []})
-    actor = NS(tables="T", calc="C")
     monkeypatch.setattr(mcp_server, "_lookup", lambda fn, **kw: {"id": "x", "team": [{"species_id": 7, "level": 30}]})
     monkeypatch.setattr(mcp_server, "_lookup_env", lambda: (NS(bosses=[{"id": "x", "trainer": 3}],
                                                                _load=lambda k: [{"id": 3, "double": True}]),) + (None,) * 5)
-    monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, {"gen": 9}, NS(battle=actor)))
+    monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, {"gen": 9}, NS(battle=NS(tables="T", calc="C"))))
     monkeypatch.setattr(mcp_server, "read_state", lambda c, p: st)
     monkeypatch.setattr(mcp_server, "_recorder", lambda: NS(engine=eng))
     monkeypatch.setattr(matchup, "boss_matchup", lambda b, party, t, c, r: seen.update(party=party, tc=(t, c)) or [{"foe": "x"}])
+    return seen
+
+
+def test_boss_info_vs_party_takes_our_living_members_only(monkeypatch):
+    """The engine's own tests: dead by the run ledger, and a partner's Pokemon in a partner battle, are left out."""
+    from types import SimpleNamespace as NS
+
+    from pipeline.nuzlocke.engine import RulesEngine
+    from pipeline.nuzlocke.ledger import RunLedger
+    led = RunLedger()
+    alive, dead, partner = (NS(personality=p, species=1, hp=10, level=20) for p in (11, 22, 33))
+    led.party_mons = {led.key(alive): {}, led.key(dead): {}}
+    led.dead = {led.key(dead): "e000009"}
+    st = NS(party=[alive, dead, {"bad": "checksum"}, partner], battle_format="partner")   # slot 3: the partner's
+    exp = {}
+    eng = NS(ledger=led, _partner_keys=set(),
+             boss_exp=lambda s, foes, double: exp.update(foes=foes, double=double) or {"members": []})
+    eng._ours = lambda s: RulesEngine._ours(eng, s)
+    eng._is_dead = lambda m: RulesEngine._is_dead(eng, m)
+    seen = _vs_party_env(monkeypatch, st, eng)
     out = mcp_server.boss_info("x", vs_party=True)
-    assert seen["party"] == [alive] and seen["tc"] == ("T", "C") and seen["double"] is True
-    assert [(f.species, f.level) for f in seen["foes"]] == [(7, 30)]
+    assert seen["party"] == [alive] and seen["tc"] == ("T", "C") and exp["double"] is True
+    assert [(f.species, f.level) for f in exp["foes"]] == [(7, 30)]
     assert out["matchup"] == [{"foe": "x"}] and out["exp"] == {"members": []}
+
+
+def test_boss_info_vs_party_without_a_run_skips_a_bad_slot_and_says_why_no_exp(monkeypatch):
+    from types import SimpleNamespace as NS
+    alive = NS(personality=11, species=1, hp=10, level=20)
+    seen = _vs_party_env(monkeypatch, NS(party=[alive, {"bad": "checksum"}]), None)
+    out = mcp_server.boss_info("x", vs_party=True)
+    assert seen["party"] == [alive] and out["matchup"] == [{"foe": "x"}]
+    assert out["exp"] == {"error": "no active run: no level cap"}
 
 
 def test_get_state_grid_and_object_rows(monkeypatch):
@@ -207,7 +232,8 @@ def test_get_state_result_serialises(monkeypatch, mode, detail):
     monkeypatch.setattr(mcp_server, "nearest_tiles", lambda w, xy, pred: [(3, 3)])
     out = _wire("get_state", {"detail": detail})
     assert out["mode"] == mode and "flags" not in out
-    assert ("objects" in out) == detail
+    assert ("objects" in out) == (detail and mode == "overworld")
+    assert ("objects_unavailable" in out) == (detail and mode != "overworld")
 
 PNG = b"\x89PNG\r\n\x1a\nfake"
 
