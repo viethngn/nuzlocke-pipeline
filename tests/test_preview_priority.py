@@ -19,6 +19,9 @@ MOVES.setdefault(QUICK_ATTACK, Move(QUICK_ATTACK, "Quick Attack", NORMAL, PHYS, 
                                     priority=1))
 MOVES.setdefault(EXTREME_SPEED, Move(EXTREME_SPEED, "Extreme Speed", NORMAL, PHYS, 80, 100, 5, effect_name="EFFECT_HIT",
                                      priority=2))
+FOCUS_PUNCH = 44
+MOVES.setdefault(FOCUS_PUNCH, Move(FOCUS_PUNCH, "Focus Punch", 2, PHYS, 150, 100, 20, effect_name="EFFECT_FOCUS_PUNCH",
+                                   priority=-3))
 MOVES.setdefault(BITE, Move(BITE, "Bite", DARK, PHYS, 60, 100, 25, effect_name="EFFECT_HIT",
                             secondary=[{"effect": 9, "chance": 30, "self": False}]))
 
@@ -178,3 +181,26 @@ def test_doubles_rows_carry_no_pp_and_blocked():
     theirs = out["theirs"]["foe_left"][0]["vs"]["left"]
     assert theirs["no_pp"] is True and "maxPct" in theirs
     assert d._row(out, "left", "Tackle")["vs"]["foe_left"]["blocked"] == "no PP left"
+
+
+def test_unread_foe_moves_are_not_we_go_first():
+    """Review of item a: with the foe's moves unread our faster row showed goes_first 1."""
+    p = _preview(state(bmon(1, moves=(3,), spe=90), bmon(2, moves=(), spe=10)))
+    assert p["mine"][0]["goes_first"] == 0 and p["mine"][0]["goes_first_unknown"] is True
+    known = _preview(state(bmon(1, moves=(3,), spe=90), bmon(2, moves=(1,), spe=10)))
+    assert known["mine"][0]["goes_first"] == 1 and "goes_first_unknown" not in known["mine"][0]
+
+
+def test_our_flinch_is_judged_against_the_foes_fastest_usable_move():
+    """Review of item b: our Bite goes before the foe's basis Surf but not before its Quick Attack."""
+    p = _preview(state(bmon(1, moves=(BITE,), spe=50), bmon(2, moves=(10, QUICK_ATTACK), spe=10)))
+    assert p["order"]["basis"]["foe"] == "Surf"
+    assert not any("Bite" in r for r in p["act"]["foe"]["reasons"])
+
+
+def test_a_priority_0_ko_is_warned_against_our_only_focus_punch():
+    """Review of item c: our only move Focus Punch (-3); the slower foe's Tackle goes first and can KO."""
+    p = _preview(state(bmon(1, moves=(FOCUS_PUNCH,), spe=90, hp=10), bmon(2, moves=(1,), spe=10)))
+    assert any("Tackle" in x and "goes first and can KO" in x for x in p["warnings"])
+    plain = _preview(state(bmon(1, moves=(1,), spe=90, hp=10), bmon(2, moves=(1,), spe=10)))
+    assert not any("goes first and can KO" in x for x in plain["warnings"])
