@@ -215,6 +215,16 @@ def test_tile_target_walks_last_stretch():
     assert r["status"] == "done" and sim.walks == [(2, 2, False)]
 
 
+def test_a_bad_target_says_why_in_its_hint():
+    """task-24 live, fault 18: the reason was only in `error`, the hint was empty."""
+    sim = Sim(pos=(1, 1), key="0.1")
+    r = sim.travel_to([0, 1, 5, 5])
+    assert (r["status"], r["reason"]) == ("failed", "bad_target") and sim.walks == []
+    assert r["hint"].startswith("tile (5, 5) on map 0.1 is not walkable; nothing was pressed") and r["error"]
+    r = sim.travel_to("Oldale Twon")
+    assert r["hint"].startswith("unknown place") and "(see `did_you_mean`)" in r["hint"] and r["did_you_mean"]
+
+
 def test_resume_after_battle():
     sim = Sim()
 

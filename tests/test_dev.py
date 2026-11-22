@@ -598,3 +598,12 @@ def test_add_party_mon_refuses_another_nature_and_a_source_holding_mail():
     with pytest.raises(dev.DevError, match="Mail"):
         dev.add_party_mon(c, p, MailTables(), 0)
     assert c.writes == []
+
+
+def test_a_refusal_exits_the_cli_non_zero():
+    """task-24 live, fault 23 ("refusals exit with code 0"): the installed `nuz` script is sys.exit(main())."""
+    import subprocess
+    import sys
+    r = subprocess.run([sys.executable, "-m", "pipeline.cli", "dev", "give-item", "no-such-rom", "Potion", "1"],
+                       capture_output=True, text=True)
+    assert r.returncode == 1 and r.stdout.startswith("refused:")

@@ -233,6 +233,7 @@ def test_catch_from_an_open_move_menu_or_bag_goes_back_then_throws(start):
     r = a.catch("Poké Ball")
     assert (r["status"], r["reason"]) == ("done", "caught"), r
     assert f.keys()[:3] == ["B", "Right", "A"] and f.unexpected == []
+    assert r["closed_first"].endswith("was open: B closed it first")
 
 
 def test_catch_unknown_dex_page_stops_without_press():

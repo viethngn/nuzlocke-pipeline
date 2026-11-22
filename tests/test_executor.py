@@ -378,6 +378,16 @@ def test_a_surfers_step_onto_unused_grass_is_judged_as_land():
     assert r["reason"] == "encounter_at_risk" and r["hint"] == "no balls" and sim.presses == []
 
 
+def test_a_step_onto_water_checks_water_encounters_when_the_surf_state_is_unread():
+    for surfing, stops in ((None, True), (True, True), (False, False)):
+        sim = _shore()
+        ex = make(sim)
+        ex._is_surfing = lambda s, v=surfing: v
+        ex.encounter_check = lambda st, confirm, method="land": "encounter_at_risk: no balls" if method == "water" else None
+        r = ex.step("right")
+        assert (r["reason"] == "encounter_at_risk" and sim.presses == []) is stops, surfing
+
+
 def test_find_encounter_pacing_in_a_cave_only_gets_the_note():
     calls = []
     sim = _cave()

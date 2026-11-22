@@ -964,8 +964,9 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
 
             if (stop := sight_stop(s)) is not None:
                 return stop
-            # a surfer's press may land him on the shore: land tiles are judged as "land", water as "water"
-            kinds = {"land": LAND_ENCOUNTER, **({"water": WATER_ENCOUNTER} if self._is_surfing(s) else {})}
+            # a surfer's press may land him on the shore: land tiles are judged as "land", water as "water";
+            # an unread surf state (None) checks water too: an unknown is never treated as safe
+            kinds = {"land": LAND_ENCOUNTER, **({"water": WATER_ENCOUNTER} if self._is_surfing(s) is not False else {})}
             for method, k in kinds.items():
                 if any(world.in_bounds(*p) and world.behavior(*p) in k for p in chain):
                     why = self._encounter_why(s, confirm, method)

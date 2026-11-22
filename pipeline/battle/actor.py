@@ -117,6 +117,7 @@ class Call:
     move_slot: int | None = None   # the move whose A was pressed (a dropped press is retried once)
     move_retries: int = 0
     text_after_move: bool = False  # battle text was read (and paged by A where it waited) in this call: never re-press it
+    closed_first: str | None = None    # the sub-menu this action closed with B before acting ("bag", "move_menu")
     forced: str | list | None = None   # FIGHT opened no move menu, the game took it (Encore): the move asked (singles)
                                        # or the positions (doubles)
 
@@ -406,6 +407,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                 out["actives"] = actives
             if "left" in actives:
                 out["active"] = actives["left"]
+        if call.closed_first:
+            out["closed_first"] = f"the {'battle bag' if call.closed_first == 'bag' else 'move menu'} was open: B closed it first"
         if call.move_retries:
             out["retried"] = True                    # a dropped move press was pressed once more
         if call.transient:
@@ -604,6 +607,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             return self._doubles_turn(call, action, scr)
         advance = action.get("advance") is True and len(action) == 1
         if not (advance and scr.mode == "bag"):     # an advance pages text: a bag open before it is not its to close
+            call.closed_first = self._sub_menu(scr)
             scr = self._to_action_menu(call, scr)
         if scr is None:
             return self._back_failed(call)
@@ -1490,9 +1494,9 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         hint = self._log(call)
         if loss:
             hint = "the game printed a loss in a partner battle: call ask_user" + (f"\n{hint}" if hint else "")
-        if getattr(gs, "mode", None) == "dialogue":
-            hint = "dialogue open: advance_dialog to continue" + (f"\n{gs.text}" if gs.text else "") \
-                   + (f"\n{hint}" if hint else "")
+        if getattr(gs, "mode", None) == "dialogue":     # in the order it happened: the battle's lines, then the message
+            hint = (f"{hint}\n" if hint else "") + "dialogue open: advance_dialog to continue" \
+                   + (f"\n{gs.text}" if gs.text else "")
         out = self._res(call, "done", reason, gs.summary(), hint, **extra)     # takes the last turn's hits: reset after it
         self._reset_battle()
         return out

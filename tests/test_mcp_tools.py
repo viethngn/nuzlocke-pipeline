@@ -99,18 +99,18 @@ def test_pc_tools_pass_confirm(monkeypatch):
     assert all("confirm" in args for _, args in played)
 
 
-@pytest.mark.parametrize("mode,after", [("battle", None), ("overworld", 2)])
-def test_press_buttons_in_battle_makes_the_run_count_unknown(monkeypatch, mode, after):
+@pytest.mark.parametrize("mode,after,unread", [("battle", None, True), ("overworld", 2, False)])
+def test_press_buttons_in_battle_makes_the_run_count_and_the_items_used_unknown(monkeypatch, mode, after, unread):
     from types import SimpleNamespace as NS
 
     from pipeline.state.reader import GameState
-    actor = NS(_run_tries=2)
+    actor = NS(_run_tries=2, _items_unread=False)
     ex = NS(keys_pressed=lambda keys: None, note_text=lambda st: None, _battle=actor)
     monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (NS(press=lambda steps: 7), None, ex))
     monkeypatch.setattr(mcp_server, "read_state", lambda c, p: GameState(frame=1, mode=mode, map_group=0, map_num=1, x=2, y=3))
     monkeypatch.setattr(mcp_server, "_play", lambda tool, args, fn: fn())
     assert mcp_server.press_buttons([{"keys": ["Right"]}])["frame"] == 7
-    assert actor._run_tries == after
+    assert actor._run_tries == after and actor._items_unread is unread
 
 
 def test_narrate_passes_note_arguments(monkeypatch):
@@ -307,6 +307,7 @@ def test_get_state_start_menu_is_a_menu_not_dialogue(monkeypatch, detail):
     monkeypatch.setattr(mcp_server, "nearest_tiles", lambda *a: [])
     out = mcp_server.get_state(detail)
     assert out["mode"] == "menu" and out["menu"] == "start"
+    assert (out["map"], out["pos"]) == ([0, 1], [2, 3]) and "map_group" not in out and "x" not in out   # fault 21
     assert "prompt_open" not in out and "text" not in out
     ex.menus.screen = lambda: "dialogue"
     assert mcp_server.get_state(detail)["mode"] == "dialogue"

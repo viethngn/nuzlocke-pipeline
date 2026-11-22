@@ -928,3 +928,12 @@ def test_engine_and_pc_share_one_box_look_up():
     st = {"boxes": [{"index": 0, "name": "BOX 1"}, {"index": 1, "name": "Graves"}, {"index": 2, "name": "graves "}]}
     assert box_index(st, 2) == 1 and box_index(st, " 3") == 2 and box_index(st, "box  1") == 0
     assert box_index(st, "graves") is None and box_index(st, True) is None and box_index(st, 4) is None
+
+
+def test_interacts_refusals_pass_through_with_their_own_hint():
+    for reason in ("door_ahead", "facing_unknown", "tiles_unread"):
+        g = PcGame(party3())
+        ex = real_reach_exec(g, "over")
+        ex.interact = lambda face, reason=reason: {"status": "failed", "reason": reason, "hint": f"{reason} hint"}
+        r = ex.pc_deposit(2, 1)
+        assert (r["status"], r["reason"], r["hint"]) == ("failed", reason, f"{reason} hint") and g.entries == []

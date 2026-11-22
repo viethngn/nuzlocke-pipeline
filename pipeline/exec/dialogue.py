@@ -27,7 +27,8 @@ UNKNOWN_SCREEN_HINT = ("the screen is not a field dialogue this tool knows (mode
                        "at the start of a new game see help(\"new_game\")")
 HATCH_PROMPT_HINT = ("an Egg hatched and the game asks to nickname it (YES/NO): answer_prompt(\"yes\") opens the naming "
                      "keyboard, then nickname(name); the run's rules require a nickname")
-MAX_PRESSES = 200        # hard cap; a story scene took 47 presses (tides-01 e000361..e000368)
+INTERACT_REFUSALS = ("door_ahead", "facing_unknown", "tiles_unread")   # interact's refusals: nothing was pressed
+MAX_PRESSES = 200       # hard cap; a story scene took 47 presses (tides-01 e000361..e000368)
 STALL_PRESSES = 20       # presses with no new text: A is not moving this screen on
 
 
