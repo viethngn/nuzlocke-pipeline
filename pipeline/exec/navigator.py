@@ -217,14 +217,14 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
                 if avoid_grass and B.is_tall_grass(tmb):
                     cost += GRASS_COST
                 nxt = (nx, ny, ent[0], ent[1], d)
-            if not world.on_map(*nxt[:2]) and nxt[:2] != goal:
-                continue            # the next map's border strip is a map change: only as the last step
             if nxt[:2] in warp_tiles and nxt[:2] != goal:
                 cost += WALL_COST   # a warp event fires whatever its behaviour (D-040): last resort
             succ.append((bname, cost, nxt, d))
         # ForcedMovement on a current: the push is the only move, unless it is blocked (then input works again)
         forced = [t for t in succ if t[0] == B.current_dir(cur_mb)] if surfing else []
-        for _b, cost, nxt, d in forced or succ:
+        # the next map's border strip is a map change: only as the last step (a push into it ends the plan)
+        succ = [t for t in forced or succ if world.on_map(*t[2][:2]) or t[2][:2] == goal]
+        for _b, cost, nxt, d in succ:
             ng = g + cost
             if ng < best.get(nxt, float("inf")):
                 best[nxt] = ng

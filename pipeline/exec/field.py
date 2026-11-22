@@ -94,6 +94,10 @@ class FieldMixin(StatusMixin):
             near = self._encounter_elsewhere(s, m)
             if pair is None:
                 return res("failed", "no_encounter_tiles", hint=f"no {what} on this map by tile behaviour" + near)
+            if len(pair) == 3:
+                return res("failed", "no_free_tile_to_pace",
+                           hint=f"this map has {what} and {pair[0]} can be reached, but no tile next to it is free to "
+                                "pace onto (a wall, a warp or a trainer's sight on every side)" + (near or "; try another area"))
             return res("failed", "no_reachable_encounter_tiles",
                        hint=f"this map has {what}, but the nearest, {pair[0]}, can not be reached on foot from here"
                             + (f" (the way is closed by {pair[1]})" if pair[1] else "")
@@ -194,7 +198,8 @@ class FieldMixin(StatusMixin):
     def _pace_pair(self, world, s, kinds, swim):
         """Two tiles to pace between: the nearest reachable encounter tile and a neighbour of it that is
         one step away (an encounter tile if possible, else any walkable one). None when the map has no encounter
-        tile; (nearest tile, the closed gate in the way or None) when it has some but none is reachable on foot."""
+        tile; (nearest tile, the closed gate in the way or None) when it has some but none is reachable on foot;
+        (the nearest reachable one, None, "no_free_neighbour") when one is reachable but no tile next to it is free."""
         here = (s.x, s.y)
         cands = sorted(((x, y) for y in range(world.height) for x in range(world.width)
                         if world.behavior(x, y) in kinds),
@@ -214,9 +219,11 @@ class FieldMixin(StatusMixin):
         sight = set().union(*(w["tiles"] for w in self._watchers(s, world))) if hasattr(self, "_watchers") else set()
         cands = [t for t in cands if t not in sight] + [t for t in cands if t in sight]
         warps = {(w.x, w.y) for w in world.map.warps}      # a goal warp is not costed: never pace onto one
+        boxed = None
         for a in cands[:TILE_CANDIDATES]:
             if a != here and plan_path(world, here, s.elevation, a, s.objects, avoid_grass=False, swim=swim) is None:
                 continue
+            boxed = boxed or a
             best = None
             for dx, dy, _ in _DIRS.values():
                 b = (a[0] + dx, a[1] + dy)
@@ -230,7 +237,7 @@ class FieldMixin(StatusMixin):
                 best = best or [a, b]
             if best:
                 return best
-        return (nearest, None)
+        return (boxed, None, "no_free_neighbour") if boxed else (nearest, None)
 
     # -- heal_at_center
     def heal_at_center(self, fight_trainers: bool = False, confirm: bool = True) -> dict:
