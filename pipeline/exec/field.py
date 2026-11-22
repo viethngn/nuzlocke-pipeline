@@ -281,7 +281,8 @@ class FieldMixin(StatusMixin):
                               + (" with fight_trainers=True (or detour_limit=None to walk around)" if t.get("detour")
                                  else " with fight_trainers=True" if t["reason"] == "trainer_ahead" else "")
                               + " to continue",
-                       **{k: True for k in ("double", "two_trainers", "detour") if t.get(k)})
+                       **{k: True for k in ("double", "two_trainers", "detour") if t.get(k)},
+                       **({"trainers": t["trainers"]} if t.get("trainers") else {}))
 
         if s.mode != "overworld":
             return res(*self._not_walkable(s))

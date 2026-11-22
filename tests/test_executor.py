@@ -865,6 +865,81 @@ def test_step_stops_before_unused_grass_at_risk_and_before_a_trainers_sight():
     assert ex.step("right", fight_trainers=True)["status"] == "done" and sim.s.x == 2
 
 
+
+# -- Task 21 review: every tile a press can carry the player to, and a slide's end
+HIKER = [{"tiles": {(2, 0)}, "at": [4, 0], "trainer": "Hiker Ed", "team": ["Geodude Lv9"]}]
+
+
+def test_step_stops_before_a_ledge_whose_landing_a_trainer_sees():
+    sim = Sim(make_world(behaviours={(1, 0): B.MB_JUMP_EAST}), facing="right")
+    ex = make(sim)
+    ex._watchers = lambda s, w: HIKER
+    r = ex.step("right")
+    assert r["reason"] == "trainer_ahead" and sim.presses == [] and "(2, 0)" in r["hint"]
+
+
+def test_step_stops_before_a_ledge_landing_in_unused_grass_at_risk():
+    sim = Sim(make_world(behaviours={(1, 0): B.MB_JUMP_EAST, (2, 0): B.MB_TALL_GRASS}), facing="right")
+    ex = make(sim)
+    ex.encounter_check = lambda st, confirm, method="land": "encounter_at_risk: no balls"
+    r = ex.step("right")
+    assert r["reason"] == "encounter_at_risk" and sim.presses == []
+
+
+def test_step_never_takes_a_warp_at_the_end_of_a_ledge_or_an_ice_slide():
+    for behaviours in ({(1, 0): B.MB_JUMP_EAST}, {(1, 0): B.MB_ICE}):
+        sim = Sim(make_world(behaviours=behaviours, warps=[Warp(2, 0, 0, 0, 1, 5)]), facing="right")
+        r = make(sim).step("right")
+        assert r["reason"] == "warp_ahead" and sim.presses == [] and "walk_to(2, 0)" in r["hint"]
+
+
+def test_step_stops_on_an_arrow_warp_it_would_take():
+    sim = Sim(make_world(behaviours={(0, 0): B.MB_EAST_ARROW_WARP}, warps=[Warp(0, 0, 0, 0, 1, 5)]), facing="right")
+    r = make(sim).step("right")
+    assert r["reason"] == "warp_ahead" and "this press" in r["hint"] and sim.presses == []
+
+
+def test_step_waits_for_an_ice_slide_to_end():
+    sim = Sim(make_world(behaviours={(1, 0): B.MB_ICE, (2, 0): B.MB_ICE}), facing="right")
+
+    def slide(sim):
+        if 0 < sim.s.x < 3:
+            sim.s.x += 1
+    sim.after_advance = slide            # the first read lands mid-slide on (1, 0)
+    r = make(sim).step("right")
+    assert r["reason"] == "overshot" and r["moved"]["to"] == [3, 0] and r["steps"] == 3
+
+
+def test_step_reports_a_map_change_and_a_dialogue_it_started():
+    sim = Sim(make_world(), facing="right")
+
+    def enter(sim, key):
+        sim.s.map_num, sim.s.x, sim.s.y = 4, 5, 5
+        return True
+    sim.hook = enter
+    r = make(sim).step("right", 2)
+    assert r["reason"] == "map_changed" and "4" in r["hint"] and sim.presses == ["Right"]
+    sim = Sim(make_world(), facing="right")
+
+    def talk(sim, key):
+        sim.step(key)
+        sim.s.mode, sim.s.text = "dialogue", "Wait up!"
+        return True
+    sim.hook = talk
+    r = make(sim).step("right", 3)
+    assert r["reason"] == "dialogue" and "Wait up!" in r["hint"] and r["steps"] == 1
+
+
+def test_step_looks_again_for_trainers_before_its_second_press():
+    sim = Sim(make_world(), facing="left")
+    sim.hook = _turning
+    ex = make(sim)
+    turned = [{**HIKER[0], "tiles": {(1, 0)}}]
+    ex._watchers = lambda s, w: turned if sim.presses else []  # the hiker turned while the first press only turned
+    r = ex.step("right")
+    assert r["reason"] == "trainer_ahead" and sim.presses == ["Right"] and (sim.s.x, sim.s.y) == (0, 0)
+
+
 # -- room_objects: the map's templates joined with the live objects (audit r6 #11, r1 #20; items 161, 165, 190, 226)
 def _room(flags=b"", live=None):
     from pipeline.world.mapdata import ObjectEvent

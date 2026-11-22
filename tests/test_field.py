@@ -587,6 +587,14 @@ def test_heal_detour_stop_resumes_with_either_choice():
     assert r["detour"] is True and "fight_trainers=True" in r["resume"] and "detour_limit=None" in r["resume"]
 
 
+def test_heal_trainer_stop_passes_on_the_trainers_team_and_bag():
+    sim = center_sim()
+    seen = {"on_path": [{"trainer": "Hiker Ed", "team": ["Geodude Lv9 @ Oran Berry"], "items": ["Potion"]}]}
+    sim.travel_to = lambda t, fight_trainers=False, confirm=True, detour_limit=1.5: {
+        "status": "interrupted", "reason": "trainer_ahead", "steps": 0, "trainers": seen}
+    assert sim.heal_at_center()["trainers"] == seen
+
+
 def test_heal_town_takes_the_centers_map_id():
     sim = two_center_sim(HOENN_ROUTES)
     sim._nav = lambda: NS(places=HOENN)

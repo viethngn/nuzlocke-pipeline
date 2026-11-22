@@ -8,7 +8,7 @@ from pipeline.exec.field import LAND_ENCOUNTER, WATER_ENCOUNTER, FieldMixin
 from pipeline.exec.fishing import FishingMixin
 from pipeline.exec.grind import GrindMixin
 from pipeline.exec.items import ItemsMixin
-from pipeline.exec.navigator import (_FACINGS, DELTA, TRAINER_FLAGS_START, _offmap_ok, double_walls, ledge_landing, plan_path,
+from pipeline.exec.navigator import (DELTA, TRAINER_FLAGS_START, _FACINGS, _offmap_ok, double_walls, ledge_landing, plan_path,
                                      sight_tiles)
 from pipeline.exec.mart import MartMixin
 from pipeline.exec.naming import NamingMixin
@@ -27,6 +27,7 @@ ARROW_TO_KEY = {"north": "up", "south": "down", "east": "right", "west": "left"}
 KEY_TO_ARROW = {v: k for k, v in ARROW_TO_KEY.items()}
 MAX_STEP_COUNT = 20
 CHUNK = 10
+TILE_FRAMES = 16          # one walking step's frames, the slowest a slide or current moves
 MAP_SETTLE_FRAMES = 180
 LOCK_WAIT_FRAMES = 60
 # A ledge hop (32 frames) can still be landing when a press has landed a walk step.
@@ -895,14 +896,6 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         for _ in range(count):
             world = self.world_cache.get(self.client, self.profile, self.rom, s)
             here, nxt = (s.x, s.y), (s.x + dx, s.y + dy)
-            warps = {(w.x, w.y): w for w in world.map.warps}
-            arrow = here in warps and world.in_bounds(*here) and B.arrow_warp_dir(world.behavior(*here)) == KEY_TO_ARROW[d]
-            if nxt in warps or arrow:
-                at = here if arrow else nxt
-                w = warps[at]
-                return res("interrupted", "warp_ahead", s,
-                           f"{'this press' if arrow else f'the step onto {nxt}'} takes the warp at {at} to map "
-                           f"{w.dest_group}.{w.dest_num}; nothing pressed for it: walk_to({at[0]}, {at[1]}) takes it")
             # every tile this press can carry you to: a ledge's landing, then ice or a current pushing on
             chain = [nxt]
             land = ledge_landing(world, *nxt, dx, dy, KEY_TO_ARROW[d], s.elevation) if world.in_bounds(*nxt) else None
@@ -915,16 +908,31 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                     break
                 px, py = DELTA[ARROW_TO_KEY[push]]
                 chain.append((chain[-1][0] + px, chain[-1][1] + py))
-            watchers = self._watchers(s, world)
-            sight = set().union(*(w["tiles"] for w in watchers))
-            walls = double_walls(watchers, fight_trainers)
-            seen = next((p for p in chain if p in walls or (not fight_trainers and p in sight)), None)
-            if seen is not None:
-                hint, flags = self._sight_stop(s, seen, watchers, walls)
+            warps = {(w.x, w.y): w for w in world.map.warps}
+            arrow = here in warps and world.in_bounds(*here) and B.arrow_warp_dir(world.behavior(*here)) == KEY_TO_ARROW[d]
+            at = here if arrow else next((p for p in chain if p in warps), None)
+            if at is not None:
+                w = warps[at]
+                return res("interrupted", "warp_ahead", s,
+                           f"{'this press' if arrow else f'the step onto {nxt}'} takes the warp at {at}"
+                           f"{' (the press carries you there)' if not arrow and at != nxt else ''} to map "
+                           f"{w.dest_group}.{w.dest_num}; nothing pressed for it: walk_to({at[0]}, {at[1]}) takes it")
+
+            def sight_stop(st, world=world, chain=chain):
+                watchers = self._watchers(st, world)
+                sight = set().union(*(w["tiles"] for w in watchers))
+                walls = double_walls(watchers, fight_trainers)
+                seen = next((p for p in chain if p in walls or (not fight_trainers and p in sight)), None)
+                if seen is None:
+                    return None
+                hint, flags = self._sight_stop(st, seen, watchers, walls)
                 on = [{k: v for k, v in w.items() if k != "tiles"} for w in watchers if seen in w["tiles"]]
-                return res("interrupted", "trainer_ahead", s, hint + ". Nothing was pressed for this step: call again "
-                           "with fight_trainers=True to step on and fight", trainers={"avoided": False, "on_path": on},
-                           **flags)
+                return res("interrupted", "trainer_ahead", st, hint + ". Nothing was pressed for this step: call "
+                           "again with fight_trainers=True to step on and fight",
+                           trainers={"avoided": False, "on_path": on}, **flags)
+
+            if (stop := sight_stop(s)) is not None:
+                return stop
             method, kinds = ("water", WATER_ENCOUNTER) if self._is_surfing(s) else ("land", LAND_ENCOUNTER)
             if self.encounter_check and any(world.in_bounds(*p) and world.behavior(*p) in kinds for p in chain):
                 try:
@@ -936,10 +944,20 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 note = why or note
             prev, pm = s, (s.map_group, s.map_num)
             for _try in range(2):      # once more: the first tap of a new direction only turns (or a press is lost)
+                if _try and (stop := sight_stop(s)) is not None:
+                    return stop        # a trainer may have turned while the first press only turned you
                 self._press(d)
                 presses += 1
                 s = self._await(pm)
                 if (s.x, s.y) != here or (s.map_group, s.map_num) != pm or s.mode != "overworld":
+                    break
+            # a hop or a slide is still moving on the first overworld read: wait for two equal reads a tile apart
+            for _w in range(len(chain) + 2 if len(chain) > 1 else 0):
+                if s.mode != "overworld" or (s.map_group, s.map_num) != pm:
+                    break
+                self.client.advance(TILE_FRAMES)
+                last, s = s, self._state()
+                if (s.x, s.y) == (last.x, last.y) and s.mode == "overworld":
                     break
             same_map = (s.map_group, s.map_num) == pm
             if same_map and s.mode == "overworld" and (s.x, s.y) in warps:
