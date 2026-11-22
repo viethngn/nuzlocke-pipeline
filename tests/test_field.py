@@ -45,6 +45,7 @@ class Sim(FieldMixin):
         self.walks, self.interacts, self.chooses, self.travels, self.advances = [], [], [], [], 0
         self.detour_limits = []
         self.confirms = []
+        self.walk_confirms = []
         self.battle_after = None      # battle on the n-th walk
         self.dialog = ("", False)
         self.after_choose = lambda: None
@@ -69,8 +70,10 @@ class Sim(FieldMixin):
     def _nav(self):
         return NS(places=PLACES)
 
-    def walk_to(self, x, y, *, avoid_grass=True, max_steps=200, swim=False, fight_trainers=False, detour_limit=1.5):
+    def walk_to(self, x, y, *, avoid_grass=True, max_steps=200, swim=False, fight_trainers=False, confirm=False,
+                detour_limit=1.5):
         self.walks.append((x, y, avoid_grass, swim))
+        self.walk_confirms.append(confirm)
         self.detour_limits.append(detour_limit)
         if self.battle_after is not None and len(self.walks) >= self.battle_after:
             self.s.mode = "battle"
@@ -78,7 +81,7 @@ class Sim(FieldMixin):
         self.s.x, self.s.y = x, y
         return {"status": "done", "reason": "reached", "steps": 3}
 
-    def travel_to(self, target, fight_trainers=False, confirm=True, detour_limit=1.5):
+    def travel_to(self, target, fight_trainers=False, confirm=False, detour_limit=1.5):
         self.travels.append(target)
         self.confirms.append(confirm)
         self.s.map_group, self.s.map_num, self.s.x, self.s.y = 0, 5, 3, 5
@@ -114,6 +117,7 @@ def test_land_paces_between_grass_tiles_until_battle():
     assert r["status"] == "done" and r["reason"] == "battle"
     assert [(w[0], w[1]) for w in sim.walks] == [(3, 3), (4, 3), (3, 3), (4, 3)]
     assert all(not w[2] and not w[3] for w in sim.walks)       # grass is wanted; not swimming
+    assert sim.walk_confirms == [True] * 4                      # find_encounter's own check stands for the pacing
 
 
 def test_land_cave_tiles_count():
@@ -283,7 +287,10 @@ def test_heal_passes_confirm_to_the_walk():
     for confirm in (False, True):
         sim = center_sim()
         sim.heal_at_center(confirm=confirm)
-        assert sim.confirms == [confirm]
+        assert sim.confirms == [confirm] and sim.walk_confirms == [True]     # the walk to the nurse is indoors
+    sim = center_sim()
+    sim.heal_at_center()
+    assert sim.confirms == [False]
 
 
 def test_heal_fails_when_the_party_is_still_hurt_after_the_nurse():

@@ -329,6 +329,55 @@ def test_surfed_water_is_judged_as_the_water_encounter():
     assert r["reason"] == "encounter_at_risk" and sim.presses == [] and calls == [(False, "water")]
 
 
+def _shore():
+    # row 0: water at x 0-2, then tall grass; the rest is wall: a surfer's way to (5, 0) gets off onto the grass
+    cells = {(x, y): (1, 0) for x in range(W) for y in range(1, H)}
+    behs = {(x, 0): B.MB_DEEP_WATER if x < 3 else B.MB_TALL_GRASS for x in range(W)}
+    return Sim(make_world(behaviours=behs, cells=cells), walls=set(cells))
+
+
+def test_a_surfers_way_onto_unused_grass_is_judged_as_land():
+    calls = []
+
+    def check(state, confirm, method="land"):
+        calls.append((confirm, method))
+        return "encounter_at_risk: the lead is hurt" if method == "land" and not confirm else None
+
+    sim = _shore()
+    ex = make(sim)
+    ex.encounter_check = check
+    r = ex.walk_to(5, 0, swim=True)
+    assert r["reason"] == "encounter_at_risk" and r["hint"] == "the lead is hurt" and (sim.s.x, sim.s.y) == (2, 0)
+    assert sorted(calls) == [(False, "land"), (False, "water")]
+    assert ex.walk_to(5, 0, swim=True, confirm=True)["status"] == "done" and sim.s.x == 5
+
+
+def test_an_unreadable_encounter_check_stops_unless_confirmed():
+    def check(state, confirm, method="land"):
+        raise RuntimeError("no area table")
+
+    sim = _cave()
+    ex = make(sim)
+    ex.encounter_check = check
+    r = ex.walk_to(3, 0)
+    assert r["reason"] == "encounter_at_risk" and sim.presses == []
+    assert r["hint"] == "the encounter rules could not be checked: no area table"
+    r = ex.step("right")
+    assert r["reason"] == "encounter_at_risk" and "could not be checked" in r["hint"] and sim.presses == []
+    assert ex.walk_to(3, 0, confirm=True)["status"] == "done" and ex.step("right", confirm=True)["status"] == "done"
+
+
+def test_a_surfers_step_onto_unused_grass_is_judged_as_land():
+    sim = _shore()
+    sim.s.x = 2
+    ex = make(sim)
+    ex._is_surfing = lambda s: True
+    ex.encounter_check = lambda st, confirm, method="land": (
+        "encounter_at_risk: no balls" if method == "land" and not confirm else None)
+    r = ex.step("right")
+    assert r["reason"] == "encounter_at_risk" and r["hint"] == "no balls" and sim.presses == []
+
+
 def test_find_encounter_pacing_in_a_cave_only_gets_the_note():
     calls = []
     sim = _cave()
@@ -1022,3 +1071,9 @@ def test_room_objects_without_events_data_is_unknown_not_npc():
     ex._script_events = []
     rows = ex.room_objects(sim.read(None, None))
     assert [r["kind"] for r in rows] == ["trainer", "unknown", "unknown", "unknown"]
+
+
+def test_the_walking_methods_stop_for_the_encounter_unless_a_caller_confirms():
+    import inspect
+    for f in (Executor.walk_to, Executor.travel_to, Executor.heal_at_center):
+        assert inspect.signature(f).parameters["confirm"].default is False

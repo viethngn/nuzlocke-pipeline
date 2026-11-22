@@ -369,7 +369,7 @@ class TravelMixin:
 
     # -- the tool
     def travel_to(self, target, avoid_grass: bool = True, max_legs: int = 50, fight_trainers: bool = False,
-                  confirm: bool = True, detour_limit: float | None = 1.5) -> dict:
+                  confirm: bool = False, detour_limit: float | None = 1.5) -> dict:
         goal = {"type": "travel_to", "target": target, "avoid_grass": avoid_grass}
         legs: list[dict] = []
         total = {"steps": 0}

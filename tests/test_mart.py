@@ -538,7 +538,7 @@ def test_the_walk_to_the_clerk_never_stops_for_a_detour():
     seen = []
     ex.walk_to = lambda x, y, **kw: seen.append(kw) or {"status": "interrupted", "reason": "trainer_ahead", "hint": "h"}
     r = ex.buy("Potion", 1)
-    assert r["reason"] == "trainer_ahead" and seen == [{"detour_limit": None}]
+    assert r["reason"] == "trainer_ahead" and seen == [{"confirm": True, "detour_limit": None}]
 
 
 # -- which shop buy walks to (places.json marts, shop events per clerk, distance by _routes) --------------------------

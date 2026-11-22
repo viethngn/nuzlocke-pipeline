@@ -294,7 +294,7 @@ class MartMixin:
         stand, face = spot
         if (s.x, s.y) != stand:
             # buy and sell take no detour_limit: inside a Mart a way around is never long enough to ask about
-            w = self.walk_to(*stand, detour_limit=None)
+            w = self.walk_to(*stand, confirm=True, detour_limit=None)
             if w["status"] != "done":
                 return res(w["status"], w["reason"], self._state(), w.get("hint"),
                            **({"trainers": w["trainers"]} if w.get("trainers") else {}))
