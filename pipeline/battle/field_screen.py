@@ -9,7 +9,7 @@ from __future__ import annotations
 import struct
 from dataclasses import dataclass
 
-from pipeline.battle.screen import PRINTER_SIZE, is_prompt, printer_paging, text_wait_printer
+from pipeline.battle.screen import PRINTER_SIZE, is_prompt, printer_state, text_wait_printer
 from pipeline.battle.seats import battle_format
 from pipeline.battle.state import TEXT_BYTES
 from pipeline.emu.client import EmuClient
@@ -65,7 +65,8 @@ def read_field_screen(c: EmuClient, p: Profile) -> FieldScreen:
     text = decode_text(res[4])
     vartext = decode_text(got[var.addr]) if var else ""
     flags = struct.unpack("<I", got[flags_s.addr])[0] if flags_s else None
-    paging = printer_paging(res[-1]) if prn is not None else None
+    pstate = printer_state(res[-1]) if prn is not None else None
+    paging = None if pstate is None else pstate == "paging"
     mode = next((n for n, v in p.mode_signatures.items() if v == cb2), None)
     sigs = p.battle_signatures
     kind = {sigs[k]: k for k in CHOOSING if sigs.get(k) is not None}
@@ -75,7 +76,7 @@ def read_field_screen(c: EmuClient, p: Profile) -> FieldScreen:
     phase = None
     if mode == "battle":
         # a choosing controller wins over the text; a question is never answered by a blind A
-        phase = kind[ctrls[chooser]] if chooser is not None else "prompt" if is_prompt(text, paging) else "busy"
+        phase = kind[ctrls[chooser]] if chooser is not None else "prompt" if is_prompt(text, pstate) else "busy"
 
     def cursors(raw: bytes) -> tuple:
         return tuple(raw[b] if b < len(raw) else None for b in range(4))

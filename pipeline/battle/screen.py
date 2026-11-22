@@ -69,25 +69,33 @@ def text_wait_printer(p: Profile) -> int | None:
     return int(m["printer"], 16)
 
 
-def is_prompt(text: str, paging: bool | None = None) -> bool:
+def is_prompt(text: str, printer: str | None = None) -> bool:
     """A battle question (known prompt, or any '?' line but the action menu's): never answered by a blind A.
-    `paging` (the message printer waits for A; None when unreadable) makes an unknown '?' line plain text: a trainer's
-    "I'm in shock--I lost?" is not a yes/no box."""
+    `printer` (`printer_state`; None when unreadable) makes an unknown '?' line a prompt only when the printer is idle:
+    a yes/no box is drawn after its question has printed, so a line still printing or waiting for A (a trainer's
+    "I'm in shock--I lost?") is not one."""
     t = flat(text)
     return any(pat in t for pat, _ in PROMPT_KINDS) or (t.endswith("?") and not t.startswith("what will")
-                                                        and paging is not True)
+                                                        and printer in (None, "idle"))
+
+
+def printer_state(raw: bytes) -> str:
+    """The message printer's bytes -> "printing" (active, drawing), "paging" (active, waiting for a press) or "idle"."""
+    if not raw[PRINTER_ACTIVE]:
+        return "idle"
+    return "paging" if raw[PRINTER_STATE] in PRINTER_WAITS else "printing"
 
 
 def printer_paging(raw: bytes) -> bool:
     """The message printer's bytes -> it is active and waiting for a press."""
-    return bool(raw[PRINTER_ACTIVE]) and raw[PRINTER_STATE] in PRINTER_WAITS
+    return printer_state(raw) == "paging"
 
 
 @dataclass
 class Screen:
     cb2: int
     mode: str | None            # name in profile.mode_signatures that equals cb2, else None
-    phase: str | None           # battle only: action_menu | move_menu | prompt | busy
+    phase: str | None           # battle only: action_menu | move_menu | prompt | printing | busy
     ctrl: int
     text: str                   # gDisplayedStringBattle, decoded
     vartext: str                # gStringVar4, decoded ("" when the profile has no gStringVar4)
@@ -95,7 +103,12 @@ class Screen:
     move_cursor: int
     is_trainer: bool | None
     double: bool | None = None  # BATTLE_TYPE_DOUBLE; None when gBattleTypeFlags is not discovered
-    paging: bool | None = None  # the message printer waits for A; None unless battle_text_wait is verified
+    printer: str | None = None  # printer_state of the message printer; None unless battle_text_wait is verified
+
+    @property
+    def paging(self) -> bool | None:
+        """The message printer waits for A; None when unread."""
+        return None if self.printer is None else self.printer == "paging"
 
     @property
     def all_text(self) -> str:
@@ -134,7 +147,7 @@ def read_screen(c: EmuClient, p: Profile) -> Screen:
         bits = struct.unpack("<I", res[i])[0]
         trainer, double = bool(bits & BATTLE_TYPE_TRAINER), bool(bits & BATTLE_TYPE_DOUBLE)
         i += 1
-    paging = printer_paging(res[i]) if printer is not None else None
+    pstate = printer_state(res[i]) if printer is not None else None
     mode = next((n for n, v in p.mode_signatures.items() if v == cb2), None)
     phase = None
     if mode == "battle":
@@ -143,13 +156,17 @@ def read_screen(c: EmuClient, p: Profile) -> Screen:
             phase = "action_menu"
         elif ctrl0 == sigs.get("move_menu"):
             phase = "move_menu"
-        elif is_prompt(text, paging):
+        elif any(pat in flat(text) for pat, _ in PROMPT_KINDS):
+            phase = "prompt"                # a known question is a prompt whatever the printer does
+        elif pstate == "printing":
+            phase = "printing"              # neither a question nor a page to press yet: wait for it
+        elif is_prompt(text, pstate):
             # a question is never answered by a blind A: unknown yes/no boxes stop the loop too. The text decides,
-            # with the message printer's wait-for-A state for an unknown '?' line: the yes/no controller signature
-            # is the idle function between text pages too.
+            # with the message printer's state for an unknown '?' line: the yes/no controller signature is the idle
+            # function between text pages too.
             phase = "prompt"
         else:
             phase = "busy"
     return Screen(cb2=cb2, mode=mode, phase=phase, ctrl=ctrl0, text=text, vartext=vartext,
                   action_cursor=res[2][0], move_cursor=res[3][0], is_trainer=trainer, double=double,
-                  paging=paging)
+                  printer=pstate)

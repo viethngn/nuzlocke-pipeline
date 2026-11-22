@@ -669,6 +669,44 @@ def test_trainer_lose_text_ending_in_a_question_mark_pages_with_advance():
     assert (r["status"], r["reason"], r["prompt_kind"]) == ("interrupted", "choice_prompt", "yes_no") and f.keys() == []
 
 
+def test_a_is_pressed_only_on_a_page_the_printer_holds_for_it():
+    """Task 1 measurement: Kaleb's closing "?" line printed (active 1 state 0) before it waited for A; the As that
+    reached the action menu (then the bag, items 166/286) were pressed on idle pages that advance by themselves."""
+    n = simple_turn()
+    n["lose"] = {"ctrl": "yesno", "text": "Have you no compassion\nor pity?", "pwait": b"\x01\x00",
+                 "auto": (40, "lose2")}
+    n["lose2"] = {"ctrl": "yesno", "text": "Have you no compassion\nor pity?", "pwait": True, "on": {"A": "fade"}}
+    f, a = mk(n, start="lose", yes_no=True, printers=True, trainer=True)
+    r = a.battle_turn({"advance": True})
+    assert (r["status"], r["reason"]) == ("done", "battle_won"), r
+    assert f.keys() == ["A"] and not f.unexpected                 # nothing pressed while it printed
+    # turn text: one page waits for A, the next advances by itself into the action menu: no A after the first page
+    n = simple_turn()
+    n["t1"] = text("HOTWINGS used Ember!", "t2", pwait=True)
+    n["t2"] = {"text": "Wild Wurmple lost\n20% of HP!", "auto": (60, "act2")}
+    f, a = mk(n, printers=True)
+    r = a.battle_turn({"move": 0})
+    assert (r["status"], r["reason"]) == ("done", "turn"), r
+    assert f.keys() == ["A", "A", "A"] and not f.unexpected       # FIGHT, the move, the waiting page; none on t2
+    # no verified battle_text_wait: every text page is pressed, as before (t2 too)
+    f, a = mk(n)
+    r = a.battle_turn({"move": 0})
+    assert (r["status"], r["reason"]) == ("done", "turn") and ("t2", "A") in f.unexpected, r
+
+
+def test_an_idle_page_held_past_its_time_gets_an_a():
+    """D-057: the level-up stats box waits on the joypad, not the printer (idle), for 2 As under the same text."""
+    n = simple_turn()
+    n["t1"] = text("HOTWINGS grew to\nLV. 6!", "box1", pwait=True)
+    n["box1"] = text("HOTWINGS grew to\nLV. 6!", "box2")
+    n["box2"] = text("HOTWINGS grew to\nLV. 6!", "act2")
+    f, a = mk(n, printers=True)
+    r = a.battle_turn({"move": 0})
+    assert (r["status"], r["reason"]) == ("done", "turn"), r
+    assert f.keys() == ["A"] * 5 and not f.unexpected
+    assert f.frame >= 2 * actor_mod.IDLE_A_FRAMES
+
+
 def _move_node(on_a):
     n = simple_turn()
     n["move"] = move_menu(on_a, nmoves=2)

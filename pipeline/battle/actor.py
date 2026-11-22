@@ -48,6 +48,10 @@ MAX_CALL_FRAMES = 10 * MAX_FRAMES   # hard cap: text that never stops changing (
 FORCED_FRAMES = 240         # after A on FIGHT: the move menu, or (Encore) the turn's first text
 MENU_LEAVE_POLLS = 6        # after a committing A, how long the old menu may still show
 IDLE_STEP = 10
+# shortcut: a page whose printer is idle advances by itself; one held idle this long waits on the joypad, not the
+# printer (the level-up stats box takes 2 As, D-057), so it gets an A. Over the longest idle page measured with an
+# animation under it (393 frames, a ball's shakes, fix round 2 Task 1); read that box's own state if it misfires.
+IDLE_A_FRAMES = 600
 EVOLVE_B_TRIES = 3
 UNKNOWN_FRAMES = 120        # an unknown callback2 must persist this long before it is a stop
 BACK_FRAMES = 300           # after a sub-menu's B: the bag fades out and the battle screen is redrawn
@@ -91,6 +95,7 @@ class Call:
     steps: int = 0
     frames: int = 0
     quiet_frames: int = 0          # frames since the last new text page: the timeout (a locked move's turns run long)
+    idle_frames: int = 0           # frames waited on an idle-printer page since the last new page or A
     lines: list = field(default_factory=list)
     events: list = field(default_factory=list)
     expect_leave: bool = False     # a committing A was pressed: the old menu is still showing for a moment
@@ -103,7 +108,7 @@ class Call:
     transient: list = field(default_factory=list)   # every distinct unknown callback2 seen
     move_slot: int | None = None   # the move whose A was pressed (a dropped press is retried once)
     move_retries: int = 0
-    text_after_move: bool = False  # battle text was paged by A in this call (after the move's A): never re-press it
+    text_after_move: bool = False  # battle text was read (and paged by A where it waited) in this call: never re-press it
     forced: str | list | None = None   # FIGHT opened no move menu, the game took it (Encore): the move asked (singles)
                                        # or the positions (doubles)
 
@@ -127,7 +132,7 @@ def _said(scr: Screen, key: str, dotted=()) -> frozenset[str]:
 def _turn_text(s: Screen) -> bool:
     """Battle text that is turn news (not the action menu's "What will X do?")."""
     raw = " ".join(s.text.split())
-    return s.phase == "busy" and bool(raw) and not raw.lower().startswith("what will")
+    return s.phase in ("busy", "printing") and bool(raw) and not raw.lower().startswith("what will")
 
 
 def _forced_note(call: Call, mon) -> dict:
@@ -510,7 +515,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             return self._switch_at_menu(call, action["switch"], scr)
         if scr.mode != "battle" or scr.phase != "action_menu":
             hint = f"battle_turn needs the action menu (screen: {scr.mode}/{scr.phase})"
-            if scr.mode == "battle" and scr.phase == "busy":
+            if scr.mode == "battle" and scr.phase in ("busy", "printing"):
                 hint += "; call battle_turn({'advance': true}) first"
             if scr.mode == "party_menu":
                 hint += "; the party menu is open: battle_turn({'switch': n}) picks a slot"
@@ -628,7 +633,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
 
     def _advance(self, call: Call, scr: Screen) -> dict:
         """A through battle text (intro, "appeared!") up to the next decision; never B."""
-        if scr.mode != "battle" or scr.phase not in ("action_menu", "busy", "prompt"):
+        if scr.mode != "battle" or scr.phase not in ("action_menu", "busy", "printing", "prompt"):
             return self._res(call, "failed", "not_my_turn", self._basic(None, scr),
                              f"advance needs battle text or the action menu (screen: {scr.mode}/{scr.phase})")
         if scr.phase == "action_menu":
@@ -893,6 +898,16 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             self._wait(call, IDLE_STEP)
             return None
         call.text_after_move = True
+        # an A only on a page the printer holds for it (unread printer: every page, as before): an A on a page that
+        # prints or advances by itself can land on the next menu (the action menu, then the bag after a ball)
+        if scr.printer == "printing":
+            self._wait(call, IDLE_STEP)
+            return None
+        if scr.printer == "idle" and call.idle_frames < IDLE_A_FRAMES:
+            self._wait(call, IDLE_STEP)
+            call.idle_frames += IDLE_STEP
+            return None
+        call.idle_frames = 0
         self._tap(call, "A")
         return None
 
@@ -911,7 +926,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         if raw.lower().startswith("what will"):      # the menu prompt is not battle news
             self._last_page = raw
             return
-        call.quiet_frames = 0                         # past the dedup above: a new line is appended below
+        call.quiet_frames = call.idle_frames = 0      # past the dedup above: a new line is appended below
         if raw == self._last_page:                    # a later call re-reads a page already observed (a retry after
             call.lines.append(raw)                    # a bridge error, a stale prompt): shown again, logged once
             return

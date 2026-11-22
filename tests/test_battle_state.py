@@ -197,7 +197,7 @@ def test_question_mark_text_waiting_for_a_press_is_text_not_a_prompt():
     for state in (1, 2, 3):
         s = scr(karen, 1, state)
         assert s.phase == "busy" and s.paging is True, state
-    assert scr(karen, 1, 0).phase == "prompt"                      # still printing: not waiting for A
+    assert scr(karen, 1, 0).phase == "printing"                    # still printing: neither a question nor a page yet
     assert scr(karen, 0, 1).phase == "prompt"                      # printer done: a yes/no box may be up
     for q in ("Give a nickname to the\ncaptured Lotad?", "Use next POKéMON?", "Will you change\nPOKéMON?",
               "Delete a move to make\nroom for Ember?", "Stop learning\nEmber?"):
@@ -213,6 +213,34 @@ def test_question_mark_text_waiting_for_a_press_is_text_not_a_prompt():
             unproven.mechanics["battle_text_wait"] = mark
         s = scr(karen, 1, 1, unproven)
         assert s.phase == "prompt" and s.paging is None, mark
+
+
+def test_printer_state_decides_an_unknown_question_and_never_a_known_one():
+    """Task 1 measurement (Kaleb, frames 652190-652198): "Have you no compassion or pity?" read active 1 state 0 while
+    it printed (the tool stopped at a yes/no that was not there), then active 1 state 1. "Use next POKéMON?" read
+    active 0 state 0: a real yes/no."""
+    msg = PRINTERS + 0x24
+    pr = profile()
+    pr.mechanics["battle_text_wait"] = {"kind": "verified", "printer": f"0x{msg:08X}", "evidence": ["t"]}
+
+    def scr(text, active, state):
+        c = Fake(ctrl=0x0805CC2D, text=text)
+        c.mem[msg] = bytes(0x1B) + bytes([active, state]) + bytes(0x24 - 0x1D)
+        return read_screen(c, pr)
+
+    kaleb = "Have you no compassion\nor pity?"
+    s = scr(kaleb, 1, 0)
+    assert (s.phase, s.printer, s.paging) == ("printing", "printing", False)
+    s = scr(kaleb, 1, 1)
+    assert (s.phase, s.printer, s.paging) == ("busy", "paging", True)
+    assert scr(kaleb, 0, 0).phase == "prompt"                      # idle: a box may be up
+    assert scr("Wild Minun used\nSpark!", 1, 0).phase == "printing"
+    assert scr("Wild Minun used\nSpark!", 0, 0).phase == "busy"
+    for active, state in ((0, 0), (1, 0), (1, 1), (1, 3)):
+        assert scr("Use next POKéMON?", active, state).phase == "prompt", (active, state)
+    s = read_screen(Fake(ctrl=0x0805CC2D, text=kaleb), profile())  # no verified mark: today's rule, nothing read
+    assert (s.phase, s.printer, s.paging) == ("prompt", None, None)
+    assert read_screen(Fake(ctrl=0x0805CC2D, text="Wild Minun used\nSpark!"), profile()).phase == "busy"
 
 
 FLAGS, PCOUNT, PARTY = 0x02000900, 0x02000A00, 0x02000B00
