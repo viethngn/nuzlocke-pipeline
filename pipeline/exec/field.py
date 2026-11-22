@@ -24,6 +24,8 @@ HEAL_PROMPT = re.compile(r"\brest\b|\brestore\b|\bheal\b", re.I)
 TILE_CANDIDATES = 12
 PACE_STEPS = 20
 CENTERS_LISTED = 6                           # the Centers heal_at_center lists for the player to pick from
+STEPS_NOTE = ("steps are walked on the map graph: it does not know scripted blocks (a road closed by the story, "
+              "weather that needs an item)")
 HEAL_EFFECTS = {"heal_hp", "heal_percent", "heal_full"}     # items.json effects that restore HP
 # profile mechanics.field_poison kind -> what walking does to a poisoned Pokémon (pipeline.rom.extract.items.find_field_poison)
 FIELD_POISON = {"none": "poison does not hurt it outside battle here",
@@ -268,8 +270,18 @@ class FieldMixin(StatusMixin):
                 out["center"] = center
             if listing:
                 out["centers"] = listing
+                out["steps_note"] = STEPS_NOTE
             out.update(extra)
             return out
+
+        def stopped(t, **extra):
+            """A walk's stop passed on with how to continue (and its trainer / detour flags)."""
+            return res(t["status"], t["reason"], self._state(), t.get("hint"), **extra,
+                       resume="call heal_at_center again"
+                              + (" with fight_trainers=True (or detour_limit=None to walk around)" if t.get("detour")
+                                 else " with fight_trainers=True" if t["reason"] == "trainer_ahead" else "")
+                              + " to continue",
+                       **{k: True for k in ("double", "two_trainers", "detour") if t.get(k)})
 
         if s.mode != "overworld":
             return res(*self._not_walkable(s))
@@ -282,7 +294,7 @@ class FieldMixin(StatusMixin):
             want = _norm(town)
             m = PLACE_RE.fullmatch(want)
             want = (m.group("town") or "") if m and m.group("center") else want
-            wanted = {k for k, p in centers.items() if want in (k, _norm(p.get("town") or ""))}
+            wanted = {k for k, p in centers.items() if k == town.strip() or want == _norm(p.get("town") or "")}
             if not wanted:
                 return res("failed", "bad_target", hint=f"no Pokémon Center in {town!r}; nothing was pressed",
                            towns=sorted({p.get("town") for p in centers.values() if p.get("town")}))
@@ -317,6 +329,11 @@ class FieldMixin(StatusMixin):
                     why += "; heal_at_center(town=...) goes to another Center of `centers`"
                 center.update(town=centers[pick["map"]].get("town"), map=pick["map"], steps=pick["steps"],
                               trainers_on_path=pick["trainers_on_path"], why=why)
+                if not town and near["steps"] < pick["steps"]:     # a far default is offered, never walked unasked
+                    return res("interrupted", "choose_center", hint=(
+                        f"the pick, {center['town']} ({pick['steps']} steps), is not the nearest Center "
+                        f"({centers[near['map']].get('town')}, {near['steps']} steps): {why}. Nothing was pressed: call "
+                        "heal_at_center(town=<name>) with a town of `centers`"))
                 if pick["trainers_on_path"] and not fight_trainers:
                     lead = (f"the way to {center['town']} ({pick['steps']} steps) passes" if town else
                             "every way to a Pokémon Center crosses an unbeaten trainer's sight; the best, "
@@ -331,12 +348,7 @@ class FieldMixin(StatusMixin):
                 if t.get("repeated_stop"):      # a scripted stop: calling again would stop here again
                     return res(t["status"], t["reason"], self._state(), t.get("hint"), legs=t.get("legs"),
                                repeated_stop=True)
-                return res(t["status"], t["reason"], self._state(), t.get("hint"), legs=t.get("legs"),
-                           resume="call heal_at_center again"
-                                  + (" with fight_trainers=True (or detour_limit=None to walk around)" if t.get("detour")
-                                     else " with fight_trainers=True" if t["reason"] == "trainer_ahead" else "")
-                                  + " to continue",
-                           **{k: True for k in ("double", "two_trainers", "detour") if t.get(k)})
+                return stopped(t, legs=t.get("legs"))
             s = self._state()
             key = f"{s.map_group}.{s.map_num}"
             if key not in centers:
@@ -353,7 +365,7 @@ class FieldMixin(StatusMixin):
             w = self.walk_to(*stand, fight_trainers=fight_trainers, detour_limit=detour_limit)
             steps += w.get("steps", 0)
             if w["status"] != "done":
-                return res(w["status"], w["reason"], self._state(), w.get("hint"))
+                return stopped(w)
         r = self.interact(face)
         steps += r.get("steps", 0)
         st = self._state()
