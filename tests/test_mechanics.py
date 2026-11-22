@@ -287,3 +287,27 @@ def test_rules_for_profile_overrides():
     assert GEN_RULES[4]["sleep_turns"] == (2, 5) and GEN_RULES[5]["crit_mult"] == 2.0
     assert GEN_RULES[7]["crit_stage_chances"][0] == pytest.approx(1 / 24)
     assert GEN_RULES[6]["burn_halves_facade"] is False and GEN_RULES[5]["burn_halves_facade"] is True
+
+
+def test_raised_multi_stat_contrary_simple_and_clamp():
+    from pipeline.battle.mechanics import SETUP_STAGES, raised
+    assert raised({"atk": 0, "spe": 0}, "EFFECT_DRAGON_DANCE", "") == {"atk": 1, "spe": 1}
+    assert raised({"atk": 0, "spe": 0}, "EFFECT_DRAGON_DANCE", "Contrary") == {"atk": -1, "spe": -1}
+    assert raised({}, "EFFECT_BULK_UP", "Simple") == {"atk": 2, "def": 2}
+    assert raised({"atk": 5}, "EFFECT_ATTACK_UP_2", "") == {"atk": 6}
+    assert raised({}, "EFFECT_SHELL_SMASH", "") == {"atk": 2, "spa": 2, "spe": 2, "def": -1, "spd": -1}
+    assert raised({"atk": -3}, "EFFECT_BELLY_DRUM", "Contrary") == {"atk": 6}   # set, not raised: the foe's worst
+    assert raised({}, "EFFECT_GROWTH", "") == {"atk": 2, "spa": 2}             # sun not checked: the larger raise
+    assert "EFFECT_ACUPRESSURE" not in SETUP_STAGES
+
+
+def test_setup_moves_are_modelled_in_the_status_check():
+    dd = mv("Dragon Dance", "Dragon", "Status", effect="EFFECT_DRAGON_DANCE")
+    r = status_move_check(mon(), mon(), dd, KNOWN, R9)
+    assert r["works"] is True and "atk +0 -> +1" in r["why"]
+    assert status_move_check(mon(boosts={"atk": 6, "spe": 6}), mon(), dd, KNOWN, R9)["works"] is False
+    sd = mv("Swords Dance", "Normal", "Status", effect="EFFECT_ATTACK_UP_2")
+    assert status_move_check(mon(boosts={"atk": 6}), mon(), sd, KNOWN, R9)["works"] is False
+    bd = mv("Belly Drum", "Normal", "Status", effect="EFFECT_BELLY_DRUM")
+    assert status_move_check(mon(hp=50), mon(), bd, KNOWN, R9)["works"] is False
+    assert status_move_check(mon(hp=51), mon(), bd, KNOWN, R9)["works"] is True

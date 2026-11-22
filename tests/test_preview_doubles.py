@@ -372,3 +372,13 @@ def test_a_calling_foe_move_is_unknown_in_doubles():
     assert r["damage"] == "unknown" and "status" not in r and "works" not in r
     assert "foe_left: damage of the foe's Metronome against your Gale is unknown: not known to be safe" \
         in out["warnings"]
+
+
+def test_foe_setup_row_carries_if_used_in_doubles():
+    MOVES.setdefault(114, Move(114, "Dragon Dance", 15, STAT, 0, 0, 20, effect_name="EFFECT_DRAGON_DANCE",
+                               target=T["user"]))
+    out = preview(field_state(foe_left=mon("FoeA", (114, 1))))
+    dd = out["theirs"]["foe_left"][0]
+    assert dd["move"] == "Dragon Dance"
+    assert all(v["if_used"]["boosts"] == {"atk": 1, "spe": 1} and v["if_used"]["best"]["move"] == "Tackle"
+               for v in dd["vs"].values())

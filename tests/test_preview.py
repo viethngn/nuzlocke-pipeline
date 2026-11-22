@@ -897,3 +897,58 @@ def test_crash_on_a_miss_follows_the_generation_rule():
     assert row["self_damage_on_miss_pct"] == math.ceil(row["maxPct"] * 40 / 100) / 2 / 40 * 100
     new = battle_preview(state(bmon(1, moves=(18,)), bmon(2)), T, FakeCalc(), rules=rules_for({"gen": 5}))
     assert new["mine"][0]["self_damage_on_miss_pct"] == 50.0
+
+
+# -- a foe setup move: next-turn numbers ---------------------------------------------------------
+
+MOVES[19] = Move(19, "Dragon Dance", 15, STAT, 0, 0, 20, effect_name="EFFECT_DRAGON_DANCE")
+MOVES[20] = Move(20, "Metronome", NORMAL, STAT, 0, 0, 10, effect_name="EFFECT_METRONOME")
+
+
+class BoostCalc(FakeCalc):
+    """FakeCalc whose damage grows 50% per attacker Attack stage (a stand-in for the stage multiplier)."""
+    def calc(self, a, d, m, field=None):
+        r = dict(super().calc(a, d, m, field))
+        k = 1 + 0.5 * a["boosts"].get("atk", 0)
+        return {**r, "minPct": r["minPct"] * k, "maxPct": r["maxPct"] * k}
+
+
+def test_foe_setup_row_shows_the_next_turn():
+    calc = BoostCalc()
+    out = battle_preview(state(bmon(1, moves=(1,), spe=50), bmon(3, moves=(19, 17), spe=40, ability="")), T, calc,
+                         rules=R9)
+    dd = next(r for r in out["theirs"] if r["move"] == "Dragon Dance")
+    assert dd["works"] is True
+    iu = dd["if_used"]
+    assert iu["boosts"] == {"atk": 1, "spe": 1}
+    assert iu["best"]["move"] == "Double-Edge" and iu["best"]["maxPct"] == 360.0   # 240 x 1.5 at +1
+    assert iu["best"]["critMaxPct"] > iu["best"]["maxPct"]
+    assert iu["speed"] == "foe first"                       # 40 x 1.5 = 60 > 50
+    assert any(a["boosts"]["atk"] == 1 for a, *_ in calc.calls)
+    assert "after Dragon Dance, the foe's Double-Edge can KO Torchic" in out["warnings"]
+    assert "if_used" not in next(r for r in out["theirs"] if r["move"] == "Double-Edge")
+
+
+def test_foe_setup_if_used_is_scaled_like_the_row_for_an_unmodelled_ability():
+    out = battle_preview(state(bmon(1, hp=40), bmon(3, moves=(19, 1), ability="Water Power")), T, BoostCalc(),
+                         rules=R9)
+    best = next(r for r in out["theirs"] if r["move"] == "Dragon Dance")["if_used"]["best"]
+    assert best["could_be_up_to"] == 180.0                  # 80 x 1.5 at +1, then the 1.5 bound
+
+
+def test_foe_setup_calc_error_keeps_the_row():
+    class Boom(FakeCalc):
+        def calc(self, a, d, m, field=None):
+            if a["boosts"].get("atk"):
+                raise CalcError("boom")
+            return super().calc(a, d, m, field)
+    out = battle_preview(state(bmon(1), bmon(3, moves=(19, 1), ability="")), T, Boom(), rules=R9)
+    dd = next(r for r in out["theirs"] if r["move"] == "Dragon Dance")
+    assert "boom" in dd["if_used"]["error"] and "best" not in dd["if_used"]
+    assert [r["move"] for r in out["theirs"]] == ["Dragon Dance", "Tackle"]
+
+
+def test_foe_setup_if_used_names_unknown_damage_moves():
+    out = battle_preview(state(bmon(1), bmon(3, moves=(19, 20, 1), ability="")), T, BoostCalc(), rules=R9)
+    iu = next(r for r in out["theirs"] if r["move"] == "Dragon Dance")["if_used"]
+    assert iu["unknown"] == ["Metronome"] and iu["best"]["move"] == "Tackle"
