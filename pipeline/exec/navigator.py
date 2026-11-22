@@ -132,7 +132,8 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
     that does not mismatch (a 0/15 bridge) keeps him surfing. A water current pushes him its way (one-way).
     `sight`: tiles an unbeaten trainer sees; the path avoids them, or crosses as few as it can (SIGHT_COST).
     `walls`: tiles that start a double battle (double_walls); avoided before any sight tile (WALL_COST).
-    A warp event that is not the goal costs WALL_COST too, and an arrow warp is never left its way."""
+    A warp event that is not the goal costs WALL_COST too, and an arrow warp is never left its way.
+    An off-map tile (a connected map's strip) is entered only as the goal."""
     if start == goal:
         return []
     npcs = {(o.x, o.y) for o in objects if not o.is_follower}
@@ -216,6 +217,8 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
                 if avoid_grass and B.is_tall_grass(tmb):
                     cost += GRASS_COST
                 nxt = (nx, ny, ent[0], ent[1], d)
+            if not world.on_map(*nxt[:2]) and nxt[:2] != goal:
+                continue            # the next map's border strip is a map change: only as the last step
             if nxt[:2] in warp_tiles and nxt[:2] != goal:
                 cost += WALL_COST   # a warp event fires whatever its behaviour (D-040): last resort
             succ.append((bname, cost, nxt, d))
