@@ -101,7 +101,8 @@ class Game:
             self.ew[SMENU - EW + 2:SMENU - EW + 6] = bytes((self.cur, 0, n - 1, win))
         struct.pack_into("<I", self.ew, PINT - EW, self.heap)
         act = self.heap + ACTIONS_OFF - EW
-        self.ew[act:act + 6] = bytes(self.sub_ids + [0] * (6 - len(self.sub_ids)))
+        sub = self.sub_ids + [0] * (6 - len(self.sub_ids))
+        self.ew[act:act + len(sub)] = bytes(sub)
         self.ew[PARTY_N - EW] = len(self.party)
         if self.sw_from is not None:            # SWITCH: slotId keeps the source, slotId2 follows the cursor
             self.ew[PARTY_CUR - EW], self.ew[PARTY_CUR - EW + 1] = self.sw_from, self.pcur
@@ -347,6 +348,40 @@ def test_unrecognised_submenu_reports_what_was_read_and_presses_nothing_on_it():
     assert r["menu"]["screen"] == "party_menu"
     assert r["menu"]["entries"] == ["SUMMARY", "SWITCH", "FOLLOWER", "ITEM", "CANCEL", "TAKE"]
     assert "read party_menu" in r["hint"] and "TAKE" in r["hint"]
+
+
+def field_move_rom(broken=None) -> RomImage:
+    """A 33-entry submenu table (ids 0..32) followed by other data, as in the ROM at 0x0869ECF0 (audit r2 #1)."""
+    rom, pos = bytearray(0x4000), STRINGS
+    for i in range(33):
+        raw = encode_text(SUB_TEXTS[-1] if i == 7 else f"E{i}")
+        struct.pack_into("<II", rom, SUB_TBL + 8 * i, ROM_BASE + pos, ROM_BASE + 0x100 + 2 * i + 1)
+        rom[pos:pos + len(raw)] = raw
+        pos += len(raw) + 1
+    struct.pack_into("<II", rom, SUB_TBL + 8 * 33, 0x70100, 0x7000F)
+    if broken is not None:                  # a ROM-shaped text pointer past the end of the file
+        struct.pack_into("<I", rom, SUB_TBL + 8 * broken, ROM_BASE + 0x100000)
+    return RomImage.from_bytes(bytes(rom))
+
+
+def test_field_move_entry_past_the_table_keeps_the_submenu_recognised():
+    """Live ids [0,35,1,2,8,32,7]: 35 is MENU_FIELD_MOVES (33) + a field move, drawn from the move name, not the table."""
+    g = Game(held=(0, 0, 0))
+    for key in ("Start", "Up", "Up", "Up", "A", "A"):
+        g.press([NS(keys=(key,))])
+    g.sub_ids = [0, 35, 1, 2, 8, 32, 7]
+    g.sync()
+    d = MenuDriver(g, make_profile(), field_move_rom())
+    assert d.table_len(ROM_BASE + SUB_TBL) == 33
+    texts = d.entries("party_submenu")
+    assert len(texts) == 7 and texts[1] == "<field move>" and texts[-1] == "CANCEL"
+    assert d.screen() == "party_submenu"
+    d2 = MenuDriver(g, make_profile(), field_move_rom(broken=5))
+    g.sub_ids = [0, 5, 1, 2, 8, 32, 7]
+    g.sync()
+    with pytest.raises(MenuError) as e:
+        d2.entries("party_submenu")
+    assert e.value.reason == "menu_desync"
 
 
 def test_party_submenu_read_through_the_heap_pointer_in_a_center():
