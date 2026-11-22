@@ -642,13 +642,28 @@ class Recorder:
             self._write_state(st, None, eid)
             out = {"status": "done", "event_id": eid}
             if rom:
-                from pipeline.run import ask
-
-                ev = next(e for e in reversed(self.log.tail(50)) if e["id"] == eid)
-                out["wiki"] = ask.append_wiki_line(self, ev, ask._one_line(text), f"{self.run.run_id}/{eid} [{topic}]")
+                out |= self._wiki_note(eid, text, topic)
             return out
         except Exception as e:  # noqa: BLE001
             return {"status": "failed", "reason": "record_error", "hint": f"{type(e).__name__}: {e}"}
+
+    def _wiki_note(self, eid, text, topic) -> dict:
+        """The wiki half of narrate(rom=True): the note is already in the log, so a failure here is only `wiki_error`."""
+        from pipeline.dev import TEST_STORY
+        from pipeline.run import ask
+        from pipeline.run.context import load_run_json
+
+        try:
+            test = load_run_json(self.run.dir).get("story") == TEST_STORY
+        except Exception:  # noqa: BLE001 - no readable run.json: not a test run
+            test = False
+        try:
+            ev = next(e for e in reversed(self.log.tail(50)) if e["id"] == eid)
+            key = f"{self.run.run_id}/{eid} [{topic}]" + (f" {ask.TEST_TAG}" if test else "")
+            out = {"wiki": ask.append_wiki_line(self, ev, ask._one_line(text), key)}
+            return out | {"wiki_tagged": "test run"} if test else out
+        except Exception as e:  # noqa: BLE001
+            return {"wiki_error": f"{type(e).__name__}: {e}"}
 
     # -- derivation -----------------------------------------------------------------------------
     def _decision(self, tool, args, before, ids) -> None:

@@ -99,7 +99,7 @@ def test_rom_note_goes_to_the_area_page_once(tmp_path, monkeypatch):
     body = page.read_text()
     assert a["wiki"] == b["wiki"] == "wiki/wiki/areas/route-119.md" and body.startswith("# Route 119\n")
     assert f" run-001/{a['event_id']} [winona-plan]: Winona: stop Dragon Dance first\n" in body
-    assert body.count("[winona-plan]") == 1
+    assert body.count("[winona-plan]") == 1 and "wiki_tagged" not in a and "(test run)" not in body
 
 
 def test_rom_note_in_a_building_goes_to_the_town_page(tmp_path, monkeypatch):
@@ -130,3 +130,33 @@ def test_bad_notes_write_nothing(tmp_path, monkeypatch, kw, reason):
 def test_note_of_400_chars_is_kept(tmp_path, monkeypatch):
     rec, d = _note_rec(tmp_path, monkeypatch, (0, 34))
     assert rec.narrate("x" * 400, kind="note", topic="t")["status"] == "done"
+
+
+def test_wiki_failure_keeps_the_logged_note_done(tmp_path, monkeypatch):
+    rec, d = _note_rec(tmp_path, monkeypatch, (0, 34))
+
+    def boom(*a, **k):
+        raise OSError("disk full")
+    monkeypatch.setattr(ask, "append_wiki_line", boom)
+    out = rec.narrate("a note", kind="note", topic="t", rom=True)
+    assert out["status"] == "done" and out["event_id"] == events(d)[-1]["id"] and "wiki" not in out
+    assert "disk full" in out["wiki_error"] and len(events(d)) == 1
+
+
+def test_test_run_wiki_note_is_tagged(tmp_path, monkeypatch):
+    import json
+
+    from pipeline.dev import TEST_STORY
+    rec, d = _note_rec(tmp_path, monkeypatch, (0, 34))
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "run.json").write_text(json.dumps({"story": TEST_STORY, "status": "active"}))
+    out = rec.narrate("a note", kind="note", topic="t", rom=True)
+    body = (tmp_path / "roms" / "rom" / out["wiki"]).read_text()
+    assert out["wiki_tagged"] == "test run" and f" run-001/{out['event_id']} [t] (test run): a note\n" in body
+
+
+def test_wiki_dedupe_matches_the_whole_text_after_the_key(tmp_path, monkeypatch):
+    rec, d = _note_rec(tmp_path, monkeypatch, (0, 34))
+    rec.narrate("x [t]: y", kind="note", topic="u", rom=True)
+    out = rec.narrate("y", kind="note", topic="t", rom=True)
+    assert f" run-001/{out['event_id']} [t]: y\n" in (tmp_path / "roms" / "rom" / out["wiki"]).read_text()
