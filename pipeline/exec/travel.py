@@ -433,7 +433,7 @@ class TravelMixin:
         def reached(st) -> bool:
             return f"{st.map_group}.{st.map_num}" in tgt["maps"]
 
-        starts: set[tuple[str, tuple[int, int]]] = set()     # (node, tile) at each leg start
+        starts: dict[tuple[str, tuple[int, int]], int] = {}  # (node, tile) at each leg start -> legs before it
         for _ in range(max_legs + 1):
             here = self._locate(s, world)
             if here is None:
@@ -468,10 +468,10 @@ class TravelMixin:
                     break
                 edge = e
             if (here, (s.x, s.y)) in starts:
-                return res("failed", "loop", loop=legs[-2:],
+                return res("failed", "loop", loop=legs[starts[here, (s.x, s.y)]:],
                            hint=f"back on ({s.x},{s.y}) of map {s.map_group}.{s.map_num} where an earlier leg began: "
                                 "the last legs went round in a loop (see `loop`); walk_to another way or ask_user")
-            starts.add((here, (s.x, s.y)))
+            starts[here, (s.x, s.y)] = len(legs)
             if len(legs) >= max_legs:
                 return res("interrupted", "leg_budget", hint="call travel_to again to continue")
             leg = dict(_label(edge) | {"leg": len(legs) + 1})
@@ -487,6 +487,8 @@ class TravelMixin:
                                    two_trainers=True)
                     if r.get("repeated_stop"):  # a scripted stop: calling again would stop here again
                         return res(r["status"], r["reason"], self._state(), r.get("hint"), repeated_stop=True)
+                    if r["reason"] == "wrong_warp":   # calling again can replan through the same misfiring warp
+                        return res(r["status"], r["reason"], self._state(), r.get("hint"), from_tile=r["from_tile"])
                     return res(r["status"], r["reason"], self._state(), r.get("hint"),
                                resume="call travel_to again with the same target"
                                       + (" and fight_trainers=True" if r["reason"] == "trainer_ahead" else "")
