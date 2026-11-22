@@ -272,3 +272,13 @@ def test_engine_with_badges_past_the_read_gives_unknown_cap(env):  # noqa: F811
     r = eng.after("walk_to", {}, {}, est(), after, [], s)
     assert eng._badges(after) is None and eng.cap(eng._badges(after)) is None
     assert not s.of("badge") and r.get("cap") is None
+
+
+def test_an_unread_facing_is_none_not_down():
+    """No player object (or an unknown facing value): facing None, so interact turns first instead of trusting "down"."""
+    from pipeline.state.reader import decode_objects
+    assert decode_objects(_objs(_obj(local=2)))[2] is None                         # no player object
+    assert decode_objects(_objs(_obj(flags=1 | 1 << 16, facing=9)))[2] is None     # a value that is no direction
+    p = make_profile()
+    p.symbols.pop("gObjectEvents", None)
+    assert read_state(Fake(), p).facing is None

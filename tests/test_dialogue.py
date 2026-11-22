@@ -465,3 +465,12 @@ def test_step_dialogue_without_pc_text_presses_a_once_then_only_b():
     assert keys[0] == "A" and keys.count("A") == 1 and set(keys[1:]) == {"B"}
     assert "booted up the PC" in out.pending["dialogue"]
     assert "sMenu" not in out.symbols
+
+
+def test_interact_with_an_unread_facing_turns_first():
+    sim = Sim([])
+    sim.read = lambda c, p: GameState(
+        frame=0, mode="dialogue" if 1 <= sim.presses.count("A") < 2 else "overworld",
+        map_group=0, map_num=0, x=0, y=0, facing=None, text="Hi")
+    r = ex(sim).interact("down")
+    assert sim.presses == ["Down", "A", "A"] and r["status"] == "done"

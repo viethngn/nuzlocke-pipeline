@@ -38,10 +38,10 @@ class Obj:
     is_follower: bool
 
 
-def decode_objects(raw: bytes) -> tuple[list[Obj], int, str]:
-    """Return (active non-player objects in map coords, player elevation, player facing)."""
+def decode_objects(raw: bytes) -> tuple[list[Obj], int, str | None]:
+    """Return (active non-player objects in map coords, player elevation, player facing; None when not read)."""
     objs: list[Obj] = []
-    elevation, facing = 0, "down"
+    elevation, facing = 0, None
     for i in range(min(OBJ_COUNT, len(raw) // OBJ_SIZE)):
         o = raw[i * OBJ_SIZE : (i + 1) * OBJ_SIZE]
         flags = struct.unpack_from("<I", o, 0)[0]
@@ -50,7 +50,7 @@ def decode_objects(raw: bytes) -> tuple[list[Obj], int, str]:
         elev = o[0x0B] & 0x0F
         if flags & (1 << 16):
             elevation = elev
-            facing = FACING_NAMES.get(struct.unpack_from("<H", o, 0x18)[0] & 0x0F, "down")
+            facing = FACING_NAMES.get(struct.unpack_from("<H", o, 0x18)[0] & 0x0F)
             continue
         gfx = struct.unpack_from("<H", o, 0x04)[0]
         cx, cy = struct.unpack_from("<hh", o, 0x10)
@@ -72,7 +72,7 @@ class GameState:
     enemy_party: list | None = None
     player_name: str = ""
     elevation: int = 0
-    facing: str = "down"
+    facing: str | None = None      # None when not read: a caller turns first rather than trust it
     objects: list = field(default_factory=list)
     text: str = ""
     prompt_open: bool = False
@@ -281,7 +281,7 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     if money_idx >= 0:
         money = struct.unpack("<I", res2[money_idx])[0] ^ struct.unpack("<I", res2[key_idx])[0]
 
-    objects, elevation, facing = decode_objects(obj_raw) if obj_raw else ([], 0, "down")
+    objects, elevation, facing = decode_objects(obj_raw) if obj_raw else ([], 0, None)
 
     return GameState(
         elevation=elevation, facing=facing, objects=objects,

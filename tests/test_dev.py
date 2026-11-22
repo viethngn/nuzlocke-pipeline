@@ -547,7 +547,7 @@ def test_add_party_mon_copies_a_member_into_the_next_slot(layout):
 
 def test_add_party_mon_takes_a_given_personality_but_never_one_in_the_party():
     c, p = one_member_client(), party_profile()
-    assert dev.add_party_mon(c, p, PartyTables(), 0, personality=0x1234_5678)["personality"] == 0x1234_5678
+    assert dev.add_party_mon(c, p, PartyTables(), 0, personality=0x1234_5683)["personality"] == 0x1234_5683   # nature 7
     c = one_member_client()
     with pytest.raises(dev.DevError, match="personality"):
         dev.add_party_mon(c, p, PartyTables(), 0, personality=0x0BADF00D)
@@ -580,3 +580,21 @@ def test_add_party_mon_through_nuz_dev_only_on_a_test_run(session, monkeypatch):
     assert code == 0 and c.read(COUNT, 1) == bytes([2])
     ev = json.loads((d / "events.jsonl").read_text().splitlines()[-1])
     assert ev["type"] == "cheat" and ev["data"]["what"] == "add-party-mon" and ev["data"]["slot"] == 1
+
+
+def test_add_party_mon_refuses_another_nature_and_a_source_holding_mail():
+    c, p = one_member_client(), party_profile()                     # the source 0x0BADF00D: nature 7
+    with pytest.raises(dev.DevError, match="nature"):
+        dev.add_party_mon(c, p, PartyTables(), 0, personality=0x1234_5678)   # nature 21
+    assert c.writes == []
+
+    class MailTables(PartyTables):
+        ITEMS = {**PartyTables.ITEMS, 121: "Orange Mail"}
+    c = battle_client(False)
+    c.put(PARTY, build_party_mon(layout="expansion", personality=0x0BADF00D, nickname="RALTS", species=280, exp=125, level=5, hp=12,
+                                 max_hp=20, moves=(33, 1, 0, 0), pp=(35, 35, 0, 0), held_item=121))
+    c.put(COUNT, bytes([1]))
+    c.writes = []
+    with pytest.raises(dev.DevError, match="Mail"):
+        dev.add_party_mon(c, p, MailTables(), 0)
+    assert c.writes == []
