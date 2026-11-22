@@ -166,3 +166,15 @@ def test_unaffected_and_protect_lines():
                    ("HOTWINGS used TACKLE!", snap()), ("Wild WURMPLE protected itself!", snap())])
     assert hits[0]["effectiveness"] == "immune" and hits[0]["damage"] == 0
     assert hits[1]["missed"] is True and hits[1]["damage"] == 0 and "protected itself" in hits[1]["text"]
+
+
+def test_berry_restored_health_closes_the_hit_before_the_heal():
+    """Audit r4 #2: the ROM's berry line was not a residual, so the heal was taken off the hit (50 -> 32 said 18)."""
+    def s(hp):
+        return {"you": mon("Swellow", 40, 1, max_hp=60), "foe": mon("Makuhita", hp, 2, max_hp=60)}
+    _, hits = run([("Swellow used Peck!", s(50)), ("Foe Makuhita's Sitrus Berry restored health!", s(20)),
+                   ("What will Swellow do?", s(32))], settled=s(32))
+    peck, berry = hits
+    assert (peck["move"], peck["damage"], peck["hp_after"]) == ("Peck", 30, 20)
+    assert (berry["source"], berry["target"], berry["damage"], berry["hp_before"], berry["hp_after"]) == (
+        "item", "Foe Makuhita", -12, 20, 32)
