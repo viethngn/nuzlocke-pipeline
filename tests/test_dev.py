@@ -320,3 +320,223 @@ def test_set_battle_move_cli_parses():
     from pipeline import cli
     ns = cli.build_parser().parse_args(["dev", "set-battle-move", "rom1", "right", "1", "Surf"])
     assert (ns.dev_cmd, ns.pos, ns.slot, ns.move) == ("set-battle-move", "right", 1, "Surf")
+
+
+# --- set-party-mon: encrypted substructs, checksum and stats rewritten; decoded back by the state reader ---
+from tests.helpers.mon_builder import build_party_mon  # noqa: E402
+
+SPECIES = {"280": {"growth_rate": "slow", "base": {"hp": 28, "atk": 25, "def": 25, "spe": 40, "spa": 45, "spd": 35}}}
+
+
+class PartyTables(Tables):
+    ITEMS = {0: "", 13: "Potion", 200: "Leftovers"}
+
+    def item_id(self, name):
+        return next((i for i, n in self.ITEMS.items() if n and n.lower() == name.lower()), None)
+
+    def item(self, i):
+        from types import SimpleNamespace
+        return SimpleNamespace(id=i, name=self.ITEMS.get(i, ""))
+
+
+def party_client(layout="expansion", in_battle=False):
+    c = battle_client(in_battle)
+    c.put(PARTY, build_party_mon(layout=layout, personality=0x0BADF00D, nickname="LONGNAMEXYZW", species=280,
+                                 exp=125, level=5, hp=12, max_hp=20, moves=(33, 1, 0, 0), pp=(35, 35, 0, 0)))
+    c.writes = []
+    return c
+
+
+def party_profile(layout="expansion"):
+    p = battle_profile()
+    p.layout = layout
+    return p
+
+
+@pytest.mark.parametrize("layout", ["expansion", "vanilla"])
+def test_set_party_mon_rewrites_level_stats_and_checksum_the_reader_accepts(layout):
+    from pipeline.state.pokemon import decode_party_mon
+    from pipeline.state.storage import calc_stats, exp_for_level
+    c, p = party_client(layout), party_profile(layout)
+    old = decode_party_mon(c.read(PARTY, 100), layout)
+    r = dev.set_party_mon(c, p, PartyTables(), 0, level=20, moves=["Earthquake", "surf"], held_item="Leftovers",
+                          status="par", species=SPECIES)
+    m = decode_party_mon(c.read(PARTY, 100), layout)
+    want = calc_stats(SPECIES["280"]["base"], old.ivs, old.evs, 20, old.nature)
+    assert (m.level, m.exp, m.max_hp, m.hp) == (20, exp_for_level(20, "slow"), want["hp"], want["hp"] - 8)
+    assert m.stats == {k: want[k] for k in ("atk", "def", "spe", "spa", "spd")}
+    assert (m.moves, m.pp, m.held_item, m.status) == ([89, 57, 0, 0], [10, 15, 0, 0], 200, 1 << 6)
+    assert (m.nickname, m.ivs, m.personality) == (old.nickname, old.ivs, old.personality)   # the rest is untouched
+    assert r["before"]["level"] == 5 and r["after"] == {"level": 20, "exp": m.exp, "hp": m.hp, "max_hp": m.max_hp,
+                                                        "status": "par", "moves": ["Earthquake", "Surf"],
+                                                        "held_item": "Leftovers"}
+    assert all(PARTY <= a < PARTY + 100 for a, _ in c.writes)
+
+
+def test_set_party_mon_exp_to_next_and_hp():
+    from pipeline.state.pokemon import decode_party_mon
+    from pipeline.state.storage import exp_for_level
+    c, p = party_client(), party_profile()
+    dev.set_party_mon(c, p, PartyTables(), 0, exp_to_next=3, hp=1, species=SPECIES)
+    m = decode_party_mon(c.read(PARTY, 100), "expansion")
+    assert m.level == 5 and m.exp == exp_for_level(6, "slow") - 3 and m.hp == 1
+
+
+def test_set_party_mon_refuses_with_nothing_written():
+    t = PartyTables()
+    for c, kw, msg in ((party_client(in_battle=True), {"hp": 1}, "outside a battle"),
+                       (party_client(), {"slot": 3, "hp": 1}, "party slot"),
+                       (party_client(), {"level": 10, "exp": 5}, "not a level 10 amount"),
+                       (party_client(), {"level": 10}, "growth_rate"),        # no species record
+                       (party_client(), {"hp": 99}, "hp is 0..20"),
+                       (party_client(), {"status": "sleepy"}, "status"),
+                       (party_client(), {"moves": ["Earthqake"]}, "unknown move")):
+        kw = {"slot": 0, **kw}
+        with pytest.raises(dev.DevError, match=msg):
+            dev.set_party_mon(c, party_profile(), t, kw.pop("slot"), **kw,
+                              species=SPECIES if "growth_rate" not in msg else {})
+        assert c.writes == []
+
+
+# --- set-flag / set-badges: SaveBlock1 flags bits ---
+FLAGS_OFF = 0x1270
+
+
+def flags_profile():
+    p = profile()
+    p.symbols["sb1.flags"] = Symbol(FLAGS_OFF, 300, ["t"])
+    p.mechanics = {"badge_flags": [2151, 2152, 2153]}
+    return p
+
+
+def test_set_flag_sets_and_clears_one_bit():
+    c, p = Client(), flags_profile()
+    c.put(SB1 + FLAGS_OFF + 125, bytes([0b1000_0001]))
+    assert dev.set_flag(c, p, 1001, True) == {"flag": 1001, "before": False, "after": True}
+    assert c.read(SB1 + FLAGS_OFF + 125, 1) == bytes([0b1000_0011])
+    assert dev.set_flag(c, p, 1000, False)["after"] is False and c.read(SB1 + FLAGS_OFF + 125, 1) == bytes([0b1000_0010])
+    with pytest.raises(dev.DevError, match="outside"):
+        dev.set_flag(c, p, 2400, True)
+
+
+def test_set_badges_owns_the_first_n_only():
+    c, p = Client(), flags_profile()
+    c.put(SB1 + FLAGS_OFF + 2153 // 8, bytes([1 << 2153 % 8]))      # badge 3 owned, 1 and 2 not
+    assert dev.set_badges(c, p, 2) == {"before": [3], "after": [1, 2]}
+    with pytest.raises(dev.DevError, match="0..3"):
+        dev.set_badges(c, p, 4)
+    del p.mechanics["badge_flags"]
+    with pytest.raises(dev.DevError, match="badge flags"):
+        dev.set_badges(c, p, 1)
+
+
+# --- warp: SaveBlock1 location/pos, then gMain callback1/2 = NULL/CB2_LoadMap; the game loads the map ---
+LOC_OFF, POS_OFF, LOAD_MAP, LOCK = 0x4, 0x0, 0x08086001, 0x03000F00
+
+
+class WarpClient(Client):
+    """advance() plays the game: a CB2_LoadMap frame moves SaveBlock1 (as a map load does) and returns to overworld."""
+
+    def __init__(self, loads=True):
+        super().__init__()
+        self.loads = loads
+        self.put(GMAIN, struct.pack("<II", 0x08085555, OW_CB))
+        self.put(SB1 + POS_OFF, struct.pack("<hh", 7, 8))
+        self.put(SB1 + LOC_OFF, struct.pack("<bbbxhh", 0, 9, 1, -1, -1))
+        self.writes = []
+
+    def advance(self, n):
+        if self.loads and struct.unpack("<I", self.read(GMAIN + 4, 4))[0] == LOAD_MAP:
+            moved = SB1 + 0x40
+            self.put(moved, self.read(SB1, 12))
+            self.put(PTR1, struct.pack("<I", moved))
+            self.put(GMAIN, struct.pack("<II", 0x08085555, OW_CB))
+
+
+def warp_profile():
+    p = battle_profile()
+    p.symbols.update({"sb1.location": Symbol(LOC_OFF, 8, ["t"]), "sb1.pos": Symbol(POS_OFF, 4, ["t"]),
+                      "sLockFieldControls": Symbol(LOCK, 1, ["t"])})
+    p.mode_signatures["load_map"] = LOAD_MAP
+    p.rom_tables = {"map_groups": {"groups": [57, 5]}}
+    return p
+
+
+def test_warp_writes_location_pos_then_starts_the_games_map_load():
+    c, p = WarpClient(), warp_profile()
+    r = dev.warp(c, p, 1, 3, 10, 12, (20, 20))
+    assert r == {"before": {"map": [0, 9], "pos": [7, 8]}, "after": {"map": [1, 3], "pos": [10, 12]}}
+    assert c.writes[0] == (SB1 + LOC_OFF, struct.pack("<bbbxhh", 1, 3, -1, 10, 12))
+    assert c.writes[1] == (SB1 + POS_OFF, struct.pack("<hh", 10, 12))
+    assert c.writes[2] == (GMAIN, struct.pack("<II", 0, LOAD_MAP)) and len(c.writes) == 3
+
+
+def test_warp_refuses_with_nothing_written():
+    def locked():
+        c = WarpClient()
+        c.put(LOCK, b"\x01")
+        c.writes = []
+        return c
+
+    def in_battle():
+        c = WarpClient()
+        c.put(GMAIN + 4, struct.pack("<I", BATTLE_CB))
+        c.writes = []
+        return c
+    for c, p, args, msg in ((WarpClient(), warp_profile(), (2, 0, 1, 1, None), "no map 2.0"),
+                            (WarpClient(), warp_profile(), (1, 5, 1, 1, None), "no map 1.5"),
+                            (WarpClient(), warp_profile(), (1, 3, 20, 1, (20, 20)), "off map"),
+                            (locked(), warp_profile(), (1, 3, 1, 1, None), "locked"),
+                            (in_battle(), warp_profile(), (1, 3, 1, 1, None), "not on the overworld")):
+        with pytest.raises(dev.DevError, match=msg):
+            dev.warp(c, p, *args)
+        assert c.writes == []
+    p = warp_profile()
+    del p.mode_signatures["load_map"]
+    with pytest.raises(dev.DevError, match="load_map"):
+        dev.warp(WarpClient(), p, 1, 3, 1, 1)
+
+
+def test_warp_that_never_loads_is_an_error_with_the_writes_on_record():
+    c, p = WarpClient(loads=False), warp_profile()
+    with pytest.raises(dev.DevError, match="did not return") as e:
+        dev.warp(c, p, 1, 3, 1, 1)
+    assert e.value.data["before"]["map"] == [0, 9]
+
+
+# --- the new subcommands through `nuz dev`: refused on a real run, one cheat event on a test run ---
+NEW_CMDS = (
+    ("set-party-mon", ["0", "--hp", "3"], lambda: party_client(), party_profile),
+    ("set-flag", ["0x3E9", "on"], Client, flags_profile),
+    ("set-badges", ["2"], Client, flags_profile),
+    ("warp", ["1", "3", "10", "12"], WarpClient, warp_profile),
+)
+
+
+def _cmd(monkeypatch, name, argv, make_client, make_profile):
+    from pipeline import cli
+    from pipeline.emu import client as emu
+    c = make_client()
+    monkeypatch.setattr(emu, "EmuClient", lambda: c)
+    monkeypatch.setattr("pipeline.rom.profile.load_profile", lambda r: make_profile())
+    monkeypatch.setattr(dev, "load_tables", lambda rom_id, prof: PartyTables())
+    monkeypatch.setattr(dev, "load_species", lambda rom_id: SPECIES)
+    monkeypatch.setattr(dev, "map_size", lambda rom_id, prof, g, n: (20, 20))
+    return c, cli.cmd_dev(cli.build_parser().parse_args(["dev", name, "rom1", *argv]))
+
+
+@pytest.mark.parametrize("name,argv,make_client,make_profile", NEW_CMDS)
+def test_new_cheats_log_one_event_on_a_test_run(session, monkeypatch, name, argv, make_client, make_profile):
+    d = session("pipeline-tests", "active")
+    c, code = _cmd(monkeypatch, name, argv, make_client, make_profile)
+    assert code == 0 and c.writes
+    cheats = [json.loads(x) for x in (d / "events.jsonl").read_text().splitlines()]
+    assert [e["data"]["what"] for e in cheats if e["type"] == "cheat"] == [name]
+    assert "before" in cheats[-1]["data"] and "after" in cheats[-1]["data"]
+
+
+@pytest.mark.parametrize("name,argv,make_client,make_profile", NEW_CMDS)
+def test_new_cheats_refuse_on_a_real_run(session, monkeypatch, name, argv, make_client, make_profile):
+    d = session("main-story", "active")
+    c, code = _cmd(monkeypatch, name, argv, make_client, make_profile)
+    assert code == 1 and c.writes == [] and not (d / "events.jsonl").exists()

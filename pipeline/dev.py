@@ -1,4 +1,5 @@
-"""Development cheats for TEST runs only (`nuz dev ...`): give an item, set money, heal the party, set a battle move.
+"""Development cheats for TEST runs only (`nuz dev ...`): give an item, set money, heal the party, set a battle move,
+rewrite a party member, set flags or badges, warp.
 
 CLI only, never an MCP tool, and never in a real run: every command refuses unless the active run (the one in
 .nuz/session.json) has story ``pipeline-tests`` and status ``active`` in its run.json. Values are written through
@@ -183,3 +184,257 @@ def load_tables(rom_id: str, profile):
 
 def load_items(rom_id: str) -> dict:
     return json.loads((paths.rom_dir(rom_id) / "extracted" / "items.json").read_text())
+
+
+def _named(kind: str, name: str, id_of, get):
+    """(id, record) of a move or item given by name or id, or DevError with close names."""
+    from pipeline.rom.tables import TablesError
+    i = int(name) if name.strip().isdigit() else id_of(name.strip())
+    try:
+        rec = get(i) if i else None
+    except TablesError:
+        rec = None
+    if rec is None or not rec.name:
+        raise DevError(f"unknown {kind} {name!r}")
+    return i, rec
+
+
+def _in_battle(client, profile) -> bool:
+    s, sig = profile.symbols, profile.mode_signatures.get("battle")
+    return sig is not None and "gMain" in s and struct.unpack("<I", client.read(s["gMain"].addr + 4, 4))[0] == sig
+
+
+def _mon_view(mon, tables) -> dict:
+    from pipeline.battle.state import decode_status
+    return {"level": mon.level, "exp": mon.exp, "hp": mon.hp, "max_hp": mon.max_hp,
+            "status": decode_status(mon.status)["name"],
+            "moves": [tables.move(m).name for m in mon.moves if m],
+            "held_item": tables.item(mon.held_item).name if mon.held_item else None}
+
+
+def _status1() -> dict:
+    from pipeline.battle import state as b
+    # a sleep counter of 3 turns: the game wakes the Pokémon when it counts down
+    return {"none": 0, "slp": 3, "psn": b.STATUS1_PSN, "brn": b.STATUS1_BRN, "frz": b.STATUS1_FRZ,
+            "par": b.STATUS1_PAR, "tox": b.STATUS1_TOX, "frb": b.STATUS1_FRB}
+
+
+def set_party_mon(client, profile, tables, slot: int, *, level: int | None = None, exp: int | None = None,
+                  exp_to_next: int | None = None, hp: int | None = None, status: str | None = None,
+                  moves: list[str] | None = None, held_item: str | None = None, species: dict | None = None) -> dict:
+    """Rewrite party member ``slot`` (0-based) outside a battle: level/exp (the other follows; stats are recomputed from
+    ``species``, extracted/species.json), HP, status, moves (full PP with the member's PP Ups) and held item. The
+    encrypted substructs are re-encrypted and the checksum rewritten, then the member is decoded back to verify."""
+    from pipeline.state.pokemon import PARTY_MON_SIZE, SUBSTRUCT_ORDER, Mon, decode_party_mon
+    from pipeline.state.storage import calc_stats, exp_for_level, level_from_exp
+    s = profile.symbols
+    if "gPlayerParty" not in s or "gPlayerPartyCount" not in s:
+        raise DevError("the party is not discovered (nuz discover)")
+    n = min(client.read(s["gPlayerPartyCount"].addr, 1)[0], 6)
+    if not 0 <= slot < n:
+        raise DevError(f"party slot is 0..{n - 1}")
+    if _in_battle(client, profile):
+        raise DevError("outside a battle only: the battle copy would overwrite the party at the battle's end")
+    st = _status1()
+    if status is not None and status not in st:
+        raise DevError(f"status is one of {', '.join(st)}")
+    if level is not None and not 1 <= level <= 100:
+        raise DevError("level is 1..100")
+    if moves is not None and not 1 <= len(moves) <= 4:
+        raise DevError("give 1..4 moves")
+    exp_mask, item_mask, move_mask, pp_mask = ((0x1FFFFF, 0x3FF, 0x7FF, 0x7F) if profile.layout == "expansion"
+                                               else (0xFFFFFFFF, 0xFFFF, 0xFFFF, 0xFF))
+    new_moves = [_named("move", m, tables.move_id, tables.move)[1] for m in moves] if moves else None
+    item_id = None
+    if held_item is not None:
+        item_id = 0 if held_item.strip().lower() == "none" else _named("item", held_item, tables.item_id, tables.item)[0]
+    if item_id is not None and item_id > item_mask or new_moves and max(m.id for m in new_moves) > move_mask:
+        raise DevError("that id does not fit the party data")
+    a = s["gPlayerParty"].addr + slot * PARTY_STRIDE
+    raw = bytearray(client.read(a, PARTY_MON_SIZE))
+    mon = decode_party_mon(bytes(raw), profile.layout)
+    if not isinstance(mon, Mon):
+        raise DevError(f"party slot {slot} is empty or fails its checksum")
+    lv, ex, stats = mon.level, mon.exp, None
+    if level is not None or exp is not None or exp_to_next is not None:
+        rec = (species or {}).get(str(mon.species)) or {}
+        if "growth_rate" not in rec or "base" not in rec:
+            raise DevError(f"species {mon.species} has no growth_rate/base in extracted/species.json (nuz extract)")
+        rate = rec["growth_rate"]
+        lv = level if level is not None else level_from_exp(exp, rate) if exp is not None else mon.level
+        ex = exp if exp is not None else exp_for_level(lv, rate) if level is not None else mon.exp
+        if exp_to_next is not None:
+            if lv >= 100:
+                raise DevError("level 100 has no next level")
+            ex = exp_for_level(lv + 1, rate) - exp_to_next
+        lo, hi = exp_for_level(lv, rate), exp_for_level(lv + 1, rate) if lv < 100 else ex + 1
+        if not lo <= ex < hi or ex > exp_mask:
+            raise DevError(f"exp {ex} is not a level {lv} amount ({lo}..{hi - 1})")
+        stats = calc_stats(rec["base"], mon.ivs, mon.evs, lv, mon.nature)
+
+    key = mon.personality ^ mon.ot_id
+    data = bytearray(struct.pack("<12I", *[w ^ key for w in struct.unpack_from("<12I", raw, 32)]))
+    order = SUBSTRUCT_ORDER[mon.personality % 24]
+    g, at = 12 * order.index("G"), 12 * order.index("A")
+
+    def put(fmt, off, val, mask):       # keep the bits outside the field (expansion packs other data beside it)
+        struct.pack_into(fmt, data, off, struct.unpack_from(fmt, data, off)[0] & ~mask | val)
+    if stats:
+        put("<I", g + 4, ex, exp_mask)
+    if item_id is not None:
+        put("<H", g + 2, item_id, item_mask)
+    if new_moves:
+        for i in range(4):
+            mv = new_moves[i] if i < len(new_moves) else None
+            put("<H", at + 2 * i, mv.id if mv else 0, move_mask)
+            put("<B", at + 8 + i, mv.pp + mv.pp * mon.pp_bonuses[i] // 5 if mv else 0, pp_mask)   # CalculatePPWithBonus
+    struct.pack_into("<H", raw, 0x1C, sum(struct.unpack("<24H", data)) & 0xFFFF)
+    raw[32:80] = struct.pack("<12I", *[w ^ key for w in struct.unpack("<12I", data)])
+    max_hp = stats["hp"] if stats else mon.max_hp
+    if hp is not None:
+        if not 0 <= hp <= max_hp:
+            raise DevError(f"hp is 0..{max_hp}")
+        new_hp = hp
+    else:                               # keep the damage taken; a living member stays alive
+        new_hp = max(1 if mon.hp else 0, max_hp - (mon.max_hp - mon.hp))
+    if stats:
+        raw[0x54] = lv
+        struct.pack_into("<7H", raw, HP_OFF, new_hp, max_hp, *(stats[k] for k in ("atk", "def", "spe", "spa", "spd")))
+    else:
+        struct.pack_into("<H", raw, HP_OFF, new_hp)
+    if status is not None:
+        struct.pack_into("<I", raw, STATUS_OFF, st[status])
+    client.write(a, bytes(raw))
+    got = decode_party_mon(client.read(a, PARTY_MON_SIZE), profile.layout)
+    out = {"slot": slot, "before": _mon_view(mon, tables)}
+    if not isinstance(got, Mon):
+        raise DevError(f"verification failed: slot {slot} reads {got}", out)
+    out["after"] = _mon_view(got, tables)
+    want = {"level": lv, "exp": ex, "hp": new_hp, "max_hp": max_hp}
+    if status is not None:
+        from pipeline.battle.state import decode_status
+        want["status"] = decode_status(st[status])["name"]
+    if new_moves:
+        want["moves"] = [m.name for m in new_moves]
+    if item_id is not None:
+        want["held_item"] = tables.item(item_id).name if item_id else None
+    bad = {k: (out["after"][k], v) for k, v in want.items() if out["after"][k] != v}
+    if bad:
+        raise DevError(f"verification failed (read, wanted): {bad}", out)
+    return out
+
+
+def _flags_at(client, profile) -> tuple[int, int]:
+    """(address, flag count) of the live SaveBlock1 flags array (the SaveBlock moves between sessions)."""
+    s = profile.symbols
+    if "sb1.flags" not in s or "gSaveBlock1Ptr" not in s:
+        raise DevError("flags are not discovered (nuz discover --only flags)")
+    sb1 = struct.unpack("<I", client.read(s["gSaveBlock1Ptr"].addr, 4))[0]
+    return sb1 + s["sb1.flags"].addr, 8 * s["sb1.flags"].size
+
+
+def _set_flags(client, profile, want: dict[int, bool]) -> tuple[dict, dict]:
+    base, count = _flags_at(client, profile)
+    for f in want:
+        if not 0 <= f < count:
+            raise DevError(f"flag {f} is outside the flags read (0..{count - 1})")
+
+    def bits():
+        return {f: bool(client.read(base + f // 8, 1)[0] >> (f % 8) & 1) for f in want}
+    before = bits()
+    for f, on in want.items():
+        b = client.read(base + f // 8, 1)[0]
+        client.write(base + f // 8, bytes([b | 1 << f % 8 if on else b & ~(1 << f % 8)]))
+    after = bits()
+    if after != want:
+        raise DevError(f"verification failed: flags read {after}, wrote {want}", {"before": before, "after": after})
+    return before, after
+
+
+def set_flag(client, profile, flag: int, on: bool) -> dict:
+    before, after = _set_flags(client, profile, {flag: on})
+    return {"flag": flag, "before": before[flag], "after": after[flag]}
+
+
+def set_badges(client, profile, count: int) -> dict:
+    """Own the first ``count`` badges and none of the rest (mechanics.badge_flags, in badge order)."""
+    bf = (profile.mechanics or {}).get("badge_flags")
+    if not bf:
+        raise DevError("badge flags are not discovered (nuz discover --only flags)")
+    if not 0 <= count <= len(bf):
+        raise DevError(f"badge count is 0..{len(bf)}")
+    before, after = _set_flags(client, profile, {f: i < count for i, f in enumerate(bf)})
+    return {"before": [i + 1 for i, f in enumerate(bf) if before[f]], "after": [i + 1 for i, f in enumerate(bf) if after[f]]}
+
+
+WARP_ID_NONE = -1
+LOAD_FRAMES = 600
+
+
+def warp(client, profile, map_group: int, map_num: int, x: int, y: int, size: tuple[int, int] | None = None) -> dict:
+    """Put the player on tile (x, y) of map (group, num) through the game's own map load.
+
+    The game warps with WarpIntoMap() then SetMainCallback2(CB2_LoadMap) (expansion 1.9.3 field_screen_effect.c).
+    WarpIntoMap with warpId WARP_ID_NONE only copies the destination into SaveBlock1 ``location`` and ``pos``; this
+    writes those two, then gMain's callback1/callback2 as NULL/CB2_LoadMap (``mode_signatures["load_map"]``, found by
+    `nuz discover --only load_map`), and CB2_LoadMap loads the map, its objects and the player like any warp.
+    Skipped: gLastUsedWarp (not in the profile), which only steers the next warp's transition and Dive.
+    ``size`` is the map's (width, height) to bounds-check (x, y); the CLI reads it from the ROM.
+    """
+    s, sig = profile.symbols, profile.mode_signatures
+    need = [n for n in ("gSaveBlock1Ptr", "sb1.location", "sb1.pos", "gMain") if n not in s]
+    need += [f"mode_signatures.{n}" for n in ("overworld", "load_map") if n not in sig]
+    if need:
+        raise DevError(f"warp needs {', '.join(need)} (nuz discover --only load_map, at a door)")
+    groups = ((profile.rom_tables or {}).get("map_groups") or {}).get("groups")
+    if not groups or not 0 <= map_group < len(groups) or not 0 <= map_num < groups[map_group]:
+        raise DevError(f"no map {map_group}.{map_num} in the ROM's map groups")
+    w, h = size or (0x7FFF, 0x7FFF)
+    if not (0 <= x < w and 0 <= y < h):
+        raise DevError(f"tile ({x}, {y}) is off map {map_group}.{map_num} ({w}x{h})")
+    gm = s["gMain"].addr
+    if struct.unpack("<I", client.read(gm + 4, 4))[0] != sig["overworld"]:
+        raise DevError("not on the overworld")
+    lock = s.get("sLockFieldControls")
+    if lock is not None and client.read(lock.addr, 1)[0]:
+        raise DevError("field controls are locked (a script, a menu or a message is running)")
+
+    def where():
+        sb1 = struct.unpack("<I", client.read(s["gSaveBlock1Ptr"].addr, 4))[0]
+        g, n, _, lx, ly = struct.unpack("<bbbxhh", client.read(sb1 + s["sb1.location"].addr, 8))
+        px, py = struct.unpack("<hh", client.read(sb1 + s["sb1.pos"].addr, 4))
+        return sb1, {"map": [g, n], "pos": [px, py]}
+    sb1, before = where()
+    client.write(sb1 + s["sb1.location"].addr, struct.pack("<bbbxhh", map_group, map_num, WARP_ID_NONE, x, y))
+    client.write(sb1 + s["sb1.pos"].addr, struct.pack("<hh", x, y))
+    client.write(gm, struct.pack("<II", 0, sig["load_map"]))   # one write: no CB1_Overworld frame in between
+    out = {"before": before, "after": None}
+    for _ in range(LOAD_FRAMES // 10):
+        client.advance(10)
+        cb1, cb2 = struct.unpack("<II", client.read(gm, 8))
+        if cb1 and cb2 == sig["overworld"]:     # only CB2_LoadMap2's end sets callback1 again (CB1_Overworld)
+            break
+    else:
+        raise DevError(f"the map load did not return to the overworld within {LOAD_FRAMES} frames", out)
+    out["after"] = where()[1]                  # the SaveBlocks move on a map load: re-read the pointer
+    if out["after"] != {"map": [map_group, map_num], "pos": [x, y]}:
+        raise DevError(f"verification failed: the player is at {out['after']}", out)
+    return out
+
+
+def map_size(rom_id: str, profile, map_group: int, map_num: int) -> tuple[int, int] | None:
+    """(width, height) of a map from the ROM's map header, or None when the map is not in the ROM."""
+    from pipeline.launch.launch import find_rom
+    from pipeline.rom.extract.maps import list_maps
+    from pipeline.world.mapdata import MAP_HEADER_SIZE, decode_map_header
+    from pipeline.world.rom_image import RomImage
+    rom = RomImage(find_rom(rom_id))
+    info = next((m for m in list_maps(rom, profile) if (m.group, m.num) == (map_group, map_num)), None)
+    if info is None:
+        return None
+    md = decode_map_header(rom, rom.bytes_at(info.header_addr, MAP_HEADER_SIZE))
+    return md.width, md.height
+
+
+def load_species(rom_id: str) -> dict:
+    return json.loads((paths.rom_dir(rom_id) / "extracted" / "species.json").read_text())
