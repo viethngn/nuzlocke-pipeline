@@ -479,6 +479,8 @@ class ItemsMixin:
                     self._learn_allow_evo = allow_evolution   # learn_move answers it and plays what follows
                     # the game spends the TM only after the learn: field_learn_move reads the count again
                     self._tm_pending = {"item": name, "item_id": iid, "qty_before": qty0} if tm else None
+                    if tm:                  # one item_used per TM: field_learn_move writes it once the move is learned
+                        got.pop("item_event")
             if not got.pop("changed") and not hand:
                 # party_menu.c ItemUseCB_TMHM: gText_PkmnCantLearnMove / gText_PkmnAlreadyKnows, then the menu closes
                 why = tm and ("cannot_learn" if "not compatible" in text else "already_knows" if "already knows" in text else None)

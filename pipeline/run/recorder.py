@@ -684,7 +684,7 @@ class Recorder:
         if tool == "party_order" and out.get("reordered"):
             self._emit("party_reorder", {"from": out.get("from"), "to": out.get("to"),
                                          "personalities": out.get("personalities")}, after, ids=ids)
-        for key, tools in (("item_event", ("give_item", "take_item", "use_item", "use_repel", "battle_turn")),
+        for key, tools in (("item_event", ("give_item", "take_item", "use_item", "use_repel", "battle_turn", "learn_move")),
                            ("item_events", ("grind",)), ("grind_event", ("grind",)),
                            ("mart_event", ("buy", "sell")), ("nickname_event", ("nickname",)), ("pc_event", PC_TOOLS),
                            ("party_event", ("choose_party",))):
