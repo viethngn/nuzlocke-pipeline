@@ -1266,6 +1266,24 @@ def test_preview_trainer_items_reset_with_a_new_battle_or_a_rematch(monkeypatch)
     assert a.preview()["trainer_items"]["items"] == ["Hyper Potion", "Hyper Potion"]
 
 
+def test_a_reloaded_ledger_does_not_reset_an_open_battle(monkeypatch):
+    """engine.reload() builds a new ledger object from the same log: the same count is the same battle."""
+    from pipeline.nuzlocke.ledger import RunLedger
+    a = _items_actor(monkeypatch, "LEADER NORMAN used Hyper Potion!")
+    led = RunLedger()
+    led.trainer_battles.append((0, "Roxanne", "won", 74))
+    a.run_ledger = lambda: led
+    a.preview()
+    a.conditions.turn = 5
+    led2 = RunLedger()
+    led2.trainer_battles.append((0, "Roxanne", "won", 74))
+    a.run_ledger = lambda: led2
+    assert a.preview()["trainer_items"]["items"] == ["Hyper Potion"] and a.conditions.turn == 5
+    led2.trainer_battles.append((0, "Norman", "won", 327))
+    a.preview()
+    assert a.conditions.turn == 1
+
+
 def test_preview_trainer_items_unknown_when_unmatched_or_unread(monkeypatch):
     a = _items_actor(monkeypatch, "LEADER NORMAN used Hyper Potion!")
     a._items_ctx = None
@@ -1274,8 +1292,17 @@ def test_preview_trainer_items_unknown_when_unmatched_or_unread(monkeypatch):
 
     def broken(c, p):
         raise OSError("bridge")
+    a._items_ctx = None                                  # not the cached match: the read itself fails
     a._reader = broken
-    assert "unknown" in a.preview()["trainer_items"]
+    assert a.preview()["trainer_items"] == {"unknown": "the trainer's items could not be read (OSError)"}
+
+
+def test_a_new_foe_after_a_reset_rereads_the_party(monkeypatch):
+    a = _items_actor(monkeypatch, "LEADER NORMAN used Hyper Potion!")
+    assert a.preview()["trainer_items"]["trainer"] == "Leader Norman"
+    a.client.foe = bmon(263, name="Wurmple", personality=0x2222)          # the next battle
+    a._reader = lambda c, p: NS(enemy_party=[NS(species=1, level=5)], player_name="MAY")
+    assert a.preview()["trainer_items"] == {"unknown": "no trainer in the ROM's data has this party"}
 
 
 def test_preview_reads_the_trainer_once_per_battle(monkeypatch):
@@ -1286,6 +1313,17 @@ def test_preview_reads_the_trainer_once_per_battle(monkeypatch):
     a.preview()
     a.preview()
     assert len(reads) == 1
+
+
+def test_restart_replay_leaves_no_page_after_a_step_that_ended_a_turn():
+    f, a = mk(simple_turn())
+    a.log_battle = lambda: {"turn": 2, "steps": [{"lines": ["x used Tackle!"], "ended": True}], "complete": True}
+    a._restore_turn()
+    assert a._last_page is None
+    f, a = mk(simple_turn())
+    a.log_battle = lambda: {"turn": 1, "steps": [{"lines": ["x used Tackle!"], "ended": False}], "complete": True}
+    a._restore_turn()
+    assert a._last_page == "x used Tackle!"
 
 
 def test_restart_replay_does_not_count_an_item_line_still_on_screen(monkeypatch):
