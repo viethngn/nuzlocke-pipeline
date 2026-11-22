@@ -2187,3 +2187,57 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the live failure of D-191 and what its fix needed; each choice keeps the foe's shown damage at or above the game's.
 - **Cost if wrong / revisit when:** if Water Power does more than boost Water moves, its other rows are too low: measure a second kind of move when one is seen. If heavy rain or harsh sun starts with its text missed, foe Water or Fire rows are 1.5 too low until the next text line: verify those bits on a test run and add them.
 - **Refs:** commits 9da738c, ec19a87, d9084e4; roms/seaglass-3.0-b9f4d332/hack_features.yaml
+
+### D-193 · 2026-11-23 · Round 3 rulings: the preview shows the worst case and says what it does not know (Tasks 5 to 15, 29)
+- **By:** claude (under D-186: rulings made without asking; the user sees them in the final report)
+- **Scope:** general
+- **Decision:**
+  1. A row's `goes_first` is the worst case for us over the other side's usable moves: our row the lowest chance, a foe row the highest; `goes_first_range` when the ends differ; a foe move shown at 0 PP still counts (its PP read can be stale); with the foe's moves unread our rows say `goes_first_unknown` and 0. Doubles rows drop these keys (doubles has its own order list).
+  2. The "goes first and can KO" warning compares a foe priority move against our slowest-priority usable move, and a foe move of priority 0 or less against our fastest.
+  3. A dead member is told apart by party slot, never by personality; an unread or ambiguous slot counts as dead for the "a dead Pokémon may only switch" check.
+  4. Truant: a foe is shown as loafing only on firm evidence (its move read on the previous turn, plain turns, a complete replay); otherwise it is assumed to act. Our own Truant is assumed to act only on turn 1 of a battle; after a mid-battle switch-in its phase is unknown. A suppressed ability and a dragged-out switch are handled.
+  5. Multi-hit moves: only the one-hit-KO chance is weighted by the hit count odds (35/35/15/15, Loaded Dice 4 or 5, Skill Link 5); a slower KO names both ends. `kills_on_rolls` is shown for single-hit moves only and removed whenever the row's numbers were adjusted after the calc.
+  6. `countered` (what a foe's Counter-type move could return) counts our critical hit, uses the foe's whole HP when our own hit is unknown, unmodelled or was lowered on purpose, and is skipped only when our lowest hit surely KOs a foe that cannot survive.
+  7. `trainer_items`: in a trainer battle whose trainer cannot be matched the key says unknown with a reason; the per-battle list resets by the ledger's count of closed trainer battles, never by the ledger object.
+  8. The compact switch-in row in turn results keeps every key that states a danger to us or an unknown (effects on us, a foe's own stat raise, `fallback`, a high `crit_chance`, bounds, warnings) and drops `facts` and `minPct`. The plan's size targets (35% / 60%) are replaced by the measured 60% / 74%.
+  9. `run` in wild battles follows the engine's order of checks, reads traps from memory where the profile has the symbol, counts a try only when a turn was played, and prints no chance when the tries or a trap cannot be known.
+  10. `boss_matchup`: an unknown foe nature is run under five natures and an unknown ability under each possible one, worst for us per number; a foe's Intimidate puts our member at Attack -1; a foe's entry weather or terrain is run with and without it (this replaces the plan's "no weather"); Counter-type bounds are listed apart from real hits; a growing move is ranked by its peak; a survive-at-1 caveat from any run is kept.
+- **Why:** each came from a review finding with a concrete case where the earlier form showed less danger, hid an unknown, or contradicted itself (ledger `.superpowers/sdd/2026-11-22-fix-round-3-tools-stay-tools/progress.md`, lines "Ruling:").
+- **Cost if wrong / revisit when:** the preview and the boss numbers read more pessimistic than the battle (our rows slower, bounds higher), and a turn result is about 1,000 characters longer than planned. Revisit the five-nature worst case when a trainer Pokémon's nature can be extracted (round 4), and the hit-count odds if a live multi-hit battle disagrees.
+- **Refs:** commits 78636be..3ad428e, 685c088, 318b792; plan `docs/superpowers/plans/2026-11-22-fix-round-3-tools-stay-tools.md`.
+
+### D-194 · 2026-11-23 · Round 3 rulings: notes, the shared wiki and the recap (Tasks 22 to 28)
+- **By:** claude (under D-186)
+- **Scope:** general
+- **Decision:**
+  1. A wiki line written by a test run (`narrate(rom=True)` and `user_answer`) is tagged `(test run)`, not refused, and every reader keeps the mark; the wiki page is written under a file lock. This replaces the first ruling that left `user_answer` untagged.
+  2. A note that reached the log is `done` even when the wiki write fails (`wiki_error`); a duplicate says `wiki_skipped`.
+  3. `recap` is bounded at 10,000 characters: the newest notes by whole topics within 4,000 characters, the newest five open questions, stories cut at 150, the last ten trainer names; every cut is said. The dead are marked in the party; a self-inflicted death is said as such.
+  4. Wiki notes read back by `area_info` / `boss_info` are whole lines, newest first, within 4,000 characters; a boss is matched on word boundaries.
+  5. `area_info` trainers: grouped by map, a shared map name keyed "Name (group.num)", a beaten trainer's team left out, a rival variant dropped only when this run's row stands on the same tile, unknown states said.
+  6. The room grid's size bound is 880 characters.
+- **Why:** real and test runs share one wiki, and a fresh player trusts what `recap` and `area_info` say; review findings showed each gap with a case.
+- **Cost if wrong / revisit when:** a true answer given on a test run reads as less sure; an old note or question is only a count in the recap (the log keeps it). Revisit the boss-name matching in round 4.
+- **Refs:** commits 933330e..922c137, 1c73e17, d50dc8a, 638a43e.
+
+### D-195 · 2026-11-23 · Round 3 rulings: the server, the texts and the PC tools (Tasks 30 to 32, the fix wave)
+- **By:** claude (under D-186)
+- **Scope:** general
+- **Decision:**
+  1. `step` is a play and walk tool for the rules engine and the recorder.
+  2. The PC tools (`bury`, deposit, withdraw, move, bench, unbench) stop with `encounter_at_risk` on the way to a Center like `travel_to` and take `confirm`. The executor's walking methods default to `confirm=False`; a surfer's way over land is checked; a rule check that raises stops the walk.
+  3. `interact` never presses a direction that can start a step: it refuses at a door (`door_ahead`) and with an unread facing (`facing_unknown`).
+  4. Tool docstrings total at most 25,000 characters (63,671 before), the instructions at most 12,000 with a real rules file; details live in `help` topics and `help(<tool>)` answers for one tool.
+  5. The rules briefing keeps the standard Nuzlocke play lines ("be healed and carry Poke Balls", "hatch it as soon as possible"), per the user's standing wish that standard play instructions live in the default guide; a tool-group line does not advise.
+  6. One-ROM notes for the guide live in the ROM's `hack_features.yaml` `guide_notes` (new-game scene notes, "TMs are used up when taught").
+- **Why:** review and live findings: `bury` could spend an area's encounter right after a death; `step` skipped the rules engine; the size limit did not hold with a real rules file.
+- **Cost if wrong / revisit when:** one extra call (`confirm=True`) on a PC trip through unused grass. Both text budgets are nearly full: a later text change must trim elsewhere.
+- **Refs:** commits 726e31b, b8052d2, cfb2d4e, 085269d, 7172f28, 59f5638, 1fb23fe, d890959, 59a3a85, 50820f6, 7f82ed3, 66a0ae2.
+
+### D-196 · 2026-11-23 · Round 2 live checks: what passed, the four faults fixed, where the rest go
+- **By:** claude (under D-186)
+- **Scope:** rom:seaglass-3.0-b9f4d332 (the measurements); general (the assignment)
+- **Decision:** Round 2's live session (test run `run-live-checks-3`, snapshot 7f4cf9e) passed walking loops, door loops, the bump and tap timing checks, the prompt checks it could reach, level-up boxes (the end-of-battle fade lasted 169 frames), naming with a full party, an allowed evolution, TMs, the hit log's berry / potion / Roar / confusion cases, the battle bag, long dialogue, and the Water Power bound (round 1). Four faults were fixed at once and need a live re-check: an evolution cancel did not stop the evolution; `catch` timed out on the Pokédex page; a catch sent to the PC was never logged; `interact` stepped through a door. Twenty more faults are assigned: hints and small results to round 3's fix wave; the hit-log and record faults (Leech Seed heal, Sand Tomb side, slots 1-based in the log, the cast not following evolutions) and the ash-grass encounter tiles to round 4; the Match Call text and the Pokédex page's English text match to round 5. Not reached live and still open: Briney's boat, a gift's yes/no, scripted multichoices, "BOX X was full".
+- **Why:** the design requires each round to be proven on a test run; the full evidence is in `.superpowers/sdd/2026-11-22-fix-round-2-walking-menus-packets/task-24-live-report.md`.
+- **Cost if wrong / revisit when:** the four fixes rest on one live scene each until the re-check; the unreached prompt cases can still show a false or missed prompt in a real run.
+- **Refs:** commits 381e357, 89ee572, 9d5c8a0, 66a0ae2.
