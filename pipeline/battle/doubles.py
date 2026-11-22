@@ -79,11 +79,13 @@ class DoublesMixin:
         return {s for s in slots if led.key(party[s]) not in led.party_mons}
 
     def _field_bench(self, fs: FieldState) -> list[tuple[int, Mon]]:
-        """[(slot, Mon)] living, not an Egg, not on the field, not the partner's."""
+        """[(slot, Mon)] living, not an Egg, not dead by the rules, not on the field, not the partner's."""
         out_now = {fs.battlers[b].personality for b in (0, 2) if fs.battlers[b] is not None}
         partner = self._partner_slots(fs)
-        return [(i, m) for i, m in enumerate(self._party())
-                if m is not None and m.hp > 0 and not m.is_egg and m.personality not in out_now and i not in partner]
+        party = self._party()
+        gone = out_now | self._dead(party)
+        return [(i, m) for i, m in enumerate(party)
+                if m is not None and m.hp > 0 and not m.is_egg and m.personality not in gone and i not in partner]
 
     def _doubles_block(self, scr) -> dict:
         """get_state's battle block in a double battle: {phase, format, chooser, battlers, prompt_kind?}."""

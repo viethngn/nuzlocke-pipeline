@@ -447,11 +447,14 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             return []
 
     def _bench(self, active: int | None = None) -> list:
-        """[(slot, Mon)] of the living party members not on the field (switch-in damage); no Eggs. `active` is the
-        field Pokemon's personality (after a switch it can be any slot); unread, slot 0 is taken as the active one."""
+        """[(slot, Mon)] of the living party members not on the field (switch-in damage); no Eggs, none dead by the
+        rules. `active` is the field Pokemon's personality (after a switch it can be any slot); unread, slot 0 is
+        taken as the active one."""
         try:
-            return [(i, m) for i, m in enumerate(self._party())
-                    if m is not None and m.hp > 0 and not m.is_egg
+            party = self._party()
+            dead = self._dead(party)
+            return [(i, m) for i, m in enumerate(party)
+                    if m is not None and m.hp > 0 and not m.is_egg and m.personality not in dead
                     and (m.personality != active if active is not None else i > 0)]
         except Exception:  # noqa: BLE001 - the preview works without the bench
             return []
