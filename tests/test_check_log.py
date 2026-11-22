@@ -247,3 +247,13 @@ def test_our_doubled_or_growing_hit_the_preview_showed_is_not_a_miss(tmp_path):
     d["prediction"] = {"move": "Ember", "maxPct": 100, "critMaxPct": 150,
                        "x2_if_you_move_first": {"maxPct": 200, "critMaxPct": 300}}
     assert run(tmp_path, log) == []
+
+
+def test_a_foe_chain_hit_above_its_row_is_reported_even_under_grows_to(tmp_path):
+    """The foe's row shows its next step; grows_to (the chain's top) is no bound on the foe's hit."""
+    log = good()
+    d = log[5]["data"]
+    d["hit"] = {**HIT, "side": "foe", "move": "Rollout", "damage": 60, "crit": False}
+    d["target"] = {**MINE, "max_hp": 98}
+    d["prediction"] = {"move": "Rollout", "minPct": 20, "maxPct": 25, "grows_to": 200}
+    assert kinds(run(tmp_path, log)) == ["hit_above_preview"]

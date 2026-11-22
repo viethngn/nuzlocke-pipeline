@@ -710,8 +710,14 @@ def test_a_cancelled_unnamed_evolution_beside_the_pair_stays_unknown(tmp_path):
     assert ev["move_learned"]["personality"] is None, ev
 
 
+def _named(name="MAY"):
+    s = st("battle")
+    s.player_name = name
+    return s
+
+
 def test_a_trainers_battle_item_is_logged_once_and_our_own_use_not_twice(tmp_path):
-    rec, d = make(tmp_path, [st("battle")] * 6)
+    rec, d = make(tmp_path, [_named()] * 6)
     brawly = {"type": "battle_item", "user": "LEADER BRAWLY", "item": "Super Potion", "turn": 2}
     rec.around("battle_turn", {"action": {"move": 0}}, lambda: {
         "status": "done", "reason": "turn", "state_summary": {}, "new_events": [brawly]})
@@ -742,7 +748,7 @@ def test_our_doubles_item_order_is_logged_once_and_never_as_a_foe(tmp_path):
 
 
 def test_foe_and_we_use_the_same_item_in_one_call(tmp_path):
-    rec, d = make(tmp_path, [st("battle")] * 4)
+    rec, d = make(tmp_path, [_named()] * 4)
     rec._screen = lambda c, p: NS(is_trainer=True, mode="battle")
     rec.around("battle_turn", {"action": {"item": "Potion", "target": 0}}, lambda: {
         "status": "done", "reason": "turn", "state_summary": {}, "item_event": _used(),
@@ -769,3 +775,13 @@ def test_a_wild_battle_item_line_has_no_invented_owner(tmp_path):
         "status": "done", "reason": "turn", "state_summary": {}, "new_events": [_item_line("WALLY")]})
     got = [e["data"] for e in events(d) if e["type"] == "battle_item"]
     assert len(got) == 1 and got[0]["side"] == "unknown" and "trainer" not in got[0]
+
+
+def test_an_item_line_is_never_the_foes_when_the_players_name_was_not_read(tmp_path):
+    """The player's name unread: "MAY used Potion!" may be ours, so its side is unknown, not foe."""
+    rec, d = make(tmp_path, [st("battle")] * 4)
+    rec._screen = lambda c, p: NS(is_trainer=True, mode="battle")
+    rec.around("battle_turn", {"action": {"move": 0}}, lambda: {
+        "status": "done", "reason": "turn", "state_summary": {}, "new_events": [_item_line("MAY")]})
+    got = [e["data"] for e in events(d) if e["type"] == "battle_item"]
+    assert len(got) == 1 and got[0]["side"] == "unknown"

@@ -44,7 +44,7 @@ class ItemsMixin:
     _items_cache: dict | None = None
     _menus_cache: MenuDriver | None = None
     _learn_allow_evo: bool = True       # the allow_evolution of the use_item whose learn question is open
-    _tm_pending: dict | None = None     # {"item", "item_id", "qty_before"}: the TM/HM whose learn question is open
+    _tm_pending: dict | None = None     # {"item", "item_id", "qty_before", "move"}: the TM/HM whose learn question is open
 
     @property
     def menus(self) -> MenuDriver:
@@ -478,7 +478,8 @@ class ItemsMixin:
                 if hand[0] == "learn_move":
                     self._learn_allow_evo = allow_evolution   # learn_move answers it and plays what follows
                     # the game spends the TM only after the learn: field_learn_move reads the count again
-                    self._tm_pending = {"item": name, "item_id": iid, "qty_before": qty0} if tm else None
+                    self._tm_pending = ({"item": name, "item_id": iid, "qty_before": qty0,
+                                         "move": rec.get("tm_move_name")} if tm else None)
                     if tm:                  # one item_used per TM: field_learn_move writes it once the move is learned
                         got.pop("item_event")
             if not got.pop("changed") and not hand:
@@ -588,6 +589,13 @@ class ItemsMixin:
         try:
             on_forget = d._snap().cb2 == sig
             q = d.message()
+            # a TM counts only for the question naming its move (or the forget screen that question opened): a TM the
+            # player finished by hand must not turn a later move tutor's learn into a tm_taught
+            if tm and not (tm.get("seen") if on_forget else
+                           tm.get("move") and f"replaced with {flat(tm['move'])}?" in flat(q or "")):
+                tm = self._tm_pending = None
+            elif tm:
+                tm["seen"] = True
             # the party menu's question is ONE gStringVar4 with two page breaks (expansion strings.c
             # gText_PkmnNeedsToReplaceMove): use_item hands over on page 1, the YES/NO opens after two more pages
             paging = not on_forget and not d.yes_no() and d.screen() == "party_menu" and "should a move be deleted" in q
