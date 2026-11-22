@@ -68,6 +68,32 @@ function hitRange(spec, attacker) {
   return [lo, hi];
 }
 
+// The game's odds of each rolled hit count (expansion 1.9.3): 2-5 at 35/35/15/15%, Loaded Dice 4-5 at half each.
+const HIT_ODDS = { 2: 0.35, 3: 0.35, 4: 0.15, 5: 0.15 };
+
+// The OHKO chance of a rolled hit count, each count's chance weighted by its odds; text "OHKO on 4 or 5 hits (30%)".
+// Unchanged when every count is a sure OHKO. The row's numbers stay at the most hits (the safe side).
+// shortcut: only an OHKO is weighted (a 2HKO+ keeps the most-hits text): the count re-rolls every turn, so a
+// multi-turn chance needs a convolution over turns; add it if a multi-hit 2HKO decision comes up
+function weightedOHKO(ko, req, attacker, defender, field, hits) {
+  const loaded = hits[0] === 4;
+  let chance = 0;
+  const on = [];
+  for (let n = hits[0]; n <= hits[1]; n++) {
+    let c = 0;
+    try {
+      const k = calculate(gen, attacker, defender, buildMove(req.move, req.attacker, n), field).kochance();
+      c = k.n === 1 ? k.chance : 0;
+    } catch (_) {}
+    if (typeof c !== 'number') return ko;  // the library could not put a number on it: keep its text
+    if (c > 0) on.push(n);
+    chance += c * (loaded ? 0.5 : HIT_ODDS[n]);
+  }
+  if (chance >= 0.9999) return ko;
+  const list = on.length > 1 ? `${on.slice(0, -1).join(', ')} or ${on[on.length - 1]}` : `${on[0]}`;
+  return { ...ko, chance, text: `OHKO on ${list} hits (${Math.round(chance * 1000) / 10}%)` };
+}
+
 // [min, max] HP the attacker loses to its own hit (expansion 1.9.3): recoil of the damage dealt (Rock Head: none),
 // Mind Blown / Steel Beam half its max HP, Struggle a quarter, Life Orb a tenth; Magic Guard: none. result.recoil()
 // gives only a %, rounded down, so the HP comes from the same move data here.
@@ -201,6 +227,8 @@ function handle(line) {
     try {
       koChance = result.kochance();
     } catch (_) {}
+    if (koChance && koChance.n === 1 && hits && hits[0] !== hits[1]) koChance = weightedOHKO(koChance, req, attacker,
+                                                                                         defender, field, hits);
     // the library writes no text past 9 hits: count the hits from the rolls and the target's current HP
     // shortcut: ignores end-of-turn damage and healing, which the library counts within 9 hits
     if (!koChance || !koChance.text) {

@@ -165,6 +165,21 @@ def test_a_rolled_hit_count_shows_fewest_hits_min_and_most_hits_max(svc):
         svc.calc(dk, zig, {"name": "Double Kick"})["max"]
 
 
+def test_a_rolled_hit_count_weights_the_ko_chance_by_the_hit_odds(svc):
+    """Audit r3 #10: the KO chance of a 2-5-hit move is weighted by the game's odds (2, 3: 35%; 4, 5: 15%), not
+    taken at 5 hits; maxPct stays at the most hits. 10-13 per hit on 40 HP: 3 hits never KO, 4 always do."""
+    att = {"species": "Hariyama", "level": 22, "nature": "Hardy", "ability": "Thick Fat"}
+    foe = {"species": "Pikachu", "level": 20, "nature": "Hardy", "curHP": 40}
+    arm = {"name": "Arm Thrust"}
+    r = svc.calc(att, foe, arm)
+    assert (r["min"], r["max"]) == (20, 65), r
+    assert r["koChance"]["chance"] == pytest.approx(0.3)
+    assert r["koChance"]["text"] == "OHKO on 4 or 5 hits (30%)"
+    linked = svc.calc({**att, "ability": "Skill Link"}, foe, arm)
+    assert linked["koChance"]["chance"] == 1 and linked["max"] == r["max"]
+    assert svc.calc({**att, "item": "Loaded Dice"}, foe, arm)["koChance"]["chance"] == 1
+
+
 def test_switch_in_boosts_already_in_the_ram_stages_are_not_added_again(svc):
     """Download and Wind Rider raise a stat stage in the game (battle_util.c); the stages we send from RAM already
     hold it, so the calc gives exactly the damage of those stages, on either side. Intimidate stays a no-op."""
