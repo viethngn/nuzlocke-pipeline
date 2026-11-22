@@ -382,3 +382,14 @@ def test_foe_setup_row_carries_if_used_in_doubles():
     assert dd["move"] == "Dragon Dance"
     assert all(v["if_used"]["boosts"] == {"atk": 1, "spe": 1} and v["if_used"]["best"]["move"] == "Tackle"
                for v in dd["vs"].values())
+
+
+def test_suppressed_weather_takes_the_larger_foe_number_in_doubles():
+    MOVES.setdefault(115, Move(115, "Fire Punch", 11, PHYS, 75, 100, 15, effect_name="EFFECT_HIT",
+                               target=T["selected"]))
+    fs = field_state(foe_left=mon("FoeA", (115,)))
+    fs = replace(fs, field=fld(weather="rain", weather_suppressed=True))
+    out = preview(fs)
+    r = out["theirs"]["foe_left"][0]["vs"]["left"]
+    assert r["maxPct"] == 150 and "suppressed" in r["weather_uncertain"]       # not the halved 75
+    assert any("effects may be off" in w for w in out["warnings"])
