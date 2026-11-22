@@ -61,6 +61,17 @@ def _area_page(rec, ev) -> tuple[str, str]:
     return slug(name) or "unsorted", name
 
 
+def is_test_run(rec) -> bool:
+    """The run's run.json story is the test story (dev.TEST_STORY); no readable run.json is a real run."""
+    from pipeline.dev import TEST_STORY
+    from pipeline.run.context import load_run_json
+
+    try:
+        return load_run_json(rec.run.dir).get("story") == TEST_STORY
+    except Exception:  # noqa: BLE001 - no readable run.json: not a test run
+        return False
+
+
 def append_wiki_line(rec, ev, text: str, key: str) -> tuple[str, bool]:
     """Append `- <date> <key>: <text>` to the ROM wiki page of `ev` (rulings for a rules question, else its area's page).
     Skipped when the page has `key` already, or, for a tagged key (`run/eid [topic]`, maybe ending in TEST_TAG), a
@@ -78,7 +89,8 @@ def append_wiki_line(rec, ev, text: str, key: str) -> tuple[str, bool]:
         page = wiki / "areas" / f"{stem}.md"
     page.parent.mkdir(parents=True, exist_ok=True)
     tag = key.partition(" ")[2]
-    wanted = {f"{tag}: {text}", f"{tag.removesuffix(' ' + TEST_TAG)}: {text}"} if tag else set()
+    # only a note's `[topic]` key dedupes on text; an answer (maybe tagged) dedupes on its key alone
+    wanted = {f"{tag}: {text}", f"{tag.removesuffix(' ' + TEST_TAG)}: {text}"} if tag.startswith("[") else set()
     with EventLog(wiki)._locked():  # one lock (<rom>/wiki/wiki.lock) for every page: runs share the wiki
         if not page.exists():
             page.write_text(f"# {title}\n\n")
@@ -109,7 +121,8 @@ def user_answer(rec, qid: str, answer: str) -> dict:
         else:
             eid, answer = old["id"], old["data"].get("answer", "")
         page, _ = append_wiki_line(rec, q, f"Q: {_one_line(q['data']['question'])} A: {_one_line(answer)}",
-                                f"{rec.run.run_id}/{eid}")  # event ids restart per run but the wiki is per ROM
+                                f"{rec.run.run_id}/{eid}"  # event ids restart per run but the wiki is per ROM
+                                + (f" {TEST_TAG}" if is_test_run(rec) else ""))
         out = {"status": "done", "event_id": eid, "wiki": page}
         return out if old is None else {**out, "already": True, "answer": answer}
     except Exception as e:  # noqa: BLE001

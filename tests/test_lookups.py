@@ -425,13 +425,13 @@ def test_area_info_trainers_name_the_map_and_only_this_runs_rival(tmp_path):
     assert mine[2]["variant_unknown"] is True       # its only row is another starter's: kept, never guessed away
 
 
-def _wiki_rom(tmp_path, lines):
+def _wiki_rom(tmp_path, lines, boss=("norman-5", "Norman")):
     """A ROM folder with extracted/ (one area, one boss there) and, when `lines`, its wiki page for the area."""
     import json
     ext = tmp_path / "extracted"
     ext.mkdir(parents=True)
     files = {"areas": {"areas": [{"id": "route-9", "name": "Route 9", "maps": ["0.9"], "encounters": {}}]},
-             "bosses": {"bosses": [{"id": "norman-5", "trainer": 5, "name": "Norman", "maps": ["0.9"], "team": []}],
+             "bosses": {"bosses": [{"id": boss[0], "trainer": 5, "name": boss[1], "maps": ["0.9"], "team": []}],
                         "segments": []}}
     for k, v in files.items():
         (ext / f"{k}.json").write_text(json.dumps(v))
@@ -467,9 +467,37 @@ def test_wiki_notes_absent_without_a_page_or_a_match(tmp_path):
     assert "notes" not in L.boss_info(ex, name_or_id="Norman")
 
 
-def test_wiki_notes_keep_the_newest_lines(tmp_path):
-    lines = [f"- 2026-11-22 tides-05/e{i:06d} [t{i}]: Norman note {i}" for i in range(L.WIKI_NOTES + 3)]
+def test_wiki_notes_keep_the_newest_whole_lines_within_the_budget(tmp_path):
+    lines = [f"- 2026-11-22 tides-05/e{i:06d}: Q: Norman {i} {'x' * 900} A: ok" for i in range(6)]
     ex = _wiki_rom(tmp_path, lines)
     for out in (L.area_info(ex, area="route-9"), L.boss_info(ex, name_or_id="Norman")):
-        assert len(out["notes"]) == L.WIKI_NOTES and out["notes"][-1].endswith(f"note {L.WIKI_NOTES + 2}")
-        assert out["notes_left_out"] == 3
+        assert [n.split()[2] for n in out["notes"]] == ["2", "3", "4", "5"]     # ~920 chars each: a 5th passes 4000
+        assert sum(map(len, out["notes"])) <= L.WIKI_CHARS and out["notes_left_out"] == 2
+        assert all(n.endswith(" A: ok") for n in out["notes"])                   # never cut
+    huge = f"- 2026-11-22 tides-05/e000009: Q: {'y' * (L.WIKI_CHARS + 10)} A: ok"
+    out = L.area_info(_wiki_rom(tmp_path / "b", lines + [huge]), area="route-9")
+    assert out["notes"] == [huge.split(": ", 1)[1]] and out["notes_left_out"] == 6    # the newest stays, whole
+
+
+def test_test_run_answers_and_strict_keys(tmp_path):
+    ex = _wiki_rom(tmp_path, ["- 2026-11-22 dev-1/e000003 (test run): Q: which statue? A: left",
+                              "- 3 Rare/Candy: in the cave",
+                              "- 2026-11-22 tides-05/e000004 [x]: real [y] (test run): words",
+                              "- 2026-11-22 tides-05/e000005 [x] (test run): a test note"])
+    assert L.area_info(ex, area="route-9")["notes"] == [
+        "Q: which statue? A: left (test run)", "3 Rare/Candy: in the cave", "[x]: real [y] (test run): words",
+        "[x]: a test note (test run)"]
+
+
+def test_boss_notes_match_whole_words(tmp_path):
+    ex = _wiki_rom(tmp_path, ["- 2026-11-22 t/e000001: Q: you may run? A: no",
+                              "- 2026-11-22 t/e000002 [mayday]: Mayhem ahead",
+                              "- 2026-11-22 t/e000003 [may-plan]: lead Bowline",
+                              "- 2026-11-22 t/e000004: Q: does MAY use Surf? A: yes"], boss=("may-12", "May"))
+    assert L.boss_info(ex, name_or_id="May")["notes"] == ["[may-plan]: lead Bowline",
+                                                         "Q: does MAY use Surf? A: yes"]
+    ex = _wiki_rom(tmp_path / "b", ["- 2026-11-22 t/e000001: Q: Tate and Liza double? A: yes",
+                                    "- 2026-11-22 t/e000002 [tate-liza-plan]: Surf both",
+                                    "- 2026-11-22 t/e000003 [route]: nothing here"], boss=("tate-liza-271", "Tate&Liza"))
+    assert L.boss_info(ex, name_or_id="tate-liza-271")["notes"] == ["Q: Tate and Liza double? A: yes",
+                                                                   "[tate-liza-plan]: Surf both"]

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import difflib
 import json
+import re
 from pathlib import Path
 
 from pipeline.battle.state import decode_status
@@ -23,7 +24,10 @@ from pipeline.run.ask import TEST_TAG
 
 EVENT_ONLY = "event-only: not reachable in normal play"
 METHODS = ("land", "water", "hidden", "old_rod", "good_rod", "super_rod", "rock_smash")
-WIKI_NOTES = 10     # newest wiki lines a lookup returns: a busy page stays short for the player
+WIKI_CHARS = 4000   # the newest whole wiki lines a lookup returns while their texts add up to this (as recap does)
+# a tool-written key (run.ask): `<date> <run>/e<n>`, then `: ` (an answer) or ` [topic]: `, maybe tagged by a test run
+WIKI_KEY = re.compile(r"\d{4}-\d{2}-\d{2} \S+/e\d+(?P<topic> \[[^\]]+\])?"
+                      r"(?P<test> " + re.escape(TEST_TAG) + r")?: (?P<text>.*)")
 
 
 class Extracted:
@@ -385,7 +389,7 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
         out["gifts"].append(row)
     out["statics"] = [{k: g.get(k) for k in ("species", "species_name", "level", "map")} for g in a.get("statics") or []]
     out["trainers"] = _area_trainers(ex, a, state, mn, _run_starter(ex, ledger))
-    _put_notes(out, wiki_lines(ex, aid))
+    _put_notes(out, [_wiki_text(ln) for ln in wiki_lines(ex, aid)])
     return out
 
 
@@ -400,20 +404,36 @@ def wiki_lines(ex, area_id: str) -> list[str]:
 
 def _wiki_text(line: str) -> str:
     """A wiki line for the player: `<date> <run>/<eid>` dropped, a test run's tag moved to the end."""
-    date, key, rest = (line.split(" ", 2) + ["", ""])[:3]
-    if not (date[:1].isdigit() and "/" in key and rest):
-        return line                     # not the tools' format (hand-written): as it is
-    if key.endswith(":"):               # a user answer: `<run>/<eid>: Q: .. A: ..`
-        return rest
-    tag, sep, text = rest.partition(f" {TEST_TAG}: ")
-    return f"{tag}: {text} {TEST_TAG}" if sep and tag.startswith("[") and tag.endswith("]") else rest
+    m = WIKI_KEY.fullmatch(line)
+    if m is None:
+        return line                     # not the tools' format (hand-written): whole, unmarked
+    text = f"{m['topic'][1:]}: {m['text']}" if m["topic"] else m["text"]
+    return f"{text} {TEST_TAG}" if m["test"] else text
 
 
 def _put_notes(out: dict, lines: list[str]) -> None:
-    if lines:
-        out["notes"] = [_wiki_text(ln) for ln in lines[-WIKI_NOTES:]]
-        if len(lines) > WIKI_NOTES:
-            out["notes_left_out"] = len(lines) - WIKI_NOTES
+    notes, total = [], 0
+    for ln in reversed(lines):          # newest first; never cut a line, always keep the newest
+        total += len(ln)
+        if notes and total > WIKI_CHARS:
+            break
+        notes.append(ln)
+    if notes:
+        out["notes"] = notes[::-1]
+    if len(notes) < len(lines):
+        out["notes_left_out"] = len(lines) - len(notes)
+
+
+def _names_boss(b, text: str) -> bool:
+    """Whether a wiki line names the boss: its name as written or in capitals ("May", not "you may"), or its id with
+    or without the trailing number in the line's [topic] ("[tate-liza-plan]"), on word boundaries."""
+    def pat(s):     # "Tate&Liza" also matches "Tate and Liza" and "tate-liza"
+        return r"\b" + r"\W+(?:and\W+)?".join(map(re.escape, re.findall(r"[^\W_]+", s))) + r"\b"
+    if any(re.search(pat(n), text) for n in (b["name"], b["name"].upper())):
+        return True
+    topic = re.match(r"\[([^\]]+)\]", text)
+    ids = (b["id"], re.sub(r"-\d+$", "", b["id"]))
+    return bool(topic) and any(re.search(pat(i), topic[1], re.I) for i in ids)
 
 
 def _area_trainers(ex, a, state, mn, starter=None) -> dict[str, list[dict]]:
@@ -581,10 +601,8 @@ def _boss_view(ex, b, cap_only=False, starter=None) -> dict:
                      "ivs": t.get("ivs")} for t in b.get("team") or []]}
     if starter and b.get("kind") == "rival":
         out["variant"] = _variant(b, starter)
-    names = {b["name"].lower(), b["id"].lower()}
     areas = dict.fromkeys(a for m in b.get("maps") or [] if (a := ex.map_area.get(m)))
-    _put_notes(out, [ln for a in areas for ln in wiki_lines(ex, a)
-                     if any(n in _wiki_text(ln).lower() for n in names)])
+    _put_notes(out, [t for a in areas for ln in wiki_lines(ex, a) if _names_boss(b, t := _wiki_text(ln))])
     return out
 
 
