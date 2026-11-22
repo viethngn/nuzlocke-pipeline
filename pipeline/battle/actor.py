@@ -1205,6 +1205,10 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                 return self._choose_switch_stop(call, scr)
             return self._res(call, "interrupted", "choose_switch", self._basic(None, scr), self._log(call),
                              observed_callback2=scr.cb2, party=self._party_list())
+        if scr.mode == "bag" and call.text_after_move and self._sub_menu(scr) == "bag":
+            # the turn played and a stray A on the next BAG (the cursor stays there after a ball) opened it
+            back = self._to_action_menu(call, scr)
+            return self._turn_done(call, back) if back is not None else self._back_failed(call)
         if scr.mode == "naming_screen":    # the expected result of yes to "Give a nickname?"
             return self._res(call, "interrupted", "naming_keyboard", self._basic(None, scr),
                              "the naming keyboard is open: call nickname(name)", observed_callback2=scr.cb2)
