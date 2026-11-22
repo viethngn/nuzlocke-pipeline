@@ -405,6 +405,28 @@ def test_an_encounter_at_risk_on_the_way_to_the_pc_is_handed_back():
     assert g.screen == "over" and g.entries == []                 # nothing pressed after the stop
 
 
+def test_a_blocked_way_to_the_pc_counts_the_steps_says_it_moved_and_promises_no_continue():
+    """task-24 live, faults 8 and 9: bury walked ~30 tiles, said steps 0 and no moved, and "call again" met the same block."""
+    g = PcGame(party3())
+    ex = real_reach_exec(g, "pcmenu")
+    blocked = {"status": "failed", "reason": "blocked", "steps": 30, "legs": [{"leg": 1}], "blocked": [[7, 6, "left"]],
+               "hint": "object local id 15 at (7, 6) was in the way"}
+
+    def travel(kw):
+        from dataclasses import replace
+        g.state = lambda: replace(here(), map_group=9, map_num=9, x=8, y=6)
+        return dict(blocked)
+    here = g.state
+    _away_from_the_center(g, ex, travel)
+    start = g.state()
+    r = ex.pc_deposit(2, 1)
+    assert (r["status"], r["reason"], r["steps"], r["blocked"]) == ("failed", "blocked", 30, [[7, 6, "left"]])
+    assert r["moved"] == {"from": {"map": "9.9", "at": [start.x, start.y]}, "steps": 30, "to": {"map": "9.9", "at": [8, 6]}}
+    assert r["hint"].startswith("object local id 15 at (7, 6) was in the way. Calling the tool again meets the same stop")
+    assert "continue" not in r["resume"] and "same stop" in r["resume"]
+    assert g.entries == []
+
+
 def test_confirm_true_goes_on_to_the_pc():
     g = PcGame(party3())
     ex = real_reach_exec(g, "pcmenu")
