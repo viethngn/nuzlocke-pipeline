@@ -89,3 +89,25 @@ def test_failed_step_is_printed_to_stderr_and_exits_non_zero_while_other_steps_r
     assert ex.run_extract("t", None) == 1
     assert ran == ["items"]
     assert "step species failed: species.json NOT written" in capsys.readouterr().err
+
+
+def test_species_json_names_the_hidden_ability_apart(monkeypatch):
+    """A trainer mon with no set ability takes slot 0 or 1, never the hidden slot (+0x1C): species.json must tell it
+    apart. `abilities` stays the deduped list; `hidden_ability` is null when the hidden slot adds nothing new."""
+    from types import SimpleNamespace as NS
+
+    from pipeline.rom.extract import species as S
+    from pipeline.rom.tables import Species
+
+    names = {1: "Own Tempo", 2: "Tangled Feet", 3: "Contrary", 4: "Levitate"}
+    mons = {1: Species(1, "Spinda", {k: 1 for k in ("hp", "atk", "def", "spa", "spd", "spe")}, (0,), (1, 2, 3), 45),
+            2: Species(2, "Baltoy", {k: 1 for k in ("hp", "atk", "def", "spa", "spd", "spe")}, (0,), (4, 0, 4), 45),
+            3: Species(3, "Plain", {k: 1 for k in ("hp", "atk", "def", "spa", "spd", "spe")}, (0,), (1, 0, 0), 45)}
+    tables = NS(species=lambda i: mons.get(i, Species(i, "", {}, (), (), 0)), evolutions=lambda i: [],
+                ability=lambda a: NS(name=names.get(a, "")))
+    monkeypatch.setattr(S, "growth_rate", lambda ctx, i: "fast")
+    monkeypatch.setattr(S, "exp_yield", lambda ctx, i: 1)
+    out = S.decode_species(NS(tables=tables, profile=NS(rom_tables={"species": {"count": 4}})))
+    assert out["1"]["abilities"] == ["Own Tempo", "Tangled Feet", "Contrary"] and out["1"]["hidden_ability"] == "Contrary"
+    assert out["2"]["abilities"] == ["Levitate"] and out["2"]["hidden_ability"] is None
+    assert out["3"]["hidden_ability"] is None

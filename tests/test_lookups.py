@@ -139,11 +139,24 @@ def test_boss_info_shows_bag_ivs_possible_abilities_and_tile(tmp_path):
     v = L.boss_info(L.Extracted(tmp_path), name_or_id="winona-270")
     assert v["items"] == ["Hyper Potion", "Hyper Potion"]
     spinda, known = v["team"]
-    assert spinda["ability_one_of"] == ["Own Tempo", "Tangled Feet", "Contrary"] and "ability" not in spinda
+    # a species.json from before hidden_ability: the old list, flagged
+    assert spinda["ability_one_of"] == ["Own Tempo", "Tangled Feet", "Contrary"] and spinda["may_include_hidden"]
     assert known["ability"] == "Contrary" and "ability_one_of" not in known and spinda["ivs"] == ivs
-    assert v["at"]["x"] == 15 and v["at"]["y"] == 2 and v["at"]["map"] == "12.1" and v["at"]["map_name"]
+    assert "ability" not in spinda and "may_include_hidden" not in known
+    assert v["at"] == [{"map": "12.1", "map_name": v["at"][0]["map_name"], "x": 15, "y": 2}] and v["at"][0]["map_name"]
+    assert "at_unknown" not in v
+    files["species"]["327"]["hidden_ability"] = "Contrary"      # the hidden slot is never a trainer mon's
+    files["trainers"] = []                                     # no trainer record: its bag is unknown
+    files["script_events"] = [{**files["script_events"][0], "x": 3, "y": 4}, files["script_events"][0]]
+    for k in ("species", "trainers", "script_events"):
+        (tmp_path / f"{k}.json").write_text(json.dumps(files[k]))
+    v = L.boss_info(L.Extracted(tmp_path), name_or_id="winona-270")
+    assert v["team"][0]["ability_one_of"] == ["Own Tempo", "Tangled Feet"] and "may_include_hidden" not in v["team"][0]
+    assert v["items"] == "unknown"
+    assert [(p["x"], p["y"]) for p in v["at"]] == [(3, 4), (15, 2)]      # a trainer who stands in two places
     (tmp_path / "script_events.json").write_text("[]")      # no event: the tile is unknown, never guessed
-    assert L.boss_info(L.Extracted(tmp_path), name_or_id="winona-270")["at"] == "unknown"
+    v = L.boss_info(L.Extracted(tmp_path), name_or_id="winona-270")
+    assert v["at"] == [] and v["at_unknown"] is True
 
 
 def test_boss_info_rival_keeps_the_runs_starter_variant(ex):

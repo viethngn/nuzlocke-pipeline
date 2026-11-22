@@ -457,13 +457,19 @@ def _variant(b, starter) -> str:
     return "unknown" if tag is None else "yours" if tag == starter else f"not yours ({tag} starter)"
 
 
-def ability_one_of(ex, species_id) -> list[str]:
-    """The species' possible abilities (species.json): what a trainer mon with no set ability may have."""
-    return [a for a in (ex.species.get(species_id) or {}).get("abilities") or [] if a]
+def ability_one_of(ex, species_id) -> dict:
+    """What a trainer mon with no set ability may have: slot 0 or 1, never the hidden slot (species.json).
+    A species.json written before `hidden_ability` existed cannot tell the hidden slot: the list is flagged."""
+    sp = ex.species.get(species_id) or {}
+    names = [a for a in sp.get("abilities") or [] if a]
+    if "hidden_ability" not in sp:
+        return {"ability_one_of": names, "may_include_hidden": True}
+    return {"ability_one_of": [a for a in names if a != sp["hidden_ability"]]}
 
 
-def _boss_at(ex, trainer, mn) -> dict | list[dict] | str:
-    """Where the boss stands: its trainer_battle event(s) in script_events.json; "unknown" when the data has none."""
+def _boss_at(ex, trainer, mn) -> list[dict]:
+    """Where the boss stands: its trainer_battle event(s) in script_events.json (a rival may stand in several
+    places); empty when the data has none."""
     ev = ex._load("script_events") or []
     ev = ev if isinstance(ev, list) else ev.get("events", [])
     seen: dict = {}
@@ -472,7 +478,7 @@ def _boss_at(ex, trainer, mn) -> dict | list[dict] | str:
             seen.setdefault((e.get("map"), e.get("x"), e.get("y")), e)
     rows = [{"map": m, "map_name": mn.get(m) or e.get("map_name") or m, "x": x, "y": y}
             for (m, x, y), e in seen.items()]
-    return "unknown" if not rows else rows[0] if len(rows) == 1 else rows    # a rival may stand in several places
+    return rows
 
 
 def _boss_view(ex, b, cap_only=False, starter=None) -> dict:
@@ -481,12 +487,12 @@ def _boss_view(ex, b, cap_only=False, starter=None) -> dict:
     out = {"id": b["id"], "name": b["name"], "class": b.get("class_name"), "kind": b.get("kind"),
            "segment": b.get("segment"), "cap": b.get("cap"),
            "maps": [mn.get(m) or m for m in b.get("maps") or []],
-           "at": _boss_at(ex, b.get("trainer"), mn),
+           "at": (at := _boss_at(ex, b.get("trainer"), mn)), **({} if at else {"at_unknown": True}),
            "items": [i["item_name"] for i in tr.get("items") or [] if i.get("item_name")] if tr else "unknown",
            "team": [{"species": t["species_name"], "level": t["level"], "moves": t.get("move_names"),
                      "item": t.get("item_name"),
                      **({"ability": t["ability_name"]} if t.get("ability_name")
-                        else {"ability_one_of": ability_one_of(ex, t.get("species"))}),
+                        else ability_one_of(ex, t.get("species"))),
                      "ivs": t.get("ivs")} for t in b.get("team") or []]}
     if starter and b.get("kind") == "rival":
         out["variant"] = _variant(b, starter)
