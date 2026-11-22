@@ -734,11 +734,12 @@ class RulesEngine:
         except Exception:  # noqa: BLE001 - unreadable: the Exp. Charm is assumed in it
             return None
 
-    def _exp_up_to(self, m, foe, state, cap, bag) -> int | None:
+    def _exp_up_to(self, m, foe, state, cap, bag, trainer: bool = False) -> int | None:
         """exp_estimate's upper bound for one KO of ``foe`` by member ``m``, every exp_bonus counted; None when the
         foe's exp yield or level is unknown. A battle not known to be wild is bounded as a trainer's: x1.5 unless the
         exp formula's gen is 7 or later (expansion B_TRAINER_EXP_MULTIPLIER: Gen 7 dropped it). No split between
-        battlers is applied (expansion B_SPLIT_EXP at Gen 6+ splits none; older ones split it): an upper bound."""
+        battlers is applied (expansion B_SPLIT_EXP at Gen 6+ splits none; older ones split it): an upper bound.
+        ``trainer``: bound it as a trainer's whatever the ledger says."""
         from fractions import Fraction
 
         from pipeline.exec.grind import exp_bonus, exp_estimate, exp_gen
@@ -749,19 +750,21 @@ class RulesEngine:
         gen = exp_gen(self._profile)
         bonus = exp_bonus(m, self.species.get(m.species) or {}, gen=gen, items=self._items,
                           player_id=getattr(state, "player_id", None), bag=bag)
-        if self.ledger.battle_kind != "wild" and (gen is None or gen < 7):
+        if (trainer or self.ledger.battle_kind != "wild") and (gen is None or gen < 7):
             bonus *= Fraction(3, 2)
         return exp_estimate(fy, foe.level, m.level, gen=gen, bonus=bonus, cap=cap,
                             exp_cap=(self._profile.get("mechanics") or {}).get("exp_cap"))
 
     def _passes_cap(self, m, gain: int, cap: int) -> tuple[int | None, bool]:
         """(exp to the next level or None when unread, whether ``gain`` exp takes ``m`` past ``cap``)."""
-        from pipeline.state.storage import exp_to_next, level_from_exp
+        from pipeline.state.storage import exp_for_level, exp_to_next, level_from_exp
 
         rate = (self.species.get(getattr(m, "species", None)) or {}).get("growth_rate")
         if rate and isinstance(getattr(m, "exp", None), int):
             return exp_to_next(m.level, m.exp, rate), level_from_exp(m.exp + gain, rate) > cap
-        return None, m.level >= cap - 1      # exp unreadable: a member at or one under the cap is taken to pass
+        if rate:      # exp unread: taken at the top of its level, one short of the next
+            return None, level_from_exp(exp_for_level(m.level + 1, rate) - 1 + gain, rate) > cap
+        return None, m.level >= cap - 1      # growth rate unknown too: a member at or one under the cap is taken to pass
 
     def boss_exp(self, state, foes: list, double: bool) -> dict | None:
         """{members, note}: the exp a boss's whole team (``foes``: species and level) can give each living party
@@ -777,16 +780,23 @@ class RulesEngine:
         for m in self._ours(state):
             if getattr(m, "is_egg", False) or self._is_dead(m) or m.level > cap:
                 continue
-            gain = sum(g for f in foes if (g := self._exp_up_to(m, f, state, cap, bag)) is not None)
-            to_next, passes = self._passes_cap(m, gain, cap)
+            gains = [self._exp_up_to(m, f, state, cap, bag, trainer=True) for f in foes]
+            if None in gains:      # a foe's exp yield or level unknown: no partial sum that could read as safe
+                rows.append({"name": self._name(m), "level": m.level, "cap": cap, "exp_to_next": None,
+                             "gain_up_to": None, "passes_cap": None})
+                continue
+            to_next, passes = self._passes_cap(m, sum(gains), cap)
             rows.append({"name": self._name(m), "level": m.level, "cap": cap, "exp_to_next": to_next,
-                         "gain_up_to": gain, "passes_cap": passes})
+                         "gain_up_to": sum(gains), "passes_cap": passes})
         over = ", ".join(r["name"] for r in rows if r["passes_cap"])
+        unknown = any(r["gain_up_to"] is None for r in rows)
         return {"members": rows, "note": (
             f"gain_up_to is an upper bound: the exp of every foe of this boss as if that one Pokémon took every KO "
             f"(level cap {cap})" + (", and in this double battle both Pokémon on the field gain" if double else "")
             + (f". It can take past the cap (then it is benched): {over}" if over else
-               ". It takes no one past the cap") + ".")}
+               "" if unknown else ". It takes no one past the cap")
+            + (". The team's exp is not fully known (a foe's exp yield or level is unknown): gain_up_to and "
+               "passes_cap are None" if unknown else "") + ".")}
 
     def exp_cap_note(self, state, battlers: list[int] | None = None, cap: int | None = None) -> dict | None:
         """{members, note} when one KO of a living foe in ``state``'s battle (wild or trainer) could take a living party

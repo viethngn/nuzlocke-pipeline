@@ -603,7 +603,11 @@ def test_bury_with_keep_item_buries_it_with_the_item():
 def test_bury_of_a_holder_refused_for_another_reason_still_names_the_item():
     g, ex = _holder(pm(100, dead=True))
     r = ex.bury(2)
-    assert r["reason"] == "last_pokemon" and r["held_item"] == "Potion" and "take_item" in r["hint"] and g.log == []
+    assert r["reason"] == "last_pokemon" and r["held_item"] == "Potion" and g.log == []
+    assert r["hint"].startswith("Gone holds Potion") and "keep_item" not in r["hint"]    # it cannot help here
+    g, ex = _holder(pm(100, dead=True))
+    r = ex.bury(2, keep_item=True)
+    assert r["reason"] == "last_pokemon" and r["held_item"] == "Potion" and "keep_item" not in r["hint"]
 
 
 def test_bury_of_one_holding_nothing_is_unchanged():

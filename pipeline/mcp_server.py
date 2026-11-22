@@ -487,7 +487,7 @@ def give_item(slot: int | str, item: str, reason: str | None = None) -> dict:
 
 @mcp.tool()
 def take_item(slot: int | str, reason: str | None = None) -> dict:
-    """[act] Take the held item from the party Pokemon in `slot` (its nickname, recommended, or its party index counted from 0, 0-5) back into the bag: party menu, ITEM, TAKE. The held item is verified empty in RAM after (done/taken). Refuses (nothing pressed) for a dead Pokemon (rule_blocked) or one holding nothing (holding_nothing). Optional `reason` is recorded as a decision event. The result's `resolved` names who `slot` resolved to; an unknown name (unknown_name) or an index past the party (bad_slot) is refused with the party by index in the hint, nothing pressed."""
+    """[act] Take the held item from the party Pokemon in `slot` (its nickname, recommended, or its party index counted from 0, 0-5) back into the bag: party menu, ITEM, TAKE. The held item is verified empty in RAM after (done/taken). Works on a dead Pokemon too (take its item before `bury`). Refuses (nothing pressed) for one holding nothing (holding_nothing). Optional `reason` is recorded as a decision event. The result's `resolved` names who `slot` resolved to; an unknown name (unknown_name) or an index past the party (bad_slot) is refused with the party by index in the hint, nothing pressed."""
     vals, notes, bad = _by_name([("slot", slot, 1, "")], _party_mons)
     if bad:
         return bad
@@ -574,14 +574,15 @@ def pc_move(from_box: int | str, from_slot: int | str, to_box: int | str, reason
 
 
 @mcp.tool()
-def bury(slot: int | str, reason: str | None = None) -> dict:
-    """[act] Put the dead party Pokemon in `slot` (its nickname, recommended, or its party index counted from 0, 0-5) into the graveyard box (rules `pc.graveyard_box`, default the last box) at a Pokemon Center PC; a `pc_deposit` event with why=bury. Refused (rule_blocked) for a Pokemon that is not dead. Same checks and presses as pc_deposit. Optional `reason` is recorded as a decision event. The result's `resolved` names who `slot` resolved to; an unknown name (unknown_name) or an index past the party (bad_slot) is refused with the party by index in the hint, nothing pressed."""
+def bury(slot: int | str, keep_item: bool = False, reason: str | None = None) -> dict:
+    """[act] Put the dead party Pokemon in `slot` (its nickname, recommended, or its party index counted from 0, 0-5) into the graveyard box (rules `pc.graveyard_box`, default the last box) at a Pokemon Center PC; a `pc_deposit` event with why=bury. Refused (rule_blocked) for a Pokemon that is not dead. Same checks and presses as pc_deposit. One holding an item is refused (holds_item, nothing pressed, `held_item` named): `take_item` first, or `keep_item=True` to bury it with the item (no tool reaches it in the graveyard box). Optional `reason` is recorded as a decision event. The result's `resolved` names who `slot` resolved to; an unknown name (unknown_name) or an index past the party (bad_slot) is refused with the party by index in the hint, nothing pressed."""
     vals, notes, bad = _by_name([("slot", slot, 1, "")], _party_mons)
     if bad:
         return bad
     slot, = vals
-    args = {"slot": slot, "reason": reason}
-    return _noted(_shown(_play("bury", args, lambda: _guard(lambda: _get_ctx()[2].bury(slot, _graveyard_ref())))), notes)
+    args = {"slot": slot, "keep_item": keep_item, "reason": reason}
+    return _noted(_shown(_play("bury", args, lambda: _guard(lambda: _get_ctx()[2].bury(slot, _graveyard_ref(),
+                                                                                    keep_item=keep_item)))), notes)
 
 
 @mcp.tool()
