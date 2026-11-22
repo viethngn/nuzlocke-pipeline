@@ -910,3 +910,38 @@ def test_one_unnamed_evolution_completes_after_one_allow():
     assert a.battle_turn({"move": 0})["reason"] == "evolution"
     r = a.battle_turn({"evolution": "allow"})
     assert r["status"] == "done" and r["reason"] == "battle_won", r
+
+
+def _two_buffer_nodes():
+    # the end line in gDisplayedStringBattle while gStringVar4 still holds "is evolving", and the other way round
+    n = win_nodes("evo")
+    n["evo"] = {"cb2": "evo", "vartext": "What?\nHOTWINGS is evolving!", "on": {"A": "evo2", "B": "evo_x"}}
+    n["evo2"] = {"cb2": "evo", "text": "HOTWINGS evolved into Sp256!", "vartext": "What?\nHOTWINGS is evolving!",
+                 "on": {"A": "fade"}}
+    n["evo_x"] = {"cb2": "evo", "text": "Huh? HOTWINGS\nstopped evolving!", "vartext": "What?\nHOTWINGS is evolving!",
+                  "on": {"A": "fade"}}
+    n["evo_c"] = {"cb2": "evo", "text": "HOTWINGS evolved into Sp256!", "vartext": "What?\nSIDEKICK is evolving!",
+                  "on": {"A": "evo_c2"}}
+    n["evo_c2"] = {"cb2": "evo", "text": "SIDEKICK evolved into Sp257!", "vartext": "What?\nSIDEKICK is evolving!",
+                   "on": {"A": "fade"}}
+    n["fade"], n["over"] = FADE, OVER
+    return n
+
+
+@pytest.mark.parametrize("choice", ["allow", "cancel"])
+def test_a_stale_is_evolving_in_the_other_buffer_does_not_ask_again(choice):
+    f, a = mk(_two_buffer_nodes(), party=PARTY4)
+    assert a.battle_turn({"move": 0})["reason"] == "evolution"
+    r = a.battle_turn({"evolution": choice})
+    assert r["status"] == "done" and r["reason"] == "battle_won", r
+
+
+def test_a_new_evolution_beside_a_stale_end_line_is_asked_once():
+    n = _two_buffer_nodes()
+    n["evo2"]["on"] = {"A": "evo_c"}
+    f, a = mk(n, party=PARTY4)
+    assert a.battle_turn({"move": 0})["reason"] == "evolution"
+    r = a.battle_turn({"evolution": "allow"})
+    assert r["reason"] == "evolution" and r["mon"] == "SIDEKICK" and f.cur == "evo_c", r
+    r = a.battle_turn({"evolution": "allow"})
+    assert r["status"] == "done" and r["reason"] == "battle_won", r
