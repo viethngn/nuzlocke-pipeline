@@ -284,3 +284,15 @@ def test_a_detour_names_only_the_trainers_it_avoids_and_the_ones_it_still_passes
     assert r["reason"] == "trainer_ahead" and r["detour"] is True and sim.presses == []
     assert r["trainers"]["short_way"] == ["a trainer"] and [w["at"] for w in r["trainers"]["on_path"]] == [[6, 0]]
     assert "at (3, 0) would see you" in r["hint"] and "still passes a trainer at (6, 0)" in r["hint"]
+
+
+def test_trainer_ahead_shows_its_held_items_and_bag():
+    """Audit r6 #1: the stop shows what trainers.json knows: the trainer's bag and each Pokemon's held item."""
+    sim, ex = setup(corridor(), trainer(4, 1), rom=ROM)
+    ex._trainers = {318: {"id": 318, "class_name": "Hiker", "name": "Ed", "double": False,
+                          "items": [{"item": 30, "item_name": "Hyper Potion"}],
+                          "party": [{"species_name": "Vigoroth", "level": 23, "item_name": "Sitrus Berry"},
+                                    {"species_name": "Geodude", "level": 21, "item_name": None}]}}
+    seen = ex.walk_to(7, 2)["trainers"]["on_path"][0]
+    assert seen["items"] == ["Hyper Potion"]
+    assert seen["team"] == ["Vigoroth Lv23 (Sitrus Berry)", "Geodude Lv21"]
