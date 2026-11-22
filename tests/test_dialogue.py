@@ -105,12 +105,17 @@ def test_mode_overworld_unlocked_and_prompt_flag():
     assert st.mode == "dialogue" and st.prompt_open and st.cursor == 2
 
 
-def test_prompt_open_only_for_a_window_shaped_like_the_menu():
-    # the field message box (27x4) left in a stale two-entry sMenu: plain speech, not a prompt
-    assert not read_state(Mem(lock=1, bg=1, shape=(27, 4)), profile()).prompt_open
-    assert read_state(Mem(lock=1, bg=1, shape=(6, 4)), profile()).prompt_open          # yes/no window
-    assert read_state(Mem(lock=1, bg=1, n=3, shape=(10, 6)), profile()).prompt_open    # three-entry list
-    assert not read_state(Mem(lock=1, bg=1, n=3, shape=(8, 2)), profile()).prompt_open  # height 2 for 3 entries
+def test_prompt_open_rules_out_only_a_message_box_wide_window():
+    # measured false prompts: the 27x4 field message box named by a stale sMenu (speech n=1, Match Call n=2)
+    assert not read_state(Mem(lock=1, bg=1, n=1, shape=(27, 4)), profile()).prompt_open
+    assert not read_state(Mem(lock=1, bg=1, n=2, shape=(27, 4)), profile()).prompt_open
+    # measured real prompts: yes/no 5x4, bag USE/CANCEL 7x4, party submenu 10x6
+    assert read_state(Mem(lock=1, bg=1, n=2, shape=(5, 4)), profile()).prompt_open
+    assert read_state(Mem(lock=1, bg=1, n=2, shape=(7, 4)), profile()).prompt_open
+    assert read_state(Mem(lock=1, bg=1, n=3, shape=(10, 6)), profile()).prompt_open
+    # height is not 2 per entry: a 2-column grid and a scrolling list are still prompts
+    assert read_state(Mem(lock=1, bg=1, n=4, shape=(12, 4)), profile()).prompt_open
+    assert read_state(Mem(lock=1, bg=1, n=8, shape=(10, 12)), profile()).prompt_open
 
 
 def test_mode_needs_overworld_callback_and_symbols():
