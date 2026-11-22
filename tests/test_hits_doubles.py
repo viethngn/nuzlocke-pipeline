@@ -162,3 +162,13 @@ def test_the_attackers_own_seat_changing_is_not_a_target():
     after = {**field(fl=12, names=names), "left": mon("left", "BUOY", 20, 0xA4)}
     _, hits = run([("GALE used U-turn!", field(names=names)), ("GALE went back to you!", after)], settled=after)
     assert [(h["target_pos"], h["damage"], h.get("target_left")) for h in hits] == [("foe_left", 8, None)]
+
+
+def test_confusion_self_hit_is_its_own_record_on_the_confused_position():
+    names = ("GALE", "KNOT", "WURMPLE", "ZUBAT")
+    _, hits = run([("The opposing ZUBAT used Supersonic!", field(names=names)), ("KNOT is confused!", field(names=names)),
+                   ("It hurt itself in its confusion!", field(names=names)),
+                   ("GALE used Tackle!", field(right=14, names=names))], settled=field(right=14, fl=15, names=names))
+    conf = hits[1]
+    assert (conf["source"], conf["target_pos"], conf["damage"], conf["side"]) == ("confusion", "right", 6, "you"), hits
+    assert hits[0]["move"] == "Supersonic" and hits[0]["damage"] in (None, 0) and hits[0]["target_pos"] != "right"

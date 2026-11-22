@@ -82,12 +82,14 @@ def check_log(run_dir) -> list[dict]:
                 else ("could_be_up_to", "maxPct")
             # the top of every number the row showed: its bound, the doubled hit on a hidden target, a growing move's
             # next power, a spread move's full number
-            shown = []
+            # a foe's row shows its next hit: grows_to (a chain's top step) and the doubled hit are no bound on it
+            shown, ours = [], hit.get("side") != "foe"
             if isinstance(pred, dict):
-                x2 = pred.get("x2_if_you_move_first")
-                shown = [pred.get(k) for k in (*keys, "grows_to")] + \
+                x2 = pred.get("x2_if_you_move_first") if ours else None
+                shown = [pred.get(k) for k in (*keys, *(("grows_to",) if ours else ()))] + \
                     ([x2.get(k) for k in keys] if isinstance(x2, dict) else []) + \
-                    [v[-1] for k in ("fullPct", "fullPct_x2_if_you_move_first") if isinstance(v := pred.get(k), list) and v]
+                    [v[-1] for k in ("fullPct", *(("fullPct_x2_if_you_move_first",) if ours else ()))
+                     if isinstance(v := pred.get(k), list) and v]
             top = max((x for x in shown if isinstance(x, (int, float))), default=None)
             dmg = hit.get("damage")
             if top is not None and isinstance(max_hp, int) and isinstance(dmg, int) and dmg > top * max_hp / 100 + 1:

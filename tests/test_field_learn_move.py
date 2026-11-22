@@ -247,7 +247,7 @@ def test_tm_handed_over_reports_the_count_after_the_learn_and_the_move_slot():
     ex.party[0].__dict__.update(species=7, hp=10, level=9, status=0, pp=[5, 5, 5, 5])
     bag = {"TM/HM": [{"id": 600, "qty": 1}]}
     ex._read_bag = lambda: bag
-    ex._tm_pending = {"item": "Tm19", "item_id": 600, "qty_before": 1}
+    ex._tm_pending = {"item": "Tm19", "item_id": 600, "qty_before": 1, "move": "Y"}
     orig = ex._menus_cache.tap
 
     def tap(k, n):          # the game removes the TM once the move is written
@@ -275,8 +275,24 @@ def test_a_declined_tm_learn_spends_nothing_and_logs_no_item():
     ex._menus_cache = PagedDrv(ex)
     ex._items_cache[600]["pocket"] = "TM/HM"
     ex._read_bag = lambda: {"TM/HM": [{"id": 600, "qty": 1}]}
-    ex._tm_pending = {"item": "Tm19", "item_id": 600, "qty_before": 1}
+    ex._tm_pending = {"item": "Tm19", "item_id": 600, "qty_before": 1, "move": "Y"}
     r = ex.field_learn_move(None)
     assert r["status"] == "done" and r["reason"] == "skipped" and r["qty"] == {"before": 1, "after": 1}, r
     assert not any(e["type"] == "tm_taught" for e in r["new_events"]) and "item_event" not in r
     assert ex._tm_pending is None
+
+
+def test_a_stale_tm_never_turns_a_later_learn_into_tm_taught():
+    """use_item(TM) handed over, learn_move came back early (not_my_turn) and the player finished the TM by hand;
+    later a move tutor asks the same party-menu question for another move: a move_learned, no tm_taught, no item_used."""
+    ex = Ex([])
+    ex._items_cache[600]["pocket"] = "TM/HM"
+    ex._read_bag = lambda: {"TM/HM": [{"id": 600, "qty": 0}]}
+    ex._tm_pending = {"item": "Tm19", "item_id": 600, "qty_before": 1, "move": "Surf"}
+    ex._menus_cache = PagedDrv(ex, msg="m0 learned surf!")
+    assert ex.field_learn_move(0)["reason"] == "not_my_turn" and ex._tm_pending is None
+    ex._tm_pending = {"item": "Tm19", "item_id": 600, "qty_before": 1, "move": "Surf"}   # cleared or not: a tutor's question
+    ex._menus_cache = PagedDrv(ex)
+    r = ex.field_learn_move(2)
+    assert r["status"] == "done" and r["new_events"][0]["type"] == "move_learned", r
+    assert "item_event" not in r and "qty" not in r and ex._tm_pending is None

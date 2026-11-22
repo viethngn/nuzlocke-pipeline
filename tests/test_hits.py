@@ -216,3 +216,39 @@ def test_attacker_switching_out_keeps_the_targets_damage():
     _, hits = run([("HOTWINGS used U-turn!", before), ("HOTWINGS went back to you!", after)], settled=after)
     h = hits[0]
     assert (h["target"], h["damage"], "target_left" in h) == ("WURMPLE", 8, False)
+
+
+def test_absorb_ability_heal_is_not_an_item():
+    """"X restored HP using its Water Absorb!" (an ability's text): source other, not item."""
+    _, hits = run([("HOTWINGS used WATER GUN!", snap()), ("Wild WURMPLE restored HP using its Water Absorb!", snap()),
+                   ("What will HOTWINGS do?", snap())], settled=snap(foe_hp=20))
+    assert hits[1]["target"] == "Wild WURMPLE" and hits[1]["source"] == "other", hits
+
+
+def test_confusion_self_hit_is_its_own_record_on_the_confused_battler():
+    """Live: "It hurt itself in its confusion!" added the self-hit to the open hit (the move that confused)."""
+    _, hits = run([("Wild WURMPLE used SUPERSONIC!", snap()), ("HOTWINGS became confused!", snap()),
+                   ("HOTWINGS is confused!", snap()), ("It hurt itself in its confusion!", snap()),
+                   ("Wild WURMPLE used TACKLE!", snap(you_hp=15))], settled=snap(you_hp=12))
+    sup, conf, tackle = hits
+    assert sup["move"] == "SUPERSONIC" and sup["damage"] is None
+    assert (conf["source"], conf["side"], conf["target"], conf["damage"], conf["unknown"]) == (
+        "confusion", "you", "HOTWINGS", 3, [])
+    assert tackle["damage"] == 3
+    # no "X is confused!" seen: the self-hit's battler is unknown, never guessed
+    _, hits = run([("Wild WURMPLE used TACKLE!", snap()), ("It hurt itself in its confusion!", snap(you_hp=15))])
+    assert hits[1]["source"] == "confusion" and hits[1]["target"] is None and set(hits[1]["unknown"]) >= {"side", "target"}
+
+
+def test_leech_seed_sap_names_the_seeders_side_not_the_battler_on_its_seat():
+    """Live run-live-checks e001177: the sap was side unknown; its KO must not name whoever holds our seat now."""
+    ev, hits = run([("Wild WURMPLE's health is sapped by LEECH SEED!", snap(foe_hp=2)),
+                    ("Wild WURMPLE fainted!", snap(foe_hp=0))])
+    assert (hits[0]["side"], hits[0]["attacker"], hits[0]["target"]) == ("you", None, "Wild WURMPLE")
+    assert ev[0]["type"] == "ko" and ev[0]["attacker"] is None and "attacker" in ev[0]["unknown"]
+
+
+def test_item_line_by_a_trainer_named_like_a_battler_is_an_item_line():
+    """A trainer whose name equals a nickname on the field: "WALLY used Potion!" is still an item line."""
+    ev, hits = run([("WALLY used Potion!", snap(you="WALLY"))])
+    assert hits == [] and ev == [{"type": "battle_item", "user": "WALLY", "item": "Potion", "turn": 1}]

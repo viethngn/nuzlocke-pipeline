@@ -25,10 +25,12 @@ FAINT_RE = re.compile(r"^(.+?) fainted!")
 HURT_RE = re.compile(r"^(.+?) (?:was|is) (?:hurt|damaged) by (.+?)[!.]|^(.+?) is (buffeted|pelted) by (.+?)[!.]"
                      r"|^(.+?) is hit with recoil")
 SAPPED_RE = re.compile(r"^(.+?)'s health is sapped by ")
-# The engine's heal texts: Ingrain, Aqua Ring, an item's or ability's 1/16 (Leftovers, Black Sludge, Rain Dish), a berry
+# The engine's heal texts: Ingrain, Aqua Ring, an item's or ability's 1/16 (Leftovers, Black Sludge, Rain Dish), an
+# absorbing ability ("X restored HP using its Water Absorb!"), a berry
 HEAL_RE = re.compile(r"^(.+?) absorbed nutrients with its roots|^aqua ring restored (.+?)'s hp"
                      r"|^(.+)'s (.+?) restored its hp a little|^(.+?) restored hp using its |^(.+)'s (.+?) restored health", re.I)
 MULTI_RE = re.compile(r"hit (\d+) time", re.I)
+CONFUSED_RE = re.compile(r"^(.+?) is confused!")
 ITEMS = ("life orb", "rocky helmet", "sticky barb", "black sludge", "jaboca", "rowap")
 # A faint its user's own move caused (item 83), by the move's effect (expansion 1.9.3 src/data/moves_info.h:
 # Self-Destruct, Explosion and Misty Explosion are EFFECT_EXPLOSION, Lunar Dance is EFFECT_HEALING_WISH, Steel Beam and
@@ -149,6 +151,7 @@ class HitTracker:
         self._closed: list[dict] = []
         self._prev: tuple[dict, str | None] | None = None   # the last closed hit and its target side
         self._own: tuple[dict, str | None, int | None] | None = None  # the last closed move: hit, self kind, user's HP
+        self._confused: str | None = None    # the battler the last "X is confused!" named, until a move is used
         self.memory.reset()
 
     # -- format hooks (singles) -----------------------------------------------------------------
@@ -206,11 +209,23 @@ class HitTracker:
         o = self._open
         if (m := FAINT_RE.match(s)):
             events.append(self._faint(m.group(1), snap, s))
+        elif (m := CONFUSED_RE.match(s)):
+            self._confused = m.group(1)
+        elif "hurt itself in its confusion" in low:
+            # its own record on the battler "X is confused!" named (else unknown): never the open hit's damage
+            self._close()
+            name, self._confused = self._confused, None
+            tside = side_of(name, snap) if name else "unknown"
+            self._begin(snap, s, side=tside, attacker=name, move=None, source="confusion", target=name,
+                        unknown=[] if tside != "unknown" else ["side"] + ([] if name else ["target"]),
+                        **self._seats(snap, name or "", tside, True))
         elif (m := MOVE_RE.match(s)) and " to get pumped" not in low and "instructed" not in low:
             self._close()
+            self._confused = None
             side = side_of(m.group(1), snap)
-            # "<user> used <item>!" (sText_PlayerUsedItem / sText_TrainerUsedItem): a bag item or ball, not a move
-            if side == "unknown" and self._is_item and self._is_item(m.group(2).strip()):
+            # "<user> used <item>!" (sText_PlayerUsedItem / sText_TrainerUsedItem): a bag item or ball, not a move;
+            # a Pokémon never uses a bag item, so a trainer named like a battler on the field is still the user
+            if self._is_item and self._is_item(m.group(2).strip()):
                 events.append({"type": "battle_item", "user": m.group(1), "item": m.group(2).strip(), "turn": self.turn})
                 return
             self._begin(snap, s, side=side, attacker=m.group(1), move=m.group(2).strip(), source="move",
@@ -219,7 +234,9 @@ class HitTracker:
             self._close()
             name, source, heal, d = r
             tside = side_of(name, snap)
-            self._begin(snap, s, side="unknown", attacker=None, move=None, source=source, target=name, heal=heal, d=d,
+            # Leech Seed's sap: the seeder's side is the other one (its battler may have left: attacker stays null)
+            side = (_other(tside) or "unknown") if SAPPED_RE.match(s) else "unknown"
+            self._begin(snap, s, side=side, attacker=None, move=None, source=source, target=name, heal=heal, d=d,
                         unknown=[] if tside != "unknown" else ["side"], **self._seats(snap, name, tside, True))
         elif o is not None:
             if "critical hit" in low:
@@ -249,8 +266,10 @@ class HitTracker:
         if (m := SAPPED_RE.match(s)):
             return m.group(1), "other", False, 8
         if (m := HEAL_RE.match(s)):
-            if m.group(5) or m.group(6):
-                return m.group(5) or m.group(6), "item", True, None   # a berry: its amount depends on the berry
+            if m.group(5):          # "X restored HP using its Y!": an ability (Water Absorb, Volt Absorb), not an item
+                return m.group(5), "other", True, None
+            if m.group(6):
+                return m.group(6), "item", True, None   # a berry: its amount depends on the berry
             item = (m.group(4) or "").lower() in ("leftovers", "black sludge")
             return m.group(1) or m.group(2) or m.group(3), "item" if item else "other", True, 16
         m = HURT_RE.match(s)
@@ -385,7 +404,8 @@ class HitTracker:
             hit = self._close()
         self.memory.faint(side)
         ev = {"type": {"foe": "ko", "you": "faint"}.get(side, "faint_unknown"), "hit": hit,
-              "attacker": snap.get(att) if att in ("you", "foe") else None, "target": snap.get(side),
+              # a hit with no attacker (a Leech Seed sap) names a side, not who is on that seat now
+              "attacker": snap.get(att) if att in ("you", "foe") and hit["attacker"] is not None else None, "target": snap.get(side),
               "turn": self.turn, "personality": (snap.get(side) or {}).get("personality")}
         # attacker is null by design for residual/other causes; side null means the text named no known battler
         ev["unknown"] = [k for k in ("personality", "target") if ev[k] is None] + (

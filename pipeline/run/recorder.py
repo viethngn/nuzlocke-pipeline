@@ -727,7 +727,8 @@ class Recorder:
                 sd = self._battle_data or {}
                 partner = "partner" in (getattr(before, "battle_format", None), getattr(after, "battle_format", None))
                 wild = sd.get("kind") == "wild"  # a wild Pokémon uses no items: no owner is invented
-                side = "you" if ours else "unknown" if partner or wild else "foe"
+                # the player's name unread: a line naming someone else may still be ours
+                side = "you" if ours else "unknown" if partner or wild or len(player) < 2 else "foe"
                 self._emit("battle_item", {k: v for k, v in ev.items() if k != "type"}
                            | {"side": side, "battle_kind": sd.get("kind")}
                            | ({} if wild else {"trainer": sd.get("trainer")}), after, ids=ids)
