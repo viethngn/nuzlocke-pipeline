@@ -382,26 +382,34 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
                 row["shown"] = not state.flag(g["flag"])
         out["gifts"].append(row)
     out["statics"] = [{k: g.get(k) for k in ("species", "species_name", "level", "map")} for g in a.get("statics") or []]
-    out["trainers"] = _area_trainers(ex, a, state, mn)
+    out["trainers"] = _area_trainers(ex, a, state, mn, _run_starter(ex, ledger))
     return out
 
 
-def _area_trainers(ex, a, state, mn) -> dict[str, list[dict]]:
-    """The trainer_battle events on the area's maps (script_events.json) joined with trainers.json, by map name.
-    `beaten` is the game's trainer flag (absent with no state, null when the flags are not read); a beaten trainer's
-    team is left out to keep a busy route short."""
+def _area_trainers(ex, a, state, mn, starter=None) -> dict[str, list[dict]]:
+    """The trainer_battle events on the area's maps (script_events.json) joined with trainers.json, by map name
+    ("Name (group.num)" when several maps share that name). `beaten` is the game's trainer flag
+    (absent with no state, null when the flags are not read); a beaten trainer's team is left out to keep a busy
+    route short. A rival's fights for another starter are left out (bosses.json variants, as boss_info does)."""
     ev = ex._load("script_events") or []
     ev = ev if isinstance(ev, list) else ev.get("events", [])
     maps = set(a.get("maps") or [])
     seen: dict = {}     # (trainer, map) -> its tiles: twins are two objects of one trainer
     for e in ev:
         if e.get("type") == "trainer_battle" and e.get("map") in maps:
-            tiles = seen.setdefault((e.get("trainer"), e["map"]), (e, []))[1]
+            tid = e.get("trainer")      # no id: each tile is its own trainer
+            key = (tid, e["map"]) if tid is not None else (None, e["map"], e.get("x"), e.get("y"))
+            tiles = seen.setdefault(key, (e, []))[1]
             if e.get("x") is not None and e.get("y") is not None and [e["x"], e["y"]] not in tiles:
                 tiles.append([e["x"], e["y"]])
     trs = {t.get("id"): t for t in ex._load("trainers") or []}
+    tags = {b.get("trainer"): b["variant"] for b in ex.bosses if b.get("variant")}
+    if starter:
+        seen = {k: v for k, v in seen.items() if tags.get(k[0], {}).get("starter", starter) == starter}
+    name_of = {m: mn.get(m) or e.get("map_name") or m for (_, m, *_), (e, _) in seen.items()}
+    shared = {n for n in name_of.values() if sum(v == n for v in name_of.values()) > 1}
     out: dict = {}
-    for (tid, m), (e, tiles) in sorted(seen.items(), key=lambda kv: (kv[0][1], (kv[1][1] or [[0, 0]])[0][::-1])):
+    for (tid, m, *_), (e, tiles) in sorted(seen.items(), key=lambda kv: (kv[0][1], (kv[1][1] or [[0, 0]])[0][::-1])):
         t = trs.get(tid)
         row: dict = {"name": " ".join(n for n in (t.get("class_name"), t.get("name")) if n) if t
                      else e.get("trainer_name") or f"trainer {tid}", "at": tiles}
@@ -409,6 +417,10 @@ def _area_trainers(ex, a, state, mn) -> dict[str, list[dict]]:
             row["at_unknown"] = True
         if t and t.get("double"):
             row["double"] = True
+        if tid in tags and not starter:     # one row per rival variant: which is this run's is not known
+            row["variant_unknown"] = True
+        if tid in tags and tags[tid].get("player_gender"):  # the player's gender is not read: both stay
+            row["player_gender"] = tags[tid]["player_gender"]
         beaten: dict = {}
         if state is not None:
             flags = bool(getattr(state, "flags", b""))
@@ -418,7 +430,8 @@ def _area_trainers(ex, a, state, mn) -> dict[str, list[dict]]:
         if beaten.get("beaten") is not True:
             row["team"] = [f"{p['species_name']} Lv{p['level']}" for p in t.get("party") or []] if t else "unknown"
         row.update(beaten)
-        out.setdefault(mn.get(m) or e.get("map_name") or m, []).append(row)
+        # one name, several maps: the key names the "group.num" travel_to takes
+        out.setdefault(f"{name_of[m]} ({m})" if name_of[m] in shared else name_of[m], []).append(row)
     return out
 
 

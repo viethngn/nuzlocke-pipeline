@@ -382,7 +382,38 @@ def test_area_info_lists_trainers_and_which_are_beaten(tmp_path):
 
 def test_area_info_trainers_stay_small(ex):
     import json
-    n = lambda a: sum(map(len, L.area_info(ex, area=a)["trainers"].values()))      # noqa: E731
+    led = ledger(ex)
+    led.starter = sid(ex, "Mudkip")         # a run knows its starter: the rival's other variants drop out
+    n = lambda a, lg=None: sum(map(len, L.area_info(ex, lg, area=a)["trainers"].values()))      # noqa: E731
     worst = max(ex.areas, key=n)
-    rows = L.area_info(ex, area=worst)["trainers"]
-    assert n(worst) >= 30 and len(json.dumps(rows)) <= 100 * n(worst)     # about 2,000 characters for 20 unbeaten
+    rows = L.area_info(ex, led, area=worst)["trainers"]
+    assert n(worst, led) >= 30 and len(json.dumps(rows)) <= 100 * n(worst, led)    # ~2,000 chars for 20 unbeaten
+
+
+def test_area_info_trainers_name_the_map_and_only_this_runs_rival(tmp_path):
+    import json
+    ev = lambda m, x, tid, **k: {"type": "trainer_battle", "map": m, "map_name": "Mt. Ash", "x": x, "y": 1,  # noqa: E731
+                                  "trainer": tid, **k}
+    files = {
+        "areas": {"areas": [{"id": "mt-ash", "name": "Mt. Ash", "maps": ["5.1", "5.2", "5.3"], "encounters": {}}]},
+        "species": {"1": {"name": "Treecko"}, "2": {"name": "Mudkip"}},
+        "trainers": [{"id": i, "class_name": "Rival", "name": "Kai", "party": []} for i in (20, 21, 22)],
+        "bosses": {"bosses": [{"id": f"kai-{i}", "trainer": i, "name": "Kai", "kind": "rival",
+                               "variant": {"starter": st, "player_gender": g}}
+                              for i, st, g in ((20, "Treecko", "male"), (21, "Mudkip", "male"),
+                                               (22, "Mudkip", "female"))], "segments": []},
+        "script_events": [ev("5.1", 2, 20), ev("5.1", 2, 21), ev("5.1", 2, 22),
+                          ev("5.2", 4, None), ev("5.2", 6, None), {**ev("5.3", 1, None), "map_name": "Ash Hut"}],
+    }
+    for k, v in files.items():
+        (tmp_path / f"{k}.json").write_text(json.dumps(v))
+    ex = L.Extracted(tmp_path)
+    out = L.area_info(ex, area="mt-ash")["trainers"]
+    # two maps share the name: each key carries the "group.num" travel_to takes; a unique name stays bare
+    assert sorted(out) == ["Ash Hut", "Mt. Ash (5.1)", "Mt. Ash (5.2)"]
+    assert [r["at"] for r in out["Mt. Ash (5.2)"]] == [[[4, 1]], [[6, 1]]]     # no trainer id: one row per tile
+    assert len(out["Mt. Ash (5.1)"]) == 3 and all(r["variant_unknown"] for r in out["Mt. Ash (5.1)"])  # no starter
+    led = RunLedger()
+    led.starter = 2
+    mine = L.area_info(ex, led, area="mt-ash")["trainers"]["Mt. Ash (5.1)"]
+    assert [r["player_gender"] for r in mine] == ["male", "female"] and not any("variant_unknown" in r for r in mine)
