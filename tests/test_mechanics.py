@@ -320,8 +320,30 @@ def test_secondary_serene_grace_shield_dust():
     fl = mv("Bite", secondary=[{"effect": 9, "chance": 30, "self": False}])
     assert secondary_summary(mon(), mon(), fl, R9, user_first=False) == []
     assert secondary_summary(mon(), mon(), fl, R9, user_first=True) == ["30% flinch"]
-    odd = mv("X", secondary=[{"effect": 40, "chance": 20, "self": False}])
-    assert secondary_summary(mon(), mon(), odd, R9) == ["20% effect 40"]
+    odd = mv("X", secondary=[{"effect": 70, "chance": 20, "self": False}])
+    assert secondary_summary(mon(), mon(), odd, R9) == ["20% effect 70"]
+
+
+def test_secondary_stat_changes_by_name_and_contrary_simple():
+    # expansion 1.9.3 MOVE_EFFECT ids: DEF_MINUS_1 23, SPD_MINUS_1 24, ATK_DEF_DOWN 38, SP_ATK_MINUS_2 49
+    smash = mv("Rock Smash", "Fighting", secondary=[{"effect": 23, "chance": 50, "self": False}])
+    assert secondary_summary(mon(), mon(), smash, R9) == ["50% Defense -1"]
+    assert secondary_summary(mon(), mon(ability="Contrary"), smash, R9) == ["50% Defense -1 (Contrary: raises it)"]
+    assert secondary_summary(mon(), mon(ability="Simple"), smash, R9) == ["50% Defense -1 (Simple: doubled)"]
+    # Mold Breaker ignores the target's Contrary
+    assert secondary_summary(mon(ability="Mold Breaker"), mon(ability="Contrary"), smash, R9) == ["50% Defense -1"]
+    tomb = mv("Rock Tomb", "Rock", secondary=[{"effect": 24, "chance": 0, "self": False}])
+    assert secondary_summary(mon(), mon(), tomb, R9) == ["100% Speed -1"]
+    # a self effect is turned by the user's own ability
+    sp = mv("Superpower", "Fighting", secondary=[{"effect": 38, "chance": 0, "self": True}])
+    assert secondary_summary(mon(), mon(), sp, R9) == ["100% self Attack -1, Defense -1"]
+    assert secondary_summary(mon(ability="Contrary"), mon(), sp, R9) == [
+        "100% self Attack -1, Defense -1 (Contrary: raises it)"]
+    oh = mv("Overheat", "Fire", secondary=[{"effect": 49, "chance": 0, "self": True}])
+    assert secondary_summary(mon(ability="Simple"), mon(), oh, R9) == ["100% self Sp. Atk -2 (Simple: doubled)"]
+    ups = mv("Ancient Power", "Rock", secondary=[{"effect": 35, "chance": 10, "self": True}])
+    assert secondary_summary(mon(ability="Contrary"), mon(), ups, R9) == [
+        "10% self all stats +1 (Contrary: lowers it)"]
 
 
 def test_unknown_field_says_probably():
