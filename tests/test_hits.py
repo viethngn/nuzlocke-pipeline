@@ -11,8 +11,11 @@ def snap(you_hp=18, foe_hp=20, you="HOTWINGS", foe="WURMPLE"):
     return {"you": mon(you, you_hp, 1), "foe": mon(foe, foe_hp, 2)}
 
 
+ITEMS = ("Poké Ball", "Potion", "Super Potion")
+
+
 def run(pages, settled=None):
-    t = HitTracker(lambda: settled)
+    t = HitTracker(lambda: settled, is_item=lambda n: n in ITEMS)
     ev = []
     for text, s in pages:
         ev += t.feed(text, s)
@@ -129,6 +132,21 @@ def test_bag_item_use_is_not_a_move_hit():
     _, hits = run([("WURMPLE used TACKLE!", snap()), ("You used\nPoké Ball!", snap(you_hp=15)),
                    ("WALLY used Potion!", snap(you_hp=15))])
     assert [h["move"] for h in hits] == ["TACKLE"] and hits[0]["damage"] == 3
+
+
+def test_trainer_item_use_is_an_item_event_not_a_hit():
+    """Audit r4 #8: "LEADER BRAWLY used Super Potion!" was an unknown-side hit; the item knowledge was lost."""
+    ev, hits = run([("LEADER BRAWLY used Super Potion!", snap(foe_hp=5)), ("WURMPLE's HP was restored.", snap())])
+    assert hits == [] and ev == [{"type": "battle_item", "user": "LEADER BRAWLY", "item": "Super Potion", "turn": 1}]
+
+
+def test_item_heal_keeps_a_nickname_with_an_apostrophe():
+    """A nickname holding "'s " is the whole name: no item name contains "'s "."""
+    def s(hp):
+        return {"you": mon("Sailor's Knot", hp, 1, max_hp=32), "foe": mon("Lotad", 20, 2)}
+    _, hits = run([("Sailor's Knot's Sitrus Berry restored health!", s(10)),
+                   ("Sailor's Knot's Leftovers restored its HP a little!", s(18))], settled=s(20))
+    assert [(h["target"], h["source"]) for h in hits] == [("Sailor's Knot", "item"), ("Sailor's Knot", "item")]
 
 
 def _lileep(hp):

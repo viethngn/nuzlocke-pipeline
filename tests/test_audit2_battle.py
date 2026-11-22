@@ -151,7 +151,15 @@ def test_player_teleport_or_smoke_ball_is_ran():
 
 
 def test_wild_battle_ended_silently_with_a_live_foe_is_unknown():
-    assert wild_outcome(["Wild Abra appeared!", "HOTWINGS used\nRoar!"]) == "unknown"
+    assert wild_outcome(["Wild Abra appeared!", "HOTWINGS used\nGrowl!"]) == "unknown"
+
+
+def test_a_bad_move_table_read_does_not_lose_the_battle_end():
+    f, a = mk(simple_turn(), foe=bmon(63, name="Abra", hp=18))
+    f.cur = "over"
+    a._battle_lines = ["Wild Abra appeared!", "HOTWINGS used\nEmber!"]
+    a.tables.move = lambda i: 1 / 0
+    assert a._outcome(a._begin({})) == "unknown"
 
 
 def test_wild_battle_ends_with_the_battlers_cleared_so_a_0_hp_foe_is_no_evidence():
