@@ -700,3 +700,26 @@ ONE coordinate trigger at (14,18), elevation 4, on the map whose Route 114 warp 
 218. `[rough]` `heal_at_center` picks Centers behind the sandstorm, or says "Rustboro City is nearer (143 steps)" over
      a path the walk tools cannot take; `area_info` says Fiery Path needs Strength though the player walked through it.
 219. `[rough]` `stats_note` "hp 88 vs 87" right after a level-up (stale read).
+
+## Run tides-04, stretch 14 (Opus player, 109 tool uses), 2026-11-22
+The Meteor Falls scene fired on (14,18) as the ROM said. On the way back `travel_to` to the cable car took the player
+through Route 111 into the desert's north-west vestibule (about x 9 to 17, y 38 to 45), where the sandstorm triggers
+push back; the player reported being trapped ("one-way ledges") and stopped unsaved at (17,38). No deaths, no catches.
+The controller read the map: (12,39) and (13,39) are elevation-0 transition tiles (stairs) between the elevation-4
+plateau (row 38) and the vestibule, and (17,37) is plain walkable ground: probably not ledges at all; a first tap in a
+new direction only turns, which reads as "does not move". Sandstorm triggers (var 0x4003, script 0x082898BD) sit on
+(12,44), (13,43), (14,42), (16,40), (17,39), (18,38). North and south Route 111 join only through the desert or
+through Fiery Path.
+
+220. `[bug, major]` 197/210 again: `travel_to` to the cable car (Route 112 (26,31)) from Route 112 north planned
+     through Route 111's desert instead of Fiery Path, and stopped on the sandstorm trigger (12,44). The scripted
+     push-back tiles are coordinate triggers in the ROM; the planner does not treat them as closed without the
+     Go-Goggles. `walk_to` targets route across them too.
+221. `[bug]` 209 detail: the Fallarbor / Route 113 seam works only on row 10 (Sophie sleeps on (7,6) for good; rows 5,
+     7, 8 are cliff or solid). `travel_to [0,28,1,10]` still looped through (43,6).
+222. `[note]` The controller's briefing was wrong twice: the three Route 113 trainers at (71,3) were NOT beaten (the
+     tool was right; it was a real double battle, then a third trainer), and "cross on row 7 or 5" does not exist.
+223. `[bug]` 173 again after the double battle: the losers' line returned as a yes_no prompt; `advance_dialog` said
+     "battle started" with an empty action; three hand A presses, then the next trainer's battle opened.
+224. `[rough]` A first direction tap that only turns the player looks like a blocked tile to the player; `walk_to`
+     of one tile should be used, or `press_buttons` should say "turned, not moved".
