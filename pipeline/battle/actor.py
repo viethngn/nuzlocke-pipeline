@@ -105,6 +105,15 @@ class Call:
                                        # or the positions (doubles)
 
 
+EVOLVING = "is evolving"
+EVO_END = "(?:evolved into|stopped evolving)"
+
+
+def _said(scr: Screen, key: str) -> frozenset[str]:
+    """The flat sentences holding `key` (a regex) in either text buffer."""
+    return frozenset(m.strip() for buf in (scr.text, scr.vartext) for m in re.findall(rf"[^.!?]*{key}[^.!?]*", flat(buf)))
+
+
 def _turn_text(s: Screen) -> bool:
     """Battle text that is turn news (not the action menu's "What will X do?")."""
     raw = " ".join(s.text.split())
@@ -1046,11 +1055,16 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
     def _other_evolving(self, scr: Screen) -> bool:
         """The screen opens the evolution scene of a Pokémon other than the one the agent decided for. A name the party
         does not confirm counts as another's (the player decides it), unless the decided one was unnamed too and its
-        scene has not ended yet; after its end any "is evolving" is another's."""
+        scene has not ended yet; after its end any "is evolving" sentence not seen at the decision is another's."""
         if self._evo is None or "is evolving" not in flat(scr.all_text):
             return False
-        return self._evo.get("ended", False) or \
-            (self._evolving_name(scr) or "").casefold() != (self._evo["nick"] or "").strip().casefold()
+        if self._evo.get("ended"):      # only a sentence not on screen at the decision: either buffer may keep a stale one
+            return bool(_said(scr, EVOLVING) - self._evo.get("seen", frozenset()))
+        return (self._evolving_name(scr) or "").casefold() != (self._evo["nick"] or "").strip().casefold()
+
+    def _evo_end(self, scr: Screen) -> bool:
+        """The decided scene's end text is on screen and was not already there at the decision."""
+        return bool(_said(scr, EVO_END) - self._evo.get("end_before", frozenset()))
 
     def in_evolution_scene(self) -> bool:
         """The evolution scene this actor stopped at is still on screen (read_state calls it "unknown"), so its
@@ -1072,7 +1086,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             why = "not discovered yet: " + ", ".join(missing) if missing else f"no party Pokémon {personality:#x}"
             return self._res(call, "failed", "not_adopted", self._basic(None, scr), why + "; nothing was pressed")
         self._evo = {"cb2": scr.cb2, "nick": mon.nickname, "from": None, "to": None, "to_species": None,
-                     "personality": personality, "decision": "allow", "field": True}
+                     "personality": personality, "decision": "allow", "field": True,
+                     "seen": _said(scr, EVOLVING), "end_before": _said(scr, EVO_END)}
         call.evo_mode = "allow"
         r = self._drive(call)
         if r.get("prompt_kind") != "learn_move" or not r.get("packet"):
@@ -1089,7 +1104,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
     def _evolution_stop(self, call: Call, scr: Screen) -> dict:
         nick = self._evolving_name(scr)
         extra: dict = {"observed_callback2": scr.cb2, "text": scr.all_text.strip(), "packet": None}
-        info = {"cb2": scr.cb2, "nick": nick, "from": None, "to": None, "to_species": None, "personality": None}
+        info = {"cb2": scr.cb2, "nick": nick, "from": None, "to": None, "to_species": None, "personality": None,
+                "seen": _said(scr, EVOLVING), "end_before": _said(scr, EVO_END)}
         try:
             mon = self._mon_named(nick)
             if mon is None:
@@ -1117,8 +1133,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
     def _on_other(self, call: Call, scr: Screen) -> dict | None:
         """callback2 is neither the battle nor the overworld."""
         allow = call.evo_mode == "allow"
-        t = flat(scr.all_text)
-        if self._evo is not None and scr.cb2 == self._evo["cb2"] and ("evolved into" in t or "stopped evolving" in t):
+        if self._evo is not None and scr.cb2 == self._evo["cb2"] and self._evo_end(scr):
             self._evo["ended"] = True               # the decided scene is over: a later "is evolving" is not its own
         if self._other_evolving(scr):
             return self._evolution_stop(call, scr)  # a second evolution after one battle: its own decision
@@ -1182,7 +1197,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         call.evo_mode = "allow"
         if choice == "cancel":
             for _ in range(EVOLVE_B_TRIES):
-                if self._other_evolving(scr) or "stopped evolving" in flat(scr.all_text):
+                if self._other_evolving(scr) or self._evo_end(scr):
                     break                           # never B into another Pokémon's scene
                 self._tap(call, "B")
                 self._wait(call, 30)
