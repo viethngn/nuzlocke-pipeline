@@ -570,3 +570,19 @@ def test_a_trainer_in_a_one_tile_corridor_on_a_map_ahead_is_not_a_free_route():
     w.map.objects = [npc(3, 2, movement_type=7, trainer_type=1, trainer_range=3)]     # faces up, into the wall
     r = sim._routes(["1.3"], sim.s)
     assert [t["trainer"] for t in r[0]["trainers_on_path"]] == ["Youngster Calvin"]
+
+
+def test_nudge_never_steps_onto_the_other_tile_of_a_two_wide_door():
+    from pipeline.world.mapdata import MapData, Warp
+    from pipeline.world.world import World
+    w, h, gw = 8, 6, 23
+    grid = [0] * (gw * (h + 14))
+    for x, y in ((3, 2), (3, 4), (2, 3)):
+        grid[(y + 7) * gw + x + 7] = 1 << 10
+    world = World(0, 0, w, h, grid, MapData(0, w, h, bytes(1024), bytes(1024),
+                                            warps=[Warp(3, 3, 0, 0, 1, 1), Warp(4, 3, 0, 1, 1, 1)]), set())
+    walks = []
+    fake = NS(walk_to=lambda x, y, **kw: walks.append((x, y)) or {"status": "done", "steps": 1})
+    s = GameState(frame=0, mode="overworld", map_group=0, map_num=0, x=3, y=3, objects=[])
+    r = TravelMixin._nudge_warp(fake, {"at": [3, 3]}, s, world, "0.0", 0)
+    assert r["reason"] == "warp_did_not_fire" and walks == []

@@ -213,13 +213,14 @@ class FieldMixin(StatusMixin):
         # out of unbeaten trainers' sight first: a tile they see comes only when no other pair is found
         sight = set().union(*(w["tiles"] for w in self._watchers(s, world))) if hasattr(self, "_watchers") else set()
         cands = [t for t in cands if t not in sight] + [t for t in cands if t in sight]
+        warps = {(w.x, w.y) for w in world.map.warps}      # a goal warp is not costed: never pace onto one
         for a in cands[:TILE_CANDIDATES]:
             if a != here and plan_path(world, here, s.elevation, a, s.objects, avoid_grass=False, swim=swim) is None:
                 continue
             best = None
             for dx, dy, _ in _DIRS.values():
                 b = (a[0] + dx, a[1] + dy)
-                if not world.on_map(*b) or (b in sight and a not in sight):
+                if not world.on_map(*b) or b in warps or (b in sight and a not in sight):
                     continue
                 p = plan_path(world, a, s.elevation, b, s.objects, avoid_grass=False, swim=swim)
                 if p is None or len(p) != 1:
