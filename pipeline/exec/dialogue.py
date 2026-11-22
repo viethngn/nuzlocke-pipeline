@@ -77,6 +77,7 @@ class DialogueMixin:
         presses = 0
         stalled = 0
         sig = None              # window 0's pixels at the last read: a new page of one long message changes them
+        page_resets = 0         # the blinking arrow redraws them too: a redraw is a new page at most once per break
         unknown = 0
         graced = False
         start = None            # the first state read: an Egg due then, or hatched since, makes an unknown screen a hatch
@@ -95,9 +96,10 @@ class DialogueMixin:
                 unknown, graced = 0, False
                 if s.text and (not lines or lines[-1] != s.text):
                     lines.append(s.text)
+                    stalled = page_resets = 0
+                elif s.box_sig is not None and s.box_sig != sig and page_resets < s.text.count("\n"):
                     stalled = 0
-                elif s.box_sig is not None and s.box_sig != sig:
-                    stalled = 0
+                    page_resets += 1
                 sig = s.box_sig
                 if not s.text and lines and hatch.looks_like_hatch(lines[-1], start.party, s.party):
                     in_scene += CHUNK               # "Oh?" closed: the fade into the hatch scene, no A on it
