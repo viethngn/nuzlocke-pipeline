@@ -68,7 +68,8 @@ def _path_positions(world: World, start: tuple[int, int], path: list[str]) -> li
     return pos
 
 
-def _why_unreachable(world: World, goal: tuple[int, int], swim: bool, goal_special: bool) -> str:
+def _why_unreachable(world: World, goal: tuple[int, int], swim: bool, goal_special: bool, *,
+                     start: tuple[int, int], start_elev: int, objects: list, blocked: set = frozenset()) -> str:
     x, y = goal
     if not world.in_bounds(x, y) or not (world.on_map(x, y) or _offmap_ok(world, x, y)):
         return f"{goal} is off this map and not next to a map connection"
@@ -76,6 +77,21 @@ def _why_unreachable(world: World, goal: tuple[int, int], swim: bool, goal_speci
         return f"the target tile {goal} is not walkable (a wall, tree, rock or other solid tile): pick a tile next to it"
     if B.is_water(world.behavior(x, y)) and not swim:
         return f"the target tile {goal} is water: it needs Surf"
+    # without the bumped edges and the objects: an object standing on that way is what blocks it
+    path = plan_path(world, start, start_elev, goal, [], swim=swim)
+    if path is not None:
+        on = set(_path_positions(world, start, path)[1:])
+        named = [f"object local id {o.local_id} at ({o.x},{o.y}) is in the way"
+                 for o in objects if not o.is_follower and (o.x, o.y) in on]
+        if named:
+            return "; ".join(named)
+    near = sorted(((tx, ty) for tx in range(x - 3, x + 4) for ty in range(y - 3, y + 4)
+                   if 0 < abs(tx - x) + abs(ty - y) <= 3 and (tx, ty) != start and world.on_map(tx, ty)
+                   and not world.tile(tx, ty)[1]),
+                  key=lambda t: (abs(t[0] - x) + abs(t[1] - y), t[1], t[0]))[:12]
+    for t in near:
+        if plan_path(world, start, start_elev, t, objects, blocked_edges=frozenset(blocked), swim=swim) is not None:
+            return f"the nearest tile you can reach is ({t[0]},{t[1]}): no way from there to {goal}"
     return (f"no walkable way from here to {goal}: walls, water or one-way ledges cut it off "
             "(call get_state(detail=True), or travel_to for a way round through other maps)")
 
@@ -545,6 +561,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         replans = drifts = 0
         retried: set = set()
         positions = [(s.x, s.y)]
+        start = (s.x, s.y)
 
         def stopped(reason, prev):
             hint, repeated = self._stop_hint(s, reason, goal, prev, positions)
@@ -612,7 +629,15 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             path = plan_path(world, (s.x, s.y), s.elevation, goal, s.objects, avoid_grass=avoid_grass,
                              blocked_edges=frozenset(blocked), swim=swim, sight=sight, walls=walls)
             if path is None:
-                return res("failed", "unreachable", s, _why_unreachable(world, goal, swim, goal_special))
+                why = _why_unreachable(world, goal, swim, goal_special, start=(s.x, s.y), start_elev=s.elevation,
+                                       objects=s.objects, blocked=blocked)
+                if not steps:
+                    return res("failed", "unreachable", s, why)
+                # the player has moved: "unreachable" would hide that the way closed on the walk (a bump, an object)
+                out = res("failed", "blocked", s, why)
+                out["blocked"] = sorted([x_, y_, d_] for (x_, y_), d_ in blocked)
+                out["moved"] = {"from": list(start), "steps": abs(s.x - start[0]) + abs(s.y - start[1])}
+                return out
             positions = _path_positions(world, (s.x, s.y), path)
             if watchers:
                 on = [w for w in watchers if w["tiles"] & set(positions[1:])]

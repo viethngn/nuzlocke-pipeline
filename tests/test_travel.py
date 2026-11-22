@@ -155,6 +155,42 @@ def test_a_trip_back_to_a_leg_start_stops_on_a_loop():
     assert len(r["loop"]) == 2 and len(r["legs"]) < 5
 
 
+def test_a_loop_of_three_legs_is_returned_whole():
+    sim = Sim()
+
+    def on_walk(sim, x, y):
+        key = (sim.s.map_group, sim.s.map_num)
+        if key == (0, 0) and (x, y) == (8, 2):
+            return warp_to(sim, "0.3", (0, 0))
+        if key == (0, 3):                          # the warp to the cave lands in the building instead
+            return warp_to(sim, "0.1", (2, 2))
+        if key == (0, 1):                          # whose door puts you back where leg 1 began
+            return warp_to(sim, "0.0", (0, 0))
+    sim.on_walk = on_walk
+    r = sim.travel_to([0, 4])
+    assert r["status"] == "failed" and r["reason"] == "loop"
+    assert len(r["loop"]) == 3 and r["loop"] == r["legs"][-3:]
+
+
+def test_a_wrong_warp_leg_passes_from_tile_and_no_resume():
+    sim = Sim()
+    sim.on_walk = lambda sim, x, y: {"status": "interrupted", "reason": "wrong_warp", "steps": 2,
+                                     "hint": "entered map 0.4", "from_tile": [3, 2]}
+    r = sim.travel_to([0, 1])
+    assert r["reason"] == "wrong_warp" and r["from_tile"] == [3, 2] and "resume" not in r
+
+
+def test_cross_tries_the_next_tile_only_when_nothing_was_pressed():
+    def run(reason):
+        sim = Sim()
+        sim.on_walk = lambda sim, x, y: {"status": "failed", "reason": reason, "steps": 0 if reason == "unreachable" else 3}
+        e = edge("0.0:0", "0.0:1", "gate", "surf", at=(2, 0))
+        sim._cross(sim._travel_nav, e, sim._state(), sim.world, True, {"needed_legs": []}, {"leg": 1}, 0)
+        return sim.walks
+    assert len(run("unreachable")) == 2
+    assert len(run("blocked")) == 1
+
+
 def test_tile_target_walks_last_stretch():
     sim = Sim(pos=(1, 1), key="0.1")
     r = sim.travel_to([0, 1, 2, 2])

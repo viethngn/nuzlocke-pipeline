@@ -127,6 +127,48 @@ def test_unreachable_presses_nothing():
     assert sim.presses == [] and r["steps"] == 0
 
 
+def _corridor():
+    # row 0 is the only way east: row 1 is solid
+    cells = {(x, 1): (1, 0) for x in range(W)}
+    return Sim(make_world(cells=cells), walls=set(cells))
+
+
+def test_a_failed_replan_after_moving_is_blocked_not_unreachable():
+    sim = _corridor()
+
+    def hook(sim, key):
+        sim.step(key)
+        if sim.s.x == 2:
+            sim.walls.add((3, 0))                 # the way closes behind a step already taken
+        return True
+    sim.hook = hook
+    r = make(sim).walk_to(5, 0)
+    assert r["status"] == "failed" and r["reason"] == "blocked"
+    assert r["moved"] == {"from": [0, 0], "steps": 2} and r["blocked"] == [[2, 0, "right"]]
+    assert "the nearest tile you can reach is (2,0)" not in r["hint"]   # (2,0) is 3 from the goal, but here already
+
+
+def test_an_object_on_the_only_way_is_named():
+    sim = _corridor()
+    sim.s.objects = [Obj(4, 3, 0, 0, 0, False)]
+    sim.walls.add((3, 0))                          # the object does not move
+    r = make(sim).walk_to(5, 0)
+    assert r["status"] == "failed" and r["reason"] == "blocked"
+    assert "object local id 4 at (3,0) is in the way" in r["hint"]
+
+
+def test_why_unreachable_names_an_object_and_the_nearest_tile():
+    from pipeline.exec.executor import _why_unreachable
+    world = make_world(cells={(x, 1): (1, 0) for x in range(W)})
+    obj = [Obj(4, 3, 0, 0, 0, False)]
+    assert "object local id 4 at (3,0)" in _why_unreachable(world, (5, 0), False, False, start=(0, 0), start_elev=0,
+                                                            objects=obj)
+    # a solid column at x=4 cuts the goal (5,3) off: the nearest tile reachable is (3,3)
+    world = make_world(cells={(4, y): (1, 0) for y in range(H)})
+    hint = _why_unreachable(world, (5, 3), False, False, start=(0, 0), start_elev=0, objects=[])
+    assert "the nearest tile you can reach is (3,3)" in hint
+
+
 def test_grass_is_walked_when_it_is_the_only_way():
     # row 1 is a wall except a tall-grass gap at (2, 1): avoid_grass is best effort (user ruling 2026-11-19)
     cells = {(x, 1): (1, 0) for x in range(W) if x != 2}
@@ -300,6 +342,19 @@ def test_goal_warp_landing_on_another_map_is_a_wrong_warp():
 
 def test_goal_warp_with_a_dynamic_destination_is_reached_on_any_map():
     r = _goal_warp_lands_on_1_6((0x7F, 0x7F))
+    assert r["status"] == "done" and r["reason"] == "reached"
+
+
+def test_goal_warp_with_warp_id_0xff_is_reached_on_any_map():
+    sim = Sim(make_world(warps=[Warp(2, 0, 0, 0xFF, 1, 5)]))   # warp id 0xFF: ruled a script-set destination
+
+    def hook(sim, key):
+        sim.step(key)
+        if (sim.s.x, sim.s.y) == (2, 0):
+            sim.s.map_group, sim.s.map_num, sim.s.x, sim.s.y = 1, 6, 4, 4
+        return True
+    sim.hook = hook
+    r = make(sim).walk_to(2, 0)
     assert r["status"] == "done" and r["reason"] == "reached"
 
 
