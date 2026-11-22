@@ -110,3 +110,24 @@ def test_doubles_order_names_priority_movers():
     assert foe_a["priority"] == ["Fake Out +3"]
     assert all("priority" not in o for o in out["order"] if o["pos"] != "foe_left")
     assert not any("priority is not included" in n for n in out["notes"])
+
+
+def test_fake_out_past_its_turn_fails_and_is_never_assumed():
+    """Item 145: Fake Out stayed the foe's assumed move after its first turn."""
+    s = state(bmon(1, moves=(3,), spe=32), replace(bmon(3, moves=(FAKE_OUT, 1), spe=11, ability=""), personality=7))
+    assert _preview(s, _cond(turn=1))["assumed_moves"]["foe"] == "Fake Out"
+    p = _preview(s, _cond(turn=2, first_move="Fake Out"))
+    fo = p["theirs"][0]
+    assert fo["fails"] == "it works only on its user's first turn out" and "maxPct" in fo
+    assert p["assumed_moves"]["foe"] == "Tackle"
+
+
+def test_doubles_rows_carry_no_pp_and_blocked():
+    foe = d.mon("FoeA", moves=(1, 5))
+    foe.moves[0]["pp"] = 0
+    me = d.mon("Gale", moves=(1, 5))
+    me.moves[0]["pp"] = 0
+    out = d.preview(d.field_state(left=me, foe_left=foe))
+    theirs = out["theirs"]["foe_left"][0]["vs"]["left"]
+    assert theirs["no_pp"] is True and "maxPct" in theirs
+    assert d._row(out, "left", "Tackle")["vs"]["foe_left"]["blocked"] == "no PP left"

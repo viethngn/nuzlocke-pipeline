@@ -998,3 +998,32 @@ def test_our_own_hidden_state_is_not_applied_to_the_foes_rows_and_says_so():
     assert [r["hit"] for r in p["theirs"]] == [1.0, 1.0] and not any("misses" in r for r in p["theirs"])
     assert any("underground" in n and "foe's rows" in n for n in p["notes"])
     assert not any("lands this turn" in x for x in p["warnings"])
+
+
+# -- 0 PP (audit 3-preview #13) ----------------------------------------------------------------------------------
+def _pp(m, *pps):
+    for mv, pp in zip(m.moves, pps):
+        mv["pp"] = pp
+    return m
+
+
+def test_our_move_with_no_pp_is_blocked_and_never_assumed():
+    """Item 153: our 0-PP move was the assumed one and battle_turn refused it."""
+    p = battle_preview(state(_pp(bmon(1, moves=(6, 1)), 0, 5), bmon(3, moves=(1,), ability="")), T, FakeCalc())
+    assert p["mine"][0]["blocked"] == "no PP left" and "blocked" not in p["mine"][1]
+    assert p["assumed_moves"]["you"] == "Tackle"
+
+
+def test_a_foe_move_with_no_pp_keeps_its_numbers_and_is_never_assumed():
+    """Item 245: Torkoal's Overheat at 0 PP was the foe's assumed move."""
+    p = battle_preview(state(bmon(1), _pp(bmon(3, moves=(6, 1), ability=""), 0, 5)), T, FakeCalc())
+    ft = p["theirs"][0]
+    assert ft["no_pp"] is True and ft["maxPct"] == 180 and "blocked" not in ft
+    assert p["assumed_moves"]["foe"] == "Tackle" and "foe_struggle" not in p
+
+
+def test_a_foe_with_no_pp_left_struggles_and_a_foe_with_no_moves_read_does_not_raise():
+    p = battle_preview(state(bmon(1), _pp(bmon(3, moves=(6, 1), ability=""), 0, 0)), T, FakeCalc())
+    assert p["foe_struggle"] is True and p["assumed_moves"]["foe"] is None
+    p = battle_preview(state(bmon(1), bmon(3, moves=(), ability="")), T, FakeCalc())
+    assert p["theirs"] == [] and "foe_struggle" not in p and p["assumed_moves"]["foe"] is None

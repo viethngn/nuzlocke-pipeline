@@ -616,7 +616,16 @@ def landing_line(move: str, rows: list, mvs: list, foe, me, label: str, fld: dic
     return line
 
 
-def priority_facts(mons, rows, mvs, mv_of, labels, fld, rules, cond, singles: bool) -> dict:
+def move_fails(user, mv: dict, target, fld: dict, rules: dict, cond, side: str, singles: bool) -> str | None:
+    """Why `user`'s move fails now: `priority_blocked`, or a first-turn-only move (Fake Out) past its user's first
+    turn out. The pick of the assumed move and `priority_facts` both read it from the row's `fails`."""
+    why = priority_blocked(user, mv, target, fld, rules)
+    if why is None and norm_move(mv)["effect"] == FIRST_TURN_ONLY and not _first_turn(cond, side, user, singles):
+        why = "it works only on its user's first turn out"
+    return why
+
+
+def priority_facts(mons, rows, mvs, mv_of, labels, fld, rules) -> dict:
     """Turn order per move. `lines` (order.priority): each move of either side outside priority 0 (Prankster, Gale
     Wings, Triage, Grassy Glide included), with the other side's moves it goes before and after, or why it fails
     (Psychic Terrain, Queenly Majesty and the like, Fake Out after its user's first turn); such a row gets `priority`.
@@ -634,10 +643,7 @@ def priority_facts(mons, rows, mvs, mv_of, labels, fld, rules, cond, singles: bo
             if "blocked" in row:
                 continue
             name = f"{labels[side]}'s {row['move']}"
-            why = priority_blocked(user, mv, target, fld, rules)
-            if why is None and norm_move(mv)["effect"] == FIRST_TURN_ONLY and not _first_turn(cond, side, user,
-                                                                                              singles):
-                why = "it works only on its user's first turn out"
+            why = row.get("fails")
             if pr and why:
                 out["lines"].append(f"{name} (priority {pr:+d}) fails: {why}")
             elif pr:
@@ -708,8 +714,10 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         mv = _enrich(raw, tables)
         row = {"move": raw["name"], "pp": raw["pp"], "_mv": mv}
         why = move_block(side, mons[side], mv, cond, mons[other[side]], fld)
-        if why:
-            row["blocked"] = why
+        if why or (side == "you" and raw["pp"] == 0):
+            row["blocked"] = why or "no PP left"
+        elif raw["pp"] == 0:
+            row["no_pp"] = True      # its numbers stay: the foe PP read may be stale (a Leppa Berry, a misread)
         cm = None if norm_move(mv)["category"] == "status" else \
             to_calc_move(mv, mon=mons[side], foe=side == "foe")
         if cm and "note" in cm:
@@ -827,13 +835,16 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         if (eff := row["_mv"].get("effect_name")) in SETUP_STAGES:
             row["if_used"] = if_used(row["move"], eff, sp, cfield)
 
+    for side in SIDES:
+        for row in rows[side]:
+            if "blocked" not in row and (why := move_fails(mons[side], row["_mv"], mons[other[side]], fld, rules,
+                                                           cond, side, game_type == "Singles")):
+                row["fails"] = why
+
     def assumed(side: str):
-        rs = [r for r in rows[side] if "blocked" not in r] or rows[side]
+        rs = [r for r in rows[side] if not r.keys() & {"blocked", "no_pp", "fails"}]
         dmg = [r for r in rs if "expected_pct" in r]
-        if dmg:
-            return max(dmg, key=lambda r: r["expected_pct"])
-        usable = [r for r in rs if r["pp"] > 0]
-        return (usable or rs or [None])[0]
+        return max(dmg, key=lambda r: r["expected_pct"]) if dmg else (rs or [None])[0]
 
     pick = {s: assumed(s) for s in ("you", "foe")}
     order = turn_order(me, pick["you"]["_mv"] if pick["you"] else None,
@@ -871,7 +882,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                                     target_side=other[side])
             if eff:
                 row["effects"] = eff
-    prio = priority_facts(mons, rows, mvs, mv_of, labels, fld, rules, cond, game_type == "Singles")
+    prio = priority_facts(mons, rows, mvs, mv_of, labels, fld, rules)
 
     eot = {s: end_of_turn(s, mons[s], mons[other[s]], cond, fld, rules) for s in SIDES}
     lock = {s: choice_lock(mons[s], cond, s) for s in SIDES}
@@ -900,6 +911,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         "warnings": warnings(cond, labels, eot),
     }
     out["warnings"] += prio["warnings"] + setup_warns
+    if rows["foe"] and all(r.get("no_pp") for r in rows["foe"]):
+        out["foe_struggle"] = True
     if e := cond.get("foe", "semi_invulnerable"):
         out["warnings"].append(landing_line(e.move or "move", rows["foe"], mvs["foe"], foe, me, labels["you"], fld,
                                             rules))
