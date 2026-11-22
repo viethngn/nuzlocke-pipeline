@@ -2025,3 +2025,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** count the Weather Institute as its own area and use Castform (rejected without the user's say).
 - **Cost if wrong / revisit when:** the run plays without a Pokémon the user would have allowed; the user can release it for use at any time.
 - **Refs:** docs/live-run-notes.md (stretch 19, item 273)
+
+### D-173 · 2026-11-22 · tides-04 is lost; live play pauses for an audit and a fix round
+- **By:** user ("after this stretch, let's pause and plan our fix for the issues"; "do and pony tail audit, with the known issues, then think about the plan to address all issues")
+- **Scope:** general
+- **Decision:** no new stretch or run is started. tides-04 ended in a white-out against Winona (stretch 22, 5 badges, 15 dead). Next: a whole-repo audit read against live-run items 113 to 306, then a plan for all open issues, made with the user. The audit also checks three things the user named: the `nuz` tools stay tools (act and inform; the player agent reasons and decides) and stay ROM independent (nothing Seaglass-specific in tool code); the game knowledge is kept up to date; and the player agent has a place for its own lasting notes, unless the log already serves. Player agents' own learnings count as input.
+- **Why:** 190-odd open items; three deaths and the loss trace to tool gaps (switch-in damage without weather, exp over the cap in doubles, `grind` leading with a hurt Pokémon).
+- **Cost if wrong / revisit when:** no live evidence is gathered while fixing; fixes are proven on test runs first.
+- **Refs:** docs/live-run-notes.md (stretches 5 to 22)
