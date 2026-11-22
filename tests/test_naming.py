@@ -137,7 +137,7 @@ class Keyboard:
         ch = GRIDS[self.page][self.y][self.x]
         if self.a_count in self.glitch:
             ch = "Q"
-        if ch == " " or len(self.buf) >= self.max:
+        if len(self.buf) >= self.max:            # a blank cell types a space, as on the game's keyboard
             return
         self.buf += ch
         if len(self.buf) == self.max:
@@ -250,6 +250,13 @@ def test_a_dropped_a_press_is_pressed_again():
     assert make_exec(kb).nickname("Ab")["status"] == "done" and kb.final == "Ab"
 
 
+def test_a_blank_cell_types_a_space():
+    assert char_cells({"grids": {"upper": ["AB C"]}})[" "] == [("upper", 2, 0)]
+    kb = Keyboard()
+    r = make_exec(kb, read_back=True).nickname("Beacon Fire")
+    assert r["status"] == "done" and r["reason"] == "named" and kb.final == "Beacon Fire" and kb.bad == []
+
+
 def test_unsupported_character_refused_before_pressing():
     kb = Keyboard()
     r = make_exec(kb).nickname("Pe@ble")
@@ -342,6 +349,22 @@ def test_a_keyboard_still_open_after_ok_without_a_full_party_presses_no_a():
     assert r["reason"] == "menu_desync" and kb.open and "sent_to_pc" not in r
     ok = max(i for i, (k, p, x, y) in enumerate(kb.log) if k == "A" and x == 8)
     assert [k for k, *_ in kb.log[ok + 1:]] == []
+
+
+def test_the_sent_to_pc_step_presses_no_a_off_the_ok_cell():
+    kb, ex = _full_party_catch(6)
+    real = ex.naming.message
+
+    def moved():                                   # something moved the cursor off OK while the message showed
+        kb.x, kb.y = 0, 0
+        kb.sync()
+        return real()
+
+    ex.naming.message = moved
+    r = ex.nickname("Pebble")
+    assert r["reason"] == "menu_desync" and kb.open and "sent_to_pc" not in r
+    ok = max(i for i, (k, p, x, y) in enumerate(kb.log) if k == "A" and x == 8)
+    assert kb.log[ok + 1:] == []
 
 
 def test_a_keyboard_that_closes_while_the_message_settles_gets_no_a():
