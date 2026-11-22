@@ -50,8 +50,61 @@ def test_topics_and_habits_name_real_tools():
     assert guide.help_info()["groups"] == guide.GROUPS
 
 
+def _tool_docs() -> dict[str, str]:
+    """Each tool's docstring, measured with ast as the budget was set."""
+    import ast
+    tree = ast.parse(open(mcp_server.__file__).read())
+    return {n.name: ast.get_docstring(n) or "" for n in tree.body
+            if isinstance(n, ast.FunctionDef) and any("tool" in ast.dump(d) for d in n.decorator_list)}
+
+
+_POINTER = re.compile(r'Details: help\("(\w+)"\)$')
+
+
+def _documented(name: str, doc: str) -> str:
+    """A tool's docstring plus the `details` its topic holds for it."""
+    m = _POINTER.search(doc)
+    return doc + ("\n" + guide.TOPICS[m[1]].get("details", {}).get(name, "") if m else "")
+
+
+def test_docstrings_fit_the_budget():
+    docs = _tool_docs()
+    assert set(docs) == set(_registered())
+    assert sum(map(len, docs.values())) <= 25_000, sum(map(len, docs.values()))
+    for name, doc in docs.items():
+        assert len(doc) <= (3000 if name in ("battle_turn", "battle_preview") else 1500), (name, len(doc))
+
+
+def test_no_hack_names_in_docstrings():
+    words = ("seaglass", "mossdeep", "steven")
+    for name, doc in _tool_docs().items():
+        assert not any(w in doc.lower() for w in words), name
+    for topic, t in guide.TOPICS.items():
+        assert not any(w in str(t).lower() for w in words), topic
+
+
+def test_every_docstring_points_to_a_topic():
+    pointed = {}
+    for name, doc in _tool_docs().items():
+        if name == "help":      # the guide itself
+            continue
+        m = _POINTER.search(doc)
+        assert m and m[1] in guide.TOPICS, name
+        assert name in guide.TOPICS[m[1]]["tools"], (name, m[1])
+        pointed[name] = m[1]
+    for topic, t in guide.TOPICS.items():
+        for name in t.get("details", {}):
+            assert pointed.get(name) == topic and name in t["tools"], (topic, name)
+
+
+def test_two_trainer_tile_is_crossed_with_fight_trainers():
+    text = str(guide.TOPICS) + " ".join(guide.HABITS) + _tool_docs()["walk_to"]
+    for old in ("do not cross yet", "never crossed", "still a wall"):
+        assert old not in text, old
+
+
 def test_new_refusals_documented():
-    reg = _registered()
+    reg = {n: _documented(n, d) for n, d in _tool_docs().items()}
     want = {"double_battle_unsupported": ("battle_turn", "catch", "answer_prompt", "learn_move"),
             "not_healed": ("heal_at_center",), "healed_unverified": ("heal_at_center",),
             "no_such_move": ("use_item",), "last_pokemon": ("pc_deposit",),
@@ -62,7 +115,7 @@ def test_new_refusals_documented():
             "quantity": ("find_item",)}
     for reason, tools in want.items():
         for t in tools:
-            assert reason in reg[t].description, (reason, t)
+            assert reason in reg[t], (reason, t)
     assert any("double_battle_unsupported" in h and "`ask_user`" in h for h in guide.HABITS)
 
 
