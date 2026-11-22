@@ -754,3 +754,30 @@ from the ROM's warp table and tile behaviours (0x68 hole on 1F, 0x29 geyser on B
      no_clerk_menu and the BUY menu left open.
 238. `[gap]` 179 family: the Lavaridge Gym's holes, geysers and ledges are all in the ROM (warp table plus tile
      behaviours); the walk tools could plan this room themselves.
+
+## Run tides-04, stretch 16 (Opus player, about 100 tool calls), 2026-11-22
+The computed gym route worked with one correction: a geyser lands the player one tile FURTHER in the step's direction
+on 1F, not on its own tile. Four gym trainers beaten. **Flannery beaten, 4 badges, cap 31, but two died**: Driftwood
+(Camerupt's sun Overheat, as a switch-in at 7 HP then a second one) and Bowline, the starter (Flareon's Trop Kick, 4x,
+after Rock Slide did not flinch). Both buried (Driftwood with his held Potion). Go-Goggles got. Healed and saved in
+Lavaridge. Party of four: Dune 28, Squall 27, Bollard 27, Sandpiper 23; eight wait in box 0. Six dead in the run.
+
+239. `[note]` Controller's route data: a geyser's arrival tile on 1F is one tile on in the step direction ((1,14)
+     left gives (2,14); (0,6) up gives (1,6); (7,2) right gives (8,2); (12,12) right gives (13,12)). A planner for this
+     room must model that. Warp tiles without the hole/geyser behaviour are plain ((13,17), (4,16), (4,18), (3,6) on
+     1F), but `get_state` lists them as warps.
+240. `[bug]` `walk_to` to basement (1,14): interrupted/dialogue with pos (2,14) on map 4.1, hint "stopped at (2,14) on
+     its way to (1,14)" though the map had changed; and no two_trainers stop: the geyser landed the player between
+     two trainers, straight into a double battle.
+241. `[bug]` 198 again: `party_order(Dune, Squall)` menu_desync; the other order worked.
+242. `[gap]` Color Change (Kecleon) not accounted for: Double Kick shown 91 to 120%, 94% OHKO.
+243. `[bug]` 144 again: Rock Slide on Flareon logged as 38 damage (net of the Sitrus heal; real 56). Preview said
+     72 to 85% (61 to 72 of 85 HP?): check whether the preview overstated OUR damage here.
+244. `[rough]` Misty Terrain was up every battle with no field source shown; Shell Armor made crit chance 0.0 but the
+     ability is named nowhere in the preview.
+245. `[bug]` Torkoal's Overheat at "pp: 0" still had damage rows and was still the `assumed_moves` pick (153, foe side).
+246. `[gap, cost a death]` Switch-in rows do not say that the switch-in takes the move the foe picked against the
+     Pokémon leaving the field (Torkoal's Overheat hit Bowline on the swap; Camerupt's hit Driftwood). Weather-boosted
+     damage after Sunny Day should also be checked against the rows.
+247. `[rough]` `bury` does not warn that the dead Pokémon holds an item; `take_item` refuses on the dead, so
+     Driftwood's Potion was buried with him.
