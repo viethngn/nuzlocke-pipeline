@@ -333,3 +333,56 @@ def test_area_info_gifts_say_starter_choice_and_hidden_lab_balls(ex):
     shown = {g["species_name"]: g["shown"] for g in L.area_info(ex, state=st, area="littleroot-town")["gifts"]
              if g["map"] == "1.4"}
     assert shown[lab[0]["species_name"]] is False and sum(shown.values()) == 2
+
+
+def _area_with_trainers(tmp_path):
+    import json
+    files = {
+        "areas": {"areas": [{"id": "route-9", "name": "Route 9", "maps": ["0.9"], "encounters": {}}]},
+        "trainers": [{"id": 7, "class_name": "Youngster", "name": "Joey", "double": False,
+                      "party": [{"species_name": "Rattata", "level": 5, "item_name": "Oran Berry"}]},
+                     {"id": 8, "class_name": "Twins", "name": "Amy & Liv", "double": True,
+                      "party": [{"species_name": "Plusle", "level": 6}, {"species_name": "Minun", "level": 6}]}],
+        "script_events": [{"type": "trainer_battle", "map": "0.9", "map_name": "Route 9", "x": 4, "y": 3, "trainer": 7},
+                          {"type": "trainer_battle", "map": "0.9", "map_name": "Route 9", "x": 4, "y": 3, "trainer": 7},
+                          {"type": "trainer_battle", "map": "0.9", "map_name": "Route 9", "x": 9, "y": 1, "trainer": 8},
+                          {"type": "trainer_battle", "map": "0.9", "map_name": "Route 9", "x": 10, "y": 1, "trainer": 8},
+                          {"type": "trainer_battle", "map": "0.9", "source": "map_script", "trainer": 7},
+                          {"type": "trainer_battle", "map": "0.9", "map_name": "Route 9", "source": "map_script", "trainer": 9,
+                           "trainer_name": "Grunt"},
+                          {"type": "trainer_battle", "map": "0.10", "x": 1, "y": 1, "trainer": 9}],
+    }
+    for k, v in files.items():
+        (tmp_path / f"{k}.json").write_text(json.dumps(v))
+    return L.Extracted(tmp_path)
+
+
+def test_area_info_lists_trainers_and_which_are_beaten(tmp_path):
+    from pipeline.exec.navigator import TRAINER_FLAGS_START
+    ex = _area_with_trainers(tmp_path)
+    flags = bytearray(0x600 // 8)
+    n = TRAINER_FLAGS_START + 7
+    flags[n // 8] |= 1 << (n % 8)
+    st = NS(map_group=0, map_num=9, flags=bytes(flags), badges=0)
+    st.flag = lambda i: bool(st.flags[i // 8] >> (i % 8) & 1)
+    out = L.area_info(ex, None, st, Rules(), area="route-9")["trainers"]
+    assert list(out) == ["Route 9"]         # grouped by map name; 0.10 is another area's map
+    grunt, twins, joey = out["Route 9"]            # one row per trainer (twins: two tiles), sorted by row then column
+    assert joey == {"name": "Youngster Joey", "at": [[4, 3]], "beaten": True}     # beaten: its team is history
+    assert twins == {"name": "Twins Amy & Liv", "at": [[9, 1], [10, 1]], "double": True,
+                     "team": ["Plusle Lv6", "Minun Lv6"], "beaten": False}
+    # a map script's battle: no tile, and no trainers.json record: unknown, never guessed
+    assert grunt == {"name": "Grunt", "at": [], "at_unknown": True, "team": "unknown", "beaten": False}
+    no_state = L.area_info(ex, area="route-9")["trainers"]["Route 9"]
+    assert len(no_state) == 3 and all("beaten" not in t and t["team"] for t in no_state)
+    st.flags = b""      # flags not read: unknown, never false
+    rows = L.area_info(ex, None, st, Rules(), area="route-9")["trainers"]["Route 9"]
+    assert all(t["beaten"] is None and t["beaten_unknown"] == "no flags" and t["team"] for t in rows)
+
+
+def test_area_info_trainers_stay_small(ex):
+    import json
+    n = lambda a: sum(map(len, L.area_info(ex, area=a)["trainers"].values()))      # noqa: E731
+    worst = max(ex.areas, key=n)
+    rows = L.area_info(ex, area=worst)["trainers"]
+    assert n(worst) >= 30 and len(json.dumps(rows)) <= 100 * n(worst)     # about 2,000 characters for 20 unbeaten

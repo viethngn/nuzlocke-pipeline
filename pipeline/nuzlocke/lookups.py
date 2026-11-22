@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 
 from pipeline.battle.state import decode_status
+from pipeline.exec.navigator import TRAINER_FLAGS_START
 from pipeline.nuzlocke.families import families as build_families
 from pipeline.nuzlocke.ledger import RUN_OVER
 from pipeline.nuzlocke.rules import Rules, badge_count
@@ -381,6 +382,43 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
                 row["shown"] = not state.flag(g["flag"])
         out["gifts"].append(row)
     out["statics"] = [{k: g.get(k) for k in ("species", "species_name", "level", "map")} for g in a.get("statics") or []]
+    out["trainers"] = _area_trainers(ex, a, state, mn)
+    return out
+
+
+def _area_trainers(ex, a, state, mn) -> dict[str, list[dict]]:
+    """The trainer_battle events on the area's maps (script_events.json) joined with trainers.json, by map name.
+    `beaten` is the game's trainer flag (absent with no state, null when the flags are not read); a beaten trainer's
+    team is left out to keep a busy route short."""
+    ev = ex._load("script_events") or []
+    ev = ev if isinstance(ev, list) else ev.get("events", [])
+    maps = set(a.get("maps") or [])
+    seen: dict = {}     # (trainer, map) -> its tiles: twins are two objects of one trainer
+    for e in ev:
+        if e.get("type") == "trainer_battle" and e.get("map") in maps:
+            tiles = seen.setdefault((e.get("trainer"), e["map"]), (e, []))[1]
+            if e.get("x") is not None and e.get("y") is not None and [e["x"], e["y"]] not in tiles:
+                tiles.append([e["x"], e["y"]])
+    trs = {t.get("id"): t for t in ex._load("trainers") or []}
+    out: dict = {}
+    for (tid, m), (e, tiles) in sorted(seen.items(), key=lambda kv: (kv[0][1], (kv[1][1] or [[0, 0]])[0][::-1])):
+        t = trs.get(tid)
+        row: dict = {"name": " ".join(n for n in (t.get("class_name"), t.get("name")) if n) if t
+                     else e.get("trainer_name") or f"trainer {tid}", "at": tiles}
+        if not tiles:       # a map script starts the battle: no tile in the data
+            row["at_unknown"] = True
+        if t and t.get("double"):
+            row["double"] = True
+        beaten: dict = {}
+        if state is not None:
+            flags = bool(getattr(state, "flags", b""))
+            beaten["beaten"] = state.flag(TRAINER_FLAGS_START + tid) if flags and tid is not None else None
+            if beaten["beaten"] is None:
+                beaten["beaten_unknown"] = "no flags" if not flags else "no trainer id"
+        if beaten.get("beaten") is not True:
+            row["team"] = [f"{p['species_name']} Lv{p['level']}" for p in t.get("party") or []] if t else "unknown"
+        row.update(beaten)
+        out.setdefault(mn.get(m) or e.get("map_name") or m, []).append(row)
     return out
 
 
