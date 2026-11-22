@@ -872,3 +872,31 @@ Monsoon 26, Buoy 29, Kelp 26, Dune 33, Squall 33, Bollard 33 (cap 33); Exp. Shar
 281. `[bug]` `battle_turn` run: "outcome_unknown" when a wild Tropius ended the battle with Whirlwind. Run odds
      (after Scary Face speed drops) are shown nowhere.
 282. `[cost]` 263 again: 10 to 15k tokens per battle turn.
+
+## Run tides-04, stretch 20 (Opus player, about 420 tool calls), 2026-11-22
+Devon Scope got on Route 120. **Three died**: Undertow (Trapinch) and Kelp (Lombre, the Surf carrier) in a trainer
+fight ("Cristin"; the player's context was cut, details are in the event log only), and Lighthouse (Miltank 28,
+caught this stretch on Route 121) on Route 119, switched in to save Monsoon and one-shot by a wild Masquerain's
+rain-boosted Bubble Beam (preview: 43 to 50%; real 73 of 73 HP). Ten dead in the run. Catches: **Seafoam** (Venomoth,
+Route 120), **Lighthouse** (Miltank, Route 121), **Tidewrack** (Gyarados 22, Route 122). Stopped on the call budget,
+healed and saved in Fortree; Winona not fought. Party: Buoy 33, Monsoon 33, Dune 33, Squall 33, Bollard 33,
+Sandpiper 31. No healing potions in the bag; no Surf user in the party (Tidewrack can learn it).
+
+283. `[bug, cost a death]` `battle_preview` switch-in rows left out rain (and maybe the foe's Water Power ability):
+     Bubble Beam on the switch-in shown 42.8 to 50%, real 74.5% of max, about 1.5x the top roll. The preview for the
+     Pokémon on the field after the switch did show the rain-boosted numbers. This breaks the rule that the preview
+     never shows less than the game can deal. 253 again: turn 1 `weather: null` while "It is raining".
+284. `[bug]` 252 again: `party_order(Monsoon, Seafoam)` menu_desync; the other slot order worked.
+285. `[bug]` 274 again: `bury` from the Center's entry tile (7,8) walked out through the door three times
+     (map_changed, nothing deposited). Worked after `walk_to(7,5)` first.
+286. `[bug]` `catch` returned unknown_screen once; a second `catch` call finished it.
+287. `[bug]` A Cut tree reported on Route 121 at (31,5) was walkable. An item ball blocked a ledge path until
+     picked up with `interact`.
+288. `[bug]` `take_item`: menu_desync; the item stayed held.
+289. `[bug]` 278 again: double-battle trainers blocked `walk_to`.
+290. `[rough]` `travel_to(fight_trainers=True)` said "no way around" a trainer, then avoided him on the next call.
+291. `[note]` The graveyard box holds 11: Spindrift (level 2, Route 103, before the Poké Balls) is listed with the dead.
+     Check whether the death count the tools report includes it.
+292. `[process]` The player's context was cut mid-stretch and the final report lost the first half (the fight that
+     killed Kelp and Undertow, the Devon Scope scene). 450 calls with 10 to 15k-token battle turns is too long for
+     one agent: stretches from now on are capped at about 250 calls.
