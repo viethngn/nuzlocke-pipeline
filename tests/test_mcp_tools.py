@@ -50,7 +50,7 @@ def test_grind_refuses_when_caps_on_but_cap_unknown(monkeypatch):
     for enabled, want in ((True, "cap_unknown"), (False, None)):
         mcp_server._ctx.clear()
         mcp_server._ctx["recorder"] = NS(engine=NS(rules=NS(level_cap_enabled=enabled)))
-        assert mcp_server.grind().get("reason") == want
+        assert mcp_server.grind(move=0).get("reason") == want
     assert len(called) == 1
 
 
