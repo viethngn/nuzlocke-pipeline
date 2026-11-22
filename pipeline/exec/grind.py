@@ -102,8 +102,8 @@ def exp_bonus(m, sp: dict, *, gen: int | None, items: dict | None, player_id: in
 def exp_estimate(base_yield: int, foe_level: int, my_level: int, *, gen: int | None = None, shared: bool = False,
                  bonus: Fraction | float = 1, cap: int | None = None, exp_cap: dict | None = None) -> int:
     """An upper bound of the exp one KO gives one member (expansion 1.9.3 Cmd_getexp, at GEN_LATEST configs: no split
-    between battlers; a trainer battle's x1.5, where the gen has it, is the caller's, through ``bonus``): yield x foe level / 5 with the Gen 5 level scaling (gen >= 5),
-    or / 7 (gen 3); the larger of both when ``gen`` is None. ``shared``: a member that was never sent in and gains
+    between battlers; a trainer battle's x1.5, where the gen has it, is the caller's, through ``bonus``): yield x foe
+    level / 5 with the Gen 5 level scaling (gen >= 5), or / 7 (gen 3); the larger of both when ``gen`` is None. ``shared``: a member that was never sent in and gains
     only through the Exp. Share gets half. ``bonus``: exp_bonus(). ``cap``/``exp_cap`` (profile mechanics.exp_cap):
     the soft cap divides by ``at_cap_divisor`` (before the scaling, as the logs show) only at a level that equals the
     cap and is one of ``proven_caps`` (the game's own cap is not read); under the cap B_LEVEL_CAP_EXP_UP is assumed on

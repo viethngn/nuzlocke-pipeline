@@ -837,10 +837,12 @@ def test_a_double_battle_bounds_two_kos_in_one_turn(env):
     eng, b = _seaglass_catch(env, 16 ** 3 - 30)
     eng.ledger.battle_kind = "trainer"
     b.enemy_party = [mon(9, 30, level=8), mon(10, 30, level=8), mon(11, 30, level=3)]
+    b.battle_format = "single"
     assert eng.exp_cap_note(b, battlers=[1]) is None           # singles: one KO, unchanged
-    b.battle_format = "double"
-    row = eng.exp_cap_note(b, battlers=[1])["members"][0]
-    assert row["gain_up_to"] == 48 and row["from"] == "Rattata and Rattata" and row["passes_cap"]
+    for fmt in ("double", None):                               # an unread format counts as a double
+        b.battle_format = fmt
+        row = eng.exp_cap_note(b, battlers=[1])["members"][0]
+        assert row["gain_up_to"] == 48 and row["from"] == "Rattata and Rattata" and row["passes_cap"]
 
 
 def test_a_trainer_battle_before_gen_7_bounds_with_the_x1_5(env):
