@@ -145,3 +145,12 @@ def test_berry_heal_after_a_hit_is_its_own_record():
                    ("What will GALE do?", field(right=13))], settled=field(right=13))
     assert [(h["source"], h["target_pos"], h["damage"], h["hp_before"], h["hp_after"]) for h in hits] == [
         ("move", "right", 12, 20, 8), ("item", "right", -5, 8, 13)]
+
+
+def test_a_seat_refilled_after_a_faint_is_not_a_target():
+    """Task 22 review: foe_left fainted earlier; its replacement arriving while ZUBAT's Tackle was open made a record."""
+    names = ("GALE", "KNOT", "LOTAD", "ZUBAT")
+    before = field(fl=0, names=names)
+    after = {**field(right=12, names=names), "foe_left": mon("foe_left", "NEWMON", 20, 0xC0)}
+    _, hits = run([("The opposing ZUBAT used Tackle!", before), ("Trainer sent out NEWMON!", after)], settled=after)
+    assert [(h["target_pos"], h["damage"], h.get("target_left")) for h in hits] == [("right", 8, None)]

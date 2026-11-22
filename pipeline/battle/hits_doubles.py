@@ -107,7 +107,8 @@ class FieldHitTracker(HitTracker):
             dropped = [p for p in BATTLER if p != h["attacker_pos"] and (m := b.get(p))
                        and (x := _hp(b, p)) is not None and (y := _hp(a, p, m.get("personality"))) is not None
                        and y < x]
-            left = [p for p in BATTLER if p != h["attacker_pos"] and _left(b, a, p)]
+            left = [p for p in BATTLER if p != h["attacker_pos"] and _left(b, a, p)
+                    and (_hp(b, p) or 0) > 0]      # a seat refilled after a faint was not forced out
             tps = dropped + left or [o["text_pos"]]
             if (ap := h["attacker_pos"]):
                 self._last.pop(ap, None)       # it moved after any earlier hit: that hit did not faint it

@@ -207,3 +207,12 @@ def test_forced_switch_is_not_damage():
     assert (h["move"], h["hp_before"], h["hp_after"], h["damage"], h["target_left"]) == (
         "Whirlwind", 57, None, None, True)
     assert "hp" in h["unknown"]
+
+
+def test_attacker_switching_out_keeps_the_targets_damage():
+    """U-turn / Volt Switch: the attacker's own seat changes; the target took the damage and did not leave."""
+    before = snap()
+    after = {"you": mon("SIDEKICK", 20, 3), "foe": mon("WURMPLE", 12, 2)}
+    _, hits = run([("HOTWINGS used U-turn!", before), ("HOTWINGS went back to you!", after)], settled=after)
+    h = hits[0]
+    assert (h["target"], h["damage"], "target_left" in h) == ("WURMPLE", 8, False)
