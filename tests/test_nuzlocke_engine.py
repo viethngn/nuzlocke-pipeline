@@ -1894,3 +1894,17 @@ def test_a_map_with_no_wild_table_for_the_method_is_never_unused(env):
     assert "still unused" in eng.check("find_encounter", {"method": "water", "purpose": "grind"}, st(map_=(0, 12)))
     assert "still unused" in eng.check("grind_battles", {}, st())                # a land table, unused: refused as before
     assert "still unused" in eng.check("find_encounter", {"method": "rod", "purpose": "grind"}, st())
+
+
+@pytest.mark.parametrize("areas", [None, "", "{}", '{"areas": []}'])
+def test_with_no_areas_data_a_map_in_no_area_is_still_refused(env, areas):
+    """Missing areas data is not "no wild table": every map would read as in no area and grind would spend it."""
+    ext, _ = env
+    if areas is None:
+        (ext / "areas.json").unlink()
+    else:
+        (ext / "areas.json").write_text(areas)
+    eng = make_engine(env)
+    assert "still unused" in eng.check("grind_battles", {}, st())
+    assert "still unused" in eng.check("find_encounter", {"method": "land", "purpose": "grind"}, st())
+    assert make_engine(env).areas == {}

@@ -110,9 +110,10 @@ def build_areas(maps, encounters: dict, events: list[dict], confirmed_order: lis
             entry = encounters.get(k)
             if not entry:
                 continue
-            by_map[k] = {mt: {"slots": info["slots"]} for mt, info in entry.get("methods", {}).items()}
+            by_map[k] = {}
             for methods in _iter_method_sets(entry):
                 for method, info in methods.items():
+                    by_map[k].setdefault(method, {"slots": info["slots"]})   # a later variant's table counts too
                     bucket = merged.setdefault(method, {})
                     for s in info["slots"]:
                         levels += [s["min"], s["max"]]

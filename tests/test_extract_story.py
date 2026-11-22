@@ -288,3 +288,12 @@ def test_slug_folds_accents():
     assert S.slug("Flabébé") == "flabebe"
     assert S.slug("Poké Ball") == "poke-ball"
     assert S.slug("Nidoran♀") == "nidoran"
+
+
+def test_by_map_counts_the_methods_of_every_header_variant():
+    """A later variant (picked by a story variable) may add a table the first lacks: the gate must see it."""
+    maps = [mp(0, 16, 16, "Route 104")]
+    enc = {"0.16": {"methods": {"land": slots(3, 4)}, "variants": [{"methods": {"land": slots(5, 6), "old_rod": slots(5, 10, 7)}}]}}
+    r = S.build_areas(maps, enc, [], segments=SEGS)["areas"][0]
+    assert set(r["by_map"]["0.16"]) == {"land", "old_rod"}
+    assert r["by_map"]["0.16"]["land"]["slots"][0]["min"] == 3          # the first variant's table stays the one shown
