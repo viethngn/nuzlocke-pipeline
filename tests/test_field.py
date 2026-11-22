@@ -417,7 +417,7 @@ def test_heal_two_trainer_stop_resumes():
     sim.travel_to = lambda t, fight_trainers=False, confirm=True: {"status": "interrupted", "reason": "trainer_ahead",
                                                                    "double": True, "two_trainers": True}
     r = sim.heal_at_center(fight_trainers=True)
-    assert r["two_trainers"] is True and r["double"] is True and "again" in r["resume"]
+    assert r["two_trainers"] is True and r["double"] is True and "again with fight_trainers=True" in r["resume"]
 
 
 def test_hurt_party_with_potions_is_told_to_use_them_here():

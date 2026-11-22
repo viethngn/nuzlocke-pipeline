@@ -154,9 +154,34 @@ def test_a_two_trainer_tile_stops_without_fight_and_is_crossed_with_it():
     r = make(sim).walk_to(7, 2)
     assert r["status"] == "interrupted" and r["reason"] == "trainer_ahead" and (sim.s.x, sim.s.y) == (3, 2)
     assert r["double"] is True and r["two_trainers"] is True and len(r["trainers"]["on_path"]) == 2
-    assert "fight_trainers=True to start one double battle against both" in r["hint"]
+    assert "one double battle against both" in r["hint"] and "fight_trainers=True" in r["hint"]
+    # the same party data and one-usable warning as the one-trainer stop (review of D-179)
+    assert "party: A 10/20" in r["hint"] and "GetMonsStateToDoubles" in r["hint"]
+    assert "one after the other" in r["hint"]
     r = make(sim).walk_to(7, 2, fight_trainers=True)
     assert r["status"] == "done" and (sim.s.x, sim.s.y) == (7, 2)
+    sim = Sim(world, pos=(0, 2), party=(10, 10))
+    sim.s.objects = [Obj(1, 4, 1, 0, 0, False), Obj(2, 4, 3, 0, 0, False)]
+    r = make(sim).walk_to(7, 2)
+    assert r["two_trainers"] is True and "GetMonsStateToDoubles" not in r["hint"]
+
+
+def test_fight_trainers_crosses_a_two_trainer_tile_only_when_no_other_way_exists():
+    """Review of D-179: the short way crosses a tile two trainers see, a longer one passes one trainer alone; with
+    fight_trainers the walk takes the longer one (a double battle the player never answered for is not walked into)."""
+    cells = {(x, y): (1, 0) for x in range(W) for y in range(H)
+             if y not in (2, 4) and (x, y) not in ((4, 1), (4, 3), (2, 5), (0, 3), (7, 3))}
+    world = make_world(cells=cells)
+    world.map.objects = [trainer(4, 1, rng=1),
+                         ObjectEvent(local_id=2, graphics_id=0, x=4, y=3, elevation=0, script=SCRIPT, flag_id=0,
+                                     movement_type=7, trainer_type=1, trainer_range=1),
+                         ObjectEvent(local_id=3, graphics_id=0, x=2, y=5, elevation=0, script=SCRIPT, flag_id=0,
+                                     movement_type=7, trainer_type=1, trainer_range=1)]
+    sim = Sim(world, pos=(0, 2))
+    sim.s.objects = [Obj(1, 4, 1, 0, 0, False), Obj(2, 4, 3, 0, 0, False), Obj(3, 2, 5, 0, 0, False)]
+    r = make(sim).walk_to(7, 2, fight_trainers=True)
+    assert r["status"] == "done" and (sim.s.x, sim.s.y) == (7, 2)
+    assert [t["at"] for t in r["trainers"]["on_path"]] == [[2, 5]]
 
 
 def test_one_living_pokemon_double_hint():
