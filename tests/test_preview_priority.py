@@ -169,7 +169,7 @@ def test_doubles_rows_carry_no_singles_goes_first():
     rows = [v for rs in out["mine"].values() for r in rs for v in r["vs"].values()]
     rows += [v for rs in out["theirs"].values() for r in rs for v in r["vs"].values()]
     rows += [x for s in out["switch_ins"] for rs in s["theirs"].values() for x in rs]
-    assert rows and not any(r.keys() & {"goes_first", "goes_first_range"} for r in rows)
+    assert rows and not any(r.keys() & {"goes_first", "goes_first_range", "goes_first_unknown"} for r in rows)
 
 
 def test_doubles_rows_carry_no_pp_and_blocked():
@@ -204,3 +204,21 @@ def test_a_priority_0_ko_is_warned_against_our_only_focus_punch():
     assert any("Tackle" in x and "goes first and can KO" in x for x in p["warnings"])
     plain = _preview(state(bmon(1, moves=(1,), spe=90, hp=10), bmon(2, moves=(1,), spe=10)))
     assert not any("goes first and can KO" in x for x in plain["warnings"])
+
+
+def test_a_priority_0_ko_is_not_warned_when_we_also_carry_a_faster_move():
+    """Task 7 review: our Tackle and Focus Punch, we are faster: the foe's Tackle does not outprioritise us."""
+    p = _preview(state(bmon(1, moves=(1, FOCUS_PUNCH), spe=90, hp=10), bmon(2, moves=(1,), spe=10)))
+    assert not any("goes first and can KO" in x for x in p["warnings"])
+    qa = _preview(state(bmon(1, moves=(1, EXTREME_SPEED), spe=90, hp=10), bmon(2, moves=(QUICK_ATTACK,), spe=10)))
+    assert any("Quick Attack" in x and "goes first and can KO" in x for x in qa["warnings"])
+
+
+def test_unread_foe_moves_claim_no_flinch_from_our_fake_out():
+    """Task 7 review: with the foe's moves unread our Fake Out and Bite are not said to go first."""
+    p = _preview(state(bmon(1, moves=(FAKE_OUT, BITE), spe=90), bmon(2, moves=(), spe=10)), _cond(turn=1))
+    assert not any(n in r for r in p["act"]["foe"]["reasons"] for n in ("Fake Out", "Bite"))
+    bite = next(r for r in p["mine"] if r["move"] == "Bite")
+    assert "30% flinch (only if you move first)" in bite["effects"]
+    known = _preview(state(bmon(1, moves=(BITE,), spe=90), bmon(2, moves=(1,), spe=10)))
+    assert "30% flinch" in known["mine"][0]["effects"]
