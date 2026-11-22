@@ -433,7 +433,7 @@ class TravelMixin:
         def reached(st) -> bool:
             return f"{st.map_group}.{st.map_num}" in tgt["maps"]
 
-        last = None
+        starts: set[tuple[str, tuple[int, int]]] = set()     # (node, tile) at each leg start
         for _ in range(max_legs + 1):
             here = self._locate(s, world)
             if here is None:
@@ -467,9 +467,11 @@ class TravelMixin:
                 if edge["gate"] != "current" or e["gate"] != "current" or e["map"] != edge["map"]:
                     break
                 edge = e
-            if last == (here, edge["to"], edge["at"][0], edge["at"][1], (s.x, s.y)):
-                return res("failed", "stuck", hint=f"made no progress on leg {_label_str(edge)}")
-            last = (here, edge["to"], edge["at"][0], edge["at"][1], (s.x, s.y))
+            if (here, (s.x, s.y)) in starts:
+                return res("failed", "loop", loop=legs[-2:],
+                           hint=f"back on ({s.x},{s.y}) of map {s.map_group}.{s.map_num} where an earlier leg began: "
+                                "the last legs went round in a loop (see `loop`); walk_to another way or ask_user")
+            starts.add((here, (s.x, s.y)))
             if len(legs) >= max_legs:
                 return res("interrupted", "leg_budget", hint="call travel_to again to continue")
             leg = dict(_label(edge) | {"leg": len(legs) + 1})
@@ -737,7 +739,3 @@ class TravelMixin:
                 continue
             return r
         return last
-
-
-def _label_str(e: dict) -> str:
-    return f"{e['kind']}{'/' + e['gate'] if e['gate'] else ''} at {e['map']} {tuple(e['at'])}"

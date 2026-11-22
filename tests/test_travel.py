@@ -141,6 +141,20 @@ def test_connection_walks_to_edge_then_off_map():
     assert sim.walks == [(7, 2, False), (8, 2, False)]
 
 
+def test_a_trip_back_to_a_leg_start_stops_on_a_loop():
+    sim = Sim()
+
+    def on_walk(sim, x, y):
+        if (x, y) == (8, 2):                       # the connection lands in the building instead
+            return warp_to(sim, "0.1", (1, 1))
+        if (sim.s.map_group, sim.s.map_num) == (0, 1):   # and its door puts you back where leg 1 began
+            return warp_to(sim, "0.0", (0, 0))
+    sim.on_walk = on_walk
+    r = sim.travel_to([0, 3])
+    assert r["status"] == "failed" and r["reason"] == "loop"
+    assert len(r["loop"]) == 2 and len(r["legs"]) < 5
+
+
 def test_tile_target_walks_last_stretch():
     sim = Sim(pos=(1, 1), key="0.1")
     r = sim.travel_to([0, 1, 2, 2])
