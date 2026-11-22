@@ -818,3 +818,23 @@ Sandpiper 24, Buoy 23, Breakwater 20 (cap 31). About ¥13,800.
 262. `[check]` `buy("Full Heal")` at the Mauville Mart: not_sold_here (may be right for this shop).
 263. `[cost]` Every `battle_turn` repeats the full `switch_ins` for all five bench members, about 8 to 10k tokens a
      turn; hand-played wild battles are very dear in context.
+
+## Run tides-04, stretch 18 (Opus player, about 230 tool calls), 2026-11-22
+All seven Petalburg Gym trainers beaten, then **Norman beaten with no deaths: 5 badges, cap 33**. Bollard carried the
+fight (Charm, Double Kick, Power-Up Punch; Slaking has Truant, Spinda has Contrary). Got TM42 Facade and HM03 Surf.
+Healed and saved in Petalburg. Party: Dune 31, Bollard 31, Squall 30, Sandpiper 26, Buoy 26, Breakwater 24. Nobody
+in the party suits Surf; Kelp (Lotad) waits in the box. About ¥22,100 (estimated).
+
+264. `[gap]` Petalburg Gym doors: `walk_to` onto a door tile is `unreachable` and pressing Up does nothing; the doors
+     open only through a sign prompt ("Do you want to go through?"). Worked: `interact("up")` below the door, then
+     `choose(0)`. The walk tools do not know this kind of door.
+265. `[bug]` `travel_to` and `heal_at_center` from the gym's deep rooms: failed/warp_did_not_fire at (6,20) or
+     failed/unreachable after one room-to-room warp; 2 to 3 calls needed, each crossing one more warp (127 family).
+266. `[bug]` 127 again: `walk_to` from an arrival doormat walked back out through the warp.
+267. `[bug]` `interact` with the Gym Guide: interrupted/step_budget twice, text cut at "The door at the left lead".
+268. `[gap]` Preview and abilities: Contrary (Spinda) not shown until a "why" line after a switch, so Rock Smash and
+     Intimidate RAISED its stats; Truant stayed "phase unknown" all fight; Counter returned 76 to Dune (to 8 HP);
+     the Sitrus Berry of George's Vigoroth not listed; trainers' Hyper Potions (one per gym trainer, two for Norman)
+     not foreseen (152).
+269. `[bug]` Match Call / empty dialogue interrupted `travel_to` and `buy` twice in Petalburg (259).
+270. `[rough]` `interact("up")` facing Norman first moved the player one tile (no_dialogue); a second call was needed.
