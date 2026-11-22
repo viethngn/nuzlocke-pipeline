@@ -69,7 +69,9 @@ def _path_positions(world: World, start: tuple[int, int], path: list[str]) -> li
 
 
 def _why_unreachable(world: World, goal: tuple[int, int], swim: bool, goal_special: bool, *,
-                     start: tuple[int, int], start_elev: int, objects: list, blocked: set = frozenset()) -> str:
+                     start: tuple[int, int], start_elev: int, objects: list, bumps: list = ()) -> str:
+    """`bumps`: the refused steps in the order they happened, (x, y, dir, local id of the object on the tile
+    stepped into at that moment, or None); the last one is what stopped the walk."""
     x, y = goal
     if not world.in_bounds(x, y) or not (world.on_map(x, y) or _offmap_ok(world, x, y)):
         return f"{goal} is off this map and not next to a map connection"
@@ -77,16 +79,17 @@ def _why_unreachable(world: World, goal: tuple[int, int], swim: bool, goal_speci
         return f"the target tile {goal} is not walkable (a wall, tree, rock or other solid tile): pick a tile next to it"
     if B.is_water(world.behavior(x, y)) and not swim:
         return f"the target tile {goal} is water: it needs Surf"
-    if blocked:     # the map says the way is open: name what the bumps found, not a guess from the map
-        objs = {(o.x, o.y): o for o in objects if not o.is_follower}
-        out = []
-        for (bx, by), d in sorted(blocked):
-            t = (bx + DELTA[d][0], by + DELTA[d][1])
-            o = objs.get(t)
-            out.append(f"object local id {o.local_id} at ({t[0]},{t[1]}) is in the way" if o else
-                       f"the step from ({bx},{by}) {d} into ({t[0]},{t[1]}) did not move you: something not in the "
-                       "map data is there")
-        return "; ".join(out)
+    if bumps:       # the map says the way is open: name what the bumps found, not a guess from the map
+        def say(bx, by, d, oid):
+            tx, ty = bx + DELTA[d][0], by + DELTA[d][1]
+            return (f"object local id {oid} at ({tx},{ty}) was in the way" if oid is not None else
+                    f"the step from ({bx},{by}) {d} into ({tx},{ty}) did not move you: something not in the map data "
+                    "is there")
+        out = f"what stopped the walk: {say(*bumps[-1])}"
+        if len(bumps) > 1:
+            out += ("; earlier steps that did not move (the walk went around them): "
+                    + "; ".join(say(*b) for b in bumps[:-1]))
+        return out
     # without the objects: an object standing on that way is what blocks it
     path = plan_path(world, start, start_elev, goal, [], swim=swim)
     if path is not None:
@@ -568,6 +571,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                          None)
         goal_arrow = B.arrow_warp_dir(world.behavior(x, y)) if world.in_bounds(x, y) else None
         blocked: set = set()
+        bumps: list = []        # (x, y, dir, object local id there or None, press count), in the order they happened
         replans = drifts = 0
         retried: set = set()
         positions = [(s.x, s.y)]
@@ -639,13 +643,17 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             path = plan_path(world, (s.x, s.y), s.elevation, goal, s.objects, avoid_grass=avoid_grass,
                              blocked_edges=frozenset(blocked), swim=swim, sight=sight, walls=walls)
             if path is None:
+                # the last press was refused: the bumps tell what stopped the walk; else the map is all there is
+                bumped = bool(bumps) and bumps[-1][4] == steps
                 why = _why_unreachable(world, goal, swim, goal_special, start=(s.x, s.y), start_elev=s.elevation,
-                                       objects=s.objects, blocked=blocked)
+                                       objects=s.objects, bumps=[b[:4] for b in bumps] if bumped else ())
                 if not steps:
                     return res("failed", "unreachable", s, why)
                 # the player has moved: "unreachable" would hide that the way closed on the walk (a bump, an object)
+                if not bumped:
+                    why = f"no step was refused; the way closed after the walk started: {why}"
                 out = res("failed", "blocked", s, why)
-                out["blocked"] = sorted([x_, y_, d_] for (x_, y_), d_ in blocked)
+                out["blocked"] = [list(b[:3]) for b in bumps] if bumped else []
                 out["moved"] = {"from": list(start), "steps": abs(s.x - start[0]) + abs(s.y - start[1])}
                 return out
             positions = _path_positions(world, (s.x, s.y), path)
@@ -738,6 +746,10 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                         retried.add(key)
                         continue
                     blocked.add((here, d))
+                    # what stood there now: an NPC may walk off (or onto) the tile before the walk ends
+                    tx, ty = here[0] + DELTA[d][0], here[1] + DELTA[d][1]
+                    oid = next((o.local_id for o in s.objects if not o.is_follower and (o.x, o.y) == (tx, ty)), None)
+                    bumps.append((*here, d, oid, steps))
                     replans += 1
                     if replans >= MAX_REPLANS:
                         return res("failed", "stuck", s)
