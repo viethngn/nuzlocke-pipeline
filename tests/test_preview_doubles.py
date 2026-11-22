@@ -322,7 +322,7 @@ def test_unknown_foe_ability_bounds_its_rows_against_each_seat():
     out = preview(field_state(foe_left=foe))
     for pos in ("left", "right"):
         r = out["theirs"]["foe_left"][0]["vs"][pos]
-        assert r["ability_unmodelled"] == "Water Power" and r["could_be_up_to"] == round(r["maxPct"] * 1.5, 1)
+        assert r["ability_unmodelled"] == "Water Power" and r["could_be_up_to"] == round(r["maxPct"] * 2, 1)
     assert all("ability_unmodelled" not in r["vs"][p] for r in out["theirs"]["foe_right"] for p in ("left", "right"))
 
 
@@ -433,7 +433,7 @@ def test_full_pct_carries_the_x2_when_the_order_is_uncertain():
 # -- final fix wave: the unmodelled-ability bound in doubles ----------------------------------------------------
 
 def test_a_foe_bound_that_can_ko_one_of_ours_is_warned_in_doubles():
-    foe = replace(mon("FoeA", (5,)), ability="Water Power")          # Pound 60%, bound 90%
+    foe = replace(mon("FoeA", (5,)), ability="Water Power")          # Pound 60%, bound 120%
     out = preview(field_state(left=mon("Gale", hp=30), foe_left=foe))
     hits = [w for w in out["warnings"] if "Pound can KO your Gale" in w and "Water Power" in w]
     assert len(hits) == 1 and hits[0].startswith("foe_left: ")        # once, by switch_warning (no singles repeat)
@@ -441,14 +441,15 @@ def test_a_foe_bound_that_can_ko_one_of_ours_is_warned_in_doubles():
 
 
 def test_our_spread_move_with_an_unmodelled_ability_is_bounded_against_our_ally_only():
-    """Quakelet 40%, crit 60% to the ally at 30/40 HP: no KO; the 1.5x crit bound (90% = 36 HP) can KO it."""
+    """Quakelet 40%, crit 60% to the ally at 36/40 HP: no KO; the 2x bound (80% = 32 HP) neither; the 2x crit bound
+    (120% = 48 HP) can KO it."""
     gale = replace(mon("Gale", (QUAKELET,)), ability="Water Power")
-    out = preview(field_state(left=gale, right=mon("Knot", hp=30)))
+    out = preview(field_state(left=gale, right=mon("Knot", hp=36)))
     r = _row(out, "left", "Quakelet")
-    assert r["vs"]["ally"]["could_be_up_to"] == 60.0 and r["vs"]["ally"]["crit_could_be_up_to"] == 90.0
+    assert r["vs"]["ally"]["could_be_up_to"] == 80.0 and r["vs"]["ally"]["crit_could_be_up_to"] == 120.0
     assert "could_be_up_to" not in r["vs"]["foe_left"]                 # our rows against the foe are never raised
     assert any("with a critical hit, your Gale's Quakelet hits your Knot too and can KO" in w for w in out["warnings"])
-    plain = preview(field_state(left=mon("Gale", (QUAKELET,)), right=mon("Knot", hp=30)))
+    plain = preview(field_state(left=mon("Gale", (QUAKELET,)), right=mon("Knot", hp=36)))
     assert not any("hits your Knot too" in w for w in plain["warnings"])
 
 

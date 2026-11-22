@@ -585,7 +585,7 @@ def test_our_ranged_rows_show_the_true_range_present_may_heal_spit_up_count_unre
 
 def test_ranged_foe_row_is_lifted_by_an_unmodelled_ability():
     p, _ = _ranged("EFFECT_MAGNITUDE", theirs=(99,), foe_ability="Water Power")
-    assert p["theirs"][0]["could_be_up_to"] == 450.0
+    assert p["theirs"][0]["could_be_up_to"] == 600.0
 
 
 def test_unknown_foe_damage_against_the_active_pokemon_is_warned():
@@ -708,7 +708,7 @@ def test_foe_rollout_with_an_unknown_streak_is_shown_at_the_top_step():
 
 def test_grows_to_is_lifted_by_an_unmodelled_foe_ability():
     p = battle_preview(_rollout_state({"you": ("", 0), "foe": ("rollout", 1)}, ability="Water Power"), T, FakeCalc())
-    assert p["theirs"][0]["grows_to"] == 1440
+    assert p["theirs"][0]["grows_to"] == 1920
 
 
 def test_our_rollout_keeps_base_power_but_says_how_far_it_grows():
@@ -765,8 +765,8 @@ def test_unknown_foe_ability_is_flagged_and_bounded():
     p = battle_preview(state(bmon(), bmon(ability="Water Power")), T, FakeCalc())
     row = next(r for r in p["theirs"] if "maxPct" in r)
     assert row["ability_unmodelled"] == "Water Power"
-    assert row["could_be_up_to"] == math.ceil(round(row["maxPct"] * 15, 6)) / 10       # rounded up: never less
-    assert row["crit_could_be_up_to"] == math.ceil(round(row["critMaxPct"] * 15, 6)) / 10
+    assert row["could_be_up_to"] == math.ceil(round(row["maxPct"] * 20, 6)) / 10       # rounded up: never less
+    assert row["crit_could_be_up_to"] == math.ceil(round(row["critMaxPct"] * 20, 6)) / 10
     assert all("could_be_up_to" not in r for r in p["mine"])          # our rows are never raised
 
 
@@ -825,12 +825,29 @@ def test_profile_as_sends_that_ability_to_the_calc():
 def test_foe_boost_and_bound_round_up():
     class Calc(FakeCalc):
         def calc(self, a, d, m, field=None):
-            return {"minPct": 10.1, "maxPct": 10.1, "koChance": None}     # 10.1 * 1.5 = 15.15
+            return {"minPct": 10.1, "maxPct": 10.1, "koChance": None}     # 10.1 * 1.5 = 15.15; the bound 10.1 * 2 = 20.2
     t = _profiled({"Water Power": {"type_boost": {"Water": 1.5}}})
     foe, me = bmon(2, moves=(3,), ability="Water Power"), bmon(moves=(3,), ability="Water Power")
     p = battle_preview(state(me, foe), t, Calc())
     assert p["theirs"][0]["maxPct"] == 15.2 and p["mine"][0]["maxPct"] == round(10.1 * 1.5, 1)
-    assert battle_preview(state(bmon(), bmon(ability="Water Power")), T, Calc())["theirs"][0]["could_be_up_to"] == 15.2
+    assert battle_preview(state(bmon(), bmon(ability="Water Power")), T, Calc())["theirs"][0]["could_be_up_to"] == 20.2
+
+
+def test_seaglass_profile_doubles_water_power_water_moves():
+    """D-191: a Water Power Masquerain's Bubble Beam hit 58 and 60 HP of 130 against a plain top of 33."""
+    from pipeline.rom.profile import load_profile
+    effects = load_profile("seaglass-3.0-b9f4d332").mechanics["ability_effects"]
+
+    class Calc(FakeCalc):
+        def calc(self, a, d, m, field=None):
+            top = 33 * (1.5 if m.get("isCrit") else 1)
+            return {"minPct": 28 / 130 * 100, "maxPct": top / 130 * 100, "koChance": None}
+    foe = bmon(2, moves=(3, 1), ability="Water Power")
+    water, tackle = battle_preview(state(bmon(), foe), _profiled(effects), Calc())["theirs"]
+    assert water["ability_applied"] == "Water Power" and water["maxPct"] * 130 / 100 >= 60
+    assert "could_be_up_to" not in water and "ability_unmodelled" not in water
+    assert tackle["maxPct"] == pytest.approx(33 / 130 * 100)               # not Water: plain, no bound
+    assert not {"could_be_up_to", "ability_unmodelled", "ability_applied"} & set(tackle)
 
 
 def test_profile_without_mechanics_does_not_raise():
@@ -942,7 +959,7 @@ def test_foe_setup_if_used_is_scaled_like_the_row_for_an_unmodelled_ability():
     out = battle_preview(state(bmon(1, hp=40), bmon(3, moves=(19, 1), ability="Water Power")), T, BoostCalc(),
                          rules=R9)
     best = next(r for r in out["theirs"] if r["move"] == "Dragon Dance")["if_used"]["best"]
-    assert best["could_be_up_to"] == 180.0                  # 80 x 1.5 at +1, then the 1.5 bound
+    assert best["could_be_up_to"] == 240.0                  # 80 x 1.5 at +1, then the 2.0 bound
 
 
 def test_foe_setup_calc_error_keeps_the_row():
@@ -1112,7 +1129,7 @@ def test_a_foe_with_no_pp_left_struggles_and_a_foe_with_no_moves_read_does_not_r
 
 
 def test_foe_setup_best_is_ranked_by_the_bound():
-    # Tackle at +1: 120, bound 180 (unmodelled ability); Counter: 150 (2x the foe's 30 HP), no bound
+    # Tackle at +1: 120, bound 240 (unmodelled ability); Counter: 150 (2x the foe's 30 HP), no bound
     out = battle_preview(state(bmon(1, hp=40), bmon(3, moves=(19, 1, 21), hp=30, ability="Water Power")), T,
                          BoostCalc(), rules=R9)
     iu = next(r for r in out["theirs"] if r["move"] == "Dragon Dance")["if_used"]
@@ -1388,7 +1405,7 @@ class _Surf(FakeCalc):
 def test_a_foe_bound_that_can_ko_our_active_pokemon_reaches_the_ko_text_and_the_warnings():
     p = battle_preview(state(bmon(1, hp=32), bmon(2, moves=(10,), ability="Water Power")), T, _Surf())
     r = p["theirs"][0]
-    assert (r["maxPct"], r["critMaxPct"], r["could_be_up_to"]) == (60.0, 72.0, 90.0)
+    assert (r["maxPct"], r["critMaxPct"], r["could_be_up_to"]) == (60.0, 72.0, 120.0)
     assert r["ko"].startswith("2HKO; ") and "possible OHKO" in r["ko"] and "Water Power" in r["ko"]
     assert any("Surf" in w and "Water Power" in w and "can KO" in w for w in p["warnings"])
     plain = battle_preview(state(bmon(1, hp=32), bmon(2, moves=(10,), ability="Blaze")), T, _Surf())
@@ -1396,8 +1413,11 @@ def test_a_foe_bound_that_can_ko_our_active_pokemon_reaches_the_ko_text_and_the_
 
 
 def test_a_foe_crit_bound_alone_is_warned():
-    p = battle_preview(state(bmon(1, hp=40), bmon(2, moves=(10,), ability="Water Power")), T, _Surf())
-    assert "OHKO only with a critical hit" in p["theirs"][0]["ko"]                  # 108% crit bound vs 40/40
+    class Calc(FakeCalc):
+        def calc(self, a, d, m, field=None):
+            return {"minPct": 40.0, "maxPct": 54.0 if m.get("isCrit") else 45.0, "koChance": {"text": "3HKO"}}
+    p = battle_preview(state(bmon(1, hp=40), bmon(2, moves=(10,), ability="Water Power")), T, Calc())
+    assert "OHKO only with a critical hit" in p["theirs"][0]["ko"]            # bound 90%, crit bound 108% vs 40/40
     assert any("critical hit" in w and "Water Power" in w for w in p["warnings"])
 
 
