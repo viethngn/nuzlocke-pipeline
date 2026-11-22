@@ -419,7 +419,8 @@ class TravelMixin:
         nav = self._nav()
         tgt = nav.resolve(target)
         if "error" in tgt:
-            return res("failed", "bad_target", **{k: v for k, v in tgt.items()})
+            more = next((f" (see `{k}`)" for k in ("candidates", "did_you_mean") if tgt.get(k)), "")
+            return res("failed", "bad_target", hint=f"{tgt['error']}{more}; nothing was pressed", **tgt)
         world = self.world_cache.get(self.client, self.profile, self.rom, s)
         goal_nodes: set[str] = set()
         for m in tgt["maps"]:
@@ -429,7 +430,9 @@ class TravelMixin:
             (key,) = tgt["maps"]
             label, node_id = self._regions(key)
             if tile not in label:
-                return res("failed", "bad_target", error=f"tile {tile} on map {key} is not walkable")
+                err = f"tile {tile} on map {key} is not walkable"
+                return res("failed", "bad_target", hint=f"{err}; nothing was pressed: name a tile one can stand on",
+                           error=err)
             goal_nodes = {node_id(label[tile])}
         gates = self._gate_view(s)
 

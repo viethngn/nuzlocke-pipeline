@@ -21,7 +21,9 @@ from pipeline.battle.screen import read_screen
 from pipeline.battle.seats import BATTLER, target_name
 from pipeline.state.reader import read_state
 
-DIALOGUE_TOOLS = ("interact", "advance_dialog", "choose", "walk_to", "step", "travel_to", "find_encounter", "heal_at_center")
+# tools that walk: their text is logged as dialogue only when the walk stopped for one
+WALK_TOOLS = ("walk_to", "step", "travel_to", "find_encounter", "heal_at_center", "buy", "sell", *PC_TOOLS)
+DIALOGUE_TOOLS = ("interact", "advance_dialog", "choose", *WALK_TOOLS)
 BATTLE_HINT_PREFIX = "battle started:"
 MOVE_EVENTS = ("level_up", "move_learned", "evolution", "tm_taught")
 NUMBER_KEYS = ("minPct", "maxPct", "expected_pct", "ko", "hit")
@@ -291,8 +293,10 @@ class Recorder:
         if self._goals_since <= budget:
             return None
         since = f"{self._last_kind} {self._last_progress}" if self._last_progress else "the run's start"
-        hint = (f"{self._goals_since} calls since the last progress ({since}): none won a battle, gained exp or a "
-                f"move, caught, got, bought or used an item, healed, saved, set a story flag or reached a new map. "
+        # only what the log holds is known: exp with no level-up, or a step no tool logged, is not seen here
+        hint = (f"{self._goals_since} calls since the last progress in the log ({since}); since then the log has no "
+                f"battle won or caught, catch, gift, badge, level-up, move, evolution, item bought, sold or used, heal, "
+                f"save, story flag or first visit to a map (what no tool logged is not seen here). "
                 f"Last {len(self._recent)}: {'; '.join(self._recent)}. If the same call keeps failing, read its hint "
                 "and change approach; call ask_user only for a rules doubt or a wall no tool gets past.")
         block = {"goals_since_progress": self._goals_since, "last_progress_event": self._last_progress,
@@ -703,7 +707,7 @@ class Recorder:
         self._progress_events(before, after, ids)
         lines = [ln for ln in _lines(out.get("text") or out.get("hint"))
                  if not ln.startswith(BATTLE_HINT_PREFIX) and not ln.startswith("entered map")]
-        if tool in DIALOGUE_TOOLS and lines and (tool not in ("walk_to", "step", "travel_to", "find_encounter", "heal_at_center")
+        if tool in DIALOGUE_TOOLS and lines and (tool not in WALK_TOOLS
                                               or out.get("reason") == "dialogue"):
             self._emit("dialogue", {"lines": lines}, after, ids=ids)
         # the battle just closed is over (its screen may still be fading): not a late start, unless a new one began

@@ -369,6 +369,9 @@ def get_state(detail: bool | str = False) -> dict:
             return _run_over(_start_menu(ex, out))
         out = _map_place(p, st, dataclasses.asdict(st))
         del out["flags"]   # raw SaveBlock1 bytes: not JSON, and no use to the player (badges are decoded already)
+        for k in ("map_group", "map_num", "x", "y"):   # the plain call's `map` and `pos`: one shape for both
+            del out[k]
+        out.update(map=[st.map_group, st.map_num], pos=[st.x, st.y])
         if st.mode == "battle":
             _add_battle_block(ex, out)
         if st.mode in ("overworld", "dialogue"):
@@ -422,7 +425,8 @@ def press_buttons(seq: list[dict]) -> dict:
         st = read_state(c, p)
         ex.note_text(st)                                       # ...unless its message ("Auto Run Enabled.") is on screen
         if st.mode == "battle" and ex._battle is not None:
-            ex._battle._run_tries = None    # a raw press may have been a run attempt the actor never counted
+            # a raw press may have been a run attempt or a trainer's item the actor never read
+            ex._battle._run_tries, ex._battle._items_unread = None, True
         return {"frame": frame, "state": st.summary()}
 
     return _play("press_buttons", {"seq": seq}, lambda: _guard(run))

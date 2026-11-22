@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+from pipeline.exec.dialogue import INTERACT_REFUSALS
 from pipeline.exec.menus import MenuDriver, MenuError, not_ours_hint
 from pipeline.exec.result import goal_result
 from pipeline.rom.charmap import decode_text
@@ -415,7 +416,7 @@ class PcMixin:
         r = self.interact(face)
         st = self._state()
         text = " ".join(x for x in (r.get("hint"), st.text) if x)
-        if r["status"] == "interrupted" and r["reason"] in ("battle", "moved"):
+        if r["status"] == "interrupted" and r["reason"] in ("battle", "moved") or r["reason"] in INTERACT_REFUSALS:
             return res(r["status"], r["reason"], st, r.get("hint"))
         sc = self.pc_driver.pc_screen()
         if sc == "pc_menu":

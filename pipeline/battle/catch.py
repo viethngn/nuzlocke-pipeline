@@ -67,6 +67,7 @@ class CatchMixin:
         scr = self._screen()
         if stop := self._double_stop(call, scr):
             return stop
+        call.closed_first = self._sub_menu(scr)
         scr = self._to_action_menu(call, scr)
         if scr is None:
             return self._back_failed(call)

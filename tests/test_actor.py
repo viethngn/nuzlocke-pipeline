@@ -555,6 +555,8 @@ def test_trainer_win_dialogue_hint():
     r = a.battle_turn({"move": 0})
     assert r["status"] == "done" and r["reason"] == "battle_won"
     assert "dialogue open" in r["hint"] and "RIVAL: Well played." in r["hint"]
+    # task-24 live, fault 20: in the order it happened, the turn's battle lines before the message after the battle
+    assert r["hint"].index(r["lines"][0]) < r["hint"].index("dialogue open") < r["hint"].index("RIVAL: Well played.")
     assert "B" not in f.keys() and f.presses[-1][0] != "over"
 
 
@@ -959,6 +961,7 @@ def test_battle_turn_at_an_open_move_menu_goes_back_then_moves_as_usual():
     r = a.battle_turn({"move": 1})
     assert (r["status"], r["reason"]) == ("done", "turn"), r
     assert f.keys() == ["B", "A", "Right", "A", "A", "A"] and not f.unexpected
+    assert r["closed_first"] == "the move menu was open: B closed it first"
 
 
 def bag_turn(**bag_nodes):
@@ -973,6 +976,7 @@ def test_battle_turn_in_the_battle_bag_goes_back_then_acts(start, backs):
     r = a.battle_turn({"run": True})
     assert r["reason"] == "ran", r
     assert f.keys()[:len(backs) + 1] == [*backs, "Right"] and not f.unexpected
+    assert r["closed_first"] == "the battle bag was open: B closed it first"     # task-24 live, fault 15
 
 
 @pytest.mark.parametrize("after_b", [None, "t1"])

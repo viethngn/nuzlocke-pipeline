@@ -1,6 +1,7 @@
 import copy
 from types import SimpleNamespace as NS
 
+from pipeline.exec.executor import Executor
 from pipeline.exec.field import FieldMixin
 from pipeline.state.reader import GameState, Obj
 from pipeline.world import behaviors as B
@@ -35,6 +36,7 @@ PLACES = [{"kind": "pokemon_center", "map": CENTER, "town": "Town", "object": {"
 
 class Sim(FieldMixin):
     client = profile = rom = None
+    _not_walkable, _locked = Executor._not_walkable, Executor._locked
 
     def __init__(self, world, pos=(0, 0), key="0.0", objects=(), party=None, surfing=False):
         g, n = key.split(".")
@@ -253,8 +255,11 @@ def test_water_swims_while_surfing():
 def test_not_in_overworld_and_bad_method():
     sim = Sim(make_world(GRASS))
     assert sim.find_encounter("lava")["reason"] == "bad_method"
-    sim.s.mode = "dialogue"
-    assert sim.find_encounter("land")["reason"] == "not_in_overworld"
+    sim.s.mode, sim.s.text = "dialogue", "DAD: So, did it work out?"
+    r = sim.find_encounter("land")
+    assert r["reason"] == "not_in_overworld" and sim.walks == []
+    assert r["hint"] == ("the screen is a message is open ('DAD: So, did it work out?'): advance_dialog or "
+                         "answer_prompt; nothing pressed")                    # task-24 live, fault 19: it was empty
 
 
 # -- heal_at_center: nurse at (3, 2) behind a counter at (3, 3); the player stands at (3, 4)
@@ -642,3 +647,12 @@ def test_heal_trainer_stop_carries_the_trainers_bag():
     assert r["reason"] == "trainer_ahead"
     assert r["center"]["trainers_on_path"][0]["items"] == ["Hyper Potion"]
     assert r["centers"][0]["trainers_on_path"][0]["items"] == ["Hyper Potion"]
+
+
+def test_heal_passes_interacts_refusals_and_a_move_through_with_their_own_hint():
+    for status, reason in (("failed", "door_ahead"), ("failed", "facing_unknown"), ("failed", "tiles_unread"),
+                           ("interrupted", "moved")):
+        sim = center_sim()
+        sim.interact = lambda d=None, st=status, why=reason: {"status": st, "reason": why, "steps": 0, "hint": f"{why} hint"}
+        r = sim.heal_at_center()
+        assert (r["status"], r["reason"]) == (status, reason) and r["hint"].startswith(f"{reason} hint") and sim.chooses == []

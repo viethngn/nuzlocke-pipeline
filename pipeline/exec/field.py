@@ -10,6 +10,7 @@ from __future__ import annotations
 import dataclasses
 import re
 
+from pipeline.exec.dialogue import INTERACT_REFUSALS
 from pipeline.exec.navigator import _DIRS, OPP, plan_path
 from pipeline.exec.result import goal_result
 from pipeline.exec.travel import PLACE_RE, _norm
@@ -76,7 +77,7 @@ class FieldMixin(StatusMixin):
         if m not in ("land", "water"):
             return res("failed", "bad_method", hint="method is land or water")
         if s.mode != "overworld":
-            return res("failed", "not_in_overworld")
+            return res(*self._not_walkable(s))   # what the screen is and which call fits it
         swim = m == "water"
         if swim:
             surfing = self._is_surfing(s)
@@ -373,6 +374,8 @@ class FieldMixin(StatusMixin):
         text = " ".join(x for x in (r.get("hint"), st.text) if x)
         if r["status"] == "interrupted" and r["reason"] == "battle":
             return res("interrupted", "battle", st)
+        if r["status"] == "interrupted" and r["reason"] == "moved" or r["reason"] in INTERACT_REFUSALS:
+            return res(r["status"], r["reason"], st, r.get("hint"))
         if r["reason"] != "choice_prompt":
             return res("failed", "no_heal_prompt", st, text or None,
                        text_seen=text or None)

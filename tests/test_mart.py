@@ -674,3 +674,32 @@ def test_a_trainer_stop_on_the_way_to_the_mart_or_the_clerk_carries_the_trainers
     ex._nurse_spot = lambda world, s, o: ((s.x + 2, s.y), "up")
     ex.walk_to = lambda x, y, **kw: {"status": "interrupted", "reason": "trainer_ahead", "hint": "h", "trainers": seen}
     assert ex.buy("Potion", 1)["trainers"] == seen
+
+
+def test_a_blocked_way_to_the_mart_counts_the_steps_says_it_moved_and_promises_no_continue():
+    """As the PC tools (7f82ed3): the steps walked, a `moved` entry, travel_to's own hint and no "call again"."""
+    g = MartGame(money=1000)
+    ex, _ = shop_exec(g, {"1.2"})
+
+    def travel(target, **kw):
+        g.map = (7, 7)
+        return {"status": "failed", "reason": "blocked", "steps": 30, "blocked": [[7, 6, "left"]],
+                "hint": "object local id 15 at (7, 6) was in the way"}
+    ex.travel_to = travel
+    r = ex.buy("Potion", 1)
+    assert (r["status"], r["reason"], r["steps"], r["blocked"]) == ("failed", "blocked", 30, [[7, 6, "left"]])
+    assert r["moved"] == {"from": {"map": "8.6", "at": [1, 5]}, "steps": 30, "to": {"map": "7.7", "at": [1, 5]}}
+    assert r["hint"].startswith("object local id 15 at (7, 6) was in the way. Calling the tool again meets the same stop")
+    assert "continue" not in r["resume"] and "same stop" in r["resume"] and g.log == []
+    ex.travel_to = lambda target, **kw: {"status": "interrupted", "reason": "dialogue", "steps": 0, "hint": "hi"}
+    r = ex.sell("Potion", 1)
+    assert "moved" not in r and r["hint"] == "hi"
+
+
+def test_interacts_refusals_pass_through_with_their_own_hint():
+    for reason in ("door_ahead", "facing_unknown", "tiles_unread"):
+        g = MartGame(money=1000)
+        ex = real_reach_exec(g, "over", "")
+        ex.interact = lambda face, reason=reason: {"status": "failed", "reason": reason, "hint": f"{reason} hint"}
+        r = ex.buy("Potion", 1)
+        assert (r["status"], r["reason"], r["hint"]) == ("failed", reason, f"{reason} hint") and g.log == []

@@ -127,6 +127,15 @@ def test_step_stopped_by_dialogue_logs_it_and_a_hint_is_not_dialogue(tmp_path):
     assert [e["data"]["lines"] for e in events(d) if e["type"] == "dialogue"] == [["Wait up!"]]
 
 
+def test_buy_sell_and_the_pc_tools_log_the_dialogue_their_walk_stopped_for(tmp_path):
+    tools = ("buy", "sell", "pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench")
+    rec, d = make(tmp_path, [st()] * (4 * len(tools)))
+    for tool in tools:
+        rec.around(tool, {}, lambda: {"status": "failed", "reason": "blocked", "hint": "in the way"})
+        rec.around(tool, {}, lambda tool=tool: {"status": "interrupted", "reason": "dialogue", "hint": f"{tool} talk"})
+    assert [e["data"]["lines"] for e in events(d) if e["type"] == "dialogue"] == [[f"{t} talk"] for t in tools]
+
+
 def test_battle_flow(tmp_path):
     rec, d = make(tmp_path, [st(), st("battle", enemy=[mon(9, 261, level=3)]),
                              st("battle"), st("battle"), st(), st()])

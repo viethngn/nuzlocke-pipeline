@@ -22,6 +22,7 @@ import json
 import re
 
 from pipeline import paths
+from pipeline.exec.dialogue import INTERACT_REFUSALS
 from pipeline.exec.menus import MenuDriver, MenuError, not_ours_hint
 from pipeline.exec.result import goal_result
 from pipeline.exec.travel import PLACE_RE, _norm
@@ -262,16 +263,28 @@ class MartMixin:
         steps = 0
         if target is not None:
             t = self.travel_to(target, confirm=confirm)
+            steps = t.get("steps", 0)
             if t["status"] != "done":
-                return res(t["status"], t["reason"], self._state(), t.get("hint") if t["reason"] != "trainer_ahead" else
-                           f"{t.get('hint')}. buy and sell take no fight_trainers or detour_limit: walk there first "
-                           f'with travel_to("{target}", fight_trainers=True) (or travel_to("{target}", detour_limit=None) to '
-                           "walk around), then call the tool again", legs=t.get("legs"),
-                           **({"trainers": t["trainers"]} if t.get("trainers") else {}),
+                now = self._state()
+                kw = {k: t[k] for k in ("trainers", "grass", "blocked", "repeated_stop") if t.get(k)}
+                if steps:       # the walk stopped part-way: the player is no longer where the call began
+                    kw["moved"] = {"from": {"map": key, "at": [s.x, s.y]}, "steps": steps,
+                                   "to": {"map": f"{now.map_group}.{now.map_num}", "at": [now.x, now.y]}}
+                # a block or a failed plan is met again by the same call: the travel replans the same way
+                stuck = t["status"] == "failed" or t["reason"] == "blocked"
+                hint = t.get("hint")
+                if t["reason"] == "trainer_ahead":
+                    hint = (f"{t.get('hint')}. buy and sell take no fight_trainers or detour_limit: walk there first "
+                            f'with travel_to("{target}", fight_trainers=True) (or travel_to("{target}", detour_limit=None) '
+                            "to walk around), then call the tool again")
+                elif stuck:
+                    hint = (f"{hint or t['reason']}. Calling the tool again meets the same stop until the way is clear; "
+                            "or walk to another Mart with travel_to first, then call the tool again")
+                return res(t["status"], t["reason"], now, hint, legs=t.get("legs"), steps=steps, **kw,
                            resume="walk there with travel_to first (see hint), then call the tool again"
                            if t["reason"] == "trainer_ahead" else "call the tool again with confirm=True to go ahead"
-                           if t["reason"] == "encounter_at_risk" else "call the tool again to continue")
-            steps = t.get("steps", 0)
+                           if t["reason"] == "encounter_at_risk" else "the same call meets the same stop until the "
+                           "way is clear (see hint)" if stuck else "call the tool again to continue")
             s = self._state()
             key = f"{s.map_group}.{s.map_num}"
             if key not in marts:
@@ -296,12 +309,12 @@ class MartMixin:
             # buy and sell take no detour_limit: inside a Mart a way around is never long enough to ask about
             w = self.walk_to(*stand, confirm=True, detour_limit=None)
             if w["status"] != "done":
-                return res(w["status"], w["reason"], self._state(), w.get("hint"),
+                return res(w["status"], w["reason"], self._state(), w.get("hint"), steps=steps + w.get("steps", 0),
                            **({"trainers": w["trainers"]} if w.get("trainers") else {}))
         r = self.interact(face)
         st = self._state()
         text = " ".join(x for x in (r.get("hint"), st.text) if x)
-        if r["status"] == "interrupted" and r["reason"] in ("battle", "moved"):
+        if r["status"] == "interrupted" and r["reason"] in ("battle", "moved") or r["reason"] in INTERACT_REFUSALS:
             return res(r["status"], r["reason"], st, r.get("hint"))
         sc = self.mart_driver.mart_screen()
         if sc == "clerk_menu":

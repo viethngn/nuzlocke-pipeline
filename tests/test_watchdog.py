@@ -152,5 +152,6 @@ def test_watchdog_says_what_it_saw(tmp_path):
     assert w["last_progress_kind"] == "level_up"
     assert w["recent"][-1] == "walk_to failed/unreachable" and len(w["recent"]) == 5
     assert "26 calls" in w["hint"] and "walk_to failed/unreachable" in w["hint"] and "ask_user" in w["hint"]
+    assert "gained exp" not in w["hint"] and "since then the log has no" in w["hint"]   # task-24 live, fault 17
     rec._rebuild()  # the recent goals live in the log too
     assert rec._recent[-1] == "walk_to failed/unreachable" and rec._last_kind == "level_up"
