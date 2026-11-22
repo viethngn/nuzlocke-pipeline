@@ -295,7 +295,7 @@ class PcGame:
     @staticmethod
     def _mon(m):
         return NS(personality=m["p"], species=m["sp"], level=m["lv"], hp=m["hp"], max_hp=20, nickname=m["nick"],
-                  is_egg=m.get("egg", False), held_item=0, status=0)
+                  is_egg=m.get("egg", False), held_item=m.get("item", 0), status=0)
 
     def storage_view(self):
         names = [f"BOX{i + 1}" for i in range(BOXES)]
@@ -371,6 +371,17 @@ def test_a_trainer_stop_on_the_way_to_the_pc_names_the_travel_to_call_first(stop
     assert 'travel_to("pokemon_center", fight_trainers=True)' in r["hint"]
     assert 'travel_to("pokemon_center", detour_limit=None)' in r["hint"]
     assert r["resume"] == "walk there with travel_to first (see hint), then call the tool again"
+
+
+def test_the_walk_to_the_pc_takes_no_detour_limit():
+    """The PC tools have no detour_limit: inside a Center a detour stop would name an argument they cannot take."""
+    g = PcGame(party3())
+    ex = real_reach_exec(g, "pcmenu")
+    ex._nurse_spot = lambda world, s, tile: ((10, 3), "up")
+    calls = []
+    ex.walk_to = lambda *a, **kw: calls.append((a, kw)) or {"status": "done", "reason": "arrived"}
+    assert ex.pc_deposit(2, 1)["status"] == "done"
+    assert calls == [((10, 3), {"detour_limit": None})]
 
 
 def test_someone_elses_prompt_at_the_pc_is_left_alone():
@@ -562,6 +573,19 @@ def test_bury_goes_to_the_last_box_and_names_the_graveyard():
     assert r["status"] == "done" and r["pc_event"]["box"] == 14 and r["pc_event"]["why"] == "bury"
     assert g.boxes[13][0]["p"] == 101 and r["goal"]["type"] == "bury"
     clean(g)
+
+
+def test_bury_names_the_held_item_and_takes_nothing():
+    dead = pm(101, dead=True, name="Gone")
+    dead["item"] = 13
+    g = PcGame([pm(100), dead])
+    ex = make_exec(g)
+    ex._items_cache = {13: {"name": "Potion"}}
+    r = ex.bury(2)
+    assert r["status"] == "done" and r["held_item"] == "Potion"
+    assert r["hint"].startswith("Gone holds Potion: it goes to the graveyard box with it unless you take_item first")
+    assert g.boxes[13][0]["item"] == 13
+    assert "held_item" not in make_exec(PcGame([pm(100), pm(102, dead=True)])).bury(2)
 
 
 def test_bury_honours_a_named_graveyard_and_bench_skips_it():
