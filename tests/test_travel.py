@@ -619,3 +619,10 @@ def test_a_detour_stop_resumes_with_either_choice():
                                      "detour": True}
     r = sim.travel_to([0, 1])
     assert r["detour"] is True and "fight_trainers=True" in r["resume"] and "detour_limit=None" in r["resume"]
+
+
+def test_the_final_tile_walk_passes_on_a_detour_stop():
+    sim = Sim()
+    sim.on_walk = lambda sim, x, y: {"status": "interrupted", "reason": "trainer_ahead", "steps": 0, "detour": True}
+    r = sim.travel_to([0, 0, 2, 2])
+    assert r["reason"] == "trainer_ahead" and r["detour"] is True

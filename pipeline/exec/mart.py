@@ -237,7 +237,8 @@ class MartMixin:
             return res("failed", "no_access_to_clerk", s, hint="no reachable tile in front of a clerk")
         stand, face = spot
         if (s.x, s.y) != stand:
-            w = self.walk_to(*stand)
+            # buy and sell take no detour_limit: inside a Mart a way around is never long enough to ask about
+            w = self.walk_to(*stand, detour_limit=None)
             if w["status"] != "done":
                 return res(w["status"], w["reason"], self._state(), w.get("hint"))
         r = self.interact(face)

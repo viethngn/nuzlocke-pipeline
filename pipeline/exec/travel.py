@@ -450,7 +450,8 @@ class TravelMixin:
                     seen(r, len(legs))
                     total["steps"] += r.get("steps", 0)
                     if r["status"] != "done":
-                        return res(r["status"], r["reason"], self._state(), r.get("hint"))
+                        return res(r["status"], r["reason"], self._state(), r.get("hint"),
+                                   **{k: True for k in ("double", "two_trainers", "detour") if r.get(k)})
                     s = self._state()
                 return res("done", "reached", s, "already there" if not legs else None)
             plan = nav.plan(here, goal_nodes, gates)

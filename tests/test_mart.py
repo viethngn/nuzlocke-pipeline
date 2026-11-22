@@ -515,3 +515,24 @@ def test_a_trainer_stop_on_the_way_to_the_mart_names_what_the_player_can_call():
     r = ex.buy("Potion", 1)
     assert r["reason"] == "trainer_ahead" and "buy and sell take no fight_trainers" in r["hint"]
     assert 'travel_to("mart", fight_trainers=True)' in r["hint"]
+
+
+def test_a_detour_stop_on_the_way_to_the_mart_names_the_travel_that_walks_around():
+    g = MartGame(money=1000)
+    ex = real_reach_exec(g, "clerk", "")
+    ex._nav = lambda: NS(places=[{"map": "9.9", "kind": "mart"}])
+    ex.travel_to = lambda target: {"status": "interrupted", "reason": "trainer_ahead", "hint": "the way around is long",
+                                   "detour": True}
+    r = ex.buy("Potion", 1)
+    assert r["reason"] == "trainer_ahead" and 'travel_to("mart", detour_limit=None)' in r["hint"]
+    assert r["resume"] == "walk there with travel_to first (see hint), then call the tool again"
+
+
+def test_the_walk_to_the_clerk_never_stops_for_a_detour():
+    g = MartGame(money=1000)
+    ex = real_reach_exec(g, "clerk", "")
+    ex._nurse_spot = lambda world, s, o: ((s.x + 2, s.y), "up")
+    seen = []
+    ex.walk_to = lambda x, y, **kw: seen.append(kw) or {"status": "interrupted", "reason": "trainer_ahead", "hint": "h"}
+    r = ex.buy("Potion", 1)
+    assert r["reason"] == "trainer_ahead" and seen == [{"detour_limit": None}]
