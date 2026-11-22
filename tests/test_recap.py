@@ -25,15 +25,15 @@ def ex(tmp_path):
     return Extracted(d)
 
 
-def write(run_dir, events, state=True):
+def write(run_dir, events, state=True, party=None, state_as_of="e000001"):
     log = EventLog(run_dir / "events.jsonl").open()
     for t, data, kw in events:
         log.append(t, data, **kw)
     if state:
         (run_dir / "state.json").write_text(json.dumps({
-            "mode": "overworld", "map": [0, 104], "area": "route-104", "area_name": "Route 104", "pos": [3, 4],
-            "party": [{"species": 1, "species_name": "Wingull", "nickname": "Gale", "level": 12, "hp": 30,
-                       "max_hp": 34}],
+            "last_event_id": state_as_of, "mode": "overworld", "map": [0, 104], "area": "route-104", "area_name": "Route 104", "pos": [3, 4],
+            "party": party or [{"species": 1, "species_name": "Wingull", "nickname": "Gale", "level": 12, "hp": 30,
+                                "max_hp": 34}],
             "pc": {"current_box": 0, "counts": {"BOX1": 2, "BOX2": 0, "BOX14": 1},
                    "graveyard": {"box": 14, "name": "BOX14", "count": 1}}}))
     return RunLedger.from_events(EventLog(run_dir / "events.jsonl").since(None))
@@ -118,17 +118,60 @@ def test_no_state_json_yet_leaves_party_and_where_null_and_fills_the_rest(tmp_pa
     assert out["badges"] == 0 and out["next_boss"] == {"id": "roxanne-1", "name": "Roxanne"}
 
 
-def test_last_stories_are_cut_at_300_and_loose_notes_kept(tmp_path, ex):
+def test_last_stories_are_cut_at_150_and_loose_notes_kept(tmp_path, ex):
     run = tmp_path / "run"
     led = write(run, [story("x" * 500), story("short"),
                       ("narration", {"text": "old note", "kind": "note"}, {"source": "claude"})], state=False)
     out = recap(run, ex, led, narrations=1)
     assert out["narrations"] == [{"id": "e000002", "text": "short"}]
-    assert recap(run, ex, led, narrations=2)["narrations"][0] == {"id": "e000001", "text": "x" * 300, "cut": True}
+    assert recap(run, ex, led, narrations=2)["narrations"][0] == {"id": "e000001", "text": "x" * 150, "cut": True}
     q = write(tmp_path / "r2", [("user_help", {"qid": "q001", "question": "y" * 400, "kind": "other"}, {})], state=False)
-    assert recap(tmp_path / "r2", ex, q)["open_questions"] == [{"qid": "q001", "kind": "other", "question": "y" * 300,
+    assert recap(tmp_path / "r2", ex, q)["open_questions"] == [{"qid": "q001", "kind": "other", "question": "y" * 150,
                                                                 "cut": True}]
     assert out["loose_notes"] == [{"text": "old note"}] and out["notes"] == []
+
+
+def test_a_dead_member_still_in_the_snapshot_is_marked_and_the_snapshot_says_its_age(tmp_path, ex):
+    run = tmp_path / "run"
+    mon = lambda n, hp: {"species": 1, "species_name": "Wingull", "nickname": n, "level": 9, "hp": hp, "max_hp": 30}  # noqa: E731
+    led = write(run, [death("Kelp", HERA), story("ouch")], party=[mon("Kelp", 30), mon("Gale", 30)],
+                state_as_of="e000001")
+    out = recap(run, ex, led)
+    assert out["as_of"] == "e000002" and out["state_as_of"] == "e000001"   # the snapshot is older than the log
+    assert out["party"][0]["dead"] is True and "dead" not in out["party"][1]
+
+
+def test_beaten_trainer_names_keep_the_last_ten_and_say_how_many_were_left_out(tmp_path, ex):
+    run = tmp_path / "run"
+    evs = []
+    for i in range(12):
+        evs += [("battle_start", {"kind": "trainer", "trainer": f"T{i}"}, {}), ("battle_end", {"outcome": "won"}, {})]
+    out = recap(run, ex, write(run, evs, state=False))["trainers_beaten"]
+    assert out == {"count": 12, "names": [f"T{i}" for i in range(2, 12)], "names_left_out": 2}
+
+
+def test_notes_are_capped_in_total_by_whole_newest_topics(tmp_path, ex):
+    run = tmp_path / "run"
+    led = write(run, [note(f"t{i}", "abcdefghijkl"[i] * 400) for i in range(12)], state=False)
+    out = recap(run, ex, led)
+    assert [n["topic"] for n in out["notes"]] == [f"t{i}" for i in range(11, 1, -1)]     # 10 x 400 = 4,000
+    assert all(len(n["text"]) == 400 for n in out["notes"]) and out["notes_left_out"] == 2
+    assert "notes_left_out" not in recap(tmp_path / "r2", ex, write(tmp_path / "r2", [note("a", "b")], state=False))
+
+
+def test_worst_case_stays_under_10000_characters(tmp_path, ex):
+    run = tmp_path / "run"
+    evs = [note(f"topic-{i:02d}", "n" * 400) for i in range(20)]
+    evs += [death(f"Mooring{i:02d}", HERA, "Mt. Pyre: Summit") for i in range(30)]
+    evs += [story("s" * 2000) for _ in range(5)]
+    evs += [("user_help", {"qid": f"q{i:03d}", "question": "q" * 1000, "kind": "puzzle"}, {}) for i in range(10)]
+    for i in range(300):
+        evs += [("battle_start", {"kind": "trainer", "trainer": f"PKMN TRAINER NUMBER{i:03d}"}, {}),
+                ("battle_end", {"outcome": "won"}, {})]
+    out = recap(run, ex, write(run, evs))
+    assert out["trainers_beaten"]["count"] == 300 and out["notes_left_out"] == 10 and out["questions_left_out"] == 5
+    assert [q["qid"] for q in out["open_questions"]] == [f"q{i:03d}" for i in range(5, 10)]    # the newest
+    assert len(json.dumps(out)) <= 10_000, str({k: len(json.dumps(v)) for k, v in out.items()})
 
 
 def test_size_bound_on_a_long_run(tmp_path, ex):
@@ -149,5 +192,5 @@ def test_size_bound_on_a_long_run(tmp_path, ex):
     led = write(run, evs)
     out = recap(run, ex, led)
     assert len(out["dead"]) == 30 and len(out["areas_used"]) == 40 and len(out["notes"]) == 20
-    assert len(out["open_questions"]) == 10 and len(out["narrations"]) == 5
+    assert len(out["open_questions"]) == 5 and out["questions_left_out"] == 5 and len(out["narrations"]) == 5
     assert len(json.dumps(out)) <= 10_000, str({k: len(json.dumps(v)) for k, v in out.items()})

@@ -9,7 +9,11 @@ from pipeline.nuzlocke.ledger import RunLedger
 from pipeline.nuzlocke.rules import load_rules
 from pipeline.run.events import EventLog
 
-CUT = 300
+# the recap is read by an LLM: these keep it at most about 10,000 characters (tests/test_recap.py worst case)
+CUT = 150               # an open question or a story narration
+QUESTIONS = 5           # the newest open questions
+NOTE_TOPICS, NOTE_CHARS = 20, 4000      # the newest topics, whole, while their texts add up to NOTE_CHARS
+TRAINER_NAMES = 10      # the last names of beaten trainers (the count stays whole)
 
 
 def _death(ex, ev, faints) -> str:
@@ -24,9 +28,9 @@ def _death(ex, ev, faints) -> str:
     return f"{d.get('nickname') or 'unnamed'} ({sp} Lv {d.get('level')}): {how}, {by} at {ev.get('map_name') or 'unknown'}"
 
 
-def _cut(text: str, key: str) -> dict:
-    """The full text stays in the log; the recap keeps CUT characters."""
-    return {key: text[:CUT], **({"cut": True} if len(text) > CUT else {})}
+def _cut(text: str, key: str, n: int) -> dict:
+    """The full text stays in the log; the recap keeps n characters."""
+    return {key: text[:n], **({"cut": True} if len(text) > n else {})}
 
 
 def _area(ex, key: str) -> str:
@@ -55,12 +59,24 @@ def recap(run_dir: Path, ex: lookups.Extracted, ledger: RunLedger, narrations: i
     nb = lookups.next_boss(ex, ledger, None, load_rules(run_dir))
     boss = nb.get("boss")
     won = [t for _, t, o, _ in ledger.trainer_battles if o == "won"]
+    names = [t for t in won if t]
+    asked = [e for e in evs if e["type"] == "user_help" and e["data"].get("qid") not in answered]
     pc = (st or {}).get("pc")
-    return {
+    dead = {e["data"].get("nickname") for e in evs if e["type"] == "death"} - {None}    # nicknames are unique in a run
+    kept, used = [], 0
+    for t, e in list(newest.items())[:NOTE_TOPICS]:     # newest topics whole, never a note cut
+        used += len(e["data"].get("text") or "")
+        if used > NOTE_CHARS:
+            break
+        kept.append({"topic": t, "text": e["data"].get("text")})
+    out = {
         "as_of": evs[-1]["id"] if evs else None,
+        "state_as_of": st and st.get("last_event_id"),
         "where": st and {"area": st.get("area_name"), "map": st.get("map"), "pos": st.get("pos"), "mode": st.get("mode")},
         "party": st and [{"slot": i, "name": m.get("nickname"), "species": m.get("species_name"), "level": m.get("level"),
-                          "hp": f"{m['hp']}/{m.get('max_hp')}" if m.get("hp") is not None else None} for i, m in enumerate(st.get("party") or [])],
+                          "hp": f"{m['hp']}/{m.get('max_hp')}" if m.get("hp") is not None else None,
+                          **({"dead": True} if m.get("nickname") in dead else {})}
+                         for i, m in enumerate(st.get("party") or [])],
         "pc": pc and {"boxes": {k: n for k, n in (pc.get("counts") or {}).items() if n},
                       "graveyard": (pc.get("graveyard") or {}).get("count")},
         "badges": nb.get("badges"),
@@ -69,11 +85,17 @@ def recap(run_dir: Path, ex: lookups.Extracted, ledger: RunLedger, narrations: i
         "dead": [_death(ex, e, faints) for e in evs if e["type"] == "death"],
         "areas_used": [_area(ex, k) for k in ledger.areas_used],
         "families_caught": len(ledger.families_caught),
-        "trainers_beaten": {"count": len(won), "names": [t for t in won if t]},
+        "trainers_beaten": {"count": len(won), "names": names[-TRAINER_NAMES:],
+                            **({"names_left_out": len(names) - TRAINER_NAMES} if len(names) > TRAINER_NAMES else {})},
         "open_questions": [{"qid": e["data"].get("qid"), "kind": e["data"].get("kind"),
-                            **_cut(e["data"].get("question") or "", "question")} for e in evs if e["type"] == "user_help" and e["data"].get("qid") not in answered],
-        "notes": [{"topic": t, "text": e["data"].get("text")} for t, e in list(newest.items())[:20]],
+                            **_cut(e["data"].get("question") or "", "question", CUT)} for e in asked[-QUESTIONS:]],
+        "notes": kept,
         "loose_notes": [{"text": e["data"].get("text")} for e in notes if not e["data"].get("topic")][-10:],
-        "narrations": [{"id": e["id"], **_cut(e["data"]["text"], "text")}
+        "narrations": [{"id": e["id"], **_cut(e["data"]["text"], "text", CUT)}
                        for e in (stories[-narrations:] if narrations > 0 else [])],
     }
+    if len(asked) > QUESTIONS:
+        out["questions_left_out"] = len(asked) - QUESTIONS
+    if len(kept) < len(newest):
+        out["notes_left_out"] = len(newest) - len(kept)
+    return out
