@@ -24,12 +24,14 @@ import re
 from pipeline import paths
 from pipeline.exec.menus import MenuDriver, MenuError, not_ours_hint
 from pipeline.exec.result import goal_result
+from pipeline.exec.travel import PLACE_RE, _norm
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.discover.mart import money, parse_buy_prompt, parse_sell_prompt
 
 MAX_QTY = 99
 GOAL_BACK = 14
 POLLS = 12
+SOLD_AT_LISTED = 5
 TEXT_POLLS = 48                    # x 15 frames: a shop question printing at slow text speed (8 frames a letter)
 QTY_RE = re.compile(r"^×(\d+)$")
 THATLL_RE = re.compile(r"^you wanted (.+?)\? that'll be\D*([\d,]+)")
@@ -203,20 +205,56 @@ class MartMixin:
                     break
         return out
 
-    def _reach_clerk(self, goal: dict, s, res, iid: int | None):
-        """Stand in front of a clerk (one that can sell ``iid`` when given) and open the clerk menu. None when open."""
+    def _sellers(self, iid: int) -> dict[str, dict]:
+        """Mart maps (places.json) with a clerk whose shop event lists ``iid`` -> the place."""
+        return {p["map"]: p for p in self._nav().places if p["kind"] == "mart" and self._clerks(p["map"], iid)}
+
+    def _nearest_first(self, s, maps) -> list[str]:
+        """``maps`` by walked steps (_routes) from here; those _routes did not reach or rank go last, by key."""
+        maps = sorted(maps)
+        if len(maps) < 2:
+            return maps
+        near = [r["map"] for r in sorted(self._routes(maps, s, limit=SOLD_AT_LISTED), key=lambda r: r["steps"])]
+        return near + [m for m in maps if m not in near]
+
+    def _sold_at(self, s, iid: int) -> list[dict]:
+        """Where the shop events sell ``iid``: [{map, map_name, town}], nearest first, at most SOLD_AT_LISTED."""
+        sellers, names = self._sellers(iid), getattr(self._nav(), "map_names", {})
+        return [{"map": k, "map_name": names.get(k), "town": sellers[k].get("town")}
+                for k in self._nearest_first(s, sellers)[:SOLD_AT_LISTED]]
+
+    def _reach_clerk(self, goal: dict, s, res, iid: int | None, town: str | None = None):
+        """Stand in front of a clerk (one that can sell ``iid`` when given) and open the clerk menu. None when open.
+        Outside a mart, buy (``iid``) goes to the nearest mart whose clerk sells it, or to one in ``town``; sell to the
+        nearest mart."""
         nav = self._nav()
         marts = {p["map"] for p in nav.places if p["kind"] == "mart"}
         if not marts:
             return res("failed", "no_places", hint="extracted/places.json has no mart (run nuz extract --only places)")
         key = f"{s.map_group}.{s.map_num}"
-        if key not in marts:
-            t = self.travel_to("mart")
+        target = "mart" if key not in marts else None
+        if iid is not None and (key not in marts or town):
+            sellers = self._sellers(iid)
+            if town:                            # a town, "<town> mart" or the mart's map "g.n"
+                want = _norm(town)
+                m = PLACE_RE.fullmatch(want)
+                want = (m.group("town") or "") if m and m.group("mart") else want
+                in_town = {p["map"] for p in nav.places if p["kind"] == "mart" and (p["map"] == town.strip() or want == _norm(p.get("town") or ""))}
+                if not in_town:
+                    return res("failed", "bad_target", hint=f"no mart in {town!r}; nothing was pressed",
+                               towns=sorted({p.get("town") for p in nav.places if p["kind"] == "mart" and p.get("town")}))
+                sellers = {k: p for k, p in sellers.items() if k in in_town}
+            if not sellers:
+                return res("failed", "not_sold_here", hint=f"no mart{f' in {town}' if town else ''} has a clerk that sells "
+                           "this item in any shop variant (script_events.json); nothing was pressed")
+            target = None if key in sellers else self._nearest_first(s, sellers)[0]
+        if target is not None:
+            t = self.travel_to(target)
             if t["status"] != "done":
                 return res(t["status"], t["reason"], self._state(), t.get("hint") if t["reason"] != "trainer_ahead" else
                            f"{t.get('hint')}. buy and sell take no fight_trainers or detour_limit: walk there first "
-                           'with travel_to("mart", fight_trainers=True) (or travel_to("mart", detour_limit=None) to walk '
-                           "around), then call the tool again", legs=t.get("legs"),
+                           f'with travel_to("{target}", fight_trainers=True) (or travel_to("{target}", detour_limit=None) to '
+                           "walk around), then call the tool again", legs=t.get("legs"),
                            resume="call the tool again to continue" if t["reason"] != "trainer_ahead" else
                            "walk there with travel_to first (see hint), then call the tool again")
             s = self._state()
@@ -256,8 +294,8 @@ class MartMixin:
                    closed=False)
         return None
 
-    def _mart_run(self, goal: dict, s, body, iid: int | None, **extra) -> dict:
-        return self._goal_run(self.mart_driver, goal, s, body, reach=lambda res: self._reach_clerk(goal, s, res, iid),
+    def _mart_run(self, goal: dict, s, body, iid: int | None, town: str | None = None, **extra) -> dict:
+        return self._goal_run(self.mart_driver, goal, s, body, reach=lambda res: self._reach_clerk(goal, s, res, iid, town),
                               failed=("not_sold_here", "quantity_unavailable"), opens="shops open", noun="the shop", **extra)
 
     @staticmethod
@@ -265,8 +303,8 @@ class MartMixin:
         return isinstance(qty, int) and not isinstance(qty, bool) and 1 <= qty <= MAX_QTY
 
     # -- buy ------------------------------------------------------------------------------------------------
-    def buy(self, item: str, qty: int = 1) -> dict:
-        goal = {"type": "buy", "item": item, "qty": qty}
+    def buy(self, item: str, qty: int = 1, town: str | None = None) -> dict:
+        goal = {"type": "buy", "item": item, "qty": qty, **({"town": town} if town else {})}
         s = self._state()
         rec, near = self._find_item(item)
         if rec is None:
@@ -334,7 +372,10 @@ class MartMixin:
             return res("done", "bought", self._state(), mart_event=ev, qty_in_bag={"before": have0, "after": have},
                        money={"before": money0, "after": now})
 
-        return self._mart_run(goal, s, body, iid, item=name)
+        r = self._mart_run(goal, s, body, iid, town, item=name)
+        if r["reason"] == "not_sold_here":
+            r["sold_at"] = self._sold_at(self._state(), iid)
+        return r
 
     def _item_name(self, iid: int) -> str:
         return (self._item_table().get(iid) or {}).get("name") or f"item {iid}"

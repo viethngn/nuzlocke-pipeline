@@ -257,7 +257,7 @@ def make_exec(g, banned=()):
                             "Poké Balls": [{"id": i, "name": ITEMS[i]["name"], "qty": q} for i, q in g.bag.get(1, {}).items()],
                             "Key Items": [{"id": 709, "name": "Old Rod", "qty": 1}], "TM/HM": []}
 
-    def reach(goal, s, res, iid):
+    def reach(goal, s, res, iid, town=None):
         g.screen, g.cur, g.sub = "clerk", 0, "browse"
         g.sync()
         return None
@@ -384,7 +384,9 @@ def test_buy_refuses_before_pressing():
 
 def test_item_not_in_the_live_list_is_refused_with_the_list():
     g = MartGame(money=5000)
-    r = make_exec(g).buy("Great Ball", 1)                                      # a later shop variant: not in this list
+    ex = make_exec(g)
+    ex._nav = lambda: NS(places=[])
+    r = ex.buy("Great Ball", 1)                                      # a later shop variant: not in this list
     assert r["status"] == "failed" and r["reason"] == "not_sold_here" and "Antidote" in r["hint"] and g.money == 5000
     assert g.screen == "over" and not any(k == "A" and sub in ("qty", "prompt") for k, s, sub in g.log)
 
@@ -514,7 +516,7 @@ def test_a_trainer_stop_on_the_way_to_the_mart_names_what_the_player_can_call():
                                    "double": True, "two_trainers": True}
     r = ex.buy("Potion", 1)
     assert r["reason"] == "trainer_ahead" and "buy and sell take no fight_trainers" in r["hint"]
-    assert 'travel_to("mart", fight_trainers=True)' in r["hint"]
+    assert 'travel_to("9.9", fight_trainers=True)' in r["hint"]          # the mart that sells it, not any mart
 
 
 def test_a_detour_stop_on_the_way_to_the_mart_names_the_travel_that_walks_around():
@@ -524,7 +526,7 @@ def test_a_detour_stop_on_the_way_to_the_mart_names_the_travel_that_walks_around
     ex.travel_to = lambda target: {"status": "interrupted", "reason": "trainer_ahead", "hint": "the way around is long",
                                    "detour": True}
     r = ex.buy("Potion", 1)
-    assert r["reason"] == "trainer_ahead" and 'travel_to("mart", detour_limit=None)' in r["hint"]
+    assert r["reason"] == "trainer_ahead" and 'travel_to("9.9", detour_limit=None)' in r["hint"]
     assert r["resume"] == "walk there with travel_to first (see hint), then call the tool again"
 
 
@@ -536,3 +538,74 @@ def test_the_walk_to_the_clerk_never_stops_for_a_detour():
     ex.walk_to = lambda x, y, **kw: seen.append(kw) or {"status": "interrupted", "reason": "trainer_ahead", "hint": "h"}
     r = ex.buy("Potion", 1)
     assert r["reason"] == "trainer_ahead" and seen == [{"detour_limit": None}]
+
+
+# -- which shop buy walks to (places.json marts, shop events per clerk, distance by _routes) --------------------------
+SHOPS = [{"map": "1.1", "kind": "mart", "town": "Lavaridge Town"},        # the Herb Shop: nearest, no Potion
+         {"map": "1.2", "kind": "mart", "town": "Lavaridge Town"},
+         {"map": "2.2", "kind": "mart", "town": "Fallarbor Town"},
+         {"map": "3.3", "kind": "mart", "town": "Mauville City"}]
+STEPS = {"1.1": 5, "1.2": 9, "2.2": 40, "3.3": 80}
+
+
+def shop_exec(g, sells, here=None):
+    """Outside a mart (map 8.6) unless ``here``; ``sells``: the marts whose shop event lists the item."""
+    ex = real_reach_exec(g, "clerk", "")
+    ex._nav = lambda: NS(places=SHOPS + ([{"map": here, "kind": "mart", "town": "Here"}] if here else []),
+                         map_names={k: f"Map {k}" for k in STEPS})
+    ex._clerks = lambda key, iid: [NS()] if key in sells else []
+    ex._routes = lambda keys, s, limit=4: [{"map": k, "steps": STEPS[k], "trainers_on_path": []} for k in keys
+                                                if k in STEPS][:limit]
+    went = []
+    ex.travel_to = lambda target: went.append(target) or {"status": "interrupted", "reason": "battle", "hint": "h"}
+    return ex, went
+
+
+def test_buy_walks_past_a_nearer_shop_that_does_not_sell_the_item():
+    g = MartGame(money=1000)
+    ex, went = shop_exec(g, {"1.2", "3.3"})
+    ex.buy("Potion", 1)
+    assert went == ["1.2"]
+
+
+def test_buy_walks_to_the_only_far_shop_that_sells_it():
+    g = MartGame(money=1000)
+    ex, went = shop_exec(g, {"3.3"})
+    ex.buy("Potion", 1)
+    assert went == ["3.3"]
+
+
+def test_buy_takes_the_town_and_refuses_before_travel_when_nothing_sells_it():
+    g = MartGame(money=1000)
+    ex, went = shop_exec(g, {"1.2", "3.3"})
+    ex.buy("Potion", 1, town="Mauville City")
+    assert went == ["3.3"]
+    ex.buy("Potion", 1, town=" 1.2 ")                               # the mart's map id
+    assert went == ["3.3", "1.2"]
+    r = ex.buy("Potion", 1, town="Fallarbor Town Mart")
+    assert r["reason"] == "not_sold_here" and went == ["3.3", "1.2"] and r["goal"]["town"] == "Fallarbor Town Mart"
+    assert [x["map"] for x in r["sold_at"]] == ["1.2", "3.3"]
+    r = ex.buy("Potion", 1, town="Nowhere")
+    assert r["reason"] == "bad_target" and "Mauville City" in r["towns"] and went == ["3.3", "1.2"]
+    ex, went = shop_exec(g, set())
+    r = ex.buy("Potion", 1)
+    assert (r["status"], r["reason"], r["sold_at"], went) == ("failed", "not_sold_here", [], [])
+    assert g.log == []
+
+
+def test_inside_a_mart_that_does_not_sell_it_says_where_it_is_sold():
+    g = MartGame(money=1000)
+    ex, went = shop_exec(g, {"1.2", "3.3", "2.2"}, here="8.6")
+    r = ex.buy("Potion", 1)
+    assert r["status"] == "failed" and r["reason"] == "not_sold_here" and went == [] and g.log == []
+    assert r["sold_at"] == [{"map": "1.2", "map_name": "Map 1.2", "town": "Lavaridge Town"},
+                            {"map": "2.2", "map_name": "Map 2.2", "town": "Fallarbor Town"},
+                            {"map": "3.3", "map_name": "Map 3.3", "town": "Mauville City"}]
+
+
+def test_a_shop_variant_without_the_item_also_says_where_it_is_sold():
+    g = MartGame(money=5000)
+    ex, _ = shop_exec(g, {"8.6", "2.2"}, here="8.6")
+    r = ex.buy("Great Ball", 1)                                      # the event lists it, the live list does not
+    assert r["reason"] == "not_sold_here" and "Antidote" in r["hint"]
+    assert [x["map"] for x in r["sold_at"]] == ["2.2", "8.6"]        # 8.6 is not routed here: it goes last
