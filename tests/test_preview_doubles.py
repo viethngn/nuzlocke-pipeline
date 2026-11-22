@@ -470,3 +470,13 @@ def test_together_judges_a_switch_in_at_its_hp_after_entry_hazards():
     fs.conditions = tracker([ROCKS]).export()
     s = preview(fs, bench=[(2, _party(2, "Tide"))])["switch_ins"][0]
     assert s["warning"] == "the foe's FoeA (Scratch) and FoeB (Scratch) together can KO Tide at 30/40 HP"
+
+
+def test_facts_per_position_with_item_notes_and_on_switch_ins():
+    foe = replace(mon("FoeA"), ability="Simple", types=["Water", "Dark"])
+    out = preview(field_state(foe_left=foe), bench=[(2, _party(2, "Tide"))])
+    assert set(out["facts"]) == {"left", "right", "foe_left", "foe_right"}
+    assert out["facts"]["foe_left"] == {"types": ["Water", "Dark"], "ability": "Simple", "item": None}
+    assert out["item_notes"] == {"foe_left": ["Simple: stat changes doubled"]}
+    assert out["switch_ins"][0]["facts"]["types"] == ["Fire"]      # species 1, Torchic
+    assert out["field"]["source"] == "text"

@@ -31,7 +31,8 @@ from pipeline.battle.preview_conditions import (_mem, ability_specs, calc_field,
 from pipeline.battle.state import BOOST_KEYS, NATURES, BattleMon, _gender, decode_status
 from pipeline.calc.service import CalcError
 from pipeline.rom.evo_methods import EVO_METHODS
-from pipeline.rom.tables import CATEGORIES, TYPE_NAMES
+from pipeline.rom.hold_effects import hold_effect_name
+from pipeline.rom.tables import CATEGORIES, TYPE_NAMES, TablesError
 from pipeline.state.storage import calc_stats as storage_calc_stats
 
 NAMES_JSON = Path(__file__).resolve().parent.parent / "calc" / "calc_names.json"
@@ -481,6 +482,40 @@ def _field_summary(f: dict | None) -> dict:
         out["trick_room"] = True
     if src == "none":
         out["note"] = "field unknown"
+    return out
+
+
+# -- types, ability, item -----------------------------------------------------------------------
+
+# abilities that turn stat changes or the holder's type: game mechanics, not hack facts. shortcut: kept here while
+# mechanics.py was owned by another task, move it there with the other ability rules when that file is free
+ABILITY_NOTES = {"contrary": "Contrary: stat drops raise its stats", "simple": "Simple: stat changes doubled",
+                 "colorchange": "Color Change: its type becomes the type of the move that hits it"}
+# the healing berries by their extracted hold effect: {name: the heal, formatted with hold_param}
+_HEAL_BERRIES = {"RESTORE_HP": "heals {} HP when its holder falls to half HP or less",
+                 "RESTORE_PCT_HP": "heals {}% of max HP when its holder falls to half HP or less",
+                 **{f"CONFUSE_{t}": "heals when its holder's HP is low; may confuse it"
+                    for t in ("SPICY", "DRY", "SWEET", "BITTER", "SOUR")}}
+
+
+def facts(mon) -> dict:
+    """A battler's types, ability and held item as the preview holds them (None when none or unread)."""
+    return {"types": list(mon.types or []), "ability": mon.ability or None, "item": mon.item or None}
+
+
+def item_notes(f: dict, tables) -> list[str]:
+    """One side's `facts`: a line for a held healing berry (from the item's hold effect in the ROM tables) and one for
+    an ability in ABILITY_NOTES."""
+    out = []
+    try:
+        iid = tables.item_id(f["item"]) if f["item"] and hasattr(tables, "item_id") else None
+        it = tables.item(iid) if iid is not None else None
+    except TablesError:       # no items table: the berry is not known
+        it = None
+    if it and (how := _HEAL_BERRIES.get(hold_effect_name(it.hold_effect))):
+        out.append(f"{f['item']}: {how.format(it.hold_param)}")
+    if line := ABILITY_NOTES.get(_id(f["ability"])):
+        out.append(line)
     return out
 
 
@@ -1104,6 +1139,9 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         out["switch_ins"] = switch_ins(state, tables, calc, bench, rules, cond)
     if notes:
         out["stats_note"] = "; ".join(notes)
+    out["facts"] = {s: facts(mons[s]) for s in SIDES}
+    if inotes := {s: n for s in SIDES if (n := item_notes(out["facts"][s], tables))}:
+        out["item_notes"] = inotes
     chances = catch_block(state, tables, rules, balls or [], ledger)
     if chances:
         out["catch"] = chances
@@ -1169,7 +1207,7 @@ def switch_ins(state, tables, calc, bench, rules, cond) -> list[dict]:
             if e["status"]:
                 mon.status = {"name": e["status"], "sleep_turns": 0, "toxic_counter": 0}
             mon.boosts["spe"] += e["speed"]
-            row = {"slot": slot, "name": name, "hp": f"{mon.hp}/{m.max_hp}"}
+            row = {"slot": slot, "name": name, "hp": f"{mon.hp}/{m.max_hp}", "facts": facts(mon)}
             if e["lines"]:
                 row["entry"] = {k: e[k] for k in ("damage", "lines", "status", "speed")}
             if mon.hp <= 0:
