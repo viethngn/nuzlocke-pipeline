@@ -535,6 +535,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             or not world.on_map(x, y))
         warp_tiles = {(w.x, w.y) for w in world.map.warps}
         goal_is_warp = goal in warp_tiles
+        goal_arrow = B.arrow_warp_dir(world.behavior(x, y)) if world.in_bounds(x, y) else None
         blocked: set = set()
         replans = drifts = 0
         retried: set = set()
@@ -549,7 +550,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
 
         def after_press(prev: GameState, at_goal_press: bool, remaining: int):
             """Classify the state after a press. Returns a result dict, or None to continue."""
-            nonlocal s, steps
+            nonlocal s
             pm = (prev.map_group, prev.map_num)
             s = self._await(pm)
             if _fainted(prev, s):
@@ -557,15 +558,9 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             if (s.map_group, s.map_num) == pm and s.mode == "overworld" and (s.x, s.y) in warp_tiles:
                 # The map id only changes after the fade: wait for a warp to fire.
                 s = self._poll_map_change(pm)
-                arrow = B.arrow_warp_dir(world.behavior(s.x, s.y)) if (
-                    (s.map_group, s.map_num) == pm and s.mode == "overworld"
-                    and world.in_bounds(s.x, s.y)) else None
-                if arrow is not None:
-                    self._press(ARROW_TO_KEY[arrow])
-                    steps += 1
-                    s = self._poll_map_change(pm)
+                # an arrow warp fires only on its direction: arrived() presses it, and only at the goal
                 if ((s.map_group, s.map_num) == pm and s.mode == "overworld"
-                        and (s.x, s.y) == goal and goal_is_warp):
+                        and (s.x, s.y) == goal and goal_is_warp and goal_arrow is None):
                     return res("done", "reached", s, "warp did not trigger")
                 if _fainted(prev, s):
                     return res("interrupted", "fainted", s)
@@ -587,11 +582,10 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         def arrived():
             """On the goal tile: take an arrow warp if there is one."""
             nonlocal steps
-            arrow = B.arrow_warp_dir(world.behavior(x, y)) if world.in_bounds(x, y) else None
-            if arrow is None:
+            if goal_arrow is None:
                 return res("done", "reached", s)
             prev = s
-            self._press(ARROW_TO_KEY[arrow])
+            self._press(ARROW_TO_KEY[goal_arrow])
             steps += 1
             r = after_press(prev, True, 0)
             if r is not None:
