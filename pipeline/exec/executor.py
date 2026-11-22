@@ -536,7 +536,6 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         steps = 0
         grass = None
         trainers = None
-        detour: dict = {}
 
         def res(status, reason, st, hint=None):
             if steps and st.mode == "overworld":
@@ -668,25 +667,28 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 out["moved"] = {"from": list(start), "steps": abs(s.x - start[0]) + abs(s.y - start[1])}
                 return out
             positions = _path_positions(world, (s.x, s.y), path)
-            short = None
+            on = [w for w in watchers if w["tiles"] & set(positions[1:])]
+            short, detour = None, {}        # a replan drops the first plan's detour: its numbers no longer hold
             if not steps and watchers and not fight_trainers:
                 # the way fight_trainers=True would walk, shown before the first press (a replan never stops for it)
                 short = plan_path(world, (s.x, s.y), s.elevation, goal, s.objects, avoid_grass=avoid_grass,
                                   blocked_edges=frozenset(blocked), swim=swim, walls=plan_walls)
                 seen_short = set(_path_positions(world, (s.x, s.y), short)[1:]) if short is not None else set()
-                on_short = [w for w in watchers if w["tiles"] & seen_short]
-                if short is not None and len(path) > len(short) and on_short:
-                    detour = {"detour_steps": len(path) - len(short), "short_way": [w["trainer"] for w in on_short]}
+                avoided = [w for w in watchers if w["tiles"] & seen_short and w not in on]     # only those the way around misses
+                if short is not None and len(path) > len(short) and avoided:
+                    detour = {"detour_steps": len(path) - len(short), "short_way": [w["trainer"] for w in avoided]}
             if watchers:
-                on = [w for w in watchers if w["tiles"] & set(positions[1:])]
                 trainers = {"avoided": not on, "on_path": [{k: v for k, v in w.items() if k != "tiles"} for w in on],
                             **detour}
             if short is not None and detour and detour_limit is not None and len(path) > detour_limit * len(short):
-                who = " and ".join(f"{w['trainer']} at {tuple(w['at'])}" for w in on_short)
+                who = " and ".join(f"{w['trainer']} at {tuple(w['at'])}" for w in avoided)
+                still = " and ".join(f"{w['trainer']} at {tuple(w['at'])}" for w in on)
                 out = res("interrupted", "trainer_ahead", s,
                           f"the way around is {len(path)} steps, {detour['detour_steps']} more than the short way "
-                          f"({len(short)} steps), where {who} would see you. Nothing was pressed: call again with "
-                          "fight_trainers=True to take the short way and fight, or with detour_limit=None to walk around")
+                          f"({len(short)} steps), where {who} would see you"
+                          + (f"; the way around still passes {still}, who would stop it" if still else "")
+                          + ". Nothing was pressed: call again with fight_trainers=True to take the short way and "
+                          "fight, or with detour_limit=None to walk around")
                 out["detour"] = True
                 return out
             # avoid_grass is only a cost in the planner: best effort, so a path through grass means there was no other.

@@ -36,7 +36,7 @@ def test_goes_around_a_sight_line_when_it_can():
     sim, ex = setup(make_world(), trainer(4, 0))
     r = ex.walk_to(7, 2, detour_limit=None)
     assert r["status"] == "done" and (sim.s.x, sim.s.y) == (7, 2)
-    assert r["trainers"]["avoided"] is True and r["trainers"]["on_path"] == []
+    assert r["trainers"] == {"avoided": True, "on_path": [], "detour_steps": 4, "short_way": ["a trainer"]}
 
 
 def test_stops_before_the_first_seen_tile_when_there_is_no_way_round():
@@ -266,4 +266,21 @@ def test_a_replan_after_a_bump_never_stops_for_a_detour():
     sim.walls = {(2, 2)}
     r = ex.walk_to(6, 1)
     assert r["status"] == "done" and (sim.s.x, sim.s.y) == (6, 1)
-    assert r["trainers"]["detour_steps"] == 2 and r["trainers"]["avoided"] is True
+    assert r["trainers"]["avoided"] is True and "detour_steps" not in r["trainers"]     # the first plan's 2 no longer holds
+
+
+def test_a_detour_names_only_the_trainers_it_avoids_and_the_ones_it_still_passes():
+    """Task 17 review: a trainer on both ways is not in short_way, and the hint says the way around still meets him."""
+    world = detour_world(extra={(6, 0)})
+    a, b = trainer(3, 0, rng=1), trainer(6, 0, rng=1)
+    b.local_id = 2
+    world.map.objects = [a, b]
+    sim = Sim(world, pos=(0, 1))
+    sim.s.objects = [Obj(1, 3, 0, 0, 0, False), Obj(2, 6, 0, 0, 0, False)]
+    sim.s.flags = b""
+    ex = make(sim)
+    ex.rom = None
+    r = ex.walk_to(6, 1)
+    assert r["reason"] == "trainer_ahead" and r["detour"] is True and sim.presses == []
+    assert r["trainers"]["short_way"] == ["a trainer"] and [w["at"] for w in r["trainers"]["on_path"]] == [[6, 0]]
+    assert "at (3, 0) would see you" in r["hint"] and "still passes a trainer at (6, 0)" in r["hint"]

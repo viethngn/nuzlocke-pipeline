@@ -350,7 +350,7 @@ class FieldMixin(StatusMixin):
             return res("failed", "no_access_to_nurse", s, hint="no reachable tile in front of the nurse")
         stand, face = spot
         if (s.x, s.y) != stand:
-            w = self.walk_to(*stand, fight_trainers=fight_trainers)
+            w = self.walk_to(*stand, fight_trainers=fight_trainers, detour_limit=detour_limit)
             steps += w.get("steps", 0)
             if w["status"] != "done":
                 return res(w["status"], w["reason"], self._state(), w.get("hint"))

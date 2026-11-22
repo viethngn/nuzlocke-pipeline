@@ -43,6 +43,7 @@ class Sim(FieldMixin):
         self.world = world
         self.surfing = surfing
         self.walks, self.interacts, self.chooses, self.travels, self.advances = [], [], [], [], 0
+        self.detour_limits = []
         self.confirms = []
         self.battle_after = None      # battle on the n-th walk
         self.dialog = ("", False)
@@ -68,8 +69,9 @@ class Sim(FieldMixin):
     def _nav(self):
         return NS(places=PLACES)
 
-    def walk_to(self, x, y, *, avoid_grass=True, max_steps=200, swim=False, fight_trainers=False):
+    def walk_to(self, x, y, *, avoid_grass=True, max_steps=200, swim=False, fight_trainers=False, detour_limit=1.5):
         self.walks.append((x, y, avoid_grass, swim))
+        self.detour_limits.append(detour_limit)
         if self.battle_after is not None and len(self.walks) >= self.battle_after:
             self.s.mode = "battle"
             return {"status": "interrupted", "reason": "battle", "steps": 1}
@@ -563,3 +565,17 @@ def test_a_reachable_tile_with_no_free_neighbour_is_said_so():
     assert sim._pace_pair(sim.world, sim.s, frozenset({B.MB_TALL_GRASS}), False) == ((3, 3), None, "no_free_neighbour")
     r = sim.find_encounter("land")
     assert r["reason"] == "no_free_tile_to_pace" and "(3, 3) can be reached" in r["hint"] and sim.walks == []
+
+
+def test_heal_detour_limit_reaches_the_walk_to_the_nurse():
+    sim = center_sim(key=CENTER, pos=(3, 5))
+    sim.heal_at_center(detour_limit=None)
+    assert sim.walks and sim.detour_limits == [None]
+
+
+def test_heal_detour_stop_resumes_with_either_choice():
+    sim = center_sim()
+    sim.travel_to = lambda t, fight_trainers=False, confirm=True, detour_limit=1.5: {
+        "status": "interrupted", "reason": "trainer_ahead", "steps": 0, "detour": True}
+    r = sim.heal_at_center()
+    assert r["detour"] is True and "fight_trainers=True" in r["resume"] and "detour_limit=None" in r["resume"]
