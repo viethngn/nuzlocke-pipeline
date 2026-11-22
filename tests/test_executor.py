@@ -788,3 +788,78 @@ def test_walk_to_swims_when_the_player_is_surfing():
         r = ex.walk_to(4, 2)
         assert r["status"] == "failed" and r["reason"] == "unreachable" and sim.presses == []
 
+
+
+def _turning(sim, key):
+    """A press facing another way only turns (the live game's first tap of a new direction)."""
+    if sim.s.facing != key.lower():
+        sim.s.facing = key.lower()
+        return True
+    return False
+
+
+def test_step_counts_tiles_not_presses():
+    """Items 195, 224, 298: a turn is not a step."""
+    sim = Sim(make_world(), facing="left")
+    sim.hook = _turning
+    r = make(sim).step("right", 3)
+    assert r["status"] == "done" and r["reason"] == "stepped"
+    assert r["steps"] == 3 and r["presses"] == 4 and (sim.s.x, sim.s.y) == (3, 0)
+
+
+def test_step_into_a_wall_is_blocked_after_the_tiles_it_moved():
+    sim = Sim(make_world(), facing="right", walls={(2, 0)})
+    r = make(sim).step("right", 3)
+    assert r["status"] == "failed" and r["reason"] == "blocked" and r["steps"] == 1
+    assert r["blocked"] == [1, 0, "right"] and (sim.s.x, sim.s.y) == (1, 0)
+
+
+def test_step_stops_on_a_wild_battle():
+    sim = Sim(make_world(), facing="right")
+
+    def hook(sim, key):
+        sim.step(key)
+        if sim.s.x == 2:
+            sim.s.mode = "battle"
+        return True
+
+    sim.hook = hook
+    r = make(sim).step("right", 4)
+    assert r["status"] == "interrupted" and r["reason"] == "battle" and r["steps"] == 2 and r["presses"] == 2
+
+
+def test_step_refuses_a_bad_count_or_direction_pressing_nothing():
+    for args in (("right", 0), ("right", 21), ("north", 1)):
+        sim = Sim(make_world())
+        r = make(sim).step(*args)
+        assert r["status"] == "failed" and r["reason"] in ("bad_count", "bad_direction") and sim.presses == []
+
+
+def test_step_stops_before_a_warp_it_was_not_asked_to_take():
+    sim = Sim(make_world(warps=[Warp(2, 0, 0, 0, 1, 5)]), facing="right")
+    r = make(sim).step("right", 3)
+    assert r["status"] == "interrupted" and r["reason"] == "warp_ahead" and r["steps"] == 1
+    assert (sim.s.x, sim.s.y) == (1, 0) and "walk_to(2, 0)" in r["hint"]
+
+
+def test_step_over_a_ledge_says_it_moved_two_tiles():
+    sim = Sim(make_world(behaviours={(1, 0): B.MB_JUMP_EAST}), facing="right")
+    sim.hook = lambda sim, key: (sim.step(key, 2), True)[1]
+    r = make(sim).step("right")
+    assert r["status"] == "interrupted" and r["reason"] == "overshot" and r["steps"] == 2
+    assert r["moved"] == {"from": [0, 0], "to": [2, 0]}
+
+
+def test_step_stops_before_unused_grass_at_risk_and_before_a_trainers_sight():
+    sim = Sim(make_world(behaviours={(1, 0): B.MB_TALL_GRASS}), facing="right")
+    ex = make(sim)
+    ex.encounter_check = lambda st, confirm, method="land": None if confirm else "encounter_at_risk: the lead is hurt"
+    r = ex.step("right", confirm=False)
+    assert r["reason"] == "encounter_at_risk" and r["hint"] == "the lead is hurt" and sim.presses == []
+    assert ex.step("right", confirm=True)["status"] == "done"
+    ex._watchers = lambda s, w: [{"tiles": {(2, 0)}, "at": [4, 0], "trainer": "Hiker Ed", "team": ["Geodude Lv9"],
+                                  "items": ["Potion"]}]
+    r = ex.step("right")
+    assert r["reason"] == "trainer_ahead" and "Hiker Ed" in r["hint"] and sim.presses == ["Right"]
+    assert r["trainers"]["on_path"][0]["items"] == ["Potion"]
+    assert ex.step("right", fight_trainers=True)["status"] == "done" and sim.s.x == 2
