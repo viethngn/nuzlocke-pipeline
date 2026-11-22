@@ -721,18 +721,21 @@ def test_our_rollout_keeps_base_power_but_says_how_far_it_grows():
     assert unknown["grows_to"] == 960 and "next_hit" not in unknown
 
 
-def test_foe_echoed_voice_counts_our_uses_too():
+def test_foe_echoed_voice_goes_to_the_calc_at_its_top_power_whatever_the_streaks():
     MOVES.setdefault(40, Move(40, "Echoed Voice", NORMAL, SPEC, 40, 100, 15, effect_name="EFFECT_ECHOED_VOICE"))
 
-    def foe_power(streak):
+    def preview(streak):
         calc = FakeCalc()
-        st = state(bmon(1, moves=(1,)), bmon(2, moves=(40,)))
+        st = state(bmon(1, moves=(40,)), bmon(2, moves=(40,)))
         st.conditions = Conditions(streak=streak)
-        battle_preview(st, T, calc)
-        return next(m for a, d, m, f in calc.calls if a["species"] == "Combusken")["overrides"]["basePower"]
-    assert foe_power({"you": ("echoed voice", 1), "foe": ("", 0)}) == 80        # we used it last turn: x2
-    assert foe_power({"you": None, "foe": ("", 0)}) == 200                       # our count unknown: the top
-    assert foe_power({"you": ("echoed voice", 1), "foe": None}) == 200
+        p = battle_preview(st, T, calc)
+        return next(m for a, d, m, f in calc.calls if a["species"] == "Combusken")["overrides"]["basePower"], p
+    for streak in ({"you": ("echoed voice", 1), "foe": ("", 0)}, {"you": ("", 0), "foe": ("echoed voice", 3)},
+                   {"you": None, "foe": None}):
+        power, p = preview(streak)
+        assert power == 200 and "any battler" in p["theirs"][0]["power_assumed"]
+        mine = p["mine"][0]                       # ours: base power, how far it grows, no next step
+        assert mine["maxPct"] == 80 and mine["grows_to"] == 400 and "next_hit" not in mine
 
 
 def test_foe_grows_to_is_never_below_its_own_row(monkeypatch):
