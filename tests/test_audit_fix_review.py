@@ -86,7 +86,7 @@ def test_unexpected_text_after_forget_still_logs_the_replaced_move(monkeypatch):
     drv.tap = tap
     r = ex.field_learn_move(0)
     assert r["reason"] == "unexpected_text" and drv.log == ["A"]
-    assert r["new_events"] == [{"type": "move_learned", "move": 9, "slot": 2, "personality": 22, "forgot": 1}]
+    assert r["new_events"] == [{"type": "move_learned", "move": 9, "slot": 2, "personality": 22, "move_slot": 0, "forgot": 1}]
 
 
 # I3 ------------------------------------------------------------------------------------------

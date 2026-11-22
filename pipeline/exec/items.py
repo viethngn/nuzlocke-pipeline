@@ -44,6 +44,7 @@ class ItemsMixin:
     _items_cache: dict | None = None
     _menus_cache: MenuDriver | None = None
     _learn_allow_evo: bool = True       # the allow_evolution of the use_item whose learn question is open
+    _tm_pending: dict | None = None     # {"item", "item_id", "qty_before"}: the TM/HM whose learn question is open
 
     @property
     def menus(self) -> MenuDriver:
@@ -90,7 +91,7 @@ class ItemsMixin:
                 return res("failed", "not_in_overworld", hint=f"{opens} from the overworld only; nothing pressed")
             # a new goal from the overworld: no learn question or evolution scene is open, so a use_item's
             # allow_evolution and a battle's evolution scene are stale (cleared only here: a refused call keeps them)
-            self._learn_allow_evo = True
+            self._learn_allow_evo, self._tm_pending = True, None
             if self._battle is not None:
                 self._battle._evo = None
             r = reach(res) if reach is not None else None
@@ -476,6 +477,8 @@ class ItemsMixin:
                 handoff.append(hand)
                 if hand[0] == "learn_move":
                     self._learn_allow_evo = allow_evolution   # learn_move answers it and plays what follows
+                    # the game spends the TM only after the learn: field_learn_move reads the count again
+                    self._tm_pending = {"item": name, "item_id": iid, "qty_before": qty0} if tm else None
             if not got.pop("changed") and not hand:
                 # party_menu.c ItemUseCB_TMHM: gText_PkmnCantLearnMove / gText_PkmnAlreadyKnows, then the menu closes
                 why = tm and ("cannot_learn" if "not compatible" in text else "already_knows" if "already knows" in text else None)
@@ -537,6 +540,7 @@ class ItemsMixin:
             return out
 
         species0 = [(getattr(m, "personality", None), getattr(m, "species", None)) for m in s.party]
+        tm = self._tm_pending
 
         def evolutions() -> list:
             party = self._state().party
@@ -561,7 +565,7 @@ class ItemsMixin:
             try:
                 hand, extra, steps = self._scenes_handed(d, allow, notes, who)
             except (MenuError, *BRIDGE_ERRORS) as e:
-                self._learn_allow_evo = True
+                self._learn_allow_evo, self._tm_pending = True, None
                 got = self._close_error(e, what, read)
                 return res("failed", got.pop("reason"), got.pop("hint"), notes=notes, **got)
             got = learned()
@@ -571,6 +575,9 @@ class ItemsMixin:
             else:
                 status, reason = ("interrupted", hand[0]) if hand else ("done", reason)
             self._learn_allow_evo = allow if hand and hand[0] == "learn_move" else True
+            self._tm_pending = None
+            if tm:
+                got["qty"] = {"before": tm["qty_before"], "after": self._bag_qty(self._item_table()[tm["item_id"]])}
             out = res(status, reason, new_events=got.pop("new_events") + evolutions(), notes=notes,
                       **{"hint": what, **got, **extra})
             out["steps"] += steps
@@ -629,9 +636,16 @@ class ItemsMixin:
                         learner, before, after = (i, m), old, m.moves
                         break
                 new = [m for m in after if m and m not in before]
-                events = [{"type": "move_learned", "move": m, "slot": learner[0] + 1, "personality": learner[1].personality,
-                           "forgot": next((b for b in before if b not in after), None)} for m in new]
-                return {"moves": {"before": before, "after": list(after)}, "learned": bool(new), "new_events": events}
+                # slot: the party slot counted from 1 (as since the first run); move_slot: the new move's index
+                events = [{"type": "tm_taught" if tm else "move_learned", "move": m, "slot": learner[0] + 1,
+                           "personality": learner[1].personality, "move_slot": list(after).index(m),
+                           "forgot": next((b for b in before if b not in after), None),
+                           **({"item": tm["item"]} if tm else {})} for m in new]
+                out = {"moves": {"before": before, "after": list(after)}, "learned": bool(new), "new_events": events}
+                if tm and new:
+                    out["item_event"] = self._use_events(s.party[learner[0]], learner[1], learner[0] + 1, True,
+                                                         tm["item"])["item"]
+                return out
 
             # the cursor byte is calibrated on the screen (Down, Down, Up, Up): no address of the summary struct is fixed
             addr, why = calibrate_cursor(d.c, lambda k: d.tap(k, 30))
@@ -721,7 +735,8 @@ class ItemsMixin:
             new.append({"type": "level_up", "level": now.level, "slot": slot, "personality": p, "species": now.species})
         learned = [m for m in now.moves if m and m not in before.moves]
         for m in learned:
-            new.append({"type": "tm_taught" if tm else "move_learned", "move": m, "slot": slot, "personality": p, "item": name})
+            new.append({"type": "tm_taught" if tm else "move_learned", "move": m, "slot": slot, "personality": p, "item": name,
+                        "move_slot": list(now.moves).index(m)})
         # field item/level/move events log `slot` counted from 1, as since the first run; the MCP shows them from 0
         item = {"type": "item_used", "item": name, "slot": slot, "personality": p,
                 "effect": {"hp": [before.hp, now.hp], "level": [before.level, now.level],

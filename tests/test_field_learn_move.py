@@ -236,3 +236,35 @@ def test_other_party_menu_text_presses_nothing():
     ex._menus_cache = d = PagedDrv(ex, msg="m0 learned y!")
     r = ex.field_learn_move(0)
     assert r["status"] == "failed" and r["reason"] == "not_my_turn" and d.log == []
+
+
+def test_tm_handed_over_reports_the_count_after_the_learn_and_the_move_slot():
+    """audit r2 #12, #13: use_item handed a TM over at the question (the game spends it only after the learn); the
+    learn reads the bag again, logs tm_taught with the item and move_slot (the new move's index), and the item_used."""
+    ex = Ex([])
+    ex._menus_cache = PagedDrv(ex)
+    ex._items_cache[600]["pocket"] = "TM/HM"
+    ex.party[0].__dict__.update(species=7, hp=10, level=9, status=0, pp=[5, 5, 5, 5])
+    bag = {"TM/HM": [{"id": 600, "qty": 1}]}
+    ex._read_bag = lambda: bag
+    ex._tm_pending = {"item": "Tm19", "item_id": 600, "qty_before": 1}
+    orig = ex._menus_cache.tap
+
+    def tap(k, n):          # the game removes the TM once the move is written
+        orig(k, n)
+        if ex.party[0].moves == [1, 2, 9, 4]:
+            bag["TM/HM"][0]["qty"] = 0
+    ex._menus_cache.tap = tap
+    r = ex.field_learn_move(2)
+    assert r["status"] == "done" and r["qty"] == {"before": 1, "after": 0}, r
+    ev = r["new_events"][0]
+    assert ev["type"] == "tm_taught" and ev["item"] == "Tm19" and ev["move_slot"] == 2 and ev["slot"] == 1, ev
+    assert r["item_event"]["type"] == "item_used" and r["item_event"]["item"] == "Tm19"
+    assert ex._tm_pending is None
+
+
+def test_a_plain_learn_has_move_slot_and_no_item():
+    ex = Ex(["1, 2 and... poof!", "forgot x.", "learned y!"])
+    r = ex.field_learn_move(0)
+    ev = r["new_events"][0]
+    assert ev["type"] == "move_learned" and ev["move_slot"] == 0 and "item" not in ev and "qty" not in r
