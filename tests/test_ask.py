@@ -171,3 +171,23 @@ def test_real_run_note_is_written_beside_the_same_test_run_line(tmp_path, monkey
     page.write_text("# Route 119\n\n- 2026-01-01 other-run/e000001 [t] (test run): a note\n")
     out = rec.narrate("a note", kind="note", topic="t", rom=True)
     assert "wiki_skipped" not in out and f" run-001/{out['event_id']} [t]: a note\n" in page.read_text()
+
+
+def test_test_run_answer_is_tagged_and_read_back_marked(rec, tmp_path):
+    import json
+
+    from pipeline.dev import TEST_STORY
+    from pipeline.nuzlocke import lookups as L
+    area = tmp_path / "roms" / "rom" / "wiki" / "wiki" / "areas" / "home.md"
+    q = ask.ask_user(rec, "which statue?", "puzzle")["qid"]
+    real = ask.user_answer(rec, q, "left")
+    assert f" run-001/{real['event_id']}: Q: which statue? A: left\n" in area.read_text()     # a real run: no tag
+    (rec.d / "run.json").write_text(json.dumps({"story": TEST_STORY, "status": "active"}))
+    q2 = ask.ask_user(rec, "which statue?", "puzzle")["qid"]
+    out = ask.user_answer(rec, q2, "left")
+    assert set(out) == {"status", "event_id", "wiki"}                       # the result is unchanged
+    assert f" run-001/{out['event_id']} (test run): Q: which statue? A: left\n" in area.read_text()   # same text: written
+    assert ask.user_answer(rec, q2, "left")["already"] and area.read_text().count(out["event_id"]) == 1
+    ex = type("X", (), {"dir": tmp_path / "roms" / "rom" / "extracted"})()
+    assert [L._wiki_text(ln) for ln in L.wiki_lines(ex, "home")] == [
+        "Q: which statue? A: left", "Q: which statue? A: left (test run)"]
