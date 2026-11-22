@@ -13,8 +13,8 @@ same 2732/4096, so every run here is in Doubles mode with the move's target pinn
 from __future__ import annotations
 
 from pipeline.battle.mechanics import effective_speed, move_priority, rules_for
-from pipeline.battle.preview import (_field_summary, battle_preview, field_source, mechanics_field, switch_ins,
-                                     switch_warning, upper_pct)
+from pipeline.battle.preview import (_field_summary, _kills, ability_rows, battle_preview, field_source,
+                                     mechanics_field, switch_ins, switch_warning, upper_pct)
 from pipeline.battle.seats import (MOVE_TARGET, PARTNER_SLOTS, POSITIONS, hits, move_target, reachable, screen_for,
                                    seat, target_name, you_battlers)
 
@@ -75,7 +75,8 @@ def _together(theirs: dict, foe_names: dict, label: str, hp: int, max_hp: int) -
     for key, lead in (("maxPct", "the foe's"), ("critMaxPct", "with critical hits, the foe's")):
         rows, ko = best(key) if all(isinstance(rs, list) and rs for rs in theirs.values()) else ({}, False)
         if ko:
-            a, b = (f"{foe_names[p]} ({r['move'] if r else 'no damage'})" for p, r in rows.items())
+            a, b = (f"{foe_names[p]} ({r['move'] if r else 'damage unknown' if _unknown(theirs[p]) else 'no damage'})"
+                    for p, r in rows.items())
             return f"{lead} {a} and {b} together can KO {label} at {hp}/{max_hp} HP"
     if unknown:
         return (f"what the foe's {names} can do together to {label} is unknown ({', '.join(unknown)}: damage "
@@ -84,9 +85,9 @@ def _together(theirs: dict, foe_names: dict, label: str, hp: int, max_hp: int) -
 
 
 def _ally_ko(r: dict, user: str, move: str, label: str, m) -> str | None:
-    """A move that hits our own battler without being aimed (a spread move): a KO warning."""
+    """A move that hits our own battler without being aimed (a spread move): a KO warning (its bound counts)."""
     for key, lead in (("maxPct", ""), ("critMaxPct", "with a critical hit, ")):
-        if "blocked" not in r and "survives_at_1" not in r and r.get(key, 0) * m.max_hp / 100 >= m.hp - 0.5:
+        if _kills(r, key, m.hp, m.max_hp):
             return f"{lead}{user}'s {move} hits {label} too and can KO it at {m.hp}/{m.max_hp} HP"
     return None
 
@@ -149,6 +150,9 @@ def doubles_preview(fs, tables, calc, *, screens: set[str], bench: list | None =
             # our hit on our own hidden ally is damage to our Pokemon: never less, so doubled unless it surely
             # surfaced first (then the row has no x2)
             r.update(x2, hidden_x2="x2: the ally may still be hidden when this hits")
+        if k == "mine" and not d & 1 and r.get("ability_unmodelled"):
+            # our hit on our own ally is damage to our Pokemon: bounded as a foe's row is (never less)
+            ability_rows(r, {"ability_unmodelled": r["ability_unmodelled"]}, None, True)
         return r
 
     def label(b: int) -> str:

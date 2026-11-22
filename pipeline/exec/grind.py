@@ -45,6 +45,7 @@ from fractions import Fraction
 from math import isqrt
 
 from pipeline import paths
+from pipeline.battle.preview import _kills, upper_pct
 from pipeline.exec.result import goal_result
 from pipeline.exec.status import CANNOT_ACT, StatusMixin, status_name
 from pipeline.nuzlocke.candies import candies, exp_ceiling
@@ -136,7 +137,7 @@ def one_shot(preview, mon) -> bool:
             continue
         if r.get("damage") == "unknown" or "error" in r:
             return True
-        if max(r.get("maxPct") or 0, r.get("critMaxPct") or 0) * mon.max_hp / 100 >= mon.hp - 0.5:
+        if _kills(r, "maxPct", mon.hp, mon.max_hp) or _kills(r, "critMaxPct", mon.hp, mon.max_hp):   # bound counts
             return True
     return False
 
@@ -699,8 +700,9 @@ class GrindMixin(StatusMixin):
                     hits = [r for r in row.get("theirs") or [] if "blocked" not in r]
                     if not can_take(m) or any(r.get("damage") == "unknown" for r in hits):
                         continue
-                    worst = max([r.get("maxPct") or 0 for r in hits], default=0) * m.max_hp / 100
-                    if (m.hp - worst) / m.max_hp >= DANGER_HP:
+                    worst = max([upper_pct(r, "maxPct") or 0 for r in hits], default=0) * m.max_hp / 100
+                    hp = m.hp - ((row.get("entry") or {}).get("damage") or 0)     # its row's hp: after entry hazards
+                    if (hp - worst) / m.max_hp >= DANGER_HP:
                         alts.append((m.level, i))
                 return max(alts)[1] if alts else None
             pv = self.battle_preview()      # every lead, every turn: no lead stays in where one foe hit can KO it

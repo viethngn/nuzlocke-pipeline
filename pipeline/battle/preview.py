@@ -141,15 +141,16 @@ def _ohko(nums: dict, target) -> str | None:
             else "OHKO only with a critical hit" if kills("critMaxPct") else None)
 
 
-def hidden_x2(row: dict, foe: bool, why: str) -> None:
-    """A damage row whose move hits a semi-invulnerable target for double (`hidden_reach` 2): every number x2."""
+def hidden_x2(row: dict, foe: bool, why: str, target) -> None:
+    """A damage row whose move hits a semi-invulnerable target for double (`hidden_reach` 2): every number x2, and
+    the KO text judged again on them against `target`."""
     for key in ("minPct", "maxPct", "critMaxPct", "grows_to"):
         if key in row:
             row[key] = _scale(row[key], 2, foe)
     if "next_hit" in row:
         row["next_hit"] = [_scale(x, 2, foe) for x in row["next_hit"]]
-    if row.get("ko"):
-        row["ko"] = "not recomputed for the x2: judge by minPct/maxPct"
+    if "ko" in row:
+        row["ko"] = _ohko(row, target)
     row["hidden_x2"] = why
 
 
@@ -840,7 +841,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                     row["grows_to"] = max(row["grows_to"], row["maxPct"])
                 # ours is doubled in the order loop, only when we move first (moving second, the foe has surfaced)
                 if side == "foe" and hidden_reach(mv, st := hidden["you"]) == 2:
-                    hidden_x2(row, True, f"x2: your Pokemon is {_where(st)}")
+                    hidden_x2(row, True, f"x2: your Pokemon is {_where(st)}", mons[other[side]])
             except CalcError as e:
                 row["error"] = str(e)
                 row_adjust(row, side, mons[other[side]], mv, cm, sp, other[side], calc, cfield, f,
@@ -875,7 +876,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
 
     for side in ("you", "foe"):
         rows[side] = [move_row(side, raw, *side_ctx(side), mons) for raw in mons[side].moves]
-    struggling = bool(rows["foe"]) and all(r.get("no_pp") for r in rows["foe"])
+    struggling = bool(rows["foe"]) and all(r["pp"] == 0 for r in rows["foe"])     # a blocked row at 0 PP too
     if struggling and (sid := getattr(tables, "move_id", lambda _: None)("struggle")):
         m = tables.move(sid)        # the move the game uses with no PP left: the same row code
         # typeless in the game (hits a Ghost, never resisted, no STAB): the calc's "???" type is neutral to every type
@@ -957,6 +958,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     labels = {"you": f"your {getattr(state.player, 'nickname', '') or state.player.name}",
               "foe": f"the foe's {getattr(state.foe, 'nickname', '') or state.foe.name}"}
     mvs = {s: [r["_mv"] for r in rows[s]] for s in SIDES}
+    bound_warns: list[str] = []      # a foe hit the plain numbers say cannot KO us, its unmodelled ability's bound can
     for side in ("you", "foe"):
         user, target = mons[side], mons[other[side]]
         for row in rows[side]:
@@ -973,7 +975,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                     and hidden_reach(mv, st := hidden["foe"]) == 2):
                 # on the merged numbers (worse_row), before expected_pct, the KO text and floor_ko
                 if moves_first:
-                    hidden_x2(row, False, f"x2: the target is {_where(st)} and you move first")
+                    hidden_x2(row, False, f"x2: the target is {_where(st)} and you move first", target)
                 else:
                     x2 = {k: _scale(row[k], 2, False) for k in ("minPct", "maxPct", "critMaxPct") if k in row}
                     row["x2_if_you_move_first"] = x2
@@ -991,6 +993,21 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                 act = act_chance(user, rules, mv)
                 row["expected_pct"] = round(mean_pct(row) * row["hit"] * act["p"], 1)
             floor_ko(row, mv, user, target)
+            if side == "foe" and "could_be_up_to" in row and "survives_at_1" not in row:
+                name = row["ability_unmodelled"]
+                up = {"minPct": row.get("minPct", 0), "maxPct": row["could_be_up_to"],
+                      "critMaxPct": row["crit_could_be_up_to"]}
+                if (ko := _ohko(up, target)) != _ohko(row, target):
+                    row["ko"] = f"{row.get('ko') or 'no OHKO'}; if its ability {name} boosts it (not modelled): " \
+                                f"{ko or 'no OHKO'}"
+                plain = {k: v for k, v in row.items() if k not in _UPPER.values()}
+                for key, tail in (("maxPct", ""), ("critMaxPct", " with a critical hit")):
+                    if _kills(row, key, target.hp, target.max_hp):
+                        if not _kills(plain, key, target.hp, target.max_hp):
+                            bound_warns.append(f"the foe's {row['move']} can KO {labels['you']} at {target.hp}/"
+                                               f"{target.max_hp} HP{tail} if its ability {name} boosts it (not "
+                                               f"modelled: up to {upper_pct(row, key)}%)")
+                        break
             if side == "you" and moves_first is not False and (st := misses_hidden(user, target, mv, rules)):
                 row["misses"] = f"the target is {_where(st)}" + ("" if moves_first else " if you move first")
                 if moves_first and row.get("ko"):
@@ -1035,7 +1052,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                                "max_hp": mons[s].max_hp} for s in SIDES}},
         "warnings": warnings(cond, labels, eot),
     }
-    out["warnings"] += prio["warnings"] + setup_warns
+    out["warnings"] += prio["warnings"] + setup_warns + bound_warns
     if len(flds) > 1:
         out["warnings"].append(f"{fld['weather']} is up but its effects may be off (Cloud Nine / Air Lock): the "
                                "numbers show the worse case of with and without it")

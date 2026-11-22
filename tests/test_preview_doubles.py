@@ -428,3 +428,43 @@ def test_full_pct_carries_the_x2_when_the_order_is_uncertain():
     v = r["vs"]["foe_left"]
     assert v["fullPct"] == [34.0, 40.0] and v["fullPct_x2_if_you_move_first"] == [68.0, 80.0]
     assert "x2_if_you_move_first" in v
+
+
+# -- final fix wave: the unmodelled-ability bound in doubles ----------------------------------------------------
+
+def test_a_foe_bound_that_can_ko_one_of_ours_is_warned_in_doubles():
+    foe = replace(mon("FoeA", (5,)), ability="Water Power")          # Pound 60%, bound 90%
+    out = preview(field_state(left=mon("Gale", hp=30), foe_left=foe))
+    assert any("Pound can KO your Gale" in w and "Water Power" in w for w in out["warnings"])
+    assert "Water Power" in _vs(out, "foe_left", "Pound", "left")["ko"]
+
+
+def test_our_spread_move_with_an_unmodelled_ability_is_bounded_against_our_ally_only():
+    """Quakelet 40%, crit 60% to the ally at 30/40 HP: no KO; the 1.5x crit bound (90% = 36 HP) can KO it."""
+    gale = replace(mon("Gale", (QUAKELET,)), ability="Water Power")
+    out = preview(field_state(left=gale, right=mon("Knot", hp=30)))
+    r = _row(out, "left", "Quakelet")
+    assert r["vs"]["ally"]["could_be_up_to"] == 60.0 and r["vs"]["ally"]["crit_could_be_up_to"] == 90.0
+    assert "could_be_up_to" not in r["vs"]["foe_left"]                 # our rows against the foe are never raised
+    assert any("with a critical hit, your Gale's Quakelet hits your Knot too and can KO" in w for w in out["warnings"])
+    plain = preview(field_state(left=mon("Gale", (QUAKELET,)), right=mon("Knot", hp=30)))
+    assert not any("hits your Knot too" in w for w in plain["warnings"])
+
+
+def test_together_names_a_foe_whose_damage_is_unknown():
+    from pipeline.battle.preview_doubles import _together
+    theirs = {"foe_left": [{"move": "Beat Up", "damage": "unknown"}],
+              "foe_right": [{"move": "Tackle", "maxPct": 100, "critMaxPct": 150}]}
+    w = _together(theirs, {"foe_left": "FoeA", "foe_right": "FoeB"}, "Gale", 40, 40)
+    assert "FoeA (damage unknown) and FoeB (Tackle) together can KO" in w
+
+
+def test_together_judges_a_switch_in_at_its_hp_after_entry_hazards():
+    """Scratch 44% x2 = 35.2 HP: no KO on 40 HP, a KO on the 30 left after Stealth Rock."""
+    from tests.test_conditions_preview import ROCKS, tracker
+    fs = field_state(foe_left=mon("FoeA", (6,)), foe_right=mon("FoeB", (6,)))
+    s = preview(fs, bench=[(2, _party(2, "Tide"))])["switch_ins"][0]
+    assert s["warning"].startswith("with critical hits, ") and "at 40/40 HP" in s["warning"]     # only crits
+    fs.conditions = tracker([ROCKS]).export()
+    s = preview(fs, bench=[(2, _party(2, "Tide"))])["switch_ins"][0]
+    assert s["warning"] == "the foe's FoeA (Scratch) and FoeB (Scratch) together can KO Tide at 30/40 HP"
