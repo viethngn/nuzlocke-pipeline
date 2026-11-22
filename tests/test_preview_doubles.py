@@ -362,3 +362,13 @@ def test_ranged_and_unknown_foe_moves_in_doubles():
     unknown = [w for w in out["warnings"] if "Beat Up" in w and "unknown" in w and "together" not in w]
     assert unknown == ["foe_right: damage of the foe's Beat Up against your Gale is unknown: not known to be safe",
                        "foe_right: damage of the foe's Beat Up against your Knot is unknown: not known to be safe"]
+
+
+def test_a_calling_foe_move_is_unknown_in_doubles():
+    MOVES.setdefault(113, Move(113, "Metronome", NORMAL, STAT, 0, 0, 10, effect_name="EFFECT_METRONOME",
+                               target=T["user"]))
+    out = preview(field_state(foe_left=mon("FoeA", (113,))))
+    r = out["theirs"]["foe_left"][0]["vs"]["left"]
+    assert r["damage"] == "unknown" and "status" not in r and "works" not in r
+    assert "foe_left: damage of the foe's Metronome against your Gale is unknown: not known to be safe" \
+        in out["warnings"]
