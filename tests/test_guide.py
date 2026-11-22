@@ -218,3 +218,52 @@ def test_doubles_habit_present():
                for h in guide.HABITS)
     line = next(h for h in guide.HABITS if "double_battle_unsupported" in h)
     assert "wild" in line and "partner" in line and "`ask_user`" in line
+
+
+def test_rom_notes_live_with_the_rom_not_the_guide(monkeypatch, tmp_path):
+    for key in ("observed_on_seaglass", "observed_on_one_rom"):
+        assert key not in guide.TOPICS["new_game"]
+    assert guide.help_info("new_game", {"new_game": ["x"]})["rom_notes"] == ["x"]
+    assert "rom_notes" not in guide.help_info("new_game", {"walking": ["y"]})
+    assert "rom_notes" not in guide.help_info("new_game")
+    # the help tool reads the active ROM's hack_features.yaml guide_notes
+    from pipeline.run import context
+    (tmp_path / "hack_features.yaml").write_text("guide_notes:\n  new_game: [press A]\n")
+    monkeypatch.setattr(context, "active_run", lambda: context.RunRef("rom", "r1", tmp_path))
+    monkeypatch.setattr(mcp_server, "rom_dir", lambda rom_id: tmp_path)
+    assert mcp_server.help("new_game")["rom_notes"] == ["press A"]
+    assert "rom_notes" not in mcp_server.help("walking")
+
+
+def test_seaglass_notes_moved_to_its_hack_features():
+    import yaml
+    from pipeline.paths import rom_dir
+    d = yaml.safe_load((rom_dir("seaglass-3.0-b9f4d332") / "hack_features.yaml").read_text())
+    assert any("NEW GAME" in line for line in d["guide_notes"]["new_game"])
+    assert d["tms_reusable"]["value"] is False and "233" in d["tms_reusable"]["source"]
+
+
+def test_habits_a_fresh_player_needs():
+    text = " ".join(guide.HABITS)
+    for phrase in ("`recap`, then `get_state` and `look`", "trust the screen, not a note",
+                   'narrate(kind="note", topic=...)', "rom=True",
+                   "`user_answer`", 'kind="rules"',
+                   "boss_info(name, vs_party=True)", "every Pokémon of yours sent out gains exp", "items",
+                   "`step` moves exactly one tile per count", "first tap in a new direction only turns",
+                   "`find_encounter` without purpose", 'purpose="grind" and `grind` battle only on used areas',
+                   "`grind` fights with your lead and the move you name", "hands the battle back on any danger",
+                   "two_trainers", "fight_trainers=True",
+                   "detour_steps", "detour_limit=None"):
+        assert phrase in text, phrase
+    for word in ("slots", "keep_capped", "allow_status", "candies"):
+        assert word not in text, word
+
+
+def test_instructions_fit_the_target():
+    assert len(guide.instructions()) <= 12_000, len(guide.instructions())
+
+
+def test_guide_names_no_one_hack():
+    text = (guide.instructions() + str(guide.TOPICS)).lower()
+    for word in ("seaglass", "mossdeep", "steven", "littleroot", "petalburg", "model 1"):
+        assert word not in text, word

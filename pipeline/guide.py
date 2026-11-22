@@ -19,17 +19,17 @@ GROUPS: dict[str, dict[str, str]] = {
         "find_item": "where to get an item",
         "item_info": "what an item does, its price and pocket",
         "look": "see the game screen now (an image); not recorded",
-        "screenshot": "save a screenshot into the run log for the comic writer, with an optional note (also shows it)",
+        "screenshot": "save a screenshot into the run log for the comic writer (also shows it)",
         "help": "this guide, or which tool answers what for a topic",
         "recap": "the run so far from its log: party, the dead, used areas, your notes, open questions",
     },
     "act": {
         "walk_to": "walk to a map tile, re-planning around obstacles",
         "step": "move exactly N tiles one way (a turn is not a step), with walk_to's stops",
-        "travel_to": "go to a place or map tile across maps: warps, routes, Surf/Cut gates; resumes after a battle",
+        "travel_to": "go to a place or map tile across maps: warps, routes, Surf/Cut gates",
         "find_encounter": "pace on grass, cave or surfed water, or keep casting a rod, until a wild battle starts",
         "fish": "cast a rod once at the water next to you (not live-verified yet)",
-        "heal_at_center": "go to the nearest Pokemon Center and heal the whole team (then saves the game)",
+        "heal_at_center": "go to a Pokemon Center and heal the whole team (then saves the game)",
         "save_game": "save the game in-game (start menu SAVE) into this run's own save file",
         "party_order": "swap two party slots (set your lead before a boss)",
         "give_item": "give a bag item to a party Pokemon to hold",
@@ -44,8 +44,8 @@ GROUPS: dict[str, dict[str, str]] = {
         "bury": "put a dead party Pokemon in the graveyard box",
         "bench": "box a Pokemon that is over the level cap",
         "unbench": "take a benched Pokemon back once it is under the cap",
-        "grind": "train up to a target level under the cap: candies first, then wild battles on a used area",
-        "buy": "buy an item at a Pokemon Mart (travels to the nearest one)",
+        "grind": "wild battles on a used area with your lead and one move, up to a level under the cap",
+        "buy": "buy an item at a Pokemon Mart (travels to one that sells it)",
         "sell": "sell a bag item to a Mart clerk",
         "nickname": "type a name on the game's keyboard (after answering yes to \"give a nickname?\")",
         "interact": "face a direction and press A on what is there",
@@ -55,7 +55,7 @@ GROUPS: dict[str, dict[str, str]] = {
         "catch": "throw a ball at the wild Pokemon",
         "learn_move": "answer the learn-a-move prompt",
         "answer_prompt": "answer a battle yes/no prompt (use next, nickname, shift)",
-        "choose_party": "pick the 1 to 3 Pokemon that fight beside a partner, in order (not live-checked yet: test runs only)",
+        "choose_party": "pick the 1 to 3 Pokemon that fight beside a partner, in order (test runs only)",
         "press_buttons": "raw key escape hatch, only when no goal tool fits",
     },
     "speak": {
@@ -66,37 +66,30 @@ GROUPS: dict[str, dict[str, str]] = {
 }
 
 HABITS: list[str] = [
-    "Call `look` to see the screen before any `press_buttons`; use `screenshot` only for a moment worth keeping for the comic.",
-    "Check `team` and `bag` before decisions (what you can field, heal and throw).",
-    "Call `area_info` before taking an encounter: the method, the odds of a new family, dupes.",
-    "Call `boss_info` or `next_boss` before a boss or a gym.",
-    "Call `item_info` for any item you do not know.",
-    "Call `species_info` before catching or evolving decisions.",
-    "Call `battle_preview` before each battle turn and pick moves by its numbers.",
-    "Before a switch, read switch_ins in `battle_preview`: the foe's moves against each bench Pokemon; its hp is after entry hazards (entry says what they cost); never send in one with a warning (it faints on entry, one hit can KO it, or a foe move's damage against it is unknown).",
-    "Use `travel_to` for any trip longer than one map; use `walk_to` inside a map.",
-    "Running is your choice (`running`, `set_running`): as far as known it does not change wild encounters or trainer sight, and the walk tools stay exact either way (one tile per press, every stop on its tile).",
-    "`walk_to` and `travel_to` go around unbeaten trainers' sight lines; on a trainer_ahead stop, check `team` and heal or pick another way before calling again with fight_trainers=True. A `double: true` stop is a double-battle trainer: check both lead Pokémon, and play it with battle_turn({\"orders\": [...]}). A `two_trainers: true` stop is a tile two trainers see at once: with fight_trainers=True it is crossed only when no other way exists, and with two usable Pokémon that starts one double battle against both.",
-    "Pass `reason` on act tools (`travel_to`, `walk_to`, `find_encounter`, `heal_at_center`, `fish`, `party_order`, `give_item`, `take_item`, `use_item`, `use_repel`, `set_exp_share`, `set_running`, `save_game`, `pc_deposit`, `pc_withdraw`, `pc_move`, `bury`, `bench`, `unbench`, `nickname`, `buy`, `sell`, `grind`, `interact`, `choose`, `battle_turn`, `catch`, `learn_move`, `choose_party`) for real decisions.",
-    "Call `heal_at_center` when the team is hurt, before a gym or a long route; never walk on with a fainting-low team. Its hint lists every status with what the ability does with it (Poison Heal, Guts...) and the cure: whether to cure is your call.",
-    "The game is saved at every `heal_at_center` heal; call `save_game` at other moments (before a boss, before stopping). A save is a safety copy if the emulator's states are lost, not an undo: no tool loads it.",
-    "Heal with `use_item` (a Potion on a hurt Pokemon) instead of walking to a Center when it is cheaper.",
-    "Hurt and carrying Potions: heal with `use_item` where you stand; do not walk past trainers hurt.",
-    "In battle, heal with `battle_turn({\"item\": \"Potion\", \"target\": nickname})` (`use_item` is field only); it spends the turn.",
-    "Name the Pokémon by nickname in every slot argument (target, switch, slot, slots, box_slot) of `battle_turn`, `use_item`, `party_order`, `pc_deposit` and the rest: every index counts from 0 (party slots, box slots, box numbers, move slots, menu options), as `team`, `pc` and get_state show them; a result's resolved names who a slot went to.",
-    "Set your lead with `party_order` before a boss or a risky route; check `team` after.",
-    "Use `find_encounter` to look for the area's first encounter; pass purpose=\"grind\" only to train on a used area.",
-    "Shop with `buy` and `sell` at a Mart: the clerk's real list is the truth (it grows with badges); `item_info` has prices and `find_item` says where an item is sold.",
-    "`grind` fights with your lead and the move you name and hands the battle back on any danger (a foe hit that can KO the lead, an unknown damage, a KO over the cap, a blocked move, a trainer): pick the lead (`party_order`), heal and set the Exp. Share yourself before you call it, and play the handed-back battle with `battle_turn`.",
-    "Use `narrate` at story moments: plans, reactions, deaths, wins.",
-    "A result with a watchdog block means many calls changed nothing (no battle won, exp, catch, item, heal, save, flag or new map): its recent list says which; change approach. When really stuck (a puzzle, a rules doubt, a wall no tool gets past), call `ask_user`, stop pressing buttons, ask the user in chat, then `user_answer` with the reply.",
-    "Never use `press_buttons` when a goal tool exists.",
-    "Battle tools return to the Fight/Bag menu themselves from an open move menu or battle bag: never `press_buttons` for that.",
+    "Start or resume a stretch with `recap`, then `get_state` and `look`: trust the screen, not a note.",
+    "Before you stop, leave notes with narrate(kind=\"note\", topic=...) (`narrate`); `recap` reads them back. A lesson true for every run of this ROM gets rom=True: `area_info` and `boss_info` read it back as notes (\"(test run)\" when a test run wrote it).",
+    "When stuck (a puzzle, a rules doubt, a wall no tool gets past), call `ask_user` (a battle ruling as kind=\"rules\"), stop pressing buttons and ask in chat. Every answer, from the user or the controller, MUST be recorded with `user_answer`: an answer left in chat stays open in `recap` for the next player.",
+    "Before a boss, boss_info(name, vs_party=True) (`boss_info`): matchup is each boss Pokémon's best hit on each living member and back (worst case over its unknown nature and abilities; singles numbers), exp what its team could give each member; its items are the healing items it may use (in battle, `battle_preview` trainer_items: what is left). In a double battle every Pokémon of yours sent out gains exp (exp_over_cap).",
+    "Look before deciding: `team` and `bag`, `area_info` before an encounter, `species_info` before a catch or evolution, `item_info` for an unknown item.",
+    "Call `battle_preview` before each turn: goes_first is the worst case for you over the other side's usable moves; unknown damage is never safe; could_be_up_to is a bound; in a wild battle run is the chance to flee or what blocks it. Turn results carry compact switch-in rows; `battle_preview` has the full ones.",
+    "Before a switch read switch_ins in `battle_preview`: hp after entry hazards and the foe's moves against each bench Pokémon; a warning means it faints on entry, one hit can KO it or a damage is unknown.",
+    "In battle an item is a `battle_turn` order and spends the turn (`use_item` is field only).",
+    "Use `travel_to` across maps, `walk_to` inside one. `step` moves exactly one tile per count. With `press_buttons`, the first tap in a new direction only turns.",
+    "Running (`set_running`) is your choice: as far as known it changes no encounter or trainer sight, and walks stay exact.",
+    "Walks go around unbeaten trainers' sight. A trainer_ahead stop: check `team`, then another way or fight_trainers=True; double: true is a double battle (battle_turn orders). A two_trainers stop: one double battle against both, crossed with fight_trainers=True only when no other way exists.",
+    "A long detour stops (detour: true, detour_steps): take the short way (fight_trainers=True) or the long one (detour_limit=None) on `walk_to`, `travel_to` or `heal_at_center`.",
+    "`find_encounter` without purpose takes an unused area's encounter; purpose=\"grind\" and `grind` battle only on used areas.",
+    "`grind` fights with your lead and the move you name, never past the cap, and hands the battle back on any danger, at the cap, on a shiny or on no PP: then you switch, run or fight with `battle_turn`.",
+    "`heal_at_center` heals and saves the game (town= picks the Center); its hint lists each status, what the ability does with it and the cure. `save_game` saves at other moments: a safety copy, not an undo (no tool loads it).",
+    "Name Pokémon by nickname in every slot argument (`battle_turn`, `use_item`, `party_order`, `pc_deposit`...); every index counts from 0, as `team` and `pc` show; resolved names who a slot went to.",
+    "`buy` goes to a Mart whose clerk sells the item (town= picks one); the clerk's list is the truth. `find_item` says where an item is.",
+    "Pass `reason` on act tools for real decisions; `narrate` story moments: plans, reactions, deaths, wins.",
+    "A watchdog block means many calls changed nothing (its recent list says which): change approach. Never use `press_buttons` when a goal tool exists.",
     "The start of a new game (title screen and main menu, intro speech, wall clock, starter bag) has no goal tool: there, and only there, use `press_buttons` one press at a time with `look` before and after (help(\"new_game\")).",
-    "A result reason rule_check_failed or cap_unknown means the rules could not be checked (an unreadable read): nothing was pressed; check `get_state` or `team`, then retry or `ask_user`; never work around it with `press_buttons`. heal_at_center, find_encounter, fish and grind go ahead on an unreadable read instead, and their `rules.warnings` says checks_not_run with the checks that did not run (e.g. a dead Pokémon the nurse would revive): `get_state` and act on it (bury the dead).",
-    "A result reason double_battle_unsupported means a wild double battle or a battle beside a partner: nothing was pressed; never use `press_buttons` in it; call `ask_user` (the operator plays or skips that battle).",
-    "Before a battle beside a partner the game opens a party screen with CONFIRM: pick who fights with `choose_party` (1 to 3 nicknames or party slots counted from 0, the first leads; fewer when fewer can fight), never `press_buttons`; until it is live-checked it refuses on a real run (not_live_checked): call `ask_user`.",
-    "In a double battle call `battle_preview` first; one `battle_turn` carries an order for each of your Pokémon that can act; a refused order presses nothing. Give a move's target only when its preview row says needs_target; after a failure read held (what the game still holds) before the next call (help(\"doubles\")).",
+    "rule_check_failed or cap_unknown: the rules could not be read and nothing was pressed; check `get_state` or `team`, retry or `ask_user`. heal_at_center, find_encounter, fish and grind go ahead and say checks_not_run in rules.warnings (a dead Pokémon the nurse would revive: `bury` it).",
+    "double_battle_unsupported (a wild double battle or one beside a partner): nothing was pressed; never `press_buttons` there; call `ask_user`.",
+    "Before a battle beside a partner pick who fights with `choose_party`; on a real run it refuses (not_live_checked): `ask_user`.",
+    "In a double battle call `battle_preview` first; one `battle_turn` carries an order for each of your Pokémon that can act; a refused order presses nothing; give a target only on needs_target (help(\"doubles\")).",
 ]
 
 TOPICS: dict[str, dict] = {
@@ -203,14 +196,8 @@ TOPICS: dict[str, dict] = {
                            "ask_user": "a screen you do not recognise"},
                  "scenes": ["title screen and main menu (CONTINUE / NEW GAME / OPTION)",
                             "intro speech (the professor, the player model, the name)",
-                            "wall clock in the bedroom (its yes/no starts on NO)",
-                            "starter bag (a full-screen chooser; `choose` does not see it)"],
-                 "observed_on_one_rom": [  # one run of one ROM hack, not verified drivers: another ROM may differ
-                     "title: Start, Start, A shows the menu; Down, A picks NEW GAME",
-                     "intro: A through the speech; A on \"Model 1\"; then the naming keyboard (`nickname` worked)",
-                     "wall clock: A presses; at \"Is this the correct time?\" press Up (to YES), then A",
-                     "starter bag: Right, A, then A on YES at \"Do you choose this POKeMON?\"",
-                     "the starter's nickname is not asked at the bag: the professor asks later in his lab (yes, then `nickname`)"]},
+                            "wall clock in the bedroom",
+                            "starter bag (a full-screen chooser; `choose` does not see it)"]},
     "doubles": {"question": "How do I play a double battle?",
                 "tools": {"battle_preview": "the numbers, by position (left, right, foe_left, foe_right)",
                           "battle_turn": "one order per Pokemon of yours that acts, all in one call",
@@ -994,7 +981,7 @@ def rules_briefing(data: dict | None = None, label: str | None = None) -> list[s
                    "KO it), then `catch`.")
         out.append("- `find_encounter`, `fish`, and `walk_to` / `travel_to` / `heal_at_center` when their way crosses an "
                    "unused area's grass, cave floor or surfed water (even with avoid_grass=False), stop once with encounter_at_risk (no balls, a hurt or dead lead or one "
-                   "Pokemon alive while another waits in the PC): fix it, or call again with confirm=True. `grind` battles only on used areas (its candies work anywhere).")
+                   "Pokemon alive while another waits in the PC): fix it, or call again with confirm=True. `grind` battles only on used areas, never past the cap.")
         if r.dupes_clause:
             out.append("- Dupes clause: a Pokemon whose family you already caught does not use the area; keep looking "
                        "(`area_info` lists dupes).")
@@ -1062,10 +1049,14 @@ def instructions() -> str:
     return "\n".join(lines)
 
 
-def help_info(topic: str | None = None) -> dict:
+def help_info(topic: str | None = None, rom_notes: dict | None = None) -> dict:
+    """`rom_notes`: the active ROM's hack_features.yaml `guide_notes` ({topic: [line, ...]}); the topic's lines
+    come back as `rom_notes` (seen on that ROM, not tool facts)."""
     if topic is None:
         return {"groups": GROUPS, "habits": HABITS, "topics": sorted(TOPICS)}
     t = TOPICS.get(topic)
     if t is None:
         return {"error": f"unknown topic {topic!r}", "topics": sorted(TOPICS)}
-    return {"topic": topic, **t, **({"briefing": rules_briefing()} if topic == "rules" else {})}
+    notes = (rom_notes or {}).get(topic)
+    return {"topic": topic, **t, **({"briefing": rules_briefing()} if topic == "rules" else {}),
+            **({"rom_notes": notes} if notes else {})}

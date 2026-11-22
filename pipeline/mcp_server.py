@@ -1035,8 +1035,18 @@ def user_answer(qid: str, answer: str) -> dict:
 
 @mcp.tool()
 def help(topic: str | None = None) -> dict:
-    """[look] The playing guide: tools by group (look, act, speak) and the habits. With `topic` (items, team, pc, nicknames, encounters, bosses, rules, ask_user, new_game, doubles, walking, battle, field, grind, notes) it says which tool answers what; most hold `details` per tool (every stop, refusal and result key); `rules` adds `briefing`: this run's Nuzlocke rules, read on every call. Read-only."""
-    out = help_info(topic)
+    """[look] The playing guide: tools by group (look, act, speak) and the habits. With `topic` (items, team, pc, nicknames, encounters, bosses, rules, ask_user, new_game, doubles, walking, battle, field, grind, notes) it says which tool answers what; most hold `details` per tool (every stop, refusal and result key); `rules` adds `briefing`: this run's Nuzlocke rules, read on every call; `rom_notes`: the active ROM's play notes for the topic (hack_features.yaml guide_notes). Read-only."""
+    import yaml
+
+    from pipeline.run.context import active_run
+
+    run = active_run()
+    try:        # the active ROM's play notes (hack_features.yaml guide_notes); none when unreadable
+        notes = yaml.safe_load((rom_dir(run.rom_id if run else os.environ["NUZ_ROM_ID"])
+                                / "hack_features.yaml").read_text())["guide_notes"]
+    except Exception:  # noqa: BLE001
+        notes = None
+    out = help_info(topic, notes if isinstance(notes, dict) else None)
     if topic == "nicknames" and "error" not in out:
         out = {**out, "theme": _theme() or "none set: pick a name that suits the Pokemon", "unique": "no two Pokemon in a run share a name"}
     return out
