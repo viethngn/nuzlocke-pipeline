@@ -21,7 +21,7 @@ OBJ_SIZE, OBJ_COUNT = 0x24, 16
 OBJ_BYTES = OBJ_SIZE * OBJ_COUNT
 FACING_NAMES = {1: "down", 2: "up", 3: "left", 4: "right"}
 FOLLOWER_LOCAL_ID = 0xFE
-MENU_BYTES = 12          # struct Menu: cursorPos @2, windowId @5
+MENU_BYTES = 12          # struct Menu: cursorPos @2, minCursorPos @3, maxCursorPos @4, windowId @5
 WINDOW_BYTES = 12        # struct Window: bg @0 (0xFF = free)
 WINDOW_COUNT = 32
 TEXT_BYTES = 1000         # gStringVar4's size: a long speech is one string over many pages
@@ -137,6 +137,13 @@ def _decode_slots(raw: bytes, count: int, layout: str, *, stop_at_empty: bool) -
 def _optional(p: Profile, name: str):
     sym = p.symbols.get(name)
     return sym if sym is not None and sym.evidence else None
+
+
+def menu_window_ok(win: bytes, n: int) -> bool:
+    """`win` (a struct Window) is allocated and shaped like an `n`-entry menu: 2 tiles of height per entry, narrower
+    than the 27-tile field message box a stale sMenu can still name (measured: every real menu matched, every stale
+    window did not)."""
+    return win[0] != 0xFF and win[4] == 2 * n and win[3] < 20
 
 
 def read_state(c: EmuClient, p: Profile) -> GameState:
@@ -255,7 +262,7 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     map_group, map_num = res2[1][0], res2[1][1]
     player = decode_text(res2[2]) if name_sym else ""
 
-    prompt_open = bool(win_idx >= 0 and res2[win_idx][0] != 0xFF)
+    prompt_open = win_idx >= 0 and menu_window_ok(res2[win_idx], menu_raw[4] - menu_raw[3] + 1)
     shown = box_idx >= 0 and any(b & 0xEE for b in res2[box_idx])   # some 4bpp pixel >= 2
     text = decode_text(res2[text_idx]) if shown else ""
 
