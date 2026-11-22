@@ -171,6 +171,15 @@ def test_switch_ins_exclude_partner_slots():
     assert "foe_left" in low["warning"]
 
 
+def test_switch_ins_start_from_the_hp_after_entry_hazards():
+    from tests.test_conditions_preview import ROCKS, tracker
+    fs = field_state()
+    fs.conditions = tracker([ROCKS]).export()
+    full, low = preview(fs, bench=[(2, _party(2, "Tide")), (3, _party(3, "Ebb", hp=10))])["switch_ins"]
+    assert full["entry"]["damage"] == 10 and full["hp"] == "30/40"           # Fire: Rock is 2x of 1/8
+    assert low["hp"] == "0/40" and low["warning"].startswith("Ebb faints on entry: Stealth Rock: -10")
+
+
 def test_empty_position_has_no_rows():
     out = preview(field_state(right=mon("Knot", hp=0), foe_right=mon("FoeB", hp=0)))
     assert set(out["mine"]) == {"left"}

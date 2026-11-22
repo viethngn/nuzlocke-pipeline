@@ -236,7 +236,16 @@ def _switch_ins(fs, tables, calc, bench, rules, foes, foe_names) -> list[dict]:
         rows = {p: r[k] for p, r in per_foe.items()}
         name = m.nickname or next((r["name"] for r in rows.values() if "name" in r), None) or str(slot)
         theirs = {p: ({"error": r["error"]} if "error" in r else r["theirs"]) for p, r in rows.items()}
-        row = {"slot": slot, "name": name, "hp": f"{m.hp}/{m.max_hp}", "theirs": theirs}
+        # our side's hazards are the same against either foe: entry and the HP after it from any row that has them
+        entry = next((r["entry"] for r in rows.values() if "entry" in r), None)
+        hp = m.hp - (entry["damage"] if entry else 0)
+        row = {"slot": slot, "name": name, "hp": f"{hp}/{m.max_hp}", "theirs": theirs}
+        if entry:
+            row["entry"] = entry
+        if hp <= 0:
+            row["warning"] = next(r["warning"] for r in rows.values() if "entry" in r)
+            out.append(row)
+            continue
         parts = []
         for p, r in rows.items():
             if "error" in r:
@@ -244,7 +253,7 @@ def _switch_ins(fs, tables, calc, bench, rules, foes, foe_names) -> list[dict]:
                              "not known to be safe")
             elif r.get("warning"):
                 parts.append(f"{p}: {r['warning']}")
-        both = _together(theirs, foe_names, name, m.hp, m.max_hp)
+        both = _together(theirs, foe_names, name, hp, m.max_hp)
         if both:
             parts.append(both)
         if parts:
