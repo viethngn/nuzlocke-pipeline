@@ -51,3 +51,4 @@ node_modules/
 **/wiki/raw/images/**/*.jpg
 **/wiki/raw/images/**/*.jpeg
 **/runs/*/events.jsonl.lock
+roms/*/wiki/wiki.lock
