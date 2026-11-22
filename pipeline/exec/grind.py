@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from fractions import Fraction
 from math import isqrt
+from types import SimpleNamespace as NS
 
 from pipeline import paths
 from pipeline.battle.preview import upper_pct
@@ -93,10 +94,12 @@ def one_shot(preview, mon, move: str | None = None) -> bool:
     rows = preview.get("theirs") if isinstance(preview, dict) and "error" not in preview else None
     if not isinstance(rows, list):
         return True
-    mine = next((r for r in preview.get("mine") or [] if r.get("move") == move), {}) if move else {}
+    mine = next((r for r in preview.get("mine") or [] if r.get("move") == move), None) if move else {}
     conf = preview.get("confusion_self_hit") or {}
-    if "error" in conf or ("self_damage_on_miss_pct" in mine and mine["self_damage_on_miss_pct"] is None):
+    if "error" in conf or mine is None or ("self_damage_on_miss_pct" in mine and mine["self_damage_on_miss_pct"] is None):
         return True
+    if move and "blocked" not in mine and ("error" in mine or mine.get("damage") == "unknown" or mine.get("maxPct") is None):
+        return True         # our own damage unknown: so is its recoil
     # a confused lead hits itself instead of using its move: the worse of the two, never both
     own = max(mine.get("self_damage_pct") or 0, mine.get("self_damage_on_miss_pct") or 0, conf.get("maxPct") or 0)
     eot = ((preview.get("end_of_turn") or {}).get("you") or {}).get("hp_after")
@@ -302,12 +305,22 @@ class GrindMixin(StatusMixin):
                 return ("interrupted", "turn_limit", f"the battle went over {MAX_TURNS} turns" + YOURS, back)
             n["turns"] += 1
             lead = next((m for m in st.party if self._mon_key(m) == k), None) or next(m for m in st.party if not getattr(m, "is_egg", False))
-            if one_shot(pv, lead, name):
+            live = str(((pv.get("hp") if isinstance(pv, dict) else None) or {}).get("you") or "").partition("/")[0]
+            # the battle's own HP (gBattleMons, as the preview reads it): the party copy can lag mid-battle; the lower wins
+            now = NS(nickname=lead.nickname, hp=min(lead.hp, int(live)) if live.isdigit() else lead.hp, max_hp=lead.max_hp)
+            if one_shot(pv, now, name):
                 rows = pv.get("theirs") if isinstance(pv, dict) and isinstance(pv.get("theirs"), list) else []
-                moves = [str(x.get("move")) for x in rows if one_shot({**pv, "theirs": [x]}, lead, name)]
-                return ("interrupted", "danger", (f"the foe's {', '.join(moves)} can KO {lead.nickname} at {lead.hp}/{lead.max_hp} HP (a hit or a crit at "
+                moves = [str(x.get("move")) for x in rows if one_shot({**pv, "theirs": [x]}, now, name)]
+                return ("interrupted", "danger", (f"the foe's {', '.join(moves)} can KO {lead.nickname} at {now.hp}/{now.max_hp} HP (a hit or a crit at "
                         f"the preview's upper bound, with {name}'s recoil, a confusion self-hit and the end-of-turn damage, or a damage it cannot tell)"
                         if moves else f"the preview cannot tell what {lead.nickname} can lose this turn") + YOURS, back)
+            vol = {s: ((((pv.get("conditions") if isinstance(pv, dict) else None) or {}).get(s) or {}).get("volatiles") or {})
+                   for s in ("you", "foe")}
+            if "perish" in vol["you"]:
+                return ("interrupted", "perish_count", f"{lead.nickname} has a Perish Song count ({vol['you']['perish']}): it faints when "
+                        "the count ends unless it switches out" + YOURS, back)
+            if vol["foe"].get("destiny_bond"):
+                return ("interrupted", "destiny_bond", f"the foe has Destiny Bond up: a KO now takes {lead.nickname} with it" + YOURS, back)
             if cap is not None:
                 living = [m for m in st.party if hasattr(m, "level") and m.hp > 0 and not getattr(m, "is_egg", False)]
                 over, top, who = self._would_pass([lead] if share_off else living, (getattr(st, "enemy_party", None) or [None])[0],

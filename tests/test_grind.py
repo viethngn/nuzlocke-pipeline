@@ -54,7 +54,7 @@ class Sim(GrindMixin):
     def battle_preview(self):
         self.calls.append(("battle_preview",))
         lead = self.lead()
-        return {"mine": [{"move": self.MOVES[m], "pp": pp, **self.mine_extra.get(self.MOVES[m], {})} for m, pp in zip(lead.moves, lead.pp) if m],
+        return {"mine": [{"move": self.MOVES[m], "pp": pp, "maxPct": 50.0, **self.mine_extra.get(self.MOVES[m], {})} for m, pp in zip(lead.moves, lead.pp) if m],
                 "theirs": self.theirs or [{"move": "Tackle", "maxPct": self.foe_hits, "critMaxPct": self.foe_hits * 1.5}], **self.pv_extra}
 
     def _state(self):
@@ -202,6 +202,32 @@ def test_recoil_poison_and_confusion_count_with_the_foe_hit():
     g = Sim([mon(1, hp=8, mx=40)])
     g.foe_hits = 10.0                                               # 4 HP and nothing else: it attacks
     assert g.grind(move=2, target_level=10, cap=15)["reason"] == "target_reached"
+
+
+def test_an_unknown_own_row_is_danger():
+    # lead at 8/40, our move's row is unknown: so is its recoil, the foe's 4 to 6 HP may not be all it loses
+    for row in ({"error": "calc failed"}, {"damage": "unknown"}, {"maxPct": None}):
+        g = Sim([mon(1, hp=8, mx=40)])
+        g.foe_hits, g.mine_extra = 10.0, {"Ember": row}
+        assert g.grind(move=2, cap=15)["reason"] == "danger" and "move" not in g.names(), row
+    g = Sim([mon(1, hp=8, mx=40)])
+    g.foe_hits, g.mine_extra = 10.0, {"Ember": {"maxPct": 50.0}}                     # known and no recoil: it attacks
+    assert g.grind(move=2, target_level=10, cap=15)["reason"] == "target_reached"
+
+
+def test_a_perish_count_or_a_foe_destiny_bond_hands_back():
+    for side, vol, reason in (("you", {"perish": 3}, "perish_count"), ("foe", {"destiny_bond": True}, "destiny_bond")):
+        g = Sim([mon(1)])
+        g.pv_extra = {"conditions": {side: {"volatiles": vol}, "turn": 2}}
+        r = g.grind(move=2, cap=15)
+        assert r["reason"] == reason and "move" not in g.names() and "preview" in r
+
+
+def test_danger_is_judged_at_the_live_battle_hp():
+    g = Sim([mon(1, hp=30, mx=40)])                                 # the party copy says 30; the battle says 8
+    g.foe_hits, g.pv_extra = 18.0, {"hp": {"you": "8/40", "foe": "20/20"}}
+    r = g.grind(move=2, cap=15)
+    assert r["reason"] == "danger" and "8/40" in r["hint"] and "move" not in g.names()
 
 
 def test_a_shiny_foe_is_handed_back_before_any_move():
