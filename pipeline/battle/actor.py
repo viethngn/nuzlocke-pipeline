@@ -130,7 +130,7 @@ def _no_pp_left(st) -> bool:
 class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
     run_ledger = None          # () -> the active run's RunLedger or None; the MCP server sets it (catch facts)
     catch_refusal = None       # () -> the rules engine's refusal of a catch now, or None; the MCP server sets it
-    catch_cap = None           # (battler personality) -> RulesEngine.catch_cap_note or None; the MCP server sets it
+    exp_cap_note = None        # (battler personalities) -> RulesEngine.exp_cap_note or None; the MCP server sets it
     log_battle = None          # () -> the battle open in the run's log (recorder.open_battle_log) or None
 
     def __init__(self, client, profile, tables, calc=None, reader=None, run_dir=None):
@@ -370,14 +370,16 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             if why and not why.startswith("rule_check_failed"):
                 out["catch"] = {"refused": why}
                 out.pop("catch_assumes", None)
-        if isinstance(out.get("catch"), list) and (cap := self._catch_cap(st)):
-            out["catch_level_cap"] = cap
+        if cap := self._exp_cap_note([st.player.personality]):
+            out["exp_over_cap"] = cap
+            if isinstance(out.get("catch"), list):
+                out["catch_level_cap"] = cap
         return out
 
-    def _catch_cap(self, st) -> dict | None:
-        """The rules engine's note when a catch (exp as a KO) could take a member past the level cap; None when not."""
+    def _exp_cap_note(self, battlers: list) -> dict | None:
+        """The rules engine's note when a KO (or a catch: exp as a KO) could take a member past the level cap."""
         try:
-            return self.catch_cap(st.player.personality) if self.catch_cap else None
+            return self.exp_cap_note(battlers) if self.exp_cap_note else None
         except Exception:  # noqa: BLE001 - an unreadable run log or state: no note, catching is never blocked by it
             return None
 

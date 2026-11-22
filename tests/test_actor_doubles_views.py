@@ -143,3 +143,10 @@ def test_preview_double_gets_the_text_tracked_field():
     fs = a._field()
     assert fs.field["trick_room"] is True and fs.conditions.field.get("trick_room") is not None
     assert f.presses == []
+
+
+def test_preview_double_has_exp_over_cap_for_both_battlers():
+    f, a = mk({"n": {"ctrls": {0: "act"}, "text": "What will\nGALE do?"}}, "n", calc=FakeCalc())
+    seen = []
+    a.exp_cap_note = lambda battlers: seen.append(battlers) or {"members": [], "note": "n"}
+    assert a.preview()["exp_over_cap"] == {"members": [], "note": "n"} and seen == [[0xA0, 0xA2]]

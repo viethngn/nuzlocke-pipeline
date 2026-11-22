@@ -787,25 +787,70 @@ def _seaglass_catch(env, exp, share_on=False):
 def test_a_catch_that_can_pass_the_cap_is_named_with_its_numbers(env):
     """A catch gives exp as a KO does (gen 9): Capped, 10 exp short of Lv 16, can gain up to 24 from this foe."""
     eng, b = _seaglass_catch(env, 16 ** 3 - 10)
-    note = eng.catch_cap_note(b, battler=1)
-    assert note["members"] == [{"name": "Capped", "level": 15, "cap": 15, "exp_to_next": 10, "gain_up_to": 24}]
+    note = eng.exp_cap_note(b, battlers=[1])
+    assert note["members"] == [{"name": "Capped", "level": 15, "cap": 15, "exp_to_next": 10, "gain_up_to": 24,
+                                "from": "Rattata", "passes_cap": True}]
     assert "a catch gives exp as a KO does" in note["note"] and "catching is still allowed" in note["note"]
     assert "Switching it out now does not help" in note["note"]
     w = eng.after("battle_turn", {}, {}, b, b, [], Sink())["warnings"]
-    assert eng.catch_cap_note(b)["note"] in w                  # the warning after a turn: battler unknown
+    assert eng.exp_cap_note(b)["note"] in w                  # the warning after a turn: battlers unknown
     # with the Exp. Share on a member not in front gains too: it is named, and the note says to switch the share off
-    on = _seaglass_catch(env, 16 ** 3 - 10, share_on=True)[0].catch_cap_note(b, battler=2)
+    on = _seaglass_catch(env, 16 ** 3 - 10, share_on=True)[0].exp_cap_note(b, battlers=[2])
     assert on["members"][0]["name"] == "Capped" and "set_exp_share" in on["note"]
+    assert [r["name"] for r in on["members"]] == ["Capped", "Low"] and not on["members"][1]["passes_cap"]
 
 
 def test_a_catch_that_cannot_pass_the_cap_says_nothing(env):
     eng, b = _seaglass_catch(env, 15 ** 3)                  # 721 exp to Lv 16: 24 cannot reach it
-    assert eng.catch_cap_note(b, battler=1) is None
-    assert not any("a catch gives exp" in w for w in eng.after("battle_turn", {}, {}, b, b, [], Sink())["warnings"])
+    assert eng.exp_cap_note(b, battlers=[1]) is None
+    assert not any("past the level cap" in w for w in eng.after("battle_turn", {}, {}, b, b, [], Sink())["warnings"])
     eng, b = _seaglass_catch(env, 16 ** 3 - 10)             # the Exp. Share off and Low in front: Capped gains nothing
-    assert eng.catch_cap_note(b, battler=2) is None
-    eng.ledger.battle_kind = "trainer"                      # no catching a trainer's Pokémon
-    assert eng.catch_cap_note(b, battler=1) is None
+    assert eng.exp_cap_note(b, battlers=[2]) is None
+    b.mode = "overworld"                                    # outside a battle: no note
+    assert eng.exp_cap_note(b, battlers=[1]) is None
+
+
+def test_exp_over_cap_in_a_trainer_battle(env):
+    """The gym's case: share off, a member at the cap in front of a trainer's foe whose KO passes its exp to next."""
+    eng, b = _seaglass_catch(env, 16 ** 3 - 10)
+    eng.ledger.battle_kind = "trainer"
+    b.enemy_party = [mon(9, 30, level=8, hp=0), mon(10, 30, level=8)]     # the fainted lead is no longer a KO
+    note = eng.exp_cap_note(b, battlers=[1])
+    assert note["members"] == [{"name": "Capped", "level": 15, "cap": 15, "exp_to_next": 10, "gain_up_to": 24,
+                                "from": "Rattata", "passes_cap": True}]     # gen 9: no trainer x1.5
+    assert "catch" not in note["note"] and "Capped" in note["note"]
+    started = eng.after("walk_to", {}, {}, st(party=b.party), b, [], Sink())["warnings"]
+    assert eng.exp_cap_note(b)["note"] in started             # the call in which the battle starts carries it
+    b.enemy_party = [mon(9, 30, level=8, hp=0)]             # every foe down: nothing left to give exp
+    assert eng.exp_cap_note(b, battlers=[1]) is None
+
+
+def test_exp_over_cap_in_a_double_battle_lists_both_battlers(env):
+    eng, b = _seaglass_catch(env, 16 ** 3 - 10)
+    eng.ledger.battle_kind = "trainer"
+    assert [r["name"] for r in eng.exp_cap_note(b, battlers=[1, 2])["members"]] == ["Capped", "Low"]
+    assert [r["name"] for r in eng.exp_cap_note(b, battlers=[1])["members"]] == ["Capped"]
+
+
+def test_a_trainer_battle_before_gen_7_bounds_with_the_x1_5(env):
+    eng, b = _seaglass_catch(env, 16 ** 3 - 10)
+    eng._profile["mechanics"]["gen"] = 5
+    wild = eng.exp_cap_note(b, battlers=[1])["members"][0]["gain_up_to"]
+    eng.ledger.battle_kind = "trainer"
+    assert eng.exp_cap_note(b, battlers=[1])["members"][0]["gain_up_to"] > wild
+
+
+def test_a_dead_member_is_in_neither_the_note_nor_over_cap(env):
+    eng, b = _seaglass_catch(env, 16 ** 3 - 10)
+    dead = mon(3, 1, level=16, hp=0, nick="Fallen")
+    dead.exp = 16 ** 3
+    b.party.append(dead)
+    assert "Fallen" not in str(eng.exp_cap_note(b))
+    r = eng.after("battle_turn", {}, {}, b, b, [], Sink())
+    assert r["over_cap"] == [] and not any("Fallen" in w for w in r["warnings"] if "dead" not in w)
+    eng.ledger.run_over = True                              # after run_end nothing is over the cap any more
+    b.party[2] = mon(3, 1, level=16, nick="Big")
+    assert eng.after("battle_turn", {}, {}, b, b, [], Sink())["over_cap"] == []
 
 
 def test_no_cap_warning_far_from_the_cap(env):

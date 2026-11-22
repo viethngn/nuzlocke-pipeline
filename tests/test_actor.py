@@ -847,3 +847,14 @@ def test_single_battle_advance_unchanged_by_double_check():
     f, a = mk(simple_turn(), start="t1", trainer=True)
     r = a.battle_turn({"advance": True})
     assert r["reason"] == "turn" and f.keys() == ["A", "A"], r
+
+
+def test_preview_has_exp_over_cap_in_a_trainer_battle(monkeypatch):
+    """No catch block (a trainer battle): the exp-over-cap note still shows, asked for the battler in front."""
+    monkeypatch.setattr(actor_mod, "battle_preview", lambda st, tb, calc, **kw: {"mine": []})
+    note, seen = {"members": [], "note": "n"}, []
+    f = FakeBattle(simple_turn(), "act", trainer=True, player=bmon(255, personality=0x11111111))
+    a = BattleActor(f, make_profile(), tables(), calc=NS(), reader=f.reader)
+    a.exp_cap_note = lambda battlers: seen.append(battlers) or note
+    out = a.preview()
+    assert out["exp_over_cap"] == note and "catch_level_cap" not in out and seen == [[0x11111111]]

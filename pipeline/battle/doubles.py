@@ -108,6 +108,8 @@ class DoublesMixin:
         fs = replace(fs, battlers=battlers)
         out = doubles_preview(fs, self.tables, self.calc, screens=self._screens(), bench=self._field_bench(fs),
                               evs=evs, partner_slots=self._partner_slots(fs))
+        if cap := self._exp_cap_note([m.personality for m in (battlers[0], battlers[2]) if m is not None]):
+            out["exp_over_cap"] = cap
         out["phase"] = fscr.phase
         return out
 
