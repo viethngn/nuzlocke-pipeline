@@ -29,13 +29,12 @@ TEMPLATE_KINDS = {1: "player", 2: "box", 3: "pokemon", 4: "walda"}    # iconFunc
 
 
 def char_cells(layout: dict) -> dict[str, list[tuple[str, int, int]]]:
-    """{character: [(page name, x, y)]} from the decoded grids (blanks are not typeable)."""
+    """{character: [(page name, x, y)]} from the decoded grids (a blank cell types a space)."""
     out: dict[str, list] = {}
     for page, rows in layout["grids"].items():
         for y, row in enumerate(rows):
             for x, ch in enumerate(row):
-                if ch.strip():
-                    out.setdefault(ch, []).append((page, x, y))
+                out.setdefault(ch, []).append((page, x, y))
     return out
 
 
@@ -195,6 +194,8 @@ class NamingDriver(MenuDriver):
         for _ in range(2):
             if not self.on_keyboard():         # it closed by itself: an A now would land on the next screen
                 return True
+            if self.state()[1:] != self.ok_state()[1:]:
+                return False                   # the cursor left OK: an A here would type or press something else
             self.tap("A", 30)
             if self.wait(lambda: not self.on_keyboard(), 12):
                 return True
