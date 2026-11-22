@@ -1,5 +1,6 @@
-"""Development cheats for TEST runs only (`nuz dev ...`): give an item, set money, heal the party, set a battle move,
-rewrite a party member, set flags or badges, warp.
+"""Development cheats for TEST runs only (`nuz dev ...`): give an item, set money, heal the party, rewrite a party
+member, set flags or badges, warp. Never inside a battle: no cheat may change a battle (D-182), and every one refuses
+there before any write.
 
 CLI only, never an MCP tool, and never in a real run: every command refuses unless the active run (the one in
 .nuz/session.json) has story ``pipeline-tests`` and status ``active`` in its run.json. Values are written through
@@ -76,6 +77,7 @@ def give_item(client, profile, items: dict, name: str, qty: int = 1) -> dict:
         raise DevError(f"unknown item {name!r}; close: {difflib.get_close_matches(name.lower(), list(by), n=3)}")
     if not 1 <= qty <= MAX_QTY:
         raise DevError(f"quantity is 1..{MAX_QTY}")
+    _outside_battle(client, profile)
     sb1, _, key = _keys(client, profile)
     addr, cap = _pocket_region(client, profile, sb1, rec["pocket"])
     key16 = key & 0xFFFF
@@ -104,6 +106,7 @@ def set_money(client, profile, amount: int) -> dict:
         raise DevError("money is not discovered (nuz discover --only flags)")
     if not 0 <= amount <= 999_999:
         raise DevError("money is 0..999999")
+    _outside_battle(client, profile)
     sb1, _, key = _keys(client, profile)
     a = sb1 + s["sb1.money"].addr
     before = struct.unpack("<I", client.read(a, 4))[0] ^ key
@@ -119,6 +122,7 @@ PARTY_STRIDE, HP_OFF, MAXHP_OFF, STATUS_OFF = 100, 0x56, 0x58, 0x50
 
 def heal_party(client, profile) -> dict:
     """Full HP and no status for every party member (PP is left alone: it sits in encrypted substructs)."""
+    _outside_battle(client, profile)
     s = profile.symbols
     n = client.read(s["gPlayerPartyCount"].addr, 1)[0]
     base = s["gPlayerParty"].addr
@@ -132,47 +136,6 @@ def heal_party(client, profile) -> dict:
     if not all(healed):
         raise DevError("verification failed: some HP did not stick", {"healed": n})
     return {"healed": n}
-
-
-def set_battle_move(client, profile, tables, pos: str, slot: int, move: str) -> dict:
-    """Put ``move`` with its full PP in move ``slot`` of our battler at ``pos`` (left/right) in ``gBattleMons``.
-
-    Only the battle copy: the party data (encrypted) is untouched, so it lasts for this battle only.
-    """
-    from pipeline.battle.seats import BATTLER
-    from pipeline.rom.tables import TablesError
-    if pos not in ("left", "right"):
-        raise DevError(f"position is left or right, not {pos!r}")
-    if not 0 <= slot <= 3:
-        raise DevError("move slot is 0..3")
-    s, lay = profile.symbols, profile.layouts.get("BattlePokemon") or {}
-    if not {"species", "moves", "pp"} <= set(lay) or "gBattleMons" not in s or "gMain" not in s:
-        raise DevError("BattlePokemon moves/pp are not discovered (nuz discover --only battle)")
-    mid = int(move) if move.strip().isdigit() else tables.move_id(move.strip())
-    try:
-        new = tables.move(mid) if mid else None
-    except TablesError:
-        new = None
-    if new is None or not new.name:
-        import difflib
-        close = difflib.get_close_matches(move.strip().lower(), list(getattr(tables, "_move_ids", None) or {}), n=3)
-        raise DevError(f"unknown move {move!r}; close: {close}")
-    if profile.mode_signatures.get("battle") != struct.unpack("<I", client.read(s["gMain"].addr + 4, 4))[0]:
-        raise DevError("not in a battle")
-    b = BATTLER[pos]
-    a = s["gBattleMons"].addr + b * int(profile.layouts["BattlePokemon.stride"])
-    if struct.unpack("<H", client.read(a + lay["species"], 2))[0] == 0:
-        raise DevError(f"no Pokémon at {pos} (battler {b} is empty)")
-    ma, pa = a + lay["moves"] + 2 * slot, a + lay["pp"] + slot
-    old_id, old_pp = struct.unpack("<H", client.read(ma, 2))[0], client.read(pa, 1)[0]
-    out = {"pos": pos, "battler": b, "slot": slot, "old_move": tables.move(old_id).name if old_id else None,
-           "old_pp": old_pp, "move": new.name, "move_id": new.id, "pp": new.pp}
-    client.write(ma, struct.pack("<H", new.id))
-    client.write(pa, bytes([new.pp]))
-    got = (struct.unpack("<H", client.read(ma, 2))[0], client.read(pa, 1)[0])
-    if got != (new.id, new.pp):
-        raise DevError(f"verification failed: slot {slot} reads move {got[0]} pp {got[1]}, wrote {new.id} pp {new.pp}", out)
-    return out
 
 
 def load_tables(rom_id: str, profile):
@@ -200,8 +163,17 @@ def _named(kind: str, name: str, id_of, get):
 
 
 def _in_battle(client, profile) -> bool:
+    """Whether a battle is on (gMain's callback2 is the battle's); DevError when the profile cannot tell."""
     s, sig = profile.symbols, profile.mode_signatures.get("battle")
-    return sig is not None and "gMain" in s and struct.unpack("<I", client.read(s["gMain"].addr + 4, 4))[0] == sig
+    if sig is None or "gMain" not in s:
+        raise DevError("cannot tell whether a battle is on (no gMain or battle mode signature: nuz discover)")
+    return struct.unpack("<I", client.read(s["gMain"].addr + 4, 4))[0] == sig
+
+
+def _outside_battle(client, profile) -> None:
+    """No cheat may change a battle (D-182): DevError in one, before any write."""
+    if _in_battle(client, profile):
+        raise DevError("outside a battle only: no cheat may change a battle")
 
 
 def _mon_view(mon, tables) -> dict:
@@ -334,6 +306,7 @@ def _flags_at(client, profile) -> tuple[int, int]:
 
 
 def _set_flags(client, profile, want: dict[int, bool]) -> tuple[dict, dict]:
+    _outside_battle(client, profile)
     base, count = _flags_at(client, profile)
     for f in want:
         if not 0 <= f < count:
@@ -392,6 +365,7 @@ def warp(client, profile, map_group: int, map_num: int, x: int, y: int, size: tu
     w, h = size or (0x7FFF, 0x7FFF)
     if not (0 <= x < w and 0 <= y < h):
         raise DevError(f"tile ({x}, {y}) is off map {map_group}.{map_num} ({w}x{h})")
+    _outside_battle(client, profile)
     gm = s["gMain"].addr
     if struct.unpack("<I", client.read(gm + 4, 4))[0] != sig["overworld"]:
         raise DevError("not on the overworld")
