@@ -305,7 +305,9 @@ class FieldMixin(StatusMixin):
                     return res(t["status"], t["reason"], self._state(), t.get("hint"), legs=t.get("legs"),
                                repeated_stop=True)
                 return res(t["status"], t["reason"], self._state(), t.get("hint"), legs=t.get("legs"),
-                           resume="call heal_at_center again to continue",
+                           resume="call heal_at_center again"
+                                  + (" with fight_trainers=True" if t["reason"] == "trainer_ahead" else "")
+                                  + " to continue",
                            **{k: True for k in ("double", "two_trainers") if t.get(k)})
             s = self._state()
             key = f"{s.map_group}.{s.map_num}"

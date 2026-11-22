@@ -502,3 +502,16 @@ def test_a_turn_tap_that_moved_the_player_passes_through_unchanged():
     r = ex.buy("Potion", 1)
     assert (r["status"], r["reason"], r["hint"]) == ("interrupted", "moved", "the turn tap moved the player")
     assert "closed" not in r and g.log == []
+
+
+def test_a_trainer_stop_on_the_way_to_the_mart_names_what_the_player_can_call():
+    """buy and sell take no fight_trainers: a two-trainer stop's "call again with fight_trainers=True" is not passed
+    on alone; the hint names the walk that can."""
+    g = MartGame(money=1000)
+    ex = real_reach_exec(g, "clerk", "")
+    ex._nav = lambda: NS(places=[{"map": "9.9", "kind": "mart"}])
+    ex.travel_to = lambda target: {"status": "interrupted", "reason": "trainer_ahead", "hint": "A and B would see you",
+                                   "double": True, "two_trainers": True}
+    r = ex.buy("Potion", 1)
+    assert r["reason"] == "trainer_ahead" and "buy and sell take no fight_trainers" in r["hint"]
+    assert 'travel_to("mart", fight_trainers=True)' in r["hint"]

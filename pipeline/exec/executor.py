@@ -643,9 +643,12 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         while True:
             watchers = self._watchers(s, world)
             sight = set().union(*(w["tiles"] for w in watchers))
+            # planned around a tile two trainers see even with fight_trainers (crossed only when no other way is
+            # left: WALL_COST); the stop before it is only without the flag
             walls = double_walls(watchers, fight_trainers)
             path = plan_path(world, (s.x, s.y), s.elevation, goal, s.objects, avoid_grass=avoid_grass,
-                             blocked_edges=frozenset(blocked), swim=swim, sight=sight, walls=walls)
+                             blocked_edges=frozenset(blocked), swim=swim, sight=sight,
+                             walls=double_walls(watchers, False))
             if path is None:
                 # the last press was refused: the bumps tell what stopped the walk; else the map is all there is
                 bumped = bool(bumps) and bumps[-1][4] == steps
@@ -699,21 +702,24 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                     ws = [w for w in watchers if nxt in w["tiles"]]
                     who = " and ".join(f"{w['trainer']}" + (f" ({', '.join(w['team'])})" if w.get("team") else "")
                                        + f" at {tuple(w['at'])}" for w in ws)
+                    party = ", ".join(f"{m.nickname} {m.hp}/{m.max_hp}" for m in s.party if hasattr(m, "hp"))
+                    few = ""
+                    if sum(getattr(m, "hp", 0) > 0 and not getattr(m, "is_egg", False) for m in s.party) < 2:
+                        few = (". With fewer than two usable Pokémon the game does not start a double battle "
+                               "(expansion 1.9.3 GetMonsStateToDoubles; not checked on Seaglass)")
                     if nxt in walls:
                         out = res("interrupted", "trainer_ahead", s,
-                                  f"{who} would see you at {nxt} at once. There is no way around: call again with "
-                                  "fight_trainers=True to start one double battle against both "
-                                  '(play it with battle_turn({"orders": [...]}))')
+                                  f"{who} would see you at {nxt} at once; party: {party}. With two usable Pokémon "
+                                  'that starts one double battle against both (play it with battle_turn({"orders": '
+                                  "[...]}))" + (f"{few}: as far as that rule goes, the two then challenge you one "
+                                                "after the other" if few else "")
+                                  + ". There is no way around: call again with fight_trainers=True to walk on and fight")
                         out["double"] = out["two_trainers"] = True
                         return out
-                    party = ", ".join(f"{m.nickname} {m.hp}/{m.max_hp}" for m in s.party if hasattr(m, "hp"))
                     dbl = ""
                     if any(w.get("double") for w in ws):
                         dbl = ('. This starts a double battle: play it with battle_turn({"orders": [...]}), '
-                               "one order per Pokémon of yours that can act")
-                        if sum(getattr(m, "hp", 0) > 0 and not getattr(m, "is_egg", False) for m in s.party) < 2:
-                            dbl += (". With fewer than two usable Pokémon the game does not start a double battle "
-                                    "(expansion 1.9.3 GetMonsStateToDoubles; not checked on Seaglass)")
+                               "one order per Pokémon of yours that can act") + few
                     out = res("interrupted", "trainer_ahead", s,
                               f"{who} would see you at {nxt}; "
                               f"party: {party}{dbl}. There is no way around: call again with fight_trainers=True "
