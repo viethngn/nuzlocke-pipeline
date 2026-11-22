@@ -301,6 +301,8 @@ class GrindMixin(StatusMixin):
                 return ("interrupted", "trainer_battle", "a trainer battle started" + YOURS, back)
             if turn == 0 and getattr((getattr(st, "enemy_party", None) or [None])[0], "shiny", False):
                 return ("interrupted", "shiny", "the foe is shiny: the shiny clause lets you catch it, even here" + YOURS, back)
+            if turn == 0 and getattr(st, "battle_format", None) == "double":
+                return ("interrupted", "double_battle", "a wild double battle started (grind fights single battles only)" + YOURS, back)
             if turn == MAX_TURNS:
                 return ("interrupted", "turn_limit", f"the battle went over {MAX_TURNS} turns" + YOURS, back)
             n["turns"] += 1

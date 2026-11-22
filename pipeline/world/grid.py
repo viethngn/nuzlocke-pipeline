@@ -45,8 +45,8 @@ def text_grid(world: World, at: tuple[int, int], objects: list[dict], sight: set
     warps = {(w.x, w.y) for w in world.map.warps}
     marks, rank = {}, {}
     for o in objects:
-        if o.get("taken") is True:
-            continue                                                           # a taken item or gift is gone
+        if o.get("taken") is True and not o["live"]:
+            continue                                     # a taken item is gone; a gift-giver who still stands is drawn
         if o["kind"] == "trainer":
             c = "B" if o.get("beaten") is True else "T"                       # unknown counts as unbeaten
         else:

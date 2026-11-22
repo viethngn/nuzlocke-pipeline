@@ -35,7 +35,7 @@ def test_sight_is_drawn_only_over_plain_floor():
     assert rows == ['"".#.', '..!#.', '?.@#.', '.v.#.', '....D']
 
 
-def test_not_live_objects_are_lower_case_unknown_has_its_own_mark_and_taken_ones_are_gone():
+def test_not_live_objects_are_lower_case_unknown_has_its_own_mark_and_taken_ones_are_gone_unless_they_stand():
     objects = [{"at": [0, 1], "kind": "trainer", "beaten": None, "live": False},   # unknown beaten counts unbeaten
                {"at": [1, 1], "kind": "trainer", "beaten": True, "live": False},
                {"at": [2, 1], "kind": "item", "live": False},
@@ -44,7 +44,7 @@ def test_not_live_objects_are_lower_case_unknown_has_its_own_mark_and_taken_ones
                {"at": [4, 1], "kind": "item", "live": False, "taken": True},
                {"at": [4, 3], "kind": "gift", "live": True, "taken": True}]
     rows = text_grid(_fixture(), (2, 2), objects, set(), half_w=2, half_h=2)
-    assert rows[1] == 'tbi#.' and rows[3] == 'ovU#.'
+    assert rows[1] == 'tbi#.' and rows[3] == 'ovU#O'          # the gift-giver still stands: walk_to bumps him
 
 
 def test_a_current_is_one_way_so_it_is_drawn_as_an_undrawn_effect():
