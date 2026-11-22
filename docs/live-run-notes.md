@@ -838,3 +838,37 @@ in the party suits Surf; Kelp (Lotad) waits in the box. About ¥22,100 (estimate
      not foreseen (152).
 269. `[bug]` Match Call / empty dialogue interrupted `travel_to` and `buy` twice in Petalburg (259).
 270. `[rough]` `interact("up")` facing Norman first moved the player one tile (no_dialogue); a second call was needed.
+
+## Run tides-04, stretch 19 (Opus player, about 330 tool calls), 2026-11-22
+Surf taught to Kelp (evolved to Lombre); `travel_to` surfs by itself. Route 103 swimmers, Route 118, the Weather
+Institute (Admin Shelly) and the rival May beaten; HM02 Fly got. **Fortree reached**, healed and saved. Catches:
+**Jellyfish** (Tentacool 34, Route 118 water, over the cap, boxed), **Monsoon** (Tropius 25, Route 119), **Doldrums**
+(Castform, Weather Institute gift; kept boxed and unused, D-172). **Breakwater died** (Sudowoodo 30, Route 119: `grind`
+started a battle with her at 68/92, could not run, a wild Masquerain's Bubble Beam). Seven dead in the run. Party:
+Monsoon 26, Buoy 29, Kelp 26, Dune 33, Squall 33, Bollard 33 (cap 33); Exp. Share OFF. Fortree Gym is behind flag 969.
+
+271. `[gap, cost a death]` `grind` led a battle with Breakwater at 68/92 against a route with a super-effective move,
+     its run failed, she died. It should heal first, or refuse a lead that a likely foe can KO from the HP it has
+     (the reverse of the false low_hp stops of 154/234/251).
+272. `[bug]` 113 again, twice (`nickname` menu_desync, party full).
+273. `[bug]` 115 again: Kelp's evolution packet null, text glued to "Marin got ¥600… Kelp". A grunt's closing line
+     came back as yes_no and `advance_dialog` would not clear it (260). Castform's gift ran straight through
+     `advance_dialog` to the nickname prompt with no stop before the gift was taken.
+274. `[bug]` `bury` at the Fortree door: map_changed twice with 0 steps (warp tile, 127). Worked from inside the Center.
+275. `[bug]` 252 again: `party_order` menu_desync; `grind` calls it and stops the same way. Reordering by PC deposit
+     and withdraw worked.
+276. `[gap]` `find_encounter(method="water")`: not_discovered ("surf bit prior not confirmed") from land on Route 119;
+     `walk_to` cannot plan across water, only `travel_to` surfs (its leg returns done/surfed; the water encounter
+     counted normally).
+277. `[gap]` 162 again: `travel_to` Fortree no_path "flag_clear:890" (cleared by beating Shelly at the Weather
+     Institute); Fortree Gym "flag_clear:969". 969 has no `setflag` in the ROM: it is the hide flag of the object in
+     front of the gym (vanilla: the unseen Kecleon, removed after the Devon Scope from Steven on Route 120). A gate
+     report should name the object and what removes it.
+278. `[bug]` Two trainers watching one tile (Route 118 (7,9); the Weather Institute grunts) block `walk_to` even with
+     fight_trainers=True; a hand step in started the double battle fine.
+279. `[bug]` 259 again (Match Call: prompt_open, `advance_dialog` returns choice_prompt, `find_encounter` refuses).
+280. `[gap]` Preview: no warning that confusion from Swagger also raises our Attack for self-hits, nor that Assurance
+     doubles after one; bosses' potions not shown (152).
+281. `[bug]` `battle_turn` run: "outcome_unknown" when a wild Tropius ended the battle with Whirlwind. Run odds
+     (after Scary Face speed drops) are shown nowhere.
+282. `[cost]` 263 again: 10 to 15k tokens per battle turn.
