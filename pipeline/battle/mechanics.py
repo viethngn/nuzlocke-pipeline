@@ -540,8 +540,11 @@ def act_chance(mon, rules: dict, move=None, cond=None, side=None) -> dict:
         # the foe is shown loafing only on firm evidence (a plain turn count); ours on any, the safe side
         if last and last[1] and ago == 1 and (side == "you" or last[2]):
             return {"p": 0.0, "reasons": ["Truant: loafs this turn"]}
-        if last and (ago == 2 if last[1] else ago == 1) or not last and came is not None and cond.turn - came == 1:
+        first = not last and came is not None and cond.turn - came == 1
+        if last and (ago == 2 if last[1] else ago == 1) or first and (side == "foe" or came == 0):
             reasons.append("Truant: acts this turn, loafs next")     # a Truant acts on its first turn in
+        elif first:     # unverified whether the engine toggles Truant at the end of our switch-in turn
+            return {"p": 0.0, "reasons": ["Truant: phase unknown"]}
         elif side == "you":     # phase unknown: never count on our move, always on theirs
             return {"p": 0.0, "reasons": ["Truant: loafs every other turn (phase unknown, assumed to loaf)"]}
         else:

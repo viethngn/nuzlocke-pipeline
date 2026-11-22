@@ -157,7 +157,11 @@ def test_truant_phase_from_the_last_turn():
     fresh = _truant_cond()
     assert act_chance(slaking, R9, None, fresh, "you")["reasons"] == ["Truant: acts this turn, loafs next"]
     switched = _truant_cond(["Torchic used Tackle!"], ["Go! TORCHIC!"])
-    assert act_chance(slaking, R9, None, switched, "you")["p"] == 1
+    # our phase after a mid-battle switch-in is unverified (the engine may toggle it at the switch-in's end)
+    assert act_chance(slaking, R9, None, switched, "you") == {
+        "p": 0.0, "reasons": ["Truant: phase unknown"]}
+    foe_switched = _truant_cond(["Foe SLAKING used Slack Off!"], ["Foe sent out SLAKING!"])
+    assert act_chance(slaking, R9, None, foe_switched, "foe")["p"] == 1
     # no action tracked after its first turn: the foe is assumed to act, we are not
     quiet = _truant_cond([])
     assert act_chance(slaking, R9, None, quiet, "foe")["p"] == 1
