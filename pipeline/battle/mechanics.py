@@ -73,15 +73,24 @@ SETUP_STAGES: dict[str, dict[str, int]] = {
     "EFFECT_GEAR_UP": {"atk": 1, "spa": 1}, "EFFECT_MAGNETIC_FLUX": {"def": 1, "spd": 1},
 }
 EFFECT_MAP.update({e: ("raise", st) for e, st in SETUP_STAGES.items()})
+# A raise with no fixed stage, as a foe's worst case for us: (stages, what is assumed). Not in SETUP_STAGES: our own
+# use of it is not described as these raises.
+FOE_WORST_RAISE = {"EFFECT_ACUPRESSURE": ({"atk": 2, "spa": 2, "spe": 2},
+                                          "one random stat +2: shown as +2 Attack, Sp. Atk and Speed together "
+                                          "(overstates)")}
 
 
 def raised(boosts: dict, effect: str, ability: str) -> dict:
-    """`boosts` after the user's `effect` (SETUP_STAGES), clamped to +-6: Contrary inverts, Simple doubles. Belly Drum
-    sets +6 whatever the ability (the foe's worst case: the game's Contrary handling differs by version)."""
+    """`boosts` after the user's `effect` (SETUP_STAGES or FOE_WORST_RAISE), clamped to +-6: Contrary inverts, Simple
+    doubles. Belly Drum sets +6 whatever the ability (the foe's worst case: the game's Contrary handling differs by
+    version); a FOE_WORST_RAISE under Contrary lowers one random stat, so no change is its worst case."""
     ab = _n(ability or "")
     k = 1 if effect == "EFFECT_BELLY_DRUM" else -1 if ab == "contrary" else 2 if ab == "simple" else 1
+    stages = SETUP_STAGES.get(effect) or FOE_WORST_RAISE[effect][0]
+    if effect in FOE_WORST_RAISE:
+        k = max(k, 0)
     out = dict(boosts)
-    for s, n in SETUP_STAGES[effect].items():
+    for s, n in stages.items():
         out[s] = max(-6, min(6, out.get(s, 0) + n * k))
     return out
 
