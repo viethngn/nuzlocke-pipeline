@@ -283,6 +283,8 @@ NOT_MODELLED = {
     "EFFECT_ENDEAVOR": "cuts the target's HP down to the user's",
     "EFFECT_BEAT_UP": "one hit per able party member",
 }
+# a foe move that returns our hit: (the category of hit it returns, None for both; the factor)
+_RETURNS = {"EFFECT_COUNTER": ("physical", 2), "EFFECT_MIRROR_COAT": ("special", 2), "EFFECT_METAL_BURST": (None, 1.5)}
 # what a POWER_RANGE row's numbers leave out, added to its `why`
 _RANGE_WHY = {"EFFECT_PRESENT": "or it heals the target instead (minPct 0)",
               "EFFECT_SPIT_UP": "fails with no Stockpile; the Stockpile count is not tracked, so the top is shown"}
@@ -1053,6 +1055,14 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             if "minPct" in row:
                 act = act_chance(user, rules, mv, cond, side)
                 row["expected_pct"] = round(mean_pct(row) * row["hit"] * act["p"], 1)
+            if side == "you" and "maxPct" in row and (cat := norm_move(mv)["category"]) != "status":
+                # our top hit in HP (the calc floors its %, so ceil restores it), never more than the foe has left
+                dealt = min(math.ceil(round(row["maxPct"] * target.max_hp / 100, 6)), target.hp)
+                back = [(norm_move(m)["name"], _RETURNS[e][1]) for m in mvs["foe"]
+                        if (e := m.get("effect_name")) in _RETURNS and _RETURNS[e][0] in (None, cat)]
+                if back and dealt > 0:
+                    name, k = max(back, key=lambda b: b[1])
+                    row["countered"] = {"move": name, "maxPct": _pct_up(math.floor(k * dealt), user.max_hp)}
             floor_ko(row, mv, user, target)
             if side == "foe" and "could_be_up_to" in row and "survives_at_1" not in row:
                 name = row["ability_unmodelled"]

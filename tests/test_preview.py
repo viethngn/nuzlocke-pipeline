@@ -1472,3 +1472,30 @@ def test_item_notes_name_stat_turning_abilities_and_stay_out_when_empty():
     assert p["item_notes"]["foe"][0].startswith("Contrary")
     assert p["item_notes"]["you"] == ["Sitrus Berry: heals 25% of max HP when its holder falls to half HP or less"]
     assert "item_notes" not in battle_preview(state(bmon(1, item="Charcoal"), bmon(2)), _BerryTables(), FakeCalc())
+
+
+# -- a foe's Counter / Mirror Coat / Metal Burst returns our own hit (audit r3 #24) --------------------------------
+ROCK_SMASH, MIRROR_COAT, METAL_BURST = 150, 151, 152
+MOVES.setdefault(ROCK_SMASH, Move(ROCK_SMASH, "Rock Smash", 2, PHYS, 19, 100, 15, effect_name="EFFECT_HIT"))
+MOVES.setdefault(MIRROR_COAT, Move(MIRROR_COAT, "Mirror Coat", 15, SPEC, 1, 100, 20,
+                                   effect_name="EFFECT_MIRROR_COAT"))
+MOVES.setdefault(METAL_BURST, Move(METAL_BURST, "Metal Burst", 9, PHYS, 1, 100, 10,
+                                   effect_name="EFFECT_METAL_BURST"))
+
+
+def _countered(foe_moves, foe_hp=50):
+    from dataclasses import replace
+    me = replace(bmon(1, moves=(ROCK_SMASH, 2), hp=90), max_hp=90)
+    foe = replace(bmon(3, moves=foe_moves, hp=foe_hp, ability=""), max_hp=100)
+    rows = battle_preview(state(me, foe), T, FakeCalc())["mine"]
+    return {r["move"]: r.get("countered") for r in rows}
+
+
+def test_our_rows_show_what_a_foe_counter_would_return():
+    # Rock Smash 38% of the foe's 100 HP = 38 HP, doubled = 76 of our 90 HP; Ember is special
+    assert _countered((21,)) == {"Rock Smash": {"move": "Counter", "maxPct": 84.5}, "Ember": None}
+    # our 80 HP Ember is capped at the foe's 50 HP: 100 back, more than our 90
+    assert _countered((MIRROR_COAT,)) == {"Rock Smash": None, "Ember": {"move": "Mirror Coat", "maxPct": 111.2}}
+    assert _countered((METAL_BURST,)) == {"Rock Smash": {"move": "Metal Burst", "maxPct": 63.4},     # 57 of 90
+                                          "Ember": {"move": "Metal Burst", "maxPct": 83.4}}         # 75 of 90
+    assert _countered((1,)) == {"Rock Smash": None, "Ember": None}
