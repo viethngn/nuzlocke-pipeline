@@ -192,7 +192,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._items_unread = False               # a battle open at a restart: its earlier item lines are not counted
         self._items_ctx: tuple | None = None     # (foe party, player names) read once per battle for trainer_items
         self._run_tries: int | None = 0          # this battle's run actions that reached the escape formula; None: unknown
-        self._battle_key: tuple | None = None    # (run ledger, trainer battles it closed): a rematch keeps the foe ids
+        self._battle_key: int | None = None      # trainer battles the run ledger closed: a rematch keeps the foe ids
 
     # -- primitives ---------------------------------------------------------------------------
     def _begin(self, goal: dict) -> Call:
@@ -1444,7 +1444,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         recorder, or ended under press_buttons) left behind."""
         try:
             led = self.run_ledger() if self.run_ledger else None
-            key = None if led is None else (id(led), len(led.trainer_battles))
+            key = None if led is None else len(led.trainer_battles)    # a reloaded ledger is a new object, same battle
         except Exception:  # noqa: BLE001 - no ledger: the personality alone tells battles apart
             key = None
         if key is not None and self._battle_key not in (None, key):
