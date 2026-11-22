@@ -195,6 +195,30 @@ def test_last_move_ignores_items_and_unknown_battlers():
     assert t.export().first_move["you"] == "ember" and t.export().last_move["you"] == "scratch"
 
 
+def test_streak_counts_landed_uses_in_a_row():
+    t = tracker()
+    assert t.export().streak == {"you": ("", 0), "foe": ("", 0)}          # battle start: known, nothing yet
+    feed(t, "Foe RATTATA used Rollout!", "Foe RATTATA used Rollout!")
+    assert t.export().streak["foe"] == ("rollout", 2)
+    feed(t, "Foe RATTATA used Rollout!", "Foe RATTATA's attack missed!")
+    assert t.export().streak["foe"] == ("rollout", 0)                     # a miss ends the chain
+    feed(t, "Foe RATTATA used Rollout!", "Foe RATTATA used Tackle!")
+    assert t.export().streak["foe"] == ("tackle", 1)
+    feed(t, "Foe RATTATA used Rollout!", "But it failed!")
+    assert t.export().streak["foe"] == ("rollout", 0)
+    feed(t, "Foe RATTATA used Rollout!", "YOUNGSTER JOEY sent out RATTATA!")
+    assert t.export().streak["foe"] == ("", 0)
+    feed(t, "Foe RATTATA used Rollout!", "Foe RATTATA fainted!")
+    assert t.export().streak["foe"] == ("", 0)                            # a switch or faint resets it
+
+
+def test_streak_is_unknown_without_the_full_text():
+    assert conditions_from_state(state(bmon(1), bmon(2))).streak == {"you": None, "foe": None}
+    t = tracker()
+    t.restore_note = "log incomplete"
+    assert t.export().streak == {"you": None, "foe": None}
+
+
 # -- RAM tier ----------------------------------------------------------------------------------
 def test_ram_beats_text():
     t = tracker()

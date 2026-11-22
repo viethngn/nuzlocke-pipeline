@@ -331,3 +331,12 @@ def test_together_warning_uses_the_unmodelled_ability_bound():
     foe = replace(mon("FoeA", (5,)), ability="Water Power")                                  # up to 90%, crit 135%
     out = preview(field_state(foe_left=foe, foe_right=mon("FoeB", (4,))))
     assert any("together" in w and "Gale" in w for w in out["warnings"])
+
+
+def test_growing_moves_carry_their_keys_in_doubles():
+    MOVES.setdefault(110, Move(110, "Rollout", ROCK, PHYS, 30, 90, 20, effect_name="EFFECT_ROLLOUT",
+                               target=T["selected"]))
+    out = preview(field_state(left=mon("Gale", (110,)), foe_left=mon("FoeA", (110,))))
+    assert _row(out, "left", "Rollout")["vs"]["foe_left"]["grows_to"] > 0
+    foe = out["theirs"]["foe_left"][0]["vs"]["left"]
+    assert foe["power_assumed"].startswith("x16") and foe["grows_to"] > 0   # no per-battler text: unknown streak
