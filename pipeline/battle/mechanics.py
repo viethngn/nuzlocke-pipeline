@@ -373,23 +373,47 @@ MINIMIZE_MOVES = {"stomp", "steamroller", "bodyslam", "dragonrush", "heavyslam",
 
 # -- accuracy -----------------------------------------------------------------------------------
 
+# MoveInfo flags that reach a semi-invulnerable target, by its state: {flag: damage multiplier} (expansion 1.9.3)
+HIDDEN_REACH = {"underground": {"damages_underground": 2}, "underwater": {"damages_underwater": 2},
+                "air": {"damages_airborne": 1, "damages_airborne_double": 2}}
+
+
+def hidden_reach(move, state: str | None) -> int:
+    """0: `move` cannot reach a target in `state`; else its damage multiplier there."""
+    flags = norm_move(move)["flags"]
+    return max((k for f, k in HIDDEN_REACH.get(state, {}).items() if f in flags), default=0)
+
+
+def misses_hidden(attacker, defender, move, rules: dict) -> str | None:
+    """The defender's semi-invulnerable state when `move`, used before it lands, misses it; None when it would hit
+    (No Guard, a Poison user's Toxic, a move not aimed at it, or a ROM flag that reaches that state).
+    shortcut: Sky Drop and Lock-On / Mind Reader are not modelled (a locked-on move shows a miss: the safe side for
+    our rows); add them if they show up."""
+    mv = norm_move(move)
+    st = (defender.volatile or {}).get("semi_invulnerable")
+    if (not st or "noguard" in (_ab(attacker), _ab(defender)) or (mv["target"] and not mv["target"] & _AT_TARGET)
+            or hidden_reach(mv, st)
+            or (_n(mv["name"]) == "toxic" and "Poison" in attacker.types and rules["toxic_poison_user_never_misses"])):
+        return None
+    return st
+
+
 def hit_chance(attacker, defender, move, field: dict, rules: dict,
                moves_second: bool | None = None) -> float:
-    """Probability (0..1) the move hits. `moves_second` enables Zoom Lens (None/False = off)."""
+    """Probability (0..1) the move hits. `moves_second` enables Zoom Lens (None/False = off); False (it moves first)
+    against a semi-invulnerable target it cannot reach is 0 (`misses_hidden`)."""
     mv = norm_move(move)
     a_ab, d_ab = _ab(attacker), _ab(defender)
     w = _weather(field)
     name = _n(mv["name"])
     acc = mv["accuracy"]
+    if moves_second is False and misses_hidden(attacker, defender, move, rules):
+        return 0.0
     if a_ab == "noguard" or d_ab == "noguard":
         return 1.0
     dvol = defender.volatile or {}
     if name == "toxic" and "Poison" in attacker.types and rules["toxic_poison_user_never_misses"]:
         return 1.0
-    if dvol.get("semi_invulnerable") and not (mv["target"] and not mv["target"] & _AT_TARGET):
-        # shortcut: the tables do not read MoveInfo's damagesUnderground / Airborne / Underwater bits, so a move that
-        # still reaches it (Earthquake vs Dig, Thunder vs Fly) shows a miss too; read those bits to show them
-        return 0.0
     if acc == 0:
         return 1.0
     if dvol.get("telekinesis") and "OHKO" not in mv["effect"].upper():
