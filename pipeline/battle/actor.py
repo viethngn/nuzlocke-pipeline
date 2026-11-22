@@ -44,6 +44,7 @@ A_HOLD, A_RELEASE = 4, 20
 CURSOR_HOLD, CURSOR_RELEASE = 4, 8
 CURSOR_WAIT = 24            # frames to let a cursor redraw before it is re-read
 MAX_FRAMES = 3000
+MAX_CALL_FRAMES = 10 * MAX_FRAMES   # hard cap: text that never stops changing (pages cycling) still ends the call
 FORCED_FRAMES = 240         # after A on FIGHT: the move menu, or (Encore) the turn's first text
 MENU_LEAVE_POLLS = 6        # after a committing A, how long the old menu may still show
 IDLE_STEP = 10
@@ -830,6 +831,9 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         while True:
             if call.quiet_frames >= MAX_FRAMES:
                 return self._res(call, "failed", "timeout", {"frames": call.frames}, self._log(call))
+            if call.frames >= MAX_CALL_FRAMES:
+                why = f"the battle text kept changing for {call.frames} frames without reaching a decision; stopped"
+                return self._res(call, "failed", "timeout", {"frames": call.frames}, self._log(call, why))
             scr = self._screen()
             if self._evo is not None and self._evo.get("field") and scr.mode in FIELD_SCENE_EXITS:
                 return self._field_scene_end(call, scr)

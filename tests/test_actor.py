@@ -201,6 +201,17 @@ def test_locked_move_turns_past_3000_frames_do_not_time_out():
     assert f.frame >= 5000 and "B" not in f.keys()
 
 
+def test_text_that_alternates_forever_hits_the_hard_cap():
+    n = simple_turn()
+    n["t1"] = {"text": "Page one.", "on": {"A": None}, "auto": (100, "t2")}
+    n["t2"] = {"text": "Page two.", "on": {"A": None}, "auto": (100, "t1")}
+    f, a = mk(n)
+    r = a.battle_turn({"move": 0})
+    assert (r["status"], r["reason"]) == ("failed", "timeout"), r
+    assert actor_mod.MAX_CALL_FRAMES <= f.frame < actor_mod.MAX_CALL_FRAMES + 200 and "kept changing" in r["hint"]
+    assert "B" not in f.keys()
+
+
 def test_action_still_at_menu_after_a_waits_then_fails_instead_of_claiming_a_turn():
     n = simple_turn()
     n["move"] = move_menu(lambda f: "act")                    # A returns to the action menu, nothing happened
