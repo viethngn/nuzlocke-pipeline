@@ -21,9 +21,11 @@ GROUPS: dict[str, dict[str, str]] = {
         "look": "see the game screen now (an image); not recorded",
         "screenshot": "save a screenshot into the run log for the comic writer, with an optional note (also shows it)",
         "help": "this guide, or which tool answers what for a topic",
+        "recap": "the run so far from its log: party, the dead, used areas, your notes, open questions",
     },
     "act": {
         "walk_to": "walk to a map tile, re-planning around obstacles",
+        "step": "move exactly N tiles one way (a turn is not a step), with walk_to's stops",
         "travel_to": "go to a place or map tile across maps: warps, routes, Surf/Cut gates; resumes after a battle",
         "find_encounter": "pace on grass, cave or surfed water, or keep casting a rod, until a wild battle starts",
         "fish": "cast a rod once at the water next to you (not live-verified yet)",

@@ -351,17 +351,23 @@ def _start_menu(ex, out: dict) -> dict:
 
 
 @mcp.tool()
-def get_state(detail: bool = False) -> dict:
+def get_state(detail: bool | str = False) -> dict:
     """[look] Current game state: mode, map, position, party; `map_name` is the map's own name (indoors: "Rustboro City: Gym", "Rustboro City: building (door at 34,40)") and `town` its town. With the start menu open, mode is `menu` and `menu` is `start`. In a battle it also has `battle`: {phase, you: {name, hp, status}, foe: {...}, prompt_kind (when a yes/no prompt is open)}. In a double battle `battle` has `format` (double|partner), `chooser` and `battlers` [{pos, seat, name, species, level, hp, status, party_slot (counted from 0), empty?}]. detail=True adds objects, on-screen text,
-    the map's exits (warps and connections) and the nearest walkable tall-grass tiles. After a lost run it adds `run_over` (every play tool then refuses)."""
+    the map's exits (warps and connections) and the nearest walkable tall-grass tiles. After a lost run it adds `run_over` (every play tool then refuses).
+    detail: False (the summary), True (adds `objects`: every object of the map with its kind, plus exits and grass) or "grid" (the summary plus `grid`: a text picture of the room)."""
+    if detail not in (True, False, "grid"):
+        return {"error": 'detail is true, false or "grid"'}
 
     def run():
         c, p, ex = _get_ctx()
         st = read_state(c, p)
-        if not detail:
+        if detail is not True:
             out = _map_place(p, st, st.summary())
             if st.mode == "battle":
                 _add_battle_block(ex, out)
+            if detail == "grid":
+                out["grid"] = ex.room_grid(st) if st.mode in ("overworld", "dialogue") else \
+                    {"error": f"no room grid in mode {st.mode}"}
             return _run_over(_start_menu(ex, out))
         out = _map_place(p, st, dataclasses.asdict(st))
         del out["flags"]   # raw SaveBlock1 bytes: not JSON, and no use to the player (badges are decoded already)
@@ -371,6 +377,7 @@ def get_state(detail: bool = False) -> dict:
             world = ex.world_cache.get(c, p, ex.rom, st)
             out["exits"] = exits(world)
             out["tall_grass"] = nearest_tiles(world, (st.x, st.y), is_tall_grass)
+            out["objects"] = ex.room_objects(st)
         return _run_over(_start_menu(ex, out))
 
     return _guard(run)
@@ -420,22 +427,32 @@ def press_buttons(seq: list[dict]) -> dict:
 
 @mcp.tool()
 def walk_to(x: int, y: int, avoid_grass: bool = True, fight_trainers: bool = False, confirm: bool = False,
-            reason: str | None = None) -> dict:
-    """[act] Walk to map tile (x, y), re-planning around obstacles and stopping early on a battle, dialogue or map change. A wild battle the last step starts is waited for and returned as interrupted/battle, and so is a call made while a battle is open or starting (nothing pressed); failed/not_in_overworld (a message, menu or cutscene) says what the screen is. A warp/door tile, or an off-map tile next to a connection (e.g. y = -1 for north), can be the target to change maps. A warp target counts as reached only on the map it leads to (a warp whose destination a script sets, map 0x7F.0x7F or warp id 0xFF, on any map): landing anywhere else is interrupted/wrong_warp with `from_tile` (the tile pressed from) and the map entered in the hint. `avoid_grass` is best effort: when the only way is through tall grass it walks through it and says so (`grass: {avoided: false, needed: true}`; a wild battle may start). Unbeaten trainers' sight lines (range and the ways it can face from the ROM, stopped by a wall or a change of elevation; a turning trainer sees only the way it faces when you step, so one on `on_path` may let you pass; an unreadable beaten flag counts as unbeaten) are avoided like walls when there is a way around; when the only way crosses one it stops on the tile before with interrupted/trainer_ahead (the trainer, its team and your party in the hint) unless `fight_trainers=True`. A double-battle trainer (its ROM doubleBattle flag) is avoided and fought like any trainer with `fight_trainers=True`; its trainer_ahead stop has `double: true` and the hint says to play it with battle_turn({"orders": [...]}) (and, with fewer than two usable Pokémon, that the game does not start the double battle: expansion 1.9.3, not checked on Seaglass). A tile two unbeaten trainers see at once (one battle against both) is still a wall even with `fight_trainers=True`: it is walked around, or the walk stops before it with interrupted/trainer_ahead, `double: true` and `two_trainers: true` (find another way or ask_user). `trainers: {avoided, on_path: [{trainer, at, team, double?}]}` is in the result when the map has an unbeaten trainer. When the way crosses an unused area's encounter tiles (tall grass, cave floor, or water while surfing; whatever `avoid_grass` says; in a cave there is no way around) it stops before the first one with interrupted/encounter_at_risk as find_encounter does (no Poké Balls, a lead below half HP, one Pokémon alive while another waits in the PC) unless `confirm=True`; otherwise `grass.note` says the area is unused and a wild battle there will count. Returns {status, reason, ...} with status done/failed/interrupted; failed/unreachable (nothing pressed) has a hint on what blocks the tile: the nearest tile you can reach, or walls/water/ledges; after the walk has moved, a way that closed is failed/blocked instead, with `blocked: [[x, y, dir], ...]` (the steps that did not move you, in the order they happened: the last one is what stopped the walk, the earlier ones were walked around), `moved: {from, steps}` and a hint naming, for each bump, the object that stood there at that moment (`object local id N at (x,y) was in the way`) or something not in the map data; `blocked: []` means the way closed without a refused step (the hint then gives the map's reason). interrupted/dialogue and interrupted/script_lock: the hint has the text on screen, the tile the walk stopped on and the one it was heading for, and says when a script moved you off the planned path; `repeated_stop: true` when dialogue stopped a walk on the same tile twice in a row (a scripted stop: the same call will stop there again). an Egg is hatching ("Oh?" with an Egg due); nothing more is pressed and the hint says what to call (advance_dialog, then answer_prompt and nickname); travel_to and find_encounter stop the same way. Each press moves at most one tile whether running is on or off (`running`); interrupted/overshot if one press ever moved further (the tiles crossed were not checked). `reason`: a short note on why, recorded as a decision event."""
+            reason: str | None = None, detour_limit: float | None = 1.5) -> dict:
+    """[act] Walk to map tile (x, y), re-planning around obstacles and stopping early on a battle, dialogue or map change. A wild battle the last step starts is waited for and returned as interrupted/battle, and so is a call made while a battle is open or starting (nothing pressed); failed/not_in_overworld (a message, menu or cutscene) says what the screen is. A warp/door tile, or an off-map tile next to a connection (e.g. y = -1 for north), can be the target to change maps. A warp target counts as reached only on the map it leads to (a warp whose destination a script sets, map 0x7F.0x7F or warp id 0xFF, on any map): landing anywhere else is interrupted/wrong_warp with `from_tile` (the tile pressed from) and the map entered in the hint. `avoid_grass` is best effort: when the only way is through tall grass it walks through it and says so (`grass: {avoided: false, needed: true}`; a wild battle may start). Unbeaten trainers' sight lines (range and the ways it can face from the ROM, stopped by a wall or a change of elevation; a turning trainer sees only the way it faces when you step, so one on `on_path` may let you pass; an unreadable beaten flag counts as unbeaten) are avoided like walls when there is a way around; when the only way crosses one it stops on the tile before with interrupted/trainer_ahead (the trainer, its team and your party in the hint) unless `fight_trainers=True`. A double-battle trainer (its ROM doubleBattle flag) is avoided and fought like any trainer with `fight_trainers=True`; its trainer_ahead stop has `double: true` and the hint says to play it with battle_turn({"orders": [...]}) (and, with fewer than two usable Pokémon, that the game does not start the double battle: expansion 1.9.3, not checked on Seaglass). A tile two unbeaten trainers see at once (one battle against both) is still a wall even with `fight_trainers=True`: it is walked around, or the walk stops before it with interrupted/trainer_ahead, `double: true` and `two_trainers: true` (find another way or ask_user). `trainers: {avoided, on_path: [{trainer, at, team, double?}]}` is in the result when the map has an unbeaten trainer. When the way crosses an unused area's encounter tiles (tall grass, cave floor, or water while surfing; whatever `avoid_grass` says; in a cave there is no way around) it stops before the first one with interrupted/encounter_at_risk as find_encounter does (no Poké Balls, a lead below half HP, one Pokémon alive while another waits in the PC) unless `confirm=True`; otherwise `grass.note` says the area is unused and a wild battle there will count. Returns {status, reason, ...} with status done/failed/interrupted; failed/unreachable (nothing pressed) has a hint on what blocks the tile: the nearest tile you can reach, or walls/water/ledges; after the walk has moved, a way that closed is failed/blocked instead, with `blocked: [[x, y, dir], ...]` (the steps that did not move you, in the order they happened: the last one is what stopped the walk, the earlier ones were walked around), `moved: {from, steps}` and a hint naming, for each bump, the object that stood there at that moment (`object local id N at (x,y) was in the way`) or something not in the map data; `blocked: []` means the way closed without a refused step (the hint then gives the map's reason). interrupted/dialogue and interrupted/script_lock: the hint has the text on screen, the tile the walk stopped on and the one it was heading for, and says when a script moved you off the planned path; `repeated_stop: true` when dialogue stopped a walk on the same tile twice in a row (a scripted stop: the same call will stop there again). an Egg is hatching ("Oh?" with an Egg due); nothing more is pressed and the hint says what to call (advance_dialog, then answer_prompt and nickname); travel_to and find_encounter stop the same way. Each press moves at most one tile whether running is on or off (`running`); interrupted/overshot if one press ever moved further (the tiles crossed were not checked). `reason`: a short note on why, recorded as a decision event. `detour_limit` (default 1.5): stop before the first step when the way around unbeaten trainers' sight is longer than this times the short way (None: always walk around)."""
     args = {"x": x, "y": y, "avoid_grass": avoid_grass, "fight_trainers": fight_trainers, "confirm": confirm,
-            "reason": reason}
+            "reason": reason, "detour_limit": detour_limit}
     return _play("walk_to", args, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].walk_to(
-        x, y, avoid_grass=avoid_grass, fight_trainers=fight_trainers, confirm=confirm))))
+        x, y, avoid_grass=avoid_grass, fight_trainers=fight_trainers, confirm=confirm, detour_limit=detour_limit))))
 
 
 @mcp.tool()
 def travel_to(target: str | list[int], avoid_grass: bool = True, fight_trainers: bool = False, confirm: bool = False,
-              reason: str | None = None) -> dict:
-    """[act] Travel across maps to `target`: a place name or area id ("Rustboro City", "route-104"; a town or route name means its outdoor map, not the houses in it), "group.num", [group, num] (arrive on that map) or [group, num, x, y] (that tile); "pokemon_center" / "mart" (the nearest one you can reach) or "Rustboro City Pokemon Center" / "Rustboro City Mart"; a building by its name as map_name / boss_info give it ("Rustboro City: Gym", also "Rustboro Gym"; a house is "<town>: building (door at x,y)"); a name that fits several places fails with `candidates`. Plans over the ROM world graph (warps, map connections, ledges and gates) with the gates you can open right now (badge + HM in the bag for Surf, Cut, Rock Smash, Waterfall; story flags), then walks leg by leg with walk_to, using field moves where a gate needs one (it presses yes only when the prompt names the move). Strength puzzles and Dive are not supported yet. Stops early on a battle (interrupted/battle, also when called while one is open or starting), dialogue or unexpected prompt: call it again with the same target to resume from where you stand. failed/loop: a leg ended where an earlier leg began (the same tile on the same graph node); `loop` has the legs from that earlier one on; interrupted/wrong_warp: a leg's warp led to another map, as walk_to says, with `from_tile` and no `resume` (calling again can take the same warp); failed/blocked: a leg's walk bumped into something, with its `blocked` and `moved` and no `resume`. Returns {status, reason, legs, grass, ...} (done adds `map_name` and `town`); failed/no_path names the gates that block the way and why (`closed`), or says this map has no exit in the graph (scripted exits: walk_to one from get_state(detail=True)); `grass` is for the whole trip: avoided false and `needed_legs` when a leg needed tall grass, and the hint names those legs and maps. A dialogue or script lock stops it as walk_to does (text, tiles, a moved player, `repeated_stop`; no `resume` then). Each leg avoids unbeaten trainers' sight lines as walk_to does: interrupted/trainer_ahead when the only way crosses one, unless `fight_trainers=True`; a double-battle trainer is fought like any (`double: true` on the stop), a tile two trainers see at once is never crossed (`double: true`, `two_trainers: true`: find another way or ask_user); `trainers` sums the legs. Tall grass, cave floor or surfed water that is an unused area's one encounter stops a leg with interrupted/encounter_at_risk as walk_to does, unless `confirm=True` (`grass.note` when nothing is at risk). Optional `reason` is recorded as a decision event."""
+              reason: str | None = None, detour_limit: float | None = 1.5) -> dict:
+    """[act] Travel across maps to `target`: a place name or area id ("Rustboro City", "route-104"; a town or route name means its outdoor map, not the houses in it), "group.num", [group, num] (arrive on that map) or [group, num, x, y] (that tile); "pokemon_center" / "mart" (the nearest one you can reach) or "Rustboro City Pokemon Center" / "Rustboro City Mart"; a building by its name as map_name / boss_info give it ("Rustboro City: Gym", also "Rustboro Gym"; a house is "<town>: building (door at x,y)"); a name that fits several places fails with `candidates`. Plans over the ROM world graph (warps, map connections, ledges and gates) with the gates you can open right now (badge + HM in the bag for Surf, Cut, Rock Smash, Waterfall; story flags), then walks leg by leg with walk_to, using field moves where a gate needs one (it presses yes only when the prompt names the move). Strength puzzles and Dive are not supported yet. Stops early on a battle (interrupted/battle, also when called while one is open or starting), dialogue or unexpected prompt: call it again with the same target to resume from where you stand. failed/loop: a leg ended where an earlier leg began (the same tile on the same graph node); `loop` has the legs from that earlier one on; interrupted/wrong_warp: a leg's warp led to another map, as walk_to says, with `from_tile` and no `resume` (calling again can take the same warp); failed/blocked: a leg's walk bumped into something, with its `blocked` and `moved` and no `resume`. Returns {status, reason, legs, grass, ...} (done adds `map_name` and `town`); failed/no_path names the gates that block the way and why (`closed`), or says this map has no exit in the graph (scripted exits: walk_to one from get_state(detail=True)); `grass` is for the whole trip: avoided false and `needed_legs` when a leg needed tall grass, and the hint names those legs and maps. A dialogue or script lock stops it as walk_to does (text, tiles, a moved player, `repeated_stop`; no `resume` then). Each leg avoids unbeaten trainers' sight lines as walk_to does: interrupted/trainer_ahead when the only way crosses one, unless `fight_trainers=True`; a double-battle trainer is fought like any (`double: true` on the stop), a tile two trainers see at once is never crossed (`double: true`, `two_trainers: true`: find another way or ask_user); `trainers` sums the legs. Tall grass, cave floor or surfed water that is an unused area's one encounter stops a leg with interrupted/encounter_at_risk as walk_to does, unless `confirm=True` (`grass.note` when nothing is at risk). Optional `reason` is recorded as a decision event. `detour_limit` (default 1.5) applies to each leg as walk_to's."""
     args = {"target": target, "avoid_grass": avoid_grass, "fight_trainers": fight_trainers, "confirm": confirm,
-            "reason": reason}
+            "reason": reason, "detour_limit": detour_limit}
     return _play("travel_to", args, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].travel_to(
-        target, avoid_grass=avoid_grass, fight_trainers=fight_trainers, confirm=confirm))))
+        target, avoid_grass=avoid_grass, fight_trainers=fight_trainers, confirm=confirm, detour_limit=detour_limit))))
+
+
+@mcp.tool()
+def step(direction: str, count: int = 1, fight_trainers: bool = False, confirm: bool = False,
+         reason: str | None = None) -> dict:
+    """[act] Move exactly `count` tiles (1 to 20) `direction` (up, down, left, right), with no planning; a press that only turns you is not counted. It stops before a warp, an unbeaten trainer's sight (unless `fight_trainers=True`) and an unused area's encounter tiles (unless `confirm=True`), as walk_to does. Optional `reason` is recorded as a decision event."""
+    args = {"direction": direction, "count": count, "fight_trainers": fight_trainers, "confirm": confirm,
+            "reason": reason}
+    return _play("step", args, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].step(
+        direction, count, fight_trainers=fight_trainers, confirm=confirm))))
 
 
 @mcp.tool()
@@ -455,11 +472,13 @@ def fish(rod: str = "rod", reason: str | None = None, confirm: bool = False) -> 
 
 
 @mcp.tool()
-def heal_at_center(fight_trainers: bool = False, confirm: bool = False, reason: str | None = None) -> dict:
-    """[act] Heal the whole team: travel to a Pokemon Center, talk to the nurse across the counter, say yes only to the heal question and press through to the end. The Center is the nearest in steps whose way crosses no unbeaten trainer's sight (else the one crossing the fewest); `center: {town, map, steps, trainers_on_path, why}` says which and why. When every way crosses a trainer's sight it returns interrupted/trainer_ahead at once (nothing pressed; the trainers and their teams in the hint) unless `fight_trainers=True` (a double-battle trainer is fought like any and marked in the hint; a way across a tile two trainers see at once ranks last and still stops it with `double: true`, `two_trainers: true`); the hint names a member under half HP with the potions in the bag (use_item heals where you stand), and every member with a status (poisoned, burned, asleep...) with what its ability does with it (e.g. Poison Heal, Guts: a fact, curing is your call), its cure in the bag or the Center, and for poison whether walking hurts it in this game; `party_hp` rows carry each member's `status`. done/healed records a `heal` event with every party member's HP before and after; done/healed_unverified means some party slots could not be read, so no heal event is written (check `team`); any other result has `healed: false` and `party_hp: {now}` only (failed/not_healed: the dialogue ended but the hint's Pokemon are still hurt). Stops on a battle, dialogue or any prompt it does not know: call it again to resume. A way through an unused area's grass, cave floor or surfed water stops with interrupted/encounter_at_risk as walk_to does, unless `confirm=True`. Refused (rule_blocked, nothing pressed) while a dead Pokemon is in the party, since the nurse would revive it: `bury` it first. After done/healed it saves the game as `save_game` does: `saved: true`, or `saved: false` with `save: {status, reason, hint}` (a failed save never fails the heal). Optional `reason` is recorded as a decision event."""
-    return _play("heal_at_center", {"fight_trainers": fight_trainers, "confirm": confirm, "reason": reason},
-                 lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].heal_at_center(
-                     fight_trainers=fight_trainers, confirm=confirm))))
+def heal_at_center(fight_trainers: bool = False, confirm: bool = False, town: str | None = None,
+                   reason: str | None = None, detour_limit: float | None = 1.5) -> dict:
+    """[act] Heal the whole team: travel to a Pokemon Center, talk to the nurse across the counter, say yes only to the heal question and press through to the end. The Center is the nearest in steps whose way crosses no unbeaten trainer's sight (else the one crossing the fewest); `center: {town, map, steps, trainers_on_path, why}` says which and why. When every way crosses a trainer's sight it returns interrupted/trainer_ahead at once (nothing pressed; the trainers and their teams in the hint) unless `fight_trainers=True` (a double-battle trainer is fought like any and marked in the hint; a way across a tile two trainers see at once ranks last and still stops it with `double: true`, `two_trainers: true`); the hint names a member under half HP with the potions in the bag (use_item heals where you stand), and every member with a status (poisoned, burned, asleep...) with what its ability does with it (e.g. Poison Heal, Guts: a fact, curing is your call), its cure in the bag or the Center, and for poison whether walking hurts it in this game; `party_hp` rows carry each member's `status`. done/healed records a `heal` event with every party member's HP before and after; done/healed_unverified means some party slots could not be read, so no heal event is written (check `team`); any other result has `healed: false` and `party_hp: {now}` only (failed/not_healed: the dialogue ended but the hint's Pokemon are still hurt). Stops on a battle, dialogue or any prompt it does not know: call it again to resume. A way through an unused area's grass, cave floor or surfed water stops with interrupted/encounter_at_risk as walk_to does, unless `confirm=True`. Refused (rule_blocked, nothing pressed) while a dead Pokemon is in the party, since the nurse would revive it: `bury` it first. After done/healed it saves the game as `save_game` does: `saved: true`, or `saved: false` with `save: {status, reason, hint}` (a failed save never fails the heal). Optional `reason` is recorded as a decision event. `town`: the Center to heal at (a town, "<town> Pokémon Center" or its map "g.n"); without it the nearest as above. `detour_limit` as walk_to's."""
+    args = {"fight_trainers": fight_trainers, "confirm": confirm, "town": town, "reason": reason,
+            "detour_limit": detour_limit}
+    return _play("heal_at_center", args, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].heal_at_center(
+        fight_trainers=fight_trainers, confirm=confirm, town=town, detour_limit=detour_limit))))
 
 
 @mcp.tool()
@@ -646,17 +665,17 @@ def grind(move: int | str, target_level: int | None = None, max_battles: int = 2
 
 
 @mcp.tool()
-def buy(item: str, qty: int = 1, reason: str | None = None) -> dict:
-    """[act] Buy `qty` (1-99) of `item` at a Pokemon Mart: travel to the nearest Mart if you are not in one, stand in front of a clerk, BUY, the item in the clerk's live list, the quantity, then YES only when the shop's prompt names the item and shows exactly quantity x the item's price. Money and the bag are read back (done/bought with `money`, `qty_in_bag`; records a `bought` event). Refuses before pressing: unknown_item, bad_quantity, not_enough_money, not_sold_here (no clerk of this Mart sells it in any shop variant, or it is not in the live list: lists grow with badges), rule_blocked for banned items. A prompt that differs is backed out (interrupted/price_mismatch, nothing spent). Seaglass has several shop variants per clerk: the live list is the truth. Optional `reason` is recorded as a decision event."""
-    args = {"item": item, "qty": qty, "reason": reason}
-    return _play("buy", args, lambda: _guard(lambda: _get_ctx()[2].buy(item, qty)))
+def buy(item: str, qty: int = 1, town: str | None = None, confirm: bool = False, reason: str | None = None) -> dict:
+    """[act] Buy `qty` (1-99) of `item` at a Pokemon Mart: travel to the nearest Mart if you are not in one, stand in front of a clerk, BUY, the item in the clerk's live list, the quantity, then YES only when the shop's prompt names the item and shows exactly quantity x the item's price. Money and the bag are read back (done/bought with `money`, `qty_in_bag`; records a `bought` event). Refuses before pressing: unknown_item, bad_quantity, not_enough_money, not_sold_here (no clerk of this Mart sells it in any shop variant, or it is not in the live list: lists grow with badges), rule_blocked for banned items. A prompt that differs is backed out (interrupted/price_mismatch, nothing spent). Seaglass has several shop variants per clerk: the live list is the truth. `town`: the Mart to buy at (a town, "<town> mart" or its map "g.n"); without it the nearest whose clerk sells the item. `confirm`: go ahead on a way that crosses an unused area's encounter tiles. Optional `reason` is recorded as a decision event."""
+    args = {"item": item, "qty": qty, "town": town, "confirm": confirm, "reason": reason}
+    return _play("buy", args, lambda: _guard(lambda: _get_ctx()[2].buy(item, qty, town=town, confirm=confirm)))
 
 
 @mcp.tool()
-def sell(item: str, qty: int = 1, reason: str | None = None) -> dict:
-    """[act] Sell `qty` of `item` from the bag to a Mart clerk (SELL opens the bag in sell mode): YES only when the offer equals quantity x the item's price / the ROM's sell divisor (a quarter here). Money and the bag are read back (done/sold, records a `sold` event). Refuses before pressing: key items, HMs, items without a price (not_sellable), more than the bag holds (not_in_bag). interrupted/menu_desync when the bag cursor is not on that item (nothing sold, the shop closed with B): check `bag`, then call again. Optional `reason` is recorded as a decision event."""
-    args = {"item": item, "qty": qty, "reason": reason}
-    return _play("sell", args, lambda: _guard(lambda: _get_ctx()[2].sell(item, qty)))
+def sell(item: str, qty: int = 1, confirm: bool = False, reason: str | None = None) -> dict:
+    """[act] Sell `qty` of `item` from the bag to a Mart clerk (SELL opens the bag in sell mode): YES only when the offer equals quantity x the item's price / the ROM's sell divisor (a quarter here). Money and the bag are read back (done/sold, records a `sold` event). Refuses before pressing: key items, HMs, items without a price (not_sellable), more than the bag holds (not_in_bag). interrupted/menu_desync when the bag cursor is not on that item (nothing sold, the shop closed with B): check `bag`, then call again. `confirm`: go ahead on a way that crosses an unused area's encounter tiles. Optional `reason` is recorded as a decision event."""
+    args = {"item": item, "qty": qty, "confirm": confirm, "reason": reason}
+    return _play("sell", args, lambda: _guard(lambda: _get_ctx()[2].sell(item, qty, confirm=confirm)))
 
 
 @mcp.tool()
@@ -882,9 +901,38 @@ def species_info(name: str) -> dict:
 
 
 @mcp.tool()
-def boss_info(name_or_id: str) -> dict:
-    """[look] A boss trainer (gym leader, rival, admin, Elite Four, champion) by name or id: team with levels, moves, items and abilities, the segment, the level cap and where to find them. A name shared by several fights returns {error, did_you_mean: [every id], matches: [{id, segment, kind}]} (none cut): pick the id of the segment you are in. Once the run has a starter, a rival's fights for another starter are left out (`variants_left_out`) and each rival fight says `variant`: yours or unknown. Read-only, not recorded."""
-    return _lookup("boss_info", name_or_id=name_or_id)
+def boss_info(name_or_id: str, vs_party: bool = False) -> dict:
+    """[look] `vs_party=True` adds `matchup` (each foe against each living party member: best hits both ways, who is faster) and `exp` (the exp the whole team could give each member, against the level cap); it needs the emulator, else `matchup: {error}`. A boss trainer (gym leader, rival, admin, Elite Four, champion) by name or id: team with levels, moves, items and abilities, the segment, the level cap and where to find them. A name shared by several fights returns {error, did_you_mean: [every id], matches: [{id, segment, kind}]} (none cut): pick the id of the segment you are in. Once the run has a starter, a rival's fights for another starter are left out (`variants_left_out`) and each rival fight says `variant`: yours or unknown. Read-only, not recorded."""
+    out = _lookup("boss_info", name_or_id=name_or_id)
+    return {**out, **_vs_party(out)} if vs_party and "team" in out else out
+
+
+def _vs_party(view: dict) -> dict:
+    """boss_info's `matchup` (boss_matchup over the living party, the battle actor's tables and calc) and `exp`
+    (RulesEngine.boss_exp; without a run there is no cap, so none)."""
+    from types import SimpleNamespace
+
+    from pipeline.battle import matchup
+    from pipeline.battle.mechanics import rules_for
+
+    try:
+        c, p, exe = _get_ctx()
+        st = read_state(c, p)
+    except (ProfileError, BridgeError, BridgeTimeout, OSError) as e:
+        return {"matchup": {"error": f"no emulator: {e or type(e).__name__}"}}
+    try:
+        eng = _recorder().engine
+        party = [m for m in st.party if eng is None or not eng._is_dead(m)]   # dead by the rules: the run ledger
+        out = {"matchup": matchup.boss_matchup(view, party, exe.battle.tables, exe.battle.calc, rules_for(p))}
+        if eng is not None:
+            ex = _lookup_env()[0]
+            b = next((b for b in ex.bosses if b["id"] == view.get("id")), {})
+            tr = next((t for t in ex._load("trainers") or [] if t.get("id") == b.get("trainer")), {})
+            foes = [SimpleNamespace(species=t.get("species_id"), level=t.get("level")) for t in view["team"]]
+            out["exp"] = eng.boss_exp(st, foes, bool(tr.get("double")))
+        return out
+    except Exception as e:  # noqa: BLE001 - the plain view is still useful
+        return {"matchup": {"error": f"{type(e).__name__}: {e}"}}
 
 
 @mcp.tool()
@@ -934,14 +982,30 @@ def screenshot(note: str = ""):
 
 
 @mcp.tool()
-def narrate(text: str, mood: str | None = None) -> dict:
-    """[speak] Say something in your own voice for the run log (the comic writer and the UI read it): what you are thinking, a plan, a reaction. `mood` is an optional one-word tone (tense, proud, worried...). Presses nothing. Needs an active run."""
+def narrate(text: str, mood: str | None = None, kind: str = "story", topic: str | None = None, rom: bool = False) -> dict:
+    """[speak] Say something in your own voice for the run log (the comic writer and the UI read it): what you are thinking, a plan, a reaction. `mood` is an optional one-word tone (tense, proud, worried...). `kind="note"` keeps a note instead (at most 400 characters) under `topic` (a-z, 0-9 and '-', at most 40 characters), read back by `recap`; `rom=True` (notes only) also writes it to the area's page of the ROM's wiki. Presses nothing. Needs an active run."""
 
     def run():
         _get_ctx()
-        return _recorder().narrate(text, mood)
+        return _recorder().narrate(text, mood, kind, topic, rom)
 
     return _guard(run)
+
+
+@mcp.tool()
+def recap(narrations: int = 5) -> dict:
+    """[look] The run so far, read back from the active run's log (for a fresh session): where, party, PC, badges, level cap, next boss, the dead, used areas, families caught, trainers beaten, open questions, your notes and the last `narrations` story lines. Presses nothing. Read-only, not recorded."""
+    from pipeline.run import recap as rc
+    from pipeline.run.context import active_run
+
+    run = active_run()
+    if run is None:
+        return {"error": "no active run"}
+    try:
+        ex, ledger, *_ = _lookup_env()      # the active run's ledger (the recorder's engine, or a fresh fold of its log)
+        return rc.recap(run.dir, ex, ledger, narrations)
+    except Exception as e:  # noqa: BLE001
+        return {"error": f"{type(e).__name__}: {e}"}
 
 
 @mcp.tool()

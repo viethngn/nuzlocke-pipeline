@@ -22,7 +22,8 @@ def _tool_names():
 
 
 def test_tools_registered():
-    assert {"get_state", "press_buttons", "walk_to", "interact", "advance_dialog", "choose"} <= _tool_names()
+    assert {"get_state", "press_buttons", "walk_to", "interact", "advance_dialog", "choose", "step",
+            "recap"} <= _tool_names()
 
 
 @pytest.mark.parametrize(
@@ -52,6 +53,118 @@ def test_grind_refuses_when_caps_on_but_cap_unknown(monkeypatch):
         mcp_server._ctx["recorder"] = NS(engine=NS(rules=NS(level_cap_enabled=enabled)))
         assert mcp_server.grind(move=0).get("reason") == want
     assert len(called) == 1
+    mcp_server.grind(move="Tackle")
+    assert called[-1][0] == "Tackle"
+
+
+def _passthrough(monkeypatch, **methods):
+    """The executor's methods record their arguments; _play runs the tool's function as the recorder would."""
+    from types import SimpleNamespace as NS
+    seen = {}
+    ex = NS(**{k: (lambda k: lambda *a, **kw: seen.setdefault(k, (a, kw)) and {"status": "done"})(k) for k in methods})
+    played = []
+    monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, None, ex))
+    monkeypatch.setattr(mcp_server, "_play", lambda tool, args, fn: played.append((tool, args)) or fn())
+    return seen, played
+
+
+def test_new_arguments_reach_the_executor_unchanged(monkeypatch):
+    seen, played = _passthrough(monkeypatch, walk_to=1, travel_to=1, heal_at_center=1, buy=1, sell=1, step=1)
+    mcp_server.walk_to(1, 2, fight_trainers=True, detour_limit=None)
+    mcp_server.travel_to("mart", detour_limit=2.0)
+    mcp_server.heal_at_center(town="Dewford Town", detour_limit=3.0, confirm=True)
+    mcp_server.buy("Potion", 2, town="Dewford Town", confirm=True)
+    mcp_server.sell("Potion", confirm=True)
+    mcp_server.step("up", 3, fight_trainers=True, confirm=True)
+    assert seen["walk_to"] == ((1, 2), {"avoid_grass": True, "fight_trainers": True, "confirm": False, "detour_limit": None})
+    assert seen["travel_to"][1]["detour_limit"] == 2.0
+    assert seen["heal_at_center"][1] == {"fight_trainers": False, "confirm": True, "town": "Dewford Town", "detour_limit": 3.0}
+    assert seen["buy"] == (("Potion", 2), {"town": "Dewford Town", "confirm": True})
+    assert seen["sell"] == (("Potion", 1), {"confirm": True})
+    assert seen["step"] == (("up", 3), {"fight_trainers": True, "confirm": True})
+    assert [t for t, _ in played] == ["walk_to", "travel_to", "heal_at_center", "buy", "sell", "step"]
+    assert dict(played)["step"] == {"direction": "up", "count": 3, "fight_trainers": True, "confirm": True, "reason": None}
+
+
+def test_narrate_passes_note_arguments(monkeypatch):
+    from types import SimpleNamespace as NS
+    got = []
+    monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, None, None))
+    monkeypatch.setattr(mcp_server, "_recorder", lambda: NS(narrate=lambda *a: got.append(a) or {"status": "done"}))
+    mcp_server.narrate("Winona leads Swablu", kind="note", topic="winona-plan", rom=True)
+    assert got == [("Winona leads Swablu", None, "note", "winona-plan", True)]
+
+
+def test_recap_reads_the_active_run(monkeypatch, tmp_path):
+    from types import SimpleNamespace as NS
+
+    from pipeline.nuzlocke.ledger import RunLedger
+    from pipeline.run import context
+    from pipeline.run.events import EventLog
+
+    monkeypatch.setattr(context, "active_run", lambda: None)
+    assert mcp_server.recap() == {"error": "no active run"}
+    run = tmp_path / "run"
+    run.mkdir()
+    ext = tmp_path / "r" / "extracted"
+    ext.mkdir(parents=True)
+    (ext / "bosses.json").write_text(json.dumps({"segments": [], "bosses": []}))
+    log = EventLog(run / "events.jsonl").open()
+    log.append("narration", {"text": "lead with Gale", "kind": "note", "topic": "winona-plan"}, source="claude")
+    ledger = RunLedger.from_events(EventLog(run / "events.jsonl").since(None))
+    monkeypatch.setattr(context, "active_run", lambda: NS(rom_id="r", run_id="run", dir=run))
+    monkeypatch.setattr("pipeline.paths.rom_dir", lambda rid: tmp_path / rid)
+    monkeypatch.setattr(mcp_server, "_recorder", lambda: NS(engine=NS(ledger=ledger, rules=None)))
+    out = _wire("recap", {})
+    assert "lead with Gale" in json.dumps(out)
+
+
+def test_boss_info_vs_party_without_the_emulator_keeps_the_view(monkeypatch):
+    view = {"id": "x", "team": [{"species": "Torchic", "species_id": 1, "level": 5}]}
+    monkeypatch.setattr(mcp_server, "_lookup", lambda fn, **kw: dict(view))
+    monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (_ for _ in ()).throw(mcp_server.BridgeError("no bridge")))
+    out = mcp_server.boss_info("x", vs_party=True)
+    assert out["team"] == view["team"] and "error" in out["matchup"]
+    assert "matchup" not in mcp_server.boss_info("x")
+
+
+def test_boss_info_vs_party_leaves_the_dead_out(monkeypatch):
+    from types import SimpleNamespace as NS
+
+    from pipeline.battle import matchup
+    alive, dead = NS(hp=10, name="alive"), NS(hp=10, name="dead")
+    st = NS(party=[alive, dead])
+    seen = {}
+    eng = NS(_is_dead=lambda m: m is dead, boss_exp=lambda s, foes, double: seen.update(foes=foes, double=double) or {"members": []})
+    actor = NS(tables="T", calc="C")
+    monkeypatch.setattr(mcp_server, "_lookup", lambda fn, **kw: {"id": "x", "team": [{"species_id": 7, "level": 30}]})
+    monkeypatch.setattr(mcp_server, "_lookup_env", lambda: (NS(bosses=[{"id": "x", "trainer": 3}],
+                                                               _load=lambda k: [{"id": 3, "double": True}]),) + (None,) * 5)
+    monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, {"gen": 9}, NS(battle=actor)))
+    monkeypatch.setattr(mcp_server, "read_state", lambda c, p: st)
+    monkeypatch.setattr(mcp_server, "_recorder", lambda: NS(engine=eng))
+    monkeypatch.setattr(matchup, "boss_matchup", lambda b, party, t, c, r: seen.update(party=party, tc=(t, c)) or [{"foe": "x"}])
+    out = mcp_server.boss_info("x", vs_party=True)
+    assert seen["party"] == [alive] and seen["tc"] == ("T", "C") and seen["double"] is True
+    assert [(f.species, f.level) for f in seen["foes"]] == [(7, 30)]
+    assert out["matchup"] == [{"foe": "x"}] and out["exp"] == {"members": []}
+
+
+def test_get_state_grid_and_object_rows(monkeypatch):
+    from types import SimpleNamespace as NS
+
+    from pipeline.state.reader import GameState, Obj
+    st = GameState(frame=1, mode="overworld", map_group=0, map_num=1, x=2, y=3, objects=[Obj(1, 2, 3, 0, 5, False)])
+    ex = NS(world_cache=NS(get=lambda *a: None), rom=None, room_objects=lambda s: [{"id": 1, "kind": "npc"}],
+            room_grid=lambda s: {"rows": ["@"], "origin": [-5, -2], "legend": "@ you"})
+    monkeypatch.setattr(mcp_server, "read_state", lambda c, p: st)
+    monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, None, ex))
+    monkeypatch.setattr(mcp_server, "exits", lambda w: [])
+    monkeypatch.setattr(mcp_server, "nearest_tiles", lambda *a: [])
+    out = _wire("get_state", {"detail": "grid"})
+    assert out["grid"]["rows"] == ["@"] and "objects" not in out
+    assert _wire("get_state", {"detail": True})["objects"] == [{"id": 1, "kind": "npc"}]
+    assert "error" in mcp_server.get_state("map")
 
 
 # Every tool result leaves the server through FastMCP's call_tool, which serialises it to JSON;
@@ -86,7 +199,8 @@ def test_get_state_result_serialises(monkeypatch, mode, detail):
     from pipeline.state.reader import GameState, Obj
     st = GameState(frame=1, mode=mode, map_group=0, map_num=1, x=2, y=3, flags=b"\x01\xff",
                    objects=[Obj(1, 2, 3, 0, 5, False)], badges=[1], money=500)
-    ex = NS(battle_block=lambda: {"phase": "action_menu"}, world_cache=NS(get=lambda *a: None), rom=None)
+    ex = NS(battle_block=lambda: {"phase": "action_menu"}, world_cache=NS(get=lambda *a: None), rom=None,
+            room_objects=lambda s: [{"id": 1, "at": [2, 3], "live": True, "kind": "npc"}])
     monkeypatch.setattr(mcp_server, "read_state", lambda c, p: st)
     monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, None, ex))
     monkeypatch.setattr(mcp_server, "exits", lambda w: [{"to": [0, 2], "x": 4, "y": 5}])
@@ -132,7 +246,8 @@ def test_get_state_start_menu_is_a_menu_not_dialogue(monkeypatch, detail):
     from types import SimpleNamespace as NS
     from pipeline.state.reader import GameState
     st = GameState(frame=1, mode="dialogue", map_group=0, map_num=1, x=2, y=3, party=[], text="2:36", prompt_open=True)
-    ex = NS(menus=NS(screen=lambda: "start_menu"), world_cache=NS(get=lambda *a: None), rom=None)
+    ex = NS(menus=NS(screen=lambda: "start_menu"), world_cache=NS(get=lambda *a: None), rom=None,
+            room_objects=lambda s: [])
     monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, None, ex))
     monkeypatch.setattr(mcp_server, "read_state", lambda c, p: st)
     monkeypatch.setattr(mcp_server, "exits", lambda w: [])

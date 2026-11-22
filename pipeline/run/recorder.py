@@ -649,14 +649,9 @@ class Recorder:
 
     def _wiki_note(self, eid, text, topic) -> dict:
         """The wiki half of narrate(rom=True): the note is already in the log, so a failure here is only `wiki_error`."""
-        from pipeline.dev import TEST_STORY
         from pipeline.run import ask
-        from pipeline.run.context import load_run_json
 
-        try:
-            test = load_run_json(self.run.dir).get("story") == TEST_STORY
-        except Exception:  # noqa: BLE001 - no readable run.json: not a test run
-            test = False
+        test = ask.is_test_run(self)
         try:
             ev = next(e for e in reversed(self.log.tail(50)) if e["id"] == eid)
             key = f"{self.run.run_id}/{eid} [{topic}]" + (f" {ask.TEST_TAG}" if test else "")
