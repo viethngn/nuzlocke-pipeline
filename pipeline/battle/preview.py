@@ -1202,8 +1202,9 @@ def wild_run(state, rules: dict, tries: int | None) -> dict:
     """mechanics.run_odds for a single battle's state, with the tracked traps and the field."""
     cond = getattr(state, "conditions", None) or conditions_from_state(state)
     f = field_overlay(mechanics_field(state.field), cond)
-    if "fairy_lock" in (state.field or {}):     # read from memory (BattleActor._ram_traps): over the text
-        f["fairy_lock"] = state.field["fairy_lock"]
+    for k in ("fairy_lock", "first_battle"):     # read from memory (BattleActor._ram_traps): over the text
+        if k in (state.field or {}):
+            f[k] = state.field[k]
     return run_odds(overlay(state.player, cond, "you"), overlay(state.foe, cond, "foe"), tries, rules, f)
 
 

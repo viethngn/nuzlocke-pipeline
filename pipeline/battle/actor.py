@@ -319,6 +319,11 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                     put(k, bool(word & b))
                 elif self._items_unread and not (k in self.conditions.vol["you"] or k in self.conditions.fld):
                     put(k, None)
+        if s := self.profile.symbols.get("gBattleTypeFlags"):   # BATTLE_TYPE_FIRST_BATTLE 1 << 4: no running at all
+            try:
+                st.field["first_battle"] = bool(struct.unpack("<I", self.client.read(s.addr, 4))[0] & 1 << 4)
+            except Exception:  # noqa: BLE001 - unread: the bit is not claimed
+                pass
 
     def _tracked(self, st):
         """A fresh read (single BattleState or doubles FieldState) with the text trackers' field and conditions:
@@ -489,10 +494,11 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         """After a RUN that did not end the battle: a played turn adds one try (TryRunFromBattle's runTries, on the
         formula branch only). A RUN the game refuses (IsRunningFromBattleImpossible) prints one line and goes back to
         the menu with no turn; a failed try is followed by the foe's own line (a move, sleep, a loaf: a wild foe's turn
-        always prints). A call that did not end on a turn leaves the count unknown."""
+        always prints). No page read, or a call that did not end on a turn: the count is unknown (with the u8 wrap a
+        missed try can show a chance far above the true one)."""
         if out.get("reason") in ("battle_won", "battle_lost", "ran", "caught", "foe_fled", "outcome_unknown"):
             return            # _ended reset the battle: nothing left to count
-        if out.get("status") != "done" or out.get("reason") != "turn":
+        if out.get("status") != "done" or out.get("reason") != "turn" or not call.lines:
             self._run_tries = None
         elif len(call.lines) > 1:
             self._run_tries += 1
@@ -1011,7 +1017,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
     def _turn_done(self, call: Call, scr: Screen, note: str | None = None) -> dict:
         if self._turn_open:                         # once per committed action, however many calls the turn took
             self._turn_open = False
-            self.conditions.end_turn()
+            if not (call.goal.get("run") and len(call.lines) <= 1):   # a refused RUN plays no turn (_run_try)
+                self.conditions.end_turn()
         st = self._battle_state()
         self._pp_mark(st)
         return self._res(call, "done", "turn", self._turn_summary(st, scr), note or self._log(call))
