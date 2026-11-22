@@ -487,8 +487,10 @@ class TravelMixin:
                                    two_trainers=True)
                     if r.get("repeated_stop"):  # a scripted stop: calling again would stop here again
                         return res(r["status"], r["reason"], self._state(), r.get("hint"), repeated_stop=True)
-                    if r["reason"] == "wrong_warp":   # calling again can replan through the same misfiring warp
-                        return res(r["status"], r["reason"], self._state(), r.get("hint"), from_tile=r["from_tile"])
+                    # calling again would replan through the same misfiring warp, or forget the bumps and bump again
+                    if r["reason"] in ("wrong_warp", "blocked"):
+                        return res(r["status"], r["reason"], self._state(), r.get("hint"),
+                                   **{k: r[k] for k in ("from_tile", "blocked", "moved") if k in r})
                     return res(r["status"], r["reason"], self._state(), r.get("hint"),
                                resume="call travel_to again with the same target"
                                       + (" and fight_trainers=True" if r["reason"] == "trainer_ahead" else "")

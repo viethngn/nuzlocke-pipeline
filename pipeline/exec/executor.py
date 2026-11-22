@@ -77,7 +77,17 @@ def _why_unreachable(world: World, goal: tuple[int, int], swim: bool, goal_speci
         return f"the target tile {goal} is not walkable (a wall, tree, rock or other solid tile): pick a tile next to it"
     if B.is_water(world.behavior(x, y)) and not swim:
         return f"the target tile {goal} is water: it needs Surf"
-    # without the bumped edges and the objects: an object standing on that way is what blocks it
+    if blocked:     # the map says the way is open: name what the bumps found, not a guess from the map
+        objs = {(o.x, o.y): o for o in objects if not o.is_follower}
+        out = []
+        for (bx, by), d in sorted(blocked):
+            t = (bx + DELTA[d][0], by + DELTA[d][1])
+            o = objs.get(t)
+            out.append(f"object local id {o.local_id} at ({t[0]},{t[1]}) is in the way" if o else
+                       f"the step from ({bx},{by}) {d} into ({t[0]},{t[1]}) did not move you: something not in the "
+                       "map data is there")
+        return "; ".join(out)
+    # without the objects: an object standing on that way is what blocks it
     path = plan_path(world, start, start_elev, goal, [], swim=swim)
     if path is not None:
         on = set(_path_positions(world, start, path)[1:])
@@ -90,7 +100,7 @@ def _why_unreachable(world: World, goal: tuple[int, int], swim: bool, goal_speci
                    and not world.tile(tx, ty)[1]),
                   key=lambda t: (abs(t[0] - x) + abs(t[1] - y), t[1], t[0]))[:12]
     for t in near:
-        if plan_path(world, start, start_elev, t, objects, blocked_edges=frozenset(blocked), swim=swim) is not None:
+        if plan_path(world, start, start_elev, t, objects, swim=swim) is not None:
             return f"the nearest tile you can reach is ({t[0]},{t[1]}): no way from there to {goal}"
     return (f"no walkable way from here to {goal}: walls, water or one-way ledges cut it off "
             "(call get_state(detail=True), or travel_to for a way round through other maps)")
