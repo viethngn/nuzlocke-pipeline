@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from pipeline.battle.mechanics import effective_speed, move_priority, rules_for
 from pipeline.battle.preview import (_field_summary, battle_preview, field_source, mechanics_field, switch_ins,
-                                     switch_warning)
+                                     switch_warning, upper_pct)
 from pipeline.battle.seats import (MOVE_TARGET, PARTNER_SLOTS, POSITIONS, hits, move_target, reachable, screen_for,
                                    seat, target_name, you_battlers)
 
@@ -65,10 +65,10 @@ def _together(theirs: dict, foe_names: dict, label: str, hp: int, max_hp: int) -
         out = {}
         for p, rs in theirs.items():
             dmg = [r for r in rs if "blocked" not in r and "maxPct" in r]
-            out[p] = max(dmg, key=lambda r: r.get(key, r["maxPct"])) if dmg else None
+            out[p] = max(dmg, key=lambda r: upper_pct(r, key, r["maxPct"])) if dmg else None
         floor = (hp - 1) * 100 / max_hp       # a `survives_at_1` hit leaves 1 HP: the other hit must do the rest
-        total = sum(min(r.get(key, r["maxPct"]), floor) if "survives_at_1" in r else r.get(key, r["maxPct"])
-                    for r in out.values() if r)
+        total = sum(min(upper_pct(r, key, r["maxPct"]), floor) if "survives_at_1" in r else
+                    upper_pct(r, key, r["maxPct"]) for r in out.values() if r)
         return out, total * max_hp / 100 >= hp - 0.5     # within half an HP is a KO, as switch_warning
 
     for key, lead in (("maxPct", "the foe's"), ("critMaxPct", "with critical hits, the foe's")):

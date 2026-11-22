@@ -305,3 +305,20 @@ def test_pair_sides_follow_each_battler():
 def test_field_unknown_said_in_doubles():
     out = preview(replace(field_state(), field=fld(source="none", known=False)))
     assert out["field_known"] is False and out["field"]["note"] == "field unknown"
+
+
+def test_unknown_foe_ability_bounds_its_rows_against_each_seat():
+    foe = replace(mon("FoeA", (1,)), ability="Water Power")
+    out = preview(field_state(foe_left=foe))
+    for pos in ("left", "right"):
+        r = out["theirs"]["foe_left"][0]["vs"][pos]
+        assert r["ability_unmodelled"] == "Water Power" and r["could_be_up_to"] == round(r["maxPct"] * 1.5, 1)
+    assert all("ability_unmodelled" not in r["vs"][p] for r in out["theirs"]["foe_right"] for p in ("left", "right"))
+
+
+def test_together_warning_uses_the_unmodelled_ability_bound():
+    plain = preview(field_state(foe_left=mon("FoeA", (5,)), foe_right=mon("FoeB", (4,))))    # Pound 60%, crit 90%
+    assert not [w for w in plain["warnings"] if "together" in w]
+    foe = replace(mon("FoeA", (5,)), ability="Water Power")                                  # up to 90%, crit 135%
+    out = preview(field_state(foe_left=foe, foe_right=mon("FoeB", (4,))))
+    assert any("together" in w and "Gale" in w for w in out["warnings"])

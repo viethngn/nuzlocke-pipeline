@@ -113,6 +113,39 @@ def stats_note(side: str, mon, spec: dict, tables) -> str | None:
 
 # -- bridge: mon / move -> calc request ----------------------------------------------------------
 
+def ability_effect(name: str, tables) -> dict | None:
+    """The ROM profile's description of an ability the calc does not know (`mechanics.ability_effects`):
+    {"as": "<calc ability>"} or {"type_boost": {"<Type>": mult}}; None when it has none."""
+    prof = getattr(tables, "profile", None)
+    return ((getattr(prof, "mechanics", None) or {}).get("ability_effects") or {}).get(name)
+
+
+# shortcut: an ability the calc does not know is assumed to boost a foe's hit by at most 1.5x (D-180); a hack ability
+# stronger than that, or one that acts another way (multi-hit, crit, priority), slips past; describe it in the profile
+UNMODELLED_ABILITY_BOUND = 1.5
+
+
+def ability_rows(row: dict, spec: dict, move_type: str | None, foe: bool) -> None:
+    """Apply the user's ability that the calc does not model to one row: the profile's `type_boost` multiplies a damage
+    row of that type (`ability_applied`); otherwise every row says `ability_unmodelled`, and a foe damage row gets
+    `could_be_up_to` / `crit_could_be_up_to` at UNMODELLED_ABILITY_BOUND times its max (our rows are never raised)."""
+    boost = spec.get("ability_boost")
+    if boost:
+        k = boost["type_boost"].get(move_type)
+        if k and "critMaxPct" in row:
+            for key in ("minPct", "maxPct", "critMaxPct"):
+                row[key] = round(row[key] * k, 1)
+            row["ability_applied"] = boost["name"]
+        return
+    name = spec.get("ability_unmodelled")
+    if not name:
+        return
+    row["ability_unmodelled"] = name
+    if foe and "critMaxPct" in row:
+        row["could_be_up_to"] = round(row["maxPct"] * UNMODELLED_ABILITY_BOUND, 1)
+        row["crit_could_be_up_to"] = round(row["critMaxPct"] * UNMODELLED_ABILITY_BOUND, 1)
+
+
 def to_calc_pokemon(mon, tables, *, ivs=None, evs=None, nature=None, known_species=None,
                     known_abilities=None, known_items=None) -> dict:
     """PokemonSpec for calc.mjs from a BattleMon. Overrides carry the ROM base stats and the
@@ -130,7 +163,13 @@ def to_calc_pokemon(mon, tables, *, ivs=None, evs=None, nature=None, known_speci
         "overrides": {"types": types, "baseStats": dict(sp.base)},
     }
     if mon.ability:
-        spec["ability"] = calc_name("abilities", mon.ability, known_abilities) or mon.ability
+        cab, eff = calc_name("abilities", mon.ability, known_abilities), ability_effect(mon.ability, tables) or {}
+        if cab or "as" in eff:     # an ability the calc has no name for is never sent: it would be ignored
+            spec["ability"] = cab or calc_name("abilities", eff["as"], known_abilities) or eff["as"]
+        elif "type_boost" in eff:
+            spec["ability_boost"] = {"name": mon.ability, "type_boost": eff["type_boost"]}
+        else:
+            spec["ability_unmodelled"] = mon.ability
     if mon.item:
         spec["item"] = calc_name("items", mon.item, known_items) or mon.item
     st = (mon.status or {}).get("name")
@@ -474,9 +513,18 @@ _PLAIN = {"name": "", "category": "physical"}       # a priority-0 move, for a s
 GOES_FIRST_KO = " goes first and can KO "           # the priority warnings switch_ins repeats
 
 
+_UPPER = {"maxPct": "could_be_up_to", "critMaxPct": "crit_could_be_up_to"}
+
+
+def upper_pct(r: dict, key: str, default: float = 0) -> float:
+    """A row's maxPct / critMaxPct, or its unmodelled-ability bound when it has one (ability_rows)."""
+    return r.get(_UPPER.get(key, key), r.get(key, default))
+
+
 def _kills(r: dict, key: str, hp: int, max_hp: int) -> bool:
-    """% of max HP rounded to 0.1: within half an HP of the current HP is a KO."""
-    return "blocked" not in r and "survives_at_1" not in r and r.get(key, 0) * max_hp / 100 >= hp - 0.5
+    """% of max HP rounded to 0.1: within half an HP of the current HP is a KO. A bound for an unmodelled ability
+    counts."""
+    return "blocked" not in r and "survives_at_1" not in r and upper_pct(r, key) * max_hp / 100 >= hp - 0.5
 
 
 def _first_turn(cond, side: str, mon, singles: bool) -> bool:
@@ -614,6 +662,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                                errored=True)
                 if "fallback" in cm or "fallback" in sp[side] or "fallback" in sp[other[side]]:
                     row["fallback"] = True
+            ability_rows(row, specs[side], cm["overrides"]["type"] if cm else None, side == "foe")
             hit = hit_chance(mons[side], mons[other[side]], mv, fld, rules)
             act = act_chance(mons[side], rules, mv)
             row["hit"] = round(hit, 3)
@@ -769,7 +818,9 @@ def switch_warning(theirs: list[dict], name: str, hp: int, max_hp: int) -> str |
                and ("error" in r or "maxPct" not in r)]
     parts = []
     if ko:
-        most = f" (at most {ko['maxPct']}% of its max HP: {ko['why']})" if ko.get("bound") else ""
+        most = (f" (at most {ko['maxPct']}% of its max HP: {ko['why']})" if ko.get("bound") else
+                f" (up to {ko['could_be_up_to']}%: its ability {ko.get('ability_unmodelled', '')} is not modelled)"
+                if "could_be_up_to" in ko else "")
         parts.append(f"the foe's {ko['move']} can KO {name} in one hit at {hp}/{max_hp} HP{most}")
     elif crit:
         parts.append(f"a critical hit from the foe's {crit} can KO {name} at {hp}/{max_hp} HP")
