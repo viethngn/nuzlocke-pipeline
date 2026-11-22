@@ -1697,3 +1697,69 @@ def test_compact_keeps_error_rows_entry_and_doubles_rows_per_foe():
     assert c["theirs"] == {"foe_left": [{"move": "Surf", "maxPct": 50, "could_be_up_to": 65, "bound": True,
                                          "ability_unmodelled": "A", "weather_uncertain": "x", "why": "w"}],
                            "foe_right": {"error": "boom"}}
+
+
+# -- review fixes: kills_on_rolls safety branches and the countered bound ---------------------------------------
+
+def test_no_rolls_key_on_a_type_boosted_row():
+    foe = bmon(2, moves=(3, 1), ability="Water Power")
+    t = _profiled({"Water Power": {"type_boost": {"Water": 1.5}}})
+    water, tackle = battle_preview(state(bmon(1, hp=30), foe), t, _Rolls())["theirs"]
+    assert water["ability_applied"] == "Water Power" and "kills_on_rolls" not in water
+    assert tackle["kills_on_rolls"] == "1 of 16"
+
+
+def test_no_rolls_key_when_sturdy_surely_leaves_the_foe_at_1_hp():
+    class Calc(_Rolls):
+        def calc(self, a, d, m, field=None):
+            return {**super().calc(a, d, m, field), "minPct": 95.0, "maxPct": 100.0}
+    r = battle_preview(state(bmon(1), bmon(2, hp=40, ability="Sturdy")), T, Calc(rolls=(38,) * 15 + (40,)))["mine"][0]
+    assert r["survives_at_1"].startswith("Sturdy") and "kills_on_rolls" not in r
+    plain = battle_preview(state(bmon(1), bmon(2, hp=40, ability="")), T, Calc(rolls=(38,) * 15 + (40,)))["mine"][0]
+    assert plain["kills_on_rolls"] == "1 of 16"
+
+
+def test_no_rolls_key_on_a_foe_row_raised_by_an_unmodelled_ability():
+    r = battle_preview(state(bmon(1, hp=30), bmon(2, ability="Water Power")), T, _Rolls())["theirs"][0]
+    assert "could_be_up_to" in r and "kills_on_rolls" not in r
+
+
+def test_no_rolls_key_on_a_row_that_misses():
+    st = _hidden("foe", spe=200)
+    st.foe.hp = 30
+    r = battle_preview(st, T, _Rolls())["mine"][0]
+    assert r["misses"] and "kills_on_rolls" not in r
+
+
+class _SureKoCalc(_NoCritCalc):
+    """Every hit 110-120% of the target's max HP: a sure KO unless something leaves it at 1 HP."""
+    def calc(self, a, d, m, field=None):
+        return {**super().calc(a, d, m, field), "minPct": 110.0, "maxPct": 120.0}
+
+
+def _rock_smash_row(foe_ability, me_ability="Blaze", foe_hp=100, calc=None):
+    from dataclasses import replace
+    me = replace(bmon(1, moves=(ROCK_SMASH,), hp=90, ability=me_ability), max_hp=90)
+    foe = replace(bmon(3, moves=(21,), hp=foe_hp, ability=foe_ability), max_hp=100)
+    return battle_preview(state(me, foe), T, calc or _SureKoCalc())["mine"][0]
+
+
+def test_a_sure_ko_returns_nothing_unless_an_ability_may_let_the_foe_survive():
+    assert "countered" not in _rock_smash_row("Keen Eye")
+    assert _rock_smash_row("Water Power")["countered"]["move"] == "Counter"            # the foe's: maybe Sturdy-like
+    assert _rock_smash_row("Keen Eye", me_ability="Water Power")["countered"]["move"] == "Counter"   # ours
+
+
+def test_a_sturdy_foe_at_full_hp_keeps_the_counter_bound():
+    r = _rock_smash_row("Sturdy")
+    assert r["survives_at_1"].startswith("Sturdy") and r["countered"]["move"] == "Counter"
+
+
+def test_a_row_whose_calc_failed_gets_the_counter_bound_at_all_the_foe_has_left():
+    class Boom(_NoCritCalc):
+        def calc(self, a, d, m, field=None):
+            if m["name"] == "Rock Smash":
+                raise CalcError("boom")
+            return super().calc(a, d, m, field)
+    r = _rock_smash_row("", foe_hp=50, calc=Boom())
+    assert "error" in r and r["countered"] == {"move": "Counter", "maxPct": 111.2}      # 50 HP x2 of our 90
