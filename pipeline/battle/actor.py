@@ -30,9 +30,8 @@ from pipeline.battle.field import FieldTracker, weather_from_ram
 from pipeline.battle.hits import SPLIT, HitTracker
 from pipeline.battle.hits_doubles import FieldHitTracker, snap_row
 from pipeline.battle.learn import LearnMixin, learn_discovered
-from pipeline.battle.mechanics import rules_for
 from pipeline.battle.preview import (battle_preview, compact_turn, evolution_packet, move_learn_packet,
-                                     trainer_items, wild_run)
+                                     trainer_items)
 from pipeline.battle.screen import STABLE_FRAMES, Screen, flat, prompt_kind, read_screen, stable_overworld
 from pipeline.battle.seats import PARTNER_BATTLES_SUPPORTED, POSITIONS, seat, you_battlers
 from pipeline.battle.state import NATURES, read_battle
@@ -297,7 +296,29 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         st = read_battle(self.client, self.profile, self.tables, was_in_battle=True)
         if st is not None:
             self.conditions.observe_state(st)
-        return self._tracked(st)
+        st = self._tracked(st)
+        if st is not None:
+            self._ram_traps(st)
+        return st
+
+    def _ram_traps(self, st) -> None:
+        """The traps that stop RUN and live outside status2 (expansion 1.9.3 include/constants/battle.h:
+        gStatuses3 ROOTED 1 << 10, SKY_DROPPED 1 << 31; gFieldStatuses FAIRY_LOCK 1 << 11), read when the profile
+        has the symbol (memory over text). Neither memory nor text (a restart lost the battle's lines): None, unknown."""
+        for sym, bits, put in (
+                ("gStatuses3", {"ingrain": 1 << 10, "sky_dropped": 1 << 31},
+                 lambda k, v: st.player.volatile.__setitem__(k, v)),
+                ("gFieldStatuses", {"fairy_lock": 1 << 11}, lambda k, v: st.field.__setitem__(k, v))):
+            s = self.profile.symbols.get(sym)
+            try:
+                word = struct.unpack("<I", self.client.read(s.addr, 4))[0] if s else None   # battler 0: the player
+            except Exception:  # noqa: BLE001 - unread memory: the text tier, or unknown
+                word = None
+            for k, b in bits.items():
+                if word is not None:
+                    put(k, bool(word & b))
+                elif self._items_unread and not (k in self.conditions.vol["you"] or k in self.conditions.fld):
+                    put(k, None)
 
     def _tracked(self, st):
         """A fresh read (single BattleState or doubles FieldState) with the text trackers' field and conditions:
@@ -464,18 +485,16 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         except Exception as e:  # noqa: BLE001 - no trainer data or a failed read: said, the preview works without it
             return {"unknown": f"the trainer's items could not be read ({type(e).__name__})"}
 
-    def _run_try(self, st) -> None:
-        """A run the game takes to the escape formula adds one to its tries (TryRunFromBattle's runTries); a blocked
-        run does not (IsRunningFromBattleImpossible stops it first); with the foe's ability unread the count is lost."""
-        if self._run_tries is None:
-            return
-        try:
-            r = wild_run(st, rules_for(getattr(self.tables, "profile", None)), 0)
-        except Exception:  # noqa: BLE001 - unreadable: the count is unknown, never a guess
-            r = {"unknown": True}
-        if "unknown" in r:
+    def _run_try(self, call: Call, out: dict) -> None:
+        """After a RUN that did not end the battle: a played turn adds one try (TryRunFromBattle's runTries, on the
+        formula branch only). A RUN the game refuses (IsRunningFromBattleImpossible) prints one line and goes back to
+        the menu with no turn; a failed try is followed by the foe's own line (a move, sleep, a loaf: a wild foe's turn
+        always prints). A call that did not end on a turn leaves the count unknown."""
+        if out.get("reason") in ("battle_won", "battle_lost", "ran", "caught", "foe_fled", "outcome_unknown"):
+            return            # _ended reset the battle: nothing left to count
+        if out.get("status") != "done" or out.get("reason") != "turn":
             self._run_tries = None
-        elif "blocked" not in r:
+        elif len(call.lines) > 1:
             self._run_tries += 1
 
     def _exp_cap_note(self, battlers: list) -> dict | None:
@@ -620,10 +639,10 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             return self._res(call, "failed", err[0] if isinstance(err, tuple) else err,
                              self._basic(st, self._screen()), err[1] if isinstance(err, tuple) else
                              "cursor did not match after a press; nothing further was pressed")
-        if "run" in action:
-            self._run_try(st)
         self._turn_open = True
         out = self._drive(call)
+        if "run" in action and self._run_tries is not None:
+            self._run_try(call, out)
         if call.forced:
             out["forced"] = _forced_note(call, st.player)
         return {**out, "struggle": True} if struggle else out
