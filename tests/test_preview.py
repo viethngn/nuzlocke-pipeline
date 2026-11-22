@@ -1474,6 +1474,12 @@ def test_item_notes_name_stat_turning_abilities_and_stay_out_when_empty():
     assert "item_notes" not in battle_preview(state(bmon(1, item="Charcoal"), bmon(2)), _BerryTables(), FakeCalc())
 
 
+def test_a_heal_berry_note_is_doubled_by_ripen():
+    p = battle_preview(state(bmon(1, item="Oran Berry", ability="Ripen"), bmon(2)), _BerryTables(), FakeCalc())
+    assert p["item_notes"]["you"] == ["Oran Berry: heals 20 HP when its holder falls to half HP or less "
+                                      "(doubled: Ripen)"]
+
+
 # -- a foe's Counter / Mirror Coat / Metal Burst returns our own hit (audit r3 #24) --------------------------------
 ROCK_SMASH, MIRROR_COAT, METAL_BURST = 150, 151, 152
 MOVES.setdefault(ROCK_SMASH, Move(ROCK_SMASH, "Rock Smash", 2, PHYS, 19, 100, 15, effect_name="EFFECT_HIT"))

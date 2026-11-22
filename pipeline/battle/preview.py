@@ -515,7 +515,9 @@ def item_notes(f: dict, tables) -> list[str]:
     except TablesError:       # no items table: the berry is not known
         it = None
     if it and (how := _HEAL_BERRIES.get(hold_effect_name(it.hold_effect))):
-        out.append(f"{f['item']}: {how.format(it.hold_param)}")
+        ripen = _id(f["ability"]) == "ripen"
+        out.append(f"{f['item']}: {how.format(it.hold_param * (2 if ripen else 1))}" + (" (doubled: Ripen)" if ripen
+                                                                                         else ""))
     if line := ABILITY_NOTES.get(_id(f["ability"])):
         out.append(line)
     return out
@@ -728,7 +730,8 @@ def priority_facts(mons, rows, mvs, mv_of, labels, fld, rules, can=None) -> dict
             if can.get(o):     # the other side may pick any usable move: the foe's best chance first, ours the worst
                 first = (max if side == "foe" else min)(first_chance(user, mv, side, target, m, fld, rules)
                                                         for m in can[o])
-            fl = flinch_chance(user, mv, target) * first
+            # the foe's moves unread: whether ours goes first is unknown, so no flinch is claimed
+            fl = flinch_chance(user, mv, target) * first if side == "foe" or rows[o] else 0
             if fl:
                 you = side == "foe"
                 out["flinch"][o].append((fl, (
@@ -736,9 +739,10 @@ def priority_facts(mons, rows, mvs, mv_of, labels, fld, rules, can=None) -> dict
                     else f"{name} may go first and flinch ({fl:.0%}) if it uses it" if you
                     else f"{name} goes first and flinches it: it will not act if you use it" if fl == 1
                     else f"{name} may go first and flinch it ({fl:.0%}) if you use it")))
-            # a priority-0 move outprioritises our Focus Punch or Counter; unread ours count as priority 0
-            if side != "foe" or not first or pr <= min((move_priority(target, m, rules, fld) for m in can.get("you")
-                                                        or ()), default=0):
+            # a priority move warns when it beats any of our usable moves; one at priority 0 or less only when it beats
+            # all of them (our only Focus Punch or Counter), not whenever we carry one; unread ours count as priority 0
+            ours = [move_priority(target, m, rules, fld) for m in can.get("you") or ()] or [0]
+            if side != "foe" or not first or pr <= (min(ours) if pr > 0 else max(ours)):
                 continue
             head = f"{name} (priority {pr:+d}) goes first and"
             if fl:
@@ -1021,6 +1025,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             mv = row.pop("_mv")
             fc = first_chance(user, mv, side, target, mv_of[other[side]] or _PLAIN, sfld, rules)
             moves_first = True if fc == 1 else False if fc == 0 else None
+            if side == "you" and not rows["foe"]:      # the foe's moves unread: our order is unknown
+                moves_first = None
             # ours the worst over the foe's usable moves, the foe's the best over ours; the basis when none is known
             ends = sorted({first_chance(user, mv, side, target, m, sfld, rules) for m in can[other[side]]} or {fc})
             row["goes_first"] = round(ends[0] if side == "you" else ends[-1], 3)

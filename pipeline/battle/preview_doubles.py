@@ -44,7 +44,7 @@ class _Pinned:
 
 
 # a singles row's order against one target misleads with four battlers: doubles has its own `order`
-_SINGLES_ORDER = ("goes_first", "goes_first_range")
+_SINGLES_ORDER = ("goes_first", "goes_first_range", "goes_first_unknown")
 
 
 def _name(m) -> str:
