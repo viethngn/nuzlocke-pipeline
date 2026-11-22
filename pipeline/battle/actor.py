@@ -1045,9 +1045,12 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
 
     def _other_evolving(self, scr: Screen) -> bool:
         """The screen opens the evolution scene of a Pokémon other than the one the agent decided for. A name the party
-        does not confirm counts as another's (the player decides it), unless the decided one was unnamed too."""
-        return (self._evo is not None and "is evolving" in flat(scr.all_text)
-                and (self._evolving_name(scr) or "").casefold() != (self._evo["nick"] or "").strip().casefold())
+        does not confirm counts as another's (the player decides it), unless the decided one was unnamed too and its
+        scene has not ended yet; after its end any "is evolving" is another's."""
+        if self._evo is None or "is evolving" not in flat(scr.all_text):
+            return False
+        return self._evo.get("ended", False) or \
+            (self._evolving_name(scr) or "").casefold() != (self._evo["nick"] or "").strip().casefold()
 
     def in_evolution_scene(self) -> bool:
         """The evolution scene this actor stopped at is still on screen (read_state calls it "unknown"), so its
@@ -1114,6 +1117,9 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
     def _on_other(self, call: Call, scr: Screen) -> dict | None:
         """callback2 is neither the battle nor the overworld."""
         allow = call.evo_mode == "allow"
+        t = flat(scr.all_text)
+        if self._evo is not None and scr.cb2 == self._evo["cb2"] and ("evolved into" in t or "stopped evolving" in t):
+            self._evo["ended"] = True               # the decided scene is over: a later "is evolving" is not its own
         if self._other_evolving(scr):
             return self._evolution_stop(call, scr)  # a second evolution after one battle: its own decision
         if scr.mode == "evolution" or "is evolving" in flat(scr.all_text):
