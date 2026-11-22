@@ -856,7 +856,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             row["_recoil"] = recoil     # for the order loop, should the hit be doubled
         ability_rows(row, specs[side], cm["overrides"]["type"] if cm else None, side == "foe")
         hit = hit_chance(mons[side], mons[other[side]], mv, f, rules)
-        act = act_chance(mons[side], rules, mv)
+        act = act_chance(mons[side], rules, mv, cond, side)
         row["hit"] = round(hit, 3)
         if "minPct" in row:
             row["expected_pct"] = round(mean_pct(row) * hit * act["p"], 1)
@@ -1009,7 +1009,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                         if why:
                             row[why] = more[why]
             if "minPct" in row:
-                act = act_chance(user, rules, mv)
+                act = act_chance(user, rules, mv, cond, side)
                 row["expected_pct"] = round(mean_pct(row) * row["hit"] * act["p"], 1)
             floor_ko(row, mv, user, target)
             if side == "foe" and "could_be_up_to" in row and "survives_at_1" not in row:
@@ -1049,7 +1049,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     lock = {s: choice_lock(mons[s], cond, s) for s in SIDES}
     if prio["lines"]:
         order["priority"] = prio["lines"]
-    act = {s: act_chance(mons[s], rules, mv_of[s]) for s in ("you", "foe")}
+    act = {s: act_chance(mons[s], rules, mv_of[s], cond, s) for s in ("you", "foe")}
     for s in SIDES:
         act[s]["reasons"] += [reason for _, reason in prio["flinch"][s]]
         if s == "you" and prio["flinch"][s]:    # the foe's choice is unknown: the worst of its moves

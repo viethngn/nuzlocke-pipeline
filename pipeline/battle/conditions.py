@@ -99,6 +99,8 @@ class Conditions:
     first_move: dict = dfield(default_factory=lambda: {s: None for s in SIDES})
     # (move, landed uses in a row) per side, ("", 0) before any move; None = unknown (no tracker or missing text)
     streak: dict = dfield(default_factory=lambda: {s: None for s in SIDES})
+    # (turn, used a move: True / loafed: False) of the side's last tracked action since it came in; None = none
+    acted: dict = dfield(default_factory=lambda: {s: None for s in SIDES})
     weather: str | None = None
     terrain: str | None = None
     trick_room: bool | None = None
@@ -162,6 +164,7 @@ class ConditionsTracker:
         self.first_move: dict[str, str | None] = {s: None for s in SIDES}
         # None = unknown (a restart with no log to replay) until that side switches
         self.streak: dict[str, tuple[str, int] | None] = {s: ("", 0) for s in SIDES}
+        self.acted: dict[str, tuple[int, bool] | None] = {s: None for s in SIDES}
         self._mover: str | None = None         # the side whose "used" line was the line before, which a miss line ends
         self.names = {"you": None, "foe": None}
         self.max_hp = {"you": None, "foe": None}
@@ -210,6 +213,8 @@ class ConditionsTracker:
         self._feed_miss(t, self._mover or mover)      # a page may hold the "used" line and the miss
         self._feed_switches(t, changes)
         first = self._first_side(t)
+        if first and "is loafing around" in t:
+            self.acted[first] = (self.turn, False)
         for p in cph.ALL:
             if p.match not in t or not all(a in t for a in p.also) or any(n in t for n in p.not_):
                 continue
@@ -244,6 +249,7 @@ class ConditionsTracker:
         if who is None or not move:
             return
         self.last_move[who] = move
+        self.acted[who] = (self.turn, True)
         if self.streak[who] is not None:
             prev, n = self.streak[who]
             self.streak[who] = (move, n + 1 if prev == move else 1)
@@ -288,6 +294,7 @@ class ConditionsTracker:
         self.last_move[side] = None
         self.first_move[side] = None
         self.streak[side] = ("", 0)
+        self.acted[side] = None
         self._mover = None
 
     def _set_vol(self, side: str, name: str, e: Entry, changes: list[str]) -> bool:
@@ -432,7 +439,7 @@ class ConditionsTracker:
                        trick_room=fe["trick_room"])
         c.last_move, c.first_move = dict(self.last_move), dict(self.first_move)
         if not self.restore_note:      # a replay that misses text cannot count a chain
-            c.streak = dict(self.streak)
+            c.streak, c.acted = dict(self.streak), dict(self.acted)
         c.notes = sorted(self._disagree.values()) + ([self.restore_note] if self.restore_note else [])
         for s in SIDES:
             c.vol[s] = {n: Entry(**vars(e)) for n, e in self.vol[s].items()}

@@ -5,6 +5,7 @@ import pytest
 from pipeline.battle.mechanics import (GEN_RULES, acc_stage_mult, act_chance, effective_speed,
                                        hit_chance, rules_for, secondary_summary, stage_mult,
                                        status_move_check, turn_order)
+from pipeline.battle.conditions import ConditionsTracker
 from pipeline.rom.tables import Move
 
 R9 = rules_for({"gen": 9})
@@ -129,6 +130,43 @@ def test_act_chance_sleep_para_confusion_infatuation():
     assert act_chance(mon(recharge=True), R9)["p"] == 0
     assert act_chance(mon(flinched=True), R9)["p"] == 0
     assert act_chance(mon(infatuated=True, ability="Oblivious"), R9)["p"] == 1
+
+
+def _truant_cond(*turns):
+    """A tracked battle: each turn's foe lines (a list), then the menu comes back."""
+    t = ConditionsTracker()
+    t.set_names(you="Torchic", foe="Slaking")
+    for lines in turns:
+        for ln in lines:
+            t.feed(ln)
+        t.end_turn()
+    return t.export()
+
+
+def test_truant_phase_from_the_last_turn():
+    slaking = mon(ability="Truant")
+    moved = _truant_cond(["Foe SLAKING used Slack Off!"])
+    r = act_chance(slaking, R9, None, moved, "foe")
+    assert r["p"] == 0 and r["reasons"] == ["Truant: loafs this turn"]
+    # loafed last turn, by its line or by no move after one before: acts now, loafs next
+    for cond in (_truant_cond(["Foe SLAKING used Slack Off!"], ["Foe SLAKING is loafing around!"]),
+                 _truant_cond(["Foe SLAKING used Slack Off!"], [])):
+        r = act_chance(slaking, R9, None, cond, "foe")
+        assert r["p"] == 1 and r["reasons"] == ["Truant: acts this turn, loafs next"]
+    # a switch-in with no turn tracked: the foe is assumed to act, we are not
+    fresh = _truant_cond()
+    assert act_chance(slaking, R9, None, fresh, "foe")["p"] == 1
+    assert act_chance(slaking, R9, None, fresh, "you")["p"] == 0
+    assert act_chance(slaking, R9)["reasons"] == ["Truant: loafs every other turn (phase unknown)"]
+    assert act_chance(slaking, R9)["p"] == 1
+
+
+def test_preview_truant_foe_loafs_after_a_move():
+    from pipeline.battle.preview import battle_preview
+    from tests.test_preview import FakeCalc, T, bmon, state
+    s = state(bmon(1), bmon(2, ability="Truant"))
+    s.conditions = _truant_cond([f"Foe {T.species(2).name.upper()} used Tackle!"])
+    assert battle_preview(s, T, FakeCalc())["act"]["foe"]["p"] == 0
 
 
 TWAVE = mv("Thunder Wave", "Electric", "Status", 90, effect="EFFECT_PARALYZE")
