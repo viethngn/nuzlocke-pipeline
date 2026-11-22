@@ -858,3 +858,16 @@ def test_preview_has_exp_over_cap_in_a_trainer_battle(monkeypatch):
     a.exp_cap_note = lambda battlers: seen.append(battlers) or note
     out = a.preview()
     assert out["exp_over_cap"] == note and "catch_level_cap" not in out and seen == [[0x11111111]]
+
+
+@pytest.mark.parametrize("party, page, want", [
+    (["Bowline"], "Marin got ¥220 for winning! What? Bowline is evolving!", "Bowline"),
+    (["Breakwater"], "Breakwater grew to LV. 17! What? Breakwater is evolving!", "Breakwater"),
+    (["SEA", "SEAGULL"], "What? SEAGULL is evolving!", "SEAGULL"),
+    (["GULL"], "What? SEAGULL is evolving!", None),
+    (["MR. MIME"], "What?\nMR. MIME is evolving!", "MR. MIME"),
+    (["Bowline"], "Marin got ¥220 for winning!", None)])
+def test_evolving_name_is_a_party_nickname_not_the_page_before(party, page, want):
+    f, a = mk({"act": act("act")})
+    a._party = lambda: [NS(nickname=n) for n in party]
+    assert a._evolving_name(NS(all_text=page)) == want

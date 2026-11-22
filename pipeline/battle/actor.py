@@ -1003,13 +1003,17 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             if m:
                 mon_name = m.group(1).strip()
                 break
+        if mon_name is None and self._evo is None:   # a call that ended before the question; in a scene they are stale
+            mon_name = next((m.group(1).strip() for line in reversed(self._battle_lines)
+                             if (m := re.search(r"([^.!?…]+?) is trying to learn", line))), None)
         out: dict = {"packet": None, "move": move_name}
         try:
             mon = self._mon_named(mon_name)
             evo = self._evo
             if mon is None and mon_name is None and evo and evo["personality"] is not None and scr.cb2 == evo["cb2"]:
                 mon = self._mon_by_pers(evo["personality"])   # the scene's mon: "is trying to learn" is never logged
-            if mon is None and mon_name is None:      # outside battle there is no log: a single 4-move mon
+            # outside battle there is no log: a single 4-move mon, never after an evolution of unknown identity
+            if mon is None and mon_name is None and not (evo and evo["personality"] is None):
                 full = [m for m in self._party() if m and len([x for x in m.moves if x]) == 4]
                 mon = full[0] if len(full) == 1 else None
             mid = self.tables.move_id(move_name) if move_name else None
@@ -1024,11 +1028,13 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             out["packet_note"] = f"packet failed: {type(e).__name__}: {e}"
         return out
 
-    @staticmethod
-    def _evolving_name(scr: Screen) -> str | None:
-        """The name in "What? X is evolving!", or None when the screen does not show that line."""
-        m = re.search(r"(?:what\?\s*)?(.+?) is evolving", " ".join(scr.all_text.split()), re.I)
-        return m.group(1).strip() if m else None
+    def _evolving_name(self, scr: Screen) -> str | None:
+        """The party nickname X of "X is evolving" on screen (the longest when several match), or None. The party,
+        not the text, names it: the pages before the line are glued to it and a name may hold a "."."""
+        text = flat(scr.all_text)
+        names = [m.nickname.strip() for m in self._party() if m and m.nickname.strip()
+                 and re.search(rf"(?:^|\W){re.escape(flat(m.nickname))} is evolving", text)]
+        return max(names, key=len, default=None)
 
     def _other_evolving(self, scr: Screen) -> bool:
         """The screen opens the evolution scene of a Pokémon other than the one the agent decided for."""

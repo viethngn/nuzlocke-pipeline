@@ -1,4 +1,6 @@
 """learn_move and catch on the scripted fake battle."""
+from types import SimpleNamespace as NS
+
 import pytest
 
 import pipeline.battle.actor as actor_mod
@@ -689,3 +691,25 @@ def test_calibrate_cursor_refuses_two_candidates():
     e = Ewram(twin=True)
     addr, why = learn_mod.calibrate_cursor(e, e.tap)
     assert addr is None and "2 bytes" in why and e.m[Ewram.CUR] == 0
+
+
+def _learn_at(a, lines=(), text="Delete a move to make\nroom for Ember?"):
+    return a._learn_prompt(NS(lines=list(lines)), NS(text=text, cb2=CB2["evo"]))
+
+
+def test_learn_prompt_after_an_unnamed_evolution_guesses_no_4_move_mon(monkeypatch):
+    # the only 4-move member (HOTWINGS) may not be the learner: no packet beats the wrong Pokémon's
+    monkeypatch.setattr(actor_mod, "move_learn_packet", lambda *a_, **kw: {"packet": "L"})
+    f, a = mk({"act": act("act")}, party=PARTY4, known=KNOWN)
+    a._evo = {"cb2": CB2["evo"], "nick": None, "from": None, "to": None, "to_species": None, "personality": None}
+    r = _learn_at(a)
+    assert r["packet"] is None and r["packet_note"], r
+
+
+def test_learn_prompt_finds_the_learner_in_earlier_calls_of_the_battle(monkeypatch):
+    seen = []
+    monkeypatch.setattr(actor_mod, "move_learn_packet",
+                        lambda mon, mid, tb, **kw: seen.append(mon.nickname) or {"packet": "L"})
+    f, a = mk({"act": act("act")}, party=PARTY4, known=KNOWN)
+    a._battle_lines = ["SIDEKICK is trying to learn Ember."]
+    assert _learn_at(a)["packet"] == {"packet": "L"} and seen == ["SIDEKICK"]
