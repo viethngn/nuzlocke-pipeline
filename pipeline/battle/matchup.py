@@ -14,9 +14,10 @@ _WORST_FIRST = ("you", "tie", "foe")       # faster: the worst for us is the las
 # raise its hits and order, its Defense and Sp. Def lower ours); each lowers Attack or Sp. Atk, whose loss another
 # run covers
 _WORST_NATURES = ("Adamant", "Modest", "Jolly", "Impish", "Careful")
-# a foe row's keys kept in foe_best: the unmodelled-ability bound and `bound` survive as the preview shows them
+# a foe row's keys kept in foe_best: the unmodelled-ability bound, a growing move's top and `bound` survive as the
+# preview shows them
 _FOE_KEYS = ("move", "maxPct", "critMaxPct", "ko", "kills_on_rolls", "why", "could_be_up_to", "crit_could_be_up_to",
-             "ability_unmodelled", "survives_at_1", "may_survive_at_1")
+             "grows_to", "power_assumed", "fallback", "ability_unmodelled", "survives_at_1", "may_survive_at_1")
 _SURVIVES = {"survives_at_1", "may_survive_at_1"}
 # shortcut: the standard abilities that set weather or terrain on entry, by name (the repo has no such map); a hack's
 # own entry ability is missed: add it here or to the profile when one shows up. Snow Warning sets hail or snow by
@@ -70,9 +71,14 @@ def _vs(previews: list[dict], name: str, unread: list[str], moves_known: bool) -
     foe_best: dict = {"move": None}
     if hits:
         # on a tie, a row no 1-HP survival holds (Mold Breaker past our Sturdy) is the worse for us
-        top = max(hits, key=lambda r: (upper_pct(r, "maxPct"), upper_pct(r, "critMaxPct"), not r.keys() & _SURVIVES))
+        # a growing move (Rollout) ranks by its top step, its first hit kept next to it
+        top = max(hits, key=lambda r: (max(upper_pct(r, "maxPct"), r.get("grows_to", 0)), upper_pct(r, "critMaxPct"),
+                                       not r.keys() & _SURVIVES))
         foe_best = {k: top[k] for k in _FOE_KEYS if k in top}
-        foe_best["goes_first"] = max(r["goes_first"] for r in hits if r["move"] == top["move"])
+        same = [r for r in hits if r["move"] == top["move"]]
+        foe_best["goes_first"] = max(r["goes_first"] for r in same)
+        if grown := [r["grows_to"] for r in same if "grows_to" in r]:
+            foe_best["grows_to"] = max(grown)
     bounds: dict[str, dict] = {}
     for r in known:
         if r.get("bound") and r["maxPct"] > bounds.get(r["move"], {"maxPct": -1})["maxPct"]:

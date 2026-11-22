@@ -1827,3 +1827,47 @@ def test_a_row_whose_calc_failed_gets_the_counter_bound_at_all_the_foe_has_left(
             return super().calc(a, d, m, field)
     r = _rock_smash_row("", foe_hp=50, calc=Boom())
     assert "error" in r and r["countered"] == {"move": "Counter", "maxPct": 111.2}      # 50 HP x2 of our 90
+
+
+# -- final fix B: the countered bound never rests on a row we lowered on purpose; rolls and compact rows ------------
+
+def _ember_countered(me_ability="Blaze", field=None):
+    from dataclasses import replace
+    me = replace(bmon(1, moves=(2,), hp=90, ability=me_ability), max_hp=90)
+    foe = replace(bmon(3, moves=(MIRROR_COAT,), hp=75, ability=""), max_hp=100)
+    return battle_preview(state(me, foe, field), T, _NoCritCalc())["mine"][0]
+
+
+def test_the_countered_bound_takes_all_the_foe_has_left_under_a_suppressed_weather():
+    # rain suppressed: our Ember shows the smaller (rain-halved) 40%, yet the foe may take 75 HP and return 150
+    r = _ember_countered(field=_sup("rain"))
+    assert r["weather_uncertain"] and r["maxPct"] == 40
+    assert r["countered"] == {"move": "Mirror Coat", "maxPct": 166.7}
+    assert _ember_countered()["countered"] == {"move": "Mirror Coat", "maxPct": 166.7}   # 80% capped at 75 HP: as before
+
+
+def test_the_countered_bound_takes_all_the_foe_has_left_when_our_ability_fact_is_unsure():
+    from dataclasses import replace
+
+    class Gendered(FakeTables):
+        def species(self, i): return replace(super().species(i), gender_ratio=127)
+    # our Ember 68-80 HP of the foe's 100 HP: the plain bound is 80 HP x2 of our 90; all 100 HP when our row may be low
+    foe = replace(bmon(3, moves=(MIRROR_COAT,), hp=100, ability=""), max_hp=100)
+    for ab, t, want in (("Keen Eye", T, 177.8), ("Stakeout", T, 222.3), ("Rivalry", Gendered(), 222.3),
+                        ("Rivalry", T, 177.8)):       # Stakeout off with the switch-in unread; Rivalry, gender unread
+        me = replace(bmon(1, moves=(2,), hp=90, ability=ab), max_hp=90)
+        r = battle_preview(state(me, foe), t, _NoCritCalc())["mine"][0]
+        assert r["countered"] == {"move": "Mirror Coat", "maxPct": want}, (ab, t)
+
+
+def test_no_rolls_key_on_our_row_into_an_unmodelled_foe_ability():
+    r = battle_preview(state(bmon(1), bmon(2, hp=30, ability="Water Power")), T, _Rolls())["mine"][0]
+    assert r["ko"] and "kills_on_rolls" not in r
+    assert battle_preview(state(bmon(1), bmon(2, hp=30, ability="")), T, _Rolls())["mine"][0]["kills_on_rolls"]
+
+
+def test_compact_row_keeps_an_unnamed_self_effect_and_the_rolls():
+    c = compact_switch_ins([{"slot": 1, "theirs": [
+        {"move": "Odd", "maxPct": 20, "kills_on_rolls": "3 of 16", "effects": ["100% self effect 123"]}]}])
+    assert c[0]["theirs"][0]["effects"] == ["100% self effect 123"]
+    assert c[0]["theirs"][0]["kills_on_rolls"] == "3 of 16"

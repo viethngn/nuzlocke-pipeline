@@ -48,17 +48,24 @@ def ability_specs(specs: dict, mons: dict, allies: dict, cond, tables) -> None:
         spec, ab, foe = specs[side], _n(mons[side].ability or ""), side == "foe"
         b, tb = _mem(cond, mons[side]), _mem(cond, mons[other])
         known = b is not None and b["since"] is not None
-        on = False
+        on = unsure = False
         if ab == "flashfire":      # a Fire move hit it since it came in
             fire = [sure for mv, sure in (b or {}).get("hit_by", []) if _move_type(tables, mv) == "Fire"]
             on = any(fire) or (foe and (bool(fire) or not known))
+            unsure = not any(fire) and (bool(fire) or not known)
         elif ab == "stakeout":     # x2 vs a target on its switch-in turn: before the turn never sure, so a foe's only
-            on = foe and (tb is None or tb["since"] is None or tb["since"] >= turn - 1)
+            unsure = tb is None or tb["since"] is None or tb["since"] >= turn - 1
+            on = foe and unsure
         elif ab == "slowstart":    # halves Attack for 5 turns from its switch-in: a foe's only when sure, ours unless
             fresh = known and turn - b["since"] < 5
             on = fresh if foe else (fresh or not known)
+            unsure = not known
+        elif ab == "supremeoverlord":
+            unsure = not known
         elif ab in ("plus", "minus"):
             on = _n(getattr(allies.get(side), "ability", "") or "") in ("plus", "minus")
+        if unsure and not foe:     # our hit may be lowered here: a number against us built from it must not trust it
+            spec["_lowered"] = ab
         if on:
             spec["abilityOn"] = True
         if ab == "supremeoverlord":  # its side's faints when it came in, at most 5
