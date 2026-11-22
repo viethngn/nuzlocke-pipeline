@@ -806,7 +806,7 @@ def test_profile_type_boost_replaces_the_flag():
     assert water["minPct"] == plain[0]["minPct"] * 1.5
     assert water["ability_applied"] == "Water Power"
     assert water["ko"] != plain[0]["ko"] and "not recomputed" in water["ko"]   # the calc's text was for unboosted
-    assert tackle["ko"] == plain[1]["ko"]
+    assert plain[1]["ko"].startswith(tackle["ko"] + "; ")      # unflagged: no "if its ability boosts it" tail
     assert tackle["maxPct"] == plain[1]["maxPct"]              # another type is not boosted
     for r in boosted:
         assert "ability_unmodelled" not in r and "could_be_up_to" not in r
@@ -1375,3 +1375,43 @@ def test_the_doubled_recoil_never_replaces_a_larger_one_kept_from_the_weather():
     st.field = _sup()
     r = battle_preview(st, T, RainRecoil())["mine"][0]
     assert "hidden_x2" in r and r["self_damage_pct"] == 20.0         # 8 HP of 40 kept; the x2 of 2 is only 4
+
+
+# -- final fix wave: the unmodelled-ability bound reaches the KO text and the warnings -------------------------------
+
+class _Surf(FakeCalc):
+    """Every hit 50-60%, a crit 72%."""
+    def calc(self, a, d, m, field=None):
+        return {"minPct": 50.0, "maxPct": 72.0 if m.get("isCrit") else 60.0, "koChance": {"text": "2HKO"}}
+
+
+def test_a_foe_bound_that_can_ko_our_active_pokemon_reaches_the_ko_text_and_the_warnings():
+    p = battle_preview(state(bmon(1, hp=32), bmon(2, moves=(10,), ability="Water Power")), T, _Surf())
+    r = p["theirs"][0]
+    assert (r["maxPct"], r["critMaxPct"], r["could_be_up_to"]) == (60.0, 72.0, 90.0)
+    assert r["ko"].startswith("2HKO; ") and "possible OHKO" in r["ko"] and "Water Power" in r["ko"]
+    assert any("Surf" in w and "Water Power" in w and "can KO" in w for w in p["warnings"])
+    plain = battle_preview(state(bmon(1, hp=32), bmon(2, moves=(10,), ability="Blaze")), T, _Surf())
+    assert plain["theirs"][0]["ko"] == "2HKO" and not any("can KO" in w for w in plain["warnings"])
+
+
+def test_a_foe_crit_bound_alone_is_warned():
+    p = battle_preview(state(bmon(1, hp=40), bmon(2, moves=(10,), ability="Water Power")), T, _Surf())
+    assert "OHKO only with a critical hit" in p["theirs"][0]["ko"]                  # 108% crit bound vs 40/40
+    assert any("critical hit" in w and "Water Power" in w for w in p["warnings"])
+
+
+def test_struggle_when_every_foe_move_is_at_zero_pp_even_a_disabled_one():
+    class WithStruggle(FakeTables):
+        def move_id(self, name): return STRUGGLE if name.lower() == "struggle" else None
+    st = state(bmon(1), _pp(bmon(3, moves=(6, 1), ability=""), 0, 0))
+    c = Conditions()
+    c.vol["foe"]["disable"] = Entry(move="Tackle")
+    st.conditions = c
+    p = battle_preview(st, WithStruggle(), FakeCalc())
+    assert "blocked" in p["theirs"][1] and p["foe_struggle"] is True and p["theirs"][-1]["move"] == "Struggle"
+
+
+def test_our_doubled_hit_on_a_hidden_foe_gets_a_recomputed_ko_text():
+    r = battle_preview(_hidden("foe", me_moves=(QUAKE,), spe=200), T, FakeCalc())["mine"][0]
+    assert "hidden_x2" in r and r["ko"] == "guaranteed OHKO"

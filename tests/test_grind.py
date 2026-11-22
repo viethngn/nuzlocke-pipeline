@@ -657,6 +657,8 @@ def test_one_shot_reads_the_preview_and_never_guesses_safe():
     assert one_shot({"error": "no battle"}, m) and one_shot({"theirs": [{"damage": "unknown"}]}, m)
     assert one_shot({"theirs": [{"move": "Ember", "error": "calc failed"}]}, m)                # unknown, not safe
     assert not one_shot({"theirs": [{"maxPct": 0, "critMaxPct": 0, "no_effect": "ability: Water Absorb"}]}, m)
+    assert one_shot({"theirs": [{"maxPct": 40.0, "critMaxPct": 45.0, "could_be_up_to": 60.0}]}, m)   # the bound counts
+    assert one_shot({"theirs": [{"maxPct": 30.0, "critMaxPct": 45.0, "crit_could_be_up_to": 67.5}]}, m)
 
 
 def test_grind_never_picks_a_move_that_does_nothing():
@@ -826,6 +828,26 @@ def test_an_exp_share_lead_a_foe_hit_can_ko_is_never_left_in():
     g2.enemy, g2.foe_hits = mon(900, level=4, species=2), 60.0
     out = g2._grind_battle(15, {"steps": 0})
     assert out[:2] == ("interrupted", "low_hp") and "move" not in g2.names() and g2.names()[-1] == "run"
+
+
+def test_a_danger_switch_judges_the_switch_in_by_the_bound_and_its_hp_after_entry_hazards():
+    # the bench member at 30/30 against a 50% hit keeps 50%: safe; a 75% bound or 7 HP of Stealth Rock leave < 30%
+    for extra, ok in (({}, True), ({"could_be_up_to": 75.0}, False), ({"entry": {"damage": 7}}, False)):
+        g = Sim([mon(1, level=14, hp=12, mx=30), mon(2, level=12)])
+        g.enemy, g.foe_hits, g.bench_hits = mon(900, level=4, species=2), 60.0, {2: 50.0}
+        real = g.battle_preview
+
+        def pv(real=real, extra=extra):
+            p = real()
+            for row in p["switch_ins"]:
+                if "entry" in extra:
+                    row["entry"] = extra["entry"]
+                else:
+                    row["theirs"][0].update(extra)
+            return p
+        g.battle_preview = pv
+        g._grind_battle(15, {"steps": 0})
+        assert (("battle_turn", {"switch": 1}) in g.calls) is ok, extra
 
 
 def test_a_switch_in_left_low_by_a_hit_is_checked_again_next_turn():
