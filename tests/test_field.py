@@ -411,6 +411,15 @@ def test_heal_ranks_a_double_trainer_like_any_and_a_two_trainer_tile_last():
     assert sim.heal_at_center(fight_trainers=True)["reason"] == "healed" and sim.travels == [[0, 6]]
 
 
+def test_heal_two_trainer_stop_resumes():
+    """D-179: the travel's two-trainer stop is passed on with a resume (fight_trainers=True crosses it)."""
+    sim = two_center_sim([{"map": "0.5", "steps": 12, "trainers_on_path": [RICK], "two_trainers": True}])
+    sim.travel_to = lambda t, fight_trainers=False, confirm=True: {"status": "interrupted", "reason": "trainer_ahead",
+                                                                   "double": True, "two_trainers": True}
+    r = sim.heal_at_center(fight_trainers=True)
+    assert r["two_trainers"] is True and r["double"] is True and "again" in r["resume"]
+
+
 def test_hurt_party_with_potions_is_told_to_use_them_here():
     sim = two_center_sim([{"map": "0.5", "steps": 12, "trainers_on_path": [RICK]}])
     sim._read_bag = lambda: {"Items": [{"id": 28, "name": "Potion", "qty": 4}, {"id": 99, "name": "Escape Rope", "qty": 1}],

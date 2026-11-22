@@ -301,14 +301,12 @@ class FieldMixin(StatusMixin):
             t = self.travel_to(target, fight_trainers=fight_trainers, confirm=confirm)
             steps += t.get("steps", 0)
             if t["status"] != "done":
-                if t.get("two_trainers"):
-                    return res(t["status"], t["reason"], self._state(), t.get("hint"), legs=t.get("legs"), double=True,
-                               two_trainers=True)
                 if t.get("repeated_stop"):      # a scripted stop: calling again would stop here again
                     return res(t["status"], t["reason"], self._state(), t.get("hint"), legs=t.get("legs"),
                                repeated_stop=True)
                 return res(t["status"], t["reason"], self._state(), t.get("hint"), legs=t.get("legs"),
-                           resume="call heal_at_center again to continue", **({"double": True} if t.get("double") else {}))
+                           resume="call heal_at_center again to continue",
+                           **{k: True for k in ("double", "two_trainers") if t.get(k)})
             s = self._state()
             key = f"{s.map_group}.{s.map_num}"
             if key not in centers:

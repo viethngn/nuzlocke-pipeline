@@ -189,6 +189,15 @@ def test_a_blocked_leg_passes_what_is_in_the_way_and_no_resume():
     assert r["blocked"] == [[2, 0, "right"]] and r["moved"] == {"from": [0, 0], "steps": 2}
 
 
+def test_a_two_trainer_leg_resumes_with_fight_trainers():
+    """D-179: fight_trainers=True crosses the tile, so the stop says how to resume."""
+    sim = Sim()
+    sim.on_walk = lambda sim, x, y: {"status": "interrupted", "reason": "trainer_ahead", "steps": 2, "hint": "A and B",
+                                     "double": True, "two_trainers": True}
+    r = sim.travel_to([0, 1])
+    assert r["double"] is True and r["two_trainers"] is True and "fight_trainers=True" in r["resume"]
+
+
 def test_cross_tries_the_next_tile_only_when_nothing_was_pressed():
     def run(reason):
         sim = Sim()

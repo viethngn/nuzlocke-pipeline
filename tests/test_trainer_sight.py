@@ -143,17 +143,20 @@ def test_double_trainer_fought_when_supported():
     assert r["status"] == "done" and (sim.s.x, sim.s.y) == (7, 2)
 
 
-def test_two_trainer_tile_still_wall():
-    """Spec issue 10: a tile two unbeaten trainers see at once starts a battle against both; not checked live."""
+def test_a_two_trainer_tile_stops_without_fight_and_is_crossed_with_it():
+    """D-179: a tile two unbeaten trainers see at once starts one battle against both; the stop names both."""
     cells = {(x, y): (1, 0) for x in range(W) for y in range(H) if y != 2 and (x, y) not in ((4, 1), (4, 3))}
     world = make_world(cells=cells)
     world.map.objects = [trainer(4, 1), ObjectEvent(local_id=2, graphics_id=0, x=4, y=3, elevation=0, script=SCRIPT,
                                                     flag_id=0, movement_type=7, trainer_type=1, trainer_range=3)]
     sim = Sim(world, pos=(0, 2))
     sim.s.objects = [Obj(1, 4, 1, 0, 0, False), Obj(2, 4, 3, 0, 0, False)]
-    r = make(sim).walk_to(7, 2, fight_trainers=True)
+    r = make(sim).walk_to(7, 2)
     assert r["status"] == "interrupted" and r["reason"] == "trainer_ahead" and (sim.s.x, sim.s.y) == (3, 2)
-    assert r["double"] is True and r["two_trainers"] is True and "ask_user" in r["hint"]
+    assert r["double"] is True and r["two_trainers"] is True and len(r["trainers"]["on_path"]) == 2
+    assert "fight_trainers=True to start one double battle against both" in r["hint"]
+    r = make(sim).walk_to(7, 2, fight_trainers=True)
+    assert r["status"] == "done" and (sim.s.x, sim.s.y) == (7, 2)
 
 
 def test_one_living_pokemon_double_hint():
@@ -182,11 +185,12 @@ def test_a_single_trainer_is_fought_through_as_before():
     assert r["status"] == "done" and (sim.s.x, sim.s.y) == (7, 2) and "double" not in r
 
 
-def test_a_tile_two_trainers_see_is_a_wall():
+def test_a_tile_two_trainers_see_is_a_wall_only_without_fight():
     from pipeline.exec.navigator import double_walls
     a, b = {"tiles": {(1, 1), (2, 2)}}, {"tiles": {(2, 2), (3, 3)}}
-    assert double_walls([a, b]) == {(2, 2)}
-    assert double_walls([a, {**b, "double": True}]) == {(2, 2)}     # a doubleBattle trainer alone: no wall (D-156)
+    assert double_walls([a, b], False) == {(2, 2)}
+    assert double_walls([a, {**b, "double": True}], False) == {(2, 2)}     # a doubleBattle trainer alone: no wall (D-156)
+    assert double_walls([a, b], True) == set()      # D-179: fight_trainers crosses it
 
 
 def test_twins_gina_and_mia_on_route_104_are_double():

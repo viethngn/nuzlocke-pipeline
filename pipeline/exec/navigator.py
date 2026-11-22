@@ -24,9 +24,6 @@ SIGHT_COST = 1000.0
 WALL_COST = 1e6                 # a tile that starts a double battle: crossed only when nothing else is left
 # A doubleBattle trainer's sight is a wall while False. True since D-156 (a trainer double battle won live).
 DOUBLE_BATTLES_SUPPORTED = True
-# A tile two unbeaten trainers see at once starts one battle against both: a wall while False (spec issue 10:
-# not yet played on a test run).
-TWO_TRAINER_BATTLES_SUPPORTED = False
 TRAINER_FLAGS_START = 0x500     # 1.9.3 TRAINER_FLAGS_START; Seaglass flag_signature.json: 0x500 + trainer id
 # Facings a movement type can take (1.9.3 event_object_movement: FACE_*, the FACE_X_AND_Y turners, which only ever
 # turn their listed ways, even towards the player, and WALK/JOG/RUN_IN_PLACE_*); any other turns all ways, walks or is unknown.
@@ -57,15 +54,15 @@ def sight_tiles(world: World, x: int, y: int, trainer_type: int, movement_type: 
     return out
 
 
-def double_walls(watchers: list[dict]) -> set:
-    """Tiles where stepping starts a double battle the tools do not play: seen by a doubleBattle trainer (unless
-    DOUBLE_BATTLES_SUPPORTED), or by two unbeaten trainers at once, both walking up (unless
-    TWO_TRAINER_BATTLES_SUPPORTED)."""
+def double_walls(watchers: list[dict], fight: bool) -> set:
+    """Tiles where stepping starts a double battle the walk must not enter: seen by a doubleBattle trainer (unless
+    DOUBLE_BATTLES_SUPPORTED), or, without `fight` (fight_trainers), by two unbeaten trainers at once, both walking
+    up (one battle against both, D-179)."""
     out, seen = set(), set()
     for w in watchers:
         if w.get("double") and not DOUBLE_BATTLES_SUPPORTED:
             out |= w["tiles"]
-        if not TWO_TRAINER_BATTLES_SUPPORTED:
+        if not fight:
             out |= seen & w["tiles"]
         seen |= w["tiles"]
     return out
