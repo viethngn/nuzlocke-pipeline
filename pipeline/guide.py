@@ -31,7 +31,7 @@ GROUPS: dict[str, dict[str, str]] = {
         "fish": "cast a rod once at the water next to you (not live-verified yet)",
         "heal_at_center": "go to a Pokemon Center and heal the whole team (then saves the game)",
         "save_game": "save the game in-game (start menu SAVE) into this run's own save file",
-        "party_order": "swap two party slots (set your lead before a boss)",
+        "party_order": "swap two party slots (the lead is slot 0)",
         "give_item": "give a bag item to a party Pokemon to hold",
         "take_item": "take a Pokemon's held item back into the bag",
         "use_item": "field only: use a bag item on a party Pokemon: medicine, Rare Candy, stones, PP items, TMs",
@@ -44,7 +44,7 @@ GROUPS: dict[str, dict[str, str]] = {
         "bury": "put a dead party Pokemon in the graveyard box",
         "bench": "box a Pokemon that is over the level cap",
         "unbench": "take a benched Pokemon back once it is under the cap",
-        "grind": "wild battles on a used area with your lead and one move, up to a level under the cap",
+        "grind": "wild battles on a used area with your lead and one move, up to the cap or a lower level",
         "buy": "buy an item at a Pokemon Mart (travels to one that sells it)",
         "sell": "sell a bag item to a Mart clerk",
         "nickname": "type a name on the game's keyboard (after answering yes to \"give a nickname?\")",
@@ -69,24 +69,24 @@ HABITS: list[str] = [
     "Start or resume a stretch with `recap`, then `get_state` and `look`: trust the screen, not a note.",
     "Before you stop, leave notes with narrate(kind=\"note\", topic=...) (`narrate`); `recap` reads them back. A lesson true for every run of this ROM gets rom=True: `area_info` and `boss_info` read it back as notes (\"(test run)\" when a test run wrote it).",
     "When stuck (a puzzle, a rules doubt, a wall no tool gets past), call `ask_user` (a battle ruling as kind=\"rules\"), stop pressing buttons and ask in chat. Every answer, from the user or the controller, MUST be recorded with `user_answer`: an answer left in chat stays open in `recap` for the next player.",
-    "Before a boss, boss_info(name, vs_party=True) (`boss_info`): matchup is each boss Pokémon's best hit on each living member and back (worst case over its unknown nature and abilities; singles numbers), exp what its team could give each member; its items are the healing items it may use (in battle, `battle_preview` trainer_items: what is left). In a double battle every Pokémon of yours sent out gains exp (exp_over_cap).",
-    "Look before deciding: `team` and `bag`, `area_info` before an encounter, `species_info` before a catch or evolution, `item_info` for an unknown item.",
+    "Before a boss, boss_info(name, vs_party=True) (`boss_info`): matchup is each boss Pokémon's best hit on each living member and back (worst case over its unknown nature and abilities; singles numbers), exp what its team could give each member; its items are the bag items it may use (in battle, `battle_preview` trainer_items: what is left). In a double battle every Pokémon of yours sent out gains exp (exp_over_cap).",
+    "Look first: `team` and `bag`, `area_info` before an encounter, `species_info` before a catch or evolution, `item_info` for an unknown item.",
     "Call `battle_preview` before each turn: goes_first is the worst case for you over the other side's usable moves; unknown damage is never safe; could_be_up_to is a bound; in a wild battle run is the chance to flee or what blocks it. Turn results carry compact switch-in rows; `battle_preview` has the full ones.",
     "Before a switch read switch_ins in `battle_preview`: hp after entry hazards and the foe's moves against each bench Pokémon; a warning means it faints on entry, one hit can KO it or a damage is unknown.",
     "In battle an item is a `battle_turn` order and spends the turn (`use_item` is field only).",
     "Use `travel_to` across maps, `walk_to` inside one. `step` moves exactly one tile per count. With `press_buttons`, the first tap in a new direction only turns.",
-    "Running (`set_running`) is your choice: as far as known it changes no encounter or trainer sight, and walks stay exact.",
+    "Running (`set_running`): as far as known it changes no encounter or trainer sight; walks stay exact.",
     "Walks go around unbeaten trainers' sight. A trainer_ahead stop: check `team`, then another way or fight_trainers=True; double: true is a double battle (battle_turn orders). A two_trainers stop: one double battle against both, crossed with fight_trainers=True only when no other way exists.",
     "A long detour stops (detour: true, detour_steps): take the short way (fight_trainers=True) or the long one (detour_limit=None) on `walk_to`, `travel_to` or `heal_at_center`.",
     "`find_encounter` without purpose takes an unused area's encounter; purpose=\"grind\" and `grind` battle only on used areas.",
-    "`grind` fights with your lead and the move you name, never past the cap, and hands the battle back on any danger, at the cap, on a shiny or on no PP: then you switch, run or fight with `battle_turn`.",
+    "`grind` fights with your lead and the move you name, never past the cap, and hands the battle back on any danger, on a KO past the cap, on a shiny or on no PP: then you switch, run or fight with `battle_turn`.",
     "`heal_at_center` heals and saves the game (town= picks the Center); its hint lists each status, what the ability does with it and the cure. `save_game` saves at other moments: a safety copy, not an undo (no tool loads it).",
     "Name Pokémon by nickname in every slot argument (`battle_turn`, `use_item`, `party_order`, `pc_deposit`...); every index counts from 0, as `team` and `pc` show; resolved names who a slot went to.",
     "`buy` goes to a Mart whose clerk sells the item (town= picks one); the clerk's list is the truth. `find_item` says where an item is.",
     "Pass `reason` on act tools for real decisions; `narrate` story moments: plans, reactions, deaths, wins.",
     "A watchdog block means many calls changed nothing (its recent list says which): change approach. Never use `press_buttons` when a goal tool exists.",
     "The start of a new game (title screen and main menu, intro speech, wall clock, starter bag) has no goal tool: there, and only there, use `press_buttons` one press at a time with `look` before and after (help(\"new_game\")).",
-    "rule_check_failed or cap_unknown: the rules could not be read and nothing was pressed; check `get_state` or `team`, retry or `ask_user`. heal_at_center, find_encounter, fish and grind go ahead and say checks_not_run in rules.warnings (a dead Pokémon the nurse would revive: `bury` it).",
+    "rule_check_failed or cap_unknown: rules unread, nothing pressed; check `get_state` or `team`, retry or `ask_user`. heal_at_center, find_encounter, fish and grind go ahead and say checks_not_run in rules.warnings (a dead Pokémon the nurse would revive: `bury` it).",
     "double_battle_unsupported (a wild double battle or one beside a partner): nothing was pressed; never `press_buttons` there; call `ask_user`.",
     "Before a battle beside a partner pick who fights with `choose_party`; on a real run it refuses (not_live_checked): `ask_user`.",
     "In a double battle call `battle_preview` first; one `battle_turn` carries an order for each of your Pokémon that can act; a refused order presses nothing; give a target only on needs_target (help(\"doubles\")).",
@@ -147,7 +147,7 @@ TOPICS: dict[str, dict] = {
                 "boss_info": "Team rows: species, `species_id` (several forms share one species name), level, moves, "
                              "item, `ability` or `ability_one_of` (the slot 0 or 1 abilities a Pokemon with no set "
                              "ability may have; `may_include_hidden: true` when the ROM data cannot tell the hidden "
-                             "slot apart) and `ivs`. `items`: the trainer's bag (the healing items it may use; "
+                             "slot apart) and `ivs`. `items`: the trainer's bag (the items it may use; "
                              "\"unknown\" without its trainer data). `at`: a list of {map, map_name, x, y} where the "
                              "boss stands (empty, with `at_unknown: true`, when the data has none). Also `maps`, "
                              "`segment`, `cap`, `kind`, `class`. `notes`: the ROM wiki lines of the boss's areas that"
@@ -1015,7 +1015,7 @@ def rules_briefing(data: dict | None = None, label: str | None = None) -> list[s
     if r.nicknames_required or r.nicknames_unique:
         theme = (d.get("nicknames") or {}).get("theme")
         out.append("- " + " ".join(filter(None, [
-            "Every catch and gift gets a nickname: answer yes at the prompt (`answer_prompt`), then `nickname`."
+            "Every catch and gift gets a nickname: answer yes (`answer_prompt`, or `choose` out of battle), then `nickname`."
             if r.nicknames_required else None,
             "No two Pokemon in the run share a name (the fallen included)." if r.nicknames_unique else None,
             f"Naming theme: {str(theme).strip()}" if theme else "No naming theme: pick a name that suits the Pokemon."])))
@@ -1049,7 +1049,7 @@ def rules_briefing(data: dict | None = None, label: str | None = None) -> list[s
                "stake (a town or a used area; `team` shows about how many steps are left). Until it hatches it takes a "
                "party slot and never fights (it is never the lead). When it hatches (\"Oh?\") the walk stops with "
                "egg_hatching: call `advance_dialog` (it waits through the hatch scene to the nickname question), then "
-               "`answer_prompt(\"yes\")` and `nickname`, like any gift.")
+               "`answer_prompt(\"yes\")` and `nickname`.")
     out.append("- The tools refuse what breaks a rule (rule_blocked, not_counted, encounter_at_risk, cap_unknown): a refusal "
                "is the rule working, not a bug; never work around it with `press_buttons`. The rest is your judgement: "
                "when to take an encounter, how to weaken, when to heal; `ask_user` on a rules doubt.")
@@ -1076,11 +1076,13 @@ def help_info(topic: str | None = None, rom_notes: dict | None = None) -> dict:
     if topic is None:
         return {"groups": GROUPS, "habits": HABITS, "topics": sorted(TOPICS)}
     t = TOPICS.get(topic)
+    home = next((n for n, x in TOPICS.items() if topic in x.get("details", {})), None)   # a tool's details' topic
     if t is None and topic in all_tools():      # a tool name: its details and the topic that holds them
-        home = next((n for n, x in TOPICS.items() if topic in x.get("details", {})), None)
         return {"tool": topic, "topic": home, "details": TOPICS[home]["details"][topic] if home else None}
     if t is None:
         return {"error": f"unknown topic {topic!r}", "topics": sorted(TOPICS)}
     notes = (rom_notes or {}).get(topic)
+    # a name that is a topic and a tool whose details sit in another topic (ask_user): those details too
+    tool = {"tool_details": TOPICS[home]["details"][topic], "tool_details_topic": home} if home not in (None, topic) else {}
     return {"topic": topic, **t, **({"briefing": rules_briefing()} if topic == "rules" else {}),
-            **({"rom_notes": notes} if notes else {})}
+            **({"rom_notes": notes} if notes else {}), **tool}

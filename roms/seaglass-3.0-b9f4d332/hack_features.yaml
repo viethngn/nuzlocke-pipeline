@@ -71,6 +71,8 @@ minigames:
   confirmed: false
 # Play notes the help tool returns as `rom_notes` with help(topic): seen on this ROM, not tool facts.
 guide_notes:
+  items:
+    - "TMs are used up when taught (tms_reusable: false)"
   new_game:   # one run of this ROM, not verified drivers
     - "title: Start, Start, A shows the menu; Down, A picks NEW GAME"
     - "intro: A through the speech; A on \"Model 1\"; then the naming keyboard (`nickname` worked)"
