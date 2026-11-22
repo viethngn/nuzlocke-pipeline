@@ -24,7 +24,7 @@ from pipeline.battle.mechanics import (_MOLD, FIRST_TURN_ONLY, MOVE_EFFECT_NAMES
                                        effective_speed, first_chance, flinch_chance, hit_chance, move_priority,
                                        norm_move, priority_blocked, rules_for, secondary_summary, status_move_check,
                                        turn_order)
-from pipeline.battle.power_rules import CALC_SELF_DOUBLES, chain_power, shown_power
+from pipeline.battle.power_rules import CALC_SELF_DOUBLES, POWER_RANGE, chain_power, shown_power
 from pipeline.battle.preview_conditions import (_mem, ability_specs, calc_field,  # noqa: F401
                                                 condition_notes, gendered, ko_text, row_adjust)
 from pipeline.battle.state import BOOST_KEYS, NATURES, BattleMon, _gender, decode_status
@@ -239,12 +239,11 @@ NOT_MODELLED = {
     "EFFECT_PSYWAVE": "random damage, 0.5x-1.5x the user's level",
     "EFFECT_SUPER_FANG": "halves the target's current HP",
     "EFFECT_ENDEAVOR": "cuts the target's HP down to the user's",
-    "EFFECT_PRESENT": "random: power 40/80/120, or heals the target",
-    "EFFECT_MAGNITUDE": "random power 10-150",
     "EFFECT_BEAT_UP": "one hit per able party member",
-    "EFFECT_SPIT_UP": "power 100 per Stockpile",
-    "EFFECT_TRUMP_CARD": "power 40-200, rising as its PP runs out",
 }
+# what a POWER_RANGE row's numbers leave out, added to its `why`
+_RANGE_WHY = {"EFFECT_PRESENT": "or it heals the target instead (minPct 0)",
+              "EFFECT_SPIT_UP": "fails with no Stockpile; the Stockpile count is not tracked, so the top is shown"}
 _FRIENDSHIP_POWER = {"EFFECT_RETURN": lambda f: f, "EFFECT_FRUSTRATION": lambda f: 255 - f}
 
 
@@ -372,8 +371,9 @@ def move_fields_verified(tables) -> bool:
 def to_calc_move(move: dict, known_moves=None, *, mon=None, foe: bool = False) -> dict:
     """MoveSpec: calc name plus ROM overrides (base power when the ROM has one, type, category).
     Unknown to calc -> Tackle with the overrides and fallback true. `mon` is the user (friendship, IVs);
-    `foe` makes an unreadable friendship count at max power. May carry `note` (for the row) and
-    `unknown: True` (do not calc: the damage is not modelled); the caller pops both."""
+    `foe` makes an unreadable friendship count at max power. May carry `note` (for the row),
+    `unknown: True` (do not calc: the damage is not modelled) and `power_range` (POWER_RANGE: sent at the
+    top power, the caller adds the low end); the caller pops them."""
     cname = calc_name("moves", move["name"], known_moves)
     ov = {"type": move["type"], "category": move["category"]}
     spec = {"name": cname or "Tackle", "overrides": ov}
@@ -387,6 +387,9 @@ def to_calc_move(move: dict, known_moves=None, *, mon=None, foe: bool = False) -
             spec["note"] = "friendship unknown: shown at max power 102"
         else:
             spec.update(unknown=True, note="friendship unreadable: power unknown")
+    elif eff in POWER_RANGE:
+        ov["basePower"] = POWER_RANGE[eff][1]
+        spec["power_range"] = POWER_RANGE[eff]
     elif power == 1 and cname not in CALC_COMPUTES:      # the ROM's placeholder, never a real power
         spec.update(unknown=True, note=f"damage not calculated: {NOT_MODELLED.get(eff, 'power set in battle')}")
     elif power and power != 1:
@@ -675,6 +678,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                 to_calc_move(mv, mon=mons[side], foe=side == "foe")
             if cm and "note" in cm:
                 row["note"] = cm.pop("note")
+            rng = cm.pop("power_range", None) if cm else None
             streak, curled = cond.streak.get(side), cond.has(side, "defense_curl")
             rule = shown_power(mv, side, streak, curled=curled) if cm and "basePower" in cm["overrides"] else None
             grows = {}         # {row key: power} to fill with one more calc each: how far a chain grows
@@ -702,6 +706,15 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                 try:
                     res = calc.calc(sp[side], sp[other[side]], cm, cfield)
                     row.update(minPct=res["minPct"], maxPct=res["maxPct"], ko=ko_text(res.get("koChance")))
+                    if rng:      # the true range on either side: min at the low power, max and crit at the high
+                        eff = mv.get("effect_name")
+                        row["minPct"] = 0.0 if eff == "EFFECT_PRESENT" else calc.calc(
+                            sp[side], sp[other[side]], {**cm, "overrides": {**cm["overrides"], "basePower": rng[0]}},
+                            cfield)["minPct"]
+                        row["why"] = f"power rolls {rng[0]}-{rng[1]}" + (f"; {_RANGE_WHY[eff]}" if eff in _RANGE_WHY
+                                                                          else "")
+                        if row["ko"]:
+                            row["ko"] = f"at power {rng[1]}: {row['ko']}"
                     if res.get("hits"):
                         row["hit_count"] = res["hits"]
                     if res.get("noEffect"):
@@ -798,6 +811,9 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         "warnings": warnings(cond, labels, eot),
     }
     out["warnings"] += prio["warnings"]
+    # doubles names unknown foe damage per foe itself (switch_warning), so only singles adds it here
+    if game_type == "Singles" and (line := unknown_damage_line(rows["foe"], labels["you"])):
+        out["warnings"].append(line)
     if (me.volatile or {}).get("confusion_turns", 0) > 0:
         out["confusion_self_hit"] = confusion_self_hit(specs["you"], me, calc, rules)
     cnotes = condition_notes(cond)
@@ -902,8 +918,6 @@ def switch_warning(theirs: list[dict], name: str, hp: int, max_hp: int) -> str |
         return _kills(r, key, hp, max_hp)
     ko = next((r for r in theirs if kills(r, "maxPct")), None)
     crit = next((r["move"] for r in theirs if kills(r, "critMaxPct")), None)
-    unknown = [r["move"] for r in theirs if "blocked" not in r and not r.get("status")
-               and ("error" in r or "maxPct" not in r)]
     parts = []
     if ko:
         most = (f" (at most {ko['maxPct']}% of its max HP: {ko['why']})" if ko.get("bound") else
@@ -912,9 +926,19 @@ def switch_warning(theirs: list[dict], name: str, hp: int, max_hp: int) -> str |
         parts.append(f"the foe's {ko['move']} can KO {name} in one hit at {hp}/{max_hp} HP{most}")
     elif crit:
         parts.append(f"a critical hit from the foe's {crit} can KO {name} at {hp}/{max_hp} HP")
+    unknown = unknown_damage_line(theirs, name)
     if unknown:
-        parts.append(f"damage of the foe's {', '.join(unknown)} against {name} is unknown: not known to be safe")
+        parts.append(unknown)
     return "; ".join(parts) or None
+
+
+def unknown_damage_line(theirs: list[dict], name: str) -> str | None:
+    """The foe moves whose damage against `name` is unknown (a calc error, `damage: "unknown"`, no numbers), or None.
+    Blocked, status and no_effect rows are known."""
+    unknown = [r["move"] for r in theirs if "blocked" not in r and not r.get("status")
+               and ("error" in r or "maxPct" not in r)]
+    return f"damage of the foe's {', '.join(unknown)} against {name} is unknown: not known to be safe" if unknown \
+        else None
 
 
 # -- move-learn and evolution packets --------------------------------------------------------------

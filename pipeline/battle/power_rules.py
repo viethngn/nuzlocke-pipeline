@@ -85,3 +85,13 @@ def shown_power(mv: dict, side: str, streak: tuple[str, int] | None, *, curled: 
     if unknown and eff in CURL_DOUBLES and not curled:
         why += "; a Defense Curl the tracker did not see would double it again"
     return nxt, {"power_assumed": f"x{nxt // power}: {why}", "grows_to": top}
+
+
+# Power the game rolls or sets in battle within a known range (lowest, highest): the row runs the calc at both ends.
+# Present may heal the target instead; Spit Up fails with no Stockpile and the count is not tracked.
+POWER_RANGE: dict[str, tuple[int, int]] = {
+    "EFFECT_MAGNITUDE": (10, 150),
+    "EFFECT_PRESENT": (40, 120),
+    "EFFECT_TRUMP_CARD": (40, 200),
+    "EFFECT_SPIT_UP": (100, 300),
+}

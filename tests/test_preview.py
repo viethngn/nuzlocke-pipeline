@@ -499,13 +499,15 @@ def test_no_placeholder_power_reaches_calc():
         cm = to_calc_move(_mv(name, "Fighting", "Physical", 1, eff))
         assert "basePower" not in cm["overrides"] and "unknown" not in cm
     for name, eff in (("Counter", "EFFECT_COUNTER"), ("Super Fang", "EFFECT_SUPER_FANG"),
-                      ("Present", "EFFECT_PRESENT"), ("Zap Thing", "EFFECT_WHATEVER")):
+                      ("Beat Up", "EFFECT_BEAT_UP"), ("Zap Thing", "EFFECT_WHATEVER")):
         cm = to_calc_move(_mv(name, "Normal", "Physical", 1, eff))
         assert cm["unknown"] and cm["note"] and "basePower" not in cm["overrides"]
+    cm = to_calc_move(_mv("Present", "Normal", "Physical", 1, "EFFECT_PRESENT"))
+    assert cm["overrides"]["basePower"] == 120 and cm["power_range"] == (40, 120) and "unknown" not in cm
 
 
 def test_preview_row_for_unmodelled_move_says_unknown():
-    MOVES[13] = Move(13, "Present", NORMAL, PHYS, 1, 90, 15, effect_name="EFFECT_PRESENT")
+    MOVES[13] = Move(13, "Present", NORMAL, PHYS, 1, 90, 15, effect_name="EFFECT_BEAT_UP")
     calc = FakeCalc()
     try:
         p = battle_preview(state(bmon(1, moves=(13, 1)), bmon(3, moves=(1,), ability="")), T, calc)
@@ -546,6 +548,50 @@ def test_bide_row_is_a_bound_from_the_foes_hp_and_warns_only_when_it_can_ko():
     r = _theirs("EFFECT_BIDE", me, dict(hp=15, level=6, bide_turns=1))
     assert r["maxPct"] == 195.0
     assert one_shot({"theirs": [{"move": "Present", "damage": "unknown"}]}, NS(hp=40, max_hp=40))
+
+
+def _ranged(effect, mine=(1,), theirs=(1,), cat=PHYS, foe_ability=""):
+    """A preview where move 99 (power 1, `effect`) is in `mine` / `theirs` (move ids for bmon)."""
+    MOVES[99] = Move(99, "Odd Move", NORMAL, cat, 1, 100, 10, effect_name=effect)
+    calc = FakeCalc()
+    try:
+        p = battle_preview(state(bmon(1, moves=mine), bmon(3, moves=theirs, ability=foe_ability)), T, calc)
+    finally:
+        del MOVES[99]
+    return p, calc
+
+
+def test_foe_magnitude_runs_the_calc_at_both_ends_of_its_power():
+    p, calc = _ranged("EFFECT_MAGNITUDE", theirs=(99,))
+    powers = [m["overrides"]["basePower"] for a, d, m, f in calc.calls if a["species"] == "Mew"]
+    assert 10 in powers and 150 in powers
+    r = p["theirs"][0]
+    assert "damage" not in r and "note" not in r
+    assert (r["minPct"], r["maxPct"], r["critMaxPct"]) == (17.0, 300.0, 450.0)   # min at 10, max at 150
+    assert r["why"] == "power rolls 10-150" and r["ko"].startswith("at power 150")
+    assert not [w for w in p["warnings"] if "unknown" in w]
+
+
+def test_our_ranged_rows_show_the_true_range_present_may_heal_spit_up_count_unread():
+    p, _ = _ranged("EFFECT_PRESENT", mine=(99,))
+    r = p["mine"][0]
+    assert (r["minPct"], r["maxPct"]) == (0.0, 240.0) and "heals" in r["why"] and r["why"].startswith("power rolls")
+    p, _ = _ranged("EFFECT_SPIT_UP", theirs=(99,), cat=SPEC)
+    r = p["theirs"][0]
+    assert (r["minPct"], r["maxPct"]) == (170.0, 600.0) and "Stockpile" in r["why"] and "not tracked" in r["why"]
+    p, _ = _ranged("EFFECT_TRUMP_CARD", mine=(99,))
+    assert (p["mine"][0]["minPct"], p["mine"][0]["maxPct"]) == (68.0, 400.0)
+
+
+def test_ranged_foe_row_is_lifted_by_an_unmodelled_ability():
+    p, _ = _ranged("EFFECT_MAGNITUDE", theirs=(99,), foe_ability="Water Power")
+    assert p["theirs"][0]["could_be_up_to"] == 450.0
+
+
+def test_unknown_foe_damage_against_the_active_pokemon_is_warned():
+    p, _ = _ranged("EFFECT_BEAT_UP", theirs=(99, 1))
+    assert p["theirs"][0]["damage"] == "unknown"
+    assert "damage of the foe's Odd Move against your Torchic is unknown: not known to be safe" in p["warnings"]
 
 
 def test_counter_mirror_coat_metal_burst_bound_by_the_users_hp():

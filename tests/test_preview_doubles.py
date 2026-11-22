@@ -349,3 +349,16 @@ def test_our_rows_carry_self_damage_against_a_contact_punishing_foe():
     assert vs["foe_left"]["self_damage_pct"] == 12.5 and "Rough Skin" in vs["foe_left"]["self_damage_why"]
     assert "self_damage_pct" not in vs["foe_right"]
     assert all("self_damage_pct" not in v for r in out["theirs"].values() for m in r for v in m["vs"].values())
+
+
+def test_ranged_and_unknown_foe_moves_in_doubles():
+    MOVES.setdefault(111, Move(111, "Magnitude", GROUND, PHYS, 1, 100, 30, effect_name="EFFECT_MAGNITUDE",
+                               target=T["foes_and_ally"]))
+    MOVES.setdefault(112, Move(112, "Beat Up", NORMAL, PHYS, 1, 100, 10, effect_name="EFFECT_BEAT_UP",
+                               target=T["selected"]))
+    out = preview(field_state(foe_left=mon("FoeA", (111,)), foe_right=mon("FoeB", (112,))))
+    r = out["theirs"]["foe_left"][0]["vs"]["left"]
+    assert r["minPct"] < r["maxPct"] and r["why"] == "power rolls 10-150" and "damage" not in r
+    unknown = [w for w in out["warnings"] if "Beat Up" in w and "unknown" in w and "together" not in w]
+    assert unknown == ["foe_right: damage of the foe's Beat Up against your Gale is unknown: not known to be safe",
+                       "foe_right: damage of the foe's Beat Up against your Knot is unknown: not known to be safe"]
