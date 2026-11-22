@@ -11,7 +11,8 @@ from tests.test_preview import SPECIES, FakeCalc, FakeTables, fld
 NORMAL, GROUND, ROCK = 1, 5, 6
 PHYS, STAT = 0, 2
 MOVES = {
-    1: Move(1, "Tackle", NORMAL, PHYS, 40, 100, 35, effect_name="EFFECT_HIT", target=T["selected"]),
+    1: Move(1, "Tackle", NORMAL, PHYS, 40, 100, 35, effect_name="EFFECT_HIT", target=T["selected"],
+            flags={"contact"}),
     2: Move(2, "Earthquake", GROUND, PHYS, 100, 100, 10, effect_name="EFFECT_HIT", target=T["foes_and_ally"]),
     3: Move(3, "Rock Slide", ROCK, PHYS, 75, 90, 10, effect_name="EFFECT_HIT", target=T["both"]),
     4: Move(4, "Swords Dance", NORMAL, STAT, 0, 0, 20, effect_name="EFFECT_ATTACK_UP_2", target=T["user"]),
@@ -340,3 +341,11 @@ def test_growing_moves_carry_their_keys_in_doubles():
     assert _row(out, "left", "Rollout")["vs"]["foe_left"]["grows_to"] > 0
     foe = out["theirs"]["foe_left"][0]["vs"]["left"]
     assert foe["power_assumed"].startswith("x16") and foe["grows_to"] > 0   # no per-battler text: unknown streak
+
+
+def test_our_rows_carry_self_damage_against_a_contact_punishing_foe():
+    out = preview(field_state(foe_left=replace(mon("FoeA"), ability="Rough Skin")))
+    vs = _row(out, "left", "Tackle")["vs"]
+    assert vs["foe_left"]["self_damage_pct"] == 12.5 and "Rough Skin" in vs["foe_left"]["self_damage_why"]
+    assert "self_damage_pct" not in vs["foe_right"]
+    assert all("self_damage_pct" not in v for r in out["theirs"].values() for m in r for v in m["vs"].values())

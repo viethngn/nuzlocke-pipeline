@@ -68,6 +68,29 @@ function hitRange(spec, attacker) {
   return [lo, hi];
 }
 
+// [min, max] HP the attacker loses to its own hit (expansion 1.9.3): recoil of the damage dealt (Rock Head: none),
+// Mind Blown / Steel Beam half its max HP, Struggle a quarter, Life Orb a tenth; Magic Guard: none. result.recoil()
+// gives only a %, rounded down, so the HP comes from the same move data here.
+// shortcut: Sheer Force with Life Orb on a move with a secondary costs nothing; this still counts the tenth
+function recoilHP(attacker, defender, move, min, max) {
+  if (attacker.hasAbility('Magic Guard') || max === 0) return [0, 0];
+  const hp = attacker.maxHP();
+  let lo = 0, hi = 0;
+  if (move.recoil && !attacker.hasAbility('Rock Head')) {
+    const [n, d] = move.recoil, cur = defender.curHP();
+    [lo, hi] = [min, max].map((x) => Math.max(1, Math.floor((Math.min(x, cur) * n) / d)));
+  } else if (move.mindBlownRecoil) {
+    lo = hi = Math.ceil(hp / 2);
+  } else if (move.struggleRecoil) {
+    lo = hi = Math.max(1, Math.floor(hp / 4));
+  }
+  if (attacker.hasItem('Life Orb')) {
+    lo += Math.max(1, Math.floor(hp / 10));
+    hi += Math.max(1, Math.floor(hp / 10));
+  }
+  return [lo, hi];
+}
+
 // Battle-state field names -> @smogon/calc names.
 const WEATHER = {
   rain: 'Rain', sun: 'Sun', sand: 'Sand', snow: 'Snow', hail: 'Hail',
@@ -172,6 +195,7 @@ function handle(line) {
     // desc() and kochance() throw on zero damage: a move that does nothing is a normal 0% row with the reason
     const extra = hits ? { hits } : {};
     if (max === 0) return { id, ok: true, damage, min, max, minPct: 0, maxPct: 0, desc: '', koChance: null, ...extra,
+                            recoil: [0, 0],
                             noEffect: noEffectReason(attacker, defender, move, field) };
     let koChance = null;
     try {
@@ -191,6 +215,7 @@ function handle(line) {
       maxPct: Math.floor((max * 1000) / hp) / 10,
       desc: result.desc(),
       koChance,
+      recoil: recoilHP(attacker, defender, move, min, max),
       ...extra,
     };
   } catch (e) {

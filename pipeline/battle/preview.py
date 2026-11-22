@@ -156,6 +156,34 @@ def ability_rows(row: dict, spec: dict, move_type: str | None, foe: bool) -> Non
             row["grows_to"] = scale(row["grows_to"], UNMODELLED_ABILITY_BOUND)
 
 
+# what hurts the attacker when it makes contact (expansion 1.9.3, battle_util.c): the target's ability or held item
+# -> (name, 1/n of the attacker's max HP). Keyed by the read name: an unread one gives no chip and no claim of safety.
+CONTACT_CHIP = {"roughskin": ("Rough Skin", 8), "ironbarbs": ("Iron Barbs", 8), "rockyhelmet": ("Rocky Helmet", 6)}
+
+
+def self_damage(row: dict, recoil: list | None, mv: dict, user, target) -> None:
+    """Our damaging row: `self_damage_pct` (recoil plus contact chip, as % of OUR max HP rounded up) and
+    `self_damage_why`; a move that crashes on a miss gets `self_damage_on_miss_pct` (half our max HP)."""
+    def pct(hp: int) -> float:
+        return math.ceil(round(1000 * hp / user.max_hp, 6)) / 10
+    if _ab(user) == "magicguard":
+        return
+    hp, why = (recoil or [0, 0])[1], []
+    if hp:
+        why.append(f"recoil up to {hp} HP")
+    if ("contact" in (mv.get("flags") or ()) and row.get("maxPct", 0) > 0
+            and _ab(user) != "longreach" and _item(user) != "protectivepads"):
+        for key in (_ab(target), _item(target)):
+            if key in CONTACT_CHIP:
+                name, n = CONTACT_CHIP[key]
+                hp += max(1, user.max_hp // n)
+                why.append(f"{name}: 1/{n} of our max HP on contact")
+    if hp:
+        row.update(self_damage_pct=pct(hp), self_damage_why="; ".join(why))
+    if mv.get("effect_name") == "EFFECT_RECOIL_IF_MISS":
+        row["self_damage_on_miss_pct"] = pct(max(1, user.max_hp // 2))
+
+
 def to_calc_pokemon(mon, tables, *, ivs=None, evs=None, nature=None, known_species=None,
                     known_abilities=None, known_items=None) -> dict:
     """PokemonSpec for calc.mjs from a BattleMon. Overrides carry the ROM base stats and the
@@ -678,6 +706,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                         row["hit_count"] = res["hits"]
                     if res.get("noEffect"):
                         row["no_effect"] = res["noEffect"]
+                    if side == "you":
+                        self_damage(row, res.get("recoil"), mv, mons[side], mons[other[side]])
                     crit = calc.calc(sp[side], sp[other[side]], {**cm, "isCrit": True}, cfield)
                     row["critMaxPct"] = crit["maxPct"]
                     row_adjust(row, side, mons[other[side]], mv, cm, sp, other[side], calc, cfield, fld)
@@ -768,6 +798,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         "warnings": warnings(cond, labels, eot),
     }
     out["warnings"] += prio["warnings"]
+    if (me.volatile or {}).get("confusion_turns", 0) > 0:
+        out["confusion_self_hit"] = confusion_self_hit(specs["you"], me, calc, rules)
     cnotes = condition_notes(cond)
     if cnotes:
         out["notes"] = cnotes
@@ -780,6 +812,22 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         out["catch"] = chances
         out["catch_assumes"] = CATCH_ASSUMES if _turn(state) is None else \
             f"turn {_turn(state)}; " + CATCH_ASSUMES.removeprefix("first turn; ")
+    return out
+
+
+# the confusion self-hit: a 40-power typeless physical hit of its own Attack on its own Defense (current stages)
+_CONFUSION_HIT = {"name": "Tackle", "overrides": {"basePower": 40, "type": "???", "category": "Physical"}}
+
+
+def confusion_self_hit(spec: dict, me, calc, rules: dict) -> dict:
+    """{chance (rules), minPct, maxPct}: % of our max HP, rounded up."""
+    out: dict = {"chance": rules["confusion_self_hit"]}
+    try:
+        res = calc.calc(spec, spec, _CONFUSION_HIT, {})
+    except CalcError as e:
+        return {**out, "error": str(e)}
+    for key, hp in (("minPct", res["min"]), ("maxPct", res["max"])):
+        out[key] = math.ceil(round(1000 * hp / me.max_hp, 6)) / 10
     return out
 
 
