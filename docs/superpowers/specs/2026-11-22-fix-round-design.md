@@ -15,7 +15,7 @@
 - **A tool that decides.** Tools act, inform and enforce Nuzlocke rules. Who leads, when to heal, fight or avoid, which shop or Center: the player's. A fix exposes the choice (an argument, a number); it does not make it.
 - **A hack fact in tool code.** Nothing specific to Seaglass or any one hack in `pipeline/`. A fix is a general rule read from the ROM's own tables or the profile. Facts true for one ROM go under `roms/<rom-id>/`.
 - **A preview that shows less.** The damage preview never shows less damage against our Pokémon than the game can deal. Where an effect cannot be modelled, the row shows an upper bound and says why (D-180).
-- **A fix proven only by reading.** Each round ends with checks on a test run, its scenarios built with dev cheats (D-174, D-181).
+- **A fix proven only by reading.** Each round ends with checks on a test run, replaying real battles reached with minimal dev cheats (D-174, D-181, D-182).
 
 ## Approaches considered
 - **A. By harm, in five rounds (chosen by the user).** What kills first, then what costs the most hand work, then the design rules, then the record and the world data, then the large and the general pieces. Each round is small enough to review and is proven before the next.
@@ -71,7 +71,7 @@ The preview stops understating the foe, and the player sees before a battle whos
 ## Done, per round
 1. Every task has a test that fails without the fix.
 2. `uv run pytest` passes.
-3. The round's test-run checklist passes on a test run (story `pipeline-tests`). Every scenario in it is built with `nuz dev` cheats, never played to and never copied from a real run (D-181); a cheat the checklist needs and `nuz dev` lacks is a task of that round.
+3. The round's test-run checklist passes on a test run (story `pipeline-tests`). Each check replays a battle that exists in the game, the one where the fault happened when there is one, reached with as few `nuz dev` cheats as possible and nothing cheated inside the battle (D-181, D-182); a cheat the checklist needs and `nuz dev` lacks is a task of that round.
 4. `docs/live-run-notes.md` gets a section naming the items the round closed; the decision log gets any ruling made on the way.
 5. The branch is reviewed; merging stays the user's call.
 
