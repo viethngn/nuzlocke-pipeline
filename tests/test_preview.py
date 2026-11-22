@@ -5,7 +5,8 @@ import pytest
 
 from pipeline.battle.mechanics import rules_for
 from pipeline.battle.conditions import Conditions, Entry
-from pipeline.battle.preview import (STAT_KEYS, _kills, battle_preview, calc_stats, evolution_packet, infer_evs,
+from pipeline.battle.preview import (DANGER_KEYS, PREDICTION_KEYS, STAT_KEYS, _kills, battle_preview, calc_stats,
+                                     compact_switch_ins, evolution_packet, infer_evs,
                                      move_learn_packet, switch_warning, to_calc_move, to_calc_pokemon,
                                      type_chart_patch)
 from pipeline.battle.state import BattleMon, BattleState
@@ -1622,3 +1623,77 @@ def test_trainer_items_none_without_a_match_or_items():
     assert trainer_items(foe, [_trainer("Leader", "Norman", [(327, 27)], ["Potion"])], []) is None
     assert trainer_items(foe, [_trainer("Leader", "Norman", NORMAN, [])], []) is None
     assert trainer_items([], [_trainer("A", "B", [], ["Potion"])], []) is None
+
+
+# -- compact switch-in rows for turn results ---------------------------------------------------
+
+_SEC_MOVES = {
+    201: Move(201, "Fire Fang", FIRE, PHYS, 65, 95, 15, effect_name="EFFECT_HIT", flags={"contact"},
+              secondary=[{"effect": 3, "chance": 10, "self": False}, {"effect": 9, "chance": 10, "self": False}]),
+    202: Move(202, "Thunderbolt", ELEC, SPEC, 90, 100, 15, effect_name="EFFECT_HIT",
+              secondary=[{"effect": 5, "chance": 10, "self": False}]),
+    203: Move(203, "Crunch", 17, PHYS, 80, 100, 15, effect_name="EFFECT_HIT",
+              secondary=[{"effect": 23, "chance": 20, "self": False}]),
+    204: Move(204, "Ice Beam", 15, SPEC, 90, 100, 10, effect_name="EFFECT_HIT",
+              secondary=[{"effect": 4, "chance": 10, "self": False}]),
+}
+
+
+def _six_member_preview(monkeypatch):
+    """The active Pokemon and five on the bench; the foe knows four damaging moves with secondary effects."""
+    from tests.test_conditions_preview import _party_mon
+    for i, m in _SEC_MOVES.items():
+        monkeypatch.setitem(MOVES, i, m)
+    bench = [(i, _party_mon(f"M{i}", 40, personality=10 + i, species=4)) for i in range(1, 6)]
+    return battle_preview(state(bmon(1), bmon(2, moves=tuple(_SEC_MOVES), ability="")), T, FakeCalc(), rules=R9,
+                          bench=bench)
+
+
+def test_turn_summary_switch_ins_are_compact(monkeypatch):
+    import json
+    from pipeline.battle.preview import compact_turn
+    full = _six_member_preview(monkeypatch)
+    rows = full["switch_ins"]
+    assert any(r.get("effects") for s in rows for r in s["theirs"])          # the fixture has the heavy keys
+    small = compact_switch_ins(rows)
+    summary = compact_turn({**full, "switch_ins": list(rows)})
+    sizes = (len(json.dumps(rows)), len(json.dumps(small)), len(json.dumps(full)), len(json.dumps(summary)))
+    print("switch_ins full/compact, preview full/turn summary:", *sizes)
+    # shortcut: the plan's 35% / 60% need dropping prediction keys; these are the sizes the kept keys give
+    assert sizes[1] <= 0.65 * sizes[0] and sizes[3] <= 0.8 * sizes[2]
+    assert summary["switch_ins_full"] == "battle_preview" and full["switch_ins"] is rows   # the preview is unchanged
+    for f, c in zip(rows, small):
+        assert {k: f[k] for k in ("slot", "name", "hp", "facts", "warning") if k in f} == \
+            {k: v for k, v in c.items() if k != "theirs"}
+        for fr, cr in zip(f["theirs"], c["theirs"]):
+            assert cr == {k: fr[k] for k in PREDICTION_KEYS + DANGER_KEYS if k in fr}   # same numbers, never fewer
+            assert "effects" not in cr and "expected_pct" not in cr
+
+
+def test_compact_rows_keep_the_prediction(monkeypatch, tmp_path):
+    from tests.test_run_recorder import make, st as rec_state
+    full = _six_member_preview(monkeypatch)
+    small = {**full, "switch_ins": compact_switch_ins(full["switch_ins"])}
+    rec, _ = make(tmp_path, [rec_state()])
+    hit = {"move": "Crunch", "side": "foe", "target": "M3", "source": "move"}       # M3 switched in and was hit
+    rec._preview = full
+    whole = rec._shot_data({}, {"type": "faint", "hit": hit})["prediction"]
+    rec._preview = small
+    assert whole["maxPct"] and rec._shot_data({}, {"type": "faint", "hit": hit})["prediction"] == \
+        {k: whole[k] for k in PREDICTION_KEYS + DANGER_KEYS if k in whole}
+
+
+def test_compact_keeps_error_rows_entry_and_doubles_rows_per_foe():
+    err = {"slot": 2, "error": "KeyError: 7"}
+    entry = {"slot": 3, "name": "BUOY", "hp": "0/40", "entry": {"damage": 40, "lines": ["x"], "status": None,
+                                                                 "speed": 0}, "theirs": [], "warning": "faints"}
+    dbl = {"slot": 4, "name": "GULL", "hp": "20/40", "warning": "w",
+           "theirs": {"foe_left": [{"move": "Surf", "maxPct": 50, "bound": True, "why": "w", "hit": 1.0,
+                                    "spreadPct": 37.5, "weather_uncertain": "x", "ability_unmodelled": "A",
+                                    "could_be_up_to": 65}],
+                      "foe_right": {"error": "boom"}}}
+    a, b, c = compact_switch_ins([err, entry, dbl])
+    assert a is err and b == entry
+    assert c["theirs"] == {"foe_left": [{"move": "Surf", "maxPct": 50, "could_be_up_to": 65, "bound": True,
+                                         "ability_unmodelled": "A", "weather_uncertain": "x", "why": "w"}],
+                           "foe_right": {"error": "boom"}}

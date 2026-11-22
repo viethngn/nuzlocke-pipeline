@@ -1268,6 +1268,43 @@ def switch_ins(state, tables, calc, bench, rules, cond) -> list[dict]:
     return out
 
 
+PREDICTION_KEYS = ("move", "minPct", "maxPct", "critMaxPct", "ko", "could_be_up_to", "crit_could_be_up_to", "bound",
+                   "damage", "grows_to", "x2_if_you_move_first", "fullPct", "fullPct_x2_if_you_move_first",
+                   "goes_first", "no_effect", "blocked", "fails")
+# what a compact row also keeps: a danger or an unknown (never shows less danger than the full row)
+DANGER_KEYS = ("ability_unmodelled", "kills_on_rolls", "weather_uncertain", "why", "error", "status", "works")
+_COMPACT_ROW = ("slot", "name", "hp", "entry", "facts", "warning")
+
+
+def compact_switch_ins(rows: list[dict]) -> list[dict]:
+    """switch_ins for a turn result: each row's slot, name, hp, entry, facts and warning, and its `theirs` rows cut
+    to PREDICTION_KEYS and DANGER_KEYS (a doubles row's `theirs` per foe position). An `error` row is kept whole."""
+    keep = PREDICTION_KEYS + DANGER_KEYS
+
+    def cut(rs):
+        return [{k: r[k] for k in keep if k in r} for r in rs] if isinstance(rs, list) else rs
+
+    out = []
+    for row in rows:
+        if "error" in row:
+            out.append(row)
+            continue
+        c = {k: row[k] for k in _COMPACT_ROW if k in row}
+        if "theirs" in row:
+            t = row["theirs"]
+            c["theirs"] = {p: cut(rs) for p, rs in t.items()} if isinstance(t, dict) else cut(t)
+        out.append(c)
+    return out
+
+
+def compact_turn(summary: dict) -> dict:
+    """A turn result's summary: switch_ins compacted, with a pointer to battle_preview for the full rows."""
+    if isinstance(summary.get("switch_ins"), list):
+        summary["switch_ins"] = compact_switch_ins(summary["switch_ins"])
+        summary["switch_ins_full"] = "battle_preview"
+    return summary
+
+
 def switch_warning(theirs: list[dict], name: str, hp: int, max_hp: int) -> str | None:
     """A switch_ins `warning`: a one-hit or crit KO first, then any foe move whose damage is unknown (a calc
     error, `damage: "unknown"`, no numbers), or unread foe moves. Unknown is never safe; blocked, status and

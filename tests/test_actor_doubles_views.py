@@ -184,3 +184,16 @@ def test_double_live_ninjask_keeps_its_row_and_switch_when_its_shedinja_is_dead(
                                                                        "target": "foe_left"}]}, fs.format)
     assert [r["reason"] for r in a._refused_orders(orders, fs)[0]] == ["rule_blocked"]
     assert f.presses == []
+
+
+def test_double_turn_result_carries_compact_switch_ins():
+    f, a = mk({"n": {"ctrls": {0: "act"}, "text": "What will\nGALE do?"}}, "n", calc=FakeCalc())
+    full = a.preview()["switch_ins"]
+    r = a.battle_turn({"advance": True})
+    assert (r["status"], r["reason"]) == ("done", "turn") and f.presses == [], r
+    s = r["state_summary"]
+    assert s["switch_ins_full"] == "battle_preview" and [x["slot"] for x in s["switch_ins"]] == [2]
+    for pos, rows in s["switch_ins"][0]["theirs"].items():
+        assert rows and all("hit" not in x and "expected_pct" not in x for x in rows)
+        assert [x["maxPct"] for x in rows] == [x["maxPct"] for x in full[0]["theirs"][pos]]
+    assert any("hit" in x for rows in full[0]["theirs"].values() for x in rows)

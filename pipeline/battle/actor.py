@@ -30,7 +30,8 @@ from pipeline.battle.field import FieldTracker, weather_from_ram
 from pipeline.battle.hits import SPLIT, HitTracker
 from pipeline.battle.hits_doubles import FieldHitTracker, snap_row
 from pipeline.battle.learn import LearnMixin, learn_discovered
-from pipeline.battle.preview import battle_preview, evolution_packet, move_learn_packet, trainer_items
+from pipeline.battle.preview import (battle_preview, compact_turn, evolution_packet, move_learn_packet,
+                                     trainer_items)
 from pipeline.battle.screen import STABLE_FRAMES, Screen, flat, prompt_kind, read_screen, stable_overworld
 from pipeline.battle.seats import PARTNER_BATTLES_SUPPORTED, POSITIONS, seat, you_battlers
 from pipeline.battle.state import NATURES, read_battle
@@ -458,7 +459,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             try:
                 out = self._preview_of(st)
                 out["phase"] = scr.phase
-                return out
+                return compact_turn(out)
             except Exception as e:  # noqa: BLE001 - a calc failure must not hide the decision point
                 out = self._basic(st, scr)
                 out["preview_error"] = f"{type(e).__name__}: {e}"
