@@ -116,10 +116,16 @@ class LearnMixin:
         return self._pending_learn is not None and sig is not None and self._screen().cb2 == sig
 
     def learn_move(self, forget: int | None, reason: str) -> dict:
+        cb2 = self._screen().cb2                  # the question's callback2 (audit r4 #7: an evolution scene's may drift)
+        r = self._learn_move(forget, reason)
+        r.setdefault("observed_callback2", cb2)
+        return r
+
+    def _learn_move(self, forget: int | None, reason: str) -> dict:
         call = self._begin({"type": "learn_move", "forget": forget, "reason": reason})
         scr = self._screen()
         evo = self._evo
-        if evo is not None and evo.get("decision") == "allow" and scr.cb2 == evo["cb2"]:
+        if evo is not None and evo.get("decision") == "allow" and (self.in_evolution_scene() or self.owns_forget_screen()):
             call.evo_mode = "allow"               # the agent allowed this scene: finish it, don't ask again
         pend = self._pending_learn or {}
         if forget is not None and not (isinstance(forget, int) and not isinstance(forget, bool) and 0 <= forget <= 3):

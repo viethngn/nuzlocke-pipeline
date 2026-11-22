@@ -567,6 +567,48 @@ def test_learn_move_inside_an_allowed_evolution_finishes_the_scene(known):
     assert [(e["mon"], e["forgot"]) for e in ml] == [("HOTWINGS", "Vine Whip")], r
 
 
+def test_learn_question_on_another_scene_callback_stays_the_actors():
+    # audit r4 #7a (items 188, 192): the scene's callback2 at the question may differ from the one at "is evolving"
+    f, a = mk(_evo_learn_nodes(), party=PARTY4, known=KNOWN, yes_no=True, forget_cursor=True)
+    a.battle_turn({"move": 0})
+    assert a.battle_turn({"evolution": "allow"})["prompt_kind"] == "learn_move"
+    assert a._pending_learn["evo"] is True
+    f.nodes["evo3"]["cb2"] = "mystery"
+    assert a.in_evolution_scene() and a._evo["cb2_seen"] == [CB2["mystery"]]
+    r = a.learn_move(3, "x")
+    assert r["status"] == "done" and r["reason"] == "battle_won", r
+    assert r["observed_callback2"] == CB2["mystery"] and f.unexpected == [] and "B" not in f.keys()
+    assert [(e["mon"], e["forgot"]) for e in _learned(r)] == [("HOTWINGS", "Vine Whip")], r
+
+
+def test_an_evolution_learn_question_of_another_move_is_not_the_scenes():
+    f, a = mk(_evo_learn_nodes(), party=PARTY4, known=KNOWN, yes_no=True, forget_cursor=True)
+    a.battle_turn({"move": 0})
+    a.battle_turn({"evolution": "allow"})
+    f.nodes["evo3"].update(cb2="mystery", vartext="Delete a move to make\nroom for Tackle?")
+    assert not a.in_evolution_scene()
+
+
+@pytest.mark.parametrize("known", [KNOWN + ("evo",), KNOWN])
+def test_learn_move_from_a_forget_screen_opened_by_hand_finishes_the_scene(known):
+    # audit r4 #7b (item 188): a hand A opened the forget screen; after the forget the scene's "Poof!" and "learned"
+    # pages are the actor's to press, not an unexpected text
+    n = _evo_learn_nodes()
+    n["forget"]["on"] = {"A": "poof"}
+    n["poof"] = {"cb2": "evo", "vartext": "1, 2, and… … … Poof!", "on": {"A": "forgot"}}
+    n["forgot"] = {"cb2": "evo", "vartext": "HOTWINGS forgot\nVine Whip.", "on": {"A": "evo4"}}
+    n["evo4"]["vartext"] = "And… HOTWINGS learned\nEmber!"
+    f, a = mk(n, party=PARTY4, known=known, yes_no=True, forget_cursor=True)
+    a.battle_turn({"move": 0})
+    a.battle_turn({"evolution": "allow"})
+    f.press([KeyPress(keys=("A",), hold=6, release=50)])                 # press_buttons A (Yes)
+    assert f.cur == "forget" and a.owns_forget_screen()
+    r = a.learn_move(3, "x")
+    assert r["status"] == "done" and r["reason"] == "battle_won", r
+    assert f.unexpected == [] and "B" not in f.keys() and f.cur == "over"
+    assert [(e["mon"], e["forgot"]) for e in _learned(r)] == [("HOTWINGS", "Vine Whip")], r
+
+
 def test_another_mons_scene_after_a_learn_inside_an_evolution_still_asks():
     n = _evo_learn_nodes()
     n["evo4"]["on"] = {"A": "evo_b"}

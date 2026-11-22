@@ -1039,7 +1039,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                 mon = full[0] if len(full) == 1 else None
             mid = self.tables.move_id(move_name) if move_name else None
             self._pending_learn = {"mon": mon.nickname if mon else mon_name, "move": move_name,
-                                   "moves": [self.tables.move(i).name for i in (mon.moves if mon else []) if i]}
+                                   "moves": [self.tables.move(i).name for i in (mon.moves if mon else []) if i],
+                                   "evo": bool(evo and scr.cb2 == evo["cb2"])}
             if mon is None or mid is None:
                 out["packet_note"] = (f"no packet: mon {mon_name!r} / move {move_name!r} not resolved "
                                       f"(mon found: {mon is not None}, move id: {mid})")
@@ -1089,8 +1090,17 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
 
     def in_evolution_scene(self) -> bool:
         """The evolution scene this actor stopped at is still on screen (read_state calls it "unknown"), so its
-        learn-move question is the actor's, not the field's. Presses nothing."""
-        return self._evo is not None and self._screen().cb2 == self._evo["cb2"]
+        learn-move question is the actor's, not the field's. Also when the screen shows the question this scene raised,
+        whatever its callback2 (audit r4 #7: it may differ from the one at "is evolving"; cb2_seen keeps each read to
+        settle that). Presses nothing."""
+        if self._evo is None:
+            return False
+        scr, pend = self._screen(), self._pending_learn or {}
+        self._evo.setdefault("cb2_seen", []).append(scr.cb2)
+        if scr.cb2 == self._evo["cb2"]:
+            return True
+        return bool(pend.get("evo") and prompt_kind(scr.all_text) == "learn_move" and pend.get("move")
+                    and flat(f"make room for {pend['move']}?") in flat(scr.all_text))
 
     def adopt_field_evolution(self, personality: int) -> dict:
         """use_item stopped at the learn-move texts of a field evolution scene (stone, Rare Candy) the agent allowed:
