@@ -114,8 +114,8 @@ def test_bench_excludes_eggs():
 
     from pipeline.battle.actor import BattleActor
     a = BattleActor.__new__(BattleActor)
-    egg = NS(hp=10, is_egg=True)
-    mon = NS(hp=10, is_egg=False)
+    egg = NS(hp=10, is_egg=True, personality=1)
+    mon = NS(hp=10, is_egg=False, personality=2)
     a._party = lambda: [mon, egg, mon]
     assert [i for i, _ in a._bench()] == [2]
 

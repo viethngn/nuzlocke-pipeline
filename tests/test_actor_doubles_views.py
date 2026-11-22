@@ -150,3 +150,18 @@ def test_preview_double_has_exp_over_cap_for_both_battlers_and_names_the_foes_on
     seen = []
     a.exp_cap_note = lambda battlers: seen.append(battlers) or {"members": [], "note": "n"}
     assert a.preview()["exp_over_cap"] == {"members": [], "note": "n"} and seen == [[0xA0, 0xB0, 0xA2, 0xB2]]
+
+
+def test_preview_double_no_switch_in_for_a_member_dead_by_the_rules():
+    f, a = mk({"n": {"ctrls": {0: "act"}, "text": "What will\nGALE do?"}}, "n", calc=FakeCalc())
+    f.party[2].update(hp=30, max_hp=40)
+    led = RunLedger()
+    led.dead[led.key(PARTY[2])] = "e1"
+    a.run_ledger = lambda: led
+    assert [s["slot"] for s in a.preview()["switch_ins"]] == []
+
+    def broken():
+        raise OSError("log unreadable")
+    a.run_ledger = broken
+    assert [s["slot"] for s in a.preview()["switch_ins"]] == [2]          # unreadable ledger: today's list
+    assert f.presses == []

@@ -1138,3 +1138,25 @@ def test_advance_on_the_battle_bag_with_no_text_paged_gets_no_b(kw):
     f, a = mk(bag_turn(), start="bag", known=("over", "battle", "bag"), bag=True, **kw)
     r = a.battle_turn({"advance": True})
     assert (r["status"], r["reason"]) == ("interrupted", "unknown_screen") and f.presses == [], r
+
+
+def test_preview_bench_skips_a_member_dead_by_the_rules(monkeypatch):
+    """A fainted-then-revived member (dead in the ledger, HP > 0) gets no switch-in row; an unreadable ledger keeps it."""
+    from pipeline.nuzlocke.ledger import RunLedger
+    seen = []
+    monkeypatch.setattr(actor_mod, "battle_preview", lambda st, tb, calc, **kw: seen.append(kw["bench"]) or {})
+    party = [dict(p) for p in PARTY4]
+    party[2]["hp"], party[2]["max_hp"] = 30, 40
+    f = FakeBattle(simple_turn(), "act", trainer=True, party=party, player=bmon(255, personality=0x11111111))
+    a = BattleActor(f, make_profile(), tables(), calc=NS(), reader=f.reader)
+    led = RunLedger()
+    led.dead[led.key(party[2])] = "e1"
+    a.run_ledger = lambda: led
+    a.preview()
+    assert [i for i, _ in seen[-1]] == []
+
+    def broken():
+        raise OSError("log unreadable")
+    a.run_ledger = broken
+    a.preview()
+    assert [i for i, _ in seen[-1]] == [2]
