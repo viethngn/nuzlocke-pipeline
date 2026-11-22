@@ -127,6 +127,8 @@ def _gen_rules(g: int) -> dict:
         # (the Gen 5 change to the crash rule of High Jump Kick and Jump Kick; Gen 4 also caps it at half the target's
         # max HP, which this ignores: the larger figure is shown)
         "crash_half_max_hp": g >= 5,
+        "ghost_escapes": g >= 6,               # expansion B_GHOSTS_ESCAPE: a Ghost flees any wild battle, never trapped
+        "shadow_tag_escapes_shadow_tag": g >= 4,   # expansion B_SHADOW_TAG_ESCAPE
     }
 
 
@@ -462,6 +464,51 @@ def hit_chance(attacker, defender, move, field: dict, rules: dict,
     if d_ab == "tangledfeet" and (defender.volatile or {}).get("confusion_turns", 0) > 0:
         p *= 0.5
     return min(1.0, p)
+
+
+# -- running from a wild battle ----------------------------------------------------------------
+
+_TRAPS = {"cant_escape": "Mean Look or a move like it", "wrapped": "a binding move", "bound": "a binding move",
+          "ingrain": "Ingrain", "octolock": "Octolock"}
+
+
+def run_odds(me, foe, tries: int | None, rules: dict, field: dict | None = None) -> dict:
+    """The chance that RUN works now in a wild single battle, by the engine's rules (expansion 1.9.3 src/battle_util.c
+    TryRunFromBattle, IsAbilityPreventingEscape, CanBattlerEscape): sure for a Ghost (rules), a Smoke Ball or Run Away;
+    blocked by the foe's Shadow Tag, its Arena Trap on a grounded runner, its Magnet Pull on a Steel runner, or a trap
+    on us (`me.volatile`: Mean Look, binding, Ingrain; Fairy Lock in `field`; a Shed Shell frees from those); else
+    odds = (our Speed x 128 / foe Speed + 30 x tries) mod 256 (a u8), chance odds / 256, sure when our Speed is not
+    lower. The Speeds are the raw stats (stat stages and paralysis do not count). `tries`: this battle's earlier tries
+    that reached the formula; None when unknown. A trap is checked before Smoke Ball and Run Away (never a chance
+    above the true one). {"chance", "tries", "next_chance"} plus `sure`, `blocked` or `unknown` (why chance is None)."""
+    out: dict = {"tries": tries}
+    ab, fab, vol = _ab(me), _ab(foe), me.volatile or {}
+    if "Ghost" in (me.types or []) and rules.get("ghost_escapes"):
+        return {**out, "chance": 1.0, "next_chance": 1.0, "sure": "Ghost type"}
+    why = ("the foe's Shadow Tag" if fab == "shadowtag" and not (ab == "shadowtag" and rules.get(
+               "shadow_tag_escapes_shadow_tag")) else
+           "the foe's Arena Trap (you are on the ground)" if fab == "arenatrap" and _grounded(me, field) else
+           "the foe's Magnet Pull (you are Steel)" if fab == "magnetpull" and "Steel" in (me.types or []) else None)
+    if why is None and _item(me) != "shedshell":
+        why = next((f"you are trapped by {w}" for k, w in _TRAPS.items() if vol.get(k)), None) or (
+            "Fairy Lock" if (field or {}).get("fairy_lock") else None)
+    if why:
+        return {**out, "chance": 0.0, "next_chance": 0.0, "blocked": why}
+    if _item(me) == "smokeball" or ab == "runaway":
+        return {**out, "chance": 1.0, "next_chance": 1.0, "sure": "Smoke Ball" if _item(me) == "smokeball" else "Run Away"}
+    if not fab:
+        return {**out, "chance": None, "next_chance": None,
+                "unknown": "the foe's ability is unread: Shadow Tag, Arena Trap or Magnet Pull would block running"}
+    mine, theirs = me.stats["spe"], foe.stats["spe"]
+    if mine >= theirs:
+        return {**out, "chance": 1.0, "next_chance": 1.0}
+    if tries is None:
+        return {**out, "chance": None, "next_chance": None,
+                "unknown": "this battle's earlier tries are not known (a server restart): each adds 30/256, mod 256"}
+
+    def chance(t):
+        return ((mine * 128 // theirs + 30 * t) % 256) / 256
+    return {**out, "chance": chance(tries), "next_chance": chance(tries + 1)}
 
 
 # -- critical hits ------------------------------------------------------------------------------

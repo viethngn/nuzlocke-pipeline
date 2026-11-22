@@ -2,7 +2,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from pipeline.battle.mechanics import (GEN_RULES, acc_stage_mult, act_chance, effective_speed,
+from pipeline.battle.mechanics import (GEN_RULES, run_odds, acc_stage_mult, act_chance, effective_speed,
                                        hit_chance, rules_for, secondary_summary, stage_mult,
                                        status_move_check, turn_order)
 from pipeline.battle.conditions import ConditionsTracker
@@ -435,3 +435,29 @@ def test_a_semi_invulnerable_target_is_missed_only_by_a_move_that_goes_first_and
                       moves_second=False) == 0.0
     for f in ("damages_airborne", "damages_airborne_double"):
         assert hit_chance(mon(), mon(semi_invulnerable="air"), mv(flags={f}), KNOWN, R9, moves_second=False) == 1.0
+
+
+# -- running from a wild battle (task 15) --------------------------------------------------------
+def test_run_odds_by_the_escape_formula():
+    r9 = GEN_RULES[9]
+    me, foe = mon(spe=40, ability="Blaze"), mon(spe=80, ability="Keen Eye")
+    assert run_odds(me, foe, 0, r9) == {"tries": 0, "chance": 64 / 256, "next_chance": 94 / 256}
+    assert run_odds(me, foe, 1, r9)["chance"] == (64 + 30) / 256
+    assert run_odds(me, foe, 7, r9)["chance"] == (64 + 210 - 256) / 256       # a u8: it wraps
+    assert run_odds(mon(spe=90, ability="Blaze"), foe, 0, r9)["chance"] == 1.0
+    assert run_odds(mon(spe=40, boosts={"spe": 6}, ability="Blaze"), foe, 0, r9)["chance"] == 64 / 256   # raw stats
+
+
+def test_run_odds_blocked_sure_or_unknown():
+    r9 = GEN_RULES[9]
+    slow, trap = mon(spe=40, ability="Blaze"), mon(spe=80, ability="Arena Trap")
+    assert run_odds(slow, trap, 0, r9)["blocked"].startswith("the foe's Arena Trap")
+    assert run_odds(mon(spe=40, types=("Flying",), ability="Blaze"), trap, 0, r9)["chance"] == 64 / 256
+    assert run_odds(mon(spe=200, ability="Blaze"), mon(ability="Shadow Tag"), 0, r9)["chance"] == 0.0
+    assert run_odds(mon(spe=40, ability="Blaze", cant_escape=True), mon(spe=80, ability="Keen Eye"), 0, r9)["blocked"]
+    assert run_odds(mon(spe=40, ability="Run Away"), mon(spe=80, ability="Keen Eye"), 0, r9)["sure"] == "Run Away"
+    assert run_odds(mon(spe=40, item="Smoke Ball"), mon(spe=80, ability="Keen Eye"), 0, r9)["sure"] == "Smoke Ball"
+    assert run_odds(mon(spe=40, types=("Ghost",)), trap, 0, r9)["sure"] == "Ghost type"
+    assert "blocked" in run_odds(mon(spe=40, types=("Ghost",)), trap, 0, GEN_RULES[5])
+    assert run_odds(slow, mon(spe=80), 0, r9)["chance"] is None                     # the foe's ability unread
+    assert run_odds(slow, mon(spe=80, ability="Keen Eye"), None, r9)["unknown"]     # earlier tries unknown

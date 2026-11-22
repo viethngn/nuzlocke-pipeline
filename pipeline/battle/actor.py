@@ -30,8 +30,9 @@ from pipeline.battle.field import FieldTracker, weather_from_ram
 from pipeline.battle.hits import SPLIT, HitTracker
 from pipeline.battle.hits_doubles import FieldHitTracker, snap_row
 from pipeline.battle.learn import LearnMixin, learn_discovered
+from pipeline.battle.mechanics import rules_for
 from pipeline.battle.preview import (battle_preview, compact_turn, evolution_packet, move_learn_packet,
-                                     trainer_items)
+                                     trainer_items, wild_run)
 from pipeline.battle.screen import STABLE_FRAMES, Screen, flat, prompt_kind, read_screen, stable_overworld
 from pipeline.battle.seats import PARTNER_BATTLES_SUPPORTED, POSITIONS, seat, you_battlers
 from pipeline.battle.state import NATURES, read_battle
@@ -190,6 +191,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._items_used: list[dict] = []        # this battle's battle_item events (user, item) from the hit log
         self._items_unread = False               # a battle open at a restart: its earlier item lines are not counted
         self._items_ctx: tuple | None = None     # (foe party, player names) read once per battle for trainer_items
+        self._run_tries: int | None = 0          # this battle's run actions that reached the escape formula; None: unknown
         self._battle_key: tuple | None = None    # (run ledger, trainer battles it closed): a rematch keeps the foe ids
 
     # -- primitives ---------------------------------------------------------------------------
@@ -218,7 +220,10 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             if in_battle:      # an open battle and nothing to replay: a chain under way cannot be counted
                 self.conditions.streak = {s: None for s in self.conditions.streak}
                 self._items_unread = True
+                self._run_tries = None
             return
+        if log["steps"]:       # calls before the restart: their run actions are not in the log's text
+            self._run_tries = None
         c = self.conditions
         c.reset()
         self.hits.memory.restored = self.field_hits.memory.restored = True   # earlier hits are not replayed
@@ -414,7 +419,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         except Exception:  # noqa: BLE001 - an unreadable run log: the catch rows note what is unknown
             ledger = None
         out = dict(battle_preview(st, self.tables, self.calc, player_evs=evs,
-                                  bench=self._bench(st.player.personality), balls=self._balls(st), ledger=ledger))
+                                  bench=self._bench(st.player.personality), balls=self._balls(st), ledger=ledger,
+                                  run_tries=self._run_tries))
         if "catch" in out and self.catch_refusal:
             try:
                 why = self.catch_refusal()
@@ -457,6 +463,20 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                                  used_unknown=self._items_unread or bool(other and not named))
         except Exception as e:  # noqa: BLE001 - no trainer data or a failed read: said, the preview works without it
             return {"unknown": f"the trainer's items could not be read ({type(e).__name__})"}
+
+    def _run_try(self, st) -> None:
+        """A run the game takes to the escape formula adds one to its tries (TryRunFromBattle's runTries); a blocked
+        run does not (IsRunningFromBattleImpossible stops it first); with the foe's ability unread the count is lost."""
+        if self._run_tries is None:
+            return
+        try:
+            r = wild_run(st, rules_for(getattr(self.tables, "profile", None)), 0)
+        except Exception:  # noqa: BLE001 - unreadable: the count is unknown, never a guess
+            r = {"unknown": True}
+        if "unknown" in r:
+            self._run_tries = None
+        elif "blocked" not in r:
+            self._run_tries += 1
 
     def _exp_cap_note(self, battlers: list) -> dict | None:
         """The rules engine's note when a KO (or a catch: exp as a KO) could take a member past the level cap."""
@@ -600,6 +620,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             return self._res(call, "failed", err[0] if isinstance(err, tuple) else err,
                              self._basic(st, self._screen()), err[1] if isinstance(err, tuple) else
                              "cursor did not match after a press; nothing further was pressed")
+        if "run" in action:
+            self._run_try(st)
         self._turn_open = True
         out = self._drive(call)
         if call.forced:
@@ -1414,6 +1436,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._trainer = False
         self._items_used, self._items_unread = [], False
         self._items_ctx = None
+        self._run_tries = 0
 
     def _check_new_battle(self) -> None:
         """A different gEnemyParty[0].personality than the last call saw, or another trainer battle closed in the run's

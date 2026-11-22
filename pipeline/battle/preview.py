@@ -23,7 +23,7 @@ from pipeline.battle.conditions import SIDES, conditions_from_state
 from pipeline.battle.mechanics import (_MOLD, FIRST_TURN_ONLY, FOE_WORST_RAISE, MOVE_EFFECT_NAMES, SETUP_STAGES, _ab,
                                        _item, act_chance, crit_chance, effective_speed, first_chance, flinch_chance,
                                        hidden_reach, hit_chance, misses_hidden, move_priority, norm_move,
-                                       priority_blocked, raised, rules_for,
+                                       priority_blocked, raised, rules_for, run_odds,
                                        secondary_summary, status_move_check, turn_order)
 from pipeline.battle.power_rules import CALC_SELF_DOUBLES, CALLS_A_MOVE, POWER_RANGE, chain_power, shown_power
 from pipeline.battle.preview_conditions import (_mem, ability_specs, calc_field,  # noqa: F401
@@ -805,8 +805,8 @@ def worse_row(side: str, a: dict, b: dict, weather: str) -> dict:
 
 def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs: dict | None = None,
                    player_ivs: dict | None = None, bench: list | None = None, balls: list | None = None,
-                   ledger=None, game_type: str = "Singles") -> dict:
-    """Numbers for both sides' known moves. `player_evs` come from the party Mon (matched by
+                   ledger=None, game_type: str = "Singles", run_tries: int | None = 0) -> dict:
+    """Numbers for both sides' known moves. `run_tries`: this wild battle's earlier tries to run (None: unknown). `player_evs` come from the party Mon (matched by
     personality); foe EVs are inferred from its RAM stats (infer_evs), its IVs/nature come from RAM.
     `bench` = [(slot, Mon)] of the party's other Pokemon, for the `switch_ins` rows. `ledger` (the run's RunLedger) feeds the catch block.
     `game_type` other than "Singles" goes to the calc's Field (spread moves at 0.75 in "Doubles")."""
@@ -1191,7 +1191,16 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         out["catch"] = chances
         out["catch_assumes"] = CATCH_ASSUMES if _turn(state) is None else \
             f"turn {_turn(state)}; " + CATCH_ASSUMES.removeprefix("first turn; ")
+    if getattr(state, "is_trainer", None) is False:
+        out["run"] = wild_run(state, rules, run_tries)
     return out
+
+
+def wild_run(state, rules: dict, tries: int | None) -> dict:
+    """mechanics.run_odds for a single battle's state, with the tracked traps and the field."""
+    cond = getattr(state, "conditions", None) or conditions_from_state(state)
+    return run_odds(overlay(state.player, cond, "you"), overlay(state.foe, cond, "foe"), tries, rules,
+                    field_overlay(mechanics_field(state.field), cond))
 
 
 # the confusion self-hit: a 40-power typeless physical hit of its own Attack on its own Defense (current stages)

@@ -1597,6 +1597,15 @@ def test_no_rolls_key_once_the_row_numbers_are_not_the_rolls_any_more():
     assert "hidden_x2" in r and "kills_on_rolls" not in r
 
 
+# -- run odds in wild battles (task 15) ------------------------------------------------------------------------------
+def test_preview_run_odds_in_wild_battles_only():
+    me, foe = bmon(1, spe=40), bmon(3, spe=80, ability="Keen Eye")
+    assert "run" not in battle_preview(state(me, foe), T, FakeCalc())
+    wild = BattleState(False, me, foe, fld())
+    assert battle_preview(wild, T, FakeCalc(), run_tries=1)["run"] == {"tries": 1, "chance": 94 / 256,
+                                                                      "next_chance": 124 / 256}
+
+
 # -- the foe trainer's bag items (task 8) ------------------------------------------------------
 def _trainer(cls, name, party, items):
     return {"class_name": cls, "name": name, "party": [{"species": s, "level": lv} for s, lv in party],
