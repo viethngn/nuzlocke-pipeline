@@ -462,6 +462,41 @@ def test_battle_end_reports_outcome():
     assert ends and ends[0]["outcome"] == "lost"
 
 
+def forced_out_tables():
+    t = tables()
+    t.move_names = {**NAMES, 18: "Whirlwind", 46: "Roar"}
+    t.move = lambda i: NS(name=t.move_names.get(i, f"Mv{i}"), type=11, category=1, power=40, accuracy=100,
+                          effect_name="EFFECT_ROAR" if i in (18, 46) else "EFFECT_HIT")
+    return t
+
+
+@pytest.mark.parametrize("line,outcome,move", [("Wild Tropius used\nWhirlwind!", "foe_fled", "Whirlwind"),
+                                               ("HOTWINGS used\nRoar!", "ran", "Roar")])
+def test_wild_battle_ended_by_a_forced_switch_is_fled_or_ran(line, outcome, move):
+    n = simple_turn()
+    n["t1"] = text(line, "fade")
+    f = FakeBattle(n, "act")
+    a = BattleActor(f, make_profile(("over", "battle")), forced_out_tables(), reader=f.reader)
+    r = a.battle_turn({"move": 0})
+    assert (r["status"], r["reason"], r["ended_by"]) == ("done", outcome, move), r
+    end = [e for e in r["new_events"] if e["type"] == "battle_end"][0]
+    assert (end["outcome"], end["ended_by"]) == (outcome, move)
+
+
+def test_forced_switch_move_before_other_text_or_in_a_trainer_battle_is_not_an_end():
+    n = simple_turn()
+    n["t1"] = text("Wild Tropius used\nWhirlwind!", "t2")
+    n["t2"] = text("HOTWINGS used\nEmber!", "fade")              # the last move line decides
+    f = FakeBattle(n, "act")
+    a = BattleActor(f, make_profile(("over", "battle")), forced_out_tables(), reader=f.reader)
+    r = a.battle_turn({"move": 0})
+    assert r["reason"] == "outcome_unknown" and "ended_by" not in r
+    n["t2"] = text("Foe Tropius used\nWhirlwind!", "fade")
+    f = FakeBattle(n, "act", trainer=True)
+    a = BattleActor(f, make_profile(("over", "battle")), forced_out_tables(), reader=f.reader)
+    assert a.battle_turn({"move": 0})["reason"] == "battle_won"
+
+
 def test_ended_requires_stable_overworld_and_no_press_after():
     n = win_nodes("flick")
     n["flick"] = {"cb2": "over", "auto": (10, "back")}                # overworld for only 10 frames
