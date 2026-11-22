@@ -12,11 +12,13 @@ from tests.test_preview import MOVES, FakeCalc, T, bmon, fld, state
 
 R9 = rules_for({"gen": 9})
 NORMAL, DARK, PHYS = 1, 17, 0
-FAKE_OUT, QUICK_ATTACK, BITE = 40, 41, 42
+FAKE_OUT, QUICK_ATTACK, BITE, EXTREME_SPEED = 40, 41, 42, 43
 MOVES.setdefault(FAKE_OUT, Move(FAKE_OUT, "Fake Out", NORMAL, PHYS, 40, 100, 10, effect_name="EFFECT_FIRST_TURN_ONLY",
                                 priority=3, secondary=[{"effect": 9, "chance": 100, "self": False}]))
 MOVES.setdefault(QUICK_ATTACK, Move(QUICK_ATTACK, "Quick Attack", NORMAL, PHYS, 40, 100, 30, effect_name="EFFECT_HIT",
                                     priority=1))
+MOVES.setdefault(EXTREME_SPEED, Move(EXTREME_SPEED, "Extreme Speed", NORMAL, PHYS, 80, 100, 5, effect_name="EFFECT_HIT",
+                                     priority=2))
 MOVES.setdefault(BITE, Move(BITE, "Bite", DARK, PHYS, 60, 100, 25, effect_name="EFFECT_HIT",
                             secondary=[{"effect": 9, "chance": 30, "self": False}]))
 
@@ -130,9 +132,33 @@ def test_every_row_says_whether_it_goes_first_and_no_move_is_assumed():
     p = _preview(state(me, bmon(2, moves=(QUICK_ATTACK, BITE), spe=10)), bench=[(1, _party_mon("BUOY", 40))])
     assert "assumed_moves" not in p
     assert [(r["move"], r["goes_first"]) for r in p["theirs"]] == [("Quick Attack", 1), ("Bite", 0)]
-    assert p["mine"][0]["goes_first"] == 1 and p["order"]["basis"] == {"you": p["mine"][0]["move"], "foe": "Bite"}
+    # our Water Gun goes after the foe's Quick Attack: the worst over the foe's moves, with the range
+    assert p["mine"][0]["goes_first"] == 0 and p["mine"][0]["goes_first_range"] == [0, 1]
+    assert p["order"]["basis"] == {"you": p["mine"][0]["move"], "foe": "Bite"}
     for row in p["switch_ins"]:
         assert "first" not in row and all("goes_first" in r for r in row["theirs"])
+
+
+def test_a_foe_row_goes_first_against_any_of_our_moves_not_only_our_basis():
+    """Our basis is a priority move; we also have Tackle, which the faster foe outspeeds."""
+    p = _preview(state(bmon(1, moves=(EXTREME_SPEED, 1), spe=10), bmon(2, moves=(1,), spe=90)))
+    assert p["order"]["basis"]["you"] == "Extreme Speed"
+    assert p["theirs"][0]["goes_first"] == 1 and p["theirs"][0]["goes_first_range"] == [0, 1]
+
+
+def test_a_foe_priority_ko_is_warned_when_only_our_basis_outprioritises_it():
+    """Our basis Extreme Speed goes before the foe's Quick Attack; picking Tackle does not."""
+    p = _preview(state(bmon(1, moves=(EXTREME_SPEED, 1), spe=90, hp=10), bmon(2, moves=(QUICK_ATTACK,), spe=10)))
+    assert p["order"]["basis"]["you"] == "Extreme Speed"
+    assert any("Quick Attack" in x and "goes first" in x and "KO" in x for x in p["warnings"])
+
+
+def test_doubles_rows_carry_no_singles_goes_first():
+    out = d.preview(d.field_state(foe_left=d.mon("FoeA", moves=(1, 5))), bench=[(2, _party_mon("BUOY", 40))])
+    rows = [v for rs in out["mine"].values() for r in rs for v in r["vs"].values()]
+    rows += [v for rs in out["theirs"].values() for r in rs for v in r["vs"].values()]
+    rows += [x for s in out["switch_ins"] for rs in s["theirs"].values() for x in rs]
+    assert rows and not any(r.keys() & {"goes_first", "goes_first_range"} for r in rows)
 
 
 def test_doubles_rows_carry_no_pp_and_blocked():

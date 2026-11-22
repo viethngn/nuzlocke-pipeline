@@ -43,6 +43,10 @@ class _Pinned:
         return getattr(self._calc, k)
 
 
+# a singles row's order against one target misleads with four battlers: doubles has its own `order`
+_SINGLES_ORDER = ("goes_first", "goes_first_range")
+
+
 def _name(m) -> str:
     return getattr(m, "nickname", "") or m.name
 
@@ -153,7 +157,7 @@ def doubles_preview(fs, tables, calc, *, screens: set[str], bench: list | None =
         if k == "mine" and not d & 1 and r.get("ability_unmodelled"):
             # our hit on our own ally is damage to our Pokemon: bounded as a foe's row is (never less)
             ability_rows(r, {"ability_unmodelled": r["ability_unmodelled"]}, None, True)
-        return r
+        return {k2: v for k2, v in r.items() if k2 not in _SINGLES_ORDER}
 
     def label(b: int) -> str:
         whose = "your" if seat(b, fs.format) == "you" else "the partner's"
@@ -248,7 +252,9 @@ def _switch_ins(fs, tables, calc, bench, rules, foes, foe_names) -> list[dict]:
     for k, (slot, m) in enumerate(bench):
         rows = {p: r[k] for p, r in per_foe.items()}
         name = m.nickname or next((r["name"] for r in rows.values() if "name" in r), None) or str(slot)
-        theirs = {p: ({"error": r["error"]} if "error" in r else r["theirs"]) for p, r in rows.items()}
+        theirs = {p: ({"error": r["error"]} if "error" in r else
+                      [{k2: v for k2, v in x.items() if k2 not in _SINGLES_ORDER} for x in r["theirs"]])
+                  for p, r in rows.items()}
         # our side's hazards are the same against either foe: entry and the HP after it from any row that has them
         entry = next((r["entry"] for r in rows.values() if "entry" in r), None)
         hp = m.hp - (entry["damage"] if entry else 0)
