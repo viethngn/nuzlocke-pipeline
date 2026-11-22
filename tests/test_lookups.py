@@ -423,3 +423,53 @@ def test_area_info_trainers_name_the_map_and_only_this_runs_rival(tmp_path):
     assert [r["player_gender"] for r in mine[:2]] == ["male", "female"]
     assert not any("variant_unknown" in r for r in mine[:2])
     assert mine[2]["variant_unknown"] is True       # its only row is another starter's: kept, never guessed away
+
+
+def _wiki_rom(tmp_path, lines):
+    """A ROM folder with extracted/ (one area, one boss there) and, when `lines`, its wiki page for the area."""
+    import json
+    ext = tmp_path / "extracted"
+    ext.mkdir(parents=True)
+    files = {"areas": {"areas": [{"id": "route-9", "name": "Route 9", "maps": ["0.9"], "encounters": {}}]},
+             "bosses": {"bosses": [{"id": "norman-5", "trainer": 5, "name": "Norman", "maps": ["0.9"], "team": []}],
+                        "segments": []}}
+    for k, v in files.items():
+        (ext / f"{k}.json").write_text(json.dumps(v))
+    if lines:
+        page = tmp_path / "wiki" / "wiki" / "areas" / "route-9.md"
+        page.parent.mkdir(parents=True)
+        page.write_text("# Route 9\n\n" + "".join(f"{ln}\n" for ln in lines))
+    return L.Extracted(ext)
+
+
+def test_area_info_and_boss_info_read_the_rom_wiki_back(tmp_path):
+    ex = _wiki_rom(tmp_path, ["- 2026-11-21 tides-04/e000012: Q: Is the tree cuttable? A: Yes, with Cut",
+                              "- 2026-11-22 tides-05/e000040 [norman-plan]: lead the Fighting type vs NORMAN",
+                              "- 2026-11-22 dev-1/e000041 [route-9-grass] (test run): grass has no encounters",
+                              "a hand-written line, not a list item"])
+    assert L.wiki_lines(ex, "route-9") == [
+        "2026-11-21 tides-04/e000012: Q: Is the tree cuttable? A: Yes, with Cut",
+        "2026-11-22 tides-05/e000040 [norman-plan]: lead the Fighting type vs NORMAN",
+        "2026-11-22 dev-1/e000041 [route-9-grass] (test run): grass has no encounters"]
+    # the player sees short lines: the date/run/event key goes, a test run's line keeps its mark
+    assert L.area_info(ex, area="route-9")["notes"] == [
+        "Q: Is the tree cuttable? A: Yes, with Cut", "[norman-plan]: lead the Fighting type vs NORMAN",
+        "[route-9-grass]: grass has no encounters (test run)"]
+    assert L.boss_info(ex, name_or_id="Norman")["notes"] == ["[norman-plan]: lead the Fighting type vs NORMAN"]
+    assert L.boss_info(ex, name_or_id="norman-5")["notes"] == ["[norman-plan]: lead the Fighting type vs NORMAN"]
+
+
+def test_wiki_notes_absent_without_a_page_or_a_match(tmp_path):
+    ex = _wiki_rom(tmp_path, [])
+    assert L.wiki_lines(ex, "route-9") == []
+    assert "notes" not in L.area_info(ex, area="route-9") and "notes" not in L.boss_info(ex, name_or_id="Norman")
+    ex = _wiki_rom(tmp_path / "b", ["- 2026-11-22 tides-05/e000040 [grass]: nothing about the leader"])
+    assert "notes" not in L.boss_info(ex, name_or_id="Norman")
+
+
+def test_wiki_notes_keep_the_newest_lines(tmp_path):
+    lines = [f"- 2026-11-22 tides-05/e{i:06d} [t{i}]: Norman note {i}" for i in range(L.WIKI_NOTES + 3)]
+    ex = _wiki_rom(tmp_path, lines)
+    for out in (L.area_info(ex, area="route-9"), L.boss_info(ex, name_or_id="Norman")):
+        assert len(out["notes"]) == L.WIKI_NOTES and out["notes"][-1].endswith(f"note {L.WIKI_NOTES + 2}")
+        assert out["notes_left_out"] == 3

@@ -19,9 +19,11 @@ from pipeline.nuzlocke.rules import Rules, badge_count
 from pipeline.nuzlocke.rules import level_cap as _level_cap
 from pipeline.nuzlocke.rules import segment_index
 from pipeline.rom.extract.story import HM_BADGE, METHOD_HM, METHOD_ROD
+from pipeline.run.ask import TEST_TAG
 
 EVENT_ONLY = "event-only: not reachable in normal play"
 METHODS = ("land", "water", "hidden", "old_rod", "good_rod", "super_rod", "rock_smash")
+WIKI_NOTES = 10     # newest wiki lines a lookup returns: a busy page stays short for the player
 
 
 class Extracted:
@@ -383,7 +385,35 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
         out["gifts"].append(row)
     out["statics"] = [{k: g.get(k) for k in ("species", "species_name", "level", "map")} for g in a.get("statics") or []]
     out["trainers"] = _area_trainers(ex, a, state, mn, _run_starter(ex, ledger))
+    _put_notes(out, wiki_lines(ex, aid))
     return out
+
+
+def wiki_lines(ex, area_id: str) -> list[str]:
+    """The `- ` lines of the ROM wiki's page for the area (run.ask writes them), without the `- `; [] when absent."""
+    try:
+        body = (ex.dir.parent / "wiki" / "wiki" / "areas" / f"{area_id}.md").read_text(encoding="utf-8")
+    except OSError:
+        return []
+    return [ln[2:] for ln in body.splitlines() if ln.startswith("- ")]
+
+
+def _wiki_text(line: str) -> str:
+    """A wiki line for the player: `<date> <run>/<eid>` dropped, a test run's tag moved to the end."""
+    date, key, rest = (line.split(" ", 2) + ["", ""])[:3]
+    if not (date[:1].isdigit() and "/" in key and rest):
+        return line                     # not the tools' format (hand-written): as it is
+    if key.endswith(":"):               # a user answer: `<run>/<eid>: Q: .. A: ..`
+        return rest
+    tag, sep, text = rest.partition(f" {TEST_TAG}: ")
+    return f"{tag}: {text} {TEST_TAG}" if sep and tag.startswith("[") and tag.endswith("]") else rest
+
+
+def _put_notes(out: dict, lines: list[str]) -> None:
+    if lines:
+        out["notes"] = [_wiki_text(ln) for ln in lines[-WIKI_NOTES:]]
+        if len(lines) > WIKI_NOTES:
+            out["notes_left_out"] = len(lines) - WIKI_NOTES
 
 
 def _area_trainers(ex, a, state, mn, starter=None) -> dict[str, list[dict]]:
@@ -551,6 +581,10 @@ def _boss_view(ex, b, cap_only=False, starter=None) -> dict:
                      "ivs": t.get("ivs")} for t in b.get("team") or []]}
     if starter and b.get("kind") == "rival":
         out["variant"] = _variant(b, starter)
+    names = {b["name"].lower(), b["id"].lower()}
+    areas = dict.fromkeys(a for m in b.get("maps") or [] if (a := ex.map_area.get(m)))
+    _put_notes(out, [ln for a in areas for ln in wiki_lines(ex, a)
+                     if any(n in _wiki_text(ln).lower() for n in names)])
     return out
 
 
