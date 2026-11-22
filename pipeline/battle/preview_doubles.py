@@ -148,6 +148,8 @@ def doubles_preview(fs, tables, calc, *, screens: set[str], bench: list | None =
                     r["fullPct"] = [s["minPct"], s["maxPct"]]
                     if x2 := s.get("x2_if_you_move_first"):
                         r["fullPct_x2_if_you_move_first"] = [x2["minPct"], x2["maxPct"]]
+                if "countered" in s:     # the other foe may faint first: the Counter holder takes the full hit
+                    r["countered"] = s["countered"]
             elif "maxPct" in s:
                 r["spreadPct"] = [s["minPct"], s["maxPct"]]
         if k == "mine" and not d & 1 and (x2 := r.pop("x2_if_you_move_first", None)):
