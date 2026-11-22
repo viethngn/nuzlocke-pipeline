@@ -55,7 +55,9 @@ IDLE_STEP = 10
 # and simply comes again after another bound); read the box's own state if a live check shows a miss.
 LEVEL_BOX_FRAMES = 120
 LEVEL_UP = re.compile(r"(.+?) grew to lv\. ?(\d+)", re.I)
-EVOLVE_B_TRIES = 3
+# the scene stops only while B is HELD during its sprite cycle (pokeemerald Task_EvolutionScene checks heldKeys ==
+# B_BUTTON each frame), never on a tap before it: B is held in steps of this many frames, the screen read between
+EVO_HOLD_STEP = 30
 UNKNOWN_FRAMES = 120        # an unknown callback2 must persist this long before it is a stop
 BACK_FRAMES = 300           # after a sub-menu's B: the bag fades out and the battle screen is redrawn
 BACKS = {"move_menu": 1, "bag": 2}   # Bs per sub-menu: the bag's item menu (USE/CANCEL) is a level inside it
@@ -1378,18 +1380,61 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             return self._res(call, "failed", "not_my_turn", self._basic(None, scr),
                              "no evolution scene is waiting for a decision")
         info = self._evo
-        call.events.append({"type": "evolution", "decision": choice, "from": info["from"], "to": info["to"],
-                            "to_species": info["to_species"], "personality": info["personality"]})
+        ev = {"type": "evolution", "decision": choice, "from": info["from"], "to": info["to"],
+              "to_species": info["to_species"], "personality": info["personality"]}
+        call.events.append(ev)
         info["decision"] = choice                   # learn_move inside this scene carries an "allow" on
         call.evo_mode = "allow"
+        try:
+            before = self._mon_by_pers(info["personality"]) if info["personality"] is not None else None
+        except Exception:  # noqa: BLE001 - unread: the outcome is then said unknown
+            before = None
+        stopped = False
         if choice == "cancel":
-            for _ in range(EVOLVE_B_TRIES):
-                if scr.cb2 != info["cb2"] or self._other_evolving(scr) or self._evo_end(scr):
-                    break                           # never B past the decided scene, into another Pokémon's
-                self._tap(call, "B")
-                self._wait(call, 30)
+            held = 0
+            # never B past the decided scene, into another Pokémon's; stop holding at its end text
+            while held < MAX_FRAMES and scr.cb2 == info["cb2"] and not self._other_evolving(scr) \
+                    and not self._evo_end(scr):
+                self._tap(call, "B", EVO_HOLD_STEP, 0)
+                held += EVO_HOLD_STEP
                 scr = self._screen()
-        return self._drive(call)
+            stopped = bool(_said(scr, "stopped evolving", info.get("dotted", ())) - info.get("end_before", frozenset()))
+        r = self._drive(call)
+        self._evo_outcome(r, ev, before, choice, stopped)
+        return r
+
+    def _evo_outcome(self, r: dict, ev: dict, before, choice: str, stopped: bool) -> None:
+        """What the scene did, from the party RAM (the species and moves of the decided Pokémon), not what was asked:
+        a cancel the game ignored is logged as the evolution it was; a move learned in the scene with no question
+        (a free slot) gets its move_learned."""
+        try:
+            after = self._mon_by_pers(before.personality) if before is not None else None
+        except Exception:  # noqa: BLE001
+            after = None
+        if after is not None:
+            logged = {flat(e.get("learned") or "") for e in r["new_events"] if e.get("type") == "move_learned"}
+            gone = [m for m in before.moves if m and m not in after.moves]
+            for mid in after.moves:
+                if mid and mid not in before.moves and flat(name := self.tables.move(mid).name) not in logged:
+                    forgot = self.tables.move(gone[0]).name if len(gone) == 1 else None
+                    r["new_events"].insert(len([e for e in r["new_events"] if e.get("type") != "hits"]),
+                                           {"type": "move_learned", "mon": after.nickname, "learned": name,
+                                            "forgot": forgot, "reason": "learned in the evolution scene",
+                                            "move_slot": list(after.moves).index(mid), "personality": after.personality})
+        if choice != "cancel":
+            return
+        if after is not None and after.species != before.species:
+            evolved = True
+            to = str(self.tables.species(after.species).name)
+            ev.pop("decision")                      # it evolved: the log must not read as a cancel that worked
+            ev.update(asked="cancel", evolved=True, to=to, to_species=after.species)
+        elif stopped or (after is not None and r["status"] == "done"):
+            evolved, to = False, None
+            ev["evolved"] = False
+        else:
+            evolved, to = None, None
+            ev.update(evolved=None, unknown=["evolved"])
+        r["evolution"] = {"asked": choice, "evolved": evolved, "species": to}
 
     # -- end of battle ------------------------------------------------------------------------
     def _outcome(self, call: Call) -> str:

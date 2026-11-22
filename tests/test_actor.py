@@ -457,6 +457,50 @@ def test_evolution_cancel_presses_b_once():
     assert [e["decision"] for e in r["new_events"] if e["type"] == "evolution"] == ["cancel"]
 
 
+def test_evolution_cancel_holds_b_through_the_scene_until_it_stops():
+    """Live (task 24 check 6): B taps before the sprite cycle did not stop it; the game stops an evolution only while
+    B is held during the cycle. B is held in steps, read between, and released once "stopped evolving" shows."""
+    n = win_nodes("evo")
+    n["evo"] = {"cb2": "evo", "vartext": "What?\nHOTWINGS is evolving!", "auto": (60, "cycle")}
+    n["cycle"] = {"cb2": "evo", "vartext": "What?\nHOTWINGS is evolving!", "on": {"B": "evo_x"}}
+    n["evo_x"] = {"cb2": "evo", "vartext": "Huh? HOTWINGS\nstopped evolving!", "on": {"A": "fade"}}
+    n["fade"], n["over"] = FADE, OVER
+    f, a = mk(n)
+    assert a.battle_turn({"move": 0})["reason"] == "evolution"
+    before = len(f.presses)
+    r = a.battle_turn({"evolution": "cancel"})
+    assert r["status"] == "done", r
+    keys = [k for _, k in f.presses[before:]]
+    assert keys[-1] == "A" and set(keys[:-1]) == {"B"} and len(keys) >= 3      # held across the intro into the cycle
+    assert r["evolution"] == {"asked": "cancel", "evolved": False, "species": None}
+    ev = [e for e in r["new_events"] if e["type"] == "evolution"]
+    assert ev[0]["decision"] == "cancel" and ev[0]["evolved"] is False
+
+
+def test_evolution_cancel_the_game_ignored_is_logged_as_the_evolution_with_its_move():
+    """Live (task 24 check 6): Torchic became Combusken after a cancel and learned Double Kick; the log said
+    decision "cancel" and had no move_learned. The party RAM decides what is logged."""
+    n = win_nodes("evo")
+    evolved = [dict(nickname="HOTWINGS", species=256, moves=(10, 45, 22, 0), pp=(32, 40, 25, 0), hp=18, max_hp=20,
+                    level=7, personality=0x11111111)]
+    n["evo"] = {"cb2": "evo", "vartext": "What?\nHOTWINGS is evolving!", "auto": (200, "evo2")}
+    n["evo2"] = {"cb2": "evo", "vartext": "Congratulations! Your HOTWINGS\nevolved into Sp256!", "on": {"A": "evo3"}}
+    n["evo3"] = {"cb2": "evo", "vartext": "HOTWINGS learned\nVine Whip!", "party": evolved, "on": {"A": "fade"}}
+    n["fade"], n["over"] = FADE, OVER
+    f, a = mk(n)
+    assert a.battle_turn({"move": 0})["reason"] == "evolution"
+    r = a.battle_turn({"evolution": "cancel"})
+    assert r["status"] == "done", r
+    assert r["evolution"] == {"asked": "cancel", "evolved": True, "species": "Sp256"}
+    ev = [e for e in r["new_events"] if e["type"] == "evolution"]
+    assert len(ev) == 1 and "decision" not in ev[0] and ev[0]["asked"] == "cancel" and ev[0]["evolved"] is True
+    assert ev[0]["to_species"] == 256 and ev[0]["personality"] == 0x11111111
+    ml = [e for e in r["new_events"] if e["type"] == "move_learned" and e["learned"] == "Vine Whip"]
+    assert ml == [{"type": "move_learned", "mon": "HOTWINGS", "learned": "Vine Whip", "forgot": None,
+                   "reason": "learned in the evolution scene", "move_slot": 2, "personality": 0x11111111}]
+    assert ("evo2", "B") not in f.presses                   # B released at the end text
+
+
 def test_evolution_decision_without_evolution_screen_is_refused():
     f, a = mk(simple_turn())
     r = a.battle_turn({"evolution": "allow"})
