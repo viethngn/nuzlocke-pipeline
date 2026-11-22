@@ -659,3 +659,18 @@ def test_not_sold_hint_says_only_what_the_map_data_knows():
     g = MartGame(money=1000)
     ex, _ = shop_exec(g, set())
     assert "no shop the map data (places.json) marks as a mart" in ex.buy("Potion", 1)["hint"]
+
+
+def test_a_trainer_stop_on_the_way_to_the_mart_or_the_clerk_carries_the_trainers_bag():
+    """Task 20 review: buy's trainer_ahead keeps the walk's `trainers` (team and bag), not only the hint."""
+    seen = {"avoided": False, "on_path": [{"trainer": "Hiker Ed", "at": [4, 0], "items": ["Hyper Potion"]}]}
+    g = MartGame(money=1000)
+    ex = real_reach_exec(g, "clerk", "")
+    ex._nav = lambda: NS(places=[{"map": "9.9", "kind": "mart"}])
+    ex.travel_to = lambda target, **kw: {"status": "interrupted", "reason": "trainer_ahead", "hint": "h", "trainers": seen}
+    assert ex.buy("Potion", 1)["trainers"] == seen
+    g = MartGame(money=1000)
+    ex = real_reach_exec(g, "clerk", "")
+    ex._nurse_spot = lambda world, s, o: ((s.x + 2, s.y), "up")
+    ex.walk_to = lambda x, y, **kw: {"status": "interrupted", "reason": "trainer_ahead", "hint": "h", "trainers": seen}
+    assert ex.buy("Potion", 1)["trainers"] == seen

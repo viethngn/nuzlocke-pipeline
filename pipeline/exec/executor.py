@@ -464,7 +464,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             return None
 
     def _trainer_info(self, tid: int | None) -> dict:
-        """{"trainer": class and name, "team": ["Species Lv (held item)"], "items": its bag} from
+        """{"trainer": class and name, "team": ["Species LvN @ held item"], "items": its bag} from
         extracted/trainers.json, when known (an unknown trainer shows no team and no items)."""
         if getattr(self, "_trainers", None) is None:
             import json
@@ -479,7 +479,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         if t is None:
             return {"trainer": f"trainer {tid}" if tid is not None else "a trainer"}
         return {"trainer": " ".join(x for x in (t.get("class_name"), t.get("name")) if x),
-                "team": [f"{m['species_name']} Lv{m['level']}" + (f" ({m['item_name']})" if m.get("item_name") else "")
+                "team": [f"{m['species_name']} Lv{m['level']}" + (f" @ {m['item_name']}" if m.get("item_name") else "")
                          for m in t.get("party", [])],
                 **({"items": items} if (items := [i["item_name"] for i in t.get("items") or [] if i.get("item_name")])
                    else {}),
