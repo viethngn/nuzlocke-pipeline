@@ -35,7 +35,7 @@ def profile():
 
 
 class Mem:
-    def __init__(self, lock=0, cursor=1, wid=3, bg=0, text="Hi there", cb2=OVER, box=GLYPHS):
+    def __init__(self, lock=0, cursor=1, wid=3, bg=0, text="Hi there", cb2=OVER, box=GLYPHS, n=2, shape=(6, 4)):
         m = self.mem = {}
         m[0x03000000] = struct.pack("<I", SB1)
         m[0x03000004] = struct.pack("<I", SB2)
@@ -46,10 +46,11 @@ class Mem:
         m[SB1 + 4] = bytes([1, 1])
         m[SB2] = encode_text("ABC").ljust(8, b"\xff")
         m[LOCK] = bytes([lock])
-        m[MENU] = bytes([0, 0, cursor, 0, 2, wid, 0, 0, 0, 0, 0, 0])
+        m[MENU] = bytes([0, 0, cursor, 0, n - 1, wid, 0, 0, 0, 0, 0, 0])
         m[TEXT] = encode_text(text).ljust(1000, b"\xff")
         wins = bytearray(b"\xff" * 12 * 32)
         wins[wid * 12] = bg if bg != 0 else 0xFF
+        wins[wid * 12 + 3: wid * 12 + 5] = bytes(shape)   # width, height in tiles (default: a yes/no window)
         if box is not None:      # the field message box: window 0 on bg 0, its pixels at BOX
             wins[0:12] = bytes([0, 2, 15, 27, 4, 15, 1, 0]) + struct.pack("<I", BOX)
             m[BOX] = box
@@ -102,6 +103,14 @@ def test_mode_overworld_unlocked_and_prompt_flag():
     assert st.mode == "overworld" and st.text == "" and not st.prompt_open
     st = read_state(Mem(lock=1, bg=1, cursor=2), profile())
     assert st.mode == "dialogue" and st.prompt_open and st.cursor == 2
+
+
+def test_prompt_open_only_for_a_window_shaped_like_the_menu():
+    # the field message box (27x4) left in a stale two-entry sMenu: plain speech, not a prompt
+    assert not read_state(Mem(lock=1, bg=1, shape=(27, 4)), profile()).prompt_open
+    assert read_state(Mem(lock=1, bg=1, shape=(6, 4)), profile()).prompt_open          # yes/no window
+    assert read_state(Mem(lock=1, bg=1, n=3, shape=(10, 6)), profile()).prompt_open    # three-entry list
+    assert not read_state(Mem(lock=1, bg=1, n=3, shape=(8, 2)), profile()).prompt_open  # height 2 for 3 entries
 
 
 def test_mode_needs_overworld_callback_and_symbols():
