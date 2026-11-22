@@ -930,6 +930,25 @@ def test_step_reports_a_map_change_and_a_dialogue_it_started():
     assert r["reason"] == "dialogue" and "Wait up!" in r["hint"] and r["steps"] == 1
 
 
+def test_step_says_still_moving_when_a_slide_never_settles():
+    sim = Sim(make_world(behaviours={(x, 0): B.MB_ICE for x in range(1, 7)}), facing="right")
+
+    def creep(sim):
+        sim.s.x += 1                     # each read finds the player a tile further on
+    sim.after_advance = creep
+    r = make(sim).step("right")
+    assert r["status"] == "interrupted" and r["reason"] == "still_moving" and r["moved"]["to"] == [sim.s.x, 0]
+
+
+def test_step_slide_chain_stops_before_the_wall_that_ends_it():
+    sim = Sim(make_world(behaviours={(1, 0): B.MB_ICE}, cells={(2, 0): (1, 0)}, warps=[Warp(2, 0, 0, 0, 1, 5)]),
+              facing="right")
+    ex = make(sim)
+    ex._watchers = lambda s, w: HIKER                                    # sees only the wall tile (2, 0)
+    r = ex.step("right")
+    assert r["status"] == "done" and (sim.s.x, sim.s.y) == (1, 0)
+
+
 def test_step_looks_again_for_trainers_before_its_second_press():
     sim = Sim(make_world(), facing="left")
     sim.hook = _turning
@@ -960,7 +979,7 @@ def _room(flags=b"", live=None):
     ex._script_events = [
         {"type": "item_ball", "map": "0.0", "object_id": 2, "source": "object", "item_name": "Potion"},
         {"type": "gift_item", "map": "0.0", "object_id": 3, "source": "object", "item_name": "Ether"},
-        {"type": "gift_mon", "map": "0.0", "object_id": 3, "source": "object", "species_name": "Lotad"},
+        {"type": "gift_mon", "map": "0.0", "object_id": 3, "source": "object", "species_name": "Lotad", "flag": 41},
         {"type": "item_ball", "map": "9.9", "object_id": 4, "source": "object", "item_name": "Elixir"}]
     return sim, ex
 
@@ -971,9 +990,9 @@ def test_room_objects_lists_every_template_with_its_kind():
     rows = ex.room_objects(sim.read(None, None))
     assert rows == [
         {"id": 1, "at": [5, 4], "live": True, "kind": "trainer", "trainer": "Sailor Dock", "beaten": False,
-         "sight": 3, "facing": ["down"]},
-        {"id": 2, "at": [1, 1], "live": False, "kind": "item", "item": "Potion"},
-        {"id": 3, "at": [2, 4], "live": False, "kind": "gift", "species": "Lotad"},
+         "sight": 3, "can_face": ["down"]},
+        {"id": 2, "at": [1, 1], "live": False, "kind": "item", "item": "Potion", "taken": None},   # event has no flag
+        {"id": 3, "at": [2, 4], "live": False, "kind": "gift", "species": "Lotad", "taken": False},
         {"id": 4, "at": [6, 2], "live": False, "kind": "npc"}]      # another map's item ball is not this one
     assert all(len(json.dumps(r)) <= 160 for r in rows)
 
@@ -981,15 +1000,25 @@ def test_room_objects_lists_every_template_with_its_kind():
 def test_room_objects_beaten_trainer_hidden_template_and_untemplated_live_object():
     from pipeline.exec.navigator import TRAINER_FLAGS_START
     flags = bytearray(400)
-    for n in (TRAINER_FLAGS_START + 318, 40):
+    for n in (TRAINER_FLAGS_START + 318, 40, 41):
         flags[n // 8] |= 1 << (n % 8)
     sim, ex = _room(bytes(flags), live=[Obj(9, 3, 3, 0, 7, False)])
     rows = ex.room_objects(sim.read(None, None))
     assert rows[0]["beaten"] is True and rows[0]["live"] is False
     assert 2 not in [r["id"] for r in rows]                              # the taken item ball's flag hides it
+    assert rows[1]["taken"] is True                    # the gift was received: its NPC stays, its event flag is set
     assert rows[-1] == {"id": 9, "at": [3, 3], "live": True, "kind": "npc"}
 
 
 def test_room_objects_beaten_unknown_without_flags():
     sim, ex = _room()                                                    # flags unread: beaten is not guessed
-    assert ex.room_objects(sim.read(None, None))[0]["beaten"] is None
+    rows = ex.room_objects(sim.read(None, None))
+    assert rows[0]["beaten"] is None and rows[0]["beaten_unknown"] == "no flags"
+    assert rows[1]["taken"] is None
+
+
+def test_room_objects_without_events_data_is_unknown_not_npc():
+    sim, ex = _room(bytes(400))
+    ex._script_events = []
+    rows = ex.room_objects(sim.read(None, None))
+    assert [r["kind"] for r in rows] == ["trainer", "unknown", "unknown", "unknown"]

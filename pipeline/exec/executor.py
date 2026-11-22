@@ -509,7 +509,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
     def room_objects(self, s: GameState) -> list[dict]:
         """The map's objects: every ROM template not hidden by its set flag, joined with the live ones by local id,
         then live objects no template names. Kind from the template's trainer type and extracted/script_events.json
-        (trainer, static, gift, item; else npc), never from graphics. Followers are left out."""
+        (trainer, static, gift, item; else npc; unknown when the events data is missing), never from graphics.
+        Followers are left out."""
         if getattr(self, "_script_events", None) is None:
             import json
 
@@ -535,23 +536,27 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             if o is None and t.flag_id and s.flag(t.flag_id):
                 continue                       # hidden by its flag (a taken item ball, a gone NPC)
             e = events.get(t.local_id, {})
+            taken = s.flag(e["flag"]) if s.flags and e.get("flag") else None    # a received gift keeps its object
             row = {"id": t.local_id, "at": [o.x, o.y] if o else [t.x, t.y], "live": o is not None}
             if t.trainer_type or e.get("type") == "trainer_battle":
                 tid = self._trainer_id(t.script)
                 tid = e.get("trainer") if tid is None else tid
                 row |= {"kind": "trainer", "trainer": self._trainer_info(tid)["trainer"],
                         "beaten": s.flag(TRAINER_FLAGS_START + tid) if s.flags and tid is not None else None}
+                if row["beaten"] is None:
+                    row["beaten_unknown"] = "no flags" if not s.flags else "no trainer id"
                 if t.trainer_type:                 # a trainer without one (a leader) battles only when talked to
-                    row |= {"sight": t.trainer_range, "facing": list(_FACINGS.get(t.movement_type, DELTA))
+                    row |= {"sight": t.trainer_range, "can_face": list(_FACINGS.get(t.movement_type, DELTA))
                             if t.trainer_type == 1 else list(DELTA)}
             elif e.get("type") in ("static_mon", "gift_mon"):
-                row |= {"kind": "static" if e["type"] == "static_mon" else "gift", "species": e.get("species_name")}
+                row |= {"kind": "static" if e["type"] == "static_mon" else "gift", "species": e.get("species_name"),
+                        "taken": taken}
             elif e.get("type") == "gift_item":
-                row["kind"] = "gift"
+                row |= {"kind": "gift", "taken": taken}
             elif e.get("type") == "item_ball":
-                row |= {"kind": "item", "item": e.get("item_name")}
+                row |= {"kind": "item", "item": e.get("item_name"), "taken": taken}
             else:
-                row["kind"] = "npc"
+                row["kind"] = "npc" if self._script_events else "unknown"     # no events data: never a guessed npc
             out.append(row)
         out += [{"id": o.local_id, "at": [o.x, o.y], "live": True, "kind": "npc"} for o in live.values()]
         return out
@@ -916,7 +921,10 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 if push is None:
                     break
                 px, py = DELTA[ARROW_TO_KEY[push]]
-                chain.append((chain[-1][0] + px, chain[-1][1] + py))
+                on = (chain[-1][0] + px, chain[-1][1] + py)
+                if not world.in_bounds(*on) or world.tile(*on)[1]:
+                    break                      # a wall ends the slide: the player stops before it
+                chain.append(on)
             warps = {(w.x, w.y): w for w in world.map.warps}
             arrow = here in warps and world.in_bounds(*here) and B.arrow_warp_dir(world.behavior(*here)) == KEY_TO_ARROW[d]
             at = here if arrow else next((p for p in chain if p in warps), None)
@@ -968,6 +976,12 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 last, s = s, self._state()
                 if (s.x, s.y) == (last.x, last.y) and s.mode == "overworld":
                     break
+            else:
+                if len(chain) > 1:
+                    steps += abs(s.x - here[0]) + abs(s.y - here[1])
+                    return res("interrupted", "still_moving", s,
+                               f"the press from {here} was still carrying you at the last read, at {(s.x, s.y)}: "
+                               "look (get_state) before the next move", moved={"from": list(here), "to": [s.x, s.y]})
             same_map = (s.map_group, s.map_num) == pm
             if same_map and s.mode == "overworld" and (s.x, s.y) in warps:
                 s = self._poll_map_change(pm)
