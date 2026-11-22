@@ -1483,11 +1483,16 @@ MOVES.setdefault(METAL_BURST, Move(METAL_BURST, "Metal Burst", 9, PHYS, 1, 100, 
                                    effect_name="EFFECT_METAL_BURST"))
 
 
-def _countered(foe_moves, foe_hp=50):
+class _NoCritCalc(FakeCalc):
+    def calc(self, a, d, m, field=None):
+        return super().calc(a, d, {**m, "isCrit": False}, field)
+
+
+def _countered(foe_moves, foe_hp=50, calc=None):
     from dataclasses import replace
     me = replace(bmon(1, moves=(ROCK_SMASH, 2), hp=90), max_hp=90)
     foe = replace(bmon(3, moves=foe_moves, hp=foe_hp, ability=""), max_hp=100)
-    rows = battle_preview(state(me, foe), T, FakeCalc())["mine"]
+    rows = battle_preview(state(me, foe), T, calc or _NoCritCalc())["mine"]
     return {r["move"]: r.get("countered") for r in rows}
 
 
@@ -1499,3 +1504,6 @@ def test_our_rows_show_what_a_foe_counter_would_return():
     assert _countered((METAL_BURST,)) == {"Rock Smash": {"move": "Metal Burst", "maxPct": 63.4},     # 57 of 90
                                           "Ember": {"move": "Metal Burst", "maxPct": 83.4}}         # 75 of 90
     assert _countered((1,)) == {"Rock Smash": None, "Ember": None}
+    # our critical hit counts: Rock Smash crit 57 HP of the foe's 100 -> 114 back of our 90; Ember's 120 capped at 100
+    assert _countered((21, METAL_BURST), foe_hp=100, calc=FakeCalc()) == {
+        "Rock Smash": {"move": "Counter", "maxPct": 126.7}, "Ember": {"move": "Metal Burst", "maxPct": 166.7}}
