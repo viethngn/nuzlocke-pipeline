@@ -34,9 +34,9 @@ field_poison:
   source: ROM decode 2026-11-20 (find_field_poison) - EventScript_FieldPoison at 0x0830faf1 is never loaded by code; vanilla Emerald loads it from 0x0809ca44
   confirmed: false
 tms_reusable:
-  value: true
-  source: S2 "Reusable TMs"
-  confirmed: false
+  value: false
+  source: live run (live-run note 233) - use_item(TM39) used the TM up, a second use said not_in_bag; S2 "Reusable TMs" is wrong
+  confirmed: true
 hm_system:
   value: if the HM is in the bag and the right badge is owned, any Pokémon that can learn the move uses it in the field; no move slot needed
   source: D1 p3, S1
@@ -69,6 +69,14 @@ minigames:
   value: [Scuba Safari (Pacifidlog; 200 steps or 5 encounters; rewards incl. HM Waterfall), Pinball (Mauville and Mossdeep Game Corners; Pinball Points for balls, items, Alolan forms), Contests moved to Verdanturf, Rustboro Wishing Well (Wishing Star -> random Pokémon), Battle Frontier]
   source: D1 p3, S1
   confirmed: false
+# Play notes the help tool returns as `rom_notes` with help(topic): seen on this ROM, not tool facts.
+guide_notes:
+  new_game:   # one run of this ROM, not verified drivers
+    - "title: Start, Start, A shows the menu; Down, A picks NEW GAME"
+    - "intro: A through the speech; A on \"Model 1\"; then the naming keyboard (`nickname` worked)"
+    - "wall clock: A presses; at \"Is this the correct time?\" press Up (to YES), then A"
+    - "starter bag: Right, A, then A on YES at \"Do you choose this POKeMON?\""
+    - "the starter's nickname is not asked at the bag: the professor asks later in his lab (yes, then `nickname`)"
 docs:
   value:
     - https://pokemonemeraldseaglass.com
