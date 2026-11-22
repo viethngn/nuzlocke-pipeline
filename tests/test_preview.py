@@ -5,8 +5,8 @@ import pytest
 
 from pipeline.battle.mechanics import rules_for
 from pipeline.battle.conditions import Conditions, Entry
-from pipeline.battle.preview import (DANGER_KEYS, PREDICTION_KEYS, STAT_KEYS, _kills, battle_preview, calc_stats,
-                                     compact_switch_ins, evolution_packet, infer_evs,
+from pipeline.battle.preview import (STAT_KEYS, _kills, battle_preview, calc_stats,
+                                     compact_row, compact_switch_ins, evolution_packet, infer_evs,
                                      move_learn_packet, switch_warning, to_calc_move, to_calc_pokemon,
                                      type_chart_patch)
 from pipeline.battle.state import BattleMon, BattleState
@@ -1679,15 +1679,16 @@ def test_turn_summary_switch_ins_are_compact(monkeypatch):
     summary = compact_turn({**full, "switch_ins": list(rows)})
     sizes = (len(json.dumps(rows)), len(json.dumps(small)), len(json.dumps(full)), len(json.dumps(summary)))
     print("switch_ins full/compact, preview full/turn summary:", *sizes)
-    # shortcut: the plan's 35% / 60% need dropping prediction keys; these are the sizes the kept keys give
-    assert sizes[1] <= 0.65 * sizes[0] and sizes[3] <= 0.8 * sizes[2]
+    # shortcut: the plan's 35% / 60% cannot hold when every foe move has a secondary effect (`effects` on us stays,
+    # with the prediction and danger keys); measured 60.3% and 74.1% on this fixture, asserted rounded up
+    assert sizes[1] <= 0.65 * sizes[0] and sizes[3] <= 0.75 * sizes[2]
     assert summary["switch_ins_full"] == "battle_preview" and full["switch_ins"] is rows   # the preview is unchanged
     for f, c in zip(rows, small):
-        assert {k: f[k] for k in ("slot", "name", "hp", "facts", "warning") if k in f} == \
+        assert {k: f[k] for k in ("slot", "name", "hp", "warning") if k in f} == \
             {k: v for k, v in c.items() if k != "theirs"}
         for fr, cr in zip(f["theirs"], c["theirs"]):
-            assert cr == {k: fr[k] for k in PREDICTION_KEYS + DANGER_KEYS if k in fr}   # same numbers, never fewer
-            assert "effects" not in cr and "expected_pct" not in cr
+            assert cr == compact_row(fr)                                       # same numbers, never fewer
+            assert cr["effects"] == fr["effects"] and "expected_pct" not in cr
 
 
 def test_compact_rows_keep_the_prediction(monkeypatch, tmp_path):
@@ -1699,8 +1700,7 @@ def test_compact_rows_keep_the_prediction(monkeypatch, tmp_path):
     rec._preview = full
     whole = rec._shot_data({}, {"type": "faint", "hit": hit})["prediction"]
     rec._preview = small
-    assert whole["maxPct"] and rec._shot_data({}, {"type": "faint", "hit": hit})["prediction"] == \
-        {k: whole[k] for k in PREDICTION_KEYS + DANGER_KEYS if k in whole}
+    assert whole["maxPct"] and rec._shot_data({}, {"type": "faint", "hit": hit})["prediction"] == compact_row(whole)
 
 
 def test_compact_keeps_error_rows_entry_and_doubles_rows_per_foe():
@@ -1717,6 +1717,30 @@ def test_compact_keeps_error_rows_entry_and_doubles_rows_per_foe():
     assert c["theirs"] == {"foe_left": [{"move": "Surf", "maxPct": 50, "could_be_up_to": 65, "bound": True,
                                          "ability_unmodelled": "A", "weather_uncertain": "x", "why": "w"}],
                            "foe_right": {"error": "boom"}}
+
+
+def test_compact_row_keeps_effects_on_us_not_the_self_ones():
+    a, b = compact_switch_ins([{"slot": 1, "theirs": [{"move": "Scald", "maxPct": 20, "effects": ["30% burn"]},
+                                                      {"move": "Overheat", "maxPct": 30,
+                                                       "effects": ["100% self Sp. Atk -2"]}]}])[0]["theirs"]
+    assert a["effects"] == ["30% burn"] and "effects" not in b
+
+
+def test_compact_row_keeps_the_fallback_mark():
+    c = compact_switch_ins([{"slot": 1, "theirs": [{"move": "Odd", "maxPct": 20, "fallback": True}]}])
+    assert c[0]["theirs"][0]["fallback"] is True
+
+
+def test_compact_row_keeps_a_high_crit_chance_only():
+    hi, lo = compact_switch_ins([{"slot": 1, "theirs": [{"move": "A", "maxPct": 20, "crit_chance": 0.5},
+                                                        {"move": "B", "maxPct": 20, "crit_chance": 0.042}]}])[0]["theirs"]
+    assert hi["crit_chance"] == 0.5 and "crit_chance" not in lo
+
+
+def test_compact_switch_ins_drop_facts_and_min_pct():
+    c = compact_switch_ins([{"slot": 1, "name": "GULL", "facts": {"types": ["Water"]},
+                             "theirs": [{"move": "A", "minPct": 17, "maxPct": 20}]}])[0]
+    assert "facts" not in c and c["theirs"] == [{"move": "A", "maxPct": 20}]
 
 
 # -- review fixes: kills_on_rolls safety branches and the countered bound ---------------------------------------

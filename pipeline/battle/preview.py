@@ -1280,21 +1280,33 @@ def switch_ins(state, tables, calc, bench, rules, cond) -> list[dict]:
     return out
 
 
-PREDICTION_KEYS = ("move", "minPct", "maxPct", "critMaxPct", "ko", "could_be_up_to", "crit_could_be_up_to", "bound",
+PREDICTION_KEYS = ("move", "maxPct", "critMaxPct", "ko", "could_be_up_to", "crit_could_be_up_to", "bound",
                    "damage", "grows_to", "x2_if_you_move_first", "fullPct", "fullPct_x2_if_you_move_first",
                    "goes_first", "no_effect", "blocked", "fails")
 # what a compact row also keeps: a danger or an unknown (never shows less danger than the full row)
-DANGER_KEYS = ("ability_unmodelled", "kills_on_rolls", "weather_uncertain", "why", "error", "status", "works")
-_COMPACT_ROW = ("slot", "name", "hp", "entry", "facts", "warning")
+DANGER_KEYS = ("ability_unmodelled", "kills_on_rolls", "weather_uncertain", "why", "error", "status", "works",
+               "fallback")
+_COMPACT_ROW = ("slot", "name", "hp", "entry", "warning")
+_SELF_EFFECT = re.compile(r"\S+ self ")       # "10% self Speed -1": an effect on the foe itself
+
+
+def compact_row(r: dict) -> dict:
+    """A foe row cut to PREDICTION_KEYS and DANGER_KEYS, its `effects` on us (not the "self" ones) and its
+    `crit_chance` when 0.5 or more."""
+    c = {k: r[k] for k in PREDICTION_KEYS + DANGER_KEYS if k in r}
+    if eff := [e for e in r.get("effects") or [] if not _SELF_EFFECT.match(e)]:
+        c["effects"] = eff
+    if (r.get("crit_chance") or 0) >= 0.5:
+        c["crit_chance"] = r["crit_chance"]
+    return c
 
 
 def compact_switch_ins(rows: list[dict]) -> list[dict]:
-    """switch_ins for a turn result: each row's slot, name, hp, entry, facts and warning, and its `theirs` rows cut
-    to PREDICTION_KEYS and DANGER_KEYS (a doubles row's `theirs` per foe position). An `error` row is kept whole."""
-    keep = PREDICTION_KEYS + DANGER_KEYS
-
+    """switch_ins for a turn result: each row's slot, name, hp, entry and warning, and its `theirs` rows cut by
+    compact_row (a doubles row's `theirs` per foe position). An `error` row is kept whole. `facts` (our own Pokemon)
+    and `minPct` are in battle_preview."""
     def cut(rs):
-        return [{k: r[k] for k in keep if k in r} for r in rs] if isinstance(rs, list) else rs
+        return [compact_row(r) for r in rs] if isinstance(rs, list) else rs
 
     out = []
     for row in rows:
