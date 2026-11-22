@@ -421,6 +421,8 @@ def press_buttons(seq: list[dict]) -> dict:
         ex.keys_pressed([k for s in steps for k in s.keys])   # an auto-run key pressed here: the tracked state is stale
         st = read_state(c, p)
         ex.note_text(st)                                       # ...unless its message ("Auto Run Enabled.") is on screen
+        if st.mode == "battle" and ex._battle is not None:
+            ex._battle._run_tries = None    # a raw press may have been a run attempt the actor never counted
         return {"frame": frame, "state": st.summary()}
 
     return _play("press_buttons", {"seq": seq}, lambda: _guard(run))
@@ -558,75 +560,82 @@ def set_running(on: bool, reason: str | None = None) -> dict:
 
 
 @mcp.tool()
-def pc_deposit(slot: int | str, box: int | str, reason: str | None = None) -> dict:
-    """[act] Put the party Pokémon in `slot` (nickname or party index counted from 0) into PC box `box` (number counted from 0 or name), travelling to the nearest Center's PC if needed. Read back after (done/deposited with `box`, `box_slot`; a `pc_deposit` event). Refused before any press for a dead Pokémon outside the graveyard box (use bury), a living one into it, the last living party member, a full box or a bad slot or box. `resolved` names who `slot` went to. `reason` is logged. Details: help("field")"""
+def pc_deposit(slot: int | str, box: int | str, confirm: bool = False, reason: str | None = None) -> dict:
+    """[act] Put the party Pokémon in `slot` (nickname or party index counted from 0) into PC box `box` (number counted from 0 or name), travelling to the nearest Center's PC if needed. Read back after (done/deposited with `box`, `box_slot`; a `pc_deposit` event). Refused before any press for a dead Pokémon outside the graveyard box (use bury), a living one into it, the last living party member, a full box or a bad slot or box. `resolved` names who `slot` went to. confirm: as travel_to. `reason` is logged. Details: help("field")"""
     vals, notes, bad = _by_name([("slot", slot, 1, "")], _party_mons)
     if bad:
         return bad
     slot, = vals
     box = _box_in(box)
-    args = {"slot": slot, "box": box, "reason": reason}
-    return _noted(_shown(_play("pc_deposit", args, lambda: _guard(lambda: _get_ctx()[2].pc_deposit(slot, box)))), notes)
+    args = {"slot": slot, "box": box, "confirm": confirm, "reason": reason}
+    return _noted(_shown(_play("pc_deposit", args, lambda: _guard(lambda: _get_ctx()[2].pc_deposit(
+        slot, box, confirm=confirm)))), notes)
 
 
 @mcp.tool()
-def pc_withdraw(box: int | str, box_slot: int | str, reason: str | None = None) -> dict:
-    """[act] Take the Pokémon in PC box `box` (number counted from 0 or name), `box_slot` (nickname or box slot counted from 0), into the party, at a Pokémon Center PC. Verified (done/withdrawn with `party_slot`; a `pc_withdraw` event). Refused before any press for a dead Pokémon, anything in the graveyard box, a full party or an empty slot. `resolved` names who `box_slot` went to. `reason` is logged. Details: help("field")"""
+def pc_withdraw(box: int | str, box_slot: int | str, confirm: bool = False, reason: str | None = None) -> dict:
+    """[act] Take the Pokémon in PC box `box` (number counted from 0 or name), `box_slot` (nickname or box slot counted from 0), into the party, at a Pokémon Center PC. Verified (done/withdrawn with `party_slot`; a `pc_withdraw` event). Refused before any press for a dead Pokémon, anything in the graveyard box, a full party or an empty slot. `resolved` names who `box_slot` went to. confirm: as travel_to. `reason` is logged. Details: help("field")"""
     box = _box_in(box)
     vals, notes, bad = _by_name([("box_slot", box_slot, 1, "")], lambda: _box_mons(box), "box slot")
     if bad:
         return bad
     box_slot, = vals
-    args = {"box": box, "box_slot": box_slot, "reason": reason}
-    return _noted(_shown(_play("pc_withdraw", args, lambda: _guard(lambda: _get_ctx()[2].pc_withdraw(box, box_slot)))), notes)
+    args = {"box": box, "box_slot": box_slot, "confirm": confirm, "reason": reason}
+    return _noted(_shown(_play("pc_withdraw", args, lambda: _guard(lambda: _get_ctx()[2].pc_withdraw(
+        box, box_slot, confirm=confirm)))), notes)
 
 
 @mcp.tool()
-def pc_move(from_box: int | str, from_slot: int | str, to_box: int | str, reason: str | None = None) -> dict:
-    """[act] Move the boxed Pokémon at `from_box` / `from_slot` (nickname or box slot counted from 0) to the first free slot of `to_box` (boxes: number counted from 0 or name). Verified (done/moved with `box`, `box_slot`; a `pc_move` event). Refused before any press: out of the graveyard box, a living Pokémon into it, a dead one anywhere else, the same box, a full box, an empty slot. `resolved` names who `from_slot` went to. `reason` is logged. Details: help("field")"""
+def pc_move(from_box: int | str, from_slot: int | str, to_box: int | str, confirm: bool = False,
+            reason: str | None = None) -> dict:
+    """[act] Move the boxed Pokémon at `from_box` / `from_slot` (nickname or box slot counted from 0) to the first free slot of `to_box` (boxes: number counted from 0 or name). Verified (done/moved with `box`, `box_slot`; a `pc_move` event). Refused before any press: out of the graveyard box, a living Pokémon into it, a dead one anywhere else, the same box, a full box, an empty slot. `resolved` names who `from_slot` went to. confirm: as travel_to. `reason` is logged. Details: help("field")"""
     from_box, to_box = _box_in(from_box), _box_in(to_box)
     vals, notes, bad = _by_name([("from_slot", from_slot, 1, "")], lambda: _box_mons(from_box), "box slot")
     if bad:
         return bad
     from_slot, = vals
-    args = {"from_box": from_box, "from_slot": from_slot, "to_box": to_box, "reason": reason}
-    return _noted(_shown(_play("pc_move", args, lambda: _guard(lambda: _get_ctx()[2].pc_move(from_box, from_slot, to_box)))), notes)
+    args = {"from_box": from_box, "from_slot": from_slot, "to_box": to_box, "confirm": confirm, "reason": reason}
+    return _noted(_shown(_play("pc_move", args, lambda: _guard(lambda: _get_ctx()[2].pc_move(
+        from_box, from_slot, to_box, confirm=confirm)))), notes)
 
 
 @mcp.tool()
-def bury(slot: int | str, keep_item: bool = False, reason: str | None = None) -> dict:
-    """[act] Put the dead party Pokémon in `slot` (nickname or party index counted from 0) into the graveyard box at a Pokémon Center PC, as pc_deposit does; a `pc_deposit` event with why=bury. Refused (rule_blocked) for a Pokémon that is not dead. One holding an item is refused (holds_item, nothing pressed): take_item first, or `keep_item=True` to bury it with the item (no tool reaches it there). `resolved` names who `slot` went to. `reason` is logged. Details: help("field")"""
+def bury(slot: int | str, keep_item: bool = False, confirm: bool = False, reason: str | None = None) -> dict:
+    """[act] Put the dead party Pokémon in `slot` (nickname or party index counted from 0) into the graveyard box at a Pokémon Center PC, as pc_deposit does; a `pc_deposit` event with why=bury. Refused (rule_blocked) for a Pokémon that is not dead. One holding an item is refused (holds_item, nothing pressed): take_item first, or `keep_item=True` to bury it with the item (no tool reaches it there). `resolved` names who `slot` went to. confirm: as travel_to. `reason` is logged. Details: help("field")"""
     vals, notes, bad = _by_name([("slot", slot, 1, "")], _party_mons)
     if bad:
         return bad
     slot, = vals
-    args = {"slot": slot, "keep_item": keep_item, "reason": reason}
-    return _noted(_shown(_play("bury", args, lambda: _guard(lambda: _get_ctx()[2].bury(slot, _graveyard_ref(),
-                                                                                    keep_item=keep_item)))), notes)
+    args = {"slot": slot, "keep_item": keep_item, "confirm": confirm, "reason": reason}
+    return _noted(_shown(_play("bury", args, lambda: _guard(lambda: _get_ctx()[2].bury(
+        slot, _graveyard_ref(), keep_item=keep_item, confirm=confirm)))), notes)
 
 
 @mcp.tool()
-def bench(slot: int | str, box: int | str | None = None, force: bool = False, reason: str | None = None) -> dict:
-    """[act] Box the party Pokémon in `slot` (nickname or party index counted from 0) because it is over the level cap: into `box` (number counted from 0 or name), else the first box with room that is not the graveyard; as pc_deposit, a `pc_deposit` event with why=bench. Refused (rule_blocked) unless it is above the current cap, unless `force=True` with a `reason` (logged as a rule_note); never a dead Pokémon or the last living one. `resolved` names who `slot` went to. `reason` is logged. Details: help("field")"""
+def bench(slot: int | str, box: int | str | None = None, force: bool = False, confirm: bool = False,
+          reason: str | None = None) -> dict:
+    """[act] Box the party Pokémon in `slot` (nickname or party index counted from 0) because it is over the level cap: into `box` (number counted from 0 or name), else the first box with room that is not the graveyard; as pc_deposit, a `pc_deposit` event with why=bench. Refused (rule_blocked) unless it is above the current cap, unless `force=True` with a `reason` (logged as a rule_note); never a dead Pokémon or the last living one. `resolved` names who `slot` went to. confirm: as travel_to. `reason` is logged. Details: help("field")"""
     vals, notes, bad = _by_name([("slot", slot, 1, "")], _party_mons)
     if bad:
         return bad
     slot, = vals
     box = _box_in(box)
-    args = {"slot": slot, "box": box, "force": force, "reason": reason}
-    return _noted(_shown(_play("bench", args, lambda: _guard(lambda: _get_ctx()[2].bench(slot, box, _graveyard_ref())))), notes)
+    args = {"slot": slot, "box": box, "force": force, "confirm": confirm, "reason": reason}
+    return _noted(_shown(_play("bench", args, lambda: _guard(lambda: _get_ctx()[2].bench(
+        slot, box, _graveyard_ref(), confirm=confirm)))), notes)
 
 
 @mcp.tool()
-def unbench(box: int | str, box_slot: int | str, reason: str | None = None) -> dict:
-    """[act] Take a benched Pokémon (`box`: number counted from 0 or name; `box_slot`: nickname or box slot counted from 0) back into the party once the level cap is at or above its level; as pc_withdraw, a `pc_withdraw` event with why=unbench. Refused (rule_blocked) while it is over the cap, for a dead one or anything in the graveyard box; cap_unknown while the cap cannot be read. `resolved` names who `box_slot` went to. `reason` is logged. Details: help("field")"""
+def unbench(box: int | str, box_slot: int | str, confirm: bool = False, reason: str | None = None) -> dict:
+    """[act] Take a benched Pokémon (`box`: number counted from 0 or name; `box_slot`: nickname or box slot counted from 0) back into the party once the level cap is at or above its level; as pc_withdraw, a `pc_withdraw` event with why=unbench. Refused (rule_blocked) while it is over the cap, for a dead one or anything in the graveyard box; cap_unknown while the cap cannot be read. `resolved` names who `box_slot` went to. confirm: as travel_to. `reason` is logged. Details: help("field")"""
     box = _box_in(box)
     vals, notes, bad = _by_name([("box_slot", box_slot, 1, "")], lambda: _box_mons(box), "box slot")
     if bad:
         return bad
     box_slot, = vals
-    args = {"box": box, "box_slot": box_slot, "reason": reason}
-    return _noted(_shown(_play("unbench", args, lambda: _guard(lambda: _get_ctx()[2].unbench(box, box_slot)))), notes)
+    args = {"box": box, "box_slot": box_slot, "confirm": confirm, "reason": reason}
+    return _noted(_shown(_play("unbench", args, lambda: _guard(lambda: _get_ctx()[2].unbench(
+        box, box_slot, confirm=confirm)))), notes)
 
 
 def _level_cap_now():
