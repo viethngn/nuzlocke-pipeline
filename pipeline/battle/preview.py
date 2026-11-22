@@ -954,6 +954,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     order = turn_order(me, pick["you"]["_mv"] if pick["you"] else None,
                        foe, pick["foe"]["_mv"] if pick["foe"] else None, sfld, rules)
     speed = who_first(me, foe, sfld)
+    order["basis"] = {s: (pick[s]["move"] if pick[s] else None) for s in ("you", "foe")}
 
     mv_of = {s: (pick[s]["_mv"] if pick[s] else None) for s in ("you", "foe")}
     labels = {"you": f"your {getattr(state.player, 'nickname', '') or state.player.name}",
@@ -966,6 +967,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             mv = row.pop("_mv")
             fc = first_chance(user, mv, side, target, mv_of[other[side]] or _PLAIN, sfld, rules)
             moves_first = True if fc == 1 else False if fc == 0 else None
+            row["goes_first"] = round(fc, 3)
             row["hit"] = round((max if side == "foe" else min)(
                 hit_chance(user, target, mv, f, rules, moves_second=(None if moves_first is None else not moves_first))
                 for f in flds), 3)
@@ -1040,7 +1042,6 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         "mine": rows["you"], "theirs": rows["foe"], "speed": speed,
         "hp": {"you": f"{me.hp}/{me.max_hp}", "foe": f"{foe.hp}/{foe.max_hp}"},
         "order": order,
-        "assumed_moves": {s: (pick[s]["move"] if pick[s] else None) for s in ("you", "foe")},
         "act": act,
         "status": {"you": status_text(me), "foe": status_text(foe)},
         "field": _field_summary(state.field),
@@ -1128,7 +1129,7 @@ def _incoming(m, tables) -> BattleMon:
 
 def switch_ins(state, tables, calc, bench, rules, cond) -> list[dict]:
     """For each [(slot, Mon)] of the bench: the foe's known moves against it as it comes in (the same rows as
-    `theirs`), who moves first on the turn after, and a `warning` when one foe hit can KO it. With hazards on our
+    `theirs`, each with its `goes_first`), and a `warning` when one foe hit can KO it. With hazards on our
     side `entry` is what coming in costs it and `hp`, the rows and the warning are after it (HP, poison, Speed -1)."""
     # a switch clears the outgoing side's volatiles and move memory; screens, hazards and the foe's stages stay
     cond = replace(cond, vol={**cond.vol, "you": {}}, last_move={**cond.last_move, "you": None},
@@ -1149,12 +1150,12 @@ def switch_ins(state, tables, calc, bench, rules, cond) -> list[dict]:
             if e["lines"]:
                 row["entry"] = {k: e[k] for k in ("damage", "lines", "status", "speed")}
             if mon.hp <= 0:
-                row.update(theirs=[], first=None, warning=f"{name} faints on entry: {'; '.join(e['lines'])}")
+                row.update(theirs=[], warning=f"{name} faints on entry: {'; '.join(e['lines'])}")
                 out.append(row)
                 continue
             p = battle_preview(replace(state, player=mon, conditions=cond), tables, calc, rules=rules,
                                player_evs=m.evs)
-            row.update(theirs=p["theirs"], first=p["order"]["first"])
+            row["theirs"] = p["theirs"]
             warning = "; ".join([w for w in [switch_warning(p["theirs"], name, mon.hp, m.max_hp)] if w]
                                 + [w for w in p["warnings"] if GOES_FIRST_KO in w or SETUP_LINE in w])
             if warning:

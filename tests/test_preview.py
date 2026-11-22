@@ -206,7 +206,7 @@ def test_order_and_act_in_preview():
     me = bmon(1, moves=(5, 6), spe=10, status="par")
     foe = bmon(2, moves=(1,), spe=200, confusion_turns=2)
     p = battle_preview(state(me, foe), T, FakeCalc())
-    assert p["assumed_moves"]["you"] == "Flamethrower"        # highest expected damage
+    assert p["order"]["basis"]["you"] == "Flamethrower"        # highest expected damage
     assert p["order"]["first"] == "foe"
     assert p["act"]["you"]["p"] == pytest.approx(0.75) and p["act"]["foe"]["p"] < 1
     assert p["status"]["you"] == "PAR" and p["status"]["foe"] == "confused (1–4 turns)"
@@ -516,7 +516,7 @@ def test_preview_row_for_unmodelled_move_says_unknown():
     row = p["mine"][0]
     assert row["damage"] == "unknown" and "minPct" not in row and "maxPct" not in row and row["note"]
     assert all(c[2]["name"] != "Present" for c in calc.calls)
-    assert p["assumed_moves"]["you"] == "Tackle"
+    assert p["order"]["basis"]["you"] == "Tackle"
 
 
 def _theirs(effect, me, foe_kw, cat=PHYS):
@@ -1043,9 +1043,9 @@ def test_dig_landing_without_a_ko_and_going_second():
 
 def test_the_move_a_hidden_battler_is_locked_into_is_the_pick():
     p = battle_preview(_hidden("foe", foe_moves=(6, DIG)), T, FakeCalc())     # Flamethrower would out-damage Dig
-    assert p["assumed_moves"]["foe"] == "Dig"
+    assert p["order"]["basis"]["foe"] == "Dig"
     p = battle_preview(_hidden("you", me_moves=(17, DIG)), T, FakeCalc())
-    assert p["assumed_moves"]["you"] == "Dig"
+    assert p["order"]["basis"]["you"] == "Dig"
 
 
 def test_a_foe_move_that_reaches_our_hidden_pokemon_is_doubled_and_the_others_are_noted():
@@ -1109,7 +1109,7 @@ def test_our_move_with_no_pp_is_blocked_and_never_assumed():
     """Item 153: our 0-PP move was the assumed one and battle_turn refused it."""
     p = battle_preview(state(_pp(bmon(1, moves=(6, 1)), 0, 5), bmon(3, moves=(1,), ability="")), T, FakeCalc())
     assert p["mine"][0]["blocked"] == "no PP left" and "blocked" not in p["mine"][1]
-    assert p["assumed_moves"]["you"] == "Tackle"
+    assert p["order"]["basis"]["you"] == "Tackle"
 
 
 def test_a_foe_move_with_no_pp_keeps_its_numbers_and_is_never_assumed():
@@ -1117,15 +1117,15 @@ def test_a_foe_move_with_no_pp_keeps_its_numbers_and_is_never_assumed():
     p = battle_preview(state(bmon(1), _pp(bmon(3, moves=(6, 1), ability=""), 0, 5)), T, FakeCalc())
     ft = p["theirs"][0]
     assert ft["no_pp"] is True and ft["maxPct"] == 180 and "blocked" not in ft
-    assert p["assumed_moves"]["foe"] == "Tackle" and "foe_struggle" not in p
+    assert p["order"]["basis"]["foe"] == "Tackle" and "foe_struggle" not in p
 
 
 def test_a_foe_with_no_pp_left_struggles_and_a_foe_with_no_moves_read_does_not_raise():
     p = battle_preview(state(bmon(1), _pp(bmon(3, moves=(6, 1), ability=""), 0, 0)), T, FakeCalc())
-    assert p["foe_struggle"] is True and p["assumed_moves"]["foe"] is None
+    assert p["foe_struggle"] is True and p["order"]["basis"]["foe"] is None
     assert any("Struggle" in w and "not shown" in w for w in p["warnings"])     # these tables give no Struggle
     p = battle_preview(state(bmon(1), bmon(3, moves=(), ability="")), T, FakeCalc())
-    assert p["theirs"] == [] and "foe_struggle" not in p and p["assumed_moves"]["foe"] is None
+    assert p["theirs"] == [] and "foe_struggle" not in p and p["order"]["basis"]["foe"] is None
 
 
 def test_foe_setup_best_is_ranked_by_the_bound():
@@ -1246,7 +1246,7 @@ def test_a_foe_with_no_pp_left_gets_a_struggle_row():
     p = battle_preview(state(bmon(1), _pp(bmon(3, moves=(6, 1), ability=""), 0, 0)), WithStruggle(), FakeCalc())
     st = p["theirs"][-1]
     assert st["struggle"] is True and st["move"] == "Struggle" and st["maxPct"] == 100
-    assert p["foe_struggle"] is True and p["assumed_moves"]["foe"] == "Struggle"
+    assert p["foe_struggle"] is True and p["order"]["basis"]["foe"] == "Struggle"
 
 
 def test_suppressed_sun_still_shows_a_foe_freeze_chance():

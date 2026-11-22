@@ -115,11 +115,24 @@ def test_doubles_order_names_priority_movers():
 def test_fake_out_past_its_turn_fails_and_is_never_assumed():
     """Item 145: Fake Out stayed the foe's assumed move after its first turn."""
     s = state(bmon(1, moves=(3,), spe=32), replace(bmon(3, moves=(FAKE_OUT, 1), spe=11, ability=""), personality=7))
-    assert _preview(s, _cond(turn=1))["assumed_moves"]["foe"] == "Fake Out"
+    p1 = _preview(s, _cond(turn=1))
+    assert p1["order"]["basis"]["foe"] == "Fake Out" and p1["theirs"][0]["goes_first"] == 1
     p = _preview(s, _cond(turn=2, first_move="Fake Out"))
     fo = p["theirs"][0]
     assert fo["fails"] == "it works only on its user's first turn out" and "maxPct" in fo
-    assert p["assumed_moves"]["foe"] == "Tackle"
+    assert p["order"]["basis"]["foe"] == "Tackle"
+
+
+def test_every_row_says_whether_it_goes_first_and_no_move_is_assumed():
+    """Audit r3 #14: a slower foe with Quick Attack and a stronger Bite showed one order, from the Bite it was
+    assumed to use."""
+    me = bmon(1, moves=(3,), spe=90)
+    p = _preview(state(me, bmon(2, moves=(QUICK_ATTACK, BITE), spe=10)), bench=[(1, _party_mon("BUOY", 40))])
+    assert "assumed_moves" not in p
+    assert [(r["move"], r["goes_first"]) for r in p["theirs"]] == [("Quick Attack", 1), ("Bite", 0)]
+    assert p["mine"][0]["goes_first"] == 1 and p["order"]["basis"] == {"you": p["mine"][0]["move"], "foe": "Bite"}
+    for row in p["switch_ins"]:
+        assert "first" not in row and all("goes_first" in r for r in row["theirs"])
 
 
 def test_doubles_rows_carry_no_pp_and_blocked():

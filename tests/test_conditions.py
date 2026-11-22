@@ -448,7 +448,7 @@ def test_preview_conditions_block_and_blocked_moves():
                                "foe": {"volatiles": {"leech_seed": True}}, "field": {"gravity": 4}, "turn": 2}
     sd = next(r for r in p["mine"] if r["move"] == "Swords Dance")
     assert "Taunt" in sd["blocked"] and "blocked" not in p["mine"][0]
-    assert p["assumed_moves"]["you"] != "Swords Dance"
+    assert p["order"]["basis"]["you"] != "Swords Dance"
     assert calc.calls[0][3]["gravity"] is True
     assert p["end_of_turn"]["note"].startswith("HP after end-of-turn effects")
     assert any("Leech Seed" in ln["effect"] for ln in p["end_of_turn"]["foe"]["lines"])
