@@ -145,7 +145,17 @@ def test_a_failed_replan_after_moving_is_blocked_not_unreachable():
     r = make(sim).walk_to(5, 0)
     assert r["status"] == "failed" and r["reason"] == "blocked"
     assert r["moved"] == {"from": [0, 0], "steps": 2} and r["blocked"] == [[2, 0, "right"]]
-    assert "the nearest tile you can reach is (2,0)" not in r["hint"]   # (2,0) is 3 from the goal, but here already
+    assert r["hint"] == "the step from (2,0) right into (3,0) did not move you: something not in the map data is there"
+
+
+def test_a_blocked_hint_names_only_what_the_bumps_found():
+    # rows 0-1 open, row 2 solid; unseen barriers at (5,0) and (5,1); an object at (6,0) the walk never reaches
+    cells = {(x, 2): (1, 0) for x in range(W)}
+    sim = Sim(make_world(cells=cells), walls=set(cells) | {(5, 0), (5, 1), (6, 0)})
+    sim.s.objects = [Obj(7, 6, 0, 0, 0, False)]
+    r = make(sim).walk_to(7, 0)
+    assert r["reason"] == "blocked" and r["blocked"] == [[4, 0, "right"], [4, 1, "right"]]
+    assert "object local id" not in r["hint"] and "(4,1) right into (5,1)" in r["hint"]
 
 
 def test_an_object_on_the_only_way_is_named():

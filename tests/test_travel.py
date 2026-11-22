@@ -180,6 +180,15 @@ def test_a_wrong_warp_leg_passes_from_tile_and_no_resume():
     assert r["reason"] == "wrong_warp" and r["from_tile"] == [3, 2] and "resume" not in r
 
 
+def test_a_blocked_leg_passes_what_is_in_the_way_and_no_resume():
+    sim = Sim()
+    sim.on_walk = lambda sim, x, y: {"status": "failed", "reason": "blocked", "steps": 4, "hint": "the step ...",
+                                     "blocked": [[2, 0, "right"]], "moved": {"from": [0, 0], "steps": 2}}
+    r = sim.travel_to([0, 1])
+    assert r["reason"] == "blocked" and "resume" not in r
+    assert r["blocked"] == [[2, 0, "right"]] and r["moved"] == {"from": [0, 0], "steps": 2}
+
+
 def test_cross_tries_the_next_tile_only_when_nothing_was_pressed():
     def run(reason):
         sim = Sim()
