@@ -376,10 +376,12 @@ class PcMixin:
             t = self.travel_to("pokemon_center")
             steps += t.get("steps", 0)
             if t["status"] != "done":
-                return res(t["status"], t["reason"], self._state(), t.get("hint") if t["reason"] != "trainer_ahead" or t.get("two_trainers") else
-                           f"{t.get('hint')}. The PC tools take no fight_trainers: walk there first with "
-                           'travel_to("pokemon_center", fight_trainers=True)', legs=t.get("legs"),
-                           resume="call the tool again to continue")
+                return res(t["status"], t["reason"], self._state(), t.get("hint") if t["reason"] != "trainer_ahead" else
+                           f"{t.get('hint')}. The PC tools take no fight_trainers or detour_limit: walk there first "
+                           'with travel_to("pokemon_center", fight_trainers=True) (or travel_to("pokemon_center", '
+                           "detour_limit=None) to walk around), then call the tool again", legs=t.get("legs"),
+                           resume="call the tool again to continue" if t["reason"] != "trainer_ahead" else
+                           "walk there with travel_to first (see hint), then call the tool again")
             s = self._state()
             key = f"{s.map_group}.{s.map_num}"
             if key not in pcs:

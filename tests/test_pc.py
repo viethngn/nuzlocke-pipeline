@@ -357,6 +357,22 @@ def test_the_pc_menu_is_recognised_by_its_screen_not_its_text():
     clean(g)
 
 
+@pytest.mark.parametrize("stop", [{"two_trainers": True, "double": True}, {}, {"detour": True}])
+def test_a_trainer_stop_on_the_way_to_the_pc_names_the_travel_to_call_first(stop):
+    """The PC tools take no fight_trainers or detour_limit: a two-trainer stop's "call again with fight_trainers=True"
+    is not passed on alone (calling the PC tool again stopped at the same tile); the hint names the walk that can."""
+    g = PcGame(party3())
+    ex = real_reach_exec(g, "pcmenu")
+    ex._nav = lambda: NS(places=[{"map": "9.9", "kind": "pc", "tile": (1, 1)}])
+    ex.travel_to = lambda target: {"status": "interrupted", "reason": "trainer_ahead",
+                                   "hint": "call again with fight_trainers=True", **stop}
+    r = ex.pc_deposit(2, 1)
+    assert r["reason"] == "trainer_ahead" and "take no fight_trainers or detour_limit" in r["hint"]
+    assert 'travel_to("pokemon_center", fight_trainers=True)' in r["hint"]
+    assert 'travel_to("pokemon_center", detour_limit=None)' in r["hint"]
+    assert r["resume"] == "walk there with travel_to first (see hint), then call the tool again"
+
+
 def test_someone_elses_prompt_at_the_pc_is_left_alone():
     g = PcGame(party3())
     r = real_reach_exec(g, "talk").pc_deposit(2, 1)
