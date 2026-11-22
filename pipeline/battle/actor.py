@@ -508,10 +508,12 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             return stop
         if scr.double and scr.mode in ("battle", "party_menu"):
             return self._doubles_turn(call, action, scr)
-        scr = self._to_action_menu(call, scr)
+        advance = action.get("advance") is True and len(action) == 1
+        if not (advance and scr.mode == "bag"):     # an advance pages text: a bag open before it is not its to close
+            scr = self._to_action_menu(call, scr)
         if scr is None:
             return self._back_failed(call)
-        if action.get("advance") is True and len(action) == 1:
+        if advance:
             return self._advance(call, scr)
         if scr.mode == "party_menu" and list(action) == ["switch"]:
             return self._switch_at_menu(call, action["switch"], scr)
@@ -635,6 +637,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
 
     def _advance(self, call: Call, scr: Screen) -> dict:
         """A through battle text (intro, "appeared!") up to the next decision; never B."""
+        if scr.mode == "bag":
+            return self._drive(call)        # no text paged yet: the bag gate (_on_other) stops on unknown_screen
         if scr.mode != "battle" or scr.phase not in ("action_menu", "busy", "printing", "prompt"):
             return self._res(call, "failed", "not_my_turn", self._basic(None, scr),
                              f"advance needs battle text or the action menu (screen: {scr.mode}/{scr.phase})")
@@ -844,11 +848,12 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         """Press A through recognised battle text until the next decision. Never presses on an
         unknown screen, never presses after the overworld is stable."""
         while True:
-            if call.quiet_frames >= MAX_FRAMES:
-                return self._res(call, "failed", "timeout", {"frames": call.frames}, self._log(call))
+            if call.quiet_frames >= MAX_FRAMES:      # `lines` carries the pages read
+                return self._res(call, "failed", "timeout", {"frames": call.frames, "quiet_frames": call.quiet_frames},
+                                 f"no new battle text for {call.quiet_frames} frames; stopped, nothing more pressed")
             if call.frames >= MAX_CALL_FRAMES:
                 why = f"the battle text kept changing for {call.frames} frames without reaching a decision; stopped"
-                return self._res(call, "failed", "timeout", {"frames": call.frames}, self._log(call, why))
+                return self._res(call, "failed", "timeout", {"frames": call.frames}, why)
             scr = self._screen()
             if self._evo is not None and self._evo.get("field") and scr.mode in FIELD_SCENE_EXITS:
                 return self._field_scene_end(call, scr)
@@ -914,13 +919,13 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._tap(call, "A")
         return None
 
-    def _turn_done(self, call: Call, scr: Screen) -> dict:
+    def _turn_done(self, call: Call, scr: Screen, note: str | None = None) -> dict:
         if self._turn_open:                         # once per committed action, however many calls the turn took
             self._turn_open = False
             self.conditions.end_turn()
         st = self._battle_state()
         self._pp_mark(st)
-        return self._res(call, "done", "turn", self._turn_summary(st, scr), self._log(call))
+        return self._res(call, "done", "turn", self._turn_summary(st, scr), note or self._log(call))
 
     def _observe(self, call: Call, text: str) -> None:
         raw = " ".join(text.split())
@@ -1234,7 +1239,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         if scr.mode == "bag" and call.text_after_move and self._sub_menu(scr) == "bag":
             # the turn played and a stray A on the next BAG (the cursor stays there after a ball) opened it
             back = self._to_action_menu(call, scr)
-            return self._turn_done(call, back) if back is not None else self._back_failed(call)
+            return self._turn_done(call, back, "after the turn's text an A opened the battle bag; B closed it (nothing "
+                                               "was used)") if back is not None else self._back_failed(call)
         if scr.mode == "naming_screen":    # the expected result of yes to "Give a nickname?"
             return self._res(call, "interrupted", "naming_keyboard", self._basic(None, scr),
                              "the naming keyboard is open: call nickname(name)", observed_callback2=scr.cb2)
