@@ -920,3 +920,29 @@ gym at (14,18). No fights, no deaths.
      opened the prompt (270 again). `travel_to` to the tile of an unseen blocker says "not walkable" with no hint.
 296. `[gap]` No way for the player to see wall and gate layout as text: it read arms from 240x160 screenshots and
      misplaced them. A text grid of the room (walls, gates and their arms, trainers with facing and range) is needed.
+
+## Run tides-04, stretch 22 (Opus player), 2026-11-22: **the run is lost at Winona**
+The computed gate routes worked: route A matched every checkpoint (three battles where predicted: two doubles, one
+single), route B (all five beaten, fresh entry) matched to (15,3). Monsoon died in the second gym double (Wing
+Attacks from Pidgeot and Aerodactyl). Shared exp in the doubles took Dune and Squall to 34, over the cap 33: both
+benched. Winona was fought with four (Buoy, Seafoam, Bollard, Sandpiper): Fearow, Tropius, Skarmory and Pelipper
+fell, then Altaria (Dragon Dance to +2 Speed, 43/115 HP left) took all four. White-out; 15 dead in the run; 5 badges.
+The run ended after stretch 22; the user had already ordered a pause for a fix round (D-173).
+
+297. `[note]` The rotating-gate model of item 293 is confirmed live: both routes matched every checkpoint.
+298. `[gap]` `press_buttons`: the first tap of a new direction only turns the player, so a list of moves needs one
+     more press at each change of direction, and longer releases (30 to 36 frames) on gate tiles. One step went
+     off-route before the player found this. A "step" primitive that moves exactly one tile is missing.
+299. `[bug]` 285 again: `bury` from inside the gym walked out of the gym (map_changed at (5,7) outside), twice.
+300. `[gap, led to the loss]` Exp in double battles: every Pokémon sent out gains exp; nothing before the battle
+     (`battle_preview`, the cap rule) warned that members at the cap would pass it. Dune and
+     Squall, the two strongest, were benched before the leader. The warning came only after each KO.
+301. `[bug]` `grind`: switched Sandpiper in, who took heavy damage (21/87), and left the party order changed (271, 275).
+302. `[gap]` Preview: Gale Wings shown only as "priority +1" with no ability named; the Flying Gem not modelled (268).
+303. `[bug]` Hit log: 47 damage credited to "Whirlwind" on Sandpiper (the HP gap of the Pokémon dragged in).
+304. `[bug]` 252 again: `party_order(Monsoon, Buoy)` menu_desync; the other order worked.
+305. `[check]` After the white-out `save_game` and `bury` refuse with run_over (right), so the four that fell to
+     Altaria are not in the graveyard box. Check that the ledger and the event log record them as dead with cause.
+306. `[process]` The run was lost with the two best Pokémon alive on the bench and the potions spent on gym
+     trainers. The player chose to fight with four; that is its call (D-171), but the tools gave it no clear view of
+     "exp this battle would put X over the cap" before the battle.
