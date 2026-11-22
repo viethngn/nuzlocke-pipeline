@@ -721,6 +721,33 @@ def test_our_rollout_keeps_base_power_but_says_how_far_it_grows():
     assert unknown["grows_to"] == 960 and "next_hit" not in unknown
 
 
+def test_foe_echoed_voice_counts_our_uses_too():
+    MOVES.setdefault(40, Move(40, "Echoed Voice", NORMAL, SPEC, 40, 100, 15, effect_name="EFFECT_ECHOED_VOICE"))
+
+    def foe_power(streak):
+        calc = FakeCalc()
+        st = state(bmon(1, moves=(1,)), bmon(2, moves=(40,)))
+        st.conditions = Conditions(streak=streak)
+        battle_preview(st, T, calc)
+        return next(m for a, d, m, f in calc.calls if a["species"] == "Combusken")["overrides"]["basePower"]
+    assert foe_power({"you": ("echoed voice", 1), "foe": ("", 0)}) == 80        # we used it last turn: x2
+    assert foe_power({"you": None, "foe": ("", 0)}) == 200                       # our count unknown: the top
+    assert foe_power({"you": ("echoed voice", 1), "foe": None}) == 200
+
+
+def test_foe_grows_to_is_never_below_its_own_row(monkeypatch):
+    import pipeline.battle.preview as pv
+    real = pv.row_adjust
+
+    def raise_foe(row, side, *a, **kw):        # a row_adjust factor the extra grows_to calc does not see
+        real(row, side, *a, **kw)
+        if side == "foe":
+            row["maxPct"] = 5000.0
+    monkeypatch.setattr(pv, "row_adjust", raise_foe)
+    row = battle_preview(_rollout_state({"you": ("", 0), "foe": ("", 0)}), T, FakeCalc())["theirs"][0]
+    assert row["grows_to"] == 5000.0
+
+
 def test_foe_payback_is_doubled_once():
     calc = FakeCalc()
     p = battle_preview(state(bmon(1, moves=(1,)), bmon(2, moves=(16,))), T, calc)

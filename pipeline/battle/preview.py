@@ -694,7 +694,9 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             rng = cm.pop("power_range", None) if cm else None
             recoil = None
             streak, curled = cond.streak.get(side), cond.has(side, "defense_curl")
-            rule = shown_power(mv, side, streak, curled=curled) if cm and "basePower" in cm["overrides"] else None
+            theirs_streak = cond.streak.get(other[side])      # a shared chain (Echoed Voice) counts both sides' uses
+            rule = (shown_power(mv, side, streak, curled=curled, other=theirs_streak)
+                    if cm and "basePower" in cm["overrides"] else None)
             grows = {}         # {row key: power} to fill with one more calc each: how far a chain grows
             if rule:
                 cm["overrides"]["basePower"], keys = rule
@@ -702,7 +704,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                     cm["name"] = "Tackle"      # the calc's own x2 on top of ours would count it twice
                 if "grows_to" in keys:
                     grows = {"grows_to": keys.pop("grows_to")}
-                if side != "foe" and (cp := chain_power(mv, streak, curled=curled)):
+                if side != "foe" and (cp := chain_power(mv, streak, curled=curled, other=theirs_streak)):
                     grows = {"grows_to": cp[1], **({"next_hit": cp[0]} if streak is not None else {})}
                 row.update(keys)
             if not fields_ok:      # power/type/category may be garbage: no numbers, not even "status"
@@ -743,6 +745,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                         res = calc.calc(sp[side], sp[other[side]],
                                         {**cm, "overrides": {**cm["overrides"], "basePower": power}}, cfield)
                         row[key] = res["maxPct"] if key == "grows_to" else [res["minPct"], res["maxPct"]]
+                    if side == "foe" and "grows_to" in row:   # the extra calc skips row_adjust: never below the row
+                        row["grows_to"] = max(row["grows_to"], row["maxPct"])
                 except CalcError as e:
                     row["error"] = str(e)
                     row_adjust(row, side, mons[other[side]], mv, cm, sp, other[side], calc, cfield, fld,
