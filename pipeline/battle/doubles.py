@@ -83,9 +83,9 @@ class DoublesMixin:
         out_now = {fs.battlers[b].personality for b in (0, 2) if fs.battlers[b] is not None}
         partner = self._partner_slots(fs)
         party = self._party()
-        gone = out_now | self._dead(party)
-        return [(i, m) for i, m in enumerate(party)
-                if m is not None and m.hp > 0 and not m.is_egg and m.personality not in gone and i not in partner]
+        dead = self._dead(party)
+        return [(i, m) for i, m in enumerate(party) if m is not None and m.hp > 0 and not m.is_egg
+                and m.personality not in out_now and i not in partner and i not in dead]
 
     def _doubles_block(self, scr) -> dict:
         """get_state's battle block in a double battle: {phase, format, chooser, battlers, prompt_kind?}."""
@@ -387,13 +387,13 @@ class DoublesMixin:
         return self._res(call, "failed", reason, self._basic(None, self._screen()), hint, format=self._format, **extra)
 
     def _dead(self, party) -> set[int]:
-        """Personalities in `party` dead by the rules; none when the run ledger cannot be read (the rules engine
-        checked the call before it ran)."""
+        """Slots of `party` dead by the rules (by slot: Ninjask and Shedinja share a personality); none when the run
+        ledger cannot be read (the rules engine checked the call before it ran)."""
         try:
             led = self.run_ledger() if self.run_ledger else None
         except Exception:  # noqa: BLE001
             led = None
-        return {m.personality for m in party if m is not None and led is not None and led.key(m) in led.dead}
+        return {i for i, m in enumerate(party) if m is not None and led is not None and led.key(m) in led.dead}
 
     def _refused_orders(self, orders: list, fs: FieldState) -> tuple[list[dict], list]:
         """(every refusal {pos, reason, hint}, the party read for them): check_orders, then the item checks."""

@@ -454,7 +454,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             party = self._party()
             dead = self._dead(party)
             return [(i, m) for i, m in enumerate(party)
-                    if m is not None and m.hp > 0 and not m.is_egg and m.personality not in dead
+                    if m is not None and m.hp > 0 and not m.is_egg and i not in dead
                     and (m.personality != active if active is not None else i > 0)]
         except Exception:  # noqa: BLE001 - the preview works without the bench
             return []

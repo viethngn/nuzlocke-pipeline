@@ -137,7 +137,7 @@ def _check_slot(slot, party, dead: set[int], partner_slots: set[int], what: str)
         return f"{what} party slot {slot} holds your partner's Pokémon"
     if p.is_egg:
         return f"{what} party slot {slot} is an Egg"
-    if p.personality in dead:
+    if slot in dead:
         return "rule_blocked", f"{p.nickname} is dead by the rules"
     if p.hp <= 0:
         return f"{p.nickname} has fainted"
@@ -148,7 +148,7 @@ def check_orders(orders: list[Order], fs, party, *, screens: set[str], dead: set
                  tables) -> list[dict]:
     """Every refusal {pos, reason, hint}; [] when the whole turn may be entered.
 
-    `party`: live gPlayerParty (Mon | None per slot). `dead`: personalities dead by the rules.
+    `party`: live gPlayerParty (Mon | None per slot). `dead`: party slots dead by the rules.
     `screens`: the target screens discovered for this ROM."""
     out: list[dict] = []
 
@@ -180,7 +180,7 @@ def check_orders(orders: list[Order], fs, party, *, screens: set[str], dead: set
                                          "Bide): leave it out"))
             continue
         mon = fs.battlers[b]
-        if mon.personality in dead and o.kind != "switch":
+        if fs.party_slots[b] in dead and o.kind != "switch":
             refuse(o.pos, ("rule_blocked", f"{mon.nickname} is dead by the rules: its only order is a switch"))
             continue
         why = None

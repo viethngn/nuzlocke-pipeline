@@ -165,3 +165,22 @@ def test_preview_double_no_switch_in_for_a_member_dead_by_the_rules():
     a.run_ledger = broken
     assert [s["slot"] for s in a.preview()["switch_ins"]] == [2]          # unreadable ledger: today's list
     assert f.presses == []
+
+
+def test_double_live_ninjask_keeps_its_row_and_switch_when_its_shedinja_is_dead():
+    """Ninjask and Shedinja share a personality: the dead one is told apart by its slot, not its personality."""
+    from pipeline.battle.orders import parse_orders
+    f, a = mk({"n": {"ctrls": {0: "act"}, "text": "What will\nGALE do?"}}, "n", calc=FakeCalc())
+    f.party.append(dict(PARTY[2], nickname="HUSK", species=4, hp=0))     # slot 3: Shedinja, TIDE's personality
+    led = RunLedger(shed=frozenset({4}))
+    led.dead[led.key(f.party[3])] = "e1"
+    a.run_ledger = lambda: led
+    assert [s["slot"] for s in a.preview()["switch_ins"]] == [2]
+    fs = a._field()
+    orders, err = parse_orders({"orders": [{"pos": "left", "switch": 2}, {"pos": "right", "move": 0,
+                                                                          "target": "foe_left"}]}, fs.format)
+    assert err is None and a._refused_orders(orders, fs)[0] == []
+    orders, _ = parse_orders({"orders": [{"pos": "left", "switch": 3}, {"pos": "right", "move": 0,
+                                                                       "target": "foe_left"}]}, fs.format)
+    assert [r["reason"] for r in a._refused_orders(orders, fs)[0]] == ["rule_blocked"]
+    assert f.presses == []
