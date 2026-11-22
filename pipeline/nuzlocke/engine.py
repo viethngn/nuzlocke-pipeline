@@ -1028,7 +1028,13 @@ class RulesEngine:
 
     def _grind_unused(self, map_, method: str) -> str | None:
         """rule_blocked when the encounter slot `method` on `map_` is still unused: a battle for experience there
-        would spend it (grind_battles and find_encounter(purpose="grind") alike)."""
+        would spend it (grind_battles and find_encounter(purpose="grind") alike). A map with no wild table for the
+        method (or in no area) has nothing to spend: None."""
+        area = self.areas.get(self.area_of(map_)) or {}
+        if area == {} or ("by_map" in area and not any(
+                t == method or (method == "rod" and t.endswith("_rod"))
+                for t in area["by_map"].get(f"{map_[0]}.{map_[1]}") or [])):
+            return None
         key = self.area_key(map_, method)
         if key is None or self._slot_used(map_, method):
             return None
