@@ -1234,3 +1234,15 @@ def test_preview_trainer_items_after_a_restart_mid_battle(monkeypatch):
 def test_preview_has_no_trainer_items_in_a_wild_battle(monkeypatch):
     a = _items_actor(monkeypatch, "Wild Wurmple used Tackle!", trainer=False)
     assert "trainer_items" not in a.preview()
+
+
+def test_turn_summary_carries_compact_switch_ins_and_preview_keeps_the_full_rows():
+    f = FakeBattle({"a": act("t"), "t": text("x", "a")}, "a")
+    a = BattleActor(f, make_profile(), FakeTables(), calc=object(), reader=f.reader)
+    row = {"slot": 1, "name": "GULL", "hp": "9/14", "warning": "w",
+           "theirs": [{"move": "Ember", "maxPct": 80, "hit": 1.0, "effects": ["10% burn"], "expected_pct": 70}]}
+    a._preview_of = lambda st: {"theirs": [], "switch_ins": [dict(row)]}
+    out = a._turn_summary(object(), NS(phase="action_menu"))
+    assert out["switch_ins"] == [{**row, "theirs": [{"move": "Ember", "maxPct": 80}]}]
+    assert out["switch_ins_full"] == "battle_preview" and out["phase"] == "action_menu"
+    assert a.preview()["switch_ins"] == [row]          # battle_preview keeps every key
