@@ -9,7 +9,7 @@ LEGEND = ('@ you, # wall, . floor, " tall grass (cave etc. unmarked), ~ water, v
           '? special (current, ice, slide, hole, one-way), ! floor in unbeaten sight (else: sight_unmarked), blank off '
           'map. Caps: seen now; lower: ROM spot, may be gone. T trainer, B beaten, I item, O other, U unknown. Heights '
           'not drawn: bridges/raised floors may not connect')
-SIGHT_LIST_MAX = 3      # shortcut: nearest 3 only so the result stays small; raise it if players miss watched tiles
+SIGHT_LIST_MAX = 3      # shortcut: room_grid lists the nearest 3 and counts the rest, to stay small; raise it if players miss tiles
 _LEDGE = {"south": "v", "north": "^", "west": "<", "east": ">"}
 # Walkable behaviours that move or stop the player in a way the grid does not draw.
 _SPECIAL = {B.MB_ICE, B.MB_THIN_ICE, B.MB_CRACKED_ICE, B.MB_CRACKED_FLOOR, B.MB_CRACKED_FLOOR_HOLE, B.MB_MT_PYRE_HOLE,
@@ -67,9 +67,9 @@ def text_grid(world: World, at: tuple[int, int], objects: list[dict], sight: set
 
 def sight_unmarked(rows: list[str], origin: tuple[int, int], sight: set) -> list[list[int]]:
     """Tiles in the window a trainer sees that carry no `!` (grass, a ledge, water, an object, you), nearest the
-    window's centre first, at most SIGHT_LIST_MAX, as [x, y]."""
+    window's centre first, as [x, y] (room_grid keeps the first SIGHT_LIST_MAX)."""
     cx, cy = origin[0] + len(rows[0]) // 2, origin[1] + len(rows) // 2
     hits = sorted((abs(x - cx) + abs(y - cy), y, x) for x, y in sight
                   if 0 <= y - origin[1] < len(rows) and 0 <= x - origin[0] < len(rows[0])
                   and rows[y - origin[1]][x - origin[0]] != "!")
-    return [[x, y] for _, y, x in hits[:SIGHT_LIST_MAX]]
+    return [[x, y] for _, y, x in hits]

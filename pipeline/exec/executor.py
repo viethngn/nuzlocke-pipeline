@@ -20,7 +20,7 @@ from pipeline.rom.profile import Profile
 from pipeline.state.reader import GameState, read_state
 from pipeline.world import behaviors as B
 from pipeline.world.graph import DYNAMIC_MAP, WARP_ID_NONE
-from pipeline.world.grid import LEGEND, text_grid
+from pipeline.world.grid import LEGEND, SIGHT_LIST_MAX, sight_unmarked, text_grid
 from pipeline.world.rom_image import RomImage
 from pipeline.world.world import World, WorldCache
 
@@ -566,8 +566,14 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         top-left tile is `origin`, so a cell's map coordinates are origin + (column, row)."""
         world = self.world_cache.get(self.client, self.profile, self.rom, s)
         sight = set().union(*(w["tiles"] for w in self._watchers(s, world)))
-        return {"origin": [s.x - 7, s.y - 5], "rows": text_grid(world, (s.x, s.y), self.room_objects(s), sight),
-                "legend": LEGEND}
+        origin = [s.x - 7, s.y - 5]
+        rows = text_grid(world, (s.x, s.y), self.room_objects(s), sight)
+        out = {"origin": origin, "rows": rows, "legend": LEGEND}
+        if seen := sight_unmarked(rows, origin, sight):          # sight over grass, a ledge or water carries no `!`
+            out["sight_unmarked"] = seen[:SIGHT_LIST_MAX]
+            if len(seen) > SIGHT_LIST_MAX:
+                out["sight_unmarked_more"] = len(seen) - SIGHT_LIST_MAX
+        return out
 
     def _stop_reason(self, s: GameState, prev: GameState | None = None) -> str:
         """Why a walk stopped off the field: egg_hatching ("Oh?" with an Egg due, or an Egg that just hatched),
