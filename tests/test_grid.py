@@ -65,33 +65,44 @@ def test_the_legend_says_what_the_grid_does_not_draw():
         assert words in LEGEND
 
 
-def test_room_grid_on_a_full_15x11_window_stays_under_850_characters():
-    grass = {(x, y): B.MB_TALL_GRASS for x in range(8) for y in range(6)}
-    world = make_world(behaviours=grass)
+def _room_grid(rng, grass=True):
+    world = make_world(behaviours={(x, y): B.MB_TALL_GRASS for x in range(8) for y in range(6)} if grass else None)
     world.map.objects = [ObjectEvent(local_id=1, graphics_id=7, x=5, y=1, elevation=0, script=0x08000000, flag_id=0,
-                                     movement_type=8, trainer_type=1, trainer_range=3)]
+                                     movement_type=8, trainer_type=1, trainer_range=rng)]
     sim = Sim(world, pos=(3, 2))
     sim.s.objects = [Obj(1, 5, 1, 0, 7, False)]
     ex = make(sim)
     ex._script_events = []
-    r = ex.room_grid(sim.read(None, None))
+    return ex.room_grid(sim.read(None, None))
+
+
+def test_room_grid_on_a_full_15x11_window_stays_under_880_characters():
+    r = _room_grid(3)
     assert r["origin"] == [-4, -3] and len(r["rows"]) == 11 and all(len(row) == 15 for row in r["rows"])
     assert r["rows"][5][7] == "@" and r["rows"][4][9] == "T" and r["rows"][5][9] == '"'   # sight never hides grass
-    assert len(json.dumps(r)) <= 850
+    assert len(json.dumps(r)) <= 880
     for x0, y0 in ([-7, -5], [999, 999]):                                 # all grass: each cell escaped in JSON
         seen = [[x0 + 14, y0 + k] for k in range(SIGHT_LIST_MAX)]
-        worst = {"origin": [x0, y0], "rows": ['"' * 15] * 11, "legend": LEGEND, "sight_unmarked": seen}
-        assert len(json.dumps(worst)) <= 850
+        worst = {"origin": [x0, y0], "rows": ['"' * 15] * 11, "legend": LEGEND, "sight_unmarked": seen,
+                 "sight_unmarked_more": 162}                              # at most 165 cells, 3 listed
+        assert len(json.dumps(worst)) <= 880
+
+
+def test_room_grid_lists_sight_over_grass_and_counts_what_it_cut():
+    r = _room_grid(3)
+    assert r["sight_unmarked"] == [[5, 2], [5, 3], [5, 4]] and "sight_unmarked_more" not in r
+    r = _room_grid(5)                                                     # (5, 2) .. (5, 6): 5 tiles, 3 listed
+    assert r["sight_unmarked"] == [[5, 2], [5, 3], [5, 4]] and r["sight_unmarked_more"] == 2
+    r = _room_grid(3, grass=False)                                        # sight over floor is drawn as `!`
+    assert "sight_unmarked" not in r and "sight_unmarked_more" not in r and r["rows"][5][9] == "!"
 
 
 def test_sight_over_grass_or_a_ledge_is_listed_and_floor_sight_is_not():
     sight = {(0, 0), (1, 3), (2, 1), (2, 2)}                             # grass, ledge, floor, the player
     rows = text_grid(_fixture(), (2, 2), [], sight, half_w=2, half_h=2)
-    assert sight_unmarked(rows, (0, 0), sight) == [[2, 2], [1, 3], [0, 0]][:SIGHT_LIST_MAX]
+    assert sight_unmarked(rows, (0, 0), sight) == [[2, 2], [1, 3], [0, 0]]
     assert sight_unmarked(rows, (0, 0), {(2, 1)}) == []
-    many = {(x, y) for x in range(5) for y in range(3)} - {(3, 0), (3, 1), (3, 2)}
-    assert len(sight_unmarked(text_grid(_fixture(), (2, 2), [], many, half_w=2, half_h=2), (0, 0),
-                              many | {(0, 0)} | {(9, 9)})) <= SIGHT_LIST_MAX
+    assert sight_unmarked(rows, (0, 0), {(9, 9)}) == []                  # outside the window
 
 
 def test_a_live_object_wins_a_shared_tile_then_a_trainer():
