@@ -189,6 +189,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._pp_base: dict = {}                 # side -> (personality, {move: PP}) read at the last action menu
         self._items_used: list[dict] = []        # this battle's battle_item events (user, item) from the hit log
         self._items_unread = False               # a battle open at a restart: its earlier item lines are not counted
+        self._items_ctx: tuple | None = None     # (foe party, player names) read once per battle for trainer_items
+        self._battle_key: tuple | None = None    # (run ledger, trainer battles it closed): a rematch keeps the foe ids
 
     # -- primitives ---------------------------------------------------------------------------
     def _begin(self, goal: dict) -> Call:
@@ -225,6 +227,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         except Exception:  # noqa: BLE001 - unnamed, an unprefixed line reads as ours (Gen 3 prefixes only the foe)
             pass
         for step in log["steps"]:
+            # the page still on screen is not fed again by the next call (recorder.open_battle_log's rule)
+            self._last_page = None if step["ended"] else (step["lines"][-1] if step["lines"] else self._last_page)
             for line in step["lines"]:
                 c.feed(line)
                 self._battle_lines.append(line)
@@ -430,7 +434,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
 
     def _trainer_items(self) -> dict | None:
         """preview.trainer_items for this battle: a use counts when its line names someone other than the player
-        ("You" or the player's name); with the player's name unread such a line's owner is unknown (used_unknown)."""
+        ("You" or the player's name); with the player's name unread such a line's owner is unknown (used_unknown).
+        The foe party and the player's name are read once per battle."""
         try:
             if self._trainers is None:
                 import json
@@ -438,14 +443,20 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                 from pipeline import paths
                 self._trainers = json.loads(
                     (paths.rom_dir(self.profile.rom_id) / "extracted" / "trainers.json").read_text())
-            gs = self._reader(self.client, self.profile)
-            me = {"you", str(getattr(gs, "player_name", "") or "").strip().casefold()} - {""}
+            if self._items_ctx is None:
+                gs = self._reader(self.client, self.profile)
+                party = getattr(gs, "enemy_party", None)
+                me = frozenset({"you", str(getattr(gs, "player_name", "") or "").strip().casefold()} - {""})
+                if not party:
+                    return trainer_items(party, self._trainers, [])     # unread: said, not cached
+                self._items_ctx = (party, me)
+            party, me = self._items_ctx
             other = [e["item"] for e in self._items_used if str(e.get("user") or "").strip().casefold() not in me]
             named = len(me) > 1
-            return trainer_items(getattr(gs, "enemy_party", None), self._trainers, other if named else [],
+            return trainer_items(party, self._trainers, other if named else [],
                                  used_unknown=self._items_unread or bool(other and not named))
-        except Exception:  # noqa: BLE001 - no trainer data or a failed read: the preview works without it
-            return None
+        except Exception as e:  # noqa: BLE001 - no trainer data or a failed read: said, the preview works without it
+            return {"unknown": f"the trainer's items could not be read ({type(e).__name__})"}
 
     def _exp_cap_note(self, battlers: list) -> dict | None:
         """The rules engine's note when a KO (or a catch: exp as a KO) could take a member past the level cap."""
@@ -604,6 +615,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                 return {"error": f"not in a battle (screen: {scr.mode})"}
             if self.calc is None:
                 return {"error": "the damage calc is not available (is node installed?)"}
+            self._check_new_battle()
             self._restore_turn()
             if scr.double:
                 fs = self._field()
@@ -1401,10 +1413,21 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._last_page = None
         self._trainer = False
         self._items_used, self._items_unread = [], False
+        self._items_ctx = None
 
     def _check_new_battle(self) -> None:
-        """A different gEnemyParty[0].personality than the last call saw is a new battle: drop what a battle that was
-        closed late (by the recorder, or ended under press_buttons) left behind."""
+        """A different gEnemyParty[0].personality than the last call saw, or another trainer battle closed in the run's
+        log (a rematch keeps the foe's personalities), is a new battle: drop what a battle that was closed late (by the
+        recorder, or ended under press_buttons) left behind."""
+        try:
+            led = self.run_ledger() if self.run_ledger else None
+            key = None if led is None else (id(led), len(led.trainer_battles))
+        except Exception:  # noqa: BLE001 - no ledger: the personality alone tells battles apart
+            key = None
+        if key is not None and self._battle_key not in (None, key):
+            self._reset_battle()
+        if key is not None:
+            self._battle_key = key
         sym = self.profile.symbols.get("gEnemyParty")
         if sym is None:
             return

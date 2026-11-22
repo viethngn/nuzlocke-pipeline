@@ -979,7 +979,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         if unknown := [r["move"] for r in rs if "maxPct" not in r and "error" not in r]:
             out["unknown"] = unknown        # damage not modelled: the best below may not be the foe's strongest
         # a row with numbers counts even with an error (one suppressed-weather run failed): it is still unknown below
-        known = sorted((r for r in rs if "maxPct" in r), reverse=True,
+        # a bound (Counter and kin: at most what it could return) is not a hit the setup move raises
+        known = sorted((r for r in rs if "maxPct" in r and not r.get("bound")), reverse=True,
                        key=lambda r: (upper_pct(r, "maxPct"), upper_pct(r, "critMaxPct")))
         if known:
             out["best"] = {k: known[0][k] for k in ("move", "maxPct", "critMaxPct", "could_be_up_to",
@@ -1534,10 +1535,13 @@ def evolution_packet(mon, from_species: int, to_species: int, tables) -> dict:
 def trainer_items(enemy_party, trainers: list[dict], used: list[str], used_unknown: bool = False) -> dict | None:
     """The foe trainer's bag items (extracted/trainers.json), matched by its party (species and level per slot: RAM
     holds no trainer id), minus one per item in `used` (this battle's item lines naming someone other than the player). Several
-    matches with different items: {"items_unknown": [names]}. None: no match, or no items. `used_unknown`: an item
+    matches with different items: {"items_unknown": [names]}. {"unknown": why}: the party is unread or no trainer has it.
+    None: a matched trainer with no items. `used_unknown`: an item
     line's owner or some of this battle's lines are unread: `items` is then an upper bound (never fewer than it has)."""
     party = [(m.species, m.level) for m in enemy_party or []]
     hits = [t for t in trainers if party and [(m.get("species"), m.get("level")) for m in t.get("party") or []] == party]
+    if not hits:
+        return {"unknown": "the foe's party is unread" if not party else "no trainer in the ROM's data has this party"}
     lists = [[i["item_name"] for i in t.get("items") or [] if i.get("item_name")] for t in hits]
     if not any(lists):
         return None

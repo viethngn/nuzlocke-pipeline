@@ -1137,6 +1137,15 @@ def test_foe_setup_best_is_ranked_by_the_bound():
     assert iu["best"]["move"] == "Tackle" and iu["best"]["maxPct"] < 150 <= iu["best"]["could_be_up_to"]
 
 
+def test_foe_setup_does_not_rank_a_bound_as_a_hit():
+    # Counter's 150% (2x the foe's 60 HP of our 80) is at most what it returns, not raised by Dragon Dance
+    out = battle_preview(state(bmon(1, hp=40), bmon(3, moves=(19, 21), hp=60, ability="")), T, BoostCalc(), rules=R9)
+    iu = next(r for r in out["theirs"] if r["move"] == "Dragon Dance")["if_used"]
+    assert next(r for r in out["theirs"] if r["move"] == "Counter").get("bound")
+    assert "best" not in iu
+    assert not [w for w in out["warnings"] if "(setup move)" in w and "Counter" in w]
+
+
 def test_foe_setup_ko_warning_by_a_critical_hit_only():
     out = battle_preview(state(bmon(1, hp=40), bmon(3, moves=(19, 22), ability="")), T, BoostCalc(), rules=R9)
     assert "after Dragon Dance (setup move), the foe's Pound can KO Torchic with a critical hit" in out["warnings"]
@@ -1620,9 +1629,11 @@ def test_trainer_items_several_matches():
 def test_trainer_items_none_without_a_match_or_items():
     from pipeline.battle.preview import trainer_items
     foe = [NS(species=s, level=lv) for s, lv in NORMAN]
-    assert trainer_items(foe, [_trainer("Leader", "Norman", [(327, 27)], ["Potion"])], []) is None
-    assert trainer_items(foe, [_trainer("Leader", "Norman", NORMAN, [])], []) is None
-    assert trainer_items([], [_trainer("A", "B", [], ["Potion"])], []) is None
+    assert trainer_items(foe, [_trainer("Leader", "Norman", NORMAN, [])], []) is None     # matched, no items
+    # no match, or an unread party: unknown is said, never an absent key
+    assert trainer_items(foe, [_trainer("Leader", "Norman", [(327, 27)], ["Potion"])], []) == {
+        "unknown": "no trainer in the ROM's data has this party"}
+    assert trainer_items([], [_trainer("A", "B", [], ["Potion"])], []) == {"unknown": "the foe's party is unread"}
 
 
 # -- compact switch-in rows for turn results ---------------------------------------------------
