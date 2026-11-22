@@ -29,6 +29,7 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 | gBattlerControllerFuncs | 0x03002244 | | | u32 [0] is ROM pointer 0x0805CD35 in the action menu (also after B from the move menu) and 0x0805D5CD in the move menu, constant across 4 / 3 snapshots over 30 frames; [1] is a ROM pointer throughout; constant 0x080666D1 during the RUN text; 1 candidate(s) after narrowing |
 | sb1.bagPokeBalls | 0x00000740 | | | u16 item id 1 (POKé BALL) at SaveBlock1+0x740; quantity XOR key16 0xC110 == 5 (the in-game count); 2 candidate(s) |
 | sb2.encryptionKey | 0x000000AC | | | u32 at SaveBlock2+0xAC has low 16 bits 0xC110, the key that makes the ball quantity read 5; vanilla offset |
+| sb2.autoRun | 0x00000F2C | | | measured live on a test run, 2026-11-20 (Route 116), five toggles labelled by the game's message: bit 0 of 0x0200C8D8 read 1 after every "Auto Run Enabled." and 0 after every "Auto Run Disabled.", and stayed 1 through a 5-step walk; gSaveBlock2Ptr read 0x0200B9AC then, so SaveBlock2+0xF2C (vanilla sizeof(SaveBlock2) is 0xF2C: Seaglass appended it); read through the pointer, the save blocks relocate |
 | gBagPosition.pocket | 0x0200B0F1 | | | battle bag: byte +/-1 on Right/Left and restored; structural: cursorPosition[pocket] == pocket+3+2*pocket (pocket 1); 2 pocket and 53 cursor candidate(s) |
 | gBagPosition.cursor | 0x0200B0F6 | | | battle bag: byte +/-1 on Down/Up and restored; structural: cursorPosition[pocket] == pocket+3+2*pocket; 2 pocket and 53 cursor candidate(s) |
 | gBagPosition | 0x0200B0EC | | | structural: struct BagPosition base = pocket byte 0x0200B0F1 - 5; 2 pocket and 53 cursor candidate(s) |
@@ -40,7 +41,7 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 | sStartMenuActions | 0x0201D334 | | | start menu: 7 (sMenu entry count) distinct u8 action ids at 0x0201D334, each indexing the ROM table of {text, func} entries at 0x0895F500; texts ['POKéDEX', 'POKéMON', 'BAG', 'DEXNAV', '', 'SAVE', 'OPTION']; 1 candidate |
 | gStartMenuCursor | 0x02018AD6 | | | start menu: u8 +1 on Down and back on Up (2 cycles), it is sMenu.cursorPos (sMenu 0x02018AD4 + 2); 6 candidate(s) |
 | gPartyMenuCursor | 0x0201996D | | | party menu: u8 +1 on Down and back on Up (2 cycles), reads [0, 1, 2, 3, 4, 5, 7, 0] over Down x7 (slots 0..5, CANCEL, wrap); 3 cycling candidate(s), the only one that leaves 0..5 on CANCEL |
-| sPartySubmenuActions | 0x0201D82F | | | party submenu: 6 (sMenu entry count) distinct u8 action ids at 0x0201D82F, each indexing the ROM table of {text, func} entries at 0x0869ECF0; texts ['SUMMARY', 'SWITCH', 'FOLLOWER', 'ITEM', 'POKéDEX', 'CANCEL']; 1 candidate |
+| sPartySubmenuActions | 0x0201D82F | | | party submenu: 6 (sMenu entry count) distinct u8 action ids at 0x0201D82F, each indexing the ROM table of {text, func} entries at 0x0869ECF0; texts ['SUMMARY', 'SWITCH', 'FOLLOWER', 'ITEM', 'POKéDEX', 'CANCEL']; 1 candidate; a heap field (PartyMenuInternal.actions = *sPartyMenuInternal + 15; the heap runs 0x0201D810-0x02039810, D-142): evidence only, never read. Live 2026-11-20 in the Rustboro Pokémon Center this address held [2, 0, 0, 0, 0, 3] (decoded FOLLOWER, SUMMARY x4, SET) while the submenu showed six entries at pointer 0x0201DA9C + 15 |
 | gPartySubmenuCursor | 0x02018AD6 | | | party submenu: u8 +1 on Down and back on Up (2 cycles), it is sMenu.cursorPos (sMenu 0x02018AD4 + 2); 2 candidate(s) |
 | sBoxCursorArea | 0x0201A174 | | | byte before the position: 0 in the box, 2 on the box title (Up from row 1) |
 | sBoxCursorPosition | 0x0201A175 | | | follows Right/Left by 1 and Down/Up by 6 over 3 cycles, steady when idle: 1 candidate (a cursor in the box) |
@@ -51,7 +52,7 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 | sMartInfo.itemList | 0x0201D284 | | | pointer to the ROM list of 11 item ids [1, 28, 43, 44, 47, 120, 114, 125, 121, 122, 199] at 0x082A1110, followed by the u16 item count (read live: the list changes per clerk and badge count) |
 | gTextPrinters | 0x0203B51C | | | while "A POKéMON's on the hook!" was on screen two EWRAM words, 0x24 apart (the TextPrinter stride), pointed into that ROM string (0x08967AFC and the same string's later character): printer[0].currentChar and printer[1].currentChar. Recorded by hand from that live check (no discovery step yet); static EWRAM, so stable across sessions. The fishing texts ("Oh! A bite!", "Not even a nibble...") are ROM strings printed directly: they never pass through gStringVar4. |
 | gMoveForgetCursor | 0x020218EA | | | forget-move screen (the field's, after TM Facade on a 4-move Pokémon): a stricter ladder than the +1/-1 cycle: the byte reads k, k+1, k+2, k+3 over three Down presses (steady while idle) and is back at k after three Up presses; 1 candidate (the summary screen's animated tiles satisfy the plain cycle 85 times). It sits in the summary screen's heap struct (not a fixed global): learn_move re-reads it before every A |
-| sPartyMenuInternal | 0x02019960 | | | EWRAM pointer 0x0201D820 at -13 bytes from gPartyMenuCursor; the only one of 64 words that lands 0..64 before sPartySubmenuActions 0x0201D82F (offset 15) |
+| sPartyMenuInternal | 0x02019960 | | | EWRAM pointer 0x0201D820 at -13 bytes from gPartyMenuCursor; the only one of 64 words that lands 0..64 before sPartySubmenuActions 0x0201D82F (offset 15); live 2026-11-20 (test run, Rustboro Pokémon Center, slot submenu open with SUMMARY, SWITCH, FOLLOWER, ITEM, POKéDEX, CANCEL): the pointer read 0x0201DA9C, not the field's 0x0201D820 (the heap is laid out differently there); pointer + 15 (layouts.PartyMenuInternal.actions) held [0, 1, 2, 8, 32, 7], the six entries on screen |
 | gMultiUsePlayerCursor | 0x030022E4 | | | u8 battler ids [1, 2, 3] over Right, Right (Right steps forward) in the target picker of Absorb (controller 0x0805CF85); 1.9.3 cursor order (0, 2, 3, 1) over the reachable battlers [2, 3, 1], starting on battler 1; 1 candidate(s): 0x030022E4 |
 
 ## Mode signatures (callback2)
@@ -67,6 +68,7 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 - naming_screen: 0x08176881
 - mart_list: 0x081F5A0D
 - move_forget: 0x081C8309
+- load_map: 0x08179991
 
 ## Battle signatures (gBattlerControllerFuncs[0])
 
@@ -120,6 +122,11 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 - mon_size: +0x50
 - names_off: +0x8344
 - evidence: "IWRAM 0x030051C0 holds 0x0200FFBC; 14 box names ('BOX1'..'BOX14') decode as game text at +0x8344", 'currentBox byte = 0 < 14 boxes', 'names_off 0x8344 = boxes_off 4 + 14 boxes * 30 slots * 80 bytes', '1 boxed Pokemon decode with a valid checksum at that size, 0 fail'
+
+## Layout AutoRun
+
+- mask: +0x1
+- on: +0x1
 
 ## Layout PlayerAvatar
 

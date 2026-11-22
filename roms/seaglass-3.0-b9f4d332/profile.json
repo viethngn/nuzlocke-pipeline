@@ -19,7 +19,8 @@
     "pc_storage": 136035381,
     "naming_screen": 135751809,
     "mart_list": 136272397,
-    "move_forget": 136086281
+    "move_forget": 136086281,
+    "load_map": 135764369
   },
   "hack_features": {},
   "rom_tables": {
@@ -1361,6 +1362,12 @@
         "saves/stop-20261120-061527.ss0, text page 'TWINS GINA & MIA would like to battle!' (callback2 battle, controller 0x080666D1): printer 0x0203B540 currentChar 0x020000F3 windowId 0 active 1 state 2 (RENDER_STATE_CLEAR: waits for A)",
         "saves/milestone-faint-e000418.ss0 and milestone-death-e000419.ss0, yes/no box 'Use next POK\u00e9MON?' (controller battle_signatures.yes_no; sTempTextPrinter windowId 12 with currentChar 0x084CA8EF right after the ROM string 'Yes\\nNo'): printer 0x0203B540 currentChar 0x020000DE windowId 0 active 0 state 0 (not waiting)",
         "learn-move states e001109/e001343/e001519 ('Delete a move...?' still printing, controller 0x080666D1): active 1 state 0, not waiting; goal-e001534 ('Poof!' mid-print pause): state 6, not waiting"
+      ]
+    },
+    "load_map": {
+      "kind": "verified",
+      "evidence": [
+        "across a warp callback2 read 0x08179791 -> 0x08179991 -> 0x0813DF8D -> 0x081799C1 -> 0x08179791; the first new function's literal pool (0x08179990+0x40) holds the next two (CB2_DoChangeMap, CB2_LoadMap2) and gMain 0x030014B4"
       ]
     }
   },
