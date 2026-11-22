@@ -282,7 +282,8 @@ class LearnMixin:
         self._learn_ctx = None
         if not any(e["type"] == "move_learned" for e in call.events[n:]):
             r["new_events"].append({"type": "move_learned", "learned": ctx["learned"], "forgot": ctx["forgot"],
-                                    "reason": ctx["reason"], "mon": ctx.get("mon")})   # "learned" not seen: committed
+                                    "reason": ctx["reason"], "mon": ctx.get("mon"),   # "learned" not seen: committed
+                                    **self._learned_where(ctx.get("mon"), ctx["learned"])})
         got = next((e.get("forgot") for e in r["new_events"] if e["type"] == "move_learned"), None)
         if name and got and got != name:          # row == slot is an assumption: the party's moves are the proof
             r["warning"] = (f"asked to forget slot {slot} ({name}) but the party's moves say {got} was forgotten: the "

@@ -923,7 +923,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             ctx, self._learn_ctx = self._learn_ctx, None
             mon, learned = m.group(1).strip(), m.group(2).strip()
             forgot, why = self._forgot(mon, learned, ctx)
-            call.events.append({"type": "move_learned", "mon": mon, "learned": learned, "forgot": forgot, "reason": why})
+            call.events.append({"type": "move_learned", "mon": mon, "learned": learned, "forgot": forgot, "reason": why,
+                                **self._learned_where(mon, learned)})
 
     def _pp_mark(self, st) -> None:
         """Both battlers' PP at the action menu, the baseline `_name_unread_move` compares with."""
@@ -984,6 +985,18 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         said = next((f.group(1).strip() for line in reversed(self._battle_lines)
                      if (f := re.search(rf"{re.escape(mon)} forgot (.+?)\.", line, re.I))), None)
         return said or (ctx["forgot"] if ctx else None), why
+
+    def _learned_where(self, mon: str | None, learned: str | None) -> dict:
+        """move_slot (the learned move's index in the learner's moves, party RAM) and the learner's personality for a
+        move_learned event; None where the learner or the move cannot be read."""
+        try:
+            m = self._mon_named(mon)
+            names = [self.tables.move(i).name.casefold() if i else None for i in m.moves] if m else []
+        except Exception:  # noqa: BLE001 - the event is logged without them
+            m, names = None, []
+        want = (learned or "").casefold()
+        return {"move_slot": names.index(want) if want in names else None,
+                "personality": m.personality if m else None}
 
     def _queue_discovery(self, raw: str) -> None:
         """Pair the snapshot before this text with the one now when the text announced a condition whose RAM
@@ -1099,7 +1112,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._evo.setdefault("cb2_seen", []).append(scr.cb2)
         if scr.cb2 == self._evo["cb2"]:
             return True
-        return bool(pend.get("evo") and prompt_kind(scr.all_text) == "learn_move" and pend.get("move")
+        # all_text can hold a stale battle line: on the menus or the overworld the question is the field's
+        return bool(scr.mode not in FIELD_SCENE_EXITS and pend.get("evo") and prompt_kind(scr.all_text) == "learn_move" and pend.get("move")
                     and flat(f"make room for {pend['move']}?") in flat(scr.all_text))
 
     def adopt_field_evolution(self, personality: int) -> dict:

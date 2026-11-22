@@ -464,8 +464,9 @@ def test_tides04_forget_waits_for_the_fade_in_and_calibrates_the_cursor(slot, ke
     assert r["status"] == "done" and r["reason"] == "battle_won", r
     assert [k for _, k in f.presses[n0:]][:len(keys)] == keys and f.unexpected == []
     assert f.presses[n0 + len(keys) - 1] == ("forget", "A") and f.vals["forget"] == slot
+    # audit r4 #10: move_slot is the new move's index in the learner's moves (party RAM), with its personality
     assert _learned(r) == [{"type": "move_learned", "mon": "HOTWINGS", "learned": "Ember", "forgot": forgot,
-                            "reason": "a better move"}]
+                            "reason": "a better move", "move_slot": slot, "personality": 0x11111111}]
 
 
 def test_tides04_e001350_a_second_call_finishes_from_the_open_forget_screen():
@@ -499,7 +500,7 @@ def test_a_learn_finished_by_raw_presses_logs_the_forgotten_move(monkeypatch):
         f.press([KeyPress(keys=(k,), hold=6, release=15)])
     r = a.battle_turn({"advance": True})
     assert _learned(r) == [{"type": "move_learned", "mon": "HOTWINGS", "learned": "Ember", "forgot": "Scratch",
-                            "reason": "Poison Sting over Focus Energy"}], r
+                            "reason": "Poison Sting over Focus Energy", "move_slot": 2, "personality": 0x11111111}], r
 
 
 def test_a_learn_answered_only_by_hand_still_logs_the_forgotten_move():
@@ -579,6 +580,30 @@ def test_learn_question_on_another_scene_callback_stays_the_actors():
     assert r["status"] == "done" and r["reason"] == "battle_won", r
     assert r["observed_callback2"] == CB2["mystery"] and f.unexpected == [] and "B" not in f.keys()
     assert [(e["mon"], e["forgot"]) for e in _learned(r)] == [("HOTWINGS", "Vine Whip")], r
+
+
+@pytest.mark.parametrize("where", ["party", "over"])
+def test_a_stale_learn_question_text_off_the_scene_is_not_the_scenes(where):
+    # a learn finished by hand left _evo and _pending_learn; the battle buffer still holds "make room for Ember?".
+    # On the party menu (a field TM question) or the overworld that is the field's, not the actor's
+    f, a = mk(_evo_learn_nodes(), party=PARTY4, known=KNOWN + ("party",), yes_no=True, forget_cursor=True)
+    a.battle_turn({"move": 0})
+    a.battle_turn({"evolution": "allow"})
+    f.nodes["evo3"]["cb2"] = where
+    assert not a.in_evolution_scene()
+
+
+def test_a_cancelled_evolution_does_not_press_through_from_the_forget_screen(monkeypatch):
+    f, a = mk(_evo_learn_nodes(), party=PARTY4, known=KNOWN, yes_no=True, forget_cursor=True)
+    a.battle_turn({"move": 0})
+    a.battle_turn({"evolution": "allow"})
+    a._evo["decision"] = "cancel"
+    f.press([KeyPress(keys=("A",), hold=6, release=50)])                 # press_buttons A (Yes)
+    assert f.cur == "forget" and a.owns_forget_screen()
+    modes, drive = [], a._drive
+    monkeypatch.setattr(a, "_drive", lambda call, *k, **kw: modes.append(call.evo_mode) or drive(call, *k, **kw))
+    a.learn_move(3, "x")
+    assert modes and set(modes) == {None}
 
 
 def test_an_evolution_learn_question_of_another_move_is_not_the_scenes():

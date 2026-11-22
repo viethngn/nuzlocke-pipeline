@@ -677,7 +677,8 @@ def test_rare_candy_learn_then_evolution_is_played_and_logged(monkeypatch):
         assert g.party[0]["moves"] == ([7, 45, 10, 22] if forget == 0 else [33, 45, 10, 22])
         assert r["learned"] is (forget == 0)
         assert [e for e in r["new_events"] if e["type"] == "move_learned"] == ([
-            {"type": "move_learned", "move": 7, "slot": 1, "personality": 0x1000, "forgot": 33}] if forget == 0 else [])
+            {"type": "move_learned", "move": 7, "slot": 1, "personality": 0x1000, "move_slot": 0,
+             "forgot": 33}] if forget == 0 else [])
 
 
 def test_rare_candy_learn_follows_use_items_allow_evolution(monkeypatch):
