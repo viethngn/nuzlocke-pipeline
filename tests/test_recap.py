@@ -84,7 +84,7 @@ def test_newest_note_per_topic_answered_questions_and_the_death_line(tmp_path, e
     assert out["as_of"] == "e000016" and out["badges"] == 1 and out["level_cap"] == 20
     assert out["next_boss"] == {"id": "brawly-2", "name": "Brawly"}
     assert out["areas_used"] == ["Route 101", "Route 102 (old_rod)", "map:9.9"] and out["families_caught"] == 1
-    assert out["trainers_beaten"] == {"count": 2, "names": ["LEADER BRAWLY"]}
+    assert out["trainers_beaten"] == {"count": 2, "names": ["LEADER BRAWLY"], "names_unknown": 1}
     assert out["where"] == {"area": "Route 104", "map": [0, 104], "pos": [3, 4], "mode": "overworld"}
     assert out["party"] == [{"slot": 0, "name": "Gale", "species": "Wingull", "level": 12, "hp": "30/34"}]
     assert out["pc"] == {"boxes": {"BOX1": 2, "BOX14": 1}, "graveyard": 1}
@@ -97,6 +97,18 @@ def test_a_death_without_its_cause_says_unknown_and_a_wild_one_says_wild(tmp_pat
                                      "move": "Aerial Ace"})])
     assert recap(run, ex, led)["dead"] == ["Kelp (Wingull Lv 17): cause unknown, wild at Route 119",
                                            "Buoy (Wingull Lv 17): Altaria's Aerial Ace, LEADER WINONA at Dewford Town: Gym"]
+
+
+@pytest.mark.parametrize("cause, how", [
+    ({"battle": "wild", "trainer": None, "self": True, "self_kind": "confusion", "unknown": []},
+     "hurt itself in its confusion"),
+    ({"battle": "wild", "trainer": None, "self": True, "move": "Explosion", "unknown": []}, "its own Explosion"),
+    ({"battle": "wild", "trainer": None, "self": True, "unknown": ["move"]}, "its own unknown move"),
+])
+def test_a_self_inflicted_death_says_so(tmp_path, ex, cause, how):
+    run = tmp_path / "run"
+    led = write(run, [death("Kelp", cause, "Route 119")])
+    assert recap(run, ex, led)["dead"] == [f"Kelp (Wingull Lv 17): {how}, wild at Route 119"]
 
 
 def test_an_older_death_reads_its_cause_from_the_faint_event(tmp_path, ex):
@@ -118,17 +130,16 @@ def test_no_state_json_yet_leaves_party_and_where_null_and_fills_the_rest(tmp_pa
     assert out["badges"] == 0 and out["next_boss"] == {"id": "roxanne-1", "name": "Roxanne"}
 
 
-def test_last_stories_are_cut_at_150_and_loose_notes_kept(tmp_path, ex):
+def test_last_stories_are_cut_at_150(tmp_path, ex):
     run = tmp_path / "run"
-    led = write(run, [story("x" * 500), story("short"),
-                      ("narration", {"text": "old note", "kind": "note"}, {"source": "claude"})], state=False)
+    led = write(run, [story("x" * 500), story("short")], state=False)
     out = recap(run, ex, led, narrations=1)
     assert out["narrations"] == [{"id": "e000002", "text": "short"}]
     assert recap(run, ex, led, narrations=2)["narrations"][0] == {"id": "e000001", "text": "x" * 150, "cut": True}
     q = write(tmp_path / "r2", [("user_help", {"qid": "q001", "question": "y" * 400, "kind": "other"}, {})], state=False)
     assert recap(tmp_path / "r2", ex, q)["open_questions"] == [{"qid": "q001", "kind": "other", "question": "y" * 150,
                                                                 "cut": True}]
-    assert out["loose_notes"] == [{"text": "old note"}] and out["notes"] == []
+    assert "loose_notes" not in out
 
 
 def test_a_dead_member_still_in_the_snapshot_is_marked_and_the_snapshot_says_its_age(tmp_path, ex):
@@ -148,6 +159,14 @@ def test_beaten_trainer_names_keep_the_last_ten_and_say_how_many_were_left_out(t
         evs += [("battle_start", {"kind": "trainer", "trainer": f"T{i}"}, {}), ("battle_end", {"outcome": "won"}, {})]
     out = recap(run, ex, write(run, evs, state=False))["trainers_beaten"]
     assert out == {"count": 12, "names": [f"T{i}" for i in range(2, 12)], "names_left_out": 2}
+
+
+def test_beaten_trainers_whose_name_the_log_lacks_are_counted(tmp_path, ex):
+    run = tmp_path / "run"
+    evs = [("battle_start", {"kind": "trainer"}, {}), ("battle_end", {"outcome": "won"}, {}),
+           ("battle_start", {"kind": "trainer", "trainer": "T1"}, {}), ("battle_end", {"outcome": "won"}, {})]
+    out = recap(run, ex, write(run, evs, state=False))["trainers_beaten"]
+    assert out == {"count": 2, "names": ["T1"], "names_unknown": 1}
 
 
 def test_notes_are_capped_in_total_by_whole_newest_topics(tmp_path, ex):
