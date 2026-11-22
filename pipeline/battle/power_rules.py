@@ -95,3 +95,6 @@ POWER_RANGE: dict[str, tuple[int, int]] = {
     "EFFECT_TRUMP_CARD": (40, 200),
     "EFFECT_SPIT_UP": (100, 300),
 }
+# Moves that use another move (which may hit hard): not harmless status moves, their damage is unknown.
+CALLS_A_MOVE = frozenset({"EFFECT_NATURE_POWER", "EFFECT_METRONOME", "EFFECT_ASSIST", "EFFECT_COPYCAT",
+                          "EFFECT_MIRROR_MOVE", "EFFECT_ME_FIRST", "EFFECT_SLEEP_TALK"})

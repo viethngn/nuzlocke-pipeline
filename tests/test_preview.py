@@ -594,6 +594,15 @@ def test_unknown_foe_damage_against_the_active_pokemon_is_warned():
     assert "damage of the foe's Odd Move against your Torchic is unknown: not known to be safe" in p["warnings"]
 
 
+def test_a_move_that_calls_another_is_unknown_damage_not_status():
+    p, _ = _ranged("EFFECT_METRONOME", theirs=(99,), cat=STAT)
+    r = p["theirs"][0]
+    assert r["damage"] == "unknown" and r["why"] == "calls another move"
+    assert "status" not in r and "works" not in r
+    assert "Odd Move" in switch_warning(p["theirs"], "TANK", 40, 40)
+    assert any("Odd Move against your Torchic is unknown" in w for w in p["warnings"])
+
+
 def test_counter_mirror_coat_metal_burst_bound_by_the_users_hp():
     me = bmon(1, moves=(1,), hp=40)
     assert _theirs("EFFECT_COUNTER", me, dict(hp=11))["maxPct"] == 55.0

@@ -24,7 +24,7 @@ from pipeline.battle.mechanics import (_MOLD, FIRST_TURN_ONLY, MOVE_EFFECT_NAMES
                                        effective_speed, first_chance, flinch_chance, hit_chance, move_priority,
                                        norm_move, priority_blocked, rules_for, secondary_summary, status_move_check,
                                        turn_order)
-from pipeline.battle.power_rules import CALC_SELF_DOUBLES, POWER_RANGE, chain_power, shown_power
+from pipeline.battle.power_rules import CALC_SELF_DOUBLES, CALLS_A_MOVE, POWER_RANGE, chain_power, shown_power
 from pipeline.battle.preview_conditions import (_mem, ability_specs, calc_field,  # noqa: F401
                                                 condition_notes, gendered, ko_text, row_adjust)
 from pipeline.battle.state import BOOST_KEYS, NATURES, BattleMon, _gender, decode_status
@@ -693,6 +693,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                 row.update(keys)
             if not fields_ok:      # power/type/category may be garbage: no numbers, not even "status"
                 row.update(damage="unknown", note=UNVERIFIED_MOVES)
+            elif mv.get("effect_name") in CALLS_A_MOVE:
+                row.update(damage="unknown", why="calls another move")
             elif cm is None:
                 row["status"] = True
             elif cm.pop("unknown", False):
