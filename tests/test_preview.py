@@ -1585,3 +1585,40 @@ def test_no_rolls_key_once_the_row_numbers_are_not_the_rolls_any_more():
     st.foe.hp = 30
     r = battle_preview(st, T, Calc())["mine"][0]
     assert "hidden_x2" in r and "kills_on_rolls" not in r
+
+
+# -- the foe trainer's bag items (task 8) ------------------------------------------------------
+def _trainer(cls, name, party, items):
+    return {"class_name": cls, "name": name, "party": [{"species": s, "level": lv} for s, lv in party],
+            "items": [{"item": 1, "item_name": i} for i in items]}
+
+
+NORMAN = [(327, 27), (289, 29)]           # Spinda Lv 27, Slaking Lv 29
+
+
+def test_trainer_items_minus_the_ones_it_used():
+    from pipeline.battle.preview import trainer_items
+    foe = [NS(species=s, level=lv) for s, lv in NORMAN]
+    rows = [_trainer("Leader", "Norman", NORMAN, ["Hyper Potion", "Hyper Potion"]),
+            _trainer("Youngster", "Joey", [(327, 27)], ["Potion"])]
+    assert trainer_items(foe, rows, ["Hyper Potion"]) == {"trainer": "Leader Norman", "items": ["Hyper Potion"]}
+    # a use whose owner is unread never lowers the count: only the known uses come off, flagged
+    assert trainer_items(foe, rows, ["Hyper Potion"], used_unknown=True) == {
+        "trainer": "Leader Norman", "items": ["Hyper Potion"], "used_unknown": True}
+
+
+def test_trainer_items_several_matches():
+    from pipeline.battle.preview import trainer_items
+    foe = [NS(species=s, level=lv) for s, lv in NORMAN]
+    same = [_trainer("Leader", "Norman", NORMAN, ["Full Restore"]), _trainer("Leader", "Norman", NORMAN, ["Full Restore"])]
+    assert trainer_items(foe, same, []) == {"trainer": "Leader Norman", "items": ["Full Restore"]}
+    diff = [_trainer("Leader", "Norman", NORMAN, ["Full Restore"]), _trainer("Ace", "Bob", NORMAN, ["Potion"])]
+    assert trainer_items(foe, diff, []) == {"items_unknown": ["Leader Norman", "Ace Bob"]}
+
+
+def test_trainer_items_none_without_a_match_or_items():
+    from pipeline.battle.preview import trainer_items
+    foe = [NS(species=s, level=lv) for s, lv in NORMAN]
+    assert trainer_items(foe, [_trainer("Leader", "Norman", [(327, 27)], ["Potion"])], []) is None
+    assert trainer_items(foe, [_trainer("Leader", "Norman", NORMAN, [])], []) is None
+    assert trainer_items([], [_trainer("A", "B", [], ["Potion"])], []) is None

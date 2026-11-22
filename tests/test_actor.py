@@ -1177,3 +1177,60 @@ def test_preview_bench_keeps_a_live_ninjask_when_its_shedinja_is_dead(monkeypatc
     a.run_ledger = lambda: led
     a.preview()
     assert [i for i, _ in seen[-1]] == [2]
+
+
+# -- the foe trainer's bag items (task 8) ------------------------------------------------------
+NORMAN_ROWS = [{"class_name": "Leader", "name": "Norman", "party": [{"species": 327, "level": 27},
+                                                                    {"species": 289, "level": 29}],
+                "items": [{"item": 26, "item_name": "Hyper Potion"}, {"item": 26, "item_name": "Hyper Potion"}]}]
+
+
+def _items_actor(monkeypatch, line, *, trainer=True, player_name="MAY"):
+    monkeypatch.setattr(actor_mod, "battle_preview", lambda st, tb, calc, **kw: {"mine": []})
+    n = simple_turn({"t1": text(line, "act")})
+    f = FakeBattle(n, "t1", trainer=trainer, player=bmon(255, personality=0x11111111))
+    t = tables()
+    t.item_id = lambda name: 26 if name.lower().endswith("potion") else None
+    a = BattleActor(f, make_profile(), t, calc=NS(), reader=f.reader)
+    a._trainers = NORMAN_ROWS
+    a.log_battle = lambda: {"turn": 1, "steps": [], "complete": True}     # this battle began under this server
+    a._reader = lambda c, p: NS(enemy_party=[NS(species=327, level=27), NS(species=289, level=29)],
+                                player_name=player_name)
+    a.battle_turn({"advance": True})
+    return a
+
+
+def test_preview_trainer_items_minus_the_trainers_own_use(monkeypatch):
+    a = _items_actor(monkeypatch, "LEADER NORMAN used Hyper Potion!")
+    assert a.preview()["trainer_items"] == {"trainer": "Leader Norman", "items": ["Hyper Potion"]}
+
+
+def test_preview_trainer_items_not_lowered_by_our_use_or_an_unknown_owner(monkeypatch):
+    a = _items_actor(monkeypatch, "MAY used Hyper Potion!")
+    assert a.preview()["trainer_items"] == {"trainer": "Leader Norman", "items": ["Hyper Potion", "Hyper Potion"]}
+    a = _items_actor(monkeypatch, "LEADER NORMAN used Hyper Potion!", player_name="")
+    assert a.preview()["trainer_items"] == {"trainer": "Leader Norman", "items": ["Hyper Potion", "Hyper Potion"],
+                                            "used_unknown": True}
+
+
+def test_preview_trainer_items_after_a_restart_mid_battle(monkeypatch):
+    """A restart replays the logged item lines; a log missing some text, or no log at all, flags the count."""
+    for log, want in [({"turn": 2, "steps": [{"lines": ["LEADER NORMAN used Hyper Potion!"], "ended": True}],
+                        "complete": True}, {"trainer": "Leader Norman", "items": ["Hyper Potion"]}),
+                      ({"turn": 2, "steps": [], "complete": False},
+                       {"trainer": "Leader Norman", "items": ["Hyper Potion", "Hyper Potion"], "used_unknown": True}),
+                      (None, {"trainer": "Leader Norman", "items": ["Hyper Potion", "Hyper Potion"], "used_unknown": True})]:
+        monkeypatch.setattr(actor_mod, "battle_preview", lambda st, tb, calc, **kw: {"mine": []})
+        f = FakeBattle(simple_turn(), "act", trainer=True, player=bmon(255, personality=0x11111111))
+        t = tables()
+        t.item_id = lambda name: 26 if name.lower().endswith("potion") else None
+        a = BattleActor(f, make_profile(), t, calc=NS(), reader=f.reader)
+        a._trainers, a.log_battle = NORMAN_ROWS, (lambda log=log: log)
+        a._reader = lambda c, p: NS(enemy_party=[NS(species=327, level=27), NS(species=289, level=29)],
+                                    player_name="MAY")
+        assert a.preview()["trainer_items"] == want
+
+
+def test_preview_has_no_trainer_items_in_a_wild_battle(monkeypatch):
+    a = _items_actor(monkeypatch, "Wild Wurmple used Tackle!", trainer=False)
+    assert "trainer_items" not in a.preview()

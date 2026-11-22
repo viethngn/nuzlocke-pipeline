@@ -27,10 +27,10 @@ from pipeline.battle.condition_discovery import WINDOW_AFTER, WINDOW_BEFORE, Dis
 from pipeline.battle.conditions import FOE_PREFIXES, MOVE_RE, RESTORE_NOTE, ConditionsTracker, status2_confirmed
 from pipeline.battle.doubles import DoublesMixin
 from pipeline.battle.field import FieldTracker, weather_from_ram
-from pipeline.battle.hits import HitTracker
+from pipeline.battle.hits import SPLIT, HitTracker
 from pipeline.battle.hits_doubles import FieldHitTracker, snap_row
 from pipeline.battle.learn import LearnMixin, learn_discovered
-from pipeline.battle.preview import battle_preview, evolution_packet, move_learn_packet
+from pipeline.battle.preview import battle_preview, evolution_packet, move_learn_packet, trainer_items
 from pipeline.battle.screen import STABLE_FRAMES, Screen, flat, prompt_kind, read_screen, stable_overworld
 from pipeline.battle.seats import PARTNER_BATTLES_SUPPORTED, POSITIONS, seat, you_battlers
 from pipeline.battle.state import NATURES, read_battle
@@ -158,6 +158,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
     catch_refusal = None       # () -> the rules engine's refusal of a catch now, or None; the MCP server sets it
     exp_cap_note = None        # (battler personalities) -> RulesEngine.exp_cap_note or None; the MCP server sets it
     log_battle = None          # () -> the battle open in the run's log (recorder.open_battle_log) or None
+    _trainers = None           # extracted/trainers.json rows, loaded on the first trainer preview
 
     def __init__(self, client, profile, tables, calc=None, reader=None, run_dir=None):
         self.client, self.profile, self.tables, self.calc = client, profile, tables, calc
@@ -185,6 +186,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._turn_restored = False              # the log's turn count was taken (once per actor)
         self._call: Call | None = None           # the call in progress: every turn page it reads is observed
         self._pp_base: dict = {}                 # side -> (personality, {move: PP}) read at the last action menu
+        self._items_used: list[dict] = []        # this battle's battle_item events (user, item) from the hit log
+        self._items_unread = False               # a battle open at a restart: its earlier item lines are not counted
 
     # -- primitives ---------------------------------------------------------------------------
     def _begin(self, goal: dict) -> Call:
@@ -211,6 +214,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                 in_battle = True
             if in_battle:      # an open battle and nothing to replay: a chain under way cannot be counted
                 self.conditions.streak = {s: None for s in self.conditions.streak}
+                self._items_unread = True
             return
         c = self.conditions
         c.reset()
@@ -223,11 +227,15 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             for line in step["lines"]:
                 c.feed(line)
                 self._battle_lines.append(line)
+                for sent in SPLIT.split(" ".join(line.split())):     # the item lines, as the hit log reads them
+                    if (m := MOVE_RE.match(sent)) and self._is_item(m.group(2).strip()):
+                        self._items_used.append({"user": m.group(1), "item": m.group(2).strip()})
             if step["ended"]:
                 c.end_turn()
         c.turn = log["turn"]           # the log's count (D-159), hit turns included
         if not log["complete"]:
             c.restore_note = RESTORE_NOTE
+            self._items_unread = True
 
     def _tap(self, call: Call, key: str, hold: int = A_HOLD, release: int = A_RELEASE) -> None:
         self.client.press([KeyPress(keys=(key,), hold=hold, release=release)])
@@ -415,7 +423,28 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             out["exp_over_cap"] = cap
             if isinstance(out.get("catch"), list):
                 out["catch_level_cap"] = cap
+        if st.is_trainer and (items := self._trainer_items()):
+            out["trainer_items"] = items
         return out
+
+    def _trainer_items(self) -> dict | None:
+        """preview.trainer_items for this battle: a use counts when its line names someone other than the player
+        ("You" or the player's name); with the player's name unread such a line's owner is unknown (used_unknown)."""
+        try:
+            if self._trainers is None:
+                import json
+
+                from pipeline import paths
+                self._trainers = json.loads(
+                    (paths.rom_dir(self.profile.rom_id) / "extracted" / "trainers.json").read_text())
+            gs = self._reader(self.client, self.profile)
+            me = {"you", str(getattr(gs, "player_name", "") or "").strip().casefold()} - {""}
+            other = [e["item"] for e in self._items_used if str(e.get("user") or "").strip().casefold() not in me]
+            named = len(me) > 1
+            return trainer_items(getattr(gs, "enemy_party", None), self._trainers, other if named else [],
+                                 used_unknown=self._items_unread or bool(other and not named))
+        except Exception:  # noqa: BLE001 - no trainer data or a failed read: the preview works without it
+            return None
 
     def _exp_cap_note(self, battlers: list) -> dict | None:
         """The rules engine's note when a KO (or a catch: exp as a KO) could take a member past the level cap."""
@@ -954,6 +983,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             self.hits.turn = self.conditions.turn
             snap = self._hit_snap()
             evs = self.hits.feed(raw, snap)
+            self._items_used += [e for e in evs if e["type"] == "battle_item"]
             for ev in evs:
                 if ev["type"] in ("ko", "faint") and "cause" in ev["hit"]["unknown"]:
                     self._name_unread_move(ev, snap or {})
@@ -1369,6 +1399,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._turn_open = False
         self._last_page = None
         self._trainer = False
+        self._items_used, self._items_unread = [], False
 
     def _check_new_battle(self) -> None:
         """A different gEnemyParty[0].personality than the last call saw is a new battle: drop what a battle that was
