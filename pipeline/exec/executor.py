@@ -20,6 +20,7 @@ from pipeline.rom.profile import Profile
 from pipeline.state.reader import GameState, read_state
 from pipeline.world import behaviors as B
 from pipeline.world.graph import DYNAMIC_MAP, WARP_ID_NONE
+from pipeline.world.grid import LEGEND, text_grid
 from pipeline.world.rom_image import RomImage
 from pipeline.world.world import World, WorldCache
 
@@ -554,6 +555,14 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             out.append(row)
         out += [{"id": o.local_id, "at": [o.x, o.y], "live": True, "kind": "npc"} for o in live.values()]
         return out
+
+    def room_grid(self, s: GameState) -> dict:
+        """A 15 x 11 text picture around the player (grid.text_grid): a larger map shows only this window, whose
+        top-left tile is `origin`, so a cell's map coordinates are origin + (column, row)."""
+        world = self.world_cache.get(self.client, self.profile, self.rom, s)
+        sight = set().union(*(w["tiles"] for w in self._watchers(s, world)))
+        return {"origin": [s.x - 7, s.y - 5], "rows": text_grid(world, (s.x, s.y), self.room_objects(s), sight),
+                "legend": LEGEND}
 
     def _stop_reason(self, s: GameState, prev: GameState | None = None) -> str:
         """Why a walk stopped off the field: egg_hatching ("Oh?" with an Egg due, or an Egg that just hatched),
