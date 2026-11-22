@@ -713,3 +713,14 @@ def test_learn_prompt_finds_the_learner_in_earlier_calls_of_the_battle(monkeypat
     f, a = mk({"act": act("act")}, party=PARTY4, known=KNOWN)
     a._battle_lines = ["SIDEKICK is trying to learn Ember."]
     assert _learn_at(a)["packet"] == {"packet": "L"} and seen == ["SIDEKICK"]
+
+
+def test_learn_prompt_does_not_reuse_an_answered_question(monkeypatch):
+    seen = []
+    monkeypatch.setattr(actor_mod, "move_learn_packet",
+                        lambda mon, mid, tb, **kw: seen.append(mon.nickname) or {"packet": "L"})
+    f, a = mk({"act": act("act")}, party=PARTY4, known=KNOWN)
+    for done in ("SIDEKICK learned Ember!", "SIDEKICK did not learn Ember."):
+        a._battle_lines = ["SIDEKICK is trying to learn Ember.", done]
+        _learn_at(a)
+    assert "SIDEKICK" not in seen, seen

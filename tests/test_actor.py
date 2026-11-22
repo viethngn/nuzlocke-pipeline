@@ -871,3 +871,17 @@ def test_evolving_name_is_a_party_nickname_not_the_page_before(party, page, want
     f, a = mk({"act": act("act")})
     a._party = lambda: [NS(nickname=n) for n in party]
     assert a._evolving_name(NS(all_text=page)) == want
+
+
+def test_an_evolution_the_party_cannot_name_is_not_pressed_through():
+    n = win_nodes("evo")
+    n["evo"] = {"cb2": "evo", "vartext": "What?\nHOTWINGS is evolving!", "on": {"A": "evo2"}}
+    n["evo2"] = {"cb2": "evo", "vartext": "HOTWINGS evolved into Sp256!", "on": {"A": "evo_b"}}
+    n["evo_b"] = {"cb2": "evo", "vartext": "What?\nSTRANGER is evolving!", "on": {"A": "fade", "B": "fade"}}
+    n["fade"], n["over"] = FADE, OVER
+    f, a = mk(n, party=PARTY4)
+    assert a.battle_turn({"move": 0})["reason"] == "evolution"
+    before = len(f.presses)
+    r = a.battle_turn({"evolution": "allow"})
+    assert r["status"] == "interrupted" and r["reason"] == "evolution", r
+    assert f.cur == "evo_b" and [k for _, k in f.presses[before:]] == ["A", "A"]   # nothing pressed on the unnamed one
