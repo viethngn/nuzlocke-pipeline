@@ -69,9 +69,11 @@ def _path_positions(world: World, start: tuple[int, int], path: list[str]) -> li
 
 
 def _why_unreachable(world: World, goal: tuple[int, int], swim: bool, goal_special: bool, *,
-                     start: tuple[int, int], start_elev: int, objects: list, bumps: list = ()) -> str:
+                     start: tuple[int, int], start_elev: int, objects: list, bumps: list = (),
+                     blocked_edges: set = frozenset()) -> str:
     """`bumps`: the refused steps in the order they happened, (x, y, dir, local id of the object on the tile
-    stepped into at that moment, or None); the last one is what stopped the walk."""
+    stepped into at that moment, or None); the last one is what stopped the walk. `blocked_edges`: edges bumped
+    earlier in the walk, kept closed in the map-based reason."""
     x, y = goal
     if not world.in_bounds(x, y) or not (world.on_map(x, y) or _offmap_ok(world, x, y)):
         return f"{goal} is off this map and not next to a map connection"
@@ -91,7 +93,7 @@ def _why_unreachable(world: World, goal: tuple[int, int], swim: bool, goal_speci
                     + "; ".join(say(*b) for b in bumps[:-1]))
         return out
     # without the objects: an object standing on that way is what blocks it
-    path = plan_path(world, start, start_elev, goal, [], swim=swim)
+    path = plan_path(world, start, start_elev, goal, [], swim=swim, blocked_edges=blocked_edges)
     if path is not None:
         on = set(_path_positions(world, start, path)[1:])
         named = [f"object local id {o.local_id} at ({o.x},{o.y}) is in the way"
@@ -103,7 +105,7 @@ def _why_unreachable(world: World, goal: tuple[int, int], swim: bool, goal_speci
                    and not world.tile(tx, ty)[1]),
                   key=lambda t: (abs(t[0] - x) + abs(t[1] - y), t[1], t[0]))[:12]
     for t in near:
-        if plan_path(world, start, start_elev, t, objects, swim=swim) is not None:
+        if plan_path(world, start, start_elev, t, objects, swim=swim, blocked_edges=blocked_edges) is not None:
             return f"the nearest tile you can reach is ({t[0]},{t[1]}): no way from there to {goal}"
     return (f"no walkable way from here to {goal}: walls, water or one-way ledges cut it off "
             "(call get_state(detail=True), or travel_to for a way round through other maps)")
@@ -646,7 +648,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 # the last press was refused: the bumps tell what stopped the walk; else the map is all there is
                 bumped = bool(bumps) and bumps[-1][4] == steps
                 why = _why_unreachable(world, goal, swim, goal_special, start=(s.x, s.y), start_elev=s.elevation,
-                                       objects=s.objects, bumps=[b[:4] for b in bumps] if bumped else ())
+                                       objects=s.objects, bumps=[b[:4] for b in bumps] if bumped else (),
+                                       blocked_edges=frozenset(blocked))
                 if not steps:
                     return res("failed", "unreachable", s, why)
                 # the player has moved: "unreachable" would hide that the way closed on the walk (a bump, an object)

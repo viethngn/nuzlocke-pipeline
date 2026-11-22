@@ -208,3 +208,32 @@ def test_route_120_bridge_west_end_on_the_rom():
     w = _make_world(MapSource("0.35", md, read_grid(rom, md)))
     assert w.tile(7, 15)[2] == 0
     assert plan_path(w, (15, 15), 4, (6, 15), []) == ["left"] * 9
+
+
+def _visits(start, path):
+    x, y, out = *start, []
+    for d in path:
+        x, y = x + {"up": 0, "down": 0, "left": -1, "right": 1}[d], y + {"up": -1, "down": 1, "left": 0, "right": 0}[d]
+        out.append((x, y))
+    return out
+
+
+def test_non_goal_warp_is_avoided_when_a_detour_exists():
+    w = make_world(warps=[Warp(2, 0, 0, 0, 1, 1)])
+    path = plan_path(w, (0, 0), 0, (4, 0), [])
+    assert path is not None and (2, 0) not in _visits((0, 0), path)
+
+
+def test_non_goal_warp_is_crossed_in_a_one_tile_corridor():
+    w = make_world({(x, 1): (1, 0) for x in range(W)}, warps=[Warp(2, 0, 0, 0, 1, 1)])
+    assert plan_path(w, (0, 0), 0, (4, 0), []) == ["right"] * 4
+
+
+def test_never_leave_an_arrow_warp_its_way():
+    warps = [Warp(3, 3, 0, 0, 1, 1)]
+    w = make_world(behaviours={(3, 3): B.MB_SOUTH_ARROW_WARP}, warps=warps)
+    path = plan_path(w, (3, 3), 0, (3, 5), [])
+    assert path is not None and path[0] != "down"
+    walled = make_world({(2, 3): (1, 0), (4, 3): (1, 0), (3, 2): (1, 0)},
+                        behaviours={(3, 3): B.MB_SOUTH_ARROW_WARP}, warps=warps)
+    assert plan_path(walled, (3, 3), 0, (3, 5), []) is None

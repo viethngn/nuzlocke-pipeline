@@ -219,6 +219,11 @@ def test_why_unreachable_names_an_object_and_the_nearest_tile():
     world = make_world(cells={(4, y): (1, 0) for y in range(H)})
     hint = _why_unreachable(world, (5, 3), False, False, start=(0, 0), start_elev=0, objects=[])
     assert "the nearest tile you can reach is (3,3)" in hint
+    # an edge a bump closed earlier in the walk is not part of the way the map-based reason suggests
+    world = make_world(cells={(x, 1): (1, 0) for x in range(W)})
+    hint = _why_unreachable(world, (5, 0), False, False, start=(0, 0), start_elev=0, objects=[],
+                            blocked_edges={((2, 0), "right")})
+    assert "the nearest tile you can reach is (2,0)" in hint
 
 
 def test_grass_is_walked_when_it_is_the_only_way():
@@ -748,12 +753,13 @@ def test_warp_tile_waits_for_delayed_map_change():
     assert r["state_summary"]["map"] == [1, 5]
 
 
-def test_non_goal_warp_tile_interrupts():
+def test_non_goal_warp_tile_is_walked_around():
     sim = _delayed_warp_sim(4)
     ex = Executor(sim, NO_SYMBOLS, None, reader=sim.read)
     ex.world_cache = FakeCache(sim.world)
     r = ex.walk_to(5, 0)
-    assert r["status"] == "interrupted" and r["reason"] == "map_changed"
+    assert r["status"] == "done" and r["state_summary"]["map"] == [0, 0]
+    assert "Down" in sim.presses and (sim.s.x, sim.s.y) == (5, 0)
 
 
 def test_battle_goals_delegate_to_the_battle_actor():
