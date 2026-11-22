@@ -1067,7 +1067,8 @@ def test_our_moves_that_reach_a_hidden_foe_double_only_when_we_move_first_magnit
                 assert r["expected_pct"] > base["expected_pct"]
             else:
                 assert (r["minPct"], r["maxPct"]) == (base["minPct"], base["maxPct"]) and "hidden_x2" not in r
-                assert r.get("x2_if_you_move_first") == (x2 if spe == 60 else None)
+                want = {"minPct": x2[0], "maxPct": x2[1], "critMaxPct": round(base["critMaxPct"] * 2, 1)}
+                assert r.get("x2_if_you_move_first") == (want if spe == 60 else None)
 
 
 def test_our_recoil_follows_the_doubled_hit():
@@ -1319,12 +1320,12 @@ def test_struggle_is_typeless_through_the_real_calc():
     svc = CalcService()
     try:
         got = {t: battle_preview(state(bmon(1, types=[t]), _pp(bmon(3, moves=(6,), ability=""), 0)), WithStruggle(),
-                                 svc)["theirs"][-1] for t in ("Ghost", "Rock", "Psychic")}
+                                 svc)["theirs"][-1] for t in ("Ghost", "Rock", "Steel", "Psychic")}
     finally:
         svc.close()
     assert all(r["struggle"] for r in got.values())
     assert got["Ghost"]["maxPct"] > 0 and "no_effect" not in got["Ghost"]
-    assert got["Rock"]["maxPct"] == got["Psychic"]["maxPct"] == got["Ghost"]["maxPct"]
+    assert got["Rock"]["maxPct"] == got["Steel"]["maxPct"] == got["Psychic"]["maxPct"] == got["Ghost"]["maxPct"]
 
 
 def test_the_note_names_struggle_when_our_hidden_pokemon_faces_it():
@@ -1334,3 +1335,43 @@ def test_the_note_names_struggle_when_our_hidden_pokemon_faces_it():
     _pp(st.foe, 0, 0)
     p = battle_preview(st, WithStruggle(), FakeCalc())
     assert any("Struggle" in n for n in p["notes"])
+
+
+
+class _Mid(FakeCalc):
+    """40-55% (crit 80%): no OHKO at the normal numbers, a possible one at x2."""
+    def calc(self, a, d, m, field=None):
+        res = FakeCalc.calc(self, a, d, m, field)
+        if m["name"] == "Tackle" and m["overrides"]["type"] == "Ground":
+            k = 1.5 if m.get("isCrit") else 1
+            res = {**res, "minPct": 40.0 * k, "maxPct": 55.0 * k, "koChance": {"text": "2HKO"}}
+        return res
+
+
+def test_uncertain_order_ko_text_says_the_doubled_hit_can_ko():
+    r = battle_preview(_hidden("foe", me_moves=(QUAKE,), spe=60), T, _Mid())["mine"][0]
+    assert r["x2_if_you_move_first"] == {"minPct": 80.0, "maxPct": 110.0, "critMaxPct": 165.0}
+    assert r["ko"] == "2HKO; if you move first it is doubled: possible OHKO"
+
+
+def test_crash_on_a_miss_uses_the_doubled_hit_unless_we_move_second():
+    crash = 68
+    MOVES.setdefault(crash, Move(crash, "Quakekick", GROUND, PHYS, 50, 90, 10, effect_name="EFFECT_RECOIL_IF_MISS",
+                                 flags={"damages_underground"}))
+    g4 = rules_for({"gen": 4})
+    got = {spe: battle_preview(_hidden("foe", me_moves=(crash,), spe=spe), T, FakeCalc(), rules=g4)["mine"][0]
+           for spe in (200, 60, 50)}
+    plain = math.ceil(100 * 40 / 100) / 2 / 40 * 100              # half of a 100% hit on a 40 HP target
+    assert got[50]["self_damage_on_miss_pct"] == plain
+    assert got[200]["self_damage_on_miss_pct"] == got[60]["self_damage_on_miss_pct"] == plain * 2
+
+
+def test_the_doubled_recoil_never_replaces_a_larger_one_kept_from_the_weather():
+    class RainRecoil(FakeCalc):
+        def calc(self, a, d, m, field=None):
+            return {**FakeCalc.calc(self, a, d, m, field),
+                    "recoil": [8, 8] if (field or {}).get("weather") == "rain" else [2, 2]}
+    st = _hidden("foe", me_moves=(QUAKE,), spe=200)
+    st.field = _sup()
+    r = battle_preview(st, T, RainRecoil())["mine"][0]
+    assert "hidden_x2" in r and r["self_damage_pct"] == 20.0         # 8 HP of 40 kept; the x2 of 2 is only 4

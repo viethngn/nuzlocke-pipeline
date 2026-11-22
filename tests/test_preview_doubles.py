@@ -403,3 +403,28 @@ def test_together_ko_counts_a_row_with_numbers_and_an_error():
     assert "together can KO" in w and "Ember" in w
     theirs["foe_right"][0].update(maxPct=5, critMaxPct=7)     # no KO: the error row is still unknown
     assert "not known to be safe" in _together(theirs, {"foe_left": "FoeA", "foe_right": "FoeB"}, "Gale", 40, 40)
+
+
+
+# -- a hidden battler in a double battle (audit 3-preview #9) ----------------------------------------------------
+QUAKELET = 70
+MOVES.setdefault(QUAKELET, Move(QUAKELET, "Quakelet", GROUND, PHYS, 20, 100, 10, effect_name="EFFECT_EARTHQUAKE",
+                                target=T["foes_and_ally"], flags={"damages_underground"}))
+
+
+def test_our_spread_move_into_our_hidden_ally_warns_at_the_doubled_number_unless_it_surfaced_first():
+    """40% to our ally at 30/40 HP is no KO; x2 (the ally is still underground) is 32 HP: a KO."""
+    for spe, warned in ((50, True), (40, True), (60, False)):      # a tie, we act first, the ally acts first
+        ally = mon("Knot", hp=30, spe=spe)
+        ally.volatile = {"semi_invulnerable": "underground"}
+        out = preview(field_state(left=mon("Gale", (QUAKELET,), spe=50), right=ally))
+        assert any("Quakelet hits your Knot too and can KO" in w for w in out["warnings"]) is warned, spe
+
+
+def test_full_pct_carries_the_x2_when_the_order_is_uncertain():
+    foe = mon("FoeA", spe=50)
+    foe.volatile = {"semi_invulnerable": "underground"}
+    r = _row(preview(field_state(left=mon("Gale", (QUAKELET,), spe=50), foe_left=foe)), "left", "Quakelet")
+    v = r["vs"]["foe_left"]
+    assert v["fullPct"] == [34.0, 40.0] and v["fullPct_x2_if_you_move_first"] == [68.0, 80.0]
+    assert "x2_if_you_move_first" in v
