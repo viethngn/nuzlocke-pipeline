@@ -77,6 +77,7 @@ class MenuDriver:
         self.presses = 0
         self._rom_data = None
         self._use_bases = None
+        self._table_lens: dict[int, int] = {}
         self._ctx_at: tuple | None = None  # (EWRAM address of the bag's context-menu fields, ROM action table base)
 
     # -- profile ---------------------------------------------------------------------------
@@ -110,15 +111,30 @@ class MenuDriver:
         cb = struct.unpack("<I", res[3])[0] if bp else None
         return Snap(cb2, res[1][0], menu, win, height, cb)
 
-    def text_at(self, base: int, idx: int) -> str | None:
-        """Decoded text of table[idx] at ROM ``base`` (a {ROM text ptr, Thumb func} entry), or None."""
+    def _entry_text_ptr(self, base: int, idx: int) -> int | None:
+        """table[idx]'s text pointer when the entry has the shape of a {ROM text ptr, Thumb func} entry, else None."""
         try:
             tp, fp = struct.unpack("<II", self.rom.bytes_at(base + idx * ENTRY_SIZE, ENTRY_SIZE))
-            if not (0x08000000 <= tp < 0x0A000000 and 0x08000000 <= fp < 0x0A000000 and fp & 1):
-                return None
-            return decode_text(self.rom.bytes_at(tp, MAX_TEXT))
         except Exception:  # noqa: BLE001 - outside the ROM
             return None
+        return tp if 0x08000000 <= tp < 0x0A000000 and 0x08000000 <= fp < 0x0A000000 and fp & 1 else None
+
+    def text_at(self, base: int, idx: int) -> str | None:
+        """Decoded text of table[idx] at ROM ``base`` (a {ROM text ptr, Thumb func} entry), or None."""
+        tp = self._entry_text_ptr(base, idx)
+        try:
+            return None if tp is None else decode_text(self.rom.bytes_at(tp, MAX_TEXT))
+        except Exception:  # noqa: BLE001 - outside the ROM
+            return None
+
+    def table_len(self, base: int) -> int:
+        """Entries in the {ROM text, Thumb func} table at ``base``: the first index without that shape (cached)."""
+        if base not in self._table_lens:
+            n = 0
+            while n < 256 and self._entry_text_ptr(base, n) is not None:   # action ids are u8
+                n += 1
+            self._table_lens[base] = n
+        return self._table_lens[base]
 
     def entries(self, kind: str, count: int | None = None) -> list[str]:
         """The open menu's entry texts, read now: ``start`` or ``party_submenu``."""
@@ -128,7 +144,9 @@ class MenuDriver:
         if not 1 <= n <= 12 or tbl not in fm:
             raise MenuError("menu_desync", f"{kind} menu entry count {n} is not plausible")
         ids = self.c.read(self._actions_addr(kind), n)
-        texts = [self.text_at(fm[tbl], i) for i in ids]
+        # expansion draws a field move's label (id MENU_FIELD_MOVES + move) from the move name, past the table's end
+        end = self.table_len(fm[tbl]) if kind == "party_submenu" else 256
+        texts = ["<field move>" if i >= end else self.text_at(fm[tbl], i) for i in ids]
         if None in texts:
             raise MenuError("menu_desync", f"{kind} menu action ids {list(ids)} do not index the ROM table")
         return texts
