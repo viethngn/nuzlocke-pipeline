@@ -330,6 +330,20 @@ def test_dead_on_field_only_switch():
     assert check(o(mv("left", 0, "foe_left"), {"pos": "right", "switch": 2}), dead=dead) == []
 
 
+def test_dead_on_field_unread_slot_is_never_alive():
+    fs = fs_()
+    fs.party_slots[2] = None                     # right's party slot unread: matched by personality
+    r = check(o(mv("left", 0, "foe_left"), mv("right", 0, "foe_left")), fs, dead={1})
+    assert [x["pos"] for x in r] == ["right"] and r[0]["reason"] == "rule_blocked"
+
+
+def test_dead_on_field_shared_personality_is_never_alive():
+    # slot 3 is a dead Shedinja sharing right's personality; party_slots names the first match (slot 1)
+    party = PARTY[:3] + [pmon(1, "Husk")] + PARTY[4:]
+    r = check(o(mv("left", 0, "foe_left"), mv("right", 0, "foe_left")), party=party, dead={3})
+    assert [x["pos"] for x in r] == ["right"] and r[0]["reason"] == "rule_blocked"
+
+
 def test_all_refusals_listed():
     r = check(o(mv("left", 1, "foe_left"), {"pos": "right", "switch": 0}))
     assert [x["pos"] for x in r] == ["left", "right"]

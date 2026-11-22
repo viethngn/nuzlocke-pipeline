@@ -180,7 +180,11 @@ def check_orders(orders: list[Order], fs, party, *, screens: set[str], dead: set
                                          "Bide): leave it out"))
             continue
         mon = fs.battlers[b]
-        if fs.party_slots[b] in dead and o.kind != "switch":
+        slot = fs.party_slots[b]
+        pv = [s for s, p in enumerate(party) if p is not None and p.personality == mon.personality]
+        # unread or shared (Ninjask and Shedinja) slot: dead if any candidate is, never taken as alive
+        dead_here = slot in dead if slot is not None and len(pv) == 1 else any(s in dead for s in pv)
+        if dead_here and o.kind != "switch":
             refuse(o.pos, ("rule_blocked", f"{mon.nickname} is dead by the rules: its only order is a switch"))
             continue
         why = None
