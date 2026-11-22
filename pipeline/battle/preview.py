@@ -830,9 +830,9 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                     row[key] = res["maxPct"] if key == "grows_to" else [res["minPct"], res["maxPct"]]
                 if side == "foe" and "grows_to" in row:   # the extra calc skips row_adjust: never below the row
                     row["grows_to"] = max(row["grows_to"], row["maxPct"])
-                if hidden_reach(mv, st := hidden[other[side]]) == 2:
-                    hidden_x2(row, side == "foe", f"x2: your Pokemon is {_where(st)}" if side == "foe" else
-                              f"x2 while the target is {_where(st)} (if you move first)")
+                # ours is doubled in the order loop, only when we move first (moving second, the foe has surfaced)
+                if side == "foe" and hidden_reach(mv, st := hidden["you"]) == 2:
+                    hidden_x2(row, True, f"x2: your Pokemon is {_where(st)}")
             except CalcError as e:
                 row["error"] = str(e)
                 row_adjust(row, side, mons[other[side]], mv, cm, sp, other[side], calc, cfield, f,
@@ -841,6 +841,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                 row["fallback"] = True
         if side == "you" and cm is not None and fields_ok and mv.get("effect_name") not in CALLS_A_MOVE:
             self_damage(row, recoil, mv, mons[side], mons[other[side]], rules)
+            row["_recoil"] = recoil     # for the order loop, should the hit be doubled
         ability_rows(row, specs[side], cm["overrides"]["type"] if cm else None, side == "foe")
         hit = hit_chance(mons[side], mons[other[side]], mv, f, rules)
         act = act_chance(mons[side], rules, mv)
@@ -866,13 +867,14 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
 
     for side in ("you", "foe"):
         rows[side] = [move_row(side, raw, *side_ctx(side), mons) for raw in mons[side].moves]
-    unreached = [r["move"] for r in rows["foe"] if not hidden_reach(r["_mv"], hidden["you"])] if hidden["you"] else []
     struggling = bool(rows["foe"]) and all(r.get("no_pp") for r in rows["foe"])
     if struggling and (sid := getattr(tables, "move_id", lambda _: None)("struggle")):
         m = tables.move(sid)        # the move the game uses with no PP left: the same row code
-        raw = {"id": sid, "name": m.name, "pp": None, "type": TYPE_NAMES.get(m.type, "???"),
+        # typeless in the game (hits a Ghost, never resisted, no STAB): the calc's "???" type is neutral to every type
+        raw = {"id": sid, "name": m.name, "pp": None, "type": "???",
                "category": CATEGORIES.get(m.category, "Status"), "power": m.power, "accuracy": m.accuracy}
         rows["foe"].append({**move_row("foe", raw, *side_ctx("foe"), mons), "struggle": True})
+    unreached = [r["move"] for r in rows["foe"] if not hidden_reach(r["_mv"], hidden["you"])] if hidden["you"] else []
 
     setup_warns: list[str] = []
     me_name = getattr(state.player, "nickname", "") or state.player.name
@@ -957,6 +959,15 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                 for f in flds), 3)
             if "critMaxPct" in row:
                 row["crit_chance"] = round(crit_chance(user, target, mv, rules, fld["side"][other[side]]), 3)
+            recoil = row.pop("_recoil", None)
+            if side == "you" and "maxPct" in row and hidden_reach(mv, st := hidden["foe"]) == 2:
+                if moves_first:       # on the merged numbers (worse_row), before expected_pct, KO text and recoil
+                    hidden_x2(row, False, f"x2: the target is {_where(st)} and you move first")
+                    if recoil:
+                        self_damage(row, [2 * x for x in recoil], mv, user, target, rules)
+                elif moves_first is None:
+                    row["x2_if_you_move_first"] = [_scale(row.get("minPct", 0), 2, False),
+                                                   _scale(row["maxPct"], 2, False)]
             if "minPct" in row:
                 act = act_chance(user, rules, mv)
                 row["expected_pct"] = round(mean_pct(row) * row["hit"] * act["p"], 1)
