@@ -259,8 +259,16 @@ def test_habits_a_fresh_player_needs():
         assert word not in text, word
 
 
-def test_instructions_fit_the_target():
+def test_instructions_fit_the_target(monkeypatch, tmp_path):
     assert len(guide.instructions()) <= 12_000, len(guide.instructions())
+    # a real run's rules add a naming theme sentence: the target holds with one of about 110 characters
+    from pipeline.run import context
+    theme = "harbour things, buoys, bollards, cranes, nets, ropes, gulls, ferries, tugboats and the signal flags of old docks"
+    assert len(theme) >= 110
+    (tmp_path / "rules.yaml").write_text(f"nicknames:\n  theme: {theme}\n")
+    monkeypatch.setattr(context, "active_run", lambda: context.RunRef("rom", "r1", tmp_path))
+    text = guide.instructions()
+    assert theme in text and len(text) <= 12_000, len(text)
 
 
 def test_guide_names_no_one_hack():
@@ -274,3 +282,22 @@ def test_help_for_one_tool_gives_its_details():
     assert out["tool"] == "walk_to" and out["topic"] == "walking"
     assert out["details"] == guide.TOPICS["walking"]["details"]["walk_to"]
     assert mcp_server.help("grind")["topic"] == "grind" and "question" in mcp_server.help("grind")   # a topic wins
+
+
+def test_a_topic_that_is_also_a_tool_gives_the_tools_details():
+    out = guide.help_info("ask_user")
+    assert out["topic"] == "ask_user" and "record_error" in out["tool_details"] and out["tool_details_topic"] == "notes"
+    assert "tool_details" not in guide.help_info("grind")       # its details are in its own topic
+
+
+def test_rom_notes_for_items_say_tms_are_used_up():
+    import yaml
+    from pipeline.paths import rom_dir
+    d = yaml.safe_load((rom_dir("seaglass-3.0-b9f4d332") / "hack_features.yaml").read_text())
+    assert guide.help_info("items", d["guide_notes"])["rom_notes"] == ["TMs are used up when taught (tms_reusable: false)"]
+
+
+def test_nickname_answer_out_of_battle_is_choose():
+    t = _text()
+    assert "answer yes (`answer_prompt`, or `choose` out of battle), then `nickname`" in t
+    assert "like any gift" not in t
