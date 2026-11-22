@@ -643,7 +643,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         while True:
             watchers = self._watchers(s, world)
             sight = set().union(*(w["tiles"] for w in watchers))
-            walls = double_walls(watchers)
+            walls = double_walls(watchers, fight_trainers)
             path = plan_path(world, (s.x, s.y), s.elevation, goal, s.objects, avoid_grass=avoid_grass,
                              blocked_edges=frozenset(blocked), swim=swim, sight=sight, walls=walls)
             if path is None:
@@ -701,8 +701,9 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                                        + f" at {tuple(w['at'])}" for w in ws)
                     if nxt in walls:
                         out = res("interrupted", "trainer_ahead", s,
-                                  f"{who} would see you at {nxt} at once: two trainers start one double battle "
-                                  "against both, which the tools have not played yet. Find another way, or ask_user")
+                                  f"{who} would see you at {nxt} at once. There is no way around: call again with "
+                                  "fight_trainers=True to start one double battle against both "
+                                  '(play it with battle_turn({"orders": [...]}))')
                         out["double"] = out["two_trainers"] = True
                         return out
                     party = ", ".join(f"{m.nickname} {m.hp}/{m.max_hp}" for m in s.party if hasattr(m, "hp"))

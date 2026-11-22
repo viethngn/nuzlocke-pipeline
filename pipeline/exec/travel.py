@@ -482,9 +482,6 @@ class TravelMixin:
             leg["result"] = f"{r['status']}/{r['reason']}"
             if r["status"] != "done":
                 if not (r["status"] == "interrupted" and r["reason"] == "map_changed"):
-                    if r.get("two_trainers"):     # fight_trainers=True would stop here again
-                        return res(r["status"], r["reason"], self._state(), r.get("hint"), double=True,
-                                   two_trainers=True)
                     if r.get("repeated_stop"):  # a scripted stop: calling again would stop here again
                         return res(r["status"], r["reason"], self._state(), r.get("hint"), repeated_stop=True)
                     # calling again would replan through the same misfiring warp, or forget the bumps and bump again
@@ -495,7 +492,7 @@ class TravelMixin:
                                resume="call travel_to again with the same target"
                                       + (" and fight_trainers=True" if r["reason"] == "trainer_ahead" else "")
                                       + (" and confirm=True" if r["reason"] == "encounter_at_risk" else "")
-                                      + " to continue from here", **({"double": True} if r.get("double") else {}))
+                                      + " to continue from here", **{k: True for k in ("double", "two_trainers") if r.get(k)})
             s = self._state()
             if s.mode == "battle":
                 return res("interrupted", "battle", s)
@@ -530,7 +527,7 @@ class TravelMixin:
                     key, w, pos, elev = e["map"], self._map_world(e["map"]), at, 0
                     objs = _template_objs(s, w)
                 watchers = self._watchers(s, w, objs)
-                walls = double_walls(watchers)
+                walls = double_walls(watchers, False)     # the way walk_to plans without fight_trainers
                 path = plan_path(w, pos, elev, at, objs, swim=nav.nodes[e["from"]]["kind"] == "water",
                                  sight=set().union(*(t["tiles"] for t in watchers)), walls=walls)
                 if path is None:
@@ -550,7 +547,7 @@ class TravelMixin:
                     elev, objs = 0, _template_objs(s, w)
                     steps += e["kind"] == "connection"      # the step off the map edge
             out.append({"map": k, "steps": steps, "trainers_on_path": list(seen.values()),
-                        **({"two_trainers": True} if two else {})})     # a tile two trainers see: walk_to stops
+                        **({"two_trainers": True} if two else {})})     # a tile two trainers see: walk_to stops without fight_trainers
         return out
 
     def _arrival(self, world, edge, at):
