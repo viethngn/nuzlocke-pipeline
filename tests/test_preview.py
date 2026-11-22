@@ -906,6 +906,12 @@ def test_crash_on_a_miss_follows_the_generation_rule():
 
 MOVES[19] = Move(19, "Dragon Dance", 15, STAT, 0, 0, 20, effect_name="EFFECT_DRAGON_DANCE")
 MOVES[20] = Move(20, "Metronome", NORMAL, STAT, 0, 0, 10, effect_name="EFFECT_METRONOME")
+MOVES[21] = Move(21, "Counter", 2, PHYS, 1, 100, 20, effect_name="EFFECT_COUNTER", flags={"contact"})
+MOVES[22] = Move(22, "Pound", NORMAL, PHYS, 30, 100, 35, effect_name="EFFECT_HIT")
+MOVES[23] = Move(23, "Defense Curl", NORMAL, STAT, 0, 0, 40, effect_name="EFFECT_DEFENSE_CURL")
+MOVES[24] = Move(24, "Charge", ELEC, STAT, 0, 0, 20, effect_name="EFFECT_CHARGE")
+MOVES[25] = Move(25, "Thunder Shock", ELEC, SPEC, 40, 100, 30, effect_name="EFFECT_HIT")
+MOVES[26] = Move(26, "Acupressure", NORMAL, STAT, 0, 0, 30, effect_name="EFFECT_ACUPRESSURE")
 
 
 class BoostCalc(FakeCalc):
@@ -928,7 +934,7 @@ def test_foe_setup_row_shows_the_next_turn():
     assert iu["best"]["critMaxPct"] > iu["best"]["maxPct"]
     assert iu["speed"] == "foe first"                       # 40 x 1.5 = 60 > 50
     assert any(a["boosts"]["atk"] == 1 for a, *_ in calc.calls)
-    assert "after Dragon Dance, the foe's Double-Edge can KO Torchic" in out["warnings"]
+    assert "after Dragon Dance (setup move), the foe's Double-Edge can KO Torchic" in out["warnings"]
     assert "if_used" not in next(r for r in out["theirs"] if r["move"] == "Double-Edge")
 
 
@@ -949,12 +955,16 @@ def test_foe_setup_calc_error_keeps_the_row():
     dd = next(r for r in out["theirs"] if r["move"] == "Dragon Dance")
     assert "boom" in dd["if_used"]["error"] and "best" not in dd["if_used"]
     assert [r["move"] for r in out["theirs"]] == ["Dragon Dance", "Tackle"]
+    assert any("after Dragon Dance (setup move)" in w and "Tackle" in w and "unknown" in w for w in out["warnings"])
 
 
 def test_foe_setup_if_used_names_unknown_damage_moves():
-    out = battle_preview(state(bmon(1), bmon(3, moves=(19, 20, 1), ability="")), T, BoostCalc(), rules=R9)
+    # FakeCalc: Pound 60%, crit 90%: no KO, so the unknown Metronome gets the line
+    out = battle_preview(state(bmon(1), bmon(3, moves=(19, 20, 22), ability="")), T, FakeCalc(), rules=R9)
     iu = next(r for r in out["theirs"] if r["move"] == "Dragon Dance")["if_used"]
-    assert iu["unknown"] == ["Metronome"] and iu["best"]["move"] == "Tackle"
+    assert iu["unknown"] == ["Metronome"] and iu["best"]["move"] == "Pound"
+    assert any("after Dragon Dance (setup move)" in w and "Metronome" in w and "unknown" in w
+               for w in out["warnings"])
 
 
 # -- semi-invulnerable turns (audit 3-preview #9) ----------------------------------------------------------------
@@ -1027,3 +1037,46 @@ def test_a_foe_with_no_pp_left_struggles_and_a_foe_with_no_moves_read_does_not_r
     assert p["foe_struggle"] is True and p["assumed_moves"]["foe"] is None
     p = battle_preview(state(bmon(1), bmon(3, moves=(), ability="")), T, FakeCalc())
     assert p["theirs"] == [] and "foe_struggle" not in p and p["assumed_moves"]["foe"] is None
+
+
+def test_foe_setup_best_is_ranked_by_the_bound():
+    # Tackle at +1: 120, bound 180 (unmodelled ability); Counter: 150 (2x the foe's 30 HP), no bound
+    out = battle_preview(state(bmon(1, hp=40), bmon(3, moves=(19, 1, 21), hp=30, ability="Water Power")), T,
+                         BoostCalc(), rules=R9)
+    iu = next(r for r in out["theirs"] if r["move"] == "Dragon Dance")["if_used"]
+    assert iu["best"]["move"] == "Tackle" and iu["best"]["maxPct"] < 150 <= iu["best"]["could_be_up_to"]
+
+
+def test_foe_setup_ko_warning_by_a_critical_hit_only():
+    out = battle_preview(state(bmon(1, hp=40), bmon(3, moves=(19, 22), ability="")), T, BoostCalc(), rules=R9)
+    assert "after Dragon Dance (setup move), the foe's Pound can KO Torchic with a critical hit" in out["warnings"]
+
+
+def test_foe_defense_curl_doubles_rollout_after_it():
+    out = battle_preview(state(bmon(1), bmon(3, moves=(23, 15), ability="")), T, FakeCalc(), rules=R9)
+    roll = next(r for r in out["theirs"] if r["move"] == "Rollout")
+    iu = next(r for r in out["theirs"] if r["move"] == "Defense Curl")["if_used"]
+    assert iu["boosts"] == {"def": 1} and iu["best"]["maxPct"] == 2 * roll["maxPct"]
+
+
+def test_foe_charge_sends_a_charged_attacker_after_it():
+    calc = FakeCalc()
+    out = battle_preview(state(bmon(1), bmon(3, moves=(24, 25), ability="")), T, calc, rules=R9)
+    assert next(r for r in out["theirs"] if r["move"] == "Charge")["if_used"]["boosts"] == {"spd": 1}
+    charged = [m for a, d, m, f in calc.calls if (f["attackerSide"] or {}).get("charge")]
+    assert charged and all(m["overrides"]["type"] == "Electric" for m in charged)
+
+
+def test_foe_acupressure_assumes_the_worst_raise():
+    out = battle_preview(state(bmon(1), bmon(3, moves=(26, 1), ability="")), T, BoostCalc(), rules=R9)
+    iu = next(r for r in out["theirs"] if r["move"] == "Acupressure")["if_used"]
+    assert iu["boosts"] == {"atk": 2, "spa": 2, "spe": 2} and "overstates" in iu["assumed"]
+    assert iu["best"]["move"] == "Tackle"
+
+
+def test_switch_ins_keep_the_after_setup_ko_warning():
+    from tests.test_conditions_preview import _party_mon
+    p = battle_preview(state(bmon(1, hp=40), bmon(3, moves=(19, 1), ability="")), T, BoostCalc(), rules=R9,
+                       bench=[(1, _party_mon("BUOY", 40))])   # 80% plain, 120% at +1
+    row = p["switch_ins"][0]
+    assert "after Dragon Dance (setup move), the foe's Tackle can KO BUOY" in row["warning"]

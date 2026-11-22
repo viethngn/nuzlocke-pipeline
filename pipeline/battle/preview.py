@@ -20,7 +20,7 @@ from types import SimpleNamespace
 from pipeline.battle.condition_rules import (choice_lock, end_of_turn, field_overlay, hazard_entry, move_block, overlay,
                                              warnings)
 from pipeline.battle.conditions import SIDES, conditions_from_state
-from pipeline.battle.mechanics import (_MOLD, FIRST_TURN_ONLY, MOVE_EFFECT_NAMES, SETUP_STAGES, _ab, _item, act_chance,
+from pipeline.battle.mechanics import (_MOLD, FIRST_TURN_ONLY, FOE_WORST_RAISE, MOVE_EFFECT_NAMES, SETUP_STAGES, _ab, _item, act_chance,
                                        crit_chance, effective_speed, first_chance, flinch_chance, hit_chance,
                                        move_priority, norm_move, priority_blocked, raised, rules_for,
                                        secondary_summary, status_move_check, turn_order)
@@ -568,6 +568,7 @@ def mean_pct(row: dict) -> float:
 
 _PLAIN = {"name": "", "category": "physical"}       # a priority-0 move, for a side with no move to assume
 GOES_FIRST_KO = " goes first and can KO "           # the priority warnings switch_ins repeats
+SETUP_LINE = " (setup move), "                       # the after-setup warnings switch_ins repeats
 
 
 _UPPER = {"maxPct": "could_be_up_to", "critMaxPct": "crit_could_be_up_to"}
@@ -708,9 +709,9 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     rows: dict[str, list[dict]] = {"you": [], "foe": []}
     fields_ok = move_fields_verified(tables)
 
-    def move_row(side: str, raw: dict, sp: dict, cfield: dict, mons: dict) -> dict:
+    def move_row(side: str, raw: dict, sp: dict, cfield: dict, mons: dict, curl: bool = False) -> dict:
         """One row of `side`'s move `raw` (with `_mv`, the enriched move). `sp` / `mons` are the calc specs and the
-        battlers; the foe-setup pass passes them with the foe's stages raised."""
+        battlers; the foe-setup pass passes them with the foe's stages raised (and `curl` after Defense Curl)."""
         mv = _enrich(raw, tables)
         row = {"move": raw["name"], "pp": raw["pp"], "_mv": mv}
         why = move_block(side, mons[side], mv, cond, mons[other[side]], fld)
@@ -724,7 +725,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             row["note"] = cm.pop("note")
         rng = cm.pop("power_range", None) if cm else None
         recoil = None
-        streak, curled = cond.streak.get(side), cond.has(side, "defense_curl")
+        streak, curled = cond.streak.get(side), curl or cond.has(side, "defense_curl")
         rule = shown_power(mv, side, streak, curled=curled) if cm and "basePower" in cm["overrides"] else None
         grows = {}         # {row key: power} to fill with one more calc each: how far a chain grows
         if rule:
@@ -792,48 +793,60 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             row["expected_pct"] = round(mean_pct(row) * hit * act["p"], 1)
         return row
 
-    for side in ("you", "foe"):
+    def side_ctx(side: str) -> tuple[dict, dict]:
+        """(calc specs, calc field) with `side` attacking."""
         cfield = calc_field(state.field, side, cond, mons, allies)
-        sp = gendered(specs, side)
         if game_type != "Singles":
             cfield["gameType"] = game_type
-        rows[side] = [move_row(side, raw, sp, cfield, mons) for raw in mons[side].moves]
+        return gendered(specs, side), cfield
+
+    for side in ("you", "foe"):
+        rows[side] = [move_row(side, raw, *side_ctx(side), mons) for raw in mons[side].moves]
 
     setup_warns: list[str] = []
     me_name = getattr(state.player, "nickname", "") or state.player.name
 
-    def if_used(setup: str, eff: str, sp: dict, cfield: dict) -> dict:
-        """The foe's damaging rows against us after its setup move `eff` (the same row code at the raised stages):
-        `best` by its top, the speed order then, and a KO warning. Not a guess that it will use it."""
+    def if_used(setup: str, eff: str) -> dict:
+        """The foe's damaging rows against us after its setup move `eff` (the same row code at the raised stages, and
+        curled after Defense Curl, charged after Charge): `best` by its top, the speed order then, and a warning when
+        a move can KO or its damage is unknown. Not a guess that it will use it."""
+        sp, cfield = side_ctx("foe")
         b = raised(foe.boosts or {}, eff, foe.ability)
         up = replace(foe, boosts=b)
         spu = {**sp, "foe": {**sp["foe"], "boosts": {k: b.get(k, 0) for k in sp["foe"]["boosts"]}}}
+        if eff == "EFFECT_CHARGE":      # the calc doubles an Electric move for a charged attacker (isCharge)
+            cfield = {**cfield, "attackerSide": {**cfield["attackerSide"], "charge": True}}
         rs = [r for raw in foe.moves
-              if not (r := move_row("foe", raw, spu, cfield, {**mons, "foe": up})).get("status") and "blocked" not in r]
+              if not (r := move_row("foe", raw, spu, cfield, {**mons, "foe": up},
+                                    curl=eff == "EFFECT_DEFENSE_CURL")).get("status") and "blocked" not in r]
         sy, su = effective_speed(me, "you", fld, rules), effective_speed(up, "foe", fld, rules)
         out = {"boosts": {k: v for k, v in b.items() if v},
                "speed": "tie" if sy == su else ("you first" if (sy > su) != bool(fld.get("trick_room")) else "foe first")}
+        if eff in FOE_WORST_RAISE:
+            out["assumed"] = FOE_WORST_RAISE[eff][1]
         if errs := [f"{r['move']}: {r['error']}" for r in rs if "error" in r]:
             out["error"] = "; ".join(errs)
         if unknown := [r["move"] for r in rs if "maxPct" not in r and "error" not in r]:
             out["unknown"] = unknown        # damage not modelled: the best below may not be the foe's strongest
         known = sorted((r for r in rs if "maxPct" in r and "error" not in r), reverse=True,
                        key=lambda r: (upper_pct(r, "maxPct"), upper_pct(r, "critMaxPct")))
-        if not known:
-            return out
-        out["best"] = {k: known[0][k] for k in ("move", "maxPct", "critMaxPct", "could_be_up_to",
-                                                "crit_could_be_up_to", "bound", "grows_to") if k in known[0]}
+        if known:
+            out["best"] = {k: known[0][k] for k in ("move", "maxPct", "critMaxPct", "could_be_up_to",
+                                                    "crit_could_be_up_to", "bound", "grows_to") if k in known[0]}
         for r in known:
             floor_ko(r, r["_mv"], up, me)
         for key, tail in (("maxPct", ""), ("critMaxPct", " with a critical hit")):
             if k := next((r for r in known if _kills(r, key, me.hp, me.max_hp)), None):
-                setup_warns.append(f"after {setup}, the foe's {k['move']} can KO {me_name}{tail}")
-                break
+                setup_warns.append(f"after {setup}{SETUP_LINE}the foe's {k['move']} can KO {me_name}{tail}")
+                return out
+        if dark := [r["move"] for r in rs if "error" in r] + out.get("unknown", []):   # unknown is never safe
+            setup_warns.append(f"after {setup}{SETUP_LINE}the damage of the foe's {', '.join(dark)} against "
+                               f"{me_name} is unknown: not known to be safe")
         return out
 
-    for row in rows["foe"]:      # sp, cfield: the loop's last side, the foe attacking
-        if (eff := row["_mv"].get("effect_name")) in SETUP_STAGES:
-            row["if_used"] = if_used(row["move"], eff, sp, cfield)
+    for row in rows["foe"]:
+        if (eff := row["_mv"].get("effect_name")) in SETUP_STAGES or eff in FOE_WORST_RAISE:
+            row["if_used"] = if_used(row["move"], eff)
 
     for side in SIDES:
         for row in rows[side]:
@@ -1006,7 +1019,7 @@ def switch_ins(state, tables, calc, bench, rules, cond) -> list[dict]:
                                player_evs=m.evs)
             row.update(theirs=p["theirs"], first=p["order"]["first"])
             warning = "; ".join([w for w in [switch_warning(p["theirs"], name, mon.hp, m.max_hp)] if w]
-                                + [w for w in p["warnings"] if GOES_FIRST_KO in w])
+                                + [w for w in p["warnings"] if GOES_FIRST_KO in w or SETUP_LINE in w])
             if warning:
                 row["warning"] = warning
         except Exception as e:  # noqa: BLE001 - one odd party Pokemon must not hide the rest
