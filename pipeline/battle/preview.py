@@ -20,10 +20,10 @@ from types import SimpleNamespace
 from pipeline.battle.condition_rules import (choice_lock, end_of_turn, field_overlay, hazard_entry, move_block, overlay,
                                              warnings)
 from pipeline.battle.conditions import SIDES, conditions_from_state
-from pipeline.battle.mechanics import (_MOLD, FIRST_TURN_ONLY, MOVE_EFFECT_NAMES, _ab, _item, act_chance, crit_chance,
-                                       effective_speed, first_chance, flinch_chance, hit_chance, move_priority,
-                                       norm_move, priority_blocked, rules_for, secondary_summary, status_move_check,
-                                       turn_order)
+from pipeline.battle.mechanics import (_MOLD, FIRST_TURN_ONLY, MOVE_EFFECT_NAMES, SETUP_STAGES, _ab, _item, act_chance,
+                                       crit_chance, effective_speed, first_chance, flinch_chance, hit_chance,
+                                       move_priority, norm_move, priority_blocked, raised, rules_for,
+                                       secondary_summary, status_move_check, turn_order)
 from pipeline.battle.power_rules import CALC_SELF_DOUBLES, CALLS_A_MOVE, POWER_RANGE, chain_power, shown_power
 from pipeline.battle.preview_conditions import (_mem, ability_specs, calc_field,  # noqa: F401
                                                 condition_notes, gendered, ko_text, row_adjust)
@@ -676,92 +676,133 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
 
     rows: dict[str, list[dict]] = {"you": [], "foe": []}
     fields_ok = move_fields_verified(tables)
+
+    def move_row(side: str, raw: dict, sp: dict, cfield: dict, mons: dict) -> dict:
+        """One row of `side`'s move `raw` (with `_mv`, the enriched move). `sp` / `mons` are the calc specs and the
+        battlers; the foe-setup pass passes them with the foe's stages raised."""
+        mv = _enrich(raw, tables)
+        row = {"move": raw["name"], "pp": raw["pp"], "_mv": mv}
+        why = move_block(side, mons[side], mv, cond, mons[other[side]], fld)
+        if why:
+            row["blocked"] = why
+        cm = None if norm_move(mv)["category"] == "status" else \
+            to_calc_move(mv, mon=mons[side], foe=side == "foe")
+        if cm and "note" in cm:
+            row["note"] = cm.pop("note")
+        rng = cm.pop("power_range", None) if cm else None
+        recoil = None
+        streak, curled = cond.streak.get(side), cond.has(side, "defense_curl")
+        theirs_streak = cond.streak.get(other[side])      # a shared chain (Echoed Voice) counts both sides' uses
+        rule = (shown_power(mv, side, streak, curled=curled, other=theirs_streak)
+                if cm and "basePower" in cm["overrides"] else None)
+        grows = {}         # {row key: power} to fill with one more calc each: how far a chain grows
+        if rule:
+            cm["overrides"]["basePower"], keys = rule
+            if side == "foe" and mv.get("effect_name") in CALC_SELF_DOUBLES:
+                cm["name"] = "Tackle"      # the calc's own x2 on top of ours would count it twice
+            if "grows_to" in keys:
+                grows = {"grows_to": keys.pop("grows_to")}
+            if side != "foe" and (cp := chain_power(mv, streak, curled=curled, other=theirs_streak)):
+                grows = {"grows_to": cp[1], **({"next_hit": cp[0]} if streak is not None else {})}
+            row.update(keys)
+        if not fields_ok:      # power/type/category may be garbage: no numbers, not even "status"
+            row.update(damage="unknown", note=UNVERIFIED_MOVES)
+        elif mv.get("effect_name") in CALLS_A_MOVE:
+            row.update(damage="unknown", why="calls another move")
+        elif cm is None:
+            row["status"] = True
+        elif cm.pop("unknown", False):
+            b = damage_bound(mv, mons[side], mons[other[side]])
+            if b:
+                row.pop("note", None)
+                row.update(b)
+            else:
+                row["damage"] = "unknown"
+        else:
+            try:
+                res = calc.calc(sp[side], sp[other[side]], cm, cfield)
+                recoil = res.get("recoil")
+                row.update(minPct=res["minPct"], maxPct=res["maxPct"], ko=ko_text(res.get("koChance")))
+                if rng:      # the true range on either side: min at the low power, max and crit at the high
+                    eff = mv.get("effect_name")
+                    row["minPct"] = 0.0 if eff == "EFFECT_PRESENT" else calc.calc(
+                        sp[side], sp[other[side]], {**cm, "overrides": {**cm["overrides"], "basePower": rng[0]}},
+                        cfield)["minPct"]
+                    row["why"] = f"power rolls {rng[0]}-{rng[1]}" + (f"; {_RANGE_WHY[eff]}" if eff in _RANGE_WHY
+                                                                      else "")
+                    if row["ko"]:
+                        row["ko"] = f"at power {rng[1]}: {row['ko']}"
+                if res.get("hits"):
+                    row["hit_count"] = res["hits"]
+                if res.get("noEffect"):
+                    row["no_effect"] = res["noEffect"]
+                crit = calc.calc(sp[side], sp[other[side]], {**cm, "isCrit": True}, cfield)
+                row["critMaxPct"] = crit["maxPct"]
+                row_adjust(row, side, mons[other[side]], mv, cm, sp, other[side], calc, cfield, fld)
+                for key, power in grows.items():
+                    res = calc.calc(sp[side], sp[other[side]],
+                                    {**cm, "overrides": {**cm["overrides"], "basePower": power}}, cfield)
+                    row[key] = res["maxPct"] if key == "grows_to" else [res["minPct"], res["maxPct"]]
+                if side == "foe" and "grows_to" in row:   # the extra calc skips row_adjust: never below the row
+                    row["grows_to"] = max(row["grows_to"], row["maxPct"])
+            except CalcError as e:
+                row["error"] = str(e)
+                row_adjust(row, side, mons[other[side]], mv, cm, sp, other[side], calc, cfield, fld,
+                           errored=True)
+            if "fallback" in cm or "fallback" in sp[side] or "fallback" in sp[other[side]]:
+                row["fallback"] = True
+        if side == "you" and cm is not None and fields_ok and mv.get("effect_name") not in CALLS_A_MOVE:
+            self_damage(row, recoil, mv, mons[side], mons[other[side]], rules)
+        ability_rows(row, specs[side], cm["overrides"]["type"] if cm else None, side == "foe")
+        hit = hit_chance(mons[side], mons[other[side]], mv, fld, rules)
+        act = act_chance(mons[side], rules, mv)
+        row["hit"] = round(hit, 3)
+        if "minPct" in row:
+            row["expected_pct"] = round(mean_pct(row) * hit * act["p"], 1)
+        return row
+
     for side in ("you", "foe"):
         cfield = calc_field(state.field, side, cond, mons, allies)
         sp = gendered(specs, side)
         if game_type != "Singles":
             cfield["gameType"] = game_type
-        for raw in mons[side].moves:
-            mv = _enrich(raw, tables)
-            row = {"move": raw["name"], "pp": raw["pp"], "_mv": mv}
-            why = move_block(side, mons[side], mv, cond, mons[other[side]], fld)
-            if why:
-                row["blocked"] = why
-            cm = None if norm_move(mv)["category"] == "status" else \
-                to_calc_move(mv, mon=mons[side], foe=side == "foe")
-            if cm and "note" in cm:
-                row["note"] = cm.pop("note")
-            rng = cm.pop("power_range", None) if cm else None
-            recoil = None
-            streak, curled = cond.streak.get(side), cond.has(side, "defense_curl")
-            theirs_streak = cond.streak.get(other[side])      # a shared chain (Echoed Voice) counts both sides' uses
-            rule = (shown_power(mv, side, streak, curled=curled, other=theirs_streak)
-                    if cm and "basePower" in cm["overrides"] else None)
-            grows = {}         # {row key: power} to fill with one more calc each: how far a chain grows
-            if rule:
-                cm["overrides"]["basePower"], keys = rule
-                if side == "foe" and mv.get("effect_name") in CALC_SELF_DOUBLES:
-                    cm["name"] = "Tackle"      # the calc's own x2 on top of ours would count it twice
-                if "grows_to" in keys:
-                    grows = {"grows_to": keys.pop("grows_to")}
-                if side != "foe" and (cp := chain_power(mv, streak, curled=curled, other=theirs_streak)):
-                    grows = {"grows_to": cp[1], **({"next_hit": cp[0]} if streak is not None else {})}
-                row.update(keys)
-            if not fields_ok:      # power/type/category may be garbage: no numbers, not even "status"
-                row.update(damage="unknown", note=UNVERIFIED_MOVES)
-            elif mv.get("effect_name") in CALLS_A_MOVE:
-                row.update(damage="unknown", why="calls another move")
-            elif cm is None:
-                row["status"] = True
-            elif cm.pop("unknown", False):
-                b = damage_bound(mv, mons[side], mons[other[side]])
-                if b:
-                    row.pop("note", None)
-                    row.update(b)
-                else:
-                    row["damage"] = "unknown"
-            else:
-                try:
-                    res = calc.calc(sp[side], sp[other[side]], cm, cfield)
-                    recoil = res.get("recoil")
-                    row.update(minPct=res["minPct"], maxPct=res["maxPct"], ko=ko_text(res.get("koChance")))
-                    if rng:      # the true range on either side: min at the low power, max and crit at the high
-                        eff = mv.get("effect_name")
-                        row["minPct"] = 0.0 if eff == "EFFECT_PRESENT" else calc.calc(
-                            sp[side], sp[other[side]], {**cm, "overrides": {**cm["overrides"], "basePower": rng[0]}},
-                            cfield)["minPct"]
-                        row["why"] = f"power rolls {rng[0]}-{rng[1]}" + (f"; {_RANGE_WHY[eff]}" if eff in _RANGE_WHY
-                                                                          else "")
-                        if row["ko"]:
-                            row["ko"] = f"at power {rng[1]}: {row['ko']}"
-                    if res.get("hits"):
-                        row["hit_count"] = res["hits"]
-                    if res.get("noEffect"):
-                        row["no_effect"] = res["noEffect"]
-                    crit = calc.calc(sp[side], sp[other[side]], {**cm, "isCrit": True}, cfield)
-                    row["critMaxPct"] = crit["maxPct"]
-                    row_adjust(row, side, mons[other[side]], mv, cm, sp, other[side], calc, cfield, fld)
-                    for key, power in grows.items():
-                        res = calc.calc(sp[side], sp[other[side]],
-                                        {**cm, "overrides": {**cm["overrides"], "basePower": power}}, cfield)
-                        row[key] = res["maxPct"] if key == "grows_to" else [res["minPct"], res["maxPct"]]
-                    if side == "foe" and "grows_to" in row:   # the extra calc skips row_adjust: never below the row
-                        row["grows_to"] = max(row["grows_to"], row["maxPct"])
-                except CalcError as e:
-                    row["error"] = str(e)
-                    row_adjust(row, side, mons[other[side]], mv, cm, sp, other[side], calc, cfield, fld,
-                               errored=True)
-                if "fallback" in cm or "fallback" in sp[side] or "fallback" in sp[other[side]]:
-                    row["fallback"] = True
-            if side == "you" and cm is not None and fields_ok and mv.get("effect_name") not in CALLS_A_MOVE:
-                self_damage(row, recoil, mv, mons[side], mons[other[side]], rules)
-            ability_rows(row, specs[side], cm["overrides"]["type"] if cm else None, side == "foe")
-            hit = hit_chance(mons[side], mons[other[side]], mv, fld, rules)
-            act = act_chance(mons[side], rules, mv)
-            row["hit"] = round(hit, 3)
-            if "minPct" in row:
-                row["expected_pct"] = round(mean_pct(row) * hit * act["p"], 1)
-            rows[side].append(row)
+        rows[side] = [move_row(side, raw, sp, cfield, mons) for raw in mons[side].moves]
+
+    setup_warns: list[str] = []
+    me_name = getattr(state.player, "nickname", "") or state.player.name
+
+    def if_used(setup: str, eff: str, sp: dict, cfield: dict) -> dict:
+        """The foe's damaging rows against us after its setup move `eff` (the same row code at the raised stages):
+        `best` by its top, the speed order then, and a KO warning. Not a guess that it will use it."""
+        b = raised(foe.boosts or {}, eff, foe.ability)
+        up = replace(foe, boosts=b)
+        spu = {**sp, "foe": {**sp["foe"], "boosts": {k: b.get(k, 0) for k in sp["foe"]["boosts"]}}}
+        rs = [r for raw in foe.moves
+              if not (r := move_row("foe", raw, spu, cfield, {**mons, "foe": up})).get("status") and "blocked" not in r]
+        sy, su = effective_speed(me, "you", fld, rules), effective_speed(up, "foe", fld, rules)
+        out = {"boosts": {k: v for k, v in b.items() if v},
+               "speed": "tie" if sy == su else ("you first" if (sy > su) != bool(fld.get("trick_room")) else "foe first")}
+        if errs := [f"{r['move']}: {r['error']}" for r in rs if "error" in r]:
+            out["error"] = "; ".join(errs)
+        if unknown := [r["move"] for r in rs if "maxPct" not in r and "error" not in r]:
+            out["unknown"] = unknown        # damage not modelled: the best below may not be the foe's strongest
+        known = sorted((r for r in rs if "maxPct" in r and "error" not in r), reverse=True,
+                       key=lambda r: (upper_pct(r, "maxPct"), upper_pct(r, "critMaxPct")))
+        if not known:
+            return out
+        out["best"] = {k: known[0][k] for k in ("move", "maxPct", "critMaxPct", "could_be_up_to",
+                                                "crit_could_be_up_to", "bound", "grows_to") if k in known[0]}
+        for r in known:
+            floor_ko(r, r["_mv"], up, me)
+        for key, tail in (("maxPct", ""), ("critMaxPct", " with a critical hit")):
+            if k := next((r for r in known if _kills(r, key, me.hp, me.max_hp)), None):
+                setup_warns.append(f"after {setup}, the foe's {k['move']} can KO {me_name}{tail}")
+                break
+        return out
+
+    for row in rows["foe"]:      # sp, cfield: the loop's last side, the foe attacking
+        if (eff := row["_mv"].get("effect_name")) in SETUP_STAGES:
+            row["if_used"] = if_used(row["move"], eff, sp, cfield)
 
     def assumed(side: str):
         rs = [r for r in rows[side] if "blocked" not in r] or rows[side]
@@ -831,7 +872,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                                "max_hp": mons[s].max_hp} for s in SIDES}},
         "warnings": warnings(cond, labels, eot),
     }
-    out["warnings"] += prio["warnings"]
+    out["warnings"] += prio["warnings"] + setup_warns
     # doubles names unknown foe damage per foe itself (switch_warning), so only singles adds it here
     if game_type == "Singles" and (line := unknown_damage_line(rows["foe"], labels["you"])):
         out["warnings"].append(line)

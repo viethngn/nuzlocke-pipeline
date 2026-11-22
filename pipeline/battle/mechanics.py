@@ -44,8 +44,46 @@ _AT_TARGET = 1 | 4 | 8 | 32
 for _k, _s in _STATS.items():
     EFFECT_MAP[f"EFFECT_{_k}_DOWN"] = ("drop", _s, 1)
     EFFECT_MAP[f"EFFECT_{_k}_DOWN_2"] = ("drop", _s, 2)
-    EFFECT_MAP[f"EFFECT_{_k}_UP"] = ("raise", _s, 1)
-    EFFECT_MAP[f"EFFECT_{_k}_UP_2"] = ("raise", _s, 2)
+
+# Stat-stage changes on the user, by effect (expansion 1.9.3 battle scripts). Where the game's raise depends on a fact
+# not checked here (sun for Growth, Plus/Minus, Grass type, a held Berry, the Ghost type for Curse) the larger raise is
+# listed: the foe's worst case. Left out: Acupressure (a random stat), Psych Up and the swaps (copied stages), and
+# moves that raise only an ally or the target (Aromatic Mist, Coaching, Decorate, Swagger, Flatter).
+_ALL5 = ("atk", "def", "spa", "spd", "spe")
+SETUP_STAGES: dict[str, dict[str, int]] = {
+    **{f"EFFECT_{k}_UP": {s: 1} for k, s in _STATS.items()},
+    **{f"EFFECT_{k}_UP_2": {s: 2} for k, s in _STATS.items()},
+    "EFFECT_DEFENSE_UP_3": {"def": 3}, "EFFECT_SPECIAL_ATTACK_UP_3": {"spa": 3},
+    "EFFECT_DRAGON_DANCE": {"atk": 1, "spe": 1}, "EFFECT_BULK_UP": {"atk": 1, "def": 1},
+    "EFFECT_CALM_MIND": {"spa": 1, "spd": 1}, "EFFECT_QUIVER_DANCE": {"spa": 1, "spd": 1, "spe": 1},
+    "EFFECT_COIL": {"atk": 1, "def": 1, "acc": 1}, "EFFECT_SHIFT_GEAR": {"atk": 1, "spe": 2},
+    "EFFECT_SHELL_SMASH": {"atk": 2, "spa": 2, "spe": 2, "def": -1, "spd": -1},
+    "EFFECT_BELLY_DRUM": {"atk": 12},           # sets Attack to +6 (raised() ignores Contrary/Simple for it)
+    "EFFECT_GROWTH": {"atk": 2, "spa": 2},      # +1 each, +2 in sun
+    "EFFECT_ATTACK_SPATK_UP": {"atk": 1, "spa": 1}, "EFFECT_ATTACK_ACCURACY_UP": {"atk": 1, "acc": 1},
+    "EFFECT_ATTACK_UP_USER_ALLY": {"atk": 1}, "EFFECT_COSMIC_POWER": {"def": 1, "spd": 1},
+    "EFFECT_DEFENSE_CURL": {"def": 1}, "EFFECT_STOCKPILE": {"def": 1, "spd": 1}, "EFFECT_CHARGE": {"spd": 1},
+    "EFFECT_AUTOTOMIZE": {"spe": 2}, "EFFECT_MINIMIZE": {"eva": 2}, "EFFECT_TAKE_HEART": {"spa": 1, "spd": 1},
+    "EFFECT_STUFF_CHEEKS": {"def": 2}, "EFFECT_TIDY_UP": {"atk": 1, "spe": 1},
+    "EFFECT_VICTORY_DANCE": {"atk": 1, "def": 1, "spe": 1}, "EFFECT_FILLET_AWAY": {"atk": 2, "spa": 2, "spe": 2},
+    "EFFECT_CLANGOROUS_SOUL": dict.fromkeys(_ALL5, 1), "EFFECT_NO_RETREAT": dict.fromkeys(_ALL5, 1),
+    "EFFECT_EXTREME_EVOBOOST": dict.fromkeys(_ALL5, 2), "EFFECT_GEOMANCY": {"spa": 2, "spd": 2, "spe": 2},
+    "EFFECT_CURSE": {"atk": 1, "def": 1, "spe": -1},      # a Ghost user curses instead: shown as the raise
+    "EFFECT_ROTOTILLER": {"atk": 1, "spa": 1}, "EFFECT_FLOWER_SHIELD": {"def": 1},
+    "EFFECT_GEAR_UP": {"atk": 1, "spa": 1}, "EFFECT_MAGNETIC_FLUX": {"def": 1, "spd": 1},
+}
+EFFECT_MAP.update({e: ("raise", st) for e, st in SETUP_STAGES.items()})
+
+
+def raised(boosts: dict, effect: str, ability: str) -> dict:
+    """`boosts` after the user's `effect` (SETUP_STAGES), clamped to +-6: Contrary inverts, Simple doubles. Belly Drum
+    sets +6 whatever the ability (the foe's worst case: the game's Contrary handling differs by version)."""
+    ab = _n(ability or "")
+    k = 1 if effect == "EFFECT_BELLY_DRUM" else -1 if ab == "contrary" else 2 if ab == "simple" else 1
+    out = dict(boosts)
+    for s, n in SETUP_STAGES[effect].items():
+        out[s] = max(-6, min(6, out.get(s, 0) + n * k))
+    return out
 
 
 def _gen_rules(g: int) -> dict:
@@ -523,10 +561,14 @@ def status_move_check(user, target, move, field: dict, rules: dict,
     no = lambda why: {"works": False, "why": why}  # noqa: E731
 
     if spec and spec[0] == "raise":
-        stage = _boost(user, spec[1])
-        if stage >= 6:
-            return no(f"{spec[1]} is already at +6")
-        return {"works": True, "why": f"raises {spec[1]} ({stage:+d} now)"}
+        if mv["effect"] == "EFFECT_BELLY_DRUM" and user.hp <= user.max_hp // 2:
+            return no("needs more than half its max HP")
+        now = {s: _boost(user, s) for s in spec[1]}
+        after = raised(now, mv["effect"], getattr(user, "ability", ""))
+        if after == now:
+            return no("no stage can change: " + ", ".join(f"{s} {v:+d}" for s, v in now.items()))
+        return {"works": True, "why": "raises: " + ", ".join(f"{s} {now[s]:+d} -> {after[s]:+d}" for s in now
+                                                             if after[s] != now[s])}
 
     unmodelled = {"works": "unknown", "why": f"unknown: {mv['effect'] or 'its effect'} is not modelled"}
     if spec is None and mv["target"] and not mv["target"] & _AT_TARGET:
