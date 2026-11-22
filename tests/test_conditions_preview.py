@@ -148,7 +148,7 @@ def test_switch_ins_mark_a_bench_member_the_foe_one_shots():
     p = battle_preview(s, T, FakeCalc(), bench=bench)
     gull, tank = p["switch_ins"]
     assert gull["slot"] == 1 and gull["hp"] == "9/14" and "Flamethrower" in gull["warning"]
-    assert [r["move"] for r in gull["theirs"]] == ["Flamethrower", "Tackle"] and gull["first"] == "you"
+    assert [r["move"] for r in gull["theirs"]] == ["Flamethrower", "Tackle"] and "first" not in gull
     assert "Flamethrower" in tank["warning"] and set(tank["theirs"][0]) <= set(p["theirs"][0])
 
 
