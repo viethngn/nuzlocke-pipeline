@@ -320,7 +320,7 @@ def make_exec(g):
     return ex
 
 
-def real_reach_exec(g, opens):
+def real_reach_exec(g, opens, reason="choice_prompt"):
     """An executor whose _reach_pc runs for real: in the Center, in front of the PC; interact opens ``opens``."""
     ex = make_exec(g)
     del ex._reach_pc
@@ -331,7 +331,7 @@ def real_reach_exec(g, opens):
     def interact(face):
         g.screen, g.cur = opens, 0
         g.sync()
-        return {"status": "interrupted", "reason": "choice_prompt", "hint": "Which one will you access?"}
+        return {"status": "interrupted", "reason": reason, "hint": "Which one will you access?"}
     ex.interact = interact
     return ex
 
@@ -357,11 +357,23 @@ def test_the_pc_menu_is_recognised_by_its_screen_not_its_text():
     clean(g)
 
 
-def test_a_reach_that_opens_no_pc_menu_closes_it_with_b():
+def test_someone_elses_prompt_at_the_pc_is_left_alone():
     g = PcGame(party3())
     r = real_reach_exec(g, "talk").pc_deposit(2, 1)
-    assert r["status"] == "failed" and r["reason"] == "no_pc_menu" and r["closed"] is True
-    assert [k for k, *_ in g.log] == ["B"]
+    assert r["status"] == "failed" and r["reason"] == "no_pc_menu" and r["closed"] is False
+    assert "answer_prompt" in r["hint"] and g.log == []
+
+
+def test_a_script_still_running_at_the_pc_is_left_alone():
+    g = PcGame(party3())
+    r = real_reach_exec(g, "talk", reason="step_budget").pc_deposit(2, 1)
+    assert r["reason"] == "no_pc_menu" and r["closed"] is False and "advance_dialog" in r["hint"] and g.log == []
+
+
+def test_a_reach_that_lands_on_the_storage_main_menu_closes_it_with_b():
+    g = PcGame(party3())
+    r = real_reach_exec(g, "main").pc_deposit(2, 1)
+    assert r["reason"] == "no_pc_menu" and r["closed"] is True and [k for k, *_ in g.log] == ["B", "B"]
     clean(g)
 
 

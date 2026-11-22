@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from pipeline.exec.menus import MenuDriver, MenuError
+from pipeline.exec.menus import MenuDriver, MenuError, not_ours_hint
 from pipeline.exec.result import goal_result
 from pipeline.rom.charmap import decode_text
 from pipeline.state.storage import box_index
@@ -399,9 +399,14 @@ class PcMixin:
         text = " ".join(x for x in (r.get("hint"), st.text) if x)
         if r["status"] == "interrupted" and r["reason"] in ("battle", "moved"):
             return res(r["status"], r["reason"], st, r.get("hint"))
-        if self.pc_driver.pc_screen() not in ("pc_menu", "pc_main"):
-            closed = self.pc_driver.back_to_overworld()        # B only: whatever the interact opened stays shut
+        sc = self.pc_driver.pc_screen()
+        if sc == "pc_menu":
+            return None
+        if sc in ("pc_main", "pss"):  # our own screen: B (only B) closes it
+            closed = self.pc_driver.back_to_overworld()
             return res("failed", "no_pc_menu", self._state(), text or None, text_seen=text or None, closed=closed)
+        return res("failed", "no_pc_menu", st, not_ours_hint(r["reason"], sc, text, "the PC menu"), text_seen=text or None,
+                   closed=False)
         return None
 
     # -- the shared shell -----------------------------------------------------------------------
