@@ -654,9 +654,10 @@ class TravelMixin:
         if f"{s.map_group}.{s.map_num}" != key:
             return {"status": "done", "reason": "warped", "steps": steps}
         at = tuple(edge["at"])
+        warps = {(w.x, w.y) for w in world.map.warps}      # a two-wide door: its other tile warps too
         for d, (dx, dy) in DELTA.items():
             nx, ny = at[0] + dx, at[1] + dy
-            if world.on_map(nx, ny) and plan_path(world, at, s.elevation, (nx, ny), s.objects):
+            if world.on_map(nx, ny) and (nx, ny) not in warps and plan_path(world, at, s.elevation, (nx, ny), s.objects):
                 r = self.walk_to(nx, ny, fight_trainers=fight, confirm=confirm)
                 steps += r.get("steps", 0)
                 if r["status"] != "done":

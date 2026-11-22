@@ -492,3 +492,10 @@ def test_heal_hint_lists_a_burned_guts_member_with_the_drain_fact():
     hint = sim.heal_at_center()["hint"]
     assert ("Bowline (slot 0) is burned (Guts: Attack x1.5 while it has a status (a burn does not halve it); "
             "the burn still costs HP each turn): use_item Full Heal") in hint
+
+
+def test_pacing_pair_never_steps_onto_a_warp():
+    from pipeline.world.mapdata import Warp
+    sim = Sim(make_world({(3, 3): B.MB_TALL_GRASS}), pos=(3, 3))
+    sim.world.map.warps = [Warp(3, 2, 0, 0, 1, 1)]          # a ladder above the only grass tile
+    assert sim._pace_pair(sim.world, sim.s, frozenset({B.MB_TALL_GRASS}), False) == [(3, 3), (3, 4)]
