@@ -68,6 +68,10 @@ def _gen_rules(g: int) -> dict:
         "burn_halves_facade": g <= 5,
         "gale_wings_needs_full_hp": g >= 7,
         "illuminate_ignores_eva": g >= 9,
+        # crash on a miss (High Jump Kick): Gen 5+ half the user's max HP; Gen 3-4 half the damage it would have dealt
+        # (the Gen 5 change to the crash rule of High Jump Kick and Jump Kick; Gen 4 also caps it at half the target's
+        # max HP, which this ignores: the larger figure is shown)
+        "crash_half_max_hp": g >= 5,
     }
 
 

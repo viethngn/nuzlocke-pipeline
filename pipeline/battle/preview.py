@@ -161,27 +161,40 @@ def ability_rows(row: dict, spec: dict, move_type: str | None, foe: bool) -> Non
 CONTACT_CHIP = {"roughskin": ("Rough Skin", 8), "ironbarbs": ("Iron Barbs", 8), "rockyhelmet": ("Rocky Helmet", 6)}
 
 
-def self_damage(row: dict, recoil: list | None, mv: dict, user, target) -> None:
+def _pct_up(hp: float, max_hp: int) -> float:
+    """`hp` as % of `max_hp`, rounded up to 0.1: damage against us is never rounded down."""
+    return math.ceil(round(1000 * hp / max_hp, 6)) / 10
+
+
+def self_damage(row: dict, recoil: list | None, mv: dict, user, target, rules: dict) -> None:
     """Our damaging row: `self_damage_pct` (recoil plus contact chip, as % of OUR max HP rounded up) and
-    `self_damage_why`; a move that crashes on a miss gets `self_damage_on_miss_pct` (half our max HP)."""
-    def pct(hp: int) -> float:
-        return math.ceil(round(1000 * hp / user.max_hp, 6)) / 10
+    `self_damage_why`; `recoil` None: the calc gave no numbers, so only the chip is known. A move that crashes on
+    a miss gets `self_damage_on_miss_pct` by the generation's rule (rules `crash_half_max_hp`)."""
     if _ab(user) == "magicguard":
         return
     hp, why = (recoil or [0, 0])[1], []
     if hp:
         why.append(f"recoil up to {hp} HP")
-    if ("contact" in (mv.get("flags") or ()) and row.get("maxPct", 0) > 0
+    if ("contact" in (mv.get("flags") or ()) and row.get("maxPct") != 0
             and _ab(user) != "longreach" and _item(user) != "protectivepads"):
         for key in (_ab(target), _item(target)):
             if key in CONTACT_CHIP:
                 name, n = CONTACT_CHIP[key]
                 hp += max(1, user.max_hp // n)
                 why.append(f"{name}: 1/{n} of our max HP on contact")
+        if hp and recoil is None:
+            why.append("damage not calculated: any recoil is not counted, only the contact chip")
     if hp:
-        row.update(self_damage_pct=pct(hp), self_damage_why="; ".join(why))
+        row.update(self_damage_pct=_pct_up(hp, user.max_hp), self_damage_why="; ".join(why))
     if mv.get("effect_name") == "EFFECT_RECOIL_IF_MISS":
-        row["self_damage_on_miss_pct"] = pct(max(1, user.max_hp // 2))
+        if rules["crash_half_max_hp"]:
+            row["self_damage_on_miss_pct"] = _pct_up(max(1, user.max_hp // 2), user.max_hp)
+        elif "maxPct" in row:      # half the damage it would have dealt: its max, rounded up
+            row["self_damage_on_miss_pct"] = _pct_up(math.ceil(row["maxPct"] * target.max_hp / 100) / 2,
+                                                     user.max_hp)
+        else:
+            row["self_damage_on_miss_pct"] = None
+            row["self_damage_on_miss_why"] = "half the damage it would deal, which is unknown"
 
 
 def to_calc_pokemon(mon, tables, *, ivs=None, evs=None, nature=None, known_species=None,
@@ -679,6 +692,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             if cm and "note" in cm:
                 row["note"] = cm.pop("note")
             rng = cm.pop("power_range", None) if cm else None
+            recoil = None
             streak, curled = cond.streak.get(side), cond.has(side, "defense_curl")
             rule = shown_power(mv, side, streak, curled=curled) if cm and "basePower" in cm["overrides"] else None
             grows = {}         # {row key: power} to fill with one more calc each: how far a chain grows
@@ -707,6 +721,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             else:
                 try:
                     res = calc.calc(sp[side], sp[other[side]], cm, cfield)
+                    recoil = res.get("recoil")
                     row.update(minPct=res["minPct"], maxPct=res["maxPct"], ko=ko_text(res.get("koChance")))
                     if rng:      # the true range on either side: min at the low power, max and crit at the high
                         eff = mv.get("effect_name")
@@ -721,8 +736,6 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                         row["hit_count"] = res["hits"]
                     if res.get("noEffect"):
                         row["no_effect"] = res["noEffect"]
-                    if side == "you":
-                        self_damage(row, res.get("recoil"), mv, mons[side], mons[other[side]])
                     crit = calc.calc(sp[side], sp[other[side]], {**cm, "isCrit": True}, cfield)
                     row["critMaxPct"] = crit["maxPct"]
                     row_adjust(row, side, mons[other[side]], mv, cm, sp, other[side], calc, cfield, fld)
@@ -736,6 +749,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                                errored=True)
                 if "fallback" in cm or "fallback" in sp[side] or "fallback" in sp[other[side]]:
                     row["fallback"] = True
+            if side == "you" and cm is not None and fields_ok and mv.get("effect_name") not in CALLS_A_MOVE:
+                self_damage(row, recoil, mv, mons[side], mons[other[side]], rules)
             ability_rows(row, specs[side], cm["overrides"]["type"] if cm else None, side == "foe")
             hit = hit_chance(mons[side], mons[other[side]], mv, fld, rules)
             act = act_chance(mons[side], rules, mv)
@@ -838,14 +853,15 @@ _CONFUSION_HIT = {"name": "Tackle", "overrides": {"basePower": 40, "type": "???"
 
 
 def confusion_self_hit(spec: dict, me, calc, rules: dict) -> dict:
-    """{chance (rules), minPct, maxPct}: % of our max HP, rounded up."""
+    """{chance (rules), minPct, maxPct}: % of our max HP, rounded up. The defending copy has no ability (Ball Fetch:
+    no effect) and no item: the game's self-hit skips them (Wonder Guard, Fluffy, Eviolite would show less)."""
     out: dict = {"chance": rules["confusion_self_hit"]}
+    neutral = {k: v for k, v in spec.items() if k not in ("item", "abilityOn")} | {"ability": "Ball Fetch"}
     try:
-        res = calc.calc(spec, spec, _CONFUSION_HIT, {})
+        res = calc.calc(spec, neutral, _CONFUSION_HIT, {})
     except CalcError as e:
         return {**out, "error": str(e)}
-    for key, hp in (("minPct", res["min"]), ("maxPct", res["max"])):
-        out[key] = math.ceil(round(1000 * hp / me.max_hp, 6)) / 10
+    out.update(minPct=_pct_up(res["min"], me.max_hp), maxPct=_pct_up(res["max"], me.max_hp))
     return out
 
 

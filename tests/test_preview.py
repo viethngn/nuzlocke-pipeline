@@ -9,7 +9,7 @@ from pipeline.battle.preview import (STAT_KEYS, _kills, battle_preview, calc_sta
                                      move_learn_packet, switch_warning, to_calc_move, to_calc_pokemon,
                                      type_chart_patch)
 from pipeline.battle.state import BattleMon, BattleState
-from pipeline.calc.service import CalcService
+from pipeline.calc.service import CalcError, CalcService
 from pipeline.rom.tables import GEN9_TYPE_CHART, Move, Species, TYPE_NAMES
 
 R9 = rules_for({"gen": 9})
@@ -850,5 +850,23 @@ def test_confused_active_pokemon_gets_its_self_hit():
     hit = p["confusion_self_hit"]
     assert hit["chance"] == R9["confusion_self_hit"] and hit["maxPct"] > 0
     a, d, m, _ = calc.calls[-1]
-    assert a == d and m["overrides"] == {"basePower": 40, "type": "???", "category": "Physical"}
+    assert d == {k: v for k, v in a.items() if k != "item"} | {"ability": "Ball Fetch"}
+    assert m["overrides"] == {"basePower": 40, "type": "???", "category": "Physical"}
     assert "confusion_self_hit" not in battle_preview(state(bmon(1), bmon(2)), T, FakeCalc())
+
+
+def test_contact_chip_shows_when_the_damage_is_not_calculated():
+    class ErrCalc(FakeCalc):
+        def calc(self, a, d, m, field=None):
+            raise CalcError("boom")
+    row = battle_preview(state(bmon(1), bmon(2, ability="Rough Skin")), T, ErrCalc())["mine"][0]
+    assert "error" in row and row["self_damage_pct"] == 12.5
+    assert "only the contact chip" in row["self_damage_why"]
+
+
+def test_crash_on_a_miss_follows_the_generation_rule():
+    old = battle_preview(state(bmon(1, moves=(18,)), bmon(2)), T, FakeCalc(), rules=rules_for({"gen": 4}))
+    row = old["mine"][0]                     # half the 260% it would deal to a 40 HP target: 52 HP of our 40
+    assert row["self_damage_on_miss_pct"] == math.ceil(row["maxPct"] * 40 / 100) / 2 / 40 * 100
+    new = battle_preview(state(bmon(1, moves=(18,)), bmon(2)), T, FakeCalc(), rules=rules_for({"gen": 5}))
+    assert new["mine"][0]["self_damage_on_miss_pct"] == 50.0
