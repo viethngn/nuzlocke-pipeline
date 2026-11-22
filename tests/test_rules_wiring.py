@@ -552,6 +552,45 @@ def test_catch_closed_by_the_nickname_call_while_the_battle_screen_fades(tmp_pat
         assert not {e["type"] for e in events(d) if e["id"] in healed["event_ids"]} & {"battle_end", "catch"}
 
 
+def test_full_party_catch_sent_to_the_pc_is_logged_and_uses_the_area(tmp_path):
+    """Live (task 24 check 5): the catch call failed (timeout at the Pokédex page), so its turn's `text` was the hint
+    and "Gotcha!" was only in its `lines`; the PC catch was never logged and the area was later closed "spent
+    (unknown)". The call that names it closes the battle as caught, in the PC, with the name."""
+    full = [mon(i) for i in range(1, 7)]
+    rec, d, eng, cur = _drive(tmp_path)
+    rec._trainer = False
+    cur["s"] = st(map_=(0, 16), party=full)
+    _enter_battle(rec, cur, wild_state(party=full))
+    rec.around("catch", {"ball": "Poke Ball"}, lambda: {
+        "status": "failed", "reason": "timeout", "hint": "no new battle text for 3004 frames; stopped",
+        "lines": ["You used Poké Ball!", "Gotcha! Poochyena was caught!", "Poochyena's data was added to the POKéDEX."]})
+    assert rec._ball_caught
+
+    def yes():
+        cur["s"] = st("unknown", map_=(0, 16), party=full)
+        return {"status": "interrupted", "reason": "naming_keyboard"}
+    rec.around("answer_prompt", {"answer": "yes"}, yes)
+
+    def name():
+        cur["s"] = st(map_=(0, 16), party=full)            # the party does not grow: it went to the PC
+        return {"status": "done", "reason": "named", "sent_to_pc": True, "nickname_event": {
+            "type": "nickname", "personality": 77, "name": "Beacon", "species": 261, "where": "box", "box": 1,
+            "box_slot": 1}}
+    named = rec.around("nickname", {"name": "Beacon"}, name)
+    ev = {e["id"]: e for e in events(d)}
+    mine = [ev[i] for i in named["event_ids"]]
+    t = [e["type"] for e in mine]
+    assert mine[t.index("battle_end")]["data"]["outcome"] == "caught"
+    assert [e["data"]["outcome"] for e in mine if e["type"] == "encounter_end"] == ["caught"]
+    catch = mine[t.index("catch")]["data"]
+    assert (catch["species"], catch["personality"], catch["nickname"], catch["in_party"]) == (261, 77, "Beacon", False)
+    led = eng.ledger
+    assert led.open_encounter is None and 261 in {eng.families.get(261, 261)} & led.families_caught
+    assert [k for k, v in led.areas_used.items()] and catch["encounter"] in led.areas_used.values()
+    eng.reload()                                               # a re-fold of the log holds the same
+    assert eng.ledger.families_caught == led.families_caught and eng.ledger.areas_used == led.areas_used
+
+
 def test_late_catch_reads_the_nickname_from_the_party(tmp_path):
     """A catch closed by a later call, its nickname event in an earlier one: the name comes from the party."""
     rec, d, eng, cur = _drive(tmp_path)

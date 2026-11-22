@@ -269,8 +269,9 @@ class Recorder:
         """Watchdog counters: progress resets them, every goal_end (failed ones too) counts."""
         if type == "battle_start":
             self._kos, self._ball_caught = 0, False
-        elif type == "turn" and ball_caught(str((data or {}).get("text") or "")):
-            self._ball_caught = True
+        elif type == "turn" and ball_caught(" ".join(map(str, [(data or {}).get("text") or "",
+                                                               *((data or {}).get("lines") or [])]))):
+            self._ball_caught = True   # the pages read: a failed call's `text` is its hint, not the ball's line
         elif type == "ko":
             self._kos += 1
         d = data or {}
