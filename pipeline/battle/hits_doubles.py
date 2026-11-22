@@ -56,6 +56,12 @@ def _hp(snap: dict, pos: str | None, pers=None):
     return m.get("hp")
 
 
+def _left(before: dict, after: dict, pos: str) -> bool:
+    """Another Pokémon holds `pos` now than when the hit began."""
+    p, q = (((s or {}).get(pos) or {}).get("personality") for s in (before, after))
+    return None not in (p, q) and p != q
+
+
 class FieldHitTracker(HitTracker):
     def reset(self) -> None:
         super().reset()
@@ -101,7 +107,8 @@ class FieldHitTracker(HitTracker):
             dropped = [p for p in BATTLER if p != h["attacker_pos"] and (m := b.get(p))
                        and (x := _hp(b, p)) is not None and (y := _hp(a, p, m.get("personality"))) is not None
                        and y < x]
-            tps = dropped or [o["text_pos"]]
+            left = [p for p in BATTLER if p != h["attacker_pos"] and _left(b, a, p)]
+            tps = dropped + left or [o["text_pos"]]
             if (ap := h["attacker_pos"]):
                 self._last.pop(ap, None)       # it moved after any earlier hit: that hit did not faint it
                 self._own[ap] = (h, self_kind(self._effect, h["move"], o["said"]), _hp(b, ap),
@@ -116,6 +123,8 @@ class FieldHitTracker(HitTracker):
                 r["unknown"].append("target")
             r["hp_before"] = _hp(b, tp)
             r["hp_after"] = _hp(a, tp, (m or {}).get("personality"))
+            if tp and _left(b, a, tp):
+                r["target_left"] = True        # forced out or switched: hp_after is None, not the new battler's
             if o["multi"]:
                 r["unknown"].append("multi_hit_split")
             self._settle_open(r, o, m)

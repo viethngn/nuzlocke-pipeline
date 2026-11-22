@@ -178,3 +178,14 @@ def test_berry_restored_health_closes_the_hit_before_the_heal():
     assert (peck["move"], peck["damage"], peck["hp_after"]) == ("Peck", 30, 20)
     assert (berry["source"], berry["target"], berry["damage"], berry["hp_before"], berry["hp_after"]) == (
         "item", "Foe Makuhita", -12, 20, 32)
+
+
+def test_forced_switch_is_not_damage():
+    """Audit r4 #3: Whirlwind dragged in another Pokémon at 10: 57 - 10 was logged as 47 damage."""
+    before = {"you": mon("Sandpiper", 57, 1, max_hp=60), "foe": mon("Tropius", 40, 2, max_hp=60)}
+    after = {"you": mon("Bollard", 10, 3, max_hp=30), "foe": before["foe"]}
+    _, hits = run([("Foe Tropius used Whirlwind!", before), ("Bollard was dragged out!", after)], settled=after)
+    h = hits[0]
+    assert (h["move"], h["hp_before"], h["hp_after"], h["damage"], h["target_left"]) == (
+        "Whirlwind", 57, None, None, True)
+    assert "hp" in h["unknown"]

@@ -125,3 +125,23 @@ def test_residual_heal_after_a_move_is_its_own_record():
                   settled=field(fl=14, names=names))
     assert [(h["source"], h["target_pos"], h["damage"], h["unknown"]) for h in hits] == [
         ("move", "foe_left", 7, []), ("other", "foe_left", -1, [])]
+
+
+def test_forced_switch_is_not_damage():
+    """Audit r4 #3: the seat Whirlwind empties is the target, and the new Pokémon's HP is not its damage."""
+    names = ("GALE", "KNOT", "TROPIUS", "ZUBAT")
+    after = field(names=names)
+    after["left"] = mon("left", "BOLLARD", 10, 0xA4)
+    _, hits = run([("The opposing TROPIUS used Whirlwind!", field(left=17, names=names)),
+                   ("BOLLARD was dragged out!", after)], settled=after)
+    h, = hits
+    assert (h["target_pos"], h["target"], h["hp_before"], h["hp_after"], h["damage"], h["target_left"]) == (
+        "left", "GALE", 17, None, None, True)
+
+
+def test_berry_heal_after_a_hit_is_its_own_record():
+    """Task 21 in doubles: the hit keeps its real damage, the berry heal is its own record on that battler."""
+    _, hits = run([("The opposing LOTAD used Tackle!", field()), ("KNOT's Sitrus Berry restored health!", field(right=8)),
+                   ("What will GALE do?", field(right=13))], settled=field(right=13))
+    assert [(h["source"], h["target_pos"], h["damage"], h["hp_before"], h["hp_after"]) for h in hits] == [
+        ("move", "right", 12, 20, 8), ("item", "right", -5, 8, 13)]

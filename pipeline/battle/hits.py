@@ -318,6 +318,8 @@ class HitTracker:
             return None
         h = o["hit"]
         h["hp_after"] = (o["after"].get(o["tside"]) or {}).get("hp") if o["tside"] else None
+        if o["tpid"] is not None and (o["after"].get(o["tside"]) or {}).get("personality") not in (None, o["tpid"]):
+            h["hp_after"], h["target_left"] = None, True    # forced out or switched: the seat's HP is another's
         if o["multi"]:
             h["unknown"].append("multi_hit_split")      # one record for the whole volley: HP is not seen per hit
         self._settle_open(h, o, o["after"].get(o["tside"]) if o["tside"] else None)
