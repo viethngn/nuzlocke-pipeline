@@ -461,3 +461,23 @@ def test_run_odds_blocked_sure_or_unknown():
     assert "blocked" in run_odds(mon(spe=40, types=("Ghost",)), trap, 0, GEN_RULES[5])
     assert run_odds(slow, mon(spe=80), 0, r9)["chance"] is None                     # the foe's ability unread
     assert run_odds(slow, mon(spe=80, ability="Keen Eye"), None, r9)["unknown"]     # earlier tries unknown
+
+
+def test_run_odds_engine_order_traps_and_ties():
+    r9 = GEN_RULES[9]
+    slow, fast = dict(spe=40), mon(spe=80, ability="Keen Eye")
+    # Smoke Ball, Ghost and Run Away come before any trap (IsRunningFromBattleImpossible)
+    assert run_odds(mon(**slow, ability="Run Away"), mon(spe=80, ability="Arena Trap"), 0, r9)["sure"] == "Run Away"
+    assert run_odds(mon(**slow, item="Smoke Ball", cant_escape=True), fast, 0, r9)["sure"] == "Smoke Ball"
+    assert run_odds(mon(**slow, types=("Steel",), ability="Blaze"), mon(spe=80, ability="Magnet Pull"), 0,
+                    r9)["blocked"] == "the foe's Magnet Pull (you are Steel)"
+    assert run_odds(mon(**slow, ability="Blaze"), fast, 0, r9, {"fairy_lock": True})["blocked"] == \
+        "you are trapped by Fairy Lock"
+    for k, name in (("wrapped", "a binding move"), ("bound", "a binding move"), ("ingrain", "Ingrain"),
+                    ("sky_dropped", "Sky Drop"), ("octolock", "Octolock")):
+        assert run_odds(mon(**slow, ability="Blaze", **{k: True}), fast, 0, r9)["blocked"] == \
+            f"you are trapped by {name}"
+    assert run_odds(mon(**slow, ability="Blaze", item="Shed Shell", ingrain=True), fast, 0, r9)["chance"] == 64 / 256
+    unread = run_odds(mon(**slow, ability="Blaze", ingrain=None), fast, 0, r9, {"fairy_lock": None})
+    assert unread["chance"] is None and "Ingrain or Fairy Lock" in unread["unknown"]
+    assert run_odds(mon(spe=80, ability="Blaze"), fast, 0, r9)["chance"] == 1.0      # equal Speed: sure

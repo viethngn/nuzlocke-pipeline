@@ -156,24 +156,63 @@ def test_catch_refused_but_run_allowed_while_trainer_flag_unknown():
     assert r.get("reason") != "illegal_action" and f.presses, r
 
 
-def test_run_tries_count_runs_that_reach_the_formula(monkeypatch):
-    f, a = mk(simple_turn(), vals={"act": 3})
+def _run_actor(pages):
+    """A wild battle whose RUN shows `pages`, then the action menu again (no escape)."""
+    n = simple_turn()
+    names = [f"r{i}" for i in range(len(pages))]
+    for i, (k, line) in enumerate(zip(names, pages)):
+        n[k] = text(line, names[i + 1] if i + 1 < len(names) else "act2")
+    n["run"] = n[names[0]]
+    f, a = mk(n, vals={"act": 3})
     a.log_battle = lambda: {"turn": 1, "steps": [], "complete": True}     # this battle began under this server
-    seen, run_try = [], a._run_try
-    a._run_try = lambda st: (run_try(st), seen.append(a._run_tries))
-    a.battle_turn({"run": True})                        # equal Speeds: it reaches the formula (and ends the battle)
-    assert seen == [1] and a._run_tries == 0
-    del a._run_try
-    for r, want in (({"blocked": "x"}, 0), ({"chance": 0.5}, 1), ({"unknown": "x"}, None), ({"chance": 0.5}, None)):
-        monkeypatch.setattr(actor_mod, "wild_run", lambda st, rules, t, r=r: r)
-        a._run_try(None)
-        assert a._run_tries == want
+    return a
+
+
+def test_run_tries_count_only_runs_that_played_a_turn():
+    a = _run_actor(["Can't escape!"])                    # refused at the menu: one line, no turn
+    assert a.battle_turn({"run": True})["reason"] == "turn" and a._run_tries == 0
+    a = _run_actor(["Can't escape!", "Wild Wurmple used Tackle!"])     # a failed try: the foe's turn follows
+    a.battle_turn({"run": True})
+    assert a._run_tries == 1
     a._reset_battle()
     assert a._run_tries == 0
-    f, a = mk(simple_turn(), vals={"act": 3})            # an open battle at a restart, no log: earlier tries unknown
+    f, a = mk(simple_turn(), vals={"act": 3})
+    a.log_battle = lambda: {"turn": 1, "steps": [], "complete": True}
+    a.battle_turn({"run": True})                         # it got away: the battle ended and reset
+    assert a._run_tries == 0
+
+
+def test_run_tries_unknown_at_a_restart():
+    f, a = mk(simple_turn(), vals={"act": 3})            # an open battle at a restart, no log
     a.log_battle = lambda: None
     a._restore_turn()
     assert a._run_tries is None
+    f, a = mk(simple_turn(), vals={"act": 3})            # a log with calls before the restart: their runs are unknown
+    a.log_battle = lambda: {"turn": 2, "steps": [{"lines": ["x"], "ended": True}], "complete": True}
+    a._restore_turn()
+    assert a._run_tries is None
+
+
+def test_ram_traps_read_memory_over_text_or_say_unknown():
+    from pipeline.rom.profile import Symbol
+    f, a = mk(simple_turn())
+    st = NS(player=NS(volatile={}), field={})
+    words = {0x100: (1 << 10).to_bytes(4, "little"), 0x200: (1 << 11).to_bytes(4, "little")}
+    a.client.read = lambda addr, n: words[addr]
+    a.profile.symbols["gStatuses3"] = Symbol(0x100, 16, ["t"])
+    a.profile.symbols["gFieldStatuses"] = Symbol(0x200, 4, ["t"])
+    a._ram_traps(st)
+    assert st.player.volatile == {"ingrain": True, "sky_dropped": False} and st.field == {"fairy_lock": True}
+    del a.profile.symbols["gStatuses3"], a.profile.symbols["gFieldStatuses"]
+    st = NS(player=NS(volatile={}), field={})
+    a._ram_traps(st)
+    assert st.player.volatile == {} and st.field == {}          # the text tier, whole: nothing to add
+    a._items_unread = True                                      # a restart lost the text
+    a.conditions.feed("HOTWINGS planted its roots!")
+    assert "ingrain" in a.conditions.vol["you"]                 # the text after the restart has it
+    a._ram_traps(st)
+    assert "ingrain" not in st.player.volatile                  # the text tier keeps it (merged later)
+    assert st.player.volatile.get("sky_dropped", 0) is None and st.field == {"fairy_lock": None}
 
 
 def test_not_my_turn_when_not_at_action_menu():

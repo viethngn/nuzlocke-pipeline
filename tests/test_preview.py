@@ -1604,6 +1604,10 @@ def test_preview_run_odds_in_wild_battles_only():
     wild = BattleState(False, me, foe, fld())
     assert battle_preview(wild, T, FakeCalc(), run_tries=1)["run"] == {"tries": 1, "chance": 94 / 256,
                                                                       "next_chance": 124 / 256}
+    unread = BattleState(None, me, foe, fld())
+    assert battle_preview(unread, T, FakeCalc())["run"] == {"unknown": "battle type unread"}
+    locked = BattleState(False, me, foe, fld(fairy_lock=True))     # memory (the actor's read) holds it
+    assert battle_preview(locked, T, FakeCalc())["run"]["blocked"] == "you are trapped by Fairy Lock"
 
 
 # -- the foe trainer's bag items (task 8) ------------------------------------------------------
@@ -1719,11 +1723,15 @@ def test_compact_keeps_error_rows_entry_and_doubles_rows_per_foe():
                            "foe_right": {"error": "boom"}}
 
 
-def test_compact_row_keeps_effects_on_us_not_the_self_ones():
-    a, b = compact_switch_ins([{"slot": 1, "theirs": [{"move": "Scald", "maxPct": 20, "effects": ["30% burn"]},
-                                                      {"move": "Overheat", "maxPct": 30,
-                                                       "effects": ["100% self Sp. Atk -2"]}]}])[0]["theirs"]
-    assert a["effects"] == ["30% burn"] and "effects" not in b
+def test_compact_row_keeps_effects_on_us_and_self_raises_not_self_drops():
+    a, b, c = compact_switch_ins([{"slot": 1, "theirs": [
+        {"move": "Scald", "maxPct": 20, "effects": ["30% burn"]},
+        {"move": "Overheat", "maxPct": 30, "effects": ["100% self Sp. Atk -2"]},
+        {"move": "Flame Charge", "maxPct": 10, "effects": ["100% self Speed +1"]}]}])[0]["theirs"]
+    assert a["effects"] == ["30% burn"] and "effects" not in b and c["effects"] == ["100% self Speed +1"]
+    contrary = ["100% self Sp. Atk -2 (Contrary: raises it)"]
+    assert compact_switch_ins([{"slot": 1, "theirs": [{"move": "Overheat", "maxPct": 30, "effects": contrary}]}])[0][
+        "theirs"][0]["effects"] == contrary
 
 
 def test_compact_row_keeps_the_fallback_mark():

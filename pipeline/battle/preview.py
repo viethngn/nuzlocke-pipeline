@@ -1193,14 +1193,18 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             f"turn {_turn(state)}; " + CATCH_ASSUMES.removeprefix("first turn; ")
     if getattr(state, "is_trainer", None) is False:
         out["run"] = wild_run(state, rules, run_tries)
+    elif getattr(state, "is_trainer", None) is None:
+        out["run"] = {"unknown": "battle type unread"}
     return out
 
 
 def wild_run(state, rules: dict, tries: int | None) -> dict:
     """mechanics.run_odds for a single battle's state, with the tracked traps and the field."""
     cond = getattr(state, "conditions", None) or conditions_from_state(state)
-    return run_odds(overlay(state.player, cond, "you"), overlay(state.foe, cond, "foe"), tries, rules,
-                    field_overlay(mechanics_field(state.field), cond))
+    f = field_overlay(mechanics_field(state.field), cond)
+    if "fairy_lock" in (state.field or {}):     # read from memory (BattleActor._ram_traps): over the text
+        f["fairy_lock"] = state.field["fairy_lock"]
+    return run_odds(overlay(state.player, cond, "you"), overlay(state.foe, cond, "foe"), tries, rules, f)
 
 
 # the confusion self-hit: a 40-power typeless physical hit of its own Attack on its own Defense (current stages)
@@ -1287,14 +1291,15 @@ PREDICTION_KEYS = ("move", "maxPct", "critMaxPct", "ko", "could_be_up_to", "crit
 DANGER_KEYS = ("ability_unmodelled", "kills_on_rolls", "weather_uncertain", "why", "error", "status", "works",
                "fallback")
 _COMPACT_ROW = ("slot", "name", "hp", "entry", "warning")
-_SELF_EFFECT = re.compile(r"\S+ self ")       # "10% self Speed -1": an effect on the foe itself
+_SELF_EFFECT = re.compile(r"\S+ self ")       # "100% self Sp. Atk -2": an effect on the foe itself
 
 
 def compact_row(r: dict) -> dict:
-    """A foe row cut to PREDICTION_KEYS and DANGER_KEYS, its `effects` on us (not the "self" ones) and its
-    `crit_chance` when 0.5 or more."""
+    """A foe row cut to PREDICTION_KEYS and DANGER_KEYS, its `effects` but a pure drop of its own stats (a raise, as
+    Flame Charge's Speed, can make it outspeed the incoming Pokemon), and its `crit_chance` when 0.5 or more."""
     c = {k: r[k] for k in PREDICTION_KEYS + DANGER_KEYS if k in r}
-    if eff := [e for e in r.get("effects") or [] if not _SELF_EFFECT.match(e)]:
+    if eff := [e for e in r.get("effects") or []
+               if not (_SELF_EFFECT.match(e) and "+" not in e and "raises" not in e)]:
         c["effects"] = eff
     if (r.get("crit_chance") or 0) >= 0.5:
         c["crit_chance"] = r["crit_chance"]
