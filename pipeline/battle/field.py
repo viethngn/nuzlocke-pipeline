@@ -30,8 +30,8 @@ LASTS = {"reflect": "5 or 8", "light_screen": "5 or 8", "aurora_veil": "5 or 8",
 
 @dataclass(frozen=True)
 class Phrase:
-    kind: str          # weather_start | weather_continue | weather_end | terrain_start | terrain_end
-    #                    | screen_start | screen_end | trick_start | trick_end | clear_screens
+    kind: str          # weather_start | weather_continue | weather_suppressed | weather_end | terrain_start
+    #                    | terrain_end | screen_start | screen_end | trick_start | trick_end | clear_screens
     match: str         # lowercase substring of the whitespace-normalised line
     value: str | None  # weather / terrain / screen name
     lasts: str | None  # "5", "5 or 8", "4" or "permanent"
@@ -68,10 +68,14 @@ PHRASES: tuple[Phrase, ...] = (
     P("weather_continue", "the sandstorm rages", "sand", None, "The sandstorm rages."),
     P("weather_continue", "it is raining", "rain", None, "It is raining."),
     P("weather_continue", "sandstorm is raging", "sand", None, "A sandstorm is raging."),
-    P("weather_continue", "it is hailing", "hail", None, None),     # expansion wording; not in Seaglass 3.0
+    P("weather_continue", "it is hailing", "hail", None, None),     # expansion wording; not in the ROM checked
+    #                                                                  by test_field_phrases_rom
     P("weather_continue", "it is snowing", "snow", None, None),
     P("weather_continue", "hail continues to fall", "hail", None, "Hail continues to fall."),
     P("weather_continue", "snow continues to fall", "snow", None, "Snow continues to fall."),
+    # -- Cloud Nine / Air Lock: the weather stays up but has no effect while the holder is in
+    P("weather_suppressed", "the effects of weather disappeared", None, None,
+      "The effects of weather\\ndisappeared."),
     # -- weather end
     P("weather_end", "the rain stopped", "rain", None, "The rain stopped."),
     P("weather_end", "the sunlight faded", "sun", None, "The sunlight faded."),
@@ -153,6 +157,10 @@ class FieldTracker:
                                "side": {"you": {}, "foe": {}}}
         self.seen = False          # any battle line fed since reset
         self.ram = False           # the weather was read from gBattleWeather since reset
+        self.ram_error: str | None = None   # why the last gBattleWeather read failed (text was used)
+        # shortcut: a holder leaving is not tracked, so it stays set for the battle; the preview treats it as
+        # "weather may or may not apply".
+        self.weather_suppressed = False
         self.unmatched: list[str] = []   # lines with field-ish words but no phrase (for the log)
 
     # -- counters
@@ -172,8 +180,12 @@ class FieldTracker:
             for c in self.counters["side"][s].values():
                 bump(c)
 
-    def ram_weather(self, w: str) -> None:
-        """gBattleWeather's weather wins over the text; the counter is the text's while they agree."""
+    def ram_weather(self, w: str, verified: bool) -> None:
+        """gBattleWeather's weather: it wins over the text when its bit layout is `verified` (the profile's
+        `weather_bits`), else it only fills a weather the text has not seen. The counter is the text's while they
+        agree."""
+        if not verified and self.weather not in (None, w):
+            return
         self.ram = True
         if self.weather != w:
             self.weather = w
@@ -212,6 +224,9 @@ class FieldTracker:
                 self.counters["weather"] = self._counter(None, None)   # start unseen
                 return f"weather {p.value} (already up)"
             return None
+        if k == "weather_suppressed":
+            self.weather_suppressed = True
+            return "weather suppressed"
         if k == "weather_end":
             if self.weather is None:
                 return None
@@ -271,7 +286,7 @@ class FieldTracker:
                 "side": {"you": dict(self.side["you"]), "foe": dict(self.side["foe"])},
                 "known": self.seen or self.ram,
                 "source": "text" if self.seen else "ram" if self.ram else "none",
-                "counters": counters}
+                "counters": counters, "weather_suppressed": self.weather_suppressed, "ram_error": self.ram_error}
 
 
 def weather_from_ram(client, profile) -> str | None:

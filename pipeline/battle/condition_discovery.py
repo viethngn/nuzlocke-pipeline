@@ -102,9 +102,16 @@ def _array_candidates(pairs: list[dict], priors: dict, sizes: tuple, per: str) -
     return common or set(), None
 
 
+def _u16s(p: dict) -> tuple[tuple, tuple]:
+    before, after = bytes.fromhex(p["before"]), bytes.fromhex(p["after"])
+    n = min(len(before), len(after)) // 2
+    return struct.unpack_from(f"<{n}H", before), struct.unpack_from(f"<{n}H", after)
+
+
 def _weather(pairs: list[dict], pending: dict) -> dict:
     """gBattleWeather from weather start lines: the one aligned u16 that went from no weather (or another weather)
-    to exactly one bit of the announced weather, in every pair."""
+    to exactly one bit of the announced weather in every weather pair, and stayed unchanged in every other queued
+    pair (at least one: a lone 0 -> 1 flip is too common to trust)."""
     mine = [p for p in pairs if p["item"].startswith("weather_")]
     if not mine:
         pending["gBattleWeather"] = "no queued pair for it yet (play a battle where a move or ability starts weather)"
@@ -113,18 +120,27 @@ def _weather(pairs: list[dict], pending: dict) -> dict:
     common: set | None = None
     for p in mine:
         want = sum(1 << b for b, n in WEATHER_BITS.items() if f"weather_{n}" == p["item"])
-        before, after = bytes.fromhex(p["before"]), bytes.fromhex(p["after"])
-        n = min(len(before), len(after)) // 2
-        b, a = struct.unpack_from(f"<{n}H", before), struct.unpack_from(f"<{n}H", after)
-        found = {p["base"] + 2 * i for i in range(n)
+        b, a = _u16s(p)
+        found = {p["base"] + 2 * i for i in range(len(a))
                  if a[i] & want and a[i] & (a[i] - 1) == 0 and a[i] & ~want == 0
                  and b[i] & want == 0 and b[i] & ~any_w == 0}
         common = found if common is None else common & found
-    if common and len(common) == 1:
-        return {"gBattleWeather": {"addr": next(iter(common)), "size": 2, "evidence": [
+    calm: dict = {}                      # candidate -> non-weather pairs in which it stayed unchanged
+    for p in (p for p in pairs if not p["item"].startswith("weather_")):
+        b, a = _u16s(p)
+        for addr in set(common):
+            i = (addr - p["base"]) // 2
+            if 0 <= i < len(a):
+                if a[i] != b[i]:
+                    common.discard(addr)
+                else:
+                    calm[addr] = calm.get(addr, 0) + 1
+    if common and len(common) == 1 and calm.get(addr := next(iter(common))):
+        return {"gBattleWeather": {"addr": addr, "size": 2, "evidence": [
             f"{len(mine)} queued pair(s): {sorted({p['item'] for p in mine})} set exactly one of its B_WEATHER_* "
-            f"bits in this u16 (expansion layout, mechanics.WEATHER_BITS)"]}}
-    pending["gBattleWeather"] = f"{len(common or ())} candidates from {len(mine)} weather pair(s)"
+            f"bits in this u16 (expansion layout, mechanics.WEATHER_BITS); unchanged in {calm[addr]} other pair(s)"]}}
+    pending["gBattleWeather"] = (f"{len(common or ())} candidates from {len(mine)} weather pair(s)"
+                                 + ("" if len(common or ()) != 1 else "; no other queued pair shows it unchanged yet"))
     return {}
 
 

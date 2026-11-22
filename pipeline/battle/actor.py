@@ -252,11 +252,11 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         every battle format reads them through here."""
         if st is not None:
             try:
-                w = weather_from_ram(self.client, self.profile)
-            except Exception:  # noqa: BLE001 - the text tracker stays the fallback
-                w = None
+                w, self.field.ram_error = weather_from_ram(self.client, self.profile), None
+            except Exception as e:  # noqa: BLE001 - the text tracker stays the fallback; the field says why
+                w, self.field.ram_error = None, f"gBattleWeather: {type(e).__name__}: {e}"
             if w is not None:
-                self.field.ram_weather(w)
+                self.field.ram_weather(w, verified="weather_bits" in self.profile.mechanics)
             st.field = self.field.export()
             st.conditions = self.conditions.export()
             st.conditions.hits = (self.field_hits if hasattr(st, "battlers") else self.hits).memory.export()
