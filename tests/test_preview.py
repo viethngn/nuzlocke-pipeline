@@ -4,6 +4,7 @@ from types import SimpleNamespace as NS
 import pytest
 
 from pipeline.battle.mechanics import rules_for
+from pipeline.battle.conditions import Conditions
 from pipeline.battle.preview import (STAT_KEYS, _kills, battle_preview, calc_stats, evolution_packet, infer_evs,
                                      move_learn_packet, switch_warning, to_calc_move, to_calc_pokemon,
                                      type_chart_patch)
@@ -37,6 +38,8 @@ MOVES = {
     12: Move(12, "Wing Attack", FLYING, PHYS, 60, 100, 35, effect_name="EFFECT_HIT"),
     13: Move(13, "Slash", NORMAL, PHYS, 70, 100, 20, effect_name="EFFECT_HIT", crit_stage=1),
     14: Move(14, "Frost Breath", 16, SPEC, 60, 90, 10, effect_name="EFFECT_HIT", flags={"always_crit"}),
+    15: Move(15, "Rollout", NORMAL, PHYS, 30, 90, 20, effect_name="EFFECT_ROLLOUT"),
+    16: Move(16, "Payback", NORMAL, PHYS, 50, 100, 10, effect_name="EFFECT_PAYBACK"),
 }
 SPECIES = {
     1: Species(1, "Torchic", {"hp": 45, "atk": 60, "def": 40, "spe": 45, "spa": 70, "spd": 50},
@@ -620,6 +623,52 @@ def test_unverified_move_fields_give_unknown_damage():
         profile = NS(mechanics={"gen": 9, "move_fields": {"kind": "verified"}})
     assert "minPct" in battle_preview(state(bmon(1, moves=(6,)), bmon(2, moves=(1,))), Verified(), FakeCalc(),
                                       rules=R9)["mine"][0]
+
+
+# -- moves whose power grows or doubles -------------------------------------------------------------
+
+def _rollout_state(streak, ability="Blaze"):
+    st = state(bmon(1, moves=(15,)), bmon(2, moves=(15,), ability=ability))
+    st.conditions = Conditions(streak=streak)
+    return st
+
+
+def test_foe_rollout_is_sent_at_its_next_step_and_says_how_far_it_grows():
+    calc = FakeCalc()
+    p = battle_preview(_rollout_state({"you": ("", 0), "foe": ("rollout", 2)}), T, calc)
+    foe_powers = [m["overrides"]["basePower"] for a, d, m, f in calc.calls if a["species"] == "Combusken"]
+    assert foe_powers[0] == 120                                    # third hit in a row: x4
+    row = p["theirs"][0]
+    assert row["maxPct"] == 240 and row["power_assumed"].startswith("x4")
+    assert row["grows_to"] == 960                                  # x16 at the top step
+
+
+def test_foe_rollout_with_an_unknown_streak_is_shown_at_the_top_step():
+    p = battle_preview(_rollout_state({"you": None, "foe": None}), T, FakeCalc())
+    assert p["theirs"][0]["maxPct"] == 960 and p["theirs"][0]["grows_to"] == 960
+
+
+def test_grows_to_is_lifted_by_an_unmodelled_foe_ability():
+    p = battle_preview(_rollout_state({"you": ("", 0), "foe": ("rollout", 1)}, ability="Water Power"), T, FakeCalc())
+    assert p["theirs"][0]["grows_to"] == 1440
+
+
+def test_our_rollout_keeps_base_power_but_says_how_far_it_grows():
+    p = battle_preview(_rollout_state({"you": ("rollout", 2), "foe": ("", 0)}), T, FakeCalc())
+    row = p["mine"][0]
+    assert row["maxPct"] == 60 and "power_assumed" not in row     # our rows are never raised
+    assert isinstance(row["grows"], str) and row["grows_to"] == 960
+    assert row["next_hit"] == [204.0, 240.0]                       # the third use in a row: x4
+    unknown = battle_preview(_rollout_state({"you": None, "foe": None}), T, FakeCalc())["mine"][0]
+    assert unknown["grows_to"] == 960 and "next_hit" not in unknown
+
+
+def test_foe_payback_is_doubled_once():
+    calc = FakeCalc()
+    p = battle_preview(state(bmon(1, moves=(1,)), bmon(2, moves=(16,))), T, calc)
+    m = next(m for a, d, m, f in calc.calls if a["species"] == "Combusken")
+    assert m["overrides"]["basePower"] == 100 and m["name"] == "Tackle"   # not the calc's own Payback x2 again
+    assert p["theirs"][0]["power_assumed"].startswith("x2")
 
 
 # -- abilities the calc does not know --------------------------------------------------------------

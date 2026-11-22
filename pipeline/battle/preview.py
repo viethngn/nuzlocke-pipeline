@@ -24,6 +24,7 @@ from pipeline.battle.mechanics import (_MOLD, FIRST_TURN_ONLY, MOVE_EFFECT_NAMES
                                        effective_speed, first_chance, flinch_chance, hit_chance, move_priority,
                                        norm_move, priority_blocked, rules_for, secondary_summary, status_move_check,
                                        turn_order)
+from pipeline.battle.power_rules import CALC_SELF_DOUBLES, chain_power, shown_power
 from pipeline.battle.preview_conditions import (_mem, ability_specs, calc_field,  # noqa: F401
                                                 condition_notes, gendered, ko_text, row_adjust)
 from pipeline.battle.state import BOOST_KEYS, NATURES, BattleMon, _gender, decode_status
@@ -136,8 +137,11 @@ def ability_rows(row: dict, spec: dict, move_type: str | None, foe: bool) -> Non
     if boost:
         k = boost["type_boost"].get(move_type)
         if k and "critMaxPct" in row:
-            for key in ("minPct", "maxPct", "critMaxPct"):
-                row[key] = scale(row[key], k)
+            for key in ("minPct", "maxPct", "critMaxPct", "grows_to"):
+                if key in row:
+                    row[key] = scale(row[key], k)
+            if "next_hit" in row:
+                row["next_hit"] = [scale(x, k) for x in row["next_hit"]]
             row["ability_applied"] = boost["name"]
             row["ko"] = f"not recomputed for {boost['name']}'s boost: judge by minPct/maxPct"
         return
@@ -148,6 +152,8 @@ def ability_rows(row: dict, spec: dict, move_type: str | None, foe: bool) -> Non
     if foe and "critMaxPct" in row:
         row["could_be_up_to"] = scale(row["maxPct"], UNMODELLED_ABILITY_BOUND)
         row["crit_could_be_up_to"] = scale(row["critMaxPct"], UNMODELLED_ABILITY_BOUND)
+        if "grows_to" in row:
+            row["grows_to"] = scale(row["grows_to"], UNMODELLED_ABILITY_BOUND)
 
 
 def to_calc_pokemon(mon, tables, *, ivs=None, evs=None, nature=None, known_species=None,
@@ -641,6 +647,18 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                 to_calc_move(mv, mon=mons[side], foe=side == "foe")
             if cm and "note" in cm:
                 row["note"] = cm.pop("note")
+            streak, curled = cond.streak.get(side), cond.has(side, "defense_curl")
+            rule = shown_power(mv, side, streak, curled=curled) if cm and "basePower" in cm["overrides"] else None
+            grows = {}         # {row key: power} to fill with one more calc each: how far a chain grows
+            if rule:
+                cm["overrides"]["basePower"], keys = rule
+                if side == "foe" and mv.get("effect_name") in CALC_SELF_DOUBLES:
+                    cm["name"] = "Tackle"      # the calc's own x2 on top of ours would count it twice
+                if "grows_to" in keys:
+                    grows = {"grows_to": keys.pop("grows_to")}
+                if side != "foe" and (cp := chain_power(mv, streak, curled=curled)):
+                    grows = {"grows_to": cp[1], **({"next_hit": cp[0]} if streak is not None else {})}
+                row.update(keys)
             if not fields_ok:      # power/type/category may be garbage: no numbers, not even "status"
                 row.update(damage="unknown", note=UNVERIFIED_MOVES)
             elif cm is None:
@@ -663,6 +681,10 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                     crit = calc.calc(sp[side], sp[other[side]], {**cm, "isCrit": True}, cfield)
                     row["critMaxPct"] = crit["maxPct"]
                     row_adjust(row, side, mons[other[side]], mv, cm, sp, other[side], calc, cfield, fld)
+                    for key, power in grows.items():
+                        res = calc.calc(sp[side], sp[other[side]],
+                                        {**cm, "overrides": {**cm["overrides"], "basePower": power}}, cfield)
+                        row[key] = res["maxPct"] if key == "grows_to" else [res["minPct"], res["maxPct"]]
                 except CalcError as e:
                     row["error"] = str(e)
                     row_adjust(row, side, mons[other[side]], mv, cm, sp, other[side], calc, cfield, fld,
@@ -788,7 +810,7 @@ def switch_ins(state, tables, calc, bench, rules, cond) -> list[dict]:
     side `entry` is what coming in costs it and `hp`, the rows and the warning are after it (HP, poison, Speed -1)."""
     # a switch clears the outgoing side's volatiles and move memory; screens, hazards and the foe's stages stay
     cond = replace(cond, vol={**cond.vol, "you": {}}, last_move={**cond.last_move, "you": None},
-                   first_move={**cond.first_move, "you": None})
+                   first_move={**cond.first_move, "you": None}, streak={**cond.streak, "you": ("", 0)})
     fld = field_overlay(mechanics_field(state.field), cond)
     out = []
     for slot, m in bench:

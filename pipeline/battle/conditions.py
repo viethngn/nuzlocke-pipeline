@@ -94,6 +94,8 @@ class Conditions:
     field: dict = dfield(default_factory=dict)
     last_move: dict = dfield(default_factory=lambda: {s: None for s in SIDES})
     first_move: dict = dfield(default_factory=lambda: {s: None for s in SIDES})
+    # (move, landed uses in a row) per side, ("", 0) before any move; None = unknown (no tracker or missing text)
+    streak: dict = dfield(default_factory=lambda: {s: None for s in SIDES})
     weather: str | None = None
     terrain: str | None = None
     trick_room: bool | None = None
@@ -155,6 +157,8 @@ class ConditionsTracker:
         self.fld: dict[str, Entry] = {}
         self.last_move: dict[str, str | None] = {s: None for s in SIDES}
         self.first_move: dict[str, str | None] = {s: None for s in SIDES}
+        self.streak: dict[str, tuple[str, int]] = {s: ("", 0) for s in SIDES}
+        self._mover: str | None = None         # the side of the last "used" line, whose move a miss line ends
         self.names = {"you": None, "foe": None}
         self.max_hp = {"you": None, "foe": None}
         self._disagree: dict[tuple, str] = {}
@@ -198,6 +202,7 @@ class ConditionsTracker:
         if w and w != had and wc and wc["elapsed"] == 0:      # a start line, not "already up"
             self.start_events.append({"name": f"weather_{w}", "side": None, "kind": "weather"})
         self._feed_moves(t, changes)
+        self._feed_miss(t)
         self._feed_switches(t, changes)
         first = self._first_side(t)
         for p in cph.ALL:
@@ -234,6 +239,9 @@ class ConditionsTracker:
         if who is None or not move:
             return
         self.last_move[who] = move
+        prev, n = self.streak[who]
+        self.streak[who] = (move, n + 1 if prev == move else 1)
+        self._mover = who
         if self.first_move[who] is None:
             self.first_move[who] = move
         mv = move.casefold()
@@ -241,6 +249,15 @@ class ConditionsTracker:
             self.vol[who].pop("destiny_bond", None)
         if mv in ("minimize", "defense curl", "dragon cheer"):
             self._set_vol(who, mv.replace(" ", "_"), Entry(), changes)
+
+    def _feed_miss(self, t: str) -> None:
+        # the lines hits.py reads as a miss or no effect, plus a failure: each ends a growing chain (Rollout)
+        # shortcut: English words, not the ROM's string table; a hack's own miss wording keeps the chain counting
+        # up (the preview then shows more, never less), read the battle strings if that misleads
+        low = t.casefold()
+        if self._mover and any(w in low for w in ("missed", "avoided", "protected itself", "doesn't affect",
+                                                  "unaffected", "had no effect", "but it failed")):
+            self.streak[self._mover] = (self.streak[self._mover][0], 0)
 
     def _feed_switches(self, t: str, changes: list[str]) -> None:
         # one list of switch lines (condition_phrases, checked against the ROM); "in", not startswith: the real
@@ -260,6 +277,7 @@ class ConditionsTracker:
         self.vol[side] = keep
         self.last_move[side] = None
         self.first_move[side] = None
+        self.streak[side] = ("", 0)
 
     def _set_vol(self, side: str, name: str, e: Entry, changes: list[str]) -> bool:
         cur = self.vol[side].get(name)
@@ -393,6 +411,8 @@ class ConditionsTracker:
         c = Conditions(turn=self.turn, weather=fe["weather"], terrain=fe["terrain"],
                        trick_room=fe["trick_room"])
         c.last_move, c.first_move = dict(self.last_move), dict(self.first_move)
+        if not self.restore_note:      # a replay that misses text cannot count a chain
+            c.streak = dict(self.streak)
         c.notes = sorted(self._disagree.values()) + ([self.restore_note] if self.restore_note else [])
         for s in SIDES:
             c.vol[s] = {n: Entry(**vars(e)) for n, e in self.vol[s].items()}
@@ -429,7 +449,9 @@ def conditions_from_state(state) -> Conditions:
     t = ConditionsTracker()
     t.apply_ram("you", getattr(state.player, "volatile", None) or {})   # an empty seat in doubles is None
     t.apply_ram("foe", getattr(state.foe, "volatile", None) or {})
-    return t.export()
+    c = t.export()
+    c.streak = {s: None for s in SIDES}     # no battle text: a chain's length is unknown
+    return c
 
 
 def status2_confirmed(profile) -> bool:
