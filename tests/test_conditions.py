@@ -576,3 +576,22 @@ def test_go_and_do_it_switch_lines_only_match_at_the_start_of_the_page():
         assert "you switch" not in t.feed(line), line
     assert t.export().has("you", "substitute")
     assert "you switch" in t.feed("Do it! MANGO!")
+
+
+def test_a_semi_invulnerable_move_hides_its_user_until_its_move_lands_or_it_leaves():
+    """Audit 3-preview #9: the charging line sets the state (all four moves share one effect, the line names it);
+    the user's next move line (the landing turn) or a switch or faint ends it."""
+    t = tracker()
+    c = feed(t, "Foe RATTATA used Dig!", "Foe RATTATA dug a hole!")
+    e = c.get("foe", "semi_invulnerable")
+    assert (e.state, e.move) == ("underground", "dig")
+    assert c.compact()["foe"]["volatiles"]["semi_invulnerable"] == {"move": "dig", "state": "underground"}
+    t.end_turn()
+    assert t.export().has("foe", "semi_invulnerable")                    # lasts into the turn it lands
+    assert not feed(t, "Foe RATTATA used Dig!").has("foe", "semi_invulnerable")
+    for line, state in (("Hotwings flew\nup high!", "air"), ("Hotwings sprang up!", "air"),
+                        ("Hotwings hid\nunderwater!", "underwater"), ("Hotwings vanished\ninstantly!", "vanished")):
+        assert feed(t, line).get("you", "semi_invulnerable").state == state
+    assert not feed(t, "Hotwings, come back!").has("you", "semi_invulnerable")
+    feed(t, "Foe RATTATA dug a hole!")
+    assert not feed(t, "Foe RATTATA\nfainted!").has("foe", "semi_invulnerable")

@@ -4,7 +4,7 @@ from types import SimpleNamespace as NS
 import pytest
 
 from pipeline.battle.mechanics import rules_for
-from pipeline.battle.conditions import Conditions
+from pipeline.battle.conditions import Conditions, Entry
 from pipeline.battle.preview import (STAT_KEYS, _kills, battle_preview, calc_stats, evolution_packet, infer_evs,
                                      move_learn_packet, switch_warning, to_calc_move, to_calc_pokemon,
                                      type_chart_patch)
@@ -955,3 +955,46 @@ def test_foe_setup_if_used_names_unknown_damage_moves():
     out = battle_preview(state(bmon(1), bmon(3, moves=(19, 20, 1), ability="")), T, BoostCalc(), rules=R9)
     iu = next(r for r in out["theirs"] if r["move"] == "Dragon Dance")["if_used"]
     assert iu["unknown"] == ["Metronome"] and iu["best"]["move"] == "Tackle"
+
+
+# -- semi-invulnerable turns (audit 3-preview #9) ----------------------------------------------------------------
+DIG, BULK_UP = 60, 61
+MOVES.setdefault(DIG, Move(DIG, "Dig", GROUND, PHYS, 80, 100, 10, effect_name="EFFECT_SEMI_INVULNERABLE",
+                           flags={"contact"}))
+MOVES.setdefault(BULK_UP, Move(BULK_UP, "Bulk Up", 2, STAT, 0, 0, 20, effect_name="EFFECT_BULK_UP", target=16))
+
+
+def _hidden(side, me_moves=(17, BULK_UP), foe_moves=(DIG, 1), me_hp=40, spe=50):
+    st = state(bmon(1, moves=me_moves, hp=me_hp, spe=spe), bmon(3, moves=foe_moves, ability="", spe=60))
+    c = Conditions()
+    c.vol[side]["semi_invulnerable"] = Entry(move="dig", state="underground")
+    st.conditions = c
+    return st
+
+
+def test_our_moves_miss_a_foe_underground_and_its_dig_landing_is_warned():
+    """Item 254: a wild foe underground kept our normal hit chance and OHKO text, and our move missed."""
+    p = battle_preview(_hidden("foe"), T, FakeCalc())
+    de = p["mine"][0]
+    assert de["hit"] == 0.0 and de["misses"] == "the target is underground" and de["expected_pct"] == 0
+    assert not de["ko"] and de["maxPct"] == 240                     # the numbers stay for the next turn
+    assert "misses" not in p["mine"][1] and p["mine"][1]["hit"] == 1.0  # Bulk Up is not aimed at it
+    dig = p["theirs"][0]
+    assert dig["maxPct"] == 160 and dig["hit"] == 1.0              # its own row: full damage on the turn it lands
+    w = [x for x in p["warnings"] if "lands this turn" in x]
+    assert w == ["the foe's Dig lands this turn: 136.0-160.0% (it goes first) and can KO your Torchic at 40/40 HP"]
+
+
+def test_dig_landing_without_a_ko_and_going_second():
+    p = battle_preview(_hidden("foe", me_hp=40, spe=200, foe_moves=(1, DIG)), T,
+                       type("Weak", (FakeCalc,), {"calc": lambda self, a, d, m, f=None: {
+                           "minPct": 10.0, "maxPct": 12.0, "koChance": {"text": "4HKO"}}})())
+    assert "the foe's Dig lands this turn: 10.0-12.0% (it goes second)" in p["warnings"]
+
+
+def test_our_own_hidden_state_is_not_applied_to_the_foes_rows_and_says_so():
+    """The tables do not say which foe moves still reach us underground (Earthquake hits for double): its rows stay."""
+    p = battle_preview(_hidden("you"), T, FakeCalc())
+    assert [r["hit"] for r in p["theirs"]] == [1.0, 1.0] and not any("misses" in r for r in p["theirs"])
+    assert any("underground" in n and "foe's rows" in n for n in p["notes"])
+    assert not any("lands this turn" in x for x in p["warnings"])

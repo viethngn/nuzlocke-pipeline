@@ -21,7 +21,7 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class CP:
-    kind: str          # vol_start | vol_end | side_start | side_end | field_start | field_end | clear_hazard
+    kind: str          # vol_start | vol_end | side_start | side_end | field_start | field_end | clear_hazard | hidden
     name: str          # tracked name ("taunt", "spikes", "gravity", ...)
     match: str         # lowercase substring of the whitespace-normalised line
     rom: str | None    # ROM fragment this was confirmed against (None = fallback only)
@@ -204,7 +204,17 @@ FIELD: tuple[CP, ...] = (
     P("field_end", "mud_sport", "the effects of mud sport have faded.", "The effects of Mud Sport have faded."),
 )
 
-ALL: tuple[CP, ...] = VOL_START + VOL_END + SIDE + FIELD
+# -- the charging turn of a semi-invulnerable move: the user is out of reach until its move lands. `name` is the
+# state; the ROM gives every such move one effect (EFFECT_SEMI_INVULNERABLE), so only this line tells them apart.
+HIDDEN: tuple[CP, ...] = (
+    P("hidden", "underground", "dug a hole!", "dug a hole!"),
+    P("hidden", "air", "flew up high!", "flew\\nup high!"),
+    P("hidden", "air", "sprang up!", "sprang up!"),
+    P("hidden", "underwater", "hid underwater!", "hid\\nunderwater!"),
+    P("hidden", "vanished", "vanished instantly!", "vanished\\ninstantly!"),
+)
+
+ALL: tuple[CP, ...] = VOL_START + VOL_END + SIDE + FIELD + HIDDEN
 
 # Names that Baton Pass keeps; everything else is cleared on a switch.
 BATON_PASSABLE = {"confusion", "leech_seed", "curse", "embargo", "heal_block", "ingrain", "magnet_rise",
