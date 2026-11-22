@@ -1160,3 +1160,19 @@ def test_preview_bench_skips_a_member_dead_by_the_rules(monkeypatch):
     a.run_ledger = broken
     a.preview()
     assert [i for i, _ in seen[-1]] == [2]
+
+
+def test_preview_bench_keeps_a_live_ninjask_when_its_shedinja_is_dead(monkeypatch):
+    """Ninjask and Shedinja share a personality: the dead one is told apart by its slot, not its personality."""
+    from pipeline.nuzlocke.ledger import RunLedger
+    seen = []
+    monkeypatch.setattr(actor_mod, "battle_preview", lambda st, tb, calc, **kw: seen.append(kw["bench"]) or {})
+    party = [dict(p) for p in PARTY4]
+    party.append(dict(PARTY4[2], nickname="HUSK", species=258, hp=0))      # Shedinja: slot 2's personality
+    f = FakeBattle(simple_turn(), "act", trainer=True, party=party, player=bmon(255, personality=0x11111111))
+    a = BattleActor(f, make_profile(), tables(), calc=NS(), reader=f.reader)
+    led = RunLedger(shed=frozenset({258}))
+    led.dead[led.key(party[3])] = "e1"
+    a.run_ledger = lambda: led
+    a.preview()
+    assert [i for i, _ in seen[-1]] == [2]

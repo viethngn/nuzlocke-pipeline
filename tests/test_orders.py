@@ -322,7 +322,7 @@ def test_item_targets():
 # -- the rules -----------------------------------------------------------------------------------------------
 
 def test_dead_on_field_only_switch():
-    dead = {1}                                   # right (personality 1) fell, was healed, and is out again
+    dead = {1}                                   # right (party slot 1) fell, was healed, and is out again
     r = check(o(mv("left", 0, "foe_left"), mv("right", 0, "foe_left")), dead=dead)
     assert [x["pos"] for x in r] == ["right"] and r[0]["reason"] == "rule_blocked"
     r = check(o(mv("left", 0, "foe_left"), {"pos": "right", "item": "Potion", "target": 0}), dead=dead)
