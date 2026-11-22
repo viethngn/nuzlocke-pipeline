@@ -945,3 +945,48 @@ def test_a_new_evolution_beside_a_stale_end_line_is_asked_once():
     assert r["reason"] == "evolution" and r["mon"] == "SIDEKICK" and f.cur == "evo_c", r
     r = a.battle_turn({"evolution": "allow"})
     assert r["status"] == "done" and r["reason"] == "battle_won", r
+
+
+def test_a_dotted_name_stays_whole_in_its_sentence():
+    page = NS(text="", vartext="What?\nMIME JR. is evolving!")
+    assert actor_mod._said(page, actor_mod.EVOLVING, ("MIME JR.",)) == {"mime jr. is evolving"}
+    other = NS(text="", vartext="What?\nMR. MIME is evolving!")
+    assert actor_mod._said(other, actor_mod.EVOLVING, ("MR. MIME",)) != actor_mod._said(page, actor_mod.EVOLVING,
+                                                                                        ("MIME JR.",))
+
+
+def _ended_evo(a, nick, page, party):
+    a._party = lambda: [NS(nickname=n, species=1) for n in party]
+    scr = NS(text="", vartext=page, all_text=page, cb2=CB2["evo"])
+    a._evo = {"cb2": CB2["evo"], "nick": nick, "dotted": a._dotted(), "ended": True,
+              "seen": actor_mod._said(scr, actor_mod.EVOLVING, a._dotted()), "end_before": frozenset()}
+    return scr
+
+
+def test_after_the_end_a_dotted_second_name_is_another_evolution():
+    f, a = mk({"act": act("act")})
+    _ended_evo(a, "MIME JR.", "What?\nMIME JR. is evolving!", ["MIME JR.", "MR. MIME"])
+    page = "What?\nMR. MIME is evolving!"
+    assert a._other_evolving(NS(text="", vartext=page, all_text=page))
+
+
+def test_after_the_end_the_same_sentence_with_no_party_name_is_asked():
+    f, a = mk({"act": act("act")})
+    scr = _ended_evo(a, "HOTWINGS", "What?\nHOTWINGS is evolving!", ["HOTWINGS"])
+    assert not a._other_evolving(scr)            # the decided Pokémon's stale line
+    a._party = lambda: [NS(nickname="SIDEKICK", species=1)]
+    assert a._other_evolving(scr)                # the name is not confirmed: the player decides
+
+
+def test_cancel_presses_b_only_inside_the_decided_scene():
+    n = win_nodes("evo")
+    n["evo"] = {"cb2": "evo", "vartext": "What?\nSTRANGER is evolving!", "on": {"B": "evo_mid"}}
+    n["evo_mid"] = {"cb2": "evo", "vartext": "", "on": {"B": "evo_o"}}       # "stopped evolving" not printed yet
+    n["evo_o"] = {"cb2": "evo", "vartext": "What?\nOUTSIDER is evolving!", "on": {"A": "fade", "B": "fade"}}
+    n["fade"], n["over"] = FADE, OVER
+    f, a = mk(n, party=PARTY4)
+    assert a.battle_turn({"move": 0})["reason"] == "evolution"
+    before = len(f.presses)
+    r = a.battle_turn({"evolution": "cancel"})
+    assert r["reason"] == "evolution" and f.cur == "evo_o", r
+    assert [k for _, k in f.presses[before:]] == ["B", "B"]
