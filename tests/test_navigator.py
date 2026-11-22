@@ -237,3 +237,23 @@ def test_never_leave_an_arrow_warp_its_way():
     walled = make_world({(2, 3): (1, 0), (4, 3): (1, 0), (3, 2): (1, 0)},
                         behaviours={(3, 3): B.MB_SOUTH_ARROW_WARP}, warps=warps)
     assert plan_path(walled, (3, 3), 0, (3, 5), []) is None
+
+
+def test_path_stays_on_the_map_until_the_connection_step():
+    w = make_world({(x, 1): (1, 0) for x in range(7)}, sides={"west"})
+    path = plan_path(w, (0, 2), 0, (0, 0), [])
+    assert path is not None and (7, 1) in _visits((0, 2), path)
+    assert all(x >= 0 for x, _ in _visits((0, 2), path))
+    assert plan_path(w, (1, 2), 0, (-1, 2), []) == ["left"] * 2
+
+
+def test_surfer_reaches_an_offmap_goal():
+    beh = {(x, y): B.MB_OCEAN_WATER for x in range(-7, 4) for y in range(H)}
+    w = make_world(behaviours=beh, sides={"west"})
+    assert plan_path(w, (1, 2), 0, (-1, 2), [], swim=True) == ["left"] * 2
+
+
+def test_ledge_onto_a_non_goal_warp_takes_the_detour():
+    w = make_world(behaviours={(2, 2): B.MB_JUMP_SOUTH}, warps=[Warp(2, 3, 0, 0, 1, 1)])
+    path = plan_path(w, (2, 1), 0, (2, 4), [])
+    assert path is not None and (2, 3) not in _visits((2, 1), path)
