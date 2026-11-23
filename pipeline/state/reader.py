@@ -82,6 +82,7 @@ class GameState:
     flags: bytes = b""             # the SaveBlock1 flags array, b"" when unknown
     battle_format: str | None = None   # single/double/partner in battle; None elsewhere or when the flags are unread
     player_id: int | None = None   # SaveBlock2 playerTrainerId (TID | SID << 16, as a Mon's ot_id); None when unread
+    player_gender: str | None = None   # "male" / "female" from SaveBlock2 playerGender; None unread or not 0/1
     box_sig: int | None = None     # hash of window 0's pixels (a new page of the message changes it); None when unread
 
     def flag(self, n: int) -> bool:
@@ -166,6 +167,7 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     money_sym = _optional(p, "sb1.money")
     key_sym = _optional(p, "sb2.encryptionKey") if sb2_ptr else None
     tid_sym = _optional(p, "sb2.playerTrainerId") if sb2_ptr else None
+    gender_sym = _optional(p, "sb2.playerGender") if sb2_ptr else None
     dialogue_syms = bool(lock_sym and menu_sym and text_sym and win_sym)
 
     # Round trip 1: all fixed addresses.
@@ -232,6 +234,10 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     if tid_sym:
         tid_idx = len(ranges2)
         ranges2.append((sb2_base + tid_sym.addr, 4))
+    gender_idx = -1
+    if gender_sym:
+        gender_idx = len(ranges2)
+        ranges2.append((sb2_base + gender_sym.addr, 1))
     btype_sym = _optional(p, "gBattleTypeFlags") if mode == "battle" else None
     btype_idx = -1
     if btype_sym:
@@ -290,6 +296,7 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
         text=text, prompt_open=prompt_open, cursor=cursor,
         badges=badges, money=money, flags=flags,
         player_id=struct.unpack("<I", res2[tid_idx])[0] if tid_idx >= 0 else None,
+        player_gender={0: "male", 1: "female"}.get(res2[gender_idx][0]) if gender_idx >= 0 else None,
         box_sig=hash(res2[box_idx]) if box_idx >= 0 else None,
         battle_format=battle_format(struct.unpack("<I", res2[btype_idx])[0]) if btype_idx >= 0 else None,
     )

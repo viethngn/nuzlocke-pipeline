@@ -451,8 +451,9 @@ def _area_trainers(ex, a, state, mn, starter=None) -> dict[str, list[dict]]:
     """The trainer_battle events on the area's maps (script_events.json) joined with trainers.json, by map name
     ("Name (group.num)" when several maps share that name). `beaten` is the game's trainer flag
     (absent with no state, null when the flags are not read); a beaten trainer's team is left out to keep a busy
-    route short. A rival's fight for another starter is left out where this run's fight stands on the same tile
-    (bosses.json variants, as boss_info does); any other variant stays with variant_unknown."""
+    route short. A rival's fight for another starter or the other player gender (state.player_gender) is left out
+    where this run's fight stands on the same tile (bosses.json variants, as boss_info does); any other variant stays
+    with variant_unknown."""
     ev = ex._load("script_events") or []
     ev = ev if isinstance(ev, list) else ev.get("events", [])
     maps = set(a.get("maps") or [])
@@ -466,11 +467,14 @@ def _area_trainers(ex, a, state, mn, starter=None) -> dict[str, list[dict]]:
                 tiles.append([e["x"], e["y"]])
     trs = {t.get("id"): t for t in ex._load("trainers") or []}
     tags = {b.get("trainer"): b["variant"] for b in ex.bosses if b.get("variant")}
+    gender = getattr(state, "player_gender", None)
     mine = lambda tid: tid in tags and tags[tid].get("starter") == starter     # noqa: E731
-    ours = {(k[1], *xy) for k, (_, tiles) in seen.items() if starter and mine(k[0]) for xy in tiles}
-    # another starter's fight goes only where this run's fight stands on the same tile; else it may be the only one
-    seen = {k: v for k, v in seen.items()
-            if not (k[0] in tags and not mine(k[0]) and any((k[1], *xy) in ours for xy in v[1]))}
+    other = lambda tid: tid in tags and bool(starter and not mine(tid)     # noqa: E731
+                                             or gender and tags[tid].get("player_gender") not in (None, gender))
+    ours = {(k[1], *xy) for k, (_, tiles) in seen.items() if k[0] in tags and not other(k[0]) for xy in tiles}
+    # another starter's or gender's fight goes only where this run's fight stands on the same tile; else it may be
+    # the only one
+    seen = {k: v for k, v in seen.items() if not (other(k[0]) and any((k[1], *xy) in ours for xy in v[1]))}
     name_of = {m: mn.get(m) or e.get("map_name") or m for (_, m, *_), (e, _) in seen.items()}
     shared = {n for n in name_of.values() if sum(v == n for v in name_of.values()) > 1}
     out: dict = {}
@@ -484,7 +488,7 @@ def _area_trainers(ex, a, state, mn, starter=None) -> dict[str, list[dict]]:
             row["double"] = True
         if tid in tags and not mine(tid):   # a rival variant not known to be this run's
             row["variant_unknown"] = True
-        if tid in tags and tags[tid].get("player_gender"):  # the player's gender is not read: both stay
+        if tid in tags and tags[tid].get("player_gender"):  # the player gender this fight is for
             row["player_gender"] = tags[tid]["player_gender"]
         beaten: dict = {}
         if state is not None:
@@ -629,7 +633,12 @@ def boss_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
     if starter and len(hits) > 1:       # a rival's fights for another starter are not this run's: leave them out
         mine = [b for b in hits if not _variant(b, starter).startswith("not yours")]
         hits, left_out = mine, len(hits) - len(mine)
-    extra = {"variants_left_out": left_out, "starter": starter} if left_out else {}
+    gender = getattr(state, "player_gender", None)
+    if gender and len(hits) > 1:        # the other player gender's fights too, while one of this run's stays
+        mine = [b for b in hits if (b.get("variant") or {}).get("player_gender") in (None, gender)]
+        if mine:
+            hits, left_out = mine, left_out + len(hits) - len(mine)
+    extra = {"variants_left_out": left_out, "starter": starter, "player_gender": gender} if left_out else {}
     if len(hits) == 1:
         return {**_boss_view(ex, hits[0], starter=starter), **extra}
     main = [b for b in hits if b.get("segment")]

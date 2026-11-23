@@ -391,7 +391,7 @@ def test_area_info_trainers_stay_small(ex):
     assert n(worst, led) >= 30 and len(json.dumps(rows)) <= 100 * n(worst, led)    # ~2,000 chars for 20 unbeaten
 
 
-def test_area_info_trainers_name_the_map_and_only_this_runs_rival(tmp_path):
+def _rival_rom(tmp_path):
     import json
     ev = lambda m, x, tid, **k: {"type": "trainer_battle", "map": m, "map_name": "Mt. Ash", "x": x, "y": 1,  # noqa: E731
                                   "trainer": tid, **k}
@@ -410,7 +410,11 @@ def test_area_info_trainers_name_the_map_and_only_this_runs_rival(tmp_path):
     }
     for k, v in files.items():
         (tmp_path / f"{k}.json").write_text(json.dumps(v))
-    ex = L.Extracted(tmp_path)
+    return L.Extracted(tmp_path)
+
+
+def test_area_info_trainers_name_the_map_and_only_this_runs_rival(tmp_path):
+    ex = _rival_rom(tmp_path)
     out = L.area_info(ex, area="mt-ash")["trainers"]
     # two maps share the name: each key carries the "group.num" travel_to takes; a unique name stays bare
     assert sorted(out) == ["Ash Hut", "Mt. Ash (5.1)", "Mt. Ash (5.2)"]
@@ -424,6 +428,29 @@ def test_area_info_trainers_name_the_map_and_only_this_runs_rival(tmp_path):
     assert [r["player_gender"] for r in mine[:2]] == ["male", "female"]
     assert not any("variant_unknown" in r for r in mine[:2])
     assert mine[2]["variant_unknown"] is True       # its only row is another starter's: kept, never guessed away
+
+
+def test_the_players_gender_drops_the_other_genders_rival_row_on_the_same_tile(tmp_path):
+    from pipeline.state.reader import GameState
+    ex = _rival_rom(tmp_path)
+    st = lambda g: GameState(frame=0, mode="overworld", map_group=5, map_num=1, x=0, y=0, player_gender=g)  # noqa: E731
+    at = lambda led, g: [(r["at"], r["player_gender"]) for r in   # noqa: E731
+                         L.area_info(ex, led, st(g), area="mt-ash")["trainers"]["Mt. Ash (5.1)"]]
+    # (2,1): Treecko/male 20, Mudkip/male 21, Mudkip/female 22; (9,1): Treecko/male 23, alone on its tile
+    assert at(None, None) == [([[2, 1]], "male"), ([[2, 1]], "male"), ([[2, 1]], "female"), ([[9, 1]], "male")]
+    assert at(None, "female") == [([[2, 1]], "female"), ([[9, 1]], "male")]   # the male row alone on (9,1) stays
+    assert at(None, "male") == [([[2, 1]], "male"), ([[2, 1]], "male"), ([[9, 1]], "male")]
+    led = RunLedger()
+    led.starter = 2
+    assert at(led, "female") == [([[2, 1]], "female"), ([[9, 1]], "male")]
+    assert at(led, "male") == [([[2, 1]], "male"), ([[9, 1]], "male")]
+    assert at(led, None) == [([[2, 1]], "male"), ([[2, 1]], "female"), ([[9, 1]], "male")]   # unread: both stay
+    # boss_info: the other gender's fights are left out too, never all of them
+    b = L.boss_info(ex, led, st("female"), name_or_id="Kai")
+    assert b["id"] == "kai-22" and b["variants_left_out"] == 3
+    b = L.boss_info(ex, None, st("female"), name_or_id="Kai")
+    assert b["id"] == "kai-22" and b["variants_left_out"] == 3
+    assert len(L.boss_info(ex, led, st(None), name_or_id="Kai")["did_you_mean"]) == 2      # unread: both genders
 
 
 def _wiki_rom(tmp_path, lines, boss=("norman-5", "Norman")):
