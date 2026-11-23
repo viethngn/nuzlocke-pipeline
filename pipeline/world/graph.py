@@ -408,8 +408,8 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
                              triggers: dict | None = None, retiled: dict | None = None) -> Graph:
     """`ball_scripts`: item-ball object scripts; `moved`: {map key: local ids a script of that map moves}; `triggers`:
     {map key: [[x, y, elevation, item]]} item-gated push-back step triggers; `retiled`: {map key: {(x, y)}} tiles a
-    script of that map turns into a walk-on warp, {(x, y): condition} (retiled_tiles: None, [{flag, set}] or "var"; a
-    set means unconditional)."""
+    script of that map turns into a walk-on warp, {(x, y): condition} (retiled_tiles: None, [{flag, set}], "var" or
+    {"var_when": ...}; a set means unconditional)."""
     obstacles = obstacles or {}
     balls = ball_scripts or set()
     moved = moved or {}
@@ -478,8 +478,10 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
                 drop(s.key, "warp", "destination warp tile in no region", at, f"{dkey} warp {w.warp_id}")
                 continue
             e, _new = edges.add(nid(r.label[at]), regs[dkey].node_id(di), "warp", None, at, s.key)
-            if cond == "var":
+            if cond == "var" or isinstance(cond, dict):
                 e["var_gated"] = True       # a door only in a layout swapped in behind a game variable (not read)
+                if isinstance(cond, dict):
+                    e["var_when"] = cond["var_when"]
             elif cond:
                 e["layout_flags"] = cond    # a door only while these flags read so (the layout swap's checks)
 
@@ -702,11 +704,20 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
             ungated.add(id(e))          # a script that is always there reaches the same place: no ride gate
             e.pop("hide_flag", None)
             e.pop("var_gated", None)
+            e.pop("var_when", None)
         elif id(e) not in ungated:
             # shortcut: two hidden objects on one edge keep the first flag; upgrade if a ROM shows such a pair
             if hide and "hide_flag" not in e:
                 e["hide_flag"] = hide   # offered by an object hidden while this flag is set
             if sw.get("var_gated"):
+                when = sw.get("var_when")
+                if "var_gated" not in e:
+                    if when is not None:
+                        e["var_when"] = list(when)
+                elif "var_when" in e and when is not None:
+                    e["var_when"] += [w for w in when if w not in e["var_when"]]
+                else:
+                    e.pop("var_when", None)     # one script's condition can not be stated: the edge's is unknown
                 e["var_gated"] = True   # runs only behind a game variable the story pass can not place
         notes["rides" if sw.get("ride") else "script warps"] += 1
 
@@ -735,13 +746,15 @@ def script_warps(rom: RomImage, profile, maps) -> list[dict]:
     {items, flags}: every checkitem / checkflag the script runs anywhere (a ferry's ticket checks; not tied to
     one warp: the menu that picks the destination is not read). A ride (`hideobjectat` of the player on the script's map
     and `showobjectat` of him on another) is an entry with `cmd` "showobjectat", `ride: True`, no warp_id / xy. An
-    object's script adds `object` (its local id)."""
+    object's script adds `object` (its local id). A `var_gated` ride adds `var_when` (_var_when) when it can be stated."""
+    from pipeline.rom.extract.triggers import script_paths
+
     out: list[dict] = []
     seen: set[tuple] = set()
     cmds = load_cmds()
     std = _addr(profile.rom_tables["std_scripts"]["addr"]) if "std_scripts" in profile.rom_tables else None
 
-    def entry(mk: str, at, sc: int, wr: list, source: str, lid, var) -> None:
+    def entry(mk: str, at, sc: int, wr: list, source: str, lid, var, value) -> None:
         who = {"object": lid} if source == "object" and lid is not None else {}     # the object that offers it
         dyn = None      # the last setdynamicwarp: a following warp to MAP_DYNAMIC goes there
         checks = {"items": sorted({c.args[0] for c in wr if c.name == "checkitem" and c.args}),
@@ -759,9 +772,16 @@ def script_warps(rom: RomImage, profile, maps) -> list[dict]:
                 key = (mk, tuple(at) if at else None, c.args[1], c.args[2], "ride")
                 if key not in seen:
                     seen.add(key)
+                    when = None
+                    if var_gated:
+                        paths, over = script_paths(rom, sc, cmds, std)
+                        own = [{"var": var, "op": "==", "value": value}] if var is not None else []
+                        when = None if over else _var_when([own + w for w, trail, _ in paths
+                                                            if any(t.addr == c.addr for t in trail)])
                     out.append({"map": mk, "at": at, "dest": [c.args[1], c.args[2]], "warp_id": None, "xy": None,
                                 "cmd": c.name, "script": f"0x{sc:08X}", "ride": True, **who,
                                 **({"var_gated": True} if var_gated else {}),
+                                **({"var_when": when} if when is not None else {}),
                                 **({"checks": checks} if checks["items"] or checks["flags"] else {})})
             if c.name == "setdynamicwarp" and len(c.args) >= 5:
                 dyn = c.args[:5]
@@ -784,8 +804,8 @@ def script_warps(rom: RomImage, profile, maps) -> list[dict]:
                                     **({"prompt_door": True, "prompt": door["prompt"], "needs": door["needs"]}
                                        if door else {})})
 
-    for mk, at, sc, lid, wr, source, var in _map_scripts(rom, profile, maps):
-        entry(mk, at, sc, wr, source, lid, var)
+    for mk, at, sc, lid, wr, source, var, value in _map_scripts(rom, profile, maps):
+        entry(mk, at, sc, wr, source, lid, var, value)
     return out
 
 
@@ -914,8 +934,8 @@ def event_scripts(rom: RomImage, profile, maps):
 
 
 def _map_scripts(rom: RomImage, profile, maps):
-    """(map key, tile or None, script, object local id or None, the walked commands, source, var or None) for every
-    ``event_scripts`` entry whose script walks (var: a coord / map-script table entry runs only while it holds a value)."""
+    """(map key, tile or None, script, object local id or None, the walked commands, source, var or None, value or None)
+    for every ``event_scripts`` entry whose script walks (a coord / map-script table entry runs only while var == value)."""
     cmds = load_cmds()
     std = _addr(profile.rom_tables["std_scripts"]["addr"]) if "std_scripts" in profile.rom_tables else None
     for e in event_scripts(rom, profile, maps):
@@ -925,7 +945,7 @@ def _map_scripts(rom: RomImage, profile, maps):
         except Exception:
             continue
         if wr is not None:
-            yield e["map"], e["at"], sc, e["local_id"], wr, e["source"], e["var"]
+            yield e["map"], e["at"], sc, e["local_id"], wr, e["source"], e["var"], e["value"]
 
 
 # (local id, ...): the object leaves its tile (removeobject: talked to, it removes itself, or another script does)
@@ -948,15 +968,31 @@ def layout_table(rom: RomImage, sources: list[MapSource]) -> int | None:
     return None
 
 
+def _var_when(whens: list) -> list | None:
+    """Each path's game-variable checks [{var, op, value}] (flag and item checks left out), one list per path; None when
+    a path checks something no reader can state (compare_var_to_var) or no path is known."""
+    out: list = []
+    for w in whens:
+        if any(c.get("check") == "compare_var_to_var" for c in w):
+            return None
+        p = [c for c in w if "op" in c and GAME_VARS[0] <= c["var"] < GAME_VARS[1]]
+        if p not in out:
+            out.append(p)
+    return out or None
+
+
 def _swap_condition(whens: list) -> object:
     """The condition a layout swap (or a tile change) is reached under, from its script paths' checks: None when some
-    path has none; [{flag, set}] for the fewest flag checks of a path that checks only flags; "var" when every path
-    checks a game variable (not read). shortcut: a path's checks include those after the command; a later check only
-    makes the edge more conditional (the safe side)."""
+    path has none; [{flag, set}] for the fewest flag checks of a path that checks only flags; else {"var_when": ...}
+    (_var_when), or "var" when that can not be stated. shortcut: a path's checks include those after the command; a
+    later check only makes the edge more conditional (the safe side)."""
     if any(not w for w in whens):
         return None
     flags = [w for w in whens if all("flag" in c for c in w)]
-    return min(flags, key=len) if flags else "var"
+    if flags:
+        return min(flags, key=len)
+    when = _var_when(whens)
+    return {"var_when": when} if when is not None else "var"
 
 
 def retiled_tiles(rom: RomImage, profile, maps, sources: list[MapSource] | None = None) -> dict[str, dict]:
@@ -971,12 +1007,13 @@ def retiled_tiles(rom: RomImage, profile, maps, sources: list[MapSource] | None 
 
     def keep(key, tile, cond):      # the least conditional way wins: none, then flags, then a variable
         def rank(c):
-            return 0 if c is None else 2 if c == "var" else 1
+            return 0 if c is None else 1 if isinstance(c, list) else 2
         tiles = out.setdefault(key, {})
         if tile not in tiles or rank(cond) < rank(tiles[tile]):
             tiles[tile] = cond
 
     swaps: dict[tuple[str, int], list] = {}
+    cut: set[str] = set()
     cmds = load_cmds()
     std = _addr(profile.rom_tables["std_scripts"]["addr"]) if "std_scripts" in profile.rom_tables else None
     for e in event_scripts(rom, profile, maps):
@@ -993,8 +1030,12 @@ def retiled_tiles(rom: RomImage, profile, maps, sources: list[MapSource] | None 
             if c.name == "setmetatile" and src is not None and B.fires_warp(src.md.behavior(c.args[2] & 0x3FF)):
                 keep(key, (c.args[0], c.args[1]), None)
         if any(c.name == "setmaplayoutindex" for c in wr):
-            for when, trail, _why in script_paths(rom, sc, cmds, std)[0]:
-                when = when + ([{"var": e["var"]}] if e["var"] is not None else [])
+            paths, over = script_paths(rom, sc, cmds, std)
+            if over:
+                cut.add(key)        # paths cut short: a variable condition can not be stated
+            own = [{"var": e["var"], "op": "==", "value": e["value"]}] if e["var"] is not None else []
+            for when, trail, _why in paths:
+                when = own + when
                 for c in trail:
                     if c.name == "setmaplayoutindex":
                         swaps.setdefault((key, c.args[0]), []).append(when)
@@ -1012,6 +1053,8 @@ def retiled_tiles(rom: RomImage, profile, maps, sources: list[MapSource] | None 
         except Exception:  # noqa: BLE001 - an unreadable layout opens nothing
             continue
         cond = _swap_condition(whens)
+        if isinstance(cond, dict) and key in cut:
+            cond = "var"
         for w in md.warps:
             if 0 <= w.x < md.width and 0 <= w.y < md.height and B.fires_warp(md.behavior(grid[w.y * md.width + w.x] & 0x3FF)):
                 keep(key, (w.x, w.y), cond)
@@ -1022,7 +1065,7 @@ def moved_objects(rom: RomImage, profile, maps) -> dict[str, list[int]]:
     """{map key: sorted local ids} of the objects a script of that map moves or removes (MOVE_CMDS, or applymovement_map naming
     the map), from its object, coord, bg and map scripts as script_warps walks them."""
     out: dict[str, set[int]] = defaultdict(set)
-    for mk, _at, _sc, lid, wr, _src, _var in _map_scripts(rom, profile, maps):
+    for mk, _at, _sc, lid, wr, _src, _var, _value in _map_scripts(rom, profile, maps):
         for c in wr:
             if c.name == "applymovement_map" and len(c.args) >= 4:
                 key, who = f"{c.args[2]}.{c.args[3]}", c.args[0]

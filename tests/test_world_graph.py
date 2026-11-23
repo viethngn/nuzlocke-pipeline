@@ -671,6 +671,94 @@ def test_route_131s_sky_pillar_door_comes_from_its_swapped_layout():
         sources.append(MapSource(f"{m.group}.{m.num}", md, read_grid(rom, md)))
     assert layout_table(rom, sources) is not None
     late = retiled_tiles(rom, profile, maps, sources)
-    assert late["0.46"][(36, 6)] == "var" and (3, 1) in late["15.13"]
+    # Task 14: every path of its map script reaches the swap, behind 0x405E >= 4 or < 4
+    assert late["0.46"][(36, 6)] == {"var_when": [[{"var": 0x405E, "op": ">=", "value": 4}],
+                                                  [{"var": 0x405E, "op": "<", "value": 4}]]}
+    assert (3, 1) in late["15.13"]
     # review finding 7: the E4 rooms place a closed door (behaviour 0x00) on (6,13): no walk-on warp there
     assert all((6, 13) not in late.get(k, {}) for k in ("16.0", "16.1", "16.2", "16.3"))
+
+
+# -- the variable condition of a var-gated ride or layout swap is kept (var_when) ------------------------------
+
+def _ride_ctx(script: bytes, coords=(), objs_at=0x3000):
+    """Map 0.11: `script` at 0x3000 (an object's, or a coord event's when `coords` is given); a ride at 0x3100 that hides
+    the player on 0.11 and shows him on 0.19."""
+    from tests.test_extract_scan import B, ctx_for, mi
+    from tests.test_extract_scan import obj as ev_obj
+
+    b = B()
+    b.put(0x3000, script)
+    b.put(0x3100, b"\x59\xff\x00\x00\x0b" + b"\x58\xff\x00\x00\x13" + b"\x02")
+    b.events(objs=[] if coords else [ev_obj(1, 12, 9, objs_at)], coords=coords)
+    return ctx_for(b, [mi(group=0, num=11, events=0x1000)])
+
+
+def _ge_405e_4_then_ride() -> bytes:       # compare_var_to_value 0x405E, 4; goto_if_ge ride; end
+    return b"\x21" + (0x405E).to_bytes(2, "little") + (4).to_bytes(2, "little") + b"\x06\x04" \
+        + (0x08003100).to_bytes(4, "little") + b"\x02"
+
+
+def test_a_ride_behind_a_variable_check_keeps_the_check():
+    from pipeline.world.graph import script_warps
+
+    ctx = _ride_ctx(_ge_405e_4_then_ride())
+    sw, = script_warps(ctx.rom, ctx.profile, ctx.data["maps"])
+    assert sw["var_gated"] is True
+    assert sw["var_when"] == [[{"var": 0x405E, "op": ">=", "value": 4}]]
+
+
+def test_a_coord_ride_puts_its_own_var_first_in_each_path():
+    import struct
+
+    from pipeline.world.graph import script_warps
+    from tests.test_extract_scan import a
+
+    coord = struct.pack("<hhBBHHHI", 12, 9, 3, 0, 0x4063, 1, 0, a(0x3000))
+    ctx = _ride_ctx(_ge_405e_4_then_ride(), coords=[coord])
+    sw, = script_warps(ctx.rom, ctx.profile, ctx.data["maps"])
+    assert sw["var_when"] == [[{"var": 0x4063, "op": "==", "value": 1}, {"var": 0x405E, "op": ">=", "value": 4}]]
+
+
+def test_a_ride_behind_a_var_to_var_check_has_no_var_when():
+    from pipeline.world.graph import script_warps
+
+    vv = b"\x22" + (0x405E).to_bytes(2, "little") + (0x405F).to_bytes(2, "little") + b"\x06\x04" \
+        + (0x08003100).to_bytes(4, "little") + b"\x02"
+    ctx = _ride_ctx(vv)
+    sw, = script_warps(ctx.rom, ctx.profile, ctx.data["maps"])
+    assert sw["var_gated"] is True and "var_when" not in sw
+
+
+def test_a_var_gated_ride_edge_keeps_var_when_and_an_unknown_script_drops_it():
+    route = make_map("0.19", ["...", "..."])
+    town = make_map("0.11", ["...", "..."])
+    ge = [[{"var": 0x405E, "op": ">=", "value": 4}]]
+    eq = [[{"var": 0x4063, "op": "==", "value": 1}]]
+    one = {"map": "0.11", "at": None, "dest": [0, 19], "warp_id": None, "xy": None, "cmd": "showobjectat",
+           "ride": True, "var_gated": True, "var_when": ge}
+    e, = edges_of(build_graph_from_sources([route, town], script_warps=[one]), kind="script_warp")
+    assert e["var_when"] == ge
+    e, = edges_of(build_graph_from_sources([route, town], script_warps=[one, {**one, "var_when": eq}]),
+                  kind="script_warp")
+    assert e["var_when"] == ge + eq                 # either script's paths reach it
+    unknown = {k: v for k, v in one.items() if k != "var_when"}
+    for sw in ([one, unknown], [unknown, one]):
+        e, = edges_of(build_graph_from_sources([route, town], script_warps=sw), kind="script_warp")
+        assert e["var_gated"] is True and "var_when" not in e, sw
+    plain = {k: v for k, v in unknown.items() if k != "var_gated"}
+    e, = edges_of(build_graph_from_sources([route, town], script_warps=[one, plain]), kind="script_warp")
+    assert "var_gated" not in e and "var_when" not in e
+
+
+def test_a_layout_swap_behind_a_variable_check_gives_the_warp_its_var_when():
+    from pipeline.world.graph import _swap_condition
+
+    ge = {"var": 0x405E, "op": ">=", "value": 4}
+    assert _swap_condition([[ge]]) == {"var_when": [[ge]]}
+    assert _swap_condition([[ge], [{"check": "compare_var_to_var", "taken": True}]]) == "var"
+    a = make_map("0.0", ["_..."], warps=[warp(0, 0, 0, 1, 0)])
+    b = make_map("0.1", ["..", ".."], warps=[warp(1, 0, 0, 0, 0)])
+    (e,) = edges_of(build_graph_from_sources([a, b], retiled={"0.0": {(0, 0): {"var_when": [[ge]]}}}),
+                    kind="warp", map="0.0")
+    assert e["var_gated"] is True and e["var_when"] == [[ge]] and "layout_flags" not in e
