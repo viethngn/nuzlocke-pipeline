@@ -64,6 +64,9 @@ def compute_reach(graph, events: list[dict], segments: list[dict], seeds: set[st
     nodes = {n["id"]: n for n in graph.nodes}
     setters = (flag_setters or {}).get("setters", {})
     clearers = (flag_setters or {}).get("clearers", {})
+    # a clearer that is itself an object hidden by a flag runs only once something shows it: a condition of its own
+    hidden_objs = {(o["map"], o["local_id"]) for rows in (flag_setters or {}).get("hide_flag_of", {}).values()
+                   for o in rows}
     flag_maps: dict[str, set[str]] = {}         # flag:<n> / shown:<n> -> the maps of the scripts that set / clear it
     adj: dict[str, list[tuple[str, frozenset[str]]]] = defaultdict(list)
     for e in graph.edges:
@@ -71,10 +74,11 @@ def compute_reach(graph, events: list[dict], segments: list[dict], seeds: set[st
             need = {GATE_MOVE[e["gate"]]} if e["gate"] in GATE_MOVE else set()
             if e.get("var_gated") and not unknown_open:
                 continue        # a ride behind a game variable: when it runs is not read, so it opens nothing
-            if flag_setters is not None and e["gate"] == "story" and e.get("hide_flag"):
+            if flag_setters is not None and e["gate"] == "story" and e.get("hide_flag") and not e.get("var_gated"):
                 # a clearer behind a variable or a check of its own can not be placed: its segment is unknown
                 rows = clearers.get(str(e["hide_flag"]), ())
-                free_rows = [x for x in rows if not (x["needs"]["var"] or x["needs"]["flags"] or x["needs"]["items"])]
+                free_rows = [x for x in rows if not (x["needs"]["var"] or x["needs"]["flags"] or x["needs"]["items"])
+                             and (x["map"], x.get("local_id")) not in hidden_objs]
                 if unknown_open and len(free_rows) < len(rows) or unknown_open and not rows:
                     pass                    # what the unread might give: open from the start
                 elif free_rows:

@@ -603,6 +603,7 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
                             e["also"] = also
 
     # scripted warps: `warp`-family commands in object / coord / bg / map scripts; gate "story"
+    ungated: set[int] = set()       # story edges an ungated script reaches: no ride gate sticks to them
     for sw in script_warps or []:
         s, dkey = by_key.get(sw["map"]), f"{sw['dest'][0]}.{sw['dest'][1]}"
         dst = by_key.get(dkey)
@@ -653,14 +654,16 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
         # flag has no clearer in any script), see the Task 25 report
         hide = next((o.flag_id for o in s.md.objects if o.local_id == sw["object"]), 0) \
             if sw.get("ride") and "object" in sw else 0
-        if new and hide:
-            e["hide_flag"] = hide       # offered by an object hidden while this flag is set
-        elif not new and not hide:
-            e.pop("hide_flag", None)    # a script that is always there reaches the same place
-        if new and sw.get("var_gated"):
-            e["var_gated"] = True       # runs only behind a game variable the story pass can not place
-        elif not new and not sw.get("var_gated"):
+        if not (hide or sw.get("var_gated")):
+            ungated.add(id(e))          # a script that is always there reaches the same place: no ride gate
+            e.pop("hide_flag", None)
             e.pop("var_gated", None)
+        elif id(e) not in ungated:
+            # shortcut: two hidden objects on one edge keep the first flag; upgrade if a ROM shows such a pair
+            if hide and "hide_flag" not in e:
+                e["hide_flag"] = hide   # offered by an object hidden while this flag is set
+            if sw.get("var_gated"):
+                e["var_gated"] = True   # runs only behind a game variable the story pass can not place
         notes["rides" if sw.get("ride") else "script warps"] += 1
 
     g.edges = sorted(edges.seen.values(), key=lambda e: (_mk(e["map"]), e["from"], e["to"], e["kind"],
