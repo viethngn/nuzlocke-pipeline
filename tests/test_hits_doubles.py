@@ -216,3 +216,27 @@ def test_self_move_hits_no_one():
     _, hits = run([("The opposing MAKUHITA used Bulk Up!", field(names=names)),
                    ("The opposing MAKUHITA's Attack rose!", field(names=names))], settled=field(names=names))
     assert hits == []
+
+
+def test_an_unknown_seeder_seat_leaves_the_folded_hit_unknown():
+    """Both our positions used Leech Seed: the heal's seat is unknown, and the hit closed on the sap page (Wing Attack,
+    real 8, logged 6 with the heal inside) says its HP after is unknown."""
+    names = ("GALE", "KNOT", "LOTAD", "ZUBAT")
+    _, hits = run([("GALE used Leech Seed!", field(names=names)), ("KNOT used Leech Seed!", field(names=names)),
+                   ("The opposing ZUBAT used Wing Attack!", field(names=names)),
+                   ("The opposing LOTAD's health is sapped by Leech Seed!", field(left=14, fl=18, names=names))],
+                  settled=field(left=14, fl=18, names=names))
+    wing = next(h for h in hits if h["move"] == "Wing Attack")
+    heal = hits[-1]
+    assert (wing["target_pos"], wing["damage"], wing["hp_after"], "hp" in wing["unknown"]) == ("left", None, None, True)
+    assert (heal["source"], heal["target_pos"], heal["damage"], heal["unknown"]) == (
+        "leech_seed", None, -2, ["heal_cap", "target"])
+
+
+def test_two_foes_using_one_binding_move_leave_the_binder_unknown():
+    names = ("GALE", "KNOT", "TRAPINCH", "TRAPINCH2")
+    _, hits = run([("The opposing TRAPINCH used Sand Tomb!", field(names=names)),
+                   ("The opposing TRAPINCH2 used Sand Tomb!", field(names=names)),
+                   ("GALE is hurt by Sand Tomb!", field(names=names))], settled=field(left=17, names=names))
+    tomb = hits[-1]
+    assert (tomb["side"], tomb["attacker"], tomb["attacker_pos"], tomb["unknown"]) == ("foe", None, None, ["attacker"])

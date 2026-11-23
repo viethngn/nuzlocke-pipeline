@@ -83,6 +83,10 @@ class FieldHitTracker(HitTracker):
             return {"apos": None, "fixed": position_of(name, snap, side)}
         return {"apos": position_of(name, snap, side), "fixed": None}
 
+    @staticmethod
+    def _seat_of(rec: dict, o: dict | None) -> str | None:
+        return rec.get("target_pos")
+
     def _named(self, o: dict, s: str, snap: dict) -> None:
         for rx in TARGET_TEXT:          # the line that names who was not hurt (miss / immune / Protect)
             if (t := rx.search(s)) and o["text_pos"] is None:
@@ -134,7 +138,7 @@ class FieldHitTracker(HitTracker):
                 r["target_left"] = True        # forced out or switched: hp_after is None, not the new battler's
             if o["multi"]:
                 r["unknown"].append("multi_hit_split")
-            late = self._settle_open(r, o, m)
+            self._settle_open(r, o, m)
             if not o["residual"] and not r["missed"] and r["effectiveness"] != "immune":
                 self.memory.hit(h["move"], h["side"], m.get("personality") if m else None)
             out.append(r)
@@ -142,7 +146,7 @@ class FieldHitTracker(HitTracker):
                 self._last[tp] = r
             if o.get("sap"):
                 seat = next(iter(s)) if len(s := self._seeders.get(h["side"], ())) == 1 else None
-                out.append(self._sap_heal(r, o, late, seat, self._last.get(seat) if seat else None))
+                out.append(self._sap(r, o, tp, seat, SIDE_POS.get(h["side"], ())))
         self._closed += out
         return out
 

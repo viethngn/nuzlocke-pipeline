@@ -19,7 +19,8 @@ ITEMS = ("Poké Ball", "Potion", "Super Potion")
 # ROM move rows the tracker reads: a binding move carries MOVE_EFFECT_WRAP (14), a self move targets MOVE_TARGET_USER (16)
 MOVES = {"Sand Tomb": SimpleNamespace(target=0, secondary=[{"effect": 14, "chance": 100, "self": False}]),
          "Bulk Up": SimpleNamespace(target=16, secondary=[]), "HEALING WISH": SimpleNamespace(target=16, secondary=[]),
-         "TACKLE": SimpleNamespace(target=0, secondary=[])}
+         "TACKLE": SimpleNamespace(target=0, secondary=[]), "Rain Dance": SimpleNamespace(target=272, secondary=[]),
+         "Spikes": SimpleNamespace(target=64, secondary=[])}
 
 
 def run(pages, settled=None, effect=None):
@@ -329,3 +330,38 @@ def test_self_move_hits_no_one():
     ev, hits = run([("HOTWINGS used HEALING WISH!", snap()), ("HOTWINGS fainted!", snap(you_hp=0))],
                    effect=lambda m: "EFFECT_HEALING_WISH")
     assert ev[0]["self_kind"] == "sacrifice" and [h["source"] for h in hits] == ["self"]
+
+
+def test_both_sides_seeded_never_fold_a_sap_into_a_hit():
+    """Review probe: the first sap closed on the second sap's page (Swift logged 26, real 10). Each sap's page already
+    shows its own change: Swift 10, our sap 16 (128 max), the foe's heal 16 (100 -> 116), the foe's sap 6, our heal 6."""
+    def s(you, foe):
+        return _pooch(you, foe, you_max=128, foe_max=54)
+    _, hits = run([("Wild Sandshrew used Swift!", s(100, 30)),
+                   ("Poochyena's health is sapped by LEECH SEED!", s(74, 46)),
+                   ("Wild Sandshrew's health is sapped by LEECH SEED!", s(80, 40))], settled=s(80, 40))
+    swift, sap1, heal1, sap2, heal2 = hits
+    assert (swift["damage"], swift["hp_after"], swift["unknown"]) == (10, 90, [])
+    assert (sap1["target"], sap1["damage"], sap1["hp_before"], sap1["hp_after"], sap1["unknown"]) == (
+        "Poochyena", 16, 90, 74, [])
+    assert (heal1["target"], heal1["damage"], heal1["hp_before"], heal1["hp_after"], heal1["unknown"]) == (
+        "Sandshrew", -16, 30, 46, [])
+    assert (sap2["damage"], sap2["hp_before"], sap2["hp_after"], sap2["unknown"]) == (6, 46, 40, [])
+    assert (heal2["target"], heal2["damage"], heal2["hp_before"], heal2["hp_after"], heal2["unknown"]) == (
+        "Poochyena", -6, 74, 80, [])
+
+
+def test_two_users_of_one_binding_move_leave_the_binder_unknown():
+    """Two battlers of one side used Sand Tomb: "is hurt by Sand Tomb!" names neither."""
+    s = _pooch(54, 51, you_max=54, foe="Trapinch", foe_max=51)
+    _, hits = run([("Wild Trapinch used Sand Tomb!", s), ("Wild Vibrava used Sand Tomb!", s),
+                   ("Poochyena is hurt by Sand Tomb!", s)], settled=_pooch(48, 51, you_max=54, foe="Trapinch"))
+    assert (hits[-1]["side"], hits[-1]["move"], hits[-1]["attacker"], hits[-1]["unknown"]) == (
+        "foe", "Sand Tomb", None, ["attacker"])
+
+
+def test_field_and_hazard_moves_have_no_target():
+    """Rain Dance (the whole field, target 272) and Spikes (the opponents' field, 64) name no Pokémon as their target."""
+    _, hits = run([("Wild WURMPLE used Rain Dance!", snap()), ("It started to rain!", snap()),
+                   ("Wild WURMPLE used Spikes!", snap()), ("HOTWINGS used TACKLE!", snap())], settled=snap(foe_hp=15))
+    assert [(h["move"], h["target"]) for h in hits] == [("TACKLE", "WURMPLE")]
