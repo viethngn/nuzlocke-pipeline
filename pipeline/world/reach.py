@@ -122,7 +122,8 @@ def compute_reach(graph, events: list[dict], segments: list[dict], seeds: set[st
 
     r = Reach()
     r.usable_seg = {m: None for m in gated}
-    r.moves_without_item = sorted(m for m in gated if not hm_items.get(m) and m not in flag_maps)
+    r.moves_without_item = sorted(m for m in gated if not hm_items.get(m) and m not in flag_maps
+                                  and m != GATE_MOVE["bike"])     # no HM: a bike way is closed by design
     reached: set[str] = set()
 
     def expand(s: int, open_moves: set[str]) -> bool:
