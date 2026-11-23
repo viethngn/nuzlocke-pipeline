@@ -112,7 +112,7 @@ def test_places_have_signs_and_buildings_named_from_them():
     pl = _load("places")
     assert len(pl["signs"]) == 309 and all({"map", "at", "text"} <= set(s) for s in pl["signs"])
     named = [v for v in load(D).values() if (v.get("basis") or "").startswith("sign at")]
-    assert len(named) == 28
+    assert len(named) == 34        # 6 more since the nearest-door rule (Devon Corporation, two harbors, ...)
 
 
 def test_world_graph_has_the_four_rides():

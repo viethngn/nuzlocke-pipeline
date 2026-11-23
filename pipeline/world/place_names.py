@@ -21,7 +21,9 @@ from pipeline.names import norm_words
 BOSS_KINDS = {"gym": "Gym", "elite_four": "Elite Four room ({name})", "champion": "Champion room ({name})"}
 PLACE_KINDS = {"pokemon_center": "Pokémon Center", "mart": "Mart"}
 HUB_MIN = 3        # a town map with no map connections (Sootopolis) is the one whose warps lead into 3+ maps of its town
-SIGN_REACH = 3     # a sign names a door within this many tiles on each axis (a wider reach catches town and route signs)
+# a sign names the door nearest it (any tile of a two-wide door) within this many tiles on each axis, when no other
+# building's door is as near (a tie names none); a town or route sign is left out by its name (sign_name)
+SIGN_REACH = 6
 SIGN_WORDS = 4     # a name is a few words; a longer first line is a sentence
 SENTENCE_MARKS = set("!?,;:\"“”")
 
@@ -69,20 +71,23 @@ def derive(maps: list[dict], graph: dict | None = None, places: list[dict] | Non
         d = door_on(k)
         return d[0] if d else None
 
-    def near(a, b):
-        return max(abs(a[0] - b[0]), abs(a[1] - b[1])) <= SIGN_REACH
+    def door_tiles(k):
+        return [at for src, at in entries.get(k, ()) if src == doors[k][1]]
 
     doors = {k: d for k in town if k not in street and (d := door_on(k))}
     sections = {norm_words(t) for t in town.values() if t}
-    signed: dict[str, tuple] = {}      # map -> (distance, sign tile, name): the nearer sign of the one door it is near
+    signed: dict[str, tuple] = {}      # map -> (distance, sign tile, name): the nearest sign of the door it is nearest
     for sg in signs or []:
         at = tuple(sg["at"])
-        by = [k for k, (d, src) in doors.items() if src == sg["map"] and near(d, at)]
-        if len(by) != 1 or (nm := sign_name(sg.get("text") or "", sections)) is None:
+        by = sorted((min(max(abs(t[0] - at[0]), abs(t[1] - at[1])) for t in door_tiles(k)), k)
+                    for k, (d, src) in doors.items() if src == sg["map"])
+        by = [b for b in by if b[0] <= SIGN_REACH]
+        if not by or (len(by) > 1 and by[1][0] == by[0][0]) or (nm := sign_name(sg.get("text") or "", sections)) is None:
             continue
-        d = doors[by[0]][0]
+        k = by[0][1]
+        d = doors[k][0]
         cand = (abs(d[0] - at[0]) + abs(d[1] - at[1]), at, nm)
-        signed[by[0]] = min(signed.get(by[0], cand), cand)
+        signed[k] = min(signed.get(k, cand), cand)
 
     def name(k, what):
         return f"{town[k]}: {what}" if town[k] else what

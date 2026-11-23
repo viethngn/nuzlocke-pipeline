@@ -202,8 +202,9 @@ class DialogueMixin:
             return goal_result("interrupted", goal, "battle", 0, s)
         if s.mode == "dialogue":
             return self._advance_loop(goal, 0, [], MAX_PRESSES)
-        if s.mode != "overworld":
-            return goal_result("failed", goal, "not_in_overworld", 0, s)
+        if s.mode != "overworld":         # the walk tools' hint: what the screen is (the title screen too), nothing pressed
+            status, reason, s, hint = self._not_walkable(s)
+            return goal_result(status, goal, reason, 0, s, hint)
         steps = 0
         if direction is not None and direction not in DELTA:
             return goal_result("failed", goal, "bad_direction", 0, s)

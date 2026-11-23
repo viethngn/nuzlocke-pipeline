@@ -149,7 +149,7 @@ T_GRAPH = {"edges": [_e("1.0", "1.1", "connection"), _e("1.1", "1.0", "connectio
     {"map": "1.0", "at": [21, 6], "text": "ROUTE 121"},                      # a route sign: a section name
     {"map": "1.0", "at": [21, 6], "text": "TO ROUTE 121"},                   # a direction: a section past the start
     {"map": "1.0", "at": [21, 6], "text": "Welcome! This is the harbor"},    # reads as a sentence
-    {"map": "1.0", "at": [21, 9], "text": "BAKERY"},                         # 4 tiles away
+    {"map": "1.0", "at": [21, 12], "text": "BAKERY"},                        # 7 tiles away
     {"map": "1.1", "at": [21, 6], "text": "BAKERY"},                         # another map
 ])
 def test_a_sign_names_nothing_unless_it_reads_like_one_doors_name(sign):
@@ -157,6 +157,13 @@ def test_a_sign_names_nothing_unless_it_reads_like_one_doors_name(sign):
     assert [v["name"] for k, v in sorted(n.items()) if k.startswith("2.")] == [
         "Lilycove City: building (door at 5,5)", "Lilycove City: building (door at 7,5)",
         "Lilycove City: building (door at 20,5)"]
+
+
+def test_a_sign_names_the_building_whose_door_is_nearest_even_past_three_tiles():
+    """Live fault: Rustboro's DEVON CORPORATION sign is 5 tiles from the nearer tile of Devon's two-wide door (and 9
+    from the Gym's), past the old 3-tile reach, so the building kept 'building (door at 11,15)'."""
+    sign = [{"map": "0.3", "at": [17, 20], "text": "DEVON CORPORATION"}]
+    assert derive(MAPS, GRAPH, PLACES, BOSSES, sign)["11.0"]["name"] == "Rustboro City: Devon Corporation"
 
 
 def test_a_line_that_starts_with_a_section_name_still_names():

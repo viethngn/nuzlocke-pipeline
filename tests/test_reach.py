@@ -310,6 +310,19 @@ def test_a_gate_the_cheapest_path_does_not_need_is_not_named():
     assert a["first_segment_reach"] == 5 and a["segment_conflict"]["why"].startswith("no path without Surf;")
 
 
+def test_a_gate_one_way_needs_and_another_does_not_is_not_named():
+    """Live fault (Fiery Path): reached at segment 5 by Surf + Strength (found first) and by Rock Smash alone; the
+    conflict said 'no path without Strength, Surf', which the walk in (by Rock Smash) never needs."""
+    g = Graph(nodes=[node("1.0:0"), node("2.1:0"), node("2.2:0")],
+              edges=[edge("1.0:0", "2.1:0", "gate", "surf"), edge("2.1:0", "2.2:0", "gate", "strength"),
+                     edge("1.0:0", "2.2:0", "gate", "rock_smash")])
+    ev = [hm_event("1.0", "Surf", 101, "Hm03"), hm_event("1.0", "Strength", 104, "Hm04"),
+          hm_event("1.0", "Rock Smash", 106, "Hm06")]
+    a = area("path", ["2.2"], level_seg=0)
+    apply_reach([a], g, ev, SEGMENTS, {"1.0:0"}, {"Surf": 5, "Strength": 5, "Rock Smash": 5})
+    assert a["first_segment_reach"] == 5 and "segment_conflict" not in a    # no one move makes it late
+
+
 def test_a_gate_already_open_at_the_areas_level_segment_is_not_named():
     """The pond 1.9 is behind Cut (open from 1) then Surf (5); its levels say segment 2: only Surf explains the gap."""
     g, ev = world()

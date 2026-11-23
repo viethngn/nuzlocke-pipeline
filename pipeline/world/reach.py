@@ -31,7 +31,7 @@ class Reach:
     item_seg: dict[int, int] = field(default_factory=dict)       # item id -> first segment obtainable
     usable_seg: dict[str, int | None] = field(default_factory=dict)   # field move -> first segment usable
     moves_without_item: list[str] = field(default_factory=list)  # moves with a gate but no HM item found
-    node_need: dict[str, frozenset] = field(default_factory=dict)   # node id -> moves on the path that first reached it
+    node_need: dict[str, frozenset] = field(default_factory=dict)   # node id -> moves every way found into it needs
 
 
 def _item_sources(events: list[dict]):
@@ -140,9 +140,10 @@ def compute_reach(graph, events: list[dict], segments: list[dict], seeds: set[st
                 if not need <= open_moves:
                     continue
                 nb = r.node_need.get(a, frozenset()) | need
-                if b in reached:        # reached this segment by a path that needs more: keep the cheaper one
-                    if r.node_seg[b] != s or not nb < r.node_need[b]:
+                if b in reached:        # reached again this segment: keep only what every way found needs
+                    if r.node_seg[b] != s or nb >= r.node_need[b]:
                         continue
+                    nb = nb & r.node_need[b]
                 else:
                     reached.add(b)
                     r.node_seg[b] = s
@@ -192,7 +193,7 @@ def _method_seg(method: str, maps: list[str], r: Reach, nodes_by_map: dict[str, 
 
 def _gates(method: str, maps: list[str], r: Reach, nodes_by_map: dict[str, list[dict]],
            level: int | None = None) -> list[str]:
-    """The moves on the cheapest path to the earliest-reached node `method` uses on `maps` (plus Rock Smash for rocks),
+    """The moves every way found to the earliest-reached node `method` uses on `maps` needs (plus Rock Smash for rocks),
     leaving out those already usable at segment `level` (they do not make the way late)."""
     best = min(((r.node_seg[n["id"]], n["id"]) for k in maps for n in nodes_by_map.get(k, ())
                 if n["id"] in r.node_seg and (method != "water" or n["kind"] == "water")), default=None)

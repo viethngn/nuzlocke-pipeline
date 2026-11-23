@@ -464,7 +464,7 @@ TOPICS: dict[str, dict] = {
                          "was extracted before the current walk rules; nothing was pressed; walk_to, step and "
                          "find_encounter still work. failed/bad_target for an unknown place may carry `buildings` (the "
                          "named buildings, up to 10, of a town a word of the query names) and `buildings_not_listed` "
-                         "(how many more). A building may be named from the sign beside its door (\"<town>: <name>\");"
+                         "(how many more). A building may be named from the sign nearest its door (\"<town>: <name>\");"
                          " one with no readable sign keeps \"building (door at x,y)\". Names match with the gender "
                          "signs kept and accents folded. Rides (a boat or another story script that takes you to "
                          "another map): travel_to never rides. When the only way, or a cheaper way whose ride is surely "
