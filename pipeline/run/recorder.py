@@ -26,6 +26,8 @@ WALK_TOOLS = ("walk_to", "step", "travel_to", "find_encounter", "heal_at_center"
 DIALOGUE_TOOLS = ("interact", "advance_dialog", "choose", *WALK_TOOLS)
 BATTLE_HINT_PREFIX = "battle started:"
 MOVE_EVENTS = ("level_up", "move_learned", "evolution", "tm_taught")
+# the events that happen inside a battle: the first one after a battle_end begins the next battle (grind plays several)
+IN_BATTLE = ("hits", "ko", "faint", "faint_unknown", "partner_faint", "battle_item", "battle_end")
 NUMBER_KEYS = ("minPct", "maxPct", "expected_pct", "ko", "hit")
 # The watchdog notices a stuck player, so progress is any fact in the log that something changed (live-run note 107):
 # story and places, battles won, exp, the bag and money moved on purpose, a heal, an answer, even a death. Plus a first
@@ -731,6 +733,10 @@ class Recorder:
         if tool == "press_buttons":
             self._emit("manual_input", {"seq": args.get("seq"), "frame": out.get("frame")}, after, ids=ids)
         closed = self._close_unfinished_battle(out, before, after, ids)
+        evs = [e for e in out.get("new_events") or [] if isinstance(e, dict)]
+        ends = [i for i, e in enumerate(evs) if e.get("type") == "battle_end"]
+        # the call began out of battle and ended battles in it: each one's start is written from its own events below
+        own = bool(ends) and self._open_battle is None and getattr(before, "mode", None) != "battle"
         if before is not None and after is not None and \
                 (before.map_group, before.map_num) != (after.map_group, after.map_num):
             key = (after.map_group, after.map_num)
@@ -746,7 +752,7 @@ class Recorder:
                                               or out.get("reason") == "dialogue"):
             self._emit("dialogue", {"lines": lines}, after, ids=ids)
         # the battle just closed is over (its screen may still be fading): not a late start, unless a new one began
-        if not closed or (before.mode in ("overworld", "dialogue") and after.mode == "battle"):
+        if not own and (not closed or (before.mode in ("overworld", "dialogue") and after.mode == "battle")):
             self._ensure_battle(tool, out, before, after, ids)
         if tool == "heal_at_center" and out.get("healed"):
             hp = out.get("party_hp") or {}
@@ -787,9 +793,27 @@ class Recorder:
         if tool == "catch" and isinstance(args.get("ball"), str):
             logged.append(args["ball"].casefold())   # the ball's throw is the catch's own record
         player = {"you", str(getattr(before or after, "player_name", "") or "").strip().casefold()} - {""}
-        for ev in out.get("new_events") or []:
+        for i, ev in enumerate(evs):
             t = ev.get("type")
-            if t == "battle_item":
+            if self._open_battle is None and t in IN_BATTLE:
+                end = next((j for j in ends if j >= i), None)
+                if end is not None:
+                    self._start_from_events(tool, evs[i:end + 1], None if any(j < i for j in ends) else before,
+                                            after, ids)
+                elif getattr(after, "mode", None) == "battle":
+                    self._ensure_battle(tool, out, before, after, ids)   # the battle the call ends in: the state's
+            if t == "hits" and tool not in BATTLE_TOOLS:
+                # grind: every turn's hits, each inside its battle (a battle tool's one turn is logged above)
+                self._emit("turn", {"tool": tool, "action": {k: v for k, v in args.items() if k != "reason"},
+                                    "preview": None, "text": None, "status": None, "reason": None, "active": None,
+                                    "hits": ev.get("hits") or []}, after, ids=ids)
+            elif t == "move_skipped":
+                data = {k: v for k, v in ev.items() if k != "type"}
+                if data.get("personality") is None:     # the battle learn names no one: never guessed from the text
+                    data["personality"] = None
+                    data["unknown"] = [*dict.fromkeys([*data.get("unknown", []), "personality"])]
+                self._emit(t, data, after, ids=ids)
+            elif t == "battle_item":
                 # whose use it is comes from the user the line names: the player's ("You" or the player's name) is ours
                 ours = str(ev.get("user") or "").strip().casefold() in player
                 if ours and (item := str(ev.get("item") or "").casefold()) in logged:
@@ -833,6 +857,8 @@ class Recorder:
                 self._open_battle = None
                 self._emit("battle_end", {k: v for k, v in ev.items() if k != "type"}, after, shot=True, ids=ids)
                 self._preview = None
+        if own and self._open_battle is None and getattr(after, "mode", None) == "battle":
+            self._ensure_battle(tool, out, before, after, ids)       # the battle the call ends in (grind's shiny)
         if tool in BATTLE_TOOLS and out.get("reason") == "turn" and isinstance(out.get("state_summary"), dict):
             self._preview = out["state_summary"]
         # beside a partner the game rearranges the party itself: not a change of ours (plan's call)
@@ -907,9 +933,12 @@ class Recorder:
         late, with the outcome the log can show; the rules engine closes the encounter from it."""
         if self._open_battle is None or before is None or after is None:
             return False
-        if any(e.get("type") == "battle_end" for e in out.get("new_events") or []):
-            return False
         field = ("overworld", "dialogue")
+        ended = any(isinstance(e, dict) and e.get("type") == "battle_end" for e in out.get("new_events") or [])
+        # a call that began inside the open battle ends it with its own battle_end; one that began out of battle
+        # (grind) ended later battles only: theirs never close this one
+        if ended and before.mode not in field:
+            return False
         bd = self._battle_data or {}
         known = {m.get("personality") for m in bd.get("party") or []}
         # beside a partner (owner's ruling): all of ours fainted is no loss, the party the game restores is no catch,
@@ -925,6 +954,8 @@ class Recorder:
         # out of battle when the call began: the battle ended before it, so a mon gained during the call is no catch
         end = before if before.mode in field else after
         party = _mons(end)
+        # the text buffer is this battle's only when the call played no other battle (grind, or a new one began)
+        text = "" if before.mode in field and (ended or after.mode == "battle") else self._last_text().lower()
         # an unreadable slot (now, or at the start) may be alive or be the "new" mon: lost/caught need the whole party
         whole = party_whole(end) and not bd.get("party_unreadable")
         if not partner and whole and party and all(m.hp <= 0 for m in party):
@@ -933,12 +964,12 @@ class Recorder:
             outcome = "caught"
         elif self._ball_caught:
             outcome = "caught"   # the ball worked: a full party sends it to the PC, so no new party member shows it
-        elif any(p in self._last_text().lower() for p in LOST_PATTERNS):
+        elif any(p in text for p in LOST_PATTERNS):
             outcome = None if partner else "lost"
-        elif "got away safely" in self._last_text().lower():
+        elif "got away safely" in text:
             outcome = "ran"
         elif self._kos and (bd.get("kind") == "wild" or (bd.get("opponent") and self._kos >= len(bd["opponent"]))
-                            or any(w in self._last_text().lower() for w in ("defeated", "for winning"))):
+                            or any(w in text for w in ("defeated", "for winning"))):
             outcome = "won"      # a trainer's side needs all its Pokémon down (or the win text): one ko may precede an unseen white-out
         else:
             outcome = None
@@ -996,12 +1027,15 @@ class Recorder:
         began = (before is None or before.mode != "battle") and (
             (after is not None and after.mode == "battle") or (tool not in BATTLE_TOOLS and out.get("reason") == "battle"))
         late = force or (not began and before is not None and before.mode == "battle")
-        src = after if (after is not None and after.enemy_party) else before
+        # a battle this call ended: the state before is its own (after it may show a later one's foe)
+        mine = before is not None and before.mode == "battle" and bool(before.enemy_party) and any(
+            isinstance(e, dict) and e.get("type") == "battle_end" for e in out.get("new_events") or [])
+        src = before if mine else after if (after is not None and after.enemy_party) else before
         enemy = [{"species": m.species, "level": m.level} for m in (getattr(src, "enemy_party", None) or [])
                  if hasattr(m, "species")]
         party = [{"personality": getattr(m, "personality", None), "species": m.species, "level": m.level, "hp": m.hp, "max_hp": m.max_hp}
                  for m in (before.party if before is not None else []) if hasattr(m, "species")]
-        if after is not None and after.mode != "battle" and not force:
+        if after is not None and after.mode != "battle" and not force and not mine:
             after = self._read() or after  # the transition has settled: take the enemy party from now
             src = after if after.enemy_party else src
             enemy = [{"species": m.species, "level": m.level} for m in (getattr(src, "enemy_party", None) or [])
@@ -1021,6 +1055,27 @@ class Recorder:
         self._battle_data = data
         self._open_battle = self._emit("battle_start", data, after, shot=True, ids=ids,
                                        kind="battle_start", battle_kind=bkind)
+
+    def _start_from_events(self, tool, seg, before, after, ids) -> None:
+        """battle_start of a battle that began and ended inside this call (grind plays several): its foe from its own
+        ko and faint events, never from the state after the call (a later battle's); unknown when they name none.
+        `before`: the state the call began in when this is its first battle (its party), else None."""
+        foes = {}
+        for e in seg:
+            f = e.get("target") if e.get("type") == "ko" else e.get("attacker") \
+                if e.get("type") == "faint" and (e.get("hit") or {}).get("side") == "foe" else None
+            if isinstance(f, dict) and f.get("species_id") is not None:
+                foes.setdefault(f.get("personality", len(foes)), {
+                    "species": f["species_id"], "level": f.get("level"), "personality": f.get("personality")})
+        party = [{"personality": getattr(m, "personality", None), "species": m.species, "level": m.level, "hp": m.hp,
+                  "max_hp": m.max_hp} for m in (before.party if before is not None else []) if hasattr(m, "species")]
+        kind = "wild" if tool == "grind" else None    # grind ends wild battles only: a trainer stops it at its start
+        data = {"kind": kind, "opponent": list(foes.values()), "party": party, "foe_from": "events"}
+        if unknown := (["opponent"] if not foes else []) + (["party"] if not party else []):
+            data["unknown"] = unknown
+        self._battle_data = data
+        self._open_battle = self._emit("battle_start", data, after, shot=True, ids=ids,
+                                       kind="battle_start", battle_kind=kind)
 
     @staticmethod
     def _mons(state, keys, shed=frozenset()) -> list[dict]:
