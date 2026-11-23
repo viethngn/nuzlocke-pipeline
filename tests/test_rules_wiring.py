@@ -957,3 +957,36 @@ def test_the_rules_fold_a_catch_as_it_was_logged(tmp_path):
     eng.ledger.apply({"id": eid, "type": "catch", "data": data})
     assert "shiny" in eng.ledger.catch_unread
     _refold_equals_live(eng)
+
+
+def _p77():
+    return NS(personality=77, species=261, nickname="POOCHYENA", level=3, hp=10, max_hp=10, status=0,
+              moves=[33, 0, 0, 0], pp=[35, 0, 0, 0])
+
+
+def _catch_first_in_an_unlogged_battle(rec, cur):
+    cur["s"] = wild_state()          # the battle is on; no call logged its start
+
+    def catch():
+        cur["s"] = st(map_=(0, 16), party=[mon(1), _p77()])
+        return {"status": "done", "reason": "caught",
+                "new_events": [{"type": "battle_end", "outcome": "caught", "reason": "caught"}]}
+    rec.around("catch", {"ball": "Poke Ball"}, catch)
+
+
+def test_a_battle_whose_start_was_not_logged_is_judged_once(tmp_path):
+    rec, d, eng, cur = _drive(tmp_path)
+    _catch_first_in_an_unlogged_battle(rec, cur)
+    ev = events(d)
+    assert "illegal_catch" not in [e["data"].get("note") for e in ev if e["type"] == "rule_note"]
+    assert [e["type"] for e in ev].count("encounter") == 1
+    _refold_equals_live(eng)
+
+
+def test_a_restart_after_a_battle_judged_before_its_late_start_writes_no_second_catch(tmp_path):
+    rec, d, eng, cur = _drive(tmp_path)
+    _catch_first_in_an_unlogged_battle(rec, cur)
+    rec._visited = None          # a server restart: the recorder and the engine re-fold the log
+    eng.reload()
+    rec.around("walk_to", {}, lambda: {"status": "done", "reason": "reached"})
+    assert [e["type"] for e in events(d)].count("catch") == 1
