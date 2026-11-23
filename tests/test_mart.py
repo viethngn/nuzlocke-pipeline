@@ -568,7 +568,7 @@ def test_a_clerk_whose_only_front_tile_is_held_by_an_object_that_never_moves_ref
     ex.walk_to = lambda *a, **kw: walks.append(a) or {"status": "done", "reason": "reached", "steps": 2}
     r = ex.buy("Potion", 1)
     assert (r["status"], r["reason"], r["blocked_by"]) == ("failed", "clerk_blocked", {"local_id": 4, "at": [1, 2]})
-    assert r["hint"].startswith("object local id 4 stands on (1,2), the only tile in front of the clerk; another Mart")
+    assert r["hint"].startswith("object local id 4 stands on (1,2), the only reachable tile in front of the clerk; another Mart")
     assert frames == [0] and walks == [] and g.log == []
 
 

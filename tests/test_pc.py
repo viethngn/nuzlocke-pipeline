@@ -504,7 +504,7 @@ def test_a_reach_that_lands_on_the_storage_main_menu_closes_it_with_b():
 
 
 # -- a PC whose only front tile is taken (round 2 live fault 10: Fallarbor Center, an NPC on (10,2)) -----------
-def held_pc_exec(g, movement_type, leaves_after=None):
+def held_pc_exec(g, movement_type, leaves_after=None, walls=((9, 1), (11, 1), (10, 0))):
     """The Fallarbor Center: PC (10,1) walled on its other sides, so (10,2) is the only tile in front; the player at
     (10,4); object 4 (template ``movement_type``) on (10,2) until ``leaves_after`` frames have passed."""
     ex = real_reach_exec(g, "pcmenu")
@@ -513,7 +513,7 @@ def held_pc_exec(g, movement_type, leaves_after=None):
     w, h = 14, 6
     gw = w + 15
     grid = [0] * (gw * (h + 14))
-    for x, y in ((9, 1), (11, 1), (10, 0)):
+    for x, y in walls:
         grid[(y + 7) * gw + x + 7] = 1 << 10
     world = World(8, 4, w, h, grid, MapData(0, w, h, bytes(1024), bytes(1024)), set())
     world.map.objects = [ObjectEvent(local_id=4, graphics_id=20, x=10, y=2, elevation=0, script=0, flag_id=0,
@@ -535,7 +535,7 @@ def test_a_pc_front_tile_held_by_an_object_that_never_moves_refuses_at_once():
     r = ex.pc_deposit(2, 1)
     assert r["status"] == "failed" and r["reason"] == "pc_blocked"
     assert r["blocked_by"] == {"local_id": 4, "at": [10, 2]}
-    assert r["hint"].startswith("object local id 4 stands on (10,2), the only tile in front of this PC; another "
+    assert r["hint"].startswith("object local id 4 stands on (10,2), the only reachable tile in front of this PC; another "
                                 "Center's PC: travel_to('<town> pokemon center'), then call again")
     assert frames == [0] and ex.walks == [] and g.log == []
 
@@ -555,6 +555,36 @@ def test_a_wanderer_that_stays_on_the_pc_front_tile_is_named_after_one_wait():
     assert "still there after waiting 300 frames" in r["hint"]
     assert frames == [300] and ex.walks == [] and g.log == []
 
+
+def test_a_held_front_tile_leaves_the_free_one_used_without_a_wait(monkeypatch):
+    monkeypatch.setattr("pipeline.exec.field.HELD_WAIT", 4321)          # a wait no menu press would make
+    g = PcGame(party3())
+    ex, _ = held_pc_exec(g, 2, walls=((9, 1), (10, 0)))          # a wanderer on (10,2); (11,1) beside the PC is free
+    waits = []
+    g.advance = lambda n: waits.append(n) or 0
+    r = ex.pc_deposit(2, 1)
+    assert r["status"] == "done" and ex.walks == [(11, 1)] and 4321 not in waits
+
+
+def test_an_object_with_no_template_on_the_front_tile_is_waited_for_once():
+    g = PcGame(party3())
+    ex, frames = held_pc_exec(g, 8)
+    ex.world_cache.get().map.objects = []                             # not in the map's templates: it may move
+    r = ex.pc_deposit(2, 1)
+    assert r["reason"] == "pc_blocked" and frames == [300] and ex.walks == []
+
+
+def test_a_pc_blocked_after_a_travel_carries_the_steps_and_where_the_player_stands():
+    g = PcGame(party3())
+    ex, frames = held_pc_exec(g, 8)
+    _away_from_the_center(g, ex, lambda kw: {"status": "done", "reason": "arrived", "steps": 12})
+    ex._nav = lambda: NS(places=[{"map": "8.4", "kind": "pc", "tile": {"x": 10, "y": 1}}])
+    start = g.state()
+    r = ex.pc_deposit(2, 1)
+    end = g.state()
+    assert (r["reason"], r["steps"]) == ("pc_blocked", 12)
+    assert r["moved"] == {"from": {"map": "9.9", "at": [start.x, start.y]}, "steps": 12,
+                          "to": {"map": f"{end.map_group}.{end.map_num}", "at": [end.x, end.y]}}
 
 # -- pc_deposit ------------------------------------------------------------------------------------
 def test_deposit_happy_path_is_verified_by_the_box_and_the_party():
