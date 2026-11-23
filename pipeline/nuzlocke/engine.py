@@ -1138,6 +1138,9 @@ class RulesEngine:
             if led.key(m) in led.dead and m.hp > 0:
                 put("rule_note", {"note": "dead_pokemon_used", "personality": m.personality,
                                   "species": m.species}, state=after)
+        oe = led.open_encounter
+        if oe is not None and oe.get("battle_start") is None:   # _judge_now judged this battle before its late start
+            return
         self._judge_encounter(tool, args, d, before, after, put, res)
 
     def _judge_late(self, tool, args, before, after, put) -> None:
