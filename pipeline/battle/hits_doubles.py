@@ -5,6 +5,7 @@
 A move's targets are the battlers (other than the attacker) whose HP dropped between its "used" page and the next
 move: one record per battler (spread). The text names a side and a name; two battlers of one name on a side are told
 apart by HP (the one at 0 for a faint) or left unknown. A Pokémon whose faint was logged is not matched again.
+Leech Seed heals the position that used it: one position of a side seen using it is the seeder, else it is unknown.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ import re
 
 from pipeline.battle.conditions import FOE_PREFIXES, YOU_PREFIXES
 from pipeline.battle.field import normalize
-from pipeline.battle.hits import HitTracker, _names, by_own_move, self_kind, side_of
+from pipeline.battle.hits import HitTracker, _ask, _names, by_own_move, self_kind, side_of
 from pipeline.battle.seats import BATTLER
 
 SIDE_POS = {"you": ("left", "right"), "foe": ("foe_left", "foe_right")}
@@ -68,6 +69,7 @@ class FieldHitTracker(HitTracker):
         self._last: dict[str, dict] = {}       # pos -> the last record that targeted it
         self._own: dict[str, tuple] = {}       # pos -> its last move: (hit, self kind, its HP, personality)
         self._fainted: set[int] = set()        # personalities whose faint was logged
+        self._seeders: dict[str, set] = {}     # side -> the positions seen using Leech Seed
 
     # -- format hooks ---------------------------------------------------------------------------
     @staticmethod
@@ -86,14 +88,15 @@ class FieldHitTracker(HitTracker):
             if (t := rx.search(s)) and o["text_pos"] is None:
                 o["text_pos"] = position_of(t.group(1), snap, side_of(t.group(1), snap))
 
-    def _begin(self, snap: dict, text: str, *, apos, fixed, unknown, target=None, heal=False, d=None, **kw) -> None:
+    def _begin(self, snap: dict, text: str, *, apos, fixed, unknown, target=None, heal=False, d=None, residual=False,
+               **kw) -> None:
         hit = {"turn": self.turn, "side": kw.pop("side"), "attacker": kw.pop("attacker"), "move": kw.pop("move"),
                "target": target, "damage": None, "hp_before": None, "hp_after": None, "crit": False,
                "effectiveness": "normal", "missed": False, "multi_hit_index": None, "source": kw.pop("source"),
                "text": text, "unknown": list(unknown), "attacker_pos": apos, "target_pos": None}
         prev = self._last.get(fixed) if fixed else None
         self._open = {"hit": hit, "before": snap, "after": snap, "multi": None, "fixed": fixed,
-                      "residual": hit["source"] != "move", "text_pos": None, "said": None, "heal": heal, "d": d,
+                      "residual": residual or hit["source"] != "move", "text_pos": None, "said": None, "heal": heal, "d": d,
                       "prev": prev if prev and prev["turn"] == self.turn else None}
 
     def _close(self) -> list[dict]:
@@ -109,11 +112,14 @@ class FieldHitTracker(HitTracker):
                        and y < x]
             left = [p for p in BATTLER if p != h["attacker_pos"] and _left(b, a, p)
                     and (_hp(b, p) or 0) > 0]      # a seat refilled after a faint was not forced out
-            tps = dropped + left or [o["text_pos"]]
+            tps = [] if o.get("self_move") else dropped + left or [o["text_pos"]]
             if (ap := h["attacker_pos"]):
                 self._last.pop(ap, None)       # it moved after any earlier hit: that hit did not faint it
                 self._own[ap] = (h, self_kind(self._effect, h["move"], o["said"]), _hp(b, ap),
                                  (b.get(ap) or {}).get("personality"))
+                if not h["missed"] and h["effectiveness"] != "immune" and \
+                        _ask(self._effect, h["move"]) == "EFFECT_LEECH_SEED":
+                    self._seeders.setdefault(h["side"], set()).add(ap)
         out = []
         for tp in tps:
             r = {**h, "unknown": list(h["unknown"]), "target_pos": tp}
@@ -128,12 +134,15 @@ class FieldHitTracker(HitTracker):
                 r["target_left"] = True        # forced out or switched: hp_after is None, not the new battler's
             if o["multi"]:
                 r["unknown"].append("multi_hit_split")
-            self._settle_open(r, o, m)
+            late = self._settle_open(r, o, m)
             if not o["residual"] and not r["missed"] and r["effectiveness"] != "immune":
                 self.memory.hit(h["move"], h["side"], m.get("personality") if m else None)
             out.append(r)
             if tp:
                 self._last[tp] = r
+            if o.get("sap"):
+                seat = next(iter(s)) if len(s := self._seeders.get(h["side"], ())) == 1 else None
+                out.append(self._sap_heal(r, o, late, seat, self._last.get(seat) if seat else None))
         self._closed += out
         return out
 

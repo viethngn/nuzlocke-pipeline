@@ -1,4 +1,6 @@
 """HitTracker against scripted (text, snapshot) pages."""
+from types import SimpleNamespace
+
 from pipeline.battle.hits import HitTracker
 
 
@@ -14,8 +16,14 @@ def snap(you_hp=18, foe_hp=20, you="HOTWINGS", foe="WURMPLE"):
 ITEMS = ("Poké Ball", "Potion", "Super Potion")
 
 
-def run(pages, settled=None):
-    t = HitTracker(lambda: settled, is_item=lambda n: n in ITEMS)
+# ROM move rows the tracker reads: a binding move carries MOVE_EFFECT_WRAP (14), a self move targets MOVE_TARGET_USER (16)
+MOVES = {"Sand Tomb": SimpleNamespace(target=0, secondary=[{"effect": 14, "chance": 100, "self": False}]),
+         "Bulk Up": SimpleNamespace(target=16, secondary=[]), "HEALING WISH": SimpleNamespace(target=16, secondary=[]),
+         "TACKLE": SimpleNamespace(target=0, secondary=[])}
+
+
+def run(pages, settled=None, effect=None):
+    t = HitTracker(lambda: settled, effect, is_item=lambda n: n in ITEMS, move_row=MOVES.get)
     ev = []
     for text, s in pages:
         ev += t.feed(text, s)
@@ -262,3 +270,62 @@ def test_an_unnamed_confusion_self_hit_then_a_faint_is_that_battlers():
     assert tackle["damage"] == 2 and (conf["source"], conf["side"], conf["target"], conf["damage"]) == (
         "confusion", "you", "HOTWINGS", 3)
     assert ev[0]["hit"] is conf and "side" not in conf["unknown"] and "target" not in conf["unknown"]
+
+
+def _pooch(you_hp, foe_hp, you_max=130, foe="Sandshrew", foe_max=54):
+    return {"you": mon("Poochyena", you_hp, 1, max_hp=you_max), "foe": mon(foe, foe_hp, 2, max_hp=foe_max)}
+
+
+def test_leech_seed_heals_its_seeder_on_its_own_record():
+    """Live run-live-checks-3 e000667: the Oran Berry was logged -16 (real 10): the seeder's 6 from the sap was folded in."""
+    _, hits = run([("Poochyena used Leech Seed!", _pooch(70, 54)), ("Wild Sandshrew was seeded!", _pooch(70, 54)),
+                   ("Wild Sandshrew used Swift!", _pooch(70, 54)),
+                   ("Poochyena's Oran Berry restored health!", _pooch(65, 54)), ("Sandshrew♂", _pooch(65, 54)),
+                   ("Wild Sandshrew's health is sapped by LEECH SEED!", _pooch(81, 48))], settled=_pooch(81, 48))
+    swift, berry, sap, heal = hits[1:]
+    assert (swift["damage"], berry["source"], berry["damage"], berry["hp_after"]) == (5, "item", -10, 75)
+    assert (sap["side"], sap["target"], sap["source"], sap["damage"], sap["unknown"]) == (
+        "you", "Wild Sandshrew", "other", 6, [])
+    assert (heal["source"], heal["heal"], heal["target"], heal["damage"], heal["hp_before"], heal["hp_after"],
+            heal["unknown"]) == ("leech_seed", True, "Poochyena", -6, 75, 81, [])
+    # turn 2: the foe's Magnitude was logged 16 (81 -> 65): the hit was 22, the heal 6
+    _, hits = run([("Wild Sandshrew used Magnitude!", _pooch(81, 48)),
+                   ("Wild Sandshrew's health is sapped by LEECH SEED!", _pooch(65, 42))], settled=_pooch(65, 42))
+    mag, sap, heal = hits
+    assert (mag["damage"], mag["hp_after"], heal["damage"], heal["hp_before"]) == (22, 59, -6, 59)
+
+
+def test_leech_seed_heal_cap_unknown_at_full_hp():
+    """The seeder ends at full HP: the heal may have been capped, so its amount is only an upper bound."""
+    _, hits = run([("Wild Sandshrew used Swift!", _pooch(128, 54)),
+                   ("Wild Sandshrew's health is sapped by LEECH SEED!", _pooch(130, 48))], settled=_pooch(130, 48))
+    swift, _, heal = hits
+    assert (heal["damage"], heal["hp_before"], heal["hp_after"], heal["unknown"]) == (-6, None, 130, ["heal_cap"])
+    assert swift["damage"] is None and "hp" in swift["unknown"]      # its HP after is not known: never 128 -> 130
+
+
+def test_binding_damage_names_its_side_and_move():
+    """Live run-live-checks-3 e000492: "Poochyena is hurt by Sand Tomb!" was side unknown, attacker null."""
+    def s(you):
+        return _pooch(you, 51, you_max=54, foe="Trapinch", foe_max=51)
+    _, hits = run([("Wild Trapinch used Sand Tomb!", s(54)), ("Poochyena was trapped by SAND TOMB!", s(33)),
+                   ("Trapinch♀", s(33)), ("Poochyena is hurt by Sand Tomb!", s(33))], settled=s(27))
+    tomb = hits[1]
+    assert (tomb["side"], tomb["move"], tomb["source"], tomb["attacker"], tomb["target"], tomb["damage"],
+            tomb["unknown"]) == ("foe", "Sand Tomb", "move", "Wild Trapinch", "Poochyena", 6, [])
+    # the binding move's use was not seen (an earlier call, a restart): the attacker is unknown, the side is not
+    _, hits = run([("Poochyena is hurt by Sand Tomb!", s(33))], settled=s(27))
+    assert (hits[0]["side"], hits[0]["move"], hits[0]["attacker"], hits[0]["unknown"]) == (
+        "foe", "Sand Tomb", None, ["attacker"])
+
+
+def test_self_move_hits_no_one():
+    """Live Brawly: "Foe Makuhita used Bulk Up!" was logged as a hit with target our Poochyena."""
+    s = _pooch(130, 50, foe="Makuhita", foe_max=50)
+    _, hits = run([("Foe Makuhita used Bulk Up!", s), ("Foe Makuhita's Attack rose!", s),
+                   ("Foe Makuhita's Defense rose!", s), ("Poochyena used TACKLE!", s)], settled=s)
+    assert [h["move"] for h in hits] == ["TACKLE"]
+    # a self move that faints its user (Healing Wish) still names it as the cause
+    ev, hits = run([("HOTWINGS used HEALING WISH!", snap()), ("HOTWINGS fainted!", snap(you_hp=0))],
+                   effect=lambda m: "EFFECT_HEALING_WISH")
+    assert ev[0]["self_kind"] == "sacrifice" and [h["source"] for h in hits] == ["self"]
