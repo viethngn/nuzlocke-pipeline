@@ -1556,3 +1556,22 @@ def test_a_wild_battle_trigger_whose_arming_flag_reads_spent_does_not_stop():
     sim = Sim(make_world(cells=cells), facing="right", walls=set(cells))
     sim.s.flags = _flags()
     assert _with_triggers(sim, rec).walk_to(6, 0)["reason"] == "encounter_at_risk"
+
+
+def test_a_battle_trigger_on_another_elevation_or_beside_an_arrival_stops_nothing():
+    """Review finding 9: the trigger's elevation was ignored, and one next to an arrival tile gave a false
+    trainer_ahead (it fires only when stepped on)."""
+    cells = {(3, y): (1, 0) for y in range(1, H)} | {(3, 0): (0, 4)}
+    sim = Sim(make_world(cells=cells), facing="right", walls={(3, y) for y in range(1, H)})
+    sim.s.flags = _flags()
+    rec = _battle_trig((3, 0))
+    rec["elevation"] = 3                                     # the tile reads 4: never fires there
+    assert _with_triggers(sim, rec).walk_to(6, 0)["status"] == "done"
+    ex = _with_triggers(Sim(make_world()), _battle_trig((5, 5)))
+    s = ex._state()
+    s.flags = _flags()
+    ex._map_world = lambda key: make_world()
+    ex._leaves_to = lambda world, p: ("0.0", ex._map_world("0.0"), (4, 5)) if p == (1, 0) else None
+    assert ex._arrival_stop(s, ex._map_world("0.0"), [(1, 0)], None, False) is None      # beside (4,5), not on it
+    ex._leaves_to = lambda world, p: ("0.0", ex._map_world("0.0"), (5, 5)) if p == (1, 0) else None
+    assert ex._arrival_stop(s, ex._map_world("0.0"), [(1, 0)], None, False)[0] == "trainer_ahead"

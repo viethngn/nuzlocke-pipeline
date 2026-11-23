@@ -542,6 +542,9 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 groups = (r.get("battle") or {}).get("trainers")
                 if not groups or (s.flags and any(all(s.flag(TRAINER_FLAGS_START + t) for t in g) for g in groups)):
                     continue
+                el = world.tile(*tile)[2] if world.in_bounds(*tile) else 0
+                if r["elevation"] and el not in (0, 15) and el != r["elevation"]:
+                    continue        # one standing there has the tile's elevation: the coord event never fires for him
                 ids = sorted({t for g in groups for t in g})
                 info = [self._trainer_info(t) for t in ids]
                 names = " or ".join(dict.fromkeys(i["trainer"] for i in info))
@@ -711,7 +714,9 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 return None
             key, dst, at = to
             ring = {at, *((at[0] + dx, at[1] + dy) for dx, dy in DELTA.values())}
-            ws = [w for w in self._watchers(s, dst, _template_objs(s, dst)) if w["tiles"] & ring]
+            # a trainer sees the ring; a battle trigger fires only when stepped on: its own tile, never the ring
+            ws = [w for w in self._watchers(s, dst, _template_objs(s, dst))
+                  if w["tiles"] & ({at} if w.get("trigger") else ring)]
             if not ws:
                 return None
             # each one sees the arrival or its ring: said as the current-map stop says it (a double battle, two trainers)
