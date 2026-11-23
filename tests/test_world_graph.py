@@ -596,3 +596,21 @@ def test_a_ride_from_a_variable_conditional_map_script_is_var_gated():
     town = make_map("0.11", ["...", "..."])
     e, = edges_of(build_graph_from_sources([route, town], script_warps=[sw]), kind="script_warp")
     assert e["var_gated"] is True
+
+
+def test_two_gated_rides_on_one_edge_keep_a_gate_in_either_order_and_an_ungated_one_opens_it():
+    """Re-review finding 3: a ride of a hidden object and a ride behind a game variable share an edge."""
+    town = make_map("0.11", [".....", "....."], objects=[obj(4, 1, flag=0x2E3, movement=8, local_id=1)])
+    route = make_map("0.19", ["...", "..."])
+    hidden = {"map": "0.11", "at": [4, 1], "dest": [0, 19], "warp_id": None, "xy": None, "cmd": "showobjectat",
+              "ride": True, "object": 1}
+    var = {**hidden, "at": None, "var_gated": True}
+    var.pop("object")
+    plain = {**var}
+    plain.pop("var_gated")
+    for sw in ([hidden, var], [var, hidden]):
+        e, = edges_of(build_graph_from_sources([town, route], script_warps=sw), kind="script_warp")
+        assert (e.get("hide_flag"), e.get("var_gated")) == (0x2E3, True), sw
+    for sw in ([hidden, plain], [plain, hidden], [var, plain, hidden]):
+        e, = edges_of(build_graph_from_sources([town, route], script_warps=sw), kind="script_warp")
+        assert "hide_flag" not in e and "var_gated" not in e, sw

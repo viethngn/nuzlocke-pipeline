@@ -373,3 +373,21 @@ def test_a_ride_behind_a_game_variable_lowers_no_segment_and_is_named():
     apply_reach([a], g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5}, flag_setters=setters)
     assert (a["first_segment_reach"], a["segment_basis"]) == (5, "reach")
     assert "game variable" in a["segment_conflict"]["why"] and "segment 0" in a["segment_conflict"]["why"]
+
+
+def test_a_clearer_that_is_itself_a_hidden_object_is_a_condition():
+    """Re-review finding 4: the only clearer is an object hidden by its own flag: the ride lowers nothing."""
+    g, ev, setters = _hidden_boat({"items": [], "flags": [], "var": None})
+    setters["hide_flag_of"] = {"701": [{"map": "1.4", "local_id": 3, "at": [1, 1]}]}
+    a = area("isle", ["1.8"], level_seg=0)
+    apply_reach([a], g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5}, flag_setters=setters)
+    assert (a["first_segment_reach"], a["segment_basis"]) == (5, "reach")
+    assert "segment 0" in a["segment_conflict"]["why"]
+
+
+def test_a_ride_with_both_gates_is_unknown_in_the_story_pass_and_open_in_the_unknown_pass():
+    g, ev, setters = _hidden_boat({"items": [], "flags": [], "var": None})
+    g.edges[-2]["var_gated"] = True
+    a = area("isle", ["1.8"], level_seg=0)
+    apply_reach([a], g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5}, flag_setters=setters)
+    assert a["first_segment_reach"] == 5 and "segment 0" in a["segment_conflict"]["why"]
