@@ -312,3 +312,64 @@ def test_a_tm_learn_that_failed_leaves_no_tm_for_a_later_forget_screen():
     ex._menus_cache = Drv(ex, ["1, 2 and... poof!", "forgot x.", "learned y!"])
     r = ex.field_learn_move(0)
     assert r["new_events"][0]["type"] == "move_learned" and "item_event" not in r and "qty" not in r, r
+
+
+TABLES = NS(species=lambda i: NS(name={256: "Combusken", 257: "Blaziken"}[i]),
+            move_id=lambda n: {"rock tomb": 317}.get(n.lower()), move=lambda i: NS(name={317: "Rock Tomb"}[i]))
+ROCK_TOMB_Q = Q.replace("with y?", "with rock tomb?")
+
+
+def test_a_cancelled_tm_learn_logs_move_skipped_with_the_tm(monkeypatch):
+    """live round 2 fault 12: TM39 on a member with four moves, learn_move(None): one move_skipped naming the move and the
+    TM (the learner is the party slot the item was used on, gPartyMenuCursor), still no tm_taught or item use."""
+    ex = Ex([])
+    ex.profile.symbols["gPartyMenuCursor"] = NS(addr=0)
+    ex._items_cache[600] = {"id": 600, "name": "TM39", "pocket": "TM/HM"}
+    ex._read_bag = lambda: {"TM/HM": [{"id": 600, "qty": 1}]}
+    ex._tm_pending = {"item": "TM39", "item_id": 600, "qty_before": 1, "move": "Rock Tomb"}
+    monkeypatch.setitem(globals(), "Q", ROCK_TOMB_Q)          # PagedDrv checks every A against Q
+    ex._menus_cache = PagedDrv(ex, msg=ROCK_TOMB_Q)
+    r = ex.field_learn_move(None)
+    assert r["status"] == "done" and r["reason"] == "skipped" and r["qty"] == {"before": 1, "after": 1}, r
+    assert r["new_events"] == [{"type": "move_skipped", "move": "Rock Tomb", "slot": 1, "personality": 11,
+                                "item": "TM39"}], r
+    assert "item_event" not in r and ex._tm_pending is None
+
+
+def test_a_cancelled_plain_learn_names_the_move_from_the_question(monkeypatch):
+    ex = Ex([])
+    ex.battle = NS(tables=TABLES)
+    ex.profile.symbols["gPartyMenuCursor"] = NS(addr=0)
+    monkeypatch.setitem(globals(), "Q", ROCK_TOMB_Q)
+    ex._menus_cache = d = PagedDrv(ex, msg=ROCK_TOMB_Q)
+    orig = d.tap
+
+    def tap(k, n):
+        orig(k, n)
+        if d.st == "stop":
+            d.msg = "stop trying to teach rock tomb?"
+    d.tap = tap
+    r = ex.field_learn_move(None)
+    assert r["new_events"] == [{"type": "move_skipped", "move": "Rock Tomb", "slot": 1, "personality": 11}], r
+
+
+def test_field_evolutions_name_their_species():
+    """D-189 for the field: `from` / `to` are names, `to_species` the id (both the learn's and use_item's events)."""
+    ex = Ex(["1, 2 and... poof!", "forgot x.", "learned y!"])
+    ex.battle = NS(tables=TABLES)
+    ex.party[1].species = 256
+    d, orig = ex._menus_cache, ex._menus_cache.tap
+
+    def tap(k, n):
+        orig(k, n)
+        if not d.texts:
+            ex.party[1].species = 257
+    d.tap = tap
+    r = ex.field_learn_move(0)
+    evo = [e for e in r["new_events"] if e["type"] == "evolution"]
+    assert evo and evo[0] | {"slot": 0} == {"type": "evolution", "from": "Combusken", "to": "Blaziken", "to_species": 257,
+                                            "slot": 0, "personality": 22}, r
+    mon = NS(personality=5, species=256, level=36, moves=[1, 0, 0, 0], hp=10, status=0, pp=[1, 0, 0, 0])
+    ev = ex._use_events(mon, NS(**{**vars(mon), "species": 257}), 1, False, "Fire Stone")["new"]
+    assert ev == [{"type": "evolution", "from": "Combusken", "to": "Blaziken", "to_species": 257, "slot": 1,
+                   "personality": 5}]

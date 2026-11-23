@@ -547,7 +547,8 @@ class ItemsMixin:
 
         def evolutions() -> list:
             party = self._state().party
-            return [{"type": "evolution", "from": sp, "to": m.species, "slot": i + 1, "personality": p}
+            return [{"type": "evolution", "from": self._species_name(sp), "to": self._species_name(m.species),
+                     "to_species": m.species, "slot": i + 1, "personality": p}
                     for i, (p, sp) in enumerate(species0)
                     if (m := self._at(party, i, p)) is not None and getattr(m, "species", None) != sp]
 
@@ -617,6 +618,7 @@ class ItemsMixin:
                     return res("interrupted", "menu_desync", "turned the question's pages with A but its YES/NO did not "
                                f"open (screen shows {d.message()!r}); nothing more pressed")
             if forget is None:
+                who = self._learner(d)
                 # No, or B on the forget screen (twice at most: the first may only close "HM moves can't be
                 # forgotten"): both lead to "Stop trying to teach X?"
                 for _ in range(2 if on_forget else 1):
@@ -625,8 +627,12 @@ class ItemsMixin:
                         break
                 if not d.wait(d.yes_no, 12) or d.sel_cursor() != 0 or "stop trying to teach" not in d.message():
                     raise MenuError("menu_desync", "'Stop trying to teach' is not open with the cursor on YES")
+                asked = d.message().split("stop trying to teach ", 1)[-1].rstrip("?")
+                skip = {"type": "move_skipped", "move": tm["move"] if tm else self._move_named(asked),
+                        "slot": who and who[0] + 1, "personality": who and getattr(who[1], "personality", None),
+                        **({"item": tm["item"]} if tm else {})}
                 d.tap("A", 90)
-                return finish("skipped", "did not learn the move", lambda: {"learned": False, "new_events": []})
+                return finish("skipped", "did not learn the move", lambda: {"learned": False, "new_events": [skip]})
             if not on_forget:
                 if d.sel_cursor() != 0:
                     raise MenuError("menu_desync", "the YES/NO cursor is not on YES")
@@ -715,12 +721,10 @@ class ItemsMixin:
     def _hm_forget_check(self, d: MenuDriver, forget: int | None) -> str | None:
         """Why move slot ``forget`` can't be forgotten (an HM move: the game refuses it), or None. The learner is the
         party slot the item was used on (gPartyMenu.slotId, the party cursor byte); unreadable -> None (not checked)."""
-        sym = self.profile.symbols.get("gPartyMenuCursor")
-        if forget is None or sym is None:
+        who = self._learner(d) if forget is not None else None
+        if who is None:
             return None
-        party = self._state().party
-        idx = d.c.read(sym.addr, 1)[0]
-        mon = party[idx] if idx < len(party) else None
+        idx, mon = who
         moves = getattr(mon, "moves", None) or []
         if forget >= len(moves):
             return None
@@ -732,6 +736,30 @@ class ItemsMixin:
                 "can't be forgotten; nothing pressed. Call learn_move again with another slot, or learn_move(None) to "
                 "keep the old moves.")
 
+    def _learner(self, d: MenuDriver) -> tuple[int, object] | None:
+        """(party index, Pokémon) the item was used on (gPartyMenu.slotId, the party cursor byte); None when unreadable."""
+        sym = self.profile.symbols.get("gPartyMenuCursor")
+        if sym is None:
+            return None
+        party = self._state().party
+        idx = d.c.read(sym.addr, 1)[0]
+        return (idx, party[idx]) if idx < len(party) else None
+
+    def _species_name(self, sid):
+        """A species' name for the log (D-189); its id when the tables cannot be read."""
+        try:
+            return self.battle.tables.species(sid).name
+        except Exception:  # noqa: BLE001
+            return sid
+
+    def _move_named(self, text: str) -> str:
+        """The move's own name for the game's (lowercased) text of it; the text when the tables do not know it."""
+        try:
+            t = self.battle.tables
+            return t.move(t.move_id(text)).name
+        except Exception:  # noqa: BLE001
+            return text
+
     def _changed(self, before, now) -> bool:
         if now is None:
             return False
@@ -742,7 +770,8 @@ class ItemsMixin:
         p = before.personality
         new: list[dict] = []
         if now.species != before.species:
-            new.append({"type": "evolution", "from": before.species, "to": now.species, "slot": slot, "personality": p})
+            new.append({"type": "evolution", "from": self._species_name(before.species), "to": self._species_name(now.species),
+                        "to_species": now.species, "slot": slot, "personality": p})
         if now.level > before.level:
             new.append({"type": "level_up", "level": now.level, "slot": slot, "personality": p, "species": now.species})
         learned = [m for m in now.moves if m and m not in before.moves]

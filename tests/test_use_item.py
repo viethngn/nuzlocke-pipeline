@@ -536,13 +536,13 @@ def test_evolution_is_advanced_and_logged_never_cancelled():
     g = UseGame(bag={0: [211]})
     r = make_exec(g).use_item("Fire Stone", 1)
     assert r["status"] == "done" and g.party[0]["species"] == 256 and not getattr(g, "cancelled", False)
-    assert any(e["type"] == "evolution" and e["from"] == 255 and e["to"] == 256 for e in r["new_events"])
+    assert any(e["type"] == "evolution" and e["from"] == "Sp255" and e["to"] == "Sp256" and e["to_species"] == 256 for e in r["new_events"])
     assert keys(g, "evo") == ["A"]                                  # A only at the result text
     # a stone's scene cannot be stopped (pokemon.c passes canStopEvo FALSE): B does nothing, the evolution is reported
     g2 = UseGame(bag={0: [211]})
     r2 = make_exec(g2).use_item("Fire Stone", 1, allow_evolution=False)
     assert r2["status"] == "done" and g2.party[0]["species"] == 256 and not getattr(g2, "cancelled", False)
-    assert any(e["type"] == "evolution" and e["to"] == 256 for e in r2["new_events"])
+    assert any(e["type"] == "evolution" and e["to_species"] == 256 for e in r2["new_events"])
     assert any("could not be stopped" in n for n in r2["notes"]) and not any("cancelled" in n for n in r2["notes"])
     assert set(keys(g2, "evo")) == {"B", "A"} and keys(g2, "evo")[-1] == "A" and g2.bad == []
 
@@ -589,7 +589,7 @@ def test_evolution_that_learns_a_move_with_four_known_hands_over_without_pressin
     assert r["status"] == "interrupted" and r["reason"] == "evolution_learn_move", r
     assert "delete a move" in r["prompt"]["text"].lower() and "learn_move" in r["hint"] and "ask_user" not in r["hint"]
     assert r["packet"] == {"packet": "L"} and r["move"] == "Ember" and seen == [(0x1000, 52)]
-    assert any(e["type"] == "evolution" and e["to"] == 256 for e in r["new_events"])
+    assert any(e["type"] == "evolution" and e["to_species"] == 256 for e in r["new_events"])
     assert ex._battle._evo["field"] and ex._battle._evo["personality"] == 0x1000
 
 
@@ -675,7 +675,8 @@ def test_rare_candy_learn_then_evolution_is_played_and_logged(monkeypatch):
         assert r["status"] == "done" and r["reason"] == reason, r
         assert g.party[0]["species"] == 256 and g.screen == "over" and g.bad == [] and keys(g, "evo") == ["A"]
         assert [e for e in r["new_events"] if e["type"] == "evolution"] == [
-            {"type": "evolution", "from": 255, "to": 256, "slot": 1, "personality": 0x1000}], r
+            {"type": "evolution", "from": "Sp255", "to": "Sp256", "to_species": 256, "slot": 1,
+             "personality": 0x1000}], r
         assert g.party[0]["moves"] == ([7, 45, 10, 22] if forget == 0 else [33, 45, 10, 22])
         assert r["learned"] is (forget == 0)
         assert [e for e in r["new_events"] if e["type"] == "move_learned"] == ([
@@ -715,7 +716,7 @@ def test_rare_candy_learn_then_evolution_that_learns_hands_its_question_to_learn
     r = mcp.learn_move(0, "Fire Punch over Tackle")
     assert r["status"] == "interrupted" and r["reason"] == "evolution_learn_move", r
     assert r["packet"] == {"packet": "L"} and r["move"] == "Ember" and seen == [(0x1000, 52)] and "learn_move" in r["hint"]
-    assert any(e["type"] == "evolution" and e["to"] == 256 for e in r["new_events"]) and g.bad == []
+    assert any(e["type"] == "evolution" and e["to_species"] == 256 for e in r["new_events"]) and g.bad == []
     r2 = mcp.learn_move(3, "Ember over Vine Whip")
     assert r2["status"] == "done" and r2["reason"] == "replaced", r2
     assert g.party[0]["moves"] == [7, 45, 10, 52] and g.screen == "over" and g.bad == []
