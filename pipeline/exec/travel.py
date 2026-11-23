@@ -531,9 +531,14 @@ class TravelMixin:
 
     # -- locating
     def _locate(self, state, world) -> str | None:
+        """The stored node of the player's tile; off every ROM region, the nearest labelled tile's node only when the
+        live grid joins the player to it (a live region that joins two nodes, or a sealed pocket, is not placed)."""
         label, node_id = self._regions(f"{state.map_group}.{state.map_num}")
         i = _region_at(label, (state.x, state.y))
-        return None if i is None else node_id(i)
+        if i is None or (state.x, state.y) in label:
+            return None if i is None else node_id(i)
+        live = self._live_nodes(state, world)
+        return node_id(i) if live is None or live == {node_id(i)} else None
 
     def _live_nodes(self, s, world) -> set[str] | None:
         """The stored graph's nodes of this map that share tiles with the player's region on the LIVE grid (a script may
@@ -551,21 +556,30 @@ class TravelMixin:
         label, node_id = self._regions(key)
         return {node_id(label[t]) for t, i in live.items() if i == mine and t in label} if mine is not None else set()
 
-    def _live_exit(self, nav, s, world, goal_nodes, gates) -> tuple[dict | None, list]:
-        """(the warp edge of this map nearest the player whose far side has an open plan to the goal and whose tile the
-        live grid reaches, the warp tiles tried first and not reached (at most 4)). Presses nothing."""
+    def _live_exit(self, nav, s, world, goal_nodes, gates, gates_known=False) -> tuple[dict | None, list, dict | None]:
+        """(the warp edge of this map the live grid reaches whose far side has an open plan to the goal, the cheapest
+        by steps there plus that plan's cost; the open warps' tiles the live grid does not reach (at most 4, nearest
+        first); the far side's failed plan of the nearest reached warp whose way a gate closes, else None, and None
+        without a look when `gates_known` (the caller's own plan already names its closed gates)). Presses nothing."""
         key = f"{s.map_group}.{s.map_num}"
         ways: dict = {}
         for n in nav.by_map.get(key, ()):
             for e in nav.out.get(n, ()):
-                if e["kind"] == "warp" and tuple(e["at"]) not in ways and not nav.plan(e["to"], goal_nodes, gates).get("no_path"):
-                    ways[tuple(e["at"])] = e
-        tried = []
-        for at, e in sorted(ways.items(), key=lambda w: abs(w[0][0] - s.x) + abs(w[0][1] - s.y)):
-            if plan_path(world, (s.x, s.y), s.elevation, at, s.objects, swim=nav.nodes[e["from"]]["kind"] == "water") is not None:
-                return e, tried[:4]
-            tried.append(list(at))
-        return None, tried[:4]
+                if e["kind"] == "warp" and tuple(e["at"]) not in ways:
+                    ways[tuple(e["at"])] = (e, nav.plan(e["to"], goal_nodes, gates))
+        best, tried, shut = None, [], None
+        for at, (e, plan) in sorted(ways.items(), key=lambda w: abs(w[0][0] - s.x) + abs(w[0][1] - s.y)):
+            if plan.get("no_path") and (gates_known or shut is not None or not plan["closed"]):
+                continue
+            path = plan_path(world, (s.x, s.y), s.elevation, at, s.objects, swim=nav.nodes[e["from"]]["kind"] == "water")
+            if path is None:
+                if not plan.get("no_path"):
+                    tried.append(list(at))
+            elif plan.get("no_path"):
+                shut = plan
+            elif best is None or len(path) + plan["cost"] < best[0]:
+                best = (len(path) + plan["cost"], e)
+        return (best[1] if best else None), tried[:4], shut
 
     # -- the tool
     def travel_to(self, target, avoid_grass: bool = True, max_legs: int = 50, fight_trainers: bool = False,
@@ -666,15 +680,21 @@ class TravelMixin:
             plan = nav.plan(here, goal_nodes, gates) if here is not None else None
             if plan is None or plan.get("no_path"):
                 # the room in memory may differ from the ROM layout the graph was built from: leave it by the live grid
-                edge, tried = self._live_exit(nav, s, world, goal_nodes, gates)
+                edge, tried, shut = self._live_exit(nav, s, world, goal_nodes, gates,
+                                                    gates_known=bool((plan or {}).get("closed")))
                 if edge is None:
                     live = self._live_nodes(s, world) if live is None else live
                     key = f"{s.map_group}.{s.map_num}"
-                    more = {"tried_warps": tried, **({"live_nodes": sorted(live)} if live is not None else {})}
+                    more = {"tried_warps": tried, **({"live_nodes": sorted(live)} if live is not None else
+                                                     {"live_unread": True})}
                     seen_live = (f"; on the live grid the player's region shares tiles with {len(live)} regions of the "
-                                 f"stored graph ({', '.join(sorted(live)) or 'none'})" if live is not None else "")
+                                 f"stored graph ({', '.join(sorted(live)) or 'none'})" if live is not None else
+                                 "; the room in memory could not be read")
                     no_warp = (f". No warp of map {key} that leads on to the target is reachable on the live grid"
                                + (f" (tried {', '.join(str(tuple(t)) for t in tried)})" if tried else ""))
+                    if shut is not None:     # a warp the live grid reaches leads on, but a gate closes the way past it
+                        no_warp = f". Past a warp the live grid reaches, the way to the target is {shut['reason']}"
+                        more["closed"] = shut["closed"]
                     if plan is None:
                         return res("failed", "not_on_graph", hint="the player's tile belongs to no walkable region of "
                                    "the stored graph" + seen_live + no_warp, **more)
@@ -686,8 +706,8 @@ class TravelMixin:
                                         "get_state(detail=True) for its exits and walk_to one"
                                         + (f", e.g. its warp tiles {tiles}" if tiles else "")
                                         + (f". Also {plan['reason']}" if plan["closed"] else ""), **more)
-                    return res("failed", "no_path", hint=plan["reason"] + seen_live + no_warp, closed=plan["closed"],
-                               **more)
+                    why = plan["reason"] if shut is None else "the player's region has no open way in the stored graph"
+                    return res("failed", "no_path", hint=why + seen_live + no_warp, **({"closed": plan["closed"]} | more))
             else:
                 edge = plan["edges"][0]
                 for e in plan["edges"][1:]:        # one tile per current node: ride the whole run in one walk
@@ -748,7 +768,8 @@ class TravelMixin:
     def _routes(self, keys, s, limit: int = ROUTE_CANDIDATES) -> list[dict]:
         """[{map, steps, trainers_on_path, two_trainers?}] for the `limit` maps of `keys` with the cheapest world-graph plans: each
         leg walked tile by tile as walk_to would (around unbeaten trainers' sight; maps ahead from the ROM, their
-        trainers and obstacles from the object templates, _template_objs). [] when the player is not on the graph."""
+        trainers and obstacles from the object templates, _template_objs). Off every ROM region, the plans start from
+        each stored node the live grid joins the player's region to; [] when the room places on no node."""
         from pipeline.exec.executor import _path_positions
 
         nav = self._nav()
@@ -756,11 +777,14 @@ class TravelMixin:
             return []
         world = self.world_cache.get(self.client, self.profile, self.rom, s)
         here = self._locate(s, world)
-        if here is None:
+        starts = [here] if here is not None else sorted(self._live_nodes(s, world) or ())
+        if not starts:
             return []
         gates = self._gate_view(s)
-        plans = sorted((p["cost"], k, p["edges"]) for k in keys
-                       for p in [nav.plan(here, set(nav.by_map.get(k, ())), gates)] if not p.get("no_path"))
+        # the walk to each plan's first edge is counted in steps on the live grid, so any node of the live region can start it
+        plans = sorted(min(((p["cost"], k, p["edges"]) for p in ps), key=lambda t: t[0]) for k in keys
+                       if (ps := [p for h in starts for p in [nav.plan(h, set(nav.by_map.get(k, ())), gates)]
+                                  if not p.get("no_path")]))
         out = []
         for _, k, edges in plans[:limit]:
             key, w, pos, elev, objs = f"{s.map_group}.{s.map_num}", world, (s.x, s.y), s.elevation, s.objects

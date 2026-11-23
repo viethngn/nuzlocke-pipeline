@@ -889,3 +889,45 @@ def test_a_leg_stopped_by_a_next_map_trainer_carries_the_arrival_and_resumes_wit
                                      "arrival": {"map": "0.1", "at": [1, 1]}}
     r = sim.travel_to([0, 1])
     assert r["arrival"] == {"map": "0.1", "at": [1, 1]} and "fight_trainers=True" in r["resume"]
+
+
+def test_a_live_grid_failure_names_the_gate_that_closes_the_way_past_the_exit():
+    """Review of 161e8ff: the exit the live grid reaches leads on, but past it a Cut tree the player can't cut."""
+    sim = _gym_sim((2, 0), SPLIT)
+    sim.hm, sim.s.badges = {"Cut": False}, []
+    r = sim.travel_to([0, 0, 6, 5])
+    assert (r["status"], r["reason"]) == ("failed", "no_path") and sim.walks == []
+    assert r["closed"][0]["gate"] == "cut" and "cut at 0.0" in r["hint"] and "every gate open" not in r["hint"]
+
+
+def test_routes_from_a_tile_off_the_rom_regions_start_from_the_live_region():
+    sim = _gym_sim((2, 0), {(0, 4): 1, (4, 4): 1})      # (2, 0) is 4 tiles from any ROM region
+    sim._watchers = lambda s, w, objects=None: []
+    assert [r["map"] for r in sim._routes(["0.0"], sim.s)] == ["0.0"]
+
+
+def test_the_nearest_region_fallback_needs_the_live_grid_to_join_the_player_to_it_alone():
+    sim = _gym_sim((1, 1), {(0, 0): 0, (4, 4): 1})      # (0, 0) is next to the player; the open room joins both
+    assert sim._locate(sim.s, sim.world) is None
+    sealed = _gym_sim((1, 1), {(0, 0): 0}, walls=[(1, 0), (0, 1), (2, 1), (1, 2)])
+    assert sealed._locate(sealed.s, sealed.world) is None
+    alone = _gym_sim((1, 1), {(0, 0): 0}, walls=[(2, 0), (2, 1), (0, 2), (1, 2), (2, 2)])
+    assert alone._locate(alone.s, alone.world) == "0.6:0"
+
+
+def test_the_live_grid_escape_takes_the_shortest_walk_not_the_nearest_warp_in_a_line():
+    sim = _gym_sim((0, 0), {(0, 0): 0, (0, 1): 0, (4, 4): 1}, walls=[(1, y) for y in range(4)])
+    sim._travel_nav = Nav(Graph(nodes=GYM.nodes, edges=GRAPH.edges + [edge("0.6:1", "0.0:0", "warp", at=(2, 0)),
+                                                                      edge("0.6:1", "0.0:0", "warp", at=(0, 4))]),
+                          map_names=NAMES, areas=AREAS)
+    sim.world.map.warps = sim.world.map.warps[:0]
+    sim.on_walk = lambda sim, x, y: warp_to(sim, "0.0", (3, 3)) if sim.s.map_num == 6 else None
+    r = sim.travel_to([0, 0])
+    assert r["status"] == "done" and sim.walks == [(0, 4, False)]
+
+
+def test_a_room_in_memory_that_cannot_be_read_says_so():
+    sim = _gym_sim((2, 0), SPLIT, walls=[(x, 2) for x in range(5)])
+    sim._live_nodes = lambda s, w: None
+    r = sim.travel_to([0, 0])
+    assert r["reason"] == "no_path" and r["live_unread"] is True and "could not be read" in r["hint"]
