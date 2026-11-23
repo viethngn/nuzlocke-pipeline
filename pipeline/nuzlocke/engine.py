@@ -149,7 +149,7 @@ class RulesEngine:
         if getattr(state, "battle_format", None) == "partner":
             self._partner_keys |= {led.key(party[i]) for i in PARTNER_SLOTS if i < len(party)
                                    and hasattr(party[i], "personality") and led.key(party[i]) not in led.party_mons}
-        return [m for m in _mons(state) if led.key(m) not in self._partner_keys]
+        return [m for m in _mons(state) if led.key(m) not in self._partner_keys and led.key(m) not in led.temporary]
 
     def _name(self, m) -> str:
         sp = self.species.get(getattr(m, "species", None), {})
@@ -598,6 +598,7 @@ class RulesEngine:
         if ((began or (not in_battle(after) and led.open_encounter is None))
                 and getattr(after, "mode", None) != "unknown"
                 and tool not in PC_TOOLS):          # a Pokémon taken out of a box is not a gift
+            self._on_loan(before, after, events, put)       # first: a lent party is never a gift
             # a battle that ended in this call: a Pokémon named in it is its catch, never a gift
             self._on_gifts(after, put, only=self.shed if shed_only else None, events=() if had_battle_end else events)
         if not in_battle(after):
@@ -1274,6 +1275,28 @@ class RulesEngine:
                   "personality": d["personality"], "nickname": d.get("name"), "level": d.get("level"),
                   **({} if d.get("level") is not None else {"unknown": ["level"]}), "where": "box"})
             owned.add(led.key(d))
+
+    def _on_loan(self, before, after, events, put) -> None:
+        """Owned party members gone from a whole party with no PC tool (the caller rules it out), no faint and no death,
+        and Pokémon the run does not own in their place: a script lent a party (a tutorial with another character's
+        Pokémon). The newcomers are a temporary party (`rule_note temporary_party`), never gifts and never ours, now or
+        after the owned members come back. Cost (owner's ruling): a script that takes a Pokémon for good and gives
+        another is logged as a loan too, so the note says why."""
+        led = self.ledger
+        if not (party_whole(before) and party_whole(after)) or any(e.get("type") == "faint" for e in events or []):
+            return
+        owned = {k for k, v in led.party_mons.items() if "via" in v}
+        now = {led.key(m) for m in _mons(after)}
+        gone = [m for m in self._ours(before) if led.key(m) in owned and led.key(m) not in now]
+        new = [m for m in self._ours(after) if led.key(m) not in owned]
+        if not gone or not new or any(m.hp <= 0 or led.key(m) in led.dead for m in gone):
+            return
+        put("rule_note", {"note": "temporary_party",
+                          "added": [{"personality": m.personality, "species": m.species, "level": m.level} for m in new],
+                          "removed": [{"personality": m.personality, "species": m.species} for m in gone],
+                          "why": "judged a loan: owned party members left the party with no PC tool, no faint and no "
+                                 "death, and Pokémon the run does not own took their place; they are never gifts, "
+                                 "never ours and spend no area"}, state=after)
 
     def _nickname_note(self, after, m, put) -> None:
         """A `nickname_missing` rule_note for a gift or a hatchling that carries only its species name; the ledger keeps
