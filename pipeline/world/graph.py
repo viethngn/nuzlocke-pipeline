@@ -18,7 +18,8 @@ Edges   {from, to, kind: warp|connection|gate|script_warp, gate: null|surf|cut|r
 `script_warp` edges (a `warp`-family script command; gate "story") are one way: the script's
 source region to the destination warp's region; `checks` {items, flags} = the script's checkitem / checkflag ids. `gate: null` on a `gate` edge is the free step from water onto land.
 A ride (a script that hides the player on its map and shows him on another: a boat over connected water, no warp) is a
-`script_warp` "story" edge too, to the destination map's biggest land region (`script_warps` entries with `ride: True`).
+`script_warp` "story" edge too, to the destination map's biggest land region (`script_warps` entries with `ride: True`;
+the edge carries `ride: true`).
 A ride from an object's script whose template has a hide flag carries `hide_flag`: the way exists only while that
 object is shown (the flag clear). A ride whose script runs only while a game variable holds a value, or compares one,
 carries `var_gated: true` (its condition is not read).
@@ -646,6 +647,8 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
             notes["prompt doors"] += 1
             continue
         e, new = edges.add(r.node_id(li), dr.node_id(di), "script_warp", "story", at or (0, 0), s.key)
+        if sw.get("ride"):
+            e["ride"] = True            # travel_to walks to a ride's start and names it (it never rides)
         if new and sw.get("checks"):
             e["checks"] = sw["checks"]
         elif not new and not sw.get("checks"):

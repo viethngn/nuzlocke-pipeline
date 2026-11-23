@@ -451,7 +451,15 @@ TOPICS: dict[str, dict] = {
                          "named buildings, up to 10, of a town a word of the query names) and `buildings_not_listed` "
                          "(how many more). A building may be named from the sign beside its door (\"<town>: <name>\");"
                          " one with no readable sign keeps \"building (door at x,y)\". Names match with the gender "
-                         "signs kept and accents folded.",
+                         "signs kept and accents folded. Rides (a boat or another story script that takes you to "
+                         "another map): travel_to never rides. When the only way, or a cheaper way whose ride is surely "
+                         "offered, goes over one, it walks next to the ride's start and stops with interrupted/ride, "
+                         "nothing pressed there: `ride` {map, at, to, to_name, stand, face, condition?}. Face `face` and"
+                         " interact, then advance_dialog / answer_prompt as the game asks; once you land, call "
+                         "travel_to again. `condition` says why the ride may not be offered yet (the one who offers it"
+                         " is hidden by a story flag not known clear, or its script runs only behind a game variable "
+                         "that can not be read). failed/ride: a ride a map script starts (no tile to walk to); the hint"
+                         " says so. Any other story script still closes the way (no_path).",
             "find_encounter": "Ends done/battle when one begins; interrupted on a stop while pacing (dialogue, a map "
                               "change, step_budget after max_steps; rods: max_casts). failed with nothing pressed: "
                               "bad_method, not_in_overworld (the hint says what the screen is and the call that fits it; a battle open"
