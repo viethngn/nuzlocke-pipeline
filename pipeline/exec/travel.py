@@ -792,6 +792,11 @@ class TravelMixin:
             if r["reason"] in ("wrong_warp", "blocked", "step_trigger", "warp_ahead"):
                 return res(r["status"], r["reason"], self._state(), r.get("hint"), **trig, **extra,
                            **{k: r[k] for k in ("from_tile", "blocked", "moved") if k in r})
+            if r["reason"] == "trainer_ahead" and (r.get("trigger") or {}).get("battle"):
+                x, y = r["trigger"]["at"]      # its own way through: only that tile, never every sight on the trip
+                return res(r["status"], r["reason"], self._state(), r.get("hint"), **trig, **extra,
+                           resume=f"walk_to({x}, {y}) steps onto the trigger tile, then {again} to continue; or "
+                                  f"{again} and fight_trainers=True")
             return res(r["status"], r["reason"], self._state(), r.get("hint"), **trig, **extra,
                        **({"arrival": r["arrival"]} if r.get("arrival") else {}),
                        resume=again

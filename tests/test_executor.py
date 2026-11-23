@@ -1402,7 +1402,7 @@ def test_a_trainer_battle_trigger_is_stopped_before_like_a_trainers_sight_and_cr
     ex._trainers = {520: {"class_name": "Pkmn Trainer", "name": "May", "party": [{"species_name": "Treecko", "level": 5}]}}
     r = ex.walk_to(6, 0)
     assert (r["status"], r["reason"]) == ("interrupted", "trainer_ahead") and sim.presses == ["Right", "Right"]
-    assert "the step trigger at (3, 0) starts a battle with Pkmn Trainer May (Treecko Lv5)" in r["hint"]
+    assert "the step trigger at (3, 0) may start a battle with Pkmn Trainer May (Treecko Lv5)" in r["hint"]
     assert r["trigger"]["at"] == [3, 0] and r["trainers"]["on_path"][0]["trainer"] == "Pkmn Trainer May"
     r = ex.walk_to(6, 0, fight_trainers=True)
     assert r["status"] == "done" and (sim.s.x, sim.s.y) == (6, 0)
@@ -1512,3 +1512,35 @@ def test_a_dialogue_stop_on_an_elevation_0_trigger_tile_names_the_trigger_and_it
     r = _with_triggers(sim, _trig((3, 0), item=GOGGLES, elevation=3), keys=set()).walk_to(6, 0, detour_limit=None)
     assert (r["status"], r["reason"]) == ("interrupted", "dialogue")
     assert r["trigger"]["at"] == [3, 0] and r["trigger"]["item"] == "Go-Goggles" and "Go-Goggles" in r["hint"]
+
+
+def test_a_battle_trigger_behind_a_variable_may_start_one_and_walk_to_its_tile_is_its_narrow_way_through():
+    """Review finding 2: Rustboro's rival trigger runs only while a variable holds a value (not read), on the town's only
+    way south. The stop says it MAY start a battle; walk_to onto exactly that tile steps on it, and a trainer's sight on
+    the same walk still stops it (fight_trainers=True would lift both)."""
+    cells = {(3, y): (1, 0) for y in range(1, H)}
+    sim = Sim(make_world(cells=cells), facing="right", walls=set(cells))
+    sim.s.flags = _flags()
+    ex = _with_triggers(sim, _battle_trig((3, 0)))
+    r = ex.walk_to(6, 0)
+    assert r["reason"] == "trainer_ahead" and "may start a battle" in r["hint"]
+    assert "variable 0x4003 is 0, which is not read" in r["hint"] and "walk_to(3, 0) to exactly that tile" in r["hint"]
+    real = ex._watchers
+    ex._watchers = lambda s, w, objects=None: real(s, w, objects) + [
+        {"tiles": {(1, 0)}, "at": [1, 3], "trainer": "Hiker Ed", "team": []}]
+    sim.s.x = 0
+    r = ex.walk_to(3, 0)
+    assert r["reason"] == "trainer_ahead" and "Hiker Ed" in r["hint"]          # the sight still stops this walk
+    ex._watchers = real
+    r = ex.walk_to(3, 0)
+    assert r["status"] == "done" and (sim.s.x, sim.s.y) == (3, 0)
+
+
+def test_a_battle_trigger_with_no_variable_starts_a_battle():
+    cells = {(3, y): (1, 0) for y in range(1, H)}
+    sim = Sim(make_world(cells=cells), facing="right", walls=set(cells))
+    sim.s.flags = _flags()
+    rec = _battle_trig((3, 0))
+    rec["var"] = 0
+    r = _with_triggers(sim, rec).walk_to(6, 0)
+    assert "the step trigger at (3, 0) starts a battle" in r["hint"] and "not read" not in r["hint"]

@@ -1259,3 +1259,11 @@ def test_a_warp_of_a_swapped_layout_is_open_only_when_its_condition_reads_so():
     assert GateView(flag=lambda n: n == 5).check(flagged) == (True, None)
     ok, why = GateView(flag=lambda n: False).check(flagged)
     assert not ok and "flag 5 is set" in why
+
+
+def test_a_battle_trigger_stop_resumes_by_walking_onto_that_tile_not_only_by_fighting_every_trainer():
+    sim = Sim()
+    sim.on_walk = lambda sim, x, y: {"status": "interrupted", "reason": "trainer_ahead", "steps": 2, "hint": "x",
+                                     "trigger": {"at": [15, 53], "kind": "scene", "battle": "trainer", "what": "w"}}
+    r = sim.travel_to([0, 1])
+    assert r["resume"].startswith("walk_to(15, 53) steps onto the trigger tile") and "fight_trainers=True" in r["resume"]
