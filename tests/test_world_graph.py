@@ -546,7 +546,7 @@ def test_a_script_that_hides_the_player_and_shows_him_on_another_map_is_a_ride()
     ctx = ctx_for(b, [mi(group=0, num=11, events=0x1000)])
     sw = script_warps(ctx.rom, ctx.profile, ctx.data["maps"])
     assert sw == [{"map": "0.11", "at": [12, 9], "dest": [0, 19], "warp_id": None, "xy": None, "cmd": "showobjectat",
-                   "script": "0x08003000", "ride": True, "checks": {"items": [], "flags": [0xBD]}}]
+                   "script": "0x08003000", "ride": True, "object": 1, "checks": {"items": [], "flags": [0xBD]}}]
 
 
 def test_a_ride_lands_on_the_biggest_land_region_of_its_map_and_keeps_its_checks():
@@ -562,3 +562,18 @@ def test_a_ride_lands_on_the_biggest_land_region_of_its_map_and_keeps_its_checks
     big = max((n for n in g.nodes if n["map"] == "0.11" and n["kind"] == "land"), key=lambda n: n["tiles_count"])
     assert (e["from"], e["to"], e["gate"], e["checks"]) == ("0.19:0", big["id"], "story", ck)
     assert g.notes["rides"] == 1 and not g.dropped
+
+
+def test_a_story_edge_offered_by_an_object_with_a_hide_flag_carries_the_flag():
+    """Finding 2 of the Task 25 review: the boatman is hidden (flag 0x2E3) until a later scene shows him; his ride exists
+    only while he is shown. A second script reaching the same place from an object with no hide flag drops it."""
+    town = make_map("0.11", [".....", "....."], objects=[obj(4, 1, flag=0x2E3, movement=8, local_id=1),
+                                                          obj(0, 1, movement=8, local_id=2)])
+    route = make_map("0.19", ["...", "..."])
+    sw = [{"map": "0.11", "at": [4, 1], "dest": [0, 19], "warp_id": None, "xy": None, "cmd": "showobjectat",
+           "ride": True, "object": 1}]
+    e, = edges_of(build_graph_from_sources([town, route], script_warps=sw), kind="script_warp")
+    assert e["hide_flag"] == 0x2E3
+    sw.append({**sw[0], "at": [0, 1], "object": 2})
+    e, = edges_of(build_graph_from_sources([town, route], script_warps=sw), kind="script_warp")
+    assert "hide_flag" not in e

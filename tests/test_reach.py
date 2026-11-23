@@ -189,17 +189,18 @@ def test_segment_conflict_when_reach_is_two_later_through_a_gate():
     assert "segment_conflict" not in by["town"]
 
 
-def test_area_with_no_level_evidence_keeps_the_story_segment():
-    """first_segment_basis "none": first_segment is the no-evidence fallback (the last segment), not a level estimate,
-    so the story pass's segment stands (area and methods). Route 122: behind a story flag (an NPC), not a script warp."""
+def test_area_with_no_level_evidence_takes_no_bare_story_lower_bound():
+    """first_segment_basis "none": first_segment is the no-evidence fallback (the last segment). A story path is only a
+    lower bound and a guess is no evidence for "earlier", so the fallback stands as the level (area and methods; Task 25
+    review finding 1: boats carried the story pass to segment 0 across the map)."""
     g, ev = world()
     g.nodes.append(node("1.8:0"))
     g.edges.append(edge("1.0:0", "1.8:0", "gate", "flag_clear:890"))
     a = area("harbor", ["1.8"], level_seg=7, methods=["land"])
     a["first_segment_basis"], a["first_segment_level"] = "none", None
     apply_reach([a], g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5})
-    assert (a["first_segment_reach"], a["segment_basis"]) == (0, "reach+levels") and "event" not in a
-    assert a["encounters"]["land"]["opens_segment_reach"] == 0
+    assert (a["first_segment_reach"], a["segment_basis"]) == (7, "reach+levels") and "event" not in a
+    assert a["encounters"]["land"]["opens_segment_reach"] == 7
 
 
 def test_area_reached_only_through_a_script_warp_without_level_evidence_is_event_only():
@@ -318,3 +319,44 @@ def test_a_gate_already_open_at_the_areas_level_segment_is_not_named():
     a = area("pond", ["1.9"], level_seg=2)
     apply_reach([a], g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5})
     assert a["first_segment_reach"] == 5 and a["segment_conflict"]["why"].startswith("no path without Surf;")
+
+
+
+def _hidden_boat(clearer_needs):
+    """The boat 1.0 -> 1.8 is offered by an object hidden by flag 700; the island is also reached by Surf at 5."""
+    g, ev, setters = _boat({"items": [], "flags": []})
+    g.edges[-1]["hide_flag"] = 700
+    g.edges.append(edge("1.2:0", "1.8:0", "gate", None))
+    if clearer_needs is not None:
+        setters["clearers"] = {"700": [{"map": "1.4", "source": "object", "at": [1, 1], "local_id": 3,
+                                        "how": "clearflag", "needs": clearer_needs}]}
+    return g, ev, setters
+
+
+def test_a_ride_from_a_hidden_object_opens_when_what_shows_it_is_reachable():
+    g, ev, setters = _hidden_boat({"items": [], "flags": [], "var": None})       # cleared in the Cut cave: segment 1
+    a = area("isle", ["1.8"], level_seg=0)
+    apply_reach([a], g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5}, flag_setters=setters)
+    assert (a["first_segment_reach"], a["segment_basis"]) == (1, "reach+levels")
+
+
+def test_a_ride_whose_object_is_shown_by_an_unplaced_script_lowers_nothing_and_is_named():
+    """Cleared only by a map script behind a variable, or by nothing: the story pass does not take the ride; the
+    conflict names it as a way that may open the island earlier."""
+    for needs in ({"items": [], "flags": [], "var": [0x408F, 0]}, None):
+        g, ev, setters = _hidden_boat(needs)
+        a = area("isle", ["1.8"], level_seg=0)
+        apply_reach([a], g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5}, flag_setters=setters)
+        assert (a["first_segment_reach"], a["segment_basis"]) == (5, "reach"), needs
+        assert "hidden object" in a["segment_conflict"]["why"] and "segment 0" in a["segment_conflict"]["why"]
+
+
+def test_a_story_path_two_segments_before_the_free_pass_is_a_conflict():
+    """Finding 2: the boat (no hidden object, nothing read about when it runs) gives 0, the free pass 5 (Surf)."""
+    g, ev, setters = _boat({"items": [], "flags": []})
+    g.edges.append(edge("1.2:0", "1.8:0", "gate", None))
+    a = area("isle", ["1.8"], level_seg=0)
+    apply_reach([a], g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5}, flag_setters=setters)
+    assert (a["first_segment_reach"], a["segment_basis"]) == (0, "reach+levels")
+    assert (a["segment_conflict"]["level"], a["segment_conflict"]["reach"]) == (0, 0)
+    assert "only through a story script" in a["segment_conflict"]["why"]

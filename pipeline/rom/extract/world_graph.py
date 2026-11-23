@@ -41,7 +41,8 @@ def step_world_graph(ctx) -> None:
     pairs = sorted({(e["from"].split(":")[0], e["to"].split(":")[0]) for e in g.edges if e["kind"] == "script_warp"})
     cross = [(a_, b_) for a_, b_ in pairs if secs.get(a_) != secs.get(b_)]
     ctx.report.note(f"script warps: {g.notes.get('script warps', 0)} edges from {g.notes.get('script warp commands found', 0)} "
-                    f"warp commands (gate story); crossing map sections: "
+                    f"warp commands (gate story), + {g.notes.get('rides', 0)} rides (the player hidden on a map and shown on another); "
+                    f"crossing map sections: "
                     + "; ".join(f"{names.get(a_) or a_} {a_} -> {names.get(b_) or b_} {b_}" for a_, b_ in cross))
     for kind in sorted({d["kind"] + "/" + d["reason"] for d in g.dropped}):
         k, reason = kind.split("/")

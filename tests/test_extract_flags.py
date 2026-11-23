@@ -39,7 +39,7 @@ def build():
     b = B()
     b.put(END, b"\x02")
     b.put(S1, checkitem(20) + goto_if(5, END) + setflag(882) + b"\x02")             # not held (ne 1) -> end
-    b.put(S2, setflag(819) + b"\x02")
+    b.put(S2, setflag(819) + b"\x2a" + struct.pack("<H", 901) + b"\x02")             # clearflag 901
     b.put(S3, removeobject(3) + removeobject(0x800F) + removeobject(0x8004) + b"\x02")
     b.put(S4, checkflag(50) + goto_if(1, END) + checkflag(51) + goto_if(0, END) + setflag(61) + b"\x02")
     b.put(S5, checkflag(52) + goto_if(1, S5 + 0x40) + checkitem(21) + goto_if(5, END) + setflag(70) + b"\x02")
@@ -86,7 +86,7 @@ def test_the_step_writes_flag_setters_json(monkeypatch):
     monkeypatch.setattr("pipeline.rom.extract.flags.write_json", lambda rid, name, data: written.setdefault(name, data))
     ctx = ctx_for(build(), [mi(group=9, num=0, events=0x1000)])
     step_flag_setters(ctx)
-    assert set(written["flag_setters"]) == {"setters", "hide_flag_of", "unknown"}
+    assert set(written["flag_setters"]) == {"setters", "clearers", "hide_flag_of", "unknown"}
     assert any(k == "flag setter" for k, _a, _d in ctx.report.undecoded_items)
 
 
@@ -126,3 +126,11 @@ def test_an_unknown_opcode_is_reported_at_its_address():
     ctx = ctx_for(b, [mi(group=9, num=0, events=0x1000)])
     step_flag_setters(ctx)
     assert [ad for k, ad, _d in ctx.report.undecoded_items if k == "script opcode"] == [a(0x3600)]
+
+
+def test_a_clearflag_is_a_clearer_not_a_setter():
+    d = run()
+    (r,) = d["clearers"]["901"]
+    assert (r["map"], r["source"], r["at"], r["how"]) == ("9.0", "coord", [14, 18], "clearflag")
+    assert r["needs"] == {"items": [], "flags": [], "var": [0x40BF, 0]}
+    assert all(r["how"] != "clearflag" for rows in d["setters"].values() for r in rows)

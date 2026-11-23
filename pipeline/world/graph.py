@@ -19,6 +19,8 @@ Edges   {from, to, kind: warp|connection|gate|script_warp, gate: null|surf|cut|r
 source region to the destination warp's region; `checks` {items, flags} = the script's checkitem / checkflag ids. `gate: null` on a `gate` edge is the free step from water onto land.
 A ride (a script that hides the player on its map and shows him on another: a boat over connected water, no warp) is a
 `script_warp` "story" edge too, to the destination map's biggest land region (`script_warps` entries with `ride: True`).
+A ride from an object's script whose template has a hide flag carries `hide_flag`: the way exists only while that
+object is shown (the flag clear).
 A bg event whose script warps after a prompt (a door that asks "go through?") is a `script_warp` with gate "prompt_door"
 from the region beside its tile, `needs` = the checks passed before the prompt (prompt_warps); a template warp on its
 tile is dropped. Field-move gate edges (cut, rock_smash, strength) carry `obstacle` [x, y], the object's own cell, and
@@ -646,6 +648,14 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
             e["checks"] = sw["checks"]
         elif not new and not sw.get("checks"):
             e.pop("checks", None)       # an unchecked script reaches the same place: no gate
+        # rides only: on the existing script warps the rule took the ticket ferries' basis away (their attendant's
+        # flag has no clearer in any script), see the Task 25 report
+        hide = next((o.flag_id for o in s.md.objects if o.local_id == sw["object"]), 0) \
+            if sw.get("ride") and "object" in sw else 0
+        if new and hide:
+            e["hide_flag"] = hide       # offered by an object hidden while this flag is set
+        elif not new and not hide:
+            e.pop("hide_flag", None)    # a script that is always there reaches the same place
         notes["rides" if sw.get("ride") else "script warps"] += 1
 
     g.edges = sorted(edges.seen.values(), key=lambda e: (_mk(e["map"]), e["from"], e["to"], e["kind"],
@@ -671,13 +681,15 @@ def script_warps(rom: RomImage, profile, maps) -> list[dict]:
     no tile (`at` None). The destination is the dest map's warp `warp_id` when valid, else the x,y. `checks`
     {items, flags}: every checkitem / checkflag the script runs anywhere (a ferry's ticket checks; not tied to
     one warp: the menu that picks the destination is not read). A ride (`hideobjectat` of the player on the script's map
-    and `showobjectat` of him on another) is an entry with `cmd` "showobjectat", `ride: True`, no warp_id / xy."""
+    and `showobjectat` of him on another) is an entry with `cmd` "showobjectat", `ride: True`, no warp_id / xy. An
+    object's script adds `object` (its local id)."""
     out: list[dict] = []
     seen: set[tuple] = set()
     cmds = load_cmds()
     std = _addr(profile.rom_tables["std_scripts"]["addr"]) if "std_scripts" in profile.rom_tables else None
 
-    def entry(mk: str, at, sc: int, wr: list, source: str) -> None:
+    def entry(mk: str, at, sc: int, wr: list, source: str, lid) -> None:
+        who = {"object": lid} if source == "object" and lid is not None else {}     # the object that offers it
         dyn = None      # the last setdynamicwarp: a following warp to MAP_DYNAMIC goes there
         checks = {"items": sorted({c.args[0] for c in wr if c.name == "checkitem" and c.args}),
                   "flags": sorted({c.args[0] for c in wr if c.name == "checkflag" and c.args})}
@@ -692,7 +704,7 @@ def script_warps(rom: RomImage, profile, maps) -> list[dict]:
                 if key not in seen:
                     seen.add(key)
                     out.append({"map": mk, "at": at, "dest": [c.args[1], c.args[2]], "warp_id": None, "xy": None,
-                                "cmd": c.name, "script": f"0x{sc:08X}", "ride": True,
+                                "cmd": c.name, "script": f"0x{sc:08X}", "ride": True, **who,
                                 **({"checks": checks} if checks["items"] or checks["flags"] else {})})
             if c.name == "setdynamicwarp" and len(c.args) >= 5:
                 dyn = c.args[:5]
@@ -710,13 +722,13 @@ def script_warps(rom: RomImage, profile, maps) -> list[dict]:
                     if key not in seen:
                         seen.add(key)
                         out.append({"map": mk, "at": at, "dest": [g, n], "warp_id": wid, "xy": xy,
-                                    "cmd": c.name, "script": f"0x{sc:08X}",
+                                    "cmd": c.name, "script": f"0x{sc:08X}", **who,
                                     **({"checks": checks} if checks["items"] or checks["flags"] else {}),
                                     **({"prompt_door": True, "prompt": door["prompt"], "needs": door["needs"]}
                                        if door else {})})
 
-    for mk, at, sc, _lid, wr, source in _map_scripts(rom, profile, maps):
-        entry(mk, at, sc, wr, source)
+    for mk, at, sc, lid, wr, source in _map_scripts(rom, profile, maps):
+        entry(mk, at, sc, wr, source, lid)
     return out
 
 
