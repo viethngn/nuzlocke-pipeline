@@ -130,6 +130,26 @@ def test_two_legs_across_a_warp():
     assert [l["kind"] for l in r["legs"]] == ["warp"] and r["steps"] == 4
 
 
+
+def test_a_world_graph_built_with_older_region_rules_refuses_every_route_and_walks_nothing(tmp_path):
+    """Review of e5d6456: a stored graph's node ids no longer match the live regions once the rules change."""
+    from pipeline.world.graph import REGION_RULES
+
+    (tmp_path / "world_graph.json").write_text(json.dumps(Graph(nodes=[node("0.0", 0)], edges=[]).to_json()))
+    assert Nav.load(tmp_path).stale is True
+    (tmp_path / "world_graph.json").write_text(json.dumps(
+        Graph(nodes=[node("0.0", 0)], edges=[], notes={"region_rules": REGION_RULES}).to_json()))
+    assert Nav.load(tmp_path).stale is False
+    sim = Sim()
+    sim.on_walk = lambda sim, x, y: warp_to(sim, "0.1", (1, 1)) if (x, y) == (3, 3) else None
+    sim._travel_nav.stale = True
+    r = sim.travel_to([0, 1])
+    assert (r["status"], r["reason"], r["steps"]) == ("failed", "world_graph_stale", 0) and sim.walks == []
+    assert r["hint"] == "the world data was extracted before the current walk rules: re-extract it (nuz extract)"
+    assert sim._routes(["0.1"], sim.s) == []
+    sim._travel_nav.stale = False
+    assert sim.travel_to([0, 1])["reason"] == "reached"
+
 def test_connection_walks_to_edge_then_off_map():
     sim = Sim()
 
@@ -613,8 +633,8 @@ def test_routes_on_the_current_map_use_live_objects_not_templates():
 
 
 def test_a_trainer_in_a_one_tile_corridor_on_a_map_ahead_is_not_a_free_route():
-    """The only way runs through a wandering trainer's tile: counted on the path. (A trainer that never moves, a FACE_*
-    type, is a wall there instead: navigator.STILL_TYPES.)"""
+    """The only way runs through a wandering trainer's tile: its sight (all four ways) covers the corridor, so it is
+    counted on the path. (A trainer that never moves, a FACE_* type, is a wall there instead: navigator.STILL_TYPES.)"""
     from pipeline.state.reader import MAP_OFFSET
     sim, worlds = _ahead_sim()
     sim._watchers = lambda s, w, objects=None: Executor._watchers(sim, s, w, objects)

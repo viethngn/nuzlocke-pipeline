@@ -9,7 +9,7 @@ the regions on either side of a cluster of gate cells. Story events the map data
 show (boats, scripted blockers without a flag) are not invented.
 
 An object that never moves (navigator.STILL_TYPES) with no hide flag is solid (in no region), unless a script of
-its map moves it (`moved_objects`). An item ball with a flag is the gate `item_ball:<flag>` (picking it up opens it).
+its map moves or removes it (`moved_objects`). An item ball with a flag is the gate `item_ball:<flag>` (picking it up opens it).
 
 Nodes   {id, map, tiles_count, kind: land|water, sample_tile}
 Edges   {from, to, kind: warp|connection|gate|script_warp, gate: null|surf|cut|rock_smash|strength|
@@ -39,6 +39,9 @@ GATE_PRIORITY = ("strength", "rock_smash", "cut", "waterfall", "flag_clear", "it
 _BLOCKED_TILE = 1 << 10                      # collision bit: the border around the map is solid
 _OPP = {"north": "south", "south": "north", "east": "west", "west": "east"}
 OBJ_ELEVATION, EV_ELEVATION, CO_VAR, CO_VALUE = 8, 4, 6, 8   # object template; coord / bg event
+# The version of the rules that split a map into regions (node ids). Bump it when such a rule changes: a stored graph
+# with an older number has node ids the live regions no longer match (travel refuses it, world_graph_stale).
+REGION_RULES = 1
 SIDE_STEP = {"north": (0, -1), "south": (0, 1), "west": (-1, 0), "east": (1, 0)}
 
 
@@ -666,12 +669,13 @@ def _map_scripts(rom: RomImage, profile, maps):
             yield e["map"], e["at"], sc, e["local_id"], wr
 
 
-MOVE_CMDS = {"applymovement", "setobjectxy", "setobjectxyperm"}        # (local id, ...): the object leaves its tile
+# (local id, ...): the object leaves its tile (removeobject: talked to, it removes itself, or another script does)
+MOVE_CMDS = {"applymovement", "setobjectxy", "setobjectxyperm", "removeobject"}
 VAR_LAST_TALKED = 0x800F        # expansion 1.9.3 include/constants/vars.h: in an object's own script, that object
 
 
 def moved_objects(rom: RomImage, profile, maps) -> dict[str, list[int]]:
-    """{map key: sorted local ids} of the objects a script of that map moves (MOVE_CMDS, or applymovement_map naming
+    """{map key: sorted local ids} of the objects a script of that map moves or removes (MOVE_CMDS, or applymovement_map naming
     the map), from its object, coord, bg and map scripts as script_warps walks them."""
     out: dict[str, set[int]] = defaultdict(set)
     for mk, _at, _sc, lid, wr in _map_scripts(rom, profile, maps):
@@ -710,4 +714,5 @@ def build_graph(rom: RomImage, profile, maps) -> Graph:
     g.notes["obstacle scripts"] = evidence["scripts"]
     g.notes["item-ball scripts"] = len(balls)
     g.notes["objects moved by scripts"] = moved        # map_regions needs it to rebuild a map's regions as here
+    g.notes["region_rules"] = REGION_RULES
     return g
