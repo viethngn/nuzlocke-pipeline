@@ -1086,7 +1086,11 @@ class RulesEngine:
         hit = f.get("hit") if isinstance(f.get("hit"), dict) else {}
         att = f.get("attacker") if isinstance(f.get("attacker"), dict) else {}
         lb = self.ledger.last_battle
-        c: dict = {"battle": f.get("battle_kind") or lb.get("kind"), "trainer": f.get("trainer") or lb.get("trainer")}
+        # a faint the recorder wrote carries its own battle (its kind and trainer, None included): the latest battle
+        # may be a later one (a grind's deaths are written after the next battle's start); only older faints fall back
+        own_battle = "battle_kind" in f
+        c: dict = {"battle": f.get("battle_kind") if own_battle else lb.get("kind"),
+                   "trainer": f.get("trainer") if own_battle else lb.get("trainer")}
         # its own move, recoil, a self-KO: whatever field the faint marks it with
         own = any(x.get(k) for x in (f, hit) for k in ("self", "self_inflicted")) or hit.get("source") in ("self", "confusion")
         side = hit.get("side")
@@ -1198,7 +1202,8 @@ class RulesEngine:
         data = {"area_id": area, "area_name": (self.areas.get(area) or {}).get("name"), "area_key": key,
                 "method": method, "species": e.species, "species_name": self.species.get(e.species, {}).get("name"),
                 "family": fam, "level": e.level, "shiny": None if e.shiny is None else bool(e.shiny),
-                "personality": e.personality, "verdict": verdict, "why": why, "uses_area": uses}
+                "personality": e.personality, "verdict": verdict, "why": why, "uses_area": uses,
+                "battle_start": led.open_start}
         if e.shiny is None:
             data["unknown"] = ["shiny"]
         if balls is None:      # fail closed: an unread bag never spares the area

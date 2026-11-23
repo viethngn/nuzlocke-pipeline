@@ -780,7 +780,11 @@ def _grind_three(tmp_path, open_before=False):
                       enemy=[NS(species=290, level=4, personality=99, shiny=True)])
         return {"status": "interrupted", "reason": "shiny", "new_events": evs}
     rec.around("grind", {"move": 0}, grind)
+    _LAST["eng"] = eng
     return events(d)
+
+
+_LAST: dict = {}
 
 
 def test_a_grind_of_three_battles_puts_each_battles_events_inside_it_with_its_own_foe(tmp_path):
@@ -819,3 +823,82 @@ def test_the_battle_learns_skip_and_the_field_learns_skip_are_logged(tmp_path):
     sk = [e["data"] for e in events(d) if e["type"] == "move_skipped"]
     assert sk[0] == {"move": "Ember", "reason": "keep", "personality": None, "unknown": ["personality"]}
     assert sk[1] == {"move": "Rock Tomb", "slot": 0, "personality": 11, "item": "TM39", "slots_from": 0}
+
+
+def _refold_equals_live(eng):
+    """The whole ledger re-folded from the log equals the live one (a restart rebuilds the same rules state)."""
+    def norm(led):       # the tail holds events: live ones carry only id/type/data, the log's add ts and frame
+        v = dict(vars(led))
+        if v.get("tail"):
+            v["tail"] = {**v["tail"], "end": v["tail"]["end"].get("id"), "faints": [f.get("id") for f in v["tail"]["faints"]]}
+        v["_battle_faints"] = [f.get("id") for f in v["_battle_faints"]]
+        return v
+    live = norm(eng.ledger)
+    eng.reload()
+    refold = norm(eng.ledger)
+    diff = {k: (live[k], refold.get(k)) for k in live if live[k] != refold.get(k)}
+    assert not diff, diff
+
+
+def test_a_ledger_rebuilt_after_a_three_battle_grind_equals_the_live_one(tmp_path):
+    _grind_three(tmp_path)
+    _refold_equals_live(_LAST["eng"])
+
+
+def _grind_then(rec, cur, evs, after_state, reason, hint=""):
+    def grind():
+        cur["s"] = after_state
+        return {"status": "interrupted", "reason": reason, "hint": hint, "new_events": evs}
+    rec.around("grind", {"move": 0}, grind)
+
+
+def _ko_ev(p, sp):
+    return {"type": "ko", "hit": {"move": "Tackle", "side": "you", "source": "move"}, "turn": 1, "personality": p,
+            "attacker": {"personality": 1, "species_id": 280, "level": 5}, "target": {"personality": p, "species_id": sp, "level": 3}}
+
+
+WON = {"type": "battle_end", "outcome": "won", "reason": "battle_won"}
+
+
+def test_a_grind_that_ends_in_a_trainer_battle_keeps_it_a_trainer_battle_after_a_restart(tmp_path):
+    rec, d, eng, cur = _drive(tmp_path)
+    rec._screen = lambda c, p: NS(is_trainer=True)
+    _grind_then(rec, cur, [_ko_ev(77, 261), WON, _ko_ev(78, 263), WON],
+                st("battle", map_=(0, 16), enemy=[NS(species=290, level=4, personality=99, shiny=False)]),
+                "trainer_battle", "YOUNGSTER X would like to battle!")
+    _refold_equals_live(eng)
+    rec.around("battle_turn", {"action": {"move": 0}}, lambda: (cur.__setitem__("s", st(map_=(0, 16))), {
+        "status": "done", "reason": "battle_won", "new_events": [_ko_ev(99, 290), WON]})[1])
+    assert len(eng.ledger.trainer_battles) == 1
+    _refold_equals_live(eng)
+    assert len(eng.ledger.trainer_battles) == 1
+
+
+def test_a_grind_stopped_at_a_prompt_on_the_battle_screen_starts_no_third_battle(tmp_path):
+    rec, d, eng, cur = _drive(tmp_path)
+    lvl = {"type": "level_up", "mon": "N1", "level": 6}
+    _grind_then(rec, cur, [_ko_ev(77, 261), WON, _ko_ev(78, 263), WON, lvl],
+                st("battle", map_=(0, 16), enemy=[NS(species=263, level=3, personality=78, shiny=False)]),
+                "choice_prompt")
+    ev = events(d)
+    assert [e["type"] for e in ev].count("battle_start") == 2 and [e["type"] for e in ev].count("encounter") == 2
+    assert not eng.ledger.battle_open
+    _refold_equals_live(eng)
+
+
+def test_a_death_after_the_next_battles_start_names_its_own_battles_trainer(tmp_path):
+    from pipeline.nuzlocke.engine import RulesEngine
+    eng = RulesEngine.__new__(RulesEngine)
+    eng._ledger = NS(last_battle={"kind": "trainer", "trainer": "NEXT ONE"})
+    c = RulesEngine._cause(eng, {"battle_kind": "wild", "trainer": None, "hit": {}}, False)
+    assert c["battle"] == "wild" and c["trainer"] is None
+
+
+def test_a_battle_started_from_a_non_grind_calls_events_takes_its_kind_from_its_end_or_says_unknown(tmp_path):
+    rec, d, eng, cur = _drive(tmp_path)
+    rec._open()
+    rec._start_from_events("interact", [{"type": "battle_end", "outcome": "ran"}], None, st(), [])
+    assert rec._battle_data["kind"] == "wild"
+    rec._open_battle = None
+    rec._start_from_events("interact", [_ko_ev(5, 261), WON], None, st(), [])
+    assert rec._battle_data["kind"] is None and "kind" in rec._battle_data["unknown"]
