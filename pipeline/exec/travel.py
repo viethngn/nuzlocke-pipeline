@@ -20,7 +20,7 @@ from itertools import count
 from pipeline.exec.navigator import _DIRS, COSTLY_TRIGGERS, DELTA, TRAINER_FLAGS_START, double_walls, fires, plan_path, trigger_costs, trigger_view
 from pipeline.exec.result import GRASS_HINT, goal_result
 from pipeline.rom.extract.story import HM_BADGE
-from pipeline.state.reader import Obj
+from pipeline.state.reader import MAP_OFFSET, Obj
 from pipeline.world import behaviors as B
 from pipeline.world.graph import REGION_RULES, Graph, MapSource, map_regions
 
@@ -383,6 +383,18 @@ class Nav:
 
 # -- executor side ------------------------------------------------------------------------------
 
+def _region_at(label: dict, here: tuple[int, int]) -> int | None:
+    """The region of `here`, or of the nearest labelled tile within 2 (a warp tile or a doormat the flood fill left out)."""
+    if here in label:
+        return label[here]
+    for r in (1, 2):
+        for dx in range(-r, r + 1):
+            for dy in range(-r, r + 1):
+                if (here[0] + dx, here[1] + dy) in label:
+                    return label[(here[0] + dx, here[1] + dy)]
+    return None
+
+
 def _label(leg: dict) -> dict:
     return {k: leg[k] for k in ("kind", "gate", "map", "at", "from", "to")}
 
@@ -519,17 +531,41 @@ class TravelMixin:
 
     # -- locating
     def _locate(self, state, world) -> str | None:
-        key = f"{state.map_group}.{state.map_num}"
+        label, node_id = self._regions(f"{state.map_group}.{state.map_num}")
+        i = _region_at(label, (state.x, state.y))
+        return None if i is None else node_id(i)
+
+    def _live_nodes(self, s, world) -> set[str] | None:
+        """The stored graph's nodes of this map that share tiles with the player's region on the LIVE grid (a script may
+        have opened or closed tiles since the ROM layout the graph was built from). None when the live grid can't be read."""
+        key = f"{s.map_group}.{s.map_num}"
+        nav = self._nav()
+        try:
+            gw = world.grid_width
+            grid = [world.grid[(y + MAP_OFFSET) * gw + x + MAP_OFFSET] for y in range(world.height) for x in range(world.width)]
+            live, _ = map_regions(MapSource(key, world.map, grid), nav.obstacles, nav.ignore,
+                                  nav.graph.notes.get("objects moved by scripts"), nav.graph.notes.get("step trigger gates"))
+        except Exception:  # noqa: BLE001 - no live grid to read: the live view adds nothing
+            return None
+        mine = _region_at(live, (s.x, s.y))
         label, node_id = self._regions(key)
-        here = (state.x, state.y)
-        if here in label:
-            return node_id(label[here])
-        for r in (1, 2):                       # on a warp tile or a doormat the flood fill left out
-            for dx in range(-r, r + 1):
-                for dy in range(-r, r + 1):
-                    if (here[0] + dx, here[1] + dy) in label:
-                        return node_id(label[(here[0] + dx, here[1] + dy)])
-        return None
+        return {node_id(label[t]) for t, i in live.items() if i == mine and t in label} if mine is not None else set()
+
+    def _live_exit(self, nav, s, world, goal_nodes, gates) -> tuple[dict | None, list]:
+        """(the warp edge of this map nearest the player whose far side has an open plan to the goal and whose tile the
+        live grid reaches, the warp tiles tried first and not reached (at most 4)). Presses nothing."""
+        key = f"{s.map_group}.{s.map_num}"
+        ways: dict = {}
+        for n in nav.by_map.get(key, ()):
+            for e in nav.out.get(n, ()):
+                if e["kind"] == "warp" and tuple(e["at"]) not in ways and not nav.plan(e["to"], goal_nodes, gates).get("no_path"):
+                    ways[tuple(e["at"])] = e
+        tried = []
+        for at, e in sorted(ways.items(), key=lambda w: abs(w[0][0] - s.x) + abs(w[0][1] - s.y)):
+            if plan_path(world, (s.x, s.y), s.elevation, at, s.objects, swim=nav.nodes[e["from"]]["kind"] == "water") is not None:
+                return e, tried[:4]
+            tried.append(list(at))
+        return None, tried[:4]
 
     # -- the tool
     def travel_to(self, target, avoid_grass: bool = True, max_legs: int = 50, fight_trainers: bool = False,
@@ -608,8 +644,11 @@ class TravelMixin:
         starts: dict[tuple[str, tuple[int, int]], int] = {}  # (node, tile) at each leg start -> legs before it
         for _ in range(max_legs + 1):
             here = self._locate(s, world)
+            live = None
             if here is None:
-                return res("failed", "not_on_graph", hint="the player's tile belongs to no walkable region")
+                live = self._live_nodes(s, world)
+                if live is not None and len(live) == 1:      # the ROM layout walls this tile off; the live room joins it to one node
+                    (here,) = live
             if here in goal_nodes or (tile is None and reached(s)):
                 if tile is not None and (s.x, s.y) != tile:
                     r = self.walk_to(*tile, avoid_grass=avoid_grass, swim=nav.nodes[here]["kind"] == "water",
@@ -624,23 +663,37 @@ class TravelMixin:
                                    **({"trigger": r["trigger"]} if r.get("trigger") else {}))
                     s = self._state()
                 return res("done", "reached", s, "already there" if not legs else None)
-            plan = nav.plan(here, goal_nodes, gates)
-            if plan.get("no_path"):
-                key = here.split(":")[0]
-                if not any(nav.nodes[e["to"]]["map"] != key for n in nav.by_map.get(key, ()) for e in nav.out.get(n, ())):
-                    # e.g. the moving truck: its exits are warps whose destination a script sets
-                    tiles = ", ".join(str((w.x, w.y)) for w in world.map.warps[:4])
-                    return res("failed", "no_path", closed=plan["closed"],
-                               hint=f"map {key} has no exit in the world graph (scripted or dynamic exits): call "
-                                    "get_state(detail=True) for its exits and walk_to one"
-                                    + (f", e.g. its warp tiles {tiles}" if tiles else "")
-                                    + (f". Also {plan['reason']}" if plan["closed"] else ""))
-                return res("failed", "no_path", hint=plan["reason"], closed=plan["closed"])
-            edge = plan["edges"][0]
-            for e in plan["edges"][1:]:        # one tile per current node: ride the whole run in one walk
-                if edge["gate"] != "current" or e["gate"] != "current" or e["map"] != edge["map"]:
-                    break
-                edge = e
+            plan = nav.plan(here, goal_nodes, gates) if here is not None else None
+            if plan is None or plan.get("no_path"):
+                # the room in memory may differ from the ROM layout the graph was built from: leave it by the live grid
+                edge, tried = self._live_exit(nav, s, world, goal_nodes, gates)
+                if edge is None:
+                    live = self._live_nodes(s, world) if live is None else live
+                    key = f"{s.map_group}.{s.map_num}"
+                    more = {"tried_warps": tried, **({"live_nodes": sorted(live)} if live is not None else {})}
+                    seen_live = (f"; on the live grid the player's region shares tiles with {len(live)} regions of the "
+                                 f"stored graph ({', '.join(sorted(live)) or 'none'})" if live is not None else "")
+                    no_warp = (f". No warp of map {key} that leads on to the target is reachable on the live grid"
+                               + (f" (tried {', '.join(str(tuple(t)) for t in tried)})" if tried else ""))
+                    if plan is None:
+                        return res("failed", "not_on_graph", hint="the player's tile belongs to no walkable region of "
+                                   "the stored graph" + seen_live + no_warp, **more)
+                    if not any(nav.nodes[e["to"]]["map"] != key for n in nav.by_map.get(key, ()) for e in nav.out.get(n, ())):
+                        # e.g. the moving truck: its exits are warps whose destination a script sets
+                        tiles = ", ".join(str((w.x, w.y)) for w in world.map.warps[:4])
+                        return res("failed", "no_path", closed=plan["closed"],
+                                   hint=f"map {key} has no exit in the world graph (scripted or dynamic exits): call "
+                                        "get_state(detail=True) for its exits and walk_to one"
+                                        + (f", e.g. its warp tiles {tiles}" if tiles else "")
+                                        + (f". Also {plan['reason']}" if plan["closed"] else ""), **more)
+                    return res("failed", "no_path", hint=plan["reason"] + seen_live + no_warp, closed=plan["closed"],
+                               **more)
+            else:
+                edge = plan["edges"][0]
+                for e in plan["edges"][1:]:        # one tile per current node: ride the whole run in one walk
+                    if edge["gate"] != "current" or e["gate"] != "current" or e["map"] != edge["map"]:
+                        break
+                    edge = e
             if (here, (s.x, s.y)) in starts:
                 return res("failed", "loop", loop=legs[starts[here, (s.x, s.y)]:],
                            hint=f"back on ({s.x},{s.y}) of map {s.map_group}.{s.map_num} where an earlier leg began: "
@@ -649,6 +702,8 @@ class TravelMixin:
             if len(legs) >= max_legs:
                 return res("interrupted", "leg_budget", hint="call travel_to again to continue")
             leg = dict(_label(edge) | {"leg": len(legs) + 1})
+            if plan is None or plan.get("no_path"):
+                leg["kind"] = "live_grid"
             if edge["gate"] == "prompt_door" and edge.get("needs"):
                 leg["needs"] = [gates.need_text(n) for n in edge["needs"]]
             legs.append(leg)
@@ -858,6 +913,12 @@ class TravelMixin:
         if not fronts:
             return {"status": "failed", "reason": "no_door_front", "steps": 0,
                     "hint": f"no walkable tile in front of {where}"}
+        # the fronts come from the ROM layout: a script may have walled one off in the room in memory
+        live = [f for f in fronts if (s.x, s.y) == f[1] or plan_path(world, (s.x, s.y), s.elevation, f[1], s.objects) is not None]
+        if not live:
+            return {"status": "failed", "reason": "no_door_front", "steps": 0,
+                    "hint": f"no tile in front of {where} ({', '.join(str(f) for _, f in fronts)}) is reachable on the live grid"}
+        fronts = live
         d, front = fronts[0]
         back = (front[0] - DELTA[d][0], front[1] - DELTA[d][1])
         steps = 0
