@@ -670,3 +670,5 @@ def test_route_131s_sky_pillar_door_comes_from_its_swapped_layout():
     assert layout_table(rom, sources) is not None
     late = retiled_tiles(rom, profile, maps, sources)
     assert late["0.46"][(36, 6)] == "var" and (3, 1) in late["15.13"]
+    # review finding 7: the E4 rooms place a closed door (behaviour 0x00) on (6,13): no walk-on warp there
+    assert all((6, 13) not in late.get(k, {}) for k in ("16.0", "16.1", "16.2", "16.3"))

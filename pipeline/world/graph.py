@@ -955,7 +955,7 @@ def _swap_condition(whens: list) -> object:
 
 def retiled_tiles(rom: RomImage, profile, maps, sources: list[MapSource] | None = None) -> dict[str, dict]:
     """{map key: {(x, y): condition}}: warp tiles a script of the map turns into a walk-on warp at run time. A
-    `setmetatile` tile (its condition is not read: None), and every tile that is a walk-on warp
+    `setmetatile` that places a walk-on warp metatile (its condition is not read: None), and every tile that is a walk-on warp
     in a layout a `setmaplayoutindex` of the map swaps in (the swap's condition, _swap_condition)."""
     from pipeline.rom.extract.triggers import script_paths
     from pipeline.world.mapdata import MAP_HEADER_SIZE
@@ -983,7 +983,8 @@ def retiled_tiles(rom: RomImage, profile, maps, sources: list[MapSource] | None 
             continue
         src = by_key.get(key)
         for c in wr:
-            if c.name == "setmetatile":
+            # only a metatile whose behaviour is a walk-on warp makes the tile one (a closed door placed is not)
+            if c.name == "setmetatile" and src is not None and B.fires_warp(src.md.behavior(c.args[2] & 0x3FF)):
                 keep(key, (c.args[0], c.args[1]), None)
         if any(c.name == "setmaplayoutindex" for c in wr):
             for when, trail, _why in script_paths(rom, sc, cmds, std)[0]:
