@@ -34,7 +34,6 @@ class RunLedger:
         self.unnamed: dict[int, int | None] = {}     # mon_key -> species: a nickname_missing note no nickname cleared yet
         self.unusable: set[int] = set()              # mon_keys of gifts that came after their area was used (D-177)
         self.catch_unread: dict | None = None        # the latest catch's data and id while its personality is unread
-        self._catch_calls = 0                        # goal_end events since that catch (the log's calls)
         self.temporary: set[int] = set()             # mon_keys of a party a script lent (temporary_party): never ours
         self._enc_area: dict[str, str | None] = {}   # encounter event id -> its area key
         self.run_over = False
@@ -81,11 +80,9 @@ class RunLedger:
             opp = d.get("opponent") or []
             self._lead = opp[0].get("species") if opp and isinstance(opp[0], dict) else None
             self._battle_faints, self.tail = [], None
-        elif t == "goal_end" and self.catch_unread is not None:
-            # a re-fold closes the window as the engine does live: the catch's call and the next one
-            self._catch_calls += 1
-            if self._catch_calls >= 2:
-                self.catch_unread = None
+        elif t == "rule_note" and d.get("note") == "catch_unread_closed" and self.catch_unread is not None \
+                and self.catch_unread.get("id") == d.get("catch"):
+            self.catch_unread = None
         elif t == "battle_info" and self.battle_open and d.get("trainer"):    # the intro text read after the start
             self._trainer = d["trainer"]
             self.last_battle["trainer"] = d["trainer"]
@@ -122,7 +119,6 @@ class RunLedger:
             self.balls_received = self.balls_received or ev.get("id")     # a catch proves a ball was owned
             self._owned(d, "catch", self._enc_area.get(d.get("encounter")))
             self.catch_unread = {**d, "id": ev.get("id")} if d.get("personality") is None else None
-            self._catch_calls = 0
         elif t == "nickname":
             p = self.key(d)
             if d.get("name"):

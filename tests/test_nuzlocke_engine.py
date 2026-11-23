@@ -2314,14 +2314,20 @@ def _two_unusable(eng, s):
     assert eng.ledger.unusable == {2, 4}
 
 
-def test_a_switch_between_two_unusable_gifts_is_voluntary_and_refused(env):
+def test_a_switch_between_two_unusable_gifts_is_refused_when_voluntary_and_goes_through_when_forced(env):
     eng, s = make_engine(env), Sink()
     _two_unusable(eng, s)
     foe = [mon(500, 10)]
     both = st("battle", party=[mon(100, 1, 5, hp=0), mon(2, 10, nick="Gale"), mon(4, 12, nick="Gust")], enemy=foe)
+    # who is on the field unread: another living one in the party, refused
     assert eng.check("battle_turn", {"action": {"switch": 2}}, both).startswith("rule_blocked: Gust")
-    gale_down = st("battle", party=[mon(100, 1, 5, hp=0), mon(2, 10, hp=0), mon(4, 12, nick="Gust")], enemy=foe)
-    assert eng.check("battle_turn", {"action": {"switch": 2}}, gale_down) is None
+    eng.active_reader = lambda: {None: 2}            # Gale, sent in by force, is out and alive: voluntary
+    assert eng.check("battle_turn", {"action": {"switch": 2}}, both).startswith("rule_blocked: Gust")
+    eng.active_reader = lambda: {None: 100}          # the lead fainted: forced, and only unusable gifts are left
+    assert eng.check("battle_turn", {"action": {"switch": 2}}, both) is None
+    _own(eng, [mon(3, 30)])                          # a usable one on the bench: refused
+    three = st("battle", party=[mon(100, 1, 5, hp=0), mon(2, 10), mon(4, 12, nick="Gust"), mon(3, 30)], enemy=foe)
+    assert eng.check("battle_turn", {"action": {"switch": 2}}, three).startswith("rule_blocked: Gust")
 
 
 def test_a_double_battles_forced_switch_is_judged_by_the_bench(env):
@@ -2332,7 +2338,7 @@ def test_a_double_battles_forced_switch_is_judged_by_the_bench(env):
     dbl.battle_format = "double"
     order = {"action": {"orders": [{"pos": "right", "switch": 2}]}}
     assert eng.check("battle_turn", order, dbl).startswith("rule_blocked: Gale")      # who is on the field: unread
-    eng.field_reader = lambda: NS(battlers=[mon(100, 1, 5), None, mon(3, 30, hp=0), None])
+    eng.active_reader = lambda: {"left": 100, "right": 3}
     assert eng.check("battle_turn", order, dbl) is None                                # the left one is on the field
     left = {"action": {"orders": [{"pos": "left", "switch": 2}]}}                      # its own seat is alive
     assert eng.check("battle_turn", left, dbl).startswith("rule_blocked: Gale")
@@ -2380,9 +2386,55 @@ def test_an_unread_catch_seen_in_the_party_is_that_catch_not_a_gift(env):
     assert eng.ledger.party_mons[777]["via"] == "catch"
 
 
-def test_a_refold_closes_the_unread_catch_after_its_next_call():
-    led = RunLedger.from_events([{"id": "e1", "type": "catch", "data": {"species": 10, "personality": None}},
-                                 {"id": "e2", "type": "goal_end", "data": {}}])
-    assert led.catch_unread is not None
-    led.apply({"id": "e3", "type": "goal_end", "data": {}})
-    assert led.catch_unread is None
+def test_the_unread_catch_window_closes_the_same_live_and_on_a_refold_across_a_refused_call(env):
+    """A refused call writes goal_end but no rules pass: it neither closes the window live nor on a re-fold."""
+    eng, s = make_engine(env), Sink()
+    log = _logged(eng)
+    party = FULL[:5]
+    _own(eng, party)
+    wild(eng, s, species=10, pers=None, party=party)
+    end(eng, s, "caught", party=party)
+    log.append({"id": "g1", "type": "goal_end", "data": {"tool": "use_item", "status": "failed", "reason": "rule_blocked"}})
+    assert eng.ledger.catch_unread is not None
+    _same_as_refold(eng, env, log)
+    n = len(s.calls)
+    eng.after("walk_to", {}, {}, st(party=party), st(party=party), [], s)      # its judging call: closed, logged
+    assert [c[1]["note"] for c in s.calls[n:]] == ["catch_unread_closed"] and eng.ledger.catch_unread is None
+    _same_as_refold(eng, env, log)
+
+
+def _logged(eng):
+    """Every event the live ledger folds, in its order: the log a restart would re-fold."""
+    log, apply = [], eng.ledger.apply
+    eng.ledger.apply = lambda ev: (log.append(ev), apply(ev))
+    return log
+
+
+def _same_as_refold(eng, env, log):
+    """The whole ledger re-folded from the log equals the live one (events compared by id)."""
+    (env[1] / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in log))
+
+    def norm(led):
+        v = dict(vars(led))
+        v.pop("apply", None)
+        if v.get("tail"):
+            v["tail"] = {**v["tail"], "end": v["tail"]["end"].get("id"), "faints": [f.get("id") for f in v["tail"]["faints"]]}
+        v["_battle_faints"] = [f.get("id") for f in v["_battle_faints"]]
+        v["_enc_area"] = sorted(v["_enc_area"].values(), key=str)
+        v.pop("area_of_map", None)
+        return v
+    a, b = norm(eng.ledger), norm(make_engine(env).ledger)
+    diff = {k: (a[k], b.get(k)) for k in a if a[k] != b.get(k)}
+    assert not diff, diff
+
+
+def test_a_newcomer_seen_after_an_unread_party_beside_a_missing_member_is_a_gift_that_says_loan_or_gift(env):
+    eng, s = make_engine(env), Sink()
+    _own(eng, [OWN_A, OWN_B])
+    eng.after("interact", {}, {}, None, st(party=[LENT, OWN_B]), [], s)        # the first call after a restart
+    g = s.of("gift")
+    assert len(g) == 1 and g[0][1]["personality"] == LENT.personality and g[0][1]["unknown"] == ["loan_or_gift"]
+    eng2, s2 = make_engine(env), Sink()
+    _own(eng2, [OWN_A, OWN_B])
+    eng2.after("interact", {}, {}, None, st(party=[OWN_A, OWN_B, LENT]), [], s2)   # every owned one is here
+    assert "unknown" not in s2.of("gift")[0][1]

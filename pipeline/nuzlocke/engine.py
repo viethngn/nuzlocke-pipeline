@@ -79,7 +79,7 @@ class RulesEngine:
         self.battle_kind_reader = None  # () -> "wild" | "trainer" | None, from the live battle (gBattleTypeFlags)
         self.surf_reader = None        # () -> True | False | None, the gPlayerAvatar surf bit (None: not readable)
         self.exp_share_reader = None   # () -> Executor.exp_share(): {have, on, kind, source}
-        self.field_reader = None       # () -> battle.state.read_field(...): the four battlers of a double battle
+        self.active_reader = None      # () -> {seat: personality} of our battlers ("left"/"right"; None: a single battle)
         self._battle_method: str | None = None   # encounter method of the open battle, from the call that started it
         self._foe_from_events = False  # the open battle's foe came from its own events: the live state is another's
         self._badges_seen = None       # an unconfirmed badge read (sorted tuple), waiting for a second read to agree
@@ -436,10 +436,11 @@ class RulesEngine:
         return self._unusable(m)
 
     def _switch_slot(self, slot, state, pos=None) -> str | None:
-        """_dead_slot for a battle switch. An unusable gift (D-177) is let through when no other living Pokémon of ours
-        (an unusable one too) is left to send: the game demands one, so a refusal would dead-lock the battle; `after`
-        logs it (owner's ruling). In a double battle the ally on the field (the other seat than `pos`) is not on the
-        bench, so it is left out. With another one alive, the switch is voluntary and stays refused."""
+        """_dead_slot for a battle switch to an unusable gift (D-177). When the switching seat's (`pos`; None in a single
+        battle) own Pokémon has fainted the switch is forced: it goes through unless a usable living Pokémon of ours is
+        on the bench (the game demands one: a refusal would dead-lock the battle); `after` logs it (owner's ruling).
+        With the seat's Pokémon alive it is voluntary and refused. Who is on the field unread: refused while any other
+        living Pokémon of ours is in the party (an unusable one too)."""
         why = self._dead_slot(slot, state, "is never sent out; pick another slot (bury it after the battle)")
         m = state.party[slot] if why and why.endswith("(D-177)") else None
         if m is None:
@@ -447,24 +448,22 @@ class RulesEngine:
         if not party_whole(state):
             return ("rule_check_failed: a party slot could not be read, so whether another Pokémon of ours could go in "
                     "instead of an unusable gift is unknown; nothing was pressed")
-        ally = self._ally_on_field(pos, state)
-        if any(o is not m and o.personality != ally and o.hp > 0 and not getattr(o, "is_egg", False)
-               and not self._is_dead(o) for o in self._ours(state)):
+        living = [o for o in self._ours(state) if o is not m and o.hp > 0 and not getattr(o, "is_egg", False)
+                  and not self._is_dead(o)]
+        try:
+            on = self.active_reader() if self.active_reader is not None else None
+        except Exception:  # noqa: BLE001 - unread: who is on the field is unknown
+            on = None
+        seat = pos if getattr(state, "battle_format", None) in ("double", "partner") else None
+        if not isinstance(on, dict):
+            if living:
+                return why
+        elif any(o.personality == on.get(seat) for o in living):  # the seat's own Pokémon is alive: voluntary
             return why
+        elif any(o.personality not in on.values() and not self._unusable(o) for o in living):
+            return why                                            # a usable one waits on the bench
         self._forced_unusable = m
         return None
-
-    def _ally_on_field(self, pos, state) -> int | None:
-        """Personality of our battler in the other seat than `pos` in a double battle; None in a single battle, for
-        no position, or when the field cannot be read (the ally then counts as on the bench: the refusal stands)."""
-        other = {"left": 2, "right": 0}.get(pos)
-        if other is None or getattr(state, "battle_format", None) not in ("double", "partner") or self.field_reader is None:
-            return None
-        try:
-            m = self.field_reader().battlers[other]
-        except Exception:  # noqa: BLE001 - unread: unknown
-            return None
-        return getattr(m, "personality", None)
 
     def _battle_item_check(self, action: dict, state) -> str | None:
         """battle_turn({"item": name, "target": party slot 0-5}): the rules' battle item use, banned items, the target."""
@@ -647,9 +646,17 @@ class RulesEngine:
                 and tool not in PC_TOOLS):          # a Pokémon taken out of a box is not a gift
             self._on_loan(before, after, events, put)       # first: a lent party is never a gift
             # a battle that ended in this call: a Pokémon named in it is its catch, never a gift
-            self._on_gifts(after, put, only=self.shed if shed_only else None, events=() if had_battle_end else events)
+            # the party before unread (a bad slot, or a restart) and an owned member missing now: a lent party cannot
+            # be told from a gift; it stays a gift (its area spent: fail closed) and says so
+            owned_now = {led.key(m) for m in _mons(after)}
+            unsure = (before is None or not party_whole(before)) and any(
+                "via" in v and k not in led.dead and k not in owned_now for k, v in led.party_mons.items())
+            self._on_gifts(after, put, only=self.shed if shed_only else None, events=() if had_battle_end else events,
+                           unsure=unsure)
         if led.catch_unread is not None and led.catch_unread is catch_open:
-            led.catch_unread = None     # its judging call is over: a later newcomer of that species is no catch
+            # its judging call is over: a later newcomer of that species is no catch (logged: a re-fold closes it here)
+            put("rule_note", {"note": "catch_unread_closed", "catch": led.catch_unread.get("id"),
+                              "why": "no Pokémon was taken to be the unread catch in the call after it"}, state=after)
         if not in_battle(after):
             self._on_hatch(after, put)
 
@@ -1291,7 +1298,7 @@ class RulesEngine:
         sp = str((self.species.get(species) or {}).get("name") or "")
         return nick if nick and nick.casefold() != sp.casefold() else None
 
-    def _on_gifts(self, after, put, only=None, events=()) -> None:
+    def _on_gifts(self, after, put, only=None, events=(), unsure=False) -> None:
         """A party Pokémon the ledger does not own yet (no catch, no gift) is a gift, the first time it is seen. So is
         a Pokémon named in this call (a `nickname` event) that the ledger does not own and that is not in the party:
         a gift sent to the PC (a catch has its battle, a PC tool moves owned Pokémon only: the caller rules both out)."""
@@ -1344,7 +1351,8 @@ class RulesEngine:
                 owned.add(led.key(m))
                 continue
             gift({"species": m.species, "family": self.families.get(m.species, m.species),
-                  "personality": m.personality, "nickname": m.nickname, "level": m.level, **({"egg": True} if egg else {})})
+                  "personality": m.personality, "nickname": m.nickname, "level": m.level, **({"egg": True} if egg else {}),
+                  **({"unknown": ["loan_or_gift"]} if unsure else {})})
             if not egg:                 # an Egg cannot be named: its hatch asks
                 self._nickname_note(after, m, put)
         party = {m.personality for m in _mons(after)}
