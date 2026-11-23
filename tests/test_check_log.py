@@ -3,7 +3,7 @@ import json
 from pipeline.cli import main
 from pipeline.run.check_log import check_log
 
-HIT = {"move": "Ember", "source": "move", "side": "you", "damage": 7, "text": "x", "unknown": []}
+HIT = {"move": "Ember", "source": "move", "side": "you", "damage": 7, "text": "Hot used Ember!", "unknown": []}
 FOE = {"personality": 9, "species": 69, "nickname": None}
 MINE = {"personality": 255, "species": 255, "nickname": "Hot"}
 
@@ -15,7 +15,7 @@ def ev(i, type, data, **kw):
 def good():
     return [
         ev(1, "map_enter", {"first_visit": True, "to": [0, 17]}, shot="shots/e000001.png"),
-        ev(2, "catch", {"species": 255, "personality": 255, "level": 5}),
+        ev(2, "catch", {"species": 255, "personality": 255, "nickname": "Hot", "level": 5}),
         ev(3, "battle_start", {"kind": "wild"}, shot="shots/e000003.png"),
         ev(4, "turn", {"text": "Foe fainted!", "hits": [HIT]}),
         ev(5, "ko", {"hit": HIT, "attacker": MINE, "target": FOE, "turn": 1, "personality": 9,
@@ -193,7 +193,8 @@ def test_shedinja_copy_is_its_own_cast_member(tmp_path):
            ev(3, "gift", {"species": 21, "personality": 7, "nickname": "Husk", "level": 20}),
            ev(4, "faint", {"hit": HIT, "attacker": FOE, "target": tgt, "turn": 1, "personality": 7,
                            "battle_kind": "wild", "unknown": []}, shot="shots/e000004.png"),
-           ev(5, "death", {"personality": 7, "species": 21, "cause": "x"}, shot="shots/e000005.png"),
+           ev(5, "death", {"personality": 7, "species": 21, "cause": "x", "cause_event": "e000004"},
+              shot="shots/e000005.png"),
            ev(6, "record_error", {"tool": "battle_turn", "key": "event", "event": {}, "why": "x"}, segment=None)]
     state = {"party": [{"species": 22, "nickname": "Bug"}], "last_event_id": "e000006"}
     assert kinds(run(run_dir, log, state=state)) == ["cast_out_of_step"]  # no species data: today's result
@@ -257,3 +258,74 @@ def test_a_foe_chain_hit_above_its_row_is_reported_even_under_grows_to(tmp_path)
     d["target"] = {**MINE, "max_hp": 98}
     d["prediction"] = {"move": "Rollout", "minPct": 20, "maxPct": 25, "grows_to": 200}
     assert kinds(run(tmp_path, log)) == ["hit_above_preview"]
+
+
+def test_missing_nickname_trainer_and_cause_are_the_three_new_gaps(tmp_path):
+    log = [ev(1, "catch", {"species": 255, "personality": 255, "level": 5}),
+           ev(2, "battle_start", {"kind": "trainer"}, shot="shots/e000002.png"),
+           ev(3, "battle_end", {"outcome": "won"}, shot="shots/e000003.png"),
+           ev(4, "death", {"personality": 255, "nickname": None, "species": 255, "cause": {}, "cause_event": None},
+              shot="shots/e000004.png")]
+    g = run(tmp_path, log, state={"party": [], "last_event_id": "e000004"})
+    assert kinds(g) == ["death_without_cause", "missing_nickname", "missing_trainer"]
+    assert {x["kind"]: x["event"] for x in g} == {"death_without_cause": "e000004", "missing_nickname": "e000001",
+                                                  "missing_trainer": "e000002"}
+    # a battle_info names the battle; a name is given; nicknames not required: no gap
+    log[0]["data"]["nickname"] = "Hot"
+    log[3]["data"]["cause_event"] = "e000001"
+    log.insert(2, ev(9, "battle_info", {"battle_start": "e000002", "trainer": "Youngster Joey"}))
+    assert run(tmp_path, log, state={"party": [], "last_event_id": "e000004"}) == []
+    log[0]["data"]["nickname"] = None
+    (tmp_path / "rules.yaml").write_text("nicknames:\n  required: false\n")
+    assert run(tmp_path, log, state={"party": [], "last_event_id": "e000004"}) == []
+
+
+def test_binding_damage_is_not_held_to_its_moves_preview_row(tmp_path):
+    log = good()
+    d = log[5]["data"]
+    d["hit"] = {**HIT, "side": "foe", "move": "Sand Tomb", "damage": 12, "text": "Hot is hurt by Sand Tomb!"}
+    d["target"] = {**MINE, "max_hp": 98}
+    d["prediction"] = {"move": "Sand Tomb", "minPct": 5, "maxPct": 7.6}
+    assert run(tmp_path, log) == []
+    d["hit"]["text"] = "Foe Trapinch used Sand Tomb!"
+    assert kinds(run(tmp_path, log)) == ["hit_above_preview"]
+
+
+def test_the_live_burials_and_renames_keep_the_cast_in_step(tmp_path):
+    """run-live-checks-3 (round 2 live fault 24): an unnamed Torchic whose first evolution the log missed, then
+    Combusken -> Blaziken; an unnamed Poochyena that evolved, died and was buried; an unnamed copy that died and was
+    buried. The game renames the unnamed: state.json shows Blaziken and Mightyena."""
+    run_dir = tmp_path / "roms" / "r" / "runs" / "x"
+    run_dir.mkdir(parents=True)
+    (tmp_path / "roms" / "r" / "extracted").mkdir()
+    (tmp_path / "roms" / "r" / "extracted" / "species.json").write_text(json.dumps(
+        {"255": {"name": "Torchic"}, "256": {"name": "Combusken"}, "257": {"name": "Blaziken"},
+         "261": {"name": "Poochyena"}, "262": {"name": "Mightyena"}}))
+    (run_dir / "rules.yaml").write_text("nicknames:\n  required: false\n")
+    gift = lambda i, p, sp, n, lv: ev(i, "gift", {"species": sp, "personality": p, "nickname": n, "level": lv})  # noqa: E731
+    hit = {**HIT, "side": "foe", "move": "Scratch", "text": "Wild Sandshrew used Scratch!"}
+    faint = lambda i, p, sp: ev(i, "faint", {"hit": hit, "attacker": FOE, "target": {"personality": p, "species_id": sp},  # noqa: E731
+                                             "turn": 1, "personality": p, "battle_kind": "wild", "unknown": []},
+                                shot=f"shots/e{i:06d}.png")
+    death = lambda i, p, sp, f: ev(i, "death", {"personality": p, "species": sp, "cause": {}, "cause_event": f},  # noqa: E731
+                                   shot=f"shots/e{i:06d}.png")
+    log = [gift(32, 1538662511, 255, "Torchic", 60), gift(34, 2843430069, 261, "Poochyena", 22),
+           gift(36, 2374322069, 261, "Poochyena", 22),
+           faint(311, 2843430069, 261), death(312, 2843430069, 261, "e000311"),
+           ev(507, "evolution", {"decision": "allow", "from": "Poochyena", "to": "Mightyena", "to_species": 262,
+                                 "personality": 2374322069}, shot="shots/e000507.png"),
+           ev(1016, "pc_deposit", {"personality": 2843430069, "species": 261, "why": "bury"}),
+           ev(1017, "party_change", {"added": [], "removed": [{"personality": 2843430069, "species": 261}]}),
+           ev(1747, "evolution", {"decision": "allow", "from": "Combusken", "to": "Blaziken", "to_species": 257,
+                                  "personality": 1538662511}, shot="shots/e001747.png"),
+           faint(2243, 2374322069, 262), death(2244, 2374322069, 262, "e002243")]
+    state = {"party": [{"species": 257, "nickname": "Blaziken"}, {"species": 262, "nickname": "Mightyena", "hp": 0}],
+             "last_event_id": "e002244"}
+    g = run(run_dir, log, state=state)
+    assert "cast_out_of_step" not in kinds(g), g
+
+
+def test_a_lent_party_in_state_is_not_out_of_step(tmp_path):
+    log = good()[:1] + [ev(9, "rule_note", {"note": "temporary_party", "added": [{"personality": 50, "species": 2}],
+                                            "removed": []})]
+    assert run(tmp_path, log, state={"party": [{"species": 2, "nickname": "LENT"}], "last_event_id": "e000009"}) == []

@@ -237,3 +237,110 @@ def test_tides04_buoybell_nickname_two_calls_before_its_nameless_catch():
     got = led.party_mons[801844756]
     assert got["nickname"] == "Buoybell" and got["via"] == "catch" and got["area_key"] == "rustboro-city"
     assert "Buoybell" in led.nicknames
+
+
+# -- round 4 (Task 11): deaths in words, renames, links, loans ------------------------------------------------------
+from pipeline.run.cast import cause_text  # noqa: E402
+
+WINONA = {"battle": "trainer", "trainer": "Leader Winona", "attacker": {"species": "Altaria"}, "move": "Dragon Breath"}
+
+
+def test_cause_text_in_words():
+    assert cause_text(WINONA) == "Foe Altaria's Dragon Breath (Leader Winona)"
+    assert cause_text({"battle": "wild", "attacker": {"species": "Masquerain", "side": "foe"}, "move": "Bubble Beam"}) \
+        == "a wild Masquerain's Bubble Beam"
+    assert cause_text({"battle": "wild", "self": True, "move": "Double-Edge"}) == "its own Double-Edge"
+    assert cause_text({"battle": "wild", "self": True, "self_kind": "confusion"}) == "hurt itself in its confusion"
+    assert cause_text({"battle": "wild", "unknown": ["opponent", "move"]}) == "cause unknown"
+    assert cause_text({"opponent": 2}, {"attacker": "Wild Heracross", "move": "Vine Whip"}) == "Wild Heracross's Vine Whip"
+    assert cause_text("x") == "cause unknown"
+
+
+def test_death_line_is_words_and_burial_keeps_dead():
+    log = [ev(1, "gift", {"species": 1, "personality": 1, "nickname": "Gale", "level": 5}),
+           ev(2, "faint", {"personality": 1, "battle_kind": "trainer", "trainer": "Leader Winona"}),
+           ev(3, "death", {"personality": 1, "species": 1, "cause": WINONA, "cause_event": "e000002"}),
+           ev(4, "pc_deposit", {"personality": 1, "why": "bury"}),
+           ev(5, "party_change", {"removed": [{"personality": 1}]})]
+    m = build_cast(log, None)["members"]["00000001"]
+    assert m["moments"][-1]["line"] == "Died: Foe Altaria's Dragon Breath (Leader Winona)" and m["status"] == "dead"
+
+
+def test_a_grind_death_written_after_the_next_start_takes_its_faints_battle():
+    """grind writes a death after the next battle's battle_start; its cause_event names the faint of the battle before."""
+    log = [ev(1, "gift", {"species": 1, "personality": 1, "nickname": "Gale", "level": 5}),
+           ev(2, "battle_start", {"kind": "trainer", "trainer": "Hiker Ed"}),
+           ev(3, "faint", {"personality": 1, "battle_kind": "trainer", "trainer": None,
+                           "hit": {"attacker": "Foe Geodude", "move": "Rock Throw"}}),
+           ev(4, "battle_end", {"outcome": "won"}),
+           ev(5, "battle_start", {"kind": "wild"}),
+           ev(6, "death", {"personality": 1, "cause": {"battle": "wild", "opponent": 74}, "cause_event": "e000003"})]
+    m = build_cast(log, None)["members"]["00000001"]
+    assert m["moments"][-1]["line"] == "Died: Foe Geodude's Rock Throw"
+    c = {"battle": "wild", "attacker": {"species": "Geodude"}, "move": "Rock Throw"}
+    log[5]["data"]["cause"] = c
+    m = build_cast(log, None)["members"]["00000001"]
+    assert m["moments"][-1]["line"] == "Died: Foe Geodude's Rock Throw (Hiker Ed)"
+
+
+def test_an_unnamed_pokemon_takes_its_new_species_name_on_evolving():
+    names = {255: "Torchic", 256: "Combusken", 257: "Blaziken"}
+    log = [ev(1, "gift", {"species": 255, "personality": 1, "nickname": "TORCHIC", "level": 5}),
+           ev(2, "evolution", {"decision": "allow", "from": "Torchic", "to": "Combusken", "to_species": 256, "personality": 1}),
+           ev(3, "gift", {"species": 255, "personality": 2, "nickname": "Ember", "level": 5}),
+           ev(4, "evolution", {"decision": "allow", "from": "Torchic", "to": "Combusken", "to_species": 256, "personality": 2})]
+    mem = build_cast(log, None)["members"]
+    assert mem["00000001"]["nickname"] == "Combusken" and mem["00000002"]["nickname"] == "Ember"
+    # an evolution the log missed: the old name is the member's species; an old event carries ids
+    log = [ev(1, "gift", {"species": 255, "personality": 1, "nickname": "Torchic", "level": 5}),
+           ev(2, "evolution", {"decision": "allow", "from": "Combusken", "to": "Blaziken", "to_species": 257,
+                               "personality": 1}),
+           ev(3, "evolution", {"decision": "allow", "from": 257, "to": 258, "to_species": 258, "personality": 1})]
+    m = build_cast(log, None, species_name=lambda i: {**names, 258: "Torkoal"}[i])["members"]["00000001"]
+    assert m["nickname"] == "Torkoal" and m["moments"][-1]["line"] == "Evolved from Blaziken into Torkoal"
+    assert build_cast(log[:2], None)["members"]["00000001"]["nickname"] == "Torchic"   # no names: never guessed
+
+
+def test_a_gift_to_the_pc_is_benched_and_an_unread_level_is_left_out():
+    log = [ev(1, "gift", {"species": 1, "personality": 1, "nickname": "Kelp", "level": None, "unknown": ["level"],
+                          "where": "box"})]
+    m = build_cast(log, None)["members"]["00000001"]
+    assert m["status"] == "benched" and m["moments"][0]["line"] == "Received Kelp"
+
+
+def test_battle_info_names_the_first_battle():
+    log = [ev(1, "gift", {"species": 1, "personality": 1, "nickname": "Gale", "level": 5}),
+           ev(2, "battle_start", {"kind": "trainer", "party": [{"personality": 1, "hp": 9}]}),
+           ev(3, "battle_info", {"battle_start": "e000002", "trainer": "Youngster Joey", "trainer_basis": "text"})]
+    m = build_cast(log[:2], None)["members"]
+    assert m["00000001"]["moments"][-1]["line"] == "First battle: trainer fight"
+    fold_cast = __import__("pipeline.run.cast", fromlist=["fold_cast"]).fold_cast
+    fold_cast(m, log[2:], None)      # the name comes in a later call
+    assert m["00000001"]["moments"][-1]["line"] == "First battle: Youngster Joey fight"
+
+
+def test_a_lent_party_is_not_ours_and_ours_are_away():
+    log = [ev(1, "gift", {"species": 1, "personality": 1, "nickname": "Gale", "level": 5}),
+           ev(2, "party_change", {"added": [{"personality": 50}], "removed": [{"personality": 1}]}),
+           ev(3, "rule_note", {"note": "temporary_party", "added": [{"personality": 50, "species": 2, "level": 9}],
+                               "removed": [{"personality": 1, "species": 1}]}),
+           ev(4, "battle_start", {"kind": "trainer", "party": [{"personality": 50, "hp": 9}]})]
+    mem = build_cast(log, None)["members"]
+    assert list(mem) == ["00000001"] and mem["00000001"]["status"] == "away"
+    log.append(ev(5, "party_change", {"added": [{"personality": 1}], "removed": [{"personality": 50}]}))
+    assert build_cast(log, None)["members"]["00000001"]["status"] == "party"
+
+
+def test_an_unread_catch_is_linked_to_the_pokemon_named_later():
+    log = [ev(1, "catch", {"species": 63, "personality": None, "nickname": None, "level": 8, "in_party": None}),
+           ev(2, "nickname", {"personality": 77, "species": 63, "name": "Blink", "where": "box", "box": 0, "box_slot": 1,
+                              "slots_from": 0}),
+           ev(3, "rule_note", {"note": "catch_named_in_box", "catch": "e000001", "personality": 77, "species": 63,
+                               "name": "Blink", "unknown": ["identity"]})]
+    m = build_cast(log, None)["members"]["0000004d"]
+    assert m["nickname"] == "Blink" and m["level"] == 8 and m["status"] == "benched" and m["met"]["event"] == "e000001"
+    assert m["moments"][0]["line"] == "Caught Blink at level 8" and "identity" in m["unknown"]
+    seen = [ev(1, "catch", {"species": 63, "personality": None, "level": 8}),
+            ev(2, "rule_note", {"note": "catch_seen_in_party", "catch": "e000001", "personality": 77, "species": 63,
+                                "name": "Blink", "unknown": ["identity"]})]
+    assert build_cast(seen, None)["members"]["0000004d"]["status"] == "party"

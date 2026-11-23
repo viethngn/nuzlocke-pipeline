@@ -7,6 +7,7 @@ from pathlib import Path
 from pipeline.nuzlocke import lookups
 from pipeline.nuzlocke.ledger import RunLedger
 from pipeline.nuzlocke.rules import load_rules
+from pipeline.run.cast import how_died
 from pipeline.run.events import EventLog
 
 # the recap is read by an LLM: these keep it at most about 10,000 characters (tests/test_recap.py worst case)
@@ -17,16 +18,16 @@ TRAINER_NAMES = 10      # the last names of beaten trainers (the count stays who
 
 
 def _death(ex, ev, faints) -> str:
+    """`faints`: faint event id -> (its data, the battle open at it: {kind, trainer} or None). The battle is the one
+    its `cause_event` sat in, never the one open when the death was written (a grind writes it after the next start)."""
     d = ev["data"]
-    c = d.get("cause") or {}
-    hit = (faints.get(d.get("cause_event")) or {}).get("hit") or {}    # older deaths keep the hit only there
-    att = (c.get("attacker") or {}).get("species") or hit.get("attacker")
-    move = c.get("move") or hit.get("move")
-    if c.get("self"):     # engine _cause: it hurt itself; self_kind "confusion" is the only kind with no move
-        how = "hurt itself in its confusion" if c.get("self_kind") == "confusion" else f"its own {move or 'unknown move'}"
-    else:
-        how = f"{att or 'unknown attacker'}'s {move or 'unknown move'}" if att or move else "cause unknown"
-    by = "wild" if c.get("battle") == "wild" else (c.get("trainer") or "trainer") if c.get("battle") else "unknown battle"
+    c = d.get("cause") if isinstance(d.get("cause"), dict) else {}
+    f, b = faints.get(d.get("cause_event")) or ({}, None)
+    how = how_died(c, f.get("hit") or {})    # older deaths keep the hit only on the faint
+    kind, trainer = (b or {}).get("kind") or f.get("battle_kind"), (b or {}).get("trainer") or f.get("trainer")
+    if not kind:        # no faint read: the cause as the engine wrote it
+        kind, trainer = c.get("battle"), c.get("trainer")
+    by = "wild" if kind == "wild" else (trainer or "trainer") if kind else "unknown battle"
     sp = (ex.species.get(d.get("species")) or {}).get("name") or "unknown species"
     return f"{d.get('nickname') or 'unnamed'} ({sp} Lv {d.get('level')}): {how}, {by} at {ev.get('map_name') or 'unknown'}"
 
@@ -50,7 +51,17 @@ def recap(run_dir: Path, ex: lookups.Extracted, ledger: RunLedger, narrations: i
         st = json.loads((run_dir / "state.json").read_text())
     except (OSError, ValueError):
         st = None
-    faints = {e["id"]: e["data"] for e in evs if e["type"] == "faint"}
+    faints, battle = {}, None
+    for e in evs:
+        t, d = e["type"], e.get("data") or {}
+        if t == "battle_start":
+            battle = {"id": e["id"], "kind": d.get("kind"), "trainer": d.get("trainer")}
+        elif t == "battle_info" and battle and d.get("battle_start") == battle["id"] and d.get("trainer"):
+            battle["trainer"] = d["trainer"]
+        elif t == "battle_end":
+            battle = None
+        elif t == "faint":
+            faints[e["id"]] = (d, battle)
     answered = {e["data"].get("qid") for e in evs if e["type"] == "user_answer"}
     said = [e for e in evs if e["type"] == "narration"]
     notes = [e for e in said if e["data"].get("kind") == "note"]
@@ -65,7 +76,19 @@ def recap(run_dir: Path, ex: lookups.Extracted, ledger: RunLedger, narrations: i
     names = [t for t in won if t]
     asked = [e for e in evs if e["type"] == "user_help" and e["data"].get("qid") not in answered]
     pc = (st or {}).get("pc")
-    dead = {e["data"].get("nickname") for e in evs if e["type"] == "death"} - {None}    # nicknames are unique in a run
+    party = (st or {}).get("party") or []
+    team = (st or {}).get("team")
+    # state.json's party has no personality; its `team` (written with it) marks the dead by mon key. Without it the
+    # dead and the unusable (gifts after their area was used, D-177: never fielded) are matched by name, and say so
+    keyed = isinstance(team, list) and len(team) == len(party) and all(isinstance(x, dict) and "dead" in x for x in team)
+    dead = {e["data"].get("nickname") for e in evs if e["type"] == "death"} - {None}
+    unusable = {(m.get("species"), m.get("nickname")) for k, m in ledger.party_mons.items() if k in ledger.unusable}
+
+    def flags(i, m) -> dict:
+        out = {"dead": True} if (team[i]["dead"] if keyed else m.get("nickname") in dead) else {}
+        if (m.get("species"), m.get("nickname")) in unusable:
+            out["unusable"] = True
+        return {**out, "matched_by": "name"} if out.get("unusable") or out and not keyed else out
     kept, used = [], 0
     for t, e in list(newest.items())[:NOTE_TOPICS]:     # newest topics whole, never a note cut
         used += len(e["data"].get("text") or "")
@@ -78,8 +101,8 @@ def recap(run_dir: Path, ex: lookups.Extracted, ledger: RunLedger, narrations: i
         "where": st and {"area": st.get("area_name"), "map": st.get("map"), "pos": st.get("pos"), "mode": st.get("mode")},
         "party": st and [{"slot": i, "name": m.get("nickname"), "species": m.get("species_name"), "level": m.get("level"),
                           "hp": f"{m['hp']}/{m.get('max_hp')}" if m.get("hp") is not None else None,
-                          **({"dead": True} if m.get("nickname") in dead else {})}
-                         for i, m in enumerate(st.get("party") or [])],
+                          **flags(i, m)}
+                         for i, m in enumerate(party)],
         "pc": pc and {"boxes": {k: n for k, n in (pc.get("counts") or {}).items() if n},
                       "graveyard": (pc.get("graveyard") or {}).get("count")},
         "badges": nb.get("badges"),

@@ -3,16 +3,19 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from pipeline.nuzlocke.engine import _load
 from pipeline.nuzlocke.families import shedinja_species
 from pipeline.nuzlocke.ledger import mon_key
+from pipeline.nuzlocke.rules import load_rules
 from pipeline.run.cast import build_cast
 
 PERSONALITY_TYPES = ("catch", "gift", "nickname", "level_up", "move_learned", "evolution", "ko", "faint")
 MOMENT_TYPES = ("ko", "faint", "faint_unknown")
 SHOT_TYPES = (*MOMENT_TYPES, "death", "evolution", "badge", "battle_start", "battle_end")
+MOVE_USE = re.compile(r"^.+? used ")    # a move's own hit; binding's per-turn damage ("X is hurt by Wrap!") is not
 
 
 def _present(d: dict, k: str) -> bool:
@@ -40,23 +43,31 @@ def check_log(run_dir) -> list[dict]:
         gaps.append({"kind": kind, "event": e.get("id") if isinstance(e, dict) else e, "detail": detail})
 
     # roms/<rom>/runs/<run>: the ROM's species data, as RulesEngine reads it; none -> no Shedinja keys (old behaviour)
-    shed = shedinja_species(_load(run_dir.parent.parent / "extracted" / "species.json") or {})
+    species = _load(run_dir.parent.parent / "extracted" / "species.json") or {}
+    shed = shedinja_species(species)
+
+    def sp_name(i) -> str | None:
+        return (species.get(str(i)) or {}).get("name")
     deaths = [e for e in events if e["type"] == "death"]
     dead_keys = {mon_key(x["data"].get("personality"), x["data"].get("species"), shed) for x in deaths} - {None}
-    battle = None  # [start event, saw a faint, saw hits]
+    battle = None  # [start event, saw a faint, saw hits, trainer named]
 
     def close():
         if battle and battle[1] and not battle[2]:
             gap("battle_without_hits", battle[0], "the battle text shows a faint but no turn carries hits")
+        if battle and (battle[0].get("data") or {}).get("kind") == "trainer" and not battle[3]:
+            gap("missing_trainer", battle[0], "this trainer battle names no trainer (no battle_info before its end)")
 
     for e in events:
         t, d = e["type"], e.get("data") or {}
         if t == "battle_start":
             close()
-            battle = [e, False, False]
+            battle = [e, False, False, bool(d.get("trainer"))]
         elif t == "battle_end":
             close()
             battle = None
+        elif t == "battle_info" and battle and d.get("battle_start") == battle[0]["id"]:
+            battle[3] |= bool(d.get("trainer"))
         elif t == "turn" and battle:
             battle[1] |= "fainted" in (d.get("text") or "")
             battle[2] |= bool(d.get("hits"))
@@ -92,6 +103,10 @@ def check_log(run_dir) -> list[dict]:
                      if isinstance(v := pred.get(k), list) and v]
             top = max((x for x in shown if isinstance(x, (int, float))), default=None)
             dmg = hit.get("damage")
+            # binding damage is source "move", but its preview row predicts the move's own hit, not the per-turn damage
+            if hit.get("source") == "move" and isinstance(hit.get("text"), str) and hit["text"] \
+                    and not MOVE_USE.match(hit["text"]):
+                top = None
             if top is not None and isinstance(max_hp, int) and isinstance(dmg, int) and dmg > top * max_hp / 100 + 1:
                 whose = {"you": "our", "foe": "the foe's"}.get(hit.get("side"), "an unknown side's")
                 gap("hit_above_preview", e, f"{whose} {hit.get('move')} hit for {dmg} HP; the preview's top was {top}% "
@@ -99,6 +114,9 @@ def check_log(run_dir) -> list[dict]:
         if t == "faint" and mon_key(d.get("personality"), (d.get("target") or {}).get("species_id"), shed) not in dead_keys \
                 and not any(x["data"].get("cause_event") == e["id"] for x in deaths):
             gap("faint_without_death", e, "no death event follows this faint")
+        if t == "death" and d.get("cause_event") is None:
+            gap("death_without_cause", e, f"the death of {d.get('nickname') or sp_name(d.get('species')) or d.get('species')} "
+                                          f"names no faint (cause_event is null)")
         if t in SHOT_TYPES or e.get("shot") is not None or e.get("shot_error"):
             if e.get("shot_error"):
                 gap("missing_shot_file", e, f"shot failed: {e['shot_error']}")
@@ -108,8 +126,15 @@ def check_log(run_dir) -> list[dict]:
                 gap("missing_shot_file", e, f"{e['shot']} is not on disk")
         if t == "map_enter" and d.get("first_visit") and not e.get("shot") and not e.get("shot_error"):
             gap("map_without_first_shot", e, f"first visit to {e.get('map_name') or d.get('to')} has no shot")
-    close()
+    if battle and battle[1] and not battle[2]:     # an open battle may still name its trainer: only the hits count
+        gap("battle_without_hits", battle[0], "the battle text shows a faint but no turn carries hits")
 
+    members = build_cast(events, None, shed=shed, species_name=sp_name)["members"]
+    if load_rules(run_dir).nicknames_required:
+        for k, m in members.items():    # the game's default name is its species name: no nickname
+            if not m["nickname"] or m["nickname"].casefold() == str(sp_name(m["species"]) or "").casefold():
+                gap("missing_nickname", m["met"]["event"], f"{m['nickname'] or sp_name(m['species']) or m['species']} "
+                                                           f"({k}) has no nickname")
     state_f = run_dir / "state.json"
     if state_f.is_file():
         try:
@@ -121,7 +146,9 @@ def check_log(run_dir) -> list[dict]:
             return gaps
         # shortcut: state.json holds no PC members and no personalities, so only the party is compared, by species+nickname
         party = [dict(m) for m in state.get("party") or [] if isinstance(m, dict)]
-        members = build_cast(events, None, shed=shed)["members"]
+        # a party a script lent (rule_note temporary_party) is never in the cast
+        lent = [x.get("species") for e in events if e["type"] == "rule_note"
+                and (e.get("data") or {}).get("note") == "temporary_party" for x in e["data"].get("added") or []]
 
         def take(m):
             hit = next((p for p in party if p.get("species") == m["species"]
@@ -136,5 +163,8 @@ def check_log(run_dir) -> list[dict]:
             if m["status"] == "dead":
                 take(m)
         for p in party:
+            if p.get("species") in lent:
+                lent.remove(p.get("species"))
+                continue
             gap("cast_out_of_step", state.get("last_event_id") or "", f"{p.get('nickname') or p.get('species')} is in state.json's party but not in the cast")
     return gaps

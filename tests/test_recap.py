@@ -213,3 +213,60 @@ def test_size_bound_on_a_long_run(tmp_path, ex):
     assert len(out["dead"]) == 30 and len(out["areas_used"]) == 40 and len(out["notes"]) == 20
     assert len(out["open_questions"]) == 5 and out["questions_left_out"] == 5 and len(out["narrations"]) == 5
     assert len(json.dumps(out)) <= 10_000, str({k: len(json.dumps(v)) for k, v in out.items()})
+
+
+def _state(run, party, team=None):
+    s = json.loads((run / "state.json").read_text())
+    s["party"] = party
+    if team is not None:
+        s["team"] = team
+    (run / "state.json").write_text(json.dumps(s))
+
+
+def test_a_living_member_sharing_a_dead_ones_name_is_not_dead(tmp_path, ex):
+    """round 3 live: a test-run copy named "Poochyena" died; the living lead of that name read dead."""
+    run = tmp_path / "run"
+    led = write(run, [death("Poochyena", HERA)])
+    mon = lambda lv, hp: {"species": 1, "species_name": "Wingull", "nickname": "Poochyena", "level": lv, "hp": hp,  # noqa: E731
+                          "max_hp": 30}
+    _state(run, [mon(60, 30), mon(22, 0)], team=[{"nickname": "Poochyena", "dead": False},
+                                                 {"nickname": "Poochyena", "dead": True}])
+    party = recap(run, ex, led)["party"]
+    assert "dead" not in party[0] and party[1]["dead"] is True and "matched_by" not in party[1]
+    _state(run, [mon(60, 30)], team=[])         # no team written with it: by name, and it says so
+    p = recap(run, ex, led)["party"][0]
+    assert p["dead"] is True and p["matched_by"] == "name"
+
+
+def test_an_unusable_gift_in_the_party_is_marked(tmp_path, ex):
+    run = tmp_path / "run"
+    led = write(run, [("gift", {"species": 2, "personality": 5, "nickname": "Anchor", "level": 9, "counts": False,
+                                "why": "area already used", "usable": False}, {"source": "rules"})])
+    _state(run, [{"species": 1, "species_name": "Wingull", "nickname": "Gale", "level": 12, "hp": 30, "max_hp": 34},
+                 {"species": 2, "species_name": "Heracross", "nickname": "Anchor", "level": 9, "hp": 30, "max_hp": 30}])
+    party = recap(run, ex, led)["party"]
+    assert "unusable" not in party[0] and party[1]["unusable"] is True and party[1]["matched_by"] == "name"
+
+
+def test_battle_info_names_a_beaten_trainer(tmp_path, ex):
+    run = tmp_path / "run"
+    evs = [("battle_start", {"kind": "trainer"}, {}),
+           ("battle_info", {"battle_start": "e000001", "trainer": "Youngster Joey", "trainer_basis": "text"}, {}),
+           ("battle_end", {"outcome": "won"}, {}),
+           ("battle_start", {"kind": "trainer"}, {}), ("battle_end", {"outcome": "won"}, {})]
+    out = recap(run, ex, write(run, evs, state=False))["trainers_beaten"]
+    assert out == {"count": 2, "names": ["Youngster Joey"], "names_unknown": 1}
+
+
+def test_a_grind_death_is_told_in_its_faints_battle(tmp_path, ex):
+    """grind writes a death after the next battle's battle_start; its cause_event names the faint of the battle before."""
+    run = tmp_path / "run"
+    hit = {"hit": {"attacker": "Foe Geodude", "move": "Rock Throw"}, "battle_kind": "trainer"}
+    led = write(run, [("battle_start", {"kind": "trainer"}, {}),
+                      ("battle_info", {"battle_start": "e000001", "trainer": "Hiker Ed"}, {}),
+                      ("faint", hit, {"source": "tracker"}),
+                      ("battle_end", {"outcome": "won"}, {}),
+                      ("battle_start", {"kind": "wild"}, {}),
+                      ("death", {"species": 1, "nickname": "Spray", "level": 2, "cause": {"battle": "wild", "opponent": 2},
+                                 "cause_event": "e000003"}, {"source": "rules", "map_name": "Route 102"})])
+    assert recap(run, ex, led)["dead"] == ["Spray (Wingull Lv 2): Foe Geodude's Rock Throw, Hiker Ed at Route 102"]
