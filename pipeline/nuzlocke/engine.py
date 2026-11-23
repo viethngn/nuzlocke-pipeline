@@ -80,6 +80,7 @@ class RulesEngine:
         self.surf_reader = None        # () -> True | False | None, the gPlayerAvatar surf bit (None: not readable)
         self.exp_share_reader = None   # () -> Executor.exp_share(): {have, on, kind, source}
         self._battle_method: str | None = None   # encounter method of the open battle, from the call that started it
+        self._foe_from_events = False  # the open battle's foe came from its own events: the live state is another's
         self._badges_seen = None       # an unconfirmed badge read (sorted tuple), waiting for a second read to agree
         # tool -> checks skipped on an unread state in this call; after() reports them, the recorder clears it per call
         self.unchecked: dict[str, str] = {}
@@ -161,6 +162,7 @@ class RulesEngine:
         self._ledger = None
         self._whiteout_open = False
         self._battle_method = None
+        self._foe_from_events = False
 
     def judge_tail(self, state, emit) -> None:
         """After a re-fold: the log's last battle_end whose judgement is missing (the process died, or `after` raised,
@@ -595,6 +597,7 @@ class RulesEngine:
             t, d = ev.get("type"), ev.get("data") or {}
             if t == "battle_start":
                 self._battle_method = self._method(tool, args)
+                self._foe_from_events = d.get("foe_from") == "events"
                 led.apply(ev)       # first, as a re-fold of the file does: the encounter written below follows it
                 self._on_battle_start(tool, args, d, before, after, put, res)
                 continue
@@ -602,6 +605,7 @@ class RulesEngine:
                 if not in_battle(after):    # in a battle, the live kind and foe are the next battle's, not this one's
                     self._judge_late(tool, args, before, after, put)     # last chance before the battle closes
                 self._battle_method = None
+                self._foe_from_events = False
                 had_battle_end = True
                 late_end = bool(d.get("late")) and getattr(before, "mode", None) in ("overworld", "dialogue")
                 spent = led.open_encounter
@@ -1088,6 +1092,8 @@ class RulesEngine:
         """An open battle with no encounter yet (its kind or its foe was unread at battle_start) is judged at the first
         call that reads both, up to its battle_end. A kind that stays unread never uses the area (catch fails closed)."""
         led = self.ledger
+        if self._foe_from_events:       # the live foe and kind are a later battle's: never this one's judgement
+            return
         if not led.battle_open or led.open_encounter is not None or led.battle_kind not in (None, "wild") \
                 or getattr(after, "map_group", None) is None or getattr(after, "map_num", None) is None:
             return
@@ -1146,6 +1152,8 @@ class RulesEngine:
         led = self.ledger
         src = after if getattr(after, "enemy_party", None) else before
         enemy = list(getattr(src, "enemy_party", None) or [])
+        if d.get("foe_from") == "events":   # a battle that began and ended inside the call: its own foe, shiny unread
+            enemy = [SimpleNamespace(shiny=None, **o) for o in d.get("opponent") or [] if isinstance(o, dict)]
         if d.get("kind") != "wild" or not enemy:     # an unread kind is never guessed: _judge_late reads it later
             return
         e = enemy[0]
@@ -1159,11 +1167,13 @@ class RulesEngine:
         verdict, why, uses = self._verdict(area, used, fam, e.shiny, method, balls)
         data = {"area_id": area, "area_name": (self.areas.get(area) or {}).get("name"), "area_key": key,
                 "method": method, "species": e.species, "species_name": self.species.get(e.species, {}).get("name"),
-                "family": fam, "level": e.level, "shiny": bool(e.shiny), "personality": e.personality,
-                "verdict": verdict, "why": why, "uses_area": uses}
+                "family": fam, "level": e.level, "shiny": None if e.shiny is None else bool(e.shiny),
+                "personality": e.personality, "verdict": verdict, "why": why, "uses_area": uses}
+        if e.shiny is None:
+            data["unknown"] = ["shiny"]
         if balls is None:      # fail closed: an unread bag never spares the area
             data.update(why=why + "; whether Poké Balls were received could not be read, so it is judged as if they were",
-                        unknown=["balls"])
+                        unknown=[*data.get("unknown", []), "balls"])
         put("encounter", data, state=after)
         res["verdict"] = verdict
 

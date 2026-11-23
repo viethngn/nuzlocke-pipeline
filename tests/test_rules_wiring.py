@@ -752,3 +752,70 @@ def test_a_name_that_went_in_but_lost_its_call_is_read_from_the_party(tmp_path, 
     assert nick == [{"personality": 77, "species": 261, "name": "Gale", "where": "party", "party_slot": 1,
                      "slots_from": 0, "source": "rules"}]
     assert list(eng.ledger.unnamed) == [78]
+
+
+def _grind_three(tmp_path, open_before=False):
+    """One grind call that played three wild battles: A won, B won with a faint of ours, C a shiny handed back."""
+    rec, d, eng, cur = _drive(tmp_path)
+    cur["s"] = st(map_=(0, 16), party=[mon(1), mon(2)])
+    if open_before:          # a battle still open in the log whose end no call saw
+        _enter_battle(rec, cur, st("battle", map_=(0, 16), party=[mon(1), mon(2)],
+                                   enemy=[NS(species=280, level=2, personality=55, shiny=False)]))
+        cur["s"] = st(map_=(0, 16), party=[mon(1), mon(2)])
+    ours = {"personality": 1, "species_id": 280, "level": 5}
+    hit_a = {"move": "Tackle", "side": "you", "source": "move"}
+    hit_b = {"move": "Bite", "side": "foe", "source": "move"}
+    evs = [{"type": "hits", "hits": [hit_a]},
+           {"type": "ko", "hit": hit_a, "attacker": ours, "turn": 1, "personality": 77,
+            "target": {"personality": 77, "species_id": 261, "level": 3}},
+           {"type": "battle_end", "outcome": "won", "reason": "battle_won"},
+           {"type": "faint", "hit": hit_b, "turn": 1, "personality": 2,
+            "attacker": {"personality": 78, "species_id": 263, "level": 4},
+            "target": {"personality": 2, "species_id": 280, "level": 5}},
+           {"type": "hits", "hits": [hit_b]},
+           {"type": "battle_end", "outcome": "won", "reason": "battle_won"}]
+
+    def grind():
+        cur["s"] = st("battle", map_=(0, 16), party=[mon(1), mon(2, hp=0)],
+                      enemy=[NS(species=290, level=4, personality=99, shiny=True)])
+        return {"status": "interrupted", "reason": "shiny", "new_events": evs}
+    rec.around("grind", {"move": 0}, grind)
+    return events(d)
+
+
+def test_a_grind_of_three_battles_puts_each_battles_events_inside_it_with_its_own_foe(tmp_path):
+    ev = _grind_three(tmp_path)
+    seq = [e["type"] for e in ev if e["type"] in ("battle_start", "ko", "faint", "battle_end", "turn")]
+    assert seq == ["battle_start", "turn", "ko", "battle_end", "battle_start", "faint", "turn", "battle_end",
+                   "battle_start"], seq
+    starts = [e["data"] for e in ev if e["type"] == "battle_start"]
+    assert [s["opponent"][0]["species"] for s in starts] == [261, 263, 290]
+    assert starts[0]["foe_from"] == starts[1]["foe_from"] == "events" and "foe_from" not in starts[2]
+    enc = [e["data"] for e in ev if e["type"] == "encounter"]
+    assert [(x["species"], x["verdict"]) for x in enc][0] == (261, "counts")
+    assert [x["species"] for x in enc] == [261, 263, 290] and enc[2]["verdict"] == "shiny"
+    assert not enc[0]["shiny"] and not enc[1]["shiny"]
+    f = next(e for e in ev if e["type"] == "faint")
+    death = next(e for e in ev if e["type"] == "death")
+    assert death["data"]["personality"] == 2 and death["data"]["cause_event"] == f["id"]
+
+
+def test_a_battle_whose_end_no_call_saw_is_never_closed_with_a_later_battles_outcome(tmp_path):
+    ev = _grind_three(tmp_path, open_before=True)
+    ends = [e["data"] for e in ev if e["type"] == "battle_end"]
+    assert len(ends) == 3 and ends[0]["outcome"] == "unknown" and ends[0].get("late") is True
+    assert [e["type"] for e in ev if e["type"] in ("battle_start", "battle_end")] == \
+        ["battle_start", "battle_end"] * 3 + ["battle_start"]
+
+
+def test_the_battle_learns_skip_and_the_field_learns_skip_are_logged(tmp_path):
+    rec, d, eng, cur = _drive(tmp_path)
+    _enter_battle(rec, cur)
+    rec.around("battle_turn", {"action": {"advance": True}}, lambda: {
+        "status": "done", "reason": "turn", "new_events": [{"type": "move_skipped", "move": "Ember", "reason": "keep"}]})
+    cur["s"] = st(map_=(0, 16))
+    rec.around("learn_move", {"forget": None}, lambda: {"status": "skipped", "new_events": [
+        {"type": "move_skipped", "move": "Rock Tomb", "slot": 1, "personality": 11, "item": "TM39"}]})
+    sk = [e["data"] for e in events(d) if e["type"] == "move_skipped"]
+    assert sk[0] == {"move": "Ember", "reason": "keep", "personality": None, "unknown": ["personality"]}
+    assert sk[1] == {"move": "Rock Tomb", "slot": 1, "personality": 11, "item": "TM39"}
