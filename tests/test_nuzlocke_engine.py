@@ -244,7 +244,7 @@ def test_starter_given_as_a_scripted_battle_starts_is_a_gift(env):
     from pipeline.run.cast import build_cast
     eng, s = make_engine(env), Sink()
     eng.bag_reader = lambda: {"Poké Balls": []}          # no balls yet (count_from: first_balls)
-    mudkip, foe = mon(2062802779, 1, 5, nick="Mudkip"), [mon(4226039139, 30, 2)]
+    mudkip, foe = mon(1100000011, 1, 5, nick="Mudkip"), [mon(1100000012, 30, 2)]
     eng.after("choose", {"option": 0}, {}, st("unknown", party=[]), st("unknown", party=[]), [], s)
     eng.after("press_buttons", {}, {}, st("unknown", party=[]), st("battle", party=[mudkip], enemy=foe),
               [{"id": "e000190", "type": "battle_start", "data": {"kind": "wild", "party": []}}], s)
@@ -253,11 +253,11 @@ def test_starter_given_as_a_scripted_battle_starts_is_a_gift(env):
     end(eng, s, "won", party=[mudkip])
     eng.after("advance_dialog", {}, {}, st(party=[mudkip]), st("dialogue", (1, 4), [mudkip]), [], s)
     gifts = s.of("gift")
-    assert len(gifts) == 1 and gifts[0][1]["personality"] == 2062802779
+    assert len(gifts) == 1 and gifts[0][1]["personality"] == 1100000011
     assert gifts[0][1]["counts"] is False and gifts[0][1]["why"] == "starter"
     assert "route-101" not in {g[1]["area_key"] for g in gifts if g[1]["counts"]}
     log = [{"id": f"e{i:06d}", "type": c[0], "data": c[1]} for i, c in enumerate(s.calls, 1)]
-    log.append({"id": "e000999", "type": "nickname", "data": {"personality": 2062802779, "name": "Tidepool",
+    log.append({"id": "e000999", "type": "nickname", "data": {"personality": 1100000011, "name": "Tidepool",
                                                                "species": 1}})
     eng.ledger.apply(log[-1])
     members = build_cast(log, None)["members"]
@@ -268,7 +268,7 @@ def test_starter_given_as_a_scripted_battle_starts_is_a_gift(env):
 def test_the_previous_saves_party_on_the_title_screen_is_never_a_gift(env):
     """tides-02 e000003: before NEW GAME the state still shows the old save's party (mode unknown)."""
     eng, s = make_engine(env), Sink()
-    old = [mon(3597560236, 1, 9, nick="Hotwings"), mon(3889865419, 2, 2)]
+    old = [mon(1100000013, 1, 9, nick="Hotwings"), mon(1100000014, 2, 2)]
     eng.after("press_buttons", {}, {}, st("unknown", party=old), st("unknown", party=old), [], s)
     assert s.of("gift") == [] and s.of("balls_received") == []
 
@@ -2132,20 +2132,21 @@ def test_a_party_gift_on_a_used_area_is_unusable_and_asks_to_be_deposited(env):
 
 # A scripted loan (tides-04 e000585 to e000595, a tutorial scene): the game swaps one owned member for another
 # character's Pokémon, then gives it back. Built from the event fields the engine sees; names and text are made up.
-OWN_A, OWN_B, LENT = mon(3349867473, 258, 11, nick="Cleat"), mon(863685821, 263, 4, nick="Mizzen"), mon(2820395059, 263, 7)
+# made-up numbers and names: nothing from a real run is copied into the repo
+OWN_A, OWN_B, LENT = mon(1100000001, 258, 11, nick="Tadpole"), mon(1100000002, 263, 4, nick="Driftwood"), mon(1100000003, 263, 7)
 LOAN_EVENTS = [
     {"id": "e000585", "type": "flag_set", "data": {"flags": [728, 889]}},
     {"id": "e000586", "type": "dialogue", "data": {"lines": ["Here, I'll loan you my POKéMON."]}},
     {"id": "e000587", "type": "party_change", "data": {
         "added": [{"personality": LENT.personality, "species": 263, "nickname": "", "level": 7}],
-        "removed": [{"personality": OWN_A.personality, "species": 258, "nickname": "Cleat", "level": 11}],
+        "removed": [{"personality": OWN_A.personality, "species": 258, "nickname": "Tadpole", "level": 11}],
         "reordered": False}},
 ]
 RETURN_EVENTS = [
     {"id": "e000592", "type": "flag_set", "data": {"flags": [726, 866]}},
     {"id": "e000593", "type": "dialogue", "data": {"lines": ["Here's your POKéMON back."]}},
     {"id": "e000594", "type": "party_change", "data": {
-        "added": [{"personality": OWN_A.personality, "species": 258, "nickname": "Cleat", "level": 11}],
+        "added": [{"personality": OWN_A.personality, "species": 258, "nickname": "Tadpole", "level": 11}],
         "removed": [{"personality": LENT.personality, "species": 263, "nickname": "", "level": 7}],
         "reordered": False}},
 ]
