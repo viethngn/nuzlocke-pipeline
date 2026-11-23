@@ -49,19 +49,35 @@ def _item_sources(events: list[dict]):
 
 def compute_reach(graph, events: list[dict], segments: list[dict], seeds: set[str],
                   hm_badge: dict[str, int], story: bool = True, script_warps: bool = True,
-                  flag_setters: dict | None = None) -> Reach:
+                  flag_setters: dict | None = None, unknown_open: bool = False) -> Reach:
     """`story` False = the free pass: `script_warp` ("story") and `flag_clear` edges are closed, except a script warp
     whose `checks` are only flags, each set by a script (`flag_setters`, flag_setters.json) on a map reachable by then:
     it opens from that segment (need `flag:<n>`). `script_warps` False closes only the script warps (ferries, ticket
-    boats: their scripts carry no gate the graph can read)."""
+    boats: their scripts carry no gate the graph can read).
+    With `flag_setters`, a story edge with `hide_flag` (offered by an object hidden while the flag is set) needs that
+    object shown: it opens from the segment a `clearflag` of it with no condition of its own is reachable (need
+    `shown:<n>`); with no such clearer the edge is unknown and closed. `unknown_open` True (what the unread might give)
+    opens it from the start when nothing clears the flag or a clearer has a condition of its own (a variable, a check)."""
     last = segments[-1]["index"] if segments else 0
     nodes = {n["id"]: n for n in graph.nodes}
     setters = (flag_setters or {}).get("setters", {})
-    flag_maps: dict[str, set[str]] = {}         # flag:<n> -> the maps of the scripts that set it
+    clearers = (flag_setters or {}).get("clearers", {})
+    flag_maps: dict[str, set[str]] = {}         # flag:<n> / shown:<n> -> the maps of the scripts that set / clear it
     adj: dict[str, list[tuple[str, frozenset[str]]]] = defaultdict(list)
     for e in graph.edges:
         if e["from"] in nodes and e["to"] in nodes:
             need = {GATE_MOVE[e["gate"]]} if e["gate"] in GATE_MOVE else set()
+            if flag_setters is not None and e["gate"] == "story" and e.get("hide_flag"):
+                # a clearer behind a variable or a check of its own can not be placed: its segment is unknown
+                rows = clearers.get(str(e["hide_flag"]), ())
+                free_rows = [x for x in rows if not (x["needs"]["var"] or x["needs"]["flags"] or x["needs"]["items"])]
+                if unknown_open and len(free_rows) < len(rows) or unknown_open and not rows:
+                    pass                    # what the unread might give: open from the start
+                elif free_rows:
+                    flag_maps[f"shown:{e['hide_flag']}"] = {x["map"] for x in free_rows}
+                    need.add(f"shown:{e['hide_flag']}")
+                else:
+                    continue
             if not story and e["gate"] == "story":
                 ck = e.get("checks") or {}
                 if ck.get("items") or not ck.get("flags") or not all(setters.get(str(f)) for f in ck["flags"]):
@@ -180,12 +196,21 @@ def _gates(method: str, maps: list[str], r: Reach, nodes_by_map: dict[str, list[
     return sorted(need)
 
 
-def _conflict(level: int | None, reach: int | None, basis: str, gates: list[str]) -> dict | None:
-    """Reach at least 2 segments later than levels, on a path that needs a gate: show both."""
-    if basis != "reach" or level is None or reach is None or reach - level < 2 or not gates:
-        return None
-    return {"level": level, "reach": reach,
-            "why": f"no path without {', '.join(gates)}; a transport the map data doesn't show may exist"}
+def _conflict(level: int | None, reach: int | None, basis: str, gates: list[str], free: int | None = None,
+              story: int | None = None, maybe: int | None = None) -> dict | None:
+    """Show both segments when the data doubt the one given: reach at least 2 segments later than levels on a path that
+    needs a gate; a story path at least 2 earlier than the free pass (its opening segment is not read); or a story
+    script whose object's showing is not read reaching it earlier (`maybe`, against the story pass `story`)."""
+    whys = []
+    if basis == "reach" and level is not None and reach is not None and reach - level >= 2 and gates:
+        whys.append(f"no path without {', '.join(gates)}; a transport the map data doesn't show may exist")
+    if basis == "reach+levels" and free is not None and reach is not None and free - reach >= 2:
+        whys.append("reached earlier only through a story script (a ride or warp) whose opening segment is not read")
+    now = reach if reach is not None else level
+    if maybe is not None and (story is None or maybe < story) and (now is None or maybe < now):
+        whys.append(f"a story script offered by a hidden object (who shows it, and when, is not read) may reach it at "
+                    f"segment {maybe}")
+    return {"level": level, "reach": reach, "why": "; ".join(whys)} if whys else None
 
 
 def _pick(free: int | None, story: int | None, level: int | None) -> tuple[int | None, str]:
@@ -260,7 +285,8 @@ def apply_reach(areas: list[dict], graph, events: list[dict], segments: list[dic
     setters (`flag_setters`) are reachable opens from that segment) and `story` (open). Free pass
     only: that segment, basis "reach". With story edges the candidate is max(story-pass segment, the level
     estimate), basis "reach+levels" (a story edge is a lower bound, the levels say when the story gets
-    there); when both exist the earlier wins (a boat shortens a surf-only route, see `_pick`). Neither:
+    there); when both exist the earlier wins (a boat shortens a surf-only route, see `_pick`). An area with no level
+    evidence takes its fallback `first_segment` as the level too (a guess is no evidence for "earlier"). Neither:
     the level estimate, basis "levels". Methods follow the same rule.
     A third pass (story flags open, script warps closed) finds the areas with no level evidence reached only through
     a script warp (a ticket ferry: Battle Frontier, Southern / Faraway / Birth Island, Navel Rock). When the warp
@@ -269,7 +295,9 @@ def apply_reach(areas: list[dict], graph, events: list[dict], segments: list[dic
     `event: true`, `first_segment_reach: null`, basis "event": not reachable in normal play as far as the data shows.
     Returns {"reach" (free), "story_reach", "on_levels", "reach_levels", "event_only", "ticket", "rods_unlocated"}."""
     free = compute_reach(graph, events, segments, seeds, hm_badge, story=False, flag_setters=flag_setters)
-    full = compute_reach(graph, events, segments, seeds, hm_badge, story=True)
+    full = compute_reach(graph, events, segments, seeds, hm_badge, story=True, flag_setters=flag_setters)
+    maybe = compute_reach(graph, events, segments, seeds, hm_badge, story=True, flag_setters=flag_setters,
+                          unknown_open=True)
     walk = compute_reach(graph, events, segments, seeds, hm_badge, story=True, script_warps=False)
     nodes_by_map: dict[str, list[dict]] = defaultdict(list)
     for n in graph.nodes:
@@ -288,7 +316,7 @@ def apply_reach(areas: list[dict], graph, events: list[dict], segments: list[dic
         f = [free.map_seg[k] for k in a["maps"] if k in free.map_seg]
         st = [full.map_seg[k] for k in a["maps"] if k in full.map_seg]
         guess = a.get("first_segment_basis") == "none"   # first_segment is then the no-evidence fallback, not levels
-        v, basis = _pick(min(f) if f else None, min(st) if st else None, None if guess else a["first_segment"])
+        v, basis = _pick(min(f) if f else None, min(st) if st else None, a["first_segment"])
         a.pop("event", None)
         a.pop("access", None)
         tseg = None
@@ -304,7 +332,9 @@ def apply_reach(areas: list[dict], graph, events: list[dict], segments: list[dic
                 event_only.append(a["id"])
         a["first_segment_reach"], a["segment_basis"] = v, basis
         a.pop("segment_conflict", None)
-        c = _conflict(a["first_segment"], v, basis, _gates("land", a["maps"], free, nodes_by_map, a["first_segment"]))
+        mb = [maybe.map_seg[k] for k in a["maps"] if k in maybe.map_seg]
+        c = _conflict(a["first_segment"], v, basis, _gates("land", a["maps"], free, nodes_by_map, a["first_segment"]),
+                      min(f) if f else None, min(st) if st else None, min(mb) if mb else None)
         if c:
             a["segment_conflict"] = c
         if basis == "reach+levels":
@@ -316,7 +346,7 @@ def apply_reach(areas: list[dict], graph, events: list[dict], segments: list[dic
             for method, info in container.items():
                 v, basis = _pick(_method_seg(method, keys, free, nodes_by_map, rod_item),
                                  _method_seg(method, keys, full, nodes_by_map, rod_item),
-                                 None if guess else info.get("available_from_segment"))
+                                 info.get("available_from_segment"))
                 if a.get("event"):
                     v, basis = None, "event"
                 elif tseg is not None:
@@ -325,8 +355,9 @@ def apply_reach(areas: list[dict], graph, events: list[dict], segments: list[dic
                 info["opens_segment_reach"] = v
                 info["opens_basis"] = basis
                 info.pop("segment_conflict", None)
-                c = _conflict(info.get("available_from_segment"), v, basis, _gates(method, keys, free, nodes_by_map,
-                                                                                info.get("available_from_segment")))
+                lvl = info.get("available_from_segment")
+                c = _conflict(lvl, v, basis, _gates(method, keys, free, nodes_by_map, lvl),
+                              *(_method_seg(method, keys, x, nodes_by_map, rod_item) for x in (free, full, maybe)))
                 if c:
                     info["segment_conflict"] = c
     eff = lambda a: a["first_segment_reach"] if a["segment_basis"] not in ("levels", "event") else a["first_segment"]

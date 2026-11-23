@@ -1,7 +1,10 @@
 """Extract step `flag_setters`: who sets each story flag -> extracted/flag_setters.json.
 
 {"setters": {"<flag>": [{map, source, at, local_id, script, how: setflag|removeobject, needs}]},
+ "clearers": {"<flag>": [{... how: clearflag, needs}]},
  "hide_flag_of": {"<flag>": [{map, local_id, at}]}, "unknown": [...]}
+
+`clearers`: the scripts that `clearflag` it (a hide flag cleared: its object is shown from then on).
 
 `removeobject <id>` sets the hide flag of object <id> on the script's map (RemoveObjectEventByLocalIdAndMap).
 `needs` {items, flags, var}: the checkitem / checkflag every path from the script's entry to the command passes with
@@ -114,6 +117,7 @@ def flag_setters(rom, profile, maps) -> tuple[dict, Counter]:
                 hide_of[str(flag)].append({"map": mk, "local_id": lid,
                                            "at": [S._s16(rom.u16(a + S.OBJ_X)), S._s16(rom.u16(a + S.OBJ_Y))]})
     setters: dict[str, list] = defaultdict(list)
+    clearers: dict[str, list] = defaultdict(list)
     unknown: list[dict] = []
     seen: dict = {}
     rows: dict = {}
@@ -132,8 +136,8 @@ def flag_setters(rom, profile, maps) -> tuple[dict, Counter]:
         base = {"map": e["map"], "source": e["source"], "at": e["at"], "local_id": e["local_id"],
                 "script": f"0x{sc:08X}"}
         for c in wr.cmds:
-            if c.name == "setflag" and c.args:
-                flag, how = c.args[0], "setflag"
+            if c.name in ("setflag", "clearflag") and c.args:
+                flag, how = c.args[0], c.name
             elif c.name in ("removeobject", "removeobject_map") and c.args:
                 mk = e["map"] if c.name == "removeobject" else f"{c.args[1]}.{c.args[2]}"
                 who = c.args[0]
@@ -156,12 +160,13 @@ def flag_setters(rom, profile, maps) -> tuple[dict, Counter]:
                 row = rows[key]
             else:
                 row = rows[key] = {**base, "how": how}
-                setters[str(flag)].append(row)
+                (clearers if how == "clearflag" else setters)[str(flag)].append(row)
             seen[key] = n
             row["needs"] = {"items": sorted(i for k, i in n if k == "item"),
                             "flags": sorted(i for k, i in n if k == "flag"),
                             "var": [e["var"], e["value"]] if e["var"] else None}
     data = {"setters": dict(sorted(setters.items(), key=lambda kv: int(kv[0]))),
+            "clearers": dict(sorted(clearers.items(), key=lambda kv: int(kv[0]))),
             "hide_flag_of": dict(sorted(hide_of.items(), key=lambda kv: int(kv[0]))), "unknown": unknown}
     return data, bad
 
@@ -171,7 +176,7 @@ def step_flag_setters(ctx) -> None:
     write_json(ctx.rom_id, "flag_setters", data)
     hidden = data["hide_flag_of"]
     ctx.report.table("flag_setters", {
-        "flags with a setter": len(data["setters"]),
+        "flags with a setter": len(data["setters"]), "flags with a clearer": len(data["clearers"]),
         "hide flags": len(hidden), "hide flags with no setter found": sum(1 for f in hidden if f not in data["setters"]),
         "evidence": ["object, coord, bg and map scripts walked (std scripts followed); setflag <f>, and removeobject /"
                      " removeobject_map of an object whose template has hide flag <f>; the last-talked variable is "

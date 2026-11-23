@@ -209,5 +209,16 @@ def test_the_buildings_list_says_how_many_it_left_out():
     assert len(r["buildings"]) == 10 and r["buildings_not_listed"] == 6
 
 
+def test_an_inner_room_is_left_out_of_the_buildings_by_its_root_not_its_name():
+    nv = sign_nav()
+    nv.map_names = {**nv.map_names, "30.0": "Rustboro City: back room"}       # no ", inner map " in the name
+    nv.towns = {**nv.towns, "30.0": "Rustboro City"}
+    nv.by_map = {**nv.by_map, "30.0": ["30.0:0"]}
+    nv.inner = {**nv.inner, "30.0": "Rustboro City: Devon Corp."}
+    assert "Rustboro City: back room" not in nv.resolve("Rustboro Bakery")["buildings"]
+    nv.inner.pop("30.0")
+    assert "Rustboro City: back room" in nv.resolve("Rustboro Bakery")["buildings"]
+
+
 def test_an_unknown_place_with_no_town_word_lists_no_buildings():
     assert "buildings" not in sign_nav().resolve("Bakery")
