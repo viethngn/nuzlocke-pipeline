@@ -1532,7 +1532,9 @@ def test_a_battle_trigger_behind_a_variable_may_start_one_and_walk_to_its_tile_i
     r = ex.walk_to(3, 0)
     assert r["reason"] == "trainer_ahead" and "Hiker Ed" in r["hint"]          # the sight still stops this walk
     ex._watchers = real
-    r = ex.walk_to(3, 0)
+    r = ex.walk_to(3, 0)                                                        # an internal walk: still stops
+    assert r["reason"] == "trainer_ahead" and (sim.s.x, sim.s.y) == (2, 0)
+    r = ex.walk_to(3, 0, onto_trigger=True)                                     # the player's own walk_to call
     assert r["status"] == "done" and (sim.s.x, sim.s.y) == (3, 0)
 
 

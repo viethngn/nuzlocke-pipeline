@@ -441,7 +441,8 @@ def walk_to(x: int, y: int, avoid_grass: bool = True, fight_trainers: bool = Fal
     args = {"x": x, "y": y, "avoid_grass": avoid_grass, "fight_trainers": fight_trainers, "confirm": confirm,
             "reason": reason, "detour_limit": detour_limit}
     return _play("walk_to", args, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].walk_to(
-        x, y, avoid_grass=avoid_grass, fight_trainers=fight_trainers, confirm=confirm, detour_limit=detour_limit))))
+        x, y, avoid_grass=avoid_grass, fight_trainers=fight_trainers, confirm=confirm, detour_limit=detour_limit,
+        onto_trigger=True))))
 
 
 @mcp.tool()

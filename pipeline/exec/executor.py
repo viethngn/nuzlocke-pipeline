@@ -793,7 +793,9 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
 
     def walk_to(self, x: int, y: int, *, avoid_grass: bool = True, max_steps: int = 200,
                 swim: bool = False, fight_trainers: bool = False, confirm: bool = False,
-                detour_limit: float | None = 1.5) -> dict:
+                detour_limit: float | None = 1.5, onto_trigger: bool = False) -> dict:
+        """`onto_trigger`: the player's own walk_to call (the MCP tool) sets it: a battle step trigger on the goal tile is
+        then the player's choice and is stepped onto. Every internal walk (pacing, travel legs, nudges) keeps the stop."""
         goal = (x, y)
         goal_d = {"type": "walk_to", "x": x, "y": y}
         steps = 0
@@ -936,7 +938,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
 
         while True:
             # a battle trigger on the goal tile is the player's choice: walk_to(x, y) to it is its way through
-            watchers = [w for w in self._watchers(s, world) if not (w.get("trigger") and goal in w["tiles"])]
+            watchers = [w for w in self._watchers(s, world)
+                        if not (onto_trigger and w.get("trigger") and goal in w["tiles"])]
             sight = set().union(*(w["tiles"] for w in watchers))
             # planned around a tile two trainers see even with fight_trainers (crossed only when no other way is
             # left: WALL_COST); the stop before it is only without the flag. fight_trainers takes the short way.
