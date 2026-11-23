@@ -63,7 +63,7 @@
 - world graph dropped 12 script_warp edge(s): no source region (e.g.  25.29 at None warp;  25.29 at None warp;  25.30 at None warp)
 - world graph dropped 30 warp edge(s): bad_warp_dest (e.g. Oldale Town 2.3 at [1, 6] map 2.2 has 2 warps, warp id 2; Dewford Town 3.2 at [1, 6] map 3.1 has 2 warps, warp id 2; Fallarbor Town 5.5 at [1, 6] map 5.4 has 2 warps, warp id 2)
 - world graph dropped 7 warp edge(s): warp tile off the map (e.g. Slateport City 0.1 at [40, 7] ; Slateport City 9.9 at [19, 15] ; Slateport City 9.9 at [20, 15] )
-- areas left on the level basis (no path from the start even with every gate open): jagged-pass, lavaridge-town, mirage-tower, mt-chimney, magma-hideout, seafloor-cavern, cave-of-origin, sootopolis-city, underwater-53, underwater-69, sealed-chamber, underwater-79, desert-ruins, inside-of-truck, secret-base, marine-cave, trainer-hill
+- areas left on the level basis (no path from the start even with every gate open): jagged-pass, lavaridge-town, mt-chimney, magma-hideout, seafloor-cavern, cave-of-origin, sootopolis-city, underwater-53, underwater-69, sealed-chamber, underwater-79, inside-of-truck, secret-base, marine-cave, trainer-hill
 - ticket-gated area battle-frontier: segment 5; the warp script checks S.S. Ticket, given by object 18 at (42, 10) on Mossdeep City 0.6 (script 0x0827A02A, segment 5)
 - ticket-gated area southern-island: segment 5; the warp script checks one of Aurora Ticket, Eon Ticket, Mystic Ticket, Old Sea Map, S.S. Ticket, given by object 18 at (42, 10) on Mossdeep City 0.6 (script 0x0827A02A, segment 5)
 - ticket-gated area birth-island: segment 5; the warp script checks one of Aurora Ticket, Eon Ticket, Mystic Ticket, Old Sea Map, S.S. Ticket, given by object 18 at (42, 10) on Mossdeep City 0.6 (script 0x0827A02A, segment 5)
@@ -260,8 +260,8 @@
 ### reach
 - areas: 99
 - on reach (free pass or earlier story path): 41
-- on level basis (no path): 17
-- on reach+levels (story edges only): 36
+- on level basis (no path): 15
+- on reach+levels (story edges only): 38
 - event-only: 0
 - ticket-gated (script warp whose script checks a ticket given somewhere reachable): 5
 - first segment changed: 33
@@ -274,9 +274,9 @@
 - evidence: HM badges are story.HM_BADGE, the Gen 3 rule (not verified in the ROM)
 
 ### Reach vs levels conflicts
-- count: 117
-- areas: 37
-- methods: 80
+- count: 120
+- areas: 39
+- methods: 81
 - evidence: dewford-town: level 0, reach 5 (no path without Surf)
 - evidence: granite-cave: level 0, reach 5 (no path without Surf)
 - evidence: pacifidlog-town: level 0, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
@@ -287,6 +287,7 @@
 - evidence: route-112: level 1, reach 5 (no path without Surf)
 - evidence: route-113: level 2, reach 5 (no path without Surf)
 - evidence: route-114: level 2, reach 5 (no path without Surf)
+- evidence: mirage-tower: level 2, reach 5 (every way is closed by item:734, whose opening is not placed: no earlier than segment 5, where that way is first reached)
 - evidence: route-105: level 3, reach 5 (no path without Surf)
 - evidence: route-108: level 3, reach 5 (no path without Surf)
 - evidence: abandoned-ship: level 3, reach 5 (no path without Surf)
@@ -310,6 +311,7 @@
 - evidence: verdanturf-town: level 12, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: battle-frontier: level 12, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: southern-island: level 12, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
+- evidence: desert-ruins: level 12, reach 5 (every way is closed by item:734, whose opening is not placed: no earlier than segment 5, where that way is first reached)
 - evidence: ancient-tomb: level 12, reach 12 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: birth-island: level 12, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: faraway-island: level 12, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
@@ -345,6 +347,7 @@
 - evidence: route-114 hidden: level 2, reach 5 (no path without Surf)
 - evidence: route-114 old_rod: level 2, reach 5 (no path without Surf)
 - evidence: route-114 good_rod: level 6, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3)
+- evidence: mirage-tower land: level 2, reach 5 (every way is closed by item:734, whose opening is not placed: no earlier than segment 5, where that way is first reached)
 - evidence: route-105 old_rod: level 3, reach 5 (no path without Surf)
 - evidence: route-108 old_rod: level 3, reach 5 (no path without Surf)
 - evidence: abandoned-ship old_rod: level 3, reach 5 (no path without Surf)

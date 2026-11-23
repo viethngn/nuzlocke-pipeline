@@ -78489,6 +78489,7 @@
     9
    ],
    "map": "0.11",
+   "ride": true,
    "checks": {
     "items": [],
     "flags": [
@@ -78541,6 +78542,7 @@
     9
    ],
    "map": "0.11",
+   "ride": true,
    "checks": {
     "items": [],
     "flags": [
@@ -80021,6 +80023,7 @@
     0
    ],
    "map": "0.19",
+   "ride": true,
    "checks": {
     "items": [],
     "flags": [
@@ -81294,6 +81297,7 @@
     24
    ],
    "map": "0.24",
+   "ride": true,
    "checks": {
     "items": [],
     "flags": [
