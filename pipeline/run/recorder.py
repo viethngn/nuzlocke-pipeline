@@ -966,7 +966,7 @@ class Recorder:
                 self._emit(t, data, after, ids=ids,
                            **({"shot": True, "milestone": "evolution"} if t == "evolution" else {}))
             elif t in ("ko", "faint", "faint_unknown", "partner_faint"):
-                self._emit(t, self._shot_data(args, ev), after, shot=True, milestone=t, ids=ids)
+                self._emit(t, self._shot_data(args, ev, getattr(before, "party", None)), after, shot=True, milestone=t, ids=ids)
             elif t == "battle_end":
                 self._ensure_battle(tool, out, before, after, ids, force=True)
                 self._open_battle = None
@@ -1014,28 +1014,36 @@ class Recorder:
             for n in sorted(set(ab) - set(bb)):
                 self._emit("badge", {"badge": n}, after, shot=True, milestone="badge", ids=ids)
 
-    def _shot_data(self, args, ev) -> dict:
+    def _shot_data(self, args, ev, party=None) -> dict:
         """Data of a ko/faint event: the actor's record plus the battle, the preview row for the move and the
-        agent's own reason (args["reason"], not the tool's status reason). A foe hit on ours reads `theirs`, or the
-        target's `switch_ins` row when it was on the bench in that preview (it came in this turn)."""
+        agent's own reason (args["reason"], not the tool's status reason). Rows are matched by battler identity
+        (personality), never by name or position alone: `party` is the party as the call began (index = party slot,
+        as `switch_ins` numbers it). A foe hit on ours reads `theirs` when the target was on the field in that
+        preview, or the target's own `switch_ins` row when it was on the bench (it came in this turn); our hit reads
+        `mine` when its attacker was on the field. No identified row: no prediction."""
         hit = ev.get("hit") or {}
         move = (hit.get("move") or "").casefold()
         pv = self._preview or {}
         ap, tp = hit.get("attacker_pos"), hit.get("target_pos")
         side = hit.get("side")
         foe = side == "foe"
-        target = str(hit.get("target") or "").casefold()
         bench = pv.get("switch_ins")
-        # shortcut: two bench members with the same displayed name collide; rows carry only `slot`, so there is no
-        # stabler key without changing the preview
-        inc = next((s for s in bench or [] if foe and target and isinstance(s, dict)
-                    and str(s.get("name") or "").casefold() == target), None)
-        # the singles preview does not name the active Pokémon; `switch_ins` has a row for every bench member, so a
-        # target with no named row is the active one only when the list is there and no row failed (an error row has
-        # no name and could be the target)
-        active = isinstance(bench, list) and all(isinstance(s, dict) and s.get("name") for s in bench)
-        rows = (inc.get("theirs") if inc else pv.get("theirs") if active else None) if foe \
-            else pv.get("mine") if side == "you" else None
+        mons = list(party or [])
+
+        def at(slot):
+            m = mons[slot] if isinstance(slot, int) and 0 <= slot < len(mons) else None
+            return getattr(m, "personality", None)
+        rows_of = {at(s.get("slot")): s for s in bench or [] if isinstance(s, dict)} if isinstance(bench, list) else {}
+
+        def on_field(p) -> bool:     # ours, and no bench row of that preview is it (`switch_ins` has every bench member)
+            return isinstance(bench, list) and p is not None and p not in rows_of and p in {at(i) for i in range(len(mons))}
+        # shortcut: our attacker is ruled out only when that preview had it on the bench, and the foe a row of `mine`
+        # is against is the one on the field at the preview (the preview names no foe identity): a foe sent in earlier
+        # in the same turn is not told apart
+        whom = ev.get("personality") if foe else ((ev.get("attacker") or {}).get("personality"))
+        inc = rows_of.get(whom) if foe and whom is not None else None
+        rows = (inc.get("theirs") if inc else pv.get("theirs") if on_field(whom) else None) if foe \
+            else pv.get("mine") if side == "you" and (whom is None or whom not in rows_of) else None
         dbl = isinstance(rows, dict)        # a double battle: the attacking seat's rows, then the numbers on the target
         rows = (rows.get(ap) or []) if dbl else rows or []
         row = next((r for r in rows

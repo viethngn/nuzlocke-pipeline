@@ -639,11 +639,36 @@ def test_shot_data_records_the_foe_row_that_killed_ours(tmp_path):
     rec._preview = {"mine": [{"move": "Bubble Beam", "maxPct": 1}],
                     "theirs": [{"move": "Gust", "maxPct": 9}, {"move": "Bubble Beam", "minPct": 12.8, "maxPct": 16}],
                     "switch_ins": [{"slot": 4, "name": "Lighthouse", "theirs": [{"move": "Bubble Beam", "maxPct": 50}]}]}
+    party = [mon(p) for p in (21, 22, 23, 24, 25)]          # slot 0 on the field, slot 4 on the bench
     hit = {"move": "Bubble Beam", "side": "foe", "target": "Monsoon", "source": "move"}
-    assert rec._shot_data({}, {"type": "faint", "hit": hit})["prediction"] == {"move": "Bubble Beam", "minPct": 12.8, "maxPct": 16}
+    assert rec._shot_data({}, {"type": "faint", "hit": hit, "personality": 21}, party)["prediction"] == \
+        {"move": "Bubble Beam", "minPct": 12.8, "maxPct": 16}
     # the switch-in that died: its own switch_ins row, not the active's
     hit = {**hit, "target": "Lighthouse"}
-    assert rec._shot_data({}, {"type": "faint", "hit": hit})["prediction"] == {"move": "Bubble Beam", "maxPct": 50}
+    assert rec._shot_data({}, {"type": "faint", "hit": hit, "personality": 25}, party)["prediction"] == \
+        {"move": "Bubble Beam", "maxPct": 50}
+
+
+def test_a_faints_prediction_is_its_own_battlers_row_when_names_repeat(tmp_path):    # task 30 fault 5
+    """The 20-HP lead and two bench members share a name: the KO hit on the lead reads the active's `theirs` row,
+    never a bench row of the same name; a target no row is for gets none."""
+    rec, _ = make(tmp_path, [st()])
+    rec._preview = {"mine": [], "theirs": [{"move": "Chop", "maxPct": 26}],
+                    "switch_ins": [{"slot": 1, "name": "Cove", "theirs": [{"move": "Chop", "maxPct": 9.8}]},
+                                   {"slot": 2, "name": "Cove", "theirs": [{"move": "Chop", "maxPct": 12}]}]}
+    party = [mon(31), mon(32), mon(33)]
+    hit = {"move": "Chop", "side": "foe", "target": "Cove", "source": "move"}
+    assert rec._shot_data({}, {"type": "faint", "hit": hit, "personality": 31}, party)["prediction"] == \
+        {"move": "Chop", "maxPct": 26}
+    assert rec._shot_data({}, {"type": "faint", "hit": hit, "personality": 33}, party)["prediction"] == \
+        {"move": "Chop", "maxPct": 12}
+    assert rec._shot_data({}, {"type": "faint", "hit": hit, "personality": 99}, party)["prediction"] is None
+    assert rec._shot_data({}, {"type": "faint", "hit": hit, "personality": 31})["prediction"] is None   # party unread
+    # our hit by a Pokémon that preview had on the bench is not the field's row
+    rec._preview["mine"] = [{"move": "Chop", "maxPct": 70}]
+    ours = {"move": "Chop", "side": "you", "source": "move"}
+    assert rec._shot_data({}, {"type": "ko", "hit": ours, "attacker": {"personality": 31}}, party)["prediction"]
+    assert rec._shot_data({}, {"type": "ko", "hit": ours, "attacker": {"personality": 32}}, party)["prediction"] is None
 
 
 def test_double_shot_data_reads_the_foe_seat_rows(tmp_path):
@@ -651,28 +676,31 @@ def test_double_shot_data_reads_the_foe_seat_rows(tmp_path):
     rec._preview = {"format": "double", "mine": {},
                     "theirs": {"foe_right": [{"move": "Ember", "vs": {"left": {"maxPct": 30}, "right": {"maxPct": 60}}}]},
                     "switch_ins": [{"slot": 3, "name": "Buoy", "theirs": {"foe_right": [{"move": "Ember", "maxPct": 70}]}}]}
+    party = [mon(p) for p in (41, 42, 43, 44)]
     hit = {"move": "Ember", "side": "foe", "attacker_pos": "foe_right", "target_pos": "right", "target": "Kelp",
            "source": "move"}
-    assert rec._shot_data({}, {"type": "faint", "hit": hit})["prediction"] == {"maxPct": 60}
-    assert rec._shot_data({}, {"type": "faint", "hit": {**hit, "target": "Buoy"}})["prediction"] == \
-        {"move": "Ember", "maxPct": 70}
+    assert rec._shot_data({}, {"type": "faint", "hit": hit, "personality": 42}, party)["prediction"] == {"maxPct": 60}
+    assert rec._shot_data({}, {"type": "faint", "hit": {**hit, "target": "Buoy"}, "personality": 44}, party)[
+        "prediction"] == {"move": "Ember", "maxPct": 70}
 
 
 def test_shot_data_no_prediction_when_the_row_cannot_be_identified(tmp_path):
     rec, _ = make(tmp_path, [st()])
     theirs = [{"move": "Bubble Beam", "maxPct": 16}]
+    party = [mon(51), mon(52), mon(53), mon(54), mon(55)]
     hit = {"move": "Bubble Beam", "side": "foe", "target": "Lighthouse", "source": "move"}
-    # the target's switch_ins row failed to build: it may be the target, so the active's rows are not recorded
+    ev = {"type": "faint", "hit": hit, "personality": 55}
+    # the target's switch_ins row failed to build: it is the target, so no row is recorded
     rec._preview = {"mine": [], "theirs": theirs, "switch_ins": [{"slot": 1, "name": "Buoy", "theirs": []},
                                                                  {"slot": 4, "error": "KeyError: 1"}]}
-    assert rec._shot_data({}, {"type": "faint", "hit": hit})["prediction"] is None
+    assert rec._shot_data({}, ev, party)["prediction"] is None
     rec._preview = {"mine": [], "theirs": theirs}          # no bench list: the active cannot be told apart
-    assert rec._shot_data({}, {"type": "faint", "hit": hit})["prediction"] is None
+    assert rec._shot_data({}, ev, party)["prediction"] is None
     rec._preview = {"mine": [], "theirs": theirs, "switch_ins": []}   # no bench: the target is the active
-    assert rec._shot_data({}, {"type": "faint", "hit": hit})["prediction"] == theirs[0]
+    assert rec._shot_data({}, ev, party)["prediction"] == theirs[0]
     # a hit whose side is unknown reads neither side's rows
     rec._preview = {"mine": [{"move": "Bubble Beam", "maxPct": 1}], "theirs": theirs, "switch_ins": []}
-    assert rec._shot_data({}, {"type": "faint", "hit": {**hit, "side": "unknown"}})["prediction"] is None
+    assert rec._shot_data({}, {**ev, "hit": {**hit, "side": "unknown"}}, party)["prediction"] is None
 
 
 def test_evolution_without_identity_is_filled_from_the_party_diff(tmp_path):
