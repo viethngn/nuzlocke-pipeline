@@ -319,14 +319,17 @@ def _shut_ways(graph, full: Reach):
     return ways
 
 
-def _gated_levels(level: int | None, shut) -> tuple[int, dict] | None:
-    """For a level-basis segment with no open way: (the later of the level estimate and the segment the closing gates are
-    first reached, the conflict naming them); None when nothing closes the way (no way at all) or no level evidence."""
+def _gated_levels(level: int | None, shut, maybe: int | None = None) -> tuple[int, dict] | None:
+    """For a level-basis segment with no open way: (the later of the level estimate, the segment the closing gates are
+    first reached and `maybe`, where the way is first reached with every unread condition open; the conflict naming
+    them); None when nothing closes the way (no way at all) or no level evidence."""
     if shut is None or level is None:
         return None
     at, gates = shut
-    return max(level, at), {"level": level, "reach": at, "why": f"every way is closed by {', '.join(gates)}, whose "
-                            f"opening is not placed: no earlier than segment {at}, where that way is first reached"}
+    floor = max(at, maybe) if maybe is not None else at
+    return max(level, floor), {"level": level, "reach": floor, "why": f"every way is closed by {', '.join(gates)}, "
+                               f"whose opening is not placed: no earlier than segment {floor}, where that way is first "
+                               "reached" + (" with every unread condition open" if floor != at else "")}
 
 
 def apply_reach(areas: list[dict], graph, events: list[dict], segments: list[dict], seeds: set[str],
@@ -384,12 +387,12 @@ def apply_reach(areas: list[dict], graph, events: list[dict], segments: list[dic
                 v, basis = None, "event"
                 a["event"] = True
                 event_only.append(a["id"])
-        gated = _gated_levels(a["first_segment"], ways(a["maps"])) if basis == "levels" else None
+        mb = [maybe.map_seg[k] for k in a["maps"] if k in maybe.map_seg]
+        gated = _gated_levels(a["first_segment"], ways(a["maps"]), min(mb) if mb else None) if basis == "levels" else None
         if gated:       # levels alone may not put it before the gate that closes every way is even reached
             v, basis = gated[0], "reach+levels"
         a["first_segment_reach"], a["segment_basis"] = v, basis
         a.pop("segment_conflict", None)
-        mb = [maybe.map_seg[k] for k in a["maps"] if k in maybe.map_seg]
         c = gated[1] if gated else _conflict(a["first_segment"], v, basis, _gates("land", a["maps"], free, nodes_by_map,
                                                                               a["first_segment"]),
                                              min(f) if f else None, min(st) if st else None, min(mb) if mb else None)
@@ -412,7 +415,9 @@ def apply_reach(areas: list[dict], graph, events: list[dict], segments: list[dic
                     full_m = _method_seg(method, keys, full, nodes_by_map, rod_item)
                     v, basis = (None if full_m is None else max(full_m, tseg)), "ticket"
                 elif basis == "levels" and (gated := _gated_levels(info.get("available_from_segment"),
-                                                                     ways(keys, method == "water"))):
+                                                                     ways(keys, method == "water"),
+                                                                     _method_seg(method, keys, maybe, nodes_by_map,
+                                                                                 rod_item))):
                     v, basis = gated[0], "reach+levels"
                 info["opens_segment_reach"] = v
                 info["opens_basis"] = basis
