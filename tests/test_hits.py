@@ -447,3 +447,11 @@ def test_a_multi_hit_kos_effectiveness_printed_after_the_faint_is_the_moves():  
                    ("Wild WURMPLE fainted!", snap(foe_hp=0)), ("Wild WURMPLE used TACKLE!", snap(foe_hp=0)),
                    ("It's not very effective…", snap(you_hp=15, foe_hp=0))])
     assert [h["effectiveness"] for h in hits] == ["super", "not_very"]
+
+
+def test_a_delayed_hits_effectiveness_is_never_the_last_moves():      # review A1
+    _, hits = run([("HOTWINGS used DOUBLE KICK!", snap()), ("Wild WURMPLE fainted!", snap(foe_hp=0)),
+                   ("Wild ZUBAT took the Future Sight attack!", snap(foe_hp=0)),
+                   ("It's super effective!", snap(foe_hp=0))])
+    assert hits[0]["move"] == "DOUBLE KICK" and hits[0]["effectiveness"] == "normal"
+    assert "super effective" not in hits[0]["text"]
