@@ -9,7 +9,7 @@ from __future__ import annotations
 import struct
 from dataclasses import dataclass
 
-from pipeline.battle.screen import PRINTER_SIZE, is_prompt, printer_state, text_wait_printer
+from pipeline.battle.screen import PRINTER_SIZE, is_prompt, printer_state, text_wait_printer, waits_for_press
 from pipeline.battle.seats import battle_format
 from pipeline.battle.state import TEXT_BYTES
 from pipeline.emu.client import EmuClient
@@ -77,7 +77,7 @@ def read_field_screen(c: EmuClient, p: Profile) -> FieldScreen:
     if mode == "battle":
         # a choosing controller wins over the text; a question is never answered by a blind A
         phase = kind[ctrls[chooser]] if chooser is not None else "prompt" if is_prompt(
-            text, "idle" if pstate == "printing" else pstate) else "busy"   # doubles has no printing wait: as before
+            text, "idle" if pstate == "printing" else pstate, waits_for_press(res[4])) else "busy"   # doubles has no printing wait: as before
 
     def cursors(raw: bytes) -> tuple:
         return tuple(raw[b] if b < len(raw) else None for b in range(4))

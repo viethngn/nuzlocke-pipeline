@@ -12,7 +12,8 @@ from dataclasses import dataclass
 
 from pipeline.battle.state import BATTLE_TYPE_TRAINER, TEXT_BYTES
 from pipeline.emu.client import EmuClient
-from pipeline.rom.charmap import decode_text
+from pipeline.rom.charmap import (_EXT_ARGS, EXT_CTRL, NEWLINE, ONE_ARG_SINGLES, PLACEHOLDER, PROMPT_CLEAR, PROMPT_SCROLL,
+                                  TERMINATOR, decode_text)
 from pipeline.rom.profile import Profile, require
 
 BATTLE_TYPE_DOUBLE = 1 << 0
@@ -69,14 +70,43 @@ def text_wait_printer(p: Profile) -> int | None:
     return int(m["printer"], 16)
 
 
-def is_prompt(text: str, printer: str | None = None) -> bool:
+PAUSE_UNTIL_PRESS = 0x09      # EXT_CTRL_CODE_PAUSE_UNTIL_PRESS
+
+
+def waits_for_press(raw: bytes) -> bool:
+    """The string's last page waits for A: a \\l, \\p or PAUSE_UNTIL_PRESS after its last printed character. Only
+    these codes put a text printer in a wait state (pokeemerald RenderText); a yes/no question ends at its terminator
+    and its box is drawn after it, so a question page that waits for A is a text page, before and after that A (the
+    buffer keeps the line, with the printer idle, while the next scene loads: a two-trainer double's defeat line)."""
+    wait, i, n = False, 0, len(raw)
+    while i < n:
+        b = raw[i]
+        i += 1
+        if b == TERMINATOR:
+            break
+        if b in (PROMPT_SCROLL, PROMPT_CLEAR):
+            wait = True
+        elif b == EXT_CTRL:
+            if i >= n:
+                break
+            wait = wait or raw[i] == PAUSE_UNTIL_PRESS
+            i += 1 + _EXT_ARGS.get(raw[i], 0)
+        elif b == PLACEHOLDER or b in ONE_ARG_SINGLES:
+            i += 1
+        elif b != NEWLINE:
+            wait = False            # a printed character after the wait: a later page
+    return wait
+
+
+def is_prompt(text: str, printer: str | None = None, waits: bool = False) -> bool:
     """A battle question (known prompt, or any '?' line but the action menu's): never answered by a blind A.
     `printer` (`printer_state`; None when unreadable) makes an unknown '?' line a prompt only when the printer is idle:
     a yes/no box is drawn after its question has printed, so a line still printing or waiting for A (a trainer's
-    "I'm in shock--I lost?") is not one."""
+    "I'm in shock--I lost?") is not one. `waits` (waits_for_press of the raw text): the line's page waits for A, so
+    it is a text page whatever the printer reads."""
     t = flat(text)
     return any(pat in t for pat, _ in PROMPT_KINDS) or (t.endswith("?") and not t.startswith("what will")
-                                                        and printer in (None, "idle"))
+                                                        and printer in (None, "idle") and not waits)
 
 
 def printer_state(raw: bytes) -> str:
@@ -160,7 +190,7 @@ def read_screen(c: EmuClient, p: Profile) -> Screen:
             phase = "prompt"                # a known question is a prompt whatever the printer does
         elif pstate == "printing":
             phase = "printing"              # neither a question nor a page to press yet: wait for it
-        elif is_prompt(text, pstate):
+        elif is_prompt(text, pstate, waits_for_press(res[4])):
             # a question is never answered by a blind A: unknown yes/no boxes stop the loop too. The text decides,
             # with the message printer's state for an unknown '?' line: the yes/no controller signature is the idle
             # function between text pages too.

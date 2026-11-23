@@ -650,7 +650,7 @@ class DoublesMixin:
             if raw in call.stale:
                 self._wait(call, IDLE_STEP)     # the buffer still holds the question just answered
                 return None
-            return self._prompt_stop(call, scr)
+            return self._prompt_stop(call, replace(scr, text=f.text, vartext=f.vartext))   # the read that judged it
         if not raw or raw.lower().startswith("what will"):
             self._wait(call, IDLE_STEP)         # between seats or before a menu takes input: never an A here
             return None
