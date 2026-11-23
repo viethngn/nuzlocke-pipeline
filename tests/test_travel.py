@@ -709,3 +709,21 @@ def test_the_final_tile_walk_passes_on_a_detour_stop():
     sim.on_walk = lambda sim, x, y: {"status": "interrupted", "reason": "trainer_ahead", "steps": 0, "detour": True}
     r = sim.travel_to([0, 0, 2, 2])
     assert r["reason"] == "trainer_ahead" and r["detour"] is True
+
+
+def test_a_leg_moved_by_a_step_trigger_has_no_resume_and_names_it():
+    t = {"at": [3, 0], "kind": "push_back", "what": "a step trigger at (3,0) pushes you back"}
+    sim = Sim()
+    sim.on_walk = lambda sim, x, y: {"status": "interrupted", "reason": "step_trigger", "steps": 1, "trigger": t,
+                                     "hint": "the press right from (2, 0) left you at (1, 0)"}
+    r = sim.travel_to([0, 1])
+    assert r["reason"] == "step_trigger" and "resume" not in r and r["trigger"] == t
+
+
+def test_a_dialogue_stop_on_a_trigger_keeps_its_trigger_and_a_leg_names_its_crossings():
+    t = {"at": [3, 0], "kind": "scene", "what": "a step trigger at (3,0) starts a scene"}
+    sim = Sim()
+    sim.on_walk = lambda sim, x, y: {"status": "interrupted", "reason": "dialogue", "steps": 1, "trigger": t,
+                                     "triggers_on_path": [t], "hint": 'on screen: "Hey!"'}
+    r = sim.travel_to([0, 1])
+    assert r["reason"] == "dialogue" and r["trigger"] == t and r["legs"][-1]["triggers_on_path"] == [t]

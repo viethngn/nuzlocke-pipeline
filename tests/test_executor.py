@@ -1098,3 +1098,141 @@ def test_the_walking_methods_stop_for_the_encounter_unless_a_caller_confirms():
     import inspect
     for f in (Executor.walk_to, Executor.travel_to, Executor.heal_at_center):
         assert inspect.signature(f).parameters["confirm"].default is False
+
+
+# -- step triggers (Task 18)
+from pipeline.exec.travel import GateView, Nav  # noqa: E402
+from pipeline.world.graph import Graph  # noqa: E402
+
+GOGGLES = 734
+
+
+def _trig(at, kind="push_back", item=None, elevation=0, moves=True, message=True):
+    return {"at": list(at), "elevation": elevation, "var": 0x4003, "value": 0, "script": "0x082898BD", "kind": kind,
+            "kinds": [kind], "item": item,
+            "branches": [{"when": [{"item": item, "held": False}] if item else [], "classes": [kind],
+                          "moves_player": moves, "message": message}]}
+
+
+def _with_triggers(sim, *recs, keys=None):
+    ex = make(sim)
+    nav = Nav(Graph(nodes=[], edges=[]))
+    for r in recs:
+        nav.triggers.setdefault("0.0", {}).setdefault(tuple(r["at"]), []).append(r)
+    ex._travel_nav = nav
+    ex._gate_view = lambda s: GateView(key_items=keys)
+    ex._items_cache = {GOGGLES: {"id": GOGGLES, "name": "Go-Goggles"}}
+    return ex
+
+
+def _fence():
+    """A wall down x=3 open at y=0 and y=5 only: round by y=5 is 10 steps longer than through (3,0)."""
+    cells = {(3, y): (1, 0) for y in range(1, 5)}
+    return Sim(make_world(cells=cells), facing="right", walls=set(cells))
+
+
+def test_walk_without_triggers_json_says_nothing_of_triggers():
+    sim = _fence()
+    ex = make(sim)
+    ex._nav = lambda: (_ for _ in ()).throw(FileNotFoundError("world_graph.json"))
+    r = ex.walk_to(6, 0)
+    assert r["status"] == "done" and r["steps"] == 6 and "triggers_on_path" not in r and "trigger" not in r
+
+
+def test_walk_goes_round_a_push_back_without_its_item_and_through_it_with_it():
+    sim = _fence()
+    r = _with_triggers(sim, _trig((3, 0), item=GOGGLES), keys=set()).walk_to(6, 0)
+    assert r["status"] == "done" and r["steps"] == 16 and "triggers_on_path" not in r
+    sim = _fence()
+    r = _with_triggers(sim, _trig((3, 0), item=GOGGLES), keys={GOGGLES}).walk_to(6, 0)
+    assert r["status"] == "done" and r["steps"] == 6
+    assert r["triggers_on_path"] == [{"at": [3, 0], "kind": "push_back", "item": "Go-Goggles", "what":
+                                      "a step trigger at (3,0) pushes you back unless item Go-Goggles is in the bag; "
+                                      "it runs only while variable 0x4003 is 0"}]
+
+
+def test_walk_crosses_a_trigger_when_there_is_no_way_round_and_names_it():
+    cells = {(3, y): (1, 0) for y in range(1, H)}
+    sim = Sim(make_world(cells=cells), facing="right", walls=set(cells))
+    r = _with_triggers(sim, _trig((3, 0), kind="map_change", moves=False)).walk_to(6, 0)
+    assert r["status"] == "done" and r["steps"] == 6
+    assert [t["at"] for t in r["triggers_on_path"]] == [[3, 0]]
+    assert "changes the room's tiles" in r["triggers_on_path"][0]["what"]
+
+
+def test_a_trigger_on_another_elevation_is_not_a_crossing():
+    sim = Sim(make_world(), facing="right")
+    r = _with_triggers(sim, _trig((2, 0), elevation=4)).walk_to(4, 0)
+    assert r["status"] == "done" and r["steps"] == 4 and "triggers_on_path" not in r
+
+
+def test_a_walk_stopped_by_dialogue_on_a_trigger_names_it():
+    cells = {(3, y): (1, 0) for y in range(1, H)}
+    sim = Sim(make_world(cells=cells), facing="right", walls=set(cells))
+
+    def hook(sim, key):
+        sim.step(key)
+        if (sim.s.x, sim.s.y) == (3, 0):
+            sim.s.mode, sim.s.text = "dialogue", "The sandstorm is vicious."
+        return True
+    sim.hook = hook
+    r = _with_triggers(sim, _trig((3, 0), item=GOGGLES), keys=set()).walk_to(6, 0)
+    assert (r["status"], r["reason"]) == ("interrupted", "dialogue")
+    assert r["trigger"]["kind"] == "push_back" and r["trigger"]["at"] == [3, 0]
+    assert "a step trigger at (3,0) pushes you back unless item Go-Goggles is in the bag" in r["hint"]
+
+
+def test_a_walk_pushed_back_by_a_trigger_stops_and_does_not_try_again():
+    cells = {(3, y): (1, 0) for y in range(1, H)}
+    sim = Sim(make_world(cells=cells), facing="right", walls=set(cells))
+
+    def hook(sim, key):
+        sim.step(key)
+        if (sim.s.x, sim.s.y) == (3, 0):
+            sim.s.x = 1                 # the script walks the player back, with no message
+        return True
+    sim.hook = hook
+    r = _with_triggers(sim, _trig((3, 0), message=False)).walk_to(6, 0)
+    assert (r["status"], r["reason"]) == ("interrupted", "step_trigger")
+    assert sim.presses == ["Right"] * 3 and r["trigger"]["at"] == [3, 0]
+    assert "left you at (1, 0)" in r["hint"] and "pushes you back" in r["hint"]
+
+
+def test_a_walk_pushed_back_to_where_it_pressed_stops_too():
+    cells = {(3, y): (1, 0) for y in range(1, H)}
+    sim = Sim(make_world(cells=cells), facing="right", walls=set(cells))
+
+    def hook(sim, key):
+        sim.step(key)
+        if (sim.s.x, sim.s.y) == (3, 0):
+            sim.s.x = 2
+        return True
+    sim.hook = hook
+    r = _with_triggers(sim, _trig((3, 0), message=False)).walk_to(6, 0)
+    assert r["reason"] == "step_trigger" and sim.presses == ["Right"] * 3
+
+
+def test_step_pushed_back_by_a_trigger_is_not_blocked_and_presses_once():
+    sim = Sim(make_world(), facing="right")
+
+    def hook(sim, key):
+        sim.step(key)
+        if (sim.s.x, sim.s.y) == (1, 0):
+            sim.s.x = 0
+        return True
+    sim.hook = hook
+    r = _with_triggers(sim, _trig((1, 0), message=False)).step("right", 2)
+    assert (r["status"], r["reason"]) == ("interrupted", "step_trigger") and r["presses"] == 1
+    assert r["trigger"]["at"] == [1, 0] and r["triggers_on_path"][0]["at"] == [1, 0]
+
+
+def test_step_into_a_wall_stays_blocked_with_triggers_elsewhere():
+    sim = Sim(make_world(), facing="right", walls={(2, 0)})
+    r = _with_triggers(sim, _trig((5, 5))).step("right", 3)
+    assert r["status"] == "failed" and r["reason"] == "blocked" and r["blocked"] == [1, 0, "right"]
+
+
+def test_a_bump_next_to_a_push_back_whose_item_is_held_stays_a_bump():
+    sim = Sim(make_world(), facing="right", walls={(3, 0)})
+    r = _with_triggers(sim, _trig((2, 0), item=GOGGLES), keys={GOGGLES}).step("right", 3)
+    assert r["status"] == "failed" and r["reason"] == "blocked" and r["blocked"] == [2, 0, "right"]
