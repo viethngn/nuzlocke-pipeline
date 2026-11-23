@@ -954,9 +954,16 @@ class TravelMixin:
 
         def first_leg_open(edges) -> bool:     # travel_to refuses a plan whose first leg the live grid can not walk
             e = edges[0] if edges else None
-            return e is None or e["map"] != here_key or plan_path(
-                world, (s.x, s.y), s.elevation, tuple(e["at"]), s.objects,
-                swim=nav.nodes[e["from"]]["kind"] == "water") is not None
+            if e is None or e["map"] != here_key:
+                return True
+            tiles = [tuple(e["at"])]
+            if e["gate"] == "prompt_door":      # walked to a tile in front of the door, never onto it (_prompt_door)
+                label, node_id = self._regions(e["map"])
+                tiles = [t for dx, dy in DELTA.values() if (t := (e["at"][0] - dx, e["at"][1] - dy)) in label
+                         and node_id(label[t]) == e["from"]]
+            return any(t == (s.x, s.y) or plan_path(world, (s.x, s.y), s.elevation, t, s.objects,
+                                                    swim=nav.nodes[e["from"]]["kind"] == "water") is not None
+                       for t in tiles)
         # the walk to each plan's first edge is counted in steps on the live grid, so any node of the live region can start it
         plans = sorted(min(((p["cost"], k, p["edges"]) for p in ps), key=lambda t: t[0]) for k in keys
                        if (ps := [p for h in starts for p in [nav.plan(h, set(nav.by_map.get(k, ())), gates)]
