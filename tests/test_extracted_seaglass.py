@@ -125,6 +125,19 @@ def test_world_graph_has_the_four_rides():
     assert [e for e in g["edges"] if e.get("ride")] == list(rides.values())       # the fix wave's re-extraction
 
 
+def test_world_graph_keeps_the_variable_condition_of_its_var_gated_edges():
+    """Fix round 5, Task 14: the Route 104 dock ride and the two swapped-layout doors carry `var_when` (skipped until
+    the re-extraction writes the key)."""
+    g = _load("world_graph")
+    gated = [e for e in g["edges"] if e.get("var_gated")]
+    if not any("var_when" in e for e in gated):
+        pytest.skip("world_graph.json predates var_when")
+    when = {(e["map"], tuple(e["at"])): e["var_when"] for e in gated}
+    assert when[("0.19", (0, 0))] == [[{"var": 0x408E, "op": "==", "value": 1}]]
+    assert {v["var"] for path in when[("0.46", (36, 6))] for v in path} == {0x405E}
+    assert all("var_when" in e for e in gated)
+
+
 def test_mirage_tower_is_no_earlier_than_its_go_goggles_gate():
     """Fix wave: its only ways are behind the Go-Goggles step trigger (item 734, no placed source): levels alone said 2."""
     a = next(a for a in _load("areas")["areas"] if a["id"] == "mirage-tower")
