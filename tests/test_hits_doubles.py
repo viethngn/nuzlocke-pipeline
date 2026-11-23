@@ -1,5 +1,6 @@
 """FieldHitTracker: hits and faints by position and HP change (plan Review Focus 4)."""
 from pipeline.battle.hits_doubles import FieldHitTracker, position_of
+from tests.test_hits import MOVES
 
 SEAT = {"left": "you", "right": "you", "foe_left": "foe", "foe_right": "foe"}
 BATTLER = {"left": 0, "foe_left": 1, "right": 2, "foe_right": 3}
@@ -17,7 +18,8 @@ def field(left=20, right=20, fl=20, fr=20, *, names=("GALE", "KNOT", "LOTAD", "L
 
 
 def run(pages, settled=None):
-    t = FieldHitTracker(lambda: settled)
+    t = FieldHitTracker(lambda: settled, lambda m: "EFFECT_LEECH_SEED" if m == "Leech Seed" else "EFFECT_HIT",
+                        move_row=MOVES.get)
     ev = []
     for text, s in pages:
         ev += t.feed(text, s)
@@ -181,3 +183,36 @@ def test_an_unnamed_confusion_self_hit_then_a_faint_is_that_positions():
     conf = ev[0]["hit"]
     assert (conf["source"], conf["target_pos"], conf["side"], conf["damage"]) == ("confusion", "right", "you", 4), ev
     assert ev[0]["pos"] == "right" and len(hits) == 1
+
+
+def test_leech_seed_heals_the_seeders_position_on_its_own_record():
+    """run-live-checks-3 e000667 in a double: the berry keeps its 10, the seeder's 2 is its own heal record."""
+    names = ("GALE", "KNOT", "LOTAD", "ZUBAT")
+    _, hits = run([("GALE used Leech Seed!", field(left=5, names=names)),
+                   ("The opposing LOTAD was seeded!", field(left=5, names=names)),
+                   ("GALE's Oran Berry restored health!", field(left=5, names=names)),
+                   ("The opposing LOTAD's health is sapped by Leech Seed!", field(left=17, fl=18, names=names))],
+                  settled=field(left=17, fl=18, names=names))
+    berry, sap, heal = hits[1:]
+    assert (berry["target_pos"], berry["damage"], berry["hp_after"]) == ("left", -10, 15)
+    assert (sap["target_pos"], sap["side"], sap["damage"], sap["unknown"]) == ("foe_left", "you", 2, [])
+    assert (heal["source"], heal["heal"], heal["target_pos"], heal["target"], heal["damage"], heal["hp_before"],
+            heal["hp_after"], heal["unknown"]) == ("leech_seed", True, "left", "GALE", -2, 15, 17, [])
+
+
+def test_binding_damage_names_its_side_move_and_user():
+    names = ("GALE", "KNOT", "TRAPINCH", "ZUBAT")
+    _, hits = run([("The opposing TRAPINCH used Sand Tomb!", field(names=names)),
+                   ("KNOT was trapped by SAND TOMB!", field(right=12, names=names)),
+                   ("KNOT is hurt by Sand Tomb!", field(right=12, names=names))], settled=field(right=10, names=names))
+    tomb = hits[1]
+    assert (tomb["side"], tomb["move"], tomb["source"], tomb["attacker"], tomb["attacker_pos"], tomb["target_pos"],
+            tomb["damage"], tomb["unknown"]) == ("foe", "Sand Tomb", "move", "The opposing TRAPINCH", "foe_left",
+                                                 "right", 2, [])
+
+
+def test_self_move_hits_no_one():
+    names = ("GALE", "KNOT", "MAKUHITA", "ZUBAT")
+    _, hits = run([("The opposing MAKUHITA used Bulk Up!", field(names=names)),
+                   ("The opposing MAKUHITA's Attack rose!", field(names=names))], settled=field(names=names))
+    assert hits == []
