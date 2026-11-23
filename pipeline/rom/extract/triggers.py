@@ -23,7 +23,8 @@ through (no case matched; a release or closemessage between) is kept with
   unknown         the walk could not follow it (unknown opcode, a relative or native jump, too many paths).
 `kind` = the trigger's first class in KIND_ORDER; `kinds` = all; `item` = the item every push-back branch runs without
 ("pushed back unless the bag holds it"), else null; `battle` {trainers: [[trainer ids of one branch]], wild: [species]}
-when any branch (an unsure one too) starts a battle.
+when any branch (an unsure one too) starts a battle, and then `armed_while` [{flag, set}]: the flag checks every map
+script of the map that arms it (sets its var to its value) passes, when there are such checks.
 """
 from __future__ import annotations
 
@@ -282,7 +283,12 @@ def coord_triggers(rom, profile, maps) -> tuple[dict, Counter]:
     std = _addr(profile.rom_tables["std_scripts"]["addr"]) if "std_scripts" in profile.rom_tables else None
     out: dict[str, list] = {}
     bad: Counter = Counter()
-    for e in event_scripts(rom, profile, maps):
+    events = list(event_scripts(rom, profile, maps))
+    map_scripts: dict[str, list[int]] = {}
+    for e in events:
+        if e["source"] == "map_script" and e["script"] and rom.contains(e["script"]):
+            map_scripts.setdefault(e["map"], []).append(e["script"])
+    for e in events:
         if e["source"] != "coord":
             continue
         sc, var, value = e["script"], e["var"], e["value"]
@@ -317,6 +323,8 @@ def coord_triggers(rom, profile, maps) -> tuple[dict, Counter]:
             "sets": {"flags": sorted({f for b in branches for f in b["sets"]["flags"]}),
                      "vars": sorted({tuple(v) for b in branches for v in b["sets"]["vars"]})},
             **({"battle": battle} if battle else {}),
+            **({"armed_while": arm} if battle and var and (arm := _armed_while(rom, map_scripts.get(e["map"], ()), var,
+                                                                               value, cmds, std)) else {}),
             "branches": branches})
     for recs in out.values():
         for r in recs:
@@ -324,6 +332,18 @@ def coord_triggers(rom, profile, maps) -> tuple[dict, Counter]:
             if "trainers" in r.get("battle", {}):
                 r["battle"]["trainers"] = [list(t) for t in r["battle"]["trainers"]]
     return out, bad
+
+
+def _armed_while(rom, scripts, var: int, value: int, cmds, std) -> list[dict] | None:
+    """The flag checks every path of the map's own scripts that arms a trigger (`setvar var, value`) passes, as
+    [{flag, set}]; None when no map script arms it or the paths share no flag check (a variable, or nothing, decides).
+    shortcut: a path's checks after the setvar count too; a check there only makes the stop end later (safe)."""
+    arming = [when for sc in scripts for when, trail, _why in script_paths(rom, sc, cmds, std)[0]
+              if any(c.name == "setvar" and c.args[:2] == [var, value] for c in trail)]
+    if not arming:
+        return None
+    common = [c for c in arming[0] if "flag" in c and all(c in w for w in arming[1:])]
+    return common or None
 
 
 def trigger_gates(data: dict) -> dict[str, list]:
