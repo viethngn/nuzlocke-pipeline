@@ -175,8 +175,8 @@ class FieldMixin(StatusMixin):
     def _foot_regions(self, s):
         """(region label per tile, labels reachable on foot from the player) from the world graph, or None when this
         map has no graph regions. On foot: free steps, ledges, currents, flag_clear / item_ball gates whose flag is set or
-        unread, and item gates (a step trigger that turns back a player without the item) whose item is in the Key Items
-        pocket or the pocket is unread; no field move (walk_to can not use one)."""
+        unread, and item gates (a step trigger that turns back a player without the item) whose item is in the bag (an
+        unread bag or pocket keeps the gate closed, as travel's does); no field move (walk_to can not use one)."""
         if not hasattr(self, "_regions") or getattr(self, "_graph_stale", bool)():
             return None
         key = f"{s.map_group}.{s.map_num}"
@@ -186,7 +186,7 @@ class FieldMixin(StatusMixin):
             return None
         out = getattr(self._nav(), "out", {})
 
-        keys = []           # [Key Items ids or None], read at the first item gate
+        keys = []           # [the bag's GateView], read at the first item gate
 
         def walkable(e):
             g = e["gate"] or ""
@@ -194,8 +194,8 @@ class FieldMixin(StatusMixin):
                 return e["kind"] == "gate"
             if g.startswith("item:"):
                 if not keys:
-                    keys.append(self._gate_view(s).key_items if hasattr(self, "_gate_view") else None)
-                return keys[0] is None or int(g.split(":")[1]) in keys[0]
+                    keys.append(self._gate_view(s) if hasattr(self, "_gate_view") else None)
+                return keys[0] is not None and bool(keys[0].holds(int(g.split(":")[1])))
             return g.startswith(("flag_clear:", "item_ball:")) and (not s.flags or s.flag(int(g.split(":")[1])))
 
         ids = {node_id(i): i for i in set(label.values())}
@@ -207,6 +207,12 @@ class FieldMixin(StatusMixin):
                     seen.add(j)
                     todo.append(j)
         return label, seen, ids, out
+
+    def _unread_note(self, s, gate) -> str:
+        """" (the bag could not be read)" for an item gate whose item's pocket can not be read, else ""."""
+        if not str(gate).startswith("item:") or not hasattr(self, "_gate_view"):
+            return ""
+        return " (the bag could not be read)" if self._gate_view(s).holds(int(gate.split(":")[1])) is None else ""
 
     def _pace_pair(self, world, s, kinds, swim):
         """Two tiles to pace between: the nearest reachable encounter tile and a neighbour of it that is
@@ -225,8 +231,8 @@ class FieldMixin(StatusMixin):
             label, seen, ids, out = foot
             cands = [t for t in cands if label.get(t) in seen]
             if not cands:          # name the gate into the nearest tile's region (the world graph's static view)
-                gate = next((f"{e['gate']} at {tuple(e['at'])}" for n, i in ids.items() if i in seen
-                             for e in out.get(n, ()) if ids.get(e["to"]) == label.get(nearest)), None)
+                gate = next((f"{e['gate']} at {tuple(e['at'])}" + self._unread_note(s, e["gate"]) for n, i in ids.items()
+                             if i in seen for e in out.get(n, ()) if ids.get(e["to"]) == label.get(nearest)), None)
                 return (nearest, gate)
         # out of unbeaten trainers' sight and off step triggers the walk costs (a push-back would end every leg) first:
         # such a tile comes only when no other pair is found

@@ -708,13 +708,20 @@ def test_heal_passes_interacts_refusals_and_a_move_through_with_their_own_hint()
 
 
 # -- step triggers (Task 18)
-@pytest.mark.parametrize("keys, reachable", [({734}, True), (None, True), (set(), False)])
-def test_land_grass_behind_an_item_gate_is_reachable_with_the_item_or_an_unread_bag(keys, reachable):
+@pytest.mark.parametrize("keys, unread, reachable", [({734}, set(), True), (None, set(), False), (set(), set(), False),
+                                                     ({1}, {734}, False)])
+def test_land_grass_behind_an_item_gate_is_reachable_only_with_the_item_known_held(keys, unread, reachable):
+    """An unread bag, or an unread pocket of the item, keeps the gate closed (as travel's gate) and the refusal says so."""
+    from pipeline.exec.travel import GateView
+
     gate = {"from": "0.0:0", "to": "0.0:1", "kind": "gate", "gate": "item:734", "at": [2, 3], "map": "0.0"}
     sim = _graph_sim([gate])
-    sim._gate_view = lambda s: NS(key_items=keys)
+    sim._gate_view = lambda s: GateView(key_items=keys, unread=unread)
     sim.battle_after = 1
-    assert sim.find_encounter("land")["reason"] == ("battle" if reachable else "no_reachable_encounter_tiles")
+    r = sim.find_encounter("land")
+    assert r["reason"] == ("battle" if reachable else "no_reachable_encounter_tiles")
+    if keys is None or unread:
+        assert "the bag could not be read" in r["hint"]
 
 
 def test_pacing_pair_keeps_off_a_step_trigger_the_walk_costs():

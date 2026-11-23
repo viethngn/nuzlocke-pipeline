@@ -780,3 +780,31 @@ def test_a_field_move_faces_the_obstacles_own_cell_named_by_the_graph():
     sim.s.objects = []
     assert sim._obstacle_dir(nav(), e, sim._state(), sim.world, (5, 5)) == "present-gone"
     assert sim._obstacle_dir(nav(), {**e, "obstacle": [7, 7]}, sim._state(), sim.world, (5, 5)) is None
+
+
+def _rec(kind, moves=False):
+    return {"at": [3, 0], "elevation": 0, "var": 0x4003, "value": 0, "script": "0x08000001", "kind": kind, "item": None,
+            "kinds": [kind], "branches": [{"when": [], "classes": [kind], "moves_player": moves}]}
+
+
+def test_every_record_on_a_trigger_tile_is_named_and_only_costed_ones_are_listed():
+    sim = Sim()
+    recs = {(3, 0): [_rec("scene"), _rec("push_back", moves=True), _rec("ambient"), _rec("map_change")]}
+    t = sim._trigger_on(recs, [(3, 0)], 3, moving=True)
+    assert t["kind"] == "push_back" and t["what"].count("; also a step trigger at (3,0)") == 3
+    assert sim._trigger_on(recs, [(3, 0)], 3)["kind"] == "push_back"           # a costed kind before the scene
+    assert [v["kind"] for v in sim._triggers_crossed(recs, [(3, 0, 3)])] == ["push_back", "map_change"]
+
+
+def test_the_bag_is_read_by_each_items_own_pocket_and_an_unread_pocket_is_not_held(monkeypatch):
+    import pipeline.state.bag as bag
+
+    sim = Sim()
+    sim._item_table = lambda: {734: {"id": 734, "name": "Go-Goggles", "pocket": "Items"},
+                               5: {"id": 5, "name": "Pass", "pocket": "Key Items"}}
+    monkeypatch.setattr(bag, "read_bag", lambda c, p, i: {"Items": [{"id": 734}], "Key Items": "not_discovered"})
+    monkeypatch.setattr(bag, "pocket_flags", lambda p: {})
+    g = TravelMixin._gate_view(sim, sim._state())
+    assert (g.holds(734), g.holds(5)) == (True, None)
+    gate = edge("0.0:0", "0.0:1", "gate", "item:5", at=(2, 3))
+    assert not g.check(gate)[0] and "the bag is unread" in g.check(gate)[1]
