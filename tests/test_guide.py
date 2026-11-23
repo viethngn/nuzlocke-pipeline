@@ -311,3 +311,18 @@ def test_nickname_answer_out_of_battle_is_choose():
     t = _text()
     assert "answer yes (`answer_prompt`, or `choose` out of battle), then `nickname`" in t
     assert "like any gift" not in t
+
+
+def test_land_encounter_tiles_the_gift_lead_and_the_ride_stop_of_the_walking_tools_are_said():
+    """Final review (rest 4, 5; world 1): the texts said "tall grass or cave", left out the unusable-gift lead and never
+    named the ride stop in the tools that walk for the player."""
+    import inspect
+
+    from pipeline.exec.grind import GrindMixin
+
+    text = str(_tool_docs()) + str(guide.TOPICS) + guide.instructions() + inspect.getsource(GrindMixin)
+    assert "tall grass or cave" not in text and "grass, cave floor or" not in text
+    assert "the lead below half HP or an unusable gift" in guide.TOPICS["walking"]["details"]["find_encounter"]
+    for tool in ("heal_at_center", "buy", "pc_deposit", "pc_withdraw", "pc_move"):
+        details = next(t["details"][tool] for t in guide.TOPICS.values() if tool in t.get("details", {}))
+        assert "A ride, step_trigger or warp_ahead stop comes back as travel_to gives it" in details, tool
