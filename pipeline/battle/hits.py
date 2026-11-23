@@ -10,7 +10,7 @@ A residual (poison, weather, Leech Seed, Ingrain, Leftovers...) is its own recor
 changes HP, so its page closes the hit before it. A heal's damage is negative. When a residual's own page already shows
 its change, it and the move before it are split by its known amount (1/d of max HP) and marked "damage" (inferred).
 Leech Seed's sap also writes the seeder seat's heal (source "leech_seed", "heal": true); a binding move's damage each
-turn is that move's (source "move", its user when seen); a move whose target is its user (Bulk Up) hits no one.
+turn is that move's (source "move", its user when seen); a move with no Pokémon target (its user, a field) hits no one.
 `FieldHitTracker` (hits_doubles.py) is this tracker with the format hooks (`_on_field`, `_seats`, `_begin`, `_close`,
 `_faint`) for a field of positions.
 """
@@ -47,6 +47,10 @@ SELF_TEXT = (("kept going and crashed", "crash"), ("cut its own hp and laid a cu
 # A binding move (Wrap, Bind, Sand Tomb, Whirlpool, Infestation...) is EFFECT_HIT with this secondary MOVE_EFFECT
 # (include/constants/battle.h, expansion 1.9.3; every binding move's live preview row reads "100% effect 14")
 MOVE_EFFECT_WRAP = 14
+# Move targets with no Pokémon target (include/constants/battle.h, expansion 1.9.3, as seats.MOVE_TARGET; this ROM's
+# profile.mechanics.move_targets reads Swords Dance 16, Spikes 64, Haze 272): its user (Bulk Up; screens and Tailwind
+# are MOVE_TARGET_USER there too), the opponents' field (hazards), the whole field (weather, Trick Room)
+NO_TARGET = {MOVE_TARGET["user"], MOVE_TARGET["opponents_field"], MOVE_TARGET["all_battlers"], 256}
 
 
 def _binding(row) -> bool:
@@ -190,6 +194,11 @@ class HitTracker:
     def _named(self, o: dict, s: str, snap: dict) -> None:
         """A follow-up line of the open hit; the field reads which battler it names."""
 
+    @staticmethod
+    def _seat_of(rec: dict, o: dict | None) -> str | None:
+        """The snap key of the seat a closed record targets (`o`: the open hit it was), or None."""
+        return o["tside"] if o and rec is o["hit"] else None
+
     # -- public ---------------------------------------------------------------------------------
     def feed(self, text: str, snap: dict | None) -> list[dict]:
         page = " ".join(text.split())
@@ -250,14 +259,18 @@ class HitTracker:
                 return
             move, seats = m.group(2).strip(), self._seats(snap, m.group(1), side, False)
             row = _ask(self._move_row, move)
-            if _binding(row):
-                self._binders[(side, move.casefold())] = (m.group(1), seats.get("apos"))
+            if _binding(row):                  # two users of one binding move on a side: its damage names neither
+                user, key = (m.group(1), seats.get("apos")), (side, move.casefold())
+                self._binders[key] = user if self._binders.get(key, user) == user else (None, None)
             self._begin(snap, s, side=side, attacker=m.group(1), move=move, source="move",
                         unknown=[] if side != "unknown" else ["side"], **seats)
-            if getattr(row, "target", None) == MOVE_TARGET["user"]:
+            if getattr(row, "target", None) in NO_TARGET:
                 self._open["self_move"] = True
         elif (r := self._residual(s)):
+            po, n0 = self._open, len(self._closed)
             self._close()
+            # the records this line closed, by seat: their HP after was read on this page (not a sap's or its heal's)
+            folded = [(x, self._seat_of(x, po)) for x in self._closed[n0:] if not SAPPED_RE.match(x["text"])]
             name, source, heal, d = r
             tside = side_of(name, snap)
             side, att, move, seats = "unknown", None, None, self._seats(snap, name, tside, True)
@@ -275,7 +288,7 @@ class HitTracker:
                 unknown += [] if att else ["attacker"]
             self._begin(snap, s, side=side, attacker=att, move=move, source=source, target=name, heal=heal, d=d,
                         residual=True, unknown=unknown, **seats)
-            self._open["sap"] = sap
+            self._open.update(sap=sap, folded=folded)
         elif o is not None:
             if "critical hit" in low:
                 o["hit"]["crit"] = True
@@ -336,33 +349,53 @@ class HitTracker:
             r["damage"] = None
             r["unknown"].append("hp")
 
-    def _settle_open(self, r: dict, o: dict, mon: dict | None) -> bool:
+    def _settle_open(self, r: dict, o: dict, mon: dict | None) -> None:
         """Settle a record; a residual whose own page already showed its change (read after the game applied it) is
         split by its known amount, and the move before it on the same battler, closed on that page, gets it back.
-        True when it was split (its page was late)."""
+        A sap is always such a page (the engine prints it after its HP changes): its HP after is its page's."""
+        if o.get("sap"):                     # a later page may already hold the next sap's heal
+            r["hp_after"] = r["hp_before"]
+            r.pop("target_left", None)
         self._settle(r, o["heal"])
         a, prev, max_hp = r["hp_after"], o["prev"], (mon or {}).get("max_hp")
         if not (o["d"] and max_hp and "hp" in r["unknown"] and a is not None and r["hp_before"] == a
-                and o["after"] is not o["before"]):         # no later read: nothing says the page was late
-            return False
+                and (o.get("sap") or o["after"] is not o["before"])):   # no later read: nothing says the page was late
+            return
         amt = max(1, max_hp // o["d"])
         r["hp_before"], r["damage"] = a - amt if o["heal"] else a + amt, -amt if o["heal"] else amt
         r["unknown"] = [k for k in r["unknown"] if k != "hp"] + ["damage"]   # inferred: Big Root, Dry Skin differ
-        if o.get("sap") and a:               # the sap drains exactly 1/8 (Big Root changes only the heal), unless it KOs
-            r["unknown"].remove("damage")
+        if o.get("sap"):
+            if a:                            # the sap drains exactly 1/8 (Big Root changes only the heal), unless it KOs
+                r["unknown"].remove("damage")
+            return                           # its own seat's folded record: `_unfold`
         # shortcut: only a move's record is given the amount back, upgrade if residuals stack on one page
         if prev is not None and prev["source"] == "move" and prev["hp_after"] == a and prev["damage"] != 0 \
                 and any(x is prev for x in self._closed):
             prev["hp_after"] = r["hp_before"]
             self._settle(prev)
             prev["unknown"].append("damage")
-        return True
 
-    def _sap_heal(self, r: dict, o: dict, late: bool, seat: str | None, prev: dict | None) -> dict:
-        """Leech Seed's heal of the seeder's seat (`seat`, a snap key; None = not known) by what the sap `r` drained,
-        capped at the seeder's missing HP. The engine prints the sap after both HP changes: on a late page, `prev` (the
-        last record on the seat) closed on it with the heal inside, and gets it taken back out."""
-        b, a = ((x.get(seat) or {}) if seat else {} for x in (o["before"], o["after"]))
+    @staticmethod
+    def _unfold(o: dict, seats, hp: int | None) -> None:
+        """A record the sap's page closed on one of `seats` read its HP after with the sap's change inside: set it to
+        `hp` (the HP before that change; None = not known) and settle it again."""
+        for rec, seat in o.get("folded", ()):
+            if seat is not None and seat in seats and rec["hp_after"] is not None:
+                healed = rec["damage"] is not None and rec["damage"] < 0
+                rec["hp_after"] = hp
+                HitTracker._settle(rec, healed)
+
+    def _sap(self, r: dict, o: dict, tseat: str | None, seat: str | None, cands=()) -> dict:
+        """The sap `r` closed on `tseat`: its seat's folded record gets the drain back; returns the heal record."""
+        exact = "damage" not in r["unknown"] and "hp" not in r["unknown"]
+        self._unfold(o, {tseat}, r["hp_before"] if exact else None)
+        return self._sap_heal(r, o, seat, cands)
+
+    def _sap_heal(self, r: dict, o: dict, seat: str | None, cands=()) -> dict:
+        """Leech Seed's heal of the seeder's seat (`seat`, a snap key; None = not known, `cands` the seats it may be)
+        by what the sap `r` drained, capped at the seeder's missing HP. The engine prints the sap after both HP
+        changes: the record its page closed on that seat had the heal inside, and gets it taken back out."""
+        b = (o["before"].get(seat) or {}) if seat else {}
         n, exact = r["damage"] or None, "damage" not in r["unknown"] and "hp" not in r["unknown"]
         h = {**r, "source": "leech_seed", "heal": True, "target": b.get("nickname") or b.get("species"),
              "hp_before": None, "hp_after": None, "damage": -n if n else None,
@@ -370,24 +403,16 @@ class HitTracker:
         h.pop("target_left", None)
         if "target_pos" in h:
             h["target_pos"] = seat
-        if not late:                         # the sap's page came before the change: the heal is read the same way
-            if b.get("personality") == a.get("personality") and None not in (b.get("hp"), a.get("hp")) \
-                    and a["hp"] > b["hp"]:
-                h.update(hp_before=b["hp"], hp_after=a["hp"], damage=b["hp"] - a["hp"], unknown=[])
-            return h
         post, max_hp = b.get("hp"), b.get("max_hp")
         if post is None:
+            self._unfold(o, set(cands) if seat is None else {seat}, None)
             return h
         h["hp_after"] = post
         if str(b.get("item") or "").casefold() == "big root":
             h["damage"], h["unknown"] = None, ["damage"]      # Big Root heals more than the drain
         elif exact and max_hp and post < max_hp:             # below full HP: the cap did not bite
             h.update(hp_before=post - n, damage=-n, unknown=[])
-        if prev is not None and prev["turn"] == r["turn"] and prev["hp_after"] == post \
-                and any(x is prev for x in self._closed):
-            healed = prev["damage"] is not None and prev["damage"] < 0
-            prev["hp_after"] = h["hp_before"]                # None when the heal is not known: then so is this
-            self._settle(prev, healed)
+        self._unfold(o, {seat}, h["hp_before"])            # None when the heal is not known: then so is that
         return h
 
     def _begin(self, snap: dict, text: str, *, tside, unknown, target=None, heal=False, d=None, residual=False,
@@ -419,12 +444,10 @@ class HitTracker:
             h["hp_after"], h["target_left"] = None, True    # forced out or switched: the seat's HP is another's
         if o["multi"]:
             h["unknown"].append("multi_hit_split")      # one record for the whole volley: HP is not seen per hit
-        late = self._settle_open(h, o, o["after"].get(o["tside"]) if o["tside"] else None)
+        self._settle_open(h, o, o["after"].get(o["tside"]) if o["tside"] else None)
         self._closed.append(h)
         if o.get("sap"):
-            seat = _other(o["tside"])
-            self._closed.append(self._sap_heal(h, o, late, seat, self._prev[0] if self._prev and seat
-                                               and self._prev[1] == seat else None))
+            self._closed.append(self._sap(h, o, o["tside"], _other(o["tside"])))
         move = h["source"] == "move" and not o["residual"]
         if move and not h["missed"] and h["effectiveness"] != "immune":
             self.memory.hit(h["move"], h["side"], o["tpid"])
