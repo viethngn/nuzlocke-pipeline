@@ -17,7 +17,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from itertools import count
 
-from pipeline.exec.navigator import _DIRS, DELTA, double_walls, fires, plan_path, trigger_costs, trigger_view
+from pipeline.exec.navigator import _DIRS, DELTA, TRAINER_FLAGS_START, double_walls, fires, plan_path, trigger_costs, trigger_view
 from pipeline.exec.result import GRASS_HINT, goal_result
 from pipeline.rom.extract.story import HM_BADGE
 from pipeline.state.reader import Obj
@@ -65,7 +65,13 @@ class GateView:
     def check(self, edge: dict) -> tuple[bool, str | None]:
         """(open, why closed)."""
         if edge["kind"] == "script_warp":
-            return False, "a story script moves you there; it can not be walked"
+            if edge["gate"] != "prompt_door":
+                return False, "a story script moves you there; it can not be walked"
+            for n in edge.get("needs", ()):
+                if self._need(n) is False:
+                    return False, (f"the door at {tuple(edge['at'])} of map {edge['map']} opens only {self.need_text(n)}"
+                                   + (": the bag is unread" if "item" in n and self.key_items is None else ""))
+            return True, None       # a check that can not be read (a game variable) is tried at the door
         g = edge["kind"] == "gate" and edge["gate"]
         if not g:
             return True, None
@@ -100,6 +106,29 @@ class GateView:
         if not have:
             return False, f"{move} needs its HM in the bag (not there)"
         return True, None
+
+    def _need(self, n: dict) -> bool | None:
+        """Whether a prompt door's check holds now; None when it can not be read (a game variable, another check)."""
+        if "flag" in n:
+            return bool(self.flag(n["flag"])) == n["set"]
+        if "trainer" in n:
+            return bool(self.flag(TRAINER_FLAGS_START + n["trainer"])) == n["beaten"]
+        if "item" in n:
+            return False if self.key_items is None else (n["item"] in self.key_items) == n["held"]
+        return None
+
+    def need_text(self, n: dict) -> str:
+        """A prompt door's check in words."""
+        if "flag" in n:
+            return f"while flag {n['flag']} is {'set' if n['set'] else 'clear'}"
+        if "trainer" in n:
+            return f"once trainer {n['trainer']} is beaten" if n["beaten"] else f"while trainer {n['trainer']} is unbeaten"
+        if "item" in n:
+            name = self.item_names.get(n["item"], f"item {n['item']}")
+            return f"with {name} in the bag" if n["held"] else f"without {name} in the bag"
+        if "var" in n:
+            return f"while game variable 0x{n['var']:04X} {n['op']} {n['value']} (not readable: tried at the door)"
+        return f"when its {n.get('check')} check is {'true' if n.get('taken') else 'false'} (not readable: tried at the door)"
 
     def _flag_why(self, n: int, edge: dict) -> str:
         """Why a flag_clear:<n> gate is closed: the object(s) it hides and what sets it (flag_setters.json)."""
@@ -605,6 +634,8 @@ class TravelMixin:
             if len(legs) >= max_legs:
                 return res("interrupted", "leg_budget", hint="call travel_to again to continue")
             leg = dict(_label(edge) | {"leg": len(legs) + 1})
+            if edge["gate"] == "prompt_door" and edge.get("needs"):
+                leg["needs"] = [gates.need_text(n) for n in edge["needs"]]
             legs.append(leg)
             r = self._do_edge(nav, edge, s, world, avoid_grass, grass, leg, fight_trainers, confirm, detour_limit)
             seen(r, leg["leg"])
@@ -614,6 +645,11 @@ class TravelMixin:
                 leg["triggers_on_path"] = r["triggers_on_path"]
             trig = {"trigger": r["trigger"]} if r.get("trigger") else {}
             if r["status"] != "done":
+                if r["reason"] in ("prompt_door", "door_locked", "no_door_front"):     # calling again would ask again
+                    return res(r["status"], r["reason"], self._state(), r.get("hint"),
+                               **({"door": r["door"]} if r.get("door") else {}),
+                               **({"resume": "answer_prompt('yes') to go through, then call travel_to again with the "
+                                             "same target"} if r["reason"] == "prompt_door" else {}))
                 if not (r["status"] == "interrupted" and r["reason"] == "map_changed"):
                     if r.get("repeated_stop"):  # a scripted stop: calling again would stop here again
                         return res(r["status"], r["reason"], self._state(), r.get("hint"), repeated_stop=True, **trig)
@@ -746,6 +782,8 @@ class TravelMixin:
 
         if edge["gate"] == "current":          # `at` is on the current itself: walk straight for the calm side
             return self._cross(nav, edge, s, world, avoid_grass, grass, leg, steps, fight, confirm, detour)
+        if edge["gate"] == "prompt_door":
+            return self._prompt_door(edge, s, world, avoid_grass, grass, leg, fight, confirm, detour)
 
         if (s.x, s.y) != at or edge["kind"] == "warp":
             r = self._walk(at[0], at[1], s, world, avoid_grass, grass, leg, swim, fight, confirm, detour)
@@ -788,6 +826,50 @@ class TravelMixin:
             world = self.world_cache.get(self.client, self.profile, self.rom, s)
         return self._cross(nav, edge, s, world, avoid_grass, grass, leg, steps, fight, confirm, detour)
 
+    def _prompt_door(self, edge, s, world, avoid_grass, grass, leg, fight=False, confirm=True, detour=1.5) -> dict:
+        """Walk to the tile in front of a prompt door, the last step toward it (so the player faces it: a direction tap
+        toward a warp tile is never pressed), and press A on it. Its yes/no is not answered here: the trip stops with
+        prompt_door for the player to answer, as every walk stops at a prompt."""
+        at = tuple(edge["at"])
+        label, node_id = self._regions(edge["map"])
+        where = f"the door at {at} of map {edge['map']}"
+        opens = f" (it opens {' and '.join(leg['needs'])})" if leg.get("needs") else ""
+
+        def mine(t):
+            return t in label and node_id(label[t]) == edge["from"]
+
+        fronts = sorted(((d, (at[0] - dx, at[1] - dy)) for d, (dx, dy) in DELTA.items() if mine((at[0] - dx, at[1] - dy))),
+                        key=lambda df: abs(df[1][0] - s.x) + abs(df[1][1] - s.y))
+        if not fronts:
+            return {"status": "failed", "reason": "no_door_front", "steps": 0,
+                    "hint": f"no walkable tile in front of {where}"}
+        d, front = fronts[0]
+        back = (front[0] - DELTA[d][0], front[1] - DELTA[d][1])
+        steps = 0
+        way = [back, front] if mine(back) and not ((s.x, s.y) == front and s.facing == d) else [front]
+        for t in way:
+            if (s.x, s.y) == t:
+                continue
+            r = self._walk(t[0], t[1], s, world, avoid_grass, grass, leg, False, fight, confirm, detour)
+            steps += r.get("steps", 0)
+            if r["status"] != "done":
+                r["steps"] = steps
+                return r
+            s = self._state()
+        r = self.interact(d)
+        steps += r.get("steps", 0)
+        text = " ".join(x for x in dict.fromkeys((r.get("hint"), self._state().text)) if x)
+        door = {"at": list(at), "map": edge["map"], "face": d}
+        if r["reason"] == "choice_prompt":
+            return {"status": "interrupted", "reason": "prompt_door", "steps": steps, "door": door,
+                    "hint": f"{where} asks: {text!r}. This yes/no is the door's own question: answer_prompt('yes') to go "
+                            "through (or 'no' to stay), then call travel_to again"}
+        if r["status"] != "done":
+            r["steps"] = steps
+            return r
+        return {"status": "failed", "reason": "door_locked", "steps": steps, "door": door,
+                "hint": f"{where} did not ask to go through" + (f": {text}" if text else "") + opens}
+
     def _nudge_warp(self, edge, s, world, key, steps, fight=False, confirm=True) -> dict:
         """Walking onto the warp tile did not change the map (standing on it already): step off and on."""
         if f"{s.map_group}.{s.map_num}" != key:
@@ -825,6 +907,12 @@ class TravelMixin:
         obstacle object is no longer there (already cleared)."""
         gate = edge["gate"]
         key = edge["map"]
+        ob = edge.get("obstacle")        # the object's own cell; `at` is the tile it is faced from (an old graph: none)
+        if ob is not None:
+            d = next((d for d, (dx, dy) in DELTA.items() if (at[0] + dx, at[1] + dy) == tuple(ob)), None)
+            if d is None:
+                return None
+            return d if any((o.x, o.y) == tuple(ob) for o in s.objects) else "present-gone"
         label, node_id = self._regions(key)
         to_id = edge["to"]
         for d, (dx, dy) in DELTA.items():
