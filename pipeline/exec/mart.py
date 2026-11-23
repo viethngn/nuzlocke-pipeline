@@ -437,9 +437,6 @@ class MartMixin:
                 r["sold_at_order"] = "by map key, not distance: the world graph is stale"
         return r
 
-    def _item_name(self, iid: int) -> str:
-        return (self._item_table().get(iid) or {}).get("name") or f"item {iid}"
-
     # -- sell -----------------------------------------------------------------------------------------------
     def sell(self, item: str, qty: int = 1, confirm: bool = False) -> dict:
         goal = {"type": "sell", "item": item, "qty": qty}

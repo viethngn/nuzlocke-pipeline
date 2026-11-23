@@ -1183,3 +1183,19 @@ def test_the_walk_to_a_ride_stops_as_any_leg_and_resumes_keep_try_doors():
     r = sim.travel_to([0, 7], try_doors=True)
     assert r["resume"] == ("call travel_to again with the same target and try_doors=True and fight_trainers=True "
                            "to continue from here")
+
+
+def test_routes_reach_a_prompt_door_on_a_solid_tile_by_its_front():
+    """Final review (world 7): the plan was tried to the door tile itself, which a solid door with no warp refuses."""
+    from pipeline.state.reader import MAP_OFFSET
+
+    g = Graph(nodes=[node("8.1", 0), node("8.2", 0)],
+              edges=[edge("8.1:0", "8.2:0", "script_warp", "prompt_door", at=(1, 0))])
+    sim = Sim(pos=(3, 3), key="8.1")
+    sim._travel_nav = Nav(g)
+    labels = {"8.1": {(1, 1): 0, (1, 2): 0, (3, 3): 0}, "8.2": {(0, 0): 0}}
+    sim._regions = lambda key: (labels[key], lambda i: f"{key}:{i}")
+    sim.world = flat_world(8, 8)
+    sim.world.grid[(0 + MAP_OFFSET) * sim.world.grid_width + 1 + MAP_OFFSET] = 1 << 10     # the door's tile is solid
+    sim._watchers = lambda s, w, objects=None: []
+    assert [r["map"] for r in sim._routes(["8.2"], sim.s)] == ["8.2"]

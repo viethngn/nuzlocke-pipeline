@@ -111,3 +111,24 @@ def test_species_json_names_the_hidden_ability_apart(monkeypatch):
     assert out["1"]["abilities"] == ["Own Tempo", "Tangled Feet", "Contrary"] and out["1"]["hidden_ability"] == "Contrary"
     assert out["2"]["abilities"] == ["Levitate"] and out["2"]["hidden_ability"] is None
     assert out["3"]["hidden_ability"] is None
+
+
+def test_a_missing_tile_table_is_a_failed_check_and_the_steps_still_run(tmp_path, monkeypatch):
+    """Final review (world 6): the tile table's readers fall back to the hand list, so it does not abort the extraction."""
+    import pipeline.rom.extract as ex
+    import pipeline.rom.profile as pm
+    from pipeline.rom.extract.output import Report
+    from pipeline.rom.profile import Profile
+
+    monkeypatch.setattr(pm, "rom_dir", lambda i: tmp_path)
+    monkeypatch.setattr(ex, "rom_dir", lambda i: tmp_path)
+    (tmp_path / "rom").mkdir()
+    (tmp_path / "rom" / "x.gba").write_bytes(bytes(0x100))
+    pm.save_profile(Profile("t", "sha", "pokeemerald", "expansion"))
+    ran, checks = [], []
+    monkeypatch.setattr(ex, "_finders", lambda: {"tile_attributes": lambda rom: {"not_found": "2 candidates"}})
+    monkeypatch.setattr(ex, "STEPS", {"items": ex.Step(lambda ctx: ran.append("items"))})
+    monkeypatch.setattr(Report, "write", lambda self, rom_id: tmp_path / "report.md")
+    monkeypatch.setattr(Report, "check", lambda self, name, ok, why="": checks.append((name, ok, why)))
+    assert ex.run_extract("t", None) == 0 and ran == ["items"]
+    assert checks == [("table tile_attributes found", False, "2 candidates; its readers use their fallback")]

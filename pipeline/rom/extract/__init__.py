@@ -80,6 +80,10 @@ from pipeline.rom.extract.battle_facts import step_battle_facts  # noqa: E402
 STEPS["battle_facts"] = Step(step_battle_facts, deps=[])
 
 # Finders for tables the steps need: profile key -> (finder, required)
+# tables whose readers have a planned fallback (World.tile_attrs None: the hand list, tiles_basis "hand list")
+OPTIONAL_TABLES = {"tile_attributes"}
+
+
 def _finders() -> dict[str, Callable]:
     from pipeline.rom.extract.maps import find_map_groups, find_region_map_names
     from pipeline.rom.extract.trainers import find_trainer_class_names, find_trainers
@@ -145,7 +149,11 @@ def run_extract(rom_id: str, only: list[str] | None) -> int:
             found = finder(rom, trainers=profile.rom_tables.get("trainers")) \
                 if name == "trainer_class_names" else finder(rom)
             if found is None or "not_found" in found:     # a finder may say why (how many candidates, where)
-                missing.append((name, found["not_found"] if found else "not found in ROM"))
+                why = found["not_found"] if found else "not found in ROM"
+                if name in OPTIONAL_TABLES:     # its readers fall back (and say so): the steps still run
+                    report.check(f"table {name} found", False, f"{why}; its readers use their fallback")
+                else:
+                    missing.append((name, why))
                 continue
             found = dict(found)
             found["addr"] = f"0x{found['addr']:08X}"
