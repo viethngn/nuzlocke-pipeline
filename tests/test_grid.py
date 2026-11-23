@@ -111,3 +111,9 @@ def test_a_live_object_wins_a_shared_tile_then_a_trainer():
     npc, trainer = {"at": [2, 1], "kind": "npc", "live": True}, {"at": [2, 1], "kind": "trainer", "live": True}
     for objects in ([live_trainer, stale, trainer, npc], [stale, live_trainer, npc, trainer]):
         assert text_grid(_fixture(), (2, 2), objects, set(), half_w=2, half_h=2)[1] == '.TT#.'
+
+
+def test_ash_and_sand_with_the_encounter_bit_are_drawn_as_grass():
+    world = make_world(behaviours={(1, 0): 0x24, (2, 0): 0x25, (3, 0): B.MB_CAVE})
+    world.tile_attrs = {"encounter": [0x24, 0x25, B.MB_CAVE], "surfable": []}
+    assert text_grid(world, (0, 0), [], set(), half_w=3, half_h=0) == ['   @"".']    # a cave floor stays unmarked

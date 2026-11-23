@@ -178,9 +178,9 @@ def test_no_encounter_tiles_used_area_leaves_out_the_unused_clause():
 def test_no_encounter_tiles_without_a_reachable_encounter_map_keeps_the_hint():
     r = _building_sim([]).find_encounter("land")          # the graph finds no way to one
     assert r["status"] == "failed" and r["reason"] == "no_encounter_tiles"
-    assert r["hint"] == "no tall grass or cave encounter tiles on this map by tile behaviour"
+    assert r["hint"] == "no land encounter tiles on this map (by the hand list of tile behaviours)"
     r = Sim(make_world()).find_encounter("land")          # no world graph at all
-    assert r["hint"] == "no tall grass or cave encounter tiles on this map by tile behaviour"
+    assert r["hint"] == "no land encounter tiles on this map (by the hand list of tile behaviours)"
 
 
 def _graph_sim(edges, flags=b""):
@@ -562,7 +562,7 @@ def test_an_interrupted_heal_does_not_look_like_a_heal():
 def test_pacing_pair_keeps_out_of_an_unbeaten_trainers_sight():
     sim = Sim(make_world(GRASS), pos=(4, 5))
     sim._watchers = lambda s, w, objects=None: [{"tiles": {(3, 3), (4, 3)}, "at": [3, 1], "trainer": "Bug Catcher"}]
-    assert sim._pace_pair(sim.world, sim.s, frozenset({B.MB_TALL_GRASS}), False)[0] == (6, 5)
+    assert sim._pace_pair(sim.world, sim.s, "land", False)[0] == (6, 5)
 
 
 # -- the heal hint names a status and its cure (tides-04 item 68: a poisoned lead was offered Potions)
@@ -622,14 +622,14 @@ def test_pacing_pair_never_steps_onto_a_warp():
     from pipeline.world.mapdata import Warp
     sim = Sim(make_world({(3, 3): B.MB_TALL_GRASS}), pos=(3, 3))
     sim.world.map.warps = [Warp(3, 2, 0, 0, 1, 1)]          # a ladder above the only grass tile
-    assert sim._pace_pair(sim.world, sim.s, frozenset({B.MB_TALL_GRASS}), False) == [(3, 3), (3, 4)]
+    assert sim._pace_pair(sim.world, sim.s, "land", False) == [(3, 3), (3, 4)]
 
 
 def test_a_reachable_tile_with_no_free_neighbour_is_said_so():
     from pipeline.world.mapdata import Warp
     sim = Sim(make_world({(3, 3): B.MB_TALL_GRASS}, {(2, 3): (1, 0), (4, 3): (1, 0), (3, 4): (1, 0)}), pos=(3, 2))
     sim.world.map.warps = [Warp(3, 2, 0, 0, 1, 1)]          # the only way in is a ladder tile
-    assert sim._pace_pair(sim.world, sim.s, frozenset({B.MB_TALL_GRASS}), False) == ((3, 3), None, "no_free_neighbour")
+    assert sim._pace_pair(sim.world, sim.s, "land", False) == ((3, 3), None, "no_free_neighbour")
     r = sim.find_encounter("land")
     assert r["reason"] == "no_free_tile_to_pace" and "(3, 3) can be reached" in r["hint"] and sim.walks == []
 
@@ -727,6 +727,25 @@ def test_land_grass_behind_an_item_gate_is_reachable_only_with_the_item_known_he
 def test_pacing_pair_keeps_off_a_step_trigger_the_walk_costs():
     sim = Sim(make_world(GRASS), pos=(4, 5))
     sim._step_triggers = lambda s: ({}, {(3, 3): {0}, (4, 3): {0}})
-    assert sim._pace_pair(sim.world, sim.s, frozenset({B.MB_TALL_GRASS}), False)[0] == (6, 5)
+    assert sim._pace_pair(sim.world, sim.s, "land", False)[0] == (6, 5)
     sim._step_triggers = lambda s: ({}, {(3, 3): {4}, (4, 3): {4}})          # another elevation: no matter
-    assert sim._pace_pair(sim.world, sim.s, frozenset({B.MB_TALL_GRASS}), False)[0] != (6, 5)
+    assert sim._pace_pair(sim.world, sim.s, "land", False)[0] != (6, 5)
+
+
+ASH = 0x24
+ROM_ATTRS = {"encounter": [B.MB_TALL_GRASS, ASH], "surfable": []}
+
+
+def test_land_paces_on_ash_grass_by_the_roms_tile_table():
+    """Round 2 fault 7: find_encounter said no encounter tiles on a route of ash-covered grass."""
+    world = make_world({(3, 3): ASH, (4, 3): ASH})
+    r = Sim(world).find_encounter("land")
+    assert r["reason"] == "no_encounter_tiles" and r["tiles_basis"] == "hand list"      # no table: today's list
+    world.tile_attrs = ROM_ATTRS
+    sim = Sim(world)
+    sim.battle_after = 2
+    r = sim.find_encounter("land")
+    assert r["reason"] == "battle" and [(w[0], w[1]) for w in sim.walks] == [(3, 3), (4, 3)] and "tiles_basis" not in r
+    world.tile_attrs = {"encounter": [], "surfable": []}
+    r = Sim(world).find_encounter("land")
+    assert r["reason"] == "no_encounter_tiles" and "by the ROM's tile table" in r["hint"]

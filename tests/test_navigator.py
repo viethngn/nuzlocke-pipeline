@@ -398,3 +398,11 @@ def test_a_trigger_that_warps_names_the_map_it_warps_to():
     rec = trig((1, 1), kind="unknown_effect", branches=[{"when": [], "classes": ["unknown_effect"], "warps": [[1, 2, 3, 4, 5]],
                                                           "specials": [], "natives": [], "moves_objects": []}])
     assert trigger_view(rec, str)["what"].startswith("a step trigger at (1,1) warps you to map 1.2;")
+
+
+def test_sand_with_the_encounter_bit_is_avoided_like_grass():
+    """Round 1 fault 15: desert sand starts wild battles; the ROM's tile table says so, the hand list did not."""
+    w = make_world(behaviours={(x, 0): 0x25 for x in range(1, 4)})
+    assert plan_path(w, (0, 0), 0, (4, 0), []) == ["right"] * 4             # by the hand list sand is floor
+    w.tile_attrs = {"encounter": [0x25], "surfable": []}
+    assert plan_path(w, (0, 0), 0, (4, 0), [])[0] == "down"

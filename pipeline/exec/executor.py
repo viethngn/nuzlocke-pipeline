@@ -4,7 +4,7 @@ from __future__ import annotations
 from pipeline.emu.client import EmuClient, KeyPress
 from pipeline.exec import hatch
 from pipeline.exec.dialogue import DialogueMixin, close_message
-from pipeline.exec.field import LAND_ENCOUNTER, WATER_ENCOUNTER, FieldMixin
+from pipeline.exec.field import FieldMixin
 from pipeline.exec.fishing import FishingMixin
 from pipeline.exec.grind import GrindMixin
 from pipeline.exec.items import ItemsMixin
@@ -40,7 +40,6 @@ STEP_HOLD, STEP_RELEASE = 6, 3
 LAND_WAIT = 8
 LAND_POLL = 2
 RUN_KINDS = ("hold_b", "auto_run_toggle")   # profile mechanics.run.kind: a fact about the ROM, never an on/off
-ENCOUNTER_TILES = LAND_ENCOUNTER | WATER_ENCOUNTER
 MAX_REPLANS = 3
 HATCH_STOP_HINT = ("an Egg is hatching (\"Oh?\"): nothing more was pressed. Call advance_dialog: it pages \"Oh?\" and waits, "
                    "pressing nothing, through the hatch scene to its YES/NO nickname question; then answer_prompt(\"yes\") "
@@ -421,7 +420,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         the step ends and locks the field that frame (field_control_avatar.c, battle_setup.c DoStandardWildBattle).
         Only on an encounter tile: wait out the rest of the step, then a battle intro if the field locked."""
         world = self.world_cache.get(self.client, self.profile, self.rom, st)
-        if not (world.in_bounds(st.x, st.y) and world.behavior(st.x, st.y) in ENCOUNTER_TILES):
+        if not (world.in_bounds(st.x, st.y) and world.encounter_kind(st.x, st.y)):
             return st
         waited = 0
         while st.mode == "overworld" and waited < STEP_SETTLE_FRAMES:
@@ -717,6 +716,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             out = goal_result(status, goal_d, reason, steps, st, hint)
             if grass:
                 out["grass"] = grass
+            if (grass or reason == "encounter_at_risk") and world.tile_attrs is None:
+                out["tiles_basis"] = "hand list"
             if trainers:
                 out["trainers"] = trainers
             if crossing:
@@ -903,11 +904,10 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             # avoid_grass is only a cost in the planner: best effort, so a path through grass means there was no other.
             # The encounter stop does not depend on it: find_encounter's own tiles (grass, cave floor; water surfing).
             # A surfer may get off and walk on: his water tiles are judged as "water", his land tiles as "land".
-            kinds = {"land": LAND_ENCOUNTER, **({"water": WATER_ENCOUNTER} if swim else {})}
-            by_method = {m: {p for p in positions[1:] if world.in_bounds(*p) and world.behavior(*p) in k}
-                         for m, k in kinds.items()}
+            by_method = {m: {p for p in positions[1:] if world.in_bounds(*p) and world.encounter_kind(*p) == m}
+                         for m in ("land", "water") if m == "land" or swim}
             at_risk = {}        # tile -> the encounter_at_risk reason of its method
-            if avoid_grass and any(B.is_tall_grass(world.behavior(*p)) for p in by_method["land"]):
+            if avoid_grass and any(world.is_grass(*p) for p in by_method["land"]):
                 grass = {"avoided": False, "needed": True}
             for method, tiles in by_method.items():
                 why = self._encounter_why(s, confirm, method) if tiles else None
@@ -1023,6 +1023,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             out = {**goal_result(status, goal_d, reason, steps, st, hint), "presses": presses, **kw}
             if note:
                 out["grass"] = {"note": note}
+            if (note or reason == "encounter_at_risk") and world.tile_attrs is None:
+                out["tiles_basis"] = "hand list"
             if crossing:
                 out["triggers_on_path"] = list(crossing.values())
             return out
@@ -1084,9 +1086,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 return res("interrupted", a[0], s, a[1], **a[2])
             # a surfer's press may land him on the shore: land tiles are judged as "land", water as "water";
             # an unread surf state (None) checks water too: an unknown is never treated as safe
-            kinds = {"land": LAND_ENCOUNTER, **({"water": WATER_ENCOUNTER} if self._is_surfing(s) is not False else {})}
-            for method, k in kinds.items():
-                if any(world.in_bounds(*p) and world.behavior(*p) in k for p in chain):
+            for method in ("land", "water") if self._is_surfing(s) is not False else ("land",):
+                if any(world.in_bounds(*p) and world.encounter_kind(*p) == method for p in chain):
                     why = self._encounter_why(s, confirm, method)
                     if why and why.startswith("encounter_at_risk"):
                         return res("interrupted", "encounter_at_risk", s, why.partition(":")[2].strip())
