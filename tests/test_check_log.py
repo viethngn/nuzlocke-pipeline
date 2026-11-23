@@ -191,6 +191,7 @@ def test_shedinja_copy_is_its_own_cast_member(tmp_path):
            ev(2, "evolution", {"decision": "allow", "from": "Nincada", "to": "Ninjask", "to_species": 22,
                                "personality": 7}, shot="shots/e000002.png"),
            ev(3, "gift", {"species": 21, "personality": 7, "nickname": "Husk", "level": 20}),
+           ev(30, "battle_start", {"kind": "wild"}, shot="shots/e000030.png"),
            ev(4, "faint", {"hit": HIT, "attacker": FOE, "target": tgt, "turn": 1, "personality": 7,
                            "battle_kind": "wild", "unknown": []}, shot="shots/e000004.png"),
            ev(5, "death", {"personality": 7, "species": 21, "cause": "x", "cause_event": "e000004"},
@@ -329,3 +330,21 @@ def test_a_lent_party_in_state_is_not_out_of_step(tmp_path):
     log = good()[:1] + [ev(9, "rule_note", {"note": "temporary_party", "added": [{"personality": 50, "species": 2}],
                                             "removed": []})]
     assert run(tmp_path, log, state={"party": [{"species": 2, "nickname": "LENT"}], "last_event_id": "e000009"}) == []
+
+
+def test_a_moment_written_while_no_battle_is_open_is_a_gap(tmp_path):
+    log = good()
+    log = [log[0], log[1], log[2], log[3], log[7], log[4], log[5], log[6]]      # the battle_end before its ko and faint
+    g = run(tmp_path, log)
+    assert kinds(g) == ["moment_outside_battle", "moment_outside_battle"]
+    assert [x["event"] for x in g] == ["e000005", "e000006"]
+
+
+def test_an_encounter_judged_from_an_unconfirmed_surf_bit_is_flagged(tmp_path):
+    log = good()
+    enc = {"species": 69, "personality": 9, "area_key": "route-101", "method": "land", "verdict": "counts",
+           "uses_area": True}
+    log.insert(3, ev(20, "encounter", {**enc, "surf_bit_unconfirmed": True}))
+    log.insert(4, ev(21, "encounter", enc))
+    g = run(tmp_path, log)
+    assert kinds(g) == ["surf_bit_unconfirmed"] and g[0]["event"] == "e000020"

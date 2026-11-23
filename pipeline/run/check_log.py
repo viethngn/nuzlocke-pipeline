@@ -73,6 +73,12 @@ def check_log(run_dir) -> list[dict]:
             battle[2] |= bool(d.get("hits"))
         if t in PERSONALITY_TYPES and not _present(d, "personality"):
             gap("missing_personality", e, f"{t} has no personality")
+        if t in MOMENT_TYPES and battle is None:
+            gap("moment_outside_battle", e, f"{t} was written while no battle was open (no battle_start before it, "
+                                            f"or after its battle_end)")
+        if t == "encounter" and d.get("surf_bit_unconfirmed"):
+            gap("surf_bit_unconfirmed", e, f"this encounter's method ({d.get('method_read') or d.get('method')}) was "
+                                           f"read from a surf bit not yet confirmed on this ROM: land or water may be wrong")
         if t in MOMENT_TYPES:
             need = ["hit", "target", "turn", "battle_kind"]
             if d.get("battle_kind") == "trainer":
