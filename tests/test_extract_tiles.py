@@ -45,10 +45,11 @@ def test_a_copy_nothing_points_at_does_not_count():
     assert find_tile_attributes(rom([0x1000, 0x3000], [(0x2000, 0x1000)]))["addr"] == 0x08001000
 
 
-def test_two_pointed_tables_or_none_give_no_table():
-    assert find_tile_attributes(rom([0x1000, 0x3000], [(0x2000, 0x1000), (0x2004, 0x3000)])) is None
-    assert find_tile_attributes(rom([0x1000])) is None
-    assert find_tile_attributes(rom([0x1000], [(0x2002, 0x1000)])) is None       # an unaligned word is no literal
+def test_two_pointed_tables_or_none_give_no_table_and_say_which():
+    two = find_tile_attributes(rom([0x1000, 0x3000], [(0x2000, 0x1000), (0x2004, 0x3000)]))
+    assert two == {"not_found": "2 pointed-at candidate tables (one is needed): 0x08001000, 0x08003000"}
+    assert find_tile_attributes(rom([0x1000])) == {"not_found": "0 pointed-at candidate tables (one is needed)"}
+    assert "addr" not in find_tile_attributes(rom([0x1000], [(0x2002, 0x1000)]))  # an unaligned word is no literal
 
 
 def test_encounter_kind_by_the_table_and_by_the_hand_list():

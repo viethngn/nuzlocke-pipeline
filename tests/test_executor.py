@@ -1,5 +1,7 @@
 import copy
 
+import pytest
+
 from pipeline.exec.executor import LAND_WAIT, Executor
 from pipeline.exec.result import goal_result
 from pipeline.rom.profile import Profile
@@ -417,6 +419,25 @@ def test_walk_to_water_while_walking_names_travel_to():
     ex._is_surfing = lambda s: False
     r = ex.walk_to(4, 2)
     assert r["reason"] == "unreachable" and "travel_to([0, 0, 4, 2]) surfs there" in r["hint"]
+
+
+@pytest.mark.parametrize("bridge", [B.MB_BRIDGE_OVER_OCEAN, B.MB_BRIDGE_OVER_POND_HIGH_EDGE_1])
+def test_a_surfer_under_a_bridge_meets_water_encounters_and_a_walker_on_it_does_not(bridge):
+    """Review of 0455389: the engine starts a water battle for a surfer on a bridge-over-water tile."""
+    for surfing, stops in ((True, True), (False, False)):
+        cells = {(x, y): (1, 0) for x in range(W) for y in range(1, H)}
+        sim = Sim(make_world(behaviours={(1, 0): bridge}, cells=cells), walls=set(cells))
+        ex = make(sim)
+        ex._is_surfing = lambda s, v=surfing: v
+        ex.encounter_check = lambda st, confirm, method="land": "encounter_at_risk: no balls" if method == "water" else None
+        r = ex.step("right")
+        assert (r["reason"] == "encounter_at_risk" and sim.presses == []) is stops, surfing
+        sim = Sim(make_world(behaviours={(1, 0): bridge}, cells=cells), walls=set(cells))
+        ex = make(sim)
+        ex._is_surfing = lambda s, v=surfing: v
+        ex.encounter_check = lambda st, confirm, method="land": "encounter_at_risk: no balls" if method == "water" else None
+        r = ex.walk_to(2, 0, swim=surfing)
+        assert (r["reason"] == "encounter_at_risk" and sim.presses == []) is stops, surfing
 
 
 def test_find_encounter_pacing_in_a_cave_only_gets_the_note():

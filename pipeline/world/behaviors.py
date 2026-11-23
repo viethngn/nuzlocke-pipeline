@@ -95,6 +95,10 @@ MB_BRIDGE_OVER_POND_LOW = 0x71
 MB_BRIDGE_OVER_POND_MED = 0x72
 MB_BRIDGE_OVER_POND_HIGH = 0x73
 MB_FORTREE_BRIDGE = 0x78
+MB_BRIDGE_OVER_POND_HIGH_EDGE_1 = 0x7C
+MB_BRIDGE_OVER_POND_HIGH_EDGE_2 = 0x7D
+MB_UNUSED_BRIDGE = 0x7E
+MB_BIKE_BRIDGE_OVER_BARRIER = 0x7F
 MB_COUNTER = 0x80
 MB_PC = 0x83
 MB_TELEVISION = 0x86
@@ -147,10 +151,20 @@ HAND_LAND = frozenset({MB_TALL_GRASS, MB_LONG_GRASS, MB_CAVE, MB_INDOOR_ENCOUNTE
 HAND_WATER = frozenset(_SURFABLE - {MB_WATERFALL})
 
 
+# MetatileBehavior_IsBridgeOverWater (expansion 1.9.3 metatile_behavior.c): a surfer under one of these meets the
+# map's water encounters (wild_encounter.c StandardWildEncounter: surfing && IsBridgeOverWater); a walker on it does not
+BRIDGE_OVER_WATER = frozenset({MB_BRIDGE_OVER_OCEAN, MB_BRIDGE_OVER_POND_LOW, MB_BRIDGE_OVER_POND_MED,
+                               MB_BRIDGE_OVER_POND_HIGH, MB_BRIDGE_OVER_POND_HIGH_EDGE_1,
+                               MB_BRIDGE_OVER_POND_HIGH_EDGE_2, MB_UNUSED_BRIDGE, MB_BIKE_BRIDGE_OVER_BARRIER})
+
+
 def encounter_kind(attrs: dict | None, mb: int) -> str | None:
     """"land" / "water" when a wild battle can start on behaviour `mb`, else None. `attrs` is the profile's
     tile_attributes (sTileBitAttributes): MetatileBehavior_IsLandWildEncounter = has encounters and not surfable,
-    IsWaterWildEncounter = both (wild_encounter.c). None: the hand lists."""
+    IsWaterWildEncounter = both (wild_encounter.c). None: the hand lists. A bridge over water is "water" either way: the
+    engine's water check for a surfer there; callers judge water only for a surfer (or an unknown surf state)."""
+    if mb in BRIDGE_OVER_WATER:
+        return "water"
     if attrs is None:
         return "land" if mb in HAND_LAND else "water" if mb in HAND_WATER else None
     if mb not in attrs["encounter"]:

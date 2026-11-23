@@ -144,8 +144,8 @@ def run_extract(rom_id: str, only: list[str] | None) -> int:
         if name not in profile.rom_tables:
             found = finder(rom, trainers=profile.rom_tables.get("trainers")) \
                 if name == "trainer_class_names" else finder(rom)
-            if found is None:
-                missing.append(name)
+            if found is None or "not_found" in found:     # a finder may say why (how many candidates, where)
+                missing.append((name, found["not_found"] if found else "not found in ROM"))
                 continue
             found = dict(found)
             found["addr"] = f"0x{found['addr']:08X}"
@@ -163,10 +163,10 @@ def run_extract(rom_id: str, only: list[str] | None) -> int:
         if t and "named" in t:
             report.table(name, {"table size": t["count"], "named": t["named"]})
     if missing:
-        for n in missing:
-            report.check(f"table {n} found", False, "not found in ROM")
+        for n, why in missing:
+            report.check(f"table {n} found", False, why)
         report.write(rom_id)
-        print(f"NOT FOUND: {', '.join(missing)}", file=sys.stderr)
+        print(f"NOT FOUND: {', '.join(n for n, _w in missing)}", file=sys.stderr)
         return 1
     ctx = ExtractCtx(rom_id, rom, profile, RomTables(rom, profile), report)
     failed = False
