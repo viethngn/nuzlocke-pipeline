@@ -98,7 +98,7 @@ class OnForgetDrv(Drv):
         return NS(cb2=self.cb2, window_open=yes_no, menu={"min": 0, "max": 1}, window_height=4)
 
     def message(self):
-        return "stop trying to teach y?" if self.cb2 == 2 else ""
+        return {2: "stop trying to teach y?", 3: "m0 did not learn y."}.get(self.cb2, "")
 
     def tap(self, k, n):
         self.presses += 1
@@ -107,8 +107,8 @@ class OnForgetDrv(Drv):
             self.b_left -= 1
             if self.b_left == 0:
                 self.cb2 = 2
-        elif self.cb2 == 2:
-            self.cb2 = 3
+        elif self.cb2 in (2, 3):
+            self.cb2 += 1
 
 
 def test_skip_from_the_forget_screen_backs_out_to_the_overworld():
@@ -148,6 +148,7 @@ class PagedDrv(Drv):
         super().__init__(ex, [])
         self.msg, self.page, self.t, self.st, self.fcur, self.turns = msg, 0, 0, "question", 0, 0
         self.learns = True
+        self.skip_shown = True
         self.c = NS(read=lambda a, n: bytes([self.fcur if self.st == "forget" else 0]), advance=self._adv)
 
     def _adv(self, n):
@@ -197,7 +198,9 @@ class PagedDrv(Drv):
                 self.ex.party[0].moves = [1, 2, 9, 4]   # slot 1 learned move 9 in place of move 3
             if not self.texts:
                 self.st = "done"
-        elif self.st == "stop":
+        elif self.st == "stop":                         # YES -> "m0 did not learn y." until a press
+            self.st, self.msg = ("didnot", "m0 did not learn y.") if self.skip_shown else ("done", self.msg)
+        elif self.st == "didnot":
             self.st = "done"
 
 
@@ -228,7 +231,7 @@ def test_handover_on_page_one_declines_at_the_yes_no():
     ex._menus_cache = d = PagedDrv(ex)
     r = ex.field_learn_move(None)
     assert r["status"] == "done" and r["reason"] == "skipped", r
-    assert d.turns == 2 and d.log[-2:] == ["B", "A"] and ex.party[0].moves == [1, 2, 3, 4]
+    assert d.turns == 2 and d.log[-3:] == ["B", "A", "B"] and ex.party[0].moves == [1, 2, 3, 4]   # B: "did not learn"
 
 
 def test_other_party_menu_text_presses_nothing():
@@ -373,3 +376,51 @@ def test_field_evolutions_name_their_species():
     ev = ex._use_events(mon, NS(**{**vars(mon), "species": 257}), 1, False, "Fire Stone")["new"]
     assert ev == [{"type": "evolution", "from": "Combusken", "to": "Blaziken", "to_species": 257, "slot": 1,
                    "personality": 5}]
+
+
+def test_a_skip_the_game_never_confirmed_is_not_logged():
+    """As the battle learn: A on "Stop trying to teach X?" dropped (no "did not learn" page): no move_skipped, failed."""
+    ex = Ex([])
+    ex._menus_cache = d = PagedDrv(ex)
+    d.skip_shown = False
+    r = ex.field_learn_move(None)
+    assert (r["status"], r["reason"]) == ("failed", "not_verified") and r["new_events"] == [], r
+    assert "not confirmed" in r["hint"]
+
+
+def test_a_skip_with_nothing_readable_marks_it_unknown():
+    """No gPartyMenuCursor, tables unreadable, or a stop text that names no move: nulls, each listed in `unknown`."""
+    for stop in ("stop trying to teach y?", "stop trying to teach"):
+        ex = Ex([])
+        ex._menus_cache = d = PagedDrv(ex)
+        orig = d.tap
+
+        def tap(k, n, d=d, orig=orig, stop=stop):
+            orig(k, n)
+            if d.st == "stop":
+                d.msg = stop
+        d.tap = tap
+        r = ex.field_learn_move(None)
+        assert r["new_events"] == [{"type": "move_skipped", "move": None, "slot": None, "personality": None,
+                                    "unknown": ["move", "slot", "personality"]}], (stop, r)
+
+
+def test_unreadable_tables_keep_the_species_ids():
+    ex = Ex([])
+    mon = NS(personality=5, species=256, level=36, moves=[1, 0, 0, 0], hp=10, status=0, pp=[1, 0, 0, 0])
+    ev = ex._use_events(mon, NS(**{**vars(mon), "species": 257}), 1, False, "Fire Stone")["new"]
+    assert ev[0] == {"type": "evolution", "from": 256, "to": 257, "to_species": 257, "slot": 1, "personality": 5}
+
+
+def test_paging_desync_and_calibration_failure_clear_the_tm(monkeypatch):
+    """Round 2's rule: every exit of a TM's learn clears _tm_pending."""
+    ex = Ex([])
+    ex._tm_pending = {"item": "Tm19", "item_id": 600, "qty_before": 1, "move": "Y"}
+    ex._menus_cache = d = PagedDrv(ex)
+    d._yes_no_open = lambda: False                      # the YES/NO never opens after the pages
+    assert ex.field_learn_move(0)["reason"] == "menu_desync" and ex._tm_pending is None
+    monkeypatch.setattr(items_mod, "calibrate_cursor", lambda c, tap: (None, "no byte moved"))
+    ex._tm_pending = {"item": "Tm19", "item_id": 600, "qty_before": 1, "move": "Y"}
+    ex._menus_cache = PagedDrv(ex)
+    r = ex.field_learn_move(2)
+    assert (r["status"], r["reason"]) == ("failed", "menu_desync") and ex._tm_pending is None, r

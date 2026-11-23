@@ -8,6 +8,7 @@ the reason; a prompt is answered only when its text names the items involved.
 from __future__ import annotations
 
 import difflib
+import re
 
 from pipeline.battle.learn import calibrate_cursor, learn_discovered
 from pipeline.battle.screen import flat, read_screen
@@ -576,6 +577,8 @@ class ItemsMixin:
             if not hand and reason == "replaced" and not got["learned"]:
                 status, reason, what = "failed", "not_verified", ("pressed the forget A and the result pages and closed "
                                                                   "the menus, but no party Pokémon's moves changed: check `team`")
+            elif not hand and reason == "not_verified":
+                status = "failed"
             else:
                 status, reason = ("interrupted", hand[0]) if hand else ("done", reason)
             self._learn_allow_evo = allow if hand and hand[0] == "learn_move" else True
@@ -615,6 +618,7 @@ class ItemsMixin:
                         break
                     d.tap("A", 30)                                      # a page turn of that same question
                 if not d.wait(d.yes_no, 12) or d.message() != q:
+                    self._tm_pending = None
                     return res("interrupted", "menu_desync", "turned the question's pages with A but its YES/NO did not "
                                f"open (screen shows {d.message()!r}); nothing more pressed")
             if forget is None:
@@ -627,11 +631,18 @@ class ItemsMixin:
                         break
                 if not d.wait(d.yes_no, 12) or d.sel_cursor() != 0 or "stop trying to teach" not in d.message():
                     raise MenuError("menu_desync", "'Stop trying to teach' is not open with the cursor on YES")
-                asked = d.message().split("stop trying to teach ", 1)[-1].rstrip("?")
-                skip = {"type": "move_skipped", "move": tm["move"] if tm else self._move_named(asked),
+                asked = re.fullmatch(r"stop trying to teach (.+)\?", d.message())
+                skip = {"type": "move_skipped", "move": tm["move"] if tm else asked and self._move_named(asked[1]),
                         "slot": who and who[0] + 1, "personality": who and getattr(who[1], "personality", None),
                         **({"item": tm["item"]} if tm else {})}
+                if unknown := [k for k in ("move", "slot", "personality") if skip[k] is None]:
+                    skip["unknown"] = unknown
                 d.tap("A", 90)
+                # as the battle learn: the skip is logged only once the game says "<mon> did not learn <move>."
+                if not d.wait(lambda: "did not learn" in d.message(), 12):
+                    return finish("not_verified", "pressed A on 'Stop trying to teach?' but 'did not learn' never showed: "
+                                  "the skip is not confirmed and not logged; check `team`",
+                                  lambda: {"learned": False, "new_events": []})
                 return finish("skipped", "did not learn the move", lambda: {"learned": False, "new_events": [skip]})
             if not on_forget:
                 if d.sel_cursor() != 0:
@@ -667,6 +678,7 @@ class ItemsMixin:
             # the cursor byte is calibrated on the screen (Down, Down, Up, Up): no address of the summary struct is fixed
             addr, why = calibrate_cursor(d.c, lambda k: d.tap(k, 30))
             if addr is None:          # no B: on this screen B starts "Stop trying to teach?"
+                self._tm_pending = None
                 return res("failed", "menu_desync", f"the forget screen's cursor could not be found ({why}); pressed "
                            "Down, Down, Up, Up there (then maybe Up, Up, Down, Down), no A on a move. By hand: press_buttons "
                            "Up/Down one row at a time (`look` after each) to the move, A, then advance_dialog")
@@ -752,13 +764,14 @@ class ItemsMixin:
         except Exception:  # noqa: BLE001
             return sid
 
-    def _move_named(self, text: str) -> str:
-        """The move's own name for the game's (lowercased) text of it; the text when the tables do not know it."""
+    def _move_named(self, text: str) -> str | None:
+        """The move's own name for the game's (lowercased) text of it; None when the tables do not know it."""
         try:
             t = self.battle.tables
-            return t.move(t.move_id(text)).name
+            i = t.move_id(text)
+            return t.move(i).name if i is not None else None
         except Exception:  # noqa: BLE001
-            return text
+            return None
 
     def _changed(self, before, now) -> bool:
         if now is None:
