@@ -503,6 +503,6 @@ class FieldMixin(StatusMixin):
 def held_hint(held: list, what: str, other: str) -> str:
     """The front tiles of ``what`` held by objects, and what the player can do instead (``other``)."""
     who = " and ".join(f"object local id {h['local_id']} stands on ({h['at'][0]},{h['at'][1]})" for h in held)
-    where = "the only tile" if len(held) == 1 else "the tiles"
+    where = "the only reachable tile" if len(held) == 1 else "the tiles"   # an unreachable front tile is not counted
     waited = "" if all(h["still"] for h in held) else f" (still there after waiting {HELD_WAIT} frames)"
     return f"{who}, {where} in front of {what}{waited}; {other}"

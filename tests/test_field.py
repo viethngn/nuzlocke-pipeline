@@ -386,7 +386,7 @@ def test_heal_nurse_spot_held_by_an_object_that_never_moves_refuses_at_once():
     sim = held_nurse_sim(8)
     r = sim.heal_at_center()
     assert r["status"] == "failed" and r["reason"] == "nurse_blocked" and r["blocked_by"] == {"local_id": 4, "at": [3, 4]}
-    assert "object local id 4 stands on (3,4), the only tile in front of the nurse" in r["hint"]
+    assert "object local id 4 stands on (3,4), the only reachable tile in front of the nurse" in r["hint"]
     assert "heal_at_center(town='<town>')" in r["hint"]
     assert sim.waits == [] and sim.walks == [] and sim.interacts == []
 
