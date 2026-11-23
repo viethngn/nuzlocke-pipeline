@@ -727,3 +727,56 @@ def test_a_dialogue_stop_on_a_trigger_keeps_its_trigger_and_a_leg_names_its_cros
                                      "triggers_on_path": [t], "hint": 'on screen: "Hey!"'}
     r = sim.travel_to([0, 1])
     assert r["reason"] == "dialogue" and r["trigger"] == t and r["legs"][-1]["triggers_on_path"] == [t]
+
+
+# -- prompt doors and the obstacle's own cell ---------------------------------------------------
+
+def test_a_prompt_door_is_open_by_the_checks_it_can_read_and_tried_on_a_variable():
+    door = {**edge("8.1:0", "8.1:1", "script_warp", "prompt_door", at=(1, 0))}
+    assert GateView().check(door) == (True, None)
+    beaten = {**door, "needs": [{"trainer": 0x47, "beaten": True}]}
+    ok, why = GateView(flag=lambda n: False).check(beaten)
+    assert not ok and why == "the door at (1, 0) of map 8.1 opens only once trainer 71 is beaten"
+    assert GateView(flag=lambda n: n == 0x500 + 0x47).check(beaten) == (True, None)
+    assert GateView().check({**door, "needs": [{"var": 0x4085, "op": ">=", "value": 6}]}) == (True, None)
+    ok, why = GateView().check({**door, "needs": [{"item": 734, "held": True}]})
+    assert not ok and why.endswith("the bag is unread")
+    assert not GateView().check(edge("8.1:0", "8.1:1", "script_warp", "story"))[0]
+
+
+def _door_sim(text, prompt):
+    g = Graph(nodes=[node("8.1", 0), node("8.1", 1)],
+              edges=[{**edge("8.1:0", "8.1:1", "script_warp", "prompt_door", at=(1, 0)),
+                      "needs": [{"var": 0x4085, "op": ">=", "value": 6}]}])
+    sim = Sim(pos=(3, 3), key="8.1")
+    sim._travel_nav = Nav(g)
+    labels = {(1, 1): 0, (1, 2): 0, (3, 3): 0, (5, 5): 1}
+    sim._regions = lambda key: (labels, lambda i: f"8.1:{i}")
+    sim.dialog = (text, prompt)
+    return sim
+
+
+def test_travel_walks_up_to_a_prompt_door_facing_it_and_stops_at_its_question():
+    sim = _door_sim("SPEED ROOM, the sign says. Do you want to go through?", True)
+    r = sim.travel_to([8, 1, 5, 5])
+    assert sim.walks == [(1, 2, False), (1, 1, False)] and sim.interacts == ["up"] and sim.chooses == []
+    assert (r["status"], r["reason"], r["door"]) == ("interrupted", "prompt_door", {"at": [1, 0], "map": "8.1",
+                                                                                     "face": "up"})
+    assert "answer_prompt('yes')" in r["resume"] and "go through?" in r["hint"]
+    assert r["legs"][0]["gate"] == "prompt_door" and "game variable 0x4085 >= 6" in r["legs"][0]["needs"][0]
+
+
+def test_a_prompt_door_that_says_it_is_locked_fails_and_names_what_opens_it():
+    sim = _door_sim("This door appears to be locked right now.", False)
+    r = sim.travel_to([8, 1, 5, 5])
+    assert (r["status"], r["reason"]) == ("failed", "door_locked") and "resume" not in r
+    assert "locked right now" in r["hint"] and "0x4085 >= 6" in r["hint"]
+
+
+def test_a_field_move_faces_the_obstacles_own_cell_named_by_the_graph():
+    sim = Sim(pos=(5, 5), objects=[Obj(5, 5, 6, 3, 0, False)])
+    e = {**edge("0.0:0", "0.0:2", "gate", "cut", at=(5, 5)), "obstacle": [5, 6]}
+    assert sim._obstacle_dir(nav(), e, sim._state(), sim.world, (5, 5)) == "down"
+    sim.s.objects = []
+    assert sim._obstacle_dir(nav(), e, sim._state(), sim.world, (5, 5)) == "present-gone"
+    assert sim._obstacle_dir(nav(), {**e, "obstacle": [7, 7]}, sim._state(), sim.world, (5, 5)) is None

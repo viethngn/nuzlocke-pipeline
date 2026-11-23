@@ -344,8 +344,8 @@ def test_event_scripts_keeps_the_script_warps(rom_graph):
     from pipeline.world.graph import event_scripts
 
     rom, profile, maps, g = rom_graph
-    # the same as before event_scripts was factored out (176 in the graph extracted before still objects were walls)
-    assert sum(1 for e in g.edges if e["kind"] == "script_warp") == 175
+    # 175 before prompt doors (176 in the graph extracted before still objects were walls); + the 12 gym doors
+    assert sum(1 for e in g.edges if e["kind"] == "script_warp") == 187
     assert g.notes["script warp commands found"] == 287
     evs = list(event_scripts(rom, profile, maps))
     assert {e["source"] for e in evs} == {"object", "coord", "bg", "map_script"}
@@ -363,3 +363,118 @@ def test_event_scripts_reads_each_event_kind():
     assert [(e["source"], e["at"], e["local_id"]) for e in evs][:2] == [("object", [5, 5], 1), ("object", [6, 6], 2)]
     assert {k: evs[-1][k] for k in ("map", "source", "at", "elevation", "var", "value")} == {
         "map": "9.0", "source": "coord", "at": [14, 18], "elevation": 4, "var": 0x40BF, "value": 0}
+
+
+# -- prompt doors and the obstacle's own cell ------------------------------------------------
+
+def _door_rom():
+    """bg doors whose script asks yes/no (std 5) then warpdoor to x, y set by setvar on two temporary vars: one locked by a
+    variable, one by a trainer, one whose x is never set, and a sign that warps with no prompt."""
+    import struct
+
+    from tests.test_extract_scan import STD, B, a, bg, ctx_for, mi
+
+    def cmp(v, n):
+        return b"\x21" + struct.pack("<HH", v, n)
+
+    def goto_if(c, off):
+        return b"\x06" + bytes([c]) + struct.pack("<I", a(off))
+
+    def setvar(v, n):
+        return b"\x16" + struct.pack("<HH", v, n)
+
+    def warpdoor(x, y):
+        return b"\x3b\x08\x01\xff" + struct.pack("<HH", x, y)
+
+    ask = b"\x09\x05" + cmp(0x800D, 1)                    # callstd 5 (yes/no); compare VAR_RESULT, 1
+    b = B()
+    struct.pack_into("<I", b.buf, STD + 4 * 5, a(0x240))
+    b.put(0x240, b"\x6e\x14\x08\x03")                     # yesnobox 20, 8; return
+    b.put(0x3000, b"\x69" + cmp(0x4085, 6) + goto_if(0, 0x3F00) + setvar(0x8008, 7) + setvar(0x8009, 85) + ask
+          + goto_if(1, 0x3E00) + b"\x6b\x02")
+    b.put(0x3100, b"\x60\x47\x00" + goto_if(0, 0x3F00) + setvar(0x8008, 1) + setvar(0x8009, 98) + ask
+          + goto_if(1, 0x3E00) + b"\x6b\x02")
+    b.put(0x3200, setvar(0x8009, 5) + ask + goto_if(1, 0x3E80) + b"\x02")
+    b.put(0x3300, warpdoor(3, 4) + b"\x02")
+    b.put(0x3E00, b"\x68" + warpdoor(0x8008, 0x8009) + b"\x6b\x02")      # the doors' shared tail
+    b.put(0x3E80, warpdoor(0x8010, 0x8009) + b"\x02")
+    b.put(0x3F00, b"\x6b\x02")                                            # "the door is locked"
+    b.events(bgs=[bg(0, 1, 105, struct.pack("<I", a(0x3000))), bg(0, 7, 105, struct.pack("<I", a(0x3100))),
+                  bg(0, 4, 4, struct.pack("<I", a(0x3200))), bg(0, 9, 9, struct.pack("<I", a(0x3300)))])
+    return ctx_for(b, [mi(group=8, num=1, events=0x1000)])
+
+
+def test_a_door_that_asks_yes_no_is_a_prompt_door_gated_by_what_it_checks_before_the_prompt():
+    from pipeline.world.graph import script_warps
+
+    ctx = _door_rom()
+    sw = {tuple(r["at"]): r for r in script_warps(ctx.rom, ctx.profile, ctx.data["maps"])}
+    var, trainer, unset, sign = sw[(1, 105)], sw[(7, 105)], sw[(4, 4)], sw[(9, 9)]
+    assert (var["prompt_door"], var["prompt"], var["xy"], var["dest"], var["cmd"]) == (True, "yesnobox", [7, 85], [8, 1],
+                                                                                        "warpdoor")
+    assert var["needs"] == [{"var": 0x4085, "op": ">=", "value": 6}]
+    assert (trainer["xy"], trainer["needs"]) == ([1, 98], [{"trainer": 0x47, "beaten": True}])
+    assert unset["prompt_door"] and unset["xy"] is None and unset["needs"] == []
+    assert "prompt_door" not in sign and sign["xy"] == [3, 4]
+
+
+def test_a_prompt_door_edge_replaces_the_warp_on_its_tile_and_keeps_each_door():
+    room = make_map("8.1", ["#####", "#.#.#", "#.#.#"], warps=[warp(1, 0, 8, 1, 1), warp(3, 1, 8, 1, 0)])
+    ck = [{"trainer": 0x47, "beaten": True}]
+    sw = [{"map": "8.1", "at": [1, 0], "dest": [8, 1], "warp_id": 255, "xy": [3, 2], "cmd": "warpdoor",
+           "prompt_door": True, "prompt": "yesnobox", "needs": ck},
+          {"map": "8.1", "at": [1, 3], "dest": [8, 1], "warp_id": 255, "xy": [3, 2], "cmd": "warpdoor",
+           "prompt_door": True, "prompt": "yesnobox", "needs": []},
+          {"map": "8.1", "at": [3, 0], "dest": [8, 1], "warp_id": 255, "xy": None, "cmd": "warpdoor",
+           "prompt_door": True, "prompt": "yesnobox", "needs": []}]
+    g = build_graph_from_sources([room], script_warps=sw)
+    doors = edges_of(g, kind="script_warp")
+    assert sorted((e["at"], e["gate"], e.get("needs")) for e in doors) == [([1, 0], "prompt_door", ck),
+                                                                            ([1, 3], "prompt_door", None)]
+    assert all((e["from"], e["to"]) == ("8.1:0", "8.1:1") for e in doors)
+    assert [e["at"] for e in edges_of(g, kind="warp")] == [[3, 1]]        # the warp under the door at (1, 0) is gone
+    assert g.notes["prompt doors"] == 2
+    (d,) = g.dropped
+    assert d["at"] == [3, 0] and "could not be resolved" in d["detail"]
+
+
+ROCK = 0x08222222
+
+
+def _rock_cluster(second_rock=True):
+    """Rock A at (2,1) and a flagged NPC at (2,2) under it (like the survey's Route 111 case), rock B at (1,2)."""
+    objs = [obj(2, 1, script=ROCK, flag=18, local_id=16), obj(2, 2, script=0x08333333, flag=843, local_id=46)]
+    if second_rock:
+        objs.append(obj(1, 2, script=ROCK, flag=17, local_id=15))
+    return make_map("0.26", ["#..##", "#..##", "#...#" if second_rock else "##..#", "#...#", "#####"], objects=objs)
+
+
+def test_a_field_move_gate_sits_on_the_rock_that_is_reached_without_passing_the_flagged_object():
+    g = build_graph_from_sources([_rock_cluster()], obstacles={ROCK: "rock_smash"})
+    north, south = "0.26:0", "0.26:1"
+    up, = edges_of(g, kind="gate", **{"from": south, "to": north})
+    down, = edges_of(g, kind="gate", **{"from": north, "to": south})
+    assert (up["gate"], up["obstacle"], up["at"]) == ("rock_smash", [1, 2], [1, 3])
+    assert (down["obstacle"], down["at"]) == ([1, 2], [1, 1])
+    # only rock A: from the north it is faced from (2,0) or (1,1) (nearest the ring tile first); from the south it can
+    # not be faced without passing the NPC: no obstacle cell is named, as before
+    g = build_graph_from_sources([_rock_cluster(False)], obstacles={ROCK: "rock_smash"})
+    down, = edges_of(g, kind="gate", **{"from": north, "to": south})
+    up, = edges_of(g, kind="gate", **{"from": south, "to": north})
+    assert down["obstacle"] == [2, 1] and tuple(down["at"]) in {(2, 0), (1, 1)} and "obstacle" not in up
+
+
+@needs_rom
+def test_the_survey_prompt_doors_and_rock_on_seaglass(rom_graph):
+    _rom, _p, _m, g = rom_graph
+    doors = [e for e in g.edges if e["gate"] == "prompt_door"]
+    # the gym's 12 doors, and one sign of 29.0 whose yes/no leads to one of 8 rooms picked by a game variable
+    assert len(doors) == 20 and sum(e["map"] == "8.1" for e in doors) == 12
+    assert all(len(e["needs"]) == 2 and e["needs"][0] == {"var": 0x40A7, "op": "==", "value": 1}
+               for e in doors if e["map"] == "29.0")
+    by = {tuple(e["at"]): e for e in doors}
+    assert by[(1, 105)]["needs"] == [{"var": 0x4085, "op": ">=", "value": 6}]
+    assert by[(1, 79)]["needs"] == [{"trainer": 0x47, "beaten": True}]
+    assert not [d for d in g.dropped if "8.1 warpdoor" in d["detail"]]
+    rocks = [e for e in g.edges if e["map"] == "0.26" and e.get("obstacle") in ([18, 101], [19, 100])]
+    assert sorted((e["obstacle"], e["at"]) for e in rocks) == [([18, 101], [18, 100]), ([18, 101], [18, 102])]

@@ -17,6 +17,10 @@ Edges   {from, to, kind: warp|connection|gate|script_warp, gate: null|surf|cut|r
 `item:<id>`: step triggers that push the player back unless the bag holds item <id> (triggers.py).
 `script_warp` edges (a `warp`-family script command; gate "story") are one way: the script's
 source region to the destination warp's region; `checks` {items, flags} = the script's checkitem / checkflag ids. `gate: null` on a `gate` edge is the free step from water onto land.
+A bg event whose script warps after a prompt (a door that asks "go through?") is a `script_warp` with gate "prompt_door"
+from the region beside its tile, `needs` = the checks passed before the prompt (prompt_warps); a template warp on its
+tile is dropped. Field-move gate edges (cut, rock_smash, strength) carry `obstacle` [x, y], the object's own cell, and
+`at` is the tile it is faced from (_obstacle_cell).
 """
 from __future__ import annotations
 
@@ -42,7 +46,7 @@ _OPP = {"north": "south", "south": "north", "east": "west", "west": "east"}
 OBJ_ELEVATION, EV_ELEVATION, CO_VAR, CO_VALUE = 8, 4, 6, 8   # object template; coord / bg event
 # The version of the rules that split a map into regions (node ids). Bump it when such a rule changes: a stored graph
 # with an older number has node ids the live regions no longer match (travel refuses it, world_graph_stale).
-REGION_RULES = 2
+REGION_RULES = 3
 SIDE_STEP = {"north": (0, -1), "south": (0, 1), "west": (-1, 0), "east": (1, 0)}
 
 
@@ -310,6 +314,26 @@ def _dismount_over_bridge(r: "_Regions", start: tuple[int, int], li: int, ends: 
     return False
 
 
+def _obstacle_cell(r: "_Regions", cluster, gate: str, la: int, lb: int, at):
+    """(the obstacle cell, the tile of region `la` to face it from) for a field-move gate edge la -> lb, or None.
+    Candidates: the cluster's cells holding that gate with a walkable tile of `la` beside them. Rule: one that also has a
+    tile of `lb` beside it first (its far side is reached without passing another gated or flagged cell), then the
+    nearest to `at` (Manhattan), then the one in `at`'s row or column, then the lowest (y, x)."""
+    cands = []
+    for t in cluster:
+        if r.gates[t] != gate or r.world.tile(*t)[1] != 0:
+            continue
+        near: dict[int, tuple[int, int]] = {}
+        for dx, dy, bname in _DIRS.values():
+            n = (t[0] + dx, t[1] + dy)
+            if n in r.label and n not in r.gates and not B.directionally_blocked(r.beh(*n), r.beh(*t), _OPP[bname]):
+                near.setdefault(r.label[n], n)
+        if la in near:
+            d = abs(t[0] - at[0]) + abs(t[1] - at[1])
+            cands.append(((lb not in near, d, t[0] != at[0] and t[1] != at[1], t[1], t[0]), t, near[la]))
+    return min(cands)[1:] if cands else None
+
+
 def map_regions(src: MapSource, obstacles: dict[int, str] | None = None, balls: set[int] | None = None,
                 moved: dict | None = None, triggers: dict | None = None):
     """Public view of a map's regions: (label per (x, y), node-id function). For live lookups. `moved`: the graph's
@@ -326,8 +350,9 @@ class _Edges:
         self.seen: dict[tuple, dict] = {}
 
     def add(self, frm: str, to: str, kind: str, gate, at, map_key: str) -> tuple[dict, bool]:
-        """The stored edge and whether it is new (a duplicate keeps the first one's `at`)."""
-        key = (frm, to, kind, gate) if kind != "warp" else (frm, to, kind, gate, tuple(at))
+        """The stored edge and whether it is new (a duplicate keeps the first one's `at`). Each door (warp, prompt door)
+        is its own edge."""
+        key = (frm, to, kind, gate) if kind != "warp" and gate != "prompt_door" else (frm, to, kind, gate, tuple(at))
         new = key not in self.seen
         if new:
             self.seen[key] = {"from": frm, "to": to, "kind": kind, "gate": gate,
@@ -371,9 +396,14 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
         md = s.md
         nid = r.node_id
 
-        # warps
+        # warps (a warp under a prompt door is not stepped on: the door's script is the way through)
+        doors = {tuple(sw["at"]) for sw in script_warps or [] if sw.get("prompt_door") and sw["map"] == s.key
+                 and sw["xy"] is not None}
         for w in md.warps:
             at = (w.x, w.y)
+            if at in doors:
+                notes["warps under a prompt door (the door's edge replaces them)"] += 1
+                continue
             if w.warp_id == WARP_ID_NONE or (w.dest_group, w.dest_num) == (DYNAMIC_MAP, DYNAMIC_MAP):
                 notes["warps with a dynamic destination (warp id 0xFF or map 127.127)"] += 1
                 continue
@@ -525,7 +555,10 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
             for la, a in ring:
                 for lb, _b in ring:
                     if la != lb:
-                        edges.add(nid(la), nid(lb), "gate", gate, a, s.key)
+                        ob = _obstacle_cell(r, cluster, gate, la, lb, a) if gate in GATE_BY_MOVE.values() else None
+                        e, new = edges.add(nid(la), nid(lb), "gate", gate, ob[1] if ob else a, s.key)
+                        if new and ob:
+                            e["obstacle"] = list(ob[0])
 
     # scripted warps: `warp`-family commands in object / coord / bg / map scripts; gate "story"
     for sw in script_warps or []:
@@ -554,7 +587,15 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
         if di is None and sw.get("xy") is not None:
             di = dr.label.get(tuple(sw["xy"]))
         if di is None:
-            drop(s.key, "script_warp", "destination tile in no region", at, f"{dkey} {sw['cmd']}")
+            drop(s.key, "script_warp", "destination tile in no region", at, f"{dkey} {sw['cmd']}"
+                 + (" (a prompt door: its x, y could not be resolved)" if sw.get("prompt_door") and sw["xy"] is None
+                    else ""))
+            continue
+        if sw.get("prompt_door"):
+            e, new = edges.add(r.node_id(li), dr.node_id(di), "script_warp", "prompt_door", at, s.key)
+            if new and sw["needs"]:
+                e["needs"] = sw["needs"]
+            notes["prompt doors"] += 1
             continue
         e, new = edges.add(r.node_id(li), dr.node_id(di), "script_warp", "story", at or (0, 0), s.key)
         if new and sw.get("checks"):
@@ -587,11 +628,14 @@ def script_warps(rom: RomImage, profile, maps) -> list[dict]:
     one warp: the menu that picks the destination is not read)."""
     out: list[dict] = []
     seen: set[tuple] = set()
+    cmds = load_cmds()
+    std = _addr(profile.rom_tables["std_scripts"]["addr"]) if "std_scripts" in profile.rom_tables else None
 
-    def entry(mk: str, at, sc: int, wr: list) -> None:
+    def entry(mk: str, at, sc: int, wr: list, source: str) -> None:
         dyn = None      # the last setdynamicwarp: a following warp to MAP_DYNAMIC goes there
         checks = {"items": sorted({c.args[0] for c in wr if c.name == "checkitem" and c.args}),
                   "flags": sorted({c.args[0] for c in wr if c.name == "checkflag" and c.args})}
+        doors = prompt_warps(rom, sc, cmds, std) if source == "bg" and at else {}
         for c in wr:
             if c.name == "setdynamicwarp" and len(c.args) >= 5:
                 dyn = c.args[:5]
@@ -602,16 +646,89 @@ def script_warps(rom: RomImage, profile, maps) -> list[dict]:
                         continue
                     g, n, wid, x, y = dyn
                 xy = None if x >= 0x8000 or y >= 0x8000 else [x, y]
-                key = (mk, tuple(at) if at else None, g, n, wid, tuple(xy) if xy else None)
-                if key not in seen:
-                    seen.add(key)
-                    out.append({"map": mk, "at": at, "dest": [g, n], "warp_id": wid, "xy": xy,
-                                "cmd": c.name, "script": f"0x{sc:08X}",
-                                **({"checks": checks} if checks["items"] or checks["flags"] else {})})
+                for door in doors.get(c.addr) or [None]:
+                    if door:
+                        xy = door["xy"]
+                    key = (mk, tuple(at) if at else None, g, n, wid, tuple(xy) if xy else None, repr(door))
+                    if key not in seen:
+                        seen.add(key)
+                        out.append({"map": mk, "at": at, "dest": [g, n], "warp_id": wid, "xy": xy,
+                                    "cmd": c.name, "script": f"0x{sc:08X}",
+                                    **({"checks": checks} if checks["items"] or checks["flags"] else {}),
+                                    **({"prompt_door": True, "prompt": door["prompt"], "needs": door["needs"]}
+                                       if door else {})})
 
-    for mk, at, sc, _lid, wr in _map_scripts(rom, profile, maps):
-        entry(mk, at, sc, wr)
+    for mk, at, sc, _lid, wr, source in _map_scripts(rom, profile, maps):
+        entry(mk, at, sc, wr, source)
     return out
+
+
+PROMPT_CMDS = {"yesnobox", "multichoice", "multichoicedefault", "multichoicegrid", "dynmultichoice"}
+_BRANCH_CMDS = {"goto_if", "call_if", "gotostd_if", "callstd_if"}
+
+
+def prompt_warps(rom: RomImage, sc: int, cmds: dict, std: int | None) -> dict[int, list[dict]]:
+    """{warp command address: [{prompt, xy, needs}]} for each path of script `sc` that reaches a `warp`-family command
+    after a prompt (PROMPT_CMDS: a door that asks "go through?"). `xy`: the command's x, y, literal or the value the path
+    `setvar`s that variable to before (None when either is not known); `needs`: the checks the path passes (before the
+    prompt, and after it the ones that pick the destination; never the answer itself), a temporary var copied from a game
+    var named as that game var, in triggers.py's shape ({"flag", "set"}, {"item", "held"}, {"var", "op", "value"}, {"check", "taken"}) plus
+    {"trainer": id, "beaten": b} for checktrainerflag."""
+    from pipeline.rom.extract.flags import VAR_RESULT, VARS_FROM
+    from pipeline.rom.extract.triggers import COND_TRUE, SPECIAL_VARS, VAR_WRITES, _branch, script_paths
+
+    out: dict[int, list[dict]] = defaultdict(list)
+    for _when, trail, _why in script_paths(rom, sc, cmds, std)[0]:
+        consts: dict[int, int] = {}
+        alias: dict[int, int] = {}          # copyvar: a temporary var holding a game var's value
+        needs: list[dict] = []
+        prompt = None
+        for i, c in enumerate(trail):
+            n = c.name
+            if n in WARP_CMDS and prompt and len(c.args) >= 5:
+                xy = [consts.get(v) if v >= VARS_FROM else v for v in c.args[3:5]]
+                rec = {"prompt": prompt, "xy": None if None in xy else xy, "needs": needs}
+                if rec not in out[c.addr]:
+                    out[c.addr].append(rec)
+            if n in VAR_WRITES:
+                alias.pop(c.args[0], None)
+                consts.pop(c.args[0], None)
+                if n == "setvar":
+                    consts[c.args[0]] = c.args[1]
+                elif n == "copyvar" and c.args[1] >= VARS_FROM:
+                    alias[c.args[0]] = alias.get(c.args[1], c.args[1])
+            elif n in ("special", "callnative"):
+                consts = {k: v for k, v in consts.items() if k < SPECIAL_VARS}
+            if n in PROMPT_CMDS:
+                prompt = prompt or n
+            elif n in _BRANCH_CMDS and i + 1 < len(trail):
+                try:
+                    target = c.args[-1] if n in ("goto_if", "call_if") else rom.u32(std + 4 * c.args[1])
+                except Exception:  # noqa: BLE001 - no std table: the side taken is unknown
+                    continue
+                taken = trail[i + 1].addr == target
+                p, p2 = (trail[i - 1] if i else None), (trail[i - 2] if i > 1 else None)
+                if p is not None and p.name == "checktrainerflag":
+                    tid = consts.get(p.args[0]) if p.args[0] >= VARS_FROM else p.args[0]
+                    vals = {v for v in (0, 1) if v in COND_TRUE.get(c.args[0], set())}
+                    vals = vals if taken else {0, 1} - vals
+                    cond = ({"trainer": tid, "beaten": vals == {1}} if tid is not None and len(vals) == 1
+                            else {"check": "checktrainerflag", "taken": taken})
+                else:
+                    cond = next((cd for side, cd in _branch(p, p2, c.args[0], consts, {}) if side == taken), None)
+                if cond and "var" in cond:
+                    if prompt and cond["var"] == VAR_RESULT:
+                        continue                 # the answer to the prompt: the player's, not a lock
+                    cond = {**cond, "var": alias.get(cond["var"], cond["var"])}    # a copy is read as its source
+                if cond and cond not in needs:
+                    needs = [x for x in needs if not _implied(x, cond)] + [cond]
+    return dict(out)
+
+
+def _implied(old: dict, new: dict) -> bool:
+    """`old` says less than `new` on the same variable (var != a, then var == b)."""
+    return (new.get("op") == "==" and old.get("op") == "!=" and old.get("var") == new.get("var")
+            and old["value"] != new["value"])
 
 
 def event_scripts(rom: RomImage, profile, maps):
@@ -669,7 +786,7 @@ def event_scripts(rom: RomImage, profile, maps):
 
 
 def _map_scripts(rom: RomImage, profile, maps):
-    """(map key, tile or None, script, object local id or None, the walked commands) for every ``event_scripts``
+    """(map key, tile or None, script, object local id or None, the walked commands, source) for every ``event_scripts``
     entry whose script walks."""
     cmds = load_cmds()
     std = _addr(profile.rom_tables["std_scripts"]["addr"]) if "std_scripts" in profile.rom_tables else None
@@ -680,7 +797,7 @@ def _map_scripts(rom: RomImage, profile, maps):
         except Exception:
             continue
         if wr is not None:
-            yield e["map"], e["at"], sc, e["local_id"], wr
+            yield e["map"], e["at"], sc, e["local_id"], wr, e["source"]
 
 
 # (local id, ...): the object leaves its tile (removeobject: talked to, it removes itself, or another script does)
@@ -692,7 +809,7 @@ def moved_objects(rom: RomImage, profile, maps) -> dict[str, list[int]]:
     """{map key: sorted local ids} of the objects a script of that map moves or removes (MOVE_CMDS, or applymovement_map naming
     the map), from its object, coord, bg and map scripts as script_warps walks them."""
     out: dict[str, set[int]] = defaultdict(set)
-    for mk, _at, _sc, lid, wr in _map_scripts(rom, profile, maps):
+    for mk, _at, _sc, lid, wr, _src in _map_scripts(rom, profile, maps):
         for c in wr:
             if c.name == "applymovement_map" and len(c.args) >= 4:
                 key, who = f"{c.args[2]}.{c.args[3]}", c.args[0]
