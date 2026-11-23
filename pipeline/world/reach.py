@@ -284,6 +284,44 @@ def _ticket_access(maps: list[str], graph, walk: Reach, full: Reach, events: lis
                  "segment": gift_seg}}
 
 
+def _shut_ways(graph, full: Reach):
+    """keys -> (earliest segment at which a closed way toward those maps is reached, the gates closing them), or None when
+    no edge from a reached node leads there even with every gate open. A way the story pass did not cross is closed by
+    a gate whose opening is not placed (an item with no source, an object shown by nothing read, a variable)."""
+    into: dict[str, list[str]] = defaultdict(list)
+    for e in graph.edges:
+        into[e["to"]].append(e["from"])
+    nodes = {n["id"]: n for n in graph.nodes}
+    shut = [e for e in graph.edges if e["from"] in full.node_seg and e["to"] not in full.node_seg and e["to"] in nodes]
+
+    def ways(maps: list[str], water: bool = False):
+        goal = {n for n, v in nodes.items() if v["map"] in maps and (not water or v["kind"] == "water")}
+        can, q = set(goal), deque(goal)
+        while q:
+            for a in into.get(q.popleft(), ()):
+                if a not in can:
+                    can.add(a)
+                    q.append(a)
+        hit = [e for e in shut if e["to"] in can]
+        if not hit:
+            return None
+        gates = sorted({str(e["gate"]) + (" (behind a game variable)" if e.get("var_gated") else
+                                          f" (offered by an object hidden by flag {e['hide_flag']})"
+                                          if e.get("hide_flag") else "") for e in hit})
+        return min(full.node_seg[e["from"]] for e in hit), gates
+    return ways
+
+
+def _gated_levels(level: int | None, shut) -> tuple[int, dict] | None:
+    """For a level-basis segment with no open way: (the later of the level estimate and the segment the closing gates are
+    first reached, the conflict naming them); None when nothing closes the way (no way at all) or no level evidence."""
+    if shut is None or level is None:
+        return None
+    at, gates = shut
+    return max(level, at), {"level": level, "reach": at, "why": f"every way is closed by {', '.join(gates)}, whose "
+                            f"opening is not placed: no earlier than segment {at}, where that way is first reached"}
+
+
 def apply_reach(areas: list[dict], graph, events: list[dict], segments: list[dict], seeds: set[str],
                 hm_badge: dict[str, int], rods: dict[str, str] | None = None, flag_setters: dict | None = None) -> dict:
     """Add `first_segment_reach`, `segment_basis`, `order_reach` to every area and
@@ -320,6 +358,7 @@ def apply_reach(areas: list[dict], graph, events: list[dict], segments: list[dic
                     names.setdefault(nm, iid)
     rod_item = {m: names.get(nm) for m, nm in (rods or {}).items()}
     on_levels, reach_levels, event_only, ticket = [], [], [], []
+    ways = _shut_ways(graph, full)
     for a in areas:
         f = [free.map_seg[k] for k in a["maps"] if k in free.map_seg]
         st = [full.map_seg[k] for k in a["maps"] if k in full.map_seg]
@@ -338,11 +377,15 @@ def apply_reach(areas: list[dict], graph, events: list[dict], segments: list[dic
                 v, basis = None, "event"
                 a["event"] = True
                 event_only.append(a["id"])
+        gated = _gated_levels(a["first_segment"], ways(a["maps"])) if basis == "levels" else None
+        if gated:       # levels alone may not put it before the gate that closes every way is even reached
+            v, basis = gated[0], "reach+levels"
         a["first_segment_reach"], a["segment_basis"] = v, basis
         a.pop("segment_conflict", None)
         mb = [maybe.map_seg[k] for k in a["maps"] if k in maybe.map_seg]
-        c = _conflict(a["first_segment"], v, basis, _gates("land", a["maps"], free, nodes_by_map, a["first_segment"]),
-                      min(f) if f else None, min(st) if st else None, min(mb) if mb else None)
+        c = gated[1] if gated else _conflict(a["first_segment"], v, basis, _gates("land", a["maps"], free, nodes_by_map,
+                                                                              a["first_segment"]),
+                                             min(f) if f else None, min(st) if st else None, min(mb) if mb else None)
         if c:
             a["segment_conflict"] = c
         if basis == "reach+levels":
@@ -355,17 +398,21 @@ def apply_reach(areas: list[dict], graph, events: list[dict], segments: list[dic
                 v, basis = _pick(_method_seg(method, keys, free, nodes_by_map, rod_item),
                                  _method_seg(method, keys, full, nodes_by_map, rod_item),
                                  info.get("available_from_segment"))
+                gated = None
                 if a.get("event"):
                     v, basis = None, "event"
                 elif tseg is not None:
                     full_m = _method_seg(method, keys, full, nodes_by_map, rod_item)
                     v, basis = (None if full_m is None else max(full_m, tseg)), "ticket"
+                elif basis == "levels" and (gated := _gated_levels(info.get("available_from_segment"),
+                                                                     ways(keys, method == "water"))):
+                    v, basis = gated[0], "reach+levels"
                 info["opens_segment_reach"] = v
                 info["opens_basis"] = basis
                 info.pop("segment_conflict", None)
                 lvl = info.get("available_from_segment")
-                c = _conflict(lvl, v, basis, _gates(method, keys, free, nodes_by_map, lvl),
-                              *(_method_seg(method, keys, x, nodes_by_map, rod_item) for x in (free, full, maybe)))
+                c = gated[1] if gated else _conflict(lvl, v, basis, _gates(method, keys, free, nodes_by_map, lvl), *(
+                    _method_seg(method, keys, x, nodes_by_map, rod_item) for x in (free, full, maybe)))
                 if c:
                     info["segment_conflict"] = c
     eff = lambda a: a["first_segment_reach"] if a["segment_basis"] not in ("levels", "event") else a["first_segment"]
