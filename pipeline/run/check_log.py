@@ -51,6 +51,7 @@ def check_log(run_dir) -> list[dict]:
     deaths = [e for e in events if e["type"] == "death"]
     dead_keys = {mon_key(x["data"].get("personality"), x["data"].get("species"), shed) for x in deaths} - {None}
     battle = None  # [start event, saw a faint, saw hits, trainer named]
+    call = None    # the goal_start whose goal_end is still to come
 
     def close():
         if battle and battle[1] and not battle[2]:
@@ -60,6 +61,11 @@ def check_log(run_dir) -> list[dict]:
 
     for e in events:
         t, d = e["type"], e.get("data") or {}
+        if t == "goal_start" and call is not None:   # the log's last one may be a call still running: not judged
+            gap("call_without_end", call, f"this {(call.get('data') or {}).get('tool')} call has no goal_end: the server "
+                                          "stopped inside it, so what it did after its last event is not in the log")
+        if t in ("goal_start", "goal_end"):
+            call = e if t == "goal_start" else None
         if t == "battle_start":
             close()
             battle = [e, False, False, bool(d.get("trainer"))]

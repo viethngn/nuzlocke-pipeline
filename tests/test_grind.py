@@ -317,7 +317,7 @@ class Logged(Sim):
         r = super().battle_turn(action)
         if "move" not in action:
             return r
-        ev = [{"type": "hits", "battle": self.no, "hits": [{"turn": self.hits}]}]
+        ev = [{"type": "hits", "battle": self.no, "hits": [{"turn": self.hits, "battle": self.no}]}]
         return r | {"new_events": ev + ([{"type": "ko", "battle": self.no}, {"type": "battle_end", "outcome": "won", "battle": self.no}]
                                         if r["reason"] == "battle_won" else [])}
 
@@ -353,11 +353,9 @@ def test_a_bridge_error_keeps_the_events_of_the_battles_already_played():
 def test_a_death_inside_a_grind_reaches_the_log_with_its_faint(tmp_path):   # Review Focus 3; tides-04 e009231
     from tests.test_run_recorder import _with_engine, events
     from tests.test_run_recorder import mon as rmon, st as rst
-    foe = [rmon(9, 261, level=3)]
-    rec, d = _with_engine(tmp_path, [rst(party=[rmon(1), rmon(2)])]
-                          + [rst("battle", party=[rmon(1, hp=0), rmon(2)], enemy=foe)] * 8)
     g = Logged([mon(1, level=9, exp=729), mon(2)])
     g.faint_in = 3
+    rec, d = _live_log(tmp_path, g)
     rec.around("grind", {"move": 2}, lambda: g.grind(move=2, target_level=15, cap=15))
     ev = events(d)
     ends = [e for e in ev if e["type"] == "battle_end"]
@@ -591,3 +589,75 @@ def test_one_shot_reads_the_preview_and_never_guesses_safe():
     assert not one_shot({"theirs": [{"maxPct": 0, "critMaxPct": 0, "no_effect": "ability: Water Absorb"}]}, m)
     assert one_shot({"theirs": [{"maxPct": 40.0, "critMaxPct": 45.0, "could_be_up_to": 60.0}]}, m)   # the bound counts
     assert one_shot({"theirs": [{"maxPct": 30.0, "critMaxPct": 45.0, "crit_could_be_up_to": 67.5}]}, m)
+
+
+def _live_log(tmp_path, g):
+    """A recorder with rules whose state reads follow the scripted game ``g`` (each battle's foe its own Pokémon)."""
+    from tests.test_run_recorder import _with_engine
+    from tests.test_run_recorder import mon as rmon, st as rst
+    rec, d = _with_engine(tmp_path, [rst()])
+    rec._reader = lambda c, p: rst("battle" if g.enemy else "overworld", map_=(0, 16),
+                                   party=[rmon(m.personality, hp=m.hp) for m in g.party],
+                                   enemy=[NS(**vars(rmon(900 + g.no, 261, level=3)), shiny=False)] if g.enemy else None)
+    rec._screen = lambda c, p: NS(is_trainer=False, text="", mode="battle" if g.enemy else "overworld")
+    return rec, d
+
+
+def test_each_grind_battle_is_logged_whole_before_the_next_one_begins(tmp_path):    # task 30 fault 1
+    from tests.test_run_recorder import events
+    g = Logged([mon(1, level=9, exp=729), mon(2)])
+    rec, d = _live_log(tmp_path, g)
+    rec.around("grind", {"move": 2}, lambda: g.grind(move=2, target_level=15, cap=15, max_battles=3))
+    ev = events(d)
+    starts = [i for i, e in enumerate(ev) if e["type"] == "battle_start"]
+    ends = [i for i, e in enumerate(ev) if e["type"] == "battle_end"]
+    assert len(starts) == len(ends) == 3 and all(s < e for s, e in zip(starts, ends)) and ends[0] < starts[1] < ends[1] < starts[2]
+    for b, (s, e) in enumerate(zip(starts, ends), 1):
+        inside = ev[s:(starts + [len(ev)])[b]]          # up to the next battle's start
+        assert ev[s]["data"]["opponent"][0]["personality"] == 900 + b and ev[s]["data"]["party"]   # its own foe, our party
+        hits = [h["battle"] for x in inside if x["type"] == "turn" for h in x["data"]["hits"]]
+        assert hits == [b, b], (b, hits)                                    # both of its hits, the KO one too
+        assert [x["type"] for x in inside if x["type"] in ("encounter", "ko", "encounter_end")] == ["encounter", "ko", "encounter_end"]
+    assert ev[-1]["type"] == "goal_end" and ev[-2]["type"] == "grind_session"
+
+
+def test_a_server_death_inside_a_grind_keeps_the_battles_already_played(tmp_path):    # task 30 fault 2
+    """Killed while the third battle is being found: the log already holds the first two whole, and a fold of it equals
+    the live ledger; killed inside the third battle: the actor reads it open and incomplete, as any open battle."""
+    import shutil
+    from pipeline.nuzlocke.engine import RulesEngine
+    from pipeline.nuzlocke.rules import load_rules
+    from pipeline.run.recorder import open_battle_log
+    from tests.test_run_recorder import events
+    g = Logged([mon(1, level=9, exp=729), mon(2)])
+    rec, d = _live_log(tmp_path, g)
+    snaps, find, turn = {}, g.find_encounter, g.battle_turn
+
+    def snap(name):         # the log as a process killed now leaves it
+        shutil.copytree(d, tmp_path / name)
+        snaps[name] = deepcopy(vars(rec.engine.ledger))
+
+    def found(*a, **kw):
+        if g.no == 2:
+            snap("between")
+        return find(*a, **kw)
+
+    def played(action):
+        if g.no == 3 and "move" in action:
+            snap("inside")
+        return turn(action)
+    g.find_encounter, g.battle_turn = found, played
+    rec.around("grind", {"move": 2}, lambda: g.grind(move=2, target_level=15, cap=15, max_battles=3))
+    between = events(tmp_path / "between")
+    assert [e["type"] for e in between].count("battle_end") == 2 and between[-1]["type"] != "goal_end"
+    assert [e["type"] for e in between].count("encounter_end") == 2
+    ext = tmp_path / "ext"
+    for name in ("between", "inside"):
+        refold = vars(RulesEngine(tmp_path / name, load_rules(tmp_path / name), ext).ledger)
+        live = snaps[name]
+        # the tail holds event copies (the log's add ts and frame); area_of_map is the engine's bound lookup
+        assert {k for k in live if live[k] != refold.get(k)} <= {"tail", "area_of_map"}, name
+    assert open_battle_log(events(tmp_path / "between")) is None
+    restarted = events(tmp_path / "inside") + [{"id": "e999999", "type": "goal_start", "data": {"tool": "battle_turn"}}]
+    ob = open_battle_log(restarted)
+    assert ob is not None and ob["complete"] is False
