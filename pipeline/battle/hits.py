@@ -9,7 +9,8 @@ ability); a missing value is None. A side or source the text does not make clear
 A residual (poison, weather, Leech Seed, Ingrain, Leftovers...) is its own record: its text is printed before the game
 changes HP, so its page closes the hit before it. A heal's damage is negative. When a residual's own page already shows
 its change, it and the move before it are split by its known amount (1/d of max HP) and marked "damage" (inferred).
-Leech Seed's sap also writes the seeder seat's heal (source "leech_seed", "heal": true); a binding move's damage each
+Leech Seed's sap (source "leech_seed") also writes the seeder seat's heal (source "leech_seed", "heal": true); an item's
+heal names it (`item`); a binding move's damage each
 turn is that move's (source "move", its user when seen); a move with no Pokémon target (its user, a field) hits no one.
 `FieldHitTracker` (hits_doubles.py) is this tracker with the format hooks (`_on_field`, `_seats`, `_begin`, `_close`,
 `_faint`) for a field of positions.
@@ -350,6 +351,8 @@ class HitTracker:
             self._begin(snap, s, side=side, attacker=att, move=move, source=source, target=name, heal=heal, d=d,
                         residual=True, unknown=unknown, **seats)
             self._open.update(sap=sap, folded=folded)
+            if source == "item" and (hm := HEAL_RE.match(s)) and (item := hm.group(7) or hm.group(4)):
+                self._open["hit"]["item"] = item        # the berry or held item the line names
         elif (late := self._late_page(o, low, s)) is not None:
             # a multi-hit move prints its effectiveness and "Hit N time(s)!" after its target's faint, and after what
             # the hit caused (Rough Skin): those pages are the move's, never a residual's
@@ -388,7 +391,7 @@ class HitTracker:
     def _residual(s: str) -> tuple[str, str, bool, int | None] | None:
         """(battler name, source, heal, d): a residual line; d = its known amount is 1/d of max HP, or None."""
         if (m := SAPPED_RE.match(s)):
-            return m.group(1), "other", False, 8
+            return m.group(1), "leech_seed", False, 8
         if (m := HEAL_RE.match(s)):
             if m.group(5):          # "X restored HP using its Y!": an ability (Water Absorb, Volt Absorb), not an item
                 return m.group(5), "other", True, None
