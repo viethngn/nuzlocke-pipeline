@@ -357,7 +357,7 @@ def test_party_order_and_item_events(tmp_path):
     rec.around("party_order", {"slot_a": 1, "slot_b": 2}, lambda: {
         "status": "done", "reason": "reordered", "reordered": True, "from": 1, "to": 2, "personalities": [2, 1]})
     ev = [e for e in events(d) if e["type"] == "party_reorder"]
-    assert len(ev) == 1 and ev[0]["data"] == {"from": 1, "to": 2, "personalities": [2, 1]}
+    assert len(ev) == 1 and ev[0]["data"] == {"from": 0, "to": 1, "personalities": [2, 1], "slots_from": 0}
     rec.around("give_item", {"slot": 1, "item": "Potion"}, lambda: {
         "status": "done", "item_event": {"type": "item_given", "item": "Potion", "slot": 1, "personality": 2}})
     rec.around("take_item", {"slot": 1}, lambda: {
@@ -839,3 +839,87 @@ def test_the_intro_text_names_a_trainer_battle_no_party_settles(tmp_path):
     _, d, _ = _trainer_battle(tmp_path, [], hint="battle started: x\nYOUNGSTER CALVIN would like to battle!")
     bs = next(e for e in events(d) if e["type"] == "battle_start")["data"]
     assert (bs["trainer"], bs["trainer_basis"]) == ("YOUNGSTER CALVIN", "text") and "trainer_id" not in bs
+
+
+# -- slots and boxes in the log count from 0, like the tools (round 2 live fault 11) ----------------------------
+def _of(d, t):
+    return [e["data"] for e in events(d) if e["type"] == t]
+
+
+def test_take_item_logs_the_players_slot_from_0_and_hands_the_result_back_unchanged(tmp_path):
+    rec, d = make(tmp_path, [st()] * 4)
+    ev = {"type": "item_taken", "item": "Potion", "slot": 1, "personality": 1}
+    out = rec.around("take_item", {"slot": 1, "reason": "free the item"}, lambda: {"status": "done", "item_event": ev})
+    (gs,), (ge,), (dec,) = _of(d, "goal_start"), _of(d, "goal_end"), _of(d, "decision")
+    assert gs["args"] == {"slot": 0, "reason": "free the item", "slots_from": 0} and ge["args"] == gs["args"]
+    assert dec["chosen"] == {"slot": 0, "slots_from": 0}
+    assert _of(d, "item_taken") == [{"item": "Potion", "slot": 0, "personality": 1, "slots_from": 0}]
+    assert out["item_event"]["slot"] == 1 and "slots_from" not in out["item_event"]   # the MCP's _shown lowers it once
+
+
+def test_pc_deposit_logs_box_slot_and_party_slot_from_0_and_a_map_change_as_it_is(tmp_path):
+    rec, d = make(tmp_path, [st(map_=(0, 16)), st(map_=(0, 9))])
+    ev = {"type": "pc_deposit", "personality": 1, "species": 280, "box": 2, "box_name": "BOX 2", "slot": 1,
+          "party_slot": 3, "why": "manual"}
+    rec.around("pc_deposit", {"slot": 3, "box": 2, "confirm": False}, lambda: {"status": "done", "pc_event": ev})
+    (pc,) = _of(d, "pc_deposit")
+    assert (pc["box"], pc["slot"], pc["party_slot"], pc["slots_from"]) == (1, 0, 2, 0)
+    assert _of(d, "goal_start")[0]["args"] == {"slot": 2, "box": 1, "confirm": False, "slots_from": 0}
+    (me,) = _of(d, "map_enter")
+    assert (me["from"], me["to"]) == ([0, 16], [0, 9]) and "slots_from" not in me
+
+
+def test_party_order_and_the_nickname_tool_log_from_0(tmp_path):
+    rec, d = make(tmp_path, [st(party=[mon(1), mon(2)]), st(party=[mon(2), mon(1)])] + [st(party=[mon(2), mon(1)])] * 4)
+    rec.around("party_order", {"slot_a": 1, "slot_b": 2}, lambda: {
+        "status": "done", "reason": "reordered", "reordered": True, "from": 1, "to": 2, "personalities": [2, 1]})
+    assert _of(d, "party_reorder") == [{"from": 0, "to": 1, "personalities": [2, 1], "slots_from": 0}]
+    nick = {"type": "nickname", "personality": 2, "name": "Gull", "species": 280, "where": "box", "box": 1, "box_slot": 5}
+    rec.around("nickname", {"name": "Gull"}, lambda: {"status": "done", "nickname_event": nick})
+    (n,) = _of(d, "nickname")
+    assert (n["box"], n["box_slot"], n["slots_from"]) == (0, 4, 0)
+    assert "slots_from" not in _of(d, "goal_start")[1]["args"]                # no index in its args: nothing marked
+
+
+def test_field_move_events_count_from_0_and_battle_ones_are_unchanged(tmp_path):
+    rec, d = make(tmp_path, [st()] * 4 + [st("battle")] * 6)
+    rec.around("use_item", {"item": "Rare Candy", "slot": 2}, lambda: {"status": "done", "new_events": [
+        {"type": "level_up", "level": 6, "slot": 2, "personality": 1, "species": 280}]})
+    rec.around("learn_move", {"forget": None}, lambda: {"status": "done", "reason": "skipped", "new_events": [
+        {"type": "move_skipped", "move": 9, "slot": 1, "personality": 1}]})
+    assert (_of(d, "level_up")[0]["slot"], _of(d, "level_up")[0]["slots_from"]) == (1, 0)
+    assert (_of(d, "move_skipped")[0]["slot"], _of(d, "move_skipped")[0]["slots_from"]) == (0, 0)
+    assert _of(d, "goal_start")[1]["args"] == {"forget": None}               # forget is a move slot, from 0 already
+    rec.around("learn_move", {"forget": 1}, lambda: {"status": "done", "reason": "turn", "state_summary": {}, "new_events": [
+        {"type": "move_learned", "mon": "N1", "learned": "M9", "forgot": "M3", "move_slot": 1, "personality": 1}]})
+    rec.around("battle_turn", {"action": {"switch": 1}}, lambda: {"status": "done", "reason": "turn", "state_summary": {}})
+    assert "slots_from" not in _of(d, "move_learned")[0] and _of(d, "move_learned")[0]["move_slot"] == 1
+    assert _of(d, "turn")[-1]["action"] == {"switch": 1} and _of(d, "goal_start")[-1]["args"] == {"action": {"switch": 1}}
+
+
+def test_an_old_log_without_slots_from_folds_as_before():
+    """Review focus 1: a 206-line fixture with the shape of tides-04's head (fields the readers need only; names and
+    free text made up) reads through the ledger, the cast and check_log with the counts it gave before this change."""
+    from pathlib import Path
+    from collections import Counter
+    import shutil, tempfile
+    from pipeline.nuzlocke.ledger import RunLedger
+    from pipeline.run.cast import build_cast
+    from pipeline.run.check_log import check_log
+    from pipeline.state.slots import slot0
+    src = Path(__file__).parent / "fixtures" / "tides04_head.jsonl"
+    evs = [json.loads(x) for x in src.read_text().splitlines()]
+    assert len(evs) == 206 and not any("slots_from" in e["data"] for e in evs)
+    led = RunLedger.from_events(evs)
+    assert sorted(led.areas_used) == ["route-101", "route-102", "route-103"]
+    assert (len(led.families_caught), len(led.party_mons), len(led.dead), len(led.trainer_battles)) == (3, 3, 1, 2)
+    assert sorted(led.nicknames) == ["Fix14", "Fix22", "Fix58", "Fix72"]
+    cast = build_cast(evs, None)["members"]
+    assert sorted((m["nickname"], m["status"], m["level"], m["kos"]) for m in cast.values()) == [
+        ("Fix22", "party", 7, 7), ("Fix58", "party", 2, 0), ("Fix72", "dead", 2, 0)]
+    with tempfile.TemporaryDirectory() as tmp:
+        shutil.copy(src, Path(tmp) / "events.jsonl")
+        assert Counter(g["kind"] for g in check_log(tmp)) == {"missing_shot_file": 32, "map_without_first_shot": 12}
+    # the old PC events count from 1: slot0 gives the tools' number
+    for e in (e for e in evs if e["type"] in ("pc_deposit", "pc_withdraw")):
+        assert slot0(e["data"], "box") == e["data"]["box"] - 1 and slot0(e["data"], "slot") == e["data"]["slot"] - 1

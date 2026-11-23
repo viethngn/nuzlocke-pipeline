@@ -9,7 +9,7 @@ import pytest
 from pipeline import mcp_server
 from pipeline.battle.actor import BattleActor
 from pipeline.exec.executor import Executor
-from pipeline.state.slots import describe, resolve_slot
+from pipeline.state.slots import LOG_FROM_ONE, describe, resolve_slot, slot0, to_zero
 from tests.helpers.fake_battle import FakeBattle, bmon, make_profile
 from tests.test_actor import PARTY4
 from tests.test_actor_items import HOT, ITEMS, KNOWN, nodes, tables
@@ -256,3 +256,32 @@ def test_field_unknown_name_refused_with_nothing_called(monkeypatch):
     monkeypatch.setattr(mcp_server, "read_state", lambda c, p: NS(party=TEAM))
     r = mcp_server.use_item("Potion", "Nobody")
     assert (r["status"], r["reason"]) == ("failed", "unknown_name") and not seen and "Buoybell" in r["hint"]
+
+
+# -- the log counts from 0 too (round 2 live fault 11) ----------------------------------------------------
+def test_to_zero_lowers_the_keys_and_marks_the_copy():
+    d = {"slot": 1, "box": 3, "slots": [1, 2], "item": "Potion", "box_name": "BOX 3", "party_slot": None}
+    out = to_zero(d, ("slot", "box", "slots", "party_slot", "from_box"))
+    assert out == {"slot": 0, "box": 2, "slots": [0, 1], "item": "Potion", "box_name": "BOX 3", "party_slot": None,
+                   "slots_from": 0}
+    assert d["slot"] == 1 and "slots_from" not in d                           # the original is not touched
+    assert to_zero(out, ("slot",)) == out                                     # already counted from 0: as is
+    assert to_zero({"box": "Graves", "flag": True}, ("box", "flag")) == {"box": "Graves", "flag": True, "slots_from": 0}
+
+
+def test_slot0_reads_an_old_event_and_a_new_one_the_same():
+    old = {"type": "pc_deposit", "box": 2, "slot": 1, "party_slot": 3, "slots": [1, 2]}
+    new = to_zero(old, LOG_FROM_ONE["pc_deposit"] + ("slots",))
+    for k in ("box", "slot", "party_slot", "slots"):
+        assert slot0(old, k) == slot0(new, k)
+    assert (slot0(old, "box"), slot0(old, "slots"), slot0(old, "missing")) == (1, [0, 1], None)
+
+
+def test_every_field_and_pc_tool_the_mcp_shows_from_0_is_logged_from_0():
+    import inspect
+    src = inspect.getsource(mcp_server)
+    shown = {t for t in LOG_FROM_ONE if f'_shown(_play("{t}"' in src}
+    # nickname and learn_move are not _shown (nickname's result has no slot; the field learn's events are), grind is
+    # shown but counts from 0 (its `move` is a move slot from 0, its events carry no party slot)
+    assert shown == set(LOG_FROM_ONE) - {"nickname", "learn_move"}
+    assert "grind" not in LOG_FROM_ONE and "battle_turn" not in LOG_FROM_ONE

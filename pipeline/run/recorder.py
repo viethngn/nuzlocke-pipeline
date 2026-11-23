@@ -21,6 +21,7 @@ from pipeline.battle.preview import match_trainers
 from pipeline.battle.screen import read_screen
 from pipeline.battle.seats import BATTLER, target_name
 from pipeline.state.reader import read_state
+from pipeline.state.slots import LOG_FROM_ONE, to_zero
 
 # tools that walk: their text is logged as dialogue only when the walk stopped for one
 WALK_TOOLS = ("walk_to", "step", "travel_to", "find_encounter", "heal_at_center", "buy", "sell", *PC_TOOLS)
@@ -110,6 +111,12 @@ def open_battle_log(events) -> dict | None:
             steps.append({"lines": lines, "ended": ended})
             prev = None if ended else (lines[-1] if lines else prev)   # the action menu's prompt resets the page
     return None if turn is None else {"turn": turn, "steps": steps, "complete": complete}
+
+
+def _from0(tool, d: dict) -> dict:
+    """``d`` as the log writes it: a field or PC tool's slots and boxes counted from 0 (`slots_from: 0`); else as is."""
+    keys = LOG_FROM_ONE.get(tool, ())
+    return to_zero(d, keys) if any(k in d for k in keys) else d
 
 
 def _lines(text) -> list[str]:
@@ -545,13 +552,14 @@ class Recorder:
         err = None
         before = self._read()
         gid = None
+        logged = _from0(tool, args)    # the log's copy; the engine and the tool keep their own numbers
         try:
-            gid = self._emit("goal_start", {"tool": tool, "args": args}, before, ids=ids, kind="goal_start")
+            gid = self._emit("goal_start", {"tool": tool, "args": logged}, before, ids=ids, kind="goal_start")
             if before is not None and not self._seeded_start:
                 self._visited.add((before.map_group, before.map_num))
             self._seeded_start = True
             if args.get("reason"):
-                self._decision(tool, args, before, ids)
+                self._decision(tool, logged, before, ids)
         except Exception as e:  # noqa: BLE001
             err = f"{type(e).__name__}: {e}"
         base = len(ids)
@@ -567,7 +575,7 @@ class Recorder:
                 err = f"{type(e).__name__}: {e}"
                 refusal = f"rule_check_failed: the rules could not be checked ({err}); nothing was pressed"
         if refusal:
-            return self._refuse(tool, args, refusal, before, gid, ids, err)
+            return self._refuse(tool, logged, refusal, before, gid, ids, err)
         try:
             out = call()
         except BaseException as e:
@@ -607,7 +615,7 @@ class Recorder:
             status = out.get("status") if isinstance(out, dict) else None
             if isinstance(out, dict) and "error" in out and status is None:
                 status = "error"
-            end = {"tool": tool, "args": args, "status": status,
+            end = {"tool": tool, "args": logged, "status": status,
                    "reason": out.get("reason") if isinstance(out, dict) else None,
                    "steps": out.get("steps") if isinstance(out, dict) else None}
             if isinstance(out, dict) and "error" in out:
@@ -619,7 +627,7 @@ class Recorder:
             last = self._emit("goal_end", end, after, ids=ids)
             watchdog = self._watchdog(after, ids)
             last = self._seen_id or last  # a watchdog event may follow goal_end
-            self._write_state(after, {"tool": tool, "args": args, "status": status}, last)
+            self._write_state(after, {"tool": tool, "args": logged, "status": status}, last)
             self._write_cast()
         except Exception as e:  # noqa: BLE001
             err = f"{type(e).__name__}: {e}"
@@ -789,8 +797,8 @@ class Recorder:
             self._emit("heal", {"where": "pokemon_center", "party_before": hp.get("before"),
                                 "party_after": hp.get("after")}, after, ids=ids)
         if tool == "party_order" and out.get("reordered"):
-            self._emit("party_reorder", {"from": out.get("from"), "to": out.get("to"),
-                                         "personalities": out.get("personalities")}, after, ids=ids)
+            self._emit("party_reorder", _from0(tool, {"from": out.get("from"), "to": out.get("to"),
+                                                      "personalities": out.get("personalities")}), after, ids=ids)
         logged = []    # items this call logged its own use event for (casefolded): the player's "used X!" is that use
         for key, tools in (("item_event", ("give_item", "take_item", "use_item", "use_repel", "battle_turn", "learn_move")),
                            ("item_events", ("battle_turn",)), ("grind_event", ("grind",)),
@@ -799,7 +807,7 @@ class Recorder:
             got = out.get(key) if tool in tools else None
             # item_events: a double battle's items, one per order, each logged as a single battle's item_event is
             for raw in [got] if isinstance(got, dict) else [e for e in got if isinstance(e, dict)] if isinstance(got, list) else []:
-                ev = dict(raw)
+                ev = dict(_from0(tool, raw))
                 t = ev.pop("type", None)
                 if isinstance(t, str) and t:
                     self._emit(t, ev, after, shot=key == "nickname_event", ids=ids)
@@ -838,7 +846,7 @@ class Recorder:
                                     "preview": None, "text": None, "status": None, "reason": None, "active": None,
                                     "hits": ev.get("hits") or []}, after, ids=ids)
             elif t == "move_skipped":
-                data = {k: v for k, v in ev.items() if k != "type"}
+                data = _from0(tool, {k: v for k, v in ev.items() if k != "type"})
                 if data.get("personality") is None:     # the battle learn names no one: never guessed from the text
                     data["personality"] = None
                     data["unknown"] = [*dict.fromkeys([*data.get("unknown", []), "personality"])]
@@ -858,7 +866,7 @@ class Recorder:
                            | {"side": side, "battle_kind": sd.get("kind")}
                            | ({} if wild else {"trainer": sd.get("trainer")}), after, ids=ids)
             elif t in MOVE_EVENTS:
-                data = {k: v for k, v in ev.items() if k != "type"}
+                data = _from0(tool, {k: v for k, v in ev.items() if k != "type"})
                 if t == "evolution" and data.get("to_species") is None and data.get("decision") != "cancel":
                     mon = next((m for m in getattr(after, "party", None) or []
                                 if data.get("personality") is not None and getattr(m, "personality", None) == data["personality"]), None)
