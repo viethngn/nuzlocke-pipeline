@@ -451,6 +451,13 @@ def test_the_players_gender_drops_the_other_genders_rival_row_on_the_same_tile(t
     b = L.boss_info(ex, None, st("female"), name_or_id="Kai")
     assert b["id"] == "kai-22" and b["variants_left_out"] == 3
     assert len(L.boss_info(ex, led, st(None), name_or_id="Kai")["did_you_mean"]) == 2      # unread: both genders
+    # a same-name boss with no gender tag (a dummy) never stands in for this gender's fight
+    import json
+    data = json.loads((tmp_path / "bosses.json").read_text())
+    data["bosses"] = [b for b in data["bosses"] if b["id"] != "kai-22"] + [{"id": "kai-dummy", "trainer": 99, "name": "Kai"}]
+    (tmp_path / "bosses.json").write_text(json.dumps(data))
+    b = L.boss_info(L.Extracted(tmp_path), None, st("female"), name_or_id="Kai")
+    assert len(b["did_you_mean"]) == 4 and "variants_left_out" not in b
 
 
 def _wiki_rom(tmp_path, lines, boss=("norman-5", "Norman")):
