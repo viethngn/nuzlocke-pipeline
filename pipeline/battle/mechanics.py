@@ -28,6 +28,18 @@ _STAT_EFFECTS = {**{base + i: f"{w} {d}" for base, d in ((15, "+1"), (22, "-1"),
                  35: "all stats +1", 38: "Attack -1, Defense -1", 56: "Defense -1, Sp. Def -1",
                  62: "Defense -1, Sp. Def -1, Speed -1"}     # 62 V_CREATE (BattleScript_VCreateStatLoss)
 MOVE_EFFECT_NAMES.update(_STAT_EFFECTS)
+# the other MOVE_EFFECT ids of the same file (expansion 1.9.3 include/constants/battle.h, read verbatim), in words
+MOVE_EFFECT_NAMES.update({
+    10: "burn, freeze or paralysis", 11: "uproar", 12: "scatters coins", 13: "charging", 14: "trap (binding)",
+    29: "removes the user's type", 30: "must recharge", 31: "rage", 32: "steals the item", 33: "prevents escape",
+    34: "nightmare", 36: "rapid spin", 37: "cures the target's status", 53: "Scale Shot stat change",
+    54: "thrash (locked in, then confused)", 55: "knocks off the item", 57: "clears stat changes",
+    58: "grounds the target", 59: "Flame Burst splash", 60: "breaks protection", 61: "steals stat raises",
+    63: "happy hour", 64: "suppresses the ability (Core Enforcer)", 65: "no sound moves (Throat Chop)",
+    66: "burns the berry or gem", 67: "eats the berry", 68: "recoil 1/4 of max HP", 69: "traps both",
+    70: "round", 71: "stockpile wears off", 72: "poison, paralysis or sleep", 73: "sets Stealth Rock",
+    74: "sets Spikes", 75: "Syrup Bomb speed drop", 76: "floral healing", 77: "Secret Power effect",
+    78: "blocks healing (Psychic Noise)", 79: "Tera Blast stat drop"})
 # secondary MOVE_EFFECT id -> primary status kind it applies (None = not a primary status)
 _SEC_STATUS = {1: "slp", 2: "psn", 3: "brn", 4: "frz", 5: "par", 6: "tox", 7: "frb"}
 _STATUS_WORD = {"slp": "asleep", "psn": "poisoned", "tox": "badly poisoned", "brn": "burned",
@@ -816,7 +828,7 @@ def secondary_summary(user, target, move, rules: dict, field: dict | None = None
         eff, chance = s["effect"], s.get("chance", 0) or 100
         if ua == "serenegrace":
             chance = min(100, chance * 2)
-        name = MOVE_EFFECT_NAMES.get(eff) or f"effect {eff}"
+        name = MOVE_EFFECT_NAMES.get(eff) or f"unknown effect {eff}"
         if eff in _STAT_EFFECTS:
             # the stat changes land on the user for a self effect; Mold Breaker ignores the target's ability
             ab = ua if s.get("self") else ta if ua not in _MOLD else ""

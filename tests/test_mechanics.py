@@ -337,8 +337,13 @@ def test_secondary_serene_grace_shield_dust():
     fl = mv("Bite", secondary=[{"effect": 9, "chance": 30, "self": False}])
     assert secondary_summary(mon(), mon(), fl, R9, user_first=False) == []
     assert secondary_summary(mon(), mon(), fl, R9, user_first=True) == ["30% flinch"]
-    odd = mv("X", secondary=[{"effect": 70, "chance": 20, "self": False}])
-    assert secondary_summary(mon(), mon(), odd, R9) == ["20% effect 70"]
+    odd = mv("X", secondary=[{"effect": 99, "chance": 20, "self": False}])     # not in battle.h 1.9.3: said unknown
+    assert secondary_summary(mon(), mon(), odd, R9) == ["20% unknown effect 99"]
+    # live rows read "100% effect 55" (Knock Off) and "100% effect 14" (Sand Tomb): battle.h names them
+    ko = mv("Knock Off", secondary=[{"effect": 55, "chance": 0, "self": False}])
+    assert secondary_summary(mon(), mon(), ko, R9) == ["100% knocks off the item"]
+    trap = mv("Sand Tomb", secondary=[{"effect": 14, "chance": 0, "self": False}])
+    assert secondary_summary(mon(), mon(), trap, R9) == ["100% trap (binding)"]
 
 
 def test_secondary_stat_changes_by_name_and_contrary_simple():
