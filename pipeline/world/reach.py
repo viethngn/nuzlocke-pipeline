@@ -3,7 +3,8 @@
 Segment s means s badges are owned. At segment s a field move is usable when its badge number is at
 most s and its HM item is obtainable in a map reachable at a segment at most s. Reachability is a
 walk over the world graph from the start nodes through the open gates; `ledge` edges, free
-water-to-land steps and `flag_clear` edges (story flags the map data cannot show) count as open.
+water-to-land steps, `flag_clear` edges (story flags the map data cannot show) and `item_ball` edges (a ball can
+always be picked up) count as open; the free pass closes `flag_clear` only.
 
 An area's `first_segment_reach` is the first segment at which any node on its maps is reachable.
 A method's `opens_segment_reach` is the first segment at which it can be used there: land, cave and
@@ -16,7 +17,7 @@ from __future__ import annotations
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
 
-# graph gate -> the field move it needs (gates not listed here are open: ledge, flag_clear:<n>, null)
+# graph gate -> the field move it needs (gates not listed here are open: ledge, flag_clear:<n>, item_ball:<n>, null)
 GATE_MOVE = {"surf": "Surf", "cut": "Cut", "rock_smash": "Rock Smash", "strength": "Strength",
              "waterfall": "Waterfall", "dive": "Dive"}
 ITEM_SOURCES = ("gift_item", "item_ball")

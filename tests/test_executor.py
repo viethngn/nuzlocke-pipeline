@@ -6,7 +6,7 @@ from pipeline.rom.profile import Profile
 from pipeline.state.pokemon import Mon
 from pipeline.state.reader import GameState, Obj
 from pipeline.world import behaviors as B
-from pipeline.world.mapdata import MapData, Warp
+from pipeline.world.mapdata import MapData, ObjectEvent, Warp
 from pipeline.world.world import World
 
 W, H = 8, 6
@@ -125,6 +125,17 @@ def test_unreachable_presses_nothing():
     r = make(sim).walk_to(3, 0)
     assert r["status"] == "failed" and r["reason"] == "unreachable"
     assert sim.presses == [] and r["steps"] == 0
+
+
+def test_a_goal_on_an_object_that_never_moves_is_occupied_before_any_press():
+    w = make_world()
+    w.map.objects = [ObjectEvent(local_id=4, graphics_id=0, x=3, y=0, elevation=0, script=0, flag_id=0,
+                                 movement_type=8)]       # MOVEMENT_TYPE_FACE_DOWN
+    sim = Sim(w)
+    sim.s.objects = [Obj(4, 3, 0, 0, 0, False)]
+    r = make(sim).walk_to(3, 0)
+    assert (r["status"], r["reason"]) == ("failed", "occupied") and sim.presses == []
+    assert r["hint"] == "object local id 4 stands on (3,0)" and r["occupied"] == {"local_id": 4, "at": [3, 0]}
 
 
 def _corridor():

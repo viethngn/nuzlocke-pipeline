@@ -155,6 +155,15 @@ def test_free_pass_closes_flag_clear():
     assert "1.4:1" not in r.node_seg
 
 
+def test_an_item_ball_gate_is_open_in_both_passes():
+    g, ev = world()
+    for e in g.edges:
+        if e["gate"] == "flag_clear:900":
+            e["gate"] = "item_ball:900"
+    for story in (True, False):
+        assert "1.4:1" in compute_reach(g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5}, story=story).node_seg
+
+
 def test_segment_conflict_when_reach_is_two_later_through_a_gate():
     g, ev = world()
     areas = [area("sea", ["1.2"], level_seg=0, methods=["water"]), area("isle", ["1.3"], level_seg=4),

@@ -9,7 +9,7 @@ from pipeline.exec.fishing import FishingMixin
 from pipeline.exec.grind import GrindMixin
 from pipeline.exec.items import ItemsMixin
 from pipeline.exec.navigator import (DELTA, TRAINER_FLAGS_START, _FACINGS, _offmap_ok, double_walls, ledge_landing, plan_path,
-                                     sight_tiles)
+                                     sight_tiles, still_objects)
 from pipeline.exec.mart import MartMixin
 from pipeline.exec.naming import NamingMixin
 from pipeline.exec.pc import PcMixin
@@ -755,6 +755,11 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
 
         if (s.x, s.y) == goal:
             return arrived()
+        lid = still_objects(world, s.objects).get(goal)
+        if lid is not None:
+            out = res("failed", "occupied", s, f"object local id {lid} stands on ({x},{y})")
+            out["occupied"] = {"local_id": lid, "at": [x, y]}
+            return out
 
         while True:
             watchers = self._watchers(s, world)
