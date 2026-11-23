@@ -709,7 +709,7 @@ def sell(item: str, qty: int = 1, confirm: bool = False, reason: str | None = No
 
 @mcp.tool()
 def nickname(name: str, reason: str | None = None) -> dict:
-    """[act] Type `name` on the open naming keyboard and confirm it (answer yes to the nickname prompt with answer_prompt first). Refused before pressing: not on the keyboard, a character the keyboard lacks, too long, or a name already used in the run (names are unique in the run). done/named records a `nickname` event; the result has `what` (pokemon, player, box) and the run's naming `theme`. `reason` is logged. Details: help("field")"""
+    """[act] Type `name` on the open naming keyboard and confirm it (yes to its prompt first: answer_prompt in battle, else choose(0)). Refused before pressing: not on the keyboard, a character the keyboard lacks, too long, or a name already used in the run. done/named records a `nickname` event; the result has `what` (pokemon, player, box) and the run's naming `theme`. `reason` is logged. Details: help("field")"""
     args = {"name": name, "reason": reason}
     return _shown(_play("nickname", args, lambda: _guard(lambda: _with_theme(_get_ctx()[2].nickname(name)))))
 

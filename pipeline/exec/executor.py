@@ -446,7 +446,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         if s.mode == "battle":
             return "interrupted", "battle", s, "a battle is open: nothing walked"
         if s.mode == "dialogue":
-            what = f"a message is open ({s.text!r}): advance_dialog or answer_prompt" if s.text else \
+            what = f"a message is open ({s.text!r}): advance_dialog, or choose at a question" if s.text else \
                 "the field is locked by a script with no message (a cutscene): look"
         elif s.mode == "overworld":
             what = "the field was locked a moment (a fade or a script) and is free now: call again"

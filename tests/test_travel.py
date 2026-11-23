@@ -806,7 +806,7 @@ def test_travel_walks_up_to_a_prompt_door_facing_it_and_stops_at_its_question():
     assert sim.walks == [(1, 2, False), (1, 1, False)] and sim.interacts == ["up"] and sim.chooses == []
     assert (r["status"], r["reason"], r["door"]) == ("interrupted", "prompt_door", {"at": [1, 0], "map": "8.1",
                                                                                      "face": "up"})
-    assert "answer_prompt('yes')" in r["resume"] and "go through?" in r["hint"]
+    assert "choose(0) (YES)" in r["resume"] and "go through?" in r["hint"]
     assert r["legs"][0]["gate"] == "prompt_door" and "game variable 0x4085 >= 6" in r["legs"][0]["needs"][0]
 
 
@@ -1071,7 +1071,7 @@ def test_an_island_behind_a_ride_stops_at_the_ride_and_names_it():
     assert ride["map"] == "0.0" and ride["at"] == [4, 2] and ride["to"] == "0.7" and ride["to_name"] == "Isle"
     assert ride["stand"] == [4, 1] and ride["face"] == "down"
     assert "story flag 740" in ride["condition"] and "may not be offered yet" in r["hint"]
-    assert "interact" in r["hint"] and "answer_prompt" in r["hint"] and "never rides" in r["hint"]
+    assert "interact" in r["hint"] and "choose (YES is 0)" in r["hint"] and "never rides" in r["hint"]
     again = sim.travel_to([0, 8])                                   # called again at the ride: the same stop, no walk
     assert again["reason"] == "ride" and len(sim.walks) == 1 and again["legs"] == []
 
@@ -1218,3 +1218,21 @@ def test_an_invisible_object_on_the_only_way_is_no_path_from_the_live_grid_with_
     sim.s.objects = [Obj(6, 2, 2, 0, 1, False)]
     r = sim.travel_to([0, 0])
     assert (r["status"], r["reason"]) == ("failed", "no_path") and sim.walks == []
+
+
+def test_every_field_yes_no_text_names_a_tool_that_answers_a_field_prompt():
+    """Live fault: the ride hint, help("walking") and the prompt door said answer_prompt, which answers only battle
+    prompts (and an Egg's) and refused Mr. Briney's YES/NO; choose(0) answered it."""
+    import inspect
+
+    from pipeline.exec import menus, naming
+    from pipeline.exec.dialogue import DialogueMixin
+    from pipeline.guide import TOPICS
+
+    assert "prompt_open" in inspect.getsource(DialogueMixin.choose)          # choose answers an open field prompt
+    field_texts = [inspect.getsource(TravelMixin.travel_to), inspect.getsource(TravelMixin._prompt_door),
+                   inspect.getsource(Executor._not_walkable), inspect.getsource(menus.not_ours_hint),
+                   TOPICS["walking"]["details"]["travel_to"]]
+    for text in field_texts:
+        assert "answer_prompt" not in text and "choose" in text, text[:80]
+    assert "choose(0) out of one" in inspect.getsource(naming)

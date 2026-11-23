@@ -763,7 +763,7 @@ class TravelMixin:
             if r["reason"] in ("prompt_door", "door_locked", "no_door_front", "door_ahead"):     # calling again would ask again
                 return res(r["status"], r["reason"], self._state(), r.get("hint"), **extra,
                            **({"door": r["door"]} if r.get("door") else {}),
-                           **({"resume": f"answer_prompt('yes') to go through, then {again}"}
+                           **({"resume": f"choose(0) (YES) to go through, then {again}"}
                               if r["reason"] == "prompt_door" else {}))
             if r["status"] == "interrupted" and r["reason"] == "map_changed":
                 return None
@@ -873,7 +873,7 @@ class TravelMixin:
                              "read: look around with get_state(detail=True) or ask_user); take it")
                     return res("interrupted" if stand is not None else "failed", "ride", self._state(),
                                f"the way to the target goes on by a ride to map {ride['to']}{name}: a story script, "
-                               f"and travel_to never rides. It starts {start}, then advance_dialog / answer_prompt as "
+                               f"and travel_to never rides. It starts {start}, then advance_dialog, and choose (YES is 0) at a question, as "
                                "the game asks; once you land, call travel_to again with the same target"
                                + (f". Note: {ride['condition']}" if ride.get("condition") else ""), ride=ride)
             if (here, (s.x, s.y)) in starts:
@@ -1183,8 +1183,8 @@ class TravelMixin:
                             "interact() to hear its question"}
         if r["reason"] == "choice_prompt":
             return {"status": "interrupted", "reason": "prompt_door", "steps": steps, "door": door,
-                    "hint": f"{where} asks: {text!r}. This yes/no is the door's own question: answer_prompt('yes') to go "
-                            "through (or 'no' to stay), then call travel_to again"}
+                    "hint": f"{where} asks: {text!r}. This yes/no is the door's own question: choose(0) (YES) to go "
+                            "through (choose(1), NO, to stay), then call travel_to again"}
         if r["status"] != "done":
             r["steps"] = steps
             return r
