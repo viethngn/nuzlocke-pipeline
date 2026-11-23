@@ -73,3 +73,19 @@ def test_singles_fake_unchanged():
     p = make_profile()
     bm, ctrl = fb.read_many([(p.symbols["gBattleMons"].addr, 384), (p.symbols["gBattlerControllerFuncs"].addr, 16)])
     assert bm[0x60 * 2:] == bytes(0x60 * 2) and ctrl[4:] == bytes(12)
+
+
+def test_double_battle_question_line_that_waits_for_a_is_busy_even_while_it_prints():
+    """Task 30 fault 6: the defeat line of a two-trainer double ends in a wait for A: never a yes/no prompt, while it
+    prints (doubles reads printing as idle) or after its A (printer idle, buffer unchanged)."""
+    from pipeline.rom.charmap import encode_text
+    from tests.helpers.fake_battle import TEXT
+    node = {"ctrls": {0: "yesno"}, "text": "x", "pwait": b"\x01\x00"}
+    fb = FakeBattle({"n": node}, "n", double=True, trainer=True)
+    raw = encode_text("Why did we lose\nto a kid?")[:-1] + b"\xfb\xff"
+    real = fb.read_many
+    fb.read_many = lambda ranges: [raw.ljust(n, b"\xff") if a == TEXT else r for (a, n), r in zip(ranges, real(ranges))]
+    assert read_field_screen(fb, make_profile(doubles=True, printers=True)).phase == "busy"
+    node["pwait"] = False
+    assert read_field_screen(fb, make_profile(doubles=True, printers=True)).phase == "busy"
+    assert read_field_screen(fb, make_profile(doubles=True)).phase == "busy"

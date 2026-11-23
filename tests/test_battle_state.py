@@ -302,3 +302,34 @@ def test_read_field_none_in_single():
 def test_read_field_partner_seat():
     fs = read_field(field_fake(flags=0x9 | BATTLE_TYPE_INGAME_PARTNER), field_profile(), Tables())
     assert fs.format == "partner" and fs.rows()[2]["seat"] == "partner"
+
+
+def test_a_question_line_whose_page_waits_for_a_is_never_a_yes_no_prompt():
+    """Task 30 fault 6: a two-trainer double's defeat line ("...?") waits for A by a code in its string; after that A the
+    buffer keeps the line, the printer idle, while the next trainer slides in: no yes/no box was ever up. A real
+    question (no wait code after it) with the printer idle stays a prompt; a known question always is one."""
+    from pipeline.battle.screen import waits_for_press
+    msg = PRINTERS + 0x24
+    pr = profile()
+    pr.mechanics["battle_text_wait"] = {"kind": "verified", "printer": f"0x{msg:08X}", "evidence": ["t"]}
+
+    def scr(raw, active, state, p=pr):
+        c = Fake(ctrl=0x0805CC2D)
+        c.mem[TEXT] = raw.ljust(400, b"\xff")
+        c.mem[msg] = bytes(0x1B) + bytes([active, state]) + bytes(0x24 - 0x1D)
+        return read_screen(c, p)
+
+    line = encode_text("Why did we lose\nto a kid?")[:-1]
+    for wait in (b"\xfb", b"\xfa", b"\xfc\x09", b"\xfc\x09\xfe"):
+        raw = line + wait + b"\xff"
+        assert waits_for_press(raw), wait
+        assert scr(raw, 0, 0).phase == "busy", wait                        # after its A: the printer idle
+        assert scr(raw, 1, 1).phase == "busy", wait                        # waiting for that A
+        c = Fake(ctrl=0x0805CC2D)
+        c.mem[TEXT] = raw.ljust(400, b"\xff")
+        assert read_screen(c, profile()).phase == "busy", wait             # no printer read: the code alone tells
+    assert scr(line + b"\xff", 0, 0).phase == "prompt"                     # no wait after it: a box may be up
+    assert scr(encode_text("Done!")[:-1] + b"\xfb" + line + b"\xff", 0, 0).phase == "prompt"   # the wait is before it
+    assert scr(line + b"\xfc\x01\x09\xff", 0, 0).phase == "prompt"         # a colour code whose argument is 9: no wait
+    known = encode_text("Use next POKéMON?")[:-1] + b"\xfb\xff"
+    assert scr(known, 0, 0).phase == "prompt"
