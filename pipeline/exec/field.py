@@ -174,8 +174,9 @@ class FieldMixin(StatusMixin):
 
     def _foot_regions(self, s):
         """(region label per tile, labels reachable on foot from the player) from the world graph, or None when this
-        map has no graph regions. On foot: free steps, ledges, currents, and flag_clear / item_ball gates whose flag is set or
-        unread; no field move (walk_to can not use one)."""
+        map has no graph regions. On foot: free steps, ledges, currents, flag_clear / item_ball gates whose flag is set or
+        unread, and item gates (a step trigger that turns back a player without the item) whose item is in the Key Items
+        pocket or the pocket is unread; no field move (walk_to can not use one)."""
         if not hasattr(self, "_regions") or getattr(self, "_graph_stale", bool)():
             return None
         key = f"{s.map_group}.{s.map_num}"
@@ -185,10 +186,16 @@ class FieldMixin(StatusMixin):
             return None
         out = getattr(self._nav(), "out", {})
 
+        keys = []           # [Key Items ids or None], read at the first item gate
+
         def walkable(e):
             g = e["gate"] or ""
             if e["kind"] != "gate" or g in ("", "ledge", "current"):
                 return e["kind"] == "gate"
+            if g.startswith("item:"):
+                if not keys:
+                    keys.append(self._gate_view(s).key_items if hasattr(self, "_gate_view") else None)
+                return keys[0] is None or int(g.split(":")[1]) in keys[0]
             return g.startswith(("flag_clear:", "item_ball:")) and (not s.flags or s.flag(int(g.split(":")[1])))
 
         ids = {node_id(i): i for i in set(label.values())}
@@ -221,8 +228,11 @@ class FieldMixin(StatusMixin):
                 gate = next((f"{e['gate']} at {tuple(e['at'])}" for n, i in ids.items() if i in seen
                              for e in out.get(n, ()) if ids.get(e["to"]) == label.get(nearest)), None)
                 return (nearest, gate)
-        # out of unbeaten trainers' sight first: a tile they see comes only when no other pair is found
+        # out of unbeaten trainers' sight and off step triggers the walk costs (a push-back would end every leg) first:
+        # such a tile comes only when no other pair is found
         sight = set().union(*(w["tiles"] for w in self._watchers(s, world))) if hasattr(self, "_watchers") else set()
+        costly = self._step_triggers(s)[1] if hasattr(self, "_step_triggers") else {}
+        sight |= {t for t, els in costly.items() if els & {0, s.elevation}}
         cands = [t for t in cands if t not in sight] + [t for t in cands if t in sight]
         warps = {(w.x, w.y) for w in world.map.warps}      # a goal warp is not costed: never pace onto one
         boxed = None

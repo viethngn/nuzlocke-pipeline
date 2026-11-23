@@ -303,3 +303,80 @@ def test_a_ledge_into_the_border_strip_only_as_the_goal():
     w = make_world(behaviours={(0, 2): B.MB_JUMP_WEST}, sides={"west"})
     assert plan_path(w, (1, 2), 0, (-1, 2), []) == ["left"]
     assert plan_path(w, (1, 2), 0, (-2, 2), []) is None
+
+
+# -- step triggers (Task 18)
+from pipeline.exec.navigator import trigger_costs, trigger_view  # noqa: E402
+
+
+def trig(at, kind="push_back", item=None, elevation=3, var=0x4003, value=0, branches=None, script="0x082898BD"):
+    if branches is None:
+        branches = [{"when": [{"item": item, "held": False}] if item else [], "classes": [kind],
+                     "moves_player": kind == "push_back", "message": True}]
+    return {"at": list(at), "elevation": elevation, "var": var, "value": value, "script": script, "kind": kind,
+            "kinds": [kind], "item": item, "branches": branches}
+
+
+GOGGLES = 734
+
+
+def _fenced():
+    """A wall down x=3 open only at y=0 (the trigger) and y=5: the way round is 10 steps longer."""
+    return make_world({(3, y): (1, 3) for y in range(1, 5)} | {(x, y): (0, 3) for x in range(W) for y in range(H)
+                                                                if x != 3 or y in (0, 5)})
+
+
+def test_a_push_back_without_its_item_is_gone_round_and_with_it_crossed():
+    recs = {(3, 0): [trig((3, 0), item=GOGGLES)]}
+    p = plan_path(_fenced(), (0, 0), 3, (6, 0), [], triggers=trigger_costs(recs, set()))
+    assert len(p) == 16 and "down" in p
+    p = plan_path(_fenced(), (0, 0), 3, (6, 0), [], triggers=trigger_costs(recs, {GOGGLES}))
+    assert p == ["right"] * 6
+    # unread bag (None): it costs
+    assert len(plan_path(_fenced(), (0, 0), 3, (6, 0), [], triggers=trigger_costs(recs, None))) == 16
+
+
+def test_a_trigger_is_never_a_wall():
+    w = make_world({(3, y): (1, 3) for y in range(1, H)} | {(x, y): (0, 3) for x in range(W) for y in range(H)
+                                                            if x != 3 or y == 0})
+    for kind in ("push_back", "map_change", "unknown_effect", "unknown"):
+        recs = {(3, 0): [trig((3, 0), kind=kind)]}
+        assert plan_path(w, (0, 0), 3, (6, 0), [], triggers=trigger_costs(recs, set())) == ["right"] * 6
+
+
+def test_scene_and_ambient_cost_nothing():
+    for kind in ("scene", "ambient"):
+        assert trigger_costs({(3, 0): [trig((3, 0), kind=kind)]}, set()) == {}
+        assert plan_path(_fenced(), (0, 0), 3, (6, 0), [],
+                         triggers=trigger_costs({(3, 0): [trig((3, 0), kind=kind)]}, set())) == ["right"] * 6
+
+
+def test_a_trigger_on_another_elevation_costs_nothing():
+    recs = {(3, 0): [trig((3, 0), kind="map_change", elevation=4)]}
+    assert plan_path(_fenced(), (0, 0), 3, (6, 0), [], triggers=trigger_costs(recs, set())) == ["right"] * 6
+    recs = {(3, 0): [trig((3, 0), kind="map_change", elevation=0)]}     # 0: any elevation
+    assert len(plan_path(_fenced(), (0, 0), 3, (6, 0), [], triggers=trigger_costs(recs, set()))) == 16
+
+
+def test_crossed_lists_each_entered_tile_with_its_elevation():
+    crossed = []
+    assert plan_path(make_world(), (0, 0), 0, (2, 0), [], crossed=crossed) == ["right", "right"]
+    assert crossed == [(1, 0, 0), (2, 0, 0)]
+
+
+def test_trigger_view_says_the_condition_in_plain_words():
+    names = {GOGGLES: "Go-Goggles"}.get
+    v = trigger_view(trig((16, 40), item=GOGGLES), lambda i: names(i, f"item {i}"))
+    assert v == {"at": [16, 40], "kind": "push_back", "item": "Go-Goggles",
+                 "what": "a step trigger at (16,40) pushes you back unless item Go-Goggles is in the bag; "
+                         "it runs only while variable 0x4003 is 0"}
+    flag = trig((1, 1), branches=[{"when": [{"flag": 149, "set": False}], "classes": ["push_back"]},
+                                  {"when": [{"flag": 149, "set": True}], "classes": ["scene"]}])
+    assert trigger_view(flag, str)["what"].startswith("a step trigger at (1,1) pushes you back unless flag 149 is set;")
+    var = trig((1, 1), var=0, branches=[{"when": [{"var": 0x4093, "op": "!=", "value": 2}], "classes": ["push_back"]}])
+    assert trigger_view(var, str)["what"] == ("a step trigger at (1,1) pushes you back while variable 0x4093 is not 2; "
+                                               "it runs on every step")
+    for kind in ("unknown_effect", "unknown"):
+        assert "whose effect is unknown" in trigger_view(trig((1, 1), kind=kind), str)["what"]
+    weather = trig((17, 38), kind="ambient", var=8, script="0x00000000")
+    assert trigger_view(weather, str)["what"] == "a step trigger at (17,38) changes the weather"

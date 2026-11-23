@@ -659,6 +659,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         steps = 0
         grass = None
         trainers = None
+        crossing: list = []     # the step triggers the latest plan enters
 
         def res(status, reason, st, hint=None):
             if steps and st.mode == "overworld":
@@ -670,6 +671,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 out["grass"] = grass
             if trainers:
                 out["trainers"] = trainers
+            if crossing:
+                out["triggers_on_path"] = crossing
             return out
 
         s = self._state()
@@ -696,10 +699,16 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         retried: set = set()
         positions = [(s.x, s.y)]
         start = (s.x, s.y)
+        recs, costly = self._step_triggers(s)
 
         def stopped(reason, prev):
             hint, repeated = self._stop_hint(s, reason, goal, prev, positions)
-            out = res("interrupted", reason, s, hint)
+            # on the tile it stopped on, else the one the press aimed at
+            aimed = [positions[k + 1] for k, p in enumerate(positions[:-1]) if p == (prev.x, prev.y)][:1]
+            t = self._trigger_on(recs, [(s.x, s.y), *aimed], s.elevation) if recs else None
+            out = res("interrupted", reason, s, hint + "; " + t["what"] if t else hint)
+            if t:
+                out["trigger"] = t
             if repeated:
                 out["repeated_stop"] = True
             return out
@@ -768,9 +777,11 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             # left: WALL_COST); the stop before it is only without the flag. fight_trainers takes the short way.
             walls = double_walls(watchers, fight_trainers)
             plan_walls = double_walls(watchers, False)
+            crossed: list = []
             path = plan_path(world, (s.x, s.y), s.elevation, goal, s.objects, avoid_grass=avoid_grass,
                              blocked_edges=frozenset(blocked), swim=swim,
-                             sight=frozenset() if fight_trainers else sight, walls=plan_walls)
+                             sight=frozenset() if fight_trainers else sight, walls=plan_walls,
+                             triggers=costly, crossed=crossed)
             if path is None:
                 # the last press was refused: the bumps tell what stopped the walk; else the map is all there is
                 bumped = bool(bumps) and bumps[-1][4] == steps
@@ -787,12 +798,13 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 out["moved"] = {"from": list(start), "steps": abs(s.x - start[0]) + abs(s.y - start[1])}
                 return out
             positions = _path_positions(world, (s.x, s.y), path)
+            crossing = self._triggers_crossed(recs, crossed) if recs else []
             on = [w for w in watchers if w["tiles"] & set(positions[1:])]
             short, detour = None, {}        # a replan drops the first plan's detour: its numbers no longer hold
             if not steps and watchers and not fight_trainers:
                 # the way fight_trainers=True would walk, shown before the first press (a replan never stops for it)
                 short = plan_path(world, (s.x, s.y), s.elevation, goal, s.objects, avoid_grass=avoid_grass,
-                                  blocked_edges=frozenset(blocked), swim=swim, walls=plan_walls)
+                                  blocked_edges=frozenset(blocked), swim=swim, walls=plan_walls, triggers=costly)
                 seen_short = set(_path_positions(world, (s.x, s.y), short)[1:]) if short is not None else set()
                 avoided = [w for w in watchers if w["tiles"] & seen_short and w not in on]     # only those the way around misses
                 if short is not None and len(path) > len(short) and avoided:
@@ -868,6 +880,18 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                     if here == goal:
                         return arrived()
                     continue
+                # off the way after a press onto (or from) a tile whose script can move the player: stop, never press
+                # that step again (a push-back would repeat). A first press that may only have turned him is retried.
+                # Only costed tiles (a push-back whose item is held is inert); the tile pressed from only if he moved.
+                turned = here == positions[i] and prev.facing != d and (here, d) not in retried
+                tiles = [p for p in [*chain, *([(prev.x, prev.y)] if here != positions[i] else [])] if p in costly]
+                t = self._trigger_on(recs, tiles, prev.elevation, moving=True) if tiles and not turned else None
+                if t is not None:
+                    out = res("interrupted", "step_trigger", s,
+                              f"the press {d} from {(prev.x, prev.y)} left you at {here}, off the planned way; "
+                              f"{t['what']}. The walk stopped rather than press that step again")
+                    out["trigger"] = t
+                    return out
                 if here == positions[i]:
                     key = (here, d)
                     # once: a tap facing another way only turns (then the next press moves), and a press made while a
@@ -908,6 +932,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         steps = presses = 0
         note = None
         s = self._state()
+        crossing: dict = {}     # tile -> the step trigger a press was made towards
 
         def res(status, reason, st, hint=None, **kw):
             if presses and st.mode == "overworld":
@@ -915,6 +940,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             out = {**goal_result(status, goal_d, reason, steps, st, hint), "presses": presses, **kw}
             if note:
                 out["grass"] = {"note": note}
+            if crossing:
+                out["triggers_on_path"] = list(crossing.values())
             return out
 
         if d not in DELTA:
@@ -926,6 +953,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             return res(*self._not_walkable(s))
         dx, dy = DELTA[d]
         goal = (s.x + dx * count, s.y + dy * count)
+        recs, costly = self._step_triggers(s)
         for _ in range(count):
             world = self.world_cache.get(self.client, self.profile, self.rom, s)
             here, nxt = (s.x, s.y), (s.x + dx, s.y + dy)
@@ -979,9 +1007,14 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                         return res("interrupted", "encounter_at_risk", s, why.partition(":")[2].strip())
                     note = why or note
             prev, pm = s, (s.map_group, s.map_num)
+            pushy = self._trigger_on(recs, [p for p in chain if p in costly], s.elevation, moving=True) if costly else None
+            for v in self._triggers_crossed(recs, [(*p, s.elevation) for p in chain]) if recs else ():
+                crossing.setdefault(tuple(v["at"]), v)
             for _try in range(2):      # once more: the first tap of a new direction only turns (or a press is lost)
                 if _try and (stop := sight_stop(s)) is not None:
                     return stop        # a trainer may have turned while the first press only turned you
+                if _try and pushy and prev.facing == d:
+                    break              # that press was no turn: the trigger's script moved you back; never again
                 self._press(d)
                 presses += 1
                 s = self._await(pm)
@@ -1018,7 +1051,13 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                                f"the step from {here} entered map {s.map_group}.{s.map_num} at ({s.x},{s.y})")
                 reason = self._stop_reason(s, prev)
                 hint, repeated = self._stop_hint(s, reason, goal, prev, chain)
-                return res("interrupted", reason, s, hint, **({"repeated_stop": True} if repeated else {}))
+                t = self._trigger_on(recs, [(s.x, s.y), *chain], s.elevation) if recs else None
+                return res("interrupted", reason, s, hint + "; " + t["what"] if t else hint,
+                           **({"repeated_stop": True} if repeated else {}), **({"trigger": t} if t else {}))
+            if pushy and (s.x, s.y) not in chain:
+                return res("interrupted", "step_trigger", s,
+                           f"the step {d} from {here} left you at {(s.x, s.y)}; {pushy['what']}. Nothing more was "
+                           "pressed for it", trigger=pushy)
             if (s.x, s.y) == here:
                 oid = next((o.local_id for o in s.objects if not o.is_follower and (o.x, o.y) == nxt), None)
                 return res("failed", "blocked", s,

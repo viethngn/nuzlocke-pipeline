@@ -705,3 +705,21 @@ def test_heal_passes_interacts_refusals_and_a_move_through_with_their_own_hint()
         sim.interact = lambda d=None, st=status, why=reason: {"status": st, "reason": why, "steps": 0, "hint": f"{why} hint"}
         r = sim.heal_at_center()
         assert (r["status"], r["reason"]) == (status, reason) and r["hint"].startswith(f"{reason} hint") and sim.chooses == []
+
+
+# -- step triggers (Task 18)
+@pytest.mark.parametrize("keys, reachable", [({734}, True), (None, True), (set(), False)])
+def test_land_grass_behind_an_item_gate_is_reachable_with_the_item_or_an_unread_bag(keys, reachable):
+    gate = {"from": "0.0:0", "to": "0.0:1", "kind": "gate", "gate": "item:734", "at": [2, 3], "map": "0.0"}
+    sim = _graph_sim([gate])
+    sim._gate_view = lambda s: NS(key_items=keys)
+    sim.battle_after = 1
+    assert sim.find_encounter("land")["reason"] == ("battle" if reachable else "no_reachable_encounter_tiles")
+
+
+def test_pacing_pair_keeps_off_a_step_trigger_the_walk_costs():
+    sim = Sim(make_world(GRASS), pos=(4, 5))
+    sim._step_triggers = lambda s: ({}, {(3, 3): {0}, (4, 3): {0}})
+    assert sim._pace_pair(sim.world, sim.s, frozenset({B.MB_TALL_GRASS}), False)[0] == (6, 5)
+    sim._step_triggers = lambda s: ({}, {(3, 3): {4}, (4, 3): {4}})          # another elevation: no matter
+    assert sim._pace_pair(sim.world, sim.s, frozenset({B.MB_TALL_GRASS}), False)[0] != (6, 5)

@@ -17,7 +17,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from itertools import count
 
-from pipeline.exec.navigator import _DIRS, DELTA, double_walls, plan_path
+from pipeline.exec.navigator import _DIRS, DELTA, double_walls, fires, plan_path, trigger_costs, trigger_view
 from pipeline.exec.result import GRASS_HINT, goal_result
 from pipeline.rom.extract.story import HM_BADGE
 from pipeline.state.reader import Obj
@@ -160,6 +160,7 @@ class Nav:
                  places: list[dict] | None = None, flag_setters: dict | None = None):
         self.graph = graph
         self.flag_setters = flag_setters or {}
+        self.triggers: dict[str, dict[tuple[int, int], list[dict]]] = {}     # triggers.json by map, then tile
         self.stale = False          # set by load: the stored graph's region rules are older than the code's
         self.places = places or []
         self.obstacles = obstacles or {}
@@ -201,6 +202,9 @@ class Nav:
         nav = cls(g, obstacles, ignore, {k: v["name"] for k, v in named.items()}, {a["id"]: a for a in areas}, places,
                   load("flag_setters", {}))
         nav.towns = {k: v["town"] for k, v in named.items()}
+        for k, recs in (load("triggers", {}) or {}).items():
+            for r in recs:
+                nav.triggers.setdefault(k, {}).setdefault(tuple(r["at"]), []).append(r)
         nav.stale = g.notes.get("region_rules", 0) < REGION_RULES
         return nav
 
@@ -429,6 +433,46 @@ class TravelMixin:
         return GateView(badges, hm, state.flag, self._nav().flag_setters, keys,
                         {it["id"]: it["name"] for it in items.values() if "id" in it and it.get("name")})
 
+    # -- step triggers
+    def _step_triggers(self, s) -> tuple[dict, dict]:
+        """(this map's triggers.json records by tile, the {tile: elevations} plan_path costs). The bag's Key Items are
+        read only when a push-back here needs an item. ({}, {}) without extracted world data: the walk is as before."""
+        try:
+            recs = getattr(self._nav(), "triggers", {}).get(f"{s.map_group}.{s.map_num}", {})
+        except Exception:  # noqa: BLE001 - no world graph or triggers.json: no triggers known
+            return {}, {}
+        keys = None
+        if any(r["item"] is not None for rs in recs.values() for r in rs):
+            try:
+                keys = self._gate_view(s).key_items
+            except Exception:  # noqa: BLE001 - an unread bag: every item push-back costs
+                pass
+        return recs, trigger_costs(recs, keys)
+
+    def _item_name(self, i: int) -> str:
+        try:
+            return self._item_table().get(i, {}).get("name") or f"item {i}"
+        except Exception:  # noqa: BLE001 - no item table: the id
+            return f"item {i}"
+
+    def _trigger_on(self, recs: dict, tiles, elevation: int, moving: bool = False) -> dict | None:
+        """trigger_view of the first step trigger on `tiles` (in order) that fires at `elevation`, and moves the player
+        on some branch when `moving`; None without one."""
+        for t in tiles:
+            for r in recs.get(tuple(t), ()):
+                if fires(r, elevation) and (not moving or any(b.get("moves_player") for b in r["branches"])):
+                    return trigger_view(r, self._item_name)
+        return None
+
+    def _triggers_crossed(self, recs: dict, crossed) -> list[dict]:
+        """trigger_view of each step trigger a planned way enters at its elevation ((x, y, elevation) per tile)."""
+        out = {}
+        for x, y, el in crossed:
+            for r in recs.get((x, y), ()):
+                if fires(r, el):
+                    out.setdefault((x, y), trigger_view(r, self._item_name))
+        return list(out.values())
+
     # -- locating
     def _locate(self, state, world) -> str | None:
         key = f"{state.map_group}.{state.map_num}"
@@ -532,7 +576,8 @@ class TravelMixin:
                     total["steps"] += r.get("steps", 0)
                     if r["status"] != "done":
                         return res(r["status"], r["reason"], self._state(), r.get("hint"),
-                                   **{k: True for k in ("double", "two_trainers", "detour") if r.get(k)})
+                                   **{k: True for k in ("double", "two_trainers", "detour") if r.get(k)},
+                                   **({"trigger": r["trigger"]} if r.get("trigger") else {}))
                     s = self._state()
                 return res("done", "reached", s, "already there" if not legs else None)
             plan = nav.plan(here, goal_nodes, gates)
@@ -565,15 +610,19 @@ class TravelMixin:
             seen(r, leg["leg"])
             total["steps"] += r.get("steps", 0)
             leg["result"] = f"{r['status']}/{r['reason']}"
+            if r.get("triggers_on_path"):
+                leg["triggers_on_path"] = r["triggers_on_path"]
+            trig = {"trigger": r["trigger"]} if r.get("trigger") else {}
             if r["status"] != "done":
                 if not (r["status"] == "interrupted" and r["reason"] == "map_changed"):
                     if r.get("repeated_stop"):  # a scripted stop: calling again would stop here again
-                        return res(r["status"], r["reason"], self._state(), r.get("hint"), repeated_stop=True)
-                    # calling again would replan through the same misfiring warp, or forget the bumps and bump again
-                    if r["reason"] in ("wrong_warp", "blocked"):
-                        return res(r["status"], r["reason"], self._state(), r.get("hint"),
+                        return res(r["status"], r["reason"], self._state(), r.get("hint"), repeated_stop=True, **trig)
+                    # calling again would replan through the same misfiring warp, forget the bumps and bump again,
+                    # or step on the same step trigger again
+                    if r["reason"] in ("wrong_warp", "blocked", "step_trigger"):
+                        return res(r["status"], r["reason"], self._state(), r.get("hint"), **trig,
                                    **{k: r[k] for k in ("from_tile", "blocked", "moved") if k in r})
-                    return res(r["status"], r["reason"], self._state(), r.get("hint"),
+                    return res(r["status"], r["reason"], self._state(), r.get("hint"), **trig,
                                resume="call travel_to again with the same target"
                                       + (" and fight_trainers=True (or detour_limit=None to walk around)" if r.get("detour")
                                          else " and fight_trainers=True" if r["reason"] == "trainer_ahead" else "")
@@ -617,7 +666,8 @@ class TravelMixin:
                 watchers = self._watchers(s, w, objs)
                 walls = double_walls(watchers, False)     # the way walk_to plans without fight_trainers
                 path = plan_path(w, pos, elev, at, objs, swim=nav.nodes[e["from"]]["kind"] == "water",
-                                 sight=set().union(*(t["tiles"] for t in watchers)), walls=walls)
+                                 sight=set().union(*(t["tiles"] for t in watchers)), walls=walls,
+                                 triggers=trigger_costs(getattr(nav, "triggers", {}).get(key, {}), gates.key_items))
                 if path is None:
                     steps += abs(at[0] - pos[0]) + abs(at[1] - pos[1])
                 else:

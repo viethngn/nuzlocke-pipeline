@@ -21,6 +21,10 @@ LEDGE_COST = 2.0
 # shortcut: one seen tile outweighs any detour under 1000 steps (walk_to caps at 200), so a single A* pass is
 # "no seen tile if possible, else as few as possible"; upgrade to a lexicographic cost if walks ever get longer.
 SIGHT_COST = 1000.0
+# A step trigger that may push back or change the room costs as a seen tile: gone round when a way of similar length
+# exists, crossed when not. Never a wall: no variable is read, so the tool can not know whether it is still live.
+TRIGGER_COST = SIGHT_COST
+COSTLY_TRIGGERS = ("push_back", "map_change", "unknown_effect", "unknown")
 WALL_COST = 1e6                 # a tile that starts a double battle: crossed only when nothing else is left
 # A doubleBattle trainer's sight is a wall while False. True since D-156 (a trainer double battle won live).
 DOUBLE_BATTLES_SUPPORTED = True
@@ -80,6 +84,61 @@ def double_walls(watchers: list[dict], fight: bool) -> set:
     return out
 
 
+def fires(rec: dict, elevation: int) -> bool:
+    """A coord event runs only for a player on its elevation (0: any elevation)."""
+    return rec["elevation"] in (0, elevation)
+
+
+def trigger_costs(recs: dict, key_items: set[int] | None) -> dict[tuple[int, int], set[int]]:
+    """{tile: elevations} of the step triggers (triggers.json records by tile) plan_path costs: a push-back (free when
+    its item is in `key_items`; None: the bag is unread), a room change or an unknown effect. A scene or an ambient
+    trigger costs nothing."""
+    out: dict[tuple[int, int], set[int]] = {}
+    for t, rs in recs.items():
+        for r in rs:
+            if r["kind"] in COSTLY_TRIGGERS and not (r["kind"] == "push_back" and r["item"] in (key_items or ())):
+                out.setdefault(t, set()).add(r["elevation"])
+    return out
+
+
+_OPS = {"==": "is", "!=": "is not", "<": "is below", ">": "is above", "<=": "is at most", ">=": "is at least"}
+_DOES = {"push_back": "pushes you back", "map_change": "changes the room's tiles",
+         "unknown_effect": "runs a script whose effect is unknown (code the reader can not follow)",
+         "unknown": "runs a script whose effect is unknown", "scene": "starts a scene",
+         "ambient": "runs an ambient script (weather, a sound or a message)"}
+
+
+def _cond(c: dict, item_name) -> str:
+    if "item" in c:
+        return f"{'while' if c['held'] else 'unless'} item {item_name(c['item'])} is in the bag"
+    if "flag" in c:
+        return f"{'while' if c['set'] else 'unless'} flag {c['flag']} is set"
+    if "var" in c:
+        return f"while variable {c['var']:#x} {_OPS.get(c['op'], c['op'])} {c['value']}"
+    return f"while its {c['check']} check is {'true' if c['taken'] else 'false'}"
+
+
+def trigger_view(rec: dict, item_name) -> dict:
+    """A triggers.json record as a result shows it: {at, kind, what (plain words), item (its name)?}. `item_name`:
+    item id -> name. Says what the tile's script does when it runs, never that it ran."""
+    x, y = rec["at"]
+    out = {"at": [x, y], "kind": rec["kind"]}
+    if int(rec["script"], 16) == 0:         # no script: a weather change (var = the weather)
+        return {**out, "what": f"a step trigger at ({x},{y}) changes the weather"}
+    what = f"a step trigger at ({x},{y}) {_DOES.get(rec['kind'], _DOES['unknown'])}"
+    if rec["kind"] == "push_back":
+        if rec["item"] is not None:
+            out["item"] = item_name(rec["item"])
+            what += f" unless item {out['item']} is in the bag"
+        else:
+            whens = [" and ".join(_cond(c, item_name) for c in b["when"]) for b in rec["branches"]
+                     if "push_back" in b["classes"]]
+            if whens and all(whens):
+                what += " " + " or ".join(dict.fromkeys(whens))
+    what += f"; it runs only while variable {rec['var']:#x} is {rec['value']}" if rec["var"] else "; it runs on every step"
+    return {**out, "what": what}
+
+
 def _offmap_ok(world: World, x: int, y: int) -> bool:
     """Off-map cells are walkable only if every side they lie on has a connection."""
     sides = []
@@ -133,7 +192,7 @@ def _mismatch(cur_elev: int, elev: int) -> bool:
 def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple[int, int],
               objects: list[Obj], *, avoid_grass: bool = True,
               blocked_edges: set = frozenset(), swim: bool = False, sight: set = frozenset(),
-              walls: set = frozenset()) -> list[str] | None:
+              walls: set = frozenset(), triggers: dict | None = None, crossed: list | None = None) -> list[str] | None:
     """Directions ("up"/"down"/"left"/"right") from start to goal, or None if unreachable.
 
     `swim`: the player is surfing. Water is open; a step onto land that mismatches his elevation gets him off
@@ -143,12 +202,19 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
     `walls`: tiles that start a double battle (double_walls); avoided before any sight tile (WALL_COST).
     A warp event that is not the goal costs WALL_COST too, and an arrow warp is never left its way.
     An off-map tile (a connected map's strip) is entered only as the goal.
+    `triggers`: {tile: elevations} of step triggers (trigger_costs); one entered at its elevation (0: any) costs
+    TRIGGER_COST. `crossed`, when given, is filled with (x, y, elevation) of each tile the path enters.
     A live object whose template never moves (still_objects) is a wall; any other live object costs NPC_COST."""
     if start == goal:
         return []
     still = still_objects(world, objects)
     npcs = {(o.x, o.y) for o in objects if not o.is_follower}
     warp_tiles = {(w.x, w.y) for w in world.map.warps}
+    triggers = triggers or {}
+
+    def trig(x: int, y: int, el: int) -> float:
+        els = triggers.get((x, y))
+        return TRIGGER_COST if els and (0 in els or el in els) else 0.0
 
     def goal_special(x: int, y: int) -> bool:
         if (x, y) in warp_tiles:
@@ -184,10 +250,13 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
             continue
         x, y, el, surfing, last = st
         if (x, y) == goal:
-            path = []
+            path, tiles = [], []
             while st in parent:
+                tiles.append(st[:3])
                 st, d = parent[st]
                 path.append(d)
+            if crossed is not None:
+                crossed[:] = tiles[::-1]
             return path[::-1]
         cur_mb = world.behavior(x, y)
         succ = []
@@ -208,7 +277,7 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
                     continue
                 lx, ly, nel = land
                 cost = LEDGE_COST + turn + (NPC_COST if (lx, ly) in npcs else 0.0) + (SIGHT_COST if (lx, ly) in sight else 0.0) \
-                    + (WALL_COST if (lx, ly) in walls else 0.0)
+                    + (WALL_COST if (lx, ly) in walls else 0.0) + trig(lx, ly, nel)
                 if avoid_grass and B.is_tall_grass(world.behavior(lx, ly)):
                     cost += GRASS_COST
                 nxt = (lx, ly, nel, False, d)
@@ -225,6 +294,7 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
                     cost += SIGHT_COST
                 if (nx, ny) in walls:
                     cost += WALL_COST
+                cost += trig(nx, ny, ent[0])
                 if avoid_grass and B.is_tall_grass(tmb):
                     cost += GRASS_COST
                 nxt = (nx, ny, ent[0], ent[1], d)
