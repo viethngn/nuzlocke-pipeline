@@ -430,4 +430,5 @@ def test_an_area_behind_a_bike_way_is_named_as_such():
     g = Graph(nodes=[node("1.0:0"), node("2.0:0")], edges=[edge("1.0:0", "2.0:0", "gate", "bike")])
     a = area("north", ["2.0"], level_seg=3)
     apply_reach([a], g, [], SEGMENTS, {"1.0:0"}, {})
+    assert compute_reach(g, [], SEGMENTS, {"1.0:0"}, {}).moves_without_item == []      # no HM is missing for it
     assert "a bike way (the walk tools ride no bike)" in a["segment_conflict"]["why"], a
