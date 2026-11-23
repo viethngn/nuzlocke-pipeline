@@ -471,12 +471,12 @@
       "flags_off": 0,
       "running_state_off": 2,
       "surf_bit": 8,
-      "surf_bit_confirmed": false
+      "surf_bit_confirmed": true
     },
     "PlayerAvatar.evidence": {
       "flags_off": "walking flags byte 0x21",
       "running_state_off": "0 -> 1 -> 0 over a turn in place",
-      "surf_bit": "PLAYER_AVATAR_FLAG_SURFING prior 0x08: read clear (flags 0x21) while walking; unconfirmed until the player is seen surfing"
+      "surf_bit": "read set right after the tool's own Surf at 0.34 (25,43), frame 22203 (bit 0x08 of flags; tile behaviour 0x15)"
     },
     "FieldMenus": {
       "start_menu_entries": [
