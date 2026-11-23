@@ -358,8 +358,8 @@ class RulesEngine:
                 i, m = dead[0]
                 return (f"fainted_member: {self._name(m)} (slot {i}) is dead by the rules (HP {m.hp}/{m.max_hp}): "
                         f"bury it (slot {i}), then call grind again")
-            for m in _mons(state):              # D-177: it would fight or share the exp
-                if why := self._unusable(m):
+            for i, m in enumerate(state.party or []):     # D-177: it would fight or share the exp
+                if hasattr(m, "hp") and hasattr(m, "personality") and (why := self._unusable(m, i)):
                     return f"{why}; deposit it (pc_deposit), then call grind again"
         if tool == "grind_battles" and self.rules.first_per_area and state is not None:
             if why := self._grind_unused([state.map_group, state.map_num], "land"):   # grind repeats find_encounter("land")
@@ -413,15 +413,16 @@ class RulesEngine:
             return "rule_blocked: items are not used on an egg"
         return None
 
-    def _unusable(self, m) -> str | None:
-        """rule_blocked for a gift that came after its area's encounter was used (D-177): it is never fielded."""
+    def _unusable(self, m, slot: int | None = None) -> str | None:
+        """rule_blocked for a gift that came after its area's encounter was used (D-177): it is never fielded.
+        `slot`: its party slot (from 0), named so that two of one name are told apart."""
         led = self.ledger
         if not self.rules.static_and_gift_count or led.key(m) not in led.unusable:    # off: no gift uses an area
             return None
         key = (led.party_mons.get(led.key(m)) or {}).get("area_key") or ""
         area = (self.areas.get(key.split(":")[0]) or {}).get("name") or key or "its area"
-        return (f"rule_blocked: {self._name(m)} arrived after {area}'s encounter was used: it is kept but never "
-                "fielded (D-177)")
+        who = self._name(m) + (f" (party slot {slot})" if slot is not None else "")
+        return f"rule_blocked: {who} arrived after {area}'s encounter was used: it is kept but never fielded (D-177)"
 
     def _dead_slot(self, slot, state, then: str) -> str | None:
         """rule_blocked when party index ``slot`` (0-based) holds a Pokémon dead by the rules, whatever its HP reads,
@@ -437,7 +438,7 @@ class RulesEngine:
             return UNREAD
         if self._is_dead(m):
             return f"rule_blocked: {self._name(m)} is dead by the rules (HP {m.hp}/{m.max_hp}) and {then}"
-        return self._unusable(m)
+        return self._unusable(m, slot)
 
     def _switch_slot(self, slot, state, pos=None) -> str | None:
         """_dead_slot for a battle switch to an unusable gift (D-177). When the switching seat's (`pos`; None in a single

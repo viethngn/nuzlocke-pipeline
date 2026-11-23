@@ -2286,7 +2286,8 @@ def test_an_unusable_lead_is_refused_where_a_dead_lead_is(env):
         assert eng.check(tool, {}, lead_gift).startswith("rule_blocked: Gale")
     assert eng.check("find_encounter", {}, st(map_=(0, 17), party=[mon(100, 1, 5), mon(2, 10)])) is None
     assert "unusable gift" in eng.walk_encounter(lead_gift)
-    assert eng.check("grind_party", {}, st(party=[mon(100, 1, 5), mon(2, 10, nick="Gale")])).startswith("rule_blocked: Gale")
+    assert eng.check("grind_party", {}, st(party=[mon(100, 1, 5), mon(2, 10, nick="Gale")])).startswith(
+        "rule_blocked: Gale (party slot 1) arrived")              # task 30 fault 8: two of one name are told apart
 
 
 def test_a_box_name_after_an_unread_catch_is_that_catch_not_a_second_gift(env):
