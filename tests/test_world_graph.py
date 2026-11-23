@@ -511,3 +511,15 @@ def test_a_corridor_of_a_rock_then_a_flagged_npc_carries_both_gates():
     gv = GateView(badges=set(range(1, 9)), hm={"Rock Smash": True}, flag=lambda n: False)
     assert all(not gv.check(e)[0] and "843" in gv.check(e)[1] for e in es)
     assert all(GateView(badges=set(range(1, 9)), hm={"Rock Smash": True}, flag=lambda n: n == 843).check(e)[0] for e in es)
+
+
+def test_a_cluster_gate_is_carried_only_when_it_cuts_the_way():
+    """Review of 2f8247a: every other gate of a cluster was carried, though one standing aside closes nothing."""
+    aside = make_map("0.0", ["#.##", "#..#", "#.##"], objects=[obj(1, 1, script=0x08333333, flag=10, local_id=1),
+                                                                obj(2, 1, script=0x08444444, flag=20, local_id=2)])
+    es = [e for e in build_graph_from_sources([aside]).edges if e["kind"] == "gate"]
+    assert es and all(e["gate"] == "flag_clear:10" and "also" not in e for e in es)
+    series = make_map("0.0", ["#.#", "#.#", "#.#", "#.#"], objects=[obj(1, 1, script=0x08333333, flag=10, local_id=1),
+                                                                     obj(1, 2, script=0x08444444, flag=20, local_id=2)])
+    es = [e for e in build_graph_from_sources([series]).edges if e["kind"] == "gate"]
+    assert es and all(e["also"] == ["flag_clear:20"] for e in es)

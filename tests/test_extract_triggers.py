@@ -183,12 +183,15 @@ def build_more():
     b.put(0x4640, compare(0x4050, 1) + goto_if(1, 0x4680) + END)
     b.put(0x4680, SETMETATILE + END)
     # a push, then a switch in the main script: no case matched releases the player and ends
-    b.put(0x4700, move_player(0x7E10) + compare(0x4001, 1) + goto_if(1, 0x4740) + b"\x6b" + END)
+    b.put(0x4700, move_player(0x7E10) + compare(0x4001, 1) + goto_if(1, 0x4740) + compare(0x4001, 2)
+          + goto_if(1, 0x4740) + b"\x6b" + END)
     b.put(0x4740, setvar(OWN, 1) + END)
     b.put(0x4800, b"\xd3\x01\x00" + END)                                       # moverotatingtileobjects 1 (a puzzle)
+    # a push, then a single `if`: its fall-through end is a real branch, not a switch with no case matched
+    b.put(0x4900, move_player(0x7E10) + compare(0x4001, 1) + goto_if(1, 0x4740) + b"\x6b" + END)
     b.events(coords=[coord(7, 7, 0x4000), coord(8, 8, 0x4100), coord(8, 9, 0x4200), coord(9, 9, 0x4300),
                      coord(9, 10, 0x4400), coord(10, 10, 0x4500), coord(11, 11, 0x4600), coord(12, 12, 0x4700),
-                     coord(13, 13, 0x4800)])
+                     coord(13, 13, 0x4800), coord(14, 14, 0x4900)])
     ctx = ctx_for(b, [mi(group=0, num=1, events=0x1000)])
     return {tuple(r["at"]): r for r in coord_triggers(ctx.rom, ctx.profile, ctx.data["maps"])[0]["0.1"]}
 
@@ -222,6 +225,12 @@ def test_a_main_script_switch_end_past_a_release_does_not_decide_the_kind():
     r = build_more()[(12, 12)]
     assert r["kind"] == "scene" and "push_back" not in r["kinds"]
     assert [b["classes"] for b in r["branches"] if b.get("unsure")] == [["push_back"]]
+
+
+def test_a_single_if_whose_fall_through_ends_is_a_real_branch():
+    """Review of 2f8247a: one `if ... goto; end` was read as a switch where no case matched."""
+    r = build_more()[(14, 14)]
+    assert r["kind"] == "push_back" and not [b for b in r["branches"] if b.get("unsure")]
 
 
 def test_a_rotating_tile_puzzle_number_is_no_object():

@@ -797,7 +797,7 @@ def _door_sim(text, prompt):
 
 def test_travel_walks_up_to_a_prompt_door_facing_it_and_stops_at_its_question():
     sim = _door_sim("SPEED ROOM, the sign says. Do you want to go through?", True)
-    r = sim.travel_to([8, 1, 5, 5], confirm=True)
+    r = sim.travel_to([8, 1, 5, 5], try_doors=True)
     assert sim.walks == [(1, 2, False), (1, 1, False)] and sim.interacts == ["up"] and sim.chooses == []
     assert (r["status"], r["reason"], r["door"]) == ("interrupted", "prompt_door", {"at": [1, 0], "map": "8.1",
                                                                                      "face": "up"})
@@ -807,7 +807,7 @@ def test_travel_walks_up_to_a_prompt_door_facing_it_and_stops_at_its_question():
 
 def test_a_prompt_door_that_says_it_is_locked_fails_and_names_what_opens_it():
     sim = _door_sim("This door appears to be locked right now.", False)
-    r = sim.travel_to([8, 1, 5, 5], confirm=True)
+    r = sim.travel_to([8, 1, 5, 5], try_doors=True)
     assert (r["status"], r["reason"]) == ("failed", "door_locked") and "resume" not in r
     assert "locked right now" in r["hint"] and "0x4085 >= 6" in r["hint"]
 
@@ -916,7 +916,7 @@ def test_a_prompt_door_front_the_live_grid_walls_off_is_not_walked_to():
     sim = _door_sim("SPEED ROOM. Go through?", True)
     for x, y in ((1, 0), (0, 1), (2, 1), (1, 2)):   # the door, and a script walled its only front tile in
         sim.world.grid[(y + MAP_OFFSET) * sim.world.grid_width + x + MAP_OFFSET] = 1 << 10
-    r = sim.travel_to([8, 1, 5, 5], confirm=True)
+    r = sim.travel_to([8, 1, 5, 5], try_doors=True)
     assert (r["status"], r["reason"]) == ("failed", "no_door_front") and sim.walks == [] and sim.interacts == []
     assert "live grid" in r["hint"]
 
@@ -942,6 +942,9 @@ def test_routes_from_a_tile_off_the_rom_regions_start_from_the_live_region():
     sim = _gym_sim((2, 0), {(0, 4): 1, (4, 4): 1})      # (2, 0) is 4 tiles from any ROM region
     sim._watchers = lambda s, w, objects=None: []
     assert [r["map"] for r in sim._routes(["0.0"], sim.s)] == ["0.0"]
+    walled = _gym_sim((2, 0), {(0, 4): 1, (4, 4): 1}, walls=[(1, 4), (3, 4), (2, 3)])    # the exit warp walled off
+    walled._watchers = lambda s, w, objects=None: []
+    assert walled._routes(["0.0"], walled.s) == []
 
 
 def test_the_nearest_region_fallback_needs_the_live_grid_to_join_the_player_to_it_alone():
@@ -951,6 +954,10 @@ def test_the_nearest_region_fallback_needs_the_live_grid_to_join_the_player_to_i
     assert sealed._locate(sealed.s, sealed.world) is None
     alone = _gym_sim((1, 1), {(0, 0): 0}, walls=[(2, 0), (2, 1), (0, 2), (1, 2), (2, 2)])
     assert alone._locate(alone.s, alone.world) == "0.6:0"
+    alone._live_nodes = lambda s, w: None              # the room in memory can not be read: no start, said so
+    assert alone._locate(alone.s, alone.world) is None
+    r = alone.travel_to([0, 0])
+    assert r["status"] == "failed" and r.get("live_unread") is True and "could not be read" in r["hint"]
 
 
 def test_the_live_grid_escape_takes_the_shortest_walk_not_the_nearest_warp_in_a_line():
@@ -978,7 +985,17 @@ def test_a_door_whose_lock_cannot_be_read_stops_the_trip_before_any_press_until_
     assert (r["status"], r["reason"]) == ("interrupted", "door_condition_unknown") and sim.walks == []
     assert r["doors"] == [{"map": "8.1", "at": [1, 0], "needs": [GateView().need_text(
         {"var": 0x4085, "op": ">=", "value": 6})]}]
-    assert "confirm=True" in r["hint"] and "0x4085 >= 6" in r["hint"]
+    assert "try_doors=True" in r["hint"] and "0x4085 >= 6" in r["hint"]
+
+
+def test_the_door_and_the_encounter_each_keep_their_own_consent():
+    """Review of 2f8247a: confirm=True answered the door stop and the encounter stop at once."""
+    sim = _door_sim("SPEED ROOM. Go through?", True)
+    r = sim.travel_to([8, 1, 5, 5], confirm=True)            # the encounter's consent does not open the door stop
+    assert r["reason"] == "door_condition_unknown" and sim.walks == []
+    sim = _door_sim("SPEED ROOM. Go through?", True)
+    sim.travel_to([8, 1, 5, 5], try_doors=True)               # the door's consent does not waive the encounter stop
+    assert sim.walks and not any(sim.confirms)
 
 
 def test_a_door_whose_room_a_variable_picks_after_the_question_is_closed_for_planning():
@@ -992,7 +1009,7 @@ def test_a_door_whose_room_a_variable_picks_after_the_question_is_closed_for_pla
 def test_a_door_reached_from_the_side_that_interact_refuses_names_its_front_tile_and_no_resume():
     sim = _door_sim("SPEED ROOM. Go through?", True)
     sim.interact = lambda d=None: {"status": "failed", "reason": "door_ahead", "steps": 0, "hint": "door"}
-    r = sim.travel_to([8, 1, 5, 5], confirm=True)
+    r = sim.travel_to([8, 1, 5, 5], try_doors=True)
     assert r["reason"] == "door_ahead" and "resume" not in r
     assert "(1, 1)" in r["hint"] and "Face up" in r["hint"]
 
@@ -1000,7 +1017,7 @@ def test_a_door_reached_from_the_side_that_interact_refuses_names_its_front_tile
 def test_a_walk_to_the_door_front_that_lands_elsewhere_presses_nothing_there():
     sim = _door_sim("SPEED ROOM. Go through?", True)
     sim.on_walk = lambda sim, x, y: warp_to(sim, "0.0", (3, 3)) if (x, y) == (1, 1) else None
-    r = sim.travel_to([8, 1, 5, 5], confirm=True)
+    r = sim.travel_to([8, 1, 5, 5], try_doors=True)
     assert sim.interacts == [] and r["legs"][0]["result"] == "done/reached"
 
 

@@ -398,6 +398,10 @@ def test_a_trigger_that_warps_names_the_map_it_warps_to():
     rec = trig((1, 1), kind="unknown_effect", branches=[{"when": [], "classes": ["unknown_effect"], "warps": [[1, 2, 3, 4, 5]],
                                                           "specials": [], "natives": [], "moves_objects": []}])
     assert trigger_view(rec, str)["what"].startswith("a step trigger at (1,1) warps you to map 1.2;")
+    push = trig((1, 1), kind="push_back", item=None, branches=[
+        {"when": [], "classes": ["push_back"]}, {"when": [], "classes": ["unknown_effect"], "warps": [[3, 4, 0, 1, 1]]}])
+    what = trigger_view(push, str)["what"]
+    assert what.startswith("a step trigger at (1,1) pushes you back") and "a branch of it warps you to map 3.4" in what
 
 
 def test_sand_with_the_encounter_bit_is_avoided_like_grass():
