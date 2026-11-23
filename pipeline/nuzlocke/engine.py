@@ -656,7 +656,8 @@ class RulesEngine:
             # be told from a gift; it stays a gift (its area spent: fail closed) and says so
             owned_now = {led.key(m) for m in _mons(after)}
             unsure = (before is None or not party_whole(before)) and any(
-                "via" in v and k not in led.dead and k not in owned_now for k, v in led.party_mons.items())
+                "via" in v and k not in led.dead and k not in led.boxed and k not in owned_now
+                for k, v in led.party_mons.items())
             self._on_gifts(after, put, only=self.shed if shed_only else None, events=() if had_battle_end else events,
                            unsure=unsure)
         if led.catch_unread is not None and led.catch_unread is catch_open:

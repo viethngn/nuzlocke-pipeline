@@ -384,6 +384,20 @@ def test_a_heal_blocked_seeder_gets_no_heal_invented():
     assert (hits[-1]["source"], hits[-1]["damage"], hits[-1]["unknown"]) == ("leech_seed", -6, [])
 
 
+def test_a_heal_block_passed_by_baton_pass_stays_on_the_seat():
+    """Review finding: Baton Pass passes Heal Block to the incoming battler, which then heals 0 from the sap."""
+    def s(you_hp, foe_hp, you="Poochyena", pers=1):
+        return {"you": mon(you, you_hp, pers, max_hp=130), "foe": mon("Sandshrew", foe_hp, 2, max_hp=54)}
+    _, hits = run([("Wild Sandshrew used Heal Block!", s(110, 54)), ("Poochyena was prevented from healing!", s(110, 54)),
+                   ("Poochyena used Baton Pass!", s(110, 54)), ("Go! Mightyena!", s(100, 54, "Mightyena", 3)),
+                   ("Wild Sandshrew used Swift!", s(100, 54, "Mightyena", 3)),
+                   ("Wild Sandshrew's health is sapped by LEECH SEED!", s(90, 48, "Mightyena", 3))],
+                  settled=s(90, 48, "Mightyena", 3))
+    swift, heal = hits[-3], hits[-1]
+    assert (heal["source"], heal["damage"], heal["unknown"]) == ("leech_seed", None, ["damage"])
+    assert swift["damage"] is None or swift["damage"] == 10
+
+
 def test_a_late_first_sap_page_says_unknown():
     """The first sap's page already holds the second sap and its heal (the seeder's HP is the same on both pages): the
     hit before it read 4 for a real 10. Now both saps' seats say unknown, never a folded number."""
