@@ -110,7 +110,18 @@ MB_SECRET_BASE_BREAKABLE_DOOR = 0xBE
 MB_MUDDY_SLOPE = 0xD0
 MB_BUMPY_SLOPE = 0xD1
 MB_CRACKED_FLOOR = 0xD2
+MB_ISOLATED_VERTICAL_RAIL = 0xD3
+MB_ISOLATED_HORIZONTAL_RAIL = 0xD4
+MB_VERTICAL_RAIL = 0xD5
+MB_HORIZONTAL_RAIL = 0xD6
 MB_INVALID = 0xFF
+
+# CheckAcroBikeCollision (field_player_avatar.c, sAcroBikeTrickMetatiles): on these a walker collides (a wheelie hop
+# or a rail the Acro Bike rides): a wall on foot whatever the tile's collision bit.
+ACRO_BIKE_ONLY = frozenset({MB_BUMPY_SLOPE, MB_ISOLATED_VERTICAL_RAIL, MB_ISOLATED_HORIZONTAL_RAIL, MB_VERTICAL_RAIL,
+                            MB_HORIZONTAL_RAIL})
+# ForcedMovement_MuddySlope: a muddy slope pushes the player south unless he moves north at the fastest speed (the Mach
+# Bike at full speed): on foot it is crossed only downhill, sliding to its foot.
 
 # sTileBitAttributes entries carrying TILE_FLAG_SURFABLE (metatile_behavior.c).
 _SURFABLE = frozenset({

@@ -204,7 +204,8 @@ def _mismatch(cur_elev: int, elev: int) -> bool:
 def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple[int, int],
               objects: list[Obj], *, avoid_grass: bool = True,
               blocked_edges: set = frozenset(), swim: bool = False, sight: set = frozenset(),
-              walls: set = frozenset(), triggers: dict | None = None, crossed: list | None = None) -> list[str] | None:
+              walls: set = frozenset(), triggers: dict | None = None, crossed: list | None = None,
+              climb: bool = False) -> list[str] | None:
     """Directions ("up"/"down"/"left"/"right") from start to goal, or None if unreachable.
 
     `swim`: the player is surfing. Water is open; a step onto land that mismatches his elevation gets him off
@@ -217,7 +218,10 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
     `triggers`: {tile: elevations} of step triggers (trigger_costs); one entered at its elevation (0: any) costs
     TRIGGER_COST. `crossed`, when given, is filled with (x, y, elevation) of each tile the path enters (on a 0 tile the
     elevation the player came with: the one a coord event there compares).
-    A live object whose template never moves (still_objects) is a wall; any other live object costs NPC_COST."""
+    A live object whose template never moves (still_objects) is a wall; any other live object costs NPC_COST.
+    On foot a muddy slope is never entered moving north and is left only south (it slides you down: the walk tools ride
+    no Mach Bike), and an Acro Bike tile (B.ACRO_BIKE_ONLY) is a wall; `climb` lifts both (only to say why a goal is
+    unreachable)."""
     if start == goal:
         return []
     still = still_objects(world, objects)
@@ -297,6 +301,9 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
                 nxt = (lx, ly, nel, False, d)
             else:
                 if B.directionally_blocked(cur_mb, tmb, bname) or (nx, ny) in still:
+                    continue
+                if not surfing and not climb and (tmb in B.ACRO_BIKE_ONLY or (tmb == B.MB_MUDDY_SLOPE and d == "up")
+                                                  or (cur_mb == B.MB_MUDDY_SLOPE and d != "down")):
                     continue
                 ent = enterable(nx, ny, el, surfing, (nx, ny) == goal)
                 if ent is None:
