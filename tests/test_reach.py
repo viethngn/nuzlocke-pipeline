@@ -307,12 +307,12 @@ def test_a_gate_the_cheapest_path_does_not_need_is_not_named():
     ev = [hm_event("1.0", "Surf", 101, "Hm03"), hm_event("1.0", "Strength", 104, "Hm04")]
     a = area("lake", ["2.2"], level_seg=0)
     apply_reach([a], g, ev, SEGMENTS, {"1.0:0"}, {"Surf": 5, "Strength": 4})
-    assert a["first_segment_reach"] == 5 and a["segment_conflict"]["why"].startswith("no path without Surf;")
+    assert a["first_segment_reach"] == 5 and a["segment_conflict"]["why"].startswith("no path without Surf among")
 
 
 def test_a_gate_one_way_needs_and_another_does_not_is_not_named():
-    """Live fault (Fiery Path): reached at segment 5 by Surf + Strength (found first) and by Rock Smash alone; the
-    conflict said 'no path without Strength, Surf', which the walk in (by Rock Smash) never needs."""
+    """Reached at segment 5 by Surf + Strength and by Rock Smash alone: no one move makes it late, so none is named
+    (before, the way found first named its gates)."""
     g = Graph(nodes=[node("1.0:0"), node("2.1:0"), node("2.2:0")],
               edges=[edge("1.0:0", "2.1:0", "gate", "surf"), edge("2.1:0", "2.2:0", "gate", "strength"),
                      edge("1.0:0", "2.2:0", "gate", "rock_smash")])
@@ -331,7 +331,7 @@ def test_a_gate_already_open_at_the_areas_level_segment_is_not_named():
     g.edges = [e for e in g.edges if e["to"] != "1.2:0"]                # no other water
     a = area("pond", ["1.9"], level_seg=2)
     apply_reach([a], g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5})
-    assert a["first_segment_reach"] == 5 and a["segment_conflict"]["why"].startswith("no path without Surf;")
+    assert a["first_segment_reach"] == 5 and a["segment_conflict"]["why"].startswith("no path without Surf among")
 
 
 
