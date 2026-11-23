@@ -97,6 +97,14 @@ def _why_unreachable(world: World, goal: tuple[int, int], swim: bool, goal_speci
             out += ("; earlier steps that did not move (the walk went around them): "
                     + "; ".join(say(*b) for b in bumps[:-1]))
         return out
+    if not swim and world.behavior(x, y) in B.ACRO_BIKE_ONLY:
+        return (f"the target tile {goal} is an Acro Bike tile (a bumpy slope or a rail): a walker can not step on it, "
+                "and the walk tools ride no bike")
+    if plan_path(world, start, start_elev, goal, [], swim=swim, blocked_edges=blocked_edges) is None \
+            and plan_path(world, start, start_elev, goal, [], swim=swim, blocked_edges=blocked_edges, climb=True):
+        return ("the only way climbs a muddy slope (it slides a walker back down: only the Mach Bike at full speed goes "
+                "up one) or crosses an Acro Bike tile (a bumpy slope or a rail); the walk tools ride no bike, so on foot "
+                f"{goal} can not be reached from here")
     # without the objects: an object standing on that way is what blocks it
     path = plan_path(world, start, start_elev, goal, [], swim=swim, blocked_edges=blocked_edges)
     if path is not None:
@@ -993,7 +1001,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 # every tile it can carry him to is checked before the press.
                 last = i + 1
                 while last < len(path) and world.in_bounds(*positions[last]) \
-                        and B.current_dir(world.behavior(*positions[last])):
+                        and (B.current_dir(world.behavior(*positions[last]))
+                             or world.behavior(*positions[last]) == B.MB_MUDDY_SLOPE):     # it slides you on down
                     last += 1
                 chain = positions[i + 1:last + 1]
                 nxt = next((p for p in chain if p in walls or (not fight_trainers and p in sight)), chain[0])
@@ -1119,7 +1128,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 chain.append(land[:2])
             while len(chain) < MAX_STEP_COUNT and world.in_bounds(*chain[-1]):
                 b = world.behavior(*chain[-1])
-                push = B.current_dir(b) or (KEY_TO_ARROW[d] if b == B.MB_ICE else None)
+                push = B.current_dir(b) or (KEY_TO_ARROW[d] if b == B.MB_ICE else None) or (
+                    "south" if b == B.MB_MUDDY_SLOPE else None)
                 if push is None:
                     break
                 px, py = DELTA[ARROW_TO_KEY[push]]
@@ -1127,6 +1137,12 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 if not world.in_bounds(*on) or world.tile(*on)[1]:
                     break                      # a wall ends the slide: the player stops before it
                 chain.append(on)
+            nb = world.behavior(*nxt) if world.in_bounds(*nxt) else None
+            if nb in B.ACRO_BIKE_ONLY or (nb == B.MB_MUDDY_SLOPE and d == "up"):
+                return res("failed", "blocked", s, f"{nxt} is " + (
+                    "a muddy slope: it slides a walker back down (only the Mach Bike at full speed goes up one)"
+                    if nb == B.MB_MUDDY_SLOPE else "an Acro Bike tile (a bumpy slope or a rail): a walker can not step "
+                    "on it") + "; the walk tools ride no bike. Nothing was pressed for it", blocked=[*here, d])
             taken = {(w.x, w.y): w for w in warps(world)}
             arrow = here in taken and world.in_bounds(*here) and B.arrow_warp_dir(world.behavior(*here)) == KEY_TO_ARROW[d]
             at = here if arrow else next((p for p in chain if p in taken), None)

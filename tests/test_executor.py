@@ -1438,3 +1438,17 @@ def test_a_wild_battle_trigger_stops_before_its_tile_unless_confirmed():
     r = ex.step("right")
     assert r["reason"] == "encounter_at_risk" and (sim.s.x, sim.s.y) == (2, 0)
     assert ex.walk_to(6, 0, confirm=True)["status"] == "done"
+
+
+def test_a_goal_above_a_muddy_slope_is_unreachable_on_foot_with_the_reason_and_nothing_pressed():
+    """Live fault (Route 111 (17,37)): the walk pressed up a muddy slope, slid back, wandered 100 steps and blamed
+    'something not in the map data'."""
+    cells = {(x, 2): (1, 0) for x in range(W) if x != 3}
+    sim = Sim(make_world(behaviours={(3, 2): B.MB_MUDDY_SLOPE}, cells=cells), pos=(3, 4))
+    r = make(sim).walk_to(3, 0)
+    assert (r["status"], r["reason"]) == ("failed", "unreachable") and sim.presses == []
+    assert "muddy slope" in r["hint"] and "Mach Bike" in r["hint"] and "ride no bike" in r["hint"]
+    r = make(sim).step("up", 2)
+    assert r["reason"] == "blocked" and sim.presses == ["Up"] and "muddy slope" in r["hint"]     # one tile, then refused
+    sim = Sim(make_world(behaviours={(3, 2): B.MB_MUDDY_SLOPE}, cells=cells), pos=(3, 0))
+    assert make(sim).walk_to(3, 4)["status"] == "done"                                       # downhill is fine

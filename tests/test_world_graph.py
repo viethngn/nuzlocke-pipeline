@@ -17,7 +17,7 @@ ATTRS = b"".join(i.to_bytes(2, "little") for i in range(512))
 CHARS = {".": (B.MB_NORMAL, 0, 3), "#": (B.MB_NORMAL, 1), "~": (B.MB_OCEAN_WATER, 0, 1), "o": (B.MB_NORMAL, 0),
          "F": (B.MB_WATERFALL, 0), "v": (B.MB_JUMP_SOUTH, 0), "d": (B.MB_ANIMATED_DOOR, 1),
          "^": (B.MB_NORMAL, 0, 4), "<": (B.MB_WESTWARD_CURRENT, 0), "=": (B.MB_NORMAL, 0, 15),
-         "_": (B.MB_NORMAL, 0)}   # optional third: elevation; "_": plain floor even under a warp event
+         "_": (B.MB_NORMAL, 0), "m": (B.MB_MUDDY_SLOPE, 0), "b": (B.MB_BUMPY_SLOPE, 0)}   # optional third: elevation; "_": plain floor even under a warp event
 
 
 def make_map(key, rows, warps=(), connections=(), objects=()):
@@ -76,6 +76,15 @@ def test_a_warp_event_on_plain_floor_is_a_landing_point_only_unless_a_script_ret
     assert g.notes["warp events on a tile that takes no warp (landing points only)"] == 1
     g = build_graph_from_sources([a, b], retiled={"0.0": {(0, 0)}})     # a door a script opens at run time
     assert [e["at"] for e in edges_of(g, kind="warp", map="0.0")] == [[0, 0], [1, 0]]
+
+
+def test_a_muddy_slope_is_a_one_way_slope_edge_down_and_an_acro_tile_no_floor():
+    a = make_map("0.0", ["#.#", "#m#", "#m#", "#.#", "#b#", "#.#"])
+    g = build_graph_from_sources([a])
+    lab = {tuple(n["sample_tile"]): n["id"] for n in g.nodes}
+    top, foot, low = lab[(1, 0)], lab[(1, 3)], lab[(1, 5)]
+    assert len({top, foot, low}) == 3
+    assert [(e["from"], e["to"], e["gate"]) for e in g.edges] == [(top, foot, "slope")]
 
 
 def test_dynamic_warp_is_not_a_bad_dest():

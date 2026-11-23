@@ -13,7 +13,7 @@ its map moves or removes it (`moved_objects`). An item ball with a flag is the g
 
 Nodes   {id, map, tiles_count, kind: land|water, sample_tile}
 Edges   {from, to, kind: warp|connection|gate|script_warp, gate: null|surf|cut|rock_smash|strength|
-         waterfall|dive|ledge|flag_clear:<n>|item_ball:<n>|item:<id>, at: [x, y], map}   (map = the `from` node's map)
+         waterfall|dive|ledge|slope|flag_clear:<n>|item_ball:<n>|item:<id>, at: [x, y], map}   (map = the `from` node's map)
 `item:<id>`: step triggers that push the player back unless the bag holds item <id> (triggers.py).
 `script_warp` edges (a `warp`-family script command; gate "story") are one way: the script's
 source region to the destination warp's region; `checks` {items, flags} = the script's checkitem / checkflag ids. `gate: null` on a `gate` edge is the free step from water onto land.
@@ -227,8 +227,8 @@ class _Regions:
                 mb = md.behavior(v & 0x3FF)
                 if B.is_water(mb):
                     self.kind[(x, y)] = "water"
-                elif B.jump_dir(mb) is None:
-                    self.kind[(x, y)] = "land"
+                elif B.jump_dir(mb) is None and mb != B.MB_MUDDY_SLOPE and mb not in B.ACRO_BIKE_ONLY:
+                    self.kind[(x, y)] = "land"      # a walker never stands on an Acro Bike tile, nor stays on a slope
         self.label: dict[tuple[int, int], int] = {}
         self.regions: list[dict] = []
         self._flood()
@@ -561,6 +561,27 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
                         notes["ledge hops inside one region"] += 1
                         continue
                     edges.add(nid(la), nid(lb), "gate", "ledge", a, s.key)
+
+        # muddy slopes: stepped onto from any side but its foot, one slides a walker south to the first other tile (one
+        # way, a `slope` edge; up only on the Mach Bike at full speed, which the walk tools do not ride).
+        # shortcut: elevations along the slide are not checked; check them if a ROM puts a slope across a level change
+        for y in range(md.height):
+            for x in range(md.width):
+                if r.beh(x, y) != B.MB_MUDDY_SLOPE or (x, y) in r.gates or r.world.tile(x, y)[1]:
+                    continue
+                foot = (x, y + 1)
+                while foot[1] < md.height and r.beh(*foot) == B.MB_MUDDY_SLOPE:
+                    foot = (x, foot[1] + 1)
+                lb = r.label.get(foot)
+                if lb is None or r.regions[lb]["kind"] != "land":
+                    continue
+                for dx, dy, bname in _DIRS.values():
+                    a = (x - dx, y - dy)
+                    la = r.label.get(a)
+                    if bname == "north" or la is None or la == lb or r.regions[la]["kind"] != "land" \
+                            or B.directionally_blocked(r.beh(*a), r.beh(x, y), bname):
+                        continue
+                    edges.add(nid(la), nid(lb), "gate", "slope", a, s.key)
 
         # gate-cell clusters join the regions around them
         seen: set[tuple[int, int]] = set()

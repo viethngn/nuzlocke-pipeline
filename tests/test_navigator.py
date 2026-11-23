@@ -411,3 +411,17 @@ def test_sand_with_the_encounter_bit_is_avoided_like_grass():
     assert plan_path(w, (0, 0), 0, (4, 0), []) == ["right"] * 4             # by the hand list sand is floor
     w.tile_attrs = {"encounter": [0x25], "surfable": []}
     assert plan_path(w, (0, 0), 0, (4, 0), [])[0] == "down"
+
+
+def test_a_muddy_slope_is_crossed_only_downhill_and_an_acro_bike_tile_is_a_wall():
+    """Live fault (Route 111): MB_MUDDY_SLOPE (0xD0) was floor both ways; the walk wandered 100 steps and failed.
+    ForcedMovement_MuddySlope slides a walker south; CheckAcroBikeCollision makes a bumpy slope or a rail a wall."""
+    slope = {(2, y): B.MB_MUDDY_SLOPE for y in (1, 2)}
+    walls = {(x, y): (1, 0) for x in (1, 3) for y in (1, 2)}         # a slope column between two walls
+    w = make_world(walls, slope)
+    assert plan_path(w, (2, 0), 0, (2, 3), []) == ["down"] * 3
+    w = make_world({**walls, **{(x, 1): (1, 0) for x in range(W) if x != 2}}, slope)   # the slope is the only way up
+    assert plan_path(w, (2, 3), 0, (2, 0), []) is None
+    assert plan_path(w, (2, 3), 0, (2, 0), [], climb=True) is not None
+    bumpy = make_world({(x, 1): (1, 0) for x in range(W) if x != 2}, {(2, 1): B.MB_BUMPY_SLOPE})
+    assert plan_path(bumpy, (2, 0), 0, (2, 2), []) is None and plan_path(bumpy, (2, 2), 0, (2, 0), []) is None

@@ -277,7 +277,7 @@ class FieldMixin(StatusMixin):
 
         def walkable(e):
             g = e["gate"] or ""
-            if e["kind"] != "gate" or g in ("", "ledge", "current"):
+            if e["kind"] != "gate" or g in ("", "ledge", "slope", "current"):
                 return e["kind"] == "gate"
             if g.startswith("item:"):
                 if not keys:

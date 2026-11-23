@@ -34,7 +34,8 @@ CLOSED_ALWAYS = {"dive": "dive not supported yet", "strength": "strength puzzles
 PROMPT_WORDS = {"Surf": r"\bsurf\b", "Cut": r"\bcut\b", "Rock Smash": r"\brock\s*smash\b",
                 "Waterfall": r"\bwaterfall\b"}
 # a current edge is a step inside the water (each current tile is its own node), free like a step in a region
-EDGE_COST = {"warp": 1.0, "connection": 1.0, "script_warp": 1.0, "ledge": 2.0, "current": 0.0, None: 0.5}
+EDGE_COST = {"warp": 1.0, "connection": 1.0, "script_warp": 1.0, "ledge": 2.0, "slope": 2.0, "current": 0.0,
+             None: 0.5}
 GATE_COST = 3.0
 CROSS_CANDIDATES = 6
 # shortcut: only the graph-cheapest few targets are walked out in steps; raise it if a farther-by-graph Center is ever nearer
@@ -160,7 +161,7 @@ class GateView:
             return (True, None) if i in self.key_items else (
                 False, f"a step trigger past {tuple(edge['at'])} of map {edge['map']} turns you back unless you carry "
                        f"{self.item_names.get(i, f'item {i}')}")
-        if g in ("ledge", "current"):
+        if g in ("ledge", "slope", "current"):
             return True, None
         move = GATE_MOVE.get(g)
         if move is None:
@@ -345,7 +346,7 @@ class Nav:
                     continue
                 if e["kind"] != "gate":
                     w = EDGE_COST[e["kind"]]
-                elif e["gate"] in (None, "ledge", "current"):
+                elif e["gate"] in (None, "ledge", "slope", "current"):
                     w = EDGE_COST[e["gate"]]
                 else:
                     w = GATE_COST
