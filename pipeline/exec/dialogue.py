@@ -125,8 +125,11 @@ class DialogueMixin:
             else:
                 if self.profile is not None and "naming_screen" in self.profile.mode_signatures \
                         and self.naming.on_keyboard():      # yes to "give a nickname?": the expected screen
-                    return goal_result("interrupted", goal, "naming_keyboard", steps + presses, s,
-                                       "the naming keyboard is open: call nickname(name)")
+                    out = goal_result("interrupted", goal, "naming_keyboard", steps + presses, s,
+                                      "the naming keyboard is open: call nickname(name)")
+                    if lines:                       # the pages read on the way: the hint is the tool's own
+                        out["text"] = "\n".join(lines)
+                    return out
                 graced = False
                 sc = hatch.scene(self.client, self.profile)
                 if sc is not None and sc["on"]:            # the hatch scene plays by itself: wait, press nothing

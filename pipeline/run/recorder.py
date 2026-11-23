@@ -142,9 +142,8 @@ def _said(tool, out) -> list[str]:
     quotes from the screen)."""
     from pipeline.exec.dialogue import HATCH_PROMPT_HINT, UNKNOWN_SCREEN_HINT
     from pipeline.exec.hatch import HAND_STEPS
-    if out.get("reason") == "naming_keyboard":       # its hint is the tool's alone
-        return []
-    raw = out.get("text") or out.get("hint") or ""
+    # the naming keyboard's hint is the tool's alone: only the pages it read (`text`)
+    raw = out.get("text") or ("" if out.get("reason") == "naming_keyboard" else out.get("hint")) or ""
     if tool in WALK_TOOLS and (m := WALK_SAID.search(raw)):
         raw = m.group(1)
     own = (HATCH_PROMPT_HINT, UNKNOWN_SCREEN_HINT, HAND_STEPS, "the hatch scene did not reach its nickname question",
