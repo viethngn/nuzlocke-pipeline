@@ -13,8 +13,8 @@ checked at base + 4 * battler (you = 0, foe = 1), so the candidate array is the 
 bit of that weather (`mechanics.WEATHER_BITS`). Timers and counters (`gDisableStructs`, `gSideTimers`,
 `gFieldTimers`) need value pairs that a text line does not pin down; they stay pending.
 
-The bit values are priors from the expansion headers (1.9.x, quoted from memory, not verified against
-this ROM): a wrong prior gives no unique candidate and the item stays pending, never a wrong symbol.
+The bit values are priors copied from the expansion header at tag expansion/1.9.3 (not verified against
+this ROM unless the profile says so): a wrong prior gives no unique candidate and the item stays pending, never a wrong symbol.
 """
 
 from __future__ import annotations
@@ -29,18 +29,19 @@ QUEUE_NAME = "discovery_queue.jsonl"
 PER_ITEM_CAP = 3
 WINDOW_BEFORE, WINDOW_AFTER = 0x200, 0x1800     # bytes around gBattleMons that the actor snapshots
 
-# STATUS3_* bits of gStatuses3[battler] (u32 per battler).
+# STATUS3_* bits of gStatuses3[battler] (u32 per battler); pokeemerald-expansion include/constants/battle.h at tag
+# expansion/1.9.3, lines 157-184 (bit 31 is STATUS3_SKY_DROPPED, line 186). leech_seed is verified on Seaglass.
 STATUS3_PRIORS = {
     "leech_seed": 1 << 2, "minimize": 1 << 8, "charge": 1 << 9, "ingrain": 1 << 10, "imprison": 1 << 13,
-    "gastro_acid": 1 << 16, "embargo": 1 << 17, "smack_down": 1 << 23, "telekinesis": 1 << 25,
-    "miracle_eye": 1 << 27, "magnet_rise": 1 << 28, "heal_block": 1 << 29, "aqua_ring": 1 << 30,
-    "laser_focus": 1 << 31,
+    "gastro_acid": 1 << 16, "embargo": 1 << 17, "smack_down": 1 << 21, "telekinesis": 1 << 23,
+    "miracle_eye": 1 << 25, "magnet_rise": 1 << 26, "heal_block": 1 << 27, "aqua_ring": 1 << 28,
+    "laser_focus": 1 << 29,
 }
-# SIDE_STATUS_* bits of gSideStatuses[side] (u16 or u32 per side) for the hazards the text announces.
-SIDE_PRIORS = {"spikes": 1 << 2}
-# STATUS_FIELD_* bits of gFieldStatuses (one u32).
+# SIDE_STATUS_* bits of gSideStatuses[side] (u16 or u32 per side) for the hazards the text announces; same header, line 229.
+SIDE_PRIORS = {"spikes": 1 << 4}
+# STATUS_FIELD_* bits of gFieldStatuses (one u32); same header, lines 255-266.
 FIELD_PRIORS = {"magic_room": 1 << 0, "wonder_room": 1 << 2, "mud_sport": 1 << 3, "water_sport": 1 << 4,
-                "gravity": 1 << 5, "ion_deluge": 1 << 6, "fairy_lock": 1 << 7}
+                "gravity": 1 << 5, "ion_deluge": 1 << 10, "fairy_lock": 1 << 11}
 PENDING_TIMERS = ("gDisableStructs", "gSideTimers", "gFieldTimers")
 
 

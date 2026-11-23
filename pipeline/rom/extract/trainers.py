@@ -7,7 +7,9 @@ offsets below are the ones the anchors proved (D-055: anchors decide, headers do
 from __future__ import annotations
 
 import struct
+import zlib
 
+from pipeline.battle.state import NATURES
 from pipeline.rom.charmap import decode_text, encode_text
 from pipeline.rom.tables import _decode_name, _display, _occurrences, _rom_bytes, find_name_table
 from pipeline.world.rom_image import ROM_BASE, RomImage
@@ -20,7 +22,8 @@ T_CLASS, T_MUSIC_GENDER, T_PIC, T_NAME, T_NAME_LEN, T_FLAGS, T_PARTY_SIZE = \
 # Party mon (32 bytes): nickname ptr, EV ptr, IV word, moves[4], then u16 species/item/ability.
 M_STRIDE = 32
 M_NICK, M_EVS, M_IVS, M_MOVES, M_SPECIES, M_ITEM, M_ABILITY, M_LEVEL = 0, 4, 8, 12, 20, 22, 24, 26
-M_TAIL = range(27, 32)        # ball, friendship, nature/gender/shiny, dynamax, tera: unused in Seaglass
+M_TAIL = range(27, 32)        # ball, friendship, nature/gender/shiny, dynamax, tera: all 0 in Seaglass
+M_NATURE, NATURE_BITS = 29, 0x1F   # byte 29: nature bits 0-4 (game order, 0 = Hardy), gender 5-6, shiny 7
 MAX_PARTY = 6
 MAX_EMPTY_RUN = 8             # placeholder trainers in a row the forward walk steps over
 CLASS_NAME_LEN = 13           # inline name; the 3 bytes after it in each 16-byte entry are not decoded
@@ -166,6 +169,12 @@ class _Lookup:
         except Exception:
             return None
 
+    def abilities(self, id_: int) -> tuple:
+        try:
+            return tuple(self.t.species(id_).abilities)
+        except Exception:
+            return ()
+
     def learnset(self, id_: int) -> list[tuple[int, int]]:
         try:
             return self.t.learnset(id_)
@@ -205,9 +214,17 @@ def _decode_mon(ctx, lk: _Lookup, a: int) -> dict | None:
     if sname is None or not 1 <= level <= 100:
         ctx.report.undecoded("trainer_mon", a, f"species {sp} level {level}: not a valid party mon")
         return None
-    if nick or evs or any(b[i] for i in M_TAIL):
-        ctx.report.undecoded("trainer_mon_fields", a, "nickname/EV pointer or tail byte set: "
+    nature = b[M_NATURE] & NATURE_BITS
+    if nick or evs or any(b[i] for i in M_TAIL if i != M_NATURE) or b[M_NATURE] & ~NATURE_BITS \
+            or nature >= len(NATURES):
+        ctx.report.undecoded("trainer_mon_fields", a, "nickname/EV pointer, tail byte or nature out of range set: "
                              + b.hex(" "))
+    basis = None
+    rule = ((ctx.profile.mechanics or {}).get("trainer_ability") or {}).get("kind")
+    if not ability and rule == "crc32_slot" and (slots := lk.abilities(sp)):
+        # the engine's own pick (profile mechanics.trainer_ability): slot CRC32(the 32 bytes) % 3, an empty slot -> 0
+        ability = slots[zlib.crc32(b) % 3] or slots[0]
+        basis = "rule" if ability else None
     computed = not moves
     if computed:
         moves = default_moves(lk.learnset(sp), level)
@@ -215,7 +232,10 @@ def _decode_mon(ctx, lk: _Lookup, a: int) -> dict | None:
            "move_names": [lk.named("move", m) for m in moves], "computed_moves": computed,
            "item": item or None, "item_name": lk.named("item", item) if item else None,
            "ability": ability or None,
-           "ability_name": lk.named("ability", ability) if ability else None}
+           "ability_name": lk.named("ability", ability) if ability else None,
+           "nature": NATURES[nature] if nature < len(NATURES) else None}
+    if basis:
+        mon["ability_basis"] = basis
     if ivw:
         mon["ivs"] = {s: ivw >> (5 * k) & 31 for k, s in enumerate(IV_STATS)}
     for kind, v in (("move", moves), ("item", [item] if item else []),
