@@ -443,7 +443,9 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         elif s.mode == "overworld":
             what = "the field was locked a moment (a fade or a script) and is free now: call again"
         else:
-            what = "not the field (a menu, a fade or a cutscene): look"
+            # the title screen and main menu read as unknown too (no mode signature names them): never pressed here
+            what = ("not the field (a menu, a fade, a cutscene, or the title screen and main menu after a start): look;"
+                    " at the title screen or the start of a new game see help(\"new_game\")")
         return "failed", "not_in_overworld", s, f"the screen is {what}; nothing pressed"
 
     def _poll_map_change(self, prev_map: tuple[int, int]) -> GameState:
