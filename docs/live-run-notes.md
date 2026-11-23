@@ -957,3 +957,48 @@ Old entries are not edited; these supersede them.
 - New, found by the audit in the tides-04 files: no trainer name recorded in any of 89 trainer battles; 17 of 27 cast
   members without a nickname; Castform's gift not logged; Wally's tutorial Zigzagoon counted as a gift, which spent
   Petalburg City's encounter.
+
+## Fix rounds 1 to 3 after tides-04: what is closed (2026-11-23)
+Old entries are not edited. The items each round owns are listed in `docs/superpowers/specs/2026-11-22-fix-round-design.md`;
+the decisions are D-173 to D-198. "Proven live" means a check on a test run (`run-live-checks`, `-2`, `-3`) replayed
+the real place with the code of that round; the reports are under `.superpowers/sdd/` (git-ignored working files).
+
+**Round 1, preview safety and the cap warning.** Closed in code and tests: 114, 135, 145, 153, 169, 171, 202, 245, 251,
+253, 254, 280, 283, 300, 306. Proven live: the unmodelled-ability bound (Water Power measured at x2.0, the bound holds),
+turn-1 weather, a foe's setup move (Brawly's Bulk Up), a two-turn hidden move, growing and power-range moves, the
+exp-over-cap note in a double battle, and `check-log` finding no hit above the preview.
+
+**Round 2, walking, menus and packets.** Closed in code and tests: the door and warp loops (122, 127, 141, 158, 182, 209,
+211, 221, 227, 236, 248, 249, 265, 266, 274, 285, 299), `unreachable` / `blocked` (142, 159, 177, 207, 214, 294), the
+party submenu (198, 241, 252, 275, 284, 288, 304), `nickname` with a full party (113, 128, 168, 185, 199, 216, 229, 258,
+272), evolutions and learns (115, 121, 140, 174, 188, 192, 205, 215, 256, 273), prompts and A presses (99, 117, 123,
+124, 157, 166, 173, 206, 223, 259, 260, 269, 279, 286), the hit log (144, 152, 194, 231, 243, 281, 303), and the small
+ones (119, 156, 163, 184, 200, 233, 237, 257, 267, 270, 295). Proven live: door loops, bump and tap timing, the
+level-up boxes, naming with a full party (a space in a name, 10 and 11 characters), an evolution allowed and one
+cancelled (B held through the scene), a first catch through the Pokédex page, a catch sent to the PC logged, a TM
+taught and a TM cancelled, the berry heal order, a trainer's potion logged to its owner, Roar ending a wild battle,
+a confusion self-hit, `interact` refused at a door, a gift's yes/no and a scripted multichoice. Not reached live:
+Briney's boat prompt, "BOX X was full", a foe's Whirlwind, Fiery Path, the Petalburg Gym Guide's long dialogue.
+
+**Round 3, tools stay tools; notes and recap.** Closed in code and tests: `grind` cut down (97, 139, 154, 189, 234, 235,
+251, 271, 301), choices exposed (109, 145, 148, 176, 197 in part, 218, 228, 237, 262, 278, 289, 290), notes, recap and
+the wiki (149, 196, 222, 292), what is extracted is shown (134, 146, 151, 152, 169, 170, 204, 231, 232, 242, 244 in
+part, 268, 302), cost (164 in part, 195, 224, 226, 263, 282, 296 in part, 298), the small ones (147, 150, 172, 183,
+247, 281). Proven live: `grind` handing back on danger (Route 112 at 68% HP, Mirage Tower), no table no refusal, taking
+an item from the dead, Brawly (both sides' ability and item, the Sitrus note, his Super Potions counted down, the
+multi-hit KO text), the Counter bound, no switch-in row for the dead, the compact turn results, the run chance rising
+by 30/256 after a failed run, the two-trainer stop, the Center and shop choice, the room objects and grid, the boss's
+tile and "never below", a note tagged on a test run and read back, a restart in the middle of a battle. Not reached
+live: Norman (Truant, Contrary), the detour stop, a refused run, walks and PC tools across unused grass, a confusion
+self-KO. In part only: 161, 165, 190 (objects listed from templates; the live cause is round 5), 197 (the detour is
+shown; the sandstorm tiles are round 4's step triggers), 244 (Flannery's Misty field is read from the battle text; map
+or trainer is not settled).
+
+**New items met during the live checks** (numbering continues): the faults of the three live sessions are listed in
+the reports and assigned in D-188, D-191, D-196 and D-198. Those still open after round 3 belong to round 4 (the record
+and the world data: Leech Seed and binding damage in the hit log, slots counted from 0, trainer names, the cast, the
+sand and ash encounter tiles, objects that never move, step triggers, boats and the cable car in the world graph) and
+round 5 (the Match Call screen, battle text from the ROM's own tables).
+307. `[process]` A scratch copy of older code made with `git archive` imports the LIVE package when run with
+     `uv run python` (the package is installed editable). Without `PYTHONPATH=.` in the copy, a "this test fails
+     without the fix" check tests the current code and proves nothing.
