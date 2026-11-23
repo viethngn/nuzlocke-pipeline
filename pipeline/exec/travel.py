@@ -22,7 +22,7 @@ from pipeline.exec.result import GRASS_HINT, goal_result
 from pipeline.rom.extract.story import HM_BADGE
 from pipeline.state.reader import MAP_OFFSET, Obj
 from pipeline.world import behaviors as B
-from pipeline.world.graph import REGION_RULES, Graph, MapSource, map_regions
+from pipeline.world.graph import DYNAMIC_MAP, REGION_RULES, WARP_ID_NONE, Graph, MapSource, map_regions
 
 GATE_MOVE = {"surf": "Surf", "cut": "Cut", "rock_smash": "Rock Smash", "waterfall": "Waterfall"}
 # gates that need a field-move prompt on the way through
@@ -725,10 +725,11 @@ class TravelMixin:
                         return res(r["status"], r["reason"], self._state(), r.get("hint"), repeated_stop=True, **trig)
                     # calling again would replan through the same misfiring warp, forget the bumps and bump again,
                     # or step on the same step trigger again
-                    if r["reason"] in ("wrong_warp", "blocked", "step_trigger"):
+                    if r["reason"] in ("wrong_warp", "blocked", "step_trigger", "warp_ahead"):
                         return res(r["status"], r["reason"], self._state(), r.get("hint"), **trig,
                                    **{k: r[k] for k in ("from_tile", "blocked", "moved") if k in r})
                     return res(r["status"], r["reason"], self._state(), r.get("hint"), **trig,
+                               **({"arrival": r["arrival"]} if r.get("arrival") else {}),
                                resume="call travel_to again with the same target"
                                       + (" and fight_trainers=True (or detour_limit=None to walk around)" if r.get("detour")
                                          else " and fight_trainers=True" if r["reason"] == "trainer_ahead" else "")
@@ -797,22 +798,45 @@ class TravelMixin:
 
     def _arrival(self, world, edge, at):
         """(map key, World, tile) where a warp or connection edge lands; None for a step inside the map or unknown."""
-        to = edge["to"].split(":")[0]
         if edge["kind"] == "warp":
-            wp = next((w for w in world.map.warps if (w.x, w.y) == at), None)
-            dst = self._map_world(to) if wp is not None else None
+            return self._leaves_to(world, at)
+        if edge["kind"] == "connection":
+            off = self._offmap_tile(world, edge, at)
+            return self._leaves_to(world, off) if off is not None else None
+        return None
+
+    def _leaves_to(self, world, tile):
+        """(map key, World, tile) a step onto `tile` lands on when it leaves `world`'s map: the destination warp of a
+        warp event there, or the connected map's tile past the edge. "unknown" for a hole with no warp event (a
+        script's setholewarp sets its map, which this data does not give); None for a step that stays on the map, a
+        warp whose destination a script sets, or a map that cannot be read."""
+        def load(key):
+            try:
+                return self._map_world(key)
+            except Exception:  # noqa: BLE001 - no ROM or no such map: nothing to check the arrival against
+                return None
+
+        x, y = tile
+        wp = next((w for w in world.map.warps if (w.x, w.y) == (x, y)), None)
+        if wp is not None:
+            if wp.warp_id == WARP_ID_NONE or (wp.dest_group, wp.dest_num) == (DYNAMIC_MAP, DYNAMIC_MAP):
+                return None
+            key = f"{wp.dest_group}.{wp.dest_num}"
+            dst = load(key)
             if dst is None or wp.warp_id >= len(dst.map.warps):
                 return None
             d = dst.map.warps[wp.warp_id]
-            return to, dst, (d.x, d.y)
-        if edge["kind"] == "connection":
-            c = next((c for c in world.map.connections if f"{c.group}.{c.num}" == to and c.direction in SIDE_OFF), None)
-            if c is None:
-                return None
-            dst = self._map_world(to)
-            x, y = at
-            return to, dst, {"north": (x - c.offset, dst.height - 1), "south": (x - c.offset, 0),
-                             "west": (dst.width - 1, y - c.offset), "east": (0, y - c.offset)}[c.direction]
+            return key, dst, (d.x, d.y)
+        if world.on_map(x, y):
+            return "unknown" if world.behavior(x, y) == B.MB_CRACKED_FLOOR_HOLE else None
+        side = "north" if y < 0 else "south" if y >= world.height else "west" if x < 0 else "east"
+        for c in world.map.connections:
+            if c.direction != side or (dst := load(key := f"{c.group}.{c.num}")) is None:
+                continue
+            at = {"north": (x - c.offset, dst.height - 1), "south": (x - c.offset, 0),
+                  "west": (dst.width - 1, y - c.offset), "east": (0, y - c.offset)}[side]
+            if dst.on_map(*at):
+                return key, dst, at
         return None
 
     def _grass_tiles(self, world, s, goal, avoid_grass) -> int:

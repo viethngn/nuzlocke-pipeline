@@ -15,7 +15,7 @@ from pipeline.exec.naming import NamingMixin
 from pipeline.exec.pc import PcMixin
 from pipeline.exec.result import GRASS_HINT, goal_result
 from pipeline.exec.save import SaveMixin
-from pipeline.exec.travel import TravelMixin
+from pipeline.exec.travel import TravelMixin, _template_objs
 from pipeline.rom.profile import Profile
 from pipeline.state.reader import GameState, read_state
 from pipeline.world import behaviors as B
@@ -503,7 +503,9 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 continue                       # beaten
             at = (o.x, o.y) if o else (t.x, t.y)
             out.append({"tiles": sight_tiles(world, *at, t.trainer_type, t.movement_type, t.trainer_range, t.elevation),
-                        "at": list(at), **self._trainer_info(tid)})
+                        "at": list(at), **self._trainer_info(tid),
+                        **({"beaten_unknown": "no flags" if not s.flags else "no trainer id"}
+                           if not s.flags or tid is None else {})})
         return out
 
     def room_objects(self, s: GameState) -> list[dict]:
@@ -590,8 +592,12 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         where it was heading, a script that moved the player off `path`, and a second dialogue stop here in a row."""
         here = (s.x, s.y)
         parts = [HATCH_STOP_HINT + self._hatch_tail()] if reason == "egg_hatching" else []
+        key = f"{s.map_group}.{s.map_num}"
+        moved = prev is not None and (s.map_group, s.map_num) != (prev.map_group, prev.map_num)
+        name = self._map_name(key) if moved else None
         parts += [f'on screen: "{s.text}"' if s.text else "no text on screen yet (advance_dialog reads it)",
-                 f"the walk stopped at {here} on its way to {tuple(goal)}"]
+                  f"the map changed to {key}" + (f" ({name})" if name else "") + f"; the walk stopped at {here}"
+                  if moved else f"the walk stopped at {here} on its way to {tuple(goal)}"]
         if s.text and self.run_message(s.text) is not None:
             parts.append("this is the auto-run toggle's message (its key was pressed; movement waits until it closes): "
                          "advance_dialog closes it, then call again")
@@ -605,6 +611,48 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                          "event blocks this way until something else is done); repeating the same call will repeat it")
         self._last_stop = key
         return "; ".join(parts), repeated
+
+    def _map_name(self, key: str) -> str | None:
+        try:
+            return self._nav().map_names.get(key)
+        except Exception:  # noqa: BLE001 - no world data: the map key alone
+            return None
+
+    def _arrival_stop(self, s: GameState, world: World, chain, goal, fight: bool):
+        """(reason, hint, extra) before a press whose `chain` leaves the map: an unbeaten trainer of the next map (its
+        templates and the live flags) sees the arrival tile or one next to it (a geyser or a slide after a fall lands
+        a tile on, without a fact of one hack), unless `fight`; or a hole whose map is unknown, unless it is the goal.
+        None when neither."""
+        for p in chain:
+            to = self._leaves_to(world, p)
+            if to == "unknown":
+                if tuple(p) == tuple(goal):
+                    return None
+                return ("warp_ahead", f"the step onto {p} drops through a hole whose destination the ROM's warp data "
+                        f"does not give (a map script sets it); nothing pressed for it: walk_to({p[0]}, {p[1]}) drops "
+                        "through it", {})
+            if to is None:
+                continue
+            if fight:
+                return None
+            key, dst, at = to
+            ring = {at, *((at[0] + dx, at[1] + dy) for dx, dy in DELTA.values())}
+            ws = [w for w in self._watchers(s, dst, _template_objs(s, dst)) if w["tiles"] & ring]
+            if not ws:
+                return None
+            who = " and ".join(f"{w['trainer']}" + (f" ({', '.join(w['team'])})" if w.get("team") else "")
+                               + f" at {tuple(w['at'])}"
+                               + (" (beaten unknown: counted as unbeaten)" if w.get("beaten_unknown") else "")
+                               for w in ws)
+            name = self._map_name(key)
+            party = ", ".join(f"{m.nickname} {m.hp}/{m.max_hp}" for m in s.party if hasattr(m, "hp"))
+            on = [{**{k: v for k, v in w.items() if k != "tiles"}, "map": key} for w in ws]
+            return ("trainer_ahead", f"{who} on the next map {key}" + (f" ({name})" if name else "")
+                    + f" would see you at or next to the arrival tile {at}, where the step onto {p} leads; party: "
+                    f"{party}. Nothing was pressed for this step: call again with fight_trainers=True to go on and fight",
+                    {"trainers": {"avoided": False, "on_path": on}, "arrival": {"map": key, "at": list(at)},
+                     **({"double": True} if any(w.get("double") for w in ws) else {})})
+        return None
 
     def _sight_stop(self, s: GameState, nxt, watchers: list[dict], walls: set) -> tuple[str, dict]:
         """(hint, flags) for a stop before `nxt`, a tile an unbeaten trainer sees: who (team), the party, a double
@@ -754,6 +802,10 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             nonlocal steps
             if goal_arrow is None:
                 return res("done", "reached", s)
+            if (a := self._arrival_stop(s, world, [goal], goal, fight_trainers)) is not None:
+                out = res("interrupted", a[0], s, a[1])
+                out.update(a[2])
+                return out
             prev = s
             self._press(ARROW_TO_KEY[goal_arrow])
             steps += 1
@@ -878,6 +930,10 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                     out = res("interrupted", "trainer_ahead", s, hint + ". There is no way around: call again with "
                               "fight_trainers=True to walk on and fight")
                     out.update(flags)
+                    return out
+                if (a := self._arrival_stop(s, world, chain, goal, fight_trainers)) is not None:
+                    out = res("interrupted", a[0], s, a[1])
+                    out.update(a[2])
                     return out
                 if (risky := next((p for p in chain if p in at_risk), None)) is not None:
                     return res("interrupted", "encounter_at_risk", s, at_risk[risky])
@@ -1021,6 +1077,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
 
             if (stop := sight_stop(s)) is not None:
                 return stop
+            if (a := self._arrival_stop(s, world, chain, goal, fight_trainers)) is not None:
+                return res("interrupted", a[0], s, a[1], **a[2])
             # a surfer's press may land him on the shore: land tiles are judged as "land", water as "water";
             # an unread surf state (None) checks water too: an unknown is never treated as safe
             kinds = {"land": LAND_ENCOUNTER, **({"water": WATER_ENCOUNTER} if self._is_surfing(s) is not False else {})}
