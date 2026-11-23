@@ -87,6 +87,10 @@ class FieldHitTracker(HitTracker):
     def _seat_of(rec: dict, o: dict | None) -> str | None:
         return rec.get("target_pos")
 
+    @staticmethod
+    def _seat_named(snap: dict, name: str | None) -> str | None:
+        return position_of(name, snap, side_of(name, snap)) if name else None
+
     def _named(self, o: dict, s: str, snap: dict) -> None:
         for rx in TARGET_TEXT:          # the line that names who was not hurt (miss / immune / Protect)
             if (t := rx.search(s)) and o["text_pos"] is None:
