@@ -375,7 +375,7 @@ class Recorder:
             if evs:
                 self._cast_id = evs[-1]["id"]
             write_cast(self.run.dir, evs, self._sprites, self._cast_members, lambda i: self.tables.move(i).name,
-                       getattr(self.engine, "shed", frozenset()))
+                       getattr(self.engine, "shed", frozenset()), lambda i: self.tables.species(i).name)
         except BaseException:
             self._cast_members = None  # the fold may be half applied: next time rebuild from disk
             raise
@@ -966,6 +966,9 @@ class Recorder:
             vs = row.get("vs") or {}
             row = vs.get(tp) if foe else vs.get(target_name(BATTLER[tp], BATTLER[ap])) \
                 if tp in BATTLER and ap in BATTLER else None
+        text = str(hit.get("text") or "").casefold()
+        if "hurt by" in text and " used " not in text:
+            row = None        # binding damage: the move's row predicts its own hit, not the per-turn damage
         sd = self._battle_data or {}
         out = {**{k: v for k, v in ev.items() if k != "type"}, "battle_kind": sd.get("kind"),
                "trainer": sd.get("trainer"), "prediction": row, "reason": args.get("reason")}
