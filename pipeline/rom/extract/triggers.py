@@ -32,7 +32,7 @@ from collections import Counter
 
 from pipeline.rom.extract.flags import COND_TRUE, VAR_RESULT, _cmp
 from pipeline.rom.extract.output import write_json
-from pipeline.rom.extract.script import TB_TWO_TRAINERS, decode_at, load_cmds, script_ptrs
+from pipeline.rom.extract.script import TB_TWO_TRAINERS, decode_at, load_cmds, script_ptrs, walk
 from pipeline.rom.tables import _addr
 
 WARP_CMDS = {"warp", "warpsilent", "warpdoor", "warpteleport", "warpspinenter", "warpmossdeepgym", "warpwhitefade"}
@@ -285,9 +285,17 @@ def coord_triggers(rom, profile, maps) -> tuple[dict, Counter]:
     bad: Counter = Counter()
     events = list(event_scripts(rom, profile, maps))
     map_scripts: dict[str, list[int]] = {}
+    setters: dict[tuple[int, int], set[int]] = {}       # (var, value) -> the scripts that setvar it
     for e in events:
         if e["source"] == "map_script" and e["script"] and rom.contains(e["script"]):
             map_scripts.setdefault(e["map"], []).append(e["script"])
+    for sc in {e["script"] for e in events if e["script"] and rom.contains(e["script"])}:
+        try:
+            for c in walk(rom, sc, cmds, std).cmds:
+                if c.name == "setvar":
+                    setters.setdefault(tuple(c.args[:2]), set()).add(sc)
+        except Exception:  # noqa: BLE001 - an unreadable script: its setvars are not known (no armed_while relies on it)
+            setters.setdefault(("unread",), set()).add(sc)
     for e in events:
         if e["source"] != "coord":
             continue
@@ -324,7 +332,7 @@ def coord_triggers(rom, profile, maps) -> tuple[dict, Counter]:
                      "vars": sorted({tuple(v) for b in branches for v in b["sets"]["vars"]})},
             **({"battle": battle} if battle else {}),
             **({"armed_while": arm} if battle and var and (arm := _armed_while(rom, map_scripts.get(e["map"], ()), var,
-                                                                               value, cmds, std)) else {}),
+                                                                               value, cmds, std, setters)) else {}),
             "branches": branches})
     for recs in out.values():
         for r in recs:
@@ -334,10 +342,19 @@ def coord_triggers(rom, profile, maps) -> tuple[dict, Counter]:
     return out, bad
 
 
-def _armed_while(rom, scripts, var: int, value: int, cmds, std) -> list[dict] | None:
+# TEMP_VARS_START..TEMP_VARS_END (expansion 1.9.3 include/constants/vars.h): ClearTempFieldEventData zeroes them on
+# every map load, so only this map's own map scripts can have set one when the player steps on the trigger
+TEMP_VARS = range(0x4000, 0x4010)
+
+
+def _armed_while(rom, scripts, var: int, value: int, cmds, std, setters: dict | None = None) -> list[dict] | None:
     """The flag checks every path of the map's own scripts that arms a trigger (`setvar var, value`) passes, as
-    [{flag, set}]; None when no map script arms it or the paths share no flag check (a variable, or nothing, decides).
-    shortcut: a path's checks after the setvar count too; a check there only makes the stop end later (safe)."""
+    [{flag, set}]; None when no map script arms it, the paths share no flag check (a variable, or nothing, decides), or
+    the var is no temporary one and another script may set it to that value too (`setters`: (var, value) -> scripts;
+    then it may be armed whatever the flag reads)."""
+    if var not in TEMP_VARS and (setters is None or setters.get((var, value), set()) - set(scripts)
+                                 or setters.get(("unread",))):
+        return None
     arming = [when for sc in scripts for when, trail, _why in script_paths(rom, sc, cmds, std)[0]
               if any(c.name == "setvar" and c.args[:2] == [var, value] for c in trail)]
     if not arming:
