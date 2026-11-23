@@ -150,6 +150,10 @@ class RunLedger:
                         self._enc_area.get(c.get("encounter")))
         elif t == "rule_note" and d.get("note") == "temporary_party":
             self.temporary |= {self.key(x) for x in d.get("added") or []}
+        elif t == "evolution" and d.get("decision") != "cancel" and isinstance(d.get("to"), str) \
+                and str((m := self.party_mons.get(self.key(d)) or {}).get("nickname") or "").casefold() \
+                == str(d.get("from") or "").casefold() != "":
+            m["nickname"] = d["to"]     # the game renames one that carries its species name (as the cast folds it)
         elif t == "hatch" and self.key(d) in self.party_mons:   # the gift record (where the Egg came from) stays
             self.party_mons[self.key(d)]["egg"] = False
         elif t == "gift":
