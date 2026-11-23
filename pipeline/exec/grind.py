@@ -122,6 +122,56 @@ def one_shot(preview, mon, move: str | None = None) -> bool:
     return False
 
 
+def danger_hint(preview, mon, move: str | None) -> str:
+    """Why ``one_shot`` stopped, named only from the keys the preview really gives: our row's self-damage or crash,
+    a confusion self-hit (only while confused), the end-of-turn loss, the foe rows that can KO or whose damage is
+    unknown. Never a recoil the row does not carry."""
+    rows = preview.get("theirs") if isinstance(preview, dict) and "error" not in preview else None
+    who = f"{mon.nickname} at {mon.hp}/{mon.max_hp} HP"
+    if not isinstance(rows, list):
+        return f"the preview cannot tell what {mon.nickname} can lose this turn"
+    mine = next((r for r in preview.get("mine") or [] if r.get("move") == move), None) if move else {}
+    conf = preview.get("confusion_self_hit") or {}
+    eot = ((preview.get("end_of_turn") or {}).get("you") or {}).get("hp_after")
+    own, unread = [], []
+    if mine is None:
+        unread.append(f"the preview has no row for {move}")
+    else:
+        if mine.get("self_damage_pct"):
+            own.append(f"{move}'s self-damage ({mine.get('self_damage_why') or str(mine['self_damage_pct']) + '%'})")
+        if "self_damage_on_miss_pct" in mine:
+            if mine["self_damage_on_miss_pct"] is None:
+                unread.append(f"{move}'s crash damage on a miss")
+            else:
+                own.append(f"{move}'s crash on a miss (up to {mine['self_damage_on_miss_pct']}%)")
+        if move and "blocked" not in mine and ("error" in mine or mine.get("damage") == "unknown" or mine.get("maxPct") is None):
+            unread.append(f"{move}'s own damage, so any recoil")
+    if "error" in conf:
+        unread.append("a confusion self-hit's damage")
+    elif conf.get("maxPct"):
+        own.append(f"a confusion self-hit (up to {conf['maxPct']}%)")
+    if isinstance(eot, (int, float)) and eot < mon.hp:
+        own.append(f"the end-of-turn damage ({mon.hp - eot} HP)")
+    # what is known, alone: the unknown own parts dropped, so a row is named only when it KOs on known numbers
+    known = {**preview, "confusion_self_hit": {} if "error" in conf else conf}
+    kmove = move if mine is not None and not any(u.startswith(f"{move}'s") for u in unread) else None
+    if kmove is None:
+        own = [o for o in own if not o.startswith(f"{move}'s")]
+    live = [r for r in rows if "blocked" not in r]
+    unknown = [str(r.get("move")) for r in live if r.get("damage") == "unknown" or "error" in r]
+    alone = bool(own) and one_shot({**known, "theirs": []}, mon, kmove)    # our own losses kill without a foe hit
+    ko = [str(r.get("move")) for r in live if str(r.get("move")) not in unknown and one_shot({**known, "theirs": [r]}, mon, kmove)]
+    out = [f"the preview cannot tell {' or '.join(unread)}"] if unread else []
+    if alone:
+        out.append(f"{' and '.join(own)} alone can KO {who}")
+    elif ko:
+        out.append(f"the foe's {', '.join(ko)} can KO {who} (a hit or a crit at the preview's upper bound"
+                   + (f", with {' and '.join(own)}" if own else "") + ")")
+    if unknown:
+        out.append(f"the preview cannot tell the damage of the foe's {', '.join(unknown)}")
+    return "; ".join(out) or f"the preview cannot tell what {mon.nickname} can lose this turn"
+
+
 class GrindMixin(StatusMixin):
     """Expects Executor's _state(), find_encounter, battle_turn, battle_preview, _item_table, _bag_qty, profile, exp_share."""
 
@@ -221,8 +271,14 @@ class GrindMixin(StatusMixin):
         except Exception:  # noqa: BLE001 - category unread: the preview's row still guards each turn
             status_move = False
         if not mid or status_move:
-            known = ", ".join(f"{i}: {self._move_name(m)}" for i, m in enumerate(lead0.moves) if m)
-            return goal_result("failed", goal, "bad_move", 0, s, f"move is one of {lead0.nickname}'s damaging moves, by slot or name ({known})")
+            def damaging(m):
+                try:
+                    return self._move_category(m) != 2
+                except Exception:  # noqa: BLE001 - category unread: listed, the preview still guards each turn
+                    return True
+            known = ", ".join(f"{i}: {self._move_name(m)}" for i, m in enumerate(lead0.moves) if m and damaging(m))
+            return goal_result("failed", goal, "bad_move", 0, s, f"move is one of {lead0.nickname}'s damaging moves, by slot (from 0) or name ({known})"
+                               if known else f"{lead0.nickname} knows no damaging move: grind needs one")
         if not isinstance(max_battles, int) or not 1 <= max_battles <= 100:
             return goal_result("failed", goal, "bad_max_battles", 0, s, "max_battles is 1..100")
         target = min(x for x in (target_level, cap, 100) if x is not None)
@@ -267,7 +323,11 @@ class GrindMixin(StatusMixin):
                 return finish("interrupted", "fainted_member", f"{dead[0].nickname} has fainted: bury it, then call grind again")
             lead = next((m for m in party if key(m) == k), lead0)
             if lead.level >= target:
-                return finish("done", "target_reached")
+                if not n["battles"] and cap is not None and lead.level >= cap:
+                    return finish("failed", "at_cap", f"{lead.nickname} is Lv. {lead.level}, at or over the level cap {cap}: grind never "
+                                  "goes past the cap, so no battle was played")
+                return finish("done", "target_reached", None if n["battles"] else
+                              f"{lead.nickname} is already Lv. {lead.level}, at or over the target {target}: no battle was played")
             if n["battles"] >= max_battles:
                 return finish("done", "max_battles", f"{n['battles']} battles done, target {target} not reached")
             for m in party:     # a status the player started with is the player's call: a new one, or a lead that cannot act, stops
@@ -288,7 +348,11 @@ class GrindMixin(StatusMixin):
             if not (r["status"] == "done" and r["reason"] == "battle") and not (   # the battle intro locked the screen mid-walk
                     r["reason"] in ("not_in_overworld", "script_lock") and hasattr(self, "_await_battle")
                     and self._await_battle(self._state()).mode == "battle"):
-                return finish(r["status"], r["reason"], r.get("hint"), find_encounter=r["reason"])
+                hint = r.get("hint")
+                if r["reason"] == "no_encounter_tiles":    # find_encounter's hint may name an unused area: grind never battles there
+                    hint = ("no tall grass or cave encounter tiles on this map: grind stays on this map and battles only on a "
+                            "used area's land tiles (recap's areas_used names the used areas)")
+                return finish(r["status"], r["reason"], hint, find_encounter=r["reason"])
             out = self._grind_battle(k, slot, name, cap, share_off, n)
             if out is not None:
                 return finish(*out[:3], **out[3])
@@ -323,11 +387,7 @@ class GrindMixin(StatusMixin):
             # the battle's own HP (gBattleMons, as the preview reads it): the party copy can lag mid-battle; the lower wins
             now = NS(nickname=lead.nickname, hp=min(lead.hp, int(live)) if live.isdigit() else lead.hp, max_hp=lead.max_hp)
             if one_shot(pv, now, name):
-                rows = pv.get("theirs") if isinstance(pv, dict) and isinstance(pv.get("theirs"), list) else []
-                moves = [str(x.get("move")) for x in rows if one_shot({**pv, "theirs": [x]}, now, name)]
-                return ("interrupted", "danger", (f"the foe's {', '.join(moves)} can KO {lead.nickname} at {now.hp}/{now.max_hp} HP (a hit or a crit at "
-                        f"the preview's upper bound, with {name}'s recoil, a confusion self-hit and the end-of-turn damage, or a damage it cannot tell)"
-                        if moves else f"the preview cannot tell what {lead.nickname} can lose this turn") + YOURS, back)
+                return ("interrupted", "danger", danger_hint(pv, now, name) + YOURS, back)
             vol = {s: ((((pv.get("conditions") if isinstance(pv, dict) else None) or {}).get(s) or {}).get("volatiles") or {})
                    for s in ("you", "foe")}
             if "perish" in vol["you"]:
