@@ -351,7 +351,7 @@ class GrindMixin(StatusMixin):
                     and self._await_battle(self._state()).mode == "battle"):
                 hint = r.get("hint")
                 if r["reason"] == "no_encounter_tiles":    # find_encounter's hint may name an unused area: grind never battles there
-                    hint = ("no tall grass or cave encounter tiles on this map: grind stays on this map and battles only on a "
+                    hint = ("no land encounter tiles on this map: grind stays on this map and battles only on a "
                             "used area's land tiles (an area counts for land when recap's areas_used names it with no method or with (land))")
                 return finish(r["status"], r["reason"], hint, find_encounter=r["reason"])
             out = self._grind_battle(k, slot, name, cap, share_off, n)
