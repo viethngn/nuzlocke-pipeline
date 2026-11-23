@@ -432,3 +432,13 @@ def test_an_area_behind_a_bike_way_is_named_as_such():
     apply_reach([a], g, [], SEGMENTS, {"1.0:0"}, {})
     assert compute_reach(g, [], SEGMENTS, {"1.0:0"}, {}).moves_without_item == []      # no HM is missing for it
     assert "a bike way (the walk tools ride no bike)" in a["segment_conflict"]["why"], a
+
+
+def test_a_way_behind_an_unread_condition_is_no_earlier_than_where_that_way_reaches_the_area():
+    """Review fixes: Sky Pillar's door is a var-gated warp; the floor took where the closed edge starts (5), earlier than
+    the area itself with the condition open (7 before): the floor is the later of the two."""
+    g = Graph(nodes=[node("1.0:0"), node("1.2:0"), node("2.0:0", "water")],
+              edges=[{**edge("1.0:0", "1.2:0"), "var_gated": True}, edge("1.2:0", "2.0:0", "gate", "surf")])
+    a = area("tower", ["2.0"], level_seg=2, methods=["water"])
+    apply_reach([a], g, [hm_event("1.0", "Surf", 101, "Hm03")], SEGMENTS, {"1.0:0"}, {"Surf": 5})
+    assert a["first_segment_reach"] == 5 and "with every unread condition open" in a["segment_conflict"]["why"]
