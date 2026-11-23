@@ -116,7 +116,16 @@ def test_summary_compact_shape():
                                 "enemy"}
 
 
-def test_battle_decodes_enemy_until_empty():
+def test_battle_reads_every_enemy_slot_and_keeps_its_index():
+    """A two-trainer double battle: the second trainer's Pokémon sit in slots 3 to 5, after an empty slot 2."""
+    empty = bytes(100)       # PARTY_MON_SIZE
+    enemy = (build_party_mon(species=263) + build_party_mon(species=264, personality=0x777) + empty
+             + build_party_mon(species=265, personality=0x888) + build_party_mon(species=266, personality=0x999))
+    st = read_state(Fake(cb2=BATTLE, enemy=enemy), make_profile())
+    assert [(m.species, m.slot) for m in st.enemy_party] == [(263, 0), (264, 1), (265, 3), (266, 4)]
+
+
+def test_battle_decodes_the_enemy_party():
     enemy = build_party_mon(species=263) + build_party_mon(species=264, personality=0x777)
     f = Fake(cb2=BATTLE, enemy=enemy)
     st = read_state(f, make_profile())

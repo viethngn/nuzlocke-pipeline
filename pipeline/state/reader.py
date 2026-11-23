@@ -124,14 +124,16 @@ def _mon_summary(m) -> dict:
     }
 
 
-def _decode_slots(raw: bytes, count: int, layout: str, *, stop_at_empty: bool) -> list:
+def _decode_slots(raw: bytes, count: int, layout: str) -> list:
+    """The filled slots, empty ones skipped; each Mon carries its true slot index as `slot` (a two-trainer double
+    battle's second trainer starts at enemy slot 3, after an empty one)."""
     out: list = []
     for i in range(count):
         mon = decode_party_mon(raw[i * PARTY_MON_SIZE : (i + 1) * PARTY_MON_SIZE], layout)
         if mon is None:
-            if stop_at_empty:
-                break
             continue
+        if not isinstance(mon, dict):
+            mon.slot = i        # not a dataclass field: get_state's asdict and Mon equality stay as they were
         out.append(mon)
     return out
 
@@ -274,10 +276,10 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     shown = box_idx >= 0 and any(b & 0xEE for b in res2[box_idx])   # some 4bpp pixel >= 2
     text = decode_text(res2[text_idx]) if shown else ""
 
-    mons = _decode_slots(party_raw, count, p.layout, stop_at_empty=False)
+    mons = _decode_slots(party_raw, count, p.layout)
     enemy_mons = None
     if mode == "battle" and enemy_raw is not None:
-        enemy_mons = _decode_slots(enemy_raw, 6, p.layout, stop_at_empty=True)
+        enemy_mons = _decode_slots(enemy_raw, 6, p.layout)
 
     flags = res2[flags_idx] if flags_idx >= 0 else b""
     badges = None
