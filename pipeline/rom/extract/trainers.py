@@ -22,7 +22,7 @@ T_CLASS, T_MUSIC_GENDER, T_PIC, T_NAME, T_NAME_LEN, T_FLAGS, T_PARTY_SIZE = \
 # Party mon (32 bytes): nickname ptr, EV ptr, IV word, moves[4], then u16 species/item/ability.
 M_STRIDE = 32
 M_NICK, M_EVS, M_IVS, M_MOVES, M_SPECIES, M_ITEM, M_ABILITY, M_LEVEL = 0, 4, 8, 12, 20, 22, 24, 26
-M_TAIL = range(27, 32)        # ball, friendship, nature/gender/shiny, dynamax, tera: all 0 in Seaglass
+M_TAIL = range(27, 32)        # ball, friendship, nature/gender/shiny, tera/gigantamax, dynamax level: all 0 in Seaglass
 M_NATURE, NATURE_BITS = 29, 0x1F   # byte 29: nature bits 0-4 (game order, 0 = Hardy), gender 5-6, shiny 7
 MAX_PARTY = 6
 MAX_EMPTY_RUN = 8             # placeholder trainers in a row the forward walk steps over
@@ -222,8 +222,12 @@ def _decode_mon(ctx, lk: _Lookup, a: int) -> dict | None:
     basis = None
     rule = ((ctx.profile.mechanics or {}).get("trainer_ability") or {}).get("kind")
     if not ability and rule == "crc32_slot" and (slots := lk.abilities(sp)):
-        # the engine's own pick (profile mechanics.trainer_ability): slot CRC32(the 32 bytes) % 3, an empty slot -> 0
-        ability = slots[zlib.crc32(b) % 3] or slots[0]
+        # the engine's own pick (profile mechanics.trainer_ability): slot CRC32(the 32 bytes) % 3, stepping down
+        # one slot while it is empty (expansion 1.9.3 battle_main.c, B_TRAINER_MON_RANDOM_ABILITY)
+        h = zlib.crc32(b) % 3
+        while h and not slots[h]:
+            h -= 1
+        ability = slots[h]
         basis = "rule" if ability else None
     computed = not moves
     if computed:
