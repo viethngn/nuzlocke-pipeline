@@ -1288,6 +1288,34 @@ def test_a_walk_started_method_from_an_unconfirmed_surf_bit_is_marked(env):
     assert "surf_bit_unconfirmed" not in s.of("encounter")[2][1]
 
 
+def test_an_unconfirmed_surf_method_is_keyed_unknown_when_surfing_counts_apart(env):
+    """Review of a8d0437: a surfed battle logged as land must not leave the water slot open (a second encounter)."""
+    eng, s = make_engine(env, encounters={"separate_fishing_surf": True}), Sink()
+    path = eng.extracted_dir.parent / "profile.json"
+    path.write_text(json.dumps({"layouts": {"PlayerAvatar": {"surf_bit_confirmed": False}}}))
+    eng._profile = json.loads(path.read_text())
+    eng.surf_reader = lambda: False
+    wild(eng, s)
+    enc = s.of("encounter")[0][1]
+    assert (enc["method"], enc["method_read"], enc["surf_bit_unconfirmed"]) == ("unknown", "land", True)
+    assert enc["area_key"].endswith(":unknown")
+    end(eng, s, "won")
+    eng.surf_reader = lambda: True
+    wild(eng, s)                                        # the same area again, read as water: the area is spent
+    assert s.of("encounter")[1][1]["uses_area"] is False
+
+
+def test_an_unconfirmed_surf_method_keeps_its_value_when_surfing_does_not_count_apart(env):
+    eng, s = make_engine(env), Sink()
+    path = eng.extracted_dir.parent / "profile.json"
+    path.write_text(json.dumps({"layouts": {"PlayerAvatar": {"surf_bit_confirmed": False}}}))
+    eng._profile = json.loads(path.read_text())
+    eng.surf_reader = lambda: False
+    wild(eng, s)
+    enc = s.of("encounter")[0][1]
+    assert enc["method"] == "land" and "method_read" not in enc
+
+
 def test_tool_stated_methods_ignore_the_surf_bit(env):
     eng, s = make_engine(env), Sink()
     eng.surf_reader = lambda: True

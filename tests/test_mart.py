@@ -523,6 +523,22 @@ def test_a_trainer_stop_on_the_way_to_the_mart_names_what_the_player_can_call():
     assert 'travel_to("9.9", fight_trainers=True)' in r["hint"]          # the mart that sells it, not any mart
 
 
+def test_a_door_stop_on_the_way_to_the_mart_names_the_travel_that_can_try_it():
+    """Review of a5d0b6b: buy takes no try_doors and calling it again stops again: the hint names travel_to."""
+    from pipeline.exec.travel import TRY_DOORS
+    g = MartGame(money=1000)
+    ex = real_reach_exec(g, "clerk", "")
+    ex._nav = lambda: NS(places=[{"map": "9.9", "kind": "mart"}])
+    ex.travel_to = lambda target, **kw: {"status": "interrupted", "reason": "door_condition_unknown", "steps": 0,
+                                         "doors": [{"map": "0.1", "at": [3, 3], "needs": ["flag 0x50 set"]}],
+                                         "hint": "nothing was pressed: the way goes through the door at (3, 3) of map 0.1, "
+                                                 "which opens only flag 0x50 set" + TRY_DOORS}
+    r = ex.buy("Potion", 1)
+    assert r["reason"] == "door_condition_unknown" and r["doors"][0]["at"] == [3, 3]
+    assert "Call again" not in r["hint"] and 'travel_to("9.9", try_doors=True), then call the tool again' in r["hint"]
+    assert r["resume"] == "walk there with travel_to first (see hint), then call the tool again"
+
+
 def test_a_detour_stop_on_the_way_to_the_mart_names_the_travel_that_walks_around():
     g = MartGame(money=1000)
     ex = real_reach_exec(g, "clerk", "")

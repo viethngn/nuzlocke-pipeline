@@ -42,11 +42,19 @@ CENTER_WORDS = r"(?P<center>(?:pokemon|poke) ?cent(?:er|re))"
 MART_WORDS = r"(?P<mart>(?:poke ?)?mart)"
 PLACE_RE = re.compile(rf"(?:(?P<town>.+?) )?(?:{CENTER_WORDS}|{MART_WORDS})")
 BARE_PLACE_RE = re.compile(rf"{CENTER_WORDS}|{MART_WORDS}")
+TRY_DOORS = ". Call again with try_doors=True to walk there and try the door"
 STALE_HINT = "the world data was extracted before the current walk rules: re-extract it (nuz extract)"
 SIDE_OFF = {"north": (0, -1), "south": (0, 1), "west": (-1, 0), "east": (1, 0)}
 
 
 _norm = norm_words      # field.py and mart.py import it by this name
+
+
+def door_stop_hint(hint: str, who: str, target) -> str:
+    """A door_condition_unknown stop passed on by a tool that takes no try_doors (`who`: "buy and sell take"):
+    travel_to is the one that can."""
+    return (f"{(hint or '').partition(TRY_DOORS)[0]}. {who} no try_doors: walk there first with "
+            f"travel_to({json.dumps(target)}, try_doors=True), then call the tool again")
 
 
 # -- live gates ---------------------------------------------------------------------------------
@@ -747,7 +755,7 @@ class TravelMixin:
                                hint="nothing was pressed: the way goes through " + "; ".join(
                                    f"the door at {tuple(d['at'])} of map {d['map']}, which opens only "
                                    + " and ".join(d["needs"]) for d in doors)
-                               + ". Call again with try_doors=True to walk there and try the door")
+                               + TRY_DOORS)
                 edge = plan["edges"][0]
                 for e in plan["edges"][1:]:        # one tile per current node: ride the whole run in one walk
                     if edge["gate"] != "current" or e["gate"] != "current" or e["map"] != edge["map"]:

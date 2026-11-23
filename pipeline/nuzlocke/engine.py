@@ -1220,6 +1220,10 @@ class RulesEngine:
         map_ = [after.map_group, after.map_num] if after is not None else None
         area = self.area_of(map_)
         method = method or self._method(tool, args)
+        method_read = None
+        if method in ("land", "water") and self._battle_surf_unconfirmed and self.rules.separate_fishing_surf:
+            # land vs water from an unconfirmed surf bit may be wrong: an unknown method blocks every slot of the area
+            method_read, method = method, "unknown"
         fam = self.families.get(e.species, e.species)
         key = self.area_key(map_, method)
         used = self._slot_used(map_, method)
@@ -1232,8 +1236,10 @@ class RulesEngine:
                 "battle_start": led.open_start}
         if e.shiny is None:
             data["unknown"] = ["shiny"]
-        if method in ("land", "water") and self._battle_surf_unconfirmed:
+        if (method_read or method) in ("land", "water") and self._battle_surf_unconfirmed:
             data["surf_bit_unconfirmed"] = True     # land or water was read from a surf bit not yet confirmed here
+        if method_read:
+            data["method_read"] = method_read
         if balls is None:      # fail closed: an unread bag never spares the area
             data.update(why=why + "; whether Poké Balls were received could not be read, so it is judged as if they were",
                         unknown=[*data.get("unknown", []), "balls"])

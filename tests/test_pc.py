@@ -377,6 +377,22 @@ def test_a_trainer_stop_on_the_way_to_the_pc_names_the_travel_to_call_first(stop
     assert r["resume"] == "walk there with travel_to first (see hint), then call the tool again"
 
 
+def test_a_door_stop_on_the_way_to_the_pc_names_the_travel_that_can_try_it():
+    """Review of a5d0b6b: the PC tools take no try_doors: the hint names travel_to."""
+    from pipeline.exec.travel import TRY_DOORS
+    g = PcGame(party3())
+    ex = real_reach_exec(g, "pcmenu")
+    ex._nav = lambda: NS(places=[{"map": "9.9", "kind": "pc", "tile": (1, 1)}])
+    ex.travel_to = lambda target, **kw: {"status": "interrupted", "reason": "door_condition_unknown", "steps": 0,
+                                         "doors": [{"map": "0.1", "at": [3, 3], "needs": ["flag 0x50 set"]}],
+                                         "hint": "nothing was pressed: the way goes through the door at (3, 3) of map 0.1, "
+                                                 "which opens only flag 0x50 set" + TRY_DOORS}
+    r = ex.pc_deposit(2, 1)
+    assert r["reason"] == "door_condition_unknown" and r["doors"]
+    assert "Call again" not in r["hint"] and 'travel_to("pokemon_center", try_doors=True)' in r["hint"]
+    assert r["resume"] == "walk there with travel_to first (see hint), then call the tool again"
+
+
 def _away_from_the_center(g, ex, travel):
     """The player starts on map 9.9; the PC is on 8.4. ``travel(kw)`` answers the travel_to("pokemon_center") call."""
     from dataclasses import replace

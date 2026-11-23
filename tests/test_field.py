@@ -487,6 +487,20 @@ def test_heal_two_trainer_stop_resumes():
     assert r["two_trainers"] is True and r["double"] is True and "again with fight_trainers=True" in r["resume"]
 
 
+def test_heal_door_stop_names_the_travel_that_can_try_it():
+    """Review of a5d0b6b: heal_at_center takes no try_doors: the hint names travel_to."""
+    from pipeline.exec.travel import TRY_DOORS
+    sim = two_center_sim([{"map": "0.5", "steps": 12, "trainers_on_path": []}])
+    sim.travel_to = lambda t, **kw: {"status": "interrupted", "reason": "door_condition_unknown", "steps": 0,
+                                         "doors": [{"map": "0.1", "at": [3, 3], "needs": ["flag 0x50 set"]}],
+                                         "hint": "nothing was pressed: the way goes through the door at (3, 3) of map 0.1, "
+                                                 "which opens only flag 0x50 set" + TRY_DOORS}
+    r = sim.heal_at_center()
+    assert r["reason"] == "door_condition_unknown" and r["doors"]
+    assert "Call again" not in r["hint"] and "travel_to([0, 5], try_doors=True), then call the tool again" in r["hint"]
+    assert r["resume"] == "walk there with travel_to first (see hint), then call heal_at_center again"
+
+
 HOENN = [{"kind": "pokemon_center", "map": "0.5", "town": "Lavaridge Town", "object": {"x": 3, "y": 2, "local_id": 1}},
          {"kind": "pokemon_center", "map": "0.6", "town": "Fallarbor Town", "object": {"x": 3, "y": 2, "local_id": 1}}]
 HOENN_ROUTES = [{"map": "0.5", "steps": 20, "trainers_on_path": [RICK]},
@@ -776,6 +790,29 @@ def test_confirm_surf_bit_saves_the_profile_once(tmp_path, monkeypatch):
     assert not (tmp_path / "rom-x" / "profile.json").exists()
 
 
+def test_confirm_surf_bit_keeps_what_an_extraction_wrote_to_the_file_since(tmp_path, monkeypatch):
+    """Review of a8d0437: only the confirmation keys are written over the profile on disk."""
+    import json
+
+    from pipeline.rom import profile as profile_io
+    monkeypatch.setattr("pipeline.rom.profile.rom_dir", lambda rom_id: tmp_path / rom_id)
+    sim = _surf_sim(False, True)
+    newer = profile_io.from_dict({**profile_io.to_dict(sim.profile), "layouts": {
+        "PlayerAvatar": {"flags_off": 0, "surf_bit": 8, "surf_bit_confirmed": False}, "Other": {"size": 9}}})
+    profile_io.save_profile(newer)
+    assert sim._confirm_surf_bit(sim._state()) == {"surf_bit_confirmed": True}
+    saved = json.loads((tmp_path / "rom-x" / "profile.json").read_text())["layouts"]
+    assert saved["Other"] == {"size": 9} and saved["PlayerAvatar"]["surf_bit_confirmed"] is True
+    assert saved["PlayerAvatar.evidence"]["surf_bit"].startswith("read set right after")
+
+
+def test_an_unconfirmed_surf_bit_read_set_on_land_is_said():
+    sim = _surf_sim(False, True, water=False)
+    assert "reads set on land" in sim._surf_contradiction(sim._state())["surf_bit_unconfirmed"]
+    sim = _surf_sim(False, False, water=False)
+    assert sim._surf_contradiction(sim._state()) == {}
+
+
 def test_confirm_surf_bit_read_clear_or_not_on_water_changes_nothing(monkeypatch):
     monkeypatch.setattr("pipeline.rom.profile.save_profile", lambda p: pytest.fail("saved"))
     sim = _surf_sim(False, False)
@@ -802,8 +839,29 @@ def test_a_confirmed_surf_bit_that_disagrees_with_the_tile_is_said_not_undone():
     assert "reads clear" in sim._confirm_surf_bit(sim._state())["surf_bit_contradiction"]
     assert sim.profile.layouts["PlayerAvatar"]["surf_bit_confirmed"] is True
     assert _surf_sim(True, True)._surf_contradiction(_surf_sim(True, True)._state()) == {}
-    unconfirmed = _surf_sim(False, True, water=False)
-    assert unconfirmed._surf_contradiction(unconfirmed._state()) == {}
+    unconfirmed = _surf_sim(False, True, water=False)      # never a contradiction: said as unconfirmed (review)
+    assert "surf_bit_contradiction" not in unconfirmed._surf_contradiction(unconfirmed._state())
+
+
+def test_the_no_table_refusal_trusts_the_encounter_data_over_older_area_data(tmp_path, monkeypatch):
+    """Review of 38be368: areas older than the encounters (a partial re-extract) must not refuse a map that has a table."""
+    import json
+    cave = {(x, y): B.MB_CAVE for x in range(W) for y in range(H)}
+    monkeypatch.setattr("pipeline.rom.profile.rom_dir", lambda rom_id: tmp_path / rom_id)
+    (tmp_path / "rom-x" / "extracted").mkdir(parents=True)
+    (tmp_path / "rom-x" / "extracted" / "encounters.json").write_text(json.dumps(
+        {"0.7": {"methods": {"land": {"rate": 10}}}, "0.0": {"methods": {"water": {"rate": 4}}}}))
+    sim = Sim(make_world(cave))
+    sim.profile = NS(rom_id="rom-x", layouts={})
+    sim._nav = lambda: NS(places=PLACES, areas={"town": TOWN}, map_names={})
+    sim.s.map_num = 7                                     # no area lists 0.7, the encounters do: it paces
+    sim.battle_after = 1
+    assert sim.find_encounter("land")["reason"] == "battle"
+    sim = Sim(make_world(cave))
+    sim.profile = NS(rom_id="rom-x", layouts={})
+    sim._nav = lambda: NS(places=PLACES, areas={"town": TOWN}, map_names={})
+    r = sim.find_encounter("land")                        # the areas give 0.0 land, the encounters do not
+    assert r["reason"] == "no_encounter_tiles" and sim.walks == []
 
 
 def test_a_map_whose_area_data_has_no_table_for_the_method_is_refused_before_pacing():

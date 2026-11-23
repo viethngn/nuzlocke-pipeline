@@ -440,6 +440,23 @@ def test_a_surfer_under_a_bridge_meets_water_encounters_and_a_walker_on_it_does_
         assert (r["reason"] == "encounter_at_risk" and sim.presses == []) is stops, surfing
 
 
+@pytest.mark.parametrize("surf,confirmed,stops", [(None, True, True), (False, False, True), (True, True, True),
+                                                   (False, True, False)])
+def test_walk_to_checks_water_when_the_surf_state_is_unread_or_unconfirmed(surf, confirmed, stops):
+    """Review of a8d0437/38be368: walk_to judges water as step does (an unknown surf state is never safe)."""
+    from types import SimpleNamespace as NS
+    beh = {(x, 0): B.MB_OCEAN_WATER for x in range(W)}
+    beh[(1, 0)] = B.MB_BRIDGE_OVER_OCEAN
+    cells = {(x, y): (1, 0) for x in range(W) for y in range(1, H)}
+    sim = Sim(make_world(behaviours=beh, cells=cells), walls=set(cells))
+    ex = make(sim)
+    ex.profile = NS(layouts={"PlayerAvatar": {"surf_bit_confirmed": confirmed}}, symbols={})
+    ex._is_surfing = lambda s: surf
+    ex.encounter_check = lambda st, confirm, method="land": "encounter_at_risk: no balls" if method == "water" else None
+    r = ex.walk_to(1, 0)
+    assert (r["reason"] == "encounter_at_risk" and sim.presses == []) is stops
+
+
 def test_find_encounter_pacing_in_a_cave_only_gets_the_note():
     calls = []
     sim = _cave()

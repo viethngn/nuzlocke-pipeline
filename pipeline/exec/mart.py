@@ -27,7 +27,7 @@ from pipeline.exec.field import held_hint
 from pipeline.exec.menus import MenuDriver, MenuError, not_ours_hint
 from pipeline.exec.pc import with_trip
 from pipeline.exec.result import goal_result
-from pipeline.exec.travel import PLACE_RE, STALE_HINT, _norm
+from pipeline.exec.travel import PLACE_RE, STALE_HINT, _norm, door_stop_hint
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.discover.mart import money, parse_buy_prompt, parse_sell_prompt
 
@@ -286,12 +286,14 @@ class MartMixin:
                     hint = (f"{t.get('hint')}. buy and sell take no fight_trainers or detour_limit: walk there first "
                             f'with travel_to("{target}", fight_trainers=True) (or travel_to("{target}", detour_limit=None) '
                             "to walk around), then call the tool again")
+                elif t["reason"] == "door_condition_unknown":
+                    hint, kw["doors"] = door_stop_hint(hint, "buy and sell take", target), t.get("doors")
                 elif stuck:
                     hint = (f"{hint or t['reason']}. Calling the tool again meets the same stop until the way is clear; "
                             "or walk to another Mart with travel_to first, then call the tool again")
                 return res(t["status"], t["reason"], now, hint, legs=t.get("legs"), steps=steps, **kw,
                            resume="walk there with travel_to first (see hint), then call the tool again"
-                           if t["reason"] == "trainer_ahead" else "call the tool again with confirm=True to go ahead"
+                           if t["reason"] in ("trainer_ahead", "door_condition_unknown") else "call the tool again with confirm=True to go ahead"
                            if t["reason"] == "encounter_at_risk" else "the same call meets the same stop until the "
                            "way is clear (see hint)" if stuck else "call the tool again to continue")
             s = self._state()
