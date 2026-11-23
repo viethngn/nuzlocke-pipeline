@@ -617,13 +617,29 @@ def test_remove_item_empties_the_slot_or_lowers_the_stack():
     c, p = Client(), profile()
     dev.give_item(c, p, GOGGLES, "Go-Goggles", 1)
     r = dev.remove_item(c, p, GOGGLES, "go-goggles")
-    assert r == {"item": "Go-Goggles", "item_id": 300, "pocket": "Key Items", "slot": 0, "removed": 1, "qty": 0}
+    assert r == {"item": "Go-Goggles", "item_id": 300, "pocket": "Key Items", "slots": [0], "removed": 1, "qty": 0}
     assert c.read(SB1 + 0x90, 4) == struct.pack("<HH", 0, KEY & 0xFFFF)       # as Client() lays out an empty slot
     dev.give_item(c, p, GOGGLES, "Potion", 5)
     r = dev.remove_item(c, p, GOGGLES, "Potion", 2)
     assert r["removed"] == 2 and r["qty"] == 3
     assert c.read(SB1 + 0x10, 4) == struct.pack("<HH", 13, 3 ^ (KEY & 0xFFFF))
     assert dev.give_item(c, p, GOGGLES, "Go-Goggles", 1)["slot"] == 0          # give-item reads the emptied slot back as free
+
+
+def test_remove_item_counts_every_slot_of_the_item():
+    """The game can hold one item in two slots (a full stack and a second one): the total decides, the last goes first."""
+    k = KEY & 0xFFFF
+    for qty, slots, left, mem in ((1, [1], 1008, (999, 9)), (None, [1, 0], 0, (0, 0)), (1005, [1, 0], 4, (4, 0))):
+        c, p = Client(), profile()
+        c.put(SB1 + 0x10, struct.pack("<HHHH", 13, 999 ^ k, 13, 10 ^ k))
+        r = dev.remove_item(c, p, GOGGLES, "Potion", qty)
+        assert (r["slots"], r["qty"], r["removed"]) == (slots, left, (qty or 1009)), qty
+        assert [struct.unpack("<HH", c.read(SB1 + 0x10 + 4 * i, 4))[1] ^ k for i in (0, 1)] == list(mem), qty
+    c.put(SB1 + 0x10, struct.pack("<HHHH", 13, 999 ^ k, 13, 10 ^ k))
+    c.writes = []
+    with pytest.raises(dev.DevError, match="holds 1009 Potion, not 1010"):
+        dev.remove_item(c, p, GOGGLES, "Potion", 1010)
+    assert c.writes == []
 
 
 def test_remove_item_refuses_with_nothing_written():
