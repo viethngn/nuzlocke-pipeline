@@ -20,7 +20,7 @@ ITEMS = ("Poké Ball", "Potion", "Super Potion")
 MOVES = {"Sand Tomb": SimpleNamespace(target=0, secondary=[{"effect": 14, "chance": 100, "self": False}]),
          "Bulk Up": SimpleNamespace(target=16, secondary=[]), "HEALING WISH": SimpleNamespace(target=16, secondary=[]),
          "TACKLE": SimpleNamespace(target=0, secondary=[]), "Rain Dance": SimpleNamespace(target=272, secondary=[]),
-         "Spikes": SimpleNamespace(target=64, secondary=[])}
+         "Spikes": SimpleNamespace(target=64, secondary=[]), "Bide": SimpleNamespace(target=16, secondary=[])}
 
 
 def run(pages, settled=None, effect=None):
@@ -365,3 +365,51 @@ def test_field_and_hazard_moves_have_no_target():
     _, hits = run([("Wild WURMPLE used Rain Dance!", snap()), ("It started to rain!", snap()),
                    ("Wild WURMPLE used Spikes!", snap()), ("HOTWINGS used TACKLE!", snap())], settled=snap(foe_hp=15))
     assert [(h["move"], h["target"]) for h in hits] == [("TACKLE", "WURMPLE")]
+
+
+def test_a_heal_blocked_seeder_gets_no_heal_invented():
+    """Review probe: the seeder under Heal Block heals 0, but the log wrote -6 and took it out of Swift (16, real 10)."""
+    def s(you, foe):
+        return _pooch(you, foe)
+    _, hits = run([("Wild Sandshrew used Heal Block!", s(110, 54)), ("Poochyena was prevented from healing!", s(110, 54)),
+                   ("Wild Sandshrew used Swift!", s(110, 54)),
+                   ("Wild Sandshrew's health is sapped by LEECH SEED!", s(100, 48))], settled=s(100, 48))
+    swift, sap, heal = hits[1:]
+    assert (sap["damage"], sap["unknown"]) == (6, [])
+    assert (heal["damage"], heal["hp_before"], heal["unknown"]) == (None, None, ["damage"])
+    assert swift["damage"] is None and "hp" in swift["unknown"]
+    # the heal block wore off: the next sap heals again
+    _, hits = run([("Poochyena was prevented from healing!", s(100, 48)), ("Poochyena's Heal Block wore off!", s(100, 48)),
+                   ("Wild Sandshrew's health is sapped by LEECH SEED!", s(106, 42))], settled=s(106, 42))
+    assert (hits[-1]["source"], hits[-1]["damage"], hits[-1]["unknown"]) == ("leech_seed", -6, [])
+
+
+def test_a_late_first_sap_page_says_unknown():
+    """The first sap's page already holds the second sap and its heal (the seeder's HP is the same on both pages): the
+    hit before it read 4 for a real 10. Now both saps' seats say unknown, never a folded number."""
+    def s(you, foe):
+        return _pooch(you, foe, you_max=128, foe_max=54)
+    _, hits = run([("Wild Sandshrew used Swift!", s(100, 30)),
+                   ("Poochyena's health is sapped by LEECH SEED!", s(80, 40)),
+                   ("Wild Sandshrew's health is sapped by LEECH SEED!", s(80, 40))], settled=s(80, 40))
+    swift, sap1, heal1 = hits[:3]
+    assert swift["damage"] is None and "hp" in swift["unknown"]
+    assert (sap1["damage"], sap1["hp_before"], sap1["hp_after"]) == (None, None, None) and "hp" in sap1["unknown"]
+    assert (heal1["damage"], heal1["hp_before"], heal1["hp_after"]) == (None, None, None)
+
+
+def test_a_sap_that_faints_its_target_has_no_hp_before():
+    """The drain can be smaller than 1/8 when it KOs: the nominal 6 is flagged and HP-before is not guessed."""
+    ev, hits = run([("Wild Sandshrew's health is sapped by LEECH SEED!", _pooch(80, 0)),
+                    ("Wild Sandshrew fainted!", _pooch(80, 0))])
+    sap = hits[0]
+    assert (sap["damage"], sap["hp_before"], sap["hp_after"], sap["unknown"]) == (6, None, 0, ["damage"])
+    assert ev[0]["hit"] is sap and hits[1]["unknown"] == ["heal_cap"]
+
+
+def test_bide_is_not_a_no_target_move():
+    """Bide targets its user in the move table but hits the foe when it unleashes: its damage and its KO are its own."""
+    ev, hits = run([("HOTWINGS used Bide!", snap(foe_hp=12)), ("HOTWINGS unleashed its energy!", snap(foe_hp=12)),
+                    ("Wild WURMPLE fainted!", snap(foe_hp=0))], effect=lambda m: "EFFECT_BIDE" if m == "Bide" else None)
+    assert (hits[0]["move"], hits[0]["target"], hits[0]["damage"]) == ("Bide", "WURMPLE", 12)
+    assert ev[0]["type"] == "ko" and ev[0]["hit"]["move"] == "Bide"
