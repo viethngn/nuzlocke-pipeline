@@ -37,9 +37,10 @@ _FACINGS = {7: ("up",), 8: ("down",), 9: ("left",), 10: ("right",),
             0x14: ("down", "up", "right"), 0x15: ("up", "left", "right"), 0x16: ("down", "left", "right"),
             **{0x40 + 4 * k + i: (d,) for k in range(3) for i, d in enumerate(("down", "up", "left", "right"))}}
 # Movement types that never leave their tile (expansion 1.9.3 include/constants/event_object_movement.h:
-# MOVEMENT_TYPE_NONE 0, MOVEMENT_TYPE_LOOK_AROUND 1, and the _FACINGS types). Any other type wanders or is
-# unknown: it may move, so it stays a cost (NPC_COST), never a wall.
-STILL_TYPES = frozenset({0, 1, *_FACINGS})
+# MOVEMENT_TYPE_NONE 0, MOVEMENT_TYPE_LOOK_AROUND 1, the _FACINGS types, MOVEMENT_TYPE_INVISIBLE 0x4C (an unseen
+# object such as a hidden Kecleon: it blocks its tile) and WALK_SLOWLY_IN_PLACE_* 0x4D-0x50). Any other type wanders
+# or is unknown: it may move, so it stays a cost (NPC_COST), never a wall.
+STILL_TYPES = frozenset({0, 1, *_FACINGS, 0x4C, 0x4D, 0x4E, 0x4F, 0x50})
 
 
 def still_objects(world: World, objects: list[Obj]) -> dict[tuple[int, int], int]:

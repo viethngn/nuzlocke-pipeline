@@ -1204,3 +1204,17 @@ def test_routes_reach_a_prompt_door_on_a_solid_tile_by_its_front():
     sim.world.grid[(0 + MAP_OFFSET) * sim.world.grid_width + 1 + MAP_OFFSET] = 1 << 10     # the door's tile is solid
     sim._watchers = lambda s, w, objects=None: []
     assert [r["map"] for r in sim._routes(["8.2"], sim.s)] == ["8.2"]
+
+
+def test_an_invisible_object_on_the_only_way_is_no_path_from_the_live_grid_with_no_bump():
+    """Live fault (Fortree): the live-grid leg walked into an invisible object (MOVEMENT_TYPE_INVISIBLE) on every call;
+    it never leaves its tile, so it is a wall and the trip ends no_path, nothing walked."""
+    from pipeline.state.reader import Obj
+    from pipeline.world.mapdata import ObjectEvent
+
+    sim = _gym_sim((2, 0), SPLIT, walls=[(x, 2) for x in range(5) if x != 2])
+    sim.world.map.objects = [ObjectEvent(local_id=6, graphics_id=1, x=2, y=2, elevation=0, script=0, flag_id=969,
+                                         movement_type=0x4C)]
+    sim.s.objects = [Obj(6, 2, 2, 0, 1, False)]
+    r = sim.travel_to([0, 0])
+    assert (r["status"], r["reason"]) == ("failed", "no_path") and sim.walks == []
