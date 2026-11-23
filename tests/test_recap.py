@@ -270,3 +270,20 @@ def test_a_grind_death_is_told_in_its_faints_battle(tmp_path, ex):
                       ("death", {"species": 1, "nickname": "Spray", "level": 2, "cause": {"battle": "wild", "opponent": 2},
                                  "cause_event": "e000003"}, {"source": "rules", "map_name": "Route 102"})])
     assert recap(run, ex, led)["dead"] == ["Spray (Wingull Lv 2): Foe Geodude's Rock Throw, Hiker Ed at Route 102"]
+
+
+def test_the_dead_are_read_slot_by_slot_and_a_shared_name_is_ambiguous(tmp_path, ex):
+    run = tmp_path / "run"
+    gift = lambda p, n: ("gift", {"species": 1, "personality": p, "nickname": n, "level": 9}, {"source": "rules"})  # noqa: E731
+    led = write(run, [gift(1, "Kelp"), gift(2, "Kelp"), gift(3, "Gale"), death("Kelp", HERA), death("Gale", HERA)])
+    mon = lambda n: {"species": 1, "species_name": "Wingull", "nickname": n, "level": 9, "hp": 9, "max_hp": 30}  # noqa: E731
+    # a bad-checksum slot beside good ones: the good slots by key, the bad one by name
+    _state(run, [mon("Kelp"), mon("Gale"), mon("Kelp")],
+           team=[{"nickname": "Kelp", "dead": False}, {"bad_checksum": True}, {"nickname": "Kelp", "dead": True}])
+    p = recap(run, ex, led)["party"]
+    assert "dead" not in p[0] and "matched_by" not in p[0]
+    assert p[1]["dead"] is True and p[1]["matched_by"] == "name"
+    assert p[2]["dead"] is True and "matched_by" not in p[2]
+    # no team: two Pokémon named Kelp, one dead: neither is called dead
+    _state(run, [mon("Kelp"), mon("Kelp")], team=[])
+    assert [x["dead"] for x in recap(run, ex, led)["party"]] == ["ambiguous", "ambiguous"]

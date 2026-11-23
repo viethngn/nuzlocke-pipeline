@@ -144,7 +144,7 @@ def fold_cast(members: dict, events: list[dict], sprites: dict | None, move_name
                                                            *([] if cd.get("level") is not None else ["level"])]}
             if d.get("note") == "catch_named_in_box":
                 link["in_party"] = False
-            joined(c or {"id": d.get("catch") or ev["id"]}, link, "catch")
+            joined(c or {"id": d.get("catch") or ev["id"], "type": "catch"}, link, "catch")   # its catch: an earlier call
             continue
         if t == "rule_note" and d.get("note") == "temporary_party":     # lent Pokémon are never ours; ours are away
             for x in d.get("removed") or []:
@@ -203,6 +203,11 @@ def fold_cast(members: dict, events: list[dict], sprites: dict | None, move_name
             if t == "nickname" and key(d) is not None and d.get("name"):
                 names[key(d)] = d["name"]
             continue
+        # a member still unnamed takes the name any of its events carries (death, PC moves; a level-up's text name)
+        said = d.get("nickname") if t != "hatch" else None
+        said = said or (d.get("mon") if t in ("level_up", "move_learned") else None)
+        if not m["nickname"] and isinstance(said, str) and said.strip():
+            m["nickname"] = said
         if t == "nickname":
             m["nickname"] = d.get("name")
         elif t == "level_up":
@@ -229,6 +234,7 @@ def fold_cast(members: dict, events: list[dict], sprites: dict | None, move_name
                 m["sprites"] = _sprites(sprites, to)
             moment(m, ev, "evolution", f"Evolved from {frm} into {to_name}")
         elif t == "hatch":
+            m["nickname"] = d.get("nickname") or None     # the Egg's placeholder name was never its own
             moment(m, ev, "hatch", "Hatched from its Egg")
         elif t == "faint":
             moment(m, ev, "faint", "Fainted")

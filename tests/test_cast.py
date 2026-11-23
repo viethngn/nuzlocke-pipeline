@@ -344,3 +344,34 @@ def test_an_unread_catch_is_linked_to_the_pokemon_named_later():
             ev(2, "rule_note", {"note": "catch_seen_in_party", "catch": "e000001", "personality": 77, "species": 63,
                                 "name": "Blink", "unknown": ["identity"]})]
     assert build_cast(seen, None)["members"]["0000004d"]["status"] == "party"
+
+
+def test_a_link_note_in_a_later_call_than_its_catch_never_raises():
+    from pipeline.run.cast import fold_cast
+    mem = fold_cast({}, [ev(1, "catch", {"species": 63, "personality": None, "level": 8, "in_party": False})], None)
+    fold_cast(mem, [ev(2, "nickname", {"personality": 77, "species": 63, "name": "Blink", "where": "box"}),
+                    ev(3, "rule_note", {"note": "catch_named_in_box", "catch": "e000001", "personality": 77,
+                                        "species": 63, "name": "Blink", "unknown": ["identity"]})], None)
+    m = mem["0000004d"]
+    assert m["nickname"] == "Blink" and m["met"]["event"] == "e000001" and m["status"] == "benched"
+    assert m["level"] is None and "level" in m["unknown"] and m["moments"][0]["line"] == "Caught Blink"
+
+
+def test_an_unnamed_member_takes_the_name_its_later_events_carry():
+    for later in (ev(2, "death", {"personality": 1, "species": 1, "nickname": "Spray", "cause": {}}),
+                  ev(2, "pc_deposit", {"personality": 1, "species": 1, "nickname": "Spray"}),
+                  ev(2, "pc_withdraw", {"personality": 1, "species": 1, "nickname": "Spray"}),
+                  ev(2, "level_up", {"personality": 1, "mon": "Spray", "level": 6})):
+        log = [ev(1, "catch", {"species": 1, "personality": 1, "nickname": None, "level": 5}), later]
+        assert build_cast(log, None)["members"]["00000001"]["nickname"] == "Spray", later["type"]
+    log = [ev(1, "catch", {"species": 1, "personality": 1, "nickname": "Gale", "level": 5}),
+           ev(2, "level_up", {"personality": 1, "mon": "Other", "level": 6})]
+    assert build_cast(log, None)["members"]["00000001"]["nickname"] == "Gale"     # a known name is never replaced
+
+
+def test_a_hatched_egg_drops_its_placeholder_name():
+    log = [ev(1, "gift", {"species": 1, "personality": 1, "nickname": "EGG", "level": 1, "egg": True}),
+           ev(2, "hatch", {"personality": 1, "species": 1, "level": 1, "nickname": None})]
+    assert build_cast(log, None)["members"]["00000001"]["nickname"] is None
+    log[1]["data"]["nickname"] = "Pichu"
+    assert build_cast(log, None)["members"]["00000001"]["nickname"] == "Pichu"
