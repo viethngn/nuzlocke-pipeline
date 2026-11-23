@@ -296,6 +296,70 @@ def test_a_won_battle_that_ends_on_a_learn_prompt_counts():   # item 251
     assert not any(set(a) & {"answer", "forget"} for a in g.actions())
 
 
+class Logged(Sim):
+    """Sim whose calls hand back log events as the real tools do: a turn's hits, a KO and the battle's end; in battle
+    ``faint_in`` the foe's first hit faints the lead (interrupted/choose_switch with the faint)."""
+    faint_in, no = None, 0
+
+    def find_encounter(self, method, max_steps=200, purpose=None, **kw):
+        self.no += 1
+        return super().find_encounter(method, max_steps, purpose, **kw) | {"new_events": [{"type": "walked", "battle": self.no}]}
+
+    def battle_turn(self, action):
+        if "move" in action and self.no == self.faint_in:
+            self.calls.append(("battle_turn", dict(action)))
+            self.lead().hp = 0
+            hit = {"move": "Tackle", "side": "foe", "target": self.lead().nickname, "damage": 30, "hp_after": 0}
+            return {"status": "interrupted", "reason": "choose_switch", "steps": 1, "new_events": [
+                {"type": "hits", "hits": [hit]}, {"type": "faint", "personality": self.lead().personality, "hit": hit,
+                                                  "target": {"personality": self.lead().personality, "species_id": 280},
+                                                  "attacker": {"personality": 900}, "turn": 1}]}
+        r = super().battle_turn(action)
+        if "move" not in action:
+            return r
+        ev = [{"type": "hits", "battle": self.no, "hits": [{"turn": self.hits}]}]
+        return r | {"new_events": ev + ([{"type": "ko", "battle": self.no}, {"type": "battle_end", "outcome": "won", "battle": self.no}]
+                                        if r["reason"] == "battle_won" else [])}
+
+
+def test_every_battles_events_are_handed_back_in_order_the_stopping_one_too():   # audit r5 #7, item 301
+    g = Logged([mon(1, level=9, exp=729), mon(2)])
+    g.faint_in = 3
+    r = g.grind(move=2, target_level=15, cap=15)
+    assert (r["status"], r["reason"], r["battles"]) == ("interrupted", "choose_switch", 2)
+    assert [(e["type"], e.get("battle")) for e in r["new_events"]] == [
+        *[x for b in (1, 2) for x in (("walked", b), ("hits", b), ("hits", b), ("ko", b), ("battle_end", b))],
+        ("walked", 3), ("hits", None), ("faint", None)]
+    assert r["new_events"][-1]["hit"]["hp_after"] == 0
+    done = Logged([mon(1, level=9, exp=729)]).grind(move=2, target_level=15, cap=15, max_battles=1)
+    assert done["reason"] == "max_battles" and [e["type"] for e in done["new_events"]][-1] == "battle_end"
+
+
+def test_a_death_inside_a_grind_reaches_the_log_with_its_faint(tmp_path):   # Review Focus 3; tides-04 e009231
+    from tests.test_run_recorder import _with_engine, events
+    from tests.test_run_recorder import mon as rmon, st as rst
+    foe = [rmon(9, 261, level=3)]
+    rec, d = _with_engine(tmp_path, [rst(party=[rmon(1), rmon(2)])]
+                          + [rst("battle", party=[rmon(1, hp=0), rmon(2)], enemy=foe)] * 8)
+    g = Logged([mon(1, level=9, exp=729), mon(2)])
+    g.faint_in = 3
+    rec.around("grind", {"move": 2}, lambda: g.grind(move=2, target_level=15, cap=15))
+    ev = events(d)
+    ends = [e for e in ev if e["type"] == "battle_end"]
+    assert [e["data"]["outcome"] for e in ends] == ["won", "won"]
+    faint = next(e for e in ev if e["type"] == "faint")
+    assert faint["data"]["hit"]["move"] == "Tackle" and faint["data"]["personality"] == 1
+    death = next(e for e in ev if e["type"] == "death")
+    assert death["data"]["personality"] == 1 and death["data"]["cause_event"] == faint["id"]
+    # the third battle is still open: its battle_end comes from the call that ends it
+    rec.around("battle_turn", {"action": {"run": True}}, lambda: {"status": "done", "reason": "ran", "new_events": [
+        {"type": "battle_end", "outcome": "ran"}]})
+    ev = events(d)
+    assert [e["data"]["outcome"] for e in ev if e["type"] == "battle_end"] == ["won", "won", "ran"]
+    opens = [e["type"] for e in ev if e["type"] in ("battle_start", "battle_end")]
+    assert opens == ["battle_start", "battle_end"] * 3     # one start per battle, never a second for an open one
+
+
 def test_a_battle_that_never_ends_hands_back_at_the_turn_limit():
     g = Sim([mon(1)])
     g.battle_turn = lambda a: g.calls.append(("battle_turn", a)) or {"status": "done", "reason": "turn", "steps": 1}
