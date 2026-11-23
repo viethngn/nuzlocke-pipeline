@@ -321,3 +321,29 @@ def test_connection_not_left_from_a_current_pushing_back():
     g = build_graph_from_sources([a, b])
     assert not edges_of(g, kind="connection", map="0.0")
     assert len(edges_of(g, kind="connection", map="0.1")) == 1
+
+
+@needs_rom
+def test_event_scripts_keeps_the_script_warps(rom_graph):
+    from pipeline.world.graph import event_scripts
+
+    rom, profile, maps, g = rom_graph
+    # the same as before event_scripts was factored out (176 in the graph extracted before still objects were walls)
+    assert sum(1 for e in g.edges if e["kind"] == "script_warp") == 175
+    assert g.notes["script warp commands found"] == 287
+    evs = list(event_scripts(rom, profile, maps))
+    assert {e["source"] for e in evs} == {"object", "coord", "bg", "map_script"}
+    m = next(e for e in evs if e["map"] == "24.0" and e["source"] == "coord" and e["at"] == [14, 18])
+    assert (m["elevation"], m["var"], m["value"], m["local_id"]) == (4, 0x40BF, 0, None)
+
+
+def test_event_scripts_reads_each_event_kind():
+    from tests.test_extract_flags import build
+    from tests.test_extract_scan import ctx_for, mi
+    from pipeline.world.graph import event_scripts
+
+    ctx = ctx_for(build(), [mi(group=9, num=0, events=0x1000)])
+    evs = list(event_scripts(ctx.rom, ctx.profile, ctx.data["maps"]))
+    assert [(e["source"], e["at"], e["local_id"]) for e in evs][:2] == [("object", [5, 5], 1), ("object", [6, 6], 2)]
+    assert {k: evs[-1][k] for k in ("map", "source", "at", "elevation", "var", "value")} == {
+        "map": "9.0", "source": "coord", "at": [14, 18], "elevation": 4, "var": 0x40BF, "value": 0}
