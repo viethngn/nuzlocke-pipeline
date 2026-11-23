@@ -73,8 +73,10 @@ def test_non_lead_learner_is_credited():
 
 def test_unknown_text_stops_with_nothing_more_pressed():
     ex = Ex(["something odd"])
+    ex._tm_pending = {"item": "Tm19", "item_id": 600, "qty_before": 1, "move": "Y", "seen": True}   # on its forget screen
     r = ex.field_learn_move(0)
     assert r["reason"] == "unexpected_text" and ex._menus_cache.log == ["A"]
+    assert ex._tm_pending is None           # a later learn is never taken for this TM's
 
 
 def test_hm_refused_stops_and_names_the_way_out():
