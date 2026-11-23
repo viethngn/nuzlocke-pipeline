@@ -178,7 +178,7 @@ def test_no_encounter_tiles_used_area_leaves_out_the_unused_clause():
 def test_no_encounter_tiles_without_a_reachable_encounter_map_keeps_the_hint():
     r = _building_sim([]).find_encounter("land")          # the graph finds no way to one
     assert r["status"] == "failed" and r["reason"] == "no_encounter_tiles"
-    assert r["hint"] == "no land encounter tiles on this map (by the hand list of tile behaviours)"
+    assert r["hint"] == "this map has no land encounter table in the area data: no wild battle starts here that way"
     r = Sim(make_world()).find_encounter("land")          # no world graph at all
     assert r["hint"] == "no land encounter tiles on this map (by the hand list of tile behaviours)"
 
@@ -804,3 +804,19 @@ def test_a_confirmed_surf_bit_that_disagrees_with_the_tile_is_said_not_undone():
     assert _surf_sim(True, True)._surf_contradiction(_surf_sim(True, True)._state()) == {}
     unconfirmed = _surf_sim(False, True, water=False)
     assert unconfirmed._surf_contradiction(unconfirmed._state()) == {}
+
+
+def test_a_map_whose_area_data_has_no_table_for_the_method_is_refused_before_pacing():
+    """Review of 0455389: a cave map with no table paced for the whole step budget."""
+    cave = {(x, y): B.MB_CAVE for x in range(W) for y in range(H)}
+    sim = Sim(make_world(cave))
+    sim._nav = lambda: NS(places=PLACES, areas={"town": TOWN}, map_names={})
+    sim.s.map_num = 7                                     # 0.7: in no area's by_map
+    r = sim.find_encounter("land")
+    assert r["reason"] == "no_encounter_tiles" and "no land encounter table" in r["hint"] and sim.walks == []
+    sim.s.map_num = 0                                     # 0.0 has a land table: it paces
+    sim.battle_after = 1
+    assert sim.find_encounter("land")["reason"] == "battle"
+    unread = Sim(make_world(cave))                        # no area data: the tiles decide, as before
+    unread.battle_after = 1
+    assert unread.find_encounter("land")["reason"] == "battle"

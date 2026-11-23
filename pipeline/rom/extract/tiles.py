@@ -32,7 +32,8 @@ def _content_re() -> re.Pattern:
 
 def find_tile_attributes(rom: RomImage) -> dict | None:
     """The table whose content passes `_content_re` at a 4-aligned offset and whose address a 4-aligned literal-pool
-    word holds; None unless exactly one such table exists. `count` runs to the first byte above 7 (at most 256)."""
+    word holds; unless exactly one such table exists, {"not_found": why} naming how many and where (for the report).
+    `count` runs to the first byte above 7 (at most 256)."""
     data = rom.bytes_at(ROM_BASE, len(rom))
     found = []
     for m in _content_re().finditer(data):
@@ -43,7 +44,8 @@ def find_tile_attributes(rom: RomImage) -> dict | None:
         if refs:
             found.append((off, refs))
     if len(found) != 1:
-        return None
+        return {"not_found": f"{len(found)} pointed-at candidate tables (one is needed)"
+                + (": " + ", ".join(f"{ROM_BASE + o:#010x}" for o, _r in found[:8]) if found else "")}
     off, refs = found[0]
     count = next((i for i in range(min(_MAX_COUNT, len(data) - off)) if data[off + i] > _MAX_FLAGS),
                  min(_MAX_COUNT, len(data) - off))

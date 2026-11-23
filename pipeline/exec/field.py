@@ -21,8 +21,7 @@ from pipeline.world import behaviors as B
 ROD_METHODS = ("rod", "old_rod", "good_rod", "super_rod", "fishing", "fish")
 SURFING_FLAG = 1 << 3                       # PLAYER_AVATAR_FLAG_SURFING (gPlayerAvatar.flags)
 # a surfer passes under these: the tile alone does not say whether he is on water
-UNDER_BRIDGE = frozenset({B.MB_REFLECTION_UNDER_BRIDGE, B.MB_BRIDGE_OVER_OCEAN, B.MB_BRIDGE_OVER_POND_LOW,
-                          B.MB_BRIDGE_OVER_POND_MED, B.MB_BRIDGE_OVER_POND_HIGH})
+UNDER_BRIDGE = B.BRIDGE_OVER_WATER | {B.MB_REFLECTION_UNDER_BRIDGE}
 HEAL_PROMPT = re.compile(r"\brest\b|\brestore\b|\bheal\b", re.I)
 TILE_CANDIDATES = 12
 PACE_STEPS = 20
@@ -142,6 +141,9 @@ class FieldMixin(StatusMixin):
                                     "(surf_bit_confirmed: false) and reads not surfing: it is confirmed only by "
                                     "seeing it set while surfing")
                 return res("failed", "not_surfing", hint="water encounters need you to be surfing")
+        if self._no_table(s, m):        # pacing would only spend the step budget
+            return res("failed", "no_encounter_tiles", hint=f"this map has no {m} encounter table in the area data: no "
+                       f"wild battle starts here that way" + self._encounter_elsewhere(s, m))
         world = self.world_cache.get(self.client, self.profile, self.rom, s)
         if world.tile_attrs is None:
             basis["tiles_basis"] = "hand list"
@@ -178,6 +180,16 @@ class FieldMixin(StatusMixin):
                 continue
             if r["status"] != "done":
                 return res(r["status"], r["reason"], st, r.get("hint"), legs=legs)
+
+    def _no_table(self, s, method: str) -> bool:
+        """True when the extracted areas read and give this map no `method` table; False when they give one or can
+        not be read (then the tiles decide, as before)."""
+        try:
+            areas = getattr(self._nav(), "areas", None)
+        except Exception:  # noqa: BLE001 - no area data: unknown, not "none"
+            return False
+        here = f"{s.map_group}.{s.map_num}"
+        return bool(areas) and not any(method in ((a.get("by_map") or {}).get(here) or {}) for a in areas.values())
 
     def _encounter_elsewhere(self, s, method: str) -> str:
         """"; the nearest map with <method> encounters is ..." from the extracted areas (by_map) and the world graph
