@@ -659,7 +659,9 @@ class ItemsMixin:
                     return finish("not_verified", "pressed A on 'Stop trying to teach?' but 'did not learn' never showed: "
                                   "the skip is not confirmed and not logged; check `team`",
                                   lambda: {"learned": False, "new_events": []})
-                return finish("skipped", "did not learn the move", lambda: {"learned": False, "new_events": [skip]})
+                name = (getattr(who[1], "nickname", None) if who else None) or "the Pokémon"
+                return finish("skipped", f"{name} did not learn {skip['move'] or 'the move'}",
+                              lambda: {"learned": False, "new_events": [skip]})
             if not on_forget:
                 if d.sel_cursor() != 0:
                     raise MenuError("menu_desync", "the YES/NO cursor is not on YES")
