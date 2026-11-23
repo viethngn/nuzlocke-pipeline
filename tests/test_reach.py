@@ -263,3 +263,58 @@ def test_ferry_with_no_sourced_check_stays_event_only():
     g, ev, a = _ferry({"items": [555], "flags": [998]})
     apply_reach([a], g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5})
     assert a["event"] is True and a["first_segment_reach"] is None and "access" not in a
+
+
+# -- a boat that needs only story flags; only the gates still closed are named ------------------------------
+
+def _boat(checks):
+    """town 1.0 (the port, segment 0) -boat script warp-> island 1.8; flag 500 is set by an object in the cave 1.4
+    (behind Cut, segment 1)."""
+    g, ev = world()
+    g.nodes.append(node("1.8:0"))
+    g.edges.append({**edge("1.0:0", "1.8:0", "script_warp", "story"), "checks": checks})
+    setters = {"setters": {"500": [{"map": "1.4", "source": "object", "at": [3, 4], "local_id": 2, "how": "setflag"}]}}
+    return g, ev, setters
+
+
+def test_a_boat_whose_flags_are_set_by_a_reachable_event_opens_in_the_free_pass():
+    g, ev, setters = _boat({"items": [], "flags": [500]})
+    a = area("isle", ["1.8"], level_seg=3, methods=["land"])
+    apply_reach([a], g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5}, flag_setters=setters)
+    assert (a["first_segment_reach"], a["segment_basis"]) == (1, "reach")
+    assert a["encounters"]["land"]["opens_segment_reach"] == 1
+    r = compute_reach(g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5}, story=False, flag_setters=setters)
+    assert r.node_seg["1.8:0"] == 1 and r.moves_without_item == []
+
+
+def test_a_boat_stays_closed_in_the_free_pass_when_a_flag_has_no_setter_or_it_checks_an_item():
+    for checks in ({"items": [], "flags": [500, 501]}, {"items": [728], "flags": [500]}, {"items": [], "flags": []}):
+        g, ev, setters = _boat(checks)
+        r = compute_reach(g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5}, story=False, flag_setters=setters)
+        assert "1.8:0" not in r.node_seg, checks
+    a = area("isle", ["1.8"], level_seg=3)
+    apply_reach([a], g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5})           # no flag_setters: as before
+    assert (a["first_segment_reach"], a["segment_basis"]) == (3, "reach+levels")
+
+
+def test_a_gate_the_cheapest_path_does_not_need_is_not_named():
+    """The lake 2.2 is reached at segment 5 by Surf alone (from 2.0) and by Surf then Strength (from 2.1, found first):
+    the conflict names Surf only."""
+    g = Graph(nodes=[node("1.0:0"), node("2.1:0"), node("2.0:0"), node("2.2:0")],
+              edges=[edge("1.0:0", "2.1:0", "gate", "surf"), edge("1.0:0", "2.0:0", "gate", "surf"),
+                     edge("2.1:0", "2.2:0", "gate", "strength"), edge("2.0:0", "2.2:0")])
+    ev = [hm_event("1.0", "Surf", 101, "Hm03"), hm_event("1.0", "Strength", 104, "Hm04")]
+    a = area("lake", ["2.2"], level_seg=0)
+    apply_reach([a], g, ev, SEGMENTS, {"1.0:0"}, {"Surf": 5, "Strength": 4})
+    assert a["first_segment_reach"] == 5 and a["segment_conflict"]["why"].startswith("no path without Surf;")
+
+
+def test_a_gate_already_open_at_the_areas_level_segment_is_not_named():
+    """The pond 1.9 is behind Cut (open from 1) then Surf (5); its levels say segment 2: only Surf explains the gap."""
+    g, ev = world()
+    g.nodes.append(node("1.9:0", "water"))
+    g.edges.append(edge("1.4:0", "1.9:0", "gate", "surf"))
+    g.edges = [e for e in g.edges if e["to"] != "1.2:0"]                # no other water
+    a = area("pond", ["1.9"], level_seg=2)
+    apply_reach([a], g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5})
+    assert a["first_segment_reach"] == 5 and a["segment_conflict"]["why"].startswith("no path without Surf;")
