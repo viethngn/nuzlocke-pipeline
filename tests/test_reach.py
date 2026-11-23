@@ -442,3 +442,12 @@ def test_a_way_behind_an_unread_condition_is_no_earlier_than_where_that_way_reac
     a = area("tower", ["2.0"], level_seg=2, methods=["water"])
     apply_reach([a], g, [hm_event("1.0", "Surf", 101, "Hm03")], SEGMENTS, {"1.0:0"}, {"Surf": 5})
     assert a["first_segment_reach"] == 5 and "with every unread condition open" in a["segment_conflict"]["why"]
+
+
+def test_a_closed_way_elsewhere_upstream_is_not_named_for_an_area_it_does_not_close():
+    g = Graph(nodes=[node("1.0:0"), node("2.0:0"), node("3.0:0")],
+              edges=[edge("1.0:0", "2.0:0", "gate", "bike"), edge("1.0:0", "3.0:0", "gate", "item:999"),
+                     edge("3.0:0", "1.0:0")])
+    a = area("north", ["2.0"], level_seg=3)
+    apply_reach([a], g, [], SEGMENTS, {"1.0:0"}, {})
+    assert "a bike way" in a["segment_conflict"]["why"] and "item:999" not in a["segment_conflict"]["why"]
