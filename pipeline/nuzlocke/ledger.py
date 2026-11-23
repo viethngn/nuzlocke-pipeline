@@ -150,7 +150,7 @@ class RunLedger:
     def summary(self) -> dict:
         oe = self.open_encounter
         return {"areas_used": len(self.areas_used), "families_caught": len(self.families_caught),
-                "dead": [self.party_mons.get(p, {}).get("nickname") or str(p) for p in self.dead],
+                "dead": [(m := self.party_mons.get(p) or {}).get("nickname") or f"species {m.get('species')}" for p in self.dead],
                 "open_encounter": None if not oe else {"verdict": oe.get("verdict"), "species": oe.get("species")},
                 "run_over": self.run_over,
                 **({"unnamed": sorted(self.unnamed.values(), key=str)} if self.unnamed else {})}

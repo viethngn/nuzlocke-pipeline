@@ -445,14 +445,25 @@ def test_uniqueness_can_be_turned_off(env):
 
 
 def test_a_catch_without_a_name_is_noted_until_named(env):
-    from tests.test_nuzlocke_engine import Sink
+    from tests.test_nuzlocke_engine import Sink, end, wild
     eng = make_engine(env)
     sink = Sink()
-    ev = {"id": "e9", "type": "catch", "data": {"personality": 7, "species": 1, "nickname": None, "level": 3, "encounter": "e8"}}
-    eng.after("battle_turn", {}, {"status": "done"}, st(), st(), [ev], sink)
-    assert any(c[1].get("note") == "nickname_missing" for c in sink.of("rule_note"))
-    eng.ledger.apply({"id": "e10", "type": "nickname", "data": {"personality": 7, "name": "Pebble"}})
-    assert "pebble" in {n.casefold() for n in eng.ledger.nicknames}
+    party = [mon(100, nick="Starter")]
+    wild(eng, sink, species=10, pers=777, party=party)
+    end(eng, sink, "caught", party=party)              # the catch is written by the battle's end, with no name
+    catch = sink.of("catch")[0][1]
+    notes = [c[1] for c in sink.of("rule_note") if c[1].get("note") == "nickname_missing"]
+    assert catch["nickname"] is None and [(n["personality"], n["species"]) for n in notes] == [(777, 10)]
+    assert eng.ledger.unnamed == {777: 10}
+    eng.ledger.apply({"id": "e10", "type": "nickname", "data": {"personality": 777, "name": "Pebble"}})
+    assert "pebble" in {n.casefold() for n in eng.ledger.nicknames} and eng.ledger.unnamed == {}
+
+
+def test_a_dead_member_with_no_nickname_is_named_by_its_species(env):
+    eng = make_engine(env)
+    eng.ledger.apply({"id": "e1", "type": "gift", "data": {"personality": 9, "species": 258, "nickname": None, "level": 5}})
+    eng.ledger.apply({"id": "e2", "type": "death", "data": {"personality": 9, "species": 258}})
+    assert eng.ledger.summary()["dead"] == ["species 258"]
 
 
 def test_guide_has_a_nicknames_topic():

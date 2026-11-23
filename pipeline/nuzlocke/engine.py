@@ -559,10 +559,6 @@ class RulesEngine:
         late_end = False        # a late battle_end found by a call that began out of battle: that battle ended before it
         for ev in events or []:
             t, d = ev.get("type"), ev.get("data") or {}
-            if t == "catch" and rules.nicknames_required and d.get("personality") is not None and not d.get("nickname"):
-                put("rule_note", {"note": "nickname_missing", "personality": d["personality"], "species": d.get("species"),
-                                  "why": "nicknames are required: name it with `nickname` (answer yes to the prompt first)"},
-                    state=after)
             if t == "battle_start":
                 self._battle_method = self._method(tool, args)
                 led.apply(ev)       # first, as a re-fold of the file does: the encounter written below follows it
@@ -1195,6 +1191,10 @@ class RulesEngine:
             put("catch", {"encounter": oe["id"], "species": oe["species"], "family": oe["family"],
                           "personality": pers, "nickname": name, "level": oe["level"], "in_party": in_party},
                 state=after, shot=True, milestone="catch")
+            if name is None and pers is not None and self.rules.nicknames_required:
+                put("rule_note", {"note": "nickname_missing", "personality": pers, "species": oe["species"],
+                                  "why": "nicknames are required: name it with `nickname` (answer yes to the prompt first)"},
+                    state=after)
 
     def _party_nickname(self, state, pers, species) -> str | None:
         """The nickname of the party Pokémon with personality `pers`; None when it only carries its species name."""

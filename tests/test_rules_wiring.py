@@ -591,6 +591,55 @@ def test_full_party_catch_sent_to_the_pc_is_logged_and_uses_the_area(tmp_path):
     assert eng.ledger.families_caught == led.families_caught and eng.ledger.areas_used == led.areas_used
 
 
+def test_a_catch_named_in_the_pc_gets_its_nickname_event(tmp_path, monkeypatch):
+    """A catch sent to the PC is named there: the missing-name note fires at the catch, and the next PC call reads
+    the box and logs the name (a box nickname that is the species name is no name)."""
+    from pipeline.state import storage
+    full = [mon(i) for i in range(1, 7)]
+    rec, d, eng, cur = _drive(tmp_path)
+    rec._trainer = False
+    cur["s"] = st(map_=(0, 16), party=full)
+    _enter_battle(rec, cur, wild_state(party=full))
+    rec.around("catch", {"ball": "Poke Ball"}, lambda: {
+        "status": "done", "reason": "caught", "lines": ["Gotcha! Poochyena was caught!"]})
+
+    def no():
+        cur["s"] = st(map_=(0, 16), party=full)
+        return {"status": "done", "reason": "answered"}
+    rec.around("answer_prompt", {"answer": "no"}, no)
+    catch = next(e for e in events(d) if e["type"] == "catch")["data"]
+    notes = [e["data"] for e in events(d) if e["type"] == "rule_note" and e["data"]["note"] == "nickname_missing"]
+    assert catch["nickname"] is None and (catch["personality"], catch["in_party"]) == (77, False)
+    assert [(n["personality"], n["species"]) for n in notes] == [(77, 261)] and list(eng.ledger.unnamed) == [77]
+    box = {"name": "POOCHYENA"}
+
+    def pc():
+        return {"current_box": 0, "boxes": [{"index": 0, "name": "BOX 1", "mons": [
+            {"slot": 3, "mon": NS(personality=77, species=261, nickname=box["name"])},
+            {"slot": 4, "mon": {"bad_checksum": True}}]}]}
+    monkeypatch.setattr(storage, "read_storage", lambda c, p, s: pc())
+    eng.pc_reader = pc                                         # the PC rules' own read lets the calls through
+    assert rec.around("pc_withdraw", {}, lambda: {"status": "failed", "reason": "no_pc"})["reason"] == "no_pc"
+    assert not [e for e in events(d) if e["type"] == "nickname"] and list(eng.ledger.unnamed) == [77]
+    box["name"] = "Squall"
+    out = rec.around("pc_deposit", {}, lambda: {"status": "done", "reason": "deposited"})
+    nick = [e for e in events(d) if e["type"] == "nickname"]
+    assert [e["data"] for e in nick] == [{"personality": 77, "species": 261, "name": "Squall", "where": "box", "box": 0,
+                                          "box_slot": 3, "slots_from": 0, "source": "rules"}]
+    assert nick[0]["id"] in out["event_ids"] and eng.ledger.unnamed == {}
+    eng.reload()                                               # a re-fold of the log holds the same
+    assert eng.ledger.unnamed == {} and eng.ledger.party_mons[77]["nickname"] == "Squall"
+
+
+def test_an_unreadable_pc_names_nothing(tmp_path):
+    rec, d, eng, cur = _drive(tmp_path)
+    rec.around("get_state", {}, lambda: {"status": "done"})
+    eng.ledger.unnamed[77] = 261
+    eng.pc_reader = lambda: {"current_box": 0, "boxes": [{"index": 0, "name": "BOX 1", "mons": []}]}
+    assert rec.around("pc_deposit", {}, lambda: {"status": "done"})["status"] == "done"   # profile None: read_storage raises
+    assert not [e for e in events(d) if e["type"] == "nickname"] and eng.ledger.unnamed == {77: 261}
+
+
 def test_late_catch_reads_the_nickname_from_the_party(tmp_path):
     """A catch closed by a later call, its nickname event in an earlier one: the name comes from the party."""
     rec, d, eng, cur = _drive(tmp_path)
