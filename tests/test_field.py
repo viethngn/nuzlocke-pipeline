@@ -881,3 +881,21 @@ def test_a_map_whose_area_data_has_no_table_for_the_method_is_refused_before_pac
     unread = Sim(make_world(cave))                        # no area data: the tiles decide, as before
     unread.battle_after = 1
     assert unread.find_encounter("land")["reason"] == "battle"
+
+
+def test_pacing_looks_past_a_walled_off_pocket_of_near_grass_to_the_maps_reachable_grass():
+    """Live fault: the nearest 12 grass tiles were in a yard whose fence gap an object stands in (the graph lets that
+    object move), so find_encounter said no reachable tile though the map's own grass was a short walk away."""
+    grass = {(x, y): B.MB_TALL_GRASS for x in range(5, 8) for y in range(6)} | {(0, 0): B.MB_TALL_GRASS,
+                                                                               (1, 0): B.MB_TALL_GRASS}
+    sim = Sim(make_world(grass, {(4, y): (1, 0) for y in range(5)}), pos=(3, 5), objects=[Obj(9, 4, 5, 0, 1, False)])
+    sim.world.map.objects = [ObjectEvent(local_id=9, graphics_id=1, x=4, y=5, elevation=0, script=0, flag_id=0,
+                                         movement_type=8)]       # FACE_DOWN: never moves, a wall in the gap
+    assert sim._pace_pair(sim.world, sim.s, "land", False) == [(1, 0), (0, 0)]
+
+
+def test_the_nearest_other_map_hint_says_when_its_encounter_is_spent_or_not_known():
+    sim = _building_sim([{"map": "0.0", "steps": 6, "trainers_on_path": []}], lambda state, confirm: None)
+    assert "Town's encounter is already used or does not count yet" in sim.find_encounter("land")["hint"]
+    sim = _building_sim([{"map": "0.0", "steps": 6, "trainers_on_path": []}])
+    assert "whether Town's encounter is used is not known here" in sim.find_encounter("land")["hint"]

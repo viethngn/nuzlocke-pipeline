@@ -228,15 +228,19 @@ class FieldMixin(StatusMixin):
         name = area.get("name") or k
         target = name if k in (nav.resolve(name).get("maps") or ()) else k    # the area name may mean another map
         g, n = map(int, k.split("."))
+        failed = False
         try:
             check = getattr(self, "encounter_check", None)
             # confirm=True: only "unused" (or None for used / not counted yet), not this party's at-risk warning
             unused = check(dataclasses.replace(s, map_group=g, map_num=n), True) if check else None
-        except Exception:  # noqa: BLE001 - an unreadable check only drops the clause
-            unused = None
+        except Exception:  # noqa: BLE001 - an unreadable check: said as not known
+            unused, failed = None, True
         return (f"; the nearest map with {method} encounters is {name} (map {k}, about {best['steps']} steps): "
-                f'travel_to("{target}") there, then call find_encounter again'
-                + (f"; {name}'s encounter is still unused" if unused else ""))
+                f'travel_to("{target}") there, then call find_encounter again; '
+                + (f"{name}'s encounter is still unused" if unused else
+                   f"{name}'s encounter is already used or does not count yet: a battle there spends no encounter"
+                   if check and unused is None and not failed else
+                   f"whether {name}'s encounter is used is not known here"))
 
     def _find_rod(self, m: str, max_casts: int, goal: dict, res) -> dict:
         """Loop `fish` until a battle, a stop that is not a plain no-bite, or max_casts casts."""
@@ -323,10 +327,15 @@ class FieldMixin(StatusMixin):
         sight |= {t for t, els in costly.items() if els & {0, s.elevation}}
         cands = [t for t in cands if t not in sight] + [t for t in cands if t in sight]
         warps = {(w.x, w.y) for w in world.map.warps}      # a goal warp is not costed: never pace onto one
-        boxed = None
-        for a in cands[:TILE_CANDIDATES]:
+        boxed, tried = None, 0
+        for a in cands:
+            if tried >= TILE_CANDIDATES:
+                break
+            # an unreachable tile is not one of the TILE_CANDIDATES tried: the nearest ones may all be walled off live
+            # (an object the graph lets move stands in a fence gap) while the map's other grass is a short walk away
             if a != here and plan_path(world, here, s.elevation, a, s.objects, avoid_grass=False, swim=swim) is None:
                 continue
+            tried += 1
             boxed = boxed or a
             best = None
             for dx, dy, _ in _DIRS.values():
