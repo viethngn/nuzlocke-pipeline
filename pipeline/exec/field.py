@@ -323,7 +323,11 @@ class FieldMixin(StatusMixin):
                 return (nearest, gate)
         # out of unbeaten trainers' sight and off step triggers the walk costs (a push-back would end every leg) first:
         # such a tile comes only when no other pair is found
-        sight = set().union(*(w["tiles"] for w in self._watchers(s, world))) if hasattr(self, "_watchers") else set()
+        watchers = self._watchers(s, world) if hasattr(self, "_watchers") else []
+        sight = set().union(*(w["tiles"] for w in watchers))
+        # a battle step trigger is never a pacing tile: stepping on it starts that battle, not a wild one
+        battle = {t for w in watchers if w.get("trigger") for t in w["tiles"]}
+        cands = [t for t in cands if t not in battle]
         costly = self._step_triggers(s)[1] if hasattr(self, "_step_triggers") else {}
         sight |= {t for t, els in costly.items() if els & {0, s.elevation}}
         cands = [t for t in cands if t not in sight] + [t for t in cands if t in sight]
@@ -341,7 +345,7 @@ class FieldMixin(StatusMixin):
             best = None
             for dx, dy, _ in _DIRS.values():
                 b = (a[0] + dx, a[1] + dy)
-                if not world.on_map(*b) or b in warps or (b in sight and a not in sight):
+                if not world.on_map(*b) or b in warps or b in battle or (b in sight and a not in sight):
                     continue
                 p = plan_path(world, a, s.elevation, b, s.objects, avoid_grass=False, swim=swim)
                 if p is None or len(p) != 1:

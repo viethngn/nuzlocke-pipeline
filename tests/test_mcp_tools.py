@@ -117,7 +117,8 @@ def test_new_arguments_reach_the_executor_unchanged(monkeypatch):
     mcp_server.buy("Potion", 2, town="Dewford Town", confirm=True)
     mcp_server.sell("Potion", confirm=True)
     mcp_server.step("up", 3, fight_trainers=True, confirm=True)
-    assert seen["walk_to"] == ((1, 2), {"avoid_grass": True, "fight_trainers": True, "confirm": False, "detour_limit": None})
+    assert seen["walk_to"] == ((1, 2), {"avoid_grass": True, "fight_trainers": True, "confirm": False, "detour_limit": None,
+                                        "onto_trigger": True})      # the player's own call names the trigger tile
     assert seen["travel_to"][1]["detour_limit"] == 2.0
     assert seen["heal_at_center"][1] == {"fight_trainers": False, "confirm": True, "town": "Dewford Town", "detour_limit": 3.0}
     assert seen["buy"] == (("Potion", 2), {"town": "Dewford Town", "confirm": True})

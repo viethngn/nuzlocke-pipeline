@@ -900,3 +900,16 @@ def test_the_nearest_other_map_hint_says_when_its_encounter_is_spent_or_not_know
     assert "Town's encounter is already used or does not count yet" in sim.find_encounter("land")["hint"]
     sim = _building_sim([{"map": "0.0", "steps": 6, "trainers_on_path": []}])
     assert "whether Town's encounter is used is not known here" in sim.find_encounter("land")["hint"]
+
+
+def test_pacing_never_picks_a_battle_trigger_tile_even_as_the_last_grass():
+    """Re-review B1: with the trigger tile among the only grass, pacing walked onto it (the goal's exemption) and a
+    trainer battle started inside find_encounter."""
+    sim = Sim(make_world({(3, 3): B.MB_TALL_GRASS, (4, 3): B.MB_TALL_GRASS}), pos=(0, 0))
+    sim._watchers = lambda s, w: [{"tiles": {(4, 3)}, "at": [4, 3], "trainer": "Pkmn Trainer May",
+                                   "trigger": {"at": [4, 3], "battle": "trainer"}}]
+    pair = sim._pace_pair(sim.world, sim.s, "land", False)
+    assert (4, 3) not in pair and pair[0] == (3, 3)
+    sim._watchers = lambda s, w: [{"tiles": {(3, 3), (4, 3)}, "at": [4, 3], "trainer": "Pkmn Trainer May",
+                                   "trigger": {"at": [4, 3], "battle": "trainer"}}]
+    assert sim.find_encounter("land")["status"] == "failed" and sim.walks == []      # no grass left to pace on
