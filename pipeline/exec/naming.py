@@ -247,7 +247,7 @@ class NamingMixin:
         if not d.on_keyboard():
             return goal_result("failed", goal, "not_on_keyboard", 0, s,
                                "the naming keyboard is not open: answer yes to the game's \"give a nickname?\" prompt first "
-                               "(answer_prompt); nothing pressed")
+                               "(answer_prompt in a battle, choose(0) out of one); nothing pressed")
         if not isinstance(name, str) or not name.strip() or name != name.strip():
             return goal_result("failed", goal, "bad_name", 0, s, "give a name without leading or trailing spaces; nothing pressed")
         cells = char_cells(d.lay)

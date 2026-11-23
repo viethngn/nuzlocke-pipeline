@@ -301,7 +301,7 @@ def test_someone_elses_yes_no_is_left_alone():
     g = MartGame(money=1000)
     r = real_reach_exec(g, "talk", "Take this Pokémon?", sub="prompt").buy("Potion", 1)
     assert r["status"] == "failed" and r["reason"] == "no_clerk_menu" and r["closed"] is False
-    assert "answer_prompt" in r["hint"] and g.log == []
+    assert "choose (YES is 0)" in r["hint"] and g.log == []
 
 
 def test_a_script_still_running_is_left_alone():

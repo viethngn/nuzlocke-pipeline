@@ -515,7 +515,7 @@ def test_someone_elses_prompt_at_the_pc_is_left_alone():
     g = PcGame(party3())
     r = real_reach_exec(g, "talk").pc_deposit(2, 1)
     assert r["status"] == "failed" and r["reason"] == "no_pc_menu" and r["closed"] is False
-    assert "answer_prompt" in r["hint"] and g.log == []
+    assert "choose (YES is 0)" in r["hint"] and g.log == []
 
 
 def test_a_script_still_running_at_the_pc_is_left_alone():
