@@ -82,13 +82,22 @@ def is_ride(edge: dict) -> bool:
         edge.get("ride") or edge.get("hide_flag") or edge.get("var_gated"))
 
 
+def ride_absent(edge: dict, s) -> bool:
+    """The ride's hide flag reads set: the one who offers it is not on the map now."""
+    n = edge.get("hide_flag")
+    return bool(n) and len(s.flags or b"") > n // 8 and s.flag(n)
+
+
 def ride_doubt(edge: dict, s, gates: GateView | None = None) -> str | None:
     """Why a ride may not be offered now, in words; None when nothing known stands in its way. The flags and items
     its script checks (`checks`) count when not known set / held: what each check decides is not read."""
     why = []
     n = edge.get("hide_flag")
     read = len(s.flags or b"")
-    if n and not (read > n // 8 and not s.flag(n)):
+    if ride_absent(edge, s):
+        why.append(f"it is not offered now: the one who offers it is not there (story flag {n}, which hides them, "
+                   "reads set)")
+    elif n and not (read > n // 8 and not s.flag(n)):
         why.append(f"the one who offers it is hidden while story flag {n} is set, and that flag is not known clear")
     if edge.get("var_gated"):
         why.append("its script runs only while a game variable holds a value, which can not be read")
@@ -854,6 +863,13 @@ class TravelMixin:
                     edge = e
                 if is_ride(edge):       # travel_to never rides (D-199): walk to its start, stop, name it
                     ride, stand = self._ride(nav, edge, s, gates)
+                    if ride_absent(edge, s):     # nobody there to offer it: no walk to an empty start
+                        return res("failed", "no_path", self._state(),
+                                   f"the way to the target goes on by a ride to map {ride['to']}"
+                                   + (f" ({ride['to_name']})" if ride.get("to_name") else "")
+                                   + f" that is not offered now: {ride['condition'].split(': ', 1)[1]}. The way is "
+                                   "closed until the ride is offered (a story step shows its giver); nothing was pressed",
+                                   ride=ride, closed=[])
                     if stand is not None and (s.x, s.y) != stand:
                         r = self.walk_to(*stand, avoid_grass=avoid_grass, swim=nav.nodes[here]["kind"] == "water",
                                          fight_trainers=fight_trainers, confirm=confirm, detour_limit=detour_limit)
