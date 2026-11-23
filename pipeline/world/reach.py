@@ -303,8 +303,8 @@ def _shut_ways(graph, full: Reach):
         can, q = set(goal), deque(goal)
         while q:
             for a in into.get(q.popleft(), ()):
-                if a not in can:
-                    can.add(a)
+                if a not in can and a not in full.node_seg:     # back through unreached nodes only: the gates that
+                    can.add(a)                                   # close this area, not every closed edge upstream
                     q.append(a)
         hit = [e for e in shut if e["to"] in can]
         if not hit:
