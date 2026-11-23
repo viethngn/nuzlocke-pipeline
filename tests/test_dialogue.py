@@ -554,3 +554,12 @@ def test_interact_with_an_unread_facing_reads_again_then_refuses():
         x=0, y=0, facing=None if len(reads) < 2 else "up", text="Hi")
     r = exw(sim).interact("down")
     assert sim.presses == ["Down", "A", "A"] and r["status"] == "done", r
+
+
+def test_interact_off_the_field_says_what_the_screen_is_like_the_walk_tools():
+    """Live: interact() at the title screen failed not_in_overworld with no hint, while walk_to named the title screen."""
+    sim = Sim([])
+    sim.read = lambda c, p: GameState(frame=0, mode="unknown", map_group=0, map_num=0, x=0, y=0)
+    r = exw(sim).interact()
+    assert (r["status"], r["reason"]) == ("failed", "not_in_overworld") and sim.presses == []
+    assert "title screen" in r["hint"] and 'help("new_game")' in r["hint"]
