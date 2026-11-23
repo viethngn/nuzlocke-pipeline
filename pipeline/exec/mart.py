@@ -23,6 +23,7 @@ import re
 
 from pipeline import paths
 from pipeline.exec.dialogue import INTERACT_REFUSALS
+from pipeline.exec.field import held_hint
 from pipeline.exec.menus import MenuDriver, MenuError, not_ours_hint
 from pipeline.exec.pc import with_trip
 from pipeline.exec.result import goal_result
@@ -171,7 +172,7 @@ class MartDriver(MenuDriver):
 
 
 class MartMixin:
-    """Expects Executor's client, profile, rom, world_cache, _state(), travel_to, interact, walk_to, _nav, _nurse_spot,
+    """Expects Executor's client, profile, rom, world_cache, _state(), travel_to, interact, walk_to, _nav, _front_spot,
     _find_item, _read_bag."""
 
     _mart_cache: MartDriver | None = None
@@ -300,11 +301,18 @@ class MartMixin:
             return res("failed", "not_sold_here", s, hint=f"no clerk in this mart ({key}) sells that item in any shop variant "
                        "(script_events.json): another mart may")
         world = self.world_cache.get(self.client, self.profile, self.rom, s)
-        spot = None
+        spot, held = None, []
         for o in clerks:
-            spot = self._nurse_spot(world, s, o)
+            spot, s, h = self._front_spot(world, s, o)
+            if s.mode != "overworld":
+                return res(*self._not_walkable(s))
+            held += h
             if spot:
                 break
+        if spot is None and held:
+            return res("failed", "clerk_blocked", s, held_hint(held, "the clerk", "another Mart: "
+                       "travel_to('<town> mart'), then call again"),
+                       blocked_by={k: held[0][k] for k in ("local_id", "at")})
         if spot is None:
             return res("failed", "no_access_to_clerk", s, hint="no reachable tile in front of a clerk")
         stand, face = spot
