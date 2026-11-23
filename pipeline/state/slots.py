@@ -48,3 +48,51 @@ def describe(value, mons: list, base: int, where: str = "party slot") -> str | N
     if _key(m) is None:
         return None
     return f"{m.nickname.strip()} ({where} {value - base})"
+
+
+# The field and PC tools number slots and boxes from 1 inside (their args after the MCP boundary, and their events);
+# the log writes them from 0, as the player counts, marked `slots_from: 0`. An event without that key is older and
+# counts these keys from 1. Battle tools count from 0 inside and are not listed.
+_PC = ("box", "slot", "party_slot")
+LOG_FROM_ONE: dict[str, tuple[str, ...]] = {
+    "party_order": ("slot_a", "slot_b", "from", "to"),
+    "give_item": ("slot",),
+    "take_item": ("slot",),
+    "use_item": ("slot",),
+    "learn_move": ("slot",),                      # the field learn's party slot; the battle learn's events carry none
+    "pc_deposit": _PC,
+    "bury": _PC,
+    "bench": _PC,
+    "pc_withdraw": (*_PC, "box_slot"),
+    "unbench": (*_PC, "box_slot"),
+    "pc_move": (*_PC, "from_box", "from_slot", "to_box"),
+    "choose_party": ("slots",),
+    "nickname": ("box", "box_slot", "party_slot"),
+}
+
+
+def _less(v):
+    return v - 1 if isinstance(v, int) and not isinstance(v, bool) else v
+
+
+def to_zero(d: dict, keys) -> dict:
+    """A copy of ``d`` with ``keys`` lowered by 1 (each int of a list too) and `slots_from: 0`; already marked: as is."""
+    out = dict(d)
+    if out.get("slots_from") == 0:
+        return out
+    for k in keys:
+        if k in out:
+            v = out[k]
+            out[k] = [_less(x) for x in v] if isinstance(v, list) else _less(v)
+    out["slots_from"] = 0
+    return out
+
+
+def slot0(d: dict, key: str):
+    """``d[key]`` counted from 0, whichever way the log wrote it: as is under `slots_from: 0`, else (an older event)
+    lowered by 1. ``d`` is an event's data, or a goal's `args` / a decision's `chosen`; only for the keys
+    LOG_FROM_ONE names, written by those tools (an old battle event's index already counts from 0)."""
+    v = d.get(key)
+    if d.get("slots_from") == 0:
+        return v
+    return [_less(x) for x in v] if isinstance(v, list) else _less(v)
