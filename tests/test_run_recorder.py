@@ -127,6 +127,18 @@ def test_step_stopped_by_dialogue_logs_it_and_a_hint_is_not_dialogue(tmp_path):
     assert [e["data"]["lines"] for e in events(d) if e["type"] == "dialogue"] == [["Wait up!"]]
 
 
+def test_a_tools_own_hint_is_never_logged_as_dialogue(tmp_path):       # task 30 fault 12
+    from pipeline.exec.dialogue import UNKNOWN_SCREEN_HINT
+    rec, d = make(tmp_path, [st()] * 12)
+    rec.around("choose", {"option": 0}, lambda: {"status": "interrupted", "reason": "naming_keyboard",
+                                                 "hint": "the naming keyboard is open: call nickname(name)"})
+    rec.around("advance_dialog", {}, lambda: {"status": "interrupted", "reason": "script_lock",
+                                              "hint": "Ahoy there!\n" + UNKNOWN_SCREEN_HINT})
+    rec.around("travel_to", {}, lambda: {"status": "interrupted", "reason": "dialogue", "hint":
+                                         'on screen: "Halt!\nNo one passes."; the walk stopped at (3, 4) on its way to (5, 6)'})
+    assert [e["data"]["lines"] for e in events(d) if e["type"] == "dialogue"] == [["Ahoy there!"], ["Halt!", "No one passes."]]
+
+
 def test_buy_sell_and_the_pc_tools_log_the_dialogue_their_walk_stopped_for(tmp_path):
     tools = ("buy", "sell", "pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench")
     rec, d = make(tmp_path, [st()] * (4 * len(tools)))
