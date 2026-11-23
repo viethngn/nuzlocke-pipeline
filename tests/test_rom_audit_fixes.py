@@ -3,6 +3,10 @@ import types
 
 import pytest
 
+# imported at collection, before conftest's autouse fixture swaps context.active_run: pipeline.dev binds
+# `active_run` by name at its first import, and imported inside this test alone it would keep the fixture's
+# stand-in run ("test-rom") instead of reading the session file the env fixture points at
+import pipeline.dev  # noqa: F401
 import pipeline.rom.discover.runner as runner
 import pipeline.rom.profile as pm
 from pipeline.rom.discover import merge_profile
