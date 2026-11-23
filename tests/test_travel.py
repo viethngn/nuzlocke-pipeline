@@ -752,6 +752,7 @@ def _door_sim(text, prompt):
     sim._travel_nav = Nav(g)
     labels = {(1, 1): 0, (1, 2): 0, (3, 3): 0, (5, 5): 1}
     sim._regions = lambda key: (labels, lambda i: f"8.1:{i}")
+    sim.world = flat_world(8, 8)
     sim.dialog = (text, prompt)
     return sim
 
@@ -808,3 +809,75 @@ def test_the_bag_is_read_by_each_items_own_pocket_and_an_unread_pocket_is_not_he
     assert (g.holds(734), g.holds(5)) == (True, None)
     gate = edge("0.0:0", "0.0:1", "gate", "item:5", at=(2, 3))
     assert not g.check(gate)[0] and "the bag is unread" in g.check(gate)[1]
+
+
+# -- a room a script changed: the trip starts from the live grid (Task 20)
+GYM = Graph(nodes=GRAPH.nodes + [node("0.6", 0), node("0.6", 1)],
+            edges=GRAPH.edges + [edge("0.6:1", "0.0:0", "warp", at=(2, 4))])
+
+
+def _gym_sim(pos, rom_labels, walls=()):
+    """Gym 0.6 (5x5, exit warp (2,4) to the town): the ROM grid's regions are `rom_labels`; the live grid is open
+    except `walls` (a barrier a script opened is open here, still a wall in the ROM layout)."""
+    from pipeline.state.reader import MAP_OFFSET
+
+    sim = Sim(pos=pos, key="0.6")
+    sim._travel_nav = Nav(GYM, map_names=NAMES, areas=AREAS)
+    sim._regions = lambda key: (rom_labels if key == "0.6" else LABELS[key], lambda i: f"{key}:{i}")
+    sim.world = flat_world(5, 5, warps=[(2, 4, 0, 0, 0)])
+    for x, y in walls:
+        sim.world.grid[(y + MAP_OFFSET) * sim.world.grid_width + x + MAP_OFFSET] = 1 << 10
+    sim.on_walk = lambda sim, x, y: warp_to(sim, "0.0", (3, 3)) if (sim.s.map_num, x, y) == (6, 2, 4) else None
+    return sim
+
+
+# ROM layout: a barrier on row 2 cuts the player's region (0.6:0) off from the exit's (0.6:1)
+SPLIT = {(x, y): 0 for x in range(5) for y in (0, 1)} | {(x, y): 1 for x in range(5) for y in (3, 4)}
+
+
+def test_a_room_a_script_opened_is_left_by_the_live_grid_before_the_graph_takes_over():
+    sim = _gym_sim((2, 0), SPLIT)
+    r = sim.travel_to([0, 0])
+    assert (r["status"], r["reason"]) == ("done", "reached")
+    assert sim.walks == [(2, 4, False)]
+    assert r["legs"][0]["kind"] == "live_grid" and r["legs"][0]["at"] == [2, 4]
+
+
+def test_no_warp_reachable_on_the_live_grid_is_no_path_naming_the_warps_tried_and_the_live_region():
+    sim = _gym_sim((2, 0), SPLIT, walls=[(x, 2) for x in range(5)])
+    r = sim.travel_to([0, 0])
+    assert (r["status"], r["reason"]) == ("failed", "no_path") and sim.walks == []
+    assert r["tried_warps"] == [[2, 4]] and r["live_nodes"] == ["0.6:0"]
+    assert "live grid" in r["hint"]
+
+
+def test_a_tile_the_rom_walls_off_is_located_by_the_live_region_when_it_matches_one_node():
+    rom = {(0, 0): 0, (1, 0): 0}           # the player's (4,2) is a wall in the ROM layout, 3 tiles from region 0
+    sim = _gym_sim((4, 2), rom, walls=[(x, 2) for x in range(4)] + [(3, 3), (3, 4)])
+    sim._travel_nav = Nav(Graph(nodes=GYM.nodes, edges=GYM.edges + [edge("0.6:0", "0.0:0", "warp", at=(0, 0))]),
+                          map_names=NAMES, areas=AREAS)
+    sim.on_walk = lambda sim, x, y: warp_to(sim, "0.0", (3, 3)) if (sim.s.map_num, x, y) == (6, 0, 0) else None
+    r = sim.travel_to([0, 0])
+    assert (r["status"], r["reason"]) == ("done", "reached") and r["legs"][0]["kind"] == "warp"
+    assert sim.walks == [(0, 0, False)]
+
+
+def test_a_tile_on_no_region_with_a_live_region_matching_two_nodes_says_so_and_picks_neither():
+    rom = {(0, 0): 0, (4, 0): 1}
+    sim = _gym_sim((1, 4), rom)
+    sim._travel_nav = Nav(Graph(nodes=GYM.nodes, edges=GRAPH.edges), map_names=NAMES, areas=AREAS)
+    r = sim.travel_to([0, 0])
+    assert (r["status"], r["reason"]) == ("failed", "not_on_graph") and sim.walks == []
+    assert r["live_nodes"] == ["0.6:0", "0.6:1"] and r["tried_warps"] == []
+    assert "2 regions" in r["hint"]
+
+
+def test_a_prompt_door_front_the_live_grid_walls_off_is_not_walked_to():
+    from pipeline.state.reader import MAP_OFFSET
+
+    sim = _door_sim("SPEED ROOM. Go through?", True)
+    for x, y in ((1, 0), (0, 1), (2, 1), (1, 2)):   # the door, and a script walled its only front tile in
+        sim.world.grid[(y + MAP_OFFSET) * sim.world.grid_width + x + MAP_OFFSET] = 1 << 10
+    r = sim.travel_to([8, 1, 5, 5])
+    assert (r["status"], r["reason"]) == ("failed", "no_door_front") and sim.walks == [] and sim.interacts == []
+    assert "live grid" in r["hint"]
