@@ -223,7 +223,7 @@ class GrindMixin(StatusMixin):
             share = None
         share = share if isinstance(share, dict) else {}
         share_off = share.get("kind") == "none" or share.get("on") is False
-        n, budget = {"battles": 0, "turns": 0, "steps": 0}, 0
+        n, budget = {"battles": 0, "turns": 0, "steps": 0, "events": []}, 0   # events: every call's new_events, in order
 
         def finish(status, reason, hint=None, **extra):
             st = self._state()
@@ -237,7 +237,7 @@ class GrindMixin(StatusMixin):
                 if rate and m1.level < target:
                     info["battles_to_target"] = int(-(-(exp_for_level(target, rate) - e1) // per)) if per > 0 else None
             out = goal_result(status, goal, reason, n["steps"], st, hint)
-            out.update(battles=n["battles"], turns=n["turns"], target=target, cap=cap, lead=info,
+            out.update(battles=n["battles"], turns=n["turns"], target=target, cap=cap, lead=info, new_events=n["events"],
                        exp_share={x: share.get(x) for x in ("have", "on", "kind")} if share else "unknown")
             out["grind_event"] = {"type": "grind_session", "battles": n["battles"], "target": target, "cap": cap, "lead": lead0.nickname,
                                   "levels_before": [lead0.level], "levels_after": [m1.level], "stopped": f"{status}/{reason}"}
@@ -268,6 +268,7 @@ class GrindMixin(StatusMixin):
                 return finish("interrupted", "no_pp", f"{lead.nickname}'s {name} has no PP left: heal_at_center or an Ether, then call grind again")
             r = self.find_encounter("land", purpose="grind")
             n["steps"] += r.get("steps", 0)
+            n["events"] += r.get("new_events") or []
             if r["reason"] == "step_budget":     # grass but no land table never finds a battle: not forever
                 budget += 1
                 if budget < 3:
@@ -288,6 +289,7 @@ class GrindMixin(StatusMixin):
         r = self.battle_turn({"advance": True})
         for turn in range(MAX_TURNS + 1):
             n["steps"] += r.get("steps", 0)
+            n["events"] += r.get("new_events") or []
             if r["status"] == "done" and r["reason"] in BATTLE_END:
                 n["battles"] += 1
                 return None
