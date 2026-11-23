@@ -423,3 +423,11 @@ def test_an_area_behind_a_gate_whose_opening_is_not_placed_is_no_earlier_than_wh
     assert (land["opens_segment_reach"], land["opens_basis"]) == (3, "reach+levels") and land["segment_conflict"]
     assert (late["first_segment_reach"], late["segment_basis"]) == (6, "reach+levels")     # the later of the two
     assert (alone["first_segment_reach"], alone["segment_basis"]) == (None, "levels") and "segment_conflict" not in alone
+
+
+def test_an_area_behind_a_bike_way_is_named_as_such():
+    """Review finding 6: the Safari's north read as plain unknown; its only way is a bike's."""
+    g = Graph(nodes=[node("1.0:0"), node("2.0:0")], edges=[edge("1.0:0", "2.0:0", "gate", "bike")])
+    a = area("north", ["2.0"], level_seg=3)
+    apply_reach([a], g, [], SEGMENTS, {"1.0:0"}, {})
+    assert "a bike way (the walk tools ride no bike)" in a["segment_conflict"]["why"], a
