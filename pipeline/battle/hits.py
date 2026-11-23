@@ -55,6 +55,18 @@ NO_TARGET = {MOVE_TARGET["user"], MOVE_TARGET["opponents_field"], MOVE_TARGET["a
 HEAL_BLOCK = tuple(p for p in cph.ALL if p.name == "heal_block")    # its start and end lines (checked on the ROM)
 
 
+def _effectiveness(low: str) -> str | None:
+    """super | not_very | immune for an effectiveness page (lower case), else None. ROM: "<X> was unaffected." and
+    "<X> is unaffected!" are immune too."""
+    if "super effective" in low:
+        return "super"
+    if "not very effective" in low:
+        return "not_very"
+    if "doesn't affect" in low or "had no effect" in low or "unaffected" in low:
+        return "immune"
+    return None
+
+
 def _binding(row) -> bool:
     return any(e.get("effect") == MOVE_EFFECT_WRAP for e in getattr(row, "secondary", None) or ())
 
@@ -176,6 +188,7 @@ class HitTracker:
         self._closed: list[dict] = []
         self._prev: tuple[dict, str | None] | None = None   # the last closed hit and its target side
         self._own: tuple[dict, str | None, int | None] | None = None  # the last closed move: hit, self kind, user's HP
+        self._volley: list[dict] = []        # the last move's closed records, until the next move: its late pages
         self._confused: str | None = None    # the battler the last "X is confused!" named, until a move is used
         self._binders: dict[tuple[str, str], tuple] = {}   # (side, binding move) -> (its user's name, its position)
         self._blocked: set[int] = set()      # personalities under Heal Block: Leech Seed heals them 0
@@ -275,6 +288,7 @@ class HitTracker:
         elif "hurt itself in its confusion" in low:
             # its own record on the battler "X is confused!" named (else unknown): never the open hit's damage
             self._close()
+            self._volley = []
             name, self._confused = self._confused, None
             tside = side_of(name, snap) if name else "unknown"
             self._begin(snap, s, side=tside, attacker=name, move=None, source="confusion", target=name,
@@ -282,7 +296,7 @@ class HitTracker:
                         **self._seats(snap, name or "", tside, True))
         elif (m := MOVE_RE.match(s)) and " to get pumped" not in low and "instructed" not in low:
             self._close()
-            self._confused = None
+            self._confused, self._volley = None, []
             side = side_of(m.group(1), snap)
             # "<user> used <item>!" (sText_PlayerUsedItem / sText_TrainerUsedItem): a bag item or ball, not a move;
             # a Pokémon never uses a bag item, so a trainer named like a battler on the field is still the user
@@ -336,16 +350,20 @@ class HitTracker:
             self._begin(snap, s, side=side, attacker=att, move=move, source=source, target=name, heal=heal, d=d,
                         residual=True, unknown=unknown, **seats)
             self._open.update(sap=sap, folded=folded)
+        elif (late := self._late_page(o, low, s)) is not None:
+            # a multi-hit move prints its effectiveness and "Hit N time(s)!" after its target's faint, and after what
+            # the hit caused (Rough Skin): those pages are the move's, never a residual's
+            for r in late:
+                if eff := _effectiveness(low):
+                    r["effectiveness"] = eff
+                elif "multi_hit_split" not in r["unknown"]:
+                    r["unknown"].append("multi_hit_split")
+                r["text"] += " " + s
         elif o is not None:
             if "critical hit" in low:
                 o["hit"]["crit"] = True
-            elif "super effective" in low:
-                o["hit"]["effectiveness"] = "super"
-            elif "not very effective" in low:
-                o["hit"]["effectiveness"] = "not_very"
-            # ROM: "<X> was unaffected." and "<X> is unaffected!"
-            elif "doesn't affect" in low or "had no effect" in low or "unaffected" in low:
-                o["hit"]["effectiveness"] = "immune"
+            elif eff := _effectiveness(low):
+                o["hit"]["effectiveness"] = eff
             # "<X> protected itself!" is the miss message of a move Protect blocked (MOVE_RESULT_MISSED)
             elif "missed" in low or "avoided" in low or "protected itself" in low:
                 o["hit"]["missed"] = True
@@ -357,6 +375,14 @@ class HitTracker:
                 return
             self._named(o, s, snap)
             o["hit"]["text"] += " " + s
+
+    def _late_page(self, o: dict | None, low: str, s: str) -> list[dict] | None:
+        """The last move's record an effectiveness or hit-count page belongs to, when no hit of that move is open
+        any more (its target fainted, or a residual it caused opened since) in the same turn; else None. One target
+        only: a spread move's late page may name either target (left as before)."""
+        if len(self._volley) != 1 or (o is not None and not o["residual"]) or self._volley[0]["turn"] != self.turn:
+            return None
+        return self._volley if _effectiveness(low) in ("super", "not_very") or MULTI_RE.search(s) else None
 
     @staticmethod
     def _residual(s: str) -> tuple[str, str, bool, int | None] | None:
@@ -504,6 +530,8 @@ class HitTracker:
         if h["source"] != "self":            # a foe the user's Explosion KOs after the user's faint is still its hit
             self._prev = (h, o["tside"])
         self._own = (h, self_kind(self._effect, h["move"], o["said"]), o["ahp"]) if move else None
+        if move:
+            self._volley = [h]
         return h
 
     def _own_move(self, side: str) -> tuple[dict, str | None, int | None] | None:
