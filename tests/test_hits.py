@@ -427,3 +427,21 @@ def test_bide_is_not_a_no_target_move():
                     ("Wild WURMPLE fainted!", snap(foe_hp=0))], effect=lambda m: "EFFECT_BIDE" if m == "Bide" else None)
     assert (hits[0]["move"], hits[0]["target"], hits[0]["damage"]) == ("Bide", "WURMPLE", 12)
     assert ev[0]["type"] == "ko" and ev[0]["hit"]["move"] == "Bide"
+
+
+def test_a_multi_hit_kos_effectiveness_printed_after_the_faint_is_the_moves():      # task 30 fault 4, item 143
+    ev, hits = run([("HOTWINGS used DOUBLE KICK!", snap()), ("Wild WURMPLE fainted!", snap(foe_hp=0)),
+                    ("It's super effective!", snap(foe_hp=0)), ("Hit 1 time(s)!", snap(foe_hp=0))])
+    assert ev[0]["hit"]["effectiveness"] == "super" and hits[0]["effectiveness"] == "super"
+    assert "multi_hit_split" in hits[0]["unknown"] and hits[0]["text"].endswith("Hit 1 time(s)!")
+    # a residual the hit caused, between the faint and the pages, never takes them
+    ev, hits = run([("HOTWINGS used DOUBLE KICK!", snap()), ("Wild WURMPLE fainted!", snap(you_hp=18, foe_hp=0)),
+                    ("HOTWINGS was hurt by Wild WURMPLE's Rough Skin!", snap(you_hp=16, foe_hp=0)),
+                    ("It's not very effective…", snap(you_hp=16, foe_hp=0)), ("Hit 1 time(s)!", snap(you_hp=16, foe_hp=0))])
+    assert ev[0]["hit"]["effectiveness"] == "not_very"
+    assert [(h["source"], h["effectiveness"]) for h in hits] == [("move", "not_very"), ("other", "normal")]
+    # the next move's page is the next move's, a single hit's own pages stay its own
+    _, hits = run([("HOTWINGS used EMBER!", snap()), ("It's super effective!", snap(foe_hp=5)),
+                   ("Wild WURMPLE fainted!", snap(foe_hp=0)), ("Wild WURMPLE used TACKLE!", snap(foe_hp=0)),
+                   ("It's not very effective…", snap(you_hp=15, foe_hp=0))])
+    assert [h["effectiveness"] for h in hits] == ["super", "not_very"]

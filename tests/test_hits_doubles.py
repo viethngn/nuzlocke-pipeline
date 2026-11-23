@@ -240,3 +240,15 @@ def test_two_foes_using_one_binding_move_leave_the_binder_unknown():
                    ("GALE is hurt by Sand Tomb!", field(names=names))], settled=field(left=17, names=names))
     tomb = hits[-1]
     assert (tomb["side"], tomb["attacker"], tomb["attacker_pos"], tomb["unknown"]) == ("foe", None, None, ["attacker"])
+
+
+def test_a_multi_hit_kos_late_effectiveness_after_a_contact_ability_is_the_moves():     # task 30 fault 4
+    names = ("GALE", "KNOT", "CARVA", "KRAB")
+    ev, hits = run([("GALE used Double Kick!", field(names=names)), ("A critical hit!", field(names=names)),
+                    ("The opposing CARVA fainted!", field(fl=0, names=names)),
+                    ("GALE was hurt by the opposing CARVA's Rough Skin!", field(left=18, fl=0, names=names)),
+                    ("It's super effective!", field(left=18, fl=0, names=names)),
+                    ("Hit 1 time(s)!", field(left=18, fl=0, names=names))], settled=field(left=18, fl=0, names=names))
+    assert ev[0]["type"] == "ko" and ev[0]["hit"]["effectiveness"] == "super" and ev[0]["hit"]["crit"] is True
+    skin = next(h for h in hits if h["source"] != "move")
+    assert skin["effectiveness"] == "normal" and "Hit 1" not in skin["text"]

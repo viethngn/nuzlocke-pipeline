@@ -152,6 +152,8 @@ class FieldHitTracker(HitTracker):
                 seat = next(iter(s)) if len(s := self._seeders.get(h["side"], ())) == 1 else None
                 out.append(self._sap(r, o, tp, seat, SIDE_POS.get(h["side"], ())))
         self._closed += out
+        if not o["residual"]:
+            self._volley = out
         return out
 
     def _faint(self, name: str, snap: dict, text: str) -> dict:
