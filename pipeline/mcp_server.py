@@ -446,12 +446,13 @@ def walk_to(x: int, y: int, avoid_grass: bool = True, fight_trainers: bool = Fal
 
 @mcp.tool()
 def travel_to(target: str | list[int], avoid_grass: bool = True, fight_trainers: bool = False, confirm: bool = False,
-              reason: str | None = None, detour_limit: float | None = 1.5) -> dict:
-    """[act] Travel across maps to `target`: a place name or area id, "group.num", [group, num], [group, num, x, y], "pokemon_center" / "mart" (the nearest) or "<town> Pokemon Center" / "<town> Mart", or a building as map_name gives it; an ambiguous name fails with `candidates`. Plans over the ROM world graph with the gates you can open now (badges, HMs, story flags) and walks leg by leg as walk_to does, with the same stops, `avoid_grass`, `fight_trainers`, `confirm` and `detour_limit` (per leg). Call again with the same target to resume. Returns {status, reason, legs, grass, trainers, ...} (done adds `map_name`, `town`); failed/no_path names the closed gates (`closed`). `reason` is logged. Details: help("walking")"""
+              reason: str | None = None, detour_limit: float | None = 1.5, try_doors: bool = False) -> dict:
+    """[act] Travel across maps to `target`: a place name or area id, "group.num", [group, num], [group, num, x, y], "pokemon_center" / "mart" (the nearest) or "<town> Pokemon Center" / "<town> Mart", or a building as map_name gives it. Plans over the ROM world graph with the gates you can open now and walks each leg as walk_to does, with the same stops, `avoid_grass`, `fight_trainers`, `confirm` (only the encounter's consent) and `detour_limit`. try_doors=True: walk to a door whose lock can not be read and try it (else the trip stops before it). Call again with the same target to resume. Returns {status, reason, legs, grass, trainers, ...}; no_path names the closed gates (`closed`). `reason` is logged. Details: help("walking")"""
     args = {"target": target, "avoid_grass": avoid_grass, "fight_trainers": fight_trainers, "confirm": confirm,
-            "reason": reason, "detour_limit": detour_limit}
+            "reason": reason, "detour_limit": detour_limit, "try_doors": try_doors}
     return _play("travel_to", args, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].travel_to(
-        target, avoid_grass=avoid_grass, fight_trainers=fight_trainers, confirm=confirm, detour_limit=detour_limit))))
+        target, avoid_grass=avoid_grass, fight_trainers=fight_trainers, confirm=confirm, detour_limit=detour_limit,
+        try_doors=try_doors))))
 
 
 @mcp.tool()
@@ -677,7 +678,19 @@ def grind(move: int | str, target_level: int | None = None, max_battles: int = 2
                 return f"rule_check_failed: the rules could not be checked ({type(e).__name__}: {e}); nothing was pressed"
         return _with_battle_hint(_get_ctx()[2].grind(move, target_level, cap, max_battles, check=check))
 
-    return _shown(_play("grind", args, lambda: _guard(run)))
+    return _without_hits(_shown(_play("grind", args, lambda: _guard(run))))
+
+
+def _without_hits(out):
+    """grind's result as the player sees it: the recorder has logged every event, so the per-hit `hits` events
+    (about 40 KB over 20 battles) are left out here and counted; every other event stays."""
+    evs = out.get("new_events") if isinstance(out, dict) else None
+    if not isinstance(evs, list):
+        return out
+    kept = [e for e in evs if not (isinstance(e, dict) and e.get("type") == "hits")]
+    if len(kept) == len(evs):
+        return out
+    return {**out, "new_events": kept, "hits_left_out": len(evs) - len(kept)}
 
 
 @mcp.tool()
@@ -698,7 +711,7 @@ def sell(item: str, qty: int = 1, confirm: bool = False, reason: str | None = No
 def nickname(name: str, reason: str | None = None) -> dict:
     """[act] Type `name` on the open naming keyboard and confirm it (answer yes to the nickname prompt with answer_prompt first). Refused before pressing: not on the keyboard, a character the keyboard lacks, too long, or a name already used in the run (names are unique in the run). done/named records a `nickname` event; the result has `what` (pokemon, player, box) and the run's naming `theme`. `reason` is logged. Details: help("field")"""
     args = {"name": name, "reason": reason}
-    return _play("nickname", args, lambda: _guard(lambda: _with_theme(_get_ctx()[2].nickname(name))))
+    return _shown(_play("nickname", args, lambda: _guard(lambda: _with_theme(_get_ctx()[2].nickname(name)))))
 
 
 @mcp.tool()

@@ -1041,7 +1041,9 @@ TOPICS: dict[str, dict] = {
                         "the kind was unreadable) records none. A catch with a full party is sent to the PC after the name: "
                         "the result has `where: \"box\"`, and the log records the catch "
                         "(`in_party: false`), which uses the area like any catch, and `sent_to_pc: true` when the box read-back "
-                        "proves it. The run's naming `theme` is guidance, not checked. A catch with no nickname at the end of its battle is noted in the "
+                        "proves it. The run's naming `theme` is guidance, not checked. done/named carries "
+                        "`nickname_event` {name, species, where, party_slot or box and box_slot}, counted from 0 like "
+                        "every index the tools show. A catch with no nickname at the end of its battle is noted in the "
                         "log (nickname_missing) until a name is logged; after nickname or a PC tool, one named in a box"
                         " but unnamed in the log gets its `nickname` event from the box. A name typed past the tools "
                         "(raw presses) that is already used in the run is noted (nickname_duplicate); the log keeps "
@@ -1096,7 +1098,9 @@ TOPICS: dict[str, dict] = {
                      "rule_blocked while an unusable gift (D-177) is in the party: deposit it first. `new_events` "
                      "lists, in order, the events of every battle of the call (KOs, faints, level-ups, battle "
                      "ends), so a faint in an earlier battle shows there. On an emulator or bridge error the result "
-                     "is {error, new_events} with the battles already played."}},
+                     "is {error, new_events} with the battles already played. The per-turn `hits` events are left out of "
+                     "`new_events` here (they are in the log); `hits_left_out` counts them. Deaths, faints, catches, "
+                     "level-ups, learn and evolution prompts and rule notes always stay."}},
     "notes": {"question": "How do I keep notes, read the run back, ask the user, or leave something for the comic?",
         "tools": {
             "narrate": "a story line or a note",
