@@ -1,5 +1,6 @@
 """triggers: what each step trigger's script does on each branch (push back, change tiles, run a special, scene)."""
 import struct
+from collections import Counter
 
 from pipeline.rom.extract.triggers import coord_triggers, step_triggers, trigger_gates
 from tests.test_extract_scan import ROM_FILE, SEAGLASS, B, a, ctx_for, mi, needs_rom
@@ -158,6 +159,64 @@ def test_the_step_writes_triggers_json(monkeypatch):
     assert any(k == "step trigger" for k, _a, _d in ctx.report.undecoded_items)
 
 
+# -- review fixes: battles, turns in place, warps, object moves, switch ends, contradictions --------------------------
+
+def move_player(movement):        # applymovement 0xFF, <movement>
+    return b"\x4f" + struct.pack("<HI", 0xFF, a(movement))
+
+
+def build_more():
+    b = B()
+    b.put(0x7E00, b"\x01\x1d\xfe")                     # FACE_UP, WALK_IN_PLACE_NORMAL_DOWN: turns in place
+    b.put(0x7E10, b"\x01\x08\xfe")                     # FACE_UP, WALK_NORMAL_DOWN: a step
+    b.put(0x4000, b"\x5c\x00\x05\x00\x00\x00" + struct.pack("<II", a(0x7000), a(0x7000)) + setvar(OWN, 1) + END)
+    b.put(0x4100, move_player(0x7E00) + END)
+    b.put(0x4200, move_player(0x7E10) + END)
+    b.put(0x4300, b"\x39\x01\x02\x03" + struct.pack("<HH", 4, 5) + END)              # warp 1.2 warp 3 (4, 5)
+    b.put(0x4400, b"\x53\x03\x00" + END)                                          # removeobject 3
+    # a push, then a called switch: case 1 and 2 return; no case matched ends the script there
+    b.put(0x4500, move_player(0x7E10) + b"\x04" + struct.pack("<I", a(0x4540)) + setvar(OWN, 1) + END)
+    b.put(0x4540, compare(0x8004, 1) + goto_if(1, 0x4580) + compare(0x8004, 2) + goto_if(1, 0x4580) + END)
+    b.put(0x4580, b"\x03")
+    # var != 1, then var == 1: the second side can not happen
+    b.put(0x4600, compare(0x4050, 1) + goto_if(5, 0x4640) + END)
+    b.put(0x4640, compare(0x4050, 1) + goto_if(1, 0x4680) + END)
+    b.put(0x4680, SETMETATILE + END)
+    b.events(coords=[coord(7, 7, 0x4000), coord(8, 8, 0x4100), coord(8, 9, 0x4200), coord(9, 9, 0x4300),
+                     coord(9, 10, 0x4400), coord(10, 10, 0x4500), coord(11, 11, 0x4600)])
+    ctx = ctx_for(b, [mi(group=0, num=1, events=0x1000)])
+    return {tuple(r["at"]): r for r in coord_triggers(ctx.rom, ctx.profile, ctx.data["maps"])[0]["0.1"]}
+
+
+def test_a_script_goes_on_after_a_battle_without_a_script_pointer():
+    r = build_more()[(7, 7)]
+    assert r["kind"] == "scene" and r["sets"]["vars"] == [[OWN, 1]]
+
+
+def test_a_turn_in_place_is_not_a_push_and_a_step_is():
+    t = build_more()
+    assert t[(8, 8)]["kind"] == "ambient" and not t[(8, 8)]["branches"][0]["moves_player"]
+    assert t[(8, 9)]["kind"] == "push_back"
+
+
+def test_a_warp_or_an_object_moved_by_a_live_trigger_is_an_unknown_effect():
+    t = build_more()
+    assert t[(9, 9)]["kind"] == "unknown_effect" and t[(9, 9)]["branches"][0]["warps"] == [[1, 2, 3, 4, 5]]
+    assert t[(9, 10)]["kind"] == "unknown_effect" and t[(9, 10)]["branches"][0]["moves_objects"] == [3]
+
+
+def test_a_switch_end_no_case_reaches_is_kept_but_does_not_decide_the_kind():
+    r = build_more()[(10, 10)]
+    assert r["kind"] == "scene" and "push_back" not in r["kinds"]
+    (unsure,) = [b for b in r["branches"] if b.get("unsure")]
+    assert unsure["classes"] == ["push_back"] and unsure["unknown"] is None
+
+
+def test_a_side_that_contradicts_what_the_path_knows_is_dropped():
+    r = build_more()[(11, 11)]
+    assert r["kind"] == "ambient" and all(b["setmetatile"] == 0 for b in r["branches"])
+
+
 @needs_rom
 def test_the_survey_cases_on_seaglass():
     from pipeline.rom.extract.maps import list_maps
@@ -176,3 +235,5 @@ def test_the_survey_cases_on_seaglass():
     mf = t[("24.0", (14, 18))]
     assert (mf["kind"], mf["var"], 819 in mf["sets"]["flags"]) == ("scene", 0x40BF, True)
     assert ("0.26", (17, 37)) not in t and t[("0.26", (17, 38))]["kind"] == "ambient"
+    assert Counter(r["kind"] for rs in d.values() for r in rs) == {"ambient": 121, "scene": 111, "unknown_effect": 83,
+                                                      "push_back": 34, "map_change": 24}

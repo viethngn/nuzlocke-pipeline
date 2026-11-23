@@ -358,6 +358,17 @@ def test_a_trigger_on_another_elevation_costs_nothing():
     assert len(plan_path(_fenced(), (0, 0), 3, (6, 0), [], triggers=trigger_costs(recs, set()))) == 16
 
 
+def test_a_trigger_on_an_elevation_0_tile_fires_for_the_elevation_the_player_came_with():
+    """PlayerGetElevation is the last elevation other than 0 and 15: on a 0 tile, the one of the tile before."""
+    w = _fenced()
+    w.grid[(0 + 7) * GW + 3 + 7] &= ~(0xF << 12)                 # the gap at (3, 0) is an elevation-0 tile
+    recs = {(3, 0): [trig((3, 0), kind="map_change", elevation=3)]}
+    crossed = []
+    assert len(plan_path(w, (0, 0), 3, (6, 0), [], triggers=trigger_costs(recs, set()), crossed=crossed)) == 16
+    assert len(plan_path(w, (0, 0), 3, (2, 0), [], crossed=crossed)) == 2
+    assert plan_path(w, (2, 0), 3, (3, 0), [], crossed=crossed) == ["right"] and crossed == [(3, 0, 3)]
+
+
 def test_crossed_lists_each_entered_tile_with_its_elevation():
     crossed = []
     assert plan_path(make_world(), (0, 0), 0, (2, 0), [], crossed=crossed) == ["right", "right"]

@@ -46,7 +46,7 @@ _OPP = {"north": "south", "south": "north", "east": "west", "west": "east"}
 OBJ_ELEVATION, EV_ELEVATION, CO_VAR, CO_VALUE = 8, 4, 6, 8   # object template; coord / bg event
 # The version of the rules that split a map into regions (node ids). Bump it when such a rule changes: a stored graph
 # with an older number has node ids the live regions no longer match (travel refuses it, world_graph_stale).
-REGION_RULES = 3
+REGION_RULES = 4
 SIDE_STEP = {"north": (0, -1), "south": (0, 1), "west": (-1, 0), "east": (1, 0)}
 
 
@@ -183,9 +183,19 @@ def _gate_cells(src: MapSource, obstacles: dict[int, str], balls: set[int],
             v = src.grid[y * md.width + x]
             if (v >> 10) & 3 == 0 and md.behavior(v & 0x3FF) == B.MB_WATERFALL and (x, y) not in cells:
                 cells[(x, y)] = "waterfall"
+    def el(x, y):
+        return src.grid[y * md.width + x] >> 12 & 0xF
+
     for x, y, elev, item in triggers:
-        if 0 <= x < md.width and 0 <= y < md.height and (x, y) not in cells \
-                and elev in (0, src.grid[y * md.width + x] >> 12 & 0xF):
+        if not (0 <= x < md.width and 0 <= y < md.height) or (x, y) in cells:
+            continue
+        # a coord event compares the player's last elevation other than 0 and 15 (PlayerGetElevation): on a 0 or 15
+        # tile that is the one he came with. shortcut: only a walkable neighbour's elevation is looked at, not a run of
+        # 0 / 15 tiles before it; follow the run if a ROM gates a trigger reached that way
+        came = {el(x + dx, y + dy) for dx, dy, _b in _DIRS.values()
+                if 0 <= x + dx < md.width and 0 <= y + dy < md.height
+                and not src.grid[(y + dy) * md.width + x + dx] >> 10 & 3} if el(x, y) in (0, 15) else set()
+        if elev in (0, el(x, y)) or elev in came:
             cells[(x, y)] = f"item:{item}"
     return cells, solid - set(cells)
 

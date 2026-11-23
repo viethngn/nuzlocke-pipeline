@@ -138,6 +138,15 @@ def test_an_item_push_back_trigger_is_an_item_gate_at_its_elevation_only():
     assert not build_graph_from_sources([corridor], triggers={"0.0": [[1, 1, 4, 266]]}).edges        # never fires
 
 
+def test_an_item_trigger_on_an_elevation_0_tile_is_a_gate_when_a_neighbour_has_its_elevation():
+    """On a 0 tile the player keeps the elevation he came with (PlayerGetElevation): an elevation-3 trigger there fires
+    for a player coming from the elevation-3 tiles around it."""
+    corridor = make_map("0.0", ["#.#", "#o#", "#.#"])        # "." elevation 3, "o" elevation 0
+    g = build_graph_from_sources([corridor], triggers={"0.0": [[1, 1, 3, 266]]})
+    assert len(g.nodes) == 2 and {e["gate"] for e in g.edges} == {"item:266"}
+    assert len(build_graph_from_sources([corridor], triggers={"0.0": [[1, 1, 4, 266]]}).nodes) == 1
+
+
 def test_an_object_that_never_moves_is_solid_unless_a_script_of_its_map_moves_it():
     """No hide flag and MOVEMENT_TYPE_FACE_DOWN (8): a wall; a wanderer (2) is floor; moved by a script: floor."""
     def corridor(movement):
@@ -476,5 +485,9 @@ def test_the_survey_prompt_doors_and_rock_on_seaglass(rom_graph):
     assert by[(1, 105)]["needs"] == [{"var": 0x4085, "op": ">=", "value": 6}]
     assert by[(1, 79)]["needs"] == [{"trainer": 0x47, "beaten": True}]
     assert not [d for d in g.dropped if "8.1 warpdoor" in d["detail"]]
+    # the desert's item gates: all ten trigger tiles (four of them elevation-0 tiles) split its two sides off
+    assert g.notes["step triggers turning back without an item (gate item:<id>)"] == 10
+    sides = {(e["from"], e["to"]) for e in g.edges if e["map"] == "0.26" and str(e["gate"]).startswith("item:")}
+    assert len({n for p in sides for n in p}) == 3
     rocks = [e for e in g.edges if e["map"] == "0.26" and e.get("obstacle") in ([18, 101], [19, 100])]
     assert sorted((e["obstacle"], e["at"]) for e in rocks) == [([18, 101], [18, 100]), ([18, 101], [18, 102])]
