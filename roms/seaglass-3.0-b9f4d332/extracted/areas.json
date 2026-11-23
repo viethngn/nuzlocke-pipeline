@@ -31939,8 +31939,13 @@
      ],
      "requires": [],
      "available_from_segment": 6,
-     "opens_segment_reach": null,
-     "opens_basis": "levels"
+     "opens_segment_reach": 7,
+     "opens_basis": "reach+levels",
+     "segment_conflict": {
+      "level": 6,
+      "reach": 7,
+      "why": "every way is closed by the door at 0.46 (36, 6) of a layout a map script swaps in (behind a game variable), whose opening is not placed: no earlier than segment 7, where that way is first reached"
+     }
     }
    },
    "by_map": {
@@ -32034,8 +32039,13 @@
       ],
       "requires": [],
       "available_from_segment": 6,
-      "opens_segment_reach": null,
-      "opens_basis": "levels"
+      "opens_segment_reach": 7,
+      "opens_basis": "reach+levels",
+      "segment_conflict": {
+       "level": 6,
+       "reach": 7,
+       "why": "every way is closed by the door at 0.46 (36, 6) of a layout a map script swaps in (behind a game variable), whose opening is not placed: no earlier than segment 7, where that way is first reached"
+      }
      }
     },
     "24.81": {
@@ -32128,8 +32138,13 @@
       ],
       "requires": [],
       "available_from_segment": 6,
-      "opens_segment_reach": null,
-      "opens_basis": "levels"
+      "opens_segment_reach": 7,
+      "opens_basis": "reach+levels",
+      "segment_conflict": {
+       "level": 6,
+       "reach": 7,
+       "why": "every way is closed by the door at 0.46 (36, 6) of a layout a map script swaps in (behind a game variable), whose opening is not placed: no earlier than segment 7, where that way is first reached"
+      }
      }
     },
     "24.84": {
@@ -32245,9 +32260,14 @@
    ],
    "items": [],
    "min_wild_level": 33,
-   "first_segment_reach": null,
-   "segment_basis": "levels",
-   "order_reach": 73
+   "first_segment_reach": 7,
+   "segment_basis": "reach+levels",
+   "segment_conflict": {
+    "level": 6,
+    "reach": 7,
+    "why": "every way is closed by the door at 0.46 (36, 6) of a layout a map script swaps in (behind a game variable), whose opening is not placed: no earlier than segment 7, where that way is first reached"
+   },
+   "order_reach": 75
   },
   {
    "id": "sootopolis-city",
@@ -32821,7 +32841,7 @@
    "min_wild_level": 5,
    "first_segment_reach": null,
    "segment_basis": "levels",
-   "order_reach": 74
+   "order_reach": 73
   },
   {
    "id": "safari-zone",
@@ -33456,8 +33476,13 @@
       ],
       "requires": [],
       "available_from_segment": 6,
-      "opens_segment_reach": null,
-      "opens_basis": "levels"
+      "opens_segment_reach": 6,
+      "opens_basis": "reach+levels",
+      "segment_conflict": {
+       "level": 6,
+       "reach": 5,
+       "why": "every way is closed by a bike way (the walk tools ride no bike), whose opening is not placed: no earlier than segment 5, where that way is first reached"
+      }
      },
      "water": {
       "slots": [
@@ -33508,8 +33533,13 @@
        }
       ],
       "available_from_segment": 6,
-      "opens_segment_reach": null,
-      "opens_basis": "levels"
+      "opens_segment_reach": 6,
+      "opens_basis": "reach+levels",
+      "segment_conflict": {
+       "level": 6,
+       "reach": 5,
+       "why": "every way is closed by a bike way (the walk tools ride no bike), whose opening is not placed: no earlier than segment 5, where that way is first reached"
+      }
      },
      "old_rod": {
       "slots": [
@@ -33535,8 +33565,13 @@
        }
       ],
       "available_from_segment": 6,
-      "opens_segment_reach": null,
-      "opens_basis": "levels"
+      "opens_segment_reach": 6,
+      "opens_basis": "reach+levels",
+      "segment_conflict": {
+       "level": 6,
+       "reach": 5,
+       "why": "every way is closed by a bike way (the walk tools ride no bike), whose opening is not placed: no earlier than segment 5, where that way is first reached"
+      }
      },
      "good_rod": {
       "slots": [
@@ -33569,8 +33604,13 @@
        }
       ],
       "available_from_segment": 6,
-      "opens_segment_reach": null,
-      "opens_basis": "levels"
+      "opens_segment_reach": 6,
+      "opens_basis": "reach+levels",
+      "segment_conflict": {
+       "level": 6,
+       "reach": 5,
+       "why": "every way is closed by a bike way (the walk tools ride no bike), whose opening is not placed: no earlier than segment 5, where that way is first reached"
+      }
      },
      "super_rod": {
       "slots": [
@@ -33617,8 +33657,13 @@
        }
       ],
       "available_from_segment": 6,
-      "opens_segment_reach": null,
-      "opens_basis": "levels"
+      "opens_segment_reach": 6,
+      "opens_basis": "reach+levels",
+      "segment_conflict": {
+       "level": 6,
+       "reach": 5,
+       "why": "every way is closed by a bike way (the walk tools ride no bike), whose opening is not placed: no earlier than segment 5, where that way is first reached"
+      }
      }
     },
     "26.1": {
@@ -33711,8 +33756,13 @@
       ],
       "requires": [],
       "available_from_segment": 6,
-      "opens_segment_reach": null,
-      "opens_basis": "levels"
+      "opens_segment_reach": 6,
+      "opens_basis": "reach+levels",
+      "segment_conflict": {
+       "level": 6,
+       "reach": 5,
+       "why": "every way is closed by a bike way (the walk tools ride no bike), whose opening is not placed: no earlier than segment 5, where that way is first reached"
+      }
      },
      "rock_smash": {
       "slots": [
@@ -33763,8 +33813,13 @@
        }
       ],
       "available_from_segment": 6,
-      "opens_segment_reach": null,
-      "opens_basis": "levels"
+      "opens_segment_reach": 6,
+      "opens_basis": "reach+levels",
+      "segment_conflict": {
+       "level": 6,
+       "reach": 5,
+       "why": "every way is closed by a bike way (the walk tools ride no bike), whose opening is not placed: no earlier than segment 5, where that way is first reached"
+      }
      }
     },
     "26.2": {
@@ -34703,7 +34758,7 @@
     "reach": 6,
     "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
    },
-   "order_reach": 75
+   "order_reach": 74
   },
   {
    "id": "mapsec-87",
