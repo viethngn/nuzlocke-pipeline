@@ -555,13 +555,14 @@ class TravelMixin:
     # -- locating
     def _locate(self, state, world) -> str | None:
         """The stored node of the player's tile; off every ROM region, the nearest labelled tile's node only when the
-        live grid joins the player to it (a live region that joins two nodes, or a sealed pocket, is not placed)."""
+        live grid joins the player to it (a live region that joins two nodes, a sealed pocket or an unread room is not
+        placed)."""
         label, node_id = self._regions(f"{state.map_group}.{state.map_num}")
         i = _region_at(label, (state.x, state.y))
         if i is None or (state.x, state.y) in label:
             return None if i is None else node_id(i)
         live = self._live_nodes(state, world)
-        return node_id(i) if live is None or live == {node_id(i)} else None
+        return node_id(i) if live == {node_id(i)} else None      # an unread room (None) places nothing
 
     def _live_nodes(self, s, world) -> set[str] | None:
         """The stored graph's nodes of this map that share tiles with the player's region on the LIVE grid (a script may
@@ -606,7 +607,7 @@ class TravelMixin:
 
     # -- the tool
     def travel_to(self, target, avoid_grass: bool = True, max_legs: int = 50, fight_trainers: bool = False,
-                  confirm: bool = False, detour_limit: float | None = 1.5) -> dict:
+                  confirm: bool = False, detour_limit: float | None = 1.5, try_doors: bool = False) -> dict:
         goal = {"type": "travel_to", "target": target, "avoid_grass": avoid_grass}
         legs: list[dict] = []
         total = {"steps": 0}
@@ -733,12 +734,13 @@ class TravelMixin:
                     why = plan["reason"] if shut is None else "the player's region has no open way in the stored graph"
                     return res("failed", "no_path", hint=why + seen_live + no_warp, **({"closed": plan["closed"]} | more))
             else:
-                if not legs and not confirm and (doors := gates.unknown_doors(plan["edges"])):
+                # the door's own consent: `confirm` is only the encounter's
+                if not legs and not try_doors and (doors := gates.unknown_doors(plan["edges"])):
                     return res("interrupted", "door_condition_unknown", doors=doors,
                                hint="nothing was pressed: the way goes through " + "; ".join(
                                    f"the door at {tuple(d['at'])} of map {d['map']}, which opens only "
                                    + " and ".join(d["needs"]) for d in doors)
-                               + ". Call again with confirm=True to walk there anyway (it may refuse at the door)")
+                               + ". Call again with try_doors=True to walk there and try the door")
                 edge = plan["edges"][0]
                 for e in plan["edges"][1:]:        # one tile per current node: ride the whole run in one walk
                     if edge["gate"] != "current" or e["gate"] != "current" or e["map"] != edge["map"]:
@@ -814,10 +816,17 @@ class TravelMixin:
         if not starts:
             return []
         gates = self._gate_view(s)
+        here_key = f"{s.map_group}.{s.map_num}"
+
+        def first_leg_open(edges) -> bool:     # travel_to refuses a plan whose first leg the live grid can not walk
+            e = edges[0] if edges else None
+            return e is None or e["map"] != here_key or plan_path(
+                world, (s.x, s.y), s.elevation, tuple(e["at"]), s.objects,
+                swim=nav.nodes[e["from"]]["kind"] == "water") is not None
         # the walk to each plan's first edge is counted in steps on the live grid, so any node of the live region can start it
         plans = sorted(min(((p["cost"], k, p["edges"]) for p in ps), key=lambda t: t[0]) for k in keys
                        if (ps := [p for h in starts for p in [nav.plan(h, set(nav.by_map.get(k, ())), gates)]
-                                  if not p.get("no_path")]))
+                                  if not p.get("no_path") and first_leg_open(p["edges"])]))
         out = []
         for _, k, edges in plans[:limit]:
             key, w, pos, elev, objs = f"{s.map_group}.{s.map_num}", world, (s.x, s.y), s.elevation, s.objects

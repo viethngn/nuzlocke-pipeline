@@ -1,4 +1,6 @@
 """walk_to and trainer sight lines (tides-03: a hurt party walked into two trainers on Route 102)."""
+import pytest
+
 from pipeline.exec.executor import LAND_WAIT
 from pipeline.exec.navigator import TRAINER_FLAGS_START, sight_tiles
 from pipeline.state.reader import Obj
@@ -341,6 +343,22 @@ def test_a_warp_onto_a_tile_a_next_map_trainer_sees_stops_before_the_warp_press(
     assert "fight_trainers=True" in r["hint"] and "beaten unknown" in r["hint"]
 
 
+@pytest.mark.parametrize("watchers,two", [
+    ([{"trainer": "Twins Amy & Liv", "at": [4, 1], "tiles": {(4, 4)}, "double": True}], False),
+    ([{"trainer": "Hiker A", "at": [4, 1], "tiles": {(4, 4)}}, {"trainer": "Hiker B", "at": [3, 4], "tiles": {(4, 4)}}],
+     True)])
+def test_an_arrival_into_a_double_battle_says_so_as_the_current_map_stop_does(watchers, two):
+    """Review of 8b42894: a double trainer (or two trainers) at the arrival was not said to start a double battle."""
+    sim, ex = warp_setup(trainer(7, 1))
+    dst = next_map(trainer(7, 1))
+    ex._map_world = lambda key: dst
+    ex._watchers = lambda s, w, objs=None: watchers if w is dst else []
+    r = ex.walk_to(2, 0)
+    assert r["reason"] == "trainer_ahead" and r["double"] is True and r.get("two_trainers", False) is two
+    assert "fewer than two usable" in r["hint"] and "next map 1.5" in r["hint"]
+    assert ("starts one double battle against both" if two else "This starts a double battle") in r["hint"]
+
+
 def test_fight_trainers_takes_the_warp_into_a_watched_arrival():
     sim, ex = warp_setup(trainer(4, 1))
     r = ex.walk_to(2, 0, fight_trainers=True)
@@ -388,6 +406,15 @@ def test_a_hole_with_no_warp_event_is_walked_onto_only_as_the_goal():
     assert (r["reason"], sim.presses) == ("warp_ahead", ["Right"]) and "hole" in r["hint"]
     assert ex.step("right", 2)["reason"] == "warp_ahead" and sim.presses == ["Right"]
     assert ex.walk_to(2, 0)["status"] == "done" and (sim.s.x, sim.s.y) == (2, 0)
+
+
+def test_step_stops_before_a_hole_that_is_its_last_tile():
+    """Review of 8b42894: the goal's exemption is walk_to's (the player names the tile); step counts presses."""
+    cells = {(x, 1): (1, 0) for x in range(W)}
+    sim = Sim(make_world(behaviours={(1, 0): B.MB_CRACKED_FLOOR_HOLE}, cells=cells), walls=set(cells))
+    ex = make(sim)
+    r = ex.step("right")
+    assert (r["reason"], sim.presses) == ("warp_ahead", []) and "walk_to(1, 0)" in r["hint"]
 
 
 def test_a_dialogue_stop_after_a_warp_says_the_map_changed():

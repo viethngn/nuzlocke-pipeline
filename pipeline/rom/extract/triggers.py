@@ -85,6 +85,14 @@ def _branch(prev, prev2, cond: int, consts: dict, known: dict):
             for side, vals in ((True, taken), (False, {0, 1} - taken)) if vals]
 
 
+def _no_case(trail) -> bool:
+    """The trail ends in a switch: two or more conditional jumps on one compared variable (a release or a closed
+    message aside). A single `if` whose fall-through ends is a real branch."""
+    t = [x for x in trail if x.name not in QUIET][-4:]
+    return (len(t) == 4 and all(x.name == "compare_var_to_value" for x in t[0::2])
+            and all(x.name in ("goto_if", "gotostd_if") for x in t[1::2]) and t[0].args[0] == t[2].args[0])
+
+
 def script_paths(rom, entry: int, cmds: dict, std: int | None):
     """(paths, overflow): each path is (conditions, commands on it, why it stopped early or None)."""
     def std_entry(i):
@@ -116,8 +124,7 @@ def script_paths(rom, entry: int, cmds: dict, std: int | None):
                 why = f"{n} not followed"
                 break
             if n in ("end", "endram") or (n in ("return", "returnram") and not stack):
-                last = [x.name for x in trail[:-1] if x.name not in QUIET][-1:]
-                if n == "end" and last in (["goto_if"], ["gotostd_if"]):
+                if n == "end" and _no_case(trail[:-1]):
                     why = NO_CASE      # a switch with no case matched (a release or a closed message aside): maybe never in play
                 break
             if n in ("return", "returnram"):

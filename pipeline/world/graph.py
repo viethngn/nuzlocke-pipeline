@@ -325,6 +325,25 @@ def _dismount_over_bridge(r: "_Regions", start: tuple[int, int], li: int, ends: 
     return False
 
 
+def _cuts(r, cluster, starts, goals, gate) -> bool:
+    """Whether the cluster's cells of `gate` stand on every way from `starts` to `goals` through the cluster.
+    shortcut: each gate is judged alone, so two side-by-side gates that are each one way round carry neither;
+    judge them together if a ROM shows such a pair."""
+    open_ = {t for t in cluster if r.gates[t] != gate and r.world.tile(*t)[1] == 0}
+    queue = deque(t for t in starts if t in open_)
+    seen = set(queue)
+    while queue:
+        t = queue.popleft()
+        if t in goals:
+            return False
+        for dx, dy, _b in _DIRS.values():
+            n = (t[0] + dx, t[1] + dy)
+            if n in open_ and n not in seen:
+                seen.add(n)
+                queue.append(n)
+    return True
+
+
 def _obstacle_cell(r: "_Regions", cluster, gate: str, la: int, lb: int, at):
     """(the obstacle cell, the tile of region `la` to face it from) for a field-move gate edge la -> lb, or None.
     Candidates: the cluster's cells holding that gate with a walkable tile of `la` beside them. Rule: one that also has a
@@ -553,6 +572,7 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
             gate = next(r.gates[t] for t in cluster if r.gates[t].split(":")[0] == gate_name)
             others = sorted({r.gates[t] for t in cluster} - {gate})
             ring: list[tuple[int, tuple[int, int]]] = []
+            entry: dict[int, set] = {}      # region -> the cluster cells a step from it enters
             for t in cluster:
                 if r.world.tile(*t)[1] != 0:
                     continue
@@ -564,6 +584,7 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
                     if B.directionally_blocked(r.beh(*n), r.beh(*t), _OPP[bname]):
                         continue
                     ring.append((ln, n))
+                    entry.setdefault(ln, set()).add(t)
             for la, a in ring:
                 for lb, _b in ring:
                     if la != lb:
@@ -571,11 +592,10 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
                         e, new = edges.add(nid(la), nid(lb), "gate", gate, ob[1] if ob else a, s.key)
                         if new and ob:
                             e["obstacle"] = list(ob[0])
-                        # unless the obstacle cell opens straight onto lb, the way crosses the cluster's other gates too
-                        if new and others and not (ob and any(
-                                r.label.get(n) == lb and n not in r.gates
-                                for n in ((ob[0][0] + dx, ob[0][1] + dy) for dx, dy, _b in _DIRS.values()))):
-                            e["also"] = others
+                        # the way also crosses each other gate of the cluster that no way inside it goes round
+                        also = [o for o in others if new and _cuts(r, cluster, entry[la], entry[lb], o)]
+                        if also:
+                            e["also"] = also
 
     # scripted warps: `warp`-family commands in object / coord / bg / map scripts; gate "story"
     for sw in script_warps or []:

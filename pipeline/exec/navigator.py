@@ -142,6 +142,8 @@ def trigger_view(rec: dict, item_name) -> dict:
                      if "push_back" in b["classes"]]
             if whens and all(whens):
                 what += " " + " or ".join(dict.fromkeys(whens))
+    if warps and rec["kind"] != "unknown_effect":           # a push-back (or any kind) with a branch that warps
+        what += f"; a branch of it warps you to map {' or '.join(warps)}"
     what += f"; it runs only while variable {rec['var']:#x} is {rec['value']}" if rec["var"] else "; it runs on every step"
     return {**out, "what": what}
 
