@@ -285,8 +285,10 @@ def test_leech_seed_heals_its_seeder_on_its_own_record():
                    ("Wild Sandshrew's health is sapped by LEECH SEED!", _pooch(81, 48))], settled=_pooch(81, 48))
     swift, berry, sap, heal = hits[1:]
     assert (swift["damage"], berry["source"], berry["damage"], berry["hp_after"]) == (5, "item", -10, 75)
+    assert berry["item"] == "Oran Berry"                          # the player's hits name it (task 30 fault 11)
     assert (sap["side"], sap["target"], sap["source"], sap["damage"], sap["unknown"]) == (
-        "you", "Wild Sandshrew", "other", 6, [])
+        "you", "Wild Sandshrew", "leech_seed", 6, [])             # the drain is named too; the heal has heal: true
+    assert "heal" not in sap
     assert (heal["source"], heal["heal"], heal["target"], heal["damage"], heal["hp_before"], heal["hp_after"],
             heal["unknown"]) == ("leech_seed", True, "Poochyena", -6, 75, 81, [])
     # turn 2: the foe's Magnitude was logged 16 (81 -> 65): the hit was 22, the heal 6
