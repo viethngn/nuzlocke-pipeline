@@ -50,7 +50,7 @@ MOVE_EFFECT_WRAP = 14
 
 
 def _binding(row) -> bool:
-    return row is not None and any(e.get("effect") == MOVE_EFFECT_WRAP for e in row.secondary)
+    return any(e.get("effect") == MOVE_EFFECT_WRAP for e in getattr(row, "secondary", None) or ())
 
 
 def _ask(fn, name: str | None):
@@ -254,7 +254,7 @@ class HitTracker:
                 self._binders[(side, move.casefold())] = (m.group(1), seats.get("apos"))
             self._begin(snap, s, side=side, attacker=m.group(1), move=move, source="move",
                         unknown=[] if side != "unknown" else ["side"], **seats)
-            if row is not None and row.target == MOVE_TARGET["user"]:
+            if getattr(row, "target", None) == MOVE_TARGET["user"]:
                 self._open["self_move"] = True
         elif (r := self._residual(s)):
             self._close()
