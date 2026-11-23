@@ -432,7 +432,8 @@ FUNCTION_WORDS = ("may", "will", "can", "might", "must", "shall")
 def _names_boss(b, text: str) -> bool:
     """Whether a wiki line names the boss: its name in any case on word boundaries, or its id with or without the
     trailing number in the line's [topic] ("[tate-liza-plan]"). A name that is an English function word matches
-    only in capitals ("MAY") or capitalised past a sentence's start ("then May used", not "May I suggest")."""
+    only in capitals ("MAY"), capitalised past a sentence's start ("then May used", not "May I suggest"), or at a
+    sentence's start as a possessive or alone ("Q: May's Mudkip?", "A: May")."""
     def pat(s):     # "Tate&Liza" also matches "Tate and Liza" and "tate-liza"
         return r"\b" + r"\W+(?:and\W+)?".join(map(re.escape, re.findall(r"[^\W_]+", s))) + r"\b"
     name = b["name"]
@@ -440,8 +441,10 @@ def _names_boss(b, text: str) -> bool:
         if re.search(pat(name), text, re.I):
             return True
     elif re.search(pat(name.upper()), text) or any(
-            not re.search(r"(?:^|[.!?:])\W*$", text[:m.start()]) for m in re.finditer(pat(name.capitalize()), text)):
-        return True     # a sentence starts at the line's start or after . ! ? or a "Q:" / "[topic]:" colon
+            not re.search(r"(?:^|[.!?:])\W*$", text[:m.start()]) or re.match(r"['’]s\b|\W*?(?:[.!?]|$)", text[m.end():])
+            for m in re.finditer(pat(name.capitalize()), text)):
+        return True     # a sentence starts at the line's start or after . ! ? or a "Q:" / "[topic]:" colon; there
+        # the name counts only as a possessive ("May's") or alone to the sentence's end ("A: May")
     topic = re.match(r"\[([^\]]+)\]", text)
     ids = (b["id"], re.sub(r"-\d+$", "", b["id"]))
     return bool(topic) and any(re.search(pat(i), topic[1], re.I) for i in ids)
