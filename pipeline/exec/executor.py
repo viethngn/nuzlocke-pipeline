@@ -554,6 +554,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                                      for i in info]
                 if not s.flags:
                     w["beaten_unknown"] = "no flags"
+                if r["var"]:        # shortcut: game variables are not read yet; read them when the state has them
+                    w["unread_var"] = f"it runs only while variable {r['var']:#x} is {r['value']}, which is not read"
                 out.append(w)
         return out
 
@@ -727,11 +729,14 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         who = " and ".join(f"{w['trainer']}" + (f" ({', '.join(w['team'])})" if w.get("team") else "")
                            + f" at {tuple(w['at'])}" for w in ws)
         trig = "; ".join(
-            f"the step trigger at {tuple(w['at'])} starts a battle with {w['trainer']}"
+            f"the step trigger at {tuple(w['at'])} {'may start' if w.get('unread_var') else 'starts'} a battle with "
+            f"{w['trainer']}"
             + (f" ({', '.join(w['team'])})" if w.get("team") else
                f" (one of {len(w['variants'])} teams, picked by a check not read: see trainers.on_path)"
                if w.get("variants") else "")
             + (" (fought or not: unknown, counted as not fought)" if w.get("beaten_unknown") else "")
+            + (f" ({w['unread_var']})" if w.get("unread_var") else "")
+            + f"; walk_to({w['at'][0]}, {w['at'][1]}) to exactly that tile steps onto it (every other stop holds)"
             for w in watchers if nxt in w["tiles"] and w.get("trigger"))
         if trig:
             who = f"{who} would see you at {nxt}; {trig}" if who else trig
@@ -921,7 +926,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             return out
 
         while True:
-            watchers = self._watchers(s, world)
+            # a battle trigger on the goal tile is the player's choice: walk_to(x, y) to it is its way through
+            watchers = [w for w in self._watchers(s, world) if not (w.get("trigger") and goal in w["tiles"])]
             sight = set().union(*(w["tiles"] for w in watchers))
             # planned around a tile two trainers see even with fight_trainers (crossed only when no other way is
             # left: WALL_COST); the stop before it is only without the flag. fight_trainers takes the short way.
