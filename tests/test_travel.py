@@ -691,6 +691,7 @@ def test_a_trainer_in_a_one_tile_corridor_on_a_map_ahead_is_not_a_free_route():
     from pipeline.state.reader import MAP_OFFSET
     sim, worlds = _ahead_sim()
     sim._watchers = lambda s, w, objects=None: Executor._watchers(sim, s, w, objects)
+    sim._battle_triggers = lambda s, w: []
     sim._trainer_id = lambda script: None
     sim._trainer_info = lambda tid: {"trainer": "Youngster Calvin"}
     w = worlds["1.1"]

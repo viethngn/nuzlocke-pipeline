@@ -9,7 +9,9 @@ The game runs a coord event's script when the player steps on (x, y) at its elev
 {"check": <command>, "taken": b} for a branch on anything else); a value the script itself `setvar`s is followed, not
 listed, and a side that contradicts what the path already passed (var != n, then var == n) is dropped. A battle with no
 script pointer goes on after the command. `warps` [[group, num, warp id, x, y]] and `moves_objects` [local id] are kept
-per branch. A path that ends right after a switch fell through (no case matched; a release or closemessage between) is kept with
+per branch, and `trainers` [trainer id] / `wild` [species] when the path starts a trainer battle (`trainerbattle`) or a
+scripted wild one (`setwildbattle`; `dowildbattle` alone: species null). A path that ends right after a switch fell
+through (no case matched; a release or closemessage between) is kept with
 `unsure`, but does not decide the trigger's kind or item when another branch exists. Classes of a branch:
   push_back       moves the player (applymovement of object 0xFF whose movement holds a step: a turn in place is not
                   one, STILL_ACTIONS) and does not write its own var off `value`;
@@ -20,7 +22,8 @@ per branch. A path that ends right after a switch fell through (no case matched;
   ambient         none of the above (weather, sound, a message);
   unknown         the walk could not follow it (unknown opcode, a relative or native jump, too many paths).
 `kind` = the trigger's first class in KIND_ORDER; `kinds` = all; `item` = the item every push-back branch runs without
-("pushed back unless the bag holds it"), else null.
+("pushed back unless the bag holds it"), else null; `battle` {trainers: [[trainer ids of one branch]], wild: [species]}
+when any branch (an unsure one too) starts a battle.
 """
 from __future__ import annotations
 
@@ -28,7 +31,7 @@ from collections import Counter
 
 from pipeline.rom.extract.flags import COND_TRUE, VAR_RESULT, _cmp
 from pipeline.rom.extract.output import write_json
-from pipeline.rom.extract.script import decode_at, load_cmds, script_ptrs
+from pipeline.rom.extract.script import TB_TWO_TRAINERS, decode_at, load_cmds, script_ptrs
 from pipeline.rom.tables import _addr
 
 WARP_CMDS = {"warp", "warpsilent", "warpdoor", "warpteleport", "warpspinenter", "warpmossdeepgym", "warpwhitefade"}
@@ -217,8 +220,15 @@ def branch_facts(trail, var: int, value: int, why, rom=None) -> dict:
          "unknown": why if why not in ("loop", NO_CASE) else None}
     if why == NO_CASE:
         f["unsure"] = "ends right after a switch where no case matched (maybe never in play)"
+    trainers, wild = [], []
     for c in trail:
         n = c.name
+        if n == "trainerbattle":
+            trainers += [c.args[1], c.args[3]] if c.args[0] == TB_TWO_TRAINERS else [c.args[1]]
+        elif n == "setwildbattle":
+            wild.append(c.args[0])
+        elif n == "dowildbattle" and not wild:
+            wild.append(None)
         if n in ("applymovement", "applymovement_map") and c.args[0] == PLAYER:
             f["moves_player"] = f["moves_player"] or rom is None or _steps(rom, c.args[1])
         elif n in WARP_CMDS:
@@ -244,6 +254,10 @@ def branch_facts(trail, var: int, value: int, why, rom=None) -> dict:
         elif n == "message":
             f["message"] = True
     f["disables"] = own is not None and own != value
+    if trainers:
+        f["trainers"] = sorted(set(trainers))
+    if wild:
+        f["wild"] = sorted(set(wild), key=lambda v: (v is None, v))
     cls = []
     if f["moves_player"] and not f["disables"]:
         cls.append("push_back")
@@ -293,16 +307,22 @@ def coord_triggers(rom, profile, maps) -> tuple[dict, Counter]:
         pushes = [b for b in sure if "push_back" in b["classes"]]
         items = [{w["item"] for w in b["when"] if "item" in w and not w["held"]} for b in pushes]
         common = set.intersection(*items) if items else set()
+        battle = {k: v for k, v in (("trainers", sorted({tuple(b["trainers"]) for b in branches if b.get("trainers")})),
+                                    ("wild", sorted({w for b in branches for w in b.get("wild", ())},
+                                                    key=lambda v: (v is None, v)))) if v}
         out.setdefault(e["map"], []).append({
             "at": e["at"], "elevation": e["elevation"], "var": var, "value": value, "script": f"0x{sc:08X}",
             "kind": next(k for k in KIND_ORDER if k in kinds), "kinds": [k for k in KIND_ORDER if k in kinds],
             "item": min(common) if common else None,
             "sets": {"flags": sorted({f for b in branches for f in b["sets"]["flags"]}),
                      "vars": sorted({tuple(v) for b in branches for v in b["sets"]["vars"]})},
+            **({"battle": battle} if battle else {}),
             "branches": branches})
     for recs in out.values():
         for r in recs:
             r["sets"]["vars"] = [list(v) for v in r["sets"]["vars"]]
+            if "trainers" in r.get("battle", {}):
+                r["battle"]["trainers"] = [list(t) for t in r["battle"]["trainers"]]
     return out, bad
 
 

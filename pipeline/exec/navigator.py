@@ -76,6 +76,8 @@ def double_walls(watchers: list[dict], fight: bool) -> set:
     up (one battle against both, D-179)."""
     out, seen = set(), set()
     for w in watchers:
+        if w.get("trigger"):
+            continue        # a battle step trigger: its own stop, never one of two trainers walking up
         if w.get("double") and not DOUBLE_BATTLES_SUPPORTED:
             out |= w["tiles"]
         if not fight:
@@ -93,12 +95,13 @@ def fires(rec: dict, elevation: int) -> bool:
 
 def trigger_costs(recs: dict, key_items: set[int] | None) -> dict[tuple[int, int], set[int]]:
     """{tile: elevations} of the step triggers (triggers.json records by tile) plan_path costs: a push-back (free when
-    its item is in `key_items`; None: the bag is unread), a room change or an unknown effect. A scene or an ambient
-    trigger costs nothing."""
+    its item is in `key_items`; None: the bag is unread), a room change, an unknown effect or a scripted wild battle. A
+    scene or an ambient trigger costs nothing (a trainer battle one is a watcher: Executor._battle_triggers)."""
     out: dict[tuple[int, int], set[int]] = {}
     for t, rs in recs.items():
         for r in rs:
-            if r["kind"] in COSTLY_TRIGGERS and not (r["kind"] == "push_back" and r["item"] in (key_items or ())):
+            if (r["kind"] in COSTLY_TRIGGERS or (r.get("battle") or {}).get("wild")) \
+                    and not (r["kind"] == "push_back" and r["item"] in (key_items or ())):
                 out.setdefault(t, set()).add(r["elevation"])
     return out
 

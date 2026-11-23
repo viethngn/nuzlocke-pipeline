@@ -1376,3 +1376,63 @@ def test_without_the_table_the_hand_list_judges_and_the_result_says_so():
     assert r["reason"] == "encounter_at_risk" and r["tiles_basis"] == "hand list"
     r = ex.step("down", confirm=False)                       # from (2, 0), where the walk stopped
     assert r["reason"] == "encounter_at_risk" and r["tiles_basis"] == "hand list"
+
+
+# -- a step trigger that starts a battle (live fault: a rival's scene walked into with no warning) -----------------------
+def _battle_trig(at, trainers=((520,),), wild=None):
+    r = _trig(at, kind="scene", moves=False)
+    r["battle"] = {**({"trainers": [list(g) for g in trainers]} if trainers else {}), **({"wild": wild} if wild else {})}
+    return r
+
+
+def _flags(*ids):
+    b = bytearray(0x300)
+    for i in ids:
+        b[i // 8] |= 1 << (i % 8)
+    return bytes(b)
+
+
+def test_a_trainer_battle_trigger_is_stopped_before_like_a_trainers_sight_and_crossed_with_fight_trainers():
+    cells = {(3, y): (1, 0) for y in range(1, H)}          # (3, 0) is the only way through
+    sim = Sim(make_world(cells=cells), facing="right", walls=set(cells))
+    sim.s.flags = _flags()
+    ex = _with_triggers(sim, _battle_trig((3, 0)))
+    ex._trainers = {520: {"class_name": "Pkmn Trainer", "name": "May", "party": [{"species_name": "Treecko", "level": 5}]}}
+    r = ex.walk_to(6, 0)
+    assert (r["status"], r["reason"]) == ("interrupted", "trainer_ahead") and sim.presses == ["Right", "Right"]
+    assert "the step trigger at (3, 0) starts a battle with Pkmn Trainer May (Treecko Lv5)" in r["hint"]
+    assert r["trigger"]["at"] == [3, 0] and r["trainers"]["on_path"][0]["trainer"] == "Pkmn Trainer May"
+    r = ex.walk_to(6, 0, fight_trainers=True)
+    assert r["status"] == "done" and (sim.s.x, sim.s.y) == (6, 0)
+
+
+def test_a_battle_trigger_is_walked_around_when_a_way_exists_and_costs_nothing_once_fought():
+    sim = _fence()                                          # round by y=5 is 10 steps longer
+    sim.s.flags = _flags()
+    r = _with_triggers(sim, _battle_trig((3, 0))).walk_to(6, 0, detour_limit=None)
+    assert r["status"] == "done" and r["steps"] == 16
+    sim = _fence()
+    sim.s.flags = _flags(0x500 + 523)                       # one variant (this starter's) beaten: the scene was played
+    r = _with_triggers(sim, _battle_trig((3, 0), trainers=((520,), (523,)))).walk_to(6, 0)
+    assert r["status"] == "done" and r["steps"] == 6
+
+
+def test_a_battle_trigger_whose_trainers_can_not_be_read_stops_too_and_says_so():
+    cells = {(3, y): (1, 0) for y in range(1, H)}
+    sim = Sim(make_world(cells=cells), facing="right", walls=set(cells))      # flags b"": unread
+    r = _with_triggers(sim, _battle_trig((3, 0), trainers=((520,), (523,)))).step("right", 3)
+    assert (r["status"], r["reason"]) == ("interrupted", "trainer_ahead") and sim.presses == ["Right", "Right"]
+    assert "one of 2 teams" in r["hint"] and "unknown, counted as not fought" in r["hint"]
+
+
+def test_a_wild_battle_trigger_stops_before_its_tile_unless_confirmed():
+    cells = {(3, y): (1, 0) for y in range(1, H)}
+    sim = Sim(make_world(cells=cells), facing="right", walls=set(cells))
+    ex = _with_triggers(sim, _battle_trig((3, 0), trainers=None, wild=[382]))
+    ex._species_cache = {"382": {"name": "Kyogre"}}
+    r = ex.walk_to(6, 0)
+    assert (r["status"], r["reason"]) == ("interrupted", "encounter_at_risk") and (sim.s.x, sim.s.y) == (2, 0)
+    assert "starts a wild battle with Kyogre" in r["hint"] and "confirm=True" in r["hint"]
+    r = ex.step("right")
+    assert r["reason"] == "encounter_at_risk" and (sim.s.x, sim.s.y) == (2, 0)
+    assert ex.walk_to(6, 0, confirm=True)["status"] == "done"
