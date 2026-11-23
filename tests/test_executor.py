@@ -1575,3 +1575,12 @@ def test_a_battle_trigger_on_another_elevation_or_beside_an_arrival_stops_nothin
     assert ex._arrival_stop(s, ex._map_world("0.0"), [(1, 0)], None, False) is None      # beside (4,5), not on it
     ex._leaves_to = lambda world, p: ("0.0", ex._map_world("0.0"), (5, 5)) if p == (1, 0) else None
     assert ex._arrival_stop(s, ex._map_world("0.0"), [(1, 0)], None, False)[0] == "trainer_ahead"
+
+
+def test_a_walk_blocked_by_an_object_lists_it_in_blocked_by():
+    from pipeline.state.reader import Obj
+    cells = {(2, y): (1, 0) for y in range(1, H)}
+    sim = Sim(make_world(cells=cells), facing="right", walls=set(cells) | {(2, 0)})
+    sim.s.objects = [Obj(24, 2, 0, 0, 1, False)]          # a wanderer: costed, then bumped
+    r = make(sim).walk_to(4, 0)
+    assert r["reason"] == "blocked" and r["blocked_by"] == [{"local_id": 24, "at": [2, 0]}]

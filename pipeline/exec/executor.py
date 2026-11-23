@@ -960,6 +960,9 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                     why = f"no step was refused; the way closed after the walk started: {why}"
                 out = res("failed", "blocked", s, why)
                 out["blocked"] = [list(b[:3]) for b in bumps] if bumped else []
+                if bumped and (by := [{"local_id": b[3], "at": [b[0] + DELTA[b[2]][0], b[1] + DELTA[b[2]][1]]}
+                                      for b in bumps if b[3] is not None]):
+                    out["blocked_by"] = by      # the objects bumped: travel names a story flag that removes one
                 out["moved"] = {"from": list(start), "steps": abs(s.x - start[0]) + abs(s.y - start[1])}
                 return out
             positions = _path_positions(world, (s.x, s.y), path)

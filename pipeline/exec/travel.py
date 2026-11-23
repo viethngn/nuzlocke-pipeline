@@ -673,6 +673,37 @@ class TravelMixin:
         label, node_id = self._regions(key)
         return {node_id(label[t]) for t, i in live.items() if i == mine and t in label} if mine is not None else set()
 
+    def _flagged_blockers(self, blocked_by, gates) -> list[dict]:
+        """[{gate, at, why}] for each bumped object whose template a story flag hides (gate flag_clear:<n>): what is in
+        the way and what removes it (flag_setters' wording); a flag that already reads set says the object stays until
+        the map is loaded again."""
+        s = self._state()
+        key = f"{s.map_group}.{s.map_num}"
+        try:
+            temps = {o.local_id: o for o in self.world_cache.get(self.client, self.profile, self.rom, s).map.objects}
+        except Exception:  # noqa: BLE001 - no room read: nothing to name
+            return []
+        out = []
+        for b in blocked_by:
+            t = temps.get(b["local_id"])
+            if t is None or not t.flag_id:
+                continue
+            edge = {"map": key, "at": b["at"]}
+            why = (gates._flag_why(t.flag_id, edge) if not s.flag(t.flag_id) else
+                   f"object local id {t.local_id} is hidden by story flag {t.flag_id}, which reads set: it stays until "
+                   "the map is loaded again (leave and come back)")
+            out.append({"gate": f"flag_clear:{t.flag_id}", "at": b["at"], "why": why})
+        return out
+
+    def _closed_cells(self, nav, s, world) -> frozenset:
+        """Blocked edges into the tiles of this map's objects a story flag still shows (flag reads clear) when the stored
+        graph gates a way on that flag (flag_clear:<n>): such an object (one a script moves too) may stand there."""
+        key = f"{s.map_group}.{s.map_num}"
+        shut = {int(e["gate"].split(":")[1]) for n in nav.by_map.get(key, ()) for e in nav.out.get(n, ())
+                if str(e["gate"]).startswith("flag_clear:") and not s.flag(int(e["gate"].split(":")[1]))}
+        tiles = {(o.x, o.y) for o in world.map.objects if getattr(o, "flag_id", 0) in shut} if shut else set()
+        return frozenset(((x - dx, y - dy), d) for x, y in tiles for d, (dx, dy) in DELTA.items())
+
     def _live_exit(self, nav, s, world, goal_nodes, gates, gates_known=False) -> tuple[dict | None, list, dict | None]:
         """(the warp edge of this map the live grid reaches whose far side has an open plan to the goal, the cheapest
         by steps there plus that plan's cost; the open warps' tiles the live grid does not reach (at most 4, nearest
@@ -685,10 +716,12 @@ class TravelMixin:
                 if e["kind"] == "warp" and tuple(e["at"]) not in ways:
                     ways[tuple(e["at"])] = (e, nav.plan(e["to"], goal_nodes, gates))
         best, tried, shut = None, [], None
+        shut_cells = self._closed_cells(nav, s, world)     # the stored graph's closed story gates stay closed here
         for at, (e, plan) in sorted(ways.items(), key=lambda w: abs(w[0][0] - s.x) + abs(w[0][1] - s.y)):
             if plan.get("no_path") and (gates_known or shut is not None or not plan["closed"]):
                 continue
-            path = plan_path(world, (s.x, s.y), s.elevation, at, s.objects, swim=nav.nodes[e["from"]]["kind"] == "water")
+            path = plan_path(world, (s.x, s.y), s.elevation, at, s.objects, swim=nav.nodes[e["from"]]["kind"] == "water",
+                             blocked_edges=shut_cells)
             if path is None:
                 if not plan.get("no_path"):
                     tried.append(list(at))
@@ -791,8 +824,12 @@ class TravelMixin:
             # calling again would replan through the same misfiring warp, forget the bumps and bump again,
             # or step on the same step trigger again
             if r["reason"] in ("wrong_warp", "blocked", "step_trigger", "warp_ahead"):
-                return res(r["status"], r["reason"], self._state(), r.get("hint"), **trig, **extra,
-                           **{k: r[k] for k in ("from_tile", "blocked", "moved") if k in r})
+                hint, closed = r.get("hint"), self._flagged_blockers(r.get("blocked_by") or (), gates)
+                if closed:
+                    hint = f"{hint}; " + "; ".join(c["why"] for c in closed)
+                return res(r["status"], r["reason"], self._state(), hint, **trig, **extra,
+                           **({"closed": closed} if closed else {}),
+                           **{k: r[k] for k in ("from_tile", "blocked", "moved", "blocked_by") if k in r})
             if r["reason"] == "trainer_ahead" and (r.get("trigger") or {}).get("battle"):
                 x, y = r["trigger"]["at"]      # its own way through: only that tile, never every sight on the trip
                 return res(r["status"], r["reason"], self._state(), r.get("hint"), **trig, **extra,
