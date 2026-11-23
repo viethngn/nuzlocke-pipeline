@@ -1426,7 +1426,7 @@ def test_any_new_battle_start_resets_the_items_used_but_a_late_one_does_not(monk
     a = _items_actor(monkeypatch, "LEADER NORMAN used Hyper Potion!")
     a.run_ledger = lambda: led
     a.preview()
-    led.apply({"type": "battle_start", "data": {"kind": "trainer", "late": True}})
+    led.apply({"type": "battle_start", "data": {"kind": None, "late": True}})   # unread kind: no trainer battle
     a.preview()
     assert a._items_used
     led.apply({"type": "battle_end", "data": {"outcome": "won"}})
@@ -1524,3 +1524,19 @@ def test_turn_summary_carries_compact_switch_ins_and_preview_keeps_the_full_rows
     assert out["switch_ins"] == [{**row, "theirs": [{"move": "Ember", "maxPct": 80, "effects": ["10% burn"]}]}]
     assert out["switch_ins_full"] == "battle_preview" and out["phase"] == "action_menu"
     assert a.preview()["switch_ins"] == [row]          # battle_preview keeps every key
+
+
+def test_a_battle_a_grind_handed_back_is_not_reset_by_its_late_written_start(monkeypatch):
+    """grind plays the battle through the actor; the recorder writes its start after the call: the player's next
+    preview and turn keep the turn count and the conditions."""
+    from pipeline.nuzlocke.ledger import RunLedger
+    led = RunLedger()
+    a = _items_actor(monkeypatch, "LEADER NORMAN used Hyper Potion!")
+    a.run_ledger = lambda: led
+    a.preview()
+    a.conditions.turn = 4
+    led.apply({"type": "battle_start", "data": {"kind": "wild", "foe_from": "events"}})
+    led.apply({"type": "battle_end", "data": {"outcome": "won"}})
+    led.apply({"type": "battle_start", "data": {"kind": "wild", "began_in": "grind"}})
+    a.preview()
+    assert a.conditions.turn == 4 and a._items_used

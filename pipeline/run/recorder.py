@@ -442,8 +442,9 @@ class Recorder:
 
     @staticmethod
     def _intro_name(out) -> str | None:
-        """The name in a call's "X would like to battle" text, else None."""
-        m = re.search(r"([A-Z][^\n]*?) would like to battle", " ".join(_lines(out.get("text") or out.get("hint"))))
+        """The name in a call's "X would like to battle" text, else None: matched within its line (the line before,
+        an HP bar's "Makuhita♂", is no part of the name)."""
+        m = re.search(r"([A-Z][^\n]*?) would like to battle", "\n".join(_lines(out.get("text") or out.get("hint"))))
         return m.group(1).strip() if m else None
 
     def _trainer_by_party(self, foes) -> dict:
@@ -1102,6 +1103,8 @@ class Recorder:
             data |= {"trainer": trainer, "trainer_basis": "text"}
         if late:
             data["late"] = True
+        if tool == "grind" and not late:
+            data["began_in"] = "grind"     # the actor played it inside the grind call: its next call is no new battle
         self._battle_data = data
         self._open_battle = self._emit("battle_start", data, after, shot=True, ids=ids,
                                        kind="battle_start", battle_kind=bkind)

@@ -1527,8 +1527,10 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             key = None if led is None else led.battle_starts    # a reloaded ledger is a new object, same battle
         except Exception:  # noqa: BLE001 - no ledger: the personality alone tells battles apart
             key = None
-        # a late start is written by a call of the battle the actor is already in: no reset mid-battle
-        if key is not None and self._battle_key not in (None, key) and not led.last_battle.get("late"):
+        # a late start, or one a grind wrote after the battle it handed back, is written by a call of the battle the
+        # actor is already in: no reset mid-battle
+        lb = led.last_battle if key is not None else {}
+        if key is not None and self._battle_key not in (None, key) and not (lb.get("late") or lb.get("began_in")):
             self._reset_battle()
         if key is not None:
             self._battle_key = key

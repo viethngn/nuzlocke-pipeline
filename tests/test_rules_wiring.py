@@ -795,6 +795,7 @@ def test_a_grind_of_three_battles_puts_each_battles_events_inside_it_with_its_ow
     starts = [e["data"] for e in ev if e["type"] == "battle_start"]
     assert [s["opponent"][0]["species"] for s in starts] == [261, 263, 290]
     assert starts[0]["foe_from"] == starts[1]["foe_from"] == "events" and "foe_from" not in starts[2]
+    assert starts[2]["began_in"] == "grind" and "began_in" not in starts[0]
     enc = [e["data"] for e in ev if e["type"] == "encounter"]
     assert [(x["species"], x["verdict"]) for x in enc][0] == (261, "counts")
     assert [x["species"] for x in enc] == [261, 263, 290] and enc[2]["verdict"] == "shiny"

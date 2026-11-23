@@ -936,3 +936,10 @@ def test_a_refused_pc_call_logs_its_args_from_0(tmp_path):
     assert gs["args"] == ge["args"] == {"box": 2, "box_slot": 1, "reason": "need it", "slots_from": 0}
     assert dec["chosen"] == {"box": 2, "box_slot": 1, "slots_from": 0}
     assert "box 3 slot 2" in ge["hint"]                       # the engine judged the tool's own numbers
+
+
+def test_the_intro_name_is_read_within_its_line(tmp_path):
+    rec, _ = make(tmp_path, [st()])
+    for text, name in (("Kelpie♂ Lv16\nLEADER SHOAL would like to battle!", "LEADER SHOAL"),
+                       ("Pebblet♂\nHIKER CRAG would like to battle!\nHIKER CRAG sent out Pebblet!", "HIKER CRAG")):
+        assert rec._intro_name({"text": text}) == name
