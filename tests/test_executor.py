@@ -563,6 +563,7 @@ def test_refuses_outside_overworld():
     r = make(sim).walk_to(3, 0)
     assert r["status"] == "failed" and r["reason"] == "not_in_overworld"
     assert sim.presses == []
+    assert "title screen" in r["hint"] and 'help("new_game")' in r["hint"]      # after start.sh: never a blind press
 
 
 def test_script_lock_after_wait():
