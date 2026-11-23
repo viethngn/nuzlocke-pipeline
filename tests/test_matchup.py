@@ -80,6 +80,12 @@ def test_unknown_ability_takes_the_worst_over_ability_one_of():
     vs = out[0]["vs"][0]
     assert vs["foe_best"]["maxPct"] == 120         # Tangled Feet's: the foe's highest
     assert vs["my_best"]["maxPct"] == 60           # into Contrary: ours the lowest
+    # live (Brawly's Meditite): 2x the in-battle number, nothing said why: the row names what was unknown and the
+    # one ability whose runs gave the top hit
+    assert out[0]["worst_case_over"] == "abilities Own Tempo, Tangled Feet, Contrary; nature"
+    assert vs["foe_best"]["by_ability"] == "Tangled Feet"
+    tie = boss_matchup(boss, [member(51, "Tern", [12])], Tables(), FakeCalc(), R9)[0]   # no ability changes it
+    assert "by_ability" not in tie["vs"][0]["foe_best"] and tie["worst_case_over"].startswith("abilities ")
 
 
 def test_unknown_damage_and_an_unmodelled_bound_survive():
@@ -98,7 +104,7 @@ def test_ambiguous_species_name_gives_no_numbers_and_eggs_are_skipped():
     out = boss_matchup({"team": [foe("Torchic", ["Tackle"])]}, [egg], Forms(), FakeCalc(), R9)
     assert "ambiguous" in out[0]["error"] and "vs" not in out[0]
     out = boss_matchup({"team": [foe("Torchic", ["Tackle"], species_id=1)]}, [egg], Forms(), FakeCalc(), R9)
-    assert out[0]["vs"] == []
+    assert out[0]["vs"] == [] and out[0]["worst_case_over"] == "ability (unknown, not modelled); nature"
 
 
 def test_three_foes_against_six_fit_the_size_target():
@@ -130,7 +136,8 @@ def test_unknown_nature_takes_the_worst_per_number_and_a_known_one_alone():
     assert vs["faster"] == "tie"                            # Jolly: the foe's best case
     known = boss_matchup({"team": [foe("Makuhita", ["Vital Throw"], ability="Thick Fat", nature="Hardy")]},
                          [gull], Tables(), NatureCalc(), R9)
-    assert known[0]["nature"] == "Hardy"
+    assert known[0]["nature"] == "Hardy" and "worst_case_over" not in known[0]
+    assert out[0]["worst_case_over"] == "nature" and "by_ability" not in vs
     vs = known[0]["vs"][0]
     assert vs["foe_best"]["maxPct"] == 140 and vs["my_best"]["maxPct"] == 120 and vs["faster"] == "you"
 
