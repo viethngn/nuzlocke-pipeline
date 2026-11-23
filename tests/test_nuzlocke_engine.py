@@ -2080,3 +2080,108 @@ def test_a_party_gift_on_a_used_area_is_unusable_and_asks_to_be_deposited(env):
     assert len(notes) == 1 and notes[0]["personality"] == 2 and "deposit" in notes[0]["why"]
     assert len(s.of("gift")) == 1
     assert eng.check("party_order", {"slot_a": 1, "slot_b": 2}, st(party=PARTY + [mon(2, 10)])).startswith("rule_blocked")
+
+
+# A scripted loan (tides-04 e000585 to e000595, a tutorial scene): the game swaps one owned member for another
+# character's Pokémon, then gives it back. Built from the event fields the engine sees; names and text are made up.
+OWN_A, OWN_B, LENT = mon(3349867473, 258, 11, nick="Cleat"), mon(863685821, 263, 4, nick="Mizzen"), mon(2820395059, 263, 7)
+LOAN_EVENTS = [
+    {"id": "e000585", "type": "flag_set", "data": {"flags": [728, 889]}},
+    {"id": "e000586", "type": "dialogue", "data": {"lines": ["Here, I'll loan you my POKéMON."]}},
+    {"id": "e000587", "type": "party_change", "data": {
+        "added": [{"personality": LENT.personality, "species": 263, "nickname": "", "level": 7}],
+        "removed": [{"personality": OWN_A.personality, "species": 258, "nickname": "Cleat", "level": 11}],
+        "reordered": False}},
+]
+RETURN_EVENTS = [
+    {"id": "e000592", "type": "flag_set", "data": {"flags": [726, 866]}},
+    {"id": "e000593", "type": "dialogue", "data": {"lines": ["Here's your POKéMON back."]}},
+    {"id": "e000594", "type": "party_change", "data": {
+        "added": [{"personality": OWN_A.personality, "species": 258, "nickname": "Cleat", "level": 11}],
+        "removed": [{"personality": LENT.personality, "species": 263, "nickname": "", "level": 7}],
+        "reordered": False}},
+]
+
+
+def _loan(eng, s):
+    _own(eng, [OWN_A, OWN_B])
+    eng.after("interact", {"direction": "left"}, {}, st(party=[OWN_A, OWN_B]), st("dialogue", party=[LENT, OWN_B]),
+              LOAN_EVENTS, s)
+
+
+def test_a_party_swapped_by_a_script_is_a_loan_not_a_gift(env):
+    eng, s = make_engine(env), Sink()
+    _loan(eng, s)
+    assert s.of("gift") == []
+    notes = [c[1] for c in s.of("rule_note") if c[1]["note"] == "temporary_party"]
+    assert len(notes) == 1
+    assert notes[0]["added"] == [{"personality": LENT.personality, "species": 263, "level": 7}]
+    assert notes[0]["removed"] == [{"personality": OWN_A.personality, "species": 258}]
+    assert "loan" in notes[0]["why"]
+    assert "route-101" not in eng.ledger.areas_used and eng.ledger.temporary == {LENT.personality}
+    eng.after("walk_to", {}, {}, st(party=[LENT, OWN_B]), st(party=[LENT, OWN_B]), [], s)    # still lent: never a gift
+    n = len(s.calls)
+    eng.after("advance_dialog", {}, {}, st("dialogue", party=[LENT, OWN_B]), st(party=[OWN_A, OWN_B]),
+              RETURN_EVENTS, s)                       # the own party comes back: nothing is caught, given, lost
+    assert s.calls[n:] == []
+    eng.after("walk_to", {}, {}, st(party=[OWN_A, OWN_B]), st(party=[OWN_A, OWN_B, LENT]), [], s)
+    assert s.of("gift") == [] and eng.ledger.temporary == {LENT.personality}    # a loan is never a gift later
+
+
+def test_a_plain_gift_with_nobody_removed_is_still_a_gift(env):
+    eng, s = make_engine(env), Sink()
+    _own(eng, [OWN_A, OWN_B])
+    eng.after("interact", {}, {}, st(party=[OWN_A, OWN_B]), st(party=[OWN_A, OWN_B, LENT]), [], s)
+    assert len(s.of("gift")) == 1 and s.of("gift")[0][1]["counts"] is True
+    assert not [c for c in s.of("rule_note") if c[1]["note"] == "temporary_party"]
+
+
+def test_an_owned_member_that_fainted_or_went_to_the_pc_makes_no_loan(env):
+    eng, s = make_engine(env), Sink()
+    _own(eng, [OWN_A, OWN_B])
+    eng.after("pc_withdraw", {}, {}, st(party=[OWN_A, OWN_B]), st(party=[LENT, OWN_B]), [], s)
+    faint = {"id": "e7", "type": "faint", "data": {"personality": OWN_B.personality, "target": {"species_id": 263}}}
+    eng.after("interact", {}, {}, st(party=[OWN_B, LENT]), st(party=[mon(5, 10)]), [faint], s)
+    assert eng.ledger.temporary == set()
+
+
+def test_a_borrowed_pokemon_that_faints_is_no_death_of_ours(env):
+    eng, s = make_engine(env), Sink()
+    _loan(eng, s)
+    foe = [mon(900, 30, 3)]
+    start = {"id": "e10", "type": "battle_start", "data": {"kind": "trainer", "opponent": [], "party": []}}
+    eng.after("interact", {}, {}, st(party=[LENT, OWN_B]), st("battle", party=[LENT, OWN_B], enemy=foe), [start], s)
+    fainted = mon(LENT.personality, 263, 7, hp=0)
+    faint = {"id": "e11", "type": "faint", "data": {"personality": LENT.personality, "target": {"species_id": 263}}}
+    end_ = {"id": "e12", "type": "battle_end", "data": {"outcome": "won"}}
+    eng.after("battle_turn", {}, {}, st("battle", party=[LENT, OWN_B], enemy=foe), st(party=[fainted, OWN_B]),
+              [faint, end_], s)
+    assert s.of("death") == [] and s.of("gift") == [] and eng.ledger.dead == {}
+
+
+def test_a_catch_made_during_a_loan_is_a_catch_and_uses_its_area(env):
+    eng, s = make_engine(env), Sink()
+    _loan(eng, s)
+    wild(eng, s, species=10, pers=777, party=[LENT, OWN_B])
+    end(eng, s, "caught", party=[LENT, OWN_B], after_party=[LENT, OWN_B, mon(777, 10, 3)])
+    assert [c[1]["personality"] for c in s.of("catch")] == [777]
+    assert "route-101" in eng.ledger.areas_used and s.of("gift") == []
+    assert 777 not in eng.ledger.temporary
+
+
+def test_a_restart_in_the_middle_of_a_loan_rebuilds_the_same_state(env):
+    eng, s = make_engine(env), Sink()
+    _loan(eng, s)
+    log = [{"id": "e0", "type": "catch", "data": {"personality": m.personality, "species": m.species}}
+           for m in (OWN_A, OWN_B)] + [{"id": f"e{i + 1:06d}", "type": c[0], "data": c[1]} for i, c in enumerate(s.calls)]
+    (env[1] / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in log))
+    live = eng.ledger
+    eng2 = make_engine(env)
+    led = eng2.ledger
+    assert (led.temporary, led.party_mons, led.areas_used, led.dead) == \
+        (live.temporary, live.party_mons, live.areas_used, live.dead)
+    s2 = Sink()
+    eng2.after("walk_to", {}, {}, st(party=[LENT, OWN_B]), st(party=[LENT, OWN_B]), [], s2)
+    eng2.after("advance_dialog", {}, {}, st("dialogue", party=[LENT, OWN_B]), st(party=[OWN_A, OWN_B]),
+               RETURN_EVENTS, s2)
+    assert s2.calls == []
