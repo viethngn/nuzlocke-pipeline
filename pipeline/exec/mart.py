@@ -221,7 +221,8 @@ class MartMixin:
         return near + [m for m in maps if m not in near]
 
     def _sold_at(self, s, iid: int) -> list[dict]:
-        """Where the shop events sell ``iid``: [{map, map_name, town}], nearest first, at most SOLD_AT_LISTED."""
+        """Where the shop events sell ``iid``: [{map, map_name, town}], nearest first (by map key on a stale world graph:
+        no distances), at most SOLD_AT_LISTED."""
         sellers, names = self._sellers(iid), getattr(self._nav(), "map_names", {})
         return [{"map": k, "map_name": names.get(k), "town": sellers[k].get("town")}
                 for k in self._nearest_first(s, sellers)[:SOLD_AT_LISTED]]
@@ -431,6 +432,8 @@ class MartMixin:
             r["shop"] = shop
         if r["reason"] == "not_sold_here":
             r["sold_at"] = self._sold_at(self._state(), iid)
+            if getattr(self, "_graph_stale", bool)():
+                r["sold_at_order"] = "by map key, not distance: the world graph is stale"
         return r
 
     def _item_name(self, iid: int) -> str:

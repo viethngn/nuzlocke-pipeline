@@ -116,7 +116,12 @@ class GateView:
             who = f"story flag {n} not set yet (an NPC or object still blocks the way)"
         rows = self.setters.get("setters", {}).get(str(n), [])
         if not rows:
-            return f"{who}; no script in the ROM sets it (a hidden script or code sets it)"
+            maps = {o["map"] for o in self.setters.get("hide_flag_of", {}).get(str(n), [])}
+            seen = sorted({u["map"] for u in self.setters.get("unknown", []) if u.get("on_map") in maps})
+            if seen:
+                return (f"{who}; a script of {_first3(seen)} removes an object it names by a variable (maybe this one): "
+                        "a setter was seen but could not be read fully")
+            return f"{who}; no setter found in the scripts read (code, a special or a command the reader cannot follow may set it)"
         ways = list(dict.fromkeys(_setter_text(r) for r in rows))
         return f"{who}; flag {n} is set by " + _first3(ways, " or ")
 

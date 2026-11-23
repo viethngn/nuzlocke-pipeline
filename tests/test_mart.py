@@ -572,6 +572,48 @@ def test_a_clerk_whose_only_front_tile_is_held_by_an_object_that_never_moves_ref
     assert frames == [0] and walks == [] and g.log == []
 
 
+def stacked_clerks_exec(g, front_obj=None, boxed=False):
+    """A Mart counter: clerks 1 at (1,1) and 2 at (1,2) behind counter tiles (2,1), (2,2), walled behind; the floor is
+    x >= 3, so clerk 1's only front tile is (3,1). The other clerk's tile (1,2) touches clerk 1 but no one can reach it.
+    ``front_obj``: a wanderer (local 4) staying on (3,1); ``boxed``: the player at (5,5) walled in, (3,1) free."""
+    ex = real_reach_exec(g, "clerk", "")
+    del ex._nurse_spot
+    ex._clerks = lambda key, iid: [{"local_id": 1, "x": 1, "y": 1}]
+    w, h = 8, 8
+    gw = w + 15
+    attrs = b"".join(i.to_bytes(2, "little") for i in range(512))       # metatile id = behaviour
+    grid = [0] * (gw * (h + 14))
+    walls = [(0, 0), (1, 0), (2, 0), (0, 1), (0, 2), (0, 3), (1, 3), (2, 3)]
+    walls += [(4, 5), (6, 5), (5, 4), (5, 6)] if boxed else []
+    for x, y in walls:
+        grid[(y + 7) * gw + x + 7] = 1 << 10
+    for y in (1, 2):
+        grid[(y + 7) * gw + 2 + 7] = 0x80 | 1 << 10                        # MB_COUNTER, solid
+    world = World(8, 6, w, h, grid, MapData(0, w, h, attrs, bytes(1024)), set())
+    world.map.objects = [ObjectEvent(local_id=i, graphics_id=20, x=1, y=i, elevation=0, script=0, flag_id=0,
+                                     movement_type=8) for i in (1, 2)] + (
+        [ObjectEvent(local_id=4, graphics_id=20, x=3, y=1, elevation=0, script=0, flag_id=0, movement_type=2)]
+        if front_obj else [])
+    ex.world_cache = NS(get=lambda *a: world)
+    g.advance = lambda n: 0
+    base = g.state
+    objs = [Obj(1, 1, 1, 0, 20, False), Obj(2, 1, 2, 0, 20, False)] + ([Obj(4, 3, 1, 0, 20, False)] if front_obj else [])
+    g.state = lambda: dataclasses.replace(base(), x=5, y=5, objects=objs)
+    ex.walk_to = lambda *a, **kw: {"status": "done", "reason": "reached", "steps": 2}
+    return ex
+
+
+def test_a_wanderer_on_the_front_tile_is_named_not_the_other_clerk():
+    r = stacked_clerks_exec(MartGame(money=1000), front_obj=True).buy("Potion", 1)
+    assert (r["reason"], r["blocked_by"]) == ("clerk_blocked", {"local_id": 4, "at": [3, 1]})
+    assert r["hint"].startswith("object local id 4 stands on (3,1), the only reachable tile in front of the clerk")
+
+
+def test_a_free_front_tile_out_of_reach_is_no_access_not_the_other_clerk():
+    r = stacked_clerks_exec(MartGame(money=1000), boxed=True).buy("Potion", 1)
+    assert r["reason"] == "no_access_to_clerk" and "blocked_by" not in r
+
+
 # -- which shop buy walks to (places.json marts, shop events per clerk, distance by _routes) --------------------------
 SHOPS = [{"map": "1.1", "kind": "mart", "town": "Lavaridge Town"},        # the Herb Shop: nearest, no Potion
          {"map": "1.2", "kind": "mart", "town": "Lavaridge Town"},
@@ -643,6 +685,9 @@ def test_inside_a_mart_that_does_not_sell_it_says_where_it_is_sold():
     assert r["sold_at"] == [{"map": "1.2", "map_name": "Map 1.2", "town": "Lavaridge Town"},
                             {"map": "2.2", "map_name": "Map 2.2", "town": "Fallarbor Town"},
                             {"map": "3.3", "map_name": "Map 3.3", "town": "Mauville City"}]
+    assert "sold_at_order" not in r
+    ex._graph_stale = lambda: True
+    assert ex.buy("Potion", 1)["sold_at_order"] == "by map key, not distance: the world graph is stale"
 
 
 def test_a_shop_variant_without_the_item_also_says_where_it_is_sold():

@@ -341,7 +341,14 @@ def test_a_closed_flag_gate_names_the_object_and_what_sets_the_flag():
     why = GateView(setters=SETTERS).check(edge("0.0:0", "0.0:1", "gate", "flag_clear:819"))[1]
     assert why.endswith("flag 819 is set by stepping on (14,18) of 24.0 while var 0x40BF is 0 (with item 20 in the bag)")
     why = GateView(setters=SETTERS).check(edge("0.0:0", "0.0:1", "gate", "flag_clear:5"))[1]
-    assert why.endswith("; no script in the ROM sets it (a hidden script or code sets it)")
+    assert why.endswith("; no setter found in the scripts read (code, a special or a command the reader cannot follow "
+                        "may set it)")
+    seen = dict(SETTERS, hide_flag_of={"5": [{"map": "3.1", "local_id": 2, "at": [1, 1]}]},
+                unknown=[{"map": "3.1", "source": "map_script", "how": "removeobject", "object": "var 0x800F",
+                          "on_map": "3.1"}])
+    assert GateView(setters=seen).check(edge("3.1:0", "3.1:1", "gate", "flag_clear:5"))[1].endswith(
+        "; a script of 3.1 removes an object it names by a variable (maybe this one): a setter was seen but could not "
+        "be read fully")
     assert GateView().check(edge("0.0:0", "0.0:1", "gate", "flag_clear:5"))[1] == (
         "story flag 5 not set yet (an NPC or object still blocks the way)")      # no flag_setters.json: today's text
     four = {"setters": {"7": [dict(SETTERS["setters"]["882"][0], local_id=i) for i in range(5)]}}
