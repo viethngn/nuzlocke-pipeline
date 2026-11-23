@@ -56,7 +56,7 @@ def check_log(run_dir) -> list[dict]:
         if battle and battle[1] and not battle[2]:
             gap("battle_without_hits", battle[0], "the battle text shows a faint but no turn carries hits")
         if battle and (battle[0].get("data") or {}).get("kind") == "trainer" and not battle[3]:
-            gap("missing_trainer", battle[0], "this trainer battle names no trainer (no battle_info before its end)")
+            gap("missing_trainer", battle[0], "this trainer battle has no trainer field and no battle_info event before its end")
 
     for e in events:
         t, d = e["type"], e.get("data") or {}

@@ -78,17 +78,26 @@ def recap(run_dir: Path, ex: lookups.Extracted, ledger: RunLedger, narrations: i
     pc = (st or {}).get("pc")
     party = (st or {}).get("party") or []
     team = (st or {}).get("team")
-    # state.json's party has no personality; its `team` (written with it) marks the dead by mon key. Without it the
-    # dead and the unusable (gifts after their area was used, D-177: never fielded) are matched by name, and say so
-    keyed = isinstance(team, list) and len(team) == len(party) and all(isinstance(x, dict) and "dead" in x for x in team)
+    # state.json's party has no personality; its `team` (written with it) marks the dead by mon key, slot by slot. A
+    # slot without it (no team, a bad checksum) and the unusable (gifts after their area was used, D-177: never fielded)
+    # are matched by name and say so; a name more than one Pokémon carries is "ambiguous", never a guess
+    team = team if isinstance(team, list) and len(team) == len(party) else []
     dead = {e["data"].get("nickname") for e in evs if e["type"] == "death"} - {None}
     unusable = {(m.get("species"), m.get("nickname")) for k, m in ledger.party_mons.items() if k in ledger.unusable}
+    owned = [(m.get("species"), m.get("nickname")) for m in ledger.party_mons.values()]
+    in_party = [m.get("nickname") for m in party]
 
     def flags(i, m) -> dict:
-        out = {"dead": True} if (team[i]["dead"] if keyed else m.get("nickname") in dead) else {}
-        if (m.get("species"), m.get("nickname")) in unusable:
-            out["unusable"] = True
-        return {**out, "matched_by": "name"} if out.get("unusable") or out and not keyed else out
+        name, slot = m.get("nickname"), team[i] if team and isinstance(team[i], dict) and "dead" in team[i] else None
+        out = {}
+        if slot is not None:
+            out = {"dead": True} if slot["dead"] else {}
+        elif name in dead:
+            many = max(sum(n == name for _, n in owned), in_party.count(name)) > 1
+            out = {"dead": "ambiguous" if many else True, "matched_by": "name"}
+        if (m.get("species"), name) in unusable:
+            out |= {"unusable": "ambiguous" if owned.count((m.get("species"), name)) > 1 else True, "matched_by": "name"}
+        return out
     kept, used = [], 0
     for t, e in list(newest.items())[:NOTE_TOPICS]:     # newest topics whole, never a note cut
         used += len(e["data"].get("text") or "")
