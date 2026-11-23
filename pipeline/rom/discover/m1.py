@@ -190,7 +190,7 @@ def step_battle(c: EmuClient, ask: Ask, layout: str, player_party: int | None, o
 
 
 def step_saveblock2(c: EmuClient, ask: Ask, out: Found) -> int | None:
-    """gSaveBlock2Ptr = gSaveBlock1Ptr + 4 (vanilla); verified against the player name/TID."""
+    """gSaveBlock2Ptr = gSaveBlock1Ptr + 4 (vanilla); verified against the player name, gender (0 boy, 1 girl) and TID."""
     ref = load_reference("BPEE_vanilla").symbols
     sb1_ptr = out.symbols["gSaveBlock1Ptr"].addr
     sb2_ptr_addr = sb1_ptr + 4
@@ -202,6 +202,7 @@ def step_saveblock2(c: EmuClient, ask: Ask, out: Found) -> int | None:
     got = decode_text(c.read(ptr + name_off, 8))
     if got != name:
         return None
+    gender = {"boy": 0, "girl": 1}.get(ask("Is your character a boy or a girl? (blank to skip)").strip().lower())
     tid = "".join(ask("Trainer ID from the trainer card (blank to skip)").split())
     if not (tid.isdecimal() and int(tid) <= 0xFFFF):  # a typo ("ID 12345", "0x3039") counts as a blank answer
         tid = ""
@@ -210,6 +211,10 @@ def step_saveblock2(c: EmuClient, ask: Ask, out: Found) -> int | None:
             f"gSaveBlock1Ptr+4 holds EWRAM pointer 0x{ptr:08X}")
     out.add("sb2.playerName", name_off, 8,
             f"text at SaveBlock2+0x{name_off:X} decodes to {got!r}, matches typed name")
+    gender_off = ref["sb2.playerGender"].addr
+    if gender is not None and c.read(ptr + gender_off, 1)[0] == gender:
+        out.add("sb2.playerGender", gender_off, 1,
+                f"byte at SaveBlock2+0x{gender_off:X} = {gender}, matches the answered gender")
     if tid:
         val = struct.unpack("<H", c.read(ptr + tid_off, 2))[0]
         if val == int(tid):

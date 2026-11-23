@@ -282,3 +282,13 @@ def test_an_unread_facing_is_none_not_down():
     p = make_profile()
     p.symbols.pop("gObjectEvents", None)
     assert read_state(Fake(), p).facing is None
+
+
+def test_player_gender_from_the_profile_symbol_only():
+    p = make_profile(symbols={"sb2.playerGender": sym(8, 1)})
+    for byte, want in ((0, "male"), (1, "female"), (2, None), (0xFF, None)):
+        f = Fake()
+        f.mem[SB2 + 8] = bytes([byte])
+        assert read_state(f, p).player_gender == want
+        assert f.trips <= 2
+    assert read_state(Fake(), make_profile()).player_gender is None     # no symbol: unknown, never guessed

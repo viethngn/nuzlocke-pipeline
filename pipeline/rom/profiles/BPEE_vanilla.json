@@ -102,6 +102,13 @@
         "pret/pokeemerald include/global.h"
       ]
     },
+    "sb2.playerGender": {
+      "addr": "0x00000008",
+      "size": 1,
+      "evidence": [
+        "pret/pokeemerald include/global.h"
+      ]
+    },
     "sb2.playerTrainerId": {
       "addr": "0x0000000A",
       "size": 4,
