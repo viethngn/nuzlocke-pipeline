@@ -24,6 +24,7 @@ import re
 from pipeline import paths
 from pipeline.exec.dialogue import INTERACT_REFUSALS
 from pipeline.exec.menus import MenuDriver, MenuError, not_ours_hint
+from pipeline.exec.pc import with_trip
 from pipeline.exec.result import goal_result
 from pipeline.exec.travel import PLACE_RE, _norm
 from pipeline.rom.charmap import decode_text
@@ -225,7 +226,7 @@ class MartMixin:
                 for k in self._nearest_first(s, sellers)[:SOLD_AT_LISTED]]
 
     def _reach_clerk(self, goal: dict, s, res, iid: int | None, town: str | None = None, confirm: bool = False,
-                     shop: dict | None = None):
+                     shop: dict | None = None, trip: dict | None = None):
         """Stand in front of a clerk (one that can sell ``iid`` when given) and open the clerk menu. None when open.
         Outside a mart, buy (``iid``) goes to the nearest mart whose clerk sells it, or to one in ``town``; sell to the
         nearest mart. ``confirm`` goes to travel_to (its encounter_at_risk stop); ``shop`` gets {map, town, steps}."""
@@ -261,9 +262,11 @@ class MartMixin:
             else:
                 target = min(near, key=lambda r: r["steps"])["map"]
         steps = 0
+        trip = trip if trip is not None else {}
+        trip.update({"from": {"map": key, "at": [s.x, s.y]}, "steps": 0})
         if target is not None:
             t = self.travel_to(target, confirm=confirm)
-            steps = t.get("steps", 0)
+            steps = trip["steps"] = t.get("steps", 0)
             if t["status"] != "done":
                 now = self._state()
                 kw = {k: t[k] for k in ("trainers", "grass", "blocked", "repeated_stop") if t.get(k)}
@@ -308,8 +311,9 @@ class MartMixin:
         if (s.x, s.y) != stand:
             # buy and sell take no detour_limit: inside a Mart a way around is never long enough to ask about
             w = self.walk_to(*stand, confirm=True, detour_limit=None)
+            trip["steps"] += w.get("steps", 0)
             if w["status"] != "done":
-                return res(w["status"], w["reason"], self._state(), w.get("hint"), steps=steps + w.get("steps", 0),
+                return res(w["status"], w["reason"], self._state(), w.get("hint"),
                            **({"trainers": w["trainers"]} if w.get("trainers") else {}))
         r = self.interact(face)
         st = self._state()
@@ -328,9 +332,12 @@ class MartMixin:
 
     def _mart_run(self, goal: dict, s, body, iid: int | None, town: str | None = None, confirm: bool = False,
                   shop: dict | None = None, **extra) -> dict:
-        return self._goal_run(self.mart_driver, goal, s, body,
-                              reach=lambda res: self._reach_clerk(goal, s, res, iid, town, confirm=confirm, shop=shop),
-                              failed=("not_sold_here", "quantity_unavailable"), opens="shops open", noun="the shop", **extra)
+        trip: dict = {}
+        out = self._goal_run(self.mart_driver, goal, s, body,
+                             reach=lambda res: self._reach_clerk(goal, s, res, iid, town, confirm=confirm, shop=shop,
+                                                                 trip=trip),
+                             failed=("not_sold_here", "quantity_unavailable"), opens="shops open", noun="the shop", **extra)
+        return with_trip(out, trip, self._state()) if trip.get("steps") else out
 
     @staticmethod
     def _qty_ok(qty) -> bool:

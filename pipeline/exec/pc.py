@@ -20,6 +20,16 @@ from pipeline.exec.result import goal_result
 from pipeline.rom.charmap import decode_text
 from pipeline.state.storage import box_index
 
+
+def with_trip(out: dict, trip: dict, now) -> dict:
+    """A PC or Mart result after a walk there: the tiles walked count in `steps` (with the presses) and `moved` says
+    from where to where (``now``: the state at the end); a result that already says `moved` is left as it is."""
+    if trip.get("steps") and "moved" not in out:
+        out["steps"] = out.get("steps", 0) + trip["steps"]
+        out["moved"] = {"from": trip["from"], "steps": trip["steps"],
+                        "to": {"map": f"{now.map_group}.{now.map_num}", "at": [now.x, now.y]}}
+    return out
+
 ALLOWED_ENTRIES = ("STORE", "WITHDRAW", "MOVE", "PLACE")   # the only Pokémon-menu entries A is ever pressed on
 PARTY_SLOTS = 6
 POLL_STORAGE = 12
@@ -365,18 +375,21 @@ class PcMixin:
         return None
 
     # -- reaching the PC --------------------------------------------------------------------
-    def _reach_pc(self, goal: dict, s, res, confirm: bool = False):
+    def _reach_pc(self, goal: dict, s, res, confirm: bool = False, trip: dict | None = None):
         """Stand in front of a Center PC and open its menu. Returns None when the PC menu is open, else a result.
-        ``confirm`` goes to the travel (its encounter_at_risk stop is handed back)."""
+        ``confirm`` goes to the travel (its encounter_at_risk stop is handed back); ``trip`` gets {from, steps} walked."""
+        trip = trip if trip is not None else {}
         nav = self._nav()
         pcs = {p["map"]: p for p in nav.places if p["kind"] == "pc"}
         if not pcs:
             return res("failed", "no_places", hint="extracted/places.json has no PC tile (run nuz extract --only places)")
         key = f"{s.map_group}.{s.map_num}"
         steps = 0
+        trip.update({"from": {"map": key, "at": [s.x, s.y]}, "steps": 0})
         if key not in pcs:
             t = self.travel_to("pokemon_center", confirm=confirm)
             steps += t.get("steps", 0)
+            trip["steps"] = steps
             if t["status"] != "done":
                 now = self._state()
                 kw = {k: t[k] for k in ("trainers", "grass", "blocked", "repeated_stop") if t.get(k)}
@@ -411,8 +424,9 @@ class PcMixin:
         if (s.x, s.y) != stand:
             # the PC tools take no detour_limit: inside a Center a way around is never long enough to ask about
             w = self.walk_to(*stand, confirm=True, detour_limit=None)
+            trip["steps"] += w.get("steps", 0)
             if w["status"] != "done":
-                return res(w["status"], w["reason"], self._state(), w.get("hint"), steps=steps + w.get("steps", 0))
+                return res(w["status"], w["reason"], self._state(), w.get("hint"))
         r = self.interact(face)
         st = self._state()
         text = " ".join(x for x in (r.get("hint"), st.text) if x)
@@ -432,9 +446,11 @@ class PcMixin:
     def _pc_run(self, goal: dict, s, body, confirm: bool = False, **extra) -> dict:
         d = self.pc_driver
         held: list = []                                # a Pokémon taken out of a box by this goal, not yet placed
-        return self._goal_run(d, goal, s, lambda d, res: body(d, res, held),
-                              reach=lambda res: self._reach_pc(goal, s, res, confirm) or d.open_storage(),
-                              failed=("bad_slot", "last_pokemon"), opens="the PC opens", noun="the PC", held=held, **extra)
+        trip: dict = {}
+        out = self._goal_run(d, goal, s, lambda d, res: body(d, res, held),
+                             reach=lambda res: self._reach_pc(goal, s, res, confirm, trip=trip) or d.open_storage(),
+                             failed=("bad_slot", "last_pokemon"), opens="the PC opens", noun="the PC", held=held, **extra)
+        return with_trip(out, trip, self._state()) if trip.get("steps") else out
 
     # -- pc_deposit ---------------------------------------------------------------------------
     def pc_deposit(self, slot: int, box, why: str = "manual", confirm: bool = False) -> dict:

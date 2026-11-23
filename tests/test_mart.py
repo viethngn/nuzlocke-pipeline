@@ -696,6 +696,25 @@ def test_a_blocked_way_to_the_mart_counts_the_steps_says_it_moved_and_promises_n
     assert "moved" not in r and r["hint"] == "hi"
 
 
+def test_after_a_trip_a_refused_or_done_buy_counts_the_steps_and_says_where_the_player_stands():
+    for refusal in (True, False):
+        g = MartGame(money=1000)
+        ex, _ = shop_exec(g, {"1.2"})
+
+        def travel(target, **kw):
+            g.map = (1, 2)
+            return {"status": "done", "reason": "arrived", "steps": 9}
+        ex.travel_to = travel
+        if refusal:
+            ex.interact = lambda face: {"status": "failed", "reason": "door_ahead", "hint": "a door is ahead", "steps": 0}
+        r = ex.buy("Potion", 1)
+        assert r["moved"] == {"from": {"map": "8.6", "at": [1, 5]}, "steps": 9, "to": {"map": "1.2", "at": [1, 5]}}
+        if refusal:
+            assert (r["status"], r["reason"], r["steps"]) == ("failed", "door_ahead", 9) and g.log == []
+        else:
+            assert r["status"] == "done" and r["steps"] > 9          # the presses at the clerk, then the 9 tiles
+
+
 def test_interacts_refusals_pass_through_with_their_own_hint():
     for reason in ("door_ahead", "facing_unknown", "tiles_unread"):
         g = MartGame(money=1000)

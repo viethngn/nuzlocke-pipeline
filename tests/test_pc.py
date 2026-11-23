@@ -312,7 +312,7 @@ def make_exec(g):
     ex = Executor(g, make_profile(), ROM, reader=lambda c, p: g.state())
     ex._read_pc = g.storage_view
 
-    def reach(goal, s, res, confirm=False):
+    def reach(goal, s, res, confirm=False, **kw):
         g.screen, g.cur = "pcmenu", 0                           # travel, stand in front, interact: tested live
         g.sync()
         return None
@@ -425,6 +425,24 @@ def test_a_blocked_way_to_the_pc_counts_the_steps_says_it_moved_and_promises_no_
     assert r["hint"].startswith("object local id 15 at (7, 6) was in the way. Calling the tool again meets the same stop")
     assert "continue" not in r["resume"] and "same stop" in r["resume"]
     assert g.entries == []
+
+
+def test_after_a_trip_a_refused_or_done_pc_goal_counts_the_steps_and_says_where_the_player_stands():
+    for refusal in (True, False):
+        g = PcGame(party3())
+        ex = real_reach_exec(g, "pcmenu")
+        _away_from_the_center(g, ex, lambda kw: {"status": "done", "reason": "arrived", "steps": 12})
+        start = g.state()
+        if refusal:
+            ex.interact = lambda face: {"status": "failed", "reason": "facing_unknown", "hint": "facing unread", "steps": 0}
+        r = ex.pc_deposit(2, 1)
+        end = g.state()
+        assert r["moved"] == {"from": {"map": "9.9", "at": [start.x, start.y]}, "steps": 12,
+                              "to": {"map": f"{end.map_group}.{end.map_num}", "at": [end.x, end.y]}}
+        if refusal:
+            assert (r["status"], r["reason"], r["steps"]) == ("failed", "facing_unknown", 12) and g.entries == []
+        else:
+            assert r["status"] == "done" and r["steps"] > 12          # the PC's presses, then the 12 tiles
 
 
 def test_confirm_true_goes_on_to_the_pc():
