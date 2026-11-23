@@ -545,5 +545,9 @@ def test_boss_notes_any_case_but_function_words_only_as_a_name(tmp_path):
                                     "- 2026-11-22 t/e000002 [x]: May I? Then may we. May be",
                                     "- 2026-11-22 t/e000003: Q: May I go? A: may be",
                                     "- 2026-11-22 t/e000004: then May used Mudkip",
-                                    "- 2026-11-22 t/e000005: MAY's Mudkip"], boss=("may-12", "May"))
-    assert L.boss_info(ex, name_or_id="May")["notes"] == ["then May used Mudkip", "MAY's Mudkip"]
+                                    "- 2026-11-22 t/e000005: MAY's Mudkip",
+                                    "- 2026-11-22 t/e000006: Q: May's Mudkip? A: yes",
+                                    "- 2026-11-22 t/e000007: Q: who leads? A: May",
+                                    "- 2026-11-22 t/e000008: Q: May I go? A: no"], boss=("may-12", "May"))
+    assert L.boss_info(ex, name_or_id="May")["notes"] == ["then May used Mudkip", "MAY's Mudkip",
+                                                          "Q: May's Mudkip? A: yes", "Q: who leads? A: May"]
