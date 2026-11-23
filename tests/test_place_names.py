@@ -115,3 +115,72 @@ def test_indoor_event_has_the_specific_name_and_the_town_area_keys_unchanged():
     eng = NS(map_area={m: a["id"] for a in AREAS.values() for m in a["maps"]}, rules=NS(separate_fishing_surf=False))
     eng.area_of = lambda m: RulesEngine.area_of(eng, m)
     assert RulesEngine.area_key(eng, [11, 3]) == RulesEngine.area_key(eng, [0, 3]) == "rustboro-city"
+
+
+# -- buildings named from the sign at their door (Task 24)
+DEVON_SIGN = [{"map": "0.3", "at": [27, 20], "text": "DEVON CORP."}]
+
+
+def test_a_sign_at_the_door_names_the_building():
+    n = derive(MAPS, GRAPH, PLACES, None, DEVON_SIGN)
+    assert n["11.3"] == {"name": "Rustboro City: Devon Corp.", "town": "Rustboro City", "derived": True,
+                         "basis": "sign at 27,20"}
+
+
+def test_a_sign_never_renames_a_kind_building():
+    assert derive(MAPS, GRAPH, PLACES, BOSSES, DEVON_SIGN)["11.3"]["name"] == "Rustboro City: Gym"
+
+
+def test_the_nearer_sign_wins_and_mixed_case_is_kept():
+    signs = DEVON_SIGN + [{"map": "0.3", "at": [26, 20], "text": "Corp. Annex"}]
+    assert derive(MAPS, GRAPH, PLACES, None, signs)["11.3"]["name"] == "Rustboro City: Corp. Annex"
+
+
+# a street (1.0) with two doors two tiles apart (2.0 at 5,5; 2.1 at 7,5) and one lone door (2.2 at 20,5)
+T_MAPS = [{"group": g, "num": n, "mapsec_name": s} for g, n, s in [
+    (1, 0, "Lilycove City"), (1, 1, "Route 121"), (2, 0, "Lilycove City"), (2, 1, "Lilycove City"),
+    (2, 2, "Lilycove City")]]
+T_GRAPH = {"edges": [_e("1.0", "1.1", "connection"), _e("1.1", "1.0", "connection"),
+                     _e("1.0", "2.0", at=(5, 5)), _e("1.0", "2.1", at=(7, 5)), _e("1.0", "2.2", at=(20, 5))]}
+
+
+@pytest.mark.parametrize("sign", [
+    {"map": "1.0", "at": [6, 6], "text": "BAKERY"},                         # near two doors
+    {"map": "1.0", "at": [21, 6], "text": "ROUTE 121"},                      # a route sign: a section name
+    {"map": "1.0", "at": [21, 6], "text": "Welcome! This is the harbor"},    # reads as a sentence
+    {"map": "1.0", "at": [21, 9], "text": "BAKERY"},                         # 4 tiles away
+    {"map": "1.1", "at": [21, 6], "text": "BAKERY"},                         # another map
+])
+def test_a_sign_names_nothing_unless_it_reads_like_one_doors_name(sign):
+    n = derive(T_MAPS, T_GRAPH, None, None, [sign])
+    assert [v["name"] for k, v in sorted(n.items()) if k.startswith("2.")] == [
+        "Lilycove City: building (door at 5,5)", "Lilycove City: building (door at 7,5)",
+        "Lilycove City: building (door at 20,5)"]
+
+
+def test_a_lone_door_takes_its_sign_title_cased():
+    sign = {"map": "1.0", "at": [21, 6], "text": "MR. BRINEY'S COTTAGE"}
+    assert derive(T_MAPS, T_GRAPH, None, None, [sign])["2.2"]["name"] == "Lilycove City: Mr. Briney's Cottage"
+
+
+def sign_nav():
+    n = derive(MAPS, GRAPH, PLACES, None, DEVON_SIGN)
+    nv = Nav(Graph(nodes=GRAPH["nodes"], edges=EDGES), map_names={k: v["name"] for k, v in n.items()},
+             areas=AREAS, places=PLACES)
+    nv.towns = {k: v["town"] for k, v in n.items()}
+    return nv
+
+
+def test_a_sign_named_building_resolves():
+    assert sign_nav().resolve("Devon Corp")["maps"] == {"11.3"}
+
+
+def test_an_unknown_building_lists_the_towns_buildings():
+    r = sign_nav().resolve("Rustboro Bakery")
+    assert r["error"] == "unknown place 'Rustboro Bakery'"
+    assert r["buildings"] == ["Rustboro City: Devon Corp.", "Rustboro City: Mart", "Rustboro City: Pokémon Center",
+                              "Rustboro City: building (door at 11,15)"]
+
+
+def test_an_unknown_place_with_no_town_word_lists_no_buildings():
+    assert "buildings" not in sign_nav().resolve("Bakery")

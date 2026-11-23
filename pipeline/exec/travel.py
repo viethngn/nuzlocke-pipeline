@@ -13,12 +13,12 @@ import difflib
 import heapq
 import json
 import re
-import unicodedata
 from dataclasses import dataclass, field
 from itertools import count
 
 from pipeline.exec.navigator import _DIRS, COSTLY_TRIGGERS, DELTA, TRAINER_FLAGS_START, double_walls, fires, plan_path, trigger_costs, trigger_view
 from pipeline.exec.result import GRASS_HINT, goal_result
+from pipeline.names import norm_words
 from pipeline.rom.extract.story import HM_BADGE
 from pipeline.state.reader import MAP_OFFSET, Obj
 from pipeline.world import behaviors as B
@@ -46,9 +46,7 @@ STALE_HINT = "the world data was extracted before the current walk rules: re-ext
 SIDE_OFF = {"north": (0, -1), "south": (0, 1), "west": (-1, 0), "east": (1, 0)}
 
 
-def _norm(s: str) -> str:
-    s = unicodedata.normalize("NFKD", str(s)).encode("ascii", "ignore").decode()
-    return re.sub(r"[^a-z0-9]+", " ", s.lower()).strip()
+_norm = norm_words      # field.py and mart.py import it by this name
 
 
 # -- live gates ---------------------------------------------------------------------------------
@@ -400,8 +398,16 @@ class Nav:
                     "candidates": sorted({shown.get(k, k) for k in hits})[:10]}
         if placed is not None:
             return placed
-        return {"error": f"unknown place {name!r}",
-                "did_you_mean": difflib.get_close_matches(want, list(cands), n=5, cutoff=0.5)}
+        out = {"error": f"unknown place {name!r}",
+               "did_you_mean": difflib.get_close_matches(want, list(cands), n=5, cutoff=0.5)}
+        # a query word found in one town's name only ("rustboro", not "city") names that town: list its buildings
+        towns = {t for t in self.towns.values() if t}
+        named = {t for w in words if len(hit := [t for t in towns if w in _norm(t).split()]) == 1 for t in hit}
+        if len(named) == 1:
+            t = named.pop()
+            out["buildings"] = sorted(nm for k, nm in self.map_names.items() if self.towns.get(k) == t
+                                      and nm != t and k in self.by_map and ", inner map " not in nm)[:10]
+        return out
 
 
 # -- executor side ------------------------------------------------------------------------------
@@ -660,7 +666,8 @@ class TravelMixin:
         nav = self._nav()
         tgt = nav.resolve(target)
         if "error" in tgt:
-            more = next((f" (see `{k}`)" for k in ("candidates", "did_you_mean") if tgt.get(k)), "")
+            seen = [f"`{k}`" for k in ("candidates", "buildings", "did_you_mean") if tgt.get(k)]
+            more = f" (see {', '.join(seen)})" if seen else ""
             return res("failed", "bad_target", hint=f"{tgt['error']}{more}; nothing was pressed", **tgt)
         world = self.world_cache.get(self.client, self.profile, self.rom, s)
         goal_nodes: set[str] = set()

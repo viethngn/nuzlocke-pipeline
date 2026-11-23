@@ -125,3 +125,33 @@ def test_find_pc_tiles_takes_the_pc_behaviour_tiles():
     md = NS(width=3, behavior=lambda mt: 0x83 if mt == 7 else 0)
     # collision/elevation bits above the metatile id must not matter
     assert find_pc_tiles(md, [1, 2, 3, 4, 7 | (1 << 10), 6, 7, 0, 0]) == [(1, 1), (0, 2)]
+
+
+def _sign_rom(script: bytes, text: str, lead: bytes = b"") -> tuple:
+    from pipeline.rom.charmap import encode_text
+    from pipeline.world.rom_image import ROM_BASE, RomImage
+
+    data = bytearray(0x200)
+    data[0x10:0x10 + len(script)] = script
+    t = lead + encode_text(text)
+    data[0x100:0x100 + len(t)] = t
+    return RomImage.from_bytes(bytes(data)), ROM_BASE + 0x10
+
+
+def test_sign_text_is_the_first_message_first_line():
+    """Task 24: msgbox (loadword 0 + callstd), past a flag branch; the first line, trimmed."""
+    from pipeline.rom.extract.places import sign_text
+    from pipeline.rom.extract.script import load_cmds
+    from pipeline.world.rom_image import ROM_BASE
+
+    ptr = (ROM_BASE + 0x100).to_bytes(4, "little")
+    branch = bytes([0x2B, 0x64, 0x08, 0x06, 0x01]) + (ROM_BASE + 0x1F0).to_bytes(4, "little")   # checkflag; goto_if
+    rom, at = _sign_rom(bytes([0x69]) + branch + bytes([0x0F, 0x00]) + ptr + bytes([0x09, 0x03, 0x02]),
+                        "  DEVON CORP. \nRUSTBORO")
+    assert sign_text(rom, at, load_cmds()) == "DEVON CORP."
+    rom, at = _sign_rom(bytes([0x67]) + ptr + bytes([0x02]), "STERN'S SHIPYARD")      # message <ptr>
+    assert sign_text(rom, at, load_cmds()) == "STERN'S SHIPYARD"
+    rom, at = _sign_rom(bytes([0x67]) + ptr + bytes([0x02]), " HOUSE", lead=bytes([0xFD, 0x01]))   # {PLAYER} HOUSE
+    assert sign_text(rom, at, load_cmds()) == "Player HOUSE"
+    rom, at = _sign_rom(bytes([0x02]), "X")                                           # no text at all
+    assert sign_text(rom, at, load_cmds()) is None
