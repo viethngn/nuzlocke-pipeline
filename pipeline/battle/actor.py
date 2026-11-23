@@ -182,8 +182,9 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self.discovery_error: str | None = None
         self._evo: dict | None = None
         self._battle_lines: list[str] = []      # this battle's text across calls (reset where conditions reset)
-        self.hits = HitTracker(self._hit_snap, self._move_effect, self._is_item)
-        self.field_hits = FieldHitTracker(self._field_snap, self._move_effect, self._is_item)   # double and partner battles
+        move_row = lambda n: (mid := self.tables.move_id(n)) and self.tables.move(mid)   # noqa: E731
+        self.hits = HitTracker(self._hit_snap, self._move_effect, self._is_item, move_row)
+        self.field_hits = FieldHitTracker(self._field_snap, self._move_effect, self._is_item, move_row)   # double and partner battles
         self._pending_learn: dict | None = None
         self._learn_ctx: dict | None = None
         self._turn_open = False                  # a move/run/switch/ball was committed and its turn not yet counted
