@@ -461,6 +461,55 @@ def test_battles_on_an_unused_area_are_refused_before_any_press(env):
     assert (r["status"], r["reason"]) == ("failed", "rule_blocked") and "still unused" in r["hint"] and g.calls == []
 
 
+def test_the_danger_hint_names_only_what_the_preview_carries():
+    # live (Mirage Tower, Route 112): "with Thunder Shock's recoil" for a move whose row has no self-damage key
+    g = Sim([mon(1, hp=13, mx=19)])
+    g.theirs = [{"move": "Double Slap", "maxPct": 210.5, "critMaxPct": 300.0}, {"move": "Pound", "maxPct": 10.0, "critMaxPct": 15.0}]
+    h = g.grind(move=2, cap=15)["hint"]
+    assert "Double Slap can KO M1 at 13/19 HP" in h and "Pound" not in h
+    assert not any(w in h for w in ("recoil", "self-damage", "confusion", "end-of-turn")), h
+    g = Sim([mon(1, hp=8, mx=40)])                                   # the row's own self-damage: named with its why
+    g.foe_hits, g.mine_extra = 15.0, {"Ember": {"self_damage_pct": 5.0, "self_damage_why": "recoil up to 2 HP"}}
+    h = g.grind(move=2, cap=15)["hint"]
+    assert "Ember's self-damage (recoil up to 2 HP)" in h and "confusion" not in h and "end-of-turn" not in h
+    g = Sim([mon(1, hp=8, mx=40)])                                   # poison alone kills: no foe hit needed
+    g.foe_hits, g.pv_extra = 1.0, {"end_of_turn": {"you": {"hp_after": 0, "max_hp": 40}}}
+    h = g.grind(move=2, cap=15)["hint"]
+    assert "the end-of-turn damage (8 HP) alone can KO M1" in h and "recoil" not in h
+    g = Sim([mon(1, hp=8, mx=40)])                                   # an unknown foe row is unknown, not "can KO"
+    g.theirs = [{"move": "Magnitude", "damage": "unknown"}]
+    h = g.grind(move=2, cap=15)["hint"]
+    assert "cannot tell the damage of the foe's Magnitude" in h and "can KO" not in h
+
+
+def test_bad_move_lists_only_damaging_moves_from_slot_0():
+    h = Sim([mon(1)]).grind(move="Growl")["hint"]
+    assert "(1: Scratch, 2: Ember)" in h and "Growl" not in h
+    assert "no damaging move" in Sim([mon(1, moves=(45,), pp=(40,))]).grind(move=0)["hint"]
+
+
+def test_a_lead_at_or_over_the_cap_says_so_and_plays_nothing():
+    # live: Mightyena Lv 25, cap 24 -> done/target_reached, 0 battles, nothing about the cap
+    g = Sim([mon(1, level=25, exp=25 ** 3, nick="Mightyena")])
+    r = g.grind(move=2, cap=24)
+    assert (r["status"], r["reason"], r["battles"]) == ("failed", "at_cap", 0) and g.calls == []
+    assert "Lv. 25" in r["hint"] and "cap 24" in r["hint"] and "no battle" in r["hint"]
+    r = Sim([mon(1, level=12, exp=12 ** 3)]).grind(move=2, target_level=10, cap=24)   # under the cap, over the target
+    assert (r["status"], r["reason"]) == ("done", "target_reached") and "no battle was played" in r["hint"]
+    r = Sim([mon(1, level=30, exp=30 ** 3)]).grind(move=2, target_level=20)            # caps off (cap None): no cap named
+    assert r["reason"] == "target_reached" and "cap" not in r["hint"]
+
+
+def test_no_encounter_tiles_never_points_to_an_unused_area():
+    g = Sim([mon(1)])
+    g.find_encounter = lambda *a, **k: {"status": "failed", "reason": "no_encounter_tiles", "steps": 0,
+                                        "hint": 'no tall grass on this map; travel_to("Route 112") there, then call find_encounter '
+                                                "again; Route 112's encounter is still unused"}
+    r = g.grind(move=2, cap=15)
+    assert (r["status"], r["reason"], r["find_encounter"]) == ("failed", "no_encounter_tiles", "no_encounter_tiles")
+    assert "Route 112" not in r["hint"] and "find_encounter" not in r["hint"] and "used area" in r["hint"]
+
+
 def test_exp_estimate_takes_the_larger_formula():
     assert exp_estimate(64, 3, 9) >= 64 * 3 // 7
     assert exp_estimate(64, 20, 9) > exp_estimate(64, 3, 9)
