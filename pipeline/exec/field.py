@@ -8,12 +8,13 @@ to her and answers the yes/no only when its text is the heal question. Neither p
 from __future__ import annotations
 
 import dataclasses
+import json
 import re
 
 from pipeline.exec.dialogue import INTERACT_REFUSALS
 from pipeline.exec.navigator import _DIRS, OPP, plan_path, still_objects
 from pipeline.exec.result import goal_result
-from pipeline.exec.travel import PLACE_RE, STALE_HINT, _norm
+from pipeline.exec.travel import PLACE_RE, STALE_HINT, _norm, door_stop_hint
 from pipeline.rom import profile as profile_io
 from pipeline.exec.status import StatusMixin, status_name, status_word
 from pipeline.world import behaviors as B
@@ -80,28 +81,39 @@ class FieldMixin(StatusMixin):
         world = self.world_cache.get(self.client, self.profile, self.rom, s)
         if not water_under(world, s.x, s.y):
             return {"surf_bit_unconfirmed": f"read set, but ({s.x},{s.y}) is not plainly water by the map data"}
-        lay["surf_bit_confirmed"] = True
-        self.profile.layouts.setdefault("PlayerAvatar.evidence", {})["surf_bit"] = (
+        evidence = (
             f"read set right after the tool's own Surf at {s.map_group}.{s.map_num} ({s.x},{s.y}), frame {s.frame} "
             f"(bit 0x{lay.get('surf_bit', SURFING_FLAG):02X} of flags; tile behaviour 0x{world.behavior(s.x, s.y):02X})")
+        lay["surf_bit_confirmed"] = True
+        self.profile.layouts.setdefault("PlayerAvatar.evidence", {})["surf_bit"] = evidence
         try:
-            profile_io.save_profile(self.profile)
+            # the file may be newer than the session's profile (an extraction since the server started): set only these keys
+            on_disk = (profile_io.rom_dir(self.profile.rom_id) / "profile.json").exists()
+            disk = profile_io.load_profile(self.profile.rom_id) if on_disk else self.profile    # no file: the session's
+            disk.layouts.setdefault("PlayerAvatar", {})["surf_bit_confirmed"] = True
+            disk.layouts.setdefault("PlayerAvatar.evidence", {})["surf_bit"] = evidence
+            profile_io.save_profile(disk)
         except Exception as e:  # noqa: BLE001 - the walk goes on; the bit stays confirmed for this session only
             return {"surf_bit_confirmed": True,
                     "surf_bit_unsaved": f"the confirmation could not be saved to the profile ({type(e).__name__}: {e})"}
         return {"surf_bit_confirmed": True}
 
     def _surf_contradiction(self, s) -> dict:
-        """A confirmed surf bit that disagrees with the tile under the player: said, never trusted or un-confirmed."""
+        """A confirmed surf bit that disagrees with the tile under the player: said, never trusted or un-confirmed. An
+        unconfirmed bit that reads set on land is said too (the walk would plan as a surfer)."""
         lay = (getattr(self.profile, "layouts", None) or {}).get("PlayerAvatar") or {}
-        if lay.get("surf_bit_confirmed") is not True or getattr(s, "mode", None) != "overworld":
+        confirmed = lay.get("surf_bit_confirmed")
+        if confirmed not in (True, False) or getattr(s, "mode", None) != "overworld":
             return {}
         surfing = self._is_surfing(s)
-        if surfing is None:
+        if surfing is None or (confirmed is False and not surfing):
             return {}
         water = water_under(self.world_cache.get(self.client, self.profile, self.rom, s), s.x, s.y)
         if water is None or water == surfing:
             return {}
+        if confirmed is False:
+            return {"surf_bit_unconfirmed": f"the unconfirmed surf bit reads set on land at ({s.x},{s.y}): likely the "
+                                            "wrong bit, so the walk may have planned as a surfer"}
         return {"surf_bit_contradiction": f"the confirmed surf bit reads {'set' if surfing else 'clear'} while you "
                                           f"stand on ({s.x},{s.y}), {'land' if surfing else 'water'} by the map data: "
                                           "one of them is wrong, so land or water here is uncertain (ask_user)"}
@@ -182,13 +194,19 @@ class FieldMixin(StatusMixin):
                 return res(r["status"], r["reason"], st, r.get("hint"), legs=legs)
 
     def _no_table(self, s, method: str) -> bool:
-        """True when the extracted areas read and give this map no `method` table; False when they give one or can
-        not be read (then the tiles decide, as before)."""
+        """True when the extracted encounters (the data the areas are built from; the areas when it can not be read)
+        give this map no `method` table; False when they give one or neither can be read (the tiles decide)."""
+        here = f"{s.map_group}.{s.map_num}"
+        try:
+            enc = json.loads((profile_io.rom_dir(self.profile.rom_id) / "extracted" / "encounters.json").read_text())
+        except Exception:  # noqa: BLE001 - unreadable: the areas decide
+            enc = None
+        if isinstance(enc, dict) and enc:
+            return method not in ((enc.get(here) or {}).get("methods") or {})
         try:
             areas = getattr(self._nav(), "areas", None)
         except Exception:  # noqa: BLE001 - no area data: unknown, not "none"
             return False
-        here = f"{s.map_group}.{s.map_num}"
         return bool(areas) and not any(method in ((a.get("by_map") or {}).get(here) or {}) for a in areas.values())
 
     def _encounter_elsewhere(self, s, method: str) -> str:
@@ -358,6 +376,10 @@ class FieldMixin(StatusMixin):
 
         def stopped(t, **extra):
             """A walk's stop passed on with how to continue (and its trainer / detour flags)."""
+            if t["reason"] == "door_condition_unknown":
+                hint = door_stop_hint(t.get("hint"), "heal_at_center takes", target)
+                return res(t["status"], t["reason"], self._state(), hint, doors=t.get("doors"), resume="walk there with travel_to first (see hint), then call "
+                           "heal_at_center again", **extra)
             return res(t["status"], t["reason"], self._state(), t.get("hint"), **extra,
                        resume="call heal_at_center again"
                               + (" with fight_trainers=True (or detour_limit=None to walk around)" if t.get("detour")

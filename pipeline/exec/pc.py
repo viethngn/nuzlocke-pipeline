@@ -16,7 +16,7 @@ from types import SimpleNamespace
 
 from pipeline.exec.dialogue import INTERACT_REFUSALS
 from pipeline.exec.field import held_hint
-from pipeline.exec.travel import STALE_HINT
+from pipeline.exec.travel import STALE_HINT, door_stop_hint
 from pipeline.exec.menus import MenuDriver, MenuError, not_ours_hint
 from pipeline.exec.result import goal_result
 from pipeline.rom.charmap import decode_text
@@ -407,12 +407,14 @@ class PcMixin:
                     hint = (f"{t.get('hint')}. The PC tools take no fight_trainers or detour_limit: walk there first "
                             'with travel_to("pokemon_center", fight_trainers=True) (or travel_to("pokemon_center", '
                             "detour_limit=None) to walk around), then call the tool again")
+                elif t["reason"] == "door_condition_unknown":
+                    hint, kw["doors"] = door_stop_hint(hint, "The PC tools take", "pokemon_center"), t.get("doors")
                 elif stuck:
                     hint = (f"{hint or t['reason']}. Calling the tool again meets the same stop until the way is clear; "
                             "or walk to another Center with travel_to first, then call the tool again")
                 return res(t["status"], t["reason"], now, hint, legs=t.get("legs"), steps=steps, **kw,
                            resume="walk there with travel_to first (see hint), then call the tool again"
-                           if t["reason"] == "trainer_ahead" else "call the tool again with confirm=True to go ahead"
+                           if t["reason"] in ("trainer_ahead", "door_condition_unknown") else "call the tool again with confirm=True to go ahead"
                            if t["reason"] == "encounter_at_risk" else "the same call meets the same stop until the "
                            "way is clear (see hint)" if stuck else "call the tool again to continue")
             s = self._state()

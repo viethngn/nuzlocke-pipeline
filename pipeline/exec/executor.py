@@ -728,7 +728,10 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         if s.mode != "overworld":
             return res(*self._not_walkable(s))
         # A surfer plans over water even when the caller did not say so; unknown (None) keeps the caller's value.
-        swim = swim or bool(self._is_surfing(s))
+        surfing = self._is_surfing(s)
+        swim = swim or bool(surfing)
+        # water tiles are judged as step judges them: also when the surf state is unread or the bit not yet confirmed
+        judge_water = swim or surfing is not False or not self._surf_bit_confirmed()
         world = self.world_cache.get(self.client, self.profile, self.rom, s)
         goal_special = (
             any((w.x, w.y) == goal for w in world.map.warps)
@@ -905,7 +908,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             # The encounter stop does not depend on it: find_encounter's own tiles (grass, cave floor; water surfing).
             # A surfer may get off and walk on: his water tiles are judged as "water", his land tiles as "land".
             by_method = {m: {p for p in positions[1:] if world.in_bounds(*p) and world.encounter_kind(*p) == m}
-                         for m in ("land", "water") if m == "land" or swim}
+                         for m in ("land", "water") if m == "land" or judge_water}
             at_risk = {}        # tile -> the encounter_at_risk reason of its method
             if avoid_grass and any(world.is_grass(*p) for p in by_method["land"]):
                 grass = {"avoided": False, "needed": True}
