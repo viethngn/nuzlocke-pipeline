@@ -399,9 +399,20 @@ class RulesEngine:
             return "rule_blocked: items are not used on an egg"
         return None
 
+    def _unusable(self, m) -> str | None:
+        """rule_blocked for a gift that came after its area's encounter was used (D-177): it is never fielded."""
+        led = self.ledger
+        if led.key(m) not in led.unusable:
+            return None
+        key = (led.party_mons.get(led.key(m)) or {}).get("area_key") or ""
+        area = (self.areas.get(key.split(":")[0]) or {}).get("name") or key or "its area"
+        return (f"rule_blocked: {self._name(m)} arrived after {area}'s encounter was used: it is kept but never "
+                "fielded (D-177)")
+
     def _dead_slot(self, slot, state, then: str) -> str | None:
-        """rule_blocked when party index ``slot`` (0-based) holds a Pokémon dead by the rules, whatever its HP reads;
-        UNREAD when the party or that slot cannot be read. A slot out of range passes: the tool says so itself."""
+        """rule_blocked when party index ``slot`` (0-based) holds a Pokémon dead by the rules, whatever its HP reads,
+        or an unusable gift (D-177); UNREAD when the party or that slot cannot be read. A slot out of range passes:
+        the tool says so itself."""
         party = getattr(state, "party", None)
         if state is None or party is None:
             return UNREAD
@@ -412,7 +423,7 @@ class RulesEngine:
             return UNREAD
         if self._is_dead(m):
             return f"rule_blocked: {self._name(m)} is dead by the rules (HP {m.hp}/{m.max_hp}) and {then}"
-        return None
+        return self._unusable(m)
 
     def _battle_item_check(self, action: dict, state) -> str | None:
         """battle_turn({"item": name, "target": party slot 0-5}): the rules' battle item use, banned items, the target."""
@@ -587,7 +598,8 @@ class RulesEngine:
         if ((began or (not in_battle(after) and led.open_encounter is None))
                 and getattr(after, "mode", None) != "unknown"
                 and tool not in PC_TOOLS):          # a Pokémon taken out of a box is not a gift
-            self._on_gifts(after, put, only=self.shed if shed_only else None)
+            # a battle that ended in this call: a Pokémon named in it is its catch, never a gift
+            self._on_gifts(after, put, only=self.shed if shed_only else None, events=() if had_battle_end else events)
         if not in_battle(after):
             self._on_hatch(after, put)
 
@@ -964,6 +976,8 @@ class RulesEngine:
                 return f"rule_blocked: nothing leaves the graveyard box ({gname}): {self._name(m)} stays buried"
             if self._is_dead(m):
                 return f"rule_blocked: {self._name(m)} is dead; a fallen Pokémon is not withdrawn"
+            if why := self._unusable(m):
+                return why
             cap = self.cap(self._badges(state))
             stays = "stays benched" if tool == "unbench" else "stays in the box"
             # an unread cap blocks unbench only: a failed badge read must not block withdrawing an ordinary Pokémon
@@ -1203,8 +1217,10 @@ class RulesEngine:
         sp = str((self.species.get(species) or {}).get("name") or "")
         return nick if nick and nick.casefold() != sp.casefold() else None
 
-    def _on_gifts(self, after, put, only=None) -> None:
-        """A party Pokémon the ledger does not own yet (no catch, no gift) is a gift, the first time it is seen."""
+    def _on_gifts(self, after, put, only=None, events=()) -> None:
+        """A party Pokémon the ledger does not own yet (no catch, no gift) is a gift, the first time it is seen. So is
+        a Pokémon named in this call (a `nickname` event) that the ledger does not own and that is not in the party:
+        a gift sent to the PC (a catch has its battle, a PC tool moves owned Pokémon only: the caller rules both out)."""
         if after is None:
             return
         led = self.ledger
@@ -1212,30 +1228,52 @@ class RulesEngine:
         starter = not owned
         map_ = [after.map_group, after.map_num]
         area = self.area_of(map_)
+        key = None if area is None else self.area_key(map_, "static")
+
+        def verdict() -> tuple[bool, str]:
+            nonlocal starter
+            if starter:
+                starter = False
+                return False, "starter"
+            if not self.rules.static_and_gift_count:
+                return False, "static_and_gift_count is off"
+            if area is None:
+                return False, "no area"
+            if self._slot_used(map_, "static"):
+                return False, "area already used"
+            if self.rules.count_from == "first_balls" and self._balls_received(put, after) is False:
+                return False, "no Poké Balls received yet: the gift does not use the area"
+            return True, "gift uses the area's encounter"     # an unread bag (None) fails closed: the gift uses the area
+
+        def gift(data: dict) -> None:
+            counts, why = verdict()
+            unusable = why == "area already used"     # D-177: kept and named, never fielded
+            put("gift", {"area_id": area, "area_key": key, **data, "counts": counts, "why": why,
+                         **({"usable": False} if unusable else {})}, state=after)
+            if unusable and data.get("where") != "box":
+                put("rule_note", {"note": "unusable_in_party", "personality": data["personality"],
+                                  "species": data["species"],
+                                  "why": "it arrived after its area's encounter was used (D-177): it is never fielded; "
+                                         "deposit it in the PC (pc_deposit)"}, state=after)
+
         for m in self._ours(after):
             if led.key(m) in owned or (only is not None and m.species not in only):
                 continue
-            fam = self.families.get(m.species, m.species)
-            key = None if area is None else self.area_key(map_, "static")
-            if starter:
-                counts, why = False, "starter"
-                starter = False
-            elif not self.rules.static_and_gift_count:
-                counts, why = False, "static_and_gift_count is off"
-            elif area is None:
-                counts, why = False, "no area"
-            elif self._slot_used(map_, "static"):
-                counts, why = False, "area already used"
-            elif self.rules.count_from == "first_balls" and self._balls_received(put, after) is False:
-                counts, why = False, "no Poké Balls received yet: the gift does not use the area"
-            else:     # an unread bag (None) fails closed: the gift uses the area
-                counts, why = True, "gift uses the area's encounter"
             egg = bool(getattr(m, "is_egg", False))
-            put("gift", {"area_id": area, "area_key": key, "species": m.species, "family": fam,
-                         "personality": m.personality, "nickname": m.nickname, "level": m.level,
-                         "counts": counts, "why": why, **({"egg": True} if egg else {})}, state=after)
+            gift({"species": m.species, "family": self.families.get(m.species, m.species),
+                  "personality": m.personality, "nickname": m.nickname, "level": m.level, **({"egg": True} if egg else {})})
             if not egg:                 # an Egg cannot be named: its hatch asks
                 self._nickname_note(after, m, put)
+        party = {m.personality for m in _mons(after)}
+        for ev in events:
+            d = ev.get("data") or {}
+            if ev.get("type") != "nickname" or d.get("personality") is None or d.get("personality") in party \
+                    or led.key(d) in owned or not (d.get("where") == "box" or party_whole(after)):
+                continue
+            gift({"species": d.get("species"), "family": self.families.get(d.get("species"), d.get("species")),
+                  "personality": d["personality"], "nickname": d.get("name"), "level": d.get("level"),
+                  **({} if d.get("level") is not None else {"unknown": ["level"]}), "where": "box"})
+            owned.add(led.key(d))
 
     def _nickname_note(self, after, m, put) -> None:
         """A `nickname_missing` rule_note for a gift or a hatchling that carries only its species name; the ledger keeps

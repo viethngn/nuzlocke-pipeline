@@ -32,6 +32,7 @@ class RunLedger:
         self.last_battle: dict = {}                  # kind and trainer of the latest battle_start, kept past its end
         self.nicknames: set[str] = set()
         self.unnamed: dict[int, int | None] = {}     # mon_key -> species: a nickname_missing note no nickname cleared yet
+        self.unusable: set[int] = set()              # mon_keys of gifts that came after their area was used (D-177)
         self._enc_area: dict[str, str | None] = {}   # encounter event id -> its area key
         self.run_over = False
         self.balls_received: str | None = None       # event id that first showed the run owns Poké Balls
@@ -118,6 +119,8 @@ class RunLedger:
                 self.starter = d.get("species")
             if d.get("counts") and d.get("area_key"):
                 self.areas_used[d["area_key"]] = ev.get("id")
+            if d.get("usable") is False and self.key(d) is not None:
+                self.unusable.add(self.key(d))
         elif t == "faint":
             if d.get("personality") is not None:
                 k = mon_key(d["personality"], (d.get("target") or {}).get("species_id"), self.shed)
