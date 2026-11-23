@@ -43,6 +43,7 @@ class RunLedger:
         self.starter: int | None = None              # species id of the `why: starter` gift
         self.battle_open = False                     # a battle_start with no battle_end yet
         self.battle_starts = 0                       # battle_start events of any kind: a new one is a new battle
+        self.open_start: str | None = None           # id of the open battle's battle_start
         self.battle_kind: str | None = None          # kind of the battle in progress
         self.open_encounter: dict | None = None      # the encounter event's data plus its id
         self._trainer: str | None = None             # the trainer text of the battle in progress
@@ -71,6 +72,7 @@ class RunLedger:
         t, d = ev.get("type"), ev.get("data") or {}
         if t == "battle_start":
             self.battle_starts += 1
+            self.open_start = ev.get("id")
             self.battle_open = True
             self.battle_kind = d.get("kind")
             self._trainer = d.get("trainer")
@@ -92,17 +94,22 @@ class RunLedger:
             self.tail = {"end": ev, "encounter": self.open_encounter, "faints": list(self._battle_faints),
                          "whiteout": False}
             self.battle_open = False
+            self.open_start = None
             self.battle_kind = None
             self.open_encounter = None
         elif t == "encounter":
-            self.open_encounter = {**d, "id": ev.get("id")}
             self._enc_area[ev.get("id")] = d.get("area_key")
-            self.battle_kind = "wild"
+            # the rules judge after all of a call's events: in the log a grind's earlier battle's encounter may follow
+            # the next battle's start, and it never touches that open battle (old logs carry no battle_start)
+            if d.get("battle_start") in (None, self.open_start):
+                self.open_encounter = {**d, "id": ev.get("id")}
+                self.battle_kind = "wild"
             if d.get("uses_area") and d.get("area_key"):
                 self.areas_used[d["area_key"]] = ev.get("id")
         elif t == "encounter_end":
-            self.open_encounter = None
-            self.battle_kind = None
+            if (self.open_encounter or {}).get("id") == d.get("encounter"):
+                self.open_encounter = None
+                self.battle_kind = None
             if self.tail and (self.tail["encounter"] or {}).get("id") == d.get("encounter"):
                 self.tail["encounter"] = None
         elif t == "whiteout":

@@ -896,7 +896,14 @@ class Recorder:
                 self._emit("battle_end", {k: v for k, v in ev.items() if k != "type"}, after, shot=True, ids=ids)
                 self._preview = None
         if own and self._open_battle is None and getattr(after, "mode", None) == "battle":
-            self._ensure_battle(tool, out, before, after, ids)       # the battle the call ends in (grind's shiny)
+            # the battle the call ends in (grind's shiny), unless the screen still shows a battle this call ended (a
+            # learn prompt after the win): a foe the state shows that an ended battle had, or one an ended battle's
+            # events could not name, starts nothing here (the next call writes it late if a battle is really on)
+            foe = getattr((getattr(after, "enemy_party", None) or [None])[0], "personality", None)
+            segs = [evs[(ends[k - 1] + 1 if k else 0):j + 1] for k, j in enumerate(ends)]
+            known = [self._foes_of(sg) for sg in segs]
+            if foe is not None and all(known) and not any(foe in f for f in known):
+                self._ensure_battle(tool, out, before, after, ids)
         if tool in BATTLE_TOOLS and out.get("reason") == "turn" and isinstance(out.get("state_summary"), dict):
             self._preview = out["state_summary"]
         # beside a partner the game rearranges the party itself: not a change of ours (plan's call)
@@ -1099,10 +1106,9 @@ class Recorder:
         self._open_battle = self._emit("battle_start", data, after, shot=True, ids=ids,
                                        kind="battle_start", battle_kind=bkind)
 
-    def _start_from_events(self, tool, seg, before, after, ids) -> None:
-        """battle_start of a battle that began and ended inside this call (grind plays several): its foe from its own
-        ko and faint events, never from the state after the call (a later battle's); unknown when they name none.
-        `before`: the state the call began in when this is its first battle (its party), else None."""
+    @staticmethod
+    def _foes_of(seg) -> dict:
+        """{personality: opponent row} of the foes a battle's own events name: a ko's target, a foe hit's attacker."""
         foes = {}
         for e in seg:
             f = e.get("target") if e.get("type") == "ko" else e.get("attacker") \
@@ -1110,11 +1116,22 @@ class Recorder:
             if isinstance(f, dict) and f.get("species_id") is not None:
                 foes.setdefault(f.get("personality", len(foes)), {
                     "species": f["species_id"], "level": f.get("level"), "personality": f.get("personality")})
+        return foes
+
+    def _start_from_events(self, tool, seg, before, after, ids) -> None:
+        """battle_start of a battle that began and ended inside this call (grind plays several): its foe from its own
+        ko and faint events, never from the state after the call (a later battle's); unknown when they name none.
+        `before`: the state the call began in when this is its first battle (its party), else None."""
+        foes = self._foes_of(seg)
         party = [{"personality": getattr(m, "personality", None), "species": m.species, "level": m.level, "hp": m.hp,
                   "max_hp": m.max_hp} for m in (before.party if before is not None else []) if hasattr(m, "species")]
-        kind = "wild" if tool == "grind" else None    # grind ends wild battles only: a trainer stops it at its start
+        # grind ends wild battles only (a trainer stops it at its start); only a wild battle is caught, run from or
+        # fled; else the kind is said unknown (such a battle gets no encounter: the live kind is a later battle's)
+        wild = tool == "grind" or any(e.get("type") == "battle_end" and e.get("outcome") in ("caught", "ran", "foe_fled")
+                                      for e in seg)
+        kind = "wild" if wild else None
         data = {"kind": kind, "opponent": list(foes.values()), "party": party, "foe_from": "events"}
-        if unknown := (["opponent"] if not foes else []) + (["party"] if not party else []):
+        if unknown := (["opponent"] if not foes else []) + (["party"] if not party else []) + ([] if kind else ["kind"]):
             data["unknown"] = unknown
         self._battle_data = data
         self._open_battle = self._emit("battle_start", data, after, shot=True, ids=ids,
