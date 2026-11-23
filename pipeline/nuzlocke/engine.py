@@ -87,6 +87,7 @@ class RulesEngine:
         # restore would not know them; fold them from partner events if that window ever shows up live
         self._partner_keys: set = set()    # keys of a partner's Pokémon seen in our party slots (never ours)
         self._after_partner_win = False    # a partner battle won with all of ours at 0 HP: no white-out from HP alone
+        self._forced_unusable = None       # an unusable gift a switch check let through (no other usable member); after logs it
 
     # -- state ----------------------------------------------------------------------------------
     def _families(self) -> dict[int, int]:
@@ -274,7 +275,7 @@ class RulesEngine:
             return self._battle_item_check(action, state) or self._partner_slot(action.get("target"), state)
         if isinstance(action, dict) and "switch" in action:
             # the slot indexes gPlayerParty as read now (the menu's battle order), as the actor's own pick does
-            return (self._dead_slot(action["switch"], state, "is never sent out; pick another slot (bury it after the battle)")
+            return (self._switch_slot(action["switch"], state)
                     or self._partner_slot(action["switch"], state))
         if tool == "choose_party":
             return self._choose_party_check(args, state)
@@ -350,6 +351,9 @@ class RulesEngine:
                 i, m = dead[0]
                 return (f"fainted_member: {self._name(m)} (slot {i}) is dead by the rules (HP {m.hp}/{m.max_hp}): "
                         f"bury it (slot {i}), then call grind again")
+            for m in _mons(state):              # D-177: it would fight or share the exp
+                if why := self._unusable(m):
+                    return f"{why}; deposit it (pc_deposit), then call grind again"
         if tool == "grind_battles" and self.rules.first_per_area and state is not None:
             if why := self._grind_unused([state.map_group, state.map_num], "land"):   # grind repeats find_encounter("land")
                 return why
@@ -358,6 +362,9 @@ class RulesEngine:
             m = self._lead(state)
             return (f"rule_blocked: the lead {self._name(m)} is dead by the rules (HP {m.hp}/{m.max_hp}, healed after it "
                     "fell) and the game would send it out first; nothing was pressed: bury it (bury), then look again")
+        if tool in ("find_encounter", "fish") and not args.get("walk") and (why := self._unusable(self._lead(state))):
+            return (f"{why}, and as the lead the game would send it out first; nothing was pressed: deposit it "
+                    "(pc_deposit) or put another in front (party_order), then look again")
         if tool in ("find_encounter", "fish") and self.rules.first_per_area and state is not None:
             map_ = [state.map_group, state.map_num]
             if tool == "find_encounter" and args.get("purpose") == "grind":
@@ -402,7 +409,7 @@ class RulesEngine:
     def _unusable(self, m) -> str | None:
         """rule_blocked for a gift that came after its area's encounter was used (D-177): it is never fielded."""
         led = self.ledger
-        if led.key(m) not in led.unusable:
+        if not self.rules.static_and_gift_count or led.key(m) not in led.unusable:    # off: no gift uses an area
             return None
         key = (led.party_mons.get(led.key(m)) or {}).get("area_key") or ""
         area = (self.areas.get(key.split(":")[0]) or {}).get("name") or key or "its area"
@@ -424,6 +431,19 @@ class RulesEngine:
         if self._is_dead(m):
             return f"rule_blocked: {self._name(m)} is dead by the rules (HP {m.hp}/{m.max_hp}) and {then}"
         return self._unusable(m)
+
+    def _switch_slot(self, slot, state) -> str | None:
+        """_dead_slot for a battle switch. An unusable gift (D-177) with no other living usable Pokémon of ours in a
+        whole party is let through (the game demands one: a forced switch would dead-lock the battle) and `after` logs
+        it (owner's ruling); with another one alive, a voluntary or forced switch to it stays refused."""
+        why = self._dead_slot(slot, state, "is never sent out; pick another slot (bury it after the battle)")
+        m = state.party[slot] if why and why.endswith("(D-177)") else None
+        if m is None or not party_whole(state) or any(
+                o is not m and o.hp > 0 and not getattr(o, "is_egg", False) and not self._is_dead(o) and not self._unusable(o)
+                for o in self._ours(state)):
+            return why
+        self._forced_unusable = m
+        return None
 
     def _battle_item_check(self, action: dict, state) -> str | None:
         """battle_turn({"item": name, "target": party slot 0-5}): the rules' battle item use, banned items, the target."""
@@ -453,7 +473,7 @@ class RulesEngine:
             if "item" in o:
                 why = self._battle_item_check(o, state) or self._partner_slot(o.get("target"), state)
             elif "switch" in o:
-                why = (self._dead_slot(o["switch"], state, "is never sent out; pick another slot (bury it after the battle)")
+                why = (self._switch_slot(o["switch"], state)
                        or self._partner_slot(o["switch"], state))
             if why:
                 return f"{why} (order for {o.get('pos')})"
@@ -500,6 +520,9 @@ class RulesEngine:
         if self._dead_lead(state):
             why.append(f"the lead {self._name(lead)} is dead by the rules (HP {lead.hp}/{lead.max_hp}, healed after it "
                        "fell) and the game sends it out first: bury it")
+        elif lead is not None and self._unusable(lead):
+            why.append(f"the lead {self._name(lead)} is an unusable gift (D-177) and the game sends it out first: deposit "
+                       "it or put another in front")
         elif hasattr(lead, "hp") and getattr(lead, "max_hp", None) and lead.hp * 2 < lead.max_hp:
             why.append(f"the lead {self._name(lead)} is below half HP ({lead.hp}/{lead.max_hp})")
         living = [m for m in _mons(state) if m.hp > 0 and led.key(m) not in led.dead and not getattr(m, "is_egg", False)]
@@ -727,6 +750,11 @@ class RulesEngine:
             warnings.append(f"checks_not_run: the state before {t} could not be read, so these rule checks did not run: "
                             f"{skipped}. Check with get_state (bury the dead) before you go on")
         self.unchecked = {}
+        m, self._forced_unusable = self._forced_unusable, None
+        if m is not None and tool == "battle_turn" and (result or {}).get("status") != "failed":
+            put("rule_note", {"note": "unusable_fielded_forced", "personality": m.personality, "name": self._name(m),
+                              "why": "no other living usable member: the game demanded a Pokémon, so this unusable "
+                                     "gift (D-177) was sent out"}, state=after)
         res.update({"over_cap": over, "cap": cap, "warnings": warnings})
         oe = led.open_encounter
         if oe:  # the encounter may have been written by an earlier call
@@ -1270,6 +1298,15 @@ class RulesEngine:
             d = ev.get("data") or {}
             if ev.get("type") != "nickname" or d.get("personality") is None or d.get("personality") in party \
                     or led.key(d) in owned or not (d.get("where") == "box" or party_whole(after)):
+                continue
+            uc = led.catch_unread
+            if uc is not None and uc.get("species") in (None, d.get("species")):
+                put("rule_note", {"note": "catch_named_in_box", "catch": uc.get("id"), "personality": d["personality"],
+                                  "species": d.get("species"), "name": d.get("name"), "unknown": ["identity"],
+                                  "why": "the latest catch's personality was unread and nothing since accounts for it: "
+                                         "this Pokémon named in the box is taken to be that catch, not a gift"},
+                    state=after)
+                owned.add(led.key(d))
                 continue
             gift({"species": d.get("species"), "family": self.families.get(d.get("species"), d.get("species")),
                   "personality": d["personality"], "nickname": d.get("name"), "level": d.get("level"),
