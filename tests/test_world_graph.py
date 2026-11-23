@@ -125,6 +125,19 @@ def test_object_that_does_not_split_is_no_gate_and_an_item_ball_is_its_own_gate(
     assert g.notes["item balls (gate item_ball:<flag>)"] == 1
 
 
+def test_an_item_push_back_trigger_is_an_item_gate_at_its_elevation_only():
+    from pipeline.world.graph import map_regions
+
+    corridor = make_map("0.0", ["#.#", "#.#", "#.#"])        # "." is elevation 3
+    g = build_graph_from_sources([corridor], triggers={"0.0": [[1, 1, 3, 266]]})
+    assert len(g.nodes) == 2 and {e["gate"] for e in g.edges} == {"item:266"}
+    assert g.notes["step triggers turning back without an item (gate item:<id>)"] == 1
+    label, _ = map_regions(corridor, triggers={"0.0": [[1, 1, 3, 266]]})
+    assert label[(1, 0)] != label[(1, 2)]                      # live regions split as the graph's
+    assert len(build_graph_from_sources([corridor], triggers={"0.0": [[1, 1, 0, 266]]}).nodes) == 2   # 0: any
+    assert not build_graph_from_sources([corridor], triggers={"0.0": [[1, 1, 4, 266]]}).edges        # never fires
+
+
 def test_an_object_that_never_moves_is_solid_unless_a_script_of_its_map_moves_it():
     """No hide flag and MOVEMENT_TYPE_FACE_DOWN (8): a wall; a wanderer (2) is floor; moved by a script: floor."""
     def corridor(movement):

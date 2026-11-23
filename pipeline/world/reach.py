@@ -17,7 +17,8 @@ from __future__ import annotations
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
 
-# graph gate -> the field move it needs (gates not listed here are open: ledge, flag_clear:<n>, item_ball:<n>, null)
+# graph gate -> the field move it needs (gates not listed here are open: ledge, flag_clear:<n>, item_ball:<n>, null;
+# item:<id> opens from the segment the item is obtainable, as an HM item does)
 GATE_MOVE = {"surf": "Surf", "cut": "Cut", "rock_smash": "Rock Smash", "strength": "Strength",
              "waterfall": "Waterfall", "dive": "Dive"}
 ITEM_SOURCES = ("gift_item", "item_ball")
@@ -60,6 +61,8 @@ def compute_reach(graph, events: list[dict], segments: list[dict], seeds: set[st
             if not script_warps and e["gate"] == "story":
                 continue
             need = {GATE_MOVE[e["gate"]]} if e["gate"] in GATE_MOVE else set()
+            if str(e["gate"]).startswith("item:"):
+                need.add(e["gate"])   # a step trigger turns the player back until he carries the item
             if e["kind"] == "gate" and nodes[e["from"]]["kind"] == "land" and nodes[e["to"]]["kind"] == "water":
                 need.add("Surf")      # entering water from land needs Surf whatever clears the shore cell
             adj[e["from"]].append((e["to"], frozenset(need)))
@@ -75,6 +78,9 @@ def compute_reach(graph, events: list[dict], segments: list[dict], seeds: set[st
                 if i.get("item") is not None and i.get("tm_move_name") == e["tm_move_name"]:
                     hm_items[e["tm_move_name"]].add(i["item"])
     gated = {m for lst in adj.values() for _, ms in lst for m in ms} | set(hm_badge)
+    for m in gated:
+        if m.startswith("item:"):
+            hm_items[m].add(int(m.split(":")[1]))      # opens where the item is obtainable, with no badge
 
     r = Reach()
     r.usable_seg = {m: None for m in gated}

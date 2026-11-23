@@ -59,6 +59,8 @@ class GateView:
     hm: dict[str, bool | None] = field(default_factory=dict)
     flag: object = lambda n: False
     setters: dict = field(default_factory=dict)      # extracted/flag_setters.json ({} when not extracted)
+    key_items: set[int] | None = None                # item ids in the Key Items pocket; None when it can not be read
+    item_names: dict[int, str] = field(default_factory=dict)
 
     def check(self, edge: dict) -> tuple[bool, str | None]:
         """(open, why closed)."""
@@ -75,6 +77,13 @@ class GateView:
         if g.startswith("item_ball:"):
             return (True, None) if self.flag(int(g.split(":")[1])) else (
                 False, f"an item ball at {tuple(edge['at'])} of map {edge['map']} is in the way: pick it up with interact")
+        if g.startswith("item:"):
+            i = int(g.split(":")[1])
+            if self.key_items is None:
+                return False, f"a step trigger past {tuple(edge['at'])} of map {edge['map']} needs item {i}: the bag is unread"
+            return (True, None) if i in self.key_items else (
+                False, f"a step trigger past {tuple(edge['at'])} of map {edge['map']} turns you back unless you carry "
+                       f"{self.item_names.get(i, f'item {i}')}")
         if g in ("ledge", "current"):
             return True, None
         move = GATE_MOVE.get(g)
@@ -385,7 +394,8 @@ class TravelMixin:
         if key not in self._region_cache:
             nav = self._nav()
             self._region_cache[key] = map_regions(self._source_for(key), nav.obstacles, nav.ignore,
-                                                  nav.graph.notes.get("objects moved by scripts"))
+                                                  nav.graph.notes.get("objects moved by scripts"),
+                                                  nav.graph.notes.get("step trigger gates"))
         return self._region_cache[key]
 
     def _gate_view(self, state) -> GateView:
@@ -399,15 +409,20 @@ class TravelMixin:
             bag = read_bag(self.client, self.profile, items)
             pocket = bag.get("TM/HM")
             unverified = pocket_flags(self.profile).get("TM/HM", False)
+            keys = bag.get("Key Items")
+            keys = {r["id"] for r in keys} if isinstance(keys, list) and not pocket_flags(self.profile).get(
+                "Key Items", False) else None
         except Exception:  # noqa: BLE001 - no bag reader: every HM stays unknown
-            pocket, unverified = None, True
+            pocket, unverified, keys = None, True, None
         known = isinstance(pocket, list) and not unverified
         have = {r["id"] for r in pocket} if known else set()
         for it in items.values():
             mv = it.get("tm_move_name")
             if mv in HM_BADGE and str(it.get("name", "")).lower().startswith("hm"):
                 hm[mv] = (it["id"] in have) if known else None
-        return GateView(badges, hm, state.flag, self._nav().flag_setters)
+        # shortcut: an item gate reads the Key Items pocket only; read every pocket if a trigger ever checks another item
+        return GateView(badges, hm, state.flag, self._nav().flag_setters, keys,
+                        {it["id"]: it["name"] for it in items.values() if "id" in it and it.get("name")})
 
     # -- locating
     def _locate(self, state, world) -> str | None:

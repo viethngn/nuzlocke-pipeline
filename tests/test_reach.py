@@ -52,6 +52,16 @@ def world():
     return Graph(nodes=nodes, edges=edges), events
 
 
+def test_an_item_gate_opens_where_the_item_is_obtainable():
+    g = Graph(nodes=[node("1.0:0"), node("1.1:0"), node("1.2:0"), node("1.3:0")],
+              edges=[edge("1.0:0", "1.1:0", "gate", "cut"), edge("1.0:0", "1.2:0", "gate", "item:734"),
+                     edge("1.0:0", "1.3:0", "gate", "item:999")])
+    ev = [hm_event("1.0", "Cut", 100, "Hm01"), {"type": "gift_item", "map": "1.1", "item": 734, "item_name": "Goggles"}]
+    r = compute_reach(g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 2})
+    assert r.map_seg["1.2"] == 2 and "1.3" not in r.map_seg        # the goggles are behind the cut tree; 999 is nowhere
+    assert r.usable_seg["item:734"] == 2 and r.usable_seg["item:999"] is None
+
+
 def test_surf_area_gets_the_surf_segment():
     g, ev = world()
     r = compute_reach(g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5})

@@ -187,3 +187,5 @@ from pipeline.rom.extract.reach import step_reach  # noqa: E402
 STEPS["reach"] = Step(step_reach, deps=["world_graph", "story"], writes=["areas"])
 from pipeline.rom.extract.flags import step_flag_setters  # noqa: E402
 STEPS["flag_setters"] = Step(step_flag_setters, deps=["maps", "scripts"])
+from pipeline.rom.extract.triggers import step_triggers  # noqa: E402
+STEPS["triggers"] = Step(step_triggers, deps=["maps", "scripts"])

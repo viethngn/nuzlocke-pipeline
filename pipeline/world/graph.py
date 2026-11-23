@@ -13,7 +13,8 @@ its map moves or removes it (`moved_objects`). An item ball with a flag is the g
 
 Nodes   {id, map, tiles_count, kind: land|water, sample_tile}
 Edges   {from, to, kind: warp|connection|gate|script_warp, gate: null|surf|cut|rock_smash|strength|
-         waterfall|dive|ledge|flag_clear:<n>|item_ball:<n>, at: [x, y], map}   (map = the `from` node's map)
+         waterfall|dive|ledge|flag_clear:<n>|item_ball:<n>|item:<id>, at: [x, y], map}   (map = the `from` node's map)
+`item:<id>`: step triggers that push the player back unless the bag holds item <id> (triggers.py).
 `script_warp` edges (a `warp`-family script command; gate "story") are one way: the script's
 source region to the destination warp's region; `checks` {items, flags} = the script's checkitem / checkflag ids. `gate: null` on a `gate` edge is the free step from water onto land.
 """
@@ -35,13 +36,13 @@ WARP_ID_NONE = 0xFF
 DYNAMIC_MAP = 0x7F                      # MAP_DYNAMIC: group and number 127 (destination set by script)
 GATE_BY_MOVE = {"Cut": "cut", "Rock Smash": "rock_smash", "Strength": "strength"}
 # When one cluster of gate cells mixes gates, the edge carries the most demanding one.
-GATE_PRIORITY = ("strength", "rock_smash", "cut", "waterfall", "flag_clear", "item_ball")
+GATE_PRIORITY = ("strength", "rock_smash", "cut", "waterfall", "flag_clear", "item_ball", "item")
 _BLOCKED_TILE = 1 << 10                      # collision bit: the border around the map is solid
 _OPP = {"north": "south", "south": "north", "east": "west", "west": "east"}
 OBJ_ELEVATION, EV_ELEVATION, CO_VAR, CO_VALUE = 8, 4, 6, 8   # object template; coord / bg event
 # The version of the rules that split a map into regions (node ids). Bump it when such a rule changes: a stored graph
 # with an older number has node ids the live regions no longer match (travel refuses it, world_graph_stale).
-REGION_RULES = 1
+REGION_RULES = 2
 SIDE_STEP = {"north": (0, -1), "south": (0, 1), "west": (-1, 0), "east": (1, 0)}
 
 
@@ -155,9 +156,11 @@ def _make_world(src: MapSource) -> World:
 
 
 def _gate_cells(src: MapSource, obstacles: dict[int, str], balls: set[int],
-                moved) -> tuple[dict[tuple[int, int], str], set[tuple[int, int]]]:
-    """(tiles walkable only through a gate: obstacle / flagged objects / item balls and waterfalls, solid tiles: objects
-    that never move, have no hide flag and no script of this map moves). `moved`: local ids of this map's moved objects."""
+                moved, triggers=()) -> tuple[dict[tuple[int, int], str], set[tuple[int, int]]]:
+    """(tiles walkable only through a gate: obstacle / flagged objects / item balls, waterfalls and step triggers that
+    push the player back unless he carries an item, solid tiles: objects that never move, have no hide flag and no script
+    of this map moves). `moved`: local ids of this map's moved objects; `triggers`: [[x, y, elevation, item]]
+    (triggers.trigger_gates), a gate `item:<id>` where the trigger fires at the tile's elevation (event elevation 0: any)."""
     md = src.md
     cells: dict[tuple[int, int], str] = {}
     solid: set[tuple[int, int]] = set()
@@ -176,18 +179,22 @@ def _gate_cells(src: MapSource, obstacles: dict[int, str], balls: set[int],
             v = src.grid[y * md.width + x]
             if (v >> 10) & 3 == 0 and md.behavior(v & 0x3FF) == B.MB_WATERFALL and (x, y) not in cells:
                 cells[(x, y)] = "waterfall"
+    for x, y, elev, item in triggers:
+        if 0 <= x < md.width and 0 <= y < md.height and (x, y) not in cells \
+                and elev in (0, src.grid[y * md.width + x] >> 12 & 0xF):
+            cells[(x, y)] = f"item:{item}"
     return cells, solid - set(cells)
 
 
 class _Regions:
     """The regions of one map: label per tile (-1 = none), and a record per region."""
 
-    def __init__(self, src: MapSource, obstacles: dict[int, str], balls: set[int], moved=()):
+    def __init__(self, src: MapSource, obstacles: dict[int, str], balls: set[int], moved=(), triggers=()):
         self.src = src
         md = src.md
         self.world = _make_world(src)
         self.w, self.h = md.width, md.height
-        self.gates, self.solid = _gate_cells(src, obstacles, balls, moved)
+        self.gates, self.solid = _gate_cells(src, obstacles, balls, moved, triggers)
         self.kind: dict[tuple[int, int], str] = {}
         for y in range(self.h):
             for x in range(self.w):
@@ -304,10 +311,11 @@ def _dismount_over_bridge(r: "_Regions", start: tuple[int, int], li: int, ends: 
 
 
 def map_regions(src: MapSource, obstacles: dict[int, str] | None = None, balls: set[int] | None = None,
-                moved: dict | None = None):
+                moved: dict | None = None, triggers: dict | None = None):
     """Public view of a map's regions: (label per (x, y), node-id function). For live lookups. `moved`: the graph's
-    notes["objects moved by scripts"] ({map key: [local id]}), so the regions match the graph's."""
-    r = _Regions(src, obstacles or {}, balls or set(), (moved or {}).get(src.key, ()))
+    notes["objects moved by scripts"] ({map key: [local id]}) and `triggers` its notes["step trigger gates"], so the
+    regions match the graph's."""
+    r = _Regions(src, obstacles or {}, balls or set(), (moved or {}).get(src.key, ()), (triggers or {}).get(src.key, ()))
     return r.label, r.node_id
 
 
@@ -329,13 +337,16 @@ class _Edges:
 
 def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str] | None = None,
                              ball_scripts: set[int] | None = None,
-                             script_warps: list[dict] | None = None, moved: dict | None = None) -> Graph:
-    """`ball_scripts`: item-ball object scripts; `moved`: {map key: local ids a script of that map moves}."""
+                             script_warps: list[dict] | None = None, moved: dict | None = None,
+                             triggers: dict | None = None) -> Graph:
+    """`ball_scripts`: item-ball object scripts; `moved`: {map key: local ids a script of that map moves}; `triggers`:
+    {map key: [[x, y, elevation, item]]} item-gated push-back step triggers."""
     obstacles = obstacles or {}
     balls = ball_scripts or set()
     moved = moved or {}
+    triggers = triggers or {}
     by_key = {s.key: s for s in sources}
-    regs = {s.key: _Regions(s, obstacles, balls, moved.get(s.key, ())) for s in sources}
+    regs = {s.key: _Regions(s, obstacles, balls, moved.get(s.key, ()), triggers.get(s.key, ())) for s in sources}
     g = Graph()
     edges = _Edges()
     dropped = g.dropped
@@ -349,6 +360,8 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
         r = regs[s.key]
         notes["objects that never move (solid)"] += len(r.solid)
         notes["item balls (gate item_ball:<flag>)"] += sum(v.startswith("item_ball:") for v in r.gates.values())
+        notes["step triggers turning back without an item (gate item:<id>)"] += sum(
+            v.startswith("item:") for v in r.gates.values())
         for i, reg in enumerate(r.regions):
             g.nodes.append({"id": r.node_id(i), "map": s.key, "tiles_count": reg["tiles"],
                             "kind": reg["kind"], "sample_tile": reg["sample"]})
@@ -709,10 +722,13 @@ def build_graph(rom: RomImage, profile, maps) -> Graph:
     balls = _item_ball_scripts(rom, profile, {sc for sc in counts})
     sw = script_warps(rom, profile, maps)
     moved = moved_objects(rom, profile, maps)
-    g = build_graph_from_sources(sources, obstacles, balls, sw, moved)
+    from pipeline.rom.extract.triggers import coord_triggers, trigger_gates
+    gates = trigger_gates(coord_triggers(rom, profile, maps)[0])
+    g = build_graph_from_sources(sources, obstacles, balls, sw, moved, gates)
     g.notes["script warp commands found"] = len(sw)
     g.notes["obstacle scripts"] = evidence["scripts"]
     g.notes["item-ball scripts"] = len(balls)
     g.notes["objects moved by scripts"] = moved        # map_regions needs it to rebuild a map's regions as here
+    g.notes["step trigger gates"] = gates               # and this
     g.notes["region_rules"] = REGION_RULES
     return g
