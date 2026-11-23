@@ -1204,6 +1204,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                 mon = full[0] if len(full) == 1 else None
             mid = self.tables.move_id(move_name) if move_name else None
             self._pending_learn = {"mon": mon.nickname if mon else mon_name, "move": move_name,
+                                   "personality": mon.personality if mon else None,
                                    "moves": [self.tables.move(i).name for i in (mon.moves if mon else []) if i],
                                    "evo": bool(evo and scr.cb2 == evo["cb2"])}
             if mon is None or mid is None:
