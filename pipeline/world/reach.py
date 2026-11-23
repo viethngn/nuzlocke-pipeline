@@ -212,7 +212,9 @@ def _conflict(level: int | None, reach: int | None, basis: str, gates: list[str]
     script whose object's showing is not read reaching it earlier (`maybe`, against the story pass `story`)."""
     whys = []
     if basis == "reach" and level is not None and reach is not None and reach - level >= 2 and gates:
-        whys.append(f"no path without {', '.join(gates)}; a transport the map data doesn't show may exist")
+        # the free pass is compared: ways an NPC or a story script holds are not in it, so it says so
+        whys.append(f"no path without {', '.join(gates)} among the ways no story event holds closed; a transport the "
+                    "map data doesn't show may exist")
     if basis == "reach+levels" and free is not None and reach is not None and free - reach >= 2:
         whys.append("reached earlier only through a story script (a ride or warp) whose opening segment is not read")
     now = reach if reach is not None else level
