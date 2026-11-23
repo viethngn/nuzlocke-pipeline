@@ -692,3 +692,63 @@ def test_a_gift_named_into_the_pc_on_a_used_area_is_one_unusable_gift_the_pc_wil
     cur["s"] = st(map_=(0, 16), party=full[:5] + [boxed])     # withdrawn by hand
     rec.around("walk_to", {}, lambda: {"status": "done", "reason": "arrived"})
     assert len([e for e in events(d) if e["type"] == "gift" and e["data"]["personality"] == 88]) == 1
+
+
+def _unnamed_pc_catch(tmp_path, monkeypatch, box_name):
+    """A full party's catch sent to the PC unnamed (the ledger holds it unnamed); the box shows ``box_name``."""
+    from pipeline.state import storage
+    full = [mon(i) for i in range(1, 7)]
+    rec, d, eng, cur = _drive(tmp_path)
+    rec._trainer = False
+    cur["s"] = st(map_=(0, 16), party=full)
+    _enter_battle(rec, cur, wild_state(party=full))
+    rec.around("catch", {"ball": "Poke Ball"}, lambda: {
+        "status": "done", "reason": "caught", "lines": ["Gotcha! Poochyena was caught!"]})
+
+    def no():
+        cur["s"] = st(map_=(0, 16), party=full)
+        return {"status": "done", "reason": "answered"}
+    rec.around("answer_prompt", {"answer": "no"}, no)
+    assert list(eng.ledger.unnamed) == [77]
+    pc = lambda: {"current_box": 0, "boxes": [{"index": 0, "name": "BOX 1", "mons": [   # noqa: E731
+        {"slot": 3, "mon": NS(personality=77, species=261, nickname=box_name)}]}]}
+    monkeypatch.setattr(storage, "read_storage", lambda c, p, s: pc())
+    eng.pc_reader = pc
+    return rec, d, eng, cur, full
+
+
+def test_a_repaired_name_is_never_the_default_name_of_an_unknown_species(tmp_path, monkeypatch):
+    rec, d, eng, cur, _ = _unnamed_pc_catch(tmp_path, monkeypatch, "POOCHYENA")
+    eng.species.pop(261)                                       # no species record: the default name reads as a name
+    rec.around("pc_deposit", {}, lambda: {"status": "done", "reason": "deposited"})
+    assert not [e for e in events(d) if e["type"] == "nickname"] and list(eng.ledger.unnamed) == [77]
+
+
+def test_a_repaired_name_already_in_the_run_is_kept_and_noted(tmp_path, monkeypatch):
+    rec, d, eng, cur, _ = _unnamed_pc_catch(tmp_path, monkeypatch, "squall")
+    eng.ledger.apply({"id": "e1", "type": "nickname", "data": {"personality": 9, "species": 261, "name": "Squall"}})
+    out = rec.around("pc_deposit", {}, lambda: {"status": "done", "reason": "deposited"})
+    mine = [e for e in events(d) if e["id"] in out["event_ids"]]
+    nick = [e["data"] for e in mine if e["type"] == "nickname"]
+    notes = [e["data"] for e in mine if e["type"] == "rule_note" and e["data"]["note"] == "nickname_duplicate"]
+    assert [n["name"] for n in nick] == ["squall"]
+    assert notes == [{"note": "nickname_duplicate", "personality": 77, "name": "squall"}]
+
+
+def test_a_name_that_went_in_but_lost_its_call_is_read_from_the_party(tmp_path, monkeypatch):
+    """A `nickname` call that ended menu_desync: the name is on the party Pokémon, read from the state at hand."""
+    rec, d, eng, cur, full = _unnamed_pc_catch(tmp_path, monkeypatch, "POOCHYENA")
+    gale = mon(77, species=261)
+    gale.nickname = "Gale"
+    egg = mon(78, species=261)
+    egg.nickname, egg.is_egg = "Egg", True
+    eng.ledger.unnamed[78] = 261
+
+    def desync():
+        cur["s"] = st(map_=(0, 16), party=[full[0], gale, egg])
+        return {"status": "interrupted", "reason": "menu_desync"}
+    out = rec.around("nickname", {"name": "Gale"}, desync)
+    nick = [e["data"] for e in events(d) if e["type"] == "nickname" and e["id"] in out["event_ids"]]
+    assert nick == [{"personality": 77, "species": 261, "name": "Gale", "where": "party", "party_slot": 1,
+                     "slots_from": 0, "source": "rules"}]
+    assert list(eng.ledger.unnamed) == [78]

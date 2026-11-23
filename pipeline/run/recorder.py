@@ -477,28 +477,37 @@ class Recorder:
         return dict(keep)
 
     def _repair_names(self, after, ids) -> None:
-        """A catch sent to the PC is named there: the box read gives the ledger's unnamed Pokémon their names."""
+        """A Pokémon named outside a logged `nickname` (in the PC, or a call that lost track of the keyboard): the party
+        and box reads give the ledger's unnamed Pokémon their names. An unknown species name leaves the name unknown."""
         led = self.engine.ledger
         if not led.unnamed:
             return
+        found = [("party", i, None, m) for i, m in enumerate(getattr(after, "party", None) or []) if hasattr(m, "personality")]
         try:
             from pipeline.state.storage import read_storage
             boxes = read_storage(self.client, self.profile, None)["boxes"]   # no species table: only names are read
-            found = [(b["index"], x["slot"], x["mon"]) for b in boxes for x in b["mons"]]
-        except Exception:  # noqa: BLE001 - an unreadable PC changes nothing
-            return
-        for box, slot, m in found:
+            found += [("box", x["slot"], b["index"], x["mon"]) for b in boxes for x in b["mons"]]
+        except Exception:  # noqa: BLE001 - an unreadable PC names nothing there
+            pass
+        for where, slot, box, m in found:
             k = led.key(m)
-            if k is None or k not in led.unnamed:
+            if k is None or k not in led.unnamed or getattr(m, "is_egg", False):
                 continue
             name = (getattr(m, "nickname", "") or "").strip()
             sp = str((self.engine.species.get(m.species) or {}).get("name") or "")
-            if not name or name.casefold() == sp.casefold():
+            # no species name: a default name (the species in capitals) cannot be told from a nickname
+            if not sp or not name or name.casefold() == sp.casefold():
                 continue
-            data = {"personality": m.personality, "species": m.species, "name": name, "where": "box", "box": box,
-                    "box_slot": slot, "slots_from": 0, "source": "rules"}
+            dup = name.casefold() in {n.casefold() for n in led.nicknames if n}
+            data = {"personality": m.personality, "species": m.species, "name": name, "where": where,
+                    **({"party_slot": slot} if where == "party" else {"box": box, "box_slot": slot}),
+                    "slots_from": 0, "source": "rules"}
             eid = self.emit("nickname", data, source="rules", state=after, ids=ids)
             led.apply({"id": eid, "type": "nickname", "data": data})
+            if dup:      # typed by raw presses, past the uniqueness check: the true name is kept and noted
+                note = {"note": "nickname_duplicate", "personality": m.personality, "name": name}
+                eid = self.emit("rule_note", note, source="rules", state=after, ids=ids)
+                led.apply({"id": eid, "type": "rule_note", "data": note})
 
     # -- public ---------------------------------------------------------------------------------
     def around(self, tool: str, args: dict, call) -> dict:
