@@ -13,7 +13,7 @@ import re
 from pipeline.exec.dialogue import INTERACT_REFUSALS
 from pipeline.exec.navigator import _DIRS, OPP, plan_path, still_objects
 from pipeline.exec.result import goal_result
-from pipeline.exec.travel import PLACE_RE, _norm
+from pipeline.exec.travel import PLACE_RE, STALE_HINT, _norm
 from pipeline.exec.status import StatusMixin, status_name, status_word
 from pipeline.world import behaviors as B
 
@@ -176,7 +176,7 @@ class FieldMixin(StatusMixin):
         """(region label per tile, labels reachable on foot from the player) from the world graph, or None when this
         map has no graph regions. On foot: free steps, ledges, currents, and flag_clear / item_ball gates whose flag is set or
         unread; no field move (walk_to can not use one)."""
-        if not hasattr(self, "_regions"):
+        if not hasattr(self, "_regions") or getattr(self, "_graph_stale", bool)():
             return None
         key = f"{s.map_group}.{s.map_num}"
         label, node_id = self._regions(key)
@@ -302,6 +302,8 @@ class FieldMixin(StatusMixin):
                 return res("failed", "bad_target", hint=f"no Pokémon Center in {town!r}; nothing was pressed",
                            towns=sorted({p.get("town") for p in centers.values() if p.get("town")}))
         key = f"{s.map_group}.{s.map_num}"
+        if key not in wanted and getattr(self, "_graph_stale", bool)():
+            return res("failed", "world_graph_stale", hint=STALE_HINT)
         if key not in wanted:
             target = "pokemon_center" if not town else [int(v) for v in sorted(wanted)[0].split(".")]
             routes = self._routes(list(centers), s, limit=CENTERS_LISTED) if hasattr(self, "_routes") else []

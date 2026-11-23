@@ -32,7 +32,7 @@ def step_world_graph(ctx) -> None:
            "ledge = jump tiles (one-way); flag_clear:<n> = non-obstacle object with flagId n on a tile "
            "that splits a region; item_ball:<n> = an item ball with flagId n (picked up, it is gone); an object "
            "with no flagId whose movement type never moves (navigator.STILL_TYPES) is solid unless a script of "
-           "its map moves it (applymovement / setobjectxy / setobjectxyperm, notes 'objects moved by scripts')"]})
+           "its map moves or removes it (applymovement / setobjectxy / setobjectxyperm / removeobject, notes 'objects moved by scripts')"]})
     ctx.report.check("world graph obstacle scripts found", len(scripts) >= 3,
                      ", ".join(sorted({s["gate"] for s in scripts})) or "none")
     names = {f"{m.group}.{m.num}": m.mapsec_name for m in ctx.data["maps"]}

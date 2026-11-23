@@ -409,6 +409,17 @@ def test_an_encounter_at_risk_on_the_way_to_the_pc_is_handed_back():
     assert g.screen == "over" and g.entries == []                 # nothing pressed after the stop
 
 
+
+def test_a_stale_world_graph_refuses_the_walk_to_the_pc_and_presses_nothing():
+    g = PcGame(party3())
+    ex = real_reach_exec(g, "pcmenu")
+    calls = []
+    _away_from_the_center(g, ex, lambda kw: calls.append(kw) or {"status": "done", "reason": "arrived", "steps": 3})
+    ex._graph_stale = lambda: True
+    r = ex.pc_deposit(2, 1)
+    assert (r["status"], r["reason"]) == ("failed", "world_graph_stale") and "nuz extract" in r["hint"]
+    assert calls == [] and g.entries == [] and g.screen == "over"
+
 def test_a_blocked_way_to_the_pc_counts_the_steps_says_it_moved_and_promises_no_continue():
     """task-24 live, faults 8 and 9: bury walked ~30 tiles, said steps 0 and no moved, and "call again" met the same block."""
     g = PcGame(party3())

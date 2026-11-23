@@ -22,7 +22,7 @@ from pipeline.exec.result import GRASS_HINT, goal_result
 from pipeline.rom.extract.story import HM_BADGE
 from pipeline.state.reader import Obj
 from pipeline.world import behaviors as B
-from pipeline.world.graph import Graph, MapSource, map_regions
+from pipeline.world.graph import REGION_RULES, Graph, MapSource, map_regions
 
 GATE_MOVE = {"surf": "Surf", "cut": "Cut", "rock_smash": "Rock Smash", "waterfall": "Waterfall"}
 # gates that need a field-move prompt on the way through
@@ -40,6 +40,7 @@ CENTER_WORDS = r"(?P<center>(?:pokemon|poke) ?cent(?:er|re))"
 MART_WORDS = r"(?P<mart>(?:poke ?)?mart)"
 PLACE_RE = re.compile(rf"(?:(?P<town>.+?) )?(?:{CENTER_WORDS}|{MART_WORDS})")
 BARE_PLACE_RE = re.compile(rf"{CENTER_WORDS}|{MART_WORDS}")
+STALE_HINT = "the world data was extracted before the current walk rules: re-extract it (nuz extract)"
 SIDE_OFF = {"north": (0, -1), "south": (0, 1), "west": (-1, 0), "east": (1, 0)}
 
 
@@ -145,6 +146,7 @@ class Nav:
                  places: list[dict] | None = None, flag_setters: dict | None = None):
         self.graph = graph
         self.flag_setters = flag_setters or {}
+        self.stale = False          # set by load: the stored graph's region rules are older than the code's
         self.places = places or []
         self.obstacles = obstacles or {}
         self.ignore = ignore or set()
@@ -185,6 +187,7 @@ class Nav:
         nav = cls(g, obstacles, ignore, {k: v["name"] for k, v in named.items()}, {a["id"]: a for a in areas}, places,
                   load("flag_setters", {}))
         nav.towns = {k: v["town"] for k, v in named.items()}
+        nav.stale = g.notes.get("region_rules", 0) < REGION_RULES
         return nav
 
     # -- planning
@@ -353,6 +356,10 @@ class TravelMixin:
             self._travel_nav = Nav.load(paths.rom_dir(self.profile.rom_id) / "extracted")
         return self._travel_nav
 
+    def _graph_stale(self) -> bool:
+        """The stored world graph was built with older region rules: its node ids do not match the live regions."""
+        return getattr(self._nav(), "stale", False)
+
     def _source_for(self, key: str) -> MapSource:
         """MapSource of map `key` from the ROM: the grid the world graph was built from, so region numbers match
         the graph's node ids (the live grid differs once a script sets metatiles). walk_to still steps on the live grid."""
@@ -465,6 +472,8 @@ class TravelMixin:
 
         if s.mode != "overworld":
             return res(*self._not_walkable(s))
+        if self._graph_stale():
+            return res("failed", "world_graph_stale", hint=STALE_HINT)
         nav = self._nav()
         tgt = nav.resolve(target)
         if "error" in tgt:
@@ -567,6 +576,8 @@ class TravelMixin:
         from pipeline.exec.executor import _path_positions
 
         nav = self._nav()
+        if nav.stale:
+            return []
         world = self.world_cache.get(self.client, self.profile, self.rom, s)
         here = self._locate(s, world)
         if here is None:
@@ -594,7 +605,8 @@ class TravelMixin:
                     tiles = set(_path_positions(w, pos, path)[1:])
                     two = two or bool(walls & tiles)
                     for t in watchers:
-                        if (t["tiles"] | {tuple(t["at"])}) & tiles:     # its own tile: the only way may run through it
+                        # a moving trainer sees all four ways (a still one is a wall): a way over its tile crosses its sight
+                        if t["tiles"] & tiles:
                             seen.setdefault((key, tuple(t["at"])),
                                             {**{n: v for n, v in t.items() if n != "tiles"}, "map": key})
                 pos = at

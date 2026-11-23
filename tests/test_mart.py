@@ -594,6 +594,15 @@ def shop_exec(g, sells, here=None):
     return ex, went
 
 
+
+def test_a_stale_world_graph_refuses_the_walk_to_a_mart():
+    for sells in ({"1.2"}, {"1.2", "2.2"}):          # one seller (travel) or several (routes first)
+        g = MartGame(money=1000)
+        ex, went = shop_exec(g, sells)
+        ex._graph_stale = lambda: True
+        r = ex.buy("Potion", 1)
+        assert (r["status"], r["reason"]) == ("failed", "world_graph_stale") and went == [] and g.log == []
+
 def test_buy_walks_past_a_nearer_shop_that_does_not_sell_the_item():
     g = MartGame(money=1000)
     ex, went = shop_exec(g, {"1.2", "3.3"})

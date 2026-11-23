@@ -16,6 +16,7 @@ from types import SimpleNamespace
 
 from pipeline.exec.dialogue import INTERACT_REFUSALS
 from pipeline.exec.field import held_hint
+from pipeline.exec.travel import STALE_HINT
 from pipeline.exec.menus import MenuDriver, MenuError, not_ours_hint
 from pipeline.exec.result import goal_result
 from pipeline.rom.charmap import decode_text
@@ -387,6 +388,8 @@ class PcMixin:
         key = f"{s.map_group}.{s.map_num}"
         steps = 0
         trip.update({"from": {"map": key, "at": [s.x, s.y]}, "steps": 0})
+        if key not in pcs and getattr(self, "_graph_stale", bool)():
+            return res("failed", "world_graph_stale", hint=STALE_HINT)
         if key not in pcs:
             t = self.travel_to("pokemon_center", confirm=confirm)
             steps += t.get("steps", 0)

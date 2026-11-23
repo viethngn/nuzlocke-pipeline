@@ -164,6 +164,9 @@ def test_moved_objects_reads_the_maps_scripts():
     buf[0x327:0x32C] = bytes([0x05]) + (base + 0x340).to_bytes(4, "little")   # object 5's script goes on to the _map one
     rom = RomImage.from_bytes(bytes(buf))
     assert moved_objects(rom, NS(rom_tables={}), maps) == {"0.1": [2, 5], "0.3": [7]}
+    buf[0x320:0x324] = bytes([0x53, 0x0F, 0x80, 0x02])                       # removeobject VAR_LAST_TALKED: talked away
+    rom = RomImage.from_bytes(bytes(buf))
+    assert moved_objects(rom, NS(rom_tables={}), maps) == {"0.1": [2, 5]}
 
 
 def test_obstacle_object_is_a_field_move_gate_and_door_objects_are_not_blockers():

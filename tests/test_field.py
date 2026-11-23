@@ -429,6 +429,14 @@ def two_center_sim(routes, **kw):
     return sim
 
 
+
+def test_heal_refuses_a_stale_world_graph_before_any_route_or_walk():
+    sim = two_center_sim([{"map": "0.5", "steps": 12, "trainers_on_path": []}])
+    sim._graph_stale = lambda: True
+    r = sim.heal_at_center()
+    assert (r["status"], r["reason"]) == ("failed", "world_graph_stale") and "nuz extract" in r["hint"]
+    assert sim.route_calls == [] and sim.travels == [] and sim.walks == []
+
 def test_heal_offers_a_far_center_whose_way_no_trainer_sees_and_walks_nothing():
     """Task 18 review: a default pick that is not the nearest Center is offered (choose_center), never walked."""
     sim = two_center_sim([{"map": "0.5", "steps": 12, "trainers_on_path": [RICK]},

@@ -27,7 +27,7 @@ from pipeline.exec.field import held_hint
 from pipeline.exec.menus import MenuDriver, MenuError, not_ours_hint
 from pipeline.exec.pc import with_trip
 from pipeline.exec.result import goal_result
-from pipeline.exec.travel import PLACE_RE, _norm
+from pipeline.exec.travel import PLACE_RE, STALE_HINT, _norm
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.discover.mart import money, parse_buy_prompt, parse_sell_prompt
 
@@ -252,6 +252,8 @@ class MartMixin:
                 return res("failed", "not_sold_here", hint=f"no shop the map data (places.json) marks as a mart"
                            f"{f' in {town}' if town else ''} sells this item in any shop variant (script_events.json); "
                            "nothing was pressed")
+            if key not in sellers and getattr(self, "_graph_stale", bool)():
+                return res("failed", "world_graph_stale", hint=STALE_HINT)
             near = [] if key in sellers or len(sellers) < 2 else self._routes(sorted(sellers), s, limit=SOLD_AT_LISTED)
             if key in sellers:
                 target = None
@@ -265,6 +267,8 @@ class MartMixin:
         steps = 0
         trip = trip if trip is not None else {}
         trip.update({"from": {"map": key, "at": [s.x, s.y]}, "steps": 0})
+        if target is not None and getattr(self, "_graph_stale", bool)():
+            return res("failed", "world_graph_stale", hint=STALE_HINT)
         if target is not None:
             t = self.travel_to(target, confirm=confirm)
             steps = trip["steps"] = t.get("steps", 0)
