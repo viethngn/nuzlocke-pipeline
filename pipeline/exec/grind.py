@@ -9,12 +9,14 @@ from math import isqrt
 from types import SimpleNamespace as NS
 
 from pipeline import paths
+from pipeline.emu.client import BridgeError, BridgeTimeout
 from pipeline.battle.preview import upper_pct
 from pipeline.exec.result import goal_result
 from pipeline.exec.status import CANNOT_ACT, StatusMixin, status_name
 from pipeline.nuzlocke.families import shedinja_species
 from pipeline.nuzlocke.ledger import mon_key
 from pipeline.nuzlocke.lookups import Extracted
+from pipeline.rom.profile import ProfileError
 from pipeline.state.storage import exp_for_level, level_from_exp
 
 MAX_TURNS = 30
@@ -195,7 +197,15 @@ class GrindMixin(StatusMixin):
 
     def grind(self, move: int | str, target_level: int | None = None, cap: int | None = None, max_battles: int = 20, check=None) -> dict:
         """``move``: the lead's move slot (0-3) or its name, the only move used. ``check(tool, args) -> refusal | None``
-        asks the rules engine (grind_party and grind_battles, before every battle)."""
+        asks the rules engine (grind_party and grind_battles, before every battle). A bridge error returns the server's
+        error result plus the events of the battles already played (a faint among them is never lost)."""
+        events: list = []
+        try:
+            return self._grind(move, target_level, cap, max_battles, check, events)
+        except (ProfileError, BridgeError, BridgeTimeout, OSError) as e:     # what mcp_server._guard catches
+            return {"error": str(e) or type(e).__name__, "new_events": events}
+
+    def _grind(self, move, target_level, cap, max_battles, check, events: list) -> dict:
         goal = {"type": "grind", "move": move, "target_level": target_level, "max_battles": max_battles}
         s, key = self._state(), self._mon_key
         unreadable = "a party slot could not be read: check team, then call grind again"
@@ -223,7 +233,7 @@ class GrindMixin(StatusMixin):
             share = None
         share = share if isinstance(share, dict) else {}
         share_off = share.get("kind") == "none" or share.get("on") is False
-        n, budget = {"battles": 0, "turns": 0, "steps": 0, "events": []}, 0   # events: every call's new_events, in order
+        n, budget = {"battles": 0, "turns": 0, "steps": 0, "events": events}, 0   # events: every call's new_events, in order
 
         def finish(status, reason, hint=None, **extra):
             st = self._state()
