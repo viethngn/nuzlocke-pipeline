@@ -5,8 +5,8 @@
 
 `removeobject <id>` sets the hide flag of object <id> on the script's map (RemoveObjectEventByLocalIdAndMap).
 `needs` {items, flags, var}: the checkitem / checkflag every path from the script's entry to the command passes with
-"must be set / in the bag" (a check whose branch to the command needs it clear is not listed), and a coord event's
-var and value. Trainer flags (`trainerbattle`) are left out. A command whose object comes from a variable other than
+"must be set / in the bag" (a check whose branch to the command needs it clear is not listed), and the var and value
+of a coord event or a map-script table entry (it runs only while var == value). Trainer flags (`trainerbattle`) are left out. A command whose object comes from a variable other than
 the last-talked one in an object's own script names no object: it goes to `unknown`.
 """
 from __future__ import annotations
@@ -94,7 +94,7 @@ def must_needs(rom, entry: int, wr, std: int | None) -> dict[int, frozenset]:
 
 
 def flag_setters(rom, profile, maps) -> tuple[dict, Counter]:
-    """(the flag_setters.json data, Counter of unknown opcodes that stopped a walk)."""
+    """(the flag_setters.json data, Counter of (unknown opcode, its address) that stopped a walk)."""
     from pipeline.world.graph import VAR_LAST_TALKED, event_scripts   # graph imports this package
 
     cmds = load_cmds()
@@ -126,8 +126,8 @@ def flag_setters(rom, profile, maps) -> tuple[dict, Counter]:
             continue
         if wr is None:
             continue
-        for _pc, op in wr.unknown:
-            bad[op] += 1
+        for pc, op in wr.unknown:
+            bad[(op, pc)] += 1
         need = None
         base = {"map": e["map"], "source": e["source"], "at": e["at"], "local_id": e["local_id"],
                 "script": f"0x{sc:08X}"}
@@ -160,7 +160,7 @@ def flag_setters(rom, profile, maps) -> tuple[dict, Counter]:
             seen[key] = n
             row["needs"] = {"items": sorted(i for k, i in n if k == "item"),
                             "flags": sorted(i for k, i in n if k == "flag"),
-                            "var": [e["var"], e["value"]] if e["source"] == "coord" and e["var"] else None}
+                            "var": [e["var"], e["value"]] if e["var"] else None}
     data = {"setters": dict(sorted(setters.items(), key=lambda kv: int(kv[0]))),
             "hide_flag_of": dict(sorted(hide_of.items(), key=lambda kv: int(kv[0]))), "unknown": unknown}
     return data, bad
@@ -182,6 +182,6 @@ def step_flag_setters(ctx) -> None:
         ctx.report.undecoded("flag setter", int(u["script"], 16),
                              f"map {u['map']}: {u['how']} of {u['object']} on map {u['on_map']}: the object (and "
                              "its hide flag) is not known")
-    for op, n in sorted(bad.items()):
-        ctx.report.undecoded("script opcode", 0, f"flag setters: opcode {op:#04x} unknown to the command table "
+    for (op, pc), n in sorted(bad.items()):
+        ctx.report.undecoded("script opcode", pc, f"flag setters: opcode {op:#04x} unknown to the command table "
                              f"stops {n} walk(s): a flag set past it is not seen")

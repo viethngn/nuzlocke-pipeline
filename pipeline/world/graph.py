@@ -616,8 +616,8 @@ def script_warps(rom: RomImage, profile, maps) -> list[dict]:
 
 def event_scripts(rom: RomImage, profile, maps):
     """Every object, coord and bg script of a map, then its map scripts, as {map, source: object|coord|bg|map_script,
-    at: [x, y] | None, local_id, elevation, var, value, script} (local_id for objects, var/value for coord events,
-    None elsewhere; map scripts have no tile)."""
+    at: [x, y] | None, local_id, elevation, var, value, script} (local_id for objects, var/value for coord events and
+    map-script table entries (on-frame, on-warp), None elsewhere; map scripts have no tile)."""
     from pipeline.rom.extract import scan as S
 
     ok = rom.contains
@@ -659,7 +659,8 @@ def event_scripts(rom: RomImage, profile, maps):
                         for j in range(S.TABLE_MAX):
                             if not ok(ptr + 8 * j, 8) or rom.u16(ptr + 8 * j) == 0:
                                 break
-                            ev("map_script", None, rom.u32(ptr + 8 * j + 4))
+                            ev("map_script", None, rom.u32(ptr + 8 * j + 4), var=rom.u16(ptr + 8 * j),
+                               value=rom.u16(ptr + 8 * j + 2))      # runs while var == value
                     else:
                         ev("map_script", None, ptr)
         except Exception:      # one unreadable map must not stop the others (the scan reports them)

@@ -106,3 +106,23 @@ def test_the_five_flags_of_the_survey_on_seaglass():
     assert [(r["map"], r["at"], r["needs"]["var"]) for r in s["819"]] == [("24.0", [14, 18], [0x40BF, 0])]
     assert [(r["map"], r["local_id"], r["needs"]["items"]) for r in s["969"]] == [("0.4", 6, [735])]
     assert len(d["hide_flag_of"]["882"]) == 11
+
+
+def test_a_map_script_table_entry_keeps_its_var_and_value():
+    b = build()
+    tbl, sc = 0x2100, 0x3600
+    b.put(sc, setflag(830) + b"\x02")
+    b.put(0x2000, b"\x02" + struct.pack("<I", a(tbl)) + b"\x00")                 # type 2: on-frame table
+    b.put(tbl, struct.pack("<HHI", 0x408E, 1, a(sc)) + bytes(8))                   # runs while var 0x408E == 1
+    ctx = ctx_for(b, [mi(group=9, num=0, events=0x1000, scripts=0x2000)])
+    (r,) = flag_setters(ctx.rom, ctx.profile, ctx.data["maps"])[0]["setters"]["830"]
+    assert (r["source"], r["needs"]["var"]) == ("map_script", [0x408E, 1])
+
+
+def test_an_unknown_opcode_is_reported_at_its_address():
+    b = build()
+    b.put(0x3600, b"\xe5")
+    b.events(coords=[coord(1, 1, 0x40BF, 0, 0x3600)])
+    ctx = ctx_for(b, [mi(group=9, num=0, events=0x1000)])
+    step_flag_setters(ctx)
+    assert [ad for k, ad, _d in ctx.report.undecoded_items if k == "script opcode"] == [a(0x3600)]

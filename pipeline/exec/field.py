@@ -476,8 +476,9 @@ class FieldMixin(StatusMixin):
                 options.append((front, face, 1))
         reach = []
         for stand, face, rank in options:
-            if stand in on:
-                held.append({"local_id": on[stand], "at": list(stand), "still": stand in still})
+            if stand in on:     # held only if the player could reach it with that object gone (else: not a front tile)
+                if plan_path(world, (s.x, s.y), s.elevation, stand, [o for o in s.objects if (o.x, o.y) != stand]):
+                    held.append({"local_id": on[stand], "at": list(stand), "still": stand in still})
                 continue
             path = [] if stand == (s.x, s.y) else plan_path(world, (s.x, s.y), s.elevation, stand, s.objects)
             if path is not None:
