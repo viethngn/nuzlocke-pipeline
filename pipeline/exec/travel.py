@@ -534,7 +534,9 @@ class TravelMixin:
         """World of map `key` from the ROM grid: for planning walks on a map the player is not on."""
         from pipeline.world.graph import _make_world
 
-        return _make_world(self._source_for(key))
+        w = _make_world(self._source_for(key))
+        w.map_group, w.map_num = map(int, key.split("."))      # its own map: its step triggers are looked up by it
+        return w
 
     def _regions(self, key: str):
         """(label {(x, y): region idx}, node id fn) of a map, from the ROM grid, cached."""

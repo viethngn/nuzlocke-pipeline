@@ -189,9 +189,15 @@ def build_more():
     b.put(0x4800, b"\xd3\x01\x00" + END)                                       # moverotatingtileobjects 1 (a puzzle)
     # a push, then a single `if`: its fall-through end is a real branch, not a switch with no case matched
     b.put(0x4900, move_player(0x7E10) + compare(0x4001, 1) + goto_if(1, 0x4740) + b"\x6b" + END)
+    # setwildbattle 382, 70 (no item, no second Pokemon); special 0x123 starts it
+    b.put(0x4A00, b"\xb6" + struct.pack("<HBHHBH", 382, 70, 0, 0, 0, 0) + special(0x123) + END)
+    # a rival shape: the player's gender picks one of two no-intro trainer battles
+    b.put(0x4B00, b"\xa0" + compare(VAR_RESULT, 0) + goto_if(1, 0x4B40) + b"\x5c\x03" + struct.pack("<HHI", 9, 0, a(0x7000))
+          + setvar(OWN, 1) + END)
+    b.put(0x4B40, b"\x5c\x03" + struct.pack("<HHI", 8, 0, a(0x7000)) + setvar(OWN, 1) + END)
     b.events(coords=[coord(7, 7, 0x4000), coord(8, 8, 0x4100), coord(8, 9, 0x4200), coord(9, 9, 0x4300),
                      coord(9, 10, 0x4400), coord(10, 10, 0x4500), coord(11, 11, 0x4600), coord(12, 12, 0x4700),
-                     coord(13, 13, 0x4800), coord(14, 14, 0x4900)])
+                     coord(13, 13, 0x4800), coord(14, 14, 0x4900), coord(15, 15, 0x4A00), coord(16, 16, 0x4B00)])
     ctx = ctx_for(b, [mi(group=0, num=1, events=0x1000)])
     return {tuple(r["at"]): r for r in coord_triggers(ctx.rom, ctx.profile, ctx.data["maps"])[0]["0.1"]}
 
@@ -199,6 +205,14 @@ def build_more():
 def test_a_script_goes_on_after_a_battle_without_a_script_pointer():
     r = build_more()[(7, 7)]
     assert r["kind"] == "scene" and r["sets"]["vars"] == [[OWN, 1]]
+
+
+def test_a_trigger_that_starts_a_battle_names_its_trainers_per_branch_and_its_wild_species():
+    t = build_more()
+    assert t[(7, 7)]["battle"] == {"trainers": [[5]]} and t[(7, 7)]["branches"][0]["trainers"] == [5]
+    assert t[(16, 16)]["kind"] == "scene" and t[(16, 16)]["battle"] == {"trainers": [[8], [9]]}
+    assert t[(15, 15)]["battle"] == {"wild": [382]}
+    assert "battle" not in t[(8, 9)] and "trainers" not in t[(8, 9)]["branches"][0]
 
 
 def test_a_turn_in_place_is_not_a_push_and_a_step_is():

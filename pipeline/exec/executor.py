@@ -9,7 +9,7 @@ from pipeline.exec.fishing import FishingMixin
 from pipeline.exec.grind import GrindMixin
 from pipeline.exec.items import ItemsMixin
 from pipeline.exec.navigator import (DELTA, TRAINER_FLAGS_START, _FACINGS, _offmap_ok, double_walls, ledge_landing, plan_path,
-                                     sight_tiles, still_objects)
+                                     sight_tiles, still_objects, trigger_view)
 from pipeline.exec.mart import MartMixin
 from pipeline.exec.naming import NamingMixin
 from pipeline.exec.pc import PcMixin
@@ -508,6 +508,56 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                         "at": list(at), **self._trainer_info(tid),
                         **({"beaten_unknown": "no flags" if not s.flags else "no trainer id"}
                            if not s.flags or tid is None else {})})
+        return out + self._battle_triggers(s, world)
+
+    def _battle_triggers(self, s: GameState, world: World) -> list[dict]:
+        """The step triggers of `world`'s map whose script starts a trainer battle not yet fought, as watchers of their
+        own tile (`trigger`: its trigger_view): walked around like a trainer's sight, stopped before, crossed only with
+        fight_trainers. Fought: some branch's trainers all read beaten (a rival's one variant for this starter and
+        gender). Unknown (no flags) counts as not fought. The trigger's own variable is not read: a fought scene is told
+        by its trainer's flag. A scripted wild battle is not here (encounter_at_risk, _wild_triggers)."""
+        try:
+            recs = getattr(self._nav(), "triggers", {}).get(f"{world.map_group}.{world.map_num}", {})
+        except Exception:  # noqa: BLE001 - no world data: no triggers known
+            return []
+        out = []
+        for tile, rs in recs.items():
+            for r in rs:
+                groups = (r.get("battle") or {}).get("trainers")
+                if not groups or (s.flags and any(all(s.flag(TRAINER_FLAGS_START + t) for t in g) for g in groups)):
+                    continue
+                ids = sorted({t for g in groups for t in g})
+                info = [self._trainer_info(t) for t in ids]
+                names = " or ".join(dict.fromkeys(i["trainer"] for i in info))
+                w = {"tiles": {tile}, "at": list(tile), "trainer": names,
+                     "trigger": trigger_view(r, self._item_name) | {"battle": "trainer"}}
+                if len(info) == 1:
+                    w |= {k: v for k, v in info[0].items() if k != "trainer"}
+                else:       # which variant the script picks (the starter, the player's gender) is a check not read
+                    w["variants"] = [{"trainer": i["trainer"], **({"team": i["team"]} if i.get("team") else {})}
+                                     for i in info]
+                if not s.flags:
+                    w["beaten_unknown"] = "no flags"
+                out.append(w)
+        return out
+
+    def _wild_triggers(self, s: GameState) -> dict:
+        """{tile: the stop's text} of this map's step triggers whose script starts a wild battle (a static encounter):
+        stopped before unless confirm=True. Its own variable is not read, so a battle already had still stops."""
+        try:
+            recs = getattr(self._nav(), "triggers", {}).get(f"{s.map_group}.{s.map_num}", {})
+        except Exception:  # noqa: BLE001 - no world data: no triggers known
+            return {}
+        out = {}
+        for tile, rs in recs.items():
+            for r in rs:
+                if wild := (r.get("battle") or {}).get("wild"):
+                    names = " or ".join(str(self._species().get(str(sp), {}).get("name") or f"species {sp}")
+                                        if sp is not None else "a Pokémon the script sets elsewhere" for sp in wild)
+                    out[tile] = (f"the step trigger at {tile} starts a wild battle with {names} (a static encounter: "
+                                 "the area's one chance while its encounter is unused, and a strong foe can KO); whether "
+                                 "it still runs is not read. Nothing was pressed for it: call again with confirm=True "
+                                 "to step on")
         return out
 
     def room_objects(self, s: GameState) -> list[dict]:
@@ -569,7 +619,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         """A 15 x 11 text picture around the player (grid.text_grid): a larger map shows only this window, whose
         top-left tile is `origin`, so a cell's map coordinates are origin + (column, row)."""
         world = self.world_cache.get(self.client, self.profile, self.rom, s)
-        sight = set().union(*(w["tiles"] for w in self._watchers(s, world)))
+        sight = set().union(*(w["tiles"] for w in self._watchers(s, world) if not w.get("trigger")))
         origin = [s.x - 7, s.y - 5]
         rows = text_grid(world, (s.x, s.y), self.room_objects(s), sight)
         out = {"origin": origin, "rows": rows, "legend": LEGEND}
@@ -657,9 +707,19 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
     def _sight_stop(self, s: GameState, nxt, watchers: list[dict], walls: set) -> tuple[str, dict]:
         """(hint, flags) for a stop before `nxt`, a tile an unbeaten trainer sees: who (team), the party, a double
         battle; flags `double` / `two_trainers`. The caller adds what to call next."""
-        ws = [w for w in watchers if nxt in w["tiles"]]
+        ws = [w for w in watchers if nxt in w["tiles"] and not w.get("trigger")]
         who = " and ".join(f"{w['trainer']}" + (f" ({', '.join(w['team'])})" if w.get("team") else "")
                            + f" at {tuple(w['at'])}" for w in ws)
+        trig = "; ".join(
+            f"the step trigger at {tuple(w['at'])} starts a battle with {w['trainer']}"
+            + (f" ({', '.join(w['team'])})" if w.get("team") else
+               f" (one of {len(w['variants'])} teams, picked by a check not read: see trainers.on_path)"
+               if w.get("variants") else "")
+            + (" (fought or not: unknown, counted as not fought)" if w.get("beaten_unknown") else "")
+            for w in watchers if nxt in w["tiles"] and w.get("trigger"))
+        if trig:
+            who = f"{who} would see you at {nxt}; {trig}" if who else trig
+            ws = [w for w in watchers if nxt in w["tiles"]]
         party = ", ".join(f"{m.nickname} {m.hp}/{m.max_hp}" for m in s.party if hasattr(m, "hp"))
         few = ""
         if sum(getattr(m, "hp", 0) > 0 and not getattr(m, "is_egg", False) for m in s.party) < 2:
@@ -674,7 +734,9 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         if any(w.get("double") for w in ws):
             dbl = ('. This starts a double battle: play it with battle_turn({"orders": [...]}), '
                    "one order per Pokémon of yours that can act") + few
-        return f"{who} would see you at {nxt}; party: {party}{dbl}", {"double": True} if dbl else {}
+        flags = ({"double": True} if dbl else {}) | (
+            {"trigger": next(w["trigger"] for w in ws if w.get("trigger"))} if trig else {})
+        return (f"{who}; party: {party}{dbl}" if trig else f"{who} would see you at {nxt}; party: {party}{dbl}"), flags
 
     def _settled(self, st: GameState, status: str, reason: str, hint) -> tuple:
         """(status, reason, hint, state) once the last step has landed: a wild battle, a message or a hatch it started
@@ -920,6 +982,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                     at_risk.update(dict.fromkeys(tiles, why.partition(":")[2].strip()))
                 elif why:
                     grass = {**(grass or {}), "note": why}
+            if not confirm:
+                at_risk.update({t: why for t, why in self._wild_triggers(s).items() if t in positions[1:]})
             i = 0
             replan = False
             while i < len(path):
@@ -1101,6 +1165,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                     if why and why.startswith("encounter_at_risk"):
                         return res("interrupted", "encounter_at_risk", s, why.partition(":")[2].strip())
                     note = why or note
+            if not confirm and (wild := next((w for t, w in self._wild_triggers(s).items() if t in chain), None)):
+                return res("interrupted", "encounter_at_risk", s, wild)
             prev, pm = s, (s.map_group, s.map_num)
             pushy = self._trigger_on(recs, [p for p in chain if p in costly], s.elevation, moving=True) if costly else None
             for v in self._triggers_crossed(recs, [(*p, s.elevation) for p in chain]) if recs else ():
