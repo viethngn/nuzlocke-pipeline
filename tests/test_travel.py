@@ -1267,3 +1267,8 @@ def test_a_battle_trigger_stop_resumes_by_walking_onto_that_tile_not_only_by_fig
                                      "trigger": {"at": [15, 53], "kind": "scene", "battle": "trainer", "what": "w"}}
     r = sim.travel_to([0, 1])
     assert r["resume"].startswith("walk_to(15, 53) steps onto the trigger tile") and "fight_trainers=True" in r["resume"]
+
+
+def test_a_bike_gate_is_closed_and_named():
+    ok, why = GateView().check(edge("0.0:0", "0.1:0", "gate", "bike", at=(3, 3)))
+    assert not ok and "ride no bike" in why

@@ -84,7 +84,9 @@ def test_a_muddy_slope_is_a_one_way_slope_edge_down_and_an_acro_tile_no_floor():
     lab = {tuple(n["sample_tile"]): n["id"] for n in g.nodes}
     top, foot, low = lab[(1, 0)], lab[(1, 3)], lab[(1, 5)]
     assert len({top, foot, low}) == 3
-    assert [(e["from"], e["to"], e["gate"]) for e in g.edges] == [(top, foot, "slope")]
+    got = {(e["from"], e["to"], e["gate"]) for e in g.edges}
+    # review finding 6: a bike crosses them (up the slope, over the bumpy tile): `bike` gates, named, closed for the tools
+    assert got == {(top, foot, "slope"), (top, foot, "bike"), (foot, top, "bike"), (foot, low, "bike"), (low, foot, "bike")}
 
 
 def test_dynamic_warp_is_not_a_bad_dest():

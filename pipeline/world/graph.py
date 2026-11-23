@@ -13,7 +13,7 @@ its map moves or removes it (`moved_objects`). An item ball with a flag is the g
 
 Nodes   {id, map, tiles_count, kind: land|water, sample_tile}
 Edges   {from, to, kind: warp|connection|gate|script_warp, gate: null|surf|cut|rock_smash|strength|
-         waterfall|dive|ledge|slope|flag_clear:<n>|item_ball:<n>|item:<id>, at: [x, y], map}   (map = the `from` node's map)
+         waterfall|dive|ledge|slope|bike|flag_clear:<n>|item_ball:<n>|item:<id>, at: [x, y], map}   (map = the `from` node's map)
 `item:<id>`: step triggers that push the player back unless the bag holds item <id> (triggers.py).
 `script_warp` edges (a `warp`-family script command; gate "story") are one way: the script's
 source region to the destination warp's region; `checks` {items, flags} = the script's checkitem / checkflag ids. `gate: null` on a `gate` edge is the free step from water onto land.
@@ -47,7 +47,7 @@ DYNAMIC_MAP = 0x7F                      # MAP_DYNAMIC: group and number 127 (des
 GATE_BY_MOVE = {"Cut": "cut", "Rock Smash": "rock_smash", "Strength": "strength"}
 # When one cluster of gate cells mixes gates, the edge carries the most demanding one (`gate`), and the others in `also`
 # when its obstacle cell does not open straight onto the far side.
-GATE_PRIORITY = ("strength", "rock_smash", "cut", "waterfall", "flag_clear", "item_ball", "item")
+GATE_PRIORITY = ("bike", "strength", "rock_smash", "cut", "waterfall", "flag_clear", "item_ball", "item")
 _BLOCKED_TILE = 1 << 10                      # collision bit: the border around the map is solid
 _OPP = {"north": "south", "south": "north", "east": "west", "west": "east"}
 OBJ_ELEVATION, EV_ELEVATION, CO_VAR, CO_VALUE = 8, 4, 6, 8   # object template; coord / bg event
@@ -216,6 +216,12 @@ class _Regions:
         self.world = _make_world(src)
         self.w, self.h = md.width, md.height
         self.gates, self.solid = _gate_cells(src, obstacles, balls, moved, triggers)
+        for y in range(self.h):         # a bike crosses these (a muddy slope up on the Mach Bike, Acro Bike tiles):
+            for x in range(self.w):     # a `bike` gate, closed for the walk tools, which ride none
+                v = src.grid[y * self.w + x]
+                mb = md.behavior(v & 0x3FF)
+                if not (v >> 10) & 3 and (x, y) not in self.gates and (mb == B.MB_MUDDY_SLOPE or mb in B.ACRO_BIKE_ONLY):
+                    self.gates[(x, y)] = "bike"
         self.kind: dict[tuple[int, int], str] = {}
         for y in range(self.h):
             for x in range(self.w):
@@ -575,7 +581,7 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
         # shortcut: elevations along the slide are not checked; check them if a ROM puts a slope across a level change
         for y in range(md.height):
             for x in range(md.width):
-                if r.beh(x, y) != B.MB_MUDDY_SLOPE or (x, y) in r.gates or r.world.tile(x, y)[1]:
+                if r.beh(x, y) != B.MB_MUDDY_SLOPE or r.gates.get((x, y), "bike") != "bike" or r.world.tile(x, y)[1]:
                     continue
                 foot = (x, y + 1)
                 while foot[1] < md.height and r.beh(*foot) == B.MB_MUDDY_SLOPE:

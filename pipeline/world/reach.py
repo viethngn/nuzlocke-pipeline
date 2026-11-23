@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 # graph gate -> the field move it needs (gates not listed here are open: ledge, flag_clear:<n>, item_ball:<n>, null;
 # item:<id> opens from the segment the item is obtainable, as an HM item does)
 GATE_MOVE = {"surf": "Surf", "cut": "Cut", "rock_smash": "Rock Smash", "strength": "Strength",
-             "waterfall": "Waterfall", "dive": "Dive"}
+             "waterfall": "Waterfall", "dive": "Dive", "bike": "a bike"}   # no item opens "a bike": closed
 ITEM_SOURCES = ("gift_item", "item_ball")
 
 
@@ -308,7 +308,8 @@ def _shut_ways(graph, full: Reach):
         hit = [e for e in shut if e["to"] in can]
         if not hit:
             return None
-        gates = sorted({(str(e["gate"]) if e["gate"] or e["kind"] != "warp" else
+        gates = sorted({("a bike way (the walk tools ride no bike)" if e["gate"] == "bike" else
+                         str(e["gate"]) if e["gate"] or e["kind"] != "warp" else
                          f"the door at {e['map']} {tuple(e['at'])} of a layout a map script swaps in")
                         + (" (behind a game variable)" if e.get("var_gated") else
                                           f" (offered by an object hidden by flag {e['hide_flag']})"
