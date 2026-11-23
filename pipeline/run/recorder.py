@@ -154,9 +154,8 @@ class Recorder:
         self._screen = screen_reader or read_screen
         if engine is not None and getattr(engine, "battle_kind_reader", 0) is None:
             engine.battle_kind_reader = self._live_battle_kind     # the late catch judge reads wild or trainer first
-        if engine is not None and getattr(engine, "field_reader", 0) is None:     # who is on the field in a double battle
-            from pipeline.battle.state import read_field
-            engine.field_reader = lambda: read_field(self.client, self.profile, self.tables)
+        if engine is not None and getattr(engine, "active_reader", 0) is None:    # who of ours is on the field
+            engine.active_reader = self._ours_on_field
         self.extracted = extracted if extracted is not None else (load_extracted(run.rom_id) if run else {})
         self.log = log
         self._visited: set | None = None
@@ -422,6 +421,15 @@ class Recorder:
             return st
         except Exception:  # noqa: BLE001
             return None
+
+    def _ours_on_field(self) -> dict | None:
+        """{seat: personality} of our battlers: "left"/"right" in a double battle, None in a single one; None unread."""
+        from pipeline.battle.state import read_battle, read_field
+        fs = read_field(self.client, self.profile, self.tables)
+        if fs is not None:
+            return {pos: getattr(fs.battlers[b], "personality", None) for pos, b in (("left", 0), ("right", 2))}
+        bs = read_battle(self.client, self.profile, self.tables)
+        return None if bs is None or bs.player is None else {None: bs.player.personality}
 
     def _live_battle_kind(self) -> str | None:
         """wild | trainer from gBattleTypeFlags; None when it cannot be read."""
