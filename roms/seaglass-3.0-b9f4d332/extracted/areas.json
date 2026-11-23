@@ -3654,7 +3654,7 @@
      "segment_conflict": {
       "level": 0,
       "reach": 5,
-      "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+      "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
      }
     },
     "water": {
@@ -3719,7 +3719,7 @@
      "segment_conflict": {
       "level": 0,
       "reach": 5,
-      "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+      "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
      }
     },
     "good_rod": {
@@ -3874,7 +3874,7 @@
       "segment_conflict": {
        "level": 0,
        "reach": 5,
-       "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
       }
      },
      "water": {
@@ -3958,7 +3958,7 @@
       "segment_conflict": {
        "level": 0,
        "reach": 5,
-       "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
       }
      },
      "good_rod": {
@@ -4163,7 +4163,7 @@
    "segment_conflict": {
     "level": 0,
     "reach": 5,
-    "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+    "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
    },
    "order_reach": 17
   },
@@ -4284,7 +4284,7 @@
      "segment_conflict": {
       "level": 0,
       "reach": 5,
-      "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+      "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
      }
     },
     "rock_smash": {
@@ -4318,7 +4318,7 @@
      "segment_conflict": {
       "level": 3,
       "reach": 5,
-      "why": "no path without Rock Smash, Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
+      "why": "no path without Rock Smash, Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
      }
     }
    },
@@ -4418,7 +4418,7 @@
       "segment_conflict": {
        "level": 0,
        "reach": 5,
-       "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
       }
      }
     },
@@ -4517,7 +4517,7 @@
       "segment_conflict": {
        "level": 0,
        "reach": 5,
-       "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
       }
      }
     },
@@ -4616,7 +4616,7 @@
       "segment_conflict": {
        "level": 0,
        "reach": 5,
-       "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
       }
      },
      "rock_smash": {
@@ -4673,7 +4673,7 @@
       "segment_conflict": {
        "level": 3,
        "reach": 5,
-       "why": "no path without Rock Smash, Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
+       "why": "no path without Rock Smash, Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
       }
      }
     },
@@ -4772,7 +4772,7 @@
       "segment_conflict": {
        "level": 0,
        "reach": 5,
-       "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
       }
      }
     }
@@ -4943,7 +4943,7 @@
    "segment_conflict": {
     "level": 0,
     "reach": 5,
-    "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+    "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
    },
    "order_reach": 18
   },
@@ -6545,7 +6545,7 @@
      "segment_conflict": {
       "level": 0,
       "reach": 5,
-      "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+      "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
      }
     },
     "good_rod": {
@@ -6699,7 +6699,7 @@
       "segment_conflict": {
        "level": 0,
        "reach": 5,
-       "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
       }
      },
      "good_rod": {
@@ -7150,7 +7150,7 @@
    "segment_conflict": {
     "level": 0,
     "reach": 5,
-    "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+    "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
    },
    "order_reach": 20
   },
@@ -7361,7 +7361,7 @@
    "segment_conflict": {
     "level": 1,
     "reach": 5,
-    "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+    "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
    },
    "order_reach": 21
   },
@@ -7669,7 +7669,7 @@
      "segment_conflict": {
       "level": 1,
       "reach": 5,
-      "why": "no path without Strength, Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
+      "why": "no path without Strength, Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
      }
     }
    },
@@ -7769,7 +7769,7 @@
       "segment_conflict": {
        "level": 1,
        "reach": 5,
-       "why": "no path without Strength, Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
+       "why": "no path without Strength, Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
       }
      }
     }
@@ -7814,7 +7814,7 @@
    "segment_conflict": {
     "level": 1,
     "reach": 5,
-    "why": "no path without Strength, Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
+    "why": "no path without Strength, Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
    },
    "order_reach": 22
   },
@@ -7903,7 +7903,7 @@
      "segment_conflict": {
       "level": 1,
       "reach": 5,
-      "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+      "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
      }
     },
     "water": {
@@ -7963,7 +7963,7 @@
      "segment_conflict": {
       "level": 1,
       "reach": 5,
-      "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+      "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
      }
     },
     "old_rod": {
@@ -7993,7 +7993,7 @@
      "segment_conflict": {
       "level": 1,
       "reach": 5,
-      "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+      "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
      }
     },
     "good_rod": {
@@ -8148,7 +8148,7 @@
       "segment_conflict": {
        "level": 1,
        "reach": 5,
-       "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
       }
      },
      "water": {
@@ -8234,7 +8234,7 @@
       "segment_conflict": {
        "level": 1,
        "reach": 5,
-       "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
       }
      },
      "old_rod": {
@@ -8266,7 +8266,7 @@
       "segment_conflict": {
        "level": 1,
        "reach": 5,
-       "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
       }
      },
      "good_rod": {
@@ -8410,7 +8410,7 @@
    "segment_conflict": {
     "level": 1,
     "reach": 5,
-    "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+    "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
    },
    "order_reach": 23
   },
@@ -8487,7 +8487,7 @@
      "segment_conflict": {
       "level": 1,
       "reach": 5,
-      "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
+      "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
      }
     },
     "hidden": {
@@ -8518,7 +8518,7 @@
      "segment_conflict": {
       "level": 1,
       "reach": 5,
-      "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
+      "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
      }
     }
    },
@@ -8618,7 +8618,7 @@
       "segment_conflict": {
        "level": 1,
        "reach": 5,
-       "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
+       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
       }
      },
      "hidden": {
@@ -8652,7 +8652,7 @@
       "segment_conflict": {
        "level": 1,
        "reach": 5,
-       "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
+       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
       }
      }
     }
@@ -8681,7 +8681,7 @@
    "segment_conflict": {
     "level": 1,
     "reach": 5,
-    "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
+    "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
    },
    "order_reach": 24
   },
@@ -8764,7 +8764,7 @@
      "segment_conflict": {
       "level": 2,
       "reach": 5,
-      "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
+      "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
      }
     },
     "hidden": {
@@ -8795,7 +8795,7 @@
      "segment_conflict": {
       "level": 2,
       "reach": 5,
-      "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
+      "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
      }
     }
    },
@@ -8895,7 +8895,7 @@
       "segment_conflict": {
        "level": 2,
        "reach": 5,
-       "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
+       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
       }
      },
      "hidden": {
@@ -8929,7 +8929,7 @@
       "segment_conflict": {
        "level": 2,
        "reach": 5,
-       "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
+       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
       }
      }
     }
@@ -9043,7 +9043,7 @@
    "segment_conflict": {
     "level": 2,
     "reach": 5,
-    "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
+    "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
    },
    "order_reach": 25
   },
@@ -9128,7 +9128,7 @@
      "segment_conflict": {
       "level": 2,
       "reach": 5,
-      "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
+      "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
      }
     },
     "water": {
@@ -9197,7 +9197,7 @@
      "segment_conflict": {
       "level": 3,
       "reach": 5,
-      "why": "no path without Rock Smash, Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
+      "why": "no path without Rock Smash, Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
      }
     },
     "hidden": {
@@ -9228,7 +9228,7 @@
      "segment_conflict": {
       "level": 2,
       "reach": 5,
-      "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
+      "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
      }
     },
     "old_rod": {
@@ -9258,7 +9258,7 @@
      "segment_conflict": {
       "level": 2,
       "reach": 5,
-      "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
+      "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
      }
     },
     "good_rod": {
@@ -9407,7 +9407,7 @@
       "segment_conflict": {
        "level": 2,
        "reach": 5,
-       "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
+       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
       }
      },
      "water": {
@@ -9516,7 +9516,7 @@
       "segment_conflict": {
        "level": 3,
        "reach": 5,
-       "why": "no path without Rock Smash, Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
+       "why": "no path without Rock Smash, Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
       }
      },
      "hidden": {
@@ -9550,7 +9550,7 @@
       "segment_conflict": {
        "level": 2,
        "reach": 5,
-       "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
+       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
       }
      },
      "old_rod": {
@@ -9582,7 +9582,7 @@
       "segment_conflict": {
        "level": 2,
        "reach": 5,
-       "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
+       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
       }
      },
      "good_rod": {
@@ -9889,7 +9889,7 @@
    "segment_conflict": {
     "level": 2,
     "reach": 5,
-    "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
+    "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
    },
    "order_reach": 26
   },
@@ -10866,7 +10866,7 @@
      "segment_conflict": {
       "level": 3,
       "reach": 5,
-      "why": "no path without Surf; a transport the map data doesn't show may exist"
+      "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist"
      }
     },
     "good_rod": {
@@ -11003,7 +11003,7 @@
       "segment_conflict": {
        "level": 3,
        "reach": 5,
-       "why": "no path without Surf; a transport the map data doesn't show may exist"
+       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist"
       }
      },
      "good_rod": {
@@ -11142,7 +11142,7 @@
    "segment_conflict": {
     "level": 3,
     "reach": 5,
-    "why": "no path without Surf; a transport the map data doesn't show may exist"
+    "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist"
    },
    "order_reach": 28
   },
@@ -11228,7 +11228,7 @@
      "segment_conflict": {
       "level": 3,
       "reach": 5,
-      "why": "no path without Surf; a transport the map data doesn't show may exist"
+      "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist"
      }
     },
     "good_rod": {
@@ -11365,7 +11365,7 @@
       "segment_conflict": {
        "level": 3,
        "reach": 5,
-       "why": "no path without Surf; a transport the map data doesn't show may exist"
+       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist"
       }
      },
      "good_rod": {
@@ -11490,7 +11490,7 @@
    "segment_conflict": {
     "level": 3,
     "reach": 5,
-    "why": "no path without Surf; a transport the map data doesn't show may exist"
+    "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist"
    },
    "order_reach": 29
   },
@@ -11576,7 +11576,7 @@
      "segment_conflict": {
       "level": 3,
       "reach": 5,
-      "why": "no path without Surf; a transport the map data doesn't show may exist"
+      "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist"
      }
     },
     "good_rod": {
@@ -11713,7 +11713,7 @@
       "segment_conflict": {
        "level": 3,
        "reach": 5,
-       "why": "no path without Surf; a transport the map data doesn't show may exist"
+       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist"
       }
      },
      "good_rod": {
@@ -12187,7 +12187,7 @@
    "segment_conflict": {
     "level": 3,
     "reach": 5,
-    "why": "no path without Surf; a transport the map data doesn't show may exist"
+    "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist"
    },
    "order_reach": 30
   },
@@ -12270,7 +12270,7 @@
      "segment_conflict": {
       "level": 3,
       "reach": 5,
-      "why": "no path without Surf; a transport the map data doesn't show may exist"
+      "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist"
      }
     }
    },
@@ -12370,7 +12370,7 @@
       "segment_conflict": {
        "level": 3,
        "reach": 5,
-       "why": "no path without Surf; a transport the map data doesn't show may exist"
+       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist"
       }
      }
     },
@@ -12469,7 +12469,7 @@
       "segment_conflict": {
        "level": 3,
        "reach": 5,
-       "why": "no path without Surf; a transport the map data doesn't show may exist"
+       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist"
       }
      }
     }
@@ -12594,7 +12594,7 @@
    "segment_conflict": {
     "level": 3,
     "reach": 5,
-    "why": "no path without Surf; a transport the map data doesn't show may exist"
+    "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist"
    },
    "order_reach": 31
   },
@@ -12670,7 +12670,7 @@
      "segment_conflict": {
       "level": 3,
       "reach": 5,
-      "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+      "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
      }
     },
     "water": {
@@ -12741,7 +12741,7 @@
      "segment_conflict": {
       "level": 3,
       "reach": 5,
-      "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+      "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
      }
     },
     "good_rod": {
@@ -12896,7 +12896,7 @@
       "segment_conflict": {
        "level": 3,
        "reach": 5,
-       "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
       }
      },
      "water": {
@@ -12980,7 +12980,7 @@
       "segment_conflict": {
        "level": 3,
        "reach": 5,
-       "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
       }
      },
      "good_rod": {
@@ -13138,7 +13138,7 @@
    "segment_conflict": {
     "level": 3,
     "reach": 5,
-    "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+    "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
    },
    "order_reach": 32
   },
@@ -13218,7 +13218,7 @@
      "segment_conflict": {
       "level": 3,
       "reach": 5,
-      "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+      "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
      }
     },
     "good_rod": {
@@ -13354,7 +13354,7 @@
       "segment_conflict": {
        "level": 3,
        "reach": 5,
-       "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
       }
      },
      "good_rod": {
@@ -13470,7 +13470,7 @@
    "segment_conflict": {
     "level": 3,
     "reach": 5,
-    "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+    "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
    },
    "order_reach": 33
   },
@@ -13557,7 +13557,7 @@
      "segment_conflict": {
       "level": 3,
       "reach": 5,
-      "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+      "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
      }
     },
     "good_rod": {
@@ -13699,7 +13699,7 @@
       "segment_conflict": {
        "level": 3,
        "reach": 5,
-       "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
       }
      },
      "good_rod": {
@@ -13954,7 +13954,7 @@
    "segment_conflict": {
     "level": 3,
     "reach": 5,
-    "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+    "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
    },
    "order_reach": 34
   },
@@ -14859,7 +14859,7 @@
      "segment_conflict": {
       "level": 3,
       "reach": 5,
-      "why": "no path without Surf; a transport the map data doesn't show may exist"
+      "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist"
      }
     },
     "water": {
@@ -14937,7 +14937,7 @@
      "segment_conflict": {
       "level": 3,
       "reach": 5,
-      "why": "no path without Surf; a transport the map data doesn't show may exist"
+      "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist"
      }
     },
     "old_rod": {
@@ -14967,7 +14967,7 @@
      "segment_conflict": {
       "level": 3,
       "reach": 5,
-      "why": "no path without Surf; a transport the map data doesn't show may exist"
+      "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist"
      }
     },
     "good_rod": {
@@ -15123,7 +15123,7 @@
       "segment_conflict": {
        "level": 3,
        "reach": 5,
-       "why": "no path without Surf; a transport the map data doesn't show may exist"
+       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist"
       }
      },
      "water": {
@@ -15209,7 +15209,7 @@
       "segment_conflict": {
        "level": 3,
        "reach": 5,
-       "why": "no path without Surf; a transport the map data doesn't show may exist"
+       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist"
       }
      },
      "old_rod": {
@@ -15241,7 +15241,7 @@
       "segment_conflict": {
        "level": 3,
        "reach": 5,
-       "why": "no path without Surf; a transport the map data doesn't show may exist"
+       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist"
       }
      },
      "good_rod": {
@@ -15607,7 +15607,7 @@
    "segment_conflict": {
     "level": 3,
     "reach": 5,
-    "why": "no path without Surf; a transport the map data doesn't show may exist"
+    "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist"
    },
    "order_reach": 36
   },
@@ -16610,7 +16610,7 @@
      "segment_conflict": {
       "level": 3,
       "reach": 5,
-      "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+      "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
      }
     }
    },
@@ -16710,7 +16710,7 @@
       "segment_conflict": {
        "level": 3,
        "reach": 5,
-       "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
       }
      }
     }
@@ -16724,7 +16724,7 @@
    "segment_conflict": {
     "level": 3,
     "reach": 5,
-    "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+    "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
    },
    "order_reach": 37
   },
@@ -31939,8 +31939,8 @@
      ],
      "requires": [],
      "available_from_segment": 6,
-     "opens_segment_reach": 7,
-     "opens_basis": "reach+levels"
+     "opens_segment_reach": null,
+     "opens_basis": "levels"
     }
    },
    "by_map": {
@@ -32034,8 +32034,8 @@
       ],
       "requires": [],
       "available_from_segment": 6,
-      "opens_segment_reach": 7,
-      "opens_basis": "reach+levels"
+      "opens_segment_reach": null,
+      "opens_basis": "levels"
      }
     },
     "24.81": {
@@ -32128,8 +32128,8 @@
       ],
       "requires": [],
       "available_from_segment": 6,
-      "opens_segment_reach": 7,
-      "opens_basis": "reach+levels"
+      "opens_segment_reach": null,
+      "opens_basis": "levels"
      }
     },
     "24.84": {
@@ -32245,9 +32245,9 @@
    ],
    "items": [],
    "min_wild_level": 33,
-   "first_segment_reach": 7,
-   "segment_basis": "reach+levels",
-   "order_reach": 75
+   "first_segment_reach": null,
+   "segment_basis": "levels",
+   "order_reach": 73
   },
   {
    "id": "sootopolis-city",
@@ -32821,7 +32821,7 @@
    "min_wild_level": 5,
    "first_segment_reach": null,
    "segment_basis": "levels",
-   "order_reach": 73
+   "order_reach": 74
   },
   {
    "id": "safari-zone",
@@ -33456,13 +33456,8 @@
       ],
       "requires": [],
       "available_from_segment": 6,
-      "opens_segment_reach": 6,
-      "opens_basis": "reach+levels",
-      "segment_conflict": {
-       "level": 6,
-       "reach": 6,
-       "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
-      }
+      "opens_segment_reach": null,
+      "opens_basis": "levels"
      },
      "water": {
       "slots": [
@@ -33513,8 +33508,8 @@
        }
       ],
       "available_from_segment": 6,
-      "opens_segment_reach": 6,
-      "opens_basis": "reach+levels"
+      "opens_segment_reach": null,
+      "opens_basis": "levels"
      },
      "old_rod": {
       "slots": [
@@ -33540,13 +33535,8 @@
        }
       ],
       "available_from_segment": 6,
-      "opens_segment_reach": 6,
-      "opens_basis": "reach+levels",
-      "segment_conflict": {
-       "level": 6,
-       "reach": 6,
-       "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
-      }
+      "opens_segment_reach": null,
+      "opens_basis": "levels"
      },
      "good_rod": {
       "slots": [
@@ -33579,13 +33569,8 @@
        }
       ],
       "available_from_segment": 6,
-      "opens_segment_reach": 6,
-      "opens_basis": "reach+levels",
-      "segment_conflict": {
-       "level": 6,
-       "reach": 6,
-       "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
-      }
+      "opens_segment_reach": null,
+      "opens_basis": "levels"
      },
      "super_rod": {
       "slots": [
@@ -33632,8 +33617,8 @@
        }
       ],
       "available_from_segment": 6,
-      "opens_segment_reach": 6,
-      "opens_basis": "reach+levels"
+      "opens_segment_reach": null,
+      "opens_basis": "levels"
      }
     },
     "26.1": {
@@ -33726,13 +33711,8 @@
       ],
       "requires": [],
       "available_from_segment": 6,
-      "opens_segment_reach": 6,
-      "opens_basis": "reach+levels",
-      "segment_conflict": {
-       "level": 6,
-       "reach": 6,
-       "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
-      }
+      "opens_segment_reach": null,
+      "opens_basis": "levels"
      },
      "rock_smash": {
       "slots": [
@@ -33783,13 +33763,8 @@
        }
       ],
       "available_from_segment": 6,
-      "opens_segment_reach": 6,
-      "opens_basis": "reach+levels",
-      "segment_conflict": {
-       "level": 6,
-       "reach": 6,
-       "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
-      }
+      "opens_segment_reach": null,
+      "opens_basis": "levels"
      }
     },
     "26.2": {
@@ -34728,7 +34703,7 @@
     "reach": 6,
     "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
    },
-   "order_reach": 74
+   "order_reach": 75
   },
   {
    "id": "mapsec-87",

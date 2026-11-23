@@ -53,7 +53,7 @@ _OPP = {"north": "south", "south": "north", "east": "west", "west": "east"}
 OBJ_ELEVATION, EV_ELEVATION, CO_VAR, CO_VALUE = 8, 4, 6, 8   # object template; coord / bg event
 # The version of the rules that split a map into regions (node ids). Bump it when such a rule changes: a stored graph
 # with an older number has node ids the live regions no longer match (travel refuses it, world_graph_stale).
-REGION_RULES = 4
+REGION_RULES = 5         # 5: muddy slopes and Acro Bike tiles are no region floor (one-way `slope` edges)
 SIDE_STEP = {"north": (0, -1), "south": (0, 1), "west": (-1, 0), "east": (1, 0)}
 
 
