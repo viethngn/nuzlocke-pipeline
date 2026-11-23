@@ -1713,10 +1713,12 @@ def test_compact_rows_keep_the_prediction(monkeypatch, tmp_path):
     small = {**full, "switch_ins": compact_switch_ins(full["switch_ins"])}
     rec, _ = make(tmp_path, [rec_state()])
     hit = {"move": "Crunch", "side": "foe", "target": "M3", "source": "move"}       # M3 switched in and was hit
+    party = [NS(personality=10 + i) for i in range(6)]
+    ev = {"type": "faint", "hit": hit, "personality": 13}
     rec._preview = full
-    whole = rec._shot_data({}, {"type": "faint", "hit": hit})["prediction"]
+    whole = rec._shot_data({}, ev, party)["prediction"]
     rec._preview = small
-    assert whole["maxPct"] and rec._shot_data({}, {"type": "faint", "hit": hit})["prediction"] == compact_row(whole)
+    assert whole["maxPct"] and rec._shot_data({}, ev, party)["prediction"] == compact_row(whole)
 
 
 def test_compact_keeps_error_rows_entry_and_doubles_rows_per_foe():
