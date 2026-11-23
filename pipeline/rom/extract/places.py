@@ -84,16 +84,17 @@ def find_pc_tiles(md, grid: list[int]) -> list[tuple[int, int]]:
 
 
 def sign_text(rom, script: int, cmds) -> str | None:
-    """The first line of the first text a script shows (`message ptr`, or msgbox's `loadword 0, ptr`), trimmed;
-    None when it shows none. Control codes and the other placeholders drop out in decode_text; the player's name
-    reads "Player"."""
+    """The first line of the texts a script shows (`message ptr`, or msgbox's `loadword 0, ptr`), trimmed; None when
+    it shows none, or when the texts it can reach start differently (a branch, e.g. on the player's gender, picks the
+    text: one line would be wrong for the other branch). Control codes and the other placeholders drop out in
+    decode_text; the player's name reads "Player"."""
+    lines = set()
     for c in walk(rom, script, cmds).cmds:
         p = c.args[0] if c.name == "message" else c.args[1] if c.name == "loadword" and c.args[0] == 0 else None
         if p is not None and rom.contains(p):
             raw = rom.bytes_at(p, min(SIGN_TEXT_MAX, ROM_BASE + len(rom) - p))
-            line = " ".join(decode_text(raw.replace(PLAYER_NAME, encode_text("Player")[:-1])).split("\n")[0].split())
-            return line or None
-    return None
+            lines.add(" ".join(decode_text(raw.replace(PLAYER_NAME, encode_text("Player")[:-1])).split("\n")[0].split()))
+    return (lines.pop() or None) if len(lines) == 1 else None
 
 
 def find_places(rom, profile, maps, events: list[dict]) -> dict:

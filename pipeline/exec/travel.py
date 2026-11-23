@@ -42,6 +42,7 @@ CENTER_WORDS = r"(?P<center>(?:pokemon|poke) ?cent(?:er|re))"
 MART_WORDS = r"(?P<mart>(?:poke ?)?mart)"
 PLACE_RE = re.compile(rf"(?:(?P<town>.+?) )?(?:{CENTER_WORDS}|{MART_WORDS})")
 BARE_PLACE_RE = re.compile(rf"{CENTER_WORDS}|{MART_WORDS}")
+BUILDINGS_LISTED = 10
 TRY_DOORS = ". Call again with try_doors=True to walk there and try the door"
 STALE_HINT = "the world data was extracted before the current walk rules: re-extract it (nuz extract)"
 SIDE_OFF = {"north": (0, -1), "south": (0, 1), "west": (-1, 0), "east": (1, 0)}
@@ -231,6 +232,7 @@ class Nav:
         self.ignore = ignore or set()
         self.map_names = map_names or {}
         self.towns: dict[str, str] = {}     # map -> its town (section name), when the names were derived
+        self.inner: dict[str, str] = {}     # inner map -> its building's name (place_names root)
         self.areas = areas or {}
         self.nodes = {n["id"]: n for n in graph.nodes}
         self.out: dict[str, list[dict]] = {}
@@ -266,6 +268,7 @@ class Nav:
         nav = cls(g, obstacles, ignore, {k: v["name"] for k, v in named.items()}, {a["id"]: a for a in areas}, places,
                   load("flag_setters", {}))
         nav.towns = {k: v["town"] for k, v in named.items()}
+        nav.inner = {k: v["root"] for k, v in named.items() if v.get("root")}
         for k, recs in (load("triggers", {}) or {}).items():
             for r in recs:
                 nav.triggers.setdefault(k, {}).setdefault(tuple(r["at"]), []).append(r)
@@ -398,6 +401,11 @@ class Nav:
         # forgiving: every word given is in one name ("Rustboro Gym" -> "Rustboro City: Gym")
         words = set(want.split())
         hits = {k: frozenset(v) for k, v in cands.items() if words and words <= set(k.split())}
+        # a building and its own inner rooms are one target: the building
+        outer = {k: v for k, v in hits.items() if not v <= self.inner.keys()}
+        if len(outer) == 1 and all(self.inner[m] == shown.get(k) for k in outer for v in hits.values()
+                                   if v <= self.inner.keys() for m in v):
+            hits = outer
         if len(set(hits.values())) == 1:
             k, maps = next(iter(hits.items()))
             return {"maps": (set(maps) & self.outdoor) or set(maps), "tile": None, "label": shown.get(k, name)}
@@ -413,8 +421,11 @@ class Nav:
         named = {t for w in words if len(hit := [t for t in towns if w in _norm(t).split()]) == 1 for t in hit}
         if len(named) == 1:
             t = named.pop()
-            out["buildings"] = sorted(nm for k, nm in self.map_names.items() if self.towns.get(k) == t
-                                      and nm != t and k in self.by_map and ", inner map " not in nm)[:10]
+            names = sorted(nm for k, nm in self.map_names.items() if self.towns.get(k) == t
+                           and nm != t and k in self.by_map and k not in self.inner)
+            out["buildings"] = names[:BUILDINGS_LISTED]
+            if len(names) > BUILDINGS_LISTED:
+                out["buildings_not_listed"] = len(names) - BUILDINGS_LISTED
         return out
 
 

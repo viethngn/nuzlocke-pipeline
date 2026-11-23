@@ -29,18 +29,22 @@ SENTENCE_MARKS = set("!?,;:\"“”")
 def sign_name(text: str, sections: set[str]) -> str | None:
     """A sign's first line as a building name, or None when it does not read like one: more than SIGN_WORDS words, a
     sentence mark or quote, a lower-case start (the rest of a sentence), an undecodable character, or a map section's
-    name (a town or route sign). A word in capitals is title-cased ("POKéMON" -> "Pokémon"); other words stay."""
+    name (a town or route sign), or one that names a section past its start (a direction: "TO ROUTE 105"; "<Town>
+    Game Corner" stays). A word in capitals is title-cased ("POKéMON" -> "Pokémon"); other words stay."""
     words = text.split()
     line = " ".join(words)
     if (not line or len(words) > SIGN_WORDS or SENTENCE_MARKS & set(line) or "\ufffd" in line or line[0].islower()
             or norm_words(line) in sections):
+        return None
+    n = f" {norm_words(line)} "
+    if any(f" {sec} " in n and not n.startswith(f" {sec} ") for sec in sections):
         return None
     return " ".join(w[0] + w[1:].lower() if not any(c.isascii() and c.islower() for c in w) else w for w in words)
 
 
 def derive(maps: list[dict], graph: dict | None = None, places: list[dict] | None = None,
            bosses: list[dict] | None = None, signs: list[dict] | None = None) -> dict[str, dict]:
-    """{"g.n": {name, town, derived, basis?}} for every map in maps.json."""
+    """{"g.n": {name, town, derived, basis?, root?}} for every map in maps.json (root: an inner map's building name)."""
     town = {f"{m['group']}.{m['num']}": m.get("mapsec_name") or "" for m in maps}
     out = {k: {"name": t, "town": t, "derived": False} for k, t in town.items()}
     if not graph:
@@ -124,7 +128,8 @@ def derive(maps: list[dict], graph: dict | None = None, places: list[dict] | Non
                           "basis": f"entered by a warp from map {parents[0]}"}
                 changed = True
     for k, v in new.items():
-        out[k] = {"name": v["name"], "town": town[k], "derived": True, "basis": v["basis"]}
+        out[k] = {"name": v["name"], "town": town[k], "derived": True, "basis": v["basis"],
+                  **({"root": v["root"]} if "root" in v else {})}     # root: an inner map's building
     return out
 
 
