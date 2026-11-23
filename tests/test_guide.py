@@ -112,11 +112,21 @@ def test_new_refusals_documented():
             "turn_limit": ("grind",), "move_blocked": ("grind",),
             "max_casts": ("find_encounter",), "no_encounter_tiles": ("find_encounter",),
             "named_unverified": ("nickname",), "skipped": ("learn_move",), "0 HP": ("pc", "pc_withdraw", "pc_move", "unbench"),
-            "quantity": ("find_item",)}
+            "quantity": ("find_item",),
+            "occupied": ("walk_to",), "step_trigger": ("walk_to", "step"), "pc_blocked": ("pc_deposit", "pc_withdraw", "pc_move"),
+            "nurse_blocked": ("heal_at_center",), "clerk_blocked": ("buy",), "door_locked": ("travel_to",),
+            "door_condition_unknown": ("travel_to",), "prompt_door": ("travel_to",), "tried_warps": ("travel_to",),
+            "buildings_not_listed": ("travel_to",), "world_graph_stale": ("travel_to",), "item_ball:": ("travel_to",),
+            "arrival": ("walk_to",), "tiles_basis": ("walk_to", "find_encounter"), "surf_bit_confirmed": ("walk_to",),
+            "D-177": ("pc_withdraw", "unbench", "party_order", "choose_party", "battle_turn", "grind", "fish"),
+            "at_cap": ("grind",), "worst_case_over": ("boss_info",), "by_ability": ("boss_info",),
+            "over_cap": ("boss_info",), "ability_basis": ("boss_info",), "segment_conflict": ("area_info",),
+            "matched_by": ("recap",), "sold_at_order": ("buy",)}
     for reason, tools in want.items():
         for t in tools:
             assert reason in reg[t], (reason, t)
     assert any("double_battle_unsupported" in h and "`ask_user`" in h for h in guide.HABITS)
+    assert "D-177" in guide.help_info("rules")["gifts_and_loans"][0]
 
 
 def test_new_game_topic_names_the_scenes_without_a_tool():
