@@ -160,6 +160,46 @@ def test_boss_info_shows_bag_ivs_possible_abilities_and_tile(tmp_path):
     assert v["at"] == [] and v["at_unknown"] is True
 
 
+def test_boss_info_stored_nature_reaches_the_matchup(tmp_path, monkeypatch):
+    """A stored nature (trainers.json byte 29) replaces the five-nature worst case; without one it stays. Unread IVs
+    (31), every possible ability, the entry weather and Intimidate's -1 stay in both."""
+    import json
+    from pipeline.battle import matchup as M
+    from tests.test_matchup import R9, FakeCalc, Tables, member
+    mon = {"species": 327, "species_name": "Spinda", "level": 20, "move_names": ["Tackle"], "item_name": None,
+           "ability_name": None, "ivs": None}
+    files = {"species": {"327": {"name": "Spinda", "abilities": ["Intimidate", "Drought", "Contrary"],
+                                 "hidden_ability": "Contrary"}},
+             "trainers": [],
+             "bosses": {"bosses": [{"id": "w-270", "trainer": 270, "name": "W", "maps": [],
+                                    "team": [{**mon, "nature": "Hardy"}, mon,
+                                             {**mon, "ability_name": "Drought", "ability_basis": "rule"}]}],
+                        "segments": []},
+             "script_events": []}
+    for k, v in files.items():
+        (tmp_path / f"{k}.json").write_text(json.dumps(v))
+    view = L.boss_info(L.Extracted(tmp_path), name_or_id="w-270")
+    assert view["team"][0]["nature"] == "Hardy" and "nature" not in view["team"][1]
+    assert view["team"][2]["ability"] == "Drought" and view["team"][2]["ability_basis"] == "rule"
+    runs = []
+    real = M.battle_preview
+    monkeypatch.setattr(M, "battle_preview", lambda st, *a, **k: runs.append(st) or real(st, *a, **k))
+    out = []
+    for t in view["team"][:2]:
+        runs.clear()
+        row = M.boss_matchup({"team": [t]}, [member(51, "Tern", [12])], Tables(), FakeCalc(), R9)[0]
+        out.append((row, list(runs)))
+    (known, kr), (unknown, ur) = out
+    assert {r.foe.nature for r in kr} == {"Hardy"} and known["nature"] == "Hardy"
+    assert known["worst_case_over"] == "abilities Intimidate, Drought"
+    assert {r.foe.nature for r in ur} == set(M._WORST_NATURES) and unknown["worst_case_over"].endswith("; nature")
+    for row, rs in out:
+        assert {r.foe.ability for r in rs} == {"Intimidate", "Drought"}
+        assert all(r.foe.ivs == {k: 31 for k in ("hp", "atk", "def", "spe", "spa", "spd")} for r in rs)
+        assert row["field"] == "sun may be up (foe's Drought)" and any(r.field.get("weather") == "sun" for r in rs)
+        assert all(r.player.boosts["atk"] == (-1 if r.foe.ability == "Intimidate" else 0) for r in rs)
+
+
 def test_boss_info_rival_keeps_the_runs_starter_variant(ex):
     # tides-04: starter Mudkip, the Route 103 rival had Treecko Lv5 (trainer 529, tagged variant starter Mudkip)
     led = RunLedger.from_events([{"type": "gift", "data": {"species": sid(ex, "Mudkip"), "personality": 1,
