@@ -419,6 +419,7 @@ def test_choose_yes_that_opens_the_keyboard_points_at_nickname():
                                       x=0, y=0, party=[], text="Give a nickname?", prompt_open=asked[0], cursor=0)
     r = ex.choose(0)
     assert r["status"] == "interrupted" and r["reason"] == "naming_keyboard" and "nickname(" in r["hint"]
+    assert r["text"] == "Give a nickname?"                 # the pages read on the way, for the log (review A2)
     assert kb.log == []                                    # nothing pressed on the keyboard
 
 

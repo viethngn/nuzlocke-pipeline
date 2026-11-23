@@ -136,7 +136,10 @@ def test_a_tools_own_hint_is_never_logged_as_dialogue(tmp_path):       # task 30
                                               "hint": "Ahoy there!\n" + UNKNOWN_SCREEN_HINT})
     rec.around("travel_to", {}, lambda: {"status": "interrupted", "reason": "dialogue", "hint":
                                          'on screen: "Halt!\nNo one passes."; the walk stopped at (3, 4) on its way to (5, 6)'})
-    assert [e["data"]["lines"] for e in events(d) if e["type"] == "dialogue"] == [["Ahoy there!"], ["Halt!", "No one passes."]]
+    rec.around("advance_dialog", {}, lambda: {"status": "interrupted", "reason": "naming_keyboard", "text": "Name it?",
+                                              "hint": "the naming keyboard is open: call nickname(name)"})
+    assert [e["data"]["lines"] for e in events(d) if e["type"] == "dialogue"] == [
+        ["Ahoy there!"], ["Halt!", "No one passes."], ["Name it?"]]
 
 
 def test_buy_sell_and_the_pc_tools_log_the_dialogue_their_walk_stopped_for(tmp_path):
@@ -224,7 +227,7 @@ def test_mcp_tools_wired(monkeypatch, tmp_path):
     from pipeline.run import context
 
     mcp_server._ctx.clear()
-    ex = NS(walk_to=lambda x, y, avoid_grass=True, fight_trainers=False, confirm=False, detour_limit=1.5: {"status": "done", "reason": "reached"})
+    ex = NS(walk_to=lambda x, y, avoid_grass=True, fight_trainers=False, confirm=False, detour_limit=1.5, onto_trigger=False: {"status": "done", "reason": "reached"})
     mcp_server._ctx.update(client=Client(), profile=None, executor=ex)
     out = mcp_server.walk_to(1, 2, reason="because")
     assert out["status"] == "done" and out["event_ids"]
