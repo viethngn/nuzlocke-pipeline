@@ -63,7 +63,7 @@
 - world graph dropped 12 script_warp edge(s): no source region (e.g.  25.29 at None warp;  25.29 at None warp;  25.30 at None warp)
 - world graph dropped 30 warp edge(s): bad_warp_dest (e.g. Oldale Town 2.3 at [1, 6] map 2.2 has 2 warps, warp id 2; Dewford Town 3.2 at [1, 6] map 3.1 has 2 warps, warp id 2; Fallarbor Town 5.5 at [1, 6] map 5.4 has 2 warps, warp id 2)
 - world graph dropped 7 warp edge(s): warp tile off the map (e.g. Slateport City 0.1 at [40, 7] ; Slateport City 9.9 at [19, 15] ; Slateport City 9.9 at [20, 15] )
-- areas left on the level basis (no path from the start even with every gate open): jagged-pass, lavaridge-town, mt-chimney, magma-hideout, seafloor-cavern, cave-of-origin, sky-pillar, sootopolis-city, underwater-53, underwater-69, sealed-chamber, underwater-79, inside-of-truck, secret-base, marine-cave, trainer-hill
+- areas left on the level basis (no path from the start even with every gate open): jagged-pass, lavaridge-town, mt-chimney, magma-hideout, seafloor-cavern, cave-of-origin, sootopolis-city, underwater-53, underwater-69, sealed-chamber, underwater-79, inside-of-truck, secret-base, marine-cave, trainer-hill
 - ticket-gated area battle-frontier: segment 5; the warp script checks S.S. Ticket, given by object 18 at (42, 10) on Mossdeep City 0.6 (script 0x0827A02A, segment 5)
 - ticket-gated area southern-island: segment 5; the warp script checks one of Aurora Ticket, Eon Ticket, Mystic Ticket, Old Sea Map, S.S. Ticket, given by object 18 at (42, 10) on Mossdeep City 0.6 (script 0x0827A02A, segment 5)
 - ticket-gated area birth-island: segment 5; the warp script checks one of Aurora Ticket, Eon Ticket, Mystic Ticket, Old Sea Map, S.S. Ticket, given by object 18 at (42, 10) on Mossdeep City 0.6 (script 0x0827A02A, segment 5)
@@ -204,11 +204,12 @@
 - nodes: 7527
 - nodes land: 2795
 - nodes water: 4732
-- edges: 8726
+- edges: 8774
 - edges connection: 370
-- edges gate: 7023
+- edges gate: 7073
 - edges script_warp: 191
-- edges warp: 1142
+- edges warp: 1140
+- gate bike: 50
 - gate current: 4757
 - gate cut: 70
 - gate dive: 116
@@ -229,7 +230,7 @@
 - connections with no walkable edge tile pair: 16
 - ledge hops inside one region: 234
 - gate clusters mixing gates: 10
-- warp events on a tile that takes no warp (landing points only): 60
+- warp events on a tile that takes no warp (landing points only): 62
 - warps under a prompt door (the door's edge replaces them): 12
 - warps with a dynamic destination (warp id 0xFF or map 127.127): 45
 - script warps: 247
@@ -262,23 +263,23 @@
 ### reach
 - areas: 99
 - on reach (free pass or earlier story path): 41
-- on level basis (no path): 16
-- on reach+levels (story edges only): 37
+- on level basis (no path): 15
+- on reach+levels (story edges only): 38
 - event-only: 0
 - ticket-gated (script warp whose script checks a ticket given somewhere reachable): 5
 - first segment changed: 33
 - nodes reached: 330
 - of: 7527
-- moves usable from segment: Cut 1, Dive None, Flash 5, Fly 6, Rock Smash 5, Strength 4, Surf 5, Waterfall None, flag:1 0, flag:147 0, flag:149 None, flag:158 None, flag:189 5, flag:2 5, flag:2145 0, flag:2175 None, flag:260 None, flag:291 None, flag:307 None, flag:308 None, flag:309 None, flag:338 None, flag:464 None, flag:635 None, flag:636 None, flag:637 None, flag:638 None, flag:93 None, item:734 None
+- moves usable from segment: Cut 1, Dive None, Flash 5, Fly 6, Rock Smash 5, Strength 4, Surf 5, Waterfall None, a bike None, flag:1 0, flag:147 0, flag:149 None, flag:158 None, flag:189 5, flag:2 5, flag:2145 0, flag:2175 None, flag:260 None, flag:291 None, flag:307 None, flag:308 None, flag:309 None, flag:338 None, flag:464 None, flag:635 None, flag:636 None, flag:637 None, flag:638 None, flag:93 None, item:734 None
 - evidence: start = node 0.16:0 (largest land region, 233 tiles) on map 0.16, the first map of area route-101, the first in the level-based order
 - evidence: two passes: free (script_warp and flag_clear edges closed, but a script warp checking only flags that scripts on reachable maps set opens then) and story (open); an area reachable only through story edges gets max(story segment, level estimate) (basis reach+levels); the earlier candidate wins
 - evidence: gates: a move is open from the segment where its badge is owned and its HM item is obtainable on a map reachable by then; ledge, water-to-land and flag_clear edges are open (story flags are not simulated: a flag_clear edge may be a harmless NPC or a story blocker)
 - evidence: HM badges are story.HM_BADGE, the Gen 3 rule (not verified in the ROM)
 
 ### Reach vs levels conflicts
-- count: 120
-- areas: 39
-- methods: 81
+- count: 122
+- areas: 40
+- methods: 82
 - evidence: dewford-town: level 0, reach 5 (no path without Surf among the ways no story event holds closed)
 - evidence: granite-cave: level 0, reach 5 (no path without Surf among the ways no story event holds closed)
 - evidence: pacifidlog-town: level 0, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
@@ -304,6 +305,7 @@
 - evidence: route-111: level 6, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: route-118: level 6, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: route-120: level 6, reach 6 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
+- evidence: sky-pillar: level 6, reach 7 (every way is closed by the door at 0.46 (36, 6) of a layout a map script swaps in (behind a game variable), whose opening is not placed: no earlier than segment 7, where that way is first reached)
 - evidence: safari-zone: level 6, reach 6 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: mapsec-87: level 7, reach 7 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: desert-underpass: level 7, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3)
@@ -387,6 +389,7 @@
 - evidence: route-120 hidden: level 6, reach 6 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: route-120 old_rod: level 6, reach 6 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: route-120 good_rod: level 6, reach 6 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
+- evidence: sky-pillar land: level 6, reach 7 (every way is closed by the door at 0.46 (36, 6) of a layout a map script swaps in (behind a game variable), whose opening is not placed: no earlier than segment 7, where that way is first reached)
 - evidence: safari-zone land: level 6, reach 6 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: safari-zone old_rod: level 6, reach 6 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: safari-zone good_rod: level 6, reach 6 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)

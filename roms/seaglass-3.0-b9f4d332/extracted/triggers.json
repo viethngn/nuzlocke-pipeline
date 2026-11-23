@@ -27854,6 +27854,12 @@
      382
     ]
    },
+   "armed_while": [
+    {
+     "flag": 446,
+     "set": false
+    }
+   ],
    "branches": [
     {
      "when": [],
@@ -28027,6 +28033,12 @@
      383
     ]
    },
+   "armed_while": [
+    {
+     "flag": 447,
+     "set": false
+    }
+   ],
    "branches": [
     {
      "when": [],
