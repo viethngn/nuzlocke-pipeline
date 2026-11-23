@@ -1104,7 +1104,11 @@ class Recorder:
         # the log, so the call that answers the prompt starts no battle
         foe = getattr((getattr(before, "enemy_party", None) or [None])[0], "personality", None)
         if late and not force and foe is not None and foe in self._ended_foes:
-            return
+            new = getattr((getattr(after, "enemy_party", None) or [None])[0], "personality", None) \
+                if getattr(after, "mode", None) == "battle" else None
+            if new is None or new in self._ended_foes:
+                return
+            late = False        # the closed battle's screen, then a new foe: a battle this call began
         # a battle this call ended: the state before is its own (after it may show a later one's foe)
         mine = before is not None and before.mode == "battle" and bool(before.enemy_party) and any(
             isinstance(e, dict) and e.get("type") == "battle_end" for e in out.get("new_events") or [])

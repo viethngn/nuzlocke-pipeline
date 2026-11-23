@@ -1023,3 +1023,20 @@ def test_a_trainer_battle_fought_inside_one_press_buttons_call_keeps_its_kind(tm
     if ends_in == "overworld":
         assert eng.ledger.trainer_battles and "unknown" not in first
     _refold_equals_live(eng)
+
+
+@pytest.mark.parametrize("next_tool", ["learn_move", "advance_dialog"])
+def test_a_new_battle_entered_in_the_call_that_leaves_a_grind_prompt_starts_in_that_call(tmp_path, next_tool):
+    rec, d, eng, cur = _drive(tmp_path)
+    lvl = {"type": "level_up", "mon": "N1", "level": 6}
+    b_screen = st("battle", map_=(0, 16), enemy=[NS(species=263, level=3, personality=78, shiny=False)])
+    _grind_then(rec, cur, [_ko_ev(77, 261), WON, _ko_ev(78, 263), WON, lvl], b_screen, "choice_prompt")
+
+    def answer():
+        cur["s"] = wild_state_of(90)          # the prompt closed and a new wild battle began
+        return {"status": "done", "reason": "learned", "new_events": []}
+    out = rec.around(next_tool, {}, answer)
+    starts = [e for e in events(d) if e["type"] == "battle_start"]
+    assert len(starts) == 3 and starts[-1]["id"] in out["event_ids"]
+    assert starts[-1]["data"]["opponent"][0]["personality"] == 90 and not starts[-1]["data"].get("late")
+    _refold_equals_live(eng)
