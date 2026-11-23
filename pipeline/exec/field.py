@@ -14,7 +14,7 @@ import re
 from pipeline.exec.dialogue import INTERACT_REFUSALS
 from pipeline.exec.navigator import _DIRS, OPP, plan_path, still_objects
 from pipeline.exec.result import goal_result
-from pipeline.exec.travel import PLACE_RE, STALE_HINT, _norm, door_stop_hint
+from pipeline.exec.travel import PLACE_RE, STALE_HINT, _norm, door_stop_hint, said_for, trip_stop
 from pipeline.rom import profile as profile_io
 from pipeline.exec.status import StatusMixin, status_name, status_word
 from pipeline.world import behaviors as B
@@ -374,19 +374,24 @@ class FieldMixin(StatusMixin):
             out.update(extra)
             return out
 
-        def stopped(t, **extra):
-            """A walk's stop passed on with how to continue (and its trainer / detour flags)."""
+        def stopped(t, trip=False, **extra):
+            """A walk's stop passed on with how to continue (and its trainer / detour flags). A `trip` (travel_to's
+            stop) keeps travel's own resume, none where travel gives none, and its ride / door / trigger / arrival."""
             if t["reason"] == "door_condition_unknown":
                 hint = door_stop_hint(t.get("hint"), "heal_at_center takes", target)
                 return res(t["status"], t["reason"], self._state(), hint, doors=t.get("doors"), resume="walk there with travel_to first (see hint), then call "
                            "heal_at_center again", **extra)
-            return res(t["status"], t["reason"], self._state(), t.get("hint"), **extra,
+            flags = {k: True for k in ("double", "two_trainers", "detour") if t.get(k)}
+            if t.get("trainers"):
+                flags["trainers"] = t["trainers"]
+            if trip:
+                return res(t["status"], t["reason"], self._state(), said_for(t.get("hint") or "", "heal_at_center") or None,
+                           **extra, **flags, **trip_stop(t, "heal_at_center"))
+            return res(t["status"], t["reason"], self._state(), t.get("hint"), **extra, **flags,
                        resume="call heal_at_center again"
                               + (" with fight_trainers=True (or detour_limit=None to walk around)" if t.get("detour")
                                  else " with fight_trainers=True" if t["reason"] == "trainer_ahead" else "")
-                              + " to continue",
-                       **{k: True for k in ("double", "two_trainers", "detour") if t.get(k)},
-                       **({"trainers": t["trainers"]} if t.get("trainers") else {}))
+                              + " to continue")
 
         if s.mode != "overworld":
             return res(*self._not_walkable(s))
@@ -455,7 +460,7 @@ class FieldMixin(StatusMixin):
                 if t.get("repeated_stop"):      # a scripted stop: calling again would stop here again
                     return res(t["status"], t["reason"], self._state(), t.get("hint"), legs=t.get("legs"),
                                repeated_stop=True)
-                return stopped(t, legs=t.get("legs"))
+                return stopped(t, trip=True, legs=t.get("legs"))
             s = self._state()
             key = f"{s.map_group}.{s.map_num}"
             if key not in centers:

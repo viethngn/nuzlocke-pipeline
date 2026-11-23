@@ -58,6 +58,21 @@ def door_stop_hint(hint: str, who: str, target) -> str:
             f"travel_to({json.dumps(target)}, try_doors=True), then call the tool again")
 
 
+def said_for(text: str, tool: str) -> str:
+    """travel_to's own "call travel_to again with the same target" said for the tool that called it."""
+    return text.replace("travel_to again with the same target and ", f"{tool} again with ").replace(
+        "travel_to again with the same target", f"{tool} again")
+
+
+def trip_stop(t: dict, tool: str) -> dict:
+    """What a tool that walks with travel_to passes on from travel's stop `t`: its ride, door, trigger and arrival, and
+    travel's own resume said for `tool`; no resume where travel gives none (calling again would stop the same way)."""
+    out = {k: t[k] for k in ("ride", "door", "trigger", "arrival") if t.get(k)}
+    if t.get("resume"):
+        out["resume"] = said_for(t["resume"], tool)
+    return out
+
+
 def is_ride(edge: dict) -> bool:
     """A ride: a story script that hides the player on its map and shows him on another (graph.script_warps). Older
     graphs mark only rides with a condition (`hide_flag`, `var_gated`: only rides carry them)."""
@@ -736,6 +751,33 @@ class TravelMixin:
         def reached(st) -> bool:
             return f"{st.map_group}.{st.map_num}" in tgt["maps"]
 
+        again = "call travel_to again with the same target" + (" and try_doors=True" if try_doors else "")
+
+        def stop(r, **extra) -> dict | None:
+            """A walk's stop as the trip's result, with how to continue; None for a map change (plan on from there)."""
+            trig = {"trigger": r["trigger"]} if r.get("trigger") else {}
+            if r["reason"] in ("prompt_door", "door_locked", "no_door_front", "door_ahead"):     # calling again would ask again
+                return res(r["status"], r["reason"], self._state(), r.get("hint"), **extra,
+                           **({"door": r["door"]} if r.get("door") else {}),
+                           **({"resume": f"answer_prompt('yes') to go through, then {again}"}
+                              if r["reason"] == "prompt_door" else {}))
+            if r["status"] == "interrupted" and r["reason"] == "map_changed":
+                return None
+            if r.get("repeated_stop"):  # a scripted stop: calling again would stop here again
+                return res(r["status"], r["reason"], self._state(), r.get("hint"), repeated_stop=True, **trig, **extra)
+            # calling again would replan through the same misfiring warp, forget the bumps and bump again,
+            # or step on the same step trigger again
+            if r["reason"] in ("wrong_warp", "blocked", "step_trigger", "warp_ahead"):
+                return res(r["status"], r["reason"], self._state(), r.get("hint"), **trig, **extra,
+                           **{k: r[k] for k in ("from_tile", "blocked", "moved") if k in r})
+            return res(r["status"], r["reason"], self._state(), r.get("hint"), **trig, **extra,
+                       **({"arrival": r["arrival"]} if r.get("arrival") else {}),
+                       resume=again
+                              + (" and fight_trainers=True (or detour_limit=None to walk around)" if r.get("detour")
+                                 else " and fight_trainers=True" if r["reason"] == "trainer_ahead" else "")
+                              + (" and confirm=True" if r["reason"] == "encounter_at_risk" else "")
+                              + " to continue from here", **{k: True for k in ("double", "two_trainers", "detour") if r.get(k)})
+
         starts: dict[tuple[str, tuple[int, int]], int] = {}  # (node, tile) at each leg start -> legs before it
         for _ in range(max_legs + 1):
             here = self._locate(s, world)
@@ -816,9 +858,11 @@ class TravelMixin:
                         seen(r, len(legs))
                         total["steps"] += r.get("steps", 0)
                         if r["status"] != "done":
-                            return res(r["status"], r["reason"], self._state(), r.get("hint"), ride=ride,
-                                       resume="call travel_to again with the same target to walk on to the ride",
-                                       **{k: True for k in ("double", "two_trainers", "detour") if r.get(k)})
+                            if out := stop(r, ride=ride):
+                                return out
+                            s = self._state()       # the walk changed map: plan again from there
+                            world = self.world_cache.get(self.client, self.profile, self.rom, s)
+                            continue
                     name = f" ({ride['to_name']})" if ride.get("to_name") else ""
                     start = (f"at {tuple(ride['at'])} of map {ride['map']}: face {ride['face']} and interact"
                              if stand is not None else f"on map {ride['map']}, started by a map script (where is not "
@@ -850,28 +894,8 @@ class TravelMixin:
                     leg[k] = surf[k] = r[k]
             if r.get("triggers_on_path"):
                 leg["triggers_on_path"] = r["triggers_on_path"]
-            trig = {"trigger": r["trigger"]} if r.get("trigger") else {}
-            if r["status"] != "done":
-                if r["reason"] in ("prompt_door", "door_locked", "no_door_front", "door_ahead"):     # calling again would ask again
-                    return res(r["status"], r["reason"], self._state(), r.get("hint"),
-                               **({"door": r["door"]} if r.get("door") else {}),
-                               **({"resume": "answer_prompt('yes') to go through, then call travel_to again with the "
-                                             "same target"} if r["reason"] == "prompt_door" else {}))
-                if not (r["status"] == "interrupted" and r["reason"] == "map_changed"):
-                    if r.get("repeated_stop"):  # a scripted stop: calling again would stop here again
-                        return res(r["status"], r["reason"], self._state(), r.get("hint"), repeated_stop=True, **trig)
-                    # calling again would replan through the same misfiring warp, forget the bumps and bump again,
-                    # or step on the same step trigger again
-                    if r["reason"] in ("wrong_warp", "blocked", "step_trigger", "warp_ahead"):
-                        return res(r["status"], r["reason"], self._state(), r.get("hint"), **trig,
-                                   **{k: r[k] for k in ("from_tile", "blocked", "moved") if k in r})
-                    return res(r["status"], r["reason"], self._state(), r.get("hint"), **trig,
-                               **({"arrival": r["arrival"]} if r.get("arrival") else {}),
-                               resume="call travel_to again with the same target"
-                                      + (" and fight_trainers=True (or detour_limit=None to walk around)" if r.get("detour")
-                                         else " and fight_trainers=True" if r["reason"] == "trainer_ahead" else "")
-                                      + (" and confirm=True" if r["reason"] == "encounter_at_risk" else "")
-                                      + " to continue from here", **{k: True for k in ("double", "two_trainers", "detour") if r.get(k)})
+            if r["status"] != "done" and (out := stop(r)):
+                return out
             s = self._state()
             if s.mode == "battle":
                 return res("interrupted", "battle", s)

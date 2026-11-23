@@ -27,7 +27,7 @@ from pipeline.exec.field import held_hint
 from pipeline.exec.menus import MenuDriver, MenuError, not_ours_hint
 from pipeline.exec.pc import with_trip
 from pipeline.exec.result import goal_result
-from pipeline.exec.travel import PLACE_RE, STALE_HINT, _norm, door_stop_hint
+from pipeline.exec.travel import PLACE_RE, STALE_HINT, _norm, door_stop_hint, said_for, trip_stop
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.discover.mart import money, parse_buy_prompt, parse_sell_prompt
 
@@ -281,7 +281,7 @@ class MartMixin:
                                    "to": {"map": f"{now.map_group}.{now.map_num}", "at": [now.x, now.y]}}
                 # a block or a failed plan is met again by the same call: the travel replans the same way
                 stuck = t["status"] == "failed" or t["reason"] == "blocked"
-                hint = t.get("hint")
+                hint = said_for(t.get("hint") or "", "the tool") or None
                 if t["reason"] == "trainer_ahead":
                     hint = (f"{t.get('hint')}. buy and sell take no fight_trainers or detour_limit: walk there first "
                             f'with travel_to("{target}", fight_trainers=True) (or travel_to("{target}", detour_limit=None) '
@@ -291,11 +291,10 @@ class MartMixin:
                 elif stuck:
                     hint = (f"{hint or t['reason']}. Calling the tool again meets the same stop until the way is clear; "
                             "or walk to another Mart with travel_to first, then call the tool again")
-                return res(t["status"], t["reason"], now, hint, legs=t.get("legs"), steps=steps, **kw,
-                           resume="walk there with travel_to first (see hint), then call the tool again"
-                           if t["reason"] in ("trainer_ahead", "door_condition_unknown") else "call the tool again with confirm=True to go ahead"
-                           if t["reason"] == "encounter_at_risk" else "the same call meets the same stop until the "
-                           "way is clear (see hint)" if stuck else "call the tool again to continue")
+                kw.update(trip_stop(t, "the tool"))     # travel's resume (none where it gives none), ride, door, ...
+                if t["reason"] in ("trainer_ahead", "door_condition_unknown"):
+                    kw["resume"] = "walk there with travel_to first (see hint), then call the tool again"
+                return res(t["status"], t["reason"], now, hint, legs=t.get("legs"), steps=steps, **kw)
             s = self._state()
             key = f"{s.map_group}.{s.map_num}"
             if key not in marts:

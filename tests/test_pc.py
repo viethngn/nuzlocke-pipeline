@@ -409,7 +409,8 @@ def _away_from_the_center(g, ex, travel):
 
 
 RISK = {"status": "interrupted", "reason": "encounter_at_risk", "steps": 0, "legs": [{"leg": 1}],
-        "grass": {"note": "route-104 is unused"}, "hint": "no Poké Balls; call again with confirm=True"}
+        "grass": {"note": "route-104 is unused"}, "hint": "no Poké Balls; call again with confirm=True",
+        "resume": "call travel_to again with the same target and confirm=True to continue from here"}
 
 
 def test_an_encounter_at_risk_on_the_way_to_the_pc_is_handed_back():
@@ -421,7 +422,7 @@ def test_an_encounter_at_risk_on_the_way_to_the_pc_is_handed_back():
     assert calls == [{"confirm": False}]
     assert (r["status"], r["reason"], r["hint"], r["grass"], r["legs"]) == \
         ("interrupted", "encounter_at_risk", RISK["hint"], RISK["grass"], RISK["legs"])
-    assert r["resume"] == "call the tool again with confirm=True to go ahead"
+    assert r["resume"] == "call the tool again with confirm=True to continue from here"
     assert g.screen == "over" and g.entries == []                 # nothing pressed after the stop
 
 
@@ -454,7 +455,7 @@ def test_a_blocked_way_to_the_pc_counts_the_steps_says_it_moved_and_promises_no_
     assert (r["status"], r["reason"], r["steps"], r["blocked"]) == ("failed", "blocked", 30, [[7, 6, "left"]])
     assert r["moved"] == {"from": {"map": "9.9", "at": [start.x, start.y]}, "steps": 30, "to": {"map": "9.9", "at": [8, 6]}}
     assert r["hint"].startswith("object local id 15 at (7, 6) was in the way. Calling the tool again meets the same stop")
-    assert "continue" not in r["resume"] and "same stop" in r["resume"]
+    assert "resume" not in r                                       # travel gives none: calling again meets it again
     assert g.entries == []
 
 
@@ -1069,3 +1070,31 @@ def test_interacts_refusals_pass_through_with_their_own_hint():
         ex.interact = lambda face, reason=reason: {"status": "failed", "reason": reason, "hint": f"{reason} hint"}
         r = ex.pc_deposit(2, 1)
         assert (r["status"], r["reason"], r["hint"]) == ("failed", reason, f"{reason} hint") and g.entries == []
+
+
+def test_the_pc_tools_pass_travels_stop_through_whole():
+    """Final review (world 1, rest 3): the PC tools said "call the tool again" at a ride, a step trigger, a door."""
+    from tests.test_mart import TRIP_STOPS
+
+    for stop, resume, key in TRIP_STOPS:
+        g = PcGame(party3())
+        ex = real_reach_exec(g, "pcmenu")
+        _away_from_the_center(g, ex, lambda kw, stop=stop: dict(stop))
+        r = ex.pc_deposit(2, 1)
+        assert r["reason"] == stop["reason"] and r.get("resume") == resume and g.entries == [], r
+        assert key is None or r[key] == stop[key]
+        assert "travel_to again with the same target" not in r["hint"]
+
+
+def test_heal_at_center_passes_travels_stop_through_whole():
+    from tests.test_field import two_center_sim
+    from tests.test_mart import TRIP_STOPS
+
+    for stop, resume, key in TRIP_STOPS:
+        sim = two_center_sim([{"map": "0.5", "steps": 12, "trainers_on_path": []}])
+        sim.travel_to = lambda t, stop=stop, **kw: dict(stop)
+        r = sim.heal_at_center()
+        assert r["reason"] == stop["reason"] and r.get("resume") == (resume and resume.replace(
+            "the tool", "heal_at_center")) and sim.interacts == [], r
+        assert key is None or r[key] == stop[key]
+        assert "travel_to again with the same target" not in r["hint"]

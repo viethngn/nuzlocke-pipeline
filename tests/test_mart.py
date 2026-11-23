@@ -728,10 +728,11 @@ def test_buy_and_sell_pass_confirm_to_the_walk_false_by_default():
 def test_an_encounter_at_risk_on_the_way_to_the_shop_is_returned_with_how_to_go_ahead():
     g = MartGame(money=1000)
     ex, _ = shop_exec(g, {"1.2"})
-    ex.travel_to = lambda target, **kw: {"status": "interrupted", "reason": "encounter_at_risk", "hint": "no Poke Balls"}
+    ex.travel_to = lambda target, **kw: {"status": "interrupted", "reason": "encounter_at_risk", "hint": "no Poke Balls",
+                                         "resume": "call travel_to again with the same target and confirm=True to continue from here"}
     r = ex.buy("Potion", 1)
     assert (r["status"], r["reason"], r["hint"]) == ("interrupted", "encounter_at_risk", "no Poke Balls")
-    assert r["resume"] == "call the tool again with confirm=True to go ahead" and g.log == []
+    assert r["resume"] == "call the tool again with confirm=True to continue from here" and g.log == []
 
 
 def test_no_reachable_seller_among_several_presses_nothing_and_says_where_it_is_sold():
@@ -791,7 +792,7 @@ def test_a_blocked_way_to_the_mart_counts_the_steps_says_it_moved_and_promises_n
     assert (r["status"], r["reason"], r["steps"], r["blocked"]) == ("failed", "blocked", 30, [[7, 6, "left"]])
     assert r["moved"] == {"from": {"map": "8.6", "at": [1, 5]}, "steps": 30, "to": {"map": "7.7", "at": [1, 5]}}
     assert r["hint"].startswith("object local id 15 at (7, 6) was in the way. Calling the tool again meets the same stop")
-    assert "continue" not in r["resume"] and "same stop" in r["resume"] and g.log == []
+    assert "resume" not in r and g.log == []
     ex.travel_to = lambda target, **kw: {"status": "interrupted", "reason": "dialogue", "steps": 0, "hint": "hi"}
     r = ex.sell("Potion", 1)
     assert "moved" not in r and r["hint"] == "hi"
@@ -823,3 +824,30 @@ def test_interacts_refusals_pass_through_with_their_own_hint():
         ex.interact = lambda face, reason=reason: {"status": "failed", "reason": reason, "hint": f"{reason} hint"}
         r = ex.buy("Potion", 1)
         assert (r["status"], r["reason"], r["hint"]) == ("failed", reason, f"{reason} hint") and g.log == []
+
+
+TRIP_STOPS = [  # travel_to's own stop shapes: (stop, the resume the tool must give, the key it must copy)
+    ({"status": "interrupted", "reason": "ride", "steps": 3, "ride": {"map": "0.0", "at": [4, 2], "to": "0.7"},
+      "hint": "a ride; once you land, call travel_to again with the same target"}, None, "ride"),
+    ({"status": "interrupted", "reason": "step_trigger", "steps": 1, "trigger": {"at": [3, 0], "kind": "push_back"},
+      "hint": "pushed back"}, None, "trigger"),
+    ({"status": "interrupted", "reason": "warp_ahead", "steps": 1, "hint": "a hole"}, None, None),
+    ({"status": "interrupted", "reason": "prompt_door", "steps": 2, "door": {"map": "8.1", "at": [1, 0], "face": "up"},
+      "resume": "answer_prompt('yes') to go through, then call travel_to again with the same target", "hint": "go?"},
+     "answer_prompt('yes') to go through, then call the tool again", "door"),
+    ({"status": "interrupted", "reason": "dialogue", "steps": 1, "arrival": {"map": "0.1", "at": [1, 1]},
+      "resume": "call travel_to again with the same target to continue from here", "hint": "hi"},
+     "call the tool again to continue from here", "arrival"),
+]
+
+
+def test_buy_passes_travels_stop_through_whole():
+    """Final review (world 1, rest 3): buy said "call the tool again" at a ride, a step trigger and a prompt door."""
+    for stop, resume, key in TRIP_STOPS:
+        g = MartGame(money=1000)
+        ex, _ = shop_exec(g, {"1.2"})
+        ex.travel_to = lambda target, stop=stop, **kw: dict(stop)
+        r = ex.buy("Potion", 1)
+        assert r["reason"] == stop["reason"] and r.get("resume") == resume and g.log == [], r
+        assert key is None or r[key] == stop[key]
+        assert "travel_to again with the same target" not in r["hint"]

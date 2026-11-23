@@ -1144,3 +1144,42 @@ def test_a_rides_own_checked_flags_and_items_are_named_and_such_a_ride_loses_to_
     r = sim.travel_to([0, 7])
     assert r["reason"] == "ride" and "story flag 189" in r["ride"]["condition"] and "189" in r["hint"]
     assert sim._ride_plan(sim._nav(), "0.0:0", {"0.7:0"}, GateView(), {"cost": 9.0, "edges": []}, sim.s) is None
+
+
+def test_heal_at_center_behind_a_ride_stops_at_the_ride_and_a_second_call_neither_walks_nor_presses():
+    """Final review (world 1, 4): heal_at_center turned travel's ride stop into "call again", which walked back to
+    the same stop for ever, and dropped `ride`."""
+    from pipeline.exec.field import FieldMixin
+
+    class HealSim(Sim):
+        heal_at_center = FieldMixin.heal_at_center
+
+        def _heal_items_line(self, s):
+            return None
+
+    sim = _ride_sim({"ride": True})
+    sim.__class__ = HealSim
+    sim.s.flags = bytes(200)
+    sim._travel_nav.places = [{"kind": "pokemon_center", "map": "0.8", "town": "Isle",
+                               "object": {"x": 0, "y": 0, "local_id": 1}}]
+    sim._watchers = lambda s, w, objects=None: []
+    r = sim.heal_at_center()
+    assert (r["status"], r["reason"]) == ("interrupted", "ride"), r
+    assert "resume" not in r and r["ride"]["to"] == "0.7" and "call heal_at_center again" in r["hint"]
+    assert "face down and interact" in r["hint"] and sim.walks == [(4, 1, False)] and sim.interacts == []
+    again = sim.heal_at_center()
+    assert again["reason"] == "ride" and "resume" not in again and again["ride"] == r["ride"]
+    assert sim.walks == [(4, 1, False)] and sim.interacts == [] and sim.chooses == []
+
+
+def test_the_walk_to_a_ride_stops_as_any_leg_and_resumes_keep_try_doors():
+    t = {"at": [3, 0], "kind": "push_back", "what": "a step trigger pushes you back"}
+    sim = _ride_sim({"ride": True})
+    sim.on_walk = lambda sim, x, y: {"status": "interrupted", "reason": "step_trigger", "steps": 1, "trigger": t}
+    r = sim.travel_to([0, 7])
+    assert r["reason"] == "step_trigger" and "resume" not in r and r["trigger"] == t and r["ride"]["to"] == "0.7"
+    sim = _ride_sim({"ride": True})
+    sim.on_walk = lambda sim, x, y: {"status": "interrupted", "reason": "trainer_ahead", "steps": 1}
+    r = sim.travel_to([0, 7], try_doors=True)
+    assert r["resume"] == ("call travel_to again with the same target and try_doors=True and fight_trainers=True "
+                           "to continue from here")
