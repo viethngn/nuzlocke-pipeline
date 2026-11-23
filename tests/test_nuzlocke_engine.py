@@ -2539,3 +2539,17 @@ def test_a_gift_after_an_unread_party_says_loan_or_gift_only_when_a_party_member
     gift = s.of("gift")[0][1]
     assert ("unknown" in gift) == (boxed_by == "withdrawn_again")
     _same_as_refold(eng, env, log)
+
+
+def test_an_unnamed_pokemon_that_evolved_and_died_has_one_name():      # task 30 fault 14
+    """The game renames an unnamed Pokémon when it evolves: the ledger's name (state.json's dead) follows, as the
+    cast and the recap (the death's own name) do; a nicknamed one keeps its name."""
+    evs = [{"id": "e1", "type": "gift", "data": {"personality": 5, "species": 261, "nickname": "Poochyena", "family": 261}},
+           {"id": "e2", "type": "gift", "data": {"personality": 6, "species": 261, "nickname": "Bollard", "family": 261}},
+           {"id": "e3", "type": "evolution", "data": {"decision": "allow", "from": "Poochyena", "to": "Mightyena",
+                                                      "to_species": 262, "personality": 5}},
+           {"id": "e4", "type": "evolution", "data": {"decision": "allow", "from": "Poochyena", "to": "Mightyena",
+                                                      "to_species": 262, "personality": 6}},
+           {"id": "e5", "type": "death", "data": {"personality": 5, "species": 262, "nickname": "Mightyena"}}]
+    led = RunLedger.from_events(evs)
+    assert led.summary()["dead"] == ["Mightyena"] and led.party_mons[6]["nickname"] == "Bollard"
