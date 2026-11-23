@@ -1236,3 +1236,31 @@ def test_a_bump_next_to_a_push_back_whose_item_is_held_stays_a_bump():
     sim = Sim(make_world(), facing="right", walls={(3, 0)})
     r = _with_triggers(sim, _trig((2, 0), item=GOGGLES), keys={GOGGLES}).step("right", 3)
     assert r["status"] == "failed" and r["reason"] == "blocked" and r["blocked"] == [2, 0, "right"]
+
+
+def test_a_trainer_stop_says_a_way_around_crosses_a_step_trigger_and_presses_nothing():
+    """Two gaps in a fence: (3,0) has a push-back, (3,5) is seen by a trainer. The way past the sight is the shorter, so
+    with the two costs equal the plan crosses the sight; the stop says the way around exists, past the trigger."""
+    cells = {(3, y): (1, 0) for y in range(1, 5)}
+    sim = Sim(make_world(cells=cells), pos=(0, 3), facing="right", walls=set(cells))
+    ex = _with_triggers(sim, _trig((3, 0), message=False))
+    ex._watchers = lambda s, w: [{"tiles": {(3, 5)}, "at": [3, 7], "trainer": "Hiker Ed", "team": []}]
+    r = ex.walk_to(6, 3)
+    assert (r["status"], r["reason"], r["steps"]) == ("interrupted", "trainer_ahead", 0) and sim.presses == []
+    assert r["detour"] and "no way around" not in r["hint"] and "a step trigger at (3,0) pushes you back" in r["hint"]
+    assert r["trainers"]["detour_steps"] == 2 and r["trainers"]["short_way"] == ["Hiker Ed"]
+    assert [t["at"] for t in r["detour_triggers"]] == [[3, 0]]
+
+
+def test_a_step_onto_a_trigger_that_did_not_land_says_what_was_seen():
+    cells = {(3, y): (1, 0) for y in range(1, H)}
+    sim = Sim(make_world(cells=cells), facing="right", walls=set(cells))
+
+    def hook(sim, key):
+        if (sim.s.x, sim.s.y) != (2, 0):
+            sim.step(key)
+        return True                      # the step onto (3, 0) never lands
+    sim.hook = hook
+    r = _with_triggers(sim, _trig((3, 0), message=False)).walk_to(6, 0)
+    assert r["reason"] == "step_trigger" and "did not land (an object there or a lost press" in r["hint"]
+    assert "left you at" not in r["hint"]

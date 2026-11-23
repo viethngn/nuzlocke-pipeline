@@ -17,7 +17,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from itertools import count
 
-from pipeline.exec.navigator import _DIRS, DELTA, TRAINER_FLAGS_START, double_walls, fires, plan_path, trigger_costs, trigger_view
+from pipeline.exec.navigator import _DIRS, COSTLY_TRIGGERS, DELTA, TRAINER_FLAGS_START, double_walls, fires, plan_path, trigger_costs, trigger_view
 from pipeline.exec.result import GRASS_HINT, goal_result
 from pipeline.rom.extract.story import HM_BADGE
 from pipeline.state.reader import Obj
@@ -59,8 +59,13 @@ class GateView:
     hm: dict[str, bool | None] = field(default_factory=dict)
     flag: object = lambda n: False
     setters: dict = field(default_factory=dict)      # extracted/flag_setters.json ({} when not extracted)
-    key_items: set[int] | None = None                # item ids in the Key Items pocket; None when it can not be read
+    key_items: set[int] | None = None                # item ids held in the readable pockets; None when none can be read
     item_names: dict[int, str] = field(default_factory=dict)
+    unread: set[int] = field(default_factory=set)    # item ids whose own pocket can not be read: not known held
+
+    def holds(self, i: int) -> bool | None:
+        """Item `i` is in the bag; None when its pocket (or the bag) can not be read."""
+        return None if self.key_items is None or i in self.unread else i in self.key_items
 
     def check(self, edge: dict) -> tuple[bool, str | None]:
         """(open, why closed)."""
@@ -70,7 +75,7 @@ class GateView:
             for n in edge.get("needs", ()):
                 if self._need(n) is False:
                     return False, (f"the door at {tuple(edge['at'])} of map {edge['map']} opens only {self.need_text(n)}"
-                                   + (": the bag is unread" if "item" in n and self.key_items is None else ""))
+                                   + (": the bag is unread" if "item" in n and self.holds(n["item"]) is None else ""))
             return True, None       # a check that can not be read (a game variable) is tried at the door
         g = edge["kind"] == "gate" and edge["gate"]
         if not g:
@@ -85,7 +90,7 @@ class GateView:
                 False, f"an item ball at {tuple(edge['at'])} of map {edge['map']} is in the way: pick it up with interact")
         if g.startswith("item:"):
             i = int(g.split(":")[1])
-            if self.key_items is None:
+            if self.holds(i) is None:
                 return False, f"a step trigger past {tuple(edge['at'])} of map {edge['map']} needs item {i}: the bag is unread"
             return (True, None) if i in self.key_items else (
                 False, f"a step trigger past {tuple(edge['at'])} of map {edge['map']} turns you back unless you carry "
@@ -114,7 +119,8 @@ class GateView:
         if "trainer" in n:
             return bool(self.flag(TRAINER_FLAGS_START + n["trainer"])) == n["beaten"]
         if "item" in n:
-            return False if self.key_items is None else (n["item"] in self.key_items) == n["held"]
+            have = self.holds(n["item"])
+            return False if have is None else have == n["held"]
         return None
 
     def need_text(self, n: dict) -> str:
@@ -447,24 +453,24 @@ class TravelMixin:
             bag = read_bag(self.client, self.profile, items)
             pocket = bag.get("TM/HM")
             unverified = pocket_flags(self.profile).get("TM/HM", False)
-            keys = bag.get("Key Items")
-            keys = {r["id"] for r in keys} if isinstance(keys, list) and not pocket_flags(self.profile).get(
-                "Key Items", False) else None
+            flags = pocket_flags(self.profile)
+            read = {n: rows for n, rows in bag.items() if isinstance(rows, list) and not flags.get(n, False)}
+            keys = {r["id"] for rows in read.values() for r in rows} if read else None
+            unread = {it["id"] for it in items.values() if "id" in it and it.get("pocket") not in read}
         except Exception:  # noqa: BLE001 - no bag reader: every HM stays unknown
-            pocket, unverified, keys = None, True, None
+            pocket, unverified, keys, unread = None, True, None, set()
         known = isinstance(pocket, list) and not unverified
         have = {r["id"] for r in pocket} if known else set()
         for it in items.values():
             mv = it.get("tm_move_name")
             if mv in HM_BADGE and str(it.get("name", "")).lower().startswith("hm"):
                 hm[mv] = (it["id"] in have) if known else None
-        # shortcut: an item gate reads the Key Items pocket only; read every pocket if a trigger ever checks another item
         return GateView(badges, hm, state.flag, self._nav().flag_setters, keys,
-                        {it["id"]: it["name"] for it in items.values() if "id" in it and it.get("name")})
+                        {it["id"]: it["name"] for it in items.values() if "id" in it and it.get("name")}, unread)
 
     # -- step triggers
     def _step_triggers(self, s) -> tuple[dict, dict]:
-        """(this map's triggers.json records by tile, the {tile: elevations} plan_path costs). The bag's Key Items are
+        """(this map's triggers.json records by tile, the {tile: elevations} plan_path costs). The bag is
         read only when a push-back here needs an item. ({}, {}) without extracted world data: the walk is as before."""
         try:
             recs = getattr(self._nav(), "triggers", {}).get(f"{s.map_group}.{s.map_num}", {})
@@ -485,21 +491,30 @@ class TravelMixin:
             return f"item {i}"
 
     def _trigger_on(self, recs: dict, tiles, elevation: int, moving: bool = False) -> dict | None:
-        """trigger_view of the first step trigger on `tiles` (in order) that fires at `elevation`, and moves the player
-        on some branch when `moving`; None without one."""
+        """trigger_view of the step trigger on the first of `tiles` (in order) with one that fires at `elevation` (and
+        moves the player on some branch when `moving`): a costed kind first; the other records firing on that tile are
+        named in its `what`. None without one."""
+        def fit(r):
+            return not moving or any(b.get("moves_player") for b in r["branches"])
+
         for t in tiles:
-            for r in recs.get(tuple(t), ()):
-                if fires(r, elevation) and (not moving or any(b.get("moves_player") for b in r["branches"])):
-                    return trigger_view(r, self._item_name)
+            rs = [r for r in recs.get(tuple(t), ()) if fires(r, elevation)]
+            if any(fit(r) for r in rs):
+                rs.sort(key=lambda r: (not fit(r), r["kind"] not in COSTLY_TRIGGERS))
+                v = trigger_view(rs[0], self._item_name)
+                for r in rs[1:]:
+                    v["what"] += "; also " + trigger_view(r, self._item_name)["what"]
+                return v
         return None
 
     def _triggers_crossed(self, recs: dict, crossed) -> list[dict]:
-        """trigger_view of each step trigger a planned way enters at its elevation ((x, y, elevation) per tile)."""
-        out = {}
+        """trigger_view of each costed step trigger (COSTLY_TRIGGERS kinds) a planned way enters at its elevation
+        ((x, y, elevation) per tile), every record on a tile."""
+        out: dict = {}
         for x, y, el in crossed:
-            for r in recs.get((x, y), ()):
-                if fires(r, el):
-                    out.setdefault((x, y), trigger_view(r, self._item_name))
+            for i, r in enumerate(recs.get((x, y), ())):
+                if fires(r, el) and r["kind"] in COSTLY_TRIGGERS:
+                    out.setdefault((x, y, i), trigger_view(r, self._item_name))
         return list(out.values())
 
     # -- locating

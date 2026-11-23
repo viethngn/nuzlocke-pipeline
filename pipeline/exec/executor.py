@@ -823,6 +823,28 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                           "fight, or with detour_limit=None to walk around")
                 out["detour"] = True
                 return out
+            if costly and not fight_trainers and (sight | walls) & set(positions[1:]):
+                # a step trigger costs as much as a trainer's sight, so the plan may cross the sight where a way past
+                # the trigger avoids it: say so before any press rather than "no way around"
+                alt_crossed: list = []
+                alt = plan_path(world, (s.x, s.y), s.elevation, goal, s.objects, avoid_grass=avoid_grass,
+                                blocked_edges=frozenset(blocked), swim=swim, sight=sight, walls=plan_walls,
+                                crossed=alt_crossed)
+                alt_tiles = set(_path_positions(world, (s.x, s.y), alt)[1:]) if alt is not None else set()
+                ts = self._triggers_crossed(recs, alt_crossed) if alt is not None and recs else []
+                if alt is not None and ts and not (sight | walls) & alt_tiles:
+                    who = " and ".join(f"{w['trainer']} at {tuple(w['at'])}" for w in on)
+                    trainers = {"avoided": False, "on_path": trainers["on_path"],
+                                "detour_steps": len(alt) - len(path), "short_way": [w["trainer"] for w in on]}
+                    out = res("interrupted", "trainer_ahead", s,
+                              f"the way that avoids every step trigger passes where {who} would see you; a way around "
+                              f"them ({len(alt)} steps) exists but crosses step triggers: "
+                              + "; ".join(t["what"] for t in ts)
+                              + ". Nothing was pressed: call again with fight_trainers=True to walk on and fight, or "
+                              "walk_to a tile on the way around to take it")
+                    out["detour"] = True
+                    out["detour_triggers"] = ts
+                    return out
             # avoid_grass is only a cost in the planner: best effort, so a path through grass means there was no other.
             # The encounter stop does not depend on it: find_encounter's own tiles (grass, cave floor; water surfing).
             # A surfer may get off and walk on: his water tiles are judged as "water", his land tiles as "land".
@@ -888,8 +910,10 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 t = self._trigger_on(recs, tiles, prev.elevation, moving=True) if tiles and not turned else None
                 if t is not None:
                     out = res("interrupted", "step_trigger", s,
-                              f"the press {d} from {(prev.x, prev.y)} left you at {here}, off the planned way; "
-                              f"{t['what']}. The walk stopped rather than press that step again")
+                              (f"the step {d} onto {chain[0]} did not land (an object there or a lost press looks "
+                               f"the same); there {t['what']}" if here == (prev.x, prev.y) else
+                               f"the press {d} from {(prev.x, prev.y)} left you at {here}, off the planned way; "
+                               f"{t['what']}") + ". The walk stopped rather than press that step again")
                     out["trigger"] = t
                     return out
                 if here == positions[i]:
