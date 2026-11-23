@@ -339,6 +339,7 @@ def test_a_cancelled_tm_learn_logs_move_skipped_with_the_tm(monkeypatch):
     assert r["new_events"] == [{"type": "move_skipped", "move": "Rock Tomb", "slot": 1, "personality": 11,
                                 "item": "TM39"}], r
     assert "item_event" not in r and ex._tm_pending is None
+    assert r["hint"].endswith("did not learn Rock Tomb")          # the hint names the move (task 30 misleading text)
 
 
 def test_a_cancelled_plain_learn_names_the_move_from_the_question(monkeypatch):
