@@ -76,7 +76,8 @@ class RunLedger:
             self.battle_open = True
             self.battle_kind = d.get("kind")
             self._trainer = d.get("trainer")
-            self.last_battle = {"kind": d.get("kind"), "trainer": d.get("trainer"), **({"late": True} if d.get("late") else {})}
+            self.last_battle = {"kind": d.get("kind"), "trainer": d.get("trainer"),
+                                **{k: d[k] for k in ("late", "began_in") if d.get(k)}}
             opp = d.get("opponent") or []
             self._lead = opp[0].get("species") if opp and isinstance(opp[0], dict) else None
             self._battle_faints, self.tail = [], None
