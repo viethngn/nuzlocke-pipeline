@@ -1,5 +1,6 @@
 """buy / sell against a simulated clerk (clerk menu, buy list with a live ROM list, quantity window, price prompt,
 YES/NO, the bag in sell mode), plus the banned-items rule."""
+import dataclasses
 import struct
 from types import SimpleNamespace as NS
 
@@ -10,7 +11,9 @@ from pipeline.rom.charmap import encode_text
 from pipeline.rom.discover import EWRAM, IWRAM
 from pipeline.rom.discover.mart import find_item_list, parse_buy_prompt, parse_sell_prompt
 from pipeline.rom.profile import Profile, Symbol
-from pipeline.state.reader import GameState
+from pipeline.state.reader import GameState, Obj
+from pipeline.world.mapdata import MapData, ObjectEvent
+from pipeline.world.world import World
 from pipeline.world.rom_image import ROM_BASE, RomImage
 from tests.test_nuzlocke_engine import env, make_engine, st  # noqa: F401 - env is a fixture
 
@@ -277,7 +280,7 @@ def real_reach_exec(g, opens, greeting, reason="choice_prompt", sub="browse", st
     ex._nav = lambda: NS(places=[{"map": "8.6", "kind": "mart"}])
     ex._clerks = lambda key, iid: [NS()]
     ex.world_cache = NS(get=lambda *a: None)
-    ex._nurse_spot = lambda world, s, o: ((1, 5), "up")
+    ex._nurse_spot = lambda world, s, o, held=None: ((1, 5), "up")
 
     def interact(face):
         g.screen, g.sub, g.cur, g.msg = opens, sub, 0, greeting
@@ -534,11 +537,39 @@ def test_a_detour_stop_on_the_way_to_the_mart_names_the_travel_that_walks_around
 def test_the_walk_to_the_clerk_never_stops_for_a_detour():
     g = MartGame(money=1000)
     ex = real_reach_exec(g, "clerk", "")
-    ex._nurse_spot = lambda world, s, o: ((s.x + 2, s.y), "up")
+    ex._nurse_spot = lambda world, s, o, held=None: ((s.x + 2, s.y), "up")
     seen = []
     ex.walk_to = lambda x, y, **kw: seen.append(kw) or {"status": "interrupted", "reason": "trainer_ahead", "hint": "h"}
     r = ex.buy("Potion", 1)
     assert r["reason"] == "trainer_ahead" and seen == [{"confirm": True, "detour_limit": None}]
+
+
+
+def test_a_clerk_whose_only_front_tile_is_held_by_an_object_that_never_moves_refuses_at_once():
+    """The clerk (1,1) walled on its other sides, so (1,2) is the only tile in front; object 4 (face down) stands there."""
+    g = MartGame(money=1000)
+    ex = real_reach_exec(g, "clerk", "")
+    del ex._nurse_spot
+    ex._clerks = lambda key, iid: [{"local_id": 1, "x": 1, "y": 1}]
+    w, h = 6, 8
+    gw = w + 15
+    grid = [0] * (gw * (h + 14))
+    for x, y in ((0, 1), (2, 1), (1, 0)):
+        grid[(y + 7) * gw + x + 7] = 1 << 10
+    world = World(8, 6, w, h, grid, MapData(0, w, h, bytes(1024), bytes(1024)), set())
+    world.map.objects = [ObjectEvent(local_id=4, graphics_id=20, x=1, y=2, elevation=0, script=0, flag_id=0,
+                                     movement_type=8)]
+    ex.world_cache = NS(get=lambda *a: world)
+    frames = [0]
+    g.advance = lambda n: frames.__setitem__(0, frames[0] + n) or 0
+    base = g.state
+    g.state = lambda: dataclasses.replace(base(), objects=[Obj(4, 1, 2, 0, 20, False)])
+    walks = []
+    ex.walk_to = lambda *a, **kw: walks.append(a) or {"status": "done", "reason": "reached", "steps": 2}
+    r = ex.buy("Potion", 1)
+    assert (r["status"], r["reason"], r["blocked_by"]) == ("failed", "clerk_blocked", {"local_id": 4, "at": [1, 2]})
+    assert r["hint"].startswith("object local id 4 stands on (1,2), the only tile in front of the clerk; another Mart")
+    assert frames == [0] and walks == [] and g.log == []
 
 
 # -- which shop buy walks to (places.json marts, shop events per clerk, distance by _routes) --------------------------
@@ -671,7 +702,7 @@ def test_a_trainer_stop_on_the_way_to_the_mart_or_the_clerk_carries_the_trainers
     assert ex.buy("Potion", 1)["trainers"] == seen
     g = MartGame(money=1000)
     ex = real_reach_exec(g, "clerk", "")
-    ex._nurse_spot = lambda world, s, o: ((s.x + 2, s.y), "up")
+    ex._nurse_spot = lambda world, s, o, held=None: ((s.x + 2, s.y), "up")
     ex.walk_to = lambda x, y, **kw: {"status": "interrupted", "reason": "trainer_ahead", "hint": "h", "trainers": seen}
     assert ex.buy("Potion", 1)["trainers"] == seen
 
