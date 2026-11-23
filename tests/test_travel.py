@@ -1025,3 +1025,19 @@ def test_the_unread_bag_refusal_names_the_item():
     e = {**edge("0.0:0", "0.0:2", "gate", "item:734", at=(5, 5))}
     ok, why = GateView(item_names={734: "Go-Goggles"}).check(e)
     assert not ok and "needs Go-Goggles: the bag is unread" in why
+
+
+def test_a_bad_target_lists_the_towns_buildings():
+    """Task 24: a wrong building name in a known town gets that town's named buildings, never a guess."""
+    sim = Sim(pos=(1, 1), key="0.1")
+    sim._travel_nav.map_names = {**sim._travel_nav.map_names, "0.1": "Oldale Town: Devon Corp."}
+    sim._travel_nav.towns = {"0.0": "Oldale Town", "0.1": "Oldale Town", "0.3": "Route 9", "0.4": "Cave"}
+    r = sim.travel_to("Oldale Bakery")
+    assert (r["status"], r["reason"]) == ("failed", "bad_target") and sim.walks == []
+    assert r["buildings"] == ["Oldale Town: Devon Corp."] and "`buildings`" in r["hint"]
+
+
+def test_place_names_keep_the_gender_signs():
+    from pipeline.exec.travel import _norm
+
+    assert _norm("Nidoran♂ House") != _norm("Nidoran♀ House")

@@ -4,9 +4,10 @@ town shares).
 
 Sources, in order: the building kind (a boss trainer of kind gym / elite_four / champion on the map, bosses.json;
 a nurse heal script or a mart script on the map, places.json), then the door it is entered by (a warp from the
-town's street map, world_graph.json), then the map it is entered from (an inner room). Each derived name says what
-and where ("Rustboro City: Gym", "Rustboro City: building (door at 26,19)") and carries `derived: True` and its
-`basis`. Every other map keeps its section name. Missing files leave the section names as they are.
+town's street map, world_graph.json) with the sign beside that door when there is one (places.json `signs`), then the
+map it is entered from (an inner room). Each derived name says what and where ("Rustboro City: Gym", "Rustboro City:
+Devon Corp.", "Rustboro City: building (door at 26,19)") and carries `derived: True` and its `basis`. Every other map
+keeps its section name. Missing files leave the section names as they are.
 """
 from __future__ import annotations
 
@@ -15,13 +16,30 @@ from collections import defaultdict
 from functools import lru_cache
 from pathlib import Path
 
+from pipeline.names import norm_words
+
 BOSS_KINDS = {"gym": "Gym", "elite_four": "Elite Four room ({name})", "champion": "Champion room ({name})"}
 PLACE_KINDS = {"pokemon_center": "Pokémon Center", "mart": "Mart"}
 HUB_MIN = 3        # a town map with no map connections (Sootopolis) is the one whose warps lead into 3+ maps of its town
+SIGN_REACH = 3     # a sign names a door within this many tiles on each axis (a wider reach catches town and route signs)
+SIGN_WORDS = 4     # a name is a few words; a longer first line is a sentence
+SENTENCE_MARKS = set("!?,;:\"“”")
+
+
+def sign_name(text: str, sections: set[str]) -> str | None:
+    """A sign's first line as a building name, or None when it does not read like one: more than SIGN_WORDS words, a
+    sentence mark or quote, a lower-case start (the rest of a sentence), an undecodable character, or a map section's
+    name (a town or route sign). A word in capitals is title-cased ("POKéMON" -> "Pokémon"); other words stay."""
+    words = text.split()
+    line = " ".join(words)
+    if (not line or len(words) > SIGN_WORDS or SENTENCE_MARKS & set(line) or "\ufffd" in line or line[0].islower()
+            or norm_words(line) in sections):
+        return None
+    return " ".join(w[0] + w[1:].lower() if not any(c.isascii() and c.islower() for c in w) else w for w in words)
 
 
 def derive(maps: list[dict], graph: dict | None = None, places: list[dict] | None = None,
-           bosses: list[dict] | None = None) -> dict[str, dict]:
+           bosses: list[dict] | None = None, signs: list[dict] | None = None) -> dict[str, dict]:
     """{"g.n": {name, town, derived, basis?}} for every map in maps.json."""
     town = {f"{m['group']}.{m['num']}": m.get("mapsec_name") or "" for m in maps}
     out = {k: {"name": t, "town": t, "derived": False} for k, t in town.items()}
@@ -38,10 +56,29 @@ def derive(maps: list[dict], graph: dict | None = None, places: list[dict] | Non
     street = outdoor | {k for k, ds in into.items()
                         if k not in outdoor and len({d for d in ds if town.get(d) == town.get(k)}) >= HUB_MIN}
 
-    def door(k):
-        """(x, y) of the lowest door tile into map k from its town's street, or None."""
-        tiles = [at for src, at in entries.get(k, ()) if src in street and town.get(src) == town[k]]
+    def door_on(k):
+        """((x, y), street map) of the lowest door tile into map k from its town's street, or None."""
+        tiles = [(at, src) for src, at in entries.get(k, ()) if src in street and town.get(src) == town[k]]
         return min(tiles) if tiles else None
+
+    def door(k):
+        d = door_on(k)
+        return d[0] if d else None
+
+    def near(a, b):
+        return max(abs(a[0] - b[0]), abs(a[1] - b[1])) <= SIGN_REACH
+
+    doors = {k: d for k in town if k not in street and (d := door_on(k))}
+    sections = {norm_words(t) for t in town.values() if t}
+    signed: dict[str, tuple] = {}      # map -> (distance, sign tile, name): the nearer sign of the one door it is near
+    for sg in signs or []:
+        at = tuple(sg["at"])
+        by = [k for k, (d, src) in doors.items() if src == sg["map"] and near(d, at)]
+        if len(by) != 1 or (nm := sign_name(sg.get("text") or "", sections)) is None:
+            continue
+        d = doors[by[0]][0]
+        cand = (abs(d[0] - at[0]) + abs(d[1] - at[1]), at, nm)
+        signed[by[0]] = min(signed.get(by[0], cand), cand)
 
     def name(k, what):
         return f"{town[k]}: {what}" if town[k] else what
@@ -60,6 +97,9 @@ def derive(maps: list[dict], graph: dict | None = None, places: list[dict] | Non
             continue
         if k in kind:
             new[k] = {"name": name(k, kind[k][0]), "basis": kind[k][1]}
+        elif k in signed:
+            _, at, nm = signed[k]
+            new[k] = {"name": name(k, nm), "basis": f"sign at {at[0]},{at[1]}"}
         elif (d := door(k)) is not None:
             new[k] = {"name": name(k, f"building (door at {d[0]},{d[1]})"),
                       "basis": f"entered by a warp from the street at {d[0]},{d[1]}"}
@@ -98,8 +138,9 @@ def _json(p: Path):
 @lru_cache(maxsize=4)
 def _load(d: str, stamp: tuple) -> dict[str, dict]:
     p = Path(d)
-    return derive(_json(p / "maps.json") or [], _json(p / "world_graph.json"),
-                  (_json(p / "places.json") or {}).get("places"), (_json(p / "bosses.json") or {}).get("bosses"))
+    places = _json(p / "places.json") or {}
+    return derive(_json(p / "maps.json") or [], _json(p / "world_graph.json"), places.get("places"),
+                  (_json(p / "bosses.json") or {}).get("bosses"), places.get("signs"))
 
 
 def load(extracted_dir) -> dict[str, dict]:
