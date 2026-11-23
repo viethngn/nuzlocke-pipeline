@@ -57,6 +57,47 @@ def test_grind_refuses_when_caps_on_but_cap_unknown(monkeypatch):
     assert called[-1][0] == "Tackle"
 
 
+def test_travel_to_passes_try_doors_and_logs_it(monkeypatch):
+    seen, played = _passthrough(monkeypatch, travel_to=1)
+    mcp_server.travel_to("mart")
+    assert seen["travel_to"][1]["try_doors"] is False
+    seen.clear()
+    mcp_server.travel_to("mart", confirm=True, try_doors=True)
+    assert seen["travel_to"][1]["try_doors"] is True and seen["travel_to"][1]["confirm"] is True
+    assert played[-1][0] == "travel_to" and played[-1][1]["try_doors"] is True
+
+
+def test_nickname_result_counts_the_box_from_0_and_the_recorder_sees_the_game_numbers(monkeypatch):
+    from types import SimpleNamespace as NS
+    ev = {"type": "nickname", "name": "Knot", "where": "box", "box": 2, "box_slot": 1}
+    ex = NS(nickname=lambda name: {"status": "done", "reason": "named", "nickname_event": dict(ev), "where": "box"})
+    recorded = []
+    monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, None, ex))
+    monkeypatch.setattr(mcp_server, "_play", lambda tool, args, fn: recorded.append(fn()) or recorded[-1])
+    out = mcp_server.nickname("Knot")
+    assert out["nickname_event"]["box"] == 1 and out["nickname_event"]["box_slot"] == 0
+    assert recorded[0]["nickname_event"]["box"] == 2           # what the recorder logged from: unchanged
+
+
+def test_grind_view_leaves_out_hits_after_the_recorder_read_them(monkeypatch):
+    from types import SimpleNamespace as NS
+    events = [{"type": "battle_start"}, {"type": "hits", "hits": [{"damage": 5}] * 3}, {"type": "ko"},
+              {"type": "level_up", "slot": 1}, {"type": "hits", "hits": []}, {"type": "faint"}, {"type": "death"},
+              {"type": "rule_note", "note": "over_cap"}, {"type": "battle_end", "outcome": "won"}]
+    ex = NS(grind=lambda *a, **k: {"status": "interrupted", "reason": "danger", "new_events": [dict(e) for e in events]})
+    seen = []
+    monkeypatch.setattr(mcp_server, "_level_cap_now", lambda: 20)
+    monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, None, ex))
+    monkeypatch.setattr(mcp_server, "_play", lambda tool, args, fn: seen.append(fn()) or seen[-1])
+    out = mcp_server.grind(move=0)
+    assert [e["type"] for e in seen[0]["new_events"]].count("hits") == 2          # the recorder got them all
+    assert [e["type"] for e in out["new_events"]] == ["battle_start", "ko", "level_up", "faint", "death", "rule_note",
+                                                       "battle_end"]
+    assert out["hits_left_out"] == 2 and out["reason"] == "danger" and out["new_events"][2]["slot"] == 0
+    ex.grind = lambda *a, **k: {"status": "done", "reason": "max_battles", "new_events": [{"type": "ko"}]}
+    assert "hits_left_out" not in mcp_server.grind(move=0)
+
+
 def _passthrough(monkeypatch, **methods):
     """The executor's methods record their arguments; _play runs the tool's function as the recorder would."""
     from types import SimpleNamespace as NS
