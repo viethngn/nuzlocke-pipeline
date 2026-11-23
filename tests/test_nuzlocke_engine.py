@@ -1998,3 +1998,85 @@ def test_with_no_areas_data_a_map_in_no_area_is_still_refused(env, areas):
     assert "still unused" in eng.check("grind_battles", {}, st())
     assert "still unused" in eng.check("find_encounter", {"method": "land", "purpose": "grind"}, st())
     assert make_engine(env).areas == {}
+
+
+# -- D-177: a gift whose area is used is kept but never fielded ----------------------------------
+FULL = [mon(i, 1) for i in range(1, 7)]
+
+
+def _box_gift(eng, s, pers=77, species=351, name="Doldrums", party=FULL, tool="nickname"):
+    ev = {"id": "e50", "type": "nickname", "data": {"personality": pers, "species": species, "name": name}}
+    return eng.after(tool, {"name": name}, {}, st(party=party), st(party=party), [ev], s)
+
+
+def _own(eng, party=FULL):
+    for m in party:                                     # caught earlier, elsewhere: none of them is a gift here
+        eng.ledger.apply({"id": "e0", "type": "catch", "data": {"personality": m.personality, "species": m.species}})
+
+
+def _used_area(eng, s, party=FULL):
+    _own(eng, party)
+    wild(eng, s, party=party)
+    end(eng, s, "won", party=party)
+
+
+def test_a_gift_sent_to_the_pc_on_a_used_area_is_logged_unusable_and_never_fielded(env):
+    eng, s = make_engine(env), Sink()
+    _used_area(eng, s)
+    _box_gift(eng, s)
+    g = [c[1] for c in s.of("gift") if c[1]["personality"] == 77]
+    assert len(g) == 1
+    assert g[0] == {"area_id": "route-101", "area_key": "route-101", "species": 351, "family": 351,
+                         "personality": 77, "nickname": "Doldrums", "level": None, "unknown": ["level"],
+                         "counts": False, "why": "area already used", "usable": False, "where": "box"}
+    led = eng.ledger
+    assert led.unusable == {77} and 351 in led.families_caught
+    assert RunLedger.from_events({"id": "x", "type": t, "data": d} for t, d, *_ in s.calls).unusable == {77}
+    eng.pc_reader = lambda: _pc(mon(77, 351, nick="Doldrums"))
+    for tool in ("pc_withdraw", "unbench"):
+        why = eng.check(tool, {"box": 1, "box_slot": 1}, st(party=FULL[:5]))
+        assert why.startswith("rule_blocked: Doldrums arrived after Route 101's encounter was used") and "(D-177)" in why
+    # withdrawn anyway (by hand): ONE gift, never a second one when it shows up in the party
+    party = FULL[:5] + [mon(77, 351, nick="Doldrums")]
+    eng.after("walk_to", {}, {}, st(party=party), st(party=party), [], s)
+    assert len([c for c in s.of("gift") if c[1]["personality"] == 77]) == 1
+    assert eng.check("choose_party", {"slots": [6, 1, 2]}, st(party=party)).startswith("rule_blocked: Doldrums")
+    assert eng.check("choose_party", {"slots": [1, 2, 3]}, st(party=party)) is None
+    sw = st("battle", party=party, enemy=[mon(500, 10)])
+    assert eng.check("battle_turn", {"action": {"switch": 5}}, sw).startswith("rule_blocked: Doldrums")
+    assert eng.check("battle_turn", {"action": {"orders": [{"pos": 0, "switch": 5}]}}, sw).startswith("rule_blocked")
+    assert eng.check("battle_turn", {"action": {"switch": 1}}, sw) is None
+
+
+def test_a_gift_sent_to_the_pc_on_an_unused_area_uses_it_and_carries_no_usable_key(env):
+    eng, s = make_engine(env), Sink()
+    _own(eng)
+    _box_gift(eng, s, species=10)
+    g = s.of("gift")[-1][1]
+    assert g["counts"] is True and g["where"] == "box" and "usable" not in g
+    assert eng.ledger.unusable == set() and "route-101" in eng.ledger.areas_used
+
+
+def test_a_box_arrival_that_is_not_a_gift_is_never_logged_as_one(env):
+    """A name given in the party, a catch's name (in the battle's call or while the encounter is open), a PC tool."""
+    eng, s = make_engine(env), Sink()
+    _used_area(eng, s)
+    _box_gift(eng, s, party=FULL[:5] + [mon(77, 351)])                     # named in the party: its party gift only
+    assert [c[1].get("where") for c in s.of("gift") if c[1]["personality"] == 77] == [None]
+    n = len(s.of("gift"))
+    _box_gift(eng, s, pers=78, tool="pc_withdraw")                         # a PC tool moves owned Pokémon only
+    wild(eng, s, party=FULL, pers=79)
+    _box_gift(eng, s, pers=79, species=10)                                 # the encounter is still open: a catch's name
+    assert len(s.of("gift")) == n
+
+
+def test_a_party_gift_on_a_used_area_is_unusable_and_asks_to_be_deposited(env):
+    eng, s = make_engine(env), Sink()
+    _used_area(eng, s, party=PARTY)
+    eng.after("interact", {}, {}, st(party=PARTY), st(party=PARTY + [mon(2, 10)]), [], s)
+    g = s.of("gift")[-1][1]
+    assert g["usable"] is False and "where" not in g
+    notes = [c[1] for c in s.of("rule_note") if c[1]["note"] == "unusable_in_party"]
+    assert len(notes) == 1 and notes[0]["personality"] == 2 and "deposit" in notes[0]["why"]
+    assert len(s.of("gift")) == 1
+    assert eng.check("party_order", {"slot_a": 1, "slot_b": 2}, st(party=PARTY + [mon(2, 10)])).startswith("rule_blocked")

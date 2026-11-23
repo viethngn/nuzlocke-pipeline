@@ -662,3 +662,33 @@ def test_unread_state_before_heal_goes_ahead_and_the_result_says_what_was_not_ch
     assert called and out["status"] == "done"
     assert any(w.startswith("checks_not_run") and "nurse" in w for w in out["rules"]["warnings"])
     assert any(e["type"] == "rule_note" and e["data"]["note"] == "checks_not_run" for e in events(d))
+
+
+def test_a_gift_named_into_the_pc_on_a_used_area_is_one_unusable_gift_the_pc_will_not_hand_out(tmp_path):
+    """D-177 / review focus 6: a full party's gift goes to the PC and is named there; its area is used, so it is
+    logged once as unusable, `pc_withdraw` refuses it, and seen later in the party it is the same gift."""
+    full = [mon(i) for i in range(1, 7)]
+    rec, d, eng, cur = _drive(tmp_path)
+    cur["s"] = st(map_=(0, 16), party=full)
+    rec.around("walk_to", {}, lambda: {"status": "done", "reason": "arrived"})   # starter, then a gift that uses R101
+    assert "route-101" in eng.ledger.areas_used
+
+    def name():
+        return {"status": "done", "reason": "named", "sent_to_pc": True, "nickname_event": {
+            "type": "nickname", "personality": 88, "name": "Doldrums", "species": 261, "where": "box", "box": 1,
+            "box_slot": 1}}
+    rec.around("nickname", {"name": "Doldrums"}, name)
+    gifts = [e["data"] for e in events(d) if e["type"] == "gift" and e["data"]["personality"] == 88]
+    assert len(gifts) == 1 and gifts[0]["where"] == "box" and gifts[0]["usable"] is False
+    assert gifts[0]["counts"] is False and gifts[0]["nickname"] == "Doldrums"
+    boxed = mon(88, species=261)
+    boxed.nickname = "Doldrums"
+    eng.pc_reader = lambda: {"boxes": [{"index": 0, "name": "BOX1", "mons": [{"slot": 0, "mon": boxed}]},
+                                       {"index": 1, "name": "BOX2", "mons": []}]}       # the last box is the graveyard
+    called = []
+    cur["s"] = st(map_=(0, 16), party=full[:5])
+    out = rec.around("pc_withdraw", {"box": 1, "box_slot": 1}, lambda: called.append(1) or {"status": "done"})
+    assert not called and out["reason"] == "rule_blocked" and "D-177" in out["hint"]
+    cur["s"] = st(map_=(0, 16), party=full[:5] + [boxed])     # withdrawn by hand
+    rec.around("walk_to", {}, lambda: {"status": "done", "reason": "arrived"})
+    assert len([e for e in events(d) if e["type"] == "gift" and e["data"]["personality"] == 88]) == 1
