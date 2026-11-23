@@ -97,3 +97,17 @@ def test_only_battles_that_may_be_a_league_boss_block_the_segment(ex):
     assert cap(led_with(("ELITE FOUR SIDNEY", "won"), (None, "unknown", 262))) == 51   # Sidney is beaten already
     assert cap(led_with(("ELITE FOUR SIDNEY", "won"), (None, "won", 356))) is None     # may have been Phoebe
     assert cap(led_with((None, "won"))) is None                             # no name and no team: may be anyone
+
+
+def test_a_league_boss_named_after_the_start_moves_the_segment(ex):
+    """battle_info (the intro text read in a later turn) names the open battle: its win counts as that boss."""
+    segs, bosses = ex.segments, ex.bosses
+    led = led_with()
+    led.apply({"id": "e1", "type": "battle_start", "data": {"kind": "trainer", "opponent": []}})
+    led.apply({"type": "battle_info", "data": {"battle_start": "e1", "trainer": "ELITE FOUR SIDNEY",
+                                               "trainer_basis": "text"}})
+    led.apply({"type": "battle_end", "data": {"outcome": "won"}})
+    assert led.last_battle["trainer"] == "ELITE FOUR SIDNEY" and led.battle_starts == 1
+    assert level_cap(segs, Rules(), 8, bosses, led.trainer_battles) == 51
+    # a name built from the trainer data ("<class> <name>") is matched the same way
+    assert level_cap(segs, Rules(), 8, bosses, led_with(("Elite Four Sidney", "won")).trainer_battles) == 51

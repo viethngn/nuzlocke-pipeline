@@ -1415,8 +1415,24 @@ def test_preview_trainer_items_reset_with_a_new_battle_or_a_rematch(monkeypatch)
     a = _items_actor(monkeypatch, "LEADER NORMAN used Hyper Potion!")
     a.run_ledger = lambda: led
     assert a.preview()["trainer_items"]["items"] == ["Hyper Potion"]
-    led.trainer_battles.append((0, "Norman", "won", 327))                  # closed in the log; a rematch, same foe ids
+    led.apply({"type": "battle_start", "data": {"kind": "trainer"}})       # a rematch in the log, same foe ids
     assert a.preview()["trainer_items"]["items"] == ["Hyper Potion", "Hyper Potion"]
+
+
+def test_any_new_battle_start_resets_the_items_used_but_a_late_one_does_not(monkeypatch):
+    """A battle logged with an unread kind is still a new battle; a late start is the battle already being played."""
+    from pipeline.nuzlocke.ledger import RunLedger
+    led = RunLedger()
+    a = _items_actor(monkeypatch, "LEADER NORMAN used Hyper Potion!")
+    a.run_ledger = lambda: led
+    a.preview()
+    led.apply({"type": "battle_start", "data": {"kind": "trainer", "late": True}})
+    a.preview()
+    assert a._items_used
+    led.apply({"type": "battle_end", "data": {"outcome": "won"}})
+    led.apply({"type": "battle_start", "data": {"kind": None}})
+    a.preview()
+    assert a._items_used == []
 
 
 def test_a_reloaded_ledger_does_not_reset_an_open_battle(monkeypatch):
@@ -1424,15 +1440,15 @@ def test_a_reloaded_ledger_does_not_reset_an_open_battle(monkeypatch):
     from pipeline.nuzlocke.ledger import RunLedger
     a = _items_actor(monkeypatch, "LEADER NORMAN used Hyper Potion!")
     led = RunLedger()
-    led.trainer_battles.append((0, "Roxanne", "won", 74))
+    led.apply({"type": "battle_start", "data": {"kind": "trainer"}})
     a.run_ledger = lambda: led
     a.preview()
     a.conditions.turn = 5
     led2 = RunLedger()
-    led2.trainer_battles.append((0, "Roxanne", "won", 74))
+    led2.apply({"type": "battle_start", "data": {"kind": "trainer"}})
     a.run_ledger = lambda: led2
     assert a.preview()["trainer_items"]["items"] == ["Hyper Potion"] and a.conditions.turn == 5
-    led2.trainer_battles.append((0, "Norman", "won", 327))
+    led2.apply({"type": "battle_start", "data": {"kind": "trainer"}})
     a.preview()
     assert a.conditions.turn == 1
 

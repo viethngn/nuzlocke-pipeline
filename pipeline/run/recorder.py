@@ -17,6 +17,7 @@ from pipeline.run.cast import CAST_TYPES, write_cast
 from pipeline.run.events import EventLog
 from pipeline.run.state import snapshot_from, write_state
 from pipeline.battle.actor import LOST_PATTERNS, ball_caught
+from pipeline.battle.preview import match_trainers
 from pipeline.battle.screen import read_screen
 from pipeline.battle.seats import BATTLER, target_name
 from pipeline.state.reader import read_state
@@ -44,7 +45,7 @@ def load_extracted(rom_id: str) -> dict:
     from pipeline import paths
 
     out = {}
-    for name in ("bosses", "areas", "maps"):
+    for name in ("bosses", "areas", "maps", "trainers"):
         try:
             out[name] = json.loads((paths.rom_dir(rom_id) / "extracted" / f"{name}.json").read_text())
         except (OSError, ValueError):
@@ -197,6 +198,8 @@ class Recorder:
                 seeded = True
             elif t == "battle_start":
                 open_battle, preview, self._battle_data = e["id"], None, data
+            elif t == "battle_info" and open_battle and data.get("battle_start") == open_battle and self._battle_data:
+                self._battle_data = {**self._battle_data, **{k: data[k] for k in ("trainer", "trainer_basis") if k in data}}
             elif t == "battle_end":
                 open_battle, preview = None, None
             elif t == "turn" and open_battle and data.get("preview_after"):
@@ -422,11 +425,30 @@ class Recorder:
             kind = self._live_battle_kind()
         except Exception:  # noqa: BLE001
             pass
-        m = re.search(r"([A-Z][^\n]*?) would like to battle", " ".join(_lines(out.get("text") or out.get("hint"))))
-        trainer = m.group(1).strip() if m else None
+        trainer = self._intro_name(out)
         if kind is None and trainer:
             kind = "trainer"
         return kind, trainer
+
+    @staticmethod
+    def _intro_name(out) -> str | None:
+        """The name in a call's "X would like to battle" text, else None."""
+        m = re.search(r"([A-Z][^\n]*?) would like to battle", " ".join(_lines(out.get("text") or out.get("hint"))))
+        return m.group(1).strip() if m else None
+
+    def _trainer_by_party(self, foes) -> dict:
+        """{trainer, trainer_id, trainer_basis: "party"} when the ROM's trainer data has one name for this foe party
+        (preview.match_trainers, as trainer_items matches it), else {}: two trainers sharing it are never guessed."""
+        try:
+            hits = match_trainers(foes, self.extracted.get("trainers") or [])
+        except Exception:  # noqa: BLE001 - an unread party or no trainer data: the intro text may still name it
+            return {}
+        names = {" ".join(x for x in (t.get("class_name"), t.get("name")) if x) for t in hits}
+        if len(names) != 1 or "" in names:
+            return {}
+        # rematch rows share the name: the id only when one row matched
+        return {"trainer": names.pop(), "trainer_id": hits[0].get("id") if len(hits) == 1 else None,
+                "trainer_basis": "party"}
 
     def _write_state(self, state, goal, last_id) -> None:
         if state is None:
@@ -754,6 +776,11 @@ class Recorder:
         # the battle just closed is over (its screen may still be fading): not a late start, unless a new one began
         if not own and (not closed or (before.mode in ("overworld", "dialogue") and after.mode == "battle")):
             self._ensure_battle(tool, out, before, after, ids)
+        bd = self._battle_data or {}
+        if self._open_battle and bd.get("kind") == "trainer" and not bd.get("trainer") and (name := self._intro_name(out)):
+            info = {"battle_start": self._open_battle, "trainer": name, "trainer_basis": "text"}
+            self._battle_data = {**bd, **info}
+            self._emit("battle_info", info, after, ids=ids)
         if tool == "heal_at_center" and out.get("healed"):
             hp = out.get("party_hp") or {}
             self._emit("heal", {"where": "pokemon_center", "party_before": hp.get("before"),
@@ -1041,6 +1068,7 @@ class Recorder:
             enemy = [{"species": m.species, "level": m.level} for m in (getattr(src, "enemy_party", None) or [])
                      if hasattr(m, "species")] or enemy
         bkind, trainer = self._battle_kind(out)
+        named = self._trainer_by_party(getattr(src, "enemy_party", None)) if bkind == "trainer" else {}
         data = {"kind": bkind, "opponent": enemy, "party": party}
         fmt = next((f for s in (after, before) if (f := getattr(s, "battle_format", None)) in ("double", "partner")),
                    None)
@@ -1048,8 +1076,12 @@ class Recorder:
             data["format"] = fmt
         if before is not None and not party_whole(before):
             data["party_unreadable"] = True
-        if trainer:
-            data["trainer"] = trainer
+        if named:
+            data |= named
+            if named["trainer_id"] is None:
+                data["unknown"] = ["trainer_id"]
+        elif trainer:
+            data |= {"trainer": trainer, "trainer_basis": "text"}
         if late:
             data["late"] = True
         self._battle_data = data

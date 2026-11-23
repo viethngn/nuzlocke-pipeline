@@ -789,3 +789,53 @@ def test_an_item_line_is_never_the_foes_when_the_players_name_was_not_read(tmp_p
         "status": "done", "reason": "turn", "state_summary": {}, "new_events": [_item_line("MAY")]})
     got = [e["data"] for e in events(d) if e["type"] == "battle_item"]
     assert len(got) == 1 and got[0]["side"] == "unknown"
+
+
+def _trainer_row(tid, cls, name, party):
+    return {"id": tid, "class_name": cls, "name": name, "party": [{"species": s, "level": lv} for s, lv in party]}
+
+
+BRAWLY = [(296, 16), (307, 16)]       # Makuhita Lv 16, Meditite Lv 16
+
+
+def _trainer_battle(tmp_path, rows, hint="battle started: x"):
+    from pipeline.nuzlocke.ledger import RunLedger
+    foe = [mon(9, s, level=lv) for s, lv in BRAWLY]
+    rec, d = make(tmp_path, [st(), *[st("battle", enemy=foe)] * 6])
+    rec.extracted["trainers"] = rows
+    rec._screen = lambda c, p: NS(is_trainer=True)
+    rec.around("walk_to", {}, lambda: {"status": "interrupted", "reason": "battle", "hint": hint})
+    return rec, d, lambda: RunLedger.from_events(events(d))
+
+
+def test_a_trainer_battle_is_named_from_the_one_trainer_with_that_party(tmp_path):
+    rec, d, led = _trainer_battle(tmp_path, [_trainer_row(265, "Leader", "Brawly", BRAWLY),
+                                             _trainer_row(3, "Youngster", "Joey", [(296, 16)])])
+    bs = next(e for e in events(d) if e["type"] == "battle_start")["data"]
+    assert (bs["trainer"], bs["trainer_id"], bs["trainer_basis"]) == ("Leader Brawly", 265, "party")
+    assert led().last_battle["trainer"] == "Leader Brawly"
+
+
+def test_two_trainers_with_the_party_wait_for_the_intro_text_in_a_later_turn(tmp_path):
+    rec, d, led = _trainer_battle(tmp_path, [_trainer_row(1, "Leader", "Brawly", BRAWLY),
+                                             _trainer_row(2, "Ace", "Bob", BRAWLY)])
+    bs = next(e for e in events(d) if e["type"] == "battle_start")
+    assert "trainer" not in bs["data"]
+    turn = {"status": "done", "reason": "turn", "hint": "TRAINER MAY would like to battle!"}
+    rec.around("battle_turn", {"action": {"advance": True}}, lambda: turn)
+    rec.around("battle_turn", {"action": {"advance": True}}, lambda: turn)
+    info = [e for e in events(d) if e["type"] == "battle_info"]
+    assert len(info) == 1 and info[0]["data"] == {"battle_start": bs["id"], "trainer": "TRAINER MAY",
+                                                  "trainer_basis": "text"}
+    assert led().last_battle["trainer"] == "TRAINER MAY" and rec._battle_data["trainer"] == "TRAINER MAY"
+    rec._rebuild()
+    assert rec._battle_data["trainer"] == "TRAINER MAY"
+    rec.around("battle_turn", {"action": {"move": 0}}, lambda: {"status": "done", "reason": "battle_won",
+                                                                "new_events": [{"type": "battle_end", "outcome": "won"}]})
+    assert led().trainer_battles[-1][1:3] == ("TRAINER MAY", "won")
+
+
+def test_the_intro_text_names_a_trainer_battle_no_party_settles(tmp_path):
+    _, d, _ = _trainer_battle(tmp_path, [], hint="battle started: x\nYOUNGSTER CALVIN would like to battle!")
+    bs = next(e for e in events(d) if e["type"] == "battle_start")["data"]
+    assert (bs["trainer"], bs["trainer_basis"]) == ("YOUNGSTER CALVIN", "text") and "trainer_id" not in bs

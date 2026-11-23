@@ -41,6 +41,7 @@ class RunLedger:
         self.badges = 0
         self.starter: int | None = None              # species id of the `why: starter` gift
         self.battle_open = False                     # a battle_start with no battle_end yet
+        self.battle_starts = 0                       # battle_start events of any kind: a new one is a new battle
         self.battle_kind: str | None = None          # kind of the battle in progress
         self.open_encounter: dict | None = None      # the encounter event's data plus its id
         self._trainer: str | None = None             # the trainer text of the battle in progress
@@ -68,13 +69,17 @@ class RunLedger:
     def apply(self, ev: dict) -> None:
         t, d = ev.get("type"), ev.get("data") or {}
         if t == "battle_start":
+            self.battle_starts += 1
             self.battle_open = True
             self.battle_kind = d.get("kind")
             self._trainer = d.get("trainer")
-            self.last_battle = {"kind": d.get("kind"), "trainer": d.get("trainer")}
+            self.last_battle = {"kind": d.get("kind"), "trainer": d.get("trainer"), **({"late": True} if d.get("late") else {})}
             opp = d.get("opponent") or []
             self._lead = opp[0].get("species") if opp and isinstance(opp[0], dict) else None
             self._battle_faints, self.tail = [], None
+        elif t == "battle_info" and self.battle_open and d.get("trainer"):    # the intro text read after the start
+            self._trainer = d["trainer"]
+            self.last_battle["trainer"] = d["trainer"]
         elif t == "battle_end":
             if self.battle_kind == "trainer":
                 self.trainer_battles.append((self.badges, self._trainer, d.get("outcome"), self._lead))

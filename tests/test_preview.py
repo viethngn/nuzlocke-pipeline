@@ -1871,3 +1871,12 @@ def test_compact_row_keeps_an_unnamed_self_effect_and_the_rolls():
         {"move": "Odd", "maxPct": 20, "kills_on_rolls": "3 of 16", "effects": ["100% self effect 123"]}]}])
     assert c[0]["theirs"][0]["effects"] == ["100% self effect 123"]
     assert c[0]["theirs"][0]["kills_on_rolls"] == "3 of 16"
+
+
+def test_match_trainers_by_species_and_level_per_slot():
+    from pipeline.battle.preview import match_trainers
+    foe = [NS(species=s, level=lv) for s, lv in NORMAN]
+    rows = [_trainer("Leader", "Norman", NORMAN, []), _trainer("Youngster", "Joey", [(327, 27)], []),
+            _trainer("Ace", "Bob", [(327, 27), (289, 30)], [])]
+    assert match_trainers(foe, rows) == [rows[0]]
+    assert match_trainers([], rows) == [] and match_trainers(None, rows) == []
