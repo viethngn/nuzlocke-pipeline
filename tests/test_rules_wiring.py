@@ -818,4 +818,4 @@ def test_the_battle_learns_skip_and_the_field_learns_skip_are_logged(tmp_path):
         {"type": "move_skipped", "move": "Rock Tomb", "slot": 1, "personality": 11, "item": "TM39"}]})
     sk = [e["data"] for e in events(d) if e["type"] == "move_skipped"]
     assert sk[0] == {"move": "Ember", "reason": "keep", "personality": None, "unknown": ["personality"]}
-    assert sk[1] == {"move": "Rock Tomb", "slot": 1, "personality": 11, "item": "TM39"}
+    assert sk[1] == {"move": "Rock Tomb", "slot": 0, "personality": 11, "item": "TM39", "slots_from": 0}

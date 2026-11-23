@@ -919,7 +919,20 @@ def test_an_old_log_without_slots_from_folds_as_before():
         ("Fix22", "party", 7, 7), ("Fix58", "party", 2, 0), ("Fix72", "dead", 2, 0)]
     with tempfile.TemporaryDirectory() as tmp:
         shutil.copy(src, Path(tmp) / "events.jsonl")
-        assert Counter(g["kind"] for g in check_log(tmp)) == {"missing_shot_file": 32, "map_without_first_shot": 12}
+        gaps = Counter(g["kind"] for g in check_log(tmp))      # a gap kind added later by a new check is not compared
+        assert (gaps["missing_shot_file"], gaps["map_without_first_shot"]) == (32, 12)
     # the old PC events count from 1: slot0 gives the tools' number
     for e in (e for e in evs if e["type"] in ("pc_deposit", "pc_withdraw")):
         assert slot0(e["data"], "box") == e["data"]["box"] - 1 and slot0(e["data"], "slot") == e["data"]["slot"] - 1
+
+
+def test_a_refused_pc_call_logs_its_args_from_0(tmp_path):
+    rec, d = _with_engine(tmp_path, [st()] * 3)
+    rec.engine.check = lambda tool, args, state, emit: f"rule_blocked: box {args['box']} slot {args['box_slot']}"
+    seen = []
+    out = rec.around("pc_withdraw", {"box": 3, "box_slot": 2, "reason": "need it"}, lambda: seen.append(1))
+    assert out["reason"] == "rule_blocked" and not seen and "record_error" not in out, out
+    (gs,), (ge,), (dec,) = _of(d, "goal_start"), _of(d, "goal_end"), _of(d, "decision")
+    assert gs["args"] == ge["args"] == {"box": 2, "box_slot": 1, "reason": "need it", "slots_from": 0}
+    assert dec["chosen"] == {"box": 2, "box_slot": 1, "slots_from": 0}
+    assert "box 3 slot 2" in ge["hint"]                       # the engine judged the tool's own numbers
