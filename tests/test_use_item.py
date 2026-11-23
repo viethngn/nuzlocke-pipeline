@@ -431,12 +431,20 @@ def test_tm_teach_event_and_learn_prompt_handover():
     assert [k for k, s in g2.log[n:]][-1] == "A" and g2.screen == "puse"      # nothing pressed after the prompt appeared
 
 
-def test_tm_on_four_moves_hands_over_on_page_one():
+def test_tm_on_four_moves_hands_over_on_page_one(monkeypatch):
+    import pipeline.battle.preview as pv
     g = UseGame(bag={0: [], 1: [289]})
     g.learn = True
-    r = make_exec(g).use_item("TM01", 1)
+    ex = make_exec(g)
+    ex.battle.tables.move_names[46] = "Roar"
+    seen = []
+    monkeypatch.setattr(pv, "move_learn_packet", lambda mon, mid, t: seen.append((mon.moves, mid)) or {"options": [
+        {"option": "skip"}]})
+    r = ex.use_item("TM01", 1)
     assert r["status"] == "interrupted" and r["reason"] == "learn_move"
     assert "should a move be deleted" in r["prompt"]["text"] and g.screen == "puse" and g.log[-1][0] == "A"
+    # the battle prompt's packet (task 30 fault 9): the new move and the current ones, to choose what to forget
+    assert r["packet"] == {"options": [{"option": "skip"}]} and r["move"] == "Roar" and seen[0][1] == 46, r
 
 
 def ctx_game(pocket, cur=0):
