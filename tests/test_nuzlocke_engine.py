@@ -2262,6 +2262,21 @@ def test_a_forced_switch_to_the_only_living_unusable_gift_goes_through_and_is_no
     assert eng.check("battle_turn", {"action": {"switch": 1}}, third).startswith("rule_blocked: Gale")  # another one lives
 
 
+@pytest.mark.parametrize("restart", [False, True])
+def test_a_forced_switch_never_played_leaves_no_note_on_a_later_turn(env, restart):
+    eng, s = make_engine(env), Sink()
+    _unusable_pair(eng, s)
+    fainted = st("battle", party=[mon(100, 1, 5, hp=0), mon(2, 10, nick="Gale")], enemy=[mon(500, 10)])
+    assert eng.check("battle_turn", {"action": {"switch": 1}}, fainted) is None
+    # the call is refused for another reason, or the tool raises: its after never runs
+    if restart:
+        eng.reload()
+    else:
+        assert eng.check("battle_turn", {"action": {"move": 0}}, fainted) is None
+    eng.after("battle_turn", {"action": {"move": 0}}, {"status": "done"}, fainted, fainted, [], s)
+    assert not [c for c in s.of("rule_note") if c[1]["note"] == "unusable_fielded_forced"]
+
+
 def test_an_unusable_lead_is_refused_where_a_dead_lead_is(env):
     eng, s = make_engine(env), Sink()
     _unusable_pair(eng, s)
@@ -2432,6 +2447,22 @@ def test_an_unread_catch_seen_in_the_party_is_that_catch_not_a_gift(env):
     note = [c[1] for c in s.of("rule_note") if c[1]["note"] == "catch_seen_in_party"]
     assert len(note) == 1 and note[0]["personality"] == 777 and note[0]["unknown"] == ["identity"]
     assert eng.ledger.party_mons[777]["via"] == "catch"
+
+
+def test_an_unread_catch_seen_in_the_party_with_its_species_name_is_still_owed_a_nickname(env):
+    eng, s = make_engine(env), Sink()
+    log = _logged(eng)
+    party = FULL[:5]
+    _own(eng, party)
+    wild(eng, s, species=10, pers=None, party=party)
+    end(eng, s, "caught", party=party)
+    default = eng.species[10]["name"].upper()
+    eng.after("walk_to", {}, {}, st(party=party), st(party=party + [mon(777, 10, 3, nick=default)]), [], s)
+    note = [c[1] for c in s.of("rule_note") if c[1]["note"] == "catch_seen_in_party"]
+    assert len(note) == 1 and note[0]["name"] is None
+    assert [c[1]["personality"] for c in s.of("rule_note") if c[1]["note"] == "nickname_missing"] == [777]
+    assert 777 in eng.ledger.unnamed and default not in eng.ledger.nicknames
+    _same_as_refold(eng, env, log)
 
 
 def test_the_unread_catch_window_closes_the_same_live_and_on_a_refold_across_a_refused_call(env):

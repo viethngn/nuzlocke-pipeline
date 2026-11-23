@@ -165,6 +165,7 @@ class RulesEngine:
         self._whiteout_open = False
         self._battle_method, self._battle_surf_unconfirmed = None, False
         self._foe_from_events = False
+        self._forced_unusable = None
 
     def judge_tail(self, state, emit) -> None:
         """After a re-fold: the log's last battle_end whose judgement is missing (the process died, or `after` raised,
@@ -257,6 +258,8 @@ class RulesEngine:
         # grind_battles: grind asks before its battles (candies go anywhere); grind_party: before anything and each battle
         if tool not in PLAY_TOOLS + ("grind_battles", "grind_party"):
             return None
+        if tool == "battle_turn":        # a switch that passed an earlier check but was never played is not this call's
+            self._forced_unusable = None
         if led.run_over:
             return f"run_over: {RUN_OVER}"
         if tool in ("give_item", "use_item", "use_repel", "buy") and str(args.get("item", "")).lower() in self.rules.banned_items:
@@ -1373,12 +1376,14 @@ class RulesEngine:
             egg = bool(getattr(m, "is_egg", False))
             if not egg and self._is_unread_catch(led.catch_unread, m.species, m.level):
                 put("rule_note", {"note": "catch_seen_in_party", "catch": led.catch_unread.get("id"),
-                                  "personality": m.personality, "species": m.species, "name": m.nickname,
+                                  "personality": m.personality, "species": m.species,
+                                  "name": self._party_nickname(after, m.personality, m.species),   # None: species name
                                   "unknown": ["identity"],
                                   "why": "the latest catch's personality was unread and this Pokémon of its species and "
                                          "level joined the party right after it: taken to be that catch, not a gift"},
                     state=after)
                 owned.add(led.key(m))
+                self._nickname_note(after, m, put)
                 continue
             gift({"species": m.species, "family": self.families.get(m.species, m.species),
                   "personality": m.personality, "nickname": m.nickname, "level": m.level, **({"egg": True} if egg else {}),

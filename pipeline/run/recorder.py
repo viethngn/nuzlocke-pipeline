@@ -200,6 +200,10 @@ class Recorder:
         for e in self.log.tail(10**9):
             t, data = e.get("type"), e.get("data") or {}
             self._track(t, data, e["id"])
+            # live, a call that ends out of battle empties them; the log shows that as a map change or the end of a
+            # call that never ends at a closed battle's leftover screen (a battle tool, grind, advance_dialog)
+            if t == "map_enter" or (t == "goal_end" and data.get("tool") not in (*BATTLE_TOOLS, "grind", "advance_dialog")):
+                self._ended_foes = set()
             if t == "map_enter" and data.get("to"):
                 visited.add(tuple(data["to"]))
             elif t == "goal_start" and not seeded and e.get("map"):
@@ -856,7 +860,7 @@ class Recorder:
                 end = next((j for j in ends if j >= i), None)
                 if end is not None:
                     self._start_from_events(tool, evs[i:end + 1], None if any(j < i for j in ends) else before,
-                                            after, ids)
+                                            after, ids, last=end == ends[-1])
                 elif getattr(after, "mode", None) == "battle":
                     self._ensure_battle(tool, out, before, after, ids)   # the battle the call ends in: the state's
             if t == "hits" and tool not in BATTLE_TOOLS:
@@ -1151,10 +1155,11 @@ class Recorder:
                     "species": f["species_id"], "level": f.get("level"), "personality": f.get("personality")})
         return foes
 
-    def _start_from_events(self, tool, seg, before, after, ids) -> None:
+    def _start_from_events(self, tool, seg, before, after, ids, last=False) -> None:
         """battle_start of a battle that began and ended inside this call (grind plays several): its foe from its own
         ko and faint events, never from the state after the call (a later battle's); unknown when they name none.
-        `before`: the state the call began in when this is its first battle (its party), else None."""
+        `before`: the state the call began in when this is its first battle (its party), else None. `last`: the call's
+        last battle, whose kind gBattleTypeFlags still holds when the call ends out of battle."""
         foes = self._foes_of(seg)
         party = [{"personality": getattr(m, "personality", None), "species": m.species, "level": m.level, "hp": m.hp,
                   "max_hp": m.max_hp} for m in (before.party if before is not None else []) if hasattr(m, "species")]
@@ -1163,6 +1168,11 @@ class Recorder:
         wild = tool == "grind" or any(e.get("type") == "battle_end" and e.get("outcome") in ("caught", "ran", "foe_fled")
                                       for e in seg)
         kind = "wild" if wild else None
+        if kind is None and last and getattr(after, "mode", None) in ("overworld", "dialogue"):
+            try:
+                kind = self._live_battle_kind()
+            except Exception:  # noqa: BLE001 - unreadable: unknown
+                kind = None
         data = {"kind": kind, "opponent": list(foes.values()), "party": party, "foe_from": "events"}
         if unknown := (["opponent"] if not foes else []) + (["party"] if not party else []) + ([] if kind else ["kind"]):
             data["unknown"] = unknown

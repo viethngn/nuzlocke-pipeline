@@ -990,3 +990,36 @@ def test_a_restart_after_a_battle_judged_before_its_late_start_writes_no_second_
     eng.reload()
     rec.around("walk_to", {}, lambda: {"status": "done", "reason": "reached"})
     assert [e["type"] for e in events(d)].count("catch") == 1
+
+
+def test_the_foes_of_a_closed_battle_rebuilt_after_a_restart_equal_the_live_ones(tmp_path):
+    rec, d, eng, cur = _drive(tmp_path)
+    _enter_battle(rec, cur)
+    _ko(rec)
+
+    def win():
+        cur["s"] = st(map_=(0, 16))
+        return {"status": "done", "reason": "battle_won",
+                "new_events": [{"type": "battle_end", "outcome": "won", "reason": "battle_won"}]}
+    rec.around("battle_turn", {"action": {"move": 0}}, win)
+    rec.around("walk_to", {}, lambda: {"status": "done", "reason": "reached"})
+    live = set(rec._ended_foes)
+    rec._rebuild()
+    assert rec._ended_foes == live == set()
+
+
+@pytest.mark.parametrize("ends_in", ["overworld", "battle"])
+def test_a_trainer_battle_fought_inside_one_press_buttons_call_keeps_its_kind(tmp_path, ends_in):
+    rec, d, eng, cur = _drive(tmp_path)
+    rec._screen = lambda c, p: NS(is_trainer=True, text="")
+
+    def press():
+        cur["s"] = st(map_=(0, 16)) if ends_in == "overworld" else wild_state_of(90)    # a later battle is on
+        return {"status": "done", "new_events": [_ko_ev(77, 261), WON]}
+    rec.around("press_buttons", {"seq": "A"}, press)
+    first = next(e for e in events(d) if e["type"] == "battle_start")["data"]
+    # out of battle, gBattleTypeFlags still holds this battle's kind; in a later battle it is that one's: unknown
+    assert first["kind"] == ("trainer" if ends_in == "overworld" else None)
+    if ends_in == "overworld":
+        assert eng.ledger.trainer_battles and "unknown" not in first
+    _refold_equals_live(eng)
