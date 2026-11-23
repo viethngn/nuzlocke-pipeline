@@ -30,7 +30,9 @@ def step_world_graph(ctx) -> None:
                      f"move's badge in story.HM_BADGE" for s in scripts]
         + ["gates: surf = land/water adjacency by tile behaviour; waterfall = waterfall-behaviour tiles; "
            "ledge = jump tiles (one-way); flag_clear:<n> = non-obstacle object with flagId n on a tile "
-           "that splits a region; item-ball objects are not blockers"]})
+           "that splits a region; item_ball:<n> = an item ball with flagId n (picked up, it is gone); an object "
+           "with no flagId whose movement type never moves (navigator.STILL_TYPES) is solid unless a script of "
+           "its map moves it (applymovement / setobjectxy / setobjectxyperm, notes 'objects moved by scripts')"]})
     ctx.report.check("world graph obstacle scripts found", len(scripts) >= 3,
                      ", ".join(sorted({s["gate"] for s in scripts})) or "none")
     names = {f"{m.group}.{m.num}": m.mapsec_name for m in ctx.data["maps"]}

@@ -35,8 +35,10 @@ def warp(x, y, group, num, warp_id=0):
     return Warp(x=x, y=y, elevation=0, warp_id=warp_id, dest_group=group, dest_num=num)
 
 
-def obj(x, y, script=0, flag=0):
-    return ObjectEvent(local_id=1, graphics_id=0, x=x, y=y, elevation=0, script=script, flag_id=flag)
+def obj(x, y, script=0, flag=0, movement=2, local_id=1):
+    """movement 2 (MOVEMENT_TYPE_WANDER_AROUND) by default: an object that may move."""
+    return ObjectEvent(local_id=local_id, graphics_id=0, x=x, y=y, elevation=0, script=script, flag_id=flag,
+                       movement_type=movement)
 
 
 def edges_of(g, **kw):
@@ -114,12 +116,54 @@ def test_flag_clear_gate_from_blocking_object():
                                                             ("0.0:1", "0.0:0", "flag_clear:77")}
 
 
-def test_object_that_does_not_split_is_no_gate_and_item_balls_are_ignored():
+def test_object_that_does_not_split_is_no_gate_and_an_item_ball_is_its_own_gate():
     open_room = make_map("0.0", ["...", "...", "..."], objects=[obj(1, 1, flag=5)])
     assert not build_graph_from_sources([open_room]).edges
-    corridor = make_map("0.0", ["#.#", "#.#", "#.#"], objects=[obj(1, 1, script=0x08111111, flag=5)])
-    g = build_graph_from_sources([corridor], ignore_scripts={0x08111111})
-    assert len(g.nodes) == 1 and not g.edges
+    corridor = make_map("0.0", ["#.#", "#.#", "#.#"], objects=[obj(1, 1, script=0x08111111, flag=1039)])
+    g = build_graph_from_sources([corridor], ball_scripts={0x08111111})
+    assert len(g.nodes) == 2 and {e["gate"] for e in g.edges} == {"item_ball:1039"}
+    assert g.notes["item balls (gate item_ball:<flag>)"] == 1
+
+
+def test_an_object_that_never_moves_is_solid_unless_a_script_of_its_map_moves_it():
+    """No hide flag and MOVEMENT_TYPE_FACE_DOWN (8): a wall; a wanderer (2) is floor; moved by a script: floor."""
+    def corridor(movement):
+        return make_map("0.0", ["#.#", "#.#", "#.#"], objects=[obj(1, 1, movement=movement, local_id=3)])
+    g = build_graph_from_sources([corridor(8)])
+    assert len(g.nodes) == 2 and not g.edges and g.notes["objects that never move (solid)"] == 1
+    assert len(build_graph_from_sources([corridor(2)]).nodes) == 1
+    assert len(build_graph_from_sources([corridor(0x99)]).nodes) == 1          # unknown type: may move
+    assert len(build_graph_from_sources([corridor(8)], moved={"0.0": [3]}).nodes) == 1
+    assert len(build_graph_from_sources([corridor(8)], moved={"0.1": [3]}).nodes) == 2     # another map's script
+    # on a warp tile it is decoration, as any object there
+    door = make_map("0.0", ["#d#", "#.#"], warps=[warp(1, 0, 0, 0, 0)], objects=[obj(1, 0, movement=8)])
+    assert not build_graph_from_sources([door]).dropped
+
+
+def test_moved_objects_reads_the_maps_scripts():
+    """A coord script's applymovement names local id 2 (still, blocking): it is moved; VAR_LAST_TALKED in object 5's
+    own script names object 5; applymovement_map names its own map."""
+    from types import SimpleNamespace as NS
+
+    from pipeline.world.graph import moved_objects
+
+    base = 0x08000000
+    buf = bytearray(0x600)
+    buf[0x100:0x114] = bytes([1, 0, 1, 0]) + (base + 0x200).to_bytes(4, "little") + bytes(4) \
+        + (base + 0x240).to_bytes(4, "little") + bytes(4)                     # 1 object, 1 coord event
+    buf[0x200] = 5                                                             # object: local id 5
+    buf[0x210:0x214] = (base + 0x320).to_bytes(4, "little")
+    buf[0x24C:0x250] = (base + 0x300).to_bytes(4, "little")                    # coord event's script
+    buf[0x300:0x308] = bytes([0x4F, 2, 0]) + (base + 0x400).to_bytes(4, "little") + bytes([0x02])
+    buf[0x320:0x328] = bytes([0x4F, 0x0F, 0x80]) + (base + 0x400).to_bytes(4, "little") + bytes([0x02])
+    buf[0x340:0x34A] = bytes([0x50, 7, 0]) + (base + 0x400).to_bytes(4, "little") + bytes([0, 3, 0x02])
+    buf[0x400] = 0xFE
+    rom = RomImage.from_bytes(bytes(buf))
+    maps = [NS(group=0, num=1, events_ptr=base + 0x100, scripts_ptr=None)]
+    assert moved_objects(rom, NS(rom_tables={}), maps) == {"0.1": [2, 5]}
+    buf[0x327:0x32C] = bytes([0x05]) + (base + 0x340).to_bytes(4, "little")   # object 5's script goes on to the _map one
+    rom = RomImage.from_bytes(bytes(buf))
+    assert moved_objects(rom, NS(rom_tables={}), maps) == {"0.1": [2, 5], "0.3": [7]}
 
 
 def test_obstacle_object_is_a_field_move_gate_and_door_objects_are_not_blockers():

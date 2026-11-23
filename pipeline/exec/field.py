@@ -173,7 +173,7 @@ class FieldMixin(StatusMixin):
 
     def _foot_regions(self, s):
         """(region label per tile, labels reachable on foot from the player) from the world graph, or None when this
-        map has no graph regions. On foot: free steps, ledges, currents, and flag_clear gates whose flag is set or
+        map has no graph regions. On foot: free steps, ledges, currents, and flag_clear / item_ball gates whose flag is set or
         unread; no field move (walk_to can not use one)."""
         if not hasattr(self, "_regions"):
             return None
@@ -188,7 +188,7 @@ class FieldMixin(StatusMixin):
             g = e["gate"] or ""
             if e["kind"] != "gate" or g in ("", "ledge", "current"):
                 return e["kind"] == "gate"
-            return g.startswith("flag_clear:") and (not s.flags or s.flag(int(g.split(":")[1])))
+            return g.startswith(("flag_clear:", "item_ball:")) and (not s.flags or s.flag(int(g.split(":")[1])))
 
         ids = {node_id(i): i for i in set(label.values())}
         seen, todo = {start}, [start]

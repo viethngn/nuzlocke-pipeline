@@ -70,6 +70,9 @@ class GateView:
         if g.startswith("flag_clear:"):
             n = int(g.split(":")[1])
             return (True, None) if self.flag(n) else (False, f"story flag {n} not set yet (an NPC or object still blocks the way)")
+        if g.startswith("item_ball:"):
+            return (True, None) if self.flag(int(g.split(":")[1])) else (
+                False, f"an item ball at {tuple(edge['at'])} of map {edge['map']} is in the way: pick it up with interact")
         if g in ("ledge", "current"):
             return True, None
         move = GATE_MOVE.get(g)
@@ -329,7 +332,8 @@ class TravelMixin:
             self._region_cache = {}
         if key not in self._region_cache:
             nav = self._nav()
-            self._region_cache[key] = map_regions(self._source_for(key), nav.obstacles, nav.ignore)
+            self._region_cache[key] = map_regions(self._source_for(key), nav.obstacles, nav.ignore,
+                                                  nav.graph.notes.get("objects moved by scripts"))
         return self._region_cache[key]
 
     def _gate_view(self, state) -> GateView:

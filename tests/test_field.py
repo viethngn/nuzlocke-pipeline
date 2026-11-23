@@ -1,6 +1,8 @@
 import copy
 from types import SimpleNamespace as NS
 
+import pytest
+
 from pipeline.exec.executor import Executor
 from pipeline.exec.field import FieldMixin
 from pipeline.state.reader import GameState, Obj
@@ -204,9 +206,10 @@ def test_land_grass_behind_a_gate_fails_before_walking():
     assert "(3, 3)" in r["hint"] and "cut at (2, 3)" in r["hint"]
 
 
-def test_land_grass_behind_a_cleared_flag_is_reachable():
-    flag = {"from": "0.0:0", "to": "0.0:1", "kind": "gate", "gate": "flag_clear:9", "at": [2, 3], "map": "0.0"}
-    sim = _graph_sim([flag], flags=bytes([0, 2]))      # flag 9 set: the blocker is gone
+@pytest.mark.parametrize("gate", ["flag_clear:9", "item_ball:9"])
+def test_land_grass_behind_a_cleared_flag_is_reachable(gate):
+    flag = {"from": "0.0:0", "to": "0.0:1", "kind": "gate", "gate": gate, "at": [2, 3], "map": "0.0"}
+    sim = _graph_sim([flag], flags=bytes([0, 2]))      # flag 9 set: the blocker (or the picked-up ball) is gone
     sim.battle_after = 1
     assert sim.find_encounter("land")["reason"] == "battle"
     sim = _graph_sim([flag], flags=bytes([0, 0]))

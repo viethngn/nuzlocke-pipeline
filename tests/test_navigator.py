@@ -1,7 +1,7 @@
 from pipeline.exec.navigator import plan_path
 from pipeline.state.reader import Obj
 from pipeline.world import behaviors as B
-from pipeline.world.mapdata import MapData, Warp
+from pipeline.world.mapdata import MapData, ObjectEvent, Warp
 from pipeline.world.world import World
 
 W, H = 8, 6
@@ -73,6 +73,37 @@ def test_npc_soft_obstacle_prefers_detour():
     # no way around: still goes through
     cells = {(x, y): (1, 0) for x in range(1, 4) for y in range(H) if y != 1}
     assert plan_path(make_world(cells), (0, 1), 0, (4, 1), [obj(2, 1)]) == ["right"] * 4
+
+
+def _long_way_round():
+    """Row 0 x 0..2 is the short way (object on (1,0)); the way round goes down column 0, along row 5, up column 7
+    and back along row 3 and up column 2: 22 steps against 2."""
+    open_ = {(0, 0), (1, 0), (2, 0)} | {(0, y) for y in range(6)} | {(x, 5) for x in range(8)} \
+        | {(7, y) for y in range(3, 6)} | {(x, 3) for x in range(2, 8)} | {(2, y) for y in range(4)}
+    return make_world({(x, y): (1, 0) for x in range(W) for y in range(H) if (x, y) not in open_})
+
+
+def _with_template(w, movement_type):
+    w.map.objects = [ObjectEvent(local_id=1, graphics_id=0, x=1, y=0, elevation=0, script=0, flag_id=0,
+                                 movement_type=movement_type)]
+    return w
+
+
+def test_an_object_that_never_moves_is_a_wall_a_wanderer_a_cost():
+    face_down, wander = 8, 2      # MOVEMENT_TYPE_FACE_DOWN, MOVEMENT_TYPE_WANDER_AROUND
+    p = plan_path(_with_template(_long_way_round(), face_down), (0, 0), 0, (2, 0), [obj(1, 0)])
+    assert p is not None and len(p) == 22
+    assert plan_path(_with_template(_long_way_round(), wander), (0, 0), 0, (2, 0), [obj(1, 0)]) == ["right"] * 2
+    # no template for the live object: a cost as today; an unknown movement type too
+    assert plan_path(_long_way_round(), (0, 0), 0, (2, 0), [obj(1, 0)]) == ["right"] * 2
+    assert plan_path(_with_template(_long_way_round(), 0x99), (0, 0), 0, (2, 0), [obj(1, 0)]) == ["right"] * 2
+
+
+def test_a_still_object_with_no_way_round_closes_the_way_at_its_live_position():
+    cells = {(x, y): (1, 0) for x in range(1, 4) for y in range(H) if y != 1}
+    w = _with_template(make_world(cells), 7)       # template at (1, 0); it stands at (2, 1) now
+    assert plan_path(w, (0, 1), 0, (4, 1), [obj(2, 1)]) is None
+    assert plan_path(w, (0, 1), 0, (4, 1), [obj(2, 1, True)]) == ["right"] * 4      # the follower is never one
 
 
 def test_follower_ignored():

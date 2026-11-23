@@ -304,6 +304,13 @@ def test_flag_gate_follows_the_flag():
     assert n.plan("0.0:0", {"0.0:2"}, GateView(flag=lambda k: k == 77))["cost"] > 0
 
 
+def test_an_item_ball_gate_opens_once_its_flag_is_set():
+    e = edge("0.0:0", "0.0:2", "gate", "item_ball:1039", at=(4, 2))
+    ok, why = GateView(flag=lambda k: False).check(e)
+    assert not ok and why == "an item ball at (4, 2) of map 0.0 is in the way: pick it up with interact"
+    assert GateView(flag=lambda k: k == 1039).check(e) == (True, None)
+
+
 @pytest.mark.parametrize("target,maps,tile", [
     ("oldale-town", {"0.0"}, None), ("Oldale Town", {"0.0"}, None), ([0, 1], {"0.1"}, None), ("Cave", {"0.4"}, None),
     ("route 9", {"0.3"}, None), ([0, 3], {"0.3"}, None), ([0, 3, 1, 1], {"0.3"}, (1, 1)), ("0.4", {"0.4"}, None)])
@@ -576,7 +583,8 @@ def test_routes_on_the_current_map_use_live_objects_not_templates():
 
 
 def test_a_trainer_in_a_one_tile_corridor_on_a_map_ahead_is_not_a_free_route():
-    """A trainer facing a corridor's wall sees no tile of the path, but the only way runs through its tile."""
+    """The only way runs through a wandering trainer's tile: counted on the path. (A trainer that never moves, a FACE_*
+    type, is a wall there instead: navigator.STILL_TYPES.)"""
     from pipeline.state.reader import MAP_OFFSET
     sim, worlds = _ahead_sim()
     sim._watchers = lambda s, w, objects=None: Executor._watchers(sim, s, w, objects)
@@ -586,7 +594,7 @@ def test_a_trainer_in_a_one_tile_corridor_on_a_map_ahead_is_not_a_free_route():
     for gx in range(w.grid_width):                              # walls on rows 1 and 3: row 2 is a corridor
         for y in (1, 3):
             w.grid[(y + MAP_OFFSET) * w.grid_width + gx] = 1 << 10
-    w.map.objects = [npc(3, 2, movement_type=7, trainer_type=1, trainer_range=3)]     # faces up, into the wall
+    w.map.objects = [npc(3, 2, movement_type=2, trainer_type=1, trainer_range=3)]     # MOVEMENT_TYPE_WANDER_AROUND
     r = sim._routes(["1.3"], sim.s)
     assert [t["trainer"] for t in r[0]["trainers_on_path"]] == ["Youngster Calvin"]
 

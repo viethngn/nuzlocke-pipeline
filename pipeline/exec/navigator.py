@@ -32,6 +32,18 @@ _FACINGS = {7: ("up",), 8: ("down",), 9: ("left",), 10: ("right",),
             0x11: ("down", "left"), 0x12: ("down", "right"), 0x13: ("down", "up", "left"),
             0x14: ("down", "up", "right"), 0x15: ("up", "left", "right"), 0x16: ("down", "left", "right"),
             **{0x40 + 4 * k + i: (d,) for k in range(3) for i, d in enumerate(("down", "up", "left", "right"))}}
+# Movement types that never leave their tile (expansion 1.9.3 include/constants/event_object_movement.h:
+# MOVEMENT_TYPE_NONE 0, MOVEMENT_TYPE_LOOK_AROUND 1, and the _FACINGS types). Any other type wanders or is
+# unknown: it may move, so it stays a cost (NPC_COST), never a wall.
+STILL_TYPES = frozenset({0, 1, *_FACINGS})
+
+
+def still_objects(world: World, objects: list[Obj]) -> dict[tuple[int, int], int]:
+    """{live tile: local id} of the live objects (not the follower) whose template never moves: walls where they
+    stand now (a trainer that walked up stays where it stopped until the map reloads). No template: not here."""
+    types = {t.local_id: t.movement_type for t in world.map.objects}
+    return {(o.x, o.y): o.local_id for o in objects
+            if not o.is_follower and types.get(o.local_id) in STILL_TYPES}
 
 
 def sight_tiles(world: World, x: int, y: int, trainer_type: int, movement_type: int, rng: int,
@@ -130,9 +142,11 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
     `sight`: tiles an unbeaten trainer sees; the path avoids them, or crosses as few as it can (SIGHT_COST).
     `walls`: tiles that start a double battle (double_walls); avoided before any sight tile (WALL_COST).
     A warp event that is not the goal costs WALL_COST too, and an arrow warp is never left its way.
-    An off-map tile (a connected map's strip) is entered only as the goal."""
+    An off-map tile (a connected map's strip) is entered only as the goal.
+    A live object whose template never moves (still_objects) is a wall; any other live object costs NPC_COST."""
     if start == goal:
         return []
+    still = still_objects(world, objects)
     npcs = {(o.x, o.y) for o in objects if not o.is_follower}
     warp_tiles = {(w.x, w.y) for w in world.map.warps}
 
@@ -190,7 +204,7 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
             if B.jump_dir(tmb) is not None and not surfing:
                 land = ledge_landing(world, nx, ny, dx, dy, bname, el,
                                      collision_ok=lambda lx, ly: (lx, ly) == goal and goal_special(lx, ly))
-                if land is None:
+                if land is None or land[:2] in still:
                     continue
                 lx, ly, nel = land
                 cost = LEDGE_COST + turn + (NPC_COST if (lx, ly) in npcs else 0.0) + (SIGHT_COST if (lx, ly) in sight else 0.0) \
@@ -199,7 +213,7 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
                     cost += GRASS_COST
                 nxt = (lx, ly, nel, False, d)
             else:
-                if B.directionally_blocked(cur_mb, tmb, bname):
+                if B.directionally_blocked(cur_mb, tmb, bname) or (nx, ny) in still:
                     continue
                 ent = enterable(nx, ny, el, surfing, (nx, ny) == goal)
                 if ent is None:
