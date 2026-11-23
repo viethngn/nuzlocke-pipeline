@@ -59,6 +59,14 @@ def _fainted(before: GameState, after: GameState) -> bool:
     return False
 
 
+def _coord_elevation(s: GameState, prev: GameState) -> int:
+    """The elevation a step trigger under `s` compares (PlayerGetElevation): read when known, else the tile's own
+    unless it is 0 or 15, then the one the player came with (`prev`)."""
+    if getattr(s, "last_elevation", None) is not None:
+        return s.last_elevation
+    return s.elevation if s.elevation not in (0, 15) else prev.elevation
+
+
 def _path_positions(world: World, start: tuple[int, int], path: list[str]) -> list[tuple[int, int]]:
     """Tile occupied after each step (index 0 = start); a ledge hop covers two tiles."""
     pos = [start]
@@ -843,7 +851,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             hint, repeated = self._stop_hint(s, reason, goal, prev, positions)
             # on the tile it stopped on, else the one the press aimed at
             aimed = [positions[k + 1] for k, p in enumerate(positions[:-1]) if p == (prev.x, prev.y)][:1]
-            t = self._trigger_on(recs, [(s.x, s.y), *aimed], s.elevation) if recs else None
+            t = self._trigger_on(recs, [(s.x, s.y), *aimed], _coord_elevation(s, prev)) if recs else None
             out = res("interrupted", reason, s, hint + "; " + t["what"] if t else hint)
             if t:
                 out["trigger"] = t
@@ -1248,7 +1256,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                                f"the step from {here} entered map {s.map_group}.{s.map_num} at ({s.x},{s.y})")
                 reason = self._stop_reason(s, prev)
                 hint, repeated = self._stop_hint(s, reason, goal, prev, chain)
-                t = self._trigger_on(recs, [(s.x, s.y), *chain], s.elevation) if recs else None
+                t = self._trigger_on(recs, [(s.x, s.y), *chain], _coord_elevation(s, prev)) if recs else None
                 return res("interrupted", reason, s, hint + "; " + t["what"] if t else hint,
                            **({"repeated_stop": True} if repeated else {}), **({"trigger": t} if t else {}))
             if pushy and (s.x, s.y) not in chain:
