@@ -391,3 +391,10 @@ def test_trigger_view_says_the_condition_in_plain_words():
         assert "whose effect is unknown" in trigger_view(trig((1, 1), kind=kind), str)["what"]
     weather = trig((17, 38), kind="ambient", var=8, script="0x00000000")
     assert trigger_view(weather, str)["what"] == "a step trigger at (17,38) changes the weather"
+
+
+def test_a_trigger_that_warps_names_the_map_it_warps_to():
+    """Review of 109c74a: a scene that warps read as "code the reader can not follow"."""
+    rec = trig((1, 1), kind="unknown_effect", branches=[{"when": [], "classes": ["unknown_effect"], "warps": [[1, 2, 3, 4, 5]],
+                                                          "specials": [], "natives": [], "moves_objects": []}])
+    assert trigger_view(rec, str)["what"].startswith("a step trigger at (1,1) warps you to map 1.2;")

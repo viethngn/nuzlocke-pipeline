@@ -405,11 +405,15 @@ def _door_rom():
           + goto_if(1, 0x3E00) + b"\x6b\x02")
     b.put(0x3200, setvar(0x8009, 5) + ask + goto_if(1, 0x3E80) + b"\x02")
     b.put(0x3300, warpdoor(3, 4) + b"\x02")
+    b.put(0x3400, ask + goto_if(1, 0x3480) + b"\x02")                    # a room picked after the question
+    b.put(0x3480, cmp(0x4090, 2) + goto_if(1, 0x34C0) + b"\x02")
+    b.put(0x34C0, warpdoor(2, 2) + b"\x02")
     b.put(0x3E00, b"\x68" + warpdoor(0x8008, 0x8009) + b"\x6b\x02")      # the doors' shared tail
     b.put(0x3E80, warpdoor(0x8010, 0x8009) + b"\x02")
     b.put(0x3F00, b"\x6b\x02")                                            # "the door is locked"
     b.events(bgs=[bg(0, 1, 105, struct.pack("<I", a(0x3000))), bg(0, 7, 105, struct.pack("<I", a(0x3100))),
-                  bg(0, 4, 4, struct.pack("<I", a(0x3200))), bg(0, 9, 9, struct.pack("<I", a(0x3300)))])
+                  bg(0, 4, 4, struct.pack("<I", a(0x3200))), bg(0, 9, 9, struct.pack("<I", a(0x3300))),
+                  bg(0, 5, 5, struct.pack("<I", a(0x3400)))])
     return ctx_for(b, [mi(group=8, num=1, events=0x1000)])
 
 
@@ -425,6 +429,8 @@ def test_a_door_that_asks_yes_no_is_a_prompt_door_gated_by_what_it_checks_before
     assert (trainer["xy"], trainer["needs"]) == ([1, 98], [{"trainer": 0x47, "beaten": True}])
     assert unset["prompt_door"] and unset["xy"] is None and unset["needs"] == []
     assert "prompt_door" not in sign and sign["xy"] == [3, 4]
+    # a check made after the question picks the room: marked, never read as the door's lock
+    assert sw[(5, 5)]["needs"] == [{"var": 0x4090, "op": "==", "value": 2, "picks": True}]
 
 
 def test_a_prompt_door_edge_replaces_the_warp_on_its_tile_and_keeps_each_door():
@@ -480,7 +486,7 @@ def test_the_survey_prompt_doors_and_rock_on_seaglass(rom_graph):
     # the gym's 12 doors, and one sign of 29.0 whose yes/no leads to one of 8 rooms picked by a game variable
     assert len(doors) == 20 and sum(e["map"] == "8.1" for e in doors) == 12
     assert all(len(e["needs"]) == 2 and e["needs"][0] == {"var": 0x40A7, "op": "==", "value": 1}
-               for e in doors if e["map"] == "29.0")
+               and e["needs"][1].get("picks") for e in doors if e["map"] == "29.0")
     by = {tuple(e["at"]): e for e in doors}
     assert by[(1, 105)]["needs"] == [{"var": 0x4085, "op": ">=", "value": 6}]
     assert by[(1, 79)]["needs"] == [{"trainer": 0x47, "beaten": True}]
@@ -491,3 +497,17 @@ def test_the_survey_prompt_doors_and_rock_on_seaglass(rom_graph):
     assert len({n for p in sides for n in p}) == 3
     rocks = [e for e in g.edges if e["map"] == "0.26" and e.get("obstacle") in ([18, 101], [19, 100])]
     assert sorted((e["obstacle"], e["at"]) for e in rocks) == [([18, 101], [18, 100]), ([18, 101], [18, 102])]
+
+
+def test_a_corridor_of_a_rock_then_a_flagged_npc_carries_both_gates():
+    """Review of 431d36a: the edge read "rock smash" and open once the move was known, though the NPC still blocks."""
+    from pipeline.exec.travel import GateView
+    rock = 0x08222222
+    m = make_map("0.0", ["#.#", "#.#", "#.#", "#.#"], objects=[obj(1, 1, script=rock, flag=18, local_id=1),
+                                                             obj(1, 2, script=0x08333333, flag=843, local_id=2)])
+    g = build_graph_from_sources([m], obstacles={rock: "rock_smash"})
+    es = [e for e in g.edges if e["kind"] == "gate"]
+    assert es and all(e["gate"] == "rock_smash" and e["also"] == ["flag_clear:843"] for e in es)
+    gv = GateView(badges=set(range(1, 9)), hm={"Rock Smash": True}, flag=lambda n: False)
+    assert all(not gv.check(e)[0] and "843" in gv.check(e)[1] for e in es)
+    assert all(GateView(badges=set(range(1, 9)), hm={"Rock Smash": True}, flag=lambda n: n == 843).check(e)[0] for e in es)

@@ -39,7 +39,8 @@ from pipeline.world.world import World
 WARP_ID_NONE = 0xFF
 DYNAMIC_MAP = 0x7F                      # MAP_DYNAMIC: group and number 127 (destination set by script)
 GATE_BY_MOVE = {"Cut": "cut", "Rock Smash": "rock_smash", "Strength": "strength"}
-# When one cluster of gate cells mixes gates, the edge carries the most demanding one.
+# When one cluster of gate cells mixes gates, the edge carries the most demanding one (`gate`), and the others in `also`
+# when its obstacle cell does not open straight onto the far side.
 GATE_PRIORITY = ("strength", "rock_smash", "cut", "waterfall", "flag_clear", "item_ball", "item")
 _BLOCKED_TILE = 1 << 10                      # collision bit: the border around the map is solid
 _OPP = {"north": "south", "south": "north", "east": "west", "west": "east"}
@@ -550,6 +551,7 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
             if len(kinds) > 1:
                 notes["gate clusters mixing gates"] += 1
             gate = next(r.gates[t] for t in cluster if r.gates[t].split(":")[0] == gate_name)
+            others = sorted({r.gates[t] for t in cluster} - {gate})
             ring: list[tuple[int, tuple[int, int]]] = []
             for t in cluster:
                 if r.world.tile(*t)[1] != 0:
@@ -569,6 +571,11 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
                         e, new = edges.add(nid(la), nid(lb), "gate", gate, ob[1] if ob else a, s.key)
                         if new and ob:
                             e["obstacle"] = list(ob[0])
+                        # unless the obstacle cell opens straight onto lb, the way crosses the cluster's other gates too
+                        if new and others and not (ob and any(
+                                r.label.get(n) == lb and n not in r.gates
+                                for n in ((ob[0][0] + dx, ob[0][1] + dy) for dx, dy, _b in _DIRS.values()))):
+                            e["also"] = others
 
     # scripted warps: `warp`-family commands in object / coord / bg / map scripts; gate "story"
     for sw in script_warps or []:
@@ -681,7 +688,7 @@ def prompt_warps(rom: RomImage, sc: int, cmds: dict, std: int | None) -> dict[in
     """{warp command address: [{prompt, xy, needs}]} for each path of script `sc` that reaches a `warp`-family command
     after a prompt (PROMPT_CMDS: a door that asks "go through?"). `xy`: the command's x, y, literal or the value the path
     `setvar`s that variable to before (None when either is not known); `needs`: the checks the path passes (before the
-    prompt, and after it the ones that pick the destination; never the answer itself), a temporary var copied from a game
+    prompt, and after it the ones that pick the destination, marked "picks": True; never the answer itself), a temporary var copied from a game
     var named as that game var, in triggers.py's shape ({"flag", "set"}, {"item", "held"}, {"var", "op", "value"}, {"check", "taken"}) plus
     {"trainer": id, "beaten": b} for checktrainerflag."""
     from pipeline.rom.extract.flags import VAR_RESULT, VARS_FROM
@@ -730,6 +737,8 @@ def prompt_warps(rom: RomImage, sc: int, cmds: dict, std: int | None) -> dict[in
                     if prompt and cond["var"] == VAR_RESULT:
                         continue                 # the answer to the prompt: the player's, not a lock
                     cond = {**cond, "var": alias.get(cond["var"], cond["var"])}    # a copy is read as its source
+                if cond and prompt:
+                    cond = {**cond, "picks": True}      # read after the question: it picks the room, not a lock
                 if cond and cond not in needs:
                     needs = [x for x in needs if not _implied(x, cond)] + [cond]
     return dict(out)
