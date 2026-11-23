@@ -771,7 +771,7 @@ def learn_move(forget: int | None, reason: str) -> dict:
         if st.mode != "battle" and not (b is not None and (b.in_evolution_scene() or b.owns_forget_screen())):
             return ex.field_learn_move(forget)
         return ex.scene_learn_move(forget, reason)
-    return _play("learn_move", {"forget": forget, "reason": reason}, lambda: _guard(run))
+    return _shown(_play("learn_move", {"forget": forget, "reason": reason}, lambda: _guard(run)))
 
 
 @mcp.tool()

@@ -492,3 +492,16 @@ def test_lookups_use_the_shared_rules_engine(monkeypatch, tmp_path):
     monkeypatch.setattr(mcp_server, "_recorder", lambda: NS(engine=shared))
     _, ledger, state, rules, _, _ = mcp_server._lookup_env()
     assert (ledger, rules, state) == ("L", "R", None)
+
+
+def test_learn_move_result_counts_the_skipped_slot_from_0_and_the_recorder_sees_the_game_numbers(monkeypatch):
+    from types import SimpleNamespace as NS
+    ev = {"type": "move_skipped", "move": "Cut", "slot": 2, "personality": 7}
+    ex = NS(_battle=None, field_learn_move=lambda forget: {"status": "done", "reason": "skipped",
+                                                          "new_events": [dict(ev)]})
+    recorded = []
+    monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, None, ex))
+    monkeypatch.setattr(mcp_server, "read_state", lambda c, p: NS(mode="overworld"))
+    monkeypatch.setattr(mcp_server, "_play", lambda tool, args, fn: recorded.append(fn()) or recorded[-1])
+    out = mcp_server.learn_move(None, "keep the moves")
+    assert out["new_events"][0]["slot"] == 1 and recorded[0]["new_events"][0]["slot"] == 2

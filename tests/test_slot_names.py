@@ -281,7 +281,7 @@ def test_every_field_and_pc_tool_the_mcp_shows_from_0_is_logged_from_0():
     import inspect
     src = inspect.getsource(mcp_server)
     shown = {t for t in LOG_FROM_ONE if f'_shown(_play("{t}"' in src}
-    # learn_move is not _shown (its field move_skipped slot still reads from 1); grind is shown but counts from 0
-    # (its `move` is a move slot from 0, its events carry no party slot)
-    assert shown == set(LOG_FROM_ONE) - {"learn_move"}
+    # learn_move is shown too (the field learn's slot; the battle learn's events carry no party slot); grind is shown
+    # but counts from 0 (its `move` is a move slot from 0, its events carry no party slot)
+    assert shown == set(LOG_FROM_ONE)
     assert "grind" not in LOG_FROM_ONE and "battle_turn" not in LOG_FROM_ONE
