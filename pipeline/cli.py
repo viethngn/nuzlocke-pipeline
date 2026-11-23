@@ -112,7 +112,7 @@ def cmd_dev(args: argparse.Namespace) -> int:
     from pipeline.rom.profile import load_profile
 
     if not rom_dir(args.rom_id).is_dir():     # a forgotten rom id shifts the arguments: say that, not "wrong run"
-        usage = " ".join(["<rom-id>", {"give-item": "<item> <qty>", "set-money": "<amount>",
+        usage = " ".join(["<rom-id>", {"give-item": "<item> <qty>", "remove-item": "<item> [--qty n]", "set-money": "<amount>",
                                      "set-party-mon": "<party-slot> [--level ...]", "set-flag": "<flag> <on|off>",
                                      "set-badges": "<count>", "add-party-mon": "<party-slot>", "warp": "<map-group> <map-num> <x> <y>"
                                      }.get(args.dev_cmd, "")]).strip()
@@ -124,6 +124,8 @@ def cmd_dev(args: argparse.Namespace) -> int:
         try:
             if args.dev_cmd == "give-item":
                 out = dev.give_item(c, prof, dev.load_items(args.rom_id), args.item, args.qty)
+            elif args.dev_cmd == "remove-item":
+                out = dev.remove_item(c, prof, dev.load_items(args.rom_id), args.item, args.qty)
             elif args.dev_cmd == "set-money":
                 out = dev.set_money(c, prof, args.amount)
             elif args.dev_cmd == "set-party-mon":
@@ -334,12 +336,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true", help="machine-readable output")
     p.set_defaults(func=cmd_check_log)
 
-    p = sub.add_parser("dev", help="test-run cheats (only in an active `pipeline-tests` run): give-item, set-money, heal-party, set-party-mon, add-party-mon, set-flag, set-badges, warp; never inside a battle")
+    p = sub.add_parser("dev", help="test-run cheats (only in an active `pipeline-tests` run): give-item, remove-item, set-money, heal-party, set-party-mon, add-party-mon, set-flag, set-badges, warp; never inside a battle")
     dsub = p.add_subparsers(dest="dev_cmd", required=True)
     q = dsub.add_parser("give-item", help="add an item to the bag")
     q.add_argument("rom_id")
     q.add_argument("item")
     q.add_argument("qty", nargs="?", type=int, default=1)
+    q = dsub.add_parser("remove-item", help="take an item out of the bag (all of it unless --qty)")
+    q.add_argument("rom_id")
+    q.add_argument("item")
+    q.add_argument("--qty", type=int)
     q = dsub.add_parser("set-money", help="set the money")
     q.add_argument("rom_id")
     q.add_argument("amount", type=int)

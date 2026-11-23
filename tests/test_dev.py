@@ -607,3 +607,67 @@ def test_a_refusal_exits_the_cli_non_zero():
     r = subprocess.run([sys.executable, "-m", "pipeline.cli", "dev", "give-item", "no-such-rom", "Potion", "1"],
                        capture_output=True, text=True)
     assert r.returncode == 1 and r.stdout.startswith("refused:")
+
+
+# --- remove-item: the mirror of give-item; an emptied slot is the game's empty form (id 0, qty 0 under the key) ---
+GOGGLES = {**ITEMS, "300": {"id": 300, "name": "Go-Goggles", "pocket": "Key Items"}}
+
+
+def test_remove_item_empties_the_slot_or_lowers_the_stack():
+    c, p = Client(), profile()
+    dev.give_item(c, p, GOGGLES, "Go-Goggles", 1)
+    r = dev.remove_item(c, p, GOGGLES, "go-goggles")
+    assert r == {"item": "Go-Goggles", "item_id": 300, "pocket": "Key Items", "slot": 0, "removed": 1, "qty": 0}
+    assert c.read(SB1 + 0x90, 4) == struct.pack("<HH", 0, KEY & 0xFFFF)       # as Client() lays out an empty slot
+    dev.give_item(c, p, GOGGLES, "Potion", 5)
+    r = dev.remove_item(c, p, GOGGLES, "Potion", 2)
+    assert r["removed"] == 2 and r["qty"] == 3
+    assert c.read(SB1 + 0x10, 4) == struct.pack("<HH", 13, 3 ^ (KEY & 0xFFFF))
+    assert dev.give_item(c, p, GOGGLES, "Go-Goggles", 1)["slot"] == 0          # give-item reads the emptied slot back as free
+
+
+def test_remove_item_refuses_with_nothing_written():
+    c, p = Client(), profile()
+    dev.give_item(c, p, GOGGLES, "Potion", 5)
+    c.writes = []
+    for name, qty, msg in (("Potiin", None, "unknown item"), ("Go-Goggles", None, "not in the bag"),
+                           ("Potion", 6, "holds 5"), ("Potion", 0, "quantity")):
+        with pytest.raises(dev.DevError, match=msg):
+            dev.remove_item(c, p, GOGGLES, name, qty)
+    c.put(GMAIN + 4, struct.pack("<I", BATTLE_CB))
+    with pytest.raises(dev.DevError, match="outside a battle"):
+        dev.remove_item(c, p, GOGGLES, "Potion", 1)
+    assert c.writes == []
+
+
+def _remove_cmd(monkeypatch, argv):
+    from pipeline import cli
+    from pipeline.emu import client as emu
+    c, p = Client(), profile()
+    dev.give_item(c, p, GOGGLES, "Potion", 5)
+    c.writes = []
+    monkeypatch.setattr(emu, "EmuClient", lambda: c)
+    monkeypatch.setattr("pipeline.rom.profile.load_profile", lambda r: p)
+    monkeypatch.setattr(dev, "load_items", lambda rom_id: GOGGLES)
+    return c, cli.cmd_dev(cli.build_parser().parse_args(["dev", "remove-item", "rom1", *argv]))
+
+
+def test_remove_item_through_nuz_dev_logs_a_cheat_only_on_a_test_run(session, monkeypatch):
+    d = session("main-story", "active")
+    c, code = _remove_cmd(monkeypatch, ["Potion"])
+    assert code == 1 and c.writes == [] and not (d / "events.jsonl").exists()
+    d = session("pipeline-tests", "active", run_id="r2")
+    c, code = _remove_cmd(monkeypatch, ["Potion", "--qty", "2"])
+    assert code == 0 and c.writes
+    data = json.loads((d / "events.jsonl").read_text().splitlines()[-1])["data"]
+    assert data["what"] == "remove-item" and data["removed"] == 2 and data["qty"] == 3
+    c, code = _remove_cmd(monkeypatch, ["Go-Goggles"])
+    assert code == 1 and c.writes == []
+
+
+def test_a_remove_item_refusal_exits_the_cli_non_zero():
+    import subprocess
+    import sys
+    r = subprocess.run([sys.executable, "-m", "pipeline.cli", "dev", "remove-item", "no-such-rom", "Potion"],
+                       capture_output=True, text=True)
+    assert r.returncode == 1 and r.stdout.startswith("refused:")

@@ -1,4 +1,4 @@
-"""Development cheats for TEST runs only (`nuz dev ...`): give an item, set money, heal the party, rewrite a party
+"""Development cheats for TEST runs only (`nuz dev ...`): give or remove an item, set money, heal the party, rewrite a party
 member or copy one into an empty slot, set flags or badges, warp. Never inside a battle: no cheat may change a battle
 (D-182), and every one refuses there before any write.
 
@@ -97,6 +97,41 @@ def give_item(client, profile, items: dict, name: str, qty: int = 1) -> dict:
     got_id, got_q = struct.unpack("<HH", client.read(addr + 4 * idx, 4))
     if (got_id, got_q ^ key16) != (iid, new):
         raise DevError(f"verification failed: slot {idx} reads {got_id} x{got_q ^ key16}, wrote {iid} x{new}", out)
+    return out
+
+
+def remove_item(client, profile, items: dict, name: str, qty: int | None = None) -> dict:
+    """Take ``qty`` (all when None) of the item called ``name`` out of the bag. An emptied slot becomes id 0, qty 0
+    (under the key), the form the game's RemoveBagItem leaves; nothing is compacted (the game compacts when the bag
+    opens)."""
+    by = {v["name"].lower(): v for v in items.values() if v.get("name")}
+    rec = by.get(name.strip().lower())
+    if rec is None:
+        import difflib
+        raise DevError(f"unknown item {name!r}; close: {difflib.get_close_matches(name.lower(), list(by), n=3)}")
+    if qty is not None and not 1 <= qty <= MAX_QTY:
+        raise DevError(f"quantity is 1..{MAX_QTY}")
+    _outside_battle(client, profile)
+    sb1, _, key = _keys(client, profile)
+    addr, cap = _pocket_region(client, profile, sb1, rec["pocket"])
+    key16 = key & 0xFFFF
+    raw = client.read(addr, 4 * cap)
+    slots = [struct.unpack_from("<HH", raw, 4 * i) for i in range(cap)]
+    iid = rec["id"]
+    idx = next((i for i, (it, _) in enumerate(slots) if it == iid), None)
+    if idx is None:
+        raise DevError(f"{rec['name']} is not in the bag")
+    held = slots[idx][1] ^ key16
+    take = held if qty is None else qty
+    if take > held:
+        raise DevError(f"the bag holds {held} {rec['name']}, not {take}")
+    new = held - take
+    want = (iid if new else 0, new)
+    client.write(addr + 4 * idx, struct.pack("<HH", want[0], new ^ key16))
+    out = {"item": rec["name"], "item_id": iid, "pocket": rec["pocket"], "slot": idx, "removed": take, "qty": new}
+    got_id, got_q = struct.unpack("<HH", client.read(addr + 4 * idx, 4))
+    if (got_id, got_q ^ key16) != want:
+        raise DevError(f"verification failed: slot {idx} reads {got_id} x{got_q ^ key16}, wrote {want[0]} x{new}", out)
     return out
 
 
