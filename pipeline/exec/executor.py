@@ -824,6 +824,20 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         positions = [(s.x, s.y)]
         start = (s.x, s.y)
         recs, costly = self._step_triggers(s)
+        regrids = [0]
+
+        def regrid() -> bool:
+            """Read the room again; True (and the walk plans on it) when its tiles differ from the plan's, at most
+            MAX_REPLANS times a walk."""
+            nonlocal world
+            if regrids[0] >= MAX_REPLANS:
+                return False
+            fresh = self.world_cache.get(self.client, self.profile, self.rom, s)
+            if fresh.grid == world.grid:
+                return False
+            regrids[0] += 1
+            world = fresh
+            return True
 
         def stopped(reason, prev):
             hint, repeated = self._stop_hint(s, reason, goal, prev, positions)
@@ -1038,6 +1052,9 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                     retried.clear()
                     if here == goal:
                         return arrived()
+                    if here in costly and regrid():      # a switch may have opened or closed barriers: plan anew
+                        replan = True
+                        break
                     continue
                 # off the way after a press onto (or from) a tile whose script can move the player: stop, never press
                 # that step again (a push-back would repeat). A first press that may only have turned him is retried.
@@ -1060,6 +1077,9 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                     if key not in retried:
                         retried.add(key)
                         continue
+                    if regrid():         # the room in memory changed since the plan (a barrier a script drew): no bump
+                        replan = True
+                        break
                     blocked.add((here, d))
                     # what stood there now: an NPC may walk off (or onto) the tile before the walk ends
                     tx, ty = here[0] + DELTA[d][0], here[1] + DELTA[d][1]

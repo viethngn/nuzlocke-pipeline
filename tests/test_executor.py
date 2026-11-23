@@ -1452,3 +1452,44 @@ def test_a_goal_above_a_muddy_slope_is_unreachable_on_foot_with_the_reason_and_n
     assert r["reason"] == "blocked" and sim.presses == ["Up"] and "muddy slope" in r["hint"]     # one tile, then refused
     sim = Sim(make_world(behaviours={(3, 2): B.MB_MUDDY_SLOPE}, cells=cells), pos=(3, 0))
     assert make(sim).walk_to(3, 4)["status"] == "done"                                       # downhill is fine
+
+
+def test_a_walk_re_reads_the_room_when_a_press_is_refused_and_plans_on_the_barriers_it_now_shows():
+    """Live fault (Mauville Gym after a switch): the walk planned through barriers the live grid already drew as walls,
+    bumped three of them and failed/blocked; a second call was right."""
+    barrier = {(2, y): (1, 0) for y in range(5)}            # open only at (2, 5)
+    sim = Sim(make_world(), facing="right", walls=set(barrier))
+    ex = make(sim)
+
+    class Cache:            # the first read is the room before the script drew the barrier, every later one after
+        reads = 0
+
+        def get(self, c, p, r, s):
+            self.reads += 1
+            return sim.world if self.reads == 1 else make_world(cells=barrier)
+    ex.world_cache = Cache()
+    r = ex.walk_to(4, 0)
+    assert (r["status"], r["reason"]) == ("done", "reached") and (sim.s.x, sim.s.y) == (4, 0)
+    # one refused press (and its retry), then the plan on the room as it is now: no bump into the barrier's other tiles
+    assert sim.presses[:8] == ["Right"] * 3 + ["Down"] * 5
+
+
+def test_a_step_onto_a_switch_trigger_re_reads_the_room_before_the_next_press():
+    fence = {(0, 1): (1, 0), (1, 1): (1, 0)}                 # (1, 0) is the only way on
+    barrier = {**fence, **{(3, y): (1, 0) for y in range(5)}}
+    sim = Sim(make_world(cells=fence), facing="right", walls=set(fence))
+    ex = _with_triggers(sim, _trig((1, 0), kind="unknown_effect", moves=False))
+
+    def hook(sim, key):         # the switch at (1, 0) draws the barrier
+        sim.step(key)
+        if (sim.s.x, sim.s.y) == (1, 0):
+            sim.walls |= set(barrier)
+        return True
+    sim.hook = hook
+
+    class Cache:
+        def get(self, c, p, r, s):
+            return make_world(cells=barrier) if (3, 0) in sim.walls else sim.world
+    ex.world_cache = Cache()
+    r = ex.walk_to(4, 0)
+    assert r["status"] == "done" and sim.presses[:3] == ["Right", "Right", "Down"]      # no press into the barrier
