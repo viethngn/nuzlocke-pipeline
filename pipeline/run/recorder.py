@@ -147,6 +147,9 @@ class Recorder:
         self._screen = screen_reader or read_screen
         if engine is not None and getattr(engine, "battle_kind_reader", 0) is None:
             engine.battle_kind_reader = self._live_battle_kind     # the late catch judge reads wild or trainer first
+        if engine is not None and getattr(engine, "field_reader", 0) is None:     # who is on the field in a double battle
+            from pipeline.battle.state import read_field
+            engine.field_reader = lambda: read_field(self.client, self.profile, self.tables)
         self.extracted = extracted if extracted is not None else (load_extracted(run.rom_id) if run else {})
         self.log = log
         self._visited: set | None = None

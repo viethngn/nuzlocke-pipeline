@@ -2251,3 +2251,138 @@ def test_with_gifts_not_using_areas_no_gift_is_unusable(env):
     eng.ledger.unusable.add(2)            # an older log's mark: the rule decides now
     assert eng._unusable(mon(2, 10)) is None
     assert eng.check("party_order", {"slot_a": 1, "slot_b": 2}, st(party=PARTY + [mon(2, 10)])) is None
+
+
+# Task 5 and Task 4 review fixes
+def _all_lent(eng, s):
+    """The whole party lent: OWN_A swapped for LENT."""
+    _own(eng, [OWN_A])
+    eng.after("interact", {}, {}, st(party=[OWN_A]), st("dialogue", party=[LENT]), LOAN_EVENTS, s)
+    assert eng.ledger.temporary == {LENT.personality}
+
+
+def _lose(eng, s, party_before, party_after, faint_pers=None):
+    foe = [mon(900, 30, 3)]
+    start = {"id": "e20", "type": "battle_start", "data": {"kind": "trainer", "opponent": [], "party": []}}
+    eng.after("interact", {}, {}, st(party=party_before), st("battle", party=party_before, enemy=foe), [start], s)
+    evs = ([{"id": "e21", "type": "faint", "data": {"personality": faint_pers, "target": {"species_id": 263}}}]
+           if faint_pers else []) + [{"id": "e22", "type": "battle_end", "data": {"outcome": "lost"}}]
+    eng.after("battle_turn", {}, {}, st("battle", party=party_before, enemy=foe), st(party=party_after), evs, s)
+
+
+def test_a_loss_with_only_borrowed_pokemon_is_no_whiteout(env):
+    eng, s = make_engine(env), Sink()
+    _all_lent(eng, s)
+    _lose(eng, s, [LENT], [mon(LENT.personality, 263, 7, hp=0)], LENT.personality)
+    assert not s.of("whiteout") and not s.of("run_end") and not s.of("death")
+    assert [c[1]["note"] for c in s.of("rule_note")].count("lost_with_temporary_party") == 1
+
+
+def test_a_loss_with_our_own_party_still_ends_the_run(env):
+    eng, s = make_engine(env), Sink()
+    _own(eng, [OWN_A])
+    _lose(eng, s, [OWN_A], [mon(OWN_A.personality, 258, 11, hp=0)], OWN_A.personality)
+    assert s.of("whiteout") and s.of("run_end")[0][1]["status"] == "lost"
+    assert "lost_with_temporary_party" not in [c[1]["note"] for c in s.of("rule_note")]
+
+
+def test_a_fainted_borrowed_pokemon_is_never_fielded_again_even_after_a_refold(env):
+    eng, s = make_engine(env), Sink()
+    _loan(eng, s)
+    foe = [mon(900, 30, 3)]
+    start = {"id": "e10", "type": "battle_start", "data": {"kind": "trainer", "opponent": [], "party": []}}
+    eng.after("interact", {}, {}, st(party=[LENT, OWN_B]), st("battle", party=[LENT, OWN_B], enemy=foe), [start], s)
+    faint = {"id": "e11", "type": "faint", "data": {"personality": LENT.personality, "target": {"species_id": 263}}}
+    eng.after("battle_turn", {}, {}, st("battle", party=[LENT, OWN_B], enemy=foe),
+              st(party=[mon(LENT.personality, 263, 7, hp=0), OWN_B]),
+              [faint, {"id": "e12", "type": "battle_end", "data": {"outcome": "won"}}], s)
+    healed = st("battle", party=[OWN_B, LENT], enemy=foe)                        # a nurse healed it
+    assert eng.check("battle_turn", {"action": {"switch": 1}}, healed).startswith("rule_blocked")
+    assert s.of("death") == []
+    assert eng.check("heal_at_center", {}, st(party=[OWN_B, mon(LENT.personality, 263, 7, hp=0)])) is None
+    log = [{"id": "e0", "type": "catch", "data": {"personality": m.personality, "species": m.species}}
+           for m in (OWN_A, OWN_B)] + [{"id": f"e{i + 1:06d}", "type": c[0], "data": c[1]} for i, c in enumerate(s.calls)]
+    log += [{"id": "e900", "type": "faint", "data": faint["data"]}]       # the recorder's faint is in the log too
+    (env[1] / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in log))
+    assert make_engine(env).check("battle_turn", {"action": {"switch": 1}}, healed).startswith("rule_blocked")
+
+
+def _two_unusable(eng, s):
+    _unusable_pair(eng, s)
+    eng.after("interact", {}, {}, st(party=PARTY + [mon(2, 10, nick="Gale")]),
+              st(party=PARTY + [mon(2, 10, nick="Gale"), mon(4, 12, nick="Gust")]), [], s)
+    assert eng.ledger.unusable == {2, 4}
+
+
+def test_a_switch_between_two_unusable_gifts_is_voluntary_and_refused(env):
+    eng, s = make_engine(env), Sink()
+    _two_unusable(eng, s)
+    foe = [mon(500, 10)]
+    both = st("battle", party=[mon(100, 1, 5, hp=0), mon(2, 10, nick="Gale"), mon(4, 12, nick="Gust")], enemy=foe)
+    assert eng.check("battle_turn", {"action": {"switch": 2}}, both).startswith("rule_blocked: Gust")
+    gale_down = st("battle", party=[mon(100, 1, 5, hp=0), mon(2, 10, hp=0), mon(4, 12, nick="Gust")], enemy=foe)
+    assert eng.check("battle_turn", {"action": {"switch": 2}}, gale_down) is None
+
+
+def test_a_double_battles_forced_switch_is_judged_by_the_bench(env):
+    eng, s = make_engine(env), Sink()
+    _unusable_pair(eng, s)
+    _own(eng, [mon(3, 30)])
+    dbl = st("battle", party=[mon(100, 1, 5), mon(3, 30, hp=0), mon(2, 10, nick="Gale")], enemy=[mon(500, 10)])
+    dbl.battle_format = "double"
+    order = {"action": {"orders": [{"pos": "right", "switch": 2}]}}
+    assert eng.check("battle_turn", order, dbl).startswith("rule_blocked: Gale")      # who is on the field: unread
+    eng.field_reader = lambda: NS(battlers=[mon(100, 1, 5), None, mon(3, 30, hp=0), None])
+    assert eng.check("battle_turn", order, dbl) is None                                # the left one is on the field
+    left = {"action": {"orders": [{"pos": "left", "switch": 2}]}}                      # its own seat is alive
+    assert eng.check("battle_turn", left, dbl).startswith("rule_blocked: Gale")
+
+
+def test_a_switch_refused_on_a_bad_party_read_names_the_read(env):
+    eng, s = make_engine(env), Sink()
+    _unusable_pair(eng, s)
+    bad = st("battle", party=[mon(100, 1, 5, hp=0), mon(2, 10, nick="Gale"), NS()], enemy=[mon(500, 10)])
+    why = eng.check("battle_turn", {"action": {"switch": 1}}, bad)
+    assert why.startswith("rule_check_failed") and "could not be read" in why and "D-177" not in why
+
+
+def _unread_catch(eng, s):
+    _own(eng)
+    wild(eng, s, species=10, pers=None, party=FULL)                       # enemy level 3
+    end(eng, s, "caught", party=FULL)
+    assert eng.ledger.catch_unread is not None
+
+
+def test_a_box_name_of_another_level_or_a_later_call_is_a_gift_not_the_unread_catch(env):
+    eng, s = make_engine(env), Sink()
+    _unread_catch(eng, s)
+    ev = {"id": "e50", "type": "nickname", "data": {"personality": 777, "species": 10, "name": "Squall", "level": 9}}
+    eng.after("nickname", {}, {}, st(party=FULL), st(party=FULL), [ev], s)
+    assert [c[1]["personality"] for c in s.of("gift")] == [777]
+    assert eng.ledger.catch_unread is None                                 # its one judging call is over
+    eng2, s2 = make_engine(env), Sink()
+    _unread_catch(eng2, s2)
+    eng2.after("walk_to", {}, {}, st(party=FULL), st(party=FULL), [], s2)   # a call in between closes the window
+    _box_gift(eng2, s2, pers=777, species=10, name="Squall")
+    assert [c[1]["personality"] for c in s2.of("gift")] == [777]
+
+
+def test_an_unread_catch_seen_in_the_party_is_that_catch_not_a_gift(env):
+    eng, s = make_engine(env), Sink()
+    party = FULL[:5]
+    _own(eng, party)
+    wild(eng, s, species=10, pers=None, party=party)
+    end(eng, s, "caught", party=party)
+    eng.after("walk_to", {}, {}, st(party=party), st(party=party + [mon(777, 10, 3)]), [], s)
+    assert s.of("gift") == []
+    note = [c[1] for c in s.of("rule_note") if c[1]["note"] == "catch_seen_in_party"]
+    assert len(note) == 1 and note[0]["personality"] == 777 and note[0]["unknown"] == ["identity"]
+    assert eng.ledger.party_mons[777]["via"] == "catch"
+
+
+def test_a_refold_closes_the_unread_catch_after_its_next_call():
+    led = RunLedger.from_events([{"id": "e1", "type": "catch", "data": {"species": 10, "personality": None}},
+                                 {"id": "e2", "type": "goal_end", "data": {}}])
+    assert led.catch_unread is not None
+    led.apply({"id": "e3", "type": "goal_end", "data": {}})
+    assert led.catch_unread is None
