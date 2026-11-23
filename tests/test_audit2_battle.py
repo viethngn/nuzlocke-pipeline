@@ -101,7 +101,7 @@ def test_learn_move_none_answers_stop_learning():
     assert r["status"] == "done", r
     assert f.presses[n0] == ("stop", "A") and "B" not in [k for _, k in f.presses[n0:]]
     assert [e for e in r["new_events"] if e["type"] == "move_skipped"] == [
-        {"type": "move_skipped", "move": "Ember", "reason": "keep my moves"}]
+        {"type": "move_skipped", "move": "Ember", "reason": "keep my moves", "personality": 0x11111111}]
 
 
 def test_learn_move_slot_at_stop_learning_presses_nothing():

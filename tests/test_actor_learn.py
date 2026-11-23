@@ -68,7 +68,8 @@ def test_learn_move_skip_says_no_then_yes():
     assert keys[:2] == ["B", "A"] and f.presses[n0][0] == "prompt" and f.presses[n0 + 1][0] == "stop"
     assert "forget" not in f.visited[-6:] and f.unexpected == []
     ev = [e for e in r["new_events"] if e["type"] == "move_skipped"]
-    assert ev == [{"type": "move_skipped", "move": "Ember", "reason": "Ember is worse than what I have"}]
+    assert ev == [{"type": "move_skipped", "move": "Ember", "reason": "Ember is worse than what I have",
+                  "personality": 0x11111111}]         # who skipped: the learner the prompt resolved (task 30 fault 10)
 
 
 def _skipped(r):
@@ -83,7 +84,8 @@ def test_learn_move_skip_presses_yes_again_when_the_stop_box_dropped_it():
     r = a.learn_move(None, "keep my moves")
     assert r["status"] == "done" and r["reason"] == "battle_won", r
     assert [k for _, k in f.presses[n0:n0 + 3]] == ["B", "A", "A"] and f.presses[n0 + 2][0] == "stop"
-    assert _skipped(r) == [{"type": "move_skipped", "move": "Ember", "reason": "keep my moves"}]
+    assert _skipped(r) == [{"type": "move_skipped", "move": "Ember", "reason": "keep my moves",
+                           "personality": 0x11111111}]
 
 
 def test_learn_move_skip_stops_at_an_unknown_text_without_the_event():
@@ -101,7 +103,8 @@ def test_learn_move_skip_finishes_from_an_open_stop_question():
     r = a.learn_move(None, "keep my moves")
     assert r["status"] == "done" and r["reason"] == "battle_won", r
     assert f.presses[n0] == ("stop", "A") and "B" not in [k for _, k in f.presses[n0:]]
-    assert _skipped(r) == [{"type": "move_skipped", "move": "Ember", "reason": "keep my moves"}]
+    assert _skipped(r) == [{"type": "move_skipped", "move": "Ember", "reason": "keep my moves",
+                           "personality": 0x11111111}]
 
 
 def test_learn_move_not_discovered():

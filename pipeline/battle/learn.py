@@ -195,7 +195,9 @@ class LearnMixin:
             return self._res(call, "interrupted", "unexpected_text", self._basic(None, self._screen()),
                              "after Yes (A) at 'Stop learning X?' the screen does not say 'did not learn X': the skip "
                              "is not confirmed and nothing further was pressed")
-        call.events.append({"type": "move_skipped", "move": move, "reason": reason})
+        who = (self._pending_learn or {}).get("personality")      # the learner the prompt's packet resolved
+        call.events.append({"type": "move_skipped", "move": move, "reason": reason,
+                            **({"personality": who} if who is not None else {})})
         self._pending_learn = None
         return self._drive(call)
 
