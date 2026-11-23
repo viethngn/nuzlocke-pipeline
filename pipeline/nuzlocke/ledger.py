@@ -35,6 +35,7 @@ class RunLedger:
         self.unusable: set[int] = set()              # mon_keys of gifts that came after their area was used (D-177)
         self.catch_unread: dict | None = None        # the latest catch's data and id while its personality is unread
         self.temporary: set[int] = set()             # mon_keys of a party a script lent (temporary_party): never ours
+        self.boxed: set[int] = set()                 # mon_keys the log put in a PC box (deposited, caught or given there)
         self._enc_area: dict[str, str | None] = {}   # encounter event id -> its area key
         self.run_over = False
         self.balls_received: str | None = None       # event id that first showed the run owns Poké Balls
@@ -122,6 +123,8 @@ class RunLedger:
         elif t == "catch":
             self.balls_received = self.balls_received or ev.get("id")     # a catch proves a ball was owned
             self._owned(d, "catch", self._enc_area.get(d.get("encounter")))
+            if d.get("in_party") is False:
+                self.boxed.add(self.key(d))
             self.catch_unread = {**d, "id": ev.get("id")} if d.get("personality") is None else None
             # a log from before catch_unread_closed: the window closes by its old rule, the catch's call and the next
             self._catch_calls = 0 if self.catch_unread and d.get("encounter") not in self._enc_linked else None
@@ -141,6 +144,8 @@ class RunLedger:
         elif t == "rule_note" and d.get("note") in ("catch_named_in_box", "catch_seen_in_party") \
                 and self.catch_unread is not None:
             c, self.catch_unread = self.catch_unread, None
+            if d.get("note") == "catch_named_in_box":
+                self.boxed.add(self.key(d))
             self._owned({**c, "personality": d.get("personality"), "nickname": d.get("name")}, "catch",
                         self._enc_area.get(c.get("encounter")))
         elif t == "rule_note" and d.get("note") == "temporary_party":
@@ -149,6 +154,8 @@ class RunLedger:
             self.party_mons[self.key(d)]["egg"] = False
         elif t == "gift":
             self._owned(d, "gift", d.get("area_key"))
+            if d.get("where") == "box":
+                self.boxed.add(self.key(d))
             if d.get("egg") and self.key(d) in self.party_mons:
                 self.party_mons[self.key(d)]["egg"] = True
             if d.get("why") == "starter" and self.starter is None:
@@ -157,6 +164,8 @@ class RunLedger:
                 self.areas_used[d["area_key"]] = ev.get("id")
             if d.get("usable") is False and self.key(d) is not None:
                 self.unusable.add(self.key(d))
+        elif t in ("pc_deposit", "pc_withdraw"):
+            (self.boxed.add if t == "pc_deposit" else self.boxed.discard)(self.key(d))
         elif t == "faint":
             if d.get("personality") is not None:
                 k = mon_key(d["personality"], (d.get("target") or {}).get("species_id"), self.shed)

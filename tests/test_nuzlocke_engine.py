@@ -2517,3 +2517,23 @@ def test_a_newcomer_seen_after_an_unread_party_beside_a_missing_member_is_a_gift
     _own(eng2, [OWN_A, OWN_B])
     eng2.after("interact", {}, {}, None, st(party=[OWN_A, OWN_B, LENT]), [], s2)   # every owned one is here
     assert "unknown" not in s2.of("gift")[0][1]
+
+
+@pytest.mark.parametrize("boxed_by", ["pc_deposit", "catch_to_pc", "withdrawn_again"])
+def test_a_gift_after_an_unread_party_says_loan_or_gift_only_when_a_party_member_is_missing(env, boxed_by):
+    eng, s = make_engine(env), Sink()
+    log = _logged(eng)
+    _own(eng, [OWN_B])
+    led, new = eng.ledger, mon(500, 10, 3)
+    if boxed_by == "catch_to_pc":           # caught with a full party: straight to the PC
+        led.apply({"id": "e1", "type": "catch", "data": {"personality": OWN_A.personality, "species": OWN_A.species,
+                                                          "in_party": False}})
+    else:
+        _own(eng, [OWN_A])
+        led.apply({"id": "e1", "type": "pc_deposit", "data": {"personality": OWN_A.personality, "species": OWN_A.species}})
+    if boxed_by == "withdrawn_again":
+        led.apply({"id": "e2", "type": "pc_withdraw", "data": {"personality": OWN_A.personality, "species": OWN_A.species}})
+    eng.after("interact", {}, {}, None, st(party=[OWN_B, new]), [], s)        # the first call after a restart
+    gift = s.of("gift")[0][1]
+    assert ("unknown" in gift) == (boxed_by == "withdrawn_again")
+    _same_as_refold(eng, env, log)

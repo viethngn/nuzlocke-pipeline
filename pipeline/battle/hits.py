@@ -179,6 +179,7 @@ class HitTracker:
         self._confused: str | None = None    # the battler the last "X is confused!" named, until a move is used
         self._binders: dict[tuple[str, str], tuple] = {}   # (side, binding move) -> (its user's name, its position)
         self._blocked: set[int] = set()      # personalities under Heal Block: Leech Seed heals them 0
+        self._passing: dict = {}             # seat -> a heal-blocked battler that used Baton Pass there (it passes the block)
         self.memory.reset()
 
     # -- format hooks (singles) -----------------------------------------------------------------
@@ -227,6 +228,12 @@ class HitTracker:
         if not page:                         # a page seen again is dropped by the caller (BattleActor._observe)
             return []
         snap = snap or {}
+        for seat, pid in list(self._passing.items()):     # the battler Baton Pass sent in keeps the Heal Block
+            new = (snap.get(seat) or {}).get("personality")
+            if new is not None and new != pid:
+                del self._passing[seat]
+                if pid in self._blocked:
+                    self._blocked.add(new)
         if (rows := self._on_field(snap)) is not None:
             self.memory.seen(rows, self.turn)
             self._blocked &= {p for _, p in rows}     # a battler that left the field left its Heal Block
@@ -283,6 +290,12 @@ class HitTracker:
                 events.append({"type": "battle_item", "user": m.group(1), "item": m.group(2).strip(), "turn": self.turn})
                 return
             move, seats = m.group(2).strip(), self._seats(snap, m.group(1), side, False)
+            seat = self._seat_named(snap, m.group(1))
+            pid = (snap.get(seat) or {}).get("personality") if seat else None
+            if seat:     # its move this turn: a Baton Pass by it passes its Heal Block, any other move ends that
+                self._passing.pop(seat, None)
+                if move.casefold() == "baton pass" and pid in self._blocked:
+                    self._passing[seat] = pid
             row = _ask(self._move_row, move)
             if _binding(row):                  # two users of one binding move on a side: its damage names neither
                 user, key = (m.group(1), seats.get("apos")), (side, move.casefold())
