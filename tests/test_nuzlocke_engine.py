@@ -870,6 +870,8 @@ def test_boss_exp_bounds_the_whole_team_for_every_member(env):
         {"name": "Near", "level": 32, "cap": 33, "exp_to_next": 100, "gain_up_to": 1800, "passes_cap": False},
         {"name": "At", "level": 33, "cap": 33, "exp_to_next": 100, "gain_up_to": 1800, "passes_cap": True}]
     assert "upper bound" in r["note"] and "At" in r["note"] and "Near" not in r["note"]
+    assert r["over_cap"] == [{"name": "Over", "level": 34, "cap": 33}] and "Over (Lv 34)" in r["note"]
+    assert "over_cap" not in eng.boss_exp(st(party=[near, at]), foes, double=False)
     assert "both" in eng.boss_exp(s, foes, double=True)["note"]
     eng.cap = lambda badges: None
     assert eng.boss_exp(s, foes, double=False) is None
