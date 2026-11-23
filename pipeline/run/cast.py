@@ -13,7 +13,7 @@ from pipeline.nuzlocke.ledger import mon_key
 
 CAST_TYPES = ("battle_start", "battle_end", "battle_info", "turn", "catch", "gift", "nickname", "level_up", "move_learned",
               "evolution", "ko", "faint", "death", "pc_deposit", "pc_withdraw", "pc_move", "party_change", "tm_taught", "hatch",
-              "rule_note")
+              "rule_note", "moves_read")
 LINKS = ("catch_named_in_box", "catch_seen_in_party")     # rule notes that give an unread catch its Pokémon
 
 
@@ -212,6 +212,8 @@ def fold_cast(members: dict, events: list[dict], sprites: dict | None, move_name
             m["nickname"] = d.get("name")
         elif t == "level_up":
             m["level"] = d.get("level", m["level"])
+        elif t == "moves_read":     # the party's moves as read: what no event named (a move tutor, a test cheat)
+            m["moves"] = list(d.get("moves") or [])
         elif t in ("move_learned", "tm_taught"):
             mv, forgot = mv_name(d.get("learned") or d.get("move"), m), mv_name(d.get("forgot"), m)
             if forgot in m["moves"]:

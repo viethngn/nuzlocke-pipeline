@@ -1017,3 +1017,20 @@ def test_the_cast_gets_species_names(tmp_path, monkeypatch):
     rec._emit("level_up", {"personality": 1, "level": 6}, st())
     rec._write_cast()
     assert got and got[-1][6](280) == "S280"
+
+
+def test_the_cast_takes_the_moves_no_event_named_from_the_party(tmp_path):     # task 30 fault 13
+    """A gift joined knowing M33; a move tutor (no tool logs it) teaches M44 over it: the cast reads M44 from the
+    party; an unchanged party writes nothing more."""
+    gift = mon(7)
+    taught = NS(**{**vars(mon(7)), "moves": [44, 0, 0, 0]})
+    rec, d = make(tmp_path, [st(party=[gift])] * 3 + [st(party=[taught])] * 6)
+    rec._open()
+    rec._emit("gift", {"personality": 7, "species": 280, "nickname": "N7", "level": 5, "moves": ["M33"]}, st())
+    rec.around("interact", {}, lambda: {"status": "done", "reason": "closed"})
+    rec.around("interact", {}, lambda: {"status": "done", "reason": "closed"})
+    rec.around("interact", {}, lambda: {"status": "done", "reason": "closed"})
+    read = [e["data"] for e in events(d) if e["type"] == "moves_read"]
+    assert read == [{"personality": 7, "species": 280, "moves": ["M44"]}]
+    cast = json.loads((d / "cast.json").read_text())["members"]
+    assert cast[f"{7:08x}"]["moves"] == ["M44"] and cast[f"{7:08x}"]["sprites"] is not None

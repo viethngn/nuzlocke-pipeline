@@ -14,7 +14,7 @@ from contextvars import ContextVar
 from pipeline.nuzlocke.engine import BATTLE_TOOLS, PC_TOOLS, _mons, party_whole
 from pipeline.nuzlocke.ledger import mon_key
 from pipeline.nuzlocke.rules import badge_count
-from pipeline.run.cast import CAST_TYPES, write_cast
+from pipeline.run.cast import CAST_TYPES, fold_cast, write_cast
 from pipeline.run.events import EventLog
 from pipeline.run.state import snapshot_from, write_state
 from pipeline.battle.actor import LOST_PATTERNS, ball_caught
@@ -399,26 +399,52 @@ class Recorder:
             pass
         return out
 
-    def _write_cast(self) -> None:
-        if not self._cast_dirty:
+    def _moves_read(self, state, ids) -> None:
+        """`moves_read` {personality, species, moves} for each party member of the cast whose moves (party RAM) differ
+        from the cast's: a move tutor or the move relearner (no tool logs those), a learn whose learner went unnamed,
+        a test cheat. The cast then holds what the Pokémon knows."""
+        party = [m for m in getattr(state, "party", None) or []
+                 if hasattr(m, "moves") and hasattr(m, "personality") and not getattr(m, "is_egg", False)]
+        if not party or getattr(state, "mode", None) == "unknown":
             return
+        try:
+            members = self._fold_cast()
+            shed = getattr(self.engine, "shed", frozenset())
+            for m in party:
+                c = members.get(f"{mon_key(m.personality, m.species, shed):08x}")
+                moves = [self.tables.move(i).name for i in m.moves if i]
+                if c is not None and moves and sorted(map(str.casefold, map(str, c["moves"]))) != sorted(map(str.casefold, moves)):
+                    self._emit("moves_read", {"personality": m.personality, "species": m.species, "moves": moves},
+                               state, ids=ids)
+        except Exception:  # noqa: BLE001 - a failed read or fold: the cast stays as its events left it
+            pass
+
+    def _fold_cast(self) -> dict:
+        """The cast fold, brought up to the log's last event (kept between calls)."""
         if self._sprites is None:
             from pipeline import paths
             try:
                 self._sprites = json.loads((paths.rom_dir(self.run.rom_id) / "extracted" / "sprites" / "sprites.json").read_text())
             except (OSError, ValueError):
                 self._sprites = {}
+        evs = self.log.since(self._cast_id if self._cast_members is not None else None)
+        if self._cast_members is None:
+            self._cast_members = {}
+        if evs:
+            self._cast_id = evs[-1]["id"]
         try:
-            evs = self.log.since(self._cast_id if self._cast_members is not None else None)
-            if self._cast_members is None:
-                self._cast_members = {}
-            if evs:
-                self._cast_id = evs[-1]["id"]
-            write_cast(self.run.dir, evs, self._sprites, self._cast_members, lambda i: self.tables.move(i).name,
-                       getattr(self.engine, "shed", frozenset()), lambda i: self.tables.species(i).name)
+            return fold_cast(self._cast_members, evs, self._sprites, lambda i: self.tables.move(i).name,
+                             getattr(self.engine, "shed", frozenset()), lambda i: self.tables.species(i).name)
         except BaseException:
             self._cast_members = None  # the fold may be half applied: next time rebuild from disk
             raise
+
+    def _write_cast(self) -> None:
+        if not self._cast_dirty:
+            return
+        members = self._fold_cast()
+        write_cast(self.run.dir, [], self._sprites, members, lambda i: self.tables.move(i).name,
+                   getattr(self.engine, "shed", frozenset()), lambda i: self.tables.species(i).name)
         self._cast_dirty = False
 
     def screenshot(self, note: str = "") -> dict:
@@ -689,6 +715,7 @@ class Recorder:
                                                 "surf_bit_contradiction") if out.get(k)})
             if self._no_progress(status, before, after, len(ids) == base) and self._drop_goal_save(gid):
                 end["save_dropped"] = True
+            self._moves_read(after, ids)
             last = self._emit("goal_end", end, after, ids=ids)
             watchdog = self._watchdog(after, ids)
             last = self._seen_id or last  # a watchdog event may follow goal_end
