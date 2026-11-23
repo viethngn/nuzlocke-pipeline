@@ -2241,3 +2241,13 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the design requires each round to be proven on a test run; the full evidence is in `.superpowers/sdd/2026-11-22-fix-round-2-walking-menus-packets/task-24-live-report.md`.
 - **Cost if wrong / revisit when:** the four fixes rest on one live scene each until the re-check; the unreached prompt cases can still show a false or missed prompt in a real run.
 - **Refs:** commits 381e357, 89ee572, 9d5c8a0, 66a0ae2.
+
+### D-197 · 2026-11-23 · Round 3's last fixes, and the round 4 plan accepted
+- **By:** claude (under D-186)
+- **Scope:** general
+- **Decision:**
+  1. `step` checks water encounter tiles also when the surf state is unread (unknown is not safe); this replaces the fix wave's first reading. `heal_at_center` passes `interact`'s refusals and `interrupted/moved` through. Every PC and Mart result after a walk carries the steps walked and `moved`. Two instruction lines were trimmed to fit the budget (", never past the cap" from the rules line, which the cap line and the grind habit still state; "through the hatch scene" from the Egg line).
+  2. The round 4 plan (`docs/superpowers/plans/2026-11-23-fix-round-4-record-and-world.md`, 30 tasks in six groups) is accepted with its twelve proposed rulings: trainer battles named from the extracted party when exactly one trainer matches, else from the intro text; the log counts slots from 0 from now on (`slots_from: 0`); objects that never move are walls for the planner; step triggers are a cost, never a wall; a gift into the PC is judged like a party gift and D-177 is enforced; a party swapped by a script is a loan, not a gift; the surf bit is confirmed by surfing; a boss name matches a wiki line in any case except English function words; an unbeaten trainer who sees the arrival tile stops a warp or edge step; a PC front tile held by a still object refuses at once; the cast renames an un-nicknamed member on evolution; `grind` returns every battle's events.
+- **Why:** 1 from the fix wave's re-review and its reports; 2 after the controller's reading of the plan against the design, the audit and D-177.
+- **Cost if wrong / revisit when:** each of the twelve rulings has its cost stated at the end of the plan; the two most likely to bite are the still-object walls (a still NPC a script on another map moves looks solid until the map reloads) and the two slot conventions in one long-lived log.
+- **Refs:** commits 1ffd63b, 3c082bd, b5ec918, 004a318; the round 4 plan.
