@@ -391,3 +391,22 @@ def test_a_ride_with_both_gates_is_unknown_in_the_story_pass_and_open_in_the_unk
     a = area("isle", ["1.8"], level_seg=0)
     apply_reach([a], g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5}, flag_setters=setters)
     assert a["first_segment_reach"] == 5 and "segment 0" in a["segment_conflict"]["why"]
+
+
+def test_an_area_behind_a_gate_whose_opening_is_not_placed_is_no_earlier_than_where_the_gate_is_reached():
+    """Fix wave: an item gate whose item has no placed source closed the way, and the level estimate alone gave a
+    segment earlier than the gate is even reached (the unsafe direction)."""
+    g = Graph(nodes=[node("1.0:0"), node("1.1:0"), node("1.2:0"), node("1.3:0")],
+              edges=[edge("1.0:0", "1.1:0", "gate", "cut"), edge("1.1:0", "1.2:0", "gate", "item:999")])
+    ev = [hm_event("1.0", "Cut", 100, "Hm01")]
+    tower = area("tower", ["1.2"], level_seg=1, methods=("land",))
+    late = area("late", ["1.2"], level_seg=6)
+    alone = area("alone", ["1.3"], level_seg=1)              # no way at all: the levels stay
+    apply_reach([tower, late, alone], g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 3})
+    assert (tower["first_segment_reach"], tower["segment_basis"]) == (3, "reach+levels")
+    assert tower["segment_conflict"]["level"] == 1 and tower["segment_conflict"]["reach"] == 3
+    assert "item:999" in tower["segment_conflict"]["why"]
+    land = tower["encounters"]["land"]
+    assert (land["opens_segment_reach"], land["opens_basis"]) == (3, "reach+levels") and land["segment_conflict"]
+    assert (late["first_segment_reach"], late["segment_basis"]) == (6, "reach+levels")     # the later of the two
+    assert (alone["first_segment_reach"], alone["segment_basis"]) == (None, "levels") and "segment_conflict" not in alone
