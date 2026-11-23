@@ -635,14 +635,15 @@ def test_heal_hint_lists_a_burned_guts_member_with_the_drain_fact():
 
 def test_pacing_pair_never_steps_onto_a_warp():
     from pipeline.world.mapdata import Warp
-    sim = Sim(make_world({(3, 3): B.MB_TALL_GRASS}), pos=(3, 3))
+    sim = Sim(make_world({(3, 3): B.MB_TALL_GRASS, (3, 2): B.MB_LADDER}), pos=(3, 3))
     sim.world.map.warps = [Warp(3, 2, 0, 0, 1, 1)]          # a ladder above the only grass tile
     assert sim._pace_pair(sim.world, sim.s, "land", False) == [(3, 3), (3, 4)]
 
 
 def test_a_reachable_tile_with_no_free_neighbour_is_said_so():
     from pipeline.world.mapdata import Warp
-    sim = Sim(make_world({(3, 3): B.MB_TALL_GRASS}, {(2, 3): (1, 0), (4, 3): (1, 0), (3, 4): (1, 0)}), pos=(3, 2))
+    sim = Sim(make_world({(3, 3): B.MB_TALL_GRASS, (3, 2): B.MB_LADDER}, {(2, 3): (1, 0), (4, 3): (1, 0), (3, 4): (1, 0)}),
+              pos=(3, 2))
     sim.world.map.warps = [Warp(3, 2, 0, 0, 1, 1)]          # the only way in is a ladder tile
     assert sim._pace_pair(sim.world, sim.s, "land", False) == ((3, 3), None, "no_free_neighbour")
     r = sim.find_encounter("land")

@@ -51,6 +51,12 @@ class World:
         return B.is_grass(self.tile_attrs, self.behavior(x, y))
 
 
+def warps(world: World) -> list:
+    """The map's warp events a step (or an arrow press) can take: B.fires_warp on its tile's behaviour, read from this
+    grid (live: a script's setmetatile counts). A warp event on any other tile is only another warp's landing point."""
+    return [w for w in world.map.warps if not world.in_bounds(w.x, w.y) or B.fires_warp(world.behavior(w.x, w.y))]
+
+
 def exits(world: World) -> dict:
     return {
         "warps": [{"x": w.x, "y": w.y, "to": [w.dest_group, w.dest_num]} for w in world.map.warps],

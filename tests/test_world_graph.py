@@ -16,15 +16,19 @@ needs_rom = pytest.mark.skipif(not ROM_FILE.exists(), reason="Seaglass ROM not p
 ATTRS = b"".join(i.to_bytes(2, "little") for i in range(512))
 CHARS = {".": (B.MB_NORMAL, 0, 3), "#": (B.MB_NORMAL, 1), "~": (B.MB_OCEAN_WATER, 0, 1), "o": (B.MB_NORMAL, 0),
          "F": (B.MB_WATERFALL, 0), "v": (B.MB_JUMP_SOUTH, 0), "d": (B.MB_ANIMATED_DOOR, 1),
-         "^": (B.MB_NORMAL, 0, 4), "<": (B.MB_WESTWARD_CURRENT, 0), "=": (B.MB_NORMAL, 0, 15)}   # optional third: elevation
+         "^": (B.MB_NORMAL, 0, 4), "<": (B.MB_WESTWARD_CURRENT, 0), "=": (B.MB_NORMAL, 0, 15),
+         "_": (B.MB_NORMAL, 0)}   # optional third: elevation; "_": plain floor even under a warp event
 
 
 def make_map(key, rows, warps=(), connections=(), objects=()):
     h, w = len(rows), len(rows[0])
     grid = []
-    for row in rows:
-        for ch in row:
+    at = {(wp.x, wp.y) for wp in warps}
+    for y, row in enumerate(rows):
+        for x, ch in enumerate(row):
             beh, coll, *el = CHARS[ch]
+            if (x, y) in at and beh == B.MB_NORMAL and ch != "_":
+                beh = B.MB_NON_ANIMATED_DOOR       # a warp's floor tile is a door: the engine takes no warp on plain floor
             grid.append(beh | (coll << 10) | ((el[0] if el else 0) << 12))
     md = MapData(layout_ptr=0, width=w, height=h, primary_attrs=ATTRS, secondary_attrs=bytes(1024),
                  warps=list(warps), connections=list(connections), objects=list(objects))
@@ -61,6 +65,17 @@ def test_bad_warp_dest_reported():
     assert not edges_of(g, kind="warp", map="0.0")
     assert [(d["map"], d["reason"], d["at"]) for d in g.dropped] == [
         ("0.0", "bad_warp_dest", [1, 0]), ("0.0", "bad_warp_dest", [2, 0])]
+
+
+def test_a_warp_event_on_plain_floor_is_a_landing_point_only_unless_a_script_retiles_it():
+    """Live fault: Lavaridge Gym's warp events on plain floor (where the other floor's holes land) were graph warps."""
+    a = make_map("0.0", ["_..."], warps=[warp(0, 0, 0, 1, 0), warp(1, 0, 0, 1, 0)])
+    b = make_map("0.1", ["..", ".."], warps=[warp(1, 0, 0, 0, 0)])
+    g = build_graph_from_sources([a, b])
+    assert [e["at"] for e in edges_of(g, kind="warp", map="0.0")] == [[1, 0]] and not g.dropped
+    assert g.notes["warp events on a tile that takes no warp (landing points only)"] == 1
+    g = build_graph_from_sources([a, b], retiled={"0.0": {(0, 0)}})     # a door a script opens at run time
+    assert [e["at"] for e in edges_of(g, kind="warp", map="0.0")] == [[0, 0], [1, 0]]
 
 
 def test_dynamic_warp_is_not_a_bad_dest():
