@@ -577,3 +577,22 @@ def test_a_story_edge_offered_by_an_object_with_a_hide_flag_carries_the_flag():
     sw.append({**sw[0], "at": [0, 1], "object": 2})
     e, = edges_of(build_graph_from_sources([town, route], script_warps=sw), kind="script_warp")
     assert "hide_flag" not in e
+
+
+
+def test_a_ride_from_a_variable_conditional_map_script_is_var_gated():
+    """Survey Q1's boat: a map-script table entry (runs while var 0x408E == 1) hides the player and shows him elsewhere."""
+    from pipeline.world.graph import script_warps
+    from tests.test_extract_scan import B, ctx_for, mi
+
+    b = B()
+    b.put(0x3000, b"\x59\xff\x00\x00\x13" + b"\x58\xff\x00\x00\x0b" + b"\x02")
+    b.put(0x2000, b"\x02" + (0x08002010).to_bytes(4, "little") + b"\x00")             # map-script type 2 -> table
+    b.put(0x2010, (0x408E).to_bytes(2, "little") + (1).to_bytes(2, "little") + (0x08003000).to_bytes(4, "little"))
+    ctx = ctx_for(b, [mi(group=0, num=19, scripts=0x2000)])
+    sw, = script_warps(ctx.rom, ctx.profile, ctx.data["maps"])
+    assert (sw["ride"], sw["dest"], sw["var_gated"], sw["at"]) == (True, [0, 11], True, None)
+    route = make_map("0.19", ["...", "..."])
+    town = make_map("0.11", ["...", "..."])
+    e, = edges_of(build_graph_from_sources([route, town], script_warps=[sw]), kind="script_warp")
+    assert e["var_gated"] is True
