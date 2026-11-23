@@ -133,10 +133,8 @@ def danger_hint(preview, mon, move: str | None) -> str:
     mine = next((r for r in preview.get("mine") or [] if r.get("move") == move), None) if move else {}
     conf = preview.get("confusion_self_hit") or {}
     eot = ((preview.get("end_of_turn") or {}).get("you") or {}).get("hp_after")
-    own, unread = [], []
-    if mine is None:
-        unread.append(f"the preview has no row for {move}")
-    else:
+    own, unread, end = [], [], None     # own: the danger check takes the larger of these (one turn has one of them)
+    if mine is not None:
         if mine.get("self_damage_pct"):
             own.append(f"{move}'s self-damage ({mine.get('self_damage_why') or str(mine['self_damage_pct']) + '%'})")
         if "self_damage_on_miss_pct" in mine:
@@ -151,7 +149,7 @@ def danger_hint(preview, mon, move: str | None) -> str:
     elif conf.get("maxPct"):
         own.append(f"a confusion self-hit (up to {conf['maxPct']}%)")
     if isinstance(eot, (int, float)) and eot < mon.hp:
-        own.append(f"the end-of-turn damage ({mon.hp - eot} HP)")
+        end = f"the end-of-turn damage ({mon.hp - eot} HP)"
     # what is known, alone: the unknown own parts dropped, so a row is named only when it KOs on known numbers
     known = {**preview, "confusion_self_hit": {} if "error" in conf else conf}
     kmove = move if mine is not None and not any(u.startswith(f"{move}'s") for u in unread) else None
@@ -159,14 +157,17 @@ def danger_hint(preview, mon, move: str | None) -> str:
         own = [o for o in own if not o.startswith(f"{move}'s")]
     live = [r for r in rows if "blocked" not in r]
     unknown = [str(r.get("move")) for r in live if r.get("damage") == "unknown" or "error" in r]
-    alone = bool(own) and one_shot({**known, "theirs": []}, mon, kmove)    # our own losses kill without a foe hit
+    losses = " and ".join(x for x in (" or ".join(own), end) if x)
+    alone = bool(losses) and one_shot({**known, "theirs": []}, mon, kmove)    # our own losses kill without a foe hit
     ko = [str(r.get("move")) for r in live if str(r.get("move")) not in unknown and one_shot({**known, "theirs": [r]}, mon, kmove)]
-    out = [f"the preview cannot tell {' or '.join(unread)}"] if unread else []
+    out = [f"the preview has no row for {move}"] if mine is None else []
+    if unread:
+        out.append(f"the preview cannot tell {' or '.join(unread)}")
     if alone:
-        out.append(f"{' and '.join(own)} alone can KO {who}")
+        out.append(f"{losses} alone can KO {who}")
     elif ko:
         out.append(f"the foe's {', '.join(ko)} can KO {who} (a hit or a crit at the preview's upper bound"
-                   + (f", with {' and '.join(own)}" if own else "") + ")")
+                   + (f", with {losses}" if losses else "") + ")")
     if unknown:
         out.append(f"the preview cannot tell the damage of the foe's {', '.join(unknown)}")
     return "; ".join(out) or f"the preview cannot tell what {mon.nickname} can lose this turn"
@@ -351,7 +352,7 @@ class GrindMixin(StatusMixin):
                 hint = r.get("hint")
                 if r["reason"] == "no_encounter_tiles":    # find_encounter's hint may name an unused area: grind never battles there
                     hint = ("no tall grass or cave encounter tiles on this map: grind stays on this map and battles only on a "
-                            "used area's land tiles (recap's areas_used names the used areas)")
+                            "used area's land tiles (an area counts for land when recap's areas_used names it with no method or with (land))")
                 return finish(r["status"], r["reason"], hint, find_encounter=r["reason"])
             out = self._grind_battle(k, slot, name, cap, share_off, n)
             if out is not None:

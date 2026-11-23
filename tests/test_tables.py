@@ -148,6 +148,9 @@ def test_additional_effects_decode():
                            {"effect": 9, "chance": 30, "self": True}]
     buf[0x438:0x470] = _move_entry(ROM_BASE + 0x100)
     assert _tables_for_moves(buf).move(1).secondary == []
+    buf[0x200:0x204] = struct.pack("<HBB", 0, 0, 100)                 # effect 0 with a chance: no effect, skipped
+    buf[0x438:0x470] = _move_entry(ROM_BASE + 0x100, w1=1 << 18, addl=ROM_BASE + 0x200)
+    assert _tables_for_moves(buf).move(1).secondary == []
 
 
 def test_species_ability_item_decode():
