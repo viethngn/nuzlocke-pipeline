@@ -1272,3 +1272,37 @@ def test_a_battle_trigger_stop_resumes_by_walking_onto_that_tile_not_only_by_fig
 def test_a_bike_gate_is_closed_and_named():
     ok, why = GateView().check(edge("0.0:0", "0.1:0", "gate", "bike", at=(3, 3)))
     assert not ok and "ride no bike" in why
+
+
+def test_the_live_grid_leg_keeps_a_closed_story_gates_object_tile_closed():
+    """Live (Route 119): the stored graph closes the bridge by flag 890 (Aqua guards it shows; a script moves them), the
+    live grid showed the tile free at the plan and the leg walked into a guard. The tile stays closed: no_path, naming
+    the flag, nothing walked."""
+    from pipeline.world.mapdata import ObjectEvent
+
+    sim = _gym_sim((2, 0), SPLIT, walls=[(x, 2) for x in range(5) if x != 2])
+    sim._travel_nav = Nav(Graph(nodes=GYM.nodes, edges=GYM.edges + [edge("0.6:0", "0.6:1", "gate", "flag_clear:890",
+                                                                          at=(2, 1))]), map_names=NAMES, areas=AREAS)
+    sim.world.map.objects = [ObjectEvent(local_id=24, graphics_id=1, x=2, y=2, elevation=0, script=0, flag_id=890,
+                                         movement_type=10)]
+    r = sim.travel_to([0, 0])
+    assert (r["status"], r["reason"]) == ("failed", "no_path") and sim.walks == []
+    assert "flag 890" in r["hint"]
+
+
+def test_a_bump_into_an_object_a_story_flag_hides_names_the_flag():
+    from pipeline.world.mapdata import ObjectEvent
+
+    sim = Sim()
+    sim.world.map.objects = [ObjectEvent(local_id=24, graphics_id=1, x=2, y=2, elevation=0, script=0, flag_id=890,
+                                         movement_type=10)]
+    sim.on_walk = lambda sim, x, y: {"status": "failed", "reason": "blocked", "steps": 3, "hint": "object local id 24 at "
+                                     "(2,2) was in the way", "blocked": [[2, 1, "down"]],
+                                     "blocked_by": [{"local_id": 24, "at": [2, 2]}]}
+    r = sim.travel_to([0, 1])
+    assert r["closed"][0]["gate"] == "flag_clear:890" and "flag 890" in r["hint"]
+    flags = bytearray(200)
+    flags[890 // 8] |= 1 << (890 % 8)
+    sim.s.flags = bytes(flags)
+    r = sim.travel_to([0, 1])
+    assert "reads set" in r["closed"][0]["why"] and "map is loaded again" in r["hint"]
