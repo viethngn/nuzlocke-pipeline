@@ -502,3 +502,21 @@ def test_boss_notes_match_whole_words(tmp_path):
                                     "- 2026-11-22 t/e000003 [route]: nothing here"], boss=("tate-liza-271", "Tate&Liza"))
     assert L.boss_info(ex, name_or_id="tate-liza-271")["notes"] == ["Q: Tate and Liza double? A: yes",
                                                                    "[tate-liza-plan]: Surf both"]
+
+
+def test_gender_signs_keep_nidoran_apart(ex):
+    assert L.species_info(ex, name="Nidoran♂")["id"] == 32 == L.species_info(ex, name="nidoran m")["id"]
+    assert L.species_info(ex, name="Nidoran♀")["id"] == 29 == L.species_info(ex, name="nidoran f")["id"]
+    from pipeline.names import norm_words
+    assert norm_words(" Nidoran♂ ") == "nidoran m" and norm_words("Flabébé") == "flabebe"
+
+
+def test_boss_notes_any_case_but_function_words_only_as_a_name(tmp_path):
+    ex = _wiki_rom(tmp_path, ["- 2026-11-22 t/e000001: beat norman with Spinda gone"])
+    assert L.boss_info(ex, name_or_id="Norman")["notes"] == ["beat norman with Spinda gone"]
+    ex = _wiki_rom(tmp_path / "b", ["- 2026-11-22 t/e000001: May I suggest a plan",
+                                    "- 2026-11-22 t/e000002 [x]: May I? Then may we. May be",
+                                    "- 2026-11-22 t/e000003: Q: May I go? A: may be",
+                                    "- 2026-11-22 t/e000004: then May used Mudkip",
+                                    "- 2026-11-22 t/e000005: MAY's Mudkip"], boss=("may-12", "May"))
+    assert L.boss_info(ex, name_or_id="May")["notes"] == ["then May used Mudkip", "MAY's Mudkip"]

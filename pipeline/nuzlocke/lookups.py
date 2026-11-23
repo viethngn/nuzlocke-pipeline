@@ -14,6 +14,7 @@ from pathlib import Path
 
 from pipeline.battle.state import decode_status
 from pipeline.exec.navigator import TRAINER_FLAGS_START
+from pipeline.names import norm_words
 from pipeline.nuzlocke.families import families as build_families
 from pipeline.nuzlocke.ledger import RUN_OVER
 from pipeline.nuzlocke.rules import Rules, badge_count
@@ -126,7 +127,7 @@ def _label(ex, rows: list[dict], key: str) -> list[dict]:
 
 
 def _norm(s) -> str:
-    return "".join(ch for ch in str(s).lower().replace("é", "e") if ch.isalnum())
+    return norm_words(s).replace(" ", "")
 
 
 def _find(query, names: dict) -> tuple[object | None, list[str]]:
@@ -424,13 +425,23 @@ def _put_notes(out: dict, lines: list[str]) -> None:
         out["notes_left_out"] = len(lines) - len(notes)
 
 
+# English words that are also boss names ("May"): a line names such a boss only as a name, never as "you may"
+FUNCTION_WORDS = ("may", "will", "can", "might", "must", "shall")
+
+
 def _names_boss(b, text: str) -> bool:
-    """Whether a wiki line names the boss: its name as written or in capitals ("May", not "you may"), or its id with
-    or without the trailing number in the line's [topic] ("[tate-liza-plan]"), on word boundaries."""
+    """Whether a wiki line names the boss: its name in any case on word boundaries, or its id with or without the
+    trailing number in the line's [topic] ("[tate-liza-plan]"). A name that is an English function word matches
+    only in capitals ("MAY") or capitalised past a sentence's start ("then May used", not "May I suggest")."""
     def pat(s):     # "Tate&Liza" also matches "Tate and Liza" and "tate-liza"
         return r"\b" + r"\W+(?:and\W+)?".join(map(re.escape, re.findall(r"[^\W_]+", s))) + r"\b"
-    if any(re.search(pat(n), text) for n in (b["name"], b["name"].upper())):
-        return True
+    name = b["name"]
+    if name.casefold() not in FUNCTION_WORDS:
+        if re.search(pat(name), text, re.I):
+            return True
+    elif re.search(pat(name.upper()), text) or any(
+            not re.search(r"(?:^|[.!?:])\W*$", text[:m.start()]) for m in re.finditer(pat(name.capitalize()), text)):
+        return True     # a sentence starts at the line's start or after . ! ? or a "Q:" / "[topic]:" colon
     topic = re.match(r"\[([^\]]+)\]", text)
     ids = (b["id"], re.sub(r"-\d+$", "", b["id"]))
     return bool(topic) and any(re.search(pat(i), topic[1], re.I) for i in ids)
