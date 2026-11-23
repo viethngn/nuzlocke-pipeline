@@ -7,10 +7,15 @@ The game runs a coord event's script when the player steps on (x, y) at its elev
 {when, classes, moves_player, disables, sets, clears, setmetatile, specials, natives, message, unknown}:
 `when` = the checks the path passes ({"item": i, "held": b}, {"flag": f, "set": b}, {"var": v, "op": o, "value": n},
 {"check": <command>, "taken": b} for a branch on anything else); a value the script itself `setvar`s is followed, not
-listed. Classes of a branch:
-  push_back       moves the player (applymovement of object 0xFF) and does not write its own var off `value`;
+listed, and a side that contradicts what the path already passed (var != n, then var == n) is dropped. A battle with no
+script pointer goes on after the command. `warps` [[group, num, warp id, x, y]] and `moves_objects` [local id] are kept
+per branch. A path that ends inside a called routine right after its switch fell through (no case matched) is kept with
+`unsure`, but does not decide the trigger's kind or item when another branch exists. Classes of a branch:
+  push_back       moves the player (applymovement of object 0xFF whose movement holds a step: a turn in place is not
+                  one, STILL_ACTIONS) and does not write its own var off `value`;
   map_change      runs setmetatile;
-  unknown_effect  runs a special or a native (its number is kept: what it does is not known here);
+  unknown_effect  runs a special or a native (its number is kept: what it does is not known here), warps the player,
+                  or moves / places an object on a branch that leaves its own var at `value` (a puzzle, not a scene);
   scene           writes its own var off `value` (it will not fire again) or sets a flag, with no push-back;
   ambient         none of the above (weather, sound, a message);
   unknown         the walk could not follow it (unknown opcode, a relative or native jump, too many paths).
@@ -26,11 +31,26 @@ from pipeline.rom.extract.output import write_json
 from pipeline.rom.extract.script import decode_at, load_cmds, script_ptrs
 from pipeline.rom.tables import _addr
 
+WARP_CMDS = {"warp", "warpsilent", "warpdoor", "warpteleport", "warpspinenter", "warpmossdeepgym", "warpwhitefade"}
+
 PLAYER = 0xFF                    # OBJ_EVENT_ID_PLAYER
 SPECIAL_VARS = 0x8000            # gSpecialVar_*: specials and natives write them
 KIND_ORDER = ("push_back", "map_change", "unknown_effect", "unknown", "scene", "ambient")
 OP = {0: "<", 1: "==", 2: ">", 3: "<=", 4: ">=", 5: "!="}
 NOT = {0: 4, 1: 5, 2: 3, 3: 2, 4: 0, 5: 1}
+NO_CASE = "no case matched"
+# expansion 1.9.3 include/constants/event_object_movement.h: movement actions that leave the object on its tile:
+# FACE_* 0x00-0x03, DELAY_* 0x10-0x14, WALK_IN_PLACE_* 0x19-0x28, START_ANIM_IN_DIRECTION 0x39, FACE_PLAYER /
+# FACE_AWAY_PLAYER 0x3E-0x3F, LOCK / UNLOCK_FACING_DIRECTION 0x40-0x41, JUMP_IN_PLACE_* 0x46-0x4D,
+# FACE_ORIGINAL_DIRECTION 0x4E, NURSE_JOY_BOW 0x4F, and the effects 0x50-0x61 (ground effects, animation, visibility,
+# emotes, REVEAL_TRAINER, ROCK_SMASH_BREAK, CUT_TREE, priority, affine, reflection). Any other action may step.
+STILL_ACTIONS = frozenset({*range(0x00, 0x04), *range(0x10, 0x15), *range(0x19, 0x29), 0x39, *range(0x3E, 0x42),
+                           *range(0x46, 0x62)})
+STEP_END = 0xFE                  # MOVEMENT_ACTION_STEP_END
+MOVEMENT_MAX = 256
+# (local id, ...): commands that move or place an object (the player's own movement is moves_player)
+OBJECT_MOVES = {"applymovement", "applymovement_map", "setobjectxy", "setobjectxyperm", "copyobjectxytoperm", "addobject",
+                "addobject_map", "removeobject", "removeobject_map", "moverotatingtileobjects"}
 NOT_FOLLOWED = {"vgoto", "vcall", "vgoto_if", "vcall_if", "gotonative"}
 VAR_WRITES = {"setvar", "addvar", "subvar", "copyvar", "setorcopyvar", "specialvar"}
 PATH_LIMIT = 1024                # paths per script before the rest is written as unknown
@@ -49,7 +69,10 @@ def _branch(prev, prev2, cond: int, consts: dict, known: dict):
         v, x = prev.args
         if v in consts:
             return [(_cmp(consts[v], x) in true, None)]
-        return [(True, {"var": v, "op": OP[cond], "value": x}), (False, {"var": v, "op": OP[NOT[cond]], "value": x})]
+        ne = {k[2] for k in known if k[0] == "ne" and k[1] == v}       # values this path already knows it is not
+        return [(side, c) for side, c in ((True, {"var": v, "op": OP[cond], "value": x}),
+                                          (False, {"var": v, "op": OP[NOT[cond]], "value": x}))
+                if not (c["op"] == "==" and c["value"] in ne)]
     else:
         name = prev.name if prev is not None else None
         return [(True, {"check": name, "taken": True}), (False, {"check": name, "taken": False})]
@@ -92,19 +115,25 @@ def script_paths(rom, entry: int, cmds: dict, std: int | None):
                 why = f"{n} not followed"
                 break
             if n in ("end", "endram") or (n in ("return", "returnram") and not stack):
+                if n == "end" and stack and len(trail) > 1 and trail[-2].name in ("goto_if", "gotostd_if"):
+                    why = NO_CASE      # a called routine's switch with no case matched: maybe never in play
                 break
             if n in ("return", "returnram"):
                 pc, stack = stack[-1], stack[:-1]
                 continue
             # what the path knows: values it set itself
+            if n in VAR_WRITES:
+                known = {k: v for k, v in known.items() if k[:2] != ("ne", c.args[0])}
             if n == "setvar":
                 consts = {**consts, c.args[0]: c.args[1]}
             elif n in VAR_WRITES:
                 consts = {k: v for k, v in consts.items() if k != c.args[0]}
             elif n in ("special", "specialvar", "callnative"):
                 consts = {k: v for k, v in consts.items() if k < SPECIAL_VARS}
-            elif n not in ("compare_var_to_value", "goto_if", "call_if") and VAR_RESULT in consts:
+                known = {k: v for k, v in known.items() if k[0] != "ne" or k[1] < SPECIAL_VARS}
+            elif n not in ("compare_var_to_value", "goto_if", "call_if"):      # any other command may write it
                 consts = {k: v for k, v in consts.items() if k != VAR_RESULT}
+                known = {k: v for k, v in known.items() if k[:2] != ("ne", VAR_RESULT)}
             if n in ("setflag", "clearflag"):
                 known = {**known, ("flag", c.args[0]): n == "setflag"}
             elif n in ("additem", "removeitem"):
@@ -127,9 +156,7 @@ def script_paths(rom, entry: int, cmds: dict, std: int | None):
                                                        seen)[:5]
             elif n == "trainerbattle":
                 ptrs = script_ptrs(c)
-                if not ptrs:
-                    break
-                pc = ptrs[0]
+                pc = ptrs[0] if ptrs else nxt        # a won battle goes on after the command (or at its script)
             else:
                 pc = nxt
         # values the script made itself (an answer, a special's result) are no game state: not listed
@@ -144,6 +171,8 @@ def _side(taken, cond, n, target, nxt, stack, when, consts, known, trail, seen):
         if "var" in cond:
             if cond["op"] == "==":
                 consts = {**consts, cond["var"]: cond["value"]}
+            elif cond["op"] == "!=":
+                known = {**known, ("ne", cond["var"], cond["value"]): True}
         elif "flag" in cond:
             known = {**known, ("flag", cond["flag"]): cond["set"]}
         elif "item" in cond:
@@ -155,15 +184,39 @@ def _side(taken, cond, n, target, nxt, stack, when, consts, known, trail, seen):
     return target, stack, when, consts, known, trail, seen
 
 
-def branch_facts(trail, var: int, value: int, why) -> dict:
-    """The facts and classes of one path of a trigger whose var is `var` and fire value `value`."""
+def _steps(rom, movement: int) -> bool:
+    """Whether a movement script may move the object off its tile: any action not in STILL_ACTIONS (unknown included),
+    or one that can not be read."""
+    try:
+        for i in range(MOVEMENT_MAX):
+            b = rom.u8(movement + i)
+            if b == STEP_END:
+                return False
+            if b not in STILL_ACTIONS:
+                return True
+    except Exception:  # noqa: BLE001 - off the ROM: not known to stay
+        pass
+    return True
+
+
+def branch_facts(trail, var: int, value: int, why, rom=None) -> dict:
+    """The facts and classes of one path of a trigger whose var is `var` and fire value `value`. With `rom`, a player
+    movement counts only when its script may step (a turn in place is not a push)."""
     own = None
     f = {"moves_player": False, "disables": False, "sets": {"flags": [], "vars": []}, "clears": {"flags": []},
-         "setmetatile": 0, "specials": [], "natives": [], "message": False, "unknown": why if why != "loop" else None}
+         "setmetatile": 0, "specials": [], "natives": [], "message": False, "warps": [], "moves_objects": [],
+         "unknown": why if why not in ("loop", NO_CASE) else None}
+    if why == NO_CASE:
+        f["unsure"] = "ends inside a called routine where no case of its switch matched (maybe never in play)"
     for c in trail:
         n = c.name
         if n in ("applymovement", "applymovement_map") and c.args[0] == PLAYER:
-            f["moves_player"] = True
+            f["moves_player"] = f["moves_player"] or rom is None or _steps(rom, c.args[1])
+        elif n in WARP_CMDS:
+            f["warps"].append(c.args[:5])
+        elif n in OBJECT_MOVES:
+            if not (n in ("applymovement", "applymovement_map") and rom is not None and not _steps(rom, c.args[1])):
+                f["moves_objects"].append(c.args[0] if c.args else None)
         elif n in VAR_WRITES - {"specialvar"} and var and c.args[0] == var:
             own = c.args[1] if n == "setvar" else "changed"
         if n == "setvar" and c.args[0] < SPECIAL_VARS:
@@ -186,7 +239,8 @@ def branch_facts(trail, var: int, value: int, why) -> dict:
         cls.append("push_back")
     if f["setmetatile"]:
         cls.append("map_change")
-    if f["specials"] or f["natives"]:
+    # a warp, or an object moved or placed by a trigger that stays live (a puzzle, not a one-time scene)
+    if f["specials"] or f["natives"] or f["warps"] or (f["moves_objects"] and not f["disables"]):
         cls.append("unknown_effect")
     if f["unknown"]:
         cls.append("unknown")
@@ -217,15 +271,16 @@ def coord_triggers(rom, profile, maps) -> tuple[dict, Counter]:
                 paths.append(([], [], f"more than {PATH_LIMIT} paths"))
             branches, keys = [], set()
             for when, trail, why in paths:
-                b = {"when": when, **branch_facts(trail, var, value, why)}
+                b = {"when": when, **branch_facts(trail, var, value, why, rom)}
                 if b["unknown"]:
                     bad[b["unknown"].split(" at ")[0].split(" (")[0]] += 1
                 k = repr(b)
                 if k not in keys:
                     keys.add(k)
                     branches.append(b)
-        kinds = {k for b in branches for k in b["classes"]}
-        pushes = [b for b in branches if "push_back" in b["classes"]]
+        sure = [b for b in branches if "unsure" not in b] or branches     # an unsure branch alone decides nothing
+        kinds = {k for b in sure for k in b["classes"]}
+        pushes = [b for b in sure if "push_back" in b["classes"]]
         items = [{w["item"] for w in b["when"] if "item" in w and not w["held"]} for b in pushes]
         common = set.intersection(*items) if items else set()
         out.setdefault(e["map"], []).append({

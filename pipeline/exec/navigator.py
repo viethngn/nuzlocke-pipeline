@@ -85,7 +85,9 @@ def double_walls(watchers: list[dict], fight: bool) -> set:
 
 
 def fires(rec: dict, elevation: int) -> bool:
-    """A coord event runs only for a player on its elevation (0: any elevation)."""
+    """A coord event runs only for a player on its elevation (0: any elevation). `elevation` is the one the game
+    compares (PlayerGetElevation: the last other than 0 and 15, so on a 0 tile the one he came with): see plan_path's
+    `crossed`."""
     return rec["elevation"] in (0, elevation)
 
 
@@ -203,7 +205,8 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
     A warp event that is not the goal costs WALL_COST too, and an arrow warp is never left its way.
     An off-map tile (a connected map's strip) is entered only as the goal.
     `triggers`: {tile: elevations} of step triggers (trigger_costs); one entered at its elevation (0: any) costs
-    TRIGGER_COST. `crossed`, when given, is filled with (x, y, elevation) of each tile the path enters.
+    TRIGGER_COST. `crossed`, when given, is filled with (x, y, elevation) of each tile the path enters (on a 0 tile the
+    elevation the player came with: the one a coord event there compares).
     A live object whose template never moves (still_objects) is a wall; any other live object costs NPC_COST."""
     if start == goal:
         return []
@@ -252,8 +255,9 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
         if (x, y) == goal:
             path, tiles = [], []
             while st in parent:
-                tiles.append(st[:3])
-                st, d = parent[st]
+                prev, d = parent[st]
+                tiles.append((st[0], st[1], st[2] or prev[2]))
+                st = prev
                 path.append(d)
             if crossed is not None:
                 crossed[:] = tiles[::-1]
@@ -277,7 +281,7 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
                     continue
                 lx, ly, nel = land
                 cost = LEDGE_COST + turn + (NPC_COST if (lx, ly) in npcs else 0.0) + (SIGHT_COST if (lx, ly) in sight else 0.0) \
-                    + (WALL_COST if (lx, ly) in walls else 0.0) + trig(lx, ly, nel)
+                    + (WALL_COST if (lx, ly) in walls else 0.0) + trig(lx, ly, nel or el)
                 if avoid_grass and B.is_tall_grass(world.behavior(lx, ly)):
                     cost += GRASS_COST
                 nxt = (lx, ly, nel, False, d)
@@ -294,7 +298,7 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
                     cost += SIGHT_COST
                 if (nx, ny) in walls:
                     cost += WALL_COST
-                cost += trig(nx, ny, ent[0])
+                cost += trig(nx, ny, ent[0] or el)      # a 0 tile keeps the elevation a coord event compares
                 if avoid_grass and B.is_tall_grass(tmb):
                     cost += GRASS_COST
                 nxt = (nx, ny, ent[0], ent[1], d)
