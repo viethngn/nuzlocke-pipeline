@@ -892,7 +892,10 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                               f"the way that avoids every step trigger passes where {who} would see you; a way around "
                               f"them ({len(alt)} steps) exists but crosses step triggers: "
                               + "; ".join(t["what"] for t in ts)
-                              + ". Nothing was pressed: call again with fight_trainers=True to walk on and fight, or "
+                              + (". Nothing was pressed" if not steps else
+                                 f". {steps} step{'s were' if steps > 1 else ' was'} taken and you stand at "
+                                 f"({s.x},{s.y}); nothing more was pressed")
+                              + ": call again with fight_trainers=True to walk on and fight, or "
                               "walk_to a tile on the way around to take it")
                     out["detour"] = True
                     out["detour_triggers"] = ts

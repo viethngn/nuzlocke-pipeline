@@ -128,6 +128,11 @@ def trigger_view(rec: dict, item_name) -> dict:
     if int(rec["script"], 16) == 0:         # no script: a weather change (var = the weather)
         return {**out, "what": f"a step trigger at ({x},{y}) changes the weather"}
     what = f"a step trigger at ({x},{y}) {_DOES.get(rec['kind'], _DOES['unknown'])}"
+    warps = list(dict.fromkeys(f"{w[0]}.{w[1]}" for b in rec["branches"] for w in b.get("warps") or ()))
+    if rec["kind"] == "unknown_effect" and warps:          # a scene that ends in a warp: name where it goes
+        what = f"a step trigger at ({x},{y}) warps you to map {' or '.join(warps)}" + (
+            " (and runs code the reader can not follow)" if any(b.get("specials") or b.get("natives") or b.get("moves_objects")
+                                                                 for b in rec["branches"]) else "")
     if rec["kind"] == "push_back":
         if rec["item"] is not None:
             out["item"] = item_name(rec["item"])

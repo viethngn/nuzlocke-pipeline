@@ -68,15 +68,24 @@ class GateView:
         return None if self.key_items is None or i in self.unread else i in self.key_items
 
     def check(self, edge: dict) -> tuple[bool, str | None]:
-        """(open, why closed)."""
+        """(open, why closed). A gate edge with `also` (a cluster mixing gates) is open only when every gate is."""
+        for g in edge.get("also", ()):
+            ok, why = self.check({**edge, "gate": g, "also": ()})
+            if not ok:
+                return ok, why
         if edge["kind"] == "script_warp":
             if edge["gate"] != "prompt_door":
                 return False, "a story script moves you there; it can not be walked"
             for n in edge.get("needs", ()):
-                if self._need(n) is False:
+                ok = self._need(n)
+                if ok is False:
                     return False, (f"the door at {tuple(edge['at'])} of map {edge['map']} opens only {self.need_text(n)}"
                                    + (": the bag is unread" if "item" in n and self.holds(n["item"]) is None else ""))
-            return True, None       # a check that can not be read (a game variable) is tried at the door
+                if ok is None and n.get("picks"):      # read after the question: it picks the room, not the lock
+                    return False, (f"which room the door at {tuple(edge['at'])} of map {edge['map']} leads to is picked "
+                                   + ("by a game variable" if "var" in n else f"by its {n.get('check')} check")
+                                   + " (not readable)")
+            return True, None       # a lock that can not be read (a game variable) is named before the trip (unknown_doors)
         g = edge["kind"] == "gate" and edge["gate"]
         if not g:
             return True, None
@@ -91,7 +100,8 @@ class GateView:
         if g.startswith("item:"):
             i = int(g.split(":")[1])
             if self.holds(i) is None:
-                return False, f"a step trigger past {tuple(edge['at'])} of map {edge['map']} needs item {i}: the bag is unread"
+                return False, (f"a step trigger past {tuple(edge['at'])} of map {edge['map']} needs "
+                               f"{self.item_names.get(i, f'item {i}')}: the bag is unread")
             return (True, None) if i in self.key_items else (
                 False, f"a step trigger past {tuple(edge['at'])} of map {edge['map']} turns you back unless you carry "
                        f"{self.item_names.get(i, f'item {i}')}")
@@ -111,6 +121,17 @@ class GateView:
         if not have:
             return False, f"{move} needs its HM in the bag (not there)"
         return True, None
+
+    def unknown_doors(self, edges) -> list[dict]:
+        """[{map, at, needs}] for the prompt doors among `edges` whose lock can not be read (a game variable, another
+        check): planned open, they may still refuse at the door."""
+        out = []
+        for e in edges:
+            locks = [self.need_text(n) for n in e.get("needs", ()) if e.get("gate") == "prompt_door"
+                     and not n.get("picks") and self._need(n) is None]
+            if locks:
+                out.append({"map": e["map"], "at": list(e["at"]), "needs": locks})
+        return out
 
     def _need(self, n: dict) -> bool | None:
         """Whether a prompt door's check holds now; None when it can not be read (a game variable, another check)."""
@@ -709,6 +730,12 @@ class TravelMixin:
                     why = plan["reason"] if shut is None else "the player's region has no open way in the stored graph"
                     return res("failed", "no_path", hint=why + seen_live + no_warp, **({"closed": plan["closed"]} | more))
             else:
+                if not legs and not confirm and (doors := gates.unknown_doors(plan["edges"])):
+                    return res("interrupted", "door_condition_unknown", doors=doors,
+                               hint="nothing was pressed: the way goes through " + "; ".join(
+                                   f"the door at {tuple(d['at'])} of map {d['map']}, which opens only "
+                                   + " and ".join(d["needs"]) for d in doors)
+                               + ". Call again with confirm=True to walk there anyway (it may refuse at the door)")
                 edge = plan["edges"][0]
                 for e in plan["edges"][1:]:        # one tile per current node: ride the whole run in one walk
                     if edge["gate"] != "current" or e["gate"] != "current" or e["map"] != edge["map"]:
@@ -735,7 +762,7 @@ class TravelMixin:
                 leg["triggers_on_path"] = r["triggers_on_path"]
             trig = {"trigger": r["trigger"]} if r.get("trigger") else {}
             if r["status"] != "done":
-                if r["reason"] in ("prompt_door", "door_locked", "no_door_front"):     # calling again would ask again
+                if r["reason"] in ("prompt_door", "door_locked", "no_door_front", "door_ahead"):     # calling again would ask again
                     return res(r["status"], r["reason"], self._state(), r.get("hint"),
                                **({"door": r["door"]} if r.get("door") else {}),
                                **({"resume": "answer_prompt('yes') to go through, then call travel_to again with the "
@@ -971,6 +998,7 @@ class TravelMixin:
         back = (front[0] - DELTA[d][0], front[1] - DELTA[d][1])
         steps = 0
         way = [back, front] if mine(back) and not ((s.x, s.y) == front and s.facing == d) else [front]
+        r = None
         for t in way:
             if (s.x, s.y) == t:
                 continue
@@ -980,10 +1008,18 @@ class TravelMixin:
                 r["steps"] = steps
                 return r
             s = self._state()
+        if r is not None and (f"{s.map_group}.{s.map_num}" != edge["map"] or (s.x, s.y) != front):
+            r["steps"] = steps
+            return r                 # the walk ended elsewhere (a warp on the way): A is pressed only on the front tile
         r = self.interact(d)
         steps += r.get("steps", 0)
         text = " ".join(x for x in dict.fromkeys((r.get("hint"), self._state().text)) if x)
         door = {"at": list(at), "map": edge["map"], "face": d}
+        if r["reason"] == "door_ahead":
+            return {"status": "failed", "reason": "door_ahead", "steps": steps, "door": door,
+                    "hint": f"you stand on {front}, the tile in front of {where}, facing {s.facing}: interact refused to "
+                            f"turn {d} toward it (the press would step through the door). Face {d} on {front}, then "
+                            "interact() to hear its question"}
         if r["reason"] == "choice_prompt":
             return {"status": "interrupted", "reason": "prompt_door", "steps": steps, "door": door,
                     "hint": f"{where} asks: {text!r}. This yes/no is the door's own question: answer_prompt('yes') to go "

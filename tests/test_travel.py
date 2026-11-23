@@ -759,7 +759,7 @@ def _door_sim(text, prompt):
 
 def test_travel_walks_up_to_a_prompt_door_facing_it_and_stops_at_its_question():
     sim = _door_sim("SPEED ROOM, the sign says. Do you want to go through?", True)
-    r = sim.travel_to([8, 1, 5, 5])
+    r = sim.travel_to([8, 1, 5, 5], confirm=True)
     assert sim.walks == [(1, 2, False), (1, 1, False)] and sim.interacts == ["up"] and sim.chooses == []
     assert (r["status"], r["reason"], r["door"]) == ("interrupted", "prompt_door", {"at": [1, 0], "map": "8.1",
                                                                                      "face": "up"})
@@ -769,7 +769,7 @@ def test_travel_walks_up_to_a_prompt_door_facing_it_and_stops_at_its_question():
 
 def test_a_prompt_door_that_says_it_is_locked_fails_and_names_what_opens_it():
     sim = _door_sim("This door appears to be locked right now.", False)
-    r = sim.travel_to([8, 1, 5, 5])
+    r = sim.travel_to([8, 1, 5, 5], confirm=True)
     assert (r["status"], r["reason"]) == ("failed", "door_locked") and "resume" not in r
     assert "locked right now" in r["hint"] and "0x4085 >= 6" in r["hint"]
 
@@ -878,7 +878,7 @@ def test_a_prompt_door_front_the_live_grid_walls_off_is_not_walked_to():
     sim = _door_sim("SPEED ROOM. Go through?", True)
     for x, y in ((1, 0), (0, 1), (2, 1), (1, 2)):   # the door, and a script walled its only front tile in
         sim.world.grid[(y + MAP_OFFSET) * sim.world.grid_width + x + MAP_OFFSET] = 1 << 10
-    r = sim.travel_to([8, 1, 5, 5])
+    r = sim.travel_to([8, 1, 5, 5], confirm=True)
     assert (r["status"], r["reason"]) == ("failed", "no_door_front") and sim.walks == [] and sim.interacts == []
     assert "live grid" in r["hint"]
 
@@ -931,3 +931,42 @@ def test_a_room_in_memory_that_cannot_be_read_says_so():
     sim._live_nodes = lambda s, w: None
     r = sim.travel_to([0, 0])
     assert r["reason"] == "no_path" and r["live_unread"] is True and "could not be read" in r["hint"]
+
+
+def test_a_door_whose_lock_cannot_be_read_stops_the_trip_before_any_press_until_confirmed():
+    """Review of 431d36a: the lock was named only at the door, after every earlier leg was walked."""
+    sim = _door_sim("SPEED ROOM. Go through?", True)
+    r = sim.travel_to([8, 1, 5, 5])
+    assert (r["status"], r["reason"]) == ("interrupted", "door_condition_unknown") and sim.walks == []
+    assert r["doors"] == [{"map": "8.1", "at": [1, 0], "needs": [GateView().need_text(
+        {"var": 0x4085, "op": ">=", "value": 6})]}]
+    assert "confirm=True" in r["hint"] and "0x4085 >= 6" in r["hint"]
+
+
+def test_a_door_whose_room_a_variable_picks_after_the_question_is_closed_for_planning():
+    door = {**edge("8.1:0", "8.1:1", "script_warp", "prompt_door", at=(1, 0)),
+            "needs": [{"var": 0x4085, "op": "==", "value": 3, "picks": True}]}
+    ok, why = GateView().check(door)
+    assert not ok and "which room the door at (1, 0) of map 8.1 leads to is picked by a game variable (not readable)" == why
+    assert GateView().unknown_doors([door]) == []
+
+
+def test_a_door_reached_from_the_side_that_interact_refuses_names_its_front_tile_and_no_resume():
+    sim = _door_sim("SPEED ROOM. Go through?", True)
+    sim.interact = lambda d=None: {"status": "failed", "reason": "door_ahead", "steps": 0, "hint": "door"}
+    r = sim.travel_to([8, 1, 5, 5], confirm=True)
+    assert r["reason"] == "door_ahead" and "resume" not in r
+    assert "(1, 1)" in r["hint"] and "Face up" in r["hint"]
+
+
+def test_a_walk_to_the_door_front_that_lands_elsewhere_presses_nothing_there():
+    sim = _door_sim("SPEED ROOM. Go through?", True)
+    sim.on_walk = lambda sim, x, y: warp_to(sim, "0.0", (3, 3)) if (x, y) == (1, 1) else None
+    r = sim.travel_to([8, 1, 5, 5], confirm=True)
+    assert sim.interacts == [] and r["legs"][0]["result"] == "done/reached"
+
+
+def test_the_unread_bag_refusal_names_the_item():
+    e = {**edge("0.0:0", "0.0:2", "gate", "item:734", at=(5, 5))}
+    ok, why = GateView(item_names={734: "Go-Goggles"}).check(e)
+    assert not ok and "needs Go-Goggles: the bag is unread" in why

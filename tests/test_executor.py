@@ -1264,3 +1264,15 @@ def test_a_step_onto_a_trigger_that_did_not_land_says_what_was_seen():
     r = _with_triggers(sim, _trig((3, 0), message=False)).walk_to(6, 0)
     assert r["reason"] == "step_trigger" and "did not land (an object there or a lost press" in r["hint"]
     assert "left you at" not in r["hint"]
+
+
+def test_a_trigger_detour_stop_after_a_replan_mid_walk_says_how_far_the_walk_went():
+    """Review of 6af6f25: an unseen object refuses the first way; the re-plan's stop is not "Nothing was pressed"."""
+    cells = {(3, y): (1, 0) for y in (1, 2, 4)}
+    sim = Sim(make_world(cells=cells), pos=(0, 3), facing="right", walls=set(cells) | {(3, 3)})
+    ex = _with_triggers(sim, _trig((3, 0), message=False))
+    ex._watchers = lambda s, w: [{"tiles": {(3, 5)}, "at": [3, 7], "trainer": "Hiker Ed", "team": []}]
+    r = ex.walk_to(6, 3)
+    assert r["reason"] == "trainer_ahead" and r["steps"] > 0
+    assert "Nothing was pressed" not in r["hint"]
+    assert f"{r['steps']} steps were taken" in r["hint"] and f"({sim.s.x},{sim.s.y})" in r["hint"]

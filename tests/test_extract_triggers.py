@@ -182,8 +182,13 @@ def build_more():
     b.put(0x4600, compare(0x4050, 1) + goto_if(5, 0x4640) + END)
     b.put(0x4640, compare(0x4050, 1) + goto_if(1, 0x4680) + END)
     b.put(0x4680, SETMETATILE + END)
+    # a push, then a switch in the main script: no case matched releases the player and ends
+    b.put(0x4700, move_player(0x7E10) + compare(0x4001, 1) + goto_if(1, 0x4740) + b"\x6b" + END)
+    b.put(0x4740, setvar(OWN, 1) + END)
+    b.put(0x4800, b"\xd3\x01\x00" + END)                                       # moverotatingtileobjects 1 (a puzzle)
     b.events(coords=[coord(7, 7, 0x4000), coord(8, 8, 0x4100), coord(8, 9, 0x4200), coord(9, 9, 0x4300),
-                     coord(9, 10, 0x4400), coord(10, 10, 0x4500), coord(11, 11, 0x4600)])
+                     coord(9, 10, 0x4400), coord(10, 10, 0x4500), coord(11, 11, 0x4600), coord(12, 12, 0x4700),
+                     coord(13, 13, 0x4800)])
     ctx = ctx_for(b, [mi(group=0, num=1, events=0x1000)])
     return {tuple(r["at"]): r for r in coord_triggers(ctx.rom, ctx.profile, ctx.data["maps"])[0]["0.1"]}
 
@@ -212,6 +217,18 @@ def test_a_switch_end_no_case_reaches_is_kept_but_does_not_decide_the_kind():
     assert unsure["classes"] == ["push_back"] and unsure["unknown"] is None
 
 
+def test_a_main_script_switch_end_past_a_release_does_not_decide_the_kind():
+    """Review of 109c74a: one-time rival scenes stayed unknown_effect through an `end` after `releaseall`."""
+    r = build_more()[(12, 12)]
+    assert r["kind"] == "scene" and "push_back" not in r["kinds"]
+    assert [b["classes"] for b in r["branches"] if b.get("unsure")] == [["push_back"]]
+
+
+def test_a_rotating_tile_puzzle_number_is_no_object():
+    r = build_more()[(13, 13)]
+    assert r["kind"] == "unknown_effect" and r["branches"][0]["moves_objects"] == [None]
+
+
 def test_a_side_that_contradicts_what_the_path_knows_is_dropped():
     r = build_more()[(11, 11)]
     assert r["kind"] == "ambient" and all(b["setmetatile"] == 0 for b in r["branches"])
@@ -235,5 +252,5 @@ def test_the_survey_cases_on_seaglass():
     mf = t[("24.0", (14, 18))]
     assert (mf["kind"], mf["var"], 819 in mf["sets"]["flags"]) == ("scene", 0x40BF, True)
     assert ("0.26", (17, 37)) not in t and t[("0.26", (17, 38))]["kind"] == "ambient"
-    assert Counter(r["kind"] for rs in d.values() for r in rs) == {"ambient": 121, "scene": 111, "unknown_effect": 83,
+    assert Counter(r["kind"] for rs in d.values() for r in rs) == {"ambient": 121, "scene": 118, "unknown_effect": 76,
                                                       "push_back": 34, "map_change": 24}

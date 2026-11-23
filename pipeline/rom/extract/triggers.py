@@ -9,7 +9,7 @@ The game runs a coord event's script when the player steps on (x, y) at its elev
 {"check": <command>, "taken": b} for a branch on anything else); a value the script itself `setvar`s is followed, not
 listed, and a side that contradicts what the path already passed (var != n, then var == n) is dropped. A battle with no
 script pointer goes on after the command. `warps` [[group, num, warp id, x, y]] and `moves_objects` [local id] are kept
-per branch. A path that ends inside a called routine right after its switch fell through (no case matched) is kept with
+per branch. A path that ends right after a switch fell through (no case matched; a release or closemessage between) is kept with
 `unsure`, but does not decide the trigger's kind or item when another branch exists. Classes of a branch:
   push_back       moves the player (applymovement of object 0xFF whose movement holds a step: a turn in place is not
                   one, STILL_ACTIONS) and does not write its own var off `value`;
@@ -39,6 +39,7 @@ KIND_ORDER = ("push_back", "map_change", "unknown_effect", "unknown", "scene", "
 OP = {0: "<", 1: "==", 2: ">", 3: "<=", 4: ">=", 5: "!="}
 NOT = {0: 4, 1: 5, 2: 3, 3: 2, 4: 0, 5: 1}
 NO_CASE = "no case matched"
+QUIET = ("release", "releaseall", "closemessage")    # between a switch and its `end`: no effect of their own
 # expansion 1.9.3 include/constants/event_object_movement.h: movement actions that leave the object on its tile:
 # FACE_* 0x00-0x03, DELAY_* 0x10-0x14, WALK_IN_PLACE_* 0x19-0x28, START_ANIM_IN_DIRECTION 0x39, FACE_PLAYER /
 # FACE_AWAY_PLAYER 0x3E-0x3F, LOCK / UNLOCK_FACING_DIRECTION 0x40-0x41, JUMP_IN_PLACE_* 0x46-0x4D,
@@ -115,8 +116,9 @@ def script_paths(rom, entry: int, cmds: dict, std: int | None):
                 why = f"{n} not followed"
                 break
             if n in ("end", "endram") or (n in ("return", "returnram") and not stack):
-                if n == "end" and stack and len(trail) > 1 and trail[-2].name in ("goto_if", "gotostd_if"):
-                    why = NO_CASE      # a called routine's switch with no case matched: maybe never in play
+                last = [x.name for x in trail[:-1] if x.name not in QUIET][-1:]
+                if n == "end" and last in (["goto_if"], ["gotostd_if"]):
+                    why = NO_CASE      # a switch with no case matched (a release or a closed message aside): maybe never in play
                 break
             if n in ("return", "returnram"):
                 pc, stack = stack[-1], stack[:-1]
@@ -207,7 +209,7 @@ def branch_facts(trail, var: int, value: int, why, rom=None) -> dict:
          "setmetatile": 0, "specials": [], "natives": [], "message": False, "warps": [], "moves_objects": [],
          "unknown": why if why not in ("loop", NO_CASE) else None}
     if why == NO_CASE:
-        f["unsure"] = "ends inside a called routine where no case of its switch matched (maybe never in play)"
+        f["unsure"] = "ends right after a switch where no case matched (maybe never in play)"
     for c in trail:
         n = c.name
         if n in ("applymovement", "applymovement_map") and c.args[0] == PLAYER:
@@ -216,7 +218,8 @@ def branch_facts(trail, var: int, value: int, why, rom=None) -> dict:
             f["warps"].append(c.args[:5])
         elif n in OBJECT_MOVES:
             if not (n in ("applymovement", "applymovement_map") and rom is not None and not _steps(rom, c.args[1])):
-                f["moves_objects"].append(c.args[0] if c.args else None)
+                # moverotatingtileobjects' argument is a puzzle number, not a local id: the objects are not named
+                f["moves_objects"].append(c.args[0] if c.args and n != "moverotatingtileobjects" else None)
         elif n in VAR_WRITES - {"specialvar"} and var and c.args[0] == var:
             own = c.args[1] if n == "setvar" else "changed"
         if n == "setvar" and c.args[0] < SPECIAL_VARS:
