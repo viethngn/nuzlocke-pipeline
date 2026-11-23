@@ -198,7 +198,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._items_unread = False               # a battle open at a restart: its earlier item lines are not counted
         self._items_ctx: tuple | None = None     # (foe party, player names) read once per battle for trainer_items
         self._run_tries: int | None = 0          # this battle's run actions that reached the escape formula; None: unknown
-        self._battle_key: int | None = None      # trainer battles the run ledger closed: a rematch keeps the foe ids
+        self._battle_key: int | None = None      # battle_starts in the run ledger: a rematch keeps the foe ids
 
     # -- primitives ---------------------------------------------------------------------------
     def _begin(self, goal: dict) -> Call:
@@ -1518,15 +1518,17 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._run_tries = 0
 
     def _check_new_battle(self) -> None:
-        """A different gEnemyParty[0].personality than the last call saw, or another trainer battle closed in the run's
-        log (a rematch keeps the foe's personalities), is a new battle: drop what a battle that was closed late (by the
-        recorder, or ended under press_buttons) left behind."""
+        """A different gEnemyParty[0].personality than the last call saw, or another battle_start in the run's log (a
+        rematch keeps the foe's personalities; any kind, so a trainer battle logged with an unread kind counts too), is
+        a new battle: drop what a battle that was closed late (by the recorder, or ended under press_buttons) left
+        behind."""
         try:
             led = self.run_ledger() if self.run_ledger else None
-            key = None if led is None else len(led.trainer_battles)    # a reloaded ledger is a new object, same battle
+            key = None if led is None else led.battle_starts    # a reloaded ledger is a new object, same battle
         except Exception:  # noqa: BLE001 - no ledger: the personality alone tells battles apart
             key = None
-        if key is not None and self._battle_key not in (None, key):
+        # a late start is written by a call of the battle the actor is already in: no reset mid-battle
+        if key is not None and self._battle_key not in (None, key) and not led.last_battle.get("late"):
             self._reset_battle()
         if key is not None:
             self._battle_key = key

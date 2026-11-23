@@ -1563,16 +1563,22 @@ def evolution_packet(mon, from_species: int, to_species: int, tables) -> dict:
     }
 
 
+def match_trainers(enemy_party, trainers: list[dict]) -> list[dict]:
+    """The trainers (extracted/trainers.json rows) whose party matches `enemy_party` in species and level per slot
+    (RAM holds no trainer id); none for an unread party."""
+    party = [(m.species, m.level) for m in enemy_party or []]
+    return [t for t in trainers if party and [(m.get("species"), m.get("level")) for m in t.get("party") or []] == party]
+
+
 def trainer_items(enemy_party, trainers: list[dict], used: list[str], used_unknown: bool = False) -> dict | None:
     """The foe trainer's bag items (extracted/trainers.json), matched by its party (species and level per slot: RAM
     holds no trainer id), minus one per item in `used` (this battle's item lines naming someone other than the player). Several
     matches with different items: {"items_unknown": [names]}. {"unknown": why}: the party is unread or no trainer has it.
     None: a matched trainer with no items. `used_unknown`: an item
     line's owner or some of this battle's lines are unread: `items` is then an upper bound (never fewer than it has)."""
-    party = [(m.species, m.level) for m in enemy_party or []]
-    hits = [t for t in trainers if party and [(m.get("species"), m.get("level")) for m in t.get("party") or []] == party]
+    hits = match_trainers(enemy_party, trainers)
     if not hits:
-        return {"unknown": "the foe's party is unread" if not party else "no trainer in the ROM's data has this party"}
+        return {"unknown": "the foe's party is unread" if not enemy_party else "no trainer in the ROM's data has this party"}
     lists = [[i["item_name"] for i in t.get("items") or [] if i.get("item_name")] for t in hits]
     if not any(lists):
         return None
