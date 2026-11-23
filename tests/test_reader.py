@@ -112,7 +112,8 @@ def test_summary_compact_shape():
     m = st.summary()["party"][0]
     assert set(m) == {"nick", "species", "lv", "hp", "status"}
     assert m["hp"] == "19/21" and m["nick"] == "RALTS"
-    assert set(st.summary()) == {"frame", "mode", "map", "pos", "elevation", "facing", "player", "party", "enemy"}
+    assert set(st.summary()) == {"frame", "mode", "map", "pos", "elevation", "facing", "player", "player_gender", "party",
+                                "enemy"}
 
 
 def test_battle_decodes_enemy_until_empty():
@@ -289,6 +290,7 @@ def test_player_gender_from_the_profile_symbol_only():
     for byte, want in ((0, "male"), (1, "female"), (2, None), (0xFF, None)):
         f = Fake()
         f.mem[SB2 + 8] = bytes([byte])
-        assert read_state(f, p).player_gender == want
+        st = read_state(f, p)
+        assert st.player_gender == want and st.summary()["player_gender"] == want   # null says it is unread
         assert f.trips <= 2
     assert read_state(Fake(), make_profile()).player_gender is None     # no symbol: unknown, never guessed

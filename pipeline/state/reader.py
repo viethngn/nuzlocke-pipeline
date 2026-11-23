@@ -98,6 +98,7 @@ class GameState:
             "elevation": self.elevation,
             "facing": self.facing,
             "player": self.player_name,
+            "player_gender": self.player_gender,
             "party": [_mon_summary(m) for m in self.party],
             "enemy": None
             if self.enemy_party is None

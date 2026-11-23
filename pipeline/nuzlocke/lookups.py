@@ -637,9 +637,9 @@ def boss_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
         mine = [b for b in hits if not _variant(b, starter).startswith("not yours")]
         hits, left_out = mine, len(hits) - len(mine)
     gender = getattr(state, "player_gender", None)
-    if gender and len(hits) > 1:        # the other player gender's fights too, while one of this run's stays
+    if gender and len(hits) > 1:        # the other player gender's fights too, while one tagged for this one stays
         mine = [b for b in hits if (b.get("variant") or {}).get("player_gender") in (None, gender)]
-        if mine:
+        if any((b.get("variant") or {}).get("player_gender") == gender for b in mine):
             hits, left_out = mine, left_out + len(hits) - len(mine)
     extra = {"variants_left_out": left_out, "starter": starter, "player_gender": gender} if left_out else {}
     if len(hits) == 1:
