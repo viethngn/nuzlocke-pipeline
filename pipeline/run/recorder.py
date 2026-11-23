@@ -133,6 +133,26 @@ def _lines(text) -> list[str]:
     return [ln.strip() for ln in (text or "").split("\n") if ln.strip()]
 
 
+WALK_SAID = re.compile(r'on screen: "(.*)"(?=; |$)', re.S)      # a walk's stop hint quoting the screen
+
+
+def _said(tool, out) -> list[str]:
+    """The game's own lines in a call's text or hint, for its `dialogue` event: the tool's own messages never are
+    (the naming keyboard's, the hatch and unknown-screen advice, the battle hint, a walk's stop hint around what it
+    quotes from the screen)."""
+    from pipeline.exec.dialogue import HATCH_PROMPT_HINT, UNKNOWN_SCREEN_HINT
+    from pipeline.exec.hatch import HAND_STEPS
+    if out.get("reason") == "naming_keyboard":       # its hint is the tool's alone
+        return []
+    raw = out.get("text") or out.get("hint") or ""
+    if tool in WALK_TOOLS and (m := WALK_SAID.search(raw)):
+        raw = m.group(1)
+    own = (HATCH_PROMPT_HINT, UNKNOWN_SCREEN_HINT, HAND_STEPS, "the hatch scene did not reach its nickname question",
+           "this looks like an Egg hatching")
+    return [ln for ln in _lines(raw) if not ln.startswith((BATTLE_HINT_PREFIX, "entered map"))
+            and not any(o in ln for o in own)]
+
+
 def _party_ids(state, shed=frozenset()) -> list:
     """mon_key per party member: a Shedinja shares its Ninjask's personality, so it keys apart (D-136)."""
     return [mon_key(m.personality, m.species, shed) for m in getattr(state, "party", []) or [] if hasattr(m, "personality")]
@@ -854,8 +874,7 @@ class Recorder:
                                      "first_visit": first, "name": self._map_name(*key)},
                        after, shot=first, ids=ids)
         self._progress_events(before, after, ids)
-        lines = [ln for ln in _lines(out.get("text") or out.get("hint"))
-                 if not ln.startswith(BATTLE_HINT_PREFIX) and not ln.startswith("entered map")]
+        lines = _said(tool, out)
         if tool in DIALOGUE_TOOLS and lines and (tool not in WALK_TOOLS
                                               or out.get("reason") == "dialogue"):
             self._emit("dialogue", {"lines": lines}, after, ids=ids)
