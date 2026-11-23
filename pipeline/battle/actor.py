@@ -476,10 +476,10 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             out["trainer_items"] = items
         return out
 
-    def _trainer_items(self) -> dict | None:
+    def _trainer_items(self, two: bool = False) -> dict | None:
         """preview.trainer_items for this battle: a use counts when its line names someone other than the player
         ("You" or the player's name); with the player's name unread such a line's owner is unknown (used_unknown).
-        The foe party and the player's name are read once per battle."""
+        The foe party and the player's name are read once per battle. `two`: two opponents."""
         try:
             if self._trainers is None:
                 import json
@@ -492,13 +492,13 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                 party = getattr(gs, "enemy_party", None)
                 me = frozenset({"you", str(getattr(gs, "player_name", "") or "").strip().casefold()} - {""})
                 if not party:
-                    return trainer_items(party, self._trainers, [])     # unread: said, not cached
+                    return trainer_items(party, self._trainers, [], two=two)     # unread: said, not cached
                 self._items_ctx = (party, me)
             party, me = self._items_ctx
             other = [e["item"] for e in self._items_used if str(e.get("user") or "").strip().casefold() not in me]
             named = len(me) > 1
             return trainer_items(party, self._trainers, other if named else [],
-                                 used_unknown=self._items_unread or bool(other and not named))
+                                 used_unknown=self._items_unread or bool(other and not named), two=two)
         except Exception as e:  # noqa: BLE001 - no trainer data or a failed read: said, the preview works without it
             return {"unknown": f"the trainer's items could not be read ({type(e).__name__})"}
 

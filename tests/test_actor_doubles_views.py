@@ -197,3 +197,9 @@ def test_double_turn_result_carries_compact_switch_ins():
         assert rows and all("hit" not in x and "expected_pct" not in x for x in rows)
         assert [x["maxPct"] for x in rows] == [x["maxPct"] for x in full[0]["theirs"][pos]]
     assert any("hit" in x for rows in full[0]["theirs"].values() for x in rows)
+
+
+def test_preview_double_says_the_trainers_items_and_unknown_when_unmatched():     # task 30 fault 3
+    f, a = mk({"n": {"ctrls": {0: "act"}, "text": "What will\nGALE do?"}}, "n", calc=FakeCalc())
+    a._trainers = []                                  # no trainer in the ROM's data has this party
+    assert a.preview()["trainer_items"]["unknown"]

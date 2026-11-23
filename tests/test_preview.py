@@ -1880,3 +1880,18 @@ def test_match_trainers_by_species_and_level_per_slot():
             _trainer("Ace", "Bob", [(327, 27), (289, 30)], [])]
     assert match_trainers(foe, rows) == [rows[0]]
     assert match_trainers([], rows) == [] and match_trainers(None, rows) == []
+
+
+def test_trainer_items_of_two_opponents_match_each_half_of_the_party():     # task 30 fault 3
+    from pipeline.battle.preview import trainer_items
+    a, b = [(10, 7), (11, 7)], [(12, 8)]
+    foe = [NS(species=s, level=lv, slot=i) for i, (s, lv) in zip((0, 1, 3), a + b)]
+    rows = [_trainer("Sailor", "Ned", a, ["Potion"]), _trainer("Sailor", "Ivo", b, ["Super Potion"])]
+    assert trainer_items(foe, rows, [], two=True) == {"trainer": "Sailor Ned and Sailor Ivo",
+                                                      "items": ["Potion", "Super Potion"]}
+    assert trainer_items(foe, rows, ["Potion"], two=True)["items"] == ["Super Potion"]
+    assert trainer_items(foe, [_trainer("Sailor", "Ned", a, []), _trainer("Sailor", "Ivo", b, [])], [], two=True) is None
+    # one half unmatched or the slots unread: unknown is said, never an absent key (never "no items")
+    assert "unknown" in trainer_items(foe, rows[:1], [], two=True)
+    assert "unknown" in trainer_items([NS(species=s, level=lv) for s, lv in a + b], rows, [], two=True)
+    assert trainer_items(foe, rows, []) == {"unknown": "no trainer in the ROM's data has this party"}   # read as one

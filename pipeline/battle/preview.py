@@ -1594,19 +1594,34 @@ def match_trainers(enemy_party, trainers: list[dict]) -> list[dict]:
     return [t for t in trainers if party and [(m.get("species"), m.get("level")) for m in t.get("party") or []] == party]
 
 
-def trainer_items(enemy_party, trainers: list[dict], used: list[str], used_unknown: bool = False) -> dict | None:
+def trainer_items(enemy_party, trainers: list[dict], used: list[str], used_unknown: bool = False,
+                  two: bool = False) -> dict | None:
     """The foe trainer's bag items (extracted/trainers.json), matched by its party (species and level per slot: RAM
     holds no trainer id), minus one per item in `used` (this battle's item lines naming someone other than the player). Several
     matches with different items: {"items_unknown": [names]}. {"unknown": why}: the party is unread or no trainer has it.
     None: a matched trainer with no items. `used_unknown`: an item
-    line's owner or some of this battle's lines are unread: `items` is then an upper bound (never fewer than it has)."""
-    hits = match_trainers(enemy_party, trainers)
-    if not hits:
-        return {"unknown": "the foe's party is unread" if not enemy_party else "no trainer in the ROM's data has this party"}
-    lists = [[i["item_name"] for i in t.get("items") or [] if i.get("item_name")] for t in hits]
-    if not any(lists):
-        return None
-    names = list(dict.fromkeys(" ".join(x for x in (t.get("class_name"), t.get("name")) if x) for t in hits))
+    line's owner or some of this battle's lines are unread: `items` is then an upper bound (never fewer than it has).
+    `two`: two opponents, each matched by its own half of the party (the second trainer's starts at enemy slot 3, as
+    the game builds it); their items are listed together, as an item line cannot always tell the two apart."""
+    if two:
+        if not enemy_party or any(getattr(m, "slot", None) is None for m in enemy_party):
+            return {"unknown": "the foe's party is unread" if not enemy_party else "the foes' party slots are unread"}
+        parts = [trainer_items([m for m in enemy_party if (m.slot >= 3) == second], trainers, []) for second in (False, True)]
+        if bad := [p for p in parts if p and "items" not in p]:
+            return {"unknown": "; ".join(p.get("unknown") or f"several trainers have one foe's party: {p['items_unknown']}"
+                                         for p in bad)}
+        hits = [p for p in parts if p]
+        if not hits:
+            return None
+        lists, names = [[i for p in hits for i in p["items"]]], [" and ".join(p["trainer"] for p in hits)]
+    else:
+        hits = match_trainers(enemy_party, trainers)
+        if not hits:
+            return {"unknown": "the foe's party is unread" if not enemy_party else "no trainer in the ROM's data has this party"}
+        lists = [[i["item_name"] for i in t.get("items") or [] if i.get("item_name")] for t in hits]
+        if not any(lists):
+            return None
+        names = list(dict.fromkeys(" ".join(x for x in (t.get("class_name"), t.get("name")) if x) for t in hits))
     if any(x != lists[0] for x in lists):
         return {"items_unknown": names}
     left = list(lists[0])

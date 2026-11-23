@@ -941,8 +941,22 @@ def test_a_refused_pc_call_logs_its_args_from_0(tmp_path):
 def test_the_intro_name_is_read_within_its_line(tmp_path):
     rec, _ = make(tmp_path, [st()])
     for text, name in (("Kelpie♂ Lv16\nLEADER SHOAL would like to battle!", "LEADER SHOAL"),
-                       ("Pebblet♂\nHIKER CRAG would like to battle!\nHIKER CRAG sent out Pebblet!", "HIKER CRAG")):
-        assert rec._intro_name({"text": text}) == name
+                       ("Pebblet♂\nHIKER CRAG would like to battle!\nHIKER CRAG sent out Pebblet!", "HIKER CRAG"),
+                       ("Kelpie♂\nTWINS ANN & EVE\nwould like to battle!", "TWINS ANN & EVE"),
+                       ("SAILOR NED and SAILOR IVO want to battle!\nSAILOR NED sent out Kelpie!", "SAILOR NED and SAILOR IVO"),
+                       ("Kelpie♂\nSAILOR NED and\nSAILOR IVO\nwant to battle!", "SAILOR NED and SAILOR IVO")):
+        assert rec._intro_name({"text": text}) == name, text
+
+
+def test_a_two_trainer_battle_is_named_with_both_trainers_from_its_intro(tmp_path):     # task 30 fault 3
+    rec, d, led = _trainer_battle(tmp_path, [])
+    turn = {"status": "done", "reason": "turn", "text": "SAILOR NED and SAILOR NED want to battle!\nSAILOR NED sent out Kelpie!"}
+    rec.around("battle_turn", {"action": {"advance": True}}, lambda: turn)
+    bs = next(e for e in events(d) if e["type"] == "battle_start")
+    (info,) = [e["data"] for e in events(d) if e["type"] == "battle_info"]
+    assert info == {"battle_start": bs["id"], "trainer": "SAILOR NED and SAILOR NED", "trainer_basis": "text",
+                    "trainers": ["SAILOR NED", "SAILOR NED"]}
+    assert led().last_battle["trainer"] == "SAILOR NED and SAILOR NED"
 
 
 def test_a_binding_hit_gets_no_move_prediction(tmp_path):
