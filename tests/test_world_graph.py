@@ -560,7 +560,7 @@ def test_a_ride_lands_on_the_biggest_land_region_of_its_map_and_keeps_its_checks
     g = build_graph_from_sources([route, town], script_warps=sw)
     e, = edges_of(g, kind="script_warp")
     big = max((n for n in g.nodes if n["map"] == "0.11" and n["kind"] == "land"), key=lambda n: n["tiles_count"])
-    assert (e["from"], e["to"], e["gate"], e["checks"]) == ("0.19:0", big["id"], "story", ck)
+    assert (e["from"], e["to"], e["gate"], e["checks"], e["ride"]) == ("0.19:0", big["id"], "story", ck, True)
     assert g.notes["rides"] == 1 and not g.dropped
 
 

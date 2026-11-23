@@ -13,7 +13,7 @@ import difflib
 import heapq
 import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import count
 
 from pipeline.exec.navigator import _DIRS, COSTLY_TRIGGERS, DELTA, TRAINER_FLAGS_START, double_walls, fires, plan_path, trigger_costs, trigger_view
@@ -58,6 +58,24 @@ def door_stop_hint(hint: str, who: str, target) -> str:
             f"travel_to({json.dumps(target)}, try_doors=True), then call the tool again")
 
 
+def is_ride(edge: dict) -> bool:
+    """A ride: a story script that hides the player on its map and shows him on another (graph.script_warps). Older
+    graphs mark only rides with a condition (`hide_flag`, `var_gated`: only rides carry them)."""
+    return edge["kind"] == "script_warp" and edge["gate"] == "story" and bool(
+        edge.get("ride") or edge.get("hide_flag") or edge.get("var_gated"))
+
+
+def ride_doubt(edge: dict, s) -> str | None:
+    """Why a ride may not be offered now, in words; None when nothing known stands in its way."""
+    why = []
+    n = edge.get("hide_flag")
+    if n and not (len(s.flags or b"") > n // 8 and not s.flag(n)):
+        why.append(f"the one who offers it is hidden while story flag {n} is set, and that flag is not known clear")
+    if edge.get("var_gated"):
+        why.append("its script runs only while a game variable holds a value, which can not be read")
+    return "this ride may not be offered yet: " + "; ".join(why) if why else None
+
+
 # -- live gates ---------------------------------------------------------------------------------
 
 @dataclass
@@ -71,6 +89,7 @@ class GateView:
     key_items: set[int] | None = None                # item ids held in the readable pockets; None when none can be read
     item_names: dict[int, str] = field(default_factory=dict)
     unread: set[int] = field(default_factory=set)    # item ids whose own pocket can not be read: not known held
+    rides: bool = False                              # plan over rides (travel_to walks to one and stops there)
 
     def holds(self, i: int) -> bool | None:
         """Item `i` is in the bag; None when its pocket (or the bag) can not be read."""
@@ -84,6 +103,8 @@ class GateView:
                 return ok, why
         if edge["kind"] == "script_warp":
             if edge["gate"] != "prompt_door":
+                if self.rides and is_ride(edge):
+                    return True, None
                 return False, "a story script moves you there; it can not be walked"
             for n in edge.get("needs", ()):
                 ok = self._need(n)
@@ -729,6 +750,8 @@ class TravelMixin:
                     s = self._state()
                 return res("done", "reached", s, "already there" if not legs else None)
             plan = nav.plan(here, goal_nodes, gates) if here is not None else None
+            if plan is not None and (ridden := self._ride_plan(nav, here, goal_nodes, gates, plan, s)):
+                plan = ridden
             if plan is None or plan.get("no_path"):
                 # the room in memory may differ from the ROM layout the graph was built from: leave it by the live grid
                 edge, tried, shut = self._live_exit(nav, s, world, goal_nodes, gates,
@@ -772,6 +795,28 @@ class TravelMixin:
                     if edge["gate"] != "current" or e["gate"] != "current" or e["map"] != edge["map"]:
                         break
                     edge = e
+                if is_ride(edge):       # travel_to never rides (D-199): walk to its start, stop, name it
+                    ride, stand = self._ride(nav, edge, s)
+                    if stand is not None and (s.x, s.y) != stand:
+                        r = self.walk_to(*stand, avoid_grass=avoid_grass, swim=nav.nodes[here]["kind"] == "water",
+                                         fight_trainers=fight_trainers, confirm=confirm, detour_limit=detour_limit)
+                        legs.append({"kind": "walk", "map": edge["map"], "at": list(stand), "leg": len(legs) + 1,
+                                     "result": f"{r['status']}/{r['reason']}"})
+                        seen(r, len(legs))
+                        total["steps"] += r.get("steps", 0)
+                        if r["status"] != "done":
+                            return res(r["status"], r["reason"], self._state(), r.get("hint"), ride=ride,
+                                       resume="call travel_to again with the same target to walk on to the ride",
+                                       **{k: True for k in ("double", "two_trainers", "detour") if r.get(k)})
+                    name = f" ({ride['to_name']})" if ride.get("to_name") else ""
+                    start = (f"at {tuple(ride['at'])} of map {ride['map']}: face {ride['face']} and interact"
+                             if stand is not None else f"on map {ride['map']}, started by a map script (where is not "
+                             "read: look around with get_state(detail=True) or ask_user); take it")
+                    return res("interrupted" if stand is not None else "failed", "ride", self._state(),
+                               f"the way to the target goes on by a ride to map {ride['to']}{name}: a story script, "
+                               f"and travel_to never rides. It starts {start}, then advance_dialog / answer_prompt as "
+                               "the game asks; once you land, call travel_to again with the same target"
+                               + (f". Note: {ride['condition']}" if ride.get("condition") else ""), ride=ride)
             if (here, (s.x, s.y)) in starts:
                 return res("failed", "loop", loop=legs[starts[here, (s.x, s.y)]:],
                            hint=f"back on ({s.x},{s.y}) of map {s.map_group}.{s.map_num} where an earlier leg began: "
@@ -825,6 +870,34 @@ class TravelMixin:
                 return res("interrupted", why, s, hint, **({"repeated_stop": True} if repeated else {}))
             world = self.world_cache.get(self.client, self.profile, self.rom, s)
         return res("interrupted", "leg_budget", hint="call travel_to again to continue")
+
+    def _ride_plan(self, nav, here, goals, gates, plan, s) -> dict | None:
+        """The plan over a ride when the way needs one: no other way, or a cheaper one over rides whose offer is not in
+        doubt. None otherwise."""
+        p = nav.plan(here, goals, replace(gates, rides=True))
+        rides = [e for e in p.get("edges", ()) if is_ride(e)]
+        if not rides or not (plan.get("no_path") or p["cost"] < plan["cost"] and not any(ride_doubt(e, s) for e in rides)):
+            return None
+        return p
+
+    def _ride(self, nav, edge, s) -> tuple[dict, tuple[int, int] | None]:
+        """({map, at, to, to_name, stand?, face?, condition?}, the tile to stand on, next to the ride's start, nearest
+        the player; None when it has no tile)."""
+        key, at = edge["map"], tuple(edge["at"])
+        to = nav.nodes[edge["to"]]["map"]
+        ride = {"map": key, "at": list(at), "to": to, "to_name": nav.map_names.get(to)}
+        stand = None
+        if at != (0, 0):      # shortcut: (0, 0) is how the graph stores a map script's ride (no tile); a real one is lost
+            label, node_id = self._regions(key)
+            near = [(at[0] + dx, at[1] + dy) for dx, dy in DELTA.values()]
+            near = [t for t in near if t in label and node_id(label[t]) == edge["from"]]
+            if near:
+                stand = min(near, key=lambda t: abs(t[0] - s.x) + abs(t[1] - s.y))
+                ride.update(stand=list(stand), face=next(d for d, v in DELTA.items()
+                                                         if v == (at[0] - stand[0], at[1] - stand[1])))
+        if why := ride_doubt(edge, s):
+            ride["condition"] = why
+        return ride, stand
 
     def _routes(self, keys, s, limit: int = ROUTE_CANDIDATES) -> list[dict]:
         """[{map, steps, trainers_on_path, two_trainers?}] for the `limit` maps of `keys` with the cheapest world-graph plans: each

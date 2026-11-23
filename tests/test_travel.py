@@ -1041,3 +1041,64 @@ def test_place_names_keep_the_gender_signs():
     from pipeline.exec.travel import _norm
 
     assert _norm("Nidoran♂ House") != _norm("Nidoran♀ House")
+
+
+# -- rides (D-199): travel_to walks to a ride's start, stops and names it; it never rides
+def _ride_sim(ride: dict, extra_edges=()):
+    """Map 0.0 (land 0) with a ride at (4, 2) to the island 0.7, whose warp leads into the house 0.8."""
+    g = Graph(nodes=[node("0.0", 0), node("0.7", 0), node("0.8", 0)],
+              edges=[{**edge("0.0:0", "0.7:0", "script_warp", "story", at=(4, 2)), **ride},
+                     edge("0.7:0", "0.8:0", "warp", at=(1, 1)), *extra_edges])
+    labels = {"0.0": {(x, y): 0 for x in range(6) for y in range(4) if (x, y) != (4, 2)},
+              "0.7": {(1, 1): 0, (2, 2): 0}, "0.8": {(0, 0): 0}}
+    sim = Sim(pos=(0, 0))
+    sim._travel_nav = Nav(g, map_names={"0.0": "Port", "0.7": "Isle", "0.8": "Isle"})
+    sim._regions = lambda key: (labels[key], lambda i: f"{key}:{i}")
+    return sim
+
+
+def test_an_island_behind_a_ride_stops_at_the_ride_and_names_it():
+    sim = _ride_sim({"hide_flag": 740, "checks": {"items": [], "flags": [149]}})
+    r = sim.travel_to([0, 8])
+    assert (r["status"], r["reason"]) == ("interrupted", "ride"), r
+    assert sim.walks == [(4, 1, False)] and sim.interacts == [] and sim.chooses == []      # nothing pressed at the ride
+    ride = r["ride"]
+    assert ride["map"] == "0.0" and ride["at"] == [4, 2] and ride["to"] == "0.7" and ride["to_name"] == "Isle"
+    assert ride["stand"] == [4, 1] and ride["face"] == "down"
+    assert "story flag 740" in ride["condition"] and "may not be offered yet" in r["hint"]
+    assert "interact" in r["hint"] and "answer_prompt" in r["hint"] and "never rides" in r["hint"]
+    again = sim.travel_to([0, 8])                                   # called again at the ride: the same stop, no walk
+    assert again["reason"] == "ride" and len(sim.walks) == 1 and again["legs"] == []
+
+
+def test_a_ride_with_an_unknown_condition_is_named_never_dropped_or_sure():
+    r = _ride_sim({"var_gated": True}).travel_to([0, 7])
+    assert r["reason"] == "ride" and "game variable" in r["ride"]["condition"]
+    assert "this ride may not be offered yet" in r["hint"]
+    sim = _ride_sim({"ride": True})
+    sim.s.flags = bytes(200)                                        # an unconditioned ride: nothing in doubt
+    r = sim.travel_to([0, 7])
+    assert r["reason"] == "ride" and "condition" not in r["ride"] and "Note" not in r["hint"]
+    sim = _ride_sim({"hide_flag": 740})
+    sim.s.flags = bytes(200)                                        # its hide flag read clear: offered
+    assert "condition" not in sim.travel_to([0, 7])["ride"]
+    r = _ride_sim({"ride": True, "at": [0, 0]}).travel_to([0, 7])  # a map script's ride: no tile to walk to
+    assert (r["status"], r["reason"]) == ("failed", "ride") and "map script" in r["hint"] and "stand" not in r["ride"]
+
+
+def test_a_normal_path_is_unchanged_and_a_doubtful_ride_is_not_preferred():
+    sim = _ride_sim({"hide_flag": 740}, [edge("0.0:0", "0.7:0", "warp", at=(5, 3))])
+
+    def on_walk(sim, x, y):
+        if (x, y) == (5, 3):
+            return warp_to(sim, "0.7", (1, 1))
+    sim.on_walk = on_walk
+    r = sim.travel_to([0, 7])
+    assert (r["status"], r["reason"]) == ("done", "reached") and "ride" not in r and sim.walks == [(5, 3, False)]
+    gates = GateView()
+    nav_ = sim._nav()
+    long_way = {"cost": 9.0, "edges": []}
+    sure = _ride_sim({"ride": True})
+    sure.s.flags = bytes(200)
+    assert sure._ride_plan(sure._nav(), "0.0:0", {"0.7:0"}, gates, long_way, sure.s)["edges"][0]["gate"] == "story"
+    assert sim._ride_plan(nav_, "0.0:0", {"0.7:0"}, gates, long_way, sim.s) is None   # in doubt: the walk wins
