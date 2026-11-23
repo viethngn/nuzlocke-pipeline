@@ -200,6 +200,7 @@ class FakeBattle:
         self.frame = 0
         self.timer = 0
         self.presses: list[tuple[str, str]] = []
+        self.holds: list[tuple[str, str, int, int]] = []     # (node, key, hold, release) of every press
         self.unexpected: list[tuple[str, str]] = []
         self.visited: list[str] = [start]
         self.reads = 0
@@ -290,6 +291,7 @@ class FakeBattle:
     def press(self, seq):
         for s in seq:
             for k in s.keys:
+                self.holds.append((self.cur, k, s.hold, s.release))
                 self._key(k)
             self._time(s.hold + s.release)
         return self.frame
