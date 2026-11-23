@@ -335,6 +335,21 @@ def test_every_battles_events_are_handed_back_in_order_the_stopping_one_too():  
     assert done["reason"] == "max_battles" and [e["type"] for e in done["new_events"]][-1] == "battle_end"
 
 
+def test_a_bridge_error_keeps_the_events_of_the_battles_already_played():
+    from pipeline.emu.client import BridgeTimeout
+    g = Logged([mon(1, level=9, exp=729), mon(2)])
+    real = g.find_encounter
+
+    def find(*a, **kw):
+        if g.no == 2:
+            raise BridgeTimeout("no answer")
+        return real(*a, **kw)
+    g.find_encounter = find
+    r = g.grind(move=2, target_level=15, cap=15)
+    assert r["error"] == "no answer" and "status" not in r
+    assert [(e["type"], e["battle"]) for e in r["new_events"] if e["type"] == "battle_end"] == [("battle_end", 1), ("battle_end", 2)]
+
+
 def test_a_death_inside_a_grind_reaches_the_log_with_its_faint(tmp_path):   # Review Focus 3; tides-04 e009231
     from tests.test_run_recorder import _with_engine, events
     from tests.test_run_recorder import mon as rmon, st as rst
