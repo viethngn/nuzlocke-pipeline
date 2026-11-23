@@ -164,6 +164,8 @@ class Recorder:
         self._open_battle: str | None = None   # id of the battle_start with no battle_end yet
         self._kos = 0                          # foe `ko` events logged in the open battle
         self._ball_caught = False              # a logged turn of the open battle showed the "Gotcha! X was caught!" text
+        self._start_foes: set = set()          # foe personalities of the latest battle_start
+        self._ended_foes: set = set()          # those of the battle that just closed, until a call ends out of battle
         self._seeded_start = False             # the log already has a goal_start (its map is in _visited)
         self.last_state = None
         self._seen_id: str | None = None       # last event id this recorder's derived state covers
@@ -246,8 +248,8 @@ class Recorder:
                          segment=(data or {}).get("badge") if type == "badge" else
                          badge_count(state) if self.engine is None else self.engine._badges(state))
         extra.update(kw)
-        if type in ("catch", "gift"):
-            data = self._look_of(data, state)
+        if type in ("catch", "gift") and isinstance(data, dict):
+            data.update(self._look_of(data, state))   # in place: the rules fold the dict they handed over, as logged
 
         def prepare(eid) -> dict:
             """Run under the log's lock with the event's real id, so the shot and save files are named after it
@@ -285,6 +287,11 @@ class Recorder:
         """Watchdog counters: progress resets them, every goal_end (failed ones too) counts."""
         if type == "battle_start":
             self._kos, self._ball_caught = 0, False
+            self._start_foes = {o.get("personality") for o in (data or {}).get("opponent") or []
+                                if isinstance(o, dict)} - {None}
+            self._ended_foes = set()
+        elif type == "battle_end":
+            self._ended_foes = self._start_foes
         elif type == "turn" and ball_caught(" ".join(map(str, [(data or {}).get("text") or "",
                                                                *((data or {}).get("lines") or [])]))):
             self._ball_caught = True   # the pages read: a failed call's `text` is its hint, not the ball's line
@@ -915,6 +922,8 @@ class Recorder:
                 self._ensure_battle(tool, out, before, after, ids)
         if tool in BATTLE_TOOLS and out.get("reason") == "turn" and isinstance(out.get("state_summary"), dict):
             self._preview = out["state_summary"]
+        if getattr(after, "mode", None) in ("overworld", "dialogue"):
+            self._ended_foes = set()       # out of battle: a later battle with those foes is a new one
         # beside a partner the game rearranges the party itself: not a change of ours (plan's call)
         partner = "partner" in (getattr(before, "battle_format", None), getattr(after, "battle_format", None))
         if before is not None and after is not None and not partner:
@@ -1084,18 +1093,25 @@ class Recorder:
         began = (before is None or before.mode != "battle") and (
             (after is not None and after.mode == "battle") or (tool not in BATTLE_TOOLS and out.get("reason") == "battle"))
         late = force or (not began and before is not None and before.mode == "battle")
+        # the screen still shows the battle that just closed (a grind's last win, then its learn prompt): its end is in
+        # the log, so the call that answers the prompt starts no battle
+        foe = getattr((getattr(before, "enemy_party", None) or [None])[0], "personality", None)
+        if late and not force and foe is not None and foe in self._ended_foes:
+            return
         # a battle this call ended: the state before is its own (after it may show a later one's foe)
         mine = before is not None and before.mode == "battle" and bool(before.enemy_party) and any(
             isinstance(e, dict) and e.get("type") == "battle_end" for e in out.get("new_events") or [])
         src = before if mine else after if (after is not None and after.enemy_party) else before
-        enemy = [{"species": m.species, "level": m.level} for m in (getattr(src, "enemy_party", None) or [])
+        enemy = [{"species": m.species, "level": m.level, "personality": getattr(m, "personality", None)}
+                 for m in (getattr(src, "enemy_party", None) or [])
                  if hasattr(m, "species")]
         party = [{"personality": getattr(m, "personality", None), "species": m.species, "level": m.level, "hp": m.hp, "max_hp": m.max_hp}
                  for m in (before.party if before is not None else []) if hasattr(m, "species")]
         if after is not None and after.mode != "battle" and not force and not mine:
             after = self._read() or after  # the transition has settled: take the enemy party from now
             src = after if after.enemy_party else src
-            enemy = [{"species": m.species, "level": m.level} for m in (getattr(src, "enemy_party", None) or [])
+            enemy = [{"species": m.species, "level": m.level, "personality": getattr(m, "personality", None)}
+                 for m in (getattr(src, "enemy_party", None) or [])
                      if hasattr(m, "species")] or enemy
         bkind, trainer = self._battle_kind(out)
         named = self._trainer_by_party(getattr(src, "enemy_party", None)) if bkind == "trainer" else {}

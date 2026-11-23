@@ -1,6 +1,8 @@
 import json
 from types import SimpleNamespace as NS
 
+import pytest
+
 from pipeline.nuzlocke.engine import RulesEngine
 from pipeline.nuzlocke.rules import load_rules
 from pipeline.run.context import RunRef
@@ -754,7 +756,7 @@ def test_a_name_that_went_in_but_lost_its_call_is_read_from_the_party(tmp_path, 
     assert list(eng.ledger.unnamed) == [78]
 
 
-def _grind_three(tmp_path, open_before=False):
+def _grind_three(tmp_path, open_before=False, trainer=False):
     """One grind call that played three wild battles: A won, B won with a faint of ours, C a shiny handed back."""
     rec, d, eng, cur = _drive(tmp_path)
     cur["s"] = st(map_=(0, 16), party=[mon(1), mon(2)])
@@ -775,10 +777,14 @@ def _grind_three(tmp_path, open_before=False):
            {"type": "hits", "hits": [hit_b]},
            {"type": "battle_end", "outcome": "won", "reason": "battle_won"}]
 
+    if trainer:              # C is a trainer who spotted the player instead
+        rec._screen = lambda c, p: NS(is_trainer=True)
+
     def grind():
         cur["s"] = st("battle", map_=(0, 16), party=[mon(1), mon(2, hp=0)],
-                      enemy=[NS(species=290, level=4, personality=99, shiny=True)])
-        return {"status": "interrupted", "reason": "shiny", "new_events": evs}
+                      enemy=[NS(species=290, level=4, personality=99, shiny=not trainer)])
+        return {"status": "interrupted", "reason": "trainer_battle" if trainer else "shiny", "new_events": evs,
+                "hint": "YOUNGSTER X would like to battle!" if trainer else ""}
     rec.around("grind", {"move": 0}, grind)
     _LAST["eng"] = eng
     return events(d)
@@ -841,8 +847,9 @@ def _refold_equals_live(eng):
     assert not diff, diff
 
 
-def test_a_ledger_rebuilt_after_a_three_battle_grind_equals_the_live_one(tmp_path):
-    _grind_three(tmp_path)
+@pytest.mark.parametrize("trainer", [False, True])
+def test_a_ledger_rebuilt_after_a_three_battle_grind_equals_the_live_one(tmp_path, trainer):
+    _grind_three(tmp_path, trainer=trainer)
     _refold_equals_live(_LAST["eng"])
 
 
@@ -903,3 +910,50 @@ def test_a_battle_started_from_a_non_grind_calls_events_takes_its_kind_from_its_
     rec._open_battle = None
     rec._start_from_events("interact", [_ko_ev(5, 261), WON], None, st(), [])
     assert rec._battle_data["kind"] is None and "kind" in rec._battle_data["unknown"]
+
+
+@pytest.mark.parametrize("next_tool", ["learn_move", "answer_prompt", "advance_dialog", "battle_turn"])
+@pytest.mark.parametrize("restart", [False, True])
+def test_the_battle_a_grind_ended_is_not_started_again_by_the_call_after_its_prompt(tmp_path, next_tool, restart):
+    rec, d, eng, cur = _drive(tmp_path)
+    lvl = {"type": "level_up", "mon": "N1", "level": 6}
+    b_screen = st("battle", map_=(0, 16), enemy=[NS(species=263, level=3, personality=78, shiny=False)])
+    _grind_then(rec, cur, [_ko_ev(77, 261), WON, _ko_ev(78, 263), WON, lvl], b_screen, "choice_prompt")
+    _refold_equals_live(eng)
+    if restart:                       # a new server: the recorder re-derives from the log
+        rec._visited = None
+        rec._ended_foes = set()
+    evo = {"type": "evolution", "decision": "allow", "personality": 1, "to_species": 281} if next_tool == "battle_turn" else None
+
+    def answer():
+        cur["s"] = st(map_=(0, 16))
+        return {"status": "done", "reason": "learned", "new_events": [evo] if evo else []}
+    rec.around(next_tool, {}, answer)
+    _refold_equals_live(eng)
+    rec.around("walk_to", {}, lambda: {"status": "done", "reason": "reached"})
+    t = [e["type"] for e in events(d)]
+    assert t.count("battle_start") == 2 and t.count("encounter") == 2 and not eng.ledger.battle_open
+    _refold_equals_live(eng)
+
+
+def test_an_old_logs_unread_catch_closes_its_window_by_the_two_call_rule():
+    from pipeline.nuzlocke.ledger import RunLedger
+    old = [{"id": "e1", "type": "encounter", "data": {"species": 10, "area_key": "route-101"}},
+           {"id": "e2", "type": "catch", "data": {"encounter": "e1", "species": 10, "personality": None}},
+           {"id": "e3", "type": "goal_end", "data": {}}]
+    led = RunLedger.from_events(old)
+    assert led.catch_unread is not None
+    led.apply({"id": "e4", "type": "goal_end", "data": {}})
+    assert led.catch_unread is None
+    new = [{**old[0], "data": {**old[0]["data"], "battle_start": "e0"}}, *old[1:],
+           {"id": "e4", "type": "goal_end", "data": {}}]
+    assert RunLedger.from_events(new).catch_unread is not None      # closed only by its note
+
+
+def test_the_rules_fold_a_catch_as_it_was_logged(tmp_path):
+    rec, d, eng, cur = _drive(tmp_path)
+    data = {"encounter": None, "species": 10, "personality": None, "level": 3}
+    eid = rec.emit("catch", data, source="rules", state=st(map_=(0, 16)))      # the engine's put: emit, then fold
+    eng.ledger.apply({"id": eid, "type": "catch", "data": data})
+    assert "shiny" in eng.ledger.catch_unread
+    _refold_equals_live(eng)

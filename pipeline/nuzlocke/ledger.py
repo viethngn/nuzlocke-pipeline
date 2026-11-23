@@ -43,6 +43,8 @@ class RunLedger:
         self.battle_open = False                     # a battle_start with no battle_end yet
         self.battle_starts = 0                       # battle_start events of any kind: a new one is a new battle
         self.open_start: str | None = None           # id of the open battle's battle_start
+        self._enc_linked: set[str] = set()           # encounter ids that carry their battle_start (this log shape)
+        self._catch_calls: int | None = None         # an old-shape unread catch: goal_end events since it
         self.battle_kind: str | None = None          # kind of the battle in progress
         self.open_encounter: dict | None = None      # the encounter event's data plus its id
         self._trainer: str | None = None             # the trainer text of the battle in progress
@@ -97,6 +99,8 @@ class RunLedger:
             self.open_encounter = None
         elif t == "encounter":
             self._enc_area[ev.get("id")] = d.get("area_key")
+            if "battle_start" in d:
+                self._enc_linked.add(ev.get("id"))
             # the rules judge after all of a call's events: in the log a grind's earlier battle's encounter may follow
             # the next battle's start, and it never touches that open battle (old logs carry no battle_start)
             if d.get("battle_start") in (None, self.open_start):
@@ -119,6 +123,12 @@ class RunLedger:
             self.balls_received = self.balls_received or ev.get("id")     # a catch proves a ball was owned
             self._owned(d, "catch", self._enc_area.get(d.get("encounter")))
             self.catch_unread = {**d, "id": ev.get("id")} if d.get("personality") is None else None
+            # a log from before catch_unread_closed: the window closes by its old rule, the catch's call and the next
+            self._catch_calls = 0 if self.catch_unread and d.get("encounter") not in self._enc_linked else None
+        elif t == "goal_end" and self.catch_unread is not None and self._catch_calls is not None:
+            self._catch_calls += 1
+            if self._catch_calls >= 2:
+                self.catch_unread, self._catch_calls = None, None
         elif t == "nickname":
             p = self.key(d)
             if d.get("name"):
