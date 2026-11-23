@@ -299,6 +299,45 @@
       "evidence": [
         "Poke Ball (id 1) and Potion (id 28) decode to 24x24 with a transparent corner; pic ptr @ name+0x34, palette ptr @ name+0x38 (both LZ77: 288 bytes and up to 32 bytes; short palettes are zero-padded)"
       ]
+    },
+    "tile_attributes": {
+      "addr": "0x086994FC",
+      "count": 240,
+      "encounter": [
+        2,
+        3,
+        5,
+        6,
+        8,
+        11,
+        16,
+        17,
+        18,
+        21,
+        34,
+        36,
+        37,
+        42
+      ],
+      "surfable": [
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        25,
+        34,
+        42,
+        80,
+        81,
+        82,
+        83,
+        108,
+        109,
+        111
+      ],
+      "basis": "the one 4-aligned table of bytes 0..7 with MB_NORMAL bits 0-1 clear, tall/long grass bit 0, surfable water bit 1, and a literal-pool word pointing at it (5 words, first at 0x0816be08)"
     }
   },
   "layouts": {
@@ -1349,9 +1388,94 @@
     },
     "move_fields": {
       "kind": "verified",
-      "comment": "added by hand (2026-11-20), not by an extract run: the emulator was live. Evidence: tests/test_tables.py::test_seaglass_tables_anchor and test_seaglass_move_extras pass on this ROM, the live runs so far used these values, and battle_facts.find_move_fields read all 12 MOVE_FIELD_ANCHORS as expected from the ROM file (read-only). The next `nuz extract --only battle_facts` replaces this entry.",
+      "checked": {
+        "Pound": [
+          40,
+          1,
+          0,
+          35,
+          0
+        ],
+        "Ember": [
+          40,
+          11,
+          1,
+          25,
+          0
+        ],
+        "Thunderbolt": [
+          90,
+          14,
+          1,
+          15,
+          0
+        ],
+        "Quick Attack": [
+          40,
+          1,
+          0,
+          30,
+          1
+        ],
+        "Water Gun": [
+          40,
+          12,
+          1,
+          25,
+          0
+        ],
+        "Surf": [
+          90,
+          12,
+          1,
+          15,
+          0
+        ],
+        "Flamethrower": [
+          90,
+          11,
+          1,
+          15,
+          0
+        ],
+        "Ice Beam": [
+          90,
+          16,
+          1,
+          10,
+          0
+        ],
+        "Earthquake": [
+          100,
+          5,
+          0,
+          10,
+          0
+        ],
+        "Psychic": [
+          90,
+          15,
+          1,
+          10,
+          0
+        ],
+        "Extreme Speed": [
+          80,
+          1,
+          0,
+          5,
+          2
+        ],
+        "Swords Dance": [
+          0,
+          1,
+          2,
+          20,
+          0
+        ]
+      },
       "evidence": [
-        "12 of 12 anchor moves match (read-only check of the ROM file, 2026-11-20)"
+        "12 of 12 anchor moves match (need more than half)"
       ]
     },
     "battle_text_wait": {
@@ -1434,6 +1558,13 @@
       "size": 8,
       "evidence": [
         "text at SaveBlock2+0x0 decodes to 'Berlioz', matches typed name"
+      ]
+    },
+    "sb2.playerGender": {
+      "addr": "0x00000008",
+      "size": 1,
+      "evidence": [
+        "added by hand (2026-11-23, fix round 4 Task 26), not by a discover run: measured live (fix round 3 Task 33 live session; fix round 4 Task 2 read it again): one read of *gSaveBlock2Ptr + 8 gave 0 with the boy player sprite on screen; vanilla offset (pret/pokeemerald include/global.h); 1 (girl) not observed on this ROM"
       ]
     },
     "sb2.playerTrainerId": {

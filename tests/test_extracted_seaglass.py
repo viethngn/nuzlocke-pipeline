@@ -1,0 +1,131 @@
+"""Checks over Seaglass's extracted data (fix round 4, Task 26). They read the tracked files under
+roms/seaglass-3.0-b9f4d332/, never the ROM, and skip when a file is absent."""
+import json
+from pathlib import Path
+
+import pytest
+
+ROM = Path(__file__).resolve().parents[1] / "roms" / "seaglass-3.0-b9f4d332"
+D = ROM / "extracted"
+
+
+def _load(name):
+    p = D / f"{name}.json"
+    if not p.exists():
+        pytest.skip(f"{p} absent")
+    return json.loads(p.read_text())
+
+
+def test_route_113_sleeping_trainer_walls_off_the_west_strip_of_row_6():
+    # The trainer on (7,6) never moves: the land west of it on row 6 (x 0..6) is its own region, reached only from
+    # Fallarbor (0.13); the main region meets Fallarbor lower down (rows 9-14, the stored edge at row 9).
+    g = _load("world_graph")
+    land = {n["id"]: n for n in g["nodes"] if n["map"] == "0.28" and n["kind"] == "land"}
+    strip = [n for n in land.values() if n["sample_tile"] == [0, 6]]
+    assert len(strip) == 1 and strip[0]["tiles_count"] == 7      # (7,6) would join it to the main region
+    sid = strip[0]["id"]
+    main = max(land.values(), key=lambda n: n["tiles_count"])["id"]
+    touching = [e for e in g["edges"] if sid in (e["from"], e["to"])]
+    assert {(e["kind"], e["from"], e["to"]) for e in touching} == {("connection", sid, "0.13:9"),
+                                                                   ("connection", "0.13:9", sid)}
+    joins = [e for e in g["edges"] if e["kind"] == "connection" and (e["from"], e["to"]) == (main, "0.13:9")]
+    assert [e["at"] for e in joins] == [[0, 9]]
+
+
+def test_flag_setters_name_who_sets_the_audit_flags():
+    fs = _load("flag_setters")
+    assert [(s["map"], s["source"], s["at"], s["local_id"], s["how"]) for s in fs["setters"]["882"]] == \
+        [("9.0", "object", [5, 5], 1, "setflag")]
+    assert [(s["map"], s["source"], s["at"], s["needs"]["var"]) for s in fs["setters"]["819"]] == \
+        [("24.0", "coord", [14, 18], [0x40BF, 0])]
+    assert fs["hide_flag_of"]["969"] == [{"map": "0.4", "local_id": 6, "at": [25, 8]}]
+    assert fs["setters"]["969"][0]["how"] == "removeobject"
+    assert len(fs["clearers"]) > 100 and all(c["how"] == "clearflag" for cs in fs["clearers"].values() for c in cs)
+
+
+def test_route_111_sandstorm_pushes_back_without_the_go_goggles():
+    tr, items = _load("triggers"), _load("items")
+    goggles = next(int(k) for k, v in items.items() if v["name"] == "Go-Goggles")
+    sand = [r for r in tr["0.26"] if r["kind"] == "push_back"]
+    assert len(sand) == 10
+    # VAR_TEMP_3 (0x4003) is reset on every map load, so the push-back fires again each visit until the bag holds them
+    assert {(r["item"], r["var"], r["value"]) for r in sand} == {(goggles, 0x4003, 0)}
+
+
+def test_mauville_gym_switches_are_triggers_running_specials():
+    # The switches change the floor through specials (their effect is not guessed), not through setmetatile.
+    tr = _load("triggers")
+    gym = tr["10.0"]
+    assert len(gym) == 4 and {r["kind"] for r in gym} == {"unknown_effect"}
+    assert all(any(b.get("specials") for b in r["branches"]) for r in gym)
+
+
+def test_every_species_has_a_hidden_ability_key():
+    sp = _load("species")
+    assert all("hidden_ability" in s for s in sp.values())
+    assert sum(s["hidden_ability"] is not None for s in sp.values()) > len(sp) // 2
+
+
+def test_every_area_has_by_map_for_each_of_its_maps_with_a_wild_table():
+    enc, areas = _load("encounters"), _load("areas")["areas"]
+    for a in areas:
+        for m in a["maps"]:
+            if (enc.get(m) or {}).get("methods"):
+                assert m in a.get("by_map", {}), (a["id"], m)
+
+
+def test_profile_has_the_tile_attribute_table():
+    p = ROM / "profile.json"
+    if not p.exists():
+        pytest.skip("profile absent")
+    assert json.loads(p.read_text())["rom_tables"]["tile_attributes"]["addr"] == "0x086994FC"
+
+
+def test_profile_gender_symbol_is_found_by_the_reader():
+    from pipeline.rom.profile import load_profile
+    from pipeline.state.reader import _optional
+
+    if not (ROM / "profile.json").exists():
+        pytest.skip("profile absent")
+    sym = _optional(load_profile(ROM.name), "sb2.playerGender")
+    assert sym is not None and (sym.addr, sym.size) == (8, 1)
+
+
+def test_extraction_report_has_no_failed_check():
+    p = D / "extraction_report.md"
+    if not p.exists():
+        pytest.skip("report absent")
+    assert not [ln for ln in p.read_text().splitlines() if ln.startswith("- FAIL")]
+
+
+def test_trainer_mons_carry_nature_and_the_rule_ability():
+    tr, bosses = _load("trainers"), _load("bosses")["bosses"]
+    mons = [m for t in tr for m in t["party"]] + [m for b in bosses for m in b["team"]]
+    assert mons and all(m.get("nature") for m in mons)
+    rule = [m for m in mons if m.get("ability_basis") == "rule"]
+    assert len(rule) > 0.9 * len(mons) and all(m.get("ability") for m in rule)
+
+
+def test_places_have_signs_and_buildings_named_from_them():
+    from pipeline.world.place_names import load
+
+    pl = _load("places")
+    assert len(pl["signs"]) == 309 and all({"map", "at", "text"} <= set(s) for s in pl["signs"])
+    named = [v for v in load(D).values() if (v.get("basis") or "").startswith("sign at")]
+    assert len(named) == 28
+
+
+def test_world_graph_has_the_four_rides():
+    g = _load("world_graph")
+    rides = {(e["from"].split(":")[0], e["to"].split(":")[0]): e for e in g["edges"]
+             if e["kind"] == "script_warp" and ("hide_flag" in e or "var_gated" in e)}
+    assert set(rides) == {("0.11", "0.19"), ("0.11", "0.24"), ("0.19", "0.11"), ("0.24", "0.11")}
+    assert [k for k, e in rides.items() if e.get("var_gated")] == [("0.19", "0.11")]
+    assert all(e["hide_flag"] for k, e in rides.items() if k != ("0.19", "0.11"))
+
+
+def test_stored_world_graph_is_not_stale_for_the_trip_tools():
+    from pipeline.exec.travel import Nav
+
+    _load("world_graph")
+    assert Nav.load(D).stale is False
