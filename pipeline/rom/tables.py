@@ -341,7 +341,8 @@ class RomTables:
             if n_add and ROM_BASE <= ptr < ROM_BASE + len(r):
                 for k in range(n_add):
                     eff, bits, chance = struct.unpack("<HBB", r.bytes_at(ptr + 4 * k, 4))
-                    secondary.append({"effect": eff, "chance": chance, "self": bool(bits & 1)})
+                    if eff:      # MOVE_EFFECT 0 is the engine's "no effect" (battle.h starts at SLEEP 1)
+                        secondary.append({"effect": eff, "chance": chance, "self": bool(bits & 1)})
             name = decode_text(r.bytes_at(r.u32(a), 24))
             return Move(
                 id_, _display(name), bf1 & 0x1F, bf1 >> 5 & 3, bf1 >> 7,

@@ -482,6 +482,34 @@ def test_the_danger_hint_names_only_what_the_preview_carries():
     assert "cannot tell the damage of the foe's Magnitude" in h and "can KO" not in h
 
 
+def test_the_danger_hint_joins_losses_that_cannot_both_happen_with_or():
+    # a confused lead that hits itself does not move: its recoil and the self-hit are one or the other
+    g = Sim([mon(1, hp=8, mx=40)])
+    g.foe_hits = 15.0
+    g.mine_extra = {"Ember": {"self_damage_pct": 10.0, "self_damage_why": "recoil up to 4 HP"}}
+    g.pv_extra = {"confusion_self_hit": {"chance": 0.33, "maxPct": 10.0}, "end_of_turn": {"you": {"hp_after": 7, "max_hp": 40}}}
+    h = g.grind(move=2, cap=15)["hint"]
+    assert "Ember's self-damage (recoil up to 4 HP) or a confusion self-hit (up to 10.0%) and the end-of-turn damage (1 HP)" in h, h
+    g = Sim([mon(1, hp=4, mx=40)])                                  # alone: the same joining
+    g.foe_hits = 1.0
+    g.mine_extra = {"Ember": {"self_damage_pct": 10.0, "self_damage_why": "recoil up to 4 HP"}}
+    g.pv_extra = {"confusion_self_hit": {"chance": 0.33, "maxPct": 10.0}}
+    h = g.grind(move=2, cap=15)["hint"]
+    assert "(recoil up to 4 HP) or a confusion self-hit (up to 10.0%) alone can KO M1" in h, h
+
+
+def test_the_danger_hint_says_a_missing_row_plainly():
+    g = Sim([mon(1, hp=8, mx=40)])
+    real = g.battle_preview
+    g.battle_preview = lambda: {**(pv := real()), "mine": [r for r in pv["mine"] if r["move"] != "Ember"]}
+    r = g.grind(move=2, cap=15)
+    assert r["reason"] == "danger" and r["hint"].startswith("the preview has no row for Ember")
+    from pipeline.exec.grind import danger_hint
+    h = danger_hint({"mine": [], "theirs": [{"move": "Tackle", "maxPct": 10.0, "critMaxPct": 15.0}]},
+                    NS(nickname="M1", hp=8, max_hp=40), "Ember")
+    assert h.startswith("the preview has no row for Ember") and "cannot tell the preview" not in h, h
+
+
 def test_bad_move_lists_only_damaging_moves_from_slot_0():
     h = Sim([mon(1)]).grind(move="Growl")["hint"]
     assert "(1: Scratch, 2: Ember)" in h and "Growl" not in h
@@ -508,6 +536,7 @@ def test_no_encounter_tiles_never_points_to_an_unused_area():
     r = g.grind(move=2, cap=15)
     assert (r["status"], r["reason"], r["find_encounter"]) == ("failed", "no_encounter_tiles", "no_encounter_tiles")
     assert "Route 112" not in r["hint"] and "find_encounter" not in r["hint"] and "used area" in r["hint"]
+    assert "no method or with (land)" in r["hint"]          # areas_used may hold rod or surf keys (separate_fishing_surf)
 
 
 def test_exp_estimate_takes_the_larger_formula():
