@@ -275,7 +275,8 @@ def test_a_grind_death_is_told_in_its_faints_battle(tmp_path, ex):
 def test_the_dead_are_read_slot_by_slot_and_a_shared_name_is_ambiguous(tmp_path, ex):
     run = tmp_path / "run"
     gift = lambda p, n: ("gift", {"species": 1, "personality": p, "nickname": n, "level": 9}, {"source": "rules"})  # noqa: E731
-    led = write(run, [gift(1, "Kelp"), gift(2, "Kelp"), gift(3, "Gale"), death("Kelp", HERA), death("Gale", HERA)])
+    died = lambda p, n: ("death", {**death(n, HERA)[1], "personality": p}, death(n, HERA)[2])  # noqa: E731 - its own key
+    led = write(run, [gift(1, "Kelp"), gift(2, "Kelp"), gift(3, "Gale"), died(2, "Kelp"), died(3, "Gale")])
     mon = lambda n: {"species": 1, "species_name": "Wingull", "nickname": n, "level": 9, "hp": 9, "max_hp": 30}  # noqa: E731
     # a bad-checksum slot beside good ones: the good slots by key, the bad one by name
     _state(run, [mon("Kelp"), mon("Gale"), mon("Kelp")],
@@ -287,3 +288,31 @@ def test_the_dead_are_read_slot_by_slot_and_a_shared_name_is_ambiguous(tmp_path,
     # no team: two Pokémon named Kelp, one dead: neither is called dead
     _state(run, [mon("Kelp"), mon("Kelp")], team=[])
     assert [x["dead"] for x in recap(run, ex, led)["party"]] == ["ambiguous", "ambiguous"]
+
+
+def test_the_unusable_are_read_slot_by_slot(tmp_path, ex):
+    run = tmp_path / "run"
+    gift = lambda p, n, **k: ("gift", {"species": 2, "personality": p, "nickname": n, "level": 9, **k}, {"source": "rules"})  # noqa: E731
+    led = write(run, [gift(5, "Anchor", usable=False, why="area already used"), gift(6, "Anchor")])
+    mon = {"species": 2, "species_name": "Heracross", "nickname": "Anchor", "level": 9, "hp": 30, "max_hp": 30}
+    _state(run, [mon, mon], team=[{"nickname": "Anchor", "dead": False, "unusable": False},
+                                  {"nickname": "Anchor", "dead": False, "unusable": True}])
+    p = recap(run, ex, led)["party"]
+    assert "unusable" not in p[0] and p[1]["unusable"] is True and "matched_by" not in p[1]
+
+
+def test_a_living_member_the_ledger_knows_under_a_dead_ones_name_is_not_called_dead(tmp_path, ex):
+    """No team slot to read: a dead and a living Pokémon (two keys) share the name, so neither is called dead."""
+    run = tmp_path / "run"
+    led = write(run, [("catch", {"species": 1, "personality": 41, "nickname": "Poochyena", "level": 9}, {"source": "rules"}),
+                      ("gift", {"species": 1, "personality": 43, "nickname": "Poochyena", "level": 9}, {"source": "rules"}),
+                      ("gift", {"species": 1, "personality": 42, "nickname": None, "level": 9}, {"source": "rules"}),
+                      ("death", {"personality": 41, "species": 1, "nickname": "Poochyena", "level": 9, "cause": HERA},
+                       {"source": "rules"}),
+                      ("death", {"personality": 7, "species": 1, "nickname": "WINGULL", "level": 9, "cause": HERA},
+                       {"source": "rules"})])
+    mon = lambda n: {"species": 1, "species_name": "Wingull", "nickname": n, "level": 9, "hp": 9, "max_hp": 30}  # noqa: E731
+    _state(run, [mon("Poochyena"), mon("WINGULL")], team=[])
+    p = recap(run, ex, led)["party"]
+    assert p[0]["dead"] == "ambiguous"
+    assert p[1]["dead"] == "ambiguous"      # gift 42 carries no nickname: it shows its species name, as the dead one did

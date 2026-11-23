@@ -87,15 +87,26 @@ def recap(run_dir: Path, ex: lookups.Extracted, ledger: RunLedger, narrations: i
     owned = [(m.get("species"), m.get("nickname")) for m in ledger.party_mons.values()]
     in_party = [m.get("nickname") for m in party]
 
+    def shown(nick, species) -> str:       # the name the game shows: an unnamed Pokémon carries its species name
+        return str(nick or (ex.species.get(species) or {}).get("name") or "").casefold()
+    holders: dict[str, set] = {}           # a shown name -> the keys (the cast's) of every Pokémon the log gave it
+    for k, m in ledger.party_mons.items():
+        holders.setdefault(shown(m.get("nickname"), m.get("species")), set()).add(k)
+    for e in evs:
+        if e["type"] == "death":
+            holders.setdefault(shown(e["data"].get("nickname"), e["data"].get("species")), set()).add(ledger.key(e["data"]))
+
     def flags(i, m) -> dict:
         name, slot = m.get("nickname"), team[i] if team and isinstance(team[i], dict) and "dead" in team[i] else None
         out = {}
         if slot is not None:
             out = {"dead": True} if slot["dead"] else {}
         elif name in dead:
-            many = max(sum(n == name for _, n in owned), in_party.count(name)) > 1
+            many = max(len(holders.get(shown(name, m.get("species"))) or ()), in_party.count(name)) > 1
             out = {"dead": "ambiguous" if many else True, "matched_by": "name"}
-        if (m.get("species"), name) in unusable:
+        if slot is not None and "unusable" in slot:
+            out |= {"unusable": True} if slot["unusable"] else {}
+        elif (m.get("species"), name) in unusable:
             out |= {"unusable": "ambiguous" if owned.count((m.get("species"), name)) > 1 else True, "matched_by": "name"}
         return out
     kept, used = [], 0
