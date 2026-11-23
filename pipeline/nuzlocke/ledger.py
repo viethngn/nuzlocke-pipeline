@@ -33,6 +33,7 @@ class RunLedger:
         self.nicknames: set[str] = set()
         self.unnamed: dict[int, int | None] = {}     # mon_key -> species: a nickname_missing note no nickname cleared yet
         self.unusable: set[int] = set()              # mon_keys of gifts that came after their area was used (D-177)
+        self.catch_unread: dict | None = None        # the latest catch's data and id while its personality is unread
         self.temporary: set[int] = set()             # mon_keys of a party a script lent (temporary_party): never ours
         self._enc_area: dict[str, str | None] = {}   # encounter event id -> its area key
         self.run_over = False
@@ -101,6 +102,7 @@ class RunLedger:
         elif t == "catch":
             self.balls_received = self.balls_received or ev.get("id")     # a catch proves a ball was owned
             self._owned(d, "catch", self._enc_area.get(d.get("encounter")))
+            self.catch_unread = {**d, "id": ev.get("id")} if d.get("personality") is None else None
         elif t == "nickname":
             p = self.key(d)
             if d.get("name"):
@@ -110,6 +112,10 @@ class RunLedger:
                 self.unnamed.pop(p, None)
         elif t == "rule_note" and d.get("note") == "nickname_missing" and self.key(d) is not None:
             self.unnamed[self.key(d)] = d.get("species")
+        elif t == "rule_note" and d.get("note") == "catch_named_in_box" and self.catch_unread is not None:
+            c, self.catch_unread = self.catch_unread, None
+            self._owned({**c, "personality": d.get("personality"), "nickname": d.get("name")}, "catch",
+                        self._enc_area.get(c.get("encounter")))
         elif t == "rule_note" and d.get("note") == "temporary_party":
             self.temporary |= {self.key(x) for x in d.get("added") or []}
         elif t == "hatch" and self.key(d) in self.party_mons:   # the gift record (where the Egg came from) stays

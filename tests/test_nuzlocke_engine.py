@@ -2185,3 +2185,69 @@ def test_a_restart_in_the_middle_of_a_loan_rebuilds_the_same_state(env):
     eng2.after("advance_dialog", {}, {}, st("dialogue", party=[LENT, OWN_B]), st(party=[OWN_A, OWN_B]),
                RETURN_EVENTS, s2)
     assert s2.calls == []
+
+
+# Task 4 review fixes (D-177): an unusable gift
+def _unusable_pair(eng, s):
+    """[A, the unusable gift 2] on a used route-101."""
+    _used_area(eng, s, party=PARTY)
+    eng.after("interact", {}, {}, st(party=PARTY), st(party=PARTY + [mon(2, 10, nick="Gale")]), [], s)
+    assert eng.ledger.unusable == {2}
+
+
+def test_a_forced_switch_to_the_only_living_unusable_gift_goes_through_and_is_noted(env):
+    eng, s = make_engine(env), Sink()
+    _unusable_pair(eng, s)
+    foe = [mon(500, 10)]
+    live = st("battle", party=[mon(100, 1, 5), mon(2, 10, nick="Gale")], enemy=foe)
+    assert eng.check("battle_turn", {"action": {"switch": 1}}, live).startswith("rule_blocked: Gale")   # A alive: refused
+    fainted = st("battle", party=[mon(100, 1, 5, hp=0), mon(2, 10, nick="Gale")], enemy=foe)
+    assert eng.check("battle_turn", {"action": {"switch": 1}}, fainted) is None
+    eng.after("battle_turn", {"action": {"switch": 1}}, {"status": "done"}, fainted, fainted, [], s)
+    notes = [c[1] for c in s.of("rule_note") if c[1]["note"] == "unusable_fielded_forced"]
+    assert len(notes) == 1 and notes[0]["personality"] == 2 and notes[0]["name"] == "Gale"
+    assert not s.of("run_end")
+    eng.after("battle_turn", {}, {"status": "done"}, fainted, fainted, [], s)      # logged once
+    assert len([c for c in s.of("rule_note") if c[1]["note"] == "unusable_fielded_forced"]) == 1
+    third = st("battle", party=[mon(100, 1, 5, hp=0), mon(2, 10, nick="Gale"), mon(3, 30)], enemy=foe)
+    _own(eng, [mon(3, 30)])
+    assert eng.check("battle_turn", {"action": {"switch": 1}}, third).startswith("rule_blocked: Gale")  # another one lives
+
+
+def test_an_unusable_lead_is_refused_where_a_dead_lead_is(env):
+    eng, s = make_engine(env), Sink()
+    _unusable_pair(eng, s)
+    lead_gift = st(map_=(0, 17), party=[mon(2, 10, nick="Gale"), mon(100, 1, 5)])
+    for tool in ("find_encounter", "fish"):
+        assert eng.check(tool, {}, lead_gift).startswith("rule_blocked: Gale")
+    assert eng.check("find_encounter", {}, st(map_=(0, 17), party=[mon(100, 1, 5), mon(2, 10)])) is None
+    assert "unusable gift" in eng.walk_encounter(lead_gift)
+    assert eng.check("grind_party", {}, st(party=[mon(100, 1, 5), mon(2, 10, nick="Gale")])).startswith("rule_blocked: Gale")
+
+
+def test_a_box_name_after_an_unread_catch_is_that_catch_not_a_second_gift(env):
+    eng, s = make_engine(env), Sink()
+    _own(eng)
+    wild(eng, s, species=10, pers=None, party=FULL)
+    end(eng, s, "caught", party=FULL)
+    assert s.of("catch")[-1][1]["personality"] is None
+    _box_gift(eng, s, pers=777, species=10, name="Squall")                 # named in a later call, in the box
+    assert s.of("gift") == []
+    note = [c[1] for c in s.of("rule_note") if c[1]["note"] == "catch_named_in_box"]
+    assert len(note) == 1 and note[0]["unknown"] == ["identity"] and note[0]["personality"] == 777
+    led = eng.ledger
+    assert led.party_mons[777]["via"] == "catch" and led.unusable == set() and led.catch_unread is None
+    eng.pc_reader = lambda: _pc(mon(777, 10, nick="Squall"))
+    assert eng.check("pc_withdraw", {"box": 1, "box_slot": 1}, st(party=FULL[:5])) is None
+    refold = RunLedger.from_events({"id": f"e{i}", "type": t, "data": d} for i, (t, d, *_) in enumerate(s.calls))
+    assert refold.party_mons[777]["via"] == "catch"
+    _box_gift(eng, s, pers=778, species=351, name="Doldrums")              # the next box name is a gift as before
+    assert [c[1]["personality"] for c in s.of("gift")] == [778]
+
+
+def test_with_gifts_not_using_areas_no_gift_is_unusable(env):
+    eng, s = make_engine(env, encounters={"static_and_gift_count": False}), Sink()
+    _used_area(eng, s, party=PARTY)
+    eng.ledger.unusable.add(2)            # an older log's mark: the rule decides now
+    assert eng._unusable(mon(2, 10)) is None
+    assert eng.check("party_order", {"slot_a": 1, "slot_b": 2}, st(party=PARTY + [mon(2, 10)])) is None
