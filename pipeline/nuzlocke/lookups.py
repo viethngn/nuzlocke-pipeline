@@ -616,6 +616,7 @@ def _boss_view(ex, b, cap_only=False, starter=None) -> dict:
                      "item": t.get("item_name"),
                      **({"ability": t["ability_name"]} if t.get("ability_name")
                         else ability_one_of(ex, t.get("species"))),
+                     **{k: t[k] for k in ("ability_basis", "nature") if t.get(k)},
                      "ivs": t.get("ivs")} for t in b.get("team") or []]}
     if starter and b.get("kind") == "rival":
         out["variant"] = _variant(b, starter)
