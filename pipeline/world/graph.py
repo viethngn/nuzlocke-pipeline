@@ -399,9 +399,10 @@ class _Edges:
 def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str] | None = None,
                              ball_scripts: set[int] | None = None,
                              script_warps: list[dict] | None = None, moved: dict | None = None,
-                             triggers: dict | None = None) -> Graph:
+                             triggers: dict | None = None, retiled: dict | None = None) -> Graph:
     """`ball_scripts`: item-ball object scripts; `moved`: {map key: local ids a script of that map moves}; `triggers`:
-    {map key: [[x, y, elevation, item]]} item-gated push-back step triggers."""
+    {map key: [[x, y, elevation, item]]} item-gated push-back step triggers; `retiled`: {map key: {(x, y)}} tiles a
+    script of that map sets a metatile on (a warp there may fire once the script ran: kept)."""
     obstacles = obstacles or {}
     balls = ball_scripts or set()
     moved = moved or {}
@@ -442,6 +443,11 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
                 continue
             if w.warp_id == WARP_ID_NONE or (w.dest_group, w.dest_num) == (DYNAMIC_MAP, DYNAMIC_MAP):
                 notes["warps with a dynamic destination (warp id 0xFF or map 127.127)"] += 1
+                continue
+            if (0 <= w.x < md.width and 0 <= w.y < md.height and not B.fires_warp(r.beh(*at))
+                    and at not in (retiled or {}).get(s.key, ())):
+                # IsWarpMetatileBehavior: a step there takes no warp; it is only where another warp lands
+                notes["warp events on a tile that takes no warp (landing points only)"] += 1
                 continue
             dkey = f"{w.dest_group}.{w.dest_num}"
             dst = by_key.get(dkey)
@@ -892,6 +898,16 @@ MOVE_CMDS = {"applymovement", "setobjectxy", "setobjectxyperm", "removeobject"}
 VAR_LAST_TALKED = 0x800F        # expansion 1.9.3 include/constants/vars.h: in an object's own script, that object
 
 
+def retiled_tiles(rom: RomImage, profile, maps) -> dict[str, set[tuple[int, int]]]:
+    """{map key: {(x, y)}}: the tiles a `setmetatile` of one of the map's scripts names (constant coordinates)."""
+    out: dict[str, set[tuple[int, int]]] = {}
+    for key, _at, _sc, _lid, wr, _src, _var in _map_scripts(rom, profile, maps):
+        for c in wr:
+            if c.name == "setmetatile":
+                out.setdefault(key, set()).add((c.args[0], c.args[1]))
+    return out
+
+
 def moved_objects(rom: RomImage, profile, maps) -> dict[str, list[int]]:
     """{map key: sorted local ids} of the objects a script of that map moves or removes (MOVE_CMDS, or applymovement_map naming
     the map), from its object, coord, bg and map scripts as script_warps walks them."""
@@ -929,7 +945,7 @@ def build_graph(rom: RomImage, profile, maps) -> Graph:
     moved = moved_objects(rom, profile, maps)
     from pipeline.rom.extract.triggers import coord_triggers, trigger_gates
     gates = trigger_gates(coord_triggers(rom, profile, maps)[0])
-    g = build_graph_from_sources(sources, obstacles, balls, sw, moved, gates)
+    g = build_graph_from_sources(sources, obstacles, balls, sw, moved, gates, retiled_tiles(rom, profile, maps))
     g.notes["script warp commands found"] = len(sw)
     g.notes["obstacle scripts"] = evidence["scripts"]
     g.notes["item-ball scripts"] = len(balls)

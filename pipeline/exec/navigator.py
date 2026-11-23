@@ -6,7 +6,7 @@ from itertools import count
 
 from pipeline.state.reader import Obj
 from pipeline.world import behaviors as B
-from pipeline.world.world import World
+from pipeline.world.world import World, warps
 
 # direction -> (dx, dy, behaviour-name); fixed order gives deterministic tie-breaking.
 _DIRS = {"up": (0, -1, "north"), "down": (0, 1, "south"),
@@ -222,7 +222,7 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
         return []
     still = still_objects(world, objects)
     npcs = {(o.x, o.y) for o in objects if not o.is_follower}
-    warp_tiles = {(w.x, w.y) for w in world.map.warps}
+    warp_tiles = {(w.x, w.y) for w in warps(world)}
     triggers = triggers or {}
 
     def trig(x: int, y: int, el: int) -> float:
@@ -313,7 +313,7 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
                     cost += GRASS_COST
                 nxt = (nx, ny, ent[0], ent[1], d)
             if nxt[:2] in warp_tiles and nxt[:2] != goal:
-                cost += WALL_COST   # a warp event fires whatever its behaviour (D-040): last resort
+                cost += WALL_COST   # a warp that fires (world.warps: by its tile's behaviour): last resort
             succ.append((bname, cost, nxt, d))
         # ForcedMovement on a current: the push is the only move, unless it is blocked (then input works again)
         forced = [t for t in succ if t[0] == B.current_dir(cur_mb)] if surfing else []

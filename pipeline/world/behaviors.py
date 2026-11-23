@@ -183,6 +183,20 @@ def is_door(mb: int) -> bool:
     return mb in (MB_NON_ANIMATED_DOOR, MB_ANIMATED_DOOR, MB_WATER_DOOR, MB_LADDER)
 
 
+# IsWarpMetatileBehavior (expansion 1.9.3 field_control_avatar.c): a step onto a warp event's tile takes the warp only
+# when the tile's behaviour is one of these (doors, ladders, escalators, holes, the gym warps; MB_BRIDGE_OVER_OCEAN is
+# IsUnionRoomWarp). Any other warp event is only where another warp lands (a landing point), never taken by a step.
+WARP_BEHAVIORS = frozenset({MB_ANIMATED_DOOR, MB_LADDER, MB_UP_ESCALATOR, MB_DOWN_ESCALATOR, MB_NON_ANIMATED_DOOR,
+                            MB_WATER_DOOR, MB_DEEP_SOUTH_WARP, MB_LAVARIDGE_GYM_B1F_WARP, MB_LAVARIDGE_GYM_1F_WARP,
+                            MB_AQUA_HIDEOUT_WARP, MB_MT_PYRE_HOLE, MB_MOSSDEEP_GYM_WARP, MB_BRIDGE_OVER_OCEAN})
+
+
+def fires_warp(mb: int) -> bool:
+    """A warp event on a tile of behaviour `mb` can be taken: stepped onto (WARP_BEHAVIORS) or pressed on (an arrow
+    warp, TryArrowWarp)."""
+    return mb in WARP_BEHAVIORS or arrow_warp_dir(mb) is not None
+
+
 def arrow_warp_dir(mb: int) -> str | None:
     """Direction you must press to take an arrow warp, per MetatileBehavior_Is*ArrowWarp."""
     if mb == MB_EAST_ARROW_WARP:

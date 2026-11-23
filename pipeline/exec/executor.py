@@ -22,7 +22,7 @@ from pipeline.world import behaviors as B
 from pipeline.world.graph import DYNAMIC_MAP, WARP_ID_NONE
 from pipeline.world.grid import LEGEND, SIGHT_LIST_MAX, sight_unmarked, text_grid
 from pipeline.world.rom_image import RomImage
-from pipeline.world.world import World, WorldCache
+from pipeline.world.world import World, WorldCache, warps
 
 ARROW_TO_KEY = {"north": "up", "south": "down", "east": "right", "west": "left"}
 KEY_TO_ARROW = {v: k for k, v in ARROW_TO_KEY.items()}
@@ -798,14 +798,14 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         judge_water = swim or surfing is not False or not self._surf_bit_confirmed()
         world = self.world_cache.get(self.client, self.profile, self.rom, s)
         goal_special = (
-            any((w.x, w.y) == goal for w in world.map.warps)
+            any((w.x, w.y) == goal for w in warps(world))
             or (world.in_bounds(x, y) and (B.is_door(world.behavior(x, y))
                                            or B.arrow_warp_dir(world.behavior(x, y)) is not None))
             or not world.on_map(x, y))
-        warp_tiles = {(w.x, w.y) for w in world.map.warps}
+        warp_tiles = {(w.x, w.y) for w in warps(world)}
         goal_is_warp = goal in warp_tiles
         # the map a goal warp leads to; None when a script sets it (no map to check the arrival against)
-        goal_dest = next(((w.dest_group, w.dest_num) for w in world.map.warps if (w.x, w.y) == goal
+        goal_dest = next(((w.dest_group, w.dest_num) for w in warps(world) if (w.x, w.y) == goal
                           and w.warp_id != WARP_ID_NONE and (w.dest_group, w.dest_num) != (DYNAMIC_MAP, DYNAMIC_MAP)),
                          None)
         goal_arrow = B.arrow_warp_dir(world.behavior(x, y)) if world.in_bounds(x, y) else None
@@ -1127,11 +1127,11 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 if not world.in_bounds(*on) or world.tile(*on)[1]:
                     break                      # a wall ends the slide: the player stops before it
                 chain.append(on)
-            warps = {(w.x, w.y): w for w in world.map.warps}
-            arrow = here in warps and world.in_bounds(*here) and B.arrow_warp_dir(world.behavior(*here)) == KEY_TO_ARROW[d]
-            at = here if arrow else next((p for p in chain if p in warps), None)
+            taken = {(w.x, w.y): w for w in warps(world)}
+            arrow = here in taken and world.in_bounds(*here) and B.arrow_warp_dir(world.behavior(*here)) == KEY_TO_ARROW[d]
+            at = here if arrow else next((p for p in chain if p in taken), None)
             if at is not None:
-                w = warps[at]
+                w = taken[at]
                 return res("interrupted", "warp_ahead", s,
                            f"{'this press' if arrow else f'the step onto {nxt}'} takes the warp at {at}"
                            f"{' (the press carries you there)' if not arrow and at != nxt else ''} to map "
@@ -1196,7 +1196,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                                f"the press from {here} was still carrying you at the last read, at {(s.x, s.y)}: "
                                "look (get_state) before the next move", moved={"from": list(here), "to": [s.x, s.y]})
             same_map = (s.map_group, s.map_num) == pm
-            if same_map and s.mode == "overworld" and (s.x, s.y) in warps:
+            if same_map and s.mode == "overworld" and (s.x, s.y) in taken:
                 s = self._poll_map_change(pm)
             moved = abs(s.x - here[0]) + abs(s.y - here[1]) if same_map else 1
             steps += moved

@@ -430,3 +430,17 @@ def test_a_dialogue_stop_after_a_warp_says_the_map_changed():
     r = make(sim).walk_to(2, 0)
     assert r["reason"] == "dialogue" and "the map changed to 1.5; the walk stopped at (4, 4)" in r["hint"]
     assert "on its way to" not in r["hint"]
+
+
+def test_a_warp_event_on_plain_floor_is_a_landing_point_no_arrival_stop_and_no_detour():
+    """Live fault (Lavaridge Gym): a warp event on behaviour 0x00 is only where the other floor's hole lands. The engine
+    takes no warp there (IsWarpMetatileBehavior), so no trainer_ahead for the 'next map' and no warp-did-not-trigger."""
+    sim = Sim(make_world(behaviours={(2, 0): B.MB_NORMAL}, warps=[Warp(2, 0, 0, 0, 1, 5)]))
+    sim.s.flags = b""
+    ex = make(sim)
+    ex._map_world = lambda key: {"1.5": next_map(trainer(4, 1))}[key]
+    r = ex.walk_to(2, 0)
+    assert (r["status"], r["reason"], r["steps"]) == ("done", "reached", 2) and "hint" not in r
+    r = ex.walk_to(4, 0)                    # straight over it: not walked around as a warp
+    assert r["status"] == "done" and sim.presses == ["Right"] * 4
+    assert ex.step("left", 2)["reason"] == "stepped"

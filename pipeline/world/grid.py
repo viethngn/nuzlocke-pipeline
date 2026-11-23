@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pipeline.exec.navigator import _offmap_ok
 from pipeline.world import behaviors as B
-from pipeline.world.world import World
+from pipeline.world.world import World, warps
 
 LEGEND = ('@ you, # wall, . floor, " grass, sand (cave etc. unmarked), ~ water, v^<> ledge, D warp (way not shown), '
           '? special (current, ice, slide, hole, one-way), ! floor in unbeaten sight (else: sight_unmarked), blank off '
@@ -42,7 +42,7 @@ def text_grid(world: World, at: tuple[int, int], objects: list[dict], sight: set
     """One string per row, (2*half_w+1) x (2*half_h+1) cells centred on `at` (origin at[0]-half_w, at[1]-half_h);
     LEGEND names the marks. `objects`: room_objects rows (`live`, `kind`, `beaten`, `taken`); `sight`: tiles unbeaten
     trainers see. It suggests no route."""
-    warps = {(w.x, w.y) for w in world.map.warps}
+    taken = {(w.x, w.y) for w in warps(world)}
     marks, rank = {}, {}
     for o in objects:
         if o.get("taken") is True and not o["live"]:
@@ -59,7 +59,7 @@ def text_grid(world: World, at: tuple[int, int], objects: list[dict], sight: set
     for y in range(at[1] - half_h, at[1] + half_h + 1):
         row = ""
         for x in range(at[0] - half_w, at[0] + half_w + 1):
-            c = marks.get((x, y)) or _terrain(world, x, y, warps)
+            c = marks.get((x, y)) or _terrain(world, x, y, taken)
             row += "!" if c == "." and (x, y) in sight else c      # never hides grass, a ledge or an object
         rows.append(row)
     return rows

@@ -13,7 +13,8 @@ def make_world(cells=None, behaviours=None, sides=(), warps=()):
     Metatile id = 1 + index of behaviour, behaviour table built per distinct value."""
     grid = [0] * (GW * (H + 14))
     behs = {0: 0}
-    for (x, y), v in (behaviours or {}).items():
+    behaviours = {**{(w.x, w.y): B.MB_NON_ANIMATED_DOOR for w in warps}, **(behaviours or {})}    # a warp: a door
+    for (x, y), v in behaviours.items():
         mt = behs.setdefault(v, len(behs))
         grid[(y + 7) * GW + x + 7] = mt
     for (x, y), (coll, elev) in (cells or {}).items():

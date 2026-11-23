@@ -710,7 +710,11 @@ def test_nudge_never_steps_onto_the_other_tile_of_a_two_wide_door():
     grid = [0] * (gw * (h + 14))
     for x, y in ((3, 2), (3, 4), (2, 3)):
         grid[(y + 7) * gw + x + 7] = 1 << 10
-    world = World(0, 0, w, h, grid, MapData(0, w, h, bytes(1024), bytes(1024),
+    for x in (3, 4):
+        grid[(3 + 7) * gw + x + 7] = 1                         # metatile 1: a door (the table below)
+    table = bytearray(1024)
+    table[2] = 0x60                                            # MB_NON_ANIMATED_DOOR
+    world = World(0, 0, w, h, grid, MapData(0, w, h, bytes(table), bytes(1024),
                                             warps=[Warp(3, 3, 0, 0, 1, 1), Warp(4, 3, 0, 1, 1, 1)]), set())
     walks = []
     fake = NS(walk_to=lambda x, y, **kw: walks.append((x, y)) or {"status": "done", "steps": 1})

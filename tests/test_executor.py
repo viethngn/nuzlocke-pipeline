@@ -20,7 +20,9 @@ DELTA = {"Up": (0, -1), "Down": (0, 1), "Left": (-1, 0), "Right": (1, 0)}
 def make_world(behaviours=None, warps=(), cells=None):
     grid = [0] * (GW * (H + 14))
     behs = {0: 0}
-    for (x, y), v in (behaviours or {}).items():
+    # a warp event's tile is a door unless the test names it: the engine takes a warp only on a warp behaviour
+    behaviours = {**{(w.x, w.y): B.MB_NON_ANIMATED_DOOR for w in warps}, **(behaviours or {})}
+    for (x, y), v in behaviours.items():
         grid[(y + 7) * GW + x + 7] = behs.setdefault(v, len(behs))
     for (x, y), (coll, elev) in (cells or {}).items():
         i = (y + 7) * GW + x + 7

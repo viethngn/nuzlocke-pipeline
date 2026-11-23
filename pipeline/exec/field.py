@@ -18,6 +18,7 @@ from pipeline.exec.travel import PLACE_RE, STALE_HINT, _norm, door_stop_hint, sa
 from pipeline.rom import profile as profile_io
 from pipeline.exec.status import StatusMixin, status_name, status_word
 from pipeline.world import behaviors as B
+from pipeline.world.world import warps as world_warps
 
 ROD_METHODS = ("rod", "old_rod", "good_rod", "super_rod", "fishing", "fish")
 SURFING_FLAG = 1 << 3                       # PLAYER_AVATAR_FLAG_SURFING (gPlayerAvatar.flags)
@@ -326,7 +327,7 @@ class FieldMixin(StatusMixin):
         costly = self._step_triggers(s)[1] if hasattr(self, "_step_triggers") else {}
         sight |= {t for t, els in costly.items() if els & {0, s.elevation}}
         cands = [t for t in cands if t not in sight] + [t for t in cands if t in sight]
-        warps = {(w.x, w.y) for w in world.map.warps}      # a goal warp is not costed: never pace onto one
+        warps = {(w.x, w.y) for w in world_warps(world)}      # a goal warp is not costed: never pace onto one
         boxed, tried = None, 0
         for a in cands:
             if tried >= TILE_CANDIDATES:

@@ -22,6 +22,7 @@ from pipeline.names import norm_words
 from pipeline.rom.extract.story import HM_BADGE
 from pipeline.state.reader import MAP_OFFSET, Obj
 from pipeline.world import behaviors as B
+from pipeline.world.world import warps
 from pipeline.world.graph import DYNAMIC_MAP, REGION_RULES, WARP_ID_NONE, Graph, MapSource, map_regions
 
 GATE_MOVE = {"surf": "Surf", "cut": "Cut", "rock_smash": "Rock Smash", "waterfall": "Waterfall"}
@@ -1026,7 +1027,7 @@ class TravelMixin:
                 return None
 
         x, y = tile
-        wp = next((w for w in world.map.warps if (w.x, w.y) == (x, y)), None)
+        wp = next((w for w in warps(world) if (w.x, w.y) == (x, y)), None)
         if wp is not None:
             if wp.warp_id == WARP_ID_NONE or (wp.dest_group, wp.dest_num) == (DYNAMIC_MAP, DYNAMIC_MAP):
                 return None
@@ -1194,10 +1195,10 @@ class TravelMixin:
         if f"{s.map_group}.{s.map_num}" != key:
             return {"status": "done", "reason": "warped", "steps": steps}
         at = tuple(edge["at"])
-        warps = {(w.x, w.y) for w in world.map.warps}      # a two-wide door: its other tile warps too
+        taken = {(w.x, w.y) for w in warps(world)}      # a two-wide door: its other tile warps too
         for d, (dx, dy) in DELTA.items():
             nx, ny = at[0] + dx, at[1] + dy
-            if world.on_map(nx, ny) and (nx, ny) not in warps and plan_path(world, at, s.elevation, (nx, ny), s.objects):
+            if world.on_map(nx, ny) and (nx, ny) not in taken and plan_path(world, at, s.elevation, (nx, ny), s.objects):
                 r = self.walk_to(nx, ny, fight_trainers=fight, confirm=confirm)
                 steps += r.get("steps", 0)
                 if r["status"] != "done":
