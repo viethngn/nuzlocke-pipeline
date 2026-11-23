@@ -1514,9 +1514,9 @@
       "kind": "crc32_slot",
       "comment": "added by hand (2026-11-23, fix round 4 Task 13), not by an extract run",
       "evidence": [
-        "fix round 4 Task 2 live measurement (run-live-checks-3, Route 119): a trainer Pokemon whose TrainerMon ability field (bytes 24-25) is 0 holds abilityNum = CRC32(its 32 TrainerMon bytes) % 3 (zlib CRC-32); an empty slot gives slot 0",
+        "fix round 4 Task 2 live measurement (run-live-checks-3, Route 119): a trainer Pokemon whose TrainerMon ability field (bytes 24-25) is 0 holds abilityNum = CRC32(its 32 TrainerMon bytes) % 3 (zlib CRC-32); an empty slot steps down one slot until a slot holds an ability (expansion 1.9.3 src/battle_main.c 1997-2004: while (abilities[ability] == ABILITY_NONE) ability--), so an empty slot 1 gives slot 0",
         "fits all 9 stored abilityNum reads and 7 battle abilities (Levitate, Inner Focus, Speed Boost, Neutralizing Gas, Blaze, Simple, Static via the empty-slot fallback) and round 3's Brawly (Sheer Force, Guts, Telepathy); 'first ability' and 'personality & 1' each fail on several",
-        "not observed: a hash on an empty slot 2 (slot 0 assumed, as for slot 1)"
+        "not observed live: a hash on an empty slot 2 (it steps down to slot 1, then slot 0 if that is empty too; from the engine source, not measured on this ROM)"
       ]
     }
   },

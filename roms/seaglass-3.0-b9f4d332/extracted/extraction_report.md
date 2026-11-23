@@ -267,7 +267,7 @@
 - first segment changed: 33
 - nodes reached: 333
 - of: 7510
-- moves usable from segment: Cut 1, Dive None, Flash 5, Fly 6, Rock Smash 5, Strength 4, Surf 5, Waterfall None, flag:1 0, flag:147 0, flag:149 None, flag:158 None, flag:189 5, flag:2 5, flag:2145 0, flag:2175 None, flag:260 None, flag:291 None, flag:307 None, flag:308 None, flag:309 None, flag:338 None, flag:464 None, flag:635 None, flag:636 None, flag:637 None, flag:638 None, flag:93 None, item:734 None, shown:740 5
+- moves usable from segment: Cut 1, Dive None, Flash 5, Fly 6, Rock Smash 5, Strength 4, Surf 5, Waterfall None, flag:1 0, flag:147 0, flag:149 None, flag:158 None, flag:189 5, flag:2 5, flag:2145 0, flag:2175 None, flag:260 None, flag:291 None, flag:307 None, flag:308 None, flag:309 None, flag:338 None, flag:464 None, flag:635 None, flag:636 None, flag:637 None, flag:638 None, flag:93 None, item:734 None
 - evidence: start = node 0.16:0 (largest land region, 233 tiles) on map 0.16, the first map of area route-101, the first in the level-based order
 - evidence: two passes: free (script_warp and flag_clear edges closed, but a script warp checking only flags that scripts on reachable maps set opens then) and story (open); an area reachable only through story edges gets max(story segment, level estimate) (basis reach+levels); the earlier candidate wins
 - evidence: gates: a move is open from the segment where its badge is owned and its HM item is obtainable on a map reachable by then; ledge, water-to-land and flag_clear edges are open (story flags are not simulated: a flag_clear edge may be a harmless NPC or a story blocker)
