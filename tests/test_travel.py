@@ -1102,3 +1102,26 @@ def test_a_normal_path_is_unchanged_and_a_doubtful_ride_is_not_preferred():
     sure.s.flags = bytes(200)
     assert sure._ride_plan(sure._nav(), "0.0:0", {"0.7:0"}, gates, long_way, sure.s)["edges"][0]["gate"] == "story"
     assert sim._ride_plan(nav_, "0.0:0", {"0.7:0"}, gates, long_way, sim.s) is None   # in doubt: the walk wins
+
+
+def test_the_door_consent_is_asked_after_a_live_grid_leg_before_any_press_at_the_door():
+    """Final review (world 3): the consent was checked only while no leg had been walked."""
+    g = Graph(nodes=[node("0.6", 0), node("0.6", 1), node("0.0", 0), node("0.0", 5)],
+              edges=[edge("0.6:1", "0.0:0", "warp", at=(2, 4)),
+                     {**edge("0.0:0", "0.0:5", "script_warp", "prompt_door", at=(1, 0)),
+                      "needs": [{"var": 0x4085, "op": ">=", "value": 6}]}])
+    sim = _gym_sim((2, 0), SPLIT)
+    sim._travel_nav = Nav(g, map_names=NAMES, areas=AREAS)
+    town = {(1, 1): 0, (3, 3): 0, (6, 6): 5}
+    sim._regions = lambda key: (SPLIT if key == "0.6" else town, lambda i: f"{key}:{i}")
+    sim.dialog = ("Go through?", True)
+    r = sim.travel_to([0, 0, 6, 6])
+    assert (r["status"], r["reason"]) == ("interrupted", "door_condition_unknown"), r
+    assert sim.walks == [(2, 4, False)] and sim.interacts == [] and r["legs"][0]["kind"] == "live_grid"
+    assert "nothing was pressed at a door" in r["hint"]
+    sim = _gym_sim((2, 0), SPLIT)
+    sim._travel_nav = Nav(g, map_names=NAMES, areas=AREAS)
+    sim._regions = lambda key: (SPLIT if key == "0.6" else town, lambda i: f"{key}:{i}")
+    sim.dialog = ("Go through?", True)
+    r = sim.travel_to([0, 0, 6, 6], try_doors=True)                # with the consent the door is tried
+    assert sim.interacts and r["reason"] == "prompt_door"

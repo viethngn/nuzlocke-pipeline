@@ -783,10 +783,12 @@ class TravelMixin:
                     why = plan["reason"] if shut is None else "the player's region has no open way in the stored graph"
                     return res("failed", "no_path", hint=why + seen_live + no_warp, **({"closed": plan["closed"]} | more))
             else:
-                # the door's own consent: `confirm` is only the encounter's
-                if not legs and not try_doors and (doors := gates.unknown_doors(plan["edges"])):
-                    return res("interrupted", "door_condition_unknown", doors=doors,
-                               hint="nothing was pressed: the way goes through " + "; ".join(
+                # the door's own consent: `confirm` is only the encounter's. Every plan is checked: a live-grid leg
+                # or a replan can bring in a door the first plan did not hold
+                if not try_doors and (doors := gates.unknown_doors(plan["edges"])):
+                    return res("interrupted", "door_condition_unknown", self._state(), doors=doors,
+                               hint=("nothing was pressed" if not legs else "nothing was pressed at a door")
+                               + ": the way goes through " + "; ".join(
                                    f"the door at {tuple(d['at'])} of map {d['map']}, which opens only "
                                    + " and ".join(d["needs"]) for d in doors)
                                + TRY_DOORS)
