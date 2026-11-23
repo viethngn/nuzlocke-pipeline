@@ -122,6 +122,14 @@ def test_world_graph_has_the_four_rides():
     assert set(rides) == {("0.11", "0.19"), ("0.11", "0.24"), ("0.19", "0.11"), ("0.24", "0.11")}
     assert [k for k, e in rides.items() if e.get("var_gated")] == [("0.19", "0.11")]
     assert all(e["hide_flag"] for k, e in rides.items() if k != ("0.19", "0.11"))
+    assert [e for e in g["edges"] if e.get("ride")] == list(rides.values())       # the fix wave's re-extraction
+
+
+def test_mirage_tower_is_no_earlier_than_its_go_goggles_gate():
+    """Fix wave: its only ways are behind the Go-Goggles step trigger (item 734, no placed source): levels alone said 2."""
+    a = next(a for a in _load("areas")["areas"] if a["id"] == "mirage-tower")
+    assert (a["first_segment_reach"], a["segment_basis"]) == (5, "reach+levels")
+    assert "item:734" in a["segment_conflict"]["why"]
 
 
 def test_stored_world_graph_is_not_stale_for_the_trip_tools():

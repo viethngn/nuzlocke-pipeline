@@ -4165,7 +4165,7 @@
     "reach": 5,
     "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
    },
-   "order_reach": 18
+   "order_reach": 17
   },
   {
    "id": "granite-cave",
@@ -4945,7 +4945,7 @@
     "reach": 5,
     "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
    },
-   "order_reach": 19
+   "order_reach": 18
   },
   {
    "id": "pacifidlog-town",
@@ -6447,7 +6447,7 @@
     "reach": 5,
     "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
    },
-   "order_reach": 20
+   "order_reach": 19
   },
   {
    "id": "slateport-city",
@@ -7152,7 +7152,7 @@
     "reach": 5,
     "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
    },
-   "order_reach": 21
+   "order_reach": 20
   },
   {
    "id": "mauville-city",
@@ -7363,7 +7363,7 @@
     "reach": 5,
     "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
    },
-   "order_reach": 22
+   "order_reach": 21
   },
   {
    "id": "rusturf-tunnel",
@@ -7816,7 +7816,7 @@
     "reach": 5,
     "why": "no path without Strength, Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
    },
-   "order_reach": 23
+   "order_reach": 22
   },
   {
    "id": "route-117",
@@ -8412,7 +8412,7 @@
     "reach": 5,
     "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
    },
-   "order_reach": 24
+   "order_reach": 23
   },
   {
    "id": "route-112",
@@ -8683,7 +8683,7 @@
     "reach": 5,
     "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
    },
-   "order_reach": 25
+   "order_reach": 24
   },
   {
    "id": "route-113",
@@ -9045,7 +9045,7 @@
     "reach": 5,
     "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
    },
-   "order_reach": 26
+   "order_reach": 25
   },
   {
    "id": "route-114",
@@ -9891,7 +9891,7 @@
     "reach": 5,
     "why": "no path without Surf; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
    },
-   "order_reach": 27
+   "order_reach": 26
   },
   {
    "id": "jagged-pass",
@@ -10278,8 +10278,13 @@
      ],
      "requires": [],
      "available_from_segment": 2,
-     "opens_segment_reach": null,
-     "opens_basis": "levels"
+     "opens_segment_reach": 5,
+     "opens_basis": "reach+levels",
+     "segment_conflict": {
+      "level": 2,
+      "reach": 5,
+      "why": "every way is closed by item:734, whose opening is not placed: no earlier than segment 5, where that way is first reached"
+     }
     }
    },
    "by_map": {
@@ -10373,8 +10378,13 @@
       ],
       "requires": [],
       "available_from_segment": 2,
-      "opens_segment_reach": null,
-      "opens_basis": "levels"
+      "opens_segment_reach": 5,
+      "opens_basis": "reach+levels",
+      "segment_conflict": {
+       "level": 2,
+       "reach": 5,
+       "why": "every way is closed by item:734, whose opening is not placed: no earlier than segment 5, where that way is first reached"
+      }
      }
     },
     "24.95": {
@@ -10467,8 +10477,13 @@
       ],
       "requires": [],
       "available_from_segment": 2,
-      "opens_segment_reach": null,
-      "opens_basis": "levels"
+      "opens_segment_reach": 5,
+      "opens_basis": "reach+levels",
+      "segment_conflict": {
+       "level": 2,
+       "reach": 5,
+       "why": "every way is closed by item:734, whose opening is not placed: no earlier than segment 5, where that way is first reached"
+      }
      }
     },
     "24.96": {
@@ -10561,8 +10576,13 @@
       ],
       "requires": [],
       "available_from_segment": 2,
-      "opens_segment_reach": null,
-      "opens_basis": "levels"
+      "opens_segment_reach": 5,
+      "opens_basis": "reach+levels",
+      "segment_conflict": {
+       "level": 2,
+       "reach": 5,
+       "why": "every way is closed by item:734, whose opening is not placed: no earlier than segment 5, where that way is first reached"
+      }
      }
     },
     "24.97": {
@@ -10655,8 +10675,13 @@
       ],
       "requires": [],
       "available_from_segment": 2,
-      "opens_segment_reach": null,
-      "opens_basis": "levels"
+      "opens_segment_reach": 5,
+      "opens_basis": "reach+levels",
+      "segment_conflict": {
+       "level": 2,
+       "reach": 5,
+       "why": "every way is closed by item:734, whose opening is not placed: no earlier than segment 5, where that way is first reached"
+      }
      }
     }
    },
@@ -10693,9 +10718,14 @@
     }
    ],
    "min_wild_level": 20,
-   "first_segment_reach": null,
-   "segment_basis": "levels",
-   "order_reach": 15
+   "first_segment_reach": 5,
+   "segment_basis": "reach+levels",
+   "segment_conflict": {
+    "level": 2,
+    "reach": 5,
+    "why": "every way is closed by item:734, whose opening is not placed: no earlier than segment 5, where that way is first reached"
+   },
+   "order_reach": 27
   },
   {
    "id": "mt-chimney",
@@ -10746,7 +10776,7 @@
    "min_wild_level": null,
    "first_segment_reach": null,
    "segment_basis": "levels",
-   "order_reach": 16
+   "order_reach": 15
   },
   {
    "id": "route-105",
@@ -16500,7 +16530,7 @@
    "min_wild_level": 27,
    "first_segment_reach": null,
    "segment_basis": "levels",
-   "order_reach": 17
+   "order_reach": 16
   },
   {
    "id": "altering-cave",
@@ -40706,8 +40736,13 @@
    ],
    "items": [],
    "min_wild_level": null,
-   "first_segment_reach": null,
-   "segment_basis": "levels",
+   "first_segment_reach": 12,
+   "segment_basis": "reach+levels",
+   "segment_conflict": {
+    "level": 12,
+    "reach": 5,
+    "why": "every way is closed by item:734, whose opening is not placed: no earlier than segment 5, where that way is first reached"
+   },
    "order_reach": 89
   },
   {
