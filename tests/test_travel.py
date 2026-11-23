@@ -354,6 +354,14 @@ def test_nav_load_reads_the_flag_setters(tmp_path):
     (tmp_path / "flag_setters.json").write_text(json.dumps(SETTERS))
     assert Nav.load(tmp_path).flag_setters == SETTERS
 
+def test_an_item_gate_opens_with_the_item_in_the_key_items_pocket():
+    e = edge("0.26:0", "0.26:1", "gate", "item:266", at=(12, 62))
+    assert GateView(key_items={266}).check(e) == (True, None)
+    assert GateView(key_items=set(), item_names={266: "Go-Goggles"}).check(e) == (
+        False, "a step trigger past (12, 62) of map 0.26 turns you back unless you carry Go-Goggles")
+    assert GateView().check(e) == (False, "a step trigger past (12, 62) of map 0.26 needs item 266: the bag is unread")
+
+
 def test_an_item_ball_gate_opens_once_its_flag_is_set():
     e = edge("0.0:0", "0.0:2", "gate", "item_ball:1039", at=(4, 2))
     ok, why = GateView(flag=lambda k: False).check(e)
