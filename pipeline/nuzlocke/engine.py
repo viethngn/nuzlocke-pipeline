@@ -852,9 +852,12 @@ class RulesEngine:
         if cap is None:
             return None
         bag = self._bag()
-        rows = []
+        rows, over_cap = [], []
         for m in self._ours(state):
-            if getattr(m, "is_egg", False) or self._is_dead(m) or m.level > cap:
+            if getattr(m, "is_egg", False) or self._is_dead(m):
+                continue
+            if m.level > cap:          # gains no exp it may keep: named, never dropped silently
+                over_cap.append({"name": self._name(m), "level": m.level, "cap": cap})
                 continue
             gains = [self._exp_up_to(m, f, state, cap, bag, trainer=True) for f in foes]
             if None in gains:      # a foe's exp yield or level unknown: no partial sum that could read as safe
@@ -866,13 +869,18 @@ class RulesEngine:
                          "gain_up_to": sum(gains), "passes_cap": passes})
         over = ", ".join(r["name"] for r in rows if r["passes_cap"])
         unknown = any(r["gain_up_to"] is None for r in rows)
-        return {"members": rows, "note": (
+        out = {"members": rows, "note": (
             f"gain_up_to is an upper bound: the exp of every foe of this boss as if that one Pokémon took every KO "
             f"(level cap {cap})" + (", and in this double battle both Pokémon on the field gain" if double else "")
             + (f". It can take past the cap (then it is benched): {over}" if over else
                "" if unknown else ". It takes no one past the cap")
             + (". The team's exp is not fully known (a foe's exp yield or level is unknown): gain_up_to and "
                "passes_cap are None" if unknown else "") + ".")}
+        if over_cap:
+            out["over_cap"] = over_cap
+            out["note"] = out["note"][:-1] + (". Over the cap now, so not in members: "
+                                              + ", ".join(f"{o['name']} (Lv {o['level']})" for o in over_cap) + ".")
+        return out
 
     def exp_cap_note(self, state, battlers: list[int] | None = None, cap: int | None = None) -> dict | None:
         """{members, note} when one KO of a living foe in ``state``'s battle (wild or trainer) could take a living party
