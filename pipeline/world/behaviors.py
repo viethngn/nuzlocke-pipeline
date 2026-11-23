@@ -142,6 +142,28 @@ def is_tall_grass(mb: int) -> bool:
     return mb in (MB_TALL_GRASS, MB_LONG_GRASS)
 
 
+# The hand lists used when the profile has no tile_attributes table (an older profile, or a ROM where it was not found).
+HAND_LAND = frozenset({MB_TALL_GRASS, MB_LONG_GRASS, MB_CAVE, MB_INDOOR_ENCOUNTER})
+HAND_WATER = frozenset(_SURFABLE - {MB_WATERFALL})
+
+
+def encounter_kind(attrs: dict | None, mb: int) -> str | None:
+    """"land" / "water" when a wild battle can start on behaviour `mb`, else None. `attrs` is the profile's
+    tile_attributes (sTileBitAttributes): MetatileBehavior_IsLandWildEncounter = has encounters and not surfable,
+    IsWaterWildEncounter = both (wild_encounter.c). None: the hand lists."""
+    if attrs is None:
+        return "land" if mb in HAND_LAND else "water" if mb in HAND_WATER else None
+    if mb not in attrs["encounter"]:
+        return None
+    return "water" if mb in attrs["surfable"] else "land"
+
+
+def is_grass(attrs: dict | None, mb: int) -> bool:
+    """A land encounter tile a walk can go around (tall grass, sand, ash): not a cave's or an indoor room's floor,
+    where every floor tile holds encounters."""
+    return mb not in (MB_CAVE, MB_INDOOR_ENCOUNTER) and encounter_kind(attrs, mb) == "land"
+
+
 def is_door(mb: int) -> bool:
     """Warp-style doors/ladders (project definition; wider than the game's IsDoor)."""
     return mb in (MB_NON_ANIMATED_DOOR, MB_ANIMATED_DOOR, MB_WATER_DOOR, MB_LADDER)

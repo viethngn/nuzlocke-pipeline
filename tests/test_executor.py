@@ -1276,3 +1276,44 @@ def test_a_trigger_detour_stop_after_a_replan_mid_walk_says_how_far_the_walk_wen
     assert r["reason"] == "trainer_ahead" and r["steps"] > 0
     assert "Nothing was pressed" not in r["hint"]
     assert f"{r['steps']} steps were taken" in r["hint"] and f"({sim.s.x},{sim.s.y})" in r["hint"]
+
+
+# -- Task 22: encounter tiles from the ROM's tile table
+SAND = 0x25
+
+
+def _sand_gap(attrs):
+    cells = {(x, 1): (1, 0) for x in range(W) if x != 2}
+    world = make_world(behaviours={(2, 1): SAND}, cells=cells)
+    world.tile_attrs = attrs
+    return Sim(world, walls=set(cells))
+
+
+def test_desert_sand_of_an_unused_area_at_risk_stops_the_walk_and_the_step():
+    """Round 1 fault 15: the walk crossed sand that starts wild battles with no at-risk stop."""
+    attrs = {"encounter": [B.MB_TALL_GRASS, SAND], "surfable": []}
+    calls = []
+    sim = _sand_gap(attrs)
+    ex = make(sim)
+    ex.encounter_check = _risk_check(calls)
+    r = ex.walk_to(2, 3, confirm=False)
+    assert r["reason"] == "encounter_at_risk" and (sim.s.x, sim.s.y) == (2, 0) and r["grass"]["needed"]
+    assert calls == [(False, "land")] and "tiles_basis" not in r
+    r = ex.step("down", confirm=False)
+    assert r["reason"] == "encounter_at_risk" and (sim.s.x, sim.s.y) == (2, 0)
+
+
+def test_without_the_table_the_hand_list_judges_and_the_result_says_so():
+    calls = []
+    sim = _sand_gap(None)
+    ex = make(sim)
+    ex.encounter_check = _risk_check(calls)
+    r = ex.walk_to(2, 3, confirm=False)                     # sand is not on the hand list: no stop, as before
+    assert r["status"] == "done" and calls == []
+    sim = _grass_gap()
+    ex = make(sim)
+    ex.encounter_check = _risk_check(calls)
+    r = ex.walk_to(2, 3, confirm=False)
+    assert r["reason"] == "encounter_at_risk" and r["tiles_basis"] == "hand list"
+    r = ex.step("down", confirm=False)                       # from (2, 0), where the walk stopped
+    assert r["reason"] == "encounter_at_risk" and r["tiles_basis"] == "hand list"

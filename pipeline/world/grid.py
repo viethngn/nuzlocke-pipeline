@@ -5,7 +5,7 @@ from pipeline.exec.navigator import _offmap_ok
 from pipeline.world import behaviors as B
 from pipeline.world.world import World
 
-LEGEND = ('@ you, # wall, . floor, " tall grass (cave etc. unmarked), ~ water, v^<> ledge, D warp (way not shown), '
+LEGEND = ('@ you, # wall, . floor, " grass, sand (cave etc. unmarked), ~ water, v^<> ledge, D warp (way not shown), '
           '? special (current, ice, slide, hole, one-way), ! floor in unbeaten sight (else: sight_unmarked), blank off '
           'map. Caps: seen now; lower: ROM spot, may be gone. T trainer, B beaten, I item, O other, U unknown. Heights '
           'not drawn: bridges/raised floors may not connect')
@@ -32,7 +32,7 @@ def _terrain(world: World, x: int, y: int, warps: set) -> str:
         return "?"                                   # one-way like a ledge
     if B.is_water(mb):
         return "~"
-    if B.is_tall_grass(mb):
+    if world.is_grass(x, y):
         return '"'
     return "?" if mb in _SPECIAL or mb not in _NAMED else "."
 

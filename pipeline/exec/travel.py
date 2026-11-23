@@ -896,7 +896,7 @@ class TravelMixin:
         path = plan_path(world, (s.x, s.y), s.elevation, goal, s.objects, avoid_grass=avoid_grass)
         if not path:
             return 0
-        return sum(B.is_tall_grass(world.behavior(x, y)) for x, y in _path_positions(world, (s.x, s.y), path)[1:]
+        return sum(world.is_grass(x, y) for x, y in _path_positions(world, (s.x, s.y), path)[1:]
                    if world.in_bounds(x, y))
 
     # -- one edge

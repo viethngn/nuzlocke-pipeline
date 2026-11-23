@@ -287,7 +287,7 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
                 lx, ly, nel = land
                 cost = LEDGE_COST + turn + (NPC_COST if (lx, ly) in npcs else 0.0) + (SIGHT_COST if (lx, ly) in sight else 0.0) \
                     + (WALL_COST if (lx, ly) in walls else 0.0) + trig(lx, ly, nel or el)
-                if avoid_grass and B.is_tall_grass(world.behavior(lx, ly)):
+                if avoid_grass and world.is_grass(lx, ly):
                     cost += GRASS_COST
                 nxt = (lx, ly, nel, False, d)
             else:
@@ -304,7 +304,7 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
                 if (nx, ny) in walls:
                     cost += WALL_COST
                 cost += trig(nx, ny, ent[0] or el)      # a 0 tile keeps the elevation a coord event compares
-                if avoid_grass and B.is_tall_grass(tmb):
+                if avoid_grass and world.is_grass(nx, ny):
                     cost += GRASS_COST
                 nxt = (nx, ny, ent[0], ent[1], d)
             if nxt[:2] in warp_tiles and nxt[:2] != goal:

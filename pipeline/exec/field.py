@@ -1,7 +1,7 @@
 """find_encounter and heal_at_center: two small goals on top of walk_to / travel_to / interact.
 
-find_encounter paces between two neighbouring encounter tiles (tall grass, cave and indoor encounter
-behaviours for `land`; surfable water for `water`) until a wild battle starts. It never uses a repel or a
+find_encounter paces between two neighbouring encounter tiles (by the ROM's tile table, else the hand lists: tall
+grass, cave and indoor encounter behaviours for `land`; surfable water for `water`) until a wild battle starts. It never uses a repel or a
 rod. heal_at_center travels to the nearest Pokémon Center, stands across the counter from the nurse, talks
 to her and answers the yes/no only when its text is the heal question. Neither presses A on anything else.
 """
@@ -17,8 +17,6 @@ from pipeline.exec.travel import PLACE_RE, STALE_HINT, _norm
 from pipeline.exec.status import StatusMixin, status_name, status_word
 from pipeline.world import behaviors as B
 
-LAND_ENCOUNTER = frozenset({B.MB_TALL_GRASS, B.MB_LONG_GRASS, B.MB_CAVE, B.MB_INDOOR_ENCOUNTER})
-WATER_ENCOUNTER = frozenset(b for b in B._SURFABLE if b != B.MB_WATERFALL)
 ROD_METHODS = ("rod", "old_rod", "good_rod", "super_rod", "fishing", "fish")
 SURFING_FLAG = 1 << 3                       # PLAYER_AVATAR_FLAG_SURFING (gPlayerAvatar.flags)
 HEAL_PROMPT = re.compile(r"\brest\b|\brestore\b|\bheal\b", re.I)
@@ -66,10 +64,11 @@ class FieldMixin(StatusMixin):
             goal["purpose"] = purpose
         s = self._state()
         steps = 0
+        basis: dict = {}
 
         def res(status, reason, st=None, hint=None, **extra):
             out = goal_result(status, goal, reason, steps, st or s, hint)
-            out.update(extra)
+            out.update(basis, **extra)
             return out
 
         m = (method or "land").lower()
@@ -92,14 +91,16 @@ class FieldMixin(StatusMixin):
                                     "(surf_bit_confirmed: false) and reads not surfing: it is confirmed only by "
                                     "seeing it set while surfing")
                 return res("failed", "not_surfing", hint="water encounters need you to be surfing")
-        kinds = WATER_ENCOUNTER if swim else LAND_ENCOUNTER
         world = self.world_cache.get(self.client, self.profile, self.rom, s)
-        pair = self._pace_pair(world, s, kinds, swim)
+        if world.tile_attrs is None:
+            basis["tiles_basis"] = "hand list"
+        pair = self._pace_pair(world, s, m, swim)
         if not isinstance(pair, list):
-            what = "surfable water" if swim else "tall grass or cave encounter tiles"
+            what = f"{m} encounter tiles"
             near = self._encounter_elsewhere(s, m)
             if pair is None:
-                return res("failed", "no_encounter_tiles", hint=f"no {what} on this map by tile behaviour" + near)
+                return res("failed", "no_encounter_tiles", hint=f"no {what} on this map (by the "
+                           + ("ROM's tile table)" if world.tile_attrs is not None else "hand list of tile behaviours)") + near)
             if len(pair) == 3:
                 return res("failed", "no_free_tile_to_pace",
                            hint=f"this map has {what} and {pair[0]} can be reached, but no tile next to it is free to "
@@ -214,14 +215,14 @@ class FieldMixin(StatusMixin):
             return ""
         return " (the bag could not be read)" if self._gate_view(s).holds(int(gate.split(":")[1])) is None else ""
 
-    def _pace_pair(self, world, s, kinds, swim):
+    def _pace_pair(self, world, s, kind, swim):
         """Two tiles to pace between: the nearest reachable encounter tile and a neighbour of it that is
         one step away (an encounter tile if possible, else any walkable one). None when the map has no encounter
         tile; (nearest tile, the closed gate in the way or None) when it has some but none is reachable on foot;
         (the nearest reachable one, None, "no_free_neighbour") when one is reachable but no tile next to it is free."""
         here = (s.x, s.y)
         cands = sorted(((x, y) for y in range(world.height) for x in range(world.width)
-                        if world.behavior(x, y) in kinds),
+                        if world.encounter_kind(x, y) == kind),
                        key=lambda t: (abs(t[0] - here[0]) + abs(t[1] - here[1]), t[1], t[0]))
         if not cands:
             return None
@@ -254,7 +255,7 @@ class FieldMixin(StatusMixin):
                 p = plan_path(world, a, s.elevation, b, s.objects, avoid_grass=False, swim=swim)
                 if p is None or len(p) != 1:
                     continue
-                if world.behavior(*b) in kinds:
+                if world.encounter_kind(*b) == kind:
                     return [a, b]
                 best = best or [a, b]
             if best:
