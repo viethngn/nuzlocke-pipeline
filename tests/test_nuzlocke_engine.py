@@ -1916,7 +1916,8 @@ def test_unjudged_catch_is_a_catch_not_a_gift(env):
     s = Sink()
     party = st(party=[mon(1), mon(2, 10), mon(500, 30, 3)])
     eng.judge_tail(party, s)
-    assert s.types() == ["encounter_end", "catch"] and s.of("catch")[0][1]["in_party"] is True
+    assert s.types() == ["encounter_end", "catch", "rule_note"] and s.of("catch")[0][1]["in_party"] is True
+    assert s.of("rule_note")[0][1]["note"] == "nickname_missing"     # the catch carries only its species name
     eng.after("walk_to", {}, {}, party, party, [], s)
     assert not s.of("gift")
     again, s2 = _refold_judged(env, eng, log, s), Sink()

@@ -476,6 +476,30 @@ class Recorder:
                 pass
         return dict(keep)
 
+    def _repair_names(self, after, ids) -> None:
+        """A catch sent to the PC is named there: the box read gives the ledger's unnamed Pokémon their names."""
+        led = self.engine.ledger
+        if not led.unnamed:
+            return
+        try:
+            from pipeline.state.storage import read_storage
+            boxes = read_storage(self.client, self.profile, None)["boxes"]   # no species table: only names are read
+            found = [(b["index"], x["slot"], x["mon"]) for b in boxes for x in b["mons"]]
+        except Exception:  # noqa: BLE001 - an unreadable PC changes nothing
+            return
+        for box, slot, m in found:
+            k = led.key(m)
+            if k is None or k not in led.unnamed:
+                continue
+            name = (getattr(m, "nickname", "") or "").strip()
+            sp = str((self.engine.species.get(m.species) or {}).get("name") or "")
+            if not name or name.casefold() == sp.casefold():
+                continue
+            data = {"personality": m.personality, "species": m.species, "name": name, "where": "box", "box": box,
+                    "box_slot": slot, "slots_from": 0, "source": "rules"}
+            eid = self.emit("nickname", data, source="rules", state=after, ids=ids)
+            led.apply({"id": eid, "type": "nickname", "data": data})
+
     # -- public ---------------------------------------------------------------------------------
     def around(self, tool: str, args: dict, call) -> dict:
         if self.run is None:
@@ -539,6 +563,8 @@ class Recorder:
                         tool, args, out, before, after, derived,
                         lambda t, d, **k: self.emit(t, d, source="rules", ids=ids, **k))
                     self._over_cap = list((rules_block or {}).get("over_cap") or [])
+                    if tool == "nickname" or tool in PC_TOOLS:
+                        self._repair_names(after, ids)
                 except Exception as e:  # noqa: BLE001
                     err = "; ".join(filter(None, (err, f"{type(e).__name__}: {e}")))
                     self._stale = True  # the ledger may hold part of this call: re-fold it from the log next call
