@@ -766,6 +766,25 @@ def test_turn_reports_hits():
     assert hits[0]["move"] == "Ember" and hits[0]["side"] == "you" and f.unexpected == []
 
 
+def test_hits_read_the_rom_move_rows_binding_damage_and_self_moves():
+    """The actor hands the hit trackers the ROM move rows: a binding move's damage each turn is that move's on the other
+    side (live fault 13), a foe's self move is no hit on ours (live fault 14)."""
+    class RowTables(FakeTables):
+        def move(self, i):
+            row = super().move(i)
+            row.target, row.secondary = (16 if i == 339 else 0), ([{"effect": 14}] if i == 328 else [])
+            return row
+    t = RowTables()
+    t.move_names = {**NAMES, 328: "Sand Tomb", 339: "Bulk Up"}
+    n = simple_turn({"t2": text("Wild Wurmple used Bulk Up!", "t3"), "t3": text("HOTWINGS is hurt by Sand Tomb!", "act2")})
+    f = FakeBattle(n, "act", player=bmon(255, moves=FOUR, pp=(10, 10, 10, 10), name="HOTWINGS"), vals={"act": 0})
+    a = BattleActor(f, make_profile(("over", "battle")), t, reader=f.reader)
+    r = a.battle_turn({"move": 0})
+    hits = next(e["hits"] for e in r["new_events"] if e["type"] == "hits")
+    assert [(h["move"], h["side"], h["source"]) for h in hits] == [("Ember", "you", "move"), ("Sand Tomb", "foe", "move")]
+    assert hits[1]["target"] == "HOTWINGS" and "attacker" in hits[1]["unknown"]      # its use was not seen
+
+
 def test_failed_call_keeps_its_hits_for_the_next_call():
     f, a = mk(simple_turn(), player=bmon(255, moves=FOUR, pp=(10, 10, 10, 10), name="HOTWINGS"), vals={"act": 0})
     a.hits.feed("HOTWINGS used EMBER!", None)
