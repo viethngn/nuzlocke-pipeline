@@ -151,6 +151,15 @@ class GateView:
                                    + ("by a game variable" if "var" in n else f"by its {n.get('check')} check")
                                    + " (not readable)")
             return True, None       # a lock that can not be read (a game variable) is named before the trip (unknown_doors)
+        if edge["kind"] == "warp" and edge.get("var_gated"):
+            return False, (f"the warp at {tuple(edge['at'])} of map {edge['map']} is a door only in a layout a map "
+                           "script swaps in while a game variable holds a value, which can not be read")
+        if edge["kind"] == "warp" and (lf := edge.get("layout_flags")):
+            if all(bool(self.flag(c["flag"])) == c["set"] for c in lf):
+                return True, None
+            return False, (f"the warp at {tuple(edge['at'])} of map {edge['map']} is a door only in a layout a map "
+                           "script swaps in while " + " and ".join(f"flag {c['flag']} is {'set' if c['set'] else 'clear'}"
+                                                               for c in lf))
         g = edge["kind"] == "gate" and edge["gate"]
         if not g:
             return True, None

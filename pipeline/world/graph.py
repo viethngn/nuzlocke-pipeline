@@ -39,7 +39,7 @@ from pipeline.rom.tables import _addr
 from pipeline.state.reader import MAP_OFFSET
 from pipeline.world import behaviors as B
 from pipeline.world.mapdata import MapData, decode_map_header, read_grid
-from pipeline.world.rom_image import RomImage
+from pipeline.world.rom_image import ROM_BASE, RomImage
 from pipeline.world.world import World
 
 WARP_ID_NONE = 0xFF
@@ -402,7 +402,8 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
                              triggers: dict | None = None, retiled: dict | None = None) -> Graph:
     """`ball_scripts`: item-ball object scripts; `moved`: {map key: local ids a script of that map moves}; `triggers`:
     {map key: [[x, y, elevation, item]]} item-gated push-back step triggers; `retiled`: {map key: {(x, y)}} tiles a
-    script of that map sets a metatile on (a warp there may fire once the script ran: kept)."""
+    script of that map turns into a walk-on warp, {(x, y): condition} (retiled_tiles: None, [{flag, set}] or "var"; a
+    set means unconditional)."""
     obstacles = obstacles or {}
     balls = ball_scripts or set()
     moved = moved or {}
@@ -444,11 +445,14 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
             if w.warp_id == WARP_ID_NONE or (w.dest_group, w.dest_num) == (DYNAMIC_MAP, DYNAMIC_MAP):
                 notes["warps with a dynamic destination (warp id 0xFF or map 127.127)"] += 1
                 continue
-            if (0 <= w.x < md.width and 0 <= w.y < md.height and not B.fires_warp(r.beh(*at))
-                    and at not in (retiled or {}).get(s.key, ())):
-                # IsWarpMetatileBehavior: a step there takes no warp; it is only where another warp lands
-                notes["warp events on a tile that takes no warp (landing points only)"] += 1
-                continue
+            late = (retiled or {}).get(s.key, {})
+            cond = None
+            if 0 <= w.x < md.width and 0 <= w.y < md.height and not B.fires_warp(r.beh(*at)):
+                if at not in late:
+                    # IsWarpMetatileBehavior: a step there takes no warp; it is only where another warp lands
+                    notes["warp events on a tile that takes no warp (landing points only)"] += 1
+                    continue
+                cond = late.get(at) if isinstance(late, dict) else None
             dkey = f"{w.dest_group}.{w.dest_num}"
             dst = by_key.get(dkey)
             if dst is None:
@@ -467,7 +471,11 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
             if di is None:
                 drop(s.key, "warp", "destination warp tile in no region", at, f"{dkey} warp {w.warp_id}")
                 continue
-            edges.add(nid(r.label[at]), regs[dkey].node_id(di), "warp", None, at, s.key)
+            e, _new = edges.add(nid(r.label[at]), regs[dkey].node_id(di), "warp", None, at, s.key)
+            if cond == "var":
+                e["var_gated"] = True       # a door only in a layout swapped in behind a game variable (not read)
+            elif cond:
+                e["layout_flags"] = cond    # a door only while these flags read so (the layout swap's checks)
 
         # connections (side tiles -> the neighbour's landing tile)
         for c in md.connections:
@@ -919,13 +927,87 @@ MOVE_CMDS = {"applymovement", "setobjectxy", "setobjectxyperm", "removeobject"}
 VAR_LAST_TALKED = 0x800F        # expansion 1.9.3 include/constants/vars.h: in an object's own script, that object
 
 
-def retiled_tiles(rom: RomImage, profile, maps) -> dict[str, set[tuple[int, int]]]:
-    """{map key: {(x, y)}}: the tiles a `setmetatile` of one of the map's scripts names (constant coordinates)."""
-    out: dict[str, set[tuple[int, int]]] = {}
-    for key, _at, _sc, _lid, wr, _src, _var in _map_scripts(rom, profile, maps):
+def layout_table(rom: RomImage, sources: list[MapSource]) -> int | None:
+    """The address of gMapLayouts (layout id L at +4*(L-1)), found as the one place every map header's (layout id,
+    layout pointer) pair agrees with; None when it is not found."""
+    pairs = {s.md.map_layout_id: s.md.layout_ptr for s in sources if s.md.map_layout_id}
+    if not pairs:
+        return None
+    lid, ptr = next(iter(pairs.items()))
+    data, i = rom._data, -1
+    while (i := data.find(ptr.to_bytes(4, "little"), i + 1)) >= 0:
+        base = ROM_BASE + i - 4 * (lid - 1)
+        if all(rom.contains(base + 4 * (k - 1), 4) and rom.u32(base + 4 * (k - 1)) == p for k, p in pairs.items()):
+            return base
+    return None
+
+
+def _swap_condition(whens: list) -> object:
+    """The condition a layout swap (or a tile change) is reached under, from its script paths' checks: None when some
+    path has none; [{flag, set}] for the fewest flag checks of a path that checks only flags; "var" when every path
+    checks a game variable (not read). shortcut: a path's checks include those after the command; a later check only
+    makes the edge more conditional (the safe side)."""
+    if any(not w for w in whens):
+        return None
+    flags = [w for w in whens if all("flag" in c for c in w)]
+    return min(flags, key=len) if flags else "var"
+
+
+def retiled_tiles(rom: RomImage, profile, maps, sources: list[MapSource] | None = None) -> dict[str, dict]:
+    """{map key: {(x, y): condition}}: warp tiles a script of the map turns into a walk-on warp at run time. A
+    `setmetatile` tile (its condition is not read: None), and every tile that is a walk-on warp
+    in a layout a `setmaplayoutindex` of the map swaps in (the swap's condition, _swap_condition)."""
+    from pipeline.rom.extract.triggers import script_paths
+    from pipeline.world.mapdata import MAP_HEADER_SIZE
+
+    by_key = {s.key: s for s in sources or []}
+    out: dict[str, dict] = {}
+
+    def keep(key, tile, cond):      # the least conditional way wins: none, then flags, then a variable
+        def rank(c):
+            return 0 if c is None else 2 if c == "var" else 1
+        tiles = out.setdefault(key, {})
+        if tile not in tiles or rank(cond) < rank(tiles[tile]):
+            tiles[tile] = cond
+
+    swaps: dict[tuple[str, int], list] = {}
+    cmds = load_cmds()
+    std = _addr(profile.rom_tables["std_scripts"]["addr"]) if "std_scripts" in profile.rom_tables else None
+    for e in event_scripts(rom, profile, maps):
+        sc, key = e["script"], e["map"]
+        if not sc or not rom.contains(sc):
+            continue
+        try:
+            wr = walk(rom, sc, cmds, std).cmds
+        except Exception:  # noqa: BLE001 - an unreadable script changes nothing here
+            continue
+        src = by_key.get(key)
         for c in wr:
             if c.name == "setmetatile":
-                out.setdefault(key, set()).add((c.args[0], c.args[1]))
+                keep(key, (c.args[0], c.args[1]), None)
+        if any(c.name == "setmaplayoutindex" for c in wr):
+            for when, trail, _why in script_paths(rom, sc, cmds, std)[0]:
+                when = when + ([{"var": e["var"]}] if e["var"] is not None else [])
+                for c in trail:
+                    if c.name == "setmaplayoutindex":
+                        swaps.setdefault((key, c.args[0]), []).append(when)
+    table = layout_table(rom, sources) if swaps and sources else None
+    infos = {f"{m.group}.{m.num}": m for m in maps}
+    for (key, lid), whens in swaps.items():
+        src = by_key.get(key)
+        if table is None or src is None or key not in infos or lid < 1 or not rom.contains(table + 4 * (lid - 1), 4):
+            continue
+        try:
+            head = bytearray(rom.bytes_at(infos[key].header_addr, MAP_HEADER_SIZE))
+            head[0:4] = rom.u32(table + 4 * (lid - 1)).to_bytes(4, "little")
+            md = decode_map_header(rom, bytes(head))
+            grid = read_grid(rom, md)
+        except Exception:  # noqa: BLE001 - an unreadable layout opens nothing
+            continue
+        cond = _swap_condition(whens)
+        for w in md.warps:
+            if 0 <= w.x < md.width and 0 <= w.y < md.height and B.fires_warp(md.behavior(grid[w.y * md.width + w.x] & 0x3FF)):
+                keep(key, (w.x, w.y), cond)
     return out
 
 
@@ -966,7 +1048,7 @@ def build_graph(rom: RomImage, profile, maps) -> Graph:
     moved = moved_objects(rom, profile, maps)
     from pipeline.rom.extract.triggers import coord_triggers, trigger_gates
     gates = trigger_gates(coord_triggers(rom, profile, maps)[0])
-    g = build_graph_from_sources(sources, obstacles, balls, sw, moved, gates, retiled_tiles(rom, profile, maps))
+    g = build_graph_from_sources(sources, obstacles, balls, sw, moved, gates, retiled_tiles(rom, profile, maps, sources))
     g.notes["script warp commands found"] = len(sw)
     g.notes["obstacle scripts"] = evidence["scripts"]
     g.notes["item-ball scripts"] = len(balls)
