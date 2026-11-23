@@ -59,10 +59,11 @@ def _foe(t: dict, sid: int, ability: str, nature: str, tables) -> tuple[BattleMo
     return mon, unread
 
 
-def _vs(previews: list[dict], name: str, unread: list[str], moves_known: bool) -> dict:
+def _vs(previews: list[dict], name: str, unread: list[str], moves_known: bool, abilities: list[str] | None = None) -> dict:
     """One member's numbers, the worst over the foe's possible abilities, natures and entry fields (one preview
     each): the foe's highest hit, our lowest, each row whole from the run worst for us (never a number from one run
-    next to a text from another)."""
+    next to a text from another). ``abilities``: the foe's ability per preview; when the top hit comes from one
+    ability's runs and every other ability's are lower, foe_best names it (`by_ability`)."""
     foe_rows = [r for p in previews for r in p["theirs"] if "blocked" not in r and not r.get("status")]
     known = [r for r in foe_rows if "maxPct" in r and "error" not in r]
     # unknown is never safe: a move with no numbers is named, never taken as 0
@@ -79,6 +80,15 @@ def _vs(previews: list[dict], name: str, unread: list[str], moves_known: bool) -
         foe_best["goes_first"] = max(r["goes_first"] for r in same)
         if grown := [r["grows_to"] for r in same if "grows_to" in r]:
             foe_best["grows_to"] = max(grown)
+        if abilities and len(set(abilities)) > 1:
+            hit_ids, by = {id(r) for r in hits}, {}
+            for p, a in zip(previews, abilities):
+                for r in p["theirs"]:
+                    if id(r) in hit_ids:
+                        by[a] = max(by.get(a, -1), max(upper_pct(r, "maxPct"), r.get("grows_to", 0)))
+            a = next(a for p, a in zip(previews, abilities) if any(r is top for r in p["theirs"]))
+            if all(v < by[a] for b, v in by.items() if b != a):
+                foe_best["by_ability"] = a
     bounds: dict[str, dict] = {}
     for r in known:
         if r.get("bound") and r["maxPct"] > bounds.get(r["move"], {"maxPct": -1})["maxPct"]:
@@ -184,7 +194,14 @@ def boss_matchup(boss: dict, party: list, tables, calc, rules: dict) -> list[dic
         foes = [_foe(t, sid, a, n, tables) for a in abilities for n in natures]
         if entry := [f"{v} may be up (foe's {a})" for a in abilities if (v := _ENTRY_FIELD.get(_id(a)))]:
             row["field"] = "; ".join(entry)
-        row["vs"] = [_vs([battle_preview(BattleState(True, mr, f, fd), tables, calc, rules=rules, player_evs=m.evs)
-                          for f, _ in foes for mr, fd in _runs(me, f)], name, foes[0][1], t.get("moves") is not None)
-                     for name, me, m in mons]
+        over = ([f"abilities {', '.join(abilities)}"] if len(abilities) > 1 else
+                ["ability (unknown, not modelled)"] if abilities == [""] else []) + ([] if t.get("nature") else ["nature"])
+        if over:     # why a number can be well above the in-battle one: a worst case over what is unknown before it
+            row["worst_case_over"] = "; ".join(over)
+        row["vs"] = []
+        for name, me, m in mons:
+            runs = [(f, mr, fd) for f, _ in foes for mr, fd in _runs(me, f)]
+            row["vs"].append(_vs([battle_preview(BattleState(True, mr, f, fd), tables, calc, rules=rules, player_evs=m.evs)
+                                  for f, mr, fd in runs], name, foes[0][1], t.get("moves") is not None,
+                                 [f.ability for f, _, _ in runs]))
     return out
