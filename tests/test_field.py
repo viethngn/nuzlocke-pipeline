@@ -7,7 +7,7 @@ from pipeline.exec.executor import Executor
 from pipeline.exec.field import FieldMixin
 from pipeline.state.reader import GameState, Obj
 from pipeline.world import behaviors as B
-from pipeline.world.mapdata import MapData
+from pipeline.world.mapdata import MapData, ObjectEvent
 from pipeline.world.world import World
 
 W, H = 8, 6
@@ -366,6 +366,44 @@ def test_heal_without_counter_stands_next_to_the_nurse():
     sim.after_choose = lambda: setattr(sim.s, "party", [mon(20)])
     r = sim.heal_at_center()
     assert r["reason"] == "healed" and sim.walks == [(3, 3, True, False)] and sim.interacts == ["up"]
+
+
+def held_nurse_sim(movement_type, change=None):
+    """The nurse (3,2) behind the counter (3,3), walled on her other sides: (3,4) is the only spot; object 4
+    (template ``movement_type``) stands on it; ``change(sim)`` runs on the wait."""
+    world = make_world(CENTER_WORLD, {(2, 2): (1, 0), (4, 2): (1, 0), (3, 1): (1, 0)})
+    world.map.objects = [ObjectEvent(local_id=4, graphics_id=20, x=3, y=4, elevation=0, script=0, flag_id=0,
+                                     movement_type=movement_type)]
+    sim = Sim(world, key=CENTER, pos=(3, 5), objects=[Obj(1, 3, 2, 0, 0, False), Obj(4, 3, 4, 0, 20, False)])
+    sim.dialog = ("Would you like to rest your Pokemon?", True)
+    sim.after_choose = lambda: setattr(sim.s, "party", [mon(20)])
+    sim.waits = []
+    sim.client = NS(advance=lambda n: sim.waits.append(n) or (change and change(sim)))
+    return sim
+
+
+def test_heal_nurse_spot_held_by_an_object_that_never_moves_refuses_at_once():
+    sim = held_nurse_sim(8)
+    r = sim.heal_at_center()
+    assert r["status"] == "failed" and r["reason"] == "nurse_blocked" and r["blocked_by"] == {"local_id": 4, "at": [3, 4]}
+    assert "object local id 4 stands on (3,4), the only tile in front of the nurse" in r["hint"]
+    assert "heal_at_center(town='<town>')" in r["hint"]
+    assert sim.waits == [] and sim.walks == [] and sim.interacts == []
+
+
+def test_heal_waits_once_for_a_wanderer_on_the_nurse_spot():
+    sim = held_nurse_sim(2, change=lambda sim: sim.s.objects.pop())
+    r = sim.heal_at_center()
+    assert r["reason"] == "healed" and sim.waits == [300] and sim.walks == [(3, 4, True, False)]
+    sim = held_nurse_sim(2)
+    r = sim.heal_at_center()
+    assert r["reason"] == "nurse_blocked" and sim.waits == [300] and sim.walks == []
+
+
+def test_heal_a_dialogue_that_starts_during_the_wait_is_handed_back():
+    sim = held_nurse_sim(2, change=lambda sim: (setattr(sim.s, "mode", "dialogue"), setattr(sim.s, "text", "Hi!")))
+    r = sim.heal_at_center()
+    assert r["reason"] == "not_in_overworld" and "Hi!" in r["hint"] and sim.walks == [] and sim.interacts == []
 
 
 # -- heal_at_center: which Center, and never a silent walk past trainers (tides-03: Route 102 wipe)

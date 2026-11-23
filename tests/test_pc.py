@@ -14,7 +14,11 @@ from pipeline.exec.pc import PcDriver
 from pipeline.rom.charmap import encode_text
 from pipeline.rom.discover import EWRAM, IWRAM
 from pipeline.rom.profile import Profile, Symbol
-from pipeline.state.reader import GameState
+import dataclasses
+
+from pipeline.state.reader import GameState, Obj
+from pipeline.world.mapdata import MapData, ObjectEvent
+from pipeline.world.world import World
 from pipeline.world.rom_image import ROM_BASE, RomImage
 from tests.test_nuzlocke_engine import Sink, env, make_engine, mon, st  # noqa: F401 - env is a fixture
 
@@ -326,7 +330,7 @@ def real_reach_exec(g, opens, reason="choice_prompt"):
     del ex._reach_pc
     ex._nav = lambda: NS(places=[{"map": "8.4", "kind": "pc", "tile": (10, 1)}])
     ex.world_cache = NS(get=lambda *a: None)
-    ex._nurse_spot = lambda world, s, tile: ((10, 2), "up")
+    ex._nurse_spot = lambda world, s, tile, held=None: ((10, 2), "up")
 
     def interact(face):
         g.screen, g.cur = opens, 0
@@ -472,7 +476,7 @@ def test_the_walk_to_the_pc_takes_no_detour_limit():
     """The PC tools have no detour_limit: inside a Center a detour stop would name an argument they cannot take."""
     g = PcGame(party3())
     ex = real_reach_exec(g, "pcmenu")
-    ex._nurse_spot = lambda world, s, tile: ((10, 3), "up")
+    ex._nurse_spot = lambda world, s, tile, held=None: ((10, 3), "up")
     calls = []
     ex.walk_to = lambda *a, **kw: calls.append((a, kw)) or {"status": "done", "reason": "arrived"}
     assert ex.pc_deposit(2, 1)["status"] == "done"
@@ -497,6 +501,59 @@ def test_a_reach_that_lands_on_the_storage_main_menu_closes_it_with_b():
     r = real_reach_exec(g, "main").pc_deposit(2, 1)
     assert r["reason"] == "no_pc_menu" and r["closed"] is True and [k for k, *_ in g.log] == ["B", "B"]
     clean(g)
+
+
+# -- a PC whose only front tile is taken (round 2 live fault 10: Fallarbor Center, an NPC on (10,2)) -----------
+def held_pc_exec(g, movement_type, leaves_after=None):
+    """The Fallarbor Center: PC (10,1) walled on its other sides, so (10,2) is the only tile in front; the player at
+    (10,4); object 4 (template ``movement_type``) on (10,2) until ``leaves_after`` frames have passed."""
+    ex = real_reach_exec(g, "pcmenu")
+    del ex._nurse_spot
+    ex._nav = lambda: NS(places=[{"map": "8.4", "kind": "pc", "tile": {"x": 10, "y": 1}}])     # places.json's shape
+    w, h = 14, 6
+    gw = w + 15
+    grid = [0] * (gw * (h + 14))
+    for x, y in ((9, 1), (11, 1), (10, 0)):
+        grid[(y + 7) * gw + x + 7] = 1 << 10
+    world = World(8, 4, w, h, grid, MapData(0, w, h, bytes(1024), bytes(1024)), set())
+    world.map.objects = [ObjectEvent(local_id=4, graphics_id=20, x=10, y=2, elevation=0, script=0, flag_id=0,
+                                     movement_type=movement_type)]
+    ex.world_cache = NS(get=lambda *a: world)
+    frames = [0]
+    g.advance = lambda n: frames.__setitem__(0, frames[0] + n) or 0
+    base = g.state
+    g.state = lambda: dataclasses.replace(base(), y=4, objects=[] if leaves_after is not None and frames[0] >= leaves_after
+                                          else [Obj(4, 10, 2, 0, 20, False)])
+    ex.walks = []
+    ex.walk_to = lambda *a, **kw: ex.walks.append(a) or {"status": "done", "reason": "reached", "steps": 2}
+    return ex, frames
+
+
+def test_a_pc_front_tile_held_by_an_object_that_never_moves_refuses_at_once():
+    g = PcGame(party3())
+    ex, frames = held_pc_exec(g, 8)            # MOVEMENT_TYPE_FACE_DOWN
+    r = ex.pc_deposit(2, 1)
+    assert r["status"] == "failed" and r["reason"] == "pc_blocked"
+    assert r["blocked_by"] == {"local_id": 4, "at": [10, 2]}
+    assert r["hint"].startswith("object local id 4 stands on (10,2), the only tile in front of this PC; another "
+                                "Center's PC: travel_to('<town> pokemon center'), then call again")
+    assert frames == [0] and ex.walks == [] and g.log == []
+
+
+def test_a_wanderer_on_the_pc_front_tile_is_waited_for_once_then_the_deposit_goes_on():
+    g = PcGame(party3())
+    ex, frames = held_pc_exec(g, 2, leaves_after=100)      # MOVEMENT_TYPE_WANDER_AROUND
+    r = ex.pc_deposit(2, 1)
+    assert r["status"] == "done" and r["reason"] == "deposited" and ex.walks == [(10, 2)]
+
+
+def test_a_wanderer_that_stays_on_the_pc_front_tile_is_named_after_one_wait():
+    g = PcGame(party3())
+    ex, frames = held_pc_exec(g, 2)
+    r = ex.pc_deposit(2, 1)
+    assert r["reason"] == "pc_blocked" and r["blocked_by"] == {"local_id": 4, "at": [10, 2]}
+    assert "still there after waiting 300 frames" in r["hint"]
+    assert frames == [300] and ex.walks == [] and g.log == []
 
 
 # -- pc_deposit ------------------------------------------------------------------------------------

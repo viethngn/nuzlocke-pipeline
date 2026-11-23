@@ -11,7 +11,7 @@ import dataclasses
 import re
 
 from pipeline.exec.dialogue import INTERACT_REFUSALS
-from pipeline.exec.navigator import _DIRS, OPP, plan_path
+from pipeline.exec.navigator import _DIRS, OPP, plan_path, still_objects
 from pipeline.exec.result import goal_result
 from pipeline.exec.travel import PLACE_RE, _norm
 from pipeline.exec.status import StatusMixin, status_name, status_word
@@ -24,6 +24,7 @@ SURFING_FLAG = 1 << 3                       # PLAYER_AVATAR_FLAG_SURFING (gPlaye
 HEAL_PROMPT = re.compile(r"\brest\b|\brestore\b|\bheal\b", re.I)
 TILE_CANDIDATES = 12
 PACE_STEPS = 20
+HELD_WAIT = 300                              # frames waited once (nothing pressed) for a wanderer on a front tile to leave
 CENTERS_LISTED = 6                           # the Centers heal_at_center lists for the player to pick from
 STEPS_NOTE = ("steps are walked on the map graph: it does not know scripted blocks (a road closed by the story, "
               "weather that needs an item)")
@@ -359,7 +360,12 @@ class FieldMixin(StatusMixin):
         world = self.world_cache.get(self.client, self.profile, self.rom, s)
         if s.objects and not any((o.x, o.y) == (nurse["x"], nurse["y"]) for o in s.objects):
             return res("failed", "nurse_not_found", s, hint=f"no object at the nurse tile {(nurse['x'], nurse['y'])}")
-        spot = self._nurse_spot(world, s, nurse)
+        spot, s, held = self._front_spot(world, s, nurse)
+        if s.mode != "overworld":
+            return res(*self._not_walkable(s))
+        if spot is None and held:
+            return res("failed", "nurse_blocked", s, held_hint(held, "the nurse", "another Center's nurse: "
+                       "heal_at_center(town='<town>')"), blocked_by={k: held[0][k] for k in ("local_id", "at")})
         if spot is None:
             return res("failed", "no_access_to_nurse", s, hint="no reachable tile in front of the nurse")
         stand, face = spot
@@ -447,10 +453,13 @@ class FieldMixin(StatusMixin):
             parts.append(f"{name(i, m)} is {status_word(m)}{f' ({notes})' if notes else ''}: {self._status_cure(b)}")
         return "; ".join(parts) or None
 
-    def _nurse_spot(self, world, s, nurse) -> tuple[tuple[int, int], str] | None:
+    def _nurse_spot(self, world, s, nurse, held: list | None = None) -> tuple[tuple[int, int], str] | None:
         """(tile to stand on, direction to face the nurse): the tile on the player's side of the counter
-        (A works across one counter tile in Gen 3), else the plain neighbour tile."""
+        (A works across one counter tile in Gen 3), else the plain neighbour tile. With a ``held`` list, a front
+        tile an object stands on is skipped and added to it as {local_id, at, still} (still: its template never moves)."""
         nx, ny = nurse["x"], nurse["y"]
+        on = {(o.x, o.y): o.local_id for o in (s.objects if held is not None else ()) if not o.is_follower}
+        still = still_objects(world, s.objects) if on else {}
         options = []
         for d, (dx, dy, _) in _DIRS.items():
             front = (nx + dx, ny + dy)
@@ -465,6 +474,9 @@ class FieldMixin(StatusMixin):
                 options.append((front, face, 1))
         reach = []
         for stand, face, rank in options:
+            if stand in on:
+                held.append({"local_id": on[stand], "at": list(stand), "still": stand in still})
+                continue
             path = [] if stand == (s.x, s.y) else plan_path(world, (s.x, s.y), s.elevation, stand, s.objects)
             if path is not None:
                 reach.append((rank, len(path), stand, face))
@@ -472,3 +484,25 @@ class FieldMixin(StatusMixin):
             return None
         _, _, stand, face = min(reach)
         return stand, face
+
+    def _front_spot(self, world, s, target):
+        """(spot, state, held): ``_nurse_spot`` with the held front tiles. When objects hold every reachable front
+        tile and one of them may wander, waits HELD_WAIT frames once, pressing nothing, and looks again on a fresh
+        state (the caller hands back a dialogue or battle that started meanwhile)."""
+        held: list = []
+        spot = self._nurse_spot(world, s, target, held)
+        if spot is None and held and not all(h["still"] for h in held):
+            self.client.advance(HELD_WAIT)
+            s = self._state()
+            held = []
+            if s.mode == "overworld":
+                spot = self._nurse_spot(world, s, target, held)
+        return spot, s, held
+
+
+def held_hint(held: list, what: str, other: str) -> str:
+    """The front tiles of ``what`` held by objects, and what the player can do instead (``other``)."""
+    who = " and ".join(f"object local id {h['local_id']} stands on ({h['at'][0]},{h['at'][1]})" for h in held)
+    where = "the only tile" if len(held) == 1 else "the tiles"
+    waited = "" if all(h["still"] for h in held) else f" (still there after waiting {HELD_WAIT} frames)"
+    return f"{who}, {where} in front of {what}{waited}; {other}"

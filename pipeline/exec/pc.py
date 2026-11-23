@@ -15,6 +15,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from pipeline.exec.dialogue import INTERACT_REFUSALS
+from pipeline.exec.field import held_hint
 from pipeline.exec.menus import MenuDriver, MenuError, not_ours_hint
 from pipeline.exec.result import goal_result
 from pipeline.rom.charmap import decode_text
@@ -417,7 +418,13 @@ class PcMixin:
                 return res("failed", "not_in_center", s, hint=f"travel ended on map {key}, not in a Pokémon Center")
         tile = pcs[key]["tile"]
         world = self.world_cache.get(self.client, self.profile, self.rom, s)
-        spot = self._nurse_spot(world, s, tile)
+        spot, s, held = self._front_spot(world, s, tile)
+        if s.mode != "overworld":
+            return res(*self._not_walkable(s))
+        if spot is None and held:
+            return res("failed", "pc_blocked", s, held_hint(held, "this PC", "another Center's PC: "
+                       "travel_to('<town> pokemon center'), then call again"),
+                       blocked_by={k: held[0][k] for k in ("local_id", "at")})
         if spot is None:
             return res("failed", "no_access_to_pc", s, hint="no reachable tile in front of the PC")
         stand, face = spot
