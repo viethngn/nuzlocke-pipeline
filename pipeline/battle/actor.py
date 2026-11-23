@@ -220,10 +220,13 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             log = None
         if not log:
             try:
-                in_battle = self._screen().mode == "battle"
+                scr = self._screen()
+                in_battle = scr.mode == "battle"
+                # still on its intro: no turn played yet (a grind's battle, whose start the log gets after the call)
+                fresh = any(p in flat(scr.text or "") for p in ("appeared!", "would like to battle"))
             except Exception:  # noqa: BLE001 - unreadable: assume a battle may be open
-                in_battle = True
-            if in_battle:      # an open battle and nothing to replay: a chain under way cannot be counted
+                in_battle, fresh = True, False
+            if in_battle and not fresh:      # an open battle and nothing to replay: a chain under way cannot be counted
                 self.conditions.streak = {s: None for s in self.conditions.streak}
                 self._items_unread = True
                 self._run_tries = None
@@ -507,7 +510,9 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         missed try can show a chance far above the true one)."""
         if out.get("reason") in ("battle_won", "battle_lost", "ran", "caught", "foe_fled", "outcome_unknown"):
             return            # _ended reset the battle: nothing left to count
-        if out.get("status") != "done" or out.get("reason") != "turn" or not call.lines:
+        # a failed try then the foe's turn may stop at a faint (choose_switch, a use_next prompt): still one try
+        if out.get("status") not in ("done", "interrupted") or not call.lines or (
+                out.get("reason") != "turn" and len(call.lines) < 2):
             self._run_tries = None
         elif len(call.lines) > 1:
             self._run_tries += 1

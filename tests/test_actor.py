@@ -1540,3 +1540,19 @@ def test_a_battle_a_grind_handed_back_is_not_reset_by_its_late_written_start(mon
     led.apply({"type": "battle_start", "data": {"kind": "wild", "began_in": "grind"}})
     a.preview()
     assert a.conditions.turn == 4 and a._items_used
+
+
+def test_a_battle_met_on_its_intro_with_no_log_is_no_restart_and_a_failed_run_before_a_faint_counts():
+    """A grind's battle: the actor's first call is on the intro and the log has no start yet: nothing is unknown.
+    A failed RUN whose foe turn ends in a faint (choose_switch) still counts its try."""
+    f, a = mk(simple_turn(), vals={"act": 3})
+    a.log_battle = lambda: None
+    a._screen = lambda: NS(mode="battle", text="Wild Kelpie appeared!")
+    a._restore_turn()
+    assert a._run_tries == 0 and not a._items_unread
+    call = actor_mod.Call(goal={"run": True})
+    call.lines = ["Can't escape!", "Wild Kelpie used Double Slap!", "Pichu fainted!"]
+    a._run_try(call, {"status": "interrupted", "reason": "choose_switch"})
+    assert a._run_tries == 1
+    a._run_try(call, {"status": "done", "reason": "turn"})
+    assert a._run_tries == 2
