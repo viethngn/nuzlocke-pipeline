@@ -943,3 +943,23 @@ def test_the_intro_name_is_read_within_its_line(tmp_path):
     for text, name in (("Kelpie♂ Lv16\nLEADER SHOAL would like to battle!", "LEADER SHOAL"),
                        ("Pebblet♂\nHIKER CRAG would like to battle!\nHIKER CRAG sent out Pebblet!", "HIKER CRAG")):
         assert rec._intro_name({"text": text}) == name
+
+
+def test_a_binding_hit_gets_no_move_prediction(tmp_path):
+    rec, _ = make(tmp_path, [st()])
+    rec._preview = {"mine": [{"name": "Wrap", "minPct": 10, "maxPct": 15}]}
+    bind = {"move": "Wrap", "side": "you", "source": "move", "text": "Wild Kelpie is hurt by Wrap!"}
+    assert rec._shot_data({}, {"type": "ko", "hit": bind})["prediction"] is None
+    used = {**bind, "text": "N1 used Wrap!"}
+    assert rec._shot_data({}, {"type": "ko", "hit": used})["prediction"]["name"] == "Wrap"
+
+
+def test_the_cast_gets_species_names(tmp_path, monkeypatch):
+    import pipeline.run.recorder as R
+    got = []
+    monkeypatch.setattr(R, "write_cast", lambda *a, **k: got.append(a))
+    rec, _ = make(tmp_path, [st()])
+    rec._open()
+    rec._emit("level_up", {"personality": 1, "level": 6}, st())
+    rec._write_cast()
+    assert got and got[-1][6](280) == "S280"
