@@ -84,7 +84,8 @@ def _why_unreachable(world: World, goal: tuple[int, int], swim: bool, goal_speci
     if world.tile(x, y)[1] and not goal_special:
         return f"the target tile {goal} is not walkable (a wall, tree, rock or other solid tile): pick a tile next to it"
     if B.is_water(world.behavior(x, y)) and not swim:
-        return f"the target tile {goal} is water: it needs Surf"
+        return (f"the target tile ({x},{y}) is water: travel_to([{world.map_group}, {world.map_num}, {x}, {y}]) surfs "
+                "there when the party can use Surf")
     if bumps:       # the map says the way is open: name what the bumps found, not a guess from the map
         def say(bx, by, d, oid):
             tx, ty = bx + DELTA[d][0], by + DELTA[d][1]
@@ -722,6 +723,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 out["trainers"] = trainers
             if crossing:
                 out["triggers_on_path"] = crossing
+            out.update(self._surf_contradiction(st))
             return out
 
         s = self._state()
@@ -1027,6 +1029,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 out["tiles_basis"] = "hand list"
             if crossing:
                 out["triggers_on_path"] = list(crossing.values())
+            out.update(self._surf_contradiction(st))
             return out
 
         if d not in DELTA:
@@ -1086,7 +1089,9 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 return res("interrupted", a[0], s, a[1], **a[2])
             # a surfer's press may land him on the shore: land tiles are judged as "land", water as "water";
             # an unread surf state (None) checks water too: an unknown is never treated as safe
-            for method in ("land", "water") if self._is_surfing(s) is not False else ("land",):
+            # and so does a clear read of a surf bit not yet confirmed on this ROM
+            for method in (("land", "water") if self._is_surfing(s) is not False or not self._surf_bit_confirmed()
+                           else ("land",)):
                 if any(world.in_bounds(*p) and world.encounter_kind(*p) == method for p in chain):
                     why = self._encounter_why(s, confirm, method)
                     if why and why.startswith("encounter_at_risk"):

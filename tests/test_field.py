@@ -749,3 +749,58 @@ def test_land_paces_on_ash_grass_by_the_roms_tile_table():
     world.tile_attrs = {"encounter": [], "surfable": []}
     r = Sim(world).find_encounter("land")
     assert r["reason"] == "no_encounter_tiles" and "by the ROM's tile table" in r["hint"]
+
+
+# -- the surf bit, confirmed by the tool's own Surf -----------------------------------------------------
+def _surf_sim(confirmed, surfing, water=True):
+    from pipeline.rom.profile import Profile
+    sim = Sim(make_world({(1, 1): B.MB_OCEAN_WATER if water else B.MB_TALL_GRASS}), pos=(1, 1), surfing=surfing)
+    sim.profile = Profile("rom-x", "sha", "emerald", "expansion", layouts={
+        "PlayerAvatar": {"flags_off": 0, "surf_bit": 8, "surf_bit_confirmed": confirmed},
+        "PlayerAvatar.evidence": {"surf_bit": "prior"}})
+    sim.s.frame = 77
+    return sim
+
+
+def test_confirm_surf_bit_saves_the_profile_once(tmp_path, monkeypatch):
+    import json
+    monkeypatch.setattr("pipeline.rom.profile.rom_dir", lambda rom_id: tmp_path / rom_id)
+    sim = _surf_sim(False, True)
+    assert sim._confirm_surf_bit(sim._state()) == {"surf_bit_confirmed": True}
+    saved = json.loads((tmp_path / "rom-x" / "profile.json").read_text())["layouts"]
+    assert saved["PlayerAvatar"]["surf_bit_confirmed"] is True
+    assert saved["PlayerAvatar.evidence"]["surf_bit"].startswith(
+        "read set right after the tool's own Surf at 0.0 (1,1), frame 77 (bit 0x08")
+    (tmp_path / "rom-x" / "profile.json").unlink()
+    assert sim._confirm_surf_bit(sim._state()) == {}          # once per ROM
+    assert not (tmp_path / "rom-x" / "profile.json").exists()
+
+
+def test_confirm_surf_bit_read_clear_or_not_on_water_changes_nothing(monkeypatch):
+    monkeypatch.setattr("pipeline.rom.profile.save_profile", lambda p: pytest.fail("saved"))
+    sim = _surf_sim(False, False)
+    assert sim._confirm_surf_bit(sim._state()) == {"surf_bit_unconfirmed": "read clear while surfing"}
+    sim = _surf_sim(False, True, water=False)
+    assert "not plainly water" in sim._confirm_surf_bit(sim._state())["surf_bit_unconfirmed"]
+    assert sim.profile.layouts["PlayerAvatar"]["surf_bit_confirmed"] is False
+
+
+def test_confirm_surf_bit_a_failed_save_is_said(monkeypatch):
+    def boom(p):
+        raise OSError("read-only")
+    monkeypatch.setattr("pipeline.rom.profile.save_profile", boom)
+    sim = _surf_sim(False, True)
+    r = sim._confirm_surf_bit(sim._state())
+    assert r["surf_bit_confirmed"] is True and "read-only" in r["surf_bit_unsaved"]
+
+
+def test_a_confirmed_surf_bit_that_disagrees_with_the_tile_is_said_not_undone():
+    sim = _surf_sim(True, True, water=False)          # reads surfing on a land tile
+    r = sim._surf_contradiction(sim._state())
+    assert "reads set" in r["surf_bit_contradiction"] and "land by the map data" in r["surf_bit_contradiction"]
+    sim = _surf_sim(True, False)                      # reads clear on water, right after the tool's own Surf
+    assert "reads clear" in sim._confirm_surf_bit(sim._state())["surf_bit_contradiction"]
+    assert sim.profile.layouts["PlayerAvatar"]["surf_bit_confirmed"] is True
+    assert _surf_sim(True, True)._surf_contradiction(_surf_sim(True, True)._state()) == {}
+    unconfirmed = _surf_sim(False, True, water=False)
+    assert unconfirmed._surf_contradiction(unconfirmed._state()) == {}

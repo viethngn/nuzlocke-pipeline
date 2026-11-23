@@ -1270,6 +1270,24 @@ def test_walk_started_battle_unknown_without_a_surf_reader_or_when_it_throws(env
     assert s.of("encounter")[1][1]["method"] == "unknown"
 
 
+def test_a_walk_started_method_from_an_unconfirmed_surf_bit_is_marked(env):
+    eng, s = make_engine(env), Sink()
+    path = eng.extracted_dir.parent / "profile.json"
+    path.write_text(json.dumps({"layouts": {"PlayerAvatar": {"surf_bit_confirmed": False}}}))
+    eng._profile = json.loads(path.read_text())
+    eng.surf_reader = lambda: False
+    wild(eng, s)
+    enc = s.of("encounter")[0][1]
+    assert enc["method"] == "land" and enc["surf_bit_unconfirmed"] is True
+    end(eng, s, "won")
+    path.write_text(json.dumps({"layouts": {"PlayerAvatar": {"surf_bit_confirmed": True}}}))   # confirmed by a Surf
+    wild(eng, s, map_=(0, 17))
+    assert "surf_bit_unconfirmed" not in s.of("encounter")[1][1]
+    end(eng, s, "won")
+    wild(eng, s, tool="find_encounter", args={"method": "land"}, map_=(0, 18))
+    assert "surf_bit_unconfirmed" not in s.of("encounter")[2][1]
+
+
 def test_tool_stated_methods_ignore_the_surf_bit(env):
     eng, s = make_engine(env), Sink()
     eng.surf_reader = lambda: True

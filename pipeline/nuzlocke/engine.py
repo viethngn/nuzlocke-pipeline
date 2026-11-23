@@ -81,6 +81,7 @@ class RulesEngine:
         self.exp_share_reader = None   # () -> Executor.exp_share(): {have, on, kind, source}
         self.active_reader = None      # () -> {seat: personality} of our battlers ("left"/"right"; None: a single battle)
         self._battle_method: str | None = None   # encounter method of the open battle, from the call that started it
+        self._battle_surf_unconfirmed = False    # that method is land/water from a surf bit not yet confirmed on this ROM
         self._foe_from_events = False  # the open battle's foe came from its own events: the live state is another's
         self._badges_seen = None       # an unconfirmed badge read (sorted tuple), waiting for a second read to agree
         # tool -> checks skipped on an unread state in this call; after() reports them, the recorder clears it per call
@@ -162,7 +163,7 @@ class RulesEngine:
         """Drop the cached ledger; it is re-folded from events.jsonl on next use."""
         self._ledger = None
         self._whiteout_open = False
-        self._battle_method = None
+        self._battle_method, self._battle_surf_unconfirmed = None, False
         self._foe_from_events = False
 
     def judge_tail(self, state, emit) -> None:
@@ -616,6 +617,8 @@ class RulesEngine:
             t, d = ev.get("type"), ev.get("data") or {}
             if t == "battle_start":
                 self._battle_method = self._method(tool, args)
+                self._battle_surf_unconfirmed = (tool in WALK_TOOLS and self._battle_method in ("land", "water")
+                                                 and self._surf_unconfirmed())
                 self._foe_from_events = d.get("foe_from") == "events"
                 led.apply(ev)       # first, as a re-fold of the file does: the encounter written below follows it
                 self._on_battle_start(tool, args, d, before, after, put, res)
@@ -623,7 +626,7 @@ class RulesEngine:
             if t == "battle_end":
                 if not in_battle(after):    # in a battle, the live kind and foe are the next battle's, not this one's
                     self._judge_late(tool, args, before, after, put)     # last chance before the battle closes
-                self._battle_method = None
+                self._battle_method, self._battle_surf_unconfirmed = None, False
                 self._foe_from_events = False
                 had_battle_end = True
                 late_end = bool(d.get("late")) and getattr(before, "mode", None) in ("overworld", "dialogue")
@@ -1197,6 +1200,14 @@ class RulesEngine:
             return "unknown" if surfing is None else ("water" if surfing else "land")
         return "rod" if "rod" in str(args.get("item", args.get("name", ""))).lower() else "unknown"
 
+    def _surf_unconfirmed(self) -> bool:
+        """The profile's layouts.PlayerAvatar.surf_bit_confirmed is false; read again while it is, since the walk tools
+        confirm it at runtime (FieldMixin._confirm_surf_bit). A profile without the flag is not unconfirmed."""
+        lay = lambda: ((self._profile.get("layouts") or {}).get("PlayerAvatar") or {})  # noqa: E731
+        if lay().get("surf_bit_confirmed") is False:
+            self._profile = _load(self.extracted_dir.parent / "profile.json") or self._profile
+        return lay().get("surf_bit_confirmed") is False
+
     def _judge_encounter(self, tool, args, d, before, after, put, res, method=None) -> None:
         led = self.ledger
         src = after if getattr(after, "enemy_party", None) else before
@@ -1221,6 +1232,8 @@ class RulesEngine:
                 "battle_start": led.open_start}
         if e.shiny is None:
             data["unknown"] = ["shiny"]
+        if method in ("land", "water") and self._battle_surf_unconfirmed:
+            data["surf_bit_unconfirmed"] = True     # land or water was read from a surf bit not yet confirmed here
         if balls is None:      # fail closed: an unread bag never spares the area
             data.update(why=why + "; whether Poké Balls were received could not be read, so it is judged as if they were",
                         unknown=[*data.get("unknown", []), "balls"])

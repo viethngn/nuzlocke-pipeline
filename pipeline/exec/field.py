@@ -14,11 +14,15 @@ from pipeline.exec.dialogue import INTERACT_REFUSALS
 from pipeline.exec.navigator import _DIRS, OPP, plan_path, still_objects
 from pipeline.exec.result import goal_result
 from pipeline.exec.travel import PLACE_RE, STALE_HINT, _norm
+from pipeline.rom import profile as profile_io
 from pipeline.exec.status import StatusMixin, status_name, status_word
 from pipeline.world import behaviors as B
 
 ROD_METHODS = ("rod", "old_rod", "good_rod", "super_rod", "fishing", "fish")
 SURFING_FLAG = 1 << 3                       # PLAYER_AVATAR_FLAG_SURFING (gPlayerAvatar.flags)
+# a surfer passes under these: the tile alone does not say whether he is on water
+UNDER_BRIDGE = frozenset({B.MB_REFLECTION_UNDER_BRIDGE, B.MB_BRIDGE_OVER_OCEAN, B.MB_BRIDGE_OVER_POND_LOW,
+                          B.MB_BRIDGE_OVER_POND_MED, B.MB_BRIDGE_OVER_POND_HIGH})
 HEAL_PROMPT = re.compile(r"\brest\b|\brestore\b|\bheal\b", re.I)
 TILE_CANDIDATES = 12
 PACE_STEPS = 20
@@ -30,6 +34,13 @@ HEAL_EFFECTS = {"heal_hp", "heal_percent", "heal_full"}     # items.json effects
 # profile mechanics.field_poison kind -> what walking does to a poisoned Pokémon (pipeline.rom.extract.items.find_field_poison)
 FIELD_POISON = {"none": "poison does not hurt it outside battle here",
                 "steps": "walking costs it 1 HP every 4 steps here (it can faint)"}
+
+
+def water_under(world, x: int, y: int) -> bool | None:
+    """Whether (x, y) is surfable water: the ROM's tile table, else the hand list; None under a bridge or off the grid."""
+    if not world.in_bounds(x, y) or (mb := world.behavior(x, y)) in UNDER_BRIDGE:
+        return None
+    return mb in world.tile_attrs["surfable"] if world.tile_attrs is not None else B.is_water(mb)
 
 
 def party_hp(state) -> list[dict]:
@@ -55,6 +66,46 @@ class FieldMixin(StatusMixin):
         prof = getattr(self, "profile", None)
         lay = (prof.layouts.get("PlayerAvatar") if prof is not None else None) or {}
         return bool(lay.get("surf_bit_confirmed", True))
+
+    def _confirm_surf_bit(self, s) -> dict:
+        """After the tool's own done Surf: the bit read set on a water tile confirms layouts.PlayerAvatar.surf_bit and
+        saves the profile (once per ROM). A failed save is said, never raised."""
+        lay = self.profile.layouts.get("PlayerAvatar") or {}
+        if lay.get("surf_bit_confirmed") is not False:      # confirmed already (or a profile without the flag)
+            return self._surf_contradiction(s)
+        surfing = self._is_surfing(s)
+        if surfing is None:
+            return {}
+        if not surfing:
+            return {"surf_bit_unconfirmed": "read clear while surfing"}
+        world = self.world_cache.get(self.client, self.profile, self.rom, s)
+        if not water_under(world, s.x, s.y):
+            return {"surf_bit_unconfirmed": f"read set, but ({s.x},{s.y}) is not plainly water by the map data"}
+        lay["surf_bit_confirmed"] = True
+        self.profile.layouts.setdefault("PlayerAvatar.evidence", {})["surf_bit"] = (
+            f"read set right after the tool's own Surf at {s.map_group}.{s.map_num} ({s.x},{s.y}), frame {s.frame} "
+            f"(bit 0x{lay.get('surf_bit', SURFING_FLAG):02X} of flags; tile behaviour 0x{world.behavior(s.x, s.y):02X})")
+        try:
+            profile_io.save_profile(self.profile)
+        except Exception as e:  # noqa: BLE001 - the walk goes on; the bit stays confirmed for this session only
+            return {"surf_bit_confirmed": True,
+                    "surf_bit_unsaved": f"the confirmation could not be saved to the profile ({type(e).__name__}: {e})"}
+        return {"surf_bit_confirmed": True}
+
+    def _surf_contradiction(self, s) -> dict:
+        """A confirmed surf bit that disagrees with the tile under the player: said, never trusted or un-confirmed."""
+        lay = (getattr(self.profile, "layouts", None) or {}).get("PlayerAvatar") or {}
+        if lay.get("surf_bit_confirmed") is not True or getattr(s, "mode", None) != "overworld":
+            return {}
+        surfing = self._is_surfing(s)
+        if surfing is None:
+            return {}
+        water = water_under(self.world_cache.get(self.client, self.profile, self.rom, s), s.x, s.y)
+        if water is None or water == surfing:
+            return {}
+        return {"surf_bit_contradiction": f"the confirmed surf bit reads {'set' if surfing else 'clear'} while you "
+                                          f"stand on ({s.x},{s.y}), {'land' if surfing else 'water'} by the map data: "
+                                          "one of them is wrong, so land or water here is uncertain (ask_user)"}
 
     # -- find_encounter
     def find_encounter(self, method: str = "land", max_steps: int = 200, purpose: str | None = None,

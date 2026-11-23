@@ -638,6 +638,9 @@ class Recorder:
                 end["error"] = out["error"]
             if isinstance(out, dict) and status not in ("done", None):
                 end.update({k: out[k] for k in ("hint", "menu") if out.get(k)})   # why it stopped, and the screen read
+            if isinstance(out, dict):    # what a walk learned about the surf bit (pipeline.exec.travel.SURF_KEYS)
+                end.update({k: out[k] for k in ("surf_bit_confirmed", "surf_bit_unconfirmed", "surf_bit_unsaved",
+                                                "surf_bit_contradiction") if out.get(k)})
             if self._no_progress(status, before, after, len(ids) == base) and self._drop_goal_save(gid):
                 end["save_dropped"] = True
             last = self._emit("goal_end", end, after, ids=ids)
