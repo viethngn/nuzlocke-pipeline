@@ -353,6 +353,21 @@ class ItemsMixin:
                 d.tap("B", 60)
         raise MenuError("menu_desync", "the menus did not close with B")
 
+    def _field_learn_packet(self, mon, move: str | None, text: str) -> dict:
+        """The battle learn prompt's `packet` and `move` for a field learn prompt: `mon` as read before the use (its
+        moves now), `move` the TM's, else read from the question; `packet_note` says why there is none."""
+        from pipeline.battle.preview import move_learn_packet
+        t = self.battle.tables
+        if move is None and (m := re.search(r"(?:learn the move|make room for) (.+?)[.?!]", text, re.I)):
+            move = m.group(1).strip()
+        try:
+            mid = t.move_id(move) if move else None
+            if mid is None:
+                return {"packet": None, "move": move, "packet_note": f"no packet: move {move!r} not resolved"}
+            return {"packet": move_learn_packet(mon, mid, t), "move": t.move(mid).name}
+        except Exception as e:  # noqa: BLE001 - the prompt is still handed over, nothing was pressed on it
+            return {"packet": None, "move": move, "packet_note": f"packet failed: {type(e).__name__}: {e}"}
+
     def _scenes_handed(self, d: MenuDriver, allow_evolution: bool, notes: list, who):
         """_scenes, with an evolution's learn-move question handed to the battle actor (as after a battle) for the
         Pokémon whose personality ``who()`` names (read once the scene stopped there). Returns
@@ -477,6 +492,7 @@ class ItemsMixin:
             if hand:
                 handoff.append(hand)
                 if hand[0] == "learn_move":
+                    extra = {**extra, **self._field_learn_packet(mon, rec.get("tm_move_name") if tm else None, hand[1])}
                     self._learn_allow_evo = allow_evolution   # learn_move answers it and plays what follows
                     # the game spends the TM only after the learn: field_learn_move reads the count again
                     self._tm_pending = ({"item": name, "item_id": iid, "qty_before": qty0,
