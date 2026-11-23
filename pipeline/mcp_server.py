@@ -22,7 +22,7 @@ from pipeline.exec.executor import Executor
 from pipeline.launch.launch import find_rom
 from pipeline.state.reader import check_rom, read_state
 from pipeline.world.rom_image import RomImage
-from pipeline.world.behaviors import is_tall_grass
+from pipeline.world.behaviors import encounter_kind
 from pipeline.world.world import nearest_tiles, exits
 
 mcp = FastMCP("nuz", instructions=instructions())
@@ -377,7 +377,9 @@ def get_state(detail: bool | str = False) -> dict:
         if st.mode in ("overworld", "dialogue"):
             world = ex.world_cache.get(c, p, ex.rom, st)
             out["exits"] = exits(world)
-            out["tall_grass"] = nearest_tiles(world, (st.x, st.y), is_tall_grass)
+            # land encounter tiles by the ROM's tile table (sand, ash, cave floor too); the key name is kept
+            out["tall_grass"] = nearest_tiles(world, (st.x, st.y),
+                                              lambda mb: encounter_kind(world.tile_attrs, mb) == "land")
             out["objects"] = ex.room_objects(st)
         else:      # room_objects needs the map's world, built only on the field: no raw rows that read like them
             del out["objects"]

@@ -219,6 +219,22 @@ def test_get_state_grid_and_object_rows(monkeypatch):
     assert "error" in mcp_server.get_state("map")
 
 
+def test_get_state_tall_grass_lists_land_encounter_tiles_by_the_rom_table(monkeypatch):
+    from types import SimpleNamespace as NS
+
+    from pipeline.state.reader import GameState
+    st = GameState(frame=1, mode="overworld", map_group=0, map_num=1, x=2, y=3)
+    world = NS(tile_attrs={"encounter": {0x20, 0x21}, "surfable": {0x21}})     # 0x20: sand, 0x21: water
+    ex = NS(world_cache=NS(get=lambda *a: world), rom=None, room_objects=lambda s: [])
+    preds = []
+    monkeypatch.setattr(mcp_server, "read_state", lambda c, p: st)
+    monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, None, ex))
+    monkeypatch.setattr(mcp_server, "exits", lambda w: [])
+    monkeypatch.setattr(mcp_server, "nearest_tiles", lambda w, xy, pred: preds.append(pred) or [[1, 1]])
+    assert mcp_server.get_state(True)["tall_grass"] == [[1, 1]]
+    assert preds[0](0x20) and not preds[0](0x21) and not preds[0](0x02)     # sand counts, water and plain floor not
+
+
 # Every tool result leaves the server through FastMCP's call_tool, which serialises it to JSON;
 # a value it cannot serialise (raw bytes) fails the whole call with "Error executing tool".
 _DUMMY = {"integer": 0, "string": "x", "boolean": False, "array": [], "object": {}, "null": None}
