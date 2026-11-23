@@ -57,6 +57,7 @@ class GateView:
     badges: set[int] | None = None
     hm: dict[str, bool | None] = field(default_factory=dict)
     flag: object = lambda n: False
+    setters: dict = field(default_factory=dict)      # extracted/flag_setters.json ({} when not extracted)
 
     def check(self, edge: dict) -> tuple[bool, str | None]:
         """(open, why closed)."""
@@ -69,7 +70,7 @@ class GateView:
             return False, CLOSED_ALWAYS[g]
         if g.startswith("flag_clear:"):
             n = int(g.split(":")[1])
-            return (True, None) if self.flag(n) else (False, f"story flag {n} not set yet (an NPC or object still blocks the way)")
+            return (True, None) if self.flag(n) else (False, self._flag_why(n, edge))
         if g.startswith("item_ball:"):
             return (True, None) if self.flag(int(g.split(":")[1])) else (
                 False, f"an item ball at {tuple(edge['at'])} of map {edge['map']} is in the way: pick it up with interact")
@@ -90,6 +91,48 @@ class GateView:
             return False, f"{move} needs its HM in the bag (not there)"
         return True, None
 
+    def _flag_why(self, n: int, edge: dict) -> str:
+        """Why a flag_clear:<n> gate is closed: the object(s) it hides and what sets it (flag_setters.json)."""
+        if not self.setters:
+            return f"story flag {n} not set yet (an NPC or object still blocks the way)"
+        objs = self.setters.get("hide_flag_of", {}).get(str(n), [])
+        objs = [o for o in objs if o["map"] == edge.get("map")] or objs
+        if objs:
+            one = len(objs) == 1
+            who = (f"the object{'' if one else 's'} at " + _first3(
+                [f"{o['map']} ({o['at'][0]},{o['at'][1]}) (local id {o['local_id']})" for o in objs])
+                + f" block{'s' if one else ''} this way until flag {n} is set")
+        else:
+            who = f"story flag {n} not set yet (an NPC or object still blocks the way)"
+        rows = self.setters.get("setters", {}).get(str(n), [])
+        if not rows:
+            return f"{who}; no script in the ROM sets it (a hidden script or code sets it)"
+        ways = list(dict.fromkeys(_setter_text(r) for r in rows))
+        return f"{who}; flag {n} is set by " + _first3(ways, " or ")
+
+
+def _first3(parts: list[str], sep: str = ", ") -> str:
+    return sep.join(parts[:3]) + (f" and {len(parts) - 3} more" if len(parts) > 3 else "")
+
+
+def _setter_text(r: dict) -> str:
+    """One setter of flag_setters.json in words: where, and what its script checks first."""
+    xy = f"({r['at'][0]},{r['at'][1]})" if r.get("at") else ""
+    src = r["source"]
+    if src == "object":
+        s = f"talking to object {r['local_id']} at {r['map']} {xy}"
+    elif src == "coord":
+        s = f"stepping on {xy} of {r['map']}"
+    elif src == "bg":
+        s = f"checking {xy} of {r['map']}"
+    else:
+        s = f"a map script of {r['map']}"
+    need = r.get("needs") or {}
+    if need.get("var"):
+        s += f" while var 0x{need['var'][0]:04X} is {need['var'][1]}"
+    extra = [f"item {i} in the bag" for i in need.get("items", [])] + [f"flag {f} set" for f in need.get("flags", [])]
+    return s + (f" (with {', '.join(extra)})" if extra else "")
+
 
 # -- the graph ----------------------------------------------------------------------------------
 
@@ -99,8 +142,9 @@ class Nav:
 
     def __init__(self, graph: Graph, obstacles: dict[int, str] | None = None, ignore: set[int] | None = None,
                  map_names: dict[str, str] | None = None, areas: dict[str, dict] | None = None,
-                 places: list[dict] | None = None):
+                 places: list[dict] | None = None, flag_setters: dict | None = None):
         self.graph = graph
+        self.flag_setters = flag_setters or {}
         self.places = places or []
         self.obstacles = obstacles or {}
         self.ignore = ignore or set()
@@ -138,7 +182,8 @@ class Nav:
         named = load_names(d)       # an indoor map's derived name ("Rustboro City: Gym"), else its section name
         areas = (load("areas", {}) or {}).get("areas", [])
         places = (load("places", {}) or {}).get("places", [])
-        nav = cls(g, obstacles, ignore, {k: v["name"] for k, v in named.items()}, {a["id"]: a for a in areas}, places)
+        nav = cls(g, obstacles, ignore, {k: v["name"] for k, v in named.items()}, {a["id"]: a for a in areas}, places,
+                  load("flag_setters", {}))
         nav.towns = {k: v["town"] for k, v in named.items()}
         return nav
 
@@ -355,7 +400,7 @@ class TravelMixin:
             mv = it.get("tm_move_name")
             if mv in HM_BADGE and str(it.get("name", "")).lower().startswith("hm"):
                 hm[mv] = (it["id"] in have) if known else None
-        return GateView(badges, hm, state.flag)
+        return GateView(badges, hm, state.flag, self._nav().flag_setters)
 
     # -- locating
     def _locate(self, state, world) -> str | None:

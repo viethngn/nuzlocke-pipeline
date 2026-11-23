@@ -1,3 +1,4 @@
+import json
 from types import SimpleNamespace as NS
 
 import pytest
@@ -303,6 +304,35 @@ def test_flag_gate_follows_the_flag():
     assert n.plan("0.0:0", {"0.0:2"}, GateView(flag=lambda k: False))["no_path"]
     assert n.plan("0.0:0", {"0.0:2"}, GateView(flag=lambda k: k == 77))["cost"] > 0
 
+
+
+SETTERS = {"hide_flag_of": {"882": [{"map": "9.0", "local_id": 1, "at": [5, 5]}]},
+           "setters": {"882": [{"map": "9.0", "source": "object", "at": [5, 5], "local_id": 1, "script": "0x08000010",
+                                "how": "setflag", "needs": {"items": [], "flags": [], "var": None}}],
+                       "819": [{"map": "24.0", "source": "coord", "at": [14, 18], "local_id": None, "script": "0x08000020",
+                                "how": "setflag", "needs": {"items": [20], "flags": [], "var": [0x40BF, 0]}}]}}
+
+
+def test_a_closed_flag_gate_names_the_object_and_what_sets_the_flag():
+    e = edge("9.0:0", "9.0:1", "gate", "flag_clear:882", at=(5, 5))
+    ok, why = GateView(setters=SETTERS).check(e)
+    assert not ok and why == ("the object at 9.0 (5,5) (local id 1) blocks this way until flag 882 is set; "
+                              "flag 882 is set by talking to object 1 at 9.0 (5,5)")
+    why = GateView(setters=SETTERS).check(edge("0.0:0", "0.0:1", "gate", "flag_clear:819"))[1]
+    assert why.endswith("flag 819 is set by stepping on (14,18) of 24.0 while var 0x40BF is 0 (with item 20 in the bag)")
+    why = GateView(setters=SETTERS).check(edge("0.0:0", "0.0:1", "gate", "flag_clear:5"))[1]
+    assert why.endswith("; no script in the ROM sets it (a hidden script or code sets it)")
+    assert GateView().check(edge("0.0:0", "0.0:1", "gate", "flag_clear:5"))[1] == (
+        "story flag 5 not set yet (an NPC or object still blocks the way)")      # no flag_setters.json: today's text
+    four = {"setters": {"7": [dict(SETTERS["setters"]["882"][0], local_id=i) for i in range(5)]}}
+    assert GateView(setters=four).check(edge("0.0:0", "0.0:1", "gate", "flag_clear:7"))[1].endswith(" and 2 more")
+
+
+def test_nav_load_reads_the_flag_setters(tmp_path):
+    (tmp_path / "world_graph.json").write_text(json.dumps(Graph(nodes=[node("0.0", 0)], edges=[]).to_json()))
+    assert Nav.load(tmp_path).flag_setters == {}
+    (tmp_path / "flag_setters.json").write_text(json.dumps(SETTERS))
+    assert Nav.load(tmp_path).flag_setters == SETTERS
 
 def test_an_item_ball_gate_opens_once_its_flag_is_set():
     e = edge("0.0:0", "0.0:2", "gate", "item_ball:1039", at=(4, 2))

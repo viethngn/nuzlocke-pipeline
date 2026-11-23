@@ -38,6 +38,7 @@ GATE_BY_MOVE = {"Cut": "cut", "Rock Smash": "rock_smash", "Strength": "strength"
 GATE_PRIORITY = ("strength", "rock_smash", "cut", "waterfall", "flag_clear", "item_ball")
 _BLOCKED_TILE = 1 << 10                      # collision bit: the border around the map is solid
 _OPP = {"north": "south", "south": "north", "east": "west", "west": "east"}
+OBJ_ELEVATION, EV_ELEVATION, CO_VAR, CO_VALUE = 8, 4, 6, 8   # object template; coord / bg event
 SIDE_STEP = {"north": (0, -1), "south": (0, 1), "west": (-1, 0), "east": (1, 0)}
 
 
@@ -597,17 +598,20 @@ def script_warps(rom: RomImage, profile, maps) -> list[dict]:
     return out
 
 
-def _map_scripts(rom: RomImage, profile, maps):
-    """(map key, tile or None, script, object local id or None, the walked commands) for every object, coord and bg
-    script of a map, then its map scripts (no tile)."""
+def event_scripts(rom: RomImage, profile, maps):
+    """Every object, coord and bg script of a map, then its map scripts, as {map, source: object|coord|bg|map_script,
+    at: [x, y] | None, local_id, elevation, var, value, script} (local_id for objects, var/value for coord events,
+    None elsewhere; map scripts have no tile)."""
     from pipeline.rom.extract import scan as S
 
-    cmds = load_cmds()
-    std = _addr(profile.rom_tables["std_scripts"]["addr"]) if "std_scripts" in profile.rom_tables else None
     ok = rom.contains
     for m in maps:
         mk = f"{m.group}.{m.num}"
         found = []
+
+        def ev(source, at, sc, local_id=None, elevation=None, var=None, value=None):
+            found.append({"map": mk, "source": source, "at": at, "local_id": local_id, "elevation": elevation,
+                          "var": var, "value": value, "script": sc})
         try:
             if m.events_ptr and ok(m.events_ptr, 20):
                 e = m.events_ptr
@@ -615,17 +619,18 @@ def _map_scripts(rom: RomImage, profile, maps):
                 po, pc, pb = (rom.u32(e + S.EV_OBJ_PTR), rom.u32(e + S.EV_COORD_PTR), rom.u32(e + S.EV_BG_PTR))
                 for i in range(no if ok(po, no * S.OBJ_SIZE) else 0):
                     a = po + i * S.OBJ_SIZE
-                    found.append(([S._s16(rom.u16(a + S.OBJ_X)), S._s16(rom.u16(a + S.OBJ_Y))],
-                                  rom.u32(a + S.OBJ_SCRIPT), rom.u8(a + S.OBJ_LOCAL)))
+                    ev("object", [S._s16(rom.u16(a + S.OBJ_X)), S._s16(rom.u16(a + S.OBJ_Y))],
+                       rom.u32(a + S.OBJ_SCRIPT), rom.u8(a + S.OBJ_LOCAL), rom.u8(a + OBJ_ELEVATION))
                 for i in range(nc if ok(pc, nc * S.COORD_SIZE) else 0):
                     a = pc + i * S.COORD_SIZE
-                    found.append(([S._s16(rom.u16(a + S.CO_X)), S._s16(rom.u16(a + S.CO_Y))],
-                                  rom.u32(a + S.CO_SCRIPT), None))
+                    ev("coord", [S._s16(rom.u16(a + S.CO_X)), S._s16(rom.u16(a + S.CO_Y))],
+                       rom.u32(a + S.CO_SCRIPT), None, rom.u8(a + EV_ELEVATION), rom.u16(a + CO_VAR),
+                       rom.u16(a + CO_VALUE))
                 for i in range(nb if ok(pb, nb * S.BG_SIZE) else 0):
                     a = pb + i * S.BG_SIZE
                     if rom.u8(a + S.BG_KIND) in S.BG_SCRIPT_KINDS:
-                        found.append(([S._s16(rom.u16(a + S.BG_X)), S._s16(rom.u16(a + S.BG_Y))],
-                                      rom.u32(a + S.BG_UNION), None))
+                        ev("bg", [S._s16(rom.u16(a + S.BG_X)), S._s16(rom.u16(a + S.BG_Y))],
+                           rom.u32(a + S.BG_UNION), None, rom.u8(a + EV_ELEVATION))
             if m.scripts_ptr and ok(m.scripts_ptr):
                 p = m.scripts_ptr
                 for i in range(S.MS_MAX):
@@ -638,18 +643,27 @@ def _map_scripts(rom: RomImage, profile, maps):
                         for j in range(S.TABLE_MAX):
                             if not ok(ptr + 8 * j, 8) or rom.u16(ptr + 8 * j) == 0:
                                 break
-                            found.append((None, rom.u32(ptr + 8 * j + 4), None))
+                            ev("map_script", None, rom.u32(ptr + 8 * j + 4))
                     else:
-                        found.append((None, ptr, None))
+                        ev("map_script", None, ptr)
         except Exception:      # one unreadable map must not stop the others (the scan reports them)
             pass
-        for at, sc, lid in found:
-            try:
-                wr = walk(rom, sc, cmds, std).cmds if ok(sc) else None
-            except Exception:
-                continue
-            if wr is not None:
-                yield mk, at, sc, lid, wr
+        yield from found
+
+
+def _map_scripts(rom: RomImage, profile, maps):
+    """(map key, tile or None, script, object local id or None, the walked commands) for every ``event_scripts``
+    entry whose script walks."""
+    cmds = load_cmds()
+    std = _addr(profile.rom_tables["std_scripts"]["addr"]) if "std_scripts" in profile.rom_tables else None
+    for e in event_scripts(rom, profile, maps):
+        sc = e["script"]
+        try:
+            wr = walk(rom, sc, cmds, std).cmds if rom.contains(sc) else None
+        except Exception:
+            continue
+        if wr is not None:
+            yield e["map"], e["at"], sc, e["local_id"], wr
 
 
 MOVE_CMDS = {"applymovement", "setobjectxy", "setobjectxyperm"}        # (local id, ...): the object leaves its tile
