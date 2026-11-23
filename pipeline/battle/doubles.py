@@ -113,6 +113,8 @@ class DoublesMixin:
                               evs=evs, partner_slots=self._partner_slots(fs))
         if cap := self._exp_cap_note([m.personality for m in battlers if m is not None]):   # foes too: which are out
             out["exp_over_cap"] = cap
+        if fs.is_trainer and (items := self._trainer_items(two=fs.two_opponents)):
+            out["trainer_items"] = items
         out["phase"] = fscr.phase
         return out
 

@@ -470,11 +470,30 @@ class Recorder:
         return kind, trainer
 
     @staticmethod
-    def _intro_name(out) -> str | None:
-        """The name in a call's "X would like to battle" text, else None: matched within its line (the line before,
-        an HP bar's "Makuhita♂", is no part of the name)."""
-        m = re.search(r"([A-Z][^\n]*?) would like to battle", "\n".join(_lines(out.get("text") or out.get("hint"))))
-        return m.group(1).strip() if m else None
+    def _intro_names(out) -> list[str]:
+        """The trainers a call's intro page names: "X would like to battle", or "X and Y want to battle" (two
+        trainers); [] when none. The page starts on its own line (the line before, an HP bar's "Makuhita♂", is no
+        part of a name) and may wrap: the names are taken from the phrase's line and, when that holds no name (or
+        only one of two), from at most two lines before it."""
+        lines = _lines(out.get("text") or out.get("hint"))
+        for k, ln in enumerate(lines):
+            m = re.search(r"(?:^|\s)(would like|want) to battle", ln)
+            if not m:
+                continue
+            two, name = m.group(1) == "want", ln[:m.start()].strip()
+            back = k
+            while back > 0 and k - back < 2 and (not name or (two and " and " not in f" {name} ")):
+                back -= 1
+                name = f"{lines[back]} {name}".strip()
+            if two:
+                a, _, b = name.partition(" and ")
+                return [a.strip(), b.strip()] if a.strip() and b.strip() else []
+            return [name] if name[:1].isupper() else []
+        return []
+
+    def _intro_name(self, out) -> str | None:
+        """The intro page's trainer, or both of a two-trainer battle joined by " and "; None when it names none."""
+        return " and ".join(self._intro_names(out)) or None
 
     def _trainer_by_party(self, foes) -> dict:
         """{trainer, trainer_id, trainer_basis: "party"} when the ROM's trainer data has one name for this foe party
@@ -846,6 +865,8 @@ class Recorder:
         bd = self._battle_data or {}
         if self._open_battle and bd.get("kind") == "trainer" and not bd.get("trainer") and (name := self._intro_name(out)):
             info = {"battle_start": self._open_battle, "trainer": name, "trainer_basis": "text"}
+            if len(names := self._intro_names(out)) > 1:
+                info["trainers"] = names            # a two-trainer battle: both, in the intro's order
             self._battle_data = {**bd, **info}
             self._emit("battle_info", info, after, ids=ids)
         if tool == "heal_at_center" and out.get("healed"):
@@ -1172,6 +1193,8 @@ class Recorder:
                 data["unknown"] = ["trainer_id"]
         elif trainer:
             data |= {"trainer": trainer, "trainer_basis": "text"}
+            if len(names := self._intro_names(out)) > 1:
+                data["trainers"] = names
         if late:
             data["late"] = True
         if tool == "grind" and not late:
