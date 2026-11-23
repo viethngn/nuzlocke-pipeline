@@ -482,7 +482,8 @@ def test_heal_two_trainer_stop_resumes():
     """D-179: the travel's two-trainer stop is passed on with a resume (fight_trainers=True crosses it)."""
     sim = two_center_sim([{"map": "0.5", "steps": 12, "trainers_on_path": [RICK], "two_trainers": True}])
     sim.travel_to = lambda t, fight_trainers=False, confirm=True, detour_limit=1.5: {"status": "interrupted", "reason": "trainer_ahead",
-                                                                   "double": True, "two_trainers": True}
+                                                                   "double": True, "two_trainers": True,
+                                                                   "resume": "call travel_to again with the same target and fight_trainers=True to continue from here"}
     r = sim.heal_at_center(fight_trainers=True)
     assert r["two_trainers"] is True and r["double"] is True and "again with fight_trainers=True" in r["resume"]
 
@@ -657,9 +658,11 @@ def test_heal_detour_limit_reaches_the_walk_to_the_nurse():
 def test_heal_detour_stop_resumes_with_either_choice():
     sim = center_sim()
     sim.travel_to = lambda t, fight_trainers=False, confirm=True, detour_limit=1.5: {
-        "status": "interrupted", "reason": "trainer_ahead", "steps": 0, "detour": True}
+        "status": "interrupted", "reason": "trainer_ahead", "steps": 0, "detour": True,
+        "resume": "call travel_to again with the same target and fight_trainers=True (or detour_limit=None to walk around) to continue from here"}
     r = sim.heal_at_center()
     assert r["detour"] is True and "fight_trainers=True" in r["resume"] and "detour_limit=None" in r["resume"]
+    assert r["resume"].startswith("call heal_at_center again with fight_trainers=True")
 
 
 def test_heal_trainer_stop_passes_on_the_trainers_team_and_bag():
