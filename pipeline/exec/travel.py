@@ -65,14 +65,23 @@ def is_ride(edge: dict) -> bool:
         edge.get("ride") or edge.get("hide_flag") or edge.get("var_gated"))
 
 
-def ride_doubt(edge: dict, s) -> str | None:
-    """Why a ride may not be offered now, in words; None when nothing known stands in its way."""
+def ride_doubt(edge: dict, s, gates: GateView | None = None) -> str | None:
+    """Why a ride may not be offered now, in words; None when nothing known stands in its way. The flags and items
+    its script checks (`checks`) count when not known set / held: what each check decides is not read."""
     why = []
     n = edge.get("hide_flag")
-    if n and not (len(s.flags or b"") > n // 8 and not s.flag(n)):
+    read = len(s.flags or b"")
+    if n and not (read > n // 8 and not s.flag(n)):
         why.append(f"the one who offers it is hidden while story flag {n} is set, and that flag is not known clear")
     if edge.get("var_gated"):
         why.append("its script runs only while a game variable holds a value, which can not be read")
+    ck = edge.get("checks") or {}
+    if flags := [f for f in ck.get("flags", ()) if not (read > f // 8 and s.flag(f))]:
+        why.append(f"its script checks story flag{'s' if len(flags) > 1 else ''} {', '.join(map(str, flags))} first, "
+                   "not known set now (what the check decides is not read)")
+    if items := [i for i in ck.get("items", ()) if not (gates and gates.holds(i))]:
+        names = ", ".join(gates.item_names.get(i, f"item {i}") if gates else f"item {i}" for i in items)
+        why.append(f"its script checks for {names} first, not known in the bag (what the check decides is not read)")
     return "this ride may not be offered yet: " + "; ".join(why) if why else None
 
 
@@ -798,7 +807,7 @@ class TravelMixin:
                         break
                     edge = e
                 if is_ride(edge):       # travel_to never rides (D-199): walk to its start, stop, name it
-                    ride, stand = self._ride(nav, edge, s)
+                    ride, stand = self._ride(nav, edge, s, gates)
                     if stand is not None and (s.x, s.y) != stand:
                         r = self.walk_to(*stand, avoid_grass=avoid_grass, swim=nav.nodes[here]["kind"] == "water",
                                          fight_trainers=fight_trainers, confirm=confirm, detour_limit=detour_limit)
@@ -878,11 +887,11 @@ class TravelMixin:
         doubt. None otherwise."""
         p = nav.plan(here, goals, replace(gates, rides=True))
         rides = [e for e in p.get("edges", ()) if is_ride(e)]
-        if not rides or not (plan.get("no_path") or p["cost"] < plan["cost"] and not any(ride_doubt(e, s) for e in rides)):
+        if not rides or not (plan.get("no_path") or p["cost"] < plan["cost"] and not any(ride_doubt(e, s, gates) for e in rides)):
             return None
         return p
 
-    def _ride(self, nav, edge, s) -> tuple[dict, tuple[int, int] | None]:
+    def _ride(self, nav, edge, s, gates=None) -> tuple[dict, tuple[int, int] | None]:
         """({map, at, to, to_name, stand?, face?, condition?}, the tile to stand on, next to the ride's start, nearest
         the player; None when it has no tile)."""
         key, at = edge["map"], tuple(edge["at"])
@@ -897,7 +906,7 @@ class TravelMixin:
                 stand = min(near, key=lambda t: abs(t[0] - s.x) + abs(t[1] - s.y))
                 ride.update(stand=list(stand), face=next(d for d, v in DELTA.items()
                                                          if v == (at[0] - stand[0], at[1] - stand[1])))
-        if why := ride_doubt(edge, s):
+        if why := ride_doubt(edge, s, gates):
             ride["condition"] = why
         return ride, stand
 

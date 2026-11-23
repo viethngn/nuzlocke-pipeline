@@ -1125,3 +1125,22 @@ def test_the_door_consent_is_asked_after_a_live_grid_leg_before_any_press_at_the
     sim.dialog = ("Go through?", True)
     r = sim.travel_to([0, 0, 6, 6], try_doors=True)                # with the consent the door is tried
     assert sim.interacts and r["reason"] == "prompt_door"
+
+
+def test_a_rides_own_checked_flags_and_items_are_named_and_such_a_ride_loses_to_a_walk():
+    """Final review (world 2): a ride whose script checks a story flag first was called surely offered."""
+    from pipeline.exec.travel import ride_doubt
+
+    flags = bytearray(200)
+    flags[149 // 8] |= 1 << (149 % 8)
+    s = NS(flags=bytes(flags), flag=lambda n: bool(flags[n // 8] >> (n % 8) & 1))
+    e = {"kind": "script_warp", "gate": "story", "ride": True, "checks": {"flags": [149, 189], "items": [5]}}
+    why = ride_doubt(e, s, GateView(key_items=set(), item_names={5: "Letter"}))
+    assert "story flag 189 first" in why and "149" not in why and "Letter" in why
+    assert ride_doubt({**e, "checks": {"flags": [149], "items": [5]}}, s, GateView(key_items={5})) is None
+    assert "item 5" in ride_doubt({**e, "checks": {"items": [5]}}, s)          # the bag unread: not known held
+    sim = _ride_sim({"ride": True, "checks": {"items": [], "flags": [189]}})
+    sim.s.flags = bytes(200)
+    r = sim.travel_to([0, 7])
+    assert r["reason"] == "ride" and "story flag 189" in r["ride"]["condition"] and "189" in r["hint"]
+    assert sim._ride_plan(sim._nav(), "0.0:0", {"0.7:0"}, GateView(), {"cost": 9.0, "edges": []}, sim.s) is None
