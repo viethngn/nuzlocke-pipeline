@@ -27,6 +27,8 @@ from pipeline.world.graph import DYNAMIC_MAP, REGION_RULES, WARP_ID_NONE, Graph,
 GATE_MOVE = {"surf": "Surf", "cut": "Cut", "rock_smash": "Rock Smash", "waterfall": "Waterfall"}
 # gates that need a field-move prompt on the way through
 FIELD_GATES = tuple(GATE_MOVE)
+# what a leg says about the surf bit (FieldMixin._confirm_surf_bit, _surf_contradiction): copied to the trip's result
+SURF_KEYS = ("surf_bit_confirmed", "surf_bit_unconfirmed", "surf_bit_unsaved", "surf_bit_contradiction")
 CLOSED_ALWAYS = {"dive": "dive not supported yet", "strength": "strength puzzles not supported yet"}
 PROMPT_WORDS = {"Surf": r"\bsurf\b", "Cut": r"\bcut\b", "Rock Smash": r"\brock\s*smash\b",
                 "Waterfall": r"\bwaterfall\b"}
@@ -610,6 +612,7 @@ class TravelMixin:
         total = {"steps": 0}
         grass = {"avoided": bool(avoid_grass), "needed_legs": []}
         trainers: dict = {}
+        surf: dict = {}
 
         def seen(r, n):
             if (r.get("grass") or {}).get("needed") and n not in grass["needed_legs"]:
@@ -646,7 +649,7 @@ class TravelMixin:
                 out["map_name"] = self._nav().map_names.get(key)
                 if getattr(self._nav(), "towns", {}).get(key):      # an indoor map's own name, and its town
                     out["town"] = self._nav().towns[key]
-            out.update(extra)
+            out.update(surf, **extra)
             return out
 
         if s.mode != "overworld":
@@ -758,6 +761,9 @@ class TravelMixin:
             seen(r, leg["leg"])
             total["steps"] += r.get("steps", 0)
             leg["result"] = f"{r['status']}/{r['reason']}"
+            for k in SURF_KEYS:
+                if k in r:
+                    leg[k] = surf[k] = r[k]
             if r.get("triggers_on_path"):
                 leg["triggers_on_path"] = r["triggers_on_path"]
             trig = {"trigger": r["trigger"]} if r.get("trigger") else {}
@@ -965,7 +971,8 @@ class TravelMixin:
                     return r
             s = self._state()
             if gate == "surf":
-                return {"status": "done", "reason": "surfed", "steps": steps}   # the move put us on the water
+                return {"status": "done", "reason": "surfed", "steps": steps,   # the move put us on the water
+                        **self._confirm_surf_bit(s)}
             if gate == "waterfall":
                 return {"status": "done", "reason": "waterfall", "steps": steps}
             world = self.world_cache.get(self.client, self.profile, self.rom, s)

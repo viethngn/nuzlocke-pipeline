@@ -110,6 +110,9 @@ class Sim(TravelMixin):
     def after_choose(self):
         pass
 
+    def _confirm_surf_bit(self, s):
+        return {}
+
 
 def warp_to(sim, key, pos):
     g, n = key.split(".")
@@ -296,6 +299,41 @@ def test_surf_prompt_and_swim_flag():
     sim.travel_to([0, 0, 2, 2])
     assert sim.interacts == ["down"] and sim.chooses == [0]
     assert sim.walks[-1] == (2, 2, True)
+
+
+def test_the_first_own_surf_confirms_the_surf_bit_once(monkeypatch):
+    """A done Surf with the bit read set on water confirms it in the profile (saved once); the leg says so."""
+    from pipeline.exec.field import FieldMixin
+    from pipeline.rom.profile import Profile
+    from pipeline.world import behaviors as B
+
+    class SurfSim(Sim):
+        _confirm_surf_bit = FieldMixin._confirm_surf_bit
+        _surf_contradiction = FieldMixin._surf_contradiction
+
+        def _is_surfing(self, s):
+            return (s.x, s.y) == (2, 1)
+
+    saves = []
+    monkeypatch.setattr("pipeline.rom.profile.save_profile", lambda p: saves.append(p))
+    sim = SurfSim(pos=(2, 0), badges=(5,), hm={"Surf": True})
+    sim.profile = Profile("r", "s", "emerald", "expansion",
+                          layouts={"PlayerAvatar": {"flags_off": 0, "surf_bit": 8, "surf_bit_confirmed": False}})
+    sim.world.in_bounds = lambda x, y: True
+    sim.world.behavior = lambda x, y: B.MB_OCEAN_WATER if y >= 1 else 0
+    sim.world.tile_attrs = None
+    sim.dialog = ("Would you like to SURF?", True)
+    sim.after_choose = lambda: setattr(sim.s, "x", 2) or setattr(sim.s, "y", 1)
+    r = sim.travel_to([0, 0, 2, 2])
+    surf_leg = next(lg for lg in r["legs"] if lg.get("gate") == "surf")
+    assert surf_leg["surf_bit_confirmed"] is True and r["surf_bit_confirmed"] is True and len(saves) == 1
+    assert sim.profile.layouts["PlayerAvatar"]["surf_bit_confirmed"] is True
+    assert "read set right after the tool's own Surf at 0.0 (2,1), frame 0" in \
+        sim.profile.layouts["PlayerAvatar.evidence"]["surf_bit"]
+    sim.s.x, sim.s.y = 2, 0         # a second surf leg: already confirmed, nothing saved or said
+    r = sim.travel_to([0, 0, 2, 2])
+    assert len(saves) == 1 and "surf_bit_confirmed" not in r
+    assert all("surf_bit_confirmed" not in lg for lg in r["legs"])
 
 
 def test_no_path_names_gates():

@@ -399,6 +399,26 @@ def test_a_step_onto_water_checks_water_encounters_when_the_surf_state_is_unread
         assert (r["reason"] == "encounter_at_risk" and sim.presses == []) is stops, surfing
 
 
+def test_a_step_onto_water_checks_water_when_the_surf_bit_reads_clear_but_is_unconfirmed():
+    from types import SimpleNamespace as NS
+    sim = _shore()
+    ex = make(sim)
+    ex.profile = NS(layouts={"PlayerAvatar": {"surf_bit_confirmed": False}}, symbols={})
+    ex._is_surfing = lambda s: False
+    ex.encounter_check = lambda st, confirm, method="land": "encounter_at_risk: no balls" if method == "water" else None
+    r = ex.step("right")
+    assert r["reason"] == "encounter_at_risk" and sim.presses == []
+
+
+def test_walk_to_water_while_walking_names_travel_to():
+    water = {(x, 2): B.MB_OCEAN_WATER for x in range(1, 5)}
+    sim = Sim(make_world(water), pos=(0, 2))
+    ex = make(sim)
+    ex._is_surfing = lambda s: False
+    r = ex.walk_to(4, 2)
+    assert r["reason"] == "unreachable" and "travel_to([0, 0, 4, 2]) surfs there" in r["hint"]
+
+
 def test_find_encounter_pacing_in_a_cave_only_gets_the_note():
     calls = []
     sim = _cave()
