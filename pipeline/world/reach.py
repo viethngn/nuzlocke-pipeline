@@ -95,8 +95,8 @@ def compute_reach(graph, events: list[dict], segments: list[dict], seeds: set[st
                 for f in ck["flags"]:
                     flag_maps[f"flag:{f}"] = {x["map"] for x in setters[str(f)]}
                     need.add(f"flag:{f}")
-            if not story and str(e["gate"]).startswith("flag_clear"):
-                continue
+            if not story and (str(e["gate"]).startswith("flag_clear") or e.get("layout_flags")):
+                continue        # a story flag holds it (a door of a layout swapped in while flags read so, too)
             if not script_warps and e["gate"] == "story":
                 continue
             if str(e["gate"]).startswith("item:"):
@@ -308,7 +308,9 @@ def _shut_ways(graph, full: Reach):
         hit = [e for e in shut if e["to"] in can]
         if not hit:
             return None
-        gates = sorted({str(e["gate"]) + (" (behind a game variable)" if e.get("var_gated") else
+        gates = sorted({(str(e["gate"]) if e["gate"] or e["kind"] != "warp" else
+                         f"the door at {e['map']} {tuple(e['at'])} of a layout a map script swaps in")
+                        + (" (behind a game variable)" if e.get("var_gated") else
                                           f" (offered by an object hidden by flag {e['hide_flag']})"
                                           if e.get("hide_flag") else "") for e in hit})
         return min(full.node_seg[e["from"]] for e in hit), gates

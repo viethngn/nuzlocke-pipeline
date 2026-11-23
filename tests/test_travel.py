@@ -1249,3 +1249,13 @@ def test_a_ride_whose_giver_reads_hidden_is_not_walked_to_the_way_is_closed_unti
     assert (r["status"], r["reason"]) == ("failed", "no_path") and sim.walks == [] and sim.interacts == []
     assert "not offered now" in r["hint"] and "not there" in r["hint"] and "closed until the ride is offered" in r["hint"]
     assert "not known clear" not in r["ride"]["condition"] and "reads set" in r["ride"]["condition"]
+
+
+def test_a_warp_of_a_swapped_layout_is_open_only_when_its_condition_reads_so():
+    var = {**edge("0.0:0", "0.1:0", "warp", at=(36, 6)), "var_gated": True}
+    ok, why = GateView().check(var)
+    assert not ok and "layout a map script swaps in" in why and "game variable" in why
+    flagged = {**edge("0.0:0", "0.1:0", "warp", at=(36, 6)), "layout_flags": [{"flag": 5, "set": True}]}
+    assert GateView(flag=lambda n: n == 5).check(flagged) == (True, None)
+    ok, why = GateView(flag=lambda n: False).check(flagged)
+    assert not ok and "flag 5 is set" in why

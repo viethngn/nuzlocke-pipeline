@@ -638,3 +638,35 @@ def test_two_gated_rides_on_one_edge_keep_a_gate_in_either_order_and_an_ungated_
     for sw in ([hidden, plain], [plain, hidden], [var, plain, hidden]):
         e, = edges_of(build_graph_from_sources([town, route], script_warps=sw), kind="script_warp")
         assert "hide_flag" not in e and "var_gated" not in e, sw
+
+
+def test_a_warp_that_is_a_door_only_in_a_swapped_layout_is_a_conditional_edge():
+    """Review finding 1: Route 131's Sky Pillar door (36,6) is deep water in the map's own layout and a door in the
+    layout its map script swaps in behind a game variable: the edge is kept, marked by the swap's condition."""
+    a = make_map("0.0", ["_..."], warps=[warp(0, 0, 0, 1, 0)])
+    b = make_map("0.1", ["..", ".."], warps=[warp(1, 0, 0, 0, 0)])
+    (e,) = edges_of(build_graph_from_sources([a, b], retiled={"0.0": {(0, 0): "var"}}), kind="warp", map="0.0")
+    assert e["var_gated"] is True and "layout_flags" not in e
+    (e,) = edges_of(build_graph_from_sources([a, b], retiled={"0.0": {(0, 0): [{"flag": 5, "set": True}]}}),
+                    kind="warp", map="0.0")
+    assert e["layout_flags"] == [{"flag": 5, "set": True}] and "var_gated" not in e
+    (e,) = edges_of(build_graph_from_sources([a, b], retiled={"0.0": {(0, 0): None}}), kind="warp", map="0.0")
+    assert "var_gated" not in e and "layout_flags" not in e
+
+
+@needs_rom
+def test_route_131s_sky_pillar_door_comes_from_its_swapped_layout():
+    from pipeline.rom.extract.maps import list_maps
+    from pipeline.rom.profile import load_profile
+    from pipeline.world.graph import layout_table, retiled_tiles
+    from pipeline.world.mapdata import MAP_HEADER_SIZE, decode_map_header, read_grid
+
+    profile, rom = load_profile(SEAGLASS), RomImage(ROM_FILE)
+    maps = list_maps(rom, profile)
+    sources = []
+    for m in maps:
+        md = decode_map_header(rom, rom.bytes_at(m.header_addr, MAP_HEADER_SIZE))
+        sources.append(MapSource(f"{m.group}.{m.num}", md, read_grid(rom, md)))
+    assert layout_table(rom, sources) is not None
+    late = retiled_tiles(rom, profile, maps, sources)
+    assert late["0.46"][(36, 6)] == "var" and (3, 1) in late["15.13"]
