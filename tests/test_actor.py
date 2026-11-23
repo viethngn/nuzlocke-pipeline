@@ -461,17 +461,23 @@ def test_evolution_cancel_holds_b_through_the_scene_until_it_stops():
     """Live (task 24 check 6): B taps before the sprite cycle did not stop it; the game stops an evolution only while
     B is held during the cycle. B is held in steps, read between, and released once "stopped evolving" shows."""
     n = win_nodes("evo")
-    n["evo"] = {"cb2": "evo", "vartext": "What?\nHOTWINGS is evolving!", "auto": (60, "cycle")}
-    n["cycle"] = {"cb2": "evo", "vartext": "What?\nHOTWINGS is evolving!", "on": {"B": "evo_x"}}
+    # the intro outlasts the old three taps (~160 frames); B counts only once the sprite cycle runs, and only held
+    n["evo"] = {"cb2": "evo", "vartext": "What?\nHOTWINGS is evolving!", "auto": (200, "cycle")}
+    n["cycle"] = {"cb2": "evo", "vartext": "What?\nHOTWINGS is evolving!",
+                  "on": {"B": lambda f: "evo_x" if f.holds[-1][3] == 0 and f.holds[-2][1:] == ("B", 30, 0) else None},
+                  "auto": (1000, "evo2")}
+    n["evo2"] = {"cb2": "evo", "vartext": "Congratulations! Your HOTWINGS\nevolved into Sp256!", "on": {"A": "fade"}}
     n["evo_x"] = {"cb2": "evo", "vartext": "Huh? HOTWINGS\nstopped evolving!", "on": {"A": "fade"}}
     n["fade"], n["over"] = FADE, OVER
     f, a = mk(n)
     assert a.battle_turn({"move": 0})["reason"] == "evolution"
-    before = len(f.presses)
+    before = len(f.holds)
     r = a.battle_turn({"evolution": "cancel"})
-    assert r["status"] == "done", r
-    keys = [k for _, k in f.presses[before:]]
-    assert keys[-1] == "A" and set(keys[:-1]) == {"B"} and len(keys) >= 3      # held across the intro into the cycle
+    assert r["status"] == "done" and "evo_x" in f.visited and "evo2" not in f.visited, r
+    held = f.holds[before:]
+    assert held[-1][1] == "A" and [h[1] for h in held[:-1]] == ["B"] * (len(held) - 1)
+    assert all(h[2:] == (30, 0) for h in held[:-1])          # B held for the step, never let go between steps
+    assert sum(h[2] for h in held[:-1]) >= 200                # down from the intro into the cycle
     assert r["evolution"] == {"asked": "cancel", "evolved": False, "species": None}
     ev = [e for e in r["new_events"] if e["type"] == "evolution"]
     assert ev[0]["decision"] == "cancel" and ev[0]["evolved"] is False
