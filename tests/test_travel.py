@@ -881,3 +881,11 @@ def test_a_prompt_door_front_the_live_grid_walls_off_is_not_walked_to():
     r = sim.travel_to([8, 1, 5, 5])
     assert (r["status"], r["reason"]) == ("failed", "no_door_front") and sim.walks == [] and sim.interacts == []
     assert "live grid" in r["hint"]
+
+
+def test_a_leg_stopped_by_a_next_map_trainer_carries_the_arrival_and_resumes_with_fight_trainers():
+    sim = Sim()
+    sim.on_walk = lambda sim, x, y: {"status": "interrupted", "reason": "trainer_ahead", "steps": 2, "hint": "x",
+                                     "arrival": {"map": "0.1", "at": [1, 1]}}
+    r = sim.travel_to([0, 1])
+    assert r["arrival"] == {"map": "0.1", "at": [1, 1]} and "fight_trainers=True" in r["resume"]

@@ -300,3 +300,106 @@ def test_trainer_ahead_shows_its_held_items_and_bag():
     assert seen["items"] == ["Hyper Potion"]
     assert seen["team"] == ["Vigoroth Lv23 @ Sitrus Berry", "Geodude Lv21"]
     assert "Hiker Ed (Vigoroth Lv23 @ Sitrus Berry, Geodude Lv21)" in r["hint"]
+
+
+# -- arrivals: the next map's trainers (Task 21, items 238-240)
+from pipeline.world import behaviors as B  # noqa: E402
+from pipeline.world.mapdata import Connection, Warp  # noqa: E402
+
+
+def next_map(t):
+    """Map 1.5: its warp 0 lands on (4, 4); trainer template `t`."""
+    dst = make_world(warps=[Warp(4, 4, 0, 0, 0, 0)])
+    dst.map.objects = [t]
+    return dst
+
+
+def warp_setup(t, flags=b"", rom=None):
+    sim = Sim(make_world(warps=[Warp(2, 0, 0, 0, 1, 5)]))
+    sim.s.flags = flags
+    ex = make(sim)
+    ex.rom = rom
+    ex._map_world = lambda key: {"1.5": next_map(t)}[key]
+
+    def hook(sim, key):
+        sim.step(key)
+        if (sim.s.x, sim.s.y) == (2, 0):
+            sim.s.map_group, sim.s.map_num, sim.s.x, sim.s.y = 1, 5, 4, 4
+        return True
+    sim.hook = hook
+    return sim, ex
+
+
+def test_a_warp_onto_a_tile_a_next_map_trainer_sees_stops_before_the_warp_press():
+    sim, ex = warp_setup(trainer(4, 1))
+    r = ex.walk_to(2, 0)
+    assert (r["status"], r["reason"]) == ("interrupted", "trainer_ahead")
+    assert sim.presses == ["Right"] and (sim.s.map_num, sim.s.x) == (0, 1)
+    assert r["arrival"] == {"map": "1.5", "at": [4, 4]}
+    assert r["trainers"]["on_path"][0]["at"] == [4, 1] and r["trainers"]["on_path"][0]["map"] == "1.5"
+    assert "next map 1.5" in r["hint"] and "at or next to the arrival tile (4, 4)" in r["hint"]
+    assert "fight_trainers=True" in r["hint"] and "beaten unknown" in r["hint"]
+
+
+def test_fight_trainers_takes_the_warp_into_a_watched_arrival():
+    sim, ex = warp_setup(trainer(4, 1))
+    r = ex.walk_to(2, 0, fight_trainers=True)
+    assert r["status"] == "done" and (sim.s.map_num, sim.s.x, sim.s.y) == (5, 4, 4)
+
+
+def test_a_trainer_that_sees_only_a_tile_next_to_the_arrival_stops_the_walk():
+    sim, ex = warp_setup(trainer(5, 1))         # sees (5, 2)..(5, 4): (5, 4) is next to the arrival (4, 4)
+    assert ex.walk_to(2, 0)["reason"] == "trainer_ahead" and sim.presses == ["Right"]
+
+
+def test_a_next_map_trainer_who_sees_neither_the_arrival_nor_its_ring_lets_the_warp_go():
+    sim, ex = warp_setup(trainer(7, 1))
+    assert ex.walk_to(2, 0)["status"] == "done" and sim.s.map_num == 5
+
+
+def test_a_beaten_next_map_trainer_lets_the_warp_go():
+    flags = bytearray(400)
+    n = TRAINER_FLAGS_START + 318
+    flags[n // 8] |= 1 << (n % 8)
+    sim, ex = warp_setup(trainer(4, 1), flags=bytes(flags), rom=ROM)
+    assert ex.walk_to(2, 0)["status"] == "done" and sim.s.map_num == 5
+
+
+def test_a_step_off_the_map_edge_into_a_seen_tile_stops_with_nothing_pressed():
+    world = make_world()
+    world.map.connections, world.connection_sides = [Connection("south", 0, 1, 5)], {"south"}
+    sim = Sim(world, pos=(3, H - 1), facing="down")
+    ex = make(sim)
+    dst = make_world()
+    dst.map.objects = [trainer(3, 3, movement=LOOK_AROUND)]       # sees (3, 0)..(3, 2): the arrival is (3, 0)
+    ex._map_world = lambda key: {"1.5": dst}[key]
+    r = ex.step("down")
+    assert (r["reason"], sim.presses) == ("trainer_ahead", [])
+    assert r["arrival"] == {"map": "1.5", "at": [3, 0]} and r["trainers"]["on_path"][0]["at"] == [3, 3]
+    r = ex.walk_to(3, H)                          # walk_to's goal past the edge: the same check
+    assert (r["reason"], sim.presses) == ("trainer_ahead", [])
+
+
+def test_a_hole_with_no_warp_event_is_walked_onto_only_as_the_goal():
+    cells = {(x, 1): (1, 0) for x in range(W)}
+    sim = Sim(make_world(behaviours={(2, 0): B.MB_CRACKED_FLOOR_HOLE}, cells=cells), walls=set(cells))
+    ex = make(sim)
+    r = ex.walk_to(4, 0)
+    assert (r["reason"], sim.presses) == ("warp_ahead", ["Right"]) and "hole" in r["hint"]
+    assert ex.step("right", 2)["reason"] == "warp_ahead" and sim.presses == ["Right"]
+    assert ex.walk_to(2, 0)["status"] == "done" and (sim.s.x, sim.s.y) == (2, 0)
+
+
+def test_a_dialogue_stop_after_a_warp_says_the_map_changed():
+    sim = Sim(make_world(warps=[Warp(2, 0, 0, 0, 1, 5)]))
+
+    def hook(sim, key):
+        sim.step(key)
+        if (sim.s.x, sim.s.y) == (2, 0):
+            sim.s.map_group, sim.s.map_num, sim.s.x, sim.s.y = 1, 5, 4, 4
+            sim.s.mode, sim.s.text = "dialogue", "Hey!"
+        return True
+    sim.hook = hook
+    r = make(sim).walk_to(2, 0)
+    assert r["reason"] == "dialogue" and "the map changed to 1.5; the walk stopped at (4, 4)" in r["hint"]
+    assert "on its way to" not in r["hint"]
