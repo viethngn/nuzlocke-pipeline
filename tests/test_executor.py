@@ -1493,3 +1493,22 @@ def test_a_step_onto_a_switch_trigger_re_reads_the_room_before_the_next_press():
     ex.world_cache = Cache()
     r = ex.walk_to(4, 0)
     assert r["status"] == "done" and sim.presses[:3] == ["Right", "Right", "Down"]      # no press into the barrier
+
+
+def test_a_dialogue_stop_on_an_elevation_0_trigger_tile_names_the_trigger_and_its_item():
+    """Live fault (Route 111 (13,63), a 0-elevation tile): the sandstorm's stop had no `trigger`; the reader's elevation
+    there is 0, while the trigger compares the player's previous elevation (3)."""
+    cells = {(3, y): (1, 0) for y in range(1, H)}
+    sim = Sim(make_world(cells=cells), facing="right", walls=set(cells))
+
+    def hook(sim, key):
+        sim.step(key)
+        if (sim.s.x, sim.s.y) == (3, 0):
+            sim.s.mode, sim.s.text = "dialogue", "The sandstorm is vicious."
+            sim.s.elevation, sim.s.last_elevation = 0, 3
+        return True
+    sim.hook = hook
+    sim.s.elevation = 3
+    r = _with_triggers(sim, _trig((3, 0), item=GOGGLES, elevation=3), keys=set()).walk_to(6, 0, detour_limit=None)
+    assert (r["status"], r["reason"]) == ("interrupted", "dialogue")
+    assert r["trigger"]["at"] == [3, 0] and r["trigger"]["item"] == "Go-Goggles" and "Go-Goggles" in r["hint"]

@@ -60,6 +60,15 @@ def decode_objects(raw: bytes) -> tuple[list[Obj], int, str | None]:
     return objs, elevation, facing
 
 
+def player_last_elevation(raw: bytes) -> int | None:
+    """The player object's previousElevation (the high nibble beside currentElevation), None without a player object."""
+    for i in range(min(OBJ_COUNT, len(raw) // OBJ_SIZE)):
+        o = raw[i * OBJ_SIZE : (i + 1) * OBJ_SIZE]
+        if struct.unpack_from("<I", o, 0)[0] & (1 | 1 << 16) == (1 | 1 << 16):
+            return o[0x0B] >> 4
+    return None
+
+
 @dataclass
 class GameState:
     frame: int
@@ -72,6 +81,9 @@ class GameState:
     enemy_party: list | None = None
     player_name: str = ""
     elevation: int = 0
+    # PlayerGetElevation (the player object's previousElevation, the last other than 0 and 15): what a step trigger
+    # compares; None when not read
+    last_elevation: int | None = None
     facing: str | None = None      # None when not read: a caller turns first rather than trust it
     objects: list = field(default_factory=list)
     text: str = ""
@@ -293,7 +305,8 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     objects, elevation, facing = decode_objects(obj_raw) if obj_raw else ([], 0, None)
 
     return GameState(
-        elevation=elevation, facing=facing, objects=objects,
+        elevation=elevation, last_elevation=player_last_elevation(obj_raw) if obj_raw else None, facing=facing,
+        objects=objects,
         frame=frame, mode=mode, map_group=map_group, map_num=map_num, x=x, y=y,
         party=mons, enemy_party=enemy_mons, player_name=player,
         text=text, prompt_open=prompt_open, cursor=cursor,

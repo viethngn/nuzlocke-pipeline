@@ -303,3 +303,9 @@ def test_player_gender_from_the_profile_symbol_only():
         assert st.player_gender == want and st.summary()["player_gender"] == want   # null says it is unread
         assert f.trips <= 2
     assert read_state(Fake(), make_profile()).player_gender is None     # no symbol: unknown, never guessed
+
+
+def test_the_player_objects_previous_elevation_is_the_one_a_step_trigger_compares():
+    from pipeline.state.reader import player_last_elevation
+    raw = _objs(_obj(local=2), _obj(flags=1 | 1 << 16, elev=0))           # 0x0B = 0xA0: current 0, previous 10
+    assert player_last_elevation(raw) == 10 and player_last_elevation(_objs(_obj(local=2))) is None
