@@ -561,7 +561,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
 
     def _wild_triggers(self, s: GameState) -> dict:
         """{tile: the stop's text} of this map's step triggers whose script starts a wild battle (a static encounter):
-        stopped before unless confirm=True. Its own variable is not read, so a battle already had still stops."""
+        stopped before unless confirm=True. Its own variable is not read; when the map script that arms it does so only
+        under flag checks (`armed_while`) and they read otherwise, it is spent: no stop."""
         try:
             recs = getattr(self._nav(), "triggers", {}).get(f"{s.map_group}.{s.map_num}", {})
         except Exception:  # noqa: BLE001 - no world data: no triggers known
@@ -569,6 +570,9 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         out = {}
         for tile, rs in recs.items():
             for r in rs:
+                arm = r.get("armed_while") or []
+                if arm and s.flags and not all(s.flag(c["flag"]) == c["set"] for c in arm):
+                    continue        # its map script no longer arms it (the battle's own flag reads spent)
                 if wild := (r.get("battle") or {}).get("wild"):
                     names = " or ".join(str(self._species().get(str(sp), {}).get("name") or f"species {sp}")
                                         if sp is not None else "a Pokémon the script sets elsewhere" for sp in wild)

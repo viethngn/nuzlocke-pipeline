@@ -1544,3 +1544,15 @@ def test_a_battle_trigger_with_no_variable_starts_a_battle():
     rec["var"] = 0
     r = _with_triggers(sim, rec).walk_to(6, 0)
     assert "the step trigger at (3, 0) starts a battle" in r["hint"] and "not read" not in r["hint"]
+
+
+def test_a_wild_battle_trigger_whose_arming_flag_reads_spent_does_not_stop():
+    cells = {(3, y): (1, 0) for y in range(1, H)}
+    sim = Sim(make_world(cells=cells), facing="right", walls=set(cells))
+    rec = _battle_trig((3, 0), trainers=None, wild=[382])
+    rec["armed_while"] = [{"flag": 446, "set": False}]
+    sim.s.flags = _flags(446)                                  # the battle set it: the map script arms it no more
+    assert _with_triggers(sim, rec).walk_to(6, 0)["status"] == "done"
+    sim = Sim(make_world(cells=cells), facing="right", walls=set(cells))
+    sim.s.flags = _flags()
+    assert _with_triggers(sim, rec).walk_to(6, 0)["reason"] == "encounter_at_risk"

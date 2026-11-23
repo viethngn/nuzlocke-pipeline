@@ -3,7 +3,7 @@ import struct
 from collections import Counter
 
 from pipeline.rom.extract.triggers import coord_triggers, step_triggers, trigger_gates
-from tests.test_extract_scan import ROM_FILE, SEAGLASS, B, a, ctx_for, mi, needs_rom
+from tests.test_extract_scan import MS, ROM_FILE, SEAGLASS, B, a, ctx_for, mi, needs_rom
 
 VAR_RESULT = 0x800D
 OWN = 0x4003            # the triggers' own var (fires while it is 0)
@@ -277,3 +277,18 @@ def test_the_survey_cases_on_seaglass():
     assert ("0.26", (17, 37)) not in t and t[("0.26", (17, 38))]["kind"] == "ambient"
     assert Counter(r["kind"] for rs in d.values() for r in rs) == {"ambient": 121, "scene": 118, "unknown_effect": 76,
                                                       "push_back": 34, "map_change": 24}
+
+
+def test_a_battle_trigger_records_the_flag_its_map_script_arms_it_under():
+    """Review finding 8: Marine Cave's map script sets the Kyogre trigger's var only while a flag is clear, and the
+    battle sets that flag: the record keeps the check, so the stop can end once the flag reads set."""
+    b = B()
+    b.put(0x4A00, b"\xb6" + struct.pack("<HBHHBH", 382, 70, 0, 0, 0, 0) + special(0x123) + END)
+    b.put(0x4C00, checkflag(446) + goto_if(1, 0x4C40) + setvar(OWN, 1) + END)
+    b.put(0x4C40, END)
+    b.put(MS, b"\x03" + struct.pack("<I", a(0x4C00)) + b"\x00")
+    b.events(coords=[coord(9, 26, 0x4A00, value=1), coord(9, 27, 0x4A00, value=2)])
+    ctx = ctx_for(b, [mi(group=0, num=1, events=0x1000, scripts=MS)])
+    t = {tuple(r["at"]): r for r in coord_triggers(ctx.rom, ctx.profile, ctx.data["maps"])[0]["0.1"]}
+    assert t[(9, 26)]["armed_while"] == [{"flag": 446, "set": False}]
+    assert "armed_while" not in t[(9, 27)]            # nothing arms value 2
