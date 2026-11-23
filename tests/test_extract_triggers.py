@@ -3,7 +3,7 @@ import struct
 from collections import Counter
 
 from pipeline.rom.extract.triggers import coord_triggers, step_triggers, trigger_gates
-from tests.test_extract_scan import MS, ROM_FILE, SEAGLASS, B, a, ctx_for, mi, needs_rom
+from tests.test_extract_scan import MS, ROM_FILE, SEAGLASS, B, a, ctx_for, mi, needs_rom, obj
 
 VAR_RESULT = 0x800D
 OWN = 0x4003            # the triggers' own var (fires while it is 0)
@@ -292,3 +292,19 @@ def test_a_battle_trigger_records_the_flag_its_map_script_arms_it_under():
     t = {tuple(r["at"]): r for r in coord_triggers(ctx.rom, ctx.profile, ctx.data["maps"])[0]["0.1"]}
     assert t[(9, 26)]["armed_while"] == [{"flag": 446, "set": False}]
     assert "armed_while" not in t[(9, 27)]            # nothing arms value 2
+
+
+def test_a_saved_variable_another_script_may_set_keeps_the_trigger_unread():
+    """Re-review B2: a saved (not temporary) variable armed by some other script too may be armed while the flag
+    reads spent; the engine clears only TEMP_VARS on map load. Then no armed_while: the stop stays."""
+    saved = 0x4050
+    b = B()
+    b.put(0x4A00, b"\xb6" + struct.pack("<HBHHBH", 382, 70, 0, 0, 0, 0) + special(0x123) + END)
+    b.put(0x4C00, checkflag(446) + goto_if(1, 0x4C40) + setvar(saved, 1) + END)
+    b.put(0x4C40, END)
+    b.put(0x4D00, setvar(saved, 1) + END)                                     # an NPC that arms it too
+    b.put(MS, b"\x03" + struct.pack("<I", a(0x4C00)) + b"\x00")
+    b.events(coords=[coord(9, 26, 0x4A00, var=saved, value=1)], objs=[obj(1, 2, 3, 0x4D00)])
+    ctx = ctx_for(b, [mi(group=0, num=1, events=0x1000, scripts=MS)])
+    (r,) = coord_triggers(ctx.rom, ctx.profile, ctx.data["maps"])[0]["0.1"]
+    assert "armed_while" not in r
