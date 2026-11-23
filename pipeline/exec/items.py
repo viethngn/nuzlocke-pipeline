@@ -701,6 +701,7 @@ class ItemsMixin:
                     break
                 # the stale "Which move should be forgotten?" (e.g. an HM refused) contains "forgot" but must not earn an A
                 if "forgotten" in msg or not any(w in msg for w in LEARN_TEXTS):
+                    self._tm_pending = None     # the menus are left as they are: the TM's learn is over
                     return res("interrupted", "unexpected_text", f"after the forget press the screen shows {msg!r}, not the learn texts; nothing more pressed",
                                **learned())
                 d.tap("A", 60)
