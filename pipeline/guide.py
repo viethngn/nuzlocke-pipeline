@@ -802,7 +802,7 @@ TOPICS: dict[str, dict] = {
                           "interrupted/unexpected_text, nothing more pressed). Outside a battle (TM, Rare Candy): "
                           "done/replaced or done/skipped (a `move_skipped` event {move, slot, personality, item when a TM} in "
                           "`new_events`, logged only after the game's \"did not learn\" page, else failed/not_verified; "
-                          "its `slot` is the party slot counted from 1, a field it could not read is null and named in "
+                          "its `slot` is the party slot counted from 0, a field it could not read is null and named in "
                           "`unknown`); when a Rare Candy's learn goes on, interrupted/learn_move "
                           "(another level-up move), interrupted/evolution_learn_move (with `packet` and `move`: call "
                           "learn_move again) or interrupted/evolution_learn_refused (call ask_user); its result "
