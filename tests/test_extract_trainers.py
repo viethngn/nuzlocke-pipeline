@@ -149,7 +149,8 @@ RULE = {"trainer_ability": {"kind": "crc32_slot"}}
 
 def test_ability_rule_crc32_slot():
     """With the profile's rule, a 0 ability field takes the species' slot CRC32(the 32 bytes) % 3; the expected
-    slots were computed outside the code (zlib.crc32: Charmander Lv11 -> 1, Pikachu Lv12 -> 2, Lv10 -> 1)."""
+    slots were computed outside the code (zlib.crc32: Charmander Lv11 -> 1, Lv13 -> 2, Pikachu Lv12 -> 2, Lv10 -> 1).
+    An empty slot steps down one slot at a time (expansion 1.9.3 battle_main.c, CreateNPCTrainerPartyFromTrainer)."""
     t = T.decode_trainers(ctx_for(build_bytes(), RULE))
     rox, charm = t[1]["party"]
     assert (rox["ability"], "ability_basis" in rox) == (9, False)         # a set ability field stays as it is
@@ -159,6 +160,8 @@ def test_ability_rule_crc32_slot():
     buf = build_bytes()
     buf[0x2100 + 26] = 10                                                  # slot 1, empty for Pikachu: slot 0
     assert T.decode_trainers(ctx_for(buf, RULE))[2]["party"][0]["ability"] == 9
+    buf[0x2020 + 26] = 13                       # Charmander Lv13 hashes to slot 2, empty: one step down is slot 1
+    assert T.decode_trainers(ctx_for(buf, RULE))[1]["party"][1]["ability"] == 94
 
 
 def test_ability_without_rule_stays_unknown():
