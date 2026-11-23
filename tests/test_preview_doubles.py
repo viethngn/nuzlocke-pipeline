@@ -519,3 +519,38 @@ def test_our_hit_on_our_ally_drops_the_rolls_once_its_numbers_are_raised():
     ally.volatile = {"semi_invulnerable": "underground"}
     hidden = _ally_row(mon("Gale", (QUAKELET,)), ally)
     assert "hidden_x2" in hidden and "kills_on_rolls" not in hidden
+
+
+def test_a_doubles_turn_result_is_compact_and_keeps_every_danger():
+    # live (Route 118 double): the turn result was 84-93% of the preview; singles 73-80%
+    import copy
+    import json
+    from pipeline.battle.preview import compact_turn
+    fs = field_state(left=mon("Gale", (1, 2, 3, 4)), foe_left=mon("FoeA", (1, 2, 3, 5)),
+                     right=mon("Knot", (1, 3, 5, 6)), foe_right=mon("FoeB", (1, 2, 3, 6)))
+    full = preview(fs, bench=[(i, _party(i, f"B{i}")) for i in range(2, 6)])
+    whole = copy.deepcopy(full)
+    summary = compact_turn(copy.deepcopy(full))
+    size, small = len(json.dumps(full)), len(json.dumps(summary))
+    print("doubles preview full/turn summary:", size, small)
+    assert small <= 0.75 * size            # measured 72.6% (83.7% before), asserted rounded up
+    assert full == whole                   # the preview itself is untouched
+    for key in ("mine", "theirs"):
+        for pos, rows in full[key].items():
+            for fr, cr in zip(rows, summary[key][pos]):
+                assert {k: v for k, v in fr.items() if k != "vs"} == {k: v for k, v in cr.items() if k != "vs"}
+                for t, x in fr["vs"].items():
+                    gone = set(x) - set(summary[key][pos][rows.index(fr)]["vs"][t])
+                    # only keys that refine a number; ours keep minPct, hit and expected_pct (the log's options)
+                    assert gone <= ({"pp", "crit_chance", "minPct", "hit", "expected_pct"} if key == "theirs"
+                                    else {"pp", "crit_chance"}), gone
+                    assert "crit_chance" not in gone or x["crit_chance"] < 0.5
+                    assert x.get("fallback") == cr["vs"][t].get("fallback") and x.get("maxPct") == cr["vs"][t].get("maxPct")
+
+
+def test_a_high_crit_chance_and_effects_stay_in_a_doubles_turn_result():
+    from pipeline.battle.preview import compact_turn
+    row = {"move": "Slash", "pp": 5, "vs": {"left": {"move": "Slash", "pp": 5, "maxPct": 30, "minPct": 20, "hit": 1.0,
+                                                    "crit_chance": 0.5, "effects": ["10% flinch"], "if_used": {"x": 1}}}}
+    out = compact_turn({"theirs": {"foe_left": [row]}})["theirs"]["foe_left"][0]["vs"]["left"]
+    assert out == {"move": "Slash", "maxPct": 30, "crit_chance": 0.5, "effects": ["10% flinch"], "if_used": {"x": 1}}

@@ -1331,11 +1331,35 @@ def compact_switch_ins(rows: list[dict]) -> list[dict]:
     return out
 
 
+# keys of a doubles per-target row that only refine a number: dropped from a turn result (pp is on the move's row)
+_REFINES = ("minPct", "hit", "expected_pct")
+
+
+def _cut_vs(rows, drop: tuple) -> object:
+    """A doubles `mine` / `theirs` position's rows with each per-target `vs` row cut: no repeated `pp`, none of
+    `drop`, `crit_chance` only when 0.5 or more. Every other key (a danger, an unknown, a bound) stays."""
+    if not isinstance(rows, list):
+        return rows
+    out = []
+    for r in rows:
+        if isinstance(r, dict) and isinstance(r.get("vs"), dict):
+            r = {**r, "vs": {t: {k: v for k, v in x.items() if k not in ("pp", *drop)
+                                 and not (k == "crit_chance" and (v or 0) < 0.5)} if isinstance(x, dict) else x
+                             for t, x in r["vs"].items()}}
+        out.append(r)
+    return out
+
+
 def compact_turn(summary: dict) -> dict:
-    """A turn result's summary: switch_ins compacted, with a pointer to battle_preview for the full rows."""
+    """A turn result's summary: switch_ins compacted, with a pointer to battle_preview for the full rows. A double
+    battle's per-target rows are cut too: the foes' rows against us by _REFINES, ours keep minPct, hit and
+    expected_pct (the log's decision options read them)."""
     if isinstance(summary.get("switch_ins"), list):
         summary["switch_ins"] = compact_switch_ins(summary["switch_ins"])
         summary["switch_ins_full"] = "battle_preview"
+    for key, drop in (("mine", ()), ("theirs", _REFINES)):
+        if isinstance(summary.get(key), dict):      # doubles: {position: rows}
+            summary[key] = {p: _cut_vs(rs, drop) for p, rs in summary[key].items()}
     return summary
 
 
@@ -1402,7 +1426,7 @@ def _view(mon, tables):
 def _sec_text(sec: list) -> list[str]:
     out = []
     for s in sec:
-        name = MOVE_EFFECT_NAMES.get(s["effect"], f"effect {s['effect']}")
+        name = MOVE_EFFECT_NAMES.get(s["effect"], f"unknown effect {s['effect']}")
         who = "self " if s.get("self") else ""
         out.append(f"{s.get('chance') or 100}% {who}{name}")
     return out
