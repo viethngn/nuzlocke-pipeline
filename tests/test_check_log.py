@@ -348,3 +348,10 @@ def test_an_encounter_judged_from_an_unconfirmed_surf_bit_is_flagged(tmp_path):
     log.insert(4, ev(21, "encounter", enc))
     g = run(tmp_path, log)
     assert kinds(g) == ["surf_bit_unconfirmed"] and g[0]["event"] == "e000020"
+
+
+def test_a_call_the_server_died_inside_is_a_gap_and_a_running_one_is_not(tmp_path):    # task 30 fault 2
+    g = [ev(1, "goal_start", {"tool": "grind"}), *good()[2:5], ev(9, "goal_start", {"tool": "battle_turn"}),
+         ev(10, "goal_end", {"tool": "battle_turn"}), ev(11, "goal_start", {"tool": "walk_to"})]
+    gaps = [x for x in run(tmp_path, g, state=None) if x["kind"] == "call_without_end"]
+    assert [x["event"] for x in gaps] == ["e000001"] and "grind" in gaps[0]["detail"]

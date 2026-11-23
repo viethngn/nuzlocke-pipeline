@@ -211,6 +211,15 @@ class GrindMixin(StatusMixin):
         hits = [i for i, mid in enumerate(getattr(lead, "moves", None) or []) if mid and (self._move_name(mid) or "").casefold() == name.casefold()]
         return hits[0] if len(hits) == 1 else None
 
+    @staticmethod
+    def _part(tool, args, r, preview=None) -> None:
+        """Hand one inner call to the run's recorder now, logged as that tool's own call would be (``preview``: the one
+        the move was chosen on): each battle is in the log when it ends, never only when grind returns."""
+        from pipeline.run.recorder import PART
+
+        if (part := PART.get()) is not None:
+            part(tool, args, r, preview)
+
     def _is_trainer(self) -> bool:
         try:
             from pipeline.battle.screen import read_screen
@@ -340,15 +349,17 @@ class GrindMixin(StatusMixin):
             r = self.find_encounter("land", purpose="grind")
             n["steps"] += r.get("steps", 0)
             n["events"] += r.get("new_events") or []
+            began = (r["status"] == "done" and r["reason"] == "battle") or (   # the battle intro locked the screen mid-walk
+                r["reason"] in ("not_in_overworld", "script_lock") and hasattr(self, "_await_battle")
+                and self._await_battle(self._state()).mode == "battle")
+            self._part("find_encounter", {"method": "land", "purpose": "grind"}, r)
             if r["reason"] == "step_budget":     # grass but no land table never finds a battle: not forever
                 budget += 1
                 if budget < 3:
                     continue
                 return finish("interrupted", "step_budget", f"{budget} searches in a row found no battle here: grind elsewhere")
             budget = 0
-            if not (r["status"] == "done" and r["reason"] == "battle") and not (   # the battle intro locked the screen mid-walk
-                    r["reason"] in ("not_in_overworld", "script_lock") and hasattr(self, "_await_battle")
-                    and self._await_battle(self._state()).mode == "battle"):
+            if not began:
                 hint = r.get("hint")
                 if r["reason"] == "no_encounter_tiles":    # find_encounter's hint may name an unused area: grind never battles there
                     hint = ("no land encounter tiles on this map: grind stays on this map and battles only on a "
@@ -361,10 +372,12 @@ class GrindMixin(StatusMixin):
     def _grind_battle(self, k, slot: int, name, cap, share_off: bool, n: dict):
         """One wild battle with the lead (mon key ``k``) and move ``slot``: None when it ended (counted in n["battles"]), else
         (status, reason, hint, extra), the battle left as it is. ``share_off``: only the lead is in the cap projection."""
-        r = self.battle_turn({"advance": True})
+        act, seen = {"advance": True}, None
+        r = self.battle_turn(act)
         for turn in range(MAX_TURNS + 1):
             n["steps"] += r.get("steps", 0)
             n["events"] += r.get("new_events") or []
+            self._part("battle_turn", {"action": act}, r, seen)
             if r["status"] == "done" and r["reason"] in BATTLE_END:
                 n["battles"] += 1
                 return None
@@ -412,4 +425,5 @@ class GrindMixin(StatusMixin):
                 return ("interrupted", "no_effect", f"{name} has no effect on this foe ({row['no_effect']})" + YOURS, back)
             if "blocked" in row or "fails" in row:
                 return ("interrupted", "move_blocked", f"{lead.nickname}'s {name} cannot be used now ({row.get('blocked') or row.get('fails')})" + YOURS, back)
-            r = self.battle_turn({"move": slot})
+            act, seen = {"move": slot}, pv
+            r = self.battle_turn(act)

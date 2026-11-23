@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+from contextvars import ContextVar
 
 from pipeline.nuzlocke.engine import BATTLE_TOOLS, PC_TOOLS, _mons, party_whole
 from pipeline.nuzlocke.ledger import mon_key
@@ -40,6 +41,8 @@ PROGRESS_TYPES = ("badge", "catch", "gift", "flag_set", *MOVE_EVENTS, "grind_ses
 WATCHDOG_DEFAULT = 25
 WATCHDOG_RECENT = 5   # goals the watchdog block names back to the player
 TEMP_FLAGS = 0x20  # flags below this are temporary (cleared on map change)
+# set while a play tool runs: part(tool, args, result, preview) logs one inner call of it now (grind's battles)
+PART: ContextVar = ContextVar("recorder_part", default=None)
 
 
 def load_extracted(rom_id: str) -> dict:
@@ -73,8 +76,15 @@ def open_battle_log(events) -> dict | None:
     highest one seen is a floor (a floor above the count means a turn went unlogged)."""
     turn, committed, steps, complete, prev = None, False, [], True, None
     pending, logged = None, False          # a battle call's goal_start not closed yet; it wrote its turn event
+    grind = False                          # a grind's goal_start not closed yet (it opens before its battles)
     for e in events:
         t, d = e.get("type"), e.get("data") or {}
+        if t == "goal_start":
+            if grind and turn is not None:
+                complete = False           # the server died inside the grind playing this battle
+            grind = d.get("tool") == "grind"
+        elif t == "goal_end" and d.get("tool") == "grind":
+            grind = False
         if t == "battle_start":
             turn, committed, steps, complete, prev = 1, False, [], True, None
             pending = None
@@ -596,6 +606,16 @@ class Recorder:
                 refusal = f"rule_check_failed: the rules could not be checked ({err}); nothing was pressed"
         if refusal:
             return self._refuse(tool, logged, refusal, before, gid, ids, err)
+        seg = {"before": before, "n": 0, "errs": []}     # the inner calls already logged (grind's), and where they ended
+
+        def part(t, a, o, preview=None):
+            if preview is not None:
+                self.saw_preview(preview)
+            now = self._read() or seg["before"]
+            _, e, _ = self._record(t, a, o, seg["before"], now, ids)
+            seg["before"], seg["n"] = now, seg["n"] + len(o.get("new_events") or [])
+            seg["errs"].append(e)
+        token = PART.set(part)
         try:
             out = call()
         except BaseException as e:
@@ -605,33 +625,16 @@ class Recorder:
             except Exception:  # noqa: BLE001
                 pass
             raise
+        finally:
+            PART.reset(token)
         after = self._read() or before
         rules_block = watchdog = None
         try:
-            self._collect = []
-            try:
-                self._derive(tool, args, out, before, after, ids)
-            except Exception as e:  # noqa: BLE001 - the rules still judge the events already written (a logged loss)
-                err = f"{type(e).__name__}: {e}"
-            finally:
-                derived, self._collect = self._collect, None
-            if self.engine is not None and isinstance(out, dict):
-                try:
-                    # a battle that began mid-call may have been read before the enemy party was loaded;
-                    # _ensure_battle re-read the settled state, so hand the engine that one
-                    ls = self.last_state
-                    if (ls is not None and getattr(ls, "mode", None) == "battle" and getattr(ls, "enemy_party", None)
-                            and not (after is not None and getattr(after, "enemy_party", None))):
-                        after = ls
-                    rules_block = self.engine.after(
-                        tool, args, out, before, after, derived,
-                        lambda t, d, **k: self.emit(t, d, source="rules", ids=ids, **k))
-                    self._over_cap = list((rules_block or {}).get("over_cap") or [])
-                    if tool == "nickname" or tool in PC_TOOLS:
-                        self._repair_names(after, ids)
-                except Exception as e:  # noqa: BLE001
-                    err = "; ".join(filter(None, (err, f"{type(e).__name__}: {e}")))
-                    self._stale = True  # the ledger may hold part of this call: re-fold it from the log next call
+            rest = out
+            if seg["n"] and isinstance(out, dict) and isinstance(out.get("new_events"), list):
+                rest = {**out, "new_events": out["new_events"][seg["n"]:]}
+            rules_block, e, after = self._record(tool, args, rest, seg["before"], after, ids)
+            err = "; ".join(filter(None, (err, *seg["errs"], e))) or None
             status = out.get("status") if isinstance(out, dict) else None
             if isinstance(out, dict) and "error" in out and status is None:
                 status = "error"
@@ -665,6 +668,36 @@ class Recorder:
             if err:
                 out["record_error"] = err
         return out
+
+    def _record(self, tool, args, out, before, after, ids) -> tuple:
+        """The events of one call (or one inner call of grind) and the rules' judgement of them: (rules block, error,
+        the state after as the rules took it)."""
+        err = rules_block = None
+        self._collect = []
+        try:
+            self._derive(tool, args, out, before, after, ids)
+        except Exception as e:  # noqa: BLE001 - the rules still judge the events already written (a logged loss)
+            err = f"{type(e).__name__}: {e}"
+        finally:
+            derived, self._collect = self._collect, None
+        if self.engine is not None and isinstance(out, dict):
+            try:
+                # a battle that began mid-call may have been read before the enemy party was loaded;
+                # _ensure_battle re-read the settled state, so hand the engine that one
+                ls = self.last_state
+                if (ls is not None and getattr(ls, "mode", None) == "battle" and getattr(ls, "enemy_party", None)
+                        and not (after is not None and getattr(after, "enemy_party", None))):
+                    after = ls
+                rules_block = self.engine.after(
+                    tool, args, out, before, after, derived,
+                    lambda t, d, **k: self.emit(t, d, source="rules", ids=ids, **k))
+                self._over_cap = list((rules_block or {}).get("over_cap") or [])
+                if tool == "nickname" or tool in PC_TOOLS:
+                    self._repair_names(after, ids)
+            except Exception as e:  # noqa: BLE001
+                err = "; ".join(filter(None, (err, f"{type(e).__name__}: {e}")))
+                self._stale = True  # the ledger may hold part of this call: re-fold it from the log next call
+        return rules_block, err, after
 
     def _refuse(self, tool, args, refusal, before, gid, ids, err) -> dict:
         head, _, rest = refusal.partition(":")
