@@ -48,19 +48,33 @@ def _item_sources(events: list[dict]):
 
 
 def compute_reach(graph, events: list[dict], segments: list[dict], seeds: set[str],
-                  hm_badge: dict[str, int], story: bool = True, script_warps: bool = True) -> Reach:
-    """`story` False = the free pass: `script_warp` ("story") and `flag_clear` edges are closed. `script_warps` False
-    closes only the script warps (ferries, ticket boats: their scripts carry no gate the graph can read)."""
+                  hm_badge: dict[str, int], story: bool = True, script_warps: bool = True,
+                  flag_setters: dict | None = None) -> Reach:
+    """`story` False = the free pass: `script_warp` ("story") and `flag_clear` edges are closed, except a script warp
+    whose `checks` are only flags, each set by a script (`flag_setters`, flag_setters.json) on a map reachable by then:
+    it opens from that segment (need `flag:<n>`). `script_warps` False closes only the script warps (ferries, ticket
+    boats: their scripts carry no gate the graph can read)."""
     last = segments[-1]["index"] if segments else 0
     nodes = {n["id"]: n for n in graph.nodes}
+    setters = (flag_setters or {}).get("setters", {})
+    flag_maps: dict[str, set[str]] = {}         # flag:<n> -> the maps of the scripts that set it
     adj: dict[str, list[tuple[str, frozenset[str]]]] = defaultdict(list)
     for e in graph.edges:
         if e["from"] in nodes and e["to"] in nodes:
-            if not story and (e["gate"] == "story" or str(e["gate"]).startswith("flag_clear")):
+            need = {GATE_MOVE[e["gate"]]} if e["gate"] in GATE_MOVE else set()
+            if not story and e["gate"] == "story":
+                ck = e.get("checks") or {}
+                if ck.get("items") or not ck.get("flags") or not all(setters.get(str(f)) for f in ck["flags"]):
+                    continue
+                # shortcut: a setter counts from its map's segment, its own needs are not read; upgrade if a setter
+                # sits behind its own story check
+                for f in ck["flags"]:
+                    flag_maps[f"flag:{f}"] = {x["map"] for x in setters[str(f)]}
+                    need.add(f"flag:{f}")
+            if not story and str(e["gate"]).startswith("flag_clear"):
                 continue
             if not script_warps and e["gate"] == "story":
                 continue
-            need = {GATE_MOVE[e["gate"]]} if e["gate"] in GATE_MOVE else set()
             if str(e["gate"]).startswith("item:"):
                 need.add(e["gate"])   # a step trigger turns the player back until he carries the item
             if e["kind"] == "gate" and nodes[e["from"]]["kind"] == "land" and nodes[e["to"]]["kind"] == "water":
@@ -84,7 +98,7 @@ def compute_reach(graph, events: list[dict], segments: list[dict], seeds: set[st
 
     r = Reach()
     r.usable_seg = {m: None for m in gated}
-    r.moves_without_item = sorted(m for m in gated if not hm_items.get(m))
+    r.moves_without_item = sorted(m for m in gated if not hm_items.get(m) and m not in flag_maps)
     reached: set[str] = set()
 
     def expand(s: int, open_moves: set[str]) -> bool:
@@ -99,12 +113,17 @@ def compute_reach(graph, events: list[dict], segments: list[dict], seeds: set[st
         while q:
             a = q.popleft()
             for b, need in adj.get(a, ()):
-                if b in reached or not need <= open_moves:
+                if not need <= open_moves:
                     continue
-                reached.add(b)
-                r.node_seg[b] = s
-                r.node_need[b] = r.node_need.get(a, frozenset()) | need
-                grew = True
+                nb = r.node_need.get(a, frozenset()) | need
+                if b in reached:        # reached this segment by a path that needs more: keep the cheaper one
+                    if r.node_seg[b] != s or not nb < r.node_need[b]:
+                        continue
+                else:
+                    reached.add(b)
+                    r.node_seg[b] = s
+                    grew = True
+                r.node_need[b] = nb
                 q.append(b)
         return grew
 
@@ -119,7 +138,8 @@ def compute_reach(graph, events: list[dict], segments: list[dict], seeds: set[st
                     r.item_seg[iid] = r.map_seg[mk]
             now = {m for m in gated
                    if m not in open_moves and hm_badge.get(m, 0) <= s
-                   and any(r.item_seg.get(i, 99) <= s for i in hm_items.get(m, ()))}
+                   and (any(r.item_seg.get(i, 99) <= s for i in hm_items.get(m, ()))
+                        or any(k in r.map_seg for k in flag_maps.get(m, ())))}
             if not now:
                 break
             for m in now:
@@ -146,13 +166,17 @@ def _method_seg(method: str, maps: list[str], r: Reach, nodes_by_map: dict[str, 
     return first
 
 
-def _gates(method: str, maps: list[str], r: Reach, nodes_by_map: dict[str, list[dict]]) -> list[str]:
-    """The moves on the path to the earliest-reached node `method` uses on `maps` (plus Rock Smash for rocks)."""
+def _gates(method: str, maps: list[str], r: Reach, nodes_by_map: dict[str, list[dict]],
+           level: int | None = None) -> list[str]:
+    """The moves on the cheapest path to the earliest-reached node `method` uses on `maps` (plus Rock Smash for rocks),
+    leaving out those already usable at segment `level` (they do not make the way late)."""
     best = min(((r.node_seg[n["id"]], n["id"]) for k in maps for n in nodes_by_map.get(k, ())
                 if n["id"] in r.node_seg and (method != "water" or n["kind"] == "water")), default=None)
     need = set(r.node_need.get(best[1], ())) if best else set()
     if method == "rock_smash":
         need.add("Rock Smash")
+    if level is not None:
+        need = {m for m in need if r.usable_seg.get(m) is None or r.usable_seg[m] > level}
     return sorted(need)
 
 
@@ -228,11 +252,12 @@ def _ticket_access(maps: list[str], graph, walk: Reach, full: Reach, events: lis
 
 
 def apply_reach(areas: list[dict], graph, events: list[dict], segments: list[dict], seeds: set[str],
-                hm_badge: dict[str, int], rods: dict[str, str] | None = None) -> dict:
+                hm_badge: dict[str, int], rods: dict[str, str] | None = None, flag_setters: dict | None = None) -> dict:
     """Add `first_segment_reach`, `segment_basis`, `order_reach` to every area and
     `opens_segment_reach` / `opens_basis` to every method (merged and per map). `rods`: method -> item name.
 
-    Two passes: `free` (story = script_warp and flag_clear edges closed) and `story` (open). Free pass
+    Two passes: `free` (story = script_warp and flag_clear edges closed, but a script warp that checks only flags whose
+    setters (`flag_setters`) are reachable opens from that segment) and `story` (open). Free pass
     only: that segment, basis "reach". With story edges the candidate is max(story-pass segment, the level
     estimate), basis "reach+levels" (a story edge is a lower bound, the levels say when the story gets
     there); when both exist the earlier wins (a boat shortens a surf-only route, see `_pick`). Neither:
@@ -243,7 +268,7 @@ def apply_reach(areas: list[dict], graph, events: list[dict], segments: list[dic
     `access` {needs, candidates, from} and the later of the port's and the gift's segment. Otherwise it gets
     `event: true`, `first_segment_reach: null`, basis "event": not reachable in normal play as far as the data shows.
     Returns {"reach" (free), "story_reach", "on_levels", "reach_levels", "event_only", "ticket", "rods_unlocated"}."""
-    free = compute_reach(graph, events, segments, seeds, hm_badge, story=False)
+    free = compute_reach(graph, events, segments, seeds, hm_badge, story=False, flag_setters=flag_setters)
     full = compute_reach(graph, events, segments, seeds, hm_badge, story=True)
     walk = compute_reach(graph, events, segments, seeds, hm_badge, story=True, script_warps=False)
     nodes_by_map: dict[str, list[dict]] = defaultdict(list)
@@ -279,7 +304,7 @@ def apply_reach(areas: list[dict], graph, events: list[dict], segments: list[dic
                 event_only.append(a["id"])
         a["first_segment_reach"], a["segment_basis"] = v, basis
         a.pop("segment_conflict", None)
-        c = _conflict(a["first_segment"], v, basis, _gates("land", a["maps"], free, nodes_by_map))
+        c = _conflict(a["first_segment"], v, basis, _gates("land", a["maps"], free, nodes_by_map, a["first_segment"]))
         if c:
             a["segment_conflict"] = c
         if basis == "reach+levels":
@@ -300,7 +325,8 @@ def apply_reach(areas: list[dict], graph, events: list[dict], segments: list[dic
                 info["opens_segment_reach"] = v
                 info["opens_basis"] = basis
                 info.pop("segment_conflict", None)
-                c = _conflict(info.get("available_from_segment"), v, basis, _gates(method, keys, free, nodes_by_map))
+                c = _conflict(info.get("available_from_segment"), v, basis, _gates(method, keys, free, nodes_by_map,
+                                                                                info.get("available_from_segment")))
                 if c:
                     info["segment_conflict"] = c
     eff = lambda a: a["first_segment_reach"] if a["segment_basis"] not in ("levels", "event") else a["first_segment"]

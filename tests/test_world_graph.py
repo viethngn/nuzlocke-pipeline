@@ -353,9 +353,14 @@ def test_event_scripts_keeps_the_script_warps(rom_graph):
     from pipeline.world.graph import event_scripts
 
     rom, profile, maps, g = rom_graph
-    # 175 before prompt doors (176 in the graph extracted before still objects were walls); + the 12 gym doors
-    assert sum(1 for e in g.edges if e["kind"] == "script_warp") == 187
-    assert g.notes["script warp commands found"] == 287
+    # 175 before prompt doors (176 in the graph extracted before still objects were walls); + the 12 gym doors; + the
+    # 4 boat rides (survey Q1: Dewford to Routes 104 and 109, and back from each)
+    assert sum(1 for e in g.edges if e["kind"] == "script_warp") == 191
+    assert g.notes["script warp commands found"] == 291 and g.notes["rides"] == 4
+    nodes = {n["id"]: n["map"] for n in g.nodes}
+    rides = {(nodes[e["from"]], nodes[e["to"]]) for e in g.edges if e["kind"] == "script_warp" and e["gate"] == "story"
+             and {nodes[e["from"]], nodes[e["to"]]} <= {"0.11", "0.19", "0.24"}}
+    assert rides == {("0.11", "0.19"), ("0.11", "0.24"), ("0.19", "0.11"), ("0.24", "0.11")}
     evs = list(event_scripts(rom, profile, maps))
     assert {e["source"] for e in evs} == {"object", "coord", "bg", "map_script"}
     m = next(e for e in evs if e["map"] == "24.0" and e["source"] == "coord" and e["at"] == [14, 18])
@@ -523,3 +528,37 @@ def test_a_cluster_gate_is_carried_only_when_it_cuts_the_way():
                                                                      obj(1, 2, script=0x08444444, flag=20, local_id=2)])
     es = [e for e in build_graph_from_sources([series]).edges if e["kind"] == "gate"]
     assert es and all(e["also"] == ["flag_clear:20"] for e in es)
+
+
+# -- rides: the player hidden on his map and shown on another (a boat, no warp command) ----------------------
+
+def test_a_script_that_hides_the_player_and_shows_him_on_another_map_is_a_ride():
+    """Object 1 hides the player on its own map 0.11 and shows him on 0.19 (a boat over connected water): a script warp
+    entry with no tile to land on, carrying the script's checks. Object 2 shows him elsewhere without hiding him: no ride."""
+    from pipeline.world.graph import script_warps
+    from tests.test_extract_scan import B, ctx_for, mi
+    from tests.test_extract_scan import obj as ev_obj
+
+    b = B()
+    b.put(0x3000, b"\x2b\xbd\x00" + b"\x59\xff\x00\x00\x0b" + b"\x58\xff\x00\x00\x13" + b"\x02")
+    b.put(0x3100, b"\x58\xff\x00\x00\x09" + b"\x02")
+    b.events(objs=[ev_obj(1, 12, 9, 0x3000), ev_obj(2, 3, 3, 0x3100)])
+    ctx = ctx_for(b, [mi(group=0, num=11, events=0x1000)])
+    sw = script_warps(ctx.rom, ctx.profile, ctx.data["maps"])
+    assert sw == [{"map": "0.11", "at": [12, 9], "dest": [0, 19], "warp_id": None, "xy": None, "cmd": "showobjectat",
+                   "script": "0x08003000", "ride": True, "checks": {"items": [], "flags": [0xBD]}}]
+
+
+def test_a_ride_lands_on_the_biggest_land_region_of_its_map_and_keeps_its_checks():
+    """Survey Q1: the boat's map script (no tile) leaves from the map's biggest land region, the dock; it lands on the
+    destination's biggest land region (the ride's last tile is not read)."""
+    route = make_map("0.19", ["...#.", "...#."])                    # the dock 0.19:0 (6 tiles) and a strip of 2
+    town = make_map("0.11", ["~~~", ".#.", "...", "#.#"])
+    ck = {"items": [], "flags": [306, 189]}
+    sw = [{"map": "0.19", "at": None, "dest": [0, 11], "warp_id": None, "xy": None, "cmd": "showobjectat", "ride": True,
+           "checks": ck}]
+    g = build_graph_from_sources([route, town], script_warps=sw)
+    e, = edges_of(g, kind="script_warp")
+    big = max((n for n in g.nodes if n["map"] == "0.11" and n["kind"] == "land"), key=lambda n: n["tiles_count"])
+    assert (e["from"], e["to"], e["gate"], e["checks"]) == ("0.19:0", big["id"], "story", ck)
+    assert g.notes["rides"] == 1 and not g.dropped
