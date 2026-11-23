@@ -57,7 +57,9 @@ def compute_reach(graph, events: list[dict], segments: list[dict], seeds: set[st
     With `flag_setters`, a story edge with `hide_flag` (offered by an object hidden while the flag is set) needs that
     object shown: it opens from the segment a `clearflag` of it with no condition of its own is reachable (need
     `shown:<n>`); with no such clearer the edge is unknown and closed. `unknown_open` True (what the unread might give)
-    opens it from the start when nothing clears the flag or a clearer has a condition of its own (a variable, a check)."""
+    opens it from the start when nothing clears the flag or a clearer has a condition of its own (a variable, a check).
+    A `var_gated` edge (a ride whose script runs only behind a game variable) is unknown the same way: closed, and open
+    only with `unknown_open`."""
     last = segments[-1]["index"] if segments else 0
     nodes = {n["id"]: n for n in graph.nodes}
     setters = (flag_setters or {}).get("setters", {})
@@ -67,6 +69,8 @@ def compute_reach(graph, events: list[dict], segments: list[dict], seeds: set[st
     for e in graph.edges:
         if e["from"] in nodes and e["to"] in nodes:
             need = {GATE_MOVE[e["gate"]]} if e["gate"] in GATE_MOVE else set()
+            if e.get("var_gated") and not unknown_open:
+                continue        # a ride behind a game variable: when it runs is not read, so it opens nothing
             if flag_setters is not None and e["gate"] == "story" and e.get("hide_flag"):
                 # a clearer behind a variable or a check of its own can not be placed: its segment is unknown
                 rows = clearers.get(str(e["hide_flag"]), ())
@@ -208,8 +212,8 @@ def _conflict(level: int | None, reach: int | None, basis: str, gates: list[str]
         whys.append("reached earlier only through a story script (a ride or warp) whose opening segment is not read")
     now = reach if reach is not None else level
     if maybe is not None and (story is None or maybe < story) and (now is None or maybe < now):
-        whys.append(f"a story script offered by a hidden object (who shows it, and when, is not read) may reach it at "
-                    f"segment {maybe}")
+        whys.append(f"a story script offered by a hidden object or run behind a game variable (when it runs is not "
+                    f"read) may reach it at segment {maybe}")
     return {"level": level, "reach": reach, "why": "; ".join(whys)} if whys else None
 
 

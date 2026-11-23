@@ -360,3 +360,16 @@ def test_a_story_path_two_segments_before_the_free_pass_is_a_conflict():
     assert (a["first_segment_reach"], a["segment_basis"]) == (0, "reach+levels")
     assert (a["segment_conflict"]["level"], a["segment_conflict"]["reach"]) == (0, 0)
     assert "only through a story script" in a["segment_conflict"]["why"]
+
+
+
+def test_a_ride_behind_a_game_variable_lowers_no_segment_and_is_named():
+    """A map-script ride that runs only while a variable holds a value: the island keeps its Surf segment (5) and the
+    conflict names the ride."""
+    g, ev, setters = _boat({"items": [], "flags": []})
+    g.edges[-1]["var_gated"] = True
+    g.edges.append(edge("1.2:0", "1.8:0", "gate", None))
+    a = area("isle", ["1.8"], level_seg=0)
+    apply_reach([a], g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5}, flag_setters=setters)
+    assert (a["first_segment_reach"], a["segment_basis"]) == (5, "reach")
+    assert "game variable" in a["segment_conflict"]["why"] and "segment 0" in a["segment_conflict"]["why"]

@@ -20,7 +20,8 @@ source region to the destination warp's region; `checks` {items, flags} = the sc
 A ride (a script that hides the player on its map and shows him on another: a boat over connected water, no warp) is a
 `script_warp` "story" edge too, to the destination map's biggest land region (`script_warps` entries with `ride: True`).
 A ride from an object's script whose template has a hide flag carries `hide_flag`: the way exists only while that
-object is shown (the flag clear).
+object is shown (the flag clear). A ride whose script runs only while a game variable holds a value, or compares one,
+carries `var_gated: true` (its condition is not read).
 A bg event whose script warps after a prompt (a door that asks "go through?") is a `script_warp` with gate "prompt_door"
 from the region beside its tile, `needs` = the checks passed before the prompt (prompt_warps); a template warp on its
 tile is dropped. Field-move gate edges (cut, rock_smash, strength) carry `obstacle` [x, y], the object's own cell, and
@@ -656,6 +657,10 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
             e["hide_flag"] = hide       # offered by an object hidden while this flag is set
         elif not new and not hide:
             e.pop("hide_flag", None)    # a script that is always there reaches the same place
+        if new and sw.get("var_gated"):
+            e["var_gated"] = True       # runs only behind a game variable the story pass can not place
+        elif not new and not sw.get("var_gated"):
+            e.pop("var_gated", None)
         notes["rides" if sw.get("ride") else "script warps"] += 1
 
     g.edges = sorted(edges.seen.values(), key=lambda e: (_mk(e["map"]), e["from"], e["to"], e["kind"],
@@ -672,6 +677,7 @@ def _mk(key: str) -> tuple[int, int]:
 
 WARP_CMDS = {"warp", "warpsilent", "warpdoor", "warpteleport", "warpspinenter", "warpmossdeepgym",
              "warpwhitefade"}         # (map group, map num, warp id, x, y)
+GAME_VARS = (0x4000, 0x8000)          # saved game variables (0x8000 on are temporary / special)
 PLAYER_ID = 0xFF                      # OBJ_EVENT_ID_PLAYER (hideobjectat / showobjectat local id)
 
 
@@ -688,12 +694,15 @@ def script_warps(rom: RomImage, profile, maps) -> list[dict]:
     cmds = load_cmds()
     std = _addr(profile.rom_tables["std_scripts"]["addr"]) if "std_scripts" in profile.rom_tables else None
 
-    def entry(mk: str, at, sc: int, wr: list, source: str, lid) -> None:
+    def entry(mk: str, at, sc: int, wr: list, source: str, lid, var) -> None:
         who = {"object": lid} if source == "object" and lid is not None else {}     # the object that offers it
         dyn = None      # the last setdynamicwarp: a following warp to MAP_DYNAMIC goes there
         checks = {"items": sorted({c.args[0] for c in wr if c.name == "checkitem" and c.args}),
                   "flags": sorted({c.args[0] for c in wr if c.name == "checkflag" and c.args})}
         doors = prompt_warps(rom, sc, cmds, std) if source == "bg" and at else {}
+        # the script runs only while a game variable holds a value (a coord or map-script table entry), or compares one
+        var_gated = var is not None or any(c.name in ("compare_var_to_value", "compare_var_to_var") and c.args
+                                           and GAME_VARS[0] <= c.args[0] < GAME_VARS[1] for c in wr)
         hidden = any(c.name == "hideobjectat" and len(c.args) >= 3 and c.args[0] == PLAYER_ID
                      and f"{c.args[1]}.{c.args[2]}" == mk for c in wr)
         for c in wr:
@@ -705,6 +714,7 @@ def script_warps(rom: RomImage, profile, maps) -> list[dict]:
                     seen.add(key)
                     out.append({"map": mk, "at": at, "dest": [c.args[1], c.args[2]], "warp_id": None, "xy": None,
                                 "cmd": c.name, "script": f"0x{sc:08X}", "ride": True, **who,
+                                **({"var_gated": True} if var_gated else {}),
                                 **({"checks": checks} if checks["items"] or checks["flags"] else {})})
             if c.name == "setdynamicwarp" and len(c.args) >= 5:
                 dyn = c.args[:5]
@@ -727,8 +737,8 @@ def script_warps(rom: RomImage, profile, maps) -> list[dict]:
                                     **({"prompt_door": True, "prompt": door["prompt"], "needs": door["needs"]}
                                        if door else {})})
 
-    for mk, at, sc, lid, wr, source in _map_scripts(rom, profile, maps):
-        entry(mk, at, sc, wr, source, lid)
+    for mk, at, sc, lid, wr, source, var in _map_scripts(rom, profile, maps):
+        entry(mk, at, sc, wr, source, lid, var)
     return out
 
 
@@ -857,8 +867,8 @@ def event_scripts(rom: RomImage, profile, maps):
 
 
 def _map_scripts(rom: RomImage, profile, maps):
-    """(map key, tile or None, script, object local id or None, the walked commands, source) for every ``event_scripts``
-    entry whose script walks."""
+    """(map key, tile or None, script, object local id or None, the walked commands, source, var or None) for every
+    ``event_scripts`` entry whose script walks (var: a coord / map-script table entry runs only while it holds a value)."""
     cmds = load_cmds()
     std = _addr(profile.rom_tables["std_scripts"]["addr"]) if "std_scripts" in profile.rom_tables else None
     for e in event_scripts(rom, profile, maps):
@@ -868,7 +878,7 @@ def _map_scripts(rom: RomImage, profile, maps):
         except Exception:
             continue
         if wr is not None:
-            yield e["map"], e["at"], sc, e["local_id"], wr, e["source"]
+            yield e["map"], e["at"], sc, e["local_id"], wr, e["source"], e["var"]
 
 
 # (local id, ...): the object leaves its tile (removeobject: talked to, it removes itself, or another script does)
@@ -880,7 +890,7 @@ def moved_objects(rom: RomImage, profile, maps) -> dict[str, list[int]]:
     """{map key: sorted local ids} of the objects a script of that map moves or removes (MOVE_CMDS, or applymovement_map naming
     the map), from its object, coord, bg and map scripts as script_warps walks them."""
     out: dict[str, set[int]] = defaultdict(set)
-    for mk, _at, _sc, lid, wr, _src in _map_scripts(rom, profile, maps):
+    for mk, _at, _sc, lid, wr, _src, _var in _map_scripts(rom, profile, maps):
         for c in wr:
             if c.name == "applymovement_map" and len(c.args) >= 4:
                 key, who = f"{c.args[2]}.{c.args[3]}", c.args[0]
