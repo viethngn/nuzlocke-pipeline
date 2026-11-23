@@ -375,9 +375,14 @@ class HitTracker:
             elif (k := said_self(low)):
                 o["said"] = k
             else:
+                self._volley = []           # any other page ends the last move's late pages (see below)
                 return
             self._named(o, s, snap)
             o["hit"]["text"] += " " + s
+        else:
+            # a page no rule reads (a delayed hit landing, "X took the Future Sight attack!"): the effectiveness that
+            # follows is that hit's, never the last move's
+            self._volley = []
 
     def _late_page(self, o: dict | None, low: str, s: str) -> list[dict] | None:
         """The last move's record an effectiveness or hit-count page belongs to, when no hit of that move is open
