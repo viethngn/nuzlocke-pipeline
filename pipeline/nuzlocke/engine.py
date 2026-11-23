@@ -1143,7 +1143,14 @@ class RulesEngine:
                 put("rule_note", {"note": "dead_pokemon_used", "personality": m.personality,
                                   "species": m.species}, state=after)
         oe = led.open_encounter
-        if oe is not None and oe.get("battle_start") is None:   # _judge_now judged this battle before its late start
+        if d.get("foe_from") == "events":
+            foe = ((d.get("opponent") or [{}])[0] or {}).get("personality")
+        else:
+            src = after if getattr(after, "enemy_party", None) else before
+            foe = getattr((list(getattr(src, "enemy_party", None) or []) or [None])[0], "personality", None)
+        # _judge_now judged this battle before its late start: its encounter has this foe (an old log's open encounter
+        # with no battle_start link and another foe must not keep this battle unjudged)
+        if oe is not None and oe.get("battle_start") is None and foe is not None and oe.get("personality") == foe:
             return
         self._judge_encounter(tool, args, d, before, after, put, res)
 

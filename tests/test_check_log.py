@@ -310,16 +310,16 @@ def test_the_live_burials_and_renames_keep_the_cast_in_step(tmp_path):
                                 shot=f"shots/e{i:06d}.png")
     death = lambda i, p, sp, f: ev(i, "death", {"personality": p, "species": sp, "cause": {}, "cause_event": f},  # noqa: E731
                                    shot=f"shots/e{i:06d}.png")
-    log = [gift(32, 1538662511, 255, "Torchic", 60), gift(34, 2843430069, 261, "Poochyena", 22),
-           gift(36, 2374322069, 261, "Poochyena", 22),
-           faint(311, 2843430069, 261), death(312, 2843430069, 261, "e000311"),
+    log = [gift(32, 1100000033, 255, "Torchic", 60), gift(34, 1100000032, 261, "Poochyena", 22),
+           gift(36, 1100000031, 261, "Poochyena", 22),
+           faint(311, 1100000032, 261), death(312, 1100000032, 261, "e000311"),
            ev(507, "evolution", {"decision": "allow", "from": "Poochyena", "to": "Mightyena", "to_species": 262,
-                                 "personality": 2374322069}, shot="shots/e000507.png"),
-           ev(1016, "pc_deposit", {"personality": 2843430069, "species": 261, "why": "bury"}),
-           ev(1017, "party_change", {"added": [], "removed": [{"personality": 2843430069, "species": 261}]}),
+                                 "personality": 1100000031}, shot="shots/e000507.png"),
+           ev(1016, "pc_deposit", {"personality": 1100000032, "species": 261, "why": "bury"}),
+           ev(1017, "party_change", {"added": [], "removed": [{"personality": 1100000032, "species": 261}]}),
            ev(1747, "evolution", {"decision": "allow", "from": "Combusken", "to": "Blaziken", "to_species": 257,
-                                  "personality": 1538662511}, shot="shots/e001747.png"),
-           faint(2243, 2374322069, 262), death(2244, 2374322069, 262, "e002243")]
+                                  "personality": 1100000033}, shot="shots/e001747.png"),
+           faint(2243, 1100000031, 262), death(2244, 1100000031, 262, "e002243")]
     state = {"party": [{"species": 257, "nickname": "Blaziken"}, {"species": 262, "nickname": "Mightyena", "hp": 0}],
              "last_event_id": "e002244"}
     g = run(run_dir, log, state=state)

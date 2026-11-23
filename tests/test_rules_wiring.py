@@ -1040,3 +1040,18 @@ def test_a_new_battle_entered_in_the_call_that_leaves_a_grind_prompt_starts_in_t
     assert len(starts) == 3 and starts[-1]["id"] in out["event_ids"]
     assert starts[-1]["data"]["opponent"][0]["personality"] == 90 and not starts[-1]["data"].get("late")
     _refold_equals_live(eng)
+
+
+def test_an_old_logs_open_encounter_with_another_foe_does_not_keep_the_next_battle_unjudged(tmp_path):
+    """Fix-wave review: an open encounter from a log written before the battle_start link (no battle_start key) made
+    the next battle's start skip its verdict, so that area was never spent."""
+    from pipeline.run.events import EventLog
+
+    rec, d, eng, cur = _drive(tmp_path)
+    with EventLog(d / "events.jsonl") as log:       # an old log: an encounter with no battle_start, left open
+        log.append("encounter", {"personality": 5, "species": 261, "verdict": "counts", "uses_area": False})
+    eng.reload()
+    assert eng.ledger.open_encounter is not None
+    _enter_battle(rec, cur, wild_state_of(90))
+    enc = [e["data"] for e in events(d) if e["type"] == "encounter"]
+    assert [e["personality"] for e in enc] == [5, 90]
