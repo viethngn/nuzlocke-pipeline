@@ -1081,7 +1081,8 @@ def team_block(ex: Extracted, state, ledger=None) -> list | None:
             continue
         out.append({"nickname": m.nickname, "species": (ex.species.get(m.species) or {}).get("name"),
                     "level": m.level, "hp": m.hp, "max_hp": m.max_hp, "status": status_name(m.status),
-                    "dead": bool(ledger is not None and ledger.key(m) in ledger.dead)})
+                    "dead": bool(ledger is not None and ledger.key(m) in ledger.dead),
+                    "unusable": bool(ledger is not None and ledger.key(m) in ledger.unusable)})
     return out
 
 

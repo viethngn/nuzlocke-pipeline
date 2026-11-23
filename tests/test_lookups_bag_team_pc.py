@@ -178,7 +178,7 @@ def test_state_blocks():
     led.dead[1] = "e"
     team = L.team_block(ex, NS(party=[mon(ex, personality=1)]), led)
     assert team == [{"nickname": "Squirt", "species": "Mudkip", "level": 12, "hp": 30, "max_hp": 40,
-                     "status": None, "dead": True}]
+                     "status": None, "dead": True, "unusable": False}]
     pcb = L.pc_block(storage(ex), Rules())
     assert pcb["current_box"] == 1 and pcb["graveyard"]["name"] == "BOX14" and pcb["counts"]["BOX1"] == 1
     snap = snapshot_from(NS(frame=1, mode="overworld", map_group=0, map_num=0, x=0, y=0, party=[]), None, None,
