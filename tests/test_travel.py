@@ -1236,3 +1236,16 @@ def test_every_field_yes_no_text_names_a_tool_that_answers_a_field_prompt():
     for text in field_texts:
         assert "answer_prompt" not in text and "choose" in text, text[:80]
     assert "choose(0) out of one" in inspect.getsource(naming)
+
+
+def test_a_ride_whose_giver_reads_hidden_is_not_walked_to_the_way_is_closed_until_it_is_offered():
+    """Live fault (Dewford): flag 740 read set (Mr. Briney absent), yet the stop said 'not known clear' and the trip
+    walked to face empty water."""
+    sim = _ride_sim({"hide_flag": 740})
+    flags = bytearray(200)
+    flags[740 // 8] |= 1 << (740 % 8)
+    sim.s.flags = bytes(flags)
+    r = sim.travel_to([0, 8])
+    assert (r["status"], r["reason"]) == ("failed", "no_path") and sim.walks == [] and sim.interacts == []
+    assert "not offered now" in r["hint"] and "not there" in r["hint"] and "closed until the ride is offered" in r["hint"]
+    assert "not known clear" not in r["ride"]["condition"] and "reads set" in r["ride"]["condition"]

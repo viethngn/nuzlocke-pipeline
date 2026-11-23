@@ -474,7 +474,9 @@ TOPICS: dict[str, dict] = {
                          "travel_to again. `condition` says why the ride may not be offered yet (the one who offers it"
                          " is hidden by a story flag not known clear, its script runs only behind a game variable "
                          "that can not be read, or it checks a story flag not known set or an item not known in the "
-                         "bag first); such a ride never wins over a walking way. The walk to the ride's start stops as "
+                         "bag first); such a ride never wins over a walking way. When that story flag reads set (the one who "
+                         "offers it is not there), nothing is walked: failed/no_path with `ride`, the way closed until "
+                         "the ride is offered. The walk to the ride's start stops as "
                          "any leg does. failed/ride: a ride a map script starts (no tile to walk to); the hint"
                          " says so. Any other story script still closes the way (no_path).",
             "find_encounter": "Ends done/battle when one begins; interrupted on a stop while pacing (dialogue, a map "
