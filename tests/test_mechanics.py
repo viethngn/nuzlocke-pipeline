@@ -143,6 +143,30 @@ def _truant_cond(*turns):
     return t.export()
 
 
+def test_truant_phase_with_an_unconfirmed_phrase_takes_the_worse_case():
+    slaking = mon(ability="Truant")
+    for check, why in (({"loaf": False}, "the loaf text is not confirmed on this ROM"),
+                       ({"recharge": False}, "the recharge text is not confirmed on this ROM"),
+                       ({"loaf": False, "recharge": False}, "the loaf and recharge texts are not confirmed on this ROM")):
+        t = ConditionsTracker(phrase_check=check)
+        t.set_names(you="Torchic", foe="Slaking")
+        t.feed("Foe SLAKING used Slack Off!")
+        t.feed("Torchic used Tackle!")
+        t.end_turn()
+        moved = t.export()
+        # today p 0 ("loafs this turn"): the foe is assumed to act, we are assumed to loaf
+        assert act_chance(slaking, R9, None, moved, "foe") == {
+            "p": 1.0, "reasons": [f"Truant: phase unknown, assumed to act ({why})"]}
+        assert act_chance(slaking, R9, None, moved, "you") == {
+            "p": 0.0, "reasons": [f"Truant: phase unknown, assumed to loaf ({why})"]}
+    # confirmed phrases (or no battle_text.json) keep today's rule
+    t = ConditionsTracker(phrase_check={"loaf": True, "recharge": True})
+    t.set_names(you="Torchic", foe="Slaking")
+    t.feed("Foe SLAKING used Slack Off!")
+    t.end_turn()
+    assert act_chance(slaking, R9, None, t.export(), "foe")["reasons"] == ["Truant: loafs this turn"]
+
+
 def test_truant_phase_from_the_last_turn():
     slaking = mon(ability="Truant")
     moved = _truant_cond(["Foe SLAKING used Slack Off!"])
