@@ -2601,3 +2601,17 @@ def test_an_old_logs_area_key_from_before_the_gender_signs_still_spends_the_area
     assert eng.ledger.areas_used == {"nidoran-m-nest": "e000001"}
     assert eng._slot_used((0, 5), "land") and not eng._slot_used((0, 6), "land")
     assert eng.ledger.party_mons[eng.ledger.key({"personality": 7, "species": 10})]["area_key"] == "nidoran-m-nest"
+
+
+def test_an_old_area_id_that_is_also_a_current_id_keeps_its_own_area(env):
+    """Follow-up item 7: "Nidoran Nest" (current id nidoran-nest) next to "Nidoran♂ Nest" with the lower mapsec (old id
+    nidoran-nest): the current area wins, its used key is never moved to the other area."""
+    ext, run = env
+    (ext / "areas.json").write_text(json.dumps({"areas": [
+        {"id": "nidoran-m-nest", "name": "Nidoran♂ Nest", "mapsec": 5, "maps": ["0.5"]},
+        {"id": "nidoran-nest", "name": "Nidoran Nest", "mapsec": 7, "maps": ["0.7"]}]}))
+    evs = [{"id": "e000001", "type": "encounter", "data": {"area_key": "nidoran-nest", "uses_area": True}}]
+    (run / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in evs))
+    eng = make_engine(env)
+    assert eng.ledger.areas_used == {"nidoran-nest": "e000001"}
+    assert eng._slot_used((0, 7), "land") and not eng._slot_used((0, 5), "land")

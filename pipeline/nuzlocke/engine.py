@@ -126,7 +126,7 @@ class RulesEngine:
         """An old log's area keys (written before slugs kept the gender signs) renamed to today's ids, once, so the
         rules, recap and area_info judge the same key (lookups.Extracted.old_ids)."""
         from pipeline.nuzlocke.lookups import Extracted
-        old = {o: i for o, i in Extracted(self.extracted_dir).old_ids.items() if i in self.areas}
+        old = {o: i for o, i in Extracted(self.extracted_dir).old_ids.items() if i in self.areas and o not in self.areas}
 
         def new(key):
             aid, sep, method = (key or "").partition(":")
