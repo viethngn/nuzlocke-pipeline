@@ -1446,7 +1446,12 @@
      ],
      "available_from_segment": 5,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 5,
+      "reach": 5,
+      "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+     }
     },
     "hidden": {
      "slots": [
@@ -1692,7 +1697,12 @@
       ],
       "available_from_segment": 5,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 5,
+       "reach": 5,
+       "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+      }
      },
      "hidden": {
       "slots": [
@@ -3690,7 +3700,12 @@
      ],
      "available_from_segment": 5,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 5,
+      "reach": 5,
+      "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+     }
     },
     "old_rod": {
      "slots": [
@@ -3927,7 +3942,12 @@
       ],
       "available_from_segment": 5,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 5,
+       "reach": 5,
+       "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+      }
      },
      "old_rod": {
       "slots": [
@@ -6516,7 +6536,12 @@
      ],
      "available_from_segment": 5,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 5,
+      "reach": 5,
+      "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+     }
     },
     "old_rod": {
      "slots": [
@@ -6668,7 +6693,12 @@
       ],
       "available_from_segment": 5,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 5,
+       "reach": 5,
+       "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+      }
      },
      "old_rod": {
       "slots": [
@@ -10862,7 +10892,12 @@
      ],
      "available_from_segment": 5,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 5,
+      "reach": 5,
+      "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+     }
     },
     "old_rod": {
      "slots": [
@@ -10891,7 +10926,7 @@
      "segment_conflict": {
       "level": 3,
       "reach": 5,
-      "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist"
+      "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
      }
     },
     "good_rod": {
@@ -10923,7 +10958,12 @@
      ],
      "available_from_segment": 6,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 6,
+      "reach": 5,
+      "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+     }
     },
     "super_rod": {
      "slots": [
@@ -10997,7 +11037,12 @@
       ],
       "available_from_segment": 5,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 5,
+       "reach": 5,
+       "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+      }
      },
      "old_rod": {
       "slots": [
@@ -11028,7 +11073,7 @@
       "segment_conflict": {
        "level": 3,
        "reach": 5,
-       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist"
+       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
       }
      },
      "good_rod": {
@@ -11063,7 +11108,12 @@
       ],
       "available_from_segment": 6,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 6,
+       "reach": 5,
+       "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+      }
      },
      "super_rod": {
       "slots": [
@@ -11167,7 +11217,7 @@
    "segment_conflict": {
     "level": 3,
     "reach": 5,
-    "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist"
+    "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
    },
    "order_reach": 27
   },
@@ -11224,7 +11274,12 @@
      ],
      "available_from_segment": 5,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 5,
+      "reach": 5,
+      "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+     }
     },
     "old_rod": {
      "slots": [
@@ -11253,7 +11308,7 @@
      "segment_conflict": {
       "level": 3,
       "reach": 5,
-      "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist"
+      "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
      }
     },
     "good_rod": {
@@ -11285,7 +11340,12 @@
      ],
      "available_from_segment": 6,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 6,
+      "reach": 5,
+      "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+     }
     },
     "super_rod": {
      "slots": [
@@ -11359,7 +11419,12 @@
       ],
       "available_from_segment": 5,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 5,
+       "reach": 5,
+       "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+      }
      },
      "old_rod": {
       "slots": [
@@ -11390,7 +11455,7 @@
       "segment_conflict": {
        "level": 3,
        "reach": 5,
-       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist"
+       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
       }
      },
      "good_rod": {
@@ -11425,7 +11490,12 @@
       ],
       "available_from_segment": 6,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 6,
+       "reach": 5,
+       "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+      }
      },
      "super_rod": {
       "slots": [
@@ -11515,7 +11585,7 @@
    "segment_conflict": {
     "level": 3,
     "reach": 5,
-    "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist"
+    "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
    },
    "order_reach": 28
   },
@@ -11601,7 +11671,7 @@
      "segment_conflict": {
       "level": 3,
       "reach": 5,
-      "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist"
+      "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
      }
     },
     "good_rod": {
@@ -11627,7 +11697,12 @@
      ],
      "available_from_segment": 6,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 6,
+      "reach": 5,
+      "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+     }
     },
     "super_rod": {
      "slots": [
@@ -11738,7 +11813,7 @@
       "segment_conflict": {
        "level": 3,
        "reach": 5,
-       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist"
+       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
       }
      },
      "good_rod": {
@@ -11773,7 +11848,12 @@
       ],
       "available_from_segment": 6,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 6,
+       "reach": 5,
+       "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+      }
      },
      "super_rod": {
       "slots": [
@@ -12212,7 +12292,7 @@
    "segment_conflict": {
     "level": 3,
     "reach": 5,
-    "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist"
+    "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
    },
    "order_reach": 29
   },
@@ -12737,7 +12817,12 @@
      ],
      "available_from_segment": 5,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 5,
+      "reach": 5,
+      "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+     }
     },
     "old_rod": {
      "slots": [
@@ -12974,7 +13059,12 @@
       ],
       "available_from_segment": 5,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 5,
+       "reach": 5,
+       "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+      }
      },
      "old_rod": {
       "slots": [
@@ -13214,7 +13304,12 @@
      ],
      "available_from_segment": 5,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 5,
+      "reach": 5,
+      "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+     }
     },
     "old_rod": {
      "slots": [
@@ -13348,7 +13443,12 @@
       ],
       "available_from_segment": 5,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 5,
+       "reach": 5,
+       "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+      }
      },
      "old_rod": {
       "slots": [
@@ -13553,7 +13653,12 @@
      ],
      "available_from_segment": 5,
      "opens_segment_reach": 5,
-     "opens_basis": "reach"
+     "opens_basis": "reach",
+     "segment_conflict": {
+      "level": 5,
+      "reach": 5,
+      "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+     }
     },
     "old_rod": {
      "slots": [
@@ -13693,7 +13798,12 @@
       ],
       "available_from_segment": 5,
       "opens_segment_reach": 5,
-      "opens_basis": "reach"
+      "opens_basis": "reach",
+      "segment_conflict": {
+       "level": 5,
+       "reach": 5,
+       "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+      }
      },
      "old_rod": {
       "slots": [
@@ -40806,6 +40916,11 @@
    "min_wild_level": null,
    "first_segment_reach": 5,
    "segment_basis": "reach",
+   "segment_conflict": {
+    "level": 12,
+    "reach": 5,
+    "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+   },
    "order_reach": 55
   },
   {

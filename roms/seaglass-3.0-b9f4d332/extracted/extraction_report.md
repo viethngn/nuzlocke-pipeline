@@ -21,6 +21,9 @@
 - PASS species.json non-empty
 - PASS growth_rate @+0x15 matches 10 known species
 - PASS exp_yield @+0xa matches 6 known species
+- PASS world graph obstacle scripts found: cut, rock_smash, strength
+- PASS field-move rule read from the obstacle scripts: hm_in_bag: every obstacle script (3) makes the check checkitem; taken for every field move (the Surf, Waterfall and Dive checks in game code are not read)
+- PASS extra edges (extra_edges.json) placed: 3 of 3 rides added
 - PASS league from scripts: Champion [335], Elite Four [261, 262, 263, 264] (Hall of Fame map: the one whose script calls special GameClear)
 - PASS rival starter variants tagged: 30 of 30 rival fights name the player's starter
 - PASS caps vs ROM: all badge caps equal the ROM table
@@ -40,9 +43,6 @@
 - PASS item effect anchor: Rare Candy is level_up (description)
 - PASS MOVE_TARGET bits match expansion 1.9.3 (anchor moves): Tackle (move 33) target 0, expected 0; Counter (move 68) target 1, expected 1; Acupressure (move 367) target 144, expected 144; Outrage (move 200) target 4, expected 4; Rock Slide (move 157) target 8, expected 8; Swords Dance (move 14) target 16, expected 16; Earthquake (move 89) target 32, expected 32; Spikes (move 191) target 64, expected 64; Helping Hand (move 270) target 128, expected 128; Haze (move 114) target 272, expected 272
 - PASS MoveInfo power/type/category/pp/priority offsets (anchor moves): 12 of 12 anchor moves match (need more than half)
-- PASS world graph obstacle scripts found: cut, rock_smash, strength
-- PASS field-move rule read from the obstacle scripts: hm_in_bag: every obstacle script (3) makes the check checkitem; taken for every field move (the Surf, Waterfall and Dive checks in game code are not read)
-- PASS extra edges (extra_edges.json) placed: 2 of 2 rides added
 - PASS places: pokemon centers found: 18 centers
 - PASS places: every center has a PC: 18 PC tiles in 18 centers
 - PASS start node found: start = node 0.16:0 (largest land region, 233 tiles) on map 0.16, the first map of area route-101, the first in the level-based order
@@ -57,6 +57,11 @@
 
 - wild variants 24.106: map 24.106 (Altering Cave) has 9 encounter headers; all kept under 'variants', index 0 = default
 - hidden_item flags are FLAG_HIDDEN_ITEMS_START (0x1f4, a 1.9.3 prior, not anchored in this ROM) + the bg event's id: marked flag_basis "prior"
+- script warps: 247 edges from 291 warp commands (gate story), + 4 rides (the player hidden on a map and shown on another); crossing map sections: Slateport City 0.1 -> Pacifidlog Town 0.15; Dewford Town 0.11 -> Route 104 0.19; Dewford Town 0.11 -> Route 109 0.24; Dewford Town 0.11 -> Route 104 17.0; Pacifidlog Town 0.15 -> Slateport City 0.1; Route 101 0.16 -> Littleroot Town 1.4; Route 104 0.19 -> Dewford Town 0.11; Route 109 0.24 -> Dewford Town 0.11; Sootopolis City 0.7 -> Cave Of Origin 24.37; Mauville City 10.6 -> 25.24 25.24; Mauville City 10.6 -> 25.27 25.27; Mauville City 10.6 -> 25.60 25.60; Rustboro City 11.6 -> 25.24 25.24; Rustboro City 11.6 -> 25.27 25.27; Rustboro City 11.6 -> 25.60 25.60; Fortree City 12.3 -> 25.24 25.24; Fortree City 12.3 -> 25.27 25.27; Fortree City 12.3 -> 25.60 25.60; Lilycove City 13.10 -> 25.41 25.41; Lilycove City 13.10 -> Battle Frontier 26.4; Lilycove City 13.10 -> Faraway Island 26.56; Lilycove City 13.10 -> Birth Island 26.59; Lilycove City 13.10 -> Navel Rock 26.67; Lilycove City 13.10 -> Southern Island 26.9; Lilycove City 13.7 -> 25.24 25.24; Lilycove City 13.7 -> 25.27 25.27; Lilycove City 13.7 -> 25.60 25.60; Mossdeep City 14.4 -> 25.24 25.24; Mossdeep City 14.4 -> 25.27 25.27; Mossdeep City 14.4 -> 25.60 25.60; Sootopolis City 15.3 -> 25.24 25.24; Sootopolis City 15.3 -> 25.27 25.27; Sootopolis City 15.3 -> 25.60 25.60; Ever Grande City 16.13 -> 25.24 25.24; Ever Grande City 16.13 -> 25.27 25.27; Ever Grande City 16.13 -> 25.60 25.60; Ever Grande City 16.14 -> 25.24 25.24; Ever Grande City 16.14 -> 25.27 25.27; Ever Grande City 16.14 -> 25.60 25.60; Route 104 17.0 -> Dewford Town 0.11; Route 112 19.0 -> Mt. Chimney 19.1; Mt. Chimney 19.1 -> Route 112 19.0; Oldale Town 2.3 -> 25.24 25.24; Oldale Town 2.3 -> 25.27 25.27; Oldale Town 2.3 -> 25.60 25.60; Route 121 23.0 -> Safari Zone 26.3; Seafloor Cavern 24.36 -> Route 128 0.43; Mirage Tower 24.97 -> Route 111 0.26; 25.28 25.28 -> Verdanturf Town 13.4; 25.35 25.35 -> Verdanturf Town 13.4; 25.36 25.36 -> Verdanturf Town 13.4; 25.37 25.37 -> Verdanturf Town 13.4; 25.38 25.38 -> Verdanturf Town 13.4; 25.39 25.39 -> Verdanturf Town 13.4; 25.41 25.41 -> Lilycove City 13.10; 25.41 25.41 -> Slateport City 9.9; Safari Zone 26.3 -> Route 121 23.0; Battle Frontier 26.4 -> Lilycove City 13.10; Battle Frontier 26.4 -> Slateport City 9.9; Battle Frontier 26.54 -> 25.24 25.24; Battle Frontier 26.54 -> 25.27 25.27; Battle Frontier 26.54 -> 25.60 25.60; Faraway Island 26.56 -> Lilycove City 13.10; Birth Island 26.59 -> Lilycove City 13.10; Navel Rock 26.67 -> Lilycove City 13.10; Southern Island 26.9 -> Lilycove City 13.10; Dewford Town 3.2 -> 25.24 25.24; Dewford Town 3.2 -> 25.27 25.27; Dewford Town 3.2 -> 25.60 25.60; Lavaridge Town 4.6 -> 25.24 25.24; Lavaridge Town 4.6 -> 25.27 25.27; Lavaridge Town 4.6 -> 25.60 25.60; Fallarbor Town 5.5 -> 25.24 25.24; Fallarbor Town 5.5 -> 25.27 25.27; Fallarbor Town 5.5 -> 25.60 25.60; Verdanturf Town 6.5 -> 25.24 25.24; Verdanturf Town 6.5 -> 25.27 25.27; Verdanturf Town 6.5 -> 25.60 25.60; Pacifidlog Town 7.1 -> 25.24 25.24; Pacifidlog Town 7.1 -> 25.27 25.27; Pacifidlog Town 7.1 -> 25.60 25.60; Petalburg City 8.5 -> 25.24 25.24; Petalburg City 8.5 -> 25.27 25.27; Petalburg City 8.5 -> 25.60 25.60; Slateport City 9.12 -> 25.24 25.24; Slateport City 9.12 -> 25.27 25.27; Slateport City 9.12 -> 25.60 25.60; Slateport City 9.9 -> Lilycove City 0.5; Slateport City 9.9 -> 25.41 25.41; Slateport City 9.9 -> Battle Frontier 26.4
+- world graph dropped 8 script_warp edge(s): destination tile in no region (e.g. Lilycove City 13.10 at [8, 10] 0.1 warp; Battle Frontier 26.6 at None 26.15 warp; Battle Frontier 26.6 at None 26.7 warp)
+- world graph dropped 12 script_warp edge(s): no source region (e.g.  25.29 at None warp;  25.29 at None warp;  25.30 at None warp)
+- world graph dropped 30 warp edge(s): bad_warp_dest (e.g. Oldale Town 2.3 at [1, 6] map 2.2 has 2 warps, warp id 2; Dewford Town 3.2 at [1, 6] map 3.1 has 2 warps, warp id 2; Fallarbor Town 5.5 at [1, 6] map 5.4 has 2 warps, warp id 2)
+- world graph dropped 7 warp edge(s): warp tile off the map (e.g. Slateport City 0.1 at [40, 7] ; Slateport City 9.9 at [19, 15] ; Slateport City 9.9 at [20, 15] )
 - unplaced (rematch): Tabitha (Magma Admin) 514 L40
 - unplaced (rematch): Roxanne (Leader) 770 L37, 771 L42, 772 L47, 773 L52
 - unplaced (rematch): Brawly (Leader) 774 L37, 775 L42, 776 L48, 777 L52
@@ -67,11 +72,6 @@
 - unplaced (rematch): Tate&Liza (Leader) 794 L50, 795 L55, 796 L60, 797 L65
 - unplaced (rematch): Juan (Leader) 798 L51, 799 L56, 800 L61, 801 L66
 - HM badge requirements: Cut 1, Flash 2, Rock Smash 3, Strength 4, Surf 5, Fly 6, Dive 7, Waterfall 8 (profile mechanics.field_moves, which the world_graph step writes after this step: a first extraction uses the base reference's; its evidence says per move what was read)
-- script warps: 247 edges from 291 warp commands (gate story), + 4 rides (the player hidden on a map and shown on another); crossing map sections: Slateport City 0.1 -> Pacifidlog Town 0.15; Dewford Town 0.11 -> Route 104 0.19; Dewford Town 0.11 -> Route 109 0.24; Dewford Town 0.11 -> Route 104 17.0; Pacifidlog Town 0.15 -> Slateport City 0.1; Route 101 0.16 -> Littleroot Town 1.4; Route 104 0.19 -> Dewford Town 0.11; Route 109 0.24 -> Dewford Town 0.11; Sootopolis City 0.7 -> Cave Of Origin 24.37; Mauville City 10.6 -> 25.24 25.24; Mauville City 10.6 -> 25.27 25.27; Mauville City 10.6 -> 25.60 25.60; Rustboro City 11.6 -> 25.24 25.24; Rustboro City 11.6 -> 25.27 25.27; Rustboro City 11.6 -> 25.60 25.60; Fortree City 12.3 -> 25.24 25.24; Fortree City 12.3 -> 25.27 25.27; Fortree City 12.3 -> 25.60 25.60; Lilycove City 13.10 -> 25.41 25.41; Lilycove City 13.10 -> Battle Frontier 26.4; Lilycove City 13.10 -> Faraway Island 26.56; Lilycove City 13.10 -> Birth Island 26.59; Lilycove City 13.10 -> Navel Rock 26.67; Lilycove City 13.10 -> Southern Island 26.9; Lilycove City 13.7 -> 25.24 25.24; Lilycove City 13.7 -> 25.27 25.27; Lilycove City 13.7 -> 25.60 25.60; Mossdeep City 14.4 -> 25.24 25.24; Mossdeep City 14.4 -> 25.27 25.27; Mossdeep City 14.4 -> 25.60 25.60; Sootopolis City 15.3 -> 25.24 25.24; Sootopolis City 15.3 -> 25.27 25.27; Sootopolis City 15.3 -> 25.60 25.60; Ever Grande City 16.13 -> 25.24 25.24; Ever Grande City 16.13 -> 25.27 25.27; Ever Grande City 16.13 -> 25.60 25.60; Ever Grande City 16.14 -> 25.24 25.24; Ever Grande City 16.14 -> 25.27 25.27; Ever Grande City 16.14 -> 25.60 25.60; Route 112 19.0 -> Mt. Chimney 19.1; Mt. Chimney 19.1 -> Route 112 19.0; Oldale Town 2.3 -> 25.24 25.24; Oldale Town 2.3 -> 25.27 25.27; Oldale Town 2.3 -> 25.60 25.60; Route 121 23.0 -> Safari Zone 26.3; Seafloor Cavern 24.36 -> Route 128 0.43; Mirage Tower 24.97 -> Route 111 0.26; 25.28 25.28 -> Verdanturf Town 13.4; 25.35 25.35 -> Verdanturf Town 13.4; 25.36 25.36 -> Verdanturf Town 13.4; 25.37 25.37 -> Verdanturf Town 13.4; 25.38 25.38 -> Verdanturf Town 13.4; 25.39 25.39 -> Verdanturf Town 13.4; 25.41 25.41 -> Lilycove City 13.10; 25.41 25.41 -> Slateport City 9.9; Safari Zone 26.3 -> Route 121 23.0; Battle Frontier 26.4 -> Lilycove City 13.10; Battle Frontier 26.4 -> Slateport City 9.9; Battle Frontier 26.54 -> 25.24 25.24; Battle Frontier 26.54 -> 25.27 25.27; Battle Frontier 26.54 -> 25.60 25.60; Faraway Island 26.56 -> Lilycove City 13.10; Birth Island 26.59 -> Lilycove City 13.10; Navel Rock 26.67 -> Lilycove City 13.10; Southern Island 26.9 -> Lilycove City 13.10; Dewford Town 3.2 -> 25.24 25.24; Dewford Town 3.2 -> 25.27 25.27; Dewford Town 3.2 -> 25.60 25.60; Lavaridge Town 4.6 -> 25.24 25.24; Lavaridge Town 4.6 -> 25.27 25.27; Lavaridge Town 4.6 -> 25.60 25.60; Fallarbor Town 5.5 -> 25.24 25.24; Fallarbor Town 5.5 -> 25.27 25.27; Fallarbor Town 5.5 -> 25.60 25.60; Verdanturf Town 6.5 -> 25.24 25.24; Verdanturf Town 6.5 -> 25.27 25.27; Verdanturf Town 6.5 -> 25.60 25.60; Pacifidlog Town 7.1 -> 25.24 25.24; Pacifidlog Town 7.1 -> 25.27 25.27; Pacifidlog Town 7.1 -> 25.60 25.60; Petalburg City 8.5 -> 25.24 25.24; Petalburg City 8.5 -> 25.27 25.27; Petalburg City 8.5 -> 25.60 25.60; Slateport City 9.12 -> 25.24 25.24; Slateport City 9.12 -> 25.27 25.27; Slateport City 9.12 -> 25.60 25.60; Slateport City 9.9 -> Lilycove City 0.5; Slateport City 9.9 -> 25.41 25.41; Slateport City 9.9 -> Battle Frontier 26.4
-- world graph dropped 8 script_warp edge(s): destination tile in no region (e.g. Lilycove City 13.10 at [8, 10] 0.1 warp; Battle Frontier 26.6 at None 26.15 warp; Battle Frontier 26.6 at None 26.7 warp)
-- world graph dropped 12 script_warp edge(s): no source region (e.g.  25.29 at None warp;  25.29 at None warp;  25.30 at None warp)
-- world graph dropped 30 warp edge(s): bad_warp_dest (e.g. Oldale Town 2.3 at [1, 6] map 2.2 has 2 warps, warp id 2; Dewford Town 3.2 at [1, 6] map 3.1 has 2 warps, warp id 2; Fallarbor Town 5.5 at [1, 6] map 5.4 has 2 warps, warp id 2)
-- world graph dropped 7 warp edge(s): warp tile off the map (e.g. Slateport City 0.1 at [40, 7] ; Slateport City 9.9 at [19, 15] ; Slateport City 9.9 at [20, 15] )
 - areas left on the level basis (no path from the start even with every gate open): seafloor-cavern, cave-of-origin, sootopolis-city, underwater-53, underwater-69, sealed-chamber, underwater-79, inside-of-truck, secret-base, marine-cave, trainer-hill
 - ticket-gated area battle-frontier: segment 5; the warp script checks S.S. Ticket, given by object 18 at (42, 10) on Mossdeep City 0.6 (script 0x0827A02A, segment 5)
 - ticket-gated area southern-island: segment 5; the warp script checks one of Aurora Ticket, Eon Ticket, Mystic Ticket, Old Sea Map, S.S. Ticket, given by object 18 at (42, 10) on Mossdeep City 0.6 (script 0x0827A02A, segment 5)
@@ -199,25 +199,14 @@
 - evidence: growth_rate @+0x15, exp_yield @+0xa: checked against the anchor species above
 - evidence: priors (1.9.3 layout, not anchored): types @+6/+7, catch rate @+8, gender @+0x12, abilities @+0x18/+0x1A/+0x1C
 
-### level_caps
-- addr: 0x08690D08
-- width: 4
-- evidence: 8 consecutive (u32 flag, level) pairs starting at the badge flags the badge events set (2151..2158)
-- entries: 9
-
-### story
-- areas: 99
-- segments: 13
-- bosses: 85
-
 ### world_graph
 - nodes: 7527
 - nodes land: 2795
 - nodes water: 4732
-- edges: 8776
+- edges: 8777
 - edges connection: 370
 - edges gate: 7073
-- edges script_warp: 193
+- edges script_warp: 194
 - edges warp: 1140
 - gate bike: 50
 - gate current: 4757
@@ -246,7 +235,7 @@
 - script warps: 247
 - rides: 4
 - prompt doors: 20
-- extra edges: 2
+- extra edges: 3
 - script warp commands found: 291
 - item-ball scripts: 1
 - objects moved by scripts: {'0.0': [2, 3, 5, 6, 7, 8, 9, 10, 11, 255], '0.1': [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 18, 19, 26, 27, 28, 29, 30, 31, 33, 35, 37, 255], '0.2': [6, 7, 9, 11, 255], '0.3': [7, 8, 9, 10, 12, 14, 15, 255], '0.4': [6], '0.5': [10, 16, 19, 20, 23, 26], '0.6': [6, 7, 10, 11, 12, 13, 14, 16, 18, 255], '0.7': [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 127, 255], '0.9': [1, 4, 7, 8, 9, 255], '0.10': [2, 3, 4, 255], '0.11': [2, 4, 255], '0.12': [7, 8, 255], '0.13': [18], '0.14': [2], '0.15': [5, 6, 7, 9, 10, 11, 255], '0.16': [2, 4, 255], '0.17': [6], '0.18': [2, 13, 14, 15, 20, 255], '0.19': [2, 7, 8, 21, 27, 29, 30, 31, 34, 255], '0.20': [5], '0.21': [5, 6], '0.22': [8], '0.23': [7], '0.24': [1, 2, 10, 14, 15, 23, 255], '0.25': [11, 12, 13, 14, 15, 16, 18, 19, 25, 26], '0.26': [1, 2, 3, 4, 15, 16, 18, 25, 26, 27, 33, 42, 45, 46, 47, 255, 32772, 32773], '0.27': [1, 6, 12], '0.28': [6, 7, 12], '0.29': [9, 10, 11, 18, 19, 20, 21, 26, 28], '0.30': [10, 11, 12, 15, 16, 22, 23, 24], '0.31': [4, 5, 7, 8, 11, 12, 14, 15, 19, 20, 21, 22, 25, 26, 255], '0.32': [3, 14, 15, 16], '0.33': [12, 19, 20, 255, 32772, 32773], '0.34': [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 32, 35, 36, 41, 42, 43, 44, 45, 255, 32783], '0.35': [16, 21, 22, 28, 29, 30, 31, 32, 33, 36, 37, 38, 39, 40, 41, 44, 255, 32772, 32773, 32783], '0.36': [12, 13, 14, 15, 16, 21, 22, 28, 29, 30], '0.38': [18, 19, 20, 21, 32, 33, 40, 43], '0.39': [6, 7, 8], '0.40': [10], '0.41': [5], '0.42': [3, 4, 11, 12], '0.43': [3, 4, 5, 255], '0.47': [3, 10], '0.48': [4, 5, 10], '0.49': [10, 11], '0.57': [1, 2, 3, 4, 5, 6, 7, 8], '0.58': [1, 2], '0.59': [1, 2], '0.60': [1, 2], '0.61': [1, 2], '0.62': [1], '0.63': [1, 2], '0.64': [1, 2], '1.0': [1, 4, 7, 255, 32772, 32773], '1.1': [1, 255, 32776], '1.2': [1, 4, 7, 255, 32772, 32773], '1.3': [1, 255, 32776], '1.4': [1, 2, 3, 4, 5, 6, 255], '2.2': [32779], '2.3': [1, 3, 255, 32775], '3.1': [32779], '3.2': [1, 3, 255, 32775], '3.4': [4, 5, 7, 8, 255], '4.5': [32779], '4.6': [1, 3, 255, 32775], '5.1': [1, 255], '5.2': [1, 255], '5.3': [1, 2, 3], '5.4': [4, 32779], '5.5': [1, 3, 255, 32775], '5.7': [1], '6.0': [1, 255], '6.1': [1, 255], '6.2': [1, 2, 3, 255], '6.4': [32779], '6.5': [1, 3, 255, 32775], '6.9': [1, 2, 3, 10, 16, 255], '7.0': [32779], '7.1': [1, 3, 255, 32775], '8.1': [1, 10, 11, 255], '8.4': [32779], '8.5': [1, 3, 255, 32775], '9.0': [1], '9.2': [1, 255], '9.3': [1, 255], '9.4': [2, 3], '9.6': [4], '9.7': [13, 255], '9.8': [1, 2, 3, 4, 7, 255], '9.9': [1, 4, 6, 7, 8, 255, 32772], '9.11': [32779], '9.12': [1, 3, 255, 32775], '10.3': [6, 7, 8, 10, 11, 12, 13, 14], '10.4': [1], '10.5': [32779], '10.6': [1, 3, 255, 32775], '11.0': [2], '11.1': [5], '11.2': [1, 2, 3, 255], '11.4': [6], '11.5': [32779], '11.6': [1, 3, 255, 32775], '11.9': [6], '12.2': [32779], '12.3': [1, 3, 255, 32775], '12.6': [3], '12.7': [2, 3], '13.0': [1, 255], '13.2': [2, 8, 255], '13.3': [1, 255], '13.4': [1, 2, 3, 4, 9, 10, 11, 16, 17, 20, 21, 22, 24, 237, 238, 239, 240, 255, 32776], '13.5': [4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31], '13.6': [4, 5, 32779], '13.7': [1, 3, 255, 32775], '13.9': [1, 2, 3, 4, 5, 6, 7, 8, 255], '13.10': [1, 4, 5, 255, 32772], '13.11': [1], '13.14': [2, 6], '13.16': [2], '13.20': [7], '13.22': [1], '14.2': [3], '14.3': [32779], '14.4': [1, 3, 255, 32775], '14.7': [1, 2], '14.9': [1, 2, 3, 4, 5, 9, 11], '14.10': [1, 2, 3, 4, 5, 6, 7, 8, 9, 255], '14.11': [3, 4, 5, 6, 7], '15.0': [255], '15.2': [32779], '15.3': [1, 3, 255, 32775], '15.13': [1, 255], '15.14': [255], '16.0': [255], '16.1': [255], '16.2': [255], '16.3': [255], '16.4': [1, 2, 3, 255], '16.10': [3, 4, 255, 32779], '16.11': [1, 255], '16.12': [4, 32779], '16.13': [1, 3, 255, 32775], '16.14': [1, 3, 255, 32775], '17.0': [1, 2], '17.1': [1], '18.0': [32776], '19.0': [1, 255], '19.1': [1, 255], '20.1': [1, 255], '20.2': [2], '22.0': [1], '23.0': [255], '24.0': [1, 2, 3, 4, 5, 6, 7, 8, 9, 255], '24.3': [1], '24.4': [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 255], '24.6': [1, 32783], '24.7': [2], '24.8': [1, 255], '24.9': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], '24.10': [1, 2, 255], '24.11': [1, 2, 3, 4, 5, 6, 7, 12, 255], '24.12': [1, 2, 3, 22, 29, 255], '24.13': [3, 5], '24.14': [1, 8], '24.16': [2, 255], '24.17': [3], '24.18': [2], '24.19': [2], '24.20': [2], '24.21': [1, 2], '24.22': [2, 3, 4, 5, 6, 7, 8, 9, 255], '24.23': [4], '24.24': [3, 5, 6, 7, 8, 32783], '24.25': [3, 32776, 32777], '24.27': [1], '24.28': [3], '24.29': [6, 7], '24.32': [4, 5], '24.36': [1, 6, 7, 255, 32772, 32773, 32774, 32775], '24.42': [1], '24.43': [4, 5, 6, 255], '24.44': [8, 9, 10, 11, 12, 17, 18, 19], '24.45': [5], '24.46': [1], '24.47': [1], '24.48': [1], '24.52': [255], '24.53': [1, 2, 3, 4, 5, 6, 7, 8, 32783], '24.54': [1], '24.56': [2], '24.58': [2], '24.59': [2], '24.61': [1], '24.62': [3], '24.63': [2], '24.66': [1, 2, 3, 4], '24.67': [1, 32783], '24.68': [1, 32783], '24.73': [1], '24.78': [1, 255], '24.80': [255], '24.82': [255], '24.83': [1, 2, 3], '24.85': [1, 2, 127, 255, 32783], '24.86': [2], '24.88': [3, 6], '24.89': [3], '24.90': [2], '24.91': [1, 2, 3, 4, 5, 6, 7, 8, 255], '24.92': [1], '24.95': [255], '24.96': [1, 2, 255], '24.97': [1, 2, 3], '24.98': [1], '24.99': [1], '24.100': [1], '24.103': [1, 255, 32783], '24.105': [1, 255, 32783], '24.107': [1], '25.0': [255], '25.1': [255], '25.2': [255], '25.3': [255], '25.4': [255], '25.5': [255], '25.6': [255], '25.7': [255], '25.8': [255], '25.9': [255], '25.10': [255], '25.11': [255], '25.12': [255], '25.13': [255], '25.14': [255], '25.15': [255], '25.16': [255], '25.17': [255], '25.18': [255], '25.19': [255], '25.20': [255], '25.21': [255], '25.22': [255], '25.23': [255], '25.28': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '25.29': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '25.30': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '25.31': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '25.32': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '25.33': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '25.34': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '25.35': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '25.36': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '25.37': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '25.38': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '25.39': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '25.41': [1, 5, 255], '25.44': [5, 6, 7], '25.45': [5, 6, 7], '25.46': [5, 6, 7], '25.47': [5, 6, 7], '25.48': [5, 6, 7], '25.49': [5, 6, 7], '25.50': [5, 6, 7], '25.51': [5, 6, 7], '25.52': [5, 6, 7], '25.53': [5, 6, 7], '25.54': [5, 6, 7], '25.55': [5, 6, 7], '25.56': [5, 6, 7], '25.57': [5, 6, 7], '25.58': [5, 6, 7], '25.59': [5, 6, 7], '25.60': [2, 3, 4, 5, 6, 7, 8, 9], '26.0': [2], '26.1': [3, 4, 5, 6, 7, 8, 9], '26.2': [2], '26.3': [1, 255], '26.4': [3, 9, 10, 12, 14, 18, 23, 25, 255, 32772], '26.5': [1, 6, 7, 8, 9, 255, 32783], '26.6': [1, 255], '26.7': [1, 255], '26.8': [1, 2, 3, 255], '26.9': [1, 255, 32772], '26.10': [2, 127, 32783], '26.12': [3, 5, 6, 7, 8, 9], '26.13': [4], '26.14': [14, 32783], '26.15': [1, 2, 3, 4, 5, 6, 7, 8, 9, 255], '26.16': [1, 2, 3, 4], '26.17': [1, 2, 3, 4, 5, 6], '26.18': [1, 6, 255], '26.19': [1, 255], '26.20': [1, 255], '26.21': [1, 2, 6, 9, 13, 15, 255], '26.22': [1, 6, 255, 32783], '26.23': [1, 255], '26.24': [1, 2, 3, 4, 5, 255], '26.25': [1, 2, 255], '26.27': [1, 2, 127, 255], '26.28': [1, 255], '26.29': [1, 255], '26.30': [1, 2, 3, 4, 5, 7, 8, 9, 255], '26.31': [1, 6, 255, 32783], '26.32': [1, 255], '26.33': [1, 2, 3, 4, 5, 6, 7, 8, 255], '26.34': [1, 255], '26.35': [1, 255], '26.36': [2, 255], '26.37': [1, 2, 127, 255], '26.38': [1], '26.39': [255], '26.44': [1, 2, 3, 4], '26.46': [1], '26.50': [1, 2, 4, 255], '26.53': [32779], '26.54': [1, 3, 255, 32775], '26.55': [2], '26.56': [1, 255, 32772], '26.57': [1, 32783], '26.58': [1, 2], '26.59': [1, 255, 32772], '26.60': [255, 32779], '26.67': [1, 255, 32772], '26.75': [1, 127, 32783], '26.87': [1], '26.88': [1, 255], '29.0': [1, 255], '29.1': [1, 255], '29.3': [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], '29.4': [4, 5], '29.5': [4, 5, 6, 7], '29.6': [4], '29.7': [1, 2, 3, 4, 5], '29.8': [4], '29.9': [4], '29.10': [4], '29.11': [255], '29.12': [255], '32.0': [5, 6], '32.1': [1, 2, 3, 5, 7, 8, 9, 255]}
@@ -267,6 +256,17 @@
 - evidence: field move Waterfall: base reference, not read from this ROM
 - evidence: field move rule: hm_in_bag: every obstacle script (3) makes the check checkitem; taken for every field move (the Surf, Waterfall and Dive checks in game code are not read)
 - evidence: gates: surf = land/water adjacency by tile behaviour; waterfall = waterfall-behaviour tiles; ledge = jump tiles (one-way); flag_clear:<n> = non-obstacle object with flagId n on a tile that splits a region; item_ball:<n> = an item ball with flagId n (picked up, it is gone); item:<id> = step triggers whose script pushes the player back unless the bag holds item id (triggers.py); an object with no flagId whose movement type never moves (navigator.STILL_TYPES) is solid unless a script of its map moves or removes it (applymovement / setobjectxy / setobjectxyperm / removeobject, notes 'objects moved by scripts')
+
+### level_caps
+- addr: 0x08690D08
+- width: 4
+- evidence: 8 consecutive (u32 flag, level) pairs starting at the badge flags the badge events set (2151..2158)
+- entries: 9
+
+### story
+- areas: 99
+- segments: 13
+- bosses: 85
 
 ### places
 - pokemon centers: 18
@@ -298,9 +298,9 @@
 - evidence: HM badges from profile mechanics.field_moves: Cut 1 (obstacle script 0x0832DC72 checkflag 0x867 = badge 1 (mechanics.badge_flags)); Flash 2 (base reference, not read from this ROM); Rock Smash 3 (obstacle script 0x0832DD7D checkflag 0x869 = badge 3 (mechanics.badge_flags)); Strength 4 (obstacle script 0x0832DFC9 checkflag 0x86A = badge 4 (mechanics.badge_flags)); Surf 5 (base reference, not read from this ROM); Fly 6 (base reference, not read from this ROM); Dive 7 (base reference, not read from this ROM); Waterfall 8 (base reference, not read from this ROM)
 
 ### Reach vs levels conflicts
-- count: 128
-- areas: 44
-- methods: 84
+- count: 140
+- areas: 45
+- methods: 95
 - evidence: dewford-town: level 0, reach 5 (no path without Surf among the ways no story event holds closed)
 - evidence: granite-cave: level 0, reach 5 (no path without Surf among the ways no story event holds closed)
 - evidence: pacifidlog-town: level 0, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
@@ -340,6 +340,7 @@
 - evidence: verdanturf-town: level 12, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: battle-frontier: level 12, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: southern-island: level 12, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
+- evidence: island-cave: level 12, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: desert-ruins: level 12, reach 12 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3)
 - evidence: ancient-tomb: level 12, reach 12 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: birth-island: level 12, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
@@ -349,9 +350,11 @@
 - evidence: route-103 good_rod: level 6, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: route-102 old_rod: level 0, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: route-102 good_rod: level 6, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
+- evidence: route-104 water: level 5, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: route-104 old_rod: level 0, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: route-104 good_rod: level 6, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: dewford-town land: level 0, reach 5 (no path without Surf among the ways no story event holds closed)
+- evidence: dewford-town water: level 5, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: dewford-town old_rod: level 0, reach 5 (no path without Surf among the ways no story event holds closed)
 - evidence: dewford-town good_rod: level 6, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: granite-cave land: level 0, reach 5 (no path without Surf among the ways no story event holds closed)
@@ -360,6 +363,7 @@
 - evidence: pacifidlog-town water: level 5, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: pacifidlog-town old_rod: level 0, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: pacifidlog-town good_rod: level 6, reach 6 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
+- evidence: slateport-city water: level 5, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: slateport-city old_rod: level 0, reach 5 (no path without Surf among the ways no story event holds closed)
 - evidence: slateport-city good_rod: level 6, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: fiery-path land: level 1, reach 5 (no path without Strength, Surf among the ways no story event holds closed)
@@ -378,15 +382,23 @@
 - evidence: route-114 good_rod: level 6, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3)
 - evidence: jagged-pass land: level 2, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3)
 - evidence: mirage-tower land: level 2, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3)
+- evidence: route-105 water: level 5, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: route-105 old_rod: level 3, reach 5 (no path without Surf among the ways no story event holds closed)
+- evidence: route-105 good_rod: level 6, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
+- evidence: route-108 water: level 5, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: route-108 old_rod: level 3, reach 5 (no path without Surf among the ways no story event holds closed)
+- evidence: route-108 good_rod: level 6, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: abandoned-ship old_rod: level 3, reach 5 (no path without Surf among the ways no story event holds closed)
+- evidence: abandoned-ship good_rod: level 6, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: new-mauville land: level 3, reach 5 (no path without Surf among the ways no story event holds closed)
 - evidence: route-106 land: level 3, reach 5 (no path without Surf among the ways no story event holds closed)
+- evidence: route-106 water: level 5, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: route-106 old_rod: level 3, reach 5 (no path without Surf among the ways no story event holds closed)
 - evidence: route-106 good_rod: level 6, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
+- evidence: route-107 water: level 5, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: route-107 old_rod: level 3, reach 5 (no path without Surf among the ways no story event holds closed)
 - evidence: route-107 good_rod: level 6, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
+- evidence: route-109 water: level 5, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: route-109 old_rod: level 3, reach 5 (no path without Surf among the ways no story event holds closed)
 - evidence: route-109 good_rod: level 6, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: route-115 old_rod: level 3, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)

@@ -910,11 +910,11 @@ def test_seaglass_cable_car_gives_mt_chimney_a_way_from_route_112(rom_graph):
 
     rom, profile, maps, g0 = rom_graph
     extra = extra_edges(rom_dir(SEAGLASS) / "extra_edges.json")
-    assert len(extra) == 2
+    assert len(extra) == 3
     from pipeline.world.graph import build_graph as bg
     g = bg(rom, profile, maps, extra)
-    rides = {(e["from"], e["to"]) for e in g.edges if e.get("extra")}
-    assert rides == {("19.0:7", "19.1:7"), ("19.1:7", "19.0:7")} and g.notes["extra edges"] == 2
+    rides = {(e["from"], e["to"]) for e in g.edges if e.get("extra") and e["via"] == "cable car"}
+    assert rides == {("19.0:7", "19.1:7"), ("19.1:7", "19.0:7")} and g.notes["extra edges"] == 3
     assert not [d for d in g.dropped if d["kind"] == "extra"]
     route = max(_town_nodes(g, maps, "Route 112"), key=lambda n: n["tiles_count"])["id"]
     chimney = {n["id"] for n in g.nodes if n["map"] == "24.12"}

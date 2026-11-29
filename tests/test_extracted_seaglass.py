@@ -119,14 +119,16 @@ def test_places_have_signs_and_buildings_named_from_them():
 def test_world_graph_has_the_four_rides_and_the_cable_car():
     g = _load("world_graph")
     rides = {(e["from"].split(":")[0], e["to"].split(":")[0]): e for e in g["edges"]
-             if e["kind"] == "script_warp" and ("hide_flag" in e or "var_gated" in e)}
+             if e["kind"] == "script_warp" and ("hide_flag" in e or "var_gated" in e) and not e.get("extra")}
     assert set(rides) == {("0.11", "0.19"), ("0.11", "0.24"), ("0.19", "0.11"), ("0.24", "0.11")}
     assert [k for k, e in rides.items() if e.get("var_gated")] == [("0.19", "0.11")]
     assert all(e["hide_flag"] for k, e in rides.items() if k != ("0.19", "0.11"))
-    # fix round 5 Task 18: the cable car comes from extra_edges.json (game code picks its destination)
+    # fix round 5 Task 18: the cable car comes from extra_edges.json (game code picks its destination); the fix wave
+    # added Mr. Briney's cottage ride (live, offered while flag 739, which hides him, reads clear)
     cable = [e for e in g["edges"] if e.get("extra")]
     assert {(e["map"], tuple(e["at"]), e["to"].split(":")[0], e["via"]) for e in cable} == \
-        {("19.0", (6, 6), "19.1", "cable car"), ("19.1", (6, 6), "19.0", "cable car")}
+        {("19.0", (6, 6), "19.1", "cable car"), ("19.1", (6, 6), "19.0", "cable car"),
+         ("17.0", (5, 4), "0.11", "Mr. Briney's boat")}
     assert [e for e in g["edges"] if e.get("ride")] == list(rides.values()) + cable
 
 
@@ -135,11 +137,27 @@ def test_world_graph_keeps_the_variable_condition_of_its_var_gated_edges():
     the re-extraction writes the key; Task 25 re-extracted)."""
     g = _load("world_graph")
     gated = [e for e in g["edges"] if e.get("var_gated")]
-    assert len(gated) == 3 and sum("var_when" in e for e in gated) == 2      # Task 25's re-extraction wrote the key
+    assert len(gated) == 4 and sum("var_when" in e for e in gated) == 3      # Task 25's re-extraction wrote the key
     when = {(e["map"], tuple(e["at"])): e.get("var_when") for e in gated}
     assert when[("0.19", (0, 0))] and all(p[0] == {"var": 0x408E, "op": "==", "value": 1} for p in when[("0.19", (0, 0))])
     assert {c.get("var") for path in when[("0.46", (36, 6))] for c in path} == {0x405E, None}
     assert when[("15.13", (3, 1))] is None          # the stairs swap only on a special's result (not read)
+    assert when[("17.0", (5, 4))] == [[{"flag": 739, "set": False}]]       # the cottage ride (extra_edges.json)
+
+
+def test_travel_from_brineys_cottage_plans_over_his_ride_only_while_he_is_shown():
+    """Fix wave round 5, item 10 (live fault 3): the cottage talk was no ride, so travel_to("Dewford Town") walked out
+    toward Route 104's sail (not offered) and failed."""
+    from pipeline.exec.travel import GateView, Nav
+    from pipeline.world.graph import Graph
+
+    nav = Nav(Graph.from_json(_load("world_graph")))
+    dewford = {n["id"] for n in nav.graph.nodes if n["map"] == "0.11"}
+    shown = GateView(flag=lambda n: False if n == 739 else None, var=lambda n: 2 if n == 0x408E else None, rides=True)
+    p = nav.plan("17.0:0", dewford, shown)
+    assert p["edges"][0]["map"] == "17.0" and p["edges"][0]["at"] == [5, 4] and p["edges"][0]["ride"]
+    gone = GateView(flag=lambda n: n == 739, var=lambda n: 2 if n == 0x408E else None, rides=True)
+    assert nav.plan("17.0:0", dewford, gone).get("no_path")              # hidden, and the Route 104 sail reads off
 
 
 def test_mirage_tower_is_no_earlier_than_its_go_goggles_gate():
