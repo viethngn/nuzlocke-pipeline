@@ -2325,3 +2325,47 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the survey read the ROM and the engine source for each question the plan's writer had assumed from memory.
 - **Cost if wrong / revisit when:** a hack whose code does not match the variable finder's structure gets no variable reads (today's careful behaviour stays).
 - **Refs:** commits a0acde4, f14954f, de8690e, 20c6a82, 24d63cd, a05a26c, 09362d6, 4a12802; `.superpowers/sdd/2026-11-24-fix-round-5-gates-and-rom-independence/task-1-rom-survey.md`.
+
+### D-203 · 2026-11-30 · Round 5's build: the rulings made while the tasks were built
+- **By:** claude (under D-186)
+- **Scope:** general; rom:seaglass-3.0-b9f4d332 for the per-ROM data
+- **Decision:**
+  1. **Bosses.** Team-boss trainer class ids are seeded by hand in the per-ROM profile with an evidence line (found by class name on this ROM); the plan's automatic seeding from vanilla class names is not built (the vanilla profile has no trainer data). Two rival entries with no map drop out of `bosses.json`.
+  2. **Battle text.** Rules are built from the ROM's battle string table; English literals are the fallback, and a name containing "!" or "?" falls back too. Strings outside the table (evolution scene, party-menu switch refusals, "prevents switching") stay on fallback literals: finding them by English text is not allowed. The fled lines are matched page by page. A faint of one of our nicknames never counts as a foe's faint.
+  3. **Unconfirmed phrases.** A weather, terrain or loaf phrase the ROM does not confirm leaves the field in every state it may be in: a foe row shows the largest numbers, ours the smallest; a foe move fails only if it fails in every state, ours if in any; on a loaf doubt the foe is assumed to act and ours to loaf. A terrain doubt reuses the row key `weather_uncertain`. A RAM weather counts only for the read right after it (`ram_read`); a read with no verified weather leaves the doubt open.
+  4. **Battle prompts.** A yes/no is open when the battle script's current instruction is one of the ROM's four prompt commands (found from its command table) and its state byte reads 1; text is the fallback. The forfeit box (`endselectionscript`) is judged by text, so an A never answers yes to forfeiting. With an unread text printer, a box the script does not name waits; it is never pressed. A plain yes/no keeps the text's kind (`use_next`, `shift`), anything else stays `yes_no` and `answer_prompt` refuses it.
+  5. **Screens.** The title and main menu are `screen: "title" | "main_menu"` while `mode` stays `unknown` (a new mode would bypass six guards).
+  6. **Bench and field.** Pokémon are compared by personality and species; a switch to one that shares its personality with a fielded one (Shedinja beside Ninjask) is refused honestly ("not supported yet"). The actor's `began_in` reader stays (the recorder still writes it for `grind` starts).
+  7. **Rotating gates.** Planned only with orientations read live; a plan difference after a press stops the walk (`gate_mismatch`), it does not replan; the search has a bound (`gates_search_limit`); unread orientations or a refused puzzle refuse (`gates_unread`). With no gate file at all, walks behave as before (refusing every walk on every map would be worse).
+  8. **Place names.** A cut last word that fits exactly one place resolves.
+  9. **Help.** The title is documented as a screen; the unknown-exp Exp. Candy refusal is documented on `use_item` only; the Seaglass cable-car line is left out of `pipeline/` help.
+- **Why:** each was a choice the plan left open or got wrong; the task reports and reviews under the round's workspace give the evidence.
+- **Cost if wrong / revisit when:** a hack that adds its own battle prompt command is read by text; a hack whose team bosses are unseeded has none until its profile is seeded; a hack that redraws strings outside the table falls back to English for those readers.
+- **Refs:** commits f14954f … d5fb8bf (tasks 3 to 26 and 29); reports `task-*-report.md` under `.superpowers/sdd/2026-11-24-fix-round-5-gates-and-rom-independence/`.
+
+### D-204 · 2026-11-30 · Round 5's whole-round review, fix wave and follow-up
+- **By:** claude (under D-186)
+- **Scope:** general; rom:seaglass-3.0-b9f4d332 for the data
+- **Decision:**
+  1. **Walks.** A press that only turns the player in place is retried, never called `overshot`. The planner never walks legs toward a ride the game is not offering now; an unread condition stays a doubt. A walk that ends on a current waits until the ride ends (`interrupted/carried`).
+  2. **Trainer sight.** A trainer whose movement type has a range sees from every tile of that range, and `walk_to` re-reads trainers after each press. Sight stops at an object only on the player's own map: a live object whose template never moves, on a known compatible elevation (0 matches any; 15 is not treated as a wildcard). A map ahead's templates never block. Every doubt keeps the trainer. A single-trainer stop names a two-trainer tile further on; D-179 is unchanged.
+  3. **Rules.** Old area ids are remapped once in `RulesEngine.ledger`, so the engine, the recap and `area_info` agree; a key that is itself a current area id is never renamed. A Pokémon whose OT id and species match an entry of the ROM's in-game trade table, given for the species the table asks, is a trade (judged by the gift rules), never a loan; the table is extracted (`trades.json`).
+  4. **Extraction.** `world_graph` runs before `story`; when obstacle scripts disagree on a field move's badge, the latest badge wins. Mr. Briney's cottage ride is per-ROM data with `var_when [[flag 739 clear]]`: without the condition 22 areas read earlier (Slateport 5 to 0), which is unsafe.
+  5. **Battle.** `answer_prompt("yes")` with the cursor read on NO presses nothing (`cursor_on_no`); "no" presses B. `battle_turn` run is refused when the odds read `blocked` (unknown odds still press RUN: the game's refusal costs no turn).
+  6. **Data and dev.** `gTextPrinters` is 0x0203B540; `nuz dev heal-party` never heals a Pokémon dead by the rules.
+  7. **Process.** The fix wave started before the second live session ended; its findings went to one follow-up batch under its own re-review. The last sight fix (9ca2e63) was checked by the controller, not by a reviewer.
+- **Why:** three area reviews of the whole round (`final-review-*.md`), two live sessions and two re-reviews; each fix has a test that fails without it.
+- **Cost if wrong / revisit when:** range-wide sight errs large (more stops on routes with walking trainers); the trade rule judges a trade only if the table was extracted (ROM `x` has none: trades read as loans).
+- **Refs:** commits 4c168d5 … dea3b49 (fix wave), 3117d98 … 9ca2e63 (follow-up); `fix-wave-report.md`, `followup-report.md` and their re-reviews.
+
+### D-205 · 2026-11-30 · Round 5's live checks; `choose_party` stays gated; the five rounds end
+- **By:** claude (under D-186)
+- **Scope:** general; rom:seaglass-3.0-b9f4d332
+- **Decision:**
+  1. Three live sessions on `run-live-checks-3`: this round's tools (9 PASS, 3 FAILED, 1 NOT REACHED), the items earlier rounds could not reach (9 PASS, 2 FAILED, 7 NOT REACHED), and a re-check of every fault fixed since (8 FIXED, 0 not fixed). Stand-ins accepted: the Fortree two-trainer double for the Weather Institute's; Wally's step-count call for a random Match Call (this save lacked flag 0x12F, which the game's call roll needs); Norman reached by marking the gym's trainers beaten.
+  2. Task 28 is not built: this ROM has no story partner battle, so `choose_party` keeps its `not_live_checked` refusal on real runs.
+  3. Left open (named in the live-run notes): a current crossing a map edge ends `interrupted/script_lock`; the Sky Pillar trip says `no_path` from the sea (the graph builds Route 131 from base layout 47, the game loads 319); a replacement Truant battler's first turn (safe side); the doubles preview's missing first-turn rows for our right seat; and the review Minors in the round's reports.
+  4. With this round the five fix rounds after tides-04 (D-186) are complete; a real run starts again only when the user says so.
+- **Why:** D-174, D-181, D-182: each round ends proven on a test run.
+- **Cost if wrong / revisit when:** the not-reached checks (Trick Room, a full box, a real trade's OT id, the surf-bit poll) wait for a run that meets them.
+- **Refs:** commit 67da041; `task-27a-live-report.md`, `task-27b-live-report.md`, `task-27c-live-recheck-report.md`.

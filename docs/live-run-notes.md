@@ -1013,3 +1013,17 @@ Round 4 (the run record and the world data; plan `docs/superpowers/plans/2026-11
 311. `[world]` Trainer sight ignores an object standing in the line of sight: a double was predicted where the game started a single (re-check, fault 1). Open: round 5's fix wave.
 312. `[world]` `grind` on the route with the day-care fence ended `failed/blocked` on an object twice; `find_encounter` from the next tile worked. Open: round 5's fix wave.
 313. `[text]` A trigger stop on a same-map leg has no `resume`; `heal_at_center`'s trigger stop does not say "may start" or name the way through; the late area behind a variable-gated door answers "no route even with every gate open". Open: round 5 (variables are read there).
+
+## Fix round 5 after tides-04: what is closed (2026-11-30)
+Round 5 (rotating gates and ROM independence; plan `docs/superpowers/plans/2026-11-24-fix-round-5-gates-and-rom-independence.md`, decisions D-202 to D-205) was built in 28 tasks (Task 28, `choose_party` on real runs, is not built: no partner battle on this ROM), reviewed per task and as a whole in three areas, fixed in one wave plus one follow-up batch, and proven on the test run `run-live-checks-3` in three live sessions (18 PASS, 5 FAILED, 8 NOT REACHED; the re-check found all 8 fixed faults fixed). Closed: 186, 259, 264, 265, 269 (as far as the tools go: a call still stops a walk, the game locks the field), 279, 293, 294 (part), 296, 297, 311, 312; the live faults of round 5 below marked fixed. Not reached live: a turn-order-reversing field and a partner battle (neither is on this ROM), the whiteout texts, a full box, a real trade's OT id, the surf bit at the dismount, an Egg's nickname.
+
+**New items met during round 5's live checks** (full lists in `task-27a-live-report.md`, `task-27b-live-report.md`, `task-27c-live-recheck-report.md` under `.superpowers/sdd/2026-11-24-fix-round-5-gates-and-rom-independence/`):
+314. `[world]` Walks through rotating gates stopped as `interrupted/overshot` when a press only turned the player. Fixed (D-204 1).
+315. `[world]` `travel_to("Dewford Town")` from Mr. Briney's cottage walked out and failed `no_path`: the planner took a ride that was not offered. Fixed (D-204 1, 4).
+316. `[world]` Two trainers on the current routes and a two-trainer pair on Route 103 started battles with no stop: the trainers walk, and sight was read from their start tile only. Fixed (D-204 2).
+317. `[world]` `travel_to` over a current reported reached while the player was still carried. Fixed; a current that crosses a map edge now ends `interrupted/script_lock` with no hint (the next call says reached). Open.
+318. `[battle]` `battle_turn` run pressed RUN against Arena Trap (the game refused; no turn lost). Fixed (D-204 5).
+319. `[world]` Sky Pillar: `travel_to` says `no_path` from the sea; the graph builds Route 131 from base layout 47, the game loads 319. Open (honest refusal).
+320. `[battle]` A Truant battler that comes in after a faint loafs on its first turn; the preview says it acts (safe side). Open.
+321. `[battle]` The doubles preview had no rows for our right seat on the first turn (the foe's rows against it were there). Open.
+322. `[text]` The Briney ride stop keeps "may not be offered yet" while the ride is offered; the Groudon/Kyogre tile is listed as `unknown_effect` while the hint names the battle; the grid drew a trainer on Route 110 (10,19) where nobody stands. Open.
