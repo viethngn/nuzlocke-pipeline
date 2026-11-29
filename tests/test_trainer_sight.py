@@ -521,3 +521,26 @@ def test_a_single_trainer_stop_names_a_two_trainer_tile_further_on():
     r = make(sim).walk_to(7, 2)
     assert (r["reason"], (sim.s.x, sim.s.y)) == ("trainer_ahead", (1, 2)) and r["two_trainers"] is True, r
     assert "(5, 2)" in r["hint"] and "(5, 1)" in r["hint"] and "(5, 3)" in r["hint"]
+
+
+def test_a_map_aheads_templates_never_block_sight():
+    """Re-review I-1: a map ahead's objects are ROM templates (present when the hide flag is unread): their presence and
+    place are unknown, so a still NPC template in a trainer's line keeps the whole line."""
+    from pipeline.exec.travel import _template_objs
+    sim, ex = setup(make_world(), trainer(4, 0), flags=b"")
+    blocker = npc(2, 4, 2, FACE_DOWN)
+    blocker.flag_id = 0x500
+    sim.world.map.objects.append(blocker)
+    (w,) = ex._watchers(sim.s, sim.world, _template_objs(sim.s, sim.world))
+    assert {(4, 1), (4, 2), (4, 3)} <= w["tiles"]
+
+
+def test_an_object_blocks_only_on_a_compatible_elevation():
+    """Re-review M-1: trainer_see.c blocks the line at an object only when AreElevationsCompatible (0 matches any);
+    an object on another elevation (a bridge above) or of unknown elevation never removes a tile."""
+    for elev, blocked in ((3, True), (0, True), (4, False), (None, False)):
+        sim, ex = setup(make_world(), trainer(4, 0))
+        sim.world.map.objects.append(npc(2, 4, 2, FACE_DOWN))
+        sim.s.objects = [Obj(1, 4, 0, 3, 0, False), Obj(2, 4, 2, elev, 0, False)]
+        (w,) = ex._watchers(sim.s, sim.world)
+        assert ((4, 3) not in w["tiles"]) is blocked, elev

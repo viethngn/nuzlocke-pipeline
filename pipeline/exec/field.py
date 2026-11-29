@@ -336,31 +336,35 @@ class FieldMixin(StatusMixin):
         # planner, and one standing in a fence gap turns every leg back (a bump); past them only when nothing else is left
         into_npcs = frozenset(((t[0] - dx, t[1] - dy), d) for o in s.objects if not o.is_follower
                               for t in [(o.x, o.y)] for d, (dx, dy, _) in _DIRS.items())
-        boxed, tried = None, 0
-        for a in [*((t, into_npcs) for t in cands), *((t, frozenset()) for t in cands)]:
-            a, avoid = a
-            if tried >= TILE_CANDIDATES or (boxed and not avoid):
-                break
-            # an unreachable tile is not one of the TILE_CANDIDATES tried: the nearest ones may all be walled off live
-            # (an object the graph lets move stands in a fence gap) while the map's other grass is a short walk away
-            if a != here and plan_path(world, here, s.elevation, a, s.objects, avoid_grass=False, swim=swim,
-                                       blocked_edges=avoid) is None:
-                continue
-            tried += 1
-            boxed = boxed or a
-            best = None
-            for dx, dy, _ in _DIRS.values():
-                b = (a[0] + dx, a[1] + dy)
-                if not world.on_map(*b) or b in warps or b in battle or (b in sight and a not in sight):
+        boxed, seen_tiles = None, set()
+        for avoid in (into_npcs, frozenset()):      # the second pass also when the first found no pacing partner
+            tried = 0
+            for a in cands:
+                if tried >= TILE_CANDIDATES:
+                    break
+                if a in seen_tiles:
                     continue
-                p = plan_path(world, a, s.elevation, b, s.objects, avoid_grass=False, swim=swim)
-                if p is None or len(p) != 1:
+                # an unreachable tile is not one of the TILE_CANDIDATES tried: the nearest ones may all be walled off
+                # live (an object the graph lets move stands in a fence gap) while the map's other grass is a short walk
+                if a != here and plan_path(world, here, s.elevation, a, s.objects, avoid_grass=False, swim=swim,
+                                           blocked_edges=avoid) is None:
                     continue
-                if world.encounter_kind(*b) == kind:
-                    return [a, b]
-                best = best or [a, b]
-            if best:
-                return best
+                seen_tiles.add(a)
+                tried += 1
+                boxed = boxed or a
+                best = None
+                for dx, dy, _ in _DIRS.values():
+                    b = (a[0] + dx, a[1] + dy)
+                    if not world.on_map(*b) or b in warps or b in battle or (b in sight and a not in sight):
+                        continue
+                    p = plan_path(world, a, s.elevation, b, s.objects, avoid_grass=False, swim=swim)
+                    if p is None or len(p) != 1:
+                        continue
+                    if world.encounter_kind(*b) == kind:
+                        return [a, b]
+                    best = best or [a, b]
+                if best:
+                    return best
         return (boxed, None, "no_free_neighbour") if boxed else (nearest, None)
 
     # -- heal_at_center

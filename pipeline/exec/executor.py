@@ -529,9 +529,13 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
 
     def _watchers(self, s: GameState, world: World, objects=None) -> list[dict]:
         """Unbeaten trainers on `world`'s map with the tiles they see. Unknown (no flags, no ROM) counts as unbeaten.
-        `objects`: the map's live objects (default the player's map; [] for a map ahead: templates only)."""
+        `objects`: the map's objects (default the player's map, read live now; a map ahead passes its ROM templates).
+        Sight stops at an object only on the player's map: a live object read now whose template never moves and whose
+        elevation is compatible with the trainer's (trainer_see.c: AreElevationsCompatible; 0 matches any, an unknown
+        one never blocks). A map ahead's templates never block: their presence and place are not known."""
         live = {o.local_id: o for o in (s.objects if objects is None else objects) if not o.is_follower}
-        still = still_objects(world, list(live.values()))       # known present and never moving: they block sight
+        still = {} if objects is not None else {
+            p: live[i] for p, i in still_objects(world, list(live.values())).items()}
         out = []
         for t in world.map.objects:
             if not t.trainer_type or not t.trainer_range:
@@ -549,7 +553,10 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 rx, ry = max(1, t.range_x), max(1, t.range_y)
                 spots |= {(x, y) for x in range(t.x - rx, t.x + rx + 1) for y in range(t.y - ry, t.y + ry + 1)
                           if world.in_bounds(x, y) and not world.tile(x, y)[1]}
-            blockers = frozenset(p for p in still if p != at)
+            te = o.elevation if o else t.elevation
+            blockers = frozenset(p for p, b in still.items() if p != at and te is not None
+                                 and getattr(b, "elevation", None) is not None and (0 in (te, b.elevation)
+                                                                                    or te == b.elevation))
             out.append({"tiles": set().union(*(sight_tiles(world, *p, t.trainer_type, t.movement_type, t.trainer_range,
                                                            t.elevation, blockers) for p in spots)),
                         "at": list(at), **self._trainer_info(tid),
