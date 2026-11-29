@@ -450,3 +450,104 @@ def test_map_var_reads_a_temporary_variable_only_on_the_map_it_was_read_on():
     s.vars = bytes(b)
     assert map_var(s, "3.1")(0x4003) == 5 and map_var(s, "3.2")(0x4003) is None and map_var(s)(0x4003) is None
     assert map_var(s, "3.2")(0x4050) == 9 and map_var(s)(0x4050) == 9
+
+
+# -- Task 17 (round 5): rotating gates, planned over the orientations read live
+def _gate_corridor(extra_walls=()):
+    """Wall column x=4 open at (4,2) and (4,3), (3,3) walled: the only way east crosses the left edge of (4,2), where the
+    N arm of an L1 gate pivoting at (4,3)'s top-left corner lies (made-up gate)."""
+    walls = {(4, y) for y in range(H) if y not in (2, 3)} | {(3, 3), *extra_walls}
+    return make_world({t: (1, 0) for t in walls})
+
+
+def test_a_gate_arm_on_the_only_way_is_pushed_and_the_plan_carries_the_turn():
+    from tests.test_gates import L1, room
+    r, gp = room((4, 3, L1, 0)), []
+    assert plan_path(_gate_corridor(), (0, 2), 0, (7, 2), [], gates=(r, (0,)), gate_plan=gp) == ["right"] * 7
+    assert gp == [(0,)] * 3 + [(1,)] * 4                  # the step into (4,2) turns it clockwise
+
+
+def test_a_gate_whose_swing_is_walled_closes_the_way():
+    from tests.test_gates import L1, room
+    w = _gate_corridor({(4, 3)})                          # (4,3) is in the arm's swing
+    assert plan_path(w, (0, 2), 0, (7, 2), [], gates=(room((4, 3, L1, 0)), (0,))) is None
+    assert plan_path(w, (0, 2), 0, (7, 2), []) == ["right"] * 7       # gate-blind, the arm is not seen
+
+
+_TWO_GATE_WALLS = [(0, 1), (0, 3), (0, 4), (1, 2), (1, 5), (2, 2), (2, 3), (2, 4), (4, 0), (4, 4), (5, 1), (5, 4), (6, 5),
+                   (7, 2), (7, 3)]
+
+
+def test_two_gates_where_the_first_must_be_pushed_twice():
+    """Made-up room (found by search, each push checked necessary): gate 0 (shape 11, at 270) must turn twice and gate
+    1 (shape 9) once; with gate 0 allowed only one turn, or gate 1 held, there is no way."""
+    from tests.test_gates import TABLES, GateRoom, puzzle
+    w = make_world({t: (1, 0) for t in _TWO_GATE_WALLS})
+    p, o = puzzle((7, 1, 11, 3), (4, 2, 9, 0)), (3, 0)
+    r, gp = GateRoom(p, TABLES), []
+    path = plan_path(w, (0, 0), 0, (7, 0), [], gates=(r, o), gate_plan=gp)
+    assert path is not None
+    seq = [o, *gp]
+    assert [t for a, b in zip(seq, seq[1:]) for t in r.turns(a, b)] == [
+        {"gate": 1, "at": [4, 2], "from": 0, "to": 3}, {"gate": 0, "at": [7, 1], "from": 3, "to": 0},
+        {"gate": 0, "at": [7, 1], "from": 0, "to": 1}]
+
+    class Once(GateRoom):
+        def move_effect(self, dest, d, orient, solid):
+            e = super().move_effect(dest, d, orient, solid)
+            return (0, None) if e and e[1] and e[0] == 0 and orient[0] != 3 else e
+
+    class Held(GateRoom):
+        def move_effect(self, dest, d, orient, solid):
+            e = super().move_effect(dest, d, orient, solid)
+            return (1, None) if e and e[0] == 1 else e
+    assert plan_path(w, (0, 0), 0, (7, 0), [], gates=(Once(p, TABLES), o)) is None
+    assert plan_path(w, (0, 0), 0, (7, 0), [], gates=(Held(p, TABLES), o)) is None
+
+
+def test_the_gate_search_is_bounded(monkeypatch):
+    import pytest
+
+    import pipeline.exec.navigator as nav
+    from pipeline.world.gates import GateSearchLimit
+    from tests.test_gates import L1, room
+    monkeypatch.setattr(nav, "GATE_STATES", 10)
+    with pytest.raises(GateSearchLimit):
+        plan_path(_gate_corridor(), (0, 2), 0, (7, 2), [], gates=(room((4, 3, L1, 0)), (0,)))
+    assert plan_path(_gate_corridor(), (0, 2), 0, (7, 2), []) is not None    # no gates: no bound
+
+
+def test_fortree_gym_from_the_door_to_the_leader_over_the_gates_read_on_entry():
+    """The real puzzle (12.1) from the ROM with Task 2's entry bytes: a way from the door (15,24) to the leader's tile
+    (15,2) exists only by turning gates (item 293 found 99 steps); replaying it move by move agrees with the plan."""
+    import pytest
+    from tests.test_world_graph import ROM_FILE, SEAGLASS
+    if not ROM_FILE.exists():
+        pytest.skip("Seaglass ROM not present")
+    from pipeline.exec.navigator import DELTA
+    from pipeline.rom.extract.gates import find_gate_puzzles, find_gate_tables
+    from pipeline.rom.extract.maps import list_maps
+    from pipeline.rom.profile import load_profile
+    from pipeline.world.gates import GateRoom, solid
+    from pipeline.world.graph import MapSource, _make_world
+    from pipeline.world.mapdata import MAP_HEADER_SIZE, decode_map_header, read_grid
+    from pipeline.world.rom_image import RomImage
+    rom = RomImage(ROM_FILE)
+    maps = list_maps(rom, load_profile(SEAGLASS))
+    tables = find_gate_tables(rom)
+    r = GateRoom(find_gate_puzzles(rom, tables, maps)["puzzles"]["12.1"], tables)
+    m = next(m for m in maps if (m.group, m.num) == (12, 1))
+    md = decode_map_header(rom, rom.bytes_at(m.header_addr, MAP_HEADER_SIZE))
+    w = _make_world(MapSource("12.1", md, read_grid(rom, md)))
+    o = r.orient_from_vars({0x4000: 0x0201, 0x4001: 0x0101, 0x4002: 0x0000, 0x4003: 0x0200}.get)
+    gp = []
+    path = plan_path(w, (15, 24), w.tile(15, 24)[2], (15, 2), [], gates=(r, o), gate_plan=gp)
+    assert path is not None and 90 <= len(path) <= 110 and gp[-1] != o
+    x, y, cur = 15, 24, o
+    for d, want in zip(path, gp):
+        x, y = x + DELTA[d][0], y + DELTA[d][1]
+        eff = r.move_effect((x, y), d, cur, solid(w))
+        assert eff is None or eff[1] is not None
+        cur = cur if eff is None else eff[1]
+        assert cur == want
+    assert len(plan_path(w, (15, 24), w.tile(15, 24)[2], (15, 2), [])) < len(path)   # gate-blind: through the arms
