@@ -820,11 +820,12 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     suppressed = bool(fld.get("weather_suppressed") and fld.get("weather"))
     weathers = list(dict.fromkeys([fld.get("weather"), *(fld.get("weather_may_be") or []), *([None] * suppressed)]))
     terrains = list(dict.fromkeys([fld.get("terrain"), *(fld.get("terrain_may_be") or [])]))
+    # shortcut: product of states, collapse to per-axis extremes if a ROM shows many unconfirmed phrases
     flds = [{**fld, "weather": w, "terrain": t} for w in weathers for t in terrains]
     doubt = [f"{fld['weather']} is up but suppressed (Cloud Nine / Air Lock)"] if suppressed else []
-    doubt += [f"the {k} may also be {', '.join(v or 'none' for v in alts[1:])} ({fld.get('source')})"
-              for k, alts in (("weather", weathers[:len(weathers) - suppressed]), ("terrain", terrains))
-              if len(alts) > 1]
+    w_alts = [w for w in weathers[1:] if w is not None or not suppressed]     # Cloud Nine names its own "none"
+    doubt += [f"the {k} may also be {', '.join(v or 'none' for v in alts)} ({fld.get('source')})"
+              for k, alts in (("weather", w_alts), ("terrain", terrains[1:])) if alts]
     tail = "with and without it" if doubt == doubt[:suppressed] else "these"
     uncertain = "; ".join(doubt) + f": shown as the worse of {tail}"
     runs = ("with the weather", "without the weather") if len(flds) == 2 and suppressed else \
@@ -1017,8 +1018,12 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
 
     for side in SIDES:
         for row in rows[side]:
-            if "blocked" not in row and (why := move_fails(mons[side], row["_mv"], mons[other[side]], fld, rules,
-                                                           cond, side, game_type == "Singles")):
+            if "blocked" in row:
+                continue
+            whys = [move_fails(mons[side], row["_mv"], mons[other[side]], f, rules, cond, side, game_type == "Singles")
+                    for f in flds]
+            # the foe's fails only if it fails in every state the field may be in, ours if in any
+            if why := (whys[0] if all(whys) else None) if side == "foe" else next(filter(None, whys), None):
                 row["fails"] = why
 
     def assumed(side: str):
@@ -1052,6 +1057,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     can = {s: usable(s) for s in SIDES}
     bound_warns: list[str] = []      # a foe hit the plain numbers say cannot KO us, its unmodelled ability's bound can
     bare = min(reversed(flds), key=lambda f: bool(f["weather"]) + bool(f["terrain"]))
+    covered = max(flds, key=lambda f: bool(f["weather"]) + bool(f["terrain"]))
     for side in ("you", "foe"):
         user, target = mons[side], mons[other[side]]
         for row in rows[side]:
@@ -1142,8 +1148,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                 chk = next((c for c in chks if bool(c["works"]) == (side == "foe")), chks[0])
                 row["works"], row["why"] = chk["works"], chk["why"]
             # the weather and terrain only ever protect the target (no freeze in sun, Leaf Guard, Misty Terrain): the
-            # foe's in the field with the fewest of them
-            eff = secondary_summary(user, target, mv, rules, bare if side == "foe" else fld,
+            # foe's in the field with the fewest of them, ours with the most
+            eff = secondary_summary(user, target, mv, rules, bare if side == "foe" else covered,
                                     user_first=moves_first, target_side=other[side])
             if eff:
                 row["effects"] = eff
@@ -1281,8 +1287,11 @@ def switch_ins(state, tables, calc, bench, rules, cond) -> list[dict]:
         try:
             mon = _incoming(m, tables)
             name = m.nickname or mon.name
-            e = hazard_entry(mon, cond.hazards("you"), tables.type_chart(), terrain=fld.get("terrain"),
-                             gravity=bool(fld.get("gravity")))
+            # the worse entry over every terrain the field may be in (Misty Terrain may be gone unseen)
+            e = max((hazard_entry(mon, cond.hazards("you"), tables.type_chart(), terrain=t,
+                                  gravity=bool(fld.get("gravity")))
+                     for t in dict.fromkeys([fld.get("terrain"), *(fld.get("terrain_may_be") or [])])),
+                    key=lambda h: (h["status"] is not None, h["damage"]))
             mon.hp -= e["damage"]
             if e["status"]:
                 mon.status = {"name": e["status"], "sleep_turns": 0, "toxic_counter": 0}
