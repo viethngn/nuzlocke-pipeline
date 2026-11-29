@@ -351,3 +351,60 @@ def test_vanilla_profile_seeds_the_engine_flag_bases():
     from pipeline.rom.profile import load_reference
     fb = load_reference("BPEE_vanilla").mechanics["flag_bases"]
     assert (fb["trainer_flags_start"], fb["system_flags"]) == (0x500, 0x860) and fb["evidence"]
+
+
+# -- the Match Call window (fix round 5 task 7) ----------------------------------------------------------------------
+CALL_PIX, PRINTERS = 0x0200A000, 0x02009000
+CALL_TEXT = "… … … beep! ROXANNE: Oh, hello"
+STALE = "Registered GYM LEADER ROXANNE in the POKéNAV."
+
+
+def _call(text=CALL_TEXT, template=None, drawn=True, char=None, active=1, state=1, printer_proof=True):
+    """The field locked, window 0 cleared, window 1 a Match Call window (1.9.3 sMatchCallTextWindow) and its printer."""
+    from pipeline.state.reader import MATCH_CALL_WINDOW
+    from tests.test_dialogue import BOX_BYTES, TEXT, WIN, Mem, profile
+    m = Mem(lock=1, text=text, box=b"\x11" * BOX_BYTES)
+    wins = bytearray(m.mem[WIN])
+    wins[12:24] = (template or MATCH_CALL_WINDOW) + struct.pack("<I", CALL_PIX)
+    m.mem[WIN] = bytes(wins)
+    m.mem[CALL_PIX] = (b"\x88" * 40 + b"\xae\xea" if drawn else b"").ljust(28 * 4 * 32, b"\x88")
+    prn = bytearray(2 * 0x24)
+    prn[0x24:0x28] = struct.pack("<I", TEXT + 12 if char is None else char)
+    prn[0x24 + 4], prn[0x24 + 0x1B], prn[0x24 + 0x1C] = 1, active, state
+    m.mem[PRINTERS] = bytes(prn)
+    p = profile()
+    if printer_proof:
+        p.mechanics["battle_text_wait"] = {"kind": "verified", "printer": hex(PRINTERS), "evidence": ["t"]}
+    return read_state(m, p), m
+
+
+def test_a_match_call_is_read_from_its_own_window():
+    st, m = _call()
+    assert st.mode == "dialogue" and st.screen == "match_call" and st.text == CALL_TEXT and st.call_waits
+    assert st.box_sig is not None and m.trips == 2
+
+
+def test_a_match_call_window_without_a_glyph_has_no_text():
+    st, _ = _call(drawn=False)
+    assert st.screen == "match_call" and st.text == "" and not st.call_waits
+
+
+def test_the_calls_ellipsis_page_waits_for_a_but_never_shows_the_stale_field_message():
+    st, _ = _call(text=STALE, char=0x08A00000)          # the printer reads the ROM "……\\p", gStringVar4 is old
+    assert st.screen == "match_call" and st.text == "" and st.call_waits
+
+
+def test_a_call_page_still_printing_does_not_wait_and_a_printed_message_does():
+    assert not _call(state=0)[0].call_waits
+    assert _call(active=0, state=0)[0].call_waits       # PrintMessage waits for A once its printer is done
+
+
+def test_a_window_of_the_same_shape_but_another_template_is_no_call():
+    from pipeline.state.reader import MATCH_CALL_WINDOW
+    st, _ = _call(template=MATCH_CALL_WINDOW[:5] + bytes([12]) + MATCH_CALL_WINDOW[6:])   # palette 12, same geometry
+    assert st.mode == "dialogue" and st.screen is None and st.text == ""
+
+
+def test_without_a_verified_printer_a_call_reads_as_today():
+    st, _ = _call(printer_proof=False)
+    assert st.mode == "dialogue" and st.screen is None and st.text == ""

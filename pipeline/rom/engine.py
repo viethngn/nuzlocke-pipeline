@@ -34,6 +34,8 @@ ENGINE_FACTS: dict[str, str] = {
                                         "the BufferStringBattle table read",
     "pipeline.rom.extract.gates": "rotating_gate.c: the push tables (16 B each), swept tiles (8 x 4-byte entries), "
                                   "arm layout (12 x 8), the 8-byte puzzle entry, DIR_* order, VAR_TEMP_0 byte per gate",
+    "pipeline.state.reader": "the Match Call window template (match_call.c sMatchCallTextWindow, 8 bytes) and its "
+                             "PIXEL_FILL(8); gTextPrinters indexed by window id",
 }
 
 

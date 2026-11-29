@@ -563,3 +563,51 @@ def test_interact_off_the_field_says_what_the_screen_is_like_the_walk_tools():
     r = exw(sim).interact()
     assert (r["status"], r["reason"]) == ("failed", "not_in_overworld") and sim.presses == []
     assert "title screen" in r["hint"] and 'help("new_game")' in r["hint"]
+
+
+# -- the Match Call (fix round 5 task 7) -----------------------------------------------------------------------------
+class CallSim:
+    """A Match Call: its "……" page, then `pages` pages of one gStringVar4 message, each printing for a poll before it
+    waits for A; then the hang-up (window cleared, then removed while the lock holds) and the field. A press on a
+    screen that does not wait is recorded as blind."""
+
+    def __init__(self, pages):
+        self.msg = "\n".join(f"call page {i}" for i in range(pages))
+        self.seq = [("match_call", "", False, -1), ("match_call", "", True, -1)]
+        for i in range(pages):
+            self.seq += [("match_call", self.msg, False, i), ("match_call", self.msg, True, i)]
+        self.seq += [("match_call", "", False, 99), (None, "", False, 99), (None, "", False, 99)]
+        self.i, self.presses, self.blind = 0, [], 0
+
+    def press(self, seq):
+        self.presses.append(seq[0].keys[0])
+        if self.i < len(self.seq) and self.seq[self.i][2]:
+            self.i += 1
+        else:
+            self.blind += 1
+
+    def advance(self, n):
+        if self.i < len(self.seq) and not self.seq[self.i][2]:
+            self.i += 1
+
+    def read(self, c, p):
+        if self.i >= len(self.seq):
+            return GameState(frame=0, mode="overworld", map_group=0, map_num=0, x=0, y=0)
+        screen, text, waits, page = self.seq[self.i]
+        return GameState(frame=0, mode="dialogue", map_group=0, map_num=0, x=0, y=0, text=text, box_sig=page,
+                         screen=screen, call_waits=waits)
+
+
+def test_a_match_call_is_paged_to_its_end_pressing_only_where_a_page_waits():
+    sim = CallSim(25)
+    r = ex(sim).advance_dialog()
+    assert r["status"] == "done" and r["reason"] == "closed"
+    assert r["hint"] == sim.msg and len(r["hint"].split("\n")) == 25 and "Registered" not in r["hint"]
+    assert sim.presses == ["A"] * 26 and sim.blind == 0           # the "……" page and 25 message pages
+
+
+def test_a_match_call_stops_at_its_press_budget():
+    from pipeline.exec.dialogue import MATCH_CALL_PRESSES
+    sim = CallSim(80)
+    r = ex(sim).advance_dialog()
+    assert r["reason"] == "step_budget" and len(sim.presses) == MATCH_CALL_PRESSES and sim.blind == 0
