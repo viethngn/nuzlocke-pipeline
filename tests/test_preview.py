@@ -1225,6 +1225,42 @@ def test_suppressed_weather_ko_judged_at_the_larger_number():
     assert sup["switch_ins"][0]["theirs"][0]["weather_uncertain"]
 
 
+def test_an_unconfirmed_weather_phrase_takes_the_worse_of_the_states_it_leaves_open():
+    # rain's start is not confirmed on this ROM and no RAM weather: a Water row is the worse of rain and none
+    src = "text (unconfirmed phrases: it started to rain)"
+    me, foe = bmon(1, moves=(3, 2), ability=""), bmon(2, moves=(3, 2), ability="")
+    p = battle_preview(state(me, foe, fld(weather_may_be=["rain"], source=src)), T, FakeCalc())
+    gun, ember = p["theirs"]
+    assert gun["maxPct"] == 120 and ember["maxPct"] == 80          # the foe's: the in-rain Water, the dry Fire
+    mgun, member = p["mine"]
+    assert mgun["maxPct"] == 80 and member["maxPct"] == 40         # ours: the smaller of each
+    assert all("the weather may also be rain (" + src + ")" in r["weather_uncertain"] for r in p["theirs"] + p["mine"])
+    assert any("the weather may also be rain" in w for w in p["warnings"])
+    assert not any("Cloud Nine" in w for w in p["warnings"])
+    # no battle_text.json (no *_may_be keys) or nothing open: today's numbers, one calc per row
+    calc_open = FakeCalc()
+    battle_preview(state(bmon(1, moves=(3, 2), ability=""), bmon(2, moves=(3, 2), ability=""),
+                         fld(weather_may_be=["rain"], source=src)), T, calc_open)
+    for f in (fld(), fld(weather_may_be=[], terrain_may_be=[])):
+        calc = FakeCalc()
+        p = battle_preview(state(bmon(1, moves=(3, 2), ability=""), bmon(2, moves=(3, 2), ability=""), f), T, calc)
+        assert [r["maxPct"] for r in p["theirs"]] == [80, 80]
+        assert 0 < len(calc.calls) < len(calc_open.calls)        # one run per row, not two
+        assert not any("weather_uncertain" in r for r in p["theirs"] + p["mine"])
+
+
+def test_an_unconfirmed_terrain_phrase_takes_the_worse_of_the_states_it_leaves_open():
+    # Misty Terrain may be up unseen: the foe's Thunder Wave works (it works without it), ours does not
+    me, foe = bmon(1, moves=(4, 3), ability=""), bmon(2, moves=(4, 3), ability="")
+    calc = FakeCalc()
+    p = battle_preview(state(me, foe, fld(terrain_may_be=["misty"])), T, calc)
+    assert p["theirs"][0]["works"] is True and p["mine"][0]["works"] is False
+    assert {c[3]["terrain"] for c in calc.calls} == {None, "misty"}     # each damage row ran in both
+    assert "the terrain may also be misty" in p["theirs"][1]["weather_uncertain"]
+    plain = battle_preview(state(bmon(1, moves=(4, 3), ability=""), bmon(2, moves=(4, 3), ability="")), T, FakeCalc())
+    assert plain["mine"][0]["works"] is True
+
+
 def test_suppressed_weather_speed_accuracy_and_end_of_turn_take_the_worse_side():
     # Swift Swim: rain would double ours; suppressed, the foe is assumed to go first
     p = battle_preview(state(bmon(1, spe=40, ability="Swift Swim"), bmon(2, spe=50, ability=""), _sup()), T,

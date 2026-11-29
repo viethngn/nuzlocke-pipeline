@@ -118,6 +118,8 @@ class Texts:
 
     def __init__(self, data: dict | None = None):
         strings, other = (data or {}).get("strings") or {}, (data or {}).get("other") or {}
+        # does each hand-written phrase fragment occur in the ROM's battle strings; {} (no file): all confirmed
+        self.phrase_check: dict = (data or {}).get("phrase_check") or {}
         self._rules: dict[str, re.Pattern] = {}
         self._basis: dict[str, str] = {}
         for key, (src, fallback) in KEYS.items():

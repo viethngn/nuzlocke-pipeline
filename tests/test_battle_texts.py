@@ -70,3 +70,8 @@ def test_a_heal_line_in_the_roms_wording_is_a_residual_heal():
     t.texts = Texts(DATA)
     assert t._residual("Foe Zubat ate a bit of its Leftovers!") == ("Foe Zubat", "item", True, 16)
     assert HitTracker()._residual("Zubat's Leftovers restored its HP a little!") == ("Zubat", "item", True, 16)
+
+
+def test_the_rules_carry_the_roms_phrase_check():
+    assert Texts({**DATA, "phrase_check": {"loaf": False}}).phrase_check == {"loaf": False}
+    assert FALLBACK.phrase_check == {} and Texts(DATA).phrase_check == {}     # no file / no key: all confirmed
