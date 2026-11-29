@@ -1029,7 +1029,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         # an A only on a page the printer holds for it (unread printer: every page, as before): an A on a page that
         # prints or advances by itself can land on the next menu (the action menu, then the bag after a ball). Of idle
         # pages only the level-up box and the Pokédex page take an A; any other one that never moves ends in the quiet-frames timeout
-        if scr.printer == "printing":
+        if scr.printer == "printing" or scr.phase == "printing":    # the phase: a question the script calls no box yet
             self._wait(call, IDLE_STEP)
             return None
         # (the Pokédex page, live task 24: callback2 stays the battle's, the text stays "X's data was added to the

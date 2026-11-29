@@ -230,7 +230,10 @@ def read_screen(c: EmuClient, p: Profile, texts: Texts = FALLBACK) -> Screen:
         elif script and (got := script_prompt(c, p, res[-3:])) is not None:
             # the script decides: a '?' line with no box up (a timed wait, a double's defeat line) is no prompt
             kind, cursor = got
-            phase, basis = ("prompt", "script") if kind else ("printing" if pstate == "printing" else "busy", None)
+            # an unread printer would take "busy" as a page to press: a question line waits (a box no command of
+            # ours names, or one before it takes input) rather than get an A
+            phase, basis = ("prompt", "script") if kind else ("printing" if pstate == "printing" or (
+                pstate is None and is_prompt(text, None, waits_for_press(res[4]), texts)) else "busy", None)
         elif texts.any([k for k, _ in PROMPTS], flat(text)):
             phase = "prompt"                # a known question is a prompt whatever the printer does
         elif pstate == "printing":

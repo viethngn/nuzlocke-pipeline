@@ -81,7 +81,10 @@ def read_field_screen(c: EmuClient, p: Profile) -> FieldScreen:
     if mode == "battle":
         # a choosing controller wins over the text; a question is never answered by a blind A
         sp = script_prompt(c, p, res[-3:]) if script and chooser is None else None    # the script decides first
-        phase = kind[ctrls[chooser]] if chooser is not None else ("prompt" if sp[0] else "busy") if sp else \
+        # with an unread printer, a question line the script calls no box waits, never an A (doubles has no
+        # printing phase: it reads as a prompt, which presses nothing)
+        unread_q = pstate is None and is_prompt(text, None, waits_for_press(res[4]))
+        phase = kind[ctrls[chooser]] if chooser is not None else ("prompt" if sp[0] or unread_q else "busy") if sp else \
             "prompt" if is_prompt(text, "idle" if pstate == "printing" else pstate, waits_for_press(res[4])) \
             else "busy"   # doubles has no printing wait: as before
 
