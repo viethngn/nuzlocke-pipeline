@@ -126,16 +126,16 @@ def test_world_graph_has_the_four_rides():
 
 
 def test_world_graph_keeps_the_variable_condition_of_its_var_gated_edges():
-    """Fix round 5, Task 14: the Route 104 dock ride and the two swapped-layout doors carry `var_when` (skipped until
+    """Fix round 5, Task 14: the Route 104 dock ride and the Sky Pillar door carry `var_when` (skipped until
     the re-extraction writes the key)."""
     g = _load("world_graph")
     gated = [e for e in g["edges"] if e.get("var_gated")]
     if not any("var_when" in e for e in gated):
         pytest.skip("world_graph.json predates var_when")
-    when = {(e["map"], tuple(e["at"])): e["var_when"] for e in gated}
-    assert when[("0.19", (0, 0))] == [[{"var": 0x408E, "op": "==", "value": 1}]]
-    assert {v["var"] for path in when[("0.46", (36, 6))] for v in path} == {0x405E}
-    assert all("var_when" in e for e in gated)
+    when = {(e["map"], tuple(e["at"])): e.get("var_when") for e in gated}
+    assert when[("0.19", (0, 0))] and all(p[0] == {"var": 0x408E, "op": "==", "value": 1} for p in when[("0.19", (0, 0))])
+    assert {c.get("var") for path in when[("0.46", (36, 6))] for c in path} == {0x405E, None}
+    assert when[("15.13", (3, 1))] is None          # the stairs swap only on a special's result (not read)
 
 
 def test_mirage_tower_is_no_earlier_than_its_go_goggles_gate():

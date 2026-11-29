@@ -776,7 +776,7 @@ def script_warps(rom: RomImage, profile, maps) -> list[dict]:
                     if var_gated:
                         paths, over = script_paths(rom, sc, cmds, std)
                         own = [{"var": var, "op": "==", "value": value}] if var is not None else []
-                        when = None if over else _var_when([own + w for w, trail, _ in paths
+                        when = None if over else _var_when([(own + w, trail) for w, trail, _ in paths
                                                             if any(t.addr == c.addr for t in trail)])
                     out.append({"map": mk, "at": at, "dest": [c.args[1], c.args[2]], "warp_id": None, "xy": None,
                                 "cmd": c.name, "script": f"0x{sc:08X}", "ride": True, **who,
@@ -968,31 +968,69 @@ def layout_table(rom: RomImage, sources: list[MapSource]) -> int | None:
     return None
 
 
-def _var_when(whens: list) -> list | None:
-    """Each path's game-variable checks [{var, op, value}] (flag and item checks left out), one list per path; None when
-    a path checks something no reader can state (compare_var_to_var) or no path is known."""
+_BRANCHES = ("goto_if", "call_if", "gotostd_if", "callstd_if")
+
+
+def _unstated(trail) -> bool:
+    """The path branches on what its checks do not carry: a temporary or special variable's value (a special's or
+    specialvar's result; checkitem's is its {item} check), or a variable the script changed itself (addvar, copyvar...)
+    before comparing it, where the saved value is not the one compared."""
+    from pipeline.rom.extract.triggers import VAR_WRITES
+
+    written: set[int] = set()
+    for i, c in enumerate(trail):
+        if c.name in VAR_WRITES and c.name != "setvar" and c.args:
+            written.add(c.args[0])
+        elif c.name in ("compare_var_to_value", "compare_var_to_var") and c.args:
+            branched = i + 1 < len(trail) and trail[i + 1].name in _BRANCHES
+            item = i > 0 and trail[i - 1].name == "checkitem"
+            if branched and (c.args[0] in written or (c.args[0] >= GAME_VARS[1] and not item)):
+                return True
+    return False
+
+
+def _var_when(paths: list) -> list | None:
+    """From (checks, trail) per path: each path's checks, one list per path: {var, op, value} (a game variable),
+    {flag, set} and {item, held}; the script runs when every check of one path holds. None (unknown) when a path holds
+    a check of another kind ({check}: compare_var_to_var or a branch on an unread command), when _unstated, or when no
+    path is known. A var 0 entry (a coord event that runs on every step) is no condition."""
     out: list = []
-    for w in whens:
-        if any(c.get("check") == "compare_var_to_var" for c in w):
+    for w, trail in paths:
+        if any("check" in c for c in w) or _unstated(trail):
             return None
-        p = [c for c in w if "op" in c and GAME_VARS[0] <= c["var"] < GAME_VARS[1]]
+        p = [c for c in w if c.get("var", 1)]
         if p not in out:
             out.append(p)
     return out or None
 
 
-def _swap_condition(whens: list) -> object:
+def _swap_condition(paths: list) -> object:
     """The condition a layout swap (or a tile change) is reached under, from its script paths' checks: None when some
     path has none; [{flag, set}] for the fewest flag checks of a path that checks only flags; else {"var_when": ...}
     (_var_when), or "var" when that can not be stated. shortcut: a path's checks include those after the command; a
-    later check only makes the edge more conditional (the safe side)."""
+    later check only makes the edge more conditional (the safe side). `paths`: (checks, trail) per path."""
+    if any(_unstated(trail) for _w, trail in paths):
+        return "var"        # a branch its checks do not carry: no path's checks can be trusted as its condition
+    whens = [w for w, _trail in paths]
     if any(not w for w in whens):
         return None
     flags = [w for w in whens if all("flag" in c for c in w)]
     if flags:
         return min(flags, key=len)
-    when = _var_when(whens)
+    when = _var_when(paths)
     return {"var_when": when} if when is not None else "var"
+
+
+def _keep_cond(old, new):
+    """Two ways to one retiled tile: the least conditional wins (none, then flags, then a variable); two variable
+    conditions join their paths, and an unknown one ("var") makes the tile's unknown."""
+    def rank(c):
+        return 0 if c is None else 1 if isinstance(c, list) else 2
+    if rank(new) != rank(old) or rank(new) < 2:
+        return new if rank(new) < rank(old) else old
+    if isinstance(old, dict) and isinstance(new, dict):
+        return {"var_when": old["var_when"] + [p for p in new["var_when"] if p not in old["var_when"]]}
+    return "var"
 
 
 def retiled_tiles(rom: RomImage, profile, maps, sources: list[MapSource] | None = None) -> dict[str, dict]:
@@ -1005,12 +1043,9 @@ def retiled_tiles(rom: RomImage, profile, maps, sources: list[MapSource] | None 
     by_key = {s.key: s for s in sources or []}
     out: dict[str, dict] = {}
 
-    def keep(key, tile, cond):      # the least conditional way wins: none, then flags, then a variable
-        def rank(c):
-            return 0 if c is None else 1 if isinstance(c, list) else 2
+    def keep(key, tile, cond):
         tiles = out.setdefault(key, {})
-        if tile not in tiles or rank(cond) < rank(tiles[tile]):
-            tiles[tile] = cond
+        tiles[tile] = _keep_cond(tiles[tile], cond) if tile in tiles else cond
 
     swaps: dict[tuple[str, int], list] = {}
     cut: set[str] = set()
@@ -1038,7 +1073,7 @@ def retiled_tiles(rom: RomImage, profile, maps, sources: list[MapSource] | None 
                 when = own + when
                 for c in trail:
                     if c.name == "setmaplayoutindex":
-                        swaps.setdefault((key, c.args[0]), []).append(when)
+                        swaps.setdefault((key, c.args[0]), []).append((when, trail))
     table = layout_table(rom, sources) if swaps and sources else None
     infos = {f"{m.group}.{m.num}": m for m in maps}
     for (key, lid), whens in swaps.items():

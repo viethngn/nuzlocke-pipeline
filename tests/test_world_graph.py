@@ -671,10 +671,12 @@ def test_route_131s_sky_pillar_door_comes_from_its_swapped_layout():
         sources.append(MapSource(f"{m.group}.{m.num}", md, read_grid(rom, md)))
     assert layout_table(rom, sources) is not None
     late = retiled_tiles(rom, profile, maps, sources)
-    # Task 14: every path of its map script reaches the swap, behind 0x405E >= 4 or < 4
-    assert late["0.46"][(36, 6)] == {"var_when": [[{"var": 0x405E, "op": ">=", "value": 4}],
-                                                  [{"var": 0x405E, "op": "<", "value": 4}]]}
-    assert (3, 1) in late["15.13"]
+    # Task 14: every path of its map script reaches the swap (the checks guard only the weather)
+    ge, lt = {"var": 0x405E, "op": ">=", "value": 4}, {"var": 0x405E, "op": "<", "value": 4}
+    assert late["0.46"][(36, 6)] == {"var_when": [[ge, {"flag": 0x88A, "set": True}], [ge, {"flag": 0x88A, "set": False}],
+                                                  [lt]]}
+    # review of Task 14: the stairs swap only on a special's result, which is not read
+    assert late["15.13"][(3, 1)] == "var"
     # review finding 7: the E4 rooms place a closed door (behaviour 0x00) on (6,13): no walk-on warp there
     assert all((6, 13) not in late.get(k, {}) for k in ("16.0", "16.1", "16.2", "16.3"))
 
@@ -755,10 +757,76 @@ def test_a_layout_swap_behind_a_variable_check_gives_the_warp_its_var_when():
     from pipeline.world.graph import _swap_condition
 
     ge = {"var": 0x405E, "op": ">=", "value": 4}
-    assert _swap_condition([[ge]]) == {"var_when": [[ge]]}
-    assert _swap_condition([[ge], [{"check": "compare_var_to_var", "taken": True}]]) == "var"
+    assert _swap_condition([([ge], [])]) == {"var_when": [[ge]]}
+    assert _swap_condition([([ge], []), ([{"check": "compare_var_to_var", "taken": True}], [])]) == "var"
     a = make_map("0.0", ["_..."], warps=[warp(0, 0, 0, 1, 0)])
     b = make_map("0.1", ["..", ".."], warps=[warp(1, 0, 0, 0, 0)])
     (e,) = edges_of(build_graph_from_sources([a, b], retiled={"0.0": {(0, 0): {"var_when": [[ge]]}}}),
                     kind="warp", map="0.0")
     assert e["var_gated"] is True and e["var_when"] == [[ge]] and "layout_flags" not in e
+
+
+# -- review fixes: a condition the extractor can not carry makes the swap's variable state unknown ----------------
+
+def _u16(v):
+    return v.to_bytes(2, "little")
+
+
+def _swap_of(script: bytes):
+    """_swap_condition of the paths of `script` (at 0x3000) that reach its setmaplayoutindex."""
+    from pipeline.rom.extract.script import load_cmds
+    from pipeline.rom.extract.triggers import script_paths
+    from pipeline.world.graph import _swap_condition
+    from tests.test_extract_scan import B, STD, a
+
+    b = B()
+    b.put(0x3000, script)
+    b.put(0x3800, b"\xa7" + _u16(7) + b"\x02")                    # setmaplayoutindex 7; end
+    b.put(0x3900, b"\x02")
+    paths, _over = script_paths(b.rom(), a(0x3000), load_cmds(), a(STD))
+    return _swap_condition([(w, t) for w, t, _ in paths if any(c.name == "setmaplayoutindex" for c in t)])
+
+
+def _if(cond, off, call=False):
+    return (b"\x07" if call else b"\x06") + bytes([cond]) + (0x08000000 + off).to_bytes(4, "little")
+
+
+def _cmp(var, val):
+    return b"\x21" + _u16(var) + _u16(val)
+
+
+def test_a_swap_behind_a_specials_result_is_unknown():
+    """Review finding 1 (15.13's stairs): setvar 0x8004; special; compare VAR_RESULT, 0; call_if == swap."""
+    sc = b"\x16" + _u16(0x8004) + _u16(0x10) + b"\x25" + _u16(0xEA) + _cmp(0x800D, 0) + _if(1, 0x3800, call=True) \
+        + _cmp(0x40C0, 0) + _if(5, 0x3900) + b"\x02"
+    assert _swap_of(sc) == "var"
+
+
+def test_a_swaps_flag_check_stays_in_its_path():
+    """Review finding 2: compare var, 2; goto_if != end; checkflag F; goto_if unset end; swap."""
+    sc = _cmp(0x4050, 2) + _if(5, 0x3900) + b"\x2b" + _u16(0x123) + _if(0, 0x3900) + b"\xa7" + _u16(7) + b"\x02"
+    assert _swap_of(sc) == {"var_when": [[{"var": 0x4050, "op": "==", "value": 2}, {"flag": 0x123, "set": True}]]}
+
+
+def test_a_swap_behind_a_check_not_modelled_is_unknown():
+    """Review finding 3: a goto_if after a command _branch does not read gives a bare {check} entry."""
+    sc = _cmp(0x4050, 2) + _if(5, 0x3900) + b"\xa0" + _if(1, 0x3800) + b"\x02"
+    assert _swap_of(sc) == "var"
+
+
+def test_a_swap_behind_a_variable_the_script_changed_first_is_unknown():
+    """Review finding 4: addvar 0x4050, 1; compare 0x4050, 3; goto_if == swap: the saved value is not 3."""
+    sc = b"\x17" + _u16(0x4050) + _u16(1) + _cmp(0x4050, 3) + _if(1, 0x3800) + b"\x02"
+    assert _swap_of(sc) == "var"
+
+
+def test_two_variable_swaps_on_one_tile_join_and_an_unknown_one_wins():
+    """Review finding 5: keep() joined nothing; the first variable condition hid the other."""
+    from pipeline.world.graph import _keep_cond
+
+    ge = [[{"var": 0x405E, "op": ">=", "value": 4}]]
+    eq = [[{"var": 0x405F, "op": "==", "value": 1}]]
+    assert _keep_cond({"var_when": ge}, {"var_when": eq}) == {"var_when": ge + eq}
+    assert _keep_cond({"var_when": ge}, "var") == "var" and _keep_cond("var", {"var_when": ge}) == "var"
+    assert _keep_cond({"var_when": ge}, None) is None and _keep_cond({"var_when": ge}, [{"flag": 1, "set": True}]) \
+        == [{"flag": 1, "set": True}]
