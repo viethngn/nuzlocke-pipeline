@@ -41,8 +41,9 @@ USED = tuple(f"STRINGID_{n}" for n in (
 # sText_Trainer1WantsToBattle, sText_TwoTrainersWantToBattle); kept only when one pool string has them
 NAMED = {"trainer_intro": ("B_TRAINER1_CLASS", "B_TRAINER1_NAME"),
          "two_trainers_intro": ("B_TRAINER1_CLASS", "B_TRAINER1_NAME", "B_TRAINER2_CLASS", "B_TRAINER2_NAME")}
-# sub rX,#K; lsl rY,rX,#2; ldr rZ,[..] (register offset), at any byte: the even ones are checked in code
-_READER = re.compile(rb"(?s)(?=.[\x38-\x3f][\x80-\xbf]\x00.[\x58\x59])")
+# sub rX,#K; lsl rY,rX,#2, at any byte (the even ones are checked in code); the ldr rZ,[..] (register offset) follows
+# it directly or after one instruction (Seaglass's second reader has a `mov` there)
+_READER = re.compile(rb"(?s)(?=.[\x38-\x3f][\x80-\xbf]\x00)")
 
 
 def decode_template(data: bytes) -> str:
@@ -95,11 +96,15 @@ def find_battle_strings(rom) -> dict | None:
         o = m.start()
         if o % 2:
             continue
-        sub, lsl, ldr = struct.unpack_from("<3H", data, o)
+        sub, lsl = struct.unpack_from("<2H", data, o)
         x, k, y = (sub >> 8) & 7, sub & 0xFF, lsl & 7
-        rm, rn = (ldr >> 6) & 7, (ldr >> 3) & 7
-        if (lsl >> 3) & 7 != x or y not in (rm, rn):
+        if (lsl >> 3) & 7 != x:
             continue
+        lds = [h for h in struct.unpack_from("<2H", data, o + 4)
+               if h >> 9 == 0x2C and y in ((h >> 6) & 7, (h >> 3) & 7)] if o + 8 <= len(data) else []
+        if not lds:
+            continue
+        rm, rn = (lds[0] >> 6) & 7, (lds[0] >> 3) & 7
         t_reg = rn if rm == y else rm
         for q in range(o - 2, max(o - 18, 0), -2):    # the table's own literal load, a few instructions before
             h = data[q] | data[q + 1] << 8
@@ -121,6 +126,9 @@ def find_battle_strings(rom) -> dict | None:
 def _pool_strings(rom, reader: int, skip: set[int]) -> dict[int, str]:
     """Address -> template of each string the reader's function loads from its literal pools (not in `skip`): the
     function runs from the `push {.., lr}` before the reader to the next one, its pool words stepped over."""
+    # shortcut: the function is bounded by `push {.., lr}` halfwords: a next function without one (a leaf) adds its
+    # pool strings, a jump-table word 0x..B5.. cuts the walk short, no push within FN_REACH starts it mid-function;
+    # upgrade to ending at the `pop {.., pc}` / `bx lr` after the last pool word seen if a ROM shows one of these
     start = reader
     while start > reader - FN_REACH and rom.u16(start) >> 8 != 0xB5:
         start -= 2
@@ -185,10 +193,12 @@ def read_battle_text(rom) -> dict:
         if len(hits) == 1:
             other[key] = {"addr": f"0x{hits[0]:08X}", "template": pool.pop(hits[0])}
     other |= {f"pool.0x{a:08X}": {"addr": f"0x{a:08X}", "template": s} for a, s in sorted(pool.items())}
-    templates = list(table.values()) + [o["template"] for o in other.values()]
+    # a fragment's \n stands for any break: a build may break its line with 0xFA or 0xFB
+    flat = [s.replace("\\l", "\n").replace("\\p", "\n")
+            for s in list(table.values()) + [o["template"] for o in other.values()]]
     return {"table": {"addr": f"0x{t:08X}", "start": start, "count": count},
             "strings": strings, "other": other,
-            "phrase_check": {k: any(f in s for s in templates) for k, f in frags.items()},
+            "phrase_check": {k: any(f in s for s in flat) for k, f in frags.items()},
             "basis": found["basis"], "missing": [n for n in USED if n not in strings]}
 
 

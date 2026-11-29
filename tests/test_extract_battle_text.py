@@ -47,6 +47,31 @@ def test_the_table_is_found_by_its_reader_and_null_slots_are_allowed():
     assert "sub" in got["basis"]
 
 
+def with_reader(rom: RomImage, at: int, k: int, table: int, copy_from: int | None = None) -> RomImage:
+    """The ROM with a second reader at `at` (sub r3,#k, then a `mov r0,r6` between its lsl and ldr) of `table`, and
+    with `copy_from`, the table's MIN_SLOTS words copied there."""
+    data = bytearray(rom.bytes_at(0x08000000, len(rom)))
+    # push {r4,lr}; ldr r2,[pc,#0xC]; sub r3,#k; lsl r3,r3,#2; lsl r0,r6,#0; ldr r0,[r3,r2]; pop {r4,pc}
+    struct.pack_into("<7HxxI", data, at, 0xB510, 0x4A03, 0x3B00 | k, 0x009B, 0x0030, 0x5898, 0xBD10,
+                     0x08000000 + table)
+    if copy_from is not None:
+        data[table:table + 4 * MIN_SLOTS] = data[copy_from:copy_from + 4 * MIN_SLOTS]
+    return RomImage.from_bytes(bytes(data))
+
+
+def test_every_reader_votes_even_with_an_instruction_before_its_ldr():
+    got = find_battle_strings(with_reader(make_rom({}), 0x300, 12, TABLE))
+    assert got["start"] == 12 and "0x08000304" in got["basis"] and "0x08000204" in got["basis"]
+
+
+def test_readers_that_disagree_on_the_first_id_refuse():
+    assert find_battle_strings(with_reader(make_rom({}), 0x300, 13, TABLE)) is None
+
+
+def test_two_tables_each_with_a_reader_refuse():
+    assert find_battle_strings(with_reader(make_rom({}), 0x300, 12, 0x10000, copy_from=TABLE)) is None
+
+
 def test_no_reader_no_table():
     assert find_battle_strings(make_rom({}, code=False)) is None
 
@@ -72,6 +97,11 @@ def test_phrase_check_true_only_for_a_fragment_in_some_template():
     assert all(k.startswith(("field.", "conditions.")) or k in ("loaf", "recharge") for k in out["phrase_check"])
 
 
+def test_a_fragments_line_break_matches_a_scroll_or_page_break():
+    loaf = encode_text(LOAF[1].replace("\\n", "\n")).replace(b"\xfe", b"\xfa")
+    assert read_battle_text(make_rom({100: ph(ATK) + encode_text(" ")[:-1] + loaf}))["phrase_check"]["loaf"] is True
+
+
 def test_without_a_table_the_check_reads_the_whole_rom():
     out = read_battle_text(make_rom({}, code=False, extra=encode_text(RECHARGE[1].replace("\\n", "\n"))))
     assert out["table"] is None and out["strings"] == {} and out["other"] == {}
@@ -85,3 +115,4 @@ def test_seaglass():
     assert "gained" in out["strings"]["STRINGID_PKMNGAINEDEXP"]
     assert out["phrase_check"]["loaf"] and out["phrase_check"]["recharge"]
     assert "would like to battle" in out["other"]["trainer_intro"]["template"]
+    assert "0x08086FA0" in out["basis"] and "0x08088" in out["basis"]       # both readers vote (survey Q7)
