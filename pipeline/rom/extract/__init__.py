@@ -202,3 +202,5 @@ from pipeline.rom.extract.vars import step_vars  # noqa: E402
 STEPS["vars"] = Step(step_vars, deps=[])
 from pipeline.rom.extract.battle_text import step_battle_text  # noqa: E402
 STEPS["battle_text"] = Step(step_battle_text, deps=[])
+from pipeline.rom.extract.gates import step_rotating_gates  # noqa: E402
+STEPS["rotating_gates"] = Step(step_rotating_gates, deps=["maps"])
