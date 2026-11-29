@@ -24,6 +24,7 @@ FOLLOWER_LOCAL_ID = 0xFE
 MENU_BYTES = 12          # struct Menu: cursorPos @2, windowId @5
 WINDOW_BYTES = 12        # struct Window: bg @0 (0xFF = free)
 WINDOW_COUNT = 32
+VARS_START = 0x4000      # the engine's first saved variable; 0x8000 and up are the special vars, not in SaveBlock1
 TEXT_BYTES = 1000         # gStringVar4's size: a long speech is one string over many pages
 BOX_BYTES = 0x1000       # cap on the read of window 0's pixel buffer (Emerald's box: 27x4 tiles = 0xD80)
 
@@ -96,10 +97,25 @@ class GameState:
     player_id: int | None = None   # SaveBlock2 playerTrainerId (TID | SID << 16, as a Mon's ot_id); None when unread
     player_gender: str | None = None   # "male" / "female" from SaveBlock2 playerGender; None unread or not 0/1
     box_sig: int | None = None     # hash of window 0's pixels (a new page of the message changes it); None when unread
+    # Not dataclass fields (set by read_state after construction): get_state's asdict output stays as it was, raw bytes
+    # being no JSON. dataclasses.replace drops them, which reads as unread (None), never as a wrong value.
+    vars = b""                     # the SaveBlock1 vars array (u16 from VARS_START), b"" when the profile has no sb1.vars
+    trainer_flags_start = None     # profile.mechanics flag_bases.trainer_flags_start; None when absent
 
     def flag(self, n: int) -> bool:
         i = n // 8
         return i < len(self.flags) and bool(self.flags[i] >> (n % 8) & 1)
+
+    def var(self, n: int) -> int | None:
+        """Variable n's value; None when unread (no symbol, out of the array read, a special var), never 0."""
+        i = 2 * (n - VARS_START)
+        return struct.unpack_from("<H", self.vars, i)[0] if 0 <= i <= len(self.vars) - 2 else None
+
+    def trainer_beaten(self, tid: int) -> bool | None:
+        """Trainer tid's flag; None when the flag base is unknown or the flag lies past the flags read."""
+        if self.trainer_flags_start is None or (self.trainer_flags_start + tid) // 8 >= len(self.flags):
+            return None
+        return self.flag(self.trainer_flags_start + tid)
 
     def summary(self) -> dict:
         out = {
@@ -179,6 +195,7 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     text_sym = _optional(p, "gStringVar4")
     win_sym = _optional(p, "gWindows")
     flags_sym = _optional(p, "sb1.flags")
+    vars_sym = _optional(p, "sb1.vars")
     money_sym = _optional(p, "sb1.money")
     key_sym = _optional(p, "sb2.encryptionKey") if sb2_ptr else None
     tid_sym = _optional(p, "sb2.playerTrainerId") if sb2_ptr else None
@@ -240,6 +257,10 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     if flags_sym:
         flags_idx = len(ranges2)
         ranges2.append((sb1_base + flags_sym.addr, flags_sym.size))
+    vars_idx = -1
+    if vars_sym:
+        vars_idx = len(ranges2)
+        ranges2.append((sb1_base + vars_sym.addr, vars_sym.size))
     if money_sym and key_sym:
         money_idx = len(ranges2)
         ranges2.append((sb1_base + money_sym.addr, 4))
@@ -304,7 +325,7 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
 
     objects, elevation, facing = decode_objects(obj_raw) if obj_raw else ([], 0, None)
 
-    return GameState(
+    st = GameState(
         elevation=elevation, last_elevation=player_last_elevation(obj_raw) if obj_raw else None, facing=facing,
         objects=objects,
         frame=frame, mode=mode, map_group=map_group, map_num=map_num, x=x, y=y,
@@ -316,6 +337,9 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
         box_sig=hash(res2[box_idx]) if box_idx >= 0 else None,
         battle_format=battle_format(struct.unpack("<I", res2[btype_idx])[0]) if btype_idx >= 0 else None,
     )
+    st.vars = res2[vars_idx] if vars_idx >= 0 else b""
+    st.trainer_flags_start = p.mechanics.get("flag_bases", {}).get("trainer_flags_start")
+    return st
 
 
 def check_rom(c: EmuClient, p: Profile) -> None:
