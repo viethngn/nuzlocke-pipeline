@@ -1386,3 +1386,89 @@ def test_a_cut_word_never_picks_one_of_several_places():
     assert nv.resolve("granite ca")["maps"] == {"0.3"}
     r = nv.resolve("building door at 3")
     assert "maps" not in r and r["error"] == "unknown place 'building door at 3'"
+
+
+# -- Task 15 (round 5): doors, rides and swapped layouts are judged by the game's variables when they can be read
+def _vars(by):
+    import struct
+    b = bytearray(0x200)
+    for n, v in by.items():
+        struct.pack_into("<H", b, 2 * (n - 0x4000), v)
+    return bytes(b)
+
+
+def test_a_prompt_door_on_a_variable_is_open_or_closed_by_its_read_value_and_unknown_only_unread():
+    door = {**edge("8.1:0", "8.1:1", "script_warp", "prompt_door", at=(7, 105)),
+            "needs": [{"var": 0x4085, "op": ">=", "value": 6}]}
+    gates = GateView(var=lambda n: 6)
+    assert gates.check(door) == (True, None) and gates.unknown_doors([door]) == []
+    gates = GateView(var=lambda n: 2)
+    assert gates.check(door) == (False, "the door at (7, 105) of map 8.1 opens only while game variable 0x4085 >= 6 "
+                                        "(it reads 2)")
+    assert gates.unknown_doors([door]) == []
+    assert GateView().unknown_doors([door]) == [{"map": "8.1", "at": [7, 105], "needs": [
+        "while game variable 0x4085 >= 6 (not readable: tried at the door)"]}]
+
+
+def test_a_swapped_layouts_warp_follows_its_var_when_and_a_temporary_variable_stays_unknown():
+    when = [[{"var": 0x405E, "op": ">=", "value": 4}, {"flag": 5, "set": True}], [{"var": 0x405E, "op": "<", "value": 2}]]
+    warp = {**edge("0.46:0", "24.77:0", "warp", at=(36, 6)), "var_gated": True, "var_when": when}
+    assert GateView(var=lambda n: 4, flag=lambda n: True).check(warp) == (True, None)
+    assert GateView(var=lambda n: 1).check(warp) == (True, None)             # the second path holds
+    ok, why = GateView(var=lambda n: 3, flag=lambda n: True).check(warp)
+    assert not ok and "variable 0x405e is at least 4 and while flag 5 is set or while variable 0x405e is below 2" in why
+    assert "reads otherwise now" in why
+    ok, why = GateView(var=lambda n: 4, flag=lambda n: None).check(warp)    # the flag unread: not known open
+    assert not ok and "can not be read" in why
+    ok, why = GateView(var=lambda n: 4).check({k: v for k, v in warp.items() if k != "var_when"})
+    assert not ok and "can not be read" in why                                # an old graph: as before
+    from pipeline.exec.navigator import map_var
+    s = GameState(frame=0, mode="overworld", map_group=0, map_num=46, x=0, y=0)
+    s.vars = _vars({0x4001: 9})
+    temp = {**warp, "var_when": [[{"var": 0x4001, "op": "==", "value": 9}]]}
+    assert not GateView(var=map_var(s)).check(temp)[0]                       # a temporary variable: never judged
+
+
+def test_a_ride_offered_by_its_variable_has_no_doubt_and_one_not_offered_is_no_path_with_the_ride():
+    ride = {"var_gated": True, "var_when": [[{"var": 0x405E, "op": ">=", "value": 4}]]}
+    sim = _ride_sim(ride)
+    sim.s.vars = _vars({0x405E: 4})
+    r = sim.travel_to([0, 8])
+    assert r["reason"] == "ride" and "condition" not in r["ride"]
+    sim = _ride_sim(ride)
+    sim.s.vars = _vars({0x405E: 1})
+    r = sim.travel_to([0, 8])
+    assert (r["status"], r["reason"]) == ("failed", "no_path") and sim.walks == [] and r["ride"]["to"] == "0.7"
+    assert "not offered now" in r["hint"] and "variable 0x405e is at least 4" in r["hint"]
+    r = _ride_sim(ride).travel_to([0, 8])                                    # unread: today's doubt
+    assert r["reason"] == "ride" and "can not be read" in r["ride"]["condition"]
+
+
+def test_a_trigger_stop_on_a_same_map_walk_leg_has_a_resume():
+    """Round 4 live re-check N4: travel_to([0,25,34,62]) on Route 110 stopped at the rival trigger with no resume."""
+    sim = Sim()
+    sim.on_walk = lambda sim, x, y: {"status": "interrupted", "reason": "trainer_ahead", "steps": 2, "hint": "x",
+                                     "trigger": {"at": [1, 0], "kind": "scene", "battle": "trainer", "what": "w"}}
+    r = sim.travel_to([0, 0, 2, 0])
+    assert r["reason"] == "trainer_ahead" and r["trigger"]["at"] == [1, 0]
+    assert r["resume"].startswith("walk_to(1, 0) steps onto the trigger tile") and "fight_trainers=True" in r["resume"]
+
+
+def test_a_warp_the_live_grid_does_not_reach_names_its_own_gate_and_surf_never_every_gate_open():
+    """Round 4 live re-check N3 (Sky Pillar): no_path said "even with every gate open" with an empty `closed` while the
+    variable-gated door was the way (and Surf, which the party lacks, to reach it)."""
+    door = {**edge("0.6:1", "0.0:0", "warp", at=(2, 4)), "var_gated": True}
+    g = Graph(nodes=[node("0.6", 0), node("0.6", 1, "water"), node("0.0", 0)], edges=[door])
+    sim = _gym_sim((2, 0), SPLIT, walls=[(x, 2) for x in range(5)])
+    sim._travel_nav = Nav(g, map_names=NAMES, areas=AREAS)
+    sim.hm = {"Surf": False}
+    r = sim.travel_to([0, 0])
+    assert (r["status"], r["reason"]) == ("failed", "no_path") and sim.walks == []
+    assert [c["gate"] for c in r["closed"]] == ["var_gated", "surf"] and "every gate open" not in r["hint"]
+    assert "can not be read" in r["hint"] and "Surf needs its HM" in r["hint"]
+    sim = _gym_sim((2, 0), SPLIT, walls=[(x, 2) for x in range(5)])
+    sim._travel_nav = Nav(Graph(nodes=g.nodes, edges=[{**door, "var_when": [[{"var": 0x405E, "op": ">=", "value": 4}]]}]),
+                          map_names=NAMES, areas=AREAS)
+    sim.hm = {"Surf": False}
+    sim.s.vars = _vars({0x405E: 4})                                          # read open: only Surf closes it
+    assert [c["gate"] for c in sim.travel_to([0, 0])["closed"]] == ["surf"]

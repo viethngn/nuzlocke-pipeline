@@ -438,10 +438,19 @@ class FieldMixin(StatusMixin):
                 # fewest trainers whose sight the way crosses (none if any way is safe), then fewest steps
                 pick = min(routes, key=lambda r: (bool(r.get("two_trainers")), len(r["trainers_on_path"]), r["steps"]))
                 near = min(routes, key=lambda r: r["steps"])
-                seen = "; ".join(f"{t['trainer']}" + (f" ({', '.join(t['team'])})" if t.get("team") else "")
-                                 + f" at {tuple(t['at'])} on map {t['map']}"
-                                 + (' (a double battle: battle_turn({"orders": [...]}))' if t.get("double") else "")
-                                 for t in pick["trainers_on_path"])
+                def seen_one(t):
+                    if t.get("trigger"):     # a battle step trigger: walk_to onto its tile is its own way through
+                        x, y = t["at"]
+                        return (f"the step trigger at {(x, y)} on map {t['map']}, which "
+                                f"{'may start' if t.get('unread_var') else 'starts'} a battle with {t['trainer']}"
+                                + (f" ({t['unread_var']})" if t.get("unread_var") else "")
+                                + f" (walk_to({x}, {y}) to exactly that tile steps onto it"
+                                + ("" if t["map"] == key else f" once you are on map {t['map']}")
+                                + ", then call heal_at_center again)")
+                    return (f"{t['trainer']}" + (f" ({', '.join(t['team'])})" if t.get("team") else "")
+                            + f" at {tuple(t['at'])} on map {t['map']}"
+                            + (' (a double battle: battle_turn({"orders": [...]}))' if t.get("double") else ""))
+                seen = "; ".join(seen_one(t) for t in pick["trainers_on_path"])
                 if town:
                     why = f"the town you named ({town})"
                 elif pick["trainers_on_path"]:

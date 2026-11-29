@@ -12,11 +12,13 @@ from __future__ import annotations
 import difflib
 import heapq
 import json
+import operator
 import re
 from dataclasses import dataclass, field, replace
 from itertools import count
 
-from pipeline.exec.navigator import _DIRS, COSTLY_TRIGGERS, DELTA, TRAINER_FLAGS_START, double_walls, fires, plan_path, trigger_costs, trigger_view
+from pipeline.exec.navigator import (_DIRS, COSTLY_TRIGGERS, DELTA, TRAINER_FLAGS_START, _cond, double_walls, fires, live_triggers,
+                                     map_var, plan_path, trigger_costs, trigger_view)
 from pipeline.exec.result import GRASS_HINT, goal_result
 from pipeline.names import norm_words
 from pipeline.rom.extract.story import HM_BADGE
@@ -83,10 +85,50 @@ def is_ride(edge: dict) -> bool:
         edge.get("ride") or edge.get("hide_flag") or edge.get("var_gated"))
 
 
-def ride_absent(edge: dict, s) -> bool:
-    """The ride's hide flag reads set: the one who offers it is not on the map now."""
+_CMP = {"==": operator.eq, "!=": operator.ne, "<": operator.lt, ">": operator.gt, "<=": operator.le, ">=": operator.ge}
+
+
+def var_holds(c: dict, var) -> bool | None:
+    """Whether a {var, op, value} check holds as `var` (map_var) reads it; None when not read."""
+    v = var(c["var"])
+    return None if v is None else _CMP[c["op"]](v, c["value"])
+
+
+def when_holds(paths: list, var, flag, holds) -> bool | None:
+    """Whether a graph edge's `var_when` holds (graph.py: paths of {var, op, value}, {flag, set}, {item, held} checks;
+    the script runs when every check of one path holds). True when every check of some path reads holding; False when
+    every path has a check that reads failing; None otherwise. `flag` / `holds` give None when not read."""
+    def one(c):
+        if "var" in c:
+            return var_holds(c, var)
+        got = flag(c["flag"]) if "flag" in c else holds(c["item"]) if "item" in c else None
+        return None if got is None else bool(got) == (c["set"] if "flag" in c else c["held"])
+
+    def path(p):
+        r = [one(c) for c in p]
+        return False if False in r else None if None in r else True
+    r = [path(p) for p in paths]
+    return True if True in r else None if None in r else False
+
+
+def _when_text(paths: list, item_name) -> str:
+    return _first3(list(dict.fromkeys(" and ".join(_cond(c, item_name) for c in p) or "always" for p in paths)), " or ")
+
+
+def _ride_when(edge: dict, s, gates: GateView | None) -> bool | None:
+    """A var_gated ride's `var_when` as read now (None: no var_when, or a check not read)."""
+    if not edge.get("var_gated") or "var_when" not in edge:
+        return None
+    read = len(s.flags or b"")
+    return when_holds(edge["var_when"], map_var(s), lambda n: s.flag(n) if read > n // 8 else None,
+                      gates.holds if gates else lambda i: None)
+
+
+def ride_absent(edge: dict, s, gates: GateView | None = None) -> bool:
+    """The ride is not offered now: its hide flag reads set (the one who offers it is not on the map), or its script's
+    condition (`var_when`) reads failing on every path."""
     n = edge.get("hide_flag")
-    return bool(n) and len(s.flags or b"") > n // 8 and s.flag(n)
+    return bool(n) and len(s.flags or b"") > n // 8 and s.flag(n) or _ride_when(edge, s, gates) is False
 
 
 def ride_doubt(edge: dict, s, gates: GateView | None = None) -> str | None:
@@ -100,7 +142,12 @@ def ride_doubt(edge: dict, s, gates: GateView | None = None) -> str | None:
                    "reads set)")
     elif n and not (read > n // 8 and not s.flag(n)):
         why.append(f"the one who offers it is hidden while story flag {n} is set, and that flag is not known clear")
-    if edge.get("var_gated"):
+    when = _ride_when(edge, s, gates)
+    if when is False:
+        why.append("it is not offered now: its script runs only "
+                   + _when_text(edge["var_when"], lambda i: (gates.item_names if gates else {}).get(i, f"item {i}"))
+                   + ", which reads otherwise now")
+    elif edge.get("var_gated") and when is None:
         why.append("its script runs only while a game variable holds a value, which can not be read")
     ck = edge.get("checks") or {}
     if flags := [f for f in ck.get("flags", ()) if not (read > f // 8 and s.flag(f))]:
@@ -126,10 +173,14 @@ class GateView:
     item_names: dict[int, str] = field(default_factory=dict)
     unread: set[int] = field(default_factory=set)    # item ids whose own pocket can not be read: not known held
     rides: bool = False                              # plan over rides (travel_to walks to one and stops there)
+    var: object = lambda n: None                     # game variable n or None when unread (map_var: no temporary one)
 
     def holds(self, i: int) -> bool | None:
         """Item `i` is in the bag; None when its pocket (or the bag) can not be read."""
         return None if self.key_items is None or i in self.unread else i in self.key_items
+
+    def _item(self, i: int) -> str:
+        return self.item_names.get(i, f"item {i}")
 
     def check(self, edge: dict) -> tuple[bool, str | None]:
         """(open, why closed). A gate edge with `also` (a cluster mixing gates) is open only when every gate is."""
@@ -151,10 +202,15 @@ class GateView:
                     return False, (f"which room the door at {tuple(edge['at'])} of map {edge['map']} leads to is picked "
                                    + ("by a game variable" if "var" in n else f"by its {n.get('check')} check")
                                    + " (not readable)")
-            return True, None       # a lock that can not be read (a game variable) is named before the trip (unknown_doors)
+            return True, None       # a lock that can not be read (an unread game variable) is named before the trip (unknown_doors)
         if edge["kind"] == "warp" and edge.get("var_gated"):
+            ok = when_holds(edge["var_when"], self.var, self.flag, self.holds) if "var_when" in edge else None
+            if ok:
+                return True, None
             return False, (f"the warp at {tuple(edge['at'])} of map {edge['map']} is a door only in a layout a map "
-                           "script swaps in while a game variable holds a value, which can not be read")
+                           + ("script swaps in " + _when_text(edge["var_when"], self._item) + ", which reads otherwise now"
+                              if ok is False else
+                              "script swaps in while a game variable holds a value, which can not be read"))
         if edge["kind"] == "warp" and (lf := edge.get("layout_flags")):
             if all(bool(self.flag(c["flag"])) == c["set"] for c in lf):
                 return True, None
@@ -209,7 +265,7 @@ class GateView:
         return out
 
     def _need(self, n: dict) -> bool | None:
-        """Whether a prompt door's check holds now; None when it can not be read (a game variable, another check)."""
+        """Whether a prompt door's check holds now; None when it can not be read (an unread game variable, another check)."""
         if "flag" in n:
             return bool(self.flag(n["flag"])) == n["set"]
         if "trainer" in n:
@@ -217,6 +273,8 @@ class GateView:
         if "item" in n:
             have = self.holds(n["item"])
             return False if have is None else have == n["held"]
+        if "var" in n:
+            return var_holds(n, self.var)
         return None
 
     def need_text(self, n: dict) -> str:
@@ -229,7 +287,9 @@ class GateView:
             name = self.item_names.get(n["item"], f"item {n['item']}")
             return f"with {name} in the bag" if n["held"] else f"without {name} in the bag"
         if "var" in n:
-            return f"while game variable 0x{n['var']:04X} {n['op']} {n['value']} (not readable: tried at the door)"
+            v = self.var(n["var"])
+            return f"while game variable 0x{n['var']:04X} {n['op']} {n['value']} " + (
+                "(not readable: tried at the door)" if v is None else f"(it reads {v})")
         return f"when its {n.get('check')} check is {'true' if n.get('taken') else 'false'} (not readable: tried at the door)"
 
     def _flag_why(self, n: int, edge: dict) -> str:
@@ -600,15 +660,19 @@ class TravelMixin:
             mv = it.get("tm_move_name")
             if mv in HM_BADGE and str(it.get("name", "")).lower().startswith("hm"):
                 hm[mv] = (it["id"] in have) if known else None
-        return GateView(badges, hm, state.flag, self._nav().flag_setters, keys,
-                        {it["id"]: it["name"] for it in items.values() if "id" in it and it.get("name")}, unread)
+        read = len(state.flags or b"")      # an unread flag is None (falsy, as before; a var_when check needs it read)
+        return GateView(badges, hm, lambda n: state.flag(n) if read > n // 8 else None, self._nav().flag_setters, keys,
+                        {it["id"]: it["name"] for it in items.values() if "id" in it and it.get("name")}, unread,
+                        var=map_var(state))
 
     # -- step triggers
     def _step_triggers(self, s) -> tuple[dict, dict]:
-        """(this map's triggers.json records by tile, the {tile: elevations} plan_path costs). The bag is
-        read only when a push-back here needs an item. ({}, {}) without extracted world data: the walk is as before."""
+        """(this map's triggers.json records by tile, the {tile: elevations} plan_path costs), without the triggers whose
+        variable reads off (live_triggers). The bag is read only when a push-back here needs an item. ({}, {}) without
+        extracted world data: the walk is as before."""
+        key = f"{s.map_group}.{s.map_num}"
         try:
-            recs = getattr(self._nav(), "triggers", {}).get(f"{s.map_group}.{s.map_num}", {})
+            recs = live_triggers(getattr(self._nav(), "triggers", {}).get(key, {}), map_var(s, key))
         except Exception:  # noqa: BLE001 - no world graph or triggers.json: no triggers known
             return {}, {}
         keys = None
@@ -852,6 +916,7 @@ class TravelMixin:
 
         starts: dict[tuple[str, tuple[int, int]], int] = {}  # (node, tile) at each leg start -> legs before it
         for _ in range(max_legs + 1):
+            gates = replace(gates, var=map_var(s))      # the variables as this map's scripts left them
             here = self._locate(s, world)
             live = None
             if here is None:
@@ -867,9 +932,11 @@ class TravelMixin:
                     seen(r, len(legs))
                     total["steps"] += r.get("steps", 0)
                     if r["status"] != "done":
-                        return res(r["status"], r["reason"], self._state(), r.get("hint"),
-                                   **{k: True for k in ("double", "two_trainers", "detour") if r.get(k)},
-                                   **({"trigger": r["trigger"]} if r.get("trigger") else {}))
+                        if out := stop(r):      # as every leg's stop: with how to continue
+                            return out
+                        s = self._state()       # the walk changed map: plan again from there
+                        world = self.world_cache.get(self.client, self.profile, self.rom, s)
+                        continue
                     s = self._state()
                 return res("done", "reached", s, "already there" if not legs else None)
             plan = nav.plan(here, goal_nodes, gates) if here is not None else None
@@ -904,6 +971,9 @@ class TravelMixin:
                                         + (f", e.g. its warp tiles {tiles}" if tiles else "")
                                         + (f". Also {plan['reason']}" if plan["closed"] else ""), **more)
                     why = plan["reason"] if shut is None else "the player's region has no open way in the stored graph"
+                    if shut is None and not plan["closed"] and (closed := self._warp_closed(nav, here, tried, gates)):
+                        why, plan["closed"] = "closed by: " + "; ".join(
+                            f"{c['gate']} at {c['map']} {tuple(c['at'])} ({c['why']})" for c in closed), closed
                     return res("failed", "no_path", hint=why + seen_live + no_warp, **({"closed": plan["closed"]} | more))
             else:
                 # the door's own consent: `confirm` is only the encounter's. Every plan is checked: a live-grid leg
@@ -922,7 +992,7 @@ class TravelMixin:
                     edge = e
                 if is_ride(edge):       # travel_to never rides (D-199): walk to its start, stop, name it
                     ride, stand = self._ride(nav, edge, s, gates)
-                    if ride_absent(edge, s):     # nobody there to offer it: no walk to an empty start
+                    if ride_absent(edge, s, gates):     # not offered now: no walk to an empty start
                         return res("failed", "no_path", self._state(),
                                    f"the way to the target goes on by a ride to map {ride['to']}"
                                    + (f" ({ride['to_name']})" if ride.get("to_name") else "")
@@ -984,6 +1054,22 @@ class TravelMixin:
                 return res("interrupted", why, s, hint, **({"repeated_stop": True} if repeated else {}))
             world = self.world_cache.get(self.client, self.profile, self.rom, s)
         return res("interrupted", "leg_budget", hint="call travel_to again to continue")
+
+    def _warp_closed(self, nav, here, tried, gates) -> list[dict]:
+        """[{gate, map, at, why}] of what closes the `tried` warps (their far side leads on, the live grid does not reach
+        them): the warp's own gate (a swapped layout's condition) and Surf for one whose way in is on water."""
+        out = []
+        for e in (e for n in nav.by_map.get(nav.nodes[here]["map"], ()) for e in nav.out.get(n, ())
+                  if e["kind"] == "warp" and list(e["at"]) in tried):
+            ok, why = nav.check(e, gates)
+            if not ok:
+                out.append({"gate": "var_gated" if e.get("var_gated") else e["gate"], "map": e["map"], "at": e["at"],
+                            "why": why})
+            if nav.nodes[e["from"]]["kind"] == "water" and nav.nodes[here]["kind"] != "water":
+                ok, why = gates.check({"kind": "gate", "gate": "surf", "map": e["map"], "at": e["at"]})
+                if not ok:
+                    out.append({"gate": "surf", "map": e["map"], "at": e["at"], "why": why})
+        return out
 
     def _ride_plan(self, nav, here, goals, gates, plan, s) -> dict | None:
         """The plan over a ride when the way needs one: no other way, or a cheaper one over rides whose offer is not in
@@ -1062,7 +1148,8 @@ class TravelMixin:
                 walls = double_walls(watchers, False)     # the way walk_to plans without fight_trainers
                 path = plan_path(w, pos, elev, at, objs, swim=nav.nodes[e["from"]]["kind"] == "water",
                                  sight=set().union(*(t["tiles"] for t in watchers)), walls=walls,
-                                 triggers=trigger_costs(getattr(nav, "triggers", {}).get(key, {}), gates.key_items))
+                                 triggers=trigger_costs(getattr(nav, "triggers", {}).get(key, {}), gates.key_items,
+                                                        map_var(s, key)))
                 if path is None:
                     steps += abs(at[0] - pos[0]) + abs(at[1] - pos[1])
                 else:

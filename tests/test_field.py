@@ -465,6 +465,23 @@ def test_heal_refuses_at_once_when_every_way_crosses_a_trainers_sight():
     assert sim.heal_at_center(fight_trainers=True)["reason"] == "healed" and sim.travels == [[0, 5]]
 
 
+
+def test_heal_names_a_battle_trigger_as_one_that_may_start_and_its_own_narrow_way():
+    """Round 4 live re-check N5: the stop named the rival trigger like a trainer, without "may start" or walk_to."""
+    trig = {"trainer": "Pkmn Trainer May", "at": [16, 53], "map": "0.0", "unread_var":
+            "it runs only while variable 0x405a is 7, which is not read",
+            "trigger": {"at": [16, 53], "kind": "scene", "battle": "trainer", "what": "w"}}
+    ahead = {**trig, "at": [4, 4], "map": "0.9"}
+    ahead.pop("unread_var")
+    sim = two_center_sim([{"map": "0.5", "steps": 12, "trainers_on_path": [trig, ahead]}])
+    r = sim.heal_at_center()
+    assert r["reason"] == "trainer_ahead" and sim.travels == [] and sim.walks == []
+    assert ("the step trigger at (16, 53) on map 0.0, which may start a battle with Pkmn Trainer May (it runs only "
+            "while variable 0x405a is 7, which is not read) (walk_to(16, 53) to exactly that tile steps onto it, then "
+            "call heal_at_center again)") in r["hint"]
+    assert "the step trigger at (4, 4) on map 0.9, which starts a battle" in r["hint"]
+    assert "walk_to(4, 4) to exactly that tile steps onto it once you are on map 0.9" in r["hint"]
+
 def test_heal_ranks_a_double_trainer_like_any_and_a_two_trainer_tile_last():
     """D-156: a doubleBattle trainer is one trainer like any; a way across a tile two trainers see ranks last."""
     twins = {**RICK, "trainer": "Twins Gina & Mia", "double": True}
