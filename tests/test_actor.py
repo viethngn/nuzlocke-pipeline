@@ -101,6 +101,20 @@ def test_run_refused_in_trainer_battle():
     assert r["status"] == "failed" and r["reason"] == "illegal_action" and f.presses == []
 
 
+def test_a_run_the_odds_read_as_blocked_is_refused_with_nothing_pressed(monkeypatch):
+    """Follow-up item 4 (live B: Arena Trap, Wrap): battle_preview's run said blocked, yet RUN was pressed."""
+    seen = []
+    monkeypatch.setattr(actor_mod, "wild_run", lambda st, rules, tries: seen.append(tries) or
+                        {"chance": 0.0, "blocked": "the foe's Arena Trap (you are on the ground)"})
+    f, a = mk(simple_turn(), vals={"act": 3})
+    r = a.battle_turn({"run": True})
+    assert (r["status"], r["reason"]) == ("failed", "illegal_action") and f.presses == [], r
+    assert "Arena Trap" in r["hint"] and len(seen) == 1
+    monkeypatch.setattr(actor_mod, "wild_run", lambda st, rules, tries: {"chance": None, "unknown": "unread"})
+    f, a = mk(simple_turn(), vals={"act": 3})
+    assert a.battle_turn({"run": True})["reason"] != "illegal_action" and f.presses     # unknown: the game judges
+
+
 def test_no_pp_left_struggles_through_fight_and_one_empty_move_is_refused():
     n = simple_turn({"act": act(lambda f: {0: "nomoves"}.get(f.vals["act"])),
                      "nomoves": text("HOTWINGS has no\nmoves left!", "t1")})

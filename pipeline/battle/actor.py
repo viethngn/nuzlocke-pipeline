@@ -31,8 +31,9 @@ from pipeline.battle.hits import SPLIT, HitTracker
 from pipeline.battle.hits_doubles import FieldHitTracker, snap_row
 from pipeline.battle.learn import LearnMixin, learn_discovered
 from pipeline.battle.orders import fielded, switch_refusal
+from pipeline.battle.mechanics import rules_for
 from pipeline.battle.preview import (battle_preview, compact_turn, evolution_packet, move_learn_packet,
-                                     trainer_items)
+                                     trainer_items, wild_run)
 from pipeline.battle.screen import STABLE_FRAMES, Screen, flat, prompt_kind, read_screen, stable_overworld
 from pipeline.battle.seats import PARTNER_BATTLES_SUPPORTED, POSITIONS, seat, you_battlers
 from pipeline.battle.state import NATURES, read_battle
@@ -796,6 +797,13 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                 return "bad_action", "'run' must be true"
             if scr.is_trainer:      # unknown is allowed: in a trainer battle the game refuses RUN with harmless text
                 return "illegal_action", "no running from a trainer battle"
+            try:
+                why = scr.is_trainer is False and wild_run(st, rules_for(getattr(self.tables, "profile", None)),
+                                                           self._run_tries).get("blocked")
+            except Exception:  # noqa: BLE001 - odds unread: the game judges the RUN (a refusal there is harmless text)
+                why = None
+            if why:
+                return "illegal_action", f"RUN is blocked: {why}; nothing was pressed"
         return None
 
     def _check_switch(self, slot, active: tuple | int | None):
