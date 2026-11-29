@@ -425,3 +425,28 @@ def test_a_muddy_slope_is_crossed_only_downhill_and_an_acro_bike_tile_is_a_wall(
     assert plan_path(w, (2, 3), 0, (2, 0), [], climb=True) is not None
     bumpy = make_world({(x, 1): (1, 0) for x in range(W) if x != 2}, {(2, 1): B.MB_BUMPY_SLOPE})
     assert plan_path(bumpy, (2, 0), 0, (2, 2), []) is None and plan_path(bumpy, (2, 2), 0, (2, 0), []) is None
+
+
+# -- Task 15 (round 5): a trigger is judged by its own variable when it can be read
+def test_a_push_back_whose_variable_reads_off_costs_nothing_in_plan_path():
+    recs = {(3, 0): [trig((3, 0), var=0x4050, value=0)]}
+    p = plan_path(_fenced(), (0, 0), 3, (6, 0), [], triggers=trigger_costs(recs, set(), lambda n: 1))
+    assert p == ["right"] * 6
+    for var in (lambda n: 0, lambda n: None, None):            # on, unread, or no reader (an old caller): it costs
+        assert len(plan_path(_fenced(), (0, 0), 3, (6, 0), [], triggers=trigger_costs(recs, set(), var))) == 16
+
+
+def test_map_var_reads_a_temporary_variable_only_on_the_map_it_was_read_on():
+    import struct
+
+    from pipeline.exec.navigator import map_var
+    from pipeline.state.reader import GameState
+
+    s = GameState(frame=0, mode="overworld", map_group=3, map_num=1, x=0, y=0, party=[], facing="down", objects=[])
+    assert map_var(s, "3.1")(0x4050) is None                   # an old profile: no vars read
+    b = bytearray(0x200)
+    struct.pack_into("<H", b, 2 * 3, 5)
+    struct.pack_into("<H", b, 2 * 0x50, 9)
+    s.vars = bytes(b)
+    assert map_var(s, "3.1")(0x4003) == 5 and map_var(s, "3.2")(0x4003) is None and map_var(s)(0x4003) is None
+    assert map_var(s, "3.2")(0x4050) == 9 and map_var(s)(0x4050) == 9

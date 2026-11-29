@@ -4,6 +4,7 @@ from __future__ import annotations
 import heapq
 from itertools import count
 
+from pipeline.rom.extract.triggers import TEMP_VARS
 from pipeline.state.reader import Obj
 from pipeline.world import behaviors as B
 from pipeline.world.world import World, warps
@@ -22,7 +23,8 @@ LEDGE_COST = 2.0
 # "no seen tile if possible, else as few as possible"; upgrade to a lexicographic cost if walks ever get longer.
 SIGHT_COST = 1000.0
 # A step trigger that may push back or change the room costs as a seen tile: gone round when a way of similar length
-# exists, crossed when not. Never a wall: no variable is read, so the tool can not know whether it is still live.
+# exists, crossed when not. Never a wall: what its script does on each branch is not read. One whose own variable
+# reads off is no cost at all (live_triggers).
 TRIGGER_COST = SIGHT_COST
 COSTLY_TRIGGERS = ("push_back", "map_change", "unknown_effect", "unknown")
 WALL_COST = 1e6                 # a tile that starts a double battle: crossed only when nothing else is left
@@ -94,12 +96,39 @@ def fires(rec: dict, elevation: int) -> bool:
     return rec["elevation"] in (0, elevation)
 
 
-def trigger_costs(recs: dict, key_items: set[int] | None) -> dict[tuple[int, int], set[int]]:
+def map_var(s, key: str | None = None):
+    """The game variable reader (n -> value or None) for judging something on map `key` (None: on any map, a gate
+    judged before the trip) from state `s`: GameState.var, except that a temporary variable (the engine clears them
+    whenever a map loads) reads None unless `key` is the map `s` was read on. A state without variables reads None."""
+    var = getattr(s, "var", None) or (lambda n: None)
+    if key is not None and key == f"{s.map_group}.{s.map_num}":
+        return var
+    return lambda n: None if n in TEMP_VARS else var(n)
+
+
+def trigger_runs(rec: dict, var) -> bool | None:
+    """Whether a step trigger's script runs when stepped on now: the engine runs a coord event while its variable equals
+    its value (variable 0: on every step). None when `var` (map_var) can not read it."""
+    if not rec["var"]:
+        return True
+    v = var(rec["var"])
+    return None if v is None else v == rec["value"]
+
+
+def live_triggers(recs: dict, var) -> dict:
+    """`recs` (triggers.json records by tile) without the ones whose variable reads off (trigger_runs False): they are no
+    stop, no cost and no watcher. An unread variable keeps the record."""
+    out = {t: [r for r in rs if trigger_runs(r, var) is not False] for t, rs in recs.items()}
+    return {t: rs for t, rs in out.items() if rs}
+
+
+def trigger_costs(recs: dict, key_items: set[int] | None, var=None) -> dict[tuple[int, int], set[int]]:
     """{tile: elevations} of the step triggers (triggers.json records by tile) plan_path costs: a push-back (free when
     its item is in `key_items`; None: the bag is unread), a room change, an unknown effect or a scripted wild battle. A
-    scene or an ambient trigger costs nothing (a trainer battle one is a watcher: Executor._battle_triggers)."""
+    scene or an ambient trigger costs nothing (a trainer battle one is a watcher: Executor._battle_triggers). `var`
+    (map_var): a trigger whose variable reads off costs nothing."""
     out: dict[tuple[int, int], set[int]] = {}
-    for t, rs in recs.items():
+    for t, rs in (live_triggers(recs, var) if var else recs).items():
         for r in rs:
             if (r["kind"] in COSTLY_TRIGGERS or (r.get("battle") or {}).get("wild")) \
                     and not (r["kind"] == "push_back" and r["item"] in (key_items or ())):

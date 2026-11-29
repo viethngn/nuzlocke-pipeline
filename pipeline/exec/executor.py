@@ -9,7 +9,7 @@ from pipeline.exec.fishing import FishingMixin
 from pipeline.exec.grind import GrindMixin
 from pipeline.exec.items import ItemsMixin
 from pipeline.exec.navigator import (DELTA, TRAINER_FLAGS_START, _FACINGS, _offmap_ok, double_walls, ledge_landing, plan_path,
-                                     sight_tiles, still_objects, trigger_view)
+                                     live_triggers, map_var, sight_tiles, still_objects, trigger_runs, trigger_view)
 from pipeline.exec.mart import MartMixin
 from pipeline.exec.naming import NamingMixin
 from pipeline.exec.pc import PcMixin
@@ -530,14 +530,17 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         """The step triggers of `world`'s map whose script starts a trainer battle not yet fought, as watchers of their
         own tile (`trigger`: its trigger_view): walked around like a trainer's sight, stopped before, crossed only with
         fight_trainers. Fought: some branch's trainers all read beaten (a rival's one variant for this starter and
-        gender). Unknown (no flags) counts as not fought. The trigger's own variable is not read: a fought scene is told
-        by its trainer's flag. A scripted wild battle is not here (encounter_at_risk, _wild_triggers)."""
+        gender). Unknown (no flags) counts as not fought. One whose own variable reads off is left out (map_var: a
+        temporary one only on the map `s` was read on); read on, it "starts" a battle; unread, it "may start" one. A
+        scripted wild battle is not here (encounter_at_risk, _wild_triggers)."""
+        key = f"{world.map_group}.{world.map_num}"
         try:
-            recs = getattr(self._nav(), "triggers", {}).get(f"{world.map_group}.{world.map_num}", {})
+            recs = getattr(self._nav(), "triggers", {}).get(key, {})
         except Exception:  # noqa: BLE001 - no world data: no triggers known
             return []
+        var = map_var(s, key)
         out = []
-        for tile, rs in recs.items():
+        for tile, rs in live_triggers(recs, var).items():
             for r in rs:
                 groups = (r.get("battle") or {}).get("trainers")
                 if not groups or (s.flags and any(all(s.flag(TRAINER_FLAGS_START + t) for t in g) for g in groups)):
@@ -557,21 +560,22 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                                      for i in info]
                 if not s.flags:
                     w["beaten_unknown"] = "no flags"
-                if r["var"]:        # shortcut: game variables are not read yet; read them when the state has them
+                if trigger_runs(r, var) is None:
                     w["unread_var"] = f"it runs only while variable {r['var']:#x} is {r['value']}, which is not read"
                 out.append(w)
         return out
 
     def _wild_triggers(self, s: GameState) -> dict:
         """{tile: the stop's text} of this map's step triggers whose script starts a wild battle (a static encounter):
-        stopped before unless confirm=True. Its own variable is not read; when the map script that arms it does so only
-        under flag checks (`armed_while`) and they read otherwise, it is spent: no stop."""
+        stopped before unless confirm=True. One whose own variable reads off is spent: no stop; so is one whose map
+        script arms it only under flag checks (`armed_while`) that read otherwise."""
+        key = f"{s.map_group}.{s.map_num}"
         try:
-            recs = getattr(self._nav(), "triggers", {}).get(f"{s.map_group}.{s.map_num}", {})
+            recs = getattr(self._nav(), "triggers", {}).get(key, {})
         except Exception:  # noqa: BLE001 - no world data: no triggers known
             return {}
         out = {}
-        for tile, rs in recs.items():
+        for tile, rs in live_triggers(recs, map_var(s, key)).items():
             for r in rs:
                 arm = r.get("armed_while") or []
                 if arm and s.flags and not all(s.flag(c["flag"]) == c["set"] for c in arm):

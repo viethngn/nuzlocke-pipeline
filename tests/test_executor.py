@@ -1560,6 +1560,70 @@ def test_a_wild_battle_trigger_whose_arming_flag_reads_spent_does_not_stop():
     assert _with_triggers(sim, rec).walk_to(6, 0)["reason"] == "encounter_at_risk"
 
 
+
+# -- Task 15 (round 5): the walk tools read the game's variables
+def _vars(by):
+    import struct
+    b = bytearray(0x200)
+    for n, v in by.items():
+        struct.pack_into("<H", b, 2 * (n - 0x4000), v)
+    return bytes(b)
+
+
+def test_the_rival_trigger_is_judged_by_its_variable_when_it_can_be_read():
+    """Rustboro's rival trigger (var 0x405A, value 7) on the only way through: off -> no stop; on -> it starts a battle;
+    unread (an old profile, no sb1.vars) -> today's "may start" stop."""
+    cells = {(3, y): (1, 0) for y in range(1, H)}
+    rec = {**_battle_trig((3, 0)), "var": 0x405A, "value": 7}
+    sim = Sim(make_world(cells=cells), facing="right", walls=set(cells))
+    sim.s.flags, sim.s.vars = _flags(), _vars({0x405A: 3})
+    r = _with_triggers(sim, rec).walk_to(6, 0)
+    assert r["status"] == "done" and "trainers" not in r and (sim.s.x, sim.s.y) == (6, 0)
+    sim = Sim(make_world(cells=cells), facing="right", walls=set(cells))
+    sim.s.flags, sim.s.vars = _flags(), _vars({0x405A: 7})
+    r = _with_triggers(sim, rec).walk_to(6, 0)
+    assert r["reason"] == "trainer_ahead" and "the step trigger at (3, 0) starts a battle" in r["hint"]
+    assert "not read" not in r["hint"] and "unread_var" not in r["trainers"]["on_path"][0]
+    sim = Sim(make_world(cells=cells), facing="right", walls=set(cells))
+    sim.s.flags = _flags()
+    r = _with_triggers(sim, rec).walk_to(6, 0)
+    assert r["reason"] == "trainer_ahead" and "may start a battle" in r["hint"]
+    assert "variable 0x405a is 7, which is not read" in r["hint"]
+
+
+def test_a_push_back_whose_variable_reads_off_costs_nothing_and_is_not_named():
+    sim = _fence()
+    sim.s.vars = _vars({0x4003: 1})                          # the trigger runs only while 0x4003 is 0
+    r = _with_triggers(sim, _trig((3, 0), message=False)).walk_to(6, 0)
+    assert r["status"] == "done" and r["steps"] == 6 and "triggers_on_path" not in r
+    sim = _fence()
+    sim.s.vars = _vars({0x4003: 0})
+    assert _with_triggers(sim, _trig((3, 0), message=False)).walk_to(6, 0)["steps"] == 16
+
+
+def test_a_wild_battle_trigger_whose_variable_reads_off_does_not_stop():
+    cells = {(3, y): (1, 0) for y in range(1, H)}
+    sim = Sim(make_world(cells=cells), facing="right", walls=set(cells))
+    sim.s.vars = _vars({0x4003: 2})
+    ex = _with_triggers(sim, _battle_trig((3, 0), trainers=None, wild=[382]))
+    ex._species_cache = {"382": {"name": "Kyogre"}}
+    r = ex.walk_to(6, 0)
+    assert r["status"] == "done" and r["reason"] != "encounter_at_risk"
+
+
+def test_a_temporary_variable_of_a_map_ahead_is_never_judged_from_this_map():
+    """The engine clears VAR_TEMP_0..F whenever a map loads: one read on this map says nothing of the next one."""
+    cells = {(3, y): (1, 0) for y in range(1, H)}
+    sim = Sim(make_world(cells=cells), facing="right", walls=set(cells))
+    sim.s.flags, sim.s.vars = _flags(), _vars({0x4003: 5})
+    ex = _with_triggers(sim, _battle_trig((3, 0)))           # the trigger runs while 0x4003 is 0
+    assert ex._battle_triggers(sim.s, sim.world) == []        # this map: read off
+    ahead = make_world(cells=cells)
+    ahead.map_group, ahead.map_num = 0, 1
+    ex._travel_nav.triggers["0.1"] = ex._travel_nav.triggers["0.0"]
+    (w,) = ex._battle_triggers(sim.s, ahead)                  # the next map: not read, as today
+    assert "which is not read" in w["unread_var"]
+
 def test_a_battle_trigger_on_another_elevation_or_beside_an_arrival_stops_nothing():
     """Review finding 9: the trigger's elevation was ignored, and one next to an arrival tile gave a false
     trainer_ahead (it fires only when stepped on)."""
