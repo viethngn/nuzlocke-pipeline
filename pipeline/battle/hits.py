@@ -24,6 +24,7 @@ from pipeline.battle import condition_phrases as cph
 from pipeline.battle.conditions import FOE_PREFIXES, MOVE_RE, YOU_PREFIXES
 from pipeline.battle.field import normalize
 from pipeline.battle.seats import MOVE_TARGET
+from pipeline.rom.engine import load_engine_data
 
 SPLIT = re.compile(r"(?<=[!.…])\s+")
 FAINT_RE = re.compile(r"^(.+?) fainted!")
@@ -47,8 +48,8 @@ SELF_EFFECTS = {"EFFECT_EXPLOSION": "sacrifice", "EFFECT_MEMENTO": "sacrifice", 
                 "EFFECT_RECOIL_HP_25": "recoil"}
 SELF_TEXT = (("kept going and crashed", "crash"), ("cut its own hp and laid a curse", "hp_cost"))
 # A binding move (Wrap, Bind, Sand Tomb, Whirlpool, Infestation...) is EFFECT_HIT with this secondary MOVE_EFFECT
-# (include/constants/battle.h, expansion 1.9.3; every binding move's live preview row reads "100% effect 14")
-MOVE_EFFECT_WRAP = 14
+# (the engine's data file: 14 in expansion 1.9.3; every binding move's live preview row reads "100% effect 14")
+MOVE_EFFECT_WRAP = load_engine_data("move_effect_ids")["ids"]["MOVE_EFFECT_WRAP"]
 # Move targets with no Pokémon target (include/constants/battle.h, expansion 1.9.3, as seats.MOVE_TARGET; this ROM's
 # profile.mechanics.move_targets reads Swords Dance 16, Spikes 64, Haze 272): its user (Bulk Up; screens and Tailwind
 # are MOVE_TARGET_USER there too), the opponents' field (hazards), the whole field (weather, Trick Room)

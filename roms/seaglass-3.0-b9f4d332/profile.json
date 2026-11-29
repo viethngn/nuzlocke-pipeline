@@ -1306,7 +1306,8 @@
     "gen": 9,
     "overrides": {},
     "evidence": [
-      "expansion 1.9.3 GEN_LATEST=GEN_9; Seaglass docs list no B_* overrides"
+      "expansion 1.9.3 GEN_LATEST=GEN_9; Seaglass docs list no B_* overrides",
+      "engine pokeemerald-expansion 1.9.3: the struct layouts and tables confirmed on ROM anchors (D-015, D-055)"
     ],
     "badge_flags": [
       2151,
@@ -1518,7 +1519,8 @@
         "fits all 9 stored abilityNum reads and 7 battle abilities (Levitate, Inner Focus, Speed Boost, Neutralizing Gas, Blaze, Simple, Static via the empty-slot fallback) and round 3's Brawly (Sheer Force, Guts, Telepathy); 'first ability' and 'personality & 1' each fail on several",
         "not observed live: a hash on an empty slot 2 (it steps down to slot 1, then slot 0 if that is empty too; from the engine source, not measured on this ROM)"
       ]
-    }
+    },
+    "engine": "pokeemerald-expansion 1.9.3"
   },
   "symbols": {
     "gSaveBlock1Ptr": {

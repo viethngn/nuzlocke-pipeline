@@ -1,0 +1,51 @@
+"""The engine build whose constants `pipeline/` keeps (plan ruling 7): a ROM on another build reads them wrong, so
+`nuz doctor` checks `profile.mechanics["engine"]` against `ENGINE` (`engine_mismatch`)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+ENGINE = "pokeemerald-expansion 1.9.3"
+DATA_DIR = Path(__file__).resolve().parent / "data"
+
+# module -> what it holds from ENGINE (the inventory of ruling 7; a new engine constant adds its line here)
+ENGINE_FACTS: dict[str, str] = {
+    "pipeline.world.behaviors": "metatile behaviour ids (include/constants/metatile_behaviors.h)",
+    "pipeline.rom.tables": "MoveInfo / SpeciesInfo / ItemInfo offsets and the type chart; EFFECT_* names (data/*_move_effects.json)",
+    "pipeline.battle.mechanics": "MOVE_EFFECT_* ids (data/*_move_effect_ids.json), weather bits, gen rules",
+    "pipeline.battle.hits": "MOVE_EFFECT_WRAP (from the data file)",
+    "pipeline.rom.extract.script": "script command ids and argument sizes (data/*_script_cmds.json)",
+    "pipeline.rom.evo_methods": "EVO_* method ids (data/*_evolution_methods.json)",
+    "pipeline.rom.extract.scan": "special vars (VAR_RESULT, gSpecialVar_*), std item scripts, warp commands",
+    "pipeline.rom.extract.triggers": "OBJ_EVENT_ID_PLAYER, the special-var base, the compare operators",
+    "pipeline.rom.extract.flags": "VAR_RESULT, the VarGet base, sScriptConditionTable",
+    "pipeline.world.graph": "MAP_DYNAMIC, OBJ_EVENT_ID_PLAYER, VAR_LAST_TALKED, the saved / special var ranges",
+    "pipeline.battle.screen": "BATTLE_TYPE_DOUBLE and the text control code PAUSE_UNTIL_PRESS",
+    "pipeline.battle.seats": "BATTLE_TYPE_MULTI / TWO_OPPONENTS / INGAME_PARTNER, B_POSITION_*, MOVE_TARGET_*",
+    "pipeline.battle.state": "BATTLE_TYPE_TRAINER, the nature order",
+    "pipeline.exec.field": "SURFING_FLAG (PLAYER_AVATAR_FLAG_SURFING)",
+    "pipeline.exec.executor": "the trainerbattle command byte",
+    "pipeline.battle.choose_party": "PICKS (GetMaxBattleEntries) and the CONFIRM / CANCEL menu rows",
+    "pipeline.battle.condition_discovery": "STATUS3_* and the other status / field bit priors",
+}
+
+
+def engine_data(name: str) -> Path:
+    """The data file `name` of ENGINE, e.g. "move_effects" -> data/expansion_1_9_3_move_effects.json."""
+    return DATA_DIR / f"expansion_{ENGINE.rsplit(' ', 1)[1].replace('.', '_')}_{name}.json"
+
+
+def load_engine_data(name: str) -> dict:
+    return json.loads(engine_data(name).read_text())
+
+
+def engine_mismatch(profile) -> str | None:
+    """None when the profile's engine is ENGINE; else what is wrong, naming both."""
+    got = (profile.mechanics or {}).get("engine")
+    if got == ENGINE:
+        return None
+    if not got:
+        return (f"engine not recorded: profile.mechanics.engine is absent; the engine constants in pipeline/ are "
+                f"{ENGINE}'s (check the ROM's build, then record it)")
+    return f"engine mismatch: this ROM is built on {got}, the engine constants in pipeline/ are {ENGINE}'s"

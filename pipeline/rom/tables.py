@@ -12,14 +12,14 @@ from __future__ import annotations
 import json
 import struct
 from dataclasses import dataclass, field
-from pathlib import Path
 
 from pipeline.rom.charmap import REPLACEMENT, decode_text, encode_text
+from pipeline.rom.engine import engine_data
 from pipeline.rom.evo_methods import EVO_LEVEL, EVO_NONE
 from pipeline.rom.profile import Profile
 from pipeline.world.rom_image import ROM_BASE, RomImage
 
-EFFECTS_JSON = Path(__file__).resolve().parent / "data" / "expansion_1_9_3_move_effects.json"
+EFFECTS_JSON = engine_data("move_effects")
 
 # Expansion type ids -> @smogon/calc type names.
 TYPE_NAMES = {
