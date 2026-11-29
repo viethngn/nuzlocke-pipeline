@@ -1365,3 +1365,15 @@ def test_a_ride_from_the_per_rom_file_stops_at_its_attendant_like_any_ride():
     ride = r["ride"]
     assert (ride["map"], ride["at"], ride["stand"], ride["face"], ride["to"]) == ("0.0", [1, 1], [1, 2], "up", "0.1")
     assert "condition" not in ride and "never rides" in r["hint"]
+
+
+def test_a_cut_word_never_picks_one_of_several_places():
+    """Review of 24d63cd: "cav" named one cave of five; a cut word is a choice list, a cut number matches nothing."""
+    nv = nav()
+    nv.map_names = {**nv.map_names, "0.1": "Cave Of Origin", "0.3": "Granite Cave",
+                    "0.4": "Oldale Town: building (door at 39,29)"}
+    r = nv.resolve("cav")
+    assert "error" in r and r["did_you_mean"] == ["Cave Of Origin", "Granite Cave"]
+    assert nv.resolve("granite ca")["maps"] == {"0.3"}
+    r = nv.resolve("building door at 3")
+    assert "maps" not in r and r["error"] == "unknown place 'building door at 3'"
