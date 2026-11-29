@@ -224,6 +224,9 @@ TOPICS: dict[str, dict] = {
                   "rule static_and_gift_count off, no gift is unusable.",
                   "Pokemon a script lends you (yours left the party with no PC tool, faint or death, and others took "
                   "their place) are a loan: never the run's, they use no area, and their faints are no deaths.",
+                  "An in-game trade is no loan: when the one who arrives carries the original-trainer id and species "
+                  "of an entry of the ROM's trade table and the one who left is the species it asks for, the newcomer "
+                  "is a gift (judged by the gift rules above; `in_game_trade` on the gift names who was given).",
                   "A gift sent straight to the PC has an unknown level in the log."]},
     "new_game": {"question": "The game just started: how do I get through the scenes no tool knows?",
                  "tools": {"look": "see the screen before and after every press (get_state says mode unknown here)",
@@ -338,7 +341,12 @@ TOPICS: dict[str, dict] = {
                        "double battle against both) is walked around; when it is the only way the walk stops before "
                        "it with trainer_ahead, `double: true`, `two_trainers: true` and both trainers named, unless "
                        "fight_trainers=True (then it walks in; with two usable Pokemon that starts one double battle "
-                       "against both). detour_limit (default 1.5): before the first step, if the way around unbeaten "
+                       "against both). Sight is judged as the game does: an object that never moves (a live one, standing in the "
+                       "line) blocks a trainer's view past it; a trainer that walks (its ROM movement type has a range) "
+                       "is taken to see from every tile of its range; and the trainers are read again after each press "
+                       "(one that moved, appeared or stepped aside replans the way on). A single trainer's stop also "
+                       "names, with `two_trainers: true`, a tile two trainers see at once that the way "
+                       "fight_trainers=True would walk then crosses. detour_limit (default 1.5): before the first step, if the way around unbeaten "
                        "trainers' sight is longer than detour_limit x the short way, it stops with "
                        "interrupted/trainer_ahead and `detour: true`, nothing pressed; `trainers.detour_steps` is the"
                        " extra steps and `trainers.short_way` names the trainers only the short way meets; the hint "
@@ -354,7 +362,10 @@ TOPICS: dict[str, dict] = {
                        "cannot be read stops too (encounter_at_risk, \"the encounter rules could not be checked: "
                        "...\"): call again with confirm=True to go anyway. "
                        "failed/current_drift: a water current pushed you off the path again and again (pick a target "
-                       "downstream or go around). "
+                       "downstream or go around). A walk that ends on a current waits until the current lets go "
+                       "(bounded) before it judges the goal: interrupted/carried when it carried you off the goal tile "
+                       "(the goal is on the current: pick a calm tile), interrupted/still_moving when it still carried "
+                       "you at the last read (look first). "
                        "failed/unreachable (nothing pressed): the hint says what blocks the tile (the nearest tile "
                        "you can reach, or walls, water, ledges). A muddy slope is crossed only downhill (it slides you "
                        "to its foot; up only on the Mach Bike at full speed) and an Acro Bike tile (a bumpy slope, a "
@@ -401,7 +412,8 @@ TOPICS: dict[str, dict] = {
                        "pacing included, ever steps on one); "
                        "fight_trainers=True also steps on, but lifts every trainer stop of the call. One whose script "
                        "starts a wild battle stops before it with encounter_at_risk unless confirm=True (no longer once the flag its "
-                       "map script arms it under reads spent). "
+                       "map script arms it under reads spent); its hint says \"it runs while variable X is V (it reads W)\" when "
+                       "that variable is read, else that it is not read. "
                        "trainer_ahead with `detour: true` may carry `detour_triggers`: the step triggers the way "
                        "around crosses. trainer_ahead is also returned before a warp or a step off the map edge when "
                        "an unbeaten trainer of the next map sees the arrival tile or a tile next to it: `arrival` "
@@ -535,7 +547,9 @@ TOPICS: dict[str, dict] = {
                          "holding carries no variable doubt. When that story flag reads set (the one who offers it is "
                          "not there) or its variable condition reads failing, it is \"not offered now\" and nothing is "
                          "walked: failed/no_path with `ride`, the way closed until the ride is offered. The walk to the ride's start stops as "
-                         "any leg does. failed/ride: a ride a map script starts (no tile to walk to); the hint"
+                         "any leg does; that holds when the ride is behind a warp too, and such a ride is never planned while "
+                         "another ride or way exists. A leg a current carried on (carried) is planned on from where "
+                         "you settled. failed/ride: a ride a map script starts (no tile to walk to); the hint"
                          " says so. Any other story script still closes the way (no_path).",
             "find_encounter": "Ends done/battle when one begins; interrupted on a stop while pacing (dialogue, a map "
                               "change, step_budget after max_steps; rods: max_casts). failed with nothing pressed: "
@@ -771,7 +785,9 @@ TOPICS: dict[str, dict] = {
                            "personality with one on the field (a Shedinja beside its Ninjask) is refused "
                            "(illegal_action, \"... not supported yet\"); nothing is pressed if the menu is not as expected; the foe hits the "
                            "incoming Pokemon this turn (the preview's `switch_ins`). {\"run\": true}: refused with "
-                           "nothing pressed in a known trainer battle; allowed while the battle kind cannot be read "
+                           "nothing pressed in a known trainer battle, and in a wild battle whose preview `run` reads `blocked` "
+                           "(failed/illegal_action, the reason in the hint: Arena Trap, a binding move...); allowed "
+                           "while the battle kind cannot be read "
                            "(in a trainer battle the game itself then says no). {\"item\": name, \"target\": ...}: by its"
                            " in-game name, if the rules allow items in battle: medicine on the party slot `target` "
                            "(from 0 as for switch, or a nickname; the in-battle menu's own order is matched by "
@@ -912,7 +928,9 @@ TOPICS: dict[str, dict] = {
                              "hatch scene is not discovered. It works the same in a trainer double battle (a party "
                              "menu then stops as battle_turn's choose_switch, with `position`); "
                              "interrupted/double_battle_unsupported in a wild double battle or one beside a partner "
-                             "(nothing pressed: call ask_user). Refused with nothing pressed: failed/wrong_tool on a learn-move "
+                             "(nothing pressed: call ask_user). Refused with nothing pressed: failed/cursor_on_no for \"yes\" "
+                             "while the yes/no cursor reads on NO (A would answer No; \"no\" always presses B), "
+                             "failed/wrong_tool on a learn-move "
                              "or \"Stop learning X?\" prompt (use learn_move), failed/unknown_prompt on a prompt it does "
                              "not handle (`text` in the result). Its refusals in a battle carry `prompt_basis` "
                              "(\"script\" or \"text\", as get_state) beside `prompt_kind`.",
@@ -997,7 +1015,7 @@ TOPICS: dict[str, dict] = {
                         "(logged as a rule_note). An Exp. Candy's exp comes from this ROM's candy exp table "
                         "(profile.mechanics.exp_candy); while that table is not known an Exp. Candy under a level cap "
                         "is refused too (cap_unknown, \"this ROM's candy exp table is not known\"; allow_over_cap=True "
-                        "uses it anyway, logged as a rule_note; Rare Candy still works). allow_over_cap only lifts this refusal: a ROM with its own Rare "
+                        "uses it anyway, logged as a rule_note over_cap with `unknown: [\"candy_exp\"]`; Rare Candy still works). allow_over_cap only lifts this refusal: a ROM with its own Rare "
                         "Candy cap still answers failed/no_effect. Repels: use_repel. An unknown name (unknown_name) "
                         "or an index past the party (bad_slot) is refused with the party by index in the hint, "
                         "nothing pressed; `resolved` names who the slot went to.",
@@ -1170,7 +1188,8 @@ TOPICS: dict[str, dict] = {
             "battle_turn": "play a battle grind handed back"},
         "details": {
             "grind": "It searches only a used area's land encounter tiles (grass, sand, ash, cave floor: the ROM's tile "
-                     "table). "
+                     "table), first those reached without stepping into a live object's tile (one may stand in a "
+                     "fence gap). "
                      "`target_level` defaults to the level cap, or 100 with caps off. "
                      "Refused with nothing pressed: failed/bad_move (not a damaging move of the lead, by slot or "
                      "name), failed/bad_max_battles (1..100), failed/no_party, failed/cap_unknown (caps on but "
