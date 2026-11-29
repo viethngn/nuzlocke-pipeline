@@ -866,9 +866,9 @@ def test_an_extra_ride_joins_two_regions_the_scripts_can_not():
     assert (e["ride"], e["via"], e["extra"]) == (True, "cable car", True)
     assert "checks" not in e and "var_gated" not in e and not g.dropped and g.notes["extra edges"] == 1
     ck = {"flags": [5], "items": []}
-    e, = edges_of(build_graph_from_sources([up, down], extra=[_cable(checks=ck, var_when=[[[0x40A3, 1]]])]),
-                  kind="script_warp")
-    assert (e["checks"], e["var_gated"], e["var_when"]) == (ck, True, [[[0x40A3, 1]]])
+    when = [[{"var": 0x40A3, "op": "==", "value": 1}]]
+    e, = edges_of(build_graph_from_sources([up, down], extra=[_cable(checks=ck, var_when=when)]), kind="script_warp")
+    assert (e["checks"], e["var_gated"], e["var_when"]) == (ck, True, when)
 
 
 def test_an_extra_ride_on_a_wall_or_a_missing_map_is_dropped_and_adds_nothing():
@@ -890,10 +890,16 @@ def test_extra_edges_reads_the_file_and_refuses_a_record_off_the_schema(tmp_path
     path.write_text(json.dumps({"schema": "...", "edges": [_cable()]}))
     assert extra_edges(path) == [_cable()]
     for bad in (_cable(at=[1]), _cable(dest=[0, 1]), _cable(basis="guess"), _cable(ride=False),
-                _cable(checks={"flags": []}), _cable(via=""), {k: v for k, v in _cable().items() if k != "evidence"}):
+                _cable(checks={"flags": []}), _cable(via=""), {k: v for k, v in _cable().items() if k != "evidence"},
+                _cable(var_when=[[[0x40A3, 1]]]), _cable(var_when=[[{"var": 0x40A3, "op": "=", "value": 1}]])):
         path.write_text(json.dumps({"edges": [bad]}))
         with pytest.raises(ValueError):
             extra_edges(path)
+    path.write_text(json.dumps({"schema": "..."}))
+    with pytest.raises(ValueError):
+        extra_edges(path)
+    path.write_text(json.dumps({"edges": [_cable(var_when=[[{"var": 0x40A3, "op": ">=", "value": 1}, {"flag": 5, "set": True}]])]}))
+    assert extra_edges(path)[0]["var_when"][0][1] == {"flag": 5, "set": True}
 
 
 @needs_rom

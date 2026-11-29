@@ -9,7 +9,7 @@ from pipeline.exec.fishing import FishingMixin
 from pipeline.exec.grind import GrindMixin
 from pipeline.exec.items import ItemsMixin
 from pipeline.exec.navigator import (DELTA, _FACINGS, beaten_unknown, _offmap_ok, double_walls, ledge_landing, plan_path,
-                                     live_triggers, map_var, sight_tiles, still_objects, trigger_runs, trigger_view)
+                                     armed_values, live_triggers, map_var, sight_tiles, still_objects, trigger_runs, trigger_view)
 from pipeline.exec.mart import MartMixin
 from pipeline.exec.naming import NamingMixin
 from pipeline.exec.pc import PcMixin
@@ -560,8 +560,9 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                                      for i in info]
                 if not s.flags:
                     w["beaten_unknown"] = "no flags"
-                if trigger_runs(r, var) is None:
-                    w["unread_var"] = f"it runs only while variable {r['var']:#x} is {r['value']}, which is not read"
+                if trigger_runs(r, var, armed_values(recs)) is None:
+                    w["unread_var"] = (f"it runs only while variable {r['var']:#x} is {r['value']}, which is not read "
+                                       "or another step trigger here can set")
                 out.append(w)
         return out
 

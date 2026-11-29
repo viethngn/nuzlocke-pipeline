@@ -1570,6 +1570,26 @@ def _vars(by):
     return bytes(b)
 
 
+def test_a_push_back_another_trigger_on_the_way_can_arm_is_not_judged_off():
+    """The 29.11 shape: a scene at (1,0) runs at 0x4001 == 1 and sets it to 0; the push-back at (3,0) runs at 0. Read at
+    1 before the first press, (3,0) still costs: the walk goes round rather than step onto it once the scene armed it."""
+    sim = _fence()
+    sim.s.vars = _vars({0x4001: 1})
+    scene = {**_trig((1, 0), kind="scene", moves=False, message=False), "var": 0x4001, "value": 1,
+             "sets": {"flags": [], "vars": [[0x4001, 0]]}}
+    push = {**_trig((3, 0)), "var": 0x4001, "value": 0, "sets": {"flags": [], "vars": [[0x4001, 1]]}}
+
+    def hook(sim, key):
+        sim.step(key)
+        if (sim.s.x, sim.s.y) == (1, 0) and sim.s.var(0x4001) == 1:
+            sim.s.vars = _vars({0x4001: 0})          # the scene's setvar, no message
+        assert (sim.s.x, sim.s.y) != (3, 0), "stepped onto the push-back the scene armed"
+        return True
+    sim.hook = hook
+    r = _with_triggers(sim, scene, push).walk_to(6, 0)
+    assert r["status"] == "done" and r["steps"] == 16
+
+
 def test_the_rival_trigger_is_judged_by_its_variable_when_it_can_be_read():
     """Rustboro's rival trigger (var 0x405A, value 7) on the only way through: off -> no stop; on -> it starts a battle;
     unread (an old profile, no sb1.vars) -> today's "may start" stop."""
