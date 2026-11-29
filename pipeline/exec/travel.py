@@ -131,22 +131,27 @@ def ride_absent(edge: dict, s, gates: GateView | None = None) -> bool:
     return bool(n) and len(s.flags or b"") > n // 8 and s.flag(n) or _ride_when(edge, s, gates) is False
 
 
+def gate_label(edge: dict) -> str:
+    """What closes an edge, as a word: its gate, or for a warp the swapped layout's condition kind."""
+    return "var_gated" if edge.get("var_gated") else "layout_flags" if edge.get("layout_flags") else edge["gate"]
+
+
 def ride_doubt(edge: dict, s, gates: GateView | None = None) -> str | None:
     """Why a ride may not be offered now, in words; None when nothing known stands in its way. The flags and items
     its script checks (`checks`) count when not known set / held: what each check decides is not read."""
     why = []
     n = edge.get("hide_flag")
     read = len(s.flags or b"")
-    if ride_absent(edge, s):
+    if n and read > n // 8 and s.flag(n):
         why.append(f"it is not offered now: the one who offers it is not there (story flag {n}, which hides them, "
                    "reads set)")
     elif n and not (read > n // 8 and not s.flag(n)):
         why.append(f"the one who offers it is hidden while story flag {n} is set, and that flag is not known clear")
     when = _ride_when(edge, s, gates)
     if when is False:
-        why.append("it is not offered now: its script runs only "
+        why.append("it is not offered now: its variable condition does not hold now (its script runs only "
                    + _when_text(edge["var_when"], lambda i: (gates.item_names if gates else {}).get(i, f"item {i}"))
-                   + ", which reads otherwise now")
+                   + ", which reads otherwise)")
     elif edge.get("var_gated") and when is None:
         why.append("its script runs only while a game variable holds a value, which can not be read")
     ck = edge.get("checks") or {}
@@ -474,7 +479,7 @@ class Nav:
         for e in free[1]:
             ok, why = self.check(e, gates)
             if not ok:
-                closed.append({"gate": e["gate"], "map": e["map"], "at": e["at"], "why": why})
+                closed.append({"gate": gate_label(e), "map": e["map"], "at": e["at"], "why": why})
         return {"no_path": True, "closed": closed,
                 "reason": "closed by: " + "; ".join(f"{c['gate']} at {c['map']} {tuple(c['at'])} ({c['why']})"
                                                     for c in closed)}
@@ -937,7 +942,7 @@ class TravelMixin:
 
         starts: dict[tuple[str, tuple[int, int]], int] = {}  # (node, tile) at each leg start -> legs before it
         for _ in range(max_legs + 1):
-            gates = replace(gates, var=map_var(s))      # the variables as this map's scripts left them
+            gates = self._gate_view(s)      # flags, bag and the variables as this map's scripts left them
             here = self._locate(s, world)
             live = None
             if here is None:
@@ -1018,7 +1023,7 @@ class TravelMixin:
                                    f"the way to the target goes on by a ride to map {ride['to']}"
                                    + (f" ({ride['to_name']})" if ride.get("to_name") else "")
                                    + f" that is not offered now: {ride['condition'].split(': ', 1)[1]}. The way is "
-                                   "closed until the ride is offered (a story step shows its giver); nothing was pressed",
+                                   "closed until the ride is offered; nothing was pressed",
                                    ride=ride, closed=[])
                     if stand is not None and (s.x, s.y) != stand:
                         r = self.walk_to(*stand, avoid_grass=avoid_grass, swim=nav.nodes[here]["kind"] == "water",
@@ -1084,7 +1089,7 @@ class TravelMixin:
                   if e["kind"] == "warp" and list(e["at"]) in tried):
             ok, why = nav.check(e, gates)
             if not ok:
-                out.append({"gate": "var_gated" if e.get("var_gated") else e["gate"], "map": e["map"], "at": e["at"],
+                out.append({"gate": gate_label(e), "map": e["map"], "at": e["at"],
                             "why": why})
             if nav.nodes[e["from"]]["kind"] == "water" and nav.nodes[here]["kind"] != "water":
                 ok, why = gates.check({"kind": "gate", "gate": "surf", "map": e["map"], "at": e["at"]})

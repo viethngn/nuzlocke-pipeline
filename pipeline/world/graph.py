@@ -1153,11 +1153,18 @@ def extra_edges(path) -> list[dict]:
     path = Path(path)
     if not path.exists():
         return []
-    recs = json.loads(path.read_text())["edges"]
+    recs = json.loads(path.read_text()).get("edges")
+    if not isinstance(recs, list):
+        raise ValueError(f"{path}: no \"edges\" list")
     key = re.compile(r"\d+\.\d+")
 
     def xy(v) -> bool:
         return isinstance(v, list) and len(v) == 2 and all(isinstance(i, int) for i in v)
+
+    def check(c) -> bool:      # one var_when check, in the shapes travel.when_holds reads
+        return isinstance(c, dict) and (set(c) == {"var", "op", "value"} and c["op"] in ("==", "!=", "<", ">", "<=", ">=")
+                                        and isinstance(c["var"], int) and isinstance(c["value"], int)
+                                        or set(c) == {"flag", "set"} or set(c) == {"item", "held"})
     for i, x in enumerate(recs):
         ck = x.get("checks")
         if not (set(x) == EXTRA_KEYS and x["kind"] == "script_warp" and x["ride"] is True
@@ -1165,7 +1172,8 @@ def extra_edges(path) -> list[dict]:
                 and xy(x["at"]) and xy(x["dest_at"]) and isinstance(x["via"], str) and x["via"]
                 and isinstance(ck, dict) and set(ck) == {"flags", "items"}
                 and all(isinstance(v, list) for v in ck.values())
-                and (x["var_when"] is None or isinstance(x["var_when"], list))
+                and (x["var_when"] is None or isinstance(x["var_when"], list)
+                     and all(isinstance(p, list) and all(map(check, p)) for p in x["var_when"]))
                 and x["basis"] in ("rom", "live") and isinstance(x["evidence"], str)):
             raise ValueError(f"{path}: edge {i} is off the schema: {x}")
     return recs

@@ -4,6 +4,7 @@ from types import SimpleNamespace as NS
 import pytest
 
 from pipeline.exec.executor import Executor
+from pipeline.exec.navigator import map_var
 from pipeline.exec.travel import GateView, Nav, TravelMixin
 from pipeline.state.reader import GameState, Obj
 from pipeline.world.graph import Graph
@@ -77,7 +78,7 @@ class Sim(TravelMixin):
         return LABELS[key], lambda i: f"{key}:{i}"
 
     def _gate_view(self, state):
-        return GateView(set(state.badges), dict(self.hm), lambda n: n in self.flagset)
+        return GateView(set(state.badges), dict(self.hm), lambda n: n in self.flagset, var=map_var(state))
 
     def walk_to(self, x, y, *, avoid_grass=True, max_steps=200, swim=False, fight_trainers=False, confirm=True, detour_limit=1.5):
         self.walks.append((x, y, swim))
@@ -1443,6 +1444,8 @@ def test_a_ride_offered_by_its_variable_has_no_doubt_and_one_not_offered_is_no_p
     r = sim.travel_to([0, 8])
     assert (r["status"], r["reason"]) == ("failed", "no_path") and sim.walks == [] and r["ride"]["to"] == "0.7"
     assert "not offered now" in r["hint"] and "variable 0x405e is at least 4" in r["hint"]
+    assert "variable condition does not hold now" in r["hint"]
+    assert "story flag None" not in r["hint"] and "not there" not in r["hint"] and "giver" not in r["hint"]
     r = _ride_sim(ride).travel_to([0, 8])                                    # unread: today's doubt
     assert r["reason"] == "ride" and "can not be read" in r["ride"]["condition"]
 
@@ -1475,3 +1478,9 @@ def test_a_warp_the_live_grid_does_not_reach_names_its_own_gate_and_surf_never_e
     sim.hm = {"Surf": False}
     sim.s.vars = _vars({0x405E: 4})                                          # read open: only Surf closes it
     assert [c["gate"] for c in sim.travel_to([0, 0])["closed"]] == ["surf"]
+    sim = _gym_sim((2, 0), SPLIT, walls=[(x, 2) for x in range(5)])
+    lf = {k: v for k, v in door.items() if k != "var_gated"} | {"layout_flags": [{"flag": 9, "set": True}]}
+    sim._travel_nav = Nav(Graph(nodes=g.nodes, edges=[lf]), map_names=NAMES, areas=AREAS)
+    sim.hm = {"Surf": True}
+    r = sim.travel_to([0, 0])
+    assert [c["gate"] for c in r["closed"]] == ["layout_flags"] and "None" not in r["hint"]

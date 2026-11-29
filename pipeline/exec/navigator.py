@@ -106,19 +106,29 @@ def map_var(s, key: str | None = None):
     return lambda n: None if n in TEMP_VARS else var(n)
 
 
-def trigger_runs(rec: dict, var) -> bool | None:
+def armed_values(recs: dict) -> set[tuple[int, int]]:
+    """(variable, value) pairs the step triggers of a map (triggers.json records by tile) set: a step on one of them on
+    the way can arm another whose variable and value these are."""
+    return {(v, val) for rs in recs.values() for r in rs for v, val in (r.get("sets") or {}).get("vars", ())}
+
+
+def trigger_runs(rec: dict, var, armed: set = frozenset()) -> bool | None:
     """Whether a step trigger's script runs when stepped on now: the engine runs a coord event while its variable equals
-    its value (variable 0: on every step). None when `var` (map_var) can not read it."""
+    its value (variable 0: on every step). None when `var` (map_var) can not read it, or when another trigger of the map
+    sets it to that value (`armed`, armed_values): the walk judges once, before its first press."""
     if not rec["var"]:
         return True
+    if (rec["var"], rec["value"]) in armed:
+        return None
     v = var(rec["var"])
     return None if v is None else v == rec["value"]
 
 
 def live_triggers(recs: dict, var) -> dict:
     """`recs` (triggers.json records by tile) without the ones whose variable reads off (trigger_runs False): they are no
-    stop, no cost and no watcher. An unread variable keeps the record."""
-    out = {t: [r for r in rs if trigger_runs(r, var) is not False] for t, rs in recs.items()}
+    stop, no cost and no watcher. An unread variable keeps the record, and so does one another trigger here can arm."""
+    armed = armed_values(recs)
+    out = {t: [r for r in rs if trigger_runs(r, var, armed) is not False] for t, rs in recs.items()}
     return {t: rs for t, rs in out.items() if rs}
 
 
