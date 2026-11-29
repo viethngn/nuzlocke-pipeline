@@ -72,6 +72,9 @@ class RulesEngine:
         self._profile = _load(self.extracted_dir.parent / "profile.json") or {}   # the exp estimate's gen and exp_cap
         table = ((self._profile.get("mechanics") or {}).get("exp_candy") or {}).get("values")
         self._exp_candies = candies(self._items.values(), table)[1]
+        # the ROM's in-game trades (extract step trades): a newcomer with an entry's fixed OT id is traded, not lent
+        self.trades = (_load(self.extracted_dir / "trades.json") or {}).get("trades") or []
+        self._traded: dict = {}        # mon key -> in_game_trade data, for the gift judged in this call
         self._ledger: RunLedger | None = None
         self._tail_due = False         # the ledger was just folded from the log: judge_tail has its last battle to check
         self._whiteout_open = False
@@ -1421,7 +1424,8 @@ class RulesEngine:
                 continue
             gift({"species": m.species, "family": self.families.get(m.species, m.species),
                   "personality": m.personality, "nickname": m.nickname, "level": m.level, **({"egg": True} if egg else {}),
-                  **({"unknown": ["loan_or_gift"]} if unsure else {})})
+                  **({"unknown": ["loan_or_gift"]} if unsure else {}),
+                  **({"in_game_trade": t} if (t := self._traded.get(led.key(m))) else {})})
             if not egg:                 # an Egg cannot be named: its hatch asks
                 self._nickname_note(after, m, put)
         party = {m.personality for m in _mons(after)}
@@ -1458,6 +1462,7 @@ class RulesEngine:
         after the owned members come back. Cost (owner's ruling): a script that takes a Pokémon for good and gives
         another is logged as a loan too, so the note says why."""
         led = self.ledger
+        self._traded = {}
         if not (party_whole(before) and party_whole(after)) or any(e.get("type") == "faint" for e in events or []):
             return
         owned = {k for k, v in led.party_mons.items() if "via" in v}
@@ -1465,6 +1470,13 @@ class RulesEngine:
         gone = [m for m in self._ours(before) if led.key(m) in owned and led.key(m) not in now]
         new = [m for m in self._ours(after) if led.key(m) not in owned]
         if not gone or not new or any(m.hp <= 0 or led.key(m) in led.dead for m in gone):
+            return
+        if len(gone) == len(new) == 1 and any(
+                (t["species"], t["ot_id"], t["requested_species"]) == (new[0].species, getattr(new[0], "ot_id", None),
+                                                                        gone[0].species) for t in self.trades):
+            # an in-game trade (D-202 item 6): the gift rules judge the newcomer
+            self._traded[led.key(new[0])] = {"ot_id": new[0].ot_id, "gave": {"personality": gone[0].personality,
+                                                                            "species": gone[0].species}}
             return
         put("rule_note", {"note": "temporary_party",
                           "added": [{"personality": m.personality, "species": m.species, "level": m.level} for m in new],
