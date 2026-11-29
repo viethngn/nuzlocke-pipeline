@@ -1435,6 +1435,10 @@ def test_a_wild_battle_trigger_stops_before_its_tile_unless_confirmed():
     r = ex.walk_to(6, 0)
     assert (r["status"], r["reason"]) == ("interrupted", "encounter_at_risk") and (sim.s.x, sim.s.y) == (2, 0)
     assert "starts a wild battle with Kyogre" in r["hint"] and "confirm=True" in r["hint"]
+    assert "whether it still runs is not read" in r["hint"]                     # its variable unread
+    sim.s.vars = _vars({0x4003: 0})
+    r = ex.walk_to(6, 0)                     # fix wave round 5, item 3 (live fault 4): read, it is quoted
+    assert "it runs while variable 0x4003 is 0 (it reads 0)" in r["hint"] and "not read" not in r["hint"]
     r = ex.step("right")
     assert r["reason"] == "encounter_at_risk" and (sim.s.x, sim.s.y) == (2, 0)
     assert ex.walk_to(6, 0, confirm=True)["status"] == "done"
@@ -1752,3 +1756,15 @@ def test_step_through_a_gate_names_the_turn():
     sim.s.x = 3
     r = ex.step("right")
     assert r["status"] == "done" and r["gates_turned"] == [{"gate": 0, "at": [4, 3], "from": 0, "to": 1}]
+
+
+def test_a_turn_in_place_on_a_path_that_revisits_a_tile_is_retried_not_overshot(monkeypatch):
+    """Fix wave round 5, item 1: a gate plan can visit a tile twice; a press that only turns the player there was
+    stopped as `overshot` ("one press moved you from (0, 2) to (0, 2)")."""
+    import pipeline.exec.executor as executor
+    sim = Sim(make_world(), pos=(0, 2), facing="right")
+    sim.hook = _turning
+    monkeypatch.setattr(executor, "plan_path", lambda *a, **k: ["right", "left", "right", "right"])
+    r = make(sim).walk_to(2, 2)
+    assert (r["status"], r["reason"]) == ("done", "reached") and (sim.s.x, sim.s.y) == (2, 2)
+    assert sim.presses == ["Right", "Left", "Left", "Right", "Right", "Right"]

@@ -1276,6 +1276,7 @@ def test_a_ride_whose_giver_reads_hidden_is_not_walked_to_the_way_is_closed_unti
     flags = bytearray(200)
     flags[740 // 8] |= 1 << (740 % 8)
     sim.s.flags = bytes(flags)
+    sim.flagset = {740}                                             # the gate view reads the same flag
     r = sim.travel_to([0, 8])
     assert (r["status"], r["reason"]) == ("failed", "no_path") and sim.walks == [] and sim.interacts == []
     assert "not offered now" in r["hint"] and "not there" in r["hint"] and "closed until the ride is offered" in r["hint"]
@@ -1484,3 +1485,37 @@ def test_a_warp_the_live_grid_does_not_reach_names_its_own_gate_and_surf_never_e
     sim.hm = {"Surf": True}
     r = sim.travel_to([0, 0])
     assert [c["gate"] for c in r["closed"]] == ["layout_flags"] and "None" not in r["hint"]
+
+
+def _hidden(*ns):
+    flags = bytearray(200)
+    for n in ns:
+        flags[n // 8] |= 1 << (n % 8)
+    return bytes(flags)
+
+
+def test_a_ride_not_offered_now_is_never_planned_over_another_ride_takes_its_place():
+    """Fix wave round 5, item 2 (live fault 3): GateView opened every ride, so the plan could pick one whose giver
+    reads hidden and walk toward it."""
+    sim = _ride_sim({"hide_flag": 740}, [{**edge("0.0:0", "0.7:0", "script_warp", "story", at=(0, 3)), "ride": True}])
+    sim.s.flags, sim.flagset = _hidden(740), {740}
+    r = sim.travel_to([0, 7])
+    assert (r["status"], r["reason"]) == ("interrupted", "ride") and r["ride"]["at"] == [0, 3], r
+    ok, why = GateView(flag=lambda n: n == 740, rides=True).check(sim._nav().graph.edges[0])
+    assert not ok and "not offered now" in why
+
+
+def test_a_ride_not_offered_now_behind_a_warp_is_no_path_before_any_step_naming_the_ride_once():
+    """Live fault 3: from Mr. Briney's cottage the trip walked out of the door toward Route 104's sail (not offered),
+    then failed; the text also said "not offered now: it is not offered now"."""
+    ride = {"var_gated": True, "var_when": [[{"var": 0x408E, "op": "==", "value": 1}]]}
+    sim = _ride_sim(ride, [edge("0.9:0", "0.0:0", "warp", at=(1, 1))])
+    sim._travel_nav = Nav(Graph(nodes=[*sim._nav().graph.nodes, node("0.9", 0)], edges=sim._nav().graph.edges),
+                          map_names={"0.0": "Port", "0.7": "Isle", "0.8": "Isle", "0.9": "Cottage"})
+    labels = sim._regions
+    sim._regions = lambda key: ({(0, 0): 0, (1, 1): 0}, lambda i: f"{key}:{i}") if key == "0.9" else labels(key)
+    warp_to(sim, "0.9", (0, 0))
+    sim.s.vars = _vars({0x408E: 2})
+    r = sim.travel_to([0, 7])
+    assert (r["status"], r["reason"]) == ("failed", "no_path") and sim.walks == [] and r["ride"]["to"] == "0.7", r
+    assert r["hint"].count("not offered now") == 1 and "variable 0x408e is 1" in r["hint"]
