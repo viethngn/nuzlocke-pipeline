@@ -59,7 +59,6 @@ class Sim(TravelMixin):
         self.dialog = None           # (text, is_prompt) after interact
         self.travel_calls = 0
         self._travel_nav = nav()
-        self.grass = 0
         self.world = NS(map=NS(objects=[NS(x=6, y=5, script=0xAB)], warps=[], connections=[NS(direction="east", group=0,
                         num=3, offset=0)]), width=8, height=8)
 
@@ -79,9 +78,6 @@ class Sim(TravelMixin):
 
     def _gate_view(self, state):
         return GateView(set(state.badges), dict(self.hm), lambda n: n in self.flagset)
-
-    def _grass_tiles(self, world, s, goal, avoid):
-        return self.grass
 
     def walk_to(self, x, y, *, avoid_grass=True, max_steps=200, swim=False, fight_trainers=False, confirm=True, detour_limit=1.5):
         self.walks.append((x, y, swim))
@@ -430,8 +426,8 @@ def test_unknown_target_suggests():
 
 def test_grass_reported():
     sim = Sim()
-    sim.grass = 2
-    sim.on_walk = lambda sim, x, y: warp_to(sim, "0.1", (1, 1)) if (x, y) == (3, 3) else None
+    sim.on_walk = lambda sim, x, y: ({**warp_to(sim, "0.1", (1, 1)), "grass": {"avoided": False, "needed": True}}
+                                     if (x, y) == (3, 3) else None)
     r = sim.travel_to([0, 1], avoid_grass=True)
     assert r["grass"] == {"avoided": False, "needed": True, "needed_legs": [1]}
     assert "leg 1" in r["hint"] and "0.0" in r["hint"]
@@ -446,6 +442,28 @@ def test_grass_a_leg_walked_makes_the_whole_trip_not_avoided_and_the_hint_names_
     assert r["reason"] == "battle"
     assert r["grass"] == {"avoided": False, "needed": True, "needed_legs": [1]}
     assert r["hint"] != GRASS_HINT and "leg 1" in r["hint"] and "Oldale Town" in r["hint"]
+
+
+def test_a_legs_own_plan_through_grass_is_not_counted_when_the_walk_went_around(monkeypatch):
+    """Task 19: grass is counted from the walk itself; a second plan of the leg (here through grass) says nothing."""
+    import pipeline.exec.travel as travel
+    real = travel.plan_path
+    monkeypatch.setattr(travel, "plan_path", lambda *a, **k: ["right"] if "avoid_grass" in k else real(*a, **k))
+    sim = Sim()
+    sim.world.is_grass = sim.world.in_bounds = lambda x, y: True
+    sim.world.behavior = lambda x, y: 0
+    sim.on_walk = lambda sim, x, y: warp_to(sim, "0.1", (1, 1)) if (x, y) == (3, 3) else None
+    r = sim.travel_to([0, 1], avoid_grass=True)
+    assert r["status"] == "done" and r["grass"] == {"avoided": True, "needed_legs": []} and "hint" not in r
+
+
+def test_a_leg_stopped_before_unused_grass_counts_the_grass_its_walk_planned():
+    """A stopped walk still carries grass.needed (walk_to plans, then stops before the first risky tile)."""
+    sim = Sim()
+    sim.on_walk = lambda sim, x, y: {"status": "interrupted", "reason": "encounter_at_risk", "steps": 0,
+                                     "hint": "no balls", "grass": {"avoided": False, "needed": True}}
+    r = sim.travel_to([0, 1], avoid_grass=True)
+    assert r["reason"] == "encounter_at_risk" and r["grass"]["needed_legs"] == [1]
 
 
 def test_no_grass_on_the_way_is_avoided_with_no_hint():
@@ -1306,3 +1324,24 @@ def test_a_bump_into_an_object_a_story_flag_hides_names_the_flag():
     sim.s.flags = bytes(flags)
     r = sim.travel_to([0, 1])
     assert "reads set" in r["closed"][0]["why"] and "map is loaded again" in r["hint"]
+
+
+def test_a_building_resolves_by_its_first_words():
+    """World live fault 7: "Devon Corp" names "Rustboro City: Devon Corporation" (no word equals "Corp")."""
+    sim = Sim()
+    sim._travel_nav.map_names = {**sim._travel_nav.map_names, "0.1": "Rustboro City: Devon Corporation"}
+    assert sim._travel_nav.resolve("Devon Corp")["maps"] == {"0.1"}
+    assert sim._travel_nav.resolve("Rustboro City Devon Corp")["maps"] == {"0.1"}
+    sim.on_walk = lambda sim, x, y: warp_to(sim, "0.1", (1, 1)) if (x, y) == (3, 3) else None
+    assert sim.travel_to("Devon Corp")["status"] == "done"
+
+
+def test_two_buildings_with_the_same_first_words_are_both_offered():
+    nv = nav()
+    nv.map_names = {**nv.map_names, "0.1": "Rustboro City: Devon Corporation",
+                    "0.4": "Rustboro City: Devon Corporate Annex"}
+    both = ["Rustboro City: Devon Corporate Annex", "Rustboro City: Devon Corporation"]
+    r = nv.resolve("Devon Corp")
+    assert "error" in r and r["did_you_mean"] == both
+    r = nv.resolve("Devon")               # a whole word in both: the word rule already lists them
+    assert "error" in r and r["candidates"] == both
