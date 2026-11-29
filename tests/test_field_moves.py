@@ -39,11 +39,11 @@ def test_a_script_that_checks_the_party_gives_the_party_rule(monkeypatch):
     assert find_field_moves(ev["scripts"])["rule"] == "party_knows"
 
 
-def test_no_single_rule_and_disagreeing_scripts_keep_the_base_reference():
+def test_no_single_rule_and_disagreeing_scripts_take_the_latest_badge():
     a = {"script": "0x1", "move": "Cut", "badge": 2, "badge_flag": "0x868", "check": "checkitem"}
     b = {"script": "0x2", "move": "Cut", "badge": 3, "badge_flag": "0x869", "check": "checkpartymove"}
     fm = find_field_moves([a, b])
-    assert fm["rule"] is None and fm["badges"]["Cut"] == 1 and "disagree" in fm["evidence"]["Cut"]
+    assert fm["rule"] is None and fm["badges"]["Cut"] == 3 and "disagree" in fm["evidence"]["Cut"]   # never the earlier
     assert find_field_moves([])["rule"] is None and find_field_moves([])["badges"] == GEN3
 
 
