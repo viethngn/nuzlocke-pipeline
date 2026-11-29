@@ -722,7 +722,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             for k, m in (("you", st.player), ("foe", st.foe)):
                 out[k] = {"name": m.name, "hp": f"{m.hp}/{m.max_hp}", "status": m.status.get("name")}
         if scr.phase == "prompt":
-            out["prompt_kind"] = prompt_kind(scr.text, self.texts)
+            out["prompt_kind"] = prompt_kind(scr.text, self.texts, scr.script_kind)
+            out["prompt_basis"] = scr.prompt_basis
         return out
 
     def answer_prompt(self, answer: str, reason: str = "") -> dict:
@@ -737,17 +738,18 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         if scr.mode != "battle" or scr.phase != "prompt":
             return self._res(call, "failed", "not_my_turn", self._basic(None, scr),
                              f"no battle prompt is open (screen: {scr.mode}/{scr.phase}); nothing was pressed")
-        kind = prompt_kind(scr.text, self.texts)
+        kind = prompt_kind(scr.text, self.texts, scr.script_kind)
         if kind in ("learn_move", "stop_learning"):
             return self._res(call, "failed", "wrong_tool", self._basic(None, scr),
                              ("this is 'Stop learning X?': learn_move(None, reason) stops learning"
                               if kind == "stop_learning" else
                               "this is a learn-move prompt: use learn_move(forget, reason)") + "; nothing was pressed",
-                             prompt_kind=kind)
+                             prompt_kind=kind, prompt_basis=scr.prompt_basis)
         if kind not in ANSWERABLE_PROMPTS:
             return self._res(call, "failed", "unknown_prompt", self._basic(None, scr),
                              "unrecognised prompt; answer_prompt only handles use_next, nickname and shift; "
-                             "nothing was pressed", prompt_kind=kind, text=scr.text.strip())
+                             "nothing was pressed", prompt_kind=kind, prompt_basis=scr.prompt_basis,
+                             text=scr.text.strip())
         raw = " ".join(scr.text.split())
         call.stale.add(raw)
         call.events.append({"type": "prompt_answer", "prompt_kind": kind, "answer": answer, "reason": reason})
@@ -1183,8 +1185,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
 
     # -- stops --------------------------------------------------------------------------------
     def _prompt_stop(self, call: Call, scr: Screen) -> dict:
-        kind = prompt_kind(scr.text, self.texts)
-        extra: dict = {"prompt_kind": kind, "text": scr.text.strip()}
+        kind = prompt_kind(scr.text, self.texts, scr.script_kind)
+        extra: dict = {"prompt_kind": kind, "prompt_basis": scr.prompt_basis or "text", "text": scr.text.strip()}
         if kind == "learn_move":
             extra.update(self._learn_prompt(call, scr))
         return self._res(call, "interrupted", "choice_prompt", self._basic(self._battle_state(), scr),

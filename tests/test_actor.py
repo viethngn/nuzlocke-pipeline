@@ -25,7 +25,7 @@ def tables():
 
 
 def mk(nodes, start="act", known=("over", "battle"), **kw):
-    pk = {k: kw.pop(k) for k in ("yes_no", "forget_cursor", "bag", "trainer_flags", "party_menu", "printers") if k in kw}
+    pk = {k: kw.pop(k) for k in ("yes_no", "forget_cursor", "bag", "trainer_flags", "party_menu", "printers", "script") if k in kw}
     f = FakeBattle(nodes, start, **kw)
     return f, BattleActor(f, make_profile(known, **pk), tables(), reader=f.reader)
 
@@ -825,6 +825,26 @@ def test_trainer_lose_text_ending_in_a_question_mark_pages_with_advance():
     f, a = mk(n, start="lose", yes_no=True, trainer=True)
     r = a.battle_turn({"advance": True})
     assert (r["status"], r["reason"], r["prompt_kind"]) == ("interrupted", "choice_prompt", "yes_no") and f.keys() == []
+
+
+def test_the_battle_script_decides_the_yes_no_prompt():
+    """With profile.mechanics.battle_prompts the box is read from the battle script (opcode + state 1); a '?' line
+    during another command is a text page (record live fault 6), and the stop names its basis."""
+    n = simple_turn()
+    n["q"] = {"ctrl": "yesno", "text": "Use next POKéMON?", "script": (0x67, 1, 0)}
+    f, a = mk(n, start="q", script=True)
+    r = a.battle_turn({"advance": True})
+    assert (r["reason"], r["prompt_kind"], r["prompt_basis"]) == ("choice_prompt", "use_next", "script") and f.keys() == []
+    assert a.battle_block()["prompt_basis"] == "script"
+    n["lose"] = {"ctrl": "yesno", "text": "Hiker Sam and Lass Ann\nwere defeated!?", "script": (0x10, 1, 0),
+                 "on": {"A": "fade"}}
+    n["fade"], n["over"] = FADE, OVER
+    f, a = mk(n, start="lose", yes_no=True, trainer=True, script=True)
+    r = a.battle_turn({"advance": True})
+    assert (r["status"], r["reason"]) == ("done", "battle_won") and f.keys() == ["A"], r
+    f, a = mk(n, start="lose", yes_no=True, trainer=True)          # no script facts: the text rule stops there
+    r = a.battle_turn({"advance": True})
+    assert (r["reason"], r["prompt_basis"]) == ("choice_prompt", "text") and f.keys() == []
 
 
 def test_a_is_pressed_only_on_a_page_the_printer_holds_for_it():

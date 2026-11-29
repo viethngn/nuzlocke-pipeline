@@ -1,7 +1,9 @@
+import struct
+
 from pipeline.battle.field_screen import read_field_screen
-from pipeline.battle.screen import Screen, read_screen
+from pipeline.battle.screen import Screen, prompt_kind, read_screen
 from pipeline.emu.client import KeyPress
-from tests.helpers.fake_battle import ACT, BATTLE, FakeBattle, act, bmon, make_profile, text
+from tests.helpers.fake_battle import ACT, BATTLE, INSTR, FakeBattle, act, bmon, make_profile, text
 
 
 def test_right_battler_choosing():
@@ -89,3 +91,51 @@ def test_double_battle_question_line_that_waits_for_a_is_busy_even_while_it_prin
     node["pwait"] = False
     assert read_field_screen(fb, make_profile(doubles=True, printers=True)).phase == "busy"
     assert read_field_screen(fb, make_profile(doubles=True)).phase == "busy"
+
+
+# -- the battle script's own yes/no state (profile.mechanics.battle_prompts), singles and doubles ------------------
+def _both(node, **kw):
+    """(read_screen, read_field_screen) of one node, with the script facts in the profile unless kw says otherwise."""
+    p = make_profile(doubles=True, **({"script": True} | kw))
+    single = FakeBattle({"n": node}, "n", trainer=True)
+    double = FakeBattle({"n": node}, "n", double=True, trainer=True, ally=bmon(260, name="Gust"), foe2=bmon(261))
+    return read_screen(single, p), read_field_screen(double, p)
+
+
+def test_script_state_one_at_a_prompt_opcode_is_the_prompt():
+    s, d = _both({"text": "Use next POKéMON?", "script": (0x67, 1, 0)})
+    assert (s.phase, s.prompt_basis, s.script_kind, s.cursor) == ("prompt", "script", "yes_no", 0)
+    assert d.phase == "prompt"
+    assert prompt_kind(s.text, script=s.script_kind) == "use_next"    # the text names which plain yes/no box
+    s, d = _both({"text": "Hotwings is trying to learn\nEmber.", "script": (0x5A, 1, 1)})
+    assert (s.phase, s.script_kind, s.cursor) == ("prompt", "learn_move", 1) and d.phase == "prompt"
+    assert prompt_kind(s.text, script=s.script_kind) == "learn_move"   # the opcode decides, whatever the text
+    assert _both({"text": "Stop learning\nEmber?", "script": (0x5B, 1, 0)})[0].script_kind == "stop_learning"
+    assert _both({"text": "Give a nickname to the\ncaptured Lotad?", "script": (0xF3, 1, 0)})[0].script_kind == "nickname"
+
+
+def test_a_question_line_with_no_box_up_is_no_prompt():
+    # the same question while the box is still being drawn (state 0): no prompt yet
+    s, d = _both({"text": "Use next POKéMON?", "script": (0x67, 0, 0)})
+    assert (s.phase, s.prompt_basis) == ("busy", None) and d.phase == "busy"
+    # a double's defeat line ending '?' during another command (the record's live fault 6): no prompt (text says yes)
+    line = "Hiker Sam and Lass Ann\nwere defeated!?"
+    s, d = _both({"text": line, "script": (0x10, 1, 0)})
+    assert s.phase == "busy" and d.phase == "busy"
+    s, d = _both({"text": line, "script": (0x10, 1, 0)}, script=False)
+    assert (s.phase, s.prompt_basis, s.script_kind) == ("prompt", "text", None) and d.phase == "prompt"
+
+
+def test_the_text_rule_decides_where_the_script_cannot():
+    # the forfeit box waits at endselectionscript (the controller draws it): the text rule, as before
+    s, d = _both({"text": "Would you like to forfeit\nthe match?", "script": (0x44, 0, 0)})
+    assert (s.phase, s.prompt_basis) == ("prompt", "text") and d.phase == "prompt"
+    # an instruction pointer outside the ROM: the text rule
+    fb = FakeBattle({"n": {"text": "Use next POKéMON?"}}, "n", trainer=True)
+    p = make_profile(script=True)
+    real = fb._mem
+    fb._mem = lambda: real() | {INSTR: struct.pack("<I", 0x02000000)}
+    assert read_screen(fb, p).prompt_basis == "text"
+    # an old profile (no battle_prompts): today's verdicts, basis "text"
+    s, d = _both({"text": "Use next POKéMON?", "script": (0x10, 0, 0)}, script=False)
+    assert (s.phase, s.prompt_basis) == ("prompt", "text") and d.phase == "prompt"

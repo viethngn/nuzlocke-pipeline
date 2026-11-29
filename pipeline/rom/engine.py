@@ -25,7 +25,8 @@ ENGINE_FACTS: dict[str, str] = {
     "pipeline.rom.extract.triggers": "OBJ_EVENT_ID_PLAYER, the special-var base, the compare operators",
     "pipeline.rom.extract.flags": "VAR_RESULT, the VarGet base, sScriptConditionTable",
     "pipeline.world.graph": "MAP_DYNAMIC, OBJ_EVENT_ID_PLAYER, VAR_LAST_TALKED, the saved / special var ranges",
-    "pipeline.battle.screen": "BATTLE_TYPE_DOUBLE and the text control code PAUSE_UNTIL_PRESS",
+    "pipeline.battle.screen": "BATTLE_TYPE_DOUBLE, the text control code PAUSE_UNTIL_PRESS, the yes/no state 1 of "
+                              "the battle script commands (SCRIPT_KINDS)",
     "pipeline.battle.seats": "BATTLE_TYPE_MULTI / TWO_OPPONENTS / INGAME_PARTNER, B_POSITION_*, MOVE_TARGET_*",
     "pipeline.battle.state": "BATTLE_TYPE_TRAINER, the nature order",
     "pipeline.exec.field": "SURFING_FLAG (PLAYER_AVATAR_FLAG_SURFING)",
@@ -37,6 +38,10 @@ ENGINE_FACTS: dict[str, str] = {
                                         "the BufferStringBattle table read",
     "pipeline.rom.extract.gates": "rotating_gate.c: the push tables (16 B each), swept tiles (8 x 4-byte entries), "
                                   "arm layout (12 x 8), the 8-byte puzzle entry, DIR_* order, VAR_TEMP_0 byte per gate",
+    "pipeline.rom.extract.battle_script": "gBattleScriptingCommandsTable's command order (data/*_battle_script_cmds.json), "
+                                          "the RunBattleScriptCommands dispatch, each yes/no command's state byte "
+                                          "(1 = input) and the gBattleCommunication[1] cursor, endselectionscript for "
+                                          "the forfeit box",
     "pipeline.state.reader": "the Match Call window template (match_call.c sMatchCallTextWindow, 8 bytes) and its "
                              "PIXEL_FILL(8); gTextPrinters indexed by window id",
 }
