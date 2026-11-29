@@ -459,8 +459,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         except Exception:  # noqa: BLE001 - an unreadable run log: the catch rows note what is unknown
             ledger = None
         out = dict(battle_preview(st, self.tables, self.calc, player_evs=evs,
-                                  bench=self._bench(st.player.personality), balls=self._balls(st), ledger=ledger,
-                                  run_tries=self._run_tries))
+                                  bench=self._bench((st.player.personality, st.player.species_id)),
+                                  balls=self._balls(st), ledger=ledger, run_tries=self._run_tries))
         if "catch" in out and self.catch_refusal:
             try:
                 why = self.catch_refusal()
@@ -548,18 +548,29 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         except Exception:  # noqa: BLE001 - bag layout not discovered yet, or a read failed
             return []
 
-    def _bench(self, active: int | None = None) -> list:
+    def _bench(self, active: tuple | None = None) -> list:
         """[(slot, Mon)] of the living party members not on the field (switch-in damage); no Eggs, none dead by the
-        rules. `active` is the field Pokemon's personality (after a switch it can be any slot); unread, slot 0 is
-        taken as the active one."""
+        rules. `active` is the field Pokemon's (personality, species) (after a switch it can be any slot); unread,
+        slot 0 is taken as the active one."""
         try:
             party = self._party()
             dead = self._dead(party)
+            out = self._fielded(party, [active]) if active is not None else {0}
             return [(i, m) for i, m in enumerate(party)
-                    if m is not None and m.hp > 0 and not m.is_egg and i not in dead
-                    and (m.personality != active if active is not None else i > 0)]
+                    if m is not None and m.hp > 0 and not m.is_egg and i not in dead and i not in out]
         except Exception:  # noqa: BLE001 - the preview works without the bench
             return []
+
+    @staticmethod
+    def _fielded(party: list, active) -> set[int]:
+        """The party slots of the field Pokemon `active` [(personality, species)]: personality and species, since a
+        Shedinja is born with its Ninjask's personality. A battle species no slot of that personality has (Transform,
+        a form change) leaves the personality alone."""
+        out = set()
+        for pv, sp in active:
+            same = {i for i, m in enumerate(party) if m is not None and m.personality == pv}
+            out |= {i for i in same if party[i].species == sp} or same
+        return out
 
     def _window(self) -> bytes | None:
         """EWRAM around gBattleMons, for the discovery queue (None once a read has failed)."""

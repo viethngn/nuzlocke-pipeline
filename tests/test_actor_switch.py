@@ -242,3 +242,18 @@ def test_confirm_switched_watches_battler_2():
 def test_refusal_texts_cover_doubles():
     from pipeline.battle.switch import REFUSAL_TEXTS
     assert "already in battle" in REFUSAL_TEXTS and "already been selected" in REFUSAL_TEXTS
+
+
+def test_the_bench_tells_a_shedinja_from_the_ninjask_on_the_field():
+    """Shedinja is born with Ninjask's personality: the field Pokemon is matched by personality and species; a
+    battle species no party member has (Transform, a form change) falls back to the personality."""
+    from types import SimpleNamespace as NS
+
+    from pipeline.battle.actor import BattleActor
+    a = BattleActor.__new__(BattleActor)
+    ninjask, shedinja, other = (NS(hp=10, is_egg=False, personality=p, species=s) for p, s in
+                                ((7, 291), (7, 292), (8, 3)))
+    a._party = lambda: [other, ninjask, shedinja]
+    a._dead = lambda party: set()
+    assert [i for i, _ in a._bench((7, 291))] == [0, 2]
+    assert [i for i, _ in a._bench((7, 132))] == [0]
