@@ -258,7 +258,7 @@ def boss_facts(rom: RomImage, profile, maps, events: list[dict], tables) -> dict
     for e in events:
         if e["type"] != "trainer_battle" or e.get("trainer") is None:
             continue
-        w = by_script.get(int(e["script"], 16)) or []
+        w = by_script.get(int(e["script"], 16)) or [] if e.get("script") else []
         tid = e["trainer"]
         if any(c.name in WARP_CMDS and f"{c.args[0]}.{c.args[1]}" in hof for c in w) and tid not in champion:
             champion.append(tid)
