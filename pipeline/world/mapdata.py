@@ -49,6 +49,8 @@ class ObjectEvent:
     movement_type: int = 0        # +9
     trainer_type: int = 0         # +12: 0 none, 1 normal (sees its facing), 2 see all directions, 3 buried
     trainer_range: int = 0        # +14 trainerRange_berryTreeId: sight in tiles for a trainer
+    range_x: int = 0              # +10 movementRangeX:4 (bits 0-3): how far a walking type strays from x
+    range_y: int = 0              # +10 movementRangeY:4 (bits 4-7)
 
 
 OBJECT_EVENT_SIZE = 24
@@ -119,7 +121,8 @@ def decode_map_header(rom: RomImage, header: bytes) -> MapData:
                                        x=rom.s16(a + 4), y=rom.s16(a + 6), elevation=rom.u8(a + 8),
                                        script=rom.u32(a + 16), flag_id=rom.u16(a + 20),
                                        movement_type=rom.u8(a + 9), trainer_type=rom.u16(a + 12),
-                                       trainer_range=rom.u16(a + 14)))
+                                       trainer_range=rom.u16(a + 14), range_x=rom.u8(a + 10) & 0xF,
+                                       range_y=rom.u8(a + 10) >> 4 & 0xF))
 
     connections: list[Connection] = []
     if conns_ptr:

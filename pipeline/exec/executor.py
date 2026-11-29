@@ -8,7 +8,7 @@ from pipeline.exec.field import FieldMixin
 from pipeline.exec.fishing import FishingMixin
 from pipeline.exec.grind import GrindMixin
 from pipeline.exec.items import ItemsMixin
-from pipeline.exec.navigator import (DELTA, _FACINGS, beaten_unknown, _offmap_ok, double_walls, ledge_landing, plan_path,
+from pipeline.exec.navigator import (DELTA, _FACINGS, RANGED_TYPES, beaten_unknown, _offmap_ok, double_walls, ledge_landing, plan_path,
                                      armed_values, live_triggers, map_var, sight_tiles, still_objects, trigger_runs, trigger_view)
 from pipeline.exec.mart import MartMixin
 from pipeline.exec.naming import NamingMixin
@@ -531,6 +531,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         """Unbeaten trainers on `world`'s map with the tiles they see. Unknown (no flags, no ROM) counts as unbeaten.
         `objects`: the map's live objects (default the player's map; [] for a map ahead: templates only)."""
         live = {o.local_id: o for o in (s.objects if objects is None else objects) if not o.is_follower}
+        still = still_objects(world, list(live.values()))       # known present and never moving: they block sight
         out = []
         for t in world.map.objects:
             if not t.trainer_type or not t.trainer_range:
@@ -543,7 +544,14 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             if beaten:
                 continue                       # beaten
             at = (o.x, o.y) if o else (t.x, t.y)
-            out.append({"tiles": sight_tiles(world, *at, t.trainer_type, t.movement_type, t.trainer_range, t.elevation),
+            spots = {at}
+            if t.movement_type in RANGED_TYPES:      # a walker sees from any tile of its range (a 0 range is 1)
+                rx, ry = max(1, t.range_x), max(1, t.range_y)
+                spots |= {(x, y) for x in range(t.x - rx, t.x + rx + 1) for y in range(t.y - ry, t.y + ry + 1)
+                          if world.in_bounds(x, y) and not world.tile(x, y)[1]}
+            blockers = frozenset(p for p in still if p != at)
+            out.append({"tiles": set().union(*(sight_tiles(world, *p, t.trainer_type, t.movement_type, t.trainer_range,
+                                                           t.elevation, blockers) for p in spots)),
                         "at": list(at), **self._trainer_info(tid),
                         **({"beaten_unknown": beaten_unknown(s, tid)} if beaten is None else {})})
         return out + self._battle_triggers(s, world)
@@ -820,6 +828,22 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         flags = ({"double": True} if dbl else {}) | (
             {"trigger": next(w["trigger"] for w in ws if w.get("trigger"))} if trig else {})
         return (f"{who}; party: {party}{dbl}" if trig else f"{who} would see you at {nxt}; party: {party}{dbl}"), flags
+
+    def _two_on_fight_way(self, s, world, goal, watchers, walls, avoid_grass, blocked, swim, costly, gates):
+        """(text,) when the way fight_trainers=True would walk from here crosses a tile two trainers see at once (D-179:
+        named before the player decides); None otherwise or when that way can not be planned."""
+        try:
+            way = plan_path(world, (s.x, s.y), s.elevation, goal, s.objects, avoid_grass=avoid_grass,
+                            blocked_edges=frozenset(blocked), swim=swim, walls=walls, triggers=costly, gates=gates)
+        except GateSearchLimit:
+            return None
+        at = next((p for p in _path_positions(world, (s.x, s.y), way)[1:] if p in walls), None) if way else None
+        if at is None:
+            return None
+        who = " and ".join(f"{w['trainer']} at {tuple(w['at'])}" for w in watchers
+                           if at in w["tiles"] and not w.get("trigger"))
+        return (f". Walking on with fight_trainers=True, the way then crosses {at}, which {who} see at once: that "
+                "starts one double battle against both",)
 
     def _settled(self, st: GameState, status: str, reason: str, hint) -> tuple:
         """(status, reason, hint, state) once the last step has landed: a wild battle, a message or a hatch it started
@@ -1145,10 +1169,22 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                         and (B.current_dir(world.behavior(*positions[last]))
                              or world.behavior(*positions[last]) == B.MB_MUDDY_SLOPE):     # it slides you on down
                     last += 1
+                if i:       # trainers walk, appear and step aside: judge the way on by where they stand now
+                    fresh = [w for w in self._watchers(s, world)
+                             if not (onto_trigger and w.get("trigger") and goal in w["tiles"])]
+                    rest = set(positions[i + 1:])
+                    now_sight = set().union(*(w["tiles"] for w in fresh))
+                    if double_walls(fresh, False) & rest != plan_walls & rest or (
+                            not fight_trainers and now_sight & rest != sight & rest):
+                        replan = True
+                        break
                 chain = positions[i + 1:last + 1]
                 nxt = next((p for p in chain if p in walls or (not fight_trainers and p in sight)), chain[0])
                 if nxt in walls or (not fight_trainers and nxt in sight):
                     hint, flags = self._sight_stop(s, nxt, watchers, walls)
+                    if not fight_trainers and nxt not in walls and (two := self._two_on_fight_way(
+                            s, world, goal, watchers, plan_walls, avoid_grass, blocked, swim, costly, gates)):
+                        hint, flags = hint + two[0], flags | {"two_trainers": True}
                     out = res("interrupted", "trainer_ahead", s, hint + ". There is no way around: call again with "
                               "fight_trainers=True to walk on and fight")
                     out.update(flags)
