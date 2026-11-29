@@ -20,14 +20,15 @@ from pipeline.nuzlocke.ledger import RUN_OVER
 from pipeline.nuzlocke.rules import Rules, badge_count
 from pipeline.nuzlocke.rules import level_cap as _level_cap
 from pipeline.nuzlocke.rules import segment_index
-from pipeline.rom.extract.story import HM_BADGE, METHOD_HM, METHOD_ROD, slug
+from pipeline.rom.extract.story import HM_BADGE, METHOD_HM, METHOD_ROD, old_slug, slug
 from pipeline.run.ask import TEST_TAG
+from pipeline.run.context import active_run
 
 EVENT_ONLY = "event-only: not reachable in normal play"
 METHODS = ("land", "water", "hidden", "old_rod", "good_rod", "super_rod", "rock_smash")
 WIKI_CHARS = 4000   # the newest whole wiki lines a lookup returns while their texts add up to this (as recap does)
 # a tool-written key (run.ask): `<date> <run>/e<n>`, then `: ` (an answer) or ` [topic]: `, maybe tagged by a test run
-WIKI_KEY = re.compile(r"\d{4}-\d{2}-\d{2} \S+/e\d+(?P<topic> \[[^\]]+\])?"
+WIKI_KEY = re.compile(r"\d{4}-\d{2}-\d{2} (?P<run>\S+)/e\d+(?P<topic> \[[^\]]+\])?"
                       r"(?P<test> " + re.escape(TEST_TAG) + r")?: (?P<text>.*)")
 
 
@@ -68,6 +69,28 @@ class Extracted:
     @property
     def map_area(self) -> dict[str, str]:
         return {m: a["id"] for a in self.areas.values() for m in a.get("maps") or []}
+
+    @property
+    def old_ids(self) -> dict[str, str]:
+        """{an id written before slugs kept the gender signs: today's id} for the area, boss and trainer ids that
+        changed, so old logs and wiki pages still find theirs. Areas replay story.py's id rule (mapsec order, a taken
+        slug gets "-<mapsec>"); an old id that is also a current id stays the current one's."""
+        if "old#" not in self._c:
+            out, used = {}, set()
+            for a in sorted(self.areas.values(), key=lambda a: a.get("mapsec") or 0):
+                s = old_slug(a["name"]) or f"mapsec-{a.get('mapsec')}"
+                s = f"{s}-{a.get('mapsec')}" if s in used else s
+                used.add(s)
+                out[s] = a["id"]
+            for t in [*self.bosses, *(self._load("trainers") or [])]:     # boss and trainer ids: f"{slug}-{trainer}"
+                n, num = t.get("name") or "", t.get("trainer", t.get("id"))
+                out[f"{old_slug(n)}-{num}"] = f"{slug(n)}-{num}"
+            self._c["old#"] = {o: i for o, i in out.items() if o != i}
+        return self._c["old#"]
+
+    def ids_of(self, id_: str) -> list[str]:
+        """`id_` and the old ids that name it now."""
+        return [id_, *(o for o, i in self.old_ids.items() if i == id_ and o not in self.areas)]
 
     @property
     def bosses(self) -> list[dict]:
@@ -292,6 +315,7 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
         if aid is None:
             return {"error": f"map {key} belongs to no area in areas.json", "did_you_mean": []}
     else:
+        area = area if area in areas else ex.old_ids.get(area, area)
         aid, sugg = (area, []) if area in areas else _find(area, {i: a["name"] for i, a in areas.items()})
         if aid is None:
             return _unknown("area", area, sugg)
@@ -313,7 +337,8 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
     if a.get("segment_conflict"):
         out["segment_conflict"] = a["segment_conflict"]
     if run:
-        used = [k for k in ledger.areas_used if k == aid or k.startswith(aid + ":")]
+        ids = ex.ids_of(aid)
+        used = [k for k in ledger.areas_used if k.split(":")[0] in ids]
         out["encounter_used"] = bool(used)
         out["used_by"] = [ledger.areas_used[k] for k in used]
     cur = _map_key(state)
@@ -390,7 +415,8 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
         out["gifts"].append(row)
     out["statics"] = [{k: g.get(k) for k in ("species", "species_name", "level", "map")} for g in a.get("statics") or []]
     out["trainers"] = _area_trainers(ex, a, state, mn, _run_starter(ex, ledger))
-    _put_notes(out, [_wiki_text(ln) for ln in wiki_lines(ex, aid)])
+    run = getattr(active_run(), "run_id", None)
+    _put_notes(out, [_wiki_text(ln, run) for i in ex.ids_of(aid) for ln in wiki_lines(ex, i)])
     return out
 
 
@@ -403,13 +429,15 @@ def wiki_lines(ex, area_id: str) -> list[str]:
     return [ln[2:] for ln in body.splitlines() if ln.startswith("- ")]
 
 
-def _wiki_text(line: str) -> str:
-    """A wiki line for the player: `<date> <run>/<eid>` dropped, a test run's tag moved to the end."""
+def _wiki_text(line: str, run_id: str | None) -> str:
+    """A wiki line for the player: `<date> <run>/<eid>` dropped, a test run's tag moved to the end, and a line of
+    another run than `run_id` (every keyed line when None) ends with "(from run <run>)": the wiki is the ROM's."""
     m = WIKI_KEY.fullmatch(line)
     if m is None:
         return line                     # not the tools' format (hand-written): whole, unmarked
     text = f"{m['topic'][1:]}: {m['text']}" if m["topic"] else m["text"]
-    return f"{text} {TEST_TAG}" if m["test"] else text
+    text = f"{text} {TEST_TAG}" if m["test"] else text
+    return text if m["run"] == run_id else f"{text} (from run {m['run']})"
 
 
 def _put_notes(out: dict, lines: list[str]) -> None:
@@ -621,7 +649,9 @@ def _boss_view(ex, b, cap_only=False, starter=None) -> dict:
     if starter and b.get("kind") == "rival":
         out["variant"] = _variant(b, starter)
     areas = dict.fromkeys(a for m in b.get("maps") or [] if (a := ex.map_area.get(m)))
-    _put_notes(out, [t for a in areas for ln in wiki_lines(ex, a) if _names_boss(b, t := _wiki_text(ln))])
+    run = getattr(active_run(), "run_id", None)
+    _put_notes(out, [_wiki_text(ln, run) for a in areas for i in ex.ids_of(a) for ln in wiki_lines(ex, i)
+                     if _names_boss(b, _wiki_text(ln, m["run"] if (m := WIKI_KEY.fullmatch(ln)) else None))])
     return out
 
 
@@ -629,6 +659,7 @@ def boss_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
     bosses = ex.bosses
     starter = _run_starter(ex, ledger)
     by_id = {b["id"]: b for b in bosses}
+    name_or_id = name_or_id if name_or_id in by_id else ex.old_ids.get(name_or_id, name_or_id)
     if name_or_id in by_id:
         return _boss_view(ex, by_id[name_or_id], starter=starter)
     q = _norm(name_or_id)

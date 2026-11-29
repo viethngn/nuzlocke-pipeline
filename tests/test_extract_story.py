@@ -354,7 +354,8 @@ def test_seaglass_availability():
 def test_slug_folds_accents():
     assert S.slug("Flabébé") == "flabebe"
     assert S.slug("Poké Ball") == "poke-ball"
-    assert S.slug("Nidoran♀") == "nidoran"
+    assert S.slug("Nidoran♀") == "nidoran-f" and S.slug("Nidoran♂") == "nidoran-m"     # two species, two slugs
+    assert S.old_slug("Nidoran♂") == S.old_slug("Nidoran♀") == "nidoran"                  # what old ids hold
 
 
 def test_by_map_counts_the_methods_of_every_header_variant():
