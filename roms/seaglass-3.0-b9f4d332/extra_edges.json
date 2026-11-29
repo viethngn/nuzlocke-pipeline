@@ -1,0 +1,11 @@
+{
+ "schema": "Rides the world graph cannot read from scripts (game code picks the destination), added by the world_graph extract step (pipeline/world/graph.py extra_edges). Each edge: kind 'script_warp'; ride true; map 'group.num' and at [x, y]: the station and the tile of whom the player talks to (travel_to stops next to it, facing it); dest 'group.num' and dest_at [x, y]: where the player stands when control returns; via: the words the player reads; checks {flags, items}: what the script checks before the ride; var_when: a var-gated ride's condition, or null; basis 'rom' (the script and the native code read) or 'live' (a ride the player took); evidence: addresses or event ids. A tile in no region fails the extract report and adds nothing.",
+ "edges": [
+  {"kind": "script_warp", "ride": true, "map": "19.0", "at": [6, 6], "dest": "19.1", "dest_at": [6, 7], "via": "cable car",
+   "checks": {"flags": [], "items": []}, "var_when": null, "basis": "rom",
+   "evidence": "attendant object 1 at (6,6), script 0x082C5D88: yes/no only (VAR_RESULT), setvar 0x8004 0, setvar 0x40A3 1, special 0x9A CableCarWarp, special 0x9B CableCar; CableCarWarp 0x081337E8: 0x8004 == 0 -> SetWarpDestination(19, 1, -1, 6, 4); the arrival scene (0x40A3 == 1 on 19.1) walks down to (6,7)"},
+  {"kind": "script_warp", "ride": true, "map": "19.1", "at": [6, 6], "dest": "19.0", "dest_at": [6, 7], "via": "cable car",
+   "checks": {"flags": [], "items": []}, "var_when": null, "basis": "rom",
+   "evidence": "attendant object 1 at (6,6), script 0x082C5EBC: yes/no only (VAR_RESULT), setvar 0x8004 1, setvar 0x40A3 2, special 0x9A CableCarWarp, special 0x9B CableCar; CableCarWarp 0x081337E8: 0x8004 != 0 -> SetWarpDestination(19, 0, -1, 6, 4); the arrival scene (0x40A3 == 2 on 19.0) walks down to (6,7)"}
+ ]
+}

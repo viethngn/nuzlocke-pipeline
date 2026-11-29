@@ -830,3 +830,79 @@ def test_two_variable_swaps_on_one_tile_join_and_an_unknown_one_wins():
     assert _keep_cond({"var_when": ge}, "var") == "var" and _keep_cond("var", {"var_when": ge}) == "var"
     assert _keep_cond({"var_when": ge}, None) is None and _keep_cond({"var_when": ge}, [{"flag": 1, "set": True}]) \
         == [{"flag": 1, "set": True}]
+
+
+# -- extra edges: rides whose destination game code picks, from a per-ROM file (Task 18) -----------------------
+
+def _cable(**kw):
+    return {"kind": "script_warp", "ride": True, "map": "0.0", "at": [1, 1], "dest": "0.1", "dest_at": [1, 1],
+            "via": "cable car", "checks": {"flags": [], "items": []}, "var_when": None, "basis": "rom",
+            "evidence": "test", **kw}
+
+
+def _stations():
+    up = make_map("0.0", ["#.#", "#.#", "...", "..."])      # the attendant's corridor, then the floor
+    down = make_map("0.1", ["...", "...", "..."])
+    return up, down
+
+
+def test_an_extra_ride_joins_two_regions_the_scripts_can_not():
+    up, down = _stations()
+    assert not edges_of(build_graph_from_sources([up, down]), kind="script_warp")
+    g = build_graph_from_sources([up, down], extra=[_cable()])
+    e, = edges_of(g, kind="script_warp")
+    assert (e["from"], e["to"], e["gate"], e["at"], e["map"]) == ("0.0:0", "0.1:0", "story", [1, 1], "0.0")
+    assert (e["ride"], e["via"], e["extra"]) == (True, "cable car", True)
+    assert "checks" not in e and "var_gated" not in e and not g.dropped and g.notes["extra edges"] == 1
+    ck = {"flags": [5], "items": []}
+    e, = edges_of(build_graph_from_sources([up, down], extra=[_cable(checks=ck, var_when=[[[0x40A3, 1]]])]),
+                  kind="script_warp")
+    assert (e["checks"], e["var_gated"], e["var_when"]) == (ck, True, [[[0x40A3, 1]]])
+
+
+def test_an_extra_ride_on_a_wall_or_a_missing_map_is_dropped_and_adds_nothing():
+    up, down = _stations()
+    for bad in (_cable(at=[0, 0]), _cable(dest_at=[5, 5]), _cable(dest="7.7")):
+        g = build_graph_from_sources([up, down], extra=[bad])
+        assert not edges_of(g, kind="script_warp") and "extra edges" not in g.notes, bad
+        d, = g.dropped
+        assert (d["kind"], d["reason"], d["map"]) == ("extra", "tile in no region", "0.0"), bad
+
+
+def test_extra_edges_reads_the_file_and_refuses_a_record_off_the_schema(tmp_path):
+    import json
+
+    from pipeline.world.graph import extra_edges
+
+    path = tmp_path / "extra_edges.json"
+    assert extra_edges(path) == []                                  # most ROMs have no file
+    path.write_text(json.dumps({"schema": "...", "edges": [_cable()]}))
+    assert extra_edges(path) == [_cable()]
+    for bad in (_cable(at=[1]), _cable(dest=[0, 1]), _cable(basis="guess"), _cable(ride=False),
+                _cable(checks={"flags": []}), _cable(via=""), {k: v for k, v in _cable().items() if k != "evidence"}):
+        path.write_text(json.dumps({"edges": [bad]}))
+        with pytest.raises(ValueError):
+            extra_edges(path)
+
+
+@needs_rom
+def test_seaglass_cable_car_gives_mt_chimney_a_way_from_route_112(rom_graph):
+    """Survey Q8: the attendant at (6,6) of each station starts the ride; no other way joins the two stations."""
+    from pipeline.exec.travel import GateView, Nav
+    from pipeline.world.graph import extra_edges
+
+    rom, profile, maps, g0 = rom_graph
+    extra = extra_edges(rom_dir(SEAGLASS) / "extra_edges.json")
+    assert len(extra) == 2
+    from pipeline.world.graph import build_graph as bg
+    g = bg(rom, profile, maps, extra)
+    rides = {(e["from"], e["to"]) for e in g.edges if e.get("extra")}
+    assert rides == {("19.0:7", "19.1:7"), ("19.1:7", "19.0:7")} and g.notes["extra edges"] == 2
+    assert not [d for d in g.dropped if d["kind"] == "extra"]
+    route = max(_town_nodes(g, maps, "Route 112"), key=lambda n: n["tiles_count"])["id"]
+    chimney = {n["id"] for n in g.nodes if n["map"] == "24.12"}
+    gates = GateView(badges=set(range(1, 9)), hm={m: True for m in ("Cut", "Surf", "Strength", "Rock Smash")},
+                     flag=lambda n: True, rides=True)
+    assert Nav(g0).plan(route, chimney, gates).get("no_path")
+    p = Nav(g).plan(route, chimney, gates)
+    assert not p.get("no_path") and any(e.get("via") == "cable car" for e in p["edges"])

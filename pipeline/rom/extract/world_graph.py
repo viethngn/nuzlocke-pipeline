@@ -9,9 +9,11 @@ COMPACT_OVER_BYTES = 5_000_000
 
 
 def step_world_graph(ctx) -> None:
-    from pipeline.world.graph import build_graph
+    from pipeline.paths import rom_dir
+    from pipeline.world.graph import build_graph, extra_edges
 
-    g = build_graph(ctx.rom, ctx.profile, ctx.data["maps"])
+    extra = extra_edges(rom_dir(ctx.rom_id) / "extra_edges.json")
+    g = build_graph(ctx.rom, ctx.profile, ctx.data["maps"], extra)
     data = g.to_json()
     text = json.dumps(data, indent=1, ensure_ascii=False) + "\n"
     compact = len(text.encode()) > COMPACT_OVER_BYTES
@@ -36,6 +38,11 @@ def step_world_graph(ctx) -> None:
            "its map moves or removes it (applymovement / setobjectxy / setobjectxyperm / removeobject, notes 'objects moved by scripts')"]})
     ctx.report.check("world graph obstacle scripts found", len(scripts) >= 3,
                      ", ".join(sorted({s["gate"] for s in scripts})) or "none")
+    if extra:
+        unplaced = [d for d in g.dropped if d["kind"] == "extra"]
+        ctx.report.check("extra edges (extra_edges.json) placed", not unplaced,
+                         f"{g.notes.get('extra edges', 0)} of {len(extra)} rides added"
+                         + "".join(f"; {d['map']} at {d['at']}: {d['detail']}, a tile in no region" for d in unplaced))
     names = {f"{m.group}.{m.num}": m.mapsec_name for m in ctx.data["maps"]}
     secs = {f"{m.group}.{m.num}": m.mapsec for m in ctx.data["maps"]}
     pairs = sorted({(e["from"].split(":")[0], e["to"].split(":")[0]) for e in g.edges if e["kind"] == "script_warp"})

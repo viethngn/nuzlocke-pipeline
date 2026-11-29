@@ -1345,3 +1345,23 @@ def test_two_buildings_with_the_same_first_words_are_both_offered():
     assert "error" in r and r["did_you_mean"] == both
     r = nv.resolve("Devon")               # a whole word in both: the word rule already lists them
     assert "error" in r and r["candidates"] == both
+
+
+# -- an extra ride (a per-ROM file: the cable car) goes through the same ride stop ---------------------------
+def test_a_ride_from_the_per_rom_file_stops_at_its_attendant_like_any_ride():
+    from pipeline.world.graph import build_graph_from_sources, map_regions
+    from tests.test_world_graph import _cable, _stations
+
+    up, down = _stations()
+    g = build_graph_from_sources([up, down], extra=[_cable()])
+    sim = Sim(pos=(1, 3))
+    sim.s.flags = bytes(200)
+    sim._travel_nav = Nav(g, map_names={"0.0": "Station", "0.1": "Summit station"})
+    regions = {s.key: map_regions(s) for s in (up, down)}
+    sim._regions = lambda key: regions[key]
+    r = sim.travel_to([0, 1])
+    assert (r["status"], r["reason"]) == ("interrupted", "ride"), r
+    assert sim.walks == [(1, 2, False)] and sim.interacts == [] and sim.chooses == []
+    ride = r["ride"]
+    assert (ride["map"], ride["at"], ride["stand"], ride["face"], ride["to"]) == ("0.0", [1, 1], [1, 2], "up", "0.1")
+    assert "condition" not in ride and "never rides" in r["hint"]

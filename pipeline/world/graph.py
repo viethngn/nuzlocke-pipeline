@@ -23,6 +23,9 @@ the edge carries `ride: true`).
 A ride from an object's script whose template has a hide flag carries `hide_flag`: the way exists only while that
 object is shown (the flag clear). A ride whose script runs only while a game variable holds a value, or compares one,
 carries `var_gated: true` (its condition is not read).
+A ride whose destination game code picks (a cable car: the script sets a variable and calls a special) is in no script:
+it comes from the per-ROM file `roms/<rom-id>/extra_edges.json` (extra_edges), a `script_warp` "story" edge with
+`ride: true`, `via` and `extra: true` from the region of its `at` to the region of its `dest_at`.
 A bg event whose script warps after a prompt (a door that asks "go through?") is a `script_warp` with gate "prompt_door"
 from the region beside its tile, `needs` = the checks passed before the prompt (prompt_warps); a template warp on its
 tile is dropped. Field-move gate edges (cut, rock_smash, strength) carry `obstacle` [x, y], the object's own cell, and
@@ -405,11 +408,12 @@ class _Edges:
 def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str] | None = None,
                              ball_scripts: set[int] | None = None,
                              script_warps: list[dict] | None = None, moved: dict | None = None,
-                             triggers: dict | None = None, retiled: dict | None = None) -> Graph:
+                             triggers: dict | None = None, retiled: dict | None = None,
+                             extra: list[dict] | None = None) -> Graph:
     """`ball_scripts`: item-ball object scripts; `moved`: {map key: local ids a script of that map moves}; `triggers`:
     {map key: [[x, y, elevation, item]]} item-gated push-back step triggers; `retiled`: {map key: {(x, y)}} tiles a
     script of that map turns into a walk-on warp, {(x, y): condition} (retiled_tiles: None, [{flag, set}], "var" or
-    {"var_when": ...}; a set means unconditional)."""
+    {"var_when": ...}; a set means unconditional); `extra`: the per-ROM ride records (extra_edges)."""
     obstacles = obstacles or {}
     balls = ball_scripts or set()
     moved = moved or {}
@@ -720,6 +724,22 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
                     e.pop("var_when", None)     # one script's condition can not be stated: the edge's is unknown
                 e["var_gated"] = True   # runs only behind a game variable the story pass can not place
         notes["rides" if sw.get("ride") else "script warps"] += 1
+
+    # rides from the per-ROM file: game code picks their destination, so no script shows it (extra_edges)
+    for x in extra or []:
+        r, dr = regs.get(x["map"]), regs.get(x["dest"])
+        li = r.label.get(tuple(x["at"])) if r else None
+        di = dr.label.get(tuple(x["dest_at"])) if dr else None
+        if li is None or di is None:
+            drop(x["map"], "extra", "tile in no region", x["at"], f"{x['via']} to {x['dest']} {x['dest_at']}")
+            continue
+        e, _new = edges.add(r.node_id(li), dr.node_id(di), x["kind"], "story", x["at"], x["map"])
+        e.update(ride=True, via=x["via"], extra=True)
+        if x["checks"]["flags"] or x["checks"]["items"]:
+            e["checks"] = x["checks"]
+        if x["var_when"]:
+            e.update(var_gated=True, var_when=list(x["var_when"]))
+        notes["extra edges"] += 1
 
     g.edges = sorted(edges.seen.values(), key=lambda e: (_mk(e["map"]), e["from"], e["to"], e["kind"],
                                                          str(e["gate"]), e["at"]))
@@ -1114,8 +1134,42 @@ def moved_objects(rom: RomImage, profile, maps) -> dict[str, list[int]]:
     return {k: sorted(v) for k, v in out.items()}
 
 
-def build_graph(rom: RomImage, profile, maps) -> Graph:
-    """The world graph of a ROM. `maps` is `extract.maps.list_maps(...)`."""
+EXTRA_KEYS = {"kind", "ride", "map", "at", "dest", "dest_at", "via", "checks", "var_when", "basis", "evidence"}
+
+
+def extra_edges(path) -> list[dict]:
+    """The ride records of a per-ROM `extra_edges.json` ({"schema": "<words>", "edges": [record]}); [] when there is no
+    file. A record: {kind "script_warp", ride true, map "g.n", at [x, y] (the tile of whom the player talks to), dest
+    "g.n", dest_at [x, y] (where the player stands when control returns), via (words the player reads), checks {flags,
+    items} (what the script checks first), var_when (a var-gated ride's condition, as script_warps gives it) or null,
+    basis "rom" | "live", evidence}. ValueError on a record off this schema."""
+    import json
+    import re
+    from pathlib import Path
+
+    path = Path(path)
+    if not path.exists():
+        return []
+    recs = json.loads(path.read_text())["edges"]
+    key = re.compile(r"\d+\.\d+")
+
+    def xy(v) -> bool:
+        return isinstance(v, list) and len(v) == 2 and all(isinstance(i, int) for i in v)
+    for i, x in enumerate(recs):
+        ck = x.get("checks")
+        if not (set(x) == EXTRA_KEYS and x["kind"] == "script_warp" and x["ride"] is True
+                and all(isinstance(x[k], str) and key.fullmatch(x[k]) for k in ("map", "dest"))
+                and xy(x["at"]) and xy(x["dest_at"]) and isinstance(x["via"], str) and x["via"]
+                and isinstance(ck, dict) and set(ck) == {"flags", "items"}
+                and all(isinstance(v, list) for v in ck.values())
+                and (x["var_when"] is None or isinstance(x["var_when"], list))
+                and x["basis"] in ("rom", "live") and isinstance(x["evidence"], str)):
+            raise ValueError(f"{path}: edge {i} is off the schema: {x}")
+    return recs
+
+
+def build_graph(rom: RomImage, profile, maps, extra: list[dict] | None = None) -> Graph:
+    """The world graph of a ROM. `maps` is `extract.maps.list_maps(...)`; `extra`: the ROM's extra_edges records."""
     from pipeline.world.mapdata import MAP_HEADER_SIZE
 
     sources = []
@@ -1133,7 +1187,8 @@ def build_graph(rom: RomImage, profile, maps) -> Graph:
     moved = moved_objects(rom, profile, maps)
     from pipeline.rom.extract.triggers import coord_triggers, trigger_gates
     gates = trigger_gates(coord_triggers(rom, profile, maps)[0])
-    g = build_graph_from_sources(sources, obstacles, balls, sw, moved, gates, retiled_tiles(rom, profile, maps, sources))
+    g = build_graph_from_sources(sources, obstacles, balls, sw, moved, gates, retiled_tiles(rom, profile, maps, sources),
+                               extra)
     g.notes["script warp commands found"] = len(sw)
     g.notes["obstacle scripts"] = evidence["scripts"]
     g.notes["item-ball scripts"] = len(balls)
