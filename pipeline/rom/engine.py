@@ -30,6 +30,8 @@ ENGINE_FACTS: dict[str, str] = {
     "pipeline.exec.executor": "the trainerbattle command byte",
     "pipeline.battle.choose_party": "PICKS (GetMaxBattleEntries) and the CONFIRM / CANCEL menu rows",
     "pipeline.battle.condition_discovery": "STATUS3_* and the other status / field bit priors",
+    "pipeline.rom.extract.battle_text": "STRINGID_* and B_TXT_* placeholder ids (data/*_battle_string_ids.json), "
+                                        "the BufferStringBattle table read",
 }
 
 

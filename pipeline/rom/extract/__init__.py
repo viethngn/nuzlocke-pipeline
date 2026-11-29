@@ -200,3 +200,5 @@ from pipeline.rom.extract.triggers import step_triggers  # noqa: E402
 STEPS["triggers"] = Step(step_triggers, deps=["maps", "scripts"])
 from pipeline.rom.extract.vars import step_vars  # noqa: E402
 STEPS["vars"] = Step(step_vars, deps=[])
+from pipeline.rom.extract.battle_text import step_battle_text  # noqa: E402
+STEPS["battle_text"] = Step(step_battle_text, deps=[])
