@@ -14,7 +14,8 @@ import json
 import struct
 
 from pipeline import paths
-from pipeline.run.context import active_run, load_run_json
+from pipeline.run import context
+from pipeline.run.context import load_run_json
 from pipeline.run.events import EventLog
 
 TEST_STORY = "pipeline-tests"
@@ -30,7 +31,7 @@ class DevError(Exception):
 def require_test_run(rom_id: str, allow_no_run: bool = False):
     """The active run when it is an active `pipeline-tests` run of ``rom_id``, else DevError. With ``allow_no_run``
     no active run at all passes too (returns None): discovery while onboarding a ROM, before any run exists."""
-    run = active_run()
+    run = context.active_run()          # at call time: a long-lived process or a test may switch runs
     if run is None:
         if allow_no_run:
             return None
@@ -480,6 +481,7 @@ def set_badges(client, profile, count: int) -> dict:
 
 WARP_ID_NONE = -1
 LOAD_FRAMES = 600
+WARP_SETTLE_FRAMES = 240
 
 
 def warp(client, profile, map_group: int, map_num: int, x: int, y: int, size: tuple[int, int] | None = None) -> dict:
@@ -521,13 +523,24 @@ def warp(client, profile, map_group: int, map_num: int, x: int, y: int, size: tu
     client.write(sb1 + s["sb1.pos"].addr, struct.pack("<hh", x, y))
     client.write(gm, struct.pack("<II", 0, sig["load_map"]))   # one write: no CB1_Overworld frame in between
     out = {"before": before, "after": None}
-    for _ in range(LOAD_FRAMES // 10):
-        client.advance(10)
+    # The field also settles: right after the load the lock is still set and get_state reads mode dialogue (live,
+    # about 20 frames). Wait for callback2 overworld and the lock clear, bounded; nothing is pressed.
+    frames = loaded = 0
+    while frames < LOAD_FRAMES:
+        client.advance(4)
+        frames += 4
         cb1, cb2 = struct.unpack("<II", client.read(gm, 8))
-        if cb1 and cb2 == sig["overworld"]:     # only CB2_LoadMap2's end sets callback1 again (CB1_Overworld)
+        loaded = cb1 and cb2 == sig["overworld"]     # only CB2_LoadMap2's end sets callback1 again (CB1_Overworld)
+        free = lock is None or not client.read(lock.addr, 1)[0]
+        if loaded and (free or frames >= WARP_SETTLE_FRAMES):
             break
-    else:
+    if not loaded:
         raise DevError(f"the map load did not return to the overworld within {LOAD_FRAMES} frames", out)
+    if free:
+        out.update(settled=True, settle_frames=frames)
+    else:
+        out.update(settled=False, warning=f"the map load did not finish in {WARP_SETTLE_FRAMES} frames: get_state "
+                                          "may read mode dialogue for a moment")
     out["after"] = where()[1]                  # the SaveBlocks move on a map load: re-read the pointer
     if out["after"] != {"map": [map_group, map_num], "pos": [x, y]}:
         raise DevError(f"verification failed: the player is at {out['after']}", out)

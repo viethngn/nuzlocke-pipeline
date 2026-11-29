@@ -3,10 +3,6 @@ import types
 
 import pytest
 
-# imported at collection, before conftest's autouse fixture swaps context.active_run: pipeline.dev binds
-# `active_run` by name at its first import, and imported inside this test alone it would keep the fixture's
-# stand-in run ("test-rom") instead of reading the session file the env fixture points at
-import pipeline.dev  # noqa: F401
 import pipeline.rom.discover.runner as runner
 import pipeline.rom.profile as pm
 from pipeline.rom.discover import merge_profile
@@ -38,7 +34,7 @@ def test_merge_layouts_ambiguous_run_does_not_drop_pockets():
 
 
 @pytest.fixture
-def env(tmp_path, monkeypatch):
+def env(tmp_path, monkeypatch, real_active_run):
     monkeypatch.setattr(pm, "rom_dir", lambda i: tmp_path)
     monkeypatch.setattr(runner, "rom_dir", lambda i: tmp_path)
     rom = tmp_path / "x.gba"

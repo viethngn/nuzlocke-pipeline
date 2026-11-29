@@ -30,7 +30,7 @@ class KeyClient:
 
 
 @pytest.fixture
-def session(tmp_path, monkeypatch):
+def session(tmp_path, monkeypatch, real_active_run):
     from pipeline import paths
     monkeypatch.setattr(launch, "SESSION", tmp_path / "session.json")
     monkeypatch.setattr(paths, "ROMS", tmp_path / "roms")
