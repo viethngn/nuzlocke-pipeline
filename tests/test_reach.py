@@ -451,3 +451,21 @@ def test_a_closed_way_elsewhere_upstream_is_not_named_for_an_area_it_does_not_cl
     a = area("north", ["2.0"], level_seg=3)
     apply_reach([a], g, [], SEGMENTS, {"1.0:0"}, {})
     assert "a bike way" in a["segment_conflict"]["why"] and "item:999" not in a["segment_conflict"]["why"]
+
+
+def test_an_area_behind_a_ride_with_no_condition_and_a_gate_keeps_its_segment_not_event():
+    """Task 18: a cable car (a ride with no hide flag, variable or check) is no ticket ferry: the area behind it and a
+    Cut tree, with no level evidence, keeps its story segment instead of falling to `event`. A ride with a check is
+    still judged as a ferry."""
+    for gates, event in (({}, False), ({"checks": {"flags": [5], "items": []}}, True)):
+        g, ev = world()
+        g.nodes += [node("1.8:0"), node("1.9:0")]
+        g.edges += [{**edge("1.0:0", "1.8:0", "script_warp", "story"), "ride": True, **gates},
+                    edge("1.8:0", "1.9:0", "gate", "cut")]
+        a = area("summit", ["1.9"], level_seg=7, methods=["land"])
+        a["first_segment_basis"], a["first_segment_level"] = "none", None
+        apply_reach([a], g, ev, SEGMENTS, {"1.0:0"}, {"Cut": 1, "Surf": 5})
+        if event:
+            assert a["event"] is True and a["segment_basis"] == "event", gates
+        else:
+            assert "event" not in a and (a["first_segment_reach"], a["segment_basis"]) == (7, "reach+levels"), a

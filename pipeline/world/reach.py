@@ -53,7 +53,7 @@ def compute_reach(graph, events: list[dict], segments: list[dict], seeds: set[st
     """`story` False = the free pass: `script_warp` ("story") and `flag_clear` edges are closed, except a script warp
     whose `checks` are only flags, each set by a script (`flag_setters`, flag_setters.json) on a map reachable by then:
     it opens from that segment (need `flag:<n>`). `script_warps` False closes only the script warps (ferries, ticket
-    boats: their scripts carry no gate the graph can read).
+    boats: their scripts carry no gate the graph can read), not a ride with no hide flag, variable or check.
     With `flag_setters`, a story edge with `hide_flag` (offered by an object hidden while the flag is set) needs that
     object shown: it opens from the segment a `clearflag` of it with no condition of its own is reachable (need
     `shown:<n>`); with no such clearer the edge is unknown and closed. `unknown_open` True (what the unread might give)
@@ -97,8 +97,9 @@ def compute_reach(graph, events: list[dict], segments: list[dict], seeds: set[st
                     need.add(f"flag:{f}")
             if not story and (str(e["gate"]).startswith("flag_clear") or e.get("layout_flags")):
                 continue        # a story flag holds it (a door of a layout swapped in while flags read so, too)
-            if not script_warps and e["gate"] == "story":
-                continue
+            if not script_warps and e["gate"] == "story" and not (
+                    e.get("ride") and not (e.get("hide_flag") or e.get("var_gated") or e.get("checks"))):
+                continue        # a ride with no condition (a cable car) is no ticket ferry: the walk pass keeps it
             if str(e["gate"]).startswith("item:"):
                 need.add(e["gate"])   # a step trigger turns the player back until he carries the item
             if e["kind"] == "gate" and nodes[e["from"]]["kind"] == "land" and nodes[e["to"]]["kind"] == "water":
