@@ -1572,6 +1572,31 @@
         "Waterfall": "base reference, not read from this ROM",
         "rule": "hm_in_bag: every obstacle script (3) makes the check checkitem; taken for every field move (the Surf, Waterfall and Dive checks in game code are not read)"
       }
+    },
+    "battle_prompts": {
+      "opcodes": {
+        "yesnobox": 103,
+        "yesnoboxlearnmove": 90,
+        "yesnoboxstoplearningmove": 91,
+        "trygivecaughtmonnick": 243
+      },
+      "text_opcodes": {
+        "endselectionscript": 68
+      },
+      "state": {
+        "yesnobox": "gBattleCommunication+0",
+        "trygivecaughtmonnick": "gBattleCommunication+0",
+        "yesnoboxlearnmove": "gBattleScripting.learnMoveState",
+        "yesnoboxstoplearningmove": "gBattleScripting.learnMoveState"
+      },
+      "cursor": "gBattleCommunication+1",
+      "evidence": [
+        "gBattleScriptingCommandsTable 0x084CE95C: the only table with >= 256 Thumb pointers dispatched as `ldr =X; ldr [X]; ldrb; ldr =table; lsl #2; ldr [rA, rT]` (at 0x08086214, 0x08086684, 0x080866DA, 0x080CA4FE); X = gBattlescriptCurrInstr 0x02000510",
+        "opcodes = the table slots in the engine's command order (data/expansion_1_9_3_battle_script_cmds.json): yesnobox 0x67 -> 0x0809A934, yesnoboxlearnmove 0x5A -> 0x08099CF0, yesnoboxstoplearningmove 0x5B -> 0x0809A0C0, trygivecaughtmonnick 0xF3 -> 0x080A7390; endselectionscript 0x44 (the forfeit box: text rule); each prompt handler's pool holds gBattlescriptCurrInstr",
+        "gBattleCommunication 0x02000690: the one RAM word both yesnobox and trygivecaughtmonnick read a byte of at +0 (the state), and yesnobox at +1 (the cursor)",
+        "gBattleScripting 0x020007E8, learnMoveState at +0x1F: the one RAM word and offset both yesnoboxlearnmove and yesnoboxstoplearningmove read a byte at",
+        "state 1 = the yes/no input in all four (1.9.3 src/battle_script_commands.c Cmd_yesnobox, Cmd_yesnoboxlearnmove, Cmd_yesnoboxstoplearningmove, Cmd_trygivecaughtmonnick)"
+      ]
     }
   },
   "symbols": {
@@ -1970,6 +1995,39 @@
         "one negative constant 0xFFFFCA76 in those pools: offset = 2 * (C + VARS_START 0x4000) = 0x14EC",
         "equals the flags' end 0x13C0 + 300 (SaveBlock1 order flags, vars: expansion 1.9.3 include/global.h)",
         "size 2 * VARS_COUNT 256 is the 1.9.3 constant (include/constants/vars.h), not read from code"
+      ]
+    },
+    "gBattlescriptCurrInstr": {
+      "addr": "0x02000510",
+      "size": 4,
+      "evidence": [
+        "gBattleScriptingCommandsTable 0x084CE95C: the only table with >= 256 Thumb pointers dispatched as `ldr =X; ldr [X]; ldrb; ldr =table; lsl #2; ldr [rA, rT]` (at 0x08086214, 0x08086684, 0x080866DA, 0x080CA4FE); X = gBattlescriptCurrInstr 0x02000510",
+        "opcodes = the table slots in the engine's command order (data/expansion_1_9_3_battle_script_cmds.json): yesnobox 0x67 -> 0x0809A934, yesnoboxlearnmove 0x5A -> 0x08099CF0, yesnoboxstoplearningmove 0x5B -> 0x0809A0C0, trygivecaughtmonnick 0xF3 -> 0x080A7390; endselectionscript 0x44 (the forfeit box: text rule); each prompt handler's pool holds gBattlescriptCurrInstr",
+        "gBattleCommunication 0x02000690: the one RAM word both yesnobox and trygivecaughtmonnick read a byte of at +0 (the state), and yesnobox at +1 (the cursor)",
+        "gBattleScripting 0x020007E8, learnMoveState at +0x1F: the one RAM word and offset both yesnoboxlearnmove and yesnoboxstoplearningmove read a byte at",
+        "state 1 = the yes/no input in all four (1.9.3 src/battle_script_commands.c Cmd_yesnobox, Cmd_yesnoboxlearnmove, Cmd_yesnoboxstoplearningmove, Cmd_trygivecaughtmonnick)"
+      ]
+    },
+    "gBattleCommunication": {
+      "addr": "0x02000690",
+      "size": 2,
+      "evidence": [
+        "gBattleScriptingCommandsTable 0x084CE95C: the only table with >= 256 Thumb pointers dispatched as `ldr =X; ldr [X]; ldrb; ldr =table; lsl #2; ldr [rA, rT]` (at 0x08086214, 0x08086684, 0x080866DA, 0x080CA4FE); X = gBattlescriptCurrInstr 0x02000510",
+        "opcodes = the table slots in the engine's command order (data/expansion_1_9_3_battle_script_cmds.json): yesnobox 0x67 -> 0x0809A934, yesnoboxlearnmove 0x5A -> 0x08099CF0, yesnoboxstoplearningmove 0x5B -> 0x0809A0C0, trygivecaughtmonnick 0xF3 -> 0x080A7390; endselectionscript 0x44 (the forfeit box: text rule); each prompt handler's pool holds gBattlescriptCurrInstr",
+        "gBattleCommunication 0x02000690: the one RAM word both yesnobox and trygivecaughtmonnick read a byte of at +0 (the state), and yesnobox at +1 (the cursor)",
+        "gBattleScripting 0x020007E8, learnMoveState at +0x1F: the one RAM word and offset both yesnoboxlearnmove and yesnoboxstoplearningmove read a byte at",
+        "state 1 = the yes/no input in all four (1.9.3 src/battle_script_commands.c Cmd_yesnobox, Cmd_yesnoboxlearnmove, Cmd_yesnoboxstoplearningmove, Cmd_trygivecaughtmonnick)"
+      ]
+    },
+    "gBattleScripting.learnMoveState": {
+      "addr": "0x02000807",
+      "size": 1,
+      "evidence": [
+        "gBattleScriptingCommandsTable 0x084CE95C: the only table with >= 256 Thumb pointers dispatched as `ldr =X; ldr [X]; ldrb; ldr =table; lsl #2; ldr [rA, rT]` (at 0x08086214, 0x08086684, 0x080866DA, 0x080CA4FE); X = gBattlescriptCurrInstr 0x02000510",
+        "opcodes = the table slots in the engine's command order (data/expansion_1_9_3_battle_script_cmds.json): yesnobox 0x67 -> 0x0809A934, yesnoboxlearnmove 0x5A -> 0x08099CF0, yesnoboxstoplearningmove 0x5B -> 0x0809A0C0, trygivecaughtmonnick 0xF3 -> 0x080A7390; endselectionscript 0x44 (the forfeit box: text rule); each prompt handler's pool holds gBattlescriptCurrInstr",
+        "gBattleCommunication 0x02000690: the one RAM word both yesnobox and trygivecaughtmonnick read a byte of at +0 (the state), and yesnobox at +1 (the cursor)",
+        "gBattleScripting 0x020007E8, learnMoveState at +0x1F: the one RAM word and offset both yesnoboxlearnmove and yesnoboxstoplearningmove read a byte at",
+        "state 1 = the yes/no input in all four (1.9.3 src/battle_script_commands.c Cmd_yesnobox, Cmd_yesnoboxlearnmove, Cmd_yesnoboxstoplearningmove, Cmd_trygivecaughtmonnick)"
       ]
     }
   },

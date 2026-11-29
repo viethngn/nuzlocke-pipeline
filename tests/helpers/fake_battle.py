@@ -68,6 +68,10 @@ SUB_TEXTS = {0: "SUMMARY", 1: "SWITCH", 7: "CANCEL", 8: "ITEM", 12: "ENTER", 13:
              15: "SHIFT", 16: "SEND OUT"}
 # the battle bag's Items pocket (tab 0) in SaveBlock1, gTextPrinters, and "It won't have any effect." in the fake ROM
 ITEMS_OFF, PRINTERS, WONT = 0x200, 0x02020000, 0x3001
+# the battle script's yes/no state (profiles with script=True): instruction pointer, gBattleCommunication, learnMoveState,
+# and the ROM byte the pointer reads; a node's "script": (opcode, state, cursor), else opcode 0 (no box)
+INSTR, COMM, LEARNST, CMD = 0x0203F000, 0x0203F010, 0x0203F020, 0x08F00000
+OPS = {"yesnobox": 0x67, "yesnoboxlearnmove": 0x5A, "yesnoboxstoplearningmove": 0x5B, "trygivecaughtmonnick": 0xF3}
 # id: (name, pocket, battle_usage, field_use = ItemInfo.type)
 ITEMS = {4: ("Poké Ball", 2, 8, 4), 3: ("Great Ball", 2, 8, 4), 28: ("Potion", 1, 1, 1), 33: ("Revive", 1, 9, 1),
          121: ("X Attack", 1, 4, 4), 49: ("Ether", 1, 10, 5), 95: ("Nugget", 1, 0, 0)}
@@ -94,7 +98,7 @@ def make_pm_rom() -> RomImage:
 
 def make_profile(known=("over", "battle"), *, yes_no=False, forget_cursor=False, bag=False,
                  trainer_flags=True, party_menu=False, items=False, doubles=False, show=False, partner_menu=False,
-                 printers=False, **kw) -> Profile:
+                 printers=False, script=False, **kw) -> Profile:
     ncur = 4 if doubles else 1
     s = {"gBattleMons": sym(BM, 384), "gMain": sym(GMAIN, 1084), "gBattlerControllerFuncs": sym(CTRL, 16),
          "gActionSelectionCursor": sym(ACURS, ncur), "gMoveSelectionCursor": sym(MCURS, ncur),
@@ -130,11 +134,17 @@ def make_profile(known=("over", "battle"), *, yes_no=False, forget_cursor=False,
         battle_sigs.update(target_picker=TGT, party_select=PSEL)
     if show:
         battle_sigs.update(show_targets=SHOW, show_field=SHOWF)
+    mech = {"battle_text_wait": {"kind": "verified", "printer": f"0x{PRINTERS + 0x24:08X}",
+                                 "evidence": ["t"]}} if printers else {}
+    if script:
+        s.update({"gBattlescriptCurrInstr": sym(INSTR), "gBattleCommunication": sym(COMM, 2),
+                  "gBattleScripting.learnMoveState": sym(LEARNST, 1)})
+        mech["battle_prompts"] = {"opcodes": dict(OPS), "text_opcodes": {"endselectionscript": 0x44},
+                                  "state": {k: "gBattleScripting.learnMoveState" if "learn" in k
+                                            else "gBattleCommunication+0" for k in OPS}, "evidence": ["t"]}
     return Profile(rom_id="t", sha1="", base="x", layout="expansion", symbols=s,
                    mode_signatures={MODE_NAME[k]: CB2[k] for k in known},
-                   layouts=layouts, battle_signatures=battle_sigs,
-                   mechanics={"battle_text_wait": {"kind": "verified", "printer": f"0x{PRINTERS + 0x24:08X}",
-                                                   "evidence": ["t"]}} if printers else {}, **kw)
+                   layouts=layouts, battle_signatures=battle_sigs, mechanics=mech, **kw)
 
 
 def bmon(species=255, level=5, hp=18, max_hp=20, moves=(10, 45, 0, 0), pp=(32, 40, 0, 0), name="Hotwings",
@@ -361,6 +371,9 @@ class FakeBattle:
         pw = n.get("pwait")
         msg = bytes(0x1B) + (b"\x01\x01" if pw is True else pw or bytes(2)) + bytes(0x24 - 0x1D)
         mem[PRINTERS] = struct.pack("<I", ptr) + bytes(0x20) + msg + bytes(30 * 0x24)
+        op, state, cursor = n.get("script", (0, 0, 0))
+        mem.update({INSTR: struct.pack("<I", CMD), CMD: bytes([op]), COMM: bytes([state, cursor]),
+                    LEARNST: bytes([state])})
         return mem
 
     def read_many(self, ranges):

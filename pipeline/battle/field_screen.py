@@ -9,7 +9,8 @@ from __future__ import annotations
 import struct
 from dataclasses import dataclass
 
-from pipeline.battle.screen import PRINTER_SIZE, is_prompt, printer_state, text_wait_printer, waits_for_press
+from pipeline.battle.screen import (PRINTER_SIZE, is_prompt, printer_state, script_prompt, script_ranges,
+                                    text_wait_printer, waits_for_press)
 from pipeline.battle.seats import battle_format
 from pipeline.battle.state import TEXT_BYTES
 from pipeline.emu.client import EmuClient
@@ -58,14 +59,16 @@ def read_field_screen(c: EmuClient, p: Profile) -> FieldScreen:
     nact, nmov = max(1, act.size), max(1, mov.size)
     ranges = [(gmain.addr, 8), (ctrl_s.addr, 16), (act.addr, nact), (mov.addr, nmov), (text_s.addr, TEXT_BYTES)]
     opt = [(s, n) for s, n in ((var, TEXT_BYTES), (flags_s, 4), (tcur, 1)) if s]
-    res = c.read_many(ranges + [(s.addr, n) for s, n in opt] + ([(prn, PRINTER_SIZE)] if prn is not None else []))
+    script = script_ranges(p)
+    res = c.read_many(ranges + [(s.addr, n) for s, n in opt] + ([(prn, PRINTER_SIZE)] if prn is not None else [])
+                      + (script or []))
     got = {s.addr: raw for (s, _), raw in zip(opt, res[5:])}
     cb2 = struct.unpack_from("<I", res[0], 4)[0]
     ctrls = struct.unpack("<4I", res[1])
     text = decode_text(res[4])
     vartext = decode_text(got[var.addr]) if var else ""
     flags = struct.unpack("<I", got[flags_s.addr])[0] if flags_s else None
-    pstate = printer_state(res[-1]) if prn is not None else None
+    pstate = printer_state(res[5 + len(opt)]) if prn is not None else None
     paging = None if pstate is None else pstate == "paging"
     mode = next((n for n, v in p.mode_signatures.items() if v == cb2), None)
     sigs = p.battle_signatures
@@ -76,8 +79,10 @@ def read_field_screen(c: EmuClient, p: Profile) -> FieldScreen:
     phase = None
     if mode == "battle":
         # a choosing controller wins over the text; a question is never answered by a blind A
-        phase = kind[ctrls[chooser]] if chooser is not None else "prompt" if is_prompt(
-            text, "idle" if pstate == "printing" else pstate, waits_for_press(res[4])) else "busy"   # doubles has no printing wait: as before
+        sp = script_prompt(c, p, res[-3:]) if script and chooser is None else None    # the script decides first
+        phase = kind[ctrls[chooser]] if chooser is not None else ("prompt" if sp[0] else "busy") if sp else \
+            "prompt" if is_prompt(text, "idle" if pstate == "printing" else pstate, waits_for_press(res[4])) \
+            else "busy"   # doubles has no printing wait: as before
 
     def cursors(raw: bytes) -> tuple:
         return tuple(raw[b] if b < len(raw) else None for b in range(4))

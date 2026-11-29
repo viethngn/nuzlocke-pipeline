@@ -43,12 +43,51 @@ def flat(text: str) -> str:
 PROMPT_KINDS = tuple((KEYS[k][1], kind) for k, kind in PROMPTS)
 
 
-def prompt_kind(text: str, texts: Texts = FALLBACK) -> str:
+def prompt_kind(text: str, texts: Texts = FALLBACK, script: str | None = None) -> str:
+    """The prompt's kind from its text; `script` (Screen.script_kind), when read, decides it, the text naming only
+    which plain yes/no box it is (use_next, shift)."""
+    if script not in (None, "yes_no"):
+        return script
     t = flat(text)
-    for key, kind in PROMPTS:
-        if texts.match(key, t):
-            return kind
-    return "yes_no"
+    kind = next((kind for key, kind in PROMPTS if texts.match(key, t)), "yes_no")
+    return kind if script is None or kind in ("use_next", "shift") else "yes_no"
+
+
+# The battle script's own yes/no state (`nuz extract --only battle_script`, profile.mechanics.battle_prompts): a box is
+# up exactly while the current command (*gBattlescriptCurrInstr) is one of the prompt opcodes and its state byte reads
+# 1; the cursor is gBattleCommunication[1]. The forfeit box is the controller's (its selection script waits at a
+# text_opcodes command): there, and wherever the pointer is outside the ROM, the text rule decides.
+SCRIPT_KINDS = {"yesnobox": "yes_no", "yesnoboxlearnmove": "learn_move", "yesnoboxstoplearningmove": "stop_learning",
+                "trygivecaughtmonnick": "nickname"}
+SCRIPT_SYMBOLS = (("gBattlescriptCurrInstr", 4), ("gBattleCommunication", 2), ("gBattleScripting.learnMoveState", 1))
+ROM_START, ROM_END = 0x08000000, 0x0A000000
+
+
+def script_ranges(p: Profile) -> list[tuple[int, int]] | None:
+    """The three reads of the script rule, or None when the profile lacks its facts (old profiles: the text rule)."""
+    m = p.mechanics.get("battle_prompts")
+    syms = [p.symbols.get(n) for n, _ in SCRIPT_SYMBOLS]
+    if not (isinstance(m, dict) and m.get("opcodes") and m.get("evidence") and all(s and s.evidence for s in syms)):
+        return None
+    return [(s.addr, n) for s, (_, n) in zip(syms, SCRIPT_SYMBOLS)]
+
+
+def script_prompt(c: EmuClient, p: Profile, raws: list[bytes]) -> tuple[str | None, int] | None:
+    """(the open box's SCRIPT_KINDS kind, None when no box is up; the cursor) from the `script_ranges` reads, or None
+    when the script cannot say: the pointer outside the ROM, or a text_opcodes command (the forfeit box)."""
+    m = p.mechanics["battle_prompts"]
+    ptr = struct.unpack("<I", raws[0])[0]
+    if not ROM_START <= ptr < ROM_END:
+        return None
+    op = c.read(ptr, 1)[0]
+    if op in (m.get("text_opcodes") or {}).values():
+        return None
+    name = next((n for n, v in m["opcodes"].items() if v == op), None)
+    if name is None:
+        return None, raws[1][1]
+    sym, _, off = m["state"][name].partition("+")
+    state = {n: r for (n, _), r in zip(SCRIPT_SYMBOLS, raws)}[sym][int(off or 0)]
+    return (SCRIPT_KINDS[name] if state == 1 else None), raws[1][1]
 
 
 # The battle message window's (B_WIN_MSG) text printer: `active` at +0x1B, `state` at +0x1C. States RENDER_STATE_WAIT /
@@ -132,6 +171,9 @@ class Screen:
     is_trainer: bool | None
     double: bool | None = None  # BATTLE_TYPE_DOUBLE; None when gBattleTypeFlags is not discovered
     printer: str | None = None  # printer_state of the message printer; None unless battle_text_wait is verified
+    script_kind: str | None = None  # the open box's kind by the battle script (script_prompt); None when not read
+    prompt_basis: str | None = None  # at a prompt: "script" (script_prompt decided) or "text"
+    cursor: int | None = None   # the yes/no cursor (gBattleCommunication[1]) when the script was read
 
     @property
     def paging(self) -> bool | None:
@@ -161,7 +203,8 @@ def read_screen(c: EmuClient, p: Profile, texts: Texts = FALLBACK) -> Screen:
         ranges.append((flags.addr, 4))
     if printer is not None:
         ranges.append((printer, PRINTER_SIZE))
-    res = c.read_many(ranges)
+    script = script_ranges(p)
+    res = c.read_many(ranges + (script or []))
     cb2 = struct.unpack_from("<I", res[0], 4)[0]
     ctrl0 = struct.unpack("<I", res[1])[0]
     text = decode_text(res[4])
@@ -177,13 +220,17 @@ def read_screen(c: EmuClient, p: Profile, texts: Texts = FALLBACK) -> Screen:
         i += 1
     pstate = printer_state(res[i]) if printer is not None else None
     mode = next((n for n, v in p.mode_signatures.items() if v == cb2), None)
-    phase = None
+    phase = basis = kind = cursor = None
     if mode == "battle":
         sigs = p.battle_signatures
         if ctrl0 == sigs.get("action_menu"):
             phase = "action_menu"
         elif ctrl0 == sigs.get("move_menu"):
             phase = "move_menu"
+        elif script and (got := script_prompt(c, p, res[-3:])) is not None:
+            # the script decides: a '?' line with no box up (a timed wait, a double's defeat line) is no prompt
+            kind, cursor = got
+            phase, basis = ("prompt", "script") if kind else ("printing" if pstate == "printing" else "busy", None)
         elif texts.any([k for k, _ in PROMPTS], flat(text)):
             phase = "prompt"                # a known question is a prompt whatever the printer does
         elif pstate == "printing":
@@ -195,6 +242,7 @@ def read_screen(c: EmuClient, p: Profile, texts: Texts = FALLBACK) -> Screen:
             phase = "prompt"
         else:
             phase = "busy"
+        basis = basis or ("text" if phase == "prompt" else None)
     return Screen(cb2=cb2, mode=mode, phase=phase, ctrl=ctrl0, text=text, vartext=vartext,
                   action_cursor=res[2][0], move_cursor=res[3][0], is_trainer=trainer, double=double,
-                  printer=pstate)
+                  printer=pstate, script_kind=kind, prompt_basis=basis, cursor=cursor)
