@@ -113,7 +113,7 @@ def cmd_dev(args: argparse.Namespace) -> int:
 
     if not rom_dir(args.rom_id).is_dir():     # a forgotten rom id shifts the arguments: say that, not "wrong run"
         usage = " ".join(["<rom-id>", {"give-item": "<item> <qty>", "remove-item": "<item> [--qty n]", "set-money": "<amount>",
-                                     "set-party-mon": "<party-slot> [--level ...]", "set-flag": "<flag> <on|off>",
+                                     "set-party-mon": "<party-slot> [--level ...]", "set-flag": "<flag> <on|off>", "set-var": "<var> <value>",
                                      "set-badges": "<count>", "add-party-mon": "<party-slot>", "warp": "<map-group> <map-num> <x> <y>"
                                      }.get(args.dev_cmd, "")]).strip()
         print(f"refused: unknown ROM id {args.rom_id!r} (usage: nuz dev {args.dev_cmd} {usage})")
@@ -137,6 +137,8 @@ def cmd_dev(args: argparse.Namespace) -> int:
                                         personality=args.personality)
             elif args.dev_cmd == "set-flag":
                 out = dev.set_flag(c, prof, args.flag, args.on == "on")
+            elif args.dev_cmd == "set-var":
+                out = dev.set_var(c, prof, args.var, args.value)
             elif args.dev_cmd == "set-badges":
                 out = dev.set_badges(c, prof, args.count)
             elif args.dev_cmd == "warp":
@@ -153,7 +155,7 @@ def cmd_dev(args: argparse.Namespace) -> int:
                 **{k: v for k, v in vars(args).items() if k in ("item", "qty", "amount", "slot", "move", "level", "exp",
                                                               "exp_to_next", "hp", "status", "flag", "on", "count",
                                                               "map_group", "map_num", "x", "y", "from_slot",
-                                                              "personality")},
+                                                              "personality", "var", "value")},
                 "verified": False, "error": f"{type(e).__name__}: {e}", "maybe_written": True})
             print(f"failed: {type(e).__name__}: {e}")
             return 1
@@ -336,7 +338,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true", help="machine-readable output")
     p.set_defaults(func=cmd_check_log)
 
-    p = sub.add_parser("dev", help="test-run cheats (only in an active `pipeline-tests` run): give-item, remove-item, set-money, heal-party, set-party-mon, add-party-mon, set-flag, set-badges, warp; never inside a battle")
+    p = sub.add_parser("dev", help="test-run cheats (only in an active `pipeline-tests` run): give-item, remove-item, set-money, heal-party, set-party-mon, add-party-mon, set-flag, set-var, set-badges, warp; never inside a battle")
     dsub = p.add_subparsers(dest="dev_cmd", required=True)
     q = dsub.add_parser("give-item", help="add an item to the bag")
     q.add_argument("rom_id")
@@ -371,6 +373,10 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("rom_id")
     q.add_argument("flag", type=lambda v: int(v, 0), help="flag number (0x.. for hex)")
     q.add_argument("on", choices=("on", "off"))
+    q = dsub.add_parser("set-var", help="set one saved game variable (0x4000 up to the profile's sb1.vars size)")
+    q.add_argument("rom_id")
+    q.add_argument("var", type=lambda v: int(v, 0), help="variable number (0x.. for hex)")
+    q.add_argument("value", type=lambda v: int(v, 0), help="0..65535 (0x.. for hex)")
     q = dsub.add_parser("set-badges", help="own the first N badges and none of the rest")
     q.add_argument("rom_id")
     q.add_argument("count", type=int)

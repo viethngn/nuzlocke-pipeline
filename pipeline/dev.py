@@ -1,5 +1,5 @@
 """Development cheats for TEST runs only (`nuz dev ...`): give or remove an item, set money, heal the party, rewrite a party
-member or copy one into an empty slot, set flags or badges, warp. Never inside a battle: no cheat may change a battle
+member or copy one into an empty slot, set flags, a game variable or badges, warp. Never inside a battle: no cheat may change a battle
 (D-182), and every one refuses there before any write.
 
 CLI only, never an MCP tool, and never in a real run: every command refuses unless the active run (the one in
@@ -442,6 +442,29 @@ def _set_flags(client, profile, want: dict[int, bool]) -> tuple[dict, dict]:
 def set_flag(client, profile, flag: int, on: bool) -> dict:
     before, after = _set_flags(client, profile, {flag: on})
     return {"flag": flag, "before": before[flag], "after": after[flag]}
+
+
+def set_var(client, profile, var: int, value: int) -> dict:
+    """One game variable: the u16 at SaveBlock1 + sb1.vars + 2 * (var - VARS_START). Special vars (0x8000 up) live
+    outside SaveBlock1 and are refused with every var past the profile's sb1.vars array."""
+    from pipeline.state.reader import VARS_START
+    s = profile.symbols
+    if "sb1.vars" not in s or "gSaveBlock1Ptr" not in s:
+        raise DevError("no sb1.vars symbol in the profile (nuz extract <rom> --only vars)")
+    end = VARS_START + s["sb1.vars"].size // 2
+    if not VARS_START <= var < end:
+        raise DevError(f"var {var:#x} is outside the saved vars ({VARS_START:#x}..{end - 1:#x})")
+    if not 0 <= value <= 0xFFFF:
+        raise DevError("a var value is 0..65535")
+    _outside_battle(client, profile)
+    a = struct.unpack("<I", client.read(s["gSaveBlock1Ptr"].addr, 4))[0] + s["sb1.vars"].addr + 2 * (var - VARS_START)
+    old = struct.unpack("<H", client.read(a, 2))[0]
+    client.write(a, struct.pack("<H", value))
+    new = struct.unpack("<H", client.read(a, 2))[0]
+    out = {"var": var, "old": old, "new": new}
+    if new != value:
+        raise DevError(f"verification failed: var {var:#x} reads {new}, wrote {value}", out)
+    return out
 
 
 def set_badges(client, profile, count: int) -> dict:

@@ -687,3 +687,45 @@ def test_a_remove_item_refusal_exits_the_cli_non_zero():
     r = subprocess.run([sys.executable, "-m", "pipeline.cli", "dev", "remove-item", "no-such-rom", "Potion"],
                        capture_output=True, text=True)
     assert r.returncode == 1 and r.stdout.startswith("refused:")
+
+
+# --- set-var: one u16 of the SaveBlock1 vars array (0x4000 up), test runs only ---
+VARS_OFF = 0x14EC
+
+
+def vars_profile():
+    p = profile()
+    p.symbols["sb1.vars"] = Symbol(VARS_OFF, 512, ["t"])
+    return p
+
+
+def test_set_var_writes_the_u16_and_verifies():
+    c, p = Client(), vars_profile()
+    assert dev.set_var(c, p, 0x4085, 6) == {"var": 0x4085, "old": 0, "new": 6}
+    assert c.read(SB1 + VARS_OFF + 2 * 0x85, 2) == struct.pack("<H", 6)
+    assert dev.set_var(c, p, 0x40FF, 0xFFFF)["new"] == 0xFFFF
+
+
+def test_set_var_refuses_with_nothing_written():
+    c, p = Client(), vars_profile()
+    for var, value, why in ((0x8004, 1, "outside the saved"), (0x3FFF, 1, "outside the saved"),
+                            (0x4100, 1, "outside the saved"), (0x4085, 0x10000, "0..65535"), (0x4085, -1, "0..65535")):
+        with pytest.raises(dev.DevError, match=why):
+            dev.set_var(c, p, var, value)
+    with pytest.raises(dev.DevError, match="no sb1.vars"):
+        dev.set_var(c, profile(), 0x4085, 6)
+    b = battle_client()
+    with pytest.raises(dev.DevError, match="outside a battle"):
+        dev.set_var(b, vars_profile(), 0x4085, 6)
+    assert c.writes == [] and b.writes == []
+
+
+def test_set_var_through_nuz_dev_logs_on_a_test_run_and_refuses_a_real_run(session, monkeypatch):
+    d = session("main-story", "active")
+    c, code = _cmd(monkeypatch, "set-var", ["0x4085", "6"], Client, vars_profile)
+    assert code == 1 and c.writes == [] and not (d / "events.jsonl").exists()
+    d = session("pipeline-tests", "active", run_id="r2")
+    c, code = _cmd(monkeypatch, "set-var", ["0x4085", "0x6"], Client, vars_profile)
+    assert code == 0 and c.read(SB1 + VARS_OFF + 2 * 0x85, 2) == struct.pack("<H", 6)
+    ev = json.loads((d / "events.jsonl").read_text().splitlines()[-1])
+    assert ev["type"] == "cheat" and ev["data"] == {"what": "set-var", "var": 0x4085, "old": 0, "new": 6}
