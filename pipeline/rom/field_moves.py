@@ -3,7 +3,8 @@
 `profile.mechanics["field_moves"]` = {rule, badges {move: badge number}, evidence {move or "rule": why}}, written by
 the `world_graph` step (find_field_moves). Rules: "hm_in_bag" (the scripts `checkitem` the HM: badge + the HM in the
 bag), "party_knows" (they `checkpartymove`: badge + a party member that knows the move), None (neither or both seen:
-not one rule). A move whose badge no script checks keeps the base reference's badge, said in its evidence.
+not one rule). A move whose badge no script checks keeps the base reference's badge, said in its evidence; one whose
+scripts disagree takes the latest badge they check (never an earlier one than true).
 """
 from __future__ import annotations
 
@@ -36,8 +37,8 @@ def field_move_rule(profile) -> str | None:
 
 def find_field_moves(scripts: list[dict]) -> dict:
     """The field-move record from the obstacle scripts' evidence (graph.obstacle_script_map: each {script, move,
-    badge, badge_flag, check}). A move gets the badge its scripts check when they agree; the rule is the one check
-    every script makes."""
+    badge, badge_flag, check}). A move gets the badge its scripts check (the latest one when they disagree); the rule is
+    the one check every script makes."""
     base = _base()
     badges = dict(base["badges"])
     evidence = {m: BASE_BASIS for m in badges}
@@ -47,11 +48,9 @@ def find_field_moves(scripts: list[dict]) -> dict:
     for move, ss in by_move.items():
         got = {s["badge"] for s in ss}
         where = ", ".join(f"obstacle script {s['script']} checkflag {s['badge_flag']} = badge {s['badge']}" for s in ss)
-        if len(got) == 1:
-            badges[move] = got.pop()
-            evidence[move] = where + " (mechanics.badge_flags)"
-        else:
-            evidence[move] = f"{BASE_BASIS}: its scripts disagree ({where})"
+        badges[move] = max(got)
+        evidence[move] = where + " (mechanics.badge_flags)" + (
+            f"; the scripts disagree: the latest, badge {max(got)}, is taken" if len(got) > 1 else "")
     checks = {s["check"] for s in scripts}
     rule = RULE_OF_CHECK.get(next(iter(checks))) if len(checks) == 1 else None
     evidence["rule"] = (f"{rule}: every obstacle script ({len(scripts)}) makes the check {next(iter(checks))}; "

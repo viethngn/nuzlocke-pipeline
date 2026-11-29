@@ -106,6 +106,13 @@ def test_extract_story_always_runs_reach():
     assert "reach" in p and p.index("story") < p.index("reach") and p.index("world_graph") < p.index("reach")
 
 
+def test_extract_world_graph_runs_before_story_whose_hm_badges_it_writes():
+    """Fix wave round 5, item 5: story read field_move_badges before world_graph wrote them on a first extraction."""
+    import pipeline.rom.extract as ex
+    for p in (ex.plan(None), ex.plan(["story"])):
+        assert p.index("world_graph") < p.index("story")
+
+
 def test_extract_trainers_always_runs_scripts():
     import pipeline.rom.extract as ex
     p = ex.plan(["trainers"])  # trainers.json is written with empty maps; only scripts fills them

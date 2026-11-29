@@ -15,7 +15,8 @@ from pipeline.rom.profile import Profile, load_profile, save_profile
 from pipeline.rom.tables import RomTables
 from pipeline.world.rom_image import RomImage
 
-ORDER = ["maps", "trainers", "encounters", "scripts", "learnsets", "species", "story"]
+# world_graph before story: it writes profile.mechanics.field_moves, whose badges story reads (field_move_badges)
+ORDER = ["maps", "trainers", "encounters", "scripts", "learnsets", "species", "world_graph", "story"]
 
 
 @dataclass
@@ -68,7 +69,8 @@ STEPS["encounters"] = Step(step_encounters, deps=["maps"])
 from pipeline.rom.extract.scan import step_scripts  # noqa: E402
 STEPS["scripts"] = Step(step_scripts, deps=["maps", "trainers"], writes=["script_events", "trainers"])
 from pipeline.rom.extract.story import step_story  # noqa: E402
-STEPS["story"] = Step(step_story, deps=["maps", "trainers", "encounters", "scripts"], writes=["areas", "bosses"])
+STEPS["story"] = Step(step_story, deps=["maps", "trainers", "encounters", "scripts", "world_graph"],
+                      writes=["areas", "bosses"])
 
 from pipeline.rom.extract.learnsets import step_learnsets  # noqa: E402
 STEPS["learnsets"] = Step(step_learnsets, deps=[])
