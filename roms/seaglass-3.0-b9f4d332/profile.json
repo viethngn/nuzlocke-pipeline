@@ -1520,7 +1520,17 @@
         "not observed live: a hash on an empty slot 2 (it steps down to slot 1, then slot 0 if that is empty too; from the engine source, not measured on this ROM)"
       ]
     },
-    "engine": "pokeemerald-expansion 1.9.3"
+    "engine": "pokeemerald-expansion 1.9.3",
+    "boss_classes": {
+      "team_leader": [
+        13,
+        53
+      ],
+      "team_admin": [
+        11,
+        49
+      ]
+    }
   },
   "symbols": {
     "gSaveBlock1Ptr": {

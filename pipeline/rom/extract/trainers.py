@@ -28,12 +28,7 @@ MAX_PARTY = 6
 MAX_EMPTY_RUN = 8             # placeholder trainers in a row the forward walk steps over
 CLASS_NAME_LEN = 13           # inline name; the 3 bytes after it in each 16-byte entry are not decoded
 IV_STATS = ("hp", "atk", "def", "spe", "spa", "spd")
-# rival's starter line -> the starter the player took (Mudkip rival = Torchic player, D-067)
-RIVAL_LINES = {"Treecko": ("treecko", "grovyle", "sceptile"),
-               "Torchic": ("torchic", "combusken", "blaziken"),
-               "Mudkip": ("mudkip", "marshtomp", "swampert")}
-PLAYER_FOR_RIVAL = {"Mudkip": "Torchic", "Torchic": "Treecko", "Treecko": "Mudkip"}
-RIVAL_GENDER = {"may": "male", "brendan": "female"}     # the rival is the opposite gender of the player
+F_TRAINER_FEMALE = 0x80       # T_MUSIC_GENDER bit 7 (1.9.3 include/data.h:87, include/constants/trainers.h:371)
 
 
 def _name_ok(b: bytes) -> bool:
@@ -250,13 +245,6 @@ def _decode_mon(ctx, lk: _Lookup, a: int) -> dict | None:
     return mon
 
 
-def _starter_tag(party: list[dict]) -> str | None:
-    for line, names in RIVAL_LINES.items():
-        if any(m["species_name"].lower() in names for m in party):
-            return PLAYER_FOR_RIVAL[line]
-    return None
-
-
 def decode_trainers(ctx) -> list[dict]:
     rom = ctx.rom
     prof = ctx.profile.rom_tables
@@ -287,16 +275,13 @@ def decode_trainers(ctx) -> list[dict]:
                     party.append(mon)
         name = _display(decode_text(b[T_NAME:T_NAME + T_NAME_LEN])).strip()
         tr = {"id": i, "class": cls, "class_name": cname, "name": name,
+              "gender": "female" if b[T_MUSIC_GENDER] & F_TRAINER_FEMALE else "male",
               "double": bool(b[T_FLAGS] & 1),
               "ai_flags": struct.unpack_from("<I", b, T_AI_FLAGS)[0],
               "items": [{"item": x, "item_name": lk.named("item", x)} for x in items],
               "party": party, "party_ptr": f"0x{ptr:08X}" if ptr else None, "maps": []}
         if i and n == 0:
             tr["placeholder"] = True          # party size 0: an unused slot inside the table, not a decode failure
-        if name.lower() in RIVAL_GENDER:
-            tag = _starter_tag(party)
-            if tag:
-                tr["variant"] = {"starter": tag, "player_gender": RIVAL_GENDER[name.lower()]}
         out.append(tr)
     return out
 
@@ -317,5 +302,3 @@ def run_trainers_step(ctx) -> None:
     holes = [x["id"] for x in trainers if x.get("placeholder")]
     if holes:
         ctx.report.note(f"placeholder trainers (party size 0) inside the table: {holes}")
-    tagged = sum(1 for x in trainers if "variant" in x)
-    ctx.report.check("rival starter variants tagged", tagged > 0, f"{tagged} rival trainers tagged")

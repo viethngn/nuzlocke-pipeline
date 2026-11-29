@@ -160,6 +160,28 @@ def test_boss_info_shows_bag_ivs_possible_abilities_and_tile(tmp_path):
     assert v["at"] == [] and v["at_unknown"] is True
 
 
+def test_boss_info_falls_back_to_any_trainer_by_name(tmp_path):
+    """Wally is no boss (no rule makes him one): boss_info still shows his team, boss false; two Wallys: matches."""
+    import json
+    mon = {"species": 280, "species_name": "Ralts", "level": 16, "move_names": ["Growl"], "item_name": None,
+           "ability_name": "Trace"}
+    wally = {"id": 656, "class_name": "Pkmn Trainer", "name": "Wally", "maps": ["0.2"], "party": [mon], "items": []}
+    files = {"species": {}, "trainers": [wally],
+             "bosses": {"bosses": [{"id": "roxanne-265", "trainer": 265, "name": "Roxanne", "maps": [], "team": []}],
+                        "segments": []},
+             "script_events": [{"type": "trainer_battle", "map": "0.2", "x": 8, "y": 6, "trainer": 656}]}
+    for k, v in files.items():
+        (tmp_path / f"{k}.json").write_text(json.dumps(v))
+    v = L.boss_info(L.Extracted(tmp_path), name_or_id="Wally")
+    assert (v["id"], v["kind"], v["segment"], v["cap"], v["boss"]) == ("wally-656", "trainer", None, None, False)
+    assert [t["species"] for t in v["team"]] == ["Ralts"] and [(p["x"], p["y"]) for p in v["at"]] == [(8, 6)]
+    assert L.boss_info(L.Extracted(tmp_path), name_or_id="wally-656")["boss"] is False
+    (tmp_path / "trainers.json").write_text(json.dumps([wally, {**wally, "id": 519, "maps": ["24.43"]}]))
+    many = L.boss_info(L.Extracted(tmp_path), name_or_id="wally")
+    assert many["did_you_mean"] == ["wally-656", "wally-519"] and all(m["boss"] is False for m in many["matches"])
+    assert "error" in L.boss_info(L.Extracted(tmp_path), name_or_id="Nobody")
+
+
 def test_boss_info_stored_nature_reaches_the_matchup(tmp_path, monkeypatch):
     """A stored nature (trainers.json byte 29) replaces the five-nature worst case; without one it stays. Unread IVs
     (31), every possible ability, the entry weather and Intimidate's -1 stay in both."""
@@ -216,7 +238,8 @@ def test_boss_info_rival_keeps_the_runs_starter_variant(ex):
         team = L.boss_info(ex, led, None, Rules(), name_or_id=r103[0]["id"])
         assert team["variant"] == "yours" and [t["species"] for t in team["team"]] == ["Treecko"]
     assert L.boss_info(ex, led, None, Rules(), name_or_id="may-535")["variant"] == "not yours (Torchic starter)"
-    assert L.boss_info(ex, led, None, Rules(), name_or_id="may-854")["variant"] == "unknown"
+    # may-854 (no starter line, no map) leaves bosses.json at the next extraction: then a plain trainer, no variant
+    assert L.boss_info(ex, led, None, Rules(), name_or_id="may-854").get("variant", "unknown") == "unknown"
     assert "variant" not in L.boss_info(ex, name_or_id="may-529")
 
 
