@@ -381,7 +381,8 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("rom_id")
     q.add_argument("count", type=int)
     q = dsub.add_parser("warp", help="on the overworld, load map GROUP.NUM with the player on tile (x, y) through the "
-                        "game's own map load (needs `nuz discover <rom> --only load_map`)")
+                        "game's own map load (needs `nuz discover <rom> --only load_map`); returns once the map has settled (overworld "
+                        "back and the field lock clear, bounded; `settled: false` with a warning when the lock stays)")
     q.add_argument("rom_id")
     q.add_argument("map_group", type=int)
     q.add_argument("map_num", type=int)

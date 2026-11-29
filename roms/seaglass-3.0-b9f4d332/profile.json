@@ -1531,6 +1531,9 @@
       "team_admin": [
         11,
         49
+      ],
+      "evidence": [
+        "added by hand (fix round 5, D-202 item 4): no script fact identifies a team leader or admin on this ROM; the survey (task-1-rom-survey.md Q3 c) found these class ids by decoding the trainer class names in the ROM's class-name table: Aqua Admin 11 (trainers 30, 32, 33), Aqua Leader 13 (34), Magma Admin 49 (514, 597, 732), Magma Leader 53 (601, 602, 734); the grunt classes Team Aqua 3 and Team Magma 9 are not bosses"
       ]
     },
     "title": {
