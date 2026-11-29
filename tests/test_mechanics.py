@@ -492,3 +492,12 @@ def test_run_odds_first_battle_blocks_before_smoke_ball():
     r = run_odds(mon(spe=200, item="Smoke Ball"), mon(spe=80, ability="Keen Eye"), 0, GEN_RULES[9],
                  {"first_battle": True})
     assert r["blocked"] == "the game's first battle: no running" and r["chance"] == 0.0
+
+
+def test_move_effect_names_come_from_the_engine_data_file():
+    import pipeline.battle.mechanics as M
+    from pipeline.rom.engine import load_engine_data
+    ids = load_engine_data("move_effect_ids")["ids"]
+    assert ids["MOVE_EFFECT_FREEZE"] == 4 and M.MOVE_EFFECT_NAMES[4] == "freeze"
+    assert M._WORDS["MOVE_EFFECT_FREEZE"] == "freeze"
+    assert set(M._WORDS) <= set(ids)          # every worded name is an id of the engine

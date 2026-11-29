@@ -3,6 +3,7 @@
 
 Requirement keys: ``symbol:NAME``, ``layout:NAME``, ``mode:NAME`` (mode_signatures), ``battle_sig:NAME``,
 ``table:NAME`` (rom_tables), ``mechanics:NAME``, ``extracted:FILE`` (roms/<id>/extracted/FILE.json).
+``mechanics:engine`` holds only when the profile's engine is the one whose constants pipeline/ keeps (engine.ENGINE).
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ import json
 from pipeline import paths
 from pipeline.battle.catch import BAG_SYMBOLS
 from pipeline.battle.switch import NEEDS_SYMBOLS as SWITCH_SYMBOLS
+from pipeline.rom.engine import engine_mismatch
 from pipeline.rom.profile import load_profile
 
 CORE = ["symbol:gSaveBlock1Ptr", "symbol:sb1.pos", "symbol:sb1.location", "symbol:gPlayerParty",
@@ -51,7 +53,7 @@ FISH_NEED = (CORE + MAP + DIALOGUE + MENUS + ["symbol:gStringVar4", "symbol:gBag
                                               "symbol:sb2.encryptionKey", "symbol:gTextPrinters"])
 SURF_NEED = ["symbol:gPlayerAvatar", "layout:PlayerAvatar"]    # the surfing flag (water method; fish's ashore check)
 RUN_OPT = ["symbol:gPlayerAvatar", "layout:AutoRun"]   # the landing wait, the auto-run byte (run_state)
-NO_STEP = {"symbol:gTextPrinters"}                              # no discover step fills these: the doctor names them only
+NO_STEP = {"symbol:gTextPrinters", "mechanics:engine"}          # no discover step fills these: the doctor names them only
 PC_TOOLS_NEED =(CORE + MAP + DIALOGUE + PC_NEED + ["symbol:gPokemonStoragePtr", "layout:Storage", "extracted:species",
                                                     "extracted:world_graph", "extracted:places"])
 
@@ -131,6 +133,12 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
     "user_answer": ([], []),
     "help": ([], []),
 }
+# The walk (map), battle and extracted-data tools and choose_party (PICKS) read engine constants
+# (engine.ENGINE_FACTS): they need the engine.
+TOOL_NEEDS = {t: (req + ["mechanics:engine"] if t == "choose_party" or any(
+                  k in ("symbol:gBackupMapLayout", "symbol:gBattleMons") or k.startswith(("extracted:", "table:"))
+                  for k in req) else req, opt)
+              for t, (req, opt) in TOOL_NEEDS.items()}
 
 # tools whose live path has not run against the real game yet (the doctor shows `live_verified: false`)
 LIVE_UNVERIFIED = {
@@ -247,6 +255,8 @@ def _has(profile, key: str, rom_id: str) -> bool:
         return name in profile.battle_signatures
     if kind == "table":
         return bool(profile.rom_tables.get(name))
+    if key == "mechanics:engine":
+        return engine_mismatch(profile) is None
     if kind == "mechanics":
         return name in profile.mechanics
     if kind == "extracted":
@@ -284,7 +294,9 @@ def diagnose(rom_id: str, tools: list[str] | None = None) -> dict:
         ok = _has(profile, key, rom_id)
         r = {"need": key, "present": ok}
         if not ok:
-            if key.startswith("extracted:"):
+            if key == "mechanics:engine":
+                r["why"] = engine_mismatch(profile)
+            elif key.startswith("extracted:"):
                 from pipeline.rom.extract import step_writing
                 step = step_writing(key.split(":", 1)[1])
                 r["fix"] = {"command": f"nuz extract {rom_id}" + (f" --only {step}" if step else ""),
@@ -320,7 +332,8 @@ def render(rep: dict) -> str:
         for r in t["requires"]:
             if not r["present"]:
                 fix = r.get("fix")
-                lines.append(f"          needs {r['need']}" + (f"  -> {fix['command']}  [{fix['when']}]" if fix else ""))
+                lines.append(f"          needs {r['need']}" + (f"  -> {fix['command']}  [{fix['when']}]" if fix else "")
+                             + (f"  ({r['why']})" if r.get("why") else ""))
         if t["missing_optional"]:
             lines.append("          optional, absent: " + ", ".join(t["missing_optional"]))
     if rep["unverified"]:

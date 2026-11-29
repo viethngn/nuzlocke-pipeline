@@ -14,34 +14,51 @@ from __future__ import annotations
 
 import re
 
+from pipeline.rom.engine import load_engine_data
 from pipeline.rom.tables import TYPE_NAMES
 
 CATEGORY_NAMES = {0: "physical", 1: "special", 2: "status"}
-# expansion 1.9.3 MOVE_EFFECT_* ids: FREEZE is 4, FROSTBITE 7 (Seaglass ROM: Ice Beam/Blizzard/Ice Punch carry 4)
-MOVE_EFFECT_NAMES = {1: "sleep", 2: "poison", 3: "burn", 4: "freeze", 5: "paralysis", 6: "toxic",
-                     7: "frostbite", 8: "confusion", 9: "flinch"}
-# stat-change MOVE_EFFECT ids of the same version (include/constants/battle.h): +1 from 15, -1 from 22,
-# +2 from 39, -2 from 46, each in this stat order
-_STAT_WORDS = ("Attack", "Defense", "Speed", "Sp. Atk", "Sp. Def", "Accuracy", "Evasion")
-_STAT_EFFECTS = {**{base + i: f"{w} {d}" for base, d in ((15, "+1"), (22, "-1"), (39, "+2"), (46, "-2"))
-                    for i, w in enumerate(_STAT_WORDS)},
-                 35: "all stats +1", 38: "Attack -1, Defense -1", 56: "Defense -1, Sp. Def -1",
-                 62: "Defense -1, Sp. Def -1, Speed -1"}     # 62 V_CREATE (BattleScript_VCreateStatLoss)
-MOVE_EFFECT_NAMES.update(_STAT_EFFECTS)
-# the other MOVE_EFFECT ids of the same file (expansion 1.9.3 include/constants/battle.h, read verbatim), in words
-MOVE_EFFECT_NAMES.update({
-    10: "burn, freeze or paralysis", 11: "uproar", 12: "scatters coins", 13: "charging", 14: "trap (binding)",
-    29: "removes the user's type", 30: "must recharge", 31: "rage", 32: "steals the item", 33: "prevents escape",
-    34: "nightmare", 36: "rapid spin", 37: "cures the target's status", 53: "Scale Shot stat change",
-    54: "thrash (locked in, then confused)", 55: "knocks off the item", 57: "clears stat changes",
-    58: "grounds the target", 59: "Flame Burst splash", 60: "breaks protection", 61: "steals stat raises",
-    63: "happy hour", 64: "suppresses the ability (Core Enforcer)", 65: "no sound moves (Throat Chop)",
-    66: "burns the berry or gem", 67: "eats the berry", 68: "recoil 1/4 of max HP", 69: "traps both",
-    70: "round", 71: "stockpile wears off", 72: "poison, paralysis or sleep", 73: "sets Stealth Rock",
-    74: "sets Spikes", 75: "Syrup Bomb speed drop", 76: "floral healing", 77: "Secret Power effect",
-    78: "blocks healing (Psychic Noise)", 79: "Tera Blast stat drop"})
+# MOVE_EFFECT_* name -> words; the ids come from the engine's data file (engine.ENGINE: FREEZE is 4, FROSTBITE 7;
+# Seaglass ROM: Ice Beam/Blizzard/Ice Punch carry 4)
+_ID: dict[str, int] = load_engine_data("move_effect_ids")["ids"]
+_STAT_WORDS = (("ATK", "Attack"), ("DEF", "Defense"), ("SPD", "Speed"), ("SP_ATK", "Sp. Atk"), ("SP_DEF", "Sp. Def"),
+               ("ACC", "Accuracy"), ("EVS", "Evasion"))
+_STAT_NAMES = {**{f"MOVE_EFFECT_{a}_{d}": f"{w} {sign}" for d, sign in (("PLUS_1", "+1"), ("MINUS_1", "-1"),
+                                                                       ("PLUS_2", "+2"), ("MINUS_2", "-2"))
+                  for a, w in _STAT_WORDS},
+               "MOVE_EFFECT_ALL_STATS_UP": "all stats +1", "MOVE_EFFECT_ATK_DEF_DOWN": "Attack -1, Defense -1",
+               "MOVE_EFFECT_DEF_SPDEF_DOWN": "Defense -1, Sp. Def -1",
+               "MOVE_EFFECT_V_CREATE": "Defense -1, Sp. Def -1, Speed -1"}     # BattleScript_VCreateStatLoss
+_WORDS: dict[str, str] = {
+    "MOVE_EFFECT_SLEEP": "sleep", "MOVE_EFFECT_POISON": "poison", "MOVE_EFFECT_BURN": "burn",
+    "MOVE_EFFECT_FREEZE": "freeze", "MOVE_EFFECT_PARALYSIS": "paralysis", "MOVE_EFFECT_TOXIC": "toxic",
+    "MOVE_EFFECT_FROSTBITE": "frostbite", "MOVE_EFFECT_CONFUSION": "confusion", "MOVE_EFFECT_FLINCH": "flinch",
+    "MOVE_EFFECT_TRI_ATTACK": "burn, freeze or paralysis", "MOVE_EFFECT_UPROAR": "uproar",
+    "MOVE_EFFECT_PAYDAY": "scatters coins", "MOVE_EFFECT_CHARGING": "charging", "MOVE_EFFECT_WRAP": "trap (binding)",
+    "MOVE_EFFECT_REMOVE_ARG_TYPE": "removes the user's type", "MOVE_EFFECT_RECHARGE": "must recharge",
+    "MOVE_EFFECT_RAGE": "rage", "MOVE_EFFECT_STEAL_ITEM": "steals the item",
+    "MOVE_EFFECT_PREVENT_ESCAPE": "prevents escape", "MOVE_EFFECT_NIGHTMARE": "nightmare",
+    "MOVE_EFFECT_RAPID_SPIN": "rapid spin", "MOVE_EFFECT_REMOVE_STATUS": "cures the target's status",
+    "MOVE_EFFECT_SCALE_SHOT": "Scale Shot stat change", "MOVE_EFFECT_THRASH": "thrash (locked in, then confused)",
+    "MOVE_EFFECT_KNOCK_OFF": "knocks off the item", "MOVE_EFFECT_CLEAR_SMOG": "clears stat changes",
+    "MOVE_EFFECT_SMACK_DOWN": "grounds the target", "MOVE_EFFECT_FLAME_BURST": "Flame Burst splash",
+    "MOVE_EFFECT_FEINT": "breaks protection", "MOVE_EFFECT_SPECTRAL_THIEF": "steals stat raises",
+    "MOVE_EFFECT_HAPPY_HOUR": "happy hour", "MOVE_EFFECT_CORE_ENFORCER": "suppresses the ability (Core Enforcer)",
+    "MOVE_EFFECT_THROAT_CHOP": "no sound moves (Throat Chop)", "MOVE_EFFECT_INCINERATE": "burns the berry or gem",
+    "MOVE_EFFECT_BUG_BITE": "eats the berry", "MOVE_EFFECT_RECOIL_HP_25": "recoil 1/4 of max HP",
+    "MOVE_EFFECT_TRAP_BOTH": "traps both", "MOVE_EFFECT_ROUND": "round",
+    "MOVE_EFFECT_STOCKPILE_WORE_OFF": "stockpile wears off", "MOVE_EFFECT_DIRE_CLAW": "poison, paralysis or sleep",
+    "MOVE_EFFECT_STEALTH_ROCK": "sets Stealth Rock", "MOVE_EFFECT_SPIKES": "sets Spikes",
+    "MOVE_EFFECT_SYRUP_BOMB": "Syrup Bomb speed drop", "MOVE_EFFECT_FLORAL_HEALING": "floral healing",
+    "MOVE_EFFECT_SECRET_POWER": "Secret Power effect", "MOVE_EFFECT_PSYCHIC_NOISE": "blocks healing (Psychic Noise)",
+    "MOVE_EFFECT_TERA_BLAST": "Tera Blast stat drop", **_STAT_NAMES}
+MOVE_EFFECT_NAMES = {_ID[n]: w for n, w in _WORDS.items()}
+_STAT_EFFECTS = {_ID[n]: w for n, w in _STAT_NAMES.items()}
+_FLINCH, _CONFUSION = _ID["MOVE_EFFECT_FLINCH"], _ID["MOVE_EFFECT_CONFUSION"]
 # secondary MOVE_EFFECT id -> primary status kind it applies (None = not a primary status)
-_SEC_STATUS = {1: "slp", 2: "psn", 3: "brn", 4: "frz", 5: "par", 6: "tox", 7: "frb"}
+_SEC_STATUS = {_ID[f"MOVE_EFFECT_{n}"]: k for n, k in (("SLEEP", "slp"), ("POISON", "psn"), ("BURN", "brn"),
+                                                       ("FREEZE", "frz"), ("PARALYSIS", "par"), ("TOXIC", "tox"),
+                                                       ("FROSTBITE", "frb"))}
 _STATUS_WORD = {"slp": "asleep", "psn": "poisoned", "tox": "badly poisoned", "brn": "burned",
                 "par": "paralyzed", "frz": "frozen", "frb": "frostbitten"}
 
@@ -378,7 +395,7 @@ def flinch_chance(user, move, target) -> float:
     ua, ta = _ab(user), _ab(target)
     if mv["category"] == "status" or (ta == "innerfocus" and ua not in _MOLD):
         return 0.0
-    own = [s.get("chance", 0) or 100 for s in mv["secondary"] if s.get("effect") == 9 and not s.get("self")]
+    own = [s.get("chance", 0) or 100 for s in mv["secondary"] if s.get("effect") == _FLINCH and not s.get("self")]
     if own:
         if ua == "sheerforce" or (ta == "shielddust" and ua not in _MOLD) or _item(target) == "covertcloak":
             return 0.0
@@ -839,7 +856,7 @@ def secondary_summary(user, target, move, rules: dict, field: dict | None = None
         if s.get("self"):
             out.append(f"{chance}% self {name}")
             continue
-        if eff == 9:
+        if eff == _FLINCH:
             if user_first is False or ta == "innerfocus":
                 continue
             out.append(f"{chance}% flinch" + ("" if user_first else " (only if you move first)"))
@@ -851,7 +868,7 @@ def secondary_summary(user, target, move, rules: dict, field: dict | None = None
             why, _ = _status_block(user, target, kind, rules, field, target_side)
             if why:
                 continue
-        elif eff == 8:
+        elif eff == _CONFUSION:
             if ta == "owntempo" or (target.volatile or {}).get("confusion_turns", 0) > 0:
                 continue
         out.append(f"{chance}% {name}")
