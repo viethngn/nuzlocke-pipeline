@@ -186,3 +186,21 @@ def test_a_live_actor_gives_its_trackers_the_roms_phrase_check(monkeypatch):
     a = BattleActor(f, make_profile(("over", "battle")), actor_tables(), reader=f.reader)
     assert a.texts.phrase_check == check and a.conditions.phrase_check == check
     assert a.conditions.field is a.field and a.field.phrase_check == check
+
+
+def test_each_read_says_whether_ram_gave_the_weather(monkeypatch):
+    """`_tracked` sets the field's ram_read on every read: a read with no RAM weather reopens the text's doubt,
+    whichever tracker exports first."""
+    from types import SimpleNamespace as NS
+
+    import pipeline.battle.actor as actor_mod
+    from pipeline.battle.texts import Texts
+    monkeypatch.setattr(actor_mod, "load_texts",
+                        lambda rom_id: Texts({"phrase_check": {"field.weather_end.the rain stopped": False}}))
+    f = FakeBattle(seed_turn(), "act")
+    a = BattleActor(f, make_profile(("over", "battle")), actor_tables(), reader=f.reader)
+    a.field.feed("It started to rain!")
+    reads = iter(["rain", None])
+    monkeypatch.setattr(actor_mod, "weather_from_ram", lambda c, p: next(reads))
+    assert a._tracked(NS()).field["weather_may_be"] == []
+    assert a._tracked(NS()).field["weather_may_be"] == [None]

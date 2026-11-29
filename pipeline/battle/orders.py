@@ -20,6 +20,34 @@ TARGETS = ("foe_left", "foe_right", "ally", "self")
 LOCKED = ("recharge", "multiple_turns", "bide_turns", "uproar_turns", "lock_confuse_turns")
 
 
+# a slot sharing its personality with a field Pokemon (Shedinja beside its Ninjask) is picked and confirmed by
+# personality, so the switch could take or confirm the wrong one
+SHARED = "shares its personality with a Pokémon on the field: not supported yet"
+
+
+def fielded(party: list, active) -> set[int]:
+    """The party slots of the field Pokemon `active` [(personality, species)]: personality and species, since a
+    Shedinja is born with its Ninjask's personality. A battle species no slot of that personality has (Transform,
+    a form change) leaves the personality alone."""
+    out = set()
+    for pv, sp in active:
+        same = {i for i, m in enumerate(party) if m is not None and m.personality == pv}
+        out |= {i for i in same if party[i].species == sp} or same
+    return out
+
+
+def switch_refusal(party: list, slot: int, active: list) -> str | None:
+    """Why party slot `slot` cannot switch in beside the field Pokemon `active` [(personality, species or None)]:
+    it is one of them, or it shares a field Pokemon's personality (unknown species: every such slot does)."""
+    for pv, sp in active:
+        if party[slot].personality != pv:
+            continue
+        on = fielded(party, [(pv, sp)]) if sp is not None else {
+            i for i, m in enumerate(party) if m is not None and m.personality == pv}
+        return f"{party[slot].nickname} is already on the field" if on == {slot} else f"{party[slot].nickname} {SHARED}"
+    return None
+
+
 @dataclass(frozen=True)
 class Order:
     pos: str
@@ -157,7 +185,7 @@ def check_orders(orders: list[Order], fs, party, *, screens: set[str], dead: set
         out.append({"pos": pos, "reason": reason, "hint": hint})
 
     acting = acting_battlers(fs)
-    on_field = {fs.battlers[b].personality for b in (0, 2) if not fs.empty(b)}
+    on_field = [(fs.battlers[b].personality, fs.battlers[b].species_id) for b in (0, 2) if not fs.empty(b)]
     seen: set[str] = set()
     switched: set[int] = set()
     for o in orders:
@@ -192,8 +220,8 @@ def check_orders(orders: list[Order], fs, party, *, screens: set[str], dead: set
             why = _check_move(o, b, fs, screens, tables)
         elif o.kind == "switch":
             why = _check_slot(o.switch, party, dead, partner_slots, "switch:")
-            if why is None and party[o.switch].personality in on_field:
-                why = f"{party[o.switch].nickname} is already on the field"
+            if why is None:
+                why = switch_refusal(party, o.switch, on_field)
             if why is None and o.switch in switched:
                 why = f"party slot {o.switch} is already ordered to switch in"
             if why is None:

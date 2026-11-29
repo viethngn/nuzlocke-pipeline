@@ -16,8 +16,8 @@ MOVES.setdefault(109, Move(109, "Expanding Force", 14, 0, 80, 100, 10, effect_na
 ALL_SCREENS = {"picker", "show_targets", "show_field"}
 
 
-def pmon(slot, name, hp=40, egg=False):
-    return NS(personality=slot, nickname=name, hp=hp, max_hp=40, is_egg=egg)
+def pmon(slot, name, hp=40, egg=False, species=3, pv=None):
+    return NS(personality=slot if pv is None else pv, nickname=name, hp=hp, max_hp=40, is_egg=egg, species=species)
 
 
 # party slot i holds personality i; left is personality 0, right is set to 1
@@ -298,6 +298,15 @@ def test_switch_to_field_mon():
     for slot in (0, 1):
         r = check(o({"pos": "left", "switch": slot}, mv("right", 0, "foe_left")))
         assert [x["pos"] for x in r] == ["left"] and "field" in r[0]["hint"], slot
+
+
+def test_a_pokemon_sharing_a_field_personality_is_refused_honestly():
+    # Ninjask (species 3, personality 0) on the left; Shedinja (species 9) in slot 2 was born with its personality
+    party = [PARTY[0], PARTY[1], pmon(2, "Husk", species=9, pv=0), PARTY[3]]
+    r = check(o({"pos": "right", "switch": 2}, mv("left", 0, "foe_left")), party=party)
+    assert [x["pos"] for x in r] == ["right"] and "shares its personality" in r[0]["hint"], r
+    r = check(o({"pos": "right", "switch": 0}, mv("left", 0, "foe_left")), party=party)
+    assert "already on the field" in r[0]["hint"]
 
 
 def test_switch_to_partner_slot():

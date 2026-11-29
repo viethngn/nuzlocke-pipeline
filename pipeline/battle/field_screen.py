@@ -37,6 +37,7 @@ class FieldScreen:
     text: str
     vartext: str
     paging: bool | None = None          # the message printer waits for A; None unless battle_text_wait is verified
+    printer: str | None = None          # printer_state of the message printer; None unless battle_text_wait is verified
 
     @property
     def all_text(self) -> str:
@@ -90,4 +91,4 @@ def read_field_screen(c: EmuClient, p: Profile) -> FieldScreen:
     return FieldScreen(cb2=cb2, mode=mode, format=battle_format(flags), flags=flags, ctrls=ctrls, phase=phase,
                        chooser=chooser, selecting=selecting, action_cursors=cursors(res[2]),
                        move_cursors=cursors(res[3]), target_cursor=got[tcur.addr][0] if tcur else None,
-                       text=text, vartext=vartext, paging=paging)
+                       text=text, vartext=vartext, paging=paging, printer=pstate)

@@ -161,7 +161,7 @@ class FieldTracker:
                                "side": {"you": {}, "foe": {}}}
         self.seen = False          # any battle line fed since reset
         self.ram = False           # the weather was read from gBattleWeather since reset
-        self.ram_read = False      # the latest read gave a weather (the actor calls `ram_weather` only then)
+        self.ram_read = False      # the latest read gave a weather the tracker took (the actor resets it per read)
         self.ram_error: str | None = None   # why the last gBattleWeather read failed (text was used)
         # shortcut: a holder leaving is not tracked, so it stays set for the battle; the preview treats it as
         # "weather may or may not apply".
@@ -305,10 +305,9 @@ class FieldTracker:
             "side": {s: {n: dict(c) for n, c in self.counters["side"][s].items()}
                      for s in ("you", "foe")},
         }
-        # a read with no weather (word 0, or a bit the profile does not map) leaves the text's doubt open: the RAM
-        # counts for the export right after its read only (the actor's `_tracked`: ram_weather, then export)
-        ram_now, self.ram_read = self.ram_read, False
-        weather_may_be, w_names = self._may_be("weather", self.weather) if self.seen and not ram_now else ([], [])
+        # a read with no weather (word 0, or a bit the profile does not map) leaves the text's doubt open: the actor's
+        # `_tracked` sets ram_read on every read, so any number of exports (ConditionsTracker's too) see that read
+        weather_may_be, w_names = self._may_be("weather", self.weather) if self.seen and not self.ram_read else ([], [])
         terrain_may_be, t_names = self._may_be("terrain", self.terrain) if self.seen else ([], [])
         unconfirmed = ", ".join(w_names + t_names)
         return {"weather": self.weather, "terrain": self.terrain, "trick_room": self.trick_room,
