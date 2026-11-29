@@ -305,4 +305,15 @@ def test_a_ram_read_with_no_weather_reopens_the_texts_doubt():
     t.feed("It started to rain!")
     t.ram_weather("rain", True)
     assert t.export()["weather_may_be"] == []        # the read right before says rain
-    assert t.export()["weather_may_be"] == [None]    # the next read gave no weather: the rain may be gone
+    t.ram_read = False                               # the next read gave no weather (the actor's `_tracked`)
+    assert t.export()["weather_may_be"] == [None]    # the rain may be gone
+
+
+def test_the_reads_weather_holds_whichever_tracker_exports_first():
+    from pipeline.battle.conditions import ConditionsTracker
+    t = FieldTracker({"field.weather_end.the rain stopped": False})
+    c = ConditionsTracker(t)
+    t.feed("It started to rain!")
+    t.ram_weather("rain", True)
+    c.export()                                       # ConditionsTracker.export exports the field too
+    assert t.export()["weather_may_be"] == []

@@ -1,6 +1,6 @@
 """battle_turn({"switch": n}) in a battle: the party menu is driven by its cursor and the submenu entry's text."""
 from tests.helpers.fake_battle import act, bmon, move_menu, text
-from tests.test_actor import OVER, PARTY4, mk
+from tests.test_actor import OVER, PARTY4, mk, simple_turn
 
 KNOWN = ("over", "battle", "party")
 HOT = 0x11111111          # PARTY4[0]: the mon on the field when it is alive
@@ -54,6 +54,17 @@ def test_active_pokemon_refused_before_any_press():
     party = [PARTY4[1], dict(PARTY4[0], hp=18), PARTY4[2]]       # the living mon on the field is slot 1
     f, a, r = run(pm_nodes(), switch=1, party=party, player=bmon(personality=HOT))
     assert r["status"] == "failed" and r["reason"] == "illegal_action" and f.presses == []
+
+
+def test_a_pokemon_sharing_the_actives_personality_is_refused_honestly():
+    """Shedinja beside its Ninjask: same personality, other species; refused before any press, with the true reason."""
+    party = [dict(PARTY4[0]), dict(PARTY4[1], hp=15, species=292, personality=HOT), PARTY4[2]]
+    f, a = mk(simple_turn(), known=KNOWN, party=party, player=bmon(255, personality=HOT), party_menu=True)
+    st = a._battle_state()
+    r = a._check_switch(1, (st.player.personality, st.player.species_id))
+    assert r[0] == "illegal_action" and "shares its personality" in r[1], r
+    assert "already on the field" in a._check_switch(0, (st.player.personality, st.player.species_id))[1]
+    assert "shares its personality" in a._check_switch(1, HOT)[1]       # species unread (the party menu path)
 
 
 def test_cursor_that_does_not_move_stops_before_a():

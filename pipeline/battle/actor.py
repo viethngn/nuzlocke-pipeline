@@ -30,6 +30,7 @@ from pipeline.battle.field import FieldTracker, weather_from_ram
 from pipeline.battle.hits import SPLIT, HitTracker
 from pipeline.battle.hits_doubles import FieldHitTracker, snap_row
 from pipeline.battle.learn import LearnMixin, learn_discovered
+from pipeline.battle.orders import fielded, switch_refusal
 from pipeline.battle.preview import (battle_preview, compact_turn, evolution_packet, move_learn_packet,
                                      trainer_items)
 from pipeline.battle.screen import STABLE_FRAMES, Screen, flat, prompt_kind, read_screen, stable_overworld
@@ -346,6 +347,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                 w, self.field.ram_error = weather_from_ram(self.client, self.profile), None
             except Exception as e:  # noqa: BLE001 - the text tracker stays the fallback; the field says why
                 w, self.field.ram_error = None, f"gBattleWeather: {type(e).__name__}: {e}"
+            self.field.ram_read = False      # this read's: ram_weather sets it when it takes the read's weather
             if w is not None:
                 self.field.ram_weather(w, verified="weather_bits" in self.profile.mechanics)
             st.field = self.field.export()
@@ -556,22 +558,13 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         try:
             party = self._party()
             dead = self._dead(party)
-            out = self._fielded(party, [active]) if active is not None else {0}
+            out = self._fielded(party, [active]) if active is not None and active[0] is not None else {0}
             return [(i, m) for i, m in enumerate(party)
                     if m is not None and m.hp > 0 and not m.is_egg and i not in dead and i not in out]
         except Exception:  # noqa: BLE001 - the preview works without the bench
             return []
 
-    @staticmethod
-    def _fielded(party: list, active) -> set[int]:
-        """The party slots of the field Pokemon `active` [(personality, species)]: personality and species, since a
-        Shedinja is born with its Ninjask's personality. A battle species no slot of that personality has (Transform,
-        a form change) leaves the personality alone."""
-        out = set()
-        for pv, sp in active:
-            same = {i for i, m in enumerate(party) if m is not None and m.personality == pv}
-            out |= {i for i in same if party[i].species == sp} or same
-        return out
+    _fielded = staticmethod(fielded)
 
     def _window(self) -> bytes | None:
         """EWRAM around gBattleMons, for the discovery queue (None once a read has failed)."""
@@ -789,7 +782,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             if st.player.moves[slot]["pp"] <= 0 and not _no_pp_left(st):
                 return "illegal_action", f"{st.player.moves[slot]['name']} has 0 PP"
         elif "switch" in action:
-            return self._check_switch(action["switch"], st.player.personality)
+            return self._check_switch(action["switch"], (st.player.personality, st.player.species_id))
         elif "item" in action:
             return None                 # the item's own checks (_check_item) read the bag: they run in _use_item
         else:
@@ -799,13 +792,15 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                 return "illegal_action", "no running from a trainer battle"
         return None
 
-    def _check_switch(self, slot, active: int | None):
+    def _check_switch(self, slot, active: tuple | int | None):
         """(reason, hint) when party slot `slot` cannot be switched to: out of range, empty, fainted or on the field.
-        On the field is by personality: gPlayerParty keeps field order at the action menu (after a switch the active
-        one can be any slot) and is put in battle order, active first, only while the party menu is open."""
+        On the field is by `active`, the field Pokemon's (personality, species) or its personality alone (orders.
+        switch_refusal): gPlayerParty keeps field order at the action menu (after a switch the active one can be any
+        slot) and is put in battle order, active first, only while the party menu is open."""
         if not isinstance(slot, int) or isinstance(slot, bool) or not 0 <= slot <= 5:
             return "illegal_action", f"party slot {slot!r} is not 0-5"
-        if slot == 0 and active is None:
+        active = active if isinstance(active, tuple) else (active, None)
+        if slot == 0 and active[0] is None:
             return "illegal_action", "the active Pokémon cannot be read: slot 0 may be the one on the field"
         party = self._party()
         if slot >= len(party) or party[slot] is None:
@@ -814,8 +809,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             return "illegal_action", f"party slot {slot} is an Egg: an Egg never battles"
         if party[slot].hp <= 0:
             return "illegal_action", f"{party[slot].nickname} has fainted"
-        if active is not None and party[slot].personality == active:
-            return "illegal_action", f"{party[slot].nickname} is already on the field"
+        if active[0] is not None and (why := switch_refusal(party, slot, [active])):
+            return "illegal_action", why
         return None
 
     def _party_list(self) -> list[dict]:

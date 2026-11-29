@@ -663,7 +663,7 @@ class DoublesMixin:
         if f.paging is False and (call.idle_frames < LEVEL_BOX_FRAMES or not (
                 self.texts.match("grew_to", raw) or self.texts.match("dex_added", raw))):
             self._wait(call, IDLE_STEP)
-            call.idle_frames += IDLE_STEP
+            call.idle_frames += IDLE_STEP if f.printer == "idle" else 0     # a page still printing is not held yet
             return None
         call.idle_frames = 0
         self._tap(call, "A")

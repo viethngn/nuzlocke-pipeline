@@ -477,3 +477,16 @@ def test_a_refusal_gets_its_one_a_only_while_the_printer_waits():
     f, a = mk(n, profile=p)
     r = a.battle_turn({"orders": [TACKLE_L, TACKLE_R]})
     assert r["status"] == "failed" and ("ref2", "A") not in f.presses, r
+
+
+def test_a_level_up_line_still_printing_is_not_counted_as_held():
+    """A "grew to" page printing longer than LEVEL_BOX_FRAMES gets no A while it prints (the review's Minor 3)."""
+    from pipeline.battle import actor as actor_mod
+    slow = {"text": "GALE grew to\nLV. 6!", "pwait": b"\x01\x00", "auto": (3 * actor_mod.LEVEL_BOX_FRAMES, "box1"),
+            "on": {"A": "box1"}}
+    n = nodes(t1=slow, box1=text("GALE grew to\nLV. 6!", "box2"), box2=text("GALE grew to\nLV. 6!", "nxt"))
+    p = make_profile(KNOWN, doubles=True, show=True, party_menu=True, bag=True, items=True, printers=True)
+    f, a = mk(n, profile=p)
+    r = a.battle_turn({"orders": [TACKLE_L, TACKLE_R]})
+    assert (r["status"], r["reason"]) == ("done", "turn"), r
+    assert ("t1", "A") not in f.presses and not f.unexpected, f.presses
