@@ -523,6 +523,12 @@ def test_the_players_gender_drops_the_other_genders_rival_row_on_the_same_tile(t
     assert len(b["did_you_mean"]) == 4 and "variants_left_out" not in b
 
 
+@pytest.fixture(autouse=True)
+def _active_run_t(monkeypatch):
+    """The wiki tests' lines are mostly of run "t": it is the active run, so only other runs' lines are marked."""
+    monkeypatch.setattr(L, "active_run", lambda: NS(run_id="t"))
+
+
 def _wiki_rom(tmp_path, lines, boss=("norman-5", "Norman")):
     """A ROM folder with extracted/ (one area, one boss there) and, when `lines`, its wiki page for the area."""
     import json
@@ -542,46 +548,81 @@ def _wiki_rom(tmp_path, lines, boss=("norman-5", "Norman")):
 
 def test_area_info_and_boss_info_read_the_rom_wiki_back(tmp_path):
     ex = _wiki_rom(tmp_path, ["- 2026-11-21 tides-04/e000012: Q: Is the tree cuttable? A: Yes, with Cut",
-                              "- 2026-11-22 tides-05/e000040 [norman-plan]: lead the Fighting type vs NORMAN",
-                              "- 2026-11-22 dev-1/e000041 [route-9-grass] (test run): grass has no encounters",
+                              "- 2026-11-22 t/e000040 [norman-plan]: lead the Fighting type vs NORMAN",
+                              "- 2026-11-22 t/e000041 [route-9-grass] (test run): grass has no encounters",
                               "a hand-written line, not a list item"])
     assert L.wiki_lines(ex, "route-9") == [
         "2026-11-21 tides-04/e000012: Q: Is the tree cuttable? A: Yes, with Cut",
-        "2026-11-22 tides-05/e000040 [norman-plan]: lead the Fighting type vs NORMAN",
-        "2026-11-22 dev-1/e000041 [route-9-grass] (test run): grass has no encounters"]
-    # the player sees short lines: the date/run/event key goes, a test run's line keeps its mark
+        "2026-11-22 t/e000040 [norman-plan]: lead the Fighting type vs NORMAN",
+        "2026-11-22 t/e000041 [route-9-grass] (test run): grass has no encounters"]
+    # the player sees short lines: the date/run/event key goes, a test run's line keeps its mark, another run's says so
     assert L.area_info(ex, area="route-9")["notes"] == [
-        "Q: Is the tree cuttable? A: Yes, with Cut", "[norman-plan]: lead the Fighting type vs NORMAN",
+        "Q: Is the tree cuttable? A: Yes, with Cut (from run tides-04)", "[norman-plan]: lead the Fighting type vs NORMAN",
         "[route-9-grass]: grass has no encounters (test run)"]
     assert L.boss_info(ex, name_or_id="Norman")["notes"] == ["[norman-plan]: lead the Fighting type vs NORMAN"]
     assert L.boss_info(ex, name_or_id="norman-5")["notes"] == ["[norman-plan]: lead the Fighting type vs NORMAN"]
+
+
+def test_a_wiki_line_of_another_run_names_its_run(tmp_path, monkeypatch):
+    ex = _wiki_rom(tmp_path, ["- 2026-11-21 tides-04/e002561: Q: Does NORMAN lead Slaking? A: yes",
+                              "- 2026-11-21 tides-04/e002562 [x] (test run): a test note", "- hand-written"])
+    for run, mark in (("run-x", " (from run tides-04)"), (None, " (from run tides-04)"), ("tides-04", "")):
+        monkeypatch.setattr(L, "active_run", lambda run=run: run and NS(run_id=run))
+        assert L.area_info(ex, area="route-9")["notes"] == [
+            f"Q: Does NORMAN lead Slaking? A: yes{mark}", f"[x]: a test note (test run){mark}", "hand-written"]
+        assert L.boss_info(ex, name_or_id="Norman")["notes"] == [f"Q: Does NORMAN lead Slaking? A: yes{mark}"]
+
+
+def test_old_ids_from_before_the_gender_signs_still_read(tmp_path):
+    """An old log's area key and an old wiki page name the area by the slug that dropped ♂/♀; they still find it."""
+    import json
+    ext = tmp_path / "extracted"
+    ext.mkdir()
+    areas = [{"id": "nidoran-m-nest", "name": "Nidoran♂ Nest", "mapsec": 5, "maps": ["0.5"], "encounters": {}},
+             {"id": "nidoran-f-nest", "name": "Nidoran♀ Nest", "mapsec": 6, "maps": ["0.6"], "encounters": {}}]
+    (ext / "areas.json").write_text(json.dumps({"areas": areas}))
+    (ext / "bosses.json").write_text(json.dumps({"bosses": [{"id": "nidoran-m-7", "trainer": 7, "name": "Nidoran♂",
+                                                             "maps": ["0.5"], "team": []}], "segments": []}))
+    page = tmp_path / "wiki" / "wiki" / "areas" / "nidoran-nest.md"      # written under the old slug
+    page.parent.mkdir(parents=True)
+    page.write_text("# Nidoran♂ Nest\n\n- 2026-11-01 t/e000003: Q: Nidoran♂ here? A: yes\n")
+    ex = L.Extracted(ext)
+    # the old slug gave both "nidoran-nest"; the second (by mapsec) took "-6", as story.py did
+    assert ex.old_ids == {"nidoran-nest": "nidoran-m-nest", "nidoran-nest-6": "nidoran-f-nest", "nidoran-7": "nidoran-m-7"}
+    led = RunLedger()
+    led.areas_used = {"nidoran-nest": "e000010", "nidoran-nest-6:water": "e000020"}     # an old log's area keys
+    m, f = L.area_info(ex, led, area="nidoran-m-nest"), L.area_info(ex, led, area="nidoran-nest-6")
+    assert (m["id"], m["used_by"], m["notes"]) == ("nidoran-m-nest", ["e000010"], ["Q: Nidoran♂ here? A: yes"])
+    assert (f["id"], f["used_by"], "notes" in f) == ("nidoran-f-nest", ["e000020"], False)
+    assert L.boss_info(ex, name_or_id="nidoran-7")["id"] == "nidoran-m-7"
+    assert L.boss_info(ex, name_or_id="nidoran-m-7")["notes"] == ["Q: Nidoran♂ here? A: yes"]
 
 
 def test_wiki_notes_absent_without_a_page_or_a_match(tmp_path):
     ex = _wiki_rom(tmp_path, [])
     assert L.wiki_lines(ex, "route-9") == []
     assert "notes" not in L.area_info(ex, area="route-9") and "notes" not in L.boss_info(ex, name_or_id="Norman")
-    ex = _wiki_rom(tmp_path / "b", ["- 2026-11-22 tides-05/e000040 [grass]: nothing about the leader"])
+    ex = _wiki_rom(tmp_path / "b", ["- 2026-11-22 t/e000040 [grass]: nothing about the leader"])
     assert "notes" not in L.boss_info(ex, name_or_id="Norman")
 
 
 def test_wiki_notes_keep_the_newest_whole_lines_within_the_budget(tmp_path):
-    lines = [f"- 2026-11-22 tides-05/e{i:06d}: Q: Norman {i} {'x' * 900} A: ok" for i in range(6)]
+    lines = [f"- 2026-11-22 t/e{i:06d}: Q: Norman {i} {'x' * 900} A: ok" for i in range(6)]
     ex = _wiki_rom(tmp_path, lines)
     for out in (L.area_info(ex, area="route-9"), L.boss_info(ex, name_or_id="Norman")):
         assert [n.split()[2] for n in out["notes"]] == ["2", "3", "4", "5"]     # ~920 chars each: a 5th passes 4000
         assert sum(map(len, out["notes"])) <= L.WIKI_CHARS and out["notes_left_out"] == 2
         assert all(n.endswith(" A: ok") for n in out["notes"])                   # never cut
-    huge = f"- 2026-11-22 tides-05/e000009: Q: {'y' * (L.WIKI_CHARS + 10)} A: ok"
+    huge = f"- 2026-11-22 t/e000009: Q: {'y' * (L.WIKI_CHARS + 10)} A: ok"
     out = L.area_info(_wiki_rom(tmp_path / "b", lines + [huge]), area="route-9")
     assert out["notes"] == [huge.split(": ", 1)[1]] and out["notes_left_out"] == 6    # the newest stays, whole
 
 
 def test_test_run_answers_and_strict_keys(tmp_path):
-    ex = _wiki_rom(tmp_path, ["- 2026-11-22 dev-1/e000003 (test run): Q: which statue? A: left",
+    ex = _wiki_rom(tmp_path, ["- 2026-11-22 t/e000003 (test run): Q: which statue? A: left",
                               "- 3 Rare/Candy: in the cave",
-                              "- 2026-11-22 tides-05/e000004 [x]: real [y] (test run): words",
-                              "- 2026-11-22 tides-05/e000005 [x] (test run): a test note"])
+                              "- 2026-11-22 t/e000004 [x]: real [y] (test run): words",
+                              "- 2026-11-22 t/e000005 [x] (test run): a test note"])
     assert L.area_info(ex, area="route-9")["notes"] == [
         "Q: which statue? A: left (test run)", "3 Rare/Candy: in the cave", "[x]: real [y] (test run): words",
         "[x]: a test note (test run)"]

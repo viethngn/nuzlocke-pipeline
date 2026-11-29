@@ -189,5 +189,13 @@ def test_test_run_answer_is_tagged_and_read_back_marked(rec, tmp_path):
     assert f" run-001/{out['event_id']} (test run): Q: which statue? A: left\n" in area.read_text()   # same text: written
     assert ask.user_answer(rec, q2, "left")["already"] and area.read_text().count(out["event_id"]) == 1
     ex = type("X", (), {"dir": tmp_path / "roms" / "rom" / "extracted"})()
-    assert [L._wiki_text(ln) for ln in L.wiki_lines(ex, "home")] == [
+    assert [L._wiki_text(ln, "run-001") for ln in L.wiki_lines(ex, "home")] == [
         "Q: which statue? A: left", "Q: which statue? A: left (test run)"]
+    assert [L._wiki_text(ln, "run-002") for ln in L.wiki_lines(ex, "home")] == [
+        "Q: which statue? A: left (from run run-001)", "Q: which statue? A: left (test run) (from run run-001)"]
+
+
+def test_a_town_page_keeps_the_gender_sign(tmp_path, monkeypatch):
+    rec, d = _note_rec(tmp_path, monkeypatch, (0, 40))
+    rec.extracted["map_names"] = {"0.40": {"name": "Nidoran♂ Town: Mart", "town": "Nidoran♂ Town"}}
+    assert rec.narrate("a note", kind="note", topic="t", rom=True)["wiki"] == "wiki/wiki/areas/nidoran-m-town.md"

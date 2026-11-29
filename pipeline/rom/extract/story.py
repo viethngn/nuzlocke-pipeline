@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from pipeline.names import norm_words
 from pipeline.rom.extract.output import write_json
 from pipeline.rom.extract.script import FLOW_STOP, load_cmds, walk
 from pipeline.world.rom_image import ROM_BASE, RomImage
@@ -28,7 +29,14 @@ ITEM_EVENTS = ("item_ball", "hidden_item", "gift_item")
 
 
 def slug(text: str) -> str:
-    """File/id slug; accents fold to ASCII ("Flabébé" -> "flabebe") so every exporter names a thing alike."""
+    """File/id slug, the name's words joined by "-": accents fold ("Flabébé" -> "flabebe") and the gender signs stay
+    ("Nidoran♂" -> "nidoran-m", "Nidoran♀" -> "nidoran-f"), so every exporter names a thing alike."""
+    return "-".join(norm_words(text).split())
+
+
+def old_slug(text: str) -> str:
+    """The slug before the gender signs stayed ("Nidoran♂" -> "nidoran"): ids in old data and logs, read through
+    `lookups.Extracted.old_ids`."""
     text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
 
