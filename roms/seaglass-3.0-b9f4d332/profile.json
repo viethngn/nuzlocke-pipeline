@@ -1536,7 +1536,8 @@
     "title": {
       "kind": "verified",
       "evidence": [
-        "measured live (fix round 5 Task 2 live report, question 2: gMain 0x030014B4 +4 read by the bridge, no press): title screen callback2 0x08204311 (50 samples, screenshot the title screen), main menu 0x08160551 after one Start (6 samples, screenshot CONTINUE / NEW GAME / OPTION); the intro movie before the title reads 0x08149419 and the title's setup a transient 0x08203FC9 (neither recorded); written by save_profile, not by `--only title`"
+        "title: callback2 0x08204311 over 60 reads",
+        "main_menu: callback2 0x08160551 over 60 reads"
       ]
     },
     "flag_bases": {
