@@ -134,10 +134,11 @@ def _diag_engine(monkeypatch, engine, tools):
 
 def test_a_rom_on_another_engine_version_is_flagged_for_the_walk_battle_and_extracted_tools(monkeypatch):
     from pipeline.rom.engine import ENGINE, engine_mismatch
-    tools = ["walk_to", "travel_to", "battle_turn", "area_info", "choose_party", "screenshot", "narrate"]
+    tools = ["walk_to", "travel_to", "battle_turn", "area_info", "choose_party", "advance_dialog", "get_state",
+             "screenshot", "narrate"]
     rep = _diag_engine(monkeypatch, "pokeemerald-expansion 1.10.0", tools)
     by = {t["tool"]: t for t in rep["tools"]}
-    for t in ("walk_to", "travel_to", "battle_turn", "area_info", "choose_party"):
+    for t in ("walk_to", "travel_to", "battle_turn", "area_info", "choose_party", "advance_dialog", "get_state"):
         assert "mechanics:engine" in by[t]["missing"], t
         row = next(r for r in by[t]["requires"] if r["need"] == "mechanics:engine")
         assert "1.10.0" in row["why"] and "1.9.3" in row["why"]
