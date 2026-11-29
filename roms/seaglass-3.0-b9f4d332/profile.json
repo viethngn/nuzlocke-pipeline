@@ -1597,6 +1597,19 @@
         "gBattleScripting 0x020007E8, learnMoveState at +0x1F: the one RAM word and offset both yesnoboxlearnmove and yesnoboxstoplearningmove read a byte at",
         "state 1 = the yes/no input in all four (1.9.3 src/battle_script_commands.c Cmd_yesnobox, Cmd_yesnoboxlearnmove, Cmd_yesnoboxstoplearningmove, Cmd_trygivecaughtmonnick)"
       ]
+    },
+    "exp_candy": {
+      "addr": 143910680,
+      "values": [
+        100,
+        800,
+        3000,
+        10000,
+        30000
+      ],
+      "evidence": [
+        "Exp. Candy field-use function 0x08153B8D stores callback 0x081872B1, which reads 0x0893E718 as a table indexed by hold_param - 1 at 0x0818748A, 0x081874C8: the only such table within 0x600 bytes holding 5 increasing u32 <= 1640000"
+      ]
     }
   },
   "symbols": {

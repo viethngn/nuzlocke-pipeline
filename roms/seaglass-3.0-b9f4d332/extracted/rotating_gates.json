@@ -1,0 +1,453 @@
+{
+ "tables": {
+  "arm_layout": [
+   [
+    1,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    1,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    1,
+    0,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    1,
+    1,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    0,
+    0
+   ],
+   [
+    1,
+    1,
+    1,
+    0,
+    1,
+    0,
+    0,
+    0
+   ],
+   [
+    1,
+    0,
+    1,
+    1,
+    1,
+    0,
+    0,
+    0
+   ],
+   [
+    1,
+    0,
+    1,
+    0,
+    1,
+    1,
+    0,
+    0
+   ],
+   [
+    1,
+    1,
+    1,
+    1,
+    1,
+    0,
+    0,
+    0
+   ],
+   [
+    1,
+    1,
+    1,
+    0,
+    1,
+    1,
+    0,
+    0
+   ],
+   [
+    1,
+    0,
+    1,
+    1,
+    1,
+    1,
+    0,
+    0
+   ],
+   [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    0,
+    0
+   ]
+  ],
+  "push": [
+   [
+    255,
+    255,
+    255,
+    255,
+    255,
+    255,
+    255,
+    255,
+    23,
+    22,
+    34,
+    35,
+    255,
+    255,
+    255,
+    255
+   ],
+   [
+    255,
+    255,
+    255,
+    255,
+    39,
+    38,
+    18,
+    19,
+    255,
+    255,
+    255,
+    255,
+    255,
+    255,
+    255,
+    255
+   ],
+   [
+    255,
+    17,
+    255,
+    255,
+    255,
+    16,
+    255,
+    255,
+    255,
+    36,
+    255,
+    255,
+    255,
+    37,
+    255,
+    255
+   ],
+   [
+    255,
+    255,
+    33,
+    255,
+    255,
+    255,
+    32,
+    255,
+    255,
+    255,
+    20,
+    255,
+    255,
+    255,
+    21,
+    255
+   ]
+  ],
+  "swept_cw": [
+   [
+    0,
+    -1
+   ],
+   [
+    1,
+    -2
+   ],
+   [
+    0,
+    0
+   ],
+   [
+    1,
+    0
+   ],
+   [
+    -1,
+    0
+   ],
+   [
+    -1,
+    1
+   ],
+   [
+    -1,
+    -1
+   ],
+   [
+    -2,
+    -1
+   ]
+  ],
+  "swept_acw": [
+   [
+    -1,
+    -1
+   ],
+   [
+    -1,
+    -2
+   ],
+   [
+    0,
+    -1
+   ],
+   [
+    1,
+    -1
+   ],
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    1
+   ],
+   [
+    -1,
+    0
+   ],
+   [
+    -2,
+    0
+   ]
+  ],
+  "addrs": {
+   "push_north": "0x08959484",
+   "push_south": "0x08959494",
+   "push_west": "0x089594A4",
+   "push_east": "0x089594B4",
+   "swept_cw": "0x089594C4",
+   "swept_acw": "0x089594E4",
+   "arm_layout": "0x08959504"
+  },
+  "basis": "expansion 1.9.3 rotating_gate.c tables, each found once by its bytes; push[dir - 1] for DIR_SOUTH 1, NORTH 2, WEST 3, EAST 4, indexed [y*4 + x], x = dest.x - gate.x + 2, y = dest.y - gate.y + 2; byte (rotation << 4) | (arm << 1) | long, rotation 1 anticlockwise, 2 clockwise, 0xFF none (arm 0..3 = N E S W, long 0 the near half, 1 the far half); the step is judged only when normal collision allows it; a gate's box is 0 <= x, y <= 3 in that index; the gates go in config order; a gate whose box holds dest, whose push entry is not 0xFF, decides; it has that arm when arm_layout[shape][((arm - orientation + 4) % 4) * 2 + long] is 1, else it is skipped; if it has the arm, it turns when every layout arm i (0..3), half j (0..1) set in arm_layout[shape][2i + j] leaves the tile gate + swept[2 * ((orientation + i) % 4) + j] with map collision 0 (map collision only: no objects, no other gates, no elevation), swept_cw for rotation 2 and swept_acw for 1; then orientation becomes (orientation + 1) % 4 clockwise or (orientation + 3) % 4 anticlockwise and the step goes ahead; else the step is blocked. Every puzzle uses these same tables"
+ },
+ "puzzles": {
+  "12.1": {
+   "gates": [
+    {
+     "at": [
+      6,
+      7
+     ],
+     "shape": 5,
+     "orientation": 1
+    },
+    {
+     "at": [
+      9,
+      15
+     ],
+     "shape": 5,
+     "orientation": 2
+    },
+    {
+     "at": [
+      3,
+      19
+     ],
+     "shape": 5,
+     "orientation": 1
+    },
+    {
+     "at": [
+      2,
+      6
+     ],
+     "shape": 4,
+     "orientation": 1
+    },
+    {
+     "at": [
+      9,
+      12
+     ],
+     "shape": 4,
+     "orientation": 0
+    },
+    {
+     "at": [
+      6,
+      23
+     ],
+     "shape": 4,
+     "orientation": 0
+    },
+    {
+     "at": [
+      12,
+      22
+     ],
+     "shape": 4,
+     "orientation": 0
+    },
+    {
+     "at": [
+      6,
+      3
+     ],
+     "shape": 3,
+     "orientation": 2
+    }
+   ],
+   "orientation_vars": {
+    "var": 16384,
+    "layout": "one byte per gate: gate k is var 0x4000 + k // 2, low byte when k is even, high byte when odd; reset to the config's orientation on every map entry"
+   },
+   "config": "0x08955D3C",
+   "map_key": "0x010C"
+  },
+  "29.8": {
+   "gates": [
+    {
+     "at": [
+      14,
+      5
+     ],
+     "shape": 4,
+     "orientation": 1
+    },
+    {
+     "at": [
+      10,
+      6
+     ],
+     "shape": 1,
+     "orientation": 2
+    },
+    {
+     "at": [
+      6,
+      6
+     ],
+     "shape": 3,
+     "orientation": 1
+    },
+    {
+     "at": [
+      14,
+      8
+     ],
+     "shape": 4,
+     "orientation": 1
+    },
+    {
+     "at": [
+      3,
+      10
+     ],
+     "shape": 2,
+     "orientation": 3
+    },
+    {
+     "at": [
+      9,
+      14
+     ],
+     "shape": 0,
+     "orientation": 1
+    },
+    {
+     "at": [
+      3,
+      15
+     ],
+     "shape": 6,
+     "orientation": 0
+    },
+    {
+     "at": [
+      2,
+      17
+     ],
+     "shape": 1,
+     "orientation": 2
+    },
+    {
+     "at": [
+      12,
+      18
+     ],
+     "shape": 6,
+     "orientation": 3
+    },
+    {
+     "at": [
+      5,
+      18
+     ],
+     "shape": 3,
+     "orientation": 1
+    },
+    {
+     "at": [
+      10,
+      19
+     ],
+     "shape": 2,
+     "orientation": 2
+    }
+   ],
+   "orientation_vars": {
+    "var": 16384,
+    "layout": "one byte per gate: gate k is var 0x4000 + k // 2, low byte when k is even, high byte when odd; reset to the config's orientation on every map entry"
+   },
+   "config": "0x08955D7C",
+   "map_key": "0x081D"
+  }
+ },
+ "unread_loaders": []
+}

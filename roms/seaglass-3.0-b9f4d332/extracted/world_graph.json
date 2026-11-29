@@ -80201,6 +80201,68 @@
      306
     ]
    },
+   "var_when": [
+    [
+     {
+      "var": 16526,
+      "op": "==",
+      "value": 1
+     },
+     {
+      "flag": 306,
+      "set": true
+     },
+     {
+      "flag": 189,
+      "set": false
+     }
+    ],
+    [
+     {
+      "var": 16526,
+      "op": "==",
+      "value": 1
+     },
+     {
+      "flag": 306,
+      "set": true
+     },
+     {
+      "flag": 189,
+      "set": true
+     }
+    ],
+    [
+     {
+      "var": 16526,
+      "op": "==",
+      "value": 1
+     },
+     {
+      "flag": 306,
+      "set": false
+     },
+     {
+      "flag": 189,
+      "set": false
+     }
+    ],
+    [
+     {
+      "var": 16526,
+      "op": "==",
+      "value": 1
+     },
+     {
+      "flag": 306,
+      "set": false
+     },
+     {
+      "flag": 189,
+      "set": true
+     }
+    ]
+   ],
    "var_gated": true
   },
   {
@@ -88691,7 +88753,38 @@
     6
    ],
    "map": "0.46",
-   "var_gated": true
+   "var_gated": true,
+   "var_when": [
+    [
+     {
+      "var": 16478,
+      "op": ">=",
+      "value": 4
+     },
+     {
+      "flag": 2186,
+      "set": true
+     }
+    ],
+    [
+     {
+      "var": 16478,
+      "op": ">=",
+      "value": 4
+     },
+     {
+      "flag": 2186,
+      "set": false
+     }
+    ],
+    [
+     {
+      "var": 16478,
+      "op": "<",
+      "value": 4
+     }
+    ]
+   ]
   },
   {
    "from": "0.46:1",
@@ -152718,6 +152811,34 @@
    "map": "19.0"
   },
   {
+   "from": "19.0:7",
+   "to": "19.1:7",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    6,
+    6
+   ],
+   "map": "19.0",
+   "ride": true,
+   "via": "cable car",
+   "extra": true
+  },
+  {
+   "from": "19.1:7",
+   "to": "19.0:7",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    6,
+    6
+   ],
+   "map": "19.1",
+   "ride": true,
+   "via": "cable car",
+   "extra": true
+  },
+  {
    "from": "19.1:7",
    "to": "24.12:3",
    "kind": "warp",
@@ -174363,6 +174484,7 @@
   "script warps": 247,
   "rides": 4,
   "prompt doors": 20,
+  "extra edges": 2,
   "script warp commands found": 291,
   "obstacle scripts": [
    {
@@ -174371,8 +174493,9 @@
     "objects": 59,
     "badge_flag": "0x86A",
     "badge": 4,
-    "hm_item": 685,
-    "move": "Strength"
+    "move": "Strength",
+    "check": "checkitem",
+    "hm_item": 685
    },
    {
     "script": "0x0832DD7D",
@@ -174380,8 +174503,9 @@
     "objects": 44,
     "badge_flag": "0x869",
     "badge": 3,
-    "hm_item": 687,
-    "move": "Rock Smash"
+    "move": "Rock Smash",
+    "check": "checkitem",
+    "hm_item": 687
    },
    {
     "script": "0x0832DC72",
@@ -174389,8 +174513,9 @@
     "objects": 34,
     "badge_flag": "0x867",
     "badge": 1,
-    "hm_item": 682,
-    "move": "Cut"
+    "move": "Cut",
+    "check": "checkitem",
+    "hm_item": 682
    }
   ],
   "item-ball scripts": 1,
