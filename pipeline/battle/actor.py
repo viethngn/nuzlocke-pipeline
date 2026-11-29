@@ -744,6 +744,12 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                              "unrecognised prompt; answer_prompt only handles use_next, nickname and shift; "
                              "nothing was pressed", prompt_kind=kind, prompt_basis=scr.prompt_basis,
                              text=scr.text.strip())
+        if answer == "yes" and scr.cursor not in (None, 0):
+            # A answers where the cursor is; B is always No. Moving the cursor is not a step this tool knows
+            return self._res(call, "failed", "cursor_on_no", self._basic(None, scr),
+                             "the yes/no cursor reads NO (from the battle script), so A would answer No; this tool "
+                             "does not move the cursor and nothing was pressed", prompt_kind=kind,
+                             prompt_basis=scr.prompt_basis)
         raw = " ".join(scr.text.split())
         call.stale.add(raw)
         call.events.append({"type": "prompt_answer", "prompt_kind": kind, "answer": answer, "reason": reason})

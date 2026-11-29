@@ -847,6 +847,24 @@ def test_the_battle_script_decides_the_yes_no_prompt():
     assert (r["reason"], r["prompt_basis"]) == ("choice_prompt", "text") and f.keys() == []
 
 
+def test_answer_prompt_yes_with_the_cursor_read_on_no_presses_nothing():
+    """Fix wave round 5, item 9 (battle M7): A answers where the cursor is, so "yes" with the cursor on NO answered No
+    and logged "yes"."""
+    n = simple_turn()
+    n["q"] = {"ctrl": "yesno", "text": "Use next POKéMON?", "script": (0x67, 1, 1), "on": {"A": "act", "B": "act"}}
+    f, a = mk(n, start="q", script=True)
+    r = a.answer_prompt("yes")
+    assert (r["status"], r["reason"]) == ("failed", "cursor_on_no") and f.keys() == [], r
+    assert "nothing was pressed" in r["hint"]
+    f, a = mk(n, start="q", script=True)
+    a.answer_prompt("no")                                   # B is No wherever the cursor is
+    assert f.keys()[:1] == ["B"]
+    n["q"]["script"] = (0x67, 1, 0)
+    f, a = mk(n, start="q", script=True)
+    a.answer_prompt("yes")
+    assert f.keys()[:1] == ["A"]
+
+
 def test_an_unidentified_box_gets_no_a_with_an_unread_printer():
     """The review's repro: a box no command of ours names (0xFF), and a known question before its box takes input."""
     for node in ({"ctrl": "yesno", "text": "Send it to the PC?", "script": (0xFF, 1, 0), "on": {"A": "act2"}},
