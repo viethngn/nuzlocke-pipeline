@@ -467,6 +467,11 @@ class Nav:
         # forgiving: every word given is in one name ("Rustboro Gym" -> "Rustboro City: Gym")
         words = set(want.split())
         hits = {k: frozenset(v) for k, v in cands.items() if words and words <= set(k.split())}
+        # else the first words of a name or of its building part ("Devon Corp" -> "Rustboro City: Devon Corporation")
+        by_start = not hits
+        if by_start:
+            hits = {k: frozenset(v) for k, v in cands.items() if want and (
+                k.startswith(want) or _norm(shown.get(k, "").partition(":")[2]).startswith(want))}
         # a building and its own inner rooms are one target: the building
         outer = {k: v for k, v in hits.items() if not v <= self.inner.keys()}
         if len(outer) == 1 and all(self.inner[m] == shown.get(k) for k in outer for v in hits.values()
@@ -476,8 +481,9 @@ class Nav:
             k, maps = next(iter(hits.items()))
             return {"maps": (set(maps) & self.outdoor) or set(maps), "tile": None, "label": shown.get(k, name)}
         if hits:
-            return {"error": f"{name!r} matches several places: pass one of `candidates`",
-                    "candidates": sorted({shown.get(k, k) for k in hits})[:10]}
+            key = "did_you_mean" if by_start else "candidates"
+            return {"error": f"{name!r} matches several places: pass one of `{key}`",
+                    key: sorted({shown.get(k, k) for k in hits})[:10]}
         if placed is not None:
             return placed
         out = {"error": f"unknown place {name!r}",
@@ -1118,26 +1124,13 @@ class TravelMixin:
                 return key, dst, at
         return None
 
-    def _grass_tiles(self, world, s, goal, avoid_grass) -> int:
-        from pipeline.exec.executor import _path_positions
-
-        path = plan_path(world, (s.x, s.y), s.elevation, goal, s.objects, avoid_grass=avoid_grass)
-        if not path:
-            return 0
-        return sum(world.is_grass(x, y) for x, y in _path_positions(world, (s.x, s.y), path)[1:]
-                   if world.in_bounds(x, y))
-
     # -- one edge
     def _walk(self, x, y, s, world, avoid_grass, grass, leg, swim=False, fight=False, confirm=True, detour=1.5) -> dict:
-        n = 0
-        try:
-            n = self._grass_tiles(world, s, (x, y), avoid_grass)
-        except Exception:  # noqa: BLE001 - a bad estimate must not stop the walk
-            pass
-        if n and leg["leg"] not in grass["needed_legs"]:
-            grass["needed_legs"].append(leg["leg"])
         r = self.walk_to(x, y, avoid_grass=avoid_grass, swim=swim, fight_trainers=fight, confirm=confirm,
                          detour_limit=detour)
+        # an edge may walk several times and return only its last walk: each walk's own grass counts here
+        if (r.get("grass") or {}).get("needed") and leg["leg"] not in grass["needed_legs"]:
+            grass["needed_legs"].append(leg["leg"])
         if (r.get("grass") or {}).get("note"):
             grass["note"] = r["grass"]["note"]
         return r
