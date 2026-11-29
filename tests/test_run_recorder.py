@@ -1037,3 +1037,17 @@ def test_the_cast_takes_the_moves_no_event_named_from_the_party(tmp_path):     #
     assert read == [{"personality": 7, "species": 280, "moves": ["M44"]}]
     cast = json.loads((d / "cast.json").read_text())["members"]
     assert cast[f"{7:08x}"]["moves"] == ["M44"] and cast[f"{7:08x}"]["sprites"] is not None
+
+
+def test_the_intro_names_come_from_the_roms_intro_templates(tmp_path):
+    from pipeline.battle.texts import Texts
+    rec, _ = make(tmp_path, [st()])
+    text = "Kelpie♂\nLEADER SHOAL\nchallenges you!"
+    assert rec._intro_name({"text": text}) is None                       # today's literal: no name
+    rec.texts = Texts({"other": {
+        "trainer_intro": {"template": "{B_TRAINER1_CLASS} {B_TRAINER1_NAME}\nchallenges you!\\p"},
+        "two_trainers_intro": {"template": "{B_TRAINER1_CLASS} {B_TRAINER1_NAME} and\n{B_TRAINER2_CLASS} "
+                                           "{B_TRAINER2_NAME}\\lchallenge you!\\p"}}})
+    assert rec._intro_name({"text": text}) == "LEADER SHOAL"
+    assert rec._intro_names({"text": "Kelpie♂\nSAILOR NED and\nSAILOR IVO\nchallenge you!"}) == ["SAILOR NED", "SAILOR IVO"]
+    assert rec._intro_name({"text": "LEADER SHOAL would like to battle!"}) is None   # not this ROM's line

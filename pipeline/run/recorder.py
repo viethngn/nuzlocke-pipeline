@@ -17,7 +17,8 @@ from pipeline.nuzlocke.rules import badge_count
 from pipeline.run.cast import CAST_TYPES, fold_cast, write_cast
 from pipeline.run.events import EventLog
 from pipeline.run.state import snapshot_from, write_state
-from pipeline.battle.actor import LOST_PATTERNS, ball_caught
+from pipeline.battle.actor import ball_caught
+from pipeline.battle.texts import FALLBACK, LOST, WON, load_texts
 from pipeline.battle.preview import match_trainers
 from pipeline.battle.screen import read_screen
 from pipeline.battle.seats import BATTLER, target_name
@@ -170,6 +171,7 @@ def _evolved(before, after, shed=frozenset()) -> tuple | None:
 
 class Recorder:
     TRANSITION_POLL = (20, 24)  # (reads, emulator frames between): the battle intro keeps cb2 unknown for a moment
+    texts = FALLBACK            # the battle text rules (texts.py), the run's ROM's once __init__ loads them
 
     def __init__(self, client, profile, tables, run, *, extracted=None, saves=None, reader=None, log=None, screen_reader=None, engine=None):
         self.engine = engine
@@ -186,6 +188,7 @@ class Recorder:
         if engine is not None and getattr(engine, "active_reader", 0) is None:    # who of ours is on the field
             engine.active_reader = self._ours_on_field
         self.extracted = extracted if extracted is not None else (load_extracted(run.rom_id) if run else {})
+        self.texts = load_texts(run.rom_id) if run else FALLBACK
         self.log = log
         self._visited: set | None = None
         self._preview = None
@@ -514,18 +517,24 @@ class Recorder:
             kind = "trainer"
         return kind, trainer
 
-    @staticmethod
-    def _intro_names(out) -> list[str]:
+    def _intro_names(self, out) -> list[str]:
         """The trainers a call's intro page names: "X would like to battle", or "X and Y want to battle" (two
         trainers); [] when none. The page starts on its own line (the line before, an HP bar's "Makuhita♂", is no
         part of a name) and may wrap: the names are taken from the phrase's line and, when that holds no name (or
-        only one of two), from at most two lines before it."""
+        only one of two), from at most two lines before it. From the ROM's template: the fewest lines, ending on this
+        one, that the whole template matches, its class and name placeholders giving each trainer."""
         lines = _lines(out.get("text") or out.get("hint"))
         for k, ln in enumerate(lines):
-            m = re.search(r"(?:^|\s)(would like|want) to battle", ln)
+            for key in ("trainer_intro", "two_trainers_intro"):
+                if self.texts.basis(key) == "rom" and (names := self._intro_rom(key, lines[max(0, k - 2):k + 1])):
+                    return names
+            m = None if self.texts.basis("trainer_intro") == "rom" else self.texts.match("trainer_intro", ln)
+            two = m is None
+            if two and self.texts.basis("two_trainers_intro") == "fallback":
+                m = self.texts.match("two_trainers_intro", ln)
             if not m:
                 continue
-            two, name = m.group(1) == "want", ln[:m.start()].strip()
+            name = ln[:m.start()].strip()
             back = k
             while back > 0 and k - back < 2 and (not name or (two and " and " not in f" {name} ")):
                 back -= 1
@@ -534,6 +543,16 @@ class Recorder:
                 a, _, b = name.partition(" and ")
                 return [a.strip(), b.strip()] if a.strip() and b.strip() else []
             return [name] if name[:1].isupper() else []
+        return []
+
+    def _intro_rom(self, key: str, lines: list[str]) -> list[str]:
+        """The trainers the ROM's intro template `key` names in the last of `lines` (a class and a name placeholder
+        per trainer), from the fewest lines that hold the whole template; [] when it does not match."""
+        for j in range(len(lines) - 1, -1, -1):
+            w = " ".join(lines[j:])
+            if (m := self.texts.match(key, w)) and m.re.groups >= 2:
+                names = [w[m.start(i):m.end(i + 1)].strip() for i in range(1, m.re.groups, 2)]
+                return names if all(n[:1].isupper() for n in names) else []
         return []
 
     def _intro_name(self, out) -> str | None:
@@ -1144,12 +1163,12 @@ class Recorder:
             outcome = "caught"
         elif self._ball_caught:
             outcome = "caught"   # the ball worked: a full party sends it to the PC, so no new party member shows it
-        elif any(p in text for p in LOST_PATTERNS):
+        elif self.texts.any(LOST, text):
             outcome = None if partner else "lost"
-        elif "got away safely" in text:
+        elif self.texts.match("got_away", text):
             outcome = "ran"
         elif self._kos and (bd.get("kind") == "wild" or (bd.get("opponent") and self._kos >= len(bd["opponent"]))
-                            or any(w in text for w in ("defeated", "for winning"))):
+                            or self.texts.any(WON, text)):
             outcome = "won"      # a trainer's side needs all its Pokémon down (or the win text): one ko may precede an unseen white-out
         else:
             outcome = None

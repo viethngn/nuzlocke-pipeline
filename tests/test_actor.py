@@ -1556,3 +1556,37 @@ def test_a_battle_met_on_its_intro_with_no_log_is_no_restart_and_a_failed_run_be
     assert a._run_tries == 1
     a._run_try(call, {"status": "done", "reason": "turn"})
     assert a._run_tries == 2
+
+
+# -- battle text rules from the ROM's strings (texts.py) ---------------------------------------
+def _rom_texts(tmp_path, monkeypatch, strings):
+    import json
+
+    from pipeline import paths
+    monkeypatch.setattr(paths, "ROMS", tmp_path)
+    (tmp_path / "t" / "extracted").mkdir(parents=True)
+    (tmp_path / "t" / "extracted" / "battle_text.json").write_text(json.dumps({"strings": strings, "other": {}}))
+
+
+def test_a_run_ended_by_the_roms_own_got_away_line_is_ran(tmp_path, monkeypatch):
+    n = simple_turn({"run": text("HERO slipped away!", "fade")})
+    f, a = mk(n, vals={"act": 3})
+    assert a.battle_turn({"run": True})["reason"] == "outcome_unknown"      # without the file: today's literal
+    _rom_texts(tmp_path, monkeypatch, {"STRINGID_GOTAWAYSAFELY": "{B_PLAYER_NAME} slipped away!\\p"})
+    f, a = mk(n, vals={"act": 3})
+    assert a.texts.basis("got_away") == "rom"
+    assert a.battle_turn({"run": True})["reason"] == "ran"
+
+
+def test_the_level_up_box_in_the_roms_wording_gets_its_as(tmp_path, monkeypatch):
+    n = simple_turn()
+    n["t1"] = text("HOTWINGS reached\nlevel 6!", "box1", pwait=True)
+    n["box1"] = text("HOTWINGS reached\nlevel 6!", "box2")
+    n["box2"] = text("HOTWINGS reached\nlevel 6!", "act2")
+    f, a = mk(n, printers=True)
+    assert a.battle_turn({"move": 0})["reason"] == "timeout"                # without the file: no box is known
+    _rom_texts(tmp_path, monkeypatch, {"STRINGID_PKMNGREWTOLV": "{B_BUFF1} reached\nlevel {B_BUFF2}!\\p"})
+    f, a = mk(n, printers=True)
+    r = a.battle_turn({"move": 0})
+    assert (r["status"], r["reason"]) == ("done", "turn") and f.keys() == ["A"] * 5 and not f.unexpected, r
+    assert {"type": "level_up", "mon": "HOTWINGS", "level": 6} in r["new_events"]

@@ -14,6 +14,7 @@ from __future__ import annotations
 import struct
 from types import SimpleNamespace as NS
 
+from pipeline.battle.texts import KEYS, SWITCH_REFUSALS
 from pipeline.exec.menus import MenuDriver, MenuError, party_actions_addr
 from pipeline.rom.profile import require
 
@@ -23,8 +24,7 @@ WINDOW_BYTES = 12
 SETTLE_FRAMES = 90
 SENT_OUT_POLLS = 150        # x IDLE_STEP = 1500 frames, a hard cap for the new battler to show in gBattleMons
 IDLE_STEP = 10
-REFUSAL_TEXTS = ("can't be switched out", "prevents switching", "can't switch",
-                 "already in battle", "already been selected")
+REFUSAL_TEXTS = tuple(KEYS[k][1] for k in SWITCH_REFUSALS)    # party-menu strings: always the fallback literals
 NEEDS_SYMBOLS = ("gPartyMenuCursor", "sPartyMenuInternal", "sMenu", "gWindows")
 
 
@@ -195,7 +195,7 @@ class SwitchMixin:
     def _refusal(self) -> str | None:
         """The decoded refusal text on screen ("X can't be switched out!"), else None."""
         msg = " ".join(self._screen().all_text.split())
-        return msg if any(p in msg.lower() for p in REFUSAL_TEXTS) else None
+        return msg if self.texts.any(SWITCH_REFUSALS, msg.lower()) else None
 
     def _trapped(self, call, msg: str):
         """The game refused the switch (a trapping move or ability). One A, only while the refusal text is still on
