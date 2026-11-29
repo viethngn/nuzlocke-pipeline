@@ -452,3 +452,72 @@ def test_a_warp_event_on_plain_floor_is_a_landing_point_no_arrival_stop_and_no_d
     r = ex.walk_to(4, 0)                    # straight over it: not walked around as a warp
     assert r["status"] == "done" and sim.presses == ["Right"] * 4
     assert ex.step("left", 2)["reason"] == "stepped"
+
+
+# -- follow-up batch, round 5: what really stands in a trainer's line, and trainers that walk
+def npc(local_id, x, y, movement):
+    return ObjectEvent(local_id=local_id, graphics_id=0, x=x, y=y, elevation=0, script=0, flag_id=0,
+                       movement_type=movement)
+
+
+def test_sight_stops_at_a_blocking_tile():
+    w = make_world()
+    assert sight_tiles(w, 4, 0, 1, FACE_DOWN, 3, blockers={(4, 2)}) == {(4, 1)}
+
+
+def test_a_still_object_in_the_line_blocks_sight_a_moving_or_absent_one_does_not():
+    """Item 11 (round 4 N2): an object between a trainer and the tile blocks its sight (trainer_see.c
+    CheckPathBetweenTrainerAndPlayer: the object collision). Only a known, present, never-moving object removes tiles."""
+    for movement, live, seen in ((FACE_DOWN, True, {(4, 1)}), (2, True, {(4, 1), (4, 2), (4, 3)}),
+                                 (FACE_DOWN, False, {(4, 1), (4, 2), (4, 3)})):
+        sim, ex = setup(make_world(), trainer(4, 0))
+        sim.world.map.objects.append(npc(2, 4, 2, movement))
+        sim.s.objects += [Obj(2, 4, 2, 0, 0, False)] if live else []
+        (w,) = [w for w in ex._watchers(sim.s, sim.world)]
+        assert w["tiles"] == seen, (movement, live)
+
+
+def test_a_walking_trainer_sees_from_every_tile_of_its_range():
+    """Items 1-2 (live B): a walking trainer (sMovementTypeHasRange) seen off its ROM spot; it sees from any tile of its
+    movement range (template +10: X bits 0-3, Y bits 4-7; a 0 range counts as 1, as InitObjectEventStateFromTemplate)."""
+    t = trainer(4, 0, movement=0x1B, rng=1)          # MOVEMENT_TYPE_WALK_LEFT_AND_RIGHT
+    t.range_x = 2
+    sim, ex = setup(make_world(), t)
+    (w,) = ex._watchers(sim.s, sim.world)
+    assert {(2, 1), (6, 1), (4, 2), (1, 0), (7, 0)} <= w["tiles"] and (4, 3) not in w["tiles"]
+    sim, ex = setup(make_world(), trainer(4, 0, movement=FACE_DOWN, rng=1))
+    assert ex._watchers(sim.s, sim.world)[0]["tiles"] == {(4, 1)}
+
+
+def test_the_walk_rereads_trainers_after_each_press():
+    """Item 1: a trainer that moved during the walk (here: after the first press) is judged where it stands now."""
+    cells = {(x, y): (1, 0) for x in range(W) for y in range(H) if y != 2 and (x, y) not in ((2, 1), (6, 1))}
+    world = make_world(cells=cells)
+    world.map.objects = [trainer(2, 1, rng=1)]
+    sim = Sim(world, pos=(3, 2))
+    sim.s.objects = [Obj(1, 2, 1, 0, 0, False)]
+
+    def hook(sim, key):
+        sim.step(key)
+        sim.s.objects = [Obj(1, 6, 1, 0, 0, False)]      # it walked on: now above the way ahead
+        return True
+    sim.hook = hook
+    r = make(sim).walk_to(7, 2)
+    assert (r["status"], r["reason"]) == ("interrupted", "trainer_ahead") and (sim.s.x, sim.s.y) == (5, 2), r
+    assert "(6, 1)" in r["hint"]
+
+
+def test_a_single_trainer_stop_names_a_two_trainer_tile_further_on():
+    """Item 2 (live B, Route 103): the stop named one trainer; walking on with fight_trainers=True met two at once."""
+    cells = {(x, y): (1, 0) for x in range(W) for y in range(H) if y != 2 and (x, y) not in ((2, 1), (5, 1), (5, 3))}
+    world = make_world(cells=cells)
+    world.map.objects = [trainer(2, 1, rng=1),
+                         ObjectEvent(local_id=2, graphics_id=0, x=5, y=1, elevation=0, script=SCRIPT, flag_id=0,
+                                     movement_type=FACE_DOWN, trainer_type=1, trainer_range=1),
+                         ObjectEvent(local_id=3, graphics_id=0, x=5, y=3, elevation=0, script=SCRIPT, flag_id=0,
+                                     movement_type=7, trainer_type=1, trainer_range=1)]
+    sim = Sim(world, pos=(0, 2), party=(10, 10))
+    sim.s.objects = [Obj(1, 2, 1, 0, 0, False), Obj(2, 5, 1, 0, 0, False), Obj(3, 5, 3, 0, 0, False)]
+    r = make(sim).walk_to(7, 2)
+    assert (r["reason"], (sim.s.x, sim.s.y)) == ("trainer_ahead", (1, 2)) and r["two_trainers"] is True, r
+    assert "(5, 2)" in r["hint"] and "(5, 1)" in r["hint"] and "(5, 3)" in r["hint"]

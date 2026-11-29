@@ -41,6 +41,10 @@ _FACINGS = {7: ("up",), 8: ("down",), 9: ("left",), 10: ("right",),
 # object such as a hidden Kecleon: it blocks its tile) and WALK_SLOWLY_IN_PLACE_* 0x4D-0x50). Any other type wanders
 # or is unknown: it may move, so it stays a cost (NPC_COST), never a wall.
 STILL_TYPES = frozenset({0, 1, *_FACINGS, 0x4C, 0x4D, 0x4E, 0x4F, 0x50})
+# Movement types that walk within the template's range (1.9.3 event_object_movement.c sMovementTypeHasRange: the
+# WANDER_* 0x2-0x6, WALK_UP_AND_DOWN..WALK_RIGHT_AND_LEFT 0x19-0x1C, WALK_SEQUENCE_* 0x1D-0x34, COPY_PLAYER* 0x35-0x38
+# and 0x3B-0x3E); a 0 range is raised to 1 (InitObjectEventStateFromTemplate).
+RANGED_TYPES = frozenset({*range(0x2, 0x7), *range(0x19, 0x39), *range(0x3B, 0x3F)})
 
 
 def still_objects(world: World, objects: list[Obj]) -> dict[tuple[int, int], int]:
@@ -52,11 +56,12 @@ def still_objects(world: World, objects: list[Obj]) -> dict[tuple[int, int], int
 
 
 def sight_tiles(world: World, x: int, y: int, trainer_type: int, movement_type: int, rng: int,
-                elevation: int = 0) -> set:
+                elevation: int = 0, blockers=frozenset()) -> set:
     """Tiles a trainer at (x, y) sees (trainer_see.c GetTrainerApproachDistance): each way it can face, up to `rng`,
     stopped by a solid tile or one of another elevation than its own (`elevation`, its template's; or its tile's).
     A turner sees only the way it faces at the moment, so a seen tile may still be passed unchallenged.
-    Objects also block its sight in the game; ignoring them (they may move) only makes the area larger (safe)."""
+    An object also blocks its line in the game (CheckPathBetweenTrainerAndPlayer): `blockers` are the tiles of the
+    objects known to stand there (the caller passes only never-moving live ones: a missed one only makes it larger)."""
     faces = _FACINGS.get(movement_type, tuple(DELTA)) if trainer_type == 1 else tuple(DELTA)
     own = world.tile(x, y)[2] if world.in_bounds(x, y) else 0
     elevs = {elevation} | ({own} if own != 15 else set())      # ObjectEventUpdateElevation: its tile unless 15
@@ -65,7 +70,8 @@ def sight_tiles(world: World, x: int, y: int, trainer_type: int, movement_type: 
         dx, dy = DELTA[d]
         for k in range(1, rng + 1):
             t = (x + dx * k, y + dy * k)
-            if not world.in_bounds(*t) or world.tile(*t)[1] or all(_mismatch(e, world.tile(*t)[2]) for e in elevs):
+            if t in blockers or not world.in_bounds(*t) or world.tile(*t)[1] or \
+                    all(_mismatch(e, world.tile(*t)[2]) for e in elevs):
                 break
             out.add(t)
     return out
