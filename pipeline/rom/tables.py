@@ -305,7 +305,7 @@ class RomTables:
         return addr + id_ * stride, stride
 
     def _text(self, addr: int, n: int) -> str:
-        return _display(_decode_name(self.rom.bytes_at(addr, n)))
+        return _display(decode_text(self.rom.bytes_at(addr, n)))
 
     def species(self, id_: int) -> Species:
         def make():
@@ -357,7 +357,7 @@ class RomTables:
         r = self.rom
         if not (ROM_BASE <= ptr < ROM_BASE + len(r)):
             return ""
-        return _decode_name(r.bytes_at(ptr, min(DESC_MAX, ROM_BASE + len(r) - ptr))).strip()
+        return decode_text(r.bytes_at(ptr, min(DESC_MAX, ROM_BASE + len(r) - ptr))).strip()
 
     def _species_field(self, name: str) -> int:
         t = self.profile.rom_tables.get("species") or {}
@@ -518,32 +518,9 @@ def tables_json(rom: RomImage, profile: Profile) -> dict:
 MAX_BLANK_RUN = 512
 
 
-LIGATURE_TEXT = {0x53: "PK", 0x54: "MN", 0x55: "Po", 0x56: "ké", 0x57: "Bl", 0x58: "oc", 0x59: "k"}
-_LIGATURES = bytes(LIGATURE_TEXT)     # Gen 3 PK / MN / POKe-BLOCK glyph pieces: real text, no charmap entry
-
-
-def _decode_name(b: bytes) -> str:
-    """decode_text plus the Gen 3 PK / MN / POKeBLOCK glyph pieces (0x53-0x59), which the
-    charmap has no entry for ("PKMN Box Link", "POKEBLOCK Case")."""
-    out, chunk = "", bytearray()
-    for x in b:
-        if x in LIGATURE_TEXT:
-            out += decode_text(bytes(chunk) + b"\xff") if chunk else ""
-            chunk.clear()
-            out += LIGATURE_TEXT[x]
-        else:
-            chunk.append(x)
-            if x == 0xFF:
-                break
-    return out + (decode_text(bytes(chunk)) if chunk else "")
-
-
 def _valid_name(b: bytes) -> bool:
     end = b.find(0xFF)
-    if end <= 0:
-        return False
-    body = bytes(0xBB if x in _LIGATURES else x for x in b[:end + 1])   # 0xBB = 'A'
-    return REPLACEMENT not in decode_text(body)
+    return end > 0 and REPLACEMENT not in decode_text(b[:end + 1])
 
 
 def _find_species_fields(rom: RomImage, found: dict) -> dict | None:

@@ -11,7 +11,7 @@ import zlib
 
 from pipeline.battle.state import NATURES
 from pipeline.rom.charmap import decode_text, encode_text
-from pipeline.rom.tables import _decode_name, _display, _occurrences, _rom_bytes, find_name_table
+from pipeline.rom.tables import _display, _occurrences, _rom_bytes, find_name_table
 from pipeline.world.rom_image import ROM_BASE, RomImage
 
 # Trainer entry, 36 bytes. Same field order as 1.9.3 (aiFlags is u32 here, partySize last), but
@@ -149,7 +149,7 @@ def find_trainer_class_names(rom: RomImage, tables=None, trainers: dict | None =
 
 
 def _name_ok_class(b: bytes) -> bool:
-    """Inline class name: 0xFF-terminated, only padding after (PKMN glyphs aren't in the charmap)."""
+    """Inline class name: 0xFF-terminated, only padding after."""
     b = b[:CLASS_NAME_LEN]
     end = b.find(0xFF)
     return 0 < end < len(b) and b[0] != 0 and all(x in (0, 0xFF) for x in b[end + 1:])
@@ -274,7 +274,7 @@ def decode_trainers(ctx) -> list[dict]:
         cname = None
         if classes and cls < int(classes["count"]):
             ca, cs = int(str(classes["addr"]), 0), int(classes["stride"])
-            cname = _display(_decode_name(rom.bytes_at(ca + cls * cs, min(cs, CLASS_NAME_LEN))))
+            cname = _display(decode_text(rom.bytes_at(ca + cls * cs, min(cs, CLASS_NAME_LEN))))
         items = [x for x in struct.unpack_from("<4H", b, T_ITEMS) if x]
         party: list[dict] = []
         if n and (ptr % 4 or not rom.contains(ptr, n * M_STRIDE)):
