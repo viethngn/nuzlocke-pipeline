@@ -25,6 +25,7 @@ from pipeline.rom.discover.naming_screen import step_naming_screen
 from pipeline.rom.discover.pc_storage import step_pc_storage
 from pipeline.rom.discover.run_state import step_run_state
 from pipeline.rom.discover.text_wait import step_battle_text_wait
+from pipeline.rom.discover.title import step_title
 from pipeline.rom.discover.m1 import (
     step_battle, step_location, step_party, step_position, step_saveblock1, step_saveblock2,
 )
@@ -155,6 +156,11 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
             return False
         return step_load_map(c, ask, out, RomImage(rom_path) if rom_path is not None else None)
 
+    def s_title():              # presses nothing: reads callback2 while the user holds the title screen, then the main menu
+        if only is None:
+            return False
+        return step_title(c, ask, out)
+
     def s_run_state():      # never on a real run (discover checks): steps out and back on an open tile, taps R (even times)
         if only is None:
             return False
@@ -196,7 +202,7 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
             ("learn_move", s_learn_move), ("conditions", s_conditions),
             ("flags", s_flags), ("pc_storage", s_pc_storage), ("naming_screen", s_naming_screen), ("mart", s_mart),
             ("battle_text_wait", s_battle_text_wait), ("egg_hatch", s_egg_hatch), ("run_state", s_run_state),
-            ("load_map", s_load_map)]
+            ("load_map", s_load_map), ("title", s_title)]
     plan = [(n, f) for n, f in plan if n in want]
     current = [""]
     if progress is not None:
