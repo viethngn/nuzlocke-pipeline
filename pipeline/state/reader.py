@@ -102,7 +102,8 @@ class GameState:
     player_id: int | None = None   # SaveBlock2 playerTrainerId (TID | SID << 16, as a Mon's ot_id); None when unread
     player_gender: str | None = None   # "male" / "female" from SaveBlock2 playerGender; None unread or not 0/1
     box_sig: int | None = None     # hash of window 0's pixels (a new page of the message changes it); None when unread
-    screen: str | None = None      # "match_call" while a PokéNav call's window is up (field locked), else None
+    screen: str | None = None      # "match_call" while a PokéNav call's window is up (field locked); "title" / "main_menu"
+                                   # (mode unknown) when the profile's signatures name the screen; else None
     call_waits: bool = False       # that call's page waits for A (its printer pages, or its message has printed)
     # Not dataclass fields (set by read_state after construction): get_state's asdict output stays as it was, raw bytes
     # being no JSON. dataclasses.replace drops them, which reads as unread (None), never as a wrong value.
@@ -139,6 +140,8 @@ class GameState:
             if self.enemy_party is None
             else [_mon_summary(m) for m in self.enemy_party],
         }
+        if self.screen:
+            out["screen"] = self.screen
         if self.mode == "dialogue":
             out["text"] = self.text
             out["prompt_open"] = self.prompt_open
@@ -252,10 +255,12 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     if count > 6:
         count = 0
         mode = "unknown"
+    # The mode stays unknown there: every caller already presses nothing on unknown and never takes its party as real
+    screen = next((n for n in ("title", "main_menu") if p.mode_signatures.get(n) == callback2), None)
 
     if not EWRAM_START <= sb1_base <= EWRAM_END - 8:
         # Garbage SaveBlock1 pointer (title screen / mid-load): nothing pointer-relative is valid.
-        return GameState(frame=0, mode="unknown", map_group=0, map_num=0, x=0, y=0, party=[])
+        return GameState(frame=0, mode="unknown", map_group=0, map_num=0, x=0, y=0, party=[], screen=screen)
 
     # Round trip 2: pointer-relative reads (plus the frame counter, in the same trip).
     ranges2 = [(sb1_base + pos.addr, 4), (sb1_base + loc.addr, 2)]
@@ -334,7 +339,7 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     shown = box_idx >= 0 and any(b & 0xEE for b in res2[box_idx])   # some 4bpp pixel >= 2
     text = decode_text(res2[text_idx]) if shown else ""
     box_sig = hash(res2[box_idx]) if box_idx >= 0 else None
-    screen, call_waits = None, False
+    call_waits = False
     if call_idx >= 0 and not shown:
         pix, prn = res2[call_idx], res2[printer_idx]
         drawn = any(b & 0xF not in (0, MATCH_CALL_FILL) or b >> 4 not in (0, MATCH_CALL_FILL) for b in pix)

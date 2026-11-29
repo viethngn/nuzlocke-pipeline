@@ -20,7 +20,9 @@
     "naming_screen": 135751809,
     "mart_list": 136272397,
     "move_forget": 136086281,
-    "load_map": 135764369
+    "load_map": 135764369,
+    "title": 136332049,
+    "main_menu": 135660881
   },
   "hack_features": {},
   "rom_tables": {
@@ -1529,6 +1531,12 @@
       "team_admin": [
         11,
         49
+      ]
+    },
+    "title": {
+      "kind": "verified",
+      "evidence": [
+        "measured live (fix round 5 Task 2 live report, question 2: gMain 0x030014B4 +4 read by the bridge, no press): title screen callback2 0x08204311 (50 samples, screenshot the title screen), main menu 0x08160551 after one Start (6 samples, screenshot CONTINUE / NEW GAME / OPTION); the intro movie before the title reads 0x08149419 and the title's setup a transient 0x08203FC9 (neither recorded); written by save_profile, not by `--only title`"
       ]
     }
   },

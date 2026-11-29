@@ -408,3 +408,17 @@ def test_a_window_of_the_same_shape_but_another_template_is_no_call():
 def test_without_a_verified_printer_a_call_reads_as_today():
     st, _ = _call(printer_proof=False)
     assert st.mode == "dialogue" and st.screen is None and st.text == ""
+
+
+TITLE, MAIN_MENU = 0x08104311, 0x08106551
+
+
+def test_the_title_screen_and_main_menu_are_named_by_their_signatures_and_the_mode_stays_unknown():
+    p = make_profile()
+    p.mode_signatures.update(title=TITLE, main_menu=MAIN_MENU)
+    for cb2, name in ((TITLE, "title"), (MAIN_MENU, "main_menu")):
+        st = read_state(Fake(cb2=cb2), p)
+        assert (st.mode, st.screen, st.summary()["screen"]) == ("unknown", name, name)
+    assert read_state(Fake(cb2=TITLE, sb1=0x1234), p).screen == "title"     # a fresh boot: no save block yet
+    assert read_state(Fake(cb2=TITLE), make_profile()).screen is None        # no signature: today's behaviour
+    assert "screen" not in read_state(Fake(), p).summary()
