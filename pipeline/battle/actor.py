@@ -1490,13 +1490,16 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             return "ran"
         if tx.match("foe_fled", t):          # fallback: also a wild foe's Teleport, "Wild Abra fled from battle!"
             return "foe_fled"
-        # the player's Teleport, Smoke Ball, Run Away; from the ROM's template a foe-prefixed user is the foe's
-        fled = [(k, m) for k in PLAYER_FLED if (m := tx.match(k, t))]
+        # the player's Teleport, Smoke Ball, Run Away; from the ROM's template a foe-prefixed user is the foe's. Per
+        # page, as the faint lines: on the joined text the name runs back over a sentence ending in "."
+        fled = [(k, m) for p in lines for k in PLAYER_FLED if (m := tx.match(k, flat(p)))]
         if fled:
             return "foe_fled" if any(tx.basis(k) == "rom" and _foe_named(m) for k, m in fled) else "ran"
         # per page ("Wild {name}\nfainted!"): a "." in "Mr. Mime" / "Mime Jr." cannot break it, nor a match span pages;
-        # from the ROM's template, a foe-prefixed name in a wild battle
-        if any((m := tx.match(k, flat(p))) and (tx.basis(k) == "fallback" or (not self._trainer and _foe_named(m)))
+        # from the ROM's template, a foe-prefixed name in a wild battle; never one of our nicknames ("Wild Crab")
+        ours = tuple(f"{flat(m.nickname)} fainted" for m in party if m is not None)
+        if any((m := tx.match(k, flat(p))) and not flat(p).startswith(ours) and (
+                tx.basis(k) == "fallback" or (not self._trainer and _foe_named(m)))
                for p in lines for k in FAINTED) or tx.any(WON, t):
             return "won"
         # gBattleMons is cleared before the overworld returns, so only the kind seen during the battle is left: no

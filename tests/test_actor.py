@@ -1610,3 +1610,30 @@ def test_the_level_up_box_in_the_roms_wording_gets_its_as(tmp_path, monkeypatch)
     r = a.battle_turn({"move": 0})
     assert (r["status"], r["reason"]) == ("done", "turn") and f.keys() == ["A"] * 5 and not f.unexpected, r
     assert {"type": "level_up", "mon": "HOTWINGS", "level": 6} in r["new_events"]
+
+
+FLED_USING = {"STRINGID_PKMNFLEDUSING": "{B_ATK_NAME_WITH_PREFIX} fled\nusing {B_ATK_ABILITY}!\\p"}
+
+
+def test_the_roms_fled_line_is_read_per_page(tmp_path, monkeypatch):
+    """A page ending in "." before the player's fled line must not join the name (the review's Zubat case)."""
+    _rom_texts(tmp_path, monkeypatch, FLED_USING)
+    n = simple_turn({"run": text("Wild Zubat is fast asleep.", "r2"), "r2": text("Seashell fled\nusing Run Away!", "fade")})
+    f, a = mk(n, vals={"act": 3})
+    assert a.battle_turn({"run": True})["reason"] == "ran"
+    n = simple_turn({"run": text("Wild Zubat fled\nusing Run Away!", "fade")})       # a foe-prefixed user: the foe's
+    f, a = mk(n, vals={"act": 3})
+    assert a.battle_turn({"run": True})["reason"] == "foe_fled"
+
+
+def test_the_roms_faint_line_wins_a_wild_battle_only_for_a_foe(tmp_path, monkeypatch):
+    _rom_texts(tmp_path, monkeypatch, {"STRINGID_TARGETFAINTED": "{B_DEF_NAME_WITH_PREFIX}\nfainted!\\p"})
+    n = simple_turn({"t2": text("Wild Wurmple\nfainted!", "fade")})
+    n["fade"], n["over"] = FADE, OVER
+    f, a = mk(n)
+    assert a.battle_turn({"move": 0})["reason"] == "battle_won"
+    # our own "Wild Crab" fainting is no foe faint (one of ours is still standing: no loss either)
+    party = [dict(PARTY4[0], nickname="WILD CRAB", hp=0), PARTY4[2]]
+    n["t2"] = text("Wild Crab\nfainted!", "fade")
+    f, a = mk(n, party=party)
+    assert a.battle_turn({"move": 0})["reason"] == "outcome_unknown"
