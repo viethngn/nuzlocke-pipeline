@@ -6,6 +6,7 @@ import struct
 from dataclasses import dataclass, field
 from typing import Literal
 
+from pipeline.battle.screen import PRINTER_ACTIVE, PRINTER_SIZE, printer_state, text_wait_printer
 from pipeline.battle.seats import battle_format
 from pipeline.emu.client import EmuClient
 from pipeline.rom.charmap import decode_text
@@ -27,6 +28,10 @@ WINDOW_COUNT = 32
 VARS_START = 0x4000      # the engine's first saved variable; 0x8000 and up are the special vars, not in SaveBlock1
 TEXT_BYTES = 1000         # gStringVar4's size: a long speech is one string over many pages
 BOX_BYTES = 0x1000       # cap on the read of window 0's pixel buffer (Emerald's box: 27x4 tiles = 0xD80)
+# 1.9.3 src/match_call.c sMatchCallTextWindow: bg 0, left 1, top 15, 28x4, palette 15, baseBlock 0x200: the whole
+# 8-byte template a gWindows entry copies (four other templates share the geometry; this one is in the ROM once)
+MATCH_CALL_WINDOW = bytes([0, 1, 15, 28, 4, 15]) + (0x200).to_bytes(2, "little")
+MATCH_CALL_FILL = 8      # the call clears its window with PIXEL_FILL(8), not 1: a glyph pixel is any colour but 0 and 8
 
 
 @dataclass
@@ -97,6 +102,8 @@ class GameState:
     player_id: int | None = None   # SaveBlock2 playerTrainerId (TID | SID << 16, as a Mon's ot_id); None when unread
     player_gender: str | None = None   # "male" / "female" from SaveBlock2 playerGender; None unread or not 0/1
     box_sig: int | None = None     # hash of window 0's pixels (a new page of the message changes it); None when unread
+    screen: str | None = None      # "match_call" while a PokéNav call's window is up (field locked), else None
+    call_waits: bool = False       # that call's page waits for A (its printer pages, or its message has printed)
     # Not dataclass fields (set by read_state after construction): get_state's asdict output stays as it was, raw bytes
     # being no JSON. dataclasses.replace drops them, which reads as unread (None), never as a wrong value.
     vars = b""                     # the SaveBlock1 vars array (u16 from VARS_START), b"" when the profile has no sb1.vars
@@ -217,7 +224,7 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     if dialogue_syms:
         ranges.append((lock_sym.addr, 1))
         ranges.append((menu_sym.addr, MENU_BYTES))
-        ranges.append((win_sym.addr, WINDOW_BYTES))   # window 0: the field message box
+        ranges.append((win_sym.addr, WINDOW_BYTES * WINDOW_COUNT))   # window 0 is the field message box
     res = c.read_many(ranges)
     sb1_base = struct.unpack("<I", res[0])[0]
     sb2_base = struct.unpack("<I", res[1])[0] if sb2_ptr else 0
@@ -231,7 +238,8 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
         idx += 1
     lock = res[idx][0] if dialogue_syms else 0
     menu_raw = res[idx + 1] if dialogue_syms else b""
-    box_win = res[idx + 2] if dialogue_syms else b""
+    wins = res[idx + 2] if dialogue_syms else b""
+    box_win = wins[:WINDOW_BYTES]
 
     mode: Mode = "unknown"
     for name in ("overworld", "battle"):
@@ -296,8 +304,25 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
         if EWRAM_START <= box_ptr < EWRAM_END and box_n > 0:
             box_idx = len(ranges2)
             ranges2.append((box_ptr, box_n))
-            text_idx = len(ranges2)
-            ranges2.append((text_sym.addr, TEXT_BYTES))
+    # A Match Call prints on its own window (window 0 stays clear) and starts with a ROM "……" page while gStringVar4
+    # still holds the last field message: its text is current only while that window's printer reads gStringVar4.
+    # gTextPrinters[windowId] (gflib text.c AddTextPrinter), counted from the verified printer of window 0 (B_WIN_MSG).
+    printers = text_wait_printer(p) if mode == "dialogue" else None
+    call_id = None if printers is None else next(
+        (i for i in range(1, len(wins) // WINDOW_BYTES) if wins[i * WINDOW_BYTES: i * WINDOW_BYTES + 8] ==
+         MATCH_CALL_WINDOW), None)
+    call_idx = printer_idx = -1
+    if call_id is not None:
+        w = wins[call_id * WINDOW_BYTES: (call_id + 1) * WINDOW_BYTES]
+        call_ptr = struct.unpack_from("<I", w, 8)[0]
+        if EWRAM_START <= call_ptr < EWRAM_END:
+            call_idx = len(ranges2)
+            ranges2.append((call_ptr, min(w[3] * w[4] * 32, BOX_BYTES, EWRAM_END - call_ptr)))
+            printer_idx = len(ranges2)
+            ranges2.append((printers + call_id * PRINTER_SIZE, PRINTER_SIZE))
+    if box_idx >= 0 or call_idx >= 0:
+        text_idx = len(ranges2)
+        ranges2.append((text_sym.addr, TEXT_BYTES))
     results = c.batch([("ping", {}), ("read_ranges", {"ranges": [[a, n] for a, n in ranges2]})])
     frame = int(results[0]["frame"])
     res2 = [bytes.fromhex(h) for h in results[1]]
@@ -308,6 +333,16 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     prompt_open = win_idx >= 0 and menu_window_ok(res2[win_idx])
     shown = box_idx >= 0 and any(b & 0xEE for b in res2[box_idx])   # some 4bpp pixel >= 2
     text = decode_text(res2[text_idx]) if shown else ""
+    box_sig = hash(res2[box_idx]) if box_idx >= 0 else None
+    screen, call_waits = None, False
+    if call_idx >= 0 and not shown:
+        pix, prn = res2[call_idx], res2[printer_idx]
+        drawn = any(b & 0xF not in (0, MATCH_CALL_FILL) or b >> 4 not in (0, MATCH_CALL_FILL) for b in pix)
+        reads_msg = text_sym.addr <= struct.unpack_from("<I", prn, 0)[0] < text_sym.addr + TEXT_BYTES
+        screen, box_sig = "match_call", hash(pix)
+        text = decode_text(res2[text_idx]) if drawn and reads_msg else ""
+        # A at a \p page (the "……" one too), or once the message has printed (PrintMessage then waits for A or B)
+        call_waits = drawn and (printer_state(prn) == "paging" or (reads_msg and not prn[PRINTER_ACTIVE]))
 
     mons = _decode_slots(party_raw, count, p.layout)
     enemy_mons = None
@@ -334,7 +369,7 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
         badges=badges, money=money, flags=flags,
         player_id=struct.unpack("<I", res2[tid_idx])[0] if tid_idx >= 0 else None,
         player_gender={0: "male", 1: "female"}.get(res2[gender_idx][0]) if gender_idx >= 0 else None,
-        box_sig=hash(res2[box_idx]) if box_idx >= 0 else None,
+        box_sig=box_sig, screen=screen, call_waits=call_waits,
         battle_format=battle_format(struct.unpack("<I", res2[btype_idx])[0]) if btype_idx >= 0 else None,
     )
     st.vars = res2[vars_idx] if vars_idx >= 0 else b""

@@ -30,6 +30,7 @@ HATCH_PROMPT_HINT = ("an Egg hatched and the game asks to nickname it (YES/NO): 
 INTERACT_REFUSALS = ("door_ahead", "facing_unknown", "tiles_unread")   # interact's refusals: nothing was pressed
 MAX_PRESSES = 200       # hard cap; a story scene took 47 presses (tides-01 e000361..e000368)
 STALL_PRESSES = 20       # presses with no new text: A is not moving this screen on
+MATCH_CALL_PRESSES = 60  # a PokéNav call is up to about 20 pages
 
 
 def close_message(client, screen, ours, max_presses: int = 4) -> tuple[bool, str, str | None, int]:
@@ -85,6 +86,8 @@ class DialogueMixin:
         graced = False
         start = None            # the first state read: an Egg due then, or hatched since, makes an unknown screen a hatch
         in_scene = 0
+        in_call = False         # a Match Call was seen: no A on its screens but a page that waits for one, nor after it
+        call_waits = 0
 
         def res(status, reason, st):
             return goal_result(status, goal, reason, steps + presses, st,
@@ -112,7 +115,16 @@ class DialogueMixin:
                     continue
                 if s.prompt_open:
                     return res("interrupted", "choice_prompt", s)
-                if presses >= max_presses or stalled >= STALL_PRESSES:
+                in_call = in_call or s.screen == "match_call"
+                if in_call and not s.call_waits and (s.screen == "match_call" or not s.text):
+                    call_waits += 1             # printing, sliding, hanging up: wait (bounded), press nothing
+                    if call_waits > MAX_UNKNOWN_POLLS_AFTER_TEXT:
+                        return res("interrupted", "step_budget", s)
+                    self.client.advance(CHUNK)
+                    continue
+                call_waits = 0
+                if presses >= max_presses or stalled >= STALL_PRESSES or \
+                        (s.screen == "match_call" and presses >= MATCH_CALL_PRESSES):
                     return res("interrupted", "step_budget", s)
                 self._tap("A", A_HOLD, A_RELEASE)
                 presses += 1
