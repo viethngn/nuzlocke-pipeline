@@ -1461,10 +1461,15 @@ def test_lost_battle_kills_the_party_under_run_ends_and_only_the_fainted_under_p
 
 
 # Exp. Candies under the level cap ---------------------------------------------------------------
-def _exp_candy_engine(env, growth=True, **rules):
+CANDY_TABLE = [100, 800, 3000, 10000, 30000]       # Seaglass's sExpCandyExperienceTable, read from its ROM
+
+
+def _exp_candy_engine(env, growth=True, table=CANDY_TABLE, **rules):
     from tests.test_grind import ITEMS
     ext, _ = env
     (ext / "items.json").write_text(json.dumps({str(k): v for k, v in ITEMS.items()}))
+    if table is not None:
+        (ext.parent / "profile.json").write_text(json.dumps({"mechanics": {"exp_candy": {"values": table}}}))
     sp = _species()
     if growth:
         sp["1"]["growth_rate"] = "medium_fast"
@@ -1508,6 +1513,27 @@ def test_exp_candy_without_growth_data_or_cap_fails_closed(env):
     eng.after("use_item", args, {"status": "done"}, unread, unread, [], s)
     assert [c for c in s.of("rule_note") if c[1]["note"] == "over_cap"][0][1]["unknown"] == ["cap"]
 
+
+
+def test_exp_candy_without_the_rom_table_is_refused_under_a_cap(env):
+    eng = _exp_candy_engine(env, table=None)
+    m = mon(5, 1, 14)
+    m.exp = 0
+    out = eng.check("use_item", {"item": "Exp. Candy XS", "slot": 1}, st(party=[m]))
+    assert out.startswith("cap_unknown") and "candy exp table is not known" in out
+    assert eng.check("use_item", {"item": "Rare Candy", "slot": 1}, st(party=[m])) is None
+    assert eng.check("use_item", {"item": "Exp. Candy XS", "slot": 1, "allow_over_cap": True}, st(party=[m])) is None
+    assert _exp_candy_engine(env, table=None, level_cap={"enabled": False}).check(
+        "use_item", {"item": "Exp. Candy XL", "slot": 1}, st(party=[m])) is None
+
+
+def test_candies_take_their_exp_from_the_table():
+    from pipeline.nuzlocke.candies import candies
+    from tests.test_grind import ITEMS
+    rare, exp = candies(ITEMS.values(), CANDY_TABLE)
+    assert rare["name"] == "Rare Candy" and [(r["name"], n) for r, n in exp][:2] == [("Exp. Candy XS", 100), ("Exp. Candy S", 800)]
+    assert [n for _, n in candies(ITEMS.values(), [1, 2, 3, 4, 5])[1]] == [1, 2, 3, 4, 5]
+    assert [n for _, n in candies(ITEMS.values(), None)[1]] == [None] * 5
 
 def _revived(eng, pers=100, nick="Spindrift"):
     """A Pokémon dead by the ledger that a scripted heal brought back to full HP."""

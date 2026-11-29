@@ -4,19 +4,18 @@ from __future__ import annotations
 
 from pipeline.state.storage import exp_for_level
 
-CANDY_EXP = (100, 800, 3000, 10000, 30000)   # expansion 1.9.3 pokemon.c sExpCandyExperienceTable, by hold_param 1-5
 
-
-def candies(items) -> tuple[dict | None, list]:
+def candies(items, table: list[int] | None) -> tuple[dict | None, list]:
     """(Rare Candy's item record, [(Exp. Candy record, exp)] smallest first) from the extracted item records: an Exp.
-    Candy has Rare Candy's field function and hold_param 1-5 (its row of the exp table). A ROM without them -> []."""
+    Candy has Rare Candy's field function and hold_param >= 1, its row of ``table`` (the ROM's exp table,
+    profile.mechanics exp_candy). exp is None when the table is unknown or has no such row. A ROM without them -> []."""
     items = list(items)
     rare = next((v for v in items if (v.get("effect") or {}).get("level_up") and not v.get("hold_param")), None)
     if rare is None:
         return None, []
-    exp = [(v, CANDY_EXP[v["hold_param"] - 1]) for v in items
-           if v.get("field_use_func") == rare.get("field_use_func") and 1 <= (v.get("hold_param") or 0) <= len(CANDY_EXP)]
-    return rare, sorted(exp, key=lambda e: e[1])
+    exp = [(v, table[v["hold_param"] - 1] if table and v["hold_param"] <= len(table) else None) for v in items
+           if v.get("field_use_func") == rare.get("field_use_func") and (v.get("hold_param") or 0) >= 1]
+    return rare, sorted(exp, key=lambda e: (e[1] is None, e[1] or 0, e[0]["hold_param"]))
 
 
 def exp_ceiling(cap: int | None, rate: str) -> int:
