@@ -17,11 +17,11 @@ import re
 from dataclasses import dataclass, field, replace
 from itertools import count
 
-from pipeline.exec.navigator import (_DIRS, COSTLY_TRIGGERS, DELTA, TRAINER_FLAGS_START, _cond, double_walls, fires, live_triggers,
+from pipeline.exec.navigator import (_DIRS, COSTLY_TRIGGERS, DELTA, _cond, double_walls, fires, live_triggers,
                                      map_var, plan_path, trigger_costs, trigger_view)
 from pipeline.exec.result import GRASS_HINT, goal_result
 from pipeline.names import norm_words
-from pipeline.rom.extract.story import HM_BADGE
+from pipeline.rom.field_moves import field_move_badges, field_move_rule
 from pipeline.state.reader import MAP_OFFSET, Obj
 from pipeline.world import behaviors as B
 from pipeline.world.world import warps
@@ -164,7 +164,10 @@ def ride_doubt(edge: dict, s, gates: GateView | None = None) -> str | None:
 @dataclass
 class GateView:
     """What the player can do right now. `badges`: owned badge numbers or None (unknown). `hm`: move name ->
-    True/False when the HM is known to be in the bag / not, None when the TM/HM pocket can not be read."""
+    True/False when the HM is known to be in the bag / not, None when the TM/HM pocket can not be read.
+    A field move needs `hm_badges[move]` and, by `rule` (field_move_rule): "hm_in_bag" the HM in the bag,
+    "party_knows" a party member that knows it (`party_knows`: move -> True/False, None when the party is unread),
+    None (no single rule read) both."""
     badges: set[int] | None = None
     hm: dict[str, bool | None] = field(default_factory=dict)
     flag: object = lambda n: False
@@ -174,6 +177,10 @@ class GateView:
     unread: set[int] = field(default_factory=set)    # item ids whose own pocket can not be read: not known held
     rides: bool = False                              # plan over rides (travel_to walks to one and stops there)
     var: object = lambda n: None                     # game variable n or None when unread (map_var: no temporary one)
+    hm_badges: dict[str, int] = field(default_factory=lambda: field_move_badges(None))
+    rule: str | None = "hm_in_bag"
+    party_knows: dict[str, bool | None] = field(default_factory=dict)
+    trainer_beaten: object = lambda tid: None        # GameState.trainer_beaten: None when not readable
 
     def holds(self, i: int) -> bool | None:
         """Item `i` is in the bag; None when its pocket (or the bag) can not be read."""
@@ -241,16 +248,25 @@ class GateView:
         move = GATE_MOVE.get(g)
         if move is None:
             return False, f"unknown gate {g}"
-        need = HM_BADGE[move]
+        need = self.hm_badges.get(move)
+        if need is None:
+            return False, f"{move}: its badge is not in the profile's field-move table, not guessing"
         if self.badges is None:
             return False, f"{move}: badges unknown (profile has no badge flags), not guessing"
         if need not in self.badges:
             return False, f"{move} needs badge {need} (you have {len(self.badges)})"
-        have = self.hm.get(move)
-        if have is None:
-            return False, f"{move}: the TM/HM pocket is unverified or not discovered, so the HM is unknown (not guessing)"
-        if not have:
-            return False, f"{move} needs its HM in the bag (not there)"
+        if self.rule != "party_knows":
+            have = self.hm.get(move)
+            if have is None:
+                return False, f"{move}: the TM/HM pocket is unverified or not discovered, so the HM is unknown (not guessing)"
+            if not have:
+                return False, f"{move} needs its HM in the bag (not there)"
+        if self.rule != "hm_in_bag":
+            knows = self.party_knows.get(move)
+            if knows is None:
+                return False, f"{move}: the party is unread, so whether a member knows it is unknown (not guessing)"
+            if not knows:
+                return False, f"{move} needs a party member that knows it (none does)"
         return True, None
 
     def unknown_doors(self, edges) -> list[dict]:
@@ -269,7 +285,8 @@ class GateView:
         if "flag" in n:
             return bool(self.flag(n["flag"])) == n["set"]
         if "trainer" in n:
-            return bool(self.flag(TRAINER_FLAGS_START + n["trainer"])) == n["beaten"]
+            b = self.trainer_beaten(n["trainer"])
+            return None if b is None else bool(b) == n["beaten"]
         if "item" in n:
             have = self.holds(n["item"])
             return False if have is None else have == n["held"]
@@ -641,6 +658,8 @@ class TravelMixin:
         """Badges and HM items right now. A pocket that can not be read makes the HM unknown (None)."""
         badges = set(state.badges) if state.badges is not None else None
         hm: dict[str, bool | None] = {}
+        knows: dict[str, bool | None] = {}
+        hm_badges = field_move_badges(self.profile)
         items = self._item_table()
         try:
             from pipeline.state.bag import pocket_flags, read_bag
@@ -658,12 +677,14 @@ class TravelMixin:
         have = {r["id"] for r in pocket} if known else set()
         for it in items.values():
             mv = it.get("tm_move_name")
-            if mv in HM_BADGE and str(it.get("name", "")).lower().startswith("hm"):
+            if mv in hm_badges and str(it.get("name", "")).lower().startswith("hm"):
                 hm[mv] = (it["id"] in have) if known else None
+                knows[mv] = any(not m.is_egg and it.get("tm_move") in m.moves for m in state.party) if state.party else None
         read = len(state.flags or b"")      # an unread flag is None (falsy, as before; a var_when check needs it read)
         return GateView(badges, hm, lambda n: state.flag(n) if read > n // 8 else None, self._nav().flag_setters, keys,
                         {it["id"]: it["name"] for it in items.values() if "id" in it and it.get("name")}, unread,
-                        var=map_var(state))
+                        var=map_var(state), hm_badges=hm_badges, rule=field_move_rule(self.profile), party_knows=knows,
+                        trainer_beaten=state.trainer_beaten)
 
     # -- step triggers
     def _step_triggers(self, s) -> tuple[dict, dict]:

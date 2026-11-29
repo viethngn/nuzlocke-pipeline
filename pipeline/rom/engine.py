@@ -18,7 +18,9 @@ ENGINE_FACTS: dict[str, str] = {
     "pipeline.battle.hits": "MOVE_EFFECT_WRAP (from the data file)",
     "pipeline.rom.extract.script": "script command ids and argument sizes (data/*_script_cmds.json)",
     "pipeline.rom.evo_methods": "EVO_* method ids (data/*_evolution_methods.json)",
-    "pipeline.rom.extract.scan": "special vars (VAR_RESULT, gSpecialVar_*), std item scripts, warp commands",
+    "pipeline.rom.extract.scan": "special vars (VAR_RESULT, gSpecialVar_*), std item scripts, warp commands, "
+                                 "FLAG_BADGE01_GET = SYSTEM_FLAGS + 0x7 (only for a profile without badge_flags)",
+    "pipeline.exec.navigator": "the coord-event rule (var == value); temporary vars via triggers.TEMP_VARS",
     "pipeline.rom.extract.story": "SPECIAL_GAME_CLEAR (the gSpecials index of GameClear; this ROM's table is longer than 1.9.3's), VAR_STARTER_MON",
     "pipeline.rom.extract.triggers": "OBJ_EVENT_ID_PLAYER, the special-var base, the compare operators",
     "pipeline.rom.extract.flags": "VAR_RESULT, the VarGet base, sScriptConditionTable",

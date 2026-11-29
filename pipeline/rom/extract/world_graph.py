@@ -10,6 +10,8 @@ COMPACT_OVER_BYTES = 5_000_000
 
 def step_world_graph(ctx) -> None:
     from pipeline.paths import rom_dir
+    from pipeline.rom.field_moves import find_field_moves
+    from pipeline.rom.profile import save_profile
     from pipeline.world.graph import build_graph, extra_edges
 
     extra = extra_edges(rom_dir(ctx.rom_id) / "extra_edges.json")
@@ -23,13 +25,19 @@ def step_world_graph(ctx) -> None:
     ctx.data["world_graph"] = g
     notes = dict(g.notes)
     scripts = notes.pop("obstacle scripts", [])
+    fm = find_field_moves(scripts)
+    ctx.profile.mechanics["field_moves"] = fm
+    save_profile(ctx.profile)
     ctx.report.table("world_graph", {
         **g.stats(), **{k: v for k, v in notes.items()},
         "json": "compact (no indentation)" if compact else "indented",
         "evidence": [f"obstacle script {s['script']} = {s['gate']}: used by {s['objects']} object events; "
-                     f"walked, it checks badge flag {s['badge_flag']} (badge {s['badge']}) and HM item "
-                     f"{s['hm_item']} ({s['move']}), sets a field-effect argument; the badge equals the "
-                     f"move's badge in story.HM_BADGE" for s in scripts]
+                     f"walked, it checks badge flag {s['badge_flag']} (badge {s['badge']}, mechanics.badge_flags) and "
+                     f"{s['move']} by {s['check']}" + (f" (HM item {s['hm_item']})" if "hm_item" in s else "")
+                     + ", sets a field-effect argument" for s in scripts]
+        + [f"field moves (profile mechanics.field_moves): rule {fm['rule']}; badges "
+           + ", ".join(f"{m} {b}" for m, b in fm["badges"].items())]
+        + [f"field move {k}: {v}" for k, v in fm["evidence"].items()]
         + ["gates: surf = land/water adjacency by tile behaviour; waterfall = waterfall-behaviour tiles; "
            "ledge = jump tiles (one-way); flag_clear:<n> = non-obstacle object with flagId n on a tile "
            "that splits a region; item_ball:<n> = an item ball with flagId n (picked up, it is gone); item:<id> = "
@@ -38,6 +46,7 @@ def step_world_graph(ctx) -> None:
            "its map moves or removes it (applymovement / setobjectxy / setobjectxyperm / removeobject, notes 'objects moved by scripts')"]})
     ctx.report.check("world graph obstacle scripts found", len(scripts) >= 3,
                      ", ".join(sorted({s["gate"] for s in scripts})) or "none")
+    ctx.report.check("field-move rule read from the obstacle scripts", fm["rule"] is not None, fm["evidence"]["rule"])
     if extra:
         unplaced = [d for d in g.dropped if d["kind"] == "extra"]
         ctx.report.check("extra edges (extra_edges.json) placed", not unplaced,

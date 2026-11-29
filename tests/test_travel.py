@@ -796,9 +796,12 @@ def test_a_prompt_door_is_open_by_the_checks_it_can_read_and_tried_on_a_variable
     door = {**edge("8.1:0", "8.1:1", "script_warp", "prompt_door", at=(1, 0))}
     assert GateView().check(door) == (True, None)
     beaten = {**door, "needs": [{"trainer": 0x47, "beaten": True}]}
-    ok, why = GateView(flag=lambda n: False).check(beaten)
+    ok, why = GateView(trainer_beaten=lambda t: False).check(beaten)
     assert not ok and why == "the door at (1, 0) of map 8.1 opens only once trainer 71 is beaten"
-    assert GateView(flag=lambda n: n == 0x500 + 0x47).check(beaten) == (True, None)
+    assert GateView(trainer_beaten=lambda t: t == 0x47).check(beaten) == (True, None)
+    assert GateView(flag=lambda n: n == 0x500 + 0x47).check(beaten) == (True, None)   # unknown base: tried at the door
+    assert GateView().unknown_doors([beaten]) == [{"map": "8.1", "at": [1, 0], "needs": [
+        "once trainer 71 is beaten"]}]
     assert GateView().check({**door, "needs": [{"var": 0x4085, "op": ">=", "value": 6}]}) == (True, None)
     ok, why = GateView().check({**door, "needs": [{"item": 734, "held": True}]})
     assert not ok and why.endswith("the bag is unread")

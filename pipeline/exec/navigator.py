@@ -28,9 +28,6 @@ SIGHT_COST = 1000.0
 TRIGGER_COST = SIGHT_COST
 COSTLY_TRIGGERS = ("push_back", "map_change", "unknown_effect", "unknown")
 WALL_COST = 1e6                 # a tile that starts a double battle: crossed only when nothing else is left
-# A doubleBattle trainer's sight is a wall while False. True since D-156 (a trainer double battle won live).
-DOUBLE_BATTLES_SUPPORTED = True
-TRAINER_FLAGS_START = 0x500     # 1.9.3 TRAINER_FLAGS_START; Seaglass flag_signature.json: 0x500 + trainer id
 # Facings a movement type can take (1.9.3 event_object_movement: FACE_*, the FACE_X_AND_Y turners, which only ever
 # turn their listed ways, even towards the player, and WALK/JOG/RUN_IN_PLACE_*); any other turns all ways, walks or is unknown.
 _FACINGS = {7: ("up",), 8: ("down",), 9: ("left",), 10: ("right",),
@@ -73,16 +70,19 @@ def sight_tiles(world: World, x: int, y: int, trainer_type: int, movement_type: 
     return out
 
 
+def beaten_unknown(s, tid: int | None) -> str:
+    """Why trainer `tid`'s beaten flag reads None (GameState.trainer_beaten)."""
+    return ("no flags" if not getattr(s, "flags", b"") else "no trainer id" if tid is None
+            else "no trainer flag base (profile mechanics.flag_bases) or the flag is past the flags read")
+
+
 def double_walls(watchers: list[dict], fight: bool) -> set:
-    """Tiles where stepping starts a double battle the walk must not enter: seen by a doubleBattle trainer (unless
-    DOUBLE_BATTLES_SUPPORTED), or, without `fight` (fight_trainers), by two unbeaten trainers at once, both walking
-    up (one battle against both, D-179)."""
+    """Tiles where stepping starts a double battle the walk must not enter: without `fight` (fight_trainers), seen by
+    two unbeaten trainers at once, both walking up (one battle against both, D-179)."""
     out, seen = set(), set()
     for w in watchers:
         if w.get("trigger"):
             continue        # a battle step trigger: its own stop, never one of two trainers walking up
-        if w.get("double") and not DOUBLE_BATTLES_SUPPORTED:
-            out |= w["tiles"]
         if not fight:
             out |= seen & w["tiles"]
         seen |= w["tiles"]

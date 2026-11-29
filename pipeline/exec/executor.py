@@ -8,7 +8,7 @@ from pipeline.exec.field import FieldMixin
 from pipeline.exec.fishing import FishingMixin
 from pipeline.exec.grind import GrindMixin
 from pipeline.exec.items import ItemsMixin
-from pipeline.exec.navigator import (DELTA, TRAINER_FLAGS_START, _FACINGS, _offmap_ok, double_walls, ledge_landing, plan_path,
+from pipeline.exec.navigator import (DELTA, _FACINGS, beaten_unknown, _offmap_ok, double_walls, ledge_landing, plan_path,
                                      live_triggers, map_var, sight_tiles, still_objects, trigger_runs, trigger_view)
 from pipeline.exec.mart import MartMixin
 from pipeline.exec.naming import NamingMixin
@@ -517,13 +517,13 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             if o is None and t.flag_id and s.flag(t.flag_id):
                 continue                       # hidden by its flag (an off-screen trainer is not live either)
             tid = self._trainer_id(t.script)
-            if tid is not None and s.flag(TRAINER_FLAGS_START + tid):
+            beaten = s.trainer_beaten(tid) if tid is not None else None
+            if beaten:
                 continue                       # beaten
             at = (o.x, o.y) if o else (t.x, t.y)
             out.append({"tiles": sight_tiles(world, *at, t.trainer_type, t.movement_type, t.trainer_range, t.elevation),
                         "at": list(at), **self._trainer_info(tid),
-                        **({"beaten_unknown": "no flags" if not s.flags else "no trainer id"}
-                           if not s.flags or tid is None else {})})
+                        **({"beaten_unknown": beaten_unknown(s, tid)} if beaten is None else {})})
         return out + self._battle_triggers(s, world)
 
     def _battle_triggers(self, s: GameState, world: World) -> list[dict]:
@@ -543,7 +543,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         for tile, rs in live_triggers(recs, var).items():
             for r in rs:
                 groups = (r.get("battle") or {}).get("trainers")
-                if not groups or (s.flags and any(all(s.flag(TRAINER_FLAGS_START + t) for t in g) for g in groups)):
+                if not groups or any(all(s.trainer_beaten(t) for t in g) for g in groups):
                     continue
                 el = world.tile(*tile)[2] if world.in_bounds(*tile) else 0
                 if r["elevation"] and el not in (0, 15) and el != r["elevation"]:
@@ -625,9 +625,9 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 tid = self._trainer_id(t.script)
                 tid = e.get("trainer") if tid is None else tid
                 row |= {"kind": "trainer", "trainer": self._trainer_info(tid)["trainer"],
-                        "beaten": s.flag(TRAINER_FLAGS_START + tid) if s.flags and tid is not None else None}
+                        "beaten": s.trainer_beaten(tid) if tid is not None else None}
                 if row["beaten"] is None:
-                    row["beaten_unknown"] = "no flags" if not s.flags else "no trainer id"
+                    row["beaten_unknown"] = beaten_unknown(s, tid)
                 if t.trainer_type:                 # a trainer without one (a leader) battles only when talked to
                     row |= {"sight": t.trainer_range, "can_face": list(_FACINGS.get(t.movement_type, DELTA))
                             if t.trainer_type == 1 else list(DELTA)}

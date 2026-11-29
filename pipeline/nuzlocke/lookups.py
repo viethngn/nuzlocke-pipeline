@@ -11,16 +11,18 @@ import difflib
 import json
 import re
 from pathlib import Path
+from types import SimpleNamespace
 
 from pipeline.battle.state import decode_status
-from pipeline.exec.navigator import TRAINER_FLAGS_START
+from pipeline.exec.navigator import beaten_unknown
 from pipeline.names import norm_words
 from pipeline.nuzlocke.families import families as build_families
 from pipeline.nuzlocke.ledger import RUN_OVER
 from pipeline.nuzlocke.rules import Rules, badge_count
 from pipeline.nuzlocke.rules import level_cap as _level_cap
 from pipeline.nuzlocke.rules import segment_index
-from pipeline.rom.extract.story import HM_BADGE, METHOD_HM, METHOD_ROD, old_slug, slug
+from pipeline.rom.extract.story import METHOD_HM, METHOD_ROD, old_slug, slug
+from pipeline.rom.field_moves import field_move_badges
 from pipeline.run.ask import TEST_TAG
 from pipeline.run.context import active_run
 
@@ -65,6 +67,17 @@ class Extracted:
         if "areas#" not in self._c:
             self._c["areas#"] = {a["id"]: a for a in (self._load("areas") or {}).get("areas") or []}
         return self._c["areas#"]
+
+    @property
+    def hm_badges(self) -> dict[str, int]:
+        """field_move_badges of the ROM's profile (profile.json beside extracted/); the base reference's without one."""
+        if "hm_badges#" not in self._c:
+            try:
+                mech = json.loads((self.dir.parent / "profile.json").read_text()).get("mechanics") or {}
+            except (OSError, ValueError):
+                mech = {}
+            self._c["hm_badges#"] = field_move_badges(SimpleNamespace(mechanics=mech))
+        return self._c["hm_badges#"]
 
     @property
     def map_area(self) -> dict[str, str]:
@@ -255,8 +268,8 @@ def _method_open(method, reqs, badges, bag=None, bag_flags=None) -> tuple[bool |
     ok_badge = None
     missing: list[str] = []
     if method in METHOD_HM:
-        need = HM_BADGE[METHOD_HM[method]]
-        ok_badge = None if badges is None else badges >= need
+        need = next((r["badge"] for r in reqs if "badge" in r), None)     # areas.json: the profile's field-move badge
+        ok_badge = None if badges is None or need is None else badges >= need
         if ok_badge is False:
             missing.append(f"badge {need}")
     if have is False:
@@ -523,10 +536,10 @@ def _area_trainers(ex, a, state, mn, starter=None) -> dict[str, list[dict]]:
             row["player_gender"] = tags[tid]["player_gender"]
         beaten: dict = {}
         if state is not None:
-            flags = bool(getattr(state, "flags", b""))
-            beaten["beaten"] = state.flag(TRAINER_FLAGS_START + tid) if flags and tid is not None else None
+            known = getattr(state, "trainer_beaten", None)          # a bare state (no flags read) has none
+            beaten["beaten"] = known(tid) if known and tid is not None else None
             if beaten["beaten"] is None:
-                beaten["beaten_unknown"] = "no flags" if not flags else "no trainer id"
+                beaten["beaten_unknown"] = beaten_unknown(state, tid)
         if beaten.get("beaten") is not True:
             row["team"] = [f"{p['species_name']} Lv{p['level']}" for p in t.get("party") or []] if t else "unknown"
         row.update(beaten)
@@ -874,7 +887,7 @@ def _owned_badge(state, ledger, need: int) -> bool | None:
     return None if n is None else n >= need
 
 
-def effect_line(it: dict, state=None, ledger=None) -> str:
+def effect_line(it: dict, state=None, ledger=None, hm_badges: dict[str, int] | None = None) -> str:
     """One line on what an item does, from items.json `effect`, `tm_move_name` and `hold_effect_name`."""
     e = it.get("effect") or {}
     parts = []
@@ -904,7 +917,8 @@ def effect_line(it: dict, state=None, ledger=None) -> str:
     move = it.get("tm_move_name")
     if move:
         line = f"teaches {move}"
-        need = HM_BADGE.get(move) if str(it.get("name", "")).lower().startswith("hm") else None
+        need = (hm_badges or field_move_badges(None)).get(move) if str(it.get("name", "")).lower().startswith("hm") \
+            else None
         if need is not None:
             own = _owned_badge(state, ledger, need)
             if own is not None:
@@ -952,7 +966,7 @@ def bag(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, pock
         for r in rows:
             it = ex.items.get(r["id"]) or {"name": r["name"]}
             hold, basis = holdable_info(it)
-            items.append({"name": r["name"], "qty": r["qty"], "effect": effect_line(it, state, ledger),
+            items.append({"name": r["name"], "qty": r["qty"], "effect": effect_line(it, state, ledger, ex.hm_badges),
                           "holdable": hold, "holdable_basis": basis})
         out["pockets"][n] = {"unverified": bool((flags or {}).get(n, False)), "items": items}
     return out
@@ -1008,7 +1022,7 @@ def _mon_view(ex, mon, ledger, rules, cap, state, tables, detail: bool = True) -
     out["nature"] = NATURES[mon.nature % 25]
     out["ability"] = _ability(rec, mon.ability_slot)
     held = ex.items.get(mon.held_item) if mon.held_item else None
-    out["held_item"] = ({"id": mon.held_item, "name": held["name"], "effect": effect_line(held, state, ledger)}
+    out["held_item"] = ({"id": mon.held_item, "name": held["name"], "effect": effect_line(held, state, ledger, ex.hm_badges)}
                         if held else ({"id": mon.held_item, "name": f"item {mon.held_item}"} if mon.held_item else None))
     out["moves"] = [_move_row(tables, mv, pp, b) for mv, pp, b in zip(mon.moves, mon.pp, mon.pp_bonuses) if mv]
     if detail:

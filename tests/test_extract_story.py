@@ -312,7 +312,7 @@ def test_rods_by_item_name_and_unlocatable_null_with_note():
     assert m["rock_smash"]["available_from_segment"] is None
     assert m["rock_smash"]["requires"] == [{"item_name": "Rock Smash", "move": "Rock Smash"}, {"badge": 3}]
     assert any("Super Rod" in n for n in rep.notes) and any("Rock Smash" in n for n in rep.notes)
-    assert any("Gen 3 rule" in n for n in rep.notes)
+    assert any("HM badge requirements: Cut 1" in n and "base reference" in n for n in rep.notes)
 
 
 def test_unplaced_bosses():
