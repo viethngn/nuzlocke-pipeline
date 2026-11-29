@@ -447,6 +447,10 @@ def step_items(ctx) -> None:
     data = decode_items(ctx, fields, build_sources(events, areas))
     ctx.data["items"] = data
     write_json(ctx.rom_id, "items", data)
+    from pipeline.rom.extract.battle_facts import record_exp_candy
+    ec = record_exp_candy(ctx.profile.mechanics, ctx.rom, data.values())
+    rep.check("Exp. Candy exp table known (ROM, or a measured one kept)", bool(ec["values"]), "; ".join(ec["evidence"]))
+    save_profile(ctx.profile)
 
     by_name = {v["name"]: v for v in data.values()}
     pb = by_name.get("Poké Ball", {})
