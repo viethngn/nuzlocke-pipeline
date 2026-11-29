@@ -68,8 +68,7 @@ def test_move_fields_two_rebalanced_still_verified():
 def _ctx(tables, monkeypatch):
     import pipeline.rom.profile as prof
     monkeypatch.setattr(prof, "save_profile", lambda p: None)
-    return SimpleNamespace(tables=tables, profile=SimpleNamespace(mechanics={}), report=Report(), rom=_candy_rom(),
-                           rom_id="t", data={"items": {str(i): r for i, r in enumerate(CANDY_ITEMS)}})
+    return SimpleNamespace(tables=tables, profile=SimpleNamespace(mechanics={}), report=Report())
 
 
 def test_garbage_move_offsets_fail_the_step(monkeypatch):
@@ -105,17 +104,20 @@ def test_seaglass_move_fields_rom():
 
 
 # The Exp. Candy table: field-use function -> the callback it stores -> the one table its literal pools point at --------
-def _candy_rom(tables=(0x800,), callback_pool=True):
-    """Field function at 0x100 (`ldr r3,=cb_var; ldr r2,=callback|1; str r2,[r3]; bx lr`), callback at 0x200 whose
-    literal pool points at each of ``tables`` (0x800 holds the 5 increasing values, 0x900 another 5)."""
+def _candy_rom(tables=(0x800,), plain=()):
+    """Field function at 0x100 (`ldr r3,=cb_var; ldr r2,=callback|1; str r2,[r3]; bx lr`), callback at 0x200: per
+    table in ``tables`` a block `ldr r2,=table; sub r3,#1; lsl r3,r3,#2; ldr r1,[r3,r2]` (read by hold_param), per
+    table in ``plain`` a block that loads it and reads it another way. 0x800 holds 5 increasing values, 0x900 another 5."""
     import struct
 
     from pipeline.world.rom_image import RomImage
     data = bytearray(0x1000)
     struct.pack_into("<4H2I", data, 0x100, 0x4B01, 0x4A02, 0x601A, 0x4770, 0x03005248, 0x08000201)
-    struct.pack_into("<3H", data, 0x200, 0xB500, 0x2000, 0xBD00)
-    for i, t in enumerate(tables if callback_pool else ()):
-        struct.pack_into("<I", data, 0x208 + 4 * i, 0x08000000 + t)
+    blocks = [(t, (0x3B01, 0x009B, 0x5899)) for t in tables] + [(t, (0x6811, 0x3301, 0x46C0)) for t in plain]
+    for i, (t, ops) in enumerate(blocks):
+        a, lit = 0x200 + 8 * i, 0x280 + 4 * i
+        struct.pack_into("<4H", data, a, 0x4A00 | (lit - ((a + 4) & ~3)) // 4, *ops)
+        struct.pack_into("<I", data, lit, 0x08000000 + t)
     struct.pack_into("<5I", data, 0x800, 100, 800, 3000, 10000, 30000)
     struct.pack_into("<5I", data, 0x900, 1, 2, 3, 4, 5)
     return RomImage.from_bytes(bytes(data))
@@ -131,12 +133,14 @@ def test_exp_candy_table_found_through_the_field_function():
     out = find_exp_candy_table(_candy_rom(), CANDY_ITEMS)
     assert out["addr"] == 0x08000800 and out["values"] == [100, 800, 3000, 10000, 30000]
     assert any("0x08000201" in e for e in out["evidence"])
+    assert find_exp_candy_table(_candy_rom(plain=(0x900,)), CANDY_ITEMS)["addr"] == 0x08000800   # the decoy is not read
 
 
 def test_exp_candy_table_refused_when_not_unique_or_missing():
     from pipeline.rom.extract.battle_facts import find_exp_candy_table
     assert find_exp_candy_table(_candy_rom(tables=(0x800, 0x900)), CANDY_ITEMS) is None
-    assert find_exp_candy_table(_candy_rom(callback_pool=False), CANDY_ITEMS) is None
+    assert find_exp_candy_table(_candy_rom(tables=()), CANDY_ITEMS) is None
+    assert find_exp_candy_table(_candy_rom(tables=(), plain=(0x800,)), CANDY_ITEMS) is None   # loaded, not indexed
     assert find_exp_candy_table(_candy_rom(), CANDY_ITEMS[:1]) is None          # no Exp. Candy in the item records
 
 
@@ -152,16 +156,12 @@ def test_seaglass_exp_candy_table_rom():
     assert out and out["addr"] == 0x0893E718 and out["values"] == [100, 800, 3000, 10000, 30000], out
 
 
-def test_step_writes_the_candy_table_and_keeps_a_measured_one(monkeypatch):
-    ctx = _ctx(FakeTables(dict(ANCHORS), dict(MOVE_FIELD_ANCHORS)), monkeypatch)
-    step_battle_facts(ctx)
-    assert ctx.profile.mechanics["exp_candy"]["values"] == [100, 800, 3000, 10000, 30000]
-    ctx.data["items"] = {}                                       # no Exp. Candy: unknown, the step still passes
-    ctx.profile.mechanics = {}
-    step_battle_facts(ctx)
-    assert ctx.profile.mechanics["exp_candy"]["values"] is None
-    assert [ok for name, ok, _ in ctx.report.checks if name.startswith("Exp. Candy")][-1] is False
+def test_record_exp_candy_writes_the_table_and_keeps_a_measured_one():
+    from pipeline.rom.extract.battle_facts import record_exp_candy
+    mech = {}
+    assert record_exp_candy(mech, _candy_rom(), CANDY_ITEMS)["values"] == [100, 800, 3000, 10000, 30000]
+    mech = {}
+    assert record_exp_candy(mech, _candy_rom(), [])["values"] is None and mech["exp_candy"]["evidence"]
     measured = {"values": [1, 2, 3, 4, 5], "evidence": ["measured"]}
-    ctx.profile.mechanics = {"exp_candy": measured}
-    step_battle_facts(ctx)
-    assert ctx.profile.mechanics["exp_candy"] is measured
+    mech = {"exp_candy": measured}
+    assert record_exp_candy(mech, _candy_rom(tables=()), CANDY_ITEMS) is measured and mech["exp_candy"] is measured

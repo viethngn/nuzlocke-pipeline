@@ -94,6 +94,22 @@ def _stored_callbacks(rom, fn: int) -> list[int]:
     return out
 
 
+def _indexed_literal(rom, a: int) -> int | None:
+    """The literal `ldr rA,[pc,#imm]` at ``a`` loads when the next 4 halfwords index it as a u32 table by a 1-based
+    number: `sub rY,#1; lsl rY,rY,#2; ldr rZ,[rA,rY]` (1.9.3 pokemon.c sExpCandyExperienceTable[hold_param - 1])."""
+    if not rom.contains(a, 10) or (h := rom.u16(a)) >> 11 != 0x09:
+        return None
+    ra, lit = (h >> 8) & 7, ((a + 4) & ~3) + (h & 0xFF) * 4
+    nxt = [rom.u16(a + 2 * i) for i in range(1, 5)]
+    for i in range(2):
+        sub, lsl, ldr = nxt[i:i + 3]
+        y = (sub >> 8) & 7
+        if (sub & 0xF8FF == 0x3801 and lsl == 0x0080 | y << 3 | y and ldr >> 9 == 0x2C
+                and {(ldr >> 6) & 7, (ldr >> 3) & 7} == {ra, y} and ra != y and rom.contains(lit, 4)):
+            return rom.u32(lit)
+    return None
+
+
 def _is_table(rom, t: int, n: int) -> bool:
     """n strictly increasing u32 from t, the first above 0 and the last at most the slowest curve's level-100 exp."""
     if t % 4 or not rom.contains(t, 4 * n):
@@ -105,25 +121,35 @@ def _is_table(rom, t: int, n: int) -> bool:
 def find_exp_candy_table(rom, items) -> dict | None:
     """{addr, values, evidence} of the exp each Exp. Candy gives (index hold_param - 1), or None when the chain is not
     unique: the Exp. Candies' field-use function (``items``: the extracted item records) stores one callback, and that
-    callback's literal pools point at exactly one table of n values (n = the highest Exp. Candy hold_param)."""
-    exp = candies(items, None)[1]
-    fns = {int(r["field_use_func"], 16) for r, _ in exp if r.get("field_use_func")}
-    if len(fns) != 1:
+    callback indexes exactly one table of n values by hold_param (n = the highest Exp. Candy hold_param)."""
+    rare, exp = candies(items, None)
+    if not exp or not (rare or {}).get("field_use_func"):        # every Exp. Candy has Rare Candy's function
         return None
-    (fn,), n = fns, max(r["hold_param"] for r, _ in exp)
+    fn, n = int(rare["field_use_func"], 16), max(r["hold_param"] for r, _ in exp)
     found = {}
     for cb in _stored_callbacks(rom, fn & ~1):
-        base = cb & ~1
-        for a in range(base & ~3, base + CALLBACK_REACH, 4):
-            if rom.contains(a, 4) and _is_table(rom, w := rom.u32(a), n):
-                found.setdefault(w, []).append((cb, a))
+        for a in range(cb & ~1, (cb & ~1) + CALLBACK_REACH, 2):
+            if (t := _indexed_literal(rom, a)) is not None and _is_table(rom, t, n):
+                found.setdefault(t, []).append((cb, a))
     if len(found) != 1:
         return None
     (t, refs), = found.items()
     return {"addr": t, "values": [rom.u32(t + 4 * i) for i in range(n)],
-            "evidence": [f"Exp. Candy field-use function 0x{fn:08X} stores callback "
-                         + ", ".join(f"0x{cb:08X} whose literal at 0x{a:08X}" for cb, a in refs)
-                         + f" is the only pointer (within 0x{CALLBACK_REACH:X} bytes) to {n} increasing u32 <= {MAX_EXP}"]}
+            "evidence": [f"Exp. Candy field-use function 0x{fn:08X} stores callback 0x{refs[0][0]:08X}, which reads "
+                         f"0x{t:08X} as a table indexed by hold_param - 1 at "
+                         + ", ".join(f"0x{a:08X}" for _, a in refs)
+                         + f": the only such table within 0x{CALLBACK_REACH:X} bytes holding {n} increasing u32 <= {MAX_EXP}"]}
+
+
+def record_exp_candy(mechanics: dict, rom, items) -> dict:
+    """Write ``mechanics["exp_candy"]`` from the ROM (step_items); a failed finder never replaces a table already known
+    (a measured one): the unknown mark goes only where there was none. Returns the record now there."""
+    ec = find_exp_candy_table(rom, items)
+    if ec or not (mechanics.get("exp_candy") or {}).get("values"):
+        mechanics["exp_candy"] = ec or {
+            "addr": None, "values": None, "evidence": ["no unique Exp. Candy table (field-use function -> callback -> "
+                                                       "hold_param-indexed table); an Exp. Candy under a cap is refused"]}
+    return mechanics["exp_candy"]
 
 
 def step_battle_facts(ctx) -> None:
@@ -135,13 +161,6 @@ def step_battle_facts(ctx) -> None:
                      "; ".join(mt["evidence"]))
     ctx.report.check("MoveInfo power/type/category/pp/priority offsets (anchor moves)", mf["kind"] == "verified",
                      "; ".join(mf["evidence"]))
-    ec = find_exp_candy_table(ctx.rom, (ctx.data.get("items") or {}).values())
-    if ec or not (ctx.profile.mechanics.get("exp_candy") or {}).get("values"):     # a measured table is kept
-        ctx.profile.mechanics["exp_candy"] = ec or {
-            "addr": None, "values": None, "evidence": ["no unique Exp. Candy table (field-use function -> callback -> "
-                                                       "literal pool); an Exp. Candy under a cap is refused"]}
-    ec = ctx.profile.mechanics["exp_candy"]
-    ctx.report.check("Exp. Candy exp table known (ROM, or a measured one kept)", bool(ec["values"]), "; ".join(ec["evidence"]))
     save_profile(ctx.profile)       # the unknown marks are kept: the preview then refuses ROM move data
     if mt["kind"] != "expansion" or mf["kind"] != "verified":
         msg = "battle_facts: an anchor check on the ROM's move table failed (see the checks above)"
