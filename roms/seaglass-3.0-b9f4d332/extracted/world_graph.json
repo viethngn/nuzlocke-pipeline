@@ -152683,6 +152683,37 @@
   },
   {
    "from": "17.0:0",
+   "to": "0.11:1",
+   "kind": "script_warp",
+   "gate": "story",
+   "at": [
+    5,
+    4
+   ],
+   "map": "17.0",
+   "ride": true,
+   "via": "Mr. Briney's boat",
+   "extra": true,
+   "checks": {
+    "flags": [
+     147,
+     149,
+     189
+    ],
+    "items": []
+   },
+   "var_gated": true,
+   "var_when": [
+    [
+     {
+      "flag": 739,
+      "set": false
+     }
+    ]
+   ]
+  },
+  {
+   "from": "17.0:0",
    "to": "0.19:8",
    "kind": "script_warp",
    "gate": "story",
@@ -174484,7 +174515,7 @@
   "script warps": 247,
   "rides": 4,
   "prompt doors": 20,
-  "extra edges": 2,
+  "extra edges": 3,
   "script warp commands found": 291,
   "obstacle scripts": [
    {

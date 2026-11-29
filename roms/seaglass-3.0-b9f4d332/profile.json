@@ -1959,9 +1959,10 @@
       ]
     },
     "gTextPrinters": {
-      "addr": "0x0203B51C",
+      "addr": "0x0203B540",
       "size": 1152,
       "evidence": [
+        "disassembly (fix round 5, Task 7 review): IsTextPrinterActive 0x0800663C is ldr r3,=0x0203B540; r0 = id*9; r0 <<= 2; ldrb [r3+r0, #0x1B], so gTextPrinters[0] = 0x0203B540, stride 0x24; AddTextPrinter's literal pool 0x080065A4/A8 holds 0x0203B51C (sTempTextPrinter, the address recorded before) then 0x0203B540. Equal to the verified mechanics.battle_text_wait.printer",
         "while \"A POK\u00e9MON's on the hook!\" was on screen two EWRAM words, 0x24 apart (the TextPrinter stride), pointed into that ROM string (0x08967AFC and the same string's later character): printer[0].currentChar and printer[1].currentChar. Recorded by hand from that live check (no discovery step yet); static EWRAM, so stable across sessions. The fishing texts (\"Oh! A bite!\", \"Not even a nibble...\") are ROM strings printed directly: they never pass through gStringVar4."
       ]
     },

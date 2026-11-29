@@ -128,4 +128,4 @@ def test_seaglass_profile_carries_the_mark_on_window_0s_printer():
     from pipeline.battle.screen import text_wait_printer
     from pipeline.rom.profile import load_profile
     p = load_profile("seaglass-3.0-b9f4d332")
-    assert text_wait_printer(p) == p.symbols["gTextPrinters"].addr + 0x24 == 0x0203B540
+    assert text_wait_printer(p) == p.symbols["gTextPrinters"].addr == 0x0203B540     # fix wave round 5, item 7
