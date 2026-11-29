@@ -995,11 +995,13 @@ class TravelMixin:
         return p
 
     def _ride(self, nav, edge, s, gates=None) -> tuple[dict, tuple[int, int] | None]:
-        """({map, at, to, to_name, stand?, face?, condition?}, the tile to stand on, next to the ride's start, nearest
+        """({map, at, to, to_name, via?, stand?, face?, condition?}, the tile to stand on, next to the ride's start, nearest
         the player; None when it has no tile)."""
         key, at = edge["map"], tuple(edge["at"])
         to = nav.nodes[edge["to"]]["map"]
         ride = {"map": key, "at": list(at), "to": to, "to_name": nav.map_names.get(to)}
+        if edge.get("via"):
+            ride["via"] = edge["via"]
         stand = None
         if at != (0, 0):      # shortcut: (0, 0) is how the graph stores a map script's ride (no tile); a real one is lost
             label, node_id = self._regions(key)
