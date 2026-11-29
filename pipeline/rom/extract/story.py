@@ -13,12 +13,11 @@ import re
 import unicodedata
 
 from pipeline.rom.extract.output import write_json
+from pipeline.rom.extract.script import FLOW_STOP, load_cmds, walk
 from pipeline.world.rom_image import ROM_BASE, RomImage
 
-TEAM_BOSS_NAMES = {"Archie", "Maxie", "Matt", "Shelly", "Tabitha", "Courtney"}
-RIVAL_NAMES = {"May", "Brendan"}
-TEAM_LEADER_CLASSES = {"Aqua Leader", "Magma Leader"}
-TEAM_ADMIN_CLASSES = {"Aqua Admin", "Magma Admin"}
+SPECIAL_GAME_CLEAR = 275      # `special GameClear`: its index in 1.9.3 data/specials.inc (gSpecials order)
+VAR_STARTER_MON = 0x4023      # 1.9.3 include/constants/vars.h:53: the starter table index the player chose
 WALK_METHODS = ("land", "cave")   # walking methods; only these set the order when an area has no trainers
 # HM move -> the badge that lets you use it in the field. This is the Gen 3 rule, a prior, NOT read
 # from the ROM (D-085); the report says so. Seaglass lets HMs be used from the bag with the badge.
@@ -233,36 +232,140 @@ def _max_level(t: dict) -> int:
     return max((p["level"] for p in t["party"]), default=0)
 
 
-def _kind(t: dict) -> str | None:
-    c, n = t["class_name"], t["name"]
-    if c == "Leader":
-        return "gym"
-    if c == "Elite Four":
-        return "elite_four"
-    if c == "Champion":
-        return "champion"
-    if c == "Pkmn Trainer" and n in RIVAL_NAMES:
-        return "rival"
-    if c in TEAM_LEADER_CLASSES and n in TEAM_BOSS_NAMES:
-        return "team_leader"
-    if c in TEAM_ADMIN_CLASSES and n in TEAM_BOSS_NAMES:
-        return "team_admin"
+def boss_facts(rom: RomImage, profile, maps, events: list[dict], tables) -> dict:
+    """What the ROM's scripts say about the league and the rival, for `build_bosses`:
+    the Hall of Fame map is the one whose script calls `special GameClear`; the Champion is a trainer whose battle
+    script warps there; an Elite Four member is a trainer whose battle script sets a flag the Hall of Fame script
+    clears. A rival fight's starter is the `compare_var_to_value` on the starter variable (or a copy of it) whose
+    `goto_if ==` reaches its trainerbattle. `families` is each starter's evolution line, in starter table order."""
+    from pipeline.world.graph import WARP_CMDS, event_scripts   # graph imports the extract package
+
+    cmds = load_cmds()
+    std = int(str(profile.rom_tables["std_scripts"]["addr"]), 0) if "std_scripts" in profile.rom_tables else None
+    walked: dict[str, list] = {}       # map key -> the walks of its scripts
+    by_script: dict[int, list] = {}
+    for e in event_scripts(rom, profile, maps):
+        try:
+            wr = walk(rom, e["script"], cmds, std).cmds if rom.contains(e["script"]) else None
+        except Exception:
+            continue
+        if wr is not None:
+            walked.setdefault(e["map"], []).append(wr)
+            by_script[e["script"]] = wr
+    hof = {m for m, ws in walked.items() for w in ws for c in w if c.name == "special" and c.args[0] == SPECIAL_GAME_CLEAR}
+    cleared = {c.args[0] for m in hof for w in walked[m] for c in w if c.name == "clearflag"}
+    champion, elite_four, rival_starter = [], [], {}
+    for e in events:
+        if e["type"] != "trainer_battle" or e.get("trainer") is None:
+            continue
+        w = by_script.get(int(e["script"], 16)) or []
+        tid = e["trainer"]
+        if any(c.name in WARP_CMDS and f"{c.args[0]}.{c.args[1]}" in hof for c in w) and tid not in champion:
+            champion.append(tid)
+        elif any(c.name == "setflag" and c.args[0] in cleared for c in w) and tid not in elite_four:
+            elite_four.append(tid)
+        v = _starter_compare(w, tid)
+        if v is not None:
+            rival_starter.setdefault(tid, v)
+    starters = list(dict.fromkeys(e["species"] for e in events if e.get("starter")))
+    return {"champion": champion, "elite_four": elite_four, "rival_starter": rival_starter,
+            "starters": [_name_of(events, sp) for sp in starters],
+            "families": [_line(tables, sp) for sp in starters]}
+
+
+def _name_of(events, sp):
+    return next(e.get("species_name") for e in events if e.get("starter") and e["species"] == sp)
+
+
+def _line(tables, sp: int) -> list[int]:
+    out = [sp]
+    for s in out:
+        out += [e["target"] for e in tables.evolutions(s) if e["target"] not in out]
+    return out
+
+
+def _starter_compare(w: list, tid: int) -> int | None:
+    """The value v of `compare_var_to_value <starter var>, v` right before a `goto_if ==` whose branch reaches
+    `trainerbattle tid` (following gotos, falling through the other branches); None when no such compare."""
+    at = {c.addr: c for c in w}
+    starter_vars = {VAR_STARTER_MON} | {c.args[0] for c in w if c.name == "copyvar" and c.args[1] == VAR_STARTER_MON}
+    for c in w:
+        if c.name != "goto_if" or c.args[0] != 1:      # 1: the `==` condition (sScriptConditionTable)
+            continue
+        prev = next((p for p in w if p.addr + p.length == c.addr), None)
+        if not (prev and prev.name == "compare_var_to_value" and prev.args[0] in starter_vars):
+            continue
+        pc, seen = c.args[1], set()
+        while pc in at and pc not in seen:
+            seen.add(pc)
+            x = at[pc]
+            if x.name == "trainerbattle":
+                if x.args[1] == tid:
+                    return prev.args[1]
+                break
+            if x.name in FLOW_STOP:
+                break
+            pc = x.args[0] if x.name == "goto" else pc + x.length
     return None
 
 
-def build_bosses(trainers: list[dict], events: list[dict], report=None) -> dict:
+def _kinds(trainers: list[dict], events: list[dict], facts: dict | None, boss_classes: dict | None) -> dict[int, str]:
+    """Trainer id -> boss kind. Gym leader: its battle script gives a badge (and every trainer of its class and name,
+    the rematches). Elite Four / Champion: `boss_facts`. Rival: a class and name whose parties each hold one starter
+    line, with a fight for every starter. Team leader / admin: profile.mechanics["boss_classes"] class ids (no
+    script marks them)."""
+    facts = facts or {}
+    badge_scripts = {e.get("script") for e in events if e["type"] == "badge" and e.get("script")}
+    leaders = {e["trainer"] for e in events if e["type"] == "trainer_battle" and e.get("script") in badge_scripts}
+    by_id = {t["id"]: t for t in trainers}
+    gym_names = {(by_id[i]["class_name"], by_id[i]["name"]) for i in leaders if i in by_id}
+    kinds: dict[int, str] = {}
+    for kind, ids in (("champion", facts.get("champion") or []), ("elite_four", facts.get("elite_four") or [])):
+        kinds.update(dict.fromkeys(ids, kind))
+    lines = [set(f) for f in facts.get("families") or []]
+    line_of: dict[int, int] = {}
+    groups: dict[tuple, set] = {}
+    for t in trainers:
+        held = {k for m in t["party"] for k, f in enumerate(lines) if m["species"] in f}
+        if len(held) == 1:
+            line_of[t["id"]] = held.pop()
+            groups.setdefault((t["class_name"], t["name"]), set()).add(line_of[t["id"]])
+    team = {c: kind for kind in ("team_leader", "team_admin") for c in (boss_classes or {}).get(kind) or []}
+    for t in trainers:
+        key = (t["class_name"], t["name"])
+        if key in gym_names:
+            kinds[t["id"]] = "gym"
+        elif t["id"] in kinds:
+            continue
+        elif t["id"] in line_of and len(groups[key]) == len(lines):
+            kinds[t["id"]] = "rival"
+        elif t.get("class") in team:
+            kinds[t["id"]] = team[t["class"]]
+    return kinds
+
+
+def _rival_variant(t: dict, facts: dict) -> dict:
+    """The player's starter (the rival script's compare on the starter variable) and gender (the opposite of the
+    rival's own gender bit); null when not read."""
+    v = (facts.get("rival_starter") or {}).get(t["id"])
+    starters = facts.get("starters") or []
+    gender = {"female": "male", "male": "female"}.get(t.get("gender"))
+    return {"starter": starters[v] if v is not None and v < len(starters) else None, "player_gender": gender}
+
+
+def build_bosses(trainers: list[dict], events: list[dict], report=None, facts: dict | None = None,
+                 boss_classes: dict | None = None) -> dict:
     """Segment k's cap is leader k's highest level: before badge k, the next gym leader is leader k
     (the design's "highest level on the next gym leader's team"); after badge 8, the next E4 member
-    / Champion."""
-    cands = [(t, _kind(t)) for t in trainers]
-    cands = [(t, k) for t, k in cands if k and t["party"]]
-    placed = {(t["name"], t["class_name"]) for t, _ in cands if t["maps"]}
+    / Champion. Who is a boss: `_kinds` (`facts` from `boss_facts`, `boss_classes` from the profile)."""
+    kinds = _kinds(trainers, events, facts, boss_classes)
+    cands = [(t, kinds[t["id"]]) for t in trainers if t["id"] in kinds and t["party"]]
 
     def boss(t, kind):
         b = {"id": f"{slug(t['name'])}-{t['id']}", "kind": kind, "trainer": t["id"], "name": t["name"],
              "class_name": t["class_name"], "maps": t["maps"], "segment": None, "cap": None}
-        if t.get("variant"):
-            b["variant"] = t["variant"]
+        if kind == "rival":
+            b["variant"] = _rival_variant(t, facts or {})
         b["team"] = t["party"]
         return b
 
@@ -278,22 +381,27 @@ def build_bosses(trainers: list[dict], events: list[dict], report=None) -> dict:
                          "cap": _max_level(t), "cap_source": "computed", "boss": b["id"]})
         b["segment"], b["cap"] = sid, _max_level(t)
 
-    # gym order from badge events: badge n -> the leader whose map is the badge's map
+    # gym order from badge events: badge n -> the trainer fought in the script that gives badge n
     badge_map = {}
     for e in events:
         if e["type"] == "badge":
             badge_map.setdefault(e["badge"], e)
     gyms = [t for t, k in cands if k == "gym" and t["maps"]]
+    fought = {}
+    for e in events:
+        if e["type"] == "trainer_battle" and e.get("script"):
+            fought.setdefault(e["script"], []).append(e["trainer"])
     complete = True
     for n in sorted(badge_map):
-        m = badge_map[n]["map"]
-        leader = next((t for t in gyms if m in t["maps"]), None)
-        if leader is None:
+        ids = fought.get(badge_map[n].get("script"), [])
+        leader = next((t for t in gyms if t["id"] in ids), None)
+        if leader is None or len(set(ids)) > 1:
             complete = False
             if report:
-                report.needs_confirmation(f"badge {n} fires on map {m} but no gym leader fights there; "
-                                          "gym order needs confirming")
-            continue
+                report.needs_confirmation(f"badge {n}'s script ({badge_map[n].get('script')}) fights "
+                                          f"{sorted(set(ids)) or 'no trainer'}; gym order needs confirming")
+            if leader is None:
+                continue
         add_segment(f"badge-{n}", "badge", leader, badge=n, flag=badge_map[n].get("flag"))
     if len(badge_map) < 8 or not complete:
         complete = False
@@ -397,7 +505,19 @@ def step_story(ctx) -> None:
     prof = ctx.profile
     prev = prof.area_order or {}
     confirmed = bool(prev.get("confirmed"))
-    out = build_bosses(ctx.data["trainers"], ev, ctx.report)
+    facts = boss_facts(ctx.rom, prof, ctx.data["maps"], ev, ctx.tables)
+    classes = (prof.mechanics or {}).get("boss_classes")
+    out = build_bosses(ctx.data["trainers"], ev, ctx.report, facts, classes)
+    rivals = [b for b in out["bosses"] if b["kind"] == "rival"]
+    ctx.report.check("league from scripts", bool(facts["champion"] and facts["elite_four"]),
+                     f"Champion {facts['champion']}, Elite Four {facts['elite_four']} (Hall of Fame map: the one "
+                     "whose script calls special GameClear)")
+    ctx.report.check("rival starter variants tagged", bool(rivals) and all(b["variant"]["starter"] for b in rivals),
+                     f"{sum(1 for b in rivals if b['variant']['starter'])} of {len(rivals)} rival fights name the "
+                     "player's starter")
+    if not classes:
+        ctx.report.needs_confirmation("no team leaders or admins: profile.json mechanics.boss_classes "
+                                      "({team_leader: [class ids], team_admin: [class ids]}) is not set")
     areas = build_areas(ctx.data["maps"], ctx.data["encounters"], ev,
                         prev.get("order") if confirmed else None,
                         trainers=ctx.data["trainers"], segments=out["segments"], report=ctx.report,

@@ -20,7 +20,7 @@ from pipeline.nuzlocke.ledger import RUN_OVER
 from pipeline.nuzlocke.rules import Rules, badge_count
 from pipeline.nuzlocke.rules import level_cap as _level_cap
 from pipeline.nuzlocke.rules import segment_index
-from pipeline.rom.extract.story import HM_BADGE, METHOD_HM, METHOD_ROD
+from pipeline.rom.extract.story import HM_BADGE, METHOD_HM, METHOD_ROD, slug
 from pipeline.run.ask import TEST_TAG
 
 EVENT_ONLY = "event-only: not reachable in normal play"
@@ -657,6 +657,18 @@ def boss_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
                              "maps": [mn.get(m) or m for m in b.get("maps") or []],
                              **({"variant": _variant(b, starter)} if starter and b.get("kind") == "rival" else {})}
                             for b in hits], **extra}
+    trs = {f"{slug(t['name'])}-{t['id']}": t for t in ex._load("trainers") or [] if t.get("party") and t.get("name")}
+    picks = [k for k, t in trs.items() if k == name_or_id or _norm(t["name"]) == q]    # no boss: any trainer
+    if len(picks) == 1:
+        t = trs[picks[0]]
+        return {**_boss_view(ex, {"id": picks[0], "kind": "trainer", "trainer": t["id"], "name": t["name"],
+                                  "class_name": t.get("class_name"), "maps": t.get("maps") or [], "segment": None,
+                                  "cap": None, "team": t["party"]}), "boss": False}
+    if picks:
+        mn = _map_names(ex)
+        return {"error": f"{name_or_id!r} matches several trainers; pass an id", "did_you_mean": picks,
+                "matches": [{"id": k, "segment": None, "kind": "trainer", "boss": False,
+                             "maps": [mn.get(m) or m for m in trs[k].get("maps") or []]} for k in picks]}
     ids = {b["id"]: b["name"] for b in bosses}
     pool = list(ids) + [b["name"] for b in bosses]
     return _unknown("boss", name_or_id, difflib.get_close_matches(str(name_or_id).lower(), pool, n=5, cutoff=0.5))

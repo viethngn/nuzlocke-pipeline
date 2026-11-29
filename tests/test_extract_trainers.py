@@ -192,11 +192,13 @@ def test_bad_mon_reported_and_skipped():
     assert [k for k, _, _ in ctx.report.undecoded_items] == ["trainer_mon"]
 
 
-def test_rival_variant_tag():
-    assert T._starter_tag([{"species_name": "Mudkip"}]) == "Torchic"
-    assert T._starter_tag([{"species_name": "Torchic"}]) == "Treecko"
-    assert T._starter_tag([{"species_name": "Sceptile"}]) == "Mudkip"
-    assert T._starter_tag([{"species_name": "Pikachu"}]) is None
+def test_gender_from_the_music_gender_byte_bit_7():
+    """F_TRAINER_FEMALE, whatever the name: the rival's player gender is read from it (story.build_bosses)."""
+    buf = build_bytes()
+    buf[TBL + 2 * 36 + T.T_MUSIC_GENDER] = 0x80 | 0x05      # Brawly: female bit set over a music id
+    buf[TBL + 36 + T.T_MUSIC_GENDER] = 0x05
+    t = T.decode_trainers(ctx_for(buf))
+    assert (t[1]["gender"], t[2]["gender"]) == ("male", "female") and "variant" not in t[2]
 
 
 def seaglass_ctx():
@@ -230,12 +232,11 @@ def test_seaglass_roxanne_is_leader():
 
 
 @needs_rom
-def test_seaglass_rival_may_route103():
+def test_seaglass_rival_genders():
+    """Survey Q3 (d): every May row has the female bit, every Brendan row not."""
     trainers = T.decode_trainers(seaglass_ctx())
-    hits = [x for x in trainers if x["name"] == "May"
-            and [(m["species_name"], m["level"]) for m in x["party"]] == [("Mudkip", 5)]]
-    assert hits and hits[0]["variant"] == {"starter": "Torchic", "player_gender": "male"}
-    assert hits[0]["maps"] == []
+    assert {x["gender"] for x in trainers if x["name"] == "May"} == {"female"}
+    assert {x["gender"] for x in trainers if x["name"] == "Brendan"} == {"male"}
 
 
 @needs_rom
