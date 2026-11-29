@@ -163,22 +163,34 @@ def set_money(client, profile, amount: int) -> dict:
 PARTY_STRIDE, HP_OFF, MAXHP_OFF, STATUS_OFF = 100, 0x56, 0x58, 0x50
 
 
-def heal_party(client, profile) -> dict:
-    """Full HP and no status for every party member (PP is left alone: it sits in encrypted substructs)."""
+def heal_party(client, profile, dead=frozenset()) -> dict:
+    """Full HP and no status for every party member but the dead by the run's rules (`dead`: their personalities): a
+    cheat never raises the dead. PP is left alone: it sits in encrypted substructs."""
     _outside_battle(client, profile)
     s = profile.symbols
     n = client.read(s["gPlayerPartyCount"].addr, 1)[0]
     base = s["gPlayerParty"].addr
-    healed = []
+    healed, skipped = [], []
     for i in range(min(n, 6)):
         a = base + i * PARTY_STRIDE
+        if struct.unpack("<I", client.read(a, 4))[0] in dead:
+            skipped.append(i + 1)
+            continue
         maxhp = struct.unpack("<H", client.read(a + MAXHP_OFF, 2))[0]
         client.write(a + HP_OFF, struct.pack("<H", maxhp))
         client.write(a + STATUS_OFF, struct.pack("<I", 0))
         healed.append(struct.unpack("<H", client.read(a + HP_OFF, 2))[0] == maxhp)
     if not all(healed):
-        raise DevError("verification failed: some HP did not stick", {"healed": n})
-    return {"healed": n}
+        raise DevError("verification failed: some HP did not stick", {"healed": len(healed)})
+    return {"healed": len(healed), **({"skipped_dead_slots": skipped} if skipped else {})}
+
+
+def dead_personalities(run) -> set[int]:
+    """The personalities of the run's dead (the rules' ledger folded from its log)."""
+    from pipeline.nuzlocke.ledger import SHED_BIT, RunLedger
+    # shortcut: a dead Shedinja's key drops SHED_BIT, so a living Ninjask sharing its personality is not healed either
+    # (the safe side for a cheat); read the party species if that ever matters
+    return {k & ~SHED_BIT for k in RunLedger.from_events(EventLog(run.dir / "events.jsonl")._events()).dead}
 
 
 def load_tables(rom_id: str, profile):
