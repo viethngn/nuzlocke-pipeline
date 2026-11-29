@@ -17,6 +17,7 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 | sb1.pos | 0x00000000 | 0x00000000 | +0x0 | x u16 at 0x0200C9A0 +1 on Right, -1 on Left; y at x+2 on Down/Up |
 | sb1.location | 0x00000004 | 0x00000004 | +0x0 | map group/num at SaveBlock1+0x4 changed across warp (0,9 -> 1,0); SaveBlock1 relocated 0x0200C9A0 -> 0x0200C978 across the warp; all candidate offsets ['0x4', '0x5', '0x6', '0x27', '0x28', '0x2d', '0x2e', '0x31', '0x32'] |
 | sb2.playerName | 0x00000000 | 0x00000000 | +0x0 | text at SaveBlock2+0x0 decodes to 'Berlioz', matches typed name |
+| sb2.playerGender | 0x00000008 | 0x00000008 | +0x0 | added by hand (2026-11-23, fix round 4 Task 26), not by a discover run: measured live (fix round 3 Task 33 live session; fix round 4 Task 2 read it again): one read of *gSaveBlock2Ptr + 8 gave 0 with the boy player sprite on screen; vanilla offset (pret/pokeemerald include/global.h); 1 (girl) not observed on this ROM |
 | sb2.playerTrainerId | 0x0000000A | 0x0000000A | +0x0 | u16 at SaveBlock2+0xA = 14218, matches trainer card |
 | gStringVar4 | 0x0203B124 | | | live 2026-11-16 PC probe: encoded player name followed by "booted up the PC" within 40 bytes; 1 candidate; TV probe decodes "MOM might like this program..."; vanilla prior 0x02021FC4 |
 | sMenu | 0x02018AD4 | | | live PC menu: cursorPos byte at +2 (0x02018AD6) goes x -> x+1 on Down -> x on Up; 1 candidate; vanilla prior 0x0203CD90 |
@@ -56,6 +57,10 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 | gMultiUsePlayerCursor | 0x030022E4 | | | u8 battler ids [1, 2, 3] over Right, Right (Right steps forward) in the target picker of Absorb (controller 0x0805CF85); 1.9.3 cursor order (0, 2, 3, 1) over the reachable battlers [2, 3, 1], starting on battler 1; 1 candidate(s): 0x030022E4 |
 | gStatuses3 | 0x0200068C | | | 1 queued pair(s): exactly bit(s) ['leech_seed'] flipped on at the implied index |
 | gBattleWeather | 0x0200074C | | | 4 queued pair(s): ['weather_rain', 'weather_sand', 'weather_sun'] set exactly one of its B_WEATHER_* bits in this u16 (expansion layout, mechanics.WEATHER_BITS); unchanged in 1 other pair(s) |
+| sb1.vars | 0x000014EC | | | 4 pool(s) holding gSaveBlock1Ptr 0x030051B8 next to a RAM-pointer table (pools at 0x0810D0F8, 0x0810D140, 0x0810D188, 0x0810D1E0); one table 0x0826DD10 (22 RAM pointers); one negative constant 0xFFFFCA76 in those pools: offset = 2 * (C + VARS_START 0x4000) = 0x14EC; equals the flags' end 0x13C0 + 300 (SaveBlock1 order flags, vars: expansion 1.9.3 include/global.h); size 2 * VARS_COUNT 256 is the 1.9.3 constant (include/constants/vars.h), not read from code |
+| gBattlescriptCurrInstr | 0x02000510 | | | gBattleScriptingCommandsTable 0x084CE95C: the only table with >= 256 Thumb pointers dispatched as `ldr =X; ldr [X]; ldrb; ldr =table; lsl #2; ldr [rA, rT]` (at 0x08086214, 0x08086684, 0x080866DA, 0x080CA4FE); X = gBattlescriptCurrInstr 0x02000510; opcodes = the table slots in the engine's command order (data/expansion_1_9_3_battle_script_cmds.json): yesnobox 0x67 -> 0x0809A934, yesnoboxlearnmove 0x5A -> 0x08099CF0, yesnoboxstoplearningmove 0x5B -> 0x0809A0C0, trygivecaughtmonnick 0xF3 -> 0x080A7390; endselectionscript 0x44 (the forfeit box: text rule); each prompt handler's pool holds gBattlescriptCurrInstr; gBattleCommunication 0x02000690: the one RAM word both yesnobox and trygivecaughtmonnick read a byte of at +0 (the state), and yesnobox at +1 (the cursor); gBattleScripting 0x020007E8, learnMoveState at +0x1F: the one RAM word and offset both yesnoboxlearnmove and yesnoboxstoplearningmove read a byte at; state 1 = the yes/no input in all four (1.9.3 src/battle_script_commands.c Cmd_yesnobox, Cmd_yesnoboxlearnmove, Cmd_yesnoboxstoplearningmove, Cmd_trygivecaughtmonnick) |
+| gBattleCommunication | 0x02000690 | | | gBattleScriptingCommandsTable 0x084CE95C: the only table with >= 256 Thumb pointers dispatched as `ldr =X; ldr [X]; ldrb; ldr =table; lsl #2; ldr [rA, rT]` (at 0x08086214, 0x08086684, 0x080866DA, 0x080CA4FE); X = gBattlescriptCurrInstr 0x02000510; opcodes = the table slots in the engine's command order (data/expansion_1_9_3_battle_script_cmds.json): yesnobox 0x67 -> 0x0809A934, yesnoboxlearnmove 0x5A -> 0x08099CF0, yesnoboxstoplearningmove 0x5B -> 0x0809A0C0, trygivecaughtmonnick 0xF3 -> 0x080A7390; endselectionscript 0x44 (the forfeit box: text rule); each prompt handler's pool holds gBattlescriptCurrInstr; gBattleCommunication 0x02000690: the one RAM word both yesnobox and trygivecaughtmonnick read a byte of at +0 (the state), and yesnobox at +1 (the cursor); gBattleScripting 0x020007E8, learnMoveState at +0x1F: the one RAM word and offset both yesnoboxlearnmove and yesnoboxstoplearningmove read a byte at; state 1 = the yes/no input in all four (1.9.3 src/battle_script_commands.c Cmd_yesnobox, Cmd_yesnoboxlearnmove, Cmd_yesnoboxstoplearningmove, Cmd_trygivecaughtmonnick) |
+| gBattleScripting.learnMoveState | 0x02000807 | | | gBattleScriptingCommandsTable 0x084CE95C: the only table with >= 256 Thumb pointers dispatched as `ldr =X; ldr [X]; ldrb; ldr =table; lsl #2; ldr [rA, rT]` (at 0x08086214, 0x08086684, 0x080866DA, 0x080CA4FE); X = gBattlescriptCurrInstr 0x02000510; opcodes = the table slots in the engine's command order (data/expansion_1_9_3_battle_script_cmds.json): yesnobox 0x67 -> 0x0809A934, yesnoboxlearnmove 0x5A -> 0x08099CF0, yesnoboxstoplearningmove 0x5B -> 0x0809A0C0, trygivecaughtmonnick 0xF3 -> 0x080A7390; endselectionscript 0x44 (the forfeit box: text rule); each prompt handler's pool holds gBattlescriptCurrInstr; gBattleCommunication 0x02000690: the one RAM word both yesnobox and trygivecaughtmonnick read a byte of at +0 (the state), and yesnobox at +1 (the cursor); gBattleScripting 0x020007E8, learnMoveState at +0x1F: the one RAM word and offset both yesnoboxlearnmove and yesnoboxstoplearningmove read a byte at; state 1 = the yes/no input in all four (1.9.3 src/battle_script_commands.c Cmd_yesnobox, Cmd_yesnoboxlearnmove, Cmd_yesnoboxstoplearningmove, Cmd_trygivecaughtmonnick) |
 
 ## Mode signatures (callback2)
 
@@ -71,6 +76,8 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 - mart_list: 0x081F5A0D
 - move_forget: 0x081C8309
 - load_map: 0x08179991
+- title: 0x08204311
+- main_menu: 0x08160551
 
 ## Battle signatures (gBattlerControllerFuncs[0])
 
@@ -134,8 +141,8 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 
 - flags_off: +0x0 (walking flags byte 0x21)
 - running_state_off: +0x2 (0 -> 1 -> 0 over a turn in place)
-- surf_bit: +0x8 (PLAYER_AVATAR_FLAG_SURFING prior 0x08: read clear (flags 0x21) while walking; unconfirmed until the player is seen surfing)
-- surf_bit_confirmed: false
+- surf_bit: +0x8 (read set right after the tool's own Surf at 0.34 (25,43), frame 22203 (bit 0x08 of flags; tile behaviour 0x15))
+- surf_bit_confirmed: true
 
 ## Layout FieldMenus
 

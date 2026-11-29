@@ -4165,7 +4165,7 @@
     "reach": 5,
     "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
    },
-   "order_reach": 17
+   "order_reach": 13
   },
   {
    "id": "granite-cave",
@@ -4945,7 +4945,7 @@
     "reach": 5,
     "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
    },
-   "order_reach": 18
+   "order_reach": 14
   },
   {
    "id": "pacifidlog-town",
@@ -6447,7 +6447,7 @@
     "reach": 5,
     "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
    },
-   "order_reach": 19
+   "order_reach": 15
   },
   {
    "id": "slateport-city",
@@ -7152,7 +7152,7 @@
     "reach": 5,
     "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
    },
-   "order_reach": 20
+   "order_reach": 16
   },
   {
    "id": "mauville-city",
@@ -7363,7 +7363,7 @@
     "reach": 5,
     "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
    },
-   "order_reach": 21
+   "order_reach": 17
   },
   {
    "id": "rusturf-tunnel",
@@ -7816,7 +7816,7 @@
     "reach": 5,
     "why": "no path without Strength, Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
    },
-   "order_reach": 22
+   "order_reach": 18
   },
   {
    "id": "route-117",
@@ -8412,7 +8412,7 @@
     "reach": 5,
     "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
    },
-   "order_reach": 23
+   "order_reach": 19
   },
   {
    "id": "route-112",
@@ -8683,7 +8683,7 @@
     "reach": 5,
     "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
    },
-   "order_reach": 24
+   "order_reach": 20
   },
   {
    "id": "route-113",
@@ -9045,7 +9045,7 @@
     "reach": 5,
     "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
    },
-   "order_reach": 25
+   "order_reach": 21
   },
   {
    "id": "route-114",
@@ -9891,7 +9891,7 @@
     "reach": 5,
     "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
    },
-   "order_reach": 26
+   "order_reach": 22
   },
   {
    "id": "jagged-pass",
@@ -9966,8 +9966,13 @@
      ],
      "requires": [],
      "available_from_segment": 2,
-     "opens_segment_reach": null,
-     "opens_basis": "levels"
+     "opens_segment_reach": 5,
+     "opens_basis": "reach+levels",
+     "segment_conflict": {
+      "level": 2,
+      "reach": 5,
+      "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
+     }
     }
    },
    "by_map": {
@@ -10061,8 +10066,13 @@
       ],
       "requires": [],
       "available_from_segment": 2,
-      "opens_segment_reach": null,
-      "opens_basis": "levels"
+      "opens_segment_reach": 5,
+      "opens_basis": "reach+levels",
+      "segment_conflict": {
+       "level": 2,
+       "reach": 5,
+       "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
+      }
      }
     }
    },
@@ -10113,9 +10123,14 @@
     }
    ],
    "min_wild_level": 18,
-   "first_segment_reach": null,
-   "segment_basis": "levels",
-   "order_reach": 13
+   "first_segment_reach": 5,
+   "segment_basis": "reach+levels",
+   "segment_conflict": {
+    "level": 2,
+    "reach": 5,
+    "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
+   },
+   "order_reach": 23
   },
   {
    "id": "lavaridge-town",
@@ -10240,9 +10255,14 @@
     }
    ],
    "min_wild_level": null,
-   "first_segment_reach": null,
-   "segment_basis": "levels",
-   "order_reach": 14
+   "first_segment_reach": 5,
+   "segment_basis": "reach+levels",
+   "segment_conflict": {
+    "level": 2,
+    "reach": 5,
+    "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
+   },
+   "order_reach": 24
   },
   {
    "id": "mirage-tower",
@@ -10283,7 +10303,7 @@
      "segment_conflict": {
       "level": 2,
       "reach": 5,
-      "why": "every way is closed by item:734, whose opening is not placed: no earlier than segment 5, where that way is first reached"
+      "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
      }
     }
    },
@@ -10383,7 +10403,7 @@
       "segment_conflict": {
        "level": 2,
        "reach": 5,
-       "why": "every way is closed by item:734, whose opening is not placed: no earlier than segment 5, where that way is first reached"
+       "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
       }
      }
     },
@@ -10482,7 +10502,7 @@
       "segment_conflict": {
        "level": 2,
        "reach": 5,
-       "why": "every way is closed by item:734, whose opening is not placed: no earlier than segment 5, where that way is first reached"
+       "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
       }
      }
     },
@@ -10581,7 +10601,7 @@
       "segment_conflict": {
        "level": 2,
        "reach": 5,
-       "why": "every way is closed by item:734, whose opening is not placed: no earlier than segment 5, where that way is first reached"
+       "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
       }
      }
     },
@@ -10680,7 +10700,7 @@
       "segment_conflict": {
        "level": 2,
        "reach": 5,
-       "why": "every way is closed by item:734, whose opening is not placed: no earlier than segment 5, where that way is first reached"
+       "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
       }
      }
     }
@@ -10723,9 +10743,9 @@
    "segment_conflict": {
     "level": 2,
     "reach": 5,
-    "why": "every way is closed by item:734, whose opening is not placed: no earlier than segment 5, where that way is first reached"
+    "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
    },
-   "order_reach": 27
+   "order_reach": 25
   },
   {
    "id": "mt-chimney",
@@ -10774,9 +10794,14 @@
     }
    ],
    "min_wild_level": null,
-   "first_segment_reach": null,
-   "segment_basis": "levels",
-   "order_reach": 15
+   "first_segment_reach": 5,
+   "segment_basis": "reach+levels",
+   "segment_conflict": {
+    "level": 3,
+    "reach": 5,
+    "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
+   },
+   "order_reach": 26
   },
   {
    "id": "route-105",
@@ -11144,7 +11169,7 @@
     "reach": 5,
     "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist"
    },
-   "order_reach": 28
+   "order_reach": 27
   },
   {
    "id": "route-108",
@@ -11492,7 +11517,7 @@
     "reach": 5,
     "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist"
    },
-   "order_reach": 29
+   "order_reach": 28
   },
   {
    "id": "abandoned-ship",
@@ -12189,7 +12214,7 @@
     "reach": 5,
     "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist"
    },
-   "order_reach": 30
+   "order_reach": 29
   },
   {
    "id": "new-mauville",
@@ -12596,7 +12621,7 @@
     "reach": 5,
     "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist"
    },
-   "order_reach": 31
+   "order_reach": 30
   },
   {
    "id": "route-106",
@@ -13140,7 +13165,7 @@
     "reach": 5,
     "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
    },
-   "order_reach": 32
+   "order_reach": 31
   },
   {
    "id": "route-107",
@@ -13472,7 +13497,7 @@
     "reach": 5,
     "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
    },
-   "order_reach": 33
+   "order_reach": 32
   },
   {
    "id": "route-109",
@@ -13956,7 +13981,7 @@
     "reach": 5,
     "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
    },
-   "order_reach": 34
+   "order_reach": 33
   },
   {
    "id": "scorched-slab",
@@ -14136,7 +14161,7 @@
    "min_wild_level": 5,
    "first_segment_reach": 5,
    "segment_basis": "reach+levels",
-   "order_reach": 35
+   "order_reach": 34
   },
   {
    "id": "route-115",
@@ -15609,7 +15634,7 @@
     "reach": 5,
     "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist"
    },
-   "order_reach": 36
+   "order_reach": 35
   },
   {
    "id": "magma-hideout",
@@ -15667,8 +15692,13 @@
      ],
      "requires": [],
      "available_from_segment": 3,
-     "opens_segment_reach": null,
-     "opens_basis": "levels"
+     "opens_segment_reach": 5,
+     "opens_basis": "reach+levels",
+     "segment_conflict": {
+      "level": 3,
+      "reach": 5,
+      "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
+     }
     }
    },
    "by_map": {
@@ -15762,8 +15792,13 @@
       ],
       "requires": [],
       "available_from_segment": 3,
-      "opens_segment_reach": null,
-      "opens_basis": "levels"
+      "opens_segment_reach": 5,
+      "opens_basis": "reach+levels",
+      "segment_conflict": {
+       "level": 3,
+       "reach": 5,
+       "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
+      }
      }
     },
     "24.87": {
@@ -15856,8 +15891,13 @@
       ],
       "requires": [],
       "available_from_segment": 3,
-      "opens_segment_reach": null,
-      "opens_basis": "levels"
+      "opens_segment_reach": 5,
+      "opens_basis": "reach+levels",
+      "segment_conflict": {
+       "level": 3,
+       "reach": 5,
+       "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 4"
+      }
      }
     },
     "24.88": {
@@ -15950,8 +15990,13 @@
       ],
       "requires": [],
       "available_from_segment": 3,
-      "opens_segment_reach": null,
-      "opens_basis": "levels"
+      "opens_segment_reach": 5,
+      "opens_basis": "reach+levels",
+      "segment_conflict": {
+       "level": 3,
+       "reach": 5,
+       "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 4"
+      }
      }
     },
     "24.89": {
@@ -16044,8 +16089,13 @@
       ],
       "requires": [],
       "available_from_segment": 3,
-      "opens_segment_reach": null,
-      "opens_basis": "levels"
+      "opens_segment_reach": 5,
+      "opens_basis": "reach+levels",
+      "segment_conflict": {
+       "level": 3,
+       "reach": 5,
+       "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 4"
+      }
      }
     },
     "24.90": {
@@ -16138,8 +16188,13 @@
       ],
       "requires": [],
       "available_from_segment": 3,
-      "opens_segment_reach": null,
-      "opens_basis": "levels"
+      "opens_segment_reach": 5,
+      "opens_basis": "reach+levels",
+      "segment_conflict": {
+       "level": 3,
+       "reach": 5,
+       "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 4"
+      }
      }
     },
     "24.91": {
@@ -16232,8 +16287,13 @@
       ],
       "requires": [],
       "available_from_segment": 3,
-      "opens_segment_reach": null,
-      "opens_basis": "levels"
+      "opens_segment_reach": 5,
+      "opens_basis": "reach+levels",
+      "segment_conflict": {
+       "level": 3,
+       "reach": 5,
+       "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 4"
+      }
      }
     },
     "24.92": {
@@ -16326,8 +16386,13 @@
       ],
       "requires": [],
       "available_from_segment": 3,
-      "opens_segment_reach": null,
-      "opens_basis": "levels"
+      "opens_segment_reach": 5,
+      "opens_basis": "reach+levels",
+      "segment_conflict": {
+       "level": 3,
+       "reach": 5,
+       "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 4"
+      }
      }
     },
     "24.93": {
@@ -16420,8 +16485,13 @@
       ],
       "requires": [],
       "available_from_segment": 3,
-      "opens_segment_reach": null,
-      "opens_basis": "levels"
+      "opens_segment_reach": 5,
+      "opens_basis": "reach+levels",
+      "segment_conflict": {
+       "level": 3,
+       "reach": 5,
+       "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 4"
+      }
      }
     }
    },
@@ -16528,9 +16598,14 @@
     }
    ],
    "min_wild_level": 27,
-   "first_segment_reach": null,
-   "segment_basis": "levels",
-   "order_reach": 16
+   "first_segment_reach": 5,
+   "segment_basis": "reach+levels",
+   "segment_conflict": {
+    "level": 3,
+    "reach": 5,
+    "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
+   },
+   "order_reach": 36
   },
   {
    "id": "altering-cave",
@@ -40770,8 +40845,8 @@
    "segment_basis": "reach+levels",
    "segment_conflict": {
     "level": 12,
-    "reach": 5,
-    "why": "every way is closed by item:734, whose opening is not placed: no earlier than segment 5, where that way is first reached"
+    "reach": 12,
+    "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
    },
    "order_reach": 89
   },

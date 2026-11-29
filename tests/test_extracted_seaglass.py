@@ -1,6 +1,7 @@
 """Checks over Seaglass's extracted data (fix round 4, Task 26). They read the tracked files under
 roms/seaglass-3.0-b9f4d332/, never the ROM, and skip when a file is absent."""
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -115,23 +116,26 @@ def test_places_have_signs_and_buildings_named_from_them():
     assert len(named) == 34        # 6 more since the nearest-door rule (Devon Corporation, two harbors, ...)
 
 
-def test_world_graph_has_the_four_rides():
+def test_world_graph_has_the_four_rides_and_the_cable_car():
     g = _load("world_graph")
     rides = {(e["from"].split(":")[0], e["to"].split(":")[0]): e for e in g["edges"]
              if e["kind"] == "script_warp" and ("hide_flag" in e or "var_gated" in e)}
     assert set(rides) == {("0.11", "0.19"), ("0.11", "0.24"), ("0.19", "0.11"), ("0.24", "0.11")}
     assert [k for k, e in rides.items() if e.get("var_gated")] == [("0.19", "0.11")]
     assert all(e["hide_flag"] for k, e in rides.items() if k != ("0.19", "0.11"))
-    assert [e for e in g["edges"] if e.get("ride")] == list(rides.values())       # the fix wave's re-extraction
+    # fix round 5 Task 18: the cable car comes from extra_edges.json (game code picks its destination)
+    cable = [e for e in g["edges"] if e.get("extra")]
+    assert {(e["map"], tuple(e["at"]), e["to"].split(":")[0], e["via"]) for e in cable} == \
+        {("19.0", (6, 6), "19.1", "cable car"), ("19.1", (6, 6), "19.0", "cable car")}
+    assert [e for e in g["edges"] if e.get("ride")] == list(rides.values()) + cable
 
 
 def test_world_graph_keeps_the_variable_condition_of_its_var_gated_edges():
     """Fix round 5, Task 14: the Route 104 dock ride and the Sky Pillar door carry `var_when` (skipped until
-    the re-extraction writes the key)."""
+    the re-extraction writes the key; Task 25 re-extracted)."""
     g = _load("world_graph")
     gated = [e for e in g["edges"] if e.get("var_gated")]
-    if not any("var_when" in e for e in gated):
-        pytest.skip("world_graph.json predates var_when")
+    assert len(gated) == 3 and sum("var_when" in e for e in gated) == 2      # Task 25's re-extraction wrote the key
     when = {(e["map"], tuple(e["at"])): e.get("var_when") for e in gated}
     assert when[("0.19", (0, 0))] and all(p[0] == {"var": 0x408E, "op": "==", "value": 1} for p in when[("0.19", (0, 0))])
     assert {c.get("var") for path in when[("0.46", (36, 6))] for c in path} == {0x405E, None}
@@ -139,10 +143,11 @@ def test_world_graph_keeps_the_variable_condition_of_its_var_gated_edges():
 
 
 def test_mirage_tower_is_no_earlier_than_its_go_goggles_gate():
-    """Fix wave: its only ways are behind the Go-Goggles step trigger (item 734, no placed source): levels alone said 2."""
+    """Fix wave: its only ways are behind the Go-Goggles step trigger (item 734, no placed source): levels alone said 2.
+    Since fix round 5 (var_when, the cable car) the story pass reaches it at 5, so the conflict names that pass instead."""
     a = next(a for a in _load("areas")["areas"] if a["id"] == "mirage-tower")
     assert (a["first_segment_reach"], a["segment_basis"]) == (5, "reach+levels")
-    assert "item:734" in a["segment_conflict"]["why"]
+    assert (a["segment_conflict"]["level"], a["segment_conflict"]["reach"]) == (2, 5)
 
 
 def test_stored_world_graph_is_not_stale_for_the_trip_tools():
@@ -150,3 +155,73 @@ def test_stored_world_graph_is_not_stale_for_the_trip_tools():
 
     _load("world_graph")
     assert Nav.load(D).stale is False
+
+
+# Fix round 5, Task 25: the re-extraction with badge-script bosses, battle strings, gates, variable conditions and the
+# cable car. Exact counts come from the ROM survey (task-1-rom-survey.md "Overrides for later tasks").
+
+def test_boss_segments_are_unchanged_since_3764d04_and_853_854_left_the_rivals():
+    b = _load("bosses")
+    old = subprocess.run(["git", "show", "3764d04:roms/seaglass-3.0-b9f4d332/extracted/bosses.json"],
+                         cwd=ROM.parents[1], capture_output=True, text=True)
+    if old.returncode:
+        pytest.skip("no git history here")
+    assert b["segments"] == json.loads(old.stdout)["segments"]
+    assert not {"brendan-853", "may-854"} & {x["id"] for x in b["bosses"]}      # no starter line, no map
+
+
+def test_trainers_have_gender_and_every_rival_names_starter_and_player_gender():
+    tr, bosses = _load("trainers"), _load("bosses")["bosses"]
+    assert all(t["gender"] in ("male", "female") for t in tr)
+    rivals = [x for x in bosses if x["kind"] == "rival"]
+    assert len(rivals) == 30 and all(x["variant"]["starter"] and x["variant"]["player_gender"] for x in rivals)
+
+
+def test_battle_text_has_the_table_and_a_template_for_every_carried_key():
+    from pipeline.battle.texts import KEYS
+
+    bt = _load("battle_text")
+    assert bt["table"] == {"addr": "0x084C9A44", "start": 12, "count": 701}
+    names = {n for n, _fallback in KEYS.values() if n}
+    assert {n for n in names if n.startswith("STRINGID_")} <= set(bt["strings"])
+    assert {n for n in names if not n.startswith("STRINGID_")} <= set(bt["other"])
+    # its bytes are in the ROM outside the battle strings (extraction report note)
+    assert [k for k, ok in bt["phrase_check"].items() if not ok] == ["field.terrain_end.the terrain returned to normal"]
+
+
+def test_rotating_gates_are_read_for_fortree_gym_and_the_trick_house():
+    rg = _load("rotating_gates")
+    assert "not_found" not in rg and rg["unread_loaders"] == []
+    assert {k: len(p["gates"]) for k, p in rg["puzzles"].items()} == {"12.1": 8, "29.8": 11}
+
+
+def test_trick_house_scene_and_push_back_are_two_triggers():
+    tr = _load("triggers")
+    for m in ("29.11", "29.12"):
+        got = {(tuple(r["at"]), r["var"], r["value"], r["kind"]) for r in tr[m]}
+        assert got == {((5, 4), 0x4001, 1, "scene"), ((7, 4), 0x4001, 0, "push_back")}, m
+        scene = next(r for r in tr[m] if r["kind"] == "scene")
+        assert [0x4001, 0] in scene["sets"]["vars"]
+
+
+def test_profile_field_moves_are_the_gen_3_badges_each_with_its_basis():
+    fm = json.loads((ROM / "profile.json").read_text())["mechanics"]["field_moves"]
+    assert fm["rule"] == "hm_in_bag"
+    assert fm["badges"] == {"Cut": 1, "Flash": 2, "Rock Smash": 3, "Strength": 4, "Surf": 5, "Fly": 6, "Dive": 7,
+                            "Waterfall": 8}
+    assert all(fm["evidence"].get(m) for m in fm["badges"])
+    assert all("obstacle script" in fm["evidence"][m] for m in ("Cut", "Rock Smash", "Strength"))
+
+
+def test_profile_keeps_the_variables_and_battle_prompts_and_gains_the_candy_table():
+    p = json.loads((ROM / "profile.json").read_text())
+    assert p["symbols"]["sb1.vars"]["addr"] == "0x000014EC"
+    assert {"opcodes", "state", "cursor"} <= set(p["mechanics"]["battle_prompts"])
+    assert p["mechanics"]["exp_candy"]["values"] == [100, 800, 3000, 10000, 30000]
+
+
+def test_mt_chimney_is_reached_over_the_cable_car_and_not_earlier_than_its_levels():
+    # D-200 3: reach alone never makes an area earlier than the safe floor its levels give
+    a = next(a for a in _load("areas")["areas"] if a["id"] == "mt-chimney")
+    assert (a["first_segment"], a["first_segment_reach"], a["segment_basis"]) == (3, 5, "reach+levels")
+    assert a["segment_conflict"]["level"] == 3
